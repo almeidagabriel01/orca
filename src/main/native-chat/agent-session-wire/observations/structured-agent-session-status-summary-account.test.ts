@@ -2,7 +2,10 @@ import { expect, it } from 'vitest'
 import { agentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { agentSessionRecordFixture } from '../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import { projectStructuredAgentSessionStatusState } from '../../../../shared/agent-session/view/structured-agent-session-projection'
-import { structuredAgentSessionStatusSummary } from './structured-agent-session-status-summary'
+import {
+  claudeLaunchedAccount,
+  structuredAgentSessionStatusSummary
+} from './structured-agent-session-status-summary'
 
 const summaryOf = (accountChoice: string | undefined, launchAccountChoice: string | undefined) => {
   const saved = agentSessionRecordFixture()
@@ -27,4 +30,23 @@ it("counts a chat without a saved account against the account it launches on, th
   // A host without the launch read reports the record's own account.
   expect(summaryOf('own', undefined).accountChoice).toBe('own')
   expect(summaryOf(undefined, undefined).accountChoice).toBeUndefined()
+})
+
+it('reports the Claude account a chat launched on from the folder recorded at launch', () => {
+  const launchedOn = (path: string, provider = 'claude') =>
+    claudeLaunchedAccount({
+      provider,
+      launchedAccount: { fence: 2, accountHome: { variable: 'CLAUDE_CONFIG_DIR', path } }
+    } as Parameters<typeof claudeLaunchedAccount>[0])
+  expect(launchedOn('/home/me/.config/orca/claude-profiles/6867445c-d007/home')).toBe(
+    '6867445c-d007'
+  )
+  expect(launchedOn('C:\\Users\\me\\AppData\\Roaming\\orca\\claude-profiles\\acct-1\\home')).toBe(
+    'acct-1'
+  )
+  expect(launchedOn('/home/me/.claude')).toBe('system')
+  expect(launchedOn('/home/me/.codex', 'codex')).toBeUndefined()
+  expect(claudeLaunchedAccount(agentSessionConversationView(agentSessionRecordFixture()))).toBe(
+    undefined
+  )
 })

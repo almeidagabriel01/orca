@@ -41,6 +41,7 @@ export function structuredStatusSummariesEqual(
     a.fastMode === b.fastMode &&
     a.serviceTier === b.serviceTier &&
     a.accountChoice === b.accountChoice &&
+    a.launchedAccount === b.launchedAccount &&
     a.interactionMode === b.interactionMode &&
     a.toolName === b.toolName &&
     a.toolInput === b.toolInput &&

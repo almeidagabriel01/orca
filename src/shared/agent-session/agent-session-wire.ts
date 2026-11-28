@@ -30,6 +30,7 @@ import type { AgentSessionRecord } from './lifecycle/agent-session-record'
 import type { AgentProviderSessionMetadata } from './lifecycle/agent-session-resume'
 import type { NativeChatSubagentEntry } from '../native-chat/native-chat-types'
 import type { AgentSessionStatusPermissionFields } from './options/permissions/agent-session-status-permission-fields'
+import type { AgentSessionStatusAccountFields } from './lifecycle/accounts/agent-session-status-account-fields'
 import type { StructuredAgentSessionProjectedStatus } from './view/structured-agent-session-projection'
 
 export type AgentSessionTurnActivity = { turnId: string; text: string }
@@ -233,9 +234,8 @@ export type AgentSessionStatusSummary = {
   effort?: string
   fastMode?: string
   serviceTier?: string
-  /** The account the chat launches on (`isAgentChatAccountChoice`): its own, else its project's
-   *  default; absent follows the host's selection. Absent from older hosts. */
-  accountChoice?: string
+  /** Claude: the account its last child launched on (managed id, else `system`); absent on older hosts. */
+  launchedAccount?: string
   /** Saved next-turn intent; moves clients' option stamps without a turn or model change. */
   interactionMode?: 'default' | 'plan'
   /** The tool the running turn is inside, else the last one it used. Absent unless `status`
@@ -287,19 +287,14 @@ export type AgentSessionStatusSummary = {
   /** The record's Sleep mark: the user's Sleep stopped this chat and nothing has been sent since.
    *  Absent from older hosts. */
   sleptAt?: number
-  /** The chat runs a program the host already has, so it needs no Orca-installed runtime.
-   *  Absent from older hosts. */
-  hostProgram?: true
-  /** The chat runs on the host program's own login, which the sign-in method saved in Orca
-   *  doesn't change (an Antigravity chat on agy's own home). Absent from older hosts. */
-  ownLogin?: true
   /** Host-path directory the session is held to regardless of its workspace's current directory
    *  (a floating chat's pinned folder). Absent means resolve the workspace id; older hosts omit it. */
   launchDirectory?: string
   updatedAt: number
   /** Date the lead status by its own lifecycle edge, never updatedAt (child rows change it). Missing/older-host dates leave readers tracking time themselves. */
   statusStartedAt?: number
-} & AgentSessionStatusPermissionFields
+} & AgentSessionStatusPermissionFields &
+  AgentSessionStatusAccountFields
 
 /** `failedAt` dates the run, so a repeat failure with the same message still republishes. */
 export type AgentSessionNamingError = {

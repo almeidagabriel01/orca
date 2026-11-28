@@ -106,6 +106,7 @@ export type UsageChatInput = Pick<
   | 'updatedAt'
   | 'model'
   | 'accountChoice'
+  | 'launchedAccount'
   | 'children'
   | 'backgroundTasks'
 > & { title: string }
@@ -137,7 +138,8 @@ export function collectChatSessions(
     sessions.push({
       key: `chat:${chat.sessionId}`,
       provider,
-      account: chatAccountRef(chat.accountChoice),
+      // Why launched first: a running chat bills the account it started on, whatever is selected now.
+      account: chatAccountRef(chat.launchedAccount ?? chat.accountChoice),
       state,
       title: chat.title,
       workspaceId: chat.workspaceId,

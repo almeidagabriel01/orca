@@ -174,3 +174,29 @@ describe('the same account on another host', () => {
     ).toEqual([])
   })
 })
+
+describe('a chat bills the account it launched on, not the one selected now', () => {
+  const launched = collectChatSessions(
+    [
+      chat('on-proops', { launchedAccount: 'acct-proops' }),
+      chat('on-beyond', { launchedAccount: 'acct-beyond' }),
+      chat('on-system', { launchedAccount: 'system' }),
+      // An older host reports no launch; the chat follows the selection.
+      chat('older-host', {})
+    ],
+    NOW
+  )
+  const titles = (accountKey: string, selected: boolean) =>
+    sessionsInScope(launched, { provider: 'claude', accountKey, selected }).map((s) => s.title)
+
+  it('lists a worker on the selected account and one on another account under their own', () => {
+    expect(titles('acct-proops', true)).toEqual(['on-proops', 'older-host'])
+    expect(titles('acct-beyond', false)).toEqual(['on-beyond'])
+    expect(titles('system-default', false)).toEqual(['on-system'])
+  })
+
+  it('keeps each worker on its account after the selection switches', () => {
+    expect(titles('acct-proops', false)).toEqual(['on-proops'])
+    expect(titles('acct-beyond', true)).toEqual(['on-beyond', 'older-host'])
+  })
+})

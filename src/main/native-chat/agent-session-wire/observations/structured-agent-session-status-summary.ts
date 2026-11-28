@@ -18,6 +18,8 @@ import type {
 import { structuredAgentSessionProviderSessionMetadata } from '../publication/history/structured-agent-session-history-result'
 import { agentSessionPinnedLaunchDirectory } from '../../../runtime/agent-session/records/agent-session-record-launch-directory'
 import { isAgentChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { agentSessionAccountHomePath } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
   StructuredAgentSessionStatusFeedDeps,
   StatusPublication
@@ -75,6 +77,7 @@ export function structuredAgentSessionStatusSummary({
   const serviceTier = record?.options?.serviceTier
   const accountChoice = launchAccountChoice ?? record?.accountChoice
   const interactionMode = record?.options?.interactionMode
+  const launchedAccount = claudeLaunchedAccount(record)
   const fallbackModel = session.child
     ? structuredAgentSessionRuntimeFallbackModel(session.child)
     : undefined
@@ -115,6 +118,7 @@ export function structuredAgentSessionStatusSummary({
     ...(fastMode ? { fastMode } : {}),
     ...(serviceTier ? { serviceTier } : {}),
     ...(accountChoice ? { accountChoice } : {}),
+    ...(launchedAccount ? { launchedAccount } : {}),
     ...(isAgentSessionInteractionMode(interactionMode) ? { interactionMode } : {}),
     ...childWork,
     ...(providerSession ? { providerSession } : {}),
@@ -124,6 +128,22 @@ export function structuredAgentSessionStatusSummary({
     ...(typeof record?.sleptAt === 'number' ? { sleptAt: record.sleptAt } : {}),
     updatedAt: lastActivityAt || now()
   }
+}
+
+/** The Claude account the last launch ran on, from the config folder recorded at launch: a managed
+ *  account's `claude-profiles/<id>/home`, else System default. */
+export function claudeLaunchedAccount(
+  record: Pick<AgentSessionConversationView, 'provider' | 'launchedAccount'> | null
+): string | undefined {
+  const home = record?.provider === 'claude' ? record.launchedAccount?.accountHome : undefined
+  const path = agentSessionAccountHomePath(home ?? null)
+  if (!path) {
+    return undefined
+  }
+  return (
+    /[\\/]claude-profiles[\\/]([a-zA-Z0-9_-]+)[\\/]home[\\/]?$/.exec(path)?.[1] ??
+    AGENT_CHAT_SYSTEM_ACCOUNT
+  )
 }
 
 /** Marks chats whose pinned account runs a host program, which need no managed install. */

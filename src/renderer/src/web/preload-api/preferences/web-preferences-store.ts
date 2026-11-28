@@ -13,6 +13,7 @@ import { readStoredWebRuntimeEnvironment } from '../../pairing/web-runtime-envir
 import {
   mergeSettings,
   stripRetiredWebChatSettings,
+  stripRunHostIds,
   migrateStoredWebSettings,
   needsChatUiChoiceCarry,
   retainOriginalWebChatSetting,
@@ -252,14 +253,11 @@ export async function syncRuntimeBackedSettings(
               )
             : await callRuntimeResult<SettingsResult>('settings.update', runtimeUpdates, 15_000)
         chatSettings.publish(requestedEnvironment, result.settings)
-        const runtimeSettings = stripRetiredWebChatSettings(result.settings)
+        const runtimeSettings = stripRunHostIds(stripRetiredWebChatSettings(result.settings))
         delete runtimeSettings.nativeChatAutoContinueAfterUsageLimit
         delete runtimeSettings.agentDefaultSurface
         delete runtimeSettings.nativeChatProviders
         delete runtimeSettings.activeRuntimeEnvironmentId
-        // Run-on hosts are client-relative ids; the host's own copy means nothing here.
-        delete runtimeSettings.heavyRunHostDefault
-        delete runtimeSettings.projectRunHostIds
         const updatedVisibilityDefaults = normalizeWorktreeVisibilityDefaults(
           runtimeSettings.worktreeVisibilityDefaults
         )
@@ -275,6 +273,9 @@ export async function syncRuntimeBackedSettings(
         delete runtimeSettings.voice
         // The host's own switches, not this browser's notification settings.
         Reflect.deleteProperty(runtimeSettings, 'hostNotifications')
+        // Paired web keeps + menu layouts browser-local, so unrelated host saves must not overwrite them.
+        delete runtimeSettings.newTabMenuLayout
+        delete runtimeSettings.floatingTerminalNewTabMenuLayout
         if (requireActiveEnvironmentOrNull()?.id !== requestedEnvironment.id) {
           delete runtimeSettings.worktreeCardDetailsRow
         }

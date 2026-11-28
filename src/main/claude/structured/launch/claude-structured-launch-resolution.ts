@@ -7,6 +7,7 @@ import { assertStructuredAgentResolutionCurrent } from '../../../native-chat/age
 import { activeProviderContext } from '../../../../shared/agent-session/conversation-context/agent-session-provider-context'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { keptClaudeAgentAccountHome } from '../../relay/claude-kept-agent-account'
 import type { Options as ClaudeAgentSdkOptions } from '@anthropic-ai/claude-agent-sdk'
 import {
   claudeStructuredPermissionOptions,
@@ -86,6 +87,8 @@ export type ClaudeStructuredLaunch = {
   /** Always Orca's resolved user CLI: the SDK's bundled binaries are excluded from the install. */
   pathToClaudeCodeExecutable: string
   prefixArgs?: readonly string[]
+  /** The launch carries grants this run issued; it keeps today's launch and is never relayed. */
+  appBoundGrants?: true
   account?: ClaudeStructuredInvocation['account']
   options: ClaudeStructuredSdkOptions
   cwd: string
@@ -163,7 +166,8 @@ export function claudeStructuredLaunchPart(
 ): StructuredAgentLaunchPartResolver<ClaudeStructuredLaunch> {
   return async (basis, identity) => {
     const { record } = basis
-    const accountHome = requireLegacyAgentSessionAccountHome(record.accountHome)
+    const accountHome =
+      keptClaudeAgentAccountHome(record) ?? requireLegacyAgentSessionAccountHome(record.accountHome)
     const router = getClaudeProfileRouter()
     const accountChoice = deps.launchAccountChoice?.(record) ?? record.accountChoice
     const recordHome = accountHome.path
@@ -219,11 +223,8 @@ export function claudeStructuredLaunchPart(
     const discovery = claudeDiscoveryOptions({
       configuredArgs: launchArgs,
       ...(deps.attachmentDirectory ? { attachmentDirectory: deps.attachmentDirectory } : {}),
-      visuals: visuals && {
-        pluginDir: visuals.pluginDir,
-        scratchDirectory: visuals.visuals.folder
-      },
-      linkedRoot: linked.root
+      linkedRoot: linked.root,
+      visuals: visuals && { pluginDir: visuals.pluginDir, scratchDirectory: visuals.visuals.folder }
     })
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
     // --resume fails without a transcript; --session-id collides with an existing one.
@@ -313,6 +314,8 @@ export function claudeStructuredLaunchPart(
         cliFlag: async (flag, ...budget) =>
           deps.cliFlags ? deps.cliFlags.check(flag, probeLaunch, ...budget) : 'unknown',
         continuesChain,
+        // A token this app's tool relay issued for this run ends with it, so the agent does too.
+        ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         ...(sources.configuredProgram ? { configuredProgram: sources.configuredProgram } : {}),
         ...(fork && head && !continuesChain
           ? { forkedFromKey: agentSessionProviderHandleKey(head) }

@@ -11,7 +11,7 @@ export const STRUCTURED_AGENT_SESSION_CONTINUED_TO_METHODS = [
     params: MarkContinuedToParams,
     handler: async (params, ctx) => {
       const host = await requireInstalledStructuredHost(ctx, params.sessionId)
-      await host.markContinuedTo(params.sessionId, {
+      await host.reads.markContinuedTo(params.sessionId, {
         ...(params.installationId ? { installationId: params.installationId } : {}),
         hostLabel: params.hostLabel,
         ...(params.continuedSessionId ? { sessionId: params.continuedSessionId } : {}),

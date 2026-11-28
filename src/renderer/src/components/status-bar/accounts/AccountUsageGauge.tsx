@@ -5,7 +5,7 @@ import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usa
 import { useTranslate } from '@/i18n/use-translate'
 import { getTightestUsageSection, usedSections } from '../usage/usage-headline-sections'
 import { getUsageRosterRowState } from '../usage/usage-roster-row-state'
-import { isClaudeUsageWaitingForClaude } from '../../../../../shared/agent-usage/status-copy/usage-error-copy'
+import { isUsageWaitingForCli } from '../../../../../shared/agent-usage/status-copy/usage-waiting-for-cli'
 import { formatUsagePercentageLabel } from '../usage/usage-percentage-label'
 import { UsageBar, UsageValue } from '../usage/usage-meter'
 
@@ -34,7 +34,7 @@ export function isClaudeAccountNotChecked(limits: ProviderRateLimits | null | un
   if (!limits) {
     return true
   }
-  return usedSections(limits).length === 0 && isClaudeUsageWaitingForClaude(limits)
+  return usedSections(limits).length === 0 && isUsageWaitingForCli(limits)
 }
 
 /** One mini bar and value per account, for its tightest primary window (5h or weekly). */

@@ -2,7 +2,7 @@ import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
 import { GeneralUpdateSettingsSection } from './GeneralUpdateSettingsSection'
-import type { RemoteServerUpdateEntry } from '@/runtime/hosts/updates/remote-server-update-coordinator'
+import type { RemoteServerUpdateEntry } from '../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

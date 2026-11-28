@@ -1,5 +1,6 @@
-import { Activity, memo, useCallback, useMemo, useState } from 'react'
+import { Activity, memo, Suspense, useCallback, useId, useLayoutEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import type { Tab, TabGroup } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '@/store'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
@@ -9,8 +10,6 @@ import {
 } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { ActivityPortalContainer } from '@/components/ui/activity-portal-container'
 import { RetainedPaneHost } from '../../../tab-group/retained-pane/RetainedPaneHost'
-import NativeChatView from '../../NativeChatView'
-import { BotGroupChat } from '../../../bots/BotGroupChat'
 import { NativeChatComposerEditorOwner } from '../../composer/editor/native-chat-composer-editor-owner'
 import { NativeChatHostOutageOwner } from '../../host-access/native-chat-host-outage-owner'
 import { NativeChatPaneLifetime } from '../ownership/native-chat-pane-lifetime'
@@ -21,6 +20,14 @@ import {
   resolveSelectedDockedTabId,
   useSideChatDockStore
 } from '../../../right-sidebar/side-chat/side-chat-dock-state'
+import { NativeChatViewTabContext } from '../ownership/native-chat-view-memory'
+import { chatViewRetention, useRetainedChatViewKey } from './native-chat-view-retention'
+import { forgetChatLayer, reportChatLayerTabs } from './native-chat-closed-tab-release'
+
+const NativeChatView = lazy(() => import('../../NativeChatView'))
+const BotGroupChat = lazy(() =>
+  import('../../../bots/BotGroupChat').then((module) => ({ default: module.BotGroupChat }))
+)
 
 type StructuredAgentSessionTab = Tab & {
   contentType: 'agent-session'
@@ -29,7 +36,6 @@ type StructuredAgentSessionTab = Tab & {
 
 const EMPTY_UNIFIED_TABS: readonly Tab[] = []
 const EMPTY_GROUPS: readonly TabGroup[] = []
-const NO_SHOWN_TAB_IDS: ReadonlySet<string> = new Set()
 
 const StructuredAgentSessionOverlaySlot = memo(function StructuredAgentSessionOverlaySlot({
   tab,
@@ -55,6 +61,10 @@ const StructuredAgentSessionOverlaySlot = memo(function StructuredAgentSessionOv
   const owner = useAppStore((state) => structuredAgentSessionOwnerForTab(state, tab))
   const target = useMemo(() => structuredAgentSessionTargetForHost(owner), [owner])
   const effectsConnected = isActive || preparingHandoff
+  const viewTab = useMemo(
+    () => ({ tabId: tab.id, worktreeId: tab.worktreeId, conversation: `${owner}:${tab.entityId}` }),
+    [tab.id, tab.worktreeId, owner, tab.entityId]
+  )
   const backdropActive = useWindowBackdropActive()
   if (!target) {
     return null
@@ -71,26 +81,30 @@ const StructuredAgentSessionOverlaySlot = memo(function StructuredAgentSessionOv
       data-side-chat-dock={docked ? '' : undefined}
       onFocusOwningGroup={docked ? undefined : onFocusOwningGroup}
     >
-      <NativeChatPaneLifetime key={`${owner}:${tab.entityId}`} isVisible={effectsConnected}>
-        <NativeChatHostOutageOwner target={target}>
-          <NativeChatComposerEditorOwner>
-            <ActivityPortalContainer visible={isActive}>
-              <Activity mode={effectsConnected ? 'visible' : 'hidden'}>
-                <NativeChatView
-                  mode="structured"
-                  tabId={tab.id}
-                  groupId={groupId}
-                  sessionId={tab.entityId}
-                  agent={tab.agentSessionAgent}
-                  isVisible={isActive}
-                  isFocusedGroup={isFocusedGroup}
-                  target={target}
-                />
-              </Activity>
-            </ActivityPortalContainer>
-          </NativeChatComposerEditorOwner>
-        </NativeChatHostOutageOwner>
-      </NativeChatPaneLifetime>
+      <NativeChatViewTabContext value={viewTab}>
+        <NativeChatPaneLifetime key={`${owner}:${tab.entityId}`} isVisible={effectsConnected}>
+          <NativeChatHostOutageOwner target={target}>
+            <NativeChatComposerEditorOwner>
+              <ActivityPortalContainer visible={isActive}>
+                <Activity mode={effectsConnected ? 'visible' : 'hidden'}>
+                  <Suspense fallback={null}>
+                    <NativeChatView
+                      mode="structured"
+                      tabId={tab.id}
+                      groupId={groupId}
+                      sessionId={tab.entityId}
+                      agent={tab.agentSessionAgent}
+                      isVisible={isActive}
+                      isFocusedGroup={isFocusedGroup}
+                      target={target}
+                    />
+                  </Suspense>
+                </Activity>
+              </ActivityPortalContainer>
+            </NativeChatComposerEditorOwner>
+          </NativeChatHostOutageOwner>
+        </NativeChatPaneLifetime>
+      </NativeChatViewTabContext>
     </RetainedPaneHost>
   )
 })
@@ -118,12 +132,14 @@ const RoomOverlaySlot = memo(function RoomOverlaySlot({
       data-room-overlay-tab-id={tab.id}
       onFocusOwningGroup={onFocusOwningGroup}
     >
-      <BotGroupChat
-        roomId={tab.entityId}
-        tabId={tab.id}
-        isVisible={isActive}
-        isFocusedGroup={isFocusedGroup}
-      />
+      <Suspense fallback={null}>
+        <BotGroupChat
+          roomId={tab.entityId}
+          tabId={tab.id}
+          isVisible={isActive}
+          isFocusedGroup={isFocusedGroup}
+        />
+      </Suspense>
     </RetainedPaneHost>
   )
 })
@@ -190,22 +206,43 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
           : groupActiveTabById.get(tab.groupId) === tab.id,
       [dockShown, dockedTabId, groupActiveTabById]
     )
-    // Why: a chat holds no view state until it is first shown, and mounting every restored chat runs the renderer out of memory at thousands of tabs.
-    const [shownTabIds, setShownTabIds] = useState(NO_SHOWN_TAB_IDS)
-    const mountedTabs = useMemo(
-      () => structuredTabs.filter((tab) => shownTabIds.has(tab.id) || isShownInPlace(tab)),
-      [structuredTabs, shownTabIds, isShownInPlace]
+    const layerId = useId()
+    const tabIndexById = useMemo(
+      () => new Map(structuredTabs.map((tab, index) => [tab.id, index] as const)),
+      [structuredTabs]
     )
-    let newlyShownCount = 0
-    for (const tab of mountedTabs) {
-      if (!shownTabIds.has(tab.id)) {
-        newlyShownCount++
-      }
-    }
-    // Recording exactly the mounted chats also drops closed ones, so a reopened tab waits to be shown.
-    if (newlyShownCount > 0 || mountedTabs.length - newlyShownCount < shownTabIds.size) {
-      setShownTabIds(new Set(mountedTabs.map((tab) => tab.id)))
-    }
+    // Why: walk groups and the few retained chats, not every tab: an eviction re-renders background layers.
+    const shownKey =
+      isWorktreeActive || preparingHandoff
+        ? [
+            ...groups
+              .map((group) => group.activeTabId)
+              .filter((id): id is string => {
+                const index = id === null ? undefined : tabIndexById.get(id)
+                return index !== undefined && !isDockedChatTab(structuredTabs[index]!)
+              }),
+            ...(dockShown && dockedTabId ? [dockedTabId] : [])
+          ].join('\n')
+        : ''
+    useLayoutEffect(() => {
+      chatViewRetention.show(layerId, shownKey ? shownKey.split('\n') : [])
+    }, [layerId, shownKey])
+    useLayoutEffect(() => () => chatViewRetention.show(layerId, []), [layerId])
+    // Keyed by the ids, so a tab's title or status change doesn't resubscribe every owned tab.
+    const ownedKey = structuredTabs.map((tab) => tab.id).join('\n')
+    const ownedTabIds = useMemo(() => new Set(ownedKey ? ownedKey.split('\n') : []), [ownedKey])
+    useLayoutEffect(() => {
+      reportChatLayerTabs(layerId, worktreeId, ownedTabIds)
+    }, [layerId, ownedTabIds, worktreeId])
+    // A removed workspace unmounts its layer without a tab-set change.
+    useLayoutEffect(() => () => forgetChatLayer(layerId, worktreeId), [layerId, worktreeId])
+    // Why: only shown chats and a few recently shown ones stay mounted, so memory doesn't grow with chats visited.
+    const retainedKey = useRetainedChatViewKey(ownedTabIds)
+    const mountedTabs = [...new Set([...shownKey.split('\n'), ...retainedKey.split('\n')])]
+      .map((id) => tabIndexById.get(id))
+      .filter((index): index is number => index !== undefined)
+      .sort((a, b) => a - b)
+      .map((index) => structuredTabs[index]!)
 
     return (
       <>

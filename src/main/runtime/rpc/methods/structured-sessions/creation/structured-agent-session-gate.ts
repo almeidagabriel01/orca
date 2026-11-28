@@ -41,14 +41,17 @@ export function requireStructuredAgentAudience(ctx: RpcContext, agent: string): 
   }
 }
 
-/** Only createSupport consults launch preference for legacy mode pickers, preserving their terminal-fallback refusal. */
+/** Only createSupport consults launch preference for legacy mode pickers, preserving their terminal-fallback refusal.
+ *  A resume preflight already asks for a chat, so the host's launch default has no say in it. */
 export async function requireStructuredCreateSupportAdmission(
   ctx: RpcContext,
   worktree: string,
-  agent?: string
+  agent?: string,
+  explicitChat = false
 ): Promise<void> {
   requireStructuredAgentAudience(ctx, agent ?? '')
   if (
+    !explicitChat &&
     createSupportFollowsHostSetting(ctx) &&
     !isStructuredNativeChatDefaultFor(
       ctx.runtime,

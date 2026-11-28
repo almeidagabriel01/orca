@@ -60,7 +60,7 @@ import { renderCodexAccountsSection } from './codex/accounts-pane-codex-section'
 import { renderOpenCodeAccountsSection } from './providers/accounts-pane-opencode-section'
 import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { useUsageHostSettings } from './usage/use-usage-host-settings'
-import { ManagedDataAccountsSections } from './providers/ManagedDataAccountsSection'
+import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSection'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useCodexCliPresence } from './codex/use-codex-cli-presence'
 import { useCodexConfigSync } from './codex/use-codex-config-sync'
@@ -353,14 +353,17 @@ export function AccountsPane({
   }
   // A desktop reads Grok/Cursor from its own files; the web client gets its server's meter.
   const readsOwnerGrokCursor = !isRemoteAccountScope || isWebClientLocation()
-  const visibleSections = [
-    !searchQuery || /opencode|devin|account/i.test(searchQuery) ? (
-      <ManagedDataAccountsSections
-        key={accountOwnerKey}
+  const managedDataShown = !searchQuery || /opencode|devin|account/i.test(searchQuery)
+  const managedDataSection = (provider: 'opencode' | 'devin', key: string) =>
+    managedDataShown ? (
+      <ManagedDataAccountsSection
+        key={key}
+        provider={provider}
         target={accountOwner}
         hostLabel={accountRuntimeSentenceLabel}
       />
-    ) : null,
+    ) : null
+  const visibleSections = [
     wslSupportedPlatform &&
     !isRemoteAccountScope &&
     !wslHostDistro &&
@@ -378,9 +381,14 @@ export function AccountsPane({
         ownerPlatform={accountOwnerPlatform}
       />
     ) : null,
+    readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsGrokSearchEntries()) ? (
+      <GrokAccountsSection key="grok" hostLabel={accountRuntimeSentenceLabel} />
+    ) : null,
+    managedDataSection('opencode', accountOwnerKey),
     matchesSettingsSearch(searchQuery, getAccountsOpencodeSearchEntries())
       ? renderOpenCodeAccountsSection(model, t)
       : null,
+    managedDataSection('devin', `devin:${accountOwnerKey}`),
     matchesSettingsSearch(searchQuery, getAccountsMiniMaxSearchEntries()) ? (
       <MiniMaxAccountsSection
         key={`minimax:${accountOwnerKey}`}
@@ -389,9 +397,6 @@ export function AccountsPane({
         miniMaxRateLimits={isRemoteAccountScope ? null : miniMaxRateLimits}
         recordFeatureInteraction={recordFeatureInteraction}
       />
-    ) : null,
-    readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsGrokSearchEntries()) ? (
-      <GrokAccountsSection key="grok" hostLabel={accountRuntimeSentenceLabel} />
     ) : null,
     readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsCursorSearchEntries()) ? (
       <CursorAccountsSection key="cursor" hostLabel={accountRuntimeSentenceLabel} />

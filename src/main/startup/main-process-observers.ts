@@ -18,7 +18,6 @@ import {
   startDesktopPresenceReporter
 } from '../notifications/desktop-presence-reporter'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
-import { startWslHostAgentAwake } from '../ipc/wsl/wsl-host-agent-awake-wiring'
 import { startPairedHostAgentAwake } from '../ipc/runtime-environments/paired-host-agent-awake-wiring'
 import { initTelemetry, track } from '../telemetry/client'
 import { setCodexTrustGrantTelemetry } from '../codex/trust/grants/codex-trust-grant-telemetry'
@@ -75,23 +74,38 @@ export function initializeMainProcessObservers(store: Store): void {
   // Hydrated rows preserve UI only; only this runtime's live hook events may keep the machine awake.
   state.agentAwakeService.setStatuses([])
   const unsubscribeHookStatus = bindAgentAwakeToHookStatus(agentHookServer, state.agentAwakeService)
-  // WSL-host agents never reach the hook server; their host's own stream reports them.
-  const stopWslHostAgentAwake = startWslHostAgentAwake(state.agentAwakeService)
+  // WSL-host agents never reach the hook server; their host's own stream reports them on Windows.
+  let stopWslHostAgentAwake: (() => void) | null = null
+  let wslAwakeDisposed = false
+  const awakeService = state.agentAwakeService
+  if (process.platform === 'win32') {
+    void import('../ipc/wsl/wsl-host-agent-awake-wiring')
+      .then(({ startWslHostAgentAwake }) => {
+        if (wslAwakeDisposed) {
+          return
+        }
+        stopWslHostAgentAwake = startWslHostAgentAwake(awakeService)
+      })
+      .catch((error: unknown) =>
+        console.warn('[power] Could not load WSL host agent-awake wiring:', error)
+      )
+  }
   // Headless servers are nobody's client; only a desktop stays up for the hosts it drives.
   const stopPairedHostAgentAwake = state.isServeMode
     ? () => {}
-    : startPairedHostAgentAwake(state.agentAwakeService)
+    : startPairedHostAgentAwake(awakeService)
   // Every settings writer (IPC and runtime RPC) switches the live service through here.
-  const awakeService = state.agentAwakeService
   const unsubscribeAwakeMode = store.onSettingsChanged((updates, settings) => {
     if ('computerAwakeMode' in updates || 'keepComputerAwakeWhileAgentsRun' in updates) {
       awakeService.setMode(readComputerAwakeMode(settings))
     }
   })
   state.unsubscribeAgentAwakeStatusChanges = () => {
+    wslAwakeDisposed = true
     unsubscribeAwakeMode()
     unsubscribeHookStatus()
-    stopWslHostAgentAwake()
+    stopWslHostAgentAwake?.()
+    stopWslHostAgentAwake = null
     stopPairedHostAgentAwake()
   }
   // Initialize before IPC/renderers can track; the telemetry client gates dev/disabled cases itself.
@@ -126,13 +140,37 @@ export function initializeMainProcessObservers(store: Store): void {
     packaged: app.isPackaged,
     platform: process.platform
   })
-  state.hangDetection = reportPreviousHangDetection(getCanonicalUserDataPath())
+  const previousHang = reportPreviousHangDetection(getCanonicalUserDataPath())
+  state.hangDetection = previousHang.marker
+  const { unrecoveredStall } = previousHang
+  if (unrecoveredStall && state.crashReports) {
+    const store = state.crashReports
+    void import('../hang-watchdog/previous-unrecovered-stall-import')
+      .then(({ trackUnrecoveredStallImport }) => {
+        trackUnrecoveredStallImport(
+          import('../hang-watchdog/unrecovered-stall-report')
+            .then(async ({ importUnrecoveredStallReport }) =>
+              (await importUnrecoveredStallReport(store, unrecoveredStall))
+                ? unrecoveredStall.detectedAt
+                : null
+            )
+            .catch((error) => {
+              console.warn('[hang-watchdog] Failed to record unrecovered stall:', error)
+              return null
+            })
+        )
+      })
+      .catch((error) => {
+        console.warn('[hang-watchdog] Failed to load unrecovered stall tracker:', error)
+      })
+  }
   if (state.hangDetection) {
     const marker = state.hangDetection
     const report = (details: NativeHangTelemetry): void => {
       track('main_thread_hang_detected', {
         unresponsive_ms: Math.round(marker.unresponsiveMs),
         self_recovered: marker.selfRecovered,
+        ...(marker.appVersion ? { detected_app_version: marker.appVersion } : {}),
         ...details
       })
     }

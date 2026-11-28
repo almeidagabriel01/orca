@@ -60,6 +60,7 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
     sessionsOnlyError,
     resourceManagerTooltipLines,
     resourceManagerAriaLabel,
+    appMemoryLabel,
     toggleRepo,
     toggleWorktree,
     navigateToWorktree,
@@ -95,6 +96,7 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
           triggerSessionCount,
           orphanCount,
           resourceManagerTooltipLines,
+          appMemoryLabel,
           heavyQueueHosts
         },
         t

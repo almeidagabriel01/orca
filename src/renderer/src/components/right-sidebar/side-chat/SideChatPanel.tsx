@@ -7,7 +7,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
-import { structuredAgentSessionAddressTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
+import { chatPaneAddressTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { useStructuredChatTabConversationName } from '@/runtime/native-chat/naming/structured-conversation-name'
 import { tabGroupBodyAnchorName } from '../../tab-group/retained-pane/tab-group-body-anchor'
 import { registerTabGroupBody } from '../../tab-group/retained-pane/tab-group-body-geometry'
@@ -188,7 +188,7 @@ function SideChatStart({ newChat }: { newChat: NewSideChat }): React.JSX.Element
 
 function DockedChatIcon({ tab, current }: { tab: Tab; current: boolean }): React.JSX.Element {
   const { activityStatus, programProgress } = useTerminalTabActivity({
-    id: structuredAgentSessionAddressTabId(tab.id, tab.entityId),
+    id: chatPaneAddressTabId(tab.entityId),
     title: tab.label
   })
   return (

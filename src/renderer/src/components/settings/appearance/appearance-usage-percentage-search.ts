@@ -44,3 +44,8 @@ export const getUsageColorRuleEntry = createLocalizedCatalog(() => ({
     ...translateSearchKeyword('components.settings.usageColor.keywordPace', 'pace')
   ]
 }))
+
+export const getUsageSearchEntries = () => [
+  getUsagePercentageDisplayEntry(),
+  getUsageColorRuleEntry()
+]

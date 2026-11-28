@@ -23,23 +23,7 @@ import { AccountNameInput, AccountRenameButton } from '../account-name-field'
 
 type Snapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
 
-/** The OpenCode and Devin data-account sections for one host. */
-export function ManagedDataAccountsSections({
-  target,
-  hostLabel
-}: {
-  target: RuntimeClientTarget
-  hostLabel: string
-}): React.JSX.Element {
-  return (
-    <div className="space-y-8">
-      <ManagedDataAccountsSection provider="opencode" target={target} hostLabel={hostLabel} />
-      <ManagedDataAccountsSection provider="devin" target={target} hostLabel={hostLabel} />
-    </div>
-  )
-}
-
-function ManagedDataAccountsSection({
+export function ManagedDataAccountsSection({
   provider,
   target,
   hostLabel

@@ -32,6 +32,7 @@ function Bar({
           triggerSessionCount: 1,
           orphanCount: 0,
           resourceManagerTooltipLines: [],
+          appMemoryLabel: null,
           heavyQueueHosts: hosts(value)
         })}
       </Popover>

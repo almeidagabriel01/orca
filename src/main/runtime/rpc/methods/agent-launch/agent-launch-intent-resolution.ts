@@ -12,6 +12,7 @@ import type { AgentLaunchParams } from '../../../../../shared/rpc-contract/agent
 import { resolveAgentLaunchModeOnHost } from '../../../../agent-launch/agent-launch-mode'
 import { readLaunchProject } from '../../../../agent-launch/agent-launch-mode-settings'
 import { worktreeCreateRepoSelector } from '../workspaces/worktree-create-args'
+import { assertTuiAgentLaunchEnabled } from '../../../../agent-launch/disabled-agent-launch-refusal'
 
 import type { EarlyAgentLaunchTab } from './agent-launch-tab-publication'
 
@@ -104,6 +105,13 @@ export async function resolveUnlaunchedIntent(
   early: EarlyAgentLaunchTab | null,
   modeOptions: { terminalOnly?: boolean; callerRendersStructured?: boolean } = {}
 ): Promise<{ intent: ResolvedAgentLaunchIntent; decidedMode: AgentLaunchModeReceipt }> {
+  // Before any workspace exists; a reused terminal already runs its agent, so only new launches refuse.
+  if (!params.reuseTerminal) {
+    assertTuiAgentLaunchEnabled(
+      params.agent,
+      runtime.requireStore().getSettings().disabledTuiAgents
+    )
+  }
   const { target, project } = await agentLaunchTarget(params, runtime)
   const intent = agentLaunchIntent(params, early?.paneKey, target)
   await validateReusedTerminal(intent, runtime)

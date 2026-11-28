@@ -33,11 +33,11 @@ it("counts a chat without a saved account against the account it launches on, th
 })
 
 it('reports the Claude account a chat launched on from the folder recorded at launch', () => {
-  const launchedOn = (path: string, provider = 'claude') =>
+  const launchedOn = (path: string, provider: 'claude' | 'codex' = 'claude') =>
     claudeLaunchedAccount({
       provider,
       launchedAccount: { fence: 2, accountHome: { variable: 'CLAUDE_CONFIG_DIR', path } }
-    } as Parameters<typeof claudeLaunchedAccount>[0])
+    })
   expect(launchedOn('/home/me/.config/orca/claude-profiles/6867445c-d007/home')).toBe(
     '6867445c-d007'
   )

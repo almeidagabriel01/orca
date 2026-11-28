@@ -16,7 +16,11 @@ import { ProviderDetailsMenu } from './ProviderDetailsMenu'
 import { formatTimeAgo } from './provider-usage-panel'
 import { UsageRow } from './UsageRosterPanel'
 import { UsageActivityRing, UsageRowSessionsScope } from './usage-agent-sessions-view'
-import type { UsageAgentSession } from './usage-account-sessions'
+import {
+  collectChatSessions,
+  sessionsInScope,
+  type UsageAgentSession
+} from './usage-account-sessions'
 
 const NOW = Date.now()
 const MIN = 60_000
@@ -383,6 +387,49 @@ export const hostSwitch = defineFixture({
           NOW
         )}
       />
+    </div>
+  )
+})
+
+// Five workers launched on the selected account and four on another: each row counts its own.
+const LAUNCHED = collectChatSessions(
+  Array.from({ length: 9 }, (_, index) => ({
+    sessionId: `worker-${index}`,
+    workspaceId: index < 5 ? 'repo::/personal' : 'repo::/client',
+    agent: 'claude' as const,
+    status: 'working' as const,
+    statusStartedAt: NOW - (index + 1) * 3 * MIN,
+    updatedAt: NOW - MIN,
+    launchedAccount: index < 5 ? 'acct-personal' : 'acct-client',
+    title: `Worker ${index + 1}`
+  })),
+  NOW
+)
+
+export const accountsByLaunch = defineFixture({
+  width: 440,
+  render: () => (
+    <div className="flex flex-col gap-2 bg-popover p-3">
+      {[
+        { key: 'acct-personal', label: 'personal', selected: true, p: AHEAD },
+        { key: 'acct-client', label: 'client', selected: false, p: BEHIND }
+      ].map((account) => (
+        <UsageRow
+          key={account.key}
+          p={{ ...account.p, provider: 'claude' }}
+          display="used"
+          state={{ kind: 'usage', statusLabel: null }}
+          showSignInAction={false}
+          now={NOW}
+          accountLabel={account.label}
+          selected={account.selected}
+          sessions={sessionsInScope(LAUNCHED, {
+            provider: 'claude',
+            accountKey: account.key,
+            selected: account.selected
+          })}
+        />
+      ))}
     </div>
   )
 })

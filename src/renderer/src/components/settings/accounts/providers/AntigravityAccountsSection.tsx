@@ -2,8 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
-import { callAntigravityAccounts } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
-import { useManagedRuntimeInstall } from '@/runtime/hosts/installation/use-managed-runtime-install'
+import {
+  callAntigravityAccounts,
+  selectAntigravityAccount
+} from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
+import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
+import { useAppStore } from '@/store/index'
+import {
+  handleRunningAntigravityTerminalsAfterSelect,
+  readAntigravityRunningSessionsPolicy
+} from '@/lib/provider-accounts/antigravity-account-switch-sessions'
+import { antigravityAccountSwitchCopy } from '@/lib/provider-accounts/account-switch-copy'
+import { RunningSessionSwitchSetting } from '../running-session-switch-setting'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   AntigravityAccountState,
@@ -11,27 +21,25 @@ import type {
 } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { Button } from '../../../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
-import { ManagedRuntimeInstallRow } from '../../../managed-runtime/ManagedRuntimeInstallRow'
-import { antigravityChatSignInRunning } from '@/runtime/provider-accounts/sign-in/antigravity-chat-sign-in-status'
 import { AntigravityChatAuthRows } from '../../../provider-accounts/AntigravityChatAuthRows'
-import { antigravityChatSignInBlocked } from '../../../provider-accounts/antigravity-chat-runtime-sign-in-policy'
 import { useAntigravityChatSignInControls } from '../../../provider-accounts/use-antigravity-chat-sign-in'
 import { ChatUnavailableOnWindowsNote } from '../../../agent/launch-settings/AgentChatChoiceControls'
 import { structuredChatUnavailableOnPlatform } from '../../../../../../shared/agent-session/capabilities/structured-chat-platform-support'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { useOnLaterChange } from './use-on-later-change'
 import { useAntigravityAccountRun } from './use-antigravity-account-run'
-import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
 import {
-  ProviderNotInstalledNotice,
-  ProviderNotInstalledSection,
-  useAgentCliPresence
-} from '../provider-not-installed'
+  announceAntigravityAccountSwitch,
+  announceAntigravityAccountSwitchFailure
+} from '@/lib/provider-accounts/antigravity-account-switch-toasts'
+import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
+import { ProviderNotInstalledSection } from '../provider-not-installed'
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
 import {
   AntigravityAgyAccountRows,
   type AntigravityAccountAction
 } from './AntigravityAgyAccountRows'
+import { AntigravityAgyCliRow } from './AntigravityAgyCliRow'
 
 export function AntigravityAccountsSection({
   owner,
@@ -45,6 +53,10 @@ export function AntigravityAccountsSection({
   ownerPlatform?: string | null
 }): React.JSX.Element {
   const t = useTranslate()
+  const runningSessionsPolicy = useAppStore(
+    (s) => s.settings?.antigravityAccountSwitchRunningSessions
+  )
+  const updateSettings = useAppStore((s) => s.updateSettings)
   const [state, setState] = useState<AntigravityAccountState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const mounted = useRef(true)
@@ -56,25 +68,39 @@ export function AntigravityAccountsSection({
   const wslDistro = target.wslDistro ?? null
   // Chats run on the host itself, never in a WSL distro.
   const chats = runtime !== 'wsl'
-  const cli = useAgentCliPresence(owner, runtime)
+  const chatsHere = chats && !structuredChatUnavailableOnPlatform('antigravity', ownerPlatform)
+  // The host finds agy as its chats do; an older host doesn't say, so its agent list answers.
+  const hostSays = state === null || state.agyInstalled !== undefined
+  const agents = useDetectedAgents(
+    !chats || hostSays
+      ? undefined
+      : environmentId
+        ? { kind: 'runtime', environmentId }
+        : { kind: 'local' },
+    'all'
+  )
+  // The user installs agy; signing it in runs it, so that waits until the host finds it.
+  const agyInstalled = !chats
+    ? null
+    : hostSays
+      ? (state?.agyInstalled ?? null)
+      : (agents.detectedIds?.includes('antigravity') ?? null)
   const hasAgyLogin = Boolean(state?.accounts.length || state?.currentAccount)
-  const chatRuntime = useManagedRuntimeInstall(owner, 'antigravity', chats)
-  // Orca's own agy copy counts as installed even when the host inventory lists none; stay quiet while it loads.
-  const runtimeHasAgy =
-    chatRuntime.kind === 'active' &&
-    (chatRuntime.snapshot.kind !== 'known' || chatRuntime.snapshot.state.source !== null)
-  const agyMissing =
-    !runtimeHasAgy &&
-    providerSignInState(cli.installed('antigravity'), !hasAgyLogin) === 'not-installed'
-  // Install and Remove wait for a sign-in, which runs agy.
-  const chatSignIn = chats && chatRuntime.kind === 'active'
-  // Signing agy in runs on this host, never in a WSL distro, and needs agy installed.
+  // Without agy and without a login there is nothing to manage; saved logins keep the section usable.
+  const agyMissing = providerSignInState(agyInstalled, !hasAgyLogin) === 'not-installed'
+  const recheckAgy = (): void => {
+    // An older host answers from its agent list, which a re-list alone doesn't refresh.
+    if (!hostSays) {
+      void agents.refresh()
+    }
+    void run('List')
+  }
   const signIn = useAntigravityChatSignInControls({
     owner,
     label,
-    disabled: chatRuntime.kind !== 'active' || !chats || antigravityChatSignInBlocked(chatRuntime)
+    disabled: !chatsHere || agyInstalled !== true
   })
-  const signInControls = chatSignIn ? signIn : undefined
+  const signInControls = chatsHere && agyInstalled === true ? signIn : undefined
 
   useEffect(() => {
     mounted.current = true
@@ -113,11 +139,38 @@ export function AntigravityAccountsSection({
       setError(null)
     }
     try {
+      if (action === 'Select' && accountId) {
+        const previous = state
+        const next = await selectAntigravityAccount(
+          owner,
+          target,
+          accountId,
+          readAntigravityRunningSessionsPolicy()
+        )
+        if (mounted.current) {
+          setState(next)
+        }
+        if (
+          handleRunningAntigravityTerminalsAfterSelect({
+            owner,
+            target,
+            previous,
+            next,
+            accountId
+          }) !== 'handled'
+        ) {
+          announceAntigravityAccountSwitch(next, accountId, target.runtime === 'host')
+        }
+        return
+      }
       const next = await callAntigravityAccounts(owner, target, action, accountId)
       if (mounted.current) {
         setState(next)
       }
     } catch (cause) {
+      if (action === 'Select') {
+        announceAntigravityAccountSwitchFailure(cause)
+      }
       if (action === 'Select' || action === 'Remove' || action === 'AddCurrent') {
         try {
           const observed = await callAntigravityAccounts(owner, target, 'List')
@@ -130,8 +183,8 @@ export function AntigravityAccountsSection({
           }
         }
       }
-      // A background re-read fails quietly; the next one or Refresh shows the answer.
-      if (mounted.current && !keepShown) {
+      // A background re-read fails quietly, and a failed switch says why in its toast.
+      if (mounted.current && !keepShown && action !== 'Select') {
         setError(cause instanceof Error ? cause.message : 'Antigravity account action failed.')
       }
     }
@@ -143,33 +196,8 @@ export function AntigravityAccountsSection({
       {title}
     </span>
   )
-  const runtimeRow =
-    chats && chatRuntime.kind === 'active' ? (
-      <ManagedRuntimeInstallRow
-        observation={chatRuntime}
-        agentLabel={t('accounts.antigravity.title', 'Antigravity')}
-        signInRunning={antigravityChatSignInRunning(signIn.flow)}
-      >
-        {(line, actions) => (
-          <div data-settings-row="" className="flex items-center justify-between gap-4 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{t('accounts.antigravity.runtime', 'Runtime')}</p>
-              <div className="mt-0.5">{line}</div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">{actions}</div>
-          </div>
-        )}
-      </ManagedRuntimeInstallRow>
-    ) : null
-
   // A pick moves new chats between agy's own home and Orca's, which the description follows.
   const reread = () => void run('List', undefined, true)
-  // Installing or removing agy changes what its account rows can read.
-  const installKey =
-    chatRuntime.kind === 'active' && chatRuntime.snapshot.kind === 'known'
-      ? `${chatRuntime.snapshot.state.program}:${chatRuntime.snapshot.state.source}`
-      : null
-  useOnLaterChange(installKey, reread)
   // Signing in or adding an account changes agy's login, which the account rows read again.
   // 'idle' once the status is read is a first value, so the first sign-in after mount re-reads too.
   const signedInFlow = !signIn.known
@@ -195,12 +223,12 @@ export function AntigravityAccountsSection({
 
   return (
     <div id={ACCOUNTS_SECTION_IDS.antigravity} className="scroll-mt-6 space-y-6">
-      {agyMissing && !runtimeRow ? (
+      {agyMissing ? (
         <ProviderNotInstalledSection
           title={logoTitle(t('accounts.antigravity.title', 'Antigravity'))}
           agent="antigravity"
           hostLabel={label}
-          onCheckAgain={() => void cli.refresh()}
+          onCheckAgain={recheckAgy}
         />
       ) : (
         <SettingsGroup
@@ -229,31 +257,36 @@ export function AntigravityAccountsSection({
             </Tooltip>
           }
         >
-          {chats && chatRuntime.kind === 'active' ? (
-            <AntigravityChatAuthRows owner={owner} onSaved={reread} />
+          {chatsHere ? <AntigravityChatAuthRows owner={owner} onSaved={reread} /> : null}
+          <AntigravityAgyAccountRows
+            state={state}
+            error={error}
+            busy={busy}
+            windowsHost={windowsHost}
+            run={(action, accountId) => void run(action, accountId)}
+            {...(signInControls ? { signIn: signInControls } : {})}
+          />
+          {chats ? (
+            <AntigravityAgyCliRow
+              owner={owner}
+              installed={agyInstalled}
+              checking={busy || agents.isRefreshing}
+              onCheckAgain={recheckAgy}
+            />
           ) : null}
-          {agyMissing ? (
-            <ProviderNotInstalledNotice
-              agent="antigravity"
-              hostLabel={label}
-              onCheckAgain={() => void cli.refresh()}
+          {/* A server's own setting applies there; this window passes its choice along. */}
+          {owner.kind === 'local' && runtime === 'host' ? (
+            <RunningSessionSwitchSetting
+              copy={antigravityAccountSwitchCopy(t)}
+              value={runningSessionsPolicy}
+              onChange={(value) =>
+                updateSettings({ antigravityAccountSwitchRunningSessions: value })
+              }
             />
-          ) : (
-            <AntigravityAgyAccountRows
-              state={state}
-              error={error}
-              busy={busy}
-              windowsHost={windowsHost}
-              run={(action, accountId) => void run(action, accountId)}
-              {...(signInControls ? { signIn: signInControls } : {})}
-            />
-          )}
-          {runtimeRow}
+          ) : null}
         </SettingsGroup>
       )}
-      {chats &&
-      chatRuntime.kind !== 'active' &&
-      structuredChatUnavailableOnPlatform('antigravity', ownerPlatform) ? (
+      {chats && !chatsHere ? (
         <ChatUnavailableOnWindowsNote label={t('accounts.antigravity.title', 'Antigravity')} />
       ) : null}
     </div>

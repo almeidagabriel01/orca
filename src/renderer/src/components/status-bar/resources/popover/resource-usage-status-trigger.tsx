@@ -22,7 +22,6 @@ export function renderResourceUsageStatusTrigger(
     triggerSessionCount,
     orphanCount,
     resourceManagerTooltipLines,
-    appMemoryLabel,
     heavyQueueHosts = []
   }: {
     daemonUnreachable: boolean
@@ -32,7 +31,6 @@ export function renderResourceUsageStatusTrigger(
     triggerSessionCount: number | null
     orphanCount: number
     resourceManagerTooltipLines: { id: string; text: string; emphasized: boolean }[]
-    appMemoryLabel: string | null
     heavyQueueHosts?: readonly HeavyQueueChipHost[]
   },
   t: Translate = translate
@@ -65,15 +63,7 @@ export function renderResourceUsageStatusTrigger(
               />
             ) : null}
             <MemoryStick className={cn('size-3', commitToneClass ?? 'text-muted-foreground')} />
-            {appMemoryLabel !== null && (
-              // Why: min width keeps neighbours still as the value moves between MB and GB.
-              <span className="min-w-[6ch] text-[11px] tabular-nums text-foreground">
-                {appMemoryLabel}
-              </span>
-            )}
-            <Terminal
-              className={cn('size-3 text-muted-foreground', appMemoryLabel !== null && 'ml-2.5')}
-            />
+            <Terminal className="size-3 text-muted-foreground" />
             <span className="text-[11px] tabular-nums text-muted-foreground">
               {triggerSessionCount}
               {orphanCount > 0 && (

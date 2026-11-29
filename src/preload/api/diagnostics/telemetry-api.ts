@@ -67,8 +67,6 @@ export type MemoryApi = {
   ) => Promise<HeavyJobTargetCheck>
   /** Slot, running and waiting counts of this computer's vps-heavy queue; null without one. */
   getHeavyQueueCounts: () => Promise<HeavyQueueCounts | null>
-  /** Bytes held by Orca's own app processes; null where there is no local app (web client). */
-  getAppMemoryTotal: () => Promise<number | null>
   readPerfNoticeSignals: () => Promise<PerfNoticeSignals | null>
   countHiddenBrowserPages: (hiddenForMs: number) => Promise<number>
   resourceWindowVisible: () => Promise<boolean>

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
-import { Loader2, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import {
   getAccountDisplayName,
   MANAGED_ACCOUNT_DISPLAY_NAME_MAX_LENGTH
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
-import { Button } from '../../ui/button'
+import { AccountRowActionButton } from './provider-account-list'
 import { Input } from '../../ui/input'
 import type { AccountsPaneSectionModel, RenameAccountTarget } from './accounts-pane-types'
 import { accountNameToSave, renamingAccountKey } from './account-rename-runner'
@@ -24,20 +24,16 @@ export function AccountRenameButton({
   t?: Translate
 }): React.JSX.Element {
   return (
-    <Button
-      variant="ghost"
-      size="xs"
+    <AccountRowActionButton
+      icon={<Pencil className="size-3.5" />}
+      label={t('accounts.rename.action', 'Rename')}
       onClick={(event) => {
         event.stopPropagation()
         onRename()
       }}
-      disabled={disabled || pending}
-      aria-label={t('accounts.rename.action', 'Rename')}
-      title={t('accounts.rename.action', 'Rename')}
-      className="h-6 px-2 text-muted-foreground hover:text-foreground"
-    >
-      {pending ? <Loader2 className="size-3 animate-spin" /> : <Pencil className="size-3" />}
-    </Button>
+      disabled={disabled}
+      pending={pending}
+    />
   )
 }
 

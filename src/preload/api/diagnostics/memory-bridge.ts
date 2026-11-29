@@ -38,7 +38,6 @@ export const memoryApi = {
     ipcRenderer.invoke('memory:heavyJobTargetCheck', request, admission),
   getHeavyQueueCounts: (): Promise<HeavyQueueCounts | null> =>
     ipcRenderer.invoke('memory:getHeavyQueueCounts'),
-  getAppMemoryTotal: (): Promise<number> => ipcRenderer.invoke('memory:getAppMemoryTotal'),
   readPerfNoticeSignals: (): Promise<PerfNoticeSignals> =>
     ipcRenderer.invoke('memory:readPerfNoticeSignals'),
   countHiddenBrowserPages: (hiddenForMs: number): Promise<number> =>

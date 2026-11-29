@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Trash2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -7,7 +8,6 @@ import type {
   ManagedDataAccountsState
 } from '../../../../../../shared/agent-accounts/managed-account-types'
 import { Button } from '../../../ui/button'
-import { Badge } from '../../../ui/badge'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,8 @@ import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { ProviderNotInstalledSection, useAgentCliPresence } from '../provider-not-installed'
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
 import { AccountNameInput, AccountRenameButton } from '../account-name-field'
+import { AccountCard } from '../account-card'
+import { AccountRowActionButton, SavedAccountList } from '../provider-account-list'
 
 type Snapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
 
@@ -166,79 +168,83 @@ export function ManagedDataAccountsSection({
         )}
       </div>
       {state && (
-        <>
-          <div data-settings-row="" className="flex items-center justify-between gap-3 py-2">
-            <span className="text-xs">{t('accounts.ownLogin', "This computer's login")}</span>
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={busy || state.activeAccountId === null}
-              onClick={() => {
-                void mutate('select', null)
-              }}
-            >
-              {state.activeAccountId === null
-                ? t('accounts.managedData.active', 'Active')
-                : t('accounts.managedData.select', 'Select')}
-            </Button>
-          </div>
-          {state.accounts.map((account) => (
-            <div
-              key={account.id}
-              data-settings-row=""
-              className="flex items-center justify-between gap-3 py-2"
-            >
-              <div className="min-w-0 flex-1 space-y-1">
-                {editingId === account.id ? (
-                  <AccountNameInput
-                    t={t}
-                    saved={account.label}
-                    onDone={(label) => {
-                      setEditingId(null)
-                      // The label is the account's only name, so a blank edit keeps it.
-                      if (label) {
-                        void mutate('rename', account.id, label)
-                      }
-                    }}
-                  />
-                ) : (
-                  <span className="text-xs">{account.label}</span>
-                )}
-                <p className="text-xs text-muted-foreground">{account.integrations.join(', ')}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <AccountRenameButton
-                  t={t}
-                  disabled={busy}
-                  pending={false}
-                  onRename={() => setEditingId(account.id)}
+        <div data-settings-row="" className="space-y-2 py-3">
+          <AccountCard
+            title={t('accounts.ownLogin', "This computer's login")}
+            active={state.activeAccountId === null}
+            onSelect={() => {
+              void mutate('select', null)
+            }}
+            selectDisabled={busy || state.activeAccountId === null}
+          />
+          <SavedAccountList
+            accounts={state.accounts}
+            resetKey={`${provider}:${environmentId ?? 'local'}`}
+            t={t}
+            getSearchText={(account) =>
+              [account.label, ...account.integrations].filter(Boolean).join(' ')
+            }
+            renderAccount={(account) => {
+              const isActive = state.activeAccountId === account.id
+              const integrations = account.integrations.join(', ')
+              const editing = editingId === account.id
+              return (
+                <AccountCard
+                  key={account.id}
+                  title={
+                    editing ? (
+                      <AccountNameInput
+                        t={t}
+                        saved={account.label}
+                        onDone={(label) => {
+                          setEditingId(null)
+                          // The label is the account's only name, so a blank edit keeps it.
+                          if (label) {
+                            void mutate('rename', account.id, label)
+                          }
+                        }}
+                      />
+                    ) : (
+                      account.label
+                    )
+                  }
+                  active={isActive}
+                  detail={
+                    integrations ? <span className="truncate">{integrations}</span> : undefined
+                  }
+                  onSelect={
+                    editing
+                      ? undefined
+                      : () => {
+                          void mutate('select', account.id)
+                        }
+                  }
+                  selectDisabled={busy || isActive}
+                  actions={
+                    <>
+                      <AccountRenameButton
+                        t={t}
+                        disabled={busy}
+                        pending={false}
+                        onRename={() => setEditingId(account.id)}
+                      />
+                      <AccountRowActionButton
+                        icon={<Trash2 className="size-3.5" />}
+                        label={t('accounts.managedData.remove', 'Remove')}
+                        disabled={busy}
+                        destructive
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setRemoveId(account.id)
+                        }}
+                      />
+                    </>
+                  }
                 />
-                {state.activeAccountId === account.id ? (
-                  <Badge variant="secondary">{t('accounts.managedData.active', 'Active')}</Badge>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    disabled={busy}
-                    onClick={() => {
-                      void mutate('select', account.id)
-                    }}
-                  >
-                    {t('accounts.managedData.select', 'Select')}
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  disabled={busy}
-                  onClick={() => setRemoveId(account.id)}
-                >
-                  {t('accounts.managedData.remove', 'Remove')}
-                </Button>
-              </div>
-            </div>
-          ))}
-        </>
+              )
+            }}
+          />
+        </div>
       )}
       <Dialog
         open={removeId !== null}

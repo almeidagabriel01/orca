@@ -13,7 +13,8 @@ import { Label } from '../../../ui/label'
 import { ClaudeIcon } from '../../../status-bar/accounts/provider-icons'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { ClaudeOAuthUsageSetting } from './claude-oauth-usage-setting'
-import { ClaudeRunningSessionSwitchSetting } from './claude-running-session-switch-setting'
+import { RunningSessionSwitchSetting } from '../running-session-switch-setting'
+import { claudeAccountSwitchCopy } from '@/lib/provider-accounts/account-switch-copy'
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
 import {
   canOfferClaudeSignInLink,
@@ -36,6 +37,12 @@ import {
   SYSTEM_DEFAULT_ACCOUNT_NAME_KEY
 } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { OwnLoginCard } from '../own-login-card'
+import { AccountCardPlaceholder } from '../account-card'
+import { getProviderAccountRuntime } from '../../../provider-accounts/provider-account-visibility'
+import { getClaudeAccountRuntimeLabel } from '../scope/accounts-pane-runtime'
+import { getObservedAccountPlan } from '@/lib/provider-accounts/observed-account-plans'
+import { getClaudeAccountOrganizationLabel } from '@/lib/provider-accounts/claude-account-label'
+import { SavedAccountList } from '../provider-account-list'
 
 export function renderClaudeAccountsSection(
   model: AccountsPaneSectionModel,
@@ -226,11 +233,6 @@ export function renderClaudeAccountsSection(
               })}
               active={systemClaudeActive}
               t={t}
-              cardClassName={
-                systemClaudeActive
-                  ? 'border-foreground/20 bg-accent/15'
-                  : 'border-border/70 hover:border-border hover:bg-accent/8'
-              }
               disabled={claudeAction !== 'idle' || accountRuntimeUnavailable || shownLaneBlocked}
               canRename={accountRuntime.runtime === 'host'}
               onSelect={() =>
@@ -243,8 +245,7 @@ export function renderClaudeAccountsSection(
                 )
               }
               detail={
-                <span className="truncate text-[11px] text-muted-foreground">
-                  {systemDefaultEmail ? `${systemDefaultEmail} • ` : null}
+                <span className="truncate">
                   {skipsWslLanes || shownLaneBlocked
                     ? t(
                         'accounts.selection.claudeWslLanesNotReset',
@@ -276,25 +277,44 @@ export function renderClaudeAccountsSection(
                 </Button>
               </div>
             ) : null}
-            {visibleClaudeAccounts.length === 0 ? (
-              <div className="rounded-md border border-dashed border-border/70 px-3 py-4 text-xs text-muted-foreground">
-                {isRemoteAccountScope
-                  ? t(
-                      'auto.components.settings.AccountsPane.remoteEmptyClaudeOwnLogin',
-                      'No managed Claude accounts on {{value0}}. It uses its own Claude login; add accounts on that server.',
-                      { value0: accountRuntimeSentenceLabel }
-                    )
-                  : t(
-                      'auto.components.settings.AccountsPane.emptyClaudeOwnLogin',
-                      "No managed Claude accounts for {{value0}}. Orca will use that environment's own Claude login until you add one here.",
-                      { value0: accountRuntimeSentenceLabel }
-                    )}
-              </div>
-            ) : (
-              visibleClaudeAccounts.map((account) =>
-                renderClaudeAccountRow(account, model, t, intlLocale)
-              )
-            )}
+            <SavedAccountList
+              accounts={visibleClaudeAccounts}
+              resetKey={`${accountOwner.kind}:${accountOwner.kind === 'environment' ? accountOwner.environmentId : 'local'}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
+              t={t}
+              getSearchText={(account) => {
+                const runtimeView = getProviderAccountRuntime(account)
+                const plan = getObservedAccountPlan(
+                  model.claudeAccountPlans,
+                  account.id,
+                  runtimeView
+                )
+                return [
+                  account.email,
+                  account.displayName,
+                  getClaudeAccountOrganizationLabel(account, t),
+                  plan,
+                  getClaudeAccountRuntimeLabel(account, accountRuntime.label)
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              }}
+              emptyState={
+                <AccountCardPlaceholder>
+                  {isRemoteAccountScope
+                    ? t(
+                        'auto.components.settings.AccountsPane.remoteEmptyClaudeOwnLogin',
+                        'No managed Claude accounts on {{value0}}. It uses its own Claude login; add accounts on that server.',
+                        { value0: accountRuntimeSentenceLabel }
+                      )
+                    : t(
+                        'auto.components.settings.AccountsPane.emptyClaudeOwnLogin',
+                        "No managed Claude accounts for {{value0}}. Orca will use that environment's own Claude login until you add one here.",
+                        { value0: accountRuntimeSentenceLabel }
+                      )}
+                </AccountCardPlaceholder>
+              }
+              renderAccount={(account) => renderClaudeAccountRow(account, model, t, intlLocale)}
+            />
           </div>
         </SearchableSetting>
         {isRemoteAccountScope ? null : (
@@ -305,7 +325,11 @@ export function renderClaudeAccountsSection(
           />
         )}
         {isRemoteAccountScope ? null : (
-          <ClaudeRunningSessionSwitchSetting settings={settings} updateSettings={updateSettings} />
+          <RunningSessionSwitchSetting
+            copy={claudeAccountSwitchCopy(t)}
+            value={settings.claudeAccountSwitchRunningSessions}
+            onChange={(value) => updateSettings({ claudeAccountSwitchRunningSessions: value })}
+          />
         )}
       </SettingsGroup>
     </div>

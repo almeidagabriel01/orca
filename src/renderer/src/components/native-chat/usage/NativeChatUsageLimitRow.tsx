@@ -177,7 +177,10 @@ function UsageLimitCard({
       manualTime:
         manualAt === undefined ? null : formatUsageLimitResetClock(manualAt, undefined, locale),
       autoTime,
-      sameTime
+      sameTime,
+      ...(active && view.usageLimitLimitedAccount !== undefined
+        ? { limitedAccount: view.usageLimitLimitedAccount }
+        : {})
     },
     t
   )

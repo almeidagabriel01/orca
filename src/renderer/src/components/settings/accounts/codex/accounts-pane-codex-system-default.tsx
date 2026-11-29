@@ -1,6 +1,5 @@
 import type { Translate } from '@/i18n/use-translate'
 import { selectCodexProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
-import { Badge } from '../../../ui/badge'
 import { getCodexSystemDefaultSubtitle } from '../scope/accounts-pane-runtime'
 import {
   clearsHiddenWslLanes,
@@ -56,12 +55,9 @@ export function renderCodexSystemDefaultButton(
       name={systemDefaultShortName}
       active={systemCodexActive}
       t={t}
-      cardClassName={
-        systemCodexNeedsSignIn
-          ? 'border-destructive/50 bg-destructive/5'
-          : systemCodexActive
-            ? 'border-foreground/20 bg-accent/15'
-            : 'border-border/70 hover:border-border hover:bg-accent/8'
+      attention={
+        systemCodexNeedsSignIn &&
+        t('auto.components.settings.AccountsPane.93c47b333a', 'Needs sign-in')
       }
       disabled={codexAction !== 'idle' || accountRuntimeUnavailable}
       canRename={accountRuntime.runtime === 'host'}
@@ -73,22 +69,8 @@ export function renderCodexSystemDefaultButton(
           selectCodexProviderAccount
         )
       }
-      badges={
-        systemCodexNeedsSignIn ? (
-          <Badge
-            variant="destructive"
-            className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none"
-          >
-            {t('auto.components.settings.AccountsPane.93c47b333a', 'Needs sign-in')}
-          </Badge>
-        ) : null
-      }
       detail={
-        <span
-          className={`truncate text-[11px] ${
-            systemCodexNeedsSignIn ? 'text-destructive' : 'text-muted-foreground'
-          }`}
-        >
+        <span className="truncate">
           {systemCodexNeedsSignIn
             ? systemCodexMissingSignIn
               ? t(

@@ -147,6 +147,16 @@ function HandOffField({ entries = ENTRIES }: { entries?: AgentPickerEntry[] }): 
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 200))
 const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click()
+// The prompt composer is lazy; wait for it so the card has its full height.
+const composerLoaded = async () => {
+  for (
+    let i = 0;
+    i < 50 && !document.querySelector('[data-agent-launch-setup] [contenteditable]');
+    i++
+  ) {
+    await settle()
+  }
+}
 const openDropdown = async () => {
   const trigger = document.querySelector<HTMLElement>('[data-agent-launch-picker-trigger]')
   trigger?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
@@ -304,13 +314,7 @@ export const dropdownBlankTerminalCurrent = defineFixture({
 })
 
 /** The + menu: hovering an agent row opens the same card, without tabs, over the prompt and Launch. */
-function NewTabMenu({
-  entries = ENTRIES,
-  collapseUnready = false
-}: {
-  entries?: AgentPickerEntry[]
-  collapseUnready?: boolean
-}): React.JSX.Element {
+function NewTabMenu({ entries = ENTRIES }: { entries?: AgentPickerEntry[] }): React.JSX.Element {
   return (
     <div className="min-h-[520px] bg-background p-4">
       <DropdownMenu open modal={false}>
@@ -320,7 +324,6 @@ function NewTabMenu({
             model={entries === ENTRIES ? MODEL : menuModel(entries)}
             entries={entries}
             hideSearch
-            collapseUnready={collapseUnready}
             runLaunch={() => true}
           />
           <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
@@ -347,6 +350,29 @@ export const newTabSubmenuCodex = defineFixture({
   render: () => <NewTabMenu />,
   interact: async () => {
     click('[aria-label="Configure Codex"]')
+    await settle()
+  }
+})
+
+/** Antigravity's card at full height: models, effort, prompt and both Launch buttons. */
+export const newTabSubmenuAntigravity = defineFixture({
+  width: 760,
+  render: () => <NewTabMenu entries={[...ENTRIES.slice(0, 3), AGY_ENTRIES[1]]} />,
+  interact: async () => {
+    click('[aria-label="Configure Antigravity"]')
+    await composerLoaded()
+  }
+})
+
+/** A short window caps the card: the model list gives up room, the Launch row keeps its padding. */
+export const newTabSubmenuShortWindow = defineFixture({
+  width: 760,
+  render: () => <NewTabMenu entries={[...ENTRIES.slice(0, 3), AGY_ENTRIES[1]]} />,
+  interact: async () => {
+    click('[aria-label="Configure Antigravity"]')
+    await composerLoaded()
+    const card = document.querySelector<HTMLElement>('[data-slot="dropdown-menu-sub-content"]')
+    card?.style.setProperty('max-height', '320px')
     await settle()
   }
 })
@@ -408,31 +434,5 @@ export const dropdownSettingsRecipeCodex = defineFixture({
   ),
   interact: async () => {
     await openDropdown()
-  }
-})
-
-const WITH_SETUP: AgentPickerEntry[] = [
-  ...ENTRIES,
-  {
-    ...entry('antigravity', 'Antigravity', ['chat']),
-    rows: [{ kind: 'chat', agent: 'antigravity', setup: true }],
-    defaultSurface: 'chat'
-  }
-]
-
-/** The + menu lists the agents that run here; installing ones wait behind "Show all agents". */
-export const newTabInstalledOnly = defineFixture({
-  width: 320,
-  render: () => <NewTabMenu entries={WITH_SETUP} collapseUnready />
-})
-
-export const newTabShowAllAgents = defineFixture({
-  width: 320,
-  render: () => <NewTabMenu entries={WITH_SETUP} collapseUnready />,
-  interact: async () => {
-    ;[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find((item) => item.textContent?.includes('Show all agents'))
-      ?.click()
-    await settle()
   }
 })

@@ -116,7 +116,6 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
     },
     memory: {
       getSnapshot: () => Promise.resolve(createEmptyMemorySnapshot()),
-      getAppMemoryTotal: () => Promise.resolve(null),
       // Its sessions all run on paired servers, which answer for their own processes.
       getProcessTree: () => Promise.resolve(null),
       // The web client reads no local host, so it has nothing to warn about.

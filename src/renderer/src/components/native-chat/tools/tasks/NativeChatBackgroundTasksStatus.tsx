@@ -16,6 +16,7 @@ import { backgroundTaskRowStopId } from '../../../../../../shared/agent-status/p
 import { structuredSessionBackgroundTaskGroups } from './background-task-roster'
 import { useWorkerDockStructuralValue } from './dock/NativeChatWorkerDockFrame'
 import { WorkerDockRoster } from './dock/WorkerDockRoster'
+import type { WorkerDockElsewhereEntry } from '../../../../../../shared/orchestration/dock/worker-dock'
 import type { WorkerDockRowView } from './dock/WorkerDockRow'
 import {
   dismissWorkerDockRows,
@@ -120,6 +121,9 @@ export function NativeChatBackgroundTasksStatus(liveProps: {
   onWorkerAction?: (row: WorkerDockRowView, action: 'stop' | 'clear') => void
   onClearAll?: (local?: WorkerDockLocalDismissal) => void
   loadWindow?: (anchor: string) => Promise<void>
+  /** Work running in chats this chat handed work to (read-only rows). */
+  elsewhere?: readonly WorkerDockElsewhereEntry[]
+  onOpenElsewhere?: (entry: WorkerDockElsewhereEntry, opener: HTMLElement) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const dismissed = useDismissedWorkerDockRows()
@@ -300,6 +304,8 @@ export function NativeChatBackgroundTasksStatus(liveProps: {
         }
       }}
       loadWindow={props.loadWindow}
+      elsewhere={props.elsewhere}
+      onOpenElsewhere={props.onOpenElsewhere}
     />
   )
 }

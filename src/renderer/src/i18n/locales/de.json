@@ -26070,8 +26070,6 @@
       "add": "Einrichtungsbefehl kopieren",
       "refresh": "Konten aktualisieren",
       "upgrade": "Falls keine Konten angezeigt werden, den Orca-Host aktualisieren oder neu starten.",
-      "active": "Aktiv",
-      "select": "Auswählen",
       "remove": "Entfernen",
       "removeTitle": "Verwaltetes Konto entfernen?",
       "removeDescription": "Zuerst die Agenten stoppen, die dieses Profil verwenden. Beim Entfernen werden die gespeicherten Anmeldedaten und Gesprächsdaten gelöscht. Die Systemanmeldung bleibt unverändert.",

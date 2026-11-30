@@ -27266,7 +27266,7 @@
     "ptys": "PTYs",
     "memory": "Memória",
     "trackedMemoryOfCapacity": "{{tracked}} contabilizados de um total de {{capacity}} de RAM física",
-    "restartLocal": "Reiniciar daemon local",
+    "restartLocalMenu": "Reiniciar daemon local…",
     "hosts": {
       "local": "Este computador",
       "terminals_one": "{{count}} terminal",

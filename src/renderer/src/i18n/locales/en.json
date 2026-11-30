@@ -27182,7 +27182,11 @@
       "estimate": "Usually takes {{value0}} and uses {{value1}} and {{value2}} cores",
       "estimateRuns": "learned from {{value0}} runs",
       "estimateGuess": "a default guess",
-      "capacity": "{{value0}} free · CPU {{value1}}/{{value2}}",
+      "capacityFree": "{{value0}} free",
+      "capacityCpu": "CPU {{value0}}/{{value1}}",
+      "etaLeft": "{{value0}} left",
+      "etaStarts": "starts {{value0}}",
+      "slotsMax": "max {{value0}}",
       "wait": {
         "memory": "Needs {{value0}}, {{value1}} free",
         "memoryShort": "Waiting for free memory",
@@ -27193,7 +27197,7 @@
         "group": "Same group running",
         "order": "Waiting for its turn",
         "strict": "Measurement waits for an empty queue",
-        "dedupe": "Same command as #{{value0}}; will reuse its result",
+        "dedupe": "Same command as {{value0}}; will reuse its result",
         "dedupeShort": "Same command already queued; will reuse its result",
         "lock": "Waiting for lock {{value0}}",
         "lockShort": "Waiting for an external lock"

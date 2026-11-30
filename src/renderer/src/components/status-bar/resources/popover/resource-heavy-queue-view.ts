@@ -13,6 +13,8 @@ export type HeavyQueueRow = {
   position: number | null
   /** One-line name: project · workspace, from the Orca workspace or the cwd's meaningful segments. */
   place: string
+  /** The dedupe leader as the list shows it, so the follower's wait names a row the user can find. */
+  leader?: { slot: number | null; position: number | null; place: string }
   /** What the host lets this row do; all false without controls. */
   can: {
     /** In the host's order, so it drags, reorders and starts now. */
@@ -91,6 +93,20 @@ export function buildHeavyQueueView(queue: HeavyCommandQueue): HeavyQueueView {
   const running = queue.jobs.filter((job) => job.status === 'running').sort(byRunningOrder)
   const waiting = queue.jobs.filter((job) => job.status === 'waiting').sort(byWaitingOrder)
   // Only jobs in the host's order move; direct flock users and older waiters take slots on their own.
+  const leaderOf = (job: HeavyCommandJob): Pick<HeavyQueueRow, 'leader'> => {
+    const leader = job.dedupeOf ? queue.jobs.find((other) => other.pid === job.dedupeOf) : undefined
+    if (!leader) {
+      return {}
+    }
+    const position = leader.status === 'waiting' ? waiting.indexOf(leader) + 1 || null : null
+    return {
+      leader: {
+        slot: leader.status === 'running' ? leader.slot : null,
+        position,
+        place: placeOf(leader)
+      }
+    }
+  }
   const orderable = waiting.filter((job) => queue.controls && job.ordered)
   return {
     slots: queue.slots,
@@ -123,6 +139,7 @@ export function buildHeavyQueueView(queue: HeavyCommandQueue): HeavyQueueView {
         elapsedFromQueue: false,
         position: index + 1,
         place: placeOf(job),
+        ...leaderOf(job),
         can: {
           startNow: orderable.includes(job),
           remove: queue.controls,

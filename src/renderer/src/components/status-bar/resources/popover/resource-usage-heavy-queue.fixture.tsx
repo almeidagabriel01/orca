@@ -144,7 +144,7 @@ const admissionQueue: HeavyCommandQueue = {
   capacity: {
     memAvailMB: 8_424,
     marginMB: 1_024,
-    reservedMB: 6_200,
+    reservedMB: 6_600,
     cpuBusy: 3.1,
     ncpu: 8,
     maxCpu: 7,
@@ -211,6 +211,14 @@ const admissionQueue: HeavyCommandQueue = {
       cwd: '/home/dev/projects/site/apps/web',
       command: 'pnpm lint',
       wait: { code: 'cpu', load: 9.1, maxLoad: 7 }
+    }),
+    job(307, {
+      position: 5,
+      ordered: true,
+      queuedAt: NOW - MIN,
+      workspace: workspace('app', 'mobile'),
+      command: 'lockf -t 2400 ~/.mac-sim-lock maestro test flows/',
+      wait: { code: 'lock', path: '.mac-sim-lock' }
     })
   ]
 }

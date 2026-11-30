@@ -27382,7 +27382,11 @@
       "estimate": "Costuma levar {{value0}} e usar {{value1}} e {{value2}} núcleos",
       "estimateRuns": "aprendido de {{value0}} execuções",
       "estimateGuess": "um palpite padrão",
-      "capacity": "{{value0}} livres · CPU {{value1}}/{{value2}}",
+      "capacityFree": "{{value0}} livres",
+      "capacityCpu": "CPU {{value0}}/{{value1}}",
+      "etaLeft": "faltam {{value0}}",
+      "etaStarts": "começa {{value0}}",
+      "slotsMax": "máx. {{value0}}",
       "wait": {
         "memory": "Precisa de {{value0}}, {{value1}} livres",
         "memoryShort": "Aguardando memória livre",
@@ -27393,7 +27397,7 @@
         "group": "Mesmo grupo rodando",
         "order": "Aguardando a vez",
         "strict": "Medição espera a fila esvaziar",
-        "dedupe": "Mesmo comando que #{{value0}}; vai reaproveitar o resultado",
+        "dedupe": "Mesmo comando que {{value0}}; vai reaproveitar o resultado",
         "dedupeShort": "Mesmo comando já na fila; vai reaproveitar o resultado",
         "lock": "Aguardando a trava {{value0}}",
         "lockShort": "Aguardando uma trava externa"

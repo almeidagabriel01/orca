@@ -1,4 +1,5 @@
 import type { Translate } from '@/i18n/use-translate'
+import type { HeavyQueueRow } from './resource-heavy-queue-view'
 import type {
   HeavyCommandJob,
   HeavyJobWait,
@@ -11,7 +12,7 @@ const MIB = 1024 * 1024
 
 const megabytes = (mb: number): string => formatMemoryCompact(mb * MIB, 'capacity')
 
-function waitText(wait: HeavyJobWait, dedupeOf: number | null | undefined, t: Translate): string {
+function waitText(wait: HeavyJobWait, leader: string | null, t: Translate): string {
   const texts: Record<HeavyJobWait['code'], () => string> = {
     memory: () =>
       wait.needMB !== undefined && wait.freeMB !== undefined
@@ -39,27 +40,45 @@ function waitText(wait: HeavyJobWait, dedupeOf: number | null | undefined, t: Tr
             value0: wait.path
           })
         : t('resourceManager.heavyQueue.wait.lockShort', 'Waiting for an external lock'),
-    dedupe: () => {
-      const leader = wait.pid ?? dedupeOf
-      return leader
+    dedupe: () =>
+      leader
         ? t(
             'resourceManager.heavyQueue.wait.dedupe',
-            'Same command as #{{value0}}; will reuse its result',
-            { value0: leader }
+            'Same command as {{value0}}; will reuse its result',
+            {
+              value0: leader
+            }
           )
         : t(
             'resourceManager.heavyQueue.wait.dedupeShort',
             'Same command already queued; will reuse its result'
           )
-    }
   }
   return texts[wait.code]()
 }
 
+function leaderLabel(leader: NonNullable<HeavyQueueRow['leader']>, t: Translate): string {
+  const where =
+    leader.slot !== null
+      ? t('resourceManager.heavyQueue.slot', 'Slot {{value0}}', { value0: leader.slot })
+      : leader.position !== null
+        ? t('resourceManager.heavyQueue.position', '#{{value0}}', { value0: leader.position })
+        : null
+  return where ? `${where} · ${leader.place}` : leader.place
+}
+
+/** The eta as a visible label: time left while running, time to start while waiting. */
+export function heavyJobEtaLabel(job: HeavyCommandJob, eta: string, t: Translate): string {
+  return job.status === 'running'
+    ? t('resourceManager.heavyQueue.etaLeft', '{{value0}} left', { value0: eta })
+    : t('resourceManager.heavyQueue.etaStarts', 'starts {{value0}}', { value0: eta })
+}
+
 /** Why a waiting job has not started; null when the host's script does not say. */
-export function heavyJobWaitText(job: HeavyCommandJob, t: Translate): string | null {
+export function heavyJobWaitText(row: HeavyQueueRow, t: Translate): string | null {
+  const { job } = row
   if (job.wait) {
-    return waitText(job.wait, job.dedupeOf, t)
+    return waitText(job.wait, row.leader ? leaderLabel(row.leader, t) : null, t)
   }
   return job.reason ?? null
 }
@@ -92,12 +111,20 @@ export function heavyJobEtaTooltip(job: HeavyCommandJob, eta: string, t: Transla
   return `${when}. ${usage}, ${basis}.`
 }
 
-/** The queue header's compact capacity: memory left for new jobs (as the waits count it) and busy cores against the limit. */
-export function heavyQueueCapacityText(capacity: HeavyQueueCapacity, t: Translate): string {
-  const freeMB = capacity.memAvailMB - capacity.marginMB - capacity.reservedMB
-  return t('resourceManager.heavyQueue.capacity', '{{value0}} free · CPU {{value1}}/{{value2}}', {
-    value0: megabytes(Math.max(0, freeMB)),
-    value1: capacity.cpuBusy.toFixed(1),
-    value2: Number(capacity.maxCpu.toFixed(1))
-  })
+/** The queue header's capacity: memory left for new jobs (as the waits count it), low below 1 GB, and busy cores against the limit. */
+export function heavyQueueCapacityParts(
+  capacity: HeavyQueueCapacity,
+  t: Translate
+): { free: string; low: boolean; cpu: string } {
+  const freeMB = Math.max(0, capacity.memAvailMB - capacity.marginMB - capacity.reservedMB)
+  return {
+    free: t('resourceManager.heavyQueue.capacityFree', '{{value0}} free', {
+      value0: megabytes(freeMB)
+    }),
+    low: freeMB < 1024,
+    cpu: t('resourceManager.heavyQueue.capacityCpu', 'CPU {{value0}}/{{value1}}', {
+      value0: capacity.cpuBusy.toFixed(1),
+      value1: Number(capacity.maxCpu.toFixed(1))
+    })
+  }
 }

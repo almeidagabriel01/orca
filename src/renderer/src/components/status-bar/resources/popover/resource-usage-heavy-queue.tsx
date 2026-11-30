@@ -13,7 +13,7 @@ import {
 } from './resource-heavy-queue-view'
 import { callHeavyQueueAction, useHeavyQueueActions } from './resource-heavy-queue-actions'
 import { SortableQueueRows } from './resource-heavy-queue-sortable'
-import { heavyQueueCapacityText } from './resource-heavy-job-wait-text'
+import { heavyQueueCapacityParts } from './resource-heavy-job-wait-text'
 import { QueueAction, QueueRow, type RowMoveHosts } from './resource-heavy-queue-row'
 import {
   executeHeavyJobMove,
@@ -122,6 +122,7 @@ export function HostHeavyQueue({
     )
   const rows = [...view.running, ...view.moved, ...view.waiting]
   const full = view.busy >= view.slots && view.waiting.length > 0
+  const capacity = queue.capacity ? heavyQueueCapacityParts(queue.capacity, t) : null
   const slotsLabel = t('resourceManager.heavyQueue.slots', 'Runs up to {{count}} at once', {
     count: view.slots,
     defaultValue_one: 'Runs one at a time'
@@ -179,7 +180,15 @@ export function HostHeavyQueue({
               count: view.waiting.length
             })}
           </span>
-          {queue.capacity && ` · ${heavyQueueCapacityText(queue.capacity, t)}`}
+          {capacity && (
+            <>
+              {' · '}
+              <span className={cn(capacity.low && 'font-medium text-status-warning-text')}>
+                {capacity.free}
+              </span>
+              {` · ${capacity.cpu}`}
+            </>
+          )}
         </span>
         <div
           className="flex shrink-0 items-center gap-0.5 [grid-area:stepper]"
@@ -197,7 +206,7 @@ export function HostHeavyQueue({
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="min-w-4 cursor-default text-center text-2xs font-medium tabular-nums text-foreground">
-                {view.slots}
+                {t('resourceManager.heavyQueue.slotsMax', 'max {{value0}}', { value0: view.slots })}
               </span>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={4}>

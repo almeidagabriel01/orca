@@ -15,7 +15,11 @@ import type { HeavyJobMoveRequest } from './resource-heavy-queue-move-items'
 import { QueueRowHostNote } from './resource-heavy-queue-host-note'
 import { MetricPair } from './resource-usage-metrics'
 import { MiddleEllipsisLabel } from '@/components/new-workspace/run-target/MiddleEllipsisLabel'
-import { heavyJobEtaTooltip, heavyJobWaitText } from './resource-heavy-job-wait-text'
+import {
+  heavyJobEtaLabel,
+  heavyJobEtaTooltip,
+  heavyJobWaitText
+} from './resource-heavy-job-wait-text'
 
 const CHIP_CLS =
   'shrink-0 cursor-default rounded-sm border border-border px-1 text-3xs leading-4 text-muted-foreground'
@@ -164,7 +168,9 @@ export function QueueRow({
   const elapsed = formatElapsed(row.elapsedMs)
   // 0 is "now" while waiting and "overdue" while running: neither is worth a column.
   const eta = job.etaS ? `~${formatElapsed(job.etaS * 1000)}` : null
-  const waitText = job.status === 'waiting' ? heavyJobWaitText(job, t) : null
+  const waitText = job.status === 'waiting' ? heavyJobWaitText(row, t) : null
+  // Won't use resources of its own: a dedupe follower, or a job holding a slot without CPU.
+  const dimmed = Boolean(job.dedupeOf) || job.idle === true
   const confirmRun = (): void => {
     setConfirm(null)
     if (confirm === 'remove') {
@@ -226,7 +232,12 @@ export function QueueRow({
           )}
         />
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 [grid-template-areas:'main_actions'_'place_place'_'wait_wait'_'cmd_cmd']">
+      <div
+        className={cn(
+          "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 [grid-template-areas:'main_actions'_'place_place'_'wait_wait'_'cmd_cmd']",
+          dimmed && 'opacity-60'
+        )}
+      >
         <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 text-2xs text-muted-foreground [grid-area:main]">
           {drag?.grip ?? (
             <Icon
@@ -260,7 +271,9 @@ export function QueueRow({
           {eta && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="shrink-0 cursor-default tabular-nums">{eta}</span>
+                <span className="shrink-0 cursor-default tabular-nums">
+                  {heavyJobEtaLabel(job, eta, t)}
+                </span>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={4} className="max-w-64">
                 {heavyJobEtaTooltip(job, eta, t)}

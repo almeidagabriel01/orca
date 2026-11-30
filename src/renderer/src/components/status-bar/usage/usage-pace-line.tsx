@@ -25,6 +25,9 @@ import {
 } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
 
+// The no-break space keeps the dot with the fact before it when a line breaks.
+const FACT_SEPARATOR = '\u00a0· '
+
 /** "Expected 40% · 8% over pace · Runs out Thu 14:05" under a window's bar. */
 export function PaceLine({
   pace,
@@ -44,10 +47,19 @@ export function PaceLine({
   const intlLocale = useIntlLocale()
   const details = formatPaceDetails(pace, display, now, intlLocale, t)
   return (
+    // Why nowrap per fact: a narrow window breaks between facts, never inside "Runs out Wed 5:35 AM".
     <div data-usage-pace={details.tone} className={`tabular-nums ${mutedClass}`}>
-      {details.expected} ·{' '}
-      <span className={inverted ? undefined : paceTextClass(pace)}>{details.verdict}</span>
-      {details.extra.map((line) => ` · ${line}`).join('')}
+      <span className="whitespace-nowrap">{details.expected}</span>
+      {FACT_SEPARATOR}
+      <span className={cn('whitespace-nowrap', !inverted && paceTextClass(pace))}>
+        {details.verdict}
+      </span>
+      {details.extra.map((line) => (
+        <React.Fragment key={line}>
+          {FACT_SEPARATOR}
+          <span className="whitespace-nowrap">{line}</span>
+        </React.Fragment>
+      ))}
     </div>
   )
 }

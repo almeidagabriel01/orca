@@ -4,43 +4,51 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { useIntlLocale } from '@/i18n/use-translate'
 import { middleEllipsis } from '../../../../../shared/text/middle-ellipsis'
 
-type Box = { width: number; font: string; letterSpacing: string }
-
 let measureContext: CanvasRenderingContext2D | null | undefined
 
-function textWidth(text: string, box: Box): number | null {
+type MeasuredFont = { font: string; letterSpacing: string }
+
+function textWidth(text: string, { font, letterSpacing }: MeasuredFont): number | null {
   measureContext ??= document.createElement('canvas').getContext('2d')
   if (!measureContext) {
     return null
   }
-  measureContext.font = box.font
-  // Why: canvas ignores CSS letter-spacing (the app body sets 0.01em); unmeasured, a long label came
-  // out a few px too wide and the span's end-truncation added a second "…".
-  measureContext.letterSpacing = box.letterSpacing === 'normal' ? '0px' : box.letterSpacing
+  measureContext.font = font
+  // Why: the app's letter-spacing is not part of `font`; without it a long label overflows by a few px.
+  // The context is shared and ignores "normal", so reset it explicitly rather than keep the last value.
+  measureContext.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
   return measureContext.measureText(text).width
 }
 
 export function MiddleEllipsisLabel({ text }: { text: string }): React.JSX.Element {
   const locale = useIntlLocale()
   const ref = useRef<HTMLSpanElement>(null)
-  const [box, setBox] = useState<Box | null>(null)
+  const [box, setBox] = useState<({ width: number } & MeasuredFont) | null>(null)
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) {
       return
     }
-    const read = (width: number): Box => {
+    const measure = (width: number): void => {
       const style = getComputedStyle(element)
-      return { width, font: style.font, letterSpacing: style.letterSpacing }
+      setBox((previous) =>
+        previous?.width === width &&
+        previous.font === style.font &&
+        previous.letterSpacing === style.letterSpacing
+          ? previous
+          : { width, font: style.font, letterSpacing: style.letterSpacing }
+      )
     }
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry?.contentRect.width ?? 0
-      setBox((previous) => (previous?.width === width ? previous : read(width)))
-    })
+    const observer = new ResizeObserver(([entry]) => measure(entry?.contentRect.width ?? 0))
     observer.observe(element)
-    // Why: a width measured with the fallback font is wrong once the web font arrives.
+    // A web font that finishes loading changes glyph widths without resizing the box.
     let live = true
-    void document.fonts?.ready.then(() => live && setBox(read(element.clientWidth)))
+    void document.fonts?.ready.then(() => {
+      if (live) {
+        // A fresh object re-renders even when the computed style string is unchanged.
+        setBox((previous) => (previous ? { ...previous } : previous))
+      }
+    })
     return () => {
       live = false
       observer.disconnect()

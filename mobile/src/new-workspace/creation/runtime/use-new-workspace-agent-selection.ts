@@ -12,6 +12,8 @@ import { MOBILE_AGENT_CATALOG as NEW_WORKTREE_AGENT_OPTIONS } from '../../../age
 export function useNewWorkspaceAgentSelection(args: {
   visible: boolean
   runtimeSettings: NewWorktreeRuntimeSettings | null
+  /** The project's own default agent, over the host's. */
+  projectDefaultAgent?: string
   detectedAgentIds: Set<string> | null
 }): {
   selectedAgent: NewWorktreeAgentOption
@@ -20,6 +22,10 @@ export function useNewWorkspaceAgentSelection(args: {
   pickerAgentOptions: NewWorktreeAgentOption[]
 } {
   const t = useMobileTranslation()
+  const runtimeSettings =
+    args.projectDefaultAgent && args.runtimeSettings
+      ? { ...args.runtimeSettings, defaultTuiAgent: args.projectDefaultAgent }
+      : args.runtimeSettings
   const [selectedAgentState, setSelectedAgent] = useState<NewWorktreeAgentOption>(
     NEW_WORKTREE_AGENT_OPTIONS[0]!
   )
@@ -28,7 +34,7 @@ export function useNewWorkspaceAgentSelection(args: {
     visible: args.visible,
     selectedAgent: selectedAgentState,
     agentOverridden: agentOverriddenState,
-    runtimeSettings: args.runtimeSettings,
+    runtimeSettings,
     detectedAgentIds: args.detectedAgentIds
   })
   if (
@@ -42,7 +48,7 @@ export function useNewWorkspaceAgentSelection(args: {
     (agent: NewWorktreeAgentOption) =>
       agent.id !== '__blank__' &&
       (args.detectedAgentIds === null || args.detectedAgentIds.has(agent.id)) &&
-      isMobileTuiAgentEnabled(agent.id, args.runtimeSettings?.disabledTuiAgents)
+      isMobileTuiAgentEnabled(agent.id, runtimeSettings?.disabledTuiAgents)
   )
   const blankAgent = {
     ...NEW_WORKTREE_BLANK_AGENT,

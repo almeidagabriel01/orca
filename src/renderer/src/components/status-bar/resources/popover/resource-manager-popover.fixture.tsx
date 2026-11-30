@@ -21,7 +21,7 @@ import {
 } from './resource-manager-popover-fixtures'
 
 const SURFACE =
-  'flex flex-col overflow-hidden rounded-md border border-black/14 bg-floating-surface text-popover-foreground dark:border-white/14'
+  'flex flex-col overflow-hidden rounded-md border border-black/14 bg-popover text-popover-foreground dark:border-white/14'
 
 function Popover({
   height,

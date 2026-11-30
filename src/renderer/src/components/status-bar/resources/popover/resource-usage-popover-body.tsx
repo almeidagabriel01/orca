@@ -120,7 +120,7 @@ export function renderResourceUsagePopoverBody(
       <div className={cn('min-h-0 flex-1', RESOURCE_SCROLL_CLS)}>
         {overview}
         {(unifiedRepos.length > 0 || resourceSnapshot) && (
-          <div className="sticky top-0 z-10 border-y border-border bg-floating-surface">
+          <div className="sticky top-0 z-10 border-y border-border bg-popover">
             <div className="flex items-center gap-1 pt-1.5 pr-2 pl-3">
               {unifiedRepos.length > 0 ? (
                 <div className="relative min-w-0 flex-1">

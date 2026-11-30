@@ -107,7 +107,7 @@ export function MetricPair({
     <div className={cn('relative', METRIC_COLUMNS_CLS, size === 'small' && 'text-2xs')}>
       {action && (
         // Why: beside the columns, over the label's end; only pointer hover or keyboard focus shows it, so a click never pins it.
-        <span className="pointer-events-none absolute inset-y-0 right-full mr-1 flex items-center rounded-md bg-floating-surface opacity-0 group-hover/row:pointer-events-auto group-hover/row:bg-accent group-hover/row:opacity-100 group-has-[:focus-visible]/row:pointer-events-auto group-has-[:focus-visible]/row:opacity-100">
+        <span className="pointer-events-none absolute inset-y-0 right-full mr-1 flex items-center rounded-md bg-popover opacity-0 group-hover/row:pointer-events-auto group-hover/row:bg-accent group-hover/row:opacity-100 group-has-[:focus-visible]/row:pointer-events-auto group-has-[:focus-visible]/row:opacity-100">
           {action}
         </span>
       )}

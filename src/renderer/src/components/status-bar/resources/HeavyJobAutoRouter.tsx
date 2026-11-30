@@ -50,8 +50,8 @@ function hostLabel(id: string): string {
 }
 
 /**
- * Reads every host's heavy queue so "Run on" routes new jobs with the Resource Manager closed.
- * Mounted only while a preference is saved; paused while the window is hidden, since moves of
+ * Reads every host's heavy queue so "Run on" and overflow route jobs with the Resource Manager closed.
+ * Mounted while a preference is saved or overflow is on; paused while the window is hidden, since moves of
  * this computer's jobs need a visible window.
  */
 export function HeavyJobAutoRouter(): null {

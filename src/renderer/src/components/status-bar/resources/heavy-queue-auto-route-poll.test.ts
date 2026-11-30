@@ -5,9 +5,10 @@ const queue = { readAt: 1, slots: 1, controls: true, canStop: true, jobs: [] }
 const notFound = Object.assign(new Error('method not found'), { code: 'method_not_found' })
 
 describe('pollHeavyQueues', () => {
-  it('asks no host without a run-host preference', async () => {
+  it('asks no host without a run-host preference or overflow', async () => {
     const read = vi.fn(async (_id: string) => queue)
-    for (const settings of [null, {}, { heavyRunHostDefault: null, projectRunHostIds: {} }]) {
+    const off = { heavyAutoOverflow: false }
+    for (const settings of [off, { ...off, heavyRunHostDefault: null, projectRunHostIds: {} }]) {
       expect(await pollHeavyQueues(settings, ['local', 'env-a'], read, new Set())).toEqual([])
     }
     expect(read).not.toHaveBeenCalled()

@@ -1,6 +1,7 @@
 import type { HeavyCommandQueue } from '../../../../../shared/diagnostics/process-stats-types'
 import {
   hasRunHostPreference,
+  isHeavyAutoOverflowOn,
   type ProjectRunHostSettings
 } from '../../../../../shared/execution-host/project-run-host-preference'
 import { parseHeavyCommandQueue } from '../host-connections/heavy-command-queue-parse'
@@ -10,7 +11,7 @@ import { hasErrorCode } from '../host-connections/runtime-host-resources'
 export type PolledHeavyQueue = { id: string; queue: HeavyCommandQueue }
 
 /**
- * One read of every candidate host's queue; no host is asked without a preference or a second host.
+ * One read of every candidate host's queue; no host is asked without a preference or overflow, or without a second host.
  * A host lacking the method is remembered in unsupported and never asked again.
  */
 export async function pollHeavyQueues(
@@ -20,7 +21,7 @@ export async function pollHeavyQueues(
   unsupported: Set<string>
 ): Promise<PolledHeavyQueue[]> {
   const asked = hostIds.filter((id) => !unsupported.has(id))
-  if (!hasRunHostPreference(settings) || asked.length < 2) {
+  if ((!hasRunHostPreference(settings) && !isHeavyAutoOverflowOn(settings)) || asked.length < 2) {
     return []
   }
   const replies = await Promise.all(

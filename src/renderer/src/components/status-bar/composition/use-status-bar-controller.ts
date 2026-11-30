@@ -166,6 +166,8 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   // OpenCode Go usage can use web credentials independently of CLI detection.
   const visibleOpencodeGo = getVisibleUsageProvider('opencode-go', opencodeGo, usageSettings)
   const showOpencodeGo = visibleOpencodeGo !== null && statusBarItems.includes('opencode-go')
+  // Why positive detection only: Orca reads no Antigravity state, and a remote owner's PATH is unknown here.
+  const showAntigravityUsageNotice = detectedAgentIds?.includes('antigravity') === true
   const showSsh = statusBarItems.includes('ssh')
   const showResourceUsage = statusBarItems.includes('resource-usage')
   const showPorts = statusBarItems.includes('ports')
@@ -297,6 +299,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     ...usagePreferences,
     setMenuOpen,
     setMenuPoint,
+    showAntigravityUsageNotice,
     showEmptyUsageCta,
     showFloatingTerminalToggle,
     showFloatingWorkspaceAttentionDot,

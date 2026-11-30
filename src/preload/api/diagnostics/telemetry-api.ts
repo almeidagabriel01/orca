@@ -8,6 +8,7 @@ import type {
   HeavyJobTargetRequest
 } from '../../../shared/diagnostics/heavy-job-move-types'
 import type { TelemetryConsentState } from '../../../shared/telemetry/telemetry-consent-types'
+import type { FrameMainWindowState } from '../../../shared/diagnostics/frame-window-state'
 import type {
   HeavyQueueCounts,
   MemorySnapshot,
@@ -80,6 +81,7 @@ export type DiagnosticsApi = {
   discardBundlePreview: (bundleSubmissionId: string) => Promise<void>
   uploadBundle: (bundleSubmissionId: string) => Promise<DiagnosticsUploadPayload>
   deleteBundle: (ticketId: string) => Promise<void>
+  readFrameWindowState: () => Promise<FrameMainWindowState>
 }
 
 export type TelemetryApi = {

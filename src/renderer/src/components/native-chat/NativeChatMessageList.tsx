@@ -85,6 +85,7 @@ export function NativeChatMessageList({
   railOutline = null,
   isVisible = true,
   isWorking,
+  runningTurnId,
   expandSignal,
   workingStartedAt,
   settledTurns,
@@ -120,6 +121,7 @@ export function NativeChatMessageList({
   railOutline?: readonly NativeChatRailOutlineEntry[] | null
   isVisible?: boolean
   isWorking: boolean
+  runningTurnId?: string | null
   /** Toolbar-driven desired open state for every tool run; each flip re-syncs. */
   expandSignal: boolean
   workingStartedAt?: number | null
@@ -195,8 +197,13 @@ export function NativeChatMessageList({
     thinking
   })
   // Only unshown prompts need a waiting tail row; prompt cards explain their own wait.
-  const tailRow = transcriptTailRow(turnWorking, awaitingInput)
-  const lifecycleWorking = subagentId === null && session.transcriptLifecycle?.state === 'working'
+  const tailRow = transcriptTailRow(turnWorking, awaitingInput, {
+    liveTurnKey,
+    runningTurnId,
+    shownRows: structureMessages ?? rows,
+    deliveryNotices,
+    stopping
+  })
   const { measureContent, typography } = useNativeChatRowTypography(contentRef)
   const forkOffer = useNativeChatSideChatForkOffer(latestTurnKey)
   const transcript = useNativeChatTranscriptSlots({
@@ -212,7 +219,7 @@ export function NativeChatMessageList({
     openedPullRequests: openedPullRequests.byTurn,
     expandedTurnKeys: expandedTurnIds,
     isWorking: working,
-    lifecycleWorking,
+    lifecycleWorking: subagentId === null && session.transcriptLifecycle?.state === 'working',
     subagentHeads: scope.heads,
     forkOffer,
     line: {
@@ -268,8 +275,7 @@ export function NativeChatMessageList({
     onLeaveEnd: historyRetention.leaveEnd,
     onReturnToEnd: historyRetention.returnToEnd
   })
-  const { showJump, onScroll, scrollToBottom, readerAtEnd, scrollMessageToTop } = transcriptScroll
-  const { readerLeavesEnd, recordReaderScroll } = transcriptScroll
+  const { readerAtEnd, scrollMessageToTop, readerLeavesEnd, recordReaderScroll } = transcriptScroll
   const toolRunScroll = useToolRunScroll(scrollRef, isVisible, transcriptWindow, transcriptScroll)
   const olderHistory = useNativeChatOlderHistoryAutoload({
     scrollRef,
@@ -311,7 +317,7 @@ export function NativeChatMessageList({
     scrollMessageToTop,
     readerLeavesEnd,
     readerAtEnd,
-    scrollToBottom
+    scrollToBottom: transcriptScroll.scrollToBottom
   })
   const { beginNavigation, jumpToLatest } = navigation
   const railRef = useRef<HTMLDivElement | null>(null)
@@ -329,7 +335,7 @@ export function NativeChatMessageList({
   useNativeChatMessageListHandle(ref, {
     readerAtEnd,
     beginNavigation,
-    scrollToBottom,
+    scrollToBottom: transcriptScroll.scrollToBottom,
     onSent: newRows.dismiss,
     revealFindMatch: readerInput.revealFindMatch,
     slots: allSlots
@@ -362,10 +368,10 @@ export function NativeChatMessageList({
             {scope.header}
             <NativeChatTranscriptViewport
               scrollRef={scrollRef}
-              scrollerProps={{ onScroll, ...readerInput.scrollerProps }}
+              scrollerProps={{ onScroll: transcriptScroll.onScroll, ...readerInput.scrollerProps }}
               toolRunScroll={toolRunScroll}
               forwardedGesture={readerInput.forwardedGesture}
-              showJump={showJump}
+              showJump={transcriptScroll.showJump}
               onJump={jumpToLatest}
               label={scope.regionLabel}
               memoryKey={transcriptKey}

@@ -153,6 +153,7 @@ const Panel = ({ children }: { children: React.ReactNode }): React.JSX.Element =
 const terminal = (): React.JSX.Element => (
   <Panel>
     <SessionRow
+      level={1}
       session={session}
       worktreeId="shop-app"
       workspacePath={WORKSPACE}
@@ -165,6 +166,7 @@ const terminal = (): React.JSX.Element => (
 const chatRows = (): React.JSX.Element => (
   <Panel>
     <ChatRows
+      level={1}
       chats={[chat]}
       worktreeId="shop-app"
       workspacePath={WORKSPACE}

@@ -12,8 +12,7 @@ import {
 import { readStoredWebRuntimeEnvironment } from '../../pairing/web-runtime-environment'
 import {
   mergeSettings,
-  stripRetiredWebChatSettings,
-  stripRunHostIds,
+  stripRuntimeWebSettings,
   migrateStoredWebSettings,
   needsChatUiChoiceCarry,
   retainOriginalWebChatSetting,
@@ -27,6 +26,7 @@ import {
 } from '../../runtime/client/web-runtime-session'
 import { zcodePlanSiteOwner, settingsForZcodePlanSiteOwner } from './web-zcode-plan-site'
 import * as cardPreferences from '../workspaces/web-worktree-card-style-sync'
+import { seedBrowserCohortDefaults } from './web-defaults-cohort'
 import { SETTINGS_STORAGE_KEY, UI_STORAGE_KEY, readJson, writeJson } from '../web-storage'
 
 export type WebSettingsApi = NonNullable<PreloadApi['settings']>
@@ -51,10 +51,7 @@ export function getStoredSettings(): GlobalSettings {
   const hasStoredSettings = isStoredSettingsObject(rawStoredSettings)
   const stored = readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {})
   const migratedStored = migrateStoredWebSettings(stored)
-  if (hasStoredSettings && typeof migratedStored.experimentalAppRail !== 'boolean') {
-    // Existing browser profiles keep the app rail off unless they explicitly chose it.
-    migratedStored.experimentalAppRail = false
-  }
+  seedBrowserCohortDefaults(migratedStored, rawStoredSettings)
   delete migratedStored.nativeChatAutoContinueAfterUsageLimit
   if (
     hasStoredSettings &&
@@ -74,6 +71,8 @@ export function getStoredSettings(): GlobalSettings {
       stored.pluginAppThemeLight !== migratedStored.pluginAppThemeLight ||
       stored.pluginAppThemeDark !== migratedStored.pluginAppThemeDark ||
       stored.experimentalAppRail !== migratedStored.experimentalAppRail ||
+      stored.showMobileButton !== migratedStored.showMobileButton ||
+      stored.nativeChatComposerDetails !== migratedStored.nativeChatComposerDetails ||
       needsChatUiChoiceCarry(stored) ||
       stored.uiLanguagePortugueseMigrationApplied !== true)
   ) {
@@ -253,7 +252,7 @@ export async function syncRuntimeBackedSettings(
               )
             : await callRuntimeResult<SettingsResult>('settings.update', runtimeUpdates, 15_000)
         chatSettings.publish(requestedEnvironment, result.settings)
-        const runtimeSettings = stripRunHostIds(stripRetiredWebChatSettings(result.settings))
+        const runtimeSettings = stripRuntimeWebSettings(result.settings)
         delete runtimeSettings.nativeChatAutoContinueAfterUsageLimit
         delete runtimeSettings.agentDefaultSurface
         delete runtimeSettings.nativeChatProviders

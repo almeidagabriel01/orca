@@ -55,8 +55,7 @@ function Popover({
             {renderResourceUsageSummary({
               ownerSplit: popoverOwnerSplit,
               commitBadgeLabel: null,
-              commitToneClass: null,
-              orphanCount: 0
+              commitToneClass: null
             })}
             <ResourceHostCards hosts={hosts} />
           </>

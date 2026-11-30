@@ -69,6 +69,7 @@ export function StatusBarUsageArea({
     statusBarUsageAccounts,
     setStatusBarUsageAccounts,
     setStatusBarUsageMode,
+    showAntigravityUsageNotice,
     showEmptyUsageCta,
     statusBarUsageMode,
     usageMenuFocusHandoff,
@@ -257,6 +258,7 @@ export function StatusBarUsageArea({
                   {...(usageChips.some((chip) => chip.accountLabel !== undefined)
                     ? { accountRows: usageChips }
                     : {})}
+                  showAntigravityNotice={showAntigravityUsageNotice}
                   display={usagePercentageDisplay}
                   statusBarUsageMode={statusBarUsageMode}
                   onStatusBarUsageModeChange={setStatusBarUsageMode}

@@ -7,7 +7,7 @@ import { installWindowVisibilityInterval } from '@/lib/window-activity/window-vi
 import type { SessionProcessTree } from '../../../../../../shared/diagnostics/process-stats-types'
 import { hasErrorCode } from '../../host-connections/runtime-host-resources'
 import { RESOURCE_POLL_MS } from '../use-resource-memory-snapshot'
-import { MetricPair, ROW_TRAILING_GUTTER_CLS } from './resource-usage-metrics'
+import { MetricPair } from './resource-usage-metrics'
 import {
   buildProcessForest,
   formatElapsed,
@@ -136,7 +136,7 @@ function TreeRow({
 }): React.JSX.Element {
   return (
     <div
-      className={`group/procrow flex items-center gap-1.5 py-1 pr-3 ${TREE_ROW_INDENT_CLS}`}
+      className={`group/procrow flex items-center gap-1.5 py-1 pr-2 ${TREE_ROW_INDENT_CLS}`}
       style={{ paddingLeft: `calc(var(--proc-indent) + ${depth} * var(--proc-step))` }}
     >
       {toggle ?? <span className="w-4 shrink-0" aria-hidden />}
@@ -200,7 +200,6 @@ function ProcessRow({
         size="small"
         flagHeavy
       />
-      <span className={ROW_TRAILING_GUTTER_CLS} aria-hidden />
     </TreeRow>
   )
 }
@@ -304,7 +303,6 @@ export function SessionProcessTreeView({
             })}
           </span>
           <MetricPair cpu={group.cpu} memory={group.memory} size="small" />
-          <span className={ROW_TRAILING_GUTTER_CLS} aria-hidden />
         </TreeRow>
       )
       if (open) {

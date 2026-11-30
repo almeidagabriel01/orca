@@ -60,6 +60,13 @@ export function stripRunHostIds(settings: Partial<GlobalSettings>): Partial<Glob
   return current
 }
 
+/** A host's settings as this browser keeps them: no retired chat keys, no host-relative run ids. */
+export function stripRuntimeWebSettings(
+  settings: Partial<GlobalSettings>
+): Partial<GlobalSettings> {
+  return stripRunHostIds(stripRetiredWebChatSettings(settings))
+}
+
 export function stripRetiredWebChatSettings(
   settings: Partial<GlobalSettings>
 ): Partial<GlobalSettings> {

@@ -114,7 +114,47 @@ export type HeavyCommandQueue = {
   peers?: HeavyQueuePeer[]
   /** True when the host's script can move a job to a peer (`move-host`). */
   canMoveHost?: boolean
+  /** What the script's admission sees now; absent from older scripts. */
+  capacity?: HeavyQueueCapacity | null
   jobs: HeavyCommandJob[]
+}
+
+export type HeavyQueueCapacity = {
+  memAvailMB: number
+  marginMB: number
+  reservedMB: number
+  /** Cores busy now, against maxCpu cores the queue lets heavy work use. */
+  cpuBusy: number
+  ncpu: number
+  maxCpu: number
+  cap: number
+}
+
+/** What the script learned the command uses; samples 0 means a default guess. cpu is in cores. */
+export type HeavyJobEstimate = { memMB: number; cpu: number; durationS: number; samples: number }
+
+export const HEAVY_JOB_WAIT_CODES = [
+  'memory',
+  'cpu',
+  'cap',
+  'exclusive',
+  'group',
+  'order',
+  'strict',
+  'dedupe',
+  'lock'
+] as const
+
+/** Why a waiting job has not started; pid names the dedupe leader. */
+export type HeavyJobWait = {
+  code: (typeof HEAVY_JOB_WAIT_CODES)[number]
+  needMB?: number
+  /** Basename of the external lock file a `lock` wait is held by. */
+  path?: string
+  freeMB?: number
+  load?: number
+  maxLoad?: number
+  pid?: number
 }
 
 export type HeavyCommandJob = {
@@ -152,6 +192,17 @@ export type HeavyCommandJob = {
   /** What the job's tree uses now, cpu as percent of one core; absent where the host does not measure it. */
   cpu?: number
   memory?: number
+  estimate?: HeavyJobEstimate | null
+  /** Set while waiting. */
+  wait?: HeavyJobWait | null
+  /** The script's own words for the wait, shown only without a known wait code. */
+  reason?: string | null
+  /** Waiting: seconds until it should start; running: seconds until it should finish. */
+  etaS?: number | null
+  /** Running with no CPU for a long while. */
+  idle?: boolean
+  /** Waiting to reuse the result of this pid's identical command. */
+  dedupeOf?: number | null
 }
 
 export type HeavyJobMovedTo = { peer: string; alias: string; hostname: string | null }

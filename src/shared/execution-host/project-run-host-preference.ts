@@ -8,6 +8,8 @@ export type ProjectRunHostSettings = {
   projectRunHostIds?: ProjectRunHostIds
   /** "Run heavy work on": null = automatic (no preference). */
   heavyRunHostDefault?: ExecutionHostId | null
+  /** Move a heavy job stuck on a full host to an idle one; absent = on. */
+  heavyAutoOverflow?: boolean
 }
 
 /** What the preference readers need; null project map = none saved. */
@@ -101,4 +103,10 @@ export function hasRunHostPreference(settings: RunHostPreferenceInput | null | u
     runHostOrNull(settings?.heavyRunHostDefault) ||
     Object.values(settings?.projectRunHostIds ?? {}).some(runHostOrNull)
   )
+}
+
+export function isHeavyAutoOverflowOn(
+  settings: Pick<ProjectRunHostSettings, 'heavyAutoOverflow'> | null | undefined
+): boolean {
+  return settings?.heavyAutoOverflow !== false
 }

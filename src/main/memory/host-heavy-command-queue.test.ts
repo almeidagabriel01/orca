@@ -257,6 +257,76 @@ describe('parseHeavyQueueListing', () => {
     expect(listing?.jobs[1]?.argv).toBeUndefined()
     expect(parseHeavyQueueListing({ version: 2, jobs: [] })?.canMoveHost).toBeUndefined()
   })
+
+  it('reads admission fields by status, and drops unknown codes and malformed sizes', () => {
+    const job = { queuedAt: 1, startedAt: 2, cwd: '/r', command: 'x' }
+    const listing = parseHeavyQueueListing({
+      version: 2,
+      slots: 2,
+      capacity: {
+        memAvailMB: 4300,
+        marginMB: 1024,
+        reservedMB: 0,
+        cpuBusy: 3.1,
+        ncpu: 8,
+        maxCpu: 7,
+        cap: 4
+      },
+      jobs: [
+        {
+          ...job,
+          pid: 1,
+          status: 'running',
+          slot: 1,
+          idle: true,
+          etaS: 240,
+          rssMB: 512,
+          cpuNow: 1.5,
+          wait: { code: 'cpu' },
+          estimate: { memMB: 900, cpu: 2, durationS: 60, samples: 3 }
+        },
+        {
+          ...job,
+          pid: 2,
+          status: 'waiting',
+          idle: true,
+          dedupeOf: 1,
+          reason: 'r'.repeat(1000),
+          wait: { code: 'memory', needMB: 3200, freeMB: -300, load: -1, pid: 'x' },
+          estimate: { memMB: 900, cpu: -1, durationS: 60, samples: 0 }
+        },
+        { ...job, pid: 3, status: 'waiting', wait: { code: 'nope' }, etaS: 1.5 }
+      ]
+    })
+    expect(listing?.capacity).toEqual({
+      memAvailMB: 4300,
+      marginMB: 1024,
+      reservedMB: 0,
+      cpuBusy: 3.1,
+      ncpu: 8,
+      maxCpu: 7,
+      cap: 4
+    })
+    const [running, waiting, unknown] = listing?.jobs ?? []
+    expect(running).toMatchObject({
+      idle: true,
+      etaS: 240,
+      cpu: 150,
+      memory: 512 * 1024 * 1024,
+      estimate: { memMB: 900, cpu: 2, durationS: 60, samples: 3 }
+    })
+    expect(running?.wait).toBeUndefined()
+    expect(waiting).toMatchObject({ dedupeOf: 1 })
+    expect(waiting?.wait).toEqual({ code: 'memory', needMB: 3200, freeMB: 0 })
+    expect(waiting?.reason).toHaveLength(256)
+    expect(waiting?.idle).toBeUndefined()
+    expect(waiting?.estimate).toBeUndefined()
+    expect(unknown?.wait).toBeUndefined()
+    expect(unknown?.etaS).toBeUndefined()
+    expect(
+      parseHeavyQueueListing({ version: 2, jobs: [], capacity: { cap: 1 } })?.capacity
+    ).toBeUndefined()
+  })
 })
 
 describe('attributeHeavyQueueWorkspaces', () => {

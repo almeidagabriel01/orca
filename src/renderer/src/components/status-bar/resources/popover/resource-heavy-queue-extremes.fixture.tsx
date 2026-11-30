@@ -53,18 +53,39 @@ const host: ResourceHostSummary = {
       slots: 1,
       controls: true,
       canStop: true,
+      capacity: {
+        memAvailMB: 8400,
+        marginMB: 1024,
+        reservedMB: 6200,
+        cpuBusy: 13.4,
+        ncpu: 16,
+        maxCpu: 14,
+        cap: 4
+      },
       jobs: [
         job(1, {
           status: 'running',
           slot: 1,
           ordered: false,
           direct: true,
+          idle: true,
+          etaS: 86_000,
           workspace: undefined,
           cwd: `/home/dev/${'very-long-directory-name/'.repeat(4)}app`,
           command: PATH_COMMAND
         }),
-        job(2, { position: 1, command: SPACED_COMMAND }),
-        job(3, { position: 2, command: PATH_COMMAND }),
+        job(2, {
+          position: 1,
+          etaS: 7_200,
+          wait: { code: 'memory', needMB: 12_800, freeMB: 1_100 },
+          command: SPACED_COMMAND
+        }),
+        job(3, {
+          position: 2,
+          wait: { code: 'dedupe', pid: 4_194_303 },
+          dedupeOf: 4_194_303,
+          command: PATH_COMMAND
+        }),
         job(4, { ordered: false, direct: true, command: SPACED_COMMAND })
       ]
     }

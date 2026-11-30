@@ -129,6 +129,104 @@ const hosts: ResourceHostSummary[] = [
   host('env-none', 'no-queue', null)
 ]
 
+const estimate = (durationS: number, samples: number) => ({
+  memMB: 2_400,
+  cpu: 2.5,
+  durationS,
+  samples
+})
+
+// Every admission state the script reports: capacity, waits by code, eta, idle and a dedupe follower.
+const admissionQueue: HeavyCommandQueue = {
+  readAt: NOW,
+  slots: 3,
+  controls: true,
+  capacity: {
+    memAvailMB: 8_424,
+    marginMB: 1_024,
+    reservedMB: 6_200,
+    cpuBusy: 3.1,
+    ncpu: 8,
+    maxCpu: 7,
+    cap: 4
+  },
+  jobs: [
+    job(301, {
+      status: 'running',
+      slot: 1,
+      queuedAt: NOW - 24 * MIN,
+      startedAt: NOW - 22 * MIN,
+      workspace: workspace('orca', 'hydra'),
+      command: 'pnpm tc:web',
+      etaS: 240,
+      estimate: estimate(1_560, 12),
+      cpu: 240,
+      memory: 2.3 * GIB
+    }),
+    job(302, {
+      status: 'running',
+      slot: 2,
+      queuedAt: NOW - 58 * MIN,
+      startedAt: NOW - 55 * MIN,
+      workspace: workspace('shop', 'porpoise'),
+      command: 'npx playwright test --ui',
+      idle: true,
+      cpu: 0,
+      memory: 0.6 * GIB
+    }),
+    job(303, {
+      position: 1,
+      ordered: true,
+      queuedAt: NOW - 9 * MIN,
+      workspace: workspace('orca', 'snakehead'),
+      command: 'pnpm test:e2e',
+      wait: { code: 'memory', needMB: 3_200, freeMB: 1_200 },
+      etaS: 300,
+      estimate: estimate(900, 4)
+    }),
+    job(304, {
+      position: 2,
+      ordered: true,
+      queuedAt: NOW - 6 * MIN,
+      workspace: workspace('orca', 'cardinalfish'),
+      command: 'pnpm build',
+      wait: { code: 'exclusive' },
+      etaS: 780,
+      estimate: estimate(420, 0)
+    }),
+    job(305, {
+      position: 3,
+      ordered: true,
+      queuedAt: NOW - 2 * MIN,
+      workspace: workspace('orca', 'hydra'),
+      command: 'pnpm tc:web',
+      wait: { code: 'dedupe', pid: 301 },
+      dedupeOf: 301,
+      etaS: 240
+    }),
+    job(306, {
+      position: 4,
+      ordered: true,
+      queuedAt: NOW - MIN,
+      cwd: '/home/dev/projects/site/apps/web',
+      command: 'pnpm lint',
+      wait: { code: 'cpu', load: 9.1, maxLoad: 7 }
+    })
+  ]
+}
+
+function AdmissionQueue(): React.JSX.Element {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border">
+      <HostHeavyQueue hostId="env-admission" label="vps" queue={admissionQueue} />
+    </div>
+  )
+}
+
+export const admission = defineFixture({ width: 512, render: () => <AdmissionQueue /> })
+
+export const narrowAdmission = defineFixture({ width: 352, render: () => <AdmissionQueue /> })
+
 function Queues(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2">

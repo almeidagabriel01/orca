@@ -13,6 +13,7 @@ import {
 } from './resource-heavy-queue-view'
 import { callHeavyQueueAction, useHeavyQueueActions } from './resource-heavy-queue-actions'
 import { SortableQueueRows } from './resource-heavy-queue-sortable'
+import { heavyQueueCapacityText } from './resource-heavy-job-wait-text'
 import { QueueAction, QueueRow, type RowMoveHosts } from './resource-heavy-queue-row'
 import {
   executeHeavyJobMove,
@@ -178,6 +179,7 @@ export function HostHeavyQueue({
               count: view.waiting.length
             })}
           </span>
+          {queue.capacity && ` · ${heavyQueueCapacityText(queue.capacity, t)}`}
         </span>
         <div
           className="flex shrink-0 items-center gap-0.5 [grid-area:stepper]"

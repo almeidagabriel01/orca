@@ -15,6 +15,10 @@ import type { HeavyJobMoveRequest } from './resource-heavy-queue-move-items'
 import { QueueRowHostNote } from './resource-heavy-queue-host-note'
 import { MetricPair } from './resource-usage-metrics'
 import { MiddleEllipsisLabel } from '@/components/new-workspace/run-target/MiddleEllipsisLabel'
+import { heavyJobEtaTooltip, heavyJobWaitText } from './resource-heavy-job-wait-text'
+
+const CHIP_CLS =
+  'shrink-0 cursor-default rounded-sm border border-border px-1 text-3xs leading-4 text-muted-foreground'
 
 /** What a row needs to offer "Run on <host>"; source is null when this host's queue can't move jobs. */
 export type RowMoveHosts = {
@@ -158,6 +162,9 @@ export function QueueRow({
           : t('resourceManager.heavyQueue.running', 'Running')
       : t('resourceManager.heavyQueue.position', '#{{value0}}', { value0: row.position })
   const elapsed = formatElapsed(row.elapsedMs)
+  // 0 is "now" while waiting and "overdue" while running: neither is worth a column.
+  const eta = job.etaS ? `~${formatElapsed(job.etaS * 1000)}` : null
+  const waitText = job.status === 'waiting' ? heavyJobWaitText(job, t) : null
   const confirmRun = (): void => {
     setConfirm(null)
     if (confirm === 'remove') {
@@ -219,7 +226,7 @@ export function QueueRow({
           )}
         />
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 [grid-template-areas:'main_actions'_'place_place'_'cmd_cmd']">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 [grid-template-areas:'main_actions'_'place_place'_'wait_wait'_'cmd_cmd']">
         <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 text-2xs text-muted-foreground [grid-area:main]">
           {drag?.grip ?? (
             <Icon
@@ -250,17 +257,38 @@ export function QueueRow({
           ) : (
             <span className="w-12 shrink-0 tabular-nums">{elapsed}</span>
           )}
+          {eta && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="shrink-0 cursor-default tabular-nums">{eta}</span>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={4} className="max-w-64">
+                {heavyJobEtaTooltip(job, eta, t)}
+              </TooltipContent>
+            </Tooltip>
+          )}
           {job.direct && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="shrink-0 cursor-default rounded-sm border border-border px-1 text-3xs leading-4 text-muted-foreground">
-                  {t('resourceManager.heavyQueue.direct', 'flock')}
-                </span>
+                <span className={CHIP_CLS}>{t('resourceManager.heavyQueue.direct', 'flock')}</span>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={4} className="max-w-64">
                 {t(
                   'resourceManager.heavyQueue.directTooltip',
                   'Started through flock directly, outside the queue order: it cannot be moved, only removed while it waits.'
+                )}
+              </TooltipContent>
+            </Tooltip>
+          )}
+          {job.idle && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className={CHIP_CLS}>{t('resourceManager.heavyQueue.idle', 'idle')}</span>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={4} className="max-w-64">
+                {t(
+                  'resourceManager.heavyQueue.idleTooltip',
+                  'No CPU use for 15 minutes or more while holding a slot; it may be stuck.'
                 )}
               </TooltipContent>
             </Tooltip>
@@ -287,6 +315,15 @@ export function QueueRow({
             moveHosts={moveHosts}
           />
         </div>
+        {waitText && (
+          <p
+            data-queue-wait
+            className="min-w-0 truncate pl-[1.125rem] text-2xs text-muted-foreground [grid-area:wait]"
+            title={waitText}
+          >
+            {waitText}
+          </p>
+        )}
         <div className="flex min-w-0 items-start gap-1 pl-[1.125rem] [grid-area:cmd]">
           <Tooltip>
             <TooltipTrigger asChild>

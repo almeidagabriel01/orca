@@ -27174,7 +27174,30 @@
         "unsupportedHost": "That host runs an older Orca; update it"
       },
       "emptyOutside_one": "Nothing queued. 1 heavy process runs outside the queue.",
-      "emptyOutside_other": "Nothing queued. {{count}} heavy processes run outside the queue."
+      "emptyOutside_other": "Nothing queued. {{count}} heavy processes run outside the queue.",
+      "idle": "idle",
+      "idleTooltip": "No CPU use for 15 minutes or more while holding a slot; it may be stuck.",
+      "etaStart": "Should start in {{value0}}",
+      "etaFinish": "Should finish in {{value0}}",
+      "estimate": "Usually takes {{value0}} and uses {{value1}} and {{value2}} cores",
+      "estimateRuns": "learned from {{value0}} runs",
+      "estimateGuess": "a default guess",
+      "capacity": "{{value0}} free · CPU {{value1}}/{{value2}}",
+      "wait": {
+        "memory": "Needs {{value0}}, {{value1}} free",
+        "memoryShort": "Waiting for free memory",
+        "cpu": "CPU busy ({{value0}} / {{value1}})",
+        "cpuShort": "CPU busy",
+        "cap": "Queue at its limit",
+        "exclusive": "Behind exclusive job",
+        "group": "Same group running",
+        "order": "Waiting for its turn",
+        "strict": "Measurement waits for an empty queue",
+        "dedupe": "Same command as #{{value0}}; will reuse its result",
+        "dedupeShort": "Same command already queued; will reuse its result",
+        "lock": "Waiting for lock {{value0}}",
+        "lockShort": "Waiting for an external lock"
+      }
     },
     "chatRow": {
       "tooltip": "{{agent}} chat, including the processes running under it"

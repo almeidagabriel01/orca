@@ -10,6 +10,10 @@ import type {
 } from '../../shared/diagnostics/process-stats-types'
 import { parseHeavyJobMoveFields, parseHeavyQueueMoveFields } from './heavy-queue-move-fields'
 import {
+  parseHeavyJobPlanFields,
+  parseHeavyQueueCapacity
+} from '../../shared/diagnostics/heavy-queue-plan-fields'
+import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
 } from '../../shared/execution-host/execution-host'
@@ -29,6 +33,7 @@ const SCRIPT_NAMES = ['heavy', 'vps-heavy']
 const MAX_JOBS = 200
 const SCRIPT_TIMEOUT_MS = 5_000
 const SCRIPT_MAX_OUTPUT_BYTES = 1024 * 1024
+const MIB = 1024 * 1024
 // Why under the Resource Manager's 2 s poll: each poll re-reads, while process trees and paired clients asking in between share it.
 const QUEUE_TTL_MS = 1_500
 
@@ -47,9 +52,11 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
 
-function isEpochSeconds(value: unknown): value is number {
+function isNonNegative(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
+
+const isEpochSeconds = isNonNegative
 
 /** One row of `vps-heavy ls --json` or one job file, in epoch seconds; null when malformed. */
 export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
@@ -68,6 +75,12 @@ export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
   }
   const running = status === 'running'
   const waiting = status === 'waiting'
+  // cpuNow in cores; the process-tree sweep replaces both where it measures the job.
+  const { rssMB, cpuNow } = value
+  const usage =
+    running && isNonNegative(rssMB) && isNonNegative(cpuNow)
+      ? { cpu: cpuNow * 100, memory: rssMB * MIB }
+      : {}
   return {
     pid,
     status,
@@ -82,7 +95,9 @@ export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
     cwd,
     command,
     ...(value.hold === true && isPositiveInteger(value.watch) ? { watch: value.watch } : {}),
-    ...parseHeavyJobMoveFields(value)
+    ...parseHeavyJobMoveFields(value),
+    ...parseHeavyJobPlanFields(value),
+    ...usage
   }
 }
 
@@ -121,7 +136,7 @@ type ScriptListing = {
   jobs: HeavyCommandJob[]
   slots: number | null
   controls: boolean
-} & Pick<HeavyCommandQueue, 'hostname' | 'peers' | 'canMoveHost'>
+} & Pick<HeavyCommandQueue, 'hostname' | 'peers' | 'canMoveHost' | 'capacity'>
 
 function parseJobList(value: unknown): HeavyCommandJob[] {
   return Array.isArray(value)
@@ -137,11 +152,13 @@ export function parseHeavyQueueListing(value: unknown): ScriptListing | null {
   if (!isRecord(value) || typeof value.version !== 'number' || value.version < 2) {
     return null
   }
+  const capacity = parseHeavyQueueCapacity(value.capacity)
   return {
     jobs: parseJobList(value.jobs),
     slots: isPositiveInteger(value.slots) ? value.slots : null,
     controls: true,
-    ...parseHeavyQueueMoveFields(value)
+    ...parseHeavyQueueMoveFields(value),
+    ...(capacity ? { capacity } : {})
   }
 }
 
@@ -237,6 +254,7 @@ export async function readHeavyCommandQueue({
     canStop: Boolean(listing?.controls && script && (await scriptSupportsStop(script))),
     ...(listing?.hostname !== undefined ? { hostname: listing.hostname } : {}),
     ...(listing?.canMoveHost ? { canMoveHost: true, peers: listing.peers ?? [] } : {}),
+    ...(listing?.capacity ? { capacity: listing.capacity } : {}),
     jobs
   }
 }

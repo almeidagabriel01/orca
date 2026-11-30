@@ -5,6 +5,10 @@ import type {
   HeavyCommandQueue,
   HeavyCommandWorkspace
 } from '../../../../../shared/diagnostics/process-stats-types'
+import {
+  parseHeavyJobPlanFields,
+  parseHeavyQueueCapacity
+} from '../../../../../shared/diagnostics/heavy-queue-plan-fields'
 import { finiteNumber, isRecord } from './host-snapshot-value-guards'
 
 const MAX_JOBS = 200
@@ -112,6 +116,7 @@ function parseJob(value: unknown): HeavyCommandJob | null {
     ...(movedFrom ? { movedFrom } : {}),
     ...(movedTo ? { movedTo } : {}),
     ...(workspace ? { workspace } : {}),
+    ...parseHeavyJobPlanFields(value),
     ...(cpu !== null && cpu >= 0 && memory !== null && memory >= 0 ? { cpu, memory } : {})
   }
 }
@@ -128,6 +133,7 @@ export function parseHeavyCommandQueue(value: unknown): HeavyCommandQueue | null
     return null
   }
   const hostname = boundedString(value.hostname, MAX_NAME_CHARS)
+  const capacity = parseHeavyQueueCapacity(value.capacity)
   return {
     readAt,
     slots,
@@ -142,6 +148,7 @@ export function parseHeavyCommandQueue(value: unknown): HeavyCommandQueue | null
             : []
         }
       : {}),
+    ...(capacity ? { capacity } : {}),
     jobs: value.jobs.slice(0, MAX_JOBS).flatMap((job) => parseJob(job) ?? [])
   }
 }

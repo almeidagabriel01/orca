@@ -1,13 +1,5 @@
 import React, { type Dispatch, type SetStateAction } from 'react'
-import {
-  ArrowDown,
-  ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Folder,
-  Search,
-  Terminal
-} from 'lucide-react'
+import { ArrowDown, ChevronsDownUp, ChevronsUpDown, Search, Terminal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -129,8 +121,8 @@ export function renderResourceUsagePopoverBody(
         {overview}
         {(unifiedRepos.length > 0 || resourceSnapshot) && (
           <div className="sticky top-0 z-10 border-y border-border bg-floating-surface">
-            {unifiedRepos.length > 0 && (
-              <div className="flex items-center gap-1 pt-1.5 pr-2 pl-3">
+            <div className="flex items-center gap-1 pt-1.5 pr-2 pl-3">
+              {unifiedRepos.length > 0 ? (
                 <div className="relative min-w-0 flex-1">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground"
@@ -156,20 +148,22 @@ export function renderResourceUsagePopoverBody(
                     className="h-6"
                   />
                 </div>
-                <TreeToolbarButton
-                  label={t('resourceManager.tree.expandAll', 'Expand all')}
-                  onClick={() => setAllCollapsed(false)}
-                >
-                  <ChevronsUpDown />
-                </TreeToolbarButton>
-                <TreeToolbarButton
-                  label={t('resourceManager.tree.collapseAll', 'Collapse all')}
-                  onClick={() => setAllCollapsed(true)}
-                >
-                  <ChevronsDownUp />
-                </TreeToolbarButton>
-              </div>
-            )}
+              ) : (
+                <div className="min-w-0 flex-1" />
+              )}
+              <TreeToolbarButton
+                label={t('resourceManager.tree.expandAll', 'Expand all')}
+                onClick={() => setAllCollapsed(false)}
+              >
+                <ChevronsUpDown />
+              </TreeToolbarButton>
+              <TreeToolbarButton
+                label={t('resourceManager.tree.collapseAll', 'Collapse all')}
+                onClick={() => setAllCollapsed(true)}
+              >
+                <ChevronsDownUp />
+              </TreeToolbarButton>
+            </div>
             <div className="flex h-7 shrink-0 items-center gap-2 pr-2 pl-3 text-2xs text-muted-foreground">
               <div className="flex min-w-0 flex-1">
                 <SortHeaderButton
@@ -285,65 +279,43 @@ function SortHeaderButton({
   )
 }
 
-/** Footer rows in the list's row style: orphan terminals (when any) and workspace cleanup. Space follows them. */
+/** The footer's orphan-terminal row, only while there are any; Space follows it. */
 export function renderResourceUsagePopoverFooter(
   {
-    handleOpenWorkspaceCleanup,
     orphanCount,
     handleKillOrphans
   }: {
-    handleOpenWorkspaceCleanup: () => void
     orphanCount: number
     handleKillOrphans: () => Promise<void>
   },
   t: Translate = translate
-): React.JSX.Element {
-  return (
-    <>
-      {orphanCount > 0 ? (
-        <div className={RESOURCE_ROW_CLS}>
-          <ResourceRowLead level={0} icon={<Terminal className="size-3" aria-hidden />}>
-            <span className="min-w-0 flex-1 truncate">
-              {t('resourceManager.terminalsWithNoTab', '{{count}} terminals with no tab', {
-                count: orphanCount,
-                defaultValue_one: '{{count}} terminal with no tab'
-              })}
-            </span>
-          </ResourceRowLead>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="-mr-2 shrink-0"
-            onClick={() => void handleKillOrphans()}
-            aria-label={t(
-              'resourceManager.endTerminalsWithNoTab',
-              'End {{count}} terminals with no tab',
-              {
-                count: orphanCount,
-                defaultValue_one: 'End {{count}} terminal with no tab'
-              }
-            )}
-          >
-            {t('resourceManager.pty.endShort', 'End')}
-          </Button>
-        </div>
-      ) : null}
-      <button
-        type="button"
-        onClick={handleOpenWorkspaceCleanup}
-        className={cn(RESOURCE_ROW_CLS, 'w-full text-left')}
+): React.JSX.Element | null {
+  return orphanCount > 0 ? (
+    <div className={RESOURCE_ROW_CLS}>
+      <ResourceRowLead level={0} icon={<Terminal className="size-3" aria-hidden />}>
+        <span className="min-w-0 flex-1 truncate">
+          {t('resourceManager.terminalsWithNoTab', '{{count}} terminals with no tab', {
+            count: orphanCount,
+            defaultValue_one: '{{count}} terminal with no tab'
+          })}
+        </span>
+      </ResourceRowLead>
+      <Button
+        variant="ghost"
+        size="xs"
+        className="-mr-2 shrink-0"
+        onClick={() => void handleKillOrphans()}
+        aria-label={t(
+          'resourceManager.endTerminalsWithNoTab',
+          'End {{count}} terminals with no tab',
+          {
+            count: orphanCount,
+            defaultValue_one: 'End {{count}} terminal with no tab'
+          }
+        )}
       >
-        <ResourceRowLead level={0} icon={<Folder className="size-3" aria-hidden />}>
-          <span className="min-w-0 flex-1 truncate">
-            {t(
-              'auto.components.status.bar.ResourceUsageStatusSegment.92924a14e3',
-              'Clean up workspaces'
-            )}
-          </span>
-        </ResourceRowLead>
-        {/* Why: the chevron glyph is inset in its box; pull it out so it ends on the 12px edge. */}
-        <ChevronRight className="-mr-1 size-3 shrink-0 text-muted-foreground" aria-hidden />
-      </button>
-    </>
-  )
+        {t('resourceManager.pty.endShort', 'End')}
+      </Button>
+    </div>
+  ) : null
 }

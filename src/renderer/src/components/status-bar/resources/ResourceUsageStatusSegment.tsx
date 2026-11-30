@@ -20,7 +20,6 @@ import {
 } from './popover/resource-usage-popover-body'
 import { renderResourceUsageKillDialog } from './popover/resource-usage-kill-dialog'
 import { ResourceHostCards } from './popover/resource-usage-hosts-summary'
-import { ResourceFoldAllToolbar } from './popover/resource-host-card-fold'
 import { setAllHostSectionsCollapsed } from './popover/resource-host-section'
 import { WorkspaceSpaceCompactPanel } from '../workspace-storage/WorkspaceSpaceCompactPanel'
 
@@ -147,6 +146,7 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
                 {renderResourceUsagePopoverHeaderActions(
                   {
                     daemonActions,
+                    onCleanUpWorkspaces: handleOpenWorkspaceCleanup,
                     stale:
                       controller.selectedTab === 'resources' &&
                       !daemonUnreachable &&
@@ -179,13 +179,6 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
                   setPopoverBodyNode,
                   overview: (
                     <>
-                      <ResourceFoldAllToolbar
-                        onSetAll={(collapsed) => {
-                          setAllHostSectionsCollapsed(collapsed)
-                          controller.setAllCollapsed(collapsed)
-                          setAppCollapsed(collapsed)
-                        }}
-                      />
                       {ownerSplit &&
                         renderResourceUsageSummary(
                           {
@@ -201,7 +194,12 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
                   ),
                   workspaceFilter: controller.workspaceFilter,
                   setWorkspaceFilter: controller.setWorkspaceFilter,
-                  setAllCollapsed: controller.setAllCollapsed,
+                  // One control folds or opens everything: machines, their sections, projects and Orca.
+                  setAllCollapsed: (collapsed) => {
+                    setAllHostSectionsCollapsed(collapsed)
+                    controller.setAllCollapsed(collapsed)
+                    setAppCollapsed(collapsed)
+                  },
                   unifiedRepos,
                   resourceSnapshot,
                   sortOption,
@@ -225,14 +223,7 @@ export function ResourceUsageStatusSegment(): React.JSX.Element {
                 t
               )}
               <div className="shrink-0 border-t border-border p-1">
-                {renderResourceUsagePopoverFooter(
-                  {
-                    handleOpenWorkspaceCleanup,
-                    orphanCount,
-                    handleKillOrphans
-                  },
-                  t
-                )}
+                {renderResourceUsagePopoverFooter({ orphanCount, handleKillOrphans }, t)}
                 <WorkspaceSpaceCompactPanel onOpenFullPage={openSpaceResults} />
               </div>
             </TabsContent>

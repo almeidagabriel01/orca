@@ -26420,8 +26420,7 @@
       "swapLabel": "スワップ",
       "expandCard": "{{value0}} を展開",
       "collapseCard": "{{value0}} を折りたたむ",
-      "outsideCount": "キュー外の重い処理 {{count}} 件",
-      "metrics": "メトリクス"
+      "outsideCount": "キュー外の重い処理 {{count}} 件"
     },
     "outsideOrca": {
       "kernel": "カーネル",

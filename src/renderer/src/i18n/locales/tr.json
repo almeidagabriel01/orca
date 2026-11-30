@@ -26850,8 +26850,7 @@
       "swapLabel": "Swap",
       "expandCard": "{{value0}} genişlet",
       "collapseCard": "{{value0}} daralt",
-      "outsideCount": "Kuyruk dışında {{count}} ağır",
-      "metrics": "Metrikler"
+      "outsideCount": "Kuyruk dışında {{count}} ağır"
     },
     "outsideOrca": {
       "kernel": "Çekirdek",

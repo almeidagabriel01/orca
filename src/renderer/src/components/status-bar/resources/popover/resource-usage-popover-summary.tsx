@@ -1,10 +1,11 @@
 import React from 'react'
-import { AlertTriangle, Ellipsis, RefreshCw, RotateCw, Trash2 } from 'lucide-react'
+import { AlertTriangle, Ellipsis, FolderX, RefreshCw, RotateCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -20,11 +21,14 @@ import { resourceOwnerLabels, type ResourceOwnerKey } from './resource-owner-lab
 export function renderResourceUsagePopoverHeaderActions(
   {
     daemonActions,
+    onCleanUpWorkspaces,
     onRefresh,
     stale,
     staleSince
   }: {
     daemonActions: DaemonActionsApi
+    /** Opens workspace cleanup; it lives in this menu so the footer stays one row. */
+    onCleanUpWorkspaces?: () => void
     onRefresh?: () => void
     /** The terminal list failed to refresh while memory numbers stayed live; Refresh retries it. */
     stale: boolean
@@ -108,6 +112,18 @@ export function renderResourceUsagePopoverHeaderActions(
           </TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="end" sideOffset={4} className="w-max min-w-48">
+          {onCleanUpWorkspaces && (
+            <>
+              <DropdownMenuItem onSelect={onCleanUpWorkspaces}>
+                <FolderX className="size-3.5" />
+                {t(
+                  'auto.components.status.bar.ResourceUsageStatusSegment.92924a14e3',
+                  'Clean up workspaces'
+                )}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem
             disabled={daemonActions.isBusy}
             onSelect={() => daemonActions.setPending('restart')}

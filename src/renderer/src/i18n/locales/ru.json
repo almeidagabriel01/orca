@@ -27744,8 +27744,7 @@
       "swapLabel": "Swap",
       "expandCard": "Развернуть {{value0}}",
       "collapseCard": "Свернуть {{value0}}",
-      "outsideCount": "Тяжёлых вне очереди: {{count}}",
-      "metrics": "Метрики"
+      "outsideCount": "Тяжёлых вне очереди: {{count}}"
     },
     "outsideOrca": {
       "kernel": "Ядро",

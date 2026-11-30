@@ -17,11 +17,15 @@ import {
   type ProcessNode
 } from './resource-session-processes'
 
-const FIRST_INDENT_PX = 44
-// A narrow popover indents less and drops cwd and age, so the command keeps some width.
-const TREE_ROW_INDENT_CLS =
-  '[--proc-indent:20px] [--proc-step:8px] @sm/proctree:[--proc-indent:44px] @sm/proctree:[--proc-step:12px]'
+/** The tree's first rows sit one step right of the row they belong to, which is at `level`. */
+function treeIndentPx(level: number): number {
+  return 8 + (level + 2) * 18
+}
+const TREE_STEP_PX = 12
+// A narrow popover drops cwd and age, so the command keeps some width.
 const WIDE_ONLY_CLS = 'hidden @sm/proctree:block'
+/** Age or sibling count, in one fixed column so the values line up row to row. */
+const TREE_AUX_CLS = 'w-9 shrink-0 text-right tabular-nums text-[10px] text-muted-foreground/60'
 
 type TreeState =
   | { status: 'loading' | 'gone' | 'update-required' | 'failed' }
@@ -110,6 +114,11 @@ export function ProcessTreeToggle({
   )
 }
 
+/** Keeps the copy button's width on rows without one, so the columns after it line up. */
+function CopySlot(): React.JSX.Element {
+  return <span className="w-4 shrink-0" aria-hidden />
+}
+
 /** Shows on hover of its `group/procrow` row, like the process tree's. */
 export function CopyCommand({ command }: { command: string }): React.JSX.Element {
   const t = useTranslate()
@@ -125,6 +134,8 @@ export function CopyCommand({ command }: { command: string }): React.JSX.Element
   )
 }
 
+const TreeIndentContext = React.createContext(treeIndentPx(0))
+
 function TreeRow({
   depth,
   toggle,
@@ -134,10 +145,11 @@ function TreeRow({
   toggle: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
+  const indent = React.useContext(TreeIndentContext)
   return (
     <div
-      className={`group/procrow flex items-center gap-1.5 py-1 pr-2 ${TREE_ROW_INDENT_CLS}`}
-      style={{ paddingLeft: `calc(var(--proc-indent) + ${depth} * var(--proc-step))` }}
+      className="group/procrow flex items-center gap-1.5 py-1 pr-2"
+      style={{ paddingLeft: indent + depth * TREE_STEP_PX }}
     >
       {toggle ?? <span className="w-4 shrink-0" aria-hidden />}
       {children}
@@ -186,14 +198,10 @@ function ProcessRow({
           {cwd}
         </span>
       ) : null}
-      {process.startedAt !== null ? (
-        <span
-          className={`shrink-0 tabular-nums text-[10px] text-muted-foreground/60 ${WIDE_ONLY_CLS}`}
-        >
-          {formatElapsed(collectedAt - process.startedAt)}
-        </span>
-      ) : null}
-      {process.command ? <CopyCommand command={process.command} /> : null}
+      <span className={`${TREE_AUX_CLS} ${WIDE_ONLY_CLS}`}>
+        {process.startedAt !== null ? formatElapsed(collectedAt - process.startedAt) : null}
+      </span>
+      {process.command ? <CopyCommand command={process.command} /> : <CopySlot />}
       <MetricPair
         cpu={showSubtree ? node.cpu : process.cpu}
         memory={showSubtree ? node.memory : process.memory}
@@ -208,10 +216,13 @@ function ProcessRow({
 export function SessionProcessTreeView({
   sessionId,
   environmentId,
-  workspacePath
+  workspacePath,
+  level
 }: {
   /** A terminal's session id, or a chat's agent session id. */
   sessionId: string
+  /** The owning row's level, so the tree starts under its name. */
+  level: number
   /** The paired server that runs it; absent for this machine. */
   environmentId?: string
   workspacePath: string | null
@@ -233,7 +244,7 @@ export function SessionProcessTreeView({
     return (
       <div
         className="py-1 pr-3 text-[10px] text-muted-foreground/70"
-        style={{ paddingLeft: FIRST_INDENT_PX }}
+        style={{ paddingLeft: treeIndentPx(level) }}
       >
         {notice}
       </div>
@@ -297,11 +308,12 @@ export function SessionProcessTreeView({
           <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground">
             {group.label}
           </span>
-          <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground/60">
+          <span className={TREE_AUX_CLS}>
             {t('resourceManager.sessionProcesses.count', '×{{value0}}', {
               value0: group.nodes.length
             })}
           </span>
+          <CopySlot />
           <MetricPair cpu={group.cpu} memory={group.memory} size="small" />
         </TreeRow>
       )
@@ -311,9 +323,12 @@ export function SessionProcessTreeView({
     }
   }
   pushNodes(buildProcessForest(tree.processes), 0, '')
+  const indent = treeIndentPx(level)
   return (
-    <div role="group" className="@container/proctree">
-      {rows}
-    </div>
+    <TreeIndentContext.Provider value={indent}>
+      <div role="group" className="@container/proctree">
+        {rows}
+      </div>
+    </TreeIndentContext.Provider>
   )
 }

@@ -2,8 +2,6 @@ import React from 'react'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import type { OutsideOrcaProcessGroup } from '../../../../../../shared/diagnostics/process-stats-types'
 import { ResourceHostCards } from './resource-usage-hosts-summary'
-import { ResourceFoldAllToolbar } from './resource-host-card-fold'
-import { setAllHostSectionsCollapsed } from './resource-host-section'
 import type { ResourceHostSummary } from './resource-host-summary'
 import { localHost, vpsHost } from './resource-manager-popover-fixtures'
 
@@ -79,10 +77,7 @@ const noQueue: ResourceHostSummary = {
 }
 
 const Cards = ({ hosts }: { hosts: ResourceHostSummary[] }): React.JSX.Element => (
-  <>
-    <ResourceFoldAllToolbar onSetAll={setAllHostSectionsCollapsed} />
-    <ResourceHostCards hosts={hosts} />
-  </>
+  <ResourceHostCards hosts={hosts} />
 )
 
 export const macOverloaded = defineFixture({ width: 448, render: () => <Cards hosts={[mac]} /> })

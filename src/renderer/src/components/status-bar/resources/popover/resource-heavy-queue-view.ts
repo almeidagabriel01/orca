@@ -64,8 +64,12 @@ export function cwdName(cwd: string): string {
   if (work > 0 && parts[work - 1].startsWith('actions-runner') && parts[work + 2]) {
     return `${parts[work + 2]} · ${parts[work - 1]}`
   }
-  return parts.slice(-2).join(' · ') || cwd
+  // Ids (session uuids, hashes) and encoded paths ("-home-dev-x") name nothing a reader knows.
+  const readable = parts.filter((part) => !OPAQUE_SEGMENT.test(part))
+  return (readable.length > 0 ? readable : parts).slice(-2).join(' · ') || cwd
 }
+
+const OPAQUE_SEGMENT = /^(?:[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{20,}|-.+)$/i
 
 function byRunningOrder(a: HeavyCommandJob, b: HeavyCommandJob): number {
   return (

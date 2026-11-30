@@ -26632,8 +26632,7 @@
       "swapLabel": "Swap",
       "expandCard": "Expandir {{value0}}",
       "collapseCard": "Contraer {{value0}}",
-      "outsideCount": "{{count}} pesados fuera de la cola",
-      "metrics": "Métricas"
+      "outsideCount": "{{count}} pesados fuera de la cola"
     },
     "outsideOrca": {
       "kernel": "Kernel",

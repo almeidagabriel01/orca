@@ -120,6 +120,7 @@ const ChatRow = React.memo(function ChatRow({
           sessionId={chat.agentSessionId}
           environmentId={environmentId}
           workspacePath={workspacePath}
+          level={level}
         />
       ) : null}
     </>

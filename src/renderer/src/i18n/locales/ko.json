@@ -26763,8 +26763,7 @@
       "swapLabel": "스왑",
       "expandCard": "{{value0}} 펼치기",
       "collapseCard": "{{value0}} 접기",
-      "outsideCount": "대기열 밖의 무거운 작업 {{count}}개",
-      "metrics": "지표"
+      "outsideCount": "대기열 밖의 무거운 작업 {{count}}개"
     },
     "outsideOrca": {
       "kernel": "커널",

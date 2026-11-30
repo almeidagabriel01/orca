@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { AppWindow, Box, ChevronDown, ChevronRight, Cpu, SquareTerminal } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { OutsideOrcaProcessGroup } from '../../../../../../shared/diagnostics/process-stats-types'
-import { MetricPair } from './resource-usage-metrics'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { MetricPair, SECTION_TITLE_CLS } from './resource-usage-metrics'
 import { useHostSectionCollapsed } from './resource-host-section'
 
 /** Rows always shown: every heavy group, topped up with the busiest others. */
@@ -28,7 +29,7 @@ function OutsideRow({
     ? `${group.workspace.repoName} / ${group.workspace.worktreeName}`
     : group.folder
   return (
-    <li className="flex items-start justify-between gap-x-3 gap-y-0.5 px-3 py-1 @max-[24rem]/queue:flex-col">
+    <li className="flex items-start justify-between gap-x-3 gap-y-0.5 py-1 pr-2 pl-3 @max-[24rem]/queue:flex-col">
       <div className="flex min-w-0 flex-1 items-start gap-1.5 text-xs">
         <Icon className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0 break-words">
@@ -73,7 +74,8 @@ export function HostOutsideQueue({
   hasQueue: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const [collapsed, toggleCollapsed] = useHostSectionCollapsed(COLLAPSED_STORAGE_KEY, hostId)
+  // Folded by default, so the workspace list shows without scrolling; the header keeps the totals.
+  const [collapsed, toggleCollapsed] = useHostSectionCollapsed(COLLAPSED_STORAGE_KEY, hostId, true)
   const [showRest, setShowRest] = useState(false)
   if (heavy.length === 0 && rest.length === 0) {
     return null
@@ -95,16 +97,24 @@ export function HostOutsideQueue({
         type="button"
         onClick={toggleCollapsed}
         aria-expanded={!collapsed}
-        className="flex w-full flex-wrap items-center gap-x-1 py-1 pl-1.5 pr-3 text-left text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full flex-wrap items-center gap-x-1 py-1.5 pl-2 pr-2 text-left text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {collapsed ? (
           <ChevronRight className="size-3 shrink-0" aria-hidden />
         ) : (
           <ChevronDown className="size-3 shrink-0" aria-hidden />
         )}
-        <span className="whitespace-nowrap text-2xs font-semibold uppercase tracking-wider">
-          {title}
-        </span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className={SECTION_TITLE_CLS}>{title}</span>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4} className="max-w-64">
+            {t(
+              'resourceManager.outsideQueue.caption',
+              'Processes the queue did not start, heavy ones first. CPU is a share of one core.'
+            )}
+          </TooltipContent>
+        </Tooltip>
         <span className="text-2xs tabular-nums">({all.length})</span>
         <span className="ml-auto">
           <MetricPair
@@ -114,14 +124,6 @@ export function HostOutsideQueue({
           />
         </span>
       </button>
-      {!collapsed && (
-        <p className="px-3 pb-1 text-2xs text-muted-foreground">
-          {t(
-            'resourceManager.outsideQueue.caption',
-            'Processes the queue did not start, heavy ones first. CPU is a share of one core.'
-          )}
-        </p>
-      )}
       {!collapsed && (
         <ul>
           {heavy.map((group) => (

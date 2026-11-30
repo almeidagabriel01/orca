@@ -26443,8 +26443,7 @@
       "swapLabel": "交换空间",
       "expandCard": "展开 {{value0}}",
       "collapseCard": "折叠 {{value0}}",
-      "outsideCount": "队列外有 {{count}} 个重任务",
-      "metrics": "指标"
+      "outsideCount": "队列外有 {{count}} 个重任务"
     },
     "outsideOrca": {
       "kernel": "内核",

@@ -27293,8 +27293,7 @@
       "swapLabel": "Swap",
       "expandCard": "Expandir {{value0}}",
       "collapseCard": "Recolher {{value0}}",
-      "outsideCount": "{{count}} pesados fora da fila",
-      "metrics": "Métricas"
+      "outsideCount": "{{count}} pesados fora da fila"
     },
     "heavyQueue": {
       "tooltip": "Builds, testes e instalações rodados pela fila pesada se revezam em poucas vagas, para não sobrecarregar a máquina.",

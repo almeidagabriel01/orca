@@ -5,6 +5,7 @@ import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { HeavyCommandQueue } from '../../../../../../shared/diagnostics/process-stats-types'
 import { useHostSectionCollapsed } from './resource-host-section'
+import { SECTION_TITLE_CLS } from './resource-usage-metrics'
 import {
   buildHeavyQueueView,
   heavyQueueMoveSteps,
@@ -131,7 +132,7 @@ export function HostHeavyQueue({
         value0: label
       })}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 py-1 pl-1.5 pr-2 [grid-template-areas:'toggle_summary_stepper'] @max-[24rem]/queue:grid-cols-[minmax(0,1fr)_auto] @max-[24rem]/queue:[grid-template-areas:'toggle_stepper'_'summary_summary']">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 py-1.5 pl-2 pr-2 [grid-template-areas:'toggle_summary_stepper'] @max-[24rem]/queue:grid-cols-[minmax(0,1fr)_auto] @max-[24rem]/queue:[grid-template-areas:'toggle_stepper'_'summary_summary']">
         <button
           type="button"
           onClick={toggleCollapsed}
@@ -150,7 +151,7 @@ export function HostHeavyQueue({
           )}
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="whitespace-nowrap text-2xs font-semibold uppercase tracking-wider">
+              <span className={SECTION_TITLE_CLS}>
                 {t('resourceManager.heavyQueue.heading', 'Heavy queue')}
               </span>
             </TooltipTrigger>

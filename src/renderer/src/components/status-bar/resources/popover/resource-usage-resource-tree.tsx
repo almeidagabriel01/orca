@@ -9,7 +9,7 @@ import type {
 import { MetricPair, RESOURCE_ROW_CLS, ResourceRowLead } from './resource-usage-metrics'
 import { resourceProjectGroupLabel } from './resource-project-group-label'
 import { cn } from '@/lib/class-names'
-import { RuntimePaneTitlesProvider, WorktreeRow } from './resource-usage-session-rows'
+import { RuntimePaneTitlesProvider, sameMetrics, WorktreeRow } from './resource-usage-session-rows'
 import { sortProjectGroups, sortWorktrees, type SortOption } from './resource-row-sort'
 import { filterProjectGroups } from './resource-tree-filter'
 
@@ -185,7 +185,7 @@ export function ResourceTree({
                 }
               >
                 <span className="min-w-0 truncate font-medium">{label}</span>
-                {label !== group.repoName && (
+                {label !== group.repoName && group.worktrees.length > 1 && (
                   <span className="shrink-0 text-muted-foreground">{group.repoName}</span>
                 )}
                 {group.hasRemoteChildren && (
@@ -197,7 +197,16 @@ export function ResourceTree({
                   </span>
                 )}
               </ResourceRowLead>
-              <MetricPair cpu={group.cpu} memory={group.memory} />
+              {/* Open with one workspace showing the same numbers, the project's would repeat them. */}
+              <MetricPair
+                cpu={group.cpu}
+                memory={group.memory}
+                blank={
+                  !repoCollapsed &&
+                  group.worktrees.length === 1 &&
+                  sameMetrics(group.worktrees[0], group)
+                }
+              />
             </div>
             {!repoCollapsed && <ProjectRows group={group} level={1} {...rowProps} />}
           </div>

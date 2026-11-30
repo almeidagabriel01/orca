@@ -50,6 +50,17 @@ export function RuntimePaneTitlesProvider({
 
 const ROW_NAME_CLS = 'min-w-0 flex-1 truncate'
 
+/** Rows show whole MB and CPU %, so values that round alike read as the same numbers. */
+export function sameMetrics(
+  a: { cpu: number | null; memory: number | null },
+  b: { cpu: number | null; memory: number | null }
+): boolean {
+  const mb = (value: number | null): number | null =>
+    value === null ? null : Math.round(value / (1024 * 1024))
+  const pct = (value: number | null): number | null => (value === null ? null : Math.round(value))
+  return mb(a.memory) === mb(b.memory) && pct(a.cpu) === pct(b.cpu)
+}
+
 /** A label named by a live pane title; a title change re-renders just these labels. */
 function LiveTitleLabel({
   tabId,
@@ -158,13 +169,14 @@ export function SessionRow({
           sessionId={session.sessionId}
           environmentId={session.environmentId}
           workspacePath={workspacePath}
+          level={level}
         />
       ) : null}
     </>
   )
 }
 
-/** The row's × over its CPU cell; named after the row as drawn, so it reads "End zsh". */
+/** The row's × beside its metrics; named after the row as drawn, so it reads "End zsh". */
 function SessionKillButton({
   name,
   session,
@@ -273,6 +285,12 @@ export const WorktreeRow = React.memo(function WorktreeRow({
   const showWorktreeActions = !isSynthetic && storeRecord !== null && !isActive
   const isMainWorktree = storeRecord?.isMainWorktree ?? false
   const rowLabel = storeRecord?.displayName?.trim() || worktree.worktreeName
+  // Open with one child row showing the same numbers, the workspace's would repeat them.
+  const onlyChild =
+    worktree.browsers.length === 0 && worktree.sessions.length + (worktree.chats?.length ?? 0) === 1
+      ? (worktree.sessions[0] ?? worktree.chats?.[0])
+      : undefined
+  const blankMetrics = !isCollapsed && onlyChild !== undefined && sameMetrics(onlyChild, worktree)
 
   return (
     <div>
@@ -336,6 +354,7 @@ export const WorktreeRow = React.memo(function WorktreeRow({
         <MetricPair
           cpu={worktree.cpu}
           memory={worktree.memory}
+          blank={blankMetrics}
           action={
             showWorktreeActions ? (
               <Tooltip>

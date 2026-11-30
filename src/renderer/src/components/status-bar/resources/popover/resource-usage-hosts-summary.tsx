@@ -26,7 +26,6 @@ import { useHostSectionCollapsed } from './resource-host-section'
 import {
   HOST_CARD_COLLAPSED_STORAGE_KEY,
   HostCardChevron,
-  HostMetricsFold,
   HostCollapsedSummary
 } from './resource-host-card-fold'
 import { HostHeavyQueue } from './resource-usage-heavy-queue'
@@ -94,7 +93,13 @@ function Meter({
   )
 }
 
-function MachineMeters({ machine }: { machine: HostMachineTotals }): React.JSX.Element {
+function MachineMeters({
+  machine,
+  counts
+}: {
+  machine: HostMachineTotals
+  counts: React.ReactNode
+}): React.JSX.Element {
   const t = useTranslate()
   const cores =
     machine.cpuCores === null
@@ -146,6 +151,7 @@ function MachineMeters({ machine }: { machine: HostMachineTotals }): React.JSX.E
         }
         percent={usedPercent(machine.swap)}
       />
+      {counts}
     </div>
   )
 }
@@ -181,6 +187,43 @@ function CountChip({
   )
 }
 
+function HostCounts({
+  counts
+}: {
+  counts: NonNullable<ResourceHostSummary['counts']>
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="flex items-end gap-1.5">
+      <CountChip
+        icon={SquareTerminal}
+        count={counts.terminals}
+        label={t('resourceManager.hosts.terminals', '{{count}} terminals', {
+          count: counts.terminals,
+          defaultValue_one: '{{count}} terminal'
+        })}
+      />
+      <CountChip
+        icon={Bot}
+        count={counts.agents}
+        label={t('resourceManager.hosts.agents', '{{count}} agents', {
+          count: counts.agents,
+          defaultValue_one: '{{count}} agent'
+        })}
+      />
+      <CountChip
+        icon={Play}
+        count={counts.commands}
+        label={t('resourceManager.hosts.commands', '{{count}} commands', {
+          count: counts.commands,
+          defaultValue_one: '{{count}} command'
+        })}
+      />
+    </div>
+  )
+}
+
+/** One machine as a flat section: its header, meters, heavy queue and what runs outside it. */
 function HostCard({
   host,
   movableHosts
@@ -196,20 +239,21 @@ function HostCard({
     host.id
   )
   return (
-    <li data-host-card className="overflow-hidden rounded-lg border border-border bg-card/40">
-      {/* Why wrap: on a narrow card Orca's usage drops to its own line before the name is cut. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-2.5">
+    <li data-host-card className="border-b border-border">
+      {/* Why wrap: on a narrow popover Orca's usage drops to its own line before the name is cut. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-2.5 pb-1">
         <HostCardChevron collapsed={collapsed} label={host.label} onToggle={toggleCollapsed} />
         <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="min-w-0 break-words text-xs font-semibold text-foreground">
+        <span className="min-w-0 break-words text-sm font-semibold text-foreground">
           {host.label}
         </span>
-        <span className="shrink-0 text-3xs uppercase tracking-wider text-muted-foreground">
+        <span className="shrink-0 text-2xs text-muted-foreground">
           {host.isLocal
             ? t('resourceManager.hosts.localBadge', 'Local')
             : t('resourceManager.hosts.remoteBadge', 'Remote')}
         </span>
-        {host.orca && (
+        {/* This machine's Orca is already the summary's first figure; a remote one is shown here only. */}
+        {host.orca && !host.isLocal && (
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="ml-auto shrink-0 cursor-default text-2xs tabular-nums text-muted-foreground">
@@ -225,11 +269,17 @@ function HostCard({
           </Tooltip>
         )}
       </div>
-      {collapsed && <HostCollapsedSummary machine={host.machine} />}
+      {collapsed && (
+        <HostCollapsedSummary
+          machine={host.machine}
+          terminals={host.counts?.terminals}
+          className="px-3 pb-2.5"
+        />
+      )}
       {!collapsed && host.notice && (
         <p
           className={cn(
-            'flex items-start gap-1.5 px-3 pt-1.5 text-2xs',
+            'flex items-start gap-1.5 px-3 pt-1 text-2xs',
             sampled ? 'text-muted-foreground' : 'text-foreground'
           )}
         >
@@ -237,40 +287,17 @@ function HostCard({
           <span>{host.notice}</span>
         </p>
       )}
-      {!collapsed && (
-        <HostMetricsFold hostId={host.id} machine={host.machine} terminals={host.counts?.terminals}>
-          <div className="space-y-2.5 px-3 pt-2 pb-2.5">
-            {host.machine && <MachineMeters machine={host.machine} />}
-            {host.counts && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <CountChip
-                  icon={SquareTerminal}
-                  count={host.counts.terminals}
-                  label={t('resourceManager.hosts.terminals', '{{count}} terminals', {
-                    count: host.counts.terminals,
-                    defaultValue_one: '{{count}} terminal'
-                  })}
-                />
-                <CountChip
-                  icon={Bot}
-                  count={host.counts.agents}
-                  label={t('resourceManager.hosts.agents', '{{count}} agents', {
-                    count: host.counts.agents,
-                    defaultValue_one: '{{count}} agent'
-                  })}
-                />
-                <CountChip
-                  icon={Play}
-                  count={host.counts.commands}
-                  label={t('resourceManager.hosts.commands', '{{count}} commands', {
-                    count: host.counts.commands,
-                    defaultValue_one: '{{count}} command'
-                  })}
-                />
-              </div>
-            )}
-          </div>
-        </HostMetricsFold>
+      {!collapsed && (host.machine || host.counts) && (
+        <div className="px-3 pt-1.5 pb-3">
+          {host.machine ? (
+            <MachineMeters
+              machine={host.machine}
+              counts={host.counts && <HostCounts counts={host.counts} />}
+            />
+          ) : (
+            host.counts && <HostCounts counts={host.counts} />
+          )}
+        </div>
       )}
       {!collapsed && host.machine?.heavyQueue && (
         <HostHeavyQueue
@@ -319,10 +346,7 @@ export function ResourceHostCards({
   )
   return (
     <HostLabelByHostnameContext.Provider value={labelByHostname}>
-      <ul
-        className="flex flex-col gap-2 px-3 pt-1 pb-3"
-        aria-label={t('resourceManager.hosts.machines', 'Machines')}
-      >
+      <ul className="flex flex-col" aria-label={t('resourceManager.hosts.machines', 'Machines')}>
         {hosts.map((host) => (
           <HostCard key={host.id} host={host} movableHosts={movableHosts} />
         ))}

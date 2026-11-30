@@ -84,7 +84,6 @@ function Popover({
         daemonUnreachable: true
       })}
       {renderResourceUsagePopoverFooter({
-        handleOpenWorkspaceCleanup: () => {},
         orphanCount: 0,
         handleKillOrphans: async () => {}
       })}

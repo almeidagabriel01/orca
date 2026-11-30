@@ -26483,8 +26483,7 @@
       "swapLabel": "交換空間",
       "expandCard": "展開 {{value0}}",
       "collapseCard": "收合 {{value0}}",
-      "outsideCount": "佇列外有 {{count}} 個重型工作",
-      "metrics": "指標"
+      "outsideCount": "佇列外有 {{count}} 個重型工作"
     },
     "outsideOrca": {
       "kernel": "核心",

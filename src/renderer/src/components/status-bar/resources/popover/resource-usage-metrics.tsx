@@ -19,6 +19,8 @@ export const RESOURCE_ROW_CLS =
 export const RESOURCE_SCROLL_CLS = 'resource-list-scrollbar overflow-y-auto'
 export const RESOURCE_LIST_CLS = `${RESOURCE_SCROLL_CLS} py-1 pl-1`
 const INDENT_PX = 18
+/** A machine section's title (Heavy queue, Outside the queue): above row text, below the machine's name. */
+export const SECTION_TITLE_CLS = 'whitespace-nowrap text-xs font-semibold text-foreground/90'
 
 /** A row's leading cell: indent, a 12px icon column, then the label. A child's icon sits under its parent's label. */
 export function ResourceRowLead({
@@ -77,8 +79,9 @@ export function formatCpu(percent: number): string {
 }
 
 /**
- * CPU and memory cells. `action` (kill/delete) replaces the CPU value on hover or focus, so no row
- * reserves a trailing gutter. `secondary` mutes memory on chat/terminal rows.
+ * CPU and memory cells. `action` (kill/delete) shows just left of them on hover or keyboard focus,
+ * over the label's end, so no value is ever hidden. `secondary` mutes memory on chat/terminal rows.
+ * `blank` keeps the columns empty where a single child row right below shows the same numbers.
  */
 export function MetricPair({
   cpu,
@@ -86,11 +89,13 @@ export function MetricPair({
   action,
   secondary = false,
   size = 'base',
-  flagHeavy = false
+  flagHeavy = false,
+  blank = false
 }: {
   cpu: Metric
   memory: Metric
   action?: React.ReactNode
+  blank?: boolean
   secondary?: boolean
   size?: 'base' | 'small'
   /** Marks a single process's value past the heavy mark; totals leave it off. */
@@ -99,26 +104,21 @@ export function MetricPair({
   const cpuMuted = cpu === null || !(cpu > 0)
   const heavyCls = 'font-medium text-status-warning-text'
   return (
-    <div className={cn(METRIC_COLUMNS_CLS, size === 'small' && 'text-2xs')}>
+    <div className={cn('relative', METRIC_COLUMNS_CLS, size === 'small' && 'text-2xs')}>
+      {action && (
+        // Why: beside the columns, over the label's end; only pointer hover or keyboard focus shows it, so a click never pins it.
+        <span className="pointer-events-none absolute inset-y-0 right-full mr-1 flex items-center rounded-md bg-floating-surface opacity-0 group-hover/row:pointer-events-auto group-hover/row:bg-accent group-hover/row:opacity-100 group-has-[:focus-visible]/row:pointer-events-auto group-has-[:focus-visible]/row:opacity-100">
+          {action}
+        </span>
+      )}
       <span
         className={cn(
-          'relative',
           CPU_COLUMN_CLS,
           cpuMuted ? 'text-muted-foreground' : 'text-foreground',
           flagHeavy && isHeavyCpu(cpu) && heavyCls
         )}
       >
-        <span
-          className={cn(action && 'group-hover/row:invisible group-focus-within/row:invisible')}
-        >
-          {cpu === null ? '—' : formatCpu(cpu)}
-        </span>
-        {action && (
-          // Why: CPU stays readable on every device; the action takes its cell only while the row is hovered or focused.
-          <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center justify-end opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100">
-            {action}
-          </span>
-        )}
+        {blank ? null : cpu === null ? '—' : formatCpu(cpu)}
       </span>
       <span
         className={cn(
@@ -127,13 +127,13 @@ export function MetricPair({
           flagHeavy && isHeavyMemory(memory) && heavyCls
         )}
       >
-        {memory === null ? '—' : formatMemoryCompact(memory)}
+        {blank ? null : memory === null ? '—' : formatMemoryCompact(memory)}
       </span>
     </div>
   )
 }
 
-/** The kill/delete icon button shown over a row's CPU cell. */
+/** The kill/delete icon button shown beside a row's metrics. */
 export const ROW_ACTION_BUTTON_CLS =
   'inline-flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground'
 

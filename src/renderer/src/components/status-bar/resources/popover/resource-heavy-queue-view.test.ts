@@ -54,13 +54,14 @@ describe('buildHeavyQueueView', () => {
     ])
   })
 
-  it('names agent worktrees and CI runners by their layout, else by the last two folders', () => {
+  it('names agent worktrees and CI runners by their layout, else by the last two readable folders', () => {
     expect(
       [
         '/home/dev/projects/shop/.claude/worktrees/agent-ad5a/web',
         '/home/gh-runner/actions-runner-3/_work/Org/shop',
         '/home/gh-runner/actions-runner/_work/Org/shop',
         '/private/tmp/rel-1370/repo',
+        '/tmp/claude-1002/-home-dev-orca/04c5de6b-02f0-48f6-a001-1c307d769e1a/scratchpad',
         '/'
       ].map(cwdName)
     ).toEqual([
@@ -68,6 +69,7 @@ describe('buildHeavyQueueView', () => {
       'shop · actions-runner-3',
       'shop · actions-runner',
       'rel-1370 · repo',
+      'claude-1002 · scratchpad',
       '/'
     ])
   })

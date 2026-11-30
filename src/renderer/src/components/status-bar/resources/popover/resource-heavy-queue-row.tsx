@@ -274,11 +274,8 @@ export function QueueRow({
           >
             <MiddleEllipsisLabel text={row.place} />
           </div>
-          {/* pr-1 lines the columns up with the sections below, whose rows pad 4px more. */}
           {job.cpu !== undefined && job.memory !== undefined && (
-            <div className="pr-1">
-              <MetricPair cpu={job.cpu} memory={job.memory} size="small" flagHeavy />
-            </div>
+            <MetricPair cpu={job.cpu} memory={job.memory} size="small" flagHeavy />
           )}
         </div>
         <div className="[grid-area:actions]">

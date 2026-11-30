@@ -27,26 +27,33 @@ export function setAllHostSectionsCollapsed(collapsed: boolean): void {
   window.dispatchEvent(new CustomEvent<boolean>(SET_ALL_EVENT, { detail: collapsed }))
 }
 
-/** Whether a host's section is folded, remembered per host across popover opens and restarts. */
+/**
+ * Whether a host's section is folded, remembered per host across popover opens and restarts.
+ * A section folded by default remembers the hosts opened instead, under its own key.
+ */
 export function useHostSectionCollapsed(
   storageKey: string,
-  hostId: string
+  hostId: string,
+  defaultCollapsed = false
 ): [collapsed: boolean, toggle: () => void] {
-  const [collapsed, setCollapsed] = useState(() => readCollapsed(storageKey).includes(hostId))
+  const key = defaultCollapsed ? `${storageKey}:open` : storageKey
+  const [collapsed, setCollapsed] = useState(
+    () => readCollapsed(key).includes(hostId) !== defaultCollapsed
+  )
   const apply = (next: boolean): void => {
-    writeCollapsed(storageKey, hostId, next)
+    writeCollapsed(key, hostId, next !== defaultCollapsed)
     setCollapsed(next)
   }
   useEffect(() => {
     const onSetAll = (event: Event): void => {
       if (event instanceof CustomEvent && typeof event.detail === 'boolean') {
-        writeCollapsed(storageKey, hostId, event.detail)
+        writeCollapsed(key, hostId, event.detail !== defaultCollapsed)
         setCollapsed(event.detail)
       }
     }
     window.addEventListener(SET_ALL_EVENT, onSetAll)
     return () => window.removeEventListener(SET_ALL_EVENT, onSetAll)
-  }, [storageKey, hostId])
+  }, [key, hostId, defaultCollapsed])
   return [collapsed, () => apply(!collapsed)]
 }
 

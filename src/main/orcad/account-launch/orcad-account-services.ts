@@ -20,7 +20,8 @@ import { resolveHostAgentBaseEnvironment } from '../../runtime/agent-session/env
 import { isWslHostOrcadProcess } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 
-type StructuredLaunchInput = { launchEnv: NodeJS.ProcessEnv }
+/** `accountChoice`: a chat's own host account, which takes over any selection. */
+type StructuredLaunchInput = { launchEnv: NodeJS.ProcessEnv; accountChoice?: string }
 
 type OrcadAccountServices = {
   prepareCodexHome: ReturnType<typeof createCodexRuntimeHomeLaunchPreparation>
@@ -89,12 +90,17 @@ export function createOrcadAccountServices(args: {
         ? null
         : resumeLaunch.prepareCodexSessionResumeForLaunch(resumeArgs),
     runtimeDeps: {
-      prepareCodexStructuredLaunch: async ({ launchEnv }) =>
-        (await clientCodexHomes.selectLaunchHome(undefined, launchEnv)) ??
-        prepareCodexHome(undefined, launchEnv),
-      resolveCodexStructuredLaunchHome: ({ launchEnv }) =>
-        clientCodexHomes.readLaunchHome(launchEnv) ??
-        codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly(launchEnv),
+      // A chat on its own account runs in that host account's home, never a client's.
+      prepareCodexStructuredLaunch: async ({ launchEnv, accountChoice }) =>
+        accountChoice
+          ? prepareCodexHome(undefined, launchEnv, { chatAccountId: accountChoice })
+          : ((await clientCodexHomes.selectLaunchHome(undefined, launchEnv)) ??
+            prepareCodexHome(undefined, launchEnv)),
+      resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }) =>
+        accountChoice
+          ? codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly(launchEnv, accountChoice)
+          : (clientCodexHomes.readLaunchHome(launchEnv) ??
+            codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly(launchEnv)),
       prepareCodexCatalogProbeHome: (homePath) =>
         codexRuntimeHome.prepareHostCodexHomeForReadOnlyAppServer(
           homePath,

@@ -7,6 +7,9 @@ import {
   fixtureProviderAccounts
 } from '../../../../component-fixtures/fixture-provider-accounts'
 import { NativeChatAgentSwitchMenuView } from './NativeChatAgentSwitchMenu'
+import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
+import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
+import type { RateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type {
   NativeChatAccountControl,
   NativeChatAgentSwitch
@@ -25,6 +28,10 @@ type MenuState = {
   accountLabels?: Partial<Record<string, string>>
   /** The host refuses the switch because a turn runs that this client hasn't seen. */
   hostTurnRunning?: boolean
+  accounts?: ProviderAccountsSnapshot
+  usage?: (now: number) => RateLimitState
+  antigravityAccounts?: AntigravitySwitchAccount[]
+  tall?: boolean
 }
 
 const BUILT_IN_AGENTS = ['claude', 'codex']
@@ -38,7 +45,11 @@ function Menu({
   agents = BUILT_IN_AGENTS,
   installed,
   accountLabels,
-  hostTurnRunning = false
+  hostTurnRunning = false,
+  accounts = fixtureProviderAccounts,
+  usage = fixtureAccountUsage,
+  antigravityAccounts,
+  tall = false
 }: MenuState): React.JSX.Element {
   const [now] = useState(Date.now)
   const agentSwitch: NativeChatAgentSwitch = {
@@ -49,16 +60,20 @@ function Menu({
   }
   const control: NativeChatAccountControl = { target: { kind: 'local' }, choice, agentSwitch }
   return (
-    <div className="native-chat-appearance flex h-104 items-end bg-background p-4 text-chat-foreground">
+    <div
+      className={`native-chat-appearance flex ${tall ? 'h-[42rem]' : 'h-104'} items-end bg-background p-4 text-chat-foreground`}
+    >
       <NativeChatAgentSwitchMenuView
         control={control}
         agentSwitch={agentSwitch}
         variant="pill"
-        accounts={loading ? null : fixtureProviderAccounts}
-        usage={loading ? null : fixtureAccountUsage(now)}
+        accounts={loading ? null : accounts}
+        usage={loading ? null : usage(now)}
         autoContinueAt={autoIn === undefined ? null : now + autoIn * 60_000}
         installed={installed}
         accountLabels={accountLabels}
+        antigravityAccounts={antigravityAccounts}
+        onSelectAntigravity={async () => true}
       />
     </div>
   )
@@ -202,4 +217,80 @@ export const hostRefusedTurnRunning = defineFixture({
     ;[...rows].find((row) => row.textContent?.includes('Personal'))?.click()
     await wait(100)
   }
+})
+
+const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }
+const codexRoster: ProviderAccountsSnapshot = {
+  ...fixtureProviderAccounts,
+  codex: {
+    accounts: [
+      {
+        id: 'codex-main',
+        email: 'dev@example.com',
+        displayName: 'Dev',
+        ...stamp
+      },
+      {
+        id: 'codex-client',
+        email: 'client@example.com',
+        displayName: 'Client',
+        ...stamp
+      }
+    ],
+    activeAccountId: 'codex-main',
+    systemDefault: {
+      hasAuth: true,
+      authKind: 'oauth',
+      email: 'me@example.com'
+    }
+  }
+}
+const codexUsage = (now: number): RateLimitState => {
+  const base = fixtureAccountUsage(now)
+  const other = (used: number) =>
+    base.codex && {
+      ...base.codex,
+      session: base.codex.session && {
+        ...base.codex.session,
+        usedPercent: used
+      }
+    }
+  return {
+    ...base,
+    inactiveCodexAccounts: [
+      {
+        accountId: 'codex-system-default',
+        rateLimits: other(57),
+        updatedAt: now,
+        isFetching: false
+      },
+      {
+        accountId: 'codex-client',
+        rateLimits: other(3),
+        updatedAt: now,
+        isFetching: false
+      }
+    ]
+  }
+}
+
+/** Each provider in its own section: Claude's, Codex's and Antigravity's accounts by name. */
+export const providerSections = defineFixture({
+  width: 420,
+  render: () => (
+    <Menu
+      tall
+      agent="codex"
+      choice="codex-client"
+      agents={['claude', 'codex', 'antigravity']}
+      installed={() => true}
+      accounts={codexRoster}
+      usage={codexUsage}
+      antigravityAccounts={[
+        { id: 'agy-home', label: 'Home', selected: true },
+        { id: 'agy-job', label: 'Job', selected: false }
+      ]}
+    />
+  ),
+  interact: openMenu
 })

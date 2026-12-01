@@ -43,6 +43,8 @@ export type BuildPtyHostEnvOptions = {
 export type CodexHomeLaunchContext = {
   unavailableManagedHomePath?: string
   launchesCodex?: boolean
+  /** A chat's own account (a saved id or `system`), which its launch takes over the selection. */
+  chatAccountId?: string
 }
 
 // Codex hook-trust preparation may await app-server I/O without blocking main (#16441).

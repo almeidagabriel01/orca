@@ -57,6 +57,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
       // Propagate home failures: null selects the system account, which could launch the wrong identity (STA-4422).
       const runtimeHomePath = await runtimeHome.prepareForCodexLaunchAsync(target, launchEnv, {
         unavailableManagedHomePath: launchContext?.unavailableManagedHomePath,
+        ...(launchContext?.chatAccountId ? { chatAccountId: launchContext.chatAccountId } : {}),
         deferConfigSync: (homes) => {
           mirrorHomes = homes
         }

@@ -23,3 +23,9 @@ export function isAgentChatAccountPick(value: unknown): value is string {
 export function agentSupportsChatAccountChoice(agent: string): boolean {
   return agent === 'claude'
 }
+
+/** Agents a started chat can move to an account of its own ("Continue with"): Claude's profiles,
+ *  Codex's per-account homes. Antigravity's one agy login can't, so its picks select the host's. */
+export function agentSwitchesChatAccount(agent: string): boolean {
+  return agent === 'claude' || agent === 'codex'
+}

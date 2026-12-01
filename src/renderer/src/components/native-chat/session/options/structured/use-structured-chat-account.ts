@@ -56,6 +56,8 @@ export type NativeChatAgentSwitch = {
     target: AgentSessionAgentSwitchTarget,
     stopRunning?: boolean
   ) => Promise<NativeChatSwitchOutcome>
+  /** The chat's Stop, for a pick that moves the chat without a switch (Antigravity's selection). */
+  stop?: () => Promise<unknown>
 }
 
 export type NativeChatSwitchOutcome = 'switched' | 'failed' | 'turnRunning'
@@ -217,7 +219,8 @@ export function useStructuredChatAccount(args: {
               readRuntimeStatuses()
             ),
             busy: args.turnRunning === true,
-            switchTo
+            switchTo,
+            ...(args.stopTurn ? { stop: args.stopTurn } : {})
           }
         }
       : {})

@@ -37,6 +37,8 @@ import { AccountDefaultBadge } from '@/components/status-bar/accounts/AccountSwi
 import { useHostProviderAccounts } from './host-claude-chat-accounts'
 import { useHostAgentAccountLabels } from './host-agent-account-labels'
 import { agentSwitchMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
+import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
+import { selectChatHostAntigravityAccount } from './native-chat-antigravity-select'
 import type {
   NativeChatAccountControl,
   NativeChatAgentSwitch
@@ -61,21 +63,33 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
     useAppStore((state) => state.rateLimits)
   )
   const fetchInactiveClaudeUsage = useAppStore((state) => state.fetchInactiveClaudeAccountUsage)
+  const fetchInactiveCodexUsage = useAppStore((state) => state.fetchInactiveCodexAccountUsage)
   // Set only where a usage-limit row provides it; the composer has no schedule to name.
   const stop = useNativeChatOrcaStopView()
   const auto = stop.usageLimitTurnItemId === null ? null : stop.usageLimitAutoContinue
   const presence = useAgentCliPresence(target)
-  const accountLabels = useHostAgentAccountLabels(target, props.agentSwitch.agents)
+  const hostAgents = useHostAgentAccountLabels(target, props.agentSwitch.agents)
   return (
     <NativeChatAgentSwitchMenuView
       {...props}
-      accountLabels={accountLabels}
+      accountLabels={hostAgents.labels}
+      antigravityAccounts={hostAgents.antigravityAccounts}
+      onSelectAntigravity={(id) =>
+        selectChatHostAntigravityAccount(target, hostAgents.antigravity, id)
+      }
       installed={(agent) => (isTuiAgent(agent) ? presence.installed(agent) : null)}
       accounts={ownerUsage.accounts ?? hostAccounts}
       usage={ownerUsage.rateLimits}
       autoContinueAt={auto?.kind === 'scheduled' ? auto.resetsAt : null}
       // A remote host streams its readings; this device reads its other accounts on demand.
-      onOpen={target.kind === 'local' ? () => void fetchInactiveClaudeUsage() : undefined}
+      onOpen={
+        target.kind === 'local'
+          ? () => {
+              void fetchInactiveClaudeUsage()
+              void fetchInactiveCodexUsage()
+            }
+          : undefined
+      }
     />
   )
 }
@@ -91,7 +105,9 @@ export function NativeChatAgentSwitchMenuView({
   autoContinueAt,
   onOpen,
   installed,
-  accountLabels
+  accountLabels,
+  antigravityAccounts,
+  onSelectAntigravity
 }: AgentSwitchMenuProps & {
   accounts: ProviderAccountsSnapshot | null
   usage: RateLimitState | null
@@ -102,6 +118,10 @@ export function NativeChatAgentSwitchMenuView({
   installed?: (agent: string) => boolean | null
   /** What other agents' host accounts are called (Antigravity, OpenCode, Devin). */
   accountLabels?: Partial<Record<string, string>>
+  /** The host's saved Antigravity accounts while its chats run on agy's login. */
+  antigravityAccounts?: readonly AntigravitySwitchAccount[]
+  /** Selects one on the host, which every agy chat follows; false when the host refused. */
+  onSelectAntigravity?: (accountId: string) => Promise<boolean>
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -128,7 +148,8 @@ export function NativeChatAgentSwitchMenuView({
     t,
     installed,
     showAll,
-    ...(accountLabels ? { accountLabels } : {})
+    ...(accountLabels ? { accountLabels } : {}),
+    ...(antigravityAccounts ? { antigravityAccounts } : {})
   })
   const title = t('components.native-chat.agentSwitch.title', 'Continue with')
   const actionLabel = t(
@@ -136,17 +157,26 @@ export function NativeChatAgentSwitchMenuView({
     'Switch account or agent'
   )
 
-  const run = (row: SwitchRow, stopRunning: boolean): Promise<void> => {
+  const run = async (row: SwitchRow, stopRunning: boolean): Promise<void> => {
     setSwitching(true)
-    return agentSwitch
-      .switchTo(row.target, stopRunning)
-      .then((outcome) => {
-        if (outcome === 'turnRunning') {
-          setRefused(true)
-          setConfirming(row)
-        }
-      })
-      .finally(() => setSwitching(false))
+    try {
+      // An agy chat already follows the host's selection: selecting moves it at its next send.
+      if (row.agySelect && agent === 'antigravity') {
+        await (stopRunning ? agentSwitch.stop?.().catch(() => null) : null)
+        await onSelectAntigravity?.(row.agySelect)
+        return
+      }
+      // Switch first: a refused switch leaves the host's agy login as it was.
+      const outcome = await agentSwitch.switchTo(row.target, stopRunning)
+      if (outcome === 'turnRunning') {
+        setRefused(true)
+        setConfirming(row)
+      } else if (outcome === 'switched' && row.agySelect) {
+        await onSelectAntigravity?.(row.agySelect)
+      }
+    } finally {
+      setSwitching(false)
+    }
   }
   const pick = (row: SwitchRow): void => {
     if (row.value === value || row.disabled || switching) {

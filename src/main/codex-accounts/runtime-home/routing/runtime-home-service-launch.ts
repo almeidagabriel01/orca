@@ -22,6 +22,10 @@ import { CodexRuntimeHomeRouting } from './runtime-home-service-home-routing'
 import { blockedWslDistroForExec } from '../../../wsl/discovery/wsl-background-exec-gate'
 import { getWslHomeAsync } from '../../../wsl/discovery/distro-catalog'
 import type { CodexHomeLaunchOptions } from '../runtime-home-service-types'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+
+export const CODEX_CHAT_ACCOUNT_MISSING_MESSAGE =
+  "That Codex account isn't on this host anymore. Pick another account for this chat."
 
 export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
   protected initializeLastSyncedState(): void {
@@ -92,8 +96,56 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
     return this.getRuntimeHomePath()
   }
 
+  /** A chat's own account's home, read without touching the host's selection; null is the real
+   *  ~/.codex (`system`). An unusable account refuses rather than falling back to another login. */
+  resolveChatAccountCodexHomePath(accountId: string): string | null {
+    if (accountId === AGENT_CHAT_SYSTEM_ACCOUNT) {
+      return null
+    }
+    const account = this.store
+      .getSettings()
+      .codexManagedAccounts.find((saved) => saved.id === accountId)
+    if (!account || this.getWslManagedHomePath(account)) {
+      throw new Error(CODEX_CHAT_ACCOUNT_MISSING_MESSAGE)
+    }
+    const resolved = this.resolveSelfContainedManagedHome(account)
+    if (resolved.kind === 'indeterminate') {
+      throw new ManagedCodexHomeTemporarilyUnavailableError()
+    }
+    if (resolved.kind === 'untrusted') {
+      throw new Error(CODEX_CHAT_ACCOUNT_MISSING_MESSAGE)
+    }
+    return resolved.homePath
+  }
+
+  /** Prepares a chat's own account's home as a pinned resume does: resources, config and history. */
+  private async prepareChatAccountCodexHome(
+    accountId: string,
+    options?: CodexHomeLaunchOptions
+  ): Promise<string | null> {
+    const home = this.resolveChatAccountCodexHomePath(accountId)
+    if (home === null) {
+      return null
+    }
+    syncSystemCodexResourcesIntoManagedHome(home)
+    const mirrorHomes = { runtimeHomePath: home, systemHomePath: getSystemCodexHomePath() }
+    if (options?.deferConfigSync) {
+      options.deferConfigSync(mirrorHomes)
+    } else {
+      syncSystemConfigIntoManagedCodexHome(mirrorHomes)
+    }
+    await this.prepareAccountHistory(home, { forLaunch: true })
+    return home
+  }
+
   /** Resolve the launch home without side effects for catalog reads; null means real ~/.codex. */
-  resolveHostCodexHomePathForLaunchReadOnly(launchEnv?: NodeJS.ProcessEnv): string | null {
+  resolveHostCodexHomePathForLaunchReadOnly(
+    launchEnv?: NodeJS.ProcessEnv,
+    chatAccountId?: string
+  ): string | null {
+    if (chatAccountId !== undefined) {
+      return this.resolveChatAccountCodexHomePath(chatAccountId)
+    }
     const selfContainedAccount = this.getSelfContainedManagedHostAccount()
     if (selfContainedAccount) {
       const resolved = this.resolveSelfContainedManagedHome(selfContainedAccount)
@@ -120,6 +172,9 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
     launchEnv?: NodeJS.ProcessEnv,
     options?: CodexHomeLaunchOptions
   ): Promise<string | null> {
+    if (target?.runtime !== 'wsl' && options?.chatAccountId !== undefined) {
+      return this.prepareChatAccountCodexHome(options.chatAccountId, options)
+    }
     if (target?.runtime !== 'wsl') {
       // Codex must start on linked history, so the launched home's pass finishes first; the
       // selection or the setting may change while it runs, so prepare until both held still.

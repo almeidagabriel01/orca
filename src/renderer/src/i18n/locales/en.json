@@ -23527,7 +23527,8 @@
         "handedContext": "Context passed to the new agent",
         "savedTranscript": "Saved transcript",
         "copyPath": "Copy path",
-        "showAll": "Show all providers"
+        "showAll": "Show all providers",
+        "agyEveryChat": "Switches all Antigravity chats"
       }
     },
     "tab": {

@@ -10,16 +10,12 @@ import type {
   AgentSessionAgentSwitchResult,
   AgentSessionAgentSwitchTarget
 } from '../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
-import {
-  AGENT_CHAT_HOST_ACCOUNT,
-  agentSupportsChatAccountChoice
-} from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_CHAT_HOST_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { usageLimitStopWithdrawal } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
-import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
-import { claudeChatAccountChoiceProblem } from '../../../claude-accounts/selection/claude-chat-account-choice'
+import { agentSwitchAccountProblem } from './structured-agent-session-switch-account-problem'
 import {
   agentSessionAgentSwitchId,
   type AgentSessionAgentSwitch
@@ -159,11 +155,12 @@ export async function runStructuredAgentSessionAgentSwitch(
               return invalid('This chat already runs on that account.')
             }
             if (accountChoice !== null) {
-              const problem = !agentSupportsChatAccountChoice(target.agent)
-                ? `${formatAgentTypeLabel(target.agent)} chats run on the host's account.`
-                : record.location.wslDistro !== null
-                  ? 'A chat in WSL runs on the account its distro selects.'
-                  : claudeChatAccountChoiceProblem(getClaudeProfileRouter(), accountChoice)
+              const problem = await agentSwitchAccountProblem(
+                record,
+                target.agent,
+                accountChoice,
+                context.deps.launchAccountHome
+              )
               if (problem) {
                 return invalid(problem)
               }
@@ -232,7 +229,7 @@ export async function runStructuredAgentSessionAgentSwitch(
               now
             }
             done.change = change
-            const marker = agentSwitchMarker(stopped, change, shownHandoff)
+            const marker = agentSwitchMarker(stopped, change, shownHandoff, target.accountLabel)
             if (!ctx.operationReceipt) {
               throw new Error('agent_session_agent_switch_receipt_missing')
             }

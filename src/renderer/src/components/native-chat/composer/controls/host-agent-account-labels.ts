@@ -4,7 +4,13 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { ManagedDataAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
-import { antigravityChatAccountLabel } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
+import {
+  antigravityAccountName,
+  antigravityChatAccountLabel
+} from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
+import type { AccountNames } from '../../../../../../shared/agent-accounts/account-names'
+import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
 
 type DataSnapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
 
@@ -19,12 +25,38 @@ export function managedDataAccountLabel(
   return active ? active.label : state.systemDefaultLabel
 }
 
+/** The saved Antigravity accounts a chat can move to: only while chats run on agy's own login,
+ *  which a selection swaps; a chat on Orca's sign-in or an API key keeps its own. */
+export function antigravitySwitchAccounts(
+  state: AntigravityAccountState | null,
+  names: AccountNames | null | undefined
+): AntigravitySwitchAccount[] | undefined {
+  if (!state || state.chatUsesAgy === false) {
+    return undefined
+  }
+  return state.accounts.map((account) => ({
+    id: account.id,
+    label:
+      getAccountDisplayName({
+        displayName: antigravityAccountName(names, account.email),
+        email: account.email
+      }) ??
+      account.subject ??
+      account.id,
+    selected: account.id === state.selectedAccountId
+  }))
+}
+
 /** What the host's Antigravity, OpenCode and Devin accounts are called, for the agents offered.
  *  Reads only lists (never agy's keychain); a host that can't answer keeps "Host account". */
 export function useHostAgentAccountLabels(
   target: RuntimeClientTarget,
   agents: readonly string[]
-): Partial<Record<string, string>> {
+): {
+  labels: Partial<Record<string, string>>
+  antigravity: AntigravityAccountState | null
+  antigravityAccounts?: AntigravitySwitchAccount[]
+} {
   const names = useAppStore((s) => s.settings?.accountNames)
   const wantsAgy = agents.includes('antigravity')
   const wantsData = agents.includes('opencode') || agents.includes('devin')
@@ -63,5 +95,6 @@ export function useHostAgentAccountLabels(
       labels[provider] = label
     }
   }
-  return labels
+  const antigravityAccounts = antigravitySwitchAccounts(agy, names)
+  return { labels, antigravity: agy, ...(antigravityAccounts ? { antigravityAccounts } : {}) }
 }

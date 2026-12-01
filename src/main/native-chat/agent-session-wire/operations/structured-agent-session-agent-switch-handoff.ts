@@ -100,9 +100,13 @@ export async function prepareAgentSwitchHandoff(
 export function agentSwitchMarker(
   from: AgentSessionRecord,
   change: AgentSessionAgentSwitch,
-  handoff: AgentSwitchHandoff | null
+  handoff: AgentSwitchHandoff | null,
+  /** The client's name for the chosen account, where the host has none (Codex). */
+  chosenLabel?: string
 ): AgentJournalPlainStatusItem {
-  const toAccountLabel = accountLabel(change.provider, change.accountChoice)
+  const toAccountLabel =
+    accountLabel(change.provider, change.accountChoice) ??
+    (change.accountChoice ? chosenLabel : undefined)
   const fromAccountLabel = accountLabel(from.provider, from.accountChoice ?? null)
   const agentSwitch: AgentSessionAgentSwitchMark = {
     kind: change.kind,

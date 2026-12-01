@@ -30,7 +30,7 @@ export async function switchStructuredAgentSessionAgent(
   target: RuntimeClientTarget,
   sessionId: string,
   fence: number,
-  { agent, accountChoice }: AgentSessionAgentSwitchTarget
+  { agent, accountChoice, accountLabel }: AgentSessionAgentSwitchTarget
 ): Promise<StructuredAgentSessionAgentSwitchOutcome> {
   const method = 'agentSession.switchAgent'
   const fields = { agent, ...(accountChoice ? { accountChoice } : {}) }
@@ -44,7 +44,7 @@ export async function switchStructuredAgentSessionAgent(
         expectedRuntimeFence: fence,
         payloadFingerprint: structuredAgentSessionPayloadFingerprint({ method, sessionId, fields })
       },
-      target: fields
+      target: { ...fields, ...(accountChoice && accountLabel ? { accountLabel } : {}) }
     })
     return result.ok
       ? { kind: 'accepted', result: result.value }

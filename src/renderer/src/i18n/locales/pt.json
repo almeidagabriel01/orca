@@ -24402,7 +24402,8 @@
         "handedContext": "Contexto passado ao novo agente",
         "savedTranscript": "Transcript salvo",
         "copyPath": "Copiar caminho",
-        "showAll": "Mostrar todos os provedores"
+        "showAll": "Mostrar todos os provedores",
+        "agyEveryChat": "Troca todos os chats do Antigravity"
       },
       "account": {
         "followHost": "Conta selecionada",

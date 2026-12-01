@@ -151,3 +151,96 @@ describe('agentSwitchMenuModel host account names', () => {
     expect(model('antigravity').currentLabel).toBe('Antigravity · Host account')
   })
 })
+
+describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
+  const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }
+  const codex = {
+    accounts: [
+      { id: 'work', email: 'w@example.com', displayName: 'Work', ...stamp },
+      { id: 'side', email: 'side@example.com', ...stamp }
+    ],
+    activeAccountId: 'work',
+    systemDefault: {
+      hasAuth: true,
+      authKind: 'oauth' as const,
+      email: 'me@example.com'
+    }
+  }
+  const spent = (resetsAt: number): ProviderRateLimits => ({
+    ...reading('codex', 'ok'),
+    session: {
+      usedPercent: 100,
+      windowMinutes: 300,
+      resetsAt,
+      resetDescription: null
+    }
+  })
+  const model = (agent: string, choice?: string) =>
+    agentSwitchMenuModel({
+      agent,
+      agents: ['claude', 'codex', 'antigravity'],
+      choice,
+      accounts: {
+        claude: { accounts: [], activeAccountId: null },
+        codex,
+        rateLimits: null
+      },
+      usage: createEmptyRateLimitState({
+        codex: reading('codex', 'ok'),
+        inactiveCodexAccounts: [
+          {
+            accountId: 'side',
+            rateLimits: spent(10_000),
+            updatedAt: 1,
+            isFetching: false
+          }
+        ]
+      }),
+      display: 'used',
+      now: 0,
+      locale: 'en',
+      t: translate,
+      antigravityAccounts: [
+        { id: 'home', label: 'Home', selected: true },
+        { id: 'job', label: 'Job', selected: false }
+      ]
+    })
+
+  it('lists every Codex account as its own row, the host selection badged', () => {
+    const rows = model('claude').rows.filter((row) => row.agent === 'codex')
+    expect(rows.map((row) => [row.label, Boolean(row.isDefault)])).toEqual([
+      ['me', false],
+      ['Work', true],
+      ['side', false]
+    ])
+    expect(rows[1]?.target).toEqual({
+      agent: 'codex',
+      accountChoice: 'work',
+      accountLabel: 'Work'
+    })
+    expect(rows[2]?.disabled).toBe(true)
+    expect(rows[2]?.usage?.spentUntil).toBe(10_000)
+  })
+
+  it('shows a Codex chat on its own account and names the pill after it', () => {
+    const m = model('codex', 'side')
+    expect(m.value).toBe('codex:side')
+    expect(m.currentLabel).toBe('Codex · side')
+    // The chat's own row never blocks, even when that account is spent.
+    expect(m.rows.find((row) => row.value === 'codex:side')?.disabled).toBe(false)
+  })
+
+  it('lists Antigravity accounts; picking another selects it on the host for every chat', () => {
+    const m = model('antigravity')
+    const rows = m.rows.filter((row) => row.agent === 'antigravity')
+    expect(rows.map((row) => row.label)).toEqual(['Home', 'Job'])
+    expect(m.value).toBe('antigravity:home')
+    expect(m.currentLabel).toBe('Antigravity · Home')
+    expect(rows[1]).toMatchObject({
+      agySelect: 'job',
+      description: 'Switches all Antigravity chats',
+      target: { agent: 'antigravity' }
+    })
+    expect(rows[0]?.agySelect).toBeUndefined()
+  })
+})

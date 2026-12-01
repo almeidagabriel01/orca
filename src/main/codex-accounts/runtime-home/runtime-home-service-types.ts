@@ -6,6 +6,8 @@ export type CodexHomeLaunchOptions = {
   unavailableManagedHomePath?: string
   /** Hands the launch the config mirror it owes, as data, so it can run on the Codex trust worker. */
   deferConfigSync?: (homes: CodexSettingsPromotionHomes) => void
+  /** A chat's own account (a saved id or `system`): its home, whatever the host selects. */
+  chatAccountId?: string
 }
 
 export type CodexSystemDefaultSnapshot = {

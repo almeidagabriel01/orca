@@ -140,9 +140,10 @@ async function resolveCodexAccountHomePath(
   request: StructuredAgentAccountHomeRequest,
   services: StructuredAgentAccountHomeServices
 ): Promise<string> {
-  const { launchEnv, purpose, workspacePath, location } = request
+  const { launchEnv, purpose, workspacePath, location, accountChoice } = request
   const codexHome = await resolveStructuredCodexAccountHomePath({
     launchEnv,
+    ...(accountChoice ? { accountChoice } : {}),
     resolveLaunchHome:
       purpose === 'launch' ? services.prepareCodexLaunchHome : services.readCodexLaunchHome
   })

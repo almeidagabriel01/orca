@@ -60,15 +60,23 @@ export type StructuredCodexAccountHomeDeps = {
   launchEnv: NodeJS.ProcessEnv
   /** Resolve create-prepared or side-effect-free read homes identically; null selects env/system defaults. Reads must not sync homes or clear selections. */
   resolveLaunchHome:
-    | ((input: { launchEnv: NodeJS.ProcessEnv }) => string | null | Promise<string | null>)
+    | ((input: {
+        launchEnv: NodeJS.ProcessEnv
+        accountChoice?: string
+      }) => string | null | Promise<string | null>)
     | null
+  /** The chat's own account (a saved id or `system`); absent follows the host's selection. */
+  accountChoice?: string
 }
 
 export async function resolveStructuredCodexAccountHomePath(
   deps: StructuredCodexAccountHomeDeps
 ): Promise<string> {
   // A create has no process yet, so the current selection is what it must follow.
-  const resolvedHome = await deps.resolveLaunchHome?.({ launchEnv: deps.launchEnv })
+  const resolvedHome = await deps.resolveLaunchHome?.({
+    launchEnv: deps.launchEnv,
+    ...(deps.accountChoice ? { accountChoice: deps.accountChoice } : {})
+  })
   const configuredHome = deps.launchEnv.CODEX_HOME
   return (
     resolvedHome?.trim() ||

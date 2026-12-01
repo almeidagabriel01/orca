@@ -19,6 +19,11 @@ import type { AgentSessionAgentSwitchTarget } from '../../../../../../shared/age
 import { getSystemDefaultDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { claudeChoiceRows, codexHostAccountLabel } from './host-claude-chat-accounts'
 import { offeredSwitchAgents, type SwitchFilter } from './native-chat-agent-switch-offered'
+import {
+  antigravityAccountRows,
+  codexAccountRows,
+  type AntigravitySwitchAccount
+} from './native-chat-agent-switch-account-rows'
 
 export type SwitchRowUsage = {
   text: string
@@ -40,6 +45,8 @@ export type SwitchRow = {
   /** How the stop-and-switch confirmation names the destination. */
   destination: string
   target: AgentSessionAgentSwitchTarget
+  /** Antigravity: the saved account to select on the host first, which every agy chat follows. */
+  agySelect?: string
 }
 
 export type AgentSwitchMenuModel = {
@@ -65,6 +72,8 @@ type ModelInput = SwitchFilter & {
   t: Translate
   /** What other agents' host accounts are called (Antigravity, OpenCode, Devin), where known. */
   accountLabels?: Partial<Record<string, string>>
+  /** The host's saved Antigravity accounts, when its chats run on agy's login. */
+  antigravityAccounts?: readonly AntigravitySwitchAccount[]
 }
 
 const WEEK_MINUTES = 7 * 24 * 60
@@ -227,7 +236,21 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
         })
 
   const codexAccount = codexHostAccountLabel(input.accounts)
-  const agentRows: SwitchRow[] = shown.otherAgents.map((other): SwitchRow => {
+  const context = { agent, choice, usage, usageOf, ownLogin, t }
+  const sections: Partial<Record<string, { rows: SwitchRow[]; value: string } | null>> = {
+    codex:
+      input.accounts && !input.accounts.failedProviders?.includes('codex')
+        ? codexAccountRows(input.accounts.codex, context)
+        : null,
+    antigravity: antigravityAccountRows(input.antigravityAccounts, context)
+  }
+  const section = sections[agent]
+  const chatValue = section ? section.value : value
+  const agentRows: SwitchRow[] = shown.otherAgents.flatMap((other): SwitchRow[] => {
+    const accountRows = sections[other]
+    if (accountRows) {
+      return accountRows.rows
+    }
     // Codex runs on the host's account, so its one row is the default one.
     const account = other === 'codex' ? codexAccount : (input.accountLabels?.[other] ?? null)
     const destination = account
@@ -235,7 +258,7 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
       : structuredAgentLabel(other)
     const rowUsage = other === 'codex' ? usageOf(codexLimits(usage)) : undefined
     const rowValue = agentRowValue(other)
-    return {
+    const row: SwitchRow = {
       value: rowValue,
       agent: other,
       group: 'agent',
@@ -247,16 +270,19 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
       destination,
       target: { agent: other }
     }
+    return [row]
   })
 
   const rows = [...claudeRows, ...agentRows]
-  const currentLabel =
-    agent !== 'claude'
+  const sectionRow = section?.rows.find((row) => row.value === section.value)
+  const currentLabel = sectionRow
+    ? named(structuredAgentLabel(agent), sectionRow.label)
+    : agent !== 'claude'
       ? named(
           structuredAgentLabel(agent),
           (agent === 'codex' ? codexAccount : input.accountLabels?.[agent]) || hostAccount
         )
       : (rows.find((row) => row.agent === 'claude' && row.value === value && concrete)?.label ??
         claudeName)
-  return { rows, hiddenCount: shown.hiddenCount, value, currentLabel }
+  return { rows, hiddenCount: shown.hiddenCount, value: chatValue, currentLabel }
 }

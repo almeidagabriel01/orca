@@ -102,11 +102,14 @@ export type RuntimeConstructionDependencies = {
   prepareAiVaultSessionResume?: (
     args: AiVaultPrepareSessionResumeArgs
   ) => Promise<AiVaultPrepareSessionResumeResult>
+  /** `accountChoice`: a chat's own account, which takes over the host's selection. */
   prepareCodexStructuredLaunch?: (input: {
     launchEnv: NodeJS.ProcessEnv
+    accountChoice?: string
   }) => string | null | Promise<string | null>
   resolveCodexStructuredLaunchHome?: (input: {
     launchEnv: NodeJS.ProcessEnv
+    accountChoice?: string
   }) => string | null | Promise<string | null>
   prepareCodexCatalogProbeHome?: (homePath: string) => void | Promise<void>
   buildAgentHookPtyEnv?: () => Record<string, string>

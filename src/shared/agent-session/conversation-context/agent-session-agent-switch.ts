@@ -21,7 +21,13 @@ export const AGENT_SESSION_AGENT_SWITCH_PRESENTATION = 'agent-switch'
 /** Where a chat continues. `accountChoice` only for agents with a chat account of their own
  *  (`agentSupportsChatAccountChoice`): a saved account id, `system`, or `host` to follow the
  *  host's selection. Absent: an unchanged agent keeps its choice; another agent follows its host. */
-export type AgentSessionAgentSwitchTarget = { agent: string; accountChoice?: string }
+export type AgentSessionAgentSwitchTarget = {
+  agent: string
+  accountChoice?: string
+  /** How the client names that account, for the marker row where the host has no name of its own
+   *  (Codex). Not part of the operation's fingerprint. */
+  accountLabel?: string
+}
 
 /** `account`: same agent on another account, resumed. `agent`: another agent, handed the context. */
 export type AgentSessionAgentSwitchKind = 'account' | 'agent'
@@ -94,7 +100,8 @@ export function isAgentSessionAgentSwitchTarget(
   return (
     typeof target.agent === 'string' &&
     AGENT.test(target.agent) &&
-    (target.accountChoice === undefined || isAgentChatAccountPick(target.accountChoice))
+    (target.accountChoice === undefined || isAgentChatAccountPick(target.accountChoice)) &&
+    (target.accountLabel === undefined || isText(target.accountLabel, MAX_LABEL))
   )
 }
 

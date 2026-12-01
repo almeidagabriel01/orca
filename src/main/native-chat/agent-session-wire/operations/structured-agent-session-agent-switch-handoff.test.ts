@@ -78,3 +78,24 @@ it("names each login by the user's name for it over its email", () => {
     toAccountLabel: 'Home'
   })
 })
+
+it("names a Codex account by the client's name for it, which the host has none of", () => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the marker reads only provider and accountChoice
+  const from = { provider: 'codex' } as AgentSessionRecord
+  const change: AgentSessionAgentSwitch = {
+    sessionId: 'chat',
+    fence: 1,
+    switchId: 'switch',
+    kind: 'account',
+    provider: 'codex',
+    accountChoice: 'side',
+    now: 0
+  }
+  const marker = agentSwitchMarker(from, change, null, 'Side')
+  expect(marker.text).toBe('Switched to Side')
+  expect(marker.agentSwitch?.toAccountLabel).toBe('Side')
+  // Following the host again: the client's name never stands for the host's account.
+  expect(agentSwitchMarker(from, { ...change, accountChoice: null }, null, 'Side').text).toBe(
+    "Switched to the host's account"
+  )
+})

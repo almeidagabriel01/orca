@@ -1,0 +1,140 @@
+// The Codex and Antigravity sections of "Continue with": one row per account, as Claude's.
+
+import type { Translate } from '@/i18n/use-translate'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import type {
+  ProviderRateLimits,
+  RateLimitState
+} from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../../../shared/agent-accounts/host-system-default-usage'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import {
+  getAccountDisplayName,
+  getSystemDefaultDisplayName
+} from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import type { SwitchRow, SwitchRowUsage } from './native-chat-agent-switch-rows'
+
+/** A saved Antigravity account as the menu names it; `selected` is the host's selection. */
+export type AntigravitySwitchAccount = { id: string; label: string; selected: boolean }
+
+type RowContext = {
+  /** The agent the chat runs on now, and its own account choice. */
+  agent: string
+  choice: string | undefined
+  usage: RateLimitState | null
+  usageOf: (limits: ProviderRateLimits | null) => SwitchRowUsage | undefined
+  ownLogin: string
+  t: Translate
+}
+
+const inUseText = (t: Translate): string => t('components.native-chat.agentSwitch.inUse', 'In use')
+
+function codexReading(
+  usage: RateLimitState | null,
+  usageId: string,
+  live: boolean
+): ProviderRateLimits | null {
+  if (!usage) {
+    return null
+  }
+  const reading = usage.codex
+  if (live) {
+    return reading &&
+      !reading.usageMetadata?.unverifiableOwner &&
+      usage.codexTarget.runtime === 'host'
+      ? reading
+      : null
+  }
+  return (
+    usage.inactiveCodexAccounts.find((entry) => entry.accountId === usageId)?.rateLimits ?? null
+  )
+}
+
+/** Every Codex account a chat can run on (own login included), or null with nothing to pick between. */
+export function codexAccountRows(
+  codex: CodexRateLimitAccountsState,
+  context: RowContext
+): { rows: SwitchRow[]; value: string } | null {
+  const saved = codex.accounts.filter((account) => account.managedHomeRuntime !== 'wsl')
+  if (saved.length === 0) {
+    return null
+  }
+  const selected = codex.activeAccountIdsByRuntime?.host ?? codex.activeAccountId
+  const hostChoice =
+    selected && saved.some((account) => account.id === selected)
+      ? selected
+      : AGENT_CHAT_SYSTEM_ACCOUNT
+  const value = `codex:${context.agent === 'codex' ? (context.choice ?? hostChoice) : hostChoice}`
+  const accounts = [
+    ...(codex.systemDefault?.hasAuth === false && hostChoice !== AGENT_CHAT_SYSTEM_ACCOUNT
+      ? []
+      : [
+          {
+            choice: AGENT_CHAT_SYSTEM_ACCOUNT,
+            label: getSystemDefaultDisplayName(codex) ?? context.ownLogin,
+            usageId: HOST_SYSTEM_DEFAULT_USAGE_IDS.codex
+          }
+        ]),
+    ...saved.map((account) => ({
+      choice: account.id,
+      label: getAccountDisplayName(account) ?? account.email,
+      usageId: account.id
+    }))
+  ]
+  const rows = accounts.map((account): SwitchRow => {
+    const rowValue = `codex:${account.choice}`
+    const isHost = account.choice === hostChoice
+    const rowUsage = context.usageOf(codexReading(context.usage, account.usageId, isHost))
+    const current = context.agent === 'codex' && rowValue === value
+    return {
+      value: rowValue,
+      agent: 'codex',
+      group: 'agent',
+      label: account.label,
+      ...(current ? { description: inUseText(context.t) } : {}),
+      ...(rowUsage ? { usage: rowUsage } : {}),
+      ...(isHost ? { isDefault: true } : {}),
+      disabled: rowUsage?.spentUntil !== undefined && !current,
+      destination: `${structuredAgentLabel('codex')} · ${account.label}`,
+      target: { agent: 'codex', accountChoice: account.choice, accountLabel: account.label }
+    }
+  })
+  return { rows, value }
+}
+
+/** Antigravity's saved accounts. agy holds one login per host, so a pick moves every chat on it. */
+export function antigravityAccountRows(
+  accounts: readonly AntigravitySwitchAccount[] | undefined,
+  context: RowContext
+): { rows: SwitchRow[]; value: string } | null {
+  if (!accounts || accounts.length < 2) {
+    return null
+  }
+  const selected = accounts.find((account) => account.selected)
+  const value = `antigravity:${selected?.id ?? ''}`
+  const everyChat = context.t(
+    'components.native-chat.agentSwitch.agyEveryChat',
+    'Switches all Antigravity chats'
+  )
+  const rows = accounts.map((account): SwitchRow => {
+    const rowValue = `antigravity:${account.id}`
+    const current = context.agent === 'antigravity' && rowValue === value
+    return {
+      value: rowValue,
+      agent: 'antigravity',
+      group: 'agent',
+      label: account.label,
+      ...(current
+        ? { description: inUseText(context.t) }
+        : account.selected
+          ? {}
+          : { description: everyChat }),
+      ...(account.selected ? { isDefault: true } : { agySelect: account.id }),
+      disabled: false,
+      destination: `${structuredAgentLabel('antigravity')} · ${account.label}`,
+      target: { agent: 'antigravity' }
+    }
+  })
+  return { rows, value }
+}

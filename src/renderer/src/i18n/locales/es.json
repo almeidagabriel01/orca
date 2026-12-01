@@ -22744,7 +22744,6 @@
       "agentSwitch": {
         "title": "Continuar con",
         "hostAccount": "Cuenta del host",
-        "stopFirst": "Detén el turno para cambiar",
         "stopAndSwitch": "Detener y cambiar",
         "stopAndSwitchBody": "Esto detiene el turno actual y continúa el chat en {{target}}.",
         "switchButton": "Cambiar de cuenta o agente",

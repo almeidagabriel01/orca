@@ -196,7 +196,7 @@ function SwitchNow({
     agent: agent === 'Claude' ? 'claude' : 'codex',
     agents: ['claude', 'codex'],
     busy: false,
-    switchTo: async () => {}
+    switchTo: async () => 'switched' as const
   }
   return (
     <NativeChatAgentSwitchMenuView

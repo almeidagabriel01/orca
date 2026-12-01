@@ -10,6 +10,7 @@ import type {
 import { captureDataAccountCredentials } from './credential-capture'
 import { ManagedDataAccountProfileRemoval } from './profile-removal'
 import { stateSchema } from './managed-data-account-state'
+import { renamedAccountsState } from './managed-data-account-rename'
 import {
   captureManagedDataAccountOriginalEnvironment,
   restoreManagedDataAccountEnvironment
@@ -118,8 +119,6 @@ export class ManagedDataAccountService {
     })
   }
 
-  /** A saved account's label is its only name, so it cannot be cleared; the own login's
-   *  (`accountId` null) can, back to the default. */
   rename(
     provider: ManagedDataAccountProvider,
     accountId: string | null,
@@ -127,15 +126,8 @@ export class ManagedDataAccountService {
   ): Promise<ManagedDataAccountsState> {
     return this.mutate(async () => {
       const state = this.list(provider)
-      if (accountId === null) {
-        const { systemDefaultLabel: _previous, ...rest } = state
-        const name = label.trim()
-        return this.persist(provider, name ? { ...rest, systemDefaultLabel: name } : rest)
-      }
-      const { id } = this.requireAccount(provider, accountId)
-      // The state schema refuses a blank or over-long label before anything is written.
-      const accounts = state.accounts.map((a) => (a.id === id ? { ...a, label: label.trim() } : a))
-      return this.persist(provider, { ...state, accounts })
+      const id = accountId === null ? null : this.requireAccount(provider, accountId).id
+      return this.persist(provider, renamedAccountsState(state, id, label))
     })
   }
 

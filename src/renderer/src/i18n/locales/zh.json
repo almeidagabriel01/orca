@@ -22154,7 +22154,6 @@
       "agentSwitch": {
         "title": "继续使用",
         "hostAccount": "主机账户",
-        "stopFirst": "停止当前轮次以切换",
         "stopAndSwitch": "停止并切换",
         "stopAndSwitchBody": "这会停止当前轮次，并在 {{target}} 上继续聊天。",
         "switchButton": "切换账户或智能体",

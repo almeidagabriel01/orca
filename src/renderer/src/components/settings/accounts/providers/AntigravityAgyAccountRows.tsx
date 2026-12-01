@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { AlertCircle, Eye, RefreshCw, Save, Trash2, UserPlus } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
@@ -7,11 +6,13 @@ import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'
 import { AntigravityChatSignInFlowPanel } from '../../../provider-accounts/AntigravityChatSignInFlowPanel'
 import type { AntigravityChatSignInControls } from '../../../provider-accounts/use-antigravity-chat-sign-in'
-import { AccountCard, AccountCardPlaceholder, AccountCardTag } from '../account-card'
+import { AccountCard, AccountCardPlaceholder } from '../account-card'
 import { AccountRowActionButton, SavedAccountList } from '../provider-account-list'
-import { AccountNameInput, AccountRenameButton } from '../account-name-field'
-import type { AccountNames } from '../../../../../../shared/agent-accounts/account-names'
-import { antigravityAccountName } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
+import { AntigravityAdcAccountCard } from './AntigravityAdcAccountCard'
+import {
+  type AntigravityAccountRenameControls,
+  useAntigravityAccountRename
+} from './use-antigravity-account-rename'
 
 export type AntigravityAccountAction = 'List' | 'ReadCurrent' | 'AddCurrent' | 'Select' | 'Remove'
 
@@ -20,17 +21,6 @@ export type AntigravityAccountError = {
   message: string
   accountId: string | null
 }
-
-/** Names logins by email, as everywhere else; an unread login is read before it can be named. */
-export type AntigravityAccountRenameControls = {
-  names: AccountNames | null | undefined
-  /** The email whose new name is being saved. */
-  pendingEmail: string | null
-  onRename: (email: string, name: string) => void
-}
-
-// Edits agy's current login once a read says which one it is.
-const CURRENT_LOGIN = '\u0000current'
 
 /** agy's Google logins, which agy in the terminal and Google-account chats share: the current
  *  login, then saved accounts. With `signIn`, signing in and adding an account run in Orca. */
@@ -54,7 +44,6 @@ export function AntigravityAgyAccountRows({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const [editing, setEditing] = useState<string | null>(null)
   const signingIn = signIn?.ownFlow === true
   const signInAlert = signIn?.alert ? <ActionError message={signIn.alert} /> : null
   // Until Orca reads agy's login it can't tell which account holds it, so nothing changed yet.
@@ -62,41 +51,8 @@ export function AntigravityAgyAccountRows({
   // agy's login, saved or not, that is expired for good: agy renews an expired access token on its
   // next run, unless it signs in with gcloud, has no refresh token, or says it's signed out.
   const current = state?.currentAccount
-  const editingEmail = (
-    editing === CURRENT_LOGIN ? (unread ? null : (current?.email ?? null)) : editing
-  )?.toLowerCase()
-  const nameOf = (email: string | null | undefined) =>
-    rename ? antigravityAccountName(rename.names, email) : undefined
-  const isEditing = (email: string | null | undefined) =>
-    Boolean(rename && email && email.toLowerCase() === editingEmail)
-  /** The login's name (or email, or `fallback`), or its name editor while it is edited. */
-  const titleFor = (email: string | null | undefined, fallback: string): React.ReactNode =>
-    rename && email && isEditing(email) ? (
-      <AccountNameInput
-        t={t}
-        saved={nameOf(email)}
-        placeholder={email.split('@')[0]}
-        onDone={(name) => {
-          setEditing(null)
-          if (name !== null) {
-            rename.onRename(email, name)
-          }
-        }}
-      />
-    ) : (
-      (nameOf(email) ?? email ?? fallback)
-    )
-  // A named login keeps its email in sight.
-  const namedEmail = (email: string | null | undefined) =>
-    email && nameOf(email) ? <span className="truncate">{email}</span> : null
-  const renameButton = (email: string | null | undefined, onRename?: () => void) =>
-    rename && (email || onRename) ? (
-      <AccountRenameButton
-        t={t}
-        pending={Boolean(email && rename.pendingEmail === email)}
-        onRename={onRename ?? (() => setEditing(email ?? null))}
-      />
-    ) : null
+  const { nameOf, isEditing, titleFor, namedEmail, renameButton, editCurrent } =
+    useAntigravityAccountRename(rename, unread ? null : (current?.email ?? null))
   const currentExpiredAt =
     current?.expiredAt !== undefined &&
     (current.cannotRefresh || state?.agyAdcAuth || state?.chatAgySignedOut)
@@ -165,31 +121,7 @@ export function AntigravityAgyAccountRows({
   )
   const cards: React.ReactNode[] = []
   if (adc) {
-    cards.push(
-      <AccountCard
-        key="adc"
-        title={t('accounts.antigravity.adcTitle', 'gcloud credentials')}
-        tags={
-          <AccountCardTag tone="runtime">
-            {t('accounts.antigravity.environment', 'Environment')}
-          </AccountCardTag>
-        }
-        detail={
-          <span className="min-w-0">
-            {/* Chats in Orca's own agy home (Gemini API key, Enterprise) launch without it. */}
-            {state?.chatUsesAgy || state?.chatAgySignedOut
-              ? t(
-                  'accounts.antigravity.adcAuth',
-                  'AGY_ADC_AUTH is set, so agy and chats use gcloud · unset it to use a Google account'
-                )
-              : t(
-                  'accounts.antigravity.adcAuthTerminal',
-                  'AGY_ADC_AUTH is set, so agy in the terminal uses gcloud · unset it to use a Google account'
-                )}
-          </span>
-        }
-      />
-    )
+    cards.push(<AntigravityAdcAccountCard key="adc" state={state} />)
   }
   if (error && state && error.accountId === null && !currentCard) {
     cards.push(
@@ -274,7 +206,7 @@ export function AntigravityAgyAccountRows({
         actions={
           <>
             {renameButton(null, () => {
-              setEditing(CURRENT_LOGIN)
+              editCurrent()
               run('ReadCurrent')
             })}
             <Button

@@ -22513,7 +22513,6 @@
       "agentSwitch": {
         "title": "다음으로 계속",
         "hostAccount": "호스트 계정",
-        "stopFirst": "전환하려면 턴을 중지하세요",
         "stopAndSwitch": "중지 후 전환",
         "stopAndSwitchBody": "현재 턴을 중지하고 {{target}}에서 채팅을 계속합니다.",
         "switchButton": "계정 또는 에이전트 전환",

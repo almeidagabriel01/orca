@@ -23281,7 +23281,6 @@
       "agentSwitch": {
         "title": "Fortsetzen mit",
         "hostAccount": "Host-Konto",
-        "stopFirst": "Stoppe den Turn, um zu wechseln",
         "stopAndSwitch": "Stoppen und wechseln",
         "stopAndSwitchBody": "Dies stoppt den aktuellen Turn und setzt den Chat mit {{target}} fort.",
         "switchButton": "Konto oder Agent wechseln",

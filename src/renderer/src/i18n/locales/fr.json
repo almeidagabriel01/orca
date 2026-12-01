@@ -23112,7 +23112,6 @@
       "agentSwitch": {
         "title": "Continuer avec",
         "hostAccount": "Compte de l’hôte",
-        "stopFirst": "Arrêtez le tour pour changer",
         "stopAndSwitch": "Arrêter et changer",
         "stopAndSwitchBody": "Cela arrête le tour en cours et poursuit le chat sur {{target}}.",
         "switchButton": "Changer de compte ou d’agent",

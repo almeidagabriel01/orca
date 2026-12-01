@@ -24383,7 +24383,6 @@
       "agentSwitch": {
         "title": "Continuar com",
         "hostAccount": "Conta do host",
-        "stopFirst": "Pare o turno para trocar",
         "busyHint": "O agente está respondendo. Ao escolher uma conta, o turno é interrompido antes.",
         "refusedTurnRunning": "O agente ainda está respondendo, então o chat não foi trocado. Parar o turno e continuar em {{target}}?",
         "stopAndSwitch": "Parar e trocar",

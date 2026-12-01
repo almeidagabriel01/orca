@@ -23281,7 +23281,6 @@
       "agentSwitch": {
         "title": "Şununla devam et",
         "hostAccount": "Sunucu hesabı",
-        "stopFirst": "Geçiş yapmak için turu durdur",
         "stopAndSwitch": "Durdur ve geç",
         "stopAndSwitchBody": "Bu, mevcut turu durdurur ve sohbete {{target}} ile devam eder.",
         "switchButton": "Hesap veya ajan değiştir",

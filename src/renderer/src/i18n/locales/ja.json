@@ -22239,7 +22239,6 @@
       "agentSwitch": {
         "title": "続行先",
         "hostAccount": "ホストのアカウント",
-        "stopFirst": "切り替えるにはターンを停止してください",
         "stopAndSwitch": "停止して切り替え",
         "stopAndSwitchBody": "現在のターンを停止し、{{target}} でチャットを続行します。",
         "switchButton": "アカウントまたは Agent を切り替え",

@@ -13,7 +13,7 @@ const agentSwitch: NativeChatAgentSwitch = {
   agent: 'claude',
   agents: ['claude', 'codex'],
   busy: false,
-  switchTo: async () => {}
+  switchTo: async () => 'switched'
 }
 const control: NativeChatAccountControl = {
   target: { kind: 'local' },

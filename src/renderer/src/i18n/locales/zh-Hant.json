@@ -22988,7 +22988,6 @@
       "agentSwitch": {
         "title": "繼續使用",
         "hostAccount": "主機帳戶",
-        "stopFirst": "停止目前回合以切換",
         "stopAndSwitch": "停止並切換",
         "stopAndSwitchBody": "這會停止目前回合，並在 {{target}} 上繼續聊天。",
         "switchButton": "切換帳戶或代理程式",

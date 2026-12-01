@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { EMPTY_STRUCTURED_AGENT_SESSION } from '../../../../../../shared/agent-session/view/live-read/structured-agent-session-reducer'
@@ -59,7 +59,9 @@ it('a chat released mid-rewind keeps refusing sends until the rewound conversati
     blocked: false,
     send: () => sent.promise
   }
-  const first = renderHook(() => useNativeChatRewind(input), { wrapper: inTab })
+  const first = renderHook(() => useNativeChatRewind(input), {
+    wrapper: inTab
+  })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the rewind only awaits the confirm's answer.
   const confirm = (() => Promise.resolve(true)) as unknown as ConfirmationDialogContextValue
   await act(async () => {
@@ -75,7 +77,10 @@ it('a chat released mid-rewind keeps refusing sends until the rewound conversati
   const again = renderHook(() => useNativeChatRewind(cold), { wrapper: inTab })
   expect(again.result.current.admitsSend()).toBe(false)
   await act(async () => {
-    sent.resolve({ kind: 'done', value: { itemId: 'user-1', epoch: 'e2', sequence: 5 } })
+    sent.resolve({
+      kind: 'done',
+      value: { itemId: 'user-1', epoch: 'e2', sequence: 5 }
+    })
     for (let tick = 0; tick < 5; tick++) {
       await Promise.resolve()
     }
@@ -126,7 +131,9 @@ it("a rewind reply landing after the tab moved to another conversation never blo
     blocked: false,
     send: () => sent.promise
   }
-  const first = renderHook(() => useNativeChatRewind(input), { wrapper: showing('claude:a') })
+  const first = renderHook(() => useNativeChatRewind(input), {
+    wrapper: showing('claude:a')
+  })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the rewind only awaits the confirm's answer.
   const confirm = (() => Promise.resolve(true)) as unknown as ConfirmationDialogContextValue
   await act(async () => {
@@ -140,10 +147,72 @@ it("a rewind reply landing after the tab moved to another conversation never blo
     wrapper: showing('claude:b')
   })
   await act(async () => {
-    sent.resolve({ kind: 'done', value: { itemId: 'user-1', epoch: 'e2', sequence: 5 } })
+    sent.resolve({
+      kind: 'done',
+      value: { itemId: 'user-1', epoch: 'e2', sequence: 5 }
+    })
     for (let tick = 0; tick < 5; tick++) {
       await Promise.resolve()
     }
   })
   expect(other.result.current.admitsSend()).toBe(true)
+})
+
+it('a view remounting while the rewound conversation never shows still lets sends through after the wait', async () => {
+  vi.useFakeTimers()
+  try {
+    const sent =
+      Promise.withResolvers<StructuredAgentSessionWriteOutcome<AgentSessionRewindResult>>()
+    const input = {
+      sessionId: 'session',
+      capturePresentation: () => () => true,
+      state: {
+        ...EMPTY_STRUCTURED_AGENT_SESSION,
+        epoch: 'e1',
+        fence: 1,
+        status: 'ready' as const,
+        items: [
+          {
+            itemId: 'user-1',
+            revision: 1,
+            sequence: 1,
+            observedAt: 1,
+            body: {
+              kind: 'message' as const,
+              role: 'user' as const,
+              blocks: []
+            }
+          }
+        ]
+      },
+      support: { supported: true as const },
+      blocked: false,
+      send: () => sent.promise
+    }
+    let view = renderHook(() => useNativeChatRewind(input), { wrapper: inTab })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the rewind only awaits the confirm's answer.
+    const confirm = (() => Promise.resolve(true)) as unknown as ConfirmationDialogContextValue
+    await act(async () => {
+      void view.result.current.request('user-1', confirm)
+      sent.resolve({ kind: 'done', value: { itemId: 'user-1', epoch: 'e2' } })
+      for (let tick = 0; tick < 10; tick++) {
+        await Promise.resolve()
+      }
+    })
+    expect(view.result.current.admitsSend()).toBe(false)
+    // The view is released and shown again every minute; the new epoch never arrives.
+    for (let minute = 0; minute < 3; minute++) {
+      await act(async () => {
+        vi.advanceTimersByTime(60_000)
+      })
+      view.unmount()
+      view = renderHook(() => useNativeChatRewind(input), { wrapper: inTab })
+    }
+    await act(async () => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(view.result.current.admitsSend()).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
 })

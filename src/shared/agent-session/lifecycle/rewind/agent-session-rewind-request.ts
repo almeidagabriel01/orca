@@ -158,6 +158,8 @@ export function createAgentSessionRewindHook(
       sessionId: string
       epoch: string
       sequence?: number
+      /** Absolute, so a view released and shown again never restarts the wait. */
+      deadline: number
       isCurrent: () => boolean
     } | null>('awaiting', null)
     // A view that remounted before history arrived knows no epoch yet: it holds until the reset is readable.
@@ -185,12 +187,15 @@ export function createAgentSessionRewindHook(
         return
       }
       hiddenWhileAwaiting.current = latest.current.isVisible === false
-      const timer = setTimeout(() => {
-        setAwaiting(null)
-        if (!hiddenWhileAwaiting.current && awaiting?.isCurrent()) {
-          latest.current.notify.error(say('timeout'))
-        }
-      }, AGENT_SESSION_REWIND_RESET_TIMEOUT_MS)
+      const timer = setTimeout(
+        () => {
+          setAwaiting(null)
+          if (!hiddenWhileAwaiting.current && awaiting?.isCurrent()) {
+            latest.current.notify.error(say('timeout'))
+          }
+        },
+        Math.max(0, (awaiting?.deadline ?? 0) - Date.now())
+      )
       return () => clearTimeout(timer)
     }, [awaiting, awaitingReset])
     const pending = sending === input.sessionId || awaitingReset
@@ -264,6 +269,7 @@ export function createAgentSessionRewindHook(
               : {
                   sessionId: captured.sessionId,
                   epoch: expectedEpoch,
+                  deadline: Date.now() + AGENT_SESSION_REWIND_RESET_TIMEOUT_MS,
                   isCurrent,
                   ...(outcome.value.sequence !== undefined
                     ? { sequence: outcome.value.sequence }
@@ -277,13 +283,7 @@ export function createAgentSessionRewindHook(
         if (returned) {
           latest.current.onMessageReturned?.()
         }
-        if (outcome.kind === 'done') {
-          return
-        }
-        if (outcome.kind === 'dropped') {
-          return
-        }
-        if (reset) {
+        if (outcome.kind === 'done' || outcome.kind === 'dropped' || reset) {
           return
         }
         latest.current.notify.error(

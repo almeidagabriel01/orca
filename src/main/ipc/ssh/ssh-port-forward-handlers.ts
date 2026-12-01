@@ -8,7 +8,10 @@ import { persistPortForwards } from './ssh-port-forward-persistence'
 import { serializePortForwardChange } from './ssh-managed-port-forward-restore'
 import { clearForwardFailure, listUnrestoredPortForwards } from './ssh-port-forward-unrestored'
 import { PortForwardTornDownError } from '../../ssh/port-forwarding/ssh-port-forward'
-import { addForwardOnFreeLocalPort } from '../../ssh/port-forwarding/forward-local-port-choice'
+import {
+  addForwardOnFreeLocalPort,
+  warnIfAdbLocalPort
+} from '../../ssh/port-forwarding/forward-local-port-choice'
 import { savedForwardLocalPorts } from '../../ports/paired-forwards/paired-port-forward-saved'
 import { loopbackPortForwardDialHost } from '../../../shared/workspace/ports/port-forward-loopback-host'
 import { broadcastPortForwards, enrichDetected } from './ssh-renderer-broadcast'
@@ -31,6 +34,7 @@ export function registerSshPortForwardHandlers(handle: RegisterSshRequest): void
         if (!conn) {
           throw new Error(`SSH connection "${args.targetId}" not found`)
         }
+        warnIfAdbLocalPort(args.localPort)
         const entry = await portForwardManager!.addForward(
           args.targetId,
           conn,
@@ -109,6 +113,7 @@ export function registerSshPortForwardHandlers(handle: RegisterSshRequest): void
         if (!conn) {
           throw new Error(`SSH connection "${args.targetId}" not found`)
         }
+        warnIfAdbLocalPort(args.localPort)
         const previous = portForwardManager!
           .listForwards(args.targetId)
           .find((forward) => forward.id === args.id)

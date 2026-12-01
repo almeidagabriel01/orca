@@ -12,14 +12,22 @@ import {
   nextSavedPortForwards,
   type ForwardMapping
 } from '../../ssh/port-forwarding/saved-port-forward-list'
+import {
+  addForwardOnFreeLocalPort,
+  isAdbLocalPort
+} from '../../ssh/port-forwarding/forward-local-port-choice'
+import { savedForwardLocalPorts } from '../../ports/paired-forwards/paired-port-forward-saved'
 
 /** Retain inactive saved forwards across edits; dropped excludes the removed/replaced mapping (#32484). */
-export function persistPortForwards(targetId: string, dropped?: ForwardMapping): void {
+export function persistPortForwards(
+  targetId: string,
+  dropped?: ForwardMapping | readonly ForwardMapping[]
+): void {
   const existing = getSshTargetRegistryStore()!.getTarget(targetId)?.portForwards ?? []
   const saved = nextSavedPortForwards(
     portForwardManager!.listForwards(targetId),
     existing,
-    dropped ? [dropped] : []
+    dropped === undefined ? [] : 'localPort' in dropped ? [dropped] : dropped
   )
   getSshTargetRegistryStore()!.updateTarget(targetId, {
     portForwards: saved.length > 0 ? saved : undefined
@@ -45,6 +53,8 @@ export async function restorePortForwards(targetId: string): Promise<void> {
   // Replaced transports can leave forwards holding local ports but reaching nothing.
   await portForwardManager!.closeStaleForwards(targetId, conn)
   const live = new Set(portForwardManager!.listForwards(targetId).map(forwardKey))
+  // Saved before adb's range was skipped: started on a free port past it and saved there instead.
+  const moved: ForwardMapping[] = []
 
   for (const saved of target.portForwards) {
     if (live.has(forwardKey(saved)) || isForwardBackingOff(targetId, saved)) {
@@ -55,14 +65,28 @@ export async function restorePortForwards(targetId: string): Promise<void> {
       return
     }
     try {
-      const entry = await portForwardManager!.addForward(
-        targetId,
-        conn,
-        saved.localPort,
-        saved.remoteHost,
-        saved.remotePort,
-        saved.label
-      )
+      const add = (localPort: number) =>
+        portForwardManager!.addForward(
+          targetId,
+          conn,
+          localPort,
+          saved.remoteHost,
+          saved.remotePort,
+          saved.label
+        )
+      const entry = isAdbLocalPort(saved.localPort)
+        ? await addForwardOnFreeLocalPort({
+            remotePort: saved.remotePort,
+            preferredLocalPort: saved.localPort,
+            add,
+            remove: (id) => portForwardManager!.removeForwardAndWait(id),
+            holdsIpv6Loopback: false,
+            reservedLocalPorts: savedForwardLocalPorts()
+          })
+        : await add(saved.localPort)
+      if (entry.localPort !== saved.localPort) {
+        moved.push(saved)
+      }
       // A concurrent disconnect swept older forwards; release this newly completed one too.
       if (connectionManager!.getConnection(targetId) !== conn) {
         await portForwardManager!.removeForwardAndWait(entry.id)
@@ -85,6 +109,6 @@ export async function restorePortForwards(targetId: string): Promise<void> {
     }
   }
 
-  persistPortForwards(targetId)
+  persistPortForwards(targetId, moved)
   broadcastPortForwards(targetId)
 }

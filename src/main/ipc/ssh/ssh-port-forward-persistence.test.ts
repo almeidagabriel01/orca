@@ -5,7 +5,10 @@ import type { SshConnectionManager } from '../../ssh/connection/ssh-connection-m
 import type { SshConnectionStore } from '../../ssh/targets/ssh-connection-store'
 import { SshPortForwardManager } from '../../ssh/port-forwarding/ssh-port-forward'
 import type { SshPortForwardProvider } from '../../ssh/port-forwarding/ssh-port-forward-provider'
-import { setSshTargetRegistryStore } from '../../ssh/targets/ssh-target-registry'
+import {
+  getSshTargetRegistryStore,
+  setSshTargetRegistryStore
+} from '../../ssh/targets/ssh-target-registry'
 import { systemBrowserUrlForForward } from '../../ports/forwarded-url-system-browser'
 import { setConnectionManager, setPortForwardManager } from './ssh-ipc-context'
 import { restorePortForwards } from './ssh-port-forward-persistence'
@@ -159,5 +162,24 @@ describe('SSH forwards beside a local [::1] server on the same port', () => {
       setConnectionManager({ getConnection: () => current } as unknown as SshConnectionManager)
       expect(await systemBrowserUrlForForward(request)).toBeNull()
     }
+  })
+})
+
+describe('SSH forwards saved on an adb port', () => {
+  it('restores on a port outside adb and saves it there', async () => {
+    const saved = { localPort: 5560, remoteHost: 'localhost', remotePort: 5560 }
+    const manager = useSshTarget(saved)
+
+    await restorePortForwards('target')
+
+    const [forward] = manager.listForwards('target')
+    expect(forward.localPort).toBeGreaterThan(5683)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: useSshTarget installs a vi.fn store.
+    const store = getSshTargetRegistryStore() as unknown as {
+      updateTarget: ReturnType<typeof vi.fn>
+    }
+    expect(store.updateTarget).toHaveBeenLastCalledWith('target', {
+      portForwards: [{ ...saved, localPort: forward.localPort, label: undefined }]
+    })
   })
 })

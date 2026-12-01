@@ -58,6 +58,33 @@ async function waitForLoopbackListener(
   }
 }
 
+// adb's server port and the emulator range adb and Maestro's dadb scan: a forward answering there
+// looks like a device, and dadb hangs on it. OS-picked ports come from the ephemeral range, past these.
+const ADB_SERVER_PORT = 5037
+const ADB_EMULATOR_FIRST_PORT = 5555
+const ADB_EMULATOR_LAST_PORT = 5683
+
+export function isAdbLocalPort(port: number): boolean {
+  return (
+    port === ADB_SERVER_PORT || (port >= ADB_EMULATOR_FIRST_PORT && port <= ADB_EMULATOR_LAST_PORT)
+  )
+}
+
+/** A port a person chose themselves is kept; the log says why a device scan may stall. */
+export function warnIfAdbLocalPort(port: number): void {
+  if (isAdbLocalPort(port)) {
+    console.warn(
+      `[port-forwards] Local port ${port} is in adb's range (5037, 5555-5683); adb and Maestro may hang on it`
+    )
+  }
+}
+
+/** For a local port a person typed: refuses one a local server answers on, and logs one in adb's range. */
+export async function assertChosenLocalPortFree(port: number): Promise<void> {
+  await assertLoopbackPortFree(port)
+  warnIfAdbLocalPort(port)
+}
+
 const portHolders = new Set<() => readonly number[]>()
 
 /** A forward manager besides SSH's names the local ports its forwards hold or are binding. */
@@ -94,7 +121,7 @@ type FreeLocalPortForward = {
 const AUTOMATIC_FORWARD_START_KEY = 'automatic-forward-start'
 
 /** Starts a forward of `remotePort` on the same port number here when nothing answers on it, else
- *  the next free one, else one the OS picks. */
+ *  the next free one, else one the OS picks. Never on an adb port (see `isAdbLocalPort`). */
 export function addForwardOnFreeLocalPort(
   forward: FreeLocalPortForward
 ): Promise<PortForwardEntry> {
@@ -118,10 +145,15 @@ async function startOnFreeLocalPort(forward: FreeLocalPortForward): Promise<Port
   if (forward.preferredLocalPort === 0) {
     return addOnFreeOsPort(forward)
   }
-  const firstCandidate = forward.preferredLocalPort ?? forward.remotePort
+  const preferred = forward.preferredLocalPort ?? forward.remotePort
+  const firstCandidate =
+    preferred >= ADB_EMULATOR_FIRST_PORT && preferred <= ADB_EMULATOR_LAST_PORT
+      ? ADB_EMULATOR_LAST_PORT + 1
+      : preferred
   const lastCandidate = Math.min(firstCandidate + NEXT_PORT_ATTEMPTS - 1, 65_535)
   for (let candidate = firstCandidate; candidate <= lastCandidate; candidate++) {
     if (
+      isAdbLocalPort(candidate) ||
       reservedLocalPorts?.has(candidate) ||
       heldByForwardHere(candidate) ||
       (await loopbackPortAnswers(candidate))

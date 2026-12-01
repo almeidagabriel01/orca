@@ -6,7 +6,7 @@ import {
   SshPortForwardManager
 } from '../../ssh/port-forwarding/ssh-port-forward'
 import {
-  assertLoopbackPortFree,
+  assertChosenLocalPortFree,
   registerForwardPortHolder
 } from '../../ssh/port-forwarding/forward-local-port-choice'
 import { forwardKey, type ForwardMapping } from '../../ssh/port-forwarding/saved-port-forward-list'
@@ -84,7 +84,7 @@ export function addPairedPortForward(spec: ForwardSpec): Promise<PortForwardEntr
     const hostKey = await requireForwardableServer(spec.environmentId)
     // Held before any await, so a removal racing this start finds the server and closes it.
     const tunnel = tunnelFor(spec.environmentId, hostKey)
-    await assertLoopbackPortFree(spec.localPort).catch(retireIdleTunnelAfter(spec.environmentId))
+    await assertChosenLocalPortFree(spec.localPort).catch(retireIdleTunnelAfter(spec.environmentId))
     const entry = await manager
       .addForward(
         spec.environmentId,
@@ -115,7 +115,7 @@ export function updatePairedPortForward(
     const tunnel = tunnelFor(spec.environmentId, hostKey)
     // The forward being edited answers on its own port, and rebinds both loopbacks there itself.
     if (current.localPort !== spec.localPort) {
-      await assertLoopbackPortFree(spec.localPort)
+      await assertChosenLocalPortFree(spec.localPort)
     }
     try {
       const entry = await manager.updateForward(

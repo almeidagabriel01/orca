@@ -23557,8 +23557,6 @@
         "elsewhereRowStatic_one": "{{chat}}, {{count}} worker running",
         "elsewhereRow_other": "{{chat}}, {{count}} workers running, opens chat",
         "elsewhereRowStatic_other": "{{chat}}, {{count}} workers running",
-        "elsewhereSpoken_one": "{{count}} worker running in other chats",
-        "elsewhereSpoken_other": "{{count}} workers running in other chats",
         "otherChats": "Other chats",
         "untitledChat": "Untitled chat"
       },

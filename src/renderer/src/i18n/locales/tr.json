@@ -23153,8 +23153,6 @@
         "elsewhereRowStatic_one": "{{chat}}, {{count}} çalışan çalışıyor",
         "elsewhereRow_other": "{{chat}}, {{count}} çalışan çalışıyor, sohbeti açar",
         "elsewhereRowStatic_other": "{{chat}}, {{count}} çalışan çalışıyor",
-        "elsewhereSpoken_one": "Başka sohbetlerde {{count}} çalışan çalışıyor",
-        "elsewhereSpoken_other": "Başka sohbetlerde {{count}} çalışan çalışıyor",
         "otherChats": "Diğer sohbetler",
         "untitledChat": "Adsız sohbet"
       },

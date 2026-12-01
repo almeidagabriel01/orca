@@ -24297,9 +24297,6 @@
         "elsewhereRowStatic_other": "{{chat}}, {{count}} workers em execução",
         "elsewhereRow_many": "{{chat}}, {{count}} workers em execução, abre o chat",
         "elsewhereRowStatic_many": "{{chat}}, {{count}} workers em execução",
-        "elsewhereSpoken_one": "{{count}} worker em execução em outros chats",
-        "elsewhereSpoken_other": "{{count}} workers em execução em outros chats",
-        "elsewhereSpoken_many": "{{count}} workers em execução em outros chats",
         "otherChats": "Outros chats",
         "untitledChat": "Chat sem título"
       },

@@ -23011,9 +23011,6 @@
         "elsewhereRowStatic_other": "{{chat}}, {{count}} workers en cours",
         "elsewhereRow_many": "{{chat}}, {{count}} workers en cours, ouvre la discussion",
         "elsewhereRowStatic_many": "{{chat}}, {{count}} workers en cours",
-        "elsewhereSpoken_one": "{{count}} worker en cours dans d’autres discussions",
-        "elsewhereSpoken_other": "{{count}} workers en cours dans d’autres discussions",
-        "elsewhereSpoken_many": "{{count}} workers en cours dans d’autres discussions",
         "otherChats": "Autres discussions",
         "untitledChat": "Discussion sans titre"
       },

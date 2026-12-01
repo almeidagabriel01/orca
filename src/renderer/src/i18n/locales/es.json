@@ -22643,9 +22643,6 @@
         "elsewhereRowStatic_other": "{{chat}}, {{count}} trabajadores en ejecución",
         "elsewhereRow_many": "{{chat}}, {{count}} trabajadores en ejecución, abre el chat",
         "elsewhereRowStatic_many": "{{chat}}, {{count}} trabajadores en ejecución",
-        "elsewhereSpoken_one": "{{count}} trabajador en ejecución en otros chats",
-        "elsewhereSpoken_other": "{{count}} trabajadores en ejecución en otros chats",
-        "elsewhereSpoken_many": "{{count}} trabajadores en ejecución en otros chats",
         "otherChats": "Otros chats",
         "untitledChat": "Chat sin título"
       },

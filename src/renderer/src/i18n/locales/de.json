@@ -23130,8 +23130,6 @@
         "elsewhereRowStatic_one": "{{chat}}, {{count}} Worker läuft",
         "elsewhereRow_other": "{{chat}}, {{count}} Worker laufen, öffnet den Chat",
         "elsewhereRowStatic_other": "{{chat}}, {{count}} Worker laufen",
-        "elsewhereSpoken_one": "{{count}} Worker läuft in anderen Chats",
-        "elsewhereSpoken_other": "{{count}} Worker laufen in anderen Chats",
         "otherChats": "Andere Chats",
         "untitledChat": "Unbenannter Chat"
       },

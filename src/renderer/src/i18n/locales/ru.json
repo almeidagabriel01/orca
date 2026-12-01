@@ -23876,10 +23876,6 @@
         "elsewhereRowStatic_many": "{{chat}}, выполняется {{count}} исполнителей",
         "elsewhereRow_other": "{{chat}}, выполняется {{count}} исполнителя, открывает чат",
         "elsewhereRowStatic_other": "{{chat}}, выполняется {{count}} исполнителя",
-        "elsewhereSpoken_one": "В других чатах выполняется {{count}} исполнитель",
-        "elsewhereSpoken_few": "В других чатах выполняется {{count}} исполнителя",
-        "elsewhereSpoken_many": "В других чатах выполняется {{count}} исполнителей",
-        "elsewhereSpoken_other": "В других чатах выполняется {{count}} исполнителя",
         "otherChats": "Другие чаты",
         "untitledChat": "Чат без названия"
       },

@@ -21844,7 +21844,6 @@
         "elsewhereSpoken_other": "他のチャットで {{count}} 件のワーカーが実行中",
         "elsewhereRow_other": "{{chat}}、ワーカー {{count}} 件が実行中、チャットを開く",
         "elsewhereRowStatic_other": "{{chat}}、ワーカー {{count}} 件が実行中",
-        "elsewhereSpoken_other": "他のチャットで {{count}} 件のワーカーが実行中",
         "otherChats": "他のチャット",
         "untitledChat": "無題のチャット"
       },

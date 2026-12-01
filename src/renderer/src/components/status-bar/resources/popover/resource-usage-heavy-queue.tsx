@@ -124,7 +124,7 @@ export function HostHeavyQueue({
   }
   const check = useContext(HeavyJobMoveCheckContext)
   // Why per card: jobs offered and tried here leave the line, whatever the run-host router did.
-  const triedSuggested = useRef(new Set<string>()).current
+  const triedSuggested = useState(() => new Set<string>())[0]
   const suggestion = source ? pickOverflowSuggestion(source, movableHosts, triedSuggested) : null
   // One click is the owner's approval; jobs move one by one and a refusal becomes the row's note.
   const moveSuggested = (): void => {

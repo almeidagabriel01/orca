@@ -225,7 +225,17 @@ jobs:
           test -f dist/latest-linux.yml
 
       - name: Load packaged node-pty on the Linux floor
-        run: node config/scripts/desktop-distribution/runtime-verification/run-linux-packaged-node-pty-floor-smoke.mjs --app-dir dist/linux-unpacked
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: >-
+            node config/scripts/desktop-distribution/runtime-verification/run-linux-packaged-node-pty-floor-smoke.mjs
+            --app-dir dist/linux-unpacked
+        env:
+          # Why: archive/security.ubuntu.com stall or fail to connect on x64 runners; Azure's mirror serves focal pockets.
+          ORCA_NODE_PTY_FLOOR_APT_MIRROR: http://azure.archive.ubuntu.com/ubuntu
 
       - uses: actions/upload-artifact@v7
         with:

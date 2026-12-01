@@ -80,6 +80,12 @@ Before merging, a sync checks that `release/fork-next` (where fork work may wait
 `upstream-sync` issue says so: merge `release/fork-next` into `fork-main`, then run the sync again.
 On 2026-11-24 a sync released `1.4.273-fork.1` from a `fork-main` that lacked that branch's work.
 
+When upstream updates the Linux floor smoke step in `.github/workflows/release-cut.yml`, keep the
+matching step in `.github/workflows/fork-release.yml` aligned (in particular
+`ORCA_NODE_PTY_FLOOR_APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu` and the `nick-fields/retry`
+wrapper, since `archive.ubuntu.com` and `security.ubuntu.com` stall or fail to connect from x64
+GitHub runners).
+
 ## GitHub secrets
 
 Add these under Settings → Secrets and variables → Actions, with `gh secret set NAME` or the web

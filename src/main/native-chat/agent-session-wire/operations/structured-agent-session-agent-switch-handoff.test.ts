@@ -5,6 +5,11 @@ import { installClaudeProfileRouter } from '../../../claude-accounts/profiles/ro
 import type { AgentSessionAgentSwitch } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
 import { agentSwitchMarker } from './structured-agent-session-agent-switch-handoff'
 import type { AccountNames } from '../../../../shared/agent-accounts/account-names'
+import {
+  agentSessionHasOlderTranscript,
+  agentSessionTranscriptRows,
+  latestAgentSessionContextClearSequence
+} from '../../../../shared/agent-session/conversation-context/agent-session-context-clear'
 
 const SAVED = { id: 'saved-b', email: 'b@example.com' }
 const SYSTEM_EMAIL = 'system@example.com'
@@ -98,4 +103,40 @@ it("names a Codex account by the client's name for it, which the host has none o
   expect(agentSwitchMarker(from, { ...change, accountChoice: null }, null, 'Side').text).toBe(
     "Switched to the host's account"
   )
+})
+
+const PROVIDERS = ['claude', 'codex', 'antigravity'] as const
+const PAIRS = PROVIDERS.flatMap((from) =>
+  PROVIDERS.filter((to) => to !== from).map((to) => [from, to] as const)
+)
+
+it.each(PAIRS)('a %s chat continued on %s keeps the earlier chat on screen', (from, to) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the marker reads only provider and accountChoice
+  const record = { provider: from } as AgentSessionRecord
+  const change: AgentSessionAgentSwitch = {
+    sessionId: 'chat',
+    fence: 1,
+    switchId: 'switch',
+    kind: 'agent',
+    provider: to,
+    accountChoice: null,
+    now: 0
+  }
+  const handoff = { promptPath: '/p', excerpt: 'raw transcript', transcriptPath: '/t.txt' }
+  const marker = agentSwitchMarker(record, change, handoff)
+  // As the journal writes the switch: the marker is the context-clear divider.
+  const divider = {
+    ...marker,
+    contextClear: { operationId: 'switch', afterFence: 1, clearedAt: 0 }
+  }
+  const items = [
+    { sequence: 1, body: { kind: 'status' as const, text: 'earlier question' } },
+    { sequence: 2, body: { kind: 'status' as const, text: 'earlier answer' } },
+    { sequence: 3, body: divider },
+    { sequence: 4, body: { kind: 'status' as const, text: 'next answer' } }
+  ]
+  expect(agentSessionTranscriptRows(items).map((item) => item.sequence)).toEqual([1, 2, 3, 4])
+  expect(agentSessionHasOlderTranscript(items, true)).toBe(true)
+  // The new agent's context still starts at the switch.
+  expect(latestAgentSessionContextClearSequence(items)).toBe(3)
 })

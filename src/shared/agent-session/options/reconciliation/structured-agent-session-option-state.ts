@@ -86,6 +86,7 @@ export function structuredAgentSessionOptionStamp(
         | 'fastMode'
         | 'serviceTier'
         | 'interactionMode'
+        | 'accountChoice'
       >
     | undefined
 ): string {
@@ -96,7 +97,9 @@ export function structuredAgentSessionOptionStamp(
     summary?.effort,
     summary?.fastMode,
     summary?.serviceTier,
-    summary?.interactionMode
+    summary?.interactionMode,
+    // A switch, or another device's pick, moves the chat's account: the composer must read it again.
+    summary?.accountChoice
   ]
     .map((value) => value ?? '')
     .join('|')

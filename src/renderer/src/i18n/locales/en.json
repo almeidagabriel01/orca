@@ -23509,6 +23509,8 @@
         "title": "Continue with",
         "hostAccount": "Host account",
         "stopFirst": "Stop the turn to switch",
+        "busyHint": "The agent is responding. Picking an account stops the turn first.",
+        "refusedTurnRunning": "The agent is still responding, so the chat wasn't switched. Stop the turn and continue on {{target}}?",
         "stopAndSwitch": "Stop and switch",
         "stopAndSwitchBody": "This stops the current turn and continues the chat on {{target}}.",
         "switchButton": "Switch account or agent",

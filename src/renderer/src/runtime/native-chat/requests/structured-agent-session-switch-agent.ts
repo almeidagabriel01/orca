@@ -19,7 +19,11 @@ import { callStructuredAgentSession } from './structured-agent-session-call'
 
 export type StructuredAgentSessionAgentSwitchOutcome =
   | { kind: 'accepted'; result: AgentSessionAgentSwitchResult }
-  | { kind: 'failed'; text: string }
+  | {
+      kind: 'failed'
+      text: string
+      /** Refused only because a turn is running: Stop then switch. */ turnRunning?: true
+    }
 
 /** Continues the chat on another agent or account in place; the host writes the marker row. */
 export async function switchStructuredAgentSessionAgent(
@@ -46,7 +50,11 @@ export async function switchStructuredAgentSessionAgent(
       ? { kind: 'accepted', result: result.value }
       : {
           kind: 'failed',
-          text: agentSessionWriteFailureText(agentSessionRefusalFailure(result.refusal), 'option')
+          text: agentSessionWriteFailureText(agentSessionRefusalFailure(result.refusal), 'option'),
+          ...(result.refusal.code === 'agent_session_operation_invalid' &&
+          result.refusal.details?.reason === 'turnActive'
+            ? { turnRunning: true as const }
+            : {})
         }
   } catch (error) {
     const failure = agentSessionThrownFailure(

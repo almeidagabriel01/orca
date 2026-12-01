@@ -23,6 +23,8 @@ type MenuState = {
   agents?: string[]
   installed?: (agent: string) => boolean | null
   accountLabels?: Partial<Record<string, string>>
+  /** The host refuses the switch because a turn runs that this client hasn't seen. */
+  hostTurnRunning?: boolean
 }
 
 const BUILT_IN_AGENTS = ['claude', 'codex']
@@ -35,14 +37,15 @@ function Menu({
   autoIn,
   agents = BUILT_IN_AGENTS,
   installed,
-  accountLabels
+  accountLabels,
+  hostTurnRunning = false
 }: MenuState): React.JSX.Element {
   const [now] = useState(Date.now)
   const agentSwitch: NativeChatAgentSwitch = {
     agent,
     agents,
     busy,
-    switchTo: async () => {}
+    switchTo: async () => (hostTurnRunning ? 'turnRunning' : 'switched')
   }
   const control: NativeChatAccountControl = { target: { kind: 'local' }, choice, agentSwitch }
   return (

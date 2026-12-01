@@ -109,6 +109,8 @@ export function NativeChatAgentSwitchMenuView({
     useAppStore((state) => state.usagePercentageDisplay)
   )
   const [confirming, setConfirming] = useState<SwitchRow | null>(null)
+  // The host refused because a turn is running, which this client hadn't seen yet.
+  const [refused, setRefused] = useState(false)
   const [switching, setSwitching] = useState(false)
   // Read when the menu opens, so readings whose window has since reset stop counting.
   const [now, setNow] = useState(Date.now)
@@ -136,13 +138,22 @@ export function NativeChatAgentSwitchMenuView({
 
   const run = (row: SwitchRow, stopRunning: boolean): Promise<void> => {
     setSwitching(true)
-    return agentSwitch.switchTo(row.target, stopRunning).finally(() => setSwitching(false))
+    return agentSwitch
+      .switchTo(row.target, stopRunning)
+      .then((outcome) => {
+        if (outcome === 'turnRunning') {
+          setRefused(true)
+          setConfirming(row)
+        }
+      })
+      .finally(() => setSwitching(false))
   }
   const pick = (row: SwitchRow): void => {
     if (row.value === value || row.disabled || switching) {
       return
     }
     if (busy) {
+      setRefused(false)
       setConfirming(row)
       return
     }
@@ -226,7 +237,10 @@ export function NativeChatAgentSwitchMenuView({
           <DropdownMenuLabel>{title}</DropdownMenuLabel>
           {busy ? (
             <p className="px-2.5 pb-1.5 text-xs text-muted-foreground">
-              {t('components.native-chat.agentSwitch.stopFirst', 'Stop the turn to switch')}
+              {t(
+                'components.native-chat.agentSwitch.busyHint',
+                'The agent is responding. Picking an account stops the turn first.'
+              )}
             </p>
           ) : null}
           <DropdownMenuRadioGroup aria-label={title} value={value}>
@@ -317,11 +331,17 @@ export function NativeChatAgentSwitchMenuView({
               {t('components.native-chat.agentSwitch.stopAndSwitch', 'Stop and switch')}
             </DialogTitle>
             <DialogDescription>
-              {t(
-                'components.native-chat.agentSwitch.stopAndSwitchBody',
-                'This stops the current turn and continues the chat on {{target}}.',
-                { target: confirming?.destination ?? '' }
-              )}
+              {refused
+                ? t(
+                    'components.native-chat.agentSwitch.refusedTurnRunning',
+                    "The agent is still responding, so the chat wasn't switched. Stop the turn and continue on {{target}}?",
+                    { target: confirming?.destination ?? '' }
+                  )
+                : t(
+                    'components.native-chat.agentSwitch.stopAndSwitchBody',
+                    'This stops the current turn and continues the chat on {{target}}.',
+                    { target: confirming?.destination ?? '' }
+                  )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

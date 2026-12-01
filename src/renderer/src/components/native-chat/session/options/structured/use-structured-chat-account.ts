@@ -51,8 +51,14 @@ export type NativeChatAgentSwitch = {
   agents: readonly string[]
   /** A turn is running or waiting on the person: the host refuses unless it stops the turn. */
   busy: boolean
-  switchTo: (target: AgentSessionAgentSwitchTarget, stopRunning?: boolean) => Promise<void>
+  /** `turnRunning`: the host refused only because a turn runs, so the caller offers Stop and switch. */
+  switchTo: (
+    target: AgentSessionAgentSwitchTarget,
+    stopRunning?: boolean
+  ) => Promise<NativeChatSwitchOutcome>
 }
+
+export type NativeChatSwitchOutcome = 'switched' | 'failed' | 'turnRunning'
 
 /** Present for an agent and host that run a chat on an account of its own. */
 export function useStructuredChatAccount(args: {
@@ -100,8 +106,13 @@ export function useStructuredChatAccount(args: {
   )
   useHostStructuredAgentsVersion()
   // "Stop and switch" waits here for the stopped turn to end; the host switches only a chat at rest.
-  const afterStop = useRef<{ next: AgentSessionAgentSwitchTarget; done: () => void } | null>(null)
-  const switchNow = useRef<(next: AgentSessionAgentSwitchTarget) => Promise<void>>(async () => {})
+  const afterStop = useRef<{
+    next: AgentSessionAgentSwitchTarget
+    done: (outcome: NativeChatSwitchOutcome) => void
+  } | null>(null)
+  const switchNow = useRef<
+    (next: AgentSessionAgentSwitchTarget, stopping?: boolean) => Promise<NativeChatSwitchOutcome>
+  >(async () => 'failed')
   const running = useRef(args.turnRunning === true)
   const runPending = (): void => {
     const pending = afterStop.current
@@ -109,7 +120,7 @@ export function useStructuredChatAccount(args: {
       return
     }
     afterStop.current = null
-    void switchNow.current(pending.next).finally(pending.done)
+    void switchNow.current(pending.next, true).then(pending.done, () => pending.done('failed'))
   }
   useEffect(() => {
     running.current = args.turnRunning === true
@@ -121,15 +132,21 @@ export function useStructuredChatAccount(args: {
     switchCapability === 'supported' && args.sessionNeverStarted !== true ? fence : null
   useLayoutEffect(() => {
     // Read at a stopped turn's end, so it switches on the fence the chat has by then.
-    switchNow.current = async (next) => {
+    switchNow.current = async (next, stopping) => {
       if (switchFence === null) {
-        return
+        return 'failed'
       }
       const outcome = await switchStructuredAgentSessionAgent(target, sessionId, switchFence, next)
-      if (outcome.kind === 'failed') {
-        toast.error(outcome.text)
-      }
       reread()
+      if (outcome.kind === 'accepted') {
+        return 'switched'
+      }
+      // A turn this client hadn't seen yet: the menu asks to stop it rather than toasting.
+      if (outcome.turnRunning && !stopping && args.stopTurn) {
+        return 'turnRunning'
+      }
+      toast.error(outcome.text)
+      return 'failed'
     }
   })
   if (!ownsAccount && switchFence === null) {
@@ -161,13 +178,18 @@ export function useStructuredChatAccount(args: {
   const switchTo = async (
     next: AgentSessionAgentSwitchTarget,
     stopRunning?: boolean
-  ): Promise<void> => {
-    if (!stopRunning || !args.turnRunning || !args.stopTurn) {
+  ): Promise<NativeChatSwitchOutcome> => {
+    if (!stopRunning || !args.stopTurn) {
       return switchNow.current(next)
     }
-    afterStop.current?.done()
+    if (!args.turnRunning) {
+      // The host saw a turn this client didn't: stop it, then switch.
+      await args.stopTurn().catch(() => null)
+      return switchNow.current(next, true)
+    }
+    afterStop.current?.done('failed')
     // Waiting before the Stop is sent, so a turn that ends first still switches.
-    const switched = new Promise<void>((done) => {
+    const switched = new Promise<NativeChatSwitchOutcome>((done) => {
       afterStop.current = { next, done }
     })
     const pending = afterStop.current
@@ -175,10 +197,10 @@ export function useStructuredChatAccount(args: {
     if (stopped === null && afterStop.current === pending) {
       // Nothing was stopped: drop the wait rather than switch at some later turn's end.
       afterStop.current = null
-      pending?.done()
+      pending?.done('failed')
     }
     runPending()
-    await switched
+    return switched
   }
   return {
     target,

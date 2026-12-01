@@ -25406,6 +25406,7 @@
       "signedInUnread": "agy tiene la sesión iniciada",
       "unreadDetail": "Muestra la cuenta para ver cuál es. macOS puede pedirte que permitas el acceso al llavero.",
       "showAccount": "Mostrar cuenta",
+      "renameFailed": "No se pudo actualizar la cuenta de Antigravity.",
       "agyCli": "CLI de agy",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} disponible",
       "agyNotInstalled": "No está instalada en este host.",

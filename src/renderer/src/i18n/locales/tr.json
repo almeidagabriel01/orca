@@ -25938,6 +25938,7 @@
       "signedInUnread": "agy'de oturum açık",
       "unreadDetail": "Hangisi olduğunu görmek için hesabı gösterin. macOS anahtar zinciri erişimine izin vermenizi isteyebilir.",
       "showAccount": "Hesabı göster",
+      "renameFailed": "Antigravity hesabı güncellenemedi.",
       "agyCli": "agy CLI",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} mevcut",
       "agyNotInstalled": "Bu ana makinede yüklü değil.",

@@ -9,6 +9,8 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { antigravityAccountName } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
 import { callAntigravityAccounts } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import {
   announceAntigravityAccountSwitch,
@@ -73,6 +75,7 @@ export function AntigravityChatSwitcherMenu({
   const [switching, setSwitching] = useState(false)
   const mounted = useRef(true)
   const focusHandoff = useStatusBarMenuFocusHandoff()
+  const accountNames = useAppStore((s) => s.settings?.accountNames)
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -153,7 +156,11 @@ export function AntigravityChatSwitcherMenu({
             return (
               <AccountSwitchRowItem
                 key={account.id}
-                label={account.email ?? t('accounts.antigravity.saved', 'Saved Google account')}
+                label={
+                  antigravityAccountName(accountNames, account.email) ??
+                  account.email ??
+                  t('accounts.antigravity.saved', 'Saved Google account')
+                }
                 active={active}
                 disabled={switching || active}
                 onSelect={(event) => {

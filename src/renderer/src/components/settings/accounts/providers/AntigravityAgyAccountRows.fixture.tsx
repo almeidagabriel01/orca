@@ -2,6 +2,7 @@ import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { AntigravityChatSignInControls } from '../../../provider-accounts/use-antigravity-chat-sign-in'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
+import { withAccountName } from '../../../../../../shared/agent-accounts/account-names'
 import {
   AntigravityAgyAccountRows,
   type AntigravityAccountError
@@ -51,6 +52,7 @@ function rows(
     error?: string | AntigravityAccountError | null
     windowsHost?: boolean
     signIn?: AntigravityChatSignInControls
+    named?: boolean
   } = {}
 ): React.JSX.Element {
   return (
@@ -67,6 +69,11 @@ function rows(
           windowsHost={options.windowsHost ?? false}
           run={() => {}}
           {...(options.signIn ? { signIn: options.signIn } : {})}
+          rename={{
+            names: options.named ? withAccountName({}, 'antigravity:work@example.com', 'Work') : {},
+            pendingEmail: null,
+            onRename: () => {}
+          }}
         />
       </SettingsGroup>
     </div>
@@ -337,4 +344,26 @@ export const savedLoginExpired = defineFixture({
       },
       { signIn: signInControls() }
     )
+})
+
+const renamable = {
+  accounts: [saved, personal],
+  activeAccountId: saved.id,
+  selectedAccountId: saved.id,
+  currentAccount: loggedIn(saved)
+}
+
+/** Every login has a Rename pencil; a named one shows its name with the email under it. */
+export const renamableAccounts = defineFixture({
+  width,
+  render: () => rows(renamable, { signIn: signInControls(), named: true })
+})
+
+export const renamingAccount = defineFixture({
+  width,
+  render: () => rows(renamable, { signIn: signInControls(), named: true }),
+  interact: async (frame) => {
+    frame.querySelectorAll<HTMLElement>('button[aria-label="Rename"]')[1]?.click()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
 })

@@ -22,6 +22,7 @@ type MenuState = {
   autoIn?: number
   agents?: string[]
   installed?: (agent: string) => boolean | null
+  accountLabels?: Partial<Record<string, string>>
 }
 
 const BUILT_IN_AGENTS = ['claude', 'codex']
@@ -33,7 +34,8 @@ function Menu({
   choice,
   autoIn,
   agents = BUILT_IN_AGENTS,
-  installed
+  installed,
+  accountLabels
 }: MenuState): React.JSX.Element {
   const [now] = useState(Date.now)
   const agentSwitch: NativeChatAgentSwitch = {
@@ -53,6 +55,7 @@ function Menu({
         usage={loading ? null : fixtureAccountUsage(now)}
         autoContinueAt={autoIn === undefined ? null : now + autoIn * 60_000}
         installed={installed}
+        accountLabels={accountLabels}
       />
     </div>
   )
@@ -167,5 +170,33 @@ export const showAllProviders = defineFixture({
       .find((item) => item.textContent?.includes('Show all providers'))
       ?.click()
     await wait(50)
+  }
+})
+
+/** An Antigravity chat named by its host account ("Home"), not "Host account". */
+export const antigravityNamed = defineFixture({
+  width: 420,
+  render: () => (
+    <Menu
+      agent="antigravity"
+      agents={['claude', 'codex', 'antigravity']}
+      installed={() => true}
+      accountLabels={{ antigravity: 'Home' }}
+    />
+  ),
+  interact: openMenu
+})
+
+/** Picked while idle here, but the host had a turn running: it asks to stop instead of a toast. */
+export const hostRefusedTurnRunning = defineFixture({
+  width: 420,
+  render: () => <Menu agent="claude" hostTurnRunning />,
+  interact: async (frame) => {
+    await openMenu(frame)
+    const rows = document.querySelectorAll<HTMLElement>(
+      '[role="menuitemradio"][aria-checked="false"]:not([data-disabled])'
+    )
+    ;[...rows].find((row) => row.textContent?.includes('Personal'))?.click()
+    await wait(100)
   }
 })

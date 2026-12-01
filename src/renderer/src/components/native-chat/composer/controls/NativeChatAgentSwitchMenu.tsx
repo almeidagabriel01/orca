@@ -35,6 +35,7 @@ import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/obser
 import { useAgentCliPresence } from '@/components/settings/accounts/provider-not-installed'
 import { AccountDefaultBadge } from '@/components/status-bar/accounts/AccountSwitchRowItem'
 import { useHostProviderAccounts } from './host-claude-chat-accounts'
+import { useHostAgentAccountLabels } from './host-agent-account-labels'
 import { agentSwitchMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
 import type {
   NativeChatAccountControl,
@@ -64,9 +65,11 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
   const stop = useNativeChatOrcaStopView()
   const auto = stop.usageLimitTurnItemId === null ? null : stop.usageLimitAutoContinue
   const presence = useAgentCliPresence(target)
+  const accountLabels = useHostAgentAccountLabels(target, props.agentSwitch.agents)
   return (
     <NativeChatAgentSwitchMenuView
       {...props}
+      accountLabels={accountLabels}
       installed={(agent) => (isTuiAgent(agent) ? presence.installed(agent) : null)}
       accounts={ownerUsage.accounts ?? hostAccounts}
       usage={ownerUsage.rateLimits}
@@ -87,7 +90,8 @@ export function NativeChatAgentSwitchMenuView({
   usage,
   autoContinueAt,
   onOpen,
-  installed
+  installed,
+  accountLabels
 }: AgentSwitchMenuProps & {
   accounts: ProviderAccountsSnapshot | null
   usage: RateLimitState | null
@@ -96,6 +100,8 @@ export function NativeChatAgentSwitchMenuView({
   onOpen?: () => void
   /** The host's CLI inventory; agents it lacks stay behind "Show all providers". */
   installed?: (agent: string) => boolean | null
+  /** What other agents' host accounts are called (Antigravity, OpenCode, Devin). */
+  accountLabels?: Partial<Record<string, string>>
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -119,7 +125,8 @@ export function NativeChatAgentSwitchMenuView({
     locale,
     t,
     installed,
-    showAll
+    showAll,
+    ...(accountLabels ? { accountLabels } : {})
   })
   const title = t('components.native-chat.agentSwitch.title', 'Continue with')
   const actionLabel = t(

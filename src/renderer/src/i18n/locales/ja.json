@@ -25409,6 +25409,7 @@
       "signedInUnread": "agy はサインイン済みです",
       "unreadDetail": "どのアカウントかを確認するにはアカウントを表示してください。macOS がキーチェーンへのアクセス許可を求めることがあります。",
       "showAccount": "アカウントを表示",
+      "renameFailed": "Antigravity アカウントを更新できませんでした。",
       "agyCli": "agy CLI",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} が利用可能",
       "agyNotInstalled": "このホストにインストールされていません。",

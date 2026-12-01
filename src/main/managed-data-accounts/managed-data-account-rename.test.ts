@@ -50,4 +50,31 @@ describe('managed data account rename', () => {
     await expect(service.rename('devin', randomUUID(), 'Work')).rejects.toThrow()
     expect(service.list('devin').accounts[0].label).toBe('Old')
   })
+
+  it("names the host's own login and clears it back to the default", async () => {
+    const { id, metadataPath } = savedProfile()
+    const service = new ManagedDataAccountService(root)
+
+    await service.rename('devin', null, '  Personal  ')
+    expect(service.list('devin').systemDefaultLabel).toBe('Personal')
+    expect(service.list('devin').accounts[0].label).toBe('Old')
+
+    await service.rename('devin', null, '  ')
+    expect(JSON.parse(readFileSync(metadataPath, 'utf8'))).toEqual({
+      accounts: [{ id, label: 'Old', integrations: ['github'], createdAt: 1 }],
+      activeAccountId: id
+    })
+  })
+
+  it('names the own login before any account is saved', async () => {
+    const service = new ManagedDataAccountService(root)
+
+    await service.rename('opencode', null, 'Work')
+
+    expect(service.list('opencode')).toEqual({
+      accounts: [],
+      activeAccountId: null,
+      systemDefaultLabel: 'Work'
+    })
+  })
 })

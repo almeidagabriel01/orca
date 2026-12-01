@@ -23,7 +23,8 @@ type AccountsBlock = {
 }
 
 export function formatDataAccounts(label: string, state: ManagedDataAccountsState): string {
-  const system = `  system  System default${state.activeAccountId === null ? ' (active)' : ''}`
+  const systemName = state.systemDefaultLabel?.trim()
+  const system = `  system  ${systemName ? `${systemName} (System default)` : 'System default'}${state.activeAccountId === null ? ' (active)' : ''}`
   if (state.accounts.length === 0) {
     return `No managed ${label} accounts.\n${system}`
   }

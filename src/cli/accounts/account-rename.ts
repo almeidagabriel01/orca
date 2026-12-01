@@ -25,15 +25,28 @@ async function renameAntigravityAccount(
 ): Promise<void> {
   const { client, cwd, json } = ctx
   const target = getWslAccountTarget(cwd) ?? { runtime: 'host' as const }
-  const { accounts } = (
-    await client.call<AntigravityAccountState>('accounts.antigravityList', target)
-  ).result
-  const accountId = resolveSavedAccountId(
-    'Antigravity',
-    accounts.map((account) => ({ id: account.id, names: [account.email, account.subject] })),
-    query
-  )
-  const email = accounts.find((account) => account.id === accountId)?.email
+  let state = (await client.call<AntigravityAccountState>('accounts.antigravityList', target))
+    .result
+  // `system` is agy's own login; an unread one is read first (macOS may ask for keychain access).
+  if (query === 'system' && state.currentAccount?.unread) {
+    state = (await client.call<AntigravityAccountState>('accounts.antigravityReadCurrent', target))
+      .result
+  }
+  const email =
+    query === 'system'
+      ? state.currentAccount?.email
+      : state.accounts.find(
+          (account) =>
+            account.id ===
+            resolveSavedAccountId(
+              'Antigravity',
+              state.accounts.map((saved) => ({
+                id: saved.id,
+                names: [saved.email, saved.subject]
+              })),
+              query
+            )
+        )?.email
   if (!email) {
     throw new RuntimeClientError(
       'invalid_argument',
@@ -84,14 +97,8 @@ export async function renameAgentAccount(ctx: HandlerContext): Promise<void> {
     printResult(response, json, (state) => formatAccountsBlock(provider.label, state))
     return
   }
-  // An OpenCode or Devin label is the profile's only name, and System default has none.
-  if (accountId === null) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `${provider.label} system default has no name.`
-    )
-  }
-  if (!name.trim()) {
+  // A saved OpenCode or Devin label is the profile's only name; the own login's clears to the default.
+  if (accountId !== null && !name.trim()) {
     throw new RuntimeClientError(
       'invalid_argument',
       `${provider.label} account names cannot be empty.`

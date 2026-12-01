@@ -118,14 +118,20 @@ export class ManagedDataAccountService {
     })
   }
 
-  /** The label is the account's only name, so it cannot be cleared. */
+  /** A saved account's label is its only name, so it cannot be cleared; the own login's
+   *  (`accountId` null) can, back to the default. */
   rename(
     provider: ManagedDataAccountProvider,
-    accountId: string,
+    accountId: string | null,
     label: string
   ): Promise<ManagedDataAccountsState> {
     return this.mutate(async () => {
       const state = this.list(provider)
+      if (accountId === null) {
+        const { systemDefaultLabel: _previous, ...rest } = state
+        const name = label.trim()
+        return this.persist(provider, name ? { ...rest, systemDefaultLabel: name } : rest)
+      }
       const { id } = this.requireAccount(provider, accountId)
       // The state schema refuses a blank or over-long label before anything is written.
       const accounts = state.accounts.map((a) => (a.id === id ? { ...a, label: label.trim() } : a))

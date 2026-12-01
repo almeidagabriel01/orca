@@ -188,7 +188,7 @@ export class RuntimeAccountController {
 
   renameData(
     provider: ManagedDataAccountProvider,
-    accountId: string,
+    accountId: string | null,
     label: string
   ): Promise<ManagedDataAccountsState> {
     return getManagedDataAccountService().rename(provider, accountId, label)

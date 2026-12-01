@@ -63,6 +63,8 @@ type ModelInput = SwitchFilter & {
   /** The interface's Intl locale, so reset times read like the rest of the UI (22:35 in pt-BR). */
   locale: string
   t: Translate
+  /** What other agents' host accounts are called (Antigravity, OpenCode, Devin), where known. */
+  accountLabels?: Partial<Record<string, string>>
 }
 
 const WEEK_MINUTES = 7 * 24 * 60
@@ -227,7 +229,7 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
   const codexAccount = codexHostAccountLabel(input.accounts)
   const agentRows: SwitchRow[] = shown.otherAgents.map((other): SwitchRow => {
     // Codex runs on the host's account, so its one row is the default one.
-    const account = other === 'codex' ? codexAccount : null
+    const account = other === 'codex' ? codexAccount : (input.accountLabels?.[other] ?? null)
     const destination = account
       ? named(structuredAgentLabel(other), account)
       : structuredAgentLabel(other)
@@ -250,7 +252,10 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
   const rows = [...claudeRows, ...agentRows]
   const currentLabel =
     agent !== 'claude'
-      ? named(structuredAgentLabel(agent), (agent === 'codex' && codexAccount) || hostAccount)
+      ? named(
+          structuredAgentLabel(agent),
+          (agent === 'codex' ? codexAccount : input.accountLabels?.[agent]) || hostAccount
+        )
       : (rows.find((row) => row.agent === 'claude' && row.value === value && concrete)?.label ??
         claudeName)
   return { rows, hiddenCount: shown.hiddenCount, value, currentLabel }

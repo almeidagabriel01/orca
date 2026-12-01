@@ -25447,6 +25447,7 @@
       "signedInUnread": "agy 已登录",
       "unreadDetail": "显示账户以查看是哪一个。macOS 可能会要求你允许访问钥匙串。",
       "showAccount": "显示账户",
+      "renameFailed": "无法更新 Antigravity 账户。",
       "agyCli": "agy CLI",
       "agyUpdateAvailable": "v{{installed}} · 有可用的 v{{latest}}",
       "agyNotInstalled": "此主机上未安装",

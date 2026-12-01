@@ -13,6 +13,8 @@ export type ManagedDataAccountSummary = {
 export type ManagedDataAccountsState = {
   accounts: ManagedDataAccountSummary[]
   activeAccountId: string | null
+  /** The name the host's own login shows instead of "This computer's login". */
+  systemDefaultLabel?: string
 }
 
 export type CodexManagedAccount = {

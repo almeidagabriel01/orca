@@ -23,10 +23,11 @@ export const RemoveDataAccountParams = lazyZodSchema(() =>
     accountId: z.uuid()
   })
 )
+// A null accountId names the host's own login, where a blank label restores the default.
 export const RenameDataAccountParams = lazyZodSchema(() =>
   ManagedDataAccountProviderParams.extend({
-    accountId: z.uuid(),
-    label: z.string().trim().min(1).max(120)
+    accountId: z.uuid().nullable(),
+    label: z.string().trim().max(120)
   })
 )
 

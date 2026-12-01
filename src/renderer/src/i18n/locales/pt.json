@@ -26360,6 +26360,7 @@
       "signedInUnread": "O agy está conectado",
       "unreadDetail": "Mostre a conta para ver qual é. O macOS pode pedir que você permita o acesso às Chaves.",
       "showAccount": "Mostrar conta",
+      "renameFailed": "Não foi possível atualizar a conta do Antigravity.",
       "agyCli": "agy CLI",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} disponível",
       "agyNotInstalled": "Não instalada neste host.",

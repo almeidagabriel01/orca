@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  mergeAccountNames,
+  type AccountNames
+} from '../../../../../../shared/agent-accounts/account-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import {
@@ -61,6 +67,25 @@ export function AntigravityAccountsSection({
     (s) => s.settings?.antigravityAccountSwitchRunningSessions
   )
   const updateSettings = useAppStore((s) => s.updateSettings)
+  // Names are global and synced to this desktop's settings; a remote rename shows its reply until then.
+  const localNames = useAppStore((s) => s.settings?.accountNames)
+  const [renameReply, setRenameReply] = useState<AccountNames | null>(null)
+  const [renamingEmail, setRenamingEmail] = useState<string | null>(null)
+  const renameAccount = (email: string, name: string): void => {
+    setRenamingEmail(email)
+    void callRuntimeRpc<{ accountNames: AccountNames }>(owner, 'accounts.setName', {
+      provider: 'antigravity',
+      email,
+      name
+    })
+      .then((reply) => setRenameReply(reply.accountNames))
+      .catch((cause: unknown) =>
+        toast.error(t('accounts.antigravity.renameFailed', 'Antigravity account update failed.'), {
+          description: cause instanceof Error ? cause.message : String(cause)
+        })
+      )
+      .finally(() => setRenamingEmail(null))
+  }
   const [state, setState] = useState<AntigravityAccountState | null>(null)
   const [error, setError] = useState<AntigravityAccountError | null>(null)
   const mounted = useRef(true)
@@ -303,6 +328,11 @@ export function AntigravityAccountsSection({
             windowsHost={windowsHost}
             run={(action, accountId) => void run(action, accountId)}
             {...(signInControls ? { signIn: signInControls } : {})}
+            rename={{
+              names: mergeAccountNames(localNames, renameReply),
+              pendingEmail: renamingEmail,
+              onRename: renameAccount
+            }}
           />
           {chats ? (
             <AntigravityAgyCliRow

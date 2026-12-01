@@ -13,6 +13,7 @@ export const stateSchema = lazyZodSchema(() =>
         })
       )
       .max(64),
-    activeAccountId: z.uuid().nullable()
+    activeAccountId: z.uuid().nullable(),
+    systemDefaultLabel: z.string().min(1).max(120).optional()
   })
 )

@@ -25938,6 +25938,7 @@
       "signedInUnread": "agy ist angemeldet",
       "unreadDetail": "Zeige das Konto an, um zu sehen, welches es ist. macOS fragt eventuell nach Zugriff auf den Schlüsselbund.",
       "showAccount": "Konto anzeigen",
+      "renameFailed": "Antigravity-Konto konnte nicht aktualisiert werden.",
       "agyCli": "agy-CLI",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} verfügbar",
       "agyNotInstalled": "Auf diesem Host nicht installiert.",

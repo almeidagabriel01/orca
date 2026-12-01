@@ -26163,6 +26163,7 @@
       "signedInUnread": "agy est connecté",
       "unreadDetail": "Affichez le compte pour savoir lequel c’est. macOS peut vous demander d’autoriser l’accès au trousseau.",
       "showAccount": "Afficher le compte",
+      "renameFailed": "Échec de la mise à jour du compte Antigravity.",
       "agyCli": "agy CLI",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} disponible",
       "agyNotInstalled": "Non installé sur cet hôte.",

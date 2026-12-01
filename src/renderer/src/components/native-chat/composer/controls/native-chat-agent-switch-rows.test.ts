@@ -122,3 +122,32 @@ describe('agentSwitchMenuModel Claude accounts', () => {
     expect(m.rows.map((row) => row.label).join()).not.toMatch(/System default|Follow the host/)
   })
 })
+
+describe('agentSwitchMenuModel host account names', () => {
+  const model = (agent: string, accountLabels?: Partial<Record<string, string>>) =>
+    agentSwitchMenuModel({
+      agent,
+      agents: ['claude', 'antigravity', 'opencode'],
+      choice: undefined,
+      accounts: null,
+      usage: null,
+      display: 'used',
+      now: 0,
+      locale: 'en',
+      t: translate,
+      ...(accountLabels ? { accountLabels } : {})
+    })
+
+  it("names an agent's row and the pill by the host account's name", () => {
+    const named = model('antigravity', { antigravity: 'Home' })
+    const row = named.rows.find((r) => r.agent === 'antigravity')
+    expect(row?.label).toBe('Home')
+    expect(row?.destination).toBe('Antigravity · Home')
+    expect(named.currentLabel).toBe('Antigravity · Home')
+    expect(named.rows.find((r) => r.agent === 'opencode')?.label).toBe('Host account')
+  })
+
+  it('says Host account while the name is unknown', () => {
+    expect(model('antigravity').currentLabel).toBe('Antigravity · Host account')
+  })
+})

@@ -21,6 +21,7 @@ import { ProviderNotInstalledSection, useAgentCliPresence } from '../provider-no
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
 import { AccountNameInput, AccountRenameButton } from '../account-name-field'
 import { AccountCard } from '../account-card'
+import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { AccountRowActionButton, SavedAccountList } from '../provider-account-list'
 
 type Snapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
@@ -101,6 +102,7 @@ export function ManagedDataAccountsSection({
   }
 
   const command = `orca account add --agent ${provider}`
+  const ownLogin = t('accounts.ownLogin', "This computer's login")
   const title =
     provider === 'opencode'
       ? t('auto.lib.agent.catalog.e7a4ca5103', 'OpenCode')
@@ -170,12 +172,41 @@ export function ManagedDataAccountsSection({
       {state && (
         <div data-settings-row="" className="space-y-2 py-3">
           <AccountCard
-            title={t('accounts.ownLogin', "This computer's login")}
+            title={
+              editingId === SYSTEM_DEFAULT_ACCOUNT_NAME_KEY ? (
+                <AccountNameInput
+                  t={t}
+                  saved={state.systemDefaultLabel}
+                  placeholder={ownLogin}
+                  onDone={(label) => {
+                    setEditingId(null)
+                    // Blank restores "This computer's login".
+                    if (label !== null) {
+                      void mutate('rename', null, label)
+                    }
+                  }}
+                />
+              ) : (
+                (state.systemDefaultLabel ?? ownLogin)
+              )
+            }
             active={state.activeAccountId === null}
-            onSelect={() => {
-              void mutate('select', null)
-            }}
+            onSelect={
+              editingId === SYSTEM_DEFAULT_ACCOUNT_NAME_KEY
+                ? undefined
+                : () => {
+                    void mutate('select', null)
+                  }
+            }
             selectDisabled={busy || state.activeAccountId === null}
+            actions={
+              <AccountRenameButton
+                t={t}
+                disabled={busy}
+                pending={false}
+                onRename={() => setEditingId(SYSTEM_DEFAULT_ACCOUNT_NAME_KEY)}
+              />
+            }
           />
           <SavedAccountList
             accounts={state.accounts}

@@ -1,6 +1,7 @@
 const {
   chmodSync,
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -749,6 +750,10 @@ module.exports = {
       )
       await packageMacTerminalHost(join(resourcesDir, '..', '..'), context)
     }
+    if (context.electronPlatformName === 'linux') {
+      // Strip group/world write bits so deb/rpm/AppImage never unpack 0777/0666 runtime binaries or chrome-sandbox.
+      stripGroupWorldWritePermissions(context.appOutDir)
+    }
   },
   win: {
     executableName: 'Orca',
@@ -1034,6 +1039,26 @@ function chmodUnixCliLaunchers(resourcesDir, electronPlatformName) {
     }
     // Public shell commands need executable extraResources modes despite source/packager drift.
     chmodSync(launcherPath, 0o755)
+  }
+}
+
+function stripGroupWorldWritePermissions(rootDir) {
+  const stack = [rootDir]
+  while (stack.length > 0) {
+    const current = stack.pop()
+    const stats = lstatSync(current)
+    if (stats.isSymbolicLink()) {
+      continue
+    }
+    const mode = stats.mode & 0o7777
+    if ((mode & 0o022) !== 0) {
+      chmodSync(current, mode & ~0o022)
+    }
+    if (stats.isDirectory()) {
+      for (const entry of readdirSync(current)) {
+        stack.push(join(current, entry))
+      }
+    }
   }
 }
 

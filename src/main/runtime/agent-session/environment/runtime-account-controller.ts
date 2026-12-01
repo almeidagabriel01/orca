@@ -23,7 +23,8 @@ import type {
 } from '../../../../shared/agent-accounts/host-account-sign-in-types'
 import type {
   CodexRateLimitResetOutcome,
-  RateLimitState
+  RateLimitState,
+  RuntimeTargetUsageProvider
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexResetCreditExpectedScope } from '../../../../shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../../text-generation/execution/commit-message-agent-environment'
@@ -194,10 +195,10 @@ export class RuntimeAccountController {
     return getManagedDataAccountService().rename(provider, accountId, label)
   }
 
-  async refreshForMobile(): Promise<void> {
+  async refreshForMobile(displayedAccounts?: readonly RuntimeTargetUsageProvider[]): Promise<void> {
     // Refresh reads every saved account, not only the selected one.
     await this.requireServices()
-      .rateLimits.refresh()
+      .rateLimits.refresh(displayedAccounts)
       .catch(() => undefined)
   }
 

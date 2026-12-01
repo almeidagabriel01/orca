@@ -17,6 +17,7 @@ import {
 import type { AgentJournalTurnScope } from '../../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { AgentSessionHandoverContext } from './host/structured-agent-session-host-types'
 import { agentSessionInstructionsContext } from '../../runtime/agent-session/records/agent-session-instructions-receipt'
+import type { BoundedMap } from '../../../shared/collections/bounded-map'
 import type { AutomationResultNote } from '../../../shared/bots/bot-automation-result-note'
 import {
   automationResultsRideAlong,
@@ -26,11 +27,18 @@ import {
   withRideAlong
 } from './structured-agent-session-automation-results'
 import type { SideChatParentRead } from './structured-agent-session-side-chat-parent'
+import {
+  markReplacementCaughtUp,
+  readReplacementCatchUp,
+  replacementOwingCatchUp
+} from './structured-agent-session-replacement-catch-up'
 
 export type StructuredAgentSessionRideAlong = {
   /** Claims what rides, after the pending write. A fresh agent started for this send reads the host's
    *  context again, so it never gets what its start already gave it. */
   claim: (fence: number, turnScope: AgentJournalTurnScope) => Promise<void>
+  /** Reads and writes any owed replacement history outside the chat's serialized queue. */
+  prepareCatchUp: (signal?: AbortSignal) => Promise<void>
   outgoing: (sent: AgentJournalMessageItem) => AgentJournalMessageItem
   /** The agent took the turn: the host's context is given, and its row is written. */
   taken: (fence: number) => Promise<void>
@@ -39,7 +47,9 @@ export type StructuredAgentSessionRideAlong = {
 // Synchronous to the pending write: a yield before it lets the loop hand over a settled send again.
 export function structuredAgentSessionRideAlong(
   ctx: Pick<AgentSessionHandoverContext, 'sessionId' | 'journal' | 'turnContext'> &
-    Partial<Pick<AgentSessionHandoverContext, 'record' | 'recordRanOptions' | 'sideChatParent'>>,
+    Partial<Pick<AgentSessionHandoverContext, 'record' | 'recordRanOptions' | 'sideChatParent'>> & {
+      catchUpFailures?: BoundedMap<string, number>
+    },
   submission: AgentJournalSubmission,
   body: AgentJournalMessageItem
 ): StructuredAgentSessionRideAlong {
@@ -71,9 +81,35 @@ export function structuredAgentSessionRideAlong(
   let held: string | null | undefined
   let handoff: { switchId: string; text: string } | null = null
   let parent: SideChatParentRead | null = null
+  let replacementTarget:
+    | {
+        linkId: string
+        beforeFence: number
+        wslDistro: string | null
+      }
+    | undefined
+  let replacementPreparedLinkId: string | undefined
+  let catchUp: Awaited<ReturnType<typeof readReplacementCatchUp>> = null
   return {
     claim: async (fence, scope) => {
       const record = ctx.record?.()
+      const link = replacementOwingCatchUp(record)
+      if (
+        record &&
+        link &&
+        scope.kind === 'thread' &&
+        sendDeliversReplacementCatchUp(submission, body)
+      ) {
+        replacementTarget = {
+          linkId: link.linkId,
+          beforeFence: link.mintedAtFence,
+          wslDistro: record.location.wslDistro
+        }
+      } else {
+        replacementTarget = undefined
+        replacementPreparedLinkId = undefined
+        catchUp = null
+      }
       context = record ? agentSessionInstructionsContext(record) : null
       held = record ? (record.instructionsKey ?? null) : undefined
       const pending =
@@ -96,6 +132,32 @@ export function structuredAgentSessionRideAlong(
       results = await carriedAutomationResults(ctx.journal, scope, submission, body)
       await markAutomationResultsRead(ctx.journal, results, submission.clientMessageId, fence)
     },
+    prepareCatchUp: async (signal) => {
+      if (!replacementTarget || signal?.aborted) {
+        return
+      }
+      if (replacementPreparedLinkId === replacementTarget.linkId) {
+        return
+      }
+      const target = replacementTarget
+      const prepared = await readReplacementCatchUp(
+        ctx.journal,
+        {
+          sessionId: ctx.sessionId,
+          wslDistro: target.wslDistro,
+          linkId: target.linkId,
+          beforeFence: target.beforeFence,
+          submissionId: submission.clientMessageId,
+          signal
+        },
+        ctx.catchUpFailures
+      )
+      if (signal?.aborted) {
+        return
+      }
+      replacementPreparedLinkId = target.linkId
+      catchUp = prepared
+    },
     outgoing: (sent) => {
       // A plan may only vouch for what the launch gave, with nothing to say.
       const text = plan?.text || null
@@ -103,13 +165,9 @@ export function structuredAgentSessionRideAlong(
         carried || !text
           ? withRideAlong(sent, [...(text ? [text] : []), ...automationResultsRideAlong(results)])
           : { ...sent, blocks: [{ type: 'text' as const, text }, ...sent.blocks] }
-      return [parent?.text, mentions, handoff?.text].reduce<AgentJournalMessageItem>(
-        (item, part) =>
-          !part
-            ? item
-            : agentSessionSendCarriesStoppedHistory(item)
-              ? withRideAlong(item, [part])
-              : { ...item, blocks: [{ type: 'text' as const, text: part }, ...item.blocks] },
+      // The agent-switch handoff goes first of all, ahead of any replacement catch-up.
+      return [parent?.text, mentions, catchUp?.text, handoff?.text].reduce<AgentJournalMessageItem>(
+        (item, part) => (part ? prepend(item, part) : item),
         own
       )
     },
@@ -119,6 +177,15 @@ export function structuredAgentSessionRideAlong(
       }
       if (parent) {
         await ctx.sideChatParent?.delivered(ctx.sessionId, parent.through)
+      }
+      if (catchUp) {
+        await markReplacementCaughtUp(
+          ctx.journal,
+          catchUp,
+          submission.clientMessageId,
+          fence,
+          ctx.catchUpFailures
+        )
       }
       const writeReceipt = ctx.recordRanOptions?.instructions
       if (!plan) {
@@ -144,4 +211,23 @@ export function structuredAgentSessionRideAlong(
       )
     }
   }
+}
+
+function sendDeliversReplacementCatchUp(
+  submission: AgentJournalSubmission,
+  body: AgentJournalMessageItem
+): boolean {
+  if (isPromptCommand(body)) {
+    return false
+  }
+  return (
+    (body.role === 'user' && body.from !== undefined) ||
+    agentSessionSendDeliversStoppedHistory(submission, body)
+  )
+}
+
+function prepend(body: AgentJournalMessageItem, text: string): AgentJournalMessageItem {
+  return agentSessionSendCarriesStoppedHistory(body)
+    ? withRideAlong(body, [text])
+    : { ...body, blocks: [{ type: 'text', text }, ...body.blocks] }
 }

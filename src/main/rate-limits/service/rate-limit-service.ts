@@ -277,6 +277,19 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.mainWindow = null
   }
 
+  /** A saved Claude account (or the System default's usage key) whose last reading has its 5-hour
+   *  or weekly window spent until a reset still ahead. */
+  claudeAccountSpent(usageId: string, now = Date.now()): boolean {
+    const limits = this.inactiveClaudeCache.get(usageId)
+    return [limits?.session, limits?.weekly].some(
+      (window) =>
+        window != null &&
+        window.usedPercent >= 100 &&
+        window.resetsAt !== null &&
+        window.resetsAt > now
+    )
+  }
+
   async getState(): Promise<RateLimitState> {
     const [minimaxCookieConfigured, minimaxApiKeyConfigured, zcodePlanApiKeyConfigured] =
       await Promise.all([hasMiniMaxSessionCookie(), hasMiniMaxApiKey(), hasZcodePlanApiKey()])

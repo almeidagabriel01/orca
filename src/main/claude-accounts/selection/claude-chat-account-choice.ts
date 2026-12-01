@@ -2,6 +2,7 @@ import {
   AGENT_CHAT_SYSTEM_ACCOUNT,
   agentSupportsChatAccountChoice
 } from '../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../shared/agent-accounts/host-system-default-usage'
 import { projectAgentAccountChoice } from '../../../shared/agent-launch/choices/project-agent-launch-defaults'
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -31,15 +32,27 @@ export function claudeChatAccountChoiceProblem(
     : CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE
 }
 
-/** A saved default `choice` a new chat of `agent` can start on here; a removed or signed-out account
- *  falls back to the host's selection instead of refusing every chat. */
+let accountSpent: ((usageId: string) => boolean) | undefined
+
+/** Installed where usage is read: whether a Claude usage key's last reading hit its limit. */
+export function installClaudeAccountSpentReader(
+  reader: ((usageId: string) => boolean) | undefined
+): void {
+  accountSpent = reader
+}
+
+/** A saved default `choice` a new chat of `agent` can start on here; a removed, signed-out or
+ *  usage-limited account falls back to the host's selection instead of refusing every chat. */
 export function usableChatAccountChoice(
   agent: string,
   choice: string | undefined
 ): string | undefined {
   return choice &&
     agentSupportsChatAccountChoice(agent) &&
-    !claudeChatAccountChoiceProblem(getClaudeProfileRouter(), choice)
+    !claudeChatAccountChoiceProblem(getClaudeProfileRouter(), choice) &&
+    !accountSpent?.(
+      choice === AGENT_CHAT_SYSTEM_ACCOUNT ? HOST_SYSTEM_DEFAULT_USAGE_IDS.claude : choice
+    )
     ? choice
     : undefined
 }

@@ -5327,7 +5327,7 @@ private func printPermissionStatus() {
 
 private let selfResponsibleMarker = "ORCA_COMPUTER_USE_SELF_RESPONSIBLE"
 
-// Why: TCC judges the spawner's responsible app, so the probe and dev agents disclaim it to be judged as this helper.
+// Why: TCC judges the spawner's responsible app, so the probe and the agent disclaim it to be judged as this helper.
 private func becomeSelfResponsible(required: Bool) {
     typealias ResponsiblePid = @convention(c) (pid_t) -> pid_t
     typealias SetDisclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Bool) -> Int32

@@ -10,7 +10,6 @@ import {
   type MacOSProviderProcessOwner
 } from './macos-native-provider-process-reaping'
 import { RuntimeClientError } from '../runtime-client-error'
-import { COMPUTER_SIDECAR_DEV_BUILD_ENV } from '../sidecar-transport/computer-sidecar-dev-build-env'
 
 const HELPER_CONNECT_TIMEOUT_MS = 10_000
 
@@ -139,17 +138,26 @@ function cleanupSocketDirectory(socketDirectory: string): void {
   rmSync(socketDirectory, { recursive: true, force: true })
 }
 
+// Why: the agent must be judged by TCC as Orca Computer Use, like the --permission-status probe and the
+// setup flow. Attributed to Orca.app it used Orca.app's grant, which can be stale (e.g. still pinned to
+// another signing identity) while the probe reported "granted", so every read failed with permission_denied.
+export function macOSProviderAgentArgs(socketPath: string, socketTokenPath: string): string[] {
+  return ['--agent', socketPath, '--token-file', socketTokenPath, '--self-responsible']
+}
+
 function spawnProvider(
   helperExecutablePath: string,
   socketPath: string,
   socketTokenPath: string
 ): ChildProcess {
-  const args = ['--agent', socketPath, '--token-file', socketTokenPath]
-  // Why: a dev helper is not nested in Orca.app, so TCC must judge the helper, not the dev spawner.
-  if (process.env[COMPUTER_SIDECAR_DEV_BUILD_ENV] === '1') {
-    args.push('--self-responsible')
-  }
-  const provider = spawn(helperExecutablePath, args, { detached: true, stdio: 'ignore' })
+  const provider = spawn(
+    helperExecutablePath,
+    macOSProviderAgentArgs(socketPath, socketTokenPath),
+    {
+      detached: true,
+      stdio: 'ignore'
+    }
+  )
   provider.unref()
   return provider
 }

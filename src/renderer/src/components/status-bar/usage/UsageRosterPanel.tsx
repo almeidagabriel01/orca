@@ -6,7 +6,10 @@ import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCo
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import {
+  getProviderDisplayName,
+  getUsageWindowSections
+} from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { formatPlanLabel } from './usage-roster-formatting'
 import { getUsageRosterRowState, type UsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
@@ -253,6 +256,7 @@ export function UsageRosterPanel({
   onUsageDetails,
   actionsAvailable = true,
   showAntigravityNotice = false,
+  onEnableAntigravityUsage,
   renderRow,
   sessionsForRow
 }: {
@@ -273,8 +277,9 @@ export function UsageRosterPanel({
   onManageAccounts: () => void
   actionsAvailable?: boolean
   onUsageDetails: () => void
-  // Why separate from providers: Antigravity has no reading, so it must stay out of sorting and chips.
+  // Why separate from providers: Antigravity has no reading while off, so it stays out of sorting and chips.
   showAntigravityNotice?: boolean
+  onEnableAntigravityUsage?: () => void
   // Return null to use the default row instead of a host-supplied detail/account wrapper.
   renderRow?: (p: ProviderRateLimits, row: React.ReactNode, entry: UsageRowChip) => React.ReactNode
   sessionsForRow?: (entry: UsageRowChip) => readonly UsageAgentSession[]
@@ -283,7 +288,11 @@ export function UsageRosterPanel({
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
   const rows: readonly UsageRowChip[] = accountRows ?? providers.map((p) => ({ id: p.provider, p }))
   const now = useResetCountdownClock(
-    rows.flatMap((row) => usedSections(row.p, t).map((section) => section.window.resetsAt))
+    rows.flatMap((row) =>
+      getUsageWindowSections(row.p).flatMap((section) =>
+        section.window ? [section.window.resetsAt] : []
+      )
+    )
   )
   const sorted = sortUsageRosterRows(rows, (p) => providerPrimaryMaxUsed(p, t))
 
@@ -327,7 +336,8 @@ export function UsageRosterPanel({
           accountRows && index > 0 && sorted[index - 1]!.p.provider !== p.provider ? (
             <div className="border-t border-border/50" />
           ) : null
-        const state = getUsageRosterRowState(p, usedSections(p, t).length > 0, t)
+        const hasAnyWindow = getUsageWindowSections(p).some((section) => Boolean(section.window))
+        const state = getUsageRosterRowState(p, hasAnyWindow, t)
         const showSignInAction =
           actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
         const rowNode = (
@@ -372,7 +382,12 @@ export function UsageRosterPanel({
           </React.Fragment>
         )
       })}
-      {showAntigravityNotice ? <AntigravityUsageNoticeRow mode={statusBarUsageMode} /> : null}
+      {showAntigravityNotice ? (
+        <AntigravityUsageNoticeRow
+          mode={statusBarUsageMode}
+          onEnable={actionsAvailable ? onEnableAntigravityUsage : undefined}
+        />
+      ) : null}
       <div className="border-t border-border/70" />
       <DropdownMenuItem
         disabled={!actionsAvailable}

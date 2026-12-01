@@ -50,7 +50,7 @@ const LOCAL_OWNER = { kind: 'local' } as const
 export function CursorAccountsSection({ hostLabel }: { hostLabel: string }): React.JSX.Element {
   const t = useTranslate()
   const cli = useAgentCliPresence(LOCAL_OWNER)
-  const refreshRateLimits = useAppStore((s) => s.refreshRateLimits)
+  const refreshCursorRateLimits = useAppStore((s) => s.refreshCursorRateLimits)
   const cursorUsage = useAppStore((s) => s.rateLimits.cursor)
   const [status, setStatus] = useState<CursorAccountStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -94,7 +94,7 @@ export function CursorAccountsSection({ hostLabel }: { hostLabel: string }): Rea
   const handleRefreshUsage = async (): Promise<void> => {
     setRefreshing(true)
     try {
-      await refreshRateLimits()
+      await refreshCursorRateLimits()
     } finally {
       setRefreshing(false)
     }

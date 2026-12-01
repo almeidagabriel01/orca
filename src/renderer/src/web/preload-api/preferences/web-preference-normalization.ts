@@ -60,11 +60,11 @@ export function stripRunHostIds(settings: Partial<GlobalSettings>): Partial<Glob
   return current
 }
 
-/** A host's settings as this browser keeps them: no retired chat keys, no host-relative run ids. */
+/** A host's settings as this browser keeps them: no browser-local keys, no host-relative run ids. */
 export function stripRuntimeWebSettings(
   settings: Partial<GlobalSettings>
 ): Partial<GlobalSettings> {
-  return stripRunHostIds(stripRetiredWebChatSettings(settings))
+  return stripRunHostIds(stripBrowserLocalRuntimeSettings(settings))
 }
 
 export function stripRetiredWebChatSettings(
@@ -75,6 +75,28 @@ export function stripRetiredWebChatSettings(
     'experimentalNativeChat',
     'experimentalStructuredNativeChat',
     'openAgentTabsInChatByDefault'
+  ]) {
+    Reflect.deleteProperty(current, key)
+  }
+  return current
+}
+
+/** Browser-local keys that unrelated host settings.update replies must not overwrite. */
+export function stripBrowserLocalRuntimeSettings(
+  settings: Partial<GlobalSettings>
+): Partial<GlobalSettings> {
+  const current = stripRetiredWebChatSettings(settings)
+  for (const key of [
+    'nativeChatAutoContinueAfterUsageLimit',
+    'agentDefaultSurface',
+    'nativeChatProviders',
+    'voice',
+    'hostNotifications',
+    'newTabMenuLayout',
+    'floatingTerminalNewTabMenuLayout',
+    'terminalThemeDark',
+    'terminalThemeLight',
+    'terminalUseSeparateLightTheme'
   ]) {
     Reflect.deleteProperty(current, key)
   }

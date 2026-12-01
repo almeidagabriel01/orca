@@ -1,0 +1,20 @@
+import { createContext, useContext, type ReactNode } from 'react'
+
+export type UsageLimitActions = {
+  account: ReactNode
+  /** "Switch account or agent": continues this chat elsewhere; the host sends the continue.
+   *  `prominent` when it is the row's main action. */
+  agentSwitch?: (prominent: boolean) => ReactNode
+  handOff?: () => void
+  disabled: boolean
+  /** Hand off is gathering the chat's context. */
+  preparing: boolean
+}
+
+/** Exported for fixtures and tests; `NativeChatUsageLimitActionsProvider` is the only production writer. */
+export const UsageLimitActionsContext = createContext<UsageLimitActions | null>(null)
+
+/** The account switcher and Hand off a usage-limit row offers; null outside a structured chat. */
+export function useNativeChatUsageLimitActions(): UsageLimitActions | null {
+  return useContext(UsageLimitActionsContext)
+}

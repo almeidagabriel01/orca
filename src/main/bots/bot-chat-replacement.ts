@@ -37,3 +37,11 @@ export async function dropReplacedChatMail(
     await dropUnreadBotRequests(runtime, botId, 'new-chat', replaced)
   }
 }
+
+/** Whether a Chat ever ran the bot's agent, before or after its owner switched agents. */
+export function chatRanBotAgent(
+  record: { provider: string; providerSegments?: readonly { provider: string }[] },
+  agent: string
+): boolean {
+  return record.provider === agent || !!record.providerSegments?.some((s) => s.provider === agent)
+}

@@ -27,7 +27,7 @@ import { translate } from '@/i18n/i18n'
 import { describeAiVaultCliForkFailure } from './ai-vault-session-cli-fork'
 import { loadDatabaseAiVaultSessionContinuation } from './ai-vault-session-continuation'
 import { prepareAiVaultSessionContinuation } from '../../../../../../shared/ai-vault/resume/ai-vault-session-continuation'
-import { isAiVaultDatabaseAgent } from '../../../../../../shared/ai-vault/contracts/ai-vault-session-handoff'
+import { isAiVaultDatabaseSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-session-handoff'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { adoptsCliConversations } from '../../../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
 
@@ -277,7 +277,7 @@ export function useAiVaultSessionLaunchActions({
       }
       const attempt = {}
       continuationAttempt.current = attempt
-      if (row.recordedOnOtherMachine || !isAiVaultDatabaseAgent(session.agent)) {
+      if (row.recordedOnOtherMachine || !isAiVaultDatabaseSession(session)) {
         setContinuation({ request: prepareAiVaultSessionContinuation(target), environmentKey })
         return
       }

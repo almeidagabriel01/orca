@@ -1,6 +1,5 @@
-import type { ComposerModalData } from './composer-modal-data'
-import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { hasComposerModalUnsavedDraft, type ComposerModalData } from './composer-modal-data'
+import { useProjectDefaultTuiAgent } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { toast } from 'sonner'
 import {
   formatWorkspaceCreateError,
@@ -13,6 +12,10 @@ import type {
 import { agentChoicePending } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useManageHostsSettingsAction,
+  useManageProjectsSettingsAction
+} from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import { useAppStore } from '@/store/index'
 import {
   AgentSettingsDialog,
@@ -181,16 +184,8 @@ function QuickTabBody({
   // The rows' host list governs picks; until a paired server states it, preselect by this client's list.
   const disabledTuiAgents = observation.preferences.disabledTuiAgents
   // Pending discovery preserves the existing catalog fallback; current facts settle the default.
-  const projectDefaultAgent = useAppStore(
-    (s) =>
-      findLaunchProjectRepo(
-        s,
-        launchWorkspace,
-        launchWorkspace.executionHostId ?? LOCAL_EXECUTION_HOST_ID
-      )?.agentLaunchDefaults?.defaultTuiAgent
-  )
   const preferredQuickAgent = pickQuickWorkspaceAgent(
-    projectDefaultAgent ?? settings?.defaultTuiAgent,
+    useProjectDefaultTuiAgent(launchWorkspace) ?? settings?.defaultTuiAgent,
     cardProps.detectedAgentIds,
     observation.preferencesInherited ? settings?.disabledTuiAgents : disabledTuiAgents,
     offeredAgentIds,
@@ -346,6 +341,10 @@ function QuickTabBody({
     return () => removeAppKeyListener('keydown', onKeyDown)
   }, [active, composerRef, createDisabled, handleCreate, nestedDialogOpen])
 
+  const hasUnsavedDraft = hasComposerModalUnsavedDraft(cardProps, modalData, pickerDraft)
+  const handleManageProjects = useManageProjectsSettingsAction(hasUnsavedDraft)
+  const handleManageHosts = useManageHostsSettingsAction(hasUnsavedDraft)
+
   return (
     <>
       <DialogHeader className="gap-1">
@@ -403,6 +402,8 @@ function QuickTabBody({
         onAddProjectOverride={handleOpenAddProject}
         onAddProjectEntryRequest={handleOpenAddProjectEntryRequest}
         onNestedDialogOpenChange={handleNestedDialogOpenChange}
+        onManageProjects={handleManageProjects}
+        onManageHosts={handleManageHosts}
       />
       {agentSettingsMounted ? (
         <Suspense fallback={null}>

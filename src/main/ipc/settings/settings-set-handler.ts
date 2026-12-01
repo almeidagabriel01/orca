@@ -15,6 +15,10 @@ import {
   normalizeMobilePairingCustomAddresses
 } from '../../../shared/remote-runtime/pairing/mobile-pairing-custom-address'
 import { withComputerAwakeSettings } from '../../../shared/app-lifecycle/computer-awake-mode'
+import {
+  automaticUpdateSettingsForMode,
+  normalizeAutomaticUpdateMode
+} from '../../../shared/updater/automatic-update-mode'
 import { resolveAiVaultSearchSettings } from '../../../shared/ai-vault/search/ai-vault-search-settings'
 import { applySettingsUpdateSideEffects } from './settings-update-side-effects'
 
@@ -33,6 +37,22 @@ export async function handleSettingsSet(
   delete sanitizedArgs.activeRuntimeEnvironmentId
   // Only the main-process directory picker may grant trusted floating-workspace paths.
   delete sanitizedArgs.floatingTerminalTrustedCwds
+  if ('automaticUpdateMode' in sanitizedArgs) {
+    Object.assign(
+      sanitizedArgs,
+      automaticUpdateSettingsForMode(
+        normalizeAutomaticUpdateMode(
+          sanitizedArgs.automaticUpdateMode,
+          sanitizedArgs.automaticUpdates
+        )
+      )
+    )
+  } else if ('automaticUpdates' in sanitizedArgs) {
+    Object.assign(
+      sanitizedArgs,
+      automaticUpdateSettingsForMode(sanitizedArgs.automaticUpdates ? 'auto' : 'notify')
+    )
+  }
   Object.assign(sanitizedArgs, withComputerAwakeSettings(sanitizedArgs))
   if (typeof args.floatingTerminalCwd === 'string') {
     sanitizedArgs.floatingTerminalCwd = await sanitizeFloatingWorkspaceDirectorySetting(

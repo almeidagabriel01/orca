@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { structuredProjectLaunchSeedOptions } from './structured-session-project-seed'
 import { foundAgentSessionRecord } from '../../agent-session/records/agent-session-record-founding'
 import { normalizeProjectAgentLaunchDefaults } from '../../../../shared/agent-launch/choices/project-agent-launch-defaults'
-import { structuredCreateOptions } from '../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import { structuredCreateOptions } from '../../../../shared/native-chat/input/session-options/native-chat-structured-create-options'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID as ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import type { Repo } from '../../../../shared/repository/repo-types'
 

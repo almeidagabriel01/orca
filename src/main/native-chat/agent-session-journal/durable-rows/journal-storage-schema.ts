@@ -110,7 +110,8 @@ const orchestration = lazyZodSchema(() =>
           })
         )
         .nullable()
-        .optional()
+        .optional(),
+      itemOwner: z.object({ botId: salvaged, name: salvaged }).nullable().optional()
     }),
     z.object({
       message: z.literal('task'),
@@ -227,7 +228,8 @@ export const storedMessageBody = lazyZodSchema(() =>
     triggeredBy: z
       .object({ source: z.string(), event: text, actor: text, actorId: text, place: text })
       .optional(),
-    automationRun: storedAutomationRun.optional()
+    automationRun: storedAutomationRun.optional(),
+    itemOwner: z.object({ botId: salvaged, name: salvaged }).nullable().optional()
   })
 )
 

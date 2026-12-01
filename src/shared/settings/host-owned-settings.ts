@@ -5,6 +5,11 @@ import {
   normalizeEmptyWorkspaceSurface,
   type EmptyWorkspaceSurface
 } from '../workspace/activation/empty-workspace-surface'
+import {
+  DEFAULT_TERMINAL_THEME_DARK,
+  DEFAULT_TERMINAL_THEME_LIGHT,
+  TERMINAL_THEME_NAME_MAX_LENGTH
+} from '../terminal-themes/terminal-theme-defaults'
 
 /** Settings a host reads for its own work, so Settings edits them on the host its picker names. */
 const HostOwnedSettingsSchema = z.object({
@@ -29,6 +34,10 @@ const HostOwnedSettingsSchema = z.object({
     (value) => normalizeEmptyWorkspaceSurface(value) === value
   ),
   emptyWorkspaceAgentSurface: z.enum(['chat', 'terminal']),
+  // Unbounded catalog check omitted so custom/plugin and newer-host theme IDs survive mixed versions.
+  terminalThemeDark: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
+  terminalThemeLight: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
+  terminalUseSeparateLightTheme: z.boolean(),
   // Retired with Orca's Antigravity server; still accepted so older clients' updates don't fail.
   antigravityGoogleSignIn: z.enum(['auto', 'agy', 'orca']),
   antigravityServerAutoUpdateEnabled: z.boolean()
@@ -55,6 +64,9 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   agentDefaultSurface: 'terminal',
   emptyWorkspaceSurface: 'new-terminal',
   emptyWorkspaceAgentSurface: 'terminal',
+  terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
+  terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
+  terminalUseSeparateLightTheme: true,
   antigravityGoogleSignIn: 'auto',
   antigravityServerAutoUpdateEnabled: true
 }

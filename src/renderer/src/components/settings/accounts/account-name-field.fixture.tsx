@@ -60,8 +60,8 @@ function model(editingNameKey: string | null): AccountsPaneSectionModel {
     codexConfigSyncWarning: null,
     codexRateLimits: null,
     codexRateLimitTarget: HOST_TARGET,
-    claudeAccountPlans: new Map(),
-    codexAccountPlans: new Map(),
+    claudeAccountUsage: new Map(),
+    codexAccountUsage: new Map(),
     setRemoveCodexTarget: noop,
     runCodexAccountAction: noopAsync,
     recordOpenCodeSettingEdit: noop

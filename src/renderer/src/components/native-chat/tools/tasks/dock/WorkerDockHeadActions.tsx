@@ -34,7 +34,7 @@ function WorkerDockStopAll({
         variant="ghost"
         size="xs"
         // Never cut: a long translation in a narrow pane wraps inside the button, right-aligned.
-        className="my-1 h-auto min-h-6 min-w-0 shrink whitespace-normal text-right"
+        className="h-auto min-h-6 min-w-0 shrink whitespace-normal text-right"
         title={note ?? undefined}
         aria-describedby={note ? noteId : undefined}
         aria-disabled={stopAll.pending}
@@ -55,11 +55,10 @@ function WorkerDockStopAll({
   )
 }
 
-/** The open list's bulk actions, at the right of its header, drawn only when they apply: Dismiss
- *  once two or more ended rows can be hidden or acknowledged, and the chat's own Stop all. They never
- *  wrap onto two rows: when the header is too narrow for both labels, only Stop shows (ended rows
- *  keep their own Dismiss). A press aimed at a chip that opened under the pointer lands where the chip
- *  was, on the list's last rows, never up here. */
+/** The open panel's bulk actions, atop it, drawn only when they apply: Dismiss once two or more
+ *  ended rows can be hidden or acknowledged, and the chat's own Stop all. They never wrap onto two
+ *  rows: when the panel is too narrow for both labels, only Stop shows (ended rows keep their own
+ *  Dismiss). */
 export function WorkerDockHeadActions({
   clearable,
   clearing,
@@ -87,9 +86,9 @@ export function WorkerDockHeadActions({
         <Button
           variant="ghost"
           size="xs"
-          // Beside Stop in a header too narrow for both labels, the bulk Dismiss steps aside: every
+          // Beside Stop in a panel too narrow for both labels, the bulk Dismiss steps aside: every
           // ended row it would dismiss has its own Dismiss, and Stop's label is never cut.
-          className={stopAll ? 'hidden shrink-0 @min-[25rem]/dock-header:inline-flex' : 'shrink-0'}
+          className={stopAll ? 'hidden shrink-0 @min-[18rem]/dock-header:inline-flex' : 'shrink-0'}
           aria-disabled={clearing}
           onClick={() => {
             if (!clearing) {

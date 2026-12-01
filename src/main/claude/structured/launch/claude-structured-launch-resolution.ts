@@ -169,7 +169,7 @@ export function claudeStructuredLaunchPart(
     const accountHome =
       keptClaudeAgentAccountHome(record) ?? requireLegacyAgentSessionAccountHome(record.accountHome)
     const router = getClaudeProfileRouter()
-    const accountChoice = deps.launchAccountChoice?.(record) ?? record.accountChoice
+    const choice = deps.launchAccountChoice?.(record) ?? record.accountChoice
     const recordHome = accountHome.path
     const active = activeProviderContext(record)
     const head = active.head?.handle ?? null
@@ -202,12 +202,11 @@ export function claudeStructuredLaunchPart(
     }
     const sources = await resolveClaudeChildEnvSources(envDeps)
     // Overlap the version probe with remaining launch preparation.
-    const probeEnv = claudeProbeEnv(sources)
     const probeLaunch = {
       command: sources.command,
       prefixArgs: sources.prefixArgs,
       cwd,
-      env: await withClaudeLaunchAccountPin(router, probeEnv, recordHome, accountChoice)
+      env: await withClaudeLaunchAccountPin(router, claudeProbeEnv(sources), recordHome, choice)
     }
     const launchFlags = resolveClaudeLaunchFlags(
       { ...deps, prepareVisuals: basis.visuals },
@@ -245,27 +244,28 @@ export function claudeStructuredLaunchPart(
     // Resolve auth after awaited launch preparation; account routing is rechecked below.
     // Claude's agent runs under the terminal daemon wherever it can.
     const tools = await basis.toolServers(true)
-    const { command, prefixArgs, env } = await resolveClaudeStructuredInvocation(
+    const {
+      command,
+      prefixArgs,
+      env: baseEnv
+    } = await resolveClaudeStructuredInvocation(
       envDeps,
       (base) =>
         withNativeChatVisualsEnv(
-          withSessionMcpToolsEnv(
-            {
-              ...withClaudeArtifactDefault(base),
-              // The turn translator relies on Claude's authoritative idle frame when no result arrives.
-              [CLAUDE_SESSION_STATE_EVENTS_ENV]: '1'
-            },
-            tools
-          ),
+          {
+            ...withClaudeArtifactDefault(base),
+            // The turn translator relies on Claude's authoritative idle frame when no result arrives.
+            [CLAUDE_SESSION_STATE_EVENTS_ENV]: '1'
+          },
           visuals?.visuals ?? null
         ),
       sources,
       { runtimeOnPath: false }
     )
-    const accountRecipe = await prepareClaudeLaunchAccount(router, env, recordHome, accountChoice)
+    const accountRecipe = await prepareClaudeLaunchAccount(router, baseEnv, recordHome, choice)
     const launchHome = accountRecipe.home
     // Read the config of the account directory the spawn pins, as session acquisition does.
-    const launchEnv = { ...env, ...claudeConfigDirEnvPatch(launchHome, { env }) }
+    const launchEnv = { ...baseEnv, ...claudeConfigDirEnvPatch(launchHome, { env: baseEnv }) }
     const chromeArgs = await claudeInChromeDefaultArgs(launchEnv, [...prefixArgs, ...launchArgs])
     const resumesTranscript = resumedWithoutRouter ?? (await resumes(launchHome))
     if (fork?.throughEntryId && !resumesTranscript) {
@@ -280,10 +280,13 @@ export function claudeStructuredLaunchPart(
         hasTranscript: deps.hasTranscript
       })
     }
+    // Refused, no host server reaches Claude, so none is recorded as Orca's or leaks its token.
+    const offered = refused.mcpConfig ? tools.beside(tools.hostNames).tools : tools
     // The host list's servers the launch account's own Claude config doesn't already name.
-    const delivered = await deliverHostMcpServers(record.sessionId, 'Claude Code', tools, () =>
+    const delivered = await deliverHostMcpServers(record.sessionId, 'Claude Code', offered, () =>
       claudeOwnServerNames(launchEnv.CLAUDE_CONFIG_DIR?.trim() || null, cwd)
     )
+    const env = withSessionMcpToolsEnv(baseEnv, delivered)
     return {
       launch: {
         pathToClaudeCodeExecutable: command,
@@ -316,7 +319,7 @@ export function claudeStructuredLaunchPart(
           deps.cliFlags ? deps.cliFlags.check(flag, probeLaunch, ...budget) : 'unknown',
         continuesChain,
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
-        ...(tools.appBound ? { appBoundGrants: true as const } : {}),
+        ...(delivered.appBound ? { appBoundGrants: true as const } : {}),
         ...(sources.configuredProgram ? { configuredProgram: sources.configuredProgram } : {}),
         ...(fork && head && !continuesChain
           ? { forkedFromKey: agentSessionProviderHandleKey(head) }

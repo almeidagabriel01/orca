@@ -1,3 +1,4 @@
+import type { StructuredAgentSessionHostRequest } from '../../agent-session/installation/structured-agent-session-runtime'
 import { getRepoHostIdentityForParts } from '../../../../shared/repository/repo-host-identity'
 import { createRepoRowExecutionHostLookup } from '../../../../shared/execution-host/worktree-execution-host-resolution'
 import { resolveWorktreeHostRouting } from '../catalog/worktree-launch-host-repo'
@@ -72,6 +73,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
       summaries,
       buildRuntimeWorktreeSummaryPathIndex(summaries, platformByRepoId)
     )
+    const readStructuredSummary = getStructuredAgentSessionHost()?.readStatusSummary
     const countedPtyIds = new Set<string>()
     const terminalTitleEvidenceByRow = applyRuntimeWorktreePsTerminalActivity({
       freshPtyLiveness,
@@ -101,13 +103,14 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         tabs: this.tabs,
         paneOf: (pty) => this.paneOfPty(pty),
         getTerminalHandlesForPty: (ptyId) => this.getExistingTerminalHandlesForPtyId(ptyId),
+        readChatStatus: readStructuredSummary,
         getSummary
       })
     const rowSources = collectRuntimeWorktreeAgentSources({
       mirroredWorktreeIdByTabId,
       connectedPtyEvidence,
       hookSnapshots: this.paneAgentStatuses(undefined, savedAgentRecords),
-      readStructuredSummary: getStructuredAgentSessionHost()?.readStatusSummary
+      readStructuredSummary
     })
     attachRuntimeWorktreeAgentRows({
       summaries,
@@ -209,53 +212,59 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
   }
 
   /** Defer host creation until profile paths are final and chat is used; reuse an admission-opened record store. */
-  async ensureStructuredAgentSessionHost(): Promise<void> {
+  async ensureStructuredAgentSessionHost(
+    request?: StructuredAgentSessionHostRequest
+  ): Promise<void> {
     const { ensureRuntimeStructuredAgentSessionHost } =
       await import('../../agent-session/installation/runtime-structured-agent-session-bootstrap')
-    await ensureRuntimeStructuredAgentSessionHost({
-      legacySessionTabIds: this.legacyStructuredSessionTabIds,
-      claimKeyId: this.agentSessionClaimSigner.keyId,
-      requireStore: () => this.requireStore(),
-      resolveRuntimeFileTarget: (selector) => this.resolveRuntimeFileTarget(selector),
-      getCommitMessageAgentEnvironmentResolvers: () =>
-        this.getCommitMessageAgentEnvironmentResolvers(),
-      getOrchestrationDbIfAvailable: () => this.getOrchestrationDbIfAvailable?.() ?? null,
-      getExistingOrchestrationDb: () => this.getExistingOrchestrationDb(),
-      getOrchestrationDb: () => this.getOrchestrationDb(),
-      readWorkerDockSource: (source) => this._orchestrationDb?.workerDockSources.read(source),
-      refreshStructuredConversationTabTitle: (workspaceId, sessionId) =>
-        this.refreshStructuredConversationTabTitle(workspaceId, sessionId),
-      structuredAgentCatalogDependencies: () => this.structuredAgentCatalogDependencies(),
-      botStructuredSessionHostDeps: (requireStore) =>
-        this.botStructuredSessionHostDeps(requireStore),
-      usageLimitAutoContinueHostDeps: () => this.usageLimitAutoContinueHostDeps(),
-      structuredAgentLaunchAccountDeps: () => this.structuredAgentLaunchAccountDeps(),
-      onStructuredRequestFailureForErrorMail: (failure) =>
-        this.onStructuredRequestFailureForErrorMail(failure),
-      onStructuredIdleProviderDeathForMail: (death) =>
-        this.onStructuredIdleProviderDeathForMail(death),
-      onStructuredUserClosedProviderForMail: (closed) =>
-        this.onStructuredUserClosedProviderForMail(closed),
-      notifyCrewChanges: (change) => this.crewChanges.notify(change),
-      onStructuredSessionStatusForMail: (summary) => this.onStructuredSessionStatusForMail(summary),
-      observeWorkerAutoReleaseChat: (summary) =>
-        this.workerAutoReleaseActivity.observeChat(summary),
-      firstWorkRenameRuntime: this,
-      followStructuredChatTabAgent: (chat) => this.followStructuredChatTabAgent(chat),
-      structuredAgentStatusSinkFn: this.structuredAgentStatusSinkFn,
-      onStructuredSessionTabHidden: (sessionId) => this.onStructuredSessionTabHidden(sessionId),
-      structuredChatMailOwed: (sessionId, from) => this.structuredChatMailOwed(sessionId, from),
-      assertStructuredChatAcquireAdmissible: (record) =>
-        this.assertStructuredChatAcquireAdmissible(record),
-      botAttentionDeliveryDeps: () => this.botAttentionDeliveryDeps(),
-      readOrchestrationForPaneKey: (paneKey) =>
-        this.agentOrchestrationProjection.getForPaneKey(paneKey),
-      dispatchMobileNotification: (event) => this.mobileNotifications.dispatch(event),
-      reconcileStructuredPromptAttention: (state) =>
-        this.mobileNotifications.reconcileStructuredPromptAttention(state),
-      workerTurnStopReportDeps: this.workerTurnStopReportDeps,
-      backfillBotBackgroundChats: () => this.backfillBotBackgroundChats()
-    })
+    await ensureRuntimeStructuredAgentSessionHost(
+      {
+        legacySessionTabIds: this.legacyStructuredSessionTabIds,
+        claimKeyId: this.agentSessionClaimSigner.keyId,
+        requireStore: () => this.requireStore(),
+        resolveRuntimeFileTarget: (selector) => this.resolveRuntimeFileTarget(selector),
+        getCommitMessageAgentEnvironmentResolvers: () =>
+          this.getCommitMessageAgentEnvironmentResolvers(),
+        getOrchestrationDbIfAvailable: () => this.getOrchestrationDbIfAvailable?.() ?? null,
+        getExistingOrchestrationDb: () => this.getExistingOrchestrationDb(),
+        getOrchestrationDb: () => this.getOrchestrationDb(),
+        readWorkerDockSource: (source) => this._orchestrationDb?.workerDockSources.read(source),
+        refreshStructuredConversationTabTitle: (workspaceId, sessionId) =>
+          this.refreshStructuredConversationTabTitle(workspaceId, sessionId),
+        structuredAgentCatalogDependencies: () => this.structuredAgentCatalogDependencies(),
+        botStructuredSessionHostDeps: (requireStore) =>
+          this.botStructuredSessionHostDeps(requireStore),
+        usageLimitAutoContinueHostDeps: () => this.usageLimitAutoContinueHostDeps(),
+        structuredAgentLaunchAccountDeps: () => this.structuredAgentLaunchAccountDeps(),
+        onStructuredRequestFailureForErrorMail: (failure) =>
+          this.onStructuredRequestFailureForErrorMail(failure),
+        onStructuredIdleProviderDeathForMail: (death) =>
+          this.onStructuredIdleProviderDeathForMail(death),
+        onStructuredUserClosedProviderForMail: (closed) =>
+          this.onStructuredUserClosedProviderForMail(closed),
+        notifyCrewChanges: (change) => this.crewChanges.notify(change),
+        onStructuredSessionStatusForMail: (summary) =>
+          this.onStructuredSessionStatusForMail(summary),
+        observeWorkerAutoReleaseChat: (summary) =>
+          this.workerAutoReleaseActivity.observeChat(summary),
+        firstWorkRenameRuntime: this,
+        followStructuredChatTabAgent: (chat) => this.followStructuredChatTabAgent(chat),
+        structuredAgentStatusSinkFn: this.structuredAgentStatusSinkFn,
+        onStructuredSessionTabHidden: (sessionId) => this.onStructuredSessionTabHidden(sessionId),
+        structuredChatMailOwed: (sessionId, from) => this.structuredChatMailOwed(sessionId, from),
+        assertStructuredChatAcquireAdmissible: (record) =>
+          this.assertStructuredChatAcquireAdmissible(record),
+        botAttentionDeliveryDeps: () => this.botAttentionDeliveryDeps(),
+        readOrchestrationForPaneKey: (paneKey) =>
+          this.agentOrchestrationProjection.getForPaneKey(paneKey),
+        dispatchMobileNotification: (event) => this.mobileNotifications.dispatch(event),
+        reconcileStructuredPromptAttention: (state) =>
+          this.mobileNotifications.reconcileStructuredPromptAttention(state),
+        workerTurnStopReportDeps: this.workerTurnStopReportDeps,
+        backfillBotBackgroundChats: () => this.backfillBotBackgroundChats()
+      },
+      request
+    )
     // Starts watches not yet running once the host has served: a failed first start or a teardown retries here.
     this.startPullRequestWatches()
   }

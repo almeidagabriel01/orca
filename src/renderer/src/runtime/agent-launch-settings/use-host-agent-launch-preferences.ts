@@ -3,7 +3,10 @@ import { useAppStateValue, useAppViewExternalStore } from '@/store/retained-view
 import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import { lastVerifiedRuntimeStatus } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { AppState } from '@/store/types'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
@@ -51,6 +54,15 @@ function preferencesForWorkspace(state: AppState, workspace: ProspectiveWorkspac
 }
 
 export { findLaunchProjectRepo }
+
+/** The default agent the workspace's project sets for itself, if any. */
+export function useProjectDefaultTuiAgent(workspace: ProspectiveWorkspace) {
+  return useAppStateValue(
+    (state) =>
+      findLaunchProjectRepo(state, workspace, workspace.executionHostId ?? LOCAL_EXECUTION_HOST_ID)
+        ?.agentLaunchDefaults?.defaultTuiAgent
+  )
+}
 
 /** The current owner model map shares the existing availability fallback. */
 export function readAgentLaunchPreferencesForWorkspace(

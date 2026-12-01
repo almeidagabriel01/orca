@@ -1,7 +1,7 @@
 import { computeAgentSessionPayloadFingerprint } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { StructuredSessionSurface } from '../../../../agent-session/lifecycle/structured-agent-session-close'
 import { structuredAgentSessionTabId } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
-import { structuredCreateOptions } from '../../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import { structuredCreateOptions } from '../../../../../../shared/native-chat/input/session-options/native-chat-structured-create-options'
 // Resolve the host launch identity, then commit an at-rest create or the compatible acquired path.
 
 import { assertAgentPromptRequestActive } from '../../../../terminal/input/agent-prompt-signals'
@@ -292,8 +292,18 @@ export async function createStructuredAgentSessionForWorktree(args: {
         payloadFingerprint: structuredAgentSessionCreateIntentFingerprint(args)
       }
     : args.envelope
+  const { signal, beforeDelivery } = args
+  // An aborted launch also withdraws the opening message once founding is under way.
+  const deliverable = signal
+    ? () => !signal.aborted && (beforeDelivery?.() ?? true)
+    : beforeDelivery
   const prepared = await resolveUncommittedStructuredCreate(
-    () => prepareStructuredAgentSessionCreateForWorktree({ ...args, envelope }),
+    () =>
+      prepareStructuredAgentSessionCreateForWorktree({
+        ...args,
+        envelope,
+        ...(deliverable ? { beforeDelivery: deliverable } : {})
+      }),
     args.agent
   )
   if ('refusal' in prepared) {

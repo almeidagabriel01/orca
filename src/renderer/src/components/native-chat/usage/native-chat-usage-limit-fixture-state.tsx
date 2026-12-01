@@ -1,8 +1,16 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { NativeChatTextBlock } from '../../../../../shared/native-chat/native-chat-types'
+import type {
+  NativeChatMessage,
+  NativeChatTextBlock
+} from '../../../../../shared/native-chat/native-chat-types'
 import type { AgentSessionUsageLimitWindow } from '../../../../../shared/agent-session/failures/agent-session-usage-limit'
 import { ProviderAccountChatButton } from '@/components/status-bar/accounts/ProviderAccountChatButton'
+import { NativeChatAgentSwitchMenuView } from '../composer/controls/NativeChatAgentSwitchMenu'
+import {
+  fixtureAccountUsage,
+  fixtureProviderAccounts
+} from '../../../component-fixtures/fixture-provider-accounts'
 import {
   NativeChatOrcaStopContext,
   type NativeChatOrcaStopView
@@ -25,6 +33,8 @@ export type UsageLimitFixtureState = {
   auto?: 'off' | 'scheduled' | 'cancelled'
   account?: 'switch' | 'loading'
   handOff?: 'ready' | 'preparing' | 'none'
+  /** The host can move this chat to another agent or account in place. */
+  agentSwitch?: true
   frame?: boolean
   /** The account a switch moved the chat to, itself out of quota for this many minutes. */
   limitedAccount?: { email: string; resetIn: number }
@@ -69,18 +79,32 @@ export function usageLimitFixtureBlock(
   }
 }
 
+/** The stop's notice as the chat's last message, for the dock card to find. */
+export function usageLimitFixtureMessages(block: NativeChatTextBlock): NativeChatMessage[] {
+  return [
+    {
+      id: 'fixture-usage-limit',
+      role: 'system',
+      blocks: [block],
+      timestamp: null,
+      source: 'transcript'
+    }
+  ]
+}
+
 function autoState(
   state: UsageLimitFixtureState,
-  now: number
+  now: number,
+  cancel: () => void
 ): NativeChatUsageLimitAutoContinueState | null {
-  if (!state.auto || state.resetIn === undefined) {
+  if (!state.auto || (state.resetIn === undefined && state.autoIn === undefined)) {
     return null
   }
   return state.auto === 'scheduled'
     ? {
         kind: 'scheduled',
-        resetsAt: now + (state.autoIn ?? state.resetIn) * MINUTE + OFFSET,
-        cancel: () => {}
+        resetsAt: now + (state.autoIn ?? state.resetIn ?? 0) * MINUTE + OFFSET,
+        cancel
       }
     : { kind: state.auto }
 }
@@ -96,6 +120,9 @@ export function UsageLimitFixtureProviders({
   children: (block: NativeChatTextBlock) => ReactNode
 }): ReactNode {
   const [now] = useState(Date.now)
+  // Continue ends the stop and a cancel clears the schedule, so the built fixture can be clicked through.
+  const [stopped, setStopped] = useState(active)
+  const [auto, setAuto] = useState(state.auto)
   const view = useMemo<NativeChatOrcaStopView>(
     () => ({
       hostLabel: null,
@@ -103,17 +130,17 @@ export function UsageLimitFixtureProviders({
       continueAvailable: false,
       offeredTurnItemId: null,
       continueNow: () => {},
-      usageLimitTurnItemId: active ? 'cut-turn' : null,
-      usageLimitAutoContinue: autoState(state, now),
+      usageLimitTurnItemId: stopped ? 'cut-turn' : null,
+      usageLimitAutoContinue: autoState({ ...state, auto }, now, () => setAuto('cancelled')),
       ...(state.limitedAccount
         ? {
             usageLimitLimitedAccount: state.limitedAccount.email,
             usageLimitContinueAt: now + state.limitedAccount.resetIn * MINUTE + OFFSET
           }
         : {}),
-      continueUsageLimit: () => {}
+      continueUsageLimit: () => setStopped(false)
     }),
-    [active, state, now]
+    [stopped, state, auto, now]
   )
   const actions = useMemo<UsageLimitActions>(
     () => ({
@@ -128,9 +155,21 @@ export function UsageLimitFixtureProviders({
         ),
       disabled: state.handOff === 'preparing' || state.account === 'loading',
       preparing: state.handOff === 'preparing',
-      ...(state.handOff === 'none' ? {} : { handOff: () => {} })
+      ...(state.handOff === 'none' ? {} : { handOff: () => {} }),
+      ...(state.agentSwitch
+        ? {
+            agentSwitch: (prominent: boolean) => (
+              <SwitchNow
+                agent={state.agent}
+                prominent={prominent}
+                now={now}
+                autoContinueAt={view.usageLimitAutoContinue}
+              />
+            )
+          }
+        : {})
     }),
-    [state]
+    [state, now, view.usageLimitAutoContinue]
   )
   const block = useMemo(() => usageLimitFixtureBlock(state, now), [state, now])
   return (
@@ -139,5 +178,35 @@ export function UsageLimitFixtureProviders({
         {children(block)}
       </UsageLimitActionsContext.Provider>
     </NativeChatOrcaStopContext.Provider>
+  )
+}
+
+function SwitchNow({
+  agent,
+  prominent,
+  now,
+  autoContinueAt
+}: {
+  agent: UsageLimitFixtureState['agent']
+  prominent: boolean
+  now: number
+  autoContinueAt: NativeChatOrcaStopView['usageLimitAutoContinue']
+}): React.JSX.Element {
+  const agentSwitch = {
+    agent: agent === 'Claude' ? 'claude' : 'codex',
+    agents: ['claude', 'codex'],
+    busy: false,
+    switchTo: async () => {}
+  }
+  return (
+    <NativeChatAgentSwitchMenuView
+      control={{ target: { kind: 'local' }, choice: undefined, agentSwitch }}
+      agentSwitch={agentSwitch}
+      variant="button"
+      prominent={prominent}
+      accounts={fixtureProviderAccounts}
+      usage={fixtureAccountUsage(now)}
+      autoContinueAt={autoContinueAt?.kind === 'scheduled' ? autoContinueAt.resetsAt : null}
+    />
   )
 }

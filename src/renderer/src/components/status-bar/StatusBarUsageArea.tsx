@@ -14,6 +14,7 @@ import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
 import { ClaudeSwitcherMenu } from './accounts/ClaudeSwitcherMenu'
 import { CodexSwitcherMenu } from './accounts/CodexSwitcherMenu'
+import { AntigravityUsageMenu } from './usage/AntigravityUsageMenu'
 import { ProviderDetailsMenu } from './usage/ProviderDetailsMenu'
 import {
   ClippedRowProviderSegment,
@@ -52,9 +53,11 @@ export function StatusBarUsageArea({
     anyFetching,
     anyVisible,
     canSignInFromUsageRow,
+    handleDisableAntigravityUsage,
     handleManageAccounts,
     handleOpenProviderAccounts,
     handleRefresh,
+    handleRequestEnableAntigravityUsage,
     handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
@@ -152,6 +155,16 @@ export function StatusBarUsageArea({
     if (p.provider === 'codex') {
       return (
         <CodexSwitcherMenu codex={p} ownerUsage={ownerUsage} asSubmenu triggerContent={rowNode} />
+      )
+    }
+    if (p.provider === 'antigravity') {
+      return (
+        <AntigravityUsageMenu
+          antigravity={p}
+          triggerContent={rowNode}
+          onManageAccounts={() => handleOpenProviderAccounts('antigravity')}
+          onDisable={!remoteOwner ? handleDisableAntigravityUsage : undefined}
+        />
       )
     }
     return (
@@ -259,6 +272,7 @@ export function StatusBarUsageArea({
                     ? { accountRows: usageChips }
                     : {})}
                   showAntigravityNotice={showAntigravityUsageNotice}
+                  onEnableAntigravityUsage={handleRequestEnableAntigravityUsage}
                   display={usagePercentageDisplay}
                   statusBarUsageMode={statusBarUsageMode}
                   onStatusBarUsageModeChange={setStatusBarUsageMode}

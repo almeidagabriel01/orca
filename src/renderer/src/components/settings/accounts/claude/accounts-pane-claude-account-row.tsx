@@ -42,7 +42,7 @@ export function renderClaudeAccountRow(
     accountRuntime,
     accountRuntimeUnavailable,
     accountVisibilityOptions,
-    claudeAccountPlans,
+    claudeAccountUsage,
     claudeAccounts,
     claudeAction,
     isRemoteAccountScope,
@@ -63,7 +63,7 @@ export function renderClaudeAccountRow(
   const isBusy = claudeAction !== 'idle' || accountRuntimeUnavailable
   const accountRuntimeView = getProviderAccountRuntime(account)
   const accountLabel = getAccountDisplayName(account) ?? account.email
-  const plan = getObservedAccountPlan(claudeAccountPlans, account.id, accountRuntimeView)
+  const plan = getObservedAccountPlan(claudeAccountUsage, account.id, accountRuntimeView)
   // The name leads; the sign-in email stays visible, most of all when it needs signing in.
   const namedEmail = account.email
   const organization = getClaudeAccountOrganizationLabel(account, t)

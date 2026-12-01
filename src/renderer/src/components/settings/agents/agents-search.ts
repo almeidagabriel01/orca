@@ -21,6 +21,11 @@ import {
   getAgentStatusHooksTitle
 } from './behavior/agent-status-hooks-copy'
 import {
+  getAgentCliUpdateCheckDescription,
+  getAgentCliUpdateCheckSearchKeywords,
+  getAgentCliUpdateCheckTitle
+} from './behavior/agent-cli-update-check-copy'
+import {
   getAgentWorkspaceTrustDescription,
   getAgentWorkspaceTrustSearchKeywords,
   getAgentWorkspaceTrustTitle
@@ -40,6 +45,8 @@ import {
   getDeleteAgentHistorySearchEntry,
   getDeleteOrcaChatsSearchEntry
 } from './behavior/delete-agent-history-search'
+import { getDefaultAgentSearchEntry } from './launch/default-agent-search'
+import { getEmptyWorkspaceSurfaceSearchEntry } from './surfaces/empty-workspace-surface-search'
 import { translate } from '@/i18n/i18n'
 import {
   searchKeywords,
@@ -110,7 +117,6 @@ export const AGENTS_INSTALLED_SECTION_ID = 'agents-installed'
 
 /** The top Chat or Terminal tiles that set this computer's default. */
 export const AGENT_DEFAULT_SURFACE_SECTION_ID = 'agents-default-surface'
-export const EMPTY_WORKSPACE_SURFACE_SECTION_ID = 'agents-empty-workspace-surface'
 export const AGENT_PERMISSIONS_SECTION_ID = 'agents-permissions'
 const AGENT_WORKSPACE_TRUST_SEARCH_ENTRY_ID = 'agent-workspace-trust'
 const AGENT_RUNTIME_SEARCH_ENTRY_ID = 'agent-runtime'
@@ -171,18 +177,7 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('settings.chat.providers.searchCli', 'CLI')
     ]
   },
-  {
-    targetSectionId: EMPTY_WORKSPACE_SURFACE_SECTION_ID,
-    title: translate('settings.agents.emptyWorkspace.title', 'Opening a workspace with no tabs'),
-    description: translate(
-      'settings.agents.emptyWorkspace.descriptionDefaultAgent',
-      "Any item of the + menu, the project's default agent (else the global one), or nothing."
-    ),
-    keywords: [
-      ...translateSearchKeyword('settings.chat.providers.searchTerminal', 'terminal'),
-      ...translateSearchKeyword('settings.agents.emptyWorkspace.keyword', 'workspace')
-    ]
-  },
+  getEmptyWorkspaceSurfaceSearchEntry(),
   {
     id: AGENT_CHAT_CHOICE_SEARCH_ENTRY_ID,
     targetSectionId: AGENTS_INSTALLED_SECTION_ID,
@@ -205,6 +200,11 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     title: getAgentStatusHooksTitle(),
     description: getAgentStatusHooksDescription(),
     keywords: getAgentStatusHooksSearchKeywords()
+  },
+  {
+    title: getAgentCliUpdateCheckTitle(),
+    description: getAgentCliUpdateCheckDescription(),
+    keywords: getAgentCliUpdateCheckSearchKeywords()
   },
   {
     id: 'claude-subagent-navigation',
@@ -242,6 +242,7 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     description: getAgentAwakeDescription(),
     keywords: getAgentAwakeSearchKeywords()
   },
+  getDefaultAgentSearchEntry(),
   {
     targetSectionId: AGENT_PERMISSIONS_SECTION_ID,
     title: translate('auto.components.settings.agents.search.788559d398', 'Agent permissions'),

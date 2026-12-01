@@ -111,13 +111,19 @@ export class UsageLimitAccountHolds {
         this.launchHomes.set(target, launch)
         const home = (await launch) ?? record.accountHome
         movedTo = hit.home && !sameAccountHome(home, hit.home) ? home : null
-        // In the same home, the selected saved account may be another than the one the cut hit.
+        // In the same home, the selected account or sign-in method may differ from the cut's.
+        const auto = host.usageLimitAutoContinue
+        const hitAccount =
+          hit.accountId ??
+          (hit.relaunched
+            ? undefined
+            : auto?.legacyHitAccountId?.(record, hit.home ?? record.accountHome))
         savedMove =
-          !movedTo && hit.home
+          !movedTo && (hit.home || hitAccount !== undefined)
             ? this.savedAccounts.move(
                 record.provider,
-                hit.accountId,
-                host.usageLimitAutoContinue?.launchAccountId?.(record),
+                hitAccount,
+                auto?.launchAccountId?.(record),
                 now
               )
             : null
@@ -126,12 +132,8 @@ export class UsageLimitAccountHolds {
         const path = agentSessionAccountHomePath(home)
         if (read && home && path) {
           const key = JSON.stringify([binding.witness, record.provider, path])
-          let reading = this.readings.get(key)
-          if (!reading) {
-            const pending = read(record.provider, home)
-            this.readings.set(key, pending)
-            reading = pending
-          }
+          const reading = this.readings.get(key) ?? read(record.provider, home)
+          this.readings.set(key, reading)
           scope = await reading
         }
       }

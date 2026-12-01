@@ -20,7 +20,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
   }
 
   async fetchInactiveClaudeAccountsOnOpen(options: { notWithinMs?: number } = {}): Promise<void> {
-    if (!this.isClaudeOAuthUsageEnabled()) {
+    if (!this.isProviderUsageEnabled('claude') || !this.isClaudeOAuthUsageEnabled()) {
       return
     }
     const notWithinMs = options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS
@@ -108,6 +108,9 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
   }
 
   async fetchInactiveCodexAccountsOnOpen(options: { notWithinMs?: number } = {}): Promise<void> {
+    if (!this.isProviderUsageEnabled('codex')) {
+      return
+    }
     const notWithinMs = options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS
     if (Date.now() - this.lastInactiveCodexFetchAt < notWithinMs) {
       return
@@ -123,7 +126,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     // Switching can activate a previewed account mid-fetch; ignore its stale preview result.
     const fetchGeneration = this.inactiveCodexAccountsGeneration
     const controller = this.beginFetchCycle()
-    const signal = controller.signal
+    const signal = this.providerUsageFetchSignal('codex', controller.signal)
     this.inactiveCodexFetchInFlight = true
 
     let staggerNextProbe = false

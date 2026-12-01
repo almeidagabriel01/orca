@@ -37,20 +37,70 @@ function isCandidate(source: HeavyMoveHost, job: HeavyCommandJob): boolean {
   )
 }
 
-function fits(target: HeavyMoveHost, job: HeavyCommandJob): boolean {
+type Room = { memMB: number; cpu: number; slots: number }
+
+/** What an idle target can still take; null when it has no capacity, a queue of its own, or a device job. */
+function targetRoom(target: HeavyMoveHost): Room | null {
   const capacity = target.queue.capacity
-  if (!capacity) {
-    return false
-  }
   const jobs = target.queue.jobs
   const running = jobs.filter((row) => row.status === 'running')
-  return (
-    freeMB(target) >= (job.estimate?.memMB ?? DEFAULT_MEM_MB) &&
-    capacity.cpuBusy + (job.estimate?.cpu ?? DEFAULT_CPU) <= capacity.maxCpu &&
-    running.filter((row) => !row.idle).length < capacity.cap &&
-    !jobs.some((row) => row.status === 'waiting') &&
-    !running.some((row) => DEVICE_BOUND_COMMAND.test(row.command))
+  if (
+    !capacity ||
+    jobs.some((row) => row.status === 'waiting') ||
+    running.some((row) => DEVICE_BOUND_COMMAND.test(row.command))
+  ) {
+    return null
+  }
+  return {
+    memMB: freeMB(target),
+    cpu: capacity.maxCpu - capacity.cpuBusy,
+    slots: capacity.cap - running.filter((row) => !row.idle).length
+  }
+}
+
+const jobMemMB = (job: HeavyCommandJob): number => job.estimate?.memMB ?? DEFAULT_MEM_MB
+const jobCpu = (job: HeavyCommandJob): number => job.estimate?.cpu ?? DEFAULT_CPU
+
+function fitsRoom(room: Room | null, job: HeavyCommandJob): room is Room {
+  return Boolean(room && room.slots > 0 && room.memMB >= jobMemMB(job) && room.cpu >= jobCpu(job))
+}
+
+function fits(target: HeavyMoveHost, job: HeavyCommandJob): boolean {
+  return fitsRoom(targetRoom(target), job)
+}
+
+export type HeavyOverflowSuggestion = { target: HeavyMoveHost; jobs: HeavyCommandJob[] }
+
+/**
+ * The waiting jobs of one full host that another idle host can run now, for the owner to approve.
+ * One target (most free memory that takes any); jobs in queue order while their estimates fit together.
+ * skip: route keys already offered and tried, so the line does not repeat them.
+ */
+export function pickOverflowSuggestion(
+  source: HeavyMoveHost,
+  hosts: readonly HeavyMoveHost[],
+  skip: ReadonlySet<string> = new Set()
+): HeavyOverflowSuggestion | null {
+  const candidates = source.queue.jobs.filter(
+    (job) => !skip.has(heavyJobRouteKey(source.id, job)) && isCandidate(source, job)
   )
+  const targets = heavyMoveTargets(source.id, hosts).sort((a, b) => freeMB(b) - freeMB(a))
+  for (const target of targets) {
+    const room = targetRoom(target)
+    const jobs: HeavyCommandJob[] = []
+    for (const job of candidates) {
+      if (fitsRoom(room, job)) {
+        jobs.push(job)
+        room.memMB -= jobMemMB(job)
+        room.cpu -= jobCpu(job)
+        room.slots -= 1
+      }
+    }
+    if (jobs.length > 0) {
+      return { target, jobs }
+    }
+  }
+  return null
 }
 
 /**

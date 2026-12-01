@@ -3,7 +3,7 @@ import type {
   HeavyCommandJob,
   HeavyCommandQueue
 } from '../../../../../../shared/diagnostics/process-stats-types'
-import { pickOverflowRoutes } from './heavy-job-overflow-route'
+import { pickOverflowRoutes, pickOverflowSuggestion } from './heavy-job-overflow-route'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
 
 const READ_AT = 1_000_000
@@ -104,5 +104,32 @@ describe('pickOverflowRoutes', () => {
       host('mac', [], 20000)
     ]
     expect(pickOverflowRoutes(hosts, 0, new Map())).toEqual([])
+  })
+})
+
+describe('pickOverflowSuggestion', () => {
+  const pids = (s: ReturnType<typeof pickOverflowSuggestion>) =>
+    s && `${s.target.id}:${s.jobs.map((j) => j.pid).join(',')}`
+  const full = host(
+    'vps',
+    [job(1, { command: 'pnpm detox test' }), job(6), job(7), job(8), job(9, { direct: true })],
+    0
+  )
+
+  it('never offers device-bound jobs nor more than the target has free memory and slots for', () => {
+    // 3000 MB each: 9000 free holds three, but cap 2 stops at two.
+    expect(pids(pickOverflowSuggestion(full, [full, host('mac', [], 9000)]))).toBe('mac:6,7')
+    // 5000 free holds one.
+    expect(pids(pickOverflowSuggestion(full, [full, host('mac', [], 5000)]))).toBe('mac:6')
+    const busy = host('mac', [job(20, { status: 'running', command: 'pnpm build' })], 9000)
+    expect(pids(pickOverflowSuggestion(full, [full, busy]))).toBe('mac:6')
+    const sim = host('mac', [job(21, { status: 'running', command: 'xcrun simctl boot' })], 9000)
+    expect(pickOverflowSuggestion(full, [full, sim])).toBeNull()
+    expect(pickOverflowSuggestion(full, [full, host('mac', [], 2000)])).toBeNull()
+  })
+
+  it('skips jobs already tried', () => {
+    const skip = new Set([`vps\n6\n${READ_AT - 120_000}`])
+    expect(pids(pickOverflowSuggestion(full, [full, host('mac', [], 9000)], skip))).toBe('mac:7,8')
   })
 })

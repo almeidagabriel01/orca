@@ -105,8 +105,9 @@ export function hasRunHostPreference(settings: RunHostPreferenceInput | null | u
   )
 }
 
+/** Off unless set: heavy jobs never move on their own; the queue card suggests moves instead. */
 export function isHeavyAutoOverflowOn(
   settings: Pick<ProjectRunHostSettings, 'heavyAutoOverflow'> | null | undefined
 ): boolean {
-  return settings?.heavyAutoOverflow !== false
+  return settings?.heavyAutoOverflow === true
 }

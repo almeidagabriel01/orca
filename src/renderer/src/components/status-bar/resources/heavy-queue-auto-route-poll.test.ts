@@ -8,7 +8,8 @@ describe('pollHeavyQueues', () => {
   it('asks no host without a run-host preference or overflow', async () => {
     const read = vi.fn(async (_id: string) => queue)
     const off = { heavyAutoOverflow: false }
-    for (const settings of [off, { ...off, heavyRunHostDefault: null, projectRunHostIds: {} }]) {
+    const cleared = { ...off, heavyRunHostDefault: null, projectRunHostIds: {} }
+    for (const settings of [undefined, {}, off, cleared]) {
       expect(await pollHeavyQueues(settings, ['local', 'env-a'], read, new Set())).toEqual([])
     }
     expect(read).not.toHaveBeenCalled()

@@ -27349,6 +27349,10 @@
       "runOn": "Rodar em {{value0}}",
       "moveChecking": "Verificando aquele host…",
       "moveHostFailed": "Não foi possível mover para {{value0}}. {{value1}}",
+      "suggestMove_one": "1 job pode rodar no {{value0}} agora",
+      "suggestMove_other": "{{count}} jobs podem rodar no {{value0}} agora",
+      "suggestMove_many": "{{count}} jobs podem rodar no {{value0}} agora",
+      "suggestMoveAction": "Mover",
       "blocker": {
         "queueUnavailable": "A fila pesada daquele host não sabe mover jobs; atualize-a",
         "jobGone": "O job já terminou",

@@ -199,3 +199,83 @@ export const runOnDuplicatePairingMenu = defineFixture({
   ),
   interact: openMenuOf('pnpm test')
 })
+
+const mem = (memMB: number) => ({ memMB, cpu: 1.5, durationS: 300, samples: 4 })
+const memoryWait = { code: 'memory', needMB: 2_500, freeMB: 400 } as const
+
+// The vps is full and three of its waiting jobs fit the idle Mac; the fourth is too big for it.
+const fullVpsQueue: HeavyCommandQueue = {
+  ...vpsQueue,
+  capacity: {
+    memAvailMB: 3_000,
+    marginMB: 2_000,
+    reservedMB: 600,
+    cpuBusy: 5,
+    ncpu: 8,
+    maxCpu: 6,
+    cap: 2
+  },
+  jobs: [
+    job(501, 'api', 'main', {
+      status: 'running',
+      slot: 1,
+      startedAt: NOW - 6 * MIN,
+      command: 'pnpm build',
+      estimate: mem(5_000)
+    }),
+    job(502, 'web', 'main', {
+      status: 'running',
+      slot: 2,
+      startedAt: NOW - 2 * MIN,
+      command: 'pnpm test',
+      estimate: mem(4_000)
+    }),
+    job(503, 'api', 'feature', { position: 1, wait: memoryWait, estimate: mem(2_500) }),
+    job(504, 'web', 'fix', {
+      position: 2,
+      command: 'pnpm lint',
+      wait: memoryWait,
+      estimate: mem(3_000)
+    }),
+    job(505, 'docs', 'main', {
+      position: 3,
+      command: 'pnpm typecheck',
+      wait: memoryWait,
+      estimate: mem(2_000)
+    }),
+    job(506, 'api', 'main', {
+      position: 4,
+      command: 'npx playwright test',
+      wait: memoryWait,
+      estimate: mem(4_000)
+    })
+  ]
+}
+
+const idleMacQueue: HeavyCommandQueue = {
+  ...macQueue,
+  slots: 3,
+  capacity: {
+    memAvailMB: 11_000,
+    marginMB: 2_000,
+    reservedMB: 1_000,
+    cpuBusy: 1,
+    ncpu: 10,
+    maxCpu: 8,
+    cap: 3
+  },
+  jobs: []
+}
+
+const suggestionHosts = [
+  host('local', 'Mac', true, 10, idleMacQueue),
+  host('env-vps', 'vps', false, 8, fullVpsQueue)
+]
+
+/** The full vps card offers to move what the idle Mac can run now; nothing moves until "Move". */
+export const moveSuggestion = defineFixture({
+  width: 512,
+  render: () => <ResourceHostCards hosts={suggestionHosts} />
+})
+
+export const moveSuggestionNarrow = defineFixture({ ...moveSuggestion, width: 352 })

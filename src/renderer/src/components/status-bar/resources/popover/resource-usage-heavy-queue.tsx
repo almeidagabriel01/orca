@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import type { HeavyCommandQueue } from '../../../../../../shared/diagnostics/process-stats-types'
 import { useHostSectionCollapsed } from './resource-host-section'
 import { SECTION_TITLE_CLS } from './resource-usage-metrics'
@@ -21,6 +23,13 @@ import {
   heavyJobBlockersText,
   type HeavyMoveHost
 } from './resource-heavy-job-move'
+import { pickOverflowSuggestion } from './heavy-job-overflow-route'
+import {
+  heavyJobRouteKey,
+  runHeavyJobRoute,
+  setHeavyJobRouteNote
+} from './resource-heavy-job-route'
+import { HeavyJobMoveCheckContext } from './resource-heavy-queue-move-items'
 
 const COLLAPSED_STORAGE_KEY = 'orca.resourceManager.heavyQueueCollapsed'
 /** The Resource Manager offers up to this many slots; a host set higher by hand keeps its number. */
@@ -112,6 +121,34 @@ export function HostHeavyQueue({
             }
           )
       )
+  }
+  const check = useContext(HeavyJobMoveCheckContext)
+  // Why per card: jobs offered and tried here leave the line, whatever the run-host router did.
+  const triedSuggested = useRef(new Set<string>()).current
+  const suggestion = source ? pickOverflowSuggestion(source, movableHosts, triedSuggested) : null
+  // One click is the owner's approval; jobs move one by one and a refusal becomes the row's note.
+  const moveSuggested = (): void => {
+    if (!source || !suggestion) {
+      return
+    }
+    const { target, jobs } = suggestion
+    runTask(
+      async () => {
+        for (const job of jobs) {
+          await runHeavyJobRoute(
+            { key: heavyJobRouteKey(hostId, job), source, target, job },
+            triedSuggested,
+            {
+              check,
+              execute: executeHeavyJobMove,
+              note: setHeavyJobRouteNote,
+              errorText: (cause) => extractIpcErrorMessage(cause, '')
+            }
+          )
+        }
+      },
+      (message) => message
+    )
   }
   const [collapsed, toggleCollapsed] = useHostSectionCollapsed(COLLAPSED_STORAGE_KEY, hostId)
   const setSlots = (slots: number): void =>
@@ -223,6 +260,27 @@ export function HostHeavyQueue({
           )}
         </div>
       </div>
+      {!collapsed && suggestion && (
+        <div
+          data-queue-suggestion
+          className="flex items-center gap-2 px-3 pb-1.5 text-2xs text-muted-foreground"
+        >
+          <span className="min-w-0 flex-1 break-words">
+            {t(
+              'resourceManager.heavyQueue.suggestMove',
+              '{{count}} jobs can run on {{value0}} now',
+              {
+                count: suggestion.jobs.length,
+                value0: suggestion.target.label,
+                defaultValue_one: '1 job can run on {{value0}} now'
+              }
+            )}
+          </span>
+          <Button variant="outline" size="xs-compact" disabled={pending} onClick={moveSuggested}>
+            {t('resourceManager.heavyQueue.suggestMoveAction', 'Move')}
+          </Button>
+        </div>
+      )}
       {!collapsed && rows.length > 0 && (
         <SortableQueueRows
           rows={rows}

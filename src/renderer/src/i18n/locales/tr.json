@@ -23295,9 +23295,6 @@
         "continuedWith": "{{agent}} · {{account}} ile devam edildi",
         "continuedWithAgent": "{{agent}} ile devam edildi",
         "from": "Kaynak: {{from}}",
-        "handedContext": "Yeni ajana aktarılan bağlam",
-        "savedTranscript": "Kaydedilen döküm",
-        "copyPath": "Yolu kopyala",
         "showAll": "Tüm sağlayıcıları göster"
       }
     },

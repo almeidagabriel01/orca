@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentJournalRenderItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
   agentSessionContextClearOutstanding,
-  latestAgentSessionContextClearSequence
+  latestAgentSessionTranscriptFloorSequence
 } from '../../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
 import {
   rowsBesideStreamedText,
@@ -44,7 +44,7 @@ export function useNativeChatContextClearFloor(
 } {
   // A streaming reply never moves the /clear floor, so its text revisions keep this memo.
   const clearRows = rowsBesideStreamedText(items)
-  const latest = useMemo(() => latestAgentSessionContextClearSequence(clearRows), [clearRows])
+  const latest = useMemo(() => latestAgentSessionTranscriptFloorSequence(clearRows), [clearRows])
   const [state, setState] = useState<ClearFloorState>(() => ({
     epoch,
     floor: latest,

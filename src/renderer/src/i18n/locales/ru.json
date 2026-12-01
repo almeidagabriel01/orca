@@ -24039,9 +24039,6 @@
         "continuedWith": "Продолжено с {{agent}} · {{account}}",
         "continuedWithAgent": "Продолжено с {{agent}}",
         "from": "Из {{from}}",
-        "handedContext": "Контекст, переданный новому агенту",
-        "savedTranscript": "Сохранённая расшифровка",
-        "copyPath": "Копировать путь",
         "showAll": "Показать всех провайдеров"
       }
     },

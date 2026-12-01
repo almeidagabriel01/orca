@@ -23126,9 +23126,6 @@
         "continuedWith": "Poursuivi avec {{agent}} · {{account}}",
         "continuedWithAgent": "Poursuivi avec {{agent}}",
         "from": "Depuis {{from}}",
-        "handedContext": "Contexte transmis au nouvel agent",
-        "savedTranscript": "Transcription enregistrée",
-        "copyPath": "Copier le chemin",
         "showAll": "Afficher tous les fournisseurs"
       }
     },

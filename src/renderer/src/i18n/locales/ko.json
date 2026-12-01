@@ -22527,9 +22527,6 @@
         "continuedWith": "{{agent}} · {{account}}(으)로 계속했습니다",
         "continuedWithAgent": "{{agent}}(으)로 계속했습니다",
         "from": "{{from}}에서",
-        "handedContext": "새 에이전트에 전달된 컨텍스트",
-        "savedTranscript": "저장된 대화록",
-        "copyPath": "경로 복사",
         "showAll": "모든 제공자 보기"
       }
     },

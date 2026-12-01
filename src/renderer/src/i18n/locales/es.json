@@ -22758,9 +22758,6 @@
         "continuedWith": "Continuado con {{agent}} · {{account}}",
         "continuedWithAgent": "Continuado con {{agent}}",
         "from": "Desde {{from}}",
-        "handedContext": "Contexto pasado al nuevo agente",
-        "savedTranscript": "Transcripción guardada",
-        "copyPath": "Copiar ruta",
         "showAll": "Mostrar todos los proveedores"
       }
     },

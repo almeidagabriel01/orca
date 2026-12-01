@@ -24399,9 +24399,6 @@
         "continuedWith": "Continuado com {{agent}} · {{account}}",
         "continuedWithAgent": "Continuado com {{agent}}",
         "from": "Veio de {{from}}",
-        "handedContext": "Contexto passado ao novo agente",
-        "savedTranscript": "Transcript salvo",
-        "copyPath": "Copiar caminho",
         "showAll": "Mostrar todos os provedores",
         "agyEveryChat": "Troca todos os chats do Antigravity"
       },

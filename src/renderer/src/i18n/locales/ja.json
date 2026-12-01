@@ -22253,9 +22253,6 @@
         "continuedWith": "{{agent}} · {{account}} で続行しました",
         "continuedWithAgent": "{{agent}} で続行しました",
         "from": "{{from}} から",
-        "handedContext": "新規 Agent に渡したコンテキスト",
-        "savedTranscript": "保存されたトランスクリプト",
-        "copyPath": "パスをコピー",
         "showAll": "すべてのプロバイダーを表示"
       }
     },

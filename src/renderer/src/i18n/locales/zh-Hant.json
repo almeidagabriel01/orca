@@ -23002,9 +23002,6 @@
         "continuedWith": "已使用 {{agent}} · {{account}} 繼續",
         "continuedWithAgent": "已使用 {{agent}} 繼續",
         "from": "來自 {{from}}",
-        "handedContext": "傳遞給新代理程式的脈絡",
-        "savedTranscript": "已儲存的記錄",
-        "copyPath": "複製路徑",
         "showAll": "顯示所有提供者"
       }
     },

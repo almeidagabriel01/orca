@@ -22168,9 +22168,6 @@
         "continuedWith": "已使用 {{agent}} · {{account}} 继续",
         "continuedWithAgent": "已使用 {{agent}} 继续",
         "from": "来自 {{from}}",
-        "handedContext": "传递给新智能体的上下文",
-        "savedTranscript": "已保存的记录",
-        "copyPath": "复制路径",
         "showAll": "显示所有提供方"
       }
     },

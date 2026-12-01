@@ -6,9 +6,32 @@ import type {
 } from '../journal/agent-session-journal-types'
 import { isAgentSessionProviderContextBoundary } from './agent-session-provider-context'
 import type { NativeChatMessage } from '../../native-chat/native-chat-types'
+import { AGENT_SESSION_AGENT_SWITCH_PRESENTATION } from './agent-session-agent-switch'
 
 export function isAgentSessionContextClear(body: AgentJournalItemBody | undefined): boolean {
   return body?.kind === 'status' && isAgentSessionProviderContextBoundary(body.contextClear)
+}
+
+/** Where the shown transcript starts. An agent switch ends the provider's context but keeps the
+ *  chat on screen, as a same-agent continuation would. */
+export function isAgentSessionTranscriptFloor(body: AgentJournalItemBody | undefined): boolean {
+  return (
+    isAgentSessionContextClear(body) &&
+    body?.kind === 'status' &&
+    body.presentation !== AGENT_SESSION_AGENT_SWITCH_PRESENTATION
+  )
+}
+
+export function latestAgentSessionTranscriptFloorSequence(
+  items: Iterable<Pick<AgentJournalRenderItem, 'sequence' | 'body'>>
+): number {
+  let sequence = 0
+  for (const item of items) {
+    if (item.sequence > sequence && isAgentSessionTranscriptFloor(item.body)) {
+      sequence = item.sequence
+    }
+  }
+  return sequence
 }
 
 export function isNativeChatContextClear(message: NativeChatMessage): boolean {
@@ -64,7 +87,7 @@ export function agentSessionContextClearOutstanding(
 /** Show rows from the /clear divider onward; retain earlier journal rows for workers and archives. */
 export function agentSessionTranscriptRows<
   T extends Pick<AgentJournalRenderItem, 'sequence' | 'body'>
->(items: readonly T[], floor = latestAgentSessionContextClearSequence(items)): readonly T[] {
+>(items: readonly T[], floor = latestAgentSessionTranscriptFloorSequence(items)): readonly T[] {
   return floor > 0 ? items.filter((item) => item.sequence >= floor) : items
 }
 
@@ -81,7 +104,7 @@ export function agentSessionHasOlderTranscript(
   items: readonly Pick<AgentJournalRenderItem, 'body'>[],
   hasOlder: boolean
 ): boolean {
-  return hasOlder && !items.some((item) => isAgentSessionContextClear(item.body))
+  return hasOlder && !items.some((item) => isAgentSessionTranscriptFloor(item.body))
 }
 
 export function agentSessionCurrentContextRows(

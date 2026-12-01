@@ -23295,9 +23295,6 @@
         "continuedWith": "Fortgesetzt mit {{agent}} · {{account}}",
         "continuedWithAgent": "Fortgesetzt mit {{agent}}",
         "from": "Von {{from}}",
-        "handedContext": "An den neuen Agent übergebener Kontext",
-        "savedTranscript": "Gespeichertes Transkript",
-        "copyPath": "Pfad kopieren",
         "showAll": "Alle Anbieter anzeigen"
       }
     },

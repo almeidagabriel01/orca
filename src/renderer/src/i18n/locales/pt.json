@@ -27352,7 +27352,8 @@
       "suggestMove_one": "1 job pode rodar no {{value0}} agora",
       "suggestMove_other": "{{count}} jobs podem rodar no {{value0}} agora",
       "suggestMove_many": "{{count}} jobs podem rodar no {{value0}} agora",
-      "suggestMoveAction": "Mover",
+      "suggestMoveAction": "Mover {{value0}} para o {{value1}}",
+      "fitsOn": "cabe no {{value0}}",
       "blocker": {
         "queueUnavailable": "A fila pesada daquele host não sabe mover jobs; atualize-a",
         "jobGone": "O job já terminou",

@@ -137,7 +137,8 @@ export function QueueRow({
   run,
   moveHosts,
   drag,
-  onStep
+  onStep,
+  fitsOn
 }: {
   hostId: string
   row: HeavyQueueRow
@@ -148,6 +149,7 @@ export function QueueRow({
   drag?: QueueRowDrag
   /** Alt+Up / Alt+Down anywhere in a sortable row moves it one place. */
   onStep?: (delta: -1 | 1) => void
+  fitsOn?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(false)
@@ -328,13 +330,16 @@ export function QueueRow({
             moveHosts={moveHosts}
           />
         </div>
-        {waitText && (
+        {(waitText || fitsOn) && (
           <p
             data-queue-wait
             className="min-w-0 truncate pl-[1.125rem] text-2xs text-muted-foreground [grid-area:wait]"
-            title={waitText}
+            title={waitText ?? undefined}
           >
             {waitText}
+            {fitsOn && (
+              <span className="ml-1.5 rounded-sm bg-muted px-1 text-foreground">{fitsOn}</span>
+            )}
           </p>
         )}
         <div className="flex min-w-0 items-start gap-1 pl-[1.125rem] [grid-area:cmd]">

@@ -27152,7 +27152,8 @@
       "moveHostFailed": "Couldn't move it to {{value0}}. {{value1}}",
       "suggestMove_one": "1 job can run on {{value0}} now",
       "suggestMove_other": "{{count}} jobs can run on {{value0}} now",
-      "suggestMoveAction": "Move",
+      "suggestMoveAction": "Move {{value0}} to {{value1}}",
+      "fitsOn": "fits on {{value0}}",
       "blocker": {
         "queueUnavailable": "That host's heavy queue can't move jobs; update it",
         "jobGone": "The job already ended",

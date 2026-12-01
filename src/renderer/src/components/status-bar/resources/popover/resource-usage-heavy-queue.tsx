@@ -277,7 +277,10 @@ export function HostHeavyQueue({
             )}
           </span>
           <Button variant="outline" size="xs-compact" disabled={pending} onClick={moveSuggested}>
-            {t('resourceManager.heavyQueue.suggestMoveAction', 'Move')}
+            {t('resourceManager.heavyQueue.suggestMoveAction', 'Move {{value0}} to {{value1}}', {
+              value0: suggestion.jobs.length,
+              value1: suggestion.target.label
+            })}
           </Button>
         </div>
       )}
@@ -295,6 +298,13 @@ export function HostHeavyQueue({
               pending={pending}
               run={run}
               moveHosts={moveHosts}
+              fitsOn={
+                suggestion?.jobs.some((j) => j.pid === row.job.pid)
+                  ? t('resourceManager.heavyQueue.fitsOn', 'fits on {{value0}}', {
+                      value0: suggestion.target.label
+                    })
+                  : undefined
+              }
               drag={drag}
               onStep={
                 drag

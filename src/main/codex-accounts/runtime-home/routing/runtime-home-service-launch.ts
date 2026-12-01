@@ -127,13 +127,7 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
     if (home === null) {
       return null
     }
-    syncSystemCodexResourcesIntoManagedHome(home)
-    const mirrorHomes = { runtimeHomePath: home, systemHomePath: getSystemCodexHomePath() }
-    if (options?.deferConfigSync) {
-      options.deferConfigSync(mirrorHomes)
-    } else {
-      syncSystemConfigIntoManagedCodexHome(mirrorHomes)
-    }
+    this.materializeManagedHome(home, options?.deferConfigSync)
     await this.prepareAccountHistory(home, { forLaunch: true })
     return home
   }

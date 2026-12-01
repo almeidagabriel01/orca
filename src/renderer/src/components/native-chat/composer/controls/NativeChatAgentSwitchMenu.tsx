@@ -38,7 +38,7 @@ import { useHostProviderAccounts } from './host-claude-chat-accounts'
 import { useHostAgentAccountLabels } from './host-agent-account-labels'
 import { agentSwitchMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
 import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
-import { selectChatHostAntigravityAccount } from './native-chat-antigravity-select'
+import { selectChatHostAntigravityAccount, switchToRow } from './native-chat-antigravity-select'
 import type {
   NativeChatAccountControl,
   NativeChatAgentSwitch
@@ -157,26 +157,16 @@ export function NativeChatAgentSwitchMenuView({
     'Switch account or agent'
   )
 
-  const run = async (row: SwitchRow, stopRunning: boolean): Promise<void> => {
+  const run = (row: SwitchRow, stopRunning: boolean): Promise<void> => {
     setSwitching(true)
-    try {
-      // An agy chat already follows the host's selection: selecting moves it at its next send.
-      if (row.agySelect && agent === 'antigravity') {
-        await (stopRunning ? agentSwitch.stop?.().catch(() => null) : null)
-        await onSelectAntigravity?.(row.agySelect)
-        return
-      }
-      // Switch first: a refused switch leaves the host's agy login as it was.
-      const outcome = await agentSwitch.switchTo(row.target, stopRunning)
-      if (outcome === 'turnRunning') {
-        setRefused(true)
-        setConfirming(row)
-      } else if (outcome === 'switched' && row.agySelect) {
-        await onSelectAntigravity?.(row.agySelect)
-      }
-    } finally {
-      setSwitching(false)
-    }
+    return switchToRow(row, stopRunning, agentSwitch, onSelectAntigravity)
+      .then((outcome) => {
+        if (outcome === 'turnRunning') {
+          setRefused(true)
+          setConfirming(row)
+        }
+      })
+      .finally(() => setSwitching(false))
   }
   const pick = (row: SwitchRow): void => {
     if (row.value === value || row.disabled || switching) {

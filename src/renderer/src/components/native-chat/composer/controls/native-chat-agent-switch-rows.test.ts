@@ -163,7 +163,9 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
     systemDefault: {
       hasAuth: true,
       authKind: 'oauth' as const,
-      email: 'me@example.com'
+      email: 'me@example.com',
+      providerAccountId: null,
+      workspaceLabel: null
     }
   }
   const spent = (resetsAt: number): ProviderRateLimits => ({

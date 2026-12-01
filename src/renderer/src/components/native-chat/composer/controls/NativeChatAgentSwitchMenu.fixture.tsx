@@ -241,7 +241,9 @@ const codexRoster: ProviderAccountsSnapshot = {
     systemDefault: {
       hasAuth: true,
       authKind: 'oauth',
-      email: 'me@example.com'
+      email: 'me@example.com',
+      providerAccountId: null,
+      workspaceLabel: null
     }
   }
 }

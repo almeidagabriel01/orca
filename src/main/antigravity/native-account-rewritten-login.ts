@@ -30,12 +30,7 @@ export class AntigravityRewrittenLoginIdentity {
     accounts: readonly StoredAntigravityAccount[],
     matches: (account: StoredAntigravityAccount, current: AntigravityNativeCredential) => boolean
   ): Promise<AntigravityNativeCredential | null> {
-    if (
-      !current ||
-      current.identity ||
-      !accounts.some((account) => account.subject) ||
-      accounts.some((account) => matches(account, current))
-    ) {
+    if (!current || current.identity || accounts.some((account) => matches(account, current))) {
       return current
     }
     if (this.last?.accessToken !== current.accessToken) {

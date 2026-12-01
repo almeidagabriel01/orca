@@ -277,10 +277,11 @@ export type StructuredAgentSessionHostDeps = {
   toolFreeSession?: (sessionId: string) => boolean
   /** The account home a start of this chat would launch under now, read without side effects;
    *  null for an agent whose chats keep the account they were created on. The default read may
-   *  throw while that account's folder is missing; `identity` names it regardless. */
+   *  throw while that account's folder is missing; `identity` names it regardless, and `switch`
+   *  resolves the initial home for a fresh segment on another agent. */
   launchAccountHome?: (
     record: AgentSessionRecord,
-    purpose?: 'read' | 'identity'
+    purpose?: 'read' | 'identity' | 'switch'
   ) => Promise<AgentSessionAccountHome | null>
   /** The account a launch of this chat runs on now: its own choice, else its project's default. */
   launchAccountChoice?: (

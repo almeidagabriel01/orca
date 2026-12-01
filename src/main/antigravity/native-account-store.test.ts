@@ -497,6 +497,22 @@ describe('protected Antigravity account snapshots', () => {
     ).toBe(b?.id)
   })
 
+  it('identifies an unmanaged host login without an id_token via userinfo once per access token', async () => {
+    const h = harness(refreshedWithoutIdToken(1))
+    h.lookupIdentity.mockResolvedValue({
+      issuer: 'https://accounts.google.com',
+      subject: 'host-sub',
+      email: 'host@example.invalid'
+    })
+    expect(await h.service.listAccounts()).toMatchObject({
+      accounts: [],
+      activeAccountId: null,
+      currentAccount: { email: 'host@example.invalid', subject: 'host-sub', identityKnown: true }
+    })
+    await h.service.listAccounts()
+    expect(h.lookupIdentity).toHaveBeenCalledTimes(1)
+  })
+
   it.skipIf(process.platform === 'win32')(
     'refuses a broadly readable persisted snapshot',
     async () => {

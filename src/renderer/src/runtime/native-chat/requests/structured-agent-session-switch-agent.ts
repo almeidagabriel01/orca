@@ -11,10 +11,16 @@ import {
   agentSessionRefusalFailure,
   agentSessionThrownFailure
 } from '../../../../../shared/agent-session/failures/agent-session-write-failure'
+import { agentSessionRefusalCauseParts } from '../../../../../shared/agent-session/failures/agent-session-refusal-notice'
+import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { agentSessionWriteFailureText } from '@/components/native-chat/messages/notices/agent-session-write-notice-text'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import {
+  agentSessionWriteFailureText,
+  agentSessionWriteNoticeText
+} from '@/components/native-chat/messages/notices/agent-session-write-notice-text'
 import { callStructuredAgentSession } from './structured-agent-session-call'
 
 export type StructuredAgentSessionAgentSwitchOutcome =
@@ -24,6 +30,24 @@ export type StructuredAgentSessionAgentSwitchOutcome =
       text: string
       /** Refused only because a turn is running: Stop then switch. */ turnRunning?: true
     }
+
+function agentSwitchRefusalText(refusal: AgentSessionWireRefusal, agent: string): string {
+  // Switch-specific refusals (`optionRejected`) carry a user-facing host sentence; never mask them
+  // behind the generic "The agent didn't accept this setting" notice.
+  if (
+    refusal.code === 'agent_session_operation_invalid' &&
+    refusal.details?.reason === 'optionRejected' &&
+    refusal.message?.trim()
+  ) {
+    return refusal.message.trim()
+  }
+  const failure = agentSessionRefusalFailure(refusal)
+  const context = { agentName: structuredAgentLabel(agent) }
+  const cause = agentSessionRefusalCauseParts(failure, context)
+  return cause.length > 0
+    ? agentSessionWriteNoticeText(cause)
+    : agentSessionWriteFailureText(failure, 'option', context)
+}
 
 /** Continues the chat on another agent or account in place; the host writes the marker row. */
 export async function switchStructuredAgentSessionAgent(
@@ -50,7 +74,7 @@ export async function switchStructuredAgentSessionAgent(
       ? { kind: 'accepted', result: result.value }
       : {
           kind: 'failed',
-          text: agentSessionWriteFailureText(agentSessionRefusalFailure(result.refusal), 'option'),
+          text: agentSwitchRefusalText(result.refusal, agent),
           ...(result.refusal.code === 'agent_session_operation_invalid' &&
           result.refusal.details?.reason === 'turnActive'
             ? { turnRunning: true as const }
@@ -61,6 +85,11 @@ export async function switchStructuredAgentSessionAgent(
       error,
       error instanceof RuntimeRpcCallError ? error.code : undefined
     )
-    return { kind: 'failed', text: agentSessionWriteFailureText(failure, 'option') }
+    return {
+      kind: 'failed',
+      text: agentSessionWriteFailureText(failure, 'option', {
+        agentName: structuredAgentLabel(agent)
+      })
+    }
   }
 }

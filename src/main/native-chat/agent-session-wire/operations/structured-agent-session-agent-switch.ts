@@ -21,6 +21,7 @@ import {
   type AgentSessionAgentSwitch
 } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { HostUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-chain'
 import { attachParamsForRecord } from '../host/structured-agent-session-conversation-open'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
@@ -192,17 +193,27 @@ export async function runStructuredAgentSessionAgentSwitch(
             if (rechecked) {
               return { ok: false, refusal: rechecked }
             }
-            const accountHome =
-              kind === 'agent'
-                ? await context.deps.launchAccountHome?.(
-                    {
-                      ...stopped,
-                      provider: target.agent,
-                      accountChoice: accountChoice ?? undefined
-                    },
-                    'identity'
-                  )
-                : undefined
+            let accountHome: AgentSessionAccountHome | null | undefined
+            if (kind === 'agent') {
+              try {
+                // Switching agents starts a fresh conversation on the target, with no prior handles.
+                accountHome = await context.deps.launchAccountHome?.(
+                  {
+                    ...stopped,
+                    provider: target.agent,
+                    providerHandleChain: [],
+                    accountChoice: accountChoice ?? undefined
+                  },
+                  'switch'
+                )
+              } catch (error) {
+                return invalid(
+                  error instanceof Error && error.message
+                    ? error.message
+                    : `Orca can't tell which account ${formatAgentTypeLabel(target.agent)} would use here.`
+                )
+              }
+            }
             if (kind === 'agent' && !accountHome) {
               return invalid(
                 `Orca can't tell which account ${formatAgentTypeLabel(target.agent)} would use here.`

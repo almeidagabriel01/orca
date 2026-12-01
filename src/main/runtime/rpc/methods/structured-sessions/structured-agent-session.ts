@@ -70,6 +70,7 @@ import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layou
 import { refusingStructuredAgentSessionCreatesClosedFirst } from './creation/structured-agent-session-close-before-create'
 import * as queuedImages from './attachments/structured-agent-session-queued-image-capability'
 import { projectReceiptDeviceHistory } from './subscriptions/structured-agent-session-receipt-devices'
+import { checkSwitchAgentReadiness } from './structured-agent-session-switch-readiness'
 
 export const STRUCTURED_AGENT_SESSION_METHODS = [
   defineMethod({
@@ -90,6 +91,10 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
       requireStructuredCapability(ctx)
       await ensureHostInstalled(ctx)
       const host = requireSessionHost(ctx, params.envelope.sessionId)
+      const refusal = await checkSwitchAgentReadiness(ctx.runtime, host, params)
+      if (refusal) {
+        return refusal
+      }
       return host.conversationCommands.switchAgent(callerFor(ctx), params)
     }
   }),

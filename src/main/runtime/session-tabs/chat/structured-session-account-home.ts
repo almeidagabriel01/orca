@@ -9,6 +9,26 @@ import { chatLaunchAccountChoice } from '../../../claude-accounts/selection/clau
 import type { StructuredAgentSessionRuntimeDeps } from '../../agent-session/installation/structured-agent-session-runtime-contract'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 
+import type { StructuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-registration-types'
+
+/** Decides which resolver purpose reads a chat's launch account home, or null when the agent keeps
+ *  the account its chat was created on. `switch` always resolves the fresh segment's initial home. */
+export function launchAccountHomeReadPurpose(
+  metadata: Pick<
+    StructuredAgentRuntimeMetadata,
+    'followsSelectionBeforeFirstTurn' | 'launchFollowsSelection'
+  > | null,
+  providerHandleCount: number,
+  purpose: 'read' | 'identity' | 'switch'
+): 'read' | 'identity' | 'catalog' | null {
+  const beforeFirstTurn =
+    metadata?.followsSelectionBeforeFirstTurn === true && providerHandleCount === 0
+  if (purpose !== 'switch' && !metadata?.launchFollowsSelection?.() && !beforeFirstTurn) {
+    return null
+  }
+  return beforeFirstTurn ? 'catalog' : purpose === 'switch' ? 'identity' : purpose
+}
+
 export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRuntimeWithStructuredSessionCliWriterHost {
   /** Resolve account home through this host's agent registration; null means unregistered and create refuses. */
   protected structuredAgentAccountHomeResolver(
@@ -59,24 +79,22 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
 
   /** The account home a start of this chat would launch under now, read without side effects; null
    *  for an agent whose chats keep the account they were created on. `identity` names it before its
-   *  folder exists; the default read checks availability. */
+   *  folder exists; `switch` resolves the initial home for a fresh segment on another agent. */
   async resolveStructuredAgentLaunchAccountHome(
     record: AgentSessionRecord,
-    purpose: 'read' | 'identity' = 'read'
+    purpose: 'read' | 'identity' | 'switch' = 'read'
   ): Promise<AgentSessionAccountHome | null> {
     const { provider, location } = record
     const metadata = structuredAgentRuntimeMetadata(provider)
-    // A chat with no conversation yet starts wherever the selection now points (its catalog read).
-    const beforeFirstTurn =
-      metadata?.followsSelectionBeforeFirstTurn === true && record.providerHandleChain.length === 0
-    if (!metadata?.launchFollowsSelection?.() && !beforeFirstTurn) {
+    const readPurpose = launchAccountHomeReadPurpose(
+      metadata,
+      record.providerHandleChain.length,
+      purpose
+    )
+    if (!readPurpose) {
       return null
     }
-    const read = this.structuredAgentAccountHomeResolver(
-      provider,
-      '',
-      beforeFirstTurn ? 'catalog' : purpose
-    )
+    const read = this.structuredAgentAccountHomeResolver(provider, '', readPurpose)
     const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
     const account = chatLaunchAccountChoice(this.store ?? undefined, record)
     return (await read?.({ launchEnv, location }, undefined, account)) ?? null

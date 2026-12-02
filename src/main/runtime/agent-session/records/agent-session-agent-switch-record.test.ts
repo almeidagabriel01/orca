@@ -150,7 +150,7 @@ describe('switchedAgentSessionRecord', () => {
           accountChoice: null,
           now: 5_000
         })
-        expect(switched, `${from} -> ${to} (${mode})`).not.toHaveProperty('permissionMode')
+        expect(switched.permissionMode, `${from} -> ${to} (${mode})`).toBe('pending')
         expect(savesAndLoads(switched)).toBe(true)
       }
     }

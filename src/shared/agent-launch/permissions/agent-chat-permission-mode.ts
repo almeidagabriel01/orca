@@ -14,6 +14,15 @@ export type AgentChatPermissionChoice = 'own' | AgentChatPermissionMode
 
 export type AgentChatPermissionMode = 'ask' | 'accept-edits' | 'auto' | 'full-access'
 
+/** Set when switching to an agent that does not offer the chat's previous permission mode. */
+export const AGENT_CHAT_PERMISSION_PENDING = 'pending' as const
+
+export function isAgentChatPermissionPending(
+  value: unknown
+): value is typeof AGENT_CHAT_PERMISSION_PENDING {
+  return value === AGENT_CHAT_PERMISSION_PENDING
+}
+
 export function isAgentChatPermissionChoice(value: unknown): value is AgentChatPermissionChoice {
   return value === 'own' || isAgentChatPermissionMode(value)
 }

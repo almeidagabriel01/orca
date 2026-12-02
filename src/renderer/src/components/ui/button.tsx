@@ -90,7 +90,10 @@ const buttonVariants = cva(
         merge: 'bg-workspace-status-review text-white hover:bg-workspace-status-review/90',
         // A small red failure chip the user can open, e.g. a failed rebase.
         'destructive-chip':
-          'border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive'
+          'border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive',
+        // A small warning chip requiring user action, e.g. choosing a permission after provider switch.
+        'warning-chip':
+          'border border-status-warning/40 bg-status-warning/10 text-status-warning hover:bg-status-warning/15 hover:text-status-warning'
       },
       size: {
         default: 'h-9 px-4 py-2 has-[>svg]:px-3',

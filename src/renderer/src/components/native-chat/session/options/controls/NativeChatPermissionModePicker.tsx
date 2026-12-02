@@ -1,7 +1,7 @@
 // @protected-copy scope=file
 // The pill names the policy the agent runs under: a language pack must not reword what it says.
 import { memo } from 'react'
-import { ChevronDown, PencilRuler, Settings2 } from 'lucide-react'
+import { AlertTriangle, ChevronDown, PencilRuler, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -16,6 +16,7 @@ import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
   isAgentChatPermissionMode,
+  isAgentChatPermissionPending,
   type AgentChatPermissionMode
 } from '../../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { agentPermissionSettingsSourceName } from '../../../../../../../shared/agent-launch/permissions/agent-permission-settings-source'
@@ -121,6 +122,7 @@ function NativeChatPermissionModePickerInner({
   const t = useTranslate()
   useUiLanguageRevision()
   const title = nativeChatPermissionPickerTitle(t)
+  const pending = isAgentChatPermissionPending(current)
   // Own shows the mode the agent reports when it has a translated name; until then it names the agent's settings.
   const own = current === 'own'
   const shown = own && isAgentChatPermissionMode(reported) ? reported : current
@@ -133,14 +135,21 @@ function NativeChatPermissionModePickerInner({
       agent: settingsAgent
     }
   )
-  const selectedLabel = isAgentChatPermissionMode(shown)
-    ? nativeChatPermissionModeLabel(shown, t)
-    : ownPlan
-      ? t('components.native-chat.composer.planMode', 'Plan')
-      : own
-        ? ownSettings
-        : (currentLabel ?? inherit?.label ?? title)
-  const Icon = ownPlan ? PencilRuler : Settings2
+  const pendingLabel = t('components.native-chat.composer.permissionChoose', 'Choose permission')
+  const pendingHint = t(
+    'components.native-chat.composer.permissionChooseBeforeSending',
+    'Choose a permission mode before sending'
+  )
+  const selectedLabel = pending
+    ? pendingLabel
+    : isAgentChatPermissionMode(shown)
+      ? nativeChatPermissionModeLabel(shown, t)
+      : ownPlan
+        ? t('components.native-chat.composer.planMode', 'Plan')
+        : own
+          ? ownSettings
+          : (currentLabel ?? inherit?.label ?? title)
+  const Icon = pending ? AlertTriangle : ownPlan ? PencilRuler : Settings2
   const activeLabel = isAgentChatPermissionMode(activeValue)
     ? nativeChatPermissionModeLabel(activeValue, t)
     : activeValue === 'own'
@@ -182,7 +191,8 @@ function NativeChatPermissionModePickerInner({
           )
         : null
   // The icon-only pill shows no name, so its tooltip always names the mode before any hint.
-  const iconOnly = appearance === 'icon'
+  // When pending, always show the alert pill with its label so the user sees action is required.
+  const iconOnly = appearance === 'icon' && !pending
   const TriggerIcon = isAgentChatPermissionMode(shown)
     ? NATIVE_CHAT_PERMISSION_MODE_ICONS[shown]
     : Icon
@@ -193,8 +203,9 @@ function NativeChatPermissionModePickerInner({
           <DropdownMenuTrigger asChild disabled={disabled}>
             <Button
               type="button"
-              variant={appearance === 'form' ? 'outline' : 'ghost'}
+              variant={pending ? 'warning-chip' : appearance === 'form' ? 'outline' : 'ghost'}
               size={iconOnly ? 'icon-sm' : 'xs'}
+              data-permission-pending={pending ? 'true' : undefined}
               aria-label={
                 // An unrecognized value falls back to the title, which must not be said twice.
                 described === title
@@ -237,9 +248,9 @@ function NativeChatPermissionModePickerInner({
           className="max-w-(--radix-tooltip-content-available-width)"
         >
           <span className="block max-w-72 break-words">
-            {iconOnly ? described : (hintLabel ?? described)}
+            {pending ? pendingHint : iconOnly ? described : (hintLabel ?? described)}
           </span>
-          {iconOnly && hintLabel ? (
+          {!pending && iconOnly && hintLabel ? (
             <span className="block max-w-72 break-words opacity-70">{hintLabel}</span>
           ) : null}
         </TooltipContent>
@@ -250,9 +261,21 @@ function NativeChatPermissionModePickerInner({
         collisionPadding={8}
         className="w-72 max-w-(--radix-dropdown-menu-content-available-width)"
       >
+        {pending ? (
+          <div className="mb-1 flex items-start gap-2 rounded-md bg-status-warning/10 px-2.5 py-2 text-xs text-status-warning">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span>
+              {t(
+                'components.native-chat.composer.permissionPendingMenuHint',
+                "The previous permission isn't available for {{agent}}. Choose a mode to continue.",
+                { agent: settingsAgent }
+              )}
+            </span>
+          </div>
+        ) : null}
         <DropdownMenuRadioGroup
           aria-label={title}
-          value={current ?? (inherit ? INHERIT_VALUE : undefined)}
+          value={pending ? undefined : (current ?? (inherit ? INHERIT_VALUE : undefined))}
         >
           {inherit ? (
             <DropdownMenuRadioItem

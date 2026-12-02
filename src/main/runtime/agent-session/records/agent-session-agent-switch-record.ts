@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto'
 import { agentSessionOperationKey } from '../../../../shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import {
+  AGENT_CHAT_PERMISSION_PENDING,
+  isAgentChatPermissionMode
+} from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { agentChatPermissionModes } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { cancelAgentSessionUsageLimitContinue } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
 import {
@@ -98,16 +102,23 @@ export function switchedAgentSessionRecord(
     permissionMode,
     ...fresh
   } = withoutAgentSessionInstructionsKey(moved)
+  const targetSupport = agentChatPermissionModes(change.provider)
   // Keep the chat's permission mode when the new agent offers it (or when delegating to the agent's own).
   const keepsMode =
     permissionMode === 'own' ||
-    agentChatPermissionModes(change.provider)?.modes.some((mode) => mode === permissionMode) ===
-      true
+    targetSupport?.modes.some((mode) => mode === permissionMode) === true
+  // When the target agent has permission modes but lacks the previous one, require an explicit pick.
+  const needsChoice =
+    !keepsMode && Boolean(targetSupport?.modes.length) && isAgentChatPermissionMode(permissionMode)
   return {
     ...fresh,
     provider: change.provider,
     ...(change.accountHome ? { accountHome: change.accountHome } : {}),
-    ...(keepsMode ? { permissionMode } : {}),
+    ...(keepsMode
+      ? { permissionMode }
+      : needsChoice
+        ? { permissionMode: AGENT_CHAT_PERMISSION_PENDING }
+        : {}),
     ...(change.pendingHandoff ? { pendingHandoff: change.pendingHandoff } : {}),
     ...retiredConversations(source, change.retiredProviderSessionIds),
     providerHandleChain: [],

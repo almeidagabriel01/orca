@@ -1,5 +1,8 @@
 // Saved choices describe requested policy; runtime observations never replace that intent.
-import type { AgentChatPermissionMode } from '../../../agent-launch/permissions/agent-chat-permission-mode'
+import {
+  isAgentChatPermissionPending,
+  type AgentChatPermissionMode
+} from '../../../agent-launch/permissions/agent-chat-permission-mode'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../agent-launch/permissions/agent-chat-permission-mode-option-id'
 import { agentChatPermissionModes } from '../../../agent-launch/permissions/agent-chat-permission-support'
 import { agentPermissionSettingsSourceName } from '../../../agent-launch/permissions/agent-permission-settings-source'
@@ -70,7 +73,11 @@ export function structuredAgentSessionPermissionDescriptor(state: {
 }): SessionOptionDescriptor | null {
   const support = agentChatPermissionModes(state.record.agent)
   const own = state.permissionMode === 'own'
-  if (!support || (!own && !support.modes.some((mode) => mode === state.permissionMode))) {
+  const pending = isAgentChatPermissionPending(state.permissionMode)
+  if (
+    !support ||
+    (!own && !pending && !support.modes.some((mode) => mode === state.permissionMode))
+  ) {
     return null
   }
   const current = state.permissionMode ?? undefined
@@ -79,8 +86,9 @@ export function structuredAgentSessionPermissionDescriptor(state: {
   const reportedValue = own ? (state.reportedPermissionMode ?? undefined) : undefined
   const shown = reportedValue ?? current
   const known = support.modes.find((mode) => mode === shown)
-  const label =
-    own && reportedValue === undefined
+  const label = pending
+    ? 'Choose permission'
+    : own && reportedValue === undefined
       ? `${agentPermissionSettingsSourceName(state.record.agent)} settings`
       : known
         ? MODE_COPY[known].label
@@ -115,6 +123,15 @@ export function structuredAgentSessionPermissionDescriptor(state: {
     transport: 'agent-session',
     settable: state.permissionOwnSupported !== null
   }
+}
+
+export function isPermissionSelectionPending(
+  snapshot: readonly SessionOptionDescriptor[]
+): boolean {
+  const descriptor = snapshot.find((entry) => entry.id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
+  return (
+    descriptor?.kind.type === 'select' && isAgentChatPermissionPending(descriptor.kind.currentValue)
+  )
 }
 
 /** Older hosts apply their own Agent Permissions instead of per-chat modes. */

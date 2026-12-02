@@ -22075,7 +22075,10 @@
         "modelAndEffortValue": "{{model}} · {{effort}}",
         "modelAndEffort": "Model and effort",
         "modelsLoading": "Loading models…",
-        "signInForModels": "Sign in to see the models you can use."
+        "signInForModels": "Sign in to see the models you can use.",
+        "permissionChooseBeforeSending": "Choose a permission mode before sending",
+        "permissionChoose": "Choose permission",
+        "permissionPendingMenuHint": "The previous permission isn't available for {{agent}}. Choose a mode to continue."
       },
       "tool": {
         "exitCode": "exit {{value0}}",

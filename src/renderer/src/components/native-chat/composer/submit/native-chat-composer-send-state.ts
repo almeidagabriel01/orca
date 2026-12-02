@@ -3,6 +3,7 @@ import type { NativeChatComposerImageAttachment } from '../../attachments/chips/
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import { nativeChatImageSendBlock } from '../../attachments/chips/native-chat-image-reattach'
+import { isPermissionSelectionPending } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import {
   isStructuredAgentSessionHostCommand,
   structuredAgentSessionCommandChangesConversation
@@ -60,11 +61,21 @@ export function nativeChatComposerSendState(
 ): NativeChatComposerSendState {
   const { structuredTransport: transport } = input
   const imageBlock = nativeChatImageSendBlock(input.imageAttachments, t)
+  const permissionPending =
+    transport?.optionSnapshot !== undefined &&
+    isPermissionSelectionPending(transport.optionSnapshot)
+  const permissionReason = permissionPending
+    ? (t?.(
+        'components.native-chat.composer.permissionChooseBeforeSending',
+        'Choose a permission mode before sending'
+      ) ?? 'Choose a permission mode before sending')
+    : null
   const localHold =
     input.pastedTextSaving ||
     input.disabled ||
     transport?.sendOut === true ||
     imageBlock.holdsSend ||
+    permissionPending ||
     input.mentionHold === true
   const hostHold = transport?.sendBlockedReason !== undefined
   const sendHeld = localHold || hostHold
@@ -103,6 +114,7 @@ export function nativeChatComposerSendState(
     // The host's reason labels Send only while it holds this draft.
     sendBlockedReason:
       imageBlock.reason ??
+      permissionReason ??
       (hostHold && !runsWhileHostHolds ? transport?.sendBlockedReason : null) ??
       null,
     sendHeld,

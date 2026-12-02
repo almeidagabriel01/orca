@@ -12,6 +12,7 @@ import type {
   SessionOptionDescriptor,
   SessionOptionsSurface
 } from '../../../../../../shared/native-chat/input/native-chat-session-options'
+import { isPermissionSelectionPending } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import { NativeChatComposerPlanChip, useNativeChatPlanMode } from './NativeChatComposerPlanChip'
 import {
   NativeChatComposerToolbar,
@@ -126,7 +127,17 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       onSend()
     }
   }
-  const sendReason = stops ? null : (sendBlockedReason ?? null)
+  const permissionPending = isPermissionSelectionPending(sessionOptionsSnapshot)
+  const effectiveSendDisabled = sendDisabled || (!stops && permissionPending)
+  const sendReason = stops
+    ? null
+    : (sendBlockedReason ??
+      (permissionPending
+        ? t(
+            'components.native-chat.composer.permissionChooseBeforeSending',
+            'Choose a permission mode before sending'
+          )
+        : null))
   const sendHint =
     sendReason ??
     (!stops && alternateSend
@@ -172,7 +183,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
             : t('components.native-chat.stop', 'Stop the agent')
           : (sendReason ?? t('components.native-chat.composer.send', 'Send'))
       }
-      disabled={sendDisabled || (stops && isStopping)}
+      disabled={effectiveSendDisabled || (stops && isStopping)}
       onClick={handleCriticalAction}
       variant={stops ? 'secondary' : 'default'}
     >

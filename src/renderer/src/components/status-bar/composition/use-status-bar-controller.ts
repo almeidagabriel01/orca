@@ -14,7 +14,6 @@ import { useUsageLimitAlerts } from './use-usage-limit-alerts'
 import { isStatusBarItemAvailable } from './status-bar-agent-gating'
 import {
   getVisibleUsageProvider,
-  isAntigravityStatusBarToggleChecked,
   isAnyUsageProviderFetching,
   isUsageEmptyState
 } from './status-bar-provider-visibility'
@@ -29,7 +28,6 @@ import {
   useOwnerUsageRateLimits
 } from '../usage/use-owner-usage-rate-limits'
 import { isOwnerNotSetUpPlaceholder } from '../usage/owner-usage-rate-limits'
-import { useAntigravityUsageConsent } from './use-antigravity-usage-consent'
 import { useTranslate } from '@/i18n/use-translate'
 
 export function useStatusBarController(floatingTerminalOpen: boolean) {
@@ -75,14 +73,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPoint, setMenuPoint] = useState({ x: 0, y: 0 })
-  const antigravityConsent = useAntigravityUsageConsent(
-    remoteOwned,
-    () => {
-      setUsageMenuOpen(false)
-      setMenuOpen(false)
-    },
-    t
-  )
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -106,18 +96,9 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
 
   const { claude, codex, opencodeGo, kimi, antigravity, minimax, grok, cursor, zcode, muse } =
     rateLimits
-  const antigravityUsageEnabled = settings?.antigravityUsageEnabled === true
-
-  // Opt-in Antigravity usage requires explicit consent plus the status-bar toggle and detected CLI.
-  const antigravityUsageConfigured =
-    !remoteOwned &&
-    antigravityUsageEnabled &&
-    statusBarItems.includes('antigravity') &&
-    isStatusBarItemAvailable('antigravity', detectedAgentIds)
   // Use owner-specific durable setup flags; viewer credentials cannot establish remote configuration.
   const usageSettings = {
     ...(remoteOwned ? {} : settings),
-    antigravityUsageConfigured,
     minimaxCookieConfigured: rateLimits.minimaxCookieConfigured,
     minimaxApiKeyConfigured: rateLimits.minimaxApiKeyConfigured,
     opencodeGoApiKeyConfigured: rateLimits.opencodeGoApiKeyConfigured,
@@ -135,7 +116,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const visibleZcode = getVisibleUsageProvider('zcode', zcode, usageSettings)
   const visibleMuse = getVisibleUsageProvider('muse', muse, usageSettings)
   const showCliProvider = (
-    id: 'claude' | 'codex' | 'kimi' | 'grok' | 'muse',
+    id: 'claude' | 'codex' | 'antigravity' | 'kimi' | 'grok' | 'muse',
     visible: ProviderRateLimits | null
   ): boolean =>
     visible !== null &&
@@ -144,14 +125,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const showClaude = showCliProvider('claude', visibleClaude)
   const showCodex = showCliProvider('codex', visibleCodex)
   const showKimi = showCliProvider('kimi', visibleKimi)
-  const showAntigravity =
-    visibleAntigravity !== null &&
-    isAntigravityStatusBarToggleChecked({
-      remoteOwned,
-      antigravityUsageEnabled,
-      itemVisible: statusBarItems.includes('antigravity')
-    }) &&
-    isStatusBarItemAvailable('antigravity', detectedAgentIds)
+  const showAntigravity = showCliProvider('antigravity', visibleAntigravity)
   // MiniMax supports cookie/API-key usage without an installed CLI.
   const showMiniMax = visibleMiniMax !== null && statusBarItems.includes('minimax')
   const showGrok = showCliProvider('grok', visibleGrok)
@@ -166,9 +140,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   // OpenCode Go usage can use web credentials independently of CLI detection.
   const visibleOpencodeGo = getVisibleUsageProvider('opencode-go', opencodeGo, usageSettings)
   const showOpencodeGo = visibleOpencodeGo !== null && statusBarItems.includes('opencode-go')
-  // Show the off-by-default notice row whenever local agy is detected and opt-in usage is off.
-  const showAntigravityUsageNotice =
-    !remoteOwned && !antigravityUsageEnabled && detectedAgentIds?.includes('antigravity') === true
   const showSsh = statusBarItems.includes('ssh')
   const showResourceUsage = statusBarItems.includes('resource-usage')
   const showPorts = statusBarItems.includes('ports')
@@ -273,8 +244,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   }
 
   return {
-    ...antigravityConsent,
-    antigravityUsageEnabled,
     anyFetching,
     anyVisible,
     canSignInFromUsageRow,
@@ -302,7 +271,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     ...usagePreferences,
     setMenuOpen,
     setMenuPoint,
-    showAntigravityUsageNotice,
     showEmptyUsageCta,
     showFloatingTerminalToggle,
     showFloatingWorkspaceAttentionDot,

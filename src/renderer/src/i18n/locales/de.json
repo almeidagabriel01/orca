@@ -933,7 +933,7 @@
         "gitBlameKeywordAuthor": "Autor",
         "gitBlameKeywordCommit": "Commit",
         "gitBlameToggleDescription": "Autor und Alter der Zeile am Cursor anzeigen. Klicke darauf, um den Commit zu öffnen.",
-        "antigravityToggleDescription": "Standardmäßig deaktiviert. Von Antigravity nicht offiziell unterstützt; Aktivierung nach eigenem Ermessen."
+        "antigravityToggleDescription": "Nutzung des Antigravity-Abonnements für den aktiven Arbeitsbereich anzeigen."
       },
       "menuBarIcon": {
         "description": "Eine Orca-Verknüpfung und eine Aktivitätsanzeige in der macOS-Menüleiste anzeigen.",
@@ -1368,25 +1368,6 @@
     "accounts": {
       "codexRemoveHomeOwnLogin": "Orca löscht den Codex-Ordner dieses Kontos auf {{host}}, einschließlich seiner Anmeldung und MCP-Logins. Das kann nicht rückgängig gemacht werden. Ist es ausgewählt, verwendet das nächste gestartete Codex den eigenen Codex-Login von {{host}}.",
       "claudeRemoveProfileOwnLogin": "Orca löscht den eigenen Claude-Ordner dieses Kontos und die darin gespeicherte Anmeldung auf {{host}}; der eigene Claude-Login von {{host}} und der damit geteilte Chatverlauf bleiben erhalten. Ist es ausgewählt, verwendet das nächste gestartete Claude diesen Login."
-    },
-    "projectAgentDefaults": {
-      "title": "Agent-Standards",
-      "description": "Standard-Agent, ob er als Chat oder Terminal geöffnet wird, Modell und Konto für neue Arbeit in diesem Projekt. Nicht gesetzte Optionen übernehmen die Standards dieses Hosts.",
-      "inherit": "Host-Standard verwenden",
-      "agent": "Standard-Agent",
-      "blank": "Leeres Terminal",
-      "surface": "Öffnen als",
-      "surfaceChat": "Chat",
-      "surfaceTerminal": "Terminal",
-      "surfaceInherit": "Host-Standard ({{surface}})",
-      "menuItem": "Agent-Standards…",
-      "surfaceBlank": "Bei einem leeren Terminal nicht verwendet; es öffnet sich immer als Terminal.",
-      "modelsFor": "Modell-Standards für",
-      "account": "Konto",
-      "accountDescription": "Das Konto, mit dem neue Chats in diesem Projekt starten. Eine Änderung in einem Chat betrifft nur diesen Chat.",
-      "reset": "Auf Host-Standards zurücksetzen",
-      "saveFailed": "Projekt-Standards konnten nicht gespeichert werden. Prüfe die Verbindung und aktualisiere bei Bedarf die Laufzeit des Projekts.",
-      "keywords": "Agent Modell Reasoning Aufwand Konto Standard öffnen als Chat Terminal Oberfläche"
     },
     "sourceControl": {
       "gitOperationInAnotherWorkspace": "Git-Vorgang läuft anderswo",
@@ -1850,7 +1831,8 @@
         "bot": "{{chat}} · Vergessen",
         "undo": "Rückgängig gemacht",
         "tidyUp": "Aufräumen · „Rückgängig“ stellt den vorherigen Zustand von MEMORY.md wieder her",
-        "tidied": "Aufgeräumte Zeilen: {{count}}",
+        "tidied_one": "{{count}} Zeile aufgeräumt",
+        "tidied_other": "{{count}} Zeilen aufgeräumt",
         "today": "Heute",
         "yesterday": "Gestern",
         "secret": "{{author}} · Kann nicht rückgängig gemacht werden: Die Änderung enthielt vertrauliche Daten",
@@ -1993,7 +1975,8 @@
         "firstLook": "Erstes Umsehen: {{time}}",
         "notArmed": "Der Bot sieht sich einige Stunden nach deiner ersten Unterhaltung zum ersten Mal um.",
         "took": "dauerte {{value}} min",
-        "suggestions": "Vorschläge: {{value}}",
+        "suggestions_one": "{{count}} Vorschlag",
+        "suggestions_other": "{{count}} Vorschläge",
         "title": "Umsehen",
         "onDescription": "Liest verbundene Apps und Projekte, um nächste Schritte vorzuschlagen. Hat nur Lesezugriff und kann weder Beiträge veröffentlichen noch Dateien ändern.",
         "every": "Wie oft",
@@ -2108,9 +2091,9 @@
       },
       "askNewHomeChat": "Vor neuem Home-Chat nachfragen",
       "askNewHomeChatDescription": "Nachfragen, bevor „Neuer Home-Chat“ die bisherige Unterhaltung des Bots ersetzt.",
-      "accountDescription": "Das Konto, mit dem neue Unterhaltungen und Automatisierungen starten. Der Home-Chat behält sein aktuelles Konto, bis du einen neuen startest.",
       "memoryAlreadySaved": "Diese Erinnerung ist bereits gespeichert.",
-      "memoryNoFact": "Gib zuerst ein paar Wörter ein."
+      "memoryNoFact": "Gib zuerst ein paar Wörter ein.",
+      "accountDescription": "Das Konto, mit dem neue Unterhaltungen und Automatisierungen starten. Der Home-Chat behält sein aktuelles Konto, bis du einen neuen startest."
     },
     "windowMaterial": {
       "description": "Was hinter durchscheinenden Terminals angezeigt wird. Erfordert einen Neustart.",
@@ -2387,6 +2370,25 @@
         "switch": "Wechseln",
         "unvetted": "Ungeprüfte Versionen funktionieren möglicherweise nicht; Downgrades sind erlaubt."
       }
+    },
+    "projectAgentDefaults": {
+      "title": "Agent-Standards",
+      "description": "Standard-Agent, ob er als Chat oder Terminal geöffnet wird, Modell und Konto für neue Arbeit in diesem Projekt. Nicht gesetzte Optionen übernehmen die Standards dieses Hosts.",
+      "inherit": "Host-Standard verwenden",
+      "agent": "Standard-Agent",
+      "blank": "Leeres Terminal",
+      "surface": "Öffnen als",
+      "surfaceChat": "Chat",
+      "surfaceTerminal": "Terminal",
+      "surfaceInherit": "Host-Standard ({{surface}})",
+      "menuItem": "Agent-Standards…",
+      "surfaceBlank": "Bei einem leeren Terminal nicht verwendet; es öffnet sich immer als Terminal.",
+      "modelsFor": "Modell-Standards für",
+      "account": "Konto",
+      "accountDescription": "Das Konto, mit dem neue Chats in diesem Projekt starten. Eine Änderung in einem Chat betrifft nur diesen Chat.",
+      "reset": "Auf Host-Standards zurücksetzen",
+      "saveFailed": "Projekt-Standards konnten nicht gespeichert werden. Prüfe die Verbindung und aktualisiere bei Bedarf die Laufzeit des Projekts.",
+      "keywords": "Agent Modell Reasoning Aufwand Konto Standard öffnen als Chat Terminal Oberfläche"
     },
     "heavyRunHostDefault": {
       "label": "Schwere Arbeit ausführen auf",
@@ -3238,7 +3240,8 @@
             "totalTooLarge": "Mit {{fileName}} würden die Anhänge insgesamt {{maxSize}} überschreiten.",
             "dimensionsTooLarge": "Die Abmessungen von {{fileName}} sind zu groß für eine sichere Vorschau.",
             "invalidImage": "{{fileName}} ist kein gültiges Bild in einem unterstützten Format.",
-            "additionalErrors": "{{count}} weitere Bilder konnten nicht angehängt werden.",
+            "additionalErrors_one": "{{count}} weiteres Bild konnte nicht angehängt werden.",
+            "additionalErrors_other": "{{count}} weitere Bilder konnten nicht angehängt werden.",
             "compressed": "{{fileName}} wurde von {{originalSize}} auf {{size}} komprimiert, um das Anhangslimit einzuhalten."
           }
         }
@@ -3480,7 +3483,9 @@
           "kimiCredentialsUnreadable": "Kimi-Zugangsdaten können nicht gelesen werden",
           "kimiNotSignedIn": "Nicht bei Kimi Code angemeldet",
           "kimiQuotaWindowsMissing": "Die Kimi-Nutzungsantwort enthielt keine Kontingentfenster",
-          "kimiSessionExpired": "Kimi-Sitzung abgelaufen — führe kimi {{where}} aus und rufe die Nutzung dann erneut ab.",
+          "kimiSessionExpiredLocal": "Kimi-Sitzung abgelaufen — führe kimi auf dem Computer aus, auf dem Orca läuft, und rufe dann die Nutzungsdaten erneut ab.",
+          "kimiSessionExpiredWsl": "Kimi-Sitzung abgelaufen — führe kimi in WSL ({{distro}}) aus und rufe dann die Nutzungsdaten erneut ab.",
+          "kimiSessionExpiredWslDefault": "Kimi-Sitzung abgelaufen — führe kimi in der Standard-WSL-Distribution aus und rufe dann die Nutzungsdaten erneut ab.",
           "kimiUsageFailedHttp": "Kimi-Nutzungsanfrage fehlgeschlagen (HTTP {{status}})",
           "kimiUsageRequestFailed": "Kimi-Nutzungsanfrage fehlgeschlagen",
           "kimiUsageUnauthorizedHttp": "Kimi-Nutzungsanfrage nicht autorisiert (HTTP {{status}})",
@@ -4234,7 +4239,8 @@
         "runCommandsNow": "Befehle jetzt ausführen",
         "skipForNow": "Vorerst überspringen",
         "skipCommands": "Befehle überspringen",
-        "connectProject": "{{name}} verbinden"
+        "connectProject": "{{name}} verbinden",
+        "manageHosts": "Hosts verwalten"
       },
       "NewWorkspaceComposerModal": {
         "createWorktree": "Worktree erstellen",
@@ -4806,7 +4812,6 @@
         "9abc59f814": "Aktualisierung verfügbar",
         "aad383aecc": "Versionshinweise",
         "b1d867f4fb": "Terminal-Sitzungen werden während der Aktualisierung nicht unterbrochen.",
-        "2d6c3703a9": "Deine Terminalsitzungen und die meisten Chats werden durch das Update nicht unterbrochen.",
         "09a55c39b5": "Wird installiert…",
         "ea2a41adbe": "Die neueste Version ist installiert.",
         "ba5ffc949c": "Es wird nach Aktualisierungen gesucht…",
@@ -4849,6 +4854,7 @@
           "statusDownloaded": "Aktualisierung zur Installation bereit",
           "statusError": "Aktualisierungsfehler"
         },
+        "2d6c3703a9": "Deine Terminalsitzungen und die meisten Chats werden durch das Update nicht unterbrochen.",
         "downloadForkBuild": "Fork-Build herunterladen",
         "forkDownloadNote": "Orca kann diesen Fork-Build nicht selbst installieren. Die Release-Seite öffnet sich, damit du das DMG herunterladen kannst.",
         "forkBuildFailureLink": "Ansehen, was fehlgeschlagen ist"
@@ -6216,6 +6222,7 @@
             "4fba7dc1e7": "{{value0}} Guthaben",
             "4025a6f62f": "Unbegrenzt",
             "a95969101f": "{{value0}} Credits",
+            "codexSignInSuccess": "Bei Codex angemeldet",
             "codexSignInError": "Anmeldung bei Codex fehlgeschlagen. Bitte erneut versuchen.",
             "cursorUsageMenu": "Cursor-Nutzung",
             "hiddenUsageProviders": "Außerdem: {{value0}}",
@@ -6660,10 +6667,6 @@
           "UsageDisplayToggle": {
             "showRemaining": "Verbleibende Nutzung anzeigen",
             "showUsed": "Verbrauchte Nutzung anzeigen"
-          },
-          "AntigravityUsageNoticeRow": {
-            "aboutAria": "Über die Antigravity-Nutzung",
-            "whyOptIn": "Die Nutzungsprüfung ist standardmäßig deaktiviert. Antigravity funktioniert in Orca auch ohne diese Option normal."
           }
         }
       },
@@ -7677,14 +7680,14 @@
           "removeBatchMixed_other": "<target>{{count}} Arbeitsbereiche</target> aus Orca entfernen. Git-Worktrees werden auch aus git und vom Datenträger entfernt; bei Ordner-Arbeitsbereichen wird nur der Orca-Eintrag entfernt.",
           "removeBatchGit_one": "Löscht {{count}} Worktree und seinen Branch (der Branch bleibt erhalten, wenn er nicht gemergt ist).",
           "removeBatchGit_other": "Löscht {{count}} Worktrees und ihre Branches (nicht gemergte Branches bleiben erhalten).",
-          "removeWithChildrenFolder_one": "<target/> und <descendants>{{count}} untergeordneten Arbeitsbereich</descendants> aus Orca entfernen. Projektordner auf dem Datenträger werden nicht gelöscht.",
-          "removeWithChildrenFolder_other": "<target/> und <descendants>{{count}} untergeordnete Arbeitsbereiche</descendants> aus Orca entfernen. Projektordner auf dem Datenträger werden nicht gelöscht.",
-          "removeWithChildrenMixed_one": "<target/> und <descendants>{{count}} untergeordneten Arbeitsbereich</descendants> aus Orca entfernen. Git-Worktrees werden auch aus git und vom Datenträger entfernt; bei Ordner-Arbeitsbereichen wird nur der Orca-Eintrag entfernt.",
-          "removeWithChildrenMixed_other": "<target/> und <descendants>{{count}} untergeordnete Arbeitsbereiche</descendants> aus Orca entfernen. Git-Worktrees werden auch aus git und vom Datenträger entfernt; bei Ordner-Arbeitsbereichen wird nur der Orca-Eintrag entfernt.",
-          "removeWithChildrenGit_one": "<target/> und <descendants>{{count}} untergeordneten Arbeitsbereich</descendants> aus git entfernen und ihre Arbeitsbereichsordner löschen.",
-          "removeWithChildrenGit_other": "<target/> und <descendants>{{count}} untergeordnete Arbeitsbereiche</descendants> aus git entfernen und ihre Arbeitsbereichsordner löschen.",
+          "removeWithChildrenFolder_one": "Entfernt diesen Workspace und {{count}} Unter-Workspace aus Orca. Ordner auf der Festplatte bleiben erhalten.",
+          "removeWithChildrenFolder_other": "Entfernt diesen Workspace und {{count}} Unter-Workspaces aus Orca. Ordner auf der Festplatte bleiben erhalten.",
+          "removeWithChildrenMixed_one": "Entfernt diesen Arbeitsbereich und {{count}} untergeordneten Arbeitsbereich aus Orca. Git-Worktrees und zusammengeführte Branches werden von der Festplatte gelöscht; Ordner-Arbeitsbereiche bleiben auf der Festplatte.",
+          "removeWithChildrenMixed_other": "Entfernt diesen Arbeitsbereich und {{count}} untergeordnete Arbeitsbereiche aus Orca. Git-Worktrees und zusammengeführte Branches werden von der Festplatte gelöscht; Ordner-Arbeitsbereiche bleiben auf der Festplatte.",
+          "removeWithChildrenGit_one": "Löscht diesen Arbeitsbereich und {{count}} untergeordneten Arbeitsbereich von der Festplatte. Zusammengeführte Branches werden ebenfalls gelöscht.",
+          "removeWithChildrenGit_other": "Löscht diesen Arbeitsbereich und {{count}} untergeordnete Arbeitsbereiche von der Festplatte. Zusammengeführte Branches werden ebenfalls gelöscht.",
           "removeSingleFolderFromOrca": "Entfernt ihn aus Orca. Der Ordner auf der Festplatte bleibt erhalten.",
-          "deleteSingleWorktreeAndBranch": "Löscht den Worktree und lokale Änderungen. Der zugehörige Branch wird gelöscht, wenn er gemergt wurde."
+          "deleteSingleWorktreeAndBranch": "Löscht diesen Arbeitsbereich von der Festplatte. Zusammengeführte Branches werden ebenfalls gelöscht."
         },
         "DeleteWorktreeDirtyChangeHint": {
           "showLoadedPaths": "Geladene Pfade anzeigen",
@@ -11567,7 +11570,7 @@
             "e8d2710689": "Muse-Nutzung",
             "aff6e6afdf": "IDE-Schriftart",
             "ba1f9d39a6": "Antigravity-Nutzung",
-            "antigravityUsageDescription": "Antigravity-Nutzung in der Statusleiste anzeigen (standardmäßig aus, optional).",
+            "antigravityUsageDescription": "Nutzung des Antigravity-Abonnements in der Statusleiste anzeigen.",
             "antigravityKeyword": "antigravity",
             "51b0ccd6a2": "google"
           }
@@ -13158,9 +13161,7 @@
                   "793a06e899": "Erneut prüfen",
                   "1a9475dace": "Mehr erfahren",
                   "19fb419c12": "Die Gitea-Zugangsdaten sind konfiguriert, die Authentifizierung ist jedoch fehlgeschlagen. Token, API-Basis-URL und Repository-Berechtigungen prüfen und Orca anschließend neu starten, falls Umgebungsvariablen geändert wurden.",
-                  "60708f23da": "nur, wenn Orca die API-URL nicht aus dem Remote ableiten kann.",
                   "709057ad91": "ORCA_GITEA_API_BASE_URL",
-                  "6da9dfa5de": "für private Repositorys und",
                   "6d5c2a3005": "ORCA_GITEA_TOKEN",
                   "fcbe0469fd": "Öffentliche Repositorys werden anhand ihres Git-Remotes erkannt. Zu setzen sind",
                   "0613928cb3": "Der Gitea-Status ist in dieser Laufzeitumgebung noch nicht verfügbar.",
@@ -13604,6 +13605,9 @@
         },
         "RemoteServerUpdateDialog": {
           "versionUnavailable": "Version nicht verfügbar",
+          "offlineHelp": "Orca konnte diesen Server nicht erreichen.",
+          "showDetails": "Details anzeigen",
+          "hideDetails": "Details ausblenden",
           "restartingHelp": "Es wird darauf gewartet, dass sich der Ersatzserver mit der neuen Version erneut verbindet.",
           "retry": "Erneut versuchen",
           "update": "Server aktualisieren",
@@ -13986,7 +13990,6 @@
           "loadingBuilds": "Versionen werden geladen…",
           "noBuilds": "Keine Versionen gefunden",
           "refresh": "Versionsliste aktualisieren",
-          "willSwitch": "{{value0}} → {{value1}}",
           "webUnavailable": "Ein Versionswechsel ist nur in der Desktop-App möglich.",
           "downloadInstaller": "Installationsprogramm herunterladen",
           "manualInstallHint": "Windows-Versionen aus dem Kanal „{{value0}}“ sind nicht signiert. Der integrierte Updater kann sie nicht über eine signierte Version installieren. Führe das heruntergeladene Installationsprogramm einmal aus. Windows warnt dabei vor einem unbekannten Herausgeber. Danach kannst du hier die Version wechseln, auch zurück zum Kanal „{{stable}}“.",
@@ -15235,9 +15238,7 @@
           "devUnverified": "Dev · nicht verifiziert"
         },
         "PluginsAlphaNotice": {
-          "label": "Alpha:",
-          "body": "Die Plugin-Schnittstelle kann sich ändern. Rechne mit Feinheiten.",
-          "dismiss": "Alpha-Hinweis schließen"
+          "body": "Die Plugin-Schnittstelle kann sich ändern. Rechne mit Feinheiten."
         },
         "PluginStatus": {
           "needsReview": "Muss geprüft werden",
@@ -17231,7 +17232,8 @@
             "browse": "Projekte durchsuchen",
             "listLabel": "Projekte",
             "noProjects": "Noch keine Projekte vorhanden.",
-            "projectDetail": "Projekt"
+            "projectDetail": "Projekt",
+            "manageProjects": "Projekte verwalten"
           },
           "RunTargetCombobox": {
             "listLabel": "Ausführungsziele",
@@ -21649,8 +21651,6 @@
         "orcaStopUpdate": "Orca auf {{machine}} wurde während dieser Antwort für ein Update neu gestartet.",
         "orcaStopQuit": "Orca auf {{machine}} wurde während dieser Antwort geschlossen.",
         "orcaStopCrash": "Orca auf {{machine}} wurde während dieser Antwort unerwartet beendet.",
-        "orcaStopReboot": "{{machine}} wurde während dieser Antwort neu gestartet.",
-        "orcaStopRebootUnnamed": "Der entfernte Server wurde während dieser Antwort neu gestartet.",
         "orcaStopRemote": "Orca auf {{machine}} wurde während dieser Antwort gestoppt.",
         "orcaStopCanContinue": "Die Unterhaltung kann fortgesetzt werden.",
         "orcaStopUnnamedServer": "dem entfernten Server",
@@ -21675,7 +21675,9 @@
         "forkedFrom": "Abgezweigt von",
         "forkedFromUnknown": "Abgezweigt von einem anderen Chat",
         "antigravityOutdated": "Ihre Antigravity CLI ist älter als 1.5.15. Ein Hintergrund-Subagent kann beendet werden, wenn dieser Chat inaktiv wird, und ein beendeter Hintergrundbefehl wird möglicherweise erst nach Ihrer nächsten Nachricht angezeigt. Führen Sie \"agy update\" aus und starten Sie dann einen neuen Chat.",
-        "antigravityUpdated": "Antigravity CLI wurde aktualisiert. Starten Sie einen neuen Chat, um die neue Version zu verwenden."
+        "antigravityUpdated": "Antigravity CLI wurde aktualisiert. Starten Sie einen neuen Chat, um die neue Version zu verwenden.",
+        "orcaStopReboot": "{{machine}} wurde während dieser Antwort neu gestartet.",
+        "orcaStopRebootUnnamed": "Der entfernte Server wurde während dieser Antwort neu gestartet."
       },
       "composer": {
         "send": "Senden",
@@ -21814,7 +21816,6 @@
         "moreControls": "Weitere Chat-Steuerelemente",
         "exitPlanMode": "Planungsmodus verlassen",
         "permissionAppliesNextMessage": "{{saved}} gilt für deine nächste Nachricht; derzeit wird {{active}} verwendet",
-        "modelAndEffortValue": "{{model}} · {{effort}}",
         "modelAndEffort": "Modell und Denkaufwand",
         "modelsLoading": "Modelle werden geladen…",
         "signInForModels": "Anmelden, um die verfügbaren Modelle zu sehen.",
@@ -22650,7 +22651,7 @@
         "copyIdentity": "{{value0}} kopieren",
         "detachedCommit": "Commit {{head}} (kein Branch)",
         "mainCheckout": "Haupt-Checkout",
-        "turnWorking": "Der Agent dieses Chats arbeitet. Wechsle den Branch, wenn sein Zug beendet ist.",
+        "turnWorking": "Warte, bis dieser Durchgang fertig ist.",
         "worktree": "Worktree",
         "handOffEnvironment": "Auf einem anderen Host fortsetzen"
       },
@@ -22992,6 +22993,7 @@
         "opensAntigravitySettings": "Öffnet Einstellungen → Konten → Antigravity",
         "signIn": "Anmelden",
         "signsInClaudeAccount": "Meldet dieses Claude-Konto an",
+        "signsInCodexAccount": "Meldet dieses Codex-Konto an",
         "runsCommand": "Führt {{command}} in einem Terminal aus",
         "thenSlashCommand": "Anmelden und dann {{slashCommand}} eingeben.",
         "signsInAgy": "Meldet agy im Browser mit Google an"
@@ -23092,7 +23094,6 @@
         "task": "Aufgabe",
         "workerCount_one": "{{count}} Worker",
         "workerCount_other": "{{count}} Worker",
-        "finished": "Abgeschlossen",
         "failedCount": "{{count}} fehlgeschlagen",
         "needsYouCount": "{{count}} mit Rückfrage",
         "newQuestions_one": "{{count}} neue Worker-Frage wartet auf dich",
@@ -23120,18 +23121,19 @@
         "workersKeepRunning": "Worker laufen weiter",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}, {{commands}}",
-        "dismissName": "{{name}} schließen",
-        "dismissed_one": "1 Worker geschlossen",
-        "dismissed_other": "{{count}} Worker geschlossen",
-        "undo": "Rückgängig",
-        "elsewhereSpoken_one": "{{count}} Worker läuft in anderen Chats",
-        "elsewhereSpoken_other": "{{count}} Worker laufen in anderen Chats",
         "elsewhereRow_one": "{{chat}}, {{count}} Worker läuft, öffnet den Chat",
         "elsewhereRowStatic_one": "{{chat}}, {{count}} Worker läuft",
         "elsewhereRow_other": "{{chat}}, {{count}} Worker laufen, öffnet den Chat",
         "elsewhereRowStatic_other": "{{chat}}, {{count}} Worker laufen",
+        "elsewhereSpoken_one": "{{count}} Worker läuft in anderen Chats",
+        "elsewhereSpoken_other": "{{count}} Worker laufen in anderen Chats",
         "otherChats": "Andere Chats",
-        "untitledChat": "Unbenannter Chat"
+        "untitledChat": "Unbenannter Chat",
+        "finished": "Abgeschlossen",
+        "dismissName": "{{name}} schließen",
+        "dismissed_one": "1 Worker geschlossen",
+        "dismissed_other": "{{count}} Worker geschlossen",
+        "undo": "Rückgängig"
       },
       "webhookSetup": {
         "heading": "Webhook einrichten",
@@ -23216,6 +23218,21 @@
         "statusCanContinueNow": "{{agent}} kann jetzt fortfahren.",
         "titleCanContinueNow": "{{agent}} kann jetzt fortfahren",
         "turnOnAutoContinue": "Beim Zurücksetzen automatisch fortsetzen",
+        "titleLimitHit": "{{agent}} hat das Limit erreicht",
+        "titleIsBack": "{{agent}} ist wieder verfügbar",
+        "backAt": "Wieder da um {{time}}",
+        "backOn": "Wieder da: {{time}}",
+        "autoAt": "Auto um {{time}}",
+        "autoOn": "Auto: {{time}}",
+        "handOffPreparing": "Übergabe wird vorbereitet …",
+        "dontAutoContinue": "Nicht automatisch fortsetzen",
+        "accountOutOfQuotaAuto": "Kontingent für {{account}} bis {{time}} aufgebraucht · Automatische Fortsetzung: {{autoTime}}",
+        "unnamedAccountOutOfQuotaAuto": "Kontingent für dieses Konto bis {{time}} aufgebraucht · Automatische Fortsetzung: {{autoTime}}",
+        "statusUnknownAuto": "Zeitpunkt der Zurücksetzung unbekannt. Automatische Fortsetzung dieses Chats durch Orca: {{time}}.",
+        "statusHasUsageAutoScheduled": "Für {{agent}} ist wieder Kontingent verfügbar. Die automatische Fortsetzung ist geplant. Öffne zum Abbrechen „Weitere Aktionen“.",
+        "statusCanContinueNowAutoScheduled": "{{agent}} kann jetzt fortfahren. Die automatische Fortsetzung ist geplant. Öffne zum Abbrechen „Weitere Aktionen“.",
+        "statusAccountOutOfQuotaAuto": "Das Kontingent für {{account}} ist bis {{time}} aufgebraucht. Automatische Fortsetzung dieses Chats durch Orca: {{autoTime}}.",
+        "statusUnnamedAccountOutOfQuotaAuto": "Das Kontingent für dieses Konto ist bis {{time}} aufgebraucht. Automatische Fortsetzung dieses Chats durch Orca: {{autoTime}}.",
         "continueAtToggle": "Um {{time}} fortsetzen",
         "autoContinueOff": "Automatisches Fortsetzen aus"
       },
@@ -23665,7 +23682,9 @@
           "checkingDetails": "Wird geprüft…",
           "unavailableDetails": "Details nicht verfügbar",
           "none": "Keine nicht committeten Änderungen",
-          "noUnsaved": "Keine ungespeicherten Dateien"
+          "noUnsaved": "Keine ungespeicherten Dateien",
+          "noneLower": "keine uncommitteten Änderungen",
+          "checkingShort": "Prüfen…"
         },
         "unsavedEdits": {
           "discarded_one": "Nicht gespeicherte Änderungen in {{count}} Datei werden verworfen:",
@@ -23680,19 +23699,22 @@
           "line_one": "Nicht gespeicherte Änderungen in {{count}} Datei werden verworfen: {{files}}",
           "line_other": "Nicht gespeicherte Änderungen in {{count}} Dateien werden verworfen: {{files}}"
         },
-        "ignoredFilesUnchecked": "Ignorierte Dateien konnten nicht vollständig geprüft werden",
-        "ignoredFiles": {
-          "none": "Keine ignorierten lokalen Dateien",
-          "unavailable": "Ignorierte Dateien nicht geprüft",
-          "checking": "Ignorierte Dateien werden geprüft…",
-          "lost_one": "{{count}} ignorierte Datei geht verloren",
-          "lost_other": "{{count}} ignorierte Dateien gehen verloren",
-          "lostIncomplete": "{{count}}+ ignorierte Dateien gehen verloren",
-          "showPaths": "Ignorierte Pfade anzeigen",
-          "morePaths_one": "und {{count}} weiterer ignorierter Pfad",
-          "morePaths_other": "und {{count}} weitere ignorierte Pfade",
-          "listLabel": "Ignorierte lokale Dateien, die verloren gehen",
-          "incompleteNotice": "Die Prüfung wurde vorzeitig beendet; möglicherweise werden noch weitere ignorierte Dateien in diesem Worktree gelöscht."
+        "localOnlyFiles": {
+          "countPlus": "{{count}}+ rein lokale Dateien",
+          "count_one": "{{count}} rein lokale Datei",
+          "count_other": "{{count}} rein lokale Dateien",
+          "unavailable": "Rein lokale Dateien nicht geprüft",
+          "unchecked": "Rein lokale Dateien konnten nicht vollständig geprüft werden",
+          "checking": "Rein lokale Dateien werden geprüft…",
+          "sectionTitle": "Rein lokale Dateien",
+          "shortPlus": "{{count}}+ lokal",
+          "short": "{{count}} lokal",
+          "none": "Keine rein lokalen Dateien",
+          "showPaths": "Rein lokale Pfade anzeigen",
+          "morePaths_one": "und {{count}} weiterer rein lokaler Pfad",
+          "morePaths_other": "und {{count}} weitere rein lokale Pfade",
+          "incompleteNotice": "Prüfung frühzeitig beendet; weitere rein lokale Dateien in diesem Worktree könnten gelöscht werden.",
+          "listLabel": "Rein lokale Dateien, die gelöscht werden"
         }
       },
       "atRiskLocalFiles": {
@@ -24413,15 +24435,6 @@
       "git": {
         "branchPrefixHostGitUsername": "Git-Benutzername auf {{host}}"
       },
-      "usageColor": {
-        "title": "Farbe von Nutzungsbalken und %",
-        "description": "Balken und Prozentwert jedes Fensters werden bei diesen Grenzen, gemessen am genutzten Anteil, gelb und rot. Die Tempo-Abweichung ist davon getrennt: über dem Tempo immer rot, darunter grün.",
-        "keywordPace": "Tempo",
-        "watchAt": "Gelb ab",
-        "watchAtHint": "Genutzte Prozent. Muss unter Rot liegen.",
-        "criticalAt": "Rot ab",
-        "criticalAtHint": "Genutzte Prozent. Muss über Gelb ({{value}} %) liegen."
-      },
       "TerminalRendering": {
         "boldBrightTitle": "Fetter Text in hellen Farben",
         "boldBrightDescription": "Fetten Text in der hellen Variante der acht ANSI-Grundfarben darstellen. Deaktiviere dies, um die normalen Farben beizubehalten."
@@ -24430,6 +24443,15 @@
         "serverDescription": "Terminal-Designs, die {{host}} für Smartphones und Headless-Terminals verwendet.",
         "serverLoadFailed": "Terminal-Designs konnten nicht von {{host}} geladen werden.",
         "retry": "Erneut versuchen"
+      },
+      "usageColor": {
+        "title": "Farbe von Nutzungsbalken und %",
+        "description": "Balken und Prozentwert jedes Fensters werden bei diesen Grenzen, gemessen am genutzten Anteil, gelb und rot. Die Tempo-Abweichung ist davon getrennt: über dem Tempo immer rot, darunter grün.",
+        "keywordPace": "Tempo",
+        "watchAt": "Gelb ab",
+        "watchAtHint": "Genutzte Prozent. Muss unter Rot liegen.",
+        "criticalAt": "Rot ab",
+        "criticalAtHint": "Genutzte Prozent. Muss über Gelb ({{value}} %) liegen."
       }
     },
     "agentChildRow": {
@@ -25429,7 +25451,7 @@
       "conflict": "Schließe den Vorgang {{operation}} ab oder brich ihn ab, bevor du den Branch wechselst.",
       "dirty_one": "Committe oder verwirf {{count}} geänderte Datei, bevor du den Branch wechselst.",
       "dirty_other": "Committe oder verwirf {{count}} geänderte Dateien, bevor du den Branch wechselst.",
-      "agentWorking": "Ein Agent arbeitet in diesem Arbeitsbereich. Wechsle den Branch, wenn er fertig ist, oder schließe seinen Tab, falls er angehalten hat.",
+      "agentWorking": "Warte, bis der Agent fertig ist.",
       "listFailed": "Orca konnte die lokalen Branches nicht auflisten. Öffne die Auswahl erneut.",
       "discoveryFailed": "Orca konnte keine Remote-Branches finden. Du kannst trotzdem zu lokalen Branches wechseln oder einen Branch erstellen.",
       "switchFailed": "Orca konnte den Branch nicht wechseln. Versuche es erneut.",
@@ -25555,8 +25577,10 @@
       "checking": "Wird geprüft…",
       "error": "Der Status konnte nicht überprüft werden. Erneuter Versuch…",
       "unavailable": "Die Suche ist auf diesem Computer derzeit nicht verfügbar.",
-      "unreadable": "{{failed}} Sitzungen konnten nicht gelesen werden. Ein erneuter Versuch wird unternommen.",
-      "roots": "{{roots}} Sitzungsordner konnten nicht überprüft werden.",
+      "unreadable_one": "{{count}} Sitzung konnte nicht gelesen werden. Ein erneuter Versuch wird unternommen.",
+      "unreadable_other": "{{count}} Sitzungen konnten nicht gelesen werden. Ein erneuter Versuch wird unternommen.",
+      "roots_one": "{{count}} Sitzungsordner konnte nicht überprüft werden.",
+      "roots_other": "{{count}} Sitzungsordner konnten nicht überprüft werden.",
       "searchable": "{{sessions}} Sitzungen · {{messages}} Nachrichten durchsuchbar",
       "searchableSessions": "{{sessions}} Sitzungen durchsuchbar",
       "catchingUp": "{{indexed}} von {{total}} Sitzungen · {{messages}} Nachrichten durchsuchbar",
@@ -25602,14 +25626,6 @@
   "aiVault": {
     "antigravityReferenceDescription": "Setzt die Unterhaltung in einer neuen Antigravity-CLI-Unterhaltung mit diesem Protokoll als Referenz fort.",
     "searchHitSourceHost": "Auf {{value0}} gefunden",
-    "recordedOnOtherMachineCopy": "Auf einem anderen Computer aufgezeichnet · dort öffnen",
-    "ownerRefusal": {
-      "heldByChat": "Ein Orca-Chat auf {{host}} hält diese {{agent}}-Unterhaltung, daher kann sie nicht zusätzlich in einem Terminal geöffnet werden. Öffne diesen Chat auf {{host}}, um fortzufahren.",
-      "runningElsewhere": "Diese {{agent}}-Unterhaltung läuft in einem anderen Chat oder Terminal auf {{host}}. Beende sie dort und setze sie dann fort."
-    },
-    "recordedOnHost": "Auf {{value0}} aufgezeichnet",
-    "recordedOnOfflineHost": "Auf {{value0}} aufgezeichnet, das offline ist. Verbinde es erneut, um dort fortzusetzen.",
-    "recordedOnUnknownHost": "Auf einem anderen Computer aufgezeichnet. Öffne den Ordner dort als Workspace, um sie dort fortzusetzen.",
     "antigravityIdeToCli": "IDE → CLI",
     "antigravity2ToCli": "2.0 → CLI",
     "antigravityChatToCli": "Chat → CLI",
@@ -25648,7 +25664,15 @@
       "scannerMissing": "Der Sitzungs-Scanner fehlt in dieser Orca-Installation. Eine Neuinstallation von Orca stellt ihn wieder her.",
       "scannerStopped": "Der Sitzungs-Scanner wurde unerwartet beendet. Zum Wiederholen aktualisieren."
     },
-    "sessionAccount": "Konto"
+    "sessionAccount": "Konto",
+    "recordedOnOtherMachineCopy": "Auf einem anderen Computer aufgezeichnet · dort öffnen",
+    "ownerRefusal": {
+      "heldByChat": "Ein Orca-Chat auf {{host}} hält diese {{agent}}-Unterhaltung, daher kann sie nicht zusätzlich in einem Terminal geöffnet werden. Öffne diesen Chat auf {{host}}, um fortzufahren.",
+      "runningElsewhere": "Diese {{agent}}-Unterhaltung läuft in einem anderen Chat oder Terminal auf {{host}}. Beende sie dort und setze sie dann fort."
+    },
+    "recordedOnHost": "Auf {{value0}} aufgezeichnet",
+    "recordedOnOfflineHost": "Auf {{value0}} aufgezeichnet, das offline ist. Verbinde es erneut, um dort fortzusetzen.",
+    "recordedOnUnknownHost": "Auf einem anderen Computer aufgezeichnet. Öffne den Ordner dort als Workspace, um sie dort fortzusetzen."
   },
   "common": {
     "new": "Neu",
@@ -25951,7 +25975,6 @@
       "signedInUnread": "agy ist angemeldet",
       "unreadDetail": "Zeige das Konto an, um zu sehen, welches es ist. macOS fragt eventuell nach Zugriff auf den Schlüsselbund.",
       "showAccount": "Konto anzeigen",
-      "renameFailed": "Antigravity-Konto konnte nicht aktualisiert werden.",
       "agyCli": "agy-CLI",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} verfügbar",
       "agyNotInstalled": "Auf diesem Host nicht installiert.",
@@ -25979,17 +26002,13 @@
         "freshRestarts_one": "{{count}} beginnt ein neues Gespräch, weil Orca nicht weiß, in welchem sie war.",
         "freshRestarts_other": "{{count}} beginnen neue Gespräche, weil Orca nicht weiß, in welchen sie waren."
       },
-      "usageMeter": {
-        "title": "Antigravity-Nutzung anzeigen",
-        "description": "Von Antigravity nicht offiziell unterstützt. Aktivierung nach eigenem Ermessen."
-      }
+      "renameFailed": "Antigravity-Konto konnte nicht aktualisiert werden."
     },
     "claude": {
       "added": "Konto hinzugefügt. Das Konto auswählen, um es beim nächsten Start von Claude zu verwenden.",
       "nextLaunch": "{{value0}} → {{value1}}. Beim nächsten Start verwendet Claude dieses Konto. Laufende Sitzungen behalten ihr Konto.",
       "profileSwitching": "Der Wechsel gilt für den nächsten Start von Claude in einem beliebigen Tab.",
       "unnamedAccount": "Claude-Konto",
-      "systemDefaultIsSavedDismiss": "Ausblenden",
       "signInRequired": "Erneute Anmeldung erforderlich, um dieses Konto zu verwenden",
       "signInAgain": "Erneut anmelden",
       "usageSignInLabel": "Erneut anmelden",
@@ -26056,7 +26075,8 @@
       },
       "organizationSuffix": "Organisation ···{{suffix}}",
       "personalOrganization": "Persönlich",
-      "ownLoginIsSaved": "Der Claude-Login dieses Computers ist als {{value0}} angemeldet, was auch ein gespeichertes Konto ist. Eine frühere Orca-Version hat diesen Login eventuell dorthin kopiert. Wenn es nicht dein eigener Login ist, wähle die Zeile oben aus und führe claude /login aus."
+      "ownLoginIsSaved": "Der Claude-Login dieses Computers ist als {{value0}} angemeldet, was auch ein gespeichertes Konto ist. Eine frühere Orca-Version hat diesen Login eventuell dorthin kopiert. Wenn es nicht dein eigener Login ist, wähle die Zeile oben aus und führe claude /login aus.",
+      "systemDefaultIsSavedDismiss": "Ausblenden"
     },
     "codex": {
       "usageSignInLabel": "Abgemeldet",
@@ -26163,8 +26183,6 @@
     },
     "delete": {
       "detachingChildren": "Untergeordnete Arbeitsbereiche werden gelöst…",
-      "childrenPreservedDescription": "Direkt untergeordnete Arbeitsbereiche werden zu Arbeitsbereichen der obersten Ebene. Ihre Dateien, Terminals und tiefer verschachtelten Arbeitsbereiche bleiben erhalten.",
-      "detachChildren": "Untergeordnete Arbeitsbereiche lösen und behalten",
       "nestedChildrenCannotBeKept": "Ordner untergeordneter Arbeitsbereiche innerhalb dieses Arbeitsbereichs müssen nach außen verschoben werden, bevor sie behalten werden können.",
       "childrenChanged": "Untergeordnete Arbeitsbereiche haben sich geändert. Prüfe die Liste der Arbeitsbereiche und versuche es erneut.",
       "childrenChangedClearPreserve": "Untergeordnete Arbeitsbereiche haben sich geändert. Entferne diese Option, um das Löschen zu prüfen.",
@@ -26177,9 +26195,14 @@
         "unsavedFiles_other": "{{count}} nicht gespeicherte Dateien",
         "both": "{{changes}} und {{files}} gehen verloren",
         "one": "Folgendes geht verloren: {{what}}",
-        "all": "{{changes}}, {{files}} und ignorierte Dateien gehen verloren",
-        "withIgnored": "{{what}} und ignorierte Dateien gehen verloren",
-        "ignoredOnly": "Ignorierte Dateien gehen verloren"
+        "allLocalOnly": "{{changes}}, {{files}} und rein lokale Dateien gehen verloren",
+        "withLocalOnly": "{{what}} und rein lokale Dateien gehen verloren",
+        "localOnlyOnly": "Rein lokale Dateien werden gelöscht",
+        "uncommittedShort": "{{count}} nicht committet",
+        "uncountedShort": "Nicht committet",
+        "unsavedShort": "{{count}} ungespeichert",
+        "uncommittedPlusShort_one": "{{count}}+ nicht committet",
+        "uncommittedPlusShort_other": "{{count}}+ nicht committet"
       },
       "unsavedSuffix": "(nicht gespeichert)",
       "onHost": "Auf {{host}}",
@@ -26188,17 +26211,35 @@
       "forceDelete": "Löschen erzwingen",
       "alwaysForceDelete": "Löschen immer erzwingen",
       "batchTitle": "{{count}} Arbeitsbereiche löschen?",
-      "withChildrenTitle_one": "{{name}} und {{count}} untergeordneten Arbeitsbereich löschen?",
-      "withChildrenTitle_other": "{{name}} und {{count}} untergeordnete Arbeitsbereiche löschen?",
       "allVerb": "Alle löschen",
       "singleTitle": "{{name}} löschen?",
-      "forceExplanation": "Git konnte ihn wegen vorhandener Änderungen nicht löschen. Erzwungenes Löschen entfernt diese Änderungen trotzdem.",
+      "forceExplanation": "Git konnte nicht löschen, da noch nicht committete Änderungen vorliegen.",
       "errorDetails": "Details",
       "changesIncomplete": "Einige Änderungen konnten nicht vollständig geprüft werden.",
-      "parentWorkspace": "Übergeordneter Arbeitsbereich",
       "workspacesToReview": "Zu prüfende Arbeitsbereiche",
-      "workspaceDetails": "Details zum ausgewählten Arbeitsbereich",
-      "workspaceKept": "Wird behalten"
+      "showDetails": "Details anzeigen",
+      "workspaceCount_one": "{{count}} Workspace",
+      "workspaceCount_other": "{{count}} Workspaces",
+      "keptShort": "Behalten",
+      "childrenPreservedShort": "Wird zu einem obersten Workspace.",
+      "keepChildren": "Unter-Workspaces behalten",
+      "forceReason": {
+        "runningAgentSession": "Konnte nicht gelöscht werden, da noch eine Agent-Sitzung läuft.",
+        "unstoppedPty": "Konnte nicht gelöscht werden, da noch ein Terminalprozess läuft.",
+        "submodules": "Enthält Submodule. Erzwungenes Löschen entfernt dauerhaft deren nicht gepushte Commits, lokale Branches und Stashes.",
+        "orphanDirectory": "Workspace-Ordner verbleibt ohne Git-Registrierung auf der Festplatte.",
+        "missingRegistration": "Worktree ist nicht mehr bei Git registriert."
+      },
+      "uncountedDirtyDetail": "Nicht committete Änderungen (Dateiliste nicht verfügbar)",
+      "grandchildPreservedShort": "Bleibt unter seinem übergeordneten Workspace verschachtelt.",
+      "notCheckedShort": "Nicht geprüft",
+      "notCheckedCount_one": "{{count}} nicht geprüft",
+      "notCheckedCount_other": "{{count}} nicht geprüft",
+      "lockedWithReason": "Von Git gesperrt ({{reason}}). Führen Sie git worktree unlock <worktree-path> aus und versuchen Sie es erneut.",
+      "lockedNoReason": "Von Git gesperrt. Führen Sie git worktree unlock <worktree-path> aus und versuchen Sie es erneut.",
+      "reason": {
+        "submodulesNoForce": "Dieser Arbeitsbereich enthält Submodule."
+      }
     }
   },
   "projectBoard": {
@@ -26939,13 +26980,15 @@
     "killFailed": "Das Terminal konnte nicht beendet werden. Die zuletzt beobachteten Sitzungen bleiben erhalten.",
     "owner": {
       "orca": "Orca",
+      "browser": "Browser",
       "agents": "Agenten",
       "otherTerminals": "Andere Terminals",
-      "privateBytes": "Von Orca, Agenten und Terminals belegt"
+      "privateBytes": "Von Orca, dem Browser, Agenten und Terminals belegt"
     },
     "chatRow": {
       "tooltip": "{{agent}}-Chat einschließlich der darunter laufenden Prozesse"
     },
+    "browserProcesses": "Browser-Tabs",
     "sharedAgentProcesses": "Gemeinsame Agentenprozesse",
     "heavyQueueChip": {
       "summary": "{{running}} von {{slots}} Plätzen belegt, {{waiting}} wartend",
@@ -27791,8 +27834,6 @@
       "subject": "bei {{subject}}",
       "contains": "mit „{{text}}“",
       "from": "von {{people}}",
-      "except": "außer von {{people}}",
-      "project": "im Projekt {{projects}}",
       "you": "dir",
       "onOwnerMessage": "bei deinen Nachrichten",
       "slackThread": "in einem Thread in {{channel}}",
@@ -27808,8 +27849,6 @@
         "githubRepo_other": "{{count}} Repositorys",
         "linearTeam_one": "einem Linear-Team",
         "linearTeam_other": "{{count}} Linear-Teams",
-        "linearProject_one": "einem Linear-Projekt",
-        "linearProject_other": "{{count}} Linear-Projekten",
         "githubSubject": "einem Issue oder Pull Request",
         "linearSubject": "einem Linear-Issue",
         "people_one": "{{count}} Person",
@@ -27817,12 +27856,16 @@
         "slackChannel": "{{count}} Slack-Kanälen",
         "githubRepo": "{{count}} Repositorys",
         "linearTeam": "{{count}} Linear-Teams",
-        "people": "{{count}} Personen"
+        "people": "{{count}} Personen",
+        "linearProject_one": "einem Linear-Projekt",
+        "linearProject_other": "{{count}} Linear-Projekten"
       },
       "newDraft": "Richte eine Automatisierung ein, die ausgeführt wird, wenn ",
       "addDraft": "Ändere die Automatisierung „{{name}}“ so, dass sie auch ausgeführt wird, wenn ",
       "editDraft": "Ändere die Automatisierung „{{name}}“: ",
-      "nextRun": "Läuft bei Ereignissen"
+      "nextRun": "Läuft bei Ereignissen",
+      "except": "außer von {{people}}",
+      "project": "im Projekt {{projects}}"
     },
     "wontFire": "Wird nicht ausgeführt: benötigt den Connector {{connectors}}",
     "eventsWontFire": "Läuft nur nach Zeitplan: benötigt den Connector {{connectors}}",
@@ -29030,14 +29073,6 @@
         "commentLabel": "{{name}}, {{time}}",
         "replyingTo": "Antwort auf: {{question}}. Zur Frage gehen",
         "linked": "hat {{links}} verknüpft",
-        "setWait": "hat Warten {{name}} gesetzt",
-        "waitWokeOn": "Warten {{name}} wurde geweckt: {{event}}",
-        "waitWoke": "Warten {{name}} wurde geweckt",
-        "waitWokeAtDeadline": "Warten {{name}} wurde zur Frist geweckt",
-        "waitExpired": "Warten {{name}} ist abgelaufen, ohne zu wecken",
-        "waitCancelled": "Warten {{name}} wurde abgebrochen",
-        "openChat": "Chat öffnen",
-        "onPr": "auf PR #{{number}}",
         "made": "· Element hinzugefügt",
         "madeNeedsYou": "· Element mit Status „Braucht dich“ hinzugefügt",
         "moved": "· Verschoben in den Status",
@@ -29055,7 +29090,15 @@
         "snoozedBare": "· Zurückgestellt",
         "unsnoozed": "· Zurückstellung aufgehoben",
         "snoozeEnded": "Zurückstellung vorzeitig beendet",
-        "waitingOn": "Wartet auf"
+        "waitingOn": "Wartet auf",
+        "setWait": "hat Warten {{name}} gesetzt",
+        "waitWokeOn": "Warten {{name}} wurde geweckt: {{event}}",
+        "waitWoke": "Warten {{name}} wurde geweckt",
+        "waitWokeAtDeadline": "Warten {{name}} wurde zur Frist geweckt",
+        "waitExpired": "Warten {{name}} ist abgelaufen, ohne zu wecken",
+        "waitCancelled": "Warten {{name}} wurde abgebrochen",
+        "openChat": "Chat öffnen",
+        "onPr": "auf PR #{{number}}"
       },
       "cancel": {
         "confirmMany": "{{count}} abbrechen",
@@ -30558,6 +30601,7 @@
       },
       "thisComputer": "diesem Computer",
       "pageUnrouted": "{{host}} ist nicht erreichbar, um diese Seite in seinem Browser zu öffnen. Verbinde {{host}} erneut und versuche es dann noch einmal.",
+      "createBotToConnect": "Erstelle einen Bot auf {{host}}, um dies zu verbinden.",
       "botWorkspaceUnavailable": "Der Arbeitsbereich dieses Agenten ist hier gerade nicht verfügbar. Deshalb kann die Seite darin nicht geöffnet werden.",
       "signIn": {
         "waitingFirst": "Melde dich im Orca-Browser für {{host}} mit dem Orca-Konto an, das {{host}} verwenden soll. Prüfe, ob die Seite {{code}} anzeigt.",
@@ -31438,7 +31482,7 @@
       "failed": "Der Chat konnte nicht gelöscht werden",
       "undone": "Dies kann nicht rückgängig gemacht werden.",
       "title": "Diesen Chat löschen?",
-      "descriptionHost": "Er wird dauerhaft von {{host}} gelöscht. Dies kann nicht rückgängig gemacht werden.",
+      "descriptionHost": "Dieser Chat wird von {{host}} entfernt. Das lässt sich nicht rückgängig machen.",
       "action": "Löschen",
       "groupRoom": "Der Chat eines Gruppenraums kann nicht gelöscht werden",
       "workerOwed": "Eine Orchestrierung wartet noch auf diesen Chat",
@@ -31475,25 +31519,5 @@
     "itemNeedsYou": "Braucht dich",
     "accessContextExpires": "Zugriffsanfrage · {{source}} · Läuft ab in {{left}}",
     "toDo": "Offen"
-  },
-  "antigravity": {
-    "usage": {
-      "toast": {
-        "enabledTitle": "Antigravity-Nutzung aktiviert",
-        "enabledDescription": "Jederzeit über das Nutzungsmenü deaktivierbar.",
-        "disabledTitle": "Antigravity-Nutzung deaktiviert",
-        "disabledDescription": "Antigravity funktioniert in Orca weiterhin normal."
-      },
-      "disclaimer": {
-        "title": "Antigravity-Nutzung auf diesem Gerät anzeigen?",
-        "body": "Das Abfragen der Antigravity-Nutzung aus externen Apps wird nicht offiziell unterstützt und ist daher standardmäßig deaktiviert. Wenn Sie dies aktivieren, wird die Auswahl auf diesem Gerät gespeichert und das hier angemeldete agy-Konto abgefragt; Remote-Hosts behalten ihre eigene Einstellung.",
-        "reassure": "Antigravity funktioniert in Orca auch ohne diese Option normal.",
-        "cancel": "Abbrechen",
-        "confirm": "Aktivieren"
-      },
-      "submenuNote": "Nicht offiziell unterstützt. Nach eigenem Ermessen aktiviert.",
-      "turnOff": "Nutzung ausschalten",
-      "turnOnAction": "Aktivieren…"
-    }
   }
 }

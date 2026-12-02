@@ -16,6 +16,7 @@ import type { NativeChatFollowUpBehavior } from '../../../../shared/native-chat/
 import type { NativeChatSteerChordPreview } from '../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 import type { NativeChatComposerImageAttachment } from './attachments/chips/native-chat-image-attachment'
 import type { NativeChatOptionPickerRequest } from './session/options/controls/native-chat-option-picker-request'
+import type { NativeChatHarnessSwitchControl } from './session/options/structured/use-native-chat-harness-switch'
 
 export type NativeChatComposerFieldProps = {
   dock?: React.ReactNode
@@ -85,6 +86,7 @@ export type NativeChatComposerFieldProps = {
   sessionOptionsSnapshot: SessionOptionDescriptor[]
   contextUsage?: NativeChatContextUsageSummary | null
   sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
+  harnessSwitch?: NativeChatHarnessSwitchControl | null
   goalMode?: NativeChatComposerGoalMode
   agent?: string
   /** Present where the chat can run on an account of its own. */

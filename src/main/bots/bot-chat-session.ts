@@ -9,7 +9,7 @@ import {
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import { botOnSetup } from '../../shared/bots/bot-agent-setup'
-import type { StructuredAgentSessionCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
+import type { InProcessCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { nameNewHome, type BotHomeHost } from './bot-home-chat-name'
@@ -270,7 +270,7 @@ export async function startBotSession(
     actsFor?: BotConversationActsFor
     /** Background work that cancels instead of installing the host once it is shutting down. */
     refuseDuringShutdown?: true
-  } & Pick<StructuredAgentSessionCreateOptions, 'beforeFirstMessage' | 'beforeDelivery'> = {}
+  } & InProcessCreateOptions = {}
 ): Promise<string> {
   const sessionId = input.sessionId ?? randomUUID()
   if (input.actsFor) {
@@ -325,6 +325,7 @@ export async function startBotSession(
           }
         }
       : {}),
+    userConversationName: input.userConversationName,
     beforeFirstMessage: input.beforeFirstMessage,
     beforeDelivery: input.beforeDelivery,
     atRest: true,

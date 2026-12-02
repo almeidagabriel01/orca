@@ -39,7 +39,6 @@ import { getReadingPace, paceTickPercent } from './usage-pace-caption'
 import { UsageWindowMetric } from './usage-window-metric'
 import { UsageActivityRing, UsageRowSessionCounts } from './usage-agent-sessions-view'
 import type { UsageAgentSession } from './usage-account-sessions'
-import { AntigravityUsageNoticeRow } from './AntigravityUsageNoticeRow'
 
 type ProviderId = ProviderRateLimits['provider']
 const NO_SESSIONS: readonly UsageAgentSession[] = []
@@ -255,8 +254,6 @@ export function UsageRosterPanel({
   onManageAccounts,
   onUsageDetails,
   actionsAvailable = true,
-  showAntigravityNotice = false,
-  onEnableAntigravityUsage,
   renderRow,
   sessionsForRow
 }: {
@@ -277,9 +274,6 @@ export function UsageRosterPanel({
   onManageAccounts: () => void
   actionsAvailable?: boolean
   onUsageDetails: () => void
-  // Why separate from providers: Antigravity has no reading while off, so it stays out of sorting and chips.
-  showAntigravityNotice?: boolean
-  onEnableAntigravityUsage?: () => void
   // Return null to use the default row instead of a host-supplied detail/account wrapper.
   renderRow?: (p: ProviderRateLimits, row: React.ReactNode, entry: UsageRowChip) => React.ReactNode
   sessionsForRow?: (entry: UsageRowChip) => readonly UsageAgentSession[]
@@ -382,12 +376,6 @@ export function UsageRosterPanel({
           </React.Fragment>
         )
       })}
-      {showAntigravityNotice ? (
-        <AntigravityUsageNoticeRow
-          mode={statusBarUsageMode}
-          onEnable={actionsAvailable ? onEnableAntigravityUsage : undefined}
-        />
-      ) : null}
       <div className="border-t border-border/70" />
       <DropdownMenuItem
         disabled={!actionsAvailable}

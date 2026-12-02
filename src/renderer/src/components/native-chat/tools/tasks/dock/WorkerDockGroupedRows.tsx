@@ -17,6 +17,7 @@ export function WorkerDockGroupedRows({
   items,
   drawn,
   agentRows,
+  agentGroupLabel,
   grouped,
   small,
   measureRow,
@@ -34,6 +35,8 @@ export function WorkerDockGroupedRows({
   drawn: readonly NativeChatToolRunDrawnRow[]
   /** How many rows (first in `items`) are agents; the rest are background commands. */
   agentRows: number
+  /** Accessible name for the top agent group when commands are also listed. */
+  agentGroupLabel: string
   /** Both groups are listed: each is named, and the label sits above the first command row. */
   grouped: boolean
   small: boolean
@@ -116,7 +119,7 @@ export function WorkerDockGroupedRows({
         {...(grouped && agents.length
           ? {
               role: 'group',
-              'aria-label': t('components.native-chat.workerDock.workersRegion', 'Workers')
+              'aria-label': agentGroupLabel
             }
           : {})}
       >

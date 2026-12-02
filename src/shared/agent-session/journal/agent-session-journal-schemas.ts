@@ -14,6 +14,7 @@ import { AgentJournalThreadGoalStateSchema } from './agent-session-journal-threa
 import { AgentSessionFailureFactSchema } from '../failures/agent-session-failure-fact-schema'
 import { knownTags, openDiscriminatedUnion } from './agent-session-journal-open-union'
 import { SubagentEntry } from './agent-session-journal-subagent-schema'
+import { AgentJournalHarnessSwitchSchema } from './agent-session-harness-switch-schema'
 import { AgentJournalApprovalSubjectSchema } from './agent-session-journal-approval-subject-schema'
 import type {
   AgentJournalItemBody,
@@ -259,7 +260,8 @@ const KnownItemBody = z.discriminatedUnion('kind', [
         sourceMissing: z.literal(true).optional()
       })
       .optional(),
-    agentSwitch: AgentSessionAgentSwitchMarkSchema.optional()
+    agentSwitch: AgentSessionAgentSwitchMarkSchema.optional(),
+    harnessSwitch: AgentJournalHarnessSwitchSchema.optional()
   }),
   z.object({
     kind: z.literal('turn'),
@@ -329,9 +331,8 @@ export function isAdmissibleAgentJournalMessageBody(
 }
 
 /** Plain text snapshots validate their unchanged block shape before entering the narrow writer. */
-export function isAdmissibleAgentJournalMessageMetadata(value: unknown): boolean {
-  return MessageMetadata.safeParse(value).success
-}
+export const isAdmissibleAgentJournalMessageMetadata = (value: unknown): boolean =>
+  MessageMetadata.safeParse(value).success
 
 export function isAdmissibleAgentJournalRenderItem(
   value: unknown

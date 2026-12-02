@@ -8,6 +8,7 @@ import type { AgentSessionAccountHome } from '../../../../shared/agent-session/l
 import { chatLaunchAccountChoice } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import type { StructuredAgentSessionRuntimeDeps } from '../../agent-session/installation/structured-agent-session-runtime-contract'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 
 import type { StructuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-registration-types'
 
@@ -130,5 +131,32 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
     const account = chatLaunchAccountChoice(this.store ?? undefined, record)
     return (await prepare?.({ launchEnv, location }, undefined, account)) ?? null
+  }
+
+  /** Resolve account home through this host's agent registration when reading catalogs or switching harnesses. */
+  async resolveStructuredAgentAccountHome(
+    agent: StructuredAgentId,
+    purpose: 'read' | 'catalog' | 'launch' = 'read',
+    scope?: {
+      worktree?: string
+      location?: AgentSessionRecord['location'] | null
+      launchDirectory?: string
+    }
+  ): Promise<AgentSessionAccountHome> {
+    const resolveAccountHome = this.structuredAgentAccountHomeResolver(
+      agent,
+      scope?.worktree ?? '',
+      purpose,
+      scope?.launchDirectory
+    )
+    if (!resolveAccountHome) {
+      throw agentSessionRefusalError('structured_agent_session_unsupported', {
+        reason: 'hostUnsupported'
+      })
+    }
+    // Read and catalog lookups still await the initial host account push (null = no agent prep).
+    await this.accounts.prepareHostAgentLaunch(purpose === 'launch' ? agent : null)
+    const launchEnv = this.structuredAgentLaunchEnv(agent, this.requireStore().getSettings())
+    return resolveAccountHome({ launchEnv, location: scope?.location ?? null })
   }
 }

@@ -177,6 +177,8 @@ export function adoptedTranscriptSourceObserver(input: {
     observe(line: string): boolean {
       return observeRecord(parseJsonObject(line))
     },
+    /** For a reader that parsed the lines itself. */
+    observeRecord,
     identity,
     async validate() {
       await assertAdoptedSourceIdentity(
@@ -324,12 +326,7 @@ async function readAdoptedTranscriptHeadIdentity(input: AdoptedTranscriptFolderI
         }),
         input.filePath,
         0,
-        (line) => {
-          if (observer.observe(line)) {
-            found.abort()
-          }
-          return null
-        },
+        (line) => (observer.observe(line) ? (found.abort(), null) : null),
         false
       )
     } catch (error) {

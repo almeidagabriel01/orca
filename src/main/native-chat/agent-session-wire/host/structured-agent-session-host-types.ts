@@ -356,6 +356,8 @@ export type AgentSessionHandoverContext = StructuredAgentSessionCommandHandoverC
   recordRanOptions?: ReturnType<StructuredAgentSessionRanRecorder>
   turnContext?: StructuredAgentSessionTurnContext | undefined
   sideChatParent?: StructuredAgentSessionSideChatParent
+  /** Clears record.providerHandoff once the new harness accepts a turn carrying its context. */
+  clearProviderHandoff?: () => Promise<void>
 }
 
 export type StructuredAgentSessionConversationLifetime = ReturnType<

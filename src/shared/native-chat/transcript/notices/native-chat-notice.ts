@@ -18,6 +18,7 @@ import {
   isAgentSessionAgentSwitchMark,
   type AgentSessionAgentSwitchMark
 } from '../../../agent-session/conversation-context/agent-session-agent-switch'
+import { AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION } from '../../../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { NativeChatBlock, NativeChatTextBlock } from '../../native-chat-types'
 import {
   readCodexAutoReviewDenialFrame,
@@ -49,6 +50,13 @@ export type NativeChatNoticeLook =
     }
   /** The rule where the chat moved to another agent or account, with what the new one was handed. */
   | { kind: 'agent-switch'; mark: AgentSessionAgentSwitchMark }
+  /** The quiet rule in the transcript marking an in-chat switch from one agent harness to another. */
+  | {
+      kind: 'harness-switched'
+      fromAgent: string
+      toAgent: string
+      toModel?: string
+    }
   /** Laid out in columns, so drawn in monospace. */
   | { kind: 'command-output' }
   /** The host's line in the reader's words, drawn faint. */
@@ -108,6 +116,14 @@ export function nativeChatNoticeLook(block: NativeChatTextBlock): NativeChatNoti
     isAgentSessionAgentSwitchMark(block.agentSwitch)
   ) {
     return { kind: 'agent-switch', mark: block.agentSwitch }
+  }
+  if (presentation === AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION && block.harnessSwitch) {
+    return {
+      kind: 'harness-switched',
+      fromAgent: block.harnessSwitch.fromAgent,
+      toAgent: block.harnessSwitch.toAgent,
+      ...(block.harnessSwitch.toModel ? { toModel: block.harnessSwitch.toModel } : {})
+    }
   }
   if (presentation === 'command-output') {
     return { kind: 'command-output' }

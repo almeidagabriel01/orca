@@ -308,8 +308,7 @@ export function NativeChatMessageList({
     subagentId,
     sessionKey: `${session.agent}:${session.sessionId}`,
     transcriptKey,
-    sessionId: session.sessionId,
-    ready: session.readPhase === 'ready',
+    session,
     isVisible,
     loadEarlier: olderHistory.loadEarlier,
     holdHistory: historyRetention.leaveEnd,
@@ -334,7 +333,7 @@ export function NativeChatMessageList({
   })
   useNativeChatMessageListHandle(ref, {
     readerAtEnd: transcriptScroll.readerAtEnd,
-    beginNavigation: navigation.beginNavigation,
+    navigation,
     scrollToBottom: transcriptScroll.scrollToBottom,
     onSent: newRows.dismiss,
     revealFindMatch: readerInput.revealFindMatch,
@@ -371,7 +370,8 @@ export function NativeChatMessageList({
               scrollerProps={{ onScroll: transcriptScroll.onScroll, ...readerInput.scrollerProps }}
               toolRunScroll={toolRunScroll}
               forwardedGesture={readerInput.forwardedGesture}
-              showJump={transcriptScroll.showJump}
+              // An older window's end isn't the latest, so the jump stays offered there.
+              showJump={transcriptScroll.showJump || session.returnToLive !== undefined}
               onJump={navigation.jumpToLatest}
               label={scope.regionLabel}
               memoryKey={transcriptKey}

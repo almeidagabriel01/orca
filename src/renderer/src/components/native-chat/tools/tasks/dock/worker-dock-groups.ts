@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { WorkerDockRowView } from './WorkerDockRow'
-import { workerDockIsAgentKind } from './worker-dock-labels'
+import { workerDockIsAgentKind, workerDockIsSubagentKind } from './worker-dock-labels'
 import { compareWorkerDockCardRows } from './worker-dock-card-order'
 import type { WorkerDockStopAllScope } from './WorkerDockHeadActions'
 
@@ -59,7 +59,16 @@ export function useWorkerDockGroupedOrder(identities: readonly WorkerDockIdentit
   ) {
     setHeld(items)
   }
-  const workers = items.filter((row) => !isCommand(row)).length
+  let workers = 0
+  let subagents = 0
+  for (const row of items) {
+    const kind = kindOf(row, rows)
+    if (workerDockIsSubagentKind(kind)) {
+      subagents++
+    } else if (workerDockIsAgentKind(kind)) {
+      workers++
+    }
+  }
   return {
     sorted,
     items,
@@ -67,7 +76,7 @@ export function useWorkerDockGroupedOrder(identities: readonly WorkerDockIdentit
     holding: held !== null,
     setHeld,
     isCommand,
-    counts: { workers, commands: items.length - workers }
+    counts: { workers, subagents, commands: items.length - workers - subagents }
   }
 }
 

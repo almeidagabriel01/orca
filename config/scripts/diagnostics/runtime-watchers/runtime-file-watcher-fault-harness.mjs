@@ -93,7 +93,7 @@ async function main() {
     // Match Parcel’s canonical event paths; macOS tmpdir may use /var symlink spelling.
     rootPath = await realpath(createdRootPath)
     const WatcherProcessSupervisor = await loadSupervisor(bundleDir)
-    supervisor = new WatcherProcessSupervisor()
+    supervisor = new WatcherProcessSupervisor({ entryPath: ENTRY_PATH })
 
     let resolveInterruption
     const interrupted = withTimeout(

@@ -61,11 +61,11 @@ describe('switchedAgentSessionRecord', () => {
     })
     expect(savesAndLoads(switched)).toBe(true)
 
-    // Back again: both stretches' conversations stay, and a mode the new agent lacks is dropped.
+    // Back again: both stretches' conversations stay, and a mode the new agent supports is kept.
     const back = switchedAgentSessionRecord(
       {
         ...switched,
-        permissionMode: 'accept-edits',
+        permissionMode: 'full-access',
         providerHandleChain: [
           { ...source.providerHandleChain[0]!, handle: codexProviderHandle('thread-1') }
         ]
@@ -76,9 +76,85 @@ describe('switchedAgentSessionRecord', () => {
       'claude',
       'codex'
     ])
-    expect(back).not.toHaveProperty('permissionMode')
+    expect(back.permissionMode).toBe('full-access')
     expect(savesAndLoads(back)).toBe(true)
   })
+
+  it.each([
+    { chatKind: 'project', workspaceKind: 'git-worktree' as const, workspaceId: 'workspace-1' },
+    { chatKind: 'bot', workspaceKind: 'folder' as const, workspaceId: 'folder:bot-home-1' }
+  ])(
+    'preserves supported permissions across Claude, Codex and Antigravity in $chatKind chats',
+    ({ workspaceKind, workspaceId }) => {
+      const preservedPairs: { from: string; to: string; mode: string }[] = [
+        // Full access: supported by all three in both directions
+        { from: 'claude', to: 'codex', mode: 'full-access' },
+        { from: 'codex', to: 'claude', mode: 'full-access' },
+        { from: 'claude', to: 'antigravity', mode: 'full-access' },
+        { from: 'antigravity', to: 'claude', mode: 'full-access' },
+        { from: 'codex', to: 'antigravity', mode: 'full-access' },
+        { from: 'antigravity', to: 'codex', mode: 'full-access' },
+        // Ask for approval: supported by all three in both directions
+        { from: 'claude', to: 'codex', mode: 'ask' },
+        { from: 'codex', to: 'claude', mode: 'ask' },
+        { from: 'claude', to: 'antigravity', mode: 'ask' },
+        { from: 'antigravity', to: 'claude', mode: 'ask' },
+        { from: 'codex', to: 'antigravity', mode: 'ask' },
+        { from: 'antigravity', to: 'codex', mode: 'ask' },
+        // Approve for me (auto): supported by Claude <-> Codex
+        { from: 'claude', to: 'codex', mode: 'auto' },
+        { from: 'codex', to: 'claude', mode: 'auto' },
+        // Accept edits: supported by Claude <-> Antigravity
+        { from: 'claude', to: 'antigravity', mode: 'accept-edits' },
+        { from: 'antigravity', to: 'claude', mode: 'accept-edits' }
+      ]
+
+      for (const { from, to, mode } of preservedPairs) {
+        const base = claudeChat(mode)
+        const source: AgentSessionRecord = {
+          ...base,
+          provider: from,
+          location: { ...base.location, workspaceKind, workspaceId }
+        }
+        const switched = switchedAgentSessionRecord(source, {
+          switchId: `switch-${from}-${to}-${mode}`,
+          kind: 'agent',
+          provider: to,
+          accountHome: CODEX_HOME,
+          accountChoice: null,
+          now: 5_000
+        })
+        expect(switched.permissionMode, `${from} -> ${to} (${mode})`).toBe(mode)
+        expect(savesAndLoads(switched)).toBe(true)
+      }
+
+      const unsupportedPairs: { from: string; to: string; mode: string }[] = [
+        { from: 'claude', to: 'codex', mode: 'accept-edits' },
+        { from: 'antigravity', to: 'codex', mode: 'accept-edits' },
+        { from: 'claude', to: 'antigravity', mode: 'auto' },
+        { from: 'codex', to: 'antigravity', mode: 'auto' }
+      ]
+
+      for (const { from, to, mode } of unsupportedPairs) {
+        const base = claudeChat(mode)
+        const source: AgentSessionRecord = {
+          ...base,
+          provider: from,
+          location: { ...base.location, workspaceKind, workspaceId }
+        }
+        const switched = switchedAgentSessionRecord(source, {
+          switchId: `switch-${from}-${to}-${mode}`,
+          kind: 'agent',
+          provider: to,
+          accountHome: CODEX_HOME,
+          accountChoice: null,
+          now: 5_000
+        })
+        expect(switched, `${from} -> ${to} (${mode})`).not.toHaveProperty('permissionMode')
+        expect(savesAndLoads(switched)).toBe(true)
+      }
+    }
+  )
 
   it('keeps the conversation and options on another account of the same agent', () => {
     const source = claudeChat('auto')

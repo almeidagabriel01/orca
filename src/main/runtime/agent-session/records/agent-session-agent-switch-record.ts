@@ -98,12 +98,11 @@ export function switchedAgentSessionRecord(
     permissionMode,
     ...fresh
   } = withoutAgentSessionInstructionsKey(moved)
-  // Modes mean different powers per agent; only asking carries over, others take the new default.
+  // Keep the chat's permission mode when the new agent offers it (or when delegating to the agent's own).
   const keepsMode =
-    (permissionMode === 'ask' || permissionMode === 'own') &&
-    (permissionMode === 'own' ||
-      agentChatPermissionModes(change.provider)?.modes.some((mode) => mode === permissionMode) ===
-        true)
+    permissionMode === 'own' ||
+    agentChatPermissionModes(change.provider)?.modes.some((mode) => mode === permissionMode) ===
+      true
   return {
     ...fresh,
     provider: change.provider,

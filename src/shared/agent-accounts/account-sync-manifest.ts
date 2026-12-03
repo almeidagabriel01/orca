@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import type { PersistedUIState } from '../orca-profiles/persisted-ui-state-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import {
+  AccountSecretsPayloadSchema,
+  type AccountSecretOutcome,
+  type AccountSecretsPayload
+} from './account-sync-secrets'
 
 // Why: bidirectional Mac<->VPS account sync. The manifest carries identity and
 // presentation only: no filesystem paths (host-local) and no secrets (they travel
@@ -51,7 +56,17 @@ export type AccountSyncManifest = {
   ui: { values: Partial<SyncedUiPreferences>; updatedAt: number } | null
 }
 
-export type AccountSyncApplyResult = { manifest: AccountSyncManifest }
+export type AccountSyncApplyResult = {
+  manifest: AccountSyncManifest
+  /** Per-account result of the optional secrets in the request; never echoes contents. */
+  secretOutcomes?: AccountSecretOutcome[]
+}
+
+/** syncPull reply: the host's manifest, plus its credentials only when asked for. */
+export type AccountSyncPullResult = {
+  manifest: AccountSyncManifest
+  secrets?: AccountSecretsPayload
+}
 
 export const EMPTY_ACCOUNT_SYNC_MANIFEST: AccountSyncManifest = {
   version: 1,
@@ -159,6 +174,11 @@ export const AccountSyncManifestSchema = lazyZodSchema(() =>
 )
 
 export const AccountSyncApplyParams = lazyZodSchema(() =>
-  z.object({ manifest: AccountSyncManifestSchema })
+  z.object({
+    manifest: AccountSyncManifestSchema,
+    secrets: AccountSecretsPayloadSchema.optional()
+  })
 )
-export const AccountSyncPullParams = lazyZodSchema(() => z.object({}))
+export const AccountSyncPullParams = lazyZodSchema(() =>
+  z.object({ includeSecrets: z.boolean().optional() })
+)

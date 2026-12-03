@@ -24,6 +24,17 @@ function metaStore({ runtime }: RpcContext): AccountSyncMetaStore {
   }
 }
 
+function ports(ctx: RpcContext) {
+  const store = ctx.runtime.requireStore()
+  return accountSyncPorts(
+    {
+      getSettings: () => store.getSettings(),
+      updateSettings: (patch, options) => store.updateSettings?.(patch, options)
+    },
+    ctx.runtime.accountServices()
+  )
+}
+
 // Metadata only (identity, name, order, active); credentials travel in a separate channel.
 export const ACCOUNT_SYNC_METHODS = [
   defineMethod({
@@ -31,11 +42,7 @@ export const ACCOUNT_SYNC_METHODS = [
     permission: 'accounts-admin',
     params: AccountSyncApplyParams,
     handler: async (params, ctx): Promise<AccountSyncApplyResult> => {
-      const manifest = await applyRemoteManifest(
-        accountSyncPorts(ctx.runtime.requireStore(), ctx.runtime.accountServices()),
-        metaStore(ctx),
-        params.manifest
-      )
+      const manifest = await applyRemoteManifest(ports(ctx), metaStore(ctx), params.manifest)
       ctx.runtime.notifyAccountNamesChanged()
       return { manifest }
     }
@@ -45,10 +52,7 @@ export const ACCOUNT_SYNC_METHODS = [
     permission: 'accounts-admin',
     params: AccountSyncPullParams,
     handler: async (_params, ctx): Promise<AccountSyncApplyResult> => ({
-      manifest: buildLocalManifest(
-        accountSyncPorts(ctx.runtime.requireStore(), ctx.runtime.accountServices()),
-        metaStore(ctx)
-      )
+      manifest: buildLocalManifest(ports(ctx), metaStore(ctx))
     })
   })
 ]

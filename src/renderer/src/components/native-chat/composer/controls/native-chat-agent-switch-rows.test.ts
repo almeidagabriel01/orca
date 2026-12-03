@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
 import { translate } from '@/i18n/i18n'
 import { createEmptyRateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -177,7 +178,7 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
       resetDescription: null
     }
   })
-  const model = (agent: string, choice?: string) =>
+  const model = (agent: string, choice?: string, agy?: AntigravitySwitchAccount[]) =>
     agentSwitchMenuModel({
       agent,
       agents: ['claude', 'codex', 'antigravity'],
@@ -202,7 +203,7 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
       now: 0,
       locale: 'en',
       t: translate,
-      antigravityAccounts: [
+      antigravityAccounts: agy ?? [
         { id: 'home', label: 'Home', selected: true },
         { id: 'job', label: 'Job', selected: false }
       ]
@@ -244,5 +245,16 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
       target: { agent: 'antigravity' }
     })
     expect(rows[0]?.agySelect).toBeUndefined()
+  })
+
+  it("lists agy's main login beside saved accounts, selectable without a host select", () => {
+    const m = model('claude', undefined, [
+      { id: '__agy-main-login__', label: 'main@x.com', selected: true, main: true },
+      { id: 'job', label: 'Job', selected: false }
+    ])
+    const rows = m.rows.filter((row) => row.agent === 'antigravity')
+    expect(rows.map((row) => row.label)).toEqual(['main@x.com', 'Job'])
+    expect(rows[0]?.agySelect).toBeUndefined()
+    expect(rows[1]?.agySelect).toBe('job')
   })
 })

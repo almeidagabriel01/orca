@@ -10,9 +10,15 @@ import {
 } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
 import type { AccountNames } from '../../../../../../shared/agent-accounts/account-names'
 import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
-import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
+import {
+  MAIN_AGY_LOGIN_ID,
+  type AntigravitySwitchAccount
+} from './native-chat-agent-switch-account-rows'
 
-type DataSnapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
+type DataSnapshot = {
+  opencode?: ManagedDataAccountsState
+  devin?: ManagedDataAccountsState
+}
 
 /** The selected OpenCode/Devin profile's label, else the own login's name; undefined when unnamed. */
 export function managedDataAccountLabel(
@@ -25,16 +31,17 @@ export function managedDataAccountLabel(
   return active ? active.label : state.systemDefaultLabel
 }
 
-/** The saved Antigravity accounts a chat can move to: only while chats run on agy's own login,
- *  which a selection swaps; a chat on Orca's sign-in or an API key keeps its own. */
+/** Every Antigravity login a chat can move to: the saved accounts plus agy's own (main) login
+ *  when it is signed in as an account that isn't saved. Listed even while new chats run on
+ *  Orca's sign-in, so a chat can always pick one. */
 export function antigravitySwitchAccounts(
   state: AntigravityAccountState | null,
   names: AccountNames | null | undefined
 ): AntigravitySwitchAccount[] | undefined {
-  if (!state || state.chatUsesAgy === false) {
+  if (!state) {
     return undefined
   }
-  return state.accounts.map((account) => ({
+  const saved = state.accounts.map((account) => ({
     id: account.id,
     label:
       getAccountDisplayName({
@@ -45,6 +52,24 @@ export function antigravitySwitchAccounts(
       account.id,
     selected: account.id === state.selectedAccountId
   }))
+  const current = state.currentAccount
+  const email = current && !current.unread && current.identityKnown ? current.email : null
+  if (!email || state.accounts.some((account) => account.email === email)) {
+    return saved
+  }
+  const label = getAccountDisplayName({
+    displayName: antigravityAccountName(names, email),
+    email
+  })
+  return [
+    {
+      id: MAIN_AGY_LOGIN_ID,
+      label: label ?? email,
+      selected: !saved.some((a) => a.selected),
+      main: true
+    },
+    ...saved
+  ]
 }
 
 /** What the host's Antigravity, OpenCode and Devin accounts are called, for the agents offered.
@@ -76,7 +101,9 @@ export function useHostAgentAccountLabels(
         .catch(() => undefined)
     }
     if (wantsData) {
-      callRuntimeRpc<DataSnapshot>(target, 'accounts.listData', undefined, { background: true })
+      callRuntimeRpc<DataSnapshot>(target, 'accounts.listData', undefined, {
+        background: true
+      })
         .then((next) => current && setData(next))
         .catch(() => undefined)
     }
@@ -96,5 +123,9 @@ export function useHostAgentAccountLabels(
     }
   }
   const antigravityAccounts = antigravitySwitchAccounts(agy, names)
-  return { labels, antigravity: agy, ...(antigravityAccounts ? { antigravityAccounts } : {}) }
+  return {
+    labels,
+    antigravity: agy,
+    ...(antigravityAccounts ? { antigravityAccounts } : {})
+  }
 }

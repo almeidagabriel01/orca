@@ -45,13 +45,11 @@ describe('account sync ui block', () => {
   })
 
   it('normalizes garbage from the remote', () => {
-    const u = syncedUiUpdatesFromBlock(
-      {
-        values: { statusBarUsageMode: 'nope', statusBarUsageWindows: 42 },
-        updatedAt: 5
-      },
-      {}
-    )!
+    const values: Record<string, unknown> = {
+      statusBarUsageMode: 'nope',
+      statusBarUsageWindows: 42
+    }
+    const u = syncedUiUpdatesFromBlock({ values, updatedAt: 5 }, {})!
     expect(u.statusBarUsageMode).toBe('compact')
   })
 

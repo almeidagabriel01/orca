@@ -47,6 +47,7 @@ export function syncedUiUpdatesFromBlock(
   // Receiver re-normalizes; missing keys fall back to defaults of the local normalizers.
   const merged = normalizeStatusBarUsagePreferences({
     ...normalizeStatusBarUsagePreferences(ui),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every field goes through the normalizers right below.
     ...(block.values as Partial<SyncedUiPreferences>)
   })
   return { ...merged, syncedUiPreferencesUpdatedAt: block.updatedAt }

@@ -1,3 +1,4 @@
+import { AccountSyncButton } from '../AccountSyncButton'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -122,6 +123,7 @@ export function renderAccountsLocationSection(
   return (
     <div key="account-runtime" id="accounts-runtime" className="scroll-mt-6">
       <SettingsGroup>{accountRuntimeControls}</SettingsGroup>
+      <AccountSyncButton />
     </div>
   )
 }

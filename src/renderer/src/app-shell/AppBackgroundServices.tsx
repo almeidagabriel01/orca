@@ -15,6 +15,7 @@ import { NativeChatVisualGuestThemePublisher } from '../components/native-chat/m
 import { usePairedMobileDevices } from '../components/mobile/paired-mobile-devices'
 import { useBotSlackIcons } from '../components/bots/use-bot-slack-icons'
 import { useAccountNamesSync } from '../runtime/provider-accounts/account-names-sync'
+import { useAccountSync } from '../runtime/provider-accounts/account-sync-observer'
 
 const DashboardPopoutBridge = lazy(
   () => import('../components/dashboard/popout-bridge/DashboardPopoutBridge')
@@ -36,6 +37,8 @@ export function AppBackgroundServices(): React.JSX.Element {
   useBotSlackIcons()
   // Account names are global: the same login carries one name on every host.
   useAccountNamesSync()
+  // Accounts and their credentials follow the user across machines.
+  useAccountSync()
 
   return (
     <>

@@ -16,6 +16,7 @@ type SyncAccountRecord = {
   workspaceAccountId?: string | null
   managedAuthRuntime?: 'host' | 'wsl'
   managedHomeRuntime?: 'host' | 'wsl'
+  awaitingCredential?: true
 }
 
 type SyncStore = {
@@ -53,7 +54,9 @@ export function storeSyncPort(
             id: a.id,
             email: a.email || null,
             displayName: resolveAccountName(names(), provider, identity) ?? null,
-            updatedAt: Math.max(a.updatedAt, (key && names()?.[key]?.updatedAt) || 0)
+            updatedAt: Math.max(a.updatedAt, (key && names()?.[key]?.updatedAt) || 0),
+            organization: identity.organization ?? null,
+            ...(a.awaitingCredential ? { awaitingCredential: true } : {})
           }
         }),
     getActiveId: () => store.getSettings()[activeKey] ?? null,
@@ -66,7 +69,9 @@ export function storeSyncPort(
 }
 
 type SyncAccountService = {
-  registration: { createAwaitingCredential: AccountSyncPort['createAwaitingCredential'] }
+  registration: {
+    createAwaitingCredential: AccountSyncPort['createAwaitingCredential']
+  }
   serializeMutation: <T>(operation: () => Promise<T>) => Promise<T>
   removeAccount: (id: string) => Promise<unknown>
   renameAccount: (id: string, name: string | null) => unknown
@@ -76,7 +81,10 @@ type SyncAccountService = {
 /** Sync ports for Claude and Codex, backed by `store` and driven through the account services. */
 export function accountSyncPorts(
   store: SyncStore,
-  services: { claudeAccounts: SyncAccountService; codexAccounts: SyncAccountService }
+  services: {
+    claudeAccounts: SyncAccountService
+    codexAccounts: SyncAccountService
+  }
 ): AccountSyncPort[] {
   const actions = (s: SyncAccountService) => ({
     createAwaitingCredential: (a: Parameters<AccountSyncPort['createAwaitingCredential']>[0]) =>

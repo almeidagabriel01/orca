@@ -2,6 +2,7 @@ import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { collapseAccountLogins } from '../../../../../shared/agent-accounts/account-aliases'
 import { resolveAccountName } from '../../../../../shared/agent-accounts/account-names'
 import {
   managedAccountIdentity,
@@ -117,21 +118,31 @@ export function buildCodexStatusSwitchGroups(
   const normalizedCurrentTarget = normalizeCodexStatusRuntimeTarget(state, currentTarget)
   const makeGroup = (target: CodexStatusRuntimeTarget): CodexStatusSwitchGroup => {
     const activeId = getCodexStatusActiveId(state, target)
-    const accountsForTarget = getCodexStatusAccountsForTarget(state, target)
+    const allForTarget = getCodexStatusAccountsForTarget(state, target)
+    const { accounts: accountsForTarget, hideSystemDefault } = collapseAccountLogins(allForTarget, {
+      activeId,
+      organizationOf: (a) => a.workspaceAccountId,
+      isUsable: (a) => !a.awaitingCredential,
+      systemEmail: target.runtime === 'host' ? state.systemDefault?.email : null
+    })
     const systemName = getOwnLoginLabel(getSystemDefaultDisplayName(state), target)
     return {
       key: getCodexStatusRuntimeKey(target),
       label: getCodexStatusRuntimeLabel(target, options.hostLabel),
       runtimeTarget: target,
       targets: [
-        {
-          id: null,
-          label: systemName,
-          name: systemName,
-          detail: null,
-          active: activeId === null,
-          runtimeTarget: target
-        },
+        ...(hideSystemDefault
+          ? []
+          : [
+              {
+                id: null,
+                label: systemName,
+                name: systemName,
+                detail: null,
+                active: activeId === null,
+                runtimeTarget: target
+              }
+            ]),
         ...accountsForTarget.map((account) => ({
           id: account.id,
           label: getCodexAccountDisplayLabel(account, accountsForTarget),

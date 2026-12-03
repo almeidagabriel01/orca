@@ -7,6 +7,10 @@ import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
 } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import {
+  accountAliasGroups,
+  collapseAccountLogins
+} from '../../../../../../shared/agent-accounts/account-aliases'
 import type { ClaudeRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
 import {
   AGENT_CHAT_HOST_ACCOUNT,
@@ -23,14 +27,35 @@ export type ClaudeChatAccountRow = {
 
 /** The chat host's own Claude accounts; WSL accounts never run a native chat. */
 export function claudeChatAccountRows(state: ClaudeRateLimitAccountsState): ClaudeChatAccountRow[] {
-  return state.accounts
-    .filter((account) => account.managedAuthRuntime !== 'wsl' && !account.needsSignIn)
-    .map((account) => ({
-      value: account.id,
-      label: getAccountDisplayName(account) ?? account.email,
-      email: account.email,
-      ...(account.organizationName ? { description: account.organizationName } : {})
-    }))
+  const signedIn = state.accounts.filter(
+    (account) => account.managedAuthRuntime !== 'wsl' && !account.needsSignIn
+  )
+  // One row per login: the same login under two ids (each host mints its own) is one account.
+  return collapseAccountLogins(signedIn, {
+    activeId: state.activeAccountId ?? null,
+    organizationOf: (account) => account.organizationUuid,
+    isUsable: () => true
+  }).accounts.map((account) => ({
+    value: account.id,
+    label: getAccountDisplayName(account) ?? account.email,
+    email: account.email,
+    ...(account.organizationName ? { description: account.organizationName } : {})
+  }))
+}
+
+/** A chat pinned to an id hidden behind its login's row (an alias) shows as that row. */
+function shownAs(
+  rows: ClaudeChoiceRow[],
+  state: ClaudeRateLimitAccountsState,
+  value: string
+): string {
+  if (rows.some((row) => row.value === value)) {
+    return value
+  }
+  const group = accountAliasGroups(
+    state.accounts.map((a) => ({ id: a.id, email: a.email, organization: a.organizationUuid }))
+  ).find((g) => g.some((m) => m.id === value))
+  return group?.map((m) => m.id).find((id) => rows.some((row) => row.value === id)) ?? value
 }
 
 export type ClaudeChoiceRow = ClaudeChatAccountRow & {
@@ -71,7 +96,7 @@ export function claudeChoiceRows(
       : wanted === AGENT_CHAT_SYSTEM_ACCOUNT && systemMatch
         ? systemMatch.value
         : wanted
-  return { rows, value }
+  return { rows, value: shownAs(rows, state, value) }
 }
 
 /** The account Codex runs on for the host, as people read it; null when the host can't say. */

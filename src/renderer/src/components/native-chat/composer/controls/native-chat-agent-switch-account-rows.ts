@@ -7,6 +7,7 @@ import type {
   RateLimitState
 } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+import { collapseAccountLogins } from '../../../../../../shared/agent-accounts/account-aliases'
 import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../../../shared/agent-accounts/host-system-default-usage'
 import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import {
@@ -63,18 +64,26 @@ export function codexAccountRows(
   codex: CodexRateLimitAccountsState,
   context: RowContext
 ): { rows: SwitchRow[]; value: string } | null {
-  const saved = codex.accounts.filter((account) => account.managedHomeRuntime !== 'wsl')
-  if (saved.length === 0) {
+  const hostAccounts = codex.accounts.filter((account) => account.managedHomeRuntime !== 'wsl')
+  if (hostAccounts.length === 0) {
     return null
   }
   const selected = codex.activeAccountIdsByRuntime?.host ?? codex.activeAccountId
+  // One row per login, and the System default's own login is not listed twice.
+  const { accounts: saved, hideSystemDefault } = collapseAccountLogins(hostAccounts, {
+    activeId: selected ?? null,
+    organizationOf: (account) => account.workspaceAccountId,
+    isUsable: (account) => !account.awaitingCredential,
+    systemEmail: codex.systemDefault?.email
+  })
   const hostChoice =
     selected && saved.some((account) => account.id === selected)
       ? selected
       : AGENT_CHAT_SYSTEM_ACCOUNT
   const value = `codex:${context.agent === 'codex' ? (context.choice ?? hostChoice) : hostChoice}`
   const accounts = [
-    ...(codex.systemDefault?.hasAuth === false && hostChoice !== AGENT_CHAT_SYSTEM_ACCOUNT
+    ...(hideSystemDefault ||
+    (codex.systemDefault?.hasAuth === false && hostChoice !== AGENT_CHAT_SYSTEM_ACCOUNT)
       ? []
       : [
           {

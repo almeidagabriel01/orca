@@ -11,6 +11,7 @@ import {
   claudeAccountDistroKey
 } from '../../../../../shared/claude-account-identity'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
+import { accountAliasGroups } from '../../../../../shared/agent-accounts/account-aliases'
 import { translate } from '@/i18n/i18n'
 import { getClaudeAccountOrganizationLabel } from '@/lib/provider-accounts/claude-account-label'
 import {
@@ -23,6 +24,9 @@ import {
 } from './status-bar-runtime-targets'
 
 type ClaudeStatusAccount = ClaudeRateLimitAccountsState['accounts'][number]
+
+const loginGroups = (accounts: ClaudeStatusAccount[]) =>
+  accountAliasGroups(accounts.map((a) => ({ ...a, organization: a.organizationUuid })))
 
 export function getClaudeStatusRuntimeKey(target: CodexStatusRuntimeTarget): string {
   return target.runtime === 'host'
@@ -43,8 +47,12 @@ function accountIdentities(accounts: ClaudeStatusAccount[], activeId: string | n
     Number(!!left.runsOnSystemDefault) - Number(!!right.runsOnSystemDefault) ||
     right.updatedAt - left.updatedAt ||
     left.id.localeCompare(right.id)
+  // Why: synced copies lack the organization, so the same login under two ids is one row.
+  const groupKey = new Map(
+    loginGroups(accounts).flatMap((g) => g.map((m) => [m.id, `login:${g[0]!.id}`] as const))
+  )
   for (const account of accounts) {
-    const key = claudeAccountIdentityKey(account) ?? `record:${account.id}`
+    const key = groupKey.get(account.id) ?? `record:${account.id}`
     const current = identities.get(key) ?? { representative: account }
     if (account.id === activeId) {
       current.selected = account
@@ -301,11 +309,13 @@ export function signedInClaudeAccountCount(state: ClaudeRateLimitAccountsState):
     email: state.systemDefaultEmail,
     organizationUuid: state.systemDefaultOrganizationUuid
   })
-  const keys = state.accounts
-    .filter(
-      (account) =>
-        account.managedAuthRuntime !== 'wsl' && !account.needsSignIn && !account.runsOnSystemDefault
-    )
-    .map((account) => claudeAccountIdentityKey(account) ?? `record:${account.id}`)
+  const signedIn = state.accounts.filter(
+    (account) =>
+      account.managedAuthRuntime !== 'wsl' && !account.needsSignIn && !account.runsOnSystemDefault
+  )
+  const keys = loginGroups(signedIn).map((group) => {
+    const known = group.find((a) => a.organizationUuid) ?? group[0]!
+    return claudeAccountIdentityKey(known) ?? `record:${known.id}`
+  })
   return new Set(systemDefault ? [...keys, systemDefault] : keys).size
 }

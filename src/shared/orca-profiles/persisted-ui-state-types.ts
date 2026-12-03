@@ -189,6 +189,8 @@ export type PersistedUIState = {
   statusBarShowAntigravityClaudeGpt?: boolean
   /** User template for footer usage text; empty template keeps the built-in rendering. */
   statusBarUsageFormat?: StatusBarUsageFormat
+  /** Epoch ms of the last local edit of the account-sync toggle set; main-owned, drives last-writer-wins. */
+  syncedUiPreferencesUpdatedAt?: number
   dismissedUpdateVersion: string | null
   /** Version when the sign-out notice was seen or dismissed; any value suppresses future appearances. */
   dismissedUnexpectedSignoutVersion?: string | null

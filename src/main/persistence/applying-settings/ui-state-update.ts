@@ -33,6 +33,7 @@ import { normalizeFeatureTipIds } from '../../../shared/feature-education/featur
 import { normalizeContextualTourIds } from '../../../shared/feature-education/contextual-tours/contextual-tours'
 import { normalizeFeatureInteractions } from '../../../shared/feature-education/interactions/feature-interactions'
 import { mergeWorkspaceCleanupUIState } from '../../../shared/workspace-cleanup/workspace-cleanup-ui-state'
+import { touchesSyncedUi } from '../../../shared/agent-accounts/account-sync-ui'
 import { persistedUIValuesEqual } from '../../../shared/collections/persisted-ui-equality'
 import {
   PROTECTED_SECRET_SLOT,
@@ -185,6 +186,12 @@ export function updatePersistedUI(
     statusBarUsageFormat: normalizeStatusBarUsageFormat(
       sanitizedUpdates.statusBarUsageFormat ?? operations.state.ui?.statusBarUsageFormat
     ),
+    // A sync apply passes its own timestamp; any other edit of the toggles stamps now.
+    syncedUiPreferencesUpdatedAt:
+      sanitizedUpdates.syncedUiPreferencesUpdatedAt ??
+      (touchesSyncedUi(sanitizedUpdates, previousUI)
+        ? Date.now()
+        : operations.state.ui?.syncedUiPreferencesUpdatedAt),
     markdownTocPanelWidth: clampMarkdownTocPanelWidth(
       sanitizedUpdates.markdownTocPanelWidth ?? operations.state.ui?.markdownTocPanelWidth
     ),

@@ -150,11 +150,13 @@ export abstract class RateLimitServiceState {
   protected networkProxySettingsResolver: (() => NetworkProxySettings) | null = null
   protected inactiveClaudeCache = new Map<string, ProviderRateLimits>()
   protected inactiveCodexCache = new Map<string, ProviderRateLimits>()
+  protected inactiveAntigravityCache = new Map<string, ProviderRateLimits>()
   protected inactiveClaudeFetching = new Set<string>()
   protected inactiveClaudeFetchInFlight = false
   protected inactiveClaudeRejectedTokens = new Map<string, ClaudeRejectedToken>()
   protected inactiveCodexFetching = new Set<string>()
   protected inactiveCodexFetchInFlight = false
+  protected inactiveAntigravityFetching = new Set<string>()
   protected lastInactiveClaudeFetchAt = 0
   protected inactiveClaudeAccountsGeneration = 0
   protected lastInactiveCodexFetchAt = 0

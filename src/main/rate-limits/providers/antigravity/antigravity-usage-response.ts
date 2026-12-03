@@ -113,12 +113,26 @@ function parseGroups(groups: unknown[]): AntigravityUsageBucket[] {
     const enabled = buckets.filter(
       (bucket): bucket is RawBucket => isRecord(bucket) && bucket.disabled !== true
     )
+    const groupBuckets: AntigravityUsageBucket[] = []
     for (const bucket of enabled) {
       const result = parseBucket(bucket, groupName, enabled.length)
       if (result) {
-        parsed.push(result)
+        groupBuckets.push(result)
       }
     }
+    groupBuckets.sort((a, b) => {
+      if (a.windowMinutes === b.windowMinutes) {
+        return 0
+      }
+      if (a.windowMinutes === 0) {
+        return 1
+      }
+      if (b.windowMinutes === 0) {
+        return -1
+      }
+      return a.windowMinutes - b.windowMinutes
+    })
+    parsed.push(...groupBuckets)
   }
   return parsed
 }

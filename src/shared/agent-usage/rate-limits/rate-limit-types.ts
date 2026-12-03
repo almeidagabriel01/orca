@@ -210,8 +210,7 @@ export type RateLimitState = {
   codexTarget: RateLimitRuntimeTarget
   inactiveClaudeAccounts: InactiveAccountUsage[]
   inactiveCodexAccounts: InactiveAccountUsage[]
-  /** Retired with Antigravity usage and always empty; older clients read it unguarded. */
-  antigravityAccounts?: []
+  antigravityAccounts?: InactiveAccountUsage[]
 }
 
 export type RuntimeTargetUsageProvider = 'claude' | 'codex'

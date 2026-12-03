@@ -30,7 +30,10 @@ import {
   normalizeClaudeAccountSelectionTarget
 } from '../../claude-accounts/selection/runtime-selection'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
-import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type {
+  ProviderRateLimits,
+  RateLimitState
+} from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 
 export class RateLimitService extends RateLimitServiceTargetUsageRead {
@@ -310,7 +313,21 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
         this.inactiveCodexCache,
         this.inactiveCodexFetching
       ),
-      antigravityAccounts: []
+      antigravityAccounts: this.buildInactiveArray(
+        this.inactiveAntigravityCache,
+        this.inactiveAntigravityFetching
+      )
     }
+  }
+
+  cacheInactiveAntigravityReading(accountId: string, reading: ProviderRateLimits): void {
+    this.inactiveAntigravityCache.set(accountId, reading)
+    this.pushToRenderer()
+  }
+
+  evictInactiveAntigravityCache(accountId: string): void {
+    this.inactiveAntigravityCache.delete(accountId)
+    this.inactiveAntigravityFetching.delete(accountId)
+    this.pushToRenderer()
   }
 }

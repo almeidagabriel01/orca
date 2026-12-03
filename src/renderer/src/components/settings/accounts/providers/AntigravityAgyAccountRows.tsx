@@ -189,23 +189,33 @@ export function AntigravityAgyAccountRows({
       />
     )
   } else if (!signingIn && unread) {
+    const fallbackEmail =
+      current?.lastKnownEmail ??
+      state?.accounts.find((a) => a.id === state.selectedAccountId)?.email ??
+      null
     cards.push(
       <AccountCard
         key="current"
-        title={t('accounts.antigravity.signedInUnread', 'agy is signed in')}
+        title={
+          fallbackEmail
+            ? titleFor(fallbackEmail, fallbackEmail)
+            : t('accounts.antigravity.signedInUnread', 'agy is signed in')
+        }
         detail={
           currentError ?? (
             <span className="min-w-0">
-              {t(
-                'accounts.antigravity.unreadDetail',
-                'Show the account to see which one. macOS may ask you to allow keychain access.'
-              )}
+              {fallbackEmail
+                ? `${nameOf(fallbackEmail) ? `${fallbackEmail} · ` : ''}${t('accounts.antigravity.unreadFallbackDetail', 'Last known login · keychain changed')}`
+                : t(
+                    'accounts.antigravity.unreadDetail',
+                    'Show the account to see which one. macOS may ask you to allow keychain access.'
+                  )}
             </span>
           )
         }
         actions={
           <>
-            {renameButton(null, () => {
+            {renameButton(fallbackEmail, () => {
               editCurrent()
               run('ReadCurrent')
             })}
@@ -397,16 +407,13 @@ export function AntigravityAgyAccountRows({
   )
 }
 
-/** Detail lines that each start on their own line once they don't fit side by side. */
-function DetailLines({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">{children}</span>
-}
+const DetailLines = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
+  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">{children}</span>
+)
 
-function ActionError({ message }: { message: string }): React.JSX.Element {
-  return (
-    <span role="alert" className="flex min-w-0 items-center gap-1.5 text-destructive">
-      <AlertCircle className="size-3 shrink-0" />
-      {message}
-    </span>
-  )
-}
+const ActionError = ({ message }: { message: string }): React.JSX.Element => (
+  <span role="alert" className="flex min-w-0 items-center gap-1.5 text-destructive">
+    <AlertCircle className="size-3 shrink-0" />
+    {message}
+  </span>
+)

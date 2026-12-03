@@ -10,7 +10,7 @@ export const SYSTEM_DEFAULT_USAGE_ACCOUNT_KEY = 'system-default'
 /** Finished agents stay listed this long, so a just-ended turn is still findable. */
 export const RECENT_SESSION_WINDOW_MS = 60 * 60_000
 
-export type UsageSessionProvider = 'claude' | 'codex'
+export type UsageSessionProvider = 'claude' | 'codex' | 'antigravity'
 export type UsageSessionState = 'waiting' | 'working' | 'recent'
 
 /** Which of the owner's accounts an agent bills: the host's selection, or one named account. */
@@ -64,7 +64,7 @@ export function identifyHostSessions(
 const STATE_ORDER: Record<UsageSessionState, number> = { waiting: 0, working: 1, recent: 2 }
 
 function usageProvider(agent: string | undefined): UsageSessionProvider | null {
-  return agent === 'claude' || agent === 'codex' ? agent : null
+  return agent === 'claude' || agent === 'codex' || agent === 'antigravity' ? agent : null
 }
 
 /** The account a chat launches on (its own, else its project's default); absent follows the host. */

@@ -2,6 +2,7 @@ import React from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
+import { isGroupedUsagePool } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
 import type { UsageSection } from './usage-headline-sections'
 import { formatLocalizedResetDuration } from './usage-reset-caption'
 import { formatScopedUsageTitle } from './usage-percentage-label'
@@ -40,6 +41,7 @@ export function UsageWindowMetric({
   const reset = showReset
     ? formatLocalizedResetDuration(section.window.resetsAt, now, intlLocale)
     : null
+  const groupedPool = isGroupedUsagePool(section.window)
   return (
     <div
       data-usage-window={section.label}
@@ -47,7 +49,14 @@ export function UsageWindowMetric({
       className="flex flex-col gap-0.5"
     >
       <span className="flex items-center gap-1.5">
-        <span className="w-11 shrink-0 truncate text-[10px] text-muted-foreground">{label}</span>
+        <span
+          className={cn(
+            'shrink-0 truncate text-[10px] text-muted-foreground',
+            groupedPool ? 'w-[86px]' : 'w-11'
+          )}
+        >
+          {label}
+        </span>
         <UsageBar
           usedPercent={section.window.usedPercent}
           display={display}
@@ -75,7 +84,10 @@ export function UsageWindowMetric({
           pace={pace}
           display={display}
           now={now}
-          mutedClass="pl-[50px] text-[10px] leading-4 text-muted-foreground"
+          mutedClass={cn(
+            'text-[10px] leading-4 text-muted-foreground',
+            groupedPool ? 'pl-[92px]' : 'pl-[50px]'
+          )}
         />
       ) : null}
     </div>

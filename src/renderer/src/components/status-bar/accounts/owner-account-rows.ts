@@ -18,12 +18,15 @@ export function getAccountOwnerKey(owner: AccountOwner): string {
 
 /** The owner's per-account readings; an unreachable host cannot vouch for its old ones. */
 export function getOwnerInactiveAccounts(
-  provider: AccountProvider,
+  provider: AccountProvider | 'antigravity',
   ownerUsage: OwnerUsageRateLimits
 ): InactiveAccountUsage[] {
   const owner = ownerUsage.rateLimits
   if (owner[provider]?.usageMetadata?.unverifiableOwner) {
     return []
+  }
+  if (provider === 'antigravity') {
+    return owner.antigravityAccounts ?? []
   }
   return provider === 'claude' ? owner.inactiveClaudeAccounts : owner.inactiveCodexAccounts
 }

@@ -2,6 +2,7 @@ import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
 } from '../../../../../shared/agent-accounts/managed-account-types'
+import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
@@ -13,9 +14,10 @@ import { translate } from '@/i18n/i18n'
 export type ProviderAccountsSnapshot = {
   claude: ClaudeRateLimitAccountsState
   codex: CodexRateLimitAccountsState
+  antigravity?: AntigravityAccountState
   rateLimits: RateLimitState | null
   // Partial local failures substitute empty state; that half is not an authoritative roster.
-  failedProviders?: ('claude' | 'codex')[]
+  failedProviders?: ('claude' | 'codex' | 'antigravity')[]
 }
 
 type ProviderAccountsSubscriptionMessage = {

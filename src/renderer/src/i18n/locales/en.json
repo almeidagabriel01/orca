@@ -26324,7 +26324,8 @@
         "freshRestarts_one": "{{count}} starts a new conversation, because Orca doesn't know which one it was in.",
         "freshRestarts_other": "{{count}} start new conversations, because Orca doesn't know which ones they were in."
       },
-      "renameFailed": "Antigravity account update failed."
+      "renameFailed": "Antigravity account update failed.",
+      "unreadFallbackDetail": "Last known login · keychain changed"
     },
     "claude": {
       "added": "Account added. Select it to use it for the next Claude you start.",

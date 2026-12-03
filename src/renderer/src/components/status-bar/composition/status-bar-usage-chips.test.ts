@@ -225,4 +225,74 @@ describe('per-account usage rows', () => {
       ['claude:side', 'gabriel@side', false]
     ])
   })
+
+  it('builds Antigravity multi-account chips with inactive cached readings and custom names', () => {
+    const liveAgy: ProviderRateLimits = {
+      provider: 'antigravity',
+      session: { usedPercent: 10, windowMinutes: 300, resetsAt: null, resetDescription: null },
+      weekly: { usedPercent: 25, windowMinutes: 10_080, resetsAt: null, resetDescription: null },
+      updatedAt: 1,
+      error: null,
+      status: 'ok'
+    }
+    const cachedAgy: ProviderRateLimits = {
+      ...liveAgy,
+      session: { usedPercent: 60, windowMinutes: 300, resetsAt: null, resetDescription: null }
+    }
+    const ownerWithAgy: OwnerUsageRateLimits = {
+      ...ownerUsage,
+      rateLimits: {
+        ...ownerUsage.rateLimits,
+        antigravity: liveAgy,
+        antigravityAccounts: [
+          { accountId: 'agy-2', rateLimits: cachedAgy, isFetching: false, updatedAt: 1 }
+        ]
+      }
+    }
+    const { usageChips } = getOwnerUsageRowChips({
+      ownerUsage: ownerWithAgy,
+      settings: {
+        ...settings,
+        accountNames: { 'antigravity:work@gmail.com': { name: 'Work AGY', updatedAt: 1 } }
+      },
+      providers: [liveAgy],
+      accounts: 'all',
+      localRosters: {
+        antigravity: {
+          accounts: [
+            {
+              id: 'agy-1',
+              email: 'work@gmail.com',
+              subject: 's1',
+              authMethod: 'oauth',
+              createdAt: 1,
+              updatedAt: 1
+            },
+            {
+              id: 'agy-2',
+              email: 'personal@gmail.com',
+              subject: 's2',
+              authMethod: 'oauth',
+              createdAt: 1,
+              updatedAt: 1
+            }
+          ],
+          activeAccountId: 'agy-1',
+          selectedAccountId: 'agy-1',
+          currentAccount: null
+        }
+      }
+    })
+    expect(
+      usageChips.map(({ id, accountLabel, selected, p }) => [
+        id,
+        accountLabel,
+        selected,
+        p.session?.usedPercent
+      ])
+    ).toEqual([
+      ['antigravity', 'Work AGY', true, 10],
+      ['antigravity:agy-2', 'personal', false, 60]
+    ])
+  })
 })

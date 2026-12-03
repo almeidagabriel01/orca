@@ -27,6 +27,8 @@ export type AntigravityAccountState = {
      *  read may ask for keychain access, so only `accounts.antigravityReadCurrent` makes it. The
      *  other fields are empty and no saved account is active. Absent from older hosts. */
     unread?: true
+    /** Last email known from the vault (verifiedLogin or selectedAccountId) while unread is true. */
+    lastKnownEmail?: string | null
     /** When agy's stored access token expired. agy renews it on its next run with its refresh
      *  token, so on its own this doesn't mean signed out. Absent while it still works, when agy
      *  saved no expiry, and from older hosts. */

@@ -13,6 +13,8 @@ import type {
 import { translate } from '@/i18n/i18n'
 import { getAccountDisplayName } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import type { Translate } from '@/i18n/use-translate'
+import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import { antigravityUsageAccountEntries } from './antigravity-usage-account-entries'
 import { getOwnerInactiveAccounts } from '../accounts/owner-account-rows'
 import {
   buildClaudeStatusSwitchGroups,
@@ -218,6 +220,7 @@ const EMPTY_ROSTER = { accounts: [], activeAccountId: null }
 export type LocalUsageAccountRosters = {
   claude?: ClaudeRateLimitAccountsState
   codex?: CodexRateLimitAccountsState
+  antigravity?: AntigravityAccountState
 }
 
 function readingFor(
@@ -307,11 +310,16 @@ export function getOwnerUsageAccounts(
         ...(localCodex.systemDefault ? { systemDefault: localCodex.systemDefault } : {})
       }
   const result: Partial<Record<ProviderId, UsageAccountEntry[]>> = {}
-  if (claudeState?.accounts.length && !ownerUsage.accounts?.failedProviders?.includes('claude')) {
+  const failed = ownerUsage.accounts?.failedProviders
+  if (claudeState?.accounts.length && !failed?.includes('claude')) {
     result.claude = claudeEntries(claudeState, ownerUsage, ownLoginLabel)
   }
-  if (codexState?.accounts.length && !ownerUsage.accounts?.failedProviders?.includes('codex')) {
+  if (codexState?.accounts.length && !failed?.includes('codex')) {
     result.codex = codexEntries(codexState, ownerUsage, ownLoginLabel)
+  }
+  const agy = remote ? ownerUsage.accounts?.antigravity : localRosters.antigravity
+  if (agy?.accounts.length && !failed?.includes('antigravity')) {
+    result.antigravity = antigravityUsageAccountEntries(agy, ownerUsage, settings, ownLoginLabel)
   }
   return result
 }

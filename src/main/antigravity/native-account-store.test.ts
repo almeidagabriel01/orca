@@ -359,9 +359,14 @@ describe('protected Antigravity account snapshots', () => {
     expect(h.backend.read).not.toHaveBeenCalled()
     await store.write({ ...older, verifiedLogin })
 
-    // agy rewrote its login: which account it holds is unknown until Orca reads it again.
+    // agy rewrote its login: which account it holds is unknown until Orca reads it again,
+    // but lastKnownEmail preserves the last verified email for Settings fallback.
     h.setNative(refreshedWithoutIdToken(2))
-    expect(await restarted.listAccounts()).toMatchObject({ ...unread, selectedAccountId: id })
+    expect(await restarted.listAccounts()).toMatchObject({
+      ...unread,
+      selectedAccountId: id,
+      currentAccount: { ...unread.currentAccount, lastKnownEmail: 'a@example.invalid' }
+    })
     expect(h.backend.read).not.toHaveBeenCalled()
     // A launch reads it once, and the next listing names it from that read.
     await restarted.prepareForLaunch()

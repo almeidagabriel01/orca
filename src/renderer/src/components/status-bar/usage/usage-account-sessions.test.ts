@@ -199,4 +199,32 @@ describe('a chat bills the account it launched on, not the one selected now', ()
     expect(titles('acct-proops', false)).toEqual(['on-proops'])
     expect(titles('acct-beyond', true)).toEqual(['on-beyond', 'older-host'])
   })
+
+  it('tracks working Antigravity sessions per account like Claude', () => {
+    const agySessions = collectChatSessions(
+      [
+        chat('agy-selected', { agent: 'antigravity', status: 'working' }),
+        chat('agy-named', {
+          agent: 'antigravity',
+          status: 'working',
+          launchedAccount: 'agy-2'
+        })
+      ],
+      NOW
+    )
+    expect(
+      sessionsInScope(agySessions, {
+        provider: 'antigravity',
+        accountKey: 'agy-1',
+        selected: true
+      }).map((s) => s.title)
+    ).toEqual(['agy-selected'])
+    expect(
+      sessionsInScope(agySessions, {
+        provider: 'antigravity',
+        accountKey: 'agy-2',
+        selected: false
+      }).map((s) => s.title)
+    ).toEqual(['agy-named'])
+  })
 })

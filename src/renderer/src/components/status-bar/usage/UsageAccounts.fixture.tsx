@@ -61,11 +61,59 @@ const codexBeta = reading('codex', {
   session: win(64, 300, HOUR),
   weekly: win(12, 10_080, 3 * DAY)
 })
+const agyWork = reading('antigravity', {
+  session: win(12, 300, 4 * HOUR + 15 * 60_000),
+  weekly: win(28, 10_080, 4 * DAY + 6 * HOUR),
+  buckets: [
+    {
+      name: 'Gemini · Weekly',
+      group: 'Gemini',
+      windowName: 'Weekly',
+      ...win(28, 10_080, 4 * DAY + 6 * HOUR)
+    },
+    {
+      name: 'Gemini · 5h',
+      group: 'Gemini',
+      windowName: '5h',
+      ...win(12, 300, 4 * HOUR + 15 * 60_000)
+    },
+    {
+      name: 'Claude/GPT · Weekly',
+      group: 'Claude/GPT',
+      windowName: 'Weekly',
+      ...win(9, 10_080, 4 * DAY + 6 * HOUR)
+    },
+    {
+      name: 'Claude/GPT · 5h',
+      group: 'Claude/GPT',
+      windowName: '5h',
+      ...win(0, 300, 4 * HOUR + 15 * 60_000)
+    }
+  ]
+})
+const agyPersonal = reading('antigravity', {
+  session: win(45, 300, 2 * HOUR + 10 * 60_000),
+  weekly: win(62, 10_080, 2 * DAY + 3 * HOUR),
+  buckets: [
+    {
+      name: 'Gemini · 5h',
+      group: 'Gemini',
+      windowName: '5h',
+      ...win(45, 300, 2 * HOUR + 10 * 60_000)
+    },
+    {
+      name: 'Gemini · Weekly',
+      group: 'Gemini',
+      windowName: 'Weekly',
+      ...win(62, 10_080, 2 * DAY + 3 * HOUR)
+    }
+  ]
+})
 const grok = reading('grok', { weekly: win(39, 10_080, 6 * DAY) })
 
-// Two Claude and two Codex accounts, one Codex never read, plus a single-login provider.
+// Two Claude, two Codex, and two Antigravity accounts, plus a single-login provider.
 const CHIPS = buildUsageRowChips({
-  providers: [claudeWork, codexAlpha, grok],
+  providers: [claudeWork, codexAlpha, agyWork, grok],
   accounts: 'all',
   accountsByProvider: {
     claude: [
@@ -81,7 +129,21 @@ const CHIPS = buildUsageRowChips({
       { key: 'alpha', selected: true, reading: null, name: { email: 'dev@alpha.io' } },
       { key: 'beta', selected: false, reading: codexBeta, name: { email: 'dev@beta.io' } },
       { key: 'gamma', selected: false, reading: null, name: { email: 'ops@gamma.io' } }
-    ] satisfies UsageAccountEntry[]
+    ] satisfies UsageAccountEntry[],
+    antigravity: [
+      {
+        key: 'agy-work',
+        selected: true,
+        reading: null,
+        name: { displayName: 'Work', email: 'gabriel@work.dev' }
+      },
+      {
+        key: 'agy-personal',
+        selected: false,
+        reading: agyPersonal,
+        name: { email: 'gabriel@personal.dev' }
+      }
+    ]
   }
 })
 
@@ -143,7 +205,7 @@ function popover(mode: StatusBarUsageMode) {
           <DropdownMenuTrigger>Usage</DropdownMenuTrigger>
           <DropdownMenuContent align="start" variant="picker" className="w-[440px]">
             <UsageRosterPanel
-              providers={[claudeWork, codexAlpha, grok]}
+              providers={[claudeWork, codexAlpha, agyWork, grok]}
               accountRows={CHIPS}
               display="used"
               statusBarUsageMode={mode}

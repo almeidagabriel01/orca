@@ -1,13 +1,17 @@
+import { useEffect, useState } from 'react'
 import { useAppStore } from '../../../store/index'
+import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import {
   emptyClaudeAccountsState,
   emptyCodexAccountsState
 } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
+import { callAntigravityAccounts } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import { useProviderAccountList } from '../accounts/use-provider-account-list'
 import { getClaudeAccountRosterSyncKey } from '../accounts/provider-account-sync-key'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 const LOCAL: RuntimeClientTarget = { kind: 'local' }
+const HOST_TARGET = { runtime: 'host', wslDistro: null } as const
 const EMPTY_CLAUDE = emptyClaudeAccountsState()
 const EMPTY_CODEX = emptyCodexAccountsState()
 
@@ -21,5 +25,24 @@ export function useLocalUsageAccountRosters(enabled: boolean) {
   )
   const claude = useProviderAccountList('claude', LOCAL, claudeKey, EMPTY_CLAUDE, enabled).accounts
   const codex = useProviderAccountList('codex', LOCAL, codexKey, EMPTY_CODEX, enabled).accounts
-  return { claude, codex }
+  const [antigravity, setAntigravity] = useState<AntigravityAccountState | undefined>(undefined)
+
+  useEffect(() => {
+    if (!enabled) {
+      return
+    }
+    let cancelled = false
+    void callAntigravityAccounts(LOCAL, HOST_TARGET, 'List')
+      .then((state) => {
+        if (!cancelled) {
+          setAntigravity(state)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [enabled])
+
+  return { claude, codex, antigravity }
 }

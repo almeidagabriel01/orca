@@ -272,6 +272,23 @@ export function getOwnerUsageAccounts(
   const agy = remote ? ownerUsage.accounts?.antigravity : localRosters.antigravity
   if ((agy?.accounts.length || agy?.currentAccount) && !failed?.includes('antigravity')) {
     result.antigravity = antigravityUsageAccountEntries(agy, ownerUsage, settings, ownLoginLabel)
+  } else if (
+    !failed?.includes('antigravity') &&
+    ownerUsage.rateLimits.antigravity &&
+    (ownerUsage.rateLimits.antigravity.buckets?.length ||
+      ownerUsage.rateLimits.antigravity.session ||
+      ownerUsage.rateLimits.antigravity.weekly)
+  ) {
+    result.antigravity = [
+      {
+        key: 'system-default',
+        selected: true,
+        reading: null,
+        isFetching: false,
+        name: {},
+        fallbackLabel: 'Antigravity'
+      }
+    ]
   }
   return result
 }

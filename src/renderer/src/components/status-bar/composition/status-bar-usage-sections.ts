@@ -40,7 +40,8 @@ export function getStatusBarUsageSections(
   p: ProviderRateLimits | null,
   mode: StatusBarUsageMode,
   t: Translate = translate,
-  windows: StatusBarUsageWindows = 'both'
+  windows: StatusBarUsageWindows = 'both',
+  secondaryPools: StatusBarSecondaryPoolOptions = {}
 ): StatusBarUsageSection[] {
   if (!p || p.status === 'idle' || p.status === 'unavailable') {
     return []
@@ -67,11 +68,18 @@ export function getStatusBarUsageSections(
       }
     ]
   }
+  const showFable = secondaryPools.showFable ?? true
+  const showAntigravityClaudeGpt = secondaryPools.showAntigravityClaudeGpt ?? true
   if (p.buckets?.length) {
     // Antigravity pool names vary by account tier.
-    const buckets = p.buckets.filter(
+    const rawBuckets = p.buckets.filter(
       (bucket) => p.provider === 'antigravity' || isCursorUsageBucket(bucket.name)
     )
+    const geminiBuckets =
+      p.provider === 'antigravity' && !showAntigravityClaudeGpt
+        ? rawBuckets.filter((bucket) => (bucket.group ?? '').toLowerCase().startsWith('gemini'))
+        : []
+    const buckets = geminiBuckets.length > 0 ? geminiBuckets : rawBuckets
     if (buckets.length > 0) {
       return filterUsageSectionsByWindow(
         buckets.map((bucket) => ({
@@ -96,7 +104,7 @@ export function getStatusBarUsageSections(
       p.weekly
         ? { key: 'weekly', window: p.weekly, label: formatRateLimitWindowChipLabel(p.weekly) }
         : null,
-      p.fableWeekly
+      showFable && p.fableWeekly
         ? {
             key: 'fableWeekly',
             window: p.fableWeekly,

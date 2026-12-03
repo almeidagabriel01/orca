@@ -44,7 +44,7 @@ export function antigravityUsageAccountEntries(
         displayName: antigravityAccountName(settings?.accountNames, email),
         email
       },
-      fallbackLabel: ownLoginLabel
+      fallbackLabel: email ? ownLoginLabel : 'Antigravity'
     })
   }
   return entries

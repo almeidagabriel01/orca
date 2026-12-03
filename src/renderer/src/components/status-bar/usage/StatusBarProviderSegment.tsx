@@ -263,7 +263,7 @@ function ProviderSegmentBody({
   const sections =
     isAccountChip && p
       ? getAccountChipSections(p, mode, t, activeWindows, activeSecondaryPools)
-      : getStatusBarUsageSections(p, mode, t, activeWindows)
+      : getStatusBarUsageSections(p, mode, t, activeWindows, activeSecondaryPools)
   const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
   // Why: an account chip's narrow form drops its window names; its tooltip still spells them out.
   const showLabels = isAccountChip ? !compact : mode === 'verbose' || !compact

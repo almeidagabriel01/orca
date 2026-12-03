@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import * as usageSections from '../composition/status-bar-usage-sections'
+import { getOwnerUsageRowChips } from '../composition/status-bar-usage-chips'
 import { ProviderSegment } from './StatusBarProviderSegment'
 import { UsageOverflowChip } from './usage-overflow-chip'
 import { usedSections, windowWordLabel } from './usage-headline-sections'
@@ -408,4 +409,129 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
   )
   expect(agyOff.container.textContent).not.toContain('Claude/GPT')
   agyOff.unmount()
+})
+
+it('keeps Antigravity in accountRows when Local Mac currentAccount is unread and hides Claude/GPT in both account and grouped-pool chips when disabled', () => {
+  const agy: ProviderRateLimits = {
+    provider: 'antigravity',
+    status: 'ok',
+    session: null,
+    weekly: null,
+    buckets: [
+      {
+        name: 'Gemini 5h',
+        group: 'Gemini',
+        usedPercent: 27,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Gemini wk',
+        group: 'Gemini',
+        usedPercent: 97,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT 5h',
+        group: 'Claude/GPT',
+        usedPercent: 0,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT wk',
+        group: 'Claude/GPT',
+        usedPercent: 50,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      }
+    ],
+    updatedAt: 1,
+    error: null
+  }
+
+  const unreadWithEmail = getOwnerUsageRowChips({
+    ownerUsage: {
+      owner: null,
+      remoteOwner: null,
+      accounts: null,
+      refreshRemote: async () => undefined,
+      rateLimits: {
+        claude: null,
+        codex: null,
+        opencodeGo: null,
+        kimi: null,
+        antigravity: agy,
+        minimax: null,
+        grok: null,
+        cursor: null,
+        zcode: null,
+        muse: null,
+        minimaxCookieConfigured: false,
+        minimaxApiKeyConfigured: false,
+        opencodeGoApiKeyConfigured: false,
+        grokAuthConfigured: false,
+        cursorAuthConfigured: false,
+        claudeTarget: { runtime: 'host', wslDistro: null },
+        codexTarget: { runtime: 'host', wslDistro: null },
+        inactiveClaudeAccounts: [],
+        inactiveCodexAccounts: []
+      }
+    },
+    settings: null,
+    providers: [agy],
+    accounts: 'all',
+    localRosters: {
+      antigravity: {
+        accounts: [],
+        activeAccountId: null,
+        selectedAccountId: null,
+        currentAccount: {
+          email: null,
+          subject: null,
+          authMethod: '',
+          identityKnown: false,
+          unread: true,
+          lastKnownEmail: 'gabriel@example.com'
+        }
+      }
+    }
+  })
+  expect(unreadWithEmail.usageChips).toHaveLength(1)
+  expect(unreadWithEmail.usageChips[0]?.accountLabel).toBe('gabriel')
+
+  const unreadChip = render(
+    <ProviderSegment
+      p={agy}
+      accountLabel={unreadWithEmail.usageChips[0]?.accountLabel}
+      selected
+      mode="verbose"
+      windows="both"
+      showAntigravityClaudeGpt={false}
+      display="used"
+    />
+  )
+  expect(unreadChip.container.textContent).toContain('gabriel')
+  expect(unreadChip.container.textContent).toContain('5h')
+  expect(unreadChip.container.textContent).toContain('7d')
+  expect(unreadChip.container.textContent).not.toContain('Claude/GPT')
+  unreadChip.unmount()
+
+  const groupedOff = render(
+    <ProviderSegment
+      p={agy}
+      mode="verbose"
+      windows="both"
+      showAntigravityClaudeGpt={false}
+      display="used"
+    />
+  )
+  expect(groupedOff.container.textContent).toContain('Gemini')
+  expect(groupedOff.container.textContent).not.toContain('Claude/GPT')
+  groupedOff.unmount()
 })

@@ -15,6 +15,7 @@ import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices
 import { ClaudeSwitcherMenu } from './accounts/ClaudeSwitcherMenu'
 import { CodexSwitcherMenu } from './accounts/CodexSwitcherMenu'
 import { ProviderDetailsMenu } from './usage/ProviderDetailsMenu'
+import { AntigravitySignInCard } from './accounts/AntigravitySignInCard'
 import {
   ClippedRowProviderSegment,
   ProviderSegment,
@@ -160,6 +161,11 @@ export function StatusBarUsageArea({
         provider={p}
         asSubmenu
         triggerContent={rowNode}
+        topContent={
+          p.provider === 'antigravity' && sessionOwner ? (
+            <AntigravitySignInCard owner={sessionOwner} hostLabel={remoteOwner?.label} />
+          ) : undefined
+        }
         ariaLabel={t(
           'auto.components.status.bar.UsageRosterPanel.openDetails',
           'Open usage details'

@@ -10,7 +10,7 @@ import {
 } from './account-sync-reconcile'
 
 function fakePort(initial: SyncLocalAccount[], active: string | null = null) {
-  const state = { accounts: [...initial], active, created: [] as string[], selectFails: false }
+  const state = { accounts: [...initial], active, created: new Array<string>(), selectFails: false }
   const port: AccountSyncPort = {
     provider: 'claude',
     listAccounts: () => state.accounts,
@@ -47,8 +47,8 @@ function fakePort(initial: SyncLocalAccount[], active: string | null = null) {
 }
 
 function memoryMeta(): AccountSyncMetaStore & { value: AccountSyncMeta | undefined } {
-  const store = {
-    value: undefined as AccountSyncMeta | undefined,
+  const store: AccountSyncMetaStore & { value: AccountSyncMeta | undefined } = {
+    value: undefined,
     get: () => store.value,
     set: (m: AccountSyncMeta) => {
       store.value = m
@@ -56,6 +56,8 @@ function memoryMeta(): AccountSyncMetaStore & { value: AccountSyncMeta | undefin
   }
   return store
 }
+
+const FUTURE = 9_000_000_000_000
 
 const acc = (
   id: string,
@@ -120,7 +122,7 @@ describe('applyRemoteManifest', () => {
       meta,
       remoteOf({
         accounts: [synced('b', { order: 1, displayName: 'Work' })],
-        active: [{ provider: 'claude', accountId: 'b', updatedAt: Date.now() + 10_000 }]
+        active: [{ provider: 'claude', accountId: 'b', updatedAt: FUTURE }]
       })
     )
     expect(state.created).toEqual(['b'])
@@ -181,7 +183,7 @@ describe('applyRemoteManifest', () => {
       memoryMeta(),
       remoteOf({
         accounts: [synced('b')],
-        active: [{ provider: 'claude', accountId: 'b', updatedAt: Date.now() + 10_000 }]
+        active: [{ provider: 'claude', accountId: 'b', updatedAt: FUTURE }]
       })
     )
     expect(state.active).toBe('a')

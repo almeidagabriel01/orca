@@ -144,6 +144,10 @@ export class ClaudeAccountSelection {
         organizationName: login.organizationName
       }
     }
+    // A synced account waits for its own credential; System default must not stand in for it.
+    if (account.awaitingCredential) {
+      return { ...summary, home, needsSignIn: true }
+    }
     // Allow System default to supply the login until the account signs in separately.
     return this.runtimeAuth.router.coveredBySystemDefault(account.id)
       ? { ...summary, home, runsOnSystemDefault: true }
@@ -161,7 +165,8 @@ export class ClaudeAccountSelection {
       organizationName: account.organizationName ?? null,
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
-      lastAuthenticatedAt: account.lastAuthenticatedAt
+      lastAuthenticatedAt: account.lastAuthenticatedAt,
+      ...(account.awaitingCredential ? { awaitingCredential: true as const } : {})
     }
   }
 

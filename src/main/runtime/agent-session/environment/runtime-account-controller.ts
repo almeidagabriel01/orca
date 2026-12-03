@@ -341,7 +341,7 @@ export class RuntimeAccountController {
     )
   }
 
-  private requireServices(): RuntimeAccountServices {
+  requireServices(): RuntimeAccountServices {
     if (!this.services) {
       throw new Error(
         this.hostAccounts.current

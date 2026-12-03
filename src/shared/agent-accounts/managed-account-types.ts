@@ -30,6 +30,8 @@ export type CodexManagedAccount = {
   createdAt: number
   updatedAt: number
   lastAuthenticatedAt: number
+  /** Created from another host's account sync and still holds no credential; cleared by the next sign-in. */
+  awaitingCredential?: true
 }
 
 export type CodexManagedAccountSummary = {
@@ -45,6 +47,8 @@ export type CodexManagedAccountSummary = {
   createdAt: number
   updatedAt: number
   lastAuthenticatedAt: number
+  /** Created from another host's account sync and still holds no credential; cleared by the next sign-in. */
+  awaitingCredential?: true
 }
 
 /** Read-only identity of real ~/.codex for system-default (activeAccountId:null) display/attribution; this path never writes it. */
@@ -90,6 +94,8 @@ export type ClaudeManagedAccount = {
   createdAt: number
   updatedAt: number
   lastAuthenticatedAt: number
+  /** Created from another host's account sync and still holds no credential; cleared by the next sign-in. */
+  awaitingCredential?: true
 }
 
 export type ClaudeManagedAccountSummary = {
@@ -105,6 +111,8 @@ export type ClaudeManagedAccountSummary = {
   createdAt: number
   updatedAt: number
   lastAuthenticatedAt: number
+  /** Created from another host's account sync and still holds no credential; cleared by the next sign-in. */
+  awaitingCredential?: true
   /** Its folder holds no login yet, e.g. an account saved by an older Orca; it needs a sign-in. */
   needsSignIn?: true
   /** Its folder holds no login, so its launches run on System default, signed in to it. */

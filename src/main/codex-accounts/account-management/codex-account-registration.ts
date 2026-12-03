@@ -78,6 +78,33 @@ export class CodexAccountRegistration {
     }
   }
 
+  /** Saves an account that another host synced: an empty managed home, no login yet. */
+  async createAwaitingCredential(account: {
+    id: string
+    email: string | null
+    updatedAt: number
+  }): Promise<void> {
+    if (this.dependencies.selection.findAccount(account.id)) {
+      return
+    }
+    const home = await this.dependencies.managedHomes.create(account.id, { runtime: 'host' })
+    const now = Date.now()
+    this.dependencies.selection.saveSettings({
+      codexManagedAccounts: [
+        ...this.dependencies.store.getSettings().codexManagedAccounts,
+        {
+          id: account.id,
+          email: account.email ?? '',
+          ...home,
+          createdAt: now,
+          updatedAt: account.updatedAt,
+          lastAuthenticatedAt: 0,
+          awaitingCredential: true
+        }
+      ]
+    })
+  }
+
   async addFromHome(
     sourceHome: string,
     target?: CodexAccountAddTarget
@@ -138,7 +165,8 @@ export class CodexAccountRegistration {
             workspaceLabel: identity.workspaceLabel,
             workspaceAccountId: identity.workspaceAccountId,
             updatedAt: now,
-            lastAuthenticatedAt: now
+            lastAuthenticatedAt: now,
+            awaitingCredential: undefined
           }
         : entry
     )

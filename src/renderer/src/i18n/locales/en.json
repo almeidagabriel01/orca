@@ -15543,6 +15543,11 @@
           "cancel": "Cancel",
           "confirm": "Remove",
           "unknownHost": "Unknown host"
+        },
+        "AccountSyncButton": {
+          "failed": "Could not sync accounts with every host.",
+          "done": "Accounts synced.",
+          "label": "Sync now"
         }
       },
       "right": {
@@ -26342,7 +26347,11 @@
         "freshRestarts_other": "{{count}} start new conversations, because Orca doesn't know which ones they were in."
       },
       "renameFailed": "Antigravity account update failed.",
-      "unreadFallbackDetail": "Last known login · keychain changed"
+      "unreadFallbackDetail": "Last known login · keychain changed",
+      "syncNeedsSignInHost": "Antigravity needs sign-in on {{host}}",
+      "syncNeedsSignIn": "Antigravity needs sign-in",
+      "syncSignInHint": "Account sync does not copy this login. Sign in once here; this machine then works on its own.",
+      "syncSignInAction": "Sign in with Google"
     },
     "claude": {
       "added": "Account added. Select it to use it for the next Claude you start.",

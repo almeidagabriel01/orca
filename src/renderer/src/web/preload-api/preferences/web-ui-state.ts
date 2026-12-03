@@ -20,6 +20,7 @@ import type {
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { normalizeStatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { normalizeStatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
+import { normalizeStatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
 import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { mergeWorkspaceCleanupUIState } from '../../../../../shared/workspace-cleanup/workspace-cleanup-ui-state'
@@ -60,6 +61,9 @@ export function mergeWebUIState(
     ),
     statusBarUsageAccounts: normalizeStatusBarUsageAccounts(
       safeUpdates.statusBarUsageAccounts ?? base.statusBarUsageAccounts
+    ),
+    statusBarUsageWindows: normalizeStatusBarUsageWindows(
+      safeUpdates.statusBarUsageWindows ?? base.statusBarUsageWindows
     ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(
       safeUpdates.statusBarUsageFormat ?? base.statusBarUsageFormat

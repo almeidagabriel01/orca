@@ -14,6 +14,7 @@ import { formatPlanLabel } from './usage-roster-formatting'
 import { getUsageRosterRowState, type UsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
+import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
 import { UsageRowPreferencePickers } from './UsageRowPreferencePickers'
 import { sortUsageRosterRows, type UsageRowChip } from '../composition/status-bar-usage-chips'
 import { SelectedAccountBadge } from './account-usage-chip'
@@ -246,6 +247,8 @@ export function UsageRosterPanel({
   onStatusBarUsageModeChange,
   usageAccounts,
   onUsageAccountsChange,
+  usageWindows,
+  onUsageWindowsChange,
   isRefreshing,
   onRefresh,
   onOpenProvider,
@@ -266,6 +269,8 @@ export function UsageRosterPanel({
   /** Present where saved accounts could add chips to the row. */
   usageAccounts?: StatusBarUsageAccounts
   onUsageAccountsChange?: (accounts: StatusBarUsageAccounts) => void
+  usageWindows?: StatusBarUsageWindows
+  onUsageWindowsChange?: (windows: StatusBarUsageWindows) => void
   isRefreshing: boolean
   onRefresh: () => void
   onOpenProvider: (provider: ProviderId) => void
@@ -320,6 +325,7 @@ export function UsageRosterPanel({
         {...(usageAccounts && onUsageAccountsChange
           ? { usageAccounts, onUsageAccountsChange }
           : {})}
+        {...(usageWindows && onUsageWindowsChange ? { usageWindows, onUsageWindowsChange } : {})}
       />
       <div className="border-t border-border/70" />
       {sorted.map((entry, index) => {

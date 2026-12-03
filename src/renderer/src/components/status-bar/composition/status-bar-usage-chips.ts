@@ -4,7 +4,6 @@ import type {
   ProviderRateLimits
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
-import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type {
   ClaudeRateLimitAccountsState,
@@ -28,11 +27,8 @@ import {
   resolveCodexStatusAccountState
 } from '../accounts/status-bar-codex-accounts'
 import { claudeRowUsageId, getCodexStatusRuntimeKey } from '../accounts/status-bar-runtime-targets'
-import { USAGE_WARNING_PERCENT } from '../usage/usage-health-tone'
-import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
-import { getStatusBarUsageSections, type StatusBarUsageSection } from './status-bar-usage-sections'
-import { getUsageHeadlineSection } from '../usage/usage-headline-sections'
+export { getAccountChipSections } from './status-bar-usage-sections'
 import { usageAccountIdentity } from './usage-account-memory'
 
 type ProviderId = ProviderRateLimits['provider']
@@ -168,50 +164,6 @@ export function sortUsageRosterRows(
   }
   const used = (row: UsageRowChip) => groupUsed.get(row.p.provider) ?? -1
   return [...rows].sort((a, b) => used(b) - used(a))
-}
-
-/** Chip sections for an account chip: fixed window names, so each number says what it measures. */
-export function getAccountChipSections(
-  p: ProviderRateLimits,
-  mode: StatusBarUsageMode,
-  t: Translate = translate
-): StatusBarUsageSection[] {
-  if (!p.session && !p.weekly) {
-    return getStatusBarUsageSections(p, mode, t)
-  }
-  if (mode === 'compact') {
-    // Why primary: an unlabelled lone number must be the 5h or weekly one; Fable stays in the tooltip.
-    const headline = getUsageHeadlineSection(p, t)
-    return headline ? [{ key: 'headline', ...headline }] : []
-  }
-  const sections: StatusBarUsageSection[] = []
-  if (p.session) {
-    sections.push({
-      key: 'session',
-      window: p.session,
-      // Why words: the wide chip reads like the popover; the narrow one hides labels anyway.
-      label: t('auto.components.status.bar.tooltip.94038ad2fa', 'Session'),
-      labelFirst: true
-    })
-  }
-  if (p.weekly) {
-    sections.push({
-      key: 'weekly',
-      window: p.weekly,
-      label: t('auto.components.status.bar.tooltip.252c096536', 'Weekly'),
-      labelFirst: true
-    })
-  }
-  // Why only when tight: a spent Fable window caps the account even when 5h and weekly are calm.
-  if (p.fableWeekly && clampUsedPercent(p.fableWeekly.usedPercent) >= USAGE_WARNING_PERCENT) {
-    sections.push({
-      key: 'fableWeekly',
-      window: p.fableWeekly,
-      label: t('auto.components.status.bar.StatusBar.a79c64f87e', 'Fable'),
-      labelFirst: true
-    })
-  }
-  return sections
 }
 
 const EMPTY_ROSTER = { accounts: [], activeAccountId: null }

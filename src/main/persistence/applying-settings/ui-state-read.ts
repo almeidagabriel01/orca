@@ -12,6 +12,7 @@ import {
 import { normalizeUsagePercentageDisplay } from '../../../shared/agent-usage/display/usage-percentage-display'
 import { normalizeStatusBarUsageMode } from '../../../shared/status-bar/status-bar-usage-mode'
 import { normalizeStatusBarUsageAccounts } from '../../../shared/status-bar/status-bar-usage-accounts'
+import { normalizeStatusBarUsageWindows } from '../../../shared/status-bar/status-bar-usage-windows'
 import { normalizeStatusBarUsageFormat } from '../../../shared/status-bar/status-bar-usage-format'
 import { clampMarkdownTocPanelWidth } from '../../../shared/editor/markdown/markdown-toc-panel-width'
 import { normalizeSidebarBotsHeight } from '../../../shared/sidebar-bots-height'
@@ -64,6 +65,7 @@ export function getPersistedUI(
     usagePercentageDisplay: normalizeUsagePercentageDisplay(state.ui?.usagePercentageDisplay),
     statusBarUsageMode: normalizeStatusBarUsageMode(state.ui?.statusBarUsageMode),
     statusBarUsageAccounts: normalizeStatusBarUsageAccounts(state.ui?.statusBarUsageAccounts),
+    statusBarUsageWindows: normalizeStatusBarUsageWindows(state.ui?.statusBarUsageWindows),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(state.ui?.statusBarUsageFormat),
     statusBarCompactChangeNoticeDismissed:
       state.ui?.statusBarCompactChangeNoticeDismissed !== false,

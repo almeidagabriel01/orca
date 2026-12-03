@@ -240,40 +240,98 @@ const vpsAgyGrouped: ProviderRateLimits = {
 
 export const vpsSingleAntigravityWorking = defineFixture({
   width: 1240,
-  render: () => (
-    <div className="flex flex-col gap-2 bg-background p-3 text-xs text-muted-foreground">
-      <span>VPS: Claude + 1 Antigravity account (working session)</span>
-      <div className="flex h-[22px] items-center gap-3 whitespace-nowrap border-t border-border bg-sidebar px-2 text-xs">
-        <UsageUnitLabel display="used" />
-        <ProviderSegment
-          p={claudeWork}
-          accountLabel="Beyond"
-          selected
-          display="used"
-          mode="verbose"
-        />
-        <ProviderSegment
-          p={vpsAgyGrouped}
-          accountLabel="gabriel"
-          selected
-          display="used"
-          mode="verbose"
-          sessions={[
-            {
-              key: 'chat:vps-agy-1',
-              provider: 'antigravity',
-              account: { kind: 'selected' },
-              state: 'working',
-              title: 'VPS worker',
-              workspaceId: 'ws-vps',
-              since: Date.now() - 120_000,
-              open: { kind: 'chat', workspaceId: 'ws-vps', sessionId: 'vps-agy-1' }
-            }
-          ]}
-        />
+  render: () => {
+    const workingSession = [
+      {
+        key: 'chat:vps-agy-1',
+        provider: 'antigravity' as const,
+        account: { kind: 'selected' as const },
+        state: 'working' as const,
+        title: 'VPS worker',
+        workspaceId: 'ws-vps',
+        since: Date.now() - 120_000,
+        open: { kind: 'chat' as const, workspaceId: 'ws-vps', sessionId: 'vps-agy-1' }
+      }
+    ]
+    return (
+      <div className="flex flex-col gap-3 bg-background p-3 text-xs text-muted-foreground">
+        <span>Status bar — Both (Session + Weekly)</span>
+        <div className="flex h-[22px] items-center gap-3 whitespace-nowrap border-t border-border bg-sidebar px-2 text-xs">
+          <UsageUnitLabel display="used" />
+          <ProviderSegment
+            p={claudeWork}
+            accountLabel="Beyond"
+            selected
+            display="used"
+            mode="verbose"
+            windows="both"
+          />
+          <ProviderSegment
+            p={vpsAgyGrouped}
+            accountLabel="gabriel"
+            selected
+            display="used"
+            mode="verbose"
+            windows="both"
+            sessions={workingSession}
+          />
+        </div>
+        <span>Status bar — Weekly only</span>
+        <div className="flex h-[22px] items-center gap-3 whitespace-nowrap border-t border-border bg-sidebar px-2 text-xs">
+          <UsageUnitLabel display="used" />
+          <ProviderSegment
+            p={claudeWork}
+            accountLabel="Beyond"
+            selected
+            display="used"
+            mode="verbose"
+            windows="weekly"
+          />
+          <ProviderSegment
+            p={vpsAgyGrouped}
+            accountLabel="gabriel"
+            selected
+            display="used"
+            mode="verbose"
+            windows="weekly"
+            sessions={workingSession}
+          />
+        </div>
+        <span>Usage menu with Both / Session / Weekly control</span>
+        <div className="h-[520px]">
+          <DropdownMenu defaultOpen modal={false}>
+            <DropdownMenuTrigger>Usage</DropdownMenuTrigger>
+            <DropdownMenuContent align="start" variant="picker" className="w-[440px]">
+              <UsageRosterPanel
+                providers={[claudeWork, vpsAgyGrouped]}
+                accountRows={[
+                  { id: 'claude', p: claudeWork, accountLabel: 'Beyond', selected: true },
+                  { id: 'antigravity', p: vpsAgyGrouped, accountLabel: 'gabriel', selected: true }
+                ]}
+                display="used"
+                statusBarUsageMode="verbose"
+                onStatusBarUsageModeChange={noop}
+                usageAccounts="all"
+                onUsageAccountsChange={noop}
+                usageWindows="both"
+                onUsageWindowsChange={noop}
+                isRefreshing={false}
+                onRefresh={noop}
+                onOpenProvider={noop}
+                onSignIn={noop}
+                canSignIn={() => false}
+                onManageAccounts={noop}
+                onUsageDetails={noop}
+                sessionsForRow={(entry) =>
+                  entry.p.provider === 'antigravity' ? workingSession : []
+                }
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 })
 
 function popover(mode: StatusBarUsageMode) {

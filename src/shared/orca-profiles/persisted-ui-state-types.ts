@@ -12,6 +12,7 @@ import type { FeatureInteractionState } from '../feature-education/interactions/
 import type { UsagePercentageDisplay } from '../agent-usage/display/usage-percentage-display'
 import type { StatusBarUsageMode } from '../status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '../status-bar/status-bar-usage-accounts'
+import type { StatusBarUsageWindows } from '../status-bar/status-bar-usage-windows'
 import type { StatusBarUsageFormat } from '../status-bar/status-bar-usage-format'
 import type { PersistedTrustedOrcaHooks } from '../workspace-setup/orca-yaml-hook-types'
 import type { CustomPet } from '../pets/pet-types'
@@ -180,6 +181,8 @@ export type PersistedUIState = {
   statusBarUsageMode?: StatusBarUsageMode
   /** Client-side footer presentation; absent shows only each provider's active account. */
   statusBarUsageAccounts?: StatusBarUsageAccounts
+  /** Client-side footer presentation; absent shows both session and weekly windows. */
+  statusBarUsageWindows?: StatusBarUsageWindows
   /** User template for footer usage text; empty template keeps the built-in rendering. */
   statusBarUsageFormat?: StatusBarUsageFormat
   dismissedUpdateVersion: string | null

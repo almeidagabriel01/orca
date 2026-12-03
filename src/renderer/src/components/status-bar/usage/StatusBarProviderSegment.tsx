@@ -10,6 +10,7 @@ import {
   clampUsedPercent
 } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
+import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
 import { formatCurrencyAmount } from '../../../../../shared/agent-usage/display/currency-format'
 import { formatCreditCount } from '../../../../../shared/agent-usage/display/credit-count-format'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
@@ -166,6 +167,8 @@ type ProviderSegmentProps = {
   compact?: boolean
   display: UsagePercentageDisplay
   mode?: StatusBarUsageMode
+  /** Which windows to display in the status bar: both, session only, or weekly only. */
+  windows?: StatusBarUsageWindows
   /** The user's usage setting; the compact look follows it, not the width-driven `mode`. */
   barMode?: StatusBarUsageMode
   /** Remote host the readings come from; the chip tooltip would otherwise hide the row's. */
@@ -211,6 +214,7 @@ function ProviderSegmentBody({
   compact = false,
   display,
   mode = 'verbose',
+  windows,
   barMode = mode,
   hostLabel,
   countdownActive = true,
@@ -229,6 +233,8 @@ function ProviderSegmentBody({
     </>
   )
   const usageFormat = useAppStore((state) => state.statusBarUsageFormat)
+  const storeUsageWindows = useAppStore((state) => state.statusBarUsageWindows)
+  const activeWindows = windows ?? storeUsageWindows
   const colorRule = useUsageColorRule()
   const template = resolveStatusBarUsageTemplate(usageFormat, provider)
   const statusLabel = p ? getProviderUsageStatusLabel(p, t) : ''
@@ -241,24 +247,23 @@ function ProviderSegmentBody({
       : getTightestUsageSection(p, t, 'all')
     : null
   const sections =
-    isAccountChip && p ? getAccountChipSections(p, mode, t) : getStatusBarUsageSections(p, mode, t)
+    isAccountChip && p
+      ? getAccountChipSections(p, mode, t, activeWindows)
+      : getStatusBarUsageSections(p, mode, t, activeWindows)
   const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
   // Why: an account chip's narrow form drops its window names; its tooltip still spells them out.
   const showLabels = isAccountChip ? !compact : mode === 'verbose' || !compact
   // Why: gate only the clock, never the label, so visibility can't change width and re-trigger itself.
+  const sessionResetAt =
+    sections.find((section) => section.key === 'session')?.window.resetsAt ?? p?.session?.resetsAt
   const now = useResetCountdownClock(
     !countdownActive
       ? []
       : template && p
         ? [p.session?.resetsAt, p.weekly?.resetsAt, p.fableWeekly?.resetsAt, p.monthly?.resetsAt]
-        : // Why: a wide account chip shows its session reset and any warning pool resets, which must count down.
+        : // Why: a wide account chip shows its session reset, which must count down.
           isAccountChip && showLabels
-          ? [
-              p?.session?.resetsAt,
-              ...groupedBuckets
-                .filter((bucket) => clampUsedPercent(bucket.usedPercent) >= USAGE_WARNING_PERCENT)
-                .map((bucket) => bucket.resetsAt)
-            ]
+          ? [sessionResetAt]
           : mode === 'verbose'
             ? groupedBuckets
                 .filter((bucket) => clampUsedPercent(bucket.usedPercent) >= USAGE_WARNING_PERCENT)
@@ -374,7 +379,7 @@ function ProviderSegmentBody({
             section={section}
             divider={index > 0}
             label={
-              mode === 'compact'
+              mode === 'compact' || isAccountChip
                 ? section.label
                 : formatStatusBarSectionLabel(p, section, now, t, sectionPoolLabels)
             }

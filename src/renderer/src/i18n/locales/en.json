@@ -25135,6 +25135,15 @@
           "thisDevice": "this device",
           "readOn": "Updated {{time}} on {{host}}"
         },
+        "windows": {
+          "aria": "Windows in the status bar",
+          "both": "Both",
+          "bothTooltip": "Show both session and weekly windows in the status bar",
+          "session": "Session",
+          "sessionTooltip": "Show only the 5-hour session window in the status bar",
+          "weekly": "Weekly",
+          "weeklyTooltip": "Show only the weekly window in the status bar"
+        },
         "pace": {
           "over": "{{points}}% over pace",
           "under": "{{points}}% under pace",

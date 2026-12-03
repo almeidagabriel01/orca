@@ -1,7 +1,4 @@
-import {
-  DEFAULT_STATUS_BAR_USAGE_FORMAT,
-  normalizeStatusBarUsageFormat
-} from '../../../../../shared/status-bar/status-bar-usage-format'
+import { createStatusBarUsagePreferenceActions } from './status-bar-usage-preference-actions'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { workspaceHostScopeForVisibleHosts } from '../../../../../shared/workspace-view/workspace-host-visibility'
 import { createAgentsViewPreferenceActions } from './ui-slice-agents-view-preference-actions'
@@ -20,14 +17,6 @@ import {
   DEFAULT_USAGE_PERCENTAGE_DISPLAY,
   normalizeUsagePercentageDisplay
 } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import {
-  DEFAULT_STATUS_BAR_USAGE_MODE,
-  normalizeStatusBarUsageMode
-} from '../../../../../shared/status-bar/status-bar-usage-mode'
-import {
-  DEFAULT_STATUS_BAR_USAGE_ACCOUNTS,
-  normalizeStatusBarUsageAccounts
-} from '../../../../../shared/status-bar/status-bar-usage-accounts'
 import {
   normalizeExecutionHostOrder,
   normalizeExecutionHostScope,
@@ -298,30 +287,6 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
         usagePercentageDisplayChangeNoticeDismissed: true
       })
     },
-    statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },
-    setStatusBarUsageFormat: (format) => {
-      const normalized = normalizeStatusBarUsageFormat(format)
-      window.api.ui.set({ statusBarUsageFormat: normalized }).catch(console.error)
-      set({ statusBarUsageFormat: normalized })
-    },
-    statusBarUsageAccounts: DEFAULT_STATUS_BAR_USAGE_ACCOUNTS,
-    setStatusBarUsageAccounts: (accounts) => {
-      const normalized = normalizeStatusBarUsageAccounts(accounts)
-      window.api.ui.set({ statusBarUsageAccounts: normalized }).catch(console.error)
-      set({ statusBarUsageAccounts: normalized })
-    },
-    statusBarUsageMode: DEFAULT_STATUS_BAR_USAGE_MODE,
-    setStatusBarUsageMode: (mode) => {
-      const normalized = normalizeStatusBarUsageMode(mode)
-      // Why: choosing either mode discovers the selector; old hosts never arm the new notice.
-      const updates = {
-        statusBarUsageMode: normalized,
-        ...(!get().statusBarCompactChangeNoticeDismissed
-          ? { statusBarCompactChangeNoticeDismissed: true }
-          : {})
-      }
-      window.api.ui.set(updates).catch(console.error)
-      set(updates)
-    }
+    ...createStatusBarUsagePreferenceActions(set, get)
   }
 }

@@ -68,6 +68,8 @@ export function StatusBarUsageArea({
     hasSavedAccounts,
     statusBarUsageAccounts,
     setStatusBarUsageAccounts,
+    statusBarUsageWindows,
+    setStatusBarUsageWindows,
     setStatusBarUsageMode,
     showEmptyUsageCta,
     statusBarUsageMode,
@@ -218,6 +220,7 @@ export function StatusBarUsageArea({
                       compact={usageCompact}
                       display={usagePercentageDisplay}
                       mode={usageMode}
+                      windows={statusBarUsageWindows}
                       sessions={chipSessions(chip)}
                       readOn={chip.readOn}
                       barMode={statusBarUsageMode}
@@ -266,6 +269,8 @@ export function StatusBarUsageArea({
                         onUsageAccountsChange: setStatusBarUsageAccounts
                       }
                     : {})}
+                  usageWindows={statusBarUsageWindows}
+                  onUsageWindowsChange={setStatusBarUsageWindows}
                   isRefreshing={isRefreshing || anyFetching}
                   onRefresh={handleRefresh}
                   onOpenProvider={handleOpenProviderAccounts}
@@ -337,6 +342,7 @@ export function StatusBarUsageArea({
                   compact={level.compact}
                   display={usagePercentageDisplay}
                   mode={levelMode(index)}
+                  windows={statusBarUsageWindows}
                   barMode={statusBarUsageMode}
                   countdownActive={false}
                   measuring

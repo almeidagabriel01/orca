@@ -51,7 +51,7 @@ it('keeps naming hidden providers in the overflow chip tooltip', () => {
   expect(chipTitle(container)).toBe('Also: Claude Fable 96% used')
 })
 
-it('renders Antigravity account chip with border, activity ring, name, and per-window bars', () => {
+it('renders Antigravity account chip with Session/Weekly labels, activity ring, and per-window bars', () => {
   const agy: ProviderRateLimits = {
     provider: 'antigravity',
     status: 'ok',
@@ -67,9 +67,17 @@ it('renders Antigravity account chip with border, activity ring, name, and per-w
         resetDescription: null
       },
       {
+        name: 'Gemini wk',
+        group: 'Gemini',
+        usedPercent: 84,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
         name: 'Claude/GPT 5h',
         group: 'Claude/GPT',
-        usedPercent: 50,
+        usedPercent: 10,
         windowMinutes: 300,
         resetsAt: null,
         resetDescription: null
@@ -84,6 +92,7 @@ it('renders Antigravity account chip with border, activity ring, name, and per-w
       accountLabel="gabriel"
       selected
       mode="verbose"
+      windows="both"
       display="used"
       sessions={[
         {
@@ -102,10 +111,108 @@ it('renders Antigravity account chip with border, activity ring, name, and per-w
   expect(container.querySelector('[data-usage-account-chip]')).not.toBeNull()
   expect(container.querySelector('[data-usage-activity="working"]')).not.toBeNull()
   expect(container.textContent).toContain('gabriel')
-  expect(container.textContent).toContain('Gemini 5h')
+  expect(container.textContent).toContain('Session')
   expect(container.textContent).toContain('32%')
-  expect(container.textContent).toContain('Claude/GPT 5h')
-  expect(container.textContent).toContain('50%')
+  expect(container.textContent).toContain('Weekly')
+  expect(container.textContent).toContain('84%')
+  expect(container.textContent).not.toContain('Gemini')
   // Wide account chips render a progress bar per window, matching Claude's ChipWindow layout.
   expect(container.querySelectorAll('[data-usage-bar]').length).toBe(2)
+})
+
+it('filters status bar windows to both, session, or weekly across Claude, Codex, and Antigravity', () => {
+  const claude: ProviderRateLimits = {
+    provider: 'claude',
+    status: 'ok',
+    session: { usedPercent: 12, windowMinutes: 300, resetsAt: null, resetDescription: null },
+    weekly: { usedPercent: 41, windowMinutes: 10_080, resetsAt: null, resetDescription: null },
+    updatedAt: 1,
+    error: null
+  }
+  const codex: ProviderRateLimits = {
+    provider: 'codex',
+    status: 'ok',
+    session: { usedPercent: 20, windowMinutes: 300, resetsAt: null, resetDescription: null },
+    weekly: { usedPercent: 55, windowMinutes: 10_080, resetsAt: null, resetDescription: null },
+    updatedAt: 1,
+    error: null
+  }
+  const agy: ProviderRateLimits = {
+    provider: 'antigravity',
+    status: 'ok',
+    session: null,
+    weekly: null,
+    buckets: [
+      {
+        name: 'Gemini 5h',
+        group: 'Gemini',
+        usedPercent: 32,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Gemini wk',
+        group: 'Gemini',
+        usedPercent: 84,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      }
+    ],
+    updatedAt: 1,
+    error: null
+  }
+
+  for (const [provider, sessionPct, weeklyPct] of [
+    [claude, '12%', '41%'],
+    [codex, '20%', '55%'],
+    [agy, '32%', '84%']
+  ] as const) {
+    const both = render(
+      <ProviderSegment
+        p={provider}
+        accountLabel="acct"
+        selected
+        mode="verbose"
+        windows="both"
+        display="used"
+      />
+    )
+    expect(both.container.textContent).toContain('Session')
+    expect(both.container.textContent).toContain(sessionPct)
+    expect(both.container.textContent).toContain('Weekly')
+    expect(both.container.textContent).toContain(weeklyPct)
+    both.unmount()
+
+    const sessionOnly = render(
+      <ProviderSegment
+        p={provider}
+        accountLabel="acct"
+        selected
+        mode="verbose"
+        windows="session"
+        display="used"
+      />
+    )
+    expect(sessionOnly.container.textContent).toContain('Session')
+    expect(sessionOnly.container.textContent).toContain(sessionPct)
+    expect(sessionOnly.container.textContent).not.toContain('Weekly')
+    sessionOnly.unmount()
+
+    const weeklyOnly = render(
+      <ProviderSegment
+        p={provider}
+        accountLabel="acct"
+        selected
+        mode="verbose"
+        windows="weekly"
+        display="used"
+      />
+    )
+    expect(weeklyOnly.container.textContent).toContain('Weekly')
+    expect(weeklyOnly.container.textContent).toContain(weeklyPct)
+    expect(weeklyOnly.container.textContent).not.toContain('Session')
+    weeklyOnly.unmount()
+  }
 })

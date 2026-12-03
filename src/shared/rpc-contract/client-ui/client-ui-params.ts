@@ -198,6 +198,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       _workspaceStatusesDefaultVisualsMigrated: z.boolean().optional(),
       ...ClientUiStatusBarFields,
       statusBarUsageAccounts: z.enum(['active', 'all']).optional(),
+      statusBarUsageWindows: z.enum(['both', 'session', 'weekly']).optional(),
       dismissedUpdateVersion: NullableString.optional(),
       dismissedUnexpectedSignoutVersion: NullableString.optional(),
       lastUpdateCheckAt: z.number().finite().nullable().optional(),

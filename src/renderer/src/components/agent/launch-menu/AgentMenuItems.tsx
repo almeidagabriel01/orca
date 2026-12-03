@@ -19,6 +19,7 @@ import type { AgentPickerInventorySource } from '../agent-picker-inventory-sourc
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { cn } from '@/lib/class-names'
+import type { PickerAccount } from './new-tab-account-rows'
 import { useNewTabAgentMenuRows } from './use-new-tab-agent-menu-rows'
 import type { NewTabAgentMenuModel } from './new-tab-agent-menu-model'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
@@ -53,7 +54,8 @@ export function ProjectedAgentMenuItems({
   runLaunch,
   pickerInventory,
   onSelectPickerAgent,
-  hidePickerSearch
+  hidePickerSearch,
+  accounts
 }: {
   disabled?: boolean
   model: NewTabAgentMenuModel
@@ -61,6 +63,7 @@ export function ProjectedAgentMenuItems({
   pickerInventory?: AgentPickerInventorySource
   onSelectPickerAgent?: (agent: AgentPickerEntry['agent']) => void
   hidePickerSearch?: boolean
+  accounts?: readonly PickerAccount[]
 }): React.JSX.Element {
   const t = useTranslate()
   const desktopDefaultAgent = useAppStateValue((s) => s.settings?.defaultTuiAgent)
@@ -124,6 +127,7 @@ export function ProjectedAgentMenuItems({
           onSelectAgent={onSelectPickerAgent}
           hideSearch={hidePickerSearch}
           collapseUnready
+          accounts={accounts}
         />
       ) : (
         rows.map((row, index) => {

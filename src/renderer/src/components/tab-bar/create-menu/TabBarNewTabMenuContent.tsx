@@ -1,6 +1,7 @@
 import React from 'react'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
+import { useNewTabAccounts } from '../../agent/launch-menu/use-new-tab-accounts'
 import { OpenAgentSettingsMenuItem } from '../../agent/launch-menu/OpenAgentSettingsMenuItem'
 import { TabBarAgentPickerEntry } from '../create-entry/TabBarAgentPickerEntry'
 import type { TabBarProps } from '../tab-bar-props'
@@ -131,6 +132,7 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
     launchAgentFromNewTabEntry,
     showStaticCreateMenuItems
   } = createMenu
+  const accounts = useNewTabAccounts(worktreeId)
   const staticCreateMenuActions: TabBarStaticCreateMenuActions = {
     newTabMenuSurface,
     onNewTerminalTab,
@@ -211,6 +213,7 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
               onSelectPickerAgent={selectPickerAgent}
               hidePickerSearch={!terminalOnly && Boolean(onOpenEntry)}
               runLaunch={launchAgentRow}
+              accounts={accounts}
             />
           )}
         </>

@@ -16,7 +16,14 @@ import {
 import type { SwitchRow, SwitchRowUsage } from './native-chat-agent-switch-rows'
 
 /** A saved Antigravity account as the menu names it; `selected` is the host's selection. */
-export type AntigravitySwitchAccount = { id: string; label: string; selected: boolean }
+export type AntigravitySwitchAccount = {
+  id: string
+  label: string
+  selected: boolean
+  /** agy's own login, not a saved account: nothing to select on the host. */
+  main?: true
+}
+export const MAIN_AGY_LOGIN_ID = '__agy-main-login__'
 
 type RowContext = {
   /** The agent the chat runs on now, and its own account choice. */
@@ -97,7 +104,11 @@ export function codexAccountRows(
       ...(isHost ? { isDefault: true } : {}),
       disabled: rowUsage?.spentUntil !== undefined && !current,
       destination: `${structuredAgentLabel('codex')} · ${account.label}`,
-      target: { agent: 'codex', accountChoice: account.choice, accountLabel: account.label }
+      target: {
+        agent: 'codex',
+        accountChoice: account.choice,
+        accountLabel: account.label
+      }
     }
   })
   return { rows, value }
@@ -127,10 +138,10 @@ export function antigravityAccountRows(
       label: account.label,
       ...(current
         ? { description: inUseText(context.t) }
-        : account.selected
+        : account.selected || account.main
           ? {}
           : { description: everyChat }),
-      ...(account.selected ? { isDefault: true } : { agySelect: account.id }),
+      ...(account.selected ? { isDefault: true } : account.main ? {} : { agySelect: account.id }),
       disabled: false,
       destination: `${structuredAgentLabel('antigravity')} · ${account.label}`,
       target: { agent: 'antigravity' }

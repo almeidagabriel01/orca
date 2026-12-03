@@ -221,7 +221,7 @@ describe('Claude rows for the same login minted by two hosts', () => {
   it('shows one row and keeps the active id as that row', () => {
     for (const active of ['83bc', '8ac2']) {
       const rows = hostRows(pair(active))
-      expect(rows.filter((r) => r.label.toLowerCase() === 'me@example.com')).toHaveLength(1)
+      expect(rows.filter((r) => r.label.toLowerCase() === 'me')).toHaveLength(1)
       expect(rows.find((r) => r.active)?.id).toBe(active)
     }
   })

@@ -52,7 +52,7 @@ export function UsageWindowMetric({
         <span
           className={cn(
             'shrink-0 truncate text-[10px] text-muted-foreground',
-            groupedPool ? 'w-[86px]' : 'w-11'
+            groupedPool ? 'w-[104px]' : 'w-11'
           )}
         >
           {label}
@@ -86,7 +86,7 @@ export function UsageWindowMetric({
           now={now}
           mutedClass={cn(
             'text-[10px] leading-4 text-muted-foreground',
-            groupedPool ? 'pl-[92px]' : 'pl-[50px]'
+            groupedPool ? 'pl-[110px]' : 'pl-[50px]'
           )}
         />
       ) : null}

@@ -5,6 +5,8 @@ import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-
 import * as usageSections from '../composition/status-bar-usage-sections'
 import { ProviderSegment } from './StatusBarProviderSegment'
 import { UsageOverflowChip } from './usage-overflow-chip'
+import { usedSections, windowWordLabel } from './usage-headline-sections'
+import { translate } from '@/i18n/i18n'
 
 vi.mock('../composition/status-bar-usage-sections', async (importOriginal) => {
   const actual = await importOriginal<typeof usageSections>()
@@ -215,4 +217,53 @@ it('filters status bar windows to both, session, or weekly across Claude, Codex,
     expect(weeklyOnly.container.textContent).not.toContain('Session')
     weeklyOnly.unmount()
   }
+})
+
+it('formats Antigravity modal labels as Session/Weekly for Gemini and Claude/GPT Session/Weekly', () => {
+  const agy: ProviderRateLimits = {
+    provider: 'antigravity',
+    status: 'ok',
+    session: null,
+    weekly: null,
+    buckets: [
+      {
+        name: 'Gemini 5h',
+        group: 'Gemini',
+        usedPercent: 32,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Gemini wk',
+        group: 'Gemini',
+        usedPercent: 84,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT 5h',
+        group: 'Claude/GPT',
+        usedPercent: 0,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT wk',
+        group: 'Claude/GPT',
+        usedPercent: 50,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      }
+    ],
+    updatedAt: 1,
+    error: null
+  }
+  const labels = usedSections(agy, translate).map((section) =>
+    windowWordLabel(agy, section, translate)
+  )
+  expect(labels).toEqual(['Session', 'Weekly', 'Claude/GPT Session', 'Claude/GPT Weekly'])
 })

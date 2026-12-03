@@ -10,10 +10,14 @@ import type {
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import {
+  formatPoolGroupLabel,
   isGroupedUsagePool,
   type PoolGroupLabelIndex
 } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
-import { getUsageWindowSections } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import {
+  getUsageWindowSections,
+  WEEKLY_WINDOW_MINUTES
+} from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { getWindowSections } from './provider-usage-panel'
 import { USAGE_URGENT_PERCENT } from './usage-health-tone'
 import { formatPoolRosterLabel } from './usage-pool-label'
@@ -166,6 +170,19 @@ export function windowWordLabel(
   }
   if (section.window === p.weekly) {
     return t('auto.components.status.bar.tooltip.252c096536', 'Weekly')
+  }
+  if (p.provider === 'antigravity' && isGroupedUsagePool(section.window)) {
+    const windowWord =
+      section.window.windowMinutes >= WEEKLY_WINDOW_MINUTES
+        ? t('auto.components.status.bar.tooltip.252c096536', 'Weekly')
+        : section.window.windowMinutes > 0
+          ? t('auto.components.status.bar.tooltip.94038ad2fa', 'Session')
+          : ''
+    const groupLabel = formatPoolGroupLabel(section.window.group, p.buckets ?? [])
+    if (windowWord && groupLabel.toLowerCase().startsWith('gemini')) {
+      return windowWord
+    }
+    return `${groupLabel} ${windowWord}`.trim()
   }
   return shortUsageLabel(p, section, false)
 }

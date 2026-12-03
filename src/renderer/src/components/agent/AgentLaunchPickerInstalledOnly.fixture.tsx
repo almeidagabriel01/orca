@@ -8,6 +8,7 @@ import { defineFixture } from '../../component-fixtures/component-fixture'
 import { AgentLaunchPickerMenu } from './AgentLaunchPickerMenu'
 import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
 import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/agent-launch-picker'
+import type { PickerAccount } from './launch-menu/new-tab-account-rows'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 200))
@@ -45,18 +46,39 @@ const MODEL: NewTabAgentMenuModel = {
   }
 }
 
+const OWNER = { kind: 'local' } as const
+const ACCOUNTS: PickerAccount[] = [
+  { agent: 'claude', id: 'system', label: 'Main login', owner: OWNER },
+  { agent: 'claude', id: 'work', label: 'work@example.com', owner: OWNER },
+  { agent: 'antigravity', id: 'main', label: 'main@example.com', owner: OWNER },
+  {
+    agent: 'antigravity',
+    id: 'saved',
+    label: 'saved@example.com',
+    owner: OWNER,
+    agySelect: 'saved'
+  }
+]
+
 /** The + menu with installing agents collapsed behind "Show all agents". */
-function CollapsedNewTabMenu(): React.JSX.Element {
+function CollapsedNewTabMenu({
+  accounts,
+  entries = WITH_SETUP
+}: {
+  accounts?: readonly PickerAccount[]
+  entries?: AgentPickerEntry[]
+}): React.JSX.Element {
   return (
     <div className="min-h-[520px] bg-background p-4">
       <DropdownMenu open modal={false}>
         <DropdownMenuTrigger className="sr-only">+</DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuContent align="start" className="w-72">
           <AgentLaunchPickerMenu
             model={MODEL}
-            entries={WITH_SETUP}
+            entries={entries}
             hideSearch
             collapseUnready
+            accounts={accounts}
             runLaunch={() => true}
           />
           <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
@@ -84,4 +106,19 @@ export const newTabShowAllAgents = defineFixture({
       ?.click()
     await settle()
   }
+})
+
+/** Signed-in accounts repeat their agent's row: Claude (two logins) and Antigravity (main + saved). */
+export const newTabAccountRows = defineFixture({
+  width: 360,
+  render: () => (
+    <CollapsedNewTabMenu
+      accounts={ACCOUNTS}
+      entries={[
+        entry('claude', 'Claude'),
+        entry('codex', 'Codex'),
+        entry('antigravity', 'Antigravity')
+      ]}
+    />
+  )
 })

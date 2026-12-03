@@ -4,10 +4,8 @@ import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-a
 import type { AccountNames } from '../../../../../shared/agent-accounts/account-names'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { claudeChoiceRows } from '../../native-chat/composer/controls/host-claude-chat-accounts'
-import {
-  antigravitySwitchAccounts,
-  MAIN_AGY_LOGIN_ID
-} from '../../native-chat/composer/controls/host-agent-account-labels'
+import { antigravitySwitchAccounts } from '../../native-chat/composer/controls/host-agent-account-labels'
+import { MAIN_AGY_LOGIN_ID } from '../../native-chat/composer/controls/native-chat-agent-switch-account-rows'
 
 /** A signed-in account a new chat can start on; the agent's "+" row repeats once per account. */
 export type PickerAccount = {

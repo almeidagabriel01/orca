@@ -67,7 +67,7 @@ export function useTabAgentMenuLaunch({
   /** A New Chat opened at once: its composer takes the focus the menu gives back. */
   onFocusChat?: (tabId: string) => void
 }) {
-  const runLaunch = useCallback(
+  const launchNow = useCallback(
     (
       row: NewTabAgentMenuRow,
       draft?: AgentPickerDraft,
@@ -86,15 +86,6 @@ export function useTabAgentMenuLaunch({
       }
       if (canSendPrompt && !canSendPrompt()) {
         return false
-      }
-      if (account?.agySelect) {
-        // Antigravity has one login on the host: select it first, then start the chat on it.
-        void selectChatHostAntigravityAccount(
-          account.owner,
-          account.agyState ?? null,
-          account.agySelect
-        ).then((selected) => selected && runLaunch(row, draft, pickerEntry))
-        return true
       }
       const { agent } = row
       const entry = getCatalogEntry(agent)
@@ -188,5 +179,24 @@ export function useTabAgentMenuLaunch({
     ]
   )
 
-  return runLaunch
+  return useCallback(
+    (
+      row: NewTabAgentMenuRow,
+      draft?: AgentPickerDraft,
+      pickerEntry?: AgentPickerEntry,
+      account?: PickerAccount
+    ) => {
+      if (!account?.agySelect || disabled || row.kind === 'chat-unavailable') {
+        return launchNow(row, draft, pickerEntry, account)
+      }
+      // Antigravity has one login on the host: select it first, then start the chat on it.
+      void selectChatHostAntigravityAccount(
+        account.owner,
+        account.agyState ?? null,
+        account.agySelect
+      ).then((selected) => selected && launchNow(row, draft, pickerEntry))
+      return true
+    },
+    [disabled, launchNow]
+  )
 }

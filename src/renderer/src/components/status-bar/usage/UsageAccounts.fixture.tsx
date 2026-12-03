@@ -195,6 +195,87 @@ export const statusBar = defineFixture({
   )
 })
 
+const vpsAgyGrouped: ProviderRateLimits = {
+  provider: 'antigravity',
+  session: null,
+  weekly: null,
+  buckets: [
+    {
+      name: 'Gemini 5h',
+      group: 'Gemini',
+      usedPercent: 32,
+      windowMinutes: 300,
+      resetsAt: Date.now() + 49 * 60_000,
+      resetDescription: null
+    },
+    {
+      name: 'Gemini wk',
+      group: 'Gemini',
+      usedPercent: 84,
+      windowMinutes: 10_080,
+      resetsAt: Date.now() + (5 * 24 + 11) * 3_600_000,
+      resetDescription: null
+    },
+    {
+      name: 'Claude/GPT 5h',
+      group: 'Claude/GPT',
+      usedPercent: 0,
+      windowMinutes: 300,
+      resetsAt: Date.now() + 5 * 3_600_000,
+      resetDescription: null
+    },
+    {
+      name: 'Claude/GPT wk',
+      group: 'Claude/GPT',
+      usedPercent: 50,
+      windowMinutes: 10_080,
+      resetsAt: Date.now() + 3 * 24 * 3_600_000,
+      resetDescription: null
+    }
+  ],
+  updatedAt: Date.now(),
+  error: null,
+  status: 'ok'
+}
+
+export const vpsSingleAntigravityWorking = defineFixture({
+  width: 1240,
+  render: () => (
+    <div className="flex flex-col gap-2 bg-background p-3 text-xs text-muted-foreground">
+      <span>VPS: Claude + 1 Antigravity account (working session)</span>
+      <div className="flex h-[22px] items-center gap-3 whitespace-nowrap border-t border-border bg-sidebar px-2 text-xs">
+        <UsageUnitLabel display="used" />
+        <ProviderSegment
+          p={claudeWork}
+          accountLabel="Beyond"
+          selected
+          display="used"
+          mode="verbose"
+        />
+        <ProviderSegment
+          p={vpsAgyGrouped}
+          accountLabel="gabriel"
+          selected
+          display="used"
+          mode="verbose"
+          sessions={[
+            {
+              key: 'chat:vps-agy-1',
+              provider: 'antigravity',
+              account: { kind: 'selected' },
+              state: 'working',
+              title: 'VPS worker',
+              workspaceId: 'ws-vps',
+              since: Date.now() - 120_000,
+              open: { kind: 'chat', workspaceId: 'ws-vps', sessionId: 'vps-agy-1' }
+            }
+          ]}
+        />
+      </div>
+    </div>
+  )
+})
+
 function popover(mode: StatusBarUsageMode) {
   return defineFixture({
     width: 480,

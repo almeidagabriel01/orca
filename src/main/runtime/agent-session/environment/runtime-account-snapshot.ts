@@ -1,4 +1,5 @@
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
+import { getAntigravityAccountService } from '../../../antigravity/native-account-host'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
 import type { AccountsSnapshot, RuntimeAccountServices } from './runtime-account-controller'
 
@@ -21,10 +22,21 @@ export async function readRuntimeAccountsSnapshot(
     for (let attempt = 0; attempt < 3; attempt++) {
       const beforeRevision = revision
       const generations = rateLimits.getAccountRefreshGenerations()
+      let antigravity: AccountsSnapshot['antigravity']
+      if (hasAppEnvironment()) {
+        try {
+          antigravity = await (
+            await getAntigravityAccountService({ runtime: 'host' })
+          ).listAccounts()
+        } catch {
+          // Optional unavailable evidence must not break Claude/Codex account snapshots.
+        }
+      }
       const snapshot = {
         ...dataAccounts(),
         claude: claudeAccounts.listAccounts(),
         codex: await codexAccounts.listAccounts(),
+        ...(antigravity ? { antigravity } : {}),
         rateLimits: await rateLimits.getState()
       }
       const currentGenerations = rateLimits.getAccountRefreshGenerations()

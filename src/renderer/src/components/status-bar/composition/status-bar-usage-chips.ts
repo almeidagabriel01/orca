@@ -318,7 +318,7 @@ export function getOwnerUsageAccounts(
     result.codex = codexEntries(codexState, ownerUsage, ownLoginLabel)
   }
   const agy = remote ? ownerUsage.accounts?.antigravity : localRosters.antigravity
-  if (agy?.accounts.length && !failed?.includes('antigravity')) {
+  if ((agy?.accounts.length || agy?.currentAccount) && !failed?.includes('antigravity')) {
     result.antigravity = antigravityUsageAccountEntries(agy, ownerUsage, settings, ownLoginLabel)
   }
   return result

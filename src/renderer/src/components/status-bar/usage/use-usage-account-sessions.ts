@@ -41,7 +41,11 @@ function hostTerminalRows(
     if (entry.observation?.origin === 'structured' || chatPanes.has(entry.paneKey)) {
       continue
     }
-    if (entry.agentType !== 'claude' && entry.agentType !== 'codex') {
+    if (
+      entry.agentType !== 'claude' &&
+      entry.agentType !== 'codex' &&
+      entry.agentType !== 'antigravity'
+    ) {
       continue
     }
     const parsed = parsePaneKey(entry.paneKey)

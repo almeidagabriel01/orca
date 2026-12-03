@@ -295,4 +295,78 @@ describe('per-account usage rows', () => {
       ['antigravity:agy-2', 'personal', false, 60]
     ])
   })
+
+  it('builds a single Antigravity account chip from currentAccount on a remote host', () => {
+    const liveAgy: ProviderRateLimits = {
+      provider: 'antigravity',
+      session: null,
+      weekly: null,
+      buckets: [
+        {
+          name: 'Gemini 5h',
+          group: 'Gemini',
+          usedPercent: 32,
+          windowMinutes: 300,
+          resetsAt: null,
+          resetDescription: null
+        },
+        {
+          name: 'Gemini wk',
+          group: 'Gemini',
+          usedPercent: 84,
+          windowMinutes: 10_080,
+          resetsAt: null,
+          resetDescription: null
+        }
+      ],
+      updatedAt: 1,
+      error: null,
+      status: 'ok'
+    }
+    const remoteOwnerUsage: OwnerUsageRateLimits = {
+      ...ownerUsage,
+      remoteOwner: { environmentId: 'vps-1', label: 'VPS' },
+      rateLimits: { ...ownerUsage.rateLimits, antigravity: liveAgy },
+      accounts: {
+        claude: { accounts: [], activeAccountId: null },
+        codex: { accounts: [], activeAccountId: null },
+        antigravity: {
+          accounts: [],
+          activeAccountId: null,
+          selectedAccountId: null,
+          currentAccount: {
+            email: 'gabriel@gmail.com',
+            subject: 'sub-1',
+            authMethod: 'oauth',
+            identityKnown: true
+          }
+        },
+        rateLimits: { ...ownerUsage.rateLimits, antigravity: liveAgy }
+      }
+    }
+    const { usageChips, hasSavedAccounts } = getOwnerUsageRowChips({
+      ownerUsage: remoteOwnerUsage,
+      settings,
+      providers: [liveAgy],
+      accounts: 'all'
+    })
+    expect(hasSavedAccounts).toBe(true)
+    expect(
+      usageChips.map(({ id, accountLabel, selected, accountKey, accountIdentity }) => ({
+        id,
+        accountLabel,
+        selected,
+        accountKey,
+        accountIdentity
+      }))
+    ).toEqual([
+      {
+        id: 'antigravity',
+        accountLabel: 'gabriel',
+        selected: true,
+        accountKey: 'system-default',
+        accountIdentity: 'antigravity:gabriel@gmail.com'
+      }
+    ])
+  })
 })

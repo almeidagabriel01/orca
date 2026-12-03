@@ -227,4 +227,32 @@ describe('a chat bills the account it launched on, not the one selected now', ()
       }).map((s) => s.title)
     ).toEqual(['agy-named'])
   })
+
+  it('matches a remote VPS Antigravity working session to a single native account chip by email', () => {
+    const vpsSessions = collectChatSessions(
+      [chat('vps-agy-worker', { agent: 'antigravity', status: 'working' })],
+      NOW
+    )
+    const elsewhere = identifyHostSessions(
+      vpsSessions,
+      {
+        antigravity: [
+          {
+            key: 'system-default',
+            selected: true,
+            name: { email: 'gabriel@gmail.com' }
+          }
+        ]
+      },
+      { environmentId: 'vps-1', label: 'VPS' }
+    )
+    expect(
+      sessionsInScope(elsewhere, {
+        provider: 'antigravity',
+        accountKey: 'system-default',
+        selected: true,
+        accountIdentity: 'antigravity:gabriel@gmail.com'
+      }).map((s) => [s.title, s.state, s.elsewhere?.label])
+    ).toEqual([['vps-agy-worker', 'working', 'VPS']])
+  })
 })

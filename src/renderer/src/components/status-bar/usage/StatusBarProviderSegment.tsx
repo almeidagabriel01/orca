@@ -251,9 +251,14 @@ function ProviderSegmentBody({
       ? []
       : template && p
         ? [p.session?.resetsAt, p.weekly?.resetsAt, p.fableWeekly?.resetsAt, p.monthly?.resetsAt]
-        : // Why: a wide account chip shows its session reset, which must count down.
+        : // Why: a wide account chip shows its session reset and any warning pool resets, which must count down.
           isAccountChip && showLabels
-          ? [p?.session?.resetsAt]
+          ? [
+              p?.session?.resetsAt,
+              ...groupedBuckets
+                .filter((bucket) => clampUsedPercent(bucket.usedPercent) >= USAGE_WARNING_PERCENT)
+                .map((bucket) => bucket.resetsAt)
+            ]
           : mode === 'verbose'
             ? groupedBuckets
                 .filter((bucket) => clampUsedPercent(bucket.usedPercent) >= USAGE_WARNING_PERCENT)
@@ -318,7 +323,10 @@ function ProviderSegmentBody({
   // Why the first window: the bar sits beside that number, so it must show the same window.
   const barWindow = sections[0]?.window ?? tightest?.window
   const showGroupedPools =
-    mode === 'verbose' && groupedBuckets.length > 0 && groupedBuckets.length === sections.length
+    !isAccountChip &&
+    mode === 'verbose' &&
+    groupedBuckets.length > 0 &&
+    groupedBuckets.length === sections.length
   const sectionPoolLabels =
     !template && !showGroupedPools && mode !== 'compact' && p.buckets?.length
       ? createPoolGroupLabelIndex(p.buckets)

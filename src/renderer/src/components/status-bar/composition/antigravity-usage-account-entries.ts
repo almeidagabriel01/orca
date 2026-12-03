@@ -4,6 +4,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import type { InactiveAccountUsage } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { getOwnerInactiveAccounts } from '../accounts/owner-account-rows'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
+import { SYSTEM_DEFAULT_USAGE_ACCOUNT_KEY } from '../usage/usage-account-sessions'
 import type { UsageAccountEntry } from './status-bar-usage-chips'
 
 function readingFor(
@@ -22,7 +23,7 @@ export function antigravityUsageAccountEntries(
 ): UsageAccountEntry[] {
   const inactive = getOwnerInactiveAccounts('antigravity', ownerUsage)
   const selectedId = state.activeAccountId ?? state.selectedAccountId
-  return state.accounts.map((account) => ({
+  const entries: UsageAccountEntry[] = state.accounts.map((account) => ({
     key: account.id,
     selected: account.id === selectedId,
     ...readingFor(inactive, account.id),
@@ -32,4 +33,19 @@ export function antigravityUsageAccountEntries(
     },
     fallbackLabel: ownLoginLabel
   }))
+  if (state.currentAccount && !entries.some((entry) => entry.selected)) {
+    const email = state.currentAccount.email ?? state.currentAccount.lastKnownEmail ?? null
+    entries.unshift({
+      key: SYSTEM_DEFAULT_USAGE_ACCOUNT_KEY,
+      selected: true,
+      reading: null,
+      isFetching: false,
+      name: {
+        displayName: antigravityAccountName(settings?.accountNames, email),
+        email
+      },
+      fallbackLabel: ownLoginLabel
+    })
+  }
+  return entries
 }

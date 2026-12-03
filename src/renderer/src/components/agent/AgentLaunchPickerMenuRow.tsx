@@ -21,6 +21,7 @@ import {
   type AgentPickerSurface
 } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 import { useTranslate } from '@/i18n/use-translate'
+import type { PickerAccount } from './launch-menu/new-tab-account-rows'
 
 function pickerLaunchRow(entry: AgentPickerEntry, surface: AgentPickerSurface): NewTabAgentMenuRow {
   return {
@@ -33,7 +34,8 @@ function pickerLaunchRow(entry: AgentPickerEntry, surface: AgentPickerSurface): 
 export type AgentPickerMenuLaunch = (
   row: NewTabAgentMenuRow,
   draft?: AgentPickerDraft,
-  entry?: AgentPickerEntry
+  entry?: AgentPickerEntry,
+  account?: PickerAccount
 ) => boolean | void | Promise<boolean>
 
 // Why: catalog and seed reads land one agent at a time after the menu opens; only that row re-renders.
@@ -58,7 +60,8 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
   onSelectAgent,
   isDefault = false,
   onSetDefault,
-  checked = false
+  checked = false,
+  account
 }: {
   entry: AgentPickerEntry
   draftScope?: object
@@ -91,6 +94,8 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
   onSetDefault?: (agent: AgentPickerEntry['agent']) => void
   /** Marks the chosen agent where the menu picks one instead of launching it. */
   checked?: boolean
+  /** The account this row starts the agent on; its models open in the setup panel. */
+  account?: PickerAccount
 }) {
   const t = useTranslate()
   useUiLanguageRevision()
@@ -167,7 +172,7 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
         }
       }}
       onUse={(draft) => {
-        const result = runLaunch(pickerLaunchRow(entry, draft.surface), draft, entry)
+        const result = runLaunch(pickerLaunchRow(entry, draft.surface), draft, entry, account)
         if (result !== false) {
           closeMenu()
         }
@@ -191,7 +196,9 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
                     ? row.kind === 'chat'
                     : row.kind === 'terminal' || row.kind === 'cli'
                 ) ?? pickerLaunchRow(entry, surface))
-            const result = draft ? runLaunch(row, draft, entry) : runLaunch(row, undefined)
+            const result = draft
+              ? runLaunch(row, draft, entry, account)
+              : runLaunch(row, undefined, undefined, account)
             if (result !== false) {
               closeMenu()
             }

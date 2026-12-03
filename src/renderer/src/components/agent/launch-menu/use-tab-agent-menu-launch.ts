@@ -21,6 +21,9 @@ import { activeAgentNotesSendFailureMessage } from '@/lib/agent-session/messagin
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { translate } from '@/i18n/i18n'
 import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
+import type { PickerAccount } from './new-tab-account-rows'
+import { selectChatHostAntigravityAccount } from '@/components/native-chat/composer/controls/native-chat-antigravity-select'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 
 export type QuickLaunchAgentMenuItemsProps = {
   worktreeId: string
@@ -64,8 +67,13 @@ export function useTabAgentMenuLaunch({
   /** A New Chat opened at once: its composer takes the focus the menu gives back. */
   onFocusChat?: (tabId: string) => void
 }) {
-  const runLaunch = useCallback(
-    (row: NewTabAgentMenuRow, draft?: AgentPickerDraft, pickerEntry?: AgentPickerEntry) => {
+  const launchNow = useCallback(
+    (
+      row: NewTabAgentMenuRow,
+      draft?: AgentPickerDraft,
+      pickerEntry?: AgentPickerEntry,
+      account?: PickerAccount
+    ) => {
       if (
         disabled ||
         row.kind === 'chat-unavailable' ||
@@ -82,6 +90,16 @@ export function useTabAgentMenuLaunch({
       const { agent } = row
       const entry = getCatalogEntry(agent)
       const label = entry?.label ?? agent
+      const draftInputs = draft
+        ? agentPickerFreshLaunchInputs(
+            draft,
+            {
+              surface: row.kind === 'chat' ? 'chat' : 'terminal',
+              executionHostId: row.executionHostId
+            },
+            pickerEntry
+          )
+        : {}
       const result = launchAgentInNewTabWithOutcome({
         requestId: createNonSecureContextUuid(),
         focusIntent: captureNativeChatComposerFocusIntent(),
@@ -92,15 +110,15 @@ export function useTabAgentMenuLaunch({
             }
           : {}),
         agent,
-        ...(draft
-          ? agentPickerFreshLaunchInputs(
-              draft,
-              {
-                surface: row.kind === 'chat' ? 'chat' : 'terminal',
-                executionHostId: row.executionHostId
-              },
-              pickerEntry
-            )
+        ...draftInputs,
+        // Claude chats pin the account as a create option, like the composer's account pill.
+        ...(account?.agent === 'claude' && row.kind === 'chat'
+          ? {
+              chatSessionOptions: {
+                ...draftInputs.chatSessionOptions,
+                [AGENT_CHAT_ACCOUNT_OPTION_ID]: account.id
+              }
+            }
           : {}),
         worktreeId,
         groupId,
@@ -161,5 +179,24 @@ export function useTabAgentMenuLaunch({
     ]
   )
 
-  return runLaunch
+  return useCallback(
+    (
+      row: NewTabAgentMenuRow,
+      draft?: AgentPickerDraft,
+      pickerEntry?: AgentPickerEntry,
+      account?: PickerAccount
+    ) => {
+      if (!account?.agySelect || disabled || row.kind === 'chat-unavailable') {
+        return launchNow(row, draft, pickerEntry, account)
+      }
+      // Antigravity has one login on the host: select it first, then start the chat on it.
+      void selectChatHostAntigravityAccount(
+        account.owner,
+        account.agyState ?? null,
+        account.agySelect
+      ).then((selected) => selected && launchNow(row, draft, pickerEntry))
+      return true
+    },
+    [disabled, launchNow]
+  )
 }

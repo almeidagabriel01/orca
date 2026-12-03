@@ -16,6 +16,7 @@ import { collapseUnreadyAgentPickerEntries } from '../../../../shared/agent-laun
 import { choiceMatches, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useTranslate } from '@/i18n/use-translate'
 import { retireAgentPickerDrafts, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
+import type { PickerAccount } from './launch-menu/new-tab-account-rows'
 import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
 import {
   useAgentPickerInventoryEntries,
@@ -101,6 +102,7 @@ export function AgentLaunchPickerMenu({
   onSelectBlankTerminal,
   choices,
   collapseUnready = false,
+  accounts,
   checkedAgent,
   header,
   footer
@@ -128,6 +130,8 @@ export function AgentLaunchPickerMenu({
   choices?: readonly AgentPickerChoice[]
   /** Agents the host can't run yet wait behind "Show all agents" until a search names them. */
   collapseUnready?: boolean
+  /** Signed-in accounts: each repeats its agent's chat row, starting the chat on that account. */
+  accounts?: readonly PickerAccount[]
   /** Picking a default instead of launching: the chosen agent carries a check. */
   checkedAgent?: AgentPickerEntry['agent'] | null
   /** Rows between the search and the agents, e.g. the create icons a search narrows. */
@@ -261,9 +265,13 @@ export function AgentLaunchPickerMenu({
               </DropdownMenuItem>
             </AgentDefaultContextMenu>
           ) : null}
-          {visible.map((entry) => {
+          {visible.flatMap((entry) => {
             const source = draftForEntry?.(entry)
-            return (
+            const accountRows =
+              mode !== 'select' && !setupDisabled && entry.surfaces.includes('chat')
+                ? (accounts ?? []).filter((account) => account.agent === entry.agent)
+                : []
+            return [
               <AgentPickerMenuRow
                 key={entry.agent}
                 draftScope={draftScope}
@@ -283,8 +291,26 @@ export function AgentLaunchPickerMenu({
                 onSetDefault={onSetDefault}
                 checked={checkedAgent === entry.agent}
                 shortcut={mode !== 'select' ? shortcutLabels?.get(entry.agent) : undefined}
-              />
-            )
+              />,
+              ...accountRows.map((account) => (
+                <AgentPickerMenuRow
+                  key={`${entry.agent}:account:${account.id}`}
+                  draftScope={draftScope}
+                  draftId={`account:${account.id}`}
+                  entry={entry}
+                  mode={mode}
+                  label={`${entry.label} · ${account.label}`}
+                  source={source}
+                  account={account}
+                  openSetup={openSetup}
+                  onSetupOpenChange={setActiveSetup}
+                  disabled={disabled}
+                  terminalBlocked={terminalBlocked}
+                  runLaunch={runLaunch}
+                  onSelectAgent={onSelectAgent}
+                />
+              ))
+            ]
           })}
           {setups.map((setup) => {
             const source = draftForEntry?.(setup.entry)

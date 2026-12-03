@@ -5,7 +5,8 @@ import { AntigravityChatSignInFlowPanel } from '../../provider-accounts/Antigrav
 import { antigravityChatSignInPrompt } from '../../provider-accounts/antigravity-chat-runtime-sign-in-policy'
 import {
   useAntigravityChatSignIn,
-  useAntigravityChatSignInControls
+  useAntigravityChatSignInControls,
+  type AntigravityChatSignInControls
 } from '../../provider-accounts/use-antigravity-chat-sign-in'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -18,13 +19,22 @@ export function AntigravitySignInCard({
   owner: RuntimeClientTarget
   hostLabel?: string
 }): React.JSX.Element | null {
-  const t = useTranslate()
   const prompt = antigravityChatSignInPrompt(useAntigravityChatSignIn(owner))
-  const signIn = useAntigravityChatSignInControls({
-    owner,
-    label: hostLabel,
-    disabled: false
-  })
+  const signIn = useAntigravityChatSignInControls({ owner, label: hostLabel, disabled: false })
+  return <AntigravitySignInCardView prompt={prompt} hostLabel={hostLabel} signIn={signIn} />
+}
+
+/** The card itself, free of host reads so fixtures and tests can drive every state. */
+export function AntigravitySignInCardView({
+  prompt,
+  hostLabel,
+  signIn
+}: {
+  prompt: ReturnType<typeof antigravityChatSignInPrompt>
+  hostLabel?: string
+  signIn: AntigravityChatSignInControls
+}): React.JSX.Element | null {
+  const t = useTranslate()
   if (prompt === null) {
     return null
   }

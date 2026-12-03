@@ -166,13 +166,15 @@ export function getAccountChipSections(
   if (!sessionWindow && !weeklyWindow) {
     return getStatusBarUsageSections(p, mode, t, windows)
   }
+  const sessionLabel = t('components.status-bar.usage.windows.sessionChip', '5h')
+  const weeklyLabel = t('components.status-bar.usage.windows.weeklyChip', '7d')
   if (mode === 'compact') {
     if (windows === 'session' && sessionWindow) {
       return [
         {
           key: 'session',
           window: sessionWindow,
-          label: t('auto.components.status.bar.tooltip.94038ad2fa', 'Session'),
+          label: sessionLabel,
           labelFirst: true
         }
       ]
@@ -182,7 +184,7 @@ export function getAccountChipSections(
         {
           key: 'weekly',
           window: weeklyWindow,
-          label: t('auto.components.status.bar.tooltip.252c096536', 'Weekly'),
+          label: weeklyLabel,
           labelFirst: true
         }
       ]
@@ -195,7 +197,7 @@ export function getAccountChipSections(
     sections.push({
       key: 'session',
       window: sessionWindow,
-      label: t('auto.components.status.bar.tooltip.94038ad2fa', 'Session'),
+      label: sessionLabel,
       labelFirst: true
     })
   }
@@ -203,7 +205,7 @@ export function getAccountChipSections(
     sections.push({
       key: 'weekly',
       window: weeklyWindow,
-      label: t('auto.components.status.bar.tooltip.252c096536', 'Weekly'),
+      label: weeklyLabel,
       labelFirst: true
     })
   }
@@ -229,8 +231,7 @@ export function getAccountChipSections(
       sections.push({
         key: 'secondary-session',
         window: secondarySession,
-        label:
-          `${groupName} ${t('auto.components.status.bar.tooltip.94038ad2fa', 'Session')}`.trim(),
+        label: `${groupName} ${sessionLabel}`.trim(),
         labelFirst: true
       })
     }
@@ -238,8 +239,7 @@ export function getAccountChipSections(
       sections.push({
         key: 'secondary-weekly',
         window: secondaryWeekly,
-        label:
-          `${groupName} ${t('auto.components.status.bar.tooltip.252c096536', 'Weekly')}`.trim(),
+        label: `${groupName} ${weeklyLabel}`.trim(),
         labelFirst: true
       })
     }

@@ -25142,7 +25142,9 @@
           "session": "Session",
           "sessionTooltip": "Show only the 5-hour session window in the status bar",
           "weekly": "Weekly",
-          "weeklyTooltip": "Show only the weekly window in the status bar"
+          "weeklyTooltip": "Show only the weekly window in the status bar",
+          "sessionChip": "5h",
+          "weeklyChip": "7d"
         },
         "secondaryPools": {
           "showFable": "Show Fable in status bar",

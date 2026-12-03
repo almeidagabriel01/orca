@@ -53,7 +53,7 @@ it('keeps naming hidden providers in the overflow chip tooltip', () => {
   expect(chipTitle(container)).toBe('Also: Claude Fable 96% used')
 })
 
-it('renders Antigravity account chip with Session/Weekly labels, activity ring, and per-window bars', () => {
+it('renders Antigravity account chip with 5h/7d labels, activity ring, and per-window bars', () => {
   const agy: ProviderRateLimits = {
     provider: 'antigravity',
     status: 'ok',
@@ -114,9 +114,9 @@ it('renders Antigravity account chip with Session/Weekly labels, activity ring, 
   expect(container.querySelector('[data-usage-account-chip]')).not.toBeNull()
   expect(container.querySelector('[data-usage-activity="working"]')).not.toBeNull()
   expect(container.textContent).toContain('gabriel')
-  expect(container.textContent).toContain('Session')
+  expect(container.textContent).toContain('5h')
   expect(container.textContent).toContain('32%')
-  expect(container.textContent).toContain('Weekly')
+  expect(container.textContent).toContain('7d')
   expect(container.textContent).toContain('84%')
   expect(container.textContent).not.toContain('Gemini')
   // Wide account chips render a progress bar per window, matching Claude's ChipWindow layout.
@@ -182,9 +182,9 @@ it('filters status bar windows to both, session, or weekly across Claude, Codex,
         display="used"
       />
     )
-    expect(both.container.textContent).toContain('Session')
+    expect(both.container.textContent).toContain('5h')
     expect(both.container.textContent).toContain(sessionPct)
-    expect(both.container.textContent).toContain('Weekly')
+    expect(both.container.textContent).toContain('7d')
     expect(both.container.textContent).toContain(weeklyPct)
     both.unmount()
 
@@ -198,9 +198,9 @@ it('filters status bar windows to both, session, or weekly across Claude, Codex,
         display="used"
       />
     )
-    expect(sessionOnly.container.textContent).toContain('Session')
+    expect(sessionOnly.container.textContent).toContain('5h')
     expect(sessionOnly.container.textContent).toContain(sessionPct)
-    expect(sessionOnly.container.textContent).not.toContain('Weekly')
+    expect(sessionOnly.container.textContent).not.toContain('7d')
     sessionOnly.unmount()
 
     const weeklyOnly = render(
@@ -213,9 +213,9 @@ it('filters status bar windows to both, session, or weekly across Claude, Codex,
         display="used"
       />
     )
-    expect(weeklyOnly.container.textContent).toContain('Weekly')
+    expect(weeklyOnly.container.textContent).toContain('7d')
     expect(weeklyOnly.container.textContent).toContain(weeklyPct)
-    expect(weeklyOnly.container.textContent).not.toContain('Session')
+    expect(weeklyOnly.container.textContent).not.toContain('5h')
     weeklyOnly.unmount()
   }
 })
@@ -376,8 +376,8 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
       display="used"
     />
   )
-  expect(agyBoth.container.textContent).toContain('Claude/GPT Session')
-  expect(agyBoth.container.textContent).toContain('Claude/GPT Weekly')
+  expect(agyBoth.container.textContent).toContain('Claude/GPT 5h')
+  expect(agyBoth.container.textContent).toContain('Claude/GPT 7d')
   agyBoth.unmount()
 
   const agyWeekly = render(
@@ -391,8 +391,8 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
       display="used"
     />
   )
-  expect(agyWeekly.container.textContent).toContain('Claude/GPT Weekly')
-  expect(agyWeekly.container.textContent).not.toContain('Claude/GPT Session')
+  expect(agyWeekly.container.textContent).toContain('Claude/GPT 7d')
+  expect(agyWeekly.container.textContent).not.toContain('Claude/GPT 5h')
   agyWeekly.unmount()
 
   const agyOff = render(

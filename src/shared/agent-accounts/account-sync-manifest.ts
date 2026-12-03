@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { PersistedUIState } from '../orca-profiles/persisted-ui-state-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { accountAliasGroups } from './account-aliases'
 import {
   AccountSecretsPayloadSchema,
   type AccountSecretOutcome,
@@ -26,6 +27,10 @@ export type SyncedAccount = {
   updatedAt: number
   /** Removal marker; kept so a stale host cannot resurrect the account. */
   deleted: boolean
+  /** Claude organization uuid or Codex workspace id, when the host knows it; tells two orgs apart. */
+  organization?: string | null
+  /** Merge output: other ids of the same login (same provider and email) that this entry stands for. */
+  aliases?: string[]
 }
 
 export type SyncedActiveSelection = {
@@ -88,6 +93,37 @@ function pickAccount(a: SyncedAccount, b: SyncedAccount): SyncedAccount {
   return a.revision >= b.revision ? a : b
 }
 
+/** Same login under several ids (each host mints its own) collapses into the smallest id. */
+function collapseAliases(accounts: SyncedAccount[]): SyncedAccount[] {
+  const live = accounts.filter((a) => !a.deleted)
+  const rest = accounts.filter((a) => a.deleted)
+  for (const provider of ['claude', 'codex'] as const) {
+    const mine = live.filter((a) => a.provider === provider)
+    for (const group of accountAliasGroups(
+      mine.map((a) => ({ ...a, organization: a.organization }))
+    )) {
+      // Newest edit speaks for the login; a total order keeps the merge commutative.
+      const [best] = [...group].sort(
+        (a, b) => b.updatedAt - a.updatedAt || b.revision - a.revision || a.id.localeCompare(b.id)
+      )
+      const canonical = group[0]!.id
+      const aliases = [
+        ...new Set(
+          group.flatMap((a) => [a.id, ...(a.aliases ?? [])]).filter((id) => id !== canonical)
+        )
+      ].sort()
+      const organization = group.find((a) => a.organization)?.organization
+      rest.push({
+        ...best!,
+        id: canonical,
+        ...(organization ? { organization } : {}),
+        ...(aliases.length > 0 ? { aliases } : {})
+      })
+    }
+  }
+  return rest
+}
+
 /**
  * Pure, commutative and idempotent merge of two manifests. The result is what both
  * hosts converge to; callers apply the diff against their local accounts.
@@ -100,14 +136,32 @@ export function mergeAccountSyncManifests(
   for (const account of [...local.accounts, ...remote.accounts]) {
     const key = accountKey(account)
     const prev = byKey.get(key)
-    byKey.set(key, prev ? pickAccount(prev, account) : account)
+    const picked = prev ? pickAccount(prev, account) : account
+    const organization = prev?.organization || account.organization
+    byKey.set(key, organization ? { ...picked, organization } : picked)
   }
-  const accounts = [...byKey.values()].sort(
+  const collapsed = collapseAliases([...byKey.values()])
+  const accounts = collapsed.sort(
     (a, b) => a.provider.localeCompare(b.provider) || a.order - b.order || a.id.localeCompare(b.id)
+  )
+  // An alias id (or an old selection naming one) resolves to the surviving id.
+  const canonicalOf = new Map(
+    accounts.flatMap((a) =>
+      (a.aliases ?? []).map((id) => [accountKey({ provider: a.provider, id }), a.id])
+    )
   )
 
   const activeByProvider = new Map<SyncedAccountProvider, SyncedActiveSelection>()
-  for (const sel of [...local.active, ...remote.active]) {
+  for (const raw of [...local.active, ...remote.active]) {
+    const sel =
+      raw.accountId === null
+        ? raw
+        : {
+            ...raw,
+            accountId:
+              canonicalOf.get(accountKey({ provider: raw.provider, id: raw.accountId })) ??
+              raw.accountId
+          }
     const prev = activeByProvider.get(sel.provider)
     // Tie: keep the lexicographically larger id so both sides pick the same one.
     if (
@@ -148,7 +202,9 @@ const SyncedAccountSchema = lazyZodSchema(() =>
     order: z.number().int(),
     revision: z.number().int().nonnegative(),
     updatedAt: z.number().int().nonnegative(),
-    deleted: z.boolean()
+    deleted: z.boolean(),
+    organization: z.string().nullable().optional(),
+    aliases: z.array(z.string()).optional()
   })
 )
 

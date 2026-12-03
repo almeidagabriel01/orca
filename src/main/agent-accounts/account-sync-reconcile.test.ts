@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AccountSyncManifest } from '../../shared/agent-accounts/account-sync-manifest'
 import type { AccountSyncMeta } from '../../shared/agent-accounts/account-sync-meta'
 import {
@@ -188,5 +188,73 @@ describe('applyRemoteManifest', () => {
     )
     expect(state.active).toBe('a')
     expect(state.created).toEqual(['b'])
+  })
+})
+
+describe('applyRemoteManifest: same login under two ids', () => {
+  const login = 'me@x.dev'
+  const at = (id: string, over: Partial<SyncLocalAccount> = {}): SyncLocalAccount => ({
+    ...acc(id, 50),
+    email: login,
+    ...over
+  })
+  const remoteAlias = (id: string) => synced(id, { email: login, updatedAt: 60, order: 1 })
+
+  it('creates nothing next to an existing alias and leaves the active id alone', async () => {
+    // The VPS runs its bots on 83bc; the Mac minted 8ac2 for the same login.
+    const { port, state } = fakePort([at('83bc')], '83bc')
+    const meta = memoryMeta()
+    const merged = await applyRemoteManifest(
+      [port],
+      meta,
+      remoteOf({
+        accounts: [remoteAlias('8ac2')],
+        active: [{ provider: 'claude', accountId: '8ac2', updatedAt: FUTURE }]
+      })
+    )
+    expect(state.created).toEqual([])
+    expect(state.active).toBe('83bc')
+    expect(state.accounts.map((a) => a.id)).toEqual(['83bc'])
+    expect(merged.accounts.map((a) => [a.id, a.aliases])).toEqual([['83bc', ['8ac2']]])
+    // a second sync is a no-op: no tombstone for the id this host never had
+    await applyRemoteManifest([port], meta, remoteOf({ accounts: [remoteAlias('8ac2')] }))
+    expect(meta.value?.tombstones).toEqual({})
+    expect(state.created).toEqual([])
+  })
+
+  it('never removes either id when both already exist (the fork.5 duplicates)', async () => {
+    const { port, state } = fakePort([at('83bc'), at('8ac2')], '83bc')
+    const remove = vi.spyOn(port, 'remove')
+    const meta = memoryMeta()
+    await applyRemoteManifest([port], meta, remoteOf({ accounts: [remoteAlias('8ac2')] }))
+    await applyRemoteManifest([port], meta, remoteOf({ accounts: [remoteAlias('8ac2')] }))
+    expect(remove).not.toHaveBeenCalled()
+    expect(state.accounts.map((a) => a.id).sort()).toEqual(['83bc', '8ac2'])
+    expect(state.active).toBe('83bc')
+    expect(meta.value?.tombstones).toEqual({})
+  })
+
+  it('prefers the alias that holds the credential when renaming and selecting', async () => {
+    const { port, state } = fakePort([at('83bc', { awaitingCredential: true }), at('8ac2')], null)
+    await applyRemoteManifest(
+      [port],
+      memoryMeta(),
+      remoteOf({
+        accounts: [synced('83bc', { email: login, updatedAt: FUTURE, displayName: 'Me' })],
+        active: [{ provider: 'claude', accountId: '83bc', updatedAt: FUTURE }]
+      })
+    )
+    expect(state.accounts.find((a) => a.id === '8ac2')?.displayName).toBe('Me')
+    expect(state.active).toBe('8ac2')
+  })
+
+  it('an account without email still syncs by id', async () => {
+    const { port, state } = fakePort([at('p', { email: null })], null)
+    await applyRemoteManifest(
+      [port],
+      memoryMeta(),
+      remoteOf({ accounts: [synced('q', { email: null })] })
+    )
+    expect(state.created).toEqual(['q'])
   })
 })

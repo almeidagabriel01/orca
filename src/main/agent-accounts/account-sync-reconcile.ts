@@ -14,6 +14,10 @@ export type SyncLocalAccount = {
   displayName: string | null
   /** Newest of the account's own edit and its name's edit. */
   updatedAt: number
+  /** Claude organization uuid or Codex workspace id, when known. */
+  organization?: string | null
+  /** No credential yet (created from a sync): the last choice to stand for its login. */
+  awaitingCredential?: boolean
 }
 
 /** What a provider service exposes so the sync can read and change its accounts. */
@@ -61,7 +65,8 @@ export function buildLocalManifest(
         order,
         revision: 0,
         updatedAt: a.updatedAt,
-        deleted: false
+        deleted: false,
+        ...(a.organization ? { organization: a.organization } : {})
       })
     })
     for (const key of Object.keys(meta.known)) {
@@ -112,11 +117,23 @@ export async function applyRemoteManifest(
   const merged = mergeAccountSyncManifests(buildLocalManifest(ports, metaStore, now), remote)
   const meta: AccountSyncMeta = structuredClone(metaStore.get() ?? EMPTY_META)
   for (const port of ports) {
-    const local = new Map(port.listAccounts().map((a) => [a.id, a]))
     const wanted = merged.accounts.filter((a) => a.provider === port.provider)
+    // Local ids standing for a synced account: itself and its aliases. The one that has its
+    // credential speaks for the login; a duplicate is never created next to an existing alias.
+    const localMembers = (account: SyncedAccount) => {
+      const have = new Map(port.listAccounts().map((a) => [a.id, a]))
+      return [account.id, ...(account.aliases ?? [])]
+        .flatMap((id) => have.get(id) ?? [])
+        .sort(
+          (a, b) =>
+            Number(!!a.awaitingCredential) - Number(!!b.awaitingCredential) ||
+            a.id.localeCompare(b.id)
+        )
+    }
     for (const account of wanted) {
       const key = keyOf(port.provider, account.id)
-      const have = local.get(account.id)
+      const members = localMembers(account)
+      const have = members[0]
       if (account.deleted) {
         meta.tombstones[key] = Math.max(meta.tombstones[key] ?? 0, account.updatedAt)
         if (have) {
@@ -128,12 +145,18 @@ export async function applyRemoteManifest(
       if (!have) {
         await port.createAwaitingCredential(account)
         delete meta.tombstones[key]
-      } else if (have.displayName !== account.displayName) {
-        await port.rename(account.id, account.displayName)
+        meta.known[key] = true
+        continue
       }
-      meta.known[key] = true
+      if (have.displayName !== account.displayName) {
+        await port.rename(have.id, account.displayName)
+      }
+      for (const member of members) {
+        meta.known[keyOf(port.provider, member.id)] = true
+        delete meta.tombstones[keyOf(port.provider, member.id)]
+      }
     }
-    const order = wanted.filter((a) => !a.deleted).map((a) => a.id)
+    const order = wanted.filter((a) => !a.deleted).flatMap((a) => localMembers(a).map((m) => m.id))
     if (
       order.join() !==
       port
@@ -144,10 +167,22 @@ export async function applyRemoteManifest(
       port.reorder(order)
     }
     const sel = merged.active.find((s) => s.provider === port.provider)
-    if (sel && sel.accountId !== port.getActiveId()) {
+    const target = sel?.accountId ? wanted.find((a) => a.id === sel.accountId && !a.deleted) : null
+    // The selection names a login; a host already on any alias of it keeps the account its bots use.
+    const members = target ? localMembers(target) : []
+    const current = port.getActiveId()
+    if (
+      sel &&
+      !(current !== null && members.some((m) => m.id === current)) &&
+      sel.accountId !== current
+    ) {
+      const next = members[0]?.id ?? sel.accountId
       try {
-        await port.select(sel.accountId)
-        meta.active[port.provider] = { accountId: sel.accountId, updatedAt: sel.updatedAt }
+        await port.select(next)
+        meta.active[port.provider] = {
+          accountId: next,
+          updatedAt: sel.updatedAt
+        }
       } catch (error) {
         // An account still awaiting its credential cannot be selected yet; the next sync retries.
         console.warn(`[account-sync] Could not select the synced ${port.provider} account:`, error)

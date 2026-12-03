@@ -10,8 +10,8 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { formatRateLimitWindowChipLabel } from '../../../../../shared/agent-usage/rate-limits/rate-limit-window-label'
 import { getUsageHeadlineSection, isScopedUsageWindow } from '../usage/usage-headline-sections'
-import { USAGE_WARNING_PERCENT } from '../usage/usage-health-tone'
 import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
+import { formatPoolGroupLabel } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
 
 export type StatusBarUsageSection = {
   key: string
@@ -124,26 +124,44 @@ function tightestBucket(
   return best
 }
 
+export type StatusBarSecondaryPoolOptions = {
+  showFable?: boolean
+  showAntigravityClaudeGpt?: boolean
+}
+
 /** Chip sections for an account chip: fixed window names, so each number says what it measures. */
 export function getAccountChipSections(
   p: ProviderRateLimits,
   mode: StatusBarUsageMode,
   t: Translate = translate,
-  windows: StatusBarUsageWindows = 'both'
+  windows: StatusBarUsageWindows = 'both',
+  secondaryPools: StatusBarSecondaryPoolOptions = {}
 ): StatusBarUsageSection[] {
+  const showFable = secondaryPools.showFable ?? true
+  const showAntigravityClaudeGpt = secondaryPools.showAntigravityClaudeGpt ?? true
+  const agyBuckets = p.provider === 'antigravity' && p.buckets?.length ? p.buckets : []
+  const geminiBuckets = agyBuckets.filter((b) => (b.group ?? '').toLowerCase().startsWith('gemini'))
+  const primaryAgyBuckets = geminiBuckets.length > 0 ? geminiBuckets : agyBuckets
+  const secondaryAgyBuckets =
+    geminiBuckets.length > 0
+      ? agyBuckets.filter((b) => b.group && !b.group.toLowerCase().startsWith('gemini'))
+      : []
+
   const sessionWindow =
     p.session ??
-    (p.provider === 'antigravity' && p.buckets?.length
+    (primaryAgyBuckets.length > 0
       ? tightestBucket(
-          p.buckets.filter(
+          primaryAgyBuckets.filter(
             (bucket) => bucket.windowMinutes > 0 && bucket.windowMinutes < WEEKLY_WINDOW_MINUTES
           )
         )
       : null)
   const weeklyWindow =
     p.weekly ??
-    (p.provider === 'antigravity' && p.buckets?.length
-      ? tightestBucket(p.buckets.filter((bucket) => bucket.windowMinutes >= WEEKLY_WINDOW_MINUTES))
+    (primaryAgyBuckets.length > 0
+      ? tightestBucket(
+          primaryAgyBuckets.filter((bucket) => bucket.windowMinutes >= WEEKLY_WINDOW_MINUTES)
+        )
       : null)
   if (!sessionWindow && !weeklyWindow) {
     return getStatusBarUsageSections(p, mode, t, windows)
@@ -189,17 +207,42 @@ export function getAccountChipSections(
       labelFirst: true
     })
   }
-  if (
-    windows === 'both' &&
-    p.fableWeekly &&
-    clampUsedPercent(p.fableWeekly.usedPercent) >= USAGE_WARNING_PERCENT
-  ) {
+  if (showFable && p.fableWeekly) {
     sections.push({
       key: 'fableWeekly',
       window: p.fableWeekly,
       label: t('auto.components.status.bar.StatusBar.a79c64f87e', 'Fable'),
       labelFirst: true
     })
+  }
+  if (showAntigravityClaudeGpt && secondaryAgyBuckets.length > 0) {
+    const secondarySession = tightestBucket(
+      secondaryAgyBuckets.filter(
+        (bucket) => bucket.windowMinutes > 0 && bucket.windowMinutes < WEEKLY_WINDOW_MINUTES
+      )
+    )
+    const secondaryWeekly = tightestBucket(
+      secondaryAgyBuckets.filter((bucket) => bucket.windowMinutes >= WEEKLY_WINDOW_MINUTES)
+    )
+    const groupName = formatPoolGroupLabel(secondaryAgyBuckets[0]!.group!, agyBuckets)
+    if (secondarySession) {
+      sections.push({
+        key: 'secondary-session',
+        window: secondarySession,
+        label:
+          `${groupName} ${t('auto.components.status.bar.tooltip.94038ad2fa', 'Session')}`.trim(),
+        labelFirst: true
+      })
+    }
+    if (secondaryWeekly) {
+      sections.push({
+        key: 'secondary-weekly',
+        window: secondaryWeekly,
+        label:
+          `${groupName} ${t('auto.components.status.bar.tooltip.252c096536', 'Weekly')}`.trim(),
+        labelFirst: true
+      })
+    }
   }
   return filterUsageSectionsByWindow(sections, windows)
 }

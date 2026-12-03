@@ -3,6 +3,10 @@ import { normalizeUsagePercentageDisplay } from '../agent-usage/display/usage-pe
 import { normalizeStatusBarUsageMode } from './status-bar-usage-mode'
 import { normalizeStatusBarUsageAccounts } from './status-bar-usage-accounts'
 import { normalizeStatusBarUsageWindows } from './status-bar-usage-windows'
+import {
+  normalizeStatusBarShowAntigravityClaudeGpt,
+  normalizeStatusBarShowFable
+} from './status-bar-secondary-pools'
 import { normalizeStatusBarUsageFormat } from './status-bar-usage-format'
 
 type StatusBarUsagePreferences = Required<
@@ -12,6 +16,8 @@ type StatusBarUsagePreferences = Required<
     | 'statusBarUsageMode'
     | 'statusBarUsageAccounts'
     | 'statusBarUsageWindows'
+    | 'statusBarShowFable'
+    | 'statusBarShowAntigravityClaudeGpt'
     | 'statusBarUsageFormat'
   >
 >
@@ -25,6 +31,10 @@ export function normalizeStatusBarUsagePreferences(
     statusBarUsageMode: normalizeStatusBarUsageMode(ui.statusBarUsageMode),
     statusBarUsageAccounts: normalizeStatusBarUsageAccounts(ui.statusBarUsageAccounts),
     statusBarUsageWindows: normalizeStatusBarUsageWindows(ui.statusBarUsageWindows),
+    statusBarShowFable: normalizeStatusBarShowFable(ui.statusBarShowFable),
+    statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
+      ui.statusBarShowAntigravityClaudeGpt
+    ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(ui.statusBarUsageFormat)
   }
 }

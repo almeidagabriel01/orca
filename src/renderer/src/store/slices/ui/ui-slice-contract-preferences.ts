@@ -157,6 +157,10 @@ export type UISlicePreferences = {
   setStatusBarUsageAccounts: (accounts: StatusBarUsageAccounts) => void
   statusBarUsageWindows: StatusBarUsageWindows
   setStatusBarUsageWindows: (windows: StatusBarUsageWindows) => void
+  statusBarShowFable: boolean
+  setStatusBarShowFable: (show: boolean) => void
+  statusBarShowAntigravityClaudeGpt: boolean
+  setStatusBarShowAntigravityClaudeGpt: (show: boolean) => void
   statusBarUsageFormat: StatusBarUsageFormat
   setStatusBarUsageFormat: (format: StatusBarUsageFormat) => void
 }

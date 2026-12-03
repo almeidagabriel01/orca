@@ -21,6 +21,10 @@ import type { PersistedUIState } from '../../../../../shared/orca-profiles/persi
 import { normalizeStatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { normalizeStatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
 import { normalizeStatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
+import {
+  normalizeStatusBarShowAntigravityClaudeGpt,
+  normalizeStatusBarShowFable
+} from '../../../../../shared/status-bar/status-bar-secondary-pools'
 import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { mergeWorkspaceCleanupUIState } from '../../../../../shared/workspace-cleanup/workspace-cleanup-ui-state'
@@ -64,6 +68,12 @@ export function mergeWebUIState(
     ),
     statusBarUsageWindows: normalizeStatusBarUsageWindows(
       safeUpdates.statusBarUsageWindows ?? base.statusBarUsageWindows
+    ),
+    statusBarShowFable: normalizeStatusBarShowFable(
+      safeUpdates.statusBarShowFable ?? base.statusBarShowFable
+    ),
+    statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
+      safeUpdates.statusBarShowAntigravityClaudeGpt ?? base.statusBarShowAntigravityClaudeGpt
     ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(
       safeUpdates.statusBarUsageFormat ?? base.statusBarUsageFormat

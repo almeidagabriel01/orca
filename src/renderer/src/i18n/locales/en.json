@@ -25144,6 +25144,12 @@
           "weekly": "Weekly",
           "weeklyTooltip": "Show only the weekly window in the status bar"
         },
+        "secondaryPools": {
+          "showFable": "Show Fable in status bar",
+          "showFableDesc": "Include Claude Fable weekly usage alongside Session and Weekly in the status bar",
+          "showAntigravityClaudeGpt": "Show Claude/GPT in status bar",
+          "showAntigravityClaudeGptDesc": "Include Antigravity Claude/GPT pool windows alongside Session and Weekly in the status bar"
+        },
         "pace": {
           "over": "{{points}}% over pace",
           "under": "{{points}}% under pace",

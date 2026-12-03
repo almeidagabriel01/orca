@@ -13,6 +13,7 @@ import { buildUsageRowChips, type UsageAccountEntry } from '../composition/statu
 import { ProviderSegment } from './StatusBarProviderSegment'
 import { UsageOverflowChip } from './usage-overflow-chip'
 import { UsageRosterPanel } from './UsageRosterPanel'
+import { StatusBarSecondaryPoolToggles } from '@/components/settings/appearance/StatusBarSecondaryPoolToggles'
 import { ProviderDetailsMenu } from './ProviderDetailsMenu'
 import { UsageUnitLabel } from './usage-unit-label'
 
@@ -255,7 +256,7 @@ export const vpsSingleAntigravityWorking = defineFixture({
     ]
     return (
       <div className="flex flex-col gap-3 bg-background p-3 text-xs text-muted-foreground">
-        <span>Status bar — Both (Session + Weekly)</span>
+        <span>Status bar — Both (with Fable + Claude/GPT enabled)</span>
         <div className="flex h-[22px] items-center gap-3 whitespace-nowrap border-t border-border bg-sidebar px-2 text-xs">
           <UsageUnitLabel display="used" />
           <ProviderSegment
@@ -265,6 +266,7 @@ export const vpsSingleAntigravityWorking = defineFixture({
             display="used"
             mode="verbose"
             windows="both"
+            showFable
           />
           <ProviderSegment
             p={vpsAgyGrouped}
@@ -273,10 +275,11 @@ export const vpsSingleAntigravityWorking = defineFixture({
             display="used"
             mode="verbose"
             windows="both"
+            showAntigravityClaudeGpt
             sessions={workingSession}
           />
         </div>
-        <span>Status bar — Weekly only</span>
+        <span>Status bar — Weekly only (with Fable + Claude/GPT enabled)</span>
         <div className="flex h-[22px] items-center gap-3 whitespace-nowrap border-t border-border bg-sidebar px-2 text-xs">
           <UsageUnitLabel display="used" />
           <ProviderSegment
@@ -286,6 +289,7 @@ export const vpsSingleAntigravityWorking = defineFixture({
             display="used"
             mode="verbose"
             windows="weekly"
+            showFable
           />
           <ProviderSegment
             p={vpsAgyGrouped}
@@ -294,8 +298,13 @@ export const vpsSingleAntigravityWorking = defineFixture({
             display="used"
             mode="verbose"
             windows="weekly"
+            showAntigravityClaudeGpt
             sessions={workingSession}
           />
+        </div>
+        <span>Settings — Secondary pool toggles</span>
+        <div className="w-[520px] rounded-md border border-border bg-card p-3">
+          <StatusBarSecondaryPoolToggles />
         </div>
         <span>Usage menu with Both / Session / Weekly control</span>
         <div className="h-[520px]">

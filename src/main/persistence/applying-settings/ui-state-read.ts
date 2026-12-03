@@ -13,6 +13,10 @@ import { normalizeUsagePercentageDisplay } from '../../../shared/agent-usage/dis
 import { normalizeStatusBarUsageMode } from '../../../shared/status-bar/status-bar-usage-mode'
 import { normalizeStatusBarUsageAccounts } from '../../../shared/status-bar/status-bar-usage-accounts'
 import { normalizeStatusBarUsageWindows } from '../../../shared/status-bar/status-bar-usage-windows'
+import {
+  normalizeStatusBarShowAntigravityClaudeGpt,
+  normalizeStatusBarShowFable
+} from '../../../shared/status-bar/status-bar-secondary-pools'
 import { normalizeStatusBarUsageFormat } from '../../../shared/status-bar/status-bar-usage-format'
 import { clampMarkdownTocPanelWidth } from '../../../shared/editor/markdown/markdown-toc-panel-width'
 import { normalizeSidebarBotsHeight } from '../../../shared/sidebar-bots-height'
@@ -66,6 +70,10 @@ export function getPersistedUI(
     statusBarUsageMode: normalizeStatusBarUsageMode(state.ui?.statusBarUsageMode),
     statusBarUsageAccounts: normalizeStatusBarUsageAccounts(state.ui?.statusBarUsageAccounts),
     statusBarUsageWindows: normalizeStatusBarUsageWindows(state.ui?.statusBarUsageWindows),
+    statusBarShowFable: normalizeStatusBarShowFable(state.ui?.statusBarShowFable),
+    statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
+      state.ui?.statusBarShowAntigravityClaudeGpt
+    ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(state.ui?.statusBarUsageFormat),
     statusBarCompactChangeNoticeDismissed:
       state.ui?.statusBarCompactChangeNoticeDismissed !== false,

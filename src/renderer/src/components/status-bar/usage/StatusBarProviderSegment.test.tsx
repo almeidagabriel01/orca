@@ -95,6 +95,7 @@ it('renders Antigravity account chip with Session/Weekly labels, activity ring, 
       selected
       mode="verbose"
       windows="both"
+      showAntigravityClaudeGpt={false}
       display="used"
       sessions={[
         {
@@ -266,4 +267,145 @@ it('formats Antigravity modal labels as Session/Weekly for Gemini and Claude/GPT
     windowWordLabel(agy, section, translate)
   )
   expect(labels).toEqual(['Session', 'Weekly', 'Claude/GPT Session', 'Claude/GPT Weekly'])
+})
+
+it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window filter', () => {
+  const claudeWithFable: ProviderRateLimits = {
+    provider: 'claude',
+    status: 'ok',
+    session: { usedPercent: 7, windowMinutes: 300, resetsAt: null, resetDescription: null },
+    weekly: { usedPercent: 41, windowMinutes: 10_080, resetsAt: null, resetDescription: null },
+    fableWeekly: { usedPercent: 18, windowMinutes: 10_080, resetsAt: null, resetDescription: null },
+    updatedAt: 1,
+    error: null
+  }
+  const agyWithSecondary: ProviderRateLimits = {
+    provider: 'antigravity',
+    status: 'ok',
+    session: null,
+    weekly: null,
+    buckets: [
+      {
+        name: 'Gemini 5h',
+        group: 'Gemini',
+        usedPercent: 32,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Gemini wk',
+        group: 'Gemini',
+        usedPercent: 84,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT 5h',
+        group: 'Claude/GPT',
+        usedPercent: 15,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT wk',
+        group: 'Claude/GPT',
+        usedPercent: 50,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      }
+    ],
+    updatedAt: 1,
+    error: null
+  }
+
+  const claudeOn = render(
+    <ProviderSegment
+      p={claudeWithFable}
+      accountLabel="Beyond"
+      selected
+      mode="verbose"
+      windows="both"
+      showFable
+      display="used"
+    />
+  )
+  expect(claudeOn.container.textContent).toContain('Fable')
+  expect(claudeOn.container.textContent).toContain('18%')
+  claudeOn.unmount()
+
+  const claudeSessionOnly = render(
+    <ProviderSegment
+      p={claudeWithFable}
+      accountLabel="Beyond"
+      selected
+      mode="verbose"
+      windows="session"
+      showFable
+      display="used"
+    />
+  )
+  expect(claudeSessionOnly.container.textContent).not.toContain('Fable')
+  claudeSessionOnly.unmount()
+
+  const claudeOff = render(
+    <ProviderSegment
+      p={claudeWithFable}
+      accountLabel="Beyond"
+      selected
+      mode="verbose"
+      windows="both"
+      showFable={false}
+      display="used"
+    />
+  )
+  expect(claudeOff.container.textContent).not.toContain('Fable')
+  claudeOff.unmount()
+
+  const agyBoth = render(
+    <ProviderSegment
+      p={agyWithSecondary}
+      accountLabel="gabriel"
+      selected
+      mode="verbose"
+      windows="both"
+      showAntigravityClaudeGpt
+      display="used"
+    />
+  )
+  expect(agyBoth.container.textContent).toContain('Claude/GPT Session')
+  expect(agyBoth.container.textContent).toContain('Claude/GPT Weekly')
+  agyBoth.unmount()
+
+  const agyWeekly = render(
+    <ProviderSegment
+      p={agyWithSecondary}
+      accountLabel="gabriel"
+      selected
+      mode="verbose"
+      windows="weekly"
+      showAntigravityClaudeGpt
+      display="used"
+    />
+  )
+  expect(agyWeekly.container.textContent).toContain('Claude/GPT Weekly')
+  expect(agyWeekly.container.textContent).not.toContain('Claude/GPT Session')
+  agyWeekly.unmount()
+
+  const agyOff = render(
+    <ProviderSegment
+      p={agyWithSecondary}
+      accountLabel="gabriel"
+      selected
+      mode="verbose"
+      windows="both"
+      showAntigravityClaudeGpt={false}
+      display="used"
+    />
+  )
+  expect(agyOff.container.textContent).not.toContain('Claude/GPT')
+  agyOff.unmount()
 })

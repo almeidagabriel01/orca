@@ -29,6 +29,7 @@ import { LeftSidebarAppearanceSetting } from './LeftSidebarAppearanceSetting'
 import { getStatusBarUsageFormatEntry } from './appearance-status-bar-usage-format-search'
 import { StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 import { AppearanceStatusBarToggles } from './AppearanceStatusBarToggles'
+import { StatusBarSecondaryPoolToggles } from './StatusBarSecondaryPoolToggles'
 
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -184,6 +185,8 @@ export function AppearanceWindowSidebarSection({
                 onChange={setStatusBarUsageFormat}
               />
             </SearchableSetting>
+
+            <StatusBarSecondaryPoolToggles />
 
             <AppearanceStatusBarToggles
               toggles={visibleStatusBarToggles}

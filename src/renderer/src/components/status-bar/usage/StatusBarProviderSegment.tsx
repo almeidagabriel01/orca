@@ -169,6 +169,10 @@ type ProviderSegmentProps = {
   mode?: StatusBarUsageMode
   /** Which windows to display in the status bar: both, session only, or weekly only. */
   windows?: StatusBarUsageWindows
+  /** Show Claude's secondary Fable pool in the status bar. */
+  showFable?: boolean
+  /** Show Antigravity's secondary Claude/GPT pool in the status bar. */
+  showAntigravityClaudeGpt?: boolean
   /** The user's usage setting; the compact look follows it, not the width-driven `mode`. */
   barMode?: StatusBarUsageMode
   /** Remote host the readings come from; the chip tooltip would otherwise hide the row's. */
@@ -215,6 +219,8 @@ function ProviderSegmentBody({
   display,
   mode = 'verbose',
   windows,
+  showFable,
+  showAntigravityClaudeGpt,
   barMode = mode,
   hostLabel,
   countdownActive = true,
@@ -234,7 +240,15 @@ function ProviderSegmentBody({
   )
   const usageFormat = useAppStore((state) => state.statusBarUsageFormat)
   const storeUsageWindows = useAppStore((state) => state.statusBarUsageWindows)
+  const storeShowFable = useAppStore((state) => state.statusBarShowFable)
+  const storeShowAntigravityClaudeGpt = useAppStore(
+    (state) => state.statusBarShowAntigravityClaudeGpt
+  )
   const activeWindows = windows ?? storeUsageWindows
+  const activeSecondaryPools = {
+    showFable: showFable ?? storeShowFable,
+    showAntigravityClaudeGpt: showAntigravityClaudeGpt ?? storeShowAntigravityClaudeGpt
+  }
   const colorRule = useUsageColorRule()
   const template = resolveStatusBarUsageTemplate(usageFormat, provider)
   const statusLabel = p ? getProviderUsageStatusLabel(p, t) : ''
@@ -248,7 +262,7 @@ function ProviderSegmentBody({
     : null
   const sections =
     isAccountChip && p
-      ? getAccountChipSections(p, mode, t, activeWindows)
+      ? getAccountChipSections(p, mode, t, activeWindows, activeSecondaryPools)
       : getStatusBarUsageSections(p, mode, t, activeWindows)
   const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
   // Why: an account chip's narrow form drops its window names; its tooltip still spells them out.

@@ -138,6 +138,8 @@ export const UI_STATE_GLOBAL_FIELDS = [
   'statusBarUsageMode',
   'statusBarUsageAccounts',
   'statusBarUsageWindows',
+  'statusBarShowFable',
+  'statusBarShowAntigravityClaudeGpt',
   'statusBarUsageFormat',
   'dismissedUpdateVersion',
   'dismissedUnexpectedSignoutVersion',

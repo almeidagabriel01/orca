@@ -17,6 +17,12 @@ import {
   DEFAULT_STATUS_BAR_USAGE_WINDOWS,
   normalizeStatusBarUsageWindows
 } from '../../../../../shared/status-bar/status-bar-usage-windows'
+import {
+  DEFAULT_STATUS_BAR_SHOW_ANTIGRAVITY_CLAUDE_GPT,
+  DEFAULT_STATUS_BAR_SHOW_FABLE,
+  normalizeStatusBarShowAntigravityClaudeGpt,
+  normalizeStatusBarShowFable
+} from '../../../../../shared/status-bar/status-bar-secondary-pools'
 
 type StatusBarUsagePreferenceActions = Pick<
   UISlicePreferences,
@@ -26,6 +32,10 @@ type StatusBarUsagePreferenceActions = Pick<
   | 'setStatusBarUsageAccounts'
   | 'statusBarUsageWindows'
   | 'setStatusBarUsageWindows'
+  | 'statusBarShowFable'
+  | 'setStatusBarShowFable'
+  | 'statusBarShowAntigravityClaudeGpt'
+  | 'setStatusBarShowAntigravityClaudeGpt'
   | 'statusBarUsageMode'
   | 'setStatusBarUsageMode'
 >
@@ -52,6 +62,18 @@ export function createStatusBarUsagePreferenceActions(
       const statusBarUsageWindows = normalizeStatusBarUsageWindows(windows)
       window.api.ui.set({ statusBarUsageWindows }).catch(console.error)
       set({ statusBarUsageWindows })
+    },
+    statusBarShowFable: DEFAULT_STATUS_BAR_SHOW_FABLE,
+    setStatusBarShowFable: (show) => {
+      const statusBarShowFable = normalizeStatusBarShowFable(show)
+      window.api.ui.set({ statusBarShowFable }).catch(console.error)
+      set({ statusBarShowFable })
+    },
+    statusBarShowAntigravityClaudeGpt: DEFAULT_STATUS_BAR_SHOW_ANTIGRAVITY_CLAUDE_GPT,
+    setStatusBarShowAntigravityClaudeGpt: (show) => {
+      const statusBarShowAntigravityClaudeGpt = normalizeStatusBarShowAntigravityClaudeGpt(show)
+      window.api.ui.set({ statusBarShowAntigravityClaudeGpt }).catch(console.error)
+      set({ statusBarShowAntigravityClaudeGpt })
     },
     statusBarUsageMode: DEFAULT_STATUS_BAR_USAGE_MODE,
     setStatusBarUsageMode: (mode) => {

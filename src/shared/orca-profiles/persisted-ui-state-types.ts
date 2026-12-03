@@ -183,6 +183,10 @@ export type PersistedUIState = {
   statusBarUsageAccounts?: StatusBarUsageAccounts
   /** Client-side footer presentation; absent shows both session and weekly windows. */
   statusBarUsageWindows?: StatusBarUsageWindows
+  /** Client-side footer presentation; absent shows Claude Fable in the status bar. */
+  statusBarShowFable?: boolean
+  /** Client-side footer presentation; absent shows Antigravity Claude/GPT in the status bar. */
+  statusBarShowAntigravityClaudeGpt?: boolean
   /** User template for footer usage text; empty template keeps the built-in rendering. */
   statusBarUsageFormat?: StatusBarUsageFormat
   dismissedUpdateVersion: string | null

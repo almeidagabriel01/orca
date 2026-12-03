@@ -1,14 +1,26 @@
 import {
   AccountSyncApplyParams,
   AccountSyncPullParams,
-  type AccountSyncApplyResult
+  EMPTY_ACCOUNT_SYNC_MANIFEST,
+  mergeAccountSyncManifests,
+  type AccountSyncApplyResult,
+  type AccountSyncManifest,
+  type AccountSyncPullResult
 } from '../../../../../shared/agent-accounts/account-sync-manifest'
+import {
+  buildSyncedUiBlock,
+  syncedUiUpdatesFromBlock
+} from '../../../../../shared/agent-accounts/account-sync-ui'
 import {
   applyRemoteManifest,
   buildLocalManifest,
   type AccountSyncMetaStore
 } from '../../../../agent-accounts/account-sync-reconcile'
-import { accountSyncPorts } from '../../../../agent-accounts/account-sync-store-port'
+import {
+  accountSyncPorts,
+  clearAwaitingCredential
+} from '../../../../agent-accounts/account-sync-store-port'
+import { createHostAccountSecretSync } from '../../../../agent-accounts/host-account-secret-sync'
 import { defineMethod, type RpcContext } from '../../core'
 
 function metaStore({ runtime }: RpcContext): AccountSyncMetaStore {
@@ -35,24 +47,67 @@ function ports(ctx: RpcContext) {
   )
 }
 
-// Metadata only (identity, name, order, active); credentials travel in a separate channel.
+function secretSync({ runtime }: RpcContext) {
+  return createHostAccountSecretSync(() => runtime.requireStore().getSettings())
+}
+
+/** One toggle set for both machines: the newer block wins (last writer). */
+function mergeUiBlocks(
+  local: AccountSyncManifest['ui'],
+  remote: AccountSyncManifest['ui']
+): AccountSyncManifest['ui'] {
+  return mergeAccountSyncManifests(
+    { ...EMPTY_ACCOUNT_SYNC_MANIFEST, ui: local },
+    { ...EMPTY_ACCOUNT_SYNC_MANIFEST, ui: remote }
+  ).ui
+}
+
+// Metadata and toggles in the manifest; credentials only in the optional secrets channel.
 export const ACCOUNT_SYNC_METHODS = [
   defineMethod({
     name: 'accounts.syncApply',
     permission: 'accounts-admin',
     params: AccountSyncApplyParams,
     handler: async (params, ctx): Promise<AccountSyncApplyResult> => {
-      const manifest = await applyRemoteManifest(ports(ctx), metaStore(ctx), params.manifest)
-      ctx.runtime.notifyAccountNamesChanged()
-      return { manifest }
+      const { runtime } = ctx
+      const ui = mergeUiBlocks(buildSyncedUiBlock(runtime.getUIState()), params.manifest.ui)
+      const uiUpdates = syncedUiUpdatesFromBlock(ui, runtime.getUIState())
+      if (uiUpdates) {
+        runtime.updateUIState(uiUpdates)
+      }
+      let manifest = await applyRemoteManifest(ports(ctx), metaStore(ctx), params.manifest)
+      let secretOutcomes: AccountSyncApplyResult['secretOutcomes']
+      if (params.secrets) {
+        // Accounts exist now; write their credentials, then retry the selection that waited on them.
+        secretOutcomes = await secretSync(ctx).apply(params.secrets)
+        if (secretOutcomes.some((o) => o.status === 'written')) {
+          clearAwaitingCredential(
+            {
+              getSettings: () => runtime.requireStore().getSettings(),
+              updateSettings: (patch, options) =>
+                runtime.requireStore().updateSettings?.(patch, options)
+            },
+            secretOutcomes
+          )
+          manifest = await applyRemoteManifest(ports(ctx), metaStore(ctx), params.manifest)
+        }
+      }
+      runtime.notifyAccountNamesChanged()
+      return { manifest: { ...manifest, ui }, ...(secretOutcomes ? { secretOutcomes } : {}) }
     }
   }),
   defineMethod({
     name: 'accounts.syncPull',
     permission: 'accounts-admin',
     params: AccountSyncPullParams,
-    handler: async (_params, ctx): Promise<AccountSyncApplyResult> => ({
-      manifest: buildLocalManifest(ports(ctx), metaStore(ctx))
-    })
+    handler: async (params, ctx): Promise<AccountSyncPullResult> => {
+      const manifest = {
+        ...buildLocalManifest(ports(ctx), metaStore(ctx)),
+        ui: buildSyncedUiBlock(ctx.runtime.getUIState())
+      }
+      return params.includeSecrets
+        ? { manifest, secrets: await secretSync(ctx).collect() }
+        : { manifest }
+    }
   })
 ]

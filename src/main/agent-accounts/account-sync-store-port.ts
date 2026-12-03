@@ -5,6 +5,7 @@ import {
   type AccountNames
 } from '../../shared/agent-accounts/account-names'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import type { AccountSecretOutcome } from '../../shared/agent-accounts/account-sync-secrets'
 import type { AccountSyncPort } from './account-sync-reconcile'
 
 type SyncAccountRecord = {
@@ -88,4 +89,34 @@ export function accountSyncPorts(
     storeSyncPort('claude', store, actions(services.claudeAccounts)),
     storeSyncPort('codex', store, actions(services.codexAccounts))
   ]
+}
+
+/** A credential written by sync ends the account's wait; its next sign-in no longer has to clear it. */
+export function clearAwaitingCredential(
+  store: Pick<SyncStore, 'getSettings' | 'updateSettings'>,
+  outcomes: AccountSecretOutcome[]
+): void {
+  const written = new Set(
+    outcomes.filter((o) => o.status === 'written').map((o) => `${o.provider}:${o.accountId}`)
+  )
+  if (written.size === 0) {
+    return
+  }
+  const settings = store.getSettings()
+  const clear = <T extends { id: string; awaitingCredential?: true }>(
+    provider: 'claude' | 'codex',
+    accounts: T[] | undefined
+  ): T[] | undefined =>
+    accounts?.map((a) =>
+      a.awaitingCredential && written.has(`${provider}:${a.id}`)
+        ? { ...a, awaitingCredential: undefined }
+        : a
+    )
+  store.updateSettings(
+    {
+      claudeManagedAccounts: clear('claude', settings.claudeManagedAccounts),
+      codexManagedAccounts: clear('codex', settings.codexManagedAccounts)
+    },
+    { notifyListeners: true }
+  )
 }

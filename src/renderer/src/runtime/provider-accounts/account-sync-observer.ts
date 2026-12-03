@@ -7,18 +7,19 @@ import {
   type AccountSyncPullResult
 } from '../../../../shared/agent-accounts/account-sync-manifest'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import { readOwnerAccounts, subscribeOwnerAccounts } from './observations/owner-accounts-stream'
 
-type Call = <T>(target: RuntimeClientTarget, method: string, params: unknown) => Promise<T>
+export type Call = <T>(target: RuntimeClientTarget, method: string, params: unknown) => Promise<T>
 
 const LOCAL: RuntimeClientTarget = { kind: 'local' }
 const OPTIONS = { background: true, timeoutMs: 30_000 }
-// Keychain rotations raise no event; a slow poll catches a refreshed token.
+// Keychain rotations raise no event; a slow poll (paused while hidden) catches a refreshed token.
 const POLL_MS = 5 * 60_000
 
-const defaultCall: Call = async (target, method, params) =>
-  (await callRuntimeRpc<never>(target, method, params, OPTIONS)) as never
+const defaultCall: Call = (target, method, params) =>
+  callRuntimeRpc(target, method, params, OPTIONS)
 
 export type AccountSyncResult = 'synced' | 'unchanged' | 'unsupported' | 'failed'
 
@@ -65,7 +66,7 @@ export async function syncAccountsWithHost(
     return 'synced'
   } catch (error) {
     // Older hosts answer method_not_found; the message never carries credentials.
-    const code = (error as { code?: string } | null)?.code
+    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
     return code === 'method_not_found' ? 'unsupported' : 'failed'
   }
 }
@@ -115,10 +116,13 @@ export function useAccountSync(): void {
         }
       })
     )
-    const timer = setInterval(() => ids.forEach(requestSync), POLL_MS)
+    const stopPolling = installWindowVisibilityInterval({
+      run: () => ids.forEach(requestSync),
+      intervalMs: POLL_MS
+    })
     return () => {
       unsubscribes.forEach((unsubscribe) => unsubscribe())
-      clearInterval(timer)
+      stopPolling()
     }
   }, [idsKey])
 

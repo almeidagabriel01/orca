@@ -16,27 +16,24 @@ export function AccountSyncButton(): React.JSX.Element | null {
   if (ids.length === 0) {
     return null
   }
-  const run = async (): Promise<void> => {
+  const run = (): void => {
     setBusy(true)
-    try {
-      const results = await syncAccountsNow(ids)
-      if (results.includes('failed')) {
-        toast.error(
-          t(
-            'auto.components.settings.AccountSyncButton.failed',
-            'Could not sync accounts with every host.'
-          )
-        )
-      } else {
-        toast.success(t('auto.components.settings.AccountSyncButton.done', 'Accounts synced.'))
-      }
-    } finally {
-      setBusy(false)
-    }
+    void syncAccountsNow(ids)
+      .then((results) =>
+        results.includes('failed')
+          ? toast.error(
+              t(
+                'auto.components.settings.AccountSyncButton.failed',
+                'Could not sync accounts with every host.'
+              )
+            )
+          : toast.success(t('auto.components.settings.AccountSyncButton.done', 'Accounts synced.'))
+      )
+      .finally(() => setBusy(false))
   }
   return (
     <div className="flex justify-end">
-      <Button variant="outline" size="sm" disabled={busy} onClick={() => void run()}>
+      <Button variant="outline" size="sm" disabled={busy} onClick={run}>
         {t('auto.components.settings.AccountSyncButton.label', 'Sync now')}
       </Button>
     </div>

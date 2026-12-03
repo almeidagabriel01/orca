@@ -41,19 +41,22 @@ export const AccountSecretsPayloadSchema = lazyZodSchema(() =>
  * Freshness of a credential file. Claude: the access token expiry moves forward on every
  * refresh. Codex: `last_refresh` in auth.json. Falls back to the file mtime.
  */
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value)) : null
+
 export function secretFreshness(
   provider: SyncedAccountProvider,
   contents: string,
   mtimeMs: number
 ): number {
   try {
-    const json = JSON.parse(contents) as Record<string, unknown>
+    const json = asRecord(JSON.parse(contents))
     if (provider === 'claude') {
-      const expiresAt = (json.claudeAiOauth as { expiresAt?: unknown } | undefined)?.expiresAt
+      const expiresAt = asRecord(json?.claudeAiOauth)?.expiresAt
       if (typeof expiresAt === 'number') {
         return Math.trunc(expiresAt)
       }
-    } else if (typeof json.last_refresh === 'string') {
+    } else if (typeof json?.last_refresh === 'string') {
       const parsed = Date.parse(json.last_refresh)
       if (Number.isFinite(parsed)) {
         return parsed

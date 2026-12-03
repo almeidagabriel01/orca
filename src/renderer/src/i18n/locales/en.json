@@ -15543,6 +15543,11 @@
           "cancel": "Cancel",
           "confirm": "Remove",
           "unknownHost": "Unknown host"
+        },
+        "AccountSyncButton": {
+          "failed": "Could not sync accounts with every host.",
+          "done": "Accounts synced.",
+          "label": "Sync now"
         }
       },
       "right": {

@@ -2,21 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { accountOwnerForDetectionTarget, newTabAccountRows } from './new-tab-account-rows'
 
 const owner = { kind: 'local' } as const
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test fixture carries only the fields the row builder reads
-const claudeState = (emails: string[]) =>
-  ({
+const claudeState = (emails: string[]) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture carries only the fields the row builder reads
+  return {
     accounts: emails.map((email, i) => ({ id: `c${i}`, email })),
     activeAccountId: 'c0',
     systemDefaultEmail: null
-  }) as never
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test fixture carries only the fields the row builder reads
-const agyState = (emails: string[], current: string | null) =>
-  ({
+  } as never
+}
+const agyState = (emails: string[], current: string | null) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture carries only the fields the row builder reads
+  return {
     accounts: emails.map((email, i) => ({ id: `a${i}`, email })),
     selectedAccountId: 'a0',
     chatUsesAgy: false,
     currentAccount: current ? { email: current, identityKnown: true, unread: false } : null
-  }) as never
+  } as never
+}
 
 describe('newTabAccountRows', () => {
   it('lists every Claude account and Antigravity with its main login', () => {
@@ -34,7 +36,7 @@ describe('newTabAccountRows', () => {
     ])
     const agy = rows.filter((r) => r.agent === 'antigravity')
     expect(agy.map((r) => r.agySelect)).toEqual([undefined, 'a0'])
-    expect(agy[0]?.label).toBe('main@x.com')
+    expect(agy[0]?.label).toBe('main')
   })
 
   it('leaves a single login to the agent row', () => {

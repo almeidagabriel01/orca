@@ -40,6 +40,7 @@ import type { PRAutoRefreshSettings } from '../source-control/hosted-review/revi
 import type { GiteaGlobalSettings } from '../source-control/gitea-settings'
 import type { ManagedAccountNameSettings } from '../agent-accounts/managed-account-display-names'
 import type { AccountNamesSettings } from '../agent-accounts/account-names'
+import type { AccountSyncSettings } from '../agent-accounts/account-sync-meta'
 import type { NewTabMenuSettings } from '../new-tab-menu/new-tab-menu-layout'
 import type { UiLanguageSettings } from '../i18n/ui-language-settings'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/orca-chat-delete'
@@ -100,6 +101,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   GiteaGlobalSettings &
   ManagedAccountNameSettings &
   AccountNamesSettings &
+  AccountSyncSettings &
   NewTabMenuSettings &
   UiLanguageSettings &
   ChatDeleteSettings &

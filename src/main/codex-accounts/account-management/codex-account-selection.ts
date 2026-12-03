@@ -92,6 +92,12 @@ export class CodexAccountSelection {
     }
   }
 
+  findAccount(accountId: string): CodexManagedAccount | undefined {
+    return this.dependencies.store
+      .getSettings()
+      .codexManagedAccounts.find((entry) => entry.id === accountId)
+  }
+
   requireAccount(accountId: string): CodexManagedAccount {
     const account = this.dependencies.store
       .getSettings()

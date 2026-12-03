@@ -72,6 +72,7 @@ export type RuntimeServiceCommandSurface = {
   removeCodexAccount: RuntimeAccountController['removeCodex']
   renameManagedAccount: RuntimeAccountController['renameAccount']
   notifyAccountNamesChanged: RuntimeAccountController['notifyNamesChanged']
+  accountServices: RuntimeAccountController['requireServices']
   addCodexAccountFromHome: RuntimeAccountController['addCodexFromHome']
   addDataAccountFromHome: RuntimeAccountController['addDataFromHome']
   selectDataAccount: RuntimeAccountController['selectData']
@@ -193,6 +194,7 @@ export function installRuntimeServiceCommandSurface(
     removeCodexAccount: accounts.removeCodex.bind(accounts),
     renameManagedAccount: accounts.renameAccount.bind(accounts),
     notifyAccountNamesChanged: accounts.notifyNamesChanged.bind(accounts),
+    accountServices: accounts.requireServices.bind(accounts),
     addCodexAccountFromHome: accounts.addCodexFromHome.bind(accounts),
     addDataAccountFromHome: accounts.addDataFromHome.bind(accounts),
     selectDataAccount: accounts.selectData.bind(accounts),

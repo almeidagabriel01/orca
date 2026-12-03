@@ -42,7 +42,7 @@ export class ClaudeAccountService {
   private pendingSignInLink: Promise<string | null> | null = null
   private openWslSignInLink: ((signInLink: string) => void) | null = null
   private readonly selection: ClaudeAccountSelection
-  private readonly registration: ClaudeAccountRegistration
+  readonly registration: ClaudeAccountRegistration
 
   constructor(
     private readonly store: ClaudeAccountServiceStore,
@@ -286,7 +286,7 @@ export class ClaudeAccountService {
     }
   }
 
-  private serializeMutation<T>(operation: () => Promise<T>): Promise<T> {
+  serializeMutation<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.mutationQueue.then(operation, operation)
     this.mutationQueue = next.catch(() => {})
     return next

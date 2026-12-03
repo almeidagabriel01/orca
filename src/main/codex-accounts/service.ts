@@ -80,7 +80,7 @@ export class CodexAccountService {
   private readonly managedHomes: CodexManagedHomeLifecycle
   private readonly resetCredits: CodexResetCreditCoordinator
   private readonly selection: CodexAccountSelection
-  private readonly registration: CodexAccountRegistration
+  readonly registration: CodexAccountRegistration
 
   constructor(
     private readonly store: Store,
@@ -140,7 +140,7 @@ export class CodexAccountService {
     return this.runtimeHome
   }
 
-  private serializeMutation<T>(fn: () => Promise<T>): Promise<T> {
+  serializeMutation<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.mutationQueue.then(fn, fn)
     this.mutationQueue = next.catch(() => {})
     return next

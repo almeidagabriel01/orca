@@ -73,6 +73,38 @@ export class ClaudeAccountRegistration {
     return { accountId, target, folder }
   }
 
+  /** Saves an account that another host synced: no login yet, so it shows 'needs sign-in'. */
+  async createAwaitingCredential(account: {
+    id: string
+    email: string | null
+    updatedAt: number
+  }): Promise<void> {
+    const { store, selection, runtimeAuth } = this.deps
+    if (selection.findAccount(account.id)) {
+      return
+    }
+    const folder = await runtimeAuth.prepareAccountFolder(account.id, { runtime: 'host' })
+    const now = Date.now()
+    selection.saveSettings({
+      claudeManagedAccounts: [
+        ...store.getSettings().claudeManagedAccounts,
+        {
+          id: account.id,
+          email: account.email ?? '',
+          managedAuthPath: folder.readPath,
+          managedAuthRuntime: 'host',
+          wslDistro: null,
+          wslLinuxAuthPath: null,
+          authMethod: 'unknown',
+          createdAt: now,
+          updatedAt: account.updatedAt,
+          lastAuthenticatedAt: 0,
+          awaitingCredential: true
+        }
+      ]
+    })
+  }
+
   async cancel(signIn: Omit<ClaudeAccountSignIn, 'configDir'>): Promise<void> {
     if (!this.deps.selection.findAccount(signIn.accountId)) {
       await this.deps.runtimeAuth.removeAccountFolder(signIn.accountId, signInTarget(signIn))

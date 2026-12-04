@@ -8,7 +8,11 @@ import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/ag
 import { agentCliUpdateStartable } from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
 import { requestSkillFreshnessUpdateDialog } from '../../skills/freshness/skill-freshness-update-dialog'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '../composition/status-bar-context-menu-policy'
-import { runAgentCliUpdateRow, type AgentCliUpdateGroup } from '../updates/AgentCliUpdateList'
+import {
+  agentCliHostCanUpdate,
+  runAgentCliUpdateRow,
+  type AgentCliUpdateGroup
+} from '../updates/AgentCliUpdateList'
 import {
   summarizeAttention,
   type AttentionHeadline,
@@ -400,6 +404,7 @@ export function attentionHandlers(
     onUpdateCli: runAgentCliUpdateRow,
     onUpdateAllClis: () => {
       cliGroups
+        .filter(agentCliHostCanUpdate)
         .flatMap((group) => group.rows)
         .filter(agentCliUpdateStartable)
         .forEach(runAgentCliUpdateRow)

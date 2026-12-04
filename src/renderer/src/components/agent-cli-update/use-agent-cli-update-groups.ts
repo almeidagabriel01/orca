@@ -6,7 +6,8 @@ import type { AppState } from '@/store/types'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   agentCliUpdateRows,
-  type AgentCliUpdateGroup
+  type AgentCliUpdateGroup,
+  type AgentCliHostStatuses
 } from '../status-bar/updates/AgentCliUpdateList'
 
 const NAMES_BY_CATALOG = new WeakMap<
@@ -32,42 +33,40 @@ function hostNames(state: AppState): Readonly<Record<string, string>> {
   return names
 }
 
-function noHostNames(): Readonly<Record<string, string>> {
-  // Lets go of the last catalog's names while none are needed.
-  lastNames = NO_HOST_NAMES
-  return NO_HOST_NAMES
-}
+const NO_STATUSES: AgentCliHostStatuses = Object.freeze({})
 
 /** Every host's offered or running CLI updates, this computer first, labelled once another host is added. */
 export function useAgentCliUpdateGroups(): AgentCliUpdateGroup[] {
   const t = useTranslate()
   const hosts = useAppStore((s) => s.agentCliUpdates)
-  const listed = useMemo(
-    () =>
-      [...hosts]
-        .map(([hostKey, host]) => ({ hostKey, rows: agentCliUpdateRows(hostKey, host) }))
-        .filter((group) => group.rows.length > 0)
-        .sort((a, b) => (a.hostKey === '' ? -1 : b.hostKey === '' ? 1 : 0)),
-    [hosts]
+  const statuses = useAppStore(
+    (state) => (state as AppState & { hostStatus?: AgentCliHostStatuses }).hostStatus ?? NO_STATUSES
   )
-  const hasRemote = listed.some((group) => group.hostKey !== '')
-  // Only another host's rows need a label, so the always-mounted status segment never reads the catalog for none.
-  const names = useAppStore(hasRemote ? hostNames : noHostNames)
-  const hasOtherHosts = useAppStore(
-    (s) => !isPairedWebClientWindow() && s.runtimeEnvironments.length > 0
-  )
+  const names = useAppStore(hostNames)
+  const pairedClient = isPairedWebClientWindow()
   return useMemo((): AgentCliUpdateGroup[] => {
-    // With any other host added (server, WSL host or VM), a local-only list still names this computer.
-    const showHostHeadings = hasOtherHosts || hasRemote
-    return listed.map((group) => ({
-      ...group,
-      label: !showHostHeadings
-        ? null
-        : group.hostKey === ''
-          ? t('agentCliUpdate.thisComputer', 'This computer')
-          : Object.hasOwn(names, group.hostKey)
-            ? names[group.hostKey]
-            : group.hostKey
-    }))
-  }, [listed, hasRemote, names, hasOtherHosts, t])
+    const keys = new Set([...hosts.keys(), ...Object.keys(statuses)])
+    if (!pairedClient) {
+      keys.add('')
+      Object.keys(names).forEach((key) => keys.add(key))
+    }
+    const showHostHeadings = [...keys].some((key) => key !== '')
+    return [...keys]
+      .sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0))
+      .map((hostKey) => {
+        const host = hosts.get(hostKey)
+        const rows = host ? agentCliUpdateRows(hostKey, host) : []
+        return {
+          hostKey,
+          rows,
+          updated: host?.updated,
+          status: statuses[hostKey]?.state ?? (rows.length > 0 ? undefined : 'unknown'),
+          label: !showHostHeadings
+            ? null
+            : hostKey === ''
+              ? t('agentCliUpdate.thisComputer', 'This computer')
+              : (names[hostKey] ?? hostKey)
+        }
+      })
+  }, [hosts, statuses, names, pairedClient, t])
 }

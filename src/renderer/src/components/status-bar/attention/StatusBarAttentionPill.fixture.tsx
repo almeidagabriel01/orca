@@ -201,10 +201,15 @@ function Bar({ hosts, updates, toggles }: Scenario): React.JSX.Element {
   )
 }
 
-function scenario(value: Scenario, width = 600) {
+function scenario(value: Scenario, width = 600, open = false) {
   return defineFixture({
     width,
     setup: () => Reflect.set(window, '__attentionLog', actionLog),
+    interact: open
+      ? (frame) => {
+          frame.querySelector<HTMLButtonElement>('[data-status-bar-attention]')?.click()
+        }
+      : undefined,
     render: () => <Bar {...value} />
   })
 }
@@ -261,7 +266,8 @@ export const multiHostClis = scenario(
     ],
     updates: 'multi-host-clis'
   },
-  320
+  320,
+  true
 )
 
 export const unconfirmedOnly = scenario({

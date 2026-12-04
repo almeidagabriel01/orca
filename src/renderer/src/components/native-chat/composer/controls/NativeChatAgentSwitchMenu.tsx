@@ -150,7 +150,7 @@ export function NativeChatAgentSwitchMenuView({
   const [now, setNow] = useState(Date.now)
   const [showAll, setShowAll] = useState(false)
   const { agent, busy } = agentSwitch
-  const { rows, hiddenCount, value, currentLabel } = agentSwitchMenuModel({
+  const model = agentSwitchMenuModel({
     agent,
     agents: agentSwitch.agents,
     choice: control.choice,
@@ -165,6 +165,15 @@ export function NativeChatAgentSwitchMenuView({
     ...(accountLabels ? { accountLabels } : {}),
     ...(antigravityAccounts ? { antigravityAccounts } : {})
   })
+  const { hiddenCount, value, currentLabel } = model
+  // A new chat can't pin a Codex account at create; only the host's selected one opens.
+  const rows = agentSwitch.unstarted
+    ? model.rows.map((row) =>
+        row.agent === 'codex' && row.target.accountChoice && !row.isDefault
+          ? { ...row, disabled: true }
+          : row
+      )
+    : model.rows
   const title = t('components.native-chat.agentSwitch.title', 'Continue with')
   const actionLabel = t(
     'components.native-chat.agentSwitch.switchButton',

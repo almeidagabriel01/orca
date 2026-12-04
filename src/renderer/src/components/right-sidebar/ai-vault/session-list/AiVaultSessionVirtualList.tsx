@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: fork additions sit beside the upstream code they extend; splitting would scatter one flow across files. */
+import { buildAiVaultListRows, pickAiVaultSessionAlongside } from './ai-vault-session-list-helpers'
 import { SubagentExpansionProvider } from './ai-vault-subagent-expansion'
 import { aiVaultOtherMachineLabel } from '../session-actions/ai-vault-session-other-machine'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -35,12 +35,9 @@ import {
   VAULT_SESSION_ROW_HEIGHT
 } from './ai-vault-virtual-rows'
 import type { AiVaultResumeInChatEligibility } from '../session-actions/ai-vault-session-resume-in-chat'
-import { AiVaultVirtualRow, type AiVaultListRow } from './AiVaultVirtualRow'
+import { AiVaultVirtualRow } from './AiVaultVirtualRow'
 import type { AiVaultSearchHit } from '../../../../../../shared/ai-vault/search/ai-vault-search-types'
-import {
-  resolveAiVaultSessionRowChatActions,
-  type AiVaultSessionRowChatActions
-} from '../session-actions/ai-vault-session-chat-action'
+import { resolveAiVaultSessionRowChatActions } from '../session-actions/ai-vault-session-chat-action'
 import {
   aiVaultSessionContinuesHere,
   resumeAiVaultSessionHere,
@@ -154,21 +151,10 @@ export function AiVaultSessionVirtualList({
     listScrollRef.current?.scrollTo({ top: 0 })
   }, [resultsKey])
 
-  const vaultRows = useMemo(() => {
-    const rows: AiVaultListRow[] = []
-    for (const sessionGroup of groups) {
-      const label = sessionGroup.label
-      if (label !== null) {
-        rows.push({ type: 'group', group: { ...sessionGroup, label } })
-      }
-      if (label === null || !collapsedGroups.has(sessionGroup.key)) {
-        for (const session of sessionGroup.sessions) {
-          rows.push({ type: 'session', groupKey: sessionGroup.key, session })
-        }
-      }
-    }
-    return rows
-  }, [collapsedGroups, groups])
+  const vaultRows = useMemo(
+    () => buildAiVaultListRows(groups, collapsedGroups),
+    [collapsedGroups, groups]
+  )
 
   const stickyHeaderIndexes = useMemo(() => getVaultStickyHeaderIndexes(vaultRows), [vaultRows])
   const selection = useAiVaultSessionSelection(
@@ -266,7 +252,11 @@ export function AiVaultSessionVirtualList({
       return 'done'
     }
     const opening = resumeHere.alongside
-      ? pickAlongside(session, actions, resumeHere)
+      ? pickAiVaultSessionAlongside(session, actions, resumeHere, {
+          onJumpToOriginalPane,
+          onResume,
+          onResumeInNewChat
+        })
       : resumeAiVaultSessionHere({
           session,
           here: resumeHere,
@@ -281,25 +271,6 @@ export function AiVaultSessionVirtualList({
       resumeInChat.waitForHost?.()
     return waitingForHost ? { waitingForHost } : opening
   }
-  // Reuse the row actions so alongside picks keep their normal ownership checks.
-  const pickAlongside = (
-    session: AiVaultSession,
-    actions: AiVaultSessionRowChatActions,
-    here: AiVaultResumeHere
-  ): 'done' | 'preview' => {
-    if (actions.canJumpToOriginalPane) {
-      onJumpToOriginalPane(session)
-    } else if (session.structuredSession && actions.resumeWorktreeId) {
-      onResume(session, actions.resumeWorktreeId)
-    } else if (actions.resumeInNewChatWorkspaceId) {
-      onResumeInNewChat(session, actions.resumeInNewChatWorkspaceId)
-    } else {
-      return 'preview'
-    }
-    here.dismiss()
-    return 'done'
-  }
-
   const attemptPick = useLatestHandler(pickHere)
   const pickOrPreview = (session: AiVaultSession, preview: (afterWait: boolean) => void): void => {
     if (!resumeHere) {

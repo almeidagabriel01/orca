@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: fork additions sit beside the upstream code they extend; splitting would scatter one flow across files. */
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../layout-owner-switch'
 import { applied, refuse, workspaceOrEmpty, type Applied } from './workspace-layout-command-steps'
 import type { CommandOf, LayoutContext } from '../workspace-layout-command-types'
@@ -13,8 +12,11 @@ import type {
   WorkspaceLayoutModel
 } from '../workspace-layout-model'
 import { withWorkspace } from './workspace-layout-removal'
+import { holdsBrowserPage, takenBrowserTabIds } from './workspace-layout-browser-tab-ids'
 import { withRefreshedClientHost } from './workspace-layout-browser-client-host'
 import { placeContentTab, promotePreviewTab } from './workspace-layout-tab-commands'
+
+export { holdsBrowserPage }
 
 function contentTab(
   context: LayoutContext,
@@ -172,39 +174,6 @@ export function openBrowserTab(
       browserTabs: [...(workspace.browserTabs ?? []), browserTab]
     }),
     { tabId: tab.id, pageId }
-  )
-}
-
-/** Resent drawn opens are idempotent; reject IDs held by another tab/page, and return null when free. */
-function takenBrowserTabIds(
-  model: WorkspaceLayoutModel,
-  key: string,
-  ids: { tabId: string; browserTabId: string; pageId: string }
-): Applied | null {
-  const own = model.workspaces[key]
-  const record = own?.browserTabs?.find((entry) => entry.id === ids.browserTabId)
-  if (
-    record?.pageIds?.includes(ids.pageId) &&
-    own?.tabs.some((tab) => tab.id === ids.tabId && tab.entityId === ids.browserTabId)
-  ) {
-    return applied(model, { tabId: ids.tabId, pageId: ids.pageId })
-  }
-  const workspaces = Object.values(model.workspaces)
-  if (
-    workspaces.some((workspace) =>
-      workspace.tabs.some((tab) =>
-        [tab.id, tab.entityId].some((id) => id === ids.tabId || id === ids.browserTabId)
-      )
-    )
-  ) {
-    return refuse('tab_exists')
-  }
-  return holdsBrowserPage(model, ids.pageId) ? refuse('page_exists') : null
-}
-
-export function holdsBrowserPage(model: WorkspaceLayoutModel, pageId: string): boolean {
-  return Object.values(model.workspaces).some((workspace) =>
-    workspace.browserTabs?.some((entry) => entry.pageIds?.includes(pageId))
   )
 }
 

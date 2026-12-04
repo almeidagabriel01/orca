@@ -1,9 +1,10 @@
-/* eslint-disable max-lines -- Why: fork additions sit beside the upstream code they extend; splitting would scatter one flow across files. */
 import type { BrowserWindow } from 'electron'
 import { hasMiniMaxSessionCookie } from '../../minimax/minimax-cookie-store'
 import { hasMiniMaxApiKey } from '../../minimax/minimax-api-key-store'
 import { hasZcodePlanApiKey } from '../../zcode/zcode-plan-api-key-store'
 import { hasDeepSeekApiKey } from '../../deepseek/deepseek-api-key-store'
+import { bindWindowResumeListeners } from './window-resume-listeners'
+import { isClaudeReadingSpent } from './claude-account-spent'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
 import {
   type CodexAccountSelectionTarget,
@@ -180,31 +181,23 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   attach(mainWindow: BrowserWindow): void {
     this.detachWindowListeners?.()
     this.mainWindow = mainWindow
-    const refreshOnResume = (): void => {
-      this.flushDesktopUsage()
-      void this.refreshIfWatched()
-    }
-    // Replacing windows must also detach the old closed listener.
-    const detachWindowListeners = (): void => {
-      mainWindow.removeListener('focus', refreshOnResume)
-      mainWindow.removeListener('show', refreshOnResume)
-      mainWindow.removeListener('restore', refreshOnResume)
-      mainWindow.removeListener('closed', onClosed)
-    }
-    const onClosed = (): void => {
-      detachWindowListeners()
-      if (this.detachWindowListeners === detachWindowListeners) {
-        this.detachWindowListeners = null
+    const detachWindowListeners = bindWindowResumeListeners(
+      mainWindow,
+      () => {
+        this.flushDesktopUsage()
+        void this.refreshIfWatched()
+      },
+      (detach) => {
+        detach()
+        if (this.detachWindowListeners === detachWindowListeners) {
+          this.detachWindowListeners = null
+        }
+        if (this.mainWindow === mainWindow) {
+          this.mainWindow = null
+          this.usagePublication.clearDesktop()
+        }
       }
-      if (this.mainWindow === mainWindow) {
-        this.mainWindow = null
-        this.usagePublication.clearDesktop()
-      }
-    }
-    mainWindow.on('focus', refreshOnResume)
-    mainWindow.on('show', refreshOnResume)
-    mainWindow.on('restore', refreshOnResume)
-    mainWindow.on('closed', onClosed)
+    )
     this.detachWindowListeners = detachWindowListeners
     // Quota probes spawn CLIs/use network; defer past first paint, then show/focus refresh.
     this.scheduleDeferredStartupRefresh()
@@ -280,14 +273,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   /** A saved Claude account (or the System default's usage key) whose last reading has its 5-hour
    *  or weekly window spent until a reset still ahead. */
   claudeAccountSpent(usageId: string, now = Date.now()): boolean {
-    const limits = this.inactiveClaudeCache.get(usageId)
-    return [limits?.session, limits?.weekly].some(
-      (window) =>
-        window != null &&
-        window.usedPercent >= 100 &&
-        window.resetsAt !== null &&
-        window.resetsAt > now
-    )
+    return isClaudeReadingSpent(this.inactiveClaudeCache.get(usageId), now)
   }
 
   async getState(): Promise<RateLimitState> {

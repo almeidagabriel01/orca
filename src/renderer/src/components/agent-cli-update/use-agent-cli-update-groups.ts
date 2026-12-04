@@ -3,11 +3,11 @@ import { shallow } from 'zustand/shallow'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
+import { selectAgentCliHostStatuses } from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   agentCliUpdateRows,
-  type AgentCliUpdateGroup,
-  type AgentCliHostStatuses
+  type AgentCliUpdateGroup
 } from '../status-bar/updates/AgentCliUpdateList'
 
 const NAMES_BY_CATALOG = new WeakMap<
@@ -33,15 +33,11 @@ function hostNames(state: AppState): Readonly<Record<string, string>> {
   return names
 }
 
-const NO_STATUSES: AgentCliHostStatuses = Object.freeze({})
-
 /** Every host's offered or running CLI updates, this computer first, labelled once another host is added. */
 export function useAgentCliUpdateGroups(): AgentCliUpdateGroup[] {
   const t = useTranslate()
   const hosts = useAppStore((s) => s.agentCliUpdates)
-  const statuses = useAppStore(
-    (state) => (state as AppState & { hostStatus?: AgentCliHostStatuses }).hostStatus ?? NO_STATUSES
-  )
+  const statuses = useAppStore(selectAgentCliHostStatuses)
   const names = useAppStore(hostNames)
   const pairedClient = isPairedWebClientWindow()
   return useMemo((): AgentCliUpdateGroup[] => {

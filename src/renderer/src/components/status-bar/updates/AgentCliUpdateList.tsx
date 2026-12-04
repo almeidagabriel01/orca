@@ -1,4 +1,4 @@
-import { Copy, Loader2 } from 'lucide-react'
+import { Copy, Loader2, Monitor, Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { Button } from '@/components/ui/button'
@@ -6,7 +6,10 @@ import { useAppStore } from '@/store/index'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { agentCliProductName } from '@/components/agent-cli-update/agent-cli-product-name'
 import { openAgentCliUpdateFailure } from '@/components/agent-cli-update/agent-cli-update-failure-modal'
-import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/agent-cli-updates'
+import {
+  agentCliUpdateHostTarget,
+  type AgentCliHostStatus
+} from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import {
   agentCliUpdateHostRows,
   agentCliUpdateStartable,
@@ -21,20 +24,13 @@ export function agentCliUpdateRows(hostKey: string, host: AgentCliUpdateHost): A
   return agentCliUpdateHostRows(host).map((row) => ({ hostKey, ...row }))
 }
 
-export type AgentCliHostStatuses = Readonly<
-  Record<
-    string,
-    { state: 'checked' | 'checking' | 'offline' | 'unknown'; checkedAt?: number; error?: string }
-  >
->
-
 export type AgentCliUpdateGroup = {
   hostKey: string
   /** Null when every row is on this computer and no other host is added, so no host heading is needed. */
   label: string | null
   rows: readonly AgentCliUpdateRow[]
   updated?: AgentCliUpdateHost['updated']
-  status?: AgentCliHostStatuses[string]['state']
+  status?: AgentCliHostStatus['state']
 }
 
 export function runAgentCliUpdateRow(row: AgentCliUpdateRow): void {
@@ -66,13 +62,15 @@ function AgentCliUpdateListRow({
   row,
   hostLabel,
   onUpdate,
-  hostOnly = false
+  hostOnly = false,
+  hideUpdate = false
 }: {
   row: AgentCliUpdateRow
   /** The computer heading this row sits under, when the list names computers. */
   hostLabel: string | null
   onUpdate: (row: AgentCliUpdateRow) => void
   hostOnly?: boolean
+  hideUpdate?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { update, run } = row
@@ -91,11 +89,23 @@ function AgentCliUpdateListRow({
   const failed = t('agentCliUpdate.failedStatus', 'Failed')
   return (
     <div>
-      <div className="flex h-9 items-center gap-2 rounded-md ps-2 pe-1">
+      <div
+        className={`flex items-center gap-2 rounded-md pe-1 ${hostOnly ? 'h-7 ps-7' : 'h-9 ps-2'}`}
+      >
         {hostOnly ? (
-          <span className="truncate text-2xs text-muted-foreground" title={hostLabel ?? undefined}>
-            {hostLabel ?? t('agentCliUpdate.thisComputer', 'This computer')}
-          </span>
+          <>
+            {row.hostKey === '' ? (
+              <Monitor className="size-3 shrink-0 text-muted-foreground" />
+            ) : (
+              <Server className="size-3 shrink-0 text-muted-foreground" />
+            )}
+            <span
+              className="min-w-0 truncate text-2xs text-muted-foreground"
+              title={hostLabel ?? undefined}
+            >
+              {hostLabel ?? t('agentCliUpdate.thisComputer', 'This computer')}
+            </span>
+          </>
         ) : (
           <>
             <AgentIcon agent={row.agent} size={14} />
@@ -169,7 +179,7 @@ function AgentCliUpdateListRow({
                   <Copy />
                   {copyLabel}
                 </Button>
-              ) : (
+              ) : !hideUpdate ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -180,7 +190,7 @@ function AgentCliUpdateListRow({
                 >
                   {updateLabel}
                 </Button>
-              )}
+              ) : null}
             </>
           )}
         </span>
@@ -232,7 +242,7 @@ export function AgentCliUpdateList({
         <span className="text-2xs font-medium text-muted-foreground">
           {t('agentCliUpdate.sectionHeading', 'CLIs')}
         </span>
-        {startable.length > 1 ? (
+        {new Set(startable.map((row) => row.agent)).size > 1 ? (
           <Button
             type="button"
             variant="outline"
@@ -298,9 +308,14 @@ export function AgentCliUpdateList({
                 return (
                   <div
                     key={host.hostKey}
-                    className="flex min-h-7 items-center gap-2 px-2 text-2xs text-muted-foreground"
+                    className="flex h-7 items-center gap-2 ps-7 pe-1 text-2xs text-muted-foreground"
                   >
-                    <span className="truncate">
+                    {host.hostKey === '' ? (
+                      <Monitor className="size-3 shrink-0" />
+                    ) : (
+                      <Server className="size-3 shrink-0" />
+                    )}
+                    <span className="min-w-0 truncate">
                       {host.label ?? t('agentCliUpdate.thisComputer', 'This computer')}
                     </span>
                     <span className="ms-auto shrink-0">{text}</span>
@@ -314,6 +329,7 @@ export function AgentCliUpdateList({
                     row={host.row}
                     hostLabel={host.label}
                     hostOnly
+                    hideUpdate={available.length > 1}
                     onUpdate={onUpdate}
                   />
                 )
@@ -321,9 +337,14 @@ export function AgentCliUpdateList({
               return (
                 <div
                   key={host.hostKey}
-                  className="flex min-h-7 items-center gap-2 px-2 text-2xs text-muted-foreground"
+                  className="flex h-7 items-center gap-2 ps-7 pe-1 text-2xs text-muted-foreground"
                 >
-                  <span className="truncate">
+                  {host.hostKey === '' ? (
+                    <Monitor className="size-3 shrink-0" />
+                  ) : (
+                    <Server className="size-3 shrink-0" />
+                  )}
+                  <span className="min-w-0 truncate">
                     {host.label ?? t('agentCliUpdate.thisComputer', 'This computer')}
                   </span>
                   <span className="ms-auto shrink-0">

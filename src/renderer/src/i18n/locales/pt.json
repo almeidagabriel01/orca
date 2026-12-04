@@ -32335,6 +32335,13 @@
     "browseOnlineLabel": "Explorar traduções da comunidade em orca.dev (abre no navegador)"
   },
   "agentCliUpdate": {
+    "updateBoth": "Atualizar nas duas",
+    "updateHosts": "Atualizar computadores",
+    "hostOffline": "Offline",
+    "hostChecking": "Verificando…",
+    "hostUnknown": "Desconhecido",
+    "noUpdateReported": "Sem atualização informada",
+    "updated": "Atualizado",
     "updating": "Atualizando…",
     "tryAgain": "Tentar novamente",
     "update": "Atualizar",

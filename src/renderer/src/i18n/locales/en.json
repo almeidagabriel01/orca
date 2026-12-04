@@ -32576,6 +32576,13 @@
     }
   },
   "agentCliUpdate": {
+    "updateBoth": "Update both",
+    "updateHosts": "Update hosts",
+    "hostOffline": "Offline",
+    "hostChecking": "Checking…",
+    "hostUnknown": "Unknown",
+    "noUpdateReported": "No update reported",
+    "updated": "Updated",
     "updating": "Updating…",
     "tryAgain": "Try again",
     "update": "Update",

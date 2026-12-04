@@ -261,6 +261,11 @@ export function agentCliUpdatesFact(
   if (rows.length === 0) {
     return null
   }
-  const failed = rows.filter((row) => row.run?.phase === 'failed').length
-  return { attention: failed > 0, count: rows.length, attentionCount: failed }
+  const failed = new Set(rows.filter((row) => row.run?.phase === 'failed').map((row) => row.agent))
+    .size
+  return {
+    attention: failed > 0,
+    count: new Set(rows.map((row) => row.agent)).size,
+    attentionCount: failed
+  }
 }

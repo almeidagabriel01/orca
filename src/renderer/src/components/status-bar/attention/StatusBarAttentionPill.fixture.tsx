@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type React from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { useTranslate } from '@/i18n/use-translate'
+import { setRendererUiLanguage } from '@/i18n/i18n'
 import type { AppState } from '@/store/types'
 import type { AgentCliUpdateGroup } from '../updates/AgentCliUpdateList'
 import { EMPTY_RESUME_HOST, type ResumeHostSummary } from './attention-summary'
@@ -55,6 +56,20 @@ const TWO_CLI_GROUPS: AgentCliUpdateGroup[] = [
     rows: [update('claude', '2.1.250', '2.1.327'), update('codex', '0.140.0', '0.170.0')]
   }
 ]
+const COMBINED_CLI_GROUPS: AgentCliUpdateGroup[] = [
+  {
+    hostKey: '',
+    label: 'Este computador',
+    rows: [update('claude', '2.1.250', '2.1.327')],
+    status: 'checked'
+  },
+  {
+    hostKey: 'env-build',
+    label: 'build-box',
+    rows: [update('claude', '2.1.250', '2.1.327', 'env-build')],
+    status: 'checked'
+  }
+]
 const FAILED_RUN = {
   phase: 'failed' as const,
   output:
@@ -101,7 +116,7 @@ const READY: AppState['updateStatus'] = {
 
 type Scenario = {
   hosts: AttentionHostRow[]
-  updates: 'all' | 'none' | 'cli' | 'two-clis' | 'failed-cli' | 'multi-host-clis'
+  updates: 'all' | 'none' | 'cli' | 'two-clis' | 'failed-cli' | 'multi-host-clis' | 'combined-cli'
   /** Buttons above the bar that clear and republish everything (stale open-state check). */
   toggles?: boolean
 }
@@ -145,7 +160,8 @@ function Bar({ hosts, updates, toggles }: Scenario): React.JSX.Element {
     none: [],
     'two-clis': TWO_CLI_GROUPS,
     'failed-cli': FAILED_CLI_GROUPS,
-    'multi-host-clis': MULTI_HOST_CLI_GROUPS
+    'multi-host-clis': MULTI_HOST_CLI_GROUPS,
+    'combined-cli': COMBINED_CLI_GROUPS
   }[updates]
   const notices: AttentionUpdateNotice[] =
     updates === 'all'
@@ -201,10 +217,18 @@ function Bar({ hosts, updates, toggles }: Scenario): React.JSX.Element {
   )
 }
 
-function scenario(value: Scenario, width = 600) {
+function scenario(value: Scenario, width = 600, open = false) {
   return defineFixture({
     width,
-    setup: () => Reflect.set(window, '__attentionLog', actionLog),
+    setup: () => {
+      Reflect.set(window, '__attentionLog', actionLog)
+    },
+    interact: async (frame) => {
+      await setRendererUiLanguage(value.updates === 'combined-cli' ? 'pt' : 'en')
+      if (open) {
+        frame.querySelector<HTMLButtonElement>('[data-status-bar-attention]')?.click()
+      }
+    },
     render: () => <Bar {...value} />
   })
 }
@@ -261,7 +285,8 @@ export const multiHostClis = scenario(
     ],
     updates: 'multi-host-clis'
   },
-  320
+  320,
+  true
 )
 
 export const unconfirmedOnly = scenario({
@@ -287,3 +312,5 @@ export const staleOpenCheck = scenario({
 })
 
 export const calm = scenario({ hosts: [], updates: 'none' })
+
+export const combinedCli = scenario({ hosts: [], updates: 'combined-cli' }, 320, true)

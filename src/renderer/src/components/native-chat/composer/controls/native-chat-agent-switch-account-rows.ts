@@ -64,7 +64,9 @@ export function codexAccountRows(
   codex: CodexRateLimitAccountsState,
   context: RowContext
 ): { rows: SwitchRow[]; value: string } | null {
-  const hostAccounts = codex.accounts.filter((account) => account.managedHomeRuntime !== 'wsl')
+  const hostAccounts = codex.accounts.filter(
+    (account) => account.managedHomeRuntime !== 'wsl' && !account.awaitingCredential
+  )
   if (hostAccounts.length === 0) {
     return null
   }
@@ -82,8 +84,7 @@ export function codexAccountRows(
       : AGENT_CHAT_SYSTEM_ACCOUNT
   const value = `codex:${context.agent === 'codex' ? (context.choice ?? hostChoice) : hostChoice}`
   const accounts = [
-    ...(hideSystemDefault ||
-    (codex.systemDefault?.hasAuth === false && hostChoice !== AGENT_CHAT_SYSTEM_ACCOUNT)
+    ...(hideSystemDefault || codex.systemDefault?.hasAuth === false
       ? []
       : [
           {

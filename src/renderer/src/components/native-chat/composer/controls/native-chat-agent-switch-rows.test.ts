@@ -225,6 +225,34 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
     expect(rows[2]?.usage?.spentUntil).toBe(10_000)
   })
 
+  it('offers a managed Codex login when the system login is signed out', () => {
+    const result = agentSwitchMenuModel({
+      agent: 'claude',
+      agents: ['claude', 'codex', 'pi'],
+      choice: undefined,
+      accounts: {
+        claude: { accounts: [], activeAccountId: null },
+        codex: {
+          ...codex,
+          activeAccountId: null,
+          systemDefault: { ...codex.systemDefault, hasAuth: false }
+        },
+        rateLimits: null
+      },
+      usage: createEmptyRateLimitState({ codex: reading('codex', 'unavailable') }),
+      installed: () => false,
+      display: 'used',
+      now: 0,
+      locale: 'en',
+      t: translate
+    })
+    expect(result.rows.filter((row) => row.agent === 'codex').map((row) => row.label)).toEqual([
+      'Work',
+      'side'
+    ])
+    expect(result.hiddenCount).toBe(1)
+  })
+
   it('shows a Codex chat on its own account and names the pill after it', () => {
     const m = model('codex', 'side')
     expect(m.value).toBe('codex:side')

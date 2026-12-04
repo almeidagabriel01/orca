@@ -35,6 +35,15 @@ export function agentSignedIn(
   usage: RateLimitState | null,
   accounts: ProviderAccountsSnapshot | null
 ): boolean | null {
+  if (
+    agent === 'codex' &&
+    !accounts?.failedProviders?.includes('codex') &&
+    accounts?.codex.accounts.some(
+      (account) => account.managedHomeRuntime !== 'wsl' && !account.awaitingCredential
+    )
+  ) {
+    return true
+  }
   if (!usage) {
     return null
   }

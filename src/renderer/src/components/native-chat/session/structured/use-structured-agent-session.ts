@@ -1,8 +1,9 @@
+/* eslint-disable max-lines -- Why: fork additions sit beside the upstream code they extend; splitting would scatter one flow across files. */
 import { useQueuedMessageEditTransport } from '../../queue/editing/use-queued-message-edit-transport'
 import { useNativeChatViewGuardRef } from '../../pane/ownership/native-chat-view-memory'
 import type { StructuredAgentSessionViewArgs } from './structured-agent-session-view-contract'
 import { useStructuredAgentSessionCommandMenu } from '../../composer/pickers/structured-agent-session-command-refresh'
-import { useMemo } from 'react'
+import { useQueuedMessageIds } from '../../queue/use-structured-agent-session-queue-actions'
 import { useStructuredAgentSessionSendOptions } from './delivery/use-structured-agent-session-send-options'
 import { useStructuredAgentSessionSends } from './delivery/use-structured-agent-session-sends'
 import { useStructuredAgentSessionCommandWrite } from './writes/use-structured-agent-session-command-write'
@@ -130,10 +131,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
   const sendOptions = useStructuredAgentSessionSendOptions(args, sendSource)
   // Only a capable host may see `delivery`; a card any host publishes shows, with its actions.
   const queueCapability = useStructuredAgentSessionHostQueuesMessagesState(target)
-  const queuedMessageIds = useMemo(
-    () => (transportState.queuedMessages ?? []).map((message) => message.messageId),
-    [transportState.queuedMessages]
-  )
+  const queuedMessageIds = useQueuedMessageIds(transportState.queuedMessages)
   const isWorking = transportState.isWorking || transportState.queueSendsNext
   // Resolved per send, so a send's alternate flips the setting before the queue's own rules.
   const queue = {
@@ -170,7 +168,6 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     enabled: providerVisible
   })
 
-  const commandWrite = useStructuredAgentSessionCommandWrite(sessionId, write)
   const agentName = structuredAgentLabel(agent)
   const sending = sends.pending.some((entry) => entry.phase === 'sending')
   // What the host refuses a rewind behind; a command's own hold is the runner's below.
@@ -208,6 +205,33 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     (!commandPending.current || hostStatesTurnScopes(journalItems)) &&
     rewind.admitsSend() &&
     sends.send(...input)
+  const threadGoal = useStructuredAgentSessionThreadGoal({
+    journalItems,
+    journalEpoch: state.epoch,
+    support: threadGoalSupport,
+    reported: reportedThreadGoal,
+    write,
+    capturePresentation,
+    send,
+    agent
+  })
+  const queuedController = useStructuredAgentSessionQueuedMessages({
+    ...transportState,
+    enabled: queueCapability === 'supported' && transportState.fence !== null,
+    batchCurrent: readCurrent && !conversationBusy,
+    hasPendingPrompt: prompts.length > 0,
+    isWorking,
+    steerInterrupts: sessionSupport.steerInterrupts,
+    stopping: stopControl.stopping,
+    transcriptShown: messages.length > 0,
+    // Hidden from the transcript, a queue send on its way reads as sending among the cards.
+    sending: sends.pending,
+    composerScopeKey: args.composerScopeKey,
+    mutate,
+    editTransport: useQueuedMessageEditTransport(target, sessionId, write),
+    admit,
+    capturePresentation
+  })
   return {
     epoch: state.epoch,
     /** Whether a live `/clear` is fading the old transcript out, and how many this view drew. */
@@ -231,7 +255,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
       sends: sends.pending,
       items: () => stateRef.current.items,
       onClearSent: transcript.contextClear.onClearSent,
-      send: commandWrite
+      send: useStructuredAgentSessionCommandWrite(sessionId, write)
     }),
     journalItems: transcript.transcriptItems,
     /** The live tail's rows, while an older window may show instead. */
@@ -281,21 +305,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
       sends: { sending, stopSends: sends.stopSends }
     }),
     stopPressed: stopControl.pressed,
-    queuedMessages: useStructuredAgentSessionQueuedMessages({
-      ...transportState,
-      enabled: queueCapability === 'supported' && transportState.fence !== null,
-      hasPendingPrompt: prompts.length > 0,
-      isWorking,
-      stopping: stopControl.stopping,
-      transcriptShown: messages.length > 0,
-      // Hidden from the transcript, a queue send on its way reads as sending among the cards.
-      sending: sends.pending,
-      composerScopeKey: args.composerScopeKey,
-      mutate,
-      editTransport: useQueuedMessageEditTransport(target, sessionId, write),
-      admit,
-      capturePresentation
-    }),
+    queuedMessages: queuedController,
     capturePresentation,
     /** A plain send would queue: the host takes it, the setting or a waiting command asks, and no unanswerable prompt blocks it. */
     sendsQueue: structuredAgentSessionSendQueues(queue),
@@ -314,15 +324,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     setStructuredOption,
     /** Why the host's catalog probe says no chat can start here; the chat shows it as a notice. */
     unavailable,
-    threadGoal: useStructuredAgentSessionThreadGoal({
-      journalItems,
-      journalEpoch: state.epoch,
-      support: threadGoalSupport,
-      reported: reportedThreadGoal,
-      mutate,
-      send,
-      agent
-    }),
+    threadGoal,
     contextUsage: usage,
     /** Whether this session takes images, by its options report; undefined until it answers. */
     ...sessionSupport

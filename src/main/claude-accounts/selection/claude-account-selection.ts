@@ -28,6 +28,10 @@ import {
   claudeSelectionApplier,
   type ClaudeSelectionOutcome
 } from './claude-account-selection-sync'
+import {
+  observedClaudeManagedLogin,
+  savedClaudeManagedAccountSummary
+} from './observed-claude-managed-login'
 
 export const CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE =
   'Sign in to this Claude account again before selecting it.'
@@ -42,6 +46,7 @@ export type ClaudeAccountSettings = Pick<
   | 'activeClaudeManagedAccountIdsByRuntime'
   | 'managedAccountDisplayNames'
   | 'accountNames'
+  | 'experimentalAccountSwitching'
 >
 
 export type ClaudeAccountStore = {
@@ -128,21 +133,32 @@ export class ClaudeAccountSelection {
   }
 
   private summarize(account: ClaudeManagedAccount): ClaudeManagedAccountSummary {
-    const summary = this.savedSummary(account)
+    let summary = this.savedSummary(account)
     if (account.managedAuthRuntime === 'wsl') {
-      // Avoid starting stopped distros; only legacy layouts are known to need sign-in.
       return savedWslClaudeAccountHome(account) ? summary : { ...summary, needsSignIn: true }
     }
     const home = this.runtimeAuth.router.accountHome(account.id)
     const login = readClaudeFolderLogin(claudeStateFile(home))
     if (login) {
-      return {
-        ...summary,
-        home,
-        email: login.email,
-        organizationUuid: login.organizationUuid,
-        organizationName: login.organizationName
+      const settings = this.store.getSettings()
+      const observed =
+        settings.experimentalAccountSwitching === true
+          ? observedClaudeManagedLogin(settings.claudeManagedAccounts, account, login)
+          : null
+      if (observed) {
+        try {
+          this.saveSettings({ claudeManagedAccounts: observed })
+        } catch (error) {
+          console.warn('[claude-accounts] Could not save the observed login:', error)
+        }
+        // Settings can commit before a listener throws.
+        const saved = this.findAccount(account.id) ?? account
+        if (saved.email !== account.email || saved.organizationUuid !== account.organizationUuid) {
+          this.rateLimits.evictInactiveClaudeCache(account.id)
+        }
+        summary = this.savedSummary(saved)
       }
+      return { ...summary, ...login, home }
     }
     // A synced account waits for its own credential; System default must not stand in for it.
     if (account.awaitingCredential) {
@@ -156,16 +172,10 @@ export class ClaudeAccountSelection {
 
   private savedSummary(account: ClaudeManagedAccount): ClaudeManagedAccountSummary {
     return {
-      id: account.id,
-      email: account.email,
-      managedAuthRuntime: account.managedAuthRuntime ?? 'host',
-      wslDistro: account.wslDistro ?? null,
-      authMethod: account.authMethod ?? 'unknown',
-      organizationUuid: account.organizationUuid ?? null,
-      organizationName: account.organizationName ?? null,
-      createdAt: account.createdAt,
-      updatedAt: account.updatedAt,
-      lastAuthenticatedAt: account.lastAuthenticatedAt,
+      ...savedClaudeManagedAccountSummary(
+        account,
+        this.store.getSettings().managedAccountDisplayNames
+      ),
       ...(account.awaitingCredential ? { awaitingCredential: true as const } : {})
     }
   }
@@ -179,7 +189,6 @@ export class ClaudeAccountSelection {
       normalizeClaudeRuntimeSelection(settings),
       accountId
     )
-    // Stop new launches from selecting the folder before deleting it.
     await this.applySelection(settings, target, {
       activeClaudeManagedAccountId:
         settings.activeClaudeManagedAccountId === accountId ? null : nextSelection.host,
@@ -189,7 +198,6 @@ export class ClaudeAccountSelection {
     try {
       await this.runtimeAuth.removeAccountFolder(accountId, target)
     } catch (error) {
-      // Keep the account available to retry folder deletion.
       console.warn('[claude-accounts] Could not delete the account folder:', error)
       throw new Error(CLAUDE_ACCOUNT_FOLDER_IN_USE_MESSAGE)
     }
@@ -200,7 +208,6 @@ export class ClaudeAccountSelection {
         (entry) => entry.id !== accountId
       )
     })
-    // Removing the last account also removes the selection file.
     await this.runtimeAuth.syncForCurrentSelection(target)
     this.rateLimits.evictInactiveClaudeCache(accountId)
     this.refreshUsage(wasSelected ? accountId : undefined, target)
@@ -244,8 +251,6 @@ export class ClaudeAccountSelection {
       ) {
         throw new Error('That Claude account belongs to a different runtime.')
       }
-      // CLI and paired clients bypass the renderer's sign-in check. An identity file alone can't
-      // start Claude, and chats follow the selection on their next start.
       const summary = this.summarize(account)
       if (
         summary.needsSignIn ||
@@ -268,7 +273,6 @@ export class ClaudeAccountSelection {
       activeClaudeManagedAccountIdsByRuntime: nextSelection
     })
     this.selectionApplied('moved')
-    // Keep System default's last reading on its row, as an outgoing saved account's is kept.
     this.refreshUsage(
       outgoingAccountId ?? hostSystemDefaultUsageId('claude', effectiveTarget),
       effectiveTarget
@@ -300,7 +304,6 @@ export class ClaudeAccountSelection {
     return account
   }
 
-  // Notify every window of selections made by the CLI, paired clients, or other windows.
   saveSettings(patch: Partial<ClaudeAccountSettings>): void {
     this.store.updateSettings(patch, { notifyListeners: true })
   }

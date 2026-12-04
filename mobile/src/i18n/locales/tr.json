@@ -565,9 +565,7 @@
       "pausedState": "Duraklatıldı",
       "queuedState": "Sıraya alındı",
       "resume": "Devam ettir",
-      "resumeSending": "Kuyruktaki mesajları göndermeye devam et",
-      "foldedNextFrom": "{{summary}}, sıradaki {{sender}} tarafından: {{message}}",
-      "foldedNext": "{{summary}}, sıradaki: {{message}}"
+      "resumeSending": "Kuyruktaki mesajları göndermeye devam et"
     },
     "offlineQueue": {
       "failed": "Gönderilemedi — yeniden denemek için Gönder'e dokunun",
@@ -3605,6 +3603,8 @@
       "you": "Siz",
       "sendAgainHint": "Bu mesajı yeniden gönder",
       "steerHint": "Modeli kesintiye uğratmadan gönder",
+      "interrupt": "Kes ve gönder",
+      "interruptHint": "Ajanın mevcut turunu durdur ve bu mesajı şimdi gönder",
       "sendNow": "Şimdi gönder"
     },
     "queuedMessageComposer": {
@@ -8839,6 +8839,8 @@
     "cloningName": "{{name}} klonlanıyor",
     "cloneRepository": "Depoyu klonla",
     "clone": "Klonla",
+    "cancelClone": "Klonlamayı iptal et",
+    "cancelCloneUnconfirmed": "İptal doğrulanamadı. Klonlama hâlâ devam ediyor olabilir.",
     "cloningElapsed": "Klonlanıyor… {{elapsed}}",
     "repositoryUrl": "Depo URL'si",
     "name": "Ad",

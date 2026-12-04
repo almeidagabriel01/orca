@@ -30,6 +30,7 @@ import { getStatusBarUsageFormatEntry } from './appearance-status-bar-usage-form
 import { StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 import { AppearanceStatusBarToggles } from './AppearanceStatusBarToggles'
 import { StatusBarSecondaryPoolToggles } from './StatusBarSecondaryPoolToggles'
+import { WorktreeCardStyleSetting } from './WorktreeCardStyleSetting'
 
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -42,6 +43,7 @@ type AppearanceWindowSidebarSectionProps = {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void
   tilingWindowModeEntry?: SettingsSearchEntry
+  worktreeCardStyleEntry?: SettingsSearchEntry
   /** Absent when the drawn cards ignore the layout. */
   workspaceCardLayoutEntry?: SettingsSearchEntry
   forceVisiblePrimary?: boolean
@@ -52,6 +54,7 @@ export function AppearanceWindowSidebarSection({
   settings,
   updateSettings,
   tilingWindowModeEntry,
+  worktreeCardStyleEntry,
   workspaceCardLayoutEntry,
   forceVisiblePrimary = false
 }: AppearanceWindowSidebarSectionProps): React.JSX.Element {
@@ -128,6 +131,15 @@ export function AppearanceWindowSidebarSection({
       >
         <LeftSidebarAppearanceSetting settings={settings} updateSettings={updateSettings} />
       </SearchableSetting>
+
+      {worktreeCardStyleEntry ? (
+        <WorktreeCardStyleSetting
+          entry={worktreeCardStyleEntry}
+          settings={settings}
+          updateSettings={updateSettings}
+          forceVisible={forceVisiblePrimary}
+        />
+      ) : null}
 
       <SearchableSetting
         title={statusBarTitle}

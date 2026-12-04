@@ -28,6 +28,16 @@ export function normalizeManagedAccountDisplayName(
   return trimmed
 }
 
+/** Legacy id-keyed lookup; the fork's identity-keyed names override it (`withClaudeAccountNames`). */
+export function getManagedAccountDisplayName(
+  names: ManagedAccountDisplayNames | null | undefined,
+  provider: ManagedAccountNameProvider,
+  accountId: string
+): string | undefined {
+  const name = names?.[provider]?.[accountId]
+  return typeof name === 'string' && name.trim() ? name : undefined
+}
+
 /** Rename target for the provider's own sign-in (System default); saved accounts use their id. */
 export const SYSTEM_DEFAULT_ACCOUNT_NAME_KEY = 'system'
 
@@ -65,6 +75,11 @@ export function getManagedAccountLookupNames(
   accounts: readonly NamedManagedAccount[]
 ): { id: string; names: (string | undefined)[] }[] {
   return accounts.map(({ id, email, displayName }) => ({ id, names: [email, displayName] }))
+}
+
+/** Two-line rows: the name leads and the email sits on the second line. */
+export function getManagedAccountPrimaryLabel(account: NamedAccount): string {
+  return account.displayName?.trim() || account.email
 }
 
 /** One-line labels keep the sign-in email beside a name so a re-pointed account can't pass as another. */

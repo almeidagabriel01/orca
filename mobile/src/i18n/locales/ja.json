@@ -571,9 +571,7 @@
       "pausedState": "一時停止中",
       "queuedState": "キュー待ち",
       "resume": "再開",
-      "resumeSending": "キュー内のメッセージの送信を再開",
-      "foldedNextFrom": "{{summary}}、次は {{sender}} から: {{message}}",
-      "foldedNext": "{{summary}}、次: {{message}}"
+      "resumeSending": "キュー内のメッセージの送信を再開"
     },
     "offlineQueue": {
       "failed": "送信できませんでした — 「送信」をタップして再試行",
@@ -3599,6 +3597,8 @@
       "you": "あなた",
       "sendAgainHint": "このメッセージを再送信",
       "steerHint": "モデルを中断せずに送信します",
+      "interrupt": "中断して送信",
+      "interruptHint": "Agent の現在のターンを停止し、このメッセージを今すぐ送信します",
       "sendNow": "今すぐ送信"
     },
     "queuedMessageComposer": {
@@ -8379,6 +8379,8 @@
     "cloningName": "{{name}} をクローン中",
     "cloneRepository": "リポジトリをクローン",
     "clone": "クローン",
+    "cancelClone": "クローンをキャンセル",
+    "cancelCloneUnconfirmed": "キャンセルを確認できませんでした。クローンがまだ進行中の可能性があります。",
     "cloningElapsed": "クローン中… {{elapsed}}",
     "repositoryUrl": "リポジトリ URL",
     "name": "名前",

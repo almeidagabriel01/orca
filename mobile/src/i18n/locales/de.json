@@ -571,9 +571,7 @@
       "pausedState": "Pausiert",
       "queuedState": "In der Warteschlange",
       "resume": "Fortsetzen",
-      "resumeSending": "Senden der Nachrichten in der Warteschlange fortsetzen",
-      "foldedNextFrom": "{{summary}}, als Nächstes von {{sender}}: {{message}}",
-      "foldedNext": "{{summary}}, als Nächstes: {{message}}"
+      "resumeSending": "Senden der Nachrichten in der Warteschlange fortsetzen"
     },
     "offlineQueue": {
       "failed": "Nicht gesendet – zum erneuten Versuch auf Senden tippen",
@@ -3611,6 +3609,8 @@
       "you": "Du",
       "sendAgainHint": "Diese Nachricht erneut senden",
       "steerHint": "Ohne Unterbrechung des Modells übermitteln",
+      "interrupt": "Unterbrechen & senden",
+      "interruptHint": "Den aktuellen Durchgang des Agents beenden und diese Nachricht jetzt senden",
       "sendNow": "Jetzt senden"
     },
     "queuedMessageComposer": {
@@ -8416,6 +8416,8 @@
     "cloningName": "{{name}} wird geklont",
     "cloneRepository": "Repository klonen",
     "clone": "Klonen",
+    "cancelClone": "Klonen abbrechen",
+    "cancelCloneUnconfirmed": "Der Abbruch konnte nicht bestätigt werden. Der Klonvorgang läuft möglicherweise noch.",
     "cloningElapsed": "Wird geklont… {{elapsed}}",
     "repositoryUrl": "Repository-URL",
     "name": "Name",

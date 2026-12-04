@@ -14,6 +14,7 @@ import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
 import { ClaudeSwitcherMenu } from './accounts/ClaudeSwitcherMenu'
 import { CodexSwitcherMenu } from './accounts/CodexSwitcherMenu'
+import { AntigravitySwitcherMenu } from './accounts/AntigravitySwitcherMenu'
 import { ProviderDetailsMenu } from './usage/ProviderDetailsMenu'
 import { AntigravitySignInCard } from './accounts/AntigravitySignInCard'
 import {
@@ -156,16 +157,26 @@ export function StatusBarUsageArea({
         <CodexSwitcherMenu codex={p} ownerUsage={ownerUsage} asSubmenu triggerContent={rowNode} />
       )
     }
+    const antigravitySignIn =
+      p.provider === 'antigravity' && sessionOwner ? (
+        <AntigravitySignInCard owner={sessionOwner} hostLabel={remoteOwner?.label} />
+      ) : undefined
+    if (p.provider === 'antigravity') {
+      return (
+        <AntigravitySwitcherMenu
+          antigravity={p}
+          ownerUsage={ownerUsage}
+          asSubmenu
+          triggerContent={rowNode}
+          topContent={antigravitySignIn}
+        />
+      )
+    }
     return (
       <ProviderDetailsMenu
         provider={p}
         asSubmenu
         triggerContent={rowNode}
-        topContent={
-          p.provider === 'antigravity' && sessionOwner ? (
-            <AntigravitySignInCard owner={sessionOwner} hostLabel={remoteOwner?.label} />
-          ) : undefined
-        }
         ariaLabel={t(
           'auto.components.status.bar.UsageRosterPanel.openDetails',
           'Open usage details'

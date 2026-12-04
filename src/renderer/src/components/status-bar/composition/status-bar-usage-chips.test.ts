@@ -245,7 +245,7 @@ describe('per-account usage rows', () => {
         ...ownerUsage.rateLimits,
         antigravity: liveAgy,
         antigravityAccounts: [
-          { accountId: 'agy-2', rateLimits: cachedAgy, isFetching: false, updatedAt: 1 }
+          { accountId: 'agy-2', email: null, active: false, rateLimits: cachedAgy }
         ]
       }
     }

@@ -8,7 +8,8 @@ import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import {
   getProviderDisplayName,
-  getUsageWindowSections
+  getUsageWindowSections,
+  hasUsageData
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { formatPlanLabel } from './usage-roster-formatting'
 import { getUsageRosterRowState, type UsageRosterRowState } from './usage-roster-row-state'
@@ -18,123 +19,18 @@ import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/sta
 import { UsageRowPreferencePickers } from './UsageRowPreferencePickers'
 import { sortUsageRosterRows, type UsageRowChip } from '../composition/status-bar-usage-chips'
 import { SelectedAccountBadge } from './account-usage-chip'
-import {
-  getTopScopedSection,
-  getUrgentScopedSection,
-  getUsageHeadlineSection,
-  providerPrimaryMaxUsed,
-  windowWordLabel,
-  usedSections,
-  type UsageSection
-} from './usage-headline-sections'
-import {
-  formatLocalizedResetDuration,
-  formatResetsInCaption,
-  soonestResetLabel,
-  validResetAt
-} from './usage-reset-caption'
-import { formatBareUsagePercentage, formatScopedUsageTitle } from './usage-percentage-label'
-import { getUsageHealthTone } from './usage-health-tone'
-import { UsageBar, UsageDisplayToggle, UsageValue } from './usage-meter'
-import { getReadingPace, paceTickPercent } from './usage-pace-caption'
+import { providerPrimaryMaxUsed, windowWordLabel, usedSections } from './usage-headline-sections'
+import { soonestResetLabel } from './usage-reset-caption'
+import { UsageDisplayToggle } from './usage-meter'
 import { UsageWindowMetric } from './usage-window-metric'
 import { UsageActivityRing, UsageRowSessionCounts } from './usage-agent-sessions-view'
 import type { UsageAgentSession } from './usage-account-sessions'
+import { PrepaidBalanceRosterSummary } from './PrepaidBalanceDetails'
+import { UsageRosterRowSummary } from './UsageRosterRowSummary'
+import { UsageNoteInfo } from './UsageNoteInfo'
 
 type ProviderId = ProviderRateLimits['provider']
 const NO_SESSIONS: readonly UsageAgentSession[] = []
-
-function ScopedUsageFlag({
-  p,
-  section,
-  display
-}: {
-  p: ProviderRateLimits
-  section: UsageSection
-  display: UsagePercentageDisplay
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <span
-      data-usage-scoped-urgent
-      title={formatScopedUsageTitle(p, section, display, t)}
-      className="shrink-0 text-[11px] text-muted-foreground"
-    >
-      {`${section.label} ${formatBareUsagePercentage(section.window.usedPercent, display, t)}`}
-    </span>
-  )
-}
-
-function RowUsageSummary({
-  p,
-  display,
-  now
-}: {
-  p: ProviderRateLimits
-  display: UsagePercentageDisplay
-  now: number
-}): React.JSX.Element {
-  const t = useTranslate()
-  const intlLocale = useIntlLocale()
-  const headline = getUsageHeadlineSection(p, t)
-  if (!headline) {
-    // Why: a Fable/MCP-only reading is still a reading; show it where the value goes, at any level.
-    const only = getTopScopedSection(p, t)
-    return (
-      <span className="ml-auto flex shrink-0 items-center gap-2">
-        {only ? (
-          <span
-            data-usage-scoped-only
-            title={formatScopedUsageTitle(p, only, display, t)}
-            className="text-right text-[12px] font-medium tabular-nums"
-          >
-            <span className="text-[11px] font-normal text-muted-foreground">{only.label}</span>{' '}
-            {formatBareUsagePercentage(only.window.usedPercent, display, t)}
-          </span>
-        ) : (
-          <span data-usage-not-checked className="text-[11px] text-muted-foreground">
-            {t('auto.components.status.bar.UsageRosterPanel.notChecked', 'Not checked')}
-          </span>
-        )}
-      </span>
-    )
-  }
-  const scoped = getUrgentScopedSection(p, t)
-  // Why: a nearly spent headline needs its own reset more than a scoped flag the Detailed line repeats.
-  const showScoped = scoped !== null && getUsageHealthTone(headline.window.usedPercent) !== 'urgent'
-  const resetsAt = validResetAt(headline.window.resetsAt)
-  const resetLabel =
-    resetsAt === null
-      ? null
-      : (formatLocalizedResetDuration(resetsAt, now, intlLocale) ??
-        t('auto.components.status.bar.InlineUsageBars.now', 'now'))
-  return (
-    <span className="ml-auto flex shrink-0 items-center gap-2">
-      {showScoped && scoped ? (
-        <ScopedUsageFlag p={p} section={scoped} display={display} />
-      ) : resetLabel ? (
-        <span
-          data-usage-reset
-          aria-label={formatResetsInCaption(resetsAt, now, intlLocale, t) ?? undefined}
-          className="text-[11px] text-muted-foreground @max-[340px]:hidden"
-        >
-          {resetLabel}
-        </span>
-      ) : null}
-      <UsageBar
-        usedPercent={headline.window.usedPercent}
-        display={display}
-        className="h-[5px] w-[30px]"
-        paceTickPercent={paceTickPercent(getReadingPace(p, headline.window, now), display)}
-      />
-      <UsageValue
-        usedPercent={headline.window.usedPercent}
-        display={display}
-        className="w-9 text-right text-[12px] font-medium"
-      />
-    </span>
-  )
-}
 
 export function UsageRow({
   p,
@@ -143,12 +39,14 @@ export function UsageRow({
   showSignInAction,
   now,
   mode = 'verbose',
+  noteId,
   accountLabel,
   selected = false,
   sessions = NO_SESSIONS
 }: {
   p: ProviderRateLimits
   display: UsagePercentageDisplay
+  noteId?: string
   state: UsageRosterRowState
   showSignInAction: boolean
   now: number
@@ -162,7 +60,7 @@ export function UsageRow({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const sections = usedSections(p, t)
-  const hasUsage = sections.length > 0
+  const hasUsage = sections.length > 0 || Boolean(p.prepaidBalance)
   const name = getProviderDisplayName(p.provider)
   const plan = formatPlanLabel(p.planType, p.provider)
   // Why: Detailed lists every window below, so a top-right summary would repeat one of them.
@@ -195,6 +93,14 @@ export function UsageRow({
             <span className="min-w-0 text-[11px] break-words text-muted-foreground">
               {state.statusLabel}
             </span>
+            {state.note ? (
+              <>
+                <UsageNoteInfo note={state.note} />
+                <span id={noteId} hidden>
+                  {state.note}
+                </span>
+              </>
+            ) : null}
             {showSignInAction ? (
               <span className="ml-auto shrink-0 rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs text-foreground">
                 {t('auto.components.status.bar.StatusBar.c35af53b73', 'Sign in')}
@@ -208,7 +114,7 @@ export function UsageRow({
             </span>
           ) : null
         ) : (
-          <RowUsageSummary p={p} display={display} now={now} />
+          <UsageRosterRowSummary p={p} display={display} now={now} />
         )}
       </div>
       {state.detail ? (
@@ -216,7 +122,7 @@ export function UsageRow({
           {state.detail}
         </span>
       ) : null}
-      {showDetails ? (
+      {showDetails && sections.length > 0 ? (
         <div className="flex flex-col gap-1.5 pl-[30px]">
           {sections.map((section) => {
             return (
@@ -232,6 +138,8 @@ export function UsageRow({
             )
           })}
         </div>
+      ) : showDetails && p.prepaidBalance ? (
+        <PrepaidBalanceRosterSummary balance={p.prepaidBalance} />
       ) : null}
       <UsageRowSessionCounts sessions={sessions} />
     </div>
@@ -284,6 +192,7 @@ export function UsageRosterPanel({
   sessionsForRow?: (entry: UsageRowChip) => readonly UsageAgentSession[]
 }): React.JSX.Element {
   const t = useTranslate()
+  const panelId = React.useId()
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
   const rows: readonly UsageRowChip[] = accountRows ?? providers.map((p) => ({ id: p.provider, p }))
   const now = useResetCountdownClock(
@@ -336,12 +245,14 @@ export function UsageRosterPanel({
           accountRows && index > 0 && sorted[index - 1]!.p.provider !== p.provider ? (
             <div className="border-t border-border/50" />
           ) : null
-        const hasAnyWindow = getUsageWindowSections(p).some((section) => Boolean(section.window))
+        const hasAnyWindow = hasUsageData(p)
         const state = getUsageRosterRowState(p, hasAnyWindow, t)
         const showSignInAction =
           actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
+        const noteId = state.note ? `${panelId}-note-${key}` : undefined
         const rowNode = (
           <UsageRow
+            noteId={noteId}
             p={p}
             display={display}
             state={state}
@@ -372,6 +283,7 @@ export function UsageRosterPanel({
             {groupRule}
             {custom ?? (
               <DropdownMenuItem
+                aria-describedby={noteId}
                 disabled={!actionsAvailable}
                 onSelect={() => onOpenProvider(p.provider)}
                 className="w-full cursor-pointer rounded-none px-3.5 py-2.5"

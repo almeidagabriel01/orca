@@ -26,7 +26,13 @@ export function getOwnerInactiveAccounts(
     return []
   }
   if (provider === 'antigravity') {
-    return owner.antigravityAccounts ?? []
+    // Upstream's per-account reading carries no fetch state; adapt it to the roster row shape.
+    return (owner.antigravityAccounts ?? []).map(({ accountId, rateLimits }) => ({
+      accountId,
+      rateLimits,
+      updatedAt: rateLimits?.updatedAt ?? 0,
+      isFetching: false
+    }))
   }
   return provider === 'claude' ? owner.inactiveClaudeAccounts : owner.inactiveCodexAccounts
 }

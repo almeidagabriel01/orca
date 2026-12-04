@@ -581,9 +581,7 @@
       "pausedState": "Приостановлено",
       "queuedState": "В очереди",
       "resume": "Продолжить",
-      "resumeSending": "Возобновить отправку сообщений из очереди",
-      "foldedNextFrom": "{{summary}}, следующее от {{sender}}: {{message}}",
-      "foldedNext": "{{summary}}, следующее: {{message}}"
+      "resumeSending": "Возобновить отправку сообщений из очереди"
     },
     "offlineQueue": {
       "failed": "Не отправлено — нажмите «Отправить», чтобы повторить",
@@ -3843,6 +3841,8 @@
       "you": "Вы",
       "sendAgainHint": "Отправить это сообщение ещё раз",
       "steerHint": "Отправить сообщение, не прерывая работу модели",
+      "interrupt": "Прервать и отправить",
+      "interruptHint": "Остановить текущий ход агента и отправить это сообщение сейчас",
       "sendNow": "Отправить сейчас"
     },
     "queuedMessageComposer": {
@@ -9197,6 +9197,8 @@
     "cloningName": "Клонирование {{name}}",
     "cloneRepository": "Клонировать репозиторий",
     "clone": "Клонировать",
+    "cancelClone": "Отменить клонирование",
+    "cancelCloneUnconfirmed": "Не удалось подтвердить отмену. Возможно, клонирование продолжается.",
     "cloningElapsed": "Клонирование… {{elapsed}}",
     "repositoryUrl": "URL репозитория",
     "name": "Имя",

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: fork additions (account rename and Antigravity state) sit beside the upstream code they extend; splitting would scatter one class/flow across files. */
 import type { ClaudeAccountSwitchRunningSessions } from '../../../../shared/agent-accounts/claude/claude-account-switch-settings'
 import type { ClaudeAccountService } from '../../../claude-accounts/service'
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
@@ -40,7 +41,12 @@ import {
 import type { HostClaudeProfileRefresh } from './host-claude-profile-refresh'
 import { HostAccountLaunchEnvState } from './host-account-launch-env-state'
 import { subscribeRuntimeAccountChanges } from './runtime-account-change-subscription'
-import { readRuntimeAccountsSnapshot } from './runtime-account-snapshot'
+import type { AccountUsageUpdate } from '../../../../shared/agent-usage/rate-limits/rate-limit-usage-updates'
+import {
+  readRuntimeAccountsSnapshot,
+  readStreamDataAccountsSnapshot,
+  type RuntimeAccountsStreamSnapshot
+} from './runtime-account-snapshot'
 import type { AntigravityAccountState } from '../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { ManagedAccountNameProvider } from '../../../../shared/agent-accounts/managed-account-display-names'
 
@@ -135,28 +141,14 @@ export class RuntimeAccountController {
   }
 
   async getSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), () => this.dataAccountsSnapshot())
-  }
-
-  async getStreamSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), () =>
-      this.streamDataAccountsSnapshot()
+    const { snapshot } = await readRuntimeAccountsSnapshot(this.requireServices(), () =>
+      this.dataAccountsSnapshot()
     )
+    return snapshot
   }
 
-  private streamDataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
-    const snapshot: Pick<AccountsSnapshot, 'opencode' | 'devin'> = {}
-    if (hasAppEnvironment()) {
-      const service = getManagedDataAccountService()
-      for (const provider of ['opencode', 'devin'] as const) {
-        try {
-          snapshot[provider] = service.list(provider)
-        } catch {
-          // Optional unavailable evidence must not swallow another provider's committed change.
-        }
-      }
-    }
-    return snapshot
+  async getStreamSnapshot(): Promise<RuntimeAccountsStreamSnapshot> {
+    return readRuntimeAccountsSnapshot(this.requireServices(), readStreamDataAccountsSnapshot)
   }
 
   dataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
@@ -198,16 +190,21 @@ export class RuntimeAccountController {
   }
 
   async refreshForMobile(displayedAccounts?: readonly RuntimeTargetUsageProvider[]): Promise<void> {
-    // Refresh reads every saved account, not only the selected one.
-    await this.requireServices()
-      .rateLimits.refresh(displayedAccounts)
-      .catch(() => undefined)
+    const { rateLimits } = this.requireServices()
+    await Promise.allSettled([
+      rateLimits.refresh(displayedAccounts),
+      rateLimits.fetchInactiveClaudeAccountsOnOpen(),
+      rateLimits.fetchInactiveCodexAccountsOnOpen()
+    ])
   }
 
   async refreshForMobileSubscriber(): Promise<void> {
-    await this.requireServices()
-      .rateLimits.refreshIfStale()
-      .catch(() => undefined)
+    const { rateLimits } = this.requireServices()
+    await Promise.allSettled([
+      rateLimits.refreshIfStale(),
+      rateLimits.fetchInactiveClaudeAccountsOnOpen(),
+      rateLimits.fetchInactiveCodexAccountsOnOpen()
+    ])
   }
 
   /** Desktop switches go through IPC and handle their own sessions; this path moves the others. */
@@ -261,7 +258,7 @@ export class RuntimeAccountController {
     const result = await codexAccounts.consumeRateLimitResetCredit(idempotencyKey, expectedScope)
     // A phone replaces its whole snapshot with this one, so it keeps the OpenCode and Devin profiles.
     const snapshot = {
-      ...this.streamDataAccountsSnapshot(),
+      ...readStreamDataAccountsSnapshot(),
       claude: claudeAccounts.listAccounts(),
       codex: result.codex,
       rateLimits: result.rateLimits
@@ -330,14 +327,22 @@ export class RuntimeAccountController {
     return this.requireServices().codexAccounts.addAccountFromHome(sourceHome, target)
   }
 
-  onChanged(listener: (snapshot: AccountsSnapshot) => void): () => void {
+  onChanged(
+    listener: (snapshot: RuntimeAccountsStreamSnapshot) => void,
+    onUsage?: (
+      updates: AccountUsageUpdate[],
+      legacy: AccountUsageUpdate[],
+      revision: number
+    ) => void
+  ): () => void {
     return subscribeRuntimeAccountChanges(
       this.requireServices(),
       {
         stream: () => this.getStreamSnapshot(),
-        dataAccounts: () => this.streamDataAccountsSnapshot()
+        dataAccounts: readStreamDataAccountsSnapshot
       },
-      listener
+      listener,
+      onUsage
     )
   }
 

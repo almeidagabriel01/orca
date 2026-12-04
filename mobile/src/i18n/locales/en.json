@@ -8618,9 +8618,6 @@
                 "apiKey": "DeepSeek API key was rejected. Replace it in Settings."
               }
             }
-          },
-          "StatusBar": {
-            "c676918adc": "System default"
           }
         }
       }

@@ -3,7 +3,7 @@ import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { structuredChatTabBySessionId } from '@/lib/agent-session/tab-identity/structured-chat-tab-index'
 import { captureNativeChatComposerFocusIntent } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
@@ -31,6 +31,9 @@ export function replaceUnstartedChatAgent(args: {
   })[0]
   const scope = structuredAgentSessionDraftScopeKey(args.sessionId)
   const text = readNativeChatComposerDraft(scope).text
+  if (!isTuiAgent(args.agent)) {
+    return false
+  }
   if (!found || (nativeChatComposerHasUserContent(scope) && text.trim() === '')) {
     toast.error(
       translate(
@@ -44,7 +47,7 @@ export function replaceUnstartedChatAgent(args: {
     requestId: createNonSecureContextUuid(),
     focusIntent: captureNativeChatComposerFocusIntent(),
     requestedSurface: 'chat',
-    agent: args.agent as TuiAgent,
+    agent: args.agent,
     worktreeId: found.worktreeId,
     groupId: found.tab.groupId,
     ...(args.agent === 'claude' && args.accountChoice

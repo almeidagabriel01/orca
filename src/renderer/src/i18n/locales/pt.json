@@ -24443,6 +24443,7 @@
       "tookOver": "Assumiu {{workspace}}",
       "agentSwitch": {
         "title": "Continuar com",
+        "removeAttachments": "Remova os anexos para escolher outro agente.",
         "hostAccount": "Conta do host",
         "busyHint": "O agente está respondendo. Ao escolher uma conta, o turno é interrompido antes.",
         "refusedTurnRunning": "O agente ainda está respondendo, então o chat não foi trocado. Parar o turno e continuar em {{target}}?",

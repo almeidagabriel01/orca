@@ -23916,6 +23916,7 @@
       },
       "agentSwitch": {
         "title": "Continue with",
+        "removeAttachments": "Remove the attachments to pick another agent.",
         "hostAccount": "Host account",
         "busyHint": "The agent is responding. Picking an account stops the turn first.",
         "refusedTurnRunning": "The agent is still responding, so the chat wasn't switched. Stop the turn and continue on {{target}}?",

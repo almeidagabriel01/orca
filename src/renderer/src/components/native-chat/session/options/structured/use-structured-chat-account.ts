@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import {
   AGENT_CHAT_ACCOUNT_OPTION_ID,
+  AGENT_CHAT_HOST_ACCOUNT,
   agentSupportsChatAccountChoice
 } from '../../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { AGENT_SESSION_CHAT_ACCOUNT_RUNTIME_CAPABILITY } from '../../../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
@@ -30,6 +31,7 @@ import { useAppStore } from '@/store'
 import { projectAgentAccountChoice } from '../../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
 import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { replaceUnstartedChatAgent } from '@/lib/agent-session/launch/replace-unstarted-chat-agent'
 
 /** The account a chat runs on, as the composer shows and changes it. */
 export type NativeChatAccountControl = {
@@ -58,6 +60,8 @@ export type NativeChatAgentSwitch = {
   ) => Promise<NativeChatSwitchOutcome>
   /** The chat's Stop, for a pick that moves the chat without a switch (Antigravity's selection). */
   stop?: () => Promise<unknown>
+  /** The chat hasn't started: a pick opens a fresh chat on that agent, and Codex can't pin an account. */
+  unstarted?: true
 }
 
 export type NativeChatSwitchOutcome = 'switched' | 'failed' | 'turnRunning'
@@ -85,6 +89,13 @@ export function useStructuredChatAccount(args: {
     () => getStructuredLaunchStateBySessionId(sessionId)?.intent.accountChoice
   )
   // Until a pick, a new chat shows the project's account, which it launches on; a fork keeps its source's.
+  // Only a chat still waiting to be created is a new one; a started chat loading has no fence either.
+  const launching = useSyncExternalStore(
+    subscribeStructuredAgentLaunchStatus,
+    () =>
+      getStructuredLaunchStateBySessionId(sessionId)?.intent.createPrepared !== true &&
+      getStructuredLaunchStateBySessionId(sessionId) !== undefined
+  )
   const projectChoice = useAppStore((state) => {
     const intent = getStructuredLaunchStateBySessionId(sessionId)?.intent
     return intent && !intent.params.forkFrom
@@ -151,10 +162,12 @@ export function useStructuredChatAccount(args: {
       return 'failed'
     }
   })
-  if (!ownsAccount && switchFence === null) {
+  const beforeCreate = fence === null
+  // A chat that hasn't started gets the same menu; the host only continues a chat that ran.
+  const unstarted = (beforeCreate && launching) || args.sessionNeverStarted === true
+  if (!ownsAccount && switchFence === null && !unstarted) {
     return undefined
   }
-  const beforeCreate = fence === null
   const choose = async (choice: string): Promise<void> => {
     if (beforeCreate) {
       holdStructuredLaunchAccount(sessionId, choice)
@@ -177,10 +190,29 @@ export function useStructuredChatAccount(args: {
     }
     reread()
   }
+  const switchUnstarted = async (
+    next: AgentSessionAgentSwitchTarget
+  ): Promise<NativeChatSwitchOutcome> => {
+    if (next.agent === agent && ownsAccount) {
+      await choose(next.accountChoice ?? AGENT_CHAT_HOST_ACCOUNT)
+      return 'switched'
+    }
+    return next.agent === agent ||
+      replaceUnstartedChatAgent({
+        sessionId,
+        agent: next.agent,
+        accountChoice: next.accountChoice
+      })
+      ? 'switched'
+      : 'failed'
+  }
   const switchTo = async (
     next: AgentSessionAgentSwitchTarget,
     stopRunning?: boolean
   ): Promise<NativeChatSwitchOutcome> => {
+    if (unstarted) {
+      return switchUnstarted(next)
+    }
     if (!stopRunning || !args.stopTurn) {
       return switchNow.current(next)
     }
@@ -210,7 +242,7 @@ export function useStructuredChatAccount(args: {
     ...(ownsAccount && (beforeCreate || args.sessionNeverStarted === true)
       ? { choose: (choice: string) => void choose(choice) }
       : {}),
-    ...(switchFence !== null
+    ...(switchFence !== null || unstarted
       ? {
           agentSwitch: {
             agent,
@@ -220,7 +252,8 @@ export function useStructuredChatAccount(args: {
             ),
             busy: args.turnRunning === true,
             switchTo,
-            ...(args.stopTurn ? { stop: args.stopTurn } : {})
+            ...(args.stopTurn ? { stop: args.stopTurn } : {}),
+            ...(unstarted ? { unstarted: true as const } : {})
           }
         }
       : {})

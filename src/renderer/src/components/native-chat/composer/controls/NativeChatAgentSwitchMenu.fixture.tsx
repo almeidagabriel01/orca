@@ -32,6 +32,8 @@ type MenuState = {
   usage?: (now: number) => RateLimitState
   antigravityAccounts?: AntigravitySwitchAccount[]
   tall?: boolean
+  /** A new project chat, before it starts. */
+  unstarted?: boolean
 }
 
 const BUILT_IN_AGENTS = ['claude', 'codex']
@@ -49,13 +51,15 @@ function Menu({
   accounts = fixtureProviderAccounts,
   usage = fixtureAccountUsage,
   antigravityAccounts,
-  tall = false
+  tall = false,
+  unstarted = false
 }: MenuState): React.JSX.Element {
   const [now] = useState(Date.now)
   const agentSwitch: NativeChatAgentSwitch = {
     agent,
     agents,
     busy,
+    ...(unstarted ? { unstarted: true as const } : {}),
     switchTo: async () => (hostTurnRunning ? 'turnRunning' : 'switched')
   }
   const control: NativeChatAccountControl = { target: { kind: 'local' }, choice, agentSwitch }
@@ -294,5 +298,12 @@ export const providerSections = defineFixture({
       ]}
     />
   ),
+  interact: openMenu
+})
+
+/** A new project chat: the bot's full menu, every installed provider with its accounts. */
+export const newProjectChat = defineFixture({
+  width: 420,
+  render: () => <Menu unstarted tall agent="claude" agents={['claude', 'codex', 'antigravity']} />,
   interact: openMenu
 })

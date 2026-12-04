@@ -1,4 +1,4 @@
-import { applied, refuse } from './workspace-layout-command-steps'
+import { applied, refuse, type Applied } from './workspace-layout-command-steps'
 import type { WorkspaceLayoutModel } from '../workspace-layout-model'
 
 /** Resent drawn opens are idempotent; reject IDs held by another tab/page, and return null when free. */

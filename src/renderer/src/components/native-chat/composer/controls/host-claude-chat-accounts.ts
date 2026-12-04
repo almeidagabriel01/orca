@@ -111,7 +111,8 @@ export function codexHostAccountLabel(snapshot: ProviderAccountsSnapshot | null)
 
 /** The host's provider accounts, or null until they load or when the host can't list them. */
 export function useHostProviderAccounts(
-  target: RuntimeClientTarget
+  target: RuntimeClientTarget,
+  revision = 0
 ): ProviderAccountsSnapshot | null {
   const [snapshot, setSnapshot] = useState<ProviderAccountsSnapshot | null>(null)
   useEffect(() => {
@@ -126,7 +127,7 @@ export function useHostProviderAccounts(
     return () => {
       current = false
     }
-  }, [target])
+  }, [target, revision])
   return snapshot
 }
 

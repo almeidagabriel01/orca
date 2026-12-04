@@ -31,7 +31,14 @@ import { normalizeUsagePercentageDisplay } from '../../../../../../shared/agent-
 import { formatUsageLimitResetClock } from '../../../../../../shared/agent-session/failures/agent-session-usage-limit'
 import type { RateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
-import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
+import {
+  fetchProviderAccountsSnapshot,
+  type ProviderAccountsSnapshot
+} from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
+import {
+  applyOwnerAccountsSnapshot,
+  currentOwnerAccountsStream
+} from '@/runtime/provider-accounts/observations/owner-accounts-stream'
 import { useAgentCliPresence } from '@/components/settings/accounts/provider-not-installed'
 import { AccountDefaultBadge } from '@/components/status-bar/accounts/AccountSwitchRowItem'
 import { useHostProviderAccounts } from './host-claude-chat-accounts'
@@ -56,7 +63,8 @@ type AgentSwitchMenuProps = {
 /** "Continue with": the started chat's agents and Claude accounts; a pick moves the chat in place. */
 export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JSX.Element {
   const target = props.control.target
-  const hostAccounts = useHostProviderAccounts(target)
+  const [accountsRevision, setAccountsRevision] = useState(0)
+  const hostAccounts = useHostProviderAccounts(target, accountsRevision)
   const owner = useMemo<AccountOwner>(() => ({ target, wslHostDistro: null }), [target])
   const ownerUsage = useAccountOwnerUsage(
     owner,
@@ -82,14 +90,20 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
       usage={ownerUsage.rateLimits}
       autoContinueAt={auto?.kind === 'scheduled' ? auto.resetsAt : null}
       // A remote host streams its readings; this device reads its other accounts on demand.
-      onOpen={
-        target.kind === 'local'
-          ? () => {
-              void fetchInactiveClaudeUsage()
-              void fetchInactiveCodexUsage()
-            }
-          : undefined
-      }
+      onOpen={() => {
+        if (target.kind === 'local') {
+          setAccountsRevision((revision) => revision + 1)
+          void fetchInactiveClaudeUsage()
+          void fetchInactiveCodexUsage()
+        } else {
+          const stream = currentOwnerAccountsStream(target.environmentId)
+          void fetchProviderAccountsSnapshot(target)
+            .then((snapshot) => applyOwnerAccountsSnapshot(target.environmentId, snapshot, stream))
+            .catch((error: unknown) =>
+              console.warn('[native-chat] Provider accounts unavailable', error)
+            )
+        }
+      }}
     />
   )
 }

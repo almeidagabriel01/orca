@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
 import { useHostProviderAccounts } from '../../native-chat/composer/controls/host-claude-chat-accounts'
 import { useHostAgentAccountLabels } from '../../native-chat/composer/controls/host-agent-account-labels'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../shared/nine-router/nine-router-contract'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   accountOwnerForDetectionTarget,
@@ -27,14 +28,23 @@ export function useNewTabAccounts(worktreeId: string | null): PickerAccount[] {
   return useMemo(
     () =>
       owner
-        ? newTabAccountRows({
-            owner,
-            claude:
-              snapshot && !snapshot.failedProviders?.includes('claude') ? snapshot.claude : null,
-            antigravity,
-            names,
-            ownLogin
-          })
+        ? [
+            ...newTabAccountRows({
+              owner,
+              claude:
+                snapshot && !snapshot.failedProviders?.includes('claude') ? snapshot.claude : null,
+              antigravity,
+              names,
+              ownLogin
+            }),
+            // 9router: a Claude chat the router steers; the account id is the launch choice.
+            {
+              agent: 'claude' as const,
+              id: NINE_ROUTER_ACCOUNT_CHOICE,
+              label: '9router',
+              owner
+            }
+          ]
         : [],
     [owner, snapshot, antigravity, names, ownLogin]
   )

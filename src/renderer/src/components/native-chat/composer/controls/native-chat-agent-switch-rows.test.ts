@@ -98,7 +98,8 @@ describe('agentSwitchMenuModel Claude accounts', () => {
     const m = model(claude(null, 'p@example.com'))
     expect(summary(m)).toEqual([
       ['ProOps', true, true],
-      ['Beyond', false, false]
+      ['Beyond', false, false],
+      ['9router', false, false]
     ])
     expect(m.currentLabel).toBe('ProOps')
     expect(m.rows[0]?.target).toEqual({ agent: 'claude', accountChoice: 'system' })
@@ -107,12 +108,14 @@ describe('agentSwitchMenuModel Claude accounts', () => {
   it("follows the host's saved selection; a pinned chat keeps the badge on the default", () => {
     expect(summary(model(claude('beyond', 'p@example.com')))).toEqual([
       ['ProOps', false, false],
-      ['Beyond', true, true]
+      ['Beyond', true, true],
+      ['9router', false, false]
     ])
     const pinned = model(claude(null, 'p@example.com'), 'beyond')
     expect(summary(pinned)).toEqual([
       ['ProOps', false, true],
-      ['Beyond', true, false]
+      ['Beyond', true, false],
+      ['9router', false, false]
     ])
     expect(pinned.currentLabel).toBe('Beyond')
   })
@@ -284,5 +287,29 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
     expect(rows.map((row) => row.label)).toEqual(['main@x.com', 'Job'])
     expect(rows[0]?.agySelect).toBeUndefined()
     expect(rows[1]?.agySelect).toBe('job')
+  })
+})
+
+describe('agentSwitchMenuModel 9router', () => {
+  const input = {
+    agent: 'claude',
+    agents: ['claude', 'codex'],
+    choice: undefined as string | undefined,
+    accounts: null,
+    display: 'used' as const,
+    now: 0,
+    locale: 'en',
+    t: translate,
+    usage: null
+  }
+
+  it('offers 9router beside Claude and selects it by account choice', () => {
+    const off = agentSwitchMenuModel(input)
+    const row = off.rows.find((r) => r.value === 'claude:9router')
+    expect(row?.target).toEqual({ agent: 'claude', accountChoice: '9router' })
+    expect(off.value).not.toBe('claude:9router')
+    const on = agentSwitchMenuModel({ ...input, choice: '9router' })
+    expect(on.value).toBe('claude:9router')
+    expect(on.currentLabel).toBe('Claude · 9router')
   })
 })

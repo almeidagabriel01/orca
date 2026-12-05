@@ -235,7 +235,8 @@ function ProviderSegmentBody({
   measuring = false,
   accountLabel,
   sessions,
-  readOn
+  readOn,
+  note
 }: ProviderSegmentProps): React.JSX.Element {
   const t = useTranslate()
   const provider = p?.provider ?? 'claude'
@@ -372,7 +373,10 @@ function ProviderSegmentBody({
       className={
         compactBar ? 'inline-flex items-center gap-[5px]' : 'inline-flex items-center gap-1.5'
       }
-      title={compactTitle}
+      // Why: an account chip's wrapper already carries the note in its own tooltip.
+      title={
+        [compactTitle, isAccountChip ? undefined : note].filter(Boolean).join('\n') || undefined
+      }
     >
       {icon}
       {!template && !isAccountChip && mode === 'verbose' && barWindow && !compact ? (

@@ -48,7 +48,9 @@ export type UsageRowChip = {
   accountIdentity?: string
   /** Set when the shown reading is another host's: where and when it was read. */
   readOn?: { host: string; at: number }
-  /** An extra tooltip line (9router: status, agents and ceiling). */
+  /** The account's name for matching it with the 9router; never shown. */
+  matchLabel?: string
+  /** An extra tooltip line (9router: source, status, agents and ceiling). */
   note?: string
 }
 
@@ -128,7 +130,15 @@ export function buildUsageRowChips(args: {
     const entries = args.accounts === 'all' ? listed : undefined
     if (!entries?.length) {
       const email = listed?.find((entry) => entry.selected)?.name.email
-      return [{ id: p.provider, p, accountIdentity: usageAccountIdentity(p.provider, email) }]
+      const selectedEntry = listed?.find((entry) => entry.selected)
+      return [
+        {
+          id: p.provider,
+          p,
+          accountIdentity: usageAccountIdentity(p.provider, email),
+          ...(selectedEntry ? { matchLabel: getUsageAccountLabel(selectedEntry.name) } : {})
+        }
+      ]
     }
     const labels = resolveUsageAccountLabels(entries)
     const chips = entries.map((entry, index): UsageRowChip => ({

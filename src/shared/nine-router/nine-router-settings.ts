@@ -6,6 +6,8 @@ export type NineRouterSettings = {
   nineRouterBaseUrl?: string
   /** How often the status bar chip re-reads limits while the window is visible. */
   nineRouterUsageRefreshSeconds?: number
+  /** Use the 9router's numbers on the Claude and Codex chips it serves; absent means on. */
+  nineRouterUsageForAccounts?: boolean
 }
 
 export const DEFAULT_NINE_ROUTER_REFRESH_SECONDS = 60

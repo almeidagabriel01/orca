@@ -21,6 +21,7 @@ import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { resolveProviderUsagePolicy } from './provider-usage-policy'
 import { installClaudeAccountSpentReader } from '../../claude-accounts/selection/claude-chat-account-choice'
+import { withoutServedClaudeAccounts } from '../../nine-router/nine-router-served-accounts'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 
 export type ProviderAccountServices = {
@@ -257,7 +258,9 @@ export function createProviderAccountServices(
         wslLinuxAuthPath: account.wslLinuxAuthPath
       }))
     // System default has no saved id, so it is read under its own key while a saved host account is selected.
-    return selection.host ? [...inactive, { id: HOST_SYSTEM_DEFAULT_USAGE_IDS.claude }] : inactive
+    // Why: an account the 9router reports on is not read natively too (one call per login, not two).
+    const unserved = withoutServedClaudeAccounts(inactive, settings, Date.now())
+    return selection.host ? [...unserved, { id: HOST_SYSTEM_DEFAULT_USAGE_IDS.claude }] : unserved
   })
   rateLimits.setInactiveCodexAccountsResolver(() =>
     resolveInactiveCodexAccounts(store.getSettings(), (account) =>

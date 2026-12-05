@@ -7022,7 +7022,8 @@
             "idle": "no usage today",
             "offlineTitle": "9router is unreachable",
             "ceiling": "ceiling {{percent}}%",
-            "agentsActive": "{{total}} active agents"
+            "agentsActive": "{{total}} active agents",
+            "source": "source: 9router"
           },
           "NineRouterAccountsCard": {
             "ok": "ok",
@@ -25111,7 +25112,9 @@
         "baseUrl": "9router address",
         "baseUrlHint": "Where the 9router answers (a tunnel counts). Default: {{value}}.",
         "refresh": "9router refresh",
-        "refreshHint": "Seconds between limit reads while the window is visible."
+        "refreshHint": "Seconds between limit reads while the window is visible.",
+        "forAccounts": "Use 9router numbers on account chips",
+        "forAccountsHint": "Claude and Codex chips the 9router serves show its 5h and weekly usage; others keep their own reading."
       }
     },
     "agentChildRow": {

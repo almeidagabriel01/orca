@@ -10,7 +10,7 @@ import {
   resolveNineRouterBaseUrl
 } from '../../../../../shared/nine-router/nine-router-settings'
 import { Input } from '../../ui/input'
-import { NumberField, SettingsRow } from '../form-controls/SettingsFormControls'
+import { NumberField, SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { getNineRouterUsageEntry } from './appearance-usage-percentage-search'
 
@@ -64,6 +64,22 @@ export function NineRouterUsageSetting({
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             className="w-56"
           />
+        }
+      />
+      <SettingsSwitchRow
+        label={t(
+          'components.settings.nineRouter.forAccounts',
+          'Use 9router numbers on account chips'
+        )}
+        description={t(
+          'components.settings.nineRouter.forAccountsHint',
+          'Claude and Codex chips the 9router serves show its 5h and weekly usage; others keep their own reading.'
+        )}
+        checked={settings.nineRouterUsageForAccounts !== false}
+        onChange={() =>
+          updateSettings({
+            nineRouterUsageForAccounts: settings.nineRouterUsageForAccounts === false
+          })
         }
       />
       <NumberField

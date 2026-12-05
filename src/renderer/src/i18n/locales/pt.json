@@ -5432,6 +5432,25 @@
           "UsageDisplayToggle": {
             "showRemaining": "Mostrar uso restante",
             "showUsed": "Mostrar uso consumido"
+          },
+          "NineRouterUsageChip": {
+            "limited": "limitado",
+            "unreachable": "inacessível",
+            "idle": "sem uso hoje",
+            "offlineTitle": "9router inacessível",
+            "accounts": "{{total}} contas",
+            "ceiling": "teto {{percent}}%"
+          },
+          "NineRouterAccountsCard": {
+            "ok": "ok",
+            "avoided": "evitada",
+            "limited": "limitada",
+            "title": "Contas do 9router",
+            "ceiling": "teto {{percent}}%",
+            "weekly": "semanal",
+            "agents": "agentes",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5h"
           }
         }
       },
@@ -25628,6 +25647,15 @@
         "watchAtHint": "Porcentagem usada. Precisa ficar abaixo do vermelho.",
         "criticalAt": "Vermelho a partir de",
         "criticalAtHint": "Porcentagem usada. Precisa ficar acima do âmbar ({{value}}%)."
+      },
+      "nineRouter": {
+        "title": "Limites do 9router",
+        "description": "A barra de status mostra cada conta do 9router a partir do resumo de uso. Limites e tetos se editam no 9router; aqui você define de onde ler e com que frequência.",
+        "keyword": "9router",
+        "baseUrl": "Endereço do 9router",
+        "baseUrlHint": "Onde o 9router responde (túnel vale). Padrão: {{value}}.",
+        "refresh": "Atualização do 9router",
+        "refreshHint": "Segundos entre leituras de limite com a janela visível."
       }
     },
     "jiraIssueAssigneeField": {

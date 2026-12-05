@@ -45,7 +45,20 @@ export const getUsageColorRuleEntry = createLocalizedCatalog(() => ({
   ]
 }))
 
+export const getNineRouterUsageEntry = createLocalizedCatalog(() => ({
+  title: translate('components.settings.nineRouter.title', '9router limits'),
+  description: translate(
+    'components.settings.nineRouter.description',
+    'The status bar shows each 9router account from its usage summary. Limits and ceilings are edited in 9router; here you set where to read them and how often.'
+  ),
+  keywords: [
+    ...translateSearchKeyword('components.settings.nineRouter.keyword', '9router'),
+    ...translateSearchKeyword('auto.components.settings.appearance.search.896eb53fd4', 'status bar')
+  ]
+}))
+
 export const getUsageSearchEntries = () => [
   getUsagePercentageDisplayEntry(),
-  getUsageColorRuleEntry()
+  getUsageColorRuleEntry(),
+  getNineRouterUsageEntry()
 ]

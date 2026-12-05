@@ -2,14 +2,19 @@ import React, { useEffect, useState } from 'react'
 import {
   NINE_ROUTER_ACCOUNT_CHOICE,
   NINE_ROUTER_LABEL,
+  NINE_ROUTER_UNREACHABLE,
   type NineRouterUsage
 } from '../../../../../shared/nine-router/nine-router-contract'
+import { useAppStore } from '@/store'
+import { resolveNineRouterRefreshMs } from '../../../../../shared/nine-router/nine-router-settings'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
+import { useNow } from '@/lib/window-activity/use-now'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
+import { NineRouterAccountsCard, worstNineRouterStatus } from './NineRouterAccountsCard'
+import { TONE } from './usage-pace-caption'
 import type { UsageAgentSession } from './usage-account-sessions'
-
-const POLL_MS = 60_000
 
 const compact = new Intl.NumberFormat('en', {
   notation: 'compact',
@@ -24,6 +29,9 @@ export function NineRouterUsageView({
 }): React.JSX.Element {
   const t = useTranslate()
   const offline = usage !== null && !usage.reachable
+  if (usage !== null && usage.reachable && usage.accounts.length > 0) {
+    return <NineRouterAccountsChip usage={usage} />
+  }
   const parts =
     usage?.providers.map((p) => {
       const amount =
@@ -60,6 +68,63 @@ export function NineRouterUsageView({
   )
 }
 
+const WORST_CLASS = {
+  ok: '',
+  evitado: TONE.amber,
+  limitado: TONE.red
+} as const
+
+/** Compact summary on the bar; the per-account detail opens on hover. */
+export function NineRouterAccountsChip({
+  usage,
+  open
+}: {
+  usage: NineRouterUsage
+  /** Forces the detail card open (fixtures); omitted means hover decides. */
+  open?: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  const worst = worstNineRouterStatus(usage.accounts)
+  const now = useNow(60_000)
+  return (
+    <HoverCard openDelay={150} closeDelay={80} open={open}>
+      <HoverCardTrigger asChild>
+        <span
+          data-nine-router-usage=""
+          className="inline-flex shrink-0 cursor-default items-center gap-1.5 rounded px-1 py-0.5 text-muted-foreground hover:bg-accent/70"
+        >
+          <span className="font-medium text-foreground">{NINE_ROUTER_LABEL}</span>
+          <span className={cn(worst !== 'ok' && 'font-semibold', WORST_CLASS[worst])}>
+            {t('auto.components.status.bar.NineRouterUsageChip.accounts', '{{total}} accounts', {
+              total: usage.accounts.length
+            })}
+          </span>
+          {usage.maxUtilization === null ? null : (
+            <span>
+              {t('auto.components.status.bar.NineRouterUsageChip.ceiling', 'ceiling {{percent}}%', {
+                percent: usage.maxUtilization
+              })}
+            </span>
+          )}
+        </span>
+      </HoverCardTrigger>
+      <HoverCardContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        variant="workspace-details"
+        className="w-[460px]"
+      >
+        <NineRouterAccountsCard
+          accounts={usage.accounts}
+          maxUtilization={usage.maxUtilization}
+          now={now}
+        />
+      </HoverCardContent>
+    </HoverCard>
+  )
+}
+
 /** Shown only while an agent session runs on the 9router choice; outside that mode nothing is read. */
 export function NineRouterUsageChip({
   sessions
@@ -68,6 +133,9 @@ export function NineRouterUsageChip({
 }): React.JSX.Element | null {
   const active = sessions.some(
     ({ account }) => account.kind === 'account' && account.key === NINE_ROUTER_ACCOUNT_CHOICE
+  )
+  const pollMs = resolveNineRouterRefreshMs(
+    useAppStore((s) => s.settings?.nineRouterUsageRefreshSeconds)
   )
   const [usage, setUsage] = useState<NineRouterUsage | null>(null)
   useEffect(() => {
@@ -80,14 +148,17 @@ export function NineRouterUsageChip({
       void window.api.rateLimits
         .nineRouterUsage()
         .then((next) => live && setUsage(next))
-        .catch(() => live && setUsage({ reachable: false, providers: [] }))
+        .catch(() => live && setUsage(NINE_ROUTER_UNREACHABLE))
     }
-    // Reads now and every minute, paused while the window is hidden.
-    const stop = installWindowVisibilityInterval({ run: read, intervalMs: POLL_MS })
+    // Reads now and on the configured interval, paused while the window is hidden.
+    const stop = installWindowVisibilityInterval({
+      run: read,
+      intervalMs: pollMs
+    })
     return () => {
       live = false
       stop()
     }
-  }, [active])
+  }, [active, pollMs])
   return active ? <NineRouterUsageView usage={usage} /> : null
 }

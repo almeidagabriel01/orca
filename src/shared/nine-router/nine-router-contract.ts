@@ -17,7 +17,42 @@ export type NineRouterUsageProvider = {
   resetsAt: string | null
 }
 
+export type NineRouterAccountStatus = 'ok' | 'evitado' | 'limitado'
+
+export type NineRouterAccountWindow = {
+  /** 0-100, used (not remaining). */
+  usedPercent: number
+  /** ISO time the window resets, when known. */
+  resetAt: string | null
+}
+
+/** One 9router connection, from GET /api/usage/summary. */
+export type NineRouterAccount = {
+  id: string
+  provider: string
+  label: string
+  /** null when the provider exposes no such window. */
+  window5h: NineRouterAccountWindow | null
+  window7d: NineRouterAccountWindow | null
+  activeAgents: number
+  status: NineRouterAccountStatus
+  /** This account's effective ceiling (percent), when the router reports one; else the global one. */
+  maxUtilization?: number
+}
+
 export type NineRouterUsage = {
   reachable: boolean
+  /** Per-day use from the database; the fallback when the summary endpoint is unavailable. */
   providers: NineRouterUsageProvider[]
+  /** Per-account limits from the summary endpoint; empty when it is unavailable. */
+  accounts: NineRouterAccount[]
+  /** The routing ceiling (percent) above which an account is avoided. */
+  maxUtilization: number | null
+}
+
+export const NINE_ROUTER_UNREACHABLE: NineRouterUsage = {
+  reachable: false,
+  providers: [],
+  accounts: [],
+  maxUtilization: null
 }

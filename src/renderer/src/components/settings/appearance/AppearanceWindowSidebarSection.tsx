@@ -24,6 +24,7 @@ import {
   USAGE_PERCENTAGE_DISPLAY_SETTING_ID
 } from './appearance-usage-percentage-search'
 import { UsageColorRuleSetting } from './UsageColorRuleSetting'
+import { NineRouterUsageSetting } from './NineRouterUsageSetting'
 
 import { LeftSidebarAppearanceSetting } from './LeftSidebarAppearanceSetting'
 import { getStatusBarUsageFormatEntry } from './appearance-status-bar-usage-format-search'
@@ -185,6 +186,8 @@ export function AppearanceWindowSidebarSection({
             </SearchableSetting>
 
             <UsageColorRuleSetting settings={settings} updateSettings={updateSettings} />
+
+            <NineRouterUsageSetting settings={settings} updateSettings={updateSettings} />
 
             <SearchableSetting
               title={statusBarUsageFormatEntry.title}

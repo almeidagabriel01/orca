@@ -14,14 +14,18 @@ export const NINE_ROUTER_UNREACHABLE_MESSAGE = `9router is not responding at ${N
 // (per launch and once at startup) and held only in this module's memory.
 let loadedKey = ''
 
-/** Main process only: re-read the key file; never logged or put in settings. */
-export async function loadNineRouterKey(home: string = homedir()): Promise<void> {
+/** Main process only: read the key file; '' when absent. Never logged or put in settings. */
+export async function readNineRouterKeyFile(home: string = homedir()): Promise<string> {
   try {
-    loadedKey = (await readFile(join(home, NINE_ROUTER_KEY_FILE), 'utf8')).trim()
+    return (await readFile(join(home, NINE_ROUTER_KEY_FILE), 'utf8')).trim()
   } catch {
     // The OS error never names the key; the one clear error is thrown at use.
-    loadedKey = ''
+    return ''
   }
+}
+
+export async function loadNineRouterKey(home: string = homedir()): Promise<void> {
+  loadedKey = await readNineRouterKeyFile(home)
 }
 
 export function nineRouterClaudeEnv(): {

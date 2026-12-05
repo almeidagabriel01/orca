@@ -8,11 +8,17 @@ export type NineRouterSettings = {
   nineRouterUsageRefreshSeconds?: number
   /** Use the 9router's numbers on the Claude and Codex chips it serves; absent means on. */
   nineRouterUsageForAccounts?: boolean
+  /** Explicit Orca account → 9router account choices, keyed by provider and saved Orca account id. */
+  nineRouterAccountAliases?: Record<string, string>
 }
 
 export const DEFAULT_NINE_ROUTER_REFRESH_SECONDS = 60
 export const MIN_NINE_ROUTER_REFRESH_SECONDS = 10
 export const MAX_NINE_ROUTER_REFRESH_SECONDS = 3600
+
+export function nineRouterAccountAliasKey(provider: 'claude' | 'codex', accountId: string): string {
+  return `${provider}:${accountId}`
+}
 
 /** A valid http(s) URL without trailing slash, else the default. */
 export function resolveNineRouterBaseUrl(value: unknown): string {

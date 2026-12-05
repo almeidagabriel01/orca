@@ -34,3 +34,12 @@ it('stops serving once the summary is stale or forgotten', () => {
   forgetNineRouterServed()
   expect(claudeAccountIdsServedByNineRouter(mine, 1100).size).toBe(0)
 })
+
+it('uses the saved alias when the account labels differ', () => {
+  recordNineRouterServed([acc('GapsGames', true)], 1000, 500)
+  expect([
+    ...claudeAccountIdsServedByNineRouter([{ id: 'a', label: 'Personal Claude' }], 1200, {
+      'claude:a': 'GapsGames'
+    })
+  ]).toEqual(['a'])
+})

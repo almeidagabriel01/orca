@@ -3,6 +3,7 @@ import type {
   RateLimitWindow
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { matchNineRouterAccounts } from '../../../../../shared/nine-router/nine-router-account-match'
+import { nineRouterAccountAliasKey } from '../../../../../shared/nine-router/nine-router-settings'
 import type {
   NineRouterAccount,
   NineRouterAccountWindow
@@ -90,7 +91,8 @@ export function applyNineRouterReadings(
   chips: readonly UsageRowChip[],
   reading: NineRouterReading | null,
   enabled: boolean,
-  describe: (account: NineRouterAccount, ceiling: number | null) => string
+  describe: (account: NineRouterAccount, ceiling: number | null) => string,
+  aliases?: Readonly<Record<string, string>>
 ): UsageRowChip[] {
   if (!enabled || !reading?.usage.reachable || reading.usage.accounts.length === 0) {
     return [...chips]
@@ -99,10 +101,20 @@ export function applyNineRouterReadings(
   const matches = matchNineRouterAccounts(
     chips.flatMap((chip) =>
       chip.p.provider === 'claude' || chip.p.provider === 'codex'
-        ? [{ key: chip.id, provider: chip.p.provider, label: chip.matchLabel ?? chip.accountLabel }]
+        ? [
+            {
+              key: chip.id,
+              provider: chip.p.provider,
+              label: chip.matchLabel ?? chip.accountLabel,
+              ...(chip.accountKey
+                ? { aliasKey: nineRouterAccountAliasKey(chip.p.provider, chip.accountKey) }
+                : {})
+            }
+          ]
         : []
     ),
-    accounts
+    accounts,
+    aliases
   )
   return chips.map((chip) => {
     const account = matches.get(chip.id)

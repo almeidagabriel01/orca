@@ -136,6 +136,7 @@ export function buildUsageRowChips(args: {
           id: p.provider,
           p,
           accountIdentity: usageAccountIdentity(p.provider, email),
+          ...(selectedEntry ? { accountKey: selectedEntry.key } : {}),
           ...(selectedEntry ? { matchLabel: getUsageAccountLabel(selectedEntry.name) } : {})
         }
       ]

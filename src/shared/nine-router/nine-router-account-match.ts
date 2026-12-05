@@ -22,6 +22,8 @@ export type NineRouterMatchCandidate = {
   key: string
   provider: MatchProvider
   label: string | undefined
+  /** Stable saved-account identity used by a manual Settings mapping. */
+  aliasKey?: string
 }
 
 function usableKey(label: string | undefined): string | null {
@@ -31,42 +33,57 @@ function usableKey(label: string | undefined): string | null {
   return normalizeNineRouterLabel(label) || null
 }
 
-function uniqueKeys<T>(items: readonly T[], keyOf: (item: T) => string | null): Map<string, T> {
-  const seen = new Map<string, T[]>()
-  for (const item of items) {
-    const key = keyOf(item)
-    if (key !== null) {
-      seen.set(key, [...(seen.get(key) ?? []), item])
-    }
-  }
-  const unique = new Map<string, T>()
-  for (const [key, list] of seen) {
-    if (list.length === 1) {
-      unique.set(key, list[0]!)
-    }
-  }
-  return unique
-}
-
 /** candidate key → the 9router account it stands for; absent when nothing safely matches. */
 export function matchNineRouterAccounts(
   candidates: readonly NineRouterMatchCandidate[],
-  accounts: readonly NineRouterAccount[]
+  accounts: readonly NineRouterAccount[],
+  aliases: Readonly<Record<string, string>> | undefined = undefined
 ): Map<string, NineRouterAccount> {
   const matches = new Map<string, NineRouterAccount>()
   for (const provider of ['claude', 'codex'] as const) {
-    const mine = uniqueKeys(
-      candidates.filter((c) => c.provider === provider),
-      (c) => usableKey(c.label)
-    )
-    const theirs = uniqueKeys(
-      accounts.filter((a) => a.provider === provider),
-      (a) => usableKey(a.label)
-    )
-    for (const [label, candidate] of mine) {
-      const account = theirs.get(label)
-      if (account) {
-        matches.set(candidate.key, account)
+    const mine = candidates
+      .filter((candidate) => candidate.provider === provider)
+      .map((candidate) => ({ candidate, label: usableKey(candidate.label) }))
+    const theirs = accounts
+      .filter((account) => account.provider === provider)
+      .map((account) => ({ account, label: usableKey(account.label) }))
+
+    for (const { candidate, label } of mine) {
+      const alias = candidate.aliasKey ? aliases?.[candidate.aliasKey] : undefined
+      const manuallySelected = alias
+        ? theirs.find(({ account }) => account.id === alias)?.account
+        : undefined
+      if (manuallySelected) {
+        matches.set(candidate.key, manuallySelected)
+        continue
+      }
+      if (!label) {
+        continue
+      }
+      const exact = theirs.filter((entry) => entry.label === label)
+      const reverseExact = mine.filter((entry) => entry.label === label)
+      if (exact.length === 1 && reverseExact.length === 1) {
+        matches.set(candidate.key, exact[0]!.account)
+        continue
+      }
+      const compatible = theirs.filter(
+        (entry) =>
+          entry.label &&
+          (entry.label === label || entry.label.includes(label) || label.includes(entry.label))
+      )
+      if (compatible.length !== 1) {
+        continue
+      }
+      const account = compatible[0]!
+      const reverseMatches = mine.filter(
+        (entry) =>
+          entry.label &&
+          (entry.label === account.label ||
+            entry.label.includes(account.label!) ||
+            account.label!.includes(entry.label))
+      )
+      if (reverseMatches.length === 1) {
+        matches.set(candidate.key, account.account)
       }
     }
   }

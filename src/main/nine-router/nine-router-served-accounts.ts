@@ -1,4 +1,5 @@
 import { matchNineRouterAccounts } from '../../shared/nine-router/nine-router-account-match'
+import { nineRouterAccountAliasKey } from '../../shared/nine-router/nine-router-settings'
 import { getAccountDisplayName } from '../../shared/agent-accounts/managed-account-display-names'
 import { resolveAccountName } from '../../shared/agent-accounts/account-names'
 import type { ClaudeManagedAccount } from '../../shared/agent-accounts/managed-account-types'
@@ -31,14 +32,21 @@ export function forgetNineRouterServed(): void {
  */
 export function claudeAccountIdsServedByNineRouter(
   accounts: readonly { id: string; label: string | undefined }[],
-  now: number
+  now: number,
+  aliases?: GlobalSettings['nineRouterAccountAliases']
 ): Set<string> {
   if (now >= served.expiresAt || served.accounts.length === 0) {
     return new Set()
   }
   const matches = matchNineRouterAccounts(
-    accounts.map((a) => ({ key: a.id, provider: 'claude' as const, label: a.label })),
-    served.accounts
+    accounts.map((a) => ({
+      key: a.id,
+      provider: 'claude' as const,
+      label: a.label,
+      aliasKey: nineRouterAccountAliasKey('claude', a.id)
+    })),
+    served.accounts,
+    aliases
   )
   return new Set(matches.keys())
 }
@@ -69,7 +77,8 @@ export function withoutServedClaudeAccounts<T extends { id: string }>(
       id: account.id,
       label: claudeAccountLabel(account, settings.accountNames)
     })),
-    now
+    now,
+    settings.nineRouterAccountAliases
   )
   return served.size === 0 ? [...inactive] : inactive.filter((account) => !served.has(account.id))
 }

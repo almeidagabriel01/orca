@@ -25114,7 +25114,15 @@
         "refresh": "9router refresh",
         "refreshHint": "Seconds between limit reads while the window is visible.",
         "forAccounts": "Use 9router numbers on account chips",
-        "forAccountsHint": "Claude and Codex chips the 9router serves show its 5h and weekly usage; others keep their own reading."
+        "forAccountsHint": "Claude and Codex chips the 9router serves show its 5h and weekly usage; others keep their own reading.",
+        "mappingAutomatic": "Automatic",
+        "mappingAutoOption": "Automatic",
+        "mappingEmpty": "No 9router accounts are available to map.",
+        "mappingManual": "Manual",
+        "mappingMatched": "Matched with {{name}}.",
+        "mappingNone": "Unmatched",
+        "mappingOffline": "9router is unavailable.",
+        "mappingUnmatched": "Not matched; this account keeps its native usage."
       }
     },
     "agentChildRow": {

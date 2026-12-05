@@ -69,7 +69,10 @@ function claudeAccountLabel(
 /** The inactive Claude accounts still worth a native read: those the 9router is not serving now. */
 export function withoutServedClaudeAccounts<T extends { id: string }>(
   inactive: readonly T[],
-  settings: Pick<GlobalSettings, 'claudeManagedAccounts' | 'accountNames'>,
+  settings: Pick<
+    GlobalSettings,
+    'claudeManagedAccounts' | 'accountNames' | 'nineRouterAccountAliases'
+  >,
   now: number
 ): T[] {
   const served = claudeAccountIdsServedByNineRouter(

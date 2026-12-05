@@ -105,6 +105,13 @@ export const pinnedPersonal = defineFixture({
   interact: openMenu
 })
 
+/** Claude on 9router: its row is marked and in use. */
+export const nineRouter = defineFixture({
+  width: 420,
+  render: () => <Menu agent="claude" choice="9router" />,
+  interact: openMenu
+})
+
 export const accountsLoading = defineFixture({
   width: 420,
   render: () => <Menu loading agent="claude" />,

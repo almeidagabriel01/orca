@@ -1,38 +1,18 @@
-import { useEffect, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { NINE_ROUTER_BASE_URL } from '../../../../../../shared/nine-router/nine-router-contract'
-
-/** True/false once 127.0.0.1:20128 answers (or not); null while the first probe runs. Never sends the key. */
-function useNineRouterReachable(): boolean | null {
-  const [reachable, setReachable] = useState<boolean | null>(null)
-  useEffect(() => {
-    let live = true
-    const probe = (): void => {
-      const abort = new AbortController()
-      const timer = setTimeout(() => abort.abort(), 2500)
-      fetch(NINE_ROUTER_BASE_URL, { mode: 'no-cors', signal: abort.signal })
-        .then(
-          () => true,
-          () => false
-        )
-        .then((ok) => live && setReachable(ok))
-        .finally(() => clearTimeout(timer))
-    }
-    probe()
-    const id = setInterval(probe, 15_000)
-    return () => {
-      live = false
-      clearInterval(id)
-    }
-  }, [])
-  return reachable
-}
+import { useNineRouterReachable } from './use-nine-router-reachable'
 
 /** Shown in place of the model picker while the chat runs on 9router, which picks model and account. */
 export function NativeChatNineRouterNotice(): React.JSX.Element {
+  return <NativeChatNineRouterNoticeView reachable={useNineRouterReachable()} />
+}
+
+export function NativeChatNineRouterNoticeView({
+  reachable
+}: {
+  reachable: boolean | null
+}): React.JSX.Element {
   const t = useTranslate()
-  const reachable = useNineRouterReachable()
   return reachable === false ? (
     <span
       role="alert"

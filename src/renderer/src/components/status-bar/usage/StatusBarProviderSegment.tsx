@@ -192,6 +192,8 @@ type ProviderSegmentProps = {
   sessions?: readonly UsageAgentSession[]
   /** A reading from another host: its tooltip says where and when. */
   readOn?: UsageReadOn
+  /** An extra tooltip line for an account chip. */
+  note?: string
   /** Off-layout copy read only for its width: tooltips can't change width, so it builds none. */
   measuring?: boolean
 }
@@ -207,13 +209,13 @@ export function ClippedRowProviderSegment(props: ProviderSegmentProps): React.JS
 }
 
 export function ProviderSegment(props: ProviderSegmentProps): React.JSX.Element {
-  const { p, display, accountLabel, selected = false, readOn } = props
+  const { p, display, accountLabel, selected = false, readOn, note } = props
   const segment = <ProviderSegmentBody {...props} />
   if (accountLabel === undefined || !p) {
     return readOn ? <ReadOnChip readOn={readOn}>{segment}</ReadOnChip> : segment
   }
   return (
-    <AccountUsageChip {...{ p, accountLabel, selected, display, readOn }}>
+    <AccountUsageChip {...{ p, accountLabel, selected, display, readOn, note }}>
       {segment}
     </AccountUsageChip>
   )

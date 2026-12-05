@@ -43,7 +43,10 @@ it('shows an unreachable state', () => {
 
 it('renders nothing and reads nothing outside the 9router mode', () => {
   const { container } = render(
-    <NineRouterUsageChip sessions={[{ account: { kind: 'account', key: 'system' } }]} />
+    <NineRouterUsageChip
+      sessions={[{ account: { kind: 'account', key: 'system' } }]}
+      reading={null}
+    />
   )
   expect(container.firstChild).toBeNull()
 })

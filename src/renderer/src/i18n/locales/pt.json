@@ -5438,8 +5438,8 @@
             "unreachable": "inacessível",
             "idle": "sem uso hoje",
             "offlineTitle": "9router inacessível",
-            "accounts": "{{total}} contas",
-            "ceiling": "teto {{percent}}%"
+            "ceiling": "teto {{percent}}%",
+            "agentsActive": "{{total}} agentes ativos"
           },
           "NineRouterAccountsCard": {
             "ok": "ok",

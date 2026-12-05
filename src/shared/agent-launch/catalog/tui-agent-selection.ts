@@ -67,7 +67,7 @@ export const TUI_AGENT_AUTO_PICK_ORDER = [
   'openclaw',
   'codebuddy',
   'jcode',
-  // Last, and kept out of the + menu: 9router has its own rows under Claude and Codex there.
+  // Last: the + menu shows 9router through its account rows, the other pickers list them as agents.
   'nine-router',
   'nine-router-codex'
 ] as const satisfies readonly TuiAgent[]

@@ -8,6 +8,10 @@ export const NINE_ROUTER_BASE_URL = 'http://127.0.0.1:20128'
 /** The agent ids that run Claude Code / Codex against the router; Orca's spawn adds endpoint and key. */
 export const NINE_ROUTER_CLAUDE_AGENT = 'nine-router'
 export const NINE_ROUTER_CODEX_AGENT = 'nine-router-codex'
+
+/** The two agents that run a stock CLI against the host's router. */
+export const isNineRouterAgent = (agent: string | undefined): boolean =>
+  agent === NINE_ROUTER_CLAUDE_AGENT || agent === NINE_ROUTER_CODEX_AGENT
 export const NINE_ROUTER_DEFAULT_CODEX_MODEL = 'cx/gpt-5.6-sol'
 
 /** Relative to the host's home directory; chmod 600, read only on the host. */

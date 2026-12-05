@@ -23,6 +23,14 @@ function targetKey(target: RuntimeClientTarget | null): string | null {
   return target ? (target.kind === 'environment' ? target.environmentId : 'local') : null
 }
 
+function terminalLaunchAgent(
+  state: AppState,
+  worktreeId: string,
+  tabId: string
+): string | undefined {
+  return state.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)?.launchAgent
+}
+
 function terminalTitle(state: AppState, worktreeId: string, tabId: string): string | undefined {
   const tab = state.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)
   return (tab?.customTitle || tab?.generatedTitle || tab?.title)?.trim() || undefined
@@ -79,6 +87,9 @@ function hostTerminalRows(
         entry.terminalTitle ||
         entry.agentType,
       ...(entry.model ? { model: entry.model } : {}),
+      ...(terminalLaunchAgent(state, worktreeId, tabId)
+        ? { launchAgent: terminalLaunchAgent(state, worktreeId, tabId) }
+        : {}),
       ...(ptyId && state.codexRestartNoticeByPtyId[ptyId]
         ? { restartNotice: state.codexRestartNoticeByPtyId[ptyId] }
         : {})

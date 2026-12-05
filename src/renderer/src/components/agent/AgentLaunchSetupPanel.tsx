@@ -1,7 +1,10 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { Check } from 'lucide-react'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
-import { agentLaunchSetupModelRows } from './agent-launch-setup-option-rows'
+import {
+  agentLaunchSetupModelRows,
+  agentSetupSearchPlaceholder
+} from './agent-launch-setup-option-rows'
 import { agentLaunchSetupState } from './agent-launch-setup-state'
 import { useSetupModelHighlight } from './use-setup-model-highlight'
 import { AgentPickerLegacyModelsToggle } from './AgentPickerLegacyModelsToggle'
@@ -276,9 +279,7 @@ export function AgentLaunchSetupPanel({
           value={modelQuery}
           onValueChange={setModelQuery}
           aria-label={t('agentPicker.searchModels', 'Search models')}
-          placeholder={t('agentPicker.searchAgentModels', 'Search {{agent}} models…', {
-            agent: entry.label
-          })}
+          placeholder={agentSetupSearchPlaceholder(t, entry)}
           trailing={searching ? null : <AgentPickerRefreshModelsButton {...{ entry, disabled }} />}
         />
         {!installed && !searching ? (

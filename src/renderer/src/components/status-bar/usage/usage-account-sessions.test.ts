@@ -175,6 +175,16 @@ describe('the same account on another host', () => {
   })
 })
 
+describe('a 9router chat', () => {
+  it('stays on the 9router choice although its launch is recorded as System default', () => {
+    const [session] = collectChatSessions(
+      [chat('via-router', { accountChoice: '9router', launchedAccount: 'system' })],
+      NOW
+    )
+    expect(session?.account).toEqual({ kind: 'account', key: '9router' })
+  })
+})
+
 describe('a chat bills the account it launched on, not the one selected now', () => {
   const launched = collectChatSessions(
     [

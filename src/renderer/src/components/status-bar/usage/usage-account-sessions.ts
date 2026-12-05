@@ -2,6 +2,7 @@ import type { AgentSessionStatusSummary } from '../../../../../shared/agent-sess
 import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import type { AgentRowState } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
 import type { CodexRestartNotice } from '@/store/terminals/terminal-contracts'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../shared/nine-router/nine-router-contract'
 import { agentChildWorkLiveness } from '../../../../../shared/agent-status/child-work/agent-status-child-work-liveness'
 import { usageAccountIdentity } from '../composition/usage-account-memory'
 
@@ -139,7 +140,12 @@ export function collectChatSessions(
       key: `chat:${chat.sessionId}`,
       provider,
       // Why launched first: a running chat bills the account it started on, whatever is selected now.
-      account: chatAccountRef(chat.launchedAccount ?? chat.accountChoice),
+      // Why 9router wins: it runs on no saved account, so its launch is recorded as System default.
+      account: chatAccountRef(
+        chat.accountChoice === NINE_ROUTER_ACCOUNT_CHOICE
+          ? chat.accountChoice
+          : (chat.launchedAccount ?? chat.accountChoice)
+      ),
       state,
       title: chat.title,
       workspaceId: chat.workspaceId,

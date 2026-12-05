@@ -27,6 +27,8 @@ import type {
   RuntimeTargetUsageRead
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
+import type { NineRouterUsage } from '../../../shared/nine-router/nine-router-contract'
+
 export type UsageProviderSnapshot = {
   scanState: unknown
   summary: { scope: string; range: string }
@@ -82,6 +84,8 @@ export type RateLimitsApi = {
   refreshOpenCodeGo: () => Promise<RateLimitState>
   refreshZcode: () => Promise<RateLimitState>
   refreshDeepSeek: () => Promise<RateLimitState>
+  /** 9router usage, read on the host; unreachable on clients that cannot read it (web). */
+  nineRouterUsage: () => Promise<NineRouterUsage>
   /** Null when this client cannot read another runtime's accounts (web). */
   readUsageForRuntimeTarget: (
     target: RateLimitRuntimeTarget,

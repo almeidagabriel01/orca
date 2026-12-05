@@ -8,6 +8,7 @@ import type { CodexAccountService } from '../codex-accounts/service'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import { getSelectedClaudeAccountIdForTarget } from '../claude-accounts/selection/runtime-selection'
 import { getSelectedCodexAccountIdForTarget } from '../codex-accounts/account-management/runtime-selection'
+import { readNineRouterUsage } from '../nine-router/nine-router-usage'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 
 export function registerRateLimitHandlers(
@@ -43,6 +44,7 @@ export function registerRateLimitHandlers(
   ipc.handle('rateLimits:refreshOpenCodeGo', () => rateLimits.refreshOpenCodeGo())
   ipc.handle('rateLimits:refreshZcode', () => rateLimits.refreshZcode())
   ipc.handle('rateLimits:refreshDeepSeek', () => rateLimits.refreshDeepSeek())
+  ipc.handle('rateLimits:nineRouterUsage', () => readNineRouterUsage())
   // Why: a focused WSL host's distro usage is read without switching the desktop's own target.
   ipc.handle(
     'rateLimits:readUsageForRuntimeTarget',

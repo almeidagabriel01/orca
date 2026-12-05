@@ -22,6 +22,7 @@ import {
   ProviderSegment,
   isUsageUrgent
 } from './usage/StatusBarProviderSegment'
+import { NineRouterUsageChip } from './usage/NineRouterUsageChip'
 import { UsageOverflowChip } from './usage/usage-overflow-chip'
 import { getUsageChipDescription } from './usage/UsageErrorAlert'
 import {
@@ -333,6 +334,7 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
+        <NineRouterUsageChip sessions={sessions} />
       </div>
       {hasVisibleUsageMeters ? (
         // Why: every chip in every form, never shown and never changed by the layout choice.

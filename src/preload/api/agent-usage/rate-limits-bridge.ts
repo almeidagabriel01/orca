@@ -7,6 +7,7 @@ import type {
   RuntimeTargetUsageProvider,
   RuntimeTargetUsageRead
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { NineRouterUsage } from '../../../shared/nine-router/nine-router-contract'
 import type { PreloadApi } from '../../api-types'
 
 export const rateLimitsApi = {
@@ -31,6 +32,7 @@ export const rateLimitsApi = {
     ipcRenderer.invoke('rateLimits:refreshOpenCodeGo'),
   refreshZcode: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:refreshZcode'),
   refreshDeepSeek: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:refreshDeepSeek'),
+  nineRouterUsage: (): Promise<NineRouterUsage> => ipcRenderer.invoke('rateLimits:nineRouterUsage'),
   readUsageForRuntimeTarget: (
     target: RateLimitRuntimeTarget,
     providers: RuntimeTargetUsageProvider[],

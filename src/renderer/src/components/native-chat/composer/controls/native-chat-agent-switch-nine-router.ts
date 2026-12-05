@@ -1,4 +1,7 @@
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
+import {
+  NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_LABEL
+} from '../../../../../../shared/nine-router/nine-router-contract'
 import type { SwitchRow } from './native-chat-agent-switch-rows'
 
 /** 9router picks the model and account itself, so it is one row with no usage of its own. */
@@ -8,7 +11,7 @@ export function nineRouterSwitchRow(current: boolean, inUse: string): SwitchRow 
     agent: 'claude',
     group: 'agent',
     nineRouter: true,
-    label: '9router',
+    label: NINE_ROUTER_LABEL,
     ...(current ? { description: inUse } : {}),
     disabled: false,
     destination: '9router',

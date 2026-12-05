@@ -4,7 +4,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
 import { useHostProviderAccounts } from '../../native-chat/composer/controls/host-claude-chat-accounts'
 import { useHostAgentAccountLabels } from '../../native-chat/composer/controls/host-agent-account-labels'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../shared/nine-router/nine-router-contract'
+import {
+  NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_LABEL
+} from '../../../../../shared/nine-router/nine-router-contract'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   accountOwnerForDetectionTarget,
@@ -41,7 +44,7 @@ export function useNewTabAccounts(worktreeId: string | null): PickerAccount[] {
             {
               agent: 'claude' as const,
               id: NINE_ROUTER_ACCOUNT_CHOICE,
-              label: '9router',
+              label: NINE_ROUTER_LABEL,
               owner
             }
           ]

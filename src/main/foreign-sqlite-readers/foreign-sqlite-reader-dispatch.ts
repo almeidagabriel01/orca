@@ -6,6 +6,7 @@ import { readCursorProfile } from './readers/cursor-profile'
 import { readOpenCodeBinderSessions } from './readers/opencode-binder-sessions'
 import { readOpenCodePromptFailure } from './readers/opencode-prompt-failure'
 import { readOpenCodeGoStoredCredential } from './readers/opencode-go-credential'
+import { readNineRouterUsageProviders } from './readers/nine-router-usage'
 
 /** Structured-clone requests may carry unknown kinds despite the static type. */
 export function handleForeignSqliteReaderRequest(
@@ -23,6 +24,12 @@ export function handleForeignSqliteReaderRequest(
         return { id, ok: true, value: readOpenCodePromptFailure(request) }
       case 'openCodeGoCredential':
         return { id, ok: true, value: readOpenCodeGoStoredCredential(request.dbPath) }
+      case 'nineRouterUsage':
+        return {
+          id,
+          ok: true,
+          value: readNineRouterUsageProviders(request.dbPath, new Date(request.nowMs))
+        }
     }
     return unknownKind(id, kind)
   } catch (err) {

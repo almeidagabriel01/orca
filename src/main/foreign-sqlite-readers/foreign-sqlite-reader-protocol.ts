@@ -27,11 +27,19 @@ type OpenCodeGoCredentialRequest = {
   dbPath: string
 }
 
+type NineRouterUsageRequest = {
+  id: number
+  kind: 'nineRouterUsage'
+  dbPath: string
+  nowMs: number
+}
+
 export type ForeignSqliteReaderRequest =
   | CursorProfileRequest
   | OpenCodeBinderSessionsRequest
   | OpenCodePromptFailureRequest
   | OpenCodeGoCredentialRequest
+  | NineRouterUsageRequest
 
 export type ForeignSqliteReaderKind = ForeignSqliteReaderRequest['kind']
 

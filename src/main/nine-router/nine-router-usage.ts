@@ -1,12 +1,10 @@
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import {
   NINE_ROUTER_BASE_URL,
-  type NineRouterUsage,
-  type NineRouterUsageProvider
+  type NineRouterUsage
 } from '../../shared/nine-router/nine-router-contract'
+import { readNineRouterUsageProviders } from '../foreign-sqlite-readers/nine-router-usage-spawn'
 
 const DB_FILE = '.9router/db/data.sqlite'
 const UNREACHABLE: NineRouterUsage = { reachable: false, providers: [] }
@@ -23,14 +21,7 @@ async function routerIsUp(): Promise<boolean> {
   }
 }
 
-type DailyProvider = { promptTokens?: number; completionTokens?: number }
-
-/**
- * Today's usage per provider from the 9router database. /api/usage/* needs a dashboard
- * login (the API key is refused), so this reads a temp copy read-only. Only the provider,
- * active flag and rate-limit time are selected: tokens and keys are never read.
- * ponytail: no per-provider quota (9router only exposes it behind its dashboard login).
- */
+/** /api/usage/* needs a dashboard login (the API key is refused), so usage comes from the database. */
 export async function readNineRouterUsage(
   home: string = homedir(),
   now: Date = new Date()
@@ -38,60 +29,7 @@ export async function readNineRouterUsage(
   if (!(await routerIsUp())) {
     return UNREACHABLE
   }
-  const source = join(home, DB_FILE)
-  if (!existsSync(source)) {
-    return { reachable: true, providers: [] }
-  }
-  const dir = mkdtempSync(join(tmpdir(), 'nine-router-'))
-  try {
-    const copy = join(dir, 'data.sqlite')
-    copyFileSync(source, copy)
-    if (existsSync(`${source}-wal`)) {
-      copyFileSync(`${source}-wal`, `${copy}-wal`)
-    }
-    const db = new DatabaseSync(copy, { readOnly: true })
-    try {
-      const rows = db
-        .prepare(
-          `SELECT provider, json_extract(data, '$.rateLimitedUntil') AS until
-           FROM providerConnections WHERE isActive = 1`
-        )
-        .all() as { provider: string; until: string | null }[]
-      const dateKey = now.toISOString().slice(0, 10)
-      const day = db.prepare('SELECT data FROM usageDaily WHERE dateKey = ?').get(dateKey) as
-        | { data: string }
-        | undefined
-      const byProvider = (day ? JSON.parse(day.data).byProvider : {}) as Record<
-        string,
-        DailyProvider
-      >
-      const providers = new Map<string, NineRouterUsageProvider>()
-      for (const { provider, until } of rows) {
-        const used = byProvider?.[provider]
-        const resets = until && new Date(until) > now ? until : null
-        const prev = providers.get(provider)
-        providers.set(provider, {
-          provider,
-          name: provider,
-          used: (used?.promptTokens ?? 0) + (used?.completionTokens ?? 0),
-          limit: null,
-          // A provider is limited only when all its connections are; keep the soonest reset.
-          resetsAt: prev
-            ? resets && prev.resetsAt
-              ? resets < prev.resetsAt
-                ? resets
-                : prev.resetsAt
-              : null
-            : resets
-        })
-      }
-      return { reachable: true, providers: [...providers.values()] }
-    } finally {
-      db.close()
-    }
-  } catch {
-    return { reachable: true, providers: [] }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  // Why: SQLite is synchronous, so the read runs in the foreign-database worker.
+  const providers = await readNineRouterUsageProviders(join(home, DB_FILE), now.getTime())
+  return { reachable: true, providers }
 }

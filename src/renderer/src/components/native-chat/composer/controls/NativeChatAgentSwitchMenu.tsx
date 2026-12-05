@@ -310,7 +310,7 @@ export function NativeChatAgentSwitchMenuView({
                         ) : (
                           <AgentIcon agent={isTuiAgent(row.agent) ? row.agent : null} size={14} />
                         )}
-                        {row.nineRouter ? '9router' : structuredAgentLabel(row.agent)}
+                        {row.nineRouter ? row.label : structuredAgentLabel(row.agent)}
                       </span>
                     </DropdownMenuLabel>
                   ) : null}

@@ -6,6 +6,10 @@ import {
   NINE_ROUTER_BASE_URL,
   NINE_ROUTER_KEY_FILE
 } from '../../shared/nine-router/nine-router-contract'
+import {
+  resolveNineRouterBaseUrl,
+  type NineRouterSettings
+} from '../../shared/nine-router/nine-router-settings'
 
 export const NINE_ROUTER_KEY_MISSING_MESSAGE = `9router API key not found. Create ~/${NINE_ROUTER_KEY_FILE} (chmod 600) on this machine.`
 export const nineRouterUnreachableMessage = (baseUrl: string): string =>
@@ -30,7 +34,7 @@ export async function loadNineRouterKey(home: string = homedir()): Promise<void>
   loadedKey = await readNineRouterKeyFile(home)
 }
 
-export function nineRouterClaudeEnv(baseUrl: string = NINE_ROUTER_BASE_URL): {
+export function nineRouterClaudeEnv(settings?: NineRouterSettings): {
   ANTHROPIC_BASE_URL: string
   ANTHROPIC_AUTH_TOKEN: string
 } {
@@ -38,7 +42,7 @@ export function nineRouterClaudeEnv(baseUrl: string = NINE_ROUTER_BASE_URL): {
     throw new Error(NINE_ROUTER_KEY_MISSING_MESSAGE)
   }
   return {
-    ANTHROPIC_BASE_URL: baseUrl,
+    ANTHROPIC_BASE_URL: resolveNineRouterBaseUrl(settings?.nineRouterBaseUrl),
     ANTHROPIC_AUTH_TOKEN: loadedKey
   }
 }
@@ -47,14 +51,15 @@ export function nineRouterClaudeEnv(baseUrl: string = NINE_ROUTER_BASE_URL): {
 export async function assertNineRouterReachable(
   fetchImpl: (url: string, init: { signal: AbortSignal }) => Promise<unknown> = fetch,
   timeoutMs = 3000,
-  baseUrl: string = NINE_ROUTER_BASE_URL
+  settings?: NineRouterSettings
 ): Promise<void> {
+  const url = resolveNineRouterBaseUrl(settings?.nineRouterBaseUrl)
   try {
-    await fetchImpl(baseUrl, {
+    await fetchImpl(url, {
       signal: AbortSignal.timeout(timeoutMs)
     })
   } catch {
-    throw new Error(nineRouterUnreachableMessage(baseUrl))
+    throw new Error(nineRouterUnreachableMessage(url))
   }
 }
 
@@ -62,22 +67,22 @@ export async function assertNineRouterReachable(
 export function envPatch(
   accountChoice: string | undefined,
   target?: { runtime?: string },
-  baseUrl?: string
+  settings?: NineRouterSettings
 ): Partial<ReturnType<typeof nineRouterClaudeEnv>> {
   return accountChoice === NINE_ROUTER_ACCOUNT_CHOICE && target?.runtime !== 'wsl'
-    ? nineRouterClaudeEnv(baseUrl)
+    ? nineRouterClaudeEnv(settings)
     : {}
 }
 
 /** Before a launch: fail clearly when the key is missing or the router is down. */
 export async function prepareNineRouterLaunch(
   accountChoice: string | undefined,
-  baseUrl?: string
+  settings?: NineRouterSettings
 ): Promise<void> {
   if (accountChoice === NINE_ROUTER_ACCOUNT_CHOICE) {
     await loadNineRouterKey()
-    nineRouterClaudeEnv(baseUrl)
-    await assertNineRouterReachable(fetch, 3000, baseUrl)
+    nineRouterClaudeEnv(settings)
+    await assertNineRouterReachable(fetch, 3000, settings)
   }
 }
 
@@ -121,17 +126,17 @@ export function nineRouterCodexCommand(
 export async function prepareNineRouterCodexLaunch(
   command: string,
   env: Record<string, string> | undefined,
-  options: { baseUrl?: string; defaultModel: string; platform?: NodeJS.Platform }
+  options: { settings?: NineRouterSettings; defaultModel: string; platform?: NodeJS.Platform }
 ): Promise<{ command: string; env: Record<string, string> }> {
   if ((options.platform ?? process.platform) === 'win32') {
     throw new Error('9router Codex launches are not supported on Windows yet.')
   }
-  const baseUrl = options.baseUrl ?? NINE_ROUTER_BASE_URL
+  const baseUrl = resolveNineRouterBaseUrl(options.settings?.nineRouterBaseUrl)
   await loadNineRouterKey()
   if (!loadedKey) {
     throw new Error(NINE_ROUTER_KEY_MISSING_MESSAGE)
   }
-  await assertNineRouterReachable(fetch, 3000, baseUrl)
+  await assertNineRouterReachable(fetch, 3000, options.settings)
   return {
     command: nineRouterCodexCommand(command, baseUrl, options.defaultModel),
     env: { ...env, [NINE_ROUTER_CODEX_KEY_ENV]: loadedKey }

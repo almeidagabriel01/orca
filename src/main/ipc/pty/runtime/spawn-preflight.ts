@@ -4,7 +4,6 @@ import {
   NINE_ROUTER_CODEX_AGENT,
   NINE_ROUTER_DEFAULT_CODEX_MODEL
 } from '../../../../shared/nine-router/nine-router-contract'
-import { resolveNineRouterBaseUrl } from '../../../../shared/nine-router/nine-router-settings'
 import { prepareNineRouterCodexLaunch } from '../../../nine-router/nine-router-launch'
 import { withClaudeProfileProjectTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'
@@ -148,7 +147,7 @@ export async function prepareRuntimePtySpawn(
   }
   if (args.launchAgent === NINE_ROUTER_CODEX_AGENT && args.command) {
     const nine = await prepareNineRouterCodexLaunch(args.command, args.env, {
-      baseUrl: resolveNineRouterBaseUrl(ctx.deps.getSettings?.()?.nineRouterBaseUrl),
+      settings: ctx.deps.getSettings?.(),
       defaultModel: NINE_ROUTER_DEFAULT_CODEX_MODEL
     })
     args.command = nine.command

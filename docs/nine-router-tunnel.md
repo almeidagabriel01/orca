@@ -41,8 +41,8 @@ answer (probed every 15 s). Start the tunnel and it clears by itself.
 ## Agents and settings
 
 "9router" (Claude Code) and "9router Codex" (Codex CLI) are their own agents in Settings > Agents and in the
-
-- menu (as rows under Claude and Codex). Each starts the real CLI with the router's endpoint and the key
-  read from `~/.9router/api-key` on the machine that runs the terminal; the key is never in the command line.
-  Codex runs only as a terminal. The address is configurable in Settings > Agents > 9router (empty =
-  `http://127.0.0.1:20128`); the Codex model is `cx/gpt-5.6-sol` unless the agent's Arguments name one (`-m ...`).
+"+" menu (as rows under Claude and Codex). Each starts the real CLI with the router's endpoint and the key
+read from `~/.9router/api-key` on the machine that runs the terminal; the key is never in the command line.
+Codex runs only as a terminal. The address is the `nineRouterBaseUrl` setting (Settings > Appearance > Status
+bar; empty = `http://127.0.0.1:20128`); the Codex model is `cx/gpt-5.6-sol` unless the agent's Arguments name
+one (`-m ...`).

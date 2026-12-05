@@ -60,3 +60,12 @@ describe('newTabAccountRows', () => {
     expect(accountOwnerForDetectionTarget({ kind: 'ssh', connectionId: 'c' })).toBeNull()
   })
 })
+
+describe('isNineRouterAccount', () => {
+  it('marks only the 9router choice, which renders as its own agent row', async () => {
+    const { isNineRouterAccount } = await import('./new-tab-account-rows')
+    expect(isNineRouterAccount({ id: '9router' })).toBe(true)
+    expect(isNineRouterAccount({ id: 'system' })).toBe(false)
+    expect(isNineRouterAccount(undefined)).toBe(false)
+  })
+})

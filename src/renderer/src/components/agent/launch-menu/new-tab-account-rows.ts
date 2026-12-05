@@ -1,6 +1,7 @@
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../shared/nine-router/nine-router-contract'
 import type { AccountNames } from '../../../../../shared/agent-accounts/account-names'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { claudeChoiceRows } from '../../native-chat/composer/controls/host-claude-chat-accounts'
@@ -18,6 +19,10 @@ export type PickerAccount = {
   agySelect?: string
   agyState?: AntigravityAccountState | null
 }
+
+/** 9router is its own agent in every menu; it travels as a Claude chat on this account id, nothing more. */
+export const isNineRouterAccount = (account: Pick<PickerAccount, 'id'> | undefined): boolean =>
+  account?.id === NINE_ROUTER_ACCOUNT_CHOICE
 
 /** The host whose accounts the workspace uses; SSH workspaces have none this menu can read. */
 export function accountOwnerForDetectionTarget(

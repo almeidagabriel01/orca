@@ -16,7 +16,7 @@ import { collapseUnreadyAgentPickerEntries } from '../../../../shared/agent-laun
 import { choiceMatches, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useTranslate } from '@/i18n/use-translate'
 import { retireAgentPickerDrafts, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
-import type { PickerAccount } from './launch-menu/new-tab-account-rows'
+import { isNineRouterAccount, type PickerAccount } from './launch-menu/new-tab-account-rows'
 import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
 import {
   useAgentPickerInventoryEntries,
@@ -299,7 +299,11 @@ export function AgentLaunchPickerMenu({
                   draftId={`account:${account.id}`}
                   entry={entry}
                   mode={mode}
-                  label={`${entry.label} · ${account.label}`}
+                  label={
+                    isNineRouterAccount(account)
+                      ? account.label
+                      : `${entry.label} · ${account.label}`
+                  }
                   source={source}
                   account={account}
                   openSetup={openSetup}

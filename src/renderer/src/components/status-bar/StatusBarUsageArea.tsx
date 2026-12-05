@@ -334,7 +334,7 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
-        <NineRouterUsageChip ownerUsage={ownerUsage} />
+        <NineRouterUsageChip sessions={sessions} />
       </div>
       {hasVisibleUsageMeters ? (
         // Why: every chip in every form, never shown and never changed by the layout choice.

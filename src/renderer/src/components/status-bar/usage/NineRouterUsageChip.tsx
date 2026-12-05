@@ -5,7 +5,7 @@ import {
 } from '../../../../../shared/nine-router/nine-router-contract'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import type { OwnerUsageRateLimits } from './use-owner-usage-rate-limits'
+import type { UsageAgentSession } from './usage-account-sessions'
 
 const POLL_MS = 60_000
 
@@ -58,16 +58,15 @@ export function NineRouterUsageView({
   )
 }
 
-/** Shown only while the 9router choice is active; outside that mode nothing is read. */
+/** Shown only while an agent session runs on the 9router choice; outside that mode nothing is read. */
 export function NineRouterUsageChip({
-  ownerUsage
+  sessions
 }: {
-  ownerUsage: Pick<OwnerUsageRateLimits, 'accounts'>
+  sessions: readonly Pick<UsageAgentSession, 'account'>[]
 }): React.JSX.Element | null {
-  const { claude, codex } = ownerUsage.accounts ?? {}
-  const active =
-    claude?.activeAccountId === NINE_ROUTER_ACCOUNT_CHOICE ||
-    codex?.activeAccountId === NINE_ROUTER_ACCOUNT_CHOICE
+  const active = sessions.some(
+    ({ account }) => account.kind === 'account' && account.key === NINE_ROUTER_ACCOUNT_CHOICE
+  )
   const [usage, setUsage] = useState<NineRouterUsage | null>(null)
   useEffect(() => {
     if (!active) {

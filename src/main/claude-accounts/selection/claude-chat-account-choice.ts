@@ -2,6 +2,7 @@ import {
   AGENT_CHAT_SYSTEM_ACCOUNT,
   agentSupportsChatAccountChoice
 } from '../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../shared/nine-router/nine-router-contract'
 import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../shared/agent-accounts/host-system-default-usage'
 import { projectAgentAccountChoice } from '../../../shared/agent-launch/choices/project-agent-launch-defaults'
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
@@ -20,7 +21,7 @@ export function claudeChatAccountChoiceProblem(
     | undefined,
   choice: string
 ): string | null {
-  if (choice === AGENT_CHAT_SYSTEM_ACCOUNT) {
+  if (choice === AGENT_CHAT_SYSTEM_ACCOUNT || choice === NINE_ROUTER_ACCOUNT_CHOICE) {
     return null
   }
   const saved = router?.savedAccount(choice)

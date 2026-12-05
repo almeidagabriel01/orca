@@ -18,6 +18,9 @@ export type ClaudeEnvPatch = {
   [CLAUDE_USER_CONFIG_DIR_ENV]?: string
   CLAUDE_CONFIG_DIR?: string
   ANTHROPIC_CUSTOM_HEADERS?: string
+  /** Set only by the 9router choice. */
+  ANTHROPIC_BASE_URL?: string
+  ANTHROPIC_AUTH_TOKEN?: string
 }
 
 export function applyClaudeEnvPatch(
@@ -63,6 +66,12 @@ export function applyClaudeEnvPatch(
   }
   if (patch.CLAUDE_CONFIG_DIR) {
     baseEnv.CLAUDE_CONFIG_DIR = patch.CLAUDE_CONFIG_DIR
+  }
+  if (patch.ANTHROPIC_BASE_URL && patch.ANTHROPIC_AUTH_TOKEN) {
+    baseEnv.ANTHROPIC_BASE_URL = patch.ANTHROPIC_BASE_URL
+    baseEnv.ANTHROPIC_AUTH_TOKEN = patch.ANTHROPIC_AUTH_TOKEN
+    // A stray API key would be sent alongside the router token.
+    delete baseEnv.ANTHROPIC_API_KEY
   }
   if (patch.ANTHROPIC_CUSTOM_HEADERS !== undefined) {
     baseEnv.ANTHROPIC_CUSTOM_HEADERS = patch.ANTHROPIC_CUSTOM_HEADERS

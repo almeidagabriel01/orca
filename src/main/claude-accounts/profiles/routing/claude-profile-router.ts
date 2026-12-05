@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the router keeps launch env, pointer and setup routing together; the 9router branch is delegated to nine-router-launch. */
 import { claudeAccountUsagePreparation } from './claude-account-usage-preparation'
 import { claudeProfileSelectionHomes } from './claude-profile-selection-homes'
 import { prepareClaudeProfileForLaunch } from './claude-profile-launch-preparation'
@@ -15,6 +16,7 @@ import {
 import { claudeProfileMissing } from './claude-profile-launch-errors'
 import { claudeSystemDefaultRunsAnotherAccount } from './claude-system-default-mismatch'
 import { choicePointerPath, publishChoicePointer } from './claude-profile-pointer-file'
+import * as nineRouter from '../../../nine-router/nine-router-launch'
 import { claudeChatAccountId } from './claude-chat-account-route'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
@@ -190,6 +192,7 @@ export class ClaudeProfileRouter {
 
   /** Initial setup must succeed; later refreshes may time out without blocking launch. */
   async prepareLaunch(accountChoice?: string): Promise<ClaudeRuntimeAuthPreparation> {
+    await nineRouter.prepareNineRouterLaunch(accountChoice)
     const selected = this.chosenProfile(accountChoice)
     // Only fallback routing needs the shell env; account setup waits for it separately.
     if (!selected || !this.accountLogin(selected.accountId)) {
@@ -282,7 +285,8 @@ export class ClaudeProfileRouter {
     return {
       [CLAUDE_PROFILE_POINTER_ENV]: choicePointerPath(this.pointerPath, accountChoice),
       // Preserve the user's inherited CLAUDE_CONFIG_DIR for System default.
-      ...(home ? { CLAUDE_CONFIG_DIR: home, [CLAUDE_INJECTED_CONFIG_DIR_ENV]: home } : {})
+      ...(home ? { CLAUDE_CONFIG_DIR: home, [CLAUDE_INJECTED_CONFIG_DIR_ENV]: home } : {}),
+      ...nineRouter.envPatch(accountChoice)
     }
   }
 
@@ -296,7 +300,9 @@ export class ClaudeProfileRouter {
     const userConfigDir = readUserClaudeConfigDirAsSet(this.env)
     const base: ClaudeEnvPatch = {
       [CLAUDE_PROFILE_POINTER_ENV]: choicePointerPath(this.pointerPath, accountChoice),
-      ...(userConfigDir ? { [CLAUDE_USER_CONFIG_DIR_ENV]: userConfigDir } : {})
+      ...(userConfigDir ? { [CLAUDE_USER_CONFIG_DIR_ENV]: userConfigDir } : {}),
+      // A missing 9router key throws here, not a silent run on another account.
+      ...nineRouter.envPatch(accountChoice, target)
     }
     // Defer routing until the shell env resolves; the shell function will read the updated pointer.
     if (!this.envResolved) {

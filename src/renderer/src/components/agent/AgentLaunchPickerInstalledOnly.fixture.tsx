@@ -122,3 +122,17 @@ export const newTabAccountRows = defineFixture({
     />
   )
 })
+
+/** 9router is its own row under Claude (chat or terminal) and under Codex (terminal). */
+export const newTabNineRouterRows = defineFixture({
+  width: 360,
+  render: () => (
+    <CollapsedNewTabMenu
+      accounts={[
+        { agent: 'claude', id: '9router', label: '9router', owner: OWNER },
+        { agent: 'codex', id: '9router', label: '9router Codex', owner: OWNER }
+      ]}
+      entries={[entry('claude', 'Claude'), entry('codex', 'Codex')]}
+    />
+  )
+})

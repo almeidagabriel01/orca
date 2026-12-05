@@ -306,6 +306,8 @@ export function AgentLaunchPickerMenu({
                   }
                   source={source}
                   account={account}
+                  // 9router picks the model itself: its rows open straight away, with no setup panel.
+                  setupDisabled={setupDisabled || isNineRouterAccount(account)}
                   openSetup={openSetup}
                   onSetupOpenChange={setActiveSetup}
                   disabled={disabled}

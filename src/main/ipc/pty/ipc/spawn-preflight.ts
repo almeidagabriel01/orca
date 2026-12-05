@@ -1,3 +1,10 @@
+import {
+  NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_CLAUDE_AGENT,
+  NINE_ROUTER_CODEX_AGENT,
+  NINE_ROUTER_DEFAULT_CODEX_MODEL
+} from '../../../../shared/nine-router/nine-router-contract'
+import { prepareNineRouterCodexLaunch } from '../../../nine-router/nine-router-launch'
 import { withClaudeProfileProjectTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import { mintPtySessionId } from '../../../daemon/sessions/pty-session-id'
@@ -118,7 +125,11 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
   ctx.codexSelectionTarget = target.codexSelectionTarget
   ctx.spawnTiming.mark('preflight')
   // The project's default Claude account, as new chats in it get; restored panes resume on it too.
-  const claudeAccount = projectClaudeAccountChoiceForWorktree(ctx.deps.store, args.worktreeId)
+  // The 9router agent is Claude on the router's choice, whatever account the project defaults to.
+  const claudeAccount =
+    args.launchAgent === NINE_ROUTER_CLAUDE_AGENT
+      ? NINE_ROUTER_ACCOUNT_CHOICE
+      : projectClaudeAccountChoiceForWorktree(ctx.deps.store, args.worktreeId)
   args.env = await withClaudeProfileProjectTerminalEnv(
     args.env,
     ctx.codexSelectionTarget,
@@ -128,5 +139,13 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
       ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeAccount)
       : null
+  if (args.launchAgent === NINE_ROUTER_CODEX_AGENT && args.command) {
+    const nine = await prepareNineRouterCodexLaunch(args.command, args.env, {
+      settings: ctx.deps.getSettings?.(),
+      defaultModel: NINE_ROUTER_DEFAULT_CODEX_MODEL
+    })
+    args.command = nine.command
+    args.env = nine.env
+  }
   ctx.spawnTiming.mark('auth')
 }

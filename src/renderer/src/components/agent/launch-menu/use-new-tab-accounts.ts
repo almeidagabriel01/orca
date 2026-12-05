@@ -6,6 +6,7 @@ import { useHostProviderAccounts } from '../../native-chat/composer/controls/hos
 import { useHostAgentAccountLabels } from '../../native-chat/composer/controls/host-agent-account-labels'
 import {
   NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_CODEX_LABEL,
   NINE_ROUTER_LABEL
 } from '../../../../../shared/nine-router/nine-router-contract'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -45,6 +46,13 @@ export function useNewTabAccounts(worktreeId: string | null): PickerAccount[] {
               agent: 'claude' as const,
               id: NINE_ROUTER_ACCOUNT_CHOICE,
               label: NINE_ROUTER_LABEL,
+              owner
+            },
+            // The same router for Codex: always a terminal, since Codex chats have no router route.
+            {
+              agent: 'codex' as const,
+              id: NINE_ROUTER_ACCOUNT_CHOICE,
+              label: NINE_ROUTER_CODEX_LABEL,
               owner
             }
           ]

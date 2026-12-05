@@ -1,3 +1,10 @@
+import {
+  NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_CLAUDE_AGENT,
+  NINE_ROUTER_CODEX_AGENT,
+  NINE_ROUTER_DEFAULT_CODEX_MODEL
+} from '../../../../shared/nine-router/nine-router-contract'
+import { prepareNineRouterCodexLaunch } from '../../../nine-router/nine-router-launch'
 import { withClaudeProfileProjectTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
@@ -102,7 +109,11 @@ export async function prepareRuntimePtySpawn(
   ctx.wslHoldReadAnchor = target.wslHoldReadAnchor
   ctx.codexSelectionTarget = target.codexSelectionTarget
   // The project's default Claude account, as new chats in it get; restored panes resume on it too.
-  const claudeAccount = projectClaudeAccountChoiceForWorktree(ctx.deps.store, args.worktreeId)
+  // The 9router agent is Claude on the router's choice, whatever account the project defaults to.
+  const claudeAccount =
+    args.launchAgent === NINE_ROUTER_CLAUDE_AGENT
+      ? NINE_ROUTER_ACCOUNT_CHOICE
+      : projectClaudeAccountChoiceForWorktree(ctx.deps.store, args.worktreeId)
   args.env = await withClaudeProfileProjectTerminalEnv(
     args.env,
     ctx.codexSelectionTarget,
@@ -133,6 +144,14 @@ export async function prepareRuntimePtySpawn(
       ...(args.expectedSourceBinding ? { expectedSourceBinding: args.expectedSourceBinding } : {}),
       ...(args.placement ? { placement: args.placement } : {})
     }
+  }
+  if (args.launchAgent === NINE_ROUTER_CODEX_AGENT && args.command) {
+    const nine = await prepareNineRouterCodexLaunch(args.command, args.env, {
+      settings: ctx.deps.getSettings?.(),
+      defaultModel: NINE_ROUTER_DEFAULT_CODEX_MODEL
+    })
+    args.command = nine.command
+    args.env = nine.env
   }
   ctx.env = ctx.claudeAuth ? { ...args.env, ...ctx.claudeAuth.envPatch } : args.env
   ctx.requestedAgentTeamsPath = ctx.env?.ORCA_AGENT_TEAMS_TEAM_ID

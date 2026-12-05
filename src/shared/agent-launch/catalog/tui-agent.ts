@@ -4,6 +4,8 @@ export type TuiAgent =
   | 'codebuddy'
   | 'openclaude'
   | 'codex'
+  | 'nine-router' // Claude Code against the host's 9router
+  | 'nine-router-codex' // Codex CLI against the host's 9router
   | 'autohand'
   | 'opencode'
   | 'opencode2' // OpenCode 2 beta

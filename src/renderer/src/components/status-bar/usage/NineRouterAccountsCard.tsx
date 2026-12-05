@@ -104,7 +104,9 @@ export function NineRouterAccountsCard({
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-baseline gap-x-3 gap-y-1">
         <span />
-        <span className="text-[10px] text-muted-foreground">5h</span>
+        <span className="text-[10px] text-muted-foreground">
+          {t('auto.components.status.bar.NineRouterAccountsCard.fiveHour', '5h')}
+        </span>
         <span className="text-[10px] text-muted-foreground">
           {t('auto.components.status.bar.NineRouterAccountsCard.weekly', 'weekly')}
         </span>

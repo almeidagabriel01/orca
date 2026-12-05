@@ -62,7 +62,7 @@ export function NineRouterUsageSetting({
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commitUrl}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            className="w-56 text-xs"
+            className="w-56"
           />
         }
       />

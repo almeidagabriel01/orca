@@ -5449,7 +5449,8 @@
             "ceiling": "teto {{percent}}%",
             "weekly": "semanal",
             "agents": "agentes",
-            "ceilingShort": "≤{{percent}}%"
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5h"
           }
         }
       },

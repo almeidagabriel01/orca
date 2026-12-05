@@ -108,7 +108,7 @@ export function NineRouterAccountsChip({
           )}
         </span>
       </HoverCardTrigger>
-      <HoverCardContent side="top" align="start" sideOffset={8} className="w-[420px] p-2.5">
+      <HoverCardContent side="top" align="start" sideOffset={8} variant="workspace-details">
         <NineRouterAccountsCard
           accounts={usage.accounts}
           maxUtilization={usage.maxUtilization}

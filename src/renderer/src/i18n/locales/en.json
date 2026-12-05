@@ -7032,7 +7032,8 @@
             "ceiling": "ceiling {{percent}}%",
             "weekly": "weekly",
             "agents": "agents",
-            "ceilingShort": "≤{{percent}}%"
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5h"
           }
         }
       },

@@ -63,6 +63,7 @@ export function StatusBarUsageArea({
     hasVisibleUsageMeters,
     isEmptyUsageState,
     isRefreshing,
+    nineRouter,
     ownerUsage,
     localRosters,
     remoteOwner,
@@ -241,6 +242,7 @@ export function StatusBarUsageArea({
                       windows={statusBarUsageWindows}
                       sessions={chipSessions(chip)}
                       readOn={chip.readOn}
+                      note={chip.note}
                       barMode={statusBarUsageMode}
                       hostLabel={remoteOwner?.label}
                     />
@@ -334,7 +336,7 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
-        <NineRouterUsageChip sessions={sessions} />
+        <NineRouterUsageChip sessions={sessions} reading={nineRouter} />
       </div>
       {hasVisibleUsageMeters ? (
         // Why: every chip in every form, never shown and never changed by the layout choice.

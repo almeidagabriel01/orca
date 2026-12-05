@@ -7021,8 +7021,8 @@
             "unreachable": "unreachable",
             "idle": "no usage today",
             "offlineTitle": "9router is unreachable",
-            "accounts": "{{total}} accounts",
-            "ceiling": "ceiling {{percent}}%"
+            "ceiling": "ceiling {{percent}}%",
+            "agentsActive": "{{total}} active agents"
           },
           "NineRouterAccountsCard": {
             "ok": "ok",

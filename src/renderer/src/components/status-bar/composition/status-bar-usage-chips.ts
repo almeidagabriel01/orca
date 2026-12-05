@@ -48,6 +48,8 @@ export type UsageRowChip = {
   accountIdentity?: string
   /** Set when the shown reading is another host's: where and when it was read. */
   readOn?: { host: string; at: number }
+  /** An extra tooltip line (9router: status, agents and ceiling). */
+  note?: string
 }
 
 /** What an account can be called by, most specific first. */

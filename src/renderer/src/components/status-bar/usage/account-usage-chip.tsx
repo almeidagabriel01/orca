@@ -61,6 +61,7 @@ export function AccountUsageChip({
   selected,
   display,
   readOn,
+  note,
   children
 }: {
   p: ProviderRateLimits
@@ -68,6 +69,7 @@ export function AccountUsageChip({
   selected: boolean
   display: UsagePercentageDisplay
   readOn?: UsageReadOn
+  note?: string
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
@@ -101,7 +103,7 @@ export function AccountUsageChip({
     <span
       data-usage-account-chip=""
       data-usage-read-on={readOn ? '' : undefined}
-      title={[heading, ...lines, readOnLine].filter(Boolean).join('\n')}
+      title={[heading, ...lines, note, readOnLine].filter(Boolean).join('\n')}
       onPointerEnter={() => setNow(Date.now())}
       className="inline-flex h-5 items-center rounded border border-border px-1.5"
     >

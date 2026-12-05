@@ -72,6 +72,17 @@ it('matches a provider chip with no visible label through its match label', () =
   expect(out[0]?.accountLabel).toBeUndefined()
 })
 
+it('uses a saved account alias when the chip and 9router labels differ', () => {
+  const out = applyNineRouterReadings(
+    [chip({ accountKey: 'personal', accountLabel: 'Personal Claude' })],
+    reading([account({ id: 'router-gaps', label: 'GapsGames' })]),
+    true,
+    describe,
+    { 'claude:personal': 'router-gaps' }
+  )
+  expect(out[0]?.p.weekly?.usedPercent).toBe(94)
+})
+
 it('falls back to native when off, unreachable, unmatched or windowless', () => {
   const chips = [chip()]
   expect(applyNineRouterReadings(chips, reading([account()]), false, describe)[0]).toBe(chips[0])

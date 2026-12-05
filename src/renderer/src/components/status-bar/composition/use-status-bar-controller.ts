@@ -210,7 +210,8 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     rememberAccountReadings(ownerChips.usageChips, remoteOwner?.label, t),
     nineRouter,
     settings?.nineRouterUsageForAccounts !== false,
-    (account, ceiling) => describeNineRouterAccount(account, ceiling, t)
+    (account, ceiling) => describeNineRouterAccount(account, ceiling, t),
+    settings?.nineRouterAccountAliases
   )
 
   // Why: the shown accounts are the owning host's; without a scope Settings opens on the default host.

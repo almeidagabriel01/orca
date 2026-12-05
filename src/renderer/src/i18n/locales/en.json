@@ -23936,6 +23936,11 @@
         "from": "From {{from}}",
         "showAll": "Show all providers",
         "agyEveryChat": "Switches all Antigravity chats"
+      },
+      "nineRouter": {
+        "label": "Model and account via 9router",
+        "unreachable": "9router unreachable on 127.0.0.1:20128",
+        "unreachableHint": "Open the tunnel to the VPS (port 20128); see docs/nine-router-tunnel.md."
       }
     },
     "tab": {

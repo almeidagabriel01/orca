@@ -17,6 +17,8 @@ import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../../../shared/agent-ac
 import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import type { AgentSessionAgentSwitchTarget } from '../../../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
 import { getSystemDefaultDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
+import { nineRouterSwitchRow } from './native-chat-agent-switch-nine-router'
 import { claudeChoiceRows, codexHostAccountLabel } from './host-claude-chat-accounts'
 import { offeredSwitchAgents, type SwitchFilter } from './native-chat-agent-switch-offered'
 import {
@@ -108,7 +110,9 @@ export function switchRowUsage(
       .filter((reset): reset is number => reset !== null)
     const until = resets.length === spent.length ? Math.max(...resets) : null
     return until === null
-      ? { text: t('components.native-chat.agentSwitch.limitReached', 'Limit reached') }
+      ? {
+          text: t('components.native-chat.agentSwitch.limitReached', 'Limit reached')
+        }
       : {
           text: t('components.native-chat.agentSwitch.limitedUntil', 'Limited until {{time}}', {
             time: formatUsageLimitResetClock(until, now, locale).replace(/\s/g, '\u00a0')
@@ -187,12 +191,16 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
   const shown = offeredSwitchAgents(input, Boolean(concrete))
   const offersClaude = input.agents.includes('claude') && !shown.claudeHidden
   const hostUsageId = claude?.activeAccountId ?? HOST_SYSTEM_DEFAULT_USAGE_IDS.claude
+  const nineRouterValue = accountRowValue(NINE_ROUTER_ACCOUNT_CHOICE)
+  const onNineRouter = agent === 'claude' && choice === NINE_ROUTER_ACCOUNT_CHOICE
   const value =
     agent !== 'claude'
       ? agentRowValue(agent)
-      : resolved && concrete
-        ? accountRowValue(resolved.value)
-        : agentRowValue('claude')
+      : onNineRouter
+        ? nineRouterValue
+        : resolved && concrete
+          ? accountRowValue(resolved.value)
+          : agentRowValue('claude')
   const inUse = t('components.native-chat.agentSwitch.inUse', 'In use')
   const blocked = (rowValue: string, rowUsage: SwitchRowUsage | undefined): boolean =>
     rowUsage?.spentUntil !== undefined && rowValue !== value
@@ -234,6 +242,7 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
             target: { agent: 'claude', accountChoice: row.value }
           }
         })
+  const nineRouterRow = offersClaude ? [nineRouterSwitchRow(onNineRouter, inUse, claudeName)] : []
 
   const codexAccount = codexHostAccountLabel(input.accounts)
   const context = { agent, choice, usage, usageOf, ownLogin, t }
@@ -273,16 +282,18 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
     return [row]
   })
 
-  const rows = [...claudeRows, ...agentRows]
+  const rows = [...claudeRows, ...nineRouterRow, ...agentRows]
   const sectionRow = section?.rows.find((row) => row.value === section.value)
-  const currentLabel = sectionRow
-    ? named(structuredAgentLabel(agent), sectionRow.label)
-    : agent !== 'claude'
-      ? named(
-          structuredAgentLabel(agent),
-          (agent === 'codex' ? codexAccount : input.accountLabels?.[agent]) || hostAccount
-        )
-      : (rows.find((row) => row.agent === 'claude' && row.value === value && concrete)?.label ??
-        claudeName)
+  const currentLabel = onNineRouter
+    ? named(claudeName, '9router')
+    : sectionRow
+      ? named(structuredAgentLabel(agent), sectionRow.label)
+      : agent !== 'claude'
+        ? named(
+            structuredAgentLabel(agent),
+            (agent === 'codex' ? codexAccount : input.accountLabels?.[agent]) || hostAccount
+          )
+        : (rows.find((row) => row.agent === 'claude' && row.value === value && concrete)?.label ??
+          claudeName)
   return { rows, hiddenCount: shown.hiddenCount, value: chatValue, currentLabel }
 }

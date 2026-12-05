@@ -1,0 +1,39 @@
+# 9router tunnel (Mac)
+
+9router runs on the VPS (`127.0.0.1:20128`, user service `9router`). Chats using the "9router" provider
+need that port on the Mac's own `127.0.0.1:20128`. The key is never in this repo or in the tunnel: Orca reads
+it from `~/.9router/api-key` (chmod 600) on the host only.
+
+## Run it
+
+```sh
+export NINE_ROUTER_SSH_HOST=<vps-ssh-alias>        # ssh alias or user@host
+export NINE_ROUTER_SSH_KEY=~/.ssh/id_ed25519_9router   # dedicated key (default)
+config/scripts/fork/nine-router-tunnel.sh
+```
+
+Restrict the dedicated key on the VPS to the forward, e.g. in `authorized_keys`:
+`restrict,port-forwarding,permitopen="127.0.0.1:20128" ssh-ed25519 AAAA...`.
+
+## Optional: launchd (keeps it up)
+
+Save as `~/Library/LaunchAgents/com.orca.nine-router-tunnel.plist`, set the two paths and host, then
+`launchctl load -w` it:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.orca.nine-router-tunnel</string>
+  <key>ProgramArguments</key><array><string>/path/to/orca-ref/config/scripts/fork/nine-router-tunnel.sh</string></array>
+  <key>EnvironmentVariables</key><dict>
+    <key>NINE_ROUTER_SSH_HOST</key><string>vps-alias</string>
+  </dict>
+  <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
+</dict></plist>
+```
+
+## UI warning
+
+With 9router selected, the composer shows "9router unreachable on 127.0.0.1:20128" when the port does not
+answer (probed every 15 s). Start the tunnel and it clears by itself.

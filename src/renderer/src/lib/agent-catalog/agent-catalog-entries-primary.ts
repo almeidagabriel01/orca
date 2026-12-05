@@ -4,7 +4,10 @@ import {
   getTuiAgentLaunchCommand,
   TUI_AGENT_CONFIG
 } from '../../../../shared/agent-launch/catalog/tui-agent-config'
-import { NINE_ROUTER_LABEL } from '../../../../shared/nine-router/nine-router-contract'
+import {
+  NINE_ROUTER_CODEX_LABEL,
+  NINE_ROUTER_LABEL
+} from '../../../../shared/nine-router/nine-router-contract'
 import { translate } from '@/i18n/i18n'
 import type { AgentCatalogEntry } from './agent-catalog'
 
@@ -45,7 +48,7 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
     },
     {
       id: 'nine-router-codex',
-      label: `${NINE_ROUTER_LABEL} Codex`,
+      label: NINE_ROUTER_CODEX_LABEL,
       cmd: 'codex',
       homepageUrl: 'https://github.com/decolua/9router'
     },

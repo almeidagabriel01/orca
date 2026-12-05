@@ -3,6 +3,7 @@
 export const NINE_ROUTER_ACCOUNT_CHOICE = '9router'
 /** Brand name; never translated. */
 export const NINE_ROUTER_LABEL = '9router'
+export const NINE_ROUTER_CODEX_LABEL = '9router Codex'
 export const NINE_ROUTER_BASE_URL = 'http://127.0.0.1:20128'
 /** The agent ids that run Claude Code / Codex against the router; Orca's spawn adds endpoint and key. */
 export const NINE_ROUTER_CLAUDE_AGENT = 'nine-router'

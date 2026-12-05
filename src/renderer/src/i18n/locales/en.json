@@ -7015,6 +7015,12 @@
             "granted": "Granted {{amount}}",
             "splitShort": "({{toppedUp}} topped up · {{granted}} granted)",
             "insufficientShort": "Insufficient balance"
+          },
+          "NineRouterUsageChip": {
+            "limited": "limited",
+            "unreachable": "unreachable",
+            "idle": "no usage today",
+            "offlineTitle": "9router is unreachable"
           }
         }
       },

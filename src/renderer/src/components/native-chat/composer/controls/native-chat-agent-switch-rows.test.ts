@@ -311,7 +311,7 @@ describe('agentSwitchMenuModel 9router', () => {
   const input = {
     agent: 'claude',
     agents: ['claude', 'codex'],
-    choice: undefined as string | undefined,
+    choice: undefined,
     accounts: null,
     display: 'used' as const,
     now: 0,

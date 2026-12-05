@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import {
   NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_LABEL,
   type NineRouterUsage
 } from '../../../../../shared/nine-router/nine-router-contract'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type { UsageAgentSession } from './usage-account-sessions'
 
 const POLL_MS = 60_000
@@ -52,7 +54,7 @@ export function NineRouterUsageView({
         offline ? 'text-destructive' : 'text-muted-foreground'
       )}
     >
-      <span className="font-medium text-foreground">9router</span>
+      <span className="font-medium text-foreground">{NINE_ROUTER_LABEL}</span>
       <span>{label}</span>
     </span>
   )
@@ -80,11 +82,11 @@ export function NineRouterUsageChip({
         .then((next) => live && setUsage(next))
         .catch(() => live && setUsage({ reachable: false, providers: [] }))
     }
-    read()
-    const id = setInterval(read, POLL_MS)
+    // Reads now and every minute, paused while the window is hidden.
+    const stop = installWindowVisibilityInterval({ run: read, intervalMs: POLL_MS })
     return () => {
       live = false
-      clearInterval(id)
+      stop()
     }
   }, [active])
   return active ? <NineRouterUsageView usage={usage} /> : null

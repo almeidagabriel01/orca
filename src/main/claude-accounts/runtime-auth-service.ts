@@ -5,6 +5,7 @@ import { resolveLocalAccountRuntimeTarget } from '../../shared/agent-accounts/lo
 import type { Store } from '../persistence/loading-store/store'
 import { isWslDistroRunning } from '../wsl/discovery/wsl-background-distro-gate'
 import { getDefaultWslDistro, getWslHome } from '../wsl/discovery/distro-catalog'
+import { loadNineRouterKey } from '../nine-router/nine-router-launch'
 import { ClaudeProfileRouter } from './profiles/routing/claude-profile-router'
 import { ClaudeWslProfileRouter } from './profiles/wsl/claude-profile-wsl-router'
 import {
@@ -29,9 +30,14 @@ export class ClaudeRuntimeAuthService {
     private readonly store: Pick<Store, 'getSettings'>,
     private readonly isDistroRunning: (distro: string) => Promise<boolean> = isWslDistroRunning
   ) {
-    const args = { getSettings: () => store.getSettings(), dataRoot: this.dataRoot }
+    const args = {
+      getSettings: () => store.getSettings(),
+      dataRoot: this.dataRoot
+    }
     this.router = new ClaudeProfileRouter(args)
     installClaudeProfileRouter(this.router)
+    // Warm the 9router key so synchronous terminal env builds find it; launches re-read it.
+    void loadNineRouterKey()
     installClaudeObservedConfigDirs(
       new ClaudeObservedConfigDirs(join(this.dataRoot, 'claude-observed-config-dirs.json'), () =>
         store.getSettings()

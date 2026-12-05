@@ -5439,7 +5439,8 @@
             "idle": "sem uso hoje",
             "offlineTitle": "9router inacessível",
             "ceiling": "teto {{percent}}%",
-            "agentsActive": "{{total}} agentes ativos"
+            "agentsActive": "{{total}} agentes ativos",
+            "source": "fonte: 9router"
           },
           "NineRouterAccountsCard": {
             "ok": "ok",
@@ -25655,7 +25656,9 @@
         "baseUrl": "Endereço do 9router",
         "baseUrlHint": "Onde o 9router responde (túnel vale). Padrão: {{value}}.",
         "refresh": "Atualização do 9router",
-        "refreshHint": "Segundos entre leituras de limite com a janela visível."
+        "refreshHint": "Segundos entre leituras de limite com a janela visível.",
+        "forAccounts": "Usar números do 9router nos chips de conta",
+        "forAccountsHint": "Os chips de Claude e Codex que o 9router atende mostram o uso 5h e semanal dele; os outros mantêm a leitura própria."
       }
     },
     "jiraIssueAssigneeField": {

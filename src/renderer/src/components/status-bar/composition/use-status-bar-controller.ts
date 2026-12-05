@@ -9,7 +9,7 @@ import { useStatusBarUsagePreferences } from './use-status-bar-usage-preferences
 import { getOwnerUsageRowChips } from './status-bar-usage-chips'
 import { rememberAccountReadings } from './usage-account-memory'
 import { useNineRouterUsage } from '../usage/use-nine-router-usage'
-import { buildNineRouterUsageChips, describeNineRouterAccount } from './nine-router-usage-chips'
+import { applyNineRouterReadings, describeNineRouterAccount } from './nine-router-usage-chips'
 
 import { useLocalUsageAccountRosters } from './use-local-usage-account-rosters'
 import { useUsageLimitAlerts } from './use-usage-limit-alerts'
@@ -186,13 +186,9 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     .filter((p): p is ProviderRateLimits => p !== null)
     // Why: the usage row clips from the end, so placeholders give way first.
     .sort((a, b) => Number(isOwnerNotSetUpPlaceholder(a)) - Number(isOwnerNotSetUpPlaceholder(b)))
-  const nineRouterChips = buildNineRouterUsageChips(nineRouter, (account, ceiling) =>
-    describeNineRouterAccount(account, ceiling, t)
-  )
-  const hasVisibleUsageMeters = rosterProviders.length > 0 || nineRouterChips.length > 0
+  const hasVisibleUsageMeters = rosterProviders.length > 0
   const anyVisible = hasVisibleUsageMeters || showResourceUsage
-  const isEmptyUsageState =
-    isUsageEmptyState(rateLimits, usageSettings) && nineRouterChips.length === 0
+  const isEmptyUsageState = isUsageEmptyState(rateLimits, usageSettings)
   const showEmptyUsageCta = isEmptyUsageState && !usageEmptyStateDismissed
   const anyFetching = isAnyUsageProviderFetching(rateLimits)
 
@@ -210,10 +206,12 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     t
   })
   // Why: usage belongs to the account, not the host; another host's reading fills this host's gap.
-  const usageChips = [
-    ...rememberAccountReadings(ownerChips.usageChips, remoteOwner?.label, t),
-    ...nineRouterChips
-  ]
+  const usageChips = applyNineRouterReadings(
+    rememberAccountReadings(ownerChips.usageChips, remoteOwner?.label, t),
+    nineRouter,
+    settings?.nineRouterUsageForAccounts !== false,
+    (account, ceiling) => describeNineRouterAccount(account, ceiling, t)
+  )
 
   // Why: the shown accounts are the owning host's; without a scope Settings opens on the default host.
   const hostScope = getUsageOwnerHostScope(remoteOwner)

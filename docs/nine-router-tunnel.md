@@ -46,3 +46,18 @@ read from `~/.9router/api-key` on the machine that runs the terminal; the key is
 Codex runs only as a terminal. The address is the `nineRouterBaseUrl` setting (Settings > Appearance > Status
 bar; empty = `http://127.0.0.1:20128`); the Codex model is `cx/gpt-5.6-sol` unless the agent's Arguments name
 one (`-m ...`).
+
+## Limits on the status bar chips
+
+The Claude and Codex chips Orca already shows take their 5h and weekly usage from the 9router
+(`GET /api/usage/summary`) when it serves that account; otherwise they keep their native reading
+(router down, option off, no match, or no windows: Codex has none today). No chip is added.
+
+There is no shared account id, and the summary never carries an email (a label with `@` arrives
+masked). So an account matches by provider plus the normalized name (lowercase, no accents or
+punctuation) it has in both, and only when that name is unique on both sides. A masked, empty or
+duplicated name never matches. Name the 9router connection like the Orca account to pair them.
+
+While the 9router serves a saved Claude account, Orca does not also read that login natively
+(the on-open read of inactive accounts skips it). The selected account's own poll is unchanged.
+Settings > Appearance > Status bar > "9router limits" turns this off.

@@ -8,6 +8,8 @@ import {
   useDropdownMenuClose
 } from '@/components/ui/dropdown-menu'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
+import { isNineRouterAccount } from './launch-menu/new-tab-account-rows'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { AgentDefaultContextMenu } from './agent-combobox-items'
 import { AgentLaunchSetupButton, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
@@ -136,7 +138,11 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
             }
           }}
         >
-          <AgentIcon agent={entry.agent} size={14} />
+          {isNineRouterAccount(account) ? (
+            <NineRouterIcon size={14} />
+          ) : (
+            <AgentIcon agent={entry.agent} size={14} />
+          )}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate">{label}</span>
             {entry.description ? (
@@ -222,7 +228,11 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
               aria-disabled={launchBlocked || undefined}
               aria-describedby={launchBlocked ? reasonId : undefined}
             >
-              <AgentIcon agent={entry.agent} size={14} />
+              {isNineRouterAccount(account) ? (
+                <NineRouterIcon size={14} />
+              ) : (
+                <AgentIcon agent={entry.agent} size={14} />
+              )}
               <span className="min-w-0 flex-1 truncate text-left">{label}</span>
               {shortcut ? <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut> : null}
               {launchBlocked ? (

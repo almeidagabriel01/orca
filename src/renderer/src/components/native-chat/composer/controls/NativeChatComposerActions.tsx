@@ -276,7 +276,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
-    ...(chatAccount
+    ...(chatAccount && chatAccount.choice !== NINE_ROUTER_ACCOUNT_CHOICE
       ? [
           {
             id: 'account',

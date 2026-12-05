@@ -38,6 +38,8 @@ export type SwitchRow = {
   agent: string
   /** Claude's accounts, then the other agents. */
   group: 'claude' | 'agent'
+  /** 9router is its own agent in the menu; it still runs as a Claude chat underneath. */
+  nineRouter?: true
   label: string
   description?: string
   /** The account the host uses now, badged "default". */
@@ -242,7 +244,7 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
             target: { agent: 'claude', accountChoice: row.value }
           }
         })
-  const nineRouterRow = offersClaude ? [nineRouterSwitchRow(onNineRouter, inUse, claudeName)] : []
+  const nineRouterRow = offersClaude ? [nineRouterSwitchRow(onNineRouter, inUse)] : []
 
   const codexAccount = codexHostAccountLabel(input.accounts)
   const context = { agent, choice, usage, usageOf, ownLogin, t }
@@ -285,7 +287,7 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
   const rows = [...claudeRows, ...nineRouterRow, ...agentRows]
   const sectionRow = section?.rows.find((row) => row.value === section.value)
   const currentLabel = onNineRouter
-    ? named(claudeName, '9router')
+    ? '9router'
     : sectionRow
       ? named(structuredAgentLabel(agent), sectionRow.label)
       : agent !== 'claude'
@@ -295,5 +297,10 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
           )
         : (rows.find((row) => row.agent === 'claude' && row.value === value && concrete)?.label ??
           claudeName)
-  return { rows, hiddenCount: shown.hiddenCount, value: chatValue, currentLabel }
+  return {
+    rows,
+    hiddenCount: shown.hiddenCount,
+    value: chatValue,
+    currentLabel
+  }
 }

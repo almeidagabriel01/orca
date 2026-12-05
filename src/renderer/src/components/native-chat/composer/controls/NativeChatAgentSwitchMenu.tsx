@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStore } from '@/store'
@@ -219,7 +221,11 @@ export function NativeChatAgentSwitchMenuView({
           { value0: title, value1: currentLabel }
         )}
       >
-        <AgentIcon agent={isTuiAgent(agent) ? agent : null} size={14} className="shrink-0" />
+        {value === `claude:${NINE_ROUTER_ACCOUNT_CHOICE}` ? (
+          <NineRouterIcon size={14} className="shrink-0" />
+        ) : (
+          <AgentIcon agent={isTuiAgent(agent) ? agent : null} size={14} className="shrink-0" />
+        )}
         <span className="truncate">{currentLabel}</span>
         {switching ? (
           <Loader2 className="size-3 animate-spin" />
@@ -289,7 +295,8 @@ export function NativeChatAgentSwitchMenuView({
           <DropdownMenuRadioGroup aria-label={title} value={value}>
             {rows.map((row, index) => {
               const previous = rows[index - 1]
-              const newAgent = previous?.agent !== row.agent
+              const newAgent =
+                previous?.agent !== row.agent || previous?.nineRouter !== row.nineRouter
               return (
                 <Fragment key={row.value}>
                   {previous && (newAgent || previous.group !== row.group) ? (
@@ -298,8 +305,12 @@ export function NativeChatAgentSwitchMenuView({
                   {newAgent ? (
                     <DropdownMenuLabel>
                       <span className="flex items-center gap-2">
-                        <AgentIcon agent={isTuiAgent(row.agent) ? row.agent : null} size={14} />
-                        {structuredAgentLabel(row.agent)}
+                        {row.nineRouter ? (
+                          <NineRouterIcon size={14} />
+                        ) : (
+                          <AgentIcon agent={isTuiAgent(row.agent) ? row.agent : null} size={14} />
+                        )}
+                        {row.nineRouter ? '9router' : structuredAgentLabel(row.agent)}
                       </span>
                     </DropdownMenuLabel>
                   ) : null}

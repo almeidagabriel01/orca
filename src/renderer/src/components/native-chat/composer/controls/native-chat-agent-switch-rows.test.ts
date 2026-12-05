@@ -55,7 +55,11 @@ describe('agentSwitchMenuModel provider filter', () => {
   })
 
   it('hides nothing while the inventory and readings load', () => {
-    const model = agentSwitchMenuModel({ ...base, usage: null, installed: () => null })
+    const model = agentSwitchMenuModel({
+      ...base,
+      usage: null,
+      installed: () => null
+    })
     expect(model.hiddenCount).toBe(0)
   })
 })
@@ -102,7 +106,10 @@ describe('agentSwitchMenuModel Claude accounts', () => {
       ['9router', false, false]
     ])
     expect(m.currentLabel).toBe('ProOps')
-    expect(m.rows[0]?.target).toEqual({ agent: 'claude', accountChoice: 'system' })
+    expect(m.rows[0]?.target).toEqual({
+      agent: 'claude',
+      accountChoice: 'system'
+    })
   })
 
   it("follows the host's saved selection; a pinned chat keeps the badge on the default", () => {
@@ -122,7 +129,10 @@ describe('agentSwitchMenuModel Claude accounts', () => {
 
   it('names an own login with no email as this computer and never says System default', () => {
     const m = model(claude(null))
-    expect(m.rows[0]).toMatchObject({ label: "This computer's login", isDefault: true })
+    expect(m.rows[0]).toMatchObject({
+      label: "This computer's login",
+      isDefault: true
+    })
     expect(m.rows.map((row) => row.label).join()).not.toMatch(/System default|Follow the host/)
   })
 })
@@ -242,7 +252,9 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
         },
         rateLimits: null
       },
-      usage: createEmptyRateLimitState({ codex: reading('codex', 'unavailable') }),
+      usage: createEmptyRateLimitState({
+        codex: reading('codex', 'unavailable')
+      }),
       installed: () => false,
       display: 'used',
       now: 0,
@@ -280,7 +292,12 @@ describe('agentSwitchMenuModel Codex and Antigravity accounts', () => {
 
   it("lists agy's main login beside saved accounts, selectable without a host select", () => {
     const m = model('claude', undefined, [
-      { id: '__agy-main-login__', label: 'main@x.com', selected: true, main: true },
+      {
+        id: '__agy-main-login__',
+        label: 'main@x.com',
+        selected: true,
+        main: true
+      },
       { id: 'job', label: 'Job', selected: false }
     ])
     const rows = m.rows.filter((row) => row.agent === 'antigravity')
@@ -310,6 +327,10 @@ describe('agentSwitchMenuModel 9router', () => {
     expect(off.value).not.toBe('claude:9router')
     const on = agentSwitchMenuModel({ ...input, choice: '9router' })
     expect(on.value).toBe('claude:9router')
-    expect(on.currentLabel).toBe('Claude · 9router')
+    expect(on.currentLabel).toBe('9router')
+    // Its own agent: not in Claude's account group, and its own menu section.
+    expect(row?.group).toBe('agent')
+    expect(row?.nineRouter).toBe(true)
+    expect(row?.destination).toBe('9router')
   })
 })

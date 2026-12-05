@@ -2,7 +2,11 @@ import type { AgentSessionStatusSummary } from '../../../../../shared/agent-sess
 import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import type { AgentRowState } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
 import type { CodexRestartNotice } from '@/store/terminals/terminal-contracts'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../shared/nine-router/nine-router-contract'
+import {
+  NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_CLAUDE_AGENT,
+  NINE_ROUTER_CODEX_AGENT
+} from '../../../../../shared/nine-router/nine-router-contract'
 import { agentChildWorkLiveness } from '../../../../../shared/agent-status/child-work/agent-status-child-work-liveness'
 import { usageAccountIdentity } from '../composition/usage-account-memory'
 
@@ -84,7 +88,14 @@ export function chatAccountRef(accountChoice: string | undefined): UsageAccountR
  * A terminal agent runs on the selection it launched under. After a switch, a pane still waiting
  * on its restart prompt keeps the account it launched on; any other follows the selection.
  */
-export function terminalAccountRef(notice: CodexRestartNotice | undefined): UsageAccountRef {
+export function terminalAccountRef(
+  notice: CodexRestartNotice | undefined,
+  launchAgent?: string
+): UsageAccountRef {
+  // Why: a 9router terminal runs the stock Claude or Codex CLI against the router, so only its tab knows.
+  if (launchAgent === NINE_ROUTER_CLAUDE_AGENT || launchAgent === NINE_ROUTER_CODEX_AGENT) {
+    return { kind: 'account', key: NINE_ROUTER_ACCOUNT_CHOICE }
+  }
   if (
     !notice ||
     notice.dismissed ||
@@ -169,6 +180,8 @@ export type UsageTerminalInput = {
   title: string
   model?: string
   restartNotice?: CodexRestartNotice
+  /** The agent the tab was launched as, which tells a 9router terminal from a stock one. */
+  launchAgent?: string
 }
 
 export function collectTerminalSessions(
@@ -197,7 +210,7 @@ export function collectTerminalSessions(
     sessions.push({
       key: `pane:${row.paneKey}`,
       provider,
-      account: terminalAccountRef(row.restartNotice),
+      account: terminalAccountRef(row.restartNotice, row.launchAgent),
       state,
       title: row.title,
       workspaceId: row.worktreeId,

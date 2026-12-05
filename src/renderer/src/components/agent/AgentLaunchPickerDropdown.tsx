@@ -13,6 +13,7 @@ import {
   applyAgentPickerEdit
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-edits'
 import type { AgentPickerSetup } from '../../../../shared/agent-launch/picker/agent-launch-picker-search'
+import { isNineRouterAgent } from '../../../../shared/nine-router/nine-router-contract'
 import {
   agentPickerButtonOrder,
   agentPickerDraft,
@@ -367,7 +368,10 @@ function AgentLaunchOpenAs({
       : t('agentPicker.noTerminal', 'No terminal for {{agent}}', { agent: entry.label })
   }
   // A surface the agent lacks stays as a disabled button that says why.
-  const missing = (['chat', 'terminal'] as const).filter((surface) => !order.includes(surface))
+  // 9router has no chat to offer, so it shows no disabled one.
+  const missing = isNineRouterAgent(entry.agent)
+    ? []
+    : (['chat', 'terminal'] as const).filter((surface) => !order.includes(surface))
   return (
     <div className="flex flex-col gap-1.5 border-t border-border px-2 py-2">
       <div className="flex items-center">

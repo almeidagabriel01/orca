@@ -2,6 +2,7 @@ import {
   agentPickerModelMenu,
   agentPickerUsesComposerModelMenu
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-catalog'
+import { isNineRouterAgent } from '../../../../shared/nine-router/nine-router-contract'
 import {
   TEXT_ACTION_DEFAULT_MODEL,
   textActionArgumentsOwnEffort
@@ -235,24 +236,27 @@ export function agentLaunchSetupCatalogState(
               : null
   const commandRefused =
     surface === 'chat' && entry.catalog.unavailable?.reason === 'agentCommandNotRunnable'
-  const catalogMessage = catalogPending
-    ? t('agentPicker.catalogLoading', 'Loading models…')
-    : commandRefused
-      ? sayAgentSessionFailureTranslated('agentCommandNotRunnable', { agent: entry.label })
-      : unsupported
-        ? t(
-            'agentPicker.catalogUnsupportedLaunch',
-            '{{agent}} models are unavailable on this host. Your current choices still apply.',
-            { agent: entry.label }
-          )
-        : (missing ??
-          (settled && !hasModels
-            ? t('agentPicker.catalogEmpty', '{{agent}} has no available models.', {
-                agent: entry.label
-              })
-            : null))
+  // Why: 9router picks the model itself, so it has no catalog to explain.
+  const catalogMessage = isNineRouterAgent(entry.agent)
+    ? null
+    : catalogPending
+      ? t('agentPicker.catalogLoading', 'Loading models…')
+      : commandRefused
+        ? sayAgentSessionFailureTranslated('agentCommandNotRunnable', { agent: entry.label })
+        : unsupported
+          ? t(
+              'agentPicker.catalogUnsupportedLaunch',
+              '{{agent}} models are unavailable on this host. Your current choices still apply.',
+              { agent: entry.label }
+            )
+          : (missing ??
+            (settled && !hasModels
+              ? t('agentPicker.catalogEmpty', '{{agent}} has no available models.', {
+                  agent: entry.label
+                })
+              : null))
   // Retry reads the models again in place; an empty or unsupported answer would just repeat.
-  const catalogRetryable = missing !== null && !commandRefused
+  const catalogRetryable = missing !== null && !commandRefused && catalogMessage !== null
   return { hasModels, catalogPending, catalogMessage, catalogRetryable }
 }
 
@@ -288,4 +292,14 @@ export function agentLaunchSetupModelRows(
     legacyCount: legacyRows.length,
     start
   }
+}
+
+/** The search box's hint: 9router has no models to search, only agents. */
+export function agentSetupSearchPlaceholder(
+  t: (key: string, fallback: string, vars?: Record<string, unknown>) => string,
+  entry: AgentPickerEntry
+): string {
+  return isNineRouterAgent(entry.agent)
+    ? t('agentPicker.searchAgents', 'Search agents…')
+    : t('agentPicker.searchAgentModels', 'Search {{agent}} models…', { agent: entry.label })
 }

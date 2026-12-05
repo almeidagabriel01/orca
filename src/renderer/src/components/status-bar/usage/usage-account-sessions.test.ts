@@ -175,6 +175,29 @@ describe('the same account on another host', () => {
   })
 })
 
+describe('a 9router terminal', () => {
+  const row = (launchAgent?: string) => ({
+    paneKey: 'tab:leaf',
+    tabId: 'tab',
+    worktreeId: 'wt',
+    agentType: 'claude',
+    rowState: 'working' as const,
+    stateStartedAt: NOW,
+    updatedAt: NOW,
+    title: 't',
+    ...(launchAgent ? { launchAgent } : {})
+  })
+  it('bills the 9router choice, for Claude and Codex alike', () => {
+    for (const agent of ['nine-router', 'nine-router-codex']) {
+      const [session] = collectTerminalSessions([row(agent)], NOW)
+      expect(session?.account).toEqual({ kind: 'account', key: '9router' })
+    }
+  })
+  it('leaves a stock terminal on the host selection', () => {
+    expect(collectTerminalSessions([row('claude')], NOW)[0]?.account).toEqual({ kind: 'selected' })
+  })
+})
+
 describe('a 9router chat', () => {
   it('stays on the 9router choice although its launch is recorded as System default', () => {
     const [session] = collectChatSessions(

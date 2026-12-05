@@ -17,6 +17,10 @@ import { choiceMatches, type AgentPickerChoice } from './agent-picker-search-row
 import { useTranslate } from '@/i18n/use-translate'
 import { retireAgentPickerDrafts, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
 import { isNineRouterAccount, type PickerAccount } from './launch-menu/new-tab-account-rows'
+import {
+  NINE_ROUTER_CLAUDE_AGENT,
+  NINE_ROUTER_CODEX_AGENT
+} from '../../../../shared/nine-router/nine-router-contract'
 import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
 import {
   useAgentPickerInventoryEntries,
@@ -153,8 +157,17 @@ export function AgentLaunchPickerMenu({
   const root = useRef<HTMLDivElement>(null)
   const setups = setupDisabled ? [] : searchAgentPickerSetups(entries, query)
   const [showAll, setShowAll] = useState(false)
+  // Why: in a launch menu the 9router account rows already start those agents; listing both repeats them.
+  const hasNineRouterRows = mode !== 'select' && !!accounts?.some(isNineRouterAccount)
   const collapsed = collapseUnreadyAgentPickerEntries(
-    filterAgentPickerEntries(entries, query),
+    filterAgentPickerEntries(
+      hasNineRouterRows
+        ? entries.filter(
+            ({ agent }) => agent !== NINE_ROUTER_CLAUDE_AGENT && agent !== NINE_ROUTER_CODEX_AGENT
+          )
+        : entries,
+      query
+    ),
     query,
     showAll || !collapseUnready
   )

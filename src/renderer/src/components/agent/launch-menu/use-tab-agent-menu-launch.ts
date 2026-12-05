@@ -21,7 +21,7 @@ import { activeAgentNotesSendFailureMessage } from '@/lib/agent-session/messagin
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { translate } from '@/i18n/i18n'
 import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
-import type { PickerAccount } from './new-tab-account-rows'
+import { nineRouterTerminalAgent, type PickerAccount } from './new-tab-account-rows'
 import { selectChatHostAntigravityAccount } from '@/components/native-chat/composer/controls/native-chat-antigravity-select'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 
@@ -87,25 +87,29 @@ export function useTabAgentMenuLaunch({
       if (canSendPrompt && !canSendPrompt()) {
         return false
       }
-      const { agent } = row
+      // 9router rows start the router agent in a terminal; only Claude's also has a chat route.
+      const nineRouterAgent = nineRouterTerminalAgent(account, row.kind)
+      const agent = nineRouterAgent ?? row.agent
       const entry = getCatalogEntry(agent)
       const label = entry?.label ?? agent
-      const draftInputs = draft
-        ? agentPickerFreshLaunchInputs(
-            draft,
-            {
-              surface: row.kind === 'chat' ? 'chat' : 'terminal',
-              executionHostId: row.executionHostId
-            },
-            pickerEntry
-          )
-        : {}
+      const draftInputs =
+        draft && !nineRouterAgent
+          ? agentPickerFreshLaunchInputs(
+              draft,
+              {
+                surface: row.kind === 'chat' ? 'chat' : 'terminal',
+                executionHostId: row.executionHostId
+              },
+              pickerEntry
+            )
+          : {}
       const result = launchAgentInNewTabWithOutcome({
         requestId: createNonSecureContextUuid(),
         focusIntent: captureNativeChatComposerFocusIntent(),
         ...(row.kind === 'chat' || row.kind === 'cli'
           ? {
-              requestedSurface: row.kind === 'chat' ? ('chat' as const) : ('terminal' as const),
+              requestedSurface:
+                row.kind === 'chat' && !nineRouterAgent ? ('chat' as const) : ('terminal' as const),
               selectedExecutionHostId: row.executionHostId
             }
           : {}),

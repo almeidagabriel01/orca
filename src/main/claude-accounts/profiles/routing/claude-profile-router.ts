@@ -16,6 +16,7 @@ import {
 import { claudeProfileMissing } from './claude-profile-launch-errors'
 import { claudeSystemDefaultRunsAnotherAccount } from './claude-system-default-mismatch'
 import { choicePointerPath, publishChoicePointer } from './claude-profile-pointer-file'
+import { resolveNineRouterBaseUrl } from '../../../../shared/nine-router/nine-router-settings'
 import * as nineRouter from '../../../nine-router/nine-router-launch'
 import { claudeChatAccountId } from './claude-chat-account-route'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
@@ -62,6 +63,7 @@ export type ClaudeProfileRouterSettings = Pick<
   | 'agentStatusHooksEnabled'
   | 'disabledTuiAgents'
   | 'accountNames'
+  | 'nineRouterBaseUrl'
 >
 
 /** Mirror the settings selection to a pointer file for Claude in existing terminals. */
@@ -194,7 +196,10 @@ export class ClaudeProfileRouter {
 
   /** Initial setup must succeed; later refreshes may time out without blocking launch. */
   async prepareLaunch(accountChoice?: string): Promise<ClaudeRuntimeAuthPreparation> {
-    await nineRouter.prepareNineRouterLaunch(accountChoice)
+    await nineRouter.prepareNineRouterLaunch(
+      accountChoice,
+      resolveNineRouterBaseUrl(this.args.getSettings().nineRouterBaseUrl)
+    )
     const selected = this.chosenProfile(accountChoice)
     // Only fallback routing needs the shell env; account setup waits for it separately.
     if (!selected || !this.accountLogin(selected.accountId)) {
@@ -288,7 +293,11 @@ export class ClaudeProfileRouter {
       [CLAUDE_PROFILE_POINTER_ENV]: choicePointerPath(this.pointerPath, accountChoice),
       // Preserve the user's inherited CLAUDE_CONFIG_DIR for System default.
       ...(home ? { CLAUDE_CONFIG_DIR: home, [CLAUDE_INJECTED_CONFIG_DIR_ENV]: home } : {}),
-      ...nineRouter.envPatch(accountChoice)
+      ...nineRouter.envPatch(
+        accountChoice,
+        undefined,
+        resolveNineRouterBaseUrl(this.args.getSettings().nineRouterBaseUrl)
+      )
     }
   }
 
@@ -306,7 +315,11 @@ export class ClaudeProfileRouter {
       [CLAUDE_PROFILE_POINTER_ENV]: choicePointerPath(this.pointerPath, accountChoice),
       ...(userConfigDir ? { [CLAUDE_USER_CONFIG_DIR_ENV]: userConfigDir } : {}),
       // A missing 9router key throws here, not a silent run on another account.
-      ...nineRouter.envPatch(accountChoice, target)
+      ...nineRouter.envPatch(
+        accountChoice,
+        target,
+        resolveNineRouterBaseUrl(this.args.getSettings().nineRouterBaseUrl)
+      )
     }
     // Defer routing until the shell env resolves; the shell function will read the updated pointer.
     if (!this.envResolved) {

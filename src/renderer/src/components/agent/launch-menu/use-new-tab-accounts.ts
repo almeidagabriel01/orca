@@ -46,6 +46,13 @@ export function useNewTabAccounts(worktreeId: string | null): PickerAccount[] {
               id: NINE_ROUTER_ACCOUNT_CHOICE,
               label: NINE_ROUTER_LABEL,
               owner
+            },
+            // The same router for Codex: always a terminal, since Codex chats have no router route.
+            {
+              agent: 'codex' as const,
+              id: NINE_ROUTER_ACCOUNT_CHOICE,
+              label: `${NINE_ROUTER_LABEL} Codex`,
+              owner
             }
           ]
         : [],

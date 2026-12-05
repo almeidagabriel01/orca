@@ -132,7 +132,12 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
           onSelect={(event) => {
             onSelectAgent?.(entry.agent)
             if (
-              runLaunch(pickerLaunchRow(entry, selected?.surface ?? entry.defaultSurface)) === false
+              runLaunch(
+                pickerLaunchRow(entry, selected?.surface ?? entry.defaultSurface),
+                undefined,
+                undefined,
+                account
+              ) === false
             ) {
               event.preventDefault()
             }

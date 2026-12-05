@@ -4,6 +4,7 @@ import {
   skipsLinuxOrcaCliRename
 } from '../../cli/orca-cli-command-name'
 import type { TuiAgentConfig, TuiAgentConfigSource } from './tui-agent-config-types'
+import { CLAUDE_CONFIG_SOURCE, CODEX_CONFIG_SOURCE } from './tui-agent-base-config'
 
 function resolveTuiAgentConfig(source: TuiAgentConfigSource): TuiAgentConfig {
   return {
@@ -14,21 +15,9 @@ function resolveTuiAgentConfig(source: TuiAgentConfigSource): TuiAgentConfig {
 }
 
 const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
-  claude: {
-    detectCmd: 'claude',
-    promptInjectionMode: 'argv',
-    // Why: a trailing `--disallowedTools Agent` or `--debug` default arg would take the prompt as its value (#48072).
-    argvPromptSeparator: '--',
-    pasteNeedsTypedRequest: true,
-    // Native --prefill avoids paste-after-ready races (https://github.com/stablyai/orca/pull/926).
-    draftPromptFlag: '--prefill',
-    preflightTrust: 'claude',
-    // Why: CLAUDE_CODE_DISABLE_TERMINAL_TITLE drops the `✳` title tui-idle waits on (#22655).
-    draftPasteReadySignal: 'claude-composer-prompt',
-    workerStartReadsComposerMarker: true,
-    // Why: Claude decodes CSI-u Ctrl+Enter on local ConPTY; CR made a remapped ctrl+enter act as Enter (#29711).
-    ctrlEnterEncoding: 'csi-u'
-  },
+  claude: CLAUDE_CONFIG_SOURCE,
+  'nine-router': CLAUDE_CONFIG_SOURCE,
+  'nine-router-codex': CODEX_CONFIG_SOURCE,
   'claude-agent-teams': {
     // This launch mode uses Orca’s CLI wrapper rather than a separate agent binary.
     detectCmd: 'orca',
@@ -61,15 +50,7 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
     promptInjectionMode: 'argv',
     draftPromptFlag: '--prefill'
   },
-  codex: {
-    detectCmd: 'codex',
-    promptInjectionMode: 'argv',
-    windowsInputRecordPasteNewline: 'alt-enter',
-    preflightTrust: 'codex',
-    draftPasteReadySignal: 'codex-composer-prompt',
-    draftPasteReadyTimeoutMs: 20_000,
-    submitRetryDelayMs: 1200
-  },
+  codex: CODEX_CONFIG_SOURCE,
   autohand: { detectCmd: 'autohand', promptInjectionMode: 'stdin-after-start' },
   ante: {
     detectCmd: 'ante',

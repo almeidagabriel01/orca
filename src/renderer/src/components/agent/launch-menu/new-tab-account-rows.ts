@@ -1,7 +1,11 @@
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../shared/nine-router/nine-router-contract'
+import {
+  NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_CLAUDE_AGENT,
+  NINE_ROUTER_CODEX_AGENT
+} from '../../../../../shared/nine-router/nine-router-contract'
 import type { AccountNames } from '../../../../../shared/agent-accounts/account-names'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { claudeChoiceRows } from '../../native-chat/composer/controls/host-claude-chat-accounts'
@@ -10,7 +14,7 @@ import { MAIN_AGY_LOGIN_ID } from '../../native-chat/composer/controls/native-ch
 
 /** A signed-in account a new chat can start on; the agent's "+" row repeats once per account. */
 export type PickerAccount = {
-  agent: 'claude' | 'antigravity'
+  agent: 'claude' | 'codex' | 'antigravity'
   id: string
   label: string
   /** The host that owns the accounts, which Antigravity's selection must be sent to. */
@@ -23,6 +27,20 @@ export type PickerAccount = {
 /** 9router is its own agent in every menu; it travels as a Claude chat on this account id, nothing more. */
 export const isNineRouterAccount = (account: Pick<PickerAccount, 'id'> | undefined): boolean =>
   account?.id === NINE_ROUTER_ACCOUNT_CHOICE
+
+/** The terminal agent a 9router row starts: Codex always runs as a terminal, Claude's chat keeps its chat route. */
+export function nineRouterTerminalAgent(
+  account: Pick<PickerAccount, 'agent' | 'id'> | undefined,
+  rowKind: string
+): typeof NINE_ROUTER_CLAUDE_AGENT | typeof NINE_ROUTER_CODEX_AGENT | null {
+  if (!account || !isNineRouterAccount(account)) {
+    return null
+  }
+  if (account.agent === 'codex') {
+    return NINE_ROUTER_CODEX_AGENT
+  }
+  return rowKind === 'chat' ? null : NINE_ROUTER_CLAUDE_AGENT
+}
 
 /** The host whose accounts the workspace uses; SSH workspaces have none this menu can read. */
 export function accountOwnerForDetectionTarget(

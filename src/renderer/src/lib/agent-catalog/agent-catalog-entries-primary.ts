@@ -4,6 +4,7 @@ import {
   getTuiAgentLaunchCommand,
   TUI_AGENT_CONFIG
 } from '../../../../shared/agent-launch/catalog/tui-agent-config'
+import { NINE_ROUTER_LABEL } from '../../../../shared/nine-router/nine-router-contract'
 import { translate } from '@/i18n/i18n'
 import type { AgentCatalogEntry } from './agent-catalog'
 
@@ -35,6 +36,18 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       label: translate('auto.lib.agent.catalog.760bc6883d', 'Codex'),
       cmd: 'codex',
       homepageUrl: 'https://github.com/openai/codex'
+    },
+    {
+      id: 'nine-router',
+      label: NINE_ROUTER_LABEL,
+      cmd: 'claude',
+      homepageUrl: 'https://github.com/decolua/9router'
+    },
+    {
+      id: 'nine-router-codex',
+      label: `${NINE_ROUTER_LABEL} Codex`,
+      cmd: 'codex',
+      homepageUrl: 'https://github.com/decolua/9router'
     },
     {
       id: 'grok',

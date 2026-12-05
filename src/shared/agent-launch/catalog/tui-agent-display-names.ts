@@ -7,6 +7,8 @@ export const TUI_AGENT_DISPLAY_NAMES: Record<TuiAgent, string> = {
   codebuddy: 'CodeBuddy',
   openclaude: 'OpenClaude',
   codex: 'Codex',
+  'nine-router': '9router',
+  'nine-router-codex': '9router Codex',
   devin: 'Devin',
   ante: 'Ante',
   trae: 'Trae',

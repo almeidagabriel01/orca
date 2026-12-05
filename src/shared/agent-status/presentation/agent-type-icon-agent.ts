@@ -8,6 +8,8 @@ const ICONABLE_AGENT_TYPES: Record<TerminalAgent, true> = {
   codebuddy: true,
   openclaude: true,
   codex: true,
+  'nine-router': true,
+  'nine-router-codex': true,
   autohand: true,
   opencode: true,
   opencode2: true,

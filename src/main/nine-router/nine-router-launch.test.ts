@@ -1,13 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClaudeProfileRouter } from '../claude-accounts/profiles/routing/claude-profile-router'
 import { applyClaudeEnvPatch } from '../claude-accounts/runtime-auth/environment'
 import {
   assertNineRouterReachable,
   loadNineRouterKey,
   nineRouterClaudeEnv,
+  nineRouterCodexCommand,
+  prepareNineRouterCodexLaunch,
   NINE_ROUTER_KEY_MISSING_MESSAGE,
   NINE_ROUTER_UNREACHABLE_MESSAGE
 } from './nine-router-launch'
@@ -73,5 +75,78 @@ describe('9router launch', () => {
     expect(env.ANTHROPIC_API_KEY).toBeUndefined()
     expect(r.launchEnv('system').ANTHROPIC_BASE_URL).toBeUndefined()
     expect(r.launchEnv().ANTHROPIC_AUTH_TOKEN).toBeUndefined()
+  })
+
+  it('uses the configured address for the Claude launch', async () => {
+    const userHome = home(true)
+    await loadNineRouterKey(userHome)
+    const custom = new ClaudeProfileRouter({
+      getSettings: () => ({
+        claudeManagedAccounts: [],
+        activeClaudeManagedAccountId: null,
+        activeClaudeManagedAccountIdsByRuntime: undefined,
+        agentStatusHooksEnabled: false,
+        disabledTuiAgents: [],
+        nineRouterBaseUrl: 'http://10.0.0.5:9000/'
+      }),
+      dataRoot: join(userHome, 'data'),
+      userHome,
+      env: {}
+    })
+    expect(custom.launchEnv('9router').ANTHROPIC_BASE_URL).toBe('http://10.0.0.5:9000')
+  })
+})
+
+describe('9router Codex launch', () => {
+  const BASE = 'http://127.0.0.1:20128'
+
+  it('points the codex token at the router and never puts the key in the command', () => {
+    const command = nineRouterCodexCommand('codex --sandbox read-only', BASE, 'cx/gpt-6-luna')
+    expect(command).toContain("-c 'model_provider=nine'")
+    expect(command).toContain(`-c 'model_providers.nine.base_url=${BASE}/v1'`)
+    expect(command).toContain("-c 'model_providers.nine.env_key=NINE_ROUTER_API_KEY'")
+    expect(command).toContain("-c 'model_providers.nine.wire_api=responses'")
+    expect(command).toContain("-m 'cx/gpt-6-luna'")
+    expect(command.endsWith(' --sandbox read-only')).toBe(true)
+    expect(command).not.toContain(FAKE_KEY)
+  })
+
+  it('keeps a model the arguments already name, and a resolved executable path', () => {
+    const command = nineRouterCodexCommand("'/opt/bin/codex' -m 'cx/gpt-6-sol' hi", BASE, 'x/y')
+    expect(command.match(/ -m /g)).toHaveLength(1)
+    expect(command).toContain("'/opt/bin/codex' -c")
+    expect(nineRouterCodexCommand('cd codex-app && codex', BASE, 'x/y')).toMatch(
+      /^cd codex-app && codex -c /
+    )
+    expect(nineRouterCodexCommand('echo nothing', BASE, 'x/y')).toBe('echo nothing')
+  })
+
+  it('puts the key in env only, and fails clearly without it', async () => {
+    const userHome = home(true)
+    const up = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 200 }))
+    const prevHome = process.env.HOME
+    process.env.HOME = userHome
+    try {
+      const out = await prepareNineRouterCodexLaunch(
+        'codex',
+        { A: '1' },
+        {
+          defaultModel: 'm',
+          platform: 'linux'
+        }
+      )
+      expect(out.env).toEqual({ A: '1', NINE_ROUTER_API_KEY: FAKE_KEY })
+      expect(out.command).not.toContain(FAKE_KEY)
+      process.env.HOME = home(false)
+      await expect(
+        prepareNineRouterCodexLaunch('codex', {}, { defaultModel: 'm', platform: 'linux' })
+      ).rejects.toThrow(NINE_ROUTER_KEY_MISSING_MESSAGE)
+      await expect(
+        prepareNineRouterCodexLaunch('codex', {}, { defaultModel: 'm', platform: 'win32' })
+      ).rejects.toThrow(/Windows/)
+    } finally {
+      process.env.HOME = prevHome
+      up.mockRestore()
+    }
   })
 })

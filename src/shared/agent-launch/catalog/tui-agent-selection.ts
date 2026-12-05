@@ -66,7 +66,10 @@ export const TUI_AGENT_AUTO_PICK_ORDER = [
   'devin',
   'openclaw',
   'codebuddy',
-  'jcode'
+  'jcode',
+  // Last, and kept out of the + menu: 9router has its own rows under Claude and Codex there.
+  'nine-router',
+  'nine-router-codex'
 ] as const satisfies readonly TuiAgent[]
 
 // Fresh installs show Agent Teams; the migration separately preserves legacy hidden defaults.

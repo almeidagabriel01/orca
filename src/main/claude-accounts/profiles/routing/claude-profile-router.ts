@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: the router keeps launch env, pointer and setup routing together; the 9router branch is delegated to nine-router-launch. */
+import { claudeHostPreparation } from './claude-host-preparation'
 import { claudeAccountUsagePreparation } from './claude-account-usage-preparation'
 import { claudeProfileSelectionHomes } from './claude-profile-selection-homes'
 import { prepareClaudeProfileForLaunch } from './claude-profile-launch-preparation'
@@ -104,7 +104,9 @@ export class ClaudeProfileRouter {
   }
 
   selectedProfile(): ClaudeProfileDescriptor | null {
-    const id = getSelectedClaudeAccountIdForTarget(this.args.getSettings(), { runtime: 'host' })
+    const id = getSelectedClaudeAccountIdForTarget(this.args.getSettings(), {
+      runtime: 'host'
+    })
     return id ? this.describe(id) : null
   }
 
@@ -294,7 +296,9 @@ export class ClaudeProfileRouter {
   terminalEnv(target?: ClaudeAccountSelectionTarget, accountChoice?: string): ClaudeEnvPatch {
     // Pass the pointer without waiting on the guest.
     if (target?.runtime === 'wsl') {
-      return { [CLAUDE_PROFILE_POINTER_ENV]: `~/${wslClaudeProfilePointer(this.args.dataRoot)}` }
+      return {
+        [CLAUDE_PROFILE_POINTER_ENV]: `~/${wslClaudeProfilePointer(this.args.dataRoot)}`
+      }
     }
     // Save the user's value so the shell function can restore it on System default.
     const userConfigDir = readUserClaudeConfigDirAsSet(this.env)
@@ -321,19 +325,7 @@ export class ClaudeProfileRouter {
   preparation(accountChoice?: string): ClaudeRuntimeAuthPreparation {
     const profile = this.routedProfile(accountChoice)
     const home = this.routedHome('checked', accountChoice)
-    return {
-      configDir: home ?? this.systemDefaultHome(),
-      runtime: 'host',
-      wslDistro: null,
-      wslLinuxConfigDir: null,
-      envPatch: this.launchEnv(accountChoice),
-      provenance: home ? `profile:${profile?.accountId}` : 'system',
-      readingAccount: {
-        accountId: home && profile ? profile.accountId : null,
-        runtime: 'host',
-        wslDistro: null
-      }
-    }
+    return claudeHostPreparation(this, profile, home, accountChoice)
   }
 
   /** Compare pre-routing terminals against the selection; null means no account is selected. */

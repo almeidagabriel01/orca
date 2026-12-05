@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -10,30 +10,42 @@ import {
 export const NINE_ROUTER_KEY_MISSING_MESSAGE = `9router API key not found. Create ~/${NINE_ROUTER_KEY_FILE} (chmod 600) on this machine.`
 export const NINE_ROUTER_UNREACHABLE_MESSAGE = `9router is not responding at ${NINE_ROUTER_BASE_URL}. Check the service or the tunnel on port 20128.`
 
-/** Main process only: the key is read per launch, never cached, logged or put in settings. */
-export function nineRouterClaudeEnv(home: string = homedir()): {
+// Why: the launch env is built synchronously, so the key is read asynchronously first
+// (per launch and once at startup) and held only in this module's memory.
+let loadedKey = ''
+
+/** Main process only: re-read the key file; never logged or put in settings. */
+export async function loadNineRouterKey(home: string = homedir()): Promise<void> {
+  try {
+    loadedKey = (await readFile(join(home, NINE_ROUTER_KEY_FILE), 'utf8')).trim()
+  } catch {
+    // The OS error never names the key; the one clear error is thrown at use.
+    loadedKey = ''
+  }
+}
+
+export function nineRouterClaudeEnv(): {
   ANTHROPIC_BASE_URL: string
   ANTHROPIC_AUTH_TOKEN: string
 } {
-  let key = ''
-  try {
-    key = readFileSync(join(home, NINE_ROUTER_KEY_FILE), 'utf8').trim()
-  } catch {
-    // Fall through to the one clear error; the OS error never names the key.
-  }
-  if (!key) {
+  if (!loadedKey) {
     throw new Error(NINE_ROUTER_KEY_MISSING_MESSAGE)
   }
-  return { ANTHROPIC_BASE_URL: NINE_ROUTER_BASE_URL, ANTHROPIC_AUTH_TOKEN: key }
+  return {
+    ANTHROPIC_BASE_URL: NINE_ROUTER_BASE_URL,
+    ANTHROPIC_AUTH_TOKEN: loadedKey
+  }
 }
 
 /** Any HTTP answer means the router is up; only a refused or timed-out connection fails. */
 export async function assertNineRouterReachable(
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: (url: string, init: { signal: AbortSignal }) => Promise<unknown> = fetch,
   timeoutMs = 3000
 ): Promise<void> {
   try {
-    await fetchImpl(NINE_ROUTER_BASE_URL, { signal: AbortSignal.timeout(timeoutMs) })
+    await fetchImpl(NINE_ROUTER_BASE_URL, {
+      signal: AbortSignal.timeout(timeoutMs)
+    })
   } catch {
     throw new Error(NINE_ROUTER_UNREACHABLE_MESSAGE)
   }
@@ -52,6 +64,7 @@ export function envPatch(
 /** Before a launch: fail clearly when the key is missing or the router is down. */
 export async function prepareNineRouterLaunch(accountChoice: string | undefined): Promise<void> {
   if (accountChoice === NINE_ROUTER_ACCOUNT_CHOICE) {
+    await loadNineRouterKey()
     nineRouterClaudeEnv()
     await assertNineRouterReachable()
   }

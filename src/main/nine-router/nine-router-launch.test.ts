@@ -6,6 +6,7 @@ import { ClaudeProfileRouter } from '../claude-accounts/profiles/routing/claude-
 import { applyClaudeEnvPatch } from '../claude-accounts/runtime-auth/environment'
 import {
   assertNineRouterReachable,
+  loadNineRouterKey,
   nineRouterClaudeEnv,
   NINE_ROUTER_KEY_MISSING_MESSAGE,
   NINE_ROUTER_UNREACHABLE_MESSAGE
@@ -45,21 +46,24 @@ function router(userHome: string): ClaudeProfileRouter {
 }
 
 describe('9router launch', () => {
-  it('reads the key from the host file and fails clearly without it', () => {
-    expect(nineRouterClaudeEnv(home(true)).ANTHROPIC_AUTH_TOKEN).toBe(FAKE_KEY)
-    expect(() => nineRouterClaudeEnv(home(false))).toThrow(NINE_ROUTER_KEY_MISSING_MESSAGE)
+  it('reads the key from the host file and fails clearly without it', async () => {
+    await loadNineRouterKey(home(true))
+    expect(nineRouterClaudeEnv().ANTHROPIC_AUTH_TOKEN).toBe(FAKE_KEY)
+    await loadNineRouterKey(home(false))
+    expect(() => nineRouterClaudeEnv()).toThrow(NINE_ROUTER_KEY_MISSING_MESSAGE)
   })
 
   it('reports an unreachable router without the key', async () => {
-    const down = (() => Promise.reject(new Error('ECONNREFUSED'))) as unknown as typeof fetch
+    const down = () => Promise.reject(new Error('ECONNREFUSED'))
     await expect(assertNineRouterReachable(down)).rejects.toThrow(NINE_ROUTER_UNREACHABLE_MESSAGE)
     await expect(
-      assertNineRouterReachable((() => Promise.resolve(new Response('', { status: 401 }))) as never)
+      assertNineRouterReachable(() => Promise.resolve(new Response('', { status: 401 })))
     ).resolves.toBeUndefined()
   })
 
-  it('only the 9router choice injects the endpoint, with no account folder', () => {
+  it('only the 9router choice injects the endpoint, with no account folder', async () => {
     const userHome = home(true)
+    await loadNineRouterKey(userHome)
     const r = router(userHome)
     const patch = r.launchEnv('9router')
     expect(patch.ANTHROPIC_BASE_URL).toBeTruthy()

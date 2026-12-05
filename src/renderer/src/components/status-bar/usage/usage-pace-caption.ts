@@ -37,7 +37,7 @@ export function paceTickPercent(
 }
 
 /** One token per signal, in t3code's tones; the number and its bar both read it. */
-const TONE = {
+export const TONE = {
   amber: 'text-amber-700 dark:text-amber-400',
   red: 'text-red-700 dark:text-red-400',
   green: 'text-emerald-700 dark:text-emerald-400'
@@ -110,7 +110,9 @@ export function formatPaceProjection(
         : { weekday: 'short', hour: 'numeric', minute: '2-digit' },
       intlLocale
     ).format(projection.runsOutAt)
-    return t('components.status-bar.usage.pace.runsOut', 'Runs out {{when}}', { when })
+    return t('components.status-bar.usage.pace.runsOut', 'Runs out {{when}}', {
+      when
+    })
   }
   const value = String(getDisplayedUsagePercentage(projection.atResetPercent, display))
   return display === 'used'

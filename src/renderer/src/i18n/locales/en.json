@@ -7020,7 +7020,19 @@
             "limited": "limited",
             "unreachable": "unreachable",
             "idle": "no usage today",
-            "offlineTitle": "9router is unreachable"
+            "offlineTitle": "9router is unreachable",
+            "accounts": "{{total}} accounts",
+            "ceiling": "ceiling {{percent}}%"
+          },
+          "NineRouterAccountsCard": {
+            "ok": "ok",
+            "avoided": "avoided",
+            "limited": "limited",
+            "title": "9router accounts",
+            "ceiling": "ceiling {{percent}}%",
+            "weekly": "weekly",
+            "agents": "agents",
+            "ceilingShort": "≤{{percent}}%"
           }
         }
       },
@@ -25090,6 +25102,15 @@
         "watchAtHint": "Percent used. Must be below red.",
         "criticalAt": "Red from",
         "criticalAtHint": "Percent used. Must be above amber ({{value}}%)."
+      },
+      "nineRouter": {
+        "title": "9router limits",
+        "description": "The status bar shows each 9router account from its usage summary. Limits and ceilings are edited in 9router; here you set where to read them and how often.",
+        "keyword": "9router",
+        "baseUrl": "9router address",
+        "baseUrlHint": "Where the 9router answers (a tunnel counts). Default: {{value}}.",
+        "refresh": "9router refresh",
+        "refreshHint": "Seconds between limit reads while the window is visible."
       }
     },
     "agentChildRow": {

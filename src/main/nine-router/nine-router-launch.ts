@@ -54,7 +54,7 @@ export async function assertNineRouterReachable(
 /** The env patch of a 9router launch; empty for any other choice (and for WSL, which has no key). */
 export function envPatch(
   accountChoice: string | undefined,
-  target?: { runtime: string }
+  target?: { runtime?: string }
 ): Partial<ReturnType<typeof nineRouterClaudeEnv>> {
   return accountChoice === NINE_ROUTER_ACCOUNT_CHOICE && target?.runtime !== 'wsl'
     ? nineRouterClaudeEnv()

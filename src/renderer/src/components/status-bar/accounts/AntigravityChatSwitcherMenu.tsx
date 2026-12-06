@@ -178,7 +178,11 @@ export function AntigravityChatSwitcherMenu({
           {accounts.map((account) => {
             const active = account.id === current
             const label = getOptionalEmailAccountPrimaryLabel(
-              { ...account, displayName: antigravityAccountName(accountNames, account.email) },
+              {
+                ...account,
+                displayName:
+                  account.displayName ?? antigravityAccountName(accountNames, account.email)
+              },
               t('accounts.antigravity.saved', 'Saved Google account')
             )
             const detail = account.email && label !== account.email ? account.email : undefined

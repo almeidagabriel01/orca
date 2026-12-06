@@ -28,7 +28,8 @@ export function antigravityUsageAccountEntries(
     selected: account.id === selectedId,
     ...readingFor(inactive, account.id),
     name: {
-      displayName: antigravityAccountName(settings?.accountNames, account.email),
+      displayName:
+        account.displayName ?? antigravityAccountName(settings?.accountNames, account.email),
       email: account.email
     },
     fallbackLabel: ownLoginLabel

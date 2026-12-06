@@ -45,7 +45,7 @@ export function antigravitySwitchAccounts(
     id: account.id,
     label:
       getAccountDisplayName({
-        displayName: antigravityAccountName(names, account.email),
+        displayName: account.displayName ?? antigravityAccountName(names, account.email),
         email: account.email
       }) ??
       account.subject ??

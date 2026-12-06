@@ -264,15 +264,13 @@ export function renderResourceUsagePopoverBody(
           )}
 
           {!resourceSnapshot && !daemonUnreachable && (
-            <div className={cn(RESOURCE_ROW_CLS, 'text-muted-foreground hover:bg-transparent')}>
-              <ResourceRowLead level={0}>
-                {memoryUnavailable
-                  ? t('resourceManager.memoryUnavailable', 'Memory unavailable')
-                  : t(
-                      'auto.components.status.bar.ResourceUsageStatusSegment.888dad8c55',
-                      'Loading…'
-                    )}
-              </ResourceRowLead>
+            <div
+              role="status"
+              className="flex h-7 shrink-0 items-center px-2 text-xs text-muted-foreground"
+            >
+              {memoryUnavailable
+                ? t('resourceManager.memoryUnavailable', 'Memory unavailable')
+                : t('auto.components.status.bar.ResourceUsageStatusSegment.888dad8c55', 'Loading…')}
             </div>
           )}
         </div>

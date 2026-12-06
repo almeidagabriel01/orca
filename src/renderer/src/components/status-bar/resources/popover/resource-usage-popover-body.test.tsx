@@ -7,6 +7,7 @@ import type { Translate } from '@/i18n/use-translate'
 import type { RuntimeHostResourceSample } from '../workspace-attribution/resource-usage-merge-types'
 import { getResourceMemoryMetricCopy } from './resource-memory-metric-copy'
 import { renderResourceUsagePopoverBody } from './resource-usage-popover-body'
+import { TooltipProvider } from '../../../ui/tooltip'
 
 afterEach(cleanup)
 
@@ -54,38 +55,40 @@ function renderBody(options: {
   runtimeHostResources?: readonly RuntimeHostResourceSample[]
 }) {
   return render(
-    renderResourceUsagePopoverBody(
-      {
-        setPopoverBodyNode: vi.fn(),
-        overview: null,
-        workspaceFilter: '',
-        setWorkspaceFilter: vi.fn(),
-        setAllCollapsed: vi.fn(),
-        unifiedRepos: [],
-        teammateRows: null,
-        resourceSnapshot: options.resourceSnapshot,
-        memoryUnavailable: options.memoryUnavailable,
-        sortOption: 'memory',
-        setSortOption: vi.fn(),
-        memoryMetricCopy: getResourceMemoryMetricCopy('footprint', testTranslate),
-        collapsedRepos: new Set(),
-        toggleRepo: vi.fn(),
-        collapsedWorktrees: new Set(),
-        activeWorktreeId: null,
-        toggleWorktree: vi.fn(),
-        navigateToWorktree: vi.fn(),
-        navigateToTab: vi.fn(),
-        openChat: vi.fn(),
-        sharedAgentUsage: null,
-        deleteWorktree: vi.fn(),
-        handleKillSession: vi.fn(),
-        appCollapsed: true,
-        setAppCollapsed: vi.fn(),
-        daemonUnreachable: false,
-        runtimeHostResources: options.runtimeHostResources
-      },
-      testTranslate
-    )
+    <TooltipProvider>
+      {renderResourceUsagePopoverBody(
+        {
+          setPopoverBodyNode: vi.fn(),
+          overview: null,
+          workspaceFilter: '',
+          setWorkspaceFilter: vi.fn(),
+          setAllCollapsed: vi.fn(),
+          unifiedRepos: [],
+          teammateRows: null,
+          resourceSnapshot: options.resourceSnapshot,
+          memoryUnavailable: options.memoryUnavailable,
+          sortOption: 'memory',
+          setSortOption: vi.fn(),
+          memoryMetricCopy: getResourceMemoryMetricCopy('footprint', testTranslate),
+          collapsedRepos: new Set(),
+          toggleRepo: vi.fn(),
+          collapsedWorktrees: new Set(),
+          activeWorktreeId: null,
+          toggleWorktree: vi.fn(),
+          navigateToWorktree: vi.fn(),
+          navigateToTab: vi.fn(),
+          openChat: vi.fn(),
+          sharedAgentUsage: null,
+          deleteWorktree: vi.fn(),
+          handleKillSession: vi.fn(),
+          appCollapsed: true,
+          setAppCollapsed: vi.fn(),
+          daemonUnreachable: false,
+          runtimeHostResources: options.runtimeHostResources
+        },
+        testTranslate
+      )}
+    </TooltipProvider>
   )
 }
 

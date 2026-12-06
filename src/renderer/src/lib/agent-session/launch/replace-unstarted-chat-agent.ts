@@ -1,3 +1,4 @@
+import { ownWorkspaceKeys } from '@/lib/workspace/ownership/own-workspace-entries'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
@@ -21,7 +22,7 @@ export function replaceUnstartedChatAgent(args: {
   accountChoice?: string
 }): boolean {
   const state = useAppStore.getState()
-  const found = Object.keys(state.unifiedTabsByWorktree).flatMap((worktreeId) => {
+  const found = ownWorkspaceKeys(state.unifiedTabsByWorktree).flatMap((worktreeId) => {
     const tab = structuredChatTabBySessionId(
       state.unifiedTabsByWorktree,
       worktreeId,

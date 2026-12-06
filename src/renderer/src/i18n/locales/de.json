@@ -26169,7 +26169,6 @@
         "freshRestarts_one": "{{count}} beginnt ein neues Gespräch, weil Orca nicht weiß, in welchem sie war.",
         "freshRestarts_other": "{{count}} beginnen neue Gespräche, weil Orca nicht weiß, in welchen sie waren."
       },
-      "renameFailed": "Antigravity-Konto konnte nicht aktualisiert werden.",
       "openSwitcherAria": "Antigravity-Details und Kontowechsler öffnen",
       "lastReadAgo": "Zuletzt gelesen {{time}}",
       "notReadYet": "Noch nicht gelesen",
@@ -26310,7 +26309,12 @@
     "rename": {
       "action": "Umbenennen",
       "label": "Anzeigename",
-      "unsupportedHost": "Aktualisiere Orca auf {{host}}, um diese Einstellung dort zu ändern."
+      "unsupportedHost": "Aktualisiere Orca auf {{host}}, um diese Einstellung dort zu ändern.",
+      "title": "Konto umbenennen",
+      "description": "Nur der in Orca angezeigte Name ändert sich. Leer lassen, um {{email}} anzuzeigen.",
+      "reset": "Auf Standard zurücksetzen",
+      "cancel": "Abbrechen",
+      "save": "Speichern"
     },
     "defaultBadge": "Standard",
     "ownLogin": "Login dieses Computers",
@@ -31386,8 +31390,7 @@
     "sameAsTextDefault": "Wie Standard · {{value0}}",
     "effortDefault": "Standard",
     "chatChoicesNote": "Modell- oder Effort-Auswahlen für {{agent}} ohne CLI-Flag gelten für Chats.",
-    "composedChoicesNote": "Effort- und Geschwindigkeitsauswahlen für {{agent}} sind im Modellargument enthalten.",
-    "showAllAgents": "Alle Agents anzeigen"
+    "composedChoicesNote": "Effort- und Geschwindigkeitsauswahlen für {{agent}} sind im Modellargument enthalten."
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} steuert einen Browser-Tab",

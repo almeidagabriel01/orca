@@ -5860,7 +5860,7 @@
             "idle": "今日は使用なし",
             "offlineTitle": "9router に接続できません",
             "ceiling": "上限 {{percent}}%",
-            "agentsActive": "アクティブなエージェント {{total}} 件",
+            "agentsActive": "アクティブなAgent {{total}} 件",
             "source": "ソース: 9router"
           },
           "NineRouterAccountsCard": {
@@ -5870,7 +5870,7 @@
             "title": "9router アカウント",
             "ceiling": "上限 {{percent}}%",
             "weekly": "週",
-            "agents": "エージェント",
+            "agents": "Agent",
             "ceilingShort": "≤{{percent}}%",
             "fiveHour": "5時間"
           }
@@ -22283,9 +22283,9 @@
         "continuedWithAgent": "{{agent}} で続行しました",
         "from": "{{from}} から",
         "showAll": "すべてのプロバイダーを表示",
-        "removeAttachments": "別のエージェントを選ぶには添付ファイルを削除してください。",
-        "busyHint": "エージェントが応答中です。アカウントを選ぶと、先にターンが停止します。",
-        "refusedTurnRunning": "エージェントがまだ応答中のため、チャットは切り替えられていません。ターンを停止して {{target}} で続行しますか？",
+        "removeAttachments": "別のAgentを選ぶには添付ファイルを削除してください。",
+        "busyHint": "Agentが応答中です。アカウントを選ぶと、先にターンが停止します。",
+        "refusedTurnRunning": "Agentがまだ応答中のため、チャットは切り替えられていません。ターンを停止して {{target}} で続行しますか？",
         "agyEveryChat": "Antigravity のすべてのチャットを切り替え"
       },
       "visualImageNotFound": "画像が見つかりません",
@@ -25628,7 +25628,6 @@
         "unsavedLogin": "agy の以前のログイン",
         "freshRestarts_other": "{{count}} 件は、Orca が元の会話を特定できないため、新規会話を開始します。"
       },
-      "renameFailed": "Antigravity アカウントを更新できませんでした。",
       "openSwitcherAria": "Antigravity の詳細とアカウント切り替えを開く",
       "lastReadAgo": "最終取得 {{time}}",
       "notReadYet": "未取得",
@@ -25755,7 +25754,12 @@
     "rename": {
       "action": "名前を変更",
       "label": "表示名",
-      "unsupportedHost": "この設定を変更するには、{{host}} の Orca を更新してください。"
+      "unsupportedHost": "この設定を変更するには、{{host}} の Orca を更新してください。",
+      "title": "アカウント名を変更",
+      "description": "Orca での表示名だけが変わります。空欄にすると {{email}} が表示されます。",
+      "reset": "デフォルトにリセット",
+      "cancel": "キャンセル",
+      "save": "保存"
     },
     "defaultBadge": "既定",
     "ownLogin": "このコンピュータのログイン",
@@ -26617,7 +26621,7 @@
       "collapseCard": "{{value0}} を折りたたむ",
       "outsideCount": "キュー外の重い処理 {{count}} 件",
       "terminals_one": "ターミナル {{count}} 件",
-      "agents_one": "エージェント {{count}} 件",
+      "agents_one": "Agent {{count}} 件",
       "commands_one": "コマンド {{count}} 件",
       "cores_one": "コア {{count}} 個"
     },
@@ -27429,8 +27433,7 @@
     "sameAsTextDefault": "デフォルトと同じ · {{value0}}",
     "effortDefault": "既定",
     "chatChoicesNote": "CLI フラグがない {{agent}} のモデルまたは推論レベルの選択はチャットに適用されます。",
-    "composedChoicesNote": "{{agent}} の推論レベルと速度の選択はモデルの引数に含まれます。",
-    "showAllAgents": "すべての Agent を表示"
+    "composedChoicesNote": "{{agent}} の推論レベルと速度の選択はモデルの引数に含まれます。"
   },
   "wslMove": {
     "entry": {

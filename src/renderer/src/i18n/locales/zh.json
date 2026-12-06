@@ -25798,7 +25798,6 @@
         "unsavedLogin": "agy 之前的登录",
         "freshRestarts_other": "{{count}} 个会开始新的对话，因为 Orca 不知道原来对应的是哪个对话"
       },
-      "renameFailed": "无法更新 Antigravity 账户。",
       "openSwitcherAria": "打开 Antigravity 详情和账号切换器",
       "lastReadAgo": "上次读取 {{time}}",
       "notReadYet": "尚未读取",
@@ -25919,7 +25918,12 @@
     "rename": {
       "action": "重命名",
       "label": "显示名称",
-      "unsupportedHost": "请更新 {{host}} 上的 Orca 以在那里更改此设置"
+      "unsupportedHost": "请更新 {{host}} 上的 Orca 以在那里更改此设置",
+      "title": "重命名账户",
+      "description": "只会更改 Orca 中显示的名称，留空则显示 {{email}}",
+      "reset": "重置为默认",
+      "cancel": "取消",
+      "save": "保存"
     },
     "selection": {
       "claudeRemoteWslDefaultUnavailable": "暂时还不能把这台主机的 WSL 账户切回系统默认",
@@ -27556,8 +27560,7 @@
     "effortDefault": "默认",
     "chatChoicesNote": "没有 CLI 标志的 {{agent}} 模型或推理力度选项适用于聊天",
     "composedChoicesNote": "{{agent}} 的推理力度和速度选项包含在模型参数中",
-    "searchAgents": "搜索智能体…",
-    "showAllAgents": "显示所有智能体"
+    "searchAgents": "搜索智能体…"
   },
   "wslMove": {
     "entry": {

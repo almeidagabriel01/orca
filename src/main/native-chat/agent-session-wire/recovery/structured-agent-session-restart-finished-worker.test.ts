@@ -23,7 +23,11 @@ function restartResume(workerDispatchesSettled: boolean) {
   }
   const handle = codexProviderHandle(THREAD)
   const deps = {
-    store: { getRecord: () => record(), getConversation: () => record() },
+    store: {
+      getRecord: () => record(),
+      getConversation: () => record(),
+      isSessionExplicitlyClosed: () => false
+    },
     adapter: {},
     recoveryCapsule: capsule,
     logger: { warn: () => {}, info: () => {}, error: () => {} },

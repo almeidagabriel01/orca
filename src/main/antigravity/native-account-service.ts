@@ -275,7 +275,7 @@ export class AntigravityAccountService {
     if (
       current &&
       !current.identity &&
-      vault.accounts.some((account) => account.subject) &&
+      // Fork: an unmanaged host login (no saved account yet) is identified too.
       !vault.accounts.some((account) => this.matches(account, current!))
     ) {
       current = await this.rewrittenLogins.identify(current, vault.accounts, (account, login) =>

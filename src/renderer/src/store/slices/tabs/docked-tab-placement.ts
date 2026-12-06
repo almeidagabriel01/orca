@@ -1,3 +1,4 @@
+import { ownWorkspaceEntries } from '@/lib/workspace/ownership/own-workspace-entries'
 import type { StoreApi } from 'zustand'
 import type { AppState } from '../../types'
 import type { TabsSlice, TabsSliceGet, TabsSliceSet } from './tabs-slice-contract'
@@ -80,7 +81,7 @@ export function followDockedTabs(api: StoreApi<AppState>): void {
     ) {
       return
     }
-    for (const [worktreeId, tabs] of Object.entries(state.unifiedTabsByWorktree)) {
+    for (const [worktreeId, tabs] of ownWorkspaceEntries(state.unifiedTabsByWorktree)) {
       const groups = state.groupsByWorktree[worktreeId]
       if (
         !groups ||

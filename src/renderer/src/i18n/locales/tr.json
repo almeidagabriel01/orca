@@ -26178,7 +26178,6 @@
         "freshRestarts_one": "{{count}} oturum yeni bir konuşma başlatır çünkü Orca o oturumun hangi konuşmaya ait olduğunu bilmiyor.",
         "freshRestarts_other": "Orca hangi konuşmalarda olduklarını bilmediği için {{count}} oturum yeni konuşma başlatır."
       },
-      "renameFailed": "Antigravity hesabı güncellenemedi.",
       "openSwitcherAria": "Antigravity ayrıntılarını ve hesap değiştiriciyi aç",
       "lastReadAgo": "Son okuma {{time}}",
       "notReadYet": "Henüz okunmadı",
@@ -26319,7 +26318,12 @@
     "rename": {
       "action": "Yeniden adlandır",
       "label": "Görünen Ad",
-      "unsupportedHost": "Bu ayarı orada değiştirmek için {{host}} üzerindeki Orca'yı güncelleyin."
+      "unsupportedHost": "Bu ayarı orada değiştirmek için {{host}} üzerindeki Orca'yı güncelleyin.",
+      "title": "Hesabı yeniden adlandır",
+      "description": "Yalnızca Orca’da görünen ad değişir. {{email}} adresinin görünmesi için bu alanı boş bırakın.",
+      "reset": "Varsayılana sıfırla",
+      "cancel": "İptal",
+      "save": "Kaydet"
     },
     "defaultBadge": "varsayılan",
     "ownLogin": "Bu bilgisayarın oturumu",
@@ -31794,8 +31798,7 @@
     "noChat": "{{agent}} için sohbet yok",
     "noTerminal": "{{agent}} için terminal yok",
     "openAsChat": "Sohbet olarak aç",
-    "openAsTerminal": "Terminal olarak aç",
-    "showAllAgents": "Tüm ajanları göster"
+    "openAsTerminal": "Terminal olarak aç"
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} bir tarayıcı sekmesini kontrol ediyor",

@@ -25807,7 +25807,6 @@
         "unsavedLogin": "agy 先前的登入帳戶",
         "freshRestarts_other": "{{count}} 個會開始新的對話，因為 Orca 不知道它們原本的對話。"
       },
-      "renameFailed": "無法更新 Antigravity 帳戶。",
       "openSwitcherAria": "開啟 Antigravity 詳細資訊與帳號切換器",
       "lastReadAgo": "上次讀取 {{time}}",
       "notReadYet": "尚未讀取",
@@ -25945,7 +25944,12 @@
     "rename": {
       "action": "重新命名",
       "label": "顯示名稱",
-      "unsupportedHost": "請更新 {{host}} 上的 Orca，才能在那裡變更此設定。"
+      "unsupportedHost": "請更新 {{host}} 上的 Orca，才能在那裡變更此設定。",
+      "title": "重新命名帳戶",
+      "description": "只會變更 Orca 顯示的名稱。留空則顯示 {{email}}。",
+      "reset": "重設為預設值",
+      "cancel": "取消",
+      "save": "儲存"
     },
     "defaultBadge": "預設",
     "ownLogin": "此電腦的登入",
@@ -30986,8 +30990,7 @@
     "sameAsTextDefault": "與預設值相同 · {{value0}}",
     "effortDefault": "預設",
     "chatChoicesNote": "沒有 CLI 旗標的 {{agent}} 模型或推理力度選項適用於聊天。",
-    "composedChoicesNote": "{{agent}} 的推理力度和速度選項包含在模型引數中。",
-    "showAllAgents": "顯示所有代理程式"
+    "composedChoicesNote": "{{agent}} 的推理力度和速度選項包含在模型引數中。"
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} 正在控制一個瀏覽器分頁",

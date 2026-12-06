@@ -1,4 +1,4 @@
-import { buildAiVaultListRows, pickAiVaultSessionAlongside } from './ai-vault-session-list-helpers'
+import { buildAiVaultListRows, pickAiVaultSessionAlongside } from './ai-vault-session-list-rows'
 import { SubagentExpansionProvider } from './ai-vault-subagent-expansion'
 import { aiVaultOtherMachineLabel } from '../session-actions/ai-vault-session-other-machine'
 import { useVirtualizer } from '@tanstack/react-virtual'

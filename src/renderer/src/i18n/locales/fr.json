@@ -26415,7 +26415,6 @@
         "bodyFreshCount_many": "{{count}} d’entre elles commencent de nouvelles conversations, car Orca ne sait pas dans lesquelles elles se trouvaient.",
         "body_many": "{{count}} sessions Antigravity sont toujours actives sur {{previous}}. Le redémarrage poursuit chaque conversation sur {{next}}. Les sessions occupées interrompent leur travail en cours et redémarrent maintenant."
       },
-      "renameFailed": "Échec de la mise à jour du compte Antigravity.",
       "openSwitcherAria": "Ouvrir les détails Antigravity et le sélecteur de compte",
       "lastReadAgo": "Dernière lecture {{time}}",
       "notReadYet": "Pas encore lu",
@@ -26548,7 +26547,12 @@
     "rename": {
       "action": "Renommer",
       "label": "Nom d'affichage",
-      "unsupportedHost": "Mettez à jour Orca sur {{host}} pour y modifier ce paramètre."
+      "unsupportedHost": "Mettez à jour Orca sur {{host}} pour y modifier ce paramètre.",
+      "title": "Renommer le compte",
+      "description": "Seul le nom affiché par Orca change. Laissez vide pour afficher {{email}}.",
+      "reset": "Rétablir la valeur par défaut",
+      "cancel": "Annuler",
+      "save": "Enregistrer"
     },
     "defaultBadge": "par défaut",
     "ownLogin": "Connexion de cet ordinateur",
@@ -26900,6 +26904,7 @@
       "emptyOutside_other": "Rien dans la file. {{count}} processus lourds tournent hors de la file.",
       "suggestMove_one": "1 tâche peut tourner sur {{value0}} maintenant",
       "suggestMove_other": "{{count}} tâches peuvent tourner sur {{value0}} maintenant",
+      "suggestMove_many": "{{count}} tâches peuvent tourner sur {{value0}} maintenant",
       "suggestMoveAction": "Déplacer {{value0}} vers {{value1}}",
       "fitsOn": "tient sur {{value0}}",
       "idle": "inactif",
@@ -28264,8 +28269,7 @@
     "sameAsTextDefault": "Identique au modèle par défaut · {{value0}}",
     "effortDefault": "Par défaut",
     "chatChoicesNote": "Les choix de modèle ou d’effort de {{agent}} sans option CLI s’appliquent aux chats.",
-    "composedChoicesNote": "Les choix d’effort et de vitesse de {{agent}} sont inclus dans l’argument du modèle.",
-    "showAllAgents": "Afficher tous les agents"
+    "composedChoicesNote": "Les choix d’effort et de vitesse de {{agent}} sont inclus dans l’argument du modèle."
   },
   "wslMove": {
     "entry": {

@@ -9516,9 +9516,7 @@
           "details": "Details",
           "retryButton": "Retry",
           "copyDetails": "Copy details",
-          "copied": "Copied",
-          "wslHostsOffOpenSettings": "Open settings",
-          "wslHostsOffHint": "Orca doesn't connect this host at launch while they're off. Connect it, or turn WSL hosts back on."
+          "copied": "Copied"
         },
         "LocalGitToolchainScanBanner": {
           "xcodeLicenseTitle": "Accept the Xcode license to use Git",

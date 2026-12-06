@@ -53,11 +53,19 @@ upstream's latest stable release is newer than the fork's base, it merges upstre
 typechecks (`pnpm tc`), runs the test files the fork adds or changes, bumps to
 `<upstream>-fork.1`, pushes and starts `Fork release`.
 
+Conflicts in `src/renderer/src/i18n/locales/*.json` and `mobile/src/i18n/locales/*.json` resolve
+themselves (`config/scripts/fork/merge-locale-json.mjs`): union of keys, and a key both sides changed
+takes upstream's value; a deletion on one side never removes a key the other still has. The two
+React Compiler baselines and the `package.json` version line keep their own rules.
+
 On a conflict or a failing check nothing is pushed or released. An issue labelled `upstream-sync`,
 titled `Sync com o Orca original falhou: vX`, lists the upstream version and commit, the
 conflicting files or the failed step, and the run link. A second failure for the same version
 comments on the open issue. A later run that pushes vX, or finds `fork-main` already on it, closes
-the issue. Every `gh` call acts on this repo through `GH_REPO`: the merge adds an `upstream`
+the issue, and so does any older open `upstream-sync` issue (the merge takes all of upstream `main`, so
+it covers older versions); a newer issue also closes the older ones. The issue lists each conflict that
+needs a person with how many fork commits touched the file since the last merge (above 0 means the file
+is the fork's) and its latest subject. Every `gh` call acts on this repo through `GH_REPO`: the merge adds an `upstream`
 remote, which `gh` would otherwise pick.
 
 Every run also disables any active workflow other than `fork-release.yml` and `fork-sync.yml`,
@@ -106,3 +114,25 @@ certificate, so every release must use the same one. A certificate needs no Appl
 `openssl req -x509 -newkey rsa:3072 -nodes -days 9125` with `extendedKeyUsage=critical,codeSigning`,
 then `openssl pkcs12 -export -legacy`. Keep the .p12 safe: secrets cannot be read back. A new
 certificate costs one more round of permission prompts.
+
+## Por que o sync conflita
+
+Medido no merge de upstream v1.4.293 (fork-main em v1.4.292): upstream mexeu em 563 arquivos, o fork em
+1087, e 44 arquivos foram tocados pelos dois; 18 conflitaram.
+
+- **Catálogos de i18n (11 locales do desktop, 11 do mobile).** Upstream e fork acrescentam chaves na
+  mesma região do JSON a cada release, então o merge textual do git conflita em todos os idiomas ao
+  mesmo tempo. Era a maior parte dos conflitos (11 de 18 na v1.4.293, dezenas nas v1.4.291 e v1.4.292).
+  Agora o workflow faz o merge por chave.
+- **Telas de contas em `settings/accounts/**`** (apelidos globais, lápis de renomear, Antigravity),
+  **`runtime-client-settings.ts`** e **`host-owned-settings.ts`**. O fork reescreveu partes de arquivos
+  que o upstream também altera quase todo dia (contas, configurações, agent session). Esses não têm
+  solução automática: o conflito é de lógica. Para reduzir, novas funções do fork devem ir em
+  arquivos próprios do fork, com o mínimo de linhas nos arquivos do upstream.
+- **Baselines gerados** (`react-compiler-*`, `main-blocking-helper-baseline.txt`) e a linha de versão do
+  `package.json`: já tratados no workflow (pegar o do upstream e regenerar; manter a versão do fork).
+- **Merge mais frequente não ajuda.** O upstream publica 1 a 3 releases por dia e cada merge já cobre
+  ~90 commits; os arquivos em conflito são os mesmos, e cada merge a mais repetiria install,
+  typecheck e testes, abriria mais issues e disputaria `fork-main` com os PRs dos workers.
+- **Issue antiga ficava aberta** quando um merge era feito à mão (caso da v1.4.291): o workflow só
+  fechava a issue da versão que ele mesmo empurrava.

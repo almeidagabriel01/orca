@@ -22,6 +22,7 @@ import {
   isEditingAccountName,
   renderAccountNameInput
 } from '../account-name-field'
+import { AccountPauseButton } from '../account-pause-button'
 import { AccountCard, AccountCardTag } from '../account-card'
 import { AccountRowActionButton } from '../provider-account-list'
 import { getObservedCodexAccountPlan } from '@/lib/provider-accounts/observed-account-plans'
@@ -67,12 +68,11 @@ export function renderCodexAccountRow(
         accountId: account.id
       })
   const needsReauthentication = Boolean(accountAuthWarning)
+  const accountRuntimeView = getProviderAccountRuntime(account)
+  const pauseControl = accountRuntimeView.runtime === 'host' ? model.pausedAccounts : undefined
+  const isPaused = pauseControl?.isPaused('codex', account.id) === true
   const accountDetail = getCodexAccountDisplayDetail(account, codexAccounts.accounts)
-  const plan = getObservedCodexAccountPlan(
-    codexAccountUsage,
-    account,
-    getProviderAccountRuntime(account)
-  )
+  const plan = getObservedCodexAccountPlan(codexAccountUsage, account, accountRuntimeView)
   const editing = isEditingAccountName(model, nameTarget)
   const isReauthing = codexAction === `reauth:${account.id}`
   const isRemoving = codexAction === `remove:${account.id}`
@@ -110,6 +110,7 @@ export function renderCodexAccountRow(
         </AccountCardTag>
       }
       active={isActive}
+      paused={isPaused}
       attention={
         needsReauthentication &&
         t('auto.components.settings.AccountsPane.589eba1eee', 'Needs re-auth')
@@ -142,6 +143,14 @@ export function renderCodexAccountRow(
       actions={
         <>
           {/* Keep maintenance actions lighter so account selection remains primary in dense lists. */}
+          {pauseControl ? (
+            <AccountPauseButton
+              paused={isPaused}
+              disabled={isRemoving}
+              onToggle={() => pauseControl.toggle('codex', account.id)}
+              t={t}
+            />
+          ) : null}
           <AccountRenameButton
             t={t}
             disabled={isRemoving}

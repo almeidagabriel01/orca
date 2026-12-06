@@ -16,6 +16,7 @@ import {
   getSettingsProjectHostRepo,
   getSettingsProjectSelectedSetup
 } from '../navigation/settings-project-list'
+import { getSettingsGroupSectionId } from '../navigation/settings-project-tree'
 import { RepositoryCheckoutsSection } from '../repository/hosts/RepositoryHostSetupsSection'
 import { translate } from '@/i18n/i18n'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
@@ -69,7 +70,7 @@ export function renderProjectSettingsSections(
         if (!owner) {
           return null
         }
-        const id = `group-${encodeURIComponent(owner.id)}`
+        const id = getSettingsGroupSectionId(owner.id)
         return (
           <SettingsSection
             key={id}

@@ -7526,8 +7526,8 @@
               "unstoppedPty": "Orca 无法确认此工作区中的每个终端都已退出，因此在删除任何文件前已停止，可使用强制删除仍然移除",
               "unstoppedPtyLive": "此工作区仍有正在运行的终端，因此 Orca 在删除任何文件前已停止，强制删除会终止这些终端并丢弃其中未提交的工作，",
               "submodules": "此工作区包含子模块，Git 只能通过强制删除来移除它，强制删除还会永久删除这些子模块中从未推送的内容：提交、本地分支和贮藏",
-              "runningAgentSession": "此工作区仍有运行中的代理会话，因此 Orca 尚未删除任何文件，强制删除将关闭这些会话，并丢弃其中的工作",
-              "runningAgentSessionLive": "此工作区仍有正在运行且 Orca 无法关闭的代理会话，因此删除操作在处理任何文件之前已停止，强制删除会丢弃这些会话中尚未保存的工作"
+              "runningAgentSession": "Orca 无法确认此工作区中的代理会话是否已全部关闭。如仍要删除此工作区，请选择“强制删除”。",
+              "runningAgentSessionLive": "此工作区仍有正在运行且 Orca 无法关闭的代理会话。“强制删除”会丢弃这些会话持有的所有工作。"
             },
             "failure": {
               "archive": {
@@ -14532,7 +14532,8 @@
           "resets": "{{when}} 重置",
           "staleUsage": "上次已知用量 — 最近一次刷新失败：{{reason}}",
           "usageLabel": "用量",
-          "noAllowance": "Copilot 报告此账户没有 AI 额度"
+          "noAllowance": "Copilot 报告此账户没有 AI 额度",
+          "statusLoadFailed": "无法读取 Copilot CLI 登录信息"
         },
         "AccountSyncButton": {
           "failed": "无法与所有主机同步账号。",
@@ -20598,7 +20599,8 @@
         "clearAfterSending": "你之前的消息仍在发送中，发送完成后再运行 /clear",
         "compactAfterSending": "你之前的消息仍在发送中，发送完成后再运行 /compact",
         "pendingWork": "在使用此命令之前，请等待挂起的工作和消息完成",
-        "mailOwnerUnconfirmed": "Orca 无法确认此消息是否仍是发给此聊天的"
+        "mailOwnerUnconfirmed": "Orca 无法确认此消息是否仍是发给此聊天的",
+        "goalsDisabled": "此智能体的配置中已关闭目标功能，因此未更改目标"
       },
       "composer": {
         "planMode": "规划",
@@ -23872,7 +23874,8 @@
       "baseBranchLookupFailedHelp": "请重试，或在“创建来源”中选择基准分支",
       "dropTooManyPaths": "拖放内容包含的路径过多",
       "dropPathsTooLarge": "拖放路径列表过大",
-      "fileOwnerResolveFailed": "解析文件所属主机失败"
+      "fileOwnerResolveFailed": "解析文件所属主机失败",
+      "undoCreateKeptContent": "“{{name}}”创建后添加了内容，因此撤销时已将其保留"
     },
     "agentNotes": {
       "targetSelected": "所选",
@@ -26218,7 +26221,8 @@
         "unstoppedPty": "仍有终端进程在运行，无法删除。",
         "submodules": "包含子模块。强制删除将永久移除其中未推送的提交、本地分支和贮藏。",
         "orphanDirectory": "工作区文件夹仍留在磁盘上，但未在 Git 中注册。",
-        "missingRegistration": "工作树已不再注册于 Git。"
+        "missingRegistration": "工作树已不再注册于 Git。",
+        "runningAgentSessionUnconfirmed": "无法确认所有代理会话都已关闭。"
       },
       "uncountedDirtyDetail": "有未提交的更改（文件列表不可用）",
       "grandchildPreservedShort": "将保留在其父工作区下。",
@@ -27885,7 +27889,10 @@
         "linearTeam": "{{count}} 个 Linear 团队",
         "people": "{{count}} 人",
         "linearProject_one": "一个 Linear 项目",
-        "linearProject_other": "{{count}} 个 Linear 项目"
+        "linearProject_other": "{{count}} 个 Linear 项目",
+        "githubAccount_other": "{{count}} 个 GitHub 账户",
+        "slackWorkspace_other": "{{count}} 个 Slack 工作区",
+        "linearWorkspace_other": "{{count}} 个 Linear 工作区"
       },
       "newDraft": "设置一个自动化，在以下情况运行： ",
       "addDraft": "修改自动化“{{name}}”，让它在以下情况也运行： ",
@@ -32011,5 +32018,10 @@
     "toDo": "待办",
     "itemNoLongerNeedsYou": "不再需要你",
     "rowCount_other": "{{count}} 项"
+  },
+  "workspaceCleanup": {
+    "removal": {
+      "replacementCheckoutKept": "新的仓库副本正在使用此文件夹，因此保留了该文件夹"
+    }
   }
 }

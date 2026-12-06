@@ -104,8 +104,7 @@ export function AccountsPane({
   const isCurrentAccountOwner = (): boolean => currentAccountOwnerKeyRef.current === accountOwnerKey
   // Keep real names separate so scope labels cannot interpolate prose fallbacks.
   const remoteServerName = isRemoteAccountScope
-    ? (runtimeEnvironments.find((environment) => environment.id === scopeEnvironmentId)?.name ??
-      null)
+    ? (runtimeEnvironments.find((entry) => entry.id === scopeEnvironmentId)?.name ?? null)
     : null
   const remoteServerLabel = isRemoteAccountScope
     ? (remoteServerName ??
@@ -185,12 +184,10 @@ export function AccountsPane({
     remoteOwner: isRemoteAccountScope,
     ownerPlatform: accountOwnerPlatform
   }
-  const visibleClaudeAccounts = claudeAccounts.accounts.filter((account) =>
+  const matchesView = (account: Parameters<typeof providerAccountMatchesView>[0]) =>
     providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
-  )
-  const visibleCodexAccounts = codexAccounts.accounts.filter((account) =>
-    providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
-  )
+  const visibleClaudeAccounts = claudeAccounts.accounts.filter(matchesView)
+  const visibleCodexAccounts = codexAccounts.accounts.filter(matchesView)
   const activeCodexAccountId = getProviderAccountActiveIdForView(codexAccounts, accountRuntime)
   // System identity reflects the host’s ~/.codex; per-distro WSL uses generic copy.
   const systemCodexIdentity =
@@ -265,6 +262,7 @@ export function AccountsPane({
       ...accountOrder,
       save: automaticSwitching?.enabled ? accountOrder.save : undefined
     },
+    pausedAccounts: automaticSwitching?.pausedAccounts,
     accountOwner,
     updateSettings,
     updateSettingsOrThrow,
@@ -341,6 +339,7 @@ export function AccountsPane({
     node: React.JSX.Element
   ): React.JSX.Element | null => (readsOwnerLocalAccounts && matches(entries) ? node : null)
   const automaticSwitchLabel = t('accounts.automaticSwitch.title', 'Switch accounts automatically')
+  const devinKey = `devin:${accountOwnerKey}`
   const visibleSections = [
     automaticSwitching && matchesSettingsSearch(searchQuery, { title: automaticSwitchLabel }) ? (
       <AutomaticAccountSwitchingSetting
@@ -367,6 +366,7 @@ export function AccountsPane({
         owner={accountOwner}
         accountSwitchingEnabled={accountOrder !== undefined}
         reorderEnabled={automaticSwitching?.enabled === true}
+        pausedAccounts={automaticSwitching?.pausedAccounts}
         target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
         label={accountRuntimeSentenceLabel}
         ownerPlatform={accountOwnerPlatform}
@@ -378,7 +378,7 @@ export function AccountsPane({
     ),
     managedDataSection('opencode', accountOwnerKey),
     matches(getAccountsOpencodeSearchEntries()) ? renderOpenCodeAccountsSection(model, t) : null,
-    managedDataSection('devin', `devin:${accountOwnerKey}`),
+    managedDataSection('devin', devinKey),
     ...renderAccountsUsageSections({
       searchQuery,
       accountOwnerKey,

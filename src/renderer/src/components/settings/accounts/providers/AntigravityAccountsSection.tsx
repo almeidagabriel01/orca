@@ -42,6 +42,7 @@ import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
 import { AccountRenameDialog } from '../account-rename-dialog'
 import { ProviderNotInstalledSection } from '../provider-not-installed'
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
+import type { AccountsPanePaused } from '../account-pause-button'
 import {
   reconcileAntigravityStateRenames,
   runAntigravityAccountRename,
@@ -58,6 +59,7 @@ export function AntigravityAccountsSection({
   owner,
   accountSwitchingEnabled,
   reorderEnabled,
+  pausedAccounts,
   target,
   label,
   ownerPlatform
@@ -65,6 +67,7 @@ export function AntigravityAccountsSection({
   owner: RuntimeClientTarget
   accountSwitchingEnabled: boolean
   reorderEnabled: boolean
+  pausedAccounts?: AccountsPanePaused
   target: AntigravityAccountTarget
   label: string
   ownerPlatform?: string | null
@@ -375,6 +378,7 @@ export function AntigravityAccountsSection({
             }
             renamingAccountIds={renamingAccountIds}
             onRename={setRenameTarget}
+            pause={chats ? pausedAccounts : undefined}
             {...(signInControls ? { signIn: signInControls } : {})}
           />
           {chats ? (

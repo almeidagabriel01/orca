@@ -257,7 +257,8 @@ export function getSettingsProjectHostRepo(
   }
   // Why only this host's row: another host's record would show, and save, the wrong host's settings.
   return repos.find(
-    (repo) => repo.id === effectiveSetup.repoId && getRepoExecutionHostId(repo) === effectiveSetup.hostId
+    (repo) =>
+      repo.id === effectiveSetup.repoId && getRepoExecutionHostId(repo) === effectiveSetup.hostId
   )
 }
 

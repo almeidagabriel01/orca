@@ -351,10 +351,7 @@ export function AgentLaunchPickerMenu({
               {choice.label}
             </DropdownMenuItem>
           ))}
-          {!showBlankTerminal &&
-          !visible.length &&
-          !setups.length &&
-          !shownChoices.length ? (
+          {!showBlankTerminal && !visible.length && !setups.length && !shownChoices.length ? (
             <DropdownMenuItem disabled>
               {t('auto.components.agent.AgentCombobox.579c768bde', 'No agents match your search.')}
             </DropdownMenuItem>

@@ -13,6 +13,7 @@ import type { AntigravityChatSignInControls } from '../../../provider-accounts/u
 import { AccountCard, AccountCardPlaceholder, AccountCardTag } from '../account-card'
 import { SavedAccountList } from '../provider-account-list'
 import { AntigravitySavedAccountCard } from './AntigravitySavedAccountCard'
+import { antigravityUnreadAccountCopy } from './antigravity-unread-account-copy'
 
 export type AntigravityAccountAction = 'List' | 'ReadCurrent' | 'AddCurrent' | 'Select' | 'Remove'
 
@@ -213,27 +214,12 @@ export function AntigravityAgyAccountRows({
       />
     )
   } else if (!signingIn && unread) {
-    // The last verified login stands in while the keychain can't be read.
-    const fallbackEmail =
-      current?.lastKnownEmail ??
-      state?.accounts.find((a) => a.id === state.selectedAccountId)?.email ??
-      null
+    const unreadCopy = antigravityUnreadAccountCopy(state, t)
     cards.push(
       <AccountCard
         key="current"
-        title={fallbackEmail ?? t('accounts.antigravity.signedInUnread', 'agy is signed in')}
-        detail={
-          currentError ?? (
-            <span className="min-w-0">
-              {fallbackEmail
-                ? t('accounts.antigravity.unreadFallbackDetail', 'Last known login · keychain changed')
-                : t(
-                    'accounts.antigravity.unreadDetail',
-                    'Show the account to see which one. macOS may ask you to allow keychain access.'
-                  )}
-            </span>
-          )
-        }
+        title={unreadCopy.title}
+        detail={currentError ?? <span className="min-w-0">{unreadCopy.detail}</span>}
         actions={
           <Button
             size="xs"

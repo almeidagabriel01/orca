@@ -268,7 +268,10 @@ export function renderResourceUsagePopoverBody(
               <ResourceRowLead level={0}>
                 {memoryUnavailable
                   ? t('resourceManager.memoryUnavailable', 'Memory unavailable')
-                  : t('auto.components.status.bar.ResourceUsageStatusSegment.888dad8c55', 'Loading…')}
+                  : t(
+                      'auto.components.status.bar.ResourceUsageStatusSegment.888dad8c55',
+                      'Loading…'
+                    )}
               </ResourceRowLead>
             </div>
           )}

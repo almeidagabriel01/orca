@@ -77,7 +77,6 @@ function CollapsedNewTabMenu({
             model={MODEL}
             entries={entries}
             hideSearch
-            collapseUnready
             accounts={accounts}
             runLaunch={() => true}
           />

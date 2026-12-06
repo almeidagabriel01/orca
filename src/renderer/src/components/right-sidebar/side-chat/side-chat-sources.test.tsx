@@ -6,6 +6,7 @@ import { usePublishSideChatSource, useSideChatSourceStore } from './side-chat-so
 
 const surface = (): NativeChatSideChat => ({
   notReadyReason: null,
+  opening: false,
   finishedForkItemId: 'item',
   open: async () => ({ started: true }),
   reportForkPoint: () => {}

@@ -26,6 +26,7 @@ export const DIAGNOSTICS_METHODS = [
   defineMethod({
     name: 'diagnostics.memory',
     permission: 'workspace',
+    share: 'not-shared',
     params: DiagnosticsMemoryParams,
     handler: async ({ withChats }, { runtime, caller }) => {
       // Paired machines get terminals only unless they ask for chats, which older clients never do.
@@ -39,6 +40,7 @@ export const DIAGNOSTICS_METHODS = [
   defineMethod({
     name: 'diagnostics.processTree',
     permission: 'workspace',
+    share: 'not-shared',
     params: DiagnosticsProcessTreeParams,
     handler: async ({ sessionId }, { runtime }) =>
       collectSessionProcessTree(sessionId, () => runtime.getMemorySnapshot())
@@ -46,12 +48,14 @@ export const DIAGNOSTICS_METHODS = [
   defineMethod({
     name: 'diagnostics.heavyQueueCounts',
     permission: 'workspace',
+    share: 'not-shared',
     params: DiagnosticsHeavyQueueCountsParams,
     handler: async () => ({ counts: await readHeavyQueueCounts() })
   }),
   defineMethod({
     name: 'diagnostics.heavyQueueAction',
     permission: 'workspace',
+    share: 'not-shared',
     params: DiagnosticsHeavyQueueActionParams,
     handler: async (action) => {
       await runHeavyQueueAction(action)
@@ -61,12 +65,14 @@ export const DIAGNOSTICS_METHODS = [
   defineMethod({
     name: 'diagnostics.heavyQueue',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: async (_params, { runtime }) => collectHeavyCommandQueue(runtime.requireStore())
   }),
   defineMethod({
     name: 'diagnostics.heavyJobMoveSource',
     permission: 'workspace',
+    share: 'not-shared',
     params: DiagnosticsHeavyJobMoveSourceParams,
     handler: async ({ pid }, { runtime }) =>
       describeHeavyJobForMove(
@@ -77,6 +83,7 @@ export const DIAGNOSTICS_METHODS = [
   defineMethod({
     name: 'diagnostics.heavyJobTargetCheck',
     permission: 'workspace',
+    share: 'not-shared',
     params: DiagnosticsHeavyJobTargetParams,
     handler: async (request, { runtime }) =>
       checkHeavyJobTarget(

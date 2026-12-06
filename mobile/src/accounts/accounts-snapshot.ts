@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { PrepaidAccountBalanceSchema } from './accounts-prepaid-schema'
 import { translate } from '../i18n/mobile-i18n'
 
 export const TimestampSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
@@ -42,27 +43,19 @@ const ManagedUsageReadingAccountSchema = UsageReadingAccountSchema.extend({
   accountId: AccountIdSchema
 })
 
+const AntigravityUsageAccountSchema = z.object({
+  id: AccountIdSchema.nullable(),
+  email: z.string().nullable()
+})
+
 const UsageMetadataSchema = z
   .object({
     readingAccount: UsageReadingAccountSchema.optional().catch(undefined),
     attemptedAccount: UsageReadingAccountSchema.optional().catch(undefined),
-    authFailureAccount: ManagedUsageReadingAccountSchema.optional().catch(undefined)
-  })
-  .passthrough()
-
-const PrepaidBalanceEntrySchema = z
-  .object({
-    currencyCode: z.string().min(1),
-    total: z.number().finite(),
-    granted: z.number().finite(),
-    toppedUp: z.number().finite()
-  })
-  .passthrough()
-
-const PrepaidAccountBalanceSchema = z
-  .object({
-    available: z.boolean(),
-    entries: z.array(PrepaidBalanceEntrySchema)
+    authFailureAccount: ManagedUsageReadingAccountSchema.optional().catch(undefined),
+    // Malformed stamps stay present as unattributed so callers never treat them as legacy unstamped readings.
+    account: AntigravityUsageAccountSchema.optional().catch({ id: null, email: null }),
+    unverifiableOwner: z.boolean().optional().catch(true)
   })
   .passthrough()
 
@@ -104,6 +97,7 @@ const AntigravityAccountUsageSchema = z
   .object({
     accountId: AccountIdSchema,
     email: z.string().nullable(),
+    displayName: z.string().optional(),
     active: z.boolean(),
     selected: z.boolean().optional(),
     rateLimits: ProviderRateLimitsSchema.nullable()

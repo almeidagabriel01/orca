@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/ai-vault/search/ai-vault-search-types'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { dropOtherMachineCopies } from '../../ai-vault/listing/session-list-results'
+import { byRecencyDescending, withLegTimeout } from './ai-vault-search-host-timing'
 import {
   decodeMergedSearchCursor,
   encodeMergedSearchCursor,
@@ -90,8 +91,10 @@ export async function searchAllExecutionHosts(
     walks.map((walk) => fetchHostPage(walk, resumed?.hosts[walk.executionHostId] ?? null))
   )
   // A synced copy yields to the hit from the host that recorded it, as in the list.
-  const hits = dropOtherMachineCopies(await drainMergedPage(walks, limit, sort))
-  return mergedSearchResponse(walks, { limit, sort, key }, hits, Date.now() - startedAt)
+  const hits = dropOtherMachineCopies(await drainMergedPage(walks, limit, sort, resumed?.after))
+  // An empty page took no turn, so it keeps the turn it started from.
+  const after = sort === 'relevance' ? (hits.at(-1)?.executionHostId ?? resumed?.after) : undefined
+  return mergedSearchResponse(walks, { limit, sort, key, after }, hits, Date.now() - startedAt)
 }
 
 /** Every leg answers in the merged order; the cursor and debug are this merge's own. */
@@ -197,10 +200,16 @@ async function advanceHostWalk(walk: HostWalk): Promise<void> {
 async function drainMergedPage(
   walks: readonly HostWalk[],
   limit: number,
-  sort: MergedSort
+  sort: MergedSort,
+  after: string | undefined
 ): Promise<AiVaultSearchHit[]> {
   const hits: AiVaultSearchHit[] = []
-  let turn = 0
+  // Walks are in host-id order and the last turn's host may have run out, so compare ids.
+  const resumeAt =
+    after === undefined
+      ? 0
+      : walks.findIndex((walk) => walk.executionHostId.localeCompare(after) > 0)
+  let turn = Math.max(resumeAt, 0)
   while (hits.length < limit) {
     // Every head must be known before picking, so a lagging host is never skipped.
     for (const walk of walks) {
@@ -242,7 +251,7 @@ function mostRecentWalk(walks: readonly HostWalk[]): HostWalk | null {
 
 function mergedSearchResponse(
   walks: readonly HostWalk[],
-  query: { limit: number; sort: MergedSort; key: string },
+  query: { limit: number; sort: MergedSort; key: string; after?: string },
   hits: AiVaultSearchHit[],
   durationMs: number
 ): AiVaultSearchResponse {
@@ -298,35 +307,4 @@ function stampExecutionHost(
   executionHostId: ExecutionHostId
 ): AiVaultSearchHit[] {
   return hits.map((hit) => ({ ...hit, executionHostId }))
-}
-
-function byRecencyDescending(left: AiVaultSearchHit, right: AiVaultSearchHit): number {
-  const leftMs = updatedAtMs(left)
-  const rightMs = updatedAtMs(right)
-  if (leftMs === rightMs) {
-    return 0
-  }
-  return leftMs === null ? 1 : rightMs === null ? -1 : rightMs - leftMs
-}
-
-function updatedAtMs(hit: AiVaultSearchHit): number | null {
-  const parsed = hit.updatedAt === null ? Number.NaN : Date.parse(hit.updatedAt)
-  return Number.isNaN(parsed) ? null : parsed
-}
-
-async function withLegTimeout<T>(pending: Promise<T>, timeoutMs: number | undefined): Promise<T> {
-  if (timeoutMs === undefined) {
-    return pending
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      pending,
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('Session search host timed out.')), timeoutMs)
-      })
-    ])
-  } finally {
-    clearTimeout(timer)
-  }
 }

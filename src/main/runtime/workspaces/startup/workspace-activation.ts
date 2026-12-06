@@ -41,6 +41,8 @@ import {
   watchLaunchComposer,
   type FreshComposerPtyHost
 } from '../../terminal/wait/launch-composer-watch'
+import { ownsHostReadMarks } from '../../../bots/team-share/teammate-rules'
+import type { RpcCallerScope } from '../../rpc/callers/rpc-caller-scope'
 
 type HostWindowOutcome = 'requested' | 'none' | 'unavailable'
 
@@ -59,7 +61,9 @@ export abstract class OrcaRuntimeWithActivateManagedWorktree extends OrcaRuntime
       notifyClients?: boolean
       clientKind?: 'mobile' | 'runtime'
       navigation?: RuntimeNavigationTarget
-    } = {}
+      /** Whose read clears the unread mark: a teammate's leaves the owner's (rule 6). */
+      reader: RpcCallerScope | undefined
+    }
   ): Promise<{
     repoId: string
     worktreeId: string
@@ -87,6 +91,7 @@ export abstract class OrcaRuntimeWithActivateManagedWorktree extends OrcaRuntime
     const target = this.store ? worktreeRowTarget(this.store, worktree) : undefined
     if (
       !targetsHost &&
+      ownsHostReadMarks(opts.reader) &&
       target &&
       this.store?.getWorktreeMetaForHost?.(target.id, target.hostId)?.isUnread
     ) {
@@ -197,6 +202,7 @@ export abstract class OrcaRuntimeWithActivateManagedWorktree extends OrcaRuntime
       suppressStartupUpdatePrompt?: boolean
       launchSource?: string
       onPromptCarry?: (carried: boolean) => void
+      forceLine?: true
       /** The existing workspace it starts in; absent is a new workspace of `repo`. */
       launchScope?: TerminalWorkspaceLaunchScope
     }
@@ -215,6 +221,7 @@ export abstract class OrcaRuntimeWithActivateManagedWorktree extends OrcaRuntime
       ...(launchInputs?.suppressStartupUpdatePrompt ? { suppressStartupUpdatePrompt: true } : {}),
       ...(launchInputs?.launchSource ? { launchSource: launchInputs.launchSource } : {}),
       ...(launchInputs?.onPromptCarry ? { onPromptCarry: launchInputs.onPromptCarry } : {}),
+      ...(launchInputs?.forceLine ? { forceLine: true } : {}),
       settings: withProjectAgentLaunchDefaults(this.store.getSettings(), repo),
       getLaunchRuntime: (agent) =>
         this.resolveStartupAgentLaunchRuntime(repo, agent, launchInputs?.launchScope),
@@ -302,6 +309,10 @@ export abstract class OrcaRuntimeWithActivateManagedWorktree extends OrcaRuntime
   ): Promise<boolean> {
     const host = this.getWorktreeStartupReadinessHost()
     return deliverStartupFollowupPrompt(this, host, handle, followup, options)
+  }
+
+  deliverStartupDraft(handle: string, draft: WorktreeStartupDraftPaste): void {
+    this.pasteStartupDraftWhenReady(handle, draft)
   }
 
   async provisionManagedWorktreeTerminals(

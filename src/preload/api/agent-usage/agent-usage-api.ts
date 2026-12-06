@@ -20,6 +20,7 @@ import type {
   MuseUsageSnapshot
 } from '../../../shared/agent-usage/analytics/muse-usage-types'
 import type {
+  AntigravityTargetUsageRead,
   CodexRateLimitResetResult,
   RateLimitRuntimeTarget,
   RateLimitState,
@@ -86,12 +87,18 @@ export type RateLimitsApi = {
   refreshDeepSeek: () => Promise<RateLimitState>
   /** 9router usage, read on the host; unreachable on clients that cannot read it (web). */
   nineRouterUsage: () => Promise<NineRouterUsage>
+  refreshAntigravity: () => Promise<RateLimitState>
   /** Null when this client cannot read another runtime's accounts (web). */
   readUsageForRuntimeTarget: (
     target: RateLimitRuntimeTarget,
     providers: RuntimeTargetUsageProvider[],
     explicit?: boolean
   ) => Promise<RuntimeTargetUsageRead | null>
+  /** Null when this client cannot read another runtime's Antigravity CLI (web). */
+  readAntigravityUsageForTarget: (
+    target: RateLimitRuntimeTarget,
+    explicit?: boolean
+  ) => Promise<AntigravityTargetUsageRead | null>
   onUpdate: (callback: (state: RateLimitState) => void) => () => void
   onUsageUpdate?: (callback: (updates: AccountUsageUpdate[]) => void) => () => void
 }

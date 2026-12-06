@@ -24,6 +24,7 @@ import {
   resumeStructuredAgentSessionsFromRestart,
   StructuredAgentSessionResumeAdmission
 } from './structured-agent-session-restart-resume-runner'
+import { createRestartVerdictTracker } from './structured-agent-session-restart-verdict-deadline'
 import type {
   StructuredAgentSessionRestartResume,
   StructuredAgentSessionRestartResumeDeps
@@ -79,13 +80,16 @@ export function createStructuredAgentSessionRestartResume(
     enqueue: enqueueRecoveryOperation
   })
   const newerOrca = createNewerOrcaChats(() => deps.journalDatabase.readOnly)
+  const isSessionClosed = (sessionId: string): boolean =>
+    !deps.journalDatabase.readOnly && deps.store.isSessionExplicitlyClosed(sessionId)
   const { derive, deriveAtSend } = createStructuredAgentSessionRestartCandidateReaders({
     sessions,
     getRecord: deps.store.getRecord,
     adapter: deps.adapter,
     agents: deps.agents,
     movedOn: withdrawal.movedOn,
-    savedByNewerOrca: newerOrca.has
+    savedByNewerOrca: newerOrca.has,
+    isSessionClosed
   })
   const failures = createStructuredAgentSessionRestartFailureLedger({
     ...(deps.recoveryCapsule ? { capsule: deps.recoveryCapsule } : {}),
@@ -121,7 +125,7 @@ export function createStructuredAgentSessionRestartResume(
     return restartRowsFor(candidates, audience)
   }
   const listFailures = async (audience?: StructuredAgentSessionRestartAudience) =>
-    restartRowsFor(await failures.list(), audience)
+    restartRowsFor(await failures.list(), audience).filter((row) => !isSessionClosed(row.sessionId))
 
   const continuationHost: StructuredAgentSessionContinuationHost = {
     ...surfaces,
@@ -147,7 +151,10 @@ export function createStructuredAgentSessionRestartResume(
   ) => {
     // Supersede captured witnesses; the mutation lane drains any publication already in flight.
     witnesses.clear(audience)
-    const markers = await readActionMarkers(sessionIds)
+    // Skip proven-closed chats before opening unloaded journals; leave markers intact on disk.
+    const markers = (await readActionMarkers(sessionIds)).filter(
+      (marker) => !isSessionClosed(marker.sessionId)
+    )
     await revealMarkers(markers)
     const { candidates: rows, superseded } = await derive(markers, 'may-be-held')
     retireSuperseded(superseded)
@@ -218,9 +225,13 @@ export function createStructuredAgentSessionRestartResume(
     options
   ) => {
     const progress = createRestartResumeProgress(sessions, surfaces.publishStatus, options)
+    const continued: StructuredAgentSessionContinuationOutcome[] = []
+    const recordOutcome = (outcome: StructuredAgentSessionContinuationOutcome): void => {
+      continued.push(outcome)
+      progress.verdict(outcome)
+    }
+    const verdictTracker = createRestartVerdictTracker(recordOutcome, surfaces.answerWaitMs)
     try {
-      const continued: StructuredAgentSessionContinuationOutcome[] = []
-      const verdicts: Promise<void>[] = []
       // Hold startup slots through handover/start failure, awaiting provider answers separately.
       const action = await run(
         sessionIds,
@@ -228,14 +239,17 @@ export function createStructuredAgentSessionRestartResume(
         audience,
         async (marker, continuationId) => {
           const started = await startStructuredAgentSessionContinuation(
-            continuationDeps(continuationHost, () => continuationHost.stillResumable(marker)),
+            continuationDeps(
+              continuationHost,
+              () => continuationHost.stillResumable(marker),
+              verdictTracker
+            ),
             marker.sessionId,
             marker,
             continuationId
           )
           if ('done' in started) {
-            continued.push(started.done)
-            progress.verdict(started.done)
+            recordOutcome(started.done)
             const { outcome, reason, refusal } = started.done
             if (outcome === 'refused') {
               // Preserve refusal details beside the filed code.
@@ -247,18 +261,13 @@ export function createStructuredAgentSessionRestartResume(
             }
             return
           }
-          verdicts.push(
-            started.verdict().then((outcome) => {
-              continued.push(outcome)
-              progress.verdict(outcome)
-            })
-          )
+          verdictTracker.track(marker.sessionId, started)
         },
         progress,
         options?.automatic === true,
         options?.recordedSince
       )
-      await Promise.all(verdicts)
+      await verdictTracker.settleWithinDeadline()
       const resumed = action?.outcomes ?? []
       if (action) {
         await failures.settle(action.operationId, resumed, {
@@ -279,6 +288,7 @@ export function createStructuredAgentSessionRestartResume(
         ))
       }
     } finally {
+      verdictTracker.abort()
       progress.clear()
     }
   }

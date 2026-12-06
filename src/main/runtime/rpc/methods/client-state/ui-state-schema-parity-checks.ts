@@ -28,6 +28,8 @@ type MainOwnedUIState =
   | 'hiddenWslMovedProjectKeys'
   // Stamped by main on toggle edits and by account sync; clients never write it.
   | 'syncedUiPreferencesUpdatedAt'
+  // Teammates' own Activity marks: written only through agentActivity.mark on the host.
+  | 'teammateActivityMarks'
 const _uiUpdateParity: AssertNoMissingKeys<
   Omit<PersistedUIState, MainOwnedUIState>,
   z.infer<UiUpdateFieldsSchema>

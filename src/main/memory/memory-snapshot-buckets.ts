@@ -10,7 +10,11 @@ export type MemorySnapshotStore = Pick<Store, 'getRepo' | 'getWorktreeMeta'> &
   Partial<
     Pick<
       Store,
-      'getFolderWorkspace' | 'getRepos' | 'getAllWorktreeMetaForHost' | 'getFolderWorkspaces'
+      | 'getFolderWorkspace'
+      | 'getRepos'
+      | 'getAllWorktreeMetaForHost'
+      | 'getFolderWorkspaces'
+      | 'getBots'
     >
   > & {
     getProjectGroup?: (id: string) => Pick<ProjectGroup, 'id' | 'name'> | undefined

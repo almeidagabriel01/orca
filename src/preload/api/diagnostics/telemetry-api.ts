@@ -47,7 +47,7 @@ export type DiagnosticsUploadPayload =
     }
 
 export type MemoryApi = {
-  getSnapshot: (admission?: ResourceViewAdmission) => Promise<MemorySnapshot>
+  getSnapshot: (admission?: ResourceViewAdmission) => Promise<MemorySnapshot | null>
   getProcessTree: (
     sessionId: string,
     admission?: ResourceViewAdmission

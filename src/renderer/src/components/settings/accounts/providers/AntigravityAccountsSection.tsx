@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
-import { toast } from 'sonner'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import {
-  mergeAccountNames,
-  type AccountNames
-} from '../../../../../../shared/agent-accounts/account-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import {
   callAntigravityAccounts,
+  reorderAntigravityAccounts,
   selectAntigravityAccount
 } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useAppStore } from '@/store/index'
+import { useRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/use-runtime-environment-capability'
+import { ANTIGRAVITY_ACCOUNT_ORDER_RUNTIME_CAPABILITY } from '../../../../../../shared/remote-runtime/protocol/account-runtime-capabilities'
 import {
   handleRunningAntigravityTerminalsAfterSelect,
   readAntigravityRunningSessionsPolicy
@@ -23,6 +20,7 @@ import { RunningSessionSwitchSetting } from '../running-session-switch-setting'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   AntigravityAccountState,
+  AntigravityAccountSummary,
   AntigravityAccountTarget
 } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { Button } from '../../../ui/button'
@@ -41,8 +39,14 @@ import {
 } from '@/lib/provider-accounts/antigravity-account-switch-toasts'
 import { useAgyLoginChange } from './use-agy-login-change'
 import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
+import { AccountRenameDialog } from '../account-rename-dialog'
 import { ProviderNotInstalledSection } from '../provider-not-installed'
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
+import {
+  reconcileAntigravityStateRenames,
+  runAntigravityAccountRename,
+  type CommittedAntigravityRename
+} from './antigravity-account-rename-runner'
 import {
   AntigravityAgyAccountRows,
   type AntigravityAccountAction,
@@ -52,11 +56,15 @@ import { AntigravityAgyCliRow } from './AntigravityAgyCliRow'
 
 export function AntigravityAccountsSection({
   owner,
+  accountSwitchingEnabled,
+  reorderEnabled,
   target,
   label,
   ownerPlatform
 }: {
   owner: RuntimeClientTarget
+  accountSwitchingEnabled: boolean
+  reorderEnabled: boolean
   target: AntigravityAccountTarget
   label: string
   ownerPlatform?: string | null
@@ -66,35 +74,23 @@ export function AntigravityAccountsSection({
     (s) => s.settings?.antigravityAccountSwitchRunningSessions
   )
   const updateSettings = useAppStore((s) => s.updateSettings)
-  // Names are global and synced to this desktop's settings; a remote rename shows its reply until then.
-  const localNames = useAppStore((s) => s.settings?.accountNames)
-  const [renameReply, setRenameReply] = useState<AccountNames | null>(null)
-  const [renamingEmail, setRenamingEmail] = useState<string | null>(null)
-  const renameAccount = (email: string, name: string): void => {
-    setRenamingEmail(email)
-    void callRuntimeRpc<{ accountNames: AccountNames }>(owner, 'accounts.setName', {
-      provider: 'antigravity',
-      email,
-      name
-    })
-      .then((reply) => setRenameReply(reply.accountNames))
-      .catch((cause: unknown) =>
-        toast.error(t('accounts.antigravity.renameFailed', 'Antigravity account update failed.'), {
-          description: cause instanceof Error ? cause.message : String(cause)
-        })
-      )
-      .finally(() => setRenamingEmail(null))
-  }
   const [state, setState] = useState<AntigravityAccountState | null>(null)
   const [error, setError] = useState<AntigravityAccountError | null>(null)
+  const [renameTarget, setRenameTarget] = useState<AntigravityAccountSummary | null>(null)
+  const [renamingAccountIds, setRenamingAccountIds] = useState<ReadonlySet<string>>(() => new Set())
   const mounted = useRef(true)
   // Reads can answer out of order (the mount read and a login-change re-read); the newest wins.
   const reads = useRef({ issued: 0, applied: 0 })
+  const committedRenames = useRef<Map<string, CommittedAntigravityRename>>(new Map())
   // The error a failed read of the rows showed, which a later read that loads them answers.
   const loadError = useRef<AntigravityAccountError | null>(null)
   const { busy, run } = useAntigravityAccountRun(perform, mounted)
   const ownerKind = owner.kind
   const environmentId = owner.kind === 'environment' ? owner.environmentId : null
+  const remoteCanReorder = useRuntimeEnvironmentCapability(
+    reorderEnabled && state && state.accounts.length > 1 ? environmentId : null,
+    ANTIGRAVITY_ACCOUNT_ORDER_RUNTIME_CAPABILITY
+  )
   const windowsHost = ownerPlatform === 'win32' && target.runtime === 'host'
   const runtime = target.runtime
   const wslDistro = target.wslDistro ?? null
@@ -147,7 +143,7 @@ export function AntigravityAccountsSection({
       (next) => {
         if (!cancelled && read > reads.current.applied) {
           reads.current.applied = read
-          setState(next)
+          setState(reconcileAntigravityStateRenames(next, read, committedRenames.current))
         }
       },
       (cause: unknown) => {
@@ -166,21 +162,37 @@ export function AntigravityAccountsSection({
       cancelled = true
       mounted.current = false
     }
-  }, [ownerKind, environmentId, runtime, wslDistro])
+  }, [ownerKind, environmentId, runtime, wslDistro, accountSwitchingEnabled])
+
+  const handleRename = (account: AntigravityAccountSummary, displayName: string): void => {
+    void runAntigravityAccountRename({
+      owner,
+      target,
+      hostLabel: label,
+      accountId: account.id,
+      displayName,
+      mounted,
+      reads,
+      committedRenames,
+      setState,
+      setRenamingAccountIds
+    })
+  }
 
   /** `keepShown`: a background re-read, which leaves an error on screen. */
   async function perform(
-    action: AntigravityAccountAction,
-    accountId: string | undefined,
+    action: AntigravityAccountAction | 'Reorder',
+    argument: string | readonly string[] | undefined,
     keepShown: boolean
   ) {
+    const accountId = typeof argument === 'string' ? argument : undefined
     if (!keepShown) {
       setError(null)
     }
     const apply = (read: number, next: AntigravityAccountState | null) => {
       if (mounted.current && read > reads.current.applied) {
         reads.current.applied = read
-        setState(next)
+        setState(reconcileAntigravityStateRenames(next, read, committedRenames.current))
       }
     }
     const read = ++reads.current.issued
@@ -207,7 +219,14 @@ export function AntigravityAccountsSection({
         }
         return
       }
-      const next = await callAntigravityAccounts(owner, target, action, accountId)
+      const next =
+        action === 'Reorder'
+          ? await reorderAntigravityAccounts(
+              owner,
+              target,
+              typeof argument === 'object' ? argument : []
+            )
+          : await callAntigravityAccounts(owner, target, action, accountId)
       apply(read, next)
       if (action === 'List' && next && loadError.current && mounted.current) {
         const answered = loadError.current
@@ -218,7 +237,12 @@ export function AntigravityAccountsSection({
       if (action === 'Select') {
         announceAntigravityAccountSwitchFailure(cause)
       }
-      if (action === 'Select' || action === 'Remove' || action === 'AddCurrent') {
+      if (
+        action === 'Select' ||
+        action === 'Remove' ||
+        action === 'AddCurrent' ||
+        action === 'Reorder'
+      ) {
         const reread = ++reads.current.issued
         try {
           apply(reread, await callAntigravityAccounts(owner, target, 'List'))
@@ -285,6 +309,24 @@ export function AntigravityAccountsSection({
 
   return (
     <div id={ACCOUNTS_SECTION_IDS.antigravity} className="scroll-mt-6 space-y-6">
+      <AccountRenameDialog
+        target={
+          renameTarget
+            ? {
+                key: `antigravity:${renameTarget.id}`,
+                fallbackLabel:
+                  renameTarget.email ?? t('accounts.antigravity.saved', 'Saved Google account'),
+                displayName: renameTarget.displayName ?? null
+              }
+            : null
+        }
+        onClose={() => setRenameTarget(null)}
+        onSave={(displayName) => {
+          if (renameTarget) {
+            handleRename(renameTarget, displayName)
+          }
+        }}
+      />
       {agyMissing ? (
         <ProviderNotInstalledSection
           title={logoTitle(t('accounts.antigravity.title', 'Antigravity'))}
@@ -326,12 +368,14 @@ export function AntigravityAccountsSection({
             busy={busy}
             windowsHost={windowsHost}
             run={(action, accountId) => void run(action, accountId)}
+            reorder={
+              reorderEnabled && (ownerKind === 'local' || remoteCanReorder)
+                ? (ids) => void run('Reorder', ids)
+                : undefined
+            }
+            renamingAccountIds={renamingAccountIds}
+            onRename={setRenameTarget}
             {...(signInControls ? { signIn: signInControls } : {})}
-            rename={{
-              names: mergeAccountNames(localNames, renameReply),
-              pendingEmail: renamingEmail,
-              onRename: renameAccount
-            }}
           />
           {chats ? (
             <AntigravityAgyCliRow
@@ -346,9 +390,7 @@ export function AntigravityAccountsSection({
             <RunningSessionSwitchSetting
               copy={antigravityAccountSwitchCopy(t)}
               value={runningSessionsPolicy}
-              onChange={(value) =>
-                updateSettings({ antigravityAccountSwitchRunningSessions: value })
-              }
+              onChange={(value) => updateSettings({ antigravityAccountSwitchRunningSessions: value })}
             />
           ) : null}
         </SettingsGroup>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import { readOwnInstallation } from '@/components/bots/use-paired-server-client-mentions'
+import { readOwnInstallation } from './own-installation'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'

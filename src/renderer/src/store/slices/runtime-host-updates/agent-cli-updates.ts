@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
+import { mergeAgentCliHostStatus, type AgentCliHostStatus } from './agent-cli-host-status'
 import { runtimeStatusSubscriptionsFor } from '../runtime-status/views/runtime-status-subscriptions'
 import {
   AGENT_CLI_UPDATE_AGENTS,
@@ -50,13 +51,6 @@ let followsLocal = false
 // Hosts with a re-check already waiting on an answer in flight; more finished updates join it.
 const rechecking = new Set<string>()
 
-export type AgentCliHostStatus = {
-  state: 'checked' | 'checking' | 'offline' | 'unknown'
-  checkedAt?: number
-  error?: string
-}
-export const selectAgentCliHostStatuses = (state: AgentCliUpdatesSlice) => state.hostStatus
-
 export type AgentCliUpdatesSlice = {
   hostStatus: Record<string, AgentCliHostStatus>
   setAgentCliHostStatus: (key: string, status: AgentCliHostStatus) => void
@@ -91,19 +85,7 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
       return { agentCliUpdates: next }
     })
   const writeStatus = (key: string, status: AgentCliHostStatus): void => {
-    set((state) => {
-      const previous = state.hostStatus[key]
-      const next = { ...previous, ...status }
-      if (
-        previous &&
-        previous.state === next.state &&
-        previous.checkedAt === next.checkedAt &&
-        previous.error === next.error
-      ) {
-        return state
-      }
-      return { hostStatus: { ...state.hostStatus, [key]: next } }
-    })
+    set((state) => mergeAgentCliHostStatus(state, key, status))
   }
   const updateSlotsByHost = new Map<string, PrioritySemaphore>()
   const updateSlots = (key: string): PrioritySemaphore => {
@@ -149,18 +131,40 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
       return
     }
     followsLocal = true
+    let lost = false
+    let unsubscribe: (() => void) | undefined
+    // Why: an error frame leaves the stream's listener registered, and the next check subscribes again.
     const lose = (): void => {
+      if (lost) {
+        return
+      }
+      lost = true
       followsLocal = false
+      unsubscribe?.()
     }
     subscribeRuntimeRpc(LOCAL_TARGET, 'agentCliUpdate.subscribe', null, {
       onEvent: (result) => {
-        if (typeof result === 'object' && result !== null && 'agent' in result && result.agent) {
+        if (
+          !lost &&
+          typeof result === 'object' &&
+          result !== null &&
+          'agent' in result &&
+          result.agent
+        ) {
           get().recheckAgentCliUpdates(LOCAL_TARGET)
         }
       },
       onError: lose,
       onClose: lose
-    }).catch(lose)
+    })
+      .then((subscription) => {
+        if (lost) {
+          subscription.unsubscribe()
+        } else {
+          unsubscribe = subscription.unsubscribe
+        }
+      })
+      .catch(lose)
   }
   const checkPastInterval = (target: RuntimeClientTarget, interval: number): Promise<void> => {
     if (get().settings?.checkAgentCliUpdates === false) {

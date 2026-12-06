@@ -6,10 +6,8 @@ import { useAppStore } from '@/store/index'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { agentCliProductName } from '@/components/agent-cli-update/agent-cli-product-name'
 import { openAgentCliUpdateFailure } from '@/components/agent-cli-update/agent-cli-update-failure-modal'
-import {
-  agentCliUpdateHostTarget,
-  type AgentCliHostStatus
-} from '@/store/slices/runtime-host-updates/agent-cli-updates'
+import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/agent-cli-updates'
+import type { AgentCliHostStatus } from '@/store/slices/runtime-host-updates/agent-cli-host-status'
 import {
   agentCliUpdateHostRows,
   agentCliUpdateStartable,

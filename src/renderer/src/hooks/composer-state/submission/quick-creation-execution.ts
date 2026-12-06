@@ -11,10 +11,13 @@ import { runBackgroundWorktreeCreation } from '@/lib/workspace/creation/worktree
 import type { ComposerCreateHandoff } from '@/lib/workspace/creation/composer-create-handoff'
 import { translate } from '@/i18n/i18n'
 import { prepareQuickComposerStartup } from './quick-startup-plan'
+import {
+  clearComposerMemberBaseBranches,
+  getComposerMemberBaseBranches
+} from '@/components/new-workspace/branch-selection/composer-member-base-branches-draft'
 import { buildQuickCreationRequest, type QuickSubmitOptions } from './quick-creation-request'
 import type { PendingSmartGitHubSubmitResolution } from '../linked-work-items/source-selection-decisions'
-import { resolveAgentSessionLaunchRoute } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
-import { notifyProjectChatFallback } from '@/lib/agent-session/launch/routing/project-chat-fallback-notice'
+import { resolveQuickLaunchRoute } from './quick-launch-route'
 
 export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
   const {
@@ -56,8 +59,16 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
       workspaceRunContext: WorktreeCreationRequest['workspaceRunContext'],
       repoId: string,
       options?: QuickSubmitOptions,
-      handoff?: ComposerCreateHandoff
+      handoff?: ComposerCreateHandoff,
+      preSnapshottedMemberBaseBranches?: Record<string, string>
     ): Promise<void> => {
+      const activeProjectId =
+        workspaceRunContext?.projectId ??
+        (selectedWorkspaceTarget.status === 'ready'
+          ? selectedWorkspaceTarget.target.projectId
+          : null)
+      const memberBaseBranches =
+        preSnapshottedMemberBaseBranches ?? getComposerMemberBaseBranches(activeProjectId)
       const prepared = await prepareQuickSubmit(
         smartGitHubResolution,
         requestedAgent,
@@ -131,31 +142,16 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
       }
 
       const promptDelivery = quickDraftPrompt ? 'draft' : 'auto-submit'
-      // Why: the verdict is persisted on the request as data and re-entered once the worktree exists.
-      const launchWorkspace = {
-        kind: selectedRepoIsGit ? ('git-worktree' as const) : ('folder' as const),
+      const agentLaunchRoute = resolveQuickLaunchRoute({
+        agent,
+        options,
         repoId,
-        executionHostId: ephemeralVmRecipe
-          ? 'runtime:pending-ephemeral-vm'
-          : (workspaceRunContext?.hostId ?? selectedRepoExecutionHostId ?? undefined)
-      }
-      const agentLaunchRoute = !agent
-        ? 'terminal-tui'
-        : (options?.launchChoice?.route ??
-          resolveAgentSessionLaunchRoute(useAppStore.getState(), {
-            agent,
-            workspace: launchWorkspace,
-            prompt: quickDraftPrompt ?? quickPrompt,
-            promptDelivery
-          }))
-      // A Terminal picked in the composer is the user's own choice, not a fallback.
-      if (agent && options?.launchChoice?.requestedSurface !== 'terminal') {
-        notifyProjectChatFallback(
-          useAppStore.getState(),
-          { agent, workspace: launchWorkspace },
-          agentLaunchRoute
-        )
-      }
+        isGit: selectedRepoIsGit,
+        hasEphemeralVm: Boolean(ephemeralVmRecipe),
+        hostId: workspaceRunContext?.hostId ?? selectedRepoExecutionHostId ?? undefined,
+        prompt: quickDraftPrompt ?? quickPrompt,
+        promptDelivery
+      })
       const structuredLaunch = agentLaunchRoute === 'structured-native-chat'
 
       const quickStartup = await prepareQuickComposerStartup({
@@ -196,6 +192,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
         displayNameKind: createDisplayName ? (nameIsAutoManaged ? 'generated' : 'user') : undefined,
         selectedRepoIsGit,
         baseBranch: submitBaseBranch,
+        memberBaseBranches,
         compareBaseRef: submitCompareBaseRef,
         setupDecision: effectiveSetupDecision,
         sparseDirectories: selectedRepoIsGit && sparseEnabled ? normalizedSparseDirectories : null,
@@ -258,6 +255,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
       if (persistDraft) {
         clearNewWorkspaceDraft()
       }
+      clearComposerMemberBaseBranches(activeProjectId)
 
       if (handoff) {
         handoff.start(request)

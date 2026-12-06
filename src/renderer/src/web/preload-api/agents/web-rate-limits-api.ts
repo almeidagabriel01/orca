@@ -209,8 +209,10 @@ export function createRateLimitsApi(): NonNullable<Partial<PreloadApi>['rateLimi
     refreshZcode: () => readRateLimits(true, 'zcode'),
     refreshDeepSeek: () => readRateLimits(true, 'deepseek'),
     nineRouterUsage: async () => NINE_ROUTER_UNREACHABLE,
+    refreshAntigravity: () => readRateLimits(true),
     // Why: the server's snapshot is its own fetch target, never a WSL distro's, so fail closed (#42644).
     readUsageForRuntimeTarget: async () => null,
+    readAntigravityUsageForTarget: async () => null,
     onUpdate: (callback) => {
       listeners.add(callback)
       startStream()

@@ -45,6 +45,7 @@ function workspace(tabs: Tab[]): Record<string, unknown> {
 function publish(notReadyReason: string | null): void {
   const sideChat: NativeChatSideChat = {
     notReadyReason,
+    opening: false,
     finishedForkItemId: notReadyReason ? null : 'item-1',
     open: () => new Promise(() => {}),
     reportForkPoint: () => {}

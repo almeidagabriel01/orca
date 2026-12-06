@@ -23,6 +23,7 @@ import type { PluginUpdatePolicySettings } from '../plugins/catalog/plugin-updat
 import type { PluginSystemSettings } from '../plugins/plugin-system-settings'
 import type { TerminalBoldBrightSettings } from '../terminal/appearance/terminal-bold-bright-settings'
 import type { TerminalScrollSettings } from '../terminal/appearance/terminal-scroll-settings'
+import type { TerminalDividerSettings } from '../terminal/appearance/terminal-divider-settings'
 import type { WorktreeDeletionPreferences } from '../worktree/removal/worktree-deletion-preferences'
 import type { AgentPermissionGlobalSettings } from '../agent-launch/permissions/tui-agent-permission-choice'
 import type { TerminalColorOverrideGlobalSettings } from '../terminal-themes/terminal-color-overrides'
@@ -37,6 +38,7 @@ import type { FloatingWorkspaceRolloutSettings } from './floating-workspace-sett
 import type { UsageColorSettings } from '../agent-usage/pace/usage-pace'
 import type { NineRouterSettings } from '../nine-router/nine-router-settings'
 import type { EmptyWorkspaceSurfaceSettings } from '../workspace/activation/empty-workspace-surface'
+import type { WorkspaceBoardRolloutSettings } from './workspace-board-availability'
 import type { WorkspaceCleanupPolicySettings } from '../workspace-cleanup/workspace-cleanup-policy'
 import type { PRAutoRefreshSettings } from '../source-control/hosted-review/review-refresh-policy'
 import type { GiteaGlobalSettings } from '../source-control/gitea-settings'
@@ -48,6 +50,10 @@ import type { UiLanguageSettings } from '../i18n/ui-language-settings'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/orca-chat-delete'
 import type { ProjectRunHostSettings } from '../execution-host/project-run-host-preference'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
+import type { AutomaticAccountSwitchSettings } from './host-owned-settings'
+import type { GeminiUsageSettings } from '../agent-usage/gemini-usage-settings'
+import type { UncHostGlobalSettings } from '../file-access/unc-host'
+import type { WslDriveLegacyGitSetting } from '../remote-runtime/wsl-hosts/wsl-hosts-setting'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -60,6 +66,9 @@ type DesktopWindowSettings = {
 
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AntigravityChatAuthSettings &
+  UncHostGlobalSettings &
+  TerminalDividerSettings &
+  GeminiUsageSettings &
   UpdateGlobalSettings &
   WorkspaceChatHistorySettings &
   EmulatorOpeningSettings &
@@ -73,6 +82,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   WorktreeCardDisplaySettings &
   ClaudeAccountSwitchSettings &
   AntigravityAccountSwitchSettings &
+  AutomaticAccountSwitchSettings &
   AgentPermissionGlobalSettings &
   BrowserLinkOpeningSettings &
   BrowserExtensionGlobalSettings &
@@ -108,7 +118,11 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   NewTabMenuSettings &
   UiLanguageSettings &
   ChatDeleteSettings &
-  FloatingWorkspaceRolloutSettings & {
-    experimentalAccountSwitching?: boolean
+  FloatingWorkspaceRolloutSettings &
+  WorkspaceBoardRolloutSettings &
+  WslDriveLegacyGitSetting & {
+    /** On by default: compact a long idle Claude chat before its prompt cache expires. */
+    nativeChatIdleCompaction?: boolean
+    experimentalRustTerminalHost?: boolean
     providerAccountOrder?: ProviderAccountOrder
   }

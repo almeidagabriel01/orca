@@ -21,6 +21,7 @@ import {
   retainedStructuredStatusSummaries,
   structuredAgentSessionStatusSummary
 } from './structured-agent-session-status-summary'
+import { retireSettledChildrenOnNewTurn } from './structured-agent-session-status-turn-retirement'
 import { structuredStatusChildWorkFields } from './structured-agent-session-status-child-work'
 import type { StructuredAgentSessionJournalProjection } from './structured-agent-session-status-journal-projection'
 import {
@@ -202,7 +203,14 @@ export class StructuredAgentSessionStatusFeed {
     options?: { replay?: boolean }
   ): void {
     const record = this.deps.getConversation(sessionId)
-    this.retireSettledChildrenOnNewTurn(sessionId, session, projection.acceptedSendKey)
+    retireSettledChildrenOnNewTurn(
+      this.deps,
+      this.ownership,
+      this.acceptedSends,
+      sessionId,
+      session,
+      projection.acceptedSendKey
+    )
     const summary = structuredAgentSessionStatusSummary({
       sessionId,
       session,
@@ -225,8 +233,10 @@ export class StructuredAgentSessionStatusFeed {
     const inputChanged = publication?.firstInputSubmissionKey !== projection.firstInputSubmissionKey
     const reportOnly = !inputChanged && permissionReportOnly(previous, summary)
     if (!summaryChanged && !inputChanged) {
-      if (publication && projection.work) {
-        this.published.set(sessionId, { ...publication, work: projection.work })
+      if (publication) {
+        // Keep the journal clock current for explicit reads without broadcasting duplicate statuses.
+        publication.summary = summary
+        publication.work = projection.work ?? publication.work
       }
       if (!this.ownership.matchesLocation(sessionId, session.params.location)) {
         this.sink(summary, this.deps.rowRetired?.(sessionId) ? undefined : session.params.location)
@@ -249,22 +259,6 @@ export class StructuredAgentSessionStatusFeed {
       replay: options?.replay === true,
       firstInputSubmissionKey: projection.firstInputSubmissionKey
     })
-  }
-
-  /** Retain settled children until the next accepted send to reject late revival and allow final outcomes.
-   * Live work keeps its owner; provider exit settles unknown, while host release removes all records. */
-  private retireSettledChildrenOnNewTurn(
-    sessionId: string,
-    session: StatusFeedSession,
-    acceptedSendKey: string
-  ): void {
-    const previous = this.acceptedSends.get(sessionId)
-    this.acceptedSends.set(sessionId, acceptedSendKey)
-    if (previous !== undefined && acceptedSendKey !== previous) {
-      this.ownership.admitChildWork(this.deps, sessionId, session, [
-        { type: 'turn-started', observedAt: this.deps.now() }
-      ])
-    }
   }
 
   /** Exclude per-tick usage from global broadcasts; chat background channels retain it. */

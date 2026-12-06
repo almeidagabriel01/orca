@@ -11,6 +11,7 @@ import {
   type ActiveRateLimitProvider,
   type ActiveWindowRefreshPlan
 } from './service-types'
+import { activeProviderReadings } from './active-provider-readings'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue {
@@ -74,21 +75,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
   }
 
   protected getActiveProviderState(): ActiveProviderState[] {
-    // Exhaustive provider keys prevent new providers from silently missing startup-error recovery.
-    const byProvider: Record<ActiveRateLimitProvider, ProviderRateLimits | null> = {
-      claude: this.state.claude,
-      codex: this.state.codex,
-      'opencode-go': this.state.opencodeGo,
-      kimi: this.state.kimi,
-      minimax: this.state.minimax,
-      grok: this.state.grok,
-      antigravity: this.state.antigravity,
-      cursor: this.state.cursor,
-      copilot: this.state.copilot,
-      zcode: this.state.zcode,
-      muse: this.state.muse,
-      deepseek: this.state.deepseek
-    }
+    const byProvider = activeProviderReadings(this.state)
     // Disabled or hidden providers keep settled snapshots and must not force full refresh cycles.
     return Object.entries(byProvider)
       .filter(([provider]) => this.isProviderActiveForPolling(provider as ActiveRateLimitProvider))
@@ -252,6 +239,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       if (provider === 'antigravity') {
         this.antigravityFetchQueued = null
         this.antigravityFetchStartedAt = 0
+        this.antigravityTargetUsageReads.abortAll()
         if (this.isAntigravityFetching) {
           this.antigravityInFlightAborted = true
         }

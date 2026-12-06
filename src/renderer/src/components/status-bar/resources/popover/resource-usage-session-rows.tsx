@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ChevronDown, ChevronRight, Globe, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Globe, Trash2 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
@@ -20,9 +20,10 @@ import {
 import { isResourceSessionActivationKey } from '../session-actions/resource-session-navigation'
 import { ChatRows } from './resource-usage-chat-row'
 import { firstRuntimePaneTitle } from '../workspace-attribution/resource-session-labels'
-import { useAppStore } from '@/store/index'
 import { ProcessTreeToggle, SessionProcessTreeView } from './resource-usage-session-processes'
-import { readLiveRuntimePaneTitles } from '@/store/keyed-subscriptions/live-tab-title-store'
+import { ConnectorAvatar } from '@/components/ConnectorAvatar'
+import { RuntimePaneTitlesContext } from './resource-usage-runtime-pane-titles'
+import { LiveTitleKillButton, SessionKillButton } from './resource-usage-session-kill-buttons'
 import { useLiveRuntimePaneTitles } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
 
 type SessionRowProps = {
@@ -32,22 +33,6 @@ type SessionRowProps = {
   workspacePath: string | null
   onNavigate: (tabId: string, paneKey: string | null) => void
   onKill: (session: UnifiedSessionRow) => void
-}
-
-type RuntimePaneTitles = ReturnType<typeof useAppStore.getState>['runtimePaneTitlesByTabId']
-const RuntimePaneTitlesContext = React.createContext<RuntimePaneTitles>({})
-
-/** One store selection for every live-titled label; only those labels read it. */
-export function RuntimePaneTitlesProvider({
-  children
-}: {
-  children: React.ReactNode
-}): React.JSX.Element {
-  // oxlint-disable-next-line app-store-performance/no-whole-hot-map-selector -- one selection serves every live-titled label in the open panel; a change re-renders only those labels.
-  const titles = useAppStore((s) => s.runtimePaneTitlesByTabId)
-  return (
-    <RuntimePaneTitlesContext.Provider value={titles}>{children}</RuntimePaneTitlesContext.Provider>
-  )
 }
 
 const ROW_NAME_CLS = 'min-w-0 flex-1 truncate'
@@ -79,17 +64,6 @@ function LiveTitleLabel({
       {label}
     </span>
   )
-}
-
-/** The row's label as shown now, read when an action needs it. */
-function currentLabel(session: UnifiedSessionRow): string {
-  const tabId = session.liveTitleTabId
-  const liveTitle = tabId
-    ? firstRuntimePaneTitle(
-        readLiveRuntimePaneTitles(useAppStore.getState().runtimePaneTitlesByTabId, tabId)
-      )
-    : undefined
-  return liveTitle || session.label
 }
 
 // The row keeps one element type whether or not its label is live, so a sample never remounts it.
@@ -182,57 +156,6 @@ export function SessionRow({
   )
 }
 
-/** The row's × beside its metrics; named after the row as drawn, so it reads "End zsh". */
-function SessionKillButton({
-  name,
-  session,
-  onKill
-}: {
-  name: string
-  session: UnifiedSessionRow
-  onKill: (session: UnifiedSessionRow) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const label = t('resourceManager.pty.endNamed', 'End {{terminal}}', { terminal: name })
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          // Why: the clickable row turns Enter/Space into navigation; the × must handle its own keys.
-          onKeyDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation()
-            const current = currentLabel(session)
-            onKill(current === session.label ? session : { ...session, label: current })
-          }}
-          className={ROW_ACTION_BUTTON_CLS}
-          aria-label={label}
-        >
-          <X className="size-3" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4} className="z-[70]">
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
-/** Only live-titled rows read the title map, so other rows skip title churn. */
-function LiveTitleKillButton({
-  tabId,
-  session,
-  onKill
-}: {
-  tabId: string
-  session: UnifiedSessionRow
-  onKill: (session: UnifiedSessionRow) => void
-}): React.JSX.Element {
-  const liveTitle = firstRuntimePaneTitle(React.useContext(RuntimePaneTitlesContext)[tabId])
-  return <SessionKillButton name={liveTitle || session.label} session={session} onKill={onKill} />
-}
-
 function BrowserRow({
   browser,
   level
@@ -286,7 +209,7 @@ export const WorktreeRow = React.memo(function WorktreeRow({
   // Why: synthetic buckets (orphan/unattributed) have no sidebar target to reveal; real and SSH-resolved worktrees stay navigable.
   const isSynthetic =
     worktree.worktreeId === ORPHAN_WORKTREE_ID || worktree.repoId === UNATTRIBUTED_REPO_ID
-  const isNavigable = !isSynthetic
+  const isNavigable = !isSynthetic && !worktree.teammate
   // Why: Delete needs a sidebar worktree record; hidden for synthetic/SSH-only rows and the active worktree, but the row stays navigable.
   const showWorktreeActions = !isSynthetic && storeRecord !== null && !isActive
   const isMainWorktree = storeRecord?.isMainWorktree ?? false
@@ -343,7 +266,16 @@ export const WorktreeRow = React.memo(function WorktreeRow({
             className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline-none focus-visible:underline disabled:cursor-default"
             disabled={!isNavigable}
           >
-            <span className="truncate font-medium">{rowLabel}</span>
+            <span className="truncate font-medium">
+              {worktree.teammate && (
+                <ConnectorAvatar
+                  avatarUrl={null}
+                  name={worktree.teammate.name}
+                  className="mr-1.5 inline-flex size-4 align-text-bottom"
+                />
+              )}
+              {rowLabel}
+            </span>
             {/* Use execution-host evidence; missing samples also occur during local warm reattach. */}
             {worktree.isRemote && (
               <span className="shrink-0 text-2xs text-muted-foreground">

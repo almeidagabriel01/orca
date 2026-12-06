@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron'
 import type { AccountUsageUpdate } from '../../../shared/agent-usage/rate-limits/rate-limit-usage-updates'
 import type {
+  AntigravityTargetUsageRead,
   CodexRateLimitResetResult,
   RateLimitRuntimeTarget,
   RateLimitState,
@@ -33,12 +34,19 @@ export const rateLimitsApi = {
   refreshZcode: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:refreshZcode'),
   refreshDeepSeek: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:refreshDeepSeek'),
   nineRouterUsage: (): Promise<NineRouterUsage> => ipcRenderer.invoke('rateLimits:nineRouterUsage'),
+  refreshAntigravity: (): Promise<RateLimitState> =>
+    ipcRenderer.invoke('rateLimits:refreshAntigravity'),
   readUsageForRuntimeTarget: (
     target: RateLimitRuntimeTarget,
     providers: RuntimeTargetUsageProvider[],
     explicit?: boolean
   ): Promise<RuntimeTargetUsageRead | null> =>
     ipcRenderer.invoke('rateLimits:readUsageForRuntimeTarget', target, providers, explicit),
+  readAntigravityUsageForTarget: (
+    target: RateLimitRuntimeTarget,
+    explicit?: boolean
+  ): Promise<AntigravityTargetUsageRead | null> =>
+    ipcRenderer.invoke('rateLimits:readAntigravityUsageForTarget', target, explicit),
   onUpdate: (callback: (state: RateLimitState) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: RateLimitState) => callback(state)
     ipcRenderer.on('rateLimits:update', listener)

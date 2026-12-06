@@ -13,7 +13,11 @@ import { applyNineRouterReadings, describeNineRouterAccount } from './nine-route
 
 import { useLocalUsageAccountRosters } from './use-local-usage-account-rosters'
 import { useUsageLimitAlerts } from './use-usage-limit-alerts'
-import { isStatusBarItemAvailable, isZcodeStatusBarItemAvailable } from './status-bar-agent-gating'
+import {
+  isAntigravityStatusBarItemAvailable,
+  isStatusBarItemAvailable,
+  isZcodeStatusBarItemAvailable
+} from './status-bar-agent-gating'
 import {
   getVisibleUsageProvider,
   isAnyUsageProviderFetching,
@@ -30,6 +34,7 @@ import {
   useOwnerUsageRateLimits
 } from '../usage/use-owner-usage-rate-limits'
 import { isOwnerNotSetUpPlaceholder } from '../usage/owner-usage-rate-limits'
+import { buildOwnerUsageSettings } from './build-owner-usage-settings'
 import { useTranslate } from '@/i18n/use-translate'
 
 export function useStatusBarController(floatingTerminalOpen: boolean) {
@@ -101,6 +106,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const {
     claude,
     codex,
+    gemini,
     opencodeGo,
     kimi,
     antigravity,
@@ -112,20 +118,10 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     muse,
     deepseek
   } = rateLimits
-  // Use owner-specific durable setup flags; viewer credentials cannot establish remote configuration.
-  const usageSettings = {
-    ...(remoteOwned ? {} : settings),
-    minimaxCookieConfigured: rateLimits.minimaxCookieConfigured,
-    minimaxApiKeyConfigured: rateLimits.minimaxApiKeyConfigured,
-    opencodeGoApiKeyConfigured: rateLimits.opencodeGoApiKeyConfigured,
-    grokAuthConfigured: rateLimits.grokAuthConfigured,
-    cursorAuthConfigured: rateLimits.cursorAuthConfigured,
-    copilotAuthConfigured: rateLimits.copilotAuthConfigured,
-    zcodePlanApiKeyConfigured: rateLimits.zcodePlanApiKeyConfigured,
-    deepseekApiKeyConfigured: rateLimits.deepseekApiKeyConfigured
-  }
+  const usageSettings = buildOwnerUsageSettings(settings, rateLimits, remoteOwned)
   const visibleClaude = getVisibleUsageProvider('claude', claude, usageSettings)
   const visibleCodex = getVisibleUsageProvider('codex', codex, usageSettings)
+  const visibleGemini = getVisibleUsageProvider('gemini', gemini, usageSettings)
   const visibleKimi = getVisibleUsageProvider('kimi', kimi, usageSettings)
   const visibleAntigravity = getVisibleUsageProvider('antigravity', antigravity, usageSettings)
   const visibleMiniMax = getVisibleUsageProvider('minimax', minimax, usageSettings)
@@ -136,7 +132,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const visibleMuse = getVisibleUsageProvider('muse', muse, usageSettings)
   const visibleDeepSeek = getVisibleUsageProvider('deepseek', deepseek, usageSettings)
   const showCliProvider = (
-    id: 'claude' | 'codex' | 'antigravity' | 'kimi' | 'grok' | 'muse',
+    id: 'claude' | 'codex' | 'gemini' | 'kimi' | 'grok' | 'muse',
     visible: ProviderRateLimits | null
   ): boolean =>
     visible !== null &&
@@ -144,8 +140,16 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     isStatusBarItemAvailable(id, detectedAgentIds)
   const showClaude = showCliProvider('claude', visibleClaude)
   const showCodex = showCliProvider('codex', visibleCodex)
+  const showGemini = showCliProvider('gemini', visibleGemini)
   const showKimi = showCliProvider('kimi', visibleKimi)
-  const showAntigravity = showCliProvider('antigravity', visibleAntigravity)
+  const showAntigravity =
+    visibleAntigravity !== null &&
+    statusBarItems.includes('antigravity') &&
+    isAntigravityStatusBarItemAvailable(
+      detectedAgentIds,
+      visibleAntigravity,
+      rateLimits.antigravityTarget
+    )
   // MiniMax supports cookie/API-key usage without an installed CLI.
   const showMiniMax = visibleMiniMax !== null && statusBarItems.includes('minimax')
   const showGrok = showCliProvider('grok', visibleGrok)
@@ -172,6 +176,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const rosterProviders = [
     showClaude ? visibleClaude : null,
     showCodex ? visibleCodex : null,
+    showGemini ? visibleGemini : null,
     showAntigravity ? visibleAntigravity : null,
     showOpencodeGo ? visibleOpencodeGo : null,
     showKimi ? visibleKimi : null,

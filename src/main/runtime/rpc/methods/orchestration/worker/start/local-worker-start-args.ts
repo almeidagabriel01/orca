@@ -11,6 +11,7 @@ import type { AgentLaunchModeReceipt as WorkerStartModeReceipt } from '../../../
 import type { WorkerStartInput } from './worker-start-input'
 import type { CoordinatorChatPermission } from './worker-chat-permission'
 import type { WorkerStartMutation } from './worker-start-mutation'
+import type { RpcCallerScope } from '../../../../callers/rpc-caller-scope'
 import type { WorkerFollowUp } from '../follow-up/worker-follow-up-placement'
 
 export type LocalWorkerStartArgs = {
@@ -22,6 +23,8 @@ export type LocalWorkerStartArgs = {
   taskDeps: string[] | undefined
   coordinator: OrchestrationCallerIdentity | null
   callerSession?: OrchestrationEntryCaller
+  /** Who the call came from (`startingDispatchCreator`): whose work this worker is. */
+  callerScope?: RpcCallerScope
   existingTask?: TaskRow
   orchestrationMutation?: WorkerStartMutation
   /** Settings-driven; the executing host still gets to refuse below. */

@@ -90,12 +90,14 @@ export function structuredChatNamingDeps(
           'aug',
           'kilo',
           'mimo-code',
+          'gemini',
           'droid',
           'qwen-code',
           'cline',
           'devin',
           'codebuddy',
-          'dsh'
+          'dsh',
+          'qoder-cn'
         ].includes(record.provider)
       ) {
         return null

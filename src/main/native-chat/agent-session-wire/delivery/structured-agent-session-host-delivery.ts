@@ -1,5 +1,6 @@
 // Open conversations with queued sends always need delivery; opening also wakes leftover recovery.
 
+import { pickStillResolving } from './structured-agent-session-queued-pause'
 import { isQueuedAgentJournalSubmission } from '../../../../shared/agent-session/requests/agent-session-queued-submission'
 import { hostStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-host-current-work'
 import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
@@ -32,7 +33,8 @@ import { structuredAgentSessionImmediatePermission } from '../options/structured
 import {
   createStructuredAgentSessionOutgrownRetirement,
   retireStructuredAgentSessionChildOnOtherAccount,
-  retainedStructuredAgentSessionWork
+  retainedStructuredAgentSessionWork,
+  structuredAgentSessionChildOnOtherAccount
 } from './structured-agent-session-outgrown-retirement'
 import { closeWhatTheUserClosed } from '../structured-agent-session-user-closed-sends'
 import { recoverStructuredAgentSessionKeptOpen } from '../host/structured-agent-session-kept-at-open'
@@ -93,6 +95,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     | 'publishGenerationEnded'
     | 'subscribers'
   >
+  captureTurnBaseline?: StructuredAgentSessionDeliveryLoopDeps['captureTurnBaseline']
 }): StructuredAgentSessionConversationDelivery {
   const { deps, sessions, runtimeState } = input
   const { acquireAborts, deliveryOrder, startFlights, reconcileLeases } = runtimeState
@@ -138,8 +141,17 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     startProviderChild: input.startProviderChild,
     stopPermissionTransitionChild: (sessionId) => input.stopAgent(sessionId, { cause: 'evict' }),
     retireOutgrownChild,
-    commitPendingProviderSwitch: (sessionId) =>
-      commitPendingProviderSwitch(sessionId, { reconcile: true }),
+    childOnOtherAccount: (sessionId) =>
+      structuredAgentSessionChildOnOtherAccount(deps, sessions, sessionId),
+    // A claimed pick still resolving its account parks delivery like a pending switch; it wakes it.
+    commitPendingProviderSwitch: async (sessionId) => {
+      const session = sessions.get(sessionId)
+      return (
+        (session !== undefined &&
+          (await pickStillResolving(session, () => void loop.wake(sessionId)))) ||
+        commitPendingProviderSwitch(sessionId, { reconcile: true })
+      )
+    },
     clearProviderHandoff,
     immediatePermission: (sessionId) => {
       const record = deps.store.getRecord(sessionId)
@@ -162,6 +174,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
           openStructuredAgentSessionConversation({ deps, sessions, adoptOpened }, id)
         )
     ),
+    ...(input.captureTurnBaseline ? { captureTurnBaseline: input.captureTurnBaseline } : {}),
     failureTextContext: async (sessionId) =>
       readStructuredAgentSessionFailureWordsContext(
         deps.store.getConversation(sessionId),

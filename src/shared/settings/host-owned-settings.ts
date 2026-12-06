@@ -1,11 +1,13 @@
 import * as z from 'zod'
 import type { GlobalSettings } from './global-settings-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { HOST_OWNED_INTEGRATIONS, type HostOwnedIntegration } from './host-owned-integrations'
 import {
   ProviderAccountOrderSchema,
   ProviderAccountOrderUpdateSchema
 } from './provider-account-order-schema'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import {
   normalizeEmptyWorkspaceSurface,
   type EmptyWorkspaceSurface
@@ -16,6 +18,11 @@ import {
   TERMINAL_THEME_NAME_MAX_LENGTH
 } from '../terminal-themes/terminal-theme-defaults'
 
+/** Where a setting is saved: on the host the Settings picker names, or on the computer showing Settings. */
+export type SettingScope = 'host' | 'this-computer'
+
+export * from './automatic-account-switch-settings'
+
 /** Settings a host reads for its own work, so Settings edits them on the host its picker names. */
 const HostOwnedSettingsSchema = z.object({
   branchPrefix: z.enum(['git-username', 'custom', 'none']),
@@ -24,13 +31,16 @@ const HostOwnedSettingsSchema = z.object({
   refreshLocalBaseRefOnWorktreeCreate: z.boolean(),
   localBaseRefSuggestionDismissed: z.boolean(),
   codexShareHistoryAcrossAccounts: z.boolean(),
-  experimentalAccountSwitching: z.boolean(),
+  experimentalRustTerminalHost: z.boolean(),
   providerAccountOrder: ProviderAccountOrderSchema,
+  automaticAccountSwitching: z.boolean(),
   deleteChatHistoryWithWorkspace: z.boolean(),
   deleteOrcaChatsWithWorkspace: z.boolean(),
   deleteAgentTranscriptsWithWorkspace: z.boolean(),
+  nativeChatAutoName: z.boolean(),
   nativeChatAutoContinueAfterUsageLimit: z.boolean(),
   nativeChatIdleStopMinutes: z.number().min(0),
+  nativeChatIdleCompaction: z.boolean(),
   nativeChatInheritShellEnvironment: z.boolean(),
   // Names are filtered when a chat starts (normalizeNativeChatShellEnvironmentVariables).
   nativeChatShellEnvironmentVariables: z.array(z.string()),
@@ -47,8 +57,14 @@ const HostOwnedSettingsSchema = z.object({
   terminalUseSeparateLightTheme: z.boolean(),
   // Retired with Orca's Antigravity server; still accepted so older clients' updates don't fail.
   antigravityGoogleSignIn: z.enum(['auto', 'agy', 'orca']),
-  antigravityServerAutoUpdateEnabled: z.boolean()
-} satisfies { [K in keyof GlobalSettings]?: z.ZodType<NonNullable<GlobalSettings[K]>> })
+  antigravityServerAutoUpdateEnabled: z.boolean(),
+  artifactSharingEnabled: z.boolean(),
+  agentSkillSharingEnabled: z.boolean(),
+  nestedWorkerMaxDepth: z.number().int().min(1),
+  orchestrationWorkerAutoReleaseEnabled: z.boolean(),
+  // The host that runs a worker answers its permission prompts, so the value must live there.
+  orchestrationCoordinatorApprovalsEnabled: z.boolean()
+} satisfies { [K in keyof GlobalSettings]?: z.ZodType<Exclude<GlobalSettings[K], undefined>> })
 
 export type HostOwnedSettings = z.output<typeof HostOwnedSettingsSchema>
 export type HostOwnedSettingKey = keyof HostOwnedSettings
@@ -61,13 +77,16 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   refreshLocalBaseRefOnWorktreeCreate: false,
   localBaseRefSuggestionDismissed: false,
   codexShareHistoryAcrossAccounts: true,
-  experimentalAccountSwitching: false,
+  experimentalRustTerminalHost: false,
   providerAccountOrder: {},
+  automaticAccountSwitching: false,
   deleteChatHistoryWithWorkspace: false,
   deleteOrcaChatsWithWorkspace: false,
   deleteAgentTranscriptsWithWorkspace: false,
+  nativeChatAutoName: true,
   nativeChatAutoContinueAfterUsageLimit: false,
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
+  nativeChatIdleCompaction: true,
   nativeChatInheritShellEnvironment: true,
   nativeChatShellEnvironmentVariables: [],
   agentDefaultSurface: 'terminal',
@@ -77,14 +96,91 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
   terminalUseSeparateLightTheme: true,
   antigravityGoogleSignIn: 'auto',
-  antigravityServerAutoUpdateEnabled: true
+  antigravityServerAutoUpdateEnabled: true,
+  artifactSharingEnabled: false,
+  agentSkillSharingEnabled: false,
+  nestedWorkerMaxDepth: NESTED_WORKER_MAX_DEPTH_DEFAULT,
+  orchestrationWorkerAutoReleaseEnabled: true,
+  orchestrationCoordinatorApprovalsEnabled: false
 }
 
 export const HOST_OWNED_SETTING_KEYS = HostOwnedSettingsSchema.keyof().options
 
+/** A host without the service behind one of these leaves it out of its reply. */
+export type WithholdableHostOwnedSettingKey = 'artifactSharingEnabled' | 'agentSkillSharingEnabled'
+
+/** What a host reports: every key it has, each one it also accepts listed in `hostSettingWrites`. */
+export type ReportedHostOwnedSettings = Omit<HostOwnedSettings, WithholdableHostOwnedSettingKey> &
+  Partial<Pick<HostOwnedSettings, WithholdableHostOwnedSettingKey>> & {
+    // COMPAT: older desktop clients read/clear this key to opt out of automaticAccountSwitching on an upgraded host.
+    experimentalAccountSwitching?: boolean
+    hostSettingWrites: (
+      | HostOwnedSettingKey
+      | HostOwnedIntegration
+      | 'experimentalAccountSwitching'
+    )[]
+  }
+
+/** These limit what agents and the CLI may do, so only a person at a paired Orca desktop app may change them. */
+export const PAIRED_DESKTOP_ONLY_HOST_SETTING_KEYS: readonly HostOwnedSettingKey[] = [
+  'artifactSharingEnabled',
+  'agentSkillSharingEnabled',
+  'nestedWorkerMaxDepth',
+  'orchestrationWorkerAutoReleaseEnabled',
+  // Lets an agent allow a worker's permission prompt, so no agent, CLI, phone or browser may turn it on.
+  'orchestrationCoordinatorApprovalsEnabled'
+]
+
+// COMPAT(host-setting-writes): hosts older than `hostSettingWrites` accept exactly the keys they report from this set.
+const HOST_SETTINGS_WRITABLE_WHEN_REPORTED: ReadonlySet<string> = new Set<HostOwnedSettingKey>([
+  'branchPrefix',
+  'branchPrefixCustom',
+  'nestWorkspaces',
+  'refreshLocalBaseRefOnWorktreeCreate',
+  'localBaseRefSuggestionDismissed',
+  'codexShareHistoryAcrossAccounts',
+  'deleteChatHistoryWithWorkspace',
+  'deleteOrcaChatsWithWorkspace',
+  'deleteAgentTranscriptsWithWorkspace',
+  'nativeChatAutoContinueAfterUsageLimit',
+  'nativeChatIdleStopMinutes',
+  'nativeChatInheritShellEnvironment',
+  'nativeChatShellEnvironmentVariables',
+  'agentDefaultSurface',
+  'terminalThemeDark',
+  'terminalThemeLight',
+  'terminalUseSeparateLightTheme',
+  'antigravityGoogleSignIn',
+  'antigravityServerAutoUpdateEnabled',
+  'providerAccountOrder',
+  'nativeChatAutoName'
+])
+
+/** `host` for every setting declared above. Host settings still on their own transports (agent launch,
+ *  notifications, workspace cleanup) are not declared yet, so only label a row whose setting you checked. */
+export function settingScope(key: keyof GlobalSettings): SettingScope {
+  return key in HostOwnedSettingsSchema.shape ? 'host' : 'this-computer'
+}
+
+/** Whether the host that sent `settings` accepts a write to `key` (settings.update is strict). */
+export function hostAcceptsSettingWrite(
+  settings: Readonly<Record<string, unknown>>,
+  key: HostOwnedSettingKey
+): boolean {
+  const accepted = settings.hostSettingWrites
+  return Array.isArray(accepted)
+    ? accepted.includes(key)
+    : HOST_SETTINGS_WRITABLE_WHEN_REPORTED.has(key)
+}
+
 /** Optional fields for the strict settings.update schema. */
 export const HOST_OWNED_SETTING_UPDATE_SHAPE = {
   ...HostOwnedSettingsSchema.partial().shape,
+  // COMPAT: accept legacy opt-out writes from older desktops (null or experimentalAccountSwitching: false).
+  automaticAccountSwitching: lazyZodSchema(() =>
+    z.union([z.boolean(), z.null().transform(() => false)]).optional()
+  ),
+  experimentalAccountSwitching: lazyZodSchema(() => z.literal(false).optional()),
   providerAccountOrder: lazyZodSchema(() => ProviderAccountOrderUpdateSchema.optional())
 }
 
@@ -106,13 +202,24 @@ export function resolveHostOwnedSetting<K extends HostOwnedSettingKey>(
   return readHostOwnedSetting(settings, key) ?? HOST_OWNED_SETTING_FALLBACKS[key]
 }
 
-/** Every key, always present, so a client can tell this host accepts it (settings.update is strict). */
+/** Every key the host has, so a client can show its value; `withheld` names the ones it has no service for. */
 export function projectHostOwnedSettings(
-  settings: Readonly<Record<string, unknown>>
-): HostOwnedSettings {
-  return HostOwnedSettingsSchema.parse(
-    Object.fromEntries(
-      HOST_OWNED_SETTING_KEYS.map((key) => [key, resolveHostOwnedSetting(settings, key)])
-    )
-  )
+  settings: Readonly<Record<string, unknown>>,
+  withheld: readonly WithholdableHostOwnedSettingKey[] = []
+): ReportedHostOwnedSettings {
+  const withheldKeys: ReadonlySet<string> = new Set(withheld)
+  const reported = HOST_OWNED_SETTING_KEYS.filter((key) => !withheldKeys.has(key))
+  const automaticAccountSwitching = resolveHostOwnedSetting(settings, 'automaticAccountSwitching')
+  return {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every key but the withheld ones is resolved to its schema type.
+    ...(Object.fromEntries(
+      reported.map((key) => [key, resolveHostOwnedSetting(settings, key)])
+    ) as Omit<HostOwnedSettings, WithholdableHostOwnedSettingKey>),
+    experimentalAccountSwitching: automaticAccountSwitching,
+    hostSettingWrites: [
+      ...reported,
+      ...HOST_OWNED_INTEGRATIONS,
+      ...(automaticAccountSwitching ? (['experimentalAccountSwitching'] as const) : [])
+    ]
+  }
 }

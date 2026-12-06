@@ -6,7 +6,6 @@ import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent
 import type { AgentLaunchPreferences } from '../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import {
   agentLaunchQuotingShell,
-  remoteExecutionPlatform,
   type AgentLaunchRuntime
 } from '../../../../shared/agent-launch/startup/agent-launch-runtime'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
@@ -26,21 +25,16 @@ import { resolveTerminalStartupCwd } from '../../../../shared/shell/launch/termi
 import { resolveAgentStartupPlanInputs } from '../../../../shared/agent-launch/startup/agent-startup-plan-inputs'
 import { agentStartedTelemetry } from '../../../agent-launch/agent-started-telemetry'
 import { terminalShellOverrideRefusal } from './terminal-shell-override-host-support'
-import {
-  resolvePlainTerminalProjectRuntime,
-  resolvePlainTerminalPtyOptions
-} from '../../../workspaces/execution-host/local-project-runtime-resolution'
+import { resolvePlainTerminalProjectRuntime } from '../../../workspaces/execution-host/local-project-runtime-resolution'
 import {
   agentLaunchPlatformForScope,
   agentLaunchProjectRuntime,
   resolveAgentLaunchRuntime
 } from './agent-launch-scope-runtime'
-import { resolveQoderTerminalCommand } from './qoder-terminal-command-resolution'
-import { resolveStartupShell } from '../../../../shared/agent-launch/startup/tui-agent-startup-shell'
-import { resolveWslSessionContext } from '../../../daemon/pty-subprocess/wsl-session-context'
+import { resolveQoderLaunchCommand } from './runtime-qoder-launch-command'
 import { assertTuiAgentLaunchEnabled } from '../../../agent-launch/disabled-agent-launch-refusal'
 import { resolveWslHostAgentLaunchInputs } from './wsl-host-agent-terminal-launch'
-import { WINDOWS_GIT_BASH_SHELL } from '../../../../shared/shell/launch/windows-terminal-shell'
+import { isWindowsGitBashShell } from '../../../../shared/shell/launch/windows-terminal-shell'
 import { warmGitBashAvailabilityCache } from '../../../pty/shell-startup/git-bash'
 
 /** No launch command could be built for a requested `startupAgent`. */
@@ -122,7 +116,7 @@ export async function resolveAgentTerminalCreateOptions(
   if (
     process.platform === 'win32' &&
     !workspace.connectionId &&
-    configuredShell?.trim() === WINDOWS_GIT_BASH_SHELL
+    isWindowsGitBashShell(configuredShell)
   ) {
     await warmGitBashAvailabilityCache()
   }
@@ -238,8 +232,15 @@ async function buildRuntimeAgentTerminalStartupOptions(
     }
     return opts
   }
+  const fallbackPrompt =
+    forceLine &&
+    promptCarried &&
+    'followupPrompt' in startupPlan &&
+    typeof startupPlan.followupPrompt === 'string'
+      ? startupPlan.followupPrompt
+      : null
   if (opts.startupPrompt) {
-    opts.onStartupPromptCarry?.(promptCarried)
+    opts.onStartupPromptCarry?.(promptCarried && !fallbackPrompt)
   }
 
   // Account routing rides over the plan's own env, as a local launch's auth patch does.
@@ -250,50 +251,13 @@ async function buildRuntimeAgentTerminalStartupOptions(
     ...(env ? { env } : {}),
     launchConfig: startupPlan.launchConfig,
     launchAgent: agent,
+    ...(fallbackPrompt && !opts.onStartupPromptCarry
+      ? { startupFollowup: { agent, prompt: fallbackPrompt } }
+      : {}),
     startupCommandDelivery: startupPlan.startupCommandDelivery,
     // A bare command the user typed stays out of launch accounting, as before.
     ...(opts.startupAgent ? { telemetry: agentStartedTelemetry(agent, opts.launchSource) } : {})
   }
-}
-
-/** Qoder ships under two command names; the launch runs whichever the machine that runs it has. */
-function resolveQoderLaunchCommand(
-  launch: TerminalCreateOptions,
-  workspace: TerminalWorkspaceLaunchScope,
-  store: RuntimeStore,
-  runtime: AgentLaunchRuntime | undefined
-): Promise<TerminalCreateOptions> {
-  if (launch.launchAgent !== 'qoder') {
-    return Promise.resolve(launch)
-  }
-  if (workspace.connectionId) {
-    return resolveQoderTerminalCommand(launch, {
-      connectionId: workspace.connectionId,
-      shell: resolveStartupShell(remoteExecutionPlatform(workspace.path))
-    })
-  }
-  // A command its caller quoted runs under the spawn's own rule; its tokens are what is searched.
-  const fact = runtime ?? {
-    platform: agentLaunchPlatformForScope(store, workspace),
-    pty: resolvePlainTerminalPtyOptions(
-      store,
-      store.getSettings(),
-      workspace.id,
-      launch.shellOverride,
-      workspace,
-      launch.tabId
-    )
-  }
-  // Where the process runs: a `\\wsl$` cwd first, then a WSL shell, as the spawn decides it.
-  const wsl = resolveWslSessionContext({
-    cwd: resolveTerminalStartupCwd(workspace.path, launch.cwd) ?? workspace.path,
-    shellOverride: fact.pty.shellOverride,
-    terminalWindowsWslDistro: fact.pty.terminalWindowsWslDistro
-  })
-  return resolveQoderTerminalCommand(launch, {
-    context: wsl ? { wslDistro: wsl.distro } : {},
-    shell: agentLaunchQuotingShell(fact)
-  })
 }
 
 export async function prepareHostAgentTerminalLaunch(

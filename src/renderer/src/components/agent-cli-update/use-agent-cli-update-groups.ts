@@ -3,7 +3,7 @@ import { shallow } from 'zustand/shallow'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
-import { selectAgentCliHostStatuses } from '@/store/slices/runtime-host-updates/agent-cli-updates'
+import { selectAgentCliHostStatuses } from '@/store/slices/runtime-host-updates/agent-cli-host-status'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   agentCliUpdateRows,

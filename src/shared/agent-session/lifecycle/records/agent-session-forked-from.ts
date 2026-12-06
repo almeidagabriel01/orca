@@ -13,4 +13,6 @@ export type AgentSessionForkedFrom = {
   sideChat?: true
   /** The source journal position its newer messages were carried through. */
   parentDelivered?: AgentJournalCursor
+  /** The fork runs a fresh agent session that its first message hands the inherited history. */
+  portable?: true
 }

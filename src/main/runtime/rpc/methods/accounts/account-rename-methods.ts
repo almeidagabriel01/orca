@@ -27,6 +27,7 @@ export const ACCOUNT_RENAME_METHODS = [
   defineMethod({
     name: 'accounts.renameClaude',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: RenameAccountParams,
     handler: async (params, { runtime }) =>
       runtime.renameManagedAccount('claude', params.accountId, params.displayName)
@@ -34,6 +35,7 @@ export const ACCOUNT_RENAME_METHODS = [
   defineMethod({
     name: 'accounts.renameCodex',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: RenameAccountParams,
     handler: async (params, { runtime }) =>
       runtime.renameManagedAccount('codex', params.accountId, params.displayName)
@@ -42,6 +44,7 @@ export const ACCOUNT_RENAME_METHODS = [
   defineMethod({
     name: 'accounts.setName',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: SetAccountNameParams,
     handler: async (params, ctx): Promise<{ accountNames: AccountNames }> => {
       const store = namesStore(ctx)
@@ -56,6 +59,7 @@ export const ACCOUNT_RENAME_METHODS = [
   defineMethod({
     name: 'accounts.getNames',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: async (_, { runtime }): Promise<{ accountNames: AccountNames }> => ({
       accountNames: runtime.requireStore().getSettings().accountNames ?? {}
@@ -64,6 +68,7 @@ export const ACCOUNT_RENAME_METHODS = [
   defineMethod({
     name: 'accounts.mergeNames',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: MergeAccountNamesParams,
     handler: async (params, ctx): Promise<{ accountNames: AccountNames }> => {
       const store = namesStore(ctx)

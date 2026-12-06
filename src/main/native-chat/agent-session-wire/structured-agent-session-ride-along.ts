@@ -30,7 +30,7 @@ import type { SideChatParentRead } from './structured-agent-session-side-chat-pa
 import {
   markReplacementCaughtUp,
   readReplacementCatchUp,
-  replacementOwingCatchUp
+  owedHistoryCatchUp
 } from './structured-agent-session-replacement-catch-up'
 
 export type StructuredAgentSessionRideAlong = {
@@ -82,14 +82,14 @@ export function structuredAgentSessionRideAlong(
   let handoff: { switchId: string; text: string } | null = null
   let parent: SideChatParentRead | null = null
   let replacementTarget:
-    | { linkId: string; beforeFence: number; wslDistro: string | null }
+    | { linkId: string; beforeFence: number; wslDistro: string | null; announce?: string }
     | undefined
   let replacementPreparedLinkId: string | undefined
   let catchUp: Awaited<ReturnType<typeof readReplacementCatchUp>> = null
   return {
     claim: async (fence, scope) => {
       const record = ctx.record?.()
-      const link = replacementOwingCatchUp(record)
+      const link = owedHistoryCatchUp(record)
       if (
         record &&
         link &&
@@ -98,7 +98,8 @@ export function structuredAgentSessionRideAlong(
       ) {
         replacementTarget = {
           linkId: link.linkId,
-          beforeFence: link.mintedAtFence,
+          beforeFence: link.beforeFence ?? fence + 1,
+          announce: link.announce,
           wslDistro: record.location.wslDistro
         }
       } else {
@@ -144,6 +145,7 @@ export function structuredAgentSessionRideAlong(
           linkId: target.linkId,
           beforeFence: target.beforeFence,
           submissionId: submission.clientMessageId,
+          announce: target.announce,
           signal
         },
         ctx.catchUpFailures

@@ -306,6 +306,8 @@ export function useResourceUsageStatusController() {
     setPopoverBodyNode,
     daemonActions,
     resourceSnapshot,
+    memoryUnavailable: resourceSnapshot === null && memorySnapshotError !== null,
+    runtimeHostResources,
     spaceScanReady,
     recordFeatureInteraction,
     ...derived,

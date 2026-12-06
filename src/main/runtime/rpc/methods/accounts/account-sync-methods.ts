@@ -67,6 +67,7 @@ export const ACCOUNT_SYNC_METHODS = [
   defineMethod({
     name: 'accounts.syncApply',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: AccountSyncApplyParams,
     handler: async (params, ctx): Promise<AccountSyncApplyResult> => {
       const { runtime } = ctx
@@ -99,6 +100,7 @@ export const ACCOUNT_SYNC_METHODS = [
   defineMethod({
     name: 'accounts.syncPull',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: AccountSyncPullParams,
     handler: async (params, ctx): Promise<AccountSyncPullResult> => {
       const manifest = {

@@ -158,7 +158,8 @@ export class JournalForkStages {
               sequence: journalForkUncopiedFloor(this.db, stage.source, sourceEpoch)
             }
           }
-        : {})
+        : {}),
+      ...(stage.source.capability === 'portable' ? { portable: true as const } : {})
     }
     let receipt = false
     const effects = command.effects?.map((effect) => {

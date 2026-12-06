@@ -17,7 +17,7 @@ import type {
 } from '../../../shared/diagnostics/heavy-job-move-types'
 
 export const memoryApi = {
-  getSnapshot: (admission?: ResourceViewAdmission): Promise<MemorySnapshot> =>
+  getSnapshot: (admission?: ResourceViewAdmission): Promise<MemorySnapshot | null> =>
     ipcRenderer.invoke('memory:getSnapshot', admission),
   getProcessTree: (
     sessionId: string,

@@ -8,6 +8,7 @@ export const STRUCTURED_AGENT_SESSION_CONTINUED_TO_METHODS = [
     // reads it as continued and the conversation never has two live chats.
     name: 'agentSession.markContinuedTo',
     permission: 'workspace',
+    share: 'not-shared',
     params: MarkContinuedToParams,
     handler: async (params, ctx) => {
       const host = await requireInstalledStructuredHost(ctx, params.sessionId)

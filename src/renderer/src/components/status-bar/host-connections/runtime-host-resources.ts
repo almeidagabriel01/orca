@@ -47,6 +47,7 @@ export type RuntimeHostResourceResult =
       machine: HostMachineTotals
       /** False for a host that predates sending chats: its chat workers are missing, not absent. */
       chatsIncluded: boolean
+      unattributedTerminalCount?: number
     }
   // An unanswered server is unverifiable, not idle.
   | { status: 'unreachable' }
@@ -100,15 +101,18 @@ export async function readRuntimeHostResources(
       return null
     }
     const worktrees = parseSnapshotWorktrees(snapshot)
-    return worktrees
-      ? {
-          status: 'sampled',
-          worktrees,
-          app: parseAppUsage(snapshot),
-          machine: parseHostMachineTotals(isRecord(snapshot) ? snapshot.host : null),
-          chatsIncluded: isRecord(snapshot) && snapshot.chatsIncluded === true
-        }
-      : { status: 'update-required' }
+    if (!worktrees) {
+      return { status: 'update-required' }
+    }
+    const unattributedTerminalCount = parseUnattributedTerminalCount(snapshot)
+    return {
+      status: 'sampled',
+      worktrees,
+      app: parseAppUsage(snapshot),
+      machine: parseHostMachineTotals(isRecord(snapshot) ? snapshot.host : null),
+      chatsIncluded: isRecord(snapshot) && snapshot.chatsIncluded === true,
+      ...(unattributedTerminalCount > 0 ? { unattributedTerminalCount } : {})
+    }
   } catch (error) {
     return hasErrorCode(error, 'method_not_found')
       ? { status: 'update-required' }
@@ -126,7 +130,10 @@ export function toRuntimeHostResourceSamples(
       samples.push({
         hostId: toRuntimeExecutionHostId(environmentId),
         hostLabel: hostLabel(environmentId),
-        worktrees: result.worktrees
+        worktrees: result.worktrees,
+        ...(result.unattributedTerminalCount && result.unattributedTerminalCount > 0
+          ? { unattributedTerminalCount: result.unattributedTerminalCount }
+          : {})
       })
     }
   }
@@ -203,6 +210,14 @@ function parseAppUsage(value: unknown): UsageValues | null {
   const memory = app ? finiteNumber(app.memory) : null
   const mainMemory = app && isRecord(app.main) ? finiteNumber(app.main.memory) : null
   return cpu === null || memory === null || !mainMemory ? null : { cpu, memory }
+}
+
+function parseUnattributedTerminalCount(value: unknown): number {
+  if (!isRecord(value)) {
+    return 0
+  }
+  const count = finiteNumber(value.unattributedTerminalCount)
+  return count !== null && count > 0 ? Math.floor(count) : 0
 }
 
 // Independently updated servers may send mixed shapes; keep valid rows and reject malformed data.

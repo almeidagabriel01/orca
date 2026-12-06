@@ -12,7 +12,6 @@ import { AgentDefaultContextMenu } from './agent-combobox-items'
 import { AgentPickerResultsScroller } from './AgentPickerResultsScroller'
 import { AgentPickerMenuRow, type AgentPickerMenuLaunch } from './AgentLaunchPickerMenuRow'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { collapseUnreadyAgentPickerEntries } from '../../../../shared/agent-launch/picker/agent-launch-picker-ready'
 import { choiceMatches, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useTranslate } from '@/i18n/use-translate'
 import { retireAgentPickerDrafts, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
@@ -26,10 +25,8 @@ import {
   useAgentPickerInventoryEntries,
   type AgentPickerInventorySource
 } from './use-agent-launch-picker-inventory'
-import {
-  filterAgentPickerEntries,
-  searchAgentPickerSetups
-} from '../../../../shared/agent-launch/picker/agent-launch-picker-search'
+import { searchAgentPickerSetups } from '../../../../shared/agent-launch/picker/agent-launch-picker-search'
+import { listAgentPickerEntries } from '../../../../shared/agent-launch/picker/agent-launch-picker-listing'
 import type {
   AgentPickerDraft,
   AgentPickerDraftOwner,
@@ -105,7 +102,6 @@ export function AgentLaunchPickerMenu({
   onSetDefault,
   onSelectBlankTerminal,
   choices,
-  collapseUnready = false,
   accounts,
   checkedAgent,
   header,
@@ -132,8 +128,6 @@ export function AgentLaunchPickerMenu({
   onSelectBlankTerminal?: () => void
   /** Non-agent rows; a search lists the ones it matches and Enter can pick them. */
   choices?: readonly AgentPickerChoice[]
-  /** Agents the host can't run yet wait behind "Show all agents" until a search names them. */
-  collapseUnready?: boolean
   /** Signed-in accounts: each repeats its agent's chat row, starting the chat on that account. */
   accounts?: readonly PickerAccount[]
   /** Picking a default instead of launching: the chosen agent carries a check. */
@@ -156,22 +150,17 @@ export function AgentLaunchPickerMenu({
   const openSetup = activeSetup?.id ?? null
   const root = useRef<HTMLDivElement>(null)
   const setups = setupDisabled ? [] : searchAgentPickerSetups(entries, query)
-  const [showAll, setShowAll] = useState(false)
   // Why: in a launch menu the 9router account rows already start those agents; listing both repeats them.
   const hasNineRouterRows = mode !== 'select' && !!accounts?.some(isNineRouterAccount)
-  const collapsed = collapseUnreadyAgentPickerEntries(
-    filterAgentPickerEntries(
-      hasNineRouterRows
-        ? entries.filter(
-            ({ agent }) => agent !== NINE_ROUTER_CLAUDE_AGENT && agent !== NINE_ROUTER_CODEX_AGENT
-          )
-        : entries,
-      query
-    ),
+  const visible = listAgentPickerEntries(
+    hasNineRouterRows
+      ? entries.filter(
+          ({ agent }) => agent !== NINE_ROUTER_CLAUDE_AGENT && agent !== NINE_ROUTER_CODEX_AGENT
+        )
+      : entries,
     query,
-    showAll || !collapseUnready
+    value?.agent
   )
-  const visible = collapsed.shown
   // Filtering changes presentation; an active owner survives its result row disappearing.
   if (activeSetup) {
     const entry = entries.find((entry) => entry.agent === activeSetup.agent)
@@ -362,22 +351,8 @@ export function AgentLaunchPickerMenu({
               {choice.label}
             </DropdownMenuItem>
           ))}
-          {collapsed.hiddenCount > 0 ? (
-            <DropdownMenuItem
-              onSelect={(event) => {
-                // Why: keep the menu open so the added agents show in place.
-                event.preventDefault()
-                setShowAll(true)
-              }}
-            >
-              <span className="text-xs text-muted-foreground">
-                {t('agentPicker.showAllAgents', 'Show all agents')}
-              </span>
-            </DropdownMenuItem>
-          ) : null}
           {!showBlankTerminal &&
           !visible.length &&
-          !collapsed.hiddenCount &&
           !setups.length &&
           !shownChoices.length ? (
             <DropdownMenuItem disabled>

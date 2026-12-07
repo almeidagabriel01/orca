@@ -3,7 +3,7 @@ H=$T/home; Q=$H/.cache/vps-heavy; C=$Q/config; V=$H/.local/bin/vps-heavy; W=$T/w
 v() { "${E[@]}" $V "$@"; }
 o() { "${E[@]}" $T/orca-test "$@"; }
 nap() { read -t $1 <> <(:); }
-on() { mkdir -p $C; echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300}" > $C/native.json; echo 9 > $C/max-jobs; }
+on() { mkdir -p $C; echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"autoMax\":false}" > $C/native.json; echo 9 > $C/max-jobs; }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; nap 0.2; done; return 1; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fi; }
 stat_() { o queue ls --json | python3 -c 'import json,sys;print(" ".join(j["command"].split()[-1]+":"+j["status"] for j in json.load(sys.stdin)["result"]["jobs"]))'; }

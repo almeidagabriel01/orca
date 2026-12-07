@@ -99,7 +99,8 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
           ...(group ? { group } : {}),
           ...(maxJobs ? { maxJobs } : {}),
           ...(maxJobsFile ? { maxJobsFile } : {}),
-          ...(flags.has('immediate') ? { immediate: true } : {})
+          ...(flags.has('immediate') ? { immediate: true } : {}),
+          ...(flags.has('mac-capable') ? { macCapable: true } : {})
         }
       })
     ).result
@@ -110,7 +111,7 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
       await new Promise((resolve) => setTimeout(resolve, pollMs))
       job = (await client.call<JobReply>('queue.get', { jobId: job.id })).result.job
     }
-    console.log(JSON.stringify({ id: job.id, status: job.status }))
+    console.log(JSON.stringify({ id: job.id, status: job.status, host: job.host }))
     process.exitCode = job.status === 'running' ? 0 : 1
   },
   'queue release': async ({ client, flags, json }) => {

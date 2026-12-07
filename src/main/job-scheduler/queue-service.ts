@@ -1,10 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type {
-  HostId,
-  JobRecord,
-  PinnedSignature,
-  Plan
-} from '../../shared/job-scheduler/job-scheduler-types'
+import type { HostId, JobRecord, Plan } from '../../shared/job-scheduler/job-scheduler-types'
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
@@ -15,6 +10,7 @@ import {
   defaultHostCapacity,
   exitCodeOf,
   metricsOf,
+  pinnedActions,
   rankForPriority,
   reorderWaiting,
   toJobRecord
@@ -252,18 +248,7 @@ export function createQueueService(deps: QueueServiceDeps) {
     /** Máximo automático em vigor para as vagas do script; null = fixo. */
     autoMax: (): number | null => leaseMax,
     isMacReachable: (): Promise<boolean> => deps.executors.mac.isReachable().catch(() => false),
-    listPinned: async (): Promise<PinnedSignature[]> => {
-      await ensureHistoryLoaded()
-      return history.listPinned()
-    },
-    releasePinned: async (signature: string): Promise<boolean> => {
-      await ensureHistoryLoaded()
-      const ok = await history.releasePinned(signature)
-      if (ok) {
-        void pump()
-      }
-      return ok
-    },
+    ...pinnedActions(history, ensureHistoryLoaded, () => void pump()),
     get: (id: string): QueueJob | undefined => jobs.get(id),
     /** O dono terminou o comando, ou desistiu da vaga (sem resultado); nunca sinaliza o dono. */
     release(id: string, result: LeaseResult | null): boolean {

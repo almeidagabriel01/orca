@@ -6,8 +6,28 @@ import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-sched
 import { createJobHistoryStore } from './job-history-store'
 import type { Executor } from './executor-types'
 import { createQueueService } from './queue-service'
+import { toJobRecord } from './queue-planning'
+import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 
 const GB = 1024 ** 3
+const queueJob: QueueJob = {
+  id: 'a',
+  seq: 1,
+  manualRank: null,
+  command: 'pnpm test',
+  cwd: '/r',
+  priority: 0,
+  hostPref: 'auto',
+  status: 'waiting',
+  host: null,
+  hostLostCount: 0,
+  queuedAtMs: 0,
+  startedAtMs: null,
+  finishedAtMs: null,
+  exitCode: null,
+  outputTail: '',
+  metrics: null
+}
 // ast-grep-ignore: test-no-real-time-wait -- the queue pumps over real async fs reads; no single condition to wait on
 const flush = () => new Promise((resolve) => setTimeout(resolve, 30))
 
@@ -127,5 +147,11 @@ describe('automatic maximum for script leases', () => {
       expect(running()).toHaveLength(4)
       expect(service.autoMax()).toBeNull()
     }
+  })
+
+  it('keeps a lease on the VPS unless the caller can run it on the Mac', () => {
+    const pinned = (macCapable: boolean) =>
+      toJobRecord({ ...queueJob, lease: { ownerPid: 1, macCapable } }).pinnedHost
+    expect([pinned(false), pinned(true)]).toEqual(['vps', undefined])
   })
 })

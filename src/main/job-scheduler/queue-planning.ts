@@ -3,9 +3,11 @@ import type {
   HostCapacity,
   HostId,
   JobRecord,
+  PinnedSignature,
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
 import type { ExecMetrics, QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type { JobHistoryStore } from './job-history-store'
 import { computeSignature } from './job-signature'
 
 export function defaultHostCapacity(
@@ -49,7 +51,7 @@ export function toJobRecord(job: QueueJob): JobRecord {
     exclusiveGroup: job.lease?.group ?? null,
     host: job.host ?? (job.hostPref === 'mac' ? 'mac' : 'vps'),
     memoryBytes: job.metrics?.peakMemoryBytes ?? null,
-    ...(job.lease ? { pinnedHost: 'vps' as const } : {}),
+    ...(job.lease && !job.lease.macCapable ? { pinnedHost: 'vps' as const } : {}),
     ...(job.hostPref === 'auto' ? {} : { pinnedHost: job.hostPref }),
     ...(job.manualRank === null ? {} : { manualRank: job.manualRank })
   }
@@ -103,3 +105,22 @@ export function rankForPriority(jobs: QueueJob[]): number {
     .map((j) => j.manualRank!)
   return common.length ? Math.min(...common) - 0.5 : 0
 }
+
+export const pinnedActions = (
+  history: Pick<JobHistoryStore, 'listPinned' | 'releasePinned'>,
+  loaded: () => Promise<unknown>,
+  changed: () => void
+) => ({
+  listPinned: async (): Promise<PinnedSignature[]> => {
+    await loaded()
+    return history.listPinned()
+  },
+  releasePinned: async (signature: string): Promise<boolean> => {
+    await loaded()
+    const ok = await history.releasePinned(signature)
+    if (ok) {
+      changed()
+    }
+    return ok
+  }
+})

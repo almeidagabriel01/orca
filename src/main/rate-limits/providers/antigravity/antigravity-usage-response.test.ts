@@ -29,8 +29,8 @@ it('reads agy zero-value reset times on unused windows as no reset time', () => 
   })
 
   expect(reading?.buckets.map(({ id, resetsAt }) => ({ id, resetsAt }))).toEqual([
-    { id: '3p-weekly', resetsAt: Date.UTC(2026, 11, 10, 12) },
     { id: '3p-5h', resetsAt: null },
+    { id: '3p-weekly', resetsAt: Date.UTC(2026, 11, 10, 12) },
     { id: 'gemini-5h', resetsAt: null }
   ])
   expect(reading?.session?.resetsAt).toBeNull()

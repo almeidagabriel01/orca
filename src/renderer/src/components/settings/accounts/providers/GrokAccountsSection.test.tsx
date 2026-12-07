@@ -15,6 +15,7 @@ afterEach(() => {
 
 function stubGrokStatus(status: GrokAccountStatus): void {
   vi.stubGlobal('api', {
+    preflight: { detectAgents: vi.fn().mockResolvedValue(['grok']) },
     grokAccounts: {
       getStatus: vi.fn().mockResolvedValue(status)
     }
@@ -46,7 +47,7 @@ describe('GrokAccountsSection', () => {
       }
     })
 
-    render(<GrokAccountsSection />)
+    render(<GrokAccountsSection hostLabel="This computer" />)
 
     expect(
       await screen.findByText(
@@ -84,7 +85,7 @@ describe('GrokAccountsSection', () => {
       }
     })
 
-    render(<GrokAccountsSection />)
+    render(<GrokAccountsSection hostLabel="This computer" />)
 
     expect(await screen.findByText(/then click Refresh usage/i)).toBeTruthy()
   })

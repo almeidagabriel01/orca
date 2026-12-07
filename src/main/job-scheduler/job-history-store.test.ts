@@ -30,7 +30,7 @@ describe('histórico persistido', () => {
     dirs.push(storageDir)
     const make = () =>
       createJobHistoryStore({
-        storageDir,
+        storageDir: () => storageDir,
         getSettings: () => resolveSchedulerSettings({}),
         now: () => 1000
       })
@@ -38,6 +38,8 @@ describe('histórico persistido', () => {
     await a.record({
       command: 'pnpm test',
       cwd: '/x/workspaces/r/b',
+      host: 'vps',
+      ok: true,
       durationMs: 5000,
       peakMemoryBytes: 1,
       cpu: 1
@@ -48,5 +50,34 @@ describe('histórico persistido', () => {
     expect(b.get()[computeSignature('pnpm test', '/x/workspaces/r/b').key]?.durationsMs).toEqual([
       5000
     ])
+  })
+
+  it('falha de ambiente no Mac prende na VPS, persiste e pode ser liberada', async () => {
+    const storageDir = mkdtempSync(join(tmpdir(), 'jobhist-'))
+    dirs.push(storageDir)
+    const make = () =>
+      createJobHistoryStore({
+        storageDir: () => storageDir,
+        getSettings: () => resolveSchedulerSettings({}),
+        now: () => 1000
+      })
+    const a = make()
+    await a.record({
+      command: 'pnpm test',
+      cwd: '/x/workspaces/r/b',
+      host: 'mac',
+      ok: false,
+      failureCause: 'missing-tool',
+      durationMs: 1,
+      peakMemoryBytes: 0,
+      cpu: 0
+    })
+    await a.flush()
+    const b = make()
+    await b.load()
+    const [pinned] = b.listPinned()
+    expect(pinned).toMatchObject({ label: 'pnpm test', reason: 'missing-tool' })
+    expect(await b.releasePinned(pinned!.signature)).toBe(true)
+    expect(b.listPinned()).toEqual([])
   })
 })

@@ -1,6 +1,7 @@
 import type {
   Estimate,
   HostCapacity,
+  HostDecision,
   HostId,
   JobRecord,
   Plan,
@@ -8,7 +9,7 @@ import type {
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
 import { estimateJob, remainingMs } from './job-estimator'
-import type { JobHistory } from './job-history'
+import { isPinnedByEnvFailure, type JobHistory } from './job-history'
 
 type Interval = {
   start: number
@@ -35,21 +36,71 @@ export function exclusiveGroupOf(job: JobRecord, s: SchedulerSettings): string |
   return hit?.group ?? null
 }
 
-/** Regras editáveis: fixo na VPS (pinned) ou allow/deny para o Mac. */
-export function macEligibility(job: JobRecord, s: SchedulerSettings): { ok: boolean; why: string } {
+type MacEligibility = {
+  ok: boolean
+  why: string
+  source: HostDecision['source']
+}
+
+/** Ordem: regras manuais, o que o histórico aprendeu no Mac, heurística de partida. */
+export function macEligibility(
+  job: JobRecord,
+  history: JobHistory,
+  s: SchedulerSettings,
+  nowMs: number
+): MacEligibility {
+  const no = (why: string, source: HostDecision['source']): MacEligibility => ({
+    ok: false,
+    why,
+    source
+  })
   if (!s.offloadEnabled) {
-    return { ok: false, why: 'offload desligado' }
+    return no('offload desligado', 'manual')
   }
   if (matchesAny(s.pinnedToVpsPatterns, job.command)) {
-    return { ok: false, why: 'fixo na VPS' }
+    return no('fixo na VPS', 'manual')
   }
   if (matchesAny(s.offloadRules.deny, job.command)) {
-    return { ok: false, why: 'negado nas regras do Mac' }
+    return no('negado nas regras do Mac', 'manual')
   }
-  if (!matchesAny(s.offloadRules.allow, job.command)) {
-    return { ok: false, why: 'fora das regras permitidas do Mac' }
+  if (matchesAny(s.offloadRules.allow, job.command)) {
+    return { ok: true, why: 'permitido nas regras do Mac', source: 'manual' }
   }
-  return { ok: true, why: '' }
+  const mac = history[job.signature.key]?.hosts?.mac
+  if (mac && isPinnedByEnvFailure(mac, s, nowMs)) {
+    return no(`falhou no ambiente do Mac (${mac.lastFailureCause})`, 'learned')
+  }
+  if (mac && mac.successStreak >= s.macSuccessesToTrust) {
+    return { ok: true, why: `${mac.successStreak} sucessos no Mac`, source: 'learned' }
+  }
+  if (matchesAny(s.vpsHeuristicPatterns, job.command)) {
+    return no('depende da VPS', 'heuristic')
+  }
+  if (!matchesAny(s.macHeuristicPatterns, job.command)) {
+    return no('ainda não provado no Mac', 'heuristic')
+  }
+  return s.explorationEnabled
+    ? { ok: true, why: 'testando no Mac', source: 'exploration' }
+    : no('exploração desligada', 'heuristic')
+}
+
+function decisionFor(job: JobRecord, history: JobHistory, e: MacEligibility): HostDecision {
+  const mac = history[job.signature.key]?.hosts?.mac
+  return { source: e.source, macSuccesses: mac?.successes ?? 0, macFailures: mac?.failures ?? 0 }
+}
+
+function durationOn(
+  host: HostId,
+  job: JobRecord,
+  totalMs: number,
+  history: JobHistory,
+  s: SchedulerSettings
+): number {
+  if (host !== 'mac') {
+    return totalMs
+  }
+  const mac = history[job.signature.key]?.hosts?.mac
+  return s.macOverheadMs + (mac?.successes ? mac.emaMs : totalMs * s.macSpeedFactor)
 }
 
 /** Primeiro instante >= from em que o job cabe no host (vaga, grupo exclusivo, memória). */
@@ -114,7 +165,8 @@ export function planJobs(
       etaStartMs: j.startedAtMs ?? nowMs,
       etaEndMs: end,
       confidence: est.confidence,
-      reason: 'rodando'
+      reason: 'rodando',
+      hostDecision: decisionFor(j, history, macEligibility(j, history, s, nowMs))
     })
   }
 
@@ -133,7 +185,7 @@ export function planJobs(
 
   for (const { j, est } of waiting) {
     const group = exclusiveGroupOf(j, s)
-    const mac = macEligibility(j, s)
+    const mac = macEligibility(j, history, s, nowMs)
     const hosts: HostId[] = []
     const vps = capOf.get('vps')
     if (vps?.reachable) {
@@ -152,15 +204,25 @@ export function planJobs(
         etaStartMs: nowMs,
         etaEndMs: nowMs + est.totalMs,
         confidence: est.confidence,
-        reason: 'nenhum host alcançável; mantido onde está'
+        reason: 'nenhum host alcançável; mantido onde está',
+        hostDecision: decisionFor(j, history, mac)
       })
       continue
     }
     let best: { host: HostId; start: number; end: number } | null = null
     for (const h of hosts) {
       const start = earliestStart(intervals[h], nowMs, est, group, capOf.get(h)!, s)
-      const end = start + est.totalMs + (h !== j.host ? s.hostSwitchPenaltyMs : 0)
-      if (!best || end < best.end) {
+      // Exploração: assinatura não provada só vai ao Mac se a VPS está cheia e o Mac ocioso.
+      const exploring = h === 'mac' && mac.source === 'exploration'
+      if (exploring && best && (best.start <= nowMs || intervals.mac.length > 0)) {
+        continue
+      }
+      const end =
+        start +
+        durationOn(h, j, est.totalMs, history, s) +
+        (h !== j.host ? s.hostSwitchPenaltyMs : 0)
+      // Na exploração o objetivo é começar já, não terminar antes.
+      if (!best || (exploring ? start < best.start : end < best.end)) {
         best = { host: h, start, end }
       }
     }
@@ -176,11 +238,7 @@ export function planJobs(
       b.start > nowMs
         ? `espera vaga/memória/grupo até +${Math.round((b.start - nowMs) / 1000)}s`
         : 'começa agora',
-      b.host === 'mac'
-        ? 'Mac livre e elegível'
-        : mac.why && s.offloadEnabled
-          ? `VPS: ${mac.why}`
-          : 'VPS'
+      b.host === 'mac' ? `Mac: ${mac.why}` : s.offloadEnabled && !mac.ok ? `VPS: ${mac.why}` : 'VPS'
     ]
     if (group) {
       reasons.push(`grupo exclusivo ${group}`)
@@ -192,7 +250,8 @@ export function planJobs(
       etaStartMs: b.start,
       etaEndMs: b.end,
       confidence: est.confidence,
-      reason: reasons.join('; ')
+      reason: reasons.join('; '),
+      hostDecision: decisionFor(j, history, mac)
     })
   }
 

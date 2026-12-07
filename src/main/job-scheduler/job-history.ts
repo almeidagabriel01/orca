@@ -1,8 +1,12 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
-import type {
-  DurationStats,
-  HistoryEntry,
-  SchedulerSettings
+import {
+  HOST_ENV_FAILURE_CAUSES,
+  type DurationStats,
+  type FailureCause,
+  type HistoryEntry,
+  type HostId,
+  type HostStats,
+  type SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
 
 export type JobHistory = Record<string, HistoryEntry>
@@ -17,19 +21,75 @@ export function percentile(sorted: number[], p: number): number {
   return sorted[idx]!
 }
 
-export function recordRun(
-  history: JobHistory,
-  run: {
-    key: string
-    kind: string
-    durationMs: number
-    peakMemoryBytes: number
-    cpu: number
-    nowMs: number
-  },
+export type RunRecord = {
+  key: string
+  kind: string
+  host?: HostId
+  /** false = a execução falhou; só os sucessos entram nas durações. Padrão: true. */
+  ok?: boolean
+  failureCause?: FailureCause
+  durationMs: number
+  peakMemoryBytes: number
+  cpu: number
+  nowMs: number
+}
+
+const EMPTY_HOST: HostStats = {
+  runs: 0,
+  successes: 0,
+  failures: 0,
+  successStreak: 0,
+  lastEnvFailureMs: null,
+  lastFailureCause: null,
+  emaMs: 0
+}
+
+function updateHostStats(
+  prev: HostStats | undefined,
+  run: RunRecord,
   s: SchedulerSettings
-): JobHistory {
+): HostStats {
+  const h = prev ?? EMPTY_HOST
+  if (run.ok ?? true) {
+    return {
+      ...h,
+      runs: h.runs + 1,
+      successes: h.successes + 1,
+      successStreak: h.successStreak + 1,
+      emaMs: h.successes === 0 ? run.durationMs : h.emaMs + s.emaAlpha * (run.durationMs - h.emaMs)
+    }
+  }
+  const env = !!run.failureCause && HOST_ENV_FAILURE_CAUSES.includes(run.failureCause)
+  return {
+    ...h,
+    runs: h.runs + 1,
+    failures: h.failures + 1,
+    successStreak: env ? 0 : h.successStreak,
+    lastEnvFailureMs: env ? run.nowMs : h.lastEnvFailureMs,
+    lastFailureCause: run.failureCause ?? h.lastFailureCause
+  }
+}
+
+export function recordRun(history: JobHistory, run: RunRecord, s: SchedulerSettings): JobHistory {
   const prev = history[run.key]
+  const ok = run.ok ?? true
+  const hosts = run.host
+    ? { ...prev?.hosts, [run.host]: updateHostStats(prev?.hosts?.[run.host], run, s) }
+    : prev?.hosts
+  // Falha não entra nas durações nem na memória: o comando não rodou até o fim.
+  if (!ok) {
+    const entry: HistoryEntry = {
+      key: run.key,
+      kind: run.kind,
+      durationsMs: prev?.durationsMs ?? [],
+      emaMs: prev?.emaMs ?? 0,
+      peakMemoryBytes: prev?.peakMemoryBytes ?? 0,
+      meanCpu: prev?.meanCpu ?? 0,
+      lastSeenMs: run.nowMs,
+      hosts
+    }
+    return pruneHistory({ ...history, [run.key]: entry }, run.nowMs, s)
+  }
   const durations = [...(prev?.durationsMs ?? []), run.durationMs].slice(
     -s.historyMaxSamplesPerSignature
   )
@@ -38,14 +98,30 @@ export function recordRun(
     key: run.key,
     kind: run.kind,
     durationsMs: durations,
-    emaMs: prev ? prev.emaMs + s.emaAlpha * (run.durationMs - prev.emaMs) : run.durationMs,
+    emaMs: prev?.durationsMs.length
+      ? prev.emaMs + s.emaAlpha * (run.durationMs - prev.emaMs)
+      : run.durationMs,
     peakMemoryBytes: Math.max(prev?.peakMemoryBytes ?? 0, run.peakMemoryBytes),
-    meanCpu: prev
+    meanCpu: prev?.durationsMs.length
       ? prev.meanCpu + (run.cpu - prev.meanCpu) / Math.min(n, s.historyMaxSamplesPerSignature)
       : run.cpu,
-    lastSeenMs: run.nowMs
+    lastSeenMs: run.nowMs,
+    hosts
   }
   return pruneHistory({ ...history, [run.key]: entry }, run.nowMs, s)
+}
+
+/** Falha de ambiente ainda válida e sem sucesso depois dela. */
+export function isPinnedByEnvFailure(
+  host: HostStats,
+  s: SchedulerSettings,
+  nowMs: number
+): boolean {
+  return (
+    host.lastEnvFailureMs !== null &&
+    host.successStreak === 0 &&
+    nowMs - host.lastEnvFailureMs < s.macEnvFailureExpireDays * DAY_MS
+  )
 }
 
 /** Remove expirados e, acima do limite, os menos recentes. */

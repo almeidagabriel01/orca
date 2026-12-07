@@ -53,7 +53,37 @@ export type DurationStats = {
   meanCpu: number
 }
 
+/** Causa de falha classificada. As quatro primeiras são do ambiente do host e fixam a assinatura na VPS. */
+export type FailureCause =
+  | 'host-env'
+  | 'missing-tool'
+  | 'local-service'
+  | 'missing-path'
+  | 'timeout'
+  | 'code-error'
+
+export const HOST_ENV_FAILURE_CAUSES: readonly FailureCause[] = [
+  'host-env',
+  'missing-tool',
+  'local-service',
+  'missing-path'
+]
+
+/** O que o histórico sabe de uma assinatura em um host. */
+export type HostStats = {
+  runs: number
+  successes: number
+  failures: number
+  /** Sucessos seguidos desde a última falha de ambiente; é o que libera o Mac. */
+  successStreak: number
+  lastEnvFailureMs: number | null
+  lastFailureCause: FailureCause | null
+  /** Média móvel da duração (ms) só dos sucessos neste host. */
+  emaMs: number
+}
+
 export type HistoryEntry = {
+  hosts?: Partial<Record<HostId, HostStats>>
   key: string
   kind: string
   /** Últimas durações (ms), mais recente por último; limitado por historyMaxSamplesPerSignature. */
@@ -75,7 +105,24 @@ export type Estimate = {
   memoryBytes: number
 }
 
+/** Por que o host foi escolhido; a UI mostra. */
+export type HostDecision = {
+  source: 'learned' | 'heuristic' | 'exploration' | 'manual'
+  macSuccesses: number
+  macFailures: number
+}
+
+/** Assinatura fixa na VPS por falha de ambiente no Mac. */
+export type PinnedSignature = {
+  signature: string
+  label: string
+  reason: string
+  since: number
+  expiresAt: number | null
+}
+
 export type PlanEntry = {
+  hostDecision: HostDecision
   jobId: string
   host: HostId
   /** 0 = roda agora/primeiro. */
@@ -89,10 +136,11 @@ export type PlanEntry = {
 
 export type Plan = PlanEntry[]
 
+/** Substituição manual opcional (avançado); vazia por padrão, o scheduler aprende sozinho. */
 export type OffloadRules = {
-  /** Padrões (regex, sem delimitadores) sobre o comando; vence o allow. */
+  /** Padrões (regex) sobre o comando; vence tudo. */
   deny: string[]
-  /** Se vazio, nada vai ao Mac. */
+  /** Padrões que forçam elegível ao Mac, ignorando o aprendizado (não ignora deny/pinned). */
   allow: string[]
 }
 
@@ -121,12 +169,28 @@ export type SchedulerSettings = {
   agingPerMs: number
   /** Peso da prioridade explícita no score (menor score roda antes). */
   priorityWeight: number
+  /** Tempo máximo (ms) para considerar o Mac alcançável antes de planejar sem ele. */
+  macReachTimeoutMs: number
   /** Penalidade (ms equivalentes) por troca de host. */
   hostSwitchPenaltyMs: number
-  /** Grupos exclusivos por padrão de comando (regex -> grupo), ex.: supabase local. */
+  /** Substituição manual (avançado, vazio por padrão): regex -> grupo exclusivo. */
   exclusiveGroupRules: { pattern: string; group: string }[]
-  /** Padrões de comando que ficam sempre na VPS (release, medição, supabase local). */
+  /** Substituição manual (avançado, vazio por padrão): comandos sempre na VPS. */
   pinnedToVpsPatterns: string[]
+  /** Heurística de partida para assinatura sem histórico: comandos que ficam na VPS (serviço local, segredos, release, medição). */
+  vpsHeuristicPatterns: string[]
+  /** Heurística de partida: comandos que podem ir ao Mac (teste, typecheck, lint). */
+  macHeuristicPatterns: string[]
+  /** Exploração: com assinatura não provada, só tenta o Mac se a VPS não tem vaga/memória e o Mac está ocioso. */
+  explorationEnabled: boolean
+  /** Sucessos seguidos no Mac para a assinatura virar elegível sem exploração. */
+  macSuccessesToTrust: number
+  /** Dias que uma falha de ambiente no Mac fixa a assinatura na VPS; depois disso tenta de novo. */
+  macEnvFailureExpireDays: number
+  /** Custo fixo de ir ao Mac (sync do workspace, rede), ms, somado à duração estimada. */
+  macOverheadMs: number
+  /** Multiplicador da duração no Mac quando não há histórico do Mac (1 = igual à VPS). */
+  macSpeedFactor: number
   historyFile: string
   historyMaxEntries: number
   historyMaxSamplesPerSignature: number
@@ -137,10 +201,7 @@ export type SchedulerSettings = {
 export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   enabled: true,
   offloadEnabled: false,
-  offloadRules: {
-    allow: ['^(pnpm|npm|yarn|vitest|tsc|eslint|oxlint)\\b'],
-    deny: []
-  },
+  offloadRules: { allow: [], deny: [] },
   slotsPerHost: { vps: 2, mac: 1 },
   memoryReserveBytes: { vps: 2 * 1024 ** 3, mac: 4 * 1024 ** 3 },
   minRemainingMs: 5_000,
@@ -160,9 +221,22 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   estimatePercentile: 50,
   agingPerMs: 0.5,
   priorityWeight: 60_000,
+  macReachTimeoutMs: 8_000,
   hostSwitchPenaltyMs: 0,
-  exclusiveGroupRules: [{ pattern: 'supabase', group: 'supabase-local' }],
-  pinnedToVpsPatterns: ['supabase', 'release', 'measure|benchmark|medi[cç][aã]o'],
+  exclusiveGroupRules: [],
+  pinnedToVpsPatterns: [],
+  vpsHeuristicPatterns: [
+    'supabase|docker|compose|localhost|127\\.0\\.0\\.1|--port|:\\d{4}\\b',
+    '\\b(release|publish|deploy|notarize|codesign)\\b',
+    'benchmark|lighthouse|perf|measure|medi[cç][aã]o',
+    '\\.env|secret|token|credential|~/|/etc/|/var/'
+  ],
+  macHeuristicPatterns: ['\\b(test|vitest|jest|typecheck|tsc|lint|eslint|oxlint|check|format)\\b'],
+  explorationEnabled: true,
+  macSuccessesToTrust: 2,
+  macEnvFailureExpireDays: 7,
+  macOverheadMs: 30_000,
+  macSpeedFactor: 1,
   historyFile: 'job-scheduler-history.json',
   historyMaxEntries: 500,
   historyMaxSamplesPerSignature: 30,

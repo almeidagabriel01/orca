@@ -156,12 +156,51 @@ describe('planejador', () => {
     const a = job('supabase start'),
       b = job('supabase db reset')
     const c2 = caps({ slots: 4 })
-    const p = planJobs([a, b], c2, {}, { ...S, offloadEnabled: false }, 0)
+    const grouped = {
+      ...S,
+      offloadEnabled: false,
+      exclusiveGroupRules: [{ pattern: 'supabase', group: 'supabase-local' }]
+    }
+    const p = planJobs([a, b], c2, {}, grouped, 0)
     expect(p[1]!.etaStartMs).toBe(p[0]!.etaEndMs)
     const x = job('tsc a'),
       y = job('tsc b')
     const tight = caps({ slots: 4, freeMemoryBytes: 5 * GB }) // reserva 2GB, jobs de 2GB: só 1 por vez
     const q = planJobs([x, y], tight, {}, { ...S, offloadEnabled: false }, 0)
     expect(q[1]!.etaStartMs).toBe(q[0]!.etaEndMs)
+  })
+})
+
+describe('aprendizado do Mac', () => {
+  it('explora só com a VPS cheia; depois dos sucessos confia', () => {
+    const running = job('pnpm build', { status: 'running', startedAtMs: 0 })
+    const w = job('pnpm test')
+    const hostOf = (jobs: JobRecord[], h: JobHistory) =>
+      planJobs(jobs, caps(), h, S, 1000).find((p) => p.jobId === w.jobId)!
+    expect(hostOf([w], {}).host).toBe('vps')
+    expect(hostOf([running, w], {})).toMatchObject({
+      host: 'mac',
+      hostDecision: { source: 'exploration' }
+    })
+    let h: JobHistory = {}
+    for (let i = 0; i < 2; i++) {
+      h = recordRun(
+        h,
+        {
+          key: w.signature.key,
+          kind: 'pnpm',
+          host: 'mac',
+          durationMs: 1000,
+          peakMemoryBytes: GB,
+          cpu: 1,
+          nowMs: 500
+        },
+        S
+      )
+    }
+    expect(hostOf([running, w], h).hostDecision).toMatchObject({
+      source: 'learned',
+      macSuccesses: 2
+    })
   })
 })

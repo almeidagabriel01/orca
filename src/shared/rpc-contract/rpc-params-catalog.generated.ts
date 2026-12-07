@@ -681,6 +681,7 @@ import {
 } from './jira/jira-params'
 import { JiraQuickFilterStateParam } from './jira/jira-quick-filter-params'
 import { JiraSavedFilterMutationParam } from './jira/jira-saved-filter-params'
+import { JobSchedulerPlanParams, JobSchedulerRecordRunParams } from './job-scheduler-params'
 import {
   AgentIssueContext,
   AgentSearchIssues,
@@ -2029,6 +2030,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'jira.status': null,
   'jira.testConnection': SiteSelection,
   'jira.updateIssue': IssueUpdate,
+  'jobScheduler.plan': JobSchedulerPlanParams,
+  'jobScheduler.recordRun': JobSchedulerRecordRunParams,
   'layout.apply': LayoutApplyParams,
   'layout.getRemoteSnapshots': null,
   'layout.reopenHeldPanes': LayoutReopenHeldPanesParams,

@@ -12,7 +12,7 @@ const num = (v: unknown, fallback: number, min: number, max = Number.MAX_SAFE_IN
 
 const strings = (v: unknown, fallback: string[]): string[] =>
   Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === 'string' && x.length < 500)
+    ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '' && x.length < 500)
     : fallback
 
 function perHost(
@@ -47,6 +47,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
         (g): g is { pattern: string; group: string } =>
           isRecord(g) &&
           typeof g.pattern === 'string' &&
+          g.pattern.trim() !== '' &&
           typeof g.group === 'string' &&
           validRegex(g.pattern)
       )
@@ -73,9 +74,18 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
       r.estimatePercentile === 90 ? 90 : r.estimatePercentile === 50 ? 50 : d.estimatePercentile,
     agingPerMs: num(r.agingPerMs, d.agingPerMs, 0),
     priorityWeight: num(r.priorityWeight, d.priorityWeight, 0),
+    macReachTimeoutMs: num(r.macReachTimeoutMs, d.macReachTimeoutMs, 500),
     hostSwitchPenaltyMs: num(r.hostSwitchPenaltyMs, d.hostSwitchPenaltyMs, 0),
     exclusiveGroupRules: groups,
     pinnedToVpsPatterns: regexes(r.pinnedToVpsPatterns, d.pinnedToVpsPatterns),
+    vpsHeuristicPatterns: regexes(r.vpsHeuristicPatterns, d.vpsHeuristicPatterns),
+    macHeuristicPatterns: regexes(r.macHeuristicPatterns, d.macHeuristicPatterns),
+    explorationEnabled:
+      typeof r.explorationEnabled === 'boolean' ? r.explorationEnabled : d.explorationEnabled,
+    macSuccessesToTrust: num(r.macSuccessesToTrust, d.macSuccessesToTrust, 1),
+    macEnvFailureExpireDays: num(r.macEnvFailureExpireDays, d.macEnvFailureExpireDays, 0),
+    macOverheadMs: num(r.macOverheadMs, d.macOverheadMs, 0),
+    macSpeedFactor: num(r.macSpeedFactor, d.macSpeedFactor, 0.1, 20),
     historyFile:
       typeof r.historyFile === 'string' && /^[\w.-]+$/.test(r.historyFile)
         ? r.historyFile

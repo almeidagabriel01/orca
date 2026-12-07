@@ -17,7 +17,7 @@ export const QueueGetOffloadParams = lazyZodSchema(() => z.object({}))
 export const QueueSetOffloadParams = lazyZodSchema(() => z.object({ enabled: z.boolean() }))
 export const QueueListPinnedParams = lazyZodSchema(() => z.object({}))
 export const QueueReleasePinnedParams = lazyZodSchema(() =>
-  z.object({ signature: z.string().min(1).max(512) })
+  z.object({ signature: z.string().min(1).max(32_768) })
 )
 export const QueueJobParams = lazyZodSchema(() => z.object({ jobId: jobIdSchema() }))
 export const QueueWaitParams = lazyZodSchema(() =>

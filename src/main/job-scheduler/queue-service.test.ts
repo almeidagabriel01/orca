@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
@@ -6,7 +9,7 @@ import {
   type JobRecord,
   type SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
-import { DEFAULT_EXECUTION_SETTINGS } from './execution-settings'
+import { createJobHistoryStore } from './job-history-store'
 import type { ExecOutcome, Executor } from './executor-types'
 import { createQueueService, type HistoryStore } from './queue-service'
 import { parsePs, treeUsage } from './process-metrics'
@@ -100,12 +103,17 @@ function setup(
   const mac = fake('mac', opts.macReachable ?? true, opts.macResults ?? [])
   const finished: string[] = []
   const service = createQueueService({
-    execution: DEFAULT_EXECUTION_SETTINGS,
     scheduler: () => currentSettings,
     executors: { vps: vps.executor, mac: mac.executor },
     hostCapacity: generousCapacity,
     externalJobs: opts.externalJobs,
-    history: opts.history,
+    history:
+      opts.history ??
+      createJobHistoryStore({
+        storageDir: () => mkdtempSync(join(tmpdir(), 'queue-')),
+        getSettings: () => currentSettings,
+        now: opts.now
+      }),
     now: opts.now,
     onFinished: (job) => finished.push(job.id)
   })
@@ -233,6 +241,8 @@ describe('queue service integration', () => {
       cpu: number
     }[] = []
     const historyStore: HistoryStore = {
+      listPinned: () => [],
+      releasePinned: async () => false,
       load: async () => persisted,
       get: () => persisted,
       record: async (run) => {
@@ -255,7 +265,6 @@ describe('queue service integration', () => {
           },
           settings
         )
-        return persisted
       }
     }
 
@@ -346,11 +355,12 @@ describe('queue service integration', () => {
   it('retries on VPS automatically when Mac fails with an environment cause, and records per-host cause', async () => {
     const recorded: { host: HostId; ok: boolean; failureCause?: string }[] = []
     const historyStore: HistoryStore = {
+      listPinned: () => [],
+      releasePinned: async () => false,
       load: async () => ({}),
       get: () => ({}),
       record: async (run) => {
         recorded.push({ host: run.host, ok: run.ok, failureCause: run.failureCause })
-        return {}
       }
     }
     const { service, mac, vps } = setup({
@@ -404,11 +414,12 @@ describe('queue service integration', () => {
   it('does not retry on VPS when Mac fails with a code error', async () => {
     const recorded: { host: HostId; ok: boolean; failureCause?: string }[] = []
     const historyStore: HistoryStore = {
+      listPinned: () => [],
+      releasePinned: async () => false,
       load: async () => ({}),
       get: () => ({}),
       record: async (run) => {
         recorded.push({ host: run.host, ok: run.ok, failureCause: run.failureCause })
-        return {}
       }
     }
     const { service, mac, vps } = setup({
@@ -444,6 +455,7 @@ describe('helpers', () => {
   it('reads and updates offload toggle via store settings', () => {
     let saved: { jobScheduler?: Partial<SchedulerSettings> } = {}
     const store = {
+      getProfileStorageDirectory: () => mkdtempSync(join(tmpdir(), 'queue-')),
       getSettings: () => saved,
       updateSettings: (patch: Record<string, unknown>) => {
         saved = { ...saved, ...(patch as typeof saved) }
@@ -501,7 +513,7 @@ describe('helpers', () => {
   it('probes Mac reachability with timeout and caches the result', async () => {
     let calls = 0
     const noAlias = createRemoteExecutor(
-      { ...DEFAULT_EXECUTION_SETTINGS, macAlias: '' },
+      () => ({ ...DEFAULT_SCHEDULER_SETTINGS, macAlias: '' }),
       async () => {
         calls += 1
         return { code: 0, stdout: '' }
@@ -511,7 +523,7 @@ describe('helpers', () => {
     expect(calls).toBe(0)
 
     const remote = createRemoteExecutor(
-      { ...DEFAULT_EXECUTION_SETTINGS, macAlias: 'mac-mini', macProbeCacheMs: 60_000 },
+      () => ({ ...DEFAULT_SCHEDULER_SETTINGS, macAlias: 'mac-mini', macProbeCacheMs: 60_000 }),
       async () => {
         calls += 1
         return { code: 0, stdout: '' }

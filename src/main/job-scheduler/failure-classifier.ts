@@ -1,11 +1,8 @@
 // Classifica a causa de uma falha de comando para a fila aprender o que depende do host.
-export type FailureCause =
-  | 'missing-tool'
-  | 'missing-path'
-  | 'local-service'
-  | 'host-env'
-  | 'timeout'
-  | 'code-error'
+import {
+  HOST_ENV_FAILURE_CAUSES,
+  type FailureCause
+} from '../../shared/job-scheduler/job-scheduler-types'
 
 const MISSING_TOOL =
   /command not found|not recognized as an internal or external command|spawn\s+\S+\s+ENOENT/i
@@ -38,10 +35,5 @@ export function classifyFailure(exitCode: number | null, output: string): Failur
 
 /** Causas ligadas ao ambiente/host (no Mac: refaz automaticamente na VPS e fixa a assinatura lá). */
 export function isEnvironmentFailure(cause: FailureCause): boolean {
-  return (
-    cause === 'missing-tool' ||
-    cause === 'missing-path' ||
-    cause === 'local-service' ||
-    cause === 'host-env'
-  )
+  return HOST_ENV_FAILURE_CAUSES.includes(cause)
 }

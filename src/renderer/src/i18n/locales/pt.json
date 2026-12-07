@@ -32954,7 +32954,29 @@
       "releasePinned": "Liberar",
       "advancedTitle": "Avançado (opcional)",
       "advancedActive": "regras personalizadas",
-      "advancedDescription": "A fila aprende sozinha o que roda bem no Mac. As regras abaixo são opcionais e só substituem o que foi aprendido."
+      "advancedDescription": "A fila aprende sozinha o que roda bem no Mac. As regras abaixo são opcionais e só substituem o que foi aprendido.",
+      "learningRules": "Aprendizado sobre o Mac",
+      "exploration": "Experimentar comandos novos no Mac",
+      "explorationDescription": "Só quando a VPS está cheia e o Mac está livre.",
+      "macPatterns": "Pode tentar no Mac",
+      "macPatternsDescription": "Palpite inicial, um padrão por linha.",
+      "vpsPatterns": "Começa na VPS",
+      "vpsPatternsDescription": "Palpite inicial, um padrão por linha.",
+      "macTrust": "Sucessos no Mac para confiar num comando",
+      "macFailureDays": "Dias que uma falha no Mac mantém o comando na VPS",
+      "macOverhead": "Segundos extras para ir ao Mac",
+      "macSpeed": "Duração no Mac comparada à VPS",
+      "execution": "Execução dos comandos",
+      "macAlias": "Alias SSH do Mac",
+      "macAliasDescription": "Nome do host SSH que a fila usa para chegar ao Mac.",
+      "shell": "Shell",
+      "shellDescription": "Roda cada comando com -lc.",
+      "macProbeCache": "Segundos de validade da checagem do Mac",
+      "replan": "Segundos entre replanejamentos",
+      "metrics": "Segundos entre amostras de memória e CPU",
+      "killGrace": "Segundos antes de forçar a parada",
+      "maxOutput": "Saída guardada por job (KB)",
+      "finishedKept": "Jobs terminados guardados"
     }
   }
 }

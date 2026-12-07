@@ -7,6 +7,9 @@ export type QueueJobStatus = 'waiting' | 'running' | 'done' | 'failed' | 'cancel
 
 export type QueueJob = {
   id: string
+  /** Ordem de chegada; vira o "pid" da linha no Resource Manager. */
+  seq: number
+  manualRank: number | null
   command: string
   cwd: string
   priority: number
@@ -23,10 +26,8 @@ export type QueueJob = {
   metrics: ExecMetrics | null
 }
 
-export type PinnedSignature = {
-  signature: string
-  label: string
-  reason: string
-  since: number
-  expiresAt: number | null
-}
+// Linhas da fila nativa entram na lista do vps-heavy com um pid acima de qualquer pid real.
+const NATIVE_PID_BASE = 2 ** 31
+
+export const nativeQueuePid = (seq: number): number => NATIVE_PID_BASE + seq
+export const isNativeQueuePid = (pid: number): boolean => pid > NATIVE_PID_BASE

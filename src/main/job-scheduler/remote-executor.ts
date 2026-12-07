@@ -46,23 +46,25 @@ export function parseRemoteOutput(raw: string): { exitCode: number | null; outpu
 
 /** Executor do Mac por ssh (alias do peer). `ssh` é injetável para teste. */
 export function createRemoteExecutor(
-  settings: ExecutionSettings,
+  getSettings: () => ExecutionSettings,
   ssh: SshRun = defaultSsh
 ): Executor {
-  const target = settings.macAlias
-  const connectSecs = Math.max(1, Math.ceil(settings.macProbeTimeoutMs / 1000))
-  const sshBase = ['-o', 'BatchMode=yes', '-o', `ConnectTimeout=${connectSecs}`, target]
-  let probed: { at: number; ok: boolean } | null = null
+  const sshBase = (s: ExecutionSettings): string[] => {
+    const connectSecs = Math.max(1, Math.ceil(s.macReachTimeoutMs / 1000))
+    return ['-o', 'BatchMode=yes', '-o', `ConnectTimeout=${connectSecs}`, s.macAlias]
+  }
+  let probed: { at: number; ok: boolean; alias: string } | null = null
 
   const isReachable = async (): Promise<boolean> => {
-    if (!target) {
+    const settings = getSettings()
+    if (!settings.macAlias) {
       return false
     }
-    if (probed && Date.now() - probed.at < settings.macProbeCacheMs) {
+    if (probed?.alias === settings.macAlias && Date.now() - probed.at < settings.macProbeCacheMs) {
       return probed.ok
     }
-    const result = await ssh([...sshBase, 'true'], settings.macProbeTimeoutMs)
-    probed = { at: Date.now(), ok: result.code === 0 }
+    const result = await ssh([...sshBase(settings), 'true'], settings.macReachTimeoutMs)
+    probed = { at: Date.now(), ok: result.code === 0, alias: settings.macAlias }
     return probed.ok
   }
 
@@ -70,13 +72,18 @@ export function createRemoteExecutor(
     host: 'mac',
     isReachable,
     run: (request, signal) => {
+      const settings = getSettings()
       let remotePid: number | null = null
       let pidBuf = ''
       const sample = async (): Promise<Usage | null> => {
         if (remotePid === null) {
           return null
         }
-        const result = await ssh([...sshBase, 'ps', ...PS_ARGS], settings.macProbeTimeoutMs)
+        // ps aqui é o do macOS: aceita -A -o, como o procps.
+        const result = await ssh(
+          [...sshBase(settings), 'ps', ...PS_ARGS],
+          settings.macReachTimeoutMs
+        )
         return result.code === 0 ? treeUsage(parsePs(result.stdout), remotePid) : null
       }
       return runSpawned(
@@ -85,7 +92,7 @@ export function createRemoteExecutor(
           // -tt: se o ssh morre, o shell remoto recebe SIGHUP e leva o job junto.
           args: [
             '-tt',
-            ...sshBase,
+            ...sshBase(settings),
             buildRemoteCommand(request.cwd, request.command, settings.shell)
           ],
           detached: false
@@ -107,7 +114,7 @@ export function createRemoteExecutor(
           classify: ({ output }) => {
             const parsed = parseRemoteOutput(output)
             if (parsed.exitCode === null) {
-              probed = { at: Date.now(), ok: false }
+              probed = { at: Date.now(), ok: false, alias: settings.macAlias }
               return {
                 outcome: { kind: 'host-lost', reason: 'ssh caiu antes do fim do comando' },
                 output: parsed.output

@@ -6,6 +6,7 @@ import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import type { HeavyCommandQueue } from '../../../../../../shared/diagnostics/process-stats-types'
+import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import { useHostSectionCollapsed } from './resource-host-section'
 import { SECTION_TITLE_CLS } from './resource-usage-metrics'
 import {
@@ -76,8 +77,11 @@ export function HostHeavyQueue({
   )
   const { run, runTask, pending, error } = useHeavyQueueActions(hostId)
   const reorder = (pid: number, toIndex: number): void => {
-    const order = view.waiting.filter((row) => row.can.startNow).map((row) => row.job.pid)
+    const all = view.waiting.filter((row) => row.can.startNow).map((row) => row.job.pid)
+    // Script and native rows are two queues: a drag stays inside its own.
+    const order = all.filter((other) => isNativeQueuePid(other) === isNativeQueuePid(pid))
     const from = order.indexOf(pid)
+    toIndex -= all.indexOf(order[0])
     if (pending || from === -1 || toIndex < 0 || toIndex >= order.length || toIndex === from) {
       return
     }

@@ -18,17 +18,19 @@ async function localSample(pid: number): Promise<Usage | null> {
 
 /** Executor da máquina onde o Orca roda (a VPS, ou o próprio Mac quando o Orca roda lá). */
 export function createLocalExecutor(
-  settings: ExecutionSettings,
+  getSettings: () => ExecutionSettings,
   host: 'vps' | 'mac' = 'vps',
   sample: (pid: number) => Promise<Usage | null> = localSample
 ): Executor {
   return {
     host,
     isReachable: async () => true,
-    run: (request, signal) =>
-      runSpawned(
+    run: (request, signal) => {
+      const settings = getSettings()
+      return runSpawned(
         { file: settings.shell, args: ['-lc', request.command], cwd: request.cwd, detached: true },
         { signal, settings, sample }
       )
+    }
   }
 }

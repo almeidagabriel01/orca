@@ -12,7 +12,7 @@ import { readElectronAppMetrics } from './electron-app-metrics'
 import { enumerateHostProcesses } from './host-process-index'
 import { claimProcessTree, claimPtyProcessTrees } from './pty-process-trees'
 import type { ProcRow } from './process-index'
-import { collectHeavyCommandQueue } from './host-heavy-command-queue'
+import { collectHeavyCommandQueue } from '../job-scheduler/native-queue-rows'
 import { collectHostOutsideProcesses } from './host-outside-orca-sweep'
 import {
   agentRegistrationMark,

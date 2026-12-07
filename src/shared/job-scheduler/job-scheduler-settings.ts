@@ -86,6 +86,18 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     macEnvFailureExpireDays: num(r.macEnvFailureExpireDays, d.macEnvFailureExpireDays, 0),
     macOverheadMs: num(r.macOverheadMs, d.macOverheadMs, 0),
     macSpeedFactor: num(r.macSpeedFactor, d.macSpeedFactor, 0.1, 20),
+    // Alias vai como argumento do ssh: nada que comece com "-" nem tenha espaço.
+    macAlias:
+      typeof r.macAlias === 'string' && /^(?:[\w.@][\w.@-]*)?$/.test(r.macAlias)
+        ? r.macAlias
+        : d.macAlias,
+    macProbeCacheMs: num(r.macProbeCacheMs, d.macProbeCacheMs, 0),
+    metricsIntervalMs: num(r.metricsIntervalMs, d.metricsIntervalMs, 20),
+    killGraceMs: num(r.killGraceMs, d.killGraceMs, 0),
+    maxOutputBytes: num(r.maxOutputBytes, d.maxOutputBytes, 1024),
+    shell: typeof r.shell === 'string' && r.shell.trim() !== '' ? r.shell.trim() : d.shell,
+    finishedJobsKept: num(r.finishedJobsKept, d.finishedJobsKept, 0),
+    replanIntervalMs: num(r.replanIntervalMs, d.replanIntervalMs, 50),
     historyFile:
       typeof r.historyFile === 'string' && /^[\w.-]+$/.test(r.historyFile)
         ? r.historyFile

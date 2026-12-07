@@ -17,18 +17,20 @@ const CLAUDE_REFRESH_TIMEOUT_MS = 30_000
 const CLAUDE_REFRESH_COOLDOWN_MS = 5 * 60_000
 
 const inFlightClaudeRefresh = new Map<string, Promise<void>>()
-const failedClaudeRefreshAt = new Map<string, number>()
+const attemptedClaudeRefreshAt = new Map<string, number>()
 
 async function refreshClaudeHomeOnOwner(home: string): Promise<void> {
-  const lastFail = failedClaudeRefreshAt.get(home)
-  if (lastFail !== undefined && Date.now() - lastFail < CLAUDE_REFRESH_COOLDOWN_MS) {
-    return
-  }
   const existing = inFlightClaudeRefresh.get(home)
   if (existing) {
     await existing
     return
   }
+  // Cooldown after success too: the CLI may exit 0 without rotating yet, and each run is a billed prompt.
+  const last = attemptedClaudeRefreshAt.get(home)
+  if (last !== undefined && Date.now() - last < CLAUDE_REFRESH_COOLDOWN_MS) {
+    return
+  }
+  attemptedClaudeRefreshAt.set(home, Date.now())
   const run = runProcess({
     program: 'claude',
     args: ['-p', 'ok', '--model', 'haiku', '--max-turns', '1', '--no-session-persistence'],
@@ -37,16 +39,8 @@ async function refreshClaudeHomeOnOwner(home: string): Promise<void> {
     timeoutMs: CLAUDE_REFRESH_TIMEOUT_MS,
     maxOutputBytes: 16 * 1024
   })
-    .then((result) => {
-      if (result.code === 0 && !result.timedOut && !result.signal) {
-        failedClaudeRefreshAt.delete(home)
-      } else {
-        failedClaudeRefreshAt.set(home, Date.now())
-      }
-    })
-    .catch(() => {
-      failedClaudeRefreshAt.set(home, Date.now())
-    })
+    .then(() => undefined)
+    .catch(() => undefined)
     .finally(() => {
       inFlightClaudeRefresh.delete(home)
     })

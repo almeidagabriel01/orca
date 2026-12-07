@@ -3,37 +3,31 @@ import type {
   HostCapacity,
   HostId,
   JobRecord,
+  PinnedSignature,
   Plan,
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
-import type {
-  HostPref,
-  PinnedSignature,
-  QueueJob
-} from '../../shared/job-scheduler/queue-job-types'
+import type { HostPref, QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { ExecOutcome, Executor } from './executor-types'
-import type { ExecutionSettings } from './execution-settings'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
-import {
-  createMemoryHistoryStore,
-  defaultHostCapacity,
-  planWithHostPrefs,
-  toJobRecord,
-  type HistoryStore
-} from './queue-planning'
+import type { JobHistoryStore } from './job-history-store'
+import { planJobs } from './job-planner'
+import { defaultHostCapacity, toJobRecord } from './queue-planning'
 
 export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
-export type { HistoryStore } from './queue-planning'
+export type HistoryStore = Pick<
+  JobHistoryStore,
+  'load' | 'get' | 'record' | 'listPinned' | 'releasePinned'
+>
 
 export type SubmitInput = { command: string; cwd: string; priority?: number; host?: HostPref }
 export type MoveTo = 'up' | 'down' | 'top' | 'bottom'
 
 export type QueueServiceDeps = {
   executors: Record<HostId, Executor>
-  execution: ExecutionSettings
   /** Lido a cada decisão, para valer o que o usuário editou nas configurações. */
   scheduler: () => SchedulerSettings
-  history?: HistoryStore
+  history: HistoryStore
   /** Jobs do vps-heavy fora desta fila (entram na estimativa e ocupam vagas/memória). */
   externalJobs?: () => Promise<JobRecord[]>
   hostCapacity?: (
@@ -47,7 +41,7 @@ export type QueueServiceDeps = {
 
 export function createQueueService(deps: QueueServiceDeps) {
   const now = deps.now ?? Date.now
-  const history = deps.history ?? createMemoryHistoryStore(deps.scheduler, now)
+  const history = deps.history
   const capacityOf = deps.hostCapacity ?? defaultHostCapacity
   const jobs = new Map<string, QueueJob>()
   const aborts = new Map<string, AbortController>()
@@ -55,6 +49,8 @@ export function createQueueService(deps: QueueServiceDeps) {
   let historyLoaded: Promise<unknown> | null = null
   let pumping = false
   let pumpAgain = false
+  let replan: ReturnType<typeof setTimeout> | null = null
+  let sequence = 0
 
   const ensureHistoryLoaded = (): Promise<unknown> => {
     historyLoaded ??= history.load().catch(() => history.get())
@@ -65,7 +61,7 @@ export function createQueueService(deps: QueueServiceDeps) {
     const finished = [...jobs.values()].filter((j) => j.finishedAtMs !== null)
     for (const old of finished.slice(
       0,
-      Math.max(0, finished.length - deps.execution.finishedJobsKept)
+      Math.max(0, finished.length - deps.scheduler().finishedJobsKept)
     )) {
       jobs.delete(old.id)
     }
@@ -96,7 +92,7 @@ export function createQueueService(deps: QueueServiceDeps) {
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
     const vpsCap = await capacityOf('vps', true, settings)
     const macCap = await capacityOf('mac', macReachable, settings)
-    return planWithHostPrefs(records, jobs, vpsCap, macCap, history.get(), settings, nowMs)
+    return planJobs(records, [vpsCap, macCap], history.get(), settings, nowMs)
   }
 
   async function execute(job: QueueJob, host: HostId): Promise<void> {
@@ -183,6 +179,10 @@ export function createQueueService(deps: QueueServiceDeps) {
       return
     }
     pumping = true
+    if (replan) {
+      clearTimeout(replan)
+      replan = null
+    }
     try {
       do {
         pumpAgain = false
@@ -204,6 +204,14 @@ export function createQueueService(deps: QueueServiceDeps) {
       } while (pumpAgain)
     } finally {
       pumping = false
+      // Vaga e memória também mudam por fora (jobs do vps-heavy): sem evento, olha de novo.
+      if ([...jobs.values()].some((j) => j.status === 'waiting')) {
+        replan ??= setTimeout(() => {
+          replan = null
+          void pump()
+        }, deps.scheduler().replanIntervalMs)
+        replan.unref?.()
+      }
     }
   }
 
@@ -211,6 +219,8 @@ export function createQueueService(deps: QueueServiceDeps) {
     submit(input: SubmitInput): QueueJob {
       const job: QueueJob = {
         id: randomUUID().slice(0, 8),
+        seq: ++sequence,
+        manualRank: null,
         command: input.command,
         cwd: input.cwd,
         priority: input.priority ?? 0,
@@ -234,11 +244,11 @@ export function createQueueService(deps: QueueServiceDeps) {
     isMacReachable: (): Promise<boolean> => deps.executors.mac.isReachable().catch(() => false),
     listPinned: async (): Promise<PinnedSignature[]> => {
       await ensureHistoryLoaded()
-      return history.listPinned?.() ?? []
+      return history.listPinned()
     },
     releasePinned: async (signature: string): Promise<boolean> => {
       await ensureHistoryLoaded()
-      const ok = (await history.releasePinned?.(signature)) ?? false
+      const ok = await history.releasePinned(signature)
       if (ok) {
         void pump()
       }
@@ -261,22 +271,37 @@ export function createQueueService(deps: QueueServiceDeps) {
       }
       return false
     },
-    /** Reordena só os que esperam, mexendo na prioridade (a ordem do planejador respeita prioridade). */
+    /** Reordena só os que esperam, na ordem que o usuário vê. */
     move(id: string, to: MoveTo): boolean {
+      if (jobs.get(id)?.status !== 'waiting') {
+        return false
+      }
+      const order = [...jobs.values()]
+        .filter((j) => j.status === 'waiting')
+        .sort(
+          (a, b) =>
+            (a.manualRank ?? Infinity) - (b.manualRank ?? Infinity) ||
+            b.priority - a.priority ||
+            a.queuedAtMs - b.queuedAtMs ||
+            a.seq - b.seq
+        )
+      const from = order.findIndex((j) => j.id === id)
+      const [job] = order.splice(from, 1)
+      const target = { top: 0, bottom: order.length, up: from - 1, down: from + 1 }[to]
+      order.splice(Math.max(0, Math.min(order.length, target)), 0, job!)
+      order.forEach((j, index) => {
+        j.manualRank = index
+      })
+      void pump()
+      return true
+    },
+    /** "Rodar agora": começa já, por cima das vagas. */
+    runNow(id: string): boolean {
       const job = jobs.get(id)
       if (job?.status !== 'waiting') {
         return false
       }
-      const others = [...jobs.values()].filter((j) => j.status === 'waiting' && j.id !== id)
-      const prios = others.map((j) => j.priority)
-      if (to === 'top') {
-        job.priority = Math.max(job.priority, ...prios) + 1
-      } else if (to === 'bottom') {
-        job.priority = Math.min(job.priority, ...prios) - 1
-      } else {
-        job.priority += to === 'up' ? 1 : -1
-      }
-      void pump()
+      void execute(job, job.hostPref === 'mac' ? 'mac' : 'vps')
       return true
     },
     /** Resolve quando o job termina (ou já terminou). */

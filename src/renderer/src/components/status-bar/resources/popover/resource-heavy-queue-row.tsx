@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { HeavyQueueAction } from '../../../../../../shared/rpc-contract/diagnostics-params'
+import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import type { HeavyQueueRow } from './resource-heavy-queue-view'
 import { formatElapsed } from './resource-session-processes'
 import { CopyCommand } from './resource-usage-session-processes'
@@ -117,8 +118,8 @@ function RowActions({
         row={row}
         pending={pending}
         onConfirm={onConfirm}
-        moveSource={moveHosts.source}
-        moveTargets={moveHosts.targets}
+        moveSource={isNativeQueuePid(pid) ? null : moveHosts.source}
+        moveTargets={isNativeQueuePid(pid) ? [] : moveHosts.targets}
         onMoveHost={moveHosts.onMoveHost(pid)}
       />
     </div>

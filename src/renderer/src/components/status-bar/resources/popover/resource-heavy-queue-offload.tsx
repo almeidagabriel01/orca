@@ -103,13 +103,16 @@ export function QueueMacOffloadBar({
     }
   }, [hostId, override])
 
-  const checked = override?.enabled ?? (settings ? resolved.offloadEnabled : (rpcEnabled ?? false))
+  // Another host's card shows and writes that host's switch, not this client's settings.
+  const ownSettings = hostId === 'local' ? settings : null
+  const checked =
+    override?.enabled ?? (ownSettings ? resolved.offloadEnabled : (rpcEnabled ?? false))
 
   const toggle = (next: boolean): void => {
     setSaving(true)
     setRpcEnabled(next)
     const tasks: Promise<unknown>[] = []
-    if (settings) {
+    if (ownSettings) {
       tasks.push(
         updateSettings({
           jobScheduler: { ...resolved, offloadEnabled: next }

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_EXECUTION_SETTINGS } from './execution-settings'
+import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-scheduler-types'
 import { createLocalExecutor } from './local-executor'
 
-const settings = { ...DEFAULT_EXECUTION_SETTINGS, metricsIntervalMs: 20, killGraceMs: 200 }
+const settings = () => ({
+  ...DEFAULT_SCHEDULER_SETTINGS,
+  metricsIntervalMs: 20,
+  killGraceMs: 200
+})
 const request = { jobId: 'j', cwd: '/tmp' }
 
 describe('local executor', () => {

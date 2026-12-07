@@ -1,6 +1,8 @@
 import os from 'node:os'
 import { runProcess } from '@orca/process-host'
 import type { HeavyQueueAction } from '../../shared/rpc-contract/diagnostics-params'
+import { isNativeQueuePid, nativeQueuePid } from '../../shared/job-scheduler/queue-job-types'
+import { peekQueueService } from '../job-scheduler/queue-instance'
 import {
   findHeavyQueueScript,
   sampleHeavyCommandQueue,
@@ -27,8 +29,29 @@ export function heavyQueueActionArgs(action: HeavyQueueAction): string[] {
   }
 }
 
+/** Os mesmos controles, para uma linha da fila nativa. */
+function runNativeQueueAction(action: Exclude<HeavyQueueAction, { action: 'slots' }>): void {
+  const service = peekQueueService()
+  const id = service?.list().find((job) => nativeQueuePid(job.seq) === action.pid)?.id
+  const done =
+    !service || !id
+      ? false
+      : action.action === 'move'
+        ? service.move(id, action.to)
+        : action.action === 'run-now'
+          ? service.runNow(id)
+          : action.action !== 'move-host' && service.cancel(id)
+  if (!done) {
+    throw new Error('heavy_queue_action_failed')
+  }
+}
+
 /** Runs one control through the host's own script; rejects with its message when it refuses. */
 export async function runHeavyQueueAction(action: HeavyQueueAction): Promise<void> {
+  if (action.action !== 'slots' && isNativeQueuePid(action.pid)) {
+    runNativeQueueAction(action)
+    return
+  }
   const script = supportsHeavyQueueControls(process.platform)
     ? await findHeavyQueueScript(os.homedir(), process.env.PATH)
     : null

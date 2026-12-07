@@ -33,6 +33,10 @@ export type JobRecord = {
   host: HostId
   /** Memória em uso agora (running), bytes. */
   memoryBytes: number | null
+  /** Host exigido (`--host`, job do script, volta do Mac); ausente = o planejador escolhe. */
+  pinnedHost?: HostId
+  /** Ordem escolhida à mão (arrastar): quem tem vem antes, em ordem crescente. */
+  manualRank?: number
 }
 
 export type HostCapacity = {
@@ -191,6 +195,22 @@ export type SchedulerSettings = {
   macOverheadMs: number
   /** Multiplicador da duração no Mac quando não há histórico do Mac (1 = igual à VPS). */
   macSpeedFactor: number
+  /** Alias ssh do Mac; vazio = a fila nunca executa no Mac. */
+  macAlias: string
+  /** Validade do resultado da sonda do Mac, ms. */
+  macProbeCacheMs: number
+  /** Intervalo de amostragem de memória/CPU do job, ms. */
+  metricsIntervalMs: number
+  /** Espera entre SIGTERM e SIGKILL ao cancelar, ms. */
+  killGraceMs: number
+  /** Cauda de saída guardada por job, bytes. */
+  maxOutputBytes: number
+  /** Shell que roda o comando (`<shell> -lc <cmd>`). */
+  shell: string
+  /** Jobs terminados mantidos para `queue ls`. */
+  finishedJobsKept: number
+  /** De quanto em quanto tempo a fila replaneja enquanto há job esperando, ms. */
+  replanIntervalMs: number
   historyFile: string
   historyMaxEntries: number
   historyMaxSamplesPerSignature: number
@@ -237,6 +257,14 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   macEnvFailureExpireDays: 7,
   macOverheadMs: 30_000,
   macSpeedFactor: 1,
+  macAlias: 'mac',
+  macProbeCacheMs: 15_000,
+  metricsIntervalMs: 2_000,
+  killGraceMs: 5_000,
+  maxOutputBytes: 256 * 1024,
+  shell: 'sh',
+  finishedJobsKept: 100,
+  replanIntervalMs: 5_000,
   historyFile: 'job-scheduler-history.json',
   historyMaxEntries: 500,
   historyMaxSamplesPerSignature: 30,

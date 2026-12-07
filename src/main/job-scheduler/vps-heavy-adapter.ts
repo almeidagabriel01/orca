@@ -27,6 +27,8 @@ export function heavyQueueToJobRecords(
         priority: 0,
         exclusiveGroup: job.group ?? null,
         host,
+        // O script já decidiu onde roda; o planejador não manda esses ao Mac.
+        pinnedHost: host,
         memoryBytes: job.memory ?? null
       }))
   )

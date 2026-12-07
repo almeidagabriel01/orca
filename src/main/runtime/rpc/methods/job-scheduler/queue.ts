@@ -18,19 +18,10 @@ import {
   type QueueRuntimeStore
 } from '../../../../job-scheduler/queue-instance'
 
-function storeFrom(ctx: {
-  runtime?: { requireStore?: () => unknown }
-}): QueueRuntimeStore | undefined {
-  try {
-    return ctx.runtime?.requireStore?.() as QueueRuntimeStore | undefined
-  } catch {
-    return undefined
-  }
-}
+type Ctx = { runtime: { requireStore: () => unknown } }
 
-function serviceFrom(ctx: { runtime?: { requireStore?: () => unknown } }) {
-  return getQueueService(storeFrom(ctx))
-}
+const storeFrom = (ctx: Ctx): QueueRuntimeStore => ctx.runtime.requireStore() as QueueRuntimeStore
+const serviceFrom = (ctx: Ctx) => getQueueService(storeFrom(ctx))
 
 function requireJob(service: ReturnType<typeof getQueueService>, jobId: string) {
   const job = service.get(jobId)

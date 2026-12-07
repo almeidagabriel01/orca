@@ -54,8 +54,14 @@ export function macEligibility(
     why,
     source
   })
+  if (job.pinnedHost === 'vps') {
+    return no('fixado na VPS', 'manual')
+  }
   if (!s.offloadEnabled) {
     return no('offload desligado', 'manual')
+  }
+  if (job.pinnedHost === 'mac') {
+    return { ok: true, why: 'pedido no Mac', source: 'manual' }
   }
   if (matchesAny(s.pinnedToVpsPatterns, job.command)) {
     return no('fixo na VPS', 'manual')
@@ -181,14 +187,19 @@ export function planJobs(
         Math.max(0, nowMs - j.queuedAtMs) * s.agingPerMs
       return { j, est, score }
     })
-    .sort((a, b) => a.score - b.score || a.j.queuedAtMs - b.j.queuedAtMs)
+    .sort(
+      (a, b) =>
+        (a.j.manualRank ?? Infinity) - (b.j.manualRank ?? Infinity) ||
+        a.score - b.score ||
+        a.j.queuedAtMs - b.j.queuedAtMs
+    )
 
   for (const { j, est } of waiting) {
     const group = exclusiveGroupOf(j, s)
     const mac = macEligibility(j, history, s, nowMs)
     const hosts: HostId[] = []
     const vps = capOf.get('vps')
-    if (vps?.reachable) {
+    if (vps?.reachable && !(j.pinnedHost === 'mac' && mac.ok && capOf.get('mac')?.reachable)) {
       hosts.push('vps')
     }
     const macCap = capOf.get('mac')

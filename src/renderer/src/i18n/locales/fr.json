@@ -32517,7 +32517,29 @@
       "releasePinned": "Release",
       "advancedTitle": "Advanced (optional)",
       "advancedActive": "custom rules",
-      "advancedDescription": "The queue learns on its own what runs well on the Mac. Rules here are optional and only override what was learned."
+      "advancedDescription": "The queue learns on its own what runs well on the Mac. Rules here are optional and only override what was learned.",
+      "learningRules": "Learning about the Mac",
+      "exploration": "Try new commands on the Mac",
+      "explorationDescription": "Only when the VPS is full and the Mac is idle.",
+      "macPatterns": "May try the Mac",
+      "macPatternsDescription": "Starting guess, one pattern per line.",
+      "vpsPatterns": "Start on the VPS",
+      "vpsPatternsDescription": "Starting guess, one pattern per line.",
+      "macTrust": "Mac successes to trust a command",
+      "macFailureDays": "Days a Mac failure keeps a command on the VPS",
+      "macOverhead": "Extra seconds to go to the Mac",
+      "macSpeed": "Mac duration compared to the VPS",
+      "execution": "Running commands",
+      "macAlias": "Mac SSH alias",
+      "macAliasDescription": "The SSH host name the queue uses to reach the Mac.",
+      "shell": "Shell",
+      "shellDescription": "Runs each command with -lc.",
+      "macProbeCache": "Seconds to trust a Mac check",
+      "replan": "Seconds between replans",
+      "metrics": "Seconds between memory and CPU samples",
+      "killGrace": "Seconds before force stop",
+      "maxOutput": "Output kept per job (KB)",
+      "finishedKept": "Finished jobs kept"
     }
   }
 }

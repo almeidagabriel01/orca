@@ -1,0 +1,102 @@
+import {
+  DEFAULT_SCHEDULER_SETTINGS,
+  type HostId,
+  type SchedulerSettings
+} from './job-scheduler-types'
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+const num = (v: unknown, fallback: number, min: number, max = Number.MAX_SAFE_INTEGER): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
+
+const strings = (v: unknown, fallback: string[]): string[] =>
+  Array.isArray(v)
+    ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '' && x.length < 500)
+    : fallback
+
+function perHost(
+  v: unknown,
+  fallback: Record<HostId, number>,
+  min: number
+): Record<HostId, number> {
+  const r = isRecord(v) ? v : {}
+  return { vps: num(r.vps, fallback.vps, min), mac: num(r.mac, fallback.mac, min) }
+}
+
+function validRegex(p: string): boolean {
+  try {
+    new RegExp(p, 'i')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Mescla o que o usuário editou com os padrões; valor inválido volta ao padrão do campo. */
+export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
+  const d = DEFAULT_SCHEDULER_SETTINGS
+  const r = isRecord(raw) ? raw : {}
+  const rules = isRecord(r.offloadRules) ? r.offloadRules : {}
+  const regexes = (v: unknown, fb: string[]): string[] => strings(v, fb).filter(validRegex)
+  const kinds = isRecord(r.kindDefaultDurationMs)
+    ? r.kindDefaultDurationMs
+    : d.kindDefaultDurationMs
+  const groups = Array.isArray(r.exclusiveGroupRules)
+    ? r.exclusiveGroupRules.filter(
+        (g): g is { pattern: string; group: string } =>
+          isRecord(g) &&
+          typeof g.pattern === 'string' &&
+          g.pattern.trim() !== '' &&
+          typeof g.group === 'string' &&
+          validRegex(g.pattern)
+      )
+    : d.exclusiveGroupRules
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : d.enabled,
+    offloadEnabled: typeof r.offloadEnabled === 'boolean' ? r.offloadEnabled : d.offloadEnabled,
+    offloadRules: {
+      allow: regexes(rules.allow, d.offloadRules.allow),
+      deny: regexes(rules.deny, d.offloadRules.deny)
+    },
+    slotsPerHost: perHost(r.slotsPerHost, d.slotsPerHost, 1),
+    memoryReserveBytes: perHost(r.memoryReserveBytes, d.memoryReserveBytes, 0),
+    minRemainingMs: num(r.minRemainingMs, d.minRemainingMs, 0),
+    defaultDurationMs: num(r.defaultDurationMs, d.defaultDurationMs, 1000),
+    defaultMemoryBytes: num(r.defaultMemoryBytes, d.defaultMemoryBytes, 0),
+    kindDefaultDurationMs: Object.fromEntries(
+      Object.entries(kinds).filter(([, v]) => typeof v === 'number' && v >= 1000)
+    ) as Record<string, number>,
+    confidenceMediumSamples: num(r.confidenceMediumSamples, d.confidenceMediumSamples, 1),
+    confidenceHighSamples: num(r.confidenceHighSamples, d.confidenceHighSamples, 1),
+    emaAlpha: num(r.emaAlpha, d.emaAlpha, 0.01, 1),
+    estimatePercentile:
+      r.estimatePercentile === 90 ? 90 : r.estimatePercentile === 50 ? 50 : d.estimatePercentile,
+    agingPerMs: num(r.agingPerMs, d.agingPerMs, 0),
+    priorityWeight: num(r.priorityWeight, d.priorityWeight, 0),
+    macReachTimeoutMs: num(r.macReachTimeoutMs, d.macReachTimeoutMs, 500),
+    hostSwitchPenaltyMs: num(r.hostSwitchPenaltyMs, d.hostSwitchPenaltyMs, 0),
+    exclusiveGroupRules: groups,
+    pinnedToVpsPatterns: regexes(r.pinnedToVpsPatterns, d.pinnedToVpsPatterns),
+    vpsHeuristicPatterns: regexes(r.vpsHeuristicPatterns, d.vpsHeuristicPatterns),
+    macHeuristicPatterns: regexes(r.macHeuristicPatterns, d.macHeuristicPatterns),
+    explorationEnabled:
+      typeof r.explorationEnabled === 'boolean' ? r.explorationEnabled : d.explorationEnabled,
+    macSuccessesToTrust: num(r.macSuccessesToTrust, d.macSuccessesToTrust, 1),
+    macEnvFailureExpireDays: num(r.macEnvFailureExpireDays, d.macEnvFailureExpireDays, 0),
+    macOverheadMs: num(r.macOverheadMs, d.macOverheadMs, 0),
+    macSpeedFactor: num(r.macSpeedFactor, d.macSpeedFactor, 0.1, 20),
+    historyFile:
+      typeof r.historyFile === 'string' && /^[\w.-]+$/.test(r.historyFile)
+        ? r.historyFile
+        : d.historyFile,
+    historyMaxEntries: num(r.historyMaxEntries, d.historyMaxEntries, 1),
+    historyMaxSamplesPerSignature: num(
+      r.historyMaxSamplesPerSignature,
+      d.historyMaxSamplesPerSignature,
+      1
+    ),
+    historyExpireDays: num(r.historyExpireDays, d.historyExpireDays, 1),
+    historyMaxBytes: num(r.historyMaxBytes, d.historyMaxBytes, 1024)
+  }
+}

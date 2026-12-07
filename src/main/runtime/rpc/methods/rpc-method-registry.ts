@@ -19,6 +19,7 @@ import { EMULATOR_METHODS } from './emulator/emulator'
 import { GITLAB_METHODS } from './source-control/gitlab/gitlab'
 import { BITBUCKET_METHODS } from './source-control/bitbucket/bitbucket'
 import { HOSTED_REVIEW_METHODS } from './source-control/reviews/hosted-review'
+import { JOB_SCHEDULER_METHODS } from './job-scheduler/job-scheduler'
 import { LINEAR_METHODS } from './integrations/linear/linear'
 import { LINEAR_AGENT_ACCESS_METHODS } from './integrations/linear/linear-agent-access'
 import { JIRA_METHODS } from './integrations/jira/jira'
@@ -147,6 +148,7 @@ const SERVICE_RPC_METHODS = [
   ...COMPUTER_METHODS,
   ...AUTOMATIC_WORK_METHODS,
   ...SKILL_METHODS,
+  ...JOB_SCHEDULER_METHODS,
   ...LINK_PREVIEW_METHODS,
   ...DIAGNOSTICS_METHODS,
   ...MANAGED_SERVER_METHODS,

@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SCHEDULER_SETTINGS,
+  type HostCapacity,
+  type JobRecord,
+  type SchedulerSettings
+} from '../../shared/job-scheduler/job-scheduler-types'
+import { estimateJob, remainingMs } from './job-estimator'
+import { planJobs } from './job-planner'
+import { pruneHistory, recordRun, type JobHistory } from './job-history'
+import { computeSignature, normalizeCommand } from './job-signature'
+
+const S: SchedulerSettings = {
+  ...DEFAULT_SCHEDULER_SETTINGS,
+  offloadEnabled: true
+}
+const GB = 1024 ** 3
+const caps = (over: Partial<HostCapacity> = {}): HostCapacity[] => [
+  {
+    host: 'vps',
+    reachable: true,
+    slots: 1,
+    freeMemoryBytes: 16 * GB,
+    cpuLoad: 0,
+    ...over
+  },
+  {
+    host: 'mac',
+    reachable: true,
+    slots: 1,
+    freeMemoryBytes: 16 * GB,
+    cpuLoad: 0
+  }
+]
+let n = 0
+const job = (command: string, over: Partial<JobRecord> = {}): JobRecord => ({
+  jobId: `j${++n}`,
+  signature: computeSignature(command, '/w/workspaces/repo/b'),
+  command,
+  cwd: '/w/workspaces/repo/b',
+  status: 'waiting',
+  queuedAtMs: 0,
+  startedAtMs: null,
+  priority: 0,
+  exclusiveGroup: null,
+  host: 'vps',
+  memoryBytes: null,
+  ...over
+})
+
+describe('assinatura', () => {
+  it('normaliza pids, caminhos, hashes e flags voláteis', () => {
+    const a = normalizeCommand(
+      '/usr/bin/pnpm test --port 3000 /home/x/proj/file.ts abcdef1234 --pid=99'
+    )
+    const b = normalizeCommand('pnpm test --port 4000 /other/proj/file.ts 1234abcdef --pid=7')
+    expect(a).toBe(b)
+    expect(computeSignature('pnpm test', '/h/workspaces/orca-ref/diatom').key).toBe(
+      'orca-ref::pnpm test'
+    )
+  })
+})
+
+describe('histórico e estimador', () => {
+  it('sem histórico usa padrão do tipo com confiança baixa; com histórico sobe', () => {
+    const j = job('pnpm test')
+    expect(estimateJob(j, {}, S)).toMatchObject({
+      confidence: 'low',
+      source: 'kind-default',
+      totalMs: 180_000
+    })
+    let h: JobHistory = {}
+    for (let i = 0; i < 8; i++) {
+      h = recordRun(
+        h,
+        {
+          key: j.signature.key,
+          kind: 'pnpm',
+          durationMs: 10_000,
+          peakMemoryBytes: GB,
+          cpu: 1,
+          nowMs: 1000 + i
+        },
+        S
+      )
+    }
+    expect(estimateJob(j, h, S)).toMatchObject({
+      confidence: 'high',
+      source: 'history',
+      totalMs: 10_000,
+      memoryBytes: GB
+    })
+  })
+  it('tempo restante tem piso', () => {
+    expect(remainingMs(10_000, 0, 60_000, S)).toBe(S.minRemainingMs)
+  })
+  it('expira e limita tamanho', () => {
+    const e = {
+      key: 'k',
+      kind: 'x',
+      durationsMs: [1],
+      emaMs: 1,
+      peakMemoryBytes: 0,
+      meanCpu: 0,
+      lastSeenMs: 0
+    }
+    const day = 86_400_000
+    expect(pruneHistory({ k: e }, (S.historyExpireDays + 1) * day, S)).toEqual({})
+    const many: JobHistory = {}
+    for (let i = 0; i < 5; i++) {
+      many[`k${i}`] = { ...e, key: `k${i}`, lastSeenMs: i }
+    }
+    expect(Object.keys(pruneHistory(many, 10, { ...S, historyMaxEntries: 2 }))).toEqual([
+      'k4',
+      'k3'
+    ])
+  })
+})
+
+describe('planejador', () => {
+  it('menor estimativa primeiro; envelhecimento evita starvation', () => {
+    const long = job('xcodebuild build', { queuedAtMs: 0 })
+    const short = job('tsc -p .', { queuedAtMs: 19_900_000 })
+    const noOffload = { ...S, offloadEnabled: false }
+    const young = planJobs([long, { ...short, queuedAtMs: 0 }], caps(), {}, noOffload, 1000)
+    expect(young.find((p) => p.jobId === short.jobId)!.position).toBeLessThan(
+      young.find((p) => p.jobId === long.jobId)!.position
+    )
+    // Depois de muito tempo esperando, o longo passa na frente.
+    const old = planJobs([long, short], caps(), {}, noOffload, 20_000_000)
+    expect(old.find((p) => p.jobId === long.jobId)!.position).toBe(0)
+  })
+  it('só usa o Mac se habilitado, alcançável e elegível; pinned fica na VPS', () => {
+    const running = job('pnpm build', {
+      status: 'running',
+      startedAtMs: 0,
+      host: 'vps'
+    })
+    const w = job('pnpm lint')
+    const pin = job('pnpm release')
+    const plan = planJobs([running, w, pin], caps(), {}, S, 1000)
+    expect(plan.find((p) => p.jobId === w.jobId)!.host).toBe('mac')
+    expect(plan.find((p) => p.jobId === pin.jobId)!.host).toBe('vps')
+    expect(
+      planJobs([running, w], caps(), {}, { ...S, offloadEnabled: false }, 1000).find(
+        (p) => p.jobId === w.jobId
+      )!.host
+    ).toBe('vps')
+    const down = caps()
+    down[1]!.reachable = false
+    expect(planJobs([running, w], down, {}, S, 1000).find((p) => p.jobId === w.jobId)!.host).toBe(
+      'vps'
+    )
+  })
+  it('grupo exclusivo serializa e memória limita admissão', () => {
+    const a = job('supabase start'),
+      b = job('supabase db reset')
+    const c2 = caps({ slots: 4 })
+    const grouped = {
+      ...S,
+      offloadEnabled: false,
+      exclusiveGroupRules: [{ pattern: 'supabase', group: 'supabase-local' }]
+    }
+    const p = planJobs([a, b], c2, {}, grouped, 0)
+    expect(p[1]!.etaStartMs).toBe(p[0]!.etaEndMs)
+    const x = job('tsc a'),
+      y = job('tsc b')
+    const tight = caps({ slots: 4, freeMemoryBytes: 5 * GB }) // reserva 2GB, jobs de 2GB: só 1 por vez
+    const q = planJobs([x, y], tight, {}, { ...S, offloadEnabled: false }, 0)
+    expect(q[1]!.etaStartMs).toBe(q[0]!.etaEndMs)
+  })
+})
+
+describe('aprendizado do Mac', () => {
+  it('explora só com a VPS cheia; depois dos sucessos confia', () => {
+    const running = job('pnpm build', { status: 'running', startedAtMs: 0 })
+    const w = job('pnpm test')
+    const hostOf = (jobs: JobRecord[], h: JobHistory) =>
+      planJobs(jobs, caps(), h, S, 1000).find((p) => p.jobId === w.jobId)!
+    expect(hostOf([w], {}).host).toBe('vps')
+    expect(hostOf([running, w], {})).toMatchObject({
+      host: 'mac',
+      hostDecision: { source: 'exploration' }
+    })
+    let h: JobHistory = {}
+    for (let i = 0; i < 2; i++) {
+      h = recordRun(
+        h,
+        {
+          key: w.signature.key,
+          kind: 'pnpm',
+          host: 'mac',
+          durationMs: 1000,
+          peakMemoryBytes: GB,
+          cpu: 1,
+          nowMs: 500
+        },
+        S
+      )
+    }
+    expect(hostOf([running, w], h).hostDecision).toMatchObject({
+      source: 'learned',
+      macSuccesses: 2
+    })
+  })
+})

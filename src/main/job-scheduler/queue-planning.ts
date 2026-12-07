@@ -96,10 +96,10 @@ export const metricsOf = (outcome: ExecMetrics): ExecMetrics => ({
   meanCpu: outcome.meanCpu
 })
 
-/** Depois de um "mover", todos têm posição fixa: o prioritário novo entra antes do 1º comum. */
-export function rankForPriority(jobs: QueueJob[]): number | null {
+/** `--priority` passa à frente de todo comum, mesmo do que espera há muito ou foi movido à mão. */
+export function rankForPriority(jobs: QueueJob[]): number {
   const common = jobs
     .filter((j) => j.status === 'waiting' && j.manualRank !== null && j.priority <= 0)
     .map((j) => j.manualRank!)
-  return common.length ? Math.min(...common) - 0.5 : null
+  return common.length ? Math.min(...common) - 0.5 : 0
 }

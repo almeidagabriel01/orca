@@ -16,3 +16,13 @@ rm $H/.local/bin/ssh
 echo 1 > $C/max-jobs; rm -f count*; "${E[@]}" $T/old-bin/vps-heavy --no-dedupe sh -c 'sleep 15' & nap 2; v --no-dedupe sh -c 'echo x>count_n' n & n=$!; nap 6; ok "script original enche o teto: novo espera" '[ ! -e count_n ]'; wait; ok "novo roda depois" '[ -e count_n ]'
 echo 9 > $C/max-jobs
 for l in "" "--lane fast"; do a=$(date +%s.%N); v $l --no-dedupe true; echo "latência ${l:-pesado}: $(echo "$(date +%s.%N)-$a"|bc)s"; done
+
+# move e --priority mudam a ordem de início de verdade
+echo 1 > $C/max-jobs; rm -f ordem
+v --no-dedupe sh -c 'sleep 25' A & nap 3
+v --no-dedupe sh -c 'echo B>>ordem' B & nap 3
+v --no-dedupe sh -c 'echo C>>ordem' C & nap 5
+c=$(v ls --json | python3 -c 'import json,sys;print(next(j["pid"] for j in json.load(sys.stdin)["jobs"] if j["command"].endswith(" C")))'); v move $c top; nap 2
+v --priority --no-dedupe sh -c 'echo P>>ordem' P & wait
+ok "ordem com move e --priority: P C B" '[ "$(tr -d "\n" < ordem)" = PCB ]'; echo "ordem: $(tr -d '\n' < ordem)"
+echo 9 > $C/max-jobs

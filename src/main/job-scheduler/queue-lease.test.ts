@@ -10,7 +10,7 @@ import { createQueueService } from './queue-service'
 // ast-grep-ignore: test-no-real-time-wait -- the queue pumps over real async fs history loads; no single condition to wait on
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-function setup() {
+function setup(now?: () => number) {
   const settings = {
     ...DEFAULT_SCHEDULER_SETTINGS,
     slotsPerHost: { vps: 1, mac: 1 },
@@ -30,6 +30,7 @@ function setup() {
   const alive = new Set([11, 22, 33])
   const killed: number[] = []
   const service = createQueueService({
+    now,
     scheduler: () => settings,
     executors: { vps: executor, mac: executor },
     hostCapacity: (host, reachable) => ({
@@ -154,6 +155,24 @@ describe('queue leases (the caller runs the command)', () => {
     })
     await flush()
     expect(heavy.status).toBe('running')
+  })
+
+  it('keeps a priority job ahead of one that has waited past maxWaitMs', async () => {
+    let clock = 1_000
+    const { service, lease } = setup(() => clock)
+    const running = lease(11)
+    const old = lease(22)
+    await flush()
+    clock += DEFAULT_SCHEDULER_SETTINGS.maxWaitMs + 1
+    const urgent = service.submit({
+      command: 'release',
+      cwd: '/r',
+      priority: 100,
+      lease: { ownerPid: 33 }
+    })
+    service.release(running.id, null)
+    await flush()
+    expect([urgent.status, old.status]).toEqual(['running', 'waiting'])
   })
 
   it('grants an immediate lease with the host full', async () => {

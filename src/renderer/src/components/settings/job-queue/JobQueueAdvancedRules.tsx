@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { SchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { JobQueueExecutionRules } from './JobQueueExecutionRules'
+import { JobQueuePriorityRules } from './JobQueuePriorityRules'
 import { LinesRow } from './JobQueueSettingsFields'
 import { invalidPatterns, linesToList, pairsToText, parsePairs } from './job-queue-settings-codec'
 
@@ -58,6 +59,7 @@ export function JobQueueAdvancedRules({
           'The queue learns on its own what runs well on the Mac. Rules here are optional and only override what was learned.'
         )}
       </p>
+      {open && <JobQueuePriorityRules settings={settings} onUpdate={onUpdate} />}
       {open && <JobQueueExecutionRules settings={settings} onUpdate={onUpdate} />}
       {open && (
         <SettingsGroup title={t('jobQueue.settings.hostRules', 'Where commands run')}>

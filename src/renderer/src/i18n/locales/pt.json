@@ -32983,7 +32983,30 @@
       "autoMaxDescription": "O Orca aumenta e diminui quantos comandos rodam ao mesmo tempo, pela memória e CPU livres e pelas mortes por falta de memória.",
       "autoFloor": "Mínimo (auto)",
       "autoCeiling": "Máximo (auto)",
-      "autoCeilingDescription": "O máximo automático nunca passa disto."
+      "autoCeilingDescription": "O máximo automático nunca passa disto.",
+      "priorityRules": "Prioridade",
+      "tuningRules": "Ajuste do máximo automático",
+      "restorePriority": "Restaurar padrão",
+      "importantPatterns": "Comandos importantes",
+      "finishingPatterns": "Sinais de projeto perto de terminar",
+      "onePattern": "Um padrão por linha.",
+      "importantBonusMs": "Vantagem dos comandos importantes (s)",
+      "finishingBonusMs": "Vantagem de projeto perto de terminar (s)",
+      "finishingWindowMs": "Por quanto tempo um sinal de release vale (s)",
+      "learnedBoostMs": "Peso de cada reordenação manual (s)",
+      "learnedBoostMax": "Máximo aprendido por comando",
+      "learnedBoostHalfLifeDays": "Dias para o aprendizado cair pela metade",
+      "maxWaitMs": "Espera máxima antes de passar na frente (s)",
+      "quickJobMs": "Conta como rápido até (s)",
+      "concurrencyRaiseIntervalMs": "Segundos entre aumentos",
+      "concurrencyLowerIntervalMs": "Segundos entre reduções",
+      "concurrencyCpuHigh": "Carga de CPU que reduz o máximo (0 a 1)",
+      "concurrencyCpuLow": "Carga de CPU que ainda permite subir (0 a 1)",
+      "concurrencySlowdownRatio": "Lentidão que reduz o máximo (vezes)",
+      "concurrencyOomShrink": "Fração do máximo mantida após falta de memória",
+      "concurrencyOomCooldownMs": "Segundos sem subir após falta de memória",
+      "seedHistoryPath": "Histórico importado no primeiro uso",
+      "seedHistoryPathDescription": "Arquivo history.jsonl do vps-heavy. Importado uma única vez."
     }
   }
 }

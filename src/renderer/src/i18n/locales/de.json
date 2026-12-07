@@ -32031,7 +32031,30 @@
       "autoMaxDescription": "Orca erhöht und senkt die Zahl gleichzeitiger Befehle nach freiem Speicher, CPU und früheren Abbrüchen wegen Speichermangel.",
       "autoFloor": "Minimum (auto)",
       "autoCeiling": "Maximum (auto)",
-      "autoCeilingDescription": "Das automatische Maximum überschreitet diesen Wert nie."
+      "autoCeilingDescription": "Das automatische Maximum überschreitet diesen Wert nie.",
+      "priorityRules": "Priorität",
+      "tuningRules": "Feinabstimmung des automatischen Maximums",
+      "restorePriority": "Standardwerte wiederherstellen",
+      "importantPatterns": "Wichtige Befehle",
+      "finishingPatterns": "Zeichen für ein fast fertiges Projekt",
+      "onePattern": "Ein Muster pro Zeile.",
+      "importantBonusMs": "Vorsprung wichtiger Befehle (s)",
+      "finishingBonusMs": "Vorsprung fast fertiger Projekte (s)",
+      "finishingWindowMs": "Gültigkeit eines Release-Signals (s)",
+      "learnedBoostMs": "Gewicht jeder manuellen Umsortierung (s)",
+      "learnedBoostMax": "Größte gelernte Anpassung",
+      "learnedBoostHalfLifeDays": "Tage bis zur Halbierung des Gelernten",
+      "maxWaitMs": "Längste Wartezeit vor dem Vorziehen (s)",
+      "quickJobMs": "Gilt als schnell bis (s)",
+      "concurrencyRaiseIntervalMs": "Sekunden zwischen Erhöhungen",
+      "concurrencyLowerIntervalMs": "Sekunden zwischen Senkungen",
+      "concurrencyCpuHigh": "CPU-Last, die das Maximum senkt (0 bis 1)",
+      "concurrencyCpuLow": "CPU-Last, bis zu der erhöht wird (0 bis 1)",
+      "concurrencySlowdownRatio": "Verlangsamung, die das Maximum senkt (Faktor)",
+      "concurrencyOomShrink": "Verbleibender Anteil nach Speicherabbruch",
+      "concurrencyOomCooldownMs": "Sekunden ohne Erhöhung nach Speicherabbruch",
+      "seedHistoryPath": "Beim ersten Start importierter Verlauf",
+      "seedHistoryPathDescription": "Eine history.jsonl von vps-heavy. Wird nur einmal importiert."
     }
   }
 }

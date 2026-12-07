@@ -32544,7 +32544,30 @@
       "autoMaxDescription": "Orca augmente ou réduit le nombre de commandes simultanées selon la mémoire et le CPU libres et les arrêts par manque de mémoire.",
       "autoFloor": "Minimum (auto)",
       "autoCeiling": "Maximum (auto)",
-      "autoCeilingDescription": "Le maximum automatique ne dépasse jamais cette valeur."
+      "autoCeilingDescription": "Le maximum automatique ne dépasse jamais cette valeur.",
+      "priorityRules": "Priorité",
+      "tuningRules": "Réglage du maximum automatique",
+      "restorePriority": "Rétablir les valeurs par défaut",
+      "importantPatterns": "Commandes importantes",
+      "finishingPatterns": "Signes d’un projet presque terminé",
+      "onePattern": "Un motif par ligne.",
+      "importantBonusMs": "Avance des commandes importantes (s)",
+      "finishingBonusMs": "Avance des projets presque finis (s)",
+      "finishingWindowMs": "Durée d’un signal de livraison (s)",
+      "learnedBoostMs": "Poids de chaque réorganisation (s)",
+      "learnedBoostMax": "Ajustement appris maximal",
+      "learnedBoostHalfLifeDays": "Jours avant que l’ajustement soit divisé par deux",
+      "maxWaitMs": "Attente maximale avant de passer devant (s)",
+      "quickJobMs": "Considérée rapide jusqu’à (s)",
+      "concurrencyRaiseIntervalMs": "Secondes entre deux hausses",
+      "concurrencyLowerIntervalMs": "Secondes entre deux baisses",
+      "concurrencyCpuHigh": "Charge CPU qui réduit le maximum (0 à 1)",
+      "concurrencyCpuLow": "Charge CPU permettant encore d’augmenter (0 à 1)",
+      "concurrencySlowdownRatio": "Ralentissement qui réduit le maximum (fois)",
+      "concurrencyOomShrink": "Part du maximum conservée après un manque de mémoire",
+      "concurrencyOomCooldownMs": "Secondes sans hausse après un manque de mémoire",
+      "seedHistoryPath": "Historique importé à la première utilisation",
+      "seedHistoryPathDescription": "Fichier history.jsonl de vps-heavy. Importé une seule fois."
     }
   }
 }

@@ -32555,7 +32555,30 @@
       "autoMaxDescription": "Orca sube y baja cuántos comandos se ejecutan a la vez según la memoria y la CPU libres y los cierres por falta de memoria.",
       "autoFloor": "Mínimo (auto)",
       "autoCeiling": "Máximo (auto)",
-      "autoCeilingDescription": "El máximo automático nunca supera este valor."
+      "autoCeilingDescription": "El máximo automático nunca supera este valor.",
+      "priorityRules": "Prioridad",
+      "tuningRules": "Ajuste del máximo automático",
+      "restorePriority": "Restaurar valores",
+      "importantPatterns": "Comandos importantes",
+      "finishingPatterns": "Señales de un proyecto casi terminado",
+      "onePattern": "Un patrón por línea.",
+      "importantBonusMs": "Ventaja de los comandos importantes (s)",
+      "finishingBonusMs": "Ventaja de proyectos por terminar (s)",
+      "finishingWindowMs": "Cuánto dura una señal de entrega (s)",
+      "learnedBoostMs": "Peso de cada reordenación manual (s)",
+      "learnedBoostMax": "Máximo aprendido por comando",
+      "learnedBoostHalfLifeDays": "Días para que lo aprendido se reduzca a la mitad",
+      "maxWaitMs": "Espera máxima antes de ir primero (s)",
+      "quickJobMs": "Se considera rápido hasta (s)",
+      "concurrencyRaiseIntervalMs": "Segundos entre subidas",
+      "concurrencyLowerIntervalMs": "Segundos entre bajadas",
+      "concurrencyCpuHigh": "Carga de CPU que baja el máximo (0 a 1)",
+      "concurrencyCpuLow": "Carga de CPU que aún permite subir (0 a 1)",
+      "concurrencySlowdownRatio": "Lentitud que baja el máximo (veces)",
+      "concurrencyOomShrink": "Parte del máximo que queda tras falta de memoria",
+      "concurrencyOomCooldownMs": "Segundos sin subir tras falta de memoria",
+      "seedHistoryPath": "Historial importado en el primer uso",
+      "seedHistoryPathDescription": "Archivo history.jsonl de vps-heavy. Se importa una sola vez."
     }
   }
 }

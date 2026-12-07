@@ -32390,7 +32390,30 @@
       "autoMaxDescription": "여유 메모리, CPU, 과거의 메모리 부족 종료를 바탕으로 동시에 실행하는 명령 수를 늘리거나 줄입니다.",
       "autoFloor": "최소(자동)",
       "autoCeiling": "최대(자동)",
-      "autoCeilingDescription": "자동 최대값은 이 값을 넘지 않습니다."
+      "autoCeilingDescription": "자동 최대값은 이 값을 넘지 않습니다.",
+      "priorityRules": "우선순위",
+      "tuningRules": "자동 최대값 조정",
+      "restorePriority": "기본값 복원",
+      "importantPatterns": "중요한 명령",
+      "finishingPatterns": "프로젝트 마무리 신호",
+      "onePattern": "한 줄에 패턴 하나.",
+      "importantBonusMs": "중요한 명령 우대(초)",
+      "finishingBonusMs": "마무리 프로젝트 우대(초)",
+      "finishingWindowMs": "릴리스 신호 유효 시간(초)",
+      "learnedBoostMs": "수동 순서 변경 가중치(초)",
+      "learnedBoostMax": "학습 조정 상한",
+      "learnedBoostHalfLifeDays": "학습이 절반이 되는 일수",
+      "maxWaitMs": "맨 앞으로 가기까지 최대 대기(초)",
+      "quickJobMs": "빠른 작업 기준(초)",
+      "concurrencyRaiseIntervalMs": "증가 간격(초)",
+      "concurrencyLowerIntervalMs": "감소 간격(초)",
+      "concurrencyCpuHigh": "최대값을 낮추는 CPU 부하(0~1)",
+      "concurrencyCpuLow": "증가를 허용하는 CPU 부하(0~1)",
+      "concurrencySlowdownRatio": "최대값을 낮추는 지연 배수",
+      "concurrencyOomShrink": "메모리 종료 후 남기는 비율",
+      "concurrencyOomCooldownMs": "메모리 종료 후 증가 금지(초)",
+      "seedHistoryPath": "처음 사용할 때 가져올 기록",
+      "seedHistoryPathDescription": "vps-heavy의 history.jsonl 파일. 한 번만 가져옵니다."
     }
   }
 }

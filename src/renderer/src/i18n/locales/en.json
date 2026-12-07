@@ -33791,7 +33791,30 @@
       "autoMaxDescription": "Orca raises and lowers how many commands run at once from free memory, CPU and past memory kills.",
       "autoFloor": "Minimum (auto)",
       "autoCeiling": "Maximum (auto)",
-      "autoCeilingDescription": "The automatic maximum never goes past this."
+      "autoCeilingDescription": "The automatic maximum never goes past this.",
+      "priorityRules": "Priority",
+      "tuningRules": "Automatic maximum tuning",
+      "restorePriority": "Restore defaults",
+      "importantPatterns": "Important commands",
+      "finishingPatterns": "Signs a project is about to finish",
+      "onePattern": "One pattern per line.",
+      "importantBonusMs": "Head start for important commands (s)",
+      "finishingBonusMs": "Head start for finishing projects (s)",
+      "finishingWindowMs": "How long a release signal counts (s)",
+      "learnedBoostMs": "Weight of each manual reorder (s)",
+      "learnedBoostMax": "Largest learned adjustment",
+      "learnedBoostHalfLifeDays": "Days for a learned adjustment to halve",
+      "maxWaitMs": "Longest wait before going first (s)",
+      "quickJobMs": "Counts as quick up to (s)",
+      "concurrencyRaiseIntervalMs": "Seconds between increases",
+      "concurrencyLowerIntervalMs": "Seconds between decreases",
+      "concurrencyCpuHigh": "CPU load that lowers the maximum (0 to 1)",
+      "concurrencyCpuLow": "CPU load that still allows raising (0 to 1)",
+      "concurrencySlowdownRatio": "Slowdown that lowers the maximum (times)",
+      "concurrencyOomShrink": "Share of the maximum kept after a memory kill",
+      "concurrencyOomCooldownMs": "Seconds without raising after a memory kill",
+      "seedHistoryPath": "History imported on first use",
+      "seedHistoryPathDescription": "A vps-heavy history.jsonl file. Imported only once."
     }
   }
 }

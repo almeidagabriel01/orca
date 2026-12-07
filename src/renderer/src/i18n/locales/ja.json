@@ -31616,7 +31616,30 @@
       "autoMaxDescription": "空きメモリ、CPU、過去のメモリ不足による強制終了をもとに、同時に実行するコマンド数を増減します。",
       "autoFloor": "最小（自動）",
       "autoCeiling": "最大（自動）",
-      "autoCeilingDescription": "自動の最大数はこの値を超えません。"
+      "autoCeilingDescription": "自動の最大数はこの値を超えません。",
+      "priorityRules": "優先順位",
+      "tuningRules": "自動上限の調整",
+      "restorePriority": "既定値に戻す",
+      "importantPatterns": "重要なコマンド",
+      "finishingPatterns": "プロジェクト完了間近のサイン",
+      "onePattern": "1 行に 1 パターン。",
+      "importantBonusMs": "重要なコマンドの優遇（秒）",
+      "finishingBonusMs": "完了間近の優遇（秒）",
+      "finishingWindowMs": "リリースの兆候が有効な時間（秒）",
+      "learnedBoostMs": "手動並べ替えの重み（秒）",
+      "learnedBoostMax": "学習調整の上限",
+      "learnedBoostHalfLifeDays": "学習が半減する日数",
+      "maxWaitMs": "最優先になるまでの待ち時間（秒）",
+      "quickJobMs": "短時間とみなす上限（秒）",
+      "concurrencyRaiseIntervalMs": "増やす間隔（秒）",
+      "concurrencyLowerIntervalMs": "減らす間隔（秒）",
+      "concurrencyCpuHigh": "上限を下げる CPU 負荷（0〜1）",
+      "concurrencyCpuLow": "引き上げ可能な CPU 負荷（0〜1）",
+      "concurrencySlowdownRatio": "上限を下げる遅延倍率",
+      "concurrencyOomShrink": "メモリ不足後に残す上限の割合",
+      "concurrencyOomCooldownMs": "メモリ不足後に増やさない時間（秒）",
+      "seedHistoryPath": "初回に取り込む履歴",
+      "seedHistoryPathDescription": "vps-heavy の history.jsonl。取り込みは一度だけです。"
     }
   }
 }

@@ -2,7 +2,6 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { resolveSchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-settings'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
-  type HostId,
   type PinnedSignature,
   type SchedulerSettings
 } from '../../../../../shared/job-scheduler/job-scheduler-types'
@@ -17,6 +16,7 @@ import {
 } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { JobQueueAdvancedRules } from './JobQueueAdvancedRules'
+import { JobQueueCapacityGroup } from './JobQueueCapacityGroup'
 import { JobQueuePinnedSection } from './JobQueuePinnedSection'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'
 import { pairsToText, parsePairs } from './job-queue-settings-codec'
@@ -45,31 +45,6 @@ export function JobQueueSettingsPane({
   const update: Update = (patch) => {
     void updateSettings({ jobScheduler: { ...s, ...patch } })
   }
-  const hostLabel: Record<HostId, string> = {
-    vps: t('jobQueue.settings.hostVps', 'VPS'),
-    mac: t('jobQueue.settings.hostMac', 'Mac')
-  }
-  const perHost = (
-    key: 'slotsPerHost' | 'memoryReserveBytes',
-    label: string,
-    description: string,
-    unit: number,
-    min: number,
-    suffix?: string
-  ): React.JSX.Element[] =>
-    (['vps', 'mac'] as const).map((host) => (
-      <NumberField
-        key={`${key}-${host}`}
-        label={`${label} · ${hostLabel[host]}`}
-        description={host === 'vps' ? description : undefined}
-        value={s[key][host] / unit}
-        min={min}
-        step={unit === 1 ? 1 : 0.5}
-        integer={unit === 1}
-        suffix={suffix}
-        onChange={(v) => update({ [key]: { ...s[key], [host]: Math.round(v * unit) } })}
-      />
-    ))
   const seconds = (
     key:
       | 'minRemainingMs'
@@ -141,29 +116,7 @@ export function JobQueueSettingsPane({
 
       <JobQueuePinnedSection initialPinned={initialPinned} />
 
-      <SettingsGroup title={t('jobQueue.settings.capacity', 'Capacity')}>
-        {perHost(
-          'slotsPerHost',
-          t('jobQueue.settings.slots', 'Slots'),
-          t(
-            'jobQueue.settings.slotsDescription',
-            'Commands that can run at the same time on each host.'
-          ),
-          1,
-          1
-        )}
-        {perHost(
-          'memoryReserveBytes',
-          t('jobQueue.settings.reserve', 'Memory reserve'),
-          t(
-            'jobQueue.settings.reserveDescription',
-            'Free memory kept untouched on each host before a command is admitted.'
-          ),
-          GB,
-          0,
-          'GB'
-        )}
-      </SettingsGroup>
+      <JobQueueCapacityGroup settings={s} onUpdate={update} />
 
       <SettingsGroup title={t('jobQueue.settings.ordering', 'Order')}>
         {seconds(

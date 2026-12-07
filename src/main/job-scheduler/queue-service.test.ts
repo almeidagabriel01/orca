@@ -246,6 +246,8 @@ describe('queue service integration', () => {
       cpu: number
     }[] = []
     const historyStore: HistoryStore = {
+      tune: () => ({}),
+      feedback: async () => {},
       listPinned: () => [],
       releasePinned: async () => false,
       load: async () => persisted,
@@ -313,6 +315,27 @@ describe('queue service integration', () => {
     expect(service.get(job.id)).toMatchObject({ status: 'failed', exitCode: 3 })
   })
 
+  it('reordering and run-now teach the history', async () => {
+    const boosts: string[] = []
+    const store = createJobHistoryStore({
+      storageDir: () => mkdtempSync(join(tmpdir(), 'queue-')),
+      getSettings: () => ({ ...DEFAULT_SCHEDULER_SETTINGS, seedHistoryPath: '' })
+    })
+    const { service } = setup({
+      history: {
+        ...store,
+        feedback: async (command, _cwd, action) => void boosts.push(`${command}:${action}`)
+      }
+    })
+    service.submit({ command: 'a', cwd: '/r' })
+    service.submit({ command: 'b', cwd: '/r' })
+    const c = service.submit({ command: 'c', cwd: '/r' })
+    await flush()
+    service.move(c.id, 'top')
+    service.runNow(c.id)
+    expect(boosts).toEqual(['c:top', 'c:run-now'])
+  })
+
   it('cancels waiting and running jobs; move reorders waiting ones', async () => {
     const { service, vps } = setup()
     const a = service.submit({ command: 'a', cwd: '/r' })
@@ -361,6 +384,8 @@ describe('queue service integration', () => {
   it('retries on VPS automatically when Mac fails with an environment cause, and records per-host cause', async () => {
     const recorded: { host: HostId; ok: boolean; failureCause?: string }[] = []
     const historyStore: HistoryStore = {
+      tune: () => ({}),
+      feedback: async () => {},
       listPinned: () => [],
       releasePinned: async () => false,
       load: async () => ({}),
@@ -421,6 +446,8 @@ describe('queue service integration', () => {
   it('does not retry on VPS when Mac fails with a code error', async () => {
     const recorded: { host: HostId; ok: boolean; failureCause?: string }[] = []
     const historyStore: HistoryStore = {
+      tune: () => ({}),
+      feedback: async () => {},
       listPinned: () => [],
       releasePinned: async () => false,
       load: async () => ({}),

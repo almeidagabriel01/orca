@@ -31609,7 +31609,12 @@
       "metrics": "Seconds between memory and CPU samples",
       "killGrace": "Seconds before force stop",
       "maxOutput": "Output kept per job (KB)",
-      "finishedKept": "Finished jobs kept"
+      "finishedKept": "Finished jobs kept",
+      "autoMax": "自動上限",
+      "autoMaxDescription": "Orca 會依據可用記憶體、CPU 以及過去的記憶體不足終止情況，自動增減同時執行的指令數。",
+      "autoFloor": "下限（自動）",
+      "autoCeiling": "上限（自動）",
+      "autoCeilingDescription": "自動上限永遠不會超過此值。"
     }
   }
 }

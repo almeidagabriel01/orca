@@ -31611,7 +31611,12 @@
       "metrics": "Seconds between memory and CPU samples",
       "killGrace": "Seconds before force stop",
       "maxOutput": "Output kept per job (KB)",
-      "finishedKept": "Finished jobs kept"
+      "finishedKept": "Finished jobs kept",
+      "autoMax": "最大数を自動調整",
+      "autoMaxDescription": "空きメモリ、CPU、過去のメモリ不足による強制終了をもとに、同時に実行するコマンド数を増減します。",
+      "autoFloor": "最小（自動）",
+      "autoCeiling": "最大（自動）",
+      "autoCeilingDescription": "自動の最大数はこの値を超えません。"
     }
   }
 }

@@ -32459,7 +32459,12 @@
       "metrics": "Seconds between memory and CPU samples",
       "killGrace": "Seconds before force stop",
       "maxOutput": "Output kept per job (KB)",
-      "finishedKept": "Finished jobs kept"
+      "finishedKept": "Finished jobs kept",
+      "autoMax": "Otomatik üst sınır",
+      "autoMaxDescription": "Orca, aynı anda çalışan komut sayısını boş belleğe, CPU’ya ve geçmişteki bellek yetersizliği kapanmalarına göre artırıp azaltır.",
+      "autoFloor": "Alt sınır (otomatik)",
+      "autoCeiling": "Üst sınır (otomatik)",
+      "autoCeilingDescription": "Otomatik üst sınır bu değeri hiç aşmaz."
     }
   }
 }

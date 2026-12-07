@@ -32385,7 +32385,12 @@
       "metrics": "Seconds between memory and CPU samples",
       "killGrace": "Seconds before force stop",
       "maxOutput": "Output kept per job (KB)",
-      "finishedKept": "Finished jobs kept"
+      "finishedKept": "Finished jobs kept",
+      "autoMax": "최대 개수 자동",
+      "autoMaxDescription": "여유 메모리, CPU, 과거의 메모리 부족 종료를 바탕으로 동시에 실행하는 명령 수를 늘리거나 줄입니다.",
+      "autoFloor": "최소(자동)",
+      "autoCeiling": "최대(자동)",
+      "autoCeilingDescription": "자동 최대값은 이 값을 넘지 않습니다."
     }
   }
 }

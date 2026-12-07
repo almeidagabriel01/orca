@@ -12,12 +12,12 @@ import type { ExecOutcome, Executor } from './executor-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import type { JobHistoryStore } from './job-history-store'
 import { planJobs } from './job-planner'
-import { defaultHostCapacity, toJobRecord } from './queue-planning'
+import { defaultHostCapacity, exitCodeOf, reorderWaiting, toJobRecord } from './queue-planning'
 
 export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
 export type HistoryStore = Pick<
   JobHistoryStore,
-  'load' | 'get' | 'record' | 'listPinned' | 'releasePinned'
+  'load' | 'get' | 'record' | 'listPinned' | 'releasePinned' | 'tune' | 'feedback'
 >
 
 export type SubmitInput = { command: string; cwd: string; priority?: number; host?: HostPref }
@@ -92,7 +92,9 @@ export function createQueueService(deps: QueueServiceDeps) {
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
     const vpsCap = await capacityOf('vps', true, settings)
     const macCap = await capacityOf('mac', macReachable, settings)
-    return planJobs(records, [vpsCap, macCap], history.get(), settings, nowMs)
+    const caps = [vpsCap, macCap]
+    const limits = history.tune(caps, records)
+    return planJobs(records, caps, history.get(), settings, nowMs, limits)
   }
 
   async function execute(job: QueueJob, host: HostId): Promise<void> {
@@ -122,7 +124,7 @@ export function createQueueService(deps: QueueServiceDeps) {
           cwd: job.cwd,
           host,
           ok,
-          ...(outcome.exitCode !== null ? { exitCode: outcome.exitCode } : {}),
+          ...exitCodeOf(outcome),
           ...(failureCause ? { failureCause } : {}),
           durationMs: outcome.durationMs,
           peakMemoryBytes: outcome.peakMemoryBytes,
@@ -276,22 +278,8 @@ export function createQueueService(deps: QueueServiceDeps) {
       if (jobs.get(id)?.status !== 'waiting') {
         return false
       }
-      const order = [...jobs.values()]
-        .filter((j) => j.status === 'waiting')
-        .sort(
-          (a, b) =>
-            (a.manualRank ?? Infinity) - (b.manualRank ?? Infinity) ||
-            b.priority - a.priority ||
-            a.queuedAtMs - b.queuedAtMs ||
-            a.seq - b.seq
-        )
-      const from = order.findIndex((j) => j.id === id)
-      const [job] = order.splice(from, 1)
-      const target = { top: 0, bottom: order.length, up: from - 1, down: from + 1 }[to]
-      order.splice(Math.max(0, Math.min(order.length, target)), 0, job!)
-      order.forEach((j, index) => {
-        j.manualRank = index
-      })
+      const job = reorderWaiting([...jobs.values()], id, to)
+      void history.feedback(job.command, job.cwd, to).catch(() => undefined)
       void pump()
       return true
     },
@@ -301,6 +289,7 @@ export function createQueueService(deps: QueueServiceDeps) {
       if (job?.status !== 'waiting') {
         return false
       }
+      void history.feedback(job.command, job.cwd, 'run-now').catch(() => undefined)
       void execute(job, job.hostPref === 'mac' ? 'mac' : 'vps')
       return true
     },

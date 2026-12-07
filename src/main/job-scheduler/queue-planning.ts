@@ -53,3 +53,38 @@ export function toJobRecord(job: QueueJob): JobRecord {
     ...(job.manualRank === null ? {} : { manualRank: job.manualRank })
   }
 }
+
+/** Morte por sinal (earlyoom/OOM) chega sem exit code; cancelamento nem passa por aqui. */
+export function exitCodeOf(outcome: { exitCode: number | null; signal: string | null }): {
+  exitCode?: number
+} {
+  if (outcome.exitCode !== null) {
+    return { exitCode: outcome.exitCode }
+  }
+  return outcome.signal ? { exitCode: outcome.signal === 'SIGKILL' ? 137 : 143 } : {}
+}
+
+/** Aplica o movimento na ordem que o usuário vê e fixa a posição de todos os que esperam. */
+export function reorderWaiting(
+  jobs: QueueJob[],
+  id: string,
+  to: 'up' | 'down' | 'top' | 'bottom'
+): QueueJob {
+  const order = jobs
+    .filter((j) => j.status === 'waiting')
+    .sort(
+      (a, b) =>
+        (a.manualRank ?? Infinity) - (b.manualRank ?? Infinity) ||
+        b.priority - a.priority ||
+        a.queuedAtMs - b.queuedAtMs ||
+        a.seq - b.seq
+    )
+  const from = order.findIndex((j) => j.id === id)
+  const [job] = order.splice(from, 1)
+  const target = { top: 0, bottom: order.length, up: from - 1, down: from + 1 }[to]
+  order.splice(Math.max(0, Math.min(order.length, target)), 0, job!)
+  order.forEach((j, index) => {
+    j.manualRank = index
+  })
+  return job!
+}

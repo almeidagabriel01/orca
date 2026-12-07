@@ -330,11 +330,3 @@ export function attributeHeavyQueueWorkspaces(
     })
   }
 }
-
-/** This host's queue at the Resource Manager's cadence, its jobs named by workspace; null without one. */
-export async function collectHeavyCommandQueue(
-  store: MemorySnapshotStore
-): Promise<HeavyCommandQueue | null> {
-  const queue = await sampleHeavyCommandQueue()
-  return queue && attributeHeavyQueueWorkspaces(queue, store)
-}

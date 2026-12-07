@@ -12,6 +12,9 @@ vi.mock('./usage-meter', () => ({
 }))
 afterEach(cleanup)
 
+// The panel shows ages relative to the real clock.
+const NOW = vi.getRealSystemTime()
+
 it('does not mount account drill-ins while the owner cannot provide account actions', () => {
   function Panel({ available }: { available: boolean }) {
     return (
@@ -111,4 +114,48 @@ it('respects custom order, supports keyboard reordering, and resets to default o
   expect(resetButton).toBeTruthy()
   fireEvent.click(resetButton)
   expect(onOrderChange).toHaveBeenCalledWith([])
+})
+
+it('flags an old reading from a failed read with its age, reason and a retry', () => {
+  const onRefresh = vi.fn()
+  render(
+    <TooltipProvider>
+      <DropdownMenu open>
+        <DropdownMenuTrigger>Usage</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <UsageRosterPanel
+            providers={[
+              {
+                provider: 'claude',
+                status: 'error',
+                session: null,
+                weekly: {
+                  usedPercent: 100,
+                  windowMinutes: 10080,
+                  resetsAt: NOW + 1e8,
+                  resetDescription: null
+                },
+                error: 'Claude usage updates the next time Claude runs.',
+                updatedAt: NOW - 22 * 3_600_000,
+                usageMetadata: { failureKind: 'stale-token' }
+              }
+            ]}
+            display="used"
+            statusBarUsageMode="verbose"
+            isRefreshing={false}
+            onStatusBarUsageModeChange={() => {}}
+            onRefresh={onRefresh}
+            onOpenProvider={() => {}}
+            onSignIn={() => {}}
+            canSignIn={() => false}
+            onManageAccounts={() => {}}
+            onUsageDetails={() => {}}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </TooltipProvider>
+  )
+  expect(screen.getByText(/Last updated 22h ago · Updates when Claude runs/)).toBeTruthy()
+  fireEvent.click(screen.getByText('Try again'))
+  expect(onRefresh).toHaveBeenCalledTimes(1)
 })

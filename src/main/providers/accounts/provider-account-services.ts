@@ -1,4 +1,5 @@
 // Keep Electron imports out: both desktop and orcad bundle these account services.
+import { startClaudeIdleRenewal } from '../../claude-accounts/idle-renewal/claude-idle-renewal-host'
 import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-account-host'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import type { Store } from '../../persistence/loading-store/store'
@@ -275,6 +276,11 @@ export function createProviderAccountServices(
       codexRuntimeHome.resolveCodexManagedAccountHomeForInactiveFetch(account)
     )
   )
+  startClaudeIdleRenewal({
+    minutes: () => store.getUI().claudeIdleRenewalMinutes,
+    accounts: () => store.getSettings().claudeManagedAccounts,
+    onRenewed: () => void rateLimits.fetchInactiveClaudeAccountsOnOpen({ notWithinMs: 0 })
+  })
   // Every host runs the poll timer; ticks fetch only while a window or remote reader watches.
   rateLimits.start({ fetchImmediately: false })
   return { rateLimits, codexRuntimeHome, codexAccounts, claudeRuntimeAuth, claudeAccounts }

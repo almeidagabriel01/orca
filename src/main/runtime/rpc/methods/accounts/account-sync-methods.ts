@@ -108,7 +108,12 @@ export const ACCOUNT_SYNC_METHODS = [
         ui: buildSyncedUiBlock(ctx.runtime.getUIState())
       }
       return params.includeSecrets
-        ? { manifest, secrets: await secretSync(ctx).collect() }
+        ? {
+            manifest,
+            secrets: await secretSync(ctx).collect({
+              refreshExpiring: Boolean(params.refreshExpiring)
+            })
+          }
         : { manifest }
     }
   })

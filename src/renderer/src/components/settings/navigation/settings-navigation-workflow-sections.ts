@@ -6,6 +6,7 @@ import { getFloatingWorkspaceSearchEntries } from '@/components/settings/floatin
 import { getGitProviderApiBudgetSearchEntries } from '@/components/settings/source-control/git-provider-api-budget-search'
 import { getGitPaneSearchEntries } from '@/components/settings/source-control/git-search'
 import { getMobileEmulatorSearchEntries } from '@/components/settings/mobile/emulator/mobile-emulator-search'
+import { getJobQueueSettingsSearchEntries } from '@/components/settings/job-queue/job-queue-settings-search'
 import { getQuickCommandsPaneSearchEntries } from '@/components/settings/quick-commands/quick-commands-search'
 import { getShareSkillsSettingsSearchEntries } from '@/components/settings/skills/sharing/share-skills-settings-search'
 import { getTasksPaneSearchEntries } from '@/components/settings/tasks/tasks-search'
@@ -21,6 +22,7 @@ import {
   Globe,
   Link,
   ListChecks,
+  ListOrdered,
   PanelsTopLeft,
   Play,
   SquareTerminal,
@@ -93,6 +95,17 @@ export function buildWorkflowSettingsSections(
           }
         ]
       : []),
+    {
+      id: 'job-queue',
+      title: t('jobQueue.settings.title', 'Command queue'),
+      description: t(
+        'jobQueue.settings.description',
+        'How Orca orders heavy commands, picks the host, estimates time and learns from past runs.'
+      ),
+      icon: ListOrdered,
+      searchEntries: getJobQueueSettingsSearchEntries(t),
+      group: 'workflows'
+    },
     {
       id: 'session-history',
       title: t('sessionHistory.settings.title', 'Agent Session Search'),

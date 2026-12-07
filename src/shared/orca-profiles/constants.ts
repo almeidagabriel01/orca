@@ -1,3 +1,4 @@
+import { DEFAULT_CLAUDE_IDLE_RENEWAL_MINUTES } from '../agent-accounts/claude/claude-idle-renewal-interval'
 import { DEFAULT_APP_FONT_FAMILY } from '../app-lifecycle/appearance/app-font-family'
 import { DEFAULT_EDITOR_AUTO_SAVE_DELAY_MS } from '../editor/saving/editor-auto-save-delay'
 import { DEFAULT_TERMINAL_INACTIVE_PANE_OPACITY } from '../terminal/appearance/terminal-pane-opacity'
@@ -196,6 +197,7 @@ export function getDefaultUIState(): PersistedUIState {
     statusBarUsageAccounts: DEFAULT_STATUS_BAR_USAGE_ACCOUNTS,
     statusBarUsageWindows: DEFAULT_STATUS_BAR_USAGE_WINDOWS,
     statusBarShowFable: DEFAULT_STATUS_BAR_SHOW_FABLE,
+    claudeIdleRenewalMinutes: DEFAULT_CLAUDE_IDLE_RENEWAL_MINUTES,
     statusBarShowAntigravityClaudeGpt: DEFAULT_STATUS_BAR_SHOW_ANTIGRAVITY_CLAUDE_GPT,
     statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },
     statusBarUsageOrder: [...DEFAULT_STATUS_BAR_USAGE_ORDER],

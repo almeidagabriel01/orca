@@ -1,0 +1,28 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+
+const jobIdSchema = () => z.string().min(1).max(64)
+
+export const QueueSubmitParams = lazyZodSchema(() =>
+  z.object({
+    command: z.string().min(1).max(32_768),
+    cwd: z.string().min(1).max(4096),
+    priority: z.number().int().min(-1000).max(1000).optional(),
+    host: z.enum(['auto', 'vps', 'mac']).optional()
+  })
+)
+export const QueueListParams = lazyZodSchema(() => z.object({}))
+export const QueuePlanParams = lazyZodSchema(() => z.object({}))
+export const QueueGetOffloadParams = lazyZodSchema(() => z.object({}))
+export const QueueSetOffloadParams = lazyZodSchema(() => z.object({ enabled: z.boolean() }))
+export const QueueListPinnedParams = lazyZodSchema(() => z.object({}))
+export const QueueReleasePinnedParams = lazyZodSchema(() =>
+  z.object({ signature: z.string().min(1).max(32_768) })
+)
+export const QueueJobParams = lazyZodSchema(() => z.object({ jobId: jobIdSchema() }))
+export const QueueWaitParams = lazyZodSchema(() =>
+  z.object({ jobId: jobIdSchema(), timeoutMs: z.number().int().min(0).max(600_000).optional() })
+)
+export const QueueMoveParams = lazyZodSchema(() =>
+  z.object({ jobId: jobIdSchema(), to: z.enum(['up', 'down', 'top', 'bottom']) })
+)

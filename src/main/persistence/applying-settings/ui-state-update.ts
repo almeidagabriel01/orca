@@ -1,3 +1,4 @@
+import { normalizeClaudeIdleRenewalMinutes } from '../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
 import { normalizeGitGraphFilters } from '../../../shared/git/history/git-graph-filters'
 import { normalizeExplorerDisplayRootByWorktree } from '../../../shared/file-listing/file-explorer-display-root'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -191,6 +192,9 @@ export function updatePersistedUI(
     ),
     statusBarUsageWindows: normalizeStatusBarUsageWindows(
       sanitizedUpdates.statusBarUsageWindows ?? operations.state.ui?.statusBarUsageWindows
+    ),
+    claudeIdleRenewalMinutes: normalizeClaudeIdleRenewalMinutes(
+      sanitizedUpdates.claudeIdleRenewalMinutes ?? operations.state.ui?.claudeIdleRenewalMinutes
     ),
     statusBarShowFable: normalizeStatusBarShowFable(
       sanitizedUpdates.statusBarShowFable ?? operations.state.ui?.statusBarShowFable

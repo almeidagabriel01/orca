@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { HeavyCommandJob } from '../../../../../../shared/diagnostics/process-stats-types'
-import { buildHeavyQueueView, cwdName, heavyQueueMoveSteps } from './resource-heavy-queue-view'
+import { parseHeavyJobPlanFields } from '../../../../../../shared/diagnostics/heavy-queue-plan-fields'
+import {
+  buildHeavyQueueView,
+  cwdName,
+  heavyQueueMoveSteps,
+  withHeavyQueueOrder
+} from './resource-heavy-queue-view'
 
 const job = (pid: number, fields: Partial<HeavyCommandJob>): HeavyCommandJob => ({
   pid,
@@ -82,6 +88,42 @@ describe('buildHeavyQueueView', () => {
     expect(view(true).waiting[0].can.stop).toBe(false)
     expect(view(undefined).running[0].can.stop).toBe(false)
     expect(view(true, false).running[0].can.stop).toBe(false)
+  })
+
+  it('preserves manual controls (reorder, startNow, remove, stop) on native scheduler jobs', () => {
+    const parsed = parseHeavyJobPlanFields({
+      status: 'waiting',
+      etaS: 90,
+      scheduler: {
+        host: 'mac',
+        confidence: 'high',
+        source: 'history',
+        reason: 'Mac livre',
+        hostDecision: { source: 'learned', macSuccesses: 6, macFailures: 0 }
+      }
+    })
+    expect(parsed.scheduler?.hostDecision).toEqual({
+      source: 'learned',
+      macSuccesses: 6,
+      macFailures: 0
+    })
+    const queue = {
+      readAt: 100_000,
+      slots: 2,
+      controls: true,
+      canStop: true,
+      canMoveHost: true,
+      jobs: [
+        job(1, { status: 'running', slot: 1, startedAt: 50_000, ...parsed }),
+        job(2, { position: 1, ordered: true, ...parsed }),
+        job(3, { position: 2, ordered: true, ...parsed })
+      ]
+    }
+    const view = buildHeavyQueueView(queue)
+    expect(view.running[0].can).toEqual({ startNow: false, remove: false, stop: true })
+    expect(view.waiting[0].can).toEqual({ startNow: true, remove: true, stop: false })
+    const reordered = buildHeavyQueueView(withHeavyQueueOrder(queue, [3, 2]))
+    expect(reordered.waiting.map((row) => row.job.pid)).toEqual([3, 2])
   })
 })
 

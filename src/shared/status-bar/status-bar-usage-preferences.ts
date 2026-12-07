@@ -1,3 +1,4 @@
+import { normalizeClaudeIdleRenewalMinutes } from '../agent-accounts/claude/claude-idle-renewal-interval'
 import type { PersistedUIState } from '../orca-profiles/persisted-ui-state-types'
 import { normalizeUsagePercentageDisplay } from '../agent-usage/display/usage-percentage-display'
 import { normalizeStatusBarUsageMode } from './status-bar-usage-mode'
@@ -18,6 +19,7 @@ type StatusBarUsagePreferences = Required<
     | 'statusBarUsageAccounts'
     | 'statusBarUsageWindows'
     | 'statusBarShowFable'
+    | 'claudeIdleRenewalMinutes'
     | 'statusBarShowAntigravityClaudeGpt'
     | 'statusBarUsageFormat'
     | 'statusBarUsageOrder'
@@ -34,6 +36,7 @@ export function normalizeStatusBarUsagePreferences(
     statusBarUsageAccounts: normalizeStatusBarUsageAccounts(ui.statusBarUsageAccounts),
     statusBarUsageWindows: normalizeStatusBarUsageWindows(ui.statusBarUsageWindows),
     statusBarShowFable: normalizeStatusBarShowFable(ui.statusBarShowFable),
+    claudeIdleRenewalMinutes: normalizeClaudeIdleRenewalMinutes(ui.claudeIdleRenewalMinutes),
     statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
       ui.statusBarShowAntigravityClaudeGpt
     ),

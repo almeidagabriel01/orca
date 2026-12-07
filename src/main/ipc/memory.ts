@@ -9,7 +9,7 @@ import { collectMemorySnapshot } from '../memory/collector'
 import { collectSessionProcessTree } from '../memory/session-process-tree'
 import { readHeavyQueueCounts } from '../memory/host-heavy-queue-counts'
 import { runHeavyQueueAction } from '../memory/host-heavy-command-queue-actions'
-import { collectHeavyCommandQueue } from '../memory/host-heavy-command-queue'
+import { collectHeavyCommandQueue } from '../job-scheduler/native-queue-rows'
 import {
   DiagnosticsHeavyJobMoveSourceParams,
   DiagnosticsHeavyJobTargetParams,

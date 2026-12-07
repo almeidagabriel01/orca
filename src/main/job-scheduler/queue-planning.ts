@@ -1,0 +1,90 @@
+import os from 'node:os'
+import type {
+  HostCapacity,
+  HostId,
+  JobRecord,
+  SchedulerSettings
+} from '../../shared/job-scheduler/job-scheduler-types'
+import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import { computeSignature } from './job-signature'
+
+export function defaultHostCapacity(
+  host: HostId,
+  reachable: boolean,
+  settings: SchedulerSettings
+): HostCapacity {
+  const slots = Math.max(0, settings.slotsPerHost[host])
+  if (host === 'vps') {
+    const cpuCount = Math.max(1, os.cpus().length)
+    const load = os.loadavg()[0] ?? 0
+    return {
+      host: 'vps',
+      reachable,
+      slots,
+      freeMemoryBytes: os.freemem(),
+      cpuLoad: Math.min(1, load / cpuCount)
+    }
+  }
+  return {
+    host: 'mac',
+    reachable,
+    slots,
+    freeMemoryBytes: reachable
+      ? settings.memoryReserveBytes.mac + settings.defaultMemoryBytes * Math.max(1, slots)
+      : 0,
+    cpuLoad: 0
+  }
+}
+
+export function toJobRecord(job: QueueJob): JobRecord {
+  return {
+    jobId: job.id,
+    signature: computeSignature(job.command, job.cwd),
+    command: job.command,
+    cwd: job.cwd,
+    status: job.status === 'running' ? 'running' : 'waiting',
+    queuedAtMs: job.queuedAtMs,
+    startedAtMs: job.startedAtMs,
+    priority: job.priority,
+    exclusiveGroup: null,
+    host: job.host ?? (job.hostPref === 'mac' ? 'mac' : 'vps'),
+    memoryBytes: job.metrics?.peakMemoryBytes ?? null,
+    ...(job.hostPref === 'auto' ? {} : { pinnedHost: job.hostPref }),
+    ...(job.manualRank === null ? {} : { manualRank: job.manualRank })
+  }
+}
+
+/** Morte por sinal (earlyoom/OOM) chega sem exit code; cancelamento nem passa por aqui. */
+export function exitCodeOf(outcome: { exitCode: number | null; signal: string | null }): {
+  exitCode?: number
+} {
+  if (outcome.exitCode !== null) {
+    return { exitCode: outcome.exitCode }
+  }
+  return outcome.signal ? { exitCode: outcome.signal === 'SIGKILL' ? 137 : 143 } : {}
+}
+
+/** Aplica o movimento na ordem que o usuário vê e fixa a posição de todos os que esperam. */
+export function reorderWaiting(
+  jobs: QueueJob[],
+  id: string,
+  to: 'up' | 'down' | 'top' | 'bottom'
+): QueueJob {
+  const order = jobs
+    .filter((j) => j.status === 'waiting')
+    .sort(
+      (a, b) =>
+        (a.manualRank ?? Infinity) - (b.manualRank ?? Infinity) ||
+        b.priority - a.priority ||
+        a.queuedAtMs - b.queuedAtMs ||
+        a.seq - b.seq
+    )
+  const from = order.findIndex((j) => j.id === id)
+  const [job] = order.splice(from, 1)
+  const target = { top: 0, bottom: order.length, up: from - 1, down: from + 1 }[to]
+  order.splice(Math.max(0, Math.min(order.length, target)), 0, job!)
+  order.forEach((j, index) => {
+    j.manualRank = index
+  })
+  return job!
+}

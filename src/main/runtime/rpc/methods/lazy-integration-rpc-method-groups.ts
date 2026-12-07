@@ -36,6 +36,10 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
     ['emulator.'],
     async () => (await import('./emulator/emulator')).EMULATOR_METHODS
   ),
+  prefixRpcMethodGroup(
+    ['jobScheduler.'],
+    async () => (await import('./job-scheduler/job-scheduler')).JOB_SCHEDULER_METHODS
+  ),
   prefixRpcMethodGroup(['speech.'], async () => (await import('./speech/speech')).SPEECH_METHODS),
   prefixRpcMethodGroup(
     ['gitlab.'],
@@ -84,6 +88,10 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
   prefixRpcMethodGroup(
     ['diagnostics.'],
     async () => (await import('./host-management/diagnostics')).DIAGNOSTICS_METHODS
+  ),
+  prefixRpcMethodGroup(
+    ['queue.'],
+    async () => (await import('./job-scheduler/queue')).QUEUE_METHODS
   ),
   prefixRpcMethodGroup(
     ['managedServer.'],

@@ -12,8 +12,8 @@ vi.mock('./usage-meter', () => ({
 }))
 afterEach(cleanup)
 
-// ast-grep-ignore: test-no-wall-clock -- the panel shows ages relative to the real clock
-const NOW = Date.now()
+// The panel shows ages relative to the real clock.
+const NOW = vi.getRealSystemTime()
 
 it('does not mount account drill-ins while the owner cannot provide account actions', () => {
   function Panel({ available }: { available: boolean }) {

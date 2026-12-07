@@ -1,3 +1,4 @@
+import { normalizeClaudeIdleRenewalMinutes } from '../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
 import { normalizeGitGraphFilters } from '../../../shared/git/history/git-graph-filters'
 import { normalizeExplorerDisplayRootByWorktree } from '../../../shared/file-listing/file-explorer-display-root'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -72,6 +73,7 @@ export function getPersistedUI(
     statusBarUsageAccounts: normalizeStatusBarUsageAccounts(state.ui?.statusBarUsageAccounts),
     statusBarUsageWindows: normalizeStatusBarUsageWindows(state.ui?.statusBarUsageWindows),
     statusBarShowFable: normalizeStatusBarShowFable(state.ui?.statusBarShowFable),
+    claudeIdleRenewalMinutes: normalizeClaudeIdleRenewalMinutes(state.ui?.claudeIdleRenewalMinutes),
     statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
       state.ui?.statusBarShowAntigravityClaudeGpt
     ),

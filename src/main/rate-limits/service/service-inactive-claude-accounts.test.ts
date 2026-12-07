@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { OAuthUsageError } from '../providers/claude/claude-oauth-usage-error'
 import { fetchClaudeOAuthUsage } from '../providers/claude/claude-oauth-usage-request'
+import { installClaudeLoginRenewal } from '../../claude-accounts/idle-renewal/claude-login-renewal'
 import { RateLimitService } from './rate-limit-service'
 
 const credentials = vi.hoisted(() => ({
@@ -143,4 +144,20 @@ it('keeps the old reading marked as failed while a lapsed token cannot be read, 
     status: 'ok',
     weekly: { usedPercent: 0 }
   })
+})
+
+it.each([
+  ['network', 'network'],
+  ['refused', 'missing-credentials']
+] as const)('names a %s renewal failure on the lapsed account', async (reason, failureKind) => {
+  vi.mocked(fetchClaudeOAuthUsage).mockRejectedValue(
+    new OAuthUsageError('OAuth API returned 401', 401, true)
+  )
+  installClaudeLoginRenewal({ renew: async () => 'failed', failureFor: () => reason })
+  const service = new RateLimitService()
+  service.setInactiveClaudeAccountsResolver(() => [{ id: 'idle' }])
+  await service.fetchInactiveClaudeAccountsOnOpen()
+  const { inactiveClaudeAccounts } = await service.getState()
+  installClaudeLoginRenewal(null)
+  expect(inactiveClaudeAccounts[0]?.rateLimits?.usageMetadata?.failureKind).toBe(failureKind)
 })

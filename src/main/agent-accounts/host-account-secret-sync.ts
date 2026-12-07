@@ -1,5 +1,4 @@
 import { homedir } from 'node:os'
-import { runProcess } from '@orca/process-host'
 import { CLAUDE_SYSTEM_DEFAULT_SYNC_ID } from '../../shared/agent-accounts/account-sync-secrets'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import {
@@ -11,42 +10,8 @@ import {
   readActiveClaudeKeychainCredentialsStrict,
   writeActiveClaudeKeychainCredentials
 } from '../claude-accounts/runtime-auth/keychain'
+import { getClaudeLoginRenewal } from '../claude-accounts/idle-renewal/claude-login-renewal'
 import { createAccountSecretSync } from './account-sync-secrets'
-
-const CLAUDE_REFRESH_TIMEOUT_MS = 30_000
-const CLAUDE_REFRESH_COOLDOWN_MS = 5 * 60_000
-
-const inFlightClaudeRefresh = new Map<string, Promise<void>>()
-const attemptedClaudeRefreshAt = new Map<string, number>()
-
-async function refreshClaudeHomeOnOwner(home: string): Promise<void> {
-  const existing = inFlightClaudeRefresh.get(home)
-  if (existing) {
-    await existing
-    return
-  }
-  // Cooldown after success too: the CLI may exit 0 without rotating yet, and each run is a billed prompt.
-  const last = attemptedClaudeRefreshAt.get(home)
-  if (last !== undefined && Date.now() - last < CLAUDE_REFRESH_COOLDOWN_MS) {
-    return
-  }
-  attemptedClaudeRefreshAt.set(home, Date.now())
-  const run = runProcess({
-    program: 'claude',
-    args: ['-p', 'ok', '--model', 'haiku', '--max-turns', '1', '--no-session-persistence'],
-    env: { ...process.env, CLAUDE_CONFIG_DIR: home },
-    input: '',
-    timeoutMs: CLAUDE_REFRESH_TIMEOUT_MS,
-    maxOutputBytes: 16 * 1024
-  })
-    .then(() => undefined)
-    .catch(() => undefined)
-    .finally(() => {
-      inFlightClaudeRefresh.delete(home)
-    })
-  inFlightClaudeRefresh.set(home, run)
-  await run
-}
 
 /** Secret sync bound to this host's settings and Claude profile router. */
 export function createHostAccountSecretSync(
@@ -88,6 +53,9 @@ export function createHostAccountSecretSync(
       process.platform === 'darwin'
         ? (configDir, contents) => writeActiveClaudeKeychainCredentials(contents, configDir)
         : null,
-    refreshClaudeAccount: process.platform === 'darwin' ? null : refreshClaudeHomeOnOwner
+    // Installed only on the owner; it holds the lock, the live-session check and the backoff.
+    refreshClaudeAccount: async (home) => {
+      await getClaudeLoginRenewal()?.renew(home, home === systemClaudeHome())
+    }
   })
 }

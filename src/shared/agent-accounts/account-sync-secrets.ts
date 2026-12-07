@@ -6,7 +6,7 @@ import type { SyncedAccountProvider } from './account-sync-manifest'
 // only: never logged, never put in settings, never echoed back in an RPC result.
 
 export const CLAUDE_SYSTEM_DEFAULT_SYNC_ID = '__system__'
-export const CLAUDE_REFRESH_MARGIN_MS = 30 * 60_000
+export const CLAUDE_REFRESH_MARGIN_MS = 5 * 60_000
 
 export type AccountSecret = {
   provider: SyncedAccountProvider

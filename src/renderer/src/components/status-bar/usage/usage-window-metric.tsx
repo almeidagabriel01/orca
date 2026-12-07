@@ -46,13 +46,13 @@ export function UsageWindowMetric({
     <div
       data-usage-window={section.label}
       title={formatScopedUsageTitle(p, { ...section, label }, display, t) || undefined}
-      className="flex flex-col gap-0"
+      className="flex flex-col gap-0.5"
     >
-      <span className="flex items-center gap-1.5 leading-tight">
+      <span className="flex items-center gap-1.5">
         <span
           className={cn(
-            'shrink-0 truncate text-[10px] leading-tight text-muted-foreground',
-            groupedPool ? 'w-[108px]' : 'w-10'
+            'shrink-0 truncate text-[10px] text-muted-foreground',
+            groupedPool ? 'w-[104px]' : 'w-11'
           )}
         >
           {label}
@@ -60,7 +60,7 @@ export function UsageWindowMetric({
         <UsageBar
           usedPercent={section.window.usedPercent}
           display={display}
-          className="h-[4px] min-w-0 flex-1"
+          className="h-[5px] min-w-0 flex-1"
           fillClassName={SEVERITY_FILL_CLASS[severity]}
           paceTickPercent={paceTickPercent(pace, display)}
         />
@@ -68,12 +68,12 @@ export function UsageWindowMetric({
           usedPercent={section.window.usedPercent}
           display={display}
           className={cn(
-            'w-8 shrink-0 text-right text-[11px] leading-tight text-foreground',
+            'w-9 shrink-0 text-right text-[11px] text-foreground',
             SEVERITY_TEXT_CLASS[severity]
           )}
         />
         {showReset ? (
-          <span className="w-11 shrink-0 text-right text-[10px] leading-tight tabular-nums text-muted-foreground">
+          <span className="w-12 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
             {reset}
           </span>
         ) : null}
@@ -84,7 +84,10 @@ export function UsageWindowMetric({
           pace={pace}
           display={display}
           now={now}
-          mutedClass="text-[9.5px] leading-[13px] text-muted-foreground"
+          mutedClass={cn(
+            'text-[10px] leading-4 text-muted-foreground',
+            groupedPool ? 'pl-[110px]' : 'pl-[50px]'
+          )}
         />
       ) : null}
     </div>

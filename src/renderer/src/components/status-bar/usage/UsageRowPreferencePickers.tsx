@@ -11,8 +11,7 @@ export function UsageRowPreferencePickers({
   usageAccounts,
   onUsageAccountsChange,
   usageWindows,
-  onUsageWindowsChange,
-  dense = false
+  onUsageWindowsChange
 }: {
   statusBarUsageMode: StatusBarUsageMode
   onStatusBarUsageModeChange: (mode: StatusBarUsageMode) => void
@@ -20,14 +19,11 @@ export function UsageRowPreferencePickers({
   onUsageAccountsChange?: (accounts: StatusBarUsageAccounts) => void
   usageWindows?: StatusBarUsageWindows
   onUsageWindowsChange?: (windows: StatusBarUsageWindows) => void
-  dense?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   return (
     // Keep the pickers in the popover so every usage row form is discoverable.
-    <div
-      className={dense ? 'flex flex-col gap-1 px-3 pb-1.5' : 'flex flex-col gap-1.5 px-3.5 pb-2.5'}
-    >
+    <div className="flex flex-col gap-1.5 px-3.5 pb-2.5">
       <SettingsSegmentedControl<StatusBarUsageMode>
         value={statusBarUsageMode}
         onChange={onStatusBarUsageModeChange}

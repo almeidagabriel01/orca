@@ -146,7 +146,7 @@ function SortableUsageRosterRow({
       data-usage-reorder-grip=""
       onClick={(event) => event.stopPropagation()}
       onKeyDown={handleKeyDown}
-      className="-ml-1 flex shrink-0 cursor-grab touch-none items-center rounded-sm p-0.5 text-muted-foreground/55 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:cursor-grabbing"
+      className="-ml-1.5 -mr-1 flex h-4 w-3 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:cursor-grabbing"
     >
       <GripVertical className="size-3" aria-hidden="true" />
     </button>

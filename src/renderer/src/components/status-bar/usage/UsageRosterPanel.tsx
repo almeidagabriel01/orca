@@ -72,32 +72,22 @@ export function UsageRow({
   const hasUsage = sections.length > 0 || Boolean(p.prepaidBalance)
   const name = getProviderDisplayName(p.provider)
   const plan = formatPlanLabel(p.planType, p.provider)
-  const isDetailed = mode === 'verbose'
   // Why: Detailed lists every window below, so a top-right summary would repeat one of them.
-  const showDetails = hasUsage && isDetailed
+  const showDetails = hasUsage && mode === 'verbose'
   const isAccountRow = accountLabel !== undefined
   const soonestReset =
     showDetails && !isAccountRow ? soonestResetLabel(sections, now, intlLocale, t) : null
 
   return (
-    <div
-      data-usage-mode={mode}
-      className={cn('flex min-w-0 flex-1 flex-col', isDetailed ? 'gap-0.5' : 'gap-1')}
-    >
-      <div className={cn('flex items-center', isDetailed ? 'gap-1.5' : 'gap-2.5')}>
+    <div data-usage-mode={mode} className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex items-center gap-2.5">
         {reorderGrip}
-        <span
-          className={cn(
-            'flex shrink-0 items-center justify-center rounded-md border border-border bg-secondary',
-            isDetailed ? 'size-[18px]' : 'size-5'
-          )}
-        >
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-secondary">
           <UsageActivityRing provider={p.provider} sessions={sessions} />
         </span>
         <span
           className={cn(
-            'shrink truncate font-medium text-foreground',
-            isDetailed ? 'text-[12px] leading-tight' : 'text-[13px]',
+            'shrink truncate text-[13px] font-medium text-foreground',
             // Why: a fixed minimum would leave a gap before the reset that follows a short name.
             showDetails ? 'min-w-0' : 'min-w-14'
           )}
@@ -128,33 +118,22 @@ export function UsageRow({
             ) : null}
           </>
         ) : showDetails ? (
-          <>
-            {soonestReset ? (
-              <span
-                data-usage-reset
-                className="shrink-0 text-[10px] leading-tight text-muted-foreground"
-              >
-                {soonestReset}
-              </span>
-            ) : null}
-            <UsageRowSessionCounts sessions={sessions} inline />
-          </>
+          soonestReset ? (
+            <span data-usage-reset className="shrink-0 text-[11px] text-muted-foreground">
+              {soonestReset}
+            </span>
+          ) : null
         ) : (
           <UsageRosterRowSummary p={p} display={display} now={now} />
         )}
       </div>
       {state.detail ? (
-        <span
-          className={cn(
-            'text-[11px] break-words text-muted-foreground',
-            isDetailed ? 'pl-[22px] text-[10px] leading-tight' : 'pl-[30px]'
-          )}
-        >
+        <span className="pl-[30px] text-[11px] break-words text-muted-foreground">
           {state.detail}
         </span>
       ) : null}
       {showDetails && sections.length > 0 ? (
-        <div className="flex flex-col gap-1 pl-[22px]">
+        <div className="flex flex-col gap-1.5 pl-[30px]">
           {sections.map((section) => {
             return (
               <UsageWindowMetric
@@ -172,7 +151,7 @@ export function UsageRow({
       ) : showDetails && p.prepaidBalance ? (
         <PrepaidBalanceRosterSummary balance={p.prepaidBalance} />
       ) : null}
-      {!showDetails ? <UsageRowSessionCounts sessions={sessions} /> : null}
+      <UsageRowSessionCounts sessions={sessions} />
     </div>
   )
 }
@@ -237,7 +216,6 @@ export function UsageRosterPanel({
       )
     )
   )
-  const isDetailed = statusBarUsageMode === 'verbose'
   const hasCustomOrder = Boolean(usageOrder && usageOrder.length > 0)
   const sorted = hasCustomOrder
     ? orderUsageRowChips(rows, usageOrder!)
@@ -290,14 +268,13 @@ export function UsageRosterPanel({
         reorderGrip={reorderGrip}
       />
     )
-    const itemPadding = isDetailed ? 'px-2.5 py-1.5' : 'px-3.5 py-2.5'
     if (showSignInAction) {
       return (
         <React.Fragment key={key}>
           {groupRule}
           <DropdownMenuItem
             onSelect={() => onSignIn(p.provider)}
-            className={cn('w-full cursor-pointer rounded-none', itemPadding)}
+            className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
           >
             {rowNode}
           </DropdownMenuItem>
@@ -313,7 +290,7 @@ export function UsageRosterPanel({
             aria-describedby={noteId}
             disabled={!actionsAvailable}
             onSelect={() => onOpenProvider(p.provider)}
-            className={cn('w-full cursor-pointer rounded-none', itemPadding)}
+            className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
           >
             {rowNode}
           </DropdownMenuItem>
@@ -324,12 +301,7 @@ export function UsageRosterPanel({
 
   return (
     <div className="@container w-full text-xs">
-      <div
-        className={cn(
-          'flex items-center justify-between gap-2',
-          isDetailed ? 'px-3 pb-1.5 pt-2' : 'px-3.5 pb-2 pt-3'
-        )}
-      >
+      <div className="flex items-center justify-between gap-2 px-3.5 pb-2 pt-3">
         <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
           <span className="text-[13px] font-semibold text-foreground">
             {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
@@ -365,7 +337,6 @@ export function UsageRosterPanel({
         </div>
       </div>
       <UsageRowPreferencePickers
-        dense={isDetailed}
         statusBarUsageMode={statusBarUsageMode}
         onStatusBarUsageModeChange={onStatusBarUsageModeChange}
         {...(usageAccounts && onUsageAccountsChange
@@ -390,10 +361,7 @@ export function UsageRosterPanel({
       <DropdownMenuItem
         disabled={!actionsAvailable}
         onSelect={onUsageDetails}
-        className={cn(
-          'w-full cursor-pointer justify-between rounded-none text-foreground',
-          isDetailed ? 'px-3 py-1.5 text-[12px]' : 'px-3.5 py-2.5 text-[13px]'
-        )}
+        className="w-full cursor-pointer justify-between rounded-none px-3.5 py-2.5 text-[13px] text-foreground"
       >
         {t('auto.components.status.bar.UsageRosterPanel.usageDetails', 'Usage details & history')}
         <ChevronRight size={14} className="text-muted-foreground" />
@@ -401,10 +369,7 @@ export function UsageRosterPanel({
       <DropdownMenuItem
         disabled={!actionsAvailable}
         onSelect={onManageAccounts}
-        className={cn(
-          'w-full cursor-pointer justify-between rounded-none text-foreground',
-          isDetailed ? 'px-3 py-1.5 text-[12px]' : 'px-3.5 py-2.5 text-[13px]'
-        )}
+        className="w-full cursor-pointer justify-between rounded-none px-3.5 py-2.5 text-[13px] text-foreground"
       >
         {t('auto.components.status.bar.StatusBar.75ded02687', 'Manage Accounts…')}
         <ChevronRight size={14} className="text-muted-foreground" />

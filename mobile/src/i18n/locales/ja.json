@@ -26,7 +26,8 @@
       "weeklyWindow": "7日",
       "signedOut": "サインアウト済み",
       "addAccount": "アカウントを追加",
-      "signIn": "サインイン"
+      "signIn": "サインイン",
+      "default": "システムのデフォルト"
     },
     "claude": {
       "usageSignInLabel": "もう一度サインイン",

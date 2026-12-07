@@ -26,7 +26,8 @@
       "weeklyWindow": "7 天",
       "signedOut": "已登出",
       "addAccount": "新增帳戶",
-      "signIn": "登入"
+      "signIn": "登入",
+      "default": "系統預設"
     },
     "claude": {
       "usageSignInLabel": "重新登入",

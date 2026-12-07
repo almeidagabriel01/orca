@@ -26,7 +26,8 @@
       "pairingInvalidMessage": "Bilgisayardaki hesapları görmek için bu telefonu bilgisayarla yeniden eşleştirin.",
       "signedOut": "Oturum kapalı",
       "addAccount": "Hesap ekle",
-      "signIn": "Oturum aç"
+      "signIn": "Oturum aç",
+      "default": "Sistem varsayılanı"
     },
     "claude": {
       "usageSignInLabel": "Yeniden oturum aç",

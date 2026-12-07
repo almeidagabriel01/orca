@@ -26,7 +26,8 @@
       "weeklyWindow": "7 j",
       "signedOut": "Déconnecté",
       "addAccount": "Ajouter un compte",
-      "signIn": "Se connecter"
+      "signIn": "Se connecter",
+      "default": "Valeur par défaut du système"
     },
     "claude": {
       "usageSignInLabel": "Se reconnecter",

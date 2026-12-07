@@ -26,7 +26,8 @@
       "weeklyWindow": "7d",
       "signedOut": "Sesión cerrada",
       "addAccount": "Agregar cuenta",
-      "signIn": "Iniciar sesión"
+      "signIn": "Iniciar sesión",
+      "default": "Predeterminado del sistema"
     },
     "claude": {
       "usageSignInLabel": "Iniciar sesión de nuevo",

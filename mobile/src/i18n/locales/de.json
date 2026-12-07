@@ -26,7 +26,8 @@
       "weeklyWindow": "7 Tage",
       "signedOut": "Abgemeldet",
       "addAccount": "Konto hinzufügen",
-      "signIn": "Anmelden"
+      "signIn": "Anmelden",
+      "default": "Systemstandard"
     },
     "claude": {
       "usageSignInLabel": "Erneut anmelden",

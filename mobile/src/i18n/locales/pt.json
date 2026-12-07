@@ -26,7 +26,8 @@
       "pairingInvalidMessage": "Emparelhe novamente este telefone com seu desktop para ver suas contas.",
       "signedOut": "Desconectado",
       "addAccount": "Adicionar conta",
-      "signIn": "Entrar"
+      "signIn": "Entrar",
+      "default": "Padrão do sistema"
     },
     "claude": {
       "usageSignInLabel": "Entrar novamente",

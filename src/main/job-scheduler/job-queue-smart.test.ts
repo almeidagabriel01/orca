@@ -109,6 +109,17 @@ describe('prioridade', () => {
   })
 })
 
+describe('jobs do vps-heavy', () => {
+  it('não deixam o job nativo esperando para sempre', () => {
+    const external = Array.from({ length: 4 }, (_, i) =>
+      job('blender', { jobId: `vps-heavy:${i}`, status: i < 2 ? 'running' : 'waiting' })
+    )
+    const native = job('pnpm test')
+    const plan = planJobs([...external, native], [cap()], {}, S, 0, { vps: 2 })
+    expect(plan.find((e) => e.jobId === native.jobId)!.etaStartMs).toBe(0)
+  })
+})
+
 describe('carga inicial e aprendizado', () => {
   const row = (k: string, rc = 0) =>
     JSON.stringify({ t: 1000, k, proj: 'repo', memMB: 500, cpu: 1, durationS: 42, rc })

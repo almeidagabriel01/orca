@@ -33977,7 +33977,12 @@
       "metrics": "Seconds between memory and CPU samples",
       "killGrace": "Seconds before force stop",
       "maxOutput": "Output kept per job (KB)",
-      "finishedKept": "Finished jobs kept"
+      "finishedKept": "Finished jobs kept",
+      "autoMax": "Автоматический максимум",
+      "autoMaxDescription": "Orca увеличивает и уменьшает число одновременных команд по свободной памяти, загрузке CPU и прошлым завершениям из-за нехватки памяти.",
+      "autoFloor": "Минимум (авто)",
+      "autoCeiling": "Максимум (авто)",
+      "autoCeilingDescription": "Автоматический максимум никогда не превышает это значение."
     }
   }
 }

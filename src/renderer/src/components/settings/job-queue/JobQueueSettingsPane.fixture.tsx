@@ -73,3 +73,11 @@ export const macOffload = defineFixture({
   },
   render: () => <Pane advancedDefaultOpen />
 })
+
+export const manualMax = defineFixture({
+  width: 784,
+  store: {
+    settings: { ...getDefaultSettings('/Users/test'), jobScheduler: { autoConcurrency: false } }
+  },
+  render: () => <Pane />
+})

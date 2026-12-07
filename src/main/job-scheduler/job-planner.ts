@@ -1,5 +1,4 @@
 import type {
-  Estimate,
   HostCapacity,
   HostDecision,
   HostId,
@@ -11,15 +10,10 @@ import type {
 import type { ConcurrencyLimits } from './job-concurrency'
 import { estimateJob, remainingMs } from './job-estimator'
 import { priorityOf } from './job-priority'
+import { earliestStart, type Interval } from './job-slot-fit'
 import { isPinnedByEnvFailure, type JobHistory } from './job-history'
 
-type Interval = {
-  start: number
-  end: number
-  mem: number
-  group: string | null
-  running?: boolean
-}
+const isExternal = (j: JobRecord): boolean => j.jobId.startsWith('vps-heavy:')
 
 const matchesAny = (patterns: string[], text: string): boolean =>
   patterns.some((p) => {
@@ -111,43 +105,6 @@ function durationOn(
   return s.macOverheadMs + (mac?.successes ? mac.emaMs : totalMs * s.macSpeedFactor)
 }
 
-/** Primeiro instante >= from em que o job cabe no host durante toda a duração (vaga, grupo, memória).
- *  Olhar a duração inteira é o que faz o backfill não empurrar a reserva de um job grande. */
-function earliestStart(
-  intervals: Interval[],
-  from: number,
-  est: Estimate,
-  group: string | null,
-  cap: HostCapacity,
-  s: SchedulerSettings,
-  durationMs: number
-): number {
-  // Orçamento: livre agora + o que os jobs já rodando usam (eles estão nos intervalos) - reserva.
-  const budget =
-    cap.freeMemoryBytes +
-    intervals.filter((i) => i.running).reduce((a, i) => a + i.mem, 0) -
-    s.memoryReserveBytes[cap.host]
-  const candidates = [from, ...intervals.map((i) => i.end).filter((t) => t > from)].sort(
-    (a, b) => a - b
-  )
-  const fitsAt = (t: number): boolean => {
-    const live = intervals.filter((i) => i.start <= t && i.end > t)
-    if (live.length >= cap.slots || (group && live.some((i) => i.group === group))) {
-      return false
-    }
-    const used = live.reduce((a, i) => a + i.mem, 0)
-    // Job maior que o orçamento só entra com o host vazio (senão trava para sempre).
-    return live.length === 0 || used + est.memoryBytes <= budget
-  }
-  for (const t of candidates) {
-    const later = intervals.map((i) => i.start).filter((x) => x > t && x < t + durationMs)
-    if ([t, ...later].every(fitsAt)) {
-      return t
-    }
-  }
-  return candidates.at(-1)!
-}
-
 export function planJobs(
   jobs: JobRecord[],
   caps: HostCapacity[],
@@ -174,7 +131,8 @@ export function planJobs(
       end,
       mem: j.memoryBytes ?? est.memoryBytes,
       group: exclusiveGroupOf(j, s),
-      running: true
+      running: true,
+      external: isExternal(j)
     })
     entries.push({
       jobId: j.jobId,
@@ -232,7 +190,11 @@ export function planJobs(
     let best: { host: HostId; start: number; end: number } | null = null
     for (const h of hosts) {
       const duration = durationOn(h, j, est.totalMs, history, s)
-      const start = earliestStart(intervals[h], nowMs, est, group, capOf.get(h)!, s, duration)
+      // Fila do script ainda esperando não reserva vaga nem memória contra um job nativo.
+      const seen = isExternal(j)
+        ? intervals[h]
+        : intervals[h].filter((i) => i.running || !i.external)
+      const start = earliestStart(seen, nowMs, est, group, capOf.get(h)!, s, duration)
       // Exploração: assinatura não provada só vai ao Mac se a VPS está cheia e o Mac ocioso.
       const exploring = h === 'mac' && mac.source === 'exploration'
       if (exploring && best && (best.start <= nowMs || intervals.mac.length > 0)) {
@@ -253,7 +215,8 @@ export function planJobs(
       start: b.start,
       end: b.end,
       mem: est.memoryBytes,
-      group
+      group,
+      external: isExternal(j)
     })
     const reasons = [
       ...why,

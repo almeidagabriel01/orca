@@ -23,7 +23,7 @@ export const systemLeaseProcess: LeaseProcess = {
       process.kill(pid, 0)
       return true
     } catch (error) {
-      return (error as NodeJS.ErrnoException).code === 'EPERM'
+      return error instanceof Error && 'code' in error && error.code === 'EPERM'
     }
   },
   terminate: (pid) => {
@@ -122,7 +122,7 @@ export async function leaseCeiling(
   settings: SchedulerSettings,
   active: QueueJob[]
 ): Promise<{ vpsCap: HostCapacity; planning: SchedulerSettings }> {
-  const ceilings = await Promise.all(active.map((j) => (j.lease ? ceilingOf(j.lease) : 0)))
+  const ceilings = await Promise.all(active.flatMap((j) => (j.lease ? [ceilingOf(j.lease)] : [])))
   const slots = Math.max(0, ...ceilings)
   // Faixa rápida e afins têm vagas próprias no script: não gastam o teto pesado.
   const own = active.filter((j) => j.status === 'running' && j.lease?.immediate).length

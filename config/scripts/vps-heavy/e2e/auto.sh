@@ -1,4 +1,4 @@
-. $T/lib.sh; cd $W; rm -f count*; echo 6 > $C/max-jobs
+. $T/lib.sh; cd $W; rm -f count*; mkdir -p $C; echo 6 > $C/max-jobs
 # máximo automático: sobe com folga, desce sob pressão (limiares editados na hora), volta ao fixo
 tune() { mkdir -p $C; echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"raiseS\":3,\"lowerS\":3,\"minJobs\":2$1}" > $C/native.json; }
 auto() { o queue ls | sed -n 's/^Automatic maximum: //p'; }

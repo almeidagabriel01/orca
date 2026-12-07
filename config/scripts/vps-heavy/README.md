@@ -4,7 +4,16 @@ A fila do Orca (`orca queue lease`) decide a vez. O comando continua rodando no 
 saída, código, cwd, env, sinais, `ls`, `cancel`, `move-host` e `hold` não mudam, e reiniciar o
 `orca-serve` não mata job. Sem resposta do Orca, o script volta sozinho à fila dele, no mesmo processo.
 
-## Ativar (só depois do `orca-serve` na versão com `queue.lease`)
+## Atualizar um host que já usa a fila nativa
+
+1. Atualize o `orca-serve`. O máximo automático passa a valer nesse momento (para segurar, ponha
+   `"autoMax": false` no `native.json` antes).
+2. Depois, para o envio ao Mac: `install -m 755 config/scripts/vps-heavy/vps-heavy ~/.local/bin/vps-heavy`.
+   Antes, guarde a cópia: `cp ~/.local/bin/vps-heavy ~/.local/bin/vps-heavy.antes-mac`.
+
+Voltar: `cp ~/.local/bin/vps-heavy.antes-mac ~/.local/bin/vps-heavy` ou `"offload": false`.
+
+## Ativar do zero (só depois do `orca-serve` na versão com `queue.lease`)
 
 ```sh
 sha256sum ~/.local/bin/vps-heavy   # base desta versão: 92241619d759...; se mudou, junte as mudanças antes
@@ -37,6 +46,37 @@ Jobs já em andamento terminam como começaram.
 | `userDataPath`    | vazio  | perfil do Orca (testes)                        |
 
 Teto (`vps-heavy slots`), `fast-slots` e `limits` continuam valendo.
+
+## Máximo automático (lido pelo Orca no mesmo `native.json`, vale na hora)
+
+O máximo de jobs pesados sobe e desce sozinho. O teto é sempre o de `vps-heavy slots`.
+
+| chave                | padrão        | o que é                                          |
+| -------------------- | ------------- | ------------------------------------------------ |
+| `autoMax`            | `true`        | `false` volta ao teto fixo                       |
+| `minJobs`            | `2`           | piso                                             |
+| `maxJobs`            | `64`          | teto do ajuste, além do `vps-heavy slots`        |
+| `cpuLow` / `cpuHigh` | `0.9`/`0.98`  | CPU ocupada (0 a 1): sobe até Low, desce em High |
+| `raiseS` / `lowerS`  | `60`/`30`     | segundos entre um degrau e outro                 |
+| `reserveMB`          | ajuste do app | memória que o ajuste deixa livre                 |
+
+O interruptor "automático" nas Configurações do Orca também desliga.
+
+## Envio automático ao Mac (botão da VPS)
+
+Só vai ao Mac o job com a árvore limpa e publicada, sem caminho absoluto da VPS, quando existe no Mac
+um checkout limpo no mesmo commit (e com `node_modules`, se houver `package.json`). O Orca decide pelo
+que já aprendeu. Se o ssh cair ou faltar a ferramenta, o job volta para a VPS. O `ls` mostra `→ mac`,
+como no `move-host`. Variáveis de ambiente não vão junto.
+
+| chave              | padrão                          | o que é                             |
+| ------------------ | ------------------------------- | ----------------------------------- |
+| `offload`          | `true`                          | `false` nunca manda                 |
+| `macPeer`          | `mac`                           | nome no arquivo `peers`             |
+| `macRoots`         | `["~/orca/workspaces","~/DEV"]` | onde procurar o checkout no Mac     |
+| `macScanDepth`     | `5`                             | profundidade da busca               |
+| `macCheckTimeoutS` | `20`                            | prazo da busca                      |
+| `macRetryCodes`    | `[126,127,255]`                 | códigos que fazem voltar para a VPS |
 
 ## O que muda na saída
 

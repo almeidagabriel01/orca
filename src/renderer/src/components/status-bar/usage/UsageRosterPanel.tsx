@@ -138,7 +138,10 @@ export function UsageRow({
         </span>
       ) : null}
       {showDetails && sections.length > 0 ? (
-        <div className="flex flex-col gap-1.5 pl-[30px]">
+        // Why dimmed: these bars are an old reading, not the account's current usage.
+        <div
+          className={cn('flex flex-col gap-1.5 pl-[30px]', p.status === 'error' && 'opacity-50')}
+        >
           {sections.map((section) => {
             return (
               <UsageWindowMetric

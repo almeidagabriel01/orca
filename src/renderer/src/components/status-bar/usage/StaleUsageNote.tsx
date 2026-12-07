@@ -13,6 +13,11 @@ export function StaleUsageNote({
   onRetry?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const retry = (event: React.SyntheticEvent): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    onRetry?.()
+  }
   return (
     <span
       data-usage-stale=""
@@ -32,11 +37,9 @@ export function StaleUsageNote({
         <span
           role="button"
           tabIndex={0}
-          onClick={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            onRetry()
-          }}
+          onClick={retry}
+          // Why: the surrounding menu row would otherwise take Enter/Space as opening the provider.
+          onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && retry(event)}
           className="ml-auto shrink-0 rounded-md border border-border bg-secondary px-2 py-0.5 text-foreground"
         >
           {t('components.status-bar.usage.accounts.tryAgain', 'Try again')}

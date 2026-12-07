@@ -201,3 +201,17 @@ export function planJobs(
   entries.sort((a, b) => a.etaStartMs - b.etaStartMs || order.get(a.jobId)! - order.get(b.jobId)!)
   return entries.map((e, i) => ({ ...e, position: i }))
 }
+
+/** Jobs esperando que o plano manda começar agora, com o host escolhido (para o executor da fila). */
+export function planStarts(
+  jobs: JobRecord[],
+  caps: HostCapacity[],
+  history: JobHistory,
+  s: SchedulerSettings,
+  nowMs: number
+): { jobId: string; host: HostId }[] {
+  const waiting = new Set(jobs.filter((j) => j.status === 'waiting').map((j) => j.jobId))
+  return planJobs(jobs, caps, history, s, nowMs)
+    .filter((e) => waiting.has(e.jobId) && e.etaStartMs <= nowMs)
+    .map((e) => ({ jobId: e.jobId, host: e.host }))
+}

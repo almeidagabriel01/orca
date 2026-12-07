@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import type { SchedulerSettings } from '../job-scheduler/job-scheduler-types'
 import type { GlobalSettings } from './global-settings-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { HOST_OWNED_INTEGRATIONS, type HostOwnedIntegration } from './host-owned-integrations'
@@ -41,6 +42,10 @@ const HostOwnedSettingsSchema = z.object({
   nativeChatAutoContinueAfterUsageLimit: z.boolean(),
   nativeChatIdleStopMinutes: z.number().min(0),
   nativeChatIdleCompaction: z.boolean(),
+  // Campos inválidos caem no padrão em resolveSchedulerSettings.
+  jobScheduler: z.custom<Partial<SchedulerSettings>>(
+    (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
+  ),
   nativeChatInheritShellEnvironment: z.boolean(),
   // Names are filtered when a chat starts (normalizeNativeChatShellEnvironmentVariables).
   nativeChatShellEnvironmentVariables: z.array(z.string()),
@@ -87,6 +92,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   nativeChatAutoContinueAfterUsageLimit: false,
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
   nativeChatIdleCompaction: true,
+  jobScheduler: {},
   nativeChatInheritShellEnvironment: true,
   nativeChatShellEnvironmentVariables: [],
   agentDefaultSurface: 'terminal',

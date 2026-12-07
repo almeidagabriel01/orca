@@ -147,8 +147,11 @@ export function createJobHistoryStore(deps: {
       return history
     },
     /** Passo do máximo dinâmico; passe o retorno como `limits` de planJobs. */
-    tune(capacities: HostCapacity[], jobs: JobRecord[]): ConcurrencyLimits {
-      const settings = deps.getSettings()
+    tune(
+      capacities: HostCapacity[],
+      jobs: JobRecord[],
+      settings: SchedulerSettings = deps.getSettings()
+    ): ConcurrencyLimits {
       if (!settings.autoConcurrency) {
         return {}
       }

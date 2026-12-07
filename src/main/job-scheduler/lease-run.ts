@@ -1,11 +1,6 @@
 // Vaga concedida: quem roda o comando é o próprio chamador (o script da fila), fora do Orca.
 // Reiniciar o Orca não mata o job; a vaga some quando o dono solta ou morre.
-import { readFile } from 'node:fs/promises'
-import type {
-  HostCapacity,
-  JobRecord,
-  SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+import type { JobRecord } from '../../shared/job-scheduler/job-scheduler-types'
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { ExecOutcome } from './executor-types'
 
@@ -101,32 +96,4 @@ export function createLeaseBook(injected: LeaseProcess | undefined, pollMs: () =
 export function withoutLeased(external: JobRecord[], active: QueueJob[]): JobRecord[] {
   const leased = new Set(active.map((j) => j.lease && `vps-heavy:${j.lease.ownerPid}`))
   return external.filter((record) => !leased.has(record.jobId))
-}
-
-/** O arquivo vale na hora (`vps-heavy slots` muda também para quem já espera). */
-async function ceilingOf(lease: NonNullable<QueueJob['lease']>): Promise<number> {
-  try {
-    const now = lease.maxJobsFile ? Number((await readFile(lease.maxJobsFile, 'utf8')).trim()) : 0
-    if (Number.isInteger(now) && now > 0) {
-      return now
-    }
-  } catch {
-    // Sem arquivo: o valor do pedido.
-  }
-  return lease.maxJobs ?? 0
-}
-
-/** Com vagas pedidas pelo script, o teto é o dele (`vps-heavy slots`): ele confere cada uma. */
-export async function leaseCeiling(
-  cap: HostCapacity,
-  settings: SchedulerSettings,
-  active: QueueJob[]
-): Promise<{ vpsCap: HostCapacity; planning: SchedulerSettings }> {
-  const ceilings = await Promise.all(active.flatMap((j) => (j.lease ? [ceilingOf(j.lease)] : [])))
-  const slots = Math.max(0, ...ceilings)
-  // Faixa rápida e afins têm vagas próprias no script: não gastam o teto pesado.
-  const own = active.filter((j) => j.status === 'running' && j.lease?.immediate).length
-  return slots
-    ? { vpsCap: { ...cap, slots: slots + own }, planning: { ...settings, autoConcurrency: false } }
-    : { vpsCap: cap, planning: settings }
 }

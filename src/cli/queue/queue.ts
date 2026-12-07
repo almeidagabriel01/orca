@@ -123,9 +123,16 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     printResult(response, json, ({ ok }) => (ok ? 'Released.' : 'Nothing to release.'))
   },
   'queue ls': async ({ client, json }) => {
-    const response = await client.call<{ jobs: QueueJob[]; plan?: Plan }>('queue.list')
-    printResult(response, json, ({ jobs }) =>
-      jobs.length ? jobs.map(formatJob).join('\n') : 'Queue is empty.'
+    const response = await client.call<{
+      jobs: QueueJob[]
+      plan?: Plan
+      autoMax?: number | null
+    }>('queue.list')
+    printResult(response, json, ({ jobs, autoMax }) =>
+      [
+        jobs.length ? jobs.map(formatJob).join('\n') : 'Queue is empty.',
+        ...(autoMax ? [`Automatic maximum: ${autoMax}`] : [])
+      ].join('\n')
     )
   },
   'queue cancel': async ({ client, flags, json }) => {

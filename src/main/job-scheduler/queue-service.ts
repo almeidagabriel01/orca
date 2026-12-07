@@ -8,8 +8,9 @@ import type {
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
-import { createLeaseBook, leaseCeiling, withoutLeased, type LeaseResult } from './lease-run'
+import { createLeaseBook, withoutLeased, type LeaseResult } from './lease-run'
 import { planJobs } from './job-planner'
+import { createCpuBusyMeter, leasePlanning, tuneLeases } from './lease-tuning'
 import {
   defaultHostCapacity,
   exitCodeOf,
@@ -35,6 +36,8 @@ export function createQueueService(deps: QueueServiceDeps) {
   let pumpAgain = false
   let replan: ReturnType<typeof setTimeout> | null = null
   let sequence = 0
+  const cpuBusy = deps.cpuBusy ?? createCpuBusyMeter()
+  let leaseMax: number | null = null
 
   const ensureHistoryLoaded = (): Promise<unknown> => {
     historyLoaded ??= history.load().catch(() => history.get())
@@ -82,14 +85,16 @@ export function createQueueService(deps: QueueServiceDeps) {
       settings.offloadEnabled ||
       activeNative.some((j) => j.status === 'waiting' && j.hostPref === 'mac')
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
-    const { vpsCap, planning } = await leaseCeiling(
+    const { vpsCap, planning, own, auto } = await leasePlanning(
       await capacityOf('vps', true, settings),
       settings,
-      activeNative
+      activeNative,
+      cpuBusy
     )
     const macCap = await capacityOf('mac', macReachable, settings)
     const caps = [vpsCap, macCap]
-    const limits = history.tune(caps, records)
+    const { limits, autoMax } = tuneLeases(history, caps, records, planning, own, auto)
+    leaseMax = autoMax
     return planJobs(records, caps, history.get(), planning, nowMs, limits)
   }
 
@@ -244,6 +249,8 @@ export function createQueueService(deps: QueueServiceDeps) {
     },
     list: (): QueueJob[] => [...jobs.values()],
     plan: (): Promise<Plan> => buildPlan(now()),
+    /** Máximo automático em vigor para as vagas do script; null = fixo. */
+    autoMax: (): number | null => leaseMax,
     isMacReachable: (): Promise<boolean> => deps.executors.mac.isReachable().catch(() => false),
     listPinned: async (): Promise<PinnedSignature[]> => {
       await ensureHistoryLoaded()

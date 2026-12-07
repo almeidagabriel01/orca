@@ -34,6 +34,13 @@ function requireJob(service: ReturnType<typeof getQueueService>, jobId: string) 
   return job
 }
 
+// A Mac is the offload target, so it never probes itself.
+async function offloadState(store: QueueRuntimeStore, enabled: boolean) {
+  const supported = process.platform !== 'darwin'
+  const macReachable = supported && (await getQueueService(store).isMacReachable())
+  return { enabled, macReachable, supported }
+}
+
 export const QUEUE_METHODS = [
   defineMethod({
     name: 'queue.submit',
@@ -56,7 +63,8 @@ export const QUEUE_METHODS = [
     params: QueueListParams,
     handler: async (_params, ctx) => {
       const service = serviceFrom(ctx)
-      return { jobs: service.list(), plan: await service.plan() }
+      const plan = await service.plan()
+      return { jobs: service.list(), plan, autoMax: service.autoMax() }
     }
   }),
   defineMethod({
@@ -73,11 +81,7 @@ export const QUEUE_METHODS = [
     params: QueueGetOffloadParams,
     handler: async (_params, ctx) => {
       const store = storeFrom(ctx)
-      const service = getQueueService(store)
-      return {
-        enabled: getQueueOffloadEnabled(store),
-        macReachable: await service.isMacReachable()
-      }
+      return offloadState(store, getQueueOffloadEnabled(store))
     }
   }),
   defineMethod({
@@ -87,11 +91,7 @@ export const QUEUE_METHODS = [
     params: QueueSetOffloadParams,
     handler: async ({ enabled }, ctx) => {
       const store = storeFrom(ctx)
-      const service = getQueueService(store)
-      return {
-        enabled: setQueueOffloadEnabled(enabled, store),
-        macReachable: await service.isMacReachable()
-      }
+      return offloadState(store, setQueueOffloadEnabled(enabled, store))
     }
   }),
   defineMethod({

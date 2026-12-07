@@ -1,6 +1,6 @@
 // Vaga concedida: quem roda o comando é o próprio chamador (o script da fila), fora do Orca.
 // Reiniciar o Orca não mata o job; a vaga some quando o dono solta ou morre.
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import type {
   HostCapacity,
   JobRecord,
@@ -104,9 +104,9 @@ export function withoutLeased(external: JobRecord[], active: QueueJob[]): JobRec
 }
 
 /** O arquivo vale na hora (`vps-heavy slots` muda também para quem já espera). */
-function ceilingOf(lease: NonNullable<QueueJob['lease']>): number {
+async function ceilingOf(lease: NonNullable<QueueJob['lease']>): Promise<number> {
   try {
-    const now = lease.maxJobsFile ? Number(readFileSync(lease.maxJobsFile, 'utf8').trim()) : 0
+    const now = lease.maxJobsFile ? Number((await readFile(lease.maxJobsFile, 'utf8')).trim()) : 0
     if (Number.isInteger(now) && now > 0) {
       return now
     }
@@ -117,12 +117,13 @@ function ceilingOf(lease: NonNullable<QueueJob['lease']>): number {
 }
 
 /** Com vagas pedidas pelo script, o teto é o dele (`vps-heavy slots`): ele confere cada uma. */
-export function leaseCeiling(
+export async function leaseCeiling(
   cap: HostCapacity,
   settings: SchedulerSettings,
   active: QueueJob[]
-): { vpsCap: HostCapacity; planning: SchedulerSettings } {
-  const slots = Math.max(0, ...active.map((j) => (j.lease ? ceilingOf(j.lease) : 0)))
+): Promise<{ vpsCap: HostCapacity; planning: SchedulerSettings }> {
+  const ceilings = await Promise.all(active.map((j) => (j.lease ? ceilingOf(j.lease) : 0)))
+  const slots = Math.max(0, ...ceilings)
   // Faixa rápida e afins têm vagas próprias no script: não gastam o teto pesado.
   const own = active.filter((j) => j.status === 'running' && j.lease?.immediate).length
   return slots

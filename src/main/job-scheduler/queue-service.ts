@@ -82,7 +82,7 @@ export function createQueueService(deps: QueueServiceDeps) {
       settings.offloadEnabled ||
       activeNative.some((j) => j.status === 'waiting' && j.hostPref === 'mac')
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
-    const { vpsCap, planning } = leaseCeiling(
+    const { vpsCap, planning } = await leaseCeiling(
       await capacityOf('vps', true, settings),
       settings,
       activeNative

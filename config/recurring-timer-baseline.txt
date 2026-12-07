@@ -35,6 +35,7 @@
 1 src/main/ipc/worktrees/git/worktree-git-common-narrow-watch.ts
 1 src/main/ipc/worktrees/git/worktree-git-common-native-upgrade-poll.ts
 1 src/main/ipc/wsl/wsl-host-automation-wake-wiring.ts
+1 src/main/job-scheduler/lease-run.ts # why: watches a queue lease owner pid (not a child, so no exit event); cleared when the lease ends
 1 src/main/native-chat/agent-session-attachments/agent-session-attachment-sweep.ts
 1 src/main/native-chat/agent-session-wire/host/structured-agent-session-lease-renewer.ts
 1 src/main/native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-continue.ts

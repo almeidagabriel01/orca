@@ -1,8 +1,9 @@
 import type React from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { HeavyJobScheduling } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HostDecision } from '../../../../../../shared/job-scheduler/job-scheduler-types'
 import type { ConfirmKind } from './resource-heavy-queue-row-menu'
 
 const CHIP_CLS =
@@ -10,6 +11,23 @@ const CHIP_CLS =
 
 function shortCommand(command: string): string {
   return command.length > 60 ? `${command.slice(0, 59)}…` : command
+}
+
+function hostDecisionChipText(decision: HostDecision, t: Translate): string {
+  switch (decision.source) {
+    case 'learned':
+      return t(
+        'resourceManager.heavyQueue.hostDecisionLearned',
+        'learned ({{value0}}✓/{{value1}}✗ Mac)',
+        { value0: decision.macSuccesses, value1: decision.macFailures }
+      )
+    case 'heuristic':
+      return t('resourceManager.heavyQueue.hostDecisionHeuristic', 'initial heuristic')
+    case 'exploration':
+      return t('resourceManager.heavyQueue.hostDecisionExploration', 'exploration')
+    case 'manual':
+      return t('resourceManager.heavyQueue.hostDecisionManual', 'manual rule')
+  }
 }
 
 export function QueueRowSchedulerChip({
@@ -24,33 +42,54 @@ export function QueueRowSchedulerChip({
       : scheduler.confidence === 'medium'
         ? t('resourceManager.heavyQueue.confidenceMedium', 'medium')
         : t('resourceManager.heavyQueue.confidenceLow', 'low')
+  const decisionLabel = scheduler.hostDecision
+    ? hostDecisionChipText(scheduler.hostDecision, t)
+    : null
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className={CHIP_CLS} data-queue-host>
-          {scheduler.host === 'mac'
-            ? t('resourceManager.heavyQueue.hostMac', 'Mac')
-            : t('resourceManager.heavyQueue.hostVps', 'VPS')}
-          {' · '}
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={CHIP_CLS} data-queue-host>
+            {scheduler.host === 'mac'
+              ? t('resourceManager.heavyQueue.hostMac', 'Mac')
+              : t('resourceManager.heavyQueue.hostVps', 'VPS')}
+            {' · '}
+            {scheduler.source === 'history'
+              ? t('resourceManager.heavyQueue.learned', 'learned')
+              : t('resourceManager.heavyQueue.defaultEstimate', 'default')}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top" sideOffset={4} className="max-w-64">
           {scheduler.source === 'history'
-            ? t('resourceManager.heavyQueue.learned', 'learned')
-            : t('resourceManager.heavyQueue.defaultEstimate', 'default')}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4} className="max-w-64">
-        {scheduler.source === 'history'
-          ? t(
-              'resourceManager.heavyQueue.learnedTooltip',
-              'Estimate learned from past runs ({{value0}} confidence). {{value1}}',
-              { value0: confidenceLabel, value1: scheduler.reason }
-            )
-          : t(
-              'resourceManager.heavyQueue.defaultTooltip',
-              'Estimate from the configured default ({{value0}} confidence). {{value1}}',
-              { value0: confidenceLabel, value1: scheduler.reason }
+            ? t(
+                'resourceManager.heavyQueue.learnedTooltip',
+                'Estimate learned from past runs ({{value0}} confidence). {{value1}}',
+                { value0: confidenceLabel, value1: scheduler.reason }
+              )
+            : t(
+                'resourceManager.heavyQueue.defaultTooltip',
+                'Estimate from the configured default ({{value0}} confidence). {{value1}}',
+                { value0: confidenceLabel, value1: scheduler.reason }
+              )}
+        </TooltipContent>
+      </Tooltip>
+      {decisionLabel && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className={CHIP_CLS} data-queue-host-decision={scheduler.hostDecision?.source}>
+              {decisionLabel}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4} className="max-w-64">
+            {t(
+              'resourceManager.heavyQueue.hostDecisionTooltip',
+              'Host choice: {{value0}}. {{value1}}',
+              { value0: decisionLabel, value1: scheduler.reason }
             )}
-      </TooltipContent>
-    </Tooltip>
+          </TooltipContent>
+        </Tooltip>
+      )}
+    </>
   )
 }
 

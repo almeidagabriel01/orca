@@ -5,6 +5,7 @@ import type {
   HeavyCommandQueue
 } from '../../../../../../shared/diagnostics/process-stats-types'
 import { HostHeavyQueue } from './resource-usage-heavy-queue'
+import type { QueueOffloadOverride } from './resource-heavy-queue-offload'
 
 const NOW = 1_795_450_000_000
 const MIN = 60_000
@@ -31,7 +32,7 @@ const est = (durationS: number, samples: number) => ({
   samples
 })
 
-// Planner output with the native queue's per-job host, reason and estimate source.
+// Planner output with per-job host, hostDecision origin, reason and estimate source.
 const queue: HeavyCommandQueue = {
   readAt: NOW,
   slots: 2,
@@ -49,7 +50,8 @@ const queue: HeavyCommandQueue = {
         host: 'vps',
         source: 'history',
         confidence: 'high',
-        reason: 'Pinned to the VPS: release build'
+        reason: 'Pinned to the VPS: release build',
+        hostDecision: { source: 'manual', macSuccesses: 0, macFailures: 0 }
       },
       command: 'pnpm build:release'
     }),
@@ -60,24 +62,26 @@ const queue: HeavyCommandQueue = {
       queuedAt: NOW - 3 * MIN,
       startedAt: NOW - 2 * MIN,
       etaS: 70,
-      estimate: est(190, 5),
+      estimate: est(190, 6),
       scheduler: {
         host: 'mac',
         source: 'history',
         confidence: 'medium',
-        reason: 'Mac is free and the command is allowed there'
+        reason: 'Mac succeeded 6/6 times and is free',
+        hostDecision: { source: 'learned', macSuccesses: 6, macFailures: 0 }
       },
       command: 'pnpm vitest run src/main/memory'
     }),
     job(3, {
       position: 1,
       etaS: 150,
-      estimate: est(240, 9),
+      estimate: est(240, 2),
       scheduler: {
-        host: 'vps',
+        host: 'mac',
         source: 'history',
-        confidence: 'high',
-        reason: 'Next on the VPS when a slot frees up'
+        confidence: 'low',
+        reason: 'Testing on the Mac to learn if it works there',
+        hostDecision: { source: 'exploration', macSuccesses: 0, macFailures: 0 }
       },
       command: 'pnpm typecheck:node'
     }),
@@ -89,21 +93,26 @@ const queue: HeavyCommandQueue = {
         host: 'vps',
         source: 'kind-default',
         confidence: 'low',
-        reason: 'Never ran before: using the pnpm default'
+        reason: 'First run: keeping on the VPS by initial heuristic',
+        hostDecision: { source: 'heuristic', macSuccesses: 0, macFailures: 0 }
       },
       command: 'pnpm lint --fix'
     })
   ]
 }
 
-const Queue = (): React.JSX.Element => (
+const Queue = ({ offload }: { offload: QueueOffloadOverride }): React.JSX.Element => (
   <div className="overflow-hidden rounded-lg border border-border">
-    <HostHeavyQueue hostId="env-vps" label="vps" queue={queue} />
+    <HostHeavyQueue hostId="env-vps" label="vps" queue={queue} offloadOverride={offload} />
   </div>
 )
 
-export const scheduler = defineFixture({ width: 512, render: () => <Queue /> })
+export const scheduler = defineFixture({
+  width: 512,
+  render: () => <Queue offload={{ enabled: true, macReachable: true }} />
+})
+
 export const narrowScheduler = defineFixture({
   width: 352,
-  render: () => <Queue />
+  render: () => <Queue offload={{ enabled: false, macReachable: false }} />
 })

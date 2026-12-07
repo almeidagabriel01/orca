@@ -75,6 +75,24 @@ export type Estimate = {
   memoryBytes: number
 }
 
+export type HostDecisionSource = 'learned' | 'heuristic' | 'exploration' | 'manual'
+
+export type HostDecision = {
+  source: HostDecisionSource
+  macSuccesses: number
+  macFailures: number
+}
+
+export type PinnedSignature = {
+  signature: string
+  label: string
+  reason: string
+  /** epoch ms */
+  since: number
+  /** epoch ms, ou null se não expira automaticamente */
+  expiresAt: number | null
+}
+
 export type PlanEntry = {
   jobId: string
   host: HostId
@@ -85,6 +103,7 @@ export type PlanEntry = {
   confidence: Confidence
   /** Motivo curto em português. */
   reason: string
+  hostDecision?: HostDecision
 }
 
 export type Plan = PlanEntry[]
@@ -117,7 +136,7 @@ export type SchedulerSettings = {
   /** Peso da média móvel (0..1) e percentil usado como estimativa. */
   emaAlpha: number
   estimatePercentile: 50 | 90
-  /** Pontos de prioridade por ms de espera (anti-starvation). */
+  /** Crédito (ms de estimativa) por ms esperado: anti-starvation. */
   agingPerMs: number
   /** Peso da prioridade explícita no score (menor score roda antes). */
   priorityWeight: number
@@ -140,7 +159,7 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   enabled: true,
   offloadEnabled: false,
   offloadRules: {
-    allow: ['^(pnpm|npm|yarn|vitest|tsc|eslint|oxlint)\\b'],
+    allow: [],
     deny: []
   },
   slotsPerHost: { vps: 2, mac: 1 },
@@ -160,12 +179,12 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   confidenceHighSamples: 8,
   emaAlpha: 0.3,
   estimatePercentile: 50,
-  agingPerMs: 1 / 1000,
+  agingPerMs: 0.5,
   priorityWeight: 60_000,
   macReachTimeoutMs: 8_000,
   hostSwitchPenaltyMs: 0,
-  exclusiveGroupRules: [{ pattern: 'supabase', group: 'supabase-local' }],
-  pinnedToVpsPatterns: ['supabase', 'release', 'measure|benchmark|medi[cç][aã]o'],
+  exclusiveGroupRules: [],
+  pinnedToVpsPatterns: [],
   historyFile: 'job-scheduler-history.json',
   historyMaxEntries: 500,
   historyMaxSamplesPerSignature: 30,

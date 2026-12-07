@@ -64,6 +64,19 @@ function parseWait(value: unknown): HeavyJobWait | null {
 
 const CONFIDENCES = ['low', 'medium', 'high'] as const
 const SOURCES = ['history', 'kind-default', 'global-default'] as const
+const HOST_DECISION_SOURCES = ['learned', 'heuristic', 'exploration', 'manual'] as const
+
+function parseHostDecision(value: unknown): HeavyJobScheduling['hostDecision'] {
+  if (!isRecord(value)) {
+    return undefined
+  }
+  const source = HOST_DECISION_SOURCES.find((s) => s === value.source)
+  const macSuccesses = count(value.macSuccesses)
+  const macFailures = count(value.macFailures)
+  return source && macSuccesses !== null && macFailures !== null
+    ? { source, macSuccesses, macFailures }
+    : undefined
+}
 
 function parseScheduling(value: unknown): HeavyJobScheduling | null {
   if (!isRecord(value)) {
@@ -72,12 +85,14 @@ function parseScheduling(value: unknown): HeavyJobScheduling | null {
   const host = value.host === 'vps' || value.host === 'mac' ? value.host : null
   const confidence = CONFIDENCES.find((c) => c === value.confidence)
   const source = SOURCES.find((s) => s === value.source)
+  const hostDecision = parseHostDecision(value.hostDecision)
   return host && confidence && source && typeof value.reason === 'string'
     ? {
         host,
         confidence,
         source,
-        reason: value.reason.slice(0, MAX_REASON_CHARS)
+        reason: value.reason.slice(0, MAX_REASON_CHARS),
+        ...(hostDecision ? { hostDecision } : {})
       }
     : null
 }

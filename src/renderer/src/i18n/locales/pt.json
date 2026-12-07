@@ -27631,7 +27631,15 @@
       "totalEta": "~{{value0}} para esvaziar",
       "confidenceLow": "baixa",
       "confidenceMedium": "média",
-      "confidenceHigh": "alta"
+      "confidenceHigh": "alta",
+      "runOnMac": "Rodar no Mac",
+      "macReachable": "Mac alcançável",
+      "macUnreachable": "Mac indisponível",
+      "hostDecisionLearned": "aprendido ({{value0}}✓/{{value1}}✗ Mac)",
+      "hostDecisionHeuristic": "heurística inicial",
+      "hostDecisionExploration": "exploração",
+      "hostDecisionManual": "regra manual",
+      "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",
@@ -32754,16 +32762,16 @@
       "enabled": "Fila inteligente",
       "enabledDescription": "O Orca decide a ordem e o host dos comandos pesados e aprende quanto cada um demora.",
       "offload": "Enviar para o Mac",
-      "offloadDescription": "Permite que a fila mande ao Mac os comandos que batem com as regras abaixo quando a VPS está ocupada.",
+      "offloadDescription": "Permite que a fila envie comandos ao Mac quando a VPS está ocupada. A fila aprende sozinha quais funcionam lá.",
       "macTimeout": "Tempo limite para alcançar o Mac",
       "macTimeoutDescription": "Quanto esperar pelo Mac antes de planejar sem ele.",
       "hostRules": "Onde os comandos rodam",
       "allow": "Permitidos no Mac",
-      "allowDescription": "Um padrão (expressão regular) por linha. O comando precisa bater com um para ir ao Mac. Vazio significa que nada vai.",
+      "allowDescription": "Um padrão (expressão regular) por linha. Substituição opcional; deixe vazio para a fila aprender sozinha.",
       "deny": "Nunca no Mac",
-      "denyDescription": "Um padrão por linha. Vence a lista de permitidos.",
+      "denyDescription": "Um padrão por linha. Vence a lista de permitidos e o histórico aprendido.",
       "pinned": "Sempre na VPS",
-      "pinnedDescription": "Um padrão por linha. Supabase local, build de release e medição ficam aqui por padrão.",
+      "pinnedDescription": "Um padrão por linha. Força comandos correspondentes a ficarem sempre na VPS.",
       "exclusive": "Grupos exclusivos",
       "exclusiveDescription": "Um padrão=grupo por linha. Comandos do mesmo grupo nunca rodam juntos.",
       "capacity": "Capacidade",
@@ -32802,7 +32810,15 @@
       "title": "Fila de comandos",
       "description": "Como o Orca ordena os comandos pesados, escolhe o host, estima o tempo e aprende com as execuções anteriores.",
       "historyFile": "Arquivo de histórico",
-      "historyFileDescription": "Nome do arquivo usado para guardar as durações aprendidas dos comandos."
+      "historyFileDescription": "Nome do arquivo usado para guardar as durações aprendidas dos comandos.",
+      "learningPinned": "Aprendizado · Fixos na VPS",
+      "learningPinnedEmpty": "Nenhum comando está fixo na VPS. Comandos que falham no Mac ou dependem do ambiente local aparecem aqui.",
+      "pinnedExpires": "até {{value0}}",
+      "pinnedSince": "desde {{value0}}",
+      "releasePinned": "Liberar",
+      "advancedTitle": "Avançado (opcional)",
+      "advancedActive": "regras personalizadas",
+      "advancedDescription": "A fila aprende sozinha o que roda bem no Mac. As regras abaixo são opcionais e só substituem o que foi aprendido."
     }
   }
 }

@@ -1,11 +1,36 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { PinnedSignature } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import { useAppStore } from '@/store'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { JobQueueSettingsPane } from './JobQueueSettingsPane'
 
-function Pane(): React.JSX.Element | null {
+const NOW = 1_795_450_000_000
+const DAY = 24 * 60 * 60 * 1000
+
+const samplePinned: PinnedSignature[] = [
+  {
+    signature: 'orca::supabase db reset',
+    label: 'supabase db reset',
+    reason: 'Falhou 2 vezes seguidas no Mac (Docker local ausente)',
+    since: NOW - 2 * DAY,
+    expiresAt: NOW + 12 * DAY
+  },
+  {
+    signature: 'orca::pnpm build:release',
+    label: 'pnpm build:release',
+    reason: 'Fixado na VPS por usar artefatos e segredos de release',
+    since: NOW - 5 * DAY,
+    expiresAt: null
+  }
+]
+
+function Pane({
+  advancedDefaultOpen = false
+}: {
+  advancedDefaultOpen?: boolean
+}): React.JSX.Element | null {
   const settings = useAppStore((state) => state.settings)
   if (!settings) {
     return null
@@ -21,7 +46,12 @@ function Pane(): React.JSX.Element | null {
         description="How Orca orders heavy commands, picks the host, estimates time and learns from past runs."
         forceVisible
       >
-        <JobQueueSettingsPane settings={settings} updateSettings={updateSettings} />
+        <JobQueueSettingsPane
+          settings={settings}
+          updateSettings={updateSettings}
+          initialPinned={samplePinned}
+          advancedDefaultOpen={advancedDefaultOpen}
+        />
       </SettingsSection>
     </div>
   )
@@ -41,5 +71,5 @@ export const macOffload = defineFixture({
       jobScheduler: { offloadEnabled: true, estimatePercentile: 90 }
     }
   },
-  render: () => <Pane />
+  render: () => <Pane advancedDefaultOpen />
 })

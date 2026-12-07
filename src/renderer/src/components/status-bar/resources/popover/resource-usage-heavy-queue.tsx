@@ -31,6 +31,7 @@ import {
   setHeavyJobRouteNote
 } from './resource-heavy-job-route'
 import { HeavyJobMoveCheckContext } from './resource-heavy-queue-move-items'
+import { QueueMacOffloadBar, type QueueOffloadOverride } from './resource-heavy-queue-offload'
 
 const COLLAPSED_STORAGE_KEY = 'orca.resourceManager.heavyQueueCollapsed'
 /** The Resource Manager offers up to this many slots; a host set higher by hand keeps its number. */
@@ -43,7 +44,8 @@ export function HostHeavyQueue({
   label,
   queue,
   movableHosts = NO_HOSTS,
-  outsideCount = 0
+  outsideCount = 0,
+  offloadOverride
 }: {
   hostId: string
   label: string
@@ -51,6 +53,7 @@ export function HostHeavyQueue({
   /** Every card whose queue can move jobs, this one included. */
   movableHosts?: readonly HeavyMoveHost[]
   outsideCount?: number
+  offloadOverride?: QueueOffloadOverride
 }): React.JSX.Element {
   const t = useTranslate()
   // Why: a reorder shows at once; it holds until the first sample after it lands, and drops on failure.
@@ -276,6 +279,7 @@ export function HostHeavyQueue({
           )}
         </div>
       </div>
+      {!collapsed && <QueueMacOffloadBar hostId={hostId} override={offloadOverride} />}
       {!collapsed && suggestion && (
         <div
           data-queue-suggestion

@@ -3,10 +3,12 @@ import { resolveSchedulerSettings } from '../../../../../shared/job-scheduler/jo
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type HostId,
+  type PinnedSignature,
   type SchedulerSettings
 } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { callQueueSetOffload } from '@/components/status-bar/resources/popover/resource-heavy-queue-offload'
 import {
   NumberField,
   SettingsRow,
@@ -14,8 +16,10 @@ import {
   SettingsSwitchRow
 } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { JobQueueAdvancedRules } from './JobQueueAdvancedRules'
+import { JobQueuePinnedSection } from './JobQueuePinnedSection'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'
-import { invalidPatterns, linesToList, pairsToText, parsePairs } from './job-queue-settings-codec'
+import { pairsToText, parsePairs } from './job-queue-settings-codec'
 
 const GB = 1024 ** 3
 const KB = 1024
@@ -25,10 +29,14 @@ type Update = (patch: Partial<SchedulerSettings>) => void
 
 export function JobQueueSettingsPane({
   settings,
-  updateSettings
+  updateSettings,
+  initialPinned,
+  advancedDefaultOpen
 }: {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
+  initialPinned?: PinnedSignature[]
+  advancedDefaultOpen?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const s = resolveSchedulerSettings(settings.jobScheduler)
@@ -36,14 +44,6 @@ export function JobQueueSettingsPane({
   // Sempre grava o objeto inteiro: a persistência faz merge raso no topo.
   const update: Update = (patch) => {
     void updateSettings({ jobScheduler: { ...s, ...patch } })
-  }
-  const patternError = (text: string): string | null => {
-    const bad = invalidPatterns(linesToList(text))
-    return bad.length
-      ? t('jobQueue.settings.invalidPattern', 'Invalid pattern: {{value0}}', {
-          value0: bad[0]
-        })
-      : null
   }
   const hostLabel: Record<HostId, string> = {
     vps: t('jobQueue.settings.hostVps', 'VPS'),
@@ -118,11 +118,15 @@ export function JobQueueSettingsPane({
           label={t('jobQueue.settings.offload', 'Offload to the Mac')}
           description={t(
             'jobQueue.settings.offloadDescription',
-            'Lets the queue send commands that match the rules below to the Mac when the VPS is busy.'
+            'Lets the queue send commands to the Mac when the VPS is busy. The queue learns on its own which ones work there.'
           )}
           checked={s.offloadEnabled}
           disabled={!s.enabled}
-          onChange={() => update({ offloadEnabled: !s.offloadEnabled })}
+          onChange={() => {
+            const next = !s.offloadEnabled
+            update({ offloadEnabled: next })
+            void callQueueSetOffload('local', next).catch(() => undefined)
+          }}
         />
         {seconds(
           'macReachTimeoutMs',
@@ -135,70 +139,7 @@ export function JobQueueSettingsPane({
         )}
       </SettingsGroup>
 
-      <SettingsGroup title={t('jobQueue.settings.hostRules', 'Where commands run')}>
-        <LinesRow
-          label={t('jobQueue.settings.allow', 'Allowed on the Mac')}
-          description={t(
-            'jobQueue.settings.allowDescription',
-            'One pattern (regular expression) per line. A command must match one to go to the Mac. Empty means nothing goes.'
-          )}
-          value={s.offloadRules.allow.join('\n')}
-          validate={patternError}
-          onCommit={(text) =>
-            update({
-              offloadRules: { ...s.offloadRules, allow: linesToList(text) }
-            })
-          }
-        />
-        <LinesRow
-          label={t('jobQueue.settings.deny', 'Never on the Mac')}
-          description={t(
-            'jobQueue.settings.denyDescription',
-            'One pattern per line. Wins over the allowed list.'
-          )}
-          value={s.offloadRules.deny.join('\n')}
-          validate={patternError}
-          onCommit={(text) =>
-            update({
-              offloadRules: { ...s.offloadRules, deny: linesToList(text) }
-            })
-          }
-        />
-        <LinesRow
-          label={t('jobQueue.settings.pinned', 'Always on the VPS')}
-          description={t(
-            'jobQueue.settings.pinnedDescription',
-            'One pattern per line. Local Supabase, release builds and measurements stay here by default.'
-          )}
-          value={s.pinnedToVpsPatterns.join('\n')}
-          validate={patternError}
-          onCommit={(text) => update({ pinnedToVpsPatterns: linesToList(text) })}
-        />
-        <LinesRow
-          label={t('jobQueue.settings.exclusive', 'Exclusive groups')}
-          description={t(
-            'jobQueue.settings.exclusiveDescription',
-            'One pattern=group per line. Commands in the same group never run together.'
-          )}
-          placeholder="supabase=supabase-local"
-          value={pairsToText(s.exclusiveGroupRules.map((r) => [r.pattern, r.group]))}
-          validate={(text) =>
-            patternError(
-              parsePairs(text)
-                .map(([p]) => p)
-                .join('\n')
-            )
-          }
-          onCommit={(text) =>
-            update({
-              exclusiveGroupRules: parsePairs(text).map(([pattern, group]) => ({
-                pattern,
-                group
-              }))
-            })
-          }
-        />
-      </SettingsGroup>
+      <JobQueuePinnedSection initialPinned={initialPinned} />
 
       <SettingsGroup title={t('jobQueue.settings.capacity', 'Capacity')}>
         {perHost(
@@ -394,6 +335,7 @@ export function JobQueueSettingsPane({
           onChange={(v) => update({ historyMaxBytes: Math.round(v * KB) })}
         />
       </SettingsGroup>
+      <JobQueueAdvancedRules settings={s} onUpdate={update} defaultOpen={advancedDefaultOpen} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import type { HostDecision } from '../job-scheduler/job-scheduler-types'
 import type { HeavyQueuePeer } from './heavy-job-move-types'
 
 export type StatsSummary = {
@@ -235,6 +236,7 @@ export type HeavyJobScheduling = {
   confidence: 'low' | 'medium' | 'high'
   /** history = learned from past runs; the others are configured defaults. */
   source: 'history' | 'kind-default' | 'global-default'
+  hostDecision?: HostDecision
 }
 
 export type HeavyJobMovedTo = {

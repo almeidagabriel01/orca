@@ -2186,6 +2186,9 @@
     "browserUse": {
       "teamDisabled": "Ekibiniz Tarayıcı Kullanımı özelliğini kapattı."
     },
+    "keepAwake": {
+      "teamDisabled": "“Bilgisayarı uyanık tut” ekibiniz tarafından kapatıldı."
+    },
     "mcpServers": {
       "custom": {
         "noneChecked": "Eklemek için bir sunucu işaretleyin.",
@@ -2337,6 +2340,14 @@
       },
       "retry": "Yeniden dene"
     },
+    "pairedServerAccess": {
+      "thisServer": "bu sunucu",
+      "sectionTitle": "Diğer bilgisayarlardan gelen mesajlar",
+      "tooltip": "İzin verilen bilgisayarlardaki ajanlar buradaki botlara mesaj ve istek gönderebilir.",
+      "switchLabel": "{{server}} üzerindeki ajanların buradaki botlara mesaj göndermesine izin ver",
+      "updateServer": "{{server}} üzerindeki Orca’yı güncelleyin",
+      "sharedAgent": "{{agent}} (paylaşılan)"
+    },
     "about": {
       "star": {
         "starred": "Yıldızlandı"
@@ -2406,6 +2417,19 @@
         "unvetted": "Doğrulanmamış sürümler çalışmayabilir; eski sürümlere dönmek mümkündür."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
+      "label": "Çalıştırma yeri",
+      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
+    },
+    "heavyRunHostDefault": {
+      "label": "Ağır işleri şurada çalıştır",
+      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
+      "automatic": "Otomatik"
+    },
     "projectAgentDefaults": {
       "title": "Ajan varsayılanları",
       "description": "Bu projedeki yeni işler için varsayılan ajan, sohbet mi terminal mi açılacağı, model ve hesap. Ayarlanmamış seçimler bu sunucunun varsayılanlarını devralır.",
@@ -2425,34 +2449,19 @@
       "saveFailed": "Proje varsayılanları kaydedilemedi. Bağlantıyı kontrol et ve gerekirse projenin çalışma ortamını güncelle.",
       "keywords": "ajan model akıl yürütme efor hesap varsayılan şu şekilde aç sohbet terminal yüzey"
     },
-    "heavyRunHostDefault": {
-      "label": "Ağır işleri şurada çalıştır",
-      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
-      "automatic": "Otomatik"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
-    },
-    "projectRunHost": {
-      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
-      "label": "Çalıştırma yeri",
-      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
-    },
-    "pairedServerAccess": {
-      "thisServer": "bu sunucu",
-      "sectionTitle": "Diğer bilgisayarlardan gelen mesajlar",
-      "tooltip": "İzin verilen bilgisayarlardaki ajanlar buradaki botlara mesaj ve istek gönderebilir.",
-      "switchLabel": "{{server}} üzerindeki ajanların buradaki botlara mesaj göndermesine izin ver",
-      "updateServer": "{{server}} üzerindeki Orca’yı güncelleyin",
-      "sharedAgent": "{{agent}} (paylaşılan)"
-    },
-    "keepAwake": {
-      "teamDisabled": "“Bilgisayarı uyanık tut” ekibiniz tarafından kapatıldı."
-    },
     "integrations": {
       "gitea": {
         "tokenNeedsServerUrlMessage": "<tokenEnv>{{tokenEnv}}</tokenEnv> ayarlanmış. Orca'nın belirtecinizi yalnızca Gitea ana makinenize göndermesi için aşağıya Gitea sunucunuzun URL'sini girin (veya <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> değişkenini ayarlayın).",
-        "configureServerUrlMessage": "Herkese açık repository'ler, kendi Git remote'ları üzerinden algılanır. Özel repository'ler için <tokenEnv>{{tokenEnv}}</tokenEnv> değişkenini ayarlayın ve aşağıya Gitea sunucunuzun URL'sini girin (veya <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> değişkenini ayarlayın)."
+        "configureServerUrlMessage": "Herkese açık repository'ler, kendi Git remote'ları üzerinden algılanır. Özel repository'ler için <tokenEnv>{{tokenEnv}}</tokenEnv> değişkenini ayarlayın ve aşağıya Gitea sunucunuzun URL'sini girin (veya <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> değişkenini ayarlayın).",
+        "invalidServerUrl": "Geçerli bir http:// veya https:// Gitea sunucu URL’si girin.",
+        "serverUrlPlaceholder": "https://git.company.com",
+        "serverUrlLabel": "Gitea sunucu URL’si",
+        "saveServerUrl": "Kaydet",
+        "saveFailed": "Gitea sunucu URL’si kaydedilemedi.",
+        "envOverrideNotice": "Bu ortamda <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> ayarlı ve Ayarlar’da kayıtlı URL’yi geçersiz kılıyor.",
+        "remoteHostUnsupported": "Gitea sunucu URL’sini yapılandırmak için bu ana bilgisayarda Orca’yı güncelleyin veya <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> değişkenini ayarlayın.",
+        "loadFailed": "Bu ana bilgisayar için kayıtlı Gitea sunucu URL’si yüklenemedi.",
+        "retryLoad": "Yeniden dene"
       }
     }
   },
@@ -10457,47 +10466,22 @@
           "removeProjectCheckout": "Bu checkout'u Orca'dan kaldırın. Bu projenin diğer checkout'ları korunur.",
           "ee5a290616": "Klasör olarak açıldı. Bu çalışma alanı için Git özellikleri kullanılamaz.",
           "323debba71": "Tür:",
-          "hostSetupStateReady": "Hazır",
-          "hostSetupStateNotSetUp": "Kurulmadı",
-          "hostSetupStateSettingUp": "Kuruluyor",
-          "hostSetupStateError": "Hata",
-          "hostSetupStateUnsupported": "Desteklenmiyor",
-          "removeSetup": "Kaldır",
           "hostSetupBlockedVersion": "Orca sunucu sürümü uyumsuz",
           "hostSetupMissingCapability": "Proje kurmak için bu sunucudaki Orca'yı güncelleyin",
-          "hostSetupConnectionRequired": "Projeyi içe aktarmadan veya klonlamadan önce bu sunucuya bağlanın",
           "setupExistingFolderPathPlaceholder": "/path/to/project/on/host",
           "cloneUrlPlaceholder": "Repo URL'si",
           "cloneDestinationPlaceholder": "/destination/on/host",
           "setupKindGit": "Git reposu",
           "setupKindFolder": "Klasör",
           "settingUpHost": "İçe aktarılıyor...",
-          "addingProject": "Ekleniyor…",
-          "setupHost": "Proje ekle",
           "cloningHost": "Klonlanıyor...",
           "cloneHost": "Klonla",
-          "creatingPendingSetup": "Ekleniyor…",
           "499a437335": "Kimlik",
           "hostSetupCheckingCapability": "Sunucu yetenekleri kontrol ediliyor",
-          "addProjectHost": "Projeyi sunucuya ekle",
-          "addProjectHostHelp": "Bu projenin ayrıca nerede kullanılabilir olması gerektiğini seçin.",
-          "closeHostSetup": "Kapat",
-          "setupHostLabel": "Sunucu",
-          "browseFolder": "Klasöre göz at",
-          "browseFolderHelp": "Bu sunucudaki mevcut bir checkout'u veya klasörü kullanın.",
-          "otherWaysToAdd": "Eklemenin diğer yolları",
           "cloneFromUrl": "URL'den klonla",
-          "cloneFromUrlHelp": "Bu repoyu seçili sunucuya klonlayın.",
-          "addPlannedHost": "Sunucu yer tutucusu ekle",
-          "addPlannedHostHelp": "Bu sunucuyu hatırlayın ve projeyi eklemeyi daha sonra tamamlayın.",
           "existingFolder": "Mevcut klasör",
-          "addPlannedHostToHost": "{{host}} ekle",
-          "addPlannedHostConfirm": "Bu yalnızca projenin bu sunucuda kullanılabilir olması gerektiğini kaydeder. Klasörü ekleyebilir veya daha sonra klonlayabilirsiniz.",
           "projectRuntimeDescription": "Bu projenin Windows'ta mı yoksa WSL'de mi çalışacağını seçin.",
-          "hostStateDisconnected": "Bağlantı Kesildi",
-          "hostStateUnknown": "Bilinmiyor",
           "nestedHostLabel": "{{value1}} üzerinden {{value0}}",
-          "hostStateWorkspaceWindowClosed": "Çalışma alanı penceresi kapalı",
           "externalWorktrees": "Harici worktree'ler",
           "externalWorktreesDescription": "Orca dışında oluşturulan worktree'lerin bu proje için görünüp görünmeyeceğini geçersiz kılın.",
           "externalWorktreesInherited": "Genel ayar kullanılıyor: {{value0}}",
@@ -14330,6 +14314,9 @@
           "fffab5890b": "SIXEL, iTerm2 (IIP) ve Kitty grafik protokollerini kullanarak görüntüleri doğrudan terminalde gösterin.",
           "08db7947d8": "Satır İçi Görüntüler"
         },
+        "CopilotAccountsSection": {
+          "statusLoadFailed": "Copilot CLI oturum açma bilgileri okunamadı"
+        },
         "CursorAccountsSection": {
           "source": {
             "keychain": "macOS Anahtar Zinciri (cursor-agent)",
@@ -15390,8 +15377,8 @@
           "done": "Hesaplar eşitlendi.",
           "label": "Şimdi eşitle"
         },
-        "CopilotAccountsSection": {
-          "statusLoadFailed": "Copilot CLI oturum açma bilgileri okunamadı"
+        "DeepSeekAccountsSection": {
+          "usingEnvOnHostHelp": "Orca, DEEPSEEK_API_KEY değişkenini {{host}} ortamından okur. Bunun yerine aşağıda kaydedeceğiniz anahtarı kullanabilirsiniz."
         }
       },
       "right": {
@@ -21442,6 +21429,7 @@
         "theAgent": "Ajan",
         "providerStartFailed": "{{agent}}, başlatılması tamamlanmadan durdu.",
         "savedConversationMissing": "{{agent}} bu sohbetin kayıtlı konuşmasını bulamadı.",
+        "claudeBackgroundSessionOwned": "Claude bu konuşmayı zaten bir arka plan oturumunda yürütüyor. Burada devam etmek için `claude agents` komutuyla bu oturumu bulun, ardından durdurun. Bu işlem Claude'un çalışmasını kesintiye uğratır.",
         "runCommandAgain": "/{{command}} komutunu yeniden çalıştırın.",
         "sendToTryAgain": "Tekrar denemek için mesajınızı gönderin.",
         "sendAgainToTryOnceMore": "Tekrar denemek için mesajınızı yeniden gönderin.",
@@ -21569,8 +21557,7 @@
         "cliTooOld": "{{host}} üzerindeki {{agent}} CLI sürümü {{installedVersion}}. Sohbetler için {{minimumVersion}} veya daha yeni bir sürüm gerekiyor.",
         "antigravitySystemNotSignedIn": "Antigravity’de oturum açık değil. Bu sohbetin çalıştığı bilgisayarda `agy` komutuyla oturum açıp mesajınızı tekrar gönderin.",
         "claudeEffortInvalid": "Claude'un çaba düzeyi geçersiz; low, medium, high, xhigh veya max seçip yeniden gönderin.",
-        "unconfirmed": "Gönderilip gönderilmediği doğrulanamadı. Yeniden gönderilmedi.",
-        "claudeBackgroundSessionOwned": "Claude bu konuşmayı zaten bir arka plan oturumunda yürütüyor. Burada devam etmek için `claude agents` komutuyla bu oturumu bulun, ardından durdurun. Bu işlem Claude'un çalışmasını kesintiye uğratır."
+        "unconfirmed": "Gönderilip gönderilmediği doğrulanamadı. Yeniden gönderilmedi."
       },
       "writeNotice": {
         "notDoneReadHistory": "Bu sohbetin geçmişi yüklenemedi.",
@@ -22409,8 +22396,16 @@
         "showLess": "Daha az göster"
       },
       "visualUnavailable": "Görselleştirme kullanılamıyor",
+      "visualImageNotFound": "Görsel bulunamadı",
+      "visualImageNotAnImage": "Görsel dosyası değil",
+      "visualImageTooLarge": "Görsel çok büyük",
+      "visualImageUnavailable": "Görsel kullanılamıyor",
+      "visualShareImagesLeftOut": "Bazı görseller paylaşılan kopyaya sığmıyor ve yer tutucu olarak görünecek: {{names}}",
       "visualLoading": "Görselleştirme yükleniyor",
       "visualOpenInNewTab": "Yeni sekmede aç",
+      "promptSuggestion": {
+        "accept": "Öneriyi kullan"
+      },
       "queuedMessages": {
         "steer": "Yönlendir",
         "send": "Gönder",
@@ -23398,13 +23393,6 @@
       "signIn": {
         "title": "Sohbete başlamak için {{agent}} oturumunuzu açın"
       },
-      "account": {
-        "followHost": "Seçili hesap",
-        "title": "Hesap",
-        "locked": "Bu sohbet başladığı hesabı korur.",
-        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
-        "changeFailed": "Hesap değiştirilemedi."
-      },
       "agentSwitch": {
         "title": "Şununla devam et",
         "hostAccount": "Sunucu hesabı",
@@ -23428,11 +23416,13 @@
         "refusedTurnRunning": "Ajan hâlâ yanıt veriyor, bu yüzden sohbet değiştirilmedi. Tur durdurulup {{target}} üzerinde devam edilsin mi?",
         "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir"
       },
-      "visualImageNotFound": "Görsel bulunamadı",
-      "visualImageNotAnImage": "Görsel dosyası değil",
-      "visualImageTooLarge": "Görsel çok büyük",
-      "visualImageUnavailable": "Görsel kullanılamıyor",
-      "visualShareImagesLeftOut": "Bazı görseller paylaşılan kopyaya sığmıyor ve yer tutucu olarak görünecek: {{names}}",
+      "account": {
+        "followHost": "Seçili hesap",
+        "title": "Hesap",
+        "locked": "Bu sohbet başladığı hesabı korur.",
+        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
+        "changeFailed": "Hesap değiştirilemedi."
+      },
       "reply": {
         "action": "Yanıtla",
         "showOriginal": "Asıl mesajı göster",
@@ -23507,9 +23497,6 @@
         "label": "9router üzerinden model ve hesap",
         "unreachable": "127.0.0.1:20128 üzerinde 9router ulaşılamıyor",
         "unreachableHint": "VPS tüneline (port 20128) bağlanın; bkz. docs/nine-router-tunnel.md."
-      },
-      "promptSuggestion": {
-        "accept": "Öneriyi kullan"
       }
     },
     "tab": {
@@ -25009,6 +24996,24 @@
         "removeSentNotes": "Kaldır"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Yan sohbet",
+        "close": "{{name}} kapat",
+        "new": "Yeni yan sohbet",
+        "newShort": "Yeni",
+        "starting": "Başlatılıyor…",
+        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
+        "slashHint": "Sohbette /side da yazabilirsin.",
+        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
+        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
+        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
+      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -25063,24 +25068,6 @@
           "showAntigravityClaudeGpt": "Durum çubuğunda Claude/GPT'yi göster",
           "showAntigravityClaudeGptDesc": "Durum çubuğunda oturum ve haftalıkla birlikte Antigravity Claude/GPT havuz pencerelerini de göster"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
-      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Yan sohbet",
-        "close": "{{name}} kapat",
-        "new": "Yeni yan sohbet",
-        "newShort": "Yeni",
-        "starting": "Başlatılıyor…",
-        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
-        "slashHint": "Sohbette /side da yazabilirsin.",
-        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
-        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
-        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
       }
     }
   },
@@ -26705,16 +26692,6 @@
       "linkedCount_other": "{{count}} bağlantılı",
       "linkedCount_one": "{{count}} bağlantılı",
       "labels": "Etiketler: {{labels}}",
-      "peek": {
-        "closed": "kapatıldı",
-        "open": "açık",
-        "merged": "merge edildi",
-        "draft": "taslak",
-        "failing": "başarısız",
-        "running": "beklemede",
-        "cancelled": "iptal edildi",
-        "passing": "başarılı"
-      },
       "addEmoji": "Emoji ekle",
       "addEmojiTooltip": "Emoji ekle (veya : yaz)",
       "noEmojiFound": "Emoji bulunamadı"
@@ -31096,8 +31073,6 @@
         "note": "Yalnızca bir kez çalışır. Orada Slack’e kendi hesabınızla giriş yapın; Orca Cloud onayı {{host}} sunucusuna iletir.",
         "noteUntilHere": "{{time}} saatine kadar, yalnızca bir kez çalışır. Orada Slack’e kendi hesabınızla giriş yapın.",
         "noteHere": "Yalnızca bir kez çalışır. Orada Slack’e kendi hesabınızla giriş yapın.",
-        "openOn": "Slack’i {{host}} üzerinde aç",
-        "otherDevice": "Başka bir cihazda onayla",
         "linkLabel": "Slack onay bağlantısı",
         "copied": "Kopyalandı"
       }
@@ -31417,14 +31392,12 @@
         "many": "{{bots}} şu anda GitHub’da yanıt veriyor. @{{login}} olarak yeniden oturum açana kadar yanıt vermeyecekler."
       },
       "pill": {
-        "on": "<name/> GitHub’a bağlı",
         "saved": "GitHub değişikliklerinizi kaydetti",
         "addedRepositories_one": "{{count}} repository eklendi",
         "addedRepositories_other": "{{count}} repository eklendi",
         "added": "{{names}} eklendi",
         "adding": "<name/> GitHub’a ekleniyor",
         "stop": "{{name}} botunu GitHub’a ekleme işlemini durdur",
-        "review": "İncele",
         "expand": "Genişlet",
         "stopTip": "Durdur"
       },
@@ -32348,11 +32321,6 @@
     "rowCount_one": "{{count}} öğe",
     "rowCount_other": "{{count}} öğe"
   },
-  "workspaceCleanup": {
-    "removal": {
-      "replacementCheckoutKept": "Yeni bir checkout artık bu klasörü kullandığı için klasör korundu"
-    }
-  },
   "queueBatch": {
     "changed": "Kuyruk değişti. Son mesajları kontrol edip tekrar deneyin.",
     "command": "Kuyruktaki eğik çizgi komutlarını ayrı göndermeniz gerekir.",
@@ -32504,6 +32472,11 @@
         "history": "history",
         "eta": "eta"
       }
+    }
+  },
+  "workspaceCleanup": {
+    "removal": {
+      "replacementCheckoutKept": "Yeni bir checkout artık bu klasörü kullandığı için klasör korundu"
     }
   }
 }

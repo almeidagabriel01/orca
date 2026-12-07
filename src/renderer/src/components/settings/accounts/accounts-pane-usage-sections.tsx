@@ -24,6 +24,8 @@ export function renderAccountsUsageSections(options: {
   readsOwnerGrokCursor: boolean
   hostLabel: string
   usageCredentialHost: UsageCredentialHost
+  /** Whether the remote label is the environment's real name, not the prose fallback. */
+  usageCredentialHostNamed: boolean
   usageHostSettings: UsageHostSettingsModel
   miniMaxRateLimits: RateLimitState['minimax']
   deepSeekRateLimits: RateLimitState['deepseek']
@@ -36,6 +38,7 @@ export function renderAccountsUsageSections(options: {
     readsOwnerGrokCursor,
     hostLabel,
     usageCredentialHost,
+    usageCredentialHostNamed,
     usageHostSettings,
     miniMaxRateLimits,
     deepSeekRateLimits,
@@ -73,6 +76,7 @@ export function renderAccountsUsageSections(options: {
       <DeepSeekAccountsSection
         key={`deepseek:${accountOwnerKey}`}
         host={usageCredentialHost}
+        hostNamed={usageCredentialHostNamed}
         deepseekRateLimits={deepSeekRateLimits}
       />
     ) : null

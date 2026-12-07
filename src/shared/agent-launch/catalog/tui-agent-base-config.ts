@@ -19,6 +19,8 @@ export const CLAUDE_CONFIG_SOURCE: TuiAgentConfigSource = {
 export const CODEX_CONFIG_SOURCE: TuiAgentConfigSource = {
   detectCmd: 'codex',
   promptInjectionMode: 'argv',
+  // Why: without it clap reads `- [ ] …`/`-zz` as flags, `exec`/`help` as subcommands, and a trailing `--image` takes the prompt.
+  argvPromptSeparator: '--',
   windowsInputRecordPasteNewline: 'alt-enter',
   preflightTrust: 'codex',
   draftPasteReadySignal: 'codex-composer-prompt',

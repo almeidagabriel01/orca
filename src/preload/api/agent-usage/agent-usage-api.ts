@@ -21,11 +21,13 @@ import type {
 } from '../../../shared/agent-usage/analytics/muse-usage-types'
 import type {
   AntigravityTargetUsageRead,
+  ClaudeRateLimitResetResult,
   CodexRateLimitResetResult,
   RateLimitRuntimeTarget,
   RateLimitState,
   RuntimeTargetUsageProvider,
-  RuntimeTargetUsageRead
+  RuntimeTargetUsageRead,
+  UseClaudeResetGrantRequest
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 import type { NineRouterUsage } from '../../../shared/nine-router/nine-router-contract'
@@ -76,6 +78,7 @@ export type RateLimitsApi = {
   refreshOnOwnerReturn: () => Promise<void>
   refreshCodexForTarget: (target: RateLimitRuntimeTarget) => Promise<RateLimitState>
   consumeCodexResetCredit: () => Promise<CodexRateLimitResetResult>
+  useClaudeResetGrant: (request: UseClaudeResetGrantRequest) => Promise<ClaudeRateLimitResetResult>
   refreshClaudeForTarget: (target: RateLimitRuntimeTarget) => Promise<RateLimitState>
   fetchInactiveClaudeAccounts: (nativeChatPreview?: boolean, force?: boolean) => Promise<void>
   fetchInactiveCodexAccounts: (force?: boolean) => Promise<void>

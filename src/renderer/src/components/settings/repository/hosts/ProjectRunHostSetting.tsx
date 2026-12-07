@@ -7,11 +7,13 @@ import {
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { useAppStore } from '@/store'
-import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
+import type { Repo } from '../../../../../../shared/repository/repo-types'
+import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import {
   RUN_HOST_DEFAULT_VALUE,
   getGlobalRunHostLabel,
   getProjectRunHostOptions,
+  getRepoRunHostProjectId,
   getStaleRunHostName,
   setProjectRunHost,
   useRunHostCandidates,
@@ -134,24 +136,29 @@ export function ProjectRunHostSetting({
   )
 }
 
-/** Project settings "Run on", fed by the same heavy-run host list as the project menu. */
-export function ProjectRunHostRow({
-  projectId,
-  projectHostSetups
-}: {
-  projectId: string
-  projectHostSetups: readonly ProjectHostSetup[]
-}): React.JSX.Element | null {
+/** Project Settings hub "Run on" row, fed by the same heavy-run host list as the project menu. */
+export function ProjectRunHostRow({ repo }: { repo: Repo }): React.JSX.Element | null {
   const t = useTranslate()
+  const projectHostSetups = useAppStore(
+    (state) => getProjectHostSetupProjectionFromState(state).setups
+  )
   const hosts = useRunHostCandidates()
+  const projectId = getRepoRunHostProjectId(repo, projectHostSetups)
   const value = useAppStore((state) => state.settings?.projectRunHostIds?.[projectId] ?? null)
   const globalHostId = useAppStore((state) => state.settings?.heavyRunHostDefault)
+  const options = getProjectRunHostOptions(projectId, projectHostSetups, hosts, t)
+  if (options.length < 2) {
+    return null
+  }
   return (
-    <ProjectRunHostSetting
-      options={getProjectRunHostOptions(projectId, projectHostSetups, hosts, t)}
-      value={value}
-      globalLabel={getGlobalRunHostLabel(globalHostId, hosts, t)}
-      onValueChange={(hostId) => setProjectRunHost(projectId, hostId)}
-    />
+    // data-settings-row: SettingsGroup draws the rule between this and the hub's navigation rows.
+    <div data-settings-row="" className="py-3">
+      <ProjectRunHostSetting
+        options={options}
+        value={value}
+        globalLabel={getGlobalRunHostLabel(globalHostId, hosts, t)}
+        onValueChange={(hostId) => setProjectRunHost(projectId, hostId)}
+      />
+    </div>
   )
 }

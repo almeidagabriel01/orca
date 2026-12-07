@@ -3280,6 +3280,14 @@
       },
       "retry": "Tentar novamente"
     },
+    "pairedServerAccess": {
+      "thisServer": "este servidor",
+      "sectionTitle": "Mensagens de outros computadores",
+      "tooltip": "Agentes em computadores permitidos podem enviar mensagens e pedidos aos bots daqui.",
+      "switchLabel": "Permitir que agentes em {{server}} enviem mensagens aos bots daqui",
+      "updateServer": "Atualize o Orca em {{server}}",
+      "sharedAgent": "{{agent}} (compartilhado)"
+    },
     "about": {
       "star": {
         "starred": "Com estrela"
@@ -3349,19 +3357,6 @@
         "unvetted": "Versões não verificadas podem falhar; é possível voltar a uma versão anterior."
       }
     },
-    "heavyRunHostDefault": {
-      "label": "Rodar trabalho pesado em",
-      "description": "Host para onde vão os novos workspaces e os comandos pesados quando o projeto não tem um Rodar em próprio. Automático continua escolhendo por projeto.",
-      "automatic": "Automático"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} não roda mais trabalho pesado, então vale {{value1}}."
-    },
-    "projectRunHost": {
-      "useGlobal": "Usar padrão global ({{value0}})",
-      "label": "Rodar em",
-      "description": "Host onde os novos workspaces deste projeto são criados e executados. Ainda dá para escolher outro host ao criar um."
-    },
     "projectAgentDefaults": {
       "title": "Padrões de agente",
       "description": "Agente padrão, se abre como chat ou terminal, modelo e conta para novos trabalhos neste projeto. Opções não definidas herdam os padrões deste host.",
@@ -3381,18 +3376,32 @@
       "saveFailed": "Não foi possível salvar os padrões do projeto. Verifique a conexão e atualize o runtime do projeto, se necessário.",
       "keywords": "agente modelo raciocínio esforço conta padrão abrir como chat terminal superfície"
     },
-    "pairedServerAccess": {
-      "thisServer": "este servidor",
-      "sectionTitle": "Mensagens de outros computadores",
-      "tooltip": "Agentes em computadores permitidos podem enviar mensagens e pedidos aos bots daqui.",
-      "switchLabel": "Permitir que agentes em {{server}} enviem mensagens aos bots daqui",
-      "updateServer": "Atualize o Orca em {{server}}",
-      "sharedAgent": "{{agent}} (compartilhado)"
+    "projectRunHost": {
+      "useGlobal": "Usar padrão global ({{value0}})",
+      "label": "Rodar em",
+      "description": "Host onde os novos workspaces deste projeto são criados e executados. Ainda dá para escolher outro host ao criar um."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} não roda mais trabalho pesado, então vale {{value1}}."
+    },
+    "heavyRunHostDefault": {
+      "label": "Rodar trabalho pesado em",
+      "description": "Host para onde vão os novos workspaces e os comandos pesados quando o projeto não tem um Rodar em próprio. Automático continua escolhendo por projeto.",
+      "automatic": "Automático"
     },
     "integrations": {
       "gitea": {
         "tokenNeedsServerUrlMessage": "<tokenEnv>{{tokenEnv}}</tokenEnv> está definido. Insira abaixo a URL do seu servidor Gitea (ou defina <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>) para que o Orca envie seu token apenas ao seu host do Gitea.",
-        "configureServerUrlMessage": "Os repositórios públicos são detectados pelo remoto Git. Para repositórios privados, defina <tokenEnv>{{tokenEnv}}</tokenEnv> e insira abaixo a URL do seu servidor Gitea (ou defina <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>)."
+        "configureServerUrlMessage": "Os repositórios públicos são detectados pelo remoto Git. Para repositórios privados, defina <tokenEnv>{{tokenEnv}}</tokenEnv> e insira abaixo a URL do seu servidor Gitea (ou defina <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>).",
+        "invalidServerUrl": "Insira uma URL válida de servidor Gitea com http:// ou https://.",
+        "serverUrlPlaceholder": "https://git.company.com",
+        "serverUrlLabel": "URL do servidor Gitea",
+        "saveServerUrl": "Salvar",
+        "saveFailed": "Falha ao salvar a URL do servidor Gitea.",
+        "envOverrideNotice": "<baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> está definida neste ambiente e substitui a URL salva em Configurações.",
+        "remoteHostUnsupported": "Atualize o Orca neste host ou defina <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> para configurar a URL do servidor Gitea.",
+        "loadFailed": "Não foi possível carregar a URL do servidor Gitea salva para este host.",
+        "retryLoad": "Tentar novamente"
       }
     }
   },
@@ -6929,47 +6938,22 @@
           "removeProjectAllHosts": "Remove este projeto do Orca em todos os hosts configurados.",
           "ee5a290616": "Aberto como pasta. Os recursos do Git não estão disponíveis para este espaço de trabalho.",
           "323debba71": "Tipo:",
-          "hostSetupStateReady": "Pronto",
-          "hostSetupStateNotSetUp": "Não configurado",
-          "hostSetupStateSettingUp": "Configurando",
-          "hostSetupStateError": "Erro",
-          "hostSetupStateUnsupported": "Não suportado",
-          "removeSetup": "Remover",
           "hostSetupBlockedVersion": "A versão do servidor Orca é incompatível",
           "hostSetupMissingCapability": "Atualize o Orca neste host para configurar projetos",
-          "hostSetupConnectionRequired": "Conecte este host antes de importar ou clonar o projeto",
           "setupExistingFolderPathPlaceholder": "/path/to/project/on/host",
           "cloneUrlPlaceholder": "URL do Repositório",
           "cloneDestinationPlaceholder": "/destination/on/host",
           "setupKindGit": "Repositório Git",
           "setupKindFolder": "Pasta",
           "settingUpHost": "Importando...",
-          "addingProject": "Adicionando...",
-          "setupHost": "Adicionar projeto",
           "cloningHost": "Clonando...",
           "cloneHost": "Clonar",
-          "creatingPendingSetup": "Adicionando...",
           "499a437335": "Identidade",
           "hostSetupCheckingCapability": "Verificando capacidades do host",
-          "addProjectHost": "Adicionar projeto ao host",
-          "addProjectHostHelp": "Escolha onde este projeto também deve estar disponível.",
-          "closeHostSetup": "Fechar",
-          "setupHostLabel": "Host",
-          "browseFolder": "Procurar pasta",
-          "browseFolderHelp": "Use um checkout ou pasta existente neste host.",
-          "otherWaysToAdd": "Outras formas de adicionar",
           "cloneFromUrl": "Clonar a partir de URL",
-          "cloneFromUrlHelp": "Clone este repositório no host selecionado.",
-          "addPlannedHost": "Adicionar reserva de host",
-          "addPlannedHostHelp": "Lembre-se deste host e conclua a adição do projeto depois.",
           "existingFolder": "Pasta existente",
-          "addPlannedHostToHost": "Adicionar {{host}}",
-          "addPlannedHostConfirm": "Isso apenas registra que o projeto deve estar disponível neste host. Você pode adicionar a pasta ou clonar depois.",
           "projectRuntimeDescription": "Escolha se este projeto é executado no Windows ou no WSL.",
-          "hostStateDisconnected": "Desconectado",
-          "hostStateUnknown": "Desconhecido",
           "nestedHostLabel": "{{value0}} via {{value1}}",
-          "hostStateWorkspaceWindowClosed": "Janela do espaço de trabalho fechada",
           "externalWorktrees": "Worktrees externas",
           "externalWorktreesDescription": "Substitui se as worktrees criadas fora do Orca aparecem para este projeto.",
           "externalWorktreesInherited": "Usando global: {{value0}}",
@@ -11778,6 +11762,9 @@
           "failed": "Não foi possível sincronizar as contas com todos os hosts.",
           "done": "Contas sincronizadas.",
           "label": "Sincronizar agora"
+        },
+        "DeepSeekAccountsSection": {
+          "usingEnvOnHostHelp": "O Orca lê DEEPSEEK_API_KEY do ambiente do host “{{host}}”. Salve uma chave abaixo para usá-la no lugar da chave do ambiente."
         }
       },
       "right": {
@@ -23302,7 +23289,6 @@
         "thenSendAgain": "Depois, envie sua mensagem novamente.",
         "runCommandWhenDone": "Execute /{{command}} quando terminar.",
         "commandAfterAnswer": "Responda à pergunta ou ao pedido de aprovação do agente e execute /{{command}}.",
-        "conversationOpenElsewhere": "O Codex ainda está mantendo esta conversa aberta. Tente novamente em instantes ou feche outros terminais do Codex.",
         "conversationOpenInTerminal": "{{agent}} já está executando esta conversa em outro terminal. Saia do {{agent}} lá ou feche esse terminal para continuar aqui.",
         "modelUnavailableUpdate": "{{agent}} não conseguiu usar {{detail}}. Atualize o {{agent}} para {{minimumVersion}} ou posterior para mantê-lo após reiniciar, ou selecione outro modelo e envie novamente.",
         "modelNotSelected": "{{agent}} não tem nenhum modelo selecionado. Verifique a seleção de modelo e o login do {{agent}} e envie novamente.",
@@ -23535,6 +23521,11 @@
         "showLess": "Mostrar menos"
       },
       "visualUnavailable": "Visualização indisponível",
+      "visualImageNotFound": "Imagem não encontrada",
+      "visualImageNotAnImage": "Não é um arquivo de imagem",
+      "visualImageTooLarge": "Imagem muito grande",
+      "visualImageUnavailable": "Imagem indisponível",
+      "visualShareImagesLeftOut": "Algumas imagens não cabem na cópia compartilhada e aparecerão como espaços reservados: {{names}}",
       "visualLoading": "Carregando visualização",
       "visualOpenInNewTab": "Abrir em nova aba",
       "promptSuggestion": {
@@ -24514,6 +24505,20 @@
         },
         "stillFailing": "Continua falhando após reconectar."
       },
+      "reply": {
+        "action": "Responder",
+        "showOriginal": "Mostrar a mensagem original",
+        "originalUnavailable": "Mensagem indisponível",
+        "cancel": "Cancelar resposta",
+        "replyingToLabel": "Respondendo a {{name}}",
+        "replyingToName": "Respondendo a <name>{{name}}</name>",
+        "repliedTo": "Resposta a {{name}}",
+        "repliedToYou": "Resposta à sua mensagem",
+        "agentFallback": "Agente",
+        "cancelled": "Resposta cancelada",
+        "replyingToYouLabel": "Respondendo à sua mensagem",
+        "replyingToYouName": "Respondendo à <name>sua mensagem</name>"
+      },
       "botContext": {
         "soul": "Alma atualizada aplicada",
         "memory": "Memória editada fora deste chat"
@@ -24540,6 +24545,18 @@
         "reviewChanges_many": "Revisar {{count}} mudanças"
       },
       "tookOver": "Assumiu {{workspace}}",
+      "account": {
+        "followHost": "Conta selecionada",
+        "title": "Conta",
+        "locked": "Este chat mantém a conta com que começou.",
+        "hint": "A conta em que este chat roda. Os outros chats usam a padrão.",
+        "changeFailed": "Não foi possível trocar a conta."
+      },
+      "nineRouter": {
+        "label": "Modelo e conta pelo 9router",
+        "unreachable": "9router inacessível em 127.0.0.1:20128",
+        "unreachableHint": "Abra o túnel para a VPS (porta 20128); veja docs/nine-router-tunnel.md."
+      },
       "agentSwitch": {
         "title": "Continuar com",
         "removeAttachments": "Remova os anexos para escolher outro agente.",
@@ -24562,37 +24579,6 @@
         "from": "Veio de {{from}}",
         "showAll": "Mostrar todos os provedores",
         "agyEveryChat": "Troca todos os chats do Antigravity"
-      },
-      "nineRouter": {
-        "label": "Modelo e conta pelo 9router",
-        "unreachable": "9router inacessível em 127.0.0.1:20128",
-        "unreachableHint": "Abra o túnel para a VPS (porta 20128); veja docs/nine-router-tunnel.md."
-      },
-      "account": {
-        "followHost": "Conta selecionada",
-        "title": "Conta",
-        "locked": "Este chat mantém a conta com que começou.",
-        "hint": "A conta em que este chat roda. Os outros chats usam a padrão.",
-        "changeFailed": "Não foi possível trocar a conta."
-      },
-      "visualImageNotFound": "Imagem não encontrada",
-      "visualImageNotAnImage": "Não é um arquivo de imagem",
-      "visualImageTooLarge": "Imagem muito grande",
-      "visualImageUnavailable": "Imagem indisponível",
-      "visualShareImagesLeftOut": "Algumas imagens não cabem na cópia compartilhada e aparecerão como espaços reservados: {{names}}",
-      "reply": {
-        "action": "Responder",
-        "showOriginal": "Mostrar a mensagem original",
-        "originalUnavailable": "Mensagem indisponível",
-        "cancel": "Cancelar resposta",
-        "replyingToLabel": "Respondendo a {{name}}",
-        "replyingToName": "Respondendo a <name>{{name}}</name>",
-        "repliedTo": "Resposta a {{name}}",
-        "repliedToYou": "Resposta à sua mensagem",
-        "agentFallback": "Agente",
-        "cancelled": "Resposta cancelada",
-        "replyingToYouLabel": "Respondendo à sua mensagem",
-        "replyingToYouName": "Respondendo à <name>sua mensagem</name>"
       },
       "notes": {
         "add": "Adicionar",
@@ -26191,6 +26177,24 @@
         "removeSentNotes": "Remover"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Chat lateral",
+        "close": "Fechar {{name}}",
+        "new": "Novo chat lateral",
+        "newShort": "Novo",
+        "starting": "Iniciando…",
+        "prompt": "Faça uma pergunta paralela numa cópia de “{{name}}”. O chat continua.",
+        "slashHint": "Você também pode digitar /side no chat.",
+        "noSource": "Abra um chat neste workspace para fazer uma pergunta paralela.",
+        "cannotFork": "Este chat não pode iniciar chats laterais.",
+        "startFailed": "O chat lateral não iniciou. Tente de novo."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "Não foi possível buscar {{value0}} no GitHub. Verifique a conexão e tente de novo.",
+      "createWorkspaceFailed": "Não foi possível criar o workspace {{value0}} neste host. Tente de novo."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -26252,24 +26256,6 @@
           "reorderRowHint": "Arraste para reordenar, ou use Alt+Cima / Alt+Baixo",
           "reorderChipHint": "Arraste para reordenar, ou use Alt+Esquerda / Alt+Direita"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "Não foi possível buscar {{value0}} no GitHub. Verifique a conexão e tente de novo.",
-      "createWorkspaceFailed": "Não foi possível criar o workspace {{value0}} neste host. Tente de novo."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Chat lateral",
-        "close": "Fechar {{name}}",
-        "new": "Novo chat lateral",
-        "newShort": "Novo",
-        "starting": "Iniciando…",
-        "prompt": "Faça uma pergunta paralela numa cópia de “{{name}}”. O chat continua.",
-        "slashHint": "Você também pode digitar /side no chat.",
-        "noSource": "Abra um chat neste workspace para fazer uma pergunta paralela.",
-        "cannotFork": "Este chat não pode iniciar chats laterais.",
-        "startFailed": "O chat lateral não iniciou. Tente de novo."
       }
     }
   },
@@ -27160,16 +27146,6 @@
       "linkedCount_other": "{{count}} vinculados",
       "linkedCount_many": "{{count}} vinculados",
       "labels": "Rótulos: {{labels}}",
-      "peek": {
-        "closed": "fechado",
-        "open": "aberto",
-        "merged": "com merge",
-        "draft": "rascunho",
-        "failing": "falhando",
-        "running": "pendente",
-        "cancelled": "cancelado",
-        "passing": "com sucesso"
-      },
       "addEmoji": "Adicionar emoji",
       "addEmojiTooltip": "Adicione emoji (ou digite :)",
       "noEmojiFound": "Nenhum emoji encontrado"
@@ -29326,9 +29302,7 @@
       "howToAsk": "Mencione <code>{{mention}} {{handle}} …</code> em uma issue ou um pull request.",
       "pill": {
         "expand": "Expandir",
-        "review": "Revisar",
         "stopTip": "Parar",
-        "on": "<name/> está no GitHub",
         "saved": "O GitHub salvou suas alterações",
         "addedRepositories_one": "{{count}} repositório adicionado",
         "addedRepositories_other": "{{count}} repositórios adicionados",
@@ -29355,13 +29329,13 @@
       },
       "repositoryCount_one": "{{count}} repositório em {{accounts}}",
       "repositoryCount_other": "{{count}} repositórios em {{accounts}}",
+      "repositoryCount_many": "{{count}} repositórios em {{accounts}}",
       "ghSignedOut": {
         "thisComputer": "este computador",
         "status": "gh desconectado · {{host}}",
         "line": "O gh está desconectado ({{host}}). Execute <code>gh auth login</code> nesse computador.",
         "copy": "Copiar {{text}}"
-      },
-      "repositoryCount_many": "{{count}} repositórios em {{accounts}}"
+      }
     },
     "upcoming": {
       "tidyNightAfter": "Todas as noites após {{from}}, ou assim que este computador estiver ativo",
@@ -30931,8 +30905,6 @@
         "note": "Funciona uma vez. Entre no Slack com a sua própria conta lá; o Orca Cloud repassa a aprovação para {{host}}.",
         "noteUntilHere": "Funciona uma vez, até {{time}}. Entre no Slack com a sua própria conta lá.",
         "noteHere": "Funciona uma vez. Entre no Slack com a sua própria conta lá.",
-        "openOn": "Abrir o Slack em {{host}}",
-        "otherDevice": "Aprovar em outro dispositivo",
         "linkLabel": "Link de aprovação do Slack",
         "copied": "Copiado"
       },
@@ -32873,11 +32845,6 @@
     "rowCount_other": "{{count}} itens",
     "rowCount_many": "{{count}} itens"
   },
-  "workspaceCleanup": {
-    "removal": {
-      "replacementCheckoutKept": "Esta pasta foi mantida porque um novo checkout passou a usá-la"
-    }
-  },
   "queueBatch": {
     "changed": "A fila mudou. Confira as mensagens mais recentes e tente novamente.",
     "command": "Comandos de barra na fila precisam ser enviados separadamente.",
@@ -33029,6 +32996,11 @@
         "history": "history",
         "eta": "eta"
       }
+    }
+  },
+  "workspaceCleanup": {
+    "removal": {
+      "replacementCheckoutKept": "Esta pasta foi mantida porque um novo checkout passou a usá-la"
     }
   }
 }

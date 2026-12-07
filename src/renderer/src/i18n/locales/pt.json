@@ -26205,7 +26205,9 @@
           "chipTitle": "{{provider}} · {{account}}",
           "chipTitleSelected": "{{provider}} · {{account}} (selecionada)",
           "thisDevice": "este dispositivo",
-          "readOn": "Atualizado {{time}} em {{host}}"
+          "readOn": "Atualizado {{time}} em {{host}}",
+          "staleReading": "Última atualização {{time}} · {{reason}}",
+          "tryAgain": "Tentar de novo"
         },
         "pace": {
           "over": "{{points}}% acima do ritmo",

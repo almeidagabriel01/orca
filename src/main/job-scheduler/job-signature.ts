@@ -27,8 +27,29 @@ export function normalizeToken(token: string): string {
     .replace(/=\d+$/, '=<n>')
 }
 
+const SECRET_NAME = '(?:token|secret|passw(?:or)?d|api[-_]?key|key|auth|credential|cookie)'
+const SECRET_PATTERNS: [RegExp, string][] = [
+  [
+    new RegExp(`\\b([\\w-]*${SECRET_NAME}[\\w-]*)(=|:\\s*)("[^"]*"|'[^']*'|\\S+)`, 'gi'),
+    '$1$2<secret>'
+  ],
+  [
+    new RegExp(`(--?[\\w-]*${SECRET_NAME}[\\w-]*)\\s+(?!-)("[^"]*"|'[^']*'|\\S+)`, 'gi'),
+    '$1 <secret>'
+  ],
+  [/\b(Bearer|Basic)\s+[\w.+/=-]+/gi, '$1 <secret>'],
+  [/(:\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1<secret>@'],
+  [/\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abp]|AKIA|eyJ)[\w.-]{10,}/g, '<secret>'],
+  [/(\s-u\s+)\S+:\S+/g, '$1<secret>']
+]
+
+/** Nada de segredo no histórico: a chave guarda o comando. */
+export function redactSecrets(command: string): string {
+  return SECRET_PATTERNS.reduce((text, [rx, to]) => text.replace(rx, to), command)
+}
+
 export function normalizeCommand(command: string): string {
-  const tokens = command.trim().split(/\s+/).filter(Boolean)
+  const tokens = redactSecrets(command).trim().split(/\s+/).filter(Boolean)
   while (tokens.length > 1 && SHELL_WRAPPERS.has(tokens[0]!.split('/').pop()!)) {
     tokens.shift()
     // `bash -lc "..."`, `timeout 30`: descarta as opções do wrapper.

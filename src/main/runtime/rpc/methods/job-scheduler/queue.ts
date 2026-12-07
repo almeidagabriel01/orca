@@ -2,10 +2,12 @@ import { defineMethod } from '../../core'
 import {
   QueueGetOffloadParams,
   QueueJobParams,
+  QueueLeaseParams,
   QueueListParams,
   QueueListPinnedParams,
   QueueMoveParams,
   QueuePlanParams,
+  QueueReleaseParams,
   QueueReleasePinnedParams,
   QueueSetOffloadParams,
   QueueSubmitParams,
@@ -38,6 +40,13 @@ export const QUEUE_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: QueueSubmitParams,
+    handler: async (params, ctx) => ({ job: serviceFrom(ctx).submit(params) })
+  }),
+  defineMethod({
+    name: 'queue.lease',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: QueueLeaseParams,
     handler: async (params, ctx) => ({ job: serviceFrom(ctx).submit(params) })
   }),
   defineMethod({
@@ -129,6 +138,15 @@ export const QUEUE_METHODS = [
     share: 'not-shared',
     params: QueueJobParams,
     handler: async ({ jobId }, ctx) => ({ ok: serviceFrom(ctx).cancel(jobId) })
+  }),
+  defineMethod({
+    name: 'queue.release',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: QueueReleaseParams,
+    handler: async ({ jobId, exitCode, ...usage }, ctx) => ({
+      ok: serviceFrom(ctx).release(jobId, exitCode === undefined ? null : { exitCode, ...usage })
+    })
   }),
   defineMethod({
     name: 'queue.move',

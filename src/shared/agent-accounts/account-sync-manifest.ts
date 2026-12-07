@@ -48,6 +48,7 @@ export type SyncedUiPreferences = Required<
     | 'statusBarUsageAccounts'
     | 'statusBarUsageWindows'
     | 'statusBarShowFable'
+    | 'claudeIdleRenewalMinutes'
     | 'statusBarShowAntigravityClaudeGpt'
     | 'statusBarUsageFormat'
     | 'statusBarUsageOrder'

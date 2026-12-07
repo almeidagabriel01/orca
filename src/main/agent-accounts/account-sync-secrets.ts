@@ -28,8 +28,6 @@ export type AccountSecretSyncDeps = {
   now?: () => number
 }
 
-const REFRESH_FAILURE_COOLDOWN_MS = 5 * 60_000
-
 const fileFor = (provider: SyncedAccountProvider, home: string): string =>
   join(home, provider === 'claude' ? '.credentials.json' : 'auth.json')
 
@@ -61,8 +59,6 @@ export function createAccountSecretSync(deps: AccountSecretSyncDeps): {
   apply(payload: AccountSecretsPayload): Promise<AccountSecretOutcome[]>
 } {
   const now = deps.now ?? Date.now
-  const inFlightRefresh = new Map<string, Promise<void>>()
-  const failedRefreshAt = new Map<string, number>()
 
   const homeOf = (provider: SyncedAccountProvider, id: string): string | null =>
     provider === 'claude' ? deps.claudeHome(id) : deps.codexHome(id)
@@ -83,34 +79,6 @@ export function createAccountSecretSync(deps: AccountSecretSyncDeps): {
     return readCredentialFile(fileFor(provider, home))
   }
 
-  async function refreshOnce(home: string): Promise<void> {
-    if (!deps.refreshClaudeAccount) {
-      return
-    }
-    const lastFail = failedRefreshAt.get(home)
-    if (lastFail !== undefined && now() - lastFail < REFRESH_FAILURE_COOLDOWN_MS) {
-      return
-    }
-    const existing = inFlightRefresh.get(home)
-    if (existing) {
-      await existing
-      return
-    }
-    const run = deps
-      .refreshClaudeAccount(home)
-      .then(() => {
-        failedRefreshAt.delete(home)
-      })
-      .catch(() => {
-        failedRefreshAt.set(home, now())
-      })
-      .finally(() => {
-        inFlightRefresh.delete(home)
-      })
-    inFlightRefresh.set(home, run)
-    await run
-  }
-
   return {
     async collect(options) {
       const secrets: AccountSecret[] = []
@@ -128,7 +96,7 @@ export function createAccountSecretSync(deps: AccountSecretSyncDeps): {
           isValidSecretContents(found.contents) &&
           claudeSecretNeedsRefresh(found.contents, now())
         ) {
-          await refreshOnce(home)
+          await deps.refreshClaudeAccount(home).catch(() => {})
           found = (await read(provider, id, home)) ?? found
         }
         if (found && isValidSecretContents(found.contents)) {

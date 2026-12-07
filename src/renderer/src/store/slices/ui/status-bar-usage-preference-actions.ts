@@ -1,4 +1,8 @@
 import type { StoreApi } from 'zustand'
+import {
+  DEFAULT_CLAUDE_IDLE_RENEWAL_MINUTES,
+  normalizeClaudeIdleRenewalMinutes
+} from '../../../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
 import type { AppState } from '../../types'
 import type { UISlicePreferences } from './ui-slice-contract-preferences'
 import {
@@ -39,6 +43,8 @@ type StatusBarUsagePreferenceActions = Pick<
   | 'statusBarUsageWindows'
   | 'setStatusBarUsageWindows'
   | 'statusBarShowFable'
+  | 'claudeIdleRenewalMinutes'
+  | 'setClaudeIdleRenewalMinutes'
   | 'setStatusBarShowFable'
   | 'statusBarShowAntigravityClaudeGpt'
   | 'setStatusBarShowAntigravityClaudeGpt'
@@ -74,6 +80,12 @@ export function createStatusBarUsagePreferenceActions(
       const statusBarUsageWindows = normalizeStatusBarUsageWindows(windows)
       window.api.ui.set({ statusBarUsageWindows }).catch(console.error)
       set({ statusBarUsageWindows })
+    },
+    claudeIdleRenewalMinutes: DEFAULT_CLAUDE_IDLE_RENEWAL_MINUTES,
+    setClaudeIdleRenewalMinutes: (minutes) => {
+      const claudeIdleRenewalMinutes = normalizeClaudeIdleRenewalMinutes(minutes)
+      window.api.ui.set({ claudeIdleRenewalMinutes }).catch(console.error)
+      set({ claudeIdleRenewalMinutes })
     },
     statusBarShowFable: DEFAULT_STATUS_BAR_SHOW_FABLE,
     setStatusBarShowFable: (show) => {

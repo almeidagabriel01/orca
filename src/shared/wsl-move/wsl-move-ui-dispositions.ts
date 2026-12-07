@@ -142,6 +142,7 @@ export const UI_STATE_GLOBAL_FIELDS = [
   'statusBarUsageAccounts',
   'statusBarUsageWindows',
   'statusBarShowFable',
+  'claudeIdleRenewalMinutes',
   'statusBarShowAntigravityClaudeGpt',
   'statusBarUsageFormat',
   'statusBarUsageOrder',

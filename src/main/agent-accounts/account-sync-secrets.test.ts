@@ -172,11 +172,11 @@ describe('account secret sync', () => {
       writeFileSync(join(home, '.credentials.json'), claude(9_000_000, 'rt-new'), { mode: 0o600 })
     })
     const { homes, sync } = setup({ refreshClaudeAccount: refresh, now: () => 1_000_000 })
-    writeFileSync(join(homes.c1, '.credentials.json'), claude(1_500_000, 'rt-old'), { mode: 0o600 })
+    writeFileSync(join(homes.c1, '.credentials.json'), claude(1_200_000, 'rt-old'), { mode: 0o600 })
 
     const plain = await sync.collect()
     expect(refresh).not.toHaveBeenCalled()
-    expect(plain.secrets[0].updatedAt).toBe(1_500_000)
+    expect(plain.secrets[0].updatedAt).toBe(1_200_000)
 
     const refreshed = await sync.collect({ refreshExpiring: true })
     expect(refresh).toHaveBeenCalledTimes(1)

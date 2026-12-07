@@ -12,6 +12,7 @@ import { ButtonGroup } from '../../../ui/button-group'
 import { Label } from '../../../ui/label'
 import { ClaudeIcon } from '../../../status-bar/accounts/provider-icons'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
+import { ClaudeIdleRenewalSetting } from './claude-idle-renewal-setting'
 import { ClaudeOAuthUsageSetting } from './claude-oauth-usage-setting'
 import { RunningSessionSwitchSetting } from '../running-session-switch-setting'
 import { claudeAccountSwitchCopy } from '@/lib/provider-accounts/account-switch-copy'
@@ -333,6 +334,7 @@ export function renderClaudeAccountsSection(
             recordFeatureInteraction={recordFeatureInteraction}
           />
         )}
+        {isRemoteAccountScope ? null : <ClaudeIdleRenewalSetting />}
         {isRemoteAccountScope ? null : (
           <RunningSessionSwitchSetting
             copy={claudeAccountSwitchCopy(t)}

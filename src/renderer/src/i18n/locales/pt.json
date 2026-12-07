@@ -26786,7 +26786,13 @@
       "organizationSuffix": "Organização ···{{suffix}}",
       "personalOrganization": "Pessoal",
       "ownLoginIsSaved": "O login do Claude deste computador está conectado como {{value0}}, que também é uma conta salva. Uma versão anterior do Orca pode ter copiado esse login para lá. Se não for seu próprio login, selecione a linha acima e execute claude /login.",
-      "systemDefaultIsSavedDismiss": "Dispensar"
+      "systemDefaultIsSavedDismiss": "Dispensar",
+      "idleRenewal": {
+        "title": "Renovar logins parados do Claude",
+        "description": "O servidor dono das contas renova um login vencido que ninguém está usando, para o uso continuar atualizado. Cada renovação envia uma mensagem curta ao Haiku.",
+        "off": "Desligado",
+        "every": "A cada {{minutes}} min"
+      }
     },
     "codex": {
       "usageSignInLabel": "Desconectado",

@@ -48,6 +48,7 @@ const SETTINGS_NAV_TARGETS = [
   'orchestration',
   'artifacts',
   'session-history',
+  'job-queue',
   'share-skills',
   'shared-links',
   'automations',

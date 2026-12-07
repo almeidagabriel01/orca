@@ -1,6 +1,7 @@
 import {
   HEAVY_JOB_WAIT_CODES,
   type HeavyCommandJob,
+  type HeavyJobScheduling,
   type HeavyJobWait,
   type HeavyQueueCapacity
 } from './process-stats-types'
@@ -11,7 +12,7 @@ const MAX_SIZE = 1e9
 
 type JobPlanFields = Pick<
   HeavyCommandJob,
-  'estimate' | 'wait' | 'reason' | 'etaS' | 'idle' | 'dedupeOf'
+  'estimate' | 'wait' | 'reason' | 'etaS' | 'idle' | 'dedupeOf' | 'scheduler'
 >
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -61,6 +62,41 @@ function parseWait(value: unknown): HeavyJobWait | null {
   }
 }
 
+const CONFIDENCES = ['low', 'medium', 'high'] as const
+const SOURCES = ['history', 'kind-default', 'global-default'] as const
+const HOST_DECISION_SOURCES = ['learned', 'heuristic', 'exploration', 'manual'] as const
+
+function parseHostDecision(value: unknown): HeavyJobScheduling['hostDecision'] {
+  if (!isRecord(value)) {
+    return undefined
+  }
+  const source = HOST_DECISION_SOURCES.find((s) => s === value.source)
+  const macSuccesses = count(value.macSuccesses)
+  const macFailures = count(value.macFailures)
+  return source && macSuccesses !== null && macFailures !== null
+    ? { source, macSuccesses, macFailures }
+    : undefined
+}
+
+function parseScheduling(value: unknown): HeavyJobScheduling | null {
+  if (!isRecord(value)) {
+    return null
+  }
+  const host = value.host === 'vps' || value.host === 'mac' ? value.host : null
+  const confidence = CONFIDENCES.find((c) => c === value.confidence)
+  const source = SOURCES.find((s) => s === value.source)
+  const hostDecision = parseHostDecision(value.hostDecision)
+  return host && confidence && source && typeof value.reason === 'string'
+    ? {
+        host,
+        confidence,
+        source,
+        reason: value.reason.slice(0, MAX_REASON_CHARS),
+        ...(hostDecision ? { hostDecision } : {})
+      }
+    : null
+}
+
 /** A job row's admission fields; older scripts write none, and each is left absent then. */
 export function parseHeavyJobPlanFields(row: Record<string, unknown>): JobPlanFields {
   const running = row.status === 'running'
@@ -77,7 +113,9 @@ export function parseHeavyJobPlanFields(row: Record<string, unknown>): JobPlanFi
       : null
   const etaS = running || waiting ? count(row.etaS) : null
   const dedupeOf = waiting ? pidOf(row.dedupeOf) : null
+  const scheduler = parseScheduling(row.scheduler)
   return {
+    ...(scheduler ? { scheduler } : {}),
     ...(memMB !== null && cpu !== null && durationS !== null && samples !== null
       ? { estimate: { memMB, cpu, durationS, samples } }
       : {}),

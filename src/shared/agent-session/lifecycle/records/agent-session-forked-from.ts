@@ -16,3 +16,16 @@ export type AgentSessionForkedFrom = {
   /** The fork runs a fresh agent session that its first message hands the inherited history. */
   portable?: true
 }
+
+/** Moves a side chat's carried-through position forward, only within an epoch; a new epoch re-anchors. */
+export function withSideChatParentDelivered<R extends { forkedFrom?: AgentSessionForkedFrom }>(
+  record: R,
+  through: AgentJournalCursor
+): R {
+  const forkedFrom = record.forkedFrom
+  const held = forkedFrom?.parentDelivered
+  return forkedFrom?.sideChat &&
+    (!held || held.epoch !== through.epoch || held.sequence < through.sequence)
+    ? { ...record, forkedFrom: { ...forkedFrom, parentDelivered: through } }
+    : record
+}

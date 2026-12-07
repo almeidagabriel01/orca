@@ -1,6 +1,7 @@
 import {
   MergeAccountNamesParams,
   RenameAccountParams,
+  RenameDataAccountParams,
   SetAccountNameParams
 } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import type { AccountNames } from '../../../../../shared/agent-accounts/account-names'
@@ -24,6 +25,14 @@ function namesStore({ runtime }: RpcContext): AccountNamesStore {
 
 // Separate methods so hosts older than account names answer method_not_found, not a wrong write.
 export const ACCOUNT_RENAME_METHODS = [
+  defineMethod({
+    name: 'accounts.renameData',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    params: RenameDataAccountParams,
+    handler: async (params, { runtime }) =>
+      runtime.renameDataAccount(params.provider, params.accountId, params.label)
+  }),
   defineMethod({
     name: 'accounts.renameClaude',
     permission: 'accounts-admin',

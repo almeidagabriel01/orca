@@ -13,11 +13,8 @@ import { UsageRosterPanel } from './usage/UsageRosterPanel'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
-import { ClaudeSwitcherMenu } from './accounts/ClaudeSwitcherMenu'
-import { CodexSwitcherMenu } from './accounts/CodexSwitcherMenu'
-import { AntigravitySwitcherMenu } from './accounts/AntigravitySwitcherMenu'
-import { ProviderDetailsMenu } from './usage/ProviderDetailsMenu'
-import { AntigravitySignInCard } from './accounts/AntigravitySignInCard'
+import { isUsageDialogTarget } from './usage/ProviderDetailsMenu'
+import { renderUsageRowMenu } from './usage/render-usage-row-menu'
 import {
   ClippedRowProviderSegment,
   ProviderSegment,
@@ -35,7 +32,6 @@ import {
 import { useUsageRowWidths } from './composition/use-usage-row-widths'
 import { UsageUnitLabel, usageChipShowsPercentage } from './usage/usage-unit-label'
 import type { useStatusBarController } from './composition/use-status-bar-controller'
-import { isOwnerNotSetUpPlaceholder } from './usage/owner-usage-rate-limits'
 import { getUsageOwnerHostScope } from './usage/use-owner-usage-rate-limits'
 import { useAllHostUsageSessions } from './usage/use-all-host-usage-sessions'
 import { sessionsInScope } from './usage/usage-account-sessions'
@@ -61,10 +57,12 @@ export function StatusBarUsageArea({
     handleManageAccounts,
     handleOpenProviderAccounts,
     handleRefresh,
+    handleRefreshProvider,
     handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
     isEmptyUsageState,
+    isProviderRefreshing,
     isRefreshing,
     nineRouter,
     ownerUsage,
@@ -135,70 +133,6 @@ export function StatusBarUsageArea({
       selected: chip.selected,
       accountIdentity: chip.accountIdentity
     })
-
-  const renderUsageRowMenu = (
-    p: UsageRowChip['p'],
-    rowNode: React.ReactNode,
-    entry: UsageRowChip
-  ): React.ReactNode => {
-    // Why: a placeholder has nothing to drill into; its row opens the host's accounts.
-    if (isOwnerNotSetUpPlaceholder(p)) {
-      return null
-    }
-    // Why: another account's row opens its own reading; switching stays on the selected row.
-    if (entry.accountLabel !== undefined && !entry.selected) {
-      return (
-        <ProviderDetailsMenu
-          provider={p}
-          asSubmenu
-          triggerContent={rowNode}
-          variant="account"
-          accountLabel={entry.accountLabel}
-          ariaLabel={t(
-            'auto.components.status.bar.UsageRosterPanel.openDetails',
-            'Open usage details'
-          )}
-        />
-      )
-    }
-    // Claude/Codex detail panels also expose account switching and runtime controls.
-    if (p.provider === 'claude') {
-      return (
-        <ClaudeSwitcherMenu claude={p} ownerUsage={ownerUsage} asSubmenu triggerContent={rowNode} />
-      )
-    }
-    if (p.provider === 'codex') {
-      return (
-        <CodexSwitcherMenu codex={p} ownerUsage={ownerUsage} asSubmenu triggerContent={rowNode} />
-      )
-    }
-    const antigravitySignIn =
-      p.provider === 'antigravity' && sessionOwner ? (
-        <AntigravitySignInCard owner={sessionOwner} hostLabel={remoteOwner?.label} />
-      ) : undefined
-    if (p.provider === 'antigravity') {
-      return (
-        <AntigravitySwitcherMenu
-          antigravity={p}
-          ownerUsage={ownerUsage}
-          asSubmenu
-          triggerContent={rowNode}
-          topContent={antigravitySignIn}
-        />
-      )
-    }
-    return (
-      <ProviderDetailsMenu
-        provider={p}
-        asSubmenu
-        triggerContent={rowNode}
-        ariaLabel={t(
-          'auto.components.status.bar.UsageRosterPanel.openDetails',
-          'Open usage details'
-        )}
-      />
-    )
-  }
 
   // Why: usage gives way first, but keeps enough width to stay clickable; its popover holds
   // every provider. Its form is chosen from widths measured off-layout (see useUsageRowWidths).
@@ -286,7 +220,18 @@ export function StatusBarUsageArea({
                 collisionPadding={USAGE_POPOVER_COLLISION_PADDING}
                 variant="picker"
                 className="w-[440px] max-w-[calc(100vw-1rem)]"
-                onPointerDownOutside={usageMenuFocusHandoff.onPointerDownOutside}
+                onInteractOutside={(event) => {
+                  if (isUsageDialogTarget(event.target)) {
+                    event.preventDefault()
+                  }
+                }}
+                onPointerDownOutside={(event) => {
+                  if (isUsageDialogTarget(event.target)) {
+                    event.preventDefault()
+                    return
+                  }
+                  usageMenuFocusHandoff.onPointerDownOutside()
+                }}
                 onCloseAutoFocus={usageMenuFocusHandoff.onCloseAutoFocus}
               >
                 <UsageRosterPanel
@@ -315,14 +260,22 @@ export function StatusBarUsageArea({
                   onUsageOrderChange={setStatusBarUsageOrder}
                   isRefreshing={isRefreshing || anyFetching}
                   onRefresh={handleRefresh}
+                  isProviderRefreshing={isProviderRefreshing}
+                  onRefreshProvider={(provider) => void handleRefreshProvider(provider)}
                   onOpenProvider={handleOpenProviderAccounts}
                   onSignIn={handleOpenProviderAccounts}
                   canSignIn={canSignInFromUsageRow}
                   onManageAccounts={handleManageAccounts}
                   onUsageDetails={handleUsageDetails}
                   sessionsForRow={chipSessions}
-                  renderRow={(p, rowNode, entry) => {
-                    const menu = renderUsageRowMenu(p, rowNode, entry)
+                  renderRow={(p, rowNode, entry, renderRowWithAction) => {
+                    const menu = renderUsageRowMenu(
+                      { ownerUsage, sessionOwner, hostLabel: remoteOwner?.label, t },
+                      p,
+                      rowNode,
+                      entry,
+                      renderRowWithAction
+                    )
                     return menu === null ? null : (
                       <UsageRowSessionsScope sessions={chipSessions(entry)} owner={sessionOwner}>
                         {menu}

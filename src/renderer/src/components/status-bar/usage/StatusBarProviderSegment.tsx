@@ -297,39 +297,48 @@ function ProviderSegmentBody({
   )
 
   const compactBar = barMode === 'compact'
+  const chipClass = compactBar
+    ? 'inline-flex items-center gap-[5px]'
+    : 'inline-flex items-center gap-1.5'
   const hasData = p ? hasUsageData(p) : false
 
   // Why static: unfocused windows never poll, so a pending chip's pulse would redraw the compositor indefinitely.
   if (!p || p.status === 'idle' || (p.status === 'fetching' && !hasData)) {
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
+      <span className={`${chipClass} text-muted-foreground`}>
         {icon}
-        <span>···</span>
+        <span>{provider === 'antigravity' ? '--' : '···'}</span>
       </span>
     )
   }
 
+  const description = getUsageChipDescription(p, t)
+  const chipTitle =
+    description && !measuring ? [description, hostLabel].filter(Boolean).join('\n') : undefined
+
   if (p.status === 'unavailable') {
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground/50">{icon} --</span>
+      <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
+        {icon}
+        <span>--</span>
+      </span>
     )
   }
 
-  const description = getUsageChipDescription(p, t)
   if (description) {
     // Why "--", not the alert: not set up, unavailable and similar states are not failures to fix.
     if (isUsageStatusNotice(p)) {
       return (
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
+        <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
           {icon}
-          --
+          <span>--</span>
         </span>
       )
     }
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
-        <UsageErrorAlert label={description} />
+      <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
         {icon}
+        <UsageErrorAlert label={description} />
       </span>
     )
   }
@@ -337,7 +346,7 @@ function ProviderSegmentBody({
   // Why text: only a calm CLI wait reaches here, and it is not a problem to flag.
   if (p.status === 'error' && !hasData) {
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
+      <span className={`${chipClass} text-muted-foreground`}>
         {icon}
         {!compact && <span className="text-[11px] font-medium">{statusLabel}</span>}
       </span>
@@ -372,9 +381,7 @@ function ProviderSegmentBody({
 
   return (
     <span
-      className={
-        compactBar ? 'inline-flex items-center gap-[5px]' : 'inline-flex items-center gap-1.5'
-      }
+      className={chipClass}
       // Why: an account chip's wrapper already carries the note in its own tooltip.
       title={
         [compactTitle, isAccountChip ? undefined : note].filter(Boolean).join('\n') || undefined

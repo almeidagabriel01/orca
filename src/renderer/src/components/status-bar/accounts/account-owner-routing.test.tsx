@@ -10,8 +10,12 @@ import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/obser
 import { ClaudeSwitcherForOwner } from './ClaudeSwitcherForOwner'
 import { CodexSwitcherMenu } from './CodexSwitcherMenu'
 import { useCodexSwitcherController } from './use-codex-switcher-controller'
+import * as resetCreditClient from '@/runtime/provider-accounts/usage/runtime-codex-reset-credit-client'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
-import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
+import {
+  useAccountOwnerUsage,
+  type OwnerUsageRateLimits
+} from '../usage/use-owner-usage-rate-limits'
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: mocks.rpc }))
@@ -193,6 +197,7 @@ it.each([
       rateLimits: createEmptyRateLimitState({ codexTarget: target }),
       consumeCodexRateLimitResetCredit: async () => {
         credits -= 1
+        return 'reset'
       }
     })
     const offer = {
@@ -218,6 +223,7 @@ it('rejects a stale desktop reset confirmation after the global target changes t
   useAppStore.setState({
     consumeCodexRateLimitResetCredit: async () => {
       credits -= 1
+      return 'reset'
     }
   })
   const offer = {
@@ -243,4 +249,123 @@ it('rejects a stale desktop reset confirmation after the global target changes t
     await oldConfirm()
   })
   expect(credits).toBe(1)
+})
+
+it('does not start desktop-wide inactive sweeps when refreshing a single WSL provider', async () => {
+  const fetchInactiveClaude = vi.fn().mockResolvedValue(undefined)
+  const fetchInactiveCodex = vi.fn().mockResolvedValue(undefined)
+  const readUsageForRuntimeTarget = vi.fn().mockResolvedValue({ claude: null, codex: null })
+  const readAntigravityUsageForTarget = vi.fn().mockResolvedValue(null)
+  const prevApi = window.api
+  Object.defineProperty(window, 'api', {
+    configurable: true,
+    value: {
+      ...prevApi,
+      rateLimits: {
+        ...prevApi?.rateLimits,
+        fetchInactiveClaudeAccounts: fetchInactiveClaude,
+        fetchInactiveCodexAccounts: fetchInactiveCodex,
+        readUsageForRuntimeTarget,
+        readAntigravityUsageForTarget
+      }
+    }
+  })
+
+  try {
+    const wslOwner: AccountOwner = { target: { kind: 'local' }, wslHostDistro: 'Ubuntu' }
+    const { result } = renderHook(() =>
+      useAccountOwnerUsage(wslOwner, createEmptyRateLimitState(), 'Ubuntu')
+    )
+    await act(async () => {
+      await result.current.refreshRemote?.(['codex'], 'codex')
+    })
+
+    expect(fetchInactiveClaude).not.toHaveBeenCalled()
+    expect(fetchInactiveCodex).not.toHaveBeenCalled()
+    expect(readUsageForRuntimeTarget).toHaveBeenCalled()
+  } finally {
+    Object.defineProperty(window, 'api', { configurable: true, value: prevApi })
+  }
+})
+
+it('sends refreshProvider for remote codex refresh and falls back only on invalid_argument from older hosts', async () => {
+  const snap = snapshot()
+  // Other hooks (agent detection) share the rpc mock; only accounts.list matters here.
+  const listCalls = () => mocks.rpc.mock.calls.filter((call) => call[1] === 'accounts.list')
+  mocks.rpc
+    .mockReset()
+    .mockImplementation(async (_target, method) => (method === 'accounts.list' ? snap : undefined))
+  const { result } = renderHook(() =>
+    useAccountOwnerUsage(owner, createEmptyRateLimitState(), 'Visible host')
+  )
+  await act(async () => {
+    await result.current.refreshRemote?.(['codex'], 'codex')
+  })
+  expect(listCalls()).toEqual([
+    [
+      { kind: 'environment', environmentId: 'visible' },
+      'accounts.list',
+      { refreshUsage: true, refreshProvider: 'codex', displayedAccounts: ['codex'] },
+      expect.any(Object)
+    ]
+  ])
+
+  let rejected = false
+  mocks.rpc.mockReset().mockImplementation(async (_target, method) => {
+    if (method !== 'accounts.list') {
+      return undefined
+    }
+    if (!rejected) {
+      rejected = true
+      throw Object.assign(new Error('invalid_argument'), { code: 'invalid_argument' })
+    }
+    return snap
+  })
+  await act(async () => {
+    await result.current.refreshRemote?.(['codex'], 'codex')
+  })
+  expect(listCalls()).toHaveLength(2)
+  expect(listCalls()[1]).toEqual([
+    { kind: 'environment', environmentId: 'visible' },
+    'accounts.list',
+    { refreshUsage: true, displayedAccounts: ['codex'] },
+    expect.any(Object)
+  ])
+})
+
+it('skips remote host reset capability probes on popover open when there is no actionable offer', async () => {
+  const supportSpy = vi
+    .spyOn(resetCreditClient, 'hostSupportsCodexResetCredit')
+    .mockResolvedValue(true)
+  try {
+    const probeOwner: AccountOwner = {
+      target: { kind: 'environment', environmentId: 'env-reset-offer-check' },
+      wslHostDistro: null
+    }
+    const noOffer = {
+      ...usage('codex', 40),
+      rateLimitResetCredits: { availableCount: 0, nextExpiresAt: null }
+    }
+    const { rerender } = renderHook(
+      ({ codex }: { codex: ProviderRateLimits }) =>
+        useCodexSwitcherController(codex, ownerUsageFor(probeOwner), probeOwner, true),
+      { initialProps: { codex: noOffer } }
+    )
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(supportSpy).not.toHaveBeenCalled()
+
+    const actionableOffer = {
+      ...usage('codex', 100),
+      rateLimitResetCredits: { availableCount: 2, nextExpiresAt: null }
+    }
+    rerender({ codex: actionableOffer })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(supportSpy).toHaveBeenCalledWith('env-reset-offer-check')
+  } finally {
+    supportSpy.mockRestore()
+  }
 })

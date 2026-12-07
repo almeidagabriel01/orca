@@ -34,6 +34,7 @@ import {
 } from './agent-session-instructions-receipt'
 import { pinAgentSessionRecordLaunchDirectory } from './agent-session-record-launch-directory'
 import { withAgentSessionHandoffGiven } from './agent-session-agent-switch-record'
+import { withSideChatParentDelivered } from '../../../../shared/agent-session/lifecycle/records/agent-session-forked-from'
 import {
   pickAgentSessionOption,
   recordAgentSessionRanOptions,
@@ -44,6 +45,7 @@ import {
 import {
   setAgentSessionRecordConversationName,
   setAgentSessionRecordUserName,
+  type AgentSessionUserNameExpectation,
   type AgentSessionUserNameWrite
 } from './agent-session-record-conversation-name'
 import {
@@ -59,7 +61,13 @@ type WithoutRecord<F extends (...args: never[]) => unknown> = Omit<Parameters<F>
 
 export type AgentSessionRecordCommand =
   | { kind: 'name'; name: string | null; now: number }
-  | { kind: 'user-name'; name: string; write: AgentSessionUserNameWrite; now: number }
+  | {
+      kind: 'user-name'
+      name: string
+      write: AgentSessionUserNameWrite
+      now: number
+      expectation?: AgentSessionUserNameExpectation
+    }
   | {
       kind: 'name-if-current'
       name: string | null
@@ -134,7 +142,13 @@ export function applyAgentSessionRecordCommand(
       next = setAgentSessionRecordConversationName(record, command.name, command.now)
       break
     case 'user-name': {
-      const result = setAgentSessionRecordUserName(record, command.name, command.write, command.now)
+      const result = setAgentSessionRecordUserName(
+        record,
+        command.name,
+        command.write,
+        command.now,
+        command.expectation
+      )
       return { record: result.record, result }
     }
     case 'name-if-current':
@@ -207,17 +221,9 @@ export function applyAgentSessionRecordCommand(
     case 'handoff-given':
       next = withAgentSessionHandoffGiven(record, command.switchId)
       break
-    case 'side-chat-delivered': {
-      const forkedFrom = record.forkedFrom
-      const held = forkedFrom?.parentDelivered
-      // Only forward within an epoch; a new epoch re-anchors.
-      next =
-        forkedFrom?.sideChat &&
-        (!held || held.epoch !== command.through.epoch || held.sequence < command.through.sequence)
-          ? { ...record, forkedFrom: { ...forkedFrom, parentDelivered: command.through } }
-          : record
+    case 'side-chat-delivered':
+      next = withSideChatParentDelivered(record, command.through)
       break
-    }
     case 'skip-async-questions':
       next = { ...record, asyncQuestionsSkippedThrough: command.itemId }
       break

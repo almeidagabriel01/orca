@@ -14,7 +14,7 @@ import {
 } from '../composition/usage-account-memory'
 import { ProviderDetailsMenu } from './ProviderDetailsMenu'
 import { formatTimeAgo } from './provider-usage-panel'
-import { UsageRow } from './UsageRosterPanel'
+import { UsageRow } from './UsageRosterRow'
 import { UsageActivityRing, UsageRowSessionsScope } from './usage-agent-sessions-view'
 import {
   collectChatSessions,

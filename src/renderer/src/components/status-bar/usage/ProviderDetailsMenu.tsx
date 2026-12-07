@@ -1,5 +1,5 @@
 import { USAGE_POPOVER_COLLISION_PADDING } from './usage-popover-collision-padding'
-import React, { useRef } from 'react'
+import React, { createContext, useContext, useRef } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,11 +13,28 @@ import { useAppStore } from '../../../store'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { ProviderPanel } from './provider-usage-panel'
+import { UsageRefreshButton } from './UsageRefreshButton'
+import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { ProviderIdentityCard } from '../accounts/ProviderIdentityCard'
 import { UsageDisplayToggle } from './usage-meter'
 import { ProviderLetterBadge, ProviderSegment } from './StatusBarProviderSegment'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '../composition/status-bar-context-menu-policy'
 import { UsageSessionList } from './usage-agent-sessions-view'
+import { canRefreshProviderUsage } from './usage-row-actions'
+
+export function isUsageDialogTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('[data-slot="dialog-content"], [data-slot="dialog-overlay"]') !== null
+  )
+}
+
+export type UsageProviderRefresh = {
+  onRefreshProvider: (provider: ProviderRateLimits['provider']) => void
+  isProviderRefreshing: (provider: ProviderRateLimits['provider']) => boolean
+}
+
+export const UsageProviderRefreshContext = createContext<UsageProviderRefresh | null>(null)
 
 export function ProviderDetailsMenu({
   provider,
@@ -34,6 +51,7 @@ export function ProviderDetailsMenu({
   panelFooter,
   usageSignInHint,
   accountStatus,
+  dialog,
   variant = 'default'
 }: {
   provider: ProviderRateLimits | null
@@ -51,6 +69,8 @@ export function ProviderDetailsMenu({
   accountStatus?: React.ReactNode
   panelFooter?: React.ReactNode
   usageSignInHint?: string
+  /** Rendered outside the submenu content so a confirmation opened from the row stays mounted. */
+  dialog?: React.ReactNode
   variant?: 'default' | 'account'
 }): React.JSX.Element {
   const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
@@ -58,6 +78,7 @@ export function ProviderDetailsMenu({
     useAppStore((s) => s.usagePercentageDisplay)
   )
   const menuFocusHandoff = useStatusBarMenuFocusHandoff()
+  const refreshContext = useContext(UsageProviderRefreshContext)
 
   const handleOpenChange = (nextOpen: boolean): void => {
     if (nextOpen) {
@@ -66,6 +87,17 @@ export function ProviderDetailsMenu({
     }
     onOpenChange?.(nextOpen)
   }
+
+  const providerRefresh =
+    provider &&
+    refreshContext &&
+    canRefreshProviderUsage(provider.provider) &&
+    !provider.usageMetadata?.unverifiableOwner &&
+    !provider.usageMetadata?.ownerNotSetUp
+      ? () => refreshContext.onRefreshProvider(provider.provider)
+      : undefined
+  const isRefreshing =
+    provider && refreshContext ? refreshContext.isProviderRefreshing(provider.provider) : false
 
   const panelBody = (
     <>
@@ -80,6 +112,8 @@ export function ProviderDetailsMenu({
               usageSignInHint={usageSignInHint}
               statusContent={accountStatus}
               usagePercentageDisplay={usagePercentageDisplay}
+              onRefresh={providerRefresh}
+              isRefreshing={isRefreshing}
               inMenu
             />
           ) : (
@@ -87,6 +121,15 @@ export function ProviderDetailsMenu({
               p={provider}
               usagePercentageDisplay={usagePercentageDisplay}
               headerAction={<UsageDisplayToggle asMenuItem />}
+              refreshButton={
+                providerRefresh ? (
+                  <UsageRefreshButton
+                    providerName={getProviderDisplayName(provider.provider)}
+                    isRefreshing={isRefreshing}
+                    onRefresh={providerRefresh}
+                  />
+                ) : undefined
+              }
             />
           )}
         </div>
@@ -113,9 +156,15 @@ export function ProviderDetailsMenu({
           collisionPadding={USAGE_POPOVER_COLLISION_PADDING}
           scrollable
           className="w-[440px] max-w-[calc(100vw-1rem)]"
+          onInteractOutside={(event) => {
+            if (isUsageDialogTarget(event.target)) {
+              event.preventDefault()
+            }
+          }}
         >
           {panelBody}
         </DropdownMenuSubContent>
+        {dialog}
       </DropdownMenuSub>
     )
   }
@@ -144,11 +193,23 @@ export function ProviderDetailsMenu({
         sideOffset={8}
         collisionPadding={USAGE_POPOVER_COLLISION_PADDING}
         className="w-[440px] max-w-[calc(100vw-1rem)]"
-        onPointerDownOutside={menuFocusHandoff.onPointerDownOutside}
+        onInteractOutside={(event) => {
+          if (isUsageDialogTarget(event.target)) {
+            event.preventDefault()
+          }
+        }}
+        onPointerDownOutside={(event) => {
+          if (isUsageDialogTarget(event.target)) {
+            event.preventDefault()
+            return
+          }
+          menuFocusHandoff.onPointerDownOutside()
+        }}
         onCloseAutoFocus={menuFocusHandoff.onCloseAutoFocus}
       >
         {panelBody}
       </DropdownMenuContent>
+      {dialog}
     </DropdownMenu>
   )
 }

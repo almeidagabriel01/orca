@@ -1,6 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
+import { isNineRouterAgent } from '../../../../../shared/nine-router/nine-router-contract'
 import type {
   ChatUnavailableReason,
   NewTabAgentMenuRow
@@ -84,4 +85,14 @@ export function rowLabel(row: NewTabAgentMenuRow, t: Translate = translate): str
 
 export function rowId(row: NewTabAgentMenuRow): string {
   return `${row.kind === 'chat-unavailable' ? 'chat' : row.kind}:${row.agent}`
+}
+
+/** Surfaces the agent lacks, shown as disabled buttons; 9router has no chat to offer, so none. */
+export function missingAgentSurfaces(
+  agent: string,
+  order: readonly string[]
+): readonly ('chat' | 'terminal')[] {
+  return isNineRouterAgent(agent)
+    ? []
+    : (['chat', 'terminal'] as const).filter((surface) => !order.includes(surface))
 }

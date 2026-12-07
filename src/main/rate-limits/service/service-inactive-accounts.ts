@@ -23,7 +23,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
   }
 
   async fetchInactiveClaudeAccountsOnOpen(
-    options: { notWithinMs?: number; nativeChatPreview?: boolean } = {}
+    options: { notWithinMs?: number; nativeChatPreview?: boolean; force?: boolean } = {}
   ): Promise<void> {
     const isEnabled = (): boolean =>
       this.isClaudeOAuthUsageEnabled() &&
@@ -33,7 +33,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     if (!isEnabled() || this.inactiveClaudeFetchInFlight) {
       return
     }
-    const notWithinMs = options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS
+    const notWithinMs = options.force ? 0 : (options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS)
     if (Date.now() - this.lastInactiveClaudeFetchAt < notWithinMs) {
       return
     }
@@ -111,11 +111,13 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     }
   }
 
-  async fetchInactiveCodexAccountsOnOpen(options: { notWithinMs?: number } = {}): Promise<void> {
+  async fetchInactiveCodexAccountsOnOpen(
+    options: { notWithinMs?: number; force?: boolean } = {}
+  ): Promise<void> {
     if (!this.isProviderUsageEnabled('codex')) {
       return
     }
-    const notWithinMs = options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS
+    const notWithinMs = options.force ? 0 : (options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS)
     if (Date.now() - this.lastInactiveCodexFetchAt < notWithinMs) {
       return
     }
@@ -123,7 +125,9 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     if (this.inactiveCodexFetchInFlight) {
       return
     }
-    const accounts = this.inactiveCodexAccountsResolver?.() ?? []
+    const accounts = (this.inactiveCodexAccountsResolver?.() ?? []).filter(
+      (account) => !this.isRetryAfterActive(this.inactiveCodexCache.get(account.id) ?? null)
+    )
     if (accounts.length === 0) {
       return
     }

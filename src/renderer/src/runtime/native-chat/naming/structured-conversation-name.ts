@@ -49,6 +49,8 @@ export type StructuredChatNaming = Readonly<{
   forkSourceId: string | null
   /** Where the chat was handed off to; null while it is the live one or its host predates the mark. */
   continuedTo: AgentSessionContinuedTo | null
+  /** True when the host's saved name came from an explicit user rename. */
+  userNamed: boolean
 }>
 
 /** Whether this chat is a side chat, read from the naming feed of the target that serves it. */
@@ -87,7 +89,8 @@ export function useStructuredChatNaming(
       forkSourceId: isNativeChatSideChat(note)
         ? null
         : structuredChatForkSourceId(note ?? undefined),
-      continuedTo: note?.continuedTo ?? null
+      continuedTo: note?.continuedTo ?? null,
+      userNamed: note?.conversationNameSource === 'user'
     }
   }, [note, sourceSavedName])
 }

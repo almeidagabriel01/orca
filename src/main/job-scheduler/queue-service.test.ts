@@ -97,6 +97,7 @@ function setup(
     ...DEFAULT_SCHEDULER_SETTINGS,
     offloadEnabled: opts.offload ?? false,
     slotsPerHost: { vps: 1, mac: 1 },
+    offloadRules: { allow: ['^pnpm\\b'], deny: [] },
     ...opts.settings
   }
   const vps = fake('vps', true, opts.vpsResults ?? [])

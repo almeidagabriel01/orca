@@ -1,6 +1,7 @@
-. $T/lib.sh
+. $T/lib.sh; cd $W; rm -f count*; on
 for n in 1 2 3 4; do v --no-dedupe sh -c "echo x>>count$n; sleep 15" n$n 2>>e3 & nap 1; done; nap 12
 ok "teto 9: os 4 rodam juntos como hoje" '[ $(ls count* | wc -l) = 4 ]'; v ls | head -6; wait
+rm -f count*; on; echo 1 > $C/max-jobs
 # faixa rápida não gasta vaga pesada
 v --lane fast --no-dedupe sh -c 'sleep 15' f & f=$!; nap 3; v --no-dedupe sh -c 'echo x>count_h' h & nap 12; ok "teto 1 + rápida rodando: pesado começa" '[ -e count_h ]'; wait
 # teto sobe para quem já espera

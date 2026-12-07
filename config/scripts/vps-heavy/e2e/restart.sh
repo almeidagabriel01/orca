@@ -1,4 +1,4 @@
-. $T/lib.sh
+. $T/lib.sh; cd $W
 for SIG in TERM KILL; do
   rm -f count*; on; echo 2 > $C/max-jobs
   until_ 'o queue ls >/dev/null 2>&1' || bash $T/serve.sh

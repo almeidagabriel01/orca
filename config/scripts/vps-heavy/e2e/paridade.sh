@@ -1,4 +1,4 @@
-. $T/lib.sh
+. $T/lib.sh; cd $W; rm -f count*; on
 # 1 feliz: saída, stderr, código, cwd, env, stdin, aspas
 out=$(echo in | "${E[@]}" FOO=bar $V sh -c 'read x; echo "$x $FOO $PWD a  b"; echo e >&2; exit 7' 2>err); rc=$?
 ok "saida/env/cwd/stdin/rc" '[ "$out" = "in bar $W a  b" ] && [ $rc = 7 ] && [ "$(cat err)" = e ]'

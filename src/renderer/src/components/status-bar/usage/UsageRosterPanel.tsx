@@ -12,6 +12,7 @@ import {
   hasUsageData
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { formatPlanLabel } from './usage-roster-formatting'
+import { StaleUsageNote } from './StaleUsageNote'
 import { getUsageRosterRowState, type UsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
@@ -50,12 +51,15 @@ export function UsageRow({
   accountLabel,
   selected = false,
   sessions = NO_SESSIONS,
-  reorderGrip
+  reorderGrip,
+  onRetry
 }: {
   p: ProviderRateLimits
   display: UsagePercentageDisplay
   noteId?: string
   state: UsageRosterRowState
+  /** Re-reads usage; offered when the shown values come from a failed read. */
+  onRetry?: () => void
   showSignInAction: boolean
   now: number
   mode?: StatusBarUsageMode
@@ -127,6 +131,7 @@ export function UsageRow({
           <UsageRosterRowSummary p={p} display={display} now={now} />
         )}
       </div>
+      {hasUsage && p.status === 'error' ? <StaleUsageNote p={p} onRetry={onRetry} /> : null}
       {state.detail ? (
         <span className="pl-[30px] text-[11px] break-words text-muted-foreground">
           {state.detail}
@@ -265,6 +270,7 @@ export function UsageRosterPanel({
         accountLabel={entry.accountLabel}
         selected={entry.selected}
         sessions={sessionsForRow?.(entry)}
+        onRetry={actionsAvailable ? onRefresh : undefined}
         reorderGrip={reorderGrip}
       />
     )

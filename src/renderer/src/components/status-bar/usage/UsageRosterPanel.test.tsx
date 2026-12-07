@@ -112,3 +112,42 @@ it('respects custom order, supports keyboard reordering, and resets to default o
   fireEvent.click(resetButton)
   expect(onOrderChange).toHaveBeenCalledWith([])
 })
+
+it('flags an old reading from a failed read with its age, reason and a retry', () => {
+  const onRefresh = vi.fn()
+  render(
+    <TooltipProvider>
+      <DropdownMenu open>
+        <DropdownMenuTrigger>Usage</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <UsageRosterPanel
+            providers={[
+              {
+                provider: 'claude',
+                status: 'error',
+                session: null,
+                weekly: { usedPercent: 100, windowMinutes: 10080, resetsAt: Date.now() + 1e8 },
+                error: 'Claude usage updates the next time Claude runs.',
+                updatedAt: Date.now() - 22 * 3_600_000,
+                usageMetadata: { failureKind: 'stale-token' }
+              }
+            ]}
+            display="used"
+            statusBarUsageMode="verbose"
+            isRefreshing={false}
+            onStatusBarUsageModeChange={() => {}}
+            onRefresh={onRefresh}
+            onOpenProvider={() => {}}
+            onSignIn={() => {}}
+            canSignIn={() => false}
+            onManageAccounts={() => {}}
+            onUsageDetails={() => {}}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </TooltipProvider>
+  )
+  expect(screen.getByText(/Last updated 22h ago · Updates when Claude runs/)).toBeTruthy()
+  fireEvent.click(screen.getByText('Try again'))
+  expect(onRefresh).toHaveBeenCalledTimes(1)
+})

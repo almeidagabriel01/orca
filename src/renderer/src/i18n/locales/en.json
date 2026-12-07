@@ -26002,7 +26002,9 @@
           "chipTitle": "{{provider}} · {{account}}",
           "chipTitleSelected": "{{provider}} · {{account}} (selected)",
           "thisDevice": "this device",
-          "readOn": "Updated {{time}} on {{host}}"
+          "readOn": "Updated {{time}} on {{host}}",
+          "staleReading": "Last updated {{time}} · {{reason}}",
+          "tryAgain": "Try again"
         },
         "windows": {
           "aria": "Windows in the status bar",

@@ -19,6 +19,7 @@ import { EMULATOR_METHODS } from './emulator/emulator'
 import { GITLAB_METHODS } from './source-control/gitlab/gitlab'
 import { BITBUCKET_METHODS } from './source-control/bitbucket/bitbucket'
 import { HOSTED_REVIEW_METHODS } from './source-control/reviews/hosted-review'
+import { JOB_SCHEDULER_METHODS } from './job-scheduler/job-scheduler'
 import { LINEAR_METHODS } from './integrations/linear/linear'
 import { LINEAR_AGENT_ACCESS_METHODS } from './integrations/linear/linear-agent-access'
 import { JIRA_METHODS } from './integrations/jira/jira'
@@ -29,6 +30,7 @@ import { ARTIFACT_METHODS } from './artifacts/artifacts'
 import { SKILL_METHODS } from './skills/skills'
 import { LINK_PREVIEW_METHODS } from './link-preview/link-preview'
 import { DIAGNOSTICS_METHODS } from './host-management/diagnostics'
+import { QUEUE_METHODS } from './job-scheduler/queue'
 import { MANAGED_SERVER_METHODS } from './host-management/managed-server'
 import { AI_VAULT_METHODS } from './history/ai-vault'
 import { MANAGED_RUNTIME_INSTALL_METHODS } from './host-management/managed-runtime-install'
@@ -147,8 +149,10 @@ const SERVICE_RPC_METHODS = [
   ...COMPUTER_METHODS,
   ...AUTOMATIC_WORK_METHODS,
   ...SKILL_METHODS,
+  ...JOB_SCHEDULER_METHODS,
   ...LINK_PREVIEW_METHODS,
   ...DIAGNOSTICS_METHODS,
+  ...QUEUE_METHODS,
   ...MANAGED_SERVER_METHODS,
   ...SSH_METHODS,
   ...PLUGIN_METHODS,

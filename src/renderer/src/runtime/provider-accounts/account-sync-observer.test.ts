@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EMPTY_ACCOUNT_SYNC_MANIFEST } from '../../../../shared/agent-accounts/account-sync-manifest'
+import {
+  hasClaudeRefreshToken,
+  type AccountSecretsPayload
+} from '../../../../shared/agent-accounts/account-sync-secrets'
 import { syncAccountsWithHost, type Call } from './account-sync-observer'
 
 vi.mock('@/store/index', () => ({ useAppStore: vi.fn() }))
@@ -15,26 +19,48 @@ vi.mock('./observations/owner-accounts-stream', () => ({
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double for the generic RPC channel.
 const asCall = (fn: unknown): Call => fn as Call
 
-const secrets = (updatedAt: number) => ({
-  version: 1 as const,
+const claudePayload = (updatedAt: number, refreshToken = 'rt'): AccountSecretsPayload => ({
+  version: 1,
   secrets: [
     {
-      provider: 'claude' as const,
+      provider: 'claude',
       accountId: 'c1',
-      contents: '{"t":"x"}',
+      contents: JSON.stringify({
+        claudeAiOauth: { accessToken: `at-${updatedAt}`, refreshToken, expiresAt: updatedAt }
+      }),
       updatedAt
     }
   ]
 })
 
 function fakeChannel(localAt: number, remoteAt: number) {
-  const calls: { kind: string; method: string; params: { secrets?: unknown } }[] = []
-  const call = async (target: { kind: string }, method: string, params: { secrets?: unknown }) => {
+  const calls: {
+    kind: string
+    method: string
+    params: { secrets?: AccountSecretsPayload; refreshExpiring?: boolean }
+  }[] = []
+  const call = async (
+    target: { kind: string },
+    method: string,
+    params: { secrets?: AccountSecretsPayload; refreshExpiring?: boolean }
+  ) => {
     calls.push({ kind: target.kind, method, params })
     if (method === 'accounts.syncPull') {
       return {
         manifest: EMPTY_ACCOUNT_SYNC_MANIFEST,
-        secrets: secrets(target.kind === 'local' ? localAt : remoteAt)
+        secrets: claudePayload(target.kind === 'local' ? localAt : remoteAt)
+      }
+    }
+    if (method === 'accounts.syncApply' && target.kind === 'environment') {
+      return {
+        manifest: EMPTY_ACCOUNT_SYNC_MANIFEST,
+        secretOutcomes: [
+          {
+            provider: 'claude' as const,
+            accountId: 'c1',
+            status: localAt > remoteAt ? ('written' as const) : ('older' as const)
+          }
+        ]
       }
     }
     return { manifest: EMPTY_ACCOUNT_SYNC_MANIFEST }
@@ -43,13 +69,26 @@ function fakeChannel(localAt: number, remoteAt: number) {
 }
 
 describe('syncAccountsWithHost', () => {
-  it('sends each side the other side secrets and skips an unchanged repeat', async () => {
+  it('pulls owner with refreshExpiring, sends full token to owner, and strips refreshToken for follower', async () => {
     const ch = fakeChannel(10, 5)
     expect(await syncAccountsWithHost('env-a', ch.call)).toBe('synced')
+    const remotePull = ch.calls.find(
+      (c) => c.method === 'accounts.syncPull' && c.kind === 'environment'
+    )
+    expect(remotePull?.params.refreshExpiring).toBe(true)
+
     const applies = ch.calls.filter((c) => c.method === 'accounts.syncApply')
-    expect(applies.map((a) => a.kind).sort()).toEqual(['environment', 'local'])
-    expect(applies.find((a) => a.kind === 'environment')!.params.secrets).toEqual(secrets(10))
-    expect(applies.find((a) => a.kind === 'local')!.params.secrets).toEqual(secrets(5))
+    const ownerSecrets = applies.find((a) => a.kind === 'environment')!.params.secrets!
+    const followerSecrets = applies.find((a) => a.kind === 'local')!.params.secrets!
+
+    expect(ownerSecrets.role).toBe('owner')
+    expect(hasClaudeRefreshToken(ownerSecrets.secrets[0].contents)).toBe(true)
+
+    // Owner accepted local's newer login (10), so follower receives access-only copy of 10 to shed its refreshToken.
+    expect(followerSecrets.role).toBe('follower')
+    expect(followerSecrets.secrets[0].updatedAt).toBe(10)
+    expect(hasClaudeRefreshToken(followerSecrets.secrets[0].contents)).toBe(false)
+
     expect(await syncAccountsWithHost('env-a', ch.call)).toBe('unchanged')
   })
 

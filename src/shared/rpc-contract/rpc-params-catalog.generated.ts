@@ -682,6 +682,11 @@ import {
 import { JiraQuickFilterStateParam } from './jira/jira-quick-filter-params'
 import { JiraSavedFilterMutationParam } from './jira/jira-saved-filter-params'
 import {
+  JobSchedulerFeedbackParams,
+  JobSchedulerPlanParams,
+  JobSchedulerRecordRunParams
+} from './job-scheduler-params'
+import {
   AgentIssueContext,
   AgentSearchIssues,
   LinearCommentDelete,
@@ -905,6 +910,18 @@ import {
   RepoSparsePresetSave,
   RepoUpdate
 } from './projects/repo-params'
+import {
+  QueueGetOffloadParams,
+  QueueJobParams,
+  QueueListParams,
+  QueueListPinnedParams,
+  QueueMoveParams,
+  QueuePlanParams,
+  QueueReleasePinnedParams,
+  QueueSetOffloadParams,
+  QueueSubmitParams,
+  QueueWaitParams
+} from './queue-params'
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
 import { OpenFileTab } from './session-tabs/session-tab-open-file-params'
@@ -2029,6 +2046,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'jira.status': null,
   'jira.testConnection': SiteSelection,
   'jira.updateIssue': IssueUpdate,
+  'jobScheduler.feedback': JobSchedulerFeedbackParams,
+  'jobScheduler.plan': JobSchedulerPlanParams,
+  'jobScheduler.recordRun': JobSchedulerRecordRunParams,
   'layout.apply': LayoutApplyParams,
   'layout.getRemoteSnapshots': null,
   'layout.reopenHeldPanes': LayoutReopenHeldPanesParams,
@@ -2288,6 +2308,17 @@ export const RPC_PARAMS_BY_METHOD = {
   'projectHostSetup.list': null,
   'projectHostSetup.setupExistingFolder': ProjectHostSetupExistingFolder,
   'projectHostSetup.update': ProjectHostSetupUpdate,
+  'queue.cancel': QueueJobParams,
+  'queue.get': QueueJobParams,
+  'queue.getOffload': QueueGetOffloadParams,
+  'queue.list': QueueListParams,
+  'queue.listPinned': QueueListPinnedParams,
+  'queue.move': QueueMoveParams,
+  'queue.plan': QueuePlanParams,
+  'queue.releasePinned': QueueReleasePinnedParams,
+  'queue.setOffload': QueueSetOffloadParams,
+  'queue.submit': QueueSubmitParams,
+  'queue.wait': QueueWaitParams,
   'reference.find': ReferenceFind,
   'reference.list': ReferenceList,
   'repo.add': RepoPath,

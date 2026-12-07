@@ -196,6 +196,8 @@ export type PersistedUIState = {
   statusBarUsageWindows?: StatusBarUsageWindows
   /** Client-side footer presentation; absent shows Claude Fable in the status bar. */
   statusBarShowFable?: boolean
+  /** Minutes between the owner host's renewals of idle Claude logins; 0 = off. */
+  claudeIdleRenewalMinutes?: number
   /** Client-side footer presentation; absent shows Antigravity Claude/GPT in the status bar. */
   statusBarShowAntigravityClaudeGpt?: boolean
   /** User template for footer usage text; empty template keeps the built-in rendering. */

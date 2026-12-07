@@ -8,6 +8,7 @@ import {
   type ClaudeOAuthCredentialReadResult,
   resolveClaudeOAuthCredentialReadOptions
 } from './claude-oauth-credentials'
+import { getClaudeLoginRenewal } from '../../../claude-accounts/idle-renewal/claude-login-renewal'
 import { fetchClaudeOAuthUsage } from './claude-oauth-usage-request'
 import { classifyClaudeOAuthUsageError } from './claude-usage-error-classification'
 import { OAuthUsageError } from './claude-oauth-usage-error'
@@ -89,7 +90,7 @@ async function readActiveClaudeRateLimits(
     rejection?.fingerprint === hold.fingerprint &&
     Date.now() - rejection.rejectedAt < REJECTED_TOKEN_RETRY_MS
   ) {
-    return usageErrorResult(rejection.error, credentials, metadata)
+    return usageErrorResult(rejection.error, credentials, metadata, hold.home)
   }
   try {
     const authPreparation = options?.authPreparation
@@ -120,17 +121,27 @@ async function readActiveClaudeRateLimits(
     ) {
       hold.byHome.set(hold.home, { fingerprint: hold.fingerprint, error, rejectedAt: Date.now() })
     }
-    return usageErrorResult(error, credentials, metadata)
+    return usageErrorResult(error, credentials, metadata, options?.authPreparation?.configDir)
   }
 }
 
 function usageErrorResult(
   error: unknown,
   credentials: ClaudeOAuthCredentialReadResult,
-  metadata: UsageRateLimitMetadata
+  metadata: UsageRateLimitMetadata,
+  home: string | undefined
 ): ProviderRateLimits {
-  const { failureKind } = classifyClaudeOAuthUsageError(error)
-  if (failureKind === 'stale-token' && !canClaudeRenewLogin(credentials, error)) {
+  let { failureKind } = classifyClaudeOAuthUsageError(error)
+  // A lapsed token Orca tried and failed to renew names why it is still lapsed.
+  const renewal =
+    failureKind === 'stale-token' && home ? getClaudeLoginRenewal()?.failureFor(home) : undefined
+  if (renewal === 'network') {
+    failureKind = 'network'
+  }
+  if (
+    failureKind === 'stale-token' &&
+    (renewal === 'refused' || !canClaudeRenewLogin(credentials, error))
+  ) {
     return makeClaudeUsageResult('error', 'Sign in again to use this account.', {
       ...metadata,
       failureKind: 'missing-credentials',

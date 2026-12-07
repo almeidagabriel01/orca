@@ -8,6 +8,7 @@ export const SYNCED_UI_KEYS = [
   'statusBarUsageAccounts',
   'statusBarUsageWindows',
   'statusBarShowFable',
+  'claudeIdleRenewalMinutes',
   'statusBarShowAntigravityClaudeGpt',
   'statusBarUsageFormat',
   'statusBarUsageOrder'

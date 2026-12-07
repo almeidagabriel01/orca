@@ -167,6 +167,7 @@ export function UsageRosterPanel({
         accountLabel={entry.accountLabel}
         selected={entry.selected}
         sessions={sessionsForRow?.(entry)}
+        onRetry={actionsAvailable ? onRefresh : undefined}
         reorderGrip={reorderGrip}
         onRefresh={showRowRefresh ? () => onRefreshProvider?.(p.provider) : undefined}
         isRefreshing={providerRefreshing}

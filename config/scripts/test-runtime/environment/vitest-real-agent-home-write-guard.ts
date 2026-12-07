@@ -34,7 +34,8 @@ const REAL_AGENT_SUITE_SWITCHES = [
   'ORCA_REAL_CLAUDE_SUPERVISED_STOP',
   'ORCA_CODEX_CONTRACT_BINARY',
   'ORCA_CODEX_TRUST_CONTRACT_BINARY',
-  'ORCA_REPRO_CODEX_BINARY'
+  'ORCA_REPRO_CODEX_BINARY',
+  'CLAUDE_RENEWAL_REAL_HOME'
 ]
 const realAgentSuiteOptedIn = () => REAL_AGENT_SUITE_SWITCHES.some((name) => process.env[name])
 const foldCase = process.platform === 'darwin' || process.platform === 'win32'

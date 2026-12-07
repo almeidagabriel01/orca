@@ -6,6 +6,7 @@ import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/d
 import { UsageRefreshButton } from './UsageRefreshButton'
 import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { formatPlanLabel } from './usage-roster-formatting'
+import { StaleUsageNote } from './StaleUsageNote'
 import type { UsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { SelectedAccountBadge } from './account-usage-chip'
@@ -35,12 +36,15 @@ export function UsageRow({
   reorderGrip,
   onRefresh,
   isRefreshing = false,
-  action
+  action,
+  onRetry
 }: {
   p: ProviderRateLimits
   display: UsagePercentageDisplay
   noteId?: string
   state: UsageRosterRowState
+  /** Re-reads usage; offered when the shown values come from a failed read. */
+  onRetry?: () => void
   showSignInAction: boolean
   now: number
   mode?: StatusBarUsageMode
@@ -155,13 +159,21 @@ export function UsageRow({
           </span>
         )}
       </div>
+      {hasUsage && p.status === 'error' ? <StaleUsageNote p={p} onRetry={onRetry} /> : null}
       {state.detail ? (
         <span className="pl-[30px] text-[11px] break-words text-muted-foreground">
           {state.detail}
         </span>
       ) : null}
       {showDetails && sections.length > 0 ? (
-        <div className={cn('flex flex-col gap-1.5 pl-[30px]', pulseClass)}>
+        // Why dimmed: these bars are an old reading, not the account's current usage.
+        <div
+          className={cn(
+            'flex flex-col gap-1.5 pl-[30px]',
+            p.status === 'error' && 'opacity-50',
+            pulseClass
+          )}
+        >
           {sections.map((section) => {
             return (
               <UsageWindowMetric

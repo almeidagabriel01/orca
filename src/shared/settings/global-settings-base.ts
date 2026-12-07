@@ -1,3 +1,4 @@
+import type { SchedulerSettings } from '../job-scheduler/job-scheduler-types'
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
 import type { PausedAccounts } from './paused-accounts'
 import type { WorkspaceChatHistorySettings } from './workspace-chat-history-settings'
@@ -125,6 +126,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     /** On by default: compact a long idle Claude chat before its prompt cache expires. */
     nativeChatIdleCompaction?: boolean
     experimentalRustTerminalHost?: boolean
+    /** Overrides editados da fila nativa de comandos pesados; o resto vem dos padrões (resolveSchedulerSettings). */
+    jobScheduler?: Partial<SchedulerSettings>
     providerAccountOrder?: ProviderAccountOrder
     pausedAccounts?: PausedAccounts
   }

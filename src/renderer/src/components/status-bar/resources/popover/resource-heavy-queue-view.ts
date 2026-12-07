@@ -2,6 +2,7 @@ import type {
   HeavyCommandJob,
   HeavyCommandQueue
 } from '../../../../../../shared/diagnostics/process-stats-types'
+import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 
 export type HeavyQueueRow = {
   job: HeavyCommandJob
@@ -110,7 +111,8 @@ export function buildHeavyQueueView(queue: HeavyCommandQueue): HeavyQueueView {
   const orderable = waiting.filter((job) => queue.controls && job.ordered)
   return {
     slots: queue.slots,
-    busy: running.filter((job) => !job.extra).length,
+    // Native rows don't hold one of the script's slots.
+    busy: running.filter((job) => !job.extra && !isNativeQueuePid(job.pid)).length,
     extra: running.filter((job) => job.extra).length,
     controls: queue.controls,
     running: running.map((job) => ({

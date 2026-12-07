@@ -1,3 +1,4 @@
+import { normalizeClaudeIdleRenewalMinutes } from '../../../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
 import { normalizeAgentActivityDisplayMode } from '../../../../../shared/agent-status/presentation/agent-activity-display-mode'
 import {
   normalizeWorktreeCardProperties,
@@ -78,6 +79,9 @@ export function mergeWebUIState(
     ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(
       safeUpdates.statusBarUsageFormat ?? base.statusBarUsageFormat
+    ),
+    claudeIdleRenewalMinutes: normalizeClaudeIdleRenewalMinutes(
+      safeUpdates.claudeIdleRenewalMinutes ?? base.claudeIdleRenewalMinutes
     ),
     statusBarUsageOrder: normalizeStatusBarUsageOrder(
       safeUpdates.statusBarUsageOrder ?? base.statusBarUsageOrder

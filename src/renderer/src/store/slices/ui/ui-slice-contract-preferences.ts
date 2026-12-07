@@ -165,6 +165,8 @@ export type UISlicePreferences = {
   statusBarUsageWindows: StatusBarUsageWindows
   setStatusBarUsageWindows: (windows: StatusBarUsageWindows) => void
   statusBarShowFable: boolean
+  claudeIdleRenewalMinutes: number
+  setClaudeIdleRenewalMinutes: (minutes: number) => void
   setStatusBarShowFable: (show: boolean) => void
   statusBarShowAntigravityClaudeGpt: boolean
   setStatusBarShowAntigravityClaudeGpt: (show: boolean) => void

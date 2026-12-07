@@ -1,0 +1,294 @@
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { resolveSchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-settings'
+import {
+  DEFAULT_SCHEDULER_SETTINGS,
+  type PinnedSignature,
+  type SchedulerSettings
+} from '../../../../../shared/job-scheduler/job-scheduler-types'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import { callQueueSetOffload } from '@/components/status-bar/resources/popover/resource-heavy-queue-offload'
+import {
+  NumberField,
+  SettingsRow,
+  SettingsSegmentedControl,
+  SettingsSwitchRow
+} from '../form-controls/SettingsFormControls'
+import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { JobQueueAdvancedRules } from './JobQueueAdvancedRules'
+import { JobQueueCapacityGroup } from './JobQueueCapacityGroup'
+import { JobQueuePinnedSection } from './JobQueuePinnedSection'
+import { LinesRow, TextRow } from './JobQueueSettingsFields'
+import { pairsToText, parsePairs } from './job-queue-settings-codec'
+
+const GB = 1024 ** 3
+const KB = 1024
+const SEC = 1000
+
+type Update = (patch: Partial<SchedulerSettings>) => void
+
+export function JobQueueSettingsPane({
+  settings,
+  updateSettings,
+  initialPinned,
+  advancedDefaultOpen
+}: {
+  settings: GlobalSettings
+  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
+  initialPinned?: PinnedSignature[]
+  advancedDefaultOpen?: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  const s = resolveSchedulerSettings(settings.jobScheduler)
+  const d = DEFAULT_SCHEDULER_SETTINGS
+  // Sempre grava o objeto inteiro: a persistência faz merge raso no topo.
+  const update: Update = (patch) => {
+    void updateSettings({ jobScheduler: { ...s, ...patch } })
+  }
+  const seconds = (
+    key:
+      | 'minRemainingMs'
+      | 'defaultDurationMs'
+      | 'macReachTimeoutMs'
+      | 'priorityWeight'
+      | 'hostSwitchPenaltyMs',
+    label: string,
+    description: string,
+    min: number
+  ): React.JSX.Element => (
+    <NumberField
+      label={label}
+      description={description}
+      value={s[key] / SEC}
+      min={min}
+      suffix={t('jobQueue.settings.unitSeconds', 's')}
+      onChange={(v) => update({ [key]: Math.round(v * SEC) })}
+    />
+  )
+  const unitDays = t('jobQueue.settings.unitDays', 'days')
+  return (
+    <div className="space-y-6">
+      <SettingsGroup
+        title={t('jobQueue.settings.general', 'General')}
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void updateSettings({ jobScheduler: { ...d } })}
+          >
+            {t('jobQueue.settings.restore', 'Restore defaults')}
+          </Button>
+        }
+      >
+        <SettingsSwitchRow
+          label={t('jobQueue.settings.enabled', 'Smart queue')}
+          description={t(
+            'jobQueue.settings.enabledDescription',
+            'Orca decides the order and the host of heavy commands, and learns how long each one takes.'
+          )}
+          checked={s.enabled}
+          onChange={() => update({ enabled: !s.enabled })}
+        />
+        <SettingsSwitchRow
+          label={t('jobQueue.settings.offload', 'Offload to the Mac')}
+          description={t(
+            'jobQueue.settings.offloadDescription',
+            'Lets the queue send commands to the Mac when the VPS is busy. The queue learns on its own which ones work there.'
+          )}
+          checked={s.offloadEnabled}
+          disabled={!s.enabled}
+          onChange={() => {
+            const next = !s.offloadEnabled
+            update({ offloadEnabled: next })
+            void callQueueSetOffload('local', next).catch(() => undefined)
+          }}
+        />
+        {seconds(
+          'macReachTimeoutMs',
+          t('jobQueue.settings.macTimeout', 'Mac reach timeout'),
+          t(
+            'jobQueue.settings.macTimeoutDescription',
+            'How long to wait for the Mac before planning without it.'
+          ),
+          0.5
+        )}
+      </SettingsGroup>
+
+      <JobQueuePinnedSection initialPinned={initialPinned} />
+
+      <JobQueueCapacityGroup settings={s} onUpdate={update} />
+
+      <SettingsGroup title={t('jobQueue.settings.ordering', 'Order')}>
+        {seconds(
+          'priorityWeight',
+          t('jobQueue.settings.priorityWeight', 'Priority weight'),
+          t(
+            'jobQueue.settings.priorityWeightDescription',
+            'How much one priority point is worth, in seconds of waiting.'
+          ),
+          0
+        )}
+        <NumberField
+          label={t('jobQueue.settings.aging', 'Aging per second')}
+          description={t(
+            'jobQueue.settings.agingDescription',
+            'Priority points a waiting command gains each second, so none starves.'
+          )}
+          value={s.agingPerMs * SEC}
+          min={0}
+          step={0.1}
+          onChange={(v) => update({ agingPerMs: v / SEC })}
+        />
+        {seconds(
+          'hostSwitchPenaltyMs',
+          t('jobQueue.settings.switchPenalty', 'Host switch penalty'),
+          t(
+            'jobQueue.settings.switchPenaltyDescription',
+            'Extra cost, in seconds, for running a command on a different host than usual.'
+          ),
+          0
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('jobQueue.settings.estimates', 'Estimates')}>
+        {seconds(
+          'defaultDurationMs',
+          t('jobQueue.settings.defaultDuration', 'Default duration'),
+          t(
+            'jobQueue.settings.defaultDurationDescription',
+            'Assumed for a command Orca has never seen.'
+          ),
+          1
+        )}
+        <NumberField
+          label={t('jobQueue.settings.defaultMemory', 'Default memory')}
+          value={s.defaultMemoryBytes / GB}
+          min={0}
+          step={0.5}
+          suffix="GB"
+          onChange={(v) => update({ defaultMemoryBytes: Math.round(v * GB) })}
+        />
+        {seconds(
+          'minRemainingMs',
+          t('jobQueue.settings.minRemaining', 'Minimum time left'),
+          t(
+            'jobQueue.settings.minRemainingDescription',
+            'A running command is never shown with less than this left.'
+          ),
+          0
+        )}
+        <LinesRow
+          label={t('jobQueue.settings.kindDefaults', 'Default duration by command')}
+          description={t(
+            'jobQueue.settings.kindDefaultsDescription',
+            'One command=seconds per line, used before Orca has learned the real time.'
+          )}
+          placeholder={pairsToText([['pnpm', 180]])}
+          value={pairsToText(Object.entries(s.kindDefaultDurationMs).map(([k, v]) => [k, v / SEC]))}
+          onCommit={(text) =>
+            update({
+              kindDefaultDurationMs: Object.fromEntries(
+                parsePairs(text)
+                  .map(([k, v]) => [k, Math.round(Number(v) * SEC)] as const)
+                  .filter(([, ms]) => Number.isFinite(ms) && ms > 0)
+              )
+            })
+          }
+        />
+        <NumberField
+          label={t('jobQueue.settings.mediumSamples', 'Runs for medium confidence')}
+          value={s.confidenceMediumSamples}
+          min={1}
+          integer
+          onChange={(v) => update({ confidenceMediumSamples: v })}
+        />
+        <NumberField
+          label={t('jobQueue.settings.highSamples', 'Runs for high confidence')}
+          value={s.confidenceHighSamples}
+          min={1}
+          integer
+          onChange={(v) => update({ confidenceHighSamples: v })}
+        />
+        <NumberField
+          label={t('jobQueue.settings.emaAlpha', 'Weight of recent runs')}
+          description={t(
+            'jobQueue.settings.emaAlphaDescription',
+            'From 0.01 to 1. Higher follows the latest runs more closely.'
+          )}
+          value={s.emaAlpha}
+          min={0.01}
+          max={1}
+          step={0.05}
+          onChange={(v) => update({ emaAlpha: v })}
+        />
+        <SettingsRow
+          label={t('jobQueue.settings.percentile', 'Estimate from')}
+          description={t(
+            'jobQueue.settings.percentileDescription',
+            'The typical run, or a slower one to be safe.'
+          )}
+          control={
+            <SettingsSegmentedControl
+              value={s.estimatePercentile}
+              onChange={(v) => update({ estimatePercentile: v })}
+              options={[
+                {
+                  value: 50,
+                  label: t('jobQueue.settings.percentileTypical', 'Typical')
+                },
+                {
+                  value: 90,
+                  label: t('jobQueue.settings.percentileSlow', 'Slow (p90)')
+                }
+              ]}
+            />
+          }
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title={t('jobQueue.settings.history', 'History')}>
+        <TextRow
+          label={t('jobQueue.settings.historyFile', 'History file')}
+          description={t(
+            'jobQueue.settings.historyFileDescription',
+            'File name used to store learned command durations.'
+          )}
+          value={s.historyFile}
+          placeholder={d.historyFile}
+          onCommit={(historyFile) => update({ historyFile })}
+        />
+        <NumberField
+          label={t('jobQueue.settings.historyDays', 'Keep history for')}
+          value={s.historyExpireDays}
+          min={1}
+          integer
+          suffix={unitDays}
+          onChange={(v) => update({ historyExpireDays: v })}
+        />
+        <NumberField
+          label={t('jobQueue.settings.historyEntries', 'Commands remembered')}
+          value={s.historyMaxEntries}
+          min={10}
+          integer
+          onChange={(v) => update({ historyMaxEntries: v })}
+        />
+        <NumberField
+          label={t('jobQueue.settings.historySamples', 'Runs kept per command')}
+          value={s.historyMaxSamplesPerSignature}
+          min={3}
+          integer
+          onChange={(v) => update({ historyMaxSamplesPerSignature: v })}
+        />
+        <NumberField
+          label={t('jobQueue.settings.historyBytes', 'History size limit')}
+          value={s.historyMaxBytes / KB}
+          min={10}
+          integer
+          suffix="KB"
+          onChange={(v) => update({ historyMaxBytes: Math.round(v * KB) })}
+        />
+      </SettingsGroup>
+      <JobQueueAdvancedRules settings={s} onUpdate={update} defaultOpen={advancedDefaultOpen} />
+    </div>
+  )
+}

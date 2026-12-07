@@ -49,7 +49,13 @@ export function renderUsageRowMenu(
   // Claude/Codex detail panels also expose account switching and runtime controls.
   if (p.provider === 'claude') {
     return (
-      <ClaudeSwitcherMenu claude={p} ownerUsage={ownerUsage} asSubmenu triggerContent={rowNode} />
+      <ClaudeSwitcherMenu
+        claude={p}
+        ownerUsage={ownerUsage}
+        asSubmenu
+        triggerContent={rowNode}
+        renderTriggerContent={renderRowWithAction}
+      />
     )
   }
   if (p.provider === 'codex') {

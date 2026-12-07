@@ -1,25 +1,19 @@
 import React from 'react'
-import { useAppStore } from '@/store'
-import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { ProjectRunHostRow } from './ProjectRunHostSetting'
 import {
   RUN_HOST_FIXTURE_PROJECT_ID,
+  RUN_HOST_FIXTURE_REPO,
   openRunHostDropdown,
   runHostFixtureStore
 } from './run-host-fixture-store'
 
-/** The row exactly as Project Settings mounts it, reading the seeded store. */
-function Row(): React.JSX.Element {
-  const setups = useAppStore((state) => getProjectHostSetupProjectionFromState(state).setups)
-  return (
-    <div className="p-3">
-      <ProjectRunHostRow projectId={RUN_HOST_FIXTURE_PROJECT_ID} projectHostSetups={setups} />
-    </div>
-  )
-}
-
-const render = (): React.JSX.Element => <Row />
+/** The row exactly as the Project Settings hub mounts it, reading the seeded store. */
+const render = (): React.JSX.Element => (
+  <div className="p-3">
+    <ProjectRunHostRow repo={RUN_HOST_FIXTURE_REPO} />
+  </div>
+)
 const onVps = runHostFixtureStore({
   projectRunHostIds: { [RUN_HOST_FIXTURE_PROJECT_ID]: 'runtime:env-vps' }
 })

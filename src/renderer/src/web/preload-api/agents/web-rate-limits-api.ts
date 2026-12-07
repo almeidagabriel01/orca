@@ -199,6 +199,10 @@ export function createRateLimitsApi(): NonNullable<Partial<PreloadApi>['rateLimi
       outcome: 'noCredit',
       state: await readRateLimits(false)
     }),
+    useClaudeResetGrant: async () => ({
+      outcome: 'ineligible',
+      state: await readRateLimits(false)
+    }),
     refreshClaudeForTarget: () => refresh(['claude']),
     fetchInactiveClaudeAccounts: refreshInactive,
     fetchInactiveCodexAccounts: refreshInactive,

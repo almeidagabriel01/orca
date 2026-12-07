@@ -16,6 +16,7 @@ import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { SettingsNavigationRow } from '../../form-controls/SettingsNavigationRow'
+import { ProjectRunHostRow } from '../hosts/ProjectRunHostSetting'
 
 export type ProjectSettingsSubpage =
   | 'general'
@@ -200,6 +201,7 @@ export function ProjectSettingsHub({
           'Host-specific checkouts, worktree defaults, and local preferences.'
         )}
       >
+        <ProjectRunHostRow repo={repo} />
         <SettingsNavigationRow
           icon={<GitFork className="size-4" />}
           title={t('settings.project.hub.worktrees', 'Worktrees & files')}

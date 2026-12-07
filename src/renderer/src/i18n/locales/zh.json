@@ -1563,6 +1563,14 @@
         "description": "可以选择为 Claude、Codex、Antigravity、OpenCode Go、MiniMax 和 Grok 配置账户切换和用量"
       }
     },
+    "pairedServerAccess": {
+      "thisServer": "此服务器",
+      "sectionTitle": "来自其他电脑的消息",
+      "tooltip": "已允许电脑上的代理可以向这里的机器人发送消息和请求。",
+      "switchLabel": "允许 {{server}} 上的代理向这里的机器人发送消息",
+      "updateServer": "请更新 {{server}} 上的 Orca",
+      "sharedAgent": "{{agent}}（共享）"
+    },
     "about": {
       "star": {
         "starred": "已加星标"
@@ -1632,6 +1640,19 @@
         "unvetted": "未经验证的版本可能无法运行；允许降级到旧版。"
       }
     },
+    "projectRunHost": {
+      "useGlobal": "使用全局默认值（{{value0}}）",
+      "label": "运行于",
+      "description": "创建并运行此项目新工作区的主机。创建时仍可选择其他主机。"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} 不再运行重任务，因此改用 {{value1}}。"
+    },
+    "heavyRunHostDefault": {
+      "label": "重任务运行于",
+      "description": "当项目没有自己的“运行于”主机时，新工作区和重命令发往的主机。“自动”会继续按项目选择。",
+      "automatic": "自动"
+    },
     "projectAgentDefaults": {
       "title": "智能体默认设置",
       "description": "此项目中新工作的默认智能体、以聊天还是终端打开、模型和账户。未设置的选项沿用此主机的默认值。",
@@ -1651,26 +1672,20 @@
       "saveFailed": "无法保存项目默认设置。请检查连接，并在需要时更新项目的运行时。",
       "keywords": "智能体 模型 推理 力度 账户 默认 打开方式 聊天 终端 界面"
     },
-    "heavyRunHostDefault": {
-      "label": "重任务运行于",
-      "description": "当项目没有自己的“运行于”主机时，新工作区和重命令发往的主机。“自动”会继续按项目选择。",
-      "automatic": "自动"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} 不再运行重任务，因此改用 {{value1}}。"
-    },
-    "projectRunHost": {
-      "useGlobal": "使用全局默认值（{{value0}}）",
-      "label": "运行于",
-      "description": "创建并运行此项目新工作区的主机。创建时仍可选择其他主机。"
-    },
-    "pairedServerAccess": {
-      "thisServer": "此服务器",
-      "sectionTitle": "来自其他电脑的消息",
-      "tooltip": "已允许电脑上的代理可以向这里的机器人发送消息和请求。",
-      "switchLabel": "允许 {{server}} 上的代理向这里的机器人发送消息",
-      "updateServer": "请更新 {{server}} 上的 Orca",
-      "sharedAgent": "{{agent}}（共享）"
+    "integrations": {
+      "gitea": {
+        "invalidServerUrl": "请输入有效的 http:// 或 https:// Gitea 服务器 URL。",
+        "serverUrlPlaceholder": "https://git.company.com",
+        "serverUrlLabel": "Gitea 服务器 URL",
+        "saveServerUrl": "保存",
+        "tokenNeedsServerUrlMessage": "已设置 <tokenEnv>{{tokenEnv}}</tokenEnv>。请在下方输入你的 Gitea 服务器 URL（或设置 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>），以确保 Orca 仅将令牌发送到你的 Gitea 主机。",
+        "configureServerUrlMessage": "公开仓库会通过其 Git 远程地址自动检测。对于私有仓库，请设置 <tokenEnv>{{tokenEnv}}</tokenEnv> 并在下方输入你的 Gitea 服务器 URL（或设置 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>）。",
+        "saveFailed": "保存 Gitea 服务器 URL 失败。",
+        "envOverrideNotice": "当前环境已设置 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>，将覆盖“设置”中保存的 URL。",
+        "remoteHostUnsupported": "请更新此主机上的 Orca 或设置 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> 以配置 Gitea 服务器 URL。",
+        "loadFailed": "无法加载此主机保存的 Gitea 服务器 URL。",
+        "retryLoad": "重试"
+      }
     }
   },
   "menu": {
@@ -9474,44 +9489,20 @@
           "ee5a290616": "作为文件夹打开，Git 功能对此工作区不可用",
           "323debba71": "类型：",
           "499a437335": "身份",
-          "hostSetupStateReady": "就绪",
-          "hostSetupStateNotSetUp": "未设置",
-          "hostSetupStateSettingUp": "设置中",
-          "hostSetupStateError": "错误",
-          "hostSetupStateUnsupported": "不支持",
-          "removeSetup": "移除",
           "hostSetupBlockedVersion": "Orca 服务器版本不兼容",
           "hostSetupMissingCapability": "在此主机上更新 Orca 以设置项目",
-          "hostSetupConnectionRequired": "请先连接此主机，再导入或克隆项目",
           "setupExistingFolderPathPlaceholder": "/path/to/project/on/host",
           "cloneUrlPlaceholder": "仓库 URL",
           "cloneDestinationPlaceholder": "/destination/on/host",
           "setupKindGit": "Git 仓库",
           "setupKindFolder": "文件夹",
           "settingUpHost": "导入中...",
-          "addingProject": "添加中...",
-          "setupHost": "添加项目",
           "cloningHost": "克隆中...",
           "cloneHost": "克隆",
-          "creatingPendingSetup": "添加中...",
           "hostSetupCheckingCapability": "检查主机能力",
-          "addProjectHost": "将项目添加到主机",
-          "addProjectHostHelp": "选择此项目还应在何处可用",
-          "closeHostSetup": "关闭",
-          "setupHostLabel": "主机",
-          "browseFolder": "浏览文件夹",
-          "browseFolderHelp": "使用此主机上已有的仓库副本或文件夹",
-          "otherWaysToAdd": "其他添加方式",
           "cloneFromUrl": "从 URL 克隆",
-          "cloneFromUrlHelp": "将此仓库克隆到所选主机",
-          "addPlannedHost": "添加主机占位符",
-          "addPlannedHostHelp": "记下此主机，稍后再完成添加项目",
           "existingFolder": "已有文件夹",
-          "addPlannedHostToHost": "添加 {{host}}",
-          "addPlannedHostConfirm": "这仅记录项目应在此主机上可用，你可以稍后添加文件夹或克隆",
           "projectRuntimeDescription": "选择此项目运行在 Windows 还是 WSL",
-          "hostStateDisconnected": "已断开连接",
-          "hostStateUnknown": "未知",
           "nestedHostLabel": "{{value0}} 经由 {{value1}}",
           "externalWorktrees": "外部工作树",
           "externalWorktreesDescription": "覆盖此项目是否显示在 Orca 外部创建的工作树",
@@ -9520,7 +9511,6 @@
           "hide": "隐藏",
           "externalWorktreesGlobal": "全局默认：{{value0}}",
           "useGlobal": "使用全局设置",
-          "hostStateWorkspaceWindowClosed": "工作区窗口已关闭",
           "07deadaa00": "显示名称",
           "41ccd99b57": "项目运行时",
           "38df44846b": "默认工作树基础",
@@ -20424,7 +20414,6 @@
         "botToolsNeedStatusHooks": "{{agent}} 机器人需要代理状态钩子：机器人的工具正是通过它们以机器人身份运行。请在“设置”→“智能体”中为 {{agent}} 开启，然后开始新的聊天",
         "botToolsGatewayOutdated": "{{agent}} 的网关仍在运行旧版 Orca 插件，因此此机器人的工具无法以机器人身份运行。请运行 `hermes gateway stop`，然后开始新的聊天",
         "launchPreparationFailed": "Orca 无法在运行此聊天的计算机上准备启动 {{agent}}",
-        "conversationOpenElsewhere": "Codex 仍在保持此对话打开。请稍后重试，或关闭其他 Codex 终端",
         "conversationOpenInTerminal": "{{agent}} 已在另一个终端中运行此对话。请退出那里的 {{agent}} 或关闭该终端，然后在这里继续",
         "chooseClaudeAccount": "请在 Claude 账户设置中选择或添加一个",
         "chooseClaudeAccountThenRunCommand": "请在 Claude 账户设置中选择或添加一个，然后重新运行 /{{command}}",
@@ -20797,7 +20786,10 @@
           "triedSearch": "尝试搜索",
           "triedList": "尝试列出",
           "triedFetch": "尝试获取",
-          "triedSearchWeb": "尝试搜索网页"
+          "triedSearchWeb": "尝试搜索网页",
+          "task": "任务",
+          "scheduling": "正在安排",
+          "scheduled": "已安排"
         },
         "runBrowserOne": "使用了浏览器",
         "runPlanOne": "更新了计划",
@@ -21374,6 +21366,11 @@
         "action": "回溯到此处"
       },
       "visualUnavailable": "可视化不可用",
+      "visualImageNotFound": "找不到图片",
+      "visualImageNotAnImage": "不是图片文件",
+      "visualImageTooLarge": "图片太大",
+      "visualImageUnavailable": "图片不可用",
+      "visualShareImagesLeftOut": "部分图片无法放入分享的副本，将以占位符显示：{{names}}",
       "visualLoading": "正在加载可视化",
       "visualOpenInNewTab": "在新标签页中打开",
       "promptSuggestion": {
@@ -22270,18 +22267,25 @@
         "remove": "移除",
         "added": "已添加"
       },
+      "reply": {
+        "action": "回复",
+        "showOriginal": "显示原消息",
+        "originalUnavailable": "消息不可用",
+        "cancel": "取消回复",
+        "replyingToLabel": "正在回复 {{name}}",
+        "replyingToName": "正在回复 <name>{{name}}</name>",
+        "repliedTo": "回复了 {{name}}",
+        "repliedToYou": "回复了你的消息",
+        "agentFallback": "智能体",
+        "cancelled": "已取消回复",
+        "replyingToYouLabel": "正在回复你的消息",
+        "replyingToYouName": "正在回复<name>你的消息</name>"
+      },
       "htmlPreview": "HTML 预览",
       "htmlView": "HTML 视图",
       "htmlViewCode": "代码",
       "htmlViewPreview": "预览",
       "htmlViewPreviewWaiting": "此代码块完成后即可预览",
-      "account": {
-        "followHost": "所选账户",
-        "title": "账户",
-        "locked": "此聊天会保留其开始时使用的账户。",
-        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
-        "changeFailed": "无法更改账户。"
-      },
       "agentSwitch": {
         "title": "继续使用",
         "hostAccount": "主机账户",
@@ -22305,24 +22309,12 @@
         "refusedTurnRunning": "代理仍在回复，因此未切换对话。要停止当前轮次并在 {{target}} 上继续吗？",
         "agyEveryChat": "切换所有 Antigravity 对话"
       },
-      "visualImageNotFound": "找不到图片",
-      "visualImageNotAnImage": "不是图片文件",
-      "visualImageTooLarge": "图片太大",
-      "visualImageUnavailable": "图片不可用",
-      "visualShareImagesLeftOut": "部分图片无法放入分享的副本，将以占位符显示：{{names}}",
-      "reply": {
-        "action": "回复",
-        "showOriginal": "显示原消息",
-        "originalUnavailable": "消息不可用",
-        "cancel": "取消回复",
-        "replyingToLabel": "正在回复 {{name}}",
-        "replyingToName": "正在回复 <name>{{name}}</name>",
-        "repliedTo": "回复了 {{name}}",
-        "repliedToYou": "回复了你的消息",
-        "agentFallback": "智能体",
-        "cancelled": "已取消回复",
-        "replyingToYouLabel": "正在回复你的消息",
-        "replyingToYouName": "正在回复<name>你的消息</name>"
+      "account": {
+        "followHost": "所选账户",
+        "title": "账户",
+        "locked": "此聊天会保留其开始时使用的账户。",
+        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
+        "changeFailed": "无法更改账户。"
       },
       "notes": {
         "add": "添加",
@@ -23988,6 +23980,24 @@
         "removeSentNotes": "移除"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "侧边聊天",
+        "close": "关闭 {{name}}",
+        "new": "新建侧边聊天",
+        "newShort": "新建",
+        "starting": "正在启动…",
+        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
+        "slashHint": "你也可以在聊天中输入 /side。",
+        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
+        "cannotFork": "此聊天无法启动侧边聊天。",
+        "startFailed": "侧边聊天未能启动。请重试。"
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
+      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24042,24 +24052,6 @@
           "showAntigravityClaudeGpt": "在状态栏中显示 Claude/GPT",
           "showAntigravityClaudeGptDesc": "在状态栏中除会话和每周外，还包含 Antigravity Claude/GPT 池窗口"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
-      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "侧边聊天",
-        "close": "关闭 {{name}}",
-        "new": "新建侧边聊天",
-        "newShort": "新建",
-        "starting": "正在启动…",
-        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
-        "slashHint": "你也可以在聊天中输入 /side。",
-        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
-        "cannotFork": "此聊天无法启动侧边聊天。",
-        "startFailed": "侧边聊天未能启动。请重试。"
       }
     }
   },
@@ -26411,16 +26403,6 @@
       "showLinked_other": "显示 {{count}} 个关联的审查和任务",
       "linkedCount_other": "已关联 {{count}} 项",
       "labels": "标签：{{labels}}",
-      "peek": {
-        "closed": "已关闭",
-        "open": "开放",
-        "merged": "已合并",
-        "draft": "草稿",
-        "failing": "失败",
-        "running": "待处理",
-        "cancelled": "已取消",
-        "passing": "通过"
-      },
       "addEmoji": "添加表情符号",
       "addEmojiTooltip": "添加表情符号（或输入 :）",
       "noEmojiFound": "未找到表情符号"
@@ -28350,6 +28332,15 @@
     "openDiff": "打开差异"
   },
   "bots": {
+    "connectorBrowser": {
+      "openIn": "打开方式…",
+      "regularBrowser": "此电脑的默认浏览器",
+      "regularSignIn": "使用默认浏览器中的 {{service}} 登录状态。",
+      "localOrcaBrowser": "此电脑上的 Orca 浏览器",
+      "localOrcaSignIn": "使用此电脑的 Orca 浏览器中的 {{service}} 登录状态。",
+      "pairedOrcaBrowser": "{{host}} 上的 Orca 浏览器",
+      "pairedOrcaSignIn": "使用 {{host}} 的 Orca 浏览器中的 {{service}} 登录状态。"
+    },
     "deepLink": {
       "missing": "该对话未在此电脑上打开",
       "unreachable": "无法连接到 {{hosts}}。bot 可能在那里，请在其恢复连接后重新打开链接",
@@ -30852,14 +30843,12 @@
         "many": "{{bots}} 目前在 GitHub 上响应请求。在你重新以 @{{login}} 身份登录之前，它们将停止响应"
       },
       "pill": {
-        "on": "<name/> 已接入 GitHub",
         "saved": "GitHub 已保存你的更改",
         "addedRepositories_one": "已添加 {{count}} 个仓库",
         "addedRepositories_other": "已添加 {{count}} 个仓库",
         "added": "已添加 {{names}}",
         "adding": "正在将 <name/> 添加到 GitHub",
         "stop": "停止将 {{name}} 添加到 GitHub",
-        "review": "查看",
         "expand": "展开",
         "stopTip": "停止"
       },
@@ -31468,8 +31457,6 @@
         "note": "仅可使用一次。请在那里以你自己的身份登录 Slack；Orca Cloud 会把批准结果传回 {{host}}",
         "noteUntilHere": "仅可使用一次，有效期至 {{time}}。请在那里以你自己的身份登录 Slack",
         "noteHere": "仅可使用一次。请在那里以你自己的身份登录 Slack",
-        "openOn": "在 {{host}} 上打开 Slack",
-        "otherDevice": "在其他设备上批准",
         "linkLabel": "Slack 批准链接",
         "copied": "已复制"
       }
@@ -31617,16 +31604,6 @@
         "expired": "登录已过期。请重试",
         "couldNotSignIn": "无法登录。请重试"
       }
-    },
-    "connectorBrowser": {
-      "openIn": "打开方式…",
-      "regularBrowser": "此电脑的默认浏览器",
-      "regularSignIn": "使用默认浏览器中的 {{service}} 登录状态。",
-      "defaultBrowser": "默认",
-      "localOrcaBrowser": "此电脑上的 Orca 浏览器",
-      "localOrcaSignIn": "使用此电脑的 Orca 浏览器中的 {{service}} 登录状态。",
-      "pairedOrcaBrowser": "{{host}} 上的 Orca 浏览器",
-      "pairedOrcaSignIn": "使用 {{host}} 的 Orca 浏览器中的 {{service}} 登录状态。"
     },
     "teamShare": {
       "shareWithTeammates": "与队友分享…"

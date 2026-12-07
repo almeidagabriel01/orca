@@ -157,53 +157,113 @@ export const signedOutRowHover = fixture(520, false, { signInAgain: true, highli
 export const signedOutSignInHover = fixture(520, false, { signInAgain: true, highlight: 'signIn' })
 export const narrowSignedOutRowHover = fixture(300, false, { signInAgain: true, highlight: 'row' })
 
-const NOW = Date.now()
-const statusBarClaude: ProviderRateLimits = {
-  provider: 'claude',
-  status: 'ok',
-  error: null,
-  session: {
-    usedPercent: 9,
-    windowMinutes: 300,
-    resetsAt: NOW + 3_600_000,
-    resetDescription: null
-  },
-  weekly: {
-    usedPercent: 6,
-    windowMinutes: 10080,
-    resetsAt: NOW + 5 * 86_400_000,
-    resetDescription: null
-  },
-  fableWeekly: {
-    usedPercent: 0,
-    windowMinutes: 10080,
-    resetsAt: NOW + 5 * 86_400_000,
-    resetDescription: null
-  },
-  updatedAt: NOW
-}
-
-// The status bar popover lists no accounts: only the usage card and a Manage Accounts link.
-export const statusBarPopover = (() => {
-  const named = (id: string, email: string): ClaudeManagedAccountSummary => ({
-    id,
-    email,
-    organizationUuid: null,
-    organizationName: null,
-    managedAuthRuntime: 'host',
-    wslDistro: null,
-    authMethod: 'subscription-oauth',
-    createdAt: 1,
-    updatedAt: 1,
-    lastAuthenticatedAt: 1
-  })
-  const accounts = [named('proops', 'proops@example.com'), named('beyond', 'beyond@example.com')]
+function resetFixture(
+  options: { multi?: boolean; openConfirm?: boolean; failOnce?: boolean } = {}
+) {
+  const { multi = false, openConfirm = false, failOnce = false } = options
+  const now = Date.now()
+  const earlyEndsAt = now + 13 * 86400_000
+  const lateEndsAt = now + 28 * 86400_000
+  const grants = multi
+    ? [
+        {
+          id: 'g_sess',
+          kind: 'session' as const,
+          resetsLeft: 2,
+          endsAt: earlyEndsAt,
+          clears: ['five_hour' as const]
+        },
+        {
+          id: 'g_full',
+          kind: 'full' as const,
+          resetsLeft: 1,
+          endsAt: lateEndsAt,
+          clears: ['five_hour' as const, 'seven_day' as const]
+        },
+        {
+          id: 'g_fable',
+          kind: 'fable' as const,
+          resetsLeft: 1,
+          endsAt: lateEndsAt,
+          clears: ['seven_day_overage_included' as const]
+        }
+      ]
+    : [
+        {
+          id: 'g_sess',
+          kind: 'session' as const,
+          resetsLeft: 2,
+          endsAt: earlyEndsAt,
+          clears: ['five_hour' as const]
+        }
+      ]
+  const limitedClaude: ProviderRateLimits = {
+    provider: 'claude',
+    status: 'ok',
+    error: null,
+    session: {
+      usedPercent: 100,
+      windowMinutes: 300,
+      resetsAt: now + 100 * 60_000,
+      resetDescription: null
+    },
+    weekly: {
+      usedPercent: 62,
+      windowMinutes: 10080,
+      resetsAt: now + 4 * 86400_000,
+      resetDescription: null
+    },
+    fableWeekly: {
+      usedPercent: 30,
+      windowMinutes: 10080,
+      resetsAt: now + 4 * 86400_000,
+      resetDescription: null
+    },
+    planType: 'Max',
+    rateLimitResetCredits: { availableCount: multi ? 4 : 2, nextExpiresAt: earlyEndsAt },
+    claudeResetGrants: { grants, exhausted: ['five_hour'] },
+    updatedAt: now
+  }
+  const accounts: ClaudeManagedAccountSummary[] = [
+    {
+      id: 'personal',
+      email: 'Personal Max',
+      displayName: 'Personal Max',
+      organizationUuid: 'org-a1b2',
+      organizationName: 'Acme',
+      managedAuthRuntime: 'host',
+      wslDistro: null,
+      authMethod: 'subscription-oauth',
+      createdAt: 1,
+      updatedAt: 2,
+      lastAuthenticatedAt: 2
+    },
+    {
+      id: 'team',
+      email: 'Team Pro',
+      displayName: 'Team Pro',
+      organizationUuid: 'org-c3d4',
+      organizationName: 'Workspace',
+      managedAuthRuntime: 'host',
+      wslDistro: null,
+      authMethod: 'subscription-oauth',
+      createdAt: 1,
+      updatedAt: 1,
+      lastAuthenticatedAt: 1
+    }
+  ]
   const state: ClaudeRateLimitAccountsState = {
     accounts,
-    activeAccountId: 'proops',
-    activeAccountIdsByRuntime: { host: 'proops', wsl: {} }
+    activeAccountId: 'personal',
+    activeAccountIdsByRuntime: { host: 'personal', wsl: {} }
   }
-  const owner = { target: { kind: 'local' as const }, wslHostDistro: null }
+  const rateLimits = createEmptyRateLimitState({
+    claude: limitedClaude,
+    claudeTarget: { runtime: 'host', wslDistro: null },
+    inactiveClaudeAccounts: [
+      { accountId: 'team', rateLimits: usage, updatedAt: Date.now(), isFetching: false }
+    ]
+  })
   return defineFixture({
     width: 520,
     store: {
@@ -213,40 +273,26 @@ export const statusBarPopover = (() => {
           ...a,
           managedAuthPath: `/home/fixture/${a.id}`
         })),
-        activeClaudeManagedAccountId: 'proops',
-        activeClaudeManagedAccountIdsByRuntime: state.activeAccountIdsByRuntime!,
-        accountNames: {
-          'claude:proops@example.com': { name: 'ProOps', updatedAt: 1 },
-          'claude:beyond@example.com': { name: 'Beyond', updatedAt: 1 }
-        }
+        activeClaudeManagedAccountId: 'personal',
+        activeClaudeManagedAccountIdsByRuntime: { host: 'personal', wsl: {} }
       },
-      rateLimits: createEmptyRateLimitState({
-        claude: statusBarClaude,
-        claudeTarget: { runtime: 'host', wslDistro: null },
-        inactiveClaudeAccounts: [
-          {
-            accountId: 'beyond',
-            rateLimits: statusBarClaude,
-            updatedAt: NOW,
-            isFetching: false
-          }
-        ]
-      }),
-      fetchInactiveClaudeAccountUsage: async () => {}
+      rateLimits,
+      fetchInactiveClaudeAccountUsage: async () => {},
+      redeemClaudeResetGrant: async () => (failOnce ? 'failed' : 'reset')
     },
     setup: () => {
       window.api.claudeAccounts.list = async () => state
       window.api.codexAccounts.list = async () => ({ accounts: [], activeAccountId: null })
     },
     render: () => (
-      <div className="flex h-[640px] items-end bg-background p-3">
+      <div className="flex h-[720px] items-end bg-background p-3">
         <ClaudeSwitcherForOwner
-          claude={statusBarClaude}
+          claude={limitedClaude}
           iconOnly={false}
-          owner={owner}
+          owner={{ target: { kind: 'local' }, wslHostDistro: null }}
           ownerUsage={{
-            owner,
-            rateLimits: useAppStore.getState().rateLimits,
+            owner: { target: { kind: 'local' }, wslHostDistro: null },
+            rateLimits,
             accounts: null,
             remoteOwner: null,
             refreshRemote: null
@@ -258,6 +304,37 @@ export const statusBarPopover = (() => {
       frame
         .querySelector<HTMLButtonElement>('button[aria-label]')
         ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+      if (!openConfirm && !failOnce) {
+        return
+      }
+      for (let i = 0; i < 40; i += 1) {
+        const btn = Array.from(frame.ownerDocument.querySelectorAll('button')).find(
+          (b) => b.textContent === 'Use reset'
+        )
+        if (btn) {
+          btn.click()
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+      if (!failOnce) {
+        return
+      }
+      for (let i = 0; i < 40; i += 1) {
+        const confirm = Array.from(
+          frame.ownerDocument.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+        ).find((b) => b.textContent?.includes('Use reset'))
+        if (confirm) {
+          confirm.click()
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
     }
   })
-})()
+}
+
+export const resetLimitedOneKind = resetFixture()
+export const resetConfirmOneKind = resetFixture({ openConfirm: true })
+export const resetConfirmMultiKind = resetFixture({ multi: true, openConfirm: true })
+export const resetFailedRetry = resetFixture({ failOnce: true })

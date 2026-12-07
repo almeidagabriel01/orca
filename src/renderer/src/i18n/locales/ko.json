@@ -1259,6 +1259,9 @@
     "browserUse": {
       "teamDisabled": "팀에서 브라우저 사용을 꺼 두었습니다."
     },
+    "keepAwake": {
+      "teamDisabled": "팀에서 컴퓨터 절전 방지를 꺼 두었습니다."
+    },
     "artifacts": {
       "teamDisabled": "팀에서 아티팩트 공유를 꺼 두었습니다."
     },
@@ -1560,6 +1563,14 @@
       },
       "retry": "다시 시도"
     },
+    "pairedServerAccess": {
+      "thisServer": "이 서버",
+      "sectionTitle": "다른 컴퓨터에서 온 메시지",
+      "tooltip": "허용된 컴퓨터의 에이전트는 여기 있는 봇에게 메시지와 요청을 보낼 수 있습니다.",
+      "switchLabel": "{{server}}의 에이전트가 여기 있는 봇에게 메시지를 보내도록 허용",
+      "updateServer": "{{server}}의 Orca를 업데이트하세요",
+      "sharedAgent": "{{agent}} (공유됨)"
+    },
     "about": {
       "star": {
         "starred": "스타 완료"
@@ -1629,6 +1640,19 @@
         "unvetted": "검증되지 않은 버전은 정상적으로 작동하지 않을 수 있으며, 다운그레이드도 가능합니다."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "전역 기본값 사용({{value0}})",
+      "label": "실행 위치",
+      "description": "이 프로젝트의 새 워크스페이스를 만들고 실행하는 호스트입니다. 만들 때 다른 호스트를 선택할 수도 있습니다."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}}에서 더 이상 무거운 작업을 실행하지 않으므로 {{value1}}을(를) 사용합니다."
+    },
+    "heavyRunHostDefault": {
+      "label": "무거운 작업 실행 위치",
+      "description": "프로젝트에 자체 실행 위치 호스트가 없을 때 새 워크스페이스와 무거운 명령이 가는 호스트입니다. 자동은 계속 프로젝트별로 선택합니다.",
+      "automatic": "자동"
+    },
     "projectAgentDefaults": {
       "title": "에이전트 기본값",
       "description": "이 프로젝트의 새 작업에 사용할 기본 에이전트, 채팅 또는 터미널로 열지 여부, 모델 및 계정입니다. 설정하지 않은 항목은 이 호스트의 기본값을 따릅니다.",
@@ -1648,34 +1672,19 @@
       "saveFailed": "프로젝트 기본값을 저장하지 못했습니다. 연결을 확인하고 필요하면 프로젝트의 런타임을 업데이트하세요.",
       "keywords": "에이전트 모델 추론 노력 계정 기본값 열기 방식 채팅 터미널 화면"
     },
-    "heavyRunHostDefault": {
-      "label": "무거운 작업 실행 위치",
-      "description": "프로젝트에 자체 실행 위치 호스트가 없을 때 새 워크스페이스와 무거운 명령이 가는 호스트입니다. 자동은 계속 프로젝트별로 선택합니다.",
-      "automatic": "자동"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}}에서 더 이상 무거운 작업을 실행하지 않으므로 {{value1}}을(를) 사용합니다."
-    },
-    "projectRunHost": {
-      "useGlobal": "전역 기본값 사용({{value0}})",
-      "label": "실행 위치",
-      "description": "이 프로젝트의 새 워크스페이스를 만들고 실행하는 호스트입니다. 만들 때 다른 호스트를 선택할 수도 있습니다."
-    },
-    "pairedServerAccess": {
-      "thisServer": "이 서버",
-      "sectionTitle": "다른 컴퓨터에서 온 메시지",
-      "tooltip": "허용된 컴퓨터의 에이전트는 여기 있는 봇에게 메시지와 요청을 보낼 수 있습니다.",
-      "switchLabel": "{{server}}의 에이전트가 여기 있는 봇에게 메시지를 보내도록 허용",
-      "updateServer": "{{server}}의 Orca를 업데이트하세요",
-      "sharedAgent": "{{agent}} (공유됨)"
-    },
-    "keepAwake": {
-      "teamDisabled": "팀에서 컴퓨터 절전 방지를 꺼 두었습니다."
-    },
     "integrations": {
       "gitea": {
         "tokenNeedsServerUrlMessage": "<tokenEnv>{{tokenEnv}}</tokenEnv> 환경 변수가 설정되어 있습니다. 사용 중인 Gitea 호스트에만 Orca가 토큰을 보내도록 아래에 Gitea 서버 URL을 입력하세요(또는 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> 환경 변수를 설정하세요).",
-        "configureServerUrlMessage": "공개 저장소는 Git 원격 저장소를 기준으로 감지됩니다. 비공개 저장소의 경우 <tokenEnv>{{tokenEnv}}</tokenEnv> 환경 변수를 설정하고 아래에 Gitea 서버 URL을 입력하세요(또는 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> 환경 변수를 설정하세요)."
+        "configureServerUrlMessage": "공개 저장소는 Git 원격 저장소를 기준으로 감지됩니다. 비공개 저장소의 경우 <tokenEnv>{{tokenEnv}}</tokenEnv> 환경 변수를 설정하고 아래에 Gitea 서버 URL을 입력하세요(또는 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> 환경 변수를 설정하세요).",
+        "invalidServerUrl": "유효한 http:// 또는 https:// Gitea 서버 URL을 입력하세요.",
+        "serverUrlPlaceholder": "https://git.company.com",
+        "serverUrlLabel": "Gitea 서버 URL",
+        "saveServerUrl": "저장",
+        "saveFailed": "Gitea 서버 URL을 저장하지 못했습니다.",
+        "envOverrideNotice": "이 환경에 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>이(가) 설정되어 있으며 설정에 저장된 URL보다 우선 적용됩니다.",
+        "remoteHostUnsupported": "Gitea 서버 URL을 구성하려면 이 호스트의 Orca를 업데이트하거나 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>을(를) 설정하세요.",
+        "loadFailed": "이 호스트에 저장된 Gitea 서버 URL을 불러올 수 없습니다.",
+        "retryLoad": "다시 시도"
       }
     }
   },
@@ -9597,44 +9606,20 @@
           "ee5a290616": "폴더로 열렸습니다. 이 워크스페이스에서는 Git 기능을 사용할 수 없습니다.",
           "323debba71": "유형:",
           "499a437335": "표시 정보",
-          "hostSetupStateReady": "준비됨",
-          "hostSetupStateNotSetUp": "설정되지 않음",
-          "hostSetupStateSettingUp": "설정 중",
-          "hostSetupStateError": "오류",
-          "hostSetupStateUnsupported": "지원되지 않음",
-          "removeSetup": "제거",
           "hostSetupBlockedVersion": "Orca 서버 버전이 호환되지 않습니다.",
           "hostSetupMissingCapability": "프로젝트를 설정하려면 이 호스트의 Orca를 업데이트하세요.",
-          "hostSetupConnectionRequired": "프로젝트를 가져오거나 복제하기 전에 이 호스트에 연결하세요.",
           "setupExistingFolderPathPlaceholder": "/path/to/project/on/host",
           "cloneUrlPlaceholder": "저장소 URL",
           "cloneDestinationPlaceholder": "/destination/on/host",
           "setupKindGit": "Git 저장소",
           "setupKindFolder": "폴더",
           "settingUpHost": "가져오는 중...",
-          "addingProject": "추가 중...",
-          "setupHost": "프로젝트 추가",
           "cloningHost": "복제 중...",
           "cloneHost": "복제",
-          "creatingPendingSetup": "추가 중...",
           "hostSetupCheckingCapability": "호스트 기능 확인 중",
-          "addProjectHost": "프로젝트를 호스트에 추가",
-          "addProjectHostHelp": "이 프로젝트를 추가로 사용할 위치를 선택하세요.",
-          "closeHostSetup": "닫기",
-          "setupHostLabel": "호스트",
-          "browseFolder": "폴더 찾아보기",
-          "browseFolderHelp": "이 호스트의 기존 체크아웃 또는 폴더를 사용합니다.",
-          "otherWaysToAdd": "다른 추가 방법",
           "cloneFromUrl": "URL에서 복제",
-          "cloneFromUrlHelp": "이 저장소를 선택한 호스트에 복제합니다.",
-          "addPlannedHost": "호스트 자리표시자 추가",
-          "addPlannedHostHelp": "이 호스트를 기억해 두고 나중에 프로젝트 추가를 완료합니다.",
           "existingFolder": "기존 폴더",
-          "addPlannedHostToHost": "{{host}} 추가",
-          "addPlannedHostConfirm": "이 프로젝트를 이 호스트에서 사용할 예정이라는 사실만 기록합니다. 폴더 추가나 복제는 나중에 할 수 있습니다.",
           "projectRuntimeDescription": "이 프로젝트를 Windows에서 실행할지 WSL에서 실행할지 선택합니다.",
-          "hostStateDisconnected": "연결 끊김",
-          "hostStateUnknown": "알 수 없음",
           "nestedHostLabel": "{{value0}} ({{value1}} 경유)",
           "externalWorktrees": "외부 워크트리",
           "externalWorktreesDescription": "이 프로젝트에서 Orca 외부 워크트리를 표시할지 재정의합니다.",
@@ -9643,7 +9628,6 @@
           "hide": "숨기기",
           "externalWorktreesGlobal": "전역 기본값: {{value0}}",
           "useGlobal": "전역 설정 사용",
-          "hostStateWorkspaceWindowClosed": "워크스페이스 창이 닫혔습니다.",
           "07deadaa00": "표시 이름",
           "41ccd99b57": "프로젝트 런타임",
           "38df44846b": "기본 워크트리 기준 참조",
@@ -13582,6 +13566,9 @@
           "fffab5890b": "SIXEL, iTerm2(IIP) 및 Kitty 그래픽 프로토콜을 사용하여 터미널에 이미지를 직접 표시합니다.",
           "08db7947d8": "인라인 이미지"
         },
+        "CopilotAccountsSection": {
+          "statusLoadFailed": "Copilot CLI 로그인 정보를 읽을 수 없습니다"
+        },
         "CursorAccountsSection": {
           "dashboardLink": "Cursor 대시보드",
           "expired": "로그인이 만료되었습니다 — Orca가 실행 중인 컴퓨터에서 cursor-agent login을 실행한 뒤 사용량 새로고침을 클릭하세요.",
@@ -14590,8 +14577,8 @@
           "done": "계정을 동기화했습니다.",
           "label": "지금 동기화"
         },
-        "CopilotAccountsSection": {
-          "statusLoadFailed": "Copilot CLI 로그인 정보를 읽을 수 없습니다"
+        "DeepSeekAccountsSection": {
+          "usingEnvOnHostHelp": "Orca는 {{host}}의 환경 변수 DEEPSEEK_API_KEY를 읽습니다. 아래에서 키를 저장하면 해당 키를 대신 사용합니다."
         }
       },
       "right": {
@@ -20695,7 +20682,6 @@
         "botToolsNeedStatusHooks": "{{agent}} 봇에는 에이전트 상태 훅이 필요합니다. 봇의 도구는 이 훅을 통해 봇으로 동작합니다. 설정 → 에이전트에서 {{agent}}에 대해 켠 다음 새 채팅을 시작하세요.",
         "botToolsGatewayOutdated": "{{agent}}의 게이트웨이가 아직 이전 버전의 Orca 플러그인으로 실행 중이라 이 봇의 도구가 봇으로 동작할 수 없습니다. `hermes gateway stop`을 실행한 다음 새 채팅을 시작하세요.",
         "launchPreparationFailed": "Orca가 이 채팅을 실행하는 컴퓨터에서 {{agent}} 시작을 준비하지 못했습니다.",
-        "conversationOpenElsewhere": "Codex가 아직 이 대화를 열어 두고 있습니다. 잠시 후 다시 시도하거나 다른 Codex 터미널을 닫으세요.",
         "conversationOpenInTerminal": "{{agent}}이(가) 다른 터미널에서 이미 이 대화를 실행 중입니다. 그곳에서 {{agent}}을(를) 종료하거나 해당 터미널을 닫은 후 여기서 계속하세요.",
         "chooseClaudeAccount": "Claude 계정 설정에서 선택하거나 추가하세요.",
         "chooseClaudeAccountThenRunCommand": "Claude 계정 설정에서 선택하거나 추가한 다음 /{{command}}을(를) 다시 실행하세요.",
@@ -21689,8 +21675,16 @@
         "confirmation": "이 메시지와 그 이후의 모든 내용을 버릴까요? 메시지가 입력창으로 돌아와 편집하고 다시 보낼 수 있습니다. 디스크의 파일 변경 사항은 유지됩니다."
       },
       "visualUnavailable": "시각화를 사용할 수 없습니다",
+      "visualImageNotFound": "이미지를 찾을 수 없습니다",
+      "visualImageNotAnImage": "이미지 파일이 아닙니다",
+      "visualImageTooLarge": "이미지가 너무 큽니다",
+      "visualImageUnavailable": "이미지를 사용할 수 없습니다",
+      "visualShareImagesLeftOut": "일부 이미지는 공유 사본에 넣을 수 없어 자리 표시자로 표시됩니다: {{names}}",
       "visualLoading": "시각화 로드 중",
       "visualOpenInNewTab": "새 탭에서 열기",
+      "promptSuggestion": {
+        "accept": "추천 문구 사용"
+      },
       "resumeCommand": {
         "description": "에이전트 세션 기록 열기",
         "argumentHint": "[검색]",
@@ -22598,13 +22592,6 @@
         },
         "stillFailing": "다시 연결한 후에도 실패합니다."
       },
-      "account": {
-        "followHost": "선택된 계정",
-        "title": "계정",
-        "locked": "이 채팅은 시작한 계정을 유지합니다.",
-        "hint": "이 채팅이 실행되는 계정입니다. 다른 채팅은 기본 계정을 사용합니다.",
-        "changeFailed": "계정을 변경하지 못했습니다."
-      },
       "agentSwitch": {
         "title": "다음으로 계속",
         "hostAccount": "호스트 계정",
@@ -22628,11 +22615,13 @@
         "refusedTurnRunning": "에이전트가 아직 응답 중이라 채팅을 전환하지 않았습니다. 턴을 중지하고 {{target}}에서 계속할까요?",
         "agyEveryChat": "모든 Antigravity 채팅 전환"
       },
-      "visualImageNotFound": "이미지를 찾을 수 없습니다",
-      "visualImageNotAnImage": "이미지 파일이 아닙니다",
-      "visualImageTooLarge": "이미지가 너무 큽니다",
-      "visualImageUnavailable": "이미지를 사용할 수 없습니다",
-      "visualShareImagesLeftOut": "일부 이미지는 공유 사본에 넣을 수 없어 자리 표시자로 표시됩니다: {{names}}",
+      "account": {
+        "followHost": "선택된 계정",
+        "title": "계정",
+        "locked": "이 채팅은 시작한 계정을 유지합니다.",
+        "hint": "이 채팅이 실행되는 계정입니다. 다른 채팅은 기본 계정을 사용합니다.",
+        "changeFailed": "계정을 변경하지 못했습니다."
+      },
       "reply": {
         "action": "답장",
         "showOriginal": "원본 메시지 보기",
@@ -22705,9 +22694,6 @@
         "label": "9router를 통한 모델 및 계정",
         "unreachable": "127.0.0.1:20128에서 9router에 연결할 수 없음",
         "unreachableHint": "VPS 터널(포트 20128)을 여세요. docs/nine-router-tunnel.md 참고."
-      },
-      "promptSuggestion": {
-        "accept": "추천 문구 사용"
       }
     },
     "tab": {
@@ -24213,6 +24199,24 @@
         "removeSentNotes": "제거"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "사이드 채팅",
+        "close": "{{name}} 닫기",
+        "new": "새 사이드 채팅",
+        "newShort": "새로 만들기",
+        "starting": "시작하는 중…",
+        "prompt": "“{{name}}”의 복사본에서 별도 질문을 하세요. 채팅은 계속 진행됩니다.",
+        "slashHint": "채팅에서 /side를 입력할 수도 있습니다.",
+        "noSource": "별도 질문을 하려면 이 워크스페이스에서 채팅을 여세요.",
+        "cannotFork": "이 채팅은 사이드 채팅을 시작할 수 없습니다.",
+        "startFailed": "사이드 채팅이 시작되지 않았습니다. 다시 시도하세요."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "GitHub에서 {{value0}}을(를) 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+      "createWorkspaceFailed": "이 호스트에 {{value0}} 워크스페이스를 만들지 못했습니다. 다시 시도하세요."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24267,24 +24271,6 @@
           "showAntigravityClaudeGpt": "상태 표시줄에 Claude/GPT 표시",
           "showAntigravityClaudeGptDesc": "상태 표시줄에 세션 및 주간과 함께 Antigravity Claude/GPT 풀 창 포함"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "GitHub에서 {{value0}}을(를) 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
-      "createWorkspaceFailed": "이 호스트에 {{value0}} 워크스페이스를 만들지 못했습니다. 다시 시도하세요."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "사이드 채팅",
-        "close": "{{name}} 닫기",
-        "new": "새 사이드 채팅",
-        "newShort": "새로 만들기",
-        "starting": "시작하는 중…",
-        "prompt": "“{{name}}”의 복사본에서 별도 질문을 하세요. 채팅은 계속 진행됩니다.",
-        "slashHint": "채팅에서 /side를 입력할 수도 있습니다.",
-        "noSource": "별도 질문을 하려면 이 워크스페이스에서 채팅을 여세요.",
-        "cannotFork": "이 채팅은 사이드 채팅을 시작할 수 없습니다.",
-        "startFailed": "사이드 채팅이 시작되지 않았습니다. 다시 시도하세요."
       }
     }
   },
@@ -26666,17 +26652,7 @@
       "addEmoji": "이모지 추가",
       "addEmojiTooltip": "이모지 추가 (또는 : 입력)",
       "noEmojiFound": "이모지를 찾을 수 없습니다",
-      "labels": "라벨: {{labels}}",
-      "peek": {
-        "closed": "닫힘",
-        "open": "열림",
-        "merged": "병합됨",
-        "draft": "초안",
-        "failing": "실패",
-        "running": "실행 중",
-        "cancelled": "취소됨",
-        "passing": "통과"
-      }
+      "labels": "라벨: {{labels}}"
     },
     "attachments": {
       "updateRuntime": "워크스페이스 링크를 변경하려면 원격 런타임을 업데이트하세요",
@@ -28983,13 +28959,11 @@
         "many": "현재 {{bots}}이(가) GitHub에서 응답하고 있습니다. @{{login}}(으)로 다시 로그인할 때까지 모두 중지됩니다."
       },
       "pill": {
-        "on": "<name/> · GitHub 연결됨",
         "saved": "GitHub에서 변경 사항을 저장했습니다",
         "addedRepositories_other": "저장소 {{count}}개를 추가했습니다",
         "added": "{{names}}을(를) 추가했습니다",
         "adding": "GitHub에 <name/> 추가 중",
         "stop": "GitHub에 {{name}} 추가 중지",
-        "review": "리뷰",
         "expand": "확장",
         "stopTip": "중지"
       },
@@ -30548,8 +30522,6 @@
         "note": "한 번만 사용할 수 있습니다. 그곳에서 내 계정으로 Slack에 로그인하세요. Orca Cloud가 승인을 {{host}}에 전달합니다.",
         "noteUntilHere": "{{time}}까지 한 번만 사용할 수 있습니다. 그곳에서 내 계정으로 Slack에 로그인하세요.",
         "noteHere": "한 번만 사용할 수 있습니다. 그곳에서 내 계정으로 Slack에 로그인하세요.",
-        "openOn": "{{host}}에서 Slack 열기",
-        "otherDevice": "다른 기기에서 승인",
         "linkLabel": "Slack 승인 링크",
         "copied": "복사됨"
       }
@@ -31540,7 +31512,12 @@
       "youAndOthers_one": "나 외 {{count}}명",
       "youAndOthers_other": "나 외 {{count}}명",
       "shareAction": "공유",
-      "sharingOn": "켜짐"
+      "sharingOn": "켜짐",
+      "project": "프로젝트",
+      "boundProject": "연결된 프로젝트",
+      "boundProjectDetail": "선택 사항입니다. 연결하지 않으면 프로젝트 없이 자체 폴더로 동작합니다.",
+      "standaloneBot": "연결 안 함",
+      "secretGrantDetail": "봇 소유자가 승인한 실행에서 이 봇이 이 프로젝트 시크릿을 사용할 수 있게 합니다."
     },
     "failures": {
       "lookUnfinished": "마지막 둘러보기가 끝나지 않았습니다.",
@@ -32274,11 +32251,6 @@
     "rowCount_one": "항목 {{count}}개",
     "rowCount_other": "항목 {{count}}개"
   },
-  "workspaceCleanup": {
-    "removal": {
-      "replacementCheckoutKept": "새 체크아웃이 이 폴더를 사용 중이므로 폴더를 그대로 두었습니다"
-    }
-  },
   "queueBatch": {
     "changed": "대기열이 변경되었습니다. 최신 메시지를 확인한 뒤 다시 시도하세요.",
     "command": "대기 중인 슬래시 명령은 따로 보내야 합니다.",
@@ -32430,6 +32402,11 @@
         "history": "history",
         "eta": "eta"
       }
+    }
+  },
+  "workspaceCleanup": {
+    "removal": {
+      "replacementCheckoutKept": "새 체크아웃이 이 폴더를 사용 중이므로 폴더를 그대로 두었습니다"
     }
   }
 }

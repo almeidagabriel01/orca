@@ -1,4 +1,4 @@
-import { Copy, Loader2, Monitor, Server } from 'lucide-react'
+import { Copy, ExternalLink, Loader2, Monitor, Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { Button } from '@/components/ui/button'
@@ -8,12 +8,14 @@ import { agentCliProductName } from '@/components/agent-cli-update/agent-cli-pro
 import { openAgentCliUpdateFailure } from '@/components/agent-cli-update/agent-cli-update-failure-modal'
 import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import type { AgentCliHostStatus } from '@/store/slices/runtime-host-updates/agent-cli-host-status'
+import { agentCliManualUpdate } from '../../../../../shared/agent-launch/installation/agent-cli-update'
 import {
   agentCliUpdateHostRows,
   agentCliUpdateStartable,
   type AgentCliUpdateHost,
   type AgentCliUpdateHostRow
 } from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 export type AgentCliUpdateRow = AgentCliUpdateHostRow & { hostKey: string }
 
@@ -72,7 +74,7 @@ function AgentCliUpdateListRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const { update, run } = row
-  const manual = update && !update.runnable ? update.command : null
+  const manual = update ? agentCliManualUpdate(update) : null
   const product = agentCliProductName(row.agent, t, 'short')
   // Repeated Update, Try again and Copy buttons name the CLI and computer they act on, after the
   // visible label so speech and voice control match what is shown.
@@ -84,6 +86,8 @@ function AgentCliUpdateListRow({
   const tryAgain = t('agentCliUpdate.tryAgain', 'Try again')
   const updateLabel = t('agentCliUpdate.update', 'Update')
   const copyLabel = t('agentCliUpdate.copyCommand', 'Copy')
+  const openLabel = t('agentCliUpdate.open', 'Open')
+  const openInstructions = t('agentCliUpdate.openInstructions', 'Open update instructions')
   const failed = t('agentCliUpdate.failedStatus', 'Failed')
   return (
     <div>
@@ -165,14 +169,26 @@ function AgentCliUpdateListRow({
                   })}
                 </span>
               ) : null}
-              {manual ? (
+              {manual && 'url' in manual ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  aria-label={named(openInstructions)}
+                  data-attention-row-action=""
+                  onClick={(event) => openAppHttpLink(manual.url, { event })}
+                >
+                  <ExternalLink />
+                  {openLabel}
+                </Button>
+              ) : manual ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="xs"
                   aria-label={named(copyLabel)}
                   data-attention-row-action=""
-                  onClick={() => void copyAgentCliUpdateCommand(manual, t)}
+                  onClick={() => void copyAgentCliUpdateCommand(manual.command, t)}
                 >
                   <Copy />
                   {copyLabel}
@@ -195,8 +211,17 @@ function AgentCliUpdateListRow({
       </div>
       {manual ? (
         <p className="px-2 pb-1.5 text-2xs text-muted-foreground">
-          {t('agentCliUpdate.manualHint', 'Run in a terminal:')}{' '}
-          <code className="font-mono break-all text-foreground">{manual}</code>
+          {'url' in manual ? (
+            <>
+              {t('agentCliUpdate.updateInstructions', 'Update instructions:')}{' '}
+              <span className="break-all">{manual.url}</span>
+            </>
+          ) : (
+            <>
+              {t('agentCliUpdate.manualHint', 'Run in a terminal:')}{' '}
+              <code className="font-mono break-all text-foreground">{manual.command}</code>
+            </>
+          )}
         </p>
       ) : null}
     </div>

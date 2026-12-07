@@ -39,12 +39,8 @@ import {
 } from './status-bar-claude-accounts'
 import { handleRunningClaudeSessionsAfterSwitch } from '@/lib/provider-accounts/claude-account-switch-sessions'
 import { AccountRuntimeToggle } from '../composition/StatusBarAccountControls'
-import { InlineUsageSignInAction, InlineUsageSkeleton } from '../usage/InlineProviderUsage'
-import {
-  AccountUsageGauge,
-  AccountUsageNotChecked,
-  isClaudeAccountNotChecked
-} from './AccountUsageGauge'
+import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
+import { isClaudeAccountNotChecked, renderClaudeRowUsage } from './AccountUsageGauge'
 import {
   AccountManageLink,
   AccountSwitchSection,
@@ -60,6 +56,7 @@ import {
   useClaudeAccountSignIn,
   useOpenClaudeAccountSettings
 } from './claude-account-card-sign-in'
+import { useClaudeResetSlots } from './claude-reset-slots'
 
 const EMPTY_CLAUDE_ACCOUNTS = emptyClaudeAccountsState()
 
@@ -68,6 +65,7 @@ export function ClaudeSwitcherForOwner({
   iconOnly,
   asSubmenu = false,
   triggerContent,
+  renderTriggerContent,
   chatAction,
   ownerUsage,
   owner
@@ -241,6 +239,20 @@ export function ClaudeSwitcherForOwner({
     : (switchGroups.find((group) => group.key === selectedRuntimeKey) ?? switchGroups[0])
   const activeTarget = selectedGroup?.targets.find((target) => target.active)
   const panelShowsActiveAccount = !chatAction || !hasActiveRuntimeEnvironment
+  const resetSlots = useClaudeResetSlots({
+    claude,
+    hostEnvironmentId: activeRuntimeEnvironmentId,
+    hostSnapshot: hasActiveRuntimeEnvironment ? ownerUsage.accounts : null,
+    hostLabel: providerAccountHostLabel,
+    menuOpen: open,
+    asSubmenu,
+    disabled: Boolean(chatAction),
+    isWsl: wslHostDistro !== null || selectedGroup?.runtimeTarget.runtime === 'wsl',
+    needsSignIn: Boolean(activeTarget?.needsSignIn),
+    activeAccountLabel: rosterKnown ? activeTarget?.label : undefined,
+    resolveHostAccountLabel: (id) =>
+      selectedGroup?.targets.find((target) => target.id === id)?.label
+  })
 
   const accountControl = providerChatAccountControl(
     'claude',
@@ -273,26 +285,8 @@ export function ClaudeSwitcherForOwner({
     'auto.components.status.bar.tooltip.claude.waiting.label',
     'Updates when Claude runs'
   )
-  const rowUsage = (
-    inactiveUsage: (typeof rows)[number]['inactiveUsage'],
-    target: (typeof rows)[number]['target']
-  ): React.ReactNode => {
-    if (inactiveUsage?.isFetching && !inactiveUsage.rateLimits) {
-      return <InlineUsageSkeleton />
-    }
-    if (inactiveUsage?.rateLimits) {
-      return (
-        <AccountUsageGauge
-          limits={inactiveUsage.rateLimits}
-          isFetching={inactiveUsage.isFetching}
-        />
-      )
-    }
-    // Why local only: an older host publishes no per-account readings, so "not checked" could be false.
-    return claudeInactiveUsageId(target) && !hasActiveRuntimeEnvironment ? (
-      <AccountUsageNotChecked />
-    ) : null
-  }
+  // Why: `claude` and the rows come from the same owner snapshot, so its active row is the reading's account.
+  const liveActiveUsage = chatAction ? null : claude
   const renderRow = ({
     target,
     inactiveUsage,
@@ -341,7 +335,9 @@ export function ClaudeSwitcherForOwner({
         ) : undefined
       }
     >
-      {target.needsSignIn && !target.usableAccountId ? null : rowUsage(inactiveUsage, target)}
+      {target.needsSignIn && !target.usableAccountId
+        ? null
+        : renderClaudeRowUsage(target, inactiveUsage, liveActiveUsage, hasActiveRuntimeEnvironment)}
     </AccountSwitchRowItem>
   )
 
@@ -350,7 +346,11 @@ export function ClaudeSwitcherForOwner({
       provider={claude}
       iconOnly={iconOnly}
       asSubmenu={asSubmenu}
-      triggerContent={triggerContent}
+      triggerContent={
+        renderTriggerContent ? renderTriggerContent(resetSlots.rowAction) : triggerContent
+      }
+      dialog={resetSlots.dialog}
+      panelFooter={resetSlots.panelFooter}
       trigger={accountControl?.button}
       ariaLabel={t(
         'auto.components.status.bar.StatusBar.3dd7ddfae1',

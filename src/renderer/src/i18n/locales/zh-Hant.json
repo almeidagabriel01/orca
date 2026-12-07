@@ -1991,6 +1991,9 @@
     "browserUse": {
       "teamDisabled": "你的團隊已關閉代理程式使用瀏覽器的功能。"
     },
+    "keepAwake": {
+      "teamDisabled": "你的團隊已關閉「保持電腦處於喚醒狀態」。"
+    },
     "artifacts": {
       "teamDisabled": "你的團隊已關閉成品分享。"
     },
@@ -2286,6 +2289,14 @@
       "keywordCooldown": "等待",
       "keywordSecurity": "安全性"
     },
+    "pairedServerAccess": {
+      "thisServer": "此伺服器",
+      "sectionTitle": "來自其他電腦的訊息",
+      "tooltip": "已允許電腦上的代理程式可以向這裡的機器人傳送訊息和請求。",
+      "switchLabel": "允許 {{server}} 上的代理程式傳訊息給這裡的機器人",
+      "updateServer": "請更新 {{server}} 上的 Orca",
+      "sharedAgent": "{{agent}}（共用）"
+    },
     "about": {
       "star": {
         "starred": "已加星號"
@@ -2355,6 +2366,19 @@
         "unvetted": "未經驗證的版本可能無法正常運作；可降級至舊版。"
       }
     },
+    "projectRunHost": {
+      "useGlobal": "使用全域預設值（{{value0}}）",
+      "label": "執行於",
+      "description": "建立並執行此專案新工作區的主機。建立時仍可選擇其他主機。"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} 不再執行重型工作，因此改用 {{value1}}。"
+    },
+    "heavyRunHostDefault": {
+      "label": "重型工作執行於",
+      "description": "當專案沒有自己的「執行於」主機時，新工作區和重型命令送往的主機。「自動」會繼續依專案選擇。",
+      "automatic": "自動"
+    },
     "projectAgentDefaults": {
       "title": "代理程式預設值",
       "description": "此專案中新工作的預設代理程式、以聊天或終端機開啟、模型和帳戶。未設定的選項沿用此主機的預設值。",
@@ -2374,34 +2398,19 @@
       "saveFailed": "無法儲存專案預設值。請檢查連線，並在需要時更新專案的執行環境。",
       "keywords": "代理程式 模型 推理 強度 帳戶 預設 開啟方式 聊天 終端機 介面"
     },
-    "heavyRunHostDefault": {
-      "label": "重型工作執行於",
-      "description": "當專案沒有自己的「執行於」主機時，新工作區和重型命令送往的主機。「自動」會繼續依專案選擇。",
-      "automatic": "自動"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} 不再執行重型工作，因此改用 {{value1}}。"
-    },
-    "projectRunHost": {
-      "useGlobal": "使用全域預設值（{{value0}}）",
-      "label": "執行於",
-      "description": "建立並執行此專案新工作區的主機。建立時仍可選擇其他主機。"
-    },
-    "pairedServerAccess": {
-      "thisServer": "此伺服器",
-      "sectionTitle": "來自其他電腦的訊息",
-      "tooltip": "已允許電腦上的代理程式可以向這裡的機器人傳送訊息和請求。",
-      "switchLabel": "允許 {{server}} 上的代理程式傳訊息給這裡的機器人",
-      "updateServer": "請更新 {{server}} 上的 Orca",
-      "sharedAgent": "{{agent}}（共用）"
-    },
-    "keepAwake": {
-      "teamDisabled": "你的團隊已關閉「保持電腦處於喚醒狀態」。"
-    },
     "integrations": {
       "gitea": {
         "tokenNeedsServerUrlMessage": "<tokenEnv>{{tokenEnv}}</tokenEnv> 已設定。請在下方輸入你的 Gitea 伺服器 URL（或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>），讓 Orca 只將你的權杖傳送至你的 Gitea 主機。",
-        "configureServerUrlMessage": "Orca 會透過 Git 遠端偵測公開存放庫。若要使用私人存放庫，請設定 <tokenEnv>{{tokenEnv}}</tokenEnv>，並在下方輸入你的 Gitea 伺服器 URL（或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>）。"
+        "configureServerUrlMessage": "Orca 會透過 Git 遠端偵測公開存放庫。若要使用私人存放庫，請設定 <tokenEnv>{{tokenEnv}}</tokenEnv>，並在下方輸入你的 Gitea 伺服器 URL（或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>）。",
+        "invalidServerUrl": "請輸入有效的 http:// 或 https:// Gitea 伺服器 URL。",
+        "serverUrlPlaceholder": "https://git.company.com",
+        "serverUrlLabel": "Gitea 伺服器 URL",
+        "saveServerUrl": "儲存",
+        "saveFailed": "無法儲存 Gitea 伺服器 URL。",
+        "envOverrideNotice": "此環境已設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>，將覆寫設定中儲存的 URL。",
+        "remoteHostUnsupported": "請更新此主機上的 Orca 或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> 以設定 Gitea 伺服器 URL。",
+        "loadFailed": "無法載入此主機儲存的 Gitea 伺服器 URL。",
+        "retryLoad": "重試"
       }
     }
   },
@@ -10283,47 +10292,22 @@
           "removeProjectCheckout": "從 Orca 中刪除此檢出。此專案的其他檢出將保留。",
           "ee5a290616": "作為資料夾開啟。Git 功能對此工作區不可用。",
           "323debba71": "類型：",
-          "hostSetupStateReady": "就緒",
-          "hostSetupStateNotSetUp": "未設定",
-          "hostSetupStateSettingUp": "設定中",
-          "hostSetupStateError": "錯誤",
-          "hostSetupStateUnsupported": "不支援",
-          "removeSetup": "移除",
           "hostSetupBlockedVersion": "Orca 伺服器版本不相容",
           "hostSetupMissingCapability": "在此主機上更新 Orca 以設定專案",
-          "hostSetupConnectionRequired": "請先連線此主機，再匯入或複製專案",
           "setupExistingFolderPathPlaceholder": "/path/to/project/on/host",
           "cloneUrlPlaceholder": "存放庫 URL",
           "cloneDestinationPlaceholder": "/destination/on/host",
           "setupKindGit": "Git 存放庫",
           "setupKindFolder": "資料夾",
           "settingUpHost": "匯入中...",
-          "addingProject": "正在新增...",
-          "setupHost": "新增專案",
           "cloningHost": "複製中...",
           "cloneHost": "複製",
-          "creatingPendingSetup": "正在新增...",
           "499a437335": "身分",
           "hostSetupCheckingCapability": "檢查主機能力",
-          "addProjectHost": "將專案新增到主機",
-          "addProjectHostHelp": "選擇此專案還應在何處可用。",
-          "closeHostSetup": "關閉",
-          "setupHostLabel": "主機",
-          "browseFolder": "瀏覽資料夾",
-          "browseFolderHelp": "使用此主機上已有的檢出或資料夾。",
-          "otherWaysToAdd": "其他新增方式",
           "cloneFromUrl": "從 URL 複製",
-          "cloneFromUrlHelp": "將此存放庫複製到所選主機。",
-          "addPlannedHost": "新增主機預留位置",
-          "addPlannedHostHelp": "記下此主機，稍後再完成新增專案。",
           "existingFolder": "已有資料夾",
-          "addPlannedHostToHost": "新增 {{host}}",
-          "addPlannedHostConfirm": "這僅記錄專案應在此主機上可用。你可以稍後新增資料夾或複製。",
           "projectRuntimeDescription": "選擇此專案執行在 Windows 還是 WSL。",
-          "hostStateDisconnected": "已中斷連線",
-          "hostStateUnknown": "未知",
           "nestedHostLabel": "{{value0}} 經由 {{value1}}",
-          "hostStateWorkspaceWindowClosed": "工作區視窗已關閉",
           "externalWorktrees": "外部工作樹",
           "externalWorktreesDescription": "覆寫此專案是否顯示在 Orca 外部建立的工作樹的設定。",
           "externalWorktreesInherited": "使用全域：{{value0}}",
@@ -14156,6 +14140,9 @@
           "fffab5890b": "使用 SIXEL、iTerm2 (IIP) 和 Kitty 圖形協定直接在終端機中顯示影像。",
           "08db7947d8": "內嵌影像"
         },
+        "CopilotAccountsSection": {
+          "statusLoadFailed": "無法讀取 Copilot CLI 登入資訊"
+        },
         "CursorAccountsSection": {
           "source": {
             "keychain": "macOS 鑰匙圈（cursor-agent）",
@@ -15216,8 +15203,8 @@
           "done": "帳號已同步。",
           "label": "立即同步"
         },
-        "CopilotAccountsSection": {
-          "statusLoadFailed": "無法讀取 Copilot CLI 登入資訊"
+        "DeepSeekAccountsSection": {
+          "usingEnvOnHostHelp": "Orca 會讀取 {{host}} 環境中的 DEEPSEEK_API_KEY。在下方儲存金鑰即可改用該金鑰。"
         }
       },
       "right": {
@@ -21218,7 +21205,6 @@
         "botToolsNeedStatusHooks": "{{agent}} 機器人需要代理程式狀態鉤子：機器人的工具正是透過它們以機器人身分運作。請在「設定 → 代理程式」中為 {{agent}} 開啟，然後開始新的聊天。",
         "botToolsGatewayOutdated": "{{agent}} 的閘道仍在執行舊版 Orca 外掛，因此此機器人的工具無法以機器人身分運作。請執行 `hermes gateway stop`，然後開始新的聊天。",
         "launchPreparationFailed": "Orca 無法在執行此聊天的電腦上準備啟動 {{agent}}。",
-        "conversationOpenElsewhere": "Codex 尚未關閉此對話。請稍後重試，或關閉其他 Codex 終端機。",
         "conversationOpenInTerminal": "{{agent}} 已在另一個終端機中執行此對話。請在該處結束 {{agent}} 或關閉該終端機，以便在此繼續。",
         "chooseClaudeAccount": "請在 Claude 帳戶設定中選擇或新增一個。",
         "chooseClaudeAccountThenRunCommand": "請在 Claude 帳戶設定中選擇或新增一個，然後重新執行 /{{command}}。",
@@ -21670,7 +21656,10 @@
           "triedSearch": "嘗試搜尋",
           "triedList": "嘗試列出",
           "triedFetch": "嘗試取得",
-          "triedSearchWeb": "嘗試搜尋網頁"
+          "triedSearchWeb": "嘗試搜尋網頁",
+          "task": "任務",
+          "scheduling": "正在排程",
+          "scheduled": "已排程"
         },
         "runBrowserOne": "已使用瀏覽器",
         "runPlanOne": "已更新計畫",
@@ -22097,8 +22086,16 @@
         "showLess": "收合"
       },
       "visualUnavailable": "視覺化不可用",
+      "visualImageNotFound": "找不到圖片",
+      "visualImageNotAnImage": "不是圖片檔案",
+      "visualImageTooLarge": "圖片太大",
+      "visualImageUnavailable": "圖片無法使用",
+      "visualShareImagesLeftOut": "部分圖片無法放入分享的副本，將以預留位置顯示：{{names}}",
       "visualLoading": "正在載入視覺化",
       "visualOpenInNewTab": "在新分頁中開啟",
+      "promptSuggestion": {
+        "accept": "採用建議"
+      },
       "queuedMessages": {
         "steer": "引導",
         "send": "傳送",
@@ -23071,13 +23068,6 @@
         },
         "stillFailing": "重新連線後仍然失敗。"
       },
-      "account": {
-        "followHost": "所選帳戶",
-        "title": "帳戶",
-        "locked": "此聊天會保留其開始時使用的帳戶。",
-        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
-        "changeFailed": "無法變更帳戶。"
-      },
       "agentSwitch": {
         "title": "繼續使用",
         "hostAccount": "主機帳戶",
@@ -23101,11 +23091,13 @@
         "refusedTurnRunning": "代理程式仍在回應，因此未切換對話。要停止這一輪並改用 {{target}} 繼續嗎？",
         "agyEveryChat": "切換所有 Antigravity 對話"
       },
-      "visualImageNotFound": "找不到圖片",
-      "visualImageNotAnImage": "不是圖片檔案",
-      "visualImageTooLarge": "圖片太大",
-      "visualImageUnavailable": "圖片無法使用",
-      "visualShareImagesLeftOut": "部分圖片無法放入分享的副本，將以預留位置顯示：{{names}}",
+      "account": {
+        "followHost": "所選帳戶",
+        "title": "帳戶",
+        "locked": "此聊天會保留其開始時使用的帳戶。",
+        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
+        "changeFailed": "無法變更帳戶。"
+      },
       "reply": {
         "action": "回覆",
         "showOriginal": "顯示原始訊息",
@@ -23178,9 +23170,6 @@
         "label": "透過 9router 的模型與帳號",
         "unreachable": "無法連線到 127.0.0.1:20128 的 9router",
         "unreachableHint": "請開啟通往 VPS 的通道（連接埠 20128）；參見 docs/nine-router-tunnel.md。"
-      },
-      "promptSuggestion": {
-        "accept": "採用建議"
       }
     },
     "tab": {
@@ -24652,6 +24641,24 @@
         "removeSentNotes": "移除"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "側邊聊天",
+        "close": "關閉 {{name}}",
+        "new": "新增側邊聊天",
+        "newShort": "新增",
+        "starting": "正在啟動…",
+        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
+        "slashHint": "你也可以在聊天中輸入 /side。",
+        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
+        "cannotFork": "此聊天無法啟動側邊聊天。",
+        "startFailed": "側邊聊天未能啟動。請再試一次。"
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
+      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24706,24 +24713,6 @@
           "showAntigravityClaudeGpt": "在狀態列顯示 Claude/GPT",
           "showAntigravityClaudeGptDesc": "在狀態列中，除工作階段與每週外，也包含 Antigravity Claude/GPT 集區視窗"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
-      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "側邊聊天",
-        "close": "關閉 {{name}}",
-        "new": "新增側邊聊天",
-        "newShort": "新增",
-        "starting": "正在啟動…",
-        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
-        "slashHint": "你也可以在聊天中輸入 /side。",
-        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
-        "cannotFork": "此聊天無法啟動側邊聊天。",
-        "startFailed": "側邊聊天未能啟動。請再試一次。"
       }
     }
   },
@@ -26327,17 +26316,7 @@
       "addEmoji": "新增表情符號",
       "addEmojiTooltip": "新增表情符號（或輸入 :）",
       "noEmojiFound": "找不到表情符號",
-      "labels": "標籤：{{labels}}",
-      "peek": {
-        "closed": "已關閉",
-        "open": "開啟中",
-        "merged": "已合併",
-        "draft": "草稿",
-        "failing": "失敗",
-        "running": "待處理",
-        "cancelled": "已取消",
-        "passing": "通過"
-      }
+      "labels": "標籤：{{labels}}"
     },
     "attachments": {
       "updateRuntime": "更新遠端執行環境以更改工作區連結",
@@ -28548,13 +28527,11 @@
         "many": "{{bots}} 目前會在 GitHub 上回覆。再次以 @{{login}} 登入前，將暫停在 GitHub 上回覆。"
       },
       "pill": {
-        "on": "<name/> 已在 GitHub 上啟用",
         "saved": "GitHub 已儲存你的變更",
         "addedRepositories_other": "已新增 {{count}} 個存放庫",
         "added": "已新增 {{names}}",
         "adding": "正在將 <name/> 新增到 GitHub",
         "stop": "停止將 {{name}} 新增到 GitHub",
-        "review": "檢視",
         "expand": "展開",
         "stopTip": "停止"
       },
@@ -29617,8 +29594,6 @@
         "note": "此連結僅可使用一次。請在開啟連結的裝置上用你自己的 Slack 帳戶登入；Orca Cloud 會將核准結果傳回 {{host}}。",
         "noteUntilHere": "此連結僅可使用一次，有效期限為 {{time}}。請在開啟連結的裝置上用你自己的 Slack 帳戶登入。",
         "noteHere": "此連結僅可使用一次。請在開啟連結的裝置上用你自己的 Slack 帳戶登入。",
-        "openOn": "在 {{host}} 上開啟 Slack",
-        "otherDevice": "在其他裝置上核准",
         "linkLabel": "Slack 核准連結",
         "copied": "已複製"
       }
@@ -31509,11 +31484,6 @@
     "itemNoLongerNeedsYou": "不再需要你",
     "rowCount_other": "{{count}} 項"
   },
-  "workspaceCleanup": {
-    "removal": {
-      "replacementCheckoutKept": "新的檢出副本正在使用此資料夾，因此保留了該資料夾"
-    }
-  },
   "queueBatch": {
     "changed": "佇列已變更。請查看最新訊息後再試一次。",
     "command": "佇列中的斜線指令必須單獨傳送。",
@@ -31665,6 +31635,11 @@
         "history": "history",
         "eta": "eta"
       }
+    }
+  },
+  "workspaceCleanup": {
+    "removal": {
+      "replacementCheckoutKept": "新的檢出副本正在使用此資料夾，因此保留了該資料夾"
     }
   }
 }

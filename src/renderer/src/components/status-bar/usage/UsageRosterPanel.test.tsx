@@ -12,6 +12,9 @@ vi.mock('./usage-meter', () => ({
 }))
 afterEach(cleanup)
 
+// ast-grep-ignore: test-no-wall-clock -- the panel shows ages relative to the real clock
+const NOW = Date.now()
+
 it('does not mount account drill-ins while the owner cannot provide account actions', () => {
   function Panel({ available }: { available: boolean }) {
     return (
@@ -129,13 +132,11 @@ it('flags an old reading from a failed read with its age, reason and a retry', (
                 weekly: {
                   usedPercent: 100,
                   windowMinutes: 10080,
-                  // ast-grep-ignore: test-no-wall-clock -- the panel shows ages relative to the real clock
-                  resetsAt: Date.now() + 1e8,
+                  resetsAt: NOW + 1e8,
                   resetDescription: null
                 },
                 error: 'Claude usage updates the next time Claude runs.',
-                // ast-grep-ignore: test-no-wall-clock -- the panel shows ages relative to the real clock
-                updatedAt: Date.now() - 22 * 3_600_000,
+                updatedAt: NOW - 22 * 3_600_000,
                 usageMetadata: { failureKind: 'stale-token' }
               }
             ]}

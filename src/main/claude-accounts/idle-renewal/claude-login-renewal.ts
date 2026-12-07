@@ -1,11 +1,10 @@
-import { readFile, rm } from 'node:fs/promises'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   claudeSecretNeedsRefresh,
   hasClaudeRefreshToken,
   isValidSecretContents
 } from '../../../shared/agent-accounts/account-sync-secrets'
-import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
 
 export type ClaudeRenewalFailure = 'network' | 'refused' | 'other'
 export type ClaudeRenewalOutcome =
@@ -33,6 +32,13 @@ const readText = (path: string): Promise<string | null> => readFile(path, 'utf8'
 const isUsable = (contents: string | null): contents is string =>
   contents !== null && isValidSecretContents(contents) && hasClaudeRefreshToken(contents)
 
+// Linux only (the renewal never runs elsewhere), so a 0600 staged file and a rename are atomic.
+async function writeCredentials(path: string, contents: string): Promise<void> {
+  const staged = `${path}.${process.pid}.orca-tmp`
+  await writeFile(staged, contents, { mode: 0o600 })
+  await rename(staged, path)
+}
+
 // The output is classified and dropped; it is never logged.
 function classifyFailure(output: string): ClaudeRenewalFailure {
   if (/invalid_grant|revoked|\b40[13]\b|log ?in|authenticat/i.test(output)) {
@@ -59,7 +65,7 @@ export function createClaudeLoginRenewal(deps: ClaudeLoginRenewalDeps) {
     // A run cut short mid-write leaves the backup as the only whole copy.
     const saved = isUsable(before) ? null : await readText(backup)
     if (isUsable(saved)) {
-      await writeSecureFileAsync(file, saved)
+      await writeCredentials(file, saved)
       before = saved
     }
     // Claude Code renews only within 5 minutes of expiry; asking earlier spends a message for nothing.
@@ -78,14 +84,14 @@ export function createClaudeLoginRenewal(deps: ClaudeLoginRenewalDeps) {
     if (await deps.isLoginInUse(home, systemDefault)) {
       return 'in-use'
     }
-    await writeSecureFileAsync(backup, before)
+    await writeCredentials(backup, before)
     const output = await deps.runClaude(home, systemDefault).then(
       (result) => result.output,
       (error: unknown) => String(error)
     )
     let after = await readText(file)
     if (!isUsable(after)) {
-      await writeSecureFileAsync(file, before)
+      await writeCredentials(file, before)
       after = before
     }
     await rm(backup, { force: true })

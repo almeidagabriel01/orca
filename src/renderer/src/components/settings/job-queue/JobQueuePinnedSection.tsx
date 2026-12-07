@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { getIntlLocale } from '@/i18n/intl-locale'
+import { getIntlLocale } from '@/i18n/i18n'
 import type { PinnedSignature } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import {
   callQueueListPinned,

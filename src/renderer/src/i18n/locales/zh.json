@@ -32137,7 +32137,30 @@
       "autoFloor": "下限（自动）",
       "autoCeiling": "上限（自动）",
       "autoCeilingDescription": "自动上限永远不会超过此值。",
-      "allowSearchDescription": "Which commands may run on the Mac."
+      "allowSearchDescription": "Which commands may run on the Mac.",
+      "priorityRules": "优先级",
+      "tuningRules": "自动上限调节",
+      "restorePriority": "恢复默认值",
+      "importantPatterns": "重要命令",
+      "finishingPatterns": "项目即将完成的标志",
+      "onePattern": "每行一个模式。",
+      "importantBonusMs": "重要命令优先量（秒）",
+      "finishingBonusMs": "即将完成项目优先量（秒）",
+      "finishingWindowMs": "发布信号有效时间（秒）",
+      "learnedBoostMs": "每次手动排序的权重（秒）",
+      "learnedBoostMax": "学习调整上限",
+      "learnedBoostHalfLifeDays": "学习值减半天数",
+      "maxWaitMs": "优先执行前的最长等待（秒）",
+      "quickJobMs": "快速任务上限（秒）",
+      "concurrencyRaiseIntervalMs": "两次上调间隔（秒）",
+      "concurrencyLowerIntervalMs": "两次下调间隔（秒）",
+      "concurrencyCpuHigh": "下调上限的 CPU 负载（0 到 1）",
+      "concurrencyCpuLow": "仍可上调的 CPU 负载（0 到 1）",
+      "concurrencySlowdownRatio": "下调上限的变慢倍数",
+      "concurrencyOomShrink": "内存不足后保留的比例",
+      "concurrencyOomCooldownMs": "内存不足后暂停上调（秒）",
+      "seedHistoryPath": "首次使用时导入的历史",
+      "seedHistoryPathDescription": "vps-heavy 的 history.jsonl 文件，只导入一次。"
     }
   }
 }

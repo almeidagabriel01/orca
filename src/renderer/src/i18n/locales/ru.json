@@ -33980,7 +33980,30 @@
       "autoFloor": "Минимум (авто)",
       "autoCeiling": "Максимум (авто)",
       "autoCeilingDescription": "Автоматический максимум никогда не превышает это значение.",
-      "allowSearchDescription": "Which commands may run on the Mac."
+      "allowSearchDescription": "Which commands may run on the Mac.",
+      "priorityRules": "Приоритет",
+      "tuningRules": "Настройка автоматического максимума",
+      "restorePriority": "Вернуть по умолчанию",
+      "importantPatterns": "Важные команды",
+      "finishingPatterns": "Признаки завершения проекта",
+      "onePattern": "Один шаблон на строку.",
+      "importantBonusMs": "Фора важных команд (с)",
+      "finishingBonusMs": "Фора завершающихся проектов (с)",
+      "finishingWindowMs": "Сколько действует признак релиза (с)",
+      "learnedBoostMs": "Вес ручной перестановки (с)",
+      "learnedBoostMax": "Предел выученной поправки",
+      "learnedBoostHalfLifeDays": "Дней до уполовинивания поправки",
+      "maxWaitMs": "Предельное ожидание до первой очереди (с)",
+      "quickJobMs": "Быстрой считается до (с)",
+      "concurrencyRaiseIntervalMs": "Секунд между повышениями",
+      "concurrencyLowerIntervalMs": "Секунд между понижениями",
+      "concurrencyCpuHigh": "Загрузка CPU для понижения (0–1)",
+      "concurrencyCpuLow": "Загрузка CPU, допускающая повышение (0–1)",
+      "concurrencySlowdownRatio": "Замедление для понижения (раз)",
+      "concurrencyOomShrink": "Доля максимума после нехватки памяти",
+      "concurrencyOomCooldownMs": "Секунд без повышения после нехватки памяти",
+      "seedHistoryPath": "История, импортируемая при первом запуске",
+      "seedHistoryPathDescription": "Файл history.jsonl от vps-heavy. Импортируется один раз."
     }
   }
 }

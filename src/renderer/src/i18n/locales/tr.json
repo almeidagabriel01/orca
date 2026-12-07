@@ -32462,7 +32462,30 @@
       "autoFloor": "Alt sınır (otomatik)",
       "autoCeiling": "Üst sınır (otomatik)",
       "autoCeilingDescription": "Otomatik üst sınır bu değeri hiç aşmaz.",
-      "allowSearchDescription": "Which commands may run on the Mac."
+      "allowSearchDescription": "Which commands may run on the Mac.",
+      "priorityRules": "Öncelik",
+      "tuningRules": "Otomatik üst sınır ayarı",
+      "restorePriority": "Varsayılanlara dön",
+      "importantPatterns": "Önemli komutlar",
+      "finishingPatterns": "Projenin bitmek üzere olduğunun işaretleri",
+      "onePattern": "Her satıra bir desen.",
+      "importantBonusMs": "Önemli komutların avansı (sn)",
+      "finishingBonusMs": "Bitmek üzere olan projelerin avansı (sn)",
+      "finishingWindowMs": "Sürüm işaretinin geçerlilik süresi (sn)",
+      "learnedBoostMs": "Her elle sıralamanın ağırlığı (sn)",
+      "learnedBoostMax": "Öğrenilen en büyük ayar",
+      "learnedBoostHalfLifeDays": "Öğrenilenin yarıya inme süresi (gün)",
+      "maxWaitMs": "Öne geçmeden önceki en uzun bekleme (sn)",
+      "quickJobMs": "Hızlı sayılma sınırı (sn)",
+      "concurrencyRaiseIntervalMs": "Artışlar arası saniye",
+      "concurrencyLowerIntervalMs": "Azaltmalar arası saniye",
+      "concurrencyCpuHigh": "Üst sınırı düşüren CPU yükü (0-1)",
+      "concurrencyCpuLow": "Artışa izin veren CPU yükü (0-1)",
+      "concurrencySlowdownRatio": "Üst sınırı düşüren yavaşlama (kat)",
+      "concurrencyOomShrink": "Bellek kapanmasından sonra kalan pay",
+      "concurrencyOomCooldownMs": "Bellek kapanmasından sonra artışsız saniye",
+      "seedHistoryPath": "İlk kullanımda içe aktarılan geçmiş",
+      "seedHistoryPathDescription": "vps-heavy history.jsonl dosyası. Yalnızca bir kez aktarılır."
     }
   }
 }

@@ -1,3 +1,4 @@
+import { USAGE_POPOVER_COLLISION_PADDING } from './usage-popover-collision-padding'
 import React, { useRef } from 'react'
 import {
   DropdownMenu,
@@ -109,7 +110,7 @@ export function ProviderDetailsMenu({
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent
           {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-          collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
+          collisionPadding={USAGE_POPOVER_COLLISION_PADDING}
           scrollable
           className="w-[440px] max-w-[calc(100vw-1rem)]"
         >
@@ -141,6 +142,7 @@ export function ProviderDetailsMenu({
         side="top"
         align="start"
         sideOffset={8}
+        collisionPadding={USAGE_POPOVER_COLLISION_PADDING}
         className="w-[440px] max-w-[calc(100vw-1rem)]"
         onPointerDownOutside={menuFocusHandoff.onPointerDownOutside}
         onCloseAutoFocus={menuFocusHandoff.onCloseAutoFocus}

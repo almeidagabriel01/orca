@@ -1,3 +1,4 @@
+import { USAGE_POPOVER_COLLISION_PADDING } from './usage/usage-popover-collision-padding'
 import React, { useId } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -260,8 +261,7 @@ export function StatusBarUsageArea({
                 side="top"
                 align="start"
                 sideOffset={8}
-                // Reserve footer height so the popover and drill-in submenus stay above the status bar.
-                collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
+                collisionPadding={USAGE_POPOVER_COLLISION_PADDING}
                 variant="picker"
                 className="w-[440px] max-w-[calc(100vw-1rem)]"
                 onPointerDownOutside={usageMenuFocusHandoff.onPointerDownOutside}

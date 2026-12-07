@@ -542,7 +542,9 @@
     "worktree.set",
     "worktree.show",
     "worktree.sleep",
-    "worktree.teardownMissingTerminals"
+    "worktree.teardownMissingTerminals",
+    "agentSession.markContinuedTo",
+    "agentSession.switchAgent"
   ],
   "filtered": [
     "agent.list",
@@ -700,14 +702,12 @@
     "agentCliUpdate.run",
     "agentCliUpdate.subscribe",
     "agentHooks.prepareCodexForWslPane",
-    "agentSession.markContinuedTo",
     "agentSession.restartContinue",
     "agentSession.restartLaunchSettled",
     "agentSession.restartResumable",
     "agentSession.restartResumableDismiss",
     "agentSession.restartResume",
     "agentSession.subscribeTurnCompletions",
-    "agentSession.switchAgent",
     "agentSession.toolCaller",
     "agentTeams.prepareLaunch",
     "agentTeams.tmuxCompat",
@@ -1929,7 +1929,9 @@
       "worktree.set",
       "worktree.show",
       "worktree.sleep",
-      "worktree.teardownMissingTerminals"
+      "worktree.teardownMissingTerminals",
+      "agentSession.markContinuedTo",
+      "agentSession.switchAgent"
     ]
   },
   "homeTabs": {

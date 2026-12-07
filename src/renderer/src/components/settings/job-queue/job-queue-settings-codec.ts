@@ -25,6 +25,7 @@ export function parsePairs(text: string): [string, string][] {
     const at = line.lastIndexOf('=')
     const key = line.slice(0, at).trim()
     const value = line.slice(at + 1).trim()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a two-element array literal built from two strings.
     return at > 0 && key && value ? [[key, value] as [string, string]] : []
   })
 }

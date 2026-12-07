@@ -35,6 +35,7 @@ export function parseQueueRunArgs(rawArgs: readonly string[], defaultCwd: string
   return {
     command: args.slice(separator + 1).join(' '),
     cwd: value('cwd') ?? defaultCwd,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the value was checked against the three hosts above.
     host: host as 'auto' | 'vps' | 'mac',
     ...(priority !== undefined ? { priority: Number(priority) } : {}),
     json: options.includes('--json')

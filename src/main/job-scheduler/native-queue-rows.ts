@@ -101,10 +101,12 @@ export async function collectHeavyCommandQueue(
   store: MemorySnapshotStore
 ): Promise<HeavyCommandQueue | null> {
   const sample = await sampleHeavyCommandQueue()
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: both members are checked before use.
   const host = store as Partial<QueueRuntimeStore>
   const queue =
     host.getSettings && host.getProfileStorageDirectory
-      ? await addNativeQueue(sample, host as QueueRuntimeStore).catch(() => sample)
+      ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: both members were just checked.
+        await addNativeQueue(sample, host as QueueRuntimeStore).catch(() => sample)
       : sample
   return queue && attributeHeavyQueueWorkspaces(queue, store)
 }

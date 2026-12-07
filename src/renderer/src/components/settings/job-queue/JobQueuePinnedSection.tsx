@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { getIntlLocale } from '@/i18n/intl-locale'
 import type { PinnedSignature } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import {
   callQueueListPinned,
@@ -10,7 +11,7 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 function formatShortDate(epochMs: number): string {
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(getIntlLocale(), {
       dateStyle: 'short',
       timeStyle: 'short'
     }).format(new Date(epochMs))

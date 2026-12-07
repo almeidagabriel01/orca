@@ -13,6 +13,7 @@
 1 src/main/bots/bot-access-request-watch.ts
 1 src/main/browser/extensions/native-messaging/browser-extension-native-ports.ts
 1 src/main/browser/extensions/web-store/browser-extension-webstore-updater.ts
+1 src/main/claude-accounts/idle-renewal/claude-idle-renewal-host.ts # why: Linux owner checks saved logins for expiry every minute; unref'd, and the check is a no-op until the user-set interval elapses
 1 src/main/cli/appimage/appimage-serve-preparation.ts
 1 src/main/codex-accounts/login/codex-login-session.ts
 1 src/main/codex/configuration/homes/codex-windows-sandbox-read-grant.ts

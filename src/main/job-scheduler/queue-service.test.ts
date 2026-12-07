@@ -69,6 +69,7 @@ function fake(host: HostId, reachable: boolean, results: ExecOutcome[]) {
   return { executor, ran, state, release: () => gates.shift()?.() }
 }
 
+// ast-grep-ignore: test-no-real-time-wait -- the queue pumps over real async fs history loads; no single condition to wait on
 const flush = () => new Promise((resolve) => setTimeout(resolve, 10))
 
 const generousCapacity = (
@@ -493,6 +494,7 @@ describe('helpers', () => {
       getProfileStorageDirectory: () => mkdtempSync(join(tmpdir(), 'queue-')),
       getSettings: () => saved,
       updateSettings: (patch: Record<string, unknown>) => {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test patch only carries jobScheduler.
         saved = { ...saved, ...(patch as typeof saved) }
       }
     }

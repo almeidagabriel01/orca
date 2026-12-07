@@ -64,6 +64,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     minRemainingMs: num(r.minRemainingMs, d.minRemainingMs, 0),
     defaultDurationMs: num(r.defaultDurationMs, d.defaultDurationMs, 1000),
     defaultMemoryBytes: num(r.defaultMemoryBytes, d.defaultMemoryBytes, 0),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: entries were filtered to numbers just above.
     kindDefaultDurationMs: Object.fromEntries(
       Object.entries(kinds).filter(([, v]) => typeof v === 'number' && v >= 1000)
     ) as Record<string, number>,

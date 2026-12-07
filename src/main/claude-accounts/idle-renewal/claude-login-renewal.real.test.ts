@@ -19,6 +19,7 @@ it.skipIf(!home)(
       const oauth = JSON.parse(await readFile(file, 'utf8')).claudeAiOauth
       return {
         access: createHash('sha256').update(oauth.accessToken).digest('hex').slice(0, 6),
+        // ast-grep-ignore: test-no-wall-clock -- manual real-account run reports the live token lifetime
         hoursLeft: (oauth.expiresAt - Date.now()) / 3_600_000
       }
     }

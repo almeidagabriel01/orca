@@ -17,6 +17,7 @@ const SEED_ROWS = 2_000 // ponytail: só as últimas linhas; o histórico guarda
 
 function parse(line: string): Row | null {
   try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every field read from the parsed row is checked right below.
     const r = JSON.parse(line) as Row
     return typeof r.k === 'string' &&
       typeof r.proj === 'string' &&

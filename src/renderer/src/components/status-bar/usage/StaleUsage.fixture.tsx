@@ -34,7 +34,7 @@ function StaleUsagePopover({ failed }: { failed: boolean }): React.JSX.Element {
       <DropdownMenuTrigger asChild>
         <span className="sr-only">Usage</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[360px] p-0">
+      <DropdownMenuContent align="start" variant="picker" className="w-[360px]">
         <UsageRosterPanel
           providers={[account(failed)]}
           display="used"

@@ -36,6 +36,7 @@ export function runSpawned(spec: SpawnSpec, options: SpawnOptions): Promise<Exec
   const tracker = createPeakTracker()
   let output = ''
   const finish = (body: Pick<ExecOutcome, 'kind'> & Record<string, unknown>, tail: string) =>
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the body carries the discriminant and every outcome field merged here.
     ({
       ...body,
       ...tracker.result(),

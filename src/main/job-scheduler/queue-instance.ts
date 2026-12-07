@@ -38,6 +38,7 @@ export function getQueueOffloadEnabled(store: QueueRuntimeStore): boolean {
 }
 
 export function setQueueOffloadEnabled(enabled: boolean, store: QueueRuntimeStore): boolean {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: settings come from the store; read as a plain record before merging one key.
   const current = (store.getSettings().jobScheduler ?? {}) as Record<string, unknown>
   store.updateSettings({ jobScheduler: { ...current, offloadEnabled: enabled } })
   void getQueueService(store).pump()

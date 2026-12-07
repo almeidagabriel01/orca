@@ -83,6 +83,7 @@ export function createJobHistoryStore(deps: {
     loaded ??= (async () => {
       history = pruneHistory(await loadHistory(path()), now(), deps.getSettings())
       side = await readFile(path('.state'), 'utf8')
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: our own sidecar file; unknown fields are ignored and missing ones defaulted.
         .then((t) => (JSON.parse(t) ?? {}) as SidecarState)
         .catch(() => ({}))
       if (!side.seeded) {

@@ -5,7 +5,7 @@ import {
   hasClaudeRefreshToken,
   isValidSecretContents
 } from '../../../shared/agent-accounts/account-sync-secrets'
-import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
+import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
 
 export type ClaudeRenewalFailure = 'network' | 'refused' | 'other'
 export type ClaudeRenewalOutcome =
@@ -59,7 +59,7 @@ export function createClaudeLoginRenewal(deps: ClaudeLoginRenewalDeps) {
     // A run cut short mid-write leaves the backup as the only whole copy.
     const saved = isUsable(before) ? null : await readText(backup)
     if (isUsable(saved)) {
-      writeFileAtomically(file, saved, { mode: 0o600 })
+      await writeSecureFileAsync(file, saved)
       before = saved
     }
     // Claude Code renews only within 5 minutes of expiry; asking earlier spends a message for nothing.
@@ -78,14 +78,14 @@ export function createClaudeLoginRenewal(deps: ClaudeLoginRenewalDeps) {
     if (await deps.isLoginInUse(home, systemDefault)) {
       return 'in-use'
     }
-    writeFileAtomically(backup, before, { mode: 0o600 })
+    await writeSecureFileAsync(backup, before)
     const output = await deps.runClaude(home, systemDefault).then(
       (result) => result.output,
       (error: unknown) => String(error)
     )
     let after = await readText(file)
     if (!isUsable(after)) {
-      writeFileAtomically(file, before, { mode: 0o600 })
+      await writeSecureFileAsync(file, before)
       after = before
     }
     await rm(backup, { force: true })

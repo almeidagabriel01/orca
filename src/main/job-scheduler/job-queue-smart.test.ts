@@ -150,9 +150,12 @@ describe('carga inicial e aprendizado', () => {
       storageDir: () => dir,
       getSettings: () => ({ ...S, seedHistoryPath: '' })
     })
+    // ast-grep-ignore: test-no-wall-clock -- the history store under test stamps entries with the real clock
     const slow = job('vitest e2e', { queuedAtMs: Date.now() })
+    // ast-grep-ignore: test-no-wall-clock -- the history store under test stamps entries with the real clock
     const other = job('vitest unit', { queuedAtMs: Date.now() })
     await store.feedback(slow.command, CWD, 'run-now')
+    // ast-grep-ignore: test-no-wall-clock -- the history store under test stamps entries with the real clock
     const plan = planJobs([other, slow], [cap({ slots: 1 })], store.get(), S, Date.now())
     expect(plan[0]!.reason).toContain('você costuma adiantar')
     await store.record({

@@ -164,7 +164,8 @@ export async function loadHistory(file: string): Promise<JobHistory> {
   try {
     const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as JobHistory)
+      ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: our own history file; load failures fall back to empty.
+        (parsed as JobHistory)
       : {}
   } catch {
     return {}

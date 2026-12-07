@@ -39,7 +39,7 @@ export function LinesRow({
             rows={4}
             placeholder={placeholder}
             aria-invalid={error ? true : undefined}
-            className="font-mono text-xs"
+            variant="code"
             onChange={(event) => setDraft({ base: draft.base, text: event.target.value })}
             onBlur={() => !error && draft.text !== value && onCommit(draft.text)}
           />
@@ -79,7 +79,8 @@ export function TextRow({
         <Input
           value={draft.text}
           placeholder={placeholder}
-          className="w-72 max-w-full font-mono text-xs"
+          variant="code"
+          className="w-72 max-w-full"
           onChange={(event) => setDraft({ base: draft.base, text: event.target.value })}
           onBlur={() => {
             const next = draft.text.trim() || placeholder

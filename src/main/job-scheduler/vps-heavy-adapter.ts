@@ -21,6 +21,7 @@ export function heavyQueueToJobRecords(
         signature: makeSignature(job.command, job.cwd),
         command: job.command,
         cwd: job.cwd,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: moved jobs are filtered out above, leaving running or waiting.
         status: job.status as 'running' | 'waiting',
         queuedAtMs: job.queuedAt,
         startedAtMs: job.startedAt,

@@ -20,6 +20,7 @@ import {
 
 type Ctx = { runtime: { requireStore: () => unknown } }
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the runtime store is the persistence Store, which implements these members.
 const storeFrom = (ctx: Ctx): QueueRuntimeStore => ctx.runtime.requireStore() as QueueRuntimeStore
 const serviceFrom = (ctx: Ctx) => getQueueService(storeFrom(ctx))
 

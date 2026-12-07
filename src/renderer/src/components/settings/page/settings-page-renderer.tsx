@@ -31,6 +31,7 @@ import {
   renderSharedLinksSettingsSection,
   renderWorkspaceCleanupSettingsSection
 } from './settings-setup-workflow-section-renderers'
+import { renderJobQueueSettingsSection } from './settings-job-queue-section-renderer'
 import {
   renderGitSettingsSection,
   renderTasksSettingsSection
@@ -211,6 +212,7 @@ export function renderSettingsPage(
                     {renderArtifactsSettingsSection(context, t)}
                     {renderShareSkillsSettingsSection(context, t)}
                     {renderSharedLinksSettingsSection(context, t)}
+                    {renderJobQueueSettingsSection(context, t)}
                     {renderSessionHistorySettingsSection(context, t)}
                     {renderGitSettingsSection(context, t)}
                     {renderTasksSettingsSection(context, t)}

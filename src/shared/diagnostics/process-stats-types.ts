@@ -146,7 +146,12 @@ export type HeavyQueueCapacity = {
 }
 
 /** What the script learned the command uses; samples 0 means a default guess. cpu is in cores. */
-export type HeavyJobEstimate = { memMB: number; cpu: number; durationS: number; samples: number }
+export type HeavyJobEstimate = {
+  memMB: number
+  cpu: number
+  durationS: number
+  samples: number
+}
 
 export const HEAVY_JOB_WAIT_CODES = [
   'memory',
@@ -214,15 +219,35 @@ export type HeavyCommandJob = {
   reason?: string | null
   /** Waiting: seconds until it should start; running: seconds until it should finish. */
   etaS?: number | null
+  /** What the native planner decided for this job; absent while only the script decides. */
+  scheduler?: HeavyJobScheduling
   /** Running with no CPU for a long while. */
   idle?: boolean
   /** Waiting to reuse the result of this pid's identical command. */
   dedupeOf?: number | null
 }
 
-export type HeavyJobMovedTo = { peer: string; alias: string; hostname: string | null }
+/** The native queue's decision for one job (host, why, how sure the time estimate is). */
+export type HeavyJobScheduling = {
+  host: 'vps' | 'mac'
+  /** Short reason in the user's language, as the planner wrote it. */
+  reason: string
+  confidence: 'low' | 'medium' | 'high'
+  /** history = learned from past runs; the others are configured defaults. */
+  source: 'history' | 'kind-default' | 'global-default'
+}
 
-export type HeavyCommandWorkspace = { worktreeId: string; worktreeName: string; repoName: string }
+export type HeavyJobMovedTo = {
+  peer: string
+  alias: string
+  hostname: string | null
+}
+
+export type HeavyCommandWorkspace = {
+  worktreeId: string
+  worktreeName: string
+  repoName: string
+}
 
 /** Processes folded by macOS app bundle, Linux container, or command name; cpu is percent of one core. */
 export type OutsideOrcaProcessGroup = {

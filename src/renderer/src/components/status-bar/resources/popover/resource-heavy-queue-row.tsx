@@ -20,6 +20,7 @@ import {
   heavyJobEtaTooltip,
   heavyJobWaitText
 } from './resource-heavy-job-wait-text'
+import { QueueRowConfirmBar, QueueRowSchedulerChip } from './resource-heavy-queue-row-parts'
 
 const CHIP_CLS =
   'shrink-0 cursor-default rounded-sm border border-border px-1 text-3xs leading-4 text-muted-foreground'
@@ -29,11 +30,6 @@ export type RowMoveHosts = {
   source: HeavyMoveHost | null
   targets: readonly HeavyMoveHost[]
   onMoveHost: (pid: number) => HeavyJobMoveRequest
-}
-
-/** A command short enough to name in a question. */
-function shortCommand(command: string): string {
-  return command.length > 60 ? `${command.slice(0, 59)}…` : command
 }
 
 /** A sortable waiter's handle and drop line; plain rows get none. */
@@ -164,13 +160,18 @@ export function QueueRow({
       ? job.extra
         ? t('resourceManager.heavyQueue.extraSlot', 'Extra slot')
         : job.slot !== null
-          ? t('resourceManager.heavyQueue.slot', 'Slot {{value0}}', { value0: job.slot })
+          ? t('resourceManager.heavyQueue.slot', 'Slot {{value0}}', {
+              value0: job.slot
+            })
           : t('resourceManager.heavyQueue.running', 'Running')
-      : t('resourceManager.heavyQueue.position', '#{{value0}}', { value0: row.position })
+      : t('resourceManager.heavyQueue.position', '#{{value0}}', {
+          value0: row.position
+        })
   const elapsed = formatElapsed(row.elapsedMs)
   // 0 is "now" while waiting and "overdue" while running: neither is worth a column.
   const eta = job.etaS ? `~${formatElapsed(job.etaS * 1000)}` : null
-  const waitText = job.status === 'waiting' ? heavyJobWaitText(row, t) : null
+  const waitText =
+    job.status === 'waiting' ? heavyJobWaitText(row, t) : (job.scheduler?.reason ?? null)
   // Won't use resources of its own: a dedupe follower, or a job holding a slot without CPU.
   const dimmed = Boolean(job.dedupeOf) || job.idle === true
   const confirmRun = (): void => {
@@ -282,6 +283,7 @@ export function QueueRow({
               </TooltipContent>
             </Tooltip>
           )}
+          {job.scheduler && <QueueRowSchedulerChip scheduler={job.scheduler} />}
           {job.direct && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -373,45 +375,14 @@ export function QueueRow({
       </div>
       <QueueRowHostNote hostId={hostId} hostLabel={hostLabel} job={job} />
       {confirm && (
-        <div
-          role="group"
-          className="mt-1 ml-[1.125rem] flex flex-wrap items-center justify-end gap-1.5 rounded-md bg-muted/60 px-2 py-1"
-        >
-          {/* Why wrap: on a narrow card the buttons drop below the question instead of leaving the card. */}
-          <span className="min-w-[12rem] flex-1 text-2xs text-foreground">
-            {confirm === 'remove'
-              ? t(
-                  'resourceManager.heavyQueue.removeQuestion',
-                  'Remove from the queue? The command stops waiting and fails.'
-                )
-              : confirm === 'stop'
-                ? t(
-                    'resourceManager.heavyQueue.stopQuestion',
-                    'Stop {{value0}}? The worker that started it gets an error.',
-                    { value0: shortCommand(job.command) }
-                  )
-                : t(
-                    'resourceManager.heavyQueue.startQuestion',
-                    'Start now in an extra slot? It runs beside the busy slots, even if {{value0}} is loaded.',
-                    { value0: hostLabel }
-                  )}
-          </span>
-          <Button size="xs" variant="ghost" onClick={() => setConfirm(null)}>
-            {t('resourceManager.heavyQueue.keep', 'Keep')}
-          </Button>
-          <Button
-            size="xs"
-            variant={confirm === 'start' ? 'default' : 'destructive'}
-            disabled={pending}
-            onClick={confirmRun}
-          >
-            {confirm === 'remove'
-              ? t('resourceManager.heavyQueue.removeConfirm', 'Remove')
-              : confirm === 'stop'
-                ? t('resourceManager.heavyQueue.stopConfirm', 'Stop')
-                : t('resourceManager.heavyQueue.startConfirm', 'Start now')}
-          </Button>
-        </div>
+        <QueueRowConfirmBar
+          confirm={confirm}
+          command={job.command}
+          hostLabel={hostLabel}
+          pending={pending}
+          onCancel={() => setConfirm(null)}
+          onConfirm={confirmRun}
+        />
       )}
     </li>
   )

@@ -60,9 +60,13 @@ function waitText(wait: HeavyJobWait, leader: string | null, t: Translate): stri
 function leaderLabel(leader: NonNullable<HeavyQueueRow['leader']>, t: Translate): string {
   const where =
     leader.slot !== null
-      ? t('resourceManager.heavyQueue.slot', 'Slot {{value0}}', { value0: leader.slot })
+      ? t('resourceManager.heavyQueue.slot', 'Slot {{value0}}', {
+          value0: leader.slot
+        })
       : leader.position !== null
-        ? t('resourceManager.heavyQueue.position', '#{{value0}}', { value0: leader.position })
+        ? t('resourceManager.heavyQueue.position', '#{{value0}}', {
+            value0: leader.position
+          })
         : null
   return where ? `${where} · ${leader.place}` : leader.place
 }
@@ -70,8 +74,12 @@ function leaderLabel(leader: NonNullable<HeavyQueueRow['leader']>, t: Translate)
 /** The eta as a visible label: time left while running, time to start while waiting. */
 export function heavyJobEtaLabel(job: HeavyCommandJob, eta: string, t: Translate): string {
   return job.status === 'running'
-    ? t('resourceManager.heavyQueue.etaLeft', '{{value0}} left', { value0: eta })
-    : t('resourceManager.heavyQueue.etaStarts', 'starts {{value0}}', { value0: eta })
+    ? t('resourceManager.heavyQueue.etaLeft', '{{value0}} left', {
+        value0: eta
+      })
+    : t('resourceManager.heavyQueue.etaStarts', 'starts {{value0}}', {
+        value0: eta
+      })
 }
 
 /** Why a waiting job has not started; null when the host's script does not say. */
@@ -80,7 +88,7 @@ export function heavyJobWaitText(row: HeavyQueueRow, t: Translate): string | nul
   if (job.wait) {
     return waitText(job.wait, row.leader ? leaderLabel(row.leader, t) : null, t)
   }
-  return job.reason ?? null
+  return job.reason ?? job.scheduler?.reason ?? null
 }
 
 /** The eta column's tooltip: what the eta means and what the script expects the command to use. */
@@ -88,7 +96,9 @@ export function heavyJobEtaTooltip(job: HeavyCommandJob, eta: string, t: Transla
   const when =
     job.status === 'running'
       ? t('resourceManager.heavyQueue.etaFinish', 'Should finish in {{value0}}', { value0: eta })
-      : t('resourceManager.heavyQueue.etaStart', 'Should start in {{value0}}', { value0: eta })
+      : t('resourceManager.heavyQueue.etaStart', 'Should start in {{value0}}', {
+          value0: eta
+        })
   const { estimate } = job
   if (!estimate) {
     return when
@@ -109,6 +119,19 @@ export function heavyJobEtaTooltip(job: HeavyCommandJob, eta: string, t: Transla
         })
       : t('resourceManager.heavyQueue.estimateGuess', 'a default guess')
   return `${when}. ${usage}, ${basis}.`
+}
+
+/** Total time until the queue empties, from the jobs' own estimates; null when none has one. */
+export function heavyQueueTotalEtaMs(jobs: readonly HeavyCommandJob[]): number | null {
+  let end: number | null = null
+  for (const job of jobs) {
+    if (job.status === 'moved' || job.etaS == null) {
+      continue
+    }
+    const own = job.status === 'waiting' ? (job.estimate?.durationS ?? 0) : 0
+    end = Math.max(end ?? 0, (job.etaS + own) * 1000)
+  }
+  return end
 }
 
 /** The queue header's capacity: memory left for new jobs (as the waits count it), low below 1 GB, and busy cores against the limit. */

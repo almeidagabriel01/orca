@@ -121,6 +121,8 @@ export type SchedulerSettings = {
   agingPerMs: number
   /** Peso da prioridade explícita no score (menor score roda antes). */
   priorityWeight: number
+  /** Tempo máximo (ms) para considerar o Mac alcançável antes de planejar sem ele. */
+  macReachTimeoutMs: number
   /** Penalidade (ms equivalentes) por troca de host. */
   hostSwitchPenaltyMs: number
   /** Grupos exclusivos por padrão de comando (regex -> grupo), ex.: supabase local. */
@@ -137,7 +139,10 @@ export type SchedulerSettings = {
 export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   enabled: true,
   offloadEnabled: false,
-  offloadRules: { allow: ['^(pnpm|npm|yarn|vitest|tsc|eslint|oxlint)\\b'], deny: [] },
+  offloadRules: {
+    allow: ['^(pnpm|npm|yarn|vitest|tsc|eslint|oxlint)\\b'],
+    deny: []
+  },
   slotsPerHost: { vps: 2, mac: 1 },
   memoryReserveBytes: { vps: 2 * 1024 ** 3, mac: 4 * 1024 ** 3 },
   minRemainingMs: 5_000,
@@ -157,6 +162,7 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   estimatePercentile: 50,
   agingPerMs: 1 / 1000,
   priorityWeight: 60_000,
+  macReachTimeoutMs: 8_000,
   hostSwitchPenaltyMs: 0,
   exclusiveGroupRules: [{ pattern: 'supabase', group: 'supabase-local' }],
   pinnedToVpsPatterns: ['supabase', 'release', 'measure|benchmark|medi[cç][aã]o'],

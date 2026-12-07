@@ -54,6 +54,7 @@ import type { AutomaticAccountSwitchSettings } from './host-owned-settings'
 import type { GeminiUsageSettings } from '../agent-usage/gemini-usage-settings'
 import type { UncHostGlobalSettings } from '../file-access/unc-host'
 import type { WslDriveLegacyGitSetting } from '../remote-runtime/wsl-hosts/wsl-hosts-setting'
+import type { SchedulerSettings } from '../job-scheduler/job-scheduler-types'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -125,4 +126,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     nativeChatIdleCompaction?: boolean
     experimentalRustTerminalHost?: boolean
     providerAccountOrder?: ProviderAccountOrder
+    /** Native heavy-command queue settings; absent uses defaults via resolveSchedulerSettings. */
+    jobScheduler?: Partial<SchedulerSettings>
   }

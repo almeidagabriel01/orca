@@ -15,7 +15,8 @@ import {
 } from './resource-heavy-queue-view'
 import { callHeavyQueueAction, useHeavyQueueActions } from './resource-heavy-queue-actions'
 import { SortableQueueRows } from './resource-heavy-queue-sortable'
-import { heavyQueueCapacityParts } from './resource-heavy-job-wait-text'
+import { formatElapsed } from './resource-session-processes'
+import { heavyQueueCapacityParts, heavyQueueTotalEtaMs } from './resource-heavy-job-wait-text'
 import { QueueAction, QueueRow, type RowMoveHosts } from './resource-heavy-queue-row'
 import {
   executeHeavyJobMove,
@@ -160,6 +161,7 @@ export function HostHeavyQueue({
   const rows = [...view.running, ...view.moved, ...view.waiting]
   const full = view.busy >= view.slots && view.waiting.length > 0
   const capacity = queue.capacity ? heavyQueueCapacityParts(queue.capacity, t) : null
+  const totalMs = heavyQueueTotalEtaMs(queue.jobs)
   const slotsLabel = t('resourceManager.heavyQueue.slots', 'Runs up to {{count}} at once', {
     count: view.slots,
     defaultValue_one: 'Runs one at a time'
@@ -210,13 +212,25 @@ export function HostHeavyQueue({
             })}
           </span>
           {view.extra > 0 &&
-            t('resourceManager.heavyQueue.busyExtra', ' + {{count}} extra', { count: view.extra })}
+            t('resourceManager.heavyQueue.busyExtra', ' + {{count}} extra', {
+              count: view.extra
+            })}
           {' · '}
           <span className={cn(view.waiting.length > 0 && 'font-medium text-foreground')}>
             {t('resourceManager.heavyQueue.waiting', '{{count}} waiting', {
               count: view.waiting.length
             })}
           </span>
+          {totalMs !== null && totalMs > 0 && (
+            <>
+              {' · '}
+              <span data-queue-total>
+                {t('resourceManager.heavyQueue.totalEta', '~{{value0}} to clear', {
+                  value0: formatElapsed(totalMs)
+                })}
+              </span>
+            </>
+          )}
           {capacity && (
             <>
               {' · '}
@@ -243,7 +257,9 @@ export function HostHeavyQueue({
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="min-w-4 cursor-default text-center text-2xs font-medium tabular-nums text-foreground">
-                {t('resourceManager.heavyQueue.slotsMax', 'max {{value0}}', { value0: view.slots })}
+                {t('resourceManager.heavyQueue.slotsMax', 'max {{value0}}', {
+                  value0: view.slots
+                })}
               </span>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={4}>

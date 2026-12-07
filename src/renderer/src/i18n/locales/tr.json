@@ -27190,11 +27190,13 @@
       "runOnMac": "Run on Mac",
       "macReachable": "Mac reachable",
       "macUnreachable": "Mac unreachable",
-      "hostDecisionLearned": "learned ({{value0}}✓/{{value1}}✗ Mac)",
-      "hostDecisionHeuristic": "initial heuristic",
-      "hostDecisionExploration": "exploration",
+      "hostDecisionLearned": "learned {{value0}}/{{value1}}",
+      "hostDecisionHeuristic": "first run",
+      "hostDecisionExploration": "testing",
       "hostDecisionManual": "manual rule",
-      "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}"
+      "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
+      "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
     },
     "hostChatsUpdateRequired": "Sohbetlerini görmek için {{value0}} güncelle.",
     "tree": {

@@ -241,7 +241,7 @@ export function QueueRow({
           dimmed && 'opacity-60'
         )}
       >
-        <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 text-2xs text-muted-foreground [grid-area:main]">
+        <div className="flex min-h-5 min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden text-2xs text-muted-foreground [grid-area:main]">
           {drag?.grip ?? (
             <Icon
               className={cn('size-3 shrink-0', running && 'fill-current text-foreground')}
@@ -250,7 +250,7 @@ export function QueueRow({
           )}
           <span
             className={cn(
-              'w-14 shrink-0 truncate tabular-nums @[24rem]/queue:w-[4.25rem]',
+              'w-11 shrink-0 truncate tabular-nums @[24rem]/queue:w-14',
               running ? 'text-foreground' : 'text-muted-foreground'
             )}
           >
@@ -259,7 +259,9 @@ export function QueueRow({
           {row.elapsedFromQueue ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="w-12 shrink-0 cursor-default tabular-nums">≤ {elapsed}</span>
+                <span className="w-8 shrink-0 cursor-default whitespace-nowrap tabular-nums @[24rem]/queue:w-10">
+                  ≤ {elapsed}
+                </span>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={4} className="max-w-64">
                 {t(
@@ -269,12 +271,14 @@ export function QueueRow({
               </TooltipContent>
             </Tooltip>
           ) : (
-            <span className="w-12 shrink-0 tabular-nums">{elapsed}</span>
+            <span className="w-8 shrink-0 whitespace-nowrap tabular-nums @[24rem]/queue:w-10">
+              {elapsed}
+            </span>
           )}
           {eta && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="shrink-0 cursor-default tabular-nums">
+                <span className="shrink-0 cursor-default whitespace-nowrap tabular-nums">
                   {heavyJobEtaLabel(job, eta, t)}
                 </span>
               </TooltipTrigger>

@@ -27635,11 +27635,13 @@
       "runOnMac": "Rodar no Mac",
       "macReachable": "Mac alcançável",
       "macUnreachable": "Mac indisponível",
-      "hostDecisionLearned": "aprendido ({{value0}}✓/{{value1}}✗ Mac)",
-      "hostDecisionHeuristic": "heurística inicial",
-      "hostDecisionExploration": "exploração",
+      "hostDecisionLearned": "aprendido {{value0}}/{{value1}}",
+      "hostDecisionHeuristic": "primeira vez",
+      "hostDecisionExploration": "testando",
       "hostDecisionManual": "regra manual",
-      "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}"
+      "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}",
+      "etaOriginHistory": "Estimativa pelo histórico (confiança {{value0}})",
+      "etaOriginDefault": "Estimativa padrão (confiança {{value0}})"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",

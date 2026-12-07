@@ -91,7 +91,28 @@ export function heavyJobWaitText(row: HeavyQueueRow, t: Translate): string | nul
   return job.reason ?? job.scheduler?.reason ?? null
 }
 
-/** The eta column's tooltip: what the eta means and what the script expects the command to use. */
+function schedulerEstimateOriginText(
+  scheduler: NonNullable<HeavyCommandJob['scheduler']>,
+  t: Translate
+): string {
+  const confidence =
+    scheduler.confidence === 'high'
+      ? t('resourceManager.heavyQueue.confidenceHigh', 'high')
+      : scheduler.confidence === 'medium'
+        ? t('resourceManager.heavyQueue.confidenceMedium', 'medium')
+        : t('resourceManager.heavyQueue.confidenceLow', 'low')
+  return scheduler.source === 'history'
+    ? t(
+        'resourceManager.heavyQueue.etaOriginHistory',
+        'Estimate from history ({{value0}} confidence)',
+        { value0: confidence }
+      )
+    : t('resourceManager.heavyQueue.etaOriginDefault', 'Default estimate ({{value0}} confidence)', {
+        value0: confidence
+      })
+}
+
+/** The eta column's tooltip: what the eta means, estimate origin and expected resource use. */
 export function heavyJobEtaTooltip(job: HeavyCommandJob, eta: string, t: Translate): string {
   const when =
     job.status === 'running'
@@ -99,9 +120,10 @@ export function heavyJobEtaTooltip(job: HeavyCommandJob, eta: string, t: Transla
       : t('resourceManager.heavyQueue.etaStart', 'Should start in {{value0}}', {
           value0: eta
         })
+  const origin = job.scheduler ? schedulerEstimateOriginText(job.scheduler, t) : null
   const { estimate } = job
   if (!estimate) {
-    return when
+    return origin ? `${when}. ${origin}.` : when
   }
   const usage = t(
     'resourceManager.heavyQueue.estimate',
@@ -113,12 +135,13 @@ export function heavyJobEtaTooltip(job: HeavyCommandJob, eta: string, t: Transla
     }
   )
   const basis =
-    estimate.samples > 0
+    origin ??
+    (estimate.samples > 0
       ? t('resourceManager.heavyQueue.estimateRuns', 'learned from {{value0}} runs', {
           value0: estimate.samples
         })
-      : t('resourceManager.heavyQueue.estimateGuess', 'a default guess')
-  return `${when}. ${usage}, ${basis}.`
+      : t('resourceManager.heavyQueue.estimateGuess', 'a default guess'))
+  return `${when}. ${usage} · ${basis}.`
 }
 
 /** Total time until the queue empties, from the jobs' own estimates; null when none has one. */

@@ -26043,6 +26043,11 @@
           "weekly": "weekly",
           "session": "5h",
           "resets": "resets {{when}}"
+        },
+        "order": {
+          "resetDefault": "Reset default order",
+          "reorderRowHint": "Drag to reorder, or press Alt+Up / Alt+Down",
+          "reorderChipHint": "Drag to reorder, or press Alt+Left / Alt+Right"
         }
       }
     },

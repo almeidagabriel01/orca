@@ -207,6 +207,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     settings,
     providers: rosterProviders,
     accounts: usagePreferences.statusBarUsageAccounts,
+    order: usagePreferences.statusBarUsageOrder,
     localRosters,
     t
   })

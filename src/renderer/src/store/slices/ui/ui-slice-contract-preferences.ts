@@ -1,5 +1,6 @@
 import type { RetainedUpdateTarget } from './retained-update-target'
 import type { StatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
+import type { StatusBarUsageOrder } from '../../../../../shared/status-bar/status-bar-usage-order'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import type { BrowserDevToolsDockLayout } from '../../../../../shared/browser/devtools/browser-devtools-dock'
 import type {
@@ -169,6 +170,8 @@ export type UISlicePreferences = {
   setStatusBarShowAntigravityClaudeGpt: (show: boolean) => void
   statusBarUsageFormat: StatusBarUsageFormat
   setStatusBarUsageFormat: (format: StatusBarUsageFormat) => void
+  statusBarUsageOrder: StatusBarUsageOrder
+  setStatusBarUsageOrder: (order: StatusBarUsageOrder) => void
 }
 
 export type UISliceSurfaces = {

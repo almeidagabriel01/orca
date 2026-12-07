@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
+import { getNotificationWorkspaceLabels } from '@/attention/notification-workspace-labels'
+import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import { useNow } from '@/lib/window-activity/use-now'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/session/status/structured-agent-session-tabs'
@@ -31,9 +33,37 @@ function terminalLaunchAgent(
   return state.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)?.launchAgent
 }
 
-function terminalTitle(state: AppState, worktreeId: string, tabId: string): string | undefined {
+function terminalTabTitles(
+  state: AppState,
+  worktreeId: string,
+  tabId: string
+): { custom?: string; generated?: string } {
   const tab = state.tabsByWorktree[worktreeId]?.find((candidate) => candidate.id === tabId)
-  return (tab?.customTitle || tab?.generatedTitle || tab?.title)?.trim() || undefined
+  return {
+    custom: tab?.customTitle?.trim() || undefined,
+    // Why last: a generated title is the prompt's first line, which is not the task's name.
+    generated: (tab?.generatedTitle || tab?.title)?.trim() || undefined
+  }
+}
+
+/** The agent's real name: task title, display name, chat title, workspace name, then the prompt-derived text. */
+function terminalSessionTitle(
+  state: AppState,
+  entry: AgentStatusEntry,
+  worktreeId: string,
+  tabId: string
+): string {
+  const tab = terminalTabTitles(state, worktreeId, tabId)
+  return (
+    entry.orchestration?.taskTitle?.trim() ||
+    entry.orchestration?.displayName?.trim() ||
+    tab.custom ||
+    getNotificationWorkspaceLabels(
+      state,
+      worktreeId,
+      tab.generated || entry.terminalTitle || entry.agentType
+    ).worktreeLabel
+  )
 }
 
 /** Each listed host's terminal agents, as the inputs the pure collector reads. */
@@ -80,12 +110,7 @@ function hostTerminalRows(
       rowState: resolveAgentRowState(entry, now, hasLivePty),
       stateStartedAt: entry.turnStartedAt ?? entry.stateStartedAt,
       updatedAt: entry.updatedAt,
-      title:
-        entry.orchestration?.displayName ||
-        entry.orchestration?.taskTitle ||
-        terminalTitle(state, worktreeId, tabId) ||
-        entry.terminalTitle ||
-        entry.agentType,
+      title: terminalSessionTitle(state, entry, worktreeId, tabId),
       ...(entry.model ? { model: entry.model } : {}),
       ...(terminalLaunchAgent(state, worktreeId, tabId)
         ? { launchAgent: terminalLaunchAgent(state, worktreeId, tabId) }
@@ -164,7 +189,9 @@ function readHostChatSessions(key: string, now: number, _revision: number): Usag
   return collectChatSessions(
     [...feedFor(key).getSnapshot().values()].map((summary) => ({
       ...summary,
-      title: summary.conversationName?.trim() || ''
+      title:
+        summary.conversationName?.trim() ||
+        getNotificationWorkspaceLabels(useAppStore.getState(), summary.workspaceId).worktreeLabel
     })),
     now
   )

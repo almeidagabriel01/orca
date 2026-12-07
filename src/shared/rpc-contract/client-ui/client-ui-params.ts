@@ -203,6 +203,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       statusBarUsageWindows: z.enum(['both', 'session', 'weekly']).optional(),
       statusBarShowFable: z.boolean().optional(),
       statusBarShowAntigravityClaudeGpt: z.boolean().optional(),
+      statusBarUsageOrder: z.array(z.string()).optional(),
       dismissedUpdateVersion: NullableString.optional(),
       dismissedUnexpectedSignoutVersion: NullableString.optional(),
       lastUpdateCheckAt: z.number().finite().nullable().optional(),

@@ -360,6 +360,21 @@ function popover(mode: StatusBarUsageMode) {
               onStatusBarUsageModeChange={noop}
               usageAccounts="all"
               onUsageAccountsChange={noop}
+              usageOrder={
+                mode === 'verbose'
+                  ? [
+                      'claude:work',
+                      'claude:side',
+                      'grok',
+                      'codex:alpha',
+                      'codex:beta',
+                      'codex:gamma',
+                      'antigravity:agy-work',
+                      'antigravity:agy-personal'
+                    ]
+                  : []
+              }
+              onUsageOrderChange={noop}
               isRefreshing={false}
               onRefresh={noop}
               onOpenProvider={noop}

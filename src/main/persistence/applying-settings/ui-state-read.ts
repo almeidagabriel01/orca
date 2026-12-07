@@ -18,6 +18,7 @@ import {
   normalizeStatusBarShowFable
 } from '../../../shared/status-bar/status-bar-secondary-pools'
 import { normalizeStatusBarUsageFormat } from '../../../shared/status-bar/status-bar-usage-format'
+import { normalizeStatusBarUsageOrder } from '../../../shared/status-bar/status-bar-usage-order'
 import { clampMarkdownTocPanelWidth } from '../../../shared/editor/markdown/markdown-toc-panel-width'
 import { normalizeSidebarBotsHeight } from '../../../shared/sidebar-bots-height'
 import { clampCombinedDiffFileTreeWidth } from '../../../shared/source-control/diff/combined-diff-file-tree-width'
@@ -75,6 +76,7 @@ export function getPersistedUI(
       state.ui?.statusBarShowAntigravityClaudeGpt
     ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(state.ui?.statusBarUsageFormat),
+    statusBarUsageOrder: normalizeStatusBarUsageOrder(state.ui?.statusBarUsageOrder),
     statusBarCompactChangeNoticeDismissed:
       state.ui?.statusBarCompactChangeNoticeDismissed !== false,
     trayMinimizeNoticeShown: state.ui?.trayMinimizeNoticeShown === true,

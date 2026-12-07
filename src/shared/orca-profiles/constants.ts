@@ -32,6 +32,7 @@ import {
   DEFAULT_STATUS_BAR_SHOW_FABLE
 } from '../status-bar/status-bar-secondary-pools'
 import { DEFAULT_STATUS_BAR_USAGE_FORMAT } from '../status-bar/status-bar-usage-format'
+import { DEFAULT_STATUS_BAR_USAGE_ORDER } from '../status-bar/status-bar-usage-order'
 import { buildDefaultSettings } from '../settings/default-global-settings'
 import { DEFAULT_BROWSER_PAGE_ZOOM_LEVEL } from '../browser/site-settings/browser-page-zoom'
 import { getDefaultNotificationSettings } from '../notifications/notification-settings-defaults'
@@ -197,6 +198,7 @@ export function getDefaultUIState(): PersistedUIState {
     statusBarShowFable: DEFAULT_STATUS_BAR_SHOW_FABLE,
     statusBarShowAntigravityClaudeGpt: DEFAULT_STATUS_BAR_SHOW_ANTIGRAVITY_CLAUDE_GPT,
     statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },
+    statusBarUsageOrder: [...DEFAULT_STATUS_BAR_USAGE_ORDER],
     dismissedUpdateVersion: null,
     dismissedUnexpectedSignoutVersion: null,
     lastUpdateCheckAt: null,

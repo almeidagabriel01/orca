@@ -9,7 +9,8 @@ export const SYNCED_UI_KEYS = [
   'statusBarUsageWindows',
   'statusBarShowFable',
   'statusBarShowAntigravityClaudeGpt',
-  'statusBarUsageFormat'
+  'statusBarUsageFormat',
+  'statusBarUsageOrder'
 ] as const satisfies readonly (keyof SyncedUiPreferences)[]
 
 /** True when `updates` changes any synced toggle relative to `previous` (callers then stamp the time). */

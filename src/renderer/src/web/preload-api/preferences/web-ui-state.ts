@@ -26,6 +26,7 @@ import {
   normalizeStatusBarShowFable
 } from '../../../../../shared/status-bar/status-bar-secondary-pools'
 import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
+import { normalizeStatusBarUsageOrder } from '../../../../../shared/status-bar/status-bar-usage-order'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { mergeWorkspaceCleanupUIState } from '../../../../../shared/workspace-cleanup/workspace-cleanup-ui-state'
 import { getDefaultUIState } from '../../../../../shared/orca-profiles/constants'
@@ -77,6 +78,9 @@ export function mergeWebUIState(
     ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(
       safeUpdates.statusBarUsageFormat ?? base.statusBarUsageFormat
+    ),
+    statusBarUsageOrder: normalizeStatusBarUsageOrder(
+      safeUpdates.statusBarUsageOrder ?? base.statusBarUsageOrder
     )
   }
 }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { ChevronRight, RefreshCw } from 'lucide-react'
+import { ChevronRight, RefreshCw, RotateCcw } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/class-names'
 import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
@@ -18,6 +18,13 @@ import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/st
 import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
 import { UsageRowPreferencePickers } from './UsageRowPreferencePickers'
 import { sortUsageRosterRows, type UsageRowChip } from '../composition/status-bar-usage-chips'
+import {
+  getUsageChipOrderKey,
+  moveUsageKeyByOffset,
+  orderUsageRowChips,
+  reorderUsageKeys
+} from '../composition/status-bar-usage-order'
+import { SortableUsageRosterList } from './UsageOrderSortable'
 import { SelectedAccountBadge } from './account-usage-chip'
 import { providerPrimaryMaxUsed, windowWordLabel, usedSections } from './usage-headline-sections'
 import { soonestResetLabel } from './usage-reset-caption'
@@ -42,7 +49,8 @@ export function UsageRow({
   noteId,
   accountLabel,
   selected = false,
-  sessions = NO_SESSIONS
+  sessions = NO_SESSIONS,
+  reorderGrip
 }: {
   p: ProviderRateLimits
   display: UsagePercentageDisplay
@@ -56,6 +64,7 @@ export function UsageRow({
   selected?: boolean
   /** The agents billing this row's account, already scoped to it. */
   sessions?: readonly UsageAgentSession[]
+  reorderGrip?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -72,6 +81,7 @@ export function UsageRow({
   return (
     <div data-usage-mode={mode} className="flex min-w-0 flex-1 flex-col gap-1">
       <div className="flex items-center gap-2.5">
+        {reorderGrip}
         <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-secondary">
           <UsageActivityRing provider={p.provider} sessions={sessions} />
         </span>
@@ -157,6 +167,8 @@ export function UsageRosterPanel({
   onUsageAccountsChange,
   usageWindows,
   onUsageWindowsChange,
+  usageOrder,
+  onUsageOrderChange,
   isRefreshing,
   onRefresh,
   onOpenProvider,
@@ -179,6 +191,8 @@ export function UsageRosterPanel({
   onUsageAccountsChange?: (accounts: StatusBarUsageAccounts) => void
   usageWindows?: StatusBarUsageWindows
   onUsageWindowsChange?: (windows: StatusBarUsageWindows) => void
+  usageOrder?: readonly string[]
+  onUsageOrderChange?: (order: string[]) => void
   isRefreshing: boolean
   onRefresh: () => void
   onOpenProvider: (provider: ProviderId) => void
@@ -202,7 +216,88 @@ export function UsageRosterPanel({
       )
     )
   )
-  const sorted = sortUsageRosterRows(rows, (p) => providerPrimaryMaxUsed(p, t))
+  const hasCustomOrder = Boolean(usageOrder && usageOrder.length > 0)
+  const sorted = hasCustomOrder
+    ? orderUsageRowChips(rows, usageOrder!)
+    : sortUsageRosterRows(rows, (p) => providerPrimaryMaxUsed(p, t))
+  const visibleOrderKeys = sorted.map(getUsageChipOrderKey)
+  const canReorder = Boolean(onUsageOrderChange) && sorted.length > 1
+
+  const handleReorder = (fromKey: string, toKey: string): void => {
+    const next = reorderUsageKeys(visibleOrderKeys, fromKey, toKey, usageOrder ?? [])
+    if (next) {
+      onUsageOrderChange?.(next)
+    }
+  }
+
+  const handleMoveByOffset = (key: string, delta: -1 | 1): void => {
+    const next = moveUsageKeyByOffset(visibleOrderKeys, key, delta, usageOrder ?? [])
+    if (next) {
+      onUsageOrderChange?.(next)
+    }
+  }
+
+  const renderRosterEntry = (
+    entry: UsageRowChip,
+    index: number,
+    reorderGrip?: React.ReactNode
+  ): React.JSX.Element => {
+    const p = entry.p
+    const key = entry.id
+    // Why: with accounts, a rule between providers keeps each provider's rows together.
+    const groupRule =
+      accountRows && index > 0 && sorted[index - 1]!.p.provider !== p.provider ? (
+        <div className="border-t border-border/50" />
+      ) : null
+    const hasAnyWindow = hasUsageData(p)
+    const state = getUsageRosterRowState(p, hasAnyWindow, t)
+    const showSignInAction = actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
+    const noteId = state.note ? `${panelId}-note-${key}` : undefined
+    const rowNode = (
+      <UsageRow
+        noteId={noteId}
+        p={p}
+        display={display}
+        state={state}
+        showSignInAction={showSignInAction}
+        now={now}
+        mode={statusBarUsageMode}
+        accountLabel={entry.accountLabel}
+        selected={entry.selected}
+        sessions={sessionsForRow?.(entry)}
+        reorderGrip={reorderGrip}
+      />
+    )
+    if (showSignInAction) {
+      return (
+        <React.Fragment key={key}>
+          {groupRule}
+          <DropdownMenuItem
+            onSelect={() => onSignIn(p.provider)}
+            className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
+          >
+            {rowNode}
+          </DropdownMenuItem>
+        </React.Fragment>
+      )
+    }
+    const custom = actionsAvailable ? renderRow?.(p, rowNode, entry) : null
+    return (
+      <React.Fragment key={key}>
+        {groupRule}
+        {custom ?? (
+          <DropdownMenuItem
+            aria-describedby={noteId}
+            disabled={!actionsAvailable}
+            onSelect={() => onOpenProvider(p.provider)}
+            className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
+          >
+            {rowNode}
+          </DropdownMenuItem>
+        )}
+      </React.Fragment>
+    )
+  }
 
   return (
     <div className="@container w-full text-xs">
@@ -226,7 +321,20 @@ export function UsageRosterPanel({
             <RefreshCw size={12} className={isRefreshing ? 'animate-spin' : ''} />
           </DropdownMenuItem>
         </div>
-        <UsageDisplayToggle asMenuItem />
+        <div className="flex shrink-0 items-center gap-1.5">
+          {hasCustomOrder && onUsageOrderChange ? (
+            <button
+              type="button"
+              data-usage-reset-order=""
+              onClick={() => onUsageOrderChange([])}
+              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            >
+              <RotateCcw size={10} aria-hidden="true" />
+              {t('components.status-bar.usage.order.resetDefault', 'Reset default order')}
+            </button>
+          ) : null}
+          <UsageDisplayToggle asMenuItem />
+        </div>
       </div>
       <UsageRowPreferencePickers
         statusBarUsageMode={statusBarUsageMode}
@@ -237,63 +345,18 @@ export function UsageRosterPanel({
         {...(usageWindows && onUsageWindowsChange ? { usageWindows, onUsageWindowsChange } : {})}
       />
       <div className="border-t border-border/70" />
-      {sorted.map((entry, index) => {
-        const p = entry.p
-        const key = entry.id
-        // Why: with accounts, a rule between providers keeps each provider's rows together.
-        const groupRule =
-          accountRows && index > 0 && sorted[index - 1]!.p.provider !== p.provider ? (
-            <div className="border-t border-border/50" />
-          ) : null
-        const hasAnyWindow = hasUsageData(p)
-        const state = getUsageRosterRowState(p, hasAnyWindow, t)
-        const showSignInAction =
-          actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
-        const noteId = state.note ? `${panelId}-note-${key}` : undefined
-        const rowNode = (
-          <UsageRow
-            noteId={noteId}
-            p={p}
-            display={display}
-            state={state}
-            showSignInAction={showSignInAction}
-            now={now}
-            mode={statusBarUsageMode}
-            accountLabel={entry.accountLabel}
-            selected={entry.selected}
-            sessions={sessionsForRow?.(entry)}
-          />
-        )
-        if (showSignInAction) {
-          return (
-            <React.Fragment key={key}>
-              {groupRule}
-              <DropdownMenuItem
-                onSelect={() => onSignIn(p.provider)}
-                className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
-              >
-                {rowNode}
-              </DropdownMenuItem>
-            </React.Fragment>
-          )
-        }
-        const custom = actionsAvailable ? renderRow?.(p, rowNode, entry) : null
-        return (
-          <React.Fragment key={key}>
-            {groupRule}
-            {custom ?? (
-              <DropdownMenuItem
-                aria-describedby={noteId}
-                disabled={!actionsAvailable}
-                onSelect={() => onOpenProvider(p.provider)}
-                className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
-              >
-                {rowNode}
-              </DropdownMenuItem>
-            )}
-          </React.Fragment>
-        )
-      })}
+      {canReorder ? (
+        <SortableUsageRosterList
+          keys={visibleOrderKeys}
+          onReorder={handleReorder}
+          onMoveByOffset={handleMoveByOffset}
+          renderItem={(_key, index, control) =>
+            renderRosterEntry(sorted[index]!, index, control?.grip)
+          }
+        />
+      ) : (
+        sorted.map((entry, index) => renderRosterEntry(entry, index))
+      )}
       <div className="border-t border-border/70" />
       <DropdownMenuItem
         disabled={!actionsAvailable}

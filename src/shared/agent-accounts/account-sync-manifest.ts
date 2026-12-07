@@ -236,5 +236,8 @@ export const AccountSyncApplyParams = lazyZodSchema(() =>
   })
 )
 export const AccountSyncPullParams = lazyZodSchema(() =>
-  z.object({ includeSecrets: z.boolean().optional() })
+  z.object({
+    includeSecrets: z.boolean().optional(),
+    refreshExpiring: z.boolean().optional()
+  })
 )

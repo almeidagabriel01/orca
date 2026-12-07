@@ -117,7 +117,7 @@ export type SchedulerSettings = {
   /** Peso da média móvel (0..1) e percentil usado como estimativa. */
   emaAlpha: number
   estimatePercentile: 50 | 90
-  /** Pontos de prioridade por ms de espera (anti-starvation). */
+  /** Crédito (ms de estimativa) por ms esperado: anti-starvation. */
   agingPerMs: number
   /** Peso da prioridade explícita no score (menor score roda antes). */
   priorityWeight: number
@@ -137,7 +137,10 @@ export type SchedulerSettings = {
 export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   enabled: true,
   offloadEnabled: false,
-  offloadRules: { allow: ['^(pnpm|npm|yarn|vitest|tsc|eslint|oxlint)\\b'], deny: [] },
+  offloadRules: {
+    allow: ['^(pnpm|npm|yarn|vitest|tsc|eslint|oxlint)\\b'],
+    deny: []
+  },
   slotsPerHost: { vps: 2, mac: 1 },
   memoryReserveBytes: { vps: 2 * 1024 ** 3, mac: 4 * 1024 ** 3 },
   minRemainingMs: 5_000,
@@ -155,7 +158,7 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   confidenceHighSamples: 8,
   emaAlpha: 0.3,
   estimatePercentile: 50,
-  agingPerMs: 1 / 1000,
+  agingPerMs: 0.5,
   priorityWeight: 60_000,
   hostSwitchPenaltyMs: 0,
   exclusiveGroupRules: [{ pattern: 'supabase', group: 'supabase-local' }],

@@ -28533,9 +28533,6 @@
       "hostMac": "Mac",
       "hostVps": "VPS",
       "learned": "learned",
-      "defaultEstimate": "default",
-      "learnedTooltip": "Estimate learned from past runs ({{value0}} confidence). {{value1}}",
-      "defaultTooltip": "Estimate from the configured default ({{value0}} confidence). {{value1}}",
       "totalEta": "~{{value0}} to clear",
       "confidenceLow": "low",
       "confidenceMedium": "medium",
@@ -33791,7 +33788,8 @@
       "autoMaxDescription": "Orca raises and lowers how many commands run at once from free memory, CPU and past memory kills.",
       "autoFloor": "Minimum (auto)",
       "autoCeiling": "Maximum (auto)",
-      "autoCeilingDescription": "The automatic maximum never goes past this."
+      "autoCeilingDescription": "The automatic maximum never goes past this.",
+      "allowSearchDescription": "Which commands may run on the Mac."
     }
   }
 }

@@ -26889,9 +26889,6 @@
       "hostMac": "Mac",
       "hostVps": "VPS",
       "learned": "learned",
-      "defaultEstimate": "default",
-      "learnedTooltip": "Estimate learned from past runs ({{value0}} confidence). {{value1}}",
-      "defaultTooltip": "Estimate from the configured default ({{value0}} confidence). {{value1}}",
       "totalEta": "~{{value0}} to clear",
       "confidenceLow": "low",
       "confidenceMedium": "medium",
@@ -31614,7 +31611,8 @@
       "autoMaxDescription": "Orca 會依據可用記憶體、CPU 以及過去的記憶體不足終止情況，自動增減同時執行的指令數。",
       "autoFloor": "下限（自動）",
       "autoCeiling": "上限（自動）",
-      "autoCeilingDescription": "自動上限永遠不會超過此值。"
+      "autoCeilingDescription": "自動上限永遠不會超過此值。",
+      "allowSearchDescription": "Which commands may run on the Mac."
     }
   }
 }

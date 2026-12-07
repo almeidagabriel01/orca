@@ -27273,9 +27273,6 @@
       "hostMac": "Mac",
       "hostVps": "VPS",
       "learned": "learned",
-      "defaultEstimate": "default",
-      "learnedTooltip": "Estimate learned from past runs ({{value0}} confidence). {{value1}}",
-      "defaultTooltip": "Estimate from the configured default ({{value0}} confidence). {{value1}}",
       "totalEta": "~{{value0}} to clear",
       "confidenceLow": "low",
       "confidenceMedium": "medium",
@@ -32464,7 +32461,8 @@
       "autoMaxDescription": "Orca, aynı anda çalışan komut sayısını boş belleğe, CPU’ya ve geçmişteki bellek yetersizliği kapanmalarına göre artırıp azaltır.",
       "autoFloor": "Alt sınır (otomatik)",
       "autoCeiling": "Üst sınır (otomatik)",
-      "autoCeilingDescription": "Otomatik üst sınır bu değeri hiç aşmaz."
+      "autoCeilingDescription": "Otomatik üst sınır bu değeri hiç aşmaz.",
+      "allowSearchDescription": "Which commands may run on the Mac."
     }
   }
 }

@@ -6,7 +6,10 @@ export function getJobQueueSettingsSearchEntries(t: Translate = translate): Sett
   return [
     {
       title: t('jobQueue.settings.offload', 'Offload to the Mac'),
-      description: t('jobQueue.settings.allowDescription', 'Which commands may run on the Mac.'),
+      description: t(
+        'jobQueue.settings.allowSearchDescription',
+        'Which commands may run on the Mac.'
+      ),
       keywords: ['queue', 'heavy', 'mac', 'vps', 'host', 'allow', 'deny']
     },
     {

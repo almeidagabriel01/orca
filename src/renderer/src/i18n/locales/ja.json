@@ -26832,9 +26832,6 @@
       "hostMac": "Mac",
       "hostVps": "VPS",
       "learned": "learned",
-      "defaultEstimate": "default",
-      "learnedTooltip": "Estimate learned from past runs ({{value0}} confidence). {{value1}}",
-      "defaultTooltip": "Estimate from the configured default ({{value0}} confidence). {{value1}}",
       "totalEta": "~{{value0}} to clear",
       "confidenceLow": "low",
       "confidenceMedium": "medium",
@@ -31616,7 +31613,8 @@
       "autoMaxDescription": "空きメモリ、CPU、過去のメモリ不足による強制終了をもとに、同時に実行するコマンド数を増減します。",
       "autoFloor": "最小（自動）",
       "autoCeiling": "最大（自動）",
-      "autoCeilingDescription": "自動の最大数はこの値を超えません。"
+      "autoCeilingDescription": "自動の最大数はこの値を超えません。",
+      "allowSearchDescription": "Which commands may run on the Mac."
     }
   }
 }

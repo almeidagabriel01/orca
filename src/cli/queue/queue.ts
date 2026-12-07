@@ -76,6 +76,50 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     }
     process.exitCode = job.status === 'done' ? 0 : (job.exitCode ?? 1)
   },
+  'queue lease': async ({ client, flags, cwd }) => {
+    const text = (name: string): string | undefined => {
+      const value = flags.get(name)
+      return typeof value === 'string' ? value : undefined
+    }
+    const command = text('command')
+    const ownerPid = Number(text('owner-pid'))
+    if (!command || !Number.isInteger(ownerPid)) {
+      throw invalid('Usage: orca queue lease --owner-pid <pid> --command <text>')
+    }
+    const group = text('group')
+    const maxJobs = Number(text('max-jobs') ?? 0)
+    let { job } = (
+      await client.call<JobReply>('queue.submit', {
+        command,
+        cwd: text('cwd') ?? cwd,
+        priority: Number(text('priority') ?? 0),
+        lease: {
+          ownerPid,
+          ...(group ? { group } : {}),
+          ...(maxJobs ? { maxJobs } : {}),
+          ...(flags.has('immediate') ? { immediate: true } : {})
+        }
+      })
+    ).result
+    console.log(JSON.stringify({ id: job.id, status: job.status }))
+    const pollMs = Number(text('poll-ms') ?? 1000)
+    while (job.status === 'waiting') {
+      // `queue.wait` só acorda no fim do job; a concessão se vê por consulta curta.
+      await new Promise((resolve) => setTimeout(resolve, pollMs))
+      job = (await client.call<JobReply>('queue.get', { jobId: job.id })).result.job
+    }
+    console.log(JSON.stringify({ id: job.id, status: job.status }))
+    process.exitCode = job.status === 'running' ? 0 : 1
+  },
+  'queue release': async ({ client, flags, json }) => {
+    const peakMb = Number(flags.get('peak-mb') ?? 0)
+    const response = await client.call<{ ok: boolean }>('queue.release', {
+      jobId: requireJobId(flags),
+      ...(flags.has('exit-code') ? { exitCode: Number(flags.get('exit-code')) } : {}),
+      peakMemoryBytes: Math.round(peakMb * 1024 * 1024)
+    })
+    printResult(response, json, ({ ok }) => (ok ? 'Released.' : 'Nothing to release.'))
+  },
   'queue ls': async ({ client, json }) => {
     const response = await client.call<{ jobs: QueueJob[]; plan?: Plan }>('queue.list')
     printResult(response, json, ({ jobs }) =>

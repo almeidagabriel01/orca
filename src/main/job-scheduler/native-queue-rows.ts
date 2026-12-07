@@ -25,7 +25,10 @@ export async function addNativeQueue(
   const scheduler = getJobScheduler(store)
   const settings = scheduler.settings()
   const service = getQueueService(store)
-  const native = service.list().filter((j) => j.status === 'running' || j.status === 'waiting')
+  // Vaga concedida já é uma linha do script (com os controles dele).
+  const native = service
+    .list()
+    .filter((j) => !j.lease && (j.status === 'running' || j.status === 'waiting'))
   if (!settings.enabled && native.length === 0) {
     return queue
   }

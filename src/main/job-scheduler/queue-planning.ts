@@ -5,7 +5,7 @@ import type {
   JobRecord,
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type { ExecMetrics, QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import { computeSignature } from './job-signature'
 
 export function defaultHostCapacity(
@@ -46,9 +46,10 @@ export function toJobRecord(job: QueueJob): JobRecord {
     queuedAtMs: job.queuedAtMs,
     startedAtMs: job.startedAtMs,
     priority: job.priority,
-    exclusiveGroup: null,
+    exclusiveGroup: job.lease?.group ?? null,
     host: job.host ?? (job.hostPref === 'mac' ? 'mac' : 'vps'),
     memoryBytes: job.metrics?.peakMemoryBytes ?? null,
+    ...(job.lease ? { pinnedHost: 'vps' as const } : {}),
     ...(job.hostPref === 'auto' ? {} : { pinnedHost: job.hostPref }),
     ...(job.manualRank === null ? {} : { manualRank: job.manualRank })
   }
@@ -88,3 +89,9 @@ export function reorderWaiting(
   })
   return job!
 }
+
+export const metricsOf = (outcome: ExecMetrics): ExecMetrics => ({
+  peakMemoryBytes: outcome.peakMemoryBytes,
+  peakCpu: outcome.peakCpu,
+  meanCpu: outcome.meanCpu
+})

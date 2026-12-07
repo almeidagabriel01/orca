@@ -15,6 +15,35 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
     examples: ['orca queue run -- pnpm test', 'orca queue run --host vps -- pnpm build']
   },
   {
+    path: ['queue', 'lease'],
+    summary: 'Wait for a queue slot for a command the caller runs itself',
+    usage:
+      'orca queue lease --owner-pid <pid> --command <text> [--group <name>] [--priority <n>] [--immediate] [--max-jobs <n>] [--poll-ms <ms>]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'owner-pid',
+      'command',
+      'cwd',
+      'group',
+      'priority',
+      'immediate',
+      'max-jobs',
+      'poll-ms'
+    ],
+    booleanFlags: ['immediate'],
+    notes: [
+      'Prints one JSON line with the job id and one when the slot is granted. The slot is freed by `queue release` or when the owner process exits.'
+    ],
+    examples: ['orca queue lease --owner-pid 4242 --command "pnpm test"']
+  },
+  {
+    path: ['queue', 'release'],
+    summary: 'Free a granted slot and record how the command ended',
+    usage: 'orca queue release --job <id> [--exit-code <n>] [--peak-mb <mb>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'job', 'exit-code', 'peak-mb'],
+    examples: ['orca queue release --job a1b2c3d4 --exit-code 0']
+  },
+  {
     path: ['queue', 'ls'],
     summary: 'List queued, running and finished jobs',
     usage: 'orca queue ls [--json]',

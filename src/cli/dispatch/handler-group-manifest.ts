@@ -238,7 +238,7 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   },
   {
     name: 'queue',
-    keys: ['queue run', 'queue ls', 'queue cancel', 'queue move'],
+    keys: ['queue run', 'queue ls', 'queue cancel', 'queue move', 'queue lease', 'queue release'],
     load: async () => (await import('../queue/queue.js')).QUEUE_HANDLERS
   },
   {

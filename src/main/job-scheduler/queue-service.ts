@@ -1,43 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import type {
-  HostCapacity,
   HostId,
   JobRecord,
   PinnedSignature,
-  Plan,
-  SchedulerSettings
+  Plan
 } from '../../shared/job-scheduler/job-scheduler-types'
-import type { HostPref, QueueJob } from '../../shared/job-scheduler/queue-job-types'
-import type { ExecOutcome, Executor } from './executor-types'
+import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
-import type { JobHistoryStore } from './job-history-store'
+import { createLeaseBook, leaseCeiling, withoutLeased, type LeaseResult } from './lease-run'
 import { planJobs } from './job-planner'
-import { defaultHostCapacity, exitCodeOf, reorderWaiting, toJobRecord } from './queue-planning'
+import {
+  defaultHostCapacity,
+  exitCodeOf,
+  metricsOf,
+  reorderWaiting,
+  toJobRecord
+} from './queue-planning'
 
 export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
-export type HistoryStore = Pick<
-  JobHistoryStore,
-  'load' | 'get' | 'record' | 'listPinned' | 'releasePinned' | 'tune' | 'feedback'
->
-
-export type SubmitInput = { command: string; cwd: string; priority?: number; host?: HostPref }
-export type MoveTo = 'up' | 'down' | 'top' | 'bottom'
-
-export type QueueServiceDeps = {
-  executors: Record<HostId, Executor>
-  /** Lido a cada decisão, para valer o que o usuário editou nas configurações. */
-  scheduler: () => SchedulerSettings
-  history: HistoryStore
-  /** Jobs do vps-heavy fora desta fila (entram na estimativa e ocupam vagas/memória). */
-  externalJobs?: () => Promise<JobRecord[]>
-  hostCapacity?: (
-    host: HostId,
-    reachable: boolean,
-    settings: SchedulerSettings
-  ) => Promise<HostCapacity> | HostCapacity
-  onFinished?: (job: QueueJob, outcome: ExecOutcome) => void
-  now?: () => number
-}
+export type { HistoryStore, MoveTo, QueueServiceDeps, SubmitInput } from './queue-service-types'
 
 export function createQueueService(deps: QueueServiceDeps) {
   const now = deps.now ?? Date.now
@@ -46,6 +28,7 @@ export function createQueueService(deps: QueueServiceDeps) {
   const jobs = new Map<string, QueueJob>()
   const aborts = new Map<string, AbortController>()
   const waiters = new Map<string, (() => void)[]>()
+  const leases = createLeaseBook(deps.leaseProcess)
   let historyLoaded: Promise<unknown> | null = null
   let pumping = false
   let pumpAgain = false
@@ -75,13 +58,21 @@ export function createQueueService(deps: QueueServiceDeps) {
     waiters.delete(job.id)
   }
 
+  const cancelWaiting = (job: QueueJob): void => {
+    Object.assign(job, { status: 'cancelled', finishedAtMs: now() })
+    settle(job)
+  }
+
   async function buildPlan(nowMs: number): Promise<Plan> {
     await ensureHistoryLoaded()
     const settings = deps.scheduler()
     const activeNative = [...jobs.values()].filter(
       (j) => j.status === 'running' || j.status === 'waiting'
     )
-    const external = (await deps.externalJobs?.().catch(() => [])) ?? []
+    const external = withoutLeased(
+      (await deps.externalJobs?.().catch(() => [])) ?? [],
+      activeNative
+    )
     const records: JobRecord[] = [...activeNative.map(toJobRecord), ...external]
     if (records.length === 0) {
       return []
@@ -90,21 +81,27 @@ export function createQueueService(deps: QueueServiceDeps) {
       settings.offloadEnabled ||
       activeNative.some((j) => j.status === 'waiting' && j.hostPref === 'mac')
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
-    const vpsCap = await capacityOf('vps', true, settings)
+    const { vpsCap, planning } = leaseCeiling(
+      await capacityOf('vps', true, settings),
+      settings,
+      activeNative
+    )
     const macCap = await capacityOf('mac', macReachable, settings)
     const caps = [vpsCap, macCap]
     const limits = history.tune(caps, records)
-    return planJobs(records, caps, history.get(), settings, nowMs, limits)
+    return planJobs(records, caps, history.get(), planning, nowMs, limits)
   }
 
   async function execute(job: QueueJob, host: HostId): Promise<void> {
     const abort = new AbortController()
     aborts.set(job.id, abort)
     Object.assign(job, { status: 'running', host, startedAtMs: now() })
-    const outcome = await deps.executors[host].run(
-      { jobId: job.id, command: job.command, cwd: job.cwd },
-      abort.signal
-    )
+    const outcome = job.lease
+      ? await leases.run(job, abort.signal)
+      : await deps.executors[host].run(
+          { jobId: job.id, command: job.command, cwd: job.cwd },
+          abort.signal
+        )
     aborts.delete(job.id)
     if (outcome.kind === 'host-lost' && host === 'mac') {
       // O Mac caiu no meio: o job nunca se perde; volta à fila, fixo na VPS.
@@ -148,11 +145,7 @@ export function createQueueService(deps: QueueServiceDeps) {
           finishedAtMs: now(),
           exitCode: outcome.exitCode,
           outputTail: outcome.outputTail,
-          metrics: {
-            peakMemoryBytes: outcome.peakMemoryBytes,
-            peakCpu: outcome.peakCpu,
-            meanCpu: outcome.meanCpu
-          }
+          metrics: metricsOf(outcome)
         })
         deps.onFinished?.(job, outcome)
         settle(job)
@@ -163,11 +156,7 @@ export function createQueueService(deps: QueueServiceDeps) {
         finishedAtMs: now(),
         exitCode: null,
         outputTail: outcome.outputTail,
-        metrics: {
-          peakMemoryBytes: outcome.peakMemoryBytes,
-          peakCpu: outcome.peakCpu,
-          meanCpu: outcome.meanCpu
-        }
+        metrics: metricsOf(outcome)
       })
       deps.onFinished?.(job, outcome)
       settle(job)
@@ -188,6 +177,9 @@ export function createQueueService(deps: QueueServiceDeps) {
     try {
       do {
         pumpAgain = false
+        for (const job of leases.orphaned(jobs.values())) {
+          cancelWaiting(job)
+        }
         const hasWaiting = [...jobs.values()].some((j) => j.status === 'waiting')
         if (!hasWaiting) {
           continue
@@ -235,9 +227,14 @@ export function createQueueService(deps: QueueServiceDeps) {
         finishedAtMs: null,
         exitCode: null,
         outputTail: '',
-        metrics: null
+        metrics: null,
+        ...(input.lease ? { lease: input.lease } : {})
       }
       jobs.set(job.id, job)
+      // Exclusivo, medição e faixa rápida: quem barra é o script, com as vagas dele.
+      if (job.lease?.immediate) {
+        void execute(job, 'vps')
+      }
       void pump()
       return job
     },
@@ -257,6 +254,15 @@ export function createQueueService(deps: QueueServiceDeps) {
       return ok
     },
     get: (id: string): QueueJob | undefined => jobs.get(id),
+    /** O dono terminou o comando, ou desistiu da vaga (sem resultado); nunca sinaliza o dono. */
+    release(id: string, result: LeaseResult | null): boolean {
+      const job = jobs.get(id)
+      if (job?.lease && job.status === 'waiting') {
+        cancelWaiting(job)
+        return true
+      }
+      return leases.release(id, result)
+    },
     cancel(id: string): boolean {
       const job = jobs.get(id)
       if (!job) {
@@ -267,8 +273,7 @@ export function createQueueService(deps: QueueServiceDeps) {
         return true
       }
       if (job.status === 'waiting') {
-        Object.assign(job, { status: 'cancelled', finishedAtMs: now() })
-        settle(job)
+        cancelWaiting(job)
         return true
       }
       return false

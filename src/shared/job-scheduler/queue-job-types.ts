@@ -24,6 +24,8 @@ export type QueueJob = {
   exitCode: number | null
   outputTail: string
   metrics: ExecMetrics | null
+  /** Vaga: o comando roda no processo do dono, não no Orca. */
+  lease?: { ownerPid: number; group?: string; immediate?: boolean; maxJobs?: number }
 }
 
 // Linhas da fila nativa entram na lista do vps-heavy com um pid acima de qualquer pid real.

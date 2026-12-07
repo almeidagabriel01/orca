@@ -901,6 +901,78 @@ def alone_wait(j, run):  # ls: por que e até quando um exclusivo/estrito espera
         if eta is not None: eta = max([eta] + [left(r) for r in heavy if r.get("exclusive") or is_strict(r)])
     return {"etaS": None if eta is None else int(eta), "wait": {"code": "strict" if is_strict(j) else "exclusive", "needMB": need, "freeMB": free}}
 
+# ---- fila nativa do Orca -----------------------------------------------------------------------
+# A fila do Orca decide a vez (`orca queue lease`); o comando continua rodando AQUI, então saída, env,
+# sinais e código não mudam, e reiniciar o Orca não mata job. Sem resposta do Orca (fora, antigo, job
+# perdido num restart) vale a admissão deste script, no mesmo processo. A admissão do script também
+# confere cada vaga concedida, para antigos e novos nunca passarem da capacidade juntos.
+# Liga: existir config/native.json (ou VPS_HEAVY_NATIVE=1). Desliga na hora: apagar o arquivo ou VPS_HEAVY_NATIVE=0.
+NATIVE_FILE = f"{CONF}/native.json"
+def native_conf():
+    env = os.environ.get("VPS_HEAVY_NATIVE")
+    if env == "0": return None
+    conf = {"orca": "orca", "priority": 100, "pollMs": 1000, "connectTimeoutS": 30, "userDataPath": ""}
+    try: conf.update(json.load(open(NATIVE_FILE)))
+    except FileNotFoundError:
+        if env != "1": return None
+    except Exception as e:
+        print(f"vps-heavy: {NATIVE_FILE} inválido ({e}); sem a fila do Orca", file=sys.stderr); return None
+    return conf
+
+def orca_env(conf):  # sempre o Orca deste host: um pid só vale aqui
+    env = {k: v for k, v in os.environ.items() if k not in ("ORCA_ENVIRONMENT", "ORCA_PAIRING_CODE", "ORCA_REMOTE_PAIRING")}
+    if conf["userDataPath"]: env["ORCA_USER_DATA_PATH"] = os.path.expanduser(conf["userDataPath"])
+    return env
+
+def orca_queue(conf, *args, timeout=15):  # chamada curta; falha nunca atrapalha o job
+    try:
+        subprocess.run([os.path.expanduser(conf["orca"]), "queue", *args], env=orca_env(conf), stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired): pass
+
+class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do Orca) | lost (usa o script)
+    def __init__(self, me, conf, command, group, priority, immediate):
+        self.conf, self.id, self.state, self.born = conf, None, "waiting", time.time()
+        args = [os.path.expanduser(conf["orca"]), "queue", "lease", "--owner-pid", str(me), "--command", command[:30000],
+                "--poll-ms", str(conf["pollMs"]), "--max-jobs", str(max_jobs())]
+        if group: args += ["--group", group]
+        if priority: args += ["--priority", str(conf["priority"])]
+        if immediate: args += ["--immediate"]
+        try:
+            self.p = subprocess.Popen(args, env=orca_env(conf), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError: self.p, self.state = None, "lost"; return
+        self.reader = threading.Thread(target=self.read, daemon=True); self.reader.start()
+    def read(self):
+        for line in self.p.stdout:
+            try: r = json.loads(line); self.id, status = r["id"], r["status"]
+            except (ValueError, KeyError, TypeError): continue
+            if status in ("running", "cancelled"): self.state = status
+        self.p.wait()
+        if self.state == "waiting": self.state = "lost"
+    def poll(self):
+        if self.state == "waiting" and not self.id and time.time() - self.born > self.conf["connectTimeoutS"]:
+            self.kill(); self.state = "lost"
+        return self.state
+    def kill(self):
+        if self.p and self.p.poll() is None:
+            try: os.killpg(self.p.pid, signal.SIGKILL)
+            except OSError: pass
+    def end(self, rc=None, peak=0):  # devolve a vaga; sem rc é desistência (a fila não conta no histórico)
+        self.kill()
+        if self.id and self.state != "cancelled":
+            orca_queue(self.conf, "release", "--job", self.id, *([] if rc is None else
+                       ["--exit-code", str(min(255, max(0, rc))), "--peak-mb", str(int(peak))]), timeout=5)
+        self.id = None
+
+def mark_native(me, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este
+    d = load(me)
+    if d: d.update(kw); save_job(d)
+
+def native_job(pid):
+    d = load(pid) or {}
+    return d.get("nativeId") if d.get("status") == "waiting" else None
+
 # ---- espera da vez ----------------------------------------------------------------------------
 def tick(me):
     d = load(me)
@@ -1078,6 +1150,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from: threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
     dd = dedupe_prepare(me, argv, bool(hold or moved_from or nodd))
+    lease, conf = None, None
     try:
         with Control():
             ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}),
@@ -1086,18 +1159,34 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                              {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})
             else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, ex)
             dedupe_enqueue(me, dd)
+        conf = native_conf()
         deadline, fd, held = start_t + TIMEOUT, None, []
         while True:
             r = follow_step(me, dd)
             if r is not None: return r
             req = move_req(me)
-            if req: return proxy(me, req, False)
+            if req:
+                if lease: lease.end(); lease = None
+                return proxy(me, req, False)
             if hold and hold["watch"] and not alive(hold["watch"]):
                 print(f"vps-heavy: hold {hold['key']}: pid vigiado {hold['watch']} morreu na espera", file=sys.stderr); return 1
             started = False
+            if conf and not lease and not dd["of"]:  # seguidor do dedupe só pede vaga se tiver que rodar
+                d = load(me) or {}
+                lease = Lease(me, conf, d.get("command", ""), group_of(d), prio,
+                              bool(exclusive or lane == "fast" or d.get("alone")))
+                with Control(): mark_native(me, sched=0)
+            native = lease.poll() if lease else None
+            if native == "cancelled": return 143
+            if native == "lost":
+                lease.kill(); lease, conf = None, None
+                print("vps-heavy: fila do Orca indisponível; seguindo pela fila do script", file=sys.stderr, flush=True)
+                with Control(): mark_native(me, sched=SCHED, nativeId=None)
             with Control():
+                if lease: mark_native(me, nativeId=lease.id, sched=SCHED if native == "running" else 0)
                 r = tick(sme)
                 if r == "canceled": return 143
+                if native == "waiting" and r != "extra": r = "wait"
                 if r == "extra":
                     fd = try_lock(extra_lock)
                     if fd is not None and not start(me, None): os.close(fd); fd = None
@@ -1120,6 +1209,10 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         else: os.close(f)  # outro do grupo roda
                         break
             started = started or fd is not None
+            if started and lease and native != "running": lease.end(); lease = None  # run-now --extra
+            if started and hold:
+                if lease: lease.kill()  # a vaga fica com o dono; a fila do Orca a solta quando ele morrer
+                lease = None
             if started and hold: return hold_slot([f for f in [fd] + held if f is not None], hold)
             if started:
                 t0 = time.time()
@@ -1135,7 +1228,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if req:
                     for f in [fd] + held:
                         if f is not None: os.close(f)
+                    if lease: lease.end(); lease = None
                     return proxy(me, req, True)
+                if lease: lease.end(128 - rc if rc < 0 else rc, peak); lease = None
                 record(load(me) or {}, peak, cpu_s, int(time.time() - t0), rc)
                 return 128 - rc if rc < 0 else rc
             if time.time() >= deadline and not dd["of"]: print(f"vps-heavy: sem vaga em {TIMEOUT}s", file=sys.stderr); return 75
@@ -1143,6 +1238,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if os.path.exists(f"{MOVE}/{me}"): break
                 time.sleep(0.2)
     finally:
+        if lease: lease.end()
         for f in (f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}"): rm(f)
 
 def hold_owners(key):
@@ -1251,9 +1347,13 @@ def main(a):
                 print(f"vps-heavy: {c} aceita exatamente um pid numérico (sem lista, all, * ou curinga)", file=sys.stderr); return 2
             if c == "move-host": op_move_host(a[1], a[2], a[3]); return 0
             if c == "stop": hold_cancel_run(a[1])
+            to = a[2] if c == "move" else "top" if c == "run-now" and len(a) == 2 else None
             with Control():
                 {"move": lambda: op_move(a[1], a[2]), "run-now": lambda: op_runnow(a[1], a[2] if len(a) > 2 else ""),
                  "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1])}[c]()
+                nid = to and native_job(a[1])
+            conf = nid and native_conf()
+            if conf: orca_queue(conf, "move", "--job", nid, "--to", to)
             return 0
         elif c == "kill-outside":
             if len(a) != 2 or not re.fullmatch(r"[1-9][0-9]*", a[1]): usage()

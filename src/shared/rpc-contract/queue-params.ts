@@ -8,7 +8,15 @@ export const QueueSubmitParams = lazyZodSchema(() =>
     command: z.string().min(1).max(32_768),
     cwd: z.string().min(1).max(4096),
     priority: z.number().int().min(-1000).max(1000).optional(),
-    host: z.enum(['auto', 'vps', 'mac']).optional()
+    host: z.enum(['auto', 'vps', 'mac']).optional(),
+    lease: z
+      .object({
+        ownerPid: z.number().int().min(2),
+        group: z.string().max(128).optional(),
+        immediate: z.boolean().optional(),
+        maxJobs: z.number().int().min(1).max(64).optional()
+      })
+      .optional()
   })
 )
 export const QueueListParams = lazyZodSchema(() => z.object({}))
@@ -25,4 +33,12 @@ export const QueueWaitParams = lazyZodSchema(() =>
 )
 export const QueueMoveParams = lazyZodSchema(() =>
   z.object({ jobId: jobIdSchema(), to: z.enum(['up', 'down', 'top', 'bottom']) })
+)
+export const QueueReleaseParams = lazyZodSchema(() =>
+  z.object({
+    jobId: jobIdSchema(),
+    exitCode: z.number().int().min(0).max(255).optional(),
+    peakMemoryBytes: z.number().int().min(0).optional(),
+    meanCpu: z.number().min(0).optional()
+  })
 )

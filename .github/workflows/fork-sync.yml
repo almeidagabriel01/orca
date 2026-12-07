@@ -60,6 +60,7 @@ jobs:
           base="${current%%-fork.*}"
           newer="$(node -e 'const [a, b] = process.argv.slice(1).map((v) => v.split(".").map(Number)); console.log(a[0] - b[0] || a[1] - b[1] || a[2] - b[2])' "$upstream" "$base")"
           echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
           if [[ ! "$upstream" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || (( newer <= 0 )); then
             echo "Fork $current already covers upstream $tag."
             echo "newer=false" >> "$GITHUB_OUTPUT"
@@ -122,10 +123,22 @@ jobs:
               fi
             done
             echo "regen-compiler-baseline=$regen" >> "$GITHUB_OUTPUT"
+            # Locale catalogs: both sides add keys to the same neighbourhood; merge them key by key.
+            auto="$(node config/scripts/fork/merge-locale-json.mjs --resolve-conflicts | sed 's/^Merged //')"
             conflicts="$(git diff --name-only --diff-filter=U)"
             if [[ -n "$conflicts" ]]; then
               # A conflict needs a person, not an hourly red run: report it once in the sync issue and stop.
+              # Each row: path, how many fork commits since the last merge touched it, the latest such subject.
+              mbase="$(git merge-base HEAD upstream/main)"
+              details=""
+              while read -r f; do
+                n="$(git log --no-merges --format=%h "$mbase..HEAD" -- "$f" | wc -l)"
+                subject="$(git log --no-merges -1 --format=%s "$mbase..HEAD" -- "$f" | tr '|`' "  ")"
+                details+="| \`$f\` | $n | $subject |"$'\n'
+              done <<< "$conflicts"
               { echo 'conflicts<<EOF'; echo "$conflicts"; echo EOF; } >> "$GITHUB_OUTPUT"
+              { echo 'conflict-table<<EOF'; printf '%s' "$details"; echo EOF; } >> "$GITHUB_OUTPUT"
+              { echo 'auto-resolved<<EOF'; echo "$auto"; echo EOF; } >> "$GITHUB_OUTPUT"
               echo "conflicted=true" >> "$GITHUB_OUTPUT"
               git merge --abort
               echo "::warning::Merging upstream v$UPSTREAM conflicts in: $conflicts"
@@ -201,19 +214,20 @@ jobs:
         if: steps.push.outcome == 'success'
         run: gh workflow run fork-release.yml --ref "$FORK_BRANCH" -f publish=true
 
-      # Installed builds read an open issue as a failed build of that version; close it once fork-main has it.
-      - name: Close the sync issue
+      # Installed builds read an open issue as a failed build of that version; close it once fork-main has
+      # it, and every older one too: upstream/main already contains what their versions shipped.
+      - name: Close the sync issues fork-main covers
         if: steps.push.outcome == 'success' || steps.upstream.outputs.newer == 'false'
         continue-on-error: true
         env:
-          UPSTREAM: ${{ steps.upstream.outputs.upstream }}
+          COVERED: ${{ steps.push.outcome == 'success' && steps.upstream.outputs.upstream || steps.upstream.outputs.base }}
         run: |
           set -euo pipefail
-          title="Sync com o Orca original falhou: v$UPSTREAM"
-          gh issue list --label "$ISSUE_LABEL" --state open --search "\"$title\" in:title" --json number,title \
-            --jq ".[] | select(.title == \"$title\") | .number" |
-            while read -r number; do
-              gh issue close "$number" --comment "Resolvido: \`$FORK_BRANCH\` mesclou upstream v$UPSTREAM e o release foi disparado."
+          gh issue list --label "$ISSUE_LABEL" --state open --json number,title |
+            jq -r '.[] | select(.title | test("^Sync com o Orca original falhou: v[0-9.]+$")) | "\(.number) \(.title | split(": v")[1])"' |
+            while read -r number version; do
+              [[ "$(printf '%s\n%s\n' "$version" "$COVERED" | sort -V | tail -1)" == "$COVERED" ]] || continue
+              gh issue close "$number" --comment "Resolvido: \`$FORK_BRANCH\` já tem upstream v$COVERED, que inclui v$version."
             done
 
       - name: Open an issue
@@ -222,6 +236,8 @@ jobs:
           UPSTREAM: ${{ steps.upstream.outputs.upstream }}
           COMMIT: ${{ steps.fetch.outputs.commit }}
           CONFLICTS: ${{ steps.merge.outputs.conflicts }}
+          CONFLICT_TABLE: ${{ steps.merge.outputs.conflict-table }}
+          AUTO_RESOLVED: ${{ steps.merge.outputs.auto-resolved }}
           FORKWORK: ${{ steps.forkwork.outcome }}
           MERGE: ${{ steps.merge.outcome }}
           INSTALL: ${{ steps.install.outcome }}
@@ -234,7 +250,8 @@ jobs:
           set -euo pipefail
           if [[ -n "$CONFLICTS" ]]; then
             reason="Conflito ao mesclar upstream/main."
-            details="$(printf -- '- `%s`\n' $CONFLICTS)"
+            details="Sem solução automática (resolver à mão; o arquivo é do fork quando a coluna *commits do fork* é maior que 0):"$'\n\n'"| Arquivo | Commits do fork | Último commit do fork |"$'\n'"|---|---|---|"$'\n'"$CONFLICT_TABLE"
+            [[ -n "$AUTO_RESOLVED" ]] && details+=$'\n'"Resolvidos sozinhos pelo workflow (locales por união de chaves, upstream vence chave alterada nos dois lados): $(printf '%s\n' "$AUTO_RESOLVED" | wc -l) arquivo(s)."
           else
             failed=""
             for step in "release/fork-next in fork-main:$FORKWORK" "merge:$MERGE" "install:$INSTALL" "typecheck (pnpm tc):$TYPECHECK" "fork feature tests:$TESTS" "push to $FORK_BRANCH:$PUSH" "release dispatch:$RELEASE"; do
@@ -270,3 +287,11 @@ jobs:
             gh issue edit "$existing" --body "$body"
             gh issue comment "$existing" --body "Atualizado: $reason Run: $RUN_URL"
           fi
+          # The merge takes all of upstream/main, so it also covers what older versions shipped.
+          current="$(gh issue list --label "$ISSUE_LABEL" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+          gh issue list --label "$ISSUE_LABEL" --state open --json number,title |
+            jq -r '.[] | select(.title | test("^Sync com o Orca original falhou: v[0-9.]+$")) | "\(.number) \(.title | split(": v")[1])"' |
+            while read -r number version; do
+              [[ "$version" != "$UPSTREAM" && "$(printf '%s\n%s\n' "$version" "$UPSTREAM" | sort -V | tail -1)" == "$UPSTREAM" ]] || continue
+              gh issue close "$number" --comment "Substituída: o sync de v$UPSTREAM (#${current:-?}) mescla o upstream/main inteiro, que inclui v$version."
+            done

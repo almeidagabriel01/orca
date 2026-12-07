@@ -50,6 +50,7 @@ export type SyncedUiPreferences = Required<
     | 'statusBarShowFable'
     | 'statusBarShowAntigravityClaudeGpt'
     | 'statusBarUsageFormat'
+    | 'statusBarUsageOrder'
   >
 >
 

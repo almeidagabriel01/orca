@@ -157,11 +157,13 @@ export function UsageActivityRing({
   )
 }
 
-/** "2 working · 1 waiting" under a popover row whose account has live agents. */
+/** "2 working · 1 waiting" under (or inline on) a popover row whose account has live agents. */
 export function UsageRowSessionCounts({
-  sessions
+  sessions,
+  inline = false
 }: {
   sessions: readonly UsageAgentSession[]
+  inline?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
   const label = formatSessionCounts(sessions, t)
@@ -172,7 +174,10 @@ export function UsageRowSessionCounts({
   return (
     <span
       data-usage-sessions=""
-      className="flex items-center gap-1.5 pl-[30px] text-[11px] text-muted-foreground"
+      className={cn(
+        'flex shrink-0 items-center gap-1 text-muted-foreground',
+        inline ? 'ml-auto text-[10px] leading-tight' : 'gap-1.5 pl-[30px] text-[11px]'
+      )}
     >
       <SessionStateMark state={working ? 'working' : 'waiting'} />
       {label}

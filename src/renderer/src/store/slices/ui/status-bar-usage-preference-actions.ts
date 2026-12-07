@@ -10,6 +10,10 @@ import {
   normalizeStatusBarUsageFormat
 } from '../../../../../shared/status-bar/status-bar-usage-format'
 import {
+  DEFAULT_STATUS_BAR_USAGE_ORDER,
+  normalizeStatusBarUsageOrder
+} from '../../../../../shared/status-bar/status-bar-usage-order'
+import {
   DEFAULT_STATUS_BAR_USAGE_MODE,
   normalizeStatusBarUsageMode
 } from '../../../../../shared/status-bar/status-bar-usage-mode'
@@ -28,6 +32,8 @@ type StatusBarUsagePreferenceActions = Pick<
   UISlicePreferences,
   | 'statusBarUsageFormat'
   | 'setStatusBarUsageFormat'
+  | 'statusBarUsageOrder'
+  | 'setStatusBarUsageOrder'
   | 'statusBarUsageAccounts'
   | 'setStatusBarUsageAccounts'
   | 'statusBarUsageWindows'
@@ -50,6 +56,12 @@ export function createStatusBarUsagePreferenceActions(
       const statusBarUsageFormat = normalizeStatusBarUsageFormat(format)
       window.api.ui.set({ statusBarUsageFormat }).catch(console.error)
       set({ statusBarUsageFormat })
+    },
+    statusBarUsageOrder: [...DEFAULT_STATUS_BAR_USAGE_ORDER],
+    setStatusBarUsageOrder: (order) => {
+      const statusBarUsageOrder = normalizeStatusBarUsageOrder(order)
+      window.api.ui.set({ statusBarUsageOrder }).catch(console.error)
+      set({ statusBarUsageOrder })
     },
     statusBarUsageAccounts: DEFAULT_STATUS_BAR_USAGE_ACCOUNTS,
     setStatusBarUsageAccounts: (accounts) => {

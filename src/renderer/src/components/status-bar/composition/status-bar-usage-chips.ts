@@ -29,6 +29,7 @@ import {
 import { claudeRowUsageId, getCodexStatusRuntimeKey } from '../accounts/status-bar-runtime-targets'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 export { getAccountChipSections } from './status-bar-usage-sections'
+import { orderUsageRowChips } from './status-bar-usage-order'
 import { usageAccountIdentity } from './usage-account-memory'
 
 type ProviderId = ProviderRateLimits['provider']
@@ -312,6 +313,7 @@ export function getOwnerUsageRowChips(args: {
   settings: GlobalSettings | null
   providers: readonly ProviderRateLimits[]
   accounts: StatusBarUsageAccounts
+  order?: readonly string[]
   localRosters?: LocalUsageAccountRosters
   t?: Translate
 }): { usageChips: UsageRowChip[]; hasSavedAccounts: boolean } {
@@ -321,12 +323,13 @@ export function getOwnerUsageRowChips(args: {
     args.t,
     args.localRosters
   )
+  const rawChips = buildUsageRowChips({
+    providers: args.providers,
+    accounts: args.accounts,
+    accountsByProvider
+  })
   return {
-    usageChips: buildUsageRowChips({
-      providers: args.providers,
-      accounts: args.accounts,
-      accountsByProvider
-    }),
+    usageChips: args.order?.length ? orderUsageRowChips(rawChips, args.order) : rawChips,
     // Why listed, not read: readings may not be in yet, and the choice is what shows them.
     hasSavedAccounts: args.providers.some((p) => (accountsByProvider[p.provider]?.length ?? 0) > 0)
   }

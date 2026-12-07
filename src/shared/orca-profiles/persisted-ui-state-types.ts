@@ -14,6 +14,7 @@ import type { StatusBarUsageMode } from '../status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '../status-bar/status-bar-usage-accounts'
 import type { StatusBarUsageWindows } from '../status-bar/status-bar-usage-windows'
 import type { StatusBarUsageFormat } from '../status-bar/status-bar-usage-format'
+import type { StatusBarUsageOrder } from '../status-bar/status-bar-usage-order'
 import type { PersistedTrustedOrcaHooks } from '../workspace-setup/orca-yaml-hook-types'
 import type { CustomPet } from '../pets/pet-types'
 import type {
@@ -199,6 +200,8 @@ export type PersistedUIState = {
   statusBarShowAntigravityClaudeGpt?: boolean
   /** User template for footer usage text; empty template keeps the built-in rendering. */
   statusBarUsageFormat?: StatusBarUsageFormat
+  /** User-defined order of usage chips and popover rows; empty uses the default order. */
+  statusBarUsageOrder?: StatusBarUsageOrder
   /** Epoch ms of the last local edit of the account-sync toggle set; main-owned, drives last-writer-wins. */
   syncedUiPreferencesUpdatedAt?: number
   dismissedUpdateVersion: string | null

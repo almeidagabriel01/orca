@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../../ui/dropdown-menu'
 import { TooltipProvider } from '../../ui/tooltip'
@@ -53,4 +53,62 @@ it('does not mount account drill-ins while the owner cannot provide account acti
   expect(screen.queryByRole('button', { name: 'Host account drill-in' })).toBeNull()
   rerender(<Panel available />)
   expect(screen.getByRole('button', { name: 'Host account drill-in' })).toBeTruthy()
+})
+
+it('respects custom order, supports keyboard reordering, and resets to default order', () => {
+  const onOrderChange = vi.fn()
+  const claude = {
+    provider: 'claude' as const,
+    status: 'ok' as const,
+    session: { usedPercent: 10, windowMinutes: 300, resetsAt: null, resetDescription: null },
+    weekly: null,
+    error: null,
+    updatedAt: 1
+  }
+  const codex = {
+    provider: 'codex' as const,
+    status: 'ok' as const,
+    session: { usedPercent: 80, windowMinutes: 300, resetsAt: null, resetDescription: null },
+    weekly: null,
+    error: null,
+    updatedAt: 1
+  }
+  render(
+    <TooltipProvider>
+      <DropdownMenu open>
+        <DropdownMenuTrigger>Usage</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <UsageRosterPanel
+            providers={[claude, codex]}
+            accountRows={[
+              { id: 'claude', p: claude, accountKey: 'work', accountLabel: 'Work', selected: true },
+              { id: 'codex', p: codex, accountKey: 'alpha', accountLabel: 'Alpha', selected: true }
+            ]}
+            display="used"
+            statusBarUsageMode="verbose"
+            usageOrder={['claude:work', 'codex:alpha']}
+            onUsageOrderChange={onOrderChange}
+            isRefreshing={false}
+            onStatusBarUsageModeChange={() => {}}
+            onRefresh={() => {}}
+            onOpenProvider={() => {}}
+            onSignIn={() => {}}
+            canSignIn={() => false}
+            onManageAccounts={() => {}}
+            onUsageDetails={() => {}}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </TooltipProvider>
+  )
+
+  const grips = document.querySelectorAll('[data-usage-reorder-grip]')
+  expect(grips.length).toBe(2)
+  fireEvent.keyDown(grips[1]!, { key: 'ArrowUp', altKey: true })
+  expect(onOrderChange).toHaveBeenCalledWith(['codex:alpha', 'claude:work'])
+
+  const resetButton = document.querySelector('[data-usage-reset-order]') as HTMLButtonElement
+  expect(resetButton).toBeTruthy()
+  fireEvent.click(resetButton)
+  expect(onOrderChange).toHaveBeenCalledWith([])
 })

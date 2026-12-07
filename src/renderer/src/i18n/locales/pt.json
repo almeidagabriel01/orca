@@ -26171,6 +26171,11 @@
           "showFableDesc": "Incluir o uso semanal do Claude Fable junto com Sessão e Semanal na barra de status",
           "showAntigravityClaudeGpt": "Mostrar Claude/GPT na barra de status",
           "showAntigravityClaudeGptDesc": "Incluir as janelas do pool Claude/GPT do Antigravity junto com Sessão e Semanal na barra de status"
+        },
+        "order": {
+          "resetDefault": "Restaurar ordem padrão",
+          "reorderRowHint": "Arraste para reordenar, ou use Alt+Cima / Alt+Baixo",
+          "reorderChipHint": "Arraste para reordenar, ou use Alt+Esquerda / Alt+Direita"
         }
       }
     },

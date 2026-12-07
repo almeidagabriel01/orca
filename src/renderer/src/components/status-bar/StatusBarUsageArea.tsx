@@ -41,6 +41,8 @@ import { useAllHostUsageSessions } from './usage/use-all-host-usage-sessions'
 import { sessionsInScope } from './usage/usage-account-sessions'
 import { UsageRowSessionsScope } from './usage/usage-agent-sessions-view'
 import type { UsageRowChip } from './composition/status-bar-usage-chips'
+import { getUsageChipOrderKey } from './composition/status-bar-usage-order'
+import { SortableUsageChipStrip, useUsageChipStripReorder } from './usage/UsageOrderSortable'
 
 type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>
 
@@ -75,6 +77,8 @@ export function StatusBarUsageArea({
     setStatusBarUsageAccounts,
     statusBarUsageWindows,
     setStatusBarUsageWindows,
+    statusBarUsageOrder,
+    setStatusBarUsageOrder,
     setStatusBarUsageMode,
     showEmptyUsageCta,
     statusBarUsageMode,
@@ -105,6 +109,14 @@ export function StatusBarUsageArea({
   const usageCompact = USAGE_ROW_LEVELS[usageLayout.level]?.compact ?? false
   const shownChips = usageChips.filter((chip) => !usageLayout.collapsed.includes(chip.id))
   const hiddenChips = usageChips.filter((chip) => usageLayout.collapsed.includes(chip.id))
+  const shownChipOrderKeys = shownChips.map(getUsageChipOrderKey)
+  const chipReorder = useUsageChipStripReorder({
+    allKeys: usageChips.map(getUsageChipOrderKey),
+    savedOrder: statusBarUsageOrder,
+    onOrderChange: setStatusBarUsageOrder,
+    menuOpen: usageMenuOpen,
+    onMenuOpenChange: handleUsageMenuOpenChange
+  })
   const showUnitLabel = shownChips.some(({ p }) => usageChipShowsPercentage(p, usageMode, t))
   // Why: chips show errors as bare alerts, so the menu button carries their messages for keyboard users.
   const alertDescriptionId = useId()
@@ -212,16 +224,18 @@ export function StatusBarUsageArea({
               modal={false}
             >
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   data-usage-trigger=""
                   className={cn(
-                    'inline-flex items-center rounded px-1 py-0.5',
+                    'inline-flex cursor-pointer items-center rounded px-1 py-0.5',
                     compactBar ? 'gap-3.5' : 'gap-3'
                   )}
                   aria-label={t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
                   aria-describedby={alertDescription ? alertDescriptionId : undefined}
                   title={remoteOwner?.label}
+                  {...chipReorder.triggerProps}
                 >
                   {alertDescription ? (
                     <span id={alertDescriptionId} className="sr-only">
@@ -229,23 +243,31 @@ export function StatusBarUsageArea({
                     </span>
                   ) : null}
                   {showUnitLabel ? <UsageUnitLabel display={usagePercentageDisplay} /> : null}
-                  {shownChips.map((chip) => (
-                    <ClippedRowProviderSegment
-                      key={chip.id}
-                      p={chip.p}
-                      accountLabel={chip.accountLabel}
-                      selected={chip.selected}
-                      compact={usageCompact}
-                      display={usagePercentageDisplay}
-                      mode={usageMode}
-                      windows={statusBarUsageWindows}
-                      sessions={chipSessions(chip)}
-                      readOn={chip.readOn}
-                      note={chip.note}
-                      barMode={statusBarUsageMode}
-                      hostLabel={remoteOwner?.label}
-                    />
-                  ))}
+                  <SortableUsageChipStrip
+                    keys={shownChipOrderKeys}
+                    onReorder={chipReorder.onReorder}
+                    onMoveByOffset={chipReorder.onMoveByOffset}
+                    onDragStateChange={chipReorder.onDragStateChange}
+                    renderChip={(_key, index) => {
+                      const chip = shownChips[index]!
+                      return (
+                        <ClippedRowProviderSegment
+                          p={chip.p}
+                          accountLabel={chip.accountLabel}
+                          selected={chip.selected}
+                          compact={usageCompact}
+                          display={usagePercentageDisplay}
+                          mode={usageMode}
+                          windows={statusBarUsageWindows}
+                          sessions={chipSessions(chip)}
+                          readOn={chip.readOn}
+                          note={chip.note}
+                          barMode={statusBarUsageMode}
+                          hostLabel={remoteOwner?.label}
+                        />
+                      )
+                    }}
+                  />
                   {hiddenChips.length > 0 ? (
                     <UsageOverflowChip
                       hidden={hiddenChips}
@@ -254,7 +276,7 @@ export function StatusBarUsageArea({
                       hostLabel={remoteOwner?.label}
                     />
                   ) : null}
-                </button>
+                </div>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
@@ -289,6 +311,8 @@ export function StatusBarUsageArea({
                     : {})}
                   usageWindows={statusBarUsageWindows}
                   onUsageWindowsChange={setStatusBarUsageWindows}
+                  usageOrder={statusBarUsageOrder}
+                  onUsageOrderChange={setStatusBarUsageOrder}
                   isRefreshing={isRefreshing || anyFetching}
                   onRefresh={handleRefresh}
                   onOpenProvider={handleOpenProviderAccounts}

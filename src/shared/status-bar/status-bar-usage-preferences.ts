@@ -8,6 +8,7 @@ import {
   normalizeStatusBarShowFable
 } from './status-bar-secondary-pools'
 import { normalizeStatusBarUsageFormat } from './status-bar-usage-format'
+import { normalizeStatusBarUsageOrder } from './status-bar-usage-order'
 
 type StatusBarUsagePreferences = Required<
   Pick<
@@ -19,6 +20,7 @@ type StatusBarUsagePreferences = Required<
     | 'statusBarShowFable'
     | 'statusBarShowAntigravityClaudeGpt'
     | 'statusBarUsageFormat'
+    | 'statusBarUsageOrder'
   >
 >
 
@@ -35,6 +37,7 @@ export function normalizeStatusBarUsagePreferences(
     statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
       ui.statusBarShowAntigravityClaudeGpt
     ),
-    statusBarUsageFormat: normalizeStatusBarUsageFormat(ui.statusBarUsageFormat)
+    statusBarUsageFormat: normalizeStatusBarUsageFormat(ui.statusBarUsageFormat),
+    statusBarUsageOrder: normalizeStatusBarUsageOrder(ui.statusBarUsageOrder)
   }
 }

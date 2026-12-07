@@ -6,7 +6,8 @@ ok "passou pela fila nativa e liberou" 'stat_ | grep -q ":failed"'
 # 2 sinal
 v sh -c 'kill -9 $$'; ok "morte por sinal = 137" '[ $? = 137 ]'
 v nao-existe 2>/dev/null; ok "comando inexistente = 127" '[ $? = 127 ]'
-# 3 vagas da fila nativa (2 padrão), ls, cancel, move, run-now --extra
+# 3 teto 2: ls, cancel, move, run-now --extra
+echo 2 > $C/max-jobs
 for n in 1 2 3 4; do v --no-dedupe sh -c "echo x >> count$n; sleep 12; true" j$n > out$n 2>&1 & eval p$n=$!; nap 1; done
 nap 2; ok "ls mostra rodando e esperando" 'v ls | grep -q "^waiting"'; v ls | head -8; echo; stat_; echo
 w=$(v ls --json | python3 -c 'import json,sys;print(" ".join(str(j["pid"]) for j in json.load(sys.stdin)["jobs"] if j["status"]=="waiting"))'); set -- $w
@@ -14,7 +15,7 @@ echo "esperando: $w"
 [ -n "$2" ] && { v move $2 top; ok "move top" '[ $? = 0 ]'; }
 [ -n "$1" ] && { v cancel $1; wait $1 2>/dev/null; }
 nap 1; [ -n "$2" ] && { v run-now $2 --extra; until_ 'v ls | grep -q " extra "' 30; ok "run-now --extra" 'v ls | grep -q " extra "'; }
-wait; v ls; stat_; echo; wc -l count*
+wait; v ls; stat_; echo; wc -l count*; echo 9 > $C/max-jobs
 ok "cada comando no maximo 1 vez" '[ $(cat count* | wc -l) = $(ls count* | wc -l) ]'
 # 4 teto do script vale mesmo com a fila nativa concedendo
 echo 1 > $C/max-jobs; rm -f count*

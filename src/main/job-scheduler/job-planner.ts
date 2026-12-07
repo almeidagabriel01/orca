@@ -8,7 +8,9 @@ import type {
   PlanEntry,
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
+import type { ConcurrencyLimits } from './job-concurrency'
 import { estimateJob, remainingMs } from './job-estimator'
+import { priorityOf } from './job-priority'
 import { isPinnedByEnvFailure, type JobHistory } from './job-history'
 
 type Interval = {
@@ -109,14 +111,16 @@ function durationOn(
   return s.macOverheadMs + (mac?.successes ? mac.emaMs : totalMs * s.macSpeedFactor)
 }
 
-/** Primeiro instante >= from em que o job cabe no host (vaga, grupo exclusivo, memória). */
+/** Primeiro instante >= from em que o job cabe no host durante toda a duração (vaga, grupo, memória).
+ *  Olhar a duração inteira é o que faz o backfill não empurrar a reserva de um job grande. */
 function earliestStart(
   intervals: Interval[],
   from: number,
   est: Estimate,
   group: string | null,
   cap: HostCapacity,
-  s: SchedulerSettings
+  s: SchedulerSettings,
+  durationMs: number
 ): number {
   // Orçamento: livre agora + o que os jobs já rodando usam (eles estão nos intervalos) - reserva.
   const budget =
@@ -126,17 +130,18 @@ function earliestStart(
   const candidates = [from, ...intervals.map((i) => i.end).filter((t) => t > from)].sort(
     (a, b) => a - b
   )
-  for (const t of candidates) {
+  const fitsAt = (t: number): boolean => {
     const live = intervals.filter((i) => i.start <= t && i.end > t)
-    if (live.length >= cap.slots) {
-      continue
-    }
-    if (group && live.some((i) => i.group === group)) {
-      continue
+    if (live.length >= cap.slots || (group && live.some((i) => i.group === group))) {
+      return false
     }
     const used = live.reduce((a, i) => a + i.mem, 0)
     // Job maior que o orçamento só entra com o host vazio (senão trava para sempre).
-    if (live.length === 0 || used + est.memoryBytes <= budget) {
+    return live.length === 0 || used + est.memoryBytes <= budget
+  }
+  for (const t of candidates) {
+    const later = intervals.map((i) => i.start).filter((x) => x > t && x < t + durationMs)
+    if ([t, ...later].every(fitsAt)) {
       return t
     }
   }
@@ -148,9 +153,16 @@ export function planJobs(
   caps: HostCapacity[],
   history: JobHistory,
   s: SchedulerSettings,
-  nowMs: number
+  nowMs: number,
+  /** Máximos aprendidos (store.tune); só valem com autoConcurrency. */
+  limits: ConcurrencyLimits = {}
 ): Plan {
-  const capOf = new Map(caps.map((c) => [c.host, c]))
+  const capOf = new Map(
+    caps.map((c) => {
+      const limit = s.autoConcurrency ? limits[c.host] : undefined
+      return [c.host, limit === undefined ? c : { ...c, slots: limit, auto: true }]
+    })
+  )
   const intervals: Record<HostId, Interval[]> = { vps: [], mac: [] }
   const entries: PlanEntry[] = []
 
@@ -176,25 +188,22 @@ export function planJobs(
     })
   }
 
-  // Menor estimativa primeiro, com prioridade e envelhecimento abatendo do score.
+  // Ordem em job-priority; quem esperou demais vai primeiro, por chegada.
   const waiting = jobs
     .filter((x) => x.status === 'waiting')
     .map((j) => {
       const est = estimateJob(j, history, s)
-      const score =
-        est.totalMs -
-        j.priority * s.priorityWeight -
-        Math.max(0, nowMs - j.queuedAtMs) * s.agingPerMs
-      return { j, est, score }
+      return { j, est, ...priorityOf(j, est, history, s, nowMs) }
     })
     .sort(
       (a, b) =>
         (a.j.manualRank ?? Infinity) - (b.j.manualRank ?? Infinity) ||
-        a.score - b.score ||
+        Number(b.overdue) - Number(a.overdue) ||
+        (a.overdue ? 0 : a.score - b.score) ||
         a.j.queuedAtMs - b.j.queuedAtMs
     )
 
-  for (const { j, est } of waiting) {
+  for (const { j, est, why } of waiting) {
     const group = exclusiveGroupOf(j, s)
     const mac = macEligibility(j, history, s, nowMs)
     const hosts: HostId[] = []
@@ -222,22 +231,24 @@ export function planJobs(
     }
     let best: { host: HostId; start: number; end: number } | null = null
     for (const h of hosts) {
-      const start = earliestStart(intervals[h], nowMs, est, group, capOf.get(h)!, s)
+      const duration = durationOn(h, j, est.totalMs, history, s)
+      const start = earliestStart(intervals[h], nowMs, est, group, capOf.get(h)!, s, duration)
       // Exploração: assinatura não provada só vai ao Mac se a VPS está cheia e o Mac ocioso.
       const exploring = h === 'mac' && mac.source === 'exploration'
       if (exploring && best && (best.start <= nowMs || intervals.mac.length > 0)) {
         continue
       }
-      const end =
-        start +
-        durationOn(h, j, est.totalMs, history, s) +
-        (h !== j.host ? s.hostSwitchPenaltyMs : 0)
+      const end = start + duration + (h !== j.host ? s.hostSwitchPenaltyMs : 0)
       // Na exploração o objetivo é começar já, não terminar antes.
       if (!best || (exploring ? start < best.start : end < best.end)) {
         best = { host: h, start, end }
       }
     }
     const b = best!
+    // Começa já mesmo com alguém antes esperando: encaixou sem atrasar a reserva.
+    if (b.start <= nowMs && intervals[b.host].some((i) => !i.running && i.start > nowMs)) {
+      why.push('encaixe sem atrasar o grande')
+    }
     intervals[b.host].push({
       start: b.start,
       end: b.end,
@@ -245,6 +256,7 @@ export function planJobs(
       group
     })
     const reasons = [
+      ...why,
       `estimativa ${Math.round(est.totalMs / 1000)}s (${est.confidence})`,
       b.start > nowMs
         ? `espera vaga/memória/grupo até +${Math.round((b.start - nowMs) / 1000)}s`
@@ -278,10 +290,11 @@ export function planStarts(
   caps: HostCapacity[],
   history: JobHistory,
   s: SchedulerSettings,
-  nowMs: number
+  nowMs: number,
+  limits?: ConcurrencyLimits
 ): { jobId: string; host: HostId }[] {
   const waiting = new Set(jobs.filter((j) => j.status === 'waiting').map((j) => j.jobId))
-  return planJobs(jobs, caps, history, s, nowMs)
+  return planJobs(jobs, caps, history, s, nowMs, limits)
     .filter((e) => waiting.has(e.jobId) && e.etaStartMs <= nowMs)
     .map((e) => ({ jobId: e.jobId, host: e.host }))
 }

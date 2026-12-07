@@ -44,7 +44,7 @@ export function createJobScheduler(host: JobSchedulerHost, now = Date.now): JobS
       const s = settings()
       const records = jobs.map((j) => ({ ...j, signature: computeSignature(j.command, j.cwd) }))
       return {
-        plan: planJobs(records, capacities, learned, s, now()),
+        plan: planJobs(records, capacities, learned, s, now(), history.tune(capacities, records)),
         estimates: Object.fromEntries(records.map((j) => [j.jobId, estimateJob(j, learned, s)]))
       }
     }

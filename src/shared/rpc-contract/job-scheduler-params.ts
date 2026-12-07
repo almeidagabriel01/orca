@@ -42,10 +42,26 @@ export const JobSchedulerRecordRunParams = lazyZodSchema(() =>
     host: host(),
     ok: z.boolean(),
     failureCause: z
-      .enum(['host-env', 'missing-tool', 'local-service', 'missing-path', 'timeout', 'code-error'])
+      .enum([
+        'host-env',
+        'missing-tool',
+        'local-service',
+        'missing-path',
+        'timeout',
+        'code-error',
+        'out-of-memory'
+      ])
       .optional(),
+    exitCode: z.number().int().optional(),
     durationMs: z.number().min(0),
     peakMemoryBytes: bytes(),
     cpu: z.number().min(0)
+  })
+)
+export const JobSchedulerFeedbackParams = lazyZodSchema(() =>
+  z.object({
+    command: z.string().min(1).max(32_768),
+    cwd: z.string().max(4096),
+    action: z.enum(['top', 'up', 'down', 'bottom', 'run-now'])
   })
 )

@@ -77,13 +77,18 @@ export function recordRun(history: JobHistory, run: RunRecord, s: SchedulerSetti
     ? { ...prev?.hosts, [run.host]: updateHostStats(prev?.hosts?.[run.host], run, s) }
     : prev?.hosts
   // Falha não entra nas durações nem na memória: o comando não rodou até o fim.
+  // Exceção: morte por memória prova que ele precisa de pelo menos o pico visto.
   if (!ok) {
     const entry: HistoryEntry = {
+      ...prev,
       key: run.key,
       kind: run.kind,
       durationsMs: prev?.durationsMs ?? [],
       emaMs: prev?.emaMs ?? 0,
-      peakMemoryBytes: prev?.peakMemoryBytes ?? 0,
+      peakMemoryBytes:
+        run.failureCause === 'out-of-memory'
+          ? Math.max(prev?.peakMemoryBytes ?? 0, run.peakMemoryBytes)
+          : (prev?.peakMemoryBytes ?? 0),
       meanCpu: prev?.meanCpu ?? 0,
       lastSeenMs: run.nowMs,
       hosts
@@ -95,6 +100,7 @@ export function recordRun(history: JobHistory, run: RunRecord, s: SchedulerSetti
   )
   const n = durations.length
   const entry: HistoryEntry = {
+    ...prev,
     key: run.key,
     kind: run.kind,
     durationsMs: durations,

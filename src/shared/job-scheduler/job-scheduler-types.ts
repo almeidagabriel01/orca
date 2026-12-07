@@ -46,6 +46,8 @@ export type HostCapacity = {
   freeMemoryBytes: number
   /** 0..1 */
   cpuLoad: number
+  /** O máximo deste host está no automático (a UI mostra "auto"). */
+  auto?: boolean
 }
 
 export type DurationStats = {
@@ -65,6 +67,8 @@ export type FailureCause =
   | 'missing-path'
   | 'timeout'
   | 'code-error'
+  /** Morto por falta de memória (SIGKILL/SIGTERM do earlyoom). */
+  | 'out-of-memory'
 
 export const HOST_ENV_FAILURE_CAUSES: readonly FailureCause[] = [
   'host-env',
@@ -87,6 +91,9 @@ export type HostStats = {
 }
 
 export type HistoryEntry = {
+  /** Impulso aprendido das reordenações do usuário (decai com o tempo). */
+  boost?: number
+  boostAtMs?: number
   hosts?: Partial<Record<HostId, HostStats>>
   key: string
   kind: string
@@ -211,6 +218,34 @@ export type SchedulerSettings = {
   finishedJobsKept: number
   /** De quanto em quanto tempo a fila replaneja enquanto há job esperando, ms. */
   replanIntervalMs: number
+  /** Máximo de jobs simultâneos ajustado sozinho; false = slotsPerHost manda. */
+  autoConcurrency: boolean
+  concurrencyFloor: Record<HostId, number>
+  concurrencyCeiling: Record<HostId, number>
+  concurrencyRaiseIntervalMs: number
+  concurrencyLowerIntervalMs: number
+  /** Carga 0..1: acima de High desce; só sobe até Low. */
+  concurrencyCpuHigh: number
+  concurrencyCpuLow: number
+  /** Duração real / aprendida que conta como queda de vazão. */
+  concurrencySlowdownRatio: number
+  /** Fração do limite que sobra após morte por memória. */
+  concurrencyOomShrink: number
+  concurrencyOomCooldownMs: number
+  /** Duração até onde o job é "rápido" (só para o motivo mostrado). */
+  quickJobMs: number
+  importantPatterns: string[]
+  finishingPatterns: string[]
+  importantBonusMs: number
+  finishingBonusMs: number
+  finishingWindowMs: number
+  learnedBoostMs: number
+  learnedBoostMax: number
+  learnedBoostHalfLifeDays: number
+  /** Espera depois da qual o job passa na frente de todos. */
+  maxWaitMs: number
+  /** history.jsonl do vps-heavy importado uma vez; vazio desliga. */
+  seedHistoryPath: string
   historyFile: string
   historyMaxEntries: number
   historyMaxSamplesPerSignature: number
@@ -265,6 +300,29 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   shell: 'sh',
   finishedJobsKept: 100,
   replanIntervalMs: 5_000,
+  autoConcurrency: true,
+  concurrencyFloor: { vps: 1, mac: 1 },
+  concurrencyCeiling: { vps: 9, mac: 3 },
+  concurrencyRaiseIntervalMs: 60_000,
+  concurrencyLowerIntervalMs: 10_000,
+  concurrencyCpuHigh: 0.98,
+  concurrencyCpuLow: 0.8,
+  concurrencySlowdownRatio: 1.6,
+  concurrencyOomShrink: 0.5,
+  concurrencyOomCooldownMs: 600_000,
+  quickJobMs: 60_000,
+  importantPatterns: [
+    '\\b(release|deploy|publish)\\b|eas(-cli\\S*)? build|bundleRelease|xcodebuild .*archive'
+  ],
+  finishingPatterns: ['release|port[aã]o|\\bgate\\b|notariz|eas submit'],
+  importantBonusMs: 300_000,
+  finishingBonusMs: 600_000,
+  finishingWindowMs: 3_600_000,
+  learnedBoostMs: 120_000,
+  learnedBoostMax: 5,
+  learnedBoostHalfLifeDays: 7,
+  maxWaitMs: 1_800_000,
+  seedHistoryPath: '~/.cache/vps-heavy/history.jsonl',
   historyFile: 'job-scheduler-history.json',
   historyMaxEntries: 500,
   historyMaxSamplesPerSignature: 30,

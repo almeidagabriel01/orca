@@ -1,8 +1,11 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type {
   FailureCause,
+  HostCapacity,
   HostId,
+  JobRecord,
   PinnedSignature,
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
@@ -14,6 +17,14 @@ import {
   saveHistory,
   type JobHistory
 } from './job-history'
+import {
+  noteFinishedRun,
+  stepConcurrency,
+  type ConcurrencyLimits,
+  type ConcurrencyState
+} from './job-concurrency'
+import { seedFromVpsHeavy } from './job-history-seed'
+import { learnedBoost } from './job-priority'
 import { computeSignature } from './job-signature'
 
 export type FinishedRunMetrics = {
@@ -22,6 +33,8 @@ export type FinishedRunMetrics = {
   host: HostId
   ok: boolean
   failureCause?: FailureCause
+  /** 137/143 numa falha = morte por memória. Cancelamento do usuário não deve ser registrado. */
+  exitCode?: number
   durationMs: number
   peakMemoryBytes: number
   cpu: number
@@ -31,6 +44,18 @@ const SAVE_DEBOUNCE_MS = 2_000 // ponytail: sem flush no quit; perde no máximo 
 const DAY_MS = 86_400_000
 
 /** Histórico persistido no diretório do perfil (userData): carga no primeiro uso, gravação com debounce. */
+export type QueueFeedback = 'top' | 'up' | 'down' | 'bottom' | 'run-now'
+const FEEDBACK_STEP: Record<QueueFeedback, number> = {
+  'run-now': 2,
+  top: 1.5,
+  up: 1,
+  down: -1,
+  bottom: -1.5
+}
+
+/** Estado que não é histórico: máximos aprendidos e se a carga inicial já rodou. */
+type SidecarState = { seeded?: boolean; concurrency?: ConcurrencyState }
+
 export function createJobHistoryStore(deps: {
   storageDir: () => string
   getSettings: () => SchedulerSettings
@@ -41,15 +66,36 @@ export function createJobHistoryStore(deps: {
   let loaded: Promise<void> | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
 
+  let side: SidecarState = {}
+  const path = (suffix = ''): string =>
+    join(deps.storageDir(), `${deps.getSettings().historyFile}${suffix}`)
+
+  const seed = async (): Promise<void> => {
+    const from = deps.getSettings().seedHistoryPath.replace(/^~(?=\/)/, homedir())
+    const text = from ? await readFile(from, 'utf8').catch(() => null) : null
+    if (text !== null) {
+      history = seedFromVpsHeavy(history, text, deps.getSettings(), now())
+      side.seeded = true
+      scheduleSave()
+    }
+  }
   const ensureLoaded = (): Promise<void> => {
-    loaded ??= loadHistory(join(deps.storageDir(), deps.getSettings().historyFile)).then((h) => {
-      history = pruneHistory(h, now(), deps.getSettings())
-    })
+    loaded ??= (async () => {
+      history = pruneHistory(await loadHistory(path()), now(), deps.getSettings())
+      side = await readFile(path('.state'), 'utf8')
+        .then((t) => (JSON.parse(t) ?? {}) as SidecarState)
+        .catch(() => ({}))
+      if (!side.seeded) {
+        await seed()
+      }
+    })()
     return loaded
   }
   const save = async (): Promise<void> => {
     await mkdir(deps.storageDir(), { recursive: true })
-    await saveHistory(join(deps.storageDir(), deps.getSettings().historyFile), history)
+    await saveHistory(path(), history)
+    await writeFile(path('.state.tmp'), JSON.stringify(side))
+    await rename(path('.state.tmp'), path('.state'))
   }
   const scheduleSave = (): void => {
     timer ??= setTimeout(() => {
@@ -69,10 +115,81 @@ export function createJobHistoryStore(deps: {
     async record(m: FinishedRunMetrics): Promise<JobHistory> {
       await ensureLoaded()
       const { key, kind } = computeSignature(m.command, m.cwd)
-      const { command: _command, cwd: _cwd, ...run } = m
-      history = recordRun(history, { ...run, key, kind, nowMs: now() }, deps.getSettings())
+      const settings = deps.getSettings()
+      const { command: _command, cwd: _cwd, exitCode, ...run } = m
+      const outOfMemory =
+        !m.ok && (m.failureCause === 'out-of-memory' || exitCode === 137 || exitCode === 143)
+      const prev = history[key]
+      const learned =
+        m.ok && prev && prev.durationsMs.length >= settings.confidenceMediumSamples
+          ? m.durationMs / Math.max(1, prev.emaMs)
+          : null
+      side.concurrency = noteFinishedRun(
+        side.concurrency ?? {},
+        m.host,
+        { outOfMemory, slowdown: learned },
+        settings,
+        now()
+      )
+      history = recordRun(
+        history,
+        {
+          ...run,
+          ...(outOfMemory ? { failureCause: 'out-of-memory' as const } : {}),
+          key,
+          kind,
+          nowMs: now()
+        },
+        settings
+      )
       scheduleSave()
       return history
+    },
+    /** Passo do máximo dinâmico; passe o retorno como `limits` de planJobs. */
+    tune(capacities: HostCapacity[], jobs: JobRecord[]): ConcurrencyLimits {
+      const settings = deps.getSettings()
+      if (!settings.autoConcurrency) {
+        return {}
+      }
+      const before = JSON.stringify(side.concurrency)
+      for (const cap of capacities) {
+        side.concurrency = stepConcurrency(
+          side.concurrency ?? {},
+          cap,
+          jobs,
+          history,
+          settings,
+          now()
+        )
+      }
+      if (loaded && JSON.stringify(side.concurrency) !== before) {
+        scheduleSave()
+      }
+      return Object.fromEntries(
+        Object.entries(side.concurrency ?? {}).map(([host, c]) => [host, c.limit])
+      )
+    },
+    /** O usuário reordenou ou mandou rodar agora. */
+    async feedback(command: string, cwd: string, action: QueueFeedback): Promise<void> {
+      await ensureLoaded()
+      const settings = deps.getSettings()
+      const { key, kind } = computeSignature(command, cwd)
+      const entry = history[key] ?? {
+        key,
+        kind,
+        durationsMs: [],
+        emaMs: 0,
+        peakMemoryBytes: 0,
+        meanCpu: 0,
+        lastSeenMs: now()
+      }
+      const max = settings.learnedBoostMax
+      const boost = learnedBoost(entry, settings, now()) + FEEDBACK_STEP[action]
+      history = {
+        ...history,
+        [key]: { ...entry, boost: Math.max(-max, Math.min(max, boost)), boostAtMs: now() }
+      }
+      scheduleSave()
     },
     /** Assinaturas presas na VPS por falha de ambiente no Mac. */
     listPinned(): PinnedSignature[] {

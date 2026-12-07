@@ -98,6 +98,8 @@ function setup(
     offloadEnabled: opts.offload ?? false,
     slotsPerHost: { vps: 1, mac: 1 },
     offloadRules: { allow: ['^pnpm\\b'], deny: [] },
+    autoConcurrency: false,
+    seedHistoryPath: '',
     ...opts.settings
   }
   const vps = fake('vps', true, opts.vpsResults ?? [])
@@ -266,6 +268,7 @@ describe('queue service integration', () => {
           },
           settings
         )
+        return persisted
       }
     }
 
@@ -362,6 +365,7 @@ describe('queue service integration', () => {
       get: () => ({}),
       record: async (run) => {
         recorded.push({ host: run.host, ok: run.ok, failureCause: run.failureCause })
+        return {}
       }
     }
     const { service, mac, vps } = setup({
@@ -421,6 +425,7 @@ describe('queue service integration', () => {
       get: () => ({}),
       record: async (run) => {
         recorded.push({ host: run.host, ok: run.ok, failureCause: run.failureCause })
+        return {}
       }
     }
     const { service, mac, vps } = setup({

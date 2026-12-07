@@ -31,7 +31,7 @@ describe('histórico persistido', () => {
     const make = () =>
       createJobHistoryStore({
         storageDir: () => storageDir,
-        getSettings: () => resolveSchedulerSettings({}),
+        getSettings: () => resolveSchedulerSettings({ seedHistoryPath: '' }),
         now: () => 1000
       })
     const a = make()
@@ -58,7 +58,7 @@ describe('histórico persistido', () => {
     const make = () =>
       createJobHistoryStore({
         storageDir: () => storageDir,
-        getSettings: () => resolveSchedulerSettings({}),
+        getSettings: () => resolveSchedulerSettings({ seedHistoryPath: '' }),
         now: () => 1000
       })
     const a = make()

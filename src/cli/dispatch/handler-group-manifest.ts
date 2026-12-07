@@ -237,6 +237,11 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('../diagnostics/diagnostics.js')).DIAGNOSTICS_HANDLERS
   },
   {
+    name: 'queue',
+    keys: ['queue run', 'queue ls', 'queue cancel', 'queue move'],
+    load: async () => (await import('../queue/queue.js')).QUEUE_HANDLERS
+  },
+  {
     name: 'speech',
     keys: ['speech openai-key status', 'speech openai-key set', 'speech openai-key clear'],
     load: async () => (await import('../speech/speech.js')).SPEECH_HANDLERS

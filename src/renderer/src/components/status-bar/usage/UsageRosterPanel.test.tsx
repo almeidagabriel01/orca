@@ -134,9 +134,9 @@ it('respects custom order, supports keyboard reordering, and resets to default o
   fireEvent.keyDown(grips[1]!, { key: 'ArrowUp', altKey: true })
   expect(onOrderChange).toHaveBeenCalledWith(['codex:alpha', 'claude:work'])
 
-  const resetButton = document.querySelector('[data-usage-reset-order]') as HTMLButtonElement
+  const resetButton = document.querySelector<HTMLButtonElement>('[data-usage-reset-order]')
   expect(resetButton).toBeTruthy()
-  fireEvent.click(resetButton)
+  fireEvent.click(resetButton!)
   expect(onOrderChange).toHaveBeenCalledWith([])
 })
 

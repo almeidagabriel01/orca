@@ -31,6 +31,7 @@ export type QueueJob = {
     immediate?: boolean
     maxJobs?: number
     maxJobsFile?: string
+    macCapable?: boolean
   }
 }
 

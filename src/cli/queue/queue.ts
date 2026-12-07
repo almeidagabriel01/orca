@@ -99,7 +99,8 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
           ...(group ? { group } : {}),
           ...(maxJobs ? { maxJobs } : {}),
           ...(maxJobsFile ? { maxJobsFile } : {}),
-          ...(flags.has('immediate') ? { immediate: true } : {})
+          ...(flags.has('immediate') ? { immediate: true } : {}),
+          ...(flags.has('mac-capable') ? { macCapable: true } : {})
         }
       })
     ).result
@@ -110,7 +111,7 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
       await new Promise((resolve) => setTimeout(resolve, pollMs))
       job = (await client.call<JobReply>('queue.get', { jobId: job.id })).result.job
     }
-    console.log(JSON.stringify({ id: job.id, status: job.status }))
+    console.log(JSON.stringify({ id: job.id, status: job.status, host: job.host }))
     process.exitCode = job.status === 'running' ? 0 : 1
   },
   'queue release': async ({ client, flags, json }) => {
@@ -123,9 +124,16 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     printResult(response, json, ({ ok }) => (ok ? 'Released.' : 'Nothing to release.'))
   },
   'queue ls': async ({ client, json }) => {
-    const response = await client.call<{ jobs: QueueJob[]; plan?: Plan }>('queue.list')
-    printResult(response, json, ({ jobs }) =>
-      jobs.length ? jobs.map(formatJob).join('\n') : 'Queue is empty.'
+    const response = await client.call<{
+      jobs: QueueJob[]
+      plan?: Plan
+      autoMax?: number | null
+    }>('queue.list')
+    printResult(response, json, ({ jobs, autoMax }) =>
+      [
+        jobs.length ? jobs.map(formatJob).join('\n') : 'Queue is empty.',
+        ...(autoMax ? [`Automatic maximum: ${autoMax}`] : [])
+      ].join('\n')
     )
   },
   'queue cancel': async ({ client, flags, json }) => {

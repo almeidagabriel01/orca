@@ -37,4 +37,6 @@ export type QueueServiceDeps = {
   onFinished?: (job: QueueJob, outcome: ExecOutcome) => void
   now?: () => number
   leaseProcess?: LeaseProcess
+  /** Fração da CPU ocupada (0..1); null = ainda sem amostra. */
+  cpuBusy?: () => number | null
 }

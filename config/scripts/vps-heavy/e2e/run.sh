@@ -10,7 +10,8 @@ git -C $R log --format=%H --reverse -- config/scripts/vps-heavy/vps-heavy | head
 chmod +x $T/old-bin/vps-heavy
 printf '#!/bin/sh\nexec %s %s/out/cli/index.js "$@"\n' "$(command -v node)" "$R" > $T/orca-test; chmod +x $T/orca-test
 echo 30000 > $T/home/.cache/vps-heavy/fake-mem; echo 1 > $T/home/.cache/vps-heavy/fake-cpu
-cp $D/lib.sh $D/serve.sh $D/paridade.sh $D/restart.sh $D/vagas.sh $T/
+cp $D/*.sh $T/
 . $T/lib.sh
 trap 'stopserve TERM >/dev/null 2>&1' EXIT
-bash $T/serve.sh && for s in paridade restart vagas; do bash $T/$s.sh; done
+# `auto` roda num serve novo: um job morto por sinal antes dele segura a subida (proteção de memória).
+bash $T/serve.sh && for s in ${SUITES:-paridade restart vagas auto}; do [ $s = auto ] && { stopserve TERM >/dev/null 2>&1; rm -rf $H/.config/orca-dev; mkdir -p $H/.config/orca-dev; bash $T/serve.sh; }; bash $T/$s.sh; done

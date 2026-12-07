@@ -912,7 +912,9 @@ def native_conf():
     env = os.environ.get("VPS_HEAVY_NATIVE")
     if env == "0": return None
     conf = {"orca": "orca", "priority": 100, "pollMs": 1000, "connectTimeoutS": 30, "releaseTimeoutS": 5,
-            "moveTimeoutS": 15, "userDataPath": ""}
+            "moveTimeoutS": 15, "userDataPath": "", "offload": True, "macPeer": "mac",
+            "macRoots": ["~/orca/workspaces", "~/DEV"], "macScanDepth": 5, "macCheckTimeoutS": 20,
+            "macRetryCodes": [126, 127, 255]}
     try: conf.update(json.load(open(NATIVE_FILE)))
     except FileNotFoundError:
         if env != "1": return None
@@ -932,14 +934,16 @@ def orca_queue(conf, *args, timeout):  # chamada curta; falha nunca atrapalha o 
     except (OSError, subprocess.TimeoutExpired): pass
 
 class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do Orca) | lost (usa o script)
-    def __init__(self, me, conf, command, group, priority, immediate):
+    def __init__(self, me, conf, command, group, priority, immediate, mac=False):
         self.conf, self.id, self.state, self.born = conf, None, "waiting", time.time()
+        self.host = "vps"
         self.immediate = immediate
         args = [os.path.expanduser(conf["orca"]), "queue", "lease", "--owner-pid", str(me), "--command", command[:30000],
                 "--poll-ms", str(conf["pollMs"]), "--max-jobs", str(max_jobs()), "--max-jobs-file", MAXJOBS_FILE]
         if group: args += ["--group", group]
         if priority: args += ["--priority", str(conf["priority"])]
         if immediate: args += ["--immediate"]
+        if mac: args += ["--mac-capable"]
         try:
             self.p = subprocess.Popen(args, env=orca_env(conf), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, start_new_session=True)
@@ -949,6 +953,7 @@ class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do O
         for line in self.p.stdout:
             try: r = json.loads(line); self.id, status = r["id"], r["status"]
             except (ValueError, KeyError, TypeError): continue
+            self.host = r.get("host") or "vps"
             if status in ("running", "cancelled"): self.state = status
         self.p.wait()
         if self.state == "waiting": self.state = "lost"
@@ -966,6 +971,60 @@ class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do O
             orca_queue(self.conf, "release", "--job", self.id, *([] if rc is None else
                        ["--exit-code", str(min(255, max(0, rc))), "--peak-mb", str(int(peak))]), timeout=self.conf["releaseTimeoutS"])
         self.id = None
+
+# ---- envio automático ao Mac -------------------------------------------------------------------
+# Só vai ao Mac o que lá roda o MESMO código: árvore limpa e publicada, e um checkout limpo no mesmo commit.
+def git_out(cwd, *a):
+    try: r = subprocess.run(["git", "--no-optional-locks", "-C", cwd, *a], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired): return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+def repo_key(url): return re.sub(r"\.git$", "", re.sub(r"^(\w+://)?([^@/]+@)?", "", url or "").replace(":", "/", 1)).lower()
+
+def mac_source(conf, argv, cwd):  # None: este job não pode sair daqui
+    if not conf["offload"] or not any(r["name"] == conf["macPeer"] for r in peers()): return None
+    top, head = git_out(cwd, "rev-parse", "--show-toplevel"), git_out(cwd, "rev-parse", "HEAD")
+    if not top or not head or git_out(cwd, "status", "--porcelain") != "": return None
+    if not git_out(cwd, "branch", "-r", "--contains", head): return None
+    url = git_out(cwd, "remote", "get-url", "origin")
+    # caminho absoluto daqui não existe lá
+    if not url or any(HOME + "/" in x or "/tmp/" in x for x in argv): return None
+    rel = os.path.relpath(os.path.realpath(cwd), os.path.realpath(top))
+    return {"url": repo_key(url), "head": head, "rel": "" if rel == "." else rel}
+
+MAC_FIND = r'''
+import json, os, re, subprocess, sys
+q = json.loads(sys.argv[1])
+def git(d, *a):
+    r = subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, timeout=10)
+    return r.stdout.strip() if r.returncode == 0 else None
+def key(u): return re.sub(r"\.git$", "", re.sub(r"^(\w+://)?([^@/]+@)?", "", u or "").replace(":", "/", 1)).lower()
+for root in q["roots"]:
+    root = os.path.expanduser(root)
+    for d, dirs, files in os.walk(root):
+        if ".git" in dirs or ".git" in files:
+            dirs[:] = []
+            cwd = os.path.join(d, q["rel"]) if q["rel"] else d
+            if git(d, "rev-parse", "HEAD") == q["head"] and key(git(d, "remote", "get-url", "origin")) == q["url"] \
+                    and git(d, "status", "--porcelain") == "" and os.path.isdir(cwd) \
+                    and (not os.path.isfile(os.path.join(d, "package.json")) or os.path.isdir(os.path.join(d, "node_modules"))):
+                print(cwd); sys.exit(0)
+        elif d[len(root):].count(os.sep) >= q["depth"]: dirs[:] = []
+        else: dirs[:] = [x for x in dirs if x != "node_modules" and not x.startswith(".")]
+sys.exit(3)
+'''
+
+def mac_target(conf, src):  # pedido de move-host para o checkout do Mac, ou None
+    peer = next((r for r in peers() if r["name"] == conf["macPeer"]), None)
+    if not peer: return None
+    q = json.dumps({**src, "roots": conf["macRoots"], "depth": conf["macScanDepth"]})
+    try:
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", peer["alias"], "python3 - " + shlex.quote(q)],
+                           input=MAC_FIND, capture_output=True, text=True, timeout=conf["macCheckTimeoutS"])
+    except (OSError, subprocess.TimeoutExpired): return None
+    cwd = r.stdout.strip()
+    if r.returncode or not cwd.startswith("/"): return None
+    return {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": cwd}
 
 def mark_native(me, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este
     d = load(me)
@@ -1152,7 +1211,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from: threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
     dd = dedupe_prepare(me, argv, bool(hold or moved_from or nodd))
-    lease, conf = None, None
+    lease, conf, src = None, None, None
     try:
         with Control():
             ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}),
@@ -1162,6 +1221,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, ex)
             dedupe_enqueue(me, dd)
         conf = native_conf()
+        if conf and not (hold or moved_from or exclusive or alone or lane or strict_text(argv or [])):
+            src = mac_source(conf, argv, os.getcwd())
         deadline, fd, held = start_t + TIMEOUT, None, []
         while True:
             r = follow_step(me, dd)
@@ -1176,11 +1237,26 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if conf and not lease and not dd["of"]:  # seguidor do dedupe só pede vaga se tiver que rodar
                 d = load(me) or {}
                 lease = Lease(me, conf, d.get("command", ""), group_of(d), prio,
-                              bool(exclusive or lane == "fast" or d.get("alone")))
+                              bool(exclusive or lane == "fast" or d.get("alone")), bool(src))
                 with Control(): mark_native(me, sched=0)
             native = lease.poll() if lease else None
             if native == "waiting" and lease.immediate: native = "running"
             if native == "cancelled": return 143
+            if native == "running" and lease.host == "mac":  # a fila do Orca escolheu o Mac
+                target = mac_target(conf, src) if src else None
+                src = None  # uma tentativa só: sem checkout, queda ou falta de ferramenta, daqui em diante é VPS
+                if target:
+                    rc = proxy(me, target, False)
+                    if rc not in conf["macRetryCodes"]:
+                        lease.end(rc); lease = None; return rc
+                    print(f"vps-heavy: o Mac não rodou (código {rc}); voltando para a VPS", file=sys.stderr, flush=True)
+                    lease.end(None if rc == 255 else rc)
+                    for s in (signal.SIGINT, signal.SIGHUP): signal.signal(s, signal.SIG_DFL)
+                    signal.signal(signal.SIGTERM, term)
+                    with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, ex)
+                else: lease.end()
+                lease = None
+                continue
             if native == "lost":
                 lease.kill(); lease, conf = None, None
                 print("vps-heavy: fila do Orca indisponível; seguindo pela fila do script", file=sys.stderr, flush=True)

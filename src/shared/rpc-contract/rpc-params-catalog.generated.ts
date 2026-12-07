@@ -905,6 +905,13 @@ import {
   RepoSparsePresetSave,
   RepoUpdate
 } from './projects/repo-params'
+import {
+  QueueJobParams,
+  QueueListParams,
+  QueueMoveParams,
+  QueueSubmitParams,
+  QueueWaitParams
+} from './queue-params'
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
 import { OpenFileTab } from './session-tabs/session-tab-open-file-params'
@@ -2288,6 +2295,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'projectHostSetup.list': null,
   'projectHostSetup.setupExistingFolder': ProjectHostSetupExistingFolder,
   'projectHostSetup.update': ProjectHostSetupUpdate,
+  'queue.cancel': QueueJobParams,
+  'queue.get': QueueJobParams,
+  'queue.list': QueueListParams,
+  'queue.move': QueueMoveParams,
+  'queue.submit': QueueSubmitParams,
+  'queue.wait': QueueWaitParams,
   'reference.find': ReferenceFind,
   'reference.list': ReferenceList,
   'repo.add': RepoPath,

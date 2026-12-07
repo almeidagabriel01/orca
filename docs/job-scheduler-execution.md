@@ -26,4 +26,4 @@ O resultado do executor remoto distingue `exited` (o comando terminou, com qualq
 
 ## Parâmetros (todos editáveis)
 
-`ExecutionSettings` em `src/main/job-scheduler/execution-settings.ts`, com padrão razoável: `macAlias`, `macProbeTimeoutMs`, `macProbeCacheMs`, `metricsIntervalMs`, `killGraceMs`, `maxOutputBytes`, `maxHostLostRetries`, `shell`.
+`ExecutionSettings` em `src/main/job-scheduler/execution-settings.ts`, com padrão razoável: `macAlias`, `macProbeTimeoutMs`, `macProbeCacheMs`, `metricsIntervalMs`, `killGraceMs`, `maxOutputBytes`, `shell`, `finishedJobsKept`.

@@ -14,6 +14,7 @@ import {
   defaultHostCapacity,
   exitCodeOf,
   metricsOf,
+  rankForPriority,
   reorderWaiting,
   toJobRecord
 } from './queue-planning'
@@ -28,7 +29,7 @@ export function createQueueService(deps: QueueServiceDeps) {
   const jobs = new Map<string, QueueJob>()
   const aborts = new Map<string, AbortController>()
   const waiters = new Map<string, (() => void)[]>()
-  const leases = createLeaseBook(deps.leaseProcess)
+  const leases = createLeaseBook(deps.leaseProcess, () => deps.scheduler().metricsIntervalMs)
   let historyLoaded: Promise<unknown> | null = null
   let pumping = false
   let pumpAgain = false
@@ -229,6 +230,9 @@ export function createQueueService(deps: QueueServiceDeps) {
         outputTail: '',
         metrics: null,
         ...(input.lease ? { lease: input.lease } : {})
+      }
+      if (job.lease && job.priority > 0) {
+        job.manualRank = rankForPriority([...jobs.values()])
       }
       jobs.set(job.id, job)
       // Exclusivo, medição e faixa rápida: quem barra é o script, com as vagas dele.

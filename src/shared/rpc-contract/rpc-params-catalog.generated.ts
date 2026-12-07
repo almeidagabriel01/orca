@@ -913,6 +913,7 @@ import {
 import {
   QueueGetOffloadParams,
   QueueJobParams,
+  QueueLeaseParams,
   QueueListParams,
   QueueListPinnedParams,
   QueueMoveParams,
@@ -2312,6 +2313,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'queue.cancel': QueueJobParams,
   'queue.get': QueueJobParams,
   'queue.getOffload': QueueGetOffloadParams,
+  'queue.lease': QueueLeaseParams,
   'queue.list': QueueListParams,
   'queue.listPinned': QueueListPinnedParams,
   'queue.move': QueueMoveParams,

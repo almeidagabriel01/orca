@@ -88,8 +88,9 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     }
     const group = text('group')
     const maxJobs = Number(text('max-jobs') ?? 0)
+    const maxJobsFile = text('max-jobs-file')
     let { job } = (
-      await client.call<JobReply>('queue.submit', {
+      await client.call<JobReply>('queue.lease', {
         command,
         cwd: text('cwd') ?? cwd,
         priority: Number(text('priority') ?? 0),
@@ -97,6 +98,7 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
           ownerPid,
           ...(group ? { group } : {}),
           ...(maxJobs ? { maxJobs } : {}),
+          ...(maxJobsFile ? { maxJobsFile } : {}),
           ...(flags.has('immediate') ? { immediate: true } : {})
         }
       })

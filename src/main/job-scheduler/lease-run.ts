@@ -1,5 +1,6 @@
 // Vaga concedida: quem roda o comando é o próprio chamador (o script da fila), fora do Orca.
 // Reiniciar o Orca não mata o job; a vaga some quando o dono solta ou morre.
+import { readFileSync } from 'node:fs'
 import type {
   HostCapacity,
   JobRecord,
@@ -72,12 +73,16 @@ export function holdLease(
   })
 }
 
-export function createLeaseBook(proc: LeaseProcess = systemLeaseProcess) {
+export function createLeaseBook(injected: LeaseProcess | undefined, pollMs: () => number) {
+  const proc = injected ?? systemLeaseProcess
   const releases = new Map<string, (result: LeaseResult | null) => void>()
   return {
     async run(job: QueueJob, signal: AbortSignal): Promise<ExecOutcome> {
       const released = new Promise<LeaseResult | null>((resolve) => releases.set(job.id, resolve))
-      const outcome = await holdLease(job.lease!.ownerPid, signal, released, proc)
+      const outcome = await holdLease(job.lease!.ownerPid, signal, released, {
+        ...proc,
+        pollMs: injected?.pollMs ?? pollMs()
+      })
       releases.delete(job.id)
       return outcome
     },
@@ -98,14 +103,29 @@ export function withoutLeased(external: JobRecord[], active: QueueJob[]): JobRec
   return external.filter((record) => !leased.has(record.jobId))
 }
 
+/** O arquivo vale na hora (`vps-heavy slots` muda também para quem já espera). */
+function ceilingOf(lease: NonNullable<QueueJob['lease']>): number {
+  try {
+    const now = lease.maxJobsFile ? Number(readFileSync(lease.maxJobsFile, 'utf8').trim()) : 0
+    if (Number.isInteger(now) && now > 0) {
+      return now
+    }
+  } catch {
+    // Sem arquivo: o valor do pedido.
+  }
+  return lease.maxJobs ?? 0
+}
+
 /** Com vagas pedidas pelo script, o teto é o dele (`vps-heavy slots`): ele confere cada uma. */
 export function leaseCeiling(
   cap: HostCapacity,
   settings: SchedulerSettings,
   active: QueueJob[]
 ): { vpsCap: HostCapacity; planning: SchedulerSettings } {
-  const slots = Math.max(0, ...active.map((j) => j.lease?.maxJobs ?? 0))
+  const slots = Math.max(0, ...active.map((j) => (j.lease ? ceilingOf(j.lease) : 0)))
+  // Faixa rápida e afins têm vagas próprias no script: não gastam o teto pesado.
+  const own = active.filter((j) => j.status === 'running' && j.lease?.immediate).length
   return slots
-    ? { vpsCap: { ...cap, slots }, planning: { ...settings, autoConcurrency: false } }
+    ? { vpsCap: { ...cap, slots: slots + own }, planning: { ...settings, autoConcurrency: false } }
     : { vpsCap: cap, planning: settings }
 }

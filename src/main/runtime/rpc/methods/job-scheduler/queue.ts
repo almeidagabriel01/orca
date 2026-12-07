@@ -2,6 +2,7 @@ import { defineMethod } from '../../core'
 import {
   QueueGetOffloadParams,
   QueueJobParams,
+  QueueLeaseParams,
   QueueListParams,
   QueueListPinnedParams,
   QueueMoveParams,
@@ -39,6 +40,13 @@ export const QUEUE_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: QueueSubmitParams,
+    handler: async (params, ctx) => ({ job: serviceFrom(ctx).submit(params) })
+  }),
+  defineMethod({
+    name: 'queue.lease',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: QueueLeaseParams,
     handler: async (params, ctx) => ({ job: serviceFrom(ctx).submit(params) })
   }),
   defineMethod({

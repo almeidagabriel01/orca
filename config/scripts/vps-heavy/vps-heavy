@@ -911,7 +911,8 @@ NATIVE_FILE = f"{CONF}/native.json"
 def native_conf():
     env = os.environ.get("VPS_HEAVY_NATIVE")
     if env == "0": return None
-    conf = {"orca": "orca", "priority": 100, "pollMs": 1000, "connectTimeoutS": 30, "userDataPath": ""}
+    conf = {"orca": "orca", "priority": 100, "pollMs": 1000, "connectTimeoutS": 30, "releaseTimeoutS": 5,
+            "moveTimeoutS": 15, "userDataPath": ""}
     try: conf.update(json.load(open(NATIVE_FILE)))
     except FileNotFoundError:
         if env != "1": return None
@@ -924,7 +925,7 @@ def orca_env(conf):  # sempre o Orca deste host: um pid só vale aqui
     if conf["userDataPath"]: env["ORCA_USER_DATA_PATH"] = os.path.expanduser(conf["userDataPath"])
     return env
 
-def orca_queue(conf, *args, timeout=15):  # chamada curta; falha nunca atrapalha o job
+def orca_queue(conf, *args, timeout):  # chamada curta; falha nunca atrapalha o job
     try:
         subprocess.run([os.path.expanduser(conf["orca"]), "queue", *args], env=orca_env(conf), stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
@@ -933,8 +934,9 @@ def orca_queue(conf, *args, timeout=15):  # chamada curta; falha nunca atrapalha
 class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do Orca) | lost (usa o script)
     def __init__(self, me, conf, command, group, priority, immediate):
         self.conf, self.id, self.state, self.born = conf, None, "waiting", time.time()
+        self.immediate = immediate
         args = [os.path.expanduser(conf["orca"]), "queue", "lease", "--owner-pid", str(me), "--command", command[:30000],
-                "--poll-ms", str(conf["pollMs"]), "--max-jobs", str(max_jobs())]
+                "--poll-ms", str(conf["pollMs"]), "--max-jobs", str(max_jobs()), "--max-jobs-file", MAXJOBS_FILE]
         if group: args += ["--group", group]
         if priority: args += ["--priority", str(conf["priority"])]
         if immediate: args += ["--immediate"]
@@ -962,7 +964,7 @@ class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do O
         self.kill()
         if self.id and self.state != "cancelled":
             orca_queue(self.conf, "release", "--job", self.id, *([] if rc is None else
-                       ["--exit-code", str(min(255, max(0, rc))), "--peak-mb", str(int(peak))]), timeout=5)
+                       ["--exit-code", str(min(255, max(0, rc))), "--peak-mb", str(int(peak))]), timeout=self.conf["releaseTimeoutS"])
         self.id = None
 
 def mark_native(me, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este
@@ -1177,6 +1179,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                               bool(exclusive or lane == "fast" or d.get("alone")))
                 with Control(): mark_native(me, sched=0)
             native = lease.poll() if lease else None
+            if native == "waiting" and lease.immediate: native = "running"
             if native == "cancelled": return 143
             if native == "lost":
                 lease.kill(); lease, conf = None, None
@@ -1353,7 +1356,7 @@ def main(a):
                  "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1])}[c]()
                 nid = to and native_job(a[1])
             conf = nid and native_conf()
-            if conf: orca_queue(conf, "move", "--job", nid, "--to", to)
+            if conf: orca_queue(conf, "move", "--job", nid, "--to", to, timeout=conf["moveTimeoutS"])
             return 0
         elif c == "kill-outside":
             if len(a) != 2 or not re.fullmatch(r"[1-9][0-9]*", a[1]): usage()

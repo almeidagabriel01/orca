@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -98,6 +98,62 @@ describe('queue leases (the caller runs the command)', () => {
     )
     await flush()
     expect(jobs.map((job) => job.status)).toEqual(['running', 'running', 'waiting'])
+  })
+
+  it('follows a ceiling raised in the file for jobs already waiting', async () => {
+    const { service } = setup()
+    const file = join(mkdtempSync(join(tmpdir(), 'ceil-')), 'max-jobs')
+    writeFileSync(file, '1')
+    const jobs = [11, 22, 33].map((ownerPid) =>
+      service.submit({
+        command: `pnpm ${ownerPid}`,
+        cwd: '/r',
+        lease: { ownerPid, maxJobs: 1, maxJobsFile: file }
+      })
+    )
+    await flush()
+    expect(jobs.map((job) => job.status)).toEqual(['running', 'waiting', 'waiting'])
+    writeFileSync(file, '3')
+    await flush()
+    expect(jobs.map((job) => job.status)).toEqual(['running', 'running', 'running'])
+  })
+
+  it('honours move top/bottom and keeps a priority job ahead after a move', async () => {
+    const { service, lease } = setup()
+    const running = lease(11)
+    const b = lease(22)
+    const c = lease(33)
+    await flush()
+    service.move(c.id, 'top')
+    const urgent = service.submit({
+      command: 'release',
+      cwd: '/r',
+      priority: 100,
+      lease: { ownerPid: 11 }
+    })
+    service.release(running.id, null)
+    await flush()
+    expect([urgent.status, c.status, b.status]).toEqual(['running', 'waiting', 'waiting'])
+    service.move(c.id, 'bottom')
+    service.release(urgent.id, null)
+    await flush()
+    expect([b.status, c.status]).toEqual(['running', 'waiting'])
+  })
+
+  it('does not let an immediate lease use up the heavy ceiling', async () => {
+    const { service } = setup()
+    service.submit({
+      command: 'fast',
+      cwd: '/r',
+      lease: { ownerPid: 11, immediate: true, maxJobs: 1 }
+    })
+    const heavy = service.submit({
+      command: 'heavy',
+      cwd: '/r',
+      lease: { ownerPid: 22, maxJobs: 1 }
+    })
+    await flush()
+    expect(heavy.status).toBe('running')
   })
 
   it('grants an immediate lease with the host full', async () => {

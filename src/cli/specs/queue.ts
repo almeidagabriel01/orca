@@ -18,7 +18,7 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
     path: ['queue', 'lease'],
     summary: 'Wait for a queue slot for a command the caller runs itself',
     usage:
-      'orca queue lease --owner-pid <pid> --command <text> [--group <name>] [--priority <n>] [--immediate] [--max-jobs <n>] [--poll-ms <ms>]',
+      'orca queue lease --owner-pid <pid> --command <text> [--group <name>] [--priority <n>] [--immediate] [--max-jobs <n>] [--max-jobs-file <path>] [--poll-ms <ms>]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'owner-pid',
@@ -28,6 +28,7 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
       'priority',
       'immediate',
       'max-jobs',
+      'max-jobs-file',
       'poll-ms'
     ],
     booleanFlags: ['immediate'],

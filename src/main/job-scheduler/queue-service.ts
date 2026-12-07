@@ -14,7 +14,6 @@ import type {
 import type { ExecOutcome, Executor } from './executor-types'
 import type { ExecutionSettings } from './execution-settings'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
-import type { JobHistory } from './job-history'
 import {
   createMemoryHistoryStore,
   defaultHostCapacity,
@@ -53,11 +52,11 @@ export function createQueueService(deps: QueueServiceDeps) {
   const jobs = new Map<string, QueueJob>()
   const aborts = new Map<string, AbortController>()
   const waiters = new Map<string, (() => void)[]>()
-  let historyLoaded: Promise<JobHistory> | null = null
+  let historyLoaded: Promise<unknown> | null = null
   let pumping = false
   let pumpAgain = false
 
-  const ensureHistoryLoaded = (): Promise<JobHistory> => {
+  const ensureHistoryLoaded = (): Promise<unknown> => {
     historyLoaded ??= history.load().catch(() => history.get())
     return historyLoaded
   }

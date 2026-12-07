@@ -13,7 +13,7 @@ import { planJobs } from './job-planner'
 import { computeSignature } from './job-signature'
 
 export type HistoryStore = {
-  load(): Promise<JobHistory>
+  load(): Promise<unknown>
   get(): JobHistory
   record(run: {
     command: string
@@ -25,7 +25,7 @@ export type HistoryStore = {
     durationMs: number
     peakMemoryBytes: number
     cpu: number
-  }): Promise<JobHistory> | JobHistory
+  }): Promise<unknown> | unknown
   listPinned?(): PinnedSignature[]
   releasePinned?(signature: string): Promise<boolean> | boolean
   flush?(): Promise<void>

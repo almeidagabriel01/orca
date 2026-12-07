@@ -4,19 +4,13 @@ import type {
   JobRecord,
   JobSignature
 } from '../../shared/job-scheduler/job-scheduler-types'
-
-/** Assinatura mínima; o histórico do worker A pode trocar por uma normalização melhor. */
-export function basicSignature(command: string, cwd: string): JobSignature {
-  const repo = cwd.split(/[/\\]/).findLast(Boolean) ?? ''
-  const kind = command.trim().split(/\s+/)[0] ?? ''
-  return { key: `${repo}::${command.trim()}`, repo, normalizedCommand: command.trim(), kind }
-}
+import { computeSignature } from './job-signature'
 
 /** Jobs do script vps-heavy (fora da fila nativa) como JobRecord, para entrar na estimativa. */
 export function heavyQueueToJobRecords(
   queue: HeavyCommandQueue | null,
   host: HostId = 'vps',
-  makeSignature: (command: string, cwd: string) => JobSignature = basicSignature
+  makeSignature: (command: string, cwd: string) => JobSignature = computeSignature
 ): JobRecord[] {
   return (
     (queue?.jobs ?? [])

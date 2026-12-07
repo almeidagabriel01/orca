@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
+import type { Plan } from '../../shared/job-scheduler/job-scheduler-types'
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 
 type JobReply = { job: QueueJob }
@@ -75,7 +76,7 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     process.exitCode = job.status === 'done' ? 0 : (job.exitCode ?? 1)
   },
   'queue ls': async ({ client, json }) => {
-    const response = await client.call<{ jobs: QueueJob[] }>('queue.list')
+    const response = await client.call<{ jobs: QueueJob[]; plan?: Plan }>('queue.list')
     printResult(response, json, ({ jobs }) =>
       jobs.length ? jobs.map(formatJob).join('\n') : 'Queue is empty.'
     )

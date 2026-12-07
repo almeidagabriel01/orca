@@ -906,9 +906,14 @@ import {
   RepoUpdate
 } from './projects/repo-params'
 import {
+  QueueGetOffloadParams,
   QueueJobParams,
   QueueListParams,
+  QueueListPinnedParams,
   QueueMoveParams,
+  QueuePlanParams,
+  QueueReleasePinnedParams,
+  QueueSetOffloadParams,
   QueueSubmitParams,
   QueueWaitParams
 } from './queue-params'
@@ -2297,8 +2302,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'projectHostSetup.update': ProjectHostSetupUpdate,
   'queue.cancel': QueueJobParams,
   'queue.get': QueueJobParams,
+  'queue.getOffload': QueueGetOffloadParams,
   'queue.list': QueueListParams,
+  'queue.listPinned': QueueListPinnedParams,
   'queue.move': QueueMoveParams,
+  'queue.plan': QueuePlanParams,
+  'queue.releasePinned': QueueReleasePinnedParams,
+  'queue.setOffload': QueueSetOffloadParams,
   'queue.submit': QueueSubmitParams,
   'queue.wait': QueueWaitParams,
   'reference.find': ReferenceFind,

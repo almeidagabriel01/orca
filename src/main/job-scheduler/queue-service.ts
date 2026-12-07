@@ -1,82 +1,65 @@
 import { randomUUID } from 'node:crypto'
-import type { HostId, SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
-import type { HostPref, QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type {
+  HostCapacity,
+  HostId,
+  JobRecord,
+  Plan,
+  SchedulerSettings
+} from '../../shared/job-scheduler/job-scheduler-types'
+import type {
+  HostPref,
+  PinnedSignature,
+  QueueJob
+} from '../../shared/job-scheduler/queue-job-types'
 import type { ExecOutcome, Executor } from './executor-types'
 import type { ExecutionSettings } from './execution-settings'
+import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
+import type { JobHistory } from './job-history'
+import {
+  createMemoryHistoryStore,
+  defaultHostCapacity,
+  planWithHostPrefs,
+  toJobRecord,
+  type HistoryStore
+} from './queue-planning'
 
 export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
+export type { HistoryStore } from './queue-planning'
 
 export type SubmitInput = { command: string; cwd: string; priority?: number; host?: HostPref }
 export type MoveTo = 'up' | 'down' | 'top' | 'bottom'
 
-/** Decide quem começa e onde; o planejador do worker A entra aqui. Devolve na ordem de início. */
-export type Planner = (input: {
-  waiting: QueueJob[]
-  freeSlots: Record<HostId, number>
-  macReachable: boolean
-  canOffload: (command: string) => boolean
-}) => { jobId: string; host: HostId }[]
-
 export type QueueServiceDeps = {
   executors: Record<HostId, Executor>
   execution: ExecutionSettings
-  /** Lido a cada decisão, para valer o que o usuário editou. */
-  scheduler: () => Pick<
-    SchedulerSettings,
-    'offloadEnabled' | 'offloadRules' | 'pinnedToVpsPatterns' | 'slotsPerHost'
-  >
-  /** Jobs do vps-heavy fora desta fila que já ocupam vagas da VPS. */
-  externalRunning?: () => Promise<number>
-  planner?: Planner
+  /** Lido a cada decisão, para valer o que o usuário editou nas configurações. */
+  scheduler: () => SchedulerSettings
+  history?: HistoryStore
+  /** Jobs do vps-heavy fora desta fila (entram na estimativa e ocupam vagas/memória). */
+  externalJobs?: () => Promise<JobRecord[]>
+  hostCapacity?: (
+    host: HostId,
+    reachable: boolean,
+    settings: SchedulerSettings
+  ) => Promise<HostCapacity> | HostCapacity
   onFinished?: (job: QueueJob, outcome: ExecOutcome) => void
   now?: () => number
 }
 
-const matchesAny = (patterns: string[], text: string): boolean =>
-  patterns.some((pattern) => {
-    try {
-      return new RegExp(pattern, 'i').test(text)
-    } catch {
-      return false
-    }
-  })
-
-/** Padrão: prioridade, depois chegada; só vai ao Mac quando a VPS está cheia e o Mac livre e alcançável. */
-export const fifoPlanner: Planner = ({ waiting, freeSlots, macReachable, canOffload }) => {
-  const free = { ...freeSlots }
-  const starts: { jobId: string; host: HostId }[] = []
-  const order = [...waiting].sort((a, b) => b.priority - a.priority || a.queuedAtMs - b.queuedAtMs)
-  for (const job of order) {
-    const candidates: HostId[] =
-      job.hostPref === 'auto'
-        ? ['vps', ...(macReachable && canOffload(job.command) ? (['mac'] as const) : [])]
-        : [job.hostPref]
-    const host = candidates.find((candidate) => free[candidate] > 0)
-    if (host) {
-      free[host] -= 1
-      starts.push({ jobId: job.id, host })
-    }
-  }
-  return starts
-}
-
 export function createQueueService(deps: QueueServiceDeps) {
   const now = deps.now ?? Date.now
+  const history = deps.history ?? createMemoryHistoryStore(deps.scheduler, now)
+  const capacityOf = deps.hostCapacity ?? defaultHostCapacity
   const jobs = new Map<string, QueueJob>()
   const aborts = new Map<string, AbortController>()
   const waiters = new Map<string, (() => void)[]>()
-  const planner = deps.planner ?? fifoPlanner
+  let historyLoaded: Promise<JobHistory> | null = null
   let pumping = false
   let pumpAgain = false
 
-  const canOffload = (command: string): boolean => {
-    const s = deps.scheduler()
-    return (
-      s.offloadEnabled &&
-      !matchesAny(s.offloadRules.deny, command) &&
-      !matchesAny(s.pinnedToVpsPatterns, command) &&
-      matchesAny(s.offloadRules.allow, command)
-    )
+  const ensureHistoryLoaded = (): Promise<JobHistory> => {
+    historyLoaded ??= history.load().catch(() => history.get())
+    return historyLoaded
   }
 
   const trimFinished = (): void => {
@@ -97,6 +80,26 @@ export function createQueueService(deps: QueueServiceDeps) {
     waiters.delete(job.id)
   }
 
+  async function buildPlan(nowMs: number): Promise<Plan> {
+    await ensureHistoryLoaded()
+    const settings = deps.scheduler()
+    const activeNative = [...jobs.values()].filter(
+      (j) => j.status === 'running' || j.status === 'waiting'
+    )
+    const external = (await deps.externalJobs?.().catch(() => [])) ?? []
+    const records: JobRecord[] = [...activeNative.map(toJobRecord), ...external]
+    if (records.length === 0) {
+      return []
+    }
+    const macWanted =
+      settings.offloadEnabled ||
+      activeNative.some((j) => j.status === 'waiting' && j.hostPref === 'mac')
+    const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
+    const vpsCap = await capacityOf('vps', true, settings)
+    const macCap = await capacityOf('mac', macReachable, settings)
+    return planWithHostPrefs(records, jobs, vpsCap, macCap, history.get(), settings, nowMs)
+  }
+
   async function execute(job: QueueJob, host: HostId): Promise<void> {
     const abort = new AbortController()
     aborts.set(job.id, abort)
@@ -107,7 +110,7 @@ export function createQueueService(deps: QueueServiceDeps) {
     )
     aborts.delete(job.id)
     if (outcome.kind === 'host-lost' && host === 'mac') {
-      // O Mac caiu no meio: o job nunca se perde; volta à frente da fila, fixo na VPS.
+      // O Mac caiu no meio: o job nunca se perde; volta à fila, fixo na VPS.
       Object.assign(job, {
         status: 'waiting',
         host: null,
@@ -115,22 +118,58 @@ export function createQueueService(deps: QueueServiceDeps) {
         hostPref: 'vps',
         hostLostCount: job.hostLostCount + 1
       })
+    } else if (outcome.kind === 'exited') {
+      const ok = outcome.exitCode === 0
+      const failureCause = ok ? undefined : classifyFailure(outcome.exitCode, outcome.outputTail)
+      try {
+        await history.record({
+          command: job.command,
+          cwd: job.cwd,
+          host,
+          ok,
+          ...(outcome.exitCode !== null ? { exitCode: outcome.exitCode } : {}),
+          ...(failureCause ? { failureCause } : {}),
+          durationMs: outcome.durationMs,
+          peakMemoryBytes: outcome.peakMemoryBytes,
+          cpu: outcome.meanCpu
+        })
+      } catch {
+        // Falha ao gravar histórico não derruba o job.
+      }
+      if (!ok && host === 'mac' && failureCause && isEnvironmentFailure(failureCause)) {
+        // Falha de ambiente no Mac: refaz na VPS automaticamente, sem expor erro ao usuário.
+        Object.assign(job, {
+          status: 'waiting',
+          host: null,
+          startedAtMs: null,
+          hostPref: 'vps',
+          hostLostCount: job.hostLostCount + 1
+        })
+      } else {
+        Object.assign(job, {
+          status: ok ? 'done' : 'failed',
+          finishedAtMs: now(),
+          exitCode: outcome.exitCode,
+          outputTail: outcome.outputTail,
+          metrics: {
+            peakMemoryBytes: outcome.peakMemoryBytes,
+            peakCpu: outcome.peakCpu,
+            meanCpu: outcome.meanCpu
+          }
+        })
+        deps.onFinished?.(job, outcome)
+        settle(job)
+      }
     } else {
-      const { durationMs: _d, outputTail, kind, ...metrics } = outcome
       Object.assign(job, {
-        status:
-          kind === 'cancelled'
-            ? 'cancelled'
-            : kind === 'exited' && outcome.exitCode === 0
-              ? 'done'
-              : 'failed',
+        status: outcome.kind === 'cancelled' ? 'cancelled' : 'failed',
         finishedAtMs: now(),
-        exitCode: kind === 'exited' ? outcome.exitCode : null,
-        outputTail,
+        exitCode: null,
+        outputTail: outcome.outputTail,
         metrics: {
-          peakMemoryBytes: metrics.peakMemoryBytes,
-          peakCpu: metrics.peakCpu,
-          meanCpu: metrics.meanCpu
+          peakMemoryBytes: outcome.peakMemoryBytes,
+          peakCpu: outcome.peakCpu,
+          meanCpu: outcome.meanCpu
         }
       })
       deps.onFinished?.(job, outcome)
@@ -148,31 +187,19 @@ export function createQueueService(deps: QueueServiceDeps) {
     try {
       do {
         pumpAgain = false
-        const all = [...jobs.values()]
-        const waiting = all.filter((j) => j.status === 'waiting')
-        if (waiting.length === 0) {
+        const hasWaiting = [...jobs.values()].some((j) => j.status === 'waiting')
+        if (!hasWaiting) {
           continue
         }
-        const slots = deps.scheduler().slotsPerHost
-        const used = (host: HostId): number =>
-          all.filter((j) => j.status === 'running' && j.host === host).length
-        const external = (await deps.externalRunning?.().catch(() => 0)) ?? 0
-        const macWanted =
-          deps.scheduler().offloadEnabled || waiting.some((j) => j.hostPref === 'mac')
-        const macReachable = macWanted && (await deps.executors.mac.isReachable())
-        const starts = planner({
-          waiting,
-          freeSlots: {
-            vps: Math.max(0, slots.vps - used('vps') - external),
-            mac: macReachable ? Math.max(0, slots.mac - used('mac')) : 0
-          },
-          macReachable,
-          canOffload
-        })
-        for (const start of starts) {
-          const job = jobs.get(start.jobId)
+        const nowMs = now()
+        const plan = await buildPlan(nowMs)
+        for (const entry of plan) {
+          if (entry.etaStartMs > nowMs) {
+            continue
+          }
+          const job = jobs.get(entry.jobId)
           if (job?.status === 'waiting') {
-            void execute(job, start.host)
+            void execute(job, entry.host)
           }
         }
       } while (pumpAgain)
@@ -204,6 +231,20 @@ export function createQueueService(deps: QueueServiceDeps) {
       return job
     },
     list: (): QueueJob[] => [...jobs.values()],
+    plan: (): Promise<Plan> => buildPlan(now()),
+    isMacReachable: (): Promise<boolean> => deps.executors.mac.isReachable().catch(() => false),
+    listPinned: async (): Promise<PinnedSignature[]> => {
+      await ensureHistoryLoaded()
+      return history.listPinned?.() ?? []
+    },
+    releasePinned: async (signature: string): Promise<boolean> => {
+      await ensureHistoryLoaded()
+      const ok = (await history.releasePinned?.(signature)) ?? false
+      if (ok) {
+        void pump()
+      }
+      return ok
+    },
     get: (id: string): QueueJob | undefined => jobs.get(id),
     cancel(id: string): boolean {
       const job = jobs.get(id)

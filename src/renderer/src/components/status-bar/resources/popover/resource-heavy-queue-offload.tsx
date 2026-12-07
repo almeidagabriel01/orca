@@ -1,46 +1,17 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { useAppStore } from '@/store'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { PinnedSignature } from '../../../../../../shared/job-scheduler/job-scheduler-types'
-import { resolveSchedulerSettings } from '../../../../../../shared/job-scheduler/job-scheduler-settings'
-
-const RPC_TIMEOUT_MS = 8_000
-
-export type QueueOffloadState = {
-  enabled: boolean
-  macReachable: boolean
-}
+import { queueTargetFor as targetFor, useQueueOffload } from './queue-offload-state'
 
 export type QueueOffloadOverride = {
   enabled?: boolean
   macReachable: boolean | null
 }
 
-function targetFor(hostId: string): RuntimeClientTarget {
-  return hostId === 'local' ? { kind: 'local' } : { kind: 'environment', environmentId: hostId }
-}
-
-export function callQueueGetOffload(hostId: string): Promise<QueueOffloadState> {
-  return callRuntimeRpc<QueueOffloadState>(
-    targetFor(hostId),
-    'queue.getOffload',
-    {},
-    { timeoutMs: RPC_TIMEOUT_MS, background: true }
-  )
-}
-
-export function callQueueSetOffload(hostId: string, enabled: boolean): Promise<unknown> {
-  return callRuntimeRpc(
-    targetFor(hostId),
-    'queue.setOffload',
-    { enabled },
-    { timeoutMs: RPC_TIMEOUT_MS }
-  )
-}
+const RPC_TIMEOUT_MS = 8_000
 
 export function callQueueListPinned(hostId = 'local'): Promise<{ pinned: PinnedSignature[] }> {
   return callRuntimeRpc<{ pinned: PinnedSignature[] }>(
@@ -67,63 +38,14 @@ export function QueueMacOffloadBar({
 }: {
   hostId: string
   override?: QueueOffloadOverride
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
-  const settings = useAppStore((state) => state.settings)
-  const updateSettings = useAppStore((state) => state.updateSettings)
-  const resolved = resolveSchedulerSettings(settings?.jobScheduler)
-  const [rpcEnabled, setRpcEnabled] = useState<boolean | null>(null)
-  const [macReachable, setMacReachable] = useState<boolean | null>(override?.macReachable ?? null)
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    if (override !== undefined) {
-      setMacReachable(override.macReachable)
-      return
-    }
-    let cancelled = false
-    void callQueueGetOffload(hostId).then(
-      (res) => {
-        if (cancelled) {
-          return
-        }
-        if (typeof res?.enabled === 'boolean') {
-          setRpcEnabled(res.enabled)
-        }
-        if (typeof res?.macReachable === 'boolean') {
-          setMacReachable(res.macReachable)
-        }
-      },
-      () => {
-        // RPC may not be available on older daemons; keep settings state cleanly.
-      }
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [hostId, override])
-
-  // Another host's card shows and writes that host's switch, not this client's settings.
-  const ownSettings = hostId === 'local' ? settings : null
-  const checked =
-    override?.enabled ?? (ownSettings ? resolved.offloadEnabled : (rpcEnabled ?? false))
-
-  const toggle = (next: boolean): void => {
-    setSaving(true)
-    setRpcEnabled(next)
-    const tasks: Promise<unknown>[] = []
-    if (ownSettings) {
-      tasks.push(
-        updateSettings({
-          jobScheduler: { ...resolved, offloadEnabled: next }
-        })
-      )
-    }
-    if (override === undefined) {
-      tasks.push(callQueueSetOffload(hostId, next).catch(() => undefined))
-    }
-    void Promise.allSettled(tasks).finally(() => setSaving(false))
+  const offload = useQueueOffload(hostId, override !== undefined)
+  if (override === undefined && !offload.visible) {
+    return null
   }
+  const checked = override?.enabled ?? offload.checked
+  const macReachable = override === undefined ? offload.macReachable : override.macReachable
 
   return (
     <div
@@ -134,9 +56,9 @@ export function QueueMacOffloadBar({
         <Switch
           size="compact"
           checked={checked}
-          disabled={saving || !resolved.enabled}
-          pending={saving ? 'saving' : undefined}
-          onCheckedChange={toggle}
+          disabled={offload.saving || offload.disabled}
+          pending={offload.saving ? 'saving' : undefined}
+          onCheckedChange={offload.toggle}
         />
         <span className="font-medium">
           {t('resourceManager.heavyQueue.runOnMac', 'Run on Mac')}

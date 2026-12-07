@@ -7,7 +7,6 @@ import {
 } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { callQueueSetOffload } from '@/components/status-bar/resources/popover/resource-heavy-queue-offload'
 import {
   NumberField,
   SettingsRow,
@@ -17,6 +16,7 @@ import {
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { JobQueueAdvancedRules } from './JobQueueAdvancedRules'
 import { JobQueueCapacityGroup } from './JobQueueCapacityGroup'
+import { JobQueueOffloadRows } from './JobQueueOffloadRows'
 import { JobQueuePinnedSection } from './JobQueuePinnedSection'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'
 import { pairsToText, parsePairs } from './job-queue-settings-codec'
@@ -89,20 +89,7 @@ export function JobQueueSettingsPane({
           checked={s.enabled}
           onChange={() => update({ enabled: !s.enabled })}
         />
-        <SettingsSwitchRow
-          label={t('jobQueue.settings.offload', 'Offload to the Mac')}
-          description={t(
-            'jobQueue.settings.offloadDescription',
-            'Lets the queue send commands to the Mac when the VPS is busy. The queue learns on its own which ones work there.'
-          )}
-          checked={s.offloadEnabled}
-          disabled={!s.enabled}
-          onChange={() => {
-            const next = !s.offloadEnabled
-            update({ offloadEnabled: next })
-            void callQueueSetOffload('local', next).catch(() => undefined)
-          }}
-        />
+        <JobQueueOffloadRows />
         {seconds(
           'macReachTimeoutMs',
           t('jobQueue.settings.macTimeout', 'Mac reach timeout'),

@@ -33907,7 +33907,8 @@
         "learn": "learn",
         "history": "history",
         "eta": "eta"
-      }
+      },
+      "offloadFor": "Offload to the Mac: {{value0}}"
     }
   }
 }

@@ -51,7 +51,16 @@ export function createRemoteExecutor(
 ): Executor {
   const sshBase = (s: ExecutionSettings): string[] => {
     const connectSecs = Math.max(1, Math.ceil(s.macReachTimeoutMs / 1000))
-    return ['-o', 'BatchMode=yes', '-o', `ConnectTimeout=${connectSecs}`, s.macAlias]
+    // LogLevel=ERROR: sem o "Connection to <ip> closed" do -tt na saída do job.
+    return [
+      '-o',
+      'BatchMode=yes',
+      '-o',
+      'LogLevel=ERROR',
+      '-o',
+      `ConnectTimeout=${connectSecs}`,
+      s.macAlias
+    ]
   }
   let probed: { at: number; ok: boolean; alias: string } | null = null
 

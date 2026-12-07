@@ -18,6 +18,8 @@ import { buildRemoteCommand, createRemoteExecutor, parseRemoteOutput } from './r
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import { getQueueOffloadEnabled, setQueueOffloadEnabled } from './queue-instance'
 import { parseQueueRunArgs } from '../../cli/queue/queue'
+import { parseArgs, validateCommandAndFlags } from '../../cli/arguments/args'
+import { QUEUE_COMMAND_SPECS } from '../../cli/specs/queue'
 import { computeSignature } from './job-signature'
 import { recordRun, type JobHistory } from './job-history'
 
@@ -549,5 +551,9 @@ describe('helpers', () => {
       cwd: '/c'
     })
     expect(() => parseQueueRunArgs(['queue', 'run', 'pnpm'], '/c')).toThrow()
+    const argv = ['queue', 'run', '--cwd', '/x', '--', 'pnpm', '--version']
+    const parsed = parseArgs(argv, [['queue', 'run']], QUEUE_COMMAND_SPECS)
+    expect([...parsed.flags]).toEqual([['cwd', '/x']])
+    expect(() => validateCommandAndFlags(QUEUE_COMMAND_SPECS, parsed)).not.toThrow()
   })
 })

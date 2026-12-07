@@ -8,7 +8,7 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
     summary: 'Run a heavy command through the Orca job queue and wait for it',
     usage:
       'orca queue run [--host auto|vps|mac] [--priority <n>] [--cwd <dir>] [--json] -- <command...>',
-    allowedFlags: [...GLOBAL_FLAGS],
+    allowedFlags: [...GLOBAL_FLAGS, 'host', 'priority', 'cwd'],
     notes: [
       'Exits with the command exit code. If the Mac drops mid-run, the job returns to the queue and runs on the VPS.'
     ],

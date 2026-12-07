@@ -79,6 +79,10 @@ export function parseArgs(
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i]
+    // What follows `--` belongs to the passthrough command (`orca queue run -- <cmd>`).
+    if (token === '--' && specForPathPrefix(specs, commandPath)?.argumentMode === 'passthrough') {
+      break
+    }
     if (!token.startsWith('--')) {
       commandPath.push(token)
       continue

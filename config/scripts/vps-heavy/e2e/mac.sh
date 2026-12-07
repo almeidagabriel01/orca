@@ -7,9 +7,9 @@ mkdir -p $T/home/.local/bin $T/home/.cache/vps-heavy/config $T/home/.config/orca
 cp $D/../vps-heavy $T/home/.local/bin/
 printf '#!/bin/sh\nexec %s %s/out/cli/index.js "$@"\n' "$(command -v node)" "$R" > $T/orca-test; chmod +x $T/orca-test
 cp $D/lib.sh $D/serve.sh $T/; . $T/lib.sh
-trap 'stopserve TERM >/dev/null 2>&1; ssh $MAC "rm -rf ~/$MROOT"' EXIT
+trap 'stopserve TERM >/dev/null 2>&1; ssh $MAC "rm -rf ~/$MROOT ~/$MROOT-fora"' EXIT
 git init -q -b main $T/work/repo; cd $T/work/repo; W=$T/work
-printf 'uname -s > host.out; uname -s\nexit ${1:-0}\n' > mactest.sh; echo host.out > .gitignore
+printf 'uname -s > host.out; uname -s\nexit ${1:-0}\n' > test.sh; echo host.out > .gitignore
 git add -A; git -c user.name=e2e -c user.email=e2e@example.invalid commit -qm e2e
 git remote add origin https://example.invalid/orca/e2e.git; git update-ref refs/remotes/origin/main HEAD
 git bundle create -q $T/e2e.bundle main
@@ -17,28 +17,24 @@ ssh $MAC "rm -rf ~/$MROOT && mkdir -p ~/$MROOT && cat > ~/$MROOT/b" < $T/e2e.bun
 ssh $MAC "cd ~/$MROOT && git clone -q -b main b repo && git -C repo remote set-url origin git@example.invalid:orca/e2e.git && rm b"
 echo "mac $MAC" > $C/peers; echo 1 > $C/max-jobs
 echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"autoMax\":false,\"macRoots\":[\"~/$MROOT\"]}" > $C/native.json
-settings() { python3 - "$H/.config/orca-dev" "$1" <<'PY'
-import json,sys,glob,os
-files=glob.glob(sys.argv[1]+'/**/orca-data.json',recursive=True)
-for f in files:
-    d=json.load(open(f)); d.setdefault('settings',{})['jobScheduler']={'offloadEnabled':sys.argv[2]=='on','offloadRules':{'allow':['mactest'],'deny':[]}}
-    json.dump(d,open(f,'w'))
-print(len(files))
-PY
-}
-bash $T/serve.sh; stopserve TERM; settings on; bash $T/serve.sh
-busy() { v --no-dedupe sh -c 'sleep 60' ocupa & BUSY=$!; nap 5; }
-job() { v --no-dedupe sh ./mactest.sh "$@" > $W/out 2>$W/err; rc=$?; }
+# o botão da VPS (queue.setOffload), pelo mesmo RPC do app
+settings() { "${E[@]}" $(command -v node) -e 'const {RuntimeClient}=require(process.argv[1]); new RuntimeClient().call("queue.setOffload",{enabled:process.argv[2]==="on"}).then(r=>console.log("offload",r.result.enabled,"mac",r.result.macReachable))' $R/out/cli/runtime/client.js $1; }
+bash $T/serve.sh; settings on
+# ocupa a única vaga até `free`
+busy() { rm -f $W/solta; v --no-dedupe sh -c "while [ ! -e $W/solta ]; do sleep 1; done" ocupa & BUSY=$!; nap 6; }
+free() { touch $W/solta; wait $BUSY; }
+show() { echo "--- out"; tail -5 $W/out; echo "--- err"; tail -5 $W/err 2>/dev/null; }
+job() { v --no-dedupe sh ./test.sh "$@" > $W/out 2>$W/err; rc=$?; }
 busy; rm -f host.out; job 0
-ok "VPS cheia: roda no Mac, saída e código" '[ $rc = 0 ] && grep -q Darwin $W/out && [ ! -e host.out ]'; cat $W/err
-job 5; ok "código de erro do Mac volta igual, sem repetir na VPS" '[ $rc = 5 ] && grep -q Darwin $W/out && [ ! -e host.out ]'
-echo sujo > novo; v --no-dedupe sh ./mactest.sh > $W/out 2>&1 & p=$!; nap 8; ok "árvore suja: espera a VPS" '[ ! -e host.out ]'; wait $BUSY; wait $p; ok "e roda na VPS" 'grep -q Linux $W/out'; rm novo
-busy; rm -f host.out; ssh $MAC "mv ~/$MROOT/repo ~/$MROOT/fora && mkdir ~/$MROOT/repo"
-v --no-dedupe sh ./mactest.sh > $W/out 2>&1 & p=$!; wait $BUSY; wait $p; ok "sem checkout no Mac: roda na VPS" 'grep -q Linux $W/out'
-ssh $MAC "rmdir ~/$MROOT/repo && mv ~/$MROOT/fora ~/$MROOT/repo"
-busy; rm -f host.out
+ok "VPS cheia: roda no Mac, saída e código" '[ $rc = 0 ] && grep -q Darwin $W/out && [ ! -e host.out ]'
+job 5; ok "código de erro do Mac volta igual, sem repetir na VPS" '[ $rc = 5 ] && grep -q Darwin $W/out && [ ! -e host.out ]'; free
+busy; echo sujo > novo; v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 25; ok "árvore suja: espera a VPS" '[ ! -e host.out ]' || show; free; wait $p; ok "e roda na VPS" 'grep -q Linux $W/out'; rm -f novo host.out
+busy; ssh $MAC "mv ~/$MROOT/repo ~/$MROOT-fora"
+v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 25; free; wait $p; ok "sem checkout no Mac: roda na VPS" 'grep -q Linux $W/out'; show
+ssh $MAC "mv ~/$MROOT-fora ~/$MROOT/repo"; rm -f host.out
+busy
 printf '#!/bin/sh\ncase "$*" in *--moved-from*) echo caiu >&2; exit 255;; esac\nexec /usr/bin/ssh "$@"\n' > $H/.local/bin/ssh; chmod +x $H/.local/bin/ssh
-v --no-dedupe sh ./mactest.sh > $W/out 2>$W/err & p=$!; wait $BUSY; wait $p; rc=$?
-ok "Mac caiu: volta à VPS e roda uma vez" '[ $rc = 0 ] && grep -q Linux $W/out && [ $(grep -c Linux $W/out) = 1 ] && grep -q "voltando para a VPS" $W/err'
+v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 30; free; wait $p; rc=$?
+ok "Mac caiu: volta à VPS e roda uma vez" '[ $rc = 0 ] && [ $(grep -c Linux $W/out) = 1 ] && grep -q "voltando para a VPS" $W/err'; show
 rm $H/.local/bin/ssh
-stopserve TERM; settings off; bash $T/serve.sh; busy; rm -f host.out; v --no-dedupe sh ./mactest.sh > $W/out 2>&1; ok "botão desligado: fica na VPS" 'grep -q Linux $W/out'; wait
+settings off; busy; rm -f host.out; v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 20; ok "botão desligado: espera a VPS" '[ ! -e host.out ]'; free; wait $p; ok "e roda na VPS" 'grep -q Linux $W/out'

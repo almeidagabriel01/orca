@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
+import { runProcess } from '@orca/process-host'
 
 const KEYCHAIN_COMMAND_TIMEOUT_MS = 3_000
+const MAX_SECURITY_INTERACTIVE_BYTES = 4096
 
 type SecurityCommandResult = {
   stdout: string
@@ -100,5 +102,34 @@ export async function readKeychainPassword(
       return null
     }
     throw error
+  }
+}
+
+/** Updates a macOS Keychain item via `security -i` stdin so the secret never appears in argv. */
+export async function writeKeychainPassword(
+  service: string,
+  account: string,
+  password: string
+): Promise<void> {
+  if (process.platform !== 'darwin') {
+    throw new Error('macOS Keychain is unavailable on this host.')
+  }
+  if (/[\r\n"\\]/.test(service) || /[\r\n"\\]/.test(account)) {
+    throw new Error('Invalid macOS Keychain item target.')
+  }
+  const hex = Buffer.from(password, 'utf8').toString('hex')
+  const input = `add-generic-password -U -s "${service}" -a "${account}" -X ${hex}\n`
+  if (Buffer.byteLength(input) > MAX_SECURITY_INTERACTIVE_BYTES) {
+    throw new Error('Credential exceeds macOS Keychain interactive command limit.')
+  }
+  const result = await runProcess({
+    program: '/usr/bin/security',
+    args: ['-i'],
+    input,
+    timeoutMs: KEYCHAIN_COMMAND_TIMEOUT_MS,
+    maxOutputBytes: 16 * 1024
+  })
+  if (result.code !== 0 || result.timedOut || result.signal || result.outputTruncated) {
+    throw new Error(`Could not write macOS Keychain item ${service}.`)
   }
 }

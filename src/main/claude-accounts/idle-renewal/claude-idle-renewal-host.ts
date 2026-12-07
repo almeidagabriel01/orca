@@ -11,7 +11,7 @@ import { createClaudeLoginRenewal, installClaudeLoginRenewal } from './claude-lo
 const RUN_TIMEOUT_MS = 60_000
 const TICK_MS = 60_000
 
-async function runClaude(home: string, systemDefault: boolean): Promise<{ output: string }> {
+export async function runClaude(home: string, systemDefault: boolean): Promise<{ output: string }> {
   const env = applyClaudeEnvPatch(
     { ...process.env },
     systemDefault ? {} : { CLAUDE_CONFIG_DIR: home },

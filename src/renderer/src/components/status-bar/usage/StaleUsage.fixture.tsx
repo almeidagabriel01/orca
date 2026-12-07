@@ -1,5 +1,4 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { setRendererUiLanguage } from '@/i18n/i18n'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +28,6 @@ function account(failed: boolean): ProviderRateLimits {
 }
 
 function StaleUsagePopover({ failed }: { failed: boolean }): React.JSX.Element {
-  void setRendererUiLanguage('pt')
   const noop = (): void => {}
   return (
     <DropdownMenu open modal={false}>

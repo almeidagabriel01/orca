@@ -18,7 +18,6 @@ import { AgentPickerChoiceRows, type AgentPickerChoice } from './agent-picker-se
 import { useAgentPickerSetup } from './agent-launch-picker-drafts'
 import { useRetiredAgentPickerDrafts } from './AgentLaunchPickerMenu'
 import { chatUnavailableLabel, entrySetupLabel } from './launch-menu/agent-menu-row-presentation'
-import { missingAgentSurfaces } from './launch-menu/agent-menu-row-presentation'
 import {
   acceptAgentPickerArguments,
   applyAgentPickerEdit
@@ -27,6 +26,7 @@ import type { AgentPickerSetup } from '../../../../shared/agent-launch/picker/ag
 import {
   agentPickerButtonOrder,
   agentPickerDraft,
+  missingAgentSurfaces,
   type AgentPickerDraft,
   type AgentPickerDraftOwner,
   type AgentPickerEntry,

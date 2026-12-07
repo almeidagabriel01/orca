@@ -1,5 +1,6 @@
 import { parseExecutionHostId, type ExecutionHostId } from '../../execution-host/execution-host'
 import type { TextActionPickerCatalog } from './agent-launch-picker-text-action'
+import { isNineRouterAgent } from '../../nine-router/nine-router-contract'
 import { agentPickerLaunchChoices } from './agent-launch-picker-effective-choices'
 import { agentPickerPanelArguments } from './agent-launch-picker-arguments'
 import { agentPickerArgumentsKnown } from './agent-launch-picker-authority'
@@ -181,6 +182,16 @@ export function agentPickerButtonOrder(entry: AgentPickerEntry): AgentPickerSurf
     ...entry.surfaces.filter((surface) => surface !== entry.defaultSurface),
     ...entry.surfaces.filter((surface) => surface === entry.defaultSurface)
   ]
+}
+
+/** Surfaces the agent lacks, shown as disabled buttons; 9router has no chat to offer, so none. */
+export function missingAgentSurfaces(
+  agent: string,
+  order: readonly AgentPickerSurface[]
+): AgentPickerSurface[] {
+  return isNineRouterAgent(agent)
+    ? []
+    : (['chat', 'terminal'] as const).filter((surface) => !order.includes(surface))
 }
 
 export { type AgentPickerSetup } from './agent-launch-picker-search'

@@ -126,7 +126,12 @@ it('flags an old reading from a failed read with its age, reason and a retry', (
                 provider: 'claude',
                 status: 'error',
                 session: null,
-                weekly: { usedPercent: 100, windowMinutes: 10080, resetsAt: Date.now() + 1e8 },
+                weekly: {
+                  usedPercent: 100,
+                  windowMinutes: 10080,
+                  resetsAt: Date.now() + 1e8,
+                  resetDescription: null
+                },
                 error: 'Claude usage updates the next time Claude runs.',
                 updatedAt: Date.now() - 22 * 3_600_000,
                 usageMetadata: { failureKind: 'stale-token' }

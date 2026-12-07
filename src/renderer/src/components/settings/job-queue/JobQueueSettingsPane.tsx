@@ -183,7 +183,7 @@ export function JobQueueSettingsPane({
             'jobQueue.settings.kindDefaultsDescription',
             'One command=seconds per line, used before Orca has learned the real time.'
           )}
-          placeholder="pnpm=180"
+          placeholder={pairsToText([['pnpm', 180]])}
           value={pairsToText(Object.entries(s.kindDefaultDurationMs).map(([k, v]) => [k, v / SEC]))}
           onCommit={(text) =>
             update({

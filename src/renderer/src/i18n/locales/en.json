@@ -33812,7 +33812,24 @@
       "concurrencyOomShrink": "Share of the maximum kept after a memory kill",
       "concurrencyOomCooldownMs": "Seconds without raising after a memory kill",
       "seedHistoryPath": "History imported on first use",
-      "seedHistoryPathDescription": "A vps-heavy history.jsonl file. Imported only once."
+      "seedHistoryPathDescription": "A vps-heavy history.jsonl file. Imported only once.",
+      "kw": {
+        "queue": "queue",
+        "heavy": "heavy",
+        "mac": "mac",
+        "vps": "vps",
+        "host": "host",
+        "allow": "allow",
+        "deny": "deny",
+        "slots": "slots",
+        "memory": "memory",
+        "reserve": "reserve",
+        "duration": "duration",
+        "confidence": "confidence",
+        "learn": "learn",
+        "history": "history",
+        "eta": "eta"
+      }
     }
   }
 }

@@ -107,7 +107,7 @@ export function JobQueueAdvancedRules({
               'jobQueue.settings.exclusiveDescription',
               'One pattern=group per line. Commands in the same group never run together.'
             )}
-            placeholder="supabase=supabase-local"
+            placeholder={pairsToText([['supabase', 'supabase-local']])}
             value={pairsToText(settings.exclusiveGroupRules.map((r) => [r.pattern, r.group]))}
             validate={(text) =>
               patternError(

@@ -31637,7 +31637,24 @@
       "concurrencyOomShrink": "メモリ不足後に残す上限の割合",
       "concurrencyOomCooldownMs": "メモリ不足後に増やさない時間（秒）",
       "seedHistoryPath": "初回に取り込む履歴",
-      "seedHistoryPathDescription": "vps-heavy の history.jsonl。取り込みは一度だけです。"
+      "seedHistoryPathDescription": "vps-heavy の history.jsonl。取り込みは一度だけです。",
+      "kw": {
+        "queue": "queue",
+        "heavy": "heavy",
+        "mac": "mac",
+        "vps": "vps",
+        "host": "host",
+        "allow": "allow",
+        "deny": "deny",
+        "slots": "slots",
+        "memory": "memory",
+        "reserve": "reserve",
+        "duration": "duration",
+        "confidence": "confidence",
+        "learn": "learn",
+        "history": "history",
+        "eta": "eta"
+      }
     }
   }
 }

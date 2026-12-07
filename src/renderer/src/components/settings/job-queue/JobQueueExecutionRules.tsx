@@ -1,5 +1,8 @@
 import { useTranslate } from '@/i18n/use-translate'
-import type { SchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-types'
+import {
+  DEFAULT_SCHEDULER_SETTINGS,
+  type SchedulerSettings
+} from '../../../../../shared/job-scheduler/job-scheduler-types'
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'
@@ -110,14 +113,14 @@ export function JobQueueExecutionRules({
             'The SSH host name the queue uses to reach the Mac.'
           )}
           value={settings.macAlias}
-          placeholder="mac"
+          placeholder={DEFAULT_SCHEDULER_SETTINGS.macAlias}
           onCommit={(macAlias) => onUpdate({ macAlias })}
         />
         <TextRow
           label={t('jobQueue.settings.shell', 'Shell')}
           description={t('jobQueue.settings.shellDescription', 'Runs each command with -lc.')}
           value={settings.shell}
-          placeholder="sh"
+          placeholder={DEFAULT_SCHEDULER_SETTINGS.shell}
           onCommit={(shell) => onUpdate({ shell })}
         />
         {number(

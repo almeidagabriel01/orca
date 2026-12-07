@@ -32576,7 +32576,24 @@
       "concurrencyOomShrink": "Parte del máximo que queda tras falta de memoria",
       "concurrencyOomCooldownMs": "Segundos sin subir tras falta de memoria",
       "seedHistoryPath": "Historial importado en el primer uso",
-      "seedHistoryPathDescription": "Archivo history.jsonl de vps-heavy. Se importa una sola vez."
+      "seedHistoryPathDescription": "Archivo history.jsonl de vps-heavy. Se importa una sola vez.",
+      "kw": {
+        "queue": "queue",
+        "heavy": "heavy",
+        "mac": "mac",
+        "vps": "vps",
+        "host": "host",
+        "allow": "allow",
+        "deny": "deny",
+        "slots": "slots",
+        "memory": "memory",
+        "reserve": "reserve",
+        "duration": "duration",
+        "confidence": "confidence",
+        "learn": "learn",
+        "history": "history",
+        "eta": "eta"
+      }
     }
   }
 }

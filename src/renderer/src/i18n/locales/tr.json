@@ -32485,7 +32485,24 @@
       "concurrencyOomShrink": "Bellek kapanmasından sonra kalan pay",
       "concurrencyOomCooldownMs": "Bellek kapanmasından sonra artışsız saniye",
       "seedHistoryPath": "İlk kullanımda içe aktarılan geçmiş",
-      "seedHistoryPathDescription": "vps-heavy history.jsonl dosyası. Yalnızca bir kez aktarılır."
+      "seedHistoryPathDescription": "vps-heavy history.jsonl dosyası. Yalnızca bir kez aktarılır.",
+      "kw": {
+        "queue": "queue",
+        "heavy": "heavy",
+        "mac": "mac",
+        "vps": "vps",
+        "host": "host",
+        "allow": "allow",
+        "deny": "deny",
+        "slots": "slots",
+        "memory": "memory",
+        "reserve": "reserve",
+        "duration": "duration",
+        "confidence": "confidence",
+        "learn": "learn",
+        "history": "history",
+        "eta": "eta"
+      }
     }
   }
 }

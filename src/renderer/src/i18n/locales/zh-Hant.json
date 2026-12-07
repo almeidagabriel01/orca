@@ -31635,7 +31635,24 @@
       "concurrencyOomShrink": "記憶體不足後保留的比例",
       "concurrencyOomCooldownMs": "記憶體不足後暫停上調（秒）",
       "seedHistoryPath": "首次使用時匯入的歷史",
-      "seedHistoryPathDescription": "vps-heavy 的 history.jsonl 檔案，只匯入一次。"
+      "seedHistoryPathDescription": "vps-heavy 的 history.jsonl 檔案，只匯入一次。",
+      "kw": {
+        "queue": "queue",
+        "heavy": "heavy",
+        "mac": "mac",
+        "vps": "vps",
+        "host": "host",
+        "allow": "allow",
+        "deny": "deny",
+        "slots": "slots",
+        "memory": "memory",
+        "reserve": "reserve",
+        "duration": "duration",
+        "confidence": "confidence",
+        "learn": "learn",
+        "history": "history",
+        "eta": "eta"
+      }
     }
   }
 }

@@ -75,7 +75,7 @@ import json;p="$C/priorities.json";d=json.load(open(p));d["projects"]["alvo"]["u
 PY
 ok "prioridade vencida deixa de valer" '[ -z "$($V priority ls)" ]'
 # 10. a prioridade vale também para quem já espera; o motivo aparece no ls
-echo 1 > $C/max-jobs; conf ',"enabled":false'; mkdir -p $T/w/alvo $T/w/outro
+echo 1 > $C/max-jobs; rm -f $T/s/history.jsonl; conf ',"enabled":false,"shortBypass":false'; mkdir -p $T/w/alvo $T/w/outro
 job a --no-dedupe sleep 90; nap 2; (cd $T/w/outro && $V --no-dedupe sleep 91 >/dev/null 2>&1 &); nap 1; (cd $T/w/alvo && $V --no-dedupe sleep 92 >/dev/null 2>&1 &); nap 2
 $V priority set alvo >/dev/null; kill $(pidof_ "sleep 90"); until_ '$V ls | grep -q "running.*sleep 9[12]"' 100
 ok "projeto prioritário passa à frente de quem esperava antes" '$V ls | grep "^running" | grep -q "sleep 92"'

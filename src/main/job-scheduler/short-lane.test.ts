@@ -26,6 +26,7 @@ function job(seq: number, over: Partial<QueueJob> = {}, durationMs = 5000, memor
       estimate: { durationMs, memoryBytes: memory, cpu: 1, samples: 3 }
     },
     ...over
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: pickShortJobs reads only the fields built here.
   } as QueueJob
 }
 const ids = (jobs: QueueJob[], free = 8 * GB, group: string | null = null) =>

@@ -143,13 +143,14 @@ it('uses the active duration notation in verbose chips, warning pools, expiry an
     </TranslationScopeProvider>
   )
 
-  expect(view.getByText('90% 47m')).toBeTruthy()
+  // The fork's chip draws the percentage and the countdown in separate spans.
+  expect(view.container.textContent).toMatch(/90%\s*47m/)
   expect(view.getByText('90% 5h (47m)')).toBeTruthy()
   expect(view.getByText('Next expires in 47m')).toBeTruthy()
   expect(view.getByText('5 hours — resets in 47m')).toBeTruthy()
 
   await selectLanguage('fr')
-  expect(view.getByText(/^90\s*% 47min$/)).toBeTruthy()
+  expect(view.container.textContent).toMatch(/90\s*%\s*47min/)
   expect(view.getByText(/^90\s*% 5h \(47min\)$/)).toBeTruthy()
   expect(view.getByText('La prochaine expire dans 47min')).toBeTruthy()
   expect(view.getByText(/se réinitialise dans 47min$/)).toBeTruthy()

@@ -724,7 +724,7 @@ it('derives session/weekly rollups from Gemini buckets without letting exhausted
   expect(reading?.session).toBeNull()
   expect(reading?.buckets.map((bucket) => bucket.id)).toEqual([
     'gemini-weekly',
-    '3p-weekly',
-    '3p-5h'
+    '3p-5h',
+    '3p-weekly'
   ])
 })

@@ -107,22 +107,24 @@ it.each(['Claude', 'Codex', 'Antigravity'])(
     const grips = () => screen.queryAllByRole('button', { name: /^Reorder / })
     const pauseMenuItems = () => screen.queryAllByRole('menuitem', { name: isPauseOrResumeLabel })
     const { rerender } = render(pane(settings))
-    await screen.findByText('second')
+    // The fork titles Claude and Codex rows by the email's local part.
+    const secondTitle = provider === 'Antigravity' ? 'second@example.test' : 'second'
+    await screen.findByText(secondTitle)
     expect(grips()).toHaveLength(0)
-    await openMoreMenu('second')
+    await openMoreMenu(secondTitle)
     expect(pauseMenuItems()).toHaveLength(0)
     closeMenu()
 
     const enabled = { ...settings, automaticAccountSwitching: true }
     rerender(pane(enabled))
     expect(grips()).toHaveLength(2)
-    await openMoreMenu('second')
+    await openMoreMenu(secondTitle)
     expect(pauseMenuItems()).toHaveLength(1)
     closeMenu()
 
     rerender(pane({ ...enabled, automaticAccountSwitching: false }))
     expect(grips()).toHaveLength(0)
-    await openMoreMenu('second')
+    await openMoreMenu(secondTitle)
     expect(pauseMenuItems()).toHaveLength(0)
     closeMenu()
   }

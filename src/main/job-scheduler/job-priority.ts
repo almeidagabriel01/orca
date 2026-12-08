@@ -63,6 +63,9 @@ export function priorityOf(
   if (est.totalMs <= s.quickJobMs) {
     why.push('rápido, libera logo')
   }
+  if (job.projectPriority) {
+    why.push(`prioridade do projeto ${job.projectPriority}`)
+  }
   if (matches(s.importantPatterns, job.command)) {
     score -= s.importantBonusMs
     why.push('release/deploy')

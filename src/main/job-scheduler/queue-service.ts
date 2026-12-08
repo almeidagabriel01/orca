@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { HostId, JobRecord, Plan } from '../../shared/job-scheduler/job-scheduler-types'
+import type { HostId, Plan } from '../../shared/job-scheduler/job-scheduler-types'
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
@@ -16,6 +16,7 @@ import {
   reorderWaiting,
   toJobRecord
 } from './queue-planning'
+import * as vh from './vps-heavy-config'
 
 export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
 export type { HistoryStore, MoveTo, QueueServiceDeps, SubmitInput } from './queue-service-types'
@@ -74,22 +75,21 @@ export function createQueueService(deps: QueueServiceDeps) {
       (await deps.externalJobs?.().catch(() => [])) ?? [],
       activeNative
     )
-    const records: JobRecord[] = [...activeNative.map(toJobRecord), ...external]
+    const inputs = await vh.planInputs(settings, nowMs, activeNative.map(toJobRecord), external)
+    const { records } = inputs
     if (records.length === 0) {
       return []
     }
-    const macWanted =
-      settings.offloadEnabled ||
-      activeNative.some((j) => j.status === 'waiting' && j.hostPref === 'mac')
+    const macWanted = settings.offloadEnabled || activeNative.some(vh.waitsForMac)
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
     const { vpsCap, planning, own, auto } = await leasePlanning(
       await capacityOf('vps', true, settings),
       settings,
       activeNative,
-      cpuBusy
+      cpuBusy,
+      inputs.braking
     )
-    const macCap = await capacityOf('mac', macReachable, settings)
-    const caps = [vpsCap, macCap]
+    const caps = [vpsCap, await capacityOf('mac', macReachable, settings)]
     const { limits, autoMax } = tuneLeases(history, caps, records, planning, own, auto)
     leaseMax = autoMax
     return planJobs(records, caps, history.get(), planning, nowMs, limits)

@@ -15,6 +15,7 @@ import {
 } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { JobQueueAdvancedRules } from './JobQueueAdvancedRules'
+import { JobQueueBrakeGroup } from './JobQueueBrakeGroup'
 import { JobQueueCapacityGroup } from './JobQueueCapacityGroup'
 import { JobQueueOffloadRows } from './JobQueueOffloadRows'
 import { JobQueuePinnedSection } from './JobQueuePinnedSection'
@@ -104,6 +105,8 @@ export function JobQueueSettingsPane({
       <JobQueuePinnedSection initialPinned={initialPinned} />
 
       <JobQueueCapacityGroup settings={s} onUpdate={update} />
+
+      <JobQueueBrakeGroup settings={s} onUpdate={update} />
 
       <SettingsGroup title={t('jobQueue.settings.ordering', 'Order')}>
         {seconds(

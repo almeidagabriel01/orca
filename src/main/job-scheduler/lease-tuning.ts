@@ -12,6 +12,7 @@ import type {
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { ConcurrencyLimits } from './job-concurrency'
 import type { JobHistoryStore } from './job-history-store'
+import { capWhileBraking } from './vps-heavy-config'
 
 export type LeaseTuning = {
   autoMax: boolean
@@ -101,7 +102,8 @@ export async function leasePlanning(
   cap: HostCapacity,
   settings: SchedulerSettings,
   active: QueueJob[],
-  cpuBusy: () => number | null
+  cpuBusy: () => number | null,
+  braking = false
 ): Promise<LeasePlanning> {
   const leases = active.flatMap((j) => (j.lease ? [j.lease] : []))
   const own = new Set(
@@ -116,18 +118,21 @@ export async function leasePlanning(
   if (!slots) {
     return { vpsCap: cap, planning: settings, own, auto: false }
   }
+  // Freio ativo: o teto vira o que já roda (as vagas próprias da faixa rápida ficam de fora).
+  const running = active.filter((j) => j.status === 'running' && !own.has(j.id)).length
+  const hold = (n: number): number => (braking ? capWhileBraking(n, Math.max(1, running)) : n)
   const tuning = parseTuning(
     file ? await readText(path.join(path.dirname(file), 'native.json')) : null
   )
   if (!settings.autoConcurrency || !tuning.autoMax) {
     return {
-      vpsCap: { ...cap, slots: slots + own.size },
+      vpsCap: { ...cap, slots: hold(slots) + own.size },
       planning: { ...settings, autoConcurrency: false },
       own,
       auto: false
     }
   }
-  const ceiling = Math.max(1, Math.min(slots, tuning.maxJobs))
+  const ceiling = hold(Math.max(1, Math.min(slots, tuning.maxJobs)))
   const floor = Math.max(1, Math.min(ceiling, tuning.minJobs))
   const reserve =
     tuning.reserveMB === null ? settings.memoryReserveBytes.vps : tuning.reserveMB * 1024 ** 2

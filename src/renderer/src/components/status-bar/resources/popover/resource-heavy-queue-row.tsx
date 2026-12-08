@@ -172,7 +172,15 @@ export function QueueRow({
   // 0 is "now" while waiting and "overdue" while running: neither is worth a column.
   const eta = job.etaS ? `~${formatElapsed(job.etaS * 1000)}` : null
   const waitText =
-    job.status === 'waiting' ? heavyJobWaitText(row, t) : (job.scheduler?.reason ?? null)
+    job.status === 'waiting'
+      ? heavyJobWaitText(row, t)
+      : job.pausedAt
+        ? t(
+            'resourceManager.heavyQueue.pausedByBrake',
+            'Paused by the overload brake ({{value0}}); resumes on its own',
+            { value0: job.pauseWhy ?? '' }
+          )
+        : (job.scheduler?.reason ?? null)
   // Won't use resources of its own: a dedupe follower, or a job holding a slot without CPU.
   const dimmed = Boolean(job.dedupeOf) || job.idle === true
   const confirmRun = (): void => {

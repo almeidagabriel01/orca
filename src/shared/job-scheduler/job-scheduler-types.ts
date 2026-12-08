@@ -49,6 +49,8 @@ export type JobRecord = {
   pinnedHost?: HostId
   /** Ordem escolhida à mão (arrastar): quem tem vem antes, em ordem crescente. */
   manualRank?: number
+  /** Projeto com prioridade que põe este job à frente (aparece no motivo da posição). */
+  projectPriority?: string
 }
 
 export type HostCapacity = {
@@ -176,6 +178,13 @@ export type SchedulerSettings = {
   /** Memória que precisa continuar livre depois de admitir um curto. */
   shortLaneReserveBytes: number
   shortLaneMinSamples: number
+  /** Freio de sobrecarga do vps-heavy: liga/desliga e limiares (o resto fica em native.json). */
+  brakeEnabled: boolean
+  brakeCpuPsi: number
+  brakeMaxPauseS: number
+  brakeFreeMemMB: number
+  /** Projetos cujos comandos passam à frente na espera. */
+  projectPriorities: string[]
   /** Só com true o planejador considera o Mac. */
   offloadEnabled: boolean
   offloadRules: OffloadRules
@@ -279,6 +288,11 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   shortLaneMaxMemoryBytes: 1024 ** 3,
   shortLaneReserveBytes: 1.5 * 1024 ** 3,
   shortLaneMinSamples: 2,
+  brakeEnabled: true,
+  brakeCpuPsi: 70,
+  brakeMaxPauseS: 300,
+  brakeFreeMemMB: 1200,
+  projectPriorities: [],
   offloadEnabled: false,
   offloadRules: { allow: [], deny: [] },
   slotsPerHost: { vps: 2, mac: 1 },

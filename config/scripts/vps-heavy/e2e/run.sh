@@ -14,4 +14,4 @@ cp $D/*.sh $T/
 . $T/lib.sh
 trap 'stopserve TERM >/dev/null 2>&1' EXIT
 # `auto` roda num serve novo: um job morto por sinal antes dele segura a subida (proteção de memória).
-bash $T/serve.sh && for s in ${SUITES:-paridade restart vagas auto}; do [ $s = auto ] && { stopserve TERM >/dev/null 2>&1; rm -rf $H/.config/orca-dev; mkdir -p $H/.config/orca-dev; bash $T/serve.sh; }; bash $T/$s.sh; done
+bash $T/serve.sh && for s in ${SUITES:-paridade restart vagas curta auto}; do [ $s = auto ] && { stopserve TERM >/dev/null 2>&1; rm -rf $H/.config/orca-dev; mkdir -p $H/.config/orca-dev; bash $T/serve.sh; }; bash $T/$s.sh; done

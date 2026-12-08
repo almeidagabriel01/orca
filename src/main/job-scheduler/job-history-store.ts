@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { freemem, homedir } from 'node:os'
 import { join } from 'node:path'
 import type {
   FailureCause,
@@ -60,6 +60,7 @@ export function createJobHistoryStore(deps: {
   storageDir: () => string
   getSettings: () => SchedulerSettings
   now?: () => number
+  freeMemory?: () => number
 }) {
   const now = deps.now ?? Date.now
   let history: JobHistory = {}
@@ -118,8 +119,12 @@ export function createJobHistoryStore(deps: {
       const { key, kind } = computeSignature(m.command, m.cwd)
       const settings = deps.getSettings()
       const { command: _command, cwd: _cwd, exitCode, ...run } = m
+      // 143 também é `stop`/cancelamento: só conta como falta de memória com a memória apertada. Contar
+      // sempre prendia o máximo automático no piso (cada parada cortava pela metade e segurava 10 min).
+      const tight = (deps.freeMemory ?? freemem)() < settings.memoryReserveBytes[m.host] * 2
       const outOfMemory =
-        !m.ok && (m.failureCause === 'out-of-memory' || exitCode === 137 || exitCode === 143)
+        !m.ok &&
+        (m.failureCause === 'out-of-memory' || exitCode === 137 || (exitCode === 143 && tight))
       const prev = history[key]
       const learned =
         m.ok && prev && prev.durationsMs.length >= settings.confidenceMediumSamples

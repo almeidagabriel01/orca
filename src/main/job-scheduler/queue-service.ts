@@ -4,7 +4,8 @@ import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import { createLeaseBook, withoutLeased, type LeaseResult } from './lease-run'
-import { planJobs } from './job-planner'
+import { exclusiveGroupOf, planJobs } from './job-planner'
+import { pickShortJobs } from './short-lane'
 import { createCpuBusyMeter, leasePlanning, tuneLeases } from './lease-tuning'
 import {
   defaultHostCapacity,
@@ -185,6 +186,16 @@ export function createQueueService(deps: QueueServiceDeps) {
         const hasWaiting = [...jobs.values()].some((j) => j.status === 'waiting')
         if (!hasWaiting) {
           continue
+        }
+        // Só quem mandou estimativa pode entrar pela faixa curta.
+        if ([...jobs.values()].some((j) => j.status === 'waiting' && j.lease?.estimate)) {
+          const settings = deps.scheduler()
+          const { freeMemoryBytes } = await capacityOf('vps', true, settings)
+          const groupOf = (j: QueueJob) => exclusiveGroupOf(toJobRecord(j), settings)
+          for (const job of pickShortJobs([...jobs.values()], freeMemoryBytes, settings, groupOf)) {
+            job.short = true
+            void execute(job, 'vps')
+          }
         }
         const nowMs = now()
         const plan = await buildPlan(nowMs)

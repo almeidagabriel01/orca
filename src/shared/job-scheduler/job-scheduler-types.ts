@@ -16,7 +16,19 @@ export type JobSignature = {
   kind: string
 }
 
+/** O que o dono do comando já aprendeu dele (histórico do vps-heavy). */
+export type CallerEstimate = {
+  durationMs: number
+  memoryBytes: number
+  /** Núcleos ocupados em média. */
+  cpu: number
+  samples: number
+  /** Quanto o dono leva para preparar o comando no Mac (cópia e dependências). */
+  macSetupMs?: number
+}
+
 export type JobRecord = {
+  estimate?: CallerEstimate
   jobId: string
   signature: JobSignature
   command: string
@@ -157,6 +169,13 @@ export type OffloadRules = {
 
 export type SchedulerSettings = {
   enabled: boolean
+  /** Faixa curta: vagas próprias, fora do máximo, para comando aprendido como curto e leve. 0 desliga. */
+  shortLaneSlots: number
+  shortLaneMaxMs: number
+  shortLaneMaxMemoryBytes: number
+  /** Memória que precisa continuar livre depois de admitir um curto. */
+  shortLaneReserveBytes: number
+  shortLaneMinSamples: number
   /** Só com true o planejador considera o Mac. */
   offloadEnabled: boolean
   offloadRules: OffloadRules
@@ -255,6 +274,11 @@ export type SchedulerSettings = {
 
 export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   enabled: true,
+  shortLaneSlots: 2,
+  shortLaneMaxMs: 90_000,
+  shortLaneMaxMemoryBytes: 1024 ** 3,
+  shortLaneReserveBytes: 1.5 * 1024 ** 3,
+  shortLaneMinSamples: 2,
   offloadEnabled: false,
   offloadRules: { allow: [], deny: [] },
   slotsPerHost: { vps: 2, mac: 1 },

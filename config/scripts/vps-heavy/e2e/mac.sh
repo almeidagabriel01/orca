@@ -14,24 +14,29 @@ git add -A; git -c user.name=e2e -c user.email=e2e@example.invalid commit -qm e2
 git remote add origin https://example.invalid/orca/e2e.git; git update-ref refs/remotes/origin/main HEAD
 git bundle create -q $T/e2e.bundle main
 ssh $MAC "rm -rf ~/$MROOT && mkdir -p ~/$MROOT && cat > ~/$MROOT/b" < $T/e2e.bundle
-ssh $MAC "cd ~/$MROOT && git clone -q -b main b repo && git -C repo remote set-url origin git@example.invalid:orca/e2e.git && rm b"
+ssh $MAC "cd ~/$MROOT && mkdir roots && git clone -q -b main b roots/repo && git -C roots/repo remote set-url origin git@example.invalid:orca/e2e.git && rm b"
 echo "mac $MAC" > $C/peers; echo 1 > $C/max-jobs
-echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"autoMax\":false,\"macRoots\":[\"~/$MROOT\"]}" > $C/native.json
+echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"autoMax\":false,\"macMinS\":0,\"macExistsTtlS\":0,\"macLocks\":[\"~/$MROOT/trava\"],\"macRoots\":[\"~/$MROOT/roots\"],\"macMirrorRoot\":\"~/$MROOT/mirrors\"}" > $C/native.json
 # o botão da VPS (queue.setOffload), pelo mesmo RPC do app
 settings() { "${E[@]}" $(command -v node) -e 'const {RuntimeClient}=require(process.argv[1]); new RuntimeClient().call("queue.setOffload",{enabled:process.argv[2]==="on"}).then(r=>console.log("offload",r.result.enabled,"mac",r.result.macReachable))' $R/out/cli/runtime/client.js $1; }
 bash $T/serve.sh; settings on
 # ocupa a única vaga até `free`
-busy() { rm -f $W/solta; v --no-dedupe sh -c "while [ ! -e $W/solta ]; do sleep 1; done" ocupa & BUSY=$!; nap 6; }
+busy() { rm -f $W/solta $Q/history.jsonl;  # sem histórico: a faixa curta não entra no meio do teste
+  v --no-dedupe sh -c "while [ ! -e $W/solta ]; do sleep 1; done" ocupa & BUSY=$!; nap 6; }
 free() { touch $W/solta; wait $BUSY; }
 show() { echo "--- out"; tail -5 $W/out; echo "--- err"; tail -5 $W/err 2>/dev/null; }
 job() { v --no-dedupe sh ./test.sh "$@" > $W/out 2>$W/err; rc=$?; }
 busy; rm -f host.out; job 0
 ok "VPS cheia: roda no Mac, saída e código" '[ $rc = 0 ] && grep -q Darwin $W/out && [ ! -e host.out ]'
-job 5; ok "código de erro do Mac volta igual, sem repetir na VPS" '[ $rc = 5 ] && grep -q Darwin $W/out && [ ! -e host.out ]'; free
-busy; echo sujo > novo; v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 25; ok "árvore suja: espera a VPS" '[ ! -e host.out ]' || show; free; wait $p; ok "e roda na VPS" 'grep -q Linux $W/out'; rm -f novo host.out
-busy; ssh $MAC "mv ~/$MROOT/repo ~/$MROOT-fora"
-v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 25; free; wait $p; ok "sem checkout no Mac: roda na VPS" 'grep -q Linux $W/out'; show
-ssh $MAC "mv ~/$MROOT-fora ~/$MROOT/repo"; rm -f host.out
+v --no-dedupe sh ./test.sh 5 > $W/out 2>$W/err & p=$!; nap 40; free; wait $p; rc=$?
+ok "erro no Mac: a VPS repete e o código volta igual" '[ $rc = 5 ] && grep -q Darwin $W/out && grep -q Linux $W/out'; show; rm -f host.out
+busy; echo sujo-sem-commit > novo; job 0; ok "árvore suja: vai ao Mac sozinho" '[ $rc = 0 ] && grep -q Darwin $W/out' || show; free; rm -f novo
+printf 'uname -s\n[ "$(uname -s)" = Linux ]\n' > test-so-linux.sh
+busy; v --no-dedupe sh ./test-so-linux.sh > $W/out 2>$W/err & p=$!; nap 30; free; wait $p; rc=$?
+ok "falhou só no Mac: a VPS dá o veredito" '[ $rc = 0 ] && grep -q Darwin $W/out && grep -q Linux $W/out && grep -q "conferindo na VPS" $W/err'; show
+busy; ssh $MAC "mv ~/$MROOT/roots/repo ~/$MROOT-fora"
+v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 25; free; wait $p; ok "projeto sem clone no Mac: roda na VPS" 'grep -q Linux $W/out'; show
+ssh $MAC "mv ~/$MROOT-fora ~/$MROOT/roots/repo"; rm -f host.out
 busy
 printf '#!/bin/sh\ncase "$*" in *--moved-from*) echo caiu >&2; exit 255;; esac\nexec /usr/bin/ssh "$@"\n' > $H/.local/bin/ssh; chmod +x $H/.local/bin/ssh
 v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 30; free; wait $p; rc=$?

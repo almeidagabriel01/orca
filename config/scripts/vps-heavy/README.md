@@ -8,7 +8,7 @@ saída, código, cwd, env, sinais, `ls`, `cancel`, `move-host` e `hold` não mud
 
 1. Atualize o `orca-serve`. O máximo automático passa a valer nesse momento (para segurar, ponha
    `"autoMax": false` no `native.json` antes).
-2. Depois, para o envio ao Mac: `install -m 755 config/scripts/vps-heavy/vps-heavy ~/.local/bin/vps-heavy`.
+2. Depois, para o envio ao Mac, a faixa curta e as estimativas: `install -m 755 config/scripts/vps-heavy/vps-heavy ~/.local/bin/vps-heavy`.
    Antes, guarde a cópia: `cp ~/.local/bin/vps-heavy ~/.local/bin/vps-heavy.antes-mac`.
 
 Voltar: `cp ~/.local/bin/vps-heavy.antes-mac ~/.local/bin/vps-heavy` ou `"offload": false`.
@@ -42,7 +42,7 @@ Jobs já em andamento terminam como começaram.
 | `pollMs`          | `1000` | intervalo de consulta da vaga                  |
 | `connectTimeoutS` | `30`   | sem resposta nesse tempo, usa a fila do script |
 | `releaseTimeoutS` | `5`    | espera ao devolver a vaga                      |
-| `moveTimeoutS`    | `15`   | espera ao repassar `move`/`run-now`            |
+| `moveTimeoutS`    | `60`   | espera ao repassar `move`/`run-now`            |
 | `userDataPath`    | vazio  | perfil do Orca (testes)                        |
 
 Teto (`vps-heavy slots`), `fast-slots` e `limits` continuam valendo.
@@ -62,21 +62,41 @@ O máximo de jobs pesados sobe e desce sozinho. O teto é sempre o de `vps-heavy
 
 O interruptor "automático" nas Configurações do Orca também desliga.
 
+## Faixa curta (ajuste nas Configurações do Orca, em Capacidade)
+
+O `vps-heavy` manda à fila o que aprendeu do comando (duração, memória, núcleos). Comando curto e leve,
+já rodado algumas vezes, entra mesmo com o máximo cheio, em vagas próprias, se sobrar memória. No `ls`
+aparece como `curta`. Padrões: 2 vagas, até 90 s e 1 GB, 1,5 GB livre depois, 2 execuções anteriores.
+0 vagas desliga.
+
 ## Envio automático ao Mac (botão da VPS)
 
-Só vai ao Mac o job com a árvore limpa e publicada, sem caminho absoluto da VPS, quando existe no Mac
-um checkout limpo no mesmo commit (e com `node_modules`, se houver `package.json`). O Orca decide pelo
-que já aprendeu. Se o ssh cair ou faltar a ferramenta, o job volta para a VPS. O `ls` mostra `→ mac`,
-como no `move-host`. Variáveis de ambiente não vão junto.
+Só vai ao Mac o projeto que já tem um clone do mesmo remoto em `macRoots`. A árvore como está (commits
+sem push, alterados, novos não ignorados, deleções) é espelhada em `macMirrorRoot`; o clone original só
+é lido; ignorados, `.env*` e chaves não vão; variáveis de ambiente também não. Dependências entram pelo
+lockfile, só quando ele muda. Só vai verificação (teste, tipo, lint): deploy, release, build, instalação,
+serviço desta VPS, simulador e caminho de `/tmp` ou do home ficam. A fila só manda quando preparar e
+rodar lá termina antes de esperar aqui. Qualquer falha de preparo roda na VPS. Falhou no Mac: a VPS
+repete e vale o resultado dela; se passar, esse comando não volta ao Mac por `macBadDays`.
+Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o OrbStack é ligado.
 
-| chave              | padrão                          | o que é                             |
-| ------------------ | ------------------------------- | ----------------------------------- |
-| `offload`          | `true`                          | `false` nunca manda                 |
-| `macPeer`          | `mac`                           | nome no arquivo `peers`             |
-| `macRoots`         | `["~/orca/workspaces","~/DEV"]` | onde procurar o checkout no Mac     |
-| `macScanDepth`     | `5`                             | profundidade da busca               |
-| `macCheckTimeoutS` | `20`                            | prazo da busca                      |
-| `macRetryCodes`    | `[126,127,255]`                 | códigos que fazem voltar para a VPS |
+| chave                                  | padrão                                | o que é                                |
+| -------------------------------------- | ------------------------------------- | -------------------------------------- |
+| `offload`                              | `true`                                | `false` nunca manda                    |
+| `macPeer`                              | `mac`                                 | nome no arquivo `peers`                |
+| `macRoots` / `macScanDepth`            | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                  |
+| `macAllow` / `macDeny`                 | ver `MAC_ALLOW`/`MAC_DENY` no script  | regex sobre o comando e os scripts     |
+| `macMinS`                              | `60`                                  | mais curto que isso fica na VPS        |
+| `macColdS`                             | `240`                                 | preparo estimado sem dependências lá   |
+| `macVerifyFailure` / `macBadDays`      | `true` / `14`                         | repetir na VPS o que falhou no Mac     |
+| `macLocks`                             | `~/.mac-sim-lock`, `~/.mac-emu-lock`  | ocupada: não vai                       |
+| `macMirrorRoot`                        | `~/.cache/vps-heavy-mirrors`          | pasta dos espelhos                     |
+| `macMirrorDays` / `macMirrorKeep`      | `7` / `8`                             | limpeza dos espelhos                   |
+| `macMaxMB`                             | `200`                                 | máximo de arquivos alterados enviados  |
+| `macExistsTtlS`                        | `600`                                 | validade da resposta "há clone no Mac" |
+| `macCheckTimeoutS` / `macPrepTimeoutS` | `20` / `900`                          | prazos                                 |
+| `macDockerWaitS`                       | `90`                                  | espera o Docker subir                  |
+| `macRetryCodes`                        | `[126,127,255]`                       | códigos de falha de infraestrutura     |
 
 ## O que muda na saída
 

@@ -24,6 +24,15 @@ export const QueueLeaseParams = lazyZodSchema(() =>
       immediate: z.boolean().optional(),
       /** O chamador sabe rodar este comando no Mac; sem isso a vaga é sempre da VPS. */
       macCapable: z.boolean().optional(),
+      estimate: z
+        .object({
+          durationMs: z.number().int().min(0),
+          memoryBytes: z.number().int().min(0),
+          cpu: z.number().min(0),
+          samples: z.number().int().min(0),
+          macSetupMs: z.number().int().min(0).optional()
+        })
+        .optional(),
       maxJobs: z.number().int().min(1).max(64).optional(),
       maxJobsFile: z.string().max(4096).optional()
     })

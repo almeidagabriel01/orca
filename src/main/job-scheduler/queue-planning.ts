@@ -51,6 +51,7 @@ export function toJobRecord(job: QueueJob): JobRecord {
     exclusiveGroup: job.lease?.group ?? null,
     host: job.host ?? (job.hostPref === 'mac' ? 'mac' : 'vps'),
     memoryBytes: job.metrics?.peakMemoryBytes ?? null,
+    ...(job.lease?.estimate ? { estimate: job.lease.estimate } : {}),
     ...(job.lease && !job.lease.macCapable ? { pinnedHost: 'vps' as const } : {}),
     ...(job.hostPref === 'auto' ? {} : { pinnedHost: job.hostPref }),
     ...(job.manualRank === null ? {} : { manualRank: job.manualRank })

@@ -1139,9 +1139,8 @@ def mac_source(conf, argv, job):  # None: este job não pode sair daqui
     peer = next((r for r in peers() if r["name"] == conf["macPeer"]), None)
     if not conf["offload"] or not peer: return None
     cwd = job.get("cwd") or os.getcwd()
-    est, key = job.get("est") or {}, job_key(job)
+    est = job.get("est") or {}
     if est.get("samples") and est["durationS"] < conf["macMinS"]: return None  # curto: o preparo custa mais que rodar
-    if time.time() - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400: return None
     # caminho absoluto daqui não existe lá
     if any(HOME + "/" in x or "/tmp/" in x for x in argv): return None
     top, head = git_out(cwd, "rev-parse", "--show-toplevel"), git_out(cwd, "rev-parse", "HEAD")
@@ -1165,6 +1164,8 @@ def mac_source(conf, argv, job):  # None: este job não pode sair daqui
     if not hit.get("clone"): return None
     rel = os.path.relpath(os.path.realpath(cwd), os.path.realpath(top))
     rel = "" if rel == "." else rel
+    key = f"{k} {rel} {job.get('command', '')}"  # o comando exato: a chave do histórico junta scripts diferentes
+    if now - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400: return None
     install = install_plan(top, rel)
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12] + "/" + hashlib.sha1(top.encode()).hexdigest()[:12]
     stamp = " ".join(i["stamp"] for i in install)

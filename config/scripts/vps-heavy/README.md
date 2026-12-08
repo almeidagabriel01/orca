@@ -42,7 +42,7 @@ Jobs já em andamento terminam como começaram.
 | `pollMs`          | `1000` | intervalo de consulta da vaga                  |
 | `connectTimeoutS` | `30`   | sem resposta nesse tempo, usa a fila do script |
 | `releaseTimeoutS` | `5`    | espera ao devolver a vaga                      |
-| `moveTimeoutS`    | `15`   | espera ao repassar `move`/`run-now`            |
+| `moveTimeoutS`    | `60`   | espera ao repassar `move`/`run-now`            |
 | `userDataPath`    | vazio  | perfil do Orca (testes)                        |
 
 Teto (`vps-heavy slots`), `fast-slots` e `limits` continuam valendo.

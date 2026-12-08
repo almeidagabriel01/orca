@@ -21,13 +21,15 @@ echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"autoMax\":false,\"macMinS\":0,
 settings() { "${E[@]}" $(command -v node) -e 'const {RuntimeClient}=require(process.argv[1]); new RuntimeClient().call("queue.setOffload",{enabled:process.argv[2]==="on"}).then(r=>console.log("offload",r.result.enabled,"mac",r.result.macReachable))' $R/out/cli/runtime/client.js $1; }
 bash $T/serve.sh; settings on
 # ocupa a única vaga até `free`
-busy() { rm -f $W/solta; v --no-dedupe sh -c "while [ ! -e $W/solta ]; do sleep 1; done" ocupa & BUSY=$!; nap 6; }
+busy() { rm -f $W/solta $Q/history.jsonl;  # sem histórico: a faixa curta não entra no meio do teste
+  v --no-dedupe sh -c "while [ ! -e $W/solta ]; do sleep 1; done" ocupa & BUSY=$!; nap 6; }
 free() { touch $W/solta; wait $BUSY; }
 show() { echo "--- out"; tail -5 $W/out; echo "--- err"; tail -5 $W/err 2>/dev/null; }
 job() { v --no-dedupe sh ./test.sh "$@" > $W/out 2>$W/err; rc=$?; }
 busy; rm -f host.out; job 0
 ok "VPS cheia: roda no Mac, saída e código" '[ $rc = 0 ] && grep -q Darwin $W/out && [ ! -e host.out ]'
-job 5; ok "código de erro do Mac volta igual, sem repetir na VPS" '[ $rc = 5 ] && grep -q Darwin $W/out && [ ! -e host.out ]'; free
+v --no-dedupe sh ./test.sh 5 > $W/out 2>$W/err & p=$!; nap 40; free; wait $p; rc=$?
+ok "erro no Mac: a VPS repete e o código volta igual" '[ $rc = 5 ] && grep -q Darwin $W/out && grep -q Linux $W/out'; show; rm -f host.out
 busy; echo sujo-sem-commit > novo; job 0; ok "árvore suja: vai ao Mac sozinho" '[ $rc = 0 ] && grep -q Darwin $W/out' || show; free; rm -f novo
 printf 'uname -s\n[ "$(uname -s)" = Linux ]\n' > test-so-linux.sh
 busy; v --no-dedupe sh ./test-so-linux.sh > $W/out 2>$W/err & p=$!; nap 30; free; wait $p; rc=$?

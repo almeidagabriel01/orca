@@ -1052,16 +1052,21 @@ def git(d, *a):
     r = subprocess.run(["git", "--no-optional-locks", "-C", d, *a], capture_output=True, text=True, timeout=10)
     return r.stdout.strip() if r.returncode == 0 else None
 def key(u): return re.sub(r"\.git$", "", re.sub(r"^(\w+://)?([^@/]+@)?", "", u or "").replace(":", "/", 1)).lower()
+def found(d):
+    have = (git(d, "for-each-ref", "--count=300", "--sort=-committerdate", "--format=%(objectname)") or "").split()
+    print(json.dumps({"clone": d, "have": have + [git(d, "rev-parse", "HEAD")]})); sys.exit(0)
+partial = None  # clone raso ou parcial não serve de semente: só se não houver um completo
 for root in q["roots"]:
     root = os.path.expanduser(root)
     for d, dirs, files in os.walk(root):
         if ".git" in dirs or ".git" in files:
             dirs[:] = []
             if key(git(d, "remote", "get-url", "origin")) == q["url"]:
-                have = (git(d, "for-each-ref", "--count=300", "--sort=-committerdate", "--format=%(objectname)") or "").split()
-                print(json.dumps({"clone": d, "have": have + [git(d, "rev-parse", "HEAD")]})); sys.exit(0)
+                if git(d, "rev-parse", "--is-shallow-repository") != "true" and not git(d, "config", "--get", "remote.origin.promisor"): found(d)
+                partial = partial or d
         elif d[len(root):].count(os.sep) >= q["depth"]: dirs[:] = []
         else: dirs[:] = [x for x in dirs if x != "node_modules" and not x.startswith(".")]
+if partial: found(partial)
 sys.exit(3)
 '''
 

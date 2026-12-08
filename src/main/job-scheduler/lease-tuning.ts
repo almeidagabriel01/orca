@@ -105,7 +105,7 @@ export async function leasePlanning(
 ): Promise<LeasePlanning> {
   const leases = active.flatMap((j) => (j.lease ? [j.lease] : []))
   const own = new Set(
-    active.filter((j) => j.status === 'running' && j.lease?.immediate).map((j) => j.id)
+    active.filter((j) => j.status === 'running' && (j.lease?.immediate || j.short)).map((j) => j.id)
   )
   const file = leases.find((lease) => lease.maxJobsFile)?.maxJobsFile
   const written = Number((file ? await readText(file) : null)?.trim())

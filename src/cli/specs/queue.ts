@@ -18,7 +18,7 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
     path: ['queue', 'lease'],
     summary: 'Wait for a queue slot for a command the caller runs itself',
     usage:
-      'orca queue lease --owner-pid <pid> --command <text> [--group <name>] [--priority <n>] [--immediate] [--mac-capable] [--max-jobs <n>] [--max-jobs-file <path>] [--poll-ms <ms>]',
+      'orca queue lease --owner-pid <pid> --command <text> [--group <name>] [--priority <n>] [--immediate] [--mac-capable] [--max-jobs <n>] [--max-jobs-file <path>] [--poll-ms <ms>] [--est-samples <n> --est-duration-s <s> --est-memory-mb <mb> --est-cpu <cores> --mac-setup-s <s>]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'owner-pid',
@@ -30,7 +30,12 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
       'mac-capable',
       'max-jobs',
       'max-jobs-file',
-      'poll-ms'
+      'poll-ms',
+      'est-samples',
+      'est-duration-s',
+      'est-memory-mb',
+      'est-cpu',
+      'mac-setup-s'
     ],
     booleanFlags: ['immediate', 'mac-capable'],
     notes: [
@@ -41,8 +46,9 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['queue', 'release'],
     summary: 'Free a granted slot and record how the command ended',
-    usage: 'orca queue release --job <id> [--exit-code <n>] [--peak-mb <mb>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'job', 'exit-code', 'peak-mb'],
+    usage:
+      'orca queue release --job <id> [--exit-code <n>] [--peak-mb <mb>] [--cpu <cores>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'job', 'exit-code', 'peak-mb', 'cpu'],
     examples: ['orca queue release --job a1b2c3d4 --exit-code 0']
   },
   {

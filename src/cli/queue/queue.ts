@@ -89,6 +89,15 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     const group = text('group')
     const maxJobs = Number(text('max-jobs') ?? 0)
     const maxJobsFile = text('max-jobs-file')
+    const amount = (name: string): number => Math.max(0, Number(text(name) ?? 0) || 0)
+    const samples = Math.round(amount('est-samples'))
+    const estimate = {
+      durationMs: Math.round(amount('est-duration-s') * 1000),
+      memoryBytes: Math.round(amount('est-memory-mb') * 1024 * 1024),
+      cpu: amount('est-cpu'),
+      samples,
+      ...(text('mac-setup-s') ? { macSetupMs: Math.round(amount('mac-setup-s') * 1000) } : {})
+    }
     let { job } = (
       await client.call<JobReply>('queue.lease', {
         command,
@@ -100,7 +109,8 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
           ...(maxJobs ? { maxJobs } : {}),
           ...(maxJobsFile ? { maxJobsFile } : {}),
           ...(flags.has('immediate') ? { immediate: true } : {}),
-          ...(flags.has('mac-capable') ? { macCapable: true } : {})
+          ...(flags.has('mac-capable') ? { macCapable: true } : {}),
+          ...(samples ? { estimate } : {})
         }
       })
     ).result
@@ -111,7 +121,9 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
       await new Promise((resolve) => setTimeout(resolve, pollMs))
       job = (await client.call<JobReply>('queue.get', { jobId: job.id })).result.job
     }
-    console.log(JSON.stringify({ id: job.id, status: job.status, host: job.host }))
+    console.log(
+      JSON.stringify({ id: job.id, status: job.status, host: job.host, short: job.short === true })
+    )
     process.exitCode = job.status === 'running' ? 0 : 1
   },
   'queue release': async ({ client, flags, json }) => {
@@ -119,7 +131,8 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     const response = await client.call<{ ok: boolean }>('queue.release', {
       jobId: requireJobId(flags),
       ...(flags.has('exit-code') ? { exitCode: Number(flags.get('exit-code')) } : {}),
-      peakMemoryBytes: Math.round(peakMb * 1024 * 1024)
+      peakMemoryBytes: Math.round(peakMb * 1024 * 1024),
+      ...(flags.has('cpu') ? { meanCpu: Math.max(0, Number(flags.get('cpu')) || 0) } : {})
     })
     printResult(response, json, ({ ok }) => (ok ? 'Released.' : 'Nothing to release.'))
   },

@@ -102,7 +102,10 @@ function durationOn(
     return totalMs
   }
   const mac = history[job.signature.key]?.hosts?.mac
-  return s.macOverheadMs + (mac?.successes ? mac.emaMs : totalMs * s.macSpeedFactor)
+  return (
+    (job.estimate?.macSetupMs ?? s.macOverheadMs) +
+    (mac?.successes ? mac.emaMs : totalMs * s.macSpeedFactor)
+  )
 }
 
 export function planJobs(
@@ -201,6 +204,10 @@ export function planJobs(
         continue
       }
       const end = start + duration + (h !== j.host ? s.hostSwitchPenaltyMs : 0)
+      // Com o preparo do Mac contado: só sai da VPS quem termina antes por lá.
+      if (exploring && best && j.estimate?.macSetupMs !== undefined && end >= best.end) {
+        continue
+      }
       // Na exploração o objetivo é começar já, não terminar antes.
       if (!best || (exploring ? start < best.start : end < best.end)) {
         best = { host: h, start, end }
@@ -220,7 +227,9 @@ export function planJobs(
     })
     const reasons = [
       ...why,
-      `estimativa ${Math.round(est.totalMs / 1000)}s (${est.confidence})`,
+      `estimativa ${Math.round(est.totalMs / 1000)}s (${est.confidence})${
+        j.estimate ? `, ${j.estimate.cpu.toFixed(1)} núcleos` : ''
+      }`,
       b.start > nowMs
         ? `espera vaga/memória/grupo até +${Math.round((b.start - nowMs) / 1000)}s`
         : 'começa agora',

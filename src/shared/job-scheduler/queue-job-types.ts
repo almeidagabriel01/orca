@@ -1,4 +1,4 @@
-import type { HostId } from './job-scheduler-types'
+import type { CallerEstimate, HostId } from './job-scheduler-types'
 
 export type ExecMetrics = { peakMemoryBytes: number; peakCpu: number; meanCpu: number }
 
@@ -32,7 +32,10 @@ export type QueueJob = {
     maxJobs?: number
     maxJobsFile?: string
     macCapable?: boolean
+    estimate?: CallerEstimate
   }
+  /** Entrou pela faixa curta. */
+  short?: boolean
 }
 
 // Linhas da fila nativa entram na lista do vps-heavy com um pid acima de qualquer pid real.

@@ -14,6 +14,16 @@ export function confidenceFor(samples: number, s: SchedulerSettings): Confidence
 }
 
 export function estimateJob(job: JobRecord, history: JobHistory, s: SchedulerSettings): Estimate {
+  const told = job.estimate
+  if (told && told.samples > 0) {
+    // O dono mede a árvore inteira do comando; vale mais que o que a fila viu.
+    return {
+      totalMs: Math.max(1000, told.durationMs),
+      confidence: confidenceFor(told.samples, s),
+      source: 'history',
+      memoryBytes: told.memoryBytes
+    }
+  }
   const entry = history[job.signature.key]
   const kindDefault = s.kindDefaultDurationMs[job.signature.kind]
   if (!entry || entry.durationsMs.length === 0) {

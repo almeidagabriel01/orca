@@ -33908,7 +33908,13 @@
         "history": "history",
         "eta": "eta"
       },
-      "offloadFor": "Offload to the Mac: {{value0}}"
+      "offloadFor": "Offload to the Mac: {{value0}}",
+      "shortSlots": "Short command slots",
+      "shortSlotsDescription": "Extra slots for commands learned to be short and light. They start even when the maximum is reached. 0 turns this off.",
+      "shortMaxDuration": "Short command: longest duration",
+      "shortMaxMemory": "Short command: most memory",
+      "shortReserve": "Short command: memory kept free",
+      "shortMinSamples": "Short command: past runs required"
     }
   }
 }

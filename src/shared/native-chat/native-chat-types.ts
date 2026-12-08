@@ -1,4 +1,4 @@
-import type { AgentSessionAgentSwitchMark } from '../agent-session/conversation-context/agent-session-agent-switch'
+import type { AgentSwitchBlockFields } from '../agent-session/conversation-context/agent-session-agent-switch'
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
 import type { LookAroundOffNote, TidyUpOffNote } from '../bots/bot-look-around-off-note'
 import type { TookOverNotice } from './took-over-notice'
@@ -59,7 +59,7 @@ export const NATIVE_CHAT_SOURCE_PRIORITY: Record<NativeChatSource, number> = {
 export const NATIVE_CHAT_ROLES = ['user', 'assistant', 'tool', 'reasoning', 'system'] as const
 export type NativeChatRole = (typeof NATIVE_CHAT_ROLES)[number]
 
-export type NativeChatTextBlock = {
+export type NativeChatTextBlock = AgentSwitchBlockFields & {
   type: 'text'
   text: string
   /** Optional journal display hints; readers narrow only the values they know. */
@@ -76,12 +76,12 @@ export type NativeChatTextBlock = {
   failure?: AgentSessionFailureFact
   /** Host also published live retry activity for this root retry row; transcript hides it. */
   liveRetryShown?: true
+  /** On a CI result line: when Orca recorded the result, shown as the line's time. */
+  ciResultAt?: number
   /** On the line about a reply Orca's own stop cut off: why, and the turn it cut. */
   orcaStop?: AgentSessionOrcaStop & { turnItemId?: string }
   /** On the "Forked from" divider: the source chat it links to. */
   forkedFrom?: AgentSessionForkedFromMark
-  /** On the row a switch writes: the agent and account the chat continues on. */
-  agentSwitch?: AgentSessionAgentSwitchMark
   /** On a harness-switched divider: which harnesses the chat switched between. */
   harnessSwitch?: AgentSessionHarnessSwitchRow
   compaction?: { tokensBefore?: number; tokensAfter?: number; idle?: true }

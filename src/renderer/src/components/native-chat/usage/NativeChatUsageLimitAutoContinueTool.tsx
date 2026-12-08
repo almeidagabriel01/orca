@@ -2,6 +2,7 @@ import { Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
+import { continuesAfterUsageLimit } from '../../../../../shared/native-chat/settings/native-chat-usage-limit-auto-continue'
 import {
   openUsageLimitContinueSetting,
   turnOnUsageLimitAutoContinue,
@@ -19,9 +20,7 @@ export function AutoContinueLabeledTool({
   disabled?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const settingOn = useAppStore(
-    (state) => state.settings?.nativeChatAutoContinueAfterUsageLimit === true
-  )
+  const settingOn = useAppStore((state) => continuesAfterUsageLimit(state.settings))
   const scheduled = auto.kind === 'scheduled'
   // Off with the setting off: the clock turns it on here, and the host schedules this chat. The
   // host also says off for a chat it can't continue while the setting is on; that opens Settings.

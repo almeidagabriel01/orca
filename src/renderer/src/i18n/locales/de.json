@@ -1316,10 +1316,7 @@
       "permissionWithoutAuto": "Agenten ohne „Für mich genehmigen“",
       "permissionMixed": "Gemischt",
       "permissionSurfaceDifference": "Terminals verwenden die eigenen Einstellungen des Agenten; neue Chats verwenden {{mode}}.",
-      "permissionModeSurfaceDifference": "Terminals verwenden {{terminal}}; neue Chats verwenden {{mode}}.",
       "permissionSameAsAll": "Wie alle Agenten",
-      "choiceChipRemove": "{{flag}} entfernen",
-      "choiceChipTooltip": "Hinzugefügt durch {{choice}}. Entferne es, um den Standard zu verwenden.",
       "permissionChipRemove": "{{flag}} entfernen und eigene Einstellungen von {{agent}} verwenden",
       "permissionChipTooltip": "Durch „Berechtigungen“ hinzugefügt. Entfernen, um die eigenen Einstellungen von {{agent}} zu verwenden.",
       "permissionOverridesKept_one": "{{count}} Agent verwendet weiterhin seine eigene Berechtigungseinstellung:",
@@ -1359,14 +1356,15 @@
       "modelListFallback": "Integrierte Liste. Orca konnte von diesem Host keine Modellliste abrufen.",
       "chatUnavailableOnWindows": "{{value0}} Chat ist unter Windows noch nicht verfügbar, daher öffnet sich {{value0}} auf diesem Host in einem Terminal. Chats auf einem macOS- oder Linux-Host funktionieren weiterhin.",
       "undetectedCommandHint": "Wenn die {{agent}}-CLI außerhalb von PATH installiert ist, gib den vollständigen Pfad zu ihrer ausführbaren Datei auf diesem Host ein.",
+      "chatCommandTerminalOnly": "Die Befehl-Einstellung gilt nur, wenn {{agent}} in der CLI geöffnet wird. Chats starten {{agent}} mit {{command}}.",
       "agentActions": "Aktionen für {{agent}}",
+      "newAgentsTitle": "Neue Agenten",
+      "permissionModeSurfaceDifference": "Terminals verwenden {{terminal}}; neue Chats verwenden {{mode}}.",
+      "choiceChipRemove": "{{flag}} entfernen",
+      "choiceChipTooltip": "Hinzugefügt durch {{choice}}. Entferne es, um den Standard zu verwenden.",
       "showAgentDetails": "Details zu {{agent}} anzeigen",
       "hideAgentDetails": "Details zu {{agent}} ausblenden",
-      "newAgentsTitle": "Neue Agenten",
       "defaultSurfaceServerDescription": "Der Standard für Agenten, die {{host}} selbst startet, etwa über seine CLI oder Orchestrierungs-Worker. Agenten, die du von diesem Computer aus öffnest, folgen der Auswahl für „Dieser Computer“.",
-      "defaultSurfaceServerTitle": "Agents wie auf {{host}} öffnen",
-      "projectSurfaceFallbackNoChats": "Dieser Host kann keine Chats ausführen",
-      "projectSurfaceFallbackToast": "{{agent}} wurde in einem Terminal geöffnet: {{reason}}.",
       "emptyWorkspace": {
         "title": "Workspace ohne Tabs öffnen",
         "keyword": "workspace",
@@ -1378,7 +1376,10 @@
         "openAsTerminal": "Terminal",
         "descriptionDefaultAgent": "Ein beliebiger Eintrag aus dem +-Menü, der Standard-Agent des Projekts (sonst der globale) oder nichts.",
         "defaultAgent": "Standard-Agent"
-      }
+      },
+      "projectSurfaceFallbackToast": "{{agent}} wurde in einem Terminal geöffnet: {{reason}}.",
+      "projectSurfaceFallbackNoChats": "Dieser Host kann keine Chats ausführen",
+      "defaultSurfaceServerTitle": "Agents wie auf {{host}} öffnen"
     },
     "followSymlinkedDirectoriesKeywords": {
       "symlink": "Symbolischer Link",
@@ -2415,19 +2416,6 @@
         "unvetted": "Ungeprüfte Versionen funktionieren möglicherweise nicht; Downgrades sind erlaubt."
       }
     },
-    "projectRunHost": {
-      "useGlobal": "Globalen Standard verwenden ({{value0}})",
-      "label": "Ausführen auf",
-      "description": "Host, auf dem neue Workspaces dieses Projekts erstellt und ausgeführt werden. Beim Erstellen kannst du weiterhin einen anderen Host wählen."
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} führt keine schwere Arbeit mehr aus, daher wird {{value1}} verwendet."
-    },
-    "heavyRunHostDefault": {
-      "label": "Schwere Arbeit ausführen auf",
-      "description": "Host, auf den neue Workspaces und schwere Befehle gehen, wenn ein Projekt keinen eigenen Host unter „Ausführen auf“ hat. „Automatisch“ wählt weiterhin pro Projekt.",
-      "automatic": "Automatisch"
-    },
     "projectAgentDefaults": {
       "title": "Agent-Standards",
       "description": "Standard-Agent, ob er als Chat oder Terminal geöffnet wird, Modell und Konto für neue Arbeit in diesem Projekt. Nicht gesetzte Optionen übernehmen die Standards dieses Hosts.",
@@ -2446,6 +2434,19 @@
       "reset": "Auf Host-Standards zurücksetzen",
       "saveFailed": "Projekt-Standards konnten nicht gespeichert werden. Prüfe die Verbindung und aktualisiere bei Bedarf die Laufzeit des Projekts.",
       "keywords": "Agent Modell Reasoning Aufwand Konto Standard öffnen als Chat Terminal Oberfläche"
+    },
+    "heavyRunHostDefault": {
+      "label": "Schwere Arbeit ausführen auf",
+      "description": "Host, auf den neue Workspaces und schwere Befehle gehen, wenn ein Projekt keinen eigenen Host unter „Ausführen auf“ hat. „Automatisch“ wählt weiterhin pro Projekt.",
+      "automatic": "Automatisch"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} führt keine schwere Arbeit mehr aus, daher wird {{value1}} verwendet."
+    },
+    "projectRunHost": {
+      "useGlobal": "Globalen Standard verwenden ({{value0}})",
+      "label": "Ausführen auf",
+      "description": "Host, auf dem neue Workspaces dieses Projekts erstellt und ausgeführt werden. Beim Erstellen kannst du weiterhin einen anderen Host wählen."
     },
     "integrations": {
       "gitea": {
@@ -9192,18 +9193,27 @@
           "0335bd31d5": "Den vollständigen Cookie-Header von opencode.ai einschließlich __Host-console_session einfügen, um Ratenlimits abzurufen.",
           "ea631977b5": "Anbietereinstellungen für OpenCode Go konfigurieren.",
           "4ac10b4d08": "OpenCode Go",
-          "db209ee572": "Entfernen",
           "8a0f870153": "Erneut authentifizieren",
+          "db209ee572": "Entfernen",
+          "c2aee76420": "Extrahiert OAuth-Anmeldedaten aus der lokalen Gemini CLI-Installation, um sich für {{value0}} bei Google zu authentifizieren. Die Anmeldedaten wurden für die Gemini CLI-App ausgestellt, nicht für Orca. Funktioniert möglicherweise nach einem CLI-Update durch Google nicht mehr. Nutzung auf eigene Gefahr.",
+          "96f3649526": "Gemini CLI-Anmeldedaten verwenden (experimentell)",
+          "d676c41fc6": "Extrahiert OAuth-Anmeldedaten aus der lokalen Gemini CLI-Installation, um sich bei Google zu authentifizieren. Die Anmeldedaten wurden für die Gemini CLI-App ausgestellt, nicht für Orca. Funktioniert möglicherweise nach einem CLI-Update durch Google nicht mehr. Nutzung auf eigene Gefahr.",
+          "0c7f915b01": "Gemini CLI-Anmeldedaten verwenden",
+          "973741a871": "Vorhandene Gemini CLI-Sitzungen weiterhin verfügbar halten. Gemini-Anmeldedaten ermöglichen keine Anmeldung bei Antigravity.",
+          "0c64dc2a64": "Gemini CLI (veraltet)",
           "3d245ef7d9": "Codex meldet, dass diese Anmeldung nicht mehr aktuell ist",
           "589eba1eee": "Erneute Authentifizierung nötig",
           "e74831fb6b": "Aktiv",
+          "b4c9450319": "Keine verwalteten Codex-Konten für {{value0}}. Orca verwendet die systemweite Standardanmeldung für Codex dieser Umgebung, bis hier ein Konto hinzugefügt wird.",
           "93c47b333a": "Anmeldung erforderlich",
+          "f2a265f8c7": "Systemstandard",
           "c0a52abfc5": "Konten für {{value0}} werden angezeigt. Neue Konten werden dort hinzugefügt.",
           "94d351af4a": "Konten",
           "d0d53b7eb0": "Verwalten, welches Codex-Konto Orca zum Abrufen aktueller Ratenlimits verwendet.",
           "340d6f7a85": "Jedes Konto behält seinen eigenen lokalen Anmeldekontext in Orca. Die Authentifizierungsdaten des Kontos bleiben auf diesem Gerät.",
           "cedfab35ab": "Optional. Orca kann die reguläre Codex-Anmeldung verwenden; Konten nur hinzufügen, wenn ein schneller Wechsel in Orca gewünscht ist.",
           "ef91cfa06b": "Codex",
+          "3fe7862418": "Keine verwalteten Claude-Konten für {{value0}}. Orca verwendet die systemweite Standardanmeldung für Claude dieser Umgebung, bis hier ein Konto hinzugefügt wird.",
           "fcc4093fc1": "Verwendet die Codex-Anmeldung von {{value0}}.",
           "72b36ea174": "Optional. Orca kann die reguläre Claude-Anmeldung verwenden; Konten nur hinzufügen, wenn ein schneller Wechsel ohne Verschieben von Chatsitzungen gewünscht ist.",
           "26ef4b55be": "Claude",
@@ -9259,6 +9269,8 @@
           "accountScopePrefix": "Kontogeltungsbereich",
           "accountScopeRemoteServerUnnamed": "Remote-Server",
           "remoteScopeAuthContext": "Jedes Konto behält seinen eigenen Anmeldekontext auf {{value0}}.",
+          "remoteEmptyClaudeAccounts": "Keine verwalteten Claude-Konten auf {{value0}}. Der Server verwendet seine systemweite Standardanmeldung für Claude; Konten auf diesem Server hinzufügen.",
+          "remoteEmptyCodexAccounts": "Keine verwalteten Codex-Konten auf {{value0}}. Der Server verwendet seine systemweite Standardanmeldung für Codex; Konten auf diesem Server hinzufügen.",
           "codexSystemDefaultCustomProvider": "Benutzerdefinierter Anbieter — keine Nutzung erfasst.",
           "codexSystemDefaultNeedsSignIn": "Keine Codex-Anmeldung für {{value0}} gefunden.",
           "codexConfigSyncMissingSource": "Codex verwendet weiterhin die zuletzt synchronisierten Einstellungen, da {{value0}} fehlt. Diese Datei wiederherstellen, um die Synchronisierung fortzusetzen.",
@@ -9309,16 +9321,10 @@
           "4d41177f74": "MiniMax-Sitzungs-Cookie",
           "7e9977b560": "Konto hinzufügen",
           "109431f707": "Arbeitsbereichs-ID für OpenCode Go",
-          "remoteEmptyClaudeOwnLogin": "Keine verwalteten Claude-Konten auf {{value0}}. Es verwendet seinen eigenen Claude-Login; füge Konten auf diesem Server hinzu.",
-          "remoteEmptyCodexOwnLogin": "Keine verwalteten Codex-Konten auf {{value0}}. Es verwendet seinen eigenen Codex-Login; füge Konten auf diesem Server hinzu.",
-          "emptyClaudeOwnLogin": "Keine verwalteten Claude-Konten für {{value0}}. Orca verwendet den eigenen Claude-Login dieser Umgebung, bis du hier eines hinzufügst.",
           "emptyCodexOwnLogin": "Keine verwalteten Codex-Konten für {{value0}}. Orca verwendet den eigenen Codex-Login dieser Umgebung, bis du hier eines hinzufügst.",
-          "c2aee76420": "Extrahiert OAuth-Anmeldedaten aus der lokalen Gemini CLI-Installation, um sich für {{value0}} bei Google zu authentifizieren. Die Anmeldedaten wurden für die Gemini CLI-App ausgestellt, nicht für Orca. Funktioniert möglicherweise nach einem CLI-Update durch Google nicht mehr. Nutzung auf eigene Gefahr.",
-          "96f3649526": "Gemini CLI-Anmeldedaten verwenden (experimentell)",
-          "d676c41fc6": "Extrahiert OAuth-Anmeldedaten aus der lokalen Gemini CLI-Installation, um sich bei Google zu authentifizieren. Die Anmeldedaten wurden für die Gemini CLI-App ausgestellt, nicht für Orca. Funktioniert möglicherweise nach einem CLI-Update durch Google nicht mehr. Nutzung auf eigene Gefahr.",
-          "0c7f915b01": "Gemini CLI-Anmeldedaten verwenden",
-          "973741a871": "Vorhandene Gemini CLI-Sitzungen weiterhin verfügbar halten. Gemini-Anmeldedaten ermöglichen keine Anmeldung bei Antigravity.",
-          "0c64dc2a64": "Gemini CLI (veraltet)"
+          "emptyClaudeOwnLogin": "Keine verwalteten Claude-Konten für {{value0}}. Orca verwendet den eigenen Claude-Login dieser Umgebung, bis du hier eines hinzufügst.",
+          "remoteEmptyCodexOwnLogin": "Keine verwalteten Codex-Konten auf {{value0}}. Es verwendet seinen eigenen Codex-Login; füge Konten auf diesem Server hinzu.",
+          "remoteEmptyClaudeOwnLogin": "Keine verwalteten Claude-Konten auf {{value0}}. Es verwendet seinen eigenen Claude-Login; füge Konten auf diesem Server hinzu."
         },
         "AdvancedPane": {
           "40b29e0bf3": "Neu starten",
@@ -21983,6 +21989,7 @@
         "working": "Arbeitet…",
         "stopping": "Wird gestoppt…",
         "waitingFor": "Warten auf {{agent}}…",
+        "sendingTo": "Wird an {{agent}} gesendet…",
         "queueAfterStop": "Nachricht zur Bearbeitung nach dem Stopp in die Warteschlange stellen",
         "sendAfterStop": "Nachricht zur Bearbeitung nach dem Stopp senden",
         "thinking": "Denkt nach",
@@ -23382,6 +23389,13 @@
         },
         "stillFailing": "Nach dem erneuten Verbinden weiterhin fehlerhaft."
       },
+      "account": {
+        "followHost": "Ausgewähltes Konto",
+        "title": "Konto",
+        "locked": "Dieser Chat behält das Konto, mit dem er gestartet wurde.",
+        "hint": "Das Konto, mit dem dieser Chat läuft. Andere Chats verwenden den Standard.",
+        "changeFailed": "Das Konto konnte nicht geändert werden."
+      },
       "agentSwitch": {
         "title": "Fortsetzen mit",
         "hostAccount": "Host-Konto",
@@ -23404,13 +23418,6 @@
         "busyHint": "Der Agent antwortet gerade. Die Wahl eines Kontos beendet zuerst den Durchlauf.",
         "refusedTurnRunning": "Der Agent antwortet noch, daher wurde der Chat nicht gewechselt. Durchlauf stoppen und mit {{target}} fortfahren?",
         "agyEveryChat": "Wechselt alle Antigravity-Chats"
-      },
-      "account": {
-        "followHost": "Ausgewähltes Konto",
-        "title": "Konto",
-        "locked": "Dieser Chat behält das Konto, mit dem er gestartet wurde.",
-        "hint": "Das Konto, mit dem dieser Chat läuft. Andere Chats verwenden den Standard.",
-        "changeFailed": "Das Konto konnte nicht geändert werden."
       },
       "reply": {
         "action": "Antworten",
@@ -24985,24 +24992,6 @@
         "removeSentNotes": "Entfernen"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Nebenchat",
-        "close": "{{name}} schließen",
-        "new": "Neuer Nebenchat",
-        "newShort": "Neu",
-        "starting": "Wird gestartet…",
-        "prompt": "Stelle eine Nebenfrage in einer Kopie von „{{name}}“. Der Chat läuft weiter.",
-        "slashHint": "Du kannst im Chat auch /side eingeben.",
-        "noSource": "Öffne einen Chat in diesem Workspace, um ihm eine Nebenfrage zu stellen.",
-        "cannotFork": "Dieser Chat kann keine Nebenchats starten.",
-        "startFailed": "Der Nebenchat ist nicht gestartet. Versuche es erneut."
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "{{value0}} konnte nicht von GitHub abgerufen werden. Prüfe die Verbindung und versuche es erneut.",
-      "createWorkspaceFailed": "Der Workspace {{value0}} konnte auf diesem Host nicht erstellt werden. Versuche es erneut."
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -25057,6 +25046,24 @@
           "showAntigravityClaudeGpt": "Claude/GPT in der Statusleiste anzeigen",
           "showAntigravityClaudeGptDesc": "Antigravity-Claude/GPT-Poolfenster zusammen mit Session und Woche in der Statusleiste anzeigen"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "{{value0}} konnte nicht von GitHub abgerufen werden. Prüfe die Verbindung und versuche es erneut.",
+      "createWorkspaceFailed": "Der Workspace {{value0}} konnte auf diesem Host nicht erstellt werden. Versuche es erneut."
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Nebenchat",
+        "close": "{{name}} schließen",
+        "new": "Neuer Nebenchat",
+        "newShort": "Neu",
+        "starting": "Wird gestartet…",
+        "prompt": "Stelle eine Nebenfrage in einer Kopie von „{{name}}“. Der Chat läuft weiter.",
+        "slashHint": "Du kannst im Chat auch /side eingeben.",
+        "noSource": "Öffne einen Chat in diesem Workspace, um ihm eine Nebenfrage zu stellen.",
+        "cannotFork": "Dieser Chat kann keine Nebenchats starten.",
+        "startFailed": "Der Nebenchat ist nicht gestartet. Versuche es erneut."
       }
     }
   },
@@ -25545,6 +25552,7 @@
         "kimiConfigInvalid": "Die Konfiguration von Kimi ist ungültig. Vor einem erneuten Versuch die Modell- und Anbieterkonfiguration auf dem Ausführungshost prüfen.",
         "kimiContinueSessionConflict": "Kimi hat widersprüchliche Optionen erhalten: --continue, --session. Vor einem erneuten Versuch das Textgenerierungsrezept oder die CLI-Argumente korrigieren.",
         "commandTemplateEmptyDictationCleanup": "Die Befehlsvorlage für die Diktatnachbearbeitung ist leer.",
+        "claudeCliCannotRunToolFree": "Claude Code braucht ein Update.",
         "dictationCleanupAgentUnsupported": "Unter Einstellungen -> Spracheingabe -> Nachbearbeitung einen unterstützten Agenten für die KI-Nachbearbeitung auswählen. Unterstützte Agenten: {{agents}} oder Benutzerdefinierter Befehl.",
         "agentCannotGenerateDictationCleanup": "Agent „{{agent}}“ unterstützt keine Diktatnachbearbeitung. Unterstützte Agenten: {{agents}} oder Benutzerdefinierter Befehl."
       },
@@ -26369,14 +26377,12 @@
       "action": "Umbenennen",
       "label": "Anzeigename",
       "unsupportedHost": "Aktualisiere Orca auf {{host}}, um diese Einstellung dort zu ändern.",
-      "title": "Konto umbenennen",
-      "description": "Nur der in Orca angezeigte Name ändert sich. Leer lassen, um {{email}} anzuzeigen.",
-      "reset": "Auf Standard zurücksetzen",
+      "save": "Speichern",
       "cancel": "Abbrechen",
-      "save": "Speichern"
+      "reset": "Auf Standard zurücksetzen",
+      "description": "Nur der in Orca angezeigte Name ändert sich. Leer lassen, um {{email}} anzuzeigen.",
+      "title": "Konto umbenennen"
     },
-    "defaultBadge": "Standard",
-    "ownLogin": "Login dieses Computers",
     "cliNotInstalled": {
       "title": "{{name}} ist auf {{host}} nicht installiert.",
       "hint": "Installiere dort die {{name}}-CLI, um dich anzumelden und Konten hinzuzufügen.",
@@ -26384,6 +26390,8 @@
       "howTo": "Installationsanleitung",
       "thisHost": "diesem Host"
     },
+    "ownLogin": "Login dieses Computers",
+    "defaultBadge": "Standard",
     "lastSignedInTooltip": "Zuletzt angemeldet: {{value0}}",
     "search": {
       "placeholder": "Konten suchen…",
@@ -27179,6 +27187,18 @@
         "attemptsExhausted": "Der Vorgang wurde nach mehreren Versuchen nicht abgeschlossen"
       },
       "finishPending": "Ein früherer Verschiebevorgang auf den {{distro}}-Host wurde dort abgeschlossen. Orca schließt ihn hier beim Neustart oder sofort über „Erneut prüfen“ ab."
+    },
+    "bridgePrompt": {
+      "label": "Projekte auf den Host {{distro}} verschieben",
+      "titleOne": "1 Projekt auf den Host {{distro}} verschieben",
+      "titleMany": "{{n}} Projekte auf den Host {{distro}} verschieben",
+      "why": "Git und Terminals werden schneller und zuverlässiger.",
+      "waits": "Läuft in diesen Projekten noch etwas, wartet das Verschieben darauf. Orca beendet es nicht für dich.",
+      "move": "Verschieben…",
+      "notNow": "Nicht jetzt",
+      "dontAskAgain": "Nicht mehr fragen",
+      "choiceFailed": "Deine Auswahl konnte nicht gespeichert werden. Versuch es erneut.",
+      "choiceBusy": "Diese Auswahl konnte nicht gespeichert werden, solange {{distro}} beschäftigt ist. Versuch es gleich noch einmal."
     }
   },
   "onboarding": {
@@ -28673,6 +28693,9 @@
         "cancelRunning": "Generieren abbrechen",
         "edit": "Beschreibung bearbeiten",
         "signedOut": "{{agent}} ist nicht angemeldet. Melde dich dort an und versuche es dann erneut.",
+        "signIn": "Anmelden",
+        "signInAgent": "Bei {{agent}} anmelden",
+        "signInToGenerate": "Zum Generieren anmelden…",
         "usageLimit": "{{agent}} hat sein Nutzungslimit erreicht. Versuche es später erneut.",
         "noImage": "{{agent}} hat kein Bild erzeugt. Formuliere deine Beschreibung um.",
         "timedOut": "{{agent}} hat zu lange gebraucht. Versuche es erneut.",
@@ -29820,6 +29843,7 @@
           "reply": "Bin dran."
         },
         "connectAnother": "Weiteren Slack-Workspace verbinden",
+        "continue": "Einrichtung fortsetzen",
         "connect": "Slack verbinden",
         "openInSlack": "In Slack anschreiben",
         "cancel": "Abbrechen"
@@ -31450,12 +31474,6 @@
   "agentPicker": {
     "refreshModels": "Modelle aktualisieren",
     "catalogUnsupportedLaunch": "Modelle für {{agent}} sind auf diesem Host nicht verfügbar. Deine aktuelle Auswahl gilt weiterhin.",
-    "catalogLoadFailed": "Die Modelle für {{agent}} konnten nicht geladen werden.",
-    "catalogLoading": "Modelle werden geladen…",
-    "catalogSignInToLoad": "Melde dich bei {{agent}} an, um die Modelle zu laden.",
-    "catalogInstallToLoad": "Installiere {{agent}} auf diesem Host, um die Modelle zu laden.",
-    "catalogNotLoaded": "Die Modelle für {{agent}} wurden nicht geladen.",
-    "retryModels": "Erneut versuchen",
     "catalogEmpty": "Für {{agent}} sind keine Modelle verfügbar.",
     "setByArguments": "Durch Argumente festgelegt",
     "searchModels": "Modelle suchen",
@@ -31465,7 +31483,6 @@
     "searchAllModelsAndAgents": "Alle Modelle und Agenten durchsuchen",
     "moreModelsWithCount": "Weitere Modelle ({{total}})",
     "search": "Suchen, z. B. Opus 5.5…",
-    "searchAgents": "Agenten suchen…",
     "configure": "{{agent}} konfigurieren",
     "arguments": "Argumente",
     "argumentsHint": "Gilt nur für CLI-Starts.",
@@ -31474,20 +31491,27 @@
     "select": "Agent auswählen",
     "promptPlaceholder": "Prompt hinzufügen (optional): / für Skills, @ für Dateien",
     "promptPlaceholderFilesOnly": "Prompt hinzufügen (optional): @ für Dateien",
+    "workspaceStartupFailed": "{{agent}} konnte nicht gestartet werden. Überprüfe die Argumente in dieser Einrichtung und versuche es erneut.",
+    "sameAsTextDefault": "Wie Standard · {{value0}}",
+    "effortDefault": "Standard",
+    "chatChoicesNote": "Modell- oder Effort-Auswahlen für {{agent}} ohne CLI-Flag gelten für Chats.",
+    "composedChoicesNote": "Effort- und Geschwindigkeitsauswahlen für {{agent}} sind im Modellargument enthalten.",
+    "catalogLoadFailed": "Die Modelle für {{agent}} konnten nicht geladen werden.",
+    "catalogLoading": "Modelle werden geladen…",
+    "catalogSignInToLoad": "Melde dich bei {{agent}} an, um die Modelle zu laden.",
+    "catalogInstallToLoad": "Installiere {{agent}} auf diesem Host, um die Modelle zu laden.",
+    "catalogNotLoaded": "Die Modelle für {{agent}} wurden nicht geladen.",
+    "retryModels": "Erneut versuchen",
+    "searchAgents": "Agenten suchen…",
     "agentNotInstalled": "{{agent}} ist auf diesem Computer nicht installiert.",
     "agentNotInstalledOnHost": "{{agent}} ist auf diesem Host nicht installiert.",
     "installAgent": "{{agent}} installieren",
     "chatTag": "(Chat)",
     "agents": "Agenten",
-    "noChat": "Kein Chat für {{agent}}",
     "noTerminal": "Kein Terminal für {{agent}}",
+    "noChat": "Kein Chat für {{agent}}",
     "openAsChat": "Als Chat öffnen",
-    "openAsTerminal": "Als Terminal öffnen",
-    "workspaceStartupFailed": "{{agent}} konnte nicht gestartet werden. Überprüfe die Argumente in dieser Einrichtung und versuche es erneut.",
-    "sameAsTextDefault": "Wie Standard · {{value0}}",
-    "effortDefault": "Standard",
-    "chatChoicesNote": "Modell- oder Effort-Auswahlen für {{agent}} ohne CLI-Flag gelten für Chats.",
-    "composedChoicesNote": "Effort- und Geschwindigkeitsauswahlen für {{agent}} sind im Modellargument enthalten."
+    "openAsTerminal": "Als Terminal öffnen"
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} steuert einen Browser-Tab",

@@ -550,7 +550,6 @@
       "permissionOwnShort": "独自の設定",
       "permissionWithoutAuto": "「代わりに承認」がない Agent",
       "permissionSurfaceDifference": "ターミナルは Agent 独自の設定を使用し、新しいチャットは {{mode}} を使用します。",
-      "permissionModeSurfaceDifference": "ターミナルは {{terminal}}、新規チャットは {{mode}} を使用します。",
       "permissionSameAsAll": "すべての Agent と同じ",
       "choiceChipRemove": "{{flag}} を削除",
       "choiceChipTooltip": "{{choice}} によって追加されました。デフォルトを使用するには削除してください。",
@@ -593,14 +592,13 @@
       "modelListFallback": "組み込みのリストです。Orca はこのホストからモデル一覧を取得できませんでした。",
       "chatUnavailableOnWindows": "{{value0}} Chat はまだ Windows では利用できないため、このホストでは {{value0}} がターミナルで開きます。macOS または Linux ホストでのチャットは引き続き利用できます。",
       "undetectedCommandHint": "{{agent}} CLI が PATH 以外にインストールされている場合、このホスト上の実行ファイルのフルパスを入力してください。",
+      "chatCommandTerminalOnly": "「コマンド」設定は、{{agent}} を CLI で開く場合にのみ適用されます。チャットは {{command}} で {{agent}} を起動します。",
       "agentActions": "{{agent}} の操作",
+      "newAgentsTitle": "新しい Agent",
+      "permissionModeSurfaceDifference": "ターミナルは {{terminal}}、新規チャットは {{mode}} を使用します。",
       "showAgentDetails": "{{agent}} の詳細を表示",
       "hideAgentDetails": "{{agent}} の詳細を非表示",
-      "newAgentsTitle": "新しい Agent",
       "defaultSurfaceServerDescription": "{{host}} が自ら起動する Agent（CLI やオーケストレーションのワーカーからの起動など）のデフォルトです。このコンピュータから開く Agent は「このコンピュータ」の選択に従います。",
-      "defaultSurfaceServerTitle": "{{host}} と同じ方法で Agent を開く",
-      "projectSurfaceFallbackNoChats": "このホストではチャットを実行できません",
-      "projectSurfaceFallbackToast": "{{agent}} をターミナルで開きました: {{reason}}。",
       "emptyWorkspace": {
         "title": "タブのないワークスペースを開くとき",
         "keyword": "ワークスペース",
@@ -612,7 +610,10 @@
         "openAsTerminal": "ターミナル",
         "descriptionDefaultAgent": "+ メニューの任意の項目、プロジェクトの既定 Agent (なければ全体の既定)、または何もしない。",
         "defaultAgent": "既定の Agent"
-      }
+      },
+      "projectSurfaceFallbackToast": "{{agent}} をターミナルで開きました: {{reason}}。",
+      "projectSurfaceFallbackNoChats": "このホストではチャットを実行できません",
+      "defaultSurfaceServerTitle": "{{host}} と同じ方法で Agent を開く"
     },
     "followSymlinkedDirectoriesKeywords": {
       "symlink": "シンボリックリンク",
@@ -1631,19 +1632,6 @@
         "unvetted": "未検証のバージョンは正常に動作しない場合があります。ダウングレードも可能です。"
       }
     },
-    "projectRunHost": {
-      "useGlobal": "全体の既定値を使用 ({{value0}})",
-      "label": "実行先",
-      "description": "このプロジェクトの新規ワークスペースを作成・実行するホストです。作成時に別のホストを選ぶこともできます。"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} は重い処理を実行しなくなったため、{{value1}} を使用します。"
-    },
-    "heavyRunHostDefault": {
-      "label": "重い処理の実行先",
-      "description": "プロジェクトに独自の実行先ホストがない場合に、新規ワークスペースと重いコマンドを送るホストです。「自動」はプロジェクトごとに選び続けます。",
-      "automatic": "自動"
-    },
     "projectAgentDefaults": {
       "title": "Agent の既定値",
       "description": "このプロジェクトでの新規作業に使う既定の Agent、チャットとターミナルのどちらで開くか、モデル、アカウントです。未設定の項目はこのホストの既定値を引き継ぎます。",
@@ -1662,6 +1650,19 @@
       "reset": "ホストの既定値に戻す",
       "saveFailed": "プロジェクトの既定値を保存できませんでした。接続を確認し、必要に応じてプロジェクトのランタイムを更新してください。",
       "keywords": "Agent モデル 推論 エフォートアカウント 既定 開き方 チャットターミナル 表示"
+    },
+    "heavyRunHostDefault": {
+      "label": "重い処理の実行先",
+      "description": "プロジェクトに独自の実行先ホストがない場合に、新規ワークスペースと重いコマンドを送るホストです。「自動」はプロジェクトごとに選び続けます。",
+      "automatic": "自動"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} は重い処理を実行しなくなったため、{{value1}} を使用します。"
+    },
+    "projectRunHost": {
+      "useGlobal": "全体の既定値を使用 ({{value0}})",
+      "label": "実行先",
+      "description": "このプロジェクトの新規ワークスペースを作成・実行するホストです。作成時に別のホストを選ぶこともできます。"
     },
     "integrations": {
       "gitea": {
@@ -8266,18 +8267,27 @@
           "67e3c33670": "OpenCode Go セッション Cookie",
           "ea631977b5": "OpenCode Go プロバイダー設定を構成します。",
           "4ac10b4d08": "OpenCode Go",
-          "db209ee572": "削除",
           "8a0f870153": "再認証",
+          "db209ee572": "削除",
+          "c2aee76420": "ローカルの Gemini CLI インストールから OAuth 認証情報を抽出し、{{value0}} の Google 認証に使用します。これは、Orca ではなく、Gemini CLI アプリに発行された認証情報を使用します。Google が CLI を更新すると壊れる可能性があります。ご自身の責任でご使用ください。",
+          "96f3649526": "Gemini CLI 認証情報を使用する (実験的機能)",
+          "d676c41fc6": "ローカルの Gemini CLI インストールから OAuth 認証情報を抽出して、Google で認証します。これは、Orca ではなく、Gemini CLI アプリに発行された認証情報を使用します。 Google が CLI を更新すると壊れる可能性があります。ご自身の責任でご使用ください。",
+          "0c7f915b01": "Gemini CLI 認証情報を使用する",
+          "973741a871": "既存の Gemini CLI セッションを利用可能な状態に保ちます。Gemini の認証情報では Antigravity にサインインできません。",
+          "0c64dc2a64": "Gemini CLI (レガシー)",
           "3d245ef7d9": "Codex はこのサインインが古いと報告しました",
           "589eba1eee": "再認証が必要です",
           "e74831fb6b": "アクティブ",
+          "b4c9450319": "{{value0}} の管理対象 Codex アカウントはありません。ここで追加するまで、Orca はその環境のシステムデフォルトの Codex ログインを使用します。",
           "93c47b333a": "サインインが必要です",
+          "f2a265f8c7": "システムのデフォルト",
           "c0a52abfc5": "{{value0}} のアカウントを表示中です。新規アカウントはそこに追加されます。",
           "94d351af4a": "アカウント",
           "d0d53b7eb0": "Orca がライブレート制限の取得に使用する Codex アカウントを管理します。",
           "340d6f7a85": "各アカウントは、Orca で独自のローカルサインインコンテキストを保持します。アカウント認証はこのデバイスに残ります。",
           "cedfab35ab": "任意。Orca は通常の Codex ログインを使用できます。Orca 上ですばやく切り替えたい場合にのみ、アカウントを追加してください。",
           "ef91cfa06b": "Codex",
+          "3fe7862418": "{{value0}} の管理対象 Claude アカウントはありません。ここで追加するまで、Orca はその環境のシステムデフォルトの Claude ログインを使用します。",
           "fcc4093fc1": "{{value0}} の Codex ログインを使用します。",
           "72b36ea174": "任意。Orca は通常の Claude ログインを使用できます。チャットセッションを移さずにすばやく切り替えたい場合にのみ、アカウントを追加してください。",
           "26ef4b55be": "Claude",
@@ -8333,6 +8343,8 @@
           "accountScopePrefix": "アカウントスコープ",
           "accountScopeRemoteServerUnnamed": "リモートサーバー",
           "remoteScopeAuthContext": "各アカウントは {{value0}} 上に独自のサインインコンテキストを保持します。",
+          "remoteEmptyClaudeAccounts": "{{value0}} に管理対象の Claude アカウントはありません。システム既定の Claude ログインを使用します。アカウントの追加はそのサーバー上で行ってください。",
+          "remoteEmptyCodexAccounts": "{{value0}} に管理対象の Codex アカウントはありません。システム既定の Codex ログインを使用します。アカウントの追加はそのサーバー上で行ってください。",
           "codexSystemDefaultCustomProvider": "カスタムプロバイダー — 使用量は追跡されません。",
           "codexSystemDefaultNeedsSignIn": "{{value0}} の Codex サインインが見つかりません。",
           "codexConfigSyncMissingSource": "{{value0}} が見つからないため、Codex は最後に同期した設定を使い続けています。同期を再開するには、そのファイルを復元してください。",
@@ -8387,16 +8399,10 @@
           "4d41177f74": "MiniMax セッション Cookie",
           "7e9977b560": "アカウントの追加",
           "109431f707": "OpenCode Go ワークスペース ID",
-          "remoteEmptyClaudeOwnLogin": "{{value0}} に管理対象の Claude アカウントはありません。自身の Claude ログインを使用しています。アカウントはそのサーバーで追加してください。",
-          "remoteEmptyCodexOwnLogin": "{{value0}} に管理対象の Codex アカウントはありません。自身の Codex ログインを使用しています。アカウントはそのサーバーで追加してください。",
-          "emptyClaudeOwnLogin": "{{value0}} の管理対象 Claude アカウントはありません。ここで追加するまで、Orca はその環境自身の Claude ログインを使用します。",
           "emptyCodexOwnLogin": "{{value0}} の管理対象 Codex アカウントはありません。ここで追加するまで、Orca はその環境自身の Codex ログインを使用します。",
-          "c2aee76420": "ローカルの Gemini CLI インストールから OAuth 認証情報を抽出し、{{value0}} の Google 認証に使用します。これは、Orca ではなく、Gemini CLI アプリに発行された認証情報を使用します。Google が CLI を更新すると壊れる可能性があります。ご自身の責任でご使用ください。",
-          "96f3649526": "Gemini CLI 認証情報を使用する (実験的機能)",
-          "d676c41fc6": "ローカルの Gemini CLI インストールから OAuth 認証情報を抽出して、Google で認証します。これは、Orca ではなく、Gemini CLI アプリに発行された認証情報を使用します。 Google が CLI を更新すると壊れる可能性があります。ご自身の責任でご使用ください。",
-          "0c7f915b01": "Gemini CLI 認証情報を使用する",
-          "973741a871": "既存の Gemini CLI セッションを利用可能な状態に保ちます。Gemini の認証情報では Antigravity にサインインできません。",
-          "0c64dc2a64": "Gemini CLI (レガシー)"
+          "emptyClaudeOwnLogin": "{{value0}} の管理対象 Claude アカウントはありません。ここで追加するまで、Orca はその環境自身の Claude ログインを使用します。",
+          "remoteEmptyCodexOwnLogin": "{{value0}} に管理対象の Codex アカウントはありません。自身の Codex ログインを使用しています。アカウントはそのサーバーで追加してください。",
+          "remoteEmptyClaudeOwnLogin": "{{value0}} に管理対象の Claude アカウントはありません。自身の Claude ログインを使用しています。アカウントはそのサーバーで追加してください。"
         },
         "AdvancedPane": {
           "40b29e0bf3": "再起動",
@@ -20878,6 +20884,7 @@
         "working": "処理中…",
         "stopping": "停止中…",
         "waitingFor": "{{agent}} の応答を待っています…",
+        "sendingTo": "{{agent}} に送信しています…",
         "queueAfterStop": "停止後に実行するメッセージをキューに追加",
         "sendAfterStop": "停止後に実行するメッセージを送信",
         "thinking": "思考中",
@@ -22321,6 +22328,13 @@
         },
         "stillFailing": "再接続後も失敗しています。"
       },
+      "account": {
+        "followHost": "選択中のアカウント",
+        "title": "アカウント",
+        "locked": "このチャットは開始時のアカウントを使い続けます。",
+        "hint": "このチャットが実行されるアカウントです。他のチャットは既定のアカウントを使用します。",
+        "changeFailed": "アカウントを変更できませんでした。"
+      },
       "agentSwitch": {
         "title": "続行先",
         "hostAccount": "ホストのアカウント",
@@ -22343,13 +22357,6 @@
         "busyHint": "Agentが応答中です。アカウントを選ぶと、先にターンが停止します。",
         "refusedTurnRunning": "Agentがまだ応答中のため、チャットは切り替えられていません。ターンを停止して {{target}} で続行しますか？",
         "agyEveryChat": "Antigravity のすべてのチャットを切り替え"
-      },
-      "account": {
-        "followHost": "選択中のアカウント",
-        "title": "アカウント",
-        "locked": "このチャットは開始時のアカウントを使い続けます。",
-        "hint": "このチャットが実行されるアカウントです。他のチャットは既定のアカウントを使用します。",
-        "changeFailed": "アカウントを変更できませんでした。"
       },
       "reply": {
         "action": "返信",
@@ -23905,24 +23912,6 @@
         "removeSentNotes": "削除"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "サイドチャット",
-        "close": "{{name}} を閉じる",
-        "new": "新規サイドチャット",
-        "newShort": "新規",
-        "starting": "開始中…",
-        "prompt": "「{{name}}」のコピーで別の質問をします。チャットはそのまま続きます。",
-        "slashHint": "チャットで /side と入力することもできます。",
-        "noSource": "別の質問をするには、このワークスペースでチャットを開いてください。",
-        "cannotFork": "このチャットではサイドチャットを開始できません。",
-        "startFailed": "サイドチャットを開始できませんでした。もう一度お試しください。"
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "GitHub から {{value0}} を取得できませんでした。接続を確認して、もう一度お試しください。",
-      "createWorkspaceFailed": "このホストに {{value0}} ワークスペースを作成できませんでした。もう一度お試しください。"
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -23977,6 +23966,24 @@
           "showAntigravityClaudeGpt": "ステータスバーに Claude/GPT を表示",
           "showAntigravityClaudeGptDesc": "ステータスバーにセッションと週間に加えて Antigravity の Claude/GPT プールのウィンドウを含める"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "GitHub から {{value0}} を取得できませんでした。接続を確認して、もう一度お試しください。",
+      "createWorkspaceFailed": "このホストに {{value0}} ワークスペースを作成できませんでした。もう一度お試しください。"
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "サイドチャット",
+        "close": "{{name}} を閉じる",
+        "new": "新規サイドチャット",
+        "newShort": "新規",
+        "starting": "開始中…",
+        "prompt": "「{{name}}」のコピーで別の質問をします。チャットはそのまま続きます。",
+        "slashHint": "チャットで /side と入力することもできます。",
+        "noSource": "別の質問をするには、このワークスペースでチャットを開いてください。",
+        "cannotFork": "このチャットではサイドチャットを開始できません。",
+        "startFailed": "サイドチャットを開始できませんでした。もう一度お試しください。"
       }
     }
   },
@@ -25184,6 +25191,7 @@
         "kimiConfigInvalid": "Kimi の設定が無効です。再試行する前に実行ホストのモデルとプロバイダーの設定を確認してください。",
         "kimiContinueSessionConflict": "Kimi に競合するオプションが渡されました：--continue, --session。再試行する前にテキスト生成レシピまたは CLI 引数を修正してください。",
         "commandTemplateEmptyDictationCleanup": "音声入力のクリーンアップ用のコマンドテンプレートが空です。",
+        "claudeCliCannotRunToolFree": "Claude Code の更新が必要です。",
         "dictationCleanupAgentUnsupported": "設定 -> 音声 -> クリーンアップ で、AI クリーンアップに対応した Agent を選択してください。対応している Agent: {{agents}}、またはカスタムコマンド。",
         "agentCannotGenerateDictationCleanup": "Agent「{{agent}}」は音声入力のクリーンアップに対応していません。対応している Agent: {{agents}}、またはカスタムコマンド。"
       },
@@ -25812,14 +25820,12 @@
       "action": "名前を変更",
       "label": "表示名",
       "unsupportedHost": "この設定を変更するには、{{host}} の Orca を更新してください。",
-      "title": "アカウント名を変更",
-      "description": "Orca での表示名だけが変わります。空欄にすると {{email}} が表示されます。",
-      "reset": "デフォルトにリセット",
+      "save": "保存",
       "cancel": "キャンセル",
-      "save": "保存"
+      "reset": "デフォルトにリセット",
+      "description": "Orca での表示名だけが変わります。空欄にすると {{email}} が表示されます。",
+      "title": "アカウント名を変更"
     },
-    "defaultBadge": "既定",
-    "ownLogin": "このコンピュータのログイン",
     "cliNotInstalled": {
       "title": "{{host}} に {{name}} がインストールされていません。",
       "hint": "サインインしてアカウントを追加するには、そこに {{name}} CLI をインストールしてください。",
@@ -25827,6 +25833,8 @@
       "howTo": "インストール方法",
       "thisHost": "このホスト"
     },
+    "ownLogin": "このコンピュータのログイン",
+    "defaultBadge": "既定",
     "lastSignedInTooltip": "最終サインイン: {{value0}}",
     "search": {
       "placeholder": "アカウントを検索…",
@@ -27481,12 +27489,6 @@
   "agentPicker": {
     "refreshModels": "モデルを更新",
     "catalogUnsupportedLaunch": "このホストでは{{agent}}のモデルを利用できません。現在の選択はそのまま適用されます。",
-    "catalogLoadFailed": "{{agent}} のモデルを読み込めませんでした。",
-    "catalogLoading": "モデルを読み込み中…",
-    "catalogSignInToLoad": "モデルを読み込むには {{agent}} にサインインしてください。",
-    "catalogInstallToLoad": "モデルを読み込むには、このホストに {{agent}} をインストールしてください。",
-    "catalogNotLoaded": "{{agent}} のモデルが読み込まれていません。",
-    "retryModels": "再試行",
     "catalogEmpty": "{{agent}}に利用可能なモデルはありません。",
     "search": "検索、例: Opus 5.5…",
     "searchAgents": "Agent を検索…",
@@ -27505,20 +27507,26 @@
     "select": "Agent を選択",
     "promptPlaceholder": "プロンプトを追加 (オプション): / でスキル、@ でファイル",
     "promptPlaceholderFilesOnly": "プロンプトを追加 (オプション): @ でファイル",
+    "workspaceStartupFailed": "{{agent}} を起動できませんでした。この設定の引数を確認して再試行してください。",
+    "sameAsTextDefault": "デフォルトと同じ · {{value0}}",
+    "effortDefault": "既定",
+    "chatChoicesNote": "CLI フラグがない {{agent}} のモデルまたは推論レベルの選択はチャットに適用されます。",
+    "composedChoicesNote": "{{agent}} の推論レベルと速度の選択はモデルの引数に含まれます。",
+    "catalogLoadFailed": "{{agent}} のモデルを読み込めませんでした。",
+    "catalogLoading": "モデルを読み込み中…",
+    "catalogSignInToLoad": "モデルを読み込むには {{agent}} にサインインしてください。",
+    "catalogInstallToLoad": "モデルを読み込むには、このホストに {{agent}} をインストールしてください。",
+    "catalogNotLoaded": "{{agent}} のモデルが読み込まれていません。",
+    "retryModels": "再試行",
     "agentNotInstalled": "{{agent}} はこのマシンにインストールされていません。",
     "agentNotInstalledOnHost": "{{agent}} はこのホストにインストールされていません。",
     "installAgent": "{{agent}} をインストール",
     "chatTag": "（チャット）",
     "agents": "Agent",
-    "noChat": "{{agent}} のチャットはありません",
     "noTerminal": "{{agent}} のターミナルはありません",
+    "noChat": "{{agent}} のチャットはありません",
     "openAsChat": "チャットとして開く",
-    "openAsTerminal": "ターミナルとして開く",
-    "workspaceStartupFailed": "{{agent}} を起動できませんでした。この設定の引数を確認して再試行してください。",
-    "sameAsTextDefault": "デフォルトと同じ · {{value0}}",
-    "effortDefault": "既定",
-    "chatChoicesNote": "CLI フラグがない {{agent}} のモデルまたは推論レベルの選択はチャットに適用されます。",
-    "composedChoicesNote": "{{agent}} の推論レベルと速度の選択はモデルの引数に含まれます。"
+    "openAsTerminal": "ターミナルとして開く"
   },
   "wslMove": {
     "entry": {
@@ -27686,6 +27694,18 @@
         "attemptsExhausted": "何度か試しても完了しませんでした"
       },
       "finishPending": "{{distro}} ホストへの以前の移動はホスト側で完了しています。Orca は再起動時、または「再確認」ですぐに、ここでの処理を完了します。"
+    },
+    "bridgePrompt": {
+      "label": "プロジェクトを {{distro}} ホストに移動",
+      "titleOne": "1 個のプロジェクトを {{distro}} ホストに移動",
+      "titleMany": "{{n}} 個のプロジェクトを {{distro}} ホストに移動",
+      "why": "Git とターミナルがより速く、より安定します。",
+      "waits": "これらのプロジェクトで実行中の処理がある場合、移動はその完了を待ちます。Orca が停止することはありません。",
+      "move": "移動…",
+      "notNow": "後で",
+      "dontAskAgain": "今後表示しない",
+      "choiceFailed": "選択を保存できませんでした。もう一度お試しください。",
+      "choiceBusy": "{{distro}} が処理中のため、この選択を保存できませんでした。しばらくしてからもう一度お試しください。"
     }
   },
   "automations": {
@@ -28479,6 +28499,9 @@
         "cancelRunning": "生成をキャンセル",
         "edit": "説明の編集",
         "signedOut": "{{agent}} にサインインしていません。サインインしてから、もう一度お試しください。",
+        "signIn": "サインイン",
+        "signInAgent": "{{agent}} にサインイン",
+        "signInToGenerate": "生成するにはサインイン…",
         "usageLimit": "{{agent}} が使用上限に達しました。後でもう一度お試しください。",
         "noImage": "{{agent}} が画像を作成しませんでした。説明を言い換えてみてください。",
         "timedOut": "{{agent}} の処理に時間がかかりすぎました。もう一度お試しください。",
@@ -29711,6 +29734,7 @@
           "reply": "対応します。"
         },
         "connectAnother": "別の Slack ワークスペースに接続",
+        "continue": "セットアップを続ける",
         "connect": "Slack に接続",
         "openInSlack": "Slack でメッセージを送る",
         "cancel": "キャンセル"

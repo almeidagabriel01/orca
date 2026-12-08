@@ -1,6 +1,10 @@
 import { useAppStore } from '@/store/index'
 import { resolveStatusBarUsageTemplate } from '../../../../../shared/status-bar/status-bar-usage-format'
-import { buildUsageFormatValues, renderUsageFormatTemplate } from './usage-format-template'
+import {
+  buildUsageFormatValues,
+  getUsageFormatResetTimestamps,
+  renderUsageFormatTemplate
+} from './usage-format-template'
 import { AlertTriangle } from 'lucide-react'
 import React from 'react'
 import { useSectionOnScreen } from '../../right-sidebar/source-control/panel/section-viewport-presence'
@@ -159,11 +163,12 @@ function CustomUsageText({
   now: number
 }): React.JSX.Element {
   const locale = useIntlLocale()
+  const t = useTranslate()
   return (
     <span className="whitespace-pre tabular-nums">
       {renderUsageFormatTemplate(
         template,
-        buildUsageFormatValues(limits, { display, now, locale })
+        buildUsageFormatValues(limits, { display, now, locale, t })
       )}
     </span>
   )
@@ -267,7 +272,7 @@ function ProviderSegmentBody({
   const calm = p ? isUsageWaitingForCli(p) : false
   const calmClock = useNow(60_000, calm && p?.status === 'error')
   const tightest = p
-    ? mode === 'compact'
+    ? mode === 'compact' || p.provider === 'antigravity'
       ? getUsageHeadlineSection(p, t, 'all')
       : getTightestUsageSection(p, t, 'all')
     : null
@@ -285,7 +290,7 @@ function ProviderSegmentBody({
     !countdownActive
       ? []
       : template && p
-        ? [p.session?.resetsAt, p.weekly?.resetsAt, p.fableWeekly?.resetsAt, p.monthly?.resetsAt]
+        ? getUsageFormatResetTimestamps(p)
         : // Why: a wide account chip shows its session reset, which must count down.
           isAccountChip && showLabels
           ? [sessionResetAt]

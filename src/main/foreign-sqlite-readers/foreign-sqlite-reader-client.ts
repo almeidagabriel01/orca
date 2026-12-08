@@ -2,6 +2,12 @@ import type { NineRouterUsageProvider } from '../../shared/nine-router/nine-rout
 import type { WorkerThreadFactory } from '../worker-threads/worker-thread-transport'
 import { WorkerThreadRequestQueue } from '../worker-threads/worker-thread-request-queue'
 import {
+  browserHistoryReadFailure,
+  parseBrowserHistoryReadResult,
+  type BrowserHistorySqliteFormat,
+  type BrowserHistorySqliteReadResult
+} from './browser-history-result'
+import {
   cursorProfileReadFailure,
   parseCursorProfileReadResult,
   type CursorDesktopProfileReadResult
@@ -12,10 +18,12 @@ import {
   type BinderSessionRow,
   type OpenCodeSessionCursor
 } from './opencode-binder-sessions-result'
-import type {
-  ForeignSqliteReaderKind,
-  ForeignSqliteReaderRequest,
-  ForeignSqliteReaderResponse
+import {
+  parseCodexStateThreadInfo,
+  type CodexStateThreadInfo,
+  type ForeignSqliteReaderKind,
+  type ForeignSqliteReaderRequest,
+  type ForeignSqliteReaderResponse
 } from './foreign-sqlite-reader-protocol'
 import {
   openCodeGoStoredCredentialUnreadable,
@@ -39,6 +47,9 @@ const READ_TIMEOUT_MS: Record<ForeignSqliteReaderKind, number> = {
   openCodePromptFailure: 2_000,
   // Same WAL-rebuild margin as Cursor; the usage poll waits on this read.
   openCodeGoCredential: 10_000,
+  codexStateThreadInfo: 10_000,
+  // Browser History DBs can be large; allow extra time for WAL snapshot + query.
+  browserHistory: 20_000,
   nineRouterUsage: 10_000
 }
 // Keep workers alive across nearby reads without pinning an idle isolate permanently.
@@ -48,6 +59,8 @@ const DEFAULT_IDLE_TEARDOWN_MS: Record<ForeignSqliteReaderKind, number> = {
   openCodeBinderSessions: 30_000,
   openCodePromptFailure: 30_000,
   openCodeGoCredential: 30_000,
+  codexStateThreadInfo: 30_000,
+  browserHistory: 30_000,
   nineRouterUsage: 30_000
 }
 const MAX_CONSECUTIVE_DEATHS = 2
@@ -153,6 +166,8 @@ export class ForeignSqliteReaderClient {
   private readonly openCodeBinderSessions: ForeignSqliteReaderLane<BinderSessionRow[]>
   private readonly openCodePromptFailure: ForeignSqliteReaderLane<OpenCodePromptFailureResult>
   private readonly openCodeGoCredential: ForeignSqliteReaderLane<OpenCodeGoStoredCredentialRead>
+  private readonly codexStateThreadInfo: ForeignSqliteReaderLane<CodexStateThreadInfo>
+  private readonly browserHistory: ForeignSqliteReaderLane<BrowserHistorySqliteReadResult>
 
   private readonly nineRouterUsage: ForeignSqliteReaderLane<NineRouterUsageProvider[]>
 
@@ -193,6 +208,18 @@ export class ForeignSqliteReaderClient {
       openCodeGoStoredCredentialUnreadable,
       settings('openCodeGoCredential')
     )
+    this.codexStateThreadInfo = new ForeignSqliteReaderLane(
+      'codexStateThreadInfo',
+      parseCodexStateThreadInfo,
+      () => ({ ok: false, error: 'Could not read Codex state database.' }),
+      settings('codexStateThreadInfo')
+    )
+    this.browserHistory = new ForeignSqliteReaderLane(
+      'browserHistory',
+      parseBrowserHistoryReadResult,
+      browserHistoryReadFailure,
+      settings('browserHistory')
+    )
     this.nineRouterUsage = new ForeignSqliteReaderLane(
       'nineRouterUsage',
       parseNineRouterUsageProviders,
@@ -232,6 +259,8 @@ export class ForeignSqliteReaderClient {
     this.openCodeBinderSessions.dispose()
     this.openCodePromptFailure.dispose()
     this.openCodeGoCredential.dispose()
+    this.codexStateThreadInfo.dispose()
+    this.browserHistory.dispose()
     this.nineRouterUsage.dispose()
   }
 
@@ -242,6 +271,15 @@ export class ForeignSqliteReaderClient {
       kind: 'nineRouterUsage',
       dbPath,
       nowMs
+    }))
+  }
+
+  readCodexStateThreadInfo(dbPath: string, threadId: string): Promise<CodexStateThreadInfo> {
+    return this.codexStateThreadInfo.read(JSON.stringify([dbPath, threadId]), (id) => ({
+      id,
+      kind: 'codexStateThreadInfo',
+      dbPath,
+      threadId
     }))
   }
 
@@ -261,6 +299,19 @@ export class ForeignSqliteReaderClient {
       id,
       kind: 'openCodePromptFailure',
       ...query
+    }))
+  }
+
+  readBrowserHistory(
+    dbPath: string,
+    format: BrowserHistorySqliteFormat
+  ): Promise<BrowserHistorySqliteReadResult> {
+    const key = JSON.stringify([format, dbPath])
+    return this.browserHistory.read(key, (id) => ({
+      id,
+      kind: 'browserHistory',
+      dbPath,
+      format
     }))
   }
 }

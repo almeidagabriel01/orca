@@ -593,14 +593,12 @@
       "modelListFallback": "기본 제공 목록입니다. Orca가 이 호스트에서 모델 목록을 가져오지 못했습니다.",
       "chatUnavailableOnWindows": "{{value0}} Chat은 아직 Windows에서 사용할 수 없으므로 이 호스트에서는 {{value0}}이(가) 터미널에서 열립니다. macOS 또는 Linux 호스트의 채팅은 계속 사용할 수 있습니다.",
       "undetectedCommandHint": "{{agent}} CLI가 PATH 외부에 설치되어 있다면 이 호스트의 실행 파일 전체 경로를 입력하세요.",
+      "chatCommandTerminalOnly": "“명령” 설정은 {{agent}}을(를) CLI로 열 때만 적용됩니다. 채팅은 {{command}}(으)로 {{agent}}을(를) 실행합니다.",
       "agentActions": "{{agent}} 작업",
       "showAgentDetails": "{{agent}} 세부 정보 표시",
       "hideAgentDetails": "{{agent}} 세부 정보 숨기기",
       "newAgentsTitle": "새 에이전트",
       "defaultSurfaceServerDescription": "{{host}}이(가) CLI나 오케스트레이션 워커 등으로 직접 시작하는 에이전트의 기본값입니다. 이 컴퓨터에서 여는 에이전트는 이 컴퓨터의 선택을 따릅니다.",
-      "defaultSurfaceServerTitle": "{{host}}에서처럼 에이전트 열기",
-      "projectSurfaceFallbackNoChats": "이 호스트는 채팅을 실행할 수 없습니다",
-      "projectSurfaceFallbackToast": "{{agent}}을(를) 터미널에서 열었습니다: {{reason}}.",
       "emptyWorkspace": {
         "title": "탭이 없는 워크스페이스를 열 때",
         "keyword": "워크스페이스",
@@ -612,7 +610,10 @@
         "openAsTerminal": "터미널",
         "descriptionDefaultAgent": "+ 메뉴의 항목, 프로젝트의 기본 에이전트(없으면 전역 기본값) 또는 없음.",
         "defaultAgent": "기본 에이전트"
-      }
+      },
+      "projectSurfaceFallbackToast": "{{agent}}을(를) 터미널에서 열었습니다: {{reason}}.",
+      "projectSurfaceFallbackNoChats": "이 호스트는 채팅을 실행할 수 없습니다",
+      "defaultSurfaceServerTitle": "{{host}}에서처럼 에이전트 열기"
     },
     "followSymlinkedDirectoriesKeywords": {
       "symlink": "심볼릭 링크",
@@ -1640,19 +1641,6 @@
         "unvetted": "검증되지 않은 버전은 정상적으로 작동하지 않을 수 있으며, 다운그레이드도 가능합니다."
       }
     },
-    "projectRunHost": {
-      "useGlobal": "전역 기본값 사용({{value0}})",
-      "label": "실행 위치",
-      "description": "이 프로젝트의 새 워크스페이스를 만들고 실행하는 호스트입니다. 만들 때 다른 호스트를 선택할 수도 있습니다."
-    },
-    "runHost": {
-      "staleSaved": "{{value0}}에서 더 이상 무거운 작업을 실행하지 않으므로 {{value1}}을(를) 사용합니다."
-    },
-    "heavyRunHostDefault": {
-      "label": "무거운 작업 실행 위치",
-      "description": "프로젝트에 자체 실행 위치 호스트가 없을 때 새 워크스페이스와 무거운 명령이 가는 호스트입니다. 자동은 계속 프로젝트별로 선택합니다.",
-      "automatic": "자동"
-    },
     "projectAgentDefaults": {
       "title": "에이전트 기본값",
       "description": "이 프로젝트의 새 작업에 사용할 기본 에이전트, 채팅 또는 터미널로 열지 여부, 모델 및 계정입니다. 설정하지 않은 항목은 이 호스트의 기본값을 따릅니다.",
@@ -1671,6 +1659,19 @@
       "reset": "호스트 기본값으로 재설정",
       "saveFailed": "프로젝트 기본값을 저장하지 못했습니다. 연결을 확인하고 필요하면 프로젝트의 런타임을 업데이트하세요.",
       "keywords": "에이전트 모델 추론 노력 계정 기본값 열기 방식 채팅 터미널 화면"
+    },
+    "heavyRunHostDefault": {
+      "label": "무거운 작업 실행 위치",
+      "description": "프로젝트에 자체 실행 위치 호스트가 없을 때 새 워크스페이스와 무거운 명령이 가는 호스트입니다. 자동은 계속 프로젝트별로 선택합니다.",
+      "automatic": "자동"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}}에서 더 이상 무거운 작업을 실행하지 않으므로 {{value1}}을(를) 사용합니다."
+    },
+    "projectRunHost": {
+      "useGlobal": "전역 기본값 사용({{value0}})",
+      "label": "실행 위치",
+      "description": "이 프로젝트의 새 워크스페이스를 만들고 실행하는 호스트입니다. 만들 때 다른 호스트를 선택할 수도 있습니다."
     },
     "integrations": {
       "gitea": {
@@ -8384,18 +8385,27 @@
           "67e3c33670": "OpenCode Go 세션 쿠키",
           "ea631977b5": "OpenCode Go 공급자 설정을 구성합니다.",
           "4ac10b4d08": "OpenCode Go",
-          "db209ee572": "제거",
           "8a0f870153": "재인증",
+          "db209ee572": "제거",
+          "c2aee76420": "{{value0}}에서 Google에 인증하기 위해 로컬 Gemini CLI 설치에서 OAuth 자격 증명을 추출합니다. 이는 Orca가 아닌 Gemini CLI 앱에 발급된 자격 증명을 사용합니다. Google이 CLI를 업데이트하면 중단될 수 있습니다. 자신의 책임하에 사용하세요.",
+          "96f3649526": "Gemini CLI 자격 증명 사용(실험적)",
+          "d676c41fc6": "Google 인증을 위해 로컬 Gemini CLI 설치에서 OAuth 자격 증명을 추출합니다. 이는 Orca가 아닌 Gemini CLI 앱에 발급된 자격 증명을 사용합니다. Google이 CLI를 업데이트하면 중단될 수 있습니다. 자신의 책임하에 사용하세요.",
+          "0c7f915b01": "Gemini CLI 자격 증명 사용",
+          "973741a871": "기존 Gemini CLI 세션은 계속 사용할 수 있습니다. Gemini 자격 증명으로는 Antigravity에 로그인되지 않습니다.",
+          "0c64dc2a64": "Gemini CLI (레거시)",
           "3d245ef7d9": "Codex에서 이 로그인이 오래되었다고 보고했습니다.",
           "589eba1eee": "재인증 필요",
           "e74831fb6b": "활성",
+          "b4c9450319": "{{value0}}에 대한 관리되는 Codex 계정이 없습니다. Orca는 여기에 추가할 때까지 해당 환경의 시스템 기본 Codex 로그인을 사용합니다.",
           "93c47b333a": "로그인 필요",
+          "f2a265f8c7": "시스템 기본값",
           "c0a52abfc5": "{{value0}} 계정을 표시 중입니다. 새 계정은 여기에 추가됩니다.",
           "94d351af4a": "계정",
           "d0d53b7eb0": "Orca가 실시간 속도 제한 가져오기에 사용하는 Codex 계정을 관리합니다.",
           "340d6f7a85": "각 계정은 Orca에서 자체 로컬 로그인 컨텍스트를 유지합니다. 계정 인증은 이 기기에 유지됩니다.",
           "cedfab35ab": "선택 사항. Orca는 일반 Codex 로그인을 사용할 수 있습니다. Orca에서 빠른 전환을 원하는 경우에만 계정을 추가하세요.",
           "ef91cfa06b": "Codex",
+          "3fe7862418": "{{value0}}에 대한 관리된 Claude 계정이 없습니다. Orca는 여기에 추가할 때까지 해당 환경의 시스템 기본 Claude 로그인을 사용합니다.",
           "fcc4093fc1": "{{value0}}의 Codex 로그인을 사용합니다.",
           "72b36ea174": "선택 사항. Orca는 일반적인 Claude 로그인을 사용할 수 있습니다. 채팅 세션을 이동하지 않고 빠르게 전환하려는 경우에만 계정을 추가하세요.",
           "26ef4b55be": "Claude",
@@ -8451,6 +8461,8 @@
           "accountScopePrefix": "계정 범위",
           "accountScopeRemoteServerUnnamed": "원격 서버",
           "remoteScopeAuthContext": "각 계정은 {{value0}}에 자체 로그인 컨텍스트를 유지합니다.",
+          "remoteEmptyClaudeAccounts": "{{value0}}에 관리되는 Claude 계정이 없습니다. 해당 서버의 시스템 기본 Claude 로그인을 사용하며, 계정 추가는 그 서버에서 진행하세요.",
+          "remoteEmptyCodexAccounts": "{{value0}}에 관리되는 Codex 계정이 없습니다. 해당 서버의 시스템 기본 Codex 로그인을 사용하며, 계정 추가는 그 서버에서 진행하세요.",
           "codexSystemDefaultCustomProvider": "사용자 지정 공급자 — 사용량을 추적하지 않습니다.",
           "codexSystemDefaultNeedsSignIn": "{{value0}}에 대한 Codex 로그인을 찾을 수 없습니다.",
           "codexConfigSyncMissingSource": "{{value0}} 파일이 없어 Codex가 마지막으로 동기화된 설정을 계속 사용합니다. 동기화를 재개하려면 해당 파일을 복원하세요.",
@@ -8505,16 +8517,10 @@
           "4d41177f74": "MiniMax 세션 쿠키",
           "7e9977b560": "계정 추가",
           "109431f707": "OpenCode Go 워크스페이스 ID",
-          "remoteEmptyClaudeOwnLogin": "{{value0}}에 관리되는 Claude 계정이 없습니다. 자체 Claude 로그인을 사용합니다. 계정은 해당 서버에서 추가하세요.",
-          "remoteEmptyCodexOwnLogin": "{{value0}}에 관리되는 Codex 계정이 없습니다. 자체 Codex 로그인을 사용합니다. 계정은 해당 서버에서 추가하세요.",
-          "emptyClaudeOwnLogin": "{{value0}}에 관리되는 Claude 계정이 없습니다. 여기서 추가할 때까지 Orca는 해당 환경 자체의 Claude 로그인을 사용합니다.",
           "emptyCodexOwnLogin": "{{value0}}에 관리되는 Codex 계정이 없습니다. 여기서 추가할 때까지 Orca는 해당 환경 자체의 Codex 로그인을 사용합니다.",
-          "c2aee76420": "{{value0}}에서 Google에 인증하기 위해 로컬 Gemini CLI 설치에서 OAuth 자격 증명을 추출합니다. 이는 Orca가 아닌 Gemini CLI 앱에 발급된 자격 증명을 사용합니다. Google이 CLI를 업데이트하면 중단될 수 있습니다. 자신의 책임하에 사용하세요.",
-          "96f3649526": "Gemini CLI 자격 증명 사용(실험적)",
-          "d676c41fc6": "Google 인증을 위해 로컬 Gemini CLI 설치에서 OAuth 자격 증명을 추출합니다. 이는 Orca가 아닌 Gemini CLI 앱에 발급된 자격 증명을 사용합니다. Google이 CLI를 업데이트하면 중단될 수 있습니다. 자신의 책임하에 사용하세요.",
-          "0c7f915b01": "Gemini CLI 자격 증명 사용",
-          "973741a871": "기존 Gemini CLI 세션은 계속 사용할 수 있습니다. Gemini 자격 증명으로는 Antigravity에 로그인되지 않습니다.",
-          "0c64dc2a64": "Gemini CLI (레거시)"
+          "emptyClaudeOwnLogin": "{{value0}}에 관리되는 Claude 계정이 없습니다. 여기서 추가할 때까지 Orca는 해당 환경 자체의 Claude 로그인을 사용합니다.",
+          "remoteEmptyCodexOwnLogin": "{{value0}}에 관리되는 Codex 계정이 없습니다. 자체 Codex 로그인을 사용합니다. 계정은 해당 서버에서 추가하세요.",
+          "remoteEmptyClaudeOwnLogin": "{{value0}}에 관리되는 Claude 계정이 없습니다. 자체 Claude 로그인을 사용합니다. 계정은 해당 서버에서 추가하세요."
         },
         "AdvancedPane": {
           "40b29e0bf3": "다시 시작",
@@ -21113,6 +21119,8 @@
         "responding": "에이전트가 응답 중입니다.",
         "working": "작업 중…",
         "stopping": "중지하는 중…",
+        "waitingFor": "{{agent}} 응답 대기 중…",
+        "sendingTo": "{{agent}}에 보내는 중…",
         "queueAfterStop": "중지 후에 실행할 메시지를 대기열에 추가",
         "sendAfterStop": "중지 후에 실행할 메시지 보내기",
         "thinking": "생각 중",
@@ -21129,8 +21137,7 @@
         "serverBusyRetryingInAttempts": "서버 혼잡 · {{duration}} 후 재시도 ({{attempt}}/{{maxAttempts}})",
         "serverBusyRetryingIn": "서버 혼잡 · {{duration}} 후 재시도",
         "serverBusyRetryingAttempts": "서버 혼잡 · 재시도 중 ({{attempt}}/{{maxAttempts}})",
-        "serverBusyRetrying": "서버 혼잡 · 재시도 중",
-        "waitingFor": "{{agent}} 응답 대기 중…"
+        "serverBusyRetrying": "서버 혼잡 · 재시도 중"
       },
       "jumpToLatest": "최신으로 이동",
       "newRowsAnnouncement": "자리를 비운 동안 새 메시지가 도착했습니다",
@@ -22592,6 +22599,13 @@
         },
         "stillFailing": "다시 연결한 후에도 실패합니다."
       },
+      "account": {
+        "followHost": "선택된 계정",
+        "title": "계정",
+        "locked": "이 채팅은 시작한 계정을 유지합니다.",
+        "hint": "이 채팅이 실행되는 계정입니다. 다른 채팅은 기본 계정을 사용합니다.",
+        "changeFailed": "계정을 변경하지 못했습니다."
+      },
       "agentSwitch": {
         "title": "다음으로 계속",
         "hostAccount": "호스트 계정",
@@ -22614,13 +22628,6 @@
         "busyHint": "에이전트가 응답 중입니다. 계정을 선택하면 먼저 현재 턴이 중지됩니다.",
         "refusedTurnRunning": "에이전트가 아직 응답 중이라 채팅을 전환하지 않았습니다. 턴을 중지하고 {{target}}에서 계속할까요?",
         "agyEveryChat": "모든 Antigravity 채팅 전환"
-      },
-      "account": {
-        "followHost": "선택된 계정",
-        "title": "계정",
-        "locked": "이 채팅은 시작한 계정을 유지합니다.",
-        "hint": "이 채팅이 실행되는 계정입니다. 다른 채팅은 기본 계정을 사용합니다.",
-        "changeFailed": "계정을 변경하지 못했습니다."
       },
       "reply": {
         "action": "답장",
@@ -24199,24 +24206,6 @@
         "removeSentNotes": "제거"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "사이드 채팅",
-        "close": "{{name}} 닫기",
-        "new": "새 사이드 채팅",
-        "newShort": "새로 만들기",
-        "starting": "시작하는 중…",
-        "prompt": "“{{name}}”의 복사본에서 별도 질문을 하세요. 채팅은 계속 진행됩니다.",
-        "slashHint": "채팅에서 /side를 입력할 수도 있습니다.",
-        "noSource": "별도 질문을 하려면 이 워크스페이스에서 채팅을 여세요.",
-        "cannotFork": "이 채팅은 사이드 채팅을 시작할 수 없습니다.",
-        "startFailed": "사이드 채팅이 시작되지 않았습니다. 다시 시도하세요."
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "GitHub에서 {{value0}}을(를) 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
-      "createWorkspaceFailed": "이 호스트에 {{value0}} 워크스페이스를 만들지 못했습니다. 다시 시도하세요."
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24271,6 +24260,24 @@
           "showAntigravityClaudeGpt": "상태 표시줄에 Claude/GPT 표시",
           "showAntigravityClaudeGptDesc": "상태 표시줄에 세션 및 주간과 함께 Antigravity Claude/GPT 풀 창 포함"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "GitHub에서 {{value0}}을(를) 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+      "createWorkspaceFailed": "이 호스트에 {{value0}} 워크스페이스를 만들지 못했습니다. 다시 시도하세요."
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "사이드 채팅",
+        "close": "{{name}} 닫기",
+        "new": "새 사이드 채팅",
+        "newShort": "새로 만들기",
+        "starting": "시작하는 중…",
+        "prompt": "“{{name}}”의 복사본에서 별도 질문을 하세요. 채팅은 계속 진행됩니다.",
+        "slashHint": "채팅에서 /side를 입력할 수도 있습니다.",
+        "noSource": "별도 질문을 하려면 이 워크스페이스에서 채팅을 여세요.",
+        "cannotFork": "이 채팅은 사이드 채팅을 시작할 수 없습니다.",
+        "startFailed": "사이드 채팅이 시작되지 않았습니다. 다시 시도하세요."
       }
     }
   },
@@ -25506,6 +25513,7 @@
         "kimiConfigInvalid": "Kimi의 구성이 잘못되었습니다. 다시 시도하기 전에 실행 호스트의 모델 및 공급자 구성을 확인하세요.",
         "kimiContinueSessionConflict": "Kimi가 충돌하는 옵션을 받았습니다: --continue, --session. 다시 시도하기 전에 텍스트 생성 레시피 또는 CLI 인수를 수정하세요.",
         "commandTemplateEmptyDictationCleanup": "받아쓰기 정리용 명령 템플릿이 비어 있습니다.",
+        "claudeCliCannotRunToolFree": "Claude Code를 업데이트해야 합니다.",
         "dictationCleanupAgentUnsupported": "설정 -> 음성 -> 정리에서 AI 정리를 지원하는 에이전트를 선택하세요. 지원하는 에이전트: {{agents}}, 또는 사용자 지정 명령.",
         "agentCannotGenerateDictationCleanup": "에이전트 \"{{agent}}\"은(는) 받아쓰기 정리를 지원하지 않습니다. 지원하는 에이전트: {{agents}}, 또는 사용자 지정 명령."
       },
@@ -26146,14 +26154,12 @@
       "action": "이름 바꾸기",
       "label": "표시 이름",
       "unsupportedHost": "이 설정을 변경하려면 {{host}}의 Orca를 업데이트하세요.",
-      "title": "계정 이름 변경",
-      "description": "Orca에 표시되는 이름만 바뀝니다. 비워 두면 {{email}}이(가) 표시됩니다.",
-      "reset": "기본값으로 재설정",
+      "save": "저장",
       "cancel": "취소",
-      "save": "저장"
+      "reset": "기본값으로 재설정",
+      "description": "Orca에 표시되는 이름만 바뀝니다. 비워 두면 {{email}}이(가) 표시됩니다.",
+      "title": "계정 이름 변경"
     },
-    "defaultBadge": "기본값",
-    "ownLogin": "이 컴퓨터의 로그인",
     "cliNotInstalled": {
       "title": "{{host}}에 {{name}}이(가) 설치되어 있지 않습니다.",
       "hint": "로그인하고 계정을 추가하려면 그곳에 {{name}} CLI를 설치하세요.",
@@ -26161,6 +26167,8 @@
       "howTo": "설치 방법",
       "thisHost": "이 호스트"
     },
+    "ownLogin": "이 컴퓨터의 로그인",
+    "defaultBadge": "기본값",
     "lastSignedInTooltip": "마지막 로그인: {{value0}}",
     "search": {
       "placeholder": "계정 검색…",
@@ -27843,6 +27851,7 @@
     "noModels": "검색과 일치하는 모델이 없습니다.",
     "argumentsTerminalHint": "터미널(CLI) 실행에만 적용",
     "searchAgentModels": "{{agent}} 모델 검색…",
+    "searchAllModelsAndAgents": "모든 모델과 에이전트 검색",
     "moreModelsWithCount": "모델 더 보기 ({{total}})",
     "select": "에이전트 선택",
     "promptPlaceholder": "프롬프트 추가(선택사항): 스킬은 /, 파일은 @",
@@ -27852,16 +27861,15 @@
     "installAgent": "{{agent}} 설치",
     "chatTag": "(채팅)",
     "agents": "에이전트",
-    "noChat": "{{agent}}에는 채팅이 없습니다",
     "noTerminal": "{{agent}}에는 터미널이 없습니다",
+    "noChat": "{{agent}}에는 채팅이 없습니다",
     "openAsChat": "채팅으로 열기",
     "openAsTerminal": "터미널로 열기",
     "workspaceStartupFailed": "{{agent}}을(를) 시작할 수 없습니다. 이 설정의 인수를 확인하고 다시 시도하세요.",
     "sameAsTextDefault": "기본값과 동일 · {{value0}}",
     "effortDefault": "기본값",
     "chatChoicesNote": "CLI 플래그가 없는 {{agent}} 모델 또는 추론 수준 선택은 채팅에 적용됩니다.",
-    "composedChoicesNote": "{{agent}}의 추론 수준 및 속도 선택은 모델 인수에 포함됩니다.",
-    "searchAllModelsAndAgents": "모든 모델과 에이전트 검색"
+    "composedChoicesNote": "{{agent}}의 추론 수준 및 속도 선택은 모델 인수에 포함됩니다."
   },
   "wslMove": {
     "entry": {
@@ -28029,6 +28037,18 @@
         "attemptsExhausted": "여러 번 시도했지만 완료되지 않았습니다"
       },
       "finishPending": "{{distro}} 호스트로의 이전 이동은 호스트에서 완료되었습니다. Orca가 다시 시작할 때 또는 지금 다시 확인을 누르면 여기에서 마무리합니다."
+    },
+    "bridgePrompt": {
+      "label": "프로젝트를 {{distro}} 호스트로 이동",
+      "titleOne": "프로젝트 1개를 {{distro}} 호스트로 이동",
+      "titleMany": "프로젝트 {{n}}개를 {{distro}} 호스트로 이동",
+      "why": "Git과 터미널이 더 빠르고 안정적으로 작동합니다.",
+      "waits": "이 프로젝트에서 아직 실행 중인 작업이 있으면 이동은 끝날 때까지 기다립니다. Orca가 대신 중지하지 않습니다.",
+      "move": "이동…",
+      "notNow": "나중에",
+      "dontAskAgain": "다시 묻지 않기",
+      "choiceFailed": "선택을 저장하지 못했습니다. 다시 시도하세요.",
+      "choiceBusy": "{{distro}}이(가) 사용 중이라 이 선택을 저장하지 못했습니다. 잠시 후 다시 시도하세요."
     }
   },
   "automations": {
@@ -28772,6 +28792,9 @@
         "cancelRunning": "생성 취소",
         "edit": "설명 수정",
         "signedOut": "{{agent}}에 로그인되어 있지 않습니다. 로그인한 다음 다시 시도하세요.",
+        "signIn": "로그인",
+        "signInAgent": "{{agent}}에 로그인",
+        "signInToGenerate": "생성하려면 로그인하세요…",
         "usageLimit": "{{agent}}이(가) 사용 한도에 도달했습니다. 나중에 다시 시도하세요.",
         "noImage": "{{agent}}이(가) 이미지를 만들지 않았습니다. 설명을 다르게 바꿔 보세요.",
         "timedOut": "{{agent}}이(가) 너무 오래 걸렸습니다. 다시 시도하세요.",
@@ -30396,6 +30419,7 @@
           "reply": "바로 시작하겠습니다."
         },
         "connectAnother": "다른 Slack 워크스페이스 연결",
+        "continue": "설정 계속하기",
         "connect": "Slack 연결",
         "openInSlack": "Slack에서 메시지 보내기",
         "cancel": "취소"

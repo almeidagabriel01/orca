@@ -6,7 +6,10 @@ import {
 } from './rewind/agent-session-rewind'
 import { isAgentSessionLaunchArgs } from './records/agent-session-launch-args'
 import { isForkRecordFields, type ForkRecordFields } from './records/fork-record-fields'
-import { isAgentSessionConversationName } from '../conversation-naming/agent-session-conversation-name'
+import {
+  hasValidOptionalConversationNamingFields,
+  type AgentSessionProviderConversationTitle
+} from '../conversation-naming/agent-session-conversation-name'
 import {
   isPersistedAgentSessionHandoffStage,
   isPersistedAgentSessionRuntimeKind,
@@ -45,10 +48,10 @@ import {
 import type { AgentSessionRunPlacement } from './agent-session-run-placement'
 import {
   hasValidOptionalProviderSwitchFields,
-  isAgentSessionOptions,
-  type AgentSessionProviderSwitchFields
+  isAgentSessionOptions
 } from './provider-switch/agent-session-provider-switch'
 export { isAgentSessionOptions }
+export type { AgentSessionProviderConversationTitle }
 
 export const AGENT_SESSION_RECORD_SCHEMA_VERSION = 2 as const
 
@@ -118,55 +121,56 @@ export type AgentSessionLease = {
   deathEvidence: AgentSessionDeathEvidence | null
 }
 
-export type AgentSessionRecord = ForkRecordFields &
-  AgentSessionProviderSwitchFields & {
-    schemaVersion: typeof AGENT_SESSION_RECORD_SCHEMA_VERSION
-    sessionId: string
-    location: AgentSessionExecutionLocation
-    /** The agent this session names, whether this build can run it or not. */
-    provider: string
-    providerHandleChain: AgentSessionProviderHandleLink[]
-    providerContextBoundary?: AgentSessionProviderContextBoundary
-    accountHome: AgentSessionAccountHome
-    /** Where the latest proven runtime actually launched; absent before any or from older hosts. */
-    launchedAccount?: AgentSessionLaunchedAccount
-    /** Where the last run started (in this app or under which daemon start); read through
-     *  `agentSessionRunPlacement`, which drops a malformed one. */
-    lastRunPlacement?: AgentSessionRunPlacement
-    /** Optional host-written construction observation; checked independently of record readability. */
-    acquiredAccount?: unknown
-    /** Initial launch directory in host path syntax. Floating sessions resume here; worktree/folder IDs resolve their durable location. */
-    launchDirectory?: string
-    /** Provider options the user chose, replayed whenever a new owner starts the session. */
-    options?: Record<string, string>
-    /** The permission mode the user chose; Orca's, so a provider's options answer never replaces it. */
-    permissionMode?: string
-    usageLimitContinueCancel?: { turnItemId: string; resetsAt: number }
-    /** The newest async question row the person skipped; it and every earlier question stop
-     *  waiting on them, on every device. A malformed one is dropped on read. */
-    asyncQuestionsSkippedThrough?: string
-    rewind?: AgentSessionRewindRecord
-    conversationCommand?: AgentSessionConversationCommandRecord
-    /** The conversation's one name: Orca's automatic name or the user's rename. Session History,
-     *  tabs, sidebars and phones all read this field. */
-    conversationName?: string
-    /** `'user'` once the user renamed the conversation; absent means Orca named it. Automatic naming
-     *  never replaces a user's name, and a window's pre-upgrade tab rename only fills a name Orca
-     *  chose. */
-    conversationNameSource?: 'user'
-    /** When the user's Sleep stopped this chat; the next admitted send clears it. */
-    sleptAt?: number
-    /** Latest turn edge for lists that must not open conversation history. */
-    lastTurn?: AgentSessionLastTurn
-    launchArgs?: AgentSessionLaunchArgs
-    /** The chat this one was forked from; the marker after its inherited history derives from it. */
-    forkedFrom?: AgentSessionForkedFrom
-    /** Key of the host-owned instructions this provider context was confirmed to hold; absent: unknown. */
-    instructionsKey?: string
-    lease: AgentSessionLease
-    createdAt: number
-    updatedAt: number
-  }
+export type AgentSessionRecord = ForkRecordFields & {
+  schemaVersion: typeof AGENT_SESSION_RECORD_SCHEMA_VERSION
+  sessionId: string
+  location: AgentSessionExecutionLocation
+  /** The agent this session names, whether this build can run it or not. */
+  provider: string
+  providerHandleChain: AgentSessionProviderHandleLink[]
+  providerContextBoundary?: AgentSessionProviderContextBoundary
+  accountHome: AgentSessionAccountHome
+  /** Where the latest proven runtime actually launched; absent before any or from older hosts. */
+  launchedAccount?: AgentSessionLaunchedAccount
+  /** Where the last run started (in this app or under which daemon start); read through
+   *  `agentSessionRunPlacement`, which drops a malformed one. */
+  lastRunPlacement?: AgentSessionRunPlacement
+  /** Optional host-written construction observation; checked independently of record readability. */
+  acquiredAccount?: unknown
+  /** Initial launch directory in host path syntax. Floating sessions resume here; worktree/folder IDs resolve their durable location. */
+  launchDirectory?: string
+  /** Provider options the user chose, replayed whenever a new owner starts the session. */
+  options?: Record<string, string>
+  /** The permission mode the user chose; Orca's, so a provider's options answer never replaces it. */
+  permissionMode?: string
+  usageLimitContinueCancel?: { turnItemId: string; resetsAt: number }
+  /** The newest async question row the person skipped; it and every earlier question stop
+   *  waiting on them, on every device. A malformed one is dropped on read. */
+  asyncQuestionsSkippedThrough?: string
+  rewind?: AgentSessionRewindRecord
+  conversationCommand?: AgentSessionConversationCommandRecord
+  /** The conversation's one name: Orca's automatic name or the user's rename. Session History,
+   *  tabs, sidebars and phones all read this field. */
+  conversationName?: string
+  /** `'user'` once the user renamed the conversation; absent means Orca named it. Automatic naming
+   *  never replaces a user's name, and a window's pre-upgrade tab rename only fills a name Orca
+   *  chose. */
+  conversationNameSource?: 'user'
+  /** Last title reported for the active provider session so restarts ignore unchanged snapshots. */
+  providerConversationTitle?: AgentSessionProviderConversationTitle
+  /** When the user's Sleep stopped this chat; the next admitted send clears it. */
+  sleptAt?: number
+  /** Latest turn edge for lists that must not open conversation history. */
+  lastTurn?: AgentSessionLastTurn
+  launchArgs?: AgentSessionLaunchArgs
+  /** The chat this one was forked from; the marker after its inherited history derives from it. */
+  forkedFrom?: AgentSessionForkedFrom
+  /** Key of the host-owned instructions this provider context was confirmed to hold; absent: unknown. */
+  instructionsKey?: string
+  lease: AgentSessionLease
+  createdAt: number
+  updatedAt: number
+}
 
 const MAX_ID_LENGTH = 512
 /** A death evidence's `detail` past this fails a load, so whoever writes one cuts it here. */
@@ -262,7 +266,7 @@ function isAgentSessionDeathEvidence(value: unknown): value is AgentSessionDeath
     isBoundedString(evidence.detail, MAX_AGENT_SESSION_DEATH_DETAIL_CHARS) &&
     isNonNegativeSafeInteger(observedAt) &&
     (ownerFence === undefined || isNonNegativeSafeInteger(ownerFence)) &&
-    (evidence.resumeByMail === undefined || evidence.resumeByMail === true) &&
+    [evidence.resumeByMail, evidence.evictedIdle].every((v) => v === undefined || v === true) &&
     (lastProvenAliveAt === undefined ||
       (isNonNegativeSafeInteger(lastProvenAliveAt) && lastProvenAliveAt <= observedAt)) &&
     (runtimeEnd === undefined || isBoundedString(runtimeEnd, MAX_ID_LENGTH))
@@ -329,9 +333,7 @@ export function isPersistedAgentSessionObservationRecord(
         isAgentSessionProviderContextBoundary(record.providerContextBoundary)) &&
       (record.conversationCommand === undefined ||
         isAgentSessionConversationCommandRecord(record.conversationCommand)) &&
-      (record.conversationName === undefined ||
-        isAgentSessionConversationName(record.conversationName)) &&
-      (record.conversationNameSource === undefined || record.conversationNameSource === 'user') &&
+      hasValidOptionalConversationNamingFields(record) &&
       (record.launchArgs === undefined || isAgentSessionLaunchArgs(record.launchArgs)) &&
       hasValidOptionalProviderSwitchFields(record) &&
       !Object.hasOwn(record, 'launchEnv') &&

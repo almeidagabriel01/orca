@@ -6,6 +6,8 @@ export type UsageLimitActions = {
    *  `prominent` when it is the row's main action. */
   agentSwitch?: (prominent: boolean) => ReactNode
   handOff?: () => void
+  /** True when this chat's provider supports automatic account switching and has 2+ saved switchable accounts. */
+  canAutoSwitch?: boolean
   disabled: boolean
   /** Hand off is gathering the chat's context. */
   preparing: boolean

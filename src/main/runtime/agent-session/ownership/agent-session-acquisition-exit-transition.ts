@@ -54,3 +54,23 @@ export function recordAgentSessionAcquisitionExit(
     }
   })
 }
+
+/** Upgrades a delivered kill to an observed exit for the same owner. */
+export function withObservedAgentSessionExit(
+  record: AgentSessionRecord,
+  fence: number,
+  observedAt: number
+): AgentSessionRecord {
+  const evidence = record.lease.deathEvidence
+  return record.lease.claimStatus === 'released' &&
+    evidence?.kind === 'kill-delivered' &&
+    evidence.ownerFence === fence
+    ? {
+        ...record,
+        lease: {
+          ...record.lease,
+          deathEvidence: { ...evidence, kind: 'exit-observed', observedAt }
+        }
+      }
+    : record
+}

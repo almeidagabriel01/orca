@@ -23,6 +23,7 @@ export type UsageLimitContinueDeps = UsageLimitCutReads & {
       | 'listBackgroundSessionIds'
       | 'isSessionInBackground'
       | 'cancelUsageLimitContinue'
+      | 'clearUsageLimitContinueCancel'
     >
   }
   serialize: <T>(id: string, run: () => Promise<T>) => Promise<T>

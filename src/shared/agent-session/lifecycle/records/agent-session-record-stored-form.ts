@@ -58,8 +58,9 @@ export function decodePersistedAgentSessionRecord<L extends PersistedAgentSessio
     instructionsKey,
     asyncQuestionsSkippedThrough: skipped,
     continuedTo: storedContinuedTo,
+    pendingProviderSwitch: _retiredPendingProviderSwitch,
     ...rest
-  } = record
+  }: typeof record & { pendingProviderSwitch?: unknown } = record
   const continuedTo = readAgentSessionContinuedTo(storedContinuedTo)
   const validSleep = typeof sleptAt === 'number' && Number.isFinite(sleptAt) && sleptAt > 0
   const validKey =
@@ -82,7 +83,8 @@ export function decodePersistedAgentSessionRecord<L extends PersistedAgentSessio
       leaseCarriesLegacyHandoffValues(record.lease) ||
       (sleptAt !== undefined && !validSleep) ||
       (instructionsKey !== undefined && !validKey) ||
-      (storedContinuedTo !== undefined && !continuedTo)
+      (storedContinuedTo !== undefined && !continuedTo) ||
+      Object.hasOwn(record, 'pendingProviderSwitch')
   }
 }
 

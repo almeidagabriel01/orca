@@ -142,7 +142,7 @@ export function NativeChatMessageList({
     thinking: useNativeChatTranscriptThinking(journalItems, latestTurn, subagentId !== null)
   })
   // Only unshown prompts need a waiting tail row; prompt cards explain their own wait.
-  const { tailRow, waitingFor } = useNativeChatTranscriptTail(working, awaitingInput, {
+  const { tailRow, waitingFor, delivering } = useNativeChatTranscriptTail(working, awaitingInput, {
     shown,
     liveTurnKey,
     deliveryNotices,
@@ -180,7 +180,8 @@ export function NativeChatMessageList({
       stopping,
       activityText: turnActivity?.text,
       retry: turnActivity?.retry ?? null,
-      waitingFor
+      waitingFor,
+      delivering
     }
   })
   useNativeChatSideChatForkPointReport(forkPoint)

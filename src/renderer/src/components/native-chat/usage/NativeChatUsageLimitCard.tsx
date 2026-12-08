@@ -131,6 +131,10 @@ export function NativeChatUsageLimitCard({
   const cancelAutoTime = scheduled
     ? formatCardClock(scheduled.resetsAt, 'components.native-chat.usageLimitActions.cancelAt')
     : null
+  const ownResetTime =
+    resetAt === undefined
+      ? null
+      : formatCardClock(resetAt, 'components.native-chat.usageLimitActions.resumeOnResetAt', true)
   const manualTime = manualAt === undefined ? null : formatCardClock(manualAt, manualCopyKey, true)
   const manualTooltipTime = manualAt === undefined ? null : formatCardClock(manualAt, manualCopyKey)
   const sameTime = scheduled !== null && scheduled.resetsAt === manualAt
@@ -184,6 +188,10 @@ export function NativeChatUsageLimitCard({
 
   // The in-place switch supersedes the host-account switcher and handing off to a new chat.
   const switchAction = actions?.agentSwitch
+  const shownClockAuto =
+    phase === 'waiting' ? clockAuto : phase === 'unknown' && scheduled ? scheduled : null
+  const showResumeMenu = Boolean(actions?.canAutoSwitch && localSetting && shownClockAuto !== null)
+
   const moreItems: UsageLimitMoreItem[] = [
     ...(actions?.handOff && !switchAction
       ? [
@@ -231,7 +239,8 @@ export function NativeChatUsageLimitCard({
         ]
       : []),
     // In waiting, the pressed clock cancels when both times agree; otherwise More names the later one.
-    ...(scheduled && phase === 'waiting' && !sameTime
+    // When the clock opens the switch-or-reset menu, cancel lives inside that menu instead.
+    ...(scheduled && phase === 'waiting' && !sameTime && !showResumeMenu
       ? [
           {
             key: 'cancel',
@@ -259,11 +268,9 @@ export function NativeChatUsageLimitCard({
       : [])
   ]
 
-  const shownClockAuto =
-    phase === 'waiting' ? clockAuto : phase === 'unknown' && scheduled ? scheduled : null
   // The labeled clock already names the schedule; the summary still says it.
   const subline =
-    switchAction && phase === 'waiting' && sameTime && shownClockAuto !== null
+    switchAction && !showResumeMenu && phase === 'waiting' && sameTime && shownClockAuto !== null
       ? null
       : words.subline
   const continueButton = (
@@ -284,6 +291,18 @@ export function NativeChatUsageLimitCard({
       portalOwnerId={portalOwnerId}
     />
   )
+  const autoContinueTool = shownClockAuto ? (
+    // Locally, a host still loading or yet to publish offers the setting as "off".
+    <UsageLimitAutoContinueTool
+      auto={shownClockAuto}
+      autoTime={cancelAutoTime ?? autoTime}
+      ownResetTime={ownResetTime}
+      canAutoSwitch={showResumeMenu}
+      disabled={!actionable}
+      closing={closing}
+      portalOwnerId={portalOwnerId}
+    />
+  ) : null
 
   return (
     <NativeChatDockJoinedCardFrame data-native-chat-usage-card="">
@@ -339,14 +358,7 @@ export function NativeChatUsageLimitCard({
               {slotKey === 'tools' ? (
                 <>
                   {actions?.account ? <span className="contents">{actions.account}</span> : null}
-                  {shownClockAuto ? (
-                    // Locally, a host still loading or yet to publish offers the setting as "off".
-                    <UsageLimitAutoContinueTool
-                      auto={shownClockAuto}
-                      autoTime={cancelAutoTime ?? autoTime}
-                      disabled={!actionable}
-                    />
-                  ) : null}
+                  {autoContinueTool}
                 </>
               ) : (
                 continueButton
@@ -363,6 +375,8 @@ export function NativeChatUsageLimitCard({
           <UsageLimitFocusSlot key={slotKey} pendingFocus={pendingFocus}>
             {slotKey === 'continue' ? (
               continueButton
+            ) : showResumeMenu ? (
+              autoContinueTool
             ) : shownClockAuto ? (
               <AutoContinueLabeledTool
                 auto={shownClockAuto}

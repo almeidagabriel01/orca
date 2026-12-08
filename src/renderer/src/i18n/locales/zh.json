@@ -596,6 +596,7 @@
       "modelListFallback": "内置列表。Orca 无法从此主机获取模型列表",
       "chatUnavailableOnWindows": "{{value0}} 聊天暂不支持 Windows，因此 {{value0}} 会在此主机的终端中打开。macOS 或 Linux 主机上的聊天仍可正常使用",
       "undetectedCommandHint": "如果 {{agent}} CLI 安装在 PATH 之外，请输入其在此主机上的可执行文件完整路径",
+      "chatCommandTerminalOnly": "“命令”设置仅在 {{agent}} 以 CLI 方式打开时生效。聊天会使用 {{command}} 启动 {{agent}}",
       "permissionMixed": "混合",
       "choiceChipRemove": "移除 {{flag}}",
       "choiceChipTooltip": "由 {{choice}} 添加，移除后使用默认值",
@@ -604,9 +605,6 @@
       "defaultSurfaceServerDescription": "{{host}} 自行启动的智能体（例如通过其 CLI 或编排工作者启动）所用的默认设置。你从这台电脑打开的智能体遵循“这台电脑”的选择",
       "hideAgentDetails": "隐藏 {{agent}} 详情",
       "showAgentDetails": "显示 {{agent}} 详情",
-      "defaultSurfaceServerTitle": "按 {{host}} 上的方式打开智能体",
-      "projectSurfaceFallbackNoChats": "此主机无法运行聊天",
-      "projectSurfaceFallbackToast": "{{agent}} 已在终端中打开：{{reason}}。",
       "emptyWorkspace": {
         "title": "打开没有标签页的工作区时",
         "keyword": "工作区",
@@ -618,7 +616,10 @@
         "openAsTerminal": "终端",
         "descriptionDefaultAgent": "+ 菜单中的任意项、项目的默认智能体（否则为全局默认）或无。",
         "defaultAgent": "默认智能体"
-      }
+      },
+      "projectSurfaceFallbackToast": "{{agent}} 已在终端中打开：{{reason}}。",
+      "projectSurfaceFallbackNoChats": "此主机无法运行聊天",
+      "defaultSurfaceServerTitle": "按 {{host}} 上的方式打开智能体"
     },
     "followSymlinkedDirectoriesKeywords": {
       "symlink": "符号链接",
@@ -1640,19 +1641,6 @@
         "unvetted": "未经验证的版本可能无法运行；允许降级到旧版。"
       }
     },
-    "projectRunHost": {
-      "useGlobal": "使用全局默认值（{{value0}}）",
-      "label": "运行于",
-      "description": "创建并运行此项目新工作区的主机。创建时仍可选择其他主机。"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} 不再运行重任务，因此改用 {{value1}}。"
-    },
-    "heavyRunHostDefault": {
-      "label": "重任务运行于",
-      "description": "当项目没有自己的“运行于”主机时，新工作区和重命令发往的主机。“自动”会继续按项目选择。",
-      "automatic": "自动"
-    },
     "projectAgentDefaults": {
       "title": "智能体默认设置",
       "description": "此项目中新工作的默认智能体、以聊天还是终端打开、模型和账户。未设置的选项沿用此主机的默认值。",
@@ -1671,6 +1659,19 @@
       "reset": "重置为主机默认值",
       "saveFailed": "无法保存项目默认设置。请检查连接，并在需要时更新项目的运行时。",
       "keywords": "智能体 模型 推理 力度 账户 默认 打开方式 聊天 终端 界面"
+    },
+    "heavyRunHostDefault": {
+      "label": "重任务运行于",
+      "description": "当项目没有自己的“运行于”主机时，新工作区和重命令发往的主机。“自动”会继续按项目选择。",
+      "automatic": "自动"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} 不再运行重任务，因此改用 {{value1}}。"
+    },
+    "projectRunHost": {
+      "useGlobal": "使用全局默认值（{{value0}}）",
+      "label": "运行于",
+      "description": "创建并运行此项目新工作区的主机。创建时仍可选择其他主机。"
     },
     "integrations": {
       "gitea": {
@@ -8267,18 +8268,27 @@
           "67e3c33670": "OpenCode Go 会话 cookie",
           "ea631977b5": "配置 OpenCode Go 提供商设置",
           "4ac10b4d08": "OpenCode Go",
-          "db209ee572": "移除",
           "8a0f870153": "重新验证",
+          "db209ee572": "移除",
+          "c2aee76420": "从本机 Gemini CLI 提取 OAuth 凭据，供 {{value0}} Google 登录，可能随 CLI 更新失效",
+          "96f3649526": "使用 Gemini CLI 凭据(实验)",
+          "d676c41fc6": "从本机 Gemini CLI 提取 Google OAuth 凭据，可能随 CLI 更新失效",
+          "0c7f915b01": "使用 Gemini CLI 凭据",
+          "973741a871": "配置 Gemini 提供商设置",
+          "0c64dc2a64": "Gemini CLI（旧版）",
           "3d245ef7d9": "Codex 报告此登录已过时",
           "589eba1eee": "需要重新授权",
           "e74831fb6b": "当前",
+          "b4c9450319": "{{value0}} 没有受管理的 Codex 账户，Orca 将使用该环境的系统默认 Codex 登录，直到你在此处添加一个",
           "93c47b333a": "需要登录",
+          "f2a265f8c7": "系统默认",
           "c0a52abfc5": "正在显示 {{value0}} 的账户，新账户会添加到此处",
           "94d351af4a": "账户",
           "d0d53b7eb0": "管理 Orca 使用哪个 Codex 账户进行实时速率限制提取",
           "340d6f7a85": "每个账户在 Orca 中都保留自己的本地登录上下文，账户身份验证保留在此设备上",
           "cedfab35ab": "Orca 可使用系统默认 Codex 登录，仅当你需要在 Orca 中快速切换账户时才添加账户",
           "ef91cfa06b": "Codex",
+          "3fe7862418": "{{value0}} 没有受管理的 Claude 账户，Orca 将使用该环境的系统默认 Claude 登录，直到你在此处添加一个",
           "fcc4093fc1": "使用 {{value0}} 的 Codex 登录信息。",
           "72b36ea174": "Orca 可使用系统默认 Claude 登录，仅当你需要快速切换且不想迁移聊天会话时才添加账户",
           "26ef4b55be": "Claude",
@@ -8334,6 +8344,8 @@
           "accountScopePrefix": "账户范围",
           "accountScopeRemoteServerUnnamed": "远程服务器",
           "remoteScopeAuthContext": "每个账户在 {{value0}} 上保留自己的登录上下文",
+          "remoteEmptyClaudeAccounts": "{{value0}} 上没有受管理的 Claude 账户，它使用其系统默认的 Claude 登录，请在该服务器上添加账户",
+          "remoteEmptyCodexAccounts": "{{value0}} 上没有受管理的 Codex 账户，它使用其系统默认的 Codex 登录，请在该服务器上添加账户",
           "codexSystemDefaultCustomProvider": "自定义提供商 — 不跟踪使用情况",
           "codexSystemDefaultNeedsSignIn": "未找到 {{value0}} 的 Codex 登录信息",
           "codexConfigSyncMissingSource": "由于缺少 {{value0}}，Codex 仍在使用上次同步的设置，请恢复该文件以恢复同步",
@@ -8388,16 +8400,10 @@
           "4d41177f74": "MiniMax 会话 Cookie",
           "7e9977b560": "添加账户",
           "109431f707": "OpenCode Go 工作区 ID",
-          "remoteEmptyClaudeOwnLogin": "{{value0}} 上没有托管的 Claude 账户。它使用自己的 Claude 登录；请在该服务器上添加账户。",
-          "remoteEmptyCodexOwnLogin": "{{value0}} 上没有托管的 Codex 账户。它使用自己的 Codex 登录；请在该服务器上添加账户。",
-          "emptyClaudeOwnLogin": "{{value0}} 没有托管的 Claude 账户。在你于此处添加账户之前，Orca 将使用该环境自己的 Claude 登录。",
           "emptyCodexOwnLogin": "{{value0}} 没有托管的 Codex 账户。在你于此处添加账户之前，Orca 将使用该环境自己的 Codex 登录。",
-          "c2aee76420": "从本机 Gemini CLI 提取 OAuth 凭据，供 {{value0}} Google 登录，可能随 CLI 更新失效",
-          "96f3649526": "使用 Gemini CLI 凭据(实验)",
-          "d676c41fc6": "从本机 Gemini CLI 提取 Google OAuth 凭据，可能随 CLI 更新失效",
-          "0c7f915b01": "使用 Gemini CLI 凭据",
-          "973741a871": "配置 Gemini 提供商设置",
-          "0c64dc2a64": "Gemini CLI（旧版）"
+          "emptyClaudeOwnLogin": "{{value0}} 没有托管的 Claude 账户。在你于此处添加账户之前，Orca 将使用该环境自己的 Claude 登录。",
+          "remoteEmptyCodexOwnLogin": "{{value0}} 上没有托管的 Codex 账户。它使用自己的 Codex 登录；请在该服务器上添加账户。",
+          "remoteEmptyClaudeOwnLogin": "{{value0}} 上没有托管的 Claude 账户。它使用自己的 Claude 登录；请在该服务器上添加账户。"
         },
         "AdvancedPane": {
           "40b29e0bf3": "重新启动",
@@ -20836,6 +20842,8 @@
         "interruptedAfter": "{{value0}} 后中断",
         "failedAfter": "{{value0}} 后失败",
         "toggleDetails": "切换回合详情",
+        "waitingFor": "正在等待 {{agent}}…",
+        "sendingTo": "正在发送给 {{agent}}…",
         "compacting": "正在压缩上下文…",
         "rateLimitedRetryingInAttempts": "已达到速率限制 · {{duration}}后重试 ({{attempt}}/{{maxAttempts}})",
         "rateLimitedRetryingIn": "已达到速率限制 · {{duration}}后重试",
@@ -22286,6 +22294,13 @@
       "htmlViewCode": "代码",
       "htmlViewPreview": "预览",
       "htmlViewPreviewWaiting": "此代码块完成后即可预览",
+      "account": {
+        "followHost": "所选账户",
+        "title": "账户",
+        "locked": "此聊天会保留其开始时使用的账户。",
+        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
+        "changeFailed": "无法更改账户。"
+      },
       "agentSwitch": {
         "title": "继续使用",
         "hostAccount": "主机账户",
@@ -22308,13 +22323,6 @@
         "busyHint": "代理仍在回复。选择账号会先停止当前轮次。",
         "refusedTurnRunning": "代理仍在回复，因此未切换对话。要停止当前轮次并在 {{target}} 上继续吗？",
         "agyEveryChat": "切换所有 Antigravity 对话"
-      },
-      "account": {
-        "followHost": "所选账户",
-        "title": "账户",
-        "locked": "此聊天会保留其开始时使用的账户。",
-        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
-        "changeFailed": "无法更改账户。"
       },
       "notes": {
         "add": "添加",
@@ -23980,24 +23988,6 @@
         "removeSentNotes": "移除"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "侧边聊天",
-        "close": "关闭 {{name}}",
-        "new": "新建侧边聊天",
-        "newShort": "新建",
-        "starting": "正在启动…",
-        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
-        "slashHint": "你也可以在聊天中输入 /side。",
-        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
-        "cannotFork": "此聊天无法启动侧边聊天。",
-        "startFailed": "侧边聊天未能启动。请重试。"
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
-      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24052,6 +24042,24 @@
           "showAntigravityClaudeGpt": "在状态栏中显示 Claude/GPT",
           "showAntigravityClaudeGptDesc": "在状态栏中除会话和每周外，还包含 Antigravity Claude/GPT 池窗口"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
+      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "侧边聊天",
+        "close": "关闭 {{name}}",
+        "new": "新建侧边聊天",
+        "newShort": "新建",
+        "starting": "正在启动…",
+        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
+        "slashHint": "你也可以在聊天中输入 /side。",
+        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
+        "cannotFork": "此聊天无法启动侧边聊天。",
+        "startFailed": "侧边聊天未能启动。请重试。"
       }
     }
   },
@@ -25290,6 +25298,7 @@
         "kimiConfigInvalid": "Kimi 的配置无效。请在重试前检查执行主机上的模型和提供者配置",
         "kimiContinueSessionConflict": "Kimi 收到了冲突的选项：--continue, --session。请在重试前修正生成预设或 CLI 参数",
         "commandTemplateEmptyDictationCleanup": "听写整理的命令模板为空",
+        "claudeCliCannotRunToolFree": "Claude Code 需要更新",
         "dictationCleanupAgentUnsupported": "请在“设置 -> 语音 -> 整理”中为 AI 整理选择受支持的智能体；支持的智能体：{{agents}}，或选择“自定义命令”",
         "agentCannotGenerateDictationCleanup": "智能体“{{agent}}”不支持听写整理，支持的智能体：{{agents}}，或选择“自定义命令”"
       },
@@ -25912,11 +25921,11 @@
       "action": "重命名",
       "label": "显示名称",
       "unsupportedHost": "请更新 {{host}} 上的 Orca 以在那里更改此设置",
-      "title": "重命名账户",
-      "description": "只会更改 Orca 中显示的名称，留空则显示 {{email}}",
-      "reset": "重置为默认",
+      "save": "保存",
       "cancel": "取消",
-      "save": "保存"
+      "reset": "重置为默认",
+      "description": "只会更改 Orca 中显示的名称，留空则显示 {{email}}",
+      "title": "重命名账户"
     },
     "selection": {
       "claudeRemoteWslDefaultUnavailable": "暂时还不能把这台主机的 WSL 账户切回系统默认",
@@ -25924,15 +25933,15 @@
       "codexSystemDefaultIncludingWsl": "使用你当前 {{value0}} 的 Codex 登录（包括 WSL）",
       "systemDefaultIncludingWsl": "{{value0}} · 包括 WSL"
     },
-    "defaultBadge": "默认",
-    "ownLogin": "此电脑的登录",
     "cliNotInstalled": {
       "title": "{{host}} 上未安装 {{name}}。",
       "hint": "请在那里安装 {{name}} CLI 以登录并添加账户。",
       "checkAgain": "重新检查",
       "howTo": "如何安装",
       "thisHost": "此主机"
-    }
+    },
+    "ownLogin": "此电脑的登录",
+    "defaultBadge": "默认"
   },
   "osDocumentOpen": {
     "failed": "无法打开文件"
@@ -27552,8 +27561,6 @@
     "installAgent": "安装 {{agent}}",
     "chatTag": "（聊天）",
     "agents": "智能体",
-    "noChat": "{{agent}} 不支持聊天",
-    "noTerminal": "{{agent}} 不支持终端",
     "openAsChat": "以聊天方式打开",
     "openAsTerminal": "以终端方式打开",
     "workspaceStartupFailed": "无法启动 {{agent}}。请检查此设置中的参数并重试",
@@ -27729,6 +27736,18 @@
         "attemptsExhausted": "多次尝试后仍未完成"
       },
       "finishPending": "之前一次到 {{distro}} 主机的移动已在主机上完成。Orca 会在重启时在此处完成它，也可以点击“重新检查”立即完成"
+    },
+    "bridgePrompt": {
+      "label": "将项目移至 {{distro}} 主机",
+      "titleOne": "将 1 个项目移至 {{distro}} 主机",
+      "titleMany": "将 {{n}} 个项目移至 {{distro}} 主机",
+      "why": "Git 和终端会更快、更可靠。",
+      "waits": "如果这些项目中仍有程序在运行，移动会等待其完成。Orca 不会替你停止它。",
+      "move": "移动…",
+      "notNow": "以后再说",
+      "dontAskAgain": "不再询问",
+      "choiceFailed": "无法保存你的选择。请重试。",
+      "choiceBusy": "{{distro}} 正忙，无法保存这个选择。请稍后再试。"
     }
   },
   "automations": {
@@ -30993,6 +31012,9 @@
         "cancelRunning": "取消生成",
         "edit": "编辑描述",
         "signedOut": "{{agent}} 未登录。请先登录，然后重试",
+        "signIn": "登录",
+        "signInAgent": "登录 {{agent}}",
+        "signInToGenerate": "登录以生成…",
         "usageLimit": "{{agent}} 已达到使用上限。请稍后重试",
         "noImage": "{{agent}} 未生成图片。请尝试换一种描述方式",
         "timedOut": "{{agent}} 耗时过长。请重试",
@@ -31331,6 +31353,7 @@
           "reply": "收到，马上处理"
         },
         "connectAnother": "连接其他 Slack 工作区",
+        "continue": "继续设置",
         "connect": "连接 Slack",
         "openInSlack": "在 Slack 中给它发消息",
         "cancel": "取消"

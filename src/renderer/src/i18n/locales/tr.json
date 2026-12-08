@@ -1356,6 +1356,7 @@
       "modelListFallback": "Yerleşik liste. Orca bu ana makineden model listesi alamadı.",
       "chatUnavailableOnWindows": "{{value0}} Chat henüz Windows'ta kullanılamıyor, bu nedenle {{value0}} bu ana makinede bir terminalde açılır. macOS veya Linux ana makinesindeki sohbetler çalışmaya devam eder.",
       "undetectedCommandHint": "{{agent}} CLI, PATH dışında kuruluysa bu ana makinedeki yürütülebilir dosyanın tam yolunu girin.",
+      "chatCommandTerminalOnly": "Komut ayarı yalnızca {{agent}} CLI’da açıldığında geçerlidir. Sohbetler {{agent}} aracını {{command}} ile başlatır.",
       "permissionModeSurfaceDifference": "Terminaller {{terminal}} modunu, yeni sohbetler {{mode}} modunu kullanır.",
       "choiceChipRemove": "{{flag}} seçeneğini kaldır",
       "choiceChipTooltip": "{{choice}} tarafından eklendi. Varsayılana dönmek için kaldırın.",
@@ -1364,9 +1365,6 @@
       "hideAgentDetails": "{{agent}} ayrıntılarını gizle",
       "newAgentsTitle": "Yeni ajanlar",
       "defaultSurfaceServerDescription": "{{host}} cihazının CLI veya orkestrasyon işçileri üzerinden kendi başlattığı ajanlar için varsayılan ayar. Bu bilgisayardan açtığınız ajanlar, Bu bilgisayar seçeneğindeki ayarı kullanır.",
-      "defaultSurfaceServerTitle": "Ajanları {{host}} üzerindeki gibi aç",
-      "projectSurfaceFallbackNoChats": "Bu sunucu sohbet çalıştıramaz",
-      "projectSurfaceFallbackToast": "{{agent}} bir terminalde açıldı: {{reason}}.",
       "emptyWorkspace": {
         "title": "Sekmesiz bir çalışma alanı açılırken",
         "keyword": "çalışma alanı",
@@ -1378,7 +1376,10 @@
         "openAsTerminal": "Terminal",
         "descriptionDefaultAgent": "+ menüsünden herhangi bir öğe, projenin varsayılan ajanı (yoksa genel olan) veya hiçbir şey.",
         "defaultAgent": "Varsayılan ajan"
-      }
+      },
+      "projectSurfaceFallbackToast": "{{agent}} bir terminalde açıldı: {{reason}}.",
+      "projectSurfaceFallbackNoChats": "Bu sunucu sohbet çalıştıramaz",
+      "defaultSurfaceServerTitle": "Ajanları {{host}} üzerindeki gibi aç"
     },
     "followSymlinkedDirectoriesKeywords": {
       "symlink": "sembolik bağlantı",
@@ -2417,19 +2418,6 @@
         "unvetted": "Doğrulanmamış sürümler çalışmayabilir; eski sürümlere dönmek mümkündür."
       }
     },
-    "projectRunHost": {
-      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
-      "label": "Çalıştırma yeri",
-      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
-    },
-    "heavyRunHostDefault": {
-      "label": "Ağır işleri şurada çalıştır",
-      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
-      "automatic": "Otomatik"
-    },
     "projectAgentDefaults": {
       "title": "Ajan varsayılanları",
       "description": "Bu projedeki yeni işler için varsayılan ajan, sohbet mi terminal mi açılacağı, model ve hesap. Ayarlanmamış seçimler bu sunucunun varsayılanlarını devralır.",
@@ -2448,6 +2436,19 @@
       "reset": "Sunucu varsayılanlarına sıfırla",
       "saveFailed": "Proje varsayılanları kaydedilemedi. Bağlantıyı kontrol et ve gerekirse projenin çalışma ortamını güncelle.",
       "keywords": "ajan model akıl yürütme efor hesap varsayılan şu şekilde aç sohbet terminal yüzey"
+    },
+    "heavyRunHostDefault": {
+      "label": "Ağır işleri şurada çalıştır",
+      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
+      "automatic": "Otomatik"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
+    },
+    "projectRunHost": {
+      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
+      "label": "Çalıştırma yeri",
+      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
     },
     "integrations": {
       "gitea": {
@@ -9204,18 +9205,27 @@
           "0335bd31d5": "Oran sınırı verilerini almak için __Host-console_session dahil tam opencode.ai Cookie başlığını yapıştırın.",
           "ea631977b5": "OpenCode Go sağlayıcı ayarlarını yapılandırın.",
           "4ac10b4d08": "OpenCode Go",
-          "db209ee572": "Kaldır",
           "8a0f870153": "Yeniden kimlik doğrula",
+          "db209ee572": "Kaldır",
+          "c2aee76420": "{{value0}} için Google ile kimlik doğrulaması yapmak amacıyla yerel Gemini CLI kurulumunuzdan OAuth kimlik bilgilerini çıkarır. Bu, Orca'ya değil Gemini CLI uygulamasına verilen kimlik bilgilerini kullanır. Google, CLI'yi güncellerse bozulabilir. Kendi sorumluluğunuzda kullanın.",
+          "96f3649526": "Gemini CLI kimlik bilgilerini kullan (deneysel)",
+          "d676c41fc6": "Google ile kimlik doğrulaması yapmak amacıyla yerel Gemini CLI kurulumunuzdan OAuth kimlik bilgilerini çıkarır. Bu, Orca'ya değil Gemini CLI uygulamasına verilen kimlik bilgilerini kullanır. Google, CLI'yi güncellerse bozulabilir. Kendi sorumluluğunuzda kullanın.",
+          "0c7f915b01": "Gemini CLI kimlik bilgilerini kullan",
+          "973741a871": "Mevcut Gemini CLI oturumlarını kullanılabilir tutun. Gemini kimlik bilgileri Antigravity'de oturum açmanızı sağlamaz.",
+          "0c64dc2a64": "Gemini CLI (eski)",
           "3d245ef7d9": "Codex, bu girişin güncel olmadığını bildirdi",
           "589eba1eee": "Yeniden kimlik doğrulama gerekli",
           "e74831fb6b": "Etkin",
+          "b4c9450319": "{{value0}} için yönetilen Codex hesabı yok. Siz burada bir hesap ekleyene kadar Orca, o ortamın sistem varsayılan Codex girişini kullanacak.",
           "93c47b333a": "Giriş gerekli",
+          "f2a265f8c7": "Sistem varsayılanı",
           "c0a52abfc5": "{{value0}} için hesaplar gösteriliyor. Yeni hesaplar oraya eklenir.",
           "94d351af4a": "Hesaplar",
           "d0d53b7eb0": "Orca'nın canlı oran sınırı verilerini almak için hangi Codex hesabını kullanacağını yönetin.",
           "340d6f7a85": "Her hesap, Orca içinde kendi yerel giriş bağlamını korur. Hesap kimlik doğrulaması bu cihazda kalır.",
           "cedfab35ab": "İsteğe bağlı. Orca, normal Codex girişinizi kullanabilir; hesapları yalnızca Orca içinde hızlı geçiş yapmak istiyorsanız ekleyin.",
           "ef91cfa06b": "Codex",
+          "3fe7862418": "{{value0}} için yönetilen Claude hesabı yok. Siz burada bir hesap ekleyene kadar Orca, o ortamın sistem varsayılan Claude girişini kullanacak.",
           "fcc4093fc1": "{{value0}} üzerindeki Codex girişini kullanır.",
           "72b36ea174": "İsteğe bağlı. Orca, normal Claude girişinizi kullanabilir; hesapları yalnızca sohbet oturumlarını taşımadan hızlı geçiş yapmak istiyorsanız ekleyin.",
           "26ef4b55be": "Claude",
@@ -9271,6 +9281,8 @@
           "accountScopePrefix": "Hesap kapsamı",
           "accountScopeRemoteServerUnnamed": "Uzak sunucu",
           "remoteScopeAuthContext": "Her hesap, {{value0}} üzerinde kendi giriş bağlamını korur.",
+          "remoteEmptyClaudeAccounts": "{{value0}} üzerinde yönetilen Claude hesabı yok. Sistem varsayılan Claude girişini kullanır; hesapları o sunucuda ekleyin.",
+          "remoteEmptyCodexAccounts": "{{value0}} üzerinde yönetilen Codex hesabı yok. Sistem varsayılan Codex girişini kullanır; hesapları o sunucuda ekleyin.",
           "codexSystemDefaultCustomProvider": "Özel sağlayıcı, kullanım izlenmiyor.",
           "codexSystemDefaultNeedsSignIn": "{{value0}} için Codex girişi bulunamadı.",
           "codexConfigSyncMissingSource": "{{value0}} eksik olduğu için Codex hâlâ son senkronize ettiği ayarları kullanıyor. Senkronizasyonu sürdürmek için o dosyayı geri yükleyin.",
@@ -9321,16 +9333,10 @@
           "4d41177f74": "MiniMax Oturum Çerezi",
           "7e9977b560": "Hesap Ekle",
           "109431f707": "OpenCode Go Çalışma Alanı Kimliği",
-          "remoteEmptyClaudeOwnLogin": "{{value0}} üzerinde yönetilen Claude hesabı yok. Kendi Claude oturumunu kullanıyor; hesapları o sunucuda ekle.",
-          "remoteEmptyCodexOwnLogin": "{{value0}} üzerinde yönetilen Codex hesabı yok. Kendi Codex oturumunu kullanıyor; hesapları o sunucuda ekle.",
-          "emptyClaudeOwnLogin": "{{value0}} için yönetilen Claude hesabı yok. Buraya bir hesap ekleyene kadar Orca o ortamın kendi Claude oturumunu kullanacak.",
           "emptyCodexOwnLogin": "{{value0}} için yönetilen Codex hesabı yok. Buraya bir hesap ekleyene kadar Orca o ortamın kendi Codex oturumunu kullanacak.",
-          "c2aee76420": "{{value0}} için Google ile kimlik doğrulaması yapmak amacıyla yerel Gemini CLI kurulumunuzdan OAuth kimlik bilgilerini çıkarır. Bu, Orca'ya değil Gemini CLI uygulamasına verilen kimlik bilgilerini kullanır. Google, CLI'yi güncellerse bozulabilir. Kendi sorumluluğunuzda kullanın.",
-          "96f3649526": "Gemini CLI kimlik bilgilerini kullan (deneysel)",
-          "d676c41fc6": "Google ile kimlik doğrulaması yapmak amacıyla yerel Gemini CLI kurulumunuzdan OAuth kimlik bilgilerini çıkarır. Bu, Orca'ya değil Gemini CLI uygulamasına verilen kimlik bilgilerini kullanır. Google, CLI'yi güncellerse bozulabilir. Kendi sorumluluğunuzda kullanın.",
-          "0c7f915b01": "Gemini CLI kimlik bilgilerini kullan",
-          "973741a871": "Mevcut Gemini CLI oturumlarını kullanılabilir tutun. Gemini kimlik bilgileri Antigravity'de oturum açmanızı sağlamaz.",
-          "0c64dc2a64": "Gemini CLI (eski)"
+          "emptyClaudeOwnLogin": "{{value0}} için yönetilen Claude hesabı yok. Buraya bir hesap ekleyene kadar Orca o ortamın kendi Claude oturumunu kullanacak.",
+          "remoteEmptyCodexOwnLogin": "{{value0}} üzerinde yönetilen Codex hesabı yok. Kendi Codex oturumunu kullanıyor; hesapları o sunucuda ekle.",
+          "remoteEmptyClaudeOwnLogin": "{{value0}} üzerinde yönetilen Claude hesabı yok. Kendi Claude oturumunu kullanıyor; hesapları o sunucuda ekle."
         },
         "AdvancedPane": {
           "40b29e0bf3": "Yeniden başlat",
@@ -21993,6 +21999,8 @@
         "responding": "Ajan yanıt veriyor",
         "working": "Çalışıyor…",
         "stopping": "Durduruluyor…",
+        "waitingFor": "{{agent}} bekleniyor…",
+        "sendingTo": "Gönderiliyor: {{agent}}…",
         "queueAfterStop": "Durduktan sonra işlenecek bir mesajı sıraya alın",
         "sendAfterStop": "Durduktan sonra işlenecek bir mesaj gönderin",
         "thinking": "Düşünüyor",
@@ -22009,8 +22017,7 @@
         "serverBusyRetryingInAttempts": "Sunucu meşgul · {{duration}} sonra yeniden deneniyor ({{attempt}}/{{maxAttempts}})",
         "serverBusyRetryingIn": "Sunucu meşgul · {{duration}} sonra yeniden deneniyor",
         "serverBusyRetryingAttempts": "Sunucu meşgul · yeniden deneniyor ({{attempt}}/{{maxAttempts}})",
-        "serverBusyRetrying": "Sunucu meşgul · yeniden deneniyor",
-        "waitingFor": "{{agent}} bekleniyor…"
+        "serverBusyRetrying": "Sunucu meşgul · yeniden deneniyor"
       },
       "backgroundTasks": {
         "monitoring": "Arka plan görevleri izleniyor",
@@ -23393,6 +23400,13 @@
       "signIn": {
         "title": "Sohbete başlamak için {{agent}} oturumunuzu açın"
       },
+      "account": {
+        "followHost": "Seçili hesap",
+        "title": "Hesap",
+        "locked": "Bu sohbet başladığı hesabı korur.",
+        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
+        "changeFailed": "Hesap değiştirilemedi."
+      },
       "agentSwitch": {
         "title": "Şununla devam et",
         "hostAccount": "Sunucu hesabı",
@@ -23415,13 +23429,6 @@
         "busyHint": "Ajan yanıt veriyor. Bir hesap seçmek önce turu durdurur.",
         "refusedTurnRunning": "Ajan hâlâ yanıt veriyor, bu yüzden sohbet değiştirilmedi. Tur durdurulup {{target}} üzerinde devam edilsin mi?",
         "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir"
-      },
-      "account": {
-        "followHost": "Seçili hesap",
-        "title": "Hesap",
-        "locked": "Bu sohbet başladığı hesabı korur.",
-        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
-        "changeFailed": "Hesap değiştirilemedi."
       },
       "reply": {
         "action": "Yanıtla",
@@ -24996,24 +25003,6 @@
         "removeSentNotes": "Kaldır"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Yan sohbet",
-        "close": "{{name}} kapat",
-        "new": "Yeni yan sohbet",
-        "newShort": "Yeni",
-        "starting": "Başlatılıyor…",
-        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
-        "slashHint": "Sohbette /side da yazabilirsin.",
-        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
-        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
-        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
-      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -25068,6 +25057,24 @@
           "showAntigravityClaudeGpt": "Durum çubuğunda Claude/GPT'yi göster",
           "showAntigravityClaudeGptDesc": "Durum çubuğunda oturum ve haftalıkla birlikte Antigravity Claude/GPT havuz pencerelerini de göster"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
+      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Yan sohbet",
+        "close": "{{name}} kapat",
+        "new": "Yeni yan sohbet",
+        "newShort": "Yeni",
+        "starting": "Başlatılıyor…",
+        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
+        "slashHint": "Sohbette /side da yazabilirsin.",
+        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
+        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
+        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
       }
     }
   },
@@ -25556,6 +25563,7 @@
         "kimiConfigInvalid": "Kimi'nin yapılandırması geçersiz. Yeniden denemeden önce çalıştırma sunucusundaki model ve sağlayıcı yapılandırmasını kontrol edin.",
         "kimiContinueSessionConflict": "Kimi çakışan seçenekler aldı: --continue, --session. Yeniden denemeden önce metin oluşturma tarifini veya CLI argümanlarını düzeltin.",
         "commandTemplateEmptyDictationCleanup": "Dikte düzeltmesi için komut şablonu boş.",
+        "claudeCliCannotRunToolFree": "Claude Code'un güncellenmesi gerekiyor.",
         "dictationCleanupAgentUnsupported": "Yapay zekâ ile düzeltme için Ayarlar -> Ses -> Düzeltme bölümünde desteklenen bir ajan seçin. Desteklenen ajanlar: {{agents}} veya Özel komut.",
         "agentCannotGenerateDictationCleanup": "“{{agent}}” ajanı dikte düzeltmesini desteklemiyor. Desteklenen ajanlar: {{agents}} veya Özel komut."
       },
@@ -26380,14 +26388,12 @@
       "action": "Yeniden adlandır",
       "label": "Görünen Ad",
       "unsupportedHost": "Bu ayarı orada değiştirmek için {{host}} üzerindeki Orca'yı güncelleyin.",
-      "title": "Hesabı yeniden adlandır",
-      "description": "Yalnızca Orca’da görünen ad değişir. {{email}} adresinin görünmesi için bu alanı boş bırakın.",
-      "reset": "Varsayılana sıfırla",
+      "save": "Kaydet",
       "cancel": "İptal",
-      "save": "Kaydet"
+      "reset": "Varsayılana sıfırla",
+      "description": "Yalnızca Orca’da görünen ad değişir. {{email}} adresinin görünmesi için bu alanı boş bırakın.",
+      "title": "Hesabı yeniden adlandır"
     },
-    "defaultBadge": "varsayılan",
-    "ownLogin": "Bu bilgisayarın oturumu",
     "cliNotInstalled": {
       "title": "{{name}}, {{host}} üzerinde yüklü değil.",
       "hint": "Oturum açmak ve hesap eklemek için {{name}} CLI'yi oraya yükle.",
@@ -26395,6 +26401,8 @@
       "howTo": "Nasıl yüklenir",
       "thisHost": "bu sunucu"
     },
+    "ownLogin": "Bu bilgisayarın oturumu",
+    "defaultBadge": "varsayılan",
     "lastSignedInTooltip": "Son oturum açma: {{value0}}",
     "search": {
       "placeholder": "Hesap ara…",
@@ -27986,6 +27994,18 @@
         "attemptsExhausted": "birkaç denemeden sonra tamamlanamadı"
       },
       "finishPending": "{{distro}} ana makinesine yapılan önceki bir taşıma orada tamamlandı. Orca bu taşımayı burada yeniden başladığında ya da şimdi Yeniden kontrol et ile tamamlar."
+    },
+    "bridgePrompt": {
+      "label": "Projeleri {{distro}} ana bilgisayarına taşı",
+      "titleOne": "1 projeyi {{distro}} ana bilgisayarına taşı",
+      "titleMany": "{{n}} projeyi {{distro}} ana bilgisayarına taşı",
+      "why": "Git ve terminaller daha hızlı ve daha güvenilir çalışır.",
+      "waits": "Bu projelerde hâlâ çalışan bir şey varsa taşıma onu bekler. Orca bunu sizin yerinize durdurmaz.",
+      "move": "Taşı…",
+      "notNow": "Şimdi değil",
+      "dontAskAgain": "Bir daha sorma",
+      "choiceFailed": "Seçiminiz kaydedilemedi. Yeniden deneyin.",
+      "choiceBusy": "{{distro}} meşgulken bu seçim kaydedilemedi. Birazdan yeniden deneyin."
     }
   },
   "automations": {
@@ -30947,6 +30967,7 @@
           "reply": "Hemen ilgileniyorum."
         },
         "connectAnother": "Başka bir Slack çalışma alanı bağla",
+        "continue": "Kuruluma devam et",
         "connect": "Slack’e bağlan",
         "openInSlack": "Slack’te mesaj gönder",
         "cancel": "İptal"
@@ -31205,6 +31226,9 @@
         "cancelRunning": "Oluşturmayı iptal et",
         "edit": "Açıklamayı düzenle",
         "signedOut": "{{agent}} oturumu açık değil. Oturum açıp yeniden deneyin.",
+        "signIn": "Oturum aç",
+        "signInAgent": "{{agent}} oturumu aç",
+        "signInToGenerate": "Oluşturmak için oturum açın…",
         "usageLimit": "{{agent}} kullanım sınırına ulaştı. Daha sonra yeniden deneyin.",
         "noImage": "{{agent}} bir görsel oluşturmadı. Açıklamanızı farklı sözcüklerle yazmayı deneyin.",
         "timedOut": "{{agent}} zamanında yanıt vermedi. Yeniden deneyin.",
@@ -31866,6 +31890,7 @@
     "noModels": "Aramanızla eşleşen model yok.",
     "argumentsTerminalHint": "Yalnızca terminal (CLI) başlatmaları için geçerlidir",
     "searchAgentModels": "{{agent}} modellerini ara…",
+    "searchAllModelsAndAgents": "Tüm modellerde ve ajanlarda ara",
     "moreModelsWithCount": "Daha fazla model ({{total}})",
     "search": "Ara, ör. Opus 5.5…",
     "configure": "{{agent}} yapılandır",
@@ -31893,11 +31918,10 @@
     "installAgent": "{{agent}} yükle",
     "chatTag": "(Sohbet)",
     "agents": "Ajanlar",
-    "noChat": "{{agent}} için sohbet yok",
     "noTerminal": "{{agent}} için terminal yok",
+    "noChat": "{{agent}} için sohbet yok",
     "openAsChat": "Sohbet olarak aç",
-    "openAsTerminal": "Terminal olarak aç",
-    "searchAllModelsAndAgents": "Tüm modellerde ve ajanlarda ara"
+    "openAsTerminal": "Terminal olarak aç"
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} bir tarayıcı sekmesini kontrol ediyor",

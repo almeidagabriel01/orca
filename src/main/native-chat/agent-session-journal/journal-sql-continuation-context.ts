@@ -144,7 +144,7 @@ function readJournalDomainContinuationContext(
       )
     }
   }
-  if (boundary?.checkConsumedAfterSequence !== undefined) {
+  if (boundary?.checkConsumedAtOrAfterFence !== undefined) {
     return {
       cursor,
       items: [],
@@ -154,7 +154,7 @@ function readJournalDomainContinuationContext(
       handoffAlreadyConsumed: hasAcceptedOrdinarySubmissionAfter(
         db,
         target,
-        boundary.checkConsumedAfterSequence,
+        boundary.checkConsumedAtOrAfterFence,
         boundary.beforeFence,
         agentJournalSubmissionKey(boundary.excludeSubmission)
       )

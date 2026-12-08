@@ -235,3 +235,8 @@ export const AgentSessionAgentSwitchMarkSchema = lazyZodSchema(() =>
       .optional()
   })
 )
+
+export type AgentSwitchBlockFields = {
+  /** On the row a switch writes: the agent and account the chat continues on. */
+  agentSwitch?: AgentSessionAgentSwitchMark
+}

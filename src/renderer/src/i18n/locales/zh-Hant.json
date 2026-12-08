@@ -1328,14 +1328,12 @@
       "modelListFallback": "內建清單。Orca 無法從此主機取得模型清單。",
       "chatUnavailableOnWindows": "{{value0}} Chat 尚不支援 Windows，因此 {{value0}} 會在此主機的終端機中開啟。macOS 或 Linux 主機上的聊天仍可正常使用。",
       "undetectedCommandHint": "如果 {{agent}} CLI 安裝在 PATH 之外，請輸入其在此主機上的可執行檔完整路徑。",
+      "chatCommandTerminalOnly": "「命令」設定僅在 {{agent}} 以 CLI 方式開啟時生效。聊天會使用 {{command}} 啟動 {{agent}}。",
       "agentActions": "{{agent}} 操作",
       "showAgentDetails": "顯示 {{agent}} 詳細資訊",
       "hideAgentDetails": "隱藏 {{agent}} 詳細資訊",
       "newAgentsTitle": "新代理程式",
       "defaultSurfaceServerDescription": "{{host}} 自行啟動代理程式時的預設開啟方式，例如透過它的 CLI 或編排工作行程啟動。你從這台電腦開啟的代理程式，則依照本機的設定。",
-      "defaultSurfaceServerTitle": "依 {{host}} 上的方式開啟代理程式",
-      "projectSurfaceFallbackNoChats": "此主機無法執行聊天",
-      "projectSurfaceFallbackToast": "{{agent}} 已在終端機中開啟：{{reason}}。",
       "emptyWorkspace": {
         "title": "開啟沒有分頁的工作區時",
         "keyword": "工作區",
@@ -1347,7 +1345,10 @@
         "openAsTerminal": "終端機",
         "descriptionDefaultAgent": "+ 選單中的任一項目、專案的預設代理程式（否則為全域預設）或無。",
         "defaultAgent": "預設代理程式"
-      }
+      },
+      "projectSurfaceFallbackToast": "{{agent}} 已在終端機中開啟：{{reason}}。",
+      "projectSurfaceFallbackNoChats": "此主機無法執行聊天",
+      "defaultSurfaceServerTitle": "依 {{host}} 上的方式開啟代理程式"
     },
     "followSymlinkedDirectoriesKeywords": {
       "symlink": "符號連結",
@@ -2366,19 +2367,6 @@
         "unvetted": "未經驗證的版本可能無法正常運作；可降級至舊版。"
       }
     },
-    "projectRunHost": {
-      "useGlobal": "使用全域預設值（{{value0}}）",
-      "label": "執行於",
-      "description": "建立並執行此專案新工作區的主機。建立時仍可選擇其他主機。"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} 不再執行重型工作，因此改用 {{value1}}。"
-    },
-    "heavyRunHostDefault": {
-      "label": "重型工作執行於",
-      "description": "當專案沒有自己的「執行於」主機時，新工作區和重型命令送往的主機。「自動」會繼續依專案選擇。",
-      "automatic": "自動"
-    },
     "projectAgentDefaults": {
       "title": "代理程式預設值",
       "description": "此專案中新工作的預設代理程式、以聊天或終端機開啟、模型和帳戶。未設定的選項沿用此主機的預設值。",
@@ -2397,6 +2385,19 @@
       "reset": "重設為主機預設值",
       "saveFailed": "無法儲存專案預設值。請檢查連線，並在需要時更新專案的執行環境。",
       "keywords": "代理程式 模型 推理 強度 帳戶 預設 開啟方式 聊天 終端機 介面"
+    },
+    "heavyRunHostDefault": {
+      "label": "重型工作執行於",
+      "description": "當專案沒有自己的「執行於」主機時，新工作區和重型命令送往的主機。「自動」會繼續依專案選擇。",
+      "automatic": "自動"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} 不再執行重型工作，因此改用 {{value1}}。"
+    },
+    "projectRunHost": {
+      "useGlobal": "使用全域預設值（{{value0}}）",
+      "label": "執行於",
+      "description": "建立並執行此專案新工作區的主機。建立時仍可選擇其他主機。"
     },
     "integrations": {
       "gitea": {
@@ -9030,18 +9031,27 @@
           "0335bd31d5": "貼上完整的 opencode.ai Cookie 標頭，包括 __Host-console_session，以進行速率限制擷取。",
           "ea631977b5": "設定 OpenCode Go 供應商設定。",
           "4ac10b4d08": "OpenCode Go",
-          "db209ee572": "移除",
           "8a0f870153": "重新驗證",
+          "db209ee572": "移除",
+          "c2aee76420": "從本機 Gemini CLI 安裝中擷取 OAuth 憑證，用於在 {{value0}} 透過 Google 進行身分驗證。這將使用頒發給 Gemini CLI 應用程式的憑證，而非 Orca。若 Google 更新 CLI，可能會失效。請自行承擔風險。",
+          "96f3649526": "使用 Gemini CLI 憑證（實驗）",
+          "d676c41fc6": "從本機 Gemini CLI 安裝中擷取 OAuth 憑證以透過 Google 認證。這將使用頒發給 Gemini CLI 應用程式的憑證，而非 Orca。若 Google 更新 CLI，可能會失效。請自行承擔風險。",
+          "0c7f915b01": "使用 Gemini CLI 憑證",
+          "973741a871": "讓現有的 Gemini CLI 工作階段保持可用。Gemini 憑證不會讓您登入 Antigravity。",
+          "0c64dc2a64": "Gemini CLI（舊版）",
           "3d245ef7d9": "Codex 報告此登入已過時",
           "589eba1eee": "需要重新驗證",
           "e74831fb6b": "目前",
+          "b4c9450319": "{{value0}} 沒有受管理的 Codex 帳戶。Orca 將使用該環境的系統預設 Codex 登入，直到你在此處新增一個。",
           "93c47b333a": "需要登入",
+          "f2a265f8c7": "系統預設",
           "c0a52abfc5": "正在顯示 {{value0}} 的帳戶。新帳戶會新增到此處。",
           "94d351af4a": "帳戶",
           "d0d53b7eb0": "管理 Orca 使用哪個 Codex 帳戶進行即時速率限制擷取。",
           "340d6f7a85": "每個帳戶在 Orca 中都保留自己的本機登入上下文。帳戶身分驗證資訊保留在此裝置上。",
           "cedfab35ab": "可選。Orca 可使用系統預設 Codex 登入；僅當你需要在 Orca 中快速切換帳戶時才新增帳戶。",
           "ef91cfa06b": "Codex",
+          "3fe7862418": "{{value0}} 沒有受管理的 Claude 帳戶。Orca 將使用該環境的系統預設 Claude 登入，直到你在此處新增一個。",
           "fcc4093fc1": "使用你目前在 {{value0}} 的 Codex 登入資訊。",
           "72b36ea174": "可選。Orca 可使用系統預設 Claude 登入；僅當你需要快速切換且不想搬移聊天工作階段時才新增帳戶。",
           "26ef4b55be": "Claude",
@@ -9097,6 +9107,8 @@
           "accountScopePrefix": "帳戶範圍",
           "accountScopeRemoteServerUnnamed": "遠端伺服器",
           "remoteScopeAuthContext": "每個帳戶在 {{value0}} 上保留自己的登入上下文。",
+          "remoteEmptyClaudeAccounts": "{{value0}} 上沒有受管理的 Claude 帳戶。它使用其系統預設的 Claude 登入；請在該伺服器上新增帳戶。",
+          "remoteEmptyCodexAccounts": "{{value0}} 上沒有受管理的 Codex 帳戶。它使用其系統預設的 Codex 登入；請在該伺服器上新增帳戶。",
           "codexSystemDefaultCustomProvider": "自訂供應商 — 不追蹤用量。",
           "codexSystemDefaultNeedsSignIn": "未找到 {{value0}} 的 Codex 登入資訊。",
           "codexConfigSyncMissingSource": "由於缺少 {{value0}}，Codex 仍在使用上次同步的設定。請恢復該檔案以恢復同步。",
@@ -9147,16 +9159,10 @@
           "4d41177f74": "MiniMax 工作階段 Cookie",
           "7e9977b560": "新增帳戶",
           "109431f707": "OpenCode Go 工作區 ID",
-          "remoteEmptyClaudeOwnLogin": "{{value0}} 上沒有受管理的 Claude 帳戶。它使用自己的 Claude 登入；請在該伺服器上新增帳戶。",
-          "remoteEmptyCodexOwnLogin": "{{value0}} 上沒有受管理的 Codex 帳戶。它使用自己的 Codex 登入；請在該伺服器上新增帳戶。",
-          "emptyClaudeOwnLogin": "{{value0}} 沒有受管理的 Claude 帳戶。在你於此處新增帳戶之前，Orca 會使用該環境自己的 Claude 登入。",
           "emptyCodexOwnLogin": "{{value0}} 沒有受管理的 Codex 帳戶。在你於此處新增帳戶之前，Orca 會使用該環境自己的 Codex 登入。",
-          "c2aee76420": "從本機 Gemini CLI 安裝中擷取 OAuth 憑證，用於在 {{value0}} 透過 Google 進行身分驗證。這將使用頒發給 Gemini CLI 應用程式的憑證，而非 Orca。若 Google 更新 CLI，可能會失效。請自行承擔風險。",
-          "96f3649526": "使用 Gemini CLI 憑證（實驗）",
-          "d676c41fc6": "從本機 Gemini CLI 安裝中擷取 OAuth 憑證以透過 Google 認證。這將使用頒發給 Gemini CLI 應用程式的憑證，而非 Orca。若 Google 更新 CLI，可能會失效。請自行承擔風險。",
-          "0c7f915b01": "使用 Gemini CLI 憑證",
-          "973741a871": "讓現有的 Gemini CLI 工作階段保持可用。Gemini 憑證不會讓您登入 Antigravity。",
-          "0c64dc2a64": "Gemini CLI（舊版）"
+          "emptyClaudeOwnLogin": "{{value0}} 沒有受管理的 Claude 帳戶。在你於此處新增帳戶之前，Orca 會使用該環境自己的 Claude 登入。",
+          "remoteEmptyCodexOwnLogin": "{{value0}} 上沒有受管理的 Codex 帳戶。它使用自己的 Codex 登入；請在該伺服器上新增帳戶。",
+          "remoteEmptyClaudeOwnLogin": "{{value0}} 上沒有受管理的 Claude 帳戶。它使用自己的 Claude 登入；請在該伺服器上新增帳戶。"
         },
         "AdvancedPane": {
           "40b29e0bf3": "重新啟動",
@@ -21701,6 +21707,8 @@
         "responding": "代理程式正在回覆",
         "working": "處理中…",
         "stopping": "正在停止…",
+        "waitingFor": "正在等待 {{agent}}…",
+        "sendingTo": "正在傳送給 {{agent}}…",
         "queueAfterStop": "將訊息加入佇列，在停止後執行",
         "sendAfterStop": "傳送訊息，在停止後執行",
         "thinking": "思考",
@@ -21717,8 +21725,7 @@
         "serverBusyRetryingInAttempts": "伺服器忙碌 · {{duration}}後重試 ({{attempt}}/{{maxAttempts}})",
         "serverBusyRetryingIn": "伺服器忙碌 · {{duration}}後重試",
         "serverBusyRetryingAttempts": "伺服器忙碌 · 正在重試 ({{attempt}}/{{maxAttempts}})",
-        "serverBusyRetrying": "伺服器忙碌 · 正在重試",
-        "waitingFor": "正在等待 {{agent}}…"
+        "serverBusyRetrying": "伺服器忙碌 · 正在重試"
       },
       "backgroundTasks": {
         "monitoring": "監控背景任務",
@@ -23068,6 +23075,13 @@
         },
         "stillFailing": "重新連線後仍然失敗。"
       },
+      "account": {
+        "followHost": "所選帳戶",
+        "title": "帳戶",
+        "locked": "此聊天會保留其開始時使用的帳戶。",
+        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
+        "changeFailed": "無法變更帳戶。"
+      },
       "agentSwitch": {
         "title": "繼續使用",
         "hostAccount": "主機帳戶",
@@ -23090,13 +23104,6 @@
         "busyHint": "代理程式仍在回應。選擇帳號會先停止這一輪。",
         "refusedTurnRunning": "代理程式仍在回應，因此未切換對話。要停止這一輪並改用 {{target}} 繼續嗎？",
         "agyEveryChat": "切換所有 Antigravity 對話"
-      },
-      "account": {
-        "followHost": "所選帳戶",
-        "title": "帳戶",
-        "locked": "此聊天會保留其開始時使用的帳戶。",
-        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
-        "changeFailed": "無法變更帳戶。"
       },
       "reply": {
         "action": "回覆",
@@ -24641,24 +24648,6 @@
         "removeSentNotes": "移除"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "側邊聊天",
-        "close": "關閉 {{name}}",
-        "new": "新增側邊聊天",
-        "newShort": "新增",
-        "starting": "正在啟動…",
-        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
-        "slashHint": "你也可以在聊天中輸入 /side。",
-        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
-        "cannotFork": "此聊天無法啟動側邊聊天。",
-        "startFailed": "側邊聊天未能啟動。請再試一次。"
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
-      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24713,6 +24702,24 @@
           "showAntigravityClaudeGpt": "在狀態列顯示 Claude/GPT",
           "showAntigravityClaudeGptDesc": "在狀態列中，除工作階段與每週外，也包含 Antigravity Claude/GPT 集區視窗"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
+      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "側邊聊天",
+        "close": "關閉 {{name}}",
+        "new": "新增側邊聊天",
+        "newShort": "新增",
+        "starting": "正在啟動…",
+        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
+        "slashHint": "你也可以在聊天中輸入 /side。",
+        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
+        "cannotFork": "此聊天無法啟動側邊聊天。",
+        "startFailed": "側邊聊天未能啟動。請再試一次。"
       }
     }
   },
@@ -25199,6 +25206,7 @@
         "kimiConfigInvalid": "Kimi 的設定無效。請在重試前檢查執行主機上的模型和提供者設定。",
         "kimiContinueSessionConflict": "Kimi 收到衝突的選項：--continue, --session。請在重試前修正產生文字的動作範本或 CLI 引數。",
         "commandTemplateEmptyDictationCleanup": "聽寫整理的命令範本為空。",
+        "claudeCliCannotRunToolFree": "Claude Code 需要更新。",
         "dictationCleanupAgentUnsupported": "請在「設定 -> 語音 -> 整理」中為 AI 整理選擇支援的代理程式。支援的代理程式：{{agents}}，也可選擇「自訂命令」。",
         "agentCannotGenerateDictationCleanup": "代理程式「{{agent}}」不支援聽寫整理。支援的代理程式：{{agents}}，也可選擇「自訂命令」。"
       },
@@ -26005,14 +26013,12 @@
       "action": "重新命名",
       "label": "顯示名稱",
       "unsupportedHost": "請更新 {{host}} 上的 Orca，才能在那裡變更此設定。",
-      "title": "重新命名帳戶",
-      "description": "只會變更 Orca 顯示的名稱。留空則顯示 {{email}}。",
-      "reset": "重設為預設值",
+      "save": "儲存",
       "cancel": "取消",
-      "save": "儲存"
+      "reset": "重設為預設值",
+      "description": "只會變更 Orca 顯示的名稱。留空則顯示 {{email}}。",
+      "title": "重新命名帳戶"
     },
-    "defaultBadge": "預設",
-    "ownLogin": "此電腦的登入",
     "cliNotInstalled": {
       "title": "{{host}} 上未安裝 {{name}}。",
       "hint": "請在那裡安裝 {{name}} CLI 以登入並新增帳戶。",
@@ -26020,6 +26026,8 @@
       "howTo": "安裝方式",
       "thisHost": "此主機"
     },
+    "ownLogin": "此電腦的登入",
+    "defaultBadge": "預設",
     "lastSignedInTooltip": "上次登入：{{value0}}",
     "search": {
       "placeholder": "搜尋帳戶…",
@@ -27655,6 +27663,18 @@
         "attemptsExhausted": "多次嘗試後仍未完成"
       },
       "finishPending": "先前一次移至 {{distro}} 主機的操作已在主機上完成。Orca 會在重新啟動時於這裡完成它，你也可以按一下「重新檢查」立即完成。"
+    },
+    "bridgePrompt": {
+      "label": "將專案移至 {{distro}} 主機",
+      "titleOne": "將 1 個專案移至 {{distro}} 主機",
+      "titleMany": "將 {{n}} 個專案移至 {{distro}} 主機",
+      "why": "Git 和終端機會更快、更可靠。",
+      "waits": "如果這些專案中仍有程式在執行，移動會等待其完成。Orca 不會替你停止它。",
+      "move": "移動…",
+      "notNow": "稍後再說",
+      "dontAskAgain": "不要再詢問",
+      "choiceFailed": "無法儲存你的選擇。請再試一次。",
+      "choiceBusy": "{{distro}} 忙碌中，無法儲存這個選擇。請稍後再試一次。"
     }
   },
   "automations": {
@@ -28341,6 +28361,9 @@
         "cancelRunning": "取消產生",
         "edit": "編輯描述",
         "signedOut": "{{agent}} 尚未登入。請先登入，然後再試一次。",
+        "signIn": "登入",
+        "signInAgent": "登入 {{agent}}",
+        "signInToGenerate": "登入以產生…",
         "usageLimit": "{{agent}} 已達使用上限。請稍後再試。",
         "noImage": "{{agent}} 沒有產生圖片。請試著換個方式描述。",
         "timedOut": "{{agent}} 耗時過久。請再試一次。",
@@ -29468,6 +29491,7 @@
           "reply": "馬上處理。"
         },
         "connectAnother": "連線其他 Slack 工作區",
+        "continue": "繼續設定",
         "connect": "連線 Slack",
         "openInSlack": "在 Slack 中傳送訊息給它",
         "cancel": "取消"
@@ -31071,6 +31095,7 @@
     "noModels": "沒有符合搜尋條件的模型。",
     "argumentsTerminalHint": "僅適用於終端機（CLI）啟動",
     "searchAgentModels": "搜尋 {{agent}} 模型…",
+    "searchAllModelsAndAgents": "搜尋所有模型和代理程式",
     "moreModelsWithCount": "更多模型 ({{total}})",
     "search": "搜尋，例如 Opus 5.5…",
     "searchAgents": "搜尋代理程式…",
@@ -31087,16 +31112,15 @@
     "installAgent": "安裝 {{agent}}",
     "chatTag": "(聊天)",
     "agents": "代理程式",
-    "noChat": "{{agent}} 沒有聊天模式",
     "noTerminal": "{{agent}} 沒有終端機模式",
+    "noChat": "{{agent}} 沒有聊天模式",
     "openAsChat": "以聊天開啟",
     "openAsTerminal": "以終端機開啟",
     "workspaceStartupFailed": "無法啟動 {{agent}}。請檢查此設定中的引數並重試。",
     "sameAsTextDefault": "與預設值相同 · {{value0}}",
     "effortDefault": "預設",
     "chatChoicesNote": "沒有 CLI 旗標的 {{agent}} 模型或推理力度選項適用於聊天。",
-    "composedChoicesNote": "{{agent}} 的推理力度和速度選項包含在模型引數中。",
-    "searchAllModelsAndAgents": "搜尋所有模型和代理程式"
+    "composedChoicesNote": "{{agent}} 的推理力度和速度選項包含在模型引數中。"
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} 正在控制一個瀏覽器分頁",

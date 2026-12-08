@@ -48,6 +48,7 @@ export function OwnLoginCard({
       detail={detail}
       onSelect={editing ? undefined : onSelect}
       selectDisabled={disabled}
+      editing={editing}
       actions={
         canRename ? (
           <AccountRenameButton

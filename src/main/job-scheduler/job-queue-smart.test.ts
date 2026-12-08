@@ -144,11 +144,12 @@ describe('carga inicial e aprendizado', () => {
     writeFileSync(seedHistoryPath, row('outro'))
     expect(Object.keys(await make().load())).toHaveLength(2)
   })
-  it('reordenar ensina e o exit 143 conta como falta de memória', async () => {
+  it('reordenar ensina e o exit 143 com memória apertada conta como falta de memória', async () => {
     const dir = tempDir()
     const store = createJobHistoryStore({
       storageDir: () => dir,
-      getSettings: () => ({ ...S, seedHistoryPath: '' })
+      getSettings: () => ({ ...S, seedHistoryPath: '' }),
+      freeMemory: () => GB
     })
     // ast-grep-ignore: test-no-wall-clock -- the history store under test stamps entries with the real clock
     const slow = job('vitest e2e', { queuedAtMs: Date.now() })
@@ -171,5 +172,55 @@ describe('carga inicial e aprendizado', () => {
     expect(store.get()[computeSignature('pnpm build', CWD).key]!.peakMemoryBytes).toBe(4 * GB)
     expect(store.tune([cap()], []).vps).toBe(1)
     await store.flush()
+  })
+
+  it('parar um job (143) com memória sobrando não prende o máximo no piso', async () => {
+    const dir = tempDir()
+    const store = createJobHistoryStore({
+      storageDir: () => dir,
+      getSettings: () => ({ ...S, seedHistoryPath: '' }),
+      freeMemory: () => 12 * GB
+    })
+    const running = [job('a', { status: 'running' }), job('b', { status: 'running' })]
+    await store.load()
+    const before = store.tune([cap()], [...running, job('c')]).vps
+    await store.record({
+      command: 'pnpm build',
+      cwd: CWD,
+      host: 'vps',
+      ok: false,
+      exitCode: 143,
+      durationMs: 1,
+      peakMemoryBytes: GB,
+      cpu: 1
+    })
+    expect(store.tune([cap()], running).vps).toBe(before)
+    await store.flush()
+  })
+})
+
+describe('prioridade e topo da fila', () => {
+  const running = () => job('x', { status: 'running', startedAtMs: 0, memoryBytes: 12 * GB })
+  const starts = (urgent: Partial<JobRecord>) => {
+    const big = job('big', {
+      ...urgent,
+      estimate: { durationMs: 60_000, memoryBytes: 8 * GB, cpu: 1, samples: 5 }
+    })
+    const small = job('small', {
+      queuedAtMs: 1,
+      estimate: { durationMs: 1000, memoryBytes: GB, cpu: 1, samples: 5 }
+    })
+    const plan = planJobs(
+      [running(), small, big],
+      [cap({ slots: 5, freeMemoryBytes: 6 * GB })],
+      {},
+      S,
+      10_000
+    )
+    return plan.find((e) => e.jobId === small.jobId)!.etaStartMs > 10_000
+  }
+  it('comum não passa à frente de prioridade nem de quem foi posto no topo', () => {
+    expect(starts({ priority: 100, manualRank: 0 })).toBe(true)
+    expect(starts({ manualRank: 0 })).toBe(true)
   })
 })

@@ -187,12 +187,15 @@ export function createQueueService(deps: QueueServiceDeps) {
         if (!hasWaiting) {
           continue
         }
-        const settings = deps.scheduler()
-        const { freeMemoryBytes } = await capacityOf('vps', true, settings)
-        const groupOf = (j: QueueJob) => exclusiveGroupOf(toJobRecord(j), settings)
-        for (const job of pickShortJobs([...jobs.values()], freeMemoryBytes, settings, groupOf)) {
-          job.short = true
-          void execute(job, 'vps')
+        // Só quem mandou estimativa pode entrar pela faixa curta.
+        if ([...jobs.values()].some((j) => j.status === 'waiting' && j.lease?.estimate)) {
+          const settings = deps.scheduler()
+          const { freeMemoryBytes } = await capacityOf('vps', true, settings)
+          const groupOf = (j: QueueJob) => exclusiveGroupOf(toJobRecord(j), settings)
+          for (const job of pickShortJobs([...jobs.values()], freeMemoryBytes, settings, groupOf)) {
+            job.short = true
+            void execute(job, 'vps')
+          }
         }
         const nowMs = now()
         const plan = await buildPlan(nowMs)

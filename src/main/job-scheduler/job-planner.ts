@@ -164,7 +164,10 @@ export function planJobs(
         a.j.queuedAtMs - b.j.queuedAtMs
     )
 
+  // Quem tem prioridade (ou foi posto no topo) e ainda não cabe: nenhum comum depois dele passa na VPS.
+  let barrier = nowMs
   for (const { j, est, why } of waiting) {
+    const urgent = j.priority > 0 || j.manualRank === 0
     const group = exclusiveGroupOf(j, s)
     const mac = macEligibility(j, history, s, nowMs)
     const hosts: HostId[] = []
@@ -197,7 +200,8 @@ export function planJobs(
       const seen = isExternal(j)
         ? intervals[h]
         : intervals[h].filter((i) => i.running || !i.external)
-      const start = earliestStart(seen, nowMs, est, group, capOf.get(h)!, s, duration)
+      const from = h === 'vps' && !urgent ? barrier : nowMs
+      const start = earliestStart(seen, from, est, group, capOf.get(h)!, s, duration)
       // Exploração: assinatura não provada só vai ao Mac se a VPS está cheia e o Mac ocioso.
       const exploring = h === 'mac' && mac.source === 'exploration'
       if (exploring && best && (best.start <= nowMs || intervals.mac.length > 0)) {
@@ -214,6 +218,10 @@ export function planJobs(
       }
     }
     const b = best!
+    // Preso por grupo exclusivo não segura os outros.
+    if (urgent && !group && b.host === 'vps' && !isExternal(j)) {
+      barrier = Math.max(barrier, b.start)
+    }
     // Começa já mesmo com alguém antes esperando: encaixou sem atrasar a reserva.
     if (b.start <= nowMs && intervals[b.host].some((i) => !i.running && i.start > nowMs)) {
       why.push('encaixe sem atrasar o grande')

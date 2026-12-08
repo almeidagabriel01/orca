@@ -16,7 +16,7 @@ git bundle create -q $T/e2e.bundle main
 ssh $MAC "rm -rf ~/$MROOT && mkdir -p ~/$MROOT && cat > ~/$MROOT/b" < $T/e2e.bundle
 ssh $MAC "cd ~/$MROOT && mkdir roots && git clone -q -b main b roots/repo && git -C roots/repo remote set-url origin git@example.invalid:orca/e2e.git && rm b"
 echo "mac $MAC" > $C/peers; echo 1 > $C/max-jobs
-echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"autoMax\":false,\"macMinS\":0,\"macExistsTtlS\":0,\"macRoots\":[\"~/$MROOT/roots\"],\"macMirrorRoot\":\"~/$MROOT/mirrors\"}" > $C/native.json
+echo "{\"orca\":\"$T/orca-test\",\"pollMs\":300,\"autoMax\":false,\"macMinS\":0,\"macExistsTtlS\":0,\"macLocks\":[\"~/$MROOT/trava\"],\"macRoots\":[\"~/$MROOT/roots\"],\"macMirrorRoot\":\"~/$MROOT/mirrors\"}" > $C/native.json
 # o botão da VPS (queue.setOffload), pelo mesmo RPC do app
 settings() { "${E[@]}" $(command -v node) -e 'const {RuntimeClient}=require(process.argv[1]); new RuntimeClient().call("queue.setOffload",{enabled:process.argv[2]==="on"}).then(r=>console.log("offload",r.result.enabled,"mac",r.result.macReachable))' $R/out/cli/runtime/client.js $1; }
 bash $T/serve.sh; settings on

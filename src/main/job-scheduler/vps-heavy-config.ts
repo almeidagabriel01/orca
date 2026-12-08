@@ -92,12 +92,13 @@ export async function mirrorProjectPriorities(
   await writeJson(file, { ...data, projects })
 }
 
-const BRAKE_KEYS = {
-  brakeEnabled: 'enabled',
-  brakeCpuPsi: 'cpuPsiHigh',
-  brakeMaxPauseS: 'maxPauseS',
-  brakeFreeMemMB: 'freeMemMB'
-} as const
+/** Campo do painel → chave do `brake` em native.json. */
+const BRAKE_KEYS = [
+  ['brakeEnabled', 'enabled'],
+  ['brakeCpuPsi', 'cpuPsiHigh'],
+  ['brakeMaxPauseS', 'maxPauseS'],
+  ['brakeFreeMemMB', 'freeMemMB']
+] as const
 
 /** Grava em native.json (chave `brake`) só os campos que o painel mudou. */
 export async function mirrorBrakeSettings(
@@ -105,9 +106,7 @@ export async function mirrorBrakeSettings(
   before: SchedulerSettings,
   after: SchedulerSettings
 ): Promise<void> {
-  const changed = Object.entries(BRAKE_KEYS).filter(
-    ([key]) => before[key as keyof typeof BRAKE_KEYS] !== after[key as keyof typeof BRAKE_KEYS]
-  )
+  const changed = BRAKE_KEYS.filter(([field]) => before[field] !== after[field])
   if (changed.length === 0) {
     return
   }
@@ -115,8 +114,8 @@ export async function mirrorBrakeSettings(
   const data = await readJson(file)
   const brake: Record<string, unknown> =
     typeof data.brake === 'object' && data.brake !== null ? { ...data.brake } : {}
-  for (const [key, scriptKey] of changed) {
-    brake[scriptKey] = after[key as keyof typeof BRAKE_KEYS]
+  for (const [field, scriptKey] of changed) {
+    brake[scriptKey] = after[field]
   }
   await writeJson(file, { ...data, brake })
 }

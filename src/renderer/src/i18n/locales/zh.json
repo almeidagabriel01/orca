@@ -7962,10 +7962,7 @@
                 "e61d78054f": "删除本地分支：{{value0}}",
                 "1e1a5f6763": "已删除本地分支：{{value0}}",
                 "43d9395605": "{{value0}} 已删除，{{value1}} 未删除",
-                "d42f1f14e0_other": "重试 {{count}} 分支",
-                "d42f1f14e0_one": "重试 {{count}} 分支",
                 "cea24c2b7d": "{{count}} 工作区已删除",
-                "d42f1f14e0": "重试 {{count}} 分支",
                 "0e0379f24a_one": "保留 {{count}} 分支",
                 "0e0379f24a_other": "保留 {{count}} 分支",
                 "0e0379f24a": "保留 {{count}} 分支"
@@ -23848,7 +23845,6 @@
       "filesDropFailed": "拖放文件失败",
       "filesUploadFailed": "上传文件失败",
       "filesResolveDroppedFailed": "解析拖放的文件失败",
-      "markdownCreateFailed": "创建无标题 Markdown 文件失败",
       "markdownOpenFailed": "打开 Markdown 文件失败",
       "fileDuplicateFailed": "复制“{{name}}”失败",
       "fileCreateFailed": "创建“{{name}}”失败",

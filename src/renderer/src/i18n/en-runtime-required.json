@@ -1102,7 +1102,10 @@
                 "branchesToReview_other": "{{count}} branches to review",
                 "cea24c2b7d": "{{count}} workspaces removed",
                 "cea24c2b7d_one": "{{count}} workspace removed",
-                "cea24c2b7d_other": "{{count}} workspaces removed"
+                "cea24c2b7d_other": "{{count}} workspaces removed",
+                "d42f1f14e0": "Retry {{count}} Branches",
+                "d42f1f14e0_one": "Retry {{count}} Branch",
+                "d42f1f14e0_other": "Retry {{count}} Branches"
               }
             }
           }
@@ -1249,6 +1252,7 @@
             "moreSshHosts_other": "Find among {{count}} more SSH hosts…"
           },
           "StatusBar": {
+            "c676918adc": "System default",
             "claudeLimitResetsAvailable_one": "{{count}} reset available",
             "claudeLimitResetsAvailable_other": "{{count}} resets available",
             "claudeResetKindFable_one": "Fable reset",
@@ -3508,6 +3512,9 @@
           "right": "Close tabs to the right?"
         }
       }
+    },
+    "toastFallbacks": {
+      "markdownCreateFailed": "Failed to create untitled markdown file."
     },
     "workspace": {
       "cleanup": {

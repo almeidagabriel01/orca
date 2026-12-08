@@ -33,10 +33,12 @@ vi.mock('@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 }))
 // No paired host has reported its preferences yet, so the project's layer decides there.
 vi.mock('@/store/slices/runtime-status/views/runtime-status-owner', () => ({
-  readRuntimeStatuses: () => new Map()
+  readRuntimeStatuses: () => new Map(),
+  readRuntimeHostStatusEntry: () => undefined
 }))
 vi.mock('@/lib/agent-session/launch/inventory/useAgentDetectionTarget', () => ({
   getAgentDetectionTargetKeyForWorktree: () => 'local',
+  getContextualAgentDetectionTargetKeyForWorktree: () => 'local',
   parseAgentDetectionTargetKey: () => ({ kind: 'local' })
 }))
 vi.mock('@/runtime/native-chat/local-sessions/local-structured-chats', () => ({

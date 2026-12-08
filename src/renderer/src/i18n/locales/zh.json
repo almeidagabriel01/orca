@@ -2188,15 +2188,6 @@
           }
         }
       },
-      "floating": {
-        "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "新浏览器选项卡"
-            }
-          }
-        }
-      },
       "launch": {
         "agent": {
           "in": {

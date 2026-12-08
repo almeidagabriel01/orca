@@ -1176,8 +1176,8 @@ def mac_source(conf, argv, job):  # None: este job não pode sair daqui
 
 def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os arquivos da árvore; devolve (apagados, refs)
     top = src["top"]
-    def z(*a):
-        r = subprocess.run(["git", "--no-optional-locks", "-C", top, *a], capture_output=True, timeout=60, stdin=subprocess.DEVNULL, check=True)
+    def z(*a):  # clone velho no Mac: o bundle é grande e demora
+        r = subprocess.run(["git", "--no-optional-locks", "-C", top, *a], capture_output=True, timeout=conf["macPrepTimeoutS"], stdin=subprocess.DEVNULL, check=True)
         return [os.fsdecode(x) for x in r.stdout.split(b"\0") if x]
     changed = z("diff", "--name-only", "--no-renames", "--ignore-submodules", "-z", "HEAD")
     # segredo não ignorado por descuido também não vai

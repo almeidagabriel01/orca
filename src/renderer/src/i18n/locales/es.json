@@ -8269,7 +8269,6 @@
                 "e61d78054f": "Eliminando ramas locales: {{value0}}",
                 "1e1a5f6763": "Ramas locales eliminadas: {{value0}}",
                 "43d9395605": "{{value0}} eliminado, {{value1}} no eliminado",
-                "d42f1f14e0_many": "Reintentar {{count}} ramas",
                 "cea24c2b7d": "{{count}} espacios de trabajo eliminados",
                 "0e0379f24a_one": "{{count}} rama conservada",
                 "0e0379f24a_other": "{{count}} ramas conservadas",

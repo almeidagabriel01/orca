@@ -104,3 +104,23 @@ Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o Or
   motivo detalhado (memória, CPU, teto). O JSON ganha `nativeId`.
 - Sem o Orca, uma linha no stderr: "fila do Orca indisponível; seguindo pela fila do script".
 - Cada job comum paga a chamada do CLI para pedir e para devolver a vaga (segundos com a VPS cheia).
+
+## Freio de sobrecarga, cgroup, aprendizado e prioridade por projeto
+
+Só Linux. Tudo vem de `native.json` (chave `brake`, vale na hora) e do painel (Configurações da fila > Freio).
+`"brake": {"enabled": false}` liga/desliga o freio inteiro; desligado, o que estava pausado volta já.
+
+**Instalar (nada disto foi instalado):** `cp ~/.local/bin/vps-heavy ~/.local/bin/vps-heavy.antes-freio && install -m 755 config/scripts/vps-heavy/vps-heavy ~/.local/bin/vps-heavy`.
+Voltar: copiar a `.antes-freio`. O `orca-serve` precisa da versão nova para o painel, a prioridade na ordem e o teto sob freio; o script funciona sem ele.
+
+- **Reserva (cgroup):** cada job roda em `systemd-run --user --scope` no slice `vpsheavy.slice` com `MemoryHigh` (= memória total − `memReserveMB`, só freia, nunca mata), `ionice -c2 -n7` e, sem tty, `autogroup nice 19`. Filhos que escapam da árvore (daemon do gradle) ficam no escopo, e a memória/CPU do job passam a medir o escopo inteiro (corrige a estimativa baixa). Falha do systemd: roda o comando puro.
+  - **Não cobre:** `CPUWeight`/`IOWeight` de verdade (o systemd do usuário só recebe `memory` e `pids`; liberar `cpu io` pede `Delegate=` em `user@.service.d` e reiniciar a sessão); contêineres docker, serviços systemd e processos de outros hosts ficam fora do escopo.
+- **Freio:** sobrecarga sustentada (`sustainS`) = PSI de CPU (`cpuPsiHigh`), memória, disco, memória livre (`freeMemMB`) ou carga por núcleo (`loadPerCore`). Faz duas coisas: para de admitir (também o que o Orca já concedeu) e pausa, uma vez a cada `pauseGapS`, o job menos importante (o mais novo; projeto prioritário por último). Pausa = `cgroup.freeze` (ou SIGSTOP na árvore). Retoma, um por vez, quando tudo fica abaixo dos limiares baixos por `relieveS` (histerese).
+  - **Nunca pausa:** exclusivo, medição (`--alone`), prioridade (`--priority`), faixa rápida e curtos, hold (runner), job com grupo/trava (`lockf`/`flock`), job com contêiner, líder de dedupe, o que casa `neverPause` (deploy, release...), teste (`pauseTests: false`; ver risco) e o último `minRunning` job. Nada fora da fila é tocado.
+  - **Sem inanição e sem congelar para sempre:** no máximo `maxPauseS` por pausa, `maxPausesPerJob` por job, `immuneS` de imunidade ao retomar. Se o wrapper morrer, um guarda separado (`vps-heavy _guard`) descongela; o `orca-serve` não participa. `vps-heavy brake resume [pid]` retoma na hora; `stop` num pausado o encerra.
+  - **Risco:** pausa congela o relógio de parede do job: timeouts de teste, health checks e conexões podem estourar depois de retomar. Por isso teste não é pausado por padrão. Pausa não libera memória.
+- **Aprendizado:** ao confirmar uma sobrecarga, grava o que rodava junto (jobs da fila + classe dos pesados fora dela) em `combos.json`, com peso que decai (`comboHalfLifeH`). Combinação já vista não é admitida de novo enquanto os outros membros rodam, por no máximo `comboMaxWaitS` por job.
+- **Fora da fila:** pesados fora da fila (`vitest`, `tsc`, `bun`, `gradle`...) contam como vaga ocupada na admissão (`countOutside`) e entram nas combinações. Só a CPU/memória/PSI do sistema inteiro dispara o freio.
+- **Curto não espera o longo que sobe:** job curto e leve (`shortMaxS`, `shortMaxMB`, `shortMinSamples` execuções) ignora a reserva de rampa de memória dos longos recém-começados e pode passar o teto em até `shortExtra` vagas. Causa medida: a reserva (estimado − RSS por 180 s) de um build de 4 GB deixava 0,4 GB de teste esperando "memória".
+- **Prioridade por projeto:** `vps-heavy priority set <projeto> [--for 2h]`, `priority clear [<projeto>]`, `priority ls`, ou o painel. Vale também para quem já espera, persiste em `priorities.json`, vence sozinha. O `ls` mostra o motivo da posição.
+- `vps-heavy ls` mostra `PAUSADO` e o freio ativo; `ls --json` traz `brake` e `priorities`. Testes: `bash config/scripts/vps-heavy/e2e/freio.sh [caminho do vps-heavy]` (sem Orca, estado temporário).

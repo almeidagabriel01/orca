@@ -7,7 +7,6 @@ import {
 } from './service-types'
 import { delayUnlessAborted } from '../../../shared/concurrency/abort-aware-delay'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { pruneInactiveAccountState } from './inactive-state-prune'
 
 export abstract class RateLimitServiceInactiveAccounts extends RateLimitServicePolling {
   protected abstract claudeReadsByHome(): Map<string, Promise<ProviderRateLimits>>
@@ -187,6 +186,25 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     }
   }
 
+  protected async fetchCodexForHome(
+    account: InactiveCodexAccountInfo,
+    home: Extract<InactiveCodexHome, { kind: 'ready' }>,
+    signal: AbortSignal,
+    backendUsageOnly = false
+  ): Promise<ProviderRateLimits | null> {
+    const { fetchCodexRateLimits } = await import('../providers/codex/codex-fetcher')
+    if (signal.aborted) {
+      return null
+    }
+    return fetchCodexRateLimits({
+      codexHomePath: home.managedHomePath,
+      readingAccount: account.readingAccount,
+      ...(backendUsageOnly ? { backendUsageOnly: true } : {}),
+      networkProxySettings: this.networkProxySettingsResolver?.(),
+      signal
+    })
+  }
+
   private async readInactiveCodexAccount(
     account: InactiveCodexAccountInfo,
     home: Extract<InactiveCodexHome, { kind: 'ready' }>,
@@ -196,19 +214,9 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     this.inactiveCodexFetching.add(account.id)
     this.pushToRenderer()
     try {
-      const { fetchCodexRateLimits } = await import('../providers/codex/codex-fetcher')
-      if (isCancelled()) {
-        return
-      }
       // Read the managed home directly; do not materialize credentials in the shared runtime.
-      const fresh = await fetchCodexRateLimits({
-        codexHomePath: home.managedHomePath,
-        readingAccount: account.readingAccount,
-        backendUsageOnly: home.backendUsageOnly,
-        networkProxySettings: this.networkProxySettingsResolver?.(),
-        signal
-      })
-      if (isCancelled()) {
+      const fresh = await this.fetchCodexForHome(account, home, signal, home.backendUsageOnly)
+      if (!fresh || isCancelled()) {
         return
       }
       if (!this.isCurrentInactiveCodexAccount(account.id)) {
@@ -230,20 +238,21 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     this.inactiveClaudeAccountsGeneration += 1
     this.inactiveClaudeCache.delete(accountId)
     this.inactiveClaudeFetching.delete(accountId)
+    this.switchAccountChecks.delete(`claude:${accountId}`)
     this.pushToRenderer()
   }
 
   protected pruneInactiveClaudeState(): void {
-    pruneInactiveAccountState(
-      this.inactiveClaudeAccountsResolver?.() ?? [],
+    this.pruneInactiveMap(
+      this.inactiveClaudeAccountsResolver?.(),
       this.inactiveClaudeCache,
       this.inactiveClaudeFetching
     )
   }
 
   protected pruneInactiveCodexState(): void {
-    pruneInactiveAccountState(
-      this.inactiveCodexAccountsResolver?.() ?? [],
+    this.pruneInactiveMap(
+      this.inactiveCodexAccountsResolver?.(),
       this.inactiveCodexCache,
       this.inactiveCodexFetching
     )
@@ -253,6 +262,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     // Clear one account without invalidating sibling fetches/results.
     this.inactiveCodexCache.delete(accountId)
     this.inactiveCodexFetching.delete(accountId)
+    this.switchAccountChecks.delete(`codex:${accountId}`)
     this.pushToRenderer()
   }
 }

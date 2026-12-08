@@ -1978,7 +1978,6 @@
           "localBaseRefRefreshTurnedOff": "Orca 将不再更新本地 {{value0}}",
           "localBaseRefRefreshTurnedOffDescription": "可在设置 › {{value0}} 中重新开启",
           "localBaseRefRefreshTurnOffFailed": "无法关闭 {{value0}}",
-          "0216895fb5": "删除分支失败",
           "5366d13eec": "工作区已删除，分支已保留",
           "2e17f825d4": "工作树已删除，分支已保留",
           "runtimeScopeForbiddenTitle": "此连接具有受限(移动端)访问权限",
@@ -4029,7 +4028,6 @@
         "0037b21794": "不保存",
         "21295c6b8c": "未保存的更改",
         "5c1d2a32bb": "正在加载编辑器...",
-        "f0600556b3": "无法创建无标题 Markdown 文件",
         "37da0d736f": "新浏览器选项卡",
         "a2a279b32a": "保存超时或失败，关闭前修复错误",
         "46e08bc5c8": "该文件有未保存的更改",
@@ -7970,16 +7968,16 @@
               "toast": {
                 "cea24c2b7d_one": "{{count}} 工作区已删除",
                 "cea24c2b7d_other": "{{count}} 工作区已删除",
-                "0e0379f24a_one": "保留 {{count}} 分支",
-                "0e0379f24a_other": "保留 {{count}} 分支",
                 "e61d78054f": "删除本地分支：{{value0}}",
                 "1e1a5f6763": "已删除本地分支：{{value0}}",
                 "43d9395605": "{{value0}} 已删除，{{value1}} 未删除",
-                "d42f1f14e0_one": "重试 {{count}} 分支",
                 "d42f1f14e0_other": "重试 {{count}} 分支",
-                "0e0379f24a": "保留 {{count}} 分支",
+                "d42f1f14e0_one": "重试 {{count}} 分支",
                 "cea24c2b7d": "{{count}} 工作区已删除",
-                "d42f1f14e0": "重试 {{count}} 分支"
+                "d42f1f14e0": "重试 {{count}} 分支",
+                "0e0379f24a_one": "保留 {{count}} 分支",
+                "0e0379f24a_other": "保留 {{count}} 分支",
+                "0e0379f24a": "保留 {{count}} 分支"
               }
             }
           }
@@ -14477,12 +14475,15 @@
           "keyStored": "API 密钥已保存",
           "keyStoredHelp": "保存在本地，只会发送到 api.deepseek.com 用于查询余额，优先级高于 DEEPSEEK_API_KEY",
           "keyStoredOnHostHelp": "保存在 {{host}} 上，只会从该主机发送到 api.deepseek.com 用于查询余额，优先级高于 DEEPSEEK_API_KEY",
+          "keyStoredOnHostHelpNoName": "保存在远程服务器上，只会从该服务器发送到 api.deepseek.com 用于查询余额，优先级高于 DEEPSEEK_API_KEY",
           "usingEnv": "正在使用环境变量中的 DEEPSEEK_API_KEY",
           "usingEnvHelp": "Orca 从此电脑的环境变量读取 DEEPSEEK_API_KEY。在下方保存密钥即可覆盖它",
           "usingEnvOnHostHelp": "Orca 从 {{host}} 的环境变量读取 DEEPSEEK_API_KEY。在下方保存密钥即可覆盖它",
+          "usingEnvOnHostHelpNoName": "Orca 从远程服务器的环境变量读取 DEEPSEEK_API_KEY。在下方保存密钥即可覆盖它",
           "notConfigured": "尚未关联 DeepSeek API 密钥",
           "notConfiguredHelp": "在下方保存 DeepSeek API 密钥，或在环境变量中设置 DEEPSEEK_API_KEY",
           "notConfiguredOnHostHelp": "在下方保存 DeepSeek API 密钥，或在 {{host}} 上设置 DEEPSEEK_API_KEY",
+          "notConfiguredOnHostHelpNoName": "在下方保存 DeepSeek API 密钥，或在远程服务器上设置 DEEPSEEK_API_KEY",
           "refreshBalance": "刷新余额",
           "hostOnly": "请在运行 Orca 的电脑上的桌面应用中更改 DeepSeek API 密钥",
           "keyTitle": "API 密钥",
@@ -16641,8 +16642,7 @@
             "bbc177f98f": "启用",
             "adc281394d": "关闭",
             "8cf80db43b": "设置 Orca CLI 和代理技能，以便代理可以通过 Orca 进行协调",
-            "2a3c5ddf5e": "启用编排",
-            "8b14ba6c17": "新浏览器选项卡"
+            "2a3c5ddf5e": "启用编排"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "显示浮动工作区",
@@ -20187,7 +20187,10 @@
         "resumedOne": "已恢复 {{name}}",
         "resumedMany_other": "已恢复 {{count}} 个智能体",
         "needYou_other": "{{count}} 个需要你",
-        "resumedCount_other": "已恢复 {{count}} 个"
+        "resumedCount_other": "已恢复 {{count}} 个",
+        "groupNeedsYou_other": "需要你 · {{count}}",
+        "groupResuming_other": "正在恢复 · {{count}}",
+        "groupStopped_other": "已停止 · {{count}}"
       },
       "NativeChatResumeFailureGuidance": {
         "fallbackShort": "无法恢复",
@@ -22153,6 +22156,8 @@
         "signedIn": "已登录，请重新发送",
         "notSent": "未发送：{{agent}} 尚未登录",
         "notSignedIn": "{{agent}} 尚未登录",
+        "notSignedInOnAccount": "{{agent}} 尚未使用“{{account}}”账户登录。",
+        "switchedAccountNotSignedIn": "Orca 已将此聊天切换至“{{account}}”账户，但该账户尚未登录。",
         "opensAntigravitySettings": "打开设置 → 账户 → Antigravity",
         "signIn": "登录",
         "signsInClaudeAccount": "登录此 Claude 账户",
@@ -22287,13 +22292,6 @@
       "htmlViewCode": "代码",
       "htmlViewPreview": "预览",
       "htmlViewPreviewWaiting": "此代码块完成后即可预览",
-      "account": {
-        "followHost": "所选账户",
-        "title": "账户",
-        "locked": "此聊天会保留其开始时使用的账户。",
-        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
-        "changeFailed": "无法更改账户。"
-      },
       "agentSwitch": {
         "title": "继续使用",
         "hostAccount": "主机账户",
@@ -22316,6 +22314,13 @@
         "busyHint": "代理仍在回复。选择账号会先停止当前轮次。",
         "refusedTurnRunning": "代理仍在回复，因此未切换对话。要停止当前轮次并在 {{target}} 上继续吗？",
         "agyEveryChat": "切换所有 Antigravity 对话"
+      },
+      "account": {
+        "followHost": "所选账户",
+        "title": "账户",
+        "locked": "此聊天会保留其开始时使用的账户。",
+        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
+        "changeFailed": "无法更改账户。"
       },
       "notes": {
         "add": "添加",
@@ -23856,6 +23861,7 @@
       "markdownOpenFailed": "打开 Markdown 文件失败",
       "fileDuplicateFailed": "复制“{{name}}”失败",
       "fileCreateFailed": "创建“{{name}}”失败",
+      "undoCreateKeptContent": "“{{name}}”创建后添加了内容，因此撤销时已将其保留",
       "fileMoveFailed": "移动“{{name}}”失败",
       "fileRenameFailed": "重命名“{{name}}”失败",
       "worktreeCreateFailed": "创建工作树失败",
@@ -23865,8 +23871,7 @@
       "baseBranchLookupFailedHelp": "请重试，或在“创建来源”中选择基准分支",
       "dropTooManyPaths": "拖放内容包含的路径过多",
       "dropPathsTooLarge": "拖放路径列表过大",
-      "fileOwnerResolveFailed": "解析文件所属主机失败",
-      "undoCreateKeptContent": "“{{name}}”创建后添加了内容，因此撤销时已将其保留"
+      "fileOwnerResolveFailed": "解析文件所属主机失败"
     },
     "agentNotes": {
       "targetSelected": "所选",
@@ -23981,6 +23986,24 @@
         "removeSentNotes": "移除"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "侧边聊天",
+        "close": "关闭 {{name}}",
+        "new": "新建侧边聊天",
+        "newShort": "新建",
+        "starting": "正在启动…",
+        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
+        "slashHint": "你也可以在聊天中输入 /side。",
+        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
+        "cannotFork": "此聊天无法启动侧边聊天。",
+        "startFailed": "侧边聊天未能启动。请重试。"
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
+      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24035,24 +24058,6 @@
           "showAntigravityClaudeGpt": "在状态栏中显示 Claude/GPT",
           "showAntigravityClaudeGptDesc": "在状态栏中除会话和每周外，还包含 Antigravity Claude/GPT 池窗口"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
-      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "侧边聊天",
-        "close": "关闭 {{name}}",
-        "new": "新建侧边聊天",
-        "newShort": "新建",
-        "starting": "正在启动…",
-        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
-        "slashHint": "你也可以在聊天中输入 /side。",
-        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
-        "cannotFork": "此聊天无法启动侧边聊天。",
-        "startFailed": "侧边聊天未能启动。请重试。"
       }
     }
   },
@@ -32024,6 +32029,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "无法通过 Git 确认，因此未能完成清理",
       "replacementCheckoutKept": "新的仓库副本正在使用此文件夹，因此保留了该文件夹"
     }
   },

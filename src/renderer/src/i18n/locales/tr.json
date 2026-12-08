@@ -933,6 +933,7 @@
       "statusBar": {
         "claudeToggleDescription": "Etkin çalışma alanı için Claude token ve maliyet kullanımını göster.",
         "codexToggleDescription": "Etkin çalışma alanı için Codex token ve maliyet kullanımını göster.",
+        "geminiToggleDescription": "Etkin çalışma alanı için Gemini token ve maliyet kullanımını göster.",
         "opencodeGoToggleDescription": "Etkin çalışma alanı için OpenCode Go token ve maliyet kullanımını göster.",
         "kimiToggleDescription": "Etkin çalışma alanı için Kimi abonelik kullanımını göster.",
         "minimaxToggleDescription": "Etkin çalışma alanı için MiniMax abonelik kullanımını göster.",
@@ -950,7 +951,8 @@
         "gitBlameKeywordCommit": "commit",
         "gitBlameToggleDescription": "İmlecin bulunduğu satırı kimin, ne zaman değiştirdiğini göster. Commit’i açmak için bilgiye tıklayın.",
         "antigravityToggleDescription": "Etkin çalışma alanı için Antigravity abonelik kullanımını göster.",
-        "geminiToggleDescription": "Etkin çalışma alanı için Gemini token ve maliyet kullanımını göster."
+        "copilotToggleDescription": "GitHub Copilot CLI hesabınızın kalan yapay zekâ kredilerini gösterin.",
+        "deepseekToggleDescription": "DeepSeek API ön ödemeli bakiyesini gösterin."
       },
       "menuBarIcon": {
         "description": "macOS menü çubuğunda bir Orca kısayolu ve etkinlik göstergesi tutun.",
@@ -1681,7 +1683,9 @@
       "teamDisabled": "Computer Use ekibiniz tarafından kapatıldı."
     },
     "artifacts": {
-      "teamDisabled": "Artifact paylaşımı ekibiniz tarafından kapatıldı."
+      "teamDisabled": "Artifact paylaşımı ekibiniz tarafından kapatıldı.",
+      "hostReadFailed": "{{host}} üzerinden Artifact yayımlama ayarları yüklenemedi.",
+      "hostUnsupported": "{{host}} üzerinde Artifact yayımlama kullanılamıyor."
     },
     "navigation": {
       "accounts": {
@@ -2418,6 +2422,19 @@
         "unvetted": "Doğrulanmamış sürümler çalışmayabilir; eski sürümlere dönmek mümkündür."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
+      "label": "Çalıştırma yeri",
+      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
+    },
+    "heavyRunHostDefault": {
+      "label": "Ağır işleri şurada çalıştır",
+      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
+      "automatic": "Otomatik"
+    },
     "projectAgentDefaults": {
       "title": "Ajan varsayılanları",
       "description": "Bu projedeki yeni işler için varsayılan ajan, sohbet mi terminal mi açılacağı, model ve hesap. Ayarlanmamış seçimler bu sunucunun varsayılanlarını devralır.",
@@ -2436,19 +2453,6 @@
       "reset": "Sunucu varsayılanlarına sıfırla",
       "saveFailed": "Proje varsayılanları kaydedilemedi. Bağlantıyı kontrol et ve gerekirse projenin çalışma ortamını güncelle.",
       "keywords": "ajan model akıl yürütme efor hesap varsayılan şu şekilde aç sohbet terminal yüzey"
-    },
-    "heavyRunHostDefault": {
-      "label": "Ağır işleri şurada çalıştır",
-      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
-      "automatic": "Otomatik"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
-    },
-    "projectRunHost": {
-      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
-      "label": "Çalıştırma yeri",
-      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
     },
     "integrations": {
       "gitea": {
@@ -2758,7 +2762,6 @@
           "localBaseRefRefreshTurnedOff": "Orca artık yerel {{value0}} branch'ini güncellemeyecek",
           "localBaseRefRefreshTurnedOffDescription": "Ayarlar › {{value0}} bölümünden tekrar açın.",
           "localBaseRefRefreshTurnOffFailed": "{{value0}} kapatılamadı",
-          "0216895fb5": "Branch silinemedi",
           "c6cf133786": "Bu çalışma alanı artık kullanılamıyor.",
           "5366d13eec": "Çalışma alanı silindi, branch korundu",
           "2e17f825d4": "Worktree silindi, branch korundu",
@@ -2972,11 +2975,6 @@
       },
       "floating": {
         "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "Yeni Tarayıcı Sekmesi"
-            }
-          },
           "availability": {
             "desktopOnly": "Yalnızca masaüstü uygulamasında kullanılabilir."
           }
@@ -4862,7 +4860,6 @@
         "0037b21794": "Kaydetme",
         "21295c6b8c": "Kaydedilmemiş Değişiklikler",
         "5c1d2a32bb": "Düzenleyici yükleniyor…",
-        "f0600556b3": "Adsız markdown dosyası oluşturulamadı.",
         "37da0d736f": "Yeni Tarayıcı Sekmesi",
         "a2a279b32a": "Kaydetme zaman aşımına uğradı veya başarısız oldu. Kapatmadan önce hataları düzeltin.",
         "46e08bc5c8": "Bu dosyada kaydedilmemiş değişiklikler var.",
@@ -6271,6 +6268,7 @@
             "24ac89df1a": "Uzak Ana Bilgisayarlar",
             "5e59007df4": "Kimi Kullanımı",
             "8c86cd77b0": "OpenCode Go Kullanımı",
+            "c1df0d67ec": "Gemini Kullanımı",
             "c0909c686e": "Codex Kullanımı",
             "3885eb74d8": "Claude Kullanımı",
             "c8857b40f7": "Kullanım verilerini yenile",
@@ -6286,6 +6284,7 @@
             "11e2354daf": "Claude kullanım çalışma zamanı",
             "3dd7ddfae1": "Claude ayrıntılarını ve hesap değiştiriciyi aç",
             "59c6e7b4e0": "Görünür oturumlar şimdi yeniden başlar. Diğerleri, worktree'leri etkin hale geldiğinde yeniden başlar.",
+            "c676918adc": "Sistem varsayılanı",
             "3325d996cb": "Hız sınırlarını yenile",
             "cd9d7b40ff": "{{value0}} Oturumu Yeniden Başlat",
             "6cd6650b4c": "Oturumu Yeniden Başlat",
@@ -6319,7 +6318,8 @@
             "windowWeeks": "{{value0}} hf",
             "museUsageMenu": "Muse kullanımı",
             "antigravityUsageMenu": "Antigravity Kullanımı",
-            "c1df0d67ec": "Gemini Kullanımı"
+            "copilotUsageMenu": "Copilot kullanımı",
+            "deepseekUsageMenu": "DeepSeek bakiyesi"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Bir hesap bağlayın",
@@ -6754,15 +6754,6 @@
             "showRemaining": "Kalan kullanımı göster",
             "showUsed": "Kullanılan miktarı göster"
           },
-          "NineRouterUsageChip": {
-            "limited": "sınırlı",
-            "unreachable": "ulaşılamıyor",
-            "idle": "bugün kullanım yok",
-            "offlineTitle": "9router ulaşılamıyor",
-            "ceiling": "sınır {{percent}}%",
-            "agentsActive": "{{total}} etkin ajan",
-            "source": "kaynak: 9router"
-          },
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "kaçınıldı",
@@ -6773,6 +6764,25 @@
             "agents": "ajanlar",
             "ceilingShort": "≤{{percent}}%",
             "fiveHour": "5 sa"
+          },
+          "NineRouterUsageChip": {
+            "limited": "sınırlı",
+            "unreachable": "ulaşılamıyor",
+            "idle": "bugün kullanım yok",
+            "offlineTitle": "9router ulaşılamıyor",
+            "ceiling": "sınır {{percent}}%",
+            "agentsActive": "{{total}} etkin ajan",
+            "source": "kaynak: 9router"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "Bakiye",
+            "currencyBalance": "Bakiye ({{currency}})",
+            "granted": "Verilen: {{amount}}",
+            "insufficientBalance": "API çağrıları için bakiye yetersiz",
+            "insufficientShort": "Bakiye yetersiz",
+            "noBalanceEntries": "Bakiye bildirilmedi",
+            "splitShort": "(Yüklenen: {{toppedUp}} · Verilen: {{granted}})",
+            "toppedUp": "Yüklenen: {{amount}}"
           }
         }
       },
@@ -8858,16 +8868,16 @@
               "toast": {
                 "cea24c2b7d_one": "{{count}} çalışma alanı kaldırıldı",
                 "cea24c2b7d_other": "{{count}} çalışma alanı kaldırıldı",
-                "0e0379f24a_one": "{{count}} branch korundu",
-                "0e0379f24a_other": "{{count}} branch korundu",
                 "e61d78054f": "Yerel branch'ler siliniyor: {{value0}}",
                 "1e1a5f6763": "Silinen yerel branch'ler: {{value0}}",
                 "43d9395605": "{{value0}} silindi, {{value1}} silinmedi",
-                "d42f1f14e0_one": "{{count}} Branch'i Yeniden Dene",
                 "d42f1f14e0_other": "{{count}} Branch'i Yeniden Dene",
-                "0e0379f24a": "{{count}} branch korundu",
+                "d42f1f14e0_one": "{{count}} Branch'i Yeniden Dene",
                 "cea24c2b7d": "{{count}} çalışma alanı kaldırıldı",
-                "d42f1f14e0": "{{count}} Branch İçin Yeniden Dene"
+                "d42f1f14e0": "{{count}} Branch İçin Yeniden Dene",
+                "0e0379f24a_one": "{{count}} branch korundu",
+                "0e0379f24a_other": "{{count}} branch korundu",
+                "0e0379f24a": "{{count}} branch korundu"
               }
             }
           }
@@ -14314,7 +14324,14 @@
           "08db7947d8": "Satır İçi Görüntüler"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Copilot CLI oturum açma bilgileri okunamadı"
+          "statusLoadFailed": "Copilot CLI oturum açma bilgileri okunamadı",
+          "aicRemaining": "Kalan yapay zekâ kredileri",
+          "noAllowance": "Copilot bu hesap için bir yapay zekâ kredisi kotası bildirmedi.",
+          "refreshUsage": "Kullanımı yenile",
+          "resets": "Sıfırlanma: {{when}}",
+          "usageDescription": "Durum çubuğu kalan yapay zekâ kredilerinizi gösterir. Chat ve Completions, kullanım ayrıntılarında görünür.",
+          "usageLabel": "Kullanım",
+          "usageTitle": "Yapay zekâ kredileri"
         },
         "CursorAccountsSection": {
           "source": {
@@ -15377,7 +15394,10 @@
           "label": "Şimdi eşitle"
         },
         "DeepSeekAccountsSection": {
-          "usingEnvOnHostHelp": "Orca, DEEPSEEK_API_KEY değişkenini {{host}} ortamından okur. Bunun yerine aşağıda kaydedeceğiniz anahtarı kullanabilirsiniz."
+          "usingEnvOnHostHelp": "Orca, DEEPSEEK_API_KEY değişkenini {{host}} ortamından okur. Bunun yerine aşağıda kaydedeceğiniz anahtarı kullanabilirsiniz.",
+          "keyStoredOnHostHelpNoName": "Anahtar uzak sunucuda saklanır ve bakiye sorgulamak için bu sunucudan yalnızca api.deepseek.com adresine gönderilir. Kaydedilen anahtar DEEPSEEK_API_KEY değişkeninden önceliklidir.",
+          "usingEnvOnHostHelpNoName": "Orca, DEEPSEEK_API_KEY değişkenini uzak sunucunun ortamından okur. Bunun yerine aşağıda kaydedeceğiniz anahtarı kullanabilirsiniz.",
+          "notConfiguredOnHostHelpNoName": "Aşağıda bir DeepSeek API anahtarı kaydedin veya uzak sunucuda DEEPSEEK_API_KEY değişkenini ayarlayın."
         }
       },
       "right": {
@@ -17526,8 +17546,7 @@
             "bbc177f98f": "Etkinleştir",
             "adc281394d": "Kapat",
             "8cf80db43b": "Ajanların Orca üzerinden koordinasyon sağlayabilmesi için Orca CLI'yi ve ajan becerisini kurun.",
-            "2a3c5ddf5e": "Orkestrasyonu etkinleştir",
-            "8b14ba6c17": "Yeni Tarayıcı Sekmesi"
+            "2a3c5ddf5e": "Orkestrasyonu etkinleştir"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "Yüzen çalışma alanını göster",
@@ -21091,15 +21110,21 @@
         "stateStopped": "Durdu",
         "resumingOne": "Devam ettiriliyor: {{name}}…",
         "failedOne": "Devam ettirilemedi: {{name}}",
-        "failedSome_one": "Devam ettirilemedi: {{count}}/{{total}}",
-        "failedSome_other": "Devam ettirilemedi: {{count}}/{{total}}",
+        "failedSome_one": "Hata: {{count}}/{{total}}",
+        "failedSome_other": "Hata: {{count}}/{{total}}",
         "resumedOne": "Devam ettirildi: {{name}}",
         "resumedMany_one": "Devam ettirildi: {{count}} ajan",
         "resumedMany_other": "Devam ettirildi: {{count}} ajan",
         "needYou_one": "{{count}} sizi bekliyor",
         "needYou_other": "{{count}} sizi bekliyor",
         "resumedCount_one": "Sürdürüldü: {{count}}",
-        "resumedCount_other": "Sürdürüldü: {{count}}"
+        "resumedCount_other": "Sürdürüldü: {{count}}",
+        "groupNeedsYou_one": "Sizi bekliyor · {{count}}",
+        "groupNeedsYou_other": "Sizi bekliyor · {{count}}",
+        "groupResuming_one": "Devam ettiriliyor · {{count}}",
+        "groupResuming_other": "Devam ettiriliyor · {{count}}",
+        "groupStopped_one": "Durdu · {{count}}",
+        "groupStopped_other": "Durdu · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "WSL dağıtımı bulunamadı",
@@ -21724,7 +21749,8 @@
         "compactionTokens": "{{before}} → {{after}} token",
         "compactionTokensBefore": "{{before}} tokendan",
         "compactionTokensAfter": "şimdi {{after}} token",
-        "idleCompaction": "Bağlam boştayken sıkıştırıldı"
+        "idleCompaction": "Bağlam boştayken sıkıştırıldı",
+        "harnessSwitched": "Geçiş tamamlandı: {{from}} yerine {{to}}"
       },
       "composer": {
         "planMode": "Planla",
@@ -23098,6 +23124,8 @@
         "signedIn": "Oturum açıldı. Yeniden gönderin.",
         "notSent": "Gönderilmedi: {{agent}} oturumu açık değil.",
         "notSignedIn": "{{agent}} oturumu açık değil.",
+        "notSignedInOnAccount": "{{agent}} için “{{account}}” hesabında oturum açık değil.",
+        "switchedAccountNotSignedIn": "Orca bu sohbeti “{{account}}” hesabına geçirdi ancak bu hesapta oturum açık değil.",
         "opensAntigravitySettings": "Ayarlar → Hesaplar → Antigravity bölümünü açar",
         "signIn": "Oturum aç",
         "signsInClaudeAccount": "Bu Claude hesabında oturum açar",
@@ -23393,13 +23421,6 @@
       "signIn": {
         "title": "Sohbete başlamak için {{agent}} oturumunuzu açın"
       },
-      "account": {
-        "followHost": "Seçili hesap",
-        "title": "Hesap",
-        "locked": "Bu sohbet başladığı hesabı korur.",
-        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
-        "changeFailed": "Hesap değiştirilemedi."
-      },
       "agentSwitch": {
         "title": "Şununla devam et",
         "hostAccount": "Sunucu hesabı",
@@ -23422,6 +23443,13 @@
         "busyHint": "Ajan yanıt veriyor. Bir hesap seçmek önce turu durdurur.",
         "refusedTurnRunning": "Ajan hâlâ yanıt veriyor, bu yüzden sohbet değiştirilmedi. Tur durdurulup {{target}} üzerinde devam edilsin mi?",
         "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir"
+      },
+      "account": {
+        "followHost": "Seçili hesap",
+        "title": "Hesap",
+        "locked": "Bu sohbet başladığı hesabı korur.",
+        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
+        "changeFailed": "Hesap değiştirilemedi."
       },
       "reply": {
         "action": "Yanıtla",
@@ -23497,6 +23525,9 @@
         "label": "9router üzerinden model ve hesap",
         "unreachable": "127.0.0.1:20128 üzerinde 9router ulaşılamıyor",
         "unreachableHint": "VPS tüneline (port 20128) bağlanın; bkz. docs/nine-router-tunnel.md."
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Sonraki mesajınızda bu ajana geçilecek: {{agent}}"
       }
     },
     "tab": {
@@ -24946,6 +24977,7 @@
       "markdownOpenFailed": "Markdown dosyası açılamadı.",
       "fileDuplicateFailed": "“{{name}}” çoğaltılamadı.",
       "fileCreateFailed": "“{{name}}” oluşturulamadı.",
+      "undoCreateKeptContent": "“{{name}}” oluşturulduktan sonra içerik eklendiği için geri alma sırasında silinmedi.",
       "fileMoveFailed": "“{{name}}” taşınamadı.",
       "fileRenameFailed": "“{{name}}” yeniden adlandırılamadı.",
       "worktreeCreateFailed": "Worktree oluşturulamadı.",
@@ -24955,8 +24987,7 @@
       "baseBranchLookupFailedHelp": "Yeniden deneyin veya kaynak branch seçiminden bir temel branch seçin.",
       "dropTooManyPaths": "Tek seferde çok fazla dosya veya klasör bıraktınız.",
       "dropPathsTooLarge": "Bırakma yolu listesi çok büyük.",
-      "fileOwnerResolveFailed": "Dosyanın sahibi belirlenemedi.",
-      "undoCreateKeptContent": "“{{name}}” oluşturulduktan sonra içerik eklendiği için geri alma sırasında silinmedi."
+      "fileOwnerResolveFailed": "Dosyanın sahibi belirlenemedi."
     },
     "agentNotes": {
       "targetSelected": "seçili",
@@ -24995,6 +25026,24 @@
         "sentNotesStillListed": "Notlar gönderildi ama hâlâ listede.",
         "removeSentNotes": "Kaldır"
       }
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Yan sohbet",
+        "close": "{{name}} kapat",
+        "new": "Yeni yan sohbet",
+        "newShort": "Yeni",
+        "starting": "Başlatılıyor…",
+        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
+        "slashHint": "Sohbette /side da yazabilirsin.",
+        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
+        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
+        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
+      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
     },
     "status-bar": {
       "usage": {
@@ -25050,24 +25099,6 @@
           "showAntigravityClaudeGpt": "Durum çubuğunda Claude/GPT'yi göster",
           "showAntigravityClaudeGptDesc": "Durum çubuğunda oturum ve haftalıkla birlikte Antigravity Claude/GPT havuz pencerelerini de göster"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
-      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Yan sohbet",
-        "close": "{{name}} kapat",
-        "new": "Yeni yan sohbet",
-        "newShort": "Yeni",
-        "starting": "Başlatılıyor…",
-        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
-        "slashHint": "Sohbette /side da yazabilirsin.",
-        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
-        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
-        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
       }
     }
   },
@@ -32486,6 +32517,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Git ile doğrulama yapılamadığı için temizleme tamamlanamadı",
       "replacementCheckoutKept": "Yeni bir checkout artık bu klasörü kullandığı için klasör korundu"
     }
   }

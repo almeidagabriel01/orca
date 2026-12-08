@@ -2706,7 +2706,6 @@
           "localBaseRefRefreshTurnedOff": "Orca 將不再更新本機 {{value0}}",
           "localBaseRefRefreshTurnedOffDescription": "可在「設定」›「{{value0}}」重新開啟。",
           "localBaseRefRefreshTurnOffFailed": "無法關閉 {{value0}}",
-          "0216895fb5": "刪除分支失敗",
           "c6cf133786": "該工作區不再可用。",
           "5366d13eec": "工作區已刪除，分支已保留",
           "2e17f825d4": "工作樹已刪除，分支已保留",
@@ -2920,11 +2919,6 @@
       },
       "floating": {
         "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "新瀏覽器分頁"
-            }
-          },
           "availability": {
             "desktopOnly": "僅可在桌面應用程式中使用。"
           }
@@ -4790,7 +4784,6 @@
         "0037b21794": "不儲存",
         "21295c6b8c": "未儲存的變更",
         "5c1d2a32bb": "正在載入編輯器...",
-        "f0600556b3": "無法建立無標題 Markdown 檔案。",
         "37da0d736f": "新瀏覽器分頁",
         "a2a279b32a": "儲存逾時或失敗。關閉前修復錯誤。",
         "46e08bc5c8": "該檔案有未儲存的變更。",
@@ -8695,16 +8688,16 @@
               "toast": {
                 "cea24c2b7d_one": "已移除 {{count}} 個工作區",
                 "cea24c2b7d_other": "已移除 {{count}} 個工作區",
-                "0e0379f24a_one": "已保留 {{count}} 個分支",
-                "0e0379f24a_other": "已保留 {{count}} 個分支",
                 "e61d78054f": "刪除本機分支：{{value0}}",
                 "1e1a5f6763": "已刪除本機分支：{{value0}}",
                 "43d9395605": "{{value0}} 已刪除，{{value1}} 未刪除",
-                "d42f1f14e0_one": "重試刪除 {{count}} 個分支",
                 "d42f1f14e0_other": "重試刪除 {{count}} 個分支",
-                "0e0379f24a": "已保留 {{count}} 個分支",
+                "d42f1f14e0_one": "重試刪除 {{count}} 個分支",
                 "cea24c2b7d": "已移除 {{count}} 個工作區",
-                "d42f1f14e0": "重試刪除 {{count}} 個分支"
+                "d42f1f14e0": "重試刪除 {{count}} 個分支",
+                "0e0379f24a_one": "已保留 {{count}} 個分支",
+                "0e0379f24a_other": "已保留 {{count}} 個分支",
+                "0e0379f24a": "已保留 {{count}} 個分支"
               }
             }
           }
@@ -15203,7 +15196,10 @@
           "label": "立即同步"
         },
         "DeepSeekAccountsSection": {
-          "usingEnvOnHostHelp": "Orca 會讀取 {{host}} 環境中的 DEEPSEEK_API_KEY。在下方儲存金鑰即可改用該金鑰。"
+          "usingEnvOnHostHelp": "Orca 會讀取 {{host}} 環境中的 DEEPSEEK_API_KEY。在下方儲存金鑰即可改用該金鑰。",
+          "keyStoredOnHostHelpNoName": "金鑰儲存在遠端伺服器上，且只會從該伺服器傳送至 api.deepseek.com 以查詢餘額。已儲存的金鑰優先於 DEEPSEEK_API_KEY。",
+          "usingEnvOnHostHelpNoName": "Orca 會讀取遠端伺服器環境中的 DEEPSEEK_API_KEY。在下方儲存金鑰即可改用該金鑰。",
+          "notConfiguredOnHostHelpNoName": "在下方儲存 DeepSeek API 金鑰，或在遠端伺服器上設定 DEEPSEEK_API_KEY。"
         }
       },
       "right": {
@@ -17318,8 +17314,7 @@
             "bbc177f98f": "啟用",
             "adc281394d": "關閉",
             "8cf80db43b": "設定 Orca CLI 和代理程式技能，以便代理程式可以透過 Orca 進行協調。",
-            "2a3c5ddf5e": "啟用編排",
-            "8b14ba6c17": "新瀏覽器分頁"
+            "2a3c5ddf5e": "啟用編排"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "顯示浮動工作區",
@@ -20845,7 +20840,10 @@
         "resumedOne": "已恢復 {{name}}",
         "resumedMany_other": "已恢復 {{count}} 個代理程式",
         "needYou_other": "{{count}} 個需要你",
-        "resumedCount_other": "已恢復 {{count}} 個"
+        "resumedCount_other": "已恢復 {{count}} 個",
+        "groupNeedsYou_other": "需要你 · {{count}}",
+        "groupResuming_other": "正在恢復 · {{count}}",
+        "groupStopped_other": "已停止 · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "找不到 WSL 發行版",
@@ -21455,7 +21453,8 @@
         "compactionTokens": "{{before}} → {{after}} 個 token",
         "compactionTokensBefore": "原 {{before}} 個 token",
         "compactionTokensAfter": "現 {{after}} 個 token",
-        "idleCompaction": "閒置時已壓縮上下文"
+        "idleCompaction": "閒置時已壓縮上下文",
+        "harnessSwitched": "已從 {{from}} 切換為 {{to}}"
       },
       "composer": {
         "planMode": "規劃",
@@ -22754,6 +22753,8 @@
         "signedIn": "已登入。請重新傳送。",
         "notSent": "未傳送：{{agent}} 尚未登入。",
         "notSignedIn": "{{agent}} 尚未登入。",
+        "notSignedInOnAccount": "{{agent}} 尚未使用「{{account}}」帳戶登入。",
+        "switchedAccountNotSignedIn": "Orca 已將此聊天切換至「{{account}}」帳戶，但該帳戶尚未登入。",
         "opensAntigravitySettings": "開啟「設定 → 帳戶 → Antigravity」",
         "signIn": "登入",
         "signsInClaudeAccount": "登入此 Claude 帳戶",
@@ -23068,13 +23069,6 @@
         },
         "stillFailing": "重新連線後仍然失敗。"
       },
-      "account": {
-        "followHost": "所選帳戶",
-        "title": "帳戶",
-        "locked": "此聊天會保留其開始時使用的帳戶。",
-        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
-        "changeFailed": "無法變更帳戶。"
-      },
       "agentSwitch": {
         "title": "繼續使用",
         "hostAccount": "主機帳戶",
@@ -23097,6 +23091,13 @@
         "busyHint": "代理程式仍在回應。選擇帳號會先停止這一輪。",
         "refusedTurnRunning": "代理程式仍在回應，因此未切換對話。要停止這一輪並改用 {{target}} 繼續嗎？",
         "agyEveryChat": "切換所有 Antigravity 對話"
+      },
+      "account": {
+        "followHost": "所選帳戶",
+        "title": "帳戶",
+        "locked": "此聊天會保留其開始時使用的帳戶。",
+        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
+        "changeFailed": "無法變更帳戶。"
       },
       "reply": {
         "action": "回覆",
@@ -23170,6 +23171,9 @@
         "label": "透過 9router 的模型與帳號",
         "unreachable": "無法連線到 127.0.0.1:20128 的 9router",
         "unreachableHint": "請開啟通往 VPS 的通道（連接埠 20128）；參見 docs/nine-router-tunnel.md。"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "下一則訊息將使用 {{agent}}"
       }
     },
     "tab": {
@@ -24542,6 +24546,7 @@
       "markdownOpenFailed": "無法開啟 Markdown 檔案。",
       "fileDuplicateFailed": "無法建立「{{name}}」的副本。",
       "fileCreateFailed": "無法建立「{{name}}」。",
+      "undoCreateKeptContent": "「{{name}}」建立後已有新增內容，因此復原時已保留。",
       "fileMoveFailed": "無法移動「{{name}}」。",
       "fileRenameFailed": "無法重新命名「{{name}}」。",
       "worktreeCreateFailed": "無法建立工作樹。",
@@ -24551,8 +24556,7 @@
       "baseBranchLookupFailedHelp": "請重試，或在「建立來源」中選擇基準分支。",
       "dropTooManyPaths": "拖放包含過多路徑。",
       "dropPathsTooLarge": "拖放的路徑清單過大。",
-      "fileOwnerResolveFailed": "無法確認此檔案屬於哪台主機。",
-      "undoCreateKeptContent": "「{{name}}」建立後已有新增內容，因此復原時已保留。"
+      "fileOwnerResolveFailed": "無法確認此檔案屬於哪台主機。"
     },
     "agentNotes": {
       "targetSelected": "所選的",
@@ -24641,6 +24645,24 @@
         "removeSentNotes": "移除"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "側邊聊天",
+        "close": "關閉 {{name}}",
+        "new": "新增側邊聊天",
+        "newShort": "新增",
+        "starting": "正在啟動…",
+        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
+        "slashHint": "你也可以在聊天中輸入 /side。",
+        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
+        "cannotFork": "此聊天無法啟動側邊聊天。",
+        "startFailed": "側邊聊天未能啟動。請再試一次。"
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
+      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24695,24 +24717,6 @@
           "showAntigravityClaudeGpt": "在狀態列顯示 Claude/GPT",
           "showAntigravityClaudeGptDesc": "在狀態列中，除工作階段與每週外，也包含 Antigravity Claude/GPT 集區視窗"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
-      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "側邊聊天",
-        "close": "關閉 {{name}}",
-        "new": "新增側邊聊天",
-        "newShort": "新增",
-        "starting": "正在啟動…",
-        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
-        "slashHint": "你也可以在聊天中輸入 /side。",
-        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
-        "cannotFork": "此聊天無法啟動側邊聊天。",
-        "startFailed": "側邊聊天未能啟動。請再試一次。"
       }
     }
   },
@@ -31649,6 +31653,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "無法透過 Git 確認，因此未能完成清理",
       "replacementCheckoutKept": "新的檢出副本正在使用此資料夾，因此保留了該資料夾"
     }
   }

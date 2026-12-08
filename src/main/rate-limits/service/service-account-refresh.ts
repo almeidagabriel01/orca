@@ -1,4 +1,4 @@
-import { RateLimitServiceInactiveAccounts } from './service-inactive-accounts'
+import { RateLimitServiceSwitchVerification } from './service-switch-verification'
 import { MIN_REFETCH_MS } from './service-types'
 import type { AutomaticReadingAt } from './automatic-reading-types'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
@@ -19,7 +19,7 @@ import type {
   CodexRateLimitResetResult
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
-export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceInactiveAccounts {
+export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceSwitchVerification {
   /** Unselected accounts on the selected login's home (System default, legacy accounts) reuse its reading. */
   protected claudeReadsByHome(): Map<string, Promise<ProviderRateLimits>> {
     const active = this.state.claude

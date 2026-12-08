@@ -582,6 +582,7 @@
       "statusBar": {
         "claudeToggleDescription": "Afficher l'utilisation des tokens et des coûts de Claude pour l'espace de travail actif.",
         "codexToggleDescription": "Afficher l'utilisation des tokens et des coûts de Codex pour l'espace de travail actif.",
+        "geminiToggleDescription": "Afficher l'utilisation des tokens et des coûts de Gemini pour l'espace de travail actif.",
         "opencodeGoToggleDescription": "Afficher l'utilisation des tokens et des coûts d'OpenCode Go pour l'espace de travail actif.",
         "kimiToggleDescription": "Afficher l'utilisation de l'abonnement Kimi pour l'espace de travail actif.",
         "minimaxToggleDescription": "Afficher l'utilisation de l'abonnement MiniMax pour l'espace de travail actif.",
@@ -599,7 +600,8 @@
         "gitBlameKeywordCommit": "commit",
         "gitBlameToggleDescription": "Afficher l'auteur et l'ancienneté de la ligne du curseur. Cliquez dessus pour ouvrir le commit.",
         "antigravityToggleDescription": "Afficher l'utilisation de l'abonnement Antigravity pour l'espace de travail actif.",
-        "geminiToggleDescription": "Afficher l'utilisation des tokens et des coûts de Gemini pour l'espace de travail actif."
+        "copilotToggleDescription": "Afficher les crédits IA restants pour votre compte GitHub Copilot CLI.",
+        "deepseekToggleDescription": "Afficher le solde prépayé de l’API DeepSeek."
       },
       "menuBarIcon": {
         "description": "Garder un raccourci Orca et un indicateur d'activité dans la barre de menus macOS.",
@@ -1709,7 +1711,9 @@
       "teamDisabled": "« Empêcher la mise en veille de l'ordinateur » est désactivé par votre équipe."
     },
     "artifacts": {
-      "teamDisabled": "Le partage d’artefacts est désactivé par votre équipe."
+      "teamDisabled": "Le partage d’artefacts est désactivé par votre équipe.",
+      "hostReadFailed": "Impossible de charger les paramètres de publication d’artefacts depuis {{host}}.",
+      "hostUnsupported": "La publication d’artefacts est indisponible sur {{host}}."
     },
     "navigation": {
       "accounts": {
@@ -2092,6 +2096,19 @@
         "unvetted": "Les versions non vérifiées peuvent ne pas fonctionner ; le retour à une version antérieure est possible."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "Utiliser la valeur globale ({{value0}})",
+      "label": "Exécuter sur",
+      "description": "Hôte où les nouveaux espaces de travail de ce projet sont créés et exécutés. Vous pouvez toujours choisir un autre hôte lors de la création."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} n’exécute plus de travail lourd, donc {{value1}} est utilisé."
+    },
+    "heavyRunHostDefault": {
+      "label": "Exécuter le travail lourd sur",
+      "description": "Hôte vers lequel vont les nouveaux espaces de travail et les commandes lourdes lorsqu’un projet n’a pas son propre hôte « Exécuter sur ». « Automatique » continue de choisir par projet.",
+      "automatic": "Automatique"
+    },
     "projectAgentDefaults": {
       "title": "Valeurs par défaut de l’agent",
       "description": "Agent par défaut, ouverture en chat ou en terminal, modèle et compte pour le nouveau travail de ce projet. Les choix non définis héritent des valeurs par défaut de cet hôte.",
@@ -2110,19 +2127,6 @@
       "reset": "Rétablir les valeurs de l’hôte",
       "saveFailed": "Impossible d’enregistrer les valeurs par défaut du projet. Vérifiez la connexion et mettez à jour le runtime du projet si nécessaire.",
       "keywords": "agent modèle raisonnement effort compte défaut ouvrir en tant que chat terminal surface"
-    },
-    "heavyRunHostDefault": {
-      "label": "Exécuter le travail lourd sur",
-      "description": "Hôte vers lequel vont les nouveaux espaces de travail et les commandes lourdes lorsqu’un projet n’a pas son propre hôte « Exécuter sur ». « Automatique » continue de choisir par projet.",
-      "automatic": "Automatique"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} n’exécute plus de travail lourd, donc {{value1}} est utilisé."
-    },
-    "projectRunHost": {
-      "useGlobal": "Utiliser la valeur globale ({{value0}})",
-      "label": "Exécuter sur",
-      "description": "Hôte où les nouveaux espaces de travail de ce projet sont créés et exécutés. Vous pouvez toujours choisir un autre hôte lors de la création."
     },
     "integrations": {
       "gitea": {
@@ -2418,7 +2422,6 @@
           "localBaseRefNotUpdatedDirty": "Modifications non commitées dans {{value0}}.",
           "localBaseRefNotUpdatedNotFastForward": "Commits uniquement locaux sur {{value0}}.",
           "localBaseRefNotUpdatedError": "Erreur Git.",
-          "0216895fb5": "Échec de la suppression de la branche",
           "c6cf133786": "Cet espace de travail n'est plus disponible.",
           "5366d13eec": "Espace de travail supprimé, branche conservée",
           "2e17f825d4": "Worktree supprimé, branche conservée",
@@ -2647,11 +2650,6 @@
       },
       "floating": {
         "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "Nouvel onglet de navigateur"
-            }
-          },
           "availability": {
             "desktopOnly": "Uniquement dans l'application de bureau."
           }
@@ -4544,7 +4542,6 @@
         "0037b21794": "Ne pas enregistrer",
         "21295c6b8c": "Modifications non enregistrées",
         "5c1d2a32bb": "Chargement de l'éditeur...",
-        "f0600556b3": "Échec de la création du fichier markdown sans titre.",
         "37da0d736f": "Nouvel onglet de navigateur",
         "a2a279b32a": "L'enregistrement a expiré ou échoué. Corrigez les erreurs avant de fermer.",
         "46e08bc5c8": "Ce fichier contient des modifications non enregistrées.",
@@ -5985,6 +5982,7 @@
             "11e2354daf": "Runtime d'utilisation Claude",
             "3dd7ddfae1": "Ouvrir les détails Claude et le sélecteur de compte",
             "59c6e7b4e0": "Les sessions visibles redémarrent maintenant. Les autres redémarrent quand leur worktree devient actif.",
+            "c676918adc": "Valeur par défaut du système",
             "3325d996cb": "Actualiser les limites de débit",
             "cd9d7b40ff": "Redémarrer {{value0}} sessions",
             "6cd6650b4c": "Redémarrer la session",
@@ -6021,7 +6019,9 @@
             "antigravityUsageMenu": "Utilisation d’Antigravity",
             "resetMinuteSuffix": "min",
             "resetHourSuffix": "h",
-            "resetDaySuffix": "j"
+            "resetDaySuffix": "j",
+            "copilotUsageMenu": "Utilisation de Copilot",
+            "deepseekUsageMenu": "Solde DeepSeek"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Connecter un compte",
@@ -6468,6 +6468,15 @@
             "showRemaining": "Afficher l’utilisation restante",
             "showUsed": "Afficher l’utilisation consommée"
           },
+          "NineRouterUsageChip": {
+            "limited": "limité",
+            "unreachable": "injoignable",
+            "idle": "aucune utilisation aujourd'hui",
+            "offlineTitle": "9router est injoignable",
+            "ceiling": "plafond {{percent}} %",
+            "agentsActive": "{{total}} agents actifs",
+            "source": "source : 9router"
+          },
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "évité",
@@ -6479,14 +6488,15 @@
             "ceilingShort": "≤{{percent}} %",
             "fiveHour": "5 h"
           },
-          "NineRouterUsageChip": {
-            "limited": "limité",
-            "unreachable": "injoignable",
-            "idle": "aucune utilisation aujourd'hui",
-            "offlineTitle": "9router est injoignable",
-            "ceiling": "plafond {{percent}} %",
-            "agentsActive": "{{total}} agents actifs",
-            "source": "source : 9router"
+          "prepaidBalance": {
+            "balanceTitle": "Solde",
+            "currencyBalance": "Solde ({{currency}})",
+            "granted": "Crédit accordé : {{amount}}",
+            "insufficientBalance": "Solde insuffisant pour les appels à l’API",
+            "insufficientShort": "Solde insuffisant",
+            "noBalanceEntries": "Solde non communiqué",
+            "splitShort": "(Recharge : {{toppedUp}} · Crédit accordé : {{granted}})",
+            "toppedUp": "Recharge : {{amount}}"
           }
         }
       },
@@ -8630,18 +8640,18 @@
                 "cea24c2b7d_one": "{{count}} espace supprimé",
                 "cea24c2b7d_other": "{{count}} espaces supprimés",
                 "cea24c2b7d_many": "{{count}} espaces supprimés",
-                "0e0379f24a_one": "{{count}} branche conservée",
-                "0e0379f24a_other": "{{count}} branches conservées",
-                "0e0379f24a_many": "{{count}} branches conservées",
                 "e61d78054f": "Suppression des branches locales : {{value0}}",
                 "1e1a5f6763": "Branches locales supprimées : {{value0}}",
                 "43d9395605": "{{value0}} supprimées, {{value1}} non supprimées",
-                "d42f1f14e0_one": "Réessayer {{count}} branche",
-                "d42f1f14e0_other": "Réessayer {{count}} branches",
                 "d42f1f14e0_many": "Réessayer {{count}} branches",
-                "0e0379f24a": "{{count}} branches conservées",
+                "d42f1f14e0_other": "Réessayer {{count}} branches",
+                "d42f1f14e0_one": "Réessayer {{count}} branche",
                 "cea24c2b7d": "{{count}} espaces supprimés",
-                "d42f1f14e0": "Réessayer {{count}} branches"
+                "d42f1f14e0": "Réessayer {{count}} branches",
+                "0e0379f24a_one": "{{count}} branche conservée",
+                "0e0379f24a_other": "{{count}} branches conservées",
+                "0e0379f24a_many": "{{count}} branches conservées",
+                "0e0379f24a": "{{count}} branches conservées"
               }
             }
           }
@@ -14158,7 +14168,14 @@
           "08db7947d8": "Images en ligne"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Impossible de lire les informations de connexion de Copilot CLI"
+          "statusLoadFailed": "Impossible de lire les informations de connexion de Copilot CLI",
+          "aicRemaining": "Crédits IA restants",
+          "noAllowance": "Copilot n’a indiqué aucun quota de crédits IA pour ce compte.",
+          "refreshUsage": "Actualiser l’utilisation",
+          "resets": "Réinitialisation {{when}}",
+          "usageDescription": "La barre d’état affiche vos crédits IA restants. Chat et Completions figurent dans les détails d’utilisation.",
+          "usageLabel": "Utilisation",
+          "usageTitle": "Crédits IA"
         },
         "CursorAccountsSection": {
           "dashboardLink": "Tableau de bord Cursor",
@@ -15181,7 +15198,10 @@
           "label": "Synchroniser maintenant"
         },
         "DeepSeekAccountsSection": {
-          "usingEnvOnHostHelp": "Orca lit DEEPSEEK_API_KEY dans l’environnement de l’hôte « {{host}} ». Enregistrez une clé ci-dessous pour l’utiliser à la place."
+          "usingEnvOnHostHelp": "Orca lit DEEPSEEK_API_KEY dans l’environnement de l’hôte « {{host}} ». Enregistrez une clé ci-dessous pour l’utiliser à la place.",
+          "keyStoredOnHostHelpNoName": "La clé est enregistrée sur le serveur distant. Pour vérifier le solde, elle est envoyée depuis ce serveur uniquement à api.deepseek.com. Elle a priorité sur DEEPSEEK_API_KEY.",
+          "usingEnvOnHostHelpNoName": "Orca lit DEEPSEEK_API_KEY dans l’environnement du serveur distant. Enregistrez une clé ci-dessous pour l’utiliser à la place.",
+          "notConfiguredOnHostHelpNoName": "Enregistrez une clé API DeepSeek ci-dessous ou définissez DEEPSEEK_API_KEY sur le serveur distant."
         }
       },
       "right": {
@@ -17381,8 +17401,7 @@
             "bbc177f98f": "Activer",
             "adc281394d": "Ignorer",
             "8cf80db43b": "Configurez le CLI Orca et la skill d'agent pour que les agents puissent se coordonner via Orca.",
-            "2a3c5ddf5e": "Activer l'orchestration",
-            "8b14ba6c17": "Nouvel onglet de navigateur"
+            "2a3c5ddf5e": "Activer l'orchestration"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "Afficher l'espace de travail flottant",
@@ -20988,17 +21007,17 @@
       },
       "NativeChatResumeToast": {
         "resuming_one": "Reprise de {{count}} agent…",
-        "resuming_many": "Reprise de {{count}} agents…",
         "resuming_other": "Reprise de {{count}} agents…",
+        "resuming_many": "Reprise de {{count}} agents…",
         "stoppedOn_one": "{{count}} agent arrêté sur {{machine}}.",
-        "stoppedOn_many": "{{count}} agents arrêtés sur {{machine}}.",
         "stoppedOn_other": "{{count}} agents arrêtés sur {{machine}}.",
+        "stoppedOn_many": "{{count}} agents arrêtés sur {{machine}}.",
         "stoppedUpdate_one": "{{count}} agent arrêté par la mise à jour d’Orca.",
-        "stoppedUpdate_many": "{{count}} agents arrêtés par la mise à jour d’Orca.",
         "stoppedUpdate_other": "{{count}} agents arrêtés par la mise à jour d’Orca.",
+        "stoppedUpdate_many": "{{count}} agents arrêtés par la mise à jour d’Orca.",
         "stoppedRestart_one": "{{count}} agent arrêté à la fermeture d’Orca.",
-        "stoppedRestart_many": "{{count}} agents arrêtés à la fermeture d’Orca.",
         "stoppedRestart_other": "{{count}} agents arrêtés à la fermeture d’Orca.",
+        "stoppedRestart_many": "{{count}} agents arrêtés à la fermeture d’Orca.",
         "promptsNotResent": "La reprise ne renverra pas vos prompts.",
         "resume": "Reprendre",
         "details": "Détails",
@@ -21006,7 +21025,7 @@
         "listLabel": "Agents",
         "untitled": "Agent sans titre",
         "resumedAutomatically": "Repris automatiquement.",
-        "changeInSettings": "Modifier dans les paramètres",
+        "changeInSettings": "Paramètres",
         "dismissAll": "Tout ignorer",
         "open": "Ouvrir",
         "dismiss": "Ignorer",
@@ -21017,19 +21036,28 @@
         "stateStopped": "Arrêté",
         "resumingOne": "Reprise de {{name}}…",
         "failedOne": "Impossible de reprendre {{name}}",
-        "failedSome_one": "Impossible de reprendre {{count}} sur {{total}}",
-        "failedSome_many": "Impossible de reprendre {{count}} sur {{total}}",
-        "failedSome_other": "Impossible de reprendre {{count}} sur {{total}}",
+        "failedSome_one": "Échec : {{count}} sur {{total}}",
+        "failedSome_other": "Échec : {{count}} sur {{total}}",
+        "failedSome_many": "Échec : {{count}} sur {{total}}",
         "resumedOne": "Repris : {{name}}",
         "resumedMany_one": "Repris : {{count}} agent",
-        "resumedMany_many": "Repris : {{count}} agents",
         "resumedMany_other": "Repris : {{count}} agents",
+        "resumedMany_many": "Repris : {{count}} agents",
         "needYou_one": "{{count}} a besoin de vous",
-        "needYou_many": "{{count}} ont besoin de vous",
         "needYou_other": "{{count}} ont besoin de vous",
+        "needYou_many": "{{count}} ont besoin de vous",
         "resumedCount_one": "Repris : {{count}}",
+        "resumedCount_other": "Repris : {{count}}",
         "resumedCount_many": "Repris : {{count}}",
-        "resumedCount_other": "Repris : {{count}}"
+        "groupNeedsYou_one": "A besoin de vous · {{count}}",
+        "groupNeedsYou_many": "Ont besoin de vous · {{count}}",
+        "groupNeedsYou_other": "Ont besoin de vous · {{count}}",
+        "groupResuming_one": "Reprise en cours · {{count}}",
+        "groupResuming_many": "Reprise en cours · {{count}}",
+        "groupResuming_other": "Reprise en cours · {{count}}",
+        "groupStopped_one": "Arrêté · {{count}}",
+        "groupStopped_many": "Arrêtés · {{count}}",
+        "groupStopped_other": "Arrêtés · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Aucune distro WSL trouvée",
@@ -21972,7 +22000,8 @@
         "compactionTokens": "{{before}} → {{after}} jetons",
         "compactionTokensBefore": "depuis {{before}} jetons",
         "compactionTokensAfter": "maintenant {{after}} jetons",
-        "idleCompaction": "Contexte compacté pendant l’inactivité"
+        "idleCompaction": "Contexte compacté pendant l’inactivité",
+        "harnessSwitched": "Changement d’agent effectué. Avant : {{from}}. Maintenant : {{to}}."
       },
       "providerFrame": {
         "byteCount_one": "{{count}} octet",
@@ -22969,6 +22998,8 @@
         "signedIn": "Connecté. Renvoyez votre message.",
         "notSent": "Non envoyé : {{agent}} n’est pas connecté.",
         "notSignedIn": "{{agent}} n’est pas connecté.",
+        "notSignedInOnAccount": "{{agent}} n’est pas connecté au compte « {{account}} ».",
+        "switchedAccountNotSignedIn": "Orca a basculé cette conversation sur le compte « {{account}} », qui n’est pas connecté.",
         "opensAntigravitySettings": "Ouvre Paramètres → Comptes → Antigravity",
         "signIn": "Se connecter",
         "signsInClaudeAccount": "Connecte ce compte Claude",
@@ -23242,13 +23273,6 @@
         },
         "stillFailing": "Échoue toujours après la reconnexion."
       },
-      "account": {
-        "followHost": "Compte sélectionné",
-        "title": "Compte",
-        "locked": "Ce chat garde le compte sur lequel il a démarré.",
-        "hint": "Le compte sur lequel tourne ce chat. Les autres chats utilisent celui par défaut.",
-        "changeFailed": "Impossible de changer de compte."
-      },
       "agentSwitch": {
         "title": "Continuer avec",
         "hostAccount": "Compte de l’hôte",
@@ -23271,6 +23295,13 @@
         "busyHint": "L'agent est en train de répondre. Choisir un compte arrête d'abord le tour.",
         "refusedTurnRunning": "L'agent répond encore, donc la conversation n'a pas été changée. Arrêter le tour et continuer sur {{target}} ?",
         "agyEveryChat": "Change toutes les conversations Antigravity"
+      },
+      "account": {
+        "followHost": "Compte sélectionné",
+        "title": "Compte",
+        "locked": "Ce chat garde le compte sur lequel il a démarré.",
+        "hint": "Le compte sur lequel tourne ce chat. Les autres chats utilisent celui par défaut.",
+        "changeFailed": "Impossible de changer de compte."
       },
       "reply": {
         "action": "Répondre",
@@ -23348,6 +23379,9 @@
         "label": "Modèle et compte via 9router",
         "unreachable": "9router injoignable sur 127.0.0.1:20128",
         "unreachableHint": "Ouvrez le tunnel vers le VPS (port 20128) ; voir docs/nine-router-tunnel.md."
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Passage à {{agent}} pour votre prochain message"
       }
     },
     "tab": {
@@ -24904,7 +24938,6 @@
       "filesDropFailed": "Impossible de déposer les fichiers.",
       "filesUploadFailed": "Impossible d'envoyer les fichiers.",
       "filesResolveDroppedFailed": "Impossible de résoudre les fichiers déposés.",
-      "markdownCreateFailed": "Impossible de créer le fichier Markdown sans titre.",
       "markdownOpenFailed": "Impossible d'ouvrir le fichier Markdown.",
       "fileDuplicateFailed": "Impossible de dupliquer « {{name}} ».",
       "fileCreateFailed": "Impossible de créer « {{name}} ».",
@@ -25017,6 +25050,24 @@
         "removeSentNotes": "Retirer"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Chat annexe",
+        "close": "Fermer {{name}}",
+        "new": "Nouveau chat annexe",
+        "newShort": "Nouveau",
+        "starting": "Démarrage…",
+        "prompt": "Posez une question annexe dans une copie de « {{name}} ». Le chat continue.",
+        "slashHint": "Vous pouvez aussi taper /side dans le chat.",
+        "noSource": "Ouvrez un chat dans cet espace de travail pour lui poser une question annexe.",
+        "cannotFork": "Ce chat ne peut pas démarrer de chats annexes.",
+        "startFailed": "Le chat annexe n’a pas démarré. Réessayez."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "Impossible de récupérer {{value0}} depuis GitHub. Vérifiez la connexion et réessayez.",
+      "createWorkspaceFailed": "Impossible de créer l’espace de travail {{value0}} sur cet hôte. Réessayez."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -25071,24 +25122,6 @@
           "showAntigravityClaudeGpt": "Afficher Claude/GPT dans la barre d'état",
           "showAntigravityClaudeGptDesc": "Inclure les fenêtres du pool Claude/GPT d'Antigravity avec Session et Hebdomadaire dans la barre d'état"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "Impossible de récupérer {{value0}} depuis GitHub. Vérifiez la connexion et réessayez.",
-      "createWorkspaceFailed": "Impossible de créer l’espace de travail {{value0}} sur cet hôte. Réessayez."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Chat annexe",
-        "close": "Fermer {{name}}",
-        "new": "Nouveau chat annexe",
-        "newShort": "Nouveau",
-        "starting": "Démarrage…",
-        "prompt": "Posez une question annexe dans une copie de « {{name}} ». Le chat continue.",
-        "slashHint": "Vous pouvez aussi taper /side dans le chat.",
-        "noSource": "Ouvrez un chat dans cet espace de travail pour lui poser une question annexe.",
-        "cannotFork": "Ce chat ne peut pas démarrer de chats annexes.",
-        "startFailed": "Le chat annexe n’a pas démarré. Réessayez."
       }
     }
   },
@@ -32565,6 +32598,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Impossible de vérifier avec Git, le nettoyage n'a donc pas pu être terminé",
       "replacementCheckoutKept": "Ce dossier a été conservé car un nouveau checkout l’utilise désormais"
     }
   }

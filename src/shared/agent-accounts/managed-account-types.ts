@@ -32,6 +32,7 @@ export type CodexManagedAccount = {
   lastAuthenticatedAt: number
   /** Created from another host's account sync and still holds no credential; cleared by the next sign-in. */
   awaitingCredential?: true
+  signedOutAt?: number
 }
 
 export type CodexManagedAccountSummary = {
@@ -96,6 +97,7 @@ export type ClaudeManagedAccount = {
   lastAuthenticatedAt: number
   /** Created from another host's account sync and still holds no credential; cleared by the next sign-in. */
   awaitingCredential?: true
+  signedOutAt?: number
 }
 
 export type ClaudeManagedAccountSummary = {

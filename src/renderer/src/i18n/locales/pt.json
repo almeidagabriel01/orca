@@ -1736,6 +1736,7 @@
       "statusBar": {
         "claudeToggleDescription": "Mostra o uso de tokens e custo do Claude para o espaço de trabalho ativo.",
         "codexToggleDescription": "Mostra o uso de tokens e custo do Codex para o espaço de trabalho ativo.",
+        "geminiToggleDescription": "Mostra o uso de tokens e custo do Gemini para o espaço de trabalho ativo.",
         "opencodeGoToggleDescription": "Mostra o uso de tokens e custo do OpenCode Go para o espaço de trabalho ativo.",
         "kimiToggleDescription": "Mostra o uso da assinatura do Kimi para o espaço de trabalho ativo.",
         "minimaxToggleDescription": "Mostra o uso da assinatura do MiniMax para o espaço de trabalho ativo.",
@@ -1753,7 +1754,8 @@
         "gitBlameKeywordCommit": "commit",
         "gitBlameToggleDescription": "Mostrar o autor e a idade da linha do cursor. Clique para abrir o commit.",
         "antigravityToggleDescription": "Mostra o uso da assinatura do Antigravity para o espaço de trabalho ativo.",
-        "geminiToggleDescription": "Mostra o uso de tokens e custo do Gemini para o espaço de trabalho ativo."
+        "copilotToggleDescription": "Mostra os créditos de IA restantes na sua conta do GitHub Copilot CLI.",
+        "deepseekToggleDescription": "Mostra o saldo pré-pago da API DeepSeek."
       },
       "menuBarIcon": {
         "description": "Mantém um atalho do Orca e um indicador de atividade na barra de menus do macOS.",
@@ -1818,10 +1820,6 @@
           "syntax": "sintaxe"
         }
       },
-      "tilingWindowMode": {
-        "title": "Modo de gerenciador de janelas lado a lado",
-        "description": "Oculta os botões de minimizar e maximizar e leva as abas dos espaços de trabalho para a borda superior. Mova e redimensione a janela com o seu gerenciador de janelas."
-      },
       "reduceVisualEffects": {
         "description": "Desative o desfoque atrás de caixas de diálogo e menus e a translucidez da janela após reiniciar. Ajuda desktops e máquinas remotas sem GPU.",
         "keywords": {
@@ -1832,6 +1830,10 @@
           "gpu": "GPU"
         },
         "08c854149e": "Reduzir efeitos visuais"
+      },
+      "tilingWindowMode": {
+        "title": "Modo de gerenciador de janelas lado a lado",
+        "description": "Oculta os botões de minimizar e maximizar e leva as abas dos espaços de trabalho para a borda superior. Mova e redimensione a janela com o seu gerenciador de janelas."
       },
       "appIcon": {
         "importCustom": "Personalizado…",
@@ -3118,7 +3120,9 @@
       "teamDisabled": "“Manter o computador ativo” foi desativado pela sua equipe."
     },
     "artifacts": {
-      "teamDisabled": "O compartilhamento de Artefatos foi desativado pela sua equipe."
+      "teamDisabled": "O compartilhamento de Artefatos foi desativado pela sua equipe.",
+      "hostReadFailed": "Não foi possível carregar as configurações de publicação de artefatos de {{host}}.",
+      "hostUnsupported": "A publicação de artefatos não está disponível em {{host}}."
     },
     "navigation": {
       "accounts": {
@@ -3359,19 +3363,6 @@
         "unvetted": "Versões não verificadas podem falhar; é possível voltar a uma versão anterior."
       }
     },
-    "heavyRunHostDefault": {
-      "label": "Rodar trabalho pesado em",
-      "description": "Host para onde vão os novos workspaces e os comandos pesados quando o projeto não tem um Rodar em próprio. Automático continua escolhendo por projeto.",
-      "automatic": "Automático"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} não roda mais trabalho pesado, então vale {{value1}}."
-    },
-    "projectRunHost": {
-      "useGlobal": "Usar padrão global ({{value0}})",
-      "label": "Rodar em",
-      "description": "Host onde os novos workspaces deste projeto são criados e executados. Ainda dá para escolher outro host ao criar um."
-    },
     "projectAgentDefaults": {
       "title": "Padrões de agente",
       "description": "Agente padrão, se abre como chat ou terminal, modelo e conta para novos trabalhos neste projeto. Opções não definidas herdam os padrões deste host.",
@@ -3390,6 +3381,19 @@
       "reset": "Voltar aos padrões do host",
       "saveFailed": "Não foi possível salvar os padrões do projeto. Verifique a conexão e atualize o runtime do projeto, se necessário.",
       "keywords": "agente modelo raciocínio esforço conta padrão abrir como chat terminal superfície"
+    },
+    "projectRunHost": {
+      "useGlobal": "Usar padrão global ({{value0}})",
+      "label": "Rodar em",
+      "description": "Host onde os novos workspaces deste projeto são criados e executados. Ainda dá para escolher outro host ao criar um."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} não roda mais trabalho pesado, então vale {{value1}}."
+    },
+    "heavyRunHostDefault": {
+      "label": "Rodar trabalho pesado em",
+      "description": "Host para onde vão os novos workspaces e os comandos pesados quando o projeto não tem um Rodar em próprio. Automático continua escolhendo por projeto.",
+      "automatic": "Automático"
     },
     "integrations": {
       "gitea": {
@@ -3704,7 +3708,6 @@
           "localBaseRefNotUpdatedDirty": "Alterações não confirmadas em {{value0}}.",
           "localBaseRefNotUpdatedNotFastForward": "Commits apenas locais em {{value0}}.",
           "localBaseRefNotUpdatedError": "Erro do Git.",
-          "0216895fb5": "Falha ao excluir a branch",
           "c6cf133786": "Este espaço de trabalho não está mais disponível.",
           "5366d13eec": "Espaço de trabalho excluído, branch mantida",
           "2e17f825d4": "Worktree excluída, branch mantida",
@@ -4099,11 +4102,6 @@
       },
       "floating": {
         "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "Nova Aba do Navegador"
-            }
-          },
           "availability": {
             "desktopOnly": "Somente no app para desktop."
           }
@@ -5010,6 +5008,7 @@
             "24ac89df1a": "Hosts Remotos",
             "5e59007df4": "Uso do Kimi",
             "8c86cd77b0": "Uso do OpenCode Go",
+            "c1df0d67ec": "Uso do Gemini",
             "c0909c686e": "Uso do Codex",
             "3885eb74d8": "Uso do Claude",
             "c8857b40f7": "Atualizar dados de uso",
@@ -5025,6 +5024,7 @@
             "11e2354daf": "Runtime de uso do Claude",
             "3dd7ddfae1": "Abrir detalhes do Claude e alternador de conta",
             "59c6e7b4e0": "As sessões visíveis reiniciam agora. As outras reiniciam quando sua worktree se tornar ativa.",
+            "c676918adc": "Padrão do sistema",
             "3325d996cb": "Atualizar limites de taxa",
             "cd9d7b40ff": "Reiniciar {{value0}} Sessões",
             "6cd6650b4c": "Reiniciar Sessão",
@@ -5032,7 +5032,6 @@
             "e159fc1fd7": "Redefinir agora",
             "972a1ff497": "Redefinir limites do Codex?",
             "6d1042aa6f": "Isso usa um crédito de redefinição de limite de taxa do Codex para a conta ativa e redefine imediatamente todas as janelas de uso elegíveis.",
-            "confirmHostReset": "Isto usa um crédito de redefinição de limite de taxa do Codex para {{account}} em {{host}} e redefine imediatamente todas as janelas de uso elegíveis.",
             "f077f586db": "Não perguntar novamente",
             "c0e972d726": "Cancelar",
             "3bbf140864": "Uso do MiniMax",
@@ -5055,13 +5054,15 @@
             "rateLimitResetsAvailable_many": "{{count}} redefinições de limite de taxa disponíveis",
             "staleCodexSessions_one": "{{count}} sessão do Codex ainda está na conta antiga.",
             "staleCodexSessions_other": "{{count}} sessões do Codex ainda estão na conta antiga.",
-            "windowWeeks": "{{value0}}sem",
-            "museUsageMenu": "Uso do Muse",
             "staleCodexSessions_many": "{{count}} sessões do Codex ainda estão na conta antiga.",
             "signedOutAccounts": "Desconectado",
             "addAnotherAccount": "Adicionar outra conta…",
+            "confirmHostReset": "Isto usa um crédito de redefinição de limite de taxa do Codex para {{account}} em {{host}} e redefine imediatamente todas as janelas de uso elegíveis.",
+            "windowWeeks": "{{value0}}sem",
+            "museUsageMenu": "Uso do Muse",
             "antigravityUsageMenu": "Uso do Antigravity",
-            "c1df0d67ec": "Uso do Gemini"
+            "copilotUsageMenu": "Uso do Copilot",
+            "deepseekUsageMenu": "Saldo do DeepSeek"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Conectar uma conta",
@@ -5516,15 +5517,6 @@
             "showRemaining": "Mostrar uso restante",
             "showUsed": "Mostrar uso consumido"
           },
-          "NineRouterUsageChip": {
-            "limited": "limitado",
-            "unreachable": "inacessível",
-            "idle": "sem uso hoje",
-            "offlineTitle": "9router inacessível",
-            "ceiling": "teto {{percent}}%",
-            "agentsActive": "{{total}} agentes ativos",
-            "source": "fonte: 9router"
-          },
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "evitada",
@@ -5535,6 +5527,25 @@
             "agents": "agentes",
             "ceilingShort": "≤{{percent}}%",
             "fiveHour": "5h"
+          },
+          "NineRouterUsageChip": {
+            "limited": "limitado",
+            "unreachable": "inacessível",
+            "idle": "sem uso hoje",
+            "offlineTitle": "9router inacessível",
+            "ceiling": "teto {{percent}}%",
+            "agentsActive": "{{total}} agentes ativos",
+            "source": "fonte: 9router"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "Saldo",
+            "currencyBalance": "Saldo ({{currency}})",
+            "granted": "Concedido: {{amount}}",
+            "insufficientBalance": "Saldo insuficiente para chamadas de API",
+            "insufficientShort": "Saldo insuficiente",
+            "noBalanceEntries": "Saldo não informado",
+            "splitShort": "(Recarregado: {{toppedUp}} · Concedido: {{granted}})",
+            "toppedUp": "Recarregado: {{amount}}"
           }
         }
       },
@@ -10682,7 +10693,14 @@
           "placeholder": "Detectado automaticamente"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Não foi possível ler as informações de login do Copilot CLI"
+          "statusLoadFailed": "Não foi possível ler as informações de login do Copilot CLI",
+          "aicRemaining": "Créditos de IA restantes",
+          "noAllowance": "O Copilot não informou uma cota de créditos de IA para esta conta.",
+          "refreshUsage": "Atualizar uso",
+          "resets": "Redefinição: {{when}}",
+          "usageDescription": "A barra de status mostra os créditos de IA restantes. Chat e Completions aparecem nos detalhes de uso.",
+          "usageLabel": "Uso",
+          "usageTitle": "Créditos de IA"
         },
         "CursorAccountsSection": {
           "source": {
@@ -11764,7 +11782,10 @@
           "label": "Sincronizar agora"
         },
         "DeepSeekAccountsSection": {
-          "usingEnvOnHostHelp": "O Orca lê DEEPSEEK_API_KEY do ambiente do host “{{host}}”. Salve uma chave abaixo para usá-la no lugar da chave do ambiente."
+          "usingEnvOnHostHelp": "O Orca lê DEEPSEEK_API_KEY do ambiente do host “{{host}}”. Salve uma chave abaixo para usá-la no lugar da chave do ambiente.",
+          "keyStoredOnHostHelpNoName": "A chave fica armazenada no servidor remoto. Para consultar o saldo, esse servidor só envia a chave para api.deepseek.com. A chave salva tem prioridade sobre DEEPSEEK_API_KEY.",
+          "usingEnvOnHostHelpNoName": "O Orca lê DEEPSEEK_API_KEY do ambiente do servidor remoto. Salve uma chave abaixo para usá-la no lugar da chave do ambiente.",
+          "notConfiguredOnHostHelpNoName": "Salve uma chave de API do DeepSeek abaixo ou defina DEEPSEEK_API_KEY no servidor remoto."
         }
       },
       "right": {
@@ -13905,18 +13926,18 @@
                 "cea24c2b7d_one": "{{count}} espaço de trabalho removido",
                 "cea24c2b7d_other": "{{count}} espaços de trabalho removidos",
                 "cea24c2b7d_many": "{{count}} espaços de trabalho removidos",
-                "0e0379f24a_one": "{{count}} branch mantida",
-                "0e0379f24a_other": "{{count}} branches mantidas",
-                "0e0379f24a_many": "{{count}} branches mantidas",
                 "e61d78054f": "Excluindo branches locais: {{value0}}",
                 "1e1a5f6763": "Branches locais excluídas: {{value0}}",
                 "43d9395605": "{{value0}} excluída(s), {{value1}} não excluída(s)",
-                "d42f1f14e0_one": "Tentar Novamente {{count}} Branch",
                 "d42f1f14e0_other": "Tentar Novamente {{count}} Branches",
-                "0e0379f24a": "{{count}} branches mantidas",
+                "d42f1f14e0_one": "Tentar Novamente {{count}} Branch",
                 "cea24c2b7d": "{{count}} espaços de trabalho removidos",
+                "d42f1f14e0_many": "Tentar Novamente {{count}} Branches",
                 "d42f1f14e0": "Tentar {{count}} Branches Novamente",
-                "d42f1f14e0_many": "Tentar Novamente {{count}} Branches"
+                "0e0379f24a_one": "{{count}} branch mantida",
+                "0e0379f24a_other": "{{count}} branches mantidas",
+                "0e0379f24a_many": "{{count}} branches mantidas",
+                "0e0379f24a": "{{count}} branches mantidas"
               }
             }
           }
@@ -20837,8 +20858,7 @@
             "bbc177f98f": "Ativar",
             "adc281394d": "Descartar",
             "8cf80db43b": "Configure a CLI do Orca e a skill de agente para que os agentes possam se coordenar através do Orca.",
-            "2a3c5ddf5e": "Ativar orquestração",
-            "8b14ba6c17": "Nova Aba do Navegador"
+            "2a3c5ddf5e": "Ativar orquestração"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "Mostrar espaço de trabalho flutuante",
@@ -21276,7 +21296,6 @@
       "Terminal": {
         "73768427cf": "Fechar",
         "f82e9f02df": "Cancelar",
-        "93c2e9d845": "Há trabalho em execução em chats ou terminais. Fechar a janela mesmo assim?",
         "b7c1f0a934": "Não foi possível alcançar um host remoto, então o Orca não pode saber se ainda há trabalho em execução lá. Fechar a janela mesmo assim?",
         "2fa9c69ff3": "Fechar Janela?",
         "cd51e28d8b": "Salvar",
@@ -21290,7 +21309,8 @@
         "61ed600d29": "\"{{value0}}\" tem alterações não salvas. Você quer salvar antes de fechar?",
         "5b2c1a9e44": "Nenhuma CLI de agente detectada — instale uma ou escolha um agente padrão em Configurações.",
         "quitSnapshotSaveFailed": "Saída cancelada: o snapshot da sessão não pôde ser salvo ({{value0}}).",
-        "reloadSnapshotSaveFailed": "Recarregamento cancelado: não foi possível salvar o snapshot da sessão ({{value0}})."
+        "reloadSnapshotSaveFailed": "Recarregamento cancelado: não foi possível salvar o snapshot da sessão ({{value0}}).",
+        "93c2e9d845": "Há trabalho em execução em chats ou terminais. Fechar a janela mesmo assim?"
       },
       "contextual": {
         "tours": {
@@ -22281,17 +22301,17 @@
       },
       "NativeChatResumeToast": {
         "resuming_one": "Retomando {{count}} agente…",
-        "resuming_many": "Retomando {{count}} agentes…",
         "resuming_other": "Retomando {{count}} agentes…",
+        "resuming_many": "Retomando {{count}} agentes…",
         "stoppedOn_one": "{{count}} agente parado em {{machine}}.",
-        "stoppedOn_many": "{{count}} agentes parados em {{machine}}.",
         "stoppedOn_other": "{{count}} agentes parados em {{machine}}.",
+        "stoppedOn_many": "{{count}} agentes parados em {{machine}}.",
         "stoppedUpdate_one": "{{count}} agente parado na atualização do Orca.",
-        "stoppedUpdate_many": "{{count}} agentes parados na atualização do Orca.",
         "stoppedUpdate_other": "{{count}} agentes parados na atualização do Orca.",
+        "stoppedUpdate_many": "{{count}} agentes parados na atualização do Orca.",
         "stoppedRestart_one": "{{count}} agente parado ao fechar o Orca.",
-        "stoppedRestart_many": "{{count}} agentes parados ao fechar o Orca.",
         "stoppedRestart_other": "{{count}} agentes parados ao fechar o Orca.",
+        "stoppedRestart_many": "{{count}} agentes parados ao fechar o Orca.",
         "promptsNotResent": "Retomar não reenviará seus prompts.",
         "resume": "Retomar",
         "details": "Detalhes",
@@ -22299,30 +22319,39 @@
         "listLabel": "Agentes",
         "untitled": "Agente sem título",
         "resumedAutomatically": "Retomado automaticamente.",
-        "changeInSettings": "Alterar nas configurações",
+        "changeInSettings": "Configurações",
         "dismissAll": "Descartar tudo",
         "open": "Abrir",
         "dismiss": "Descartar",
-        "retry": "Tentar novamente",
+        "retry": "Tentar de novo",
         "stateResumed": "Retomado",
         "stateNeedsYou": "Precisa de você",
         "stateResuming": "Retomando",
         "stateStopped": "Parado",
         "resumingOne": "Retomando {{name}}…",
         "failedOne": "Não foi possível retomar {{name}}",
-        "failedSome_one": "Não foi possível retomar {{count}} de {{total}}",
-        "failedSome_many": "Não foi possível retomar {{count}} de {{total}}",
-        "failedSome_other": "Não foi possível retomar {{count}} de {{total}}",
+        "failedSome_one": "Falha: {{count}}/{{total}}",
+        "failedSome_other": "Falha: {{count}}/{{total}}",
+        "failedSome_many": "Falha: {{count}}/{{total}}",
         "resumedOne": "Retomado: {{name}}",
         "resumedMany_one": "Retomado: {{count}} agente",
-        "resumedMany_many": "Retomados: {{count}} agentes",
         "resumedMany_other": "Retomados: {{count}} agentes",
+        "resumedMany_many": "Retomados: {{count}} agentes",
         "needYou_one": "{{count}} aguarda você",
-        "needYou_many": "{{count}} aguardam você",
         "needYou_other": "{{count}} aguardam você",
+        "needYou_many": "{{count}} aguardam você",
         "resumedCount_one": "Retomado: {{count}}",
+        "resumedCount_other": "Retomados: {{count}}",
         "resumedCount_many": "Retomados: {{count}}",
-        "resumedCount_other": "Retomados: {{count}}"
+        "groupNeedsYou_one": "Precisa de você · {{count}}",
+        "groupNeedsYou_many": "Precisam de você · {{count}}",
+        "groupNeedsYou_other": "Precisam de você · {{count}}",
+        "groupResuming_one": "Retomando · {{count}}",
+        "groupResuming_many": "Retomando · {{count}}",
+        "groupResuming_other": "Retomando · {{count}}",
+        "groupStopped_one": "Parado · {{count}}",
+        "groupStopped_many": "Parados · {{count}}",
+        "groupStopped_other": "Parados · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Nenhuma distribuição WSL encontrada",
@@ -22576,7 +22605,8 @@
         "compactionTokens": "{{before}} → {{after}} tokens",
         "compactionTokensBefore": "de {{before}} tokens",
         "compactionTokensAfter": "agora {{after}} tokens",
-        "idleCompaction": "Contexto compactado enquanto ocioso"
+        "idleCompaction": "Contexto compactado enquanto ocioso",
+        "harnessSwitched": "Mudou de {{from}} para {{to}}"
       },
       "composer": {
         "planMode": "Planejar",
@@ -24137,6 +24167,8 @@
         "signedIn": "Login feito. Envie novamente.",
         "notSent": "Não enviada: o {{agent}} não está conectado à conta.",
         "notSignedIn": "O {{agent}} não está conectado à conta.",
+        "notSignedInOnAccount": "O {{agent}} não está conectado à conta “{{account}}”.",
+        "switchedAccountNotSignedIn": "O Orca mudou a conta deste chat para “{{account}}”, que não está conectada.",
         "opensAntigravitySettings": "Abre Configurações → Contas → Antigravity",
         "signIn": "Entrar",
         "signsInClaudeAccount": "Faz login nesta conta do Claude",
@@ -24546,6 +24578,18 @@
         "reviewChanges_many": "Revisar {{count}} mudanças"
       },
       "tookOver": "Assumiu {{workspace}}",
+      "account": {
+        "followHost": "Conta selecionada",
+        "title": "Conta",
+        "locked": "Este chat mantém a conta com que começou.",
+        "hint": "A conta em que este chat roda. Os outros chats usam a padrão.",
+        "changeFailed": "Não foi possível trocar a conta."
+      },
+      "nineRouter": {
+        "label": "Modelo e conta pelo 9router",
+        "unreachable": "9router inacessível em 127.0.0.1:20128",
+        "unreachableHint": "Abra o túnel para a VPS (porta 20128); veja docs/nine-router-tunnel.md."
+      },
       "agentSwitch": {
         "title": "Continuar com",
         "removeAttachments": "Remova os anexos para escolher outro agente.",
@@ -24568,18 +24612,6 @@
         "from": "Veio de {{from}}",
         "showAll": "Mostrar todos os provedores",
         "agyEveryChat": "Troca todos os chats do Antigravity"
-      },
-      "nineRouter": {
-        "label": "Modelo e conta pelo 9router",
-        "unreachable": "9router inacessível em 127.0.0.1:20128",
-        "unreachableHint": "Abra o túnel para a VPS (porta 20128); veja docs/nine-router-tunnel.md."
-      },
-      "account": {
-        "followHost": "Conta selecionada",
-        "title": "Conta",
-        "locked": "Este chat mantém a conta com que começou.",
-        "hint": "A conta em que este chat roda. Os outros chats usam a padrão.",
-        "changeFailed": "Não foi possível trocar a conta."
       },
       "notes": {
         "add": "Adicionar",
@@ -24638,6 +24670,9 @@
         "goneNotAdded": "As notas sobre {{name}} não foram adicionadas.",
         "closeAdds": "Adicionadas à sua mensagem ao fechar",
         "closeAndAdd": "Fechar e adicionar as notas à mensagem"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Mudará para {{agent}} na sua próxima mensagem"
       }
     },
     "tab": {
@@ -26054,6 +26089,11 @@
       }
     },
     "toastFallbacks": {
+      "worktreeCreateFailed": "Não foi possível criar a árvore de trabalho.",
+      "missingBaseBranchHelp": "Crie um commit inicial (por exemplo, em main) ou selecione uma ramificação existente em Criar a partir de e tente novamente.",
+      "baseBranchLookupFailedTitle": "Não foi possível consultar a ramificação base",
+      "baseBranchLookupFailedMessage": "O Git falhou ou expirou ao consultar a ramificação base padrão deste repositório.",
+      "baseBranchLookupFailedHelp": "Tente novamente ou selecione uma ramificação base em Criar a partir de.",
       "filesDropFailed": "Falha ao soltar os arquivos.",
       "filesUploadFailed": "Falha ao enviar os arquivos.",
       "filesResolveDroppedFailed": "Falha ao resolver os arquivos soltos.",
@@ -26064,11 +26104,6 @@
       "undoCreateKeptContent": "Ao desfazer, o item '{{name}}' foi mantido porque recebeu conteúdo após a criação.",
       "fileMoveFailed": "Falha ao mover '{{name}}'.",
       "fileRenameFailed": "Falha ao renomear '{{name}}'.",
-      "worktreeCreateFailed": "Não foi possível criar a árvore de trabalho.",
-      "missingBaseBranchHelp": "Crie um commit inicial (por exemplo, em main) ou selecione uma ramificação existente em Criar a partir de e tente novamente.",
-      "baseBranchLookupFailedTitle": "Não foi possível consultar a ramificação base",
-      "baseBranchLookupFailedMessage": "O Git falhou ou expirou ao consultar a ramificação base padrão deste repositório.",
-      "baseBranchLookupFailedHelp": "Tente novamente ou selecione uma ramificação base em Criar a partir de.",
       "dropTooManyPaths": "Os itens soltos contêm caminhos demais.",
       "dropPathsTooLarge": "A lista de caminhos soltos é grande demais.",
       "fileOwnerResolveFailed": "Falha ao resolver o dono do arquivo."
@@ -26178,6 +26213,24 @@
         "removeSentNotes": "Remover"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Chat lateral",
+        "close": "Fechar {{name}}",
+        "new": "Novo chat lateral",
+        "newShort": "Novo",
+        "starting": "Iniciando…",
+        "prompt": "Faça uma pergunta paralela numa cópia de “{{name}}”. O chat continua.",
+        "slashHint": "Você também pode digitar /side no chat.",
+        "noSource": "Abra um chat neste workspace para fazer uma pergunta paralela.",
+        "cannotFork": "Este chat não pode iniciar chats laterais.",
+        "startFailed": "O chat lateral não iniciou. Tente de novo."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "Não foi possível buscar {{value0}} no GitHub. Verifique a conexão e tente de novo.",
+      "createWorkspaceFailed": "Não foi possível criar o workspace {{value0}} neste host. Tente de novo."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -26239,24 +26292,6 @@
           "reorderRowHint": "Arraste para reordenar, ou use Alt+Cima / Alt+Baixo",
           "reorderChipHint": "Arraste para reordenar, ou use Alt+Esquerda / Alt+Direita"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "Não foi possível buscar {{value0}} no GitHub. Verifique a conexão e tente de novo.",
-      "createWorkspaceFailed": "Não foi possível criar o workspace {{value0}} neste host. Tente de novo."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Chat lateral",
-        "close": "Fechar {{name}}",
-        "new": "Novo chat lateral",
-        "newShort": "Novo",
-        "starting": "Iniciando…",
-        "prompt": "Faça uma pergunta paralela numa cópia de “{{name}}”. O chat continua.",
-        "slashHint": "Você também pode digitar /side no chat.",
-        "noSource": "Abra um chat neste workspace para fazer uma pergunta paralela.",
-        "cannotFork": "Este chat não pode iniciar chats laterais.",
-        "startFailed": "O chat lateral não iniciou. Tente de novo."
       }
     }
   },
@@ -33010,6 +33045,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Não foi possível verificar com o Git, por isso a limpeza não foi concluída",
       "replacementCheckoutKept": "Esta pasta foi mantida porque um novo checkout passou a usá-la"
     }
   }

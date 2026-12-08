@@ -170,6 +170,7 @@
       "statusBar": {
         "claudeToggleDescription": "활성 워크스페이스에 대한 Claude 토큰 및 비용 사용량을 표시합니다.",
         "codexToggleDescription": "활성 워크스페이스에 대한 Codex 토큰 및 비용 사용량을 표시합니다.",
+        "geminiToggleDescription": "활성 워크스페이스에 대한 Gemini 토큰 및 비용 사용량을 표시합니다.",
         "opencodeGoToggleDescription": "활성 워크스페이스에 대한 OpenCode Go 토큰 및 비용 사용량을 표시합니다.",
         "kimiToggleDescription": "활성 워크스페이스의 Kimi 구독 사용량을 표시합니다.",
         "minimaxToggleDescription": "활성 워크스페이스의 MiniMax 구독 사용량을 표시합니다.",
@@ -187,7 +188,7 @@
         "gitBlameKeywordCommit": "커밋",
         "gitBlameToggleDescription": "커서가 있는 줄의 작성자와 경과 시간을 표시합니다. 클릭하면 커밋이 열립니다.",
         "antigravityToggleDescription": "활성 워크스페이스에 대한 Antigravity 구독 사용량을 표시합니다.",
-        "geminiToggleDescription": "활성 워크스페이스에 대한 Gemini 토큰 및 비용 사용량을 표시합니다."
+        "deepseekToggleDescription": "DeepSeek API 선불 잔액을 표시합니다."
       },
       "menuBarIcon": {
         "description": "macOS 메뉴 바에 Orca 바로가기 및 활동 표시기를 유지합니다.",
@@ -1264,7 +1265,9 @@
       "teamDisabled": "팀에서 컴퓨터 절전 방지를 꺼 두었습니다."
     },
     "artifacts": {
-      "teamDisabled": "팀에서 아티팩트 공유를 꺼 두었습니다."
+      "teamDisabled": "팀에서 아티팩트 공유를 꺼 두었습니다.",
+      "hostReadFailed": "{{host}}에서 아티팩트 게시 설정을 불러올 수 없습니다.",
+      "hostUnsupported": "{{host}}에서는 아티팩트를 게시할 수 없습니다."
     },
     "navigation": {
       "accounts": {
@@ -1641,6 +1644,19 @@
         "unvetted": "검증되지 않은 버전은 정상적으로 작동하지 않을 수 있으며, 다운그레이드도 가능합니다."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "전역 기본값 사용({{value0}})",
+      "label": "실행 위치",
+      "description": "이 프로젝트의 새 워크스페이스를 만들고 실행하는 호스트입니다. 만들 때 다른 호스트를 선택할 수도 있습니다."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}}에서 더 이상 무거운 작업을 실행하지 않으므로 {{value1}}을(를) 사용합니다."
+    },
+    "heavyRunHostDefault": {
+      "label": "무거운 작업 실행 위치",
+      "description": "프로젝트에 자체 실행 위치 호스트가 없을 때 새 워크스페이스와 무거운 명령이 가는 호스트입니다. 자동은 계속 프로젝트별로 선택합니다.",
+      "automatic": "자동"
+    },
     "projectAgentDefaults": {
       "title": "에이전트 기본값",
       "description": "이 프로젝트의 새 작업에 사용할 기본 에이전트, 채팅 또는 터미널로 열지 여부, 모델 및 계정입니다. 설정하지 않은 항목은 이 호스트의 기본값을 따릅니다.",
@@ -1659,19 +1675,6 @@
       "reset": "호스트 기본값으로 재설정",
       "saveFailed": "프로젝트 기본값을 저장하지 못했습니다. 연결을 확인하고 필요하면 프로젝트의 런타임을 업데이트하세요.",
       "keywords": "에이전트 모델 추론 노력 계정 기본값 열기 방식 채팅 터미널 화면"
-    },
-    "heavyRunHostDefault": {
-      "label": "무거운 작업 실행 위치",
-      "description": "프로젝트에 자체 실행 위치 호스트가 없을 때 새 워크스페이스와 무거운 명령이 가는 호스트입니다. 자동은 계속 프로젝트별로 선택합니다.",
-      "automatic": "자동"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}}에서 더 이상 무거운 작업을 실행하지 않으므로 {{value1}}을(를) 사용합니다."
-    },
-    "projectRunHost": {
-      "useGlobal": "전역 기본값 사용({{value0}})",
-      "label": "실행 위치",
-      "description": "이 프로젝트의 새 워크스페이스를 만들고 실행하는 호스트입니다. 만들 때 다른 호스트를 선택할 수도 있습니다."
     },
     "integrations": {
       "gitea": {
@@ -1966,7 +1969,6 @@
           "localBaseRefNotUpdatedDirty": "{{value0}}에 커밋되지 않은 변경 사항이 있습니다.",
           "localBaseRefNotUpdatedNotFastForward": "{{value0}}에 로컬 전용 커밋이 있습니다.",
           "localBaseRefNotUpdatedError": "Git 오류입니다.",
-          "0216895fb5": "브랜치를 삭제하지 못했습니다.",
           "5366d13eec": "워크스페이스가 삭제되었고 브랜치는 유지되었습니다",
           "2e17f825d4": "워크트리가 삭제되었고 브랜치는 유지되었습니다",
           "runtimeScopeForbiddenTitle": "이 연결은 제한된(모바일) 액세스입니다",
@@ -2195,11 +2197,6 @@
       },
       "floating": {
         "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "새 브라우저 탭"
-            }
-          },
           "availability": {
             "desktopOnly": "데스크톱 앱에서만 사용할 수 있습니다."
           }
@@ -4064,7 +4061,6 @@
         "0037b21794": "저장하지 않음",
         "21295c6b8c": "저장되지 않은 변경사항",
         "5c1d2a32bb": "편집기 로드 중...",
-        "f0600556b3": "제목 없는 markdown 파일을 생성하지 못했습니다.",
         "37da0d736f": "새 브라우저 탭",
         "a2a279b32a": "저장 시간이 초과되었거나 실패했습니다. 닫기 전에 오류를 수정하세요.",
         "46e08bc5c8": "이 파일에는 저장되지 않은 변경사항이 있습니다.",
@@ -5485,6 +5481,7 @@
             "24ac89df1a": "원격 호스트",
             "5e59007df4": "Kimi 사용량",
             "8c86cd77b0": "OpenCode Go 사용량",
+            "c1df0d67ec": "Gemini 사용량",
             "c0909c686e": "Codex 사용량",
             "3885eb74d8": "Claude 사용량",
             "c8857b40f7": "사용량 데이터 새로고침",
@@ -5500,6 +5497,7 @@
             "11e2354daf": "Claude 사용 런타임",
             "3dd7ddfae1": "Claude 세부 정보 및 계정 전환 도구 열기",
             "59c6e7b4e0": "보이는 세션은 지금 다시 시작됩니다. 나머지는 해당 워크트리가 활성화될 때 다시 시작됩니다.",
+            "c676918adc": "시스템 기본값",
             "3325d996cb": "사용량 한도 새로고침",
             "cd9d7b40ff": "{{value0}} 세션 다시 시작",
             "6cd6650b4c": "세션 다시 시작",
@@ -5533,7 +5531,7 @@
             "windowWeeks": "{{value0}}주",
             "museUsageMenu": "Muse 사용량",
             "antigravityUsageMenu": "Antigravity 사용량",
-            "c1df0d67ec": "Gemini 사용량"
+            "deepseekUsageMenu": "DeepSeek 잔액"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "계정 연결",
@@ -5956,15 +5954,6 @@
             "showRemaining": "남은 사용량 표시",
             "showUsed": "사용한 사용량 표시"
           },
-          "NineRouterUsageChip": {
-            "limited": "제한됨",
-            "unreachable": "연결할 수 없음",
-            "idle": "오늘 사용량 없음",
-            "offlineTitle": "9router에 연결할 수 없음",
-            "ceiling": "한도 {{percent}}%",
-            "agentsActive": "활성 에이전트 {{total}}개",
-            "source": "출처: 9router"
-          },
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "회피됨",
@@ -5975,6 +5964,25 @@
             "agents": "에이전트",
             "ceilingShort": "≤{{percent}}%",
             "fiveHour": "5시간"
+          },
+          "NineRouterUsageChip": {
+            "limited": "제한됨",
+            "unreachable": "연결할 수 없음",
+            "idle": "오늘 사용량 없음",
+            "offlineTitle": "9router에 연결할 수 없음",
+            "ceiling": "한도 {{percent}}%",
+            "agentsActive": "활성 에이전트 {{total}}개",
+            "source": "출처: 9router"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "잔액",
+            "currencyBalance": "잔액 ({{currency}})",
+            "granted": "지급액 {{amount}}",
+            "insufficientBalance": "API 호출에 필요한 잔액이 부족합니다",
+            "insufficientShort": "잔액 부족",
+            "noBalanceEntries": "잔액 정보가 없습니다",
+            "splitShort": "(충전액 {{toppedUp}} · 지급액 {{granted}})",
+            "toppedUp": "충전액 {{amount}}"
           }
         }
       },
@@ -8088,16 +8096,16 @@
               "toast": {
                 "cea24c2b7d_one": "{{count}} 워크스페이스가 제거되었습니다.",
                 "cea24c2b7d_other": "{{count}} 워크스페이스가 제거되었습니다.",
-                "0e0379f24a_one": "{{count}} 브랜치 유지",
-                "0e0379f24a_other": "{{count}}개 브랜치 유지",
                 "e61d78054f": "로컬 브랜치 삭제 중: {{value0}}",
                 "1e1a5f6763": "삭제된 로컬 브랜치: {{value0}}",
                 "43d9395605": "{{value0}} 삭제됨, {{value1}} 삭제되지 않음",
-                "d42f1f14e0_one": "브랜치 {{count}}개 다시 시도",
                 "d42f1f14e0_other": "브랜치 {{count}}개 다시 시도",
-                "0e0379f24a": "{{count}}개 브랜치 유지",
+                "d42f1f14e0_one": "브랜치 {{count}}개 다시 시도",
                 "cea24c2b7d": "{{count}} 워크스페이스가 제거되었습니다.",
-                "d42f1f14e0": "브랜치 {{count}}개 다시 시도"
+                "d42f1f14e0": "브랜치 {{count}}개 다시 시도",
+                "0e0379f24a_one": "{{count}} 브랜치 유지",
+                "0e0379f24a_other": "{{count}}개 브랜치 유지",
+                "0e0379f24a": "{{count}}개 브랜치 유지"
               }
             }
           }
@@ -13566,7 +13574,14 @@
           "08db7947d8": "인라인 이미지"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Copilot CLI 로그인 정보를 읽을 수 없습니다"
+          "statusLoadFailed": "Copilot CLI 로그인 정보를 읽을 수 없습니다",
+          "aicRemaining": "남은 AI 크레딧",
+          "noAllowance": "Copilot이 이 계정에 할당된 AI 크레딧이 없다고 보고했습니다.",
+          "refreshUsage": "사용량 새로 고침",
+          "resets": "초기화: {{when}}",
+          "usageDescription": "상태 표시줄에 남은 AI 크레딧이 표시됩니다. 사용량 세부 정보에 Chat과 Completions가 표시됩니다.",
+          "usageLabel": "사용량",
+          "usageTitle": "AI 크레딧"
         },
         "CursorAccountsSection": {
           "dashboardLink": "Cursor 대시보드",
@@ -14577,7 +14592,10 @@
           "label": "지금 동기화"
         },
         "DeepSeekAccountsSection": {
-          "usingEnvOnHostHelp": "Orca는 {{host}}의 환경 변수 DEEPSEEK_API_KEY를 읽습니다. 아래에서 키를 저장하면 해당 키를 대신 사용합니다."
+          "usingEnvOnHostHelp": "Orca는 {{host}}의 환경 변수 DEEPSEEK_API_KEY를 읽습니다. 아래에서 키를 저장하면 해당 키를 대신 사용합니다.",
+          "keyStoredOnHostHelpNoName": "키는 원격 서버에 저장되며, 잔액을 확인할 때 해당 서버에서 api.deepseek.com으로만 전송됩니다. 저장된 키는 DEEPSEEK_API_KEY보다 우선합니다.",
+          "usingEnvOnHostHelpNoName": "Orca는 원격 서버의 환경 변수 DEEPSEEK_API_KEY를 읽습니다. 아래에서 키를 저장하면 해당 키를 대신 사용합니다.",
+          "notConfiguredOnHostHelpNoName": "아래에서 DeepSeek API 키를 저장하거나 원격 서버에서 DEEPSEEK_API_KEY를 설정하세요."
         }
       },
       "right": {
@@ -16726,8 +16744,7 @@
             "bbc177f98f": "활성화",
             "adc281394d": "닫기",
             "8cf80db43b": "에이전트가 Orca를 통해 조정할 수 있도록 Orca CLI 및 에이전트 스킬을 설정합니다.",
-            "2a3c5ddf5e": "오케스트레이션 활성화",
-            "8b14ba6c17": "새 브라우저 탭"
+            "2a3c5ddf5e": "오케스트레이션 활성화"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "플로팅 워크스페이스 표시",
@@ -20317,15 +20334,18 @@
         "stateStopped": "중지됨",
         "resumingOne": "재개하는 중: {{name}}…",
         "failedOne": "재개하지 못함: {{name}}",
-        "failedSome_one": "재개하지 못함: {{total}}개 중 {{count}}개",
-        "failedSome_other": "재개하지 못함: {{total}}개 중 {{count}}개",
+        "failedSome_one": "재개 실패: {{count}}/{{total}}개",
+        "failedSome_other": "재개 실패: {{count}}/{{total}}개",
         "resumedOne": "재개됨: {{name}}",
         "resumedMany_one": "재개됨: 에이전트 {{count}}개",
         "resumedMany_other": "재개됨: 에이전트 {{count}}개",
         "needYou_one": "{{count}}개 확인 필요",
         "needYou_other": "{{count}}개 확인 필요",
         "resumedCount_one": "재개됨: {{count}}개",
-        "resumedCount_other": "재개됨: {{count}}개"
+        "resumedCount_other": "재개됨: {{count}}개",
+        "groupNeedsYou_other": "확인 필요 · {{count}}",
+        "groupResuming_other": "재개 중 · {{count}}",
+        "groupStopped_other": "중지됨 · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "WSL 배포판을 찾을 수 없음",
@@ -21348,7 +21368,8 @@
         "compactionTokens": "{{before}} → {{after}} 토큰",
         "compactionTokensBefore": "{{before}} 토큰에서",
         "compactionTokensAfter": "현재 {{after}} 토큰",
-        "idleCompaction": "유휴 중 컨텍스트 압축됨"
+        "idleCompaction": "유휴 중 컨텍스트 압축됨",
+        "harnessSwitched": "전환 완료: {{from}} 대신 {{to}}"
       },
       "providerFrame": {
         "byteCount_one": "{{count}}바이트",
@@ -22332,6 +22353,8 @@
         "signedIn": "로그인했습니다. 다시 보내세요.",
         "notSent": "보내지 않음: {{agent}}에 로그인하지 않았습니다.",
         "notSignedIn": "{{agent}}에 로그인하지 않았습니다.",
+        "notSignedInOnAccount": "{{agent}}에 ‘{{account}}’ 계정으로 로그인하지 않았습니다.",
+        "switchedAccountNotSignedIn": "Orca가 이 채팅을 ‘{{account}}’ 계정으로 전환했지만, 해당 계정에는 로그인되어 있지 않습니다.",
         "opensAntigravitySettings": "설정 → 계정 → Antigravity를 엽니다",
         "signIn": "로그인",
         "signsInClaudeAccount": "이 Claude 계정으로 로그인합니다",
@@ -22592,13 +22615,6 @@
         },
         "stillFailing": "다시 연결한 후에도 실패합니다."
       },
-      "account": {
-        "followHost": "선택된 계정",
-        "title": "계정",
-        "locked": "이 채팅은 시작한 계정을 유지합니다.",
-        "hint": "이 채팅이 실행되는 계정입니다. 다른 채팅은 기본 계정을 사용합니다.",
-        "changeFailed": "계정을 변경하지 못했습니다."
-      },
       "agentSwitch": {
         "title": "다음으로 계속",
         "hostAccount": "호스트 계정",
@@ -22621,6 +22637,13 @@
         "busyHint": "에이전트가 응답 중입니다. 계정을 선택하면 먼저 현재 턴이 중지됩니다.",
         "refusedTurnRunning": "에이전트가 아직 응답 중이라 채팅을 전환하지 않았습니다. 턴을 중지하고 {{target}}에서 계속할까요?",
         "agyEveryChat": "모든 Antigravity 채팅 전환"
+      },
+      "account": {
+        "followHost": "선택된 계정",
+        "title": "계정",
+        "locked": "이 채팅은 시작한 계정을 유지합니다.",
+        "hint": "이 채팅이 실행되는 계정입니다. 다른 채팅은 기본 계정을 사용합니다.",
+        "changeFailed": "계정을 변경하지 못했습니다."
       },
       "reply": {
         "action": "답장",
@@ -22694,6 +22717,9 @@
         "label": "9router를 통한 모델 및 계정",
         "unreachable": "127.0.0.1:20128에서 9router에 연결할 수 없음",
         "unreachableHint": "VPS 터널(포트 20128)을 여세요. docs/nine-router-tunnel.md 참고."
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "다음 메시지에서 전환됩니다: {{agent}}"
       }
     },
     "tab": {
@@ -24055,6 +24081,7 @@
       "markdownOpenFailed": "Markdown 파일을 열지 못했습니다.",
       "fileDuplicateFailed": "'{{name}}'을(를) 복제하지 못했습니다.",
       "fileCreateFailed": "'{{name}}'을(를) 만들지 못했습니다.",
+      "undoCreateKeptContent": "만든 후에 내용이 추가되어 실행을 취소해도 '{{name}}' 항목은 삭제되지 않았습니다.",
       "fileMoveFailed": "'{{name}}'을(를) 이동하지 못했습니다.",
       "fileRenameFailed": "'{{name}}'의 이름을 바꾸지 못했습니다.",
       "worktreeCreateFailed": "워크트리를 만들지 못했습니다.",
@@ -24064,8 +24091,7 @@
       "baseBranchLookupFailedHelp": "다시 시도하거나 ‘다음에서 만들기’에서 기준 브랜치를 선택하세요.",
       "dropTooManyPaths": "놓은 항목에 경로가 너무 많습니다.",
       "dropPathsTooLarge": "드롭 경로 목록이 너무 큽니다.",
-      "fileOwnerResolveFailed": "파일 소유자를 확인하지 못했습니다.",
-      "undoCreateKeptContent": "만든 후에 내용이 추가되어 실행을 취소해도 '{{name}}' 항목은 삭제되지 않았습니다."
+      "fileOwnerResolveFailed": "파일 소유자를 확인하지 못했습니다."
     },
     "agentNotes": {
       "targetSelected": "선택된",
@@ -24199,6 +24225,24 @@
         "removeSentNotes": "제거"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "사이드 채팅",
+        "close": "{{name}} 닫기",
+        "new": "새 사이드 채팅",
+        "newShort": "새로 만들기",
+        "starting": "시작하는 중…",
+        "prompt": "“{{name}}”의 복사본에서 별도 질문을 하세요. 채팅은 계속 진행됩니다.",
+        "slashHint": "채팅에서 /side를 입력할 수도 있습니다.",
+        "noSource": "별도 질문을 하려면 이 워크스페이스에서 채팅을 여세요.",
+        "cannotFork": "이 채팅은 사이드 채팅을 시작할 수 없습니다.",
+        "startFailed": "사이드 채팅이 시작되지 않았습니다. 다시 시도하세요."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "GitHub에서 {{value0}}을(를) 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+      "createWorkspaceFailed": "이 호스트에 {{value0}} 워크스페이스를 만들지 못했습니다. 다시 시도하세요."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -24253,24 +24297,6 @@
           "showAntigravityClaudeGpt": "상태 표시줄에 Claude/GPT 표시",
           "showAntigravityClaudeGptDesc": "상태 표시줄에 세션 및 주간과 함께 Antigravity Claude/GPT 풀 창 포함"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "GitHub에서 {{value0}}을(를) 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
-      "createWorkspaceFailed": "이 호스트에 {{value0}} 워크스페이스를 만들지 못했습니다. 다시 시도하세요."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "사이드 채팅",
-        "close": "{{name}} 닫기",
-        "new": "새 사이드 채팅",
-        "newShort": "새로 만들기",
-        "starting": "시작하는 중…",
-        "prompt": "“{{name}}”의 복사본에서 별도 질문을 하세요. 채팅은 계속 진행됩니다.",
-        "slashHint": "채팅에서 /side를 입력할 수도 있습니다.",
-        "noSource": "별도 질문을 하려면 이 워크스페이스에서 채팅을 여세요.",
-        "cannotFork": "이 채팅은 사이드 채팅을 시작할 수 없습니다.",
-        "startFailed": "사이드 채팅이 시작되지 않았습니다. 다시 시도하세요."
       }
     }
   },
@@ -32416,6 +32442,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Git에서 확인할 수 없어 정리를 완료하지 못했습니다",
       "replacementCheckoutKept": "새 체크아웃이 이 폴더를 사용 중이므로 폴더를 그대로 두었습니다"
     }
   }

@@ -12,3 +12,10 @@ export function getWorkspaceComposerInitialFocusTarget(root: ParentNode): HTMLEl
     root.querySelector<HTMLElement>(LEGACY_REPO_COMBOBOX_TRIGGER_SELECTOR)
   )
 }
+
+export function focusWorkspaceComposerOnOpen(event: Event): void {
+  // Override Radix’s first-tabbable close button with the name/source field for immediate typing.
+  event.preventDefault()
+  const content = event.currentTarget as HTMLElement
+  getWorkspaceComposerInitialFocusTarget(content)?.focus({ preventScroll: true })
+}

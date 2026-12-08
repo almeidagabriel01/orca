@@ -26,6 +26,8 @@ import type { OrcaRuntimeWithPruneMobileSessionTabGroupLayout } from '../../sess
 import type { OrcaRuntimeWithGetStructuredAgentSessionCreateSupport } from '../../session-tabs/chat/structured-session-create-support'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionHostDeps } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
+import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { liveProviderAccountHomes } from '../../../native-chat/agent-session-wire/host/structured-agent-session-account-switch'
 import { OrcaRuntimeWithStartTuiIdleVisibleReadProbe } from '../../terminal/wait/terminal-wait-visible-probe'
 import {
   hostShellEnvironment,
@@ -54,7 +56,7 @@ import type {
   AutomaticSwitchProvider
 } from '../../../providers/accounts/automatic-switch-adapter'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../launch/structured-agent-launch-support'
-import { isWslGuestProcessAsync } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
+import { probeAntigravitySwitchHost } from './antigravity-switch-host-probe'
 
 type TabGroupLayout = OrcaRuntimeWithPruneMobileSessionTabGroupLayout
 type CreateSupport = OrcaRuntimeWithGetStructuredAgentSessionCreateSupport
@@ -131,12 +133,7 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
   /** Read the setting live so turning it off stops every pending automatic continuation. */
   protected usageLimitAutoContinueHostDeps(): StructuredAgentSessionHostDeps['usageLimitAutoContinue'] {
     const settings = (): AccountSwitchSettings => this.requireStore().getSettings()
-    let agyHost = process.platform !== 'linux'
-    if (process.platform === 'linux') {
-      void isWslGuestProcessAsync().then((wsl) => {
-        agyHost = !wsl
-      })
-    }
+    const isAgyHost = probeAntigravitySwitchHost()
     const transcripts = new WeakMap<AgentSessionRecord, RecoveryContextCache>()
     const sources = usageLimitAccountSources({
       rateLimits: () => this.accounts.usageRateLimits(),
@@ -185,6 +182,9 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
               store.updateSettings?.(patch)
             },
             rateLimits: this.accounts.usageRateLimits(),
+            liveAccountHomes: () =>
+              liveProviderAccountHomes(getStructuredAgentSessionHost(), provider),
+            markSignedOut: (id, signedOutAt) => selection.markAccountSignedOut(id, signedOutAt),
             now: Date.now,
             launchEnv: () => ({
               ...process.env,
@@ -212,13 +212,14 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
     const antigravityAdapter: AutomaticSwitchAdapter = {
       provider: 'antigravity',
       label: 'Antigravity',
-      after: () => (agyHost ? automaticAccountSwitchAfter(settings(), 'antigravity') : Infinity),
+      after: () =>
+        isAgyHost() ? automaticAccountSwitchAfter(settings(), 'antigravity') : Infinity,
       idle: () => true,
       stateKey: (now) => stateKey('antigravity', now, `:${antigravityChatSignIn.get().revision}`),
       holdsAcquire: true,
       switch: async (input) => {
         const store = this.requireStore()
-        if (!agyHost || !store.flushPendingOrThrowAsync || !store.updateSettings) {
+        if (!isAgyHost() || !store.flushPendingOrThrowAsync || !store.updateSettings) {
           return
         }
         const rateLimits = this.accounts.usageRateLimits()

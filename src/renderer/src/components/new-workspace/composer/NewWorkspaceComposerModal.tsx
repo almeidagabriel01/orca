@@ -37,6 +37,7 @@ import { useComposerHostedAddProject } from '../project-selection/use-composer-h
 import { useComposerState } from '@/hooks/useComposerState'
 import {
   composerAgentSetupAvailable,
+  composerFolderTarget,
   composerLaunchWorkspace,
   quickWorkspacePickerInputs
 } from '@/lib/workspace/creation/quick-workspace-agent-selection'
@@ -51,7 +52,7 @@ import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { getWorkspaceComposerInitialFocusTarget } from '@/lib/workspace/creation/workspace-composer-initial-focus'
+import { focusWorkspaceComposerOnOpen } from '@/lib/workspace/creation/workspace-composer-initial-focus'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
@@ -101,12 +102,7 @@ function ComposerModalBody({
             event.preventDefault()
           }
         }}
-        onOpenAutoFocus={(event) => {
-          // Override Radix’s first-tabbable close button with the name/source field for immediate typing.
-          event.preventDefault()
-          const content = event.currentTarget as HTMLElement
-          getWorkspaceComposerInitialFocusTarget(content)?.focus({ preventScroll: true })
-        }}
+        onOpenAutoFocus={focusWorkspaceComposerOnOpen}
       >
         <QuickTabBody
           modalData={modalData}
@@ -371,7 +367,7 @@ function QuickTabBody({
           !composerAgentSetupAvailable({
             executionHostId: composerExecutionHostId,
             hostCapabilities: observation.hostCapabilities,
-            folderTarget: isFolderWorkspaceTarget || launchWorkspace.kind === 'folder',
+            folderTarget: composerFolderTarget(isFolderWorkspaceTarget, launchWorkspace.kind),
             hostOnline: observation.hostOnline
           })
         }

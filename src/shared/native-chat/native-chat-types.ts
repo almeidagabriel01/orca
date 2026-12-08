@@ -1,3 +1,4 @@
+import type { NativeChatSource } from './native-chat-sources'
 import type { AgentSwitchBlockFields } from '../agent-session/conversation-context/agent-session-agent-switch'
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
 import type { LookAroundOffNote, TidyUpOffNote } from '../bots/bot-look-around-off-note'
@@ -46,15 +47,11 @@ import type { BotItemNoteItem, BotItemNoteView } from '../bots/bot-item-note'
 import type { BotContextNote } from '../bots/bot-context-note'
 import type { AutomationResultNote } from '../bots/bot-automation-result-note'
 
-export const NATIVE_CHAT_SOURCES = ['transcript', 'hook', 'scrape'] as const
-export type NativeChatSource = (typeof NATIVE_CHAT_SOURCES)[number]
-
-/** Higher source authority wins deduplication of the same turn. */
-export const NATIVE_CHAT_SOURCE_PRIORITY: Record<NativeChatSource, number> = {
-  transcript: 3,
-  hook: 2,
-  scrape: 1
-}
+export {
+  NATIVE_CHAT_SOURCES,
+  NATIVE_CHAT_SOURCE_PRIORITY,
+  type NativeChatSource
+} from './native-chat-sources'
 
 export const NATIVE_CHAT_ROLES = ['user', 'assistant', 'tool', 'reasoning', 'system'] as const
 export type NativeChatRole = (typeof NATIVE_CHAT_ROLES)[number]
@@ -337,6 +334,8 @@ export type NativeChatMessage = AgentJournalProducerLinkage & {
   pendingSend?: 'active' | 'queued'
   /** Client-derived submission facts; never persisted and independent of transcript placement. */
   deliveryState?: 'pending' | 'unknown'
+  /** Sent into a running turn whose agent has yet to read it. */
+  unreadSteer?: true
   queuedMessageId?: string
   /** A person's steer the host holds, under `queuedMessageId`, until the running turn takes it in:
    *  drawn as sent, though still queued, and read by a question card as its queue card. */

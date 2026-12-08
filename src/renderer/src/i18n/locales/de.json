@@ -933,6 +933,7 @@
       "statusBar": {
         "claudeToggleDescription": "Token-Verbrauch und Kosten von Claude für den aktiven Arbeitsbereich anzeigen.",
         "codexToggleDescription": "Token-Verbrauch und Kosten von Codex für den aktiven Arbeitsbereich anzeigen.",
+        "geminiToggleDescription": "Token-Verbrauch und Kosten von Gemini für den aktiven Arbeitsbereich anzeigen.",
         "opencodeGoToggleDescription": "Token-Verbrauch und Kosten von OpenCode Go für den aktiven Arbeitsbereich anzeigen.",
         "kimiToggleDescription": "Nutzung des Kimi-Abonnements für den aktiven Arbeitsbereich anzeigen.",
         "minimaxToggleDescription": "Nutzung des MiniMax-Abonnements für den aktiven Arbeitsbereich anzeigen.",
@@ -950,7 +951,8 @@
         "gitBlameKeywordCommit": "Commit",
         "gitBlameToggleDescription": "Autor und Alter der Zeile am Cursor anzeigen. Klicke darauf, um den Commit zu öffnen.",
         "antigravityToggleDescription": "Nutzung des Antigravity-Abonnements für den aktiven Arbeitsbereich anzeigen.",
-        "geminiToggleDescription": "Token-Verbrauch und Kosten von Gemini für den aktiven Arbeitsbereich anzeigen."
+        "copilotToggleDescription": "Verbleibendes KI-Guthaben für dein GitHub Copilot CLI-Konto anzeigen.",
+        "deepseekToggleDescription": "DeepSeek-API-Prepaid-Guthaben anzeigen."
       },
       "menuBarIcon": {
         "description": "Eine Orca-Verknüpfung und eine Aktivitätsanzeige in der macOS-Menüleiste anzeigen.",
@@ -2171,7 +2173,9 @@
       "teamDisabled": "„Computer wach halten“ ist vom Team ausgeschaltet."
     },
     "artifacts": {
-      "teamDisabled": "Das Teilen von Artefakten ist vom Team ausgeschaltet."
+      "teamDisabled": "Das Teilen von Artefakten ist vom Team ausgeschaltet.",
+      "hostReadFailed": "Die Einstellungen zur Veröffentlichung von Artefakten konnten von {{host}} nicht geladen werden.",
+      "hostUnsupported": "Auf {{host}} ist das Veröffentlichen von Artefakten nicht verfügbar."
     },
     "navigation": {
       "accounts": {
@@ -2416,6 +2420,19 @@
         "unvetted": "Ungeprüfte Versionen funktionieren möglicherweise nicht; Downgrades sind erlaubt."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "Globalen Standard verwenden ({{value0}})",
+      "label": "Ausführen auf",
+      "description": "Host, auf dem neue Workspaces dieses Projekts erstellt und ausgeführt werden. Beim Erstellen kannst du weiterhin einen anderen Host wählen."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} führt keine schwere Arbeit mehr aus, daher wird {{value1}} verwendet."
+    },
+    "heavyRunHostDefault": {
+      "label": "Schwere Arbeit ausführen auf",
+      "description": "Host, auf den neue Workspaces und schwere Befehle gehen, wenn ein Projekt keinen eigenen Host unter „Ausführen auf“ hat. „Automatisch“ wählt weiterhin pro Projekt.",
+      "automatic": "Automatisch"
+    },
     "projectAgentDefaults": {
       "title": "Agent-Standards",
       "description": "Standard-Agent, ob er als Chat oder Terminal geöffnet wird, Modell und Konto für neue Arbeit in diesem Projekt. Nicht gesetzte Optionen übernehmen die Standards dieses Hosts.",
@@ -2434,19 +2451,6 @@
       "reset": "Auf Host-Standards zurücksetzen",
       "saveFailed": "Projekt-Standards konnten nicht gespeichert werden. Prüfe die Verbindung und aktualisiere bei Bedarf die Laufzeit des Projekts.",
       "keywords": "Agent Modell Reasoning Aufwand Konto Standard öffnen als Chat Terminal Oberfläche"
-    },
-    "heavyRunHostDefault": {
-      "label": "Schwere Arbeit ausführen auf",
-      "description": "Host, auf den neue Workspaces und schwere Befehle gehen, wenn ein Projekt keinen eigenen Host unter „Ausführen auf“ hat. „Automatisch“ wählt weiterhin pro Projekt.",
-      "automatic": "Automatisch"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} führt keine schwere Arbeit mehr aus, daher wird {{value1}} verwendet."
-    },
-    "projectRunHost": {
-      "useGlobal": "Globalen Standard verwenden ({{value0}})",
-      "label": "Ausführen auf",
-      "description": "Host, auf dem neue Workspaces dieses Projekts erstellt und ausgeführt werden. Beim Erstellen kannst du weiterhin einen anderen Host wählen."
     },
     "integrations": {
       "gitea": {
@@ -2970,11 +2974,6 @@
       },
       "floating": {
         "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "Neuer Browser-Tab"
-            }
-          },
           "availability": {
             "desktopOnly": "Nur in der Desktop-App."
           }
@@ -4847,7 +4846,6 @@
       "Terminal": {
         "73768427cf": "Schließen",
         "f82e9f02df": "Abbrechen",
-        "93c2e9d845": "In Chats oder Terminals läuft noch Arbeit. Fenster trotzdem schließen?",
         "b7c1f0a934": "Ein Remote-Host konnte nicht erreicht werden. Daher kann Orca nicht feststellen, ob dort noch Aufgaben ausgeführt werden. Fenster trotzdem schließen?",
         "2fa9c69ff3": "Fenster schließen?",
         "cd51e28d8b": "Speichern",
@@ -4861,7 +4859,8 @@
         "61ed600d29": "„{{value0}}“ enthält ungespeicherte Änderungen. Vor dem Schließen speichern?",
         "5b2c1a9e44": "Keine Agenten-CLI erkannt — eine installieren oder in den Einstellungen einen Standardagenten auswählen.",
         "quitSnapshotSaveFailed": "Beenden abgebrochen: Das Sitzungsabbild konnte nicht gespeichert werden ({{value0}}).",
-        "reloadSnapshotSaveFailed": "Neuladen abgebrochen: Das Sitzungsabbild konnte nicht gespeichert werden ({{value0}})."
+        "reloadSnapshotSaveFailed": "Neuladen abgebrochen: Das Sitzungsabbild konnte nicht gespeichert werden ({{value0}}).",
+        "93c2e9d845": "In Chats oder Terminals läuft noch Arbeit. Fenster trotzdem schließen?"
       },
       "TerminalSearch": {
         "db234b7519": "Schließen",
@@ -6262,6 +6261,7 @@
             "24ac89df1a": "Remote-Hosts",
             "5e59007df4": "Kimi-Nutzung",
             "8c86cd77b0": "OpenCode Go-Nutzung",
+            "c1df0d67ec": "Gemini-Nutzung",
             "c0909c686e": "Codex-Nutzung",
             "3885eb74d8": "Claude-Nutzung",
             "c8857b40f7": "Nutzungsdaten aktualisieren",
@@ -6277,6 +6277,7 @@
             "11e2354daf": "Claude-Nutzung: Laufzeitumgebung",
             "3dd7ddfae1": "Claude-Details und Kontowechsel öffnen",
             "59c6e7b4e0": "Sichtbare Sitzungen werden jetzt neu gestartet. Andere werden neu gestartet, sobald ihr Worktree aktiv wird.",
+            "c676918adc": "Systemstandard",
             "3325d996cb": "Ratenlimits aktualisieren",
             "cd9d7b40ff": "{{value0}} Sitzungen neu starten",
             "6cd6650b4c": "Sitzung neu starten",
@@ -6284,7 +6285,6 @@
             "e159fc1fd7": "Jetzt zurücksetzen",
             "972a1ff497": "Codex-Limits zurücksetzen?",
             "6d1042aa6f": "Dabei wird ein Credit zur Zurücksetzung des Codex-Ratenlimits für das aktive Konto verbraucht und alle berechtigten Nutzungszeitfenster werden sofort zurückgesetzt.",
-            "confirmHostReset": "Dies verbraucht ein Codex-Guthaben zum Zurücksetzen des Ratenlimits für {{account}} auf {{host}} und setzt alle berechtigten Nutzungsfenster sofort zurück.",
             "f077f586db": "Nicht erneut fragen",
             "c0e972d726": "Abbrechen",
             "3bbf140864": "MiniMax-Nutzung",
@@ -6292,8 +6292,6 @@
             "grokUsageMenu": "Grok-Nutzung",
             "floatingTerminalNewActivity": "{{label}}, neue Aktivität",
             "4fba7dc1e7": "{{value0}} Guthaben",
-            "4025a6f62f": "Unbegrenzt",
-            "a95969101f": "{{value0}} Credits",
             "codexSignInSuccess": "Bei Codex angemeldet",
             "codexSignInError": "Anmeldung bei Codex fehlgeschlagen. Bitte erneut versuchen.",
             "cursorUsageMenu": "Cursor-Nutzung",
@@ -6303,14 +6301,18 @@
             "rateLimitResetsUnsupportedWsl_other": "{{count}} Ratenlimit-Zurücksetzungen verfügbar · noch nicht in WSL",
             "rateLimitResetsAvailable_one": "{{count}} Ratenlimit-Zurücksetzung verfügbar",
             "rateLimitResetsAvailable_other": "{{count}} Ratenlimit-Zurücksetzungen verfügbar",
-            "signedOutAccounts": "Abgemeldet",
-            "addAnotherAccount": "Weiteres Konto hinzufügen…",
             "staleCodexSessions_one": "{{count}} Codex-Sitzung verwendet noch das alte Konto.",
             "staleCodexSessions_other": "{{count}} Codex-Sitzungen verwenden noch das alte Konto.",
+            "confirmHostReset": "Dies verbraucht ein Codex-Guthaben zum Zurücksetzen des Ratenlimits für {{account}} auf {{host}} und setzt alle berechtigten Nutzungsfenster sofort zurück.",
+            "4025a6f62f": "Unbegrenzt",
+            "a95969101f": "{{value0}} Credits",
+            "signedOutAccounts": "Abgemeldet",
+            "addAnotherAccount": "Weiteres Konto hinzufügen…",
             "windowWeeks": "{{value0}} Wo.",
             "museUsageMenu": "Muse-Nutzung",
             "antigravityUsageMenu": "Antigravity-Nutzung",
-            "c1df0d67ec": "Gemini-Nutzung"
+            "copilotUsageMenu": "Copilot-Nutzung",
+            "deepseekUsageMenu": "DeepSeek-Guthaben"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Konto verbinden",
@@ -6745,15 +6747,6 @@
             "showRemaining": "Verbleibende Nutzung anzeigen",
             "showUsed": "Verbrauchte Nutzung anzeigen"
           },
-          "NineRouterUsageChip": {
-            "limited": "begrenzt",
-            "unreachable": "nicht erreichbar",
-            "idle": "keine Nutzung heute",
-            "offlineTitle": "9router ist nicht erreichbar",
-            "ceiling": "Obergrenze {{percent}}%",
-            "agentsActive": "{{total}} aktive Agenten",
-            "source": "Quelle: 9router"
-          },
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "vermieden",
@@ -6764,6 +6757,25 @@
             "agents": "Agenten",
             "ceilingShort": "≤{{percent}}%",
             "fiveHour": "5 Std."
+          },
+          "NineRouterUsageChip": {
+            "limited": "begrenzt",
+            "unreachable": "nicht erreichbar",
+            "idle": "keine Nutzung heute",
+            "offlineTitle": "9router ist nicht erreichbar",
+            "ceiling": "Obergrenze {{percent}}%",
+            "agentsActive": "{{total}} aktive Agenten",
+            "source": "Quelle: 9router"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "Guthaben",
+            "currencyBalance": "Guthaben ({{currency}})",
+            "granted": "Gewährt: {{amount}}",
+            "insufficientBalance": "Nicht genügend Guthaben für API-Aufrufe",
+            "insufficientShort": "Guthaben reicht nicht aus",
+            "noBalanceEntries": "Kein Guthaben gemeldet",
+            "splitShort": "(Aufgeladen: {{toppedUp}} · Gewährt: {{granted}})",
+            "toppedUp": "Aufgeladen: {{amount}}"
           }
         }
       },
@@ -8854,16 +8866,16 @@
               "toast": {
                 "cea24c2b7d_one": "{{count}} Arbeitsbereich entfernt",
                 "cea24c2b7d_other": "{{count}} Arbeitsbereiche entfernt",
-                "0e0379f24a_one": "{{count}} Branch beibehalten",
-                "0e0379f24a_other": "{{count}} Branches beibehalten",
                 "e61d78054f": "Lokale Branches werden gelöscht: {{value0}}",
                 "1e1a5f6763": "Lokale Branches gelöscht: {{value0}}",
                 "43d9395605": "{{value0}} gelöscht, {{value1}} nicht gelöscht",
-                "d42f1f14e0_one": "Für {{count}} Branch erneut versuchen",
                 "d42f1f14e0_other": "Für {{count}} Branches erneut versuchen",
-                "0e0379f24a": "{{count}} Branches beibehalten",
+                "d42f1f14e0_one": "Für {{count}} Branch erneut versuchen",
                 "cea24c2b7d": "{{count}} Arbeitsbereiche entfernt",
-                "d42f1f14e0": "Für {{count}} Branches erneut versuchen"
+                "d42f1f14e0": "Für {{count}} Branches erneut versuchen",
+                "0e0379f24a_one": "{{count}} Branch beibehalten",
+                "0e0379f24a_other": "{{count}} Branches beibehalten",
+                "0e0379f24a": "{{count}} Branches beibehalten"
               }
             }
           }
@@ -14302,7 +14314,14 @@
           "08db7947d8": "Eingebettete Bilder"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Der Anmeldestatus der Copilot CLI konnte nicht gelesen werden"
+          "statusLoadFailed": "Der Anmeldestatus der Copilot CLI konnte nicht gelesen werden",
+          "aicRemaining": "Verbleibendes KI-Guthaben",
+          "noAllowance": "Copilot hat für dieses Konto kein KI-Guthabenkontingent gemeldet.",
+          "refreshUsage": "Nutzung aktualisieren",
+          "resets": "Zurücksetzung: {{when}}",
+          "usageDescription": "Die Statusleiste zeigt dein verbleibendes KI-Guthaben. Chat und Completions findest du in den Nutzungsdetails.",
+          "usageLabel": "Nutzung",
+          "usageTitle": "KI-Guthaben"
         },
         "CursorAccountsSection": {
           "source": {
@@ -15368,7 +15387,10 @@
           "label": "Jetzt synchronisieren"
         },
         "DeepSeekAccountsSection": {
-          "usingEnvOnHostHelp": "Orca liest DEEPSEEK_API_KEY aus der Umgebung des Hosts „{{host}}“. Speichere unten einen Schlüssel, damit Orca diesen stattdessen verwendet."
+          "usingEnvOnHostHelp": "Orca liest DEEPSEEK_API_KEY aus der Umgebung des Hosts „{{host}}“. Speichere unten einen Schlüssel, damit Orca diesen stattdessen verwendet.",
+          "keyStoredOnHostHelpNoName": "Der Schlüssel wird auf dem Remote-Server gespeichert und zur Guthabenabfrage von dort ausschließlich an api.deepseek.com gesendet. Er hat Vorrang vor DEEPSEEK_API_KEY.",
+          "usingEnvOnHostHelpNoName": "Orca liest DEEPSEEK_API_KEY aus der Umgebung des Remote-Servers. Speichere unten einen Schlüssel, damit Orca diesen stattdessen verwendet.",
+          "notConfiguredOnHostHelpNoName": "Speichere unten einen DeepSeek-API-Schlüssel oder setze DEEPSEEK_API_KEY auf dem Remote-Server."
         }
       },
       "right": {
@@ -17517,8 +17539,7 @@
             "bbc177f98f": "Aktivieren",
             "adc281394d": "Ausblenden",
             "8cf80db43b": "Die Orca-CLI und den Agenten-Skill einrichten, damit Agenten sich über Orca koordinieren können.",
-            "2a3c5ddf5e": "Orchestrierung aktivieren",
-            "8b14ba6c17": "Neuen Browser-Tab öffnen"
+            "2a3c5ddf5e": "Orchestrierung aktivieren"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "Schwebenden Arbeitsbereich anzeigen",
@@ -21082,7 +21103,7 @@
         "listLabel": "Agenten",
         "untitled": "Agent ohne Titel",
         "resumedAutomatically": "Automatisch fortgesetzt.",
-        "changeInSettings": "In den Einstellungen ändern",
+        "changeInSettings": "Einstellungen",
         "dismissAll": "Alle verwerfen",
         "open": "Öffnen",
         "dismiss": "Verwerfen",
@@ -21101,7 +21122,13 @@
         "needYou_one": "{{count}} braucht dich",
         "needYou_other": "{{count}} brauchen dich",
         "resumedCount_one": "Fortgesetzt: {{count}}",
-        "resumedCount_other": "Fortgesetzt: {{count}}"
+        "resumedCount_other": "Fortgesetzt: {{count}}",
+        "groupNeedsYou_one": "Braucht dich · {{count}}",
+        "groupNeedsYou_other": "Brauchen dich · {{count}}",
+        "groupResuming_one": "Wird fortgesetzt · {{count}}",
+        "groupResuming_other": "Werden fortgesetzt · {{count}}",
+        "groupStopped_one": "Angehalten · {{count}}",
+        "groupStopped_other": "Angehalten · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Keine WSL-Distributionen gefunden",
@@ -21713,7 +21740,8 @@
         "compactionTokens": "{{before}} → {{after}} Tokens",
         "compactionTokensBefore": "von {{before}} Tokens",
         "compactionTokensAfter": "jetzt {{after}} Tokens",
-        "idleCompaction": "Kontext im Leerlauf komprimiert"
+        "idleCompaction": "Kontext im Leerlauf komprimiert",
+        "harnessSwitched": "Von {{from}} zu {{to}} gewechselt"
       },
       "composer": {
         "send": "Senden",
@@ -23061,6 +23089,8 @@
         "signedIn": "Angemeldet. Erneut senden.",
         "notSent": "Nicht gesendet: {{agent}} ist nicht angemeldet.",
         "notSignedIn": "{{agent}} ist nicht angemeldet.",
+        "notSignedInOnAccount": "{{agent}} ist nicht mit dem Konto „{{account}}“ angemeldet.",
+        "switchedAccountNotSignedIn": "Orca hat diesen Chat auf das Konto „{{account}}“ umgestellt. Das Konto ist nicht angemeldet.",
         "opensAntigravitySettings": "Öffnet Einstellungen → Konten → Antigravity",
         "signIn": "Anmelden",
         "signsInClaudeAccount": "Meldet dieses Claude-Konto an",
@@ -23382,13 +23412,6 @@
         },
         "stillFailing": "Nach dem erneuten Verbinden weiterhin fehlerhaft."
       },
-      "account": {
-        "followHost": "Ausgewähltes Konto",
-        "title": "Konto",
-        "locked": "Dieser Chat behält das Konto, mit dem er gestartet wurde.",
-        "hint": "Das Konto, mit dem dieser Chat läuft. Andere Chats verwenden den Standard.",
-        "changeFailed": "Das Konto konnte nicht geändert werden."
-      },
       "agentSwitch": {
         "title": "Fortsetzen mit",
         "hostAccount": "Host-Konto",
@@ -23411,6 +23434,13 @@
         "busyHint": "Der Agent antwortet gerade. Die Wahl eines Kontos beendet zuerst den Durchlauf.",
         "refusedTurnRunning": "Der Agent antwortet noch, daher wurde der Chat nicht gewechselt. Durchlauf stoppen und mit {{target}} fortfahren?",
         "agyEveryChat": "Wechselt alle Antigravity-Chats"
+      },
+      "account": {
+        "followHost": "Ausgewähltes Konto",
+        "title": "Konto",
+        "locked": "Dieser Chat behält das Konto, mit dem er gestartet wurde.",
+        "hint": "Das Konto, mit dem dieser Chat läuft. Andere Chats verwenden den Standard.",
+        "changeFailed": "Das Konto konnte nicht geändert werden."
       },
       "reply": {
         "action": "Antworten",
@@ -23486,6 +23516,9 @@
         "label": "Modell und Konto über 9router",
         "unreachable": "9router nicht erreichbar auf 127.0.0.1:20128",
         "unreachableHint": "Öffne den Tunnel zum VPS (Port 20128); siehe docs/nine-router-tunnel.md."
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Wechsel zu {{agent}} für deine nächste Nachricht"
       }
     },
     "tab": {
@@ -24874,6 +24907,11 @@
       }
     },
     "toastFallbacks": {
+      "worktreeCreateFailed": "Worktree konnte nicht erstellt werden.",
+      "missingBaseBranchHelp": "Erstelle einen ersten Commit (zum Beispiel auf main) oder wähle unter „Erstellen von“ einen vorhandenen Branch aus und versuche es erneut.",
+      "baseBranchLookupFailedTitle": "Basis-Branch konnte nicht ermittelt werden",
+      "baseBranchLookupFailedMessage": "Git ist beim Ermitteln des Standard-Basis-Branches dieses Repositorys fehlgeschlagen oder hat das Zeitlimit überschritten.",
+      "baseBranchLookupFailedHelp": "Versuche es erneut oder wähle unter „Erstellen von“ einen Basis-Branch aus.",
       "filesDropFailed": "Dateien konnten nicht abgelegt werden.",
       "filesUploadFailed": "Dateien konnten nicht hochgeladen werden.",
       "filesResolveDroppedFailed": "Abgelegte Dateien konnten nicht aufgelöst werden.",
@@ -24884,11 +24922,6 @@
       "undoCreateKeptContent": "„{{name}}“ wurde beim Rückgängigmachen beibehalten, weil nach dem Erstellen Inhalte hinzugefügt wurden.",
       "fileMoveFailed": "„{{name}}“ konnte nicht verschoben werden.",
       "fileRenameFailed": "„{{name}}“ konnte nicht umbenannt werden.",
-      "worktreeCreateFailed": "Worktree konnte nicht erstellt werden.",
-      "missingBaseBranchHelp": "Erstelle einen ersten Commit (zum Beispiel auf main) oder wähle unter „Erstellen von“ einen vorhandenen Branch aus und versuche es erneut.",
-      "baseBranchLookupFailedTitle": "Basis-Branch konnte nicht ermittelt werden",
-      "baseBranchLookupFailedMessage": "Git ist beim Ermitteln des Standard-Basis-Branches dieses Repositorys fehlgeschlagen oder hat das Zeitlimit überschritten.",
-      "baseBranchLookupFailedHelp": "Versuche es erneut oder wähle unter „Erstellen von“ einen Basis-Branch aus.",
       "dropTooManyPaths": "Die abgelegten Elemente enthalten zu viele Pfade.",
       "dropPathsTooLarge": "Die Liste der abgelegten Pfade ist zu groß.",
       "fileOwnerResolveFailed": "Der Eigentümer der Datei konnte nicht ermittelt werden."
@@ -24985,6 +25018,24 @@
         "removeSentNotes": "Entfernen"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Nebenchat",
+        "close": "{{name}} schließen",
+        "new": "Neuer Nebenchat",
+        "newShort": "Neu",
+        "starting": "Wird gestartet…",
+        "prompt": "Stelle eine Nebenfrage in einer Kopie von „{{name}}“. Der Chat läuft weiter.",
+        "slashHint": "Du kannst im Chat auch /side eingeben.",
+        "noSource": "Öffne einen Chat in diesem Workspace, um ihm eine Nebenfrage zu stellen.",
+        "cannotFork": "Dieser Chat kann keine Nebenchats starten.",
+        "startFailed": "Der Nebenchat ist nicht gestartet. Versuche es erneut."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "{{value0}} konnte nicht von GitHub abgerufen werden. Prüfe die Verbindung und versuche es erneut.",
+      "createWorkspaceFailed": "Der Workspace {{value0}} konnte auf diesem Host nicht erstellt werden. Versuche es erneut."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -25039,24 +25090,6 @@
           "showAntigravityClaudeGpt": "Claude/GPT in der Statusleiste anzeigen",
           "showAntigravityClaudeGptDesc": "Antigravity-Claude/GPT-Poolfenster zusammen mit Session und Woche in der Statusleiste anzeigen"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "{{value0}} konnte nicht von GitHub abgerufen werden. Prüfe die Verbindung und versuche es erneut.",
-      "createWorkspaceFailed": "Der Workspace {{value0}} konnte auf diesem Host nicht erstellt werden. Versuche es erneut."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Nebenchat",
-        "close": "{{name}} schließen",
-        "new": "Neuer Nebenchat",
-        "newShort": "Neu",
-        "starting": "Wird gestartet…",
-        "prompt": "Stelle eine Nebenfrage in einer Kopie von „{{name}}“. Der Chat läuft weiter.",
-        "slashHint": "Du kannst im Chat auch /side eingeben.",
-        "noSource": "Öffne einen Chat in diesem Workspace, um ihm eine Nebenfrage zu stellen.",
-        "cannotFork": "Dieser Chat kann keine Nebenchats starten.",
-        "startFailed": "Der Nebenchat ist nicht gestartet. Versuche es erneut."
       }
     }
   },
@@ -32052,6 +32085,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Die Prüfung mit Git war nicht möglich, daher konnte die Bereinigung nicht abgeschlossen werden",
       "replacementCheckoutKept": "Der Ordner blieb erhalten, da ihn jetzt ein neuer Checkout nutzt"
     }
   }

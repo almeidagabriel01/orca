@@ -1,4 +1,5 @@
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
+import { antigravityAccountState } from './native-account-state'
 import { orderedAntigravityVault, reorderAntigravityVault } from './native-account-order'
 import { createVaultMutationLock, renameAntigravityVaultAccount } from './native-account-rename'
 import {
@@ -320,12 +321,7 @@ export class AntigravityAccountService {
     login: loginView.AntigravityLoginView | 'unread' | null
   ) {
     const ordered = orderedAntigravityVault(vault, this.accountSwitchingEnabled())
-    return loginView.antigravityAccountState(
-      ordered,
-      login,
-      Boolean(this.launchRestore),
-      this.now()
-    )
+    return antigravityAccountState(ordered, login, Boolean(this.launchRestore), this.now())
   }
 
   private serialize<T>(operation: () => Promise<T>, mayPrompt = true): Promise<T> {

@@ -3178,7 +3178,6 @@
           "localBaseRefRefreshTurnedOff": "Orca больше не будет обновлять локальную ветку {{value0}}",
           "localBaseRefRefreshTurnedOffDescription": "Включить обновление можно в разделе «Настройки › {{value0}}».",
           "localBaseRefRefreshTurnOffFailed": "Не удалось отключить настройку «{{value0}}»",
-          "0216895fb5": "Не удалось удалить ветку",
           "c6cf133786": "Это рабочее пространство больше недоступно.",
           "5366d13eec": "Рабочее пространство удалено, ветка сохранена",
           "2e17f825d4": "Рабочее дерево удалено, ветка сохранена",
@@ -3431,11 +3430,6 @@
       },
       "floating": {
         "workspace": {
-          "tab": {
-            "creation": {
-              "f3785eddc2": "Новая вкладка браузера"
-            }
-          },
           "availability": {
             "desktopOnly": "Только в настольном приложении."
           }
@@ -5364,7 +5358,6 @@
         "0037b21794": "Не сохранять",
         "21295c6b8c": "Несохранённые изменения",
         "5c1d2a32bb": "Загрузка редактора…",
-        "f0600556b3": "Не удалось создать файл Markdown без названия.",
         "37da0d736f": "Новая вкладка браузера",
         "a2a279b32a": "Сохранение не удалось или заняло слишком много времени. Исправьте ошибки перед закрытием.",
         "46e08bc5c8": "В этом файле есть несохранённые изменения.",
@@ -9590,23 +9583,23 @@
             "batch": {
               "toast": {
                 "cea24c2b7d_one": "Удалено {{count}} рабочее пространство",
+                "cea24c2b7d_other": "Удалено рабочих пространств: {{count}}",
                 "cea24c2b7d_few": "Удалено рабочих пространств: {{count}}",
                 "cea24c2b7d_many": "Удалено рабочих пространств: {{count}}",
-                "cea24c2b7d_other": "Удалено рабочих пространств: {{count}}",
-                "0e0379f24a_one": "Сохранена {{count}} ветка",
-                "0e0379f24a_few": "Сохранено веток: {{count}}",
-                "0e0379f24a_many": "Сохранено веток: {{count}}",
-                "0e0379f24a_other": "Сохранено веток: {{count}}",
                 "e61d78054f": "Удаление локальных веток: {{value0}}",
                 "1e1a5f6763": "Удалено локальных веток: {{value0}}",
                 "43d9395605": "Удалено: {{value0}}, не удалено: {{value1}}",
-                "d42f1f14e0_one": "Повторить для {{count}} ветки",
-                "d42f1f14e0_few": "Повторить для веток: {{count}}",
-                "d42f1f14e0_many": "Повторить для веток: {{count}}",
                 "d42f1f14e0_other": "Повторить для веток: {{count}}",
-                "0e0379f24a": "Сохранено веток: {{count}}",
+                "d42f1f14e0_many": "Повторить для веток: {{count}}",
+                "d42f1f14e0_few": "Повторить для веток: {{count}}",
+                "d42f1f14e0_one": "Повторить для {{count}} ветки",
                 "cea24c2b7d": "Удалено рабочих пространств: {{count}}",
                 "d42f1f14e0": "Повторить для веток ({{count}})",
+                "0e0379f24a_one": "Сохранена {{count}} ветка",
+                "0e0379f24a_other": "Сохранено веток: {{count}}",
+                "0e0379f24a_few": "Сохранено веток: {{count}}",
+                "0e0379f24a_many": "Сохранено веток: {{count}}",
+                "0e0379f24a": "Сохранено веток: {{count}}",
                 "branchesToReview_one": "Веток на проверку: {{count}}",
                 "branchesToReview_other": "Веток на проверку: {{count}}",
                 "review": "Проверить",
@@ -15157,10 +15150,12 @@
           "keyStored": "API-ключ сохранён",
           "keyStoredHelp": "Ключ хранится локально и отправляется только на api.deepseek.com для проверки баланса. Сохранённый ключ имеет приоритет над DEEPSEEK_API_KEY.",
           "keyStoredOnHostHelp": "Ключ хранится на сервере {{host}} и отправляется оттуда только на api.deepseek.com для проверки баланса. Сохранённый ключ имеет приоритет над DEEPSEEK_API_KEY.",
+          "keyStoredOnHostHelpNoName": "Ключ хранится на удалённом сервере и отправляется оттуда только на api.deepseek.com для проверки баланса. Сохранённый ключ имеет приоритет над DEEPSEEK_API_KEY.",
           "keyTitle": "API-ключ",
           "notConfigured": "API-ключ DeepSeek не подключён",
           "notConfiguredHelp": "Сохраните API-ключ DeepSeek ниже или задайте переменную окружения DEEPSEEK_API_KEY.",
           "notConfiguredOnHostHelp": "Сохраните API-ключ DeepSeek ниже или задайте переменную DEEPSEEK_API_KEY на сервере {{host}}.",
+          "notConfiguredOnHostHelpNoName": "Сохраните API-ключ DeepSeek ниже или задайте переменную DEEPSEEK_API_KEY на удалённом сервере.",
           "notSaved": "Не сохранено",
           "refreshBalance": "Обновить баланс",
           "replace": "Заменить",
@@ -15169,7 +15164,8 @@
           "subtitle": "Отслеживайте остаток предоплаченных средств DeepSeek API в строке состояния и на мобильном устройстве.",
           "usingEnv": "Используется переменная окружения DEEPSEEK_API_KEY",
           "usingEnvHelp": "Orca читает DEEPSEEK_API_KEY из окружения этого компьютера. Чтобы использовать другой ключ, сохраните его ниже.",
-          "usingEnvOnHostHelp": "Orca читает DEEPSEEK_API_KEY из окружения сервера {{host}}. Чтобы использовать другой ключ, сохраните его ниже."
+          "usingEnvOnHostHelp": "Orca читает DEEPSEEK_API_KEY из окружения сервера {{host}}. Чтобы использовать другой ключ, сохраните его ниже.",
+          "usingEnvOnHostHelpNoName": "Orca читает DEEPSEEK_API_KEY из окружения удалённого сервера. Чтобы использовать другой ключ, сохраните его ниже."
         },
         "CursorAccountsSection": {
           "source": {
@@ -18546,8 +18542,7 @@
             "bbc177f98f": "Включить",
             "adc281394d": "Скрыть",
             "8cf80db43b": "Настройте Orca CLI и навык для агента, чтобы агенты могли координировать работу через Orca.",
-            "2a3c5ddf5e": "Включить оркестрацию",
-            "8b14ba6c17": "Новая вкладка браузера"
+            "2a3c5ddf5e": "Включить оркестрацию"
           },
           "FloatingTerminalToggleButton": {
             "3b04b065b5": "Показать плавающее рабочее пространство",
@@ -22201,21 +22196,21 @@
       },
       "NativeChatResumeToast": {
         "resuming_one": "Возобновляется {{count}} агент…",
+        "resuming_other": "Возобновляются {{count}} агента…",
         "resuming_few": "Возобновляются {{count}} агента…",
         "resuming_many": "Возобновляются {{count}} агента…",
-        "resuming_other": "Возобновляются {{count}} агента…",
         "stoppedOn_one": "{{count}} агент остановлен на {{machine}}.",
+        "stoppedOn_other": "{{count}} агента остановлено на {{machine}}.",
         "stoppedOn_few": "{{count}} агента остановлено на {{machine}}.",
         "stoppedOn_many": "{{count}} агента остановлено на {{machine}}.",
-        "stoppedOn_other": "{{count}} агента остановлено на {{machine}}.",
         "stoppedUpdate_one": "{{count}} агент остановлен при обновлении Orca.",
+        "stoppedUpdate_other": "{{count}} агента остановлено при обновлении Orca.",
         "stoppedUpdate_few": "{{count}} агента остановлено при обновлении Orca.",
         "stoppedUpdate_many": "{{count}} агента остановлено при обновлении Orca.",
-        "stoppedUpdate_other": "{{count}} агента остановлено при обновлении Orca.",
         "stoppedRestart_one": "{{count}} агент остановлен при закрытии Orca.",
+        "stoppedRestart_other": "{{count}} агента остановлено при закрытии Orca.",
         "stoppedRestart_few": "{{count}} агента остановлено при закрытии Orca.",
         "stoppedRestart_many": "{{count}} агента остановлено при закрытии Orca.",
-        "stoppedRestart_other": "{{count}} агента остановлено при закрытии Orca.",
         "promptsNotResent": "Ваши промпты не будут отправлены повторно.",
         "resume": "Возобновить",
         "details": "Подробнее",
@@ -22223,7 +22218,7 @@
         "listLabel": "Агенты",
         "untitled": "Агент без названия",
         "resumedAutomatically": "Возобновлено автоматически.",
-        "changeInSettings": "Изменить в настройках",
+        "changeInSettings": "Настройки",
         "dismissAll": "Скрыть все",
         "open": "Открыть",
         "dismiss": "Скрыть",
@@ -22234,23 +22229,35 @@
         "stateStopped": "Остановлен",
         "resumingOne": "Возобновление: {{name}}…",
         "failedOne": "Не удалось возобновить {{name}}",
-        "failedSome_one": "Не удалось возобновить {{count}} из {{total}}",
-        "failedSome_few": "Не удалось возобновить {{count}} из {{total}}",
-        "failedSome_many": "Не удалось возобновить {{count}} из {{total}}",
-        "failedSome_other": "Не удалось возобновить {{count}} из {{total}}",
+        "failedSome_one": "Сбой: {{count}}/{{total}}",
+        "failedSome_other": "Сбой: {{count}}/{{total}}",
+        "failedSome_few": "Сбой: {{count}}/{{total}}",
+        "failedSome_many": "Сбой: {{count}}/{{total}}",
         "resumedOne": "Возобновлено: {{name}}",
         "resumedMany_one": "Возобновлён {{count}} агент",
+        "resumedMany_other": "Возобновлено {{count}} агента",
         "resumedMany_few": "Возобновлено {{count}} агента",
         "resumedMany_many": "Возобновлено {{count}} агента",
-        "resumedMany_other": "Возобновлено {{count}} агента",
         "needYou_one": "{{count}} ждёт вас",
+        "needYou_other": "{{count}} ждут вас",
         "needYou_few": "{{count}} ждут вас",
         "needYou_many": "{{count}} ждут вас",
-        "needYou_other": "{{count}} ждут вас",
         "resumedCount_one": "Продолжено: {{count}}",
+        "resumedCount_other": "Продолжено: {{count}}",
         "resumedCount_few": "Продолжено: {{count}}",
         "resumedCount_many": "Продолжено: {{count}}",
-        "resumedCount_other": "Продолжено: {{count}}"
+        "groupNeedsYou_one": "Ждёт вас · {{count}}",
+        "groupNeedsYou_few": "Ждут вас · {{count}}",
+        "groupNeedsYou_many": "Ждут вас · {{count}}",
+        "groupNeedsYou_other": "Ждут вас · {{count}}",
+        "groupResuming_one": "Возобновляется · {{count}}",
+        "groupResuming_few": "Возобновляются · {{count}}",
+        "groupResuming_many": "Возобновляются · {{count}}",
+        "groupResuming_other": "Возобновляются · {{count}}",
+        "groupStopped_one": "Остановлен · {{count}}",
+        "groupStopped_few": "Остановлены · {{count}}",
+        "groupStopped_many": "Остановлены · {{count}}",
+        "groupStopped_other": "Остановлены · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Дистрибутивы WSL не найдены",
@@ -24365,6 +24372,8 @@
         "signedIn": "Вход выполнен. Отправьте снова.",
         "notSent": "Не отправлено: вход в {{agent}} не выполнен.",
         "notSignedIn": "Вход в {{agent}} не выполнен.",
+        "notSignedInOnAccount": "Вход в {{agent}} с учётной записью «{{account}}» не выполнен.",
+        "switchedAccountNotSignedIn": "Orca переключила этот чат на учётную запись «{{account}}». Вход в неё не выполнен.",
         "opensAntigravitySettings": "Открывает «Настройки → Учётные записи → Antigravity»",
         "signIn": "Войти",
         "signsInClaudeAccount": "Выполняет вход в эту учётную запись Claude",
@@ -24750,6 +24759,13 @@
         "turnedOff_many": "Уборка памяти отключена из-за сбоев подряд: {{count}}. {{error}}"
       },
       "tookOver": "Взял на себя {{workspace}}",
+      "account": {
+        "followHost": "Выбранный аккаунт",
+        "title": "Аккаунт",
+        "locked": "Этот чат сохраняет аккаунт, с которым начался.",
+        "hint": "Аккаунт, на котором работает этот чат. Другие чаты используют аккаунт по умолчанию.",
+        "changeFailed": "Не удалось сменить аккаунт."
+      },
       "agentSwitch": {
         "title": "Продолжить с",
         "hostAccount": "Аккаунт хоста",
@@ -24772,13 +24788,6 @@
         "busyHint": "Агент отвечает. Выбор аккаунта сначала остановит ход.",
         "refusedTurnRunning": "Агент всё ещё отвечает, поэтому чат не переключён. Остановить ход и продолжить на {{target}}?",
         "agyEveryChat": "Переключает все чаты Antigravity"
-      },
-      "account": {
-        "followHost": "Выбранный аккаунт",
-        "title": "Аккаунт",
-        "locked": "Этот чат сохраняет аккаунт, с которым начался.",
-        "hint": "Аккаунт, на котором работает этот чат. Другие чаты используют аккаунт по умолчанию.",
-        "changeFailed": "Не удалось сменить аккаунт."
       },
       "notes": {
         "add": "Добавить",
@@ -26341,7 +26350,6 @@
       "filesDropFailed": "Не удалось перетащить файлы.",
       "filesUploadFailed": "Не удалось загрузить файлы.",
       "filesResolveDroppedFailed": "Не удалось определить перетащенные файлы.",
-      "markdownCreateFailed": "Не удалось создать безымянный файл Markdown.",
       "markdownOpenFailed": "Не удалось открыть файл Markdown.",
       "fileDuplicateFailed": "Не удалось дублировать «{{name}}».",
       "fileCreateFailed": "Не удалось создать «{{name}}».",
@@ -26471,24 +26479,6 @@
         "removeSentNotes": "Убрать"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Побочный чат",
-        "close": "Закрыть {{name}}",
-        "new": "Новый побочный чат",
-        "newShort": "Новый",
-        "starting": "Запуск…",
-        "prompt": "Задайте побочный вопрос в копии «{{name}}». Чат продолжает работу.",
-        "slashHint": "Можно также ввести /side в чате.",
-        "noSource": "Откройте чат в этом рабочем пространстве, чтобы задать ему побочный вопрос.",
-        "cannotFork": "Этот чат не может запускать побочные чаты.",
-        "startFailed": "Побочный чат не запустился. Попробуйте снова."
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "Не удалось получить {{value0}} из GitHub. Проверьте подключение и попробуйте снова.",
-      "createWorkspaceFailed": "Не удалось создать рабочее пространство {{value0}} на этом хосте. Попробуйте снова."
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -26543,6 +26533,24 @@
           "showAntigravityClaudeGpt": "Показывать Claude/GPT в строке состояния",
           "showAntigravityClaudeGptDesc": "Добавлять окна пула Claude/GPT Antigravity к сессии и неделе в строке состояния"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "Не удалось получить {{value0}} из GitHub. Проверьте подключение и попробуйте снова.",
+      "createWorkspaceFailed": "Не удалось создать рабочее пространство {{value0}} на этом хосте. Попробуйте снова."
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Побочный чат",
+        "close": "Закрыть {{name}}",
+        "new": "Новый побочный чат",
+        "newShort": "Новый",
+        "starting": "Запуск…",
+        "prompt": "Задайте побочный вопрос в копии «{{name}}». Чат продолжает работу.",
+        "slashHint": "Можно также ввести /side в чате.",
+        "noSource": "Откройте чат в этом рабочем пространстве, чтобы задать ему побочный вопрос.",
+        "cannotFork": "Этот чат не может запускать побочные чаты.",
+        "startFailed": "Побочный чат не запустился. Попробуйте снова."
       }
     }
   },
@@ -33988,6 +33996,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Не удалось выполнить проверку через Git, поэтому очистка не завершилась",
       "replacementCheckoutKept": "Папка сохранена, поскольку её уже использует новое рабочее дерево"
     }
   },

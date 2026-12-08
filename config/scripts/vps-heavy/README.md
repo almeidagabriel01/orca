@@ -66,7 +66,7 @@ O interruptor "automático" nas Configurações do Orca também desliga.
 
 O `vps-heavy` manda à fila o que aprendeu do comando (duração, memória, núcleos). Comando curto e leve,
 já rodado algumas vezes, entra mesmo com o máximo cheio, em vagas próprias, se sobrar memória. No `ls`
-aparece como `curta`. Padrões: 2 vagas, até 90 s e 1 GB, 1,5 GB livre depois, 2 execuções anteriores.
+aparece como `curta`. Padrões: 2 vagas, até 300 s e 1 GB, 1,5 GB livre depois, 2 execuções anteriores.
 0 vagas desliga.
 
 ## Envio automático ao Mac (botão da VPS)
@@ -113,7 +113,7 @@ Só Linux. Tudo vem de `native.json` (chave `brake`, vale na hora) e do painel (
 **Instalar (nada disto foi instalado):** `cp ~/.local/bin/vps-heavy ~/.local/bin/vps-heavy.antes-freio && install -m 755 config/scripts/vps-heavy/vps-heavy ~/.local/bin/vps-heavy`.
 Voltar: copiar a `.antes-freio`. O `orca-serve` precisa da versão nova para o painel, a prioridade na ordem e o teto sob freio; o script funciona sem ele.
 
-- **Reserva (cgroup):** cada job roda em `systemd-run --user --scope` no slice `vpsheavy.slice` com `MemoryHigh` (= memória total − `memReserveMB`, só freia, nunca mata), `ionice -c2 -n7` e, sem tty, `autogroup nice 19`. Filhos que escapam da árvore (daemon do gradle) ficam no escopo, e a memória/CPU do job passam a medir o escopo inteiro (corrige a estimativa baixa). Falha do systemd: roda o comando puro.
+- **Reserva (cgroup):** cada job roda em `systemd-run --user --scope` no slice `vpsheavy.slice` com `MemoryHigh` (= memória total − `memReserveMB`, só freia, nunca mata), `nice` (`nice`: 10) e `ionice -c2` (`ioNice`: 7). Filhos que escapam da árvore (daemon do gradle) ficam no escopo, e a memória/CPU do job passam a medir o escopo inteiro (corrige a estimativa baixa). Falha do systemd: roda o comando puro.
   - **Não cobre:** `CPUWeight`/`IOWeight` de verdade (o systemd do usuário só recebe `memory` e `pids`; liberar `cpu io` pede `Delegate=` em `user@.service.d` e reiniciar a sessão); contêineres docker, serviços systemd e processos de outros hosts ficam fora do escopo.
 - **Freio:** sobrecarga sustentada (`sustainS`) = PSI de CPU (`cpuPsiHigh`), memória, disco, memória livre (`freeMemMB`) ou carga por núcleo (`loadPerCore`). Faz duas coisas: para de admitir (também o que o Orca já concedeu) e pausa, uma vez a cada `pauseGapS`, o job menos importante (o mais novo; projeto prioritário por último). Pausa = `cgroup.freeze` (ou SIGSTOP na árvore). Retoma, um por vez, quando tudo fica abaixo dos limiares baixos por `relieveS` (histerese).
   - **Nunca pausa:** exclusivo, medição (`--alone`), prioridade (`--priority`), faixa rápida e curtos, hold (runner), job com grupo/trava (`lockf`/`flock`), job com contêiner, líder de dedupe, o que casa `neverPause` (deploy, release...), teste (`pauseTests: false`; ver risco) e o último `minRunning` job. Nada fora da fila é tocado.

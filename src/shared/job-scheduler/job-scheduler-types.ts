@@ -284,7 +284,7 @@ export type SchedulerSettings = {
 export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   enabled: true,
   shortLaneSlots: 2,
-  shortLaneMaxMs: 90_000,
+  shortLaneMaxMs: 300_000,
   shortLaneMaxMemoryBytes: 1024 ** 3,
   shortLaneReserveBytes: 1.5 * 1024 ** 3,
   shortLaneMinSamples: 2,

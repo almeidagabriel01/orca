@@ -1368,7 +1368,7 @@ BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh"
              "ioPsiHigh": 40, "ioPsiLow": 15, "freeMemMB": 1200, "freeMemOkMB": 2000, "loadPerCore": 3.0, "loadPerCoreOk": 2.0,
              "sustainS": 20, "relieveS": 40, "pauseGapS": 15, "resumeGapS": 10, "maxPauseS": 300, "immuneS": 600, "maxPausesPerJob": 3,
              "minRunning": 1, "pauseTests": False, "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
-             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "niceAutogroup": 19, "ioNice": 7}
+             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
 TEST_RX = re.compile(r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b")
 CLASS_RX = re.compile(r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java", re.I)
 def brake_conf(force=False):  # None: freio desligado ou sem Linux/PSI (force: devolve a config mesmo desligado)
@@ -1414,19 +1414,15 @@ def brake_over():  # o freio está barrando admissões (estado fresco, escrito p
 def cg_wrap(argv, c):  # [prefixo systemd-run ...] + argv; argv igual se não der
     if not (c and c["cgroup"] and LINUX) or shutil_which("systemd-run") is None or shutil_which(argv[0]) is None: return argv
     os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    ok = jload(f"{Q}/cgroup-ok.json", {})
-    if time.time() - ok.get("t", 0) > 120:
-        try: good = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "true"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
-        except (OSError, subprocess.TimeoutExpired): good = False
-        ok = {"t": time.time(), "ok": good}; save(f"{Q}/cgroup-ok.json", json.dumps(ok))
-    if not ok["ok"]: return argv
+    try: good = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "true"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired): good = False
+    if not good: return argv  # sem barramento do usuário neste ambiente: roda o comando puro
     cg_slice(c)
-    inner = "echo %d > /proc/self/autogroup 2>/dev/null; " % c["niceAutogroup"] if not os.isatty(0) else ""
     pre = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=vpsheavy.slice", f"--unit=vh{os.getpid()}-{int(time.time())}", "-p", "MemoryAccounting=yes", "--"]
-    io = ["ionice", "-c2", "-n", str(c["ioNice"])] if shutil_which("ionice") else []
-    if inner and shutil_which("setsid"):
-        return pre + ["setsid", "sh", "-c", inner + 'exec "$@"', "vh"] + io + argv
-    return pre + io + argv
+    # nice sem setsid: o job continua no grupo de processos de quem chamou, e matar o grupo ainda o alcança
+    if shutil_which("nice"): pre += ["nice", "-n", str(int(c["nice"]))]
+    if shutil_which("ionice"): pre += ["ionice", "-c2", "-n", str(int(c["ioNice"]))]
+    return pre + argv
 def shutil_which(x):
     import shutil; return shutil.which(x)
 def cg_slice(c):  # MemoryHigh do slice: memória total menos a reserva do sistema; recalcula no máximo a cada 60 s

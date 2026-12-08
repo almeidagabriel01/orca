@@ -28739,7 +28739,8 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "pausedByBrake": "Paused by the overload brake ({{value0}}); resumes on its own"
     },
     "hostChatsUpdateRequired": "Update {{value0}} to see its chats.",
     "tree": {
@@ -34164,7 +34165,17 @@
       "shortMaxDuration": "Short command: longest duration",
       "shortMaxMemory": "Short command: most memory",
       "shortReserve": "Short command: memory kept free",
-      "shortMinSamples": "Short command: past runs required"
+      "shortMinSamples": "Short command: past runs required",
+      "brake": "Overload brake",
+      "brakeEnabled": "Pause the least important command on overload",
+      "brakeEnabledDescription": "On sustained CPU, memory or disk pressure, stop admitting commands and freeze the least important running one. It resumes on its own. Deploys, releases, measurements and commands holding a shared lock are never paused.",
+      "brakeCpuPsi": "CPU pressure that triggers it",
+      "brakeCpuPsiDescription": "Percent of time tasks wait for a CPU (10 s average). It must stay above this for a while.",
+      "brakeFreeMem": "Free memory that triggers it",
+      "brakeMaxPause": "Longest pause",
+      "brakeMaxPauseDescription": "A paused command resumes after this long even if the load stays high. Pauses can trip test timeouts.",
+      "projectPriority": "Priority projects",
+      "projectPriorityDescription": "One project per line. Their commands go ahead of the others in the queue, including ones already waiting. Nothing running is stopped, and the brake pauses these last. For an expiry use `vps-heavy priority set <project> --for 2h`."
     }
   }
 }

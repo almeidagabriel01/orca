@@ -210,6 +210,12 @@ export type HeavyCommandJob = {
   workspace?: HeavyCommandWorkspace
   /** A slot held for another process (a CI runner job): its tree is the job's work; the job pid has no children. */
   watch?: number
+  /** Host epoch ms the overload brake froze this job at; absent while it runs. */
+  pausedAt?: number
+  /** Why the brake paused it (signals that were high). */
+  pauseWhy?: string
+  /** The project whose priority moves this job ahead in the queue. */
+  projectPriority?: string
   /** What the job's tree uses now, cpu as percent of one core; absent where the host does not measure it. */
   cpu?: number
   memory?: number

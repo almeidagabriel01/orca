@@ -8,6 +8,7 @@ import type {
   HeavyCommandQueue,
   HeavyCommandWorkspace
 } from '../../shared/diagnostics/process-stats-types'
+import { parseHeavyBrakeFields } from './heavy-queue-brake-fields'
 import { parseHeavyJobMoveFields, parseHeavyQueueMoveFields } from './heavy-queue-move-fields'
 import {
   parseHeavyJobPlanFields,
@@ -95,6 +96,7 @@ export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
     cwd,
     command,
     ...(value.hold === true && isPositiveInteger(value.watch) ? { watch: value.watch } : {}),
+    ...parseHeavyBrakeFields(value, running),
     ...parseHeavyJobMoveFields(value),
     ...parseHeavyJobPlanFields(value),
     ...usage

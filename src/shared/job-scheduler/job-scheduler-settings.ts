@@ -60,6 +60,11 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     shortLaneMaxMemoryBytes: num(r.shortLaneMaxMemoryBytes, d.shortLaneMaxMemoryBytes, 0),
     shortLaneReserveBytes: num(r.shortLaneReserveBytes, d.shortLaneReserveBytes, 0),
     shortLaneMinSamples: num(r.shortLaneMinSamples, d.shortLaneMinSamples, 1),
+    brakeEnabled: typeof r.brakeEnabled === 'boolean' ? r.brakeEnabled : d.brakeEnabled,
+    brakeCpuPsi: num(r.brakeCpuPsi, d.brakeCpuPsi, 5, 100),
+    brakeMaxPauseS: num(r.brakeMaxPauseS, d.brakeMaxPauseS, 10, 86_400),
+    brakeFreeMemMB: num(r.brakeFreeMemMB, d.brakeFreeMemMB, 0),
+    projectPriorities: strings(r.projectPriorities, d.projectPriorities).slice(0, 50),
     offloadRules: {
       allow: regexes(rules.allow, d.offloadRules.allow),
       deny: regexes(rules.deny, d.offloadRules.deny)

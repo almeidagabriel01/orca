@@ -39,4 +39,11 @@ export type QueueServiceDeps = {
   leaseProcess?: LeaseProcess
   /** Fração da CPU ocupada (0..1); null = ainda sem amostra. */
   cpuBusy?: () => number | null
+  /** Arquivos do vps-heavy (freio, prioridades); só em produção, os testes não tocam o home. */
+  planInputs?: (
+    settings: SchedulerSettings,
+    nowMs: number,
+    native: JobRecord[],
+    external: JobRecord[]
+  ) => Promise<{ records: JobRecord[]; braking: boolean }>
 }

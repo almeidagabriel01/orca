@@ -27744,7 +27744,8 @@
       "hostDecisionManual": "regra manual",
       "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimativa pelo histórico (confiança {{value0}})",
-      "etaOriginDefault": "Estimativa padrão (confiança {{value0}})"
+      "etaOriginDefault": "Estimativa padrão (confiança {{value0}})",
+      "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",
@@ -33033,7 +33034,17 @@
         "learn": "learn",
         "history": "history",
         "eta": "eta"
-      }
+      },
+      "brake": "Freio de sobrecarga",
+      "brakeEnabled": "Pausar o comando menos importante na sobrecarga",
+      "brakeEnabledDescription": "Com pressão sustentada de CPU, memória ou disco, para de admitir comandos e congela o menos importante que roda. Ele retoma sozinho. Deploy, release, medição e comando com trava compartilhada nunca são pausados.",
+      "brakeCpuPsi": "Pressão de CPU que aciona",
+      "brakeCpuPsiDescription": "Percentual do tempo em que tarefas esperam CPU (média de 10 s). Precisa ficar acima disso por um tempo.",
+      "brakeFreeMem": "Memória livre que aciona",
+      "brakeMaxPause": "Pausa máxima",
+      "brakeMaxPauseDescription": "O comando pausado retoma depois disso mesmo com a carga alta. Pausa pode estourar o timeout de testes.",
+      "projectPriority": "Projetos prioritários",
+      "projectPriorityDescription": "Um projeto por linha. Os comandos deles passam à frente dos outros na fila, inclusive os que já esperam. Nada que roda é parado e o freio pausa estes por último. Para validade use `vps-heavy priority set <projeto> --for 2h`."
     }
   },
   "workspaceCleanup": {

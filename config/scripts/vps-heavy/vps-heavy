@@ -624,7 +624,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
     if bc and bc["countOutside"]: n += len(outside_jobs())  # o que os agentes rodam direto também ocupa vaga
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
     paused_n = len(os.listdir(PAUSED)) if bc else 0
-    if bc and prio_projects():  # projeto com prioridade passa à frente dos demais na espera (nunca à frente de exclusivo/medição, que o laço já trata)
+    if prio_projects():  # projeto com prioridade passa à frente dos demais na espera (nunca à frente de exclusivo/medição, que o laço já trata)
         keep = sorted(keep, key=lambda q: 0 if prio_for((load(q) or {}).get("cwd", "")) else 1)
     # um job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
     fresh = any(not est_of(d)["samples"] and now - (d.get("startedAt") or 0) < UNKNOWN_GAP_S for d in heavy)

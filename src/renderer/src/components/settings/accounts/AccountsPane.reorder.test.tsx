@@ -17,6 +17,8 @@ afterEach(() => {
   useAppStore.setState({ settingsSearchQuery: '' })
 })
 
+// The fork asks each host which CLIs it has before showing a provider section.
+const INSTALLED_CLIS = ['claude', 'codex', 'antigravity']
 const PAUSE_LABEL = en.accounts.pause.pause
 const RESUME_LABEL = en.accounts.pause.resume
 const isPauseOrResumeLabel = (name: string): boolean =>
@@ -47,6 +49,7 @@ it.each(['Claude', 'Codex', 'Antigravity'])(
     }))
     useAppStore.setState({ settingsSearchQuery: provider })
     vi.stubGlobal('api', {
+      preflight: { detectAgents: async () => INSTALLED_CLIS },
       claudeAccounts: {
         list: async () => ({
           accounts: accounts.map((account) => ({
@@ -199,6 +202,9 @@ it.each([
           }
         }
       }
+      if (method.startsWith('preflight.')) {
+        return { ok: true, result: INSTALLED_CLIS }
+      }
       if (method === 'accounts.list') {
         return { ok: true, result: snapshot }
       }
@@ -217,6 +223,7 @@ it.each([
       return { ok: true, result: {} }
     }
     vi.stubGlobal('api', {
+      preflight: { detectAgents: async () => INSTALLED_CLIS },
       claudeAccounts: { list: async () => ({ accounts: [], activeAccountId: null }) },
       codexAccounts: {
         getPendingLoginUrl: async () => null,
@@ -294,6 +301,7 @@ it('allows manually selecting a paused account without resuming it', async () =>
   }
   useAppStore.setState({ settingsSearchQuery: 'Claude' })
   vi.stubGlobal('api', {
+    preflight: { detectAgents: async () => INSTALLED_CLIS },
     claudeAccounts: {
       list: async () => ({
         accounts: [
@@ -405,6 +413,9 @@ it('refreshes remote pausedAccounts with a single settings.get on stream ready o
         }
       }
     }
+    if (method.startsWith('preflight.')) {
+      return { ok: true, result: INSTALLED_CLIS }
+    }
     if (method === 'accounts.list') {
       return { ok: true, result: snapshot }
     }
@@ -423,6 +434,7 @@ it('refreshes remote pausedAccounts with a single settings.get on stream ready o
     return { ok: true, result: {} }
   }
   vi.stubGlobal('api', {
+    preflight: { detectAgents: async () => INSTALLED_CLIS },
     claudeAccounts: { list: async () => ({ accounts: [], activeAccountId: null }) },
     codexAccounts: {
       getPendingLoginUrl: async () => null,
@@ -510,6 +522,7 @@ it('shows Sign in again on the card only when needed and in the row menu otherwi
   })
   try {
     vi.stubGlobal('api', {
+      preflight: { detectAgents: async () => INSTALLED_CLIS },
       claudeAccounts: {
         list: async () => ({
           accounts: [

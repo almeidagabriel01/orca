@@ -2,6 +2,7 @@ import { MessageSquare, SquareTerminal } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslate } from '@/i18n/use-translate'
 import { chatUnavailableLabel, entrySetupLabel } from './launch-menu/agent-menu-row-presentation'
+import { isNineRouterAgent } from '../../../../shared/nine-router/nine-router-contract'
 import {
   agentPickerButtonOrder,
   type AgentPickerEntry,
@@ -65,16 +66,19 @@ export function AgentLaunchOpenIn({
             }
           }}
         >
-          {(['chat', 'terminal'] as const).map((next) => (
-            <ToggleGroupItem key={next} value={next} disabled={!entry.surfaces.includes(next)}>
-              {next === 'chat' ? (
-                <MessageSquare className="size-3.5" />
-              ) : (
-                <SquareTerminal className="size-3.5" />
-              )}
-              {label(next)}
-            </ToggleGroupItem>
-          ))}
+          {/* 9router has no chat to offer, so it shows no disabled segment. */}
+          {(isNineRouterAgent(entry.agent) ? entry.surfaces : (['chat', 'terminal'] as const)).map(
+            (next) => (
+              <ToggleGroupItem key={next} value={next} disabled={!entry.surfaces.includes(next)}>
+                {next === 'chat' ? (
+                  <MessageSquare className="size-3.5" />
+                ) : (
+                  <SquareTerminal className="size-3.5" />
+                )}
+                {label(next)}
+              </ToggleGroupItem>
+            )
+          )}
         </ToggleGroup>
         {setupLabel ? (
           <span className="ml-auto truncate text-xs text-muted-foreground">{setupLabel}</span>

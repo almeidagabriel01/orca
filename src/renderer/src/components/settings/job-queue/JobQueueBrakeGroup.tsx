@@ -81,7 +81,6 @@ export function JobQueueBrakeGroup({
         )}
         value={s.projectPriorities.join('\n')}
         onCommit={(text) => onUpdate({ projectPriorities: parseProjects(text) })}
-        placeholder="orca"
       />
     </SettingsGroup>
   )

@@ -3,7 +3,6 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { JobRecord, SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 
 export const BRAKE_STATE_MAX_AGE_MS = 60_000
 
@@ -176,6 +175,3 @@ export async function planInputs(
     braking: await readBrakeOver(dir, nowMs)
   }
 }
-
-export const waitsForMac = (job: QueueJob): boolean =>
-  job.status === 'waiting' && job.hostPref === 'mac'

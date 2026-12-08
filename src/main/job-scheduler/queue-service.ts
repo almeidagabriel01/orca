@@ -3,7 +3,7 @@ import type { HostId, Plan } from '../../shared/job-scheduler/job-scheduler-type
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
-import { createLeaseBook, withoutLeased, type LeaseResult } from './lease-run'
+import { createLeaseBook, type LeaseResult } from './lease-run'
 import { exclusiveGroupOf, planJobs } from './job-planner'
 import { pickShortJobs } from './short-lane'
 import { createCpuBusyMeter, leasePlanning, tuneLeases } from './lease-tuning'
@@ -12,11 +12,12 @@ import {
   exitCodeOf,
   metricsOf,
   pinnedActions,
+  gatherPlanRecords,
   rankForPriority,
+  waitsForMac,
   reorderWaiting,
   toJobRecord
 } from './queue-planning'
-import * as vh from './vps-heavy-config'
 
 export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
 export type { HistoryStore, MoveTo, QueueServiceDeps, SubmitInput } from './queue-service-types'
@@ -71,23 +72,18 @@ export function createQueueService(deps: QueueServiceDeps) {
     const activeNative = [...jobs.values()].filter(
       (j) => j.status === 'running' || j.status === 'waiting'
     )
-    const external = withoutLeased(
-      (await deps.externalJobs?.().catch(() => [])) ?? [],
-      activeNative
-    )
-    const inputs = await vh.planInputs(settings, nowMs, activeNative.map(toJobRecord), external)
-    const { records } = inputs
+    const { records, braking } = await gatherPlanRecords(deps, settings, nowMs, activeNative)
     if (records.length === 0) {
       return []
     }
-    const macWanted = settings.offloadEnabled || activeNative.some(vh.waitsForMac)
+    const macWanted = settings.offloadEnabled || activeNative.some(waitsForMac)
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
     const { vpsCap, planning, own, auto } = await leasePlanning(
       await capacityOf('vps', true, settings),
       settings,
       activeNative,
       cpuBusy,
-      inputs.braking
+      braking
     )
     const caps = [vpsCap, await capacityOf('mac', macReachable, settings)]
     const { limits, autoMax } = tuneLeases(history, caps, records, planning, own, auto)

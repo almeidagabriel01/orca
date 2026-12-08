@@ -5,6 +5,7 @@ import { createLocalExecutor } from './local-executor'
 import { createRemoteExecutor } from './remote-executor'
 import { createQueueService, type QueueService } from './queue-service'
 import { heavyQueueToJobRecords } from './vps-heavy-adapter'
+import { planInputs } from './vps-heavy-config'
 
 export type QueueRuntimeStore = JobSchedulerHost & {
   updateSettings: (patch: Record<string, unknown>) => unknown
@@ -20,6 +21,7 @@ export function getQueueService(store: QueueRuntimeStore): QueueService {
     return createQueueService({
       scheduler: getSettings,
       history: scheduler.history,
+      planInputs,
       executors: {
         vps: createLocalExecutor(getSettings),
         mac: createRemoteExecutor(getSettings)

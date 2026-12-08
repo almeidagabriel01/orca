@@ -8,6 +8,8 @@ import type {
 } from '../../shared/job-scheduler/job-scheduler-types'
 import type { ExecMetrics, QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { JobHistoryStore } from './job-history-store'
+import { withoutLeased } from './lease-run'
+import type { QueueServiceDeps } from './queue-service-types'
 import { computeSignature } from './job-signature'
 
 export function defaultHostCapacity(
@@ -125,3 +127,21 @@ export const pinnedActions = (
     return ok
   }
 })
+
+export const waitsForMac = (job: QueueJob): boolean =>
+  job.status === 'waiting' && job.hostPref === 'mac'
+
+/** Jobs desta fila mais os do script, já com prioridade de projeto e o estado do freio. */
+export async function gatherPlanRecords(
+  deps: Pick<QueueServiceDeps, 'externalJobs' | 'planInputs'>,
+  settings: SchedulerSettings,
+  nowMs: number,
+  activeNative: QueueJob[]
+): Promise<{ records: JobRecord[]; braking: boolean }> {
+  const scripted = (await deps.externalJobs?.().catch(() => [])) ?? []
+  const external = withoutLeased(scripted, activeNative)
+  const native = activeNative.map(toJobRecord)
+  return deps.planInputs
+    ? deps.planInputs(settings, nowMs, native, external)
+    : { records: [...native, ...external], braking: false }
+}

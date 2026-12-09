@@ -28,10 +28,18 @@ function starterRunsOnNineRouter(
   caller: OrchestrationEntryCaller | undefined,
   from: string | undefined
 ): boolean {
+  // A runtime with no store launches nothing, so it has no 9router to hand on.
+  const store = (() => {
+    try {
+      return runtime.requireStore()
+    } catch {
+      return undefined
+    }
+  })()
   const session = sessionCallerOf(caller)
   const record = session && getStructuredAgentSessionHost()?.deps.store.getRecord(session.sessionId)
   if (record) {
-    const choice = chatLaunchAccountChoice(runtime.requireStore(), record)
+    const choice = chatLaunchAccountChoice(store, record)
     if (choice === NINE_ROUTER_ACCOUNT_CHOICE) {
       return true
     }
@@ -43,7 +51,7 @@ function starterRunsOnNineRouter(
   return (
     isNineRouterAgent(terminal.agent ?? undefined) ||
     (terminal.agent === 'claude' &&
-      projectClaudeAccountChoiceForWorktree(runtime.requireStore(), terminal.worktreeId) ===
+      projectClaudeAccountChoiceForWorktree(store, terminal.worktreeId) ===
         NINE_ROUTER_ACCOUNT_CHOICE)
   )
 }

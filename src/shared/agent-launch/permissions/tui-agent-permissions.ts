@@ -5,8 +5,10 @@ export type AgentPermissionMode = 'yolo' | 'manual' | 'auto' | 'mixed'
 
 export const AUTO_TUI_AGENT_ARGS: Partial<Record<TuiAgent, string>> = {
   claude: '--permission-mode auto',
+  'nine-router': '--permission-mode auto',
   'claude-agent-teams': '--permission-mode auto',
   codex: '--approve-for-me',
+  'nine-router-codex': '--approve-for-me',
   // Why: Cursor's server classifier runs safe tool calls and asks for the rest; its ACP server has no such mode.
   cursor: '--auto-review',
   // Why: agy --mode auto approves safe actions and asks on risky ones; ACP chats keep their own modes.
@@ -15,10 +17,13 @@ export const AUTO_TUI_AGENT_ARGS: Partial<Record<TuiAgent, string>> = {
 
 export const YOLO_TUI_AGENT_ARGS: Partial<Record<TuiAgent, string>> = {
   claude: '--dangerously-skip-permissions',
+  // The 9router agents run the stock CLIs, so a worker there needs the same unattended defaults.
+  'nine-router': '--dangerously-skip-permissions',
   codebuddy: '--dangerously-skip-permissions',
   'claude-agent-teams': '--dangerously-skip-permissions',
   openclaude: '--dangerously-skip-permissions',
   codex: '--dangerously-bypass-approvals-and-sandbox',
+  'nine-router-codex': '--dangerously-bypass-approvals-and-sandbox',
   qoder: '--dangerously-skip-permissions',
   'qoder-cn': '--dangerously-skip-permissions',
   gemini: '--yolo',

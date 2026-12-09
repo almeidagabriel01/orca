@@ -14,10 +14,13 @@ Orca picks nothing. Any other starter changes nothing.
 `--account <id|system|9router>` on the request wins. The starter's account is read at each start, so
 removing the 9router changes only new workers. A reused chat worker keeps its own account.
 
+A terminal worker reopened by a follow-up or after a restart launches as the same 9router agent
+(`launchAgent` on its saved resume session). The 9router agents take the `claude`/`codex` permission
+arguments (default Full access) and `--model`/effort flags. A bot's automation runs start on the bot's
+own account (`agentAccount`), so a bot set to 9router keeps it.
+
 Not covered: `--on` (paired server); `orca terminal create` and chats opened outside `worker-start`;
-automations outside a persistent agent's account; a closed terminal worker reopened by a follow-up
-resumes as plain `claude`/`codex`; `nine-router` terminals do not get the `claude` default launch
-arguments (permission bypass).
+automations that belong to no bot.
 
 The router tells agents apart with no help from Orca: Claude Code sends its own
 `x-claude-code-session-id`, Codex its own `session-id`.

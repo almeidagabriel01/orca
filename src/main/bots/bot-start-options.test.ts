@@ -18,6 +18,11 @@ describe("a bot's account", () => {
     expect(botStartAccount({ agent: 'codex', agentAccount: 'system' })).toEqual({})
   })
 
+  it("starts a 9router bot's conversations and automation runs on the 9router", () => {
+    const routed = applyBotUpdates(bot, { agentAccount: '9router' })
+    expect(botStartAccount(routed)).toEqual({ [ACCOUNT]: '9router' })
+  })
+
   it('falls back to the host selection for an account this host no longer has', () => {
     expect(botStartAccount({ agent: 'claude', agentAccount: 'removed-account' })).toEqual({})
   })

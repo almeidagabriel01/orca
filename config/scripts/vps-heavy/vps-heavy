@@ -62,6 +62,8 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
                                        a espera for cancelada, o PID morrer ou passar VPS_HEAVY_WAIT.
                                        stop num hold com --cancel-run roda `gh run cancel` antes de soltar.
      vps-heavy release --key K         solta o hold da chave K (sem dono: sai 0)
+     vps-heavy pause <pid>             pausa um job rodando (fica pausado até resume; o freio não o retoma)
+     vps-heavy resume <pid>            retoma job pausado pelo freio, por você ou por fora (kill -STOP); vale com o freio ligado
      vps-heavy brake [resume [pid]]    estado do freio de sobrecarga; resume retoma jobs pausados já
      vps-heavy priority [ls|set <projeto> [--for 2h]|clear [<projeto>]]   projeto que passa à frente na espera
 """
@@ -171,9 +173,9 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if (more or {}).get("lane") == "fast": rm(f"{EXTRA}/{pid}"); rm(f"{MOVE}/{pid}"); return  # a faixa rápida não entra na ordem pesada
     o = [p for p in clean() if p != str(pid)]  # entrada antiga do mesmo pid vai pro fim
     i = len(o)
-    if (more or {}).get("priority"):  # atrás dos prioritários, à frente dos comuns, nunca à frente de um exclusivo no topo
+    if (more or {}).get("priority") or prio_for(cwd):  # atrás dos prioritários, à frente dos comuns, nunca à frente de um exclusivo no topo
         i = 1 if o and (load(o[0]) or {}).get("exclusive") else 0
-        while i < len(o) and (load(o[i]) or {}).get("priority"): i += 1
+        while i < len(o) and is_top(load(o[i]) or {}): i += 1
     else: i = cost_slot(o, d["est"]["durationS"])
     write_order(o[:i] + [str(pid)] + o[i:])
     rm(f"{EXTRA}/{pid}"); rm(f"{MOVE}/{pid}")
@@ -192,10 +194,13 @@ def start(pid, slot):  # False se outro do mesmo grupo roda
     write_order([p for p in read_order() if p != pid])
     return True
 
-def op_move(pid, where):
-    if where not in ("up", "down", "top", "bottom"): die("use up|down|top|bottom")
+def op_move(pid, where):  # where: up|down|top|bottom ou to:<N> (posição 1-based, atômica: não depende de quem chegou no meio)
+    n = int(where[3:]) if re.fullmatch(r"to:[1-9][0-9]*", where) else 0
+    if not n and where not in ("up", "down", "top", "bottom"): die("use up|down|top|bottom|to <N>")
     o = waiter_in_order(pid); i = o.index(pid); o.pop(i)
-    o.insert({"up": max(i - 1, 0), "down": i + 1, "top": 0, "bottom": len(o)}[where], pid); write_order(o)
+    o.insert(n - 1 if n else {"up": max(i - 1, 0), "down": i + 1, "top": 0, "bottom": len(o)}[where], pid); write_order(o)
+    d = load(pid)
+    if d: d["pinned"] = True; save_job(d)  # posição escolhida pelo dono: a reordenação automática não passa na frente
 
 def op_runnow(pid, flag):
     if flag not in ("", "--extra"): die("use run-now <pid> [--extra]")
@@ -269,8 +274,17 @@ def hold_cancel_run(pid):  # stop num hold: para o job do Actions antes de solta
         if r.returncode: print(f"vps-heavy: gh run cancel {run_id} saiu {r.returncode}", file=sys.stderr)
     except (OSError, subprocess.TimeoutExpired) as e: print(f"vps-heavy: gh run cancel {run_id}: {e}", file=sys.stderr)
 
+def hold_telemetry(run):  # hold do Actions não tem filho: mede a árvore vigiada (watch) para a fila ver o runner de verdade
+    snap, kids = snapshot(), {}
+    for p, i in snap.items(): kids.setdefault(i["ppid"], []).append(p)
+    for j in run:
+        w = str(j.get("watch") or "")
+        if not (j.get("hold") and w in snap): continue
+        todo, t = [w], []
+        while todo: x = todo.pop(); t.append(x); todo += kids.get(x, [])
+        j["rssMB"] = sum(mem_kb(x, snap[x]["rssKB"]) for x in t) // 1024; j["cpuNow"] = round(sum(snap[x].get("pcpu", 0) for x in t) / 100, 2)
 def op_ls(fmt):
-    n = max_jobs(); o = clean(); jobs = []
+    n = max_jobs(); o = clean(); jobs = []; stopped = stopped_jobs()
     for f in os.listdir(JOBS):
         if not f.endswith(".json"): continue
         p = f[:-5]
@@ -284,7 +298,10 @@ def op_ls(fmt):
         d.setdefault("extra", False); d["direct"] = False; d.setdefault("v", 1); d["group"] = group_of(d) or None
         pm = paused_marker(p) if d["status"] == "running" else None
         d.pop("pausedAt", None); d.pop("pauseWhy", None)
-        if pm: d["pausedAt"], d["pauseWhy"] = pm["at"], pm.get("why", "")
+        d.pop("pausedBy", None)
+        if pm: d["pausedAt"], d["pauseWhy"], d["pausedBy"] = pm["at"], pm.get("why", ""), pm.get("by", "freio")
+        if pm: d["frozen"] = frozen_usage(pm)
+        elif d["status"] == "running" and p in stopped: d["pausedAt"], d["pauseWhy"], d["pausedBy"] = ext_since(p), "kill -STOP", "externo"
         if d["status"] == "waiting": d["slot"] = None
         jobs.append(d)
     for f in os.listdir(EXTRA):
@@ -307,6 +324,7 @@ def op_ls(fmt):
         if j.get("dedupeOf") and j["status"] == "waiting": j["wait"] = {"code": "dedupe", "pid": j["dedupeOf"]}
     for j in jobs: j.pop("v", None)
     cap = annotate(run, wait)
+    hold_telemetry(run)
     pp = prio_projects()
     for j in jobs:  # motivo da posição: projeto com prioridade
         j["projectPriority"] = proj_of(j.get("cwd", "")) if proj_of(j.get("cwd", "")) in pp else None
@@ -314,8 +332,9 @@ def op_ls(fmt):
     out, stuck = outside_jobs(), stuck_locks()
     if fmt == "--json":
         print(json.dumps({"version": 2, "slots": n, "fastSlots": fast_slots(), "jobs": jobs, "hostname": socket.gethostname(),
-                          "features": ["move-host", "brake", "project-priority"], "peers": peers(), "capacity": cap, "outside": out[:50],
-                          "brake": brake_state() or None, "priorities": pp})); return
+                          "features": ["move-host", "brake", "project-priority", "move-to", "priority-pause"], "peers": peers(), "capacity": cap, "outside": out[:50],
+                          "brake": brake_state() or None, "priorities": pp,
+                          "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals()})); return
     now = int(time.time())
     print(f"vagas: {n} (rápidas: {fast_slots()})  rodando: {len(run)}  esperando: {len(wait)}")
     for j in jobs:
@@ -324,7 +343,7 @@ def op_ls(fmt):
         tag = (f" [{j['group']}]" if j["group"] else "") + (" [exclusivo]" if j["exclusive"] else "") + (" [rápida]" if j["lane"] else "") + (" [prioridade]" if j["priority"] else "") + (" (flock)" if j["direct"] else "") + \
             (f" [de {j['movedFrom']}]" if j.get("movedFrom") else "") + (f" [ocioso {(now - j['lastCpuAt']) // 60}min]" if j.get("idle") and j.get("lastCpuAt") else "") + \
             (f" [mesmo que #{j['dedupeOf']}]" if j.get("dedupeOf") else "") + \
-            (f" [PAUSADO há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}]" if j.get("pausedAt") else "") + \
+            (f" [PAUSADO ({j.get('pausedBy')}) há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}; ainda ocupa {(j.get('frozen') or {}).get('memMB', j.get('rssMB') or 0)} MB, swap {(j.get('frozen') or {}).get('swapMB', 0)} MB]" if j.get("pausedAt") else "") + \
             (f" [projeto prioritário: {j['projectPriority']}]" if j.get("projectPriority") else "") + \
             (f" [começa em ~{-(-j['etaS'] // 60)} min]" if j["status"] == "waiting" and (j.get("exclusive") or is_strict(j)) and j.get("etaS") is not None else "")
         # rodando: tempo desde que ganhou a vaga; esperando: desde que entrou na fila
@@ -335,6 +354,8 @@ def op_ls(fmt):
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}")
     print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f}/{cap['maxCpu']:.1f}, teto {cap['cap']}")
 
+    ot = outside_totals()
+    if ot: print("fora da fila (total): " + ", ".join(f"{k} {v['cpu']}% {v['rssMB']}MB" for k, v in sorted(ot.items(), key=lambda kv: -kv[1]["rssMB"])))
     if out:
         print("fora da fila: pid cmd rssMB cpu%")
         for r in out[:10]: print(f"  {r['pid']:>8} {r['command'][:60]}  {r['rssMB']}MB  {r['cpu']}%  há {r['etimeS'] // 3600}h{r['etimeS'] % 3600 // 60:02d}")
@@ -417,8 +438,8 @@ def running_jobs():
         if d and d.get("status") == "running" and alive(f[:-5]) and is_wrapper(f[:-5]): out.append(d)
     return out
 def free_slot(): return min(set(range(1, 100)) - {d.get("slot") for d in running_jobs() if not is_fast(d)})
-def is_idle(d):  # rodando sem gastar CPU há IDLE_S (sem amostra = não ocioso); hold e moved ficam isentos
-    return d.get("status") == "running" and not d.get("hold") and bool(d.get("lastCpuAt")) and time.time() - d["lastCpuAt"] >= IDLE_S
+def is_idle(d):  # rodando sem gastar CPU há IDLE_S (sem amostra = não ocioso); hold, moved e parado (por fora ou pelo freio) ficam isentos
+    return d.get("status") == "running" and not d.get("hold") and not d.get("extStopped") and not (d.get("pid") and os.path.exists(f"{PAUSED}/{d['pid']}.json")) and bool(d.get("lastCpuAt")) and time.time() - d["lastCpuAt"] >= IDLE_S
 
 def mac_in_use():  # macOS: teclado/mouse (também pelo acesso remoto) há menos de MAC_IDLE_S = o dono está usando
     fi = fake("fake-idle")
@@ -452,9 +473,10 @@ def capacity(run=None):
     def need(d):  # sem histórico: começa pequeno e sobe pelo RSS medido
         e, rss = est_of(d), tree_mb(d)
         return max(0, (e["memMB"] if e["samples"] else max(e["memMB"], int(rss * 1.5))) - rss)
-    reserved = sum(need(d) for d in (running_jobs() if run is None else run)
-                   if not is_idle(d) and not d.get("hold") and time.time() - (d.get("startedAt") or 0) < RAMP_S)
-    return {"memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "freeMB": int(avail - lim["marginMB"] - reserved),
+    needs = [need(d) for d in (running_jobs() if run is None else run)
+             if not is_idle(d) and not d.get("hold") and time.time() - (d.get("startedAt") or 0) < RAMP_S]
+    reserved = sum(needs)
+    return {"memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - lim["marginMB"] - reserved),
             "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
 def job_text(d):  # comando + conteúdo dos scripts citados nos primeiros argumentos
@@ -497,6 +519,10 @@ def estimate(d):
             if r.get("k") == k: h.append(r)
     except OSError: pass
     if any(r.get("pss") for r in h): h = [r for r in h if r.get("pss")]  # linhas antigas em RSS contam páginas compartilhadas 2x
+    mine = [r for r in h if r.get("proj") == proj_of(d.get("cwd", ""))]  # mesma chave em outro projeto (npm ci, bash {}) tem custo outro
+    if len(mine) >= 2: h = mine
+    if any(r.get("rc") in (0, None) or r.get("durationS", 0) >= 15 for r in h): h = [r for r in h if r.get("rc") in (0, None) or r.get("durationS", 0) >= 15]  # falha em segundos não ensina consumo
+    h = [dict(r, memMB=int(r["memMB"] * 1.5)) if r.get("resourceFail") else r for r in h]  # morreu por falta de recurso: o pico real foi maior
     if h:
         h = h[-10:]; med = lambda xs: sorted(xs)[len(xs) // 2]; p80 = lambda xs: sorted(xs)[min(len(xs) - 1, int(len(xs) * 0.8))]
         return {"memMB": int(p80([r["memMB"] for r in h]) * 1.1), "cpu": med([r["cpu"] for r in h]),
@@ -511,6 +537,8 @@ def est_of(d): return d.get("est") or estimate(d)
 def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (hold e moved não chegam aqui)
     r = {"t": int(time.time()), "k": job_key(d), "proj": proj_of(d.get("cwd", "")), "memMB": int(peak),
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {})}
+    ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
+    r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"])
     try:
         with open(HIST, "a") as f: f.write(json.dumps(r) + "\n")
         if os.path.getsize(HIST) > 2 << 20:
@@ -519,7 +547,8 @@ def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (h
 
 def cost_slot(o, dur):  # o curto entra antes do 1º comum bem mais longo que chegou há pouco; o topo nunca é passado
     now = time.time()
-    for i in range(1, len(o)):
+    pins = [i for i, p in enumerate(o) if (load(p) or {}).get("pinned") or is_top(load(p) or {})]
+    for i in range(max(1, pins[-1] + 1 if pins else 1), len(o)):
         j = load(o[i]) or {}
         if not j.get("priority") and not j.get("exclusive") and est_of(j)["durationS"] > 1.5 * dur and now - j.get("queuedAt", now) < AGE_S: return i
     return len(o)
@@ -533,7 +562,7 @@ def docker_owned(snap):  # {pid do job: [contêiner]}: contêineres docker (cgro
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
     for d in running_jobs():
         if not d.get("startedAt"): continue
-        todo, hit = [str(d["pid"])], bool(d.get("docker"))  # já viu docker: segue dono depois que o CLI sai (supabase start)
+        todo, hit = [str(d["pid"])], bool(d.get("docker")) or bool(DOCKER_PAT.search(job_text(d)))  # já viu docker: segue dono depois que o CLI sai (supabase start)
         while todo and not hit: x = todo.pop(); hit = bool(DOCKER_PAT.search(snap.get(x, {}).get("args", ""))); todo += kids.get(x, [])
         if hit: jobs.append(d)
     out, now = {}, time.time()
@@ -563,6 +592,9 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         owned = docker_owned(snap).get(str(me), [])
         for c in owned:  # contêineres do job: filhos do containerd-shim, fora da árvore
             rss += c["anonMB"]; spent += max(0.0, c["usec"] / 1e6 - st["per"].get(c["id"], 0.0)); st["per"][c["id"]] = c["usec"] / 1e6
+        try: stopped = open(f"/proc/{child}/stat").read().rsplit(")", 1)[1].split()[0] in ("T", "t") if LINUX else False
+        except (OSError, IndexError): stopped = False
+        ext = stopped and not os.path.exists(f"{PAUSED}/{me}.json")
         st["treeS"] = st.get("treeS", 0.0) + spent; st["cpuS"] = st["treeS"]
         if LINUX and not st.get("cg"): st["cg"] = cg_of(child)
         if st.get("cg") and (m := cg_read(st["cg"])): rss, st["cpuS"] = max(rss, m[0]), max(st["treeS"], m[1])  # escopo inteiro: pega o que escapou da árvore
@@ -572,7 +604,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         with Control():
             d = load(me)
             if d and d.get("status") == "running":
-                d.update(rssMB=rss, cpuNow=round(cpu_now, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "")
+                d.update(rssMB=rss, cpuNow=round(cpu_now, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
                 if owned: d["docker"] = True
                 if spent >= 1 or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
                 save_job(d)
@@ -581,7 +613,7 @@ def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e re
     m = paused_marker(me)
     if bool(m) != bool(st.get("said")):
         st["said"] = bool(m)
-        print(f"vps-heavy: job {'PAUSADO pela sobrecarga (' + m['why'] + '); retoma sozinho' if m else 'retomado'}", file=sys.stderr, flush=True)
+        print(f"vps-heavy: job {('PAUSADO pelo dono; retoma com vps-heavy resume' if m.get('by') == 'dono' else 'PAUSADO pela sobrecarga (' + m['why'] + '); retoma sozinho') if m else 'retomado'}", file=sys.stderr, flush=True)
 def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s); wait4 dá o rusage só da árvore do comando
     st, nxt = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}, time.time() + 2
     while True:
@@ -590,7 +622,7 @@ def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s
         if pid: break
         if time.time() >= nxt:
             sample(me, p.pid, st); idle_check(me, p); nxt = time.time() + 5
-            try: brake_pass(me); announce_pause(me, st)
+            try: prio_pass(); brake_pass(me); announce_pause(me, st)
             except Exception: pass
         time.sleep(0.2)
     p.returncode = os.waitstatus_to_exitcode(status)
@@ -615,21 +647,21 @@ def on_lock(d):  # rodando mas parado no lockf/flock (o filho ainda não lançou
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
     return any(os.path.basename(snap[c]["args"].split()[0]) in ("lockf", "flock") and not kids.get(c) for c in kids.get(str(d.get("pid")), []))
 
-def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
+def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
-    heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d)]
+    heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
     free, cpu, n, floor = c["freeMB"], c["cpuBusy"], sum(1 for d in heavy if not d.get("extra")), not heavy
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True)
-    if bc and bc["countOutside"]: n += len(outside_jobs())  # o que os agentes rodam direto também ocupa vaga
+    # o que os agentes rodam direto também ocupa vaga: só os pesados de verdade e no máximo metade do teto (memória e CPU já os contam)
+    if bc and bc["countOutside"]: n += min(c["cap"] // 2, sum(1 for o in outside_jobs() if o["cpu"] >= 50 or o["rssMB"] >= 1000))
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
     paused_n = len(os.listdir(PAUSED)) if bc else 0
-    if prio_projects():  # projeto com prioridade passa à frente dos demais na espera (nunca à frente de exclusivo/medição, que o laço já trata)
-        keep = sorted(keep, key=lambda q: 0 if prio_for((load(q) or {}).get("cwd", "")) else 1)
     # um job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
     fresh = any(not est_of(d)["samples"] and now - (d.get("startedAt") or 0) < UNKNOWN_GAP_S for d in heavy)
     excl = any(d.get("exclusive") for d in heavy)  # exclusivo rodando: só passam pequenos que cabem
     small = excl  # exclusivo esperando também reserva a memória dele e só deixa pequenos passarem
+    held = 0  # memória reservada para o 1º da fila nesta passada
     out, head, stop, taken = {}, True, None, set()  # taken: grupos de quem vai começar antes de mim
     if any(is_strict(d) for d in heavy): stop = {"code": "strict"}
     for p in keep:
@@ -638,7 +670,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
         e = est_of(d)
         lk = ext_lock(d)
         if lk and lock_busy(lk): out[p] = {"code": "lock", "path": os.path.basename(lk)}; continue  # trava externa ocupada: nem entra
-        if d.get("sched", 0) < SCHED and p != me_pid: out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
+        if d.get("sched", 0) < SCHED and p != me_pid and not (explain and d.get("nativeId")): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
         if blocked(p) or (group_of(d) or None) in taken:
             out[p] = {"code": "group"}
             if d.get("exclusive"): free, small = free - e["memMB"], True  # exclusivo preso por grupo também reserva
@@ -659,6 +691,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
             head = False; continue
         if bc and not floor:  # freio: sobrecarga sustentada não admite; combinação que já sobrecarregou espera (com limite)
             if over: out[p] = {"code": "brake", "why": brake_state().get("why", [])}; head = False; continue
+            if disk_low(bc) and not (e["samples"] and e["durationS"] <= bc["shortMaxS"]): out[p] = {"code": "disk"}; head = False; continue
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now)
             if bad: out[p] = {"code": "combo", "with": bad}; head = False; continue
@@ -666,6 +699,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
         sh = bool(sc and sc["shortBypass"] and e["samples"] >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"] and e["memMB"] <= sc["shortMaxMB"])
         fits = e["memMB"] <= (free + c["reservedMB"] if sh else free) and (cpu + e["cpu"] <= c["maxCpu"] or n < c["minRun"]) \
             and n < c["cap"] + (sc["shortExtra"] if sh else 0) and (not small or e["durationS"] <= SMALL_S)
+        # mínimo garantido: com poucos rodando, a maior reserva de rampa, a reserva do 1º e a CPU cheia não seguram quem cabe na memória real
+        fits = fits or bool(sc and n < min(sc["guaranteeJobs"], c["cap"]) and not small and e["memMB"] <= free + held + c["bigMB"])
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
         if floor or fits:  # piso: nada pesado roda
             floor, free, cpu, n, out[p] = False, free - e["memMB"], cpu + e["cpu"], n + 1, None
@@ -676,7 +711,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
             out[p] = {"code": "cap"} if n >= c["cap"] else {"code": "memory", "needMB": e["memMB"], "freeMB": int(free)} \
                 if e["memMB"] > free else {"code": "cpu", "load": round(cpu, 1), "maxLoad": c["maxCpu"]} \
                 if cpu + e["cpu"] > c["maxCpu"] else {"code": "exclusive"}
-            if head and out[p]["code"] == "memory" and now - d.get("queuedAt", now) >= HEAD_S: free -= e["memMB"]  # reserva de cabeça
+            if head and out[p]["code"] == "memory" and now - d.get("queuedAt", now) >= HEAD_S: free -= e["memMB"]; held = e["memMB"]  # reserva de cabeça
         head = False
     return out, c
 
@@ -689,9 +724,11 @@ def reason(w, cap):
             "exclusive": lambda: f"atrás do exclusivo {w['pid']}" if "pid" in w else f"exclusivo esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB" if "needMB" in w else "atrás de um exclusivo",
             "strict": lambda: f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
+            "disk": lambda: "disco quase cheio: espera liberar espaço",
             "brake": lambda: "freio: máquina sobrecarregada (" + ", ".join(w.get("why") or ["sustentada"]) + "); não admite até aliviar",
             "combo": lambda: "combinação que já sobrecarregou a máquina: espera " + ", ".join(x.replace("out:", "fora da fila: ") for x in w["with"])[:80],
             "order": lambda: "espera a vez na ordem",
+            "orca": lambda: (f"limite automático {n}" if (n := jload(f"{CONF}/orca-queue.json", {}).get("autoMax")) else "a fila do Orca ainda não deu a vaga") + f"; cabe na máquina, {w['running']} rodando (fila do Orca)",
             "ramp": lambda: "outro job novo ainda subindo; espera medir a memória dele",
             "dedupe": lambda: f"mesmo comando que {w['pid']}; reaproveita o resultado",
             }.get(w["code"], lambda: w["code"])()
@@ -709,7 +746,10 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
     for j in rd: j["etaS"] = max(0, int(j["estimate"]["durationS"] - (now - (j.get("startedAt") or now))))
     heavy = [str(j["pid"]) for j in wait if not j["direct"] and not j["lane"] and not j.get("dedupeOf")]
     heavy += [str(j["pid"]) for j in wait if not j["direct"] and j["lane"] and not j.get("dedupeOf")]  # rápidas transbordam no fim
-    w, cap = admit_walk(heavy, lambda p: (group_of(load(p) or {}) or "") in busy, rd)
+    w, cap = admit_walk(heavy, lambda p: (group_of(load(p) or {}) or "") in busy, rd, explain=True)
+    for q, x in list(w.items()):  # o script deixaria entrar, mas quem não deu a vaga é a fila do Orca: diga isso
+        d = load(q) or {}
+        if x is None and d.get("nativeId") and d.get("sched", 0) < SCHED: w[q] = {"code": "orca", "running": len(rd)}
     rem = sorted(j["etaS"] for j in rd if not j.get("idle") and not j.get("lane"))
     ahead, fast_ahead = 0, False
     for j in wait:
@@ -735,14 +775,19 @@ def idle_check(me, p):  # chamada pelo laço do wrapper: mata a árvore se ocios
         print(f"vps-heavy: job ocioso há mais de {IDLE_KILL_S}s; parando", file=sys.stderr, flush=True); kill_tree(me)
 
 OUT_PAT = re.compile(r"qemu-system|CoreSimulator|launchd_sim|Simulator\.app|simctl|xcodebuild|gradle|maestro|lighthouse|remotion"
-                     r"|(?:^|/)emulator(?:64-\S+)? |\b(?:node|bun)\b.*\b(?:tsc|vitest|jest|eslint|playwright)\b|chrom\S*.*--headless", re.I)
+                     r"|(?:^|/)emulator(?:64-\S+)? |\b(?:node|bun|c8|npx|pnpm)\b.*(?:\b(?:tsc|vitest|jest|mocha|eslint|oxlint|playwright|tsx|esbuild|next|vite)\b|--test\b|\.test\.[cm]?[jt]sx?|cobertura)"
+                     r"|chrom\S*.*--headless|headless_shell|cloud-firestore-emulator|cloud-storage-rules-runtime|firebase.*emulators|\bpytest\b", re.I)
 SIM_PAT = re.compile(r"launchd_sim|Simulator\.app|qemu-system|(?:^|/)emulator(?:64-\S+)? ")
+AGENT_RX = re.compile(r"claude|orca-provider|orca-ide|codex|\bagy\b|actions-runner/(?:bin/)?Runner|Runner\.(?:Listener|Worker)")
+LAUNCHERS = {"bash", "sh", "zsh", "fish", "dash", "claude", "sshd", "systemd", "tmux", "screen", "orca-ide", "orca", "login", "su", "sudo", "script", "python3", "setsid", "cron", "agy"}
 OUT_SKIP = re.compile(r"(?i)^(orca|claude|code|cursor|sshd|windowserver|vps-heavy|heavy|electron)")
 
 def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
     wr = {p for p, i in snap.items() if any(os.path.basename(x) in NAMES for x in i["args"].split()[:3]) or
           (i["args"].split()[0].endswith("flock") and "vps-heavy.lock" in i["args"])}
     try: wr |= {p for cs in docker_owned(snap).values() for c in cs for p in c["procs"]}  # processos de contêiner de um job
+    except Exception: pass
+    try: wr |= {str(d["watch"]) for d in running_jobs() if d.get("hold") and d.get("watch")}  # runner do Actions: a árvore vigiada é do hold, não "fora"
     except Exception: pass
     def inside(p):
         for _ in range(64):
@@ -752,24 +797,79 @@ def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
         return False
     return inside
 
-def outside_jobs():  # pesados fora da fila (sem wrapper vivo como ancestral), agrupados pela raiz; só avisa
+OUT_CACHE = []  # (instante, resultado): um `ls` varre o fora da fila várias vezes
+def outside_jobs():
+    if OUT_CACHE and time.time() - OUT_CACHE[0][0] < 3: return OUT_CACHE[0][1]
+    OUT_CACHE[:] = [(time.time(), scan_outside())]
+    return OUT_CACHE[0][1]
+def scan_outside():  # pesados fora da fila (sem wrapper vivo como ancestral), agrupados pela raiz; só avisa
     snap, m = snapshot(), {}
     inside = queue_ctx(snap)
     for p, i in snap.items():
         if OUT_PAT.search(i["args"]) and not OUT_SKIP.match(os.path.basename(i["args"].split()[0])) and not inside(p): m[p] = i
-    groups = {}
+    groups, kids = {}, {}
+    for p, i in snap.items(): kids.setdefault(i["ppid"], []).append(p)
+    def launcher(p): return p in ("0", "1") or p not in snap or os.path.basename(snap[p]["args"].split()[0]).lstrip("-") in LAUNCHERS or bool(AGENT_RX.search(snap[p]["args"]))
+    def sub(r):  # a árvore inteira da raiz, não só o que casa o padrão
+        out, todo = [], [r]
+        while todo: x = todo.pop(); out.append(x); todo += kids.get(x, [])
+        return out
     for p in m:
         r = p
-        while m.get(r, {}).get("ppid") in m: r = m[r]["ppid"]
-        groups.setdefault(r, []).append(p)
+        while not launcher(snap[r]["ppid"]) and snap[r]["ppid"] not in ("", None): r = snap[r]["ppid"]
+        groups.setdefault(r, set()).add(p)
+    def nested(r):
+        p = snap[r]["ppid"]
+        for _ in range(64):
+            if p in groups: return True
+            p = snap.get(p, {}).get("ppid")
+            if not p: return False
+        return False
+    groups = {r: ps for r, ps in groups.items() if not nested(r)}  # raiz dentro de outra raiz: conta uma vez só
+    for r in groups: groups[r] = set(sub(r)) - {x for x in sub(r) if inside(x)}
     out = []
     for r, ps in groups.items():
-        rss, cpu = sum(m[p]["rssKB"] for p in ps) // 1024, round(sum(m[p].get("pcpu", 0) for p in ps))
+        m = snap
+        rss, cpu = sum(m[p]["rssKB"] for p in ps if p in m) // 1024, round(sum(m[p].get("pcpu", 0) for p in ps if p in m))
         sim = bool(SIM_PAT.search(m[r]["args"]))  # simulador/emulador ligado sem job da fila: sempre aparece, com o tempo ligado
         if sim or cpu >= 30 or rss >= 500:
             out.append({"pid": int(r), "command": ("simulador ligado sem job: " if sim else "") + m[r]["args"][:200], "rssMB": rss, "cpu": cpu, "etimeS": m[r].get("etimeS", 0)})
     return sorted(out, key=lambda x: -x["rssMB"])
 
+def outside_boxes():  # contêineres que nenhum job da fila criou, com o que gastam (só os que pesam); nunca são pausados
+    try:
+        owned = {c["id"] for cs in docker_owned(snapshot()).values() for c in cs}
+        scopes = [x for x in glob.glob(f"{CG_ROOT}/docker-*.scope") if x not in owned]
+    except Exception: return []
+    prev, now, cur, out = jload(f"{Q}/boxcpu.json", {}), time.time(), {}, []
+    names = jload(f"{Q}/boxnames.json", {})
+    if now - names.get("t", 0) > 60:
+        try:
+            ps = subprocess.run(["docker", "ps", "--format", "{{.ID}} {{.Names}}"], capture_output=True, text=True, timeout=4).stdout.split("\n")
+            names = {"t": now, **{l.split()[0]: l.split()[1] for l in ps if l.strip()}}
+            save(f"{Q}/boxnames.json", json.dumps(names))
+        except (OSError, subprocess.TimeoutExpired): pass
+    for x in scopes:
+        try:
+            anon = sum(int(l.split()[1]) for l in open(f"{x}/memory.stat") if l.startswith(("anon ", "shmem "))) >> 20
+            usec = next(int(l.split()[1]) for l in open(f"{x}/cpu.stat") if l.startswith("usage_usec "))
+        except (OSError, StopIteration, ValueError): continue
+        cur[x] = {"t": now, "u": usec}; p = prev.get(x)
+        cpu = round(100 * (usec - p["u"]) / 1e6 / max(now - p["t"], 1)) if p and now > p["t"] else 0
+        cid = os.path.basename(x)[7:19]
+        if cpu >= 30 or anon >= 400: out.append({"id": cid, "name": names.get(cid, cid), "rssMB": anon, "cpu": cpu})
+    save(f"{Q}/boxcpu.json", json.dumps(cur))
+    return sorted(out, key=lambda b: -b["rssMB"])
+def outside_totals():  # CPU% e MB de tudo o que roda fora da fila, por classe (o que o freio e a aprendizagem enxergam)
+    snap, tot = snapshot(), {}
+    inside = queue_ctx(snap)
+    for p, i in snap.items():
+        if inside(p): continue
+        a = i["args"]
+        c = "agente/orca" if re.search(r"claude|orca-ide|codex|\bagy\b", a) else "navegador" if re.search(r"chrom|firefox|headless_shell|webkit", a) else "runner" if "actions-runner" in a else \
+            "docker" if re.search(r"dockerd|containerd", a) else "java/gradle" if re.search(r"java|gradle", a) else "teste/build" if OUT_PAT.search(a) else "outros"
+        t = tot.setdefault(c, {"cpu": 0, "rssMB": 0}); t["cpu"] += round(i.get("pcpu", 0)); t["rssMB"] += i["rssKB"] // 1024
+    return tot
 def op_kill_outside(pid):
     if not any(str(o["pid"]) == pid for o in outside_jobs()): die(f"{pid} não está em 'fora da fila'")
     kill_tree(pid, True); print(f"parado: {pid}")
@@ -783,6 +883,10 @@ def sweep_stale():  # busy/ com pid morto e extra/ sem dono vivo esperando
         if not alive(f) or (load(f) or {}).get("status") != "waiting": rm(f"{EXTRA}/{f}")
 
 def stuck_locks():  # trava legada segurada por quem não é wrapper nem flock direto (neto de wrapper antigo): [(n, pid, cmd)]
+    cached = jload(f"{Q}/stuck.json", {})  # o lsof custa segundos sob carga e o `ls` o chamava sob o control.lock
+    if time.time() - cached.get("t", 0) < 15: return [tuple(x) for x in cached.get("v", [])]
+    r = stuck_locks_now(); save(f"{Q}/stuck.json", json.dumps({"t": time.time(), "v": r})); return r
+def stuck_locks_now():
     held = {}
     try:  # lsof lista quem tem o fd aberto (o pid do lslocks é o de quem travou, não o do neto que herdou)
         for s in range(1, slots() + 1):
@@ -1368,7 +1472,7 @@ BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh"
              "ioPsiHigh": 40, "ioPsiLow": 15, "freeMemMB": 1200, "freeMemOkMB": 2000, "loadPerCore": 3.0, "loadPerCoreOk": 2.0,
              "sustainS": 20, "relieveS": 40, "pauseGapS": 15, "resumeGapS": 10, "maxPauseS": 300, "immuneS": 600, "maxPausesPerJob": 3,
              "minRunning": 1, "pauseTests": False, "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
-             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
+             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "swapIoHigh": 300, "swapPctMin": 25, "ioSomeHigh": 90, "diskMinGB": 5, "guaranteeJobs": 4, "reclaim": True, "reclaimMB": 128, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
 TEST_RX = re.compile(r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b")
 CLASS_RX = re.compile(r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java", re.I)
 def brake_conf(force=False):  # None: freio desligado ou sem Linux/PSI (force: devolve a config mesmo desligado)
@@ -1391,21 +1495,40 @@ def psi(kind):  # {"some": avg10, "full": avg10}
             if m: out[m[1]] = float(m[2])
     except OSError: pass
     return out
+def swap_signals():  # swap usado (%) e páginas trocadas por segundo desde a leitura anterior (thrashing)
+    out = {"swapPct": 0.0, "swapIO": 0.0}
+    try:
+        mi = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo") if l.startswith(("SwapTotal", "SwapFree"))}
+        if mi.get("SwapTotal"): out["swapPct"] = round(100 * (1 - mi["SwapFree"] / mi["SwapTotal"]), 1)
+        vm = {l.split()[0]: int(l.split()[1]) for l in open("/proc/vmstat") if l.startswith(("pswpin", "pswpout"))}
+        n, prev = vm["pswpin"] + vm["pswpout"], jload(f"{Q}/vmstat.json", {})
+        if prev and time.time() > prev["t"]: out["swapIO"] = round(max(0, n - prev["n"]) / (time.time() - prev["t"]), 1)
+        if not prev or time.time() - prev["t"] >= 4: save(f"{Q}/vmstat.json", json.dumps({"t": time.time(), "n": n}))
+        elif out["swapIO"] == 0: out["swapIO"] = prev.get("rate", 0)
+    except (OSError, ValueError, KeyError): pass
+    return out
 def brake_signals():
     s = {"cpu": psi("cpu")["some"], "mem": psi("memory")["some"], "memFull": psi("memory")["full"], "io": psi("io")["full"],
-         "availMB": mem_avail_mb(), "load": round(os.getloadavg()[0] / (os.cpu_count() or 1), 2)}
+         "availMB": mem_avail_mb(), "load": round(os.getloadavg()[0] / (os.cpu_count() or 1), 2), "ioSome": psi("io")["some"]}
+    s.update(swap_signals())
+    try: du = os.statvfs(HOME); s["diskFreeGB"] = round(du.f_bavail * du.f_frsize / 1e9, 1)
+    except OSError: pass
     if SD:  # testes: HEAVY_STATE_DIR/fake-brake.json sobrescreve qualquer sinal
         s.update(jload(f"{SD}/fake-brake.json", {}))
     return s
 def brake_verdict(s, c):  # (quente, calmo, motivos)
     hot = [n for n, v in (("CPU", s["cpu"] >= c["cpuPsiHigh"]), ("memória (PSI)", s["mem"] >= c["memPsiHigh"] or s["memFull"] >= c["memPsiHigh"] / 2),
                            ("disco (PSI)", s["io"] >= c["ioPsiHigh"]), ("memória livre", s["availMB"] < c["freeMemMB"]),
-                           ("carga", s["load"] >= c["loadPerCore"])) if v]
+                           ("carga", s["load"] >= c["loadPerCore"]),
+                           ("swap", s.get("swapIO", 0) >= c["swapIoHigh"] and s.get("swapPct", 0) >= c["swapPctMin"]), ("disco (espera)", s.get("ioSome", 0) >= c["ioSomeHigh"])) if v]
     calm = s["cpu"] < c["cpuPsiLow"] and s["mem"] < c["memPsiLow"] and s["memFull"] < c["memPsiLow"] / 2 and s["io"] < c["ioPsiLow"] \
-        and s["availMB"] >= c["freeMemOkMB"] and s["load"] < c["loadPerCoreOk"]
+        and s["availMB"] >= c["freeMemOkMB"] and s["load"] < c["loadPerCoreOk"] and s.get("swapIO", 0) < c["swapIoHigh"] / 4 and s.get("ioSome", 0) < c["ioSomeHigh"] / 2
     return bool(hot), calm, hot
 
 def brake_state(): return jload(BRAKE_STATE, {})
+def disk_low(c):  # pouco espaço no disco: build/instalação/docker só piora; curtos passam
+    try: du = os.statvfs(HOME); return du.f_bavail * du.f_frsize / 1e9 < c["diskMinGB"]
+    except OSError: return False
 def brake_over():  # o freio está barrando admissões (estado fresco, escrito por quem avalia)
     st = brake_state()
     return bool(st.get("over")) and time.time() - st.get("ts", 0) < 60
@@ -1442,7 +1565,7 @@ def cg_of(pid):  # /sys/fs/cgroup/... do escopo do job (só o do nosso slice), o
     return ""
 def cg_read(cg):  # (MB anônimos, segundos de CPU) do escopo inteiro: pega filhos que escapam da árvore (daemon do gradle)
     try:
-        anon = next(int(l.split()[1]) for l in open(f"{cg}/memory.stat") if l.startswith(("anon ", "shmem "))) >> 20
+        anon = sum(int(l.split()[1]) for l in open(f"{cg}/memory.stat") if l.startswith(("anon ", "shmem "))) >> 20
         usec = next(int(l.split()[1]) for l in open(f"{cg}/cpu.stat") if l.startswith("usage_usec "))
         return anon, usec / 1e6
     except (OSError, StopIteration, ValueError): return None
@@ -1451,17 +1574,33 @@ def cg_read(cg):  # (MB anônimos, segundos de CPU) do escopo inteiro: pega filh
 def freeze_cg(cg, on):
     try: open(f"{cg}/cgroup.freeze", "w").write("1" if on else "0"); return True
     except OSError: return False
-def thaw_marker(m):
-    if m.get("how") == "cgroup" and m.get("cg") and freeze_cg(m["cg"], False): return
+def docker_run(*a):
+    try: return subprocess.run(["docker", *a], stdin=subprocess.DEVNULL, capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.TimeoutExpired): return False
+def thaw_marker(m):  # descongela tudo o que a pausa tocou: escopo, árvore, contêineres e o limite de memória
+    for c in m.get("containers", []): docker_run("unpause", c)
+    if m.get("cg"):
+        try: open(f"{m['cg']}/memory.high", "w").write("max")
+        except OSError: pass
+        freeze_cg(m["cg"], False)
     for k in m.get("pids", []):
         try: os.kill(int(k), signal.SIGCONT)
         except OSError: pass
+def frozen_usage(m):  # o que o congelado ainda ocupa: {"memMB", "swapMB", "containers"}
+    out = {"memMB": 0, "swapMB": 0, "containers": len(m.get("containers", []))}
+    cg = m.get("cg")
+    try:
+        if cg: out["memMB"] = int(open(f"{cg}/memory.current").read()) >> 20; out["swapMB"] = int(open(f"{cg}/memory.swap.current").read()) >> 20
+        for c in m.get("containers", []):
+            for x in glob.glob(f"{CG_ROOT}/docker-{c}*.scope"): out["memMB"] += int(open(f"{x}/memory.current").read()) >> 20
+    except (OSError, ValueError): pass
+    return out
 def paused_marker(pid): return jload(f"{PAUSED}/{pid}.json", None)
 def resume_job(pid, why=""):  # idempotente; chamada também por kill_tree e pela saída do wrapper
     m = paused_marker(pid)
     if not m: return False
     thaw_marker(m); rm(f"{PAUSED}/{pid}.json")  # sem Control: roda em handler de sinal e dentro de `stop`, que já o seguram
-    meta = jload(f"{META}/{pid}.json", {}); meta["until"] = int(time.time() + brake_conf(True)["immuneS"]); save(f"{META}/{pid}.json", json.dumps(meta))
+    meta = jload(f"{META}/{pid}.json", {}); meta["pausedS"] = meta.get("pausedS", 0) + int(time.time() - m["at"]); meta["until"] = int(time.time() + brake_conf(True)["immuneS"]); save(f"{META}/{pid}.json", json.dumps(meta))
     brake_log("resume", pid, why)
     return True
 def brake_log(kind, pid, why):
@@ -1469,15 +1608,21 @@ def brake_log(kind, pid, why):
         with open(f"{Q}/brake.log", "a") as f: f.write(json.dumps({"t": int(time.time()), "ev": kind, "pid": int(pid), "why": why}) + "\n")
         if os.path.getsize(f"{Q}/brake.log") > 1 << 20: save(f"{Q}/brake.log", "".join(open(f"{Q}/brake.log").readlines()[-2000:]))
     except OSError: pass
-def pause_job(d, c, why):
+def pause_job(d, c, why, by="freio"):
     pid = str(d["pid"]); cg = d.get("cg") or ""
     how = "cgroup" if cg and os.path.exists(f"{cg}/cgroup.freeze") and freeze_cg(cg, True) else "stop"
-    pids = tree(pid) if how == "stop" else []
+    pids = tree(pid)  # também no modo cgroup: filho que saiu do escopo (systemd-run, ssh) para igual
     for k in pids:
         try: os.kill(int(k), signal.SIGSTOP)
         except OSError: pass
+    boxes = []  # contêineres do job (Supabase, Docker): fora do escopo, `docker pause` zera a CPU deles
+    try: boxes = [os.path.basename(x["id"])[7:19] for x in docker_owned(snapshot()).get(pid, [])]
+    except Exception: pass
+    boxes = [b for b in boxes if docker_run("pause", b)]
+    if how == "cgroup" and c["reclaim"]:  # a memória não sai ao congelar: empurra o escopo para o swap (o `memory.high` baixo reclama na hora)
+        subprocess.Popen(["sh", "-c", f"echo {int(c['reclaimMB'])}M > {cg}/memory.high"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     tok = f"{time.time():.3f}"
-    save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": int(time.time()), "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "maxS": c["maxPauseS"], "why": why}))
+    save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": int(time.time()), "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "maxS": c["maxPauseS"] if by == "freio" else PRIO_PAUSE_S if by == "prioridade" else 10 ** 9, "why": why, "by": by}))
     meta = jload(f"{META}/{pid}.json", {}); meta["pauses"] = meta.get("pauses", 0) + 1; save(f"{META}/{pid}.json", json.dumps(meta))
     subprocess.Popen([os.path.realpath(__file__), "_guard", pid, tok], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     brake_log("pause", pid, why)
@@ -1500,6 +1645,7 @@ def pausable(d, c, now):
         o = load(f[:-5]) if f.endswith(".json") else None
         if o and str(o.get("dedupeOf")) == pid: return False
     return True
+def is_top(d): return bool(d.get("priority") or prio_for(d.get("cwd", "")))  # --priority ou projeto com prioridade
 def project_rank(d):  # menor = mais importante: projeto com prioridade vem antes
     return 0 if prio_for(d.get("cwd", "")) else 1
 def pick_victim(run, c, now):
@@ -1535,6 +1681,7 @@ def combo_block(key, running, waited, c, now):  # combinação já vista em sobr
             if others and (qm <= running if qm else others <= running) and others & running: return sorted(others & running)
     return None
 
+def auto_paused(): return [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json") and (paused_marker(f[:-5]) or {}).get("by", "freio") == "freio"]  # pausa do dono só sai com resume
 def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia por vez (flock sem esperar)
     c = brake_conf(); now = time.time()
     fd = try_lock(BRAKE_LOCK)
@@ -1546,7 +1693,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
             if not alive(p) or not is_wrapper(p): thaw_marker(m); rm(f"{PAUSED}/{p}.json"); brake_log("resume", p, "wrapper morto")
             elif now - m.get("at", now) >= m.get("maxS", 300): resume_job(p, "tempo máximo pausado")
         if not c:
-            for p in [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]: resume_job(p, "freio desligado")
+            for p in auto_paused(): resume_job(p, "freio desligado")
             save(BRAKE_STATE, json.dumps({"ts": now, "enabled": False, "over": False, "paused": []})); return
         if now - st.get("ts", 0) < 4: return
         sig = brake_signals(); hot, calm, why = brake_verdict(sig, c)
@@ -1564,7 +1711,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
                 v = pick_victim(run, c, now)
                 if v: pause_job(v, c, ",".join(why)); st["lastPause"] = now
         elif now - st.get("lastResume", 0) >= c["resumeGapS"]:
-            old = sorted((p for p in [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]), key=lambda p: (paused_marker(p) or {}).get("at", 0))
+            old = sorted(auto_paused(), key=lambda p: (paused_marker(p) or {}).get("at", 0))
             if old: resume_job(old[0], "sobrecarga passou"); st["lastResume"] = now
         st["ts"] = now
         save(BRAKE_MEM, json.dumps(st))
@@ -1578,20 +1725,93 @@ def prio_projects():
     now = time.time()
     return {k: v for k, v in jload(PRIO_FILE, {}).get("projects", {}).items() if not (v or {}).get("until") or v["until"] > now}
 def prio_for(cwd): return proj_of(cwd) if proj_of(cwd) in prio_projects() else None
+def prio_top_first():  # projeto prioritário vai ao topo da ordem já (ordem relativa de cada grupo fica); exclusivo no topo continua
+    o = clean()
+    if not o: return
+    lead = 1 if (load(o[0]) or {}).get("exclusive") else 0
+    top = [p for p in o[lead:] if is_top(load(p) or {})]
+    write_order(o[:lead] + top + [p for p in o[lead:] if p not in top])
 def op_prio(a):
-    data = jload(PRIO_FILE, {"projects": {}}); pr = data.setdefault("projects", {})
-    if not a or a[0] == "ls":
-        for k, v in prio_projects().items(): print(f"{k}" + (f"  até {time.strftime('%d/%m %H:%M', time.localtime(v['until']))}" if (v or {}).get("until") else ""))
-        return 0
-    if a[0] == "set" and len(a) >= 2:
-        until = None
-        if len(a) == 4 and a[2] == "--for" and re.fullmatch(r"\d+[mhd]", a[3]): until = int(time.time()) + int(a[3][:-1]) * {"m": 60, "h": 3600, "d": 86400}[a[3][-1]]
-        elif len(a) != 2: die("uso: vps-heavy priority set <projeto> [--for 2h]")
-        pr[a[1]] = {"until": until}
-    elif a[0] == "clear" and len(a) == 2: pr.pop(a[1], None)
-    elif a[0] == "clear" and len(a) == 1: pr.clear()
-    else: die("uso: vps-heavy priority [ls] | set <projeto> [--for 30m|2h|1d] | clear [<projeto>]")
-    os.makedirs(CONF, exist_ok=True); save(PRIO_FILE, json.dumps(data)); return 0
+    with Control():
+        data = jload(PRIO_FILE, {"projects": {}}); pr = data.setdefault("projects", {})
+        if not a or a[0] == "ls":
+            for k, v in prio_projects().items():
+                print(f"{k}" + (f"  até {time.strftime('%d/%m %H:%M', time.localtime(v['until']))}" if (v or {}).get("until") else "") + ("  [pausa os outros]" if (v or {}).get("pauseOthers") else ""))
+            return 0
+        if a[0] == "set" and len(a) >= 2:
+            until, rest, pause = None, a[2:], False
+            if "--pause-others" in rest: rest.remove("--pause-others"); pause = True
+            if len(rest) == 2 and rest[0] == "--for" and re.fullmatch(r"\d+[mhd]", rest[1]): until = int(time.time()) + int(rest[1][:-1]) * {"m": 60, "h": 3600, "d": 86400}[rest[1][-1]]
+            elif rest: die("uso: vps-heavy priority set <projeto> [--for 2h] [--pause-others]")
+            pr[a[1]] = {"until": until, "pauseOthers": pause}
+            for f in glob.glob(f"{META}/*.json") if pause else ():  # ordem nova do dono: vale também para quem ele retomou à mão antes
+                m = jload(f, {}); m.pop("until", None); save(f, json.dumps(m))
+        elif a[0] == "clear" and len(a) == 2: pr.pop(a[1], None)
+        elif a[0] == "clear" and len(a) == 1: pr.clear()
+        else: die("uso: vps-heavy priority [ls] | set <projeto> [--for 30m|2h|1d] [--pause-others] | clear [<projeto>]")
+        os.makedirs(CONF, exist_ok=True); save(PRIO_FILE, json.dumps(data)); prio_top_first()
+    prio_pass(); return 0
+
+# -- pausa dos outros: só jobs de fora do projeto com prioridade (pauseOthers); nunca deploy/release, hold, exclusivo, medição, faixa rápida, grupo, docker
+PRIO_LOCK, PRIO_PAUSE_S = f"{Q}/prio.lock", 6 * 3600
+def prio_pause_projects(): return {k for k, v in prio_projects().items() if (v or {}).get("pauseOthers")}
+def prio_paused(d): return (paused_marker(d["pid"]) or {}).get("by") == "prioridade"
+def prio_safe(d):
+    if d.get("hold") or d.get("exclusive") or is_fast(d) or is_strict(d) or group_of(d) or ext_lock(d) or d.get("docker") or d.get("dedupeOf"): return False
+    return not re.search((brake_conf(True) or BRAKE_DEF)["neverPause"], job_text(d), re.I)
+def prio_pass():  # chamada pelo laço dos wrappers e pelo priority set/clear; um só avalia por vez
+    fd = try_lock(PRIO_LOCK)
+    if fd is None: return
+    try:
+        pp = prio_pause_projects(); run = running_jobs()
+        mine = lambda d: proj_of(d.get("cwd", "")) in pp
+        waiting = [d for d in (load(p) for p in read_order()) if d and d.get("status") == "waiting" and mine(d)]
+        busy = waiting or any(mine(d) for d in run)
+        for d in run:
+            if prio_paused(d) and (not busy or mine(d)):  # projeto sem job (ou desligado): todos voltam
+                resume_job(d["pid"], "prioridade do projeto acabou")
+        if not busy: return
+        for d in run:
+            held = jload(f"{META}/{d['pid']}.json", {}).get("until", 0) > time.time()  # retomado à mão: não repausa
+            if not mine(d) and not paused_marker(d["pid"]) and not held and prio_safe(d):
+                pause_job(d, brake_conf(True), "prioridade do projeto " + ",".join(sorted(pp)), "prioridade")
+    finally: os.close(fd)
+def stopped_jobs():  # wrappers sem marcador cuja árvore tem processo em estado T (kill -STOP de fora)
+    try: rows = subprocess.run(["ps", "-Ao", "pid=,ppid=,stat="], capture_output=True, text=True).stdout.splitlines()
+    except OSError: return set()
+    kids, stat = {}, {}
+    for l in rows:
+        x = l.split()
+        if len(x) >= 3: kids.setdefault(x[1], []).append(x[0]); stat[x[0]] = x[2]
+    out = set()
+    for f in os.listdir(JOBS):
+        p = f[:-5]
+        if not f.endswith(".json") or paused_marker(p): continue
+        todo, seen = [p], [p]
+        while todo:
+            for k in kids.get(todo.pop(), []): seen.append(k); todo.append(k)
+        if any(stat.get(k, "").startswith("T") for k in seen): out.add(p)
+    for f in os.listdir(META):  # quem voltou a rodar esquece o instante
+        if f.endswith(".ext") and f[:-4] not in out: rm(f"{META}/{f}")
+    return out
+def ext_since(pid):
+    f = f"{META}/{pid}.ext"
+    if not os.path.exists(f): save(f, str(int(time.time())))
+    try: return int(open(f).read())
+    except (OSError, ValueError): return int(time.time())
+def op_pause(pid):
+    d = load(pid) if pid.isdigit() else None
+    if not d or d.get("status") != "running" or not alive(pid) or not is_wrapper(pid): die(f"{pid} não é um job rodando da fila")
+    if paused_marker(pid) or pid in stopped_jobs(): die(f"{pid} já está pausado")
+    pause_job(d, brake_conf(True), "pedido do dono", "dono"); print(f"pausado: {pid}"); return 0
+def op_resume(pid):  # vale com o freio ligado: a imunidade de resume_job evita nova pausa logo em seguida
+    d = load(pid) if pid.isdigit() else None
+    if not d or not alive(pid) or not is_wrapper(pid): die(f"{pid} não é um job da fila")
+    if resume_job(pid, "pedido manual"): print(f"retomado: {pid}"); return 0
+    if pid not in stopped_jobs(): die(f"{pid} não está pausado")
+    thaw_marker({"pids": [pid] + tree(pid)}); rm(f"{META}/{pid}.ext")
+    meta = jload(f"{META}/{pid}.json", {}); meta["until"] = int(time.time() + brake_conf(True)["immuneS"]); save(f"{META}/{pid}.json", json.dumps(meta))
+    brake_log("resume", pid, "pedido manual (parado por fora)"); print(f"retomado: {pid}"); return 0
 def op_brake(a):
     st = brake_state()
     if a[:1] == ["resume"]:
@@ -1932,12 +2152,16 @@ def main(a):
             return 0
         elif c in ("move", "run-now", "cancel", "stop", "move-host"):
             # exatamente UM pid numérico: nada de lista, all, * ou curinga
-            n = {"move": 3, "run-now": 3 if a[2:] == ["--extra"] else 2, "cancel": 2, "stop": 2, "move-host": 4}[c]
+            n = {"move": 4 if a[2:3] == ["to"] else 3, "run-now": 3 if a[2:] == ["--extra"] else 2, "cancel": 2, "stop": 2, "move-host": 4}[c]
             if len(a) != n or not re.fullmatch(r"[1-9][0-9]*", a[1]):
                 print(f"vps-heavy: {c} aceita exatamente um pid numérico (sem lista, all, * ou curinga)", file=sys.stderr); return 2
             if c == "move-host": op_move_host(a[1], a[2], a[3]); return 0
             if c == "stop": hold_cancel_run(a[1])
-            to = a[2] if c == "move" else "top" if c == "run-now" and len(a) == 2 else None
+            if c == "move" and a[2] == "to":
+                if not re.fullmatch(r"[1-9][0-9]*", a[3]): print("vps-heavy: move <pid> to <N> (N >= 1)", file=sys.stderr); return 2
+                a = a[:2] + ["to:" + a[3]]
+            to = (a[2] if a[2] != "to:1" else "top") if c == "move" else "top" if c == "run-now" and len(a) == 2 else None
+            if to and to.startswith("to:"): to = to[3:]  # posição 1-based: o `orca queue move --to <N>` entende
             with Control():
                 {"move": lambda: op_move(a[1], a[2]), "run-now": lambda: op_runnow(a[1], a[2] if len(a) > 2 else ""),
                  "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1])}[c]()
@@ -1953,6 +2177,9 @@ def main(a):
             op_kill_outside(a[1]); return 0
         elif c == "_guard": return op_guard(a[1], a[2])
         elif c == "brake": return op_brake(a[1:])
+        elif c in ("pause", "resume"):
+            if len(a) != 2 or not re.fullmatch(r"[1-9][0-9]*", a[1]): usage()
+            return op_pause(a[1]) if c == "pause" else op_resume(a[1])
         elif c == "priority": return op_prio(a[1:])
         elif c == "hold": return op_hold(a[1:])
         elif c == "release":

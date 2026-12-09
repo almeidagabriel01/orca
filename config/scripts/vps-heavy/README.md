@@ -51,14 +51,14 @@ Teto (`vps-heavy slots`), `fast-slots` e `limits` continuam valendo.
 
 O máximo de jobs pesados sobe e desce sozinho. O teto é sempre o de `vps-heavy slots`.
 
-| chave                | padrão        | o que é                                          |
-| -------------------- | ------------- | ------------------------------------------------ |
-| `autoMax`            | `true`        | `false` volta ao teto fixo                       |
-| `minJobs`            | `2`           | piso                                             |
-| `maxJobs`            | `64`          | teto do ajuste, além do `vps-heavy slots`        |
-| `cpuLow` / `cpuHigh` | `0.9`/`0.98`  | CPU ocupada (0 a 1): sobe até Low, desce em High |
-| `raiseS` / `lowerS`  | `60`/`30`     | segundos entre um degrau e outro                 |
-| `reserveMB`          | ajuste do app | memória que o ajuste deixa livre                 |
+| chave                | padrão                   | o que é                                          |
+| -------------------- | ------------------------ | ------------------------------------------------ |
+| `autoMax`            | `true`                   | `false` volta ao teto fixo                       |
+| `minJobs`            | 60% dos núcleos (mín. 2) | piso: CPU cheia não desce abaixo                 |
+| `maxJobs`            | `64`                     | teto do ajuste, além do `vps-heavy slots`        |
+| `cpuLow` / `cpuHigh` | `0.9`/`0.98`             | CPU ocupada (0 a 1): sobe até Low, desce em High |
+| `raiseS` / `lowerS`  | `60`/`30`                | segundos entre um degrau e outro                 |
+| `reserveMB`          | ajuste do app            | memória que o ajuste deixa livre                 |
 
 O interruptor "automático" nas Configurações do Orca também desliga.
 
@@ -122,5 +122,6 @@ Voltar: copiar a `.antes-freio`. O `orca-serve` precisa da versão nova para o p
 - **Aprendizado:** ao confirmar uma sobrecarga, grava o que rodava junto (jobs da fila + classe dos pesados fora dela) em `combos.json`, com peso que decai (`comboHalfLifeH`). Combinação já vista não é admitida de novo enquanto os outros membros rodam, por no máximo `comboMaxWaitS` por job.
 - **Fora da fila:** pesados fora da fila (`vitest`, `tsc`, `bun`, `gradle`...) contam como vaga ocupada na admissão (`countOutside`) e entram nas combinações. Só a CPU/memória/PSI do sistema inteiro dispara o freio.
 - **Curto não espera o longo que sobe:** job curto e leve (`shortMaxS`, `shortMaxMB`, `shortMinSamples` execuções) ignora a reserva de rampa de memória dos longos recém-começados e pode passar o teto em até `shortExtra` vagas. Causa medida: a reserva (estimado − RSS por 180 s) de um build de 4 GB deixava 0,4 GB de teste esperando "memória".
-- **Prioridade por projeto:** `vps-heavy priority set <projeto> [--for 2h]`, `priority clear [<projeto>]`, `priority ls`, ou o painel. Vale também para quem já espera, persiste em `priorities.json`, vence sozinha. O `ls` mostra o motivo da posição.
+- **Prioridade por projeto:** `vps-heavy priority set <projeto> [--for 2h] [--pause-others]`, `priority clear [<projeto>]`, `priority ls`, ou o painel. Os comandos do projeto, na fila e novos, vão para o topo da ordem na hora; persiste em `priorities.json`, vence sozinha. `--pause-others` também pausa o que roda de outros projetos (nunca deploy/release, hold, exclusivo, medição, grupo, docker) e retoma sozinho quando o projeto fica sem job. O `ls` mostra o motivo da posição.
+- **Posição manual:** `vps-heavy move <pid> up|down|top|bottom|to <N>`. `to N` é atômico (não depende de quem chegou no meio). O job movido fica fixado: a ordenação por custo não passa na frente dele.
 - `vps-heavy ls` mostra `PAUSADO` e o freio ativo; `ls --json` traz `brake` e `priorities`. Testes: `bash config/scripts/vps-heavy/e2e/freio.sh [caminho do vps-heavy]` (sem Orca, estado temporário).

@@ -12,6 +12,7 @@ import { formatElapsed } from './resource-session-processes'
 import { CopyCommand } from './resource-usage-session-processes'
 import { QueueRowMenu, type ConfirmKind } from './resource-heavy-queue-row-menu'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
+import type { RowPriority } from './resource-heavy-queue-priority'
 import type { HeavyJobMoveRequest } from './resource-heavy-queue-move-items'
 import { QueueRowHostNote } from './resource-heavy-queue-host-note'
 import { MetricPair } from './resource-usage-metrics'
@@ -21,6 +22,7 @@ import {
   heavyJobEtaTooltip,
   heavyJobWaitText
 } from './resource-heavy-job-wait-text'
+import { pausedText, pauseToggle } from './resource-heavy-queue-pause'
 import { QueueRowConfirmBar, QueueRowSchedulerChip } from './resource-heavy-queue-row-parts'
 
 const CHIP_CLS =
@@ -31,6 +33,8 @@ export type RowMoveHosts = {
   source: HeavyMoveHost | null
   targets: readonly HeavyMoveHost[]
   onMoveHost: (pid: number) => HeavyJobMoveRequest
+  /** The row's project priority switch; absent where the host cannot set it. */
+  priorityOf?: (job: HeavyQueueRow['job']) => RowPriority
 }
 
 /** A sortable waiter's handle and drop line; plain rows get none. */
@@ -82,12 +86,14 @@ function RowActions({
   row,
   pending,
   onConfirm,
+  onPauseToggle,
   moveHosts
 }: {
   hostId: string
   row: HeavyQueueRow
   pending: boolean
   onConfirm: (kind: ConfirmKind) => void
+  onPauseToggle: () => void
   moveHosts: RowMoveHosts
 }): React.JSX.Element {
   const t = useTranslate()
@@ -118,9 +124,11 @@ function RowActions({
         row={row}
         pending={pending}
         onConfirm={onConfirm}
+        onPauseToggle={onPauseToggle}
         moveSource={isNativeQueuePid(pid) ? null : moveHosts.source}
         moveTargets={isNativeQueuePid(pid) ? [] : moveHosts.targets}
         onMoveHost={moveHosts.onMoveHost(pid)}
+        priority={moveHosts.priorityOf?.(row.job)}
       />
     </div>
   )
@@ -175,12 +183,13 @@ export function QueueRow({
     job.status === 'waiting'
       ? heavyJobWaitText(row, t)
       : job.pausedAt
-        ? t(
-            'resourceManager.heavyQueue.pausedByBrake',
-            'Paused by the overload brake ({{value0}}); resumes on its own',
-            { value0: job.pauseWhy ?? '' }
-          )
-        : (job.scheduler?.reason ?? null)
+        ? pausedText(job, t)
+        : job.extStopped
+          ? t(
+              'resourceManager.heavyQueue.stoppedOutside',
+              'Stopped from outside the queue (SIGSTOP): it keeps its memory and its slot'
+            )
+          : (job.scheduler?.reason ?? null)
   // Won't use resources of its own: a dedupe follower, or a job holding a slot without CPU.
   const dimmed = Boolean(job.dedupeOf) || job.idle === true
   const confirmRun = (): void => {
@@ -204,6 +213,10 @@ export function QueueRow({
         })
       )
     }
+  }
+  const togglePause = (): void => {
+    const toggle = pauseToggle(job, t)
+    run(toggle.action, toggle.failure)
   }
   return (
     <li
@@ -342,6 +355,7 @@ export function QueueRow({
             row={row}
             pending={pending}
             onConfirm={setConfirm}
+            onPauseToggle={togglePause}
             moveHosts={moveHosts}
           />
         </div>

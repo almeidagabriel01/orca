@@ -83,7 +83,7 @@ export async function mirrorProjectPriorities(
   const projects: Record<string, unknown> =
     typeof data.projects === 'object' && data.projects !== null ? { ...data.projects } : {}
   for (const name of added) {
-    projects[name] = { until: null }
+    projects[name] ??= { until: null }
   }
   for (const name of removed) {
     delete projects[name]

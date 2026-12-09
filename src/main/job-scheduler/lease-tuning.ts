@@ -1,7 +1,7 @@
 // Máximo de jobs para as vagas do vps-heavy: sobe e desce sozinho até o teto de `vps-heavy slots`.
 // Tudo editável em `native.json`, ao lado do `max-jobs`, e vale na hora. O script confere cada vaga
 // (memória inclusive), então o ajuste daqui nunca passa da capacidade.
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type {
@@ -28,7 +28,8 @@ export type LeaseTuning = {
 
 export const DEFAULT_LEASE_TUNING: LeaseTuning = {
   autoMax: true,
-  minJobs: 2,
+  // Piso pela máquina: CPU cheia por trabalho de fora derrubava o máximo para 2 e ele não voltava.
+  minJobs: Math.max(2, Math.round(os.cpus().length * 0.6)),
   maxJobs: 64,
   cpuLow: 0.9,
   cpuHigh: 0.98,
@@ -94,8 +95,8 @@ export type LeasePlanning = {
   planning: SchedulerSettings
   /** Vagas fora do teto (faixa rápida, exclusivo, medição). */
   own: Set<string>
-  /** O ajuste automático está valendo para as vagas do script. */
-  auto: boolean
+  /** Pasta de config do vps-heavy quando o ajuste automático vale; false = não vale. */
+  auto: string | false
 }
 
 export async function leasePlanning(
@@ -150,7 +151,7 @@ export async function leasePlanning(
       memoryReserveBytes: { ...settings.memoryReserveBytes, vps: reserve }
     },
     own,
-    auto: true
+    auto: file ? path.dirname(file) : ''
   }
 }
 
@@ -160,13 +161,19 @@ export function tuneLeases(
   records: JobRecord[],
   planning: SchedulerSettings,
   own: Set<string>,
-  auto: boolean
+  auto: string | false
 ): { limits: ConcurrencyLimits; autoMax: number | null } {
   const heavy = records.filter((record) => !own.has(record.jobId))
   const limits = history.tune(caps, heavy, planning)
-  const autoMax = auto ? (limits.vps ?? null) : null
+  const autoMax = auto === false ? null : (limits.vps ?? null)
+  if (auto && autoMax !== null) {
+    // O `vps-heavy ls` diz "limite automático N" a quem espera a vez do Orca.
+    void writeFile(path.join(auto, 'orca-queue.json'), JSON.stringify({ autoMax })).catch(
+      () => undefined
+    )
+  }
   // Faixa rápida e afins têm vagas próprias no script: não gastam o máximo pesado.
-  if (auto && limits.vps !== undefined) {
+  if (auto !== false && limits.vps !== undefined) {
     limits.vps += own.size
   }
   return { limits, autoMax }

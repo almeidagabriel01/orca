@@ -156,9 +156,11 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
     printResult(response, json, ({ ok }) => (ok ? 'Cancelled.' : 'Nothing to cancel.'))
   },
   'queue move': async ({ client, flags, json }) => {
-    const to = flags.get('to')
-    if (to !== 'up' && to !== 'down' && to !== 'top' && to !== 'bottom') {
-      throw invalid('--to expects up, down, top or bottom')
+    const raw = flags.get('to')
+    const place = typeof raw === 'string' && /^[1-9]\d{0,3}$/.test(raw) ? Number(raw) - 1 : null
+    const to = place ?? raw
+    if (typeof to !== 'number' && to !== 'up' && to !== 'down' && to !== 'top' && to !== 'bottom') {
+      throw invalid('--to expects up, down, top, bottom or a position starting at 1')
     }
     const response = await client.call<{ ok: boolean }>('queue.move', {
       jobId: requireJobId(flags),

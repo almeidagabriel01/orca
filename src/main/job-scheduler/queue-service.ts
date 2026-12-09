@@ -37,6 +37,8 @@ export function createQueueService(deps: QueueServiceDeps) {
   let sequence = 0
   const cpuBusy = deps.cpuBusy ?? createCpuBusyMeter()
   let leaseMax: number | null = null
+  /** Jobs de projeto com prioridade no último plano (inclui a com validade). */
+  let top = new Set<string>()
 
   const ensureHistoryLoaded = (): Promise<unknown> => {
     historyLoaded ??= history.load().catch(() => history.get())
@@ -73,6 +75,7 @@ export function createQueueService(deps: QueueServiceDeps) {
       (j) => j.status === 'running' || j.status === 'waiting'
     )
     const { records, braking } = await gatherPlanRecords(deps, settings, nowMs, activeNative)
+    top = new Set(records.flatMap((r) => (r.projectPriority ? [r.jobId] : [])))
     if (records.length === 0) {
       return []
     }
@@ -282,12 +285,12 @@ export function createQueueService(deps: QueueServiceDeps) {
       return false
     },
     /** Reordena só os que esperam, na ordem que o usuário vê. */
-    move(id: string, to: MoveTo): boolean {
+    move(id: string, to: MoveTo | number): boolean {
       if (jobs.get(id)?.status !== 'waiting') {
         return false
       }
-      const job = reorderWaiting([...jobs.values()], id, to)
-      void history.feedback(job.command, job.cwd, to).catch(() => undefined)
+      const { job, moved } = reorderWaiting([...jobs.values()], id, to, (j) => top.has(j.id))
+      void history.feedback(job.command, job.cwd, moved).catch(() => undefined)
       void pump()
       return true
     },

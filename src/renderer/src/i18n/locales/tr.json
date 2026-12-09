@@ -27286,7 +27286,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "Bu sırada yer değiştirilecek başka iş yok.",
+      "fixedOwnLine": "Sıra düzeninin dışında (hızlı şerit veya flock) çalışır, bu yüzden taşınamaz.",
+      "fixedNoControls": "Kuyruk yanıt vermiyor. Taşıma bir sonraki yanıtla geri gelir."
     },
     "hostChatsUpdateRequired": "Sohbetlerini görmek için {{value0}} güncelle.",
     "tree": {

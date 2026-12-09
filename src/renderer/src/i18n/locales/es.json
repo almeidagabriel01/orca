@@ -27059,7 +27059,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "No hay otro trabajo en esta fila con el que cambiar de lugar.",
+      "fixedOwnLine": "Toma su turno fuera del orden de la cola (carril rápido o flock), así que no se puede mover.",
+      "fixedNoControls": "La cola no responde. Mover vuelve con su próxima respuesta."
     },
     "hostChatsUpdateRequired": "Actualiza {{value0}} para ver sus chats.",
     "tree": {

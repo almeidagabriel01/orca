@@ -1,7 +1,6 @@
 import type React from 'react'
 import { useState, type CSSProperties, type ReactNode, type Ref } from 'react'
-import { ArrowRight, Hourglass, Play, X, Zap, type LucideIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ArrowRight, Hourglass, Play, X, Zap } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
@@ -20,10 +19,16 @@ import { MiddleEllipsisLabel } from '@/components/new-workspace/run-target/Middl
 import {
   heavyJobEtaLabel,
   heavyJobEtaTooltip,
+  fixedPlaceText,
   heavyJobWaitText
 } from './resource-heavy-job-wait-text'
 import { pausedText, pauseToggle } from './resource-heavy-queue-pause'
-import { QueueRowConfirmBar, QueueRowSchedulerChip } from './resource-heavy-queue-row-parts'
+import {
+  QueueAction,
+  QueuePlaceIcon,
+  QueueRowConfirmBar,
+  QueueRowSchedulerChip
+} from './resource-heavy-queue-row-parts'
 
 const CHIP_CLS =
   'shrink-0 cursor-default rounded-sm border border-border px-1 text-3xs leading-4 text-muted-foreground'
@@ -48,37 +53,7 @@ export type QueueRowDrag = {
 
 export type RunAction = (action: HeavyQueueAction, failure: (message: string) => string) => void
 
-export function QueueAction({
-  label,
-  icon: Icon,
-  onClick,
-  disabled
-}: {
-  label: string
-  icon: LucideIcon
-  onClick: () => void
-  disabled: boolean
-}): React.JSX.Element {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          size="icon-xs"
-          variant="muted-field-icon"
-          disabled={disabled}
-          onClick={onClick}
-          aria-label={label}
-          className="size-5"
-        >
-          <Icon />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
+export { QueueAction }
 
 /** Wide cards show start now and remove as icons; every row keeps the ⋯ menu. Moving is drag or Alt+Up/Down. */
 function RowActions({
@@ -265,9 +240,10 @@ export function QueueRow({
       >
         <div className="flex min-h-5 min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden text-2xs text-muted-foreground [grid-area:main]">
           {drag?.grip ?? (
-            <Icon
-              className={cn('size-3 shrink-0', running && 'fill-current text-foreground')}
-              aria-hidden
+            <QueuePlaceIcon
+              icon={Icon}
+              running={running}
+              hint={job.status === 'waiting' ? fixedPlaceText(row, t) : undefined}
             />
           )}
           <span

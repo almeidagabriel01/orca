@@ -35,4 +35,6 @@ export type LocalWorkerStartArgs = {
   /** Set when a worker starts its own helper; the helper reports to this Dispatch. */
   helperCreator?: DispatchContextRow
   followUp?: WorkerFollowUp
+  /** The account the new agent runs on (`resolveWorkerStartAccount`); absent changes nothing. */
+  accountChoice?: string
 }

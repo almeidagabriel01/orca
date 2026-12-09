@@ -22,6 +22,7 @@ import { getFolderWorkspaceWorktreeHostId } from '../../shared/folder-workspaces
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { getRepoMainWorktreeId, splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
 import { findResolvedWorktreeIdForPath } from '../runtime/workspaces/catalog/runtime-worktree-path-identity'
+import { keepControlledQueue } from './heavy-queue-keep-controlled'
 import { createSlowSample } from './host-machine-totals'
 import {
   createProjectGroupNameLookup,
@@ -32,7 +33,7 @@ import {
 // macOS installs it as `heavy`; Linux hosts had only `vps-heavy` before the alias.
 const SCRIPT_NAMES = ['heavy', 'vps-heavy']
 const MAX_JOBS = 200
-const SCRIPT_TIMEOUT_MS = 5_000
+const SCRIPT_TIMEOUT_MS = 30_000
 const SCRIPT_MAX_OUTPUT_BYTES = 1024 * 1024
 const MIB = 1024 * 1024
 // Why under the Resource Manager's 2 s poll: each poll re-reads, while process trees and paired clients asking in between share it.
@@ -57,8 +58,6 @@ function isNonNegative(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
-const isEpochSeconds = isNonNegative
-
 /** One row of `vps-heavy ls --json` or one job file, in epoch seconds; null when malformed. */
 export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
   if (!isRecord(value)) {
@@ -68,7 +67,7 @@ export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
   if (
     !isPositiveInteger(pid) ||
     (status !== 'running' && status !== 'waiting' && status !== 'moved') ||
-    !isEpochSeconds(queuedAt) ||
+    !isNonNegative(queuedAt) ||
     typeof cwd !== 'string' ||
     typeof command !== 'string'
   ) {
@@ -92,7 +91,7 @@ export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
     direct: value.direct === true,
     extra: running && value.extra === true,
     queuedAt: queuedAt * 1000,
-    startedAt: running && isEpochSeconds(startedAt) ? startedAt * 1000 : null,
+    startedAt: running && isNonNegative(startedAt) ? startedAt * 1000 : null,
     cwd,
     command,
     ...(value.hold === true && isPositiveInteger(value.watch) ? { watch: value.watch } : {}),
@@ -265,12 +264,14 @@ export async function readHeavyCommandQueue({
 }
 
 export const sampleHeavyCommandQueue = createSlowSample(
-  () =>
-    readHeavyCommandQueue({
-      home: os.homedir(),
-      pathEnv: process.env.PATH,
-      platform: process.platform
-    }),
+  async () =>
+    keepControlledQueue(
+      await readHeavyCommandQueue({
+        home: os.homedir(),
+        pathEnv: process.env.PATH,
+        platform: process.platform
+      })
+    ),
   { ttlMs: QUEUE_TTL_MS, keepLastOnTimeout: true }
 )
 

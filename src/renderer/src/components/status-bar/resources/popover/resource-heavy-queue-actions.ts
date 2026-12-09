@@ -3,7 +3,7 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import type { HeavyQueueAction } from '../../../../../../shared/rpc-contract/diagnostics-params'
 
-const ACTION_TIMEOUT_MS = 15_000
+const ACTION_TIMEOUT_MS = 80_000
 
 /** Sends a control to the host that runs the queue: this computer through IPC, a paired server through its RPC. */
 export function callHeavyQueueAction(hostId: string, action: HeavyQueueAction): Promise<unknown> {

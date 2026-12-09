@@ -26898,7 +26898,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "此队列中没有可交换位置的其他任务。",
+      "fixedOwnLine": "它不按队列顺序执行（快速通道或 flock），因此无法移动。",
+      "fixedNoControls": "队列未响应。下次响应后即可移动。"
     },
     "hostChatsUpdateRequired": "请更新 {{value0}} 以查看其聊天。",
     "tree": {

@@ -11,7 +11,8 @@ import {
 
 type PidAction = Exclude<HeavyQueueAction, { action: 'slots' | 'priority-set' | 'priority-clear' }>
 
-const ACTION_TIMEOUT_MS = 10_000
+// Above the script's own wait for the Orca queue (moveTimeoutS, 60 s), so its message arrives.
+const ACTION_TIMEOUT_MS = 75_000
 const MAX_ERROR_CHARS = 300
 
 export function heavyQueueActionArgs(action: HeavyQueueAction): string[] {
@@ -86,7 +87,10 @@ export async function runHeavyQueueAction(action: HeavyQueueAction): Promise<voi
   })
   // The next Resource Manager poll reads the queue again instead of a cached one.
   sampleHeavyCommandQueue.invalidate()
-  if (result.code !== 0 || result.timedOut) {
+  if (result.timedOut) {
+    throw new Error('The queue did not answer in 75 s; check the order before trying again.')
+  }
+  if (result.code !== 0) {
     throw new Error(result.stderr.trim().slice(0, MAX_ERROR_CHARS) || 'heavy_queue_action_failed')
   }
 }

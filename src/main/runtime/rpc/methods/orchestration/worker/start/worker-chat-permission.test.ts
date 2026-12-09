@@ -465,7 +465,8 @@ it.each<Case>([
     getSettings: () => ({
       nativeChatPermissionMode: scenario.global,
       nativeChatProviders: { [agent]: true }
-    })
+    }),
+    getRepo: () => undefined
   } as never)
   vi.spyOn(runtime, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({ supported: true })
   vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue()

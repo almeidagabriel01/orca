@@ -36,6 +36,8 @@ export const WorkerStartParams = lazyZodSchema(() =>
       setup: z.enum(['run', 'skip', 'inherit']).optional(),
       terminal: OptionalString,
       agent: OptionalString,
+      /** `--account`: system, 9router or a saved account id, over what the starter would hand on. */
+      account: OptionalString,
       model: OptionalWorkerLaunchPreference,
       effort: OptionalWorkerLaunchPreference,
       /** `--surface`: chat or terminal for this start, over the host's default for new agent tabs. */

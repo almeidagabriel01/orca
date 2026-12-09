@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -9,7 +9,11 @@ import type { HeavyCommandQueue } from '../../../../../../shared/diagnostics/pro
 import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import { useHostSectionCollapsed } from './resource-host-section'
 import { SECTION_TITLE_CLS } from './resource-usage-metrics'
-import { buildHeavyQueueView, withHeavyQueueOrder } from './resource-heavy-queue-view'
+import {
+  buildHeavyQueueView,
+  heavyQueueOrderApplied,
+  withHeavyQueueOrder
+} from './resource-heavy-queue-view'
 import { callHeavyQueueAction, useHeavyQueueActions } from './resource-heavy-queue-actions'
 import { SortableQueueRows } from './resource-heavy-queue-sortable'
 import { formatElapsed } from './resource-session-processes'
@@ -38,6 +42,7 @@ import { QueueMacOffloadBar, type QueueOffloadOverride } from './resource-heavy-
 const COLLAPSED_STORAGE_KEY = 'orca.resourceManager.heavyQueueCollapsed'
 /** The Resource Manager offers up to this many slots; a host set higher by hand keeps its number. */
 const MAX_OFFERED_SLOTS = 3
+const ORDER_HOLD_MS = 30_000
 const NO_HOSTS: readonly HeavyMoveHost[] = []
 
 /** A host's vps-heavy queue inside its card: the summary and slot controls stay visible when folded. */
@@ -58,22 +63,23 @@ export function HostHeavyQueue({
   offloadOverride?: QueueOffloadOverride
 }): React.JSX.Element {
   const t = useTranslate()
-  // Why: a reorder shows at once; it holds until the first sample after it lands, and drops on failure.
-  const [override, setOverride] = useState<{
-    pids: number[]
-    settledOn: HeavyCommandQueue | null
-  } | null>(null)
-  const latestQueue = useRef(queue)
+  // Why: a reorder shows at once and holds until the host's order agrees, because a slow
+  // host keeps serving the sample from before the move. It drops on failure.
+  const [override, setOverride] = useState<number[] | null>(null)
+  const [settled, setSettled] = useState(false)
+  if (override && settled && heavyQueueOrderApplied(queue, override)) {
+    setOverride(null)
+  }
   useEffect(() => {
-    latestQueue.current = queue
-  }, [queue])
+    if (!override || !settled) {
+      return
+    }
+    // The host may never agree (its automatic order moved on): show the truth again.
+    const timer = setTimeout(() => setOverride(null), ORDER_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [override, settled])
   const view = useMemo(
-    () =>
-      buildHeavyQueueView(
-        override && (override.settledOn === null || override.settledOn === queue)
-          ? withHeavyQueueOrder(queue, override.pids)
-          : queue
-      ),
+    () => buildHeavyQueueView(override ? withHeavyQueueOrder(queue, override) : queue),
     [queue, override]
   )
   const { run, runTask, pending, error } = useHeavyQueueActions(hostId)
@@ -83,13 +89,15 @@ export function HostHeavyQueue({
     // Script and native rows are two queues: a drag stays inside its own.
     const order = all.filter((other) => isNativeQueuePid(other) === isNativeQueuePid(pid))
     const from = order.indexOf(pid)
-    toIndex -= all.indexOf(order[0])
-    if (pending || from === -1 || toIndex < 0 || toIndex >= order.length || toIndex === from) {
+    // A drop on the other queue's rows goes as far as its own queue reaches.
+    toIndex = Math.max(0, Math.min(order.length - 1, toIndex - all.indexOf(order[0])))
+    if (pending || from === -1 || toIndex === from) {
       return
     }
     const pids = order.filter((other) => other !== pid)
     pids.splice(toIndex, 0, pid)
-    setOverride({ pids, settledOn: null })
+    setOverride(pids)
+    setSettled(false)
     runTask(
       async () => {
         try {
@@ -99,7 +107,7 @@ export function HostHeavyQueue({
           setOverride(null)
           throw cause
         }
-        setOverride({ pids, settledOn: latestQueue.current })
+        setSettled(true)
       },
       (message) =>
         t('resourceManager.heavyQueue.moveFailed', "Couldn't move it. {{value0}}", {

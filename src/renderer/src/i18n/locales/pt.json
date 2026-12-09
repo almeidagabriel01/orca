@@ -27745,7 +27745,8 @@
       "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimativa pelo histórico (confiança {{value0}})",
       "etaOriginDefault": "Estimativa padrão (confiança {{value0}})",
-      "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho"
+      "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho. Ainda ocupa {{value1}} MB ({{value2}} MB no swap)",
+      "stoppedOutside": "Parado por fora da fila (SIGSTOP): mantém a memória e a vaga"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",

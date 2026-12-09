@@ -4,9 +4,19 @@ import type { HeavyCommandJob } from '../../shared/diagnostics/process-stats-typ
 export function parseHeavyBrakeFields(
   value: Record<string, unknown>,
   running: boolean
-): Pick<HeavyCommandJob, 'pausedAt' | 'pauseWhy' | 'projectPriority'> {
-  const { pausedAt, pauseWhy, projectPriority } = value
+): Pick<HeavyCommandJob, 'pausedAt' | 'pauseWhy' | 'projectPriority' | 'frozen' | 'extStopped'> {
+  const { pausedAt, pauseWhy, projectPriority, frozen, extStopped } = value
+  const mb = (v: unknown): number =>
+    typeof v === 'number' && v >= 0 && v < 1e7 ? Math.round(v) : 0
+  const f =
+    typeof frozen === 'object' && frozen !== null
+      ? Object.fromEntries(Object.entries(frozen))
+      : null
   return {
+    ...(running && extStopped === true ? { extStopped: true } : {}),
+    ...(running && f
+      ? { frozen: { memMB: mb(f.memMB), swapMB: mb(f.swapMB), containers: mb(f.containers) } }
+      : {}),
     ...(running && typeof pausedAt === 'number' && Number.isFinite(pausedAt) && pausedAt > 0
       ? {
           pausedAt: pausedAt * 1000,

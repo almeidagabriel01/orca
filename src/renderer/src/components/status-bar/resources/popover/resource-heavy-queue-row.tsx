@@ -177,10 +177,19 @@ export function QueueRow({
       : job.pausedAt
         ? t(
             'resourceManager.heavyQueue.pausedByBrake',
-            'Paused by the overload brake ({{value0}}); resumes on its own',
-            { value0: job.pauseWhy ?? '' }
+            'Paused by the overload brake ({{value0}}); resumes on its own. Still holds {{value1}} MB ({{value2}} MB in swap)',
+            {
+              value0: job.pauseWhy ?? '',
+              value1: job.frozen?.memMB ?? 0,
+              value2: job.frozen?.swapMB ?? 0
+            }
           )
-        : (job.scheduler?.reason ?? null)
+        : job.extStopped
+          ? t(
+              'resourceManager.heavyQueue.stoppedOutside',
+              'Stopped from outside the queue (SIGSTOP): it keeps its memory and its slot'
+            )
+          : (job.scheduler?.reason ?? null)
   // Won't use resources of its own: a dedupe follower, or a job holding a slot without CPU.
   const dimmed = Boolean(job.dedupeOf) || job.idle === true
   const confirmRun = (): void => {

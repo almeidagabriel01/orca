@@ -28740,7 +28740,8 @@
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
-      "pausedByBrake": "Paused by the overload brake ({{value0}}); resumes on its own"
+      "pausedByBrake": "Paused by the overload brake ({{value0}}); resumes on its own. Still holds {{value1}} MB ({{value2}} MB in swap)",
+      "stoppedOutside": "Stopped from outside the queue (SIGSTOP): it keeps its memory and its slot"
     },
     "hostChatsUpdateRequired": "Update {{value0}} to see its chats.",
     "tree": {

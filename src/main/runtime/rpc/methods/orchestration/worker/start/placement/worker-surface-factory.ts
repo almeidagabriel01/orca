@@ -1,3 +1,4 @@
+import { terminalWorkerAgent } from '../worker-start-account'
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import type { AgentLaunchPreferences } from '../../../../../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
@@ -22,6 +23,7 @@ type WorkerSurfaceFactoryArgs = {
   dispatchId: string
   taskId: string
   parentPermission?: CoordinatorChatPermission
+  accountChoice?: string
   launch: { preferences?: AgentLaunchPreferences }
   effects: WorkerEffect[]
 }
@@ -53,6 +55,7 @@ export function workerSurfaceFactory(
         agent,
         dispatchId: args.dispatchId,
         parentPermission: args.parentPermission,
+        accountChoice: args.accountChoice,
         ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
         effects: args.effects,
         person: workerTabPerson(args.runtime.bots.list(), dispatch, worktreeId)
@@ -70,7 +73,7 @@ export function workerSurfaceFactory(
       const terminal = await createExistingWorktreeWorkerTerminal({
         runtime: args.runtime,
         worktreeId,
-        agent,
+        agent: terminalWorkerAgent(agent, args.accountChoice),
         ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
         ...(startupPrompt ? { startupPrompt } : {}),
         ...(onStartupPromptCarry ? { onStartupPromptCarry } : {}),

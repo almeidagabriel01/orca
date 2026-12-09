@@ -62,6 +62,7 @@ type WorkerAgentPlacementArgs = {
   /** Decided before the dispatch record; for an existing worktree, already settled on its host. */
   mode: WorkerStartModeReceipt
   parentPermission: CoordinatorChatPermission | undefined
+  accountChoice?: string
   agent: TuiAgent | undefined
   launch: {
     preferences: AgentLaunchPreferences | undefined
@@ -190,6 +191,7 @@ async function launchWorkerAgent(
             },
             params: args.params,
             agent,
+            accountChoice: args.accountChoice,
             // The executor withholds the startup agent exactly when the worker is to be a session.
             withAgentTerminal: startupAgent !== undefined,
             promisedAgentChat,

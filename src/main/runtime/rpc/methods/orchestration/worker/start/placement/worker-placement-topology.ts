@@ -1,4 +1,8 @@
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
+import {
+  AGENT_CHAT_ACCOUNT_OPTION_ID,
+  agentSupportsChatAccountChoice
+} from '../../../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import {
   homeTabListOf,
@@ -132,6 +136,7 @@ export async function createStructuredWorkerSessionForWorktree(args: {
   agent: TuiAgent
   dispatchId: string
   parentPermission: CoordinatorChatPermission | undefined
+  accountChoice?: string
   /** `--model`/`--effort`, matching a new chat picked onto that model; without `--model`, overlays the new-chat seed. */
   launchPreferences?: AgentLaunchPreferences
   effects: WorkerEffect[]
@@ -156,6 +161,11 @@ export async function createStructuredWorkerSessionForWorktree(args: {
         ? undefined
         : 'ask'
       : parentPermission?.mode
+  // The create's explicit account wins over the project's seed. Only Claude chats take one.
+  const account =
+    args.accountChoice && agentSupportsChatAccountChoice(args.agent)
+      ? { [AGENT_CHAT_ACCOUNT_OPTION_ID]: args.accountChoice }
+      : undefined
   // Auto its agent turns out not to offer on this account becomes Ask at start (`autoFallsBackToAsk`).
   const options =
     support && inheritedMode !== undefined
@@ -164,13 +174,14 @@ export async function createStructuredWorkerSessionForWorktree(args: {
           [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: savedChatPermissionMode(support, inheritedMode)
         }
       : selection
+  const seeded = account ? { ...options, ...account } : options
   const created = await createStructuredWorkerSession({
     runtime: args.runtime,
     worktreeId: args.worktreeId,
     agent: args.agent,
     dispatchId: args.dispatchId,
     person: args.person,
-    ...(options ? { options } : {})
+    ...(seeded ? { options: seeded } : {})
   })
   args.effects.push({
     kind: 'terminal',

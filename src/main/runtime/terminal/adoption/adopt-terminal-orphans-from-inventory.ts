@@ -1,3 +1,4 @@
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
 import {
   recordPtySurface,
@@ -257,6 +258,18 @@ export abstract class OrcaRuntimeWithAdoptTerminalOrphansFromInventory extends O
       this.getOrchestrationCompatibilitySshTerminal(handle, context)?.paneKey ??
       null
     )
+  }
+
+  /** What a live terminal was launched as, and where; null for a chat's or unknown handle. */
+  getTerminalLaunch(handle: string): { agent: TuiAgent | null; worktreeId: string } | null {
+    try {
+      const ptyId =
+        this.getLivePtyForHandle(handle)?.pty.ptyId ?? this.resolveLiveLeafForHandle(handle)?.ptyId
+      const pty = ptyId ? this.ptysById.get(ptyId) : undefined
+      return pty ? { agent: pty.launchAgent, worktreeId: pty.worktreeId } : null
+    } catch {
+      return null
+    }
   }
 
   getLiveTerminalPaneKey(handle: string, context?: TerminalIdentityReadContext): string | null {

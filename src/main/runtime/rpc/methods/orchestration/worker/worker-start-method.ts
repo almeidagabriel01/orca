@@ -36,6 +36,7 @@ import {
   snapshotCoordinatorChatPermission
 } from './start/worker-chat-permission'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
+import { resolveWorkerStartAccount } from './start/worker-start-account'
 
 type WorkerStartContext = Pick<RpcContext, 'runtime' | 'orchestrationMutation' | 'callerScope'> &
   Pick<RpcContext, 'orchestrationCompatibilityEvidence' | 'orchestrationCaller'>
@@ -66,11 +67,12 @@ export const ORCHESTRATION_WORKER_START_METHODS = [
 
 /** worker-start, and a follow-up sent to a finished worker, which is worker-start run for the sender. */
 export async function startWorker(
-  startParams: z.infer<typeof WorkerStartParams>,
+  requestedParams: z.infer<typeof WorkerStartParams>,
   ctx: WorkerStartContext,
   startFollowUp?: WorkerFollowUp
 ): Promise<unknown> {
   const { runtime, orchestrationMutation, orchestrationCaller } = ctx
+  const { params: startParams, accountChoice } = resolveWorkerStartAccount(ctx, requestedParams)
   if (startParams.origin !== undefined && startParams.on) {
     throw new OrchestrationError(
       'invalid_argument',
@@ -137,7 +139,8 @@ export async function startWorker(
     parentPermission: receivingSidePermission(orchestrationCaller, chatLineage, parentPermission),
     chatLineage,
     helperCreator,
-    followUp
+    followUp,
+    accountChoice
   })
   await stopHelperAfterStart(runtime, receipt, orchestrationMutation)
   const note = { itemUid: checked?.itemUid, chatLineage, terminal: params.terminal }

@@ -12,6 +12,7 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import type { ExactWorkerProviderSession } from '../../../../../shared/orchestration/workers/orchestration-worker-output'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { isNineRouterAgent } from '../../../../../shared/nine-router/nine-router-contract'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { agentProviderSessionsEqual } from '../../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 import { isLocalHookConnectionId } from '../../../../../shared/agent-hook-listener/transport/wsl-hook-relay-contract'
@@ -30,6 +31,8 @@ export type WorkerResumeSession = {
   captureHostId: ExecutionHostId
   /** The recipe the worker launched with; its pane's own record is gone once it closes (#37693). */
   launchConfig?: SleepingAgentLaunchConfig
+  /** The 9router agent the pane launched as: its hook rows name the stock CLI, so a reopen needs this. */
+  launchAgent?: TuiAgent
 }
 
 export function getFollowUpDispatch(
@@ -136,6 +139,7 @@ export function readWorkerResumeSession(
     const launchConfig = sleepingAgentLaunchConfigSchema.parse(
       'launchConfig' in parsed ? parsed.launchConfig : undefined
     )
+    const launchAgent = 'launchAgent' in parsed ? parsed.launchAgent : undefined
     return isTuiAgent(agent) &&
       providerSession &&
       (connectionId === null || typeof connectionId === 'string')
@@ -143,7 +147,10 @@ export function readWorkerResumeSession(
           agent,
           providerSession,
           captureHostId: getConnectionExecutionHostId(connectionId),
-          ...(launchConfig ? { launchConfig } : {})
+          ...(launchConfig ? { launchConfig } : {}),
+          ...(isNineRouterAgent(launchAgent as string)
+            ? { launchAgent: launchAgent as TuiAgent }
+            : {})
         }
       : null
   } catch {
@@ -155,7 +162,9 @@ export function readWorkerResumeSession(
 export function recordWorkerResumeSession(
   db: OrchestrationDb,
   resourceId: string,
-  session: ExactWorkerProviderSession | null
+  session: ExactWorkerProviderSession | null,
+  /** What the pane launched as, when it is a 9router agent. */
+  launchAgent?: TuiAgent
 ): void {
   if (!session || !isTuiAgent(session.agent)) {
     return
@@ -166,11 +175,15 @@ export function recordWorkerResumeSession(
     : (session.connectionId ?? null)
   const launchConfig =
     session.launchConfig ?? recordedLaunchConfigOf(db, resourceId, session, connectionId)
+  // The pane is gone once the worker exited, so a later capture keeps what the first one saw.
+  const stored = readWorkerResumeSession(db.getWorkerTerminalResource(resourceId))
+  const router = launchAgent ?? (stored?.agent === session.agent ? stored.launchAgent : undefined)
   const value = JSON.stringify({
     agent: session.agent,
     providerSession: session.providerSession,
     connectionId,
-    ...(launchConfig ? { launchConfig } : {})
+    ...(launchConfig ? { launchConfig } : {}),
+    ...(router ? { launchAgent: router } : {})
   })
   // A repeat of the stored conversation writes nothing.
   db.db

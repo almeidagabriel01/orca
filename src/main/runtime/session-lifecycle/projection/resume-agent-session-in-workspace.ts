@@ -49,6 +49,8 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
       mutationId: string
       /** The caller's complete recipe; without one, the conversation's own pane record supplies it. */
       launchConfig?: SleepingAgentLaunchConfig
+      /** Launch as this agent, over the one the conversation's hook rows name (the 9router agents). */
+      launchAgent?: TuiAgent
       signal?: AbortSignal
     }
   ): Promise<AgentSessionResumeResult> {
@@ -98,6 +100,8 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
       captureHostId: ExecutionHostId
       mutationId: string
       launchConfig?: SleepingAgentLaunchConfig
+      /** Launch as this agent, over the one the conversation's hook rows name (the 9router agents). */
+      launchAgent?: TuiAgent
       signal?: AbortSignal
     },
     create: {
@@ -187,7 +191,7 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
         env: resume.env,
         startupCommandDelivery: resume.startupCommandDelivery,
         launchConfig: resume.launchConfig,
-        launchAgent: resume.launchAgent,
+        launchAgent: request.launchAgent ?? resume.launchAgent,
         launchRuntime: resume.launchRuntime,
         resumeProviderSession: resume.resumeProviderSession,
         spawnIntent: 'user-resume',

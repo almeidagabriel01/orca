@@ -2,122 +2,87 @@ import { RateLimitServicePolling } from './service-polling'
 import {
   INACTIVE_CODEX_PROBE_STAGGER_MS,
   INACTIVE_FETCH_DEBOUNCE_MS,
+  MIN_REFETCH_MS,
   type InactiveCodexAccountInfo,
   type InactiveCodexHome
 } from './service-types'
+import { runInactiveClaudeAccountsCoordinator } from './service-inactive-claude-fetch'
 import { delayUnlessAborted } from '../../../shared/concurrency/abort-aware-delay'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServiceInactiveAccounts extends RateLimitServicePolling {
   protected abstract claudeReadsByHome(): Map<string, Promise<ProviderRateLimits>>
 
-  /** Saved accounts follow the selected one's cadence: every poll, focus refresh and Refresh.
+  /** Fork: saved accounts follow the selected one's cadence: every poll, focus refresh and Refresh.
    *  Each read still waits out its account's Retry-After. */
-  protected async refreshInactiveAccounts(notWithinMs?: number): Promise<void> {
-    const options = notWithinMs === undefined ? {} : { notWithinMs }
+  protected async refreshInactiveAccounts(notWithinMs = MIN_REFETCH_MS): Promise<void> {
     await Promise.allSettled([
-      this.fetchInactiveClaudeAccountsOnOpen(options),
-      this.fetchInactiveCodexAccountsOnOpen(options)
+      this.fetchInactiveClaudeAccountsOnOpen(false, false, notWithinMs),
+      this.fetchInactiveCodexAccountsOnOpen(false, notWithinMs)
     ])
   }
 
   async fetchInactiveClaudeAccountsOnOpen(
-    options: { notWithinMs?: number; nativeChatPreview?: boolean; force?: boolean } = {}
+    nativeChatPreview = false,
+    force = false,
+    notWithinMs?: number
   ): Promise<void> {
-    const isEnabled = (): boolean =>
-      this.isClaudeOAuthUsageEnabled() &&
-      (options.nativeChatPreview
-        ? this.providerUsageGate.getPolicy('claude', false, true) !== 'disabled'
-        : this.isProviderUsageEnabled('claude'))
-    if (!isEnabled() || this.inactiveClaudeFetchInFlight) {
-      return
-    }
-    const notWithinMs = options.force ? 0 : (options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS)
-    if (Date.now() - this.lastInactiveClaudeFetchAt < notWithinMs) {
-      return
-    }
-    this.pruneInactiveClaudeState()
-    const accounts = (this.inactiveClaudeAccountsResolver?.() ?? []).filter(
-      (account) => !this.isRetryAfterActive(this.inactiveClaudeCache.get(account.id) ?? null)
+    await runInactiveClaudeAccountsCoordinator(
+      {
+        isEnabled: (preview) =>
+          this.isClaudeOAuthUsageEnabled() &&
+          (preview
+            ? this.providerUsageGate.getPolicy('claude', false, true) !== 'disabled'
+            : this.isProviderUsageEnabled('claude')),
+        isStopped: () => this.publicationStopped,
+        getLastFetchAt: () => this.lastInactiveClaudeFetchAt,
+        setLastFetchAt: (at) => {
+          this.lastInactiveClaudeFetchAt = at
+        },
+        pruneState: () => this.pruneInactiveClaudeState(),
+        resolveAccounts: () => this.inactiveClaudeAccountsResolver?.() ?? [],
+        isCurrentAccount: (id) => this.isCurrentInactiveClaudeAccount(id),
+        isRetryAfterActive: (limits) => this.isRetryAfterActive(limits),
+        getGeneration: () => this.inactiveClaudeAccountsGeneration,
+        beginCycle: () => {
+          const controller = this.beginFetchCycle()
+          return { controller, signal: this.claudeUsageFetchSignal(controller.signal) }
+        },
+        finishCycle: (controller) => this.finishFetchCycle(controller),
+        readsByHome: () => this.claudeReadsByHome(),
+        allowUsagePanelSupplement: () => this.shouldAllowClaudeUsagePanelSupplement(),
+        networkProxySettings: () => this.networkProxySettingsResolver?.(),
+        rejectedTokens: this.inactiveClaudeRejectedTokens,
+        cache: this.inactiveClaudeCache,
+        fetching: this.inactiveClaudeFetching,
+        mergeFetch: (fresh, before, current, startedAt) =>
+          this.mergeInactiveClaudeFetch(fresh, before, current, startedAt),
+        pushToRenderer: () => this.pushToRenderer(),
+        getActivePass: () => this.inactiveClaudeActivePass,
+        setActivePass: (pass) => {
+          this.inactiveClaudeActivePass = pass
+        },
+        takeQueuedForce: () => {
+          const queued = this.inactiveClaudeQueuedForce
+          this.inactiveClaudeQueuedForce = null
+          return queued
+        },
+        setQueuedForce: (queued) => {
+          this.inactiveClaudeQueuedForce = queued
+        }
+      },
+      nativeChatPreview,
+      force,
+      notWithinMs
     )
-    if (accounts.length === 0) {
-      return
-    }
-    const fetchGeneration = this.inactiveClaudeAccountsGeneration
-    const controller = this.beginFetchCycle()
-    const signal = this.claudeUsageFetchSignal(controller.signal)
-    const readsByHome = this.claudeReadsByHome()
-    const isCancelled = (): boolean =>
-      signal.aborted || fetchGeneration !== this.inactiveClaudeAccountsGeneration || !isEnabled()
-
-    this.inactiveClaudeFetchInFlight = true
-    accounts.forEach(({ id }) => this.inactiveClaudeFetching.add(id))
-    this.pushToRenderer()
-
-    try {
-      for (const account of accounts) {
-        if (isCancelled()) {
-          break
-        }
-        if (!this.isCurrentInactiveClaudeAccount(account.id)) {
-          this.inactiveClaudeFetching.delete(account.id)
-          this.inactiveClaudeCache.delete(account.id)
-          this.pushToRenderer()
-          continue
-        }
-        try {
-          const { fetchInactiveClaudeAccountUsage } =
-            await import('../providers/claude/claude-managed-account-usage')
-          if (isCancelled()) {
-            break
-          }
-          const before = this.inactiveClaudeCache.get(account.id) ?? null
-          const startedAt = Date.now()
-          const fresh = await fetchInactiveClaudeAccountUsage(account, {
-            allowUsagePanelSupplement: this.shouldAllowClaudeUsagePanelSupplement(),
-            networkProxySettings: this.networkProxySettingsResolver?.(),
-            readsByHome,
-            rejectedTokensByHome: this.inactiveClaudeRejectedTokens,
-            signal
-          })
-          if (isCancelled()) {
-            break
-          }
-          if (this.isCurrentInactiveClaudeAccount(account.id)) {
-            const current = this.inactiveClaudeCache.get(account.id) ?? null
-            const applied = this.mergeInactiveClaudeFetch(fresh, before, current, startedAt)
-            this.inactiveClaudeCache.set(account.id, applied)
-          } else {
-            this.inactiveClaudeCache.delete(account.id)
-          }
-        } catch {
-          // Isolate each account's Keychain/network failure so siblings continue.
-        }
-        this.inactiveClaudeFetching.delete(account.id)
-        this.pushToRenderer()
-      }
-
-      if (!isCancelled()) {
-        this.lastInactiveClaudeFetchAt = Date.now()
-      }
-    } finally {
-      if (this.inactiveClaudeFetching.size > 0) {
-        this.inactiveClaudeFetching.clear()
-        this.pushToRenderer()
-      }
-      this.inactiveClaudeFetchInFlight = false
-      this.finishFetchCycle(controller)
-    }
   }
 
-  async fetchInactiveCodexAccountsOnOpen(
-    options: { notWithinMs?: number; force?: boolean } = {}
-  ): Promise<void> {
+  async fetchInactiveCodexAccountsOnOpen(force = false, notWithinMs?: number): Promise<void> {
     if (!this.isProviderUsageEnabled('codex')) {
       return
     }
-    const notWithinMs = options.force ? 0 : (options.notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS)
-    if (Date.now() - this.lastInactiveCodexFetchAt < notWithinMs) {
+    const debounceMs = force ? 0 : (notWithinMs ?? INACTIVE_FETCH_DEBOUNCE_MS)
+    if (Date.now() - this.lastInactiveCodexFetchAt < debounceMs) {
       return
     }
     this.pruneInactiveCodexState()

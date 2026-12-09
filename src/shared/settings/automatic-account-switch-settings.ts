@@ -91,7 +91,7 @@ export function restoreAutomaticAccountSwitchProviderMap<T>(
 export function nextAutomaticAccountSwitchState(
   settings: AutomaticAccountSwitchSettings,
   provider: AutomaticAccountSwitchProvider,
-  cooldownKey: string,
+  cooldownKey: string | undefined,
   resetAt: number,
   handledCutIds: readonly string[],
   now: number,
@@ -106,7 +106,7 @@ export function nextAutomaticAccountSwitchState(
       }
     }
   }
-  if (Number.isFinite(resetAt) && resetAt > now) {
+  if (cooldownKey && Number.isFinite(resetAt) && resetAt > now) {
     nextCooldowns[cooldownKey] = Math.max(nextCooldowns[cooldownKey] ?? 0, resetAt)
   }
   if (extraCooldowns) {

@@ -15,7 +15,10 @@ import { AgentDefaultContextMenu } from './agent-combobox-items'
 import { AgentLaunchSetupButton, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
 import { applyAgentPickerEdit } from '../../../../shared/agent-launch/picker/agent-launch-picker-edits'
 import { chatUnavailableLabel, entrySetupLabel } from './launch-menu/agent-menu-row-presentation'
-import type { NewTabAgentMenuRow } from '../../../../shared/agent-launch/picker/agent-launch-picker-rows'
+import {
+  agentPickerSurfaceReady,
+  type NewTabAgentMenuRow
+} from '../../../../shared/agent-launch/picker/agent-launch-picker-rows'
 import {
   agentPickerDraft,
   type AgentPickerDraft,
@@ -120,7 +123,12 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
   const unavailable = entry.rows.find((row) => row.kind === 'chat-unavailable')
   const setDefault =
     onSetDefault && entry.surfaces.length ? () => onSetDefault(entry.agent) : undefined
+  // Why: a launch chord never opens a chat that installs the agent first, so it can't sit beside that row.
+  const shortcutFor = (shown: AgentPickerSurface): string | undefined =>
+    shortcut && agentPickerSurfaceReady(entry, shown) ? shortcut : undefined
   if (setupDisabled) {
+    const shownSurface = selected?.surface ?? entry.defaultSurface
+    const shownShortcut = shortcutFor(shownSurface)
     return (
       <AgentDefaultContextMenu isDefault={isDefault} onSetDefault={setDefault}>
         <DropdownMenuItem
@@ -154,15 +162,16 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
               <span className="truncate text-xs text-muted-foreground">{entry.description}</span>
             ) : null}
           </span>
-          {(selected?.surface ?? entry.defaultSurface) === 'chat' && entrySetupLabel(entry) ? (
+          {shownSurface === 'chat' && entrySetupLabel(entry) ? (
             <span className="text-xs text-muted-foreground">{entrySetupLabel(entry)}</span>
           ) : null}
-          {shortcut ? <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut> : null}
+          {shownShortcut ? <DropdownMenuShortcut>{shownShortcut}</DropdownMenuShortcut> : null}
           {checked ? <Check className="size-3.5" aria-hidden="true" /> : null}
         </DropdownMenuItem>
       </AgentDefaultContextMenu>
     )
   }
+  const anchorShortcut = shortcutFor(surface)
   return (
     <AgentLaunchSetupButton
       draftScope={draftScope}
@@ -239,7 +248,9 @@ export const AgentPickerMenuRow = memo(function AgentPickerMenuRow({
                 <AgentIcon agent={entry.agent} size={14} />
               )}
               <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-              {shortcut ? <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut> : null}
+              {anchorShortcut ? (
+                <DropdownMenuShortcut>{anchorShortcut}</DropdownMenuShortcut>
+              ) : null}
               {launchBlocked ? (
                 <span
                   id={reasonId}

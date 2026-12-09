@@ -154,12 +154,10 @@ export async function createStructuredWorkerSessionForWorktree(args: {
     : requested
   const support = agentChatPermissionModes(args.agent)
   const { parentPermission } = args
-  // Another agent's own settings say nothing about this one's: the new-chat default, only for the owner's turn.
+  // Another agent's own settings say nothing about this one's: it takes the new-chat default.
   const inheritedMode =
     parentPermission?.mode === 'own' && parentPermission.agent !== args.agent
-      ? parentPermission.ownerTurn
-        ? undefined
-        : 'ask'
+      ? undefined
       : parentPermission?.mode
   // The create's explicit account wins over the project's seed. Only Claude chats take one.
   const account =

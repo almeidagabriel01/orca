@@ -194,12 +194,12 @@ it('skips future retryAtMs inactive Codex accounts even with force=true and resu
   })
 
   try {
-    await service.fetchInactiveCodexAccountsOnOpen({ force: true })
+    await service.fetchInactiveCodexAccountsOnOpen(true)
     expect(fetchCodexRateLimits).toHaveBeenCalledTimes(1)
 
     // Still inside Retry-After hold: forced refresh must admit zero reads.
     clock.mockReturnValue(now + 30_000)
-    await service.fetchInactiveCodexAccountsOnOpen({ force: true })
+    await service.fetchInactiveCodexAccountsOnOpen(true)
     expect(fetchCodexRateLimits).toHaveBeenCalledTimes(1)
 
     // Once Retry-After expires: forced refresh resumes.
@@ -212,7 +212,7 @@ it('skips future retryAtMs inactive Codex accounts even with force=true and resu
       status: 'ok'
     })
     clock.mockReturnValue(now + 61_000)
-    await service.fetchInactiveCodexAccountsOnOpen({ force: true })
+    await service.fetchInactiveCodexAccountsOnOpen(true)
     expect(fetchCodexRateLimits).toHaveBeenCalledTimes(2)
   } finally {
     service.stop()

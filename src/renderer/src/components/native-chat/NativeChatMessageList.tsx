@@ -146,6 +146,7 @@ export function NativeChatMessageList({
     shown,
     liveTurnKey,
     deliveryNotices,
+    journalSubmissions,
     inSubagent: subagentId !== null,
     agent: session.agent
   })
@@ -228,6 +229,7 @@ export function NativeChatMessageList({
     scrollToEnd: transcriptWindow.scrollToEnd,
     restoreScrollOffset: transcriptWindow.restoreScrollOffset,
     consumeProgrammaticScroll: transcriptWindow.consumeProgrammaticScroll,
+    takePendingApplicationGeometry: transcriptWindow.takePendingApplicationGeometry,
     reconcileReaderScroll: transcriptWindow.reconcileReaderScroll,
     onLeaveEnd: historyRetention.leaveEnd,
     onReturnToEnd: historyRetention.returnToEnd,

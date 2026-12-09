@@ -26,7 +26,6 @@ import {
   getRepositoryIconSectionId
 } from '@/components/settings/repository/repository-settings-targets'
 import { WslMoveProjectMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
-import { WslMovedRepoUseHereMenuItem } from '@/components/wsl-move/WslMovedUseHereMenuItem'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type {
   Repo,
@@ -146,7 +145,6 @@ export function RepoHeaderProjectActionsMenuContent({
         </DropdownMenuItem>
       ) : null}
       <WslMoveProjectMenuItem repo={repo} />
-      <WslMovedRepoUseHereMenuItem repo={repo} />
       <ProjectRunHostMenuSection repo={repo} />
       <DropdownMenuSeparator />
       <DropdownMenuItem

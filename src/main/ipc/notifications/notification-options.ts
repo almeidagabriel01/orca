@@ -10,9 +10,11 @@ import { formatUsageLimitResetClock } from '../../../shared/agent-session/failur
 import { formatAgentTypeLabel } from '../../../shared/agent-status/presentation/agent-type-label'
 import {
   fillNotificationPlaceholders,
+  formatNotificationAgentLabel,
   normalizeNotificationText,
   type NotificationTranslator
 } from './notification-text'
+import { buildUsageLimitNotificationOptions } from './notification-usage-limit'
 import type { NotificationDispatchRequest } from '../../../shared/notifications/notification-settings-types'
 import {
   hasSlackMentionMarkup,
@@ -21,7 +23,6 @@ import {
 
 const englishNotificationCopy: NotificationTranslator = (_key, fallback) => fallback
 
-const NOTIFICATION_AGENT_LABEL_MAX_LENGTH = 40
 const NOTIFICATION_TITLE_CONTEXT_MAX_LENGTH = 80
 const NOTIFICATION_BODY_PREVIEW_MAX_LENGTH = 180
 
@@ -73,37 +74,6 @@ export function notificationNeedsSlackReplyCheck(args: NotificationDispatchReque
     ) &&
     agentFailureSentence(args) === null
   )
-}
-
-function buildUsageLimitNotificationOptions(
-  args: NotificationDispatchRequest,
-  translate: NotificationTranslator
-): { title: string; body: string } {
-  const window =
-    args.usageLimitWindow === 'session'
-      ? translate('notifications.usageLimit.session', '5h')
-      : translate('notifications.usageLimit.weekly', 'weekly')
-  const account = normalizeNotificationText(
-    args.usageLimitAccount,
-    NOTIFICATION_AGENT_LABEL_MAX_LENGTH
-  )
-  const resets = args.usageLimitResetsAt
-    ? fillNotificationPlaceholders(
-        translate('notifications.usageLimit.resets', 'resets {{when}}'),
-        { when: formatUsageLimitResetClock(args.usageLimitResetsAt) }
-      )
-    : ''
-  return {
-    title: fillNotificationPlaceholders(
-      translate('notifications.usageLimit.title', '{{provider}} {{window}} limit: {{left}}% left'),
-      {
-        provider: formatNotificationAgentLabel(args.usageLimitProvider),
-        window,
-        left: String(args.usageLimitLeftPercent ?? 0)
-      }
-    ),
-    body: [account, resets].filter(Boolean).join(' · ')
-  }
 }
 
 function translateWorkspace(translate: NotificationTranslator): string {
@@ -196,6 +166,10 @@ function buildAgentTaskCompleteRichBody(
   if (failure) {
     return failure
   }
+  const pending = buildAgentPendingBody(args, translate)
+  if (pending) {
+    return pending
+  }
   // A reply written for Slack names people as Slack does; the notification shows names.
   const assistantMessage = normalizeNotificationText(
     args.agentLastAssistantMessage &&
@@ -207,12 +181,29 @@ function buildAgentTaskCompleteRichBody(
   if (assistantMessage) {
     return assistantMessage
   }
+  return buildAgentToolBody(args.agentToolName, args.agentToolInput, translate)
+}
 
-  const toolName = normalizeNotificationText(args.agentToolName, 60)
-  const toolInput = normalizeNotificationText(
-    args.agentToolInput,
-    NOTIFICATION_BODY_PREVIEW_MAX_LENGTH
-  )
+function buildAgentPendingBody(
+  args: NotificationDispatchRequest,
+  translate: NotificationTranslator
+): string | null {
+  const pending = args.agentPendingPrompt
+  if (!pending) {
+    return null
+  }
+  return 'question' in pending
+    ? normalizeNotificationText(pending.question, NOTIFICATION_BODY_PREVIEW_MAX_LENGTH)
+    : buildAgentToolBody(args.agentToolName, args.agentToolInput, translate)
+}
+
+function buildAgentToolBody(
+  rawToolName: string | undefined,
+  rawToolInput: string | undefined,
+  translate: NotificationTranslator
+): string | null {
+  const toolName = normalizeNotificationText(rawToolName, 60)
+  const toolInput = normalizeNotificationText(rawToolInput, NOTIFICATION_BODY_PREVIEW_MAX_LENGTH)
   if (toolName && toolInput) {
     return fillNotificationPlaceholders(
       translate('notifications.agentTool.usingWithInput', 'Using {{tool}}: {{input}}'),
@@ -319,10 +310,4 @@ function buildAgentTaskCompleteFallbackBody(
     ? `${args.repoLabel}${args.terminalTitle ? ` · ${args.terminalTitle}` : ''}`
     : (args.terminalTitle ??
         translate('notifications.taskComplete.body', 'A coding agent finished working.'))
-}
-
-function formatNotificationAgentLabel(agentType: string | null | undefined): string {
-  return formatAgentTypeLabel(
-    normalizeNotificationText(agentType, NOTIFICATION_AGENT_LABEL_MAX_LENGTH)
-  )
 }

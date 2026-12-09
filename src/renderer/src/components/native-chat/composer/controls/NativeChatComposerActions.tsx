@@ -186,6 +186,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   const sendButton = editSession ? (
     <Button
       type="button"
+      variant="composer-primary"
       size="sm"
       aria-label={t('components.native-chat.queuedMessages.save', 'Save')}
       aria-describedby={saveReason ? saveReasonId : undefined}
@@ -214,7 +215,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       }
       disabled={effectiveSendDisabled || (stops && isStopping)}
       onClick={handleCriticalAction}
-      variant={stops ? 'secondary' : 'default'}
+      variant={stops ? 'composer-secondary' : 'composer-primary'}
     >
       {stops ? (
         <Square className="size-3.5 fill-current" />

@@ -131,6 +131,8 @@ export type StructuredAgentSessionProviderChild = StructuredAgentSessionProvider
   /** Read adapter-held sends at each decision. */
   readonly heldSends?: () => ReadonlySet<string> | undefined
   readonly exitObservation?: DeferredStructuredAgentSessionEventSink['exitObservation']
+  /** Set synchronously if this child's adapter reported a lost relay outcome before serialized close finished. */
+  outcomeLost?: true
   close?: StructuredAgentSessionChildClose
 }
 
@@ -152,6 +154,8 @@ export type StructuredAgentSessionEndedChild = StructuredAgentSessionProviderChi
     duringStartup: boolean
     /** A kept agent that had ended before its acquisition: queued sends never reached it. */
     endedBeforeAcquire?: true
+    /** Relay connection dropped before exit was observed from the agent itself. */
+    outcomeLost?: true
     startedFor?: string
     observedAt?: number
     /** Order exit against acceptance; requested closes retain their original Stop boundary. */
@@ -214,7 +218,7 @@ export type StructuredAgentSessionHostDeps = {
   /** Whether picking another saved Antigravity account moves this usage-limited chat; absent: never. */
   canSwitchAntigravityAccount?: (record: AgentSessionRecord) => Promise<boolean>
   now?: () => number
-  idleSweep?: Pick<StructuredAgentSessionIdleSweepDeps, 'intervalMs' | 'idleMs'>
+  idleSweep?: Pick<StructuredAgentSessionIdleSweepDeps, 'intervalMs' | 'idleMs' | 'onTick'>
   /** Read when a turn ends and again before compacting, so a settings change applies at once. */
   idleCompaction?: { enabled: () => boolean }
   usageLimitAutoContinue?: StructuredAgentSessionUsageLimitAutoContinue
@@ -371,10 +375,7 @@ export type StructuredAgentSessionConversationDelivery = {
   /** Settle edges affect status/steer holds without rows or renewed idle activity. */
   afterSettleEdge: (sessionId: string, journal: AgentSessionJournal) => void
   dispose: () => void
-  adoptOpened: (
-    sessionId: string,
-    opened: OpenedStructuredAgentSessionConversation
-  ) => Promise<void>
+  adoptOpened: (id: string, opened: OpenedStructuredAgentSessionConversation) => Promise<void>
 }
 
 /** A message a session took, as its host admitted it. */

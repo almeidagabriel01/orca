@@ -287,7 +287,7 @@ export function createProviderAccountServices(
   startClaudeIdleRenewal({
     minutes: () => store.getUI().claudeIdleRenewalMinutes,
     accounts: () => store.getSettings().claudeManagedAccounts,
-    onRenewed: () => void rateLimits.fetchInactiveClaudeAccountsOnOpen({ notWithinMs: 0 })
+    onRenewed: () => void rateLimits.fetchInactiveClaudeAccountsOnOpen(false, false, 0)
   })
   // Every host runs the poll timer; ticks fetch only while a window or remote reader watches.
   rateLimits.start({ fetchImmediately: false })

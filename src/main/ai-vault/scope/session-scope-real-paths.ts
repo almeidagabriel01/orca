@@ -6,7 +6,7 @@ import type {
 } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
 import { sessionFileExecutionNamespace } from '../../../shared/ai-vault/scanning/ai-vault-scope-cwd-match'
-import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
+import { isWslBackedPath } from '../../wsl/filesystem/wsl-mapped-drive-last-known'
 import {
   hostPathsForRecordedCwd,
   readSessionHostPathMap,
@@ -28,8 +28,8 @@ export async function resolveAiVaultScopeRealPaths(
   const links: AiVaultScopeLink[] = []
   const mapped = hostPathMap ?? (await readSessionHostPathMap())
   for (const scopePath of scopePaths) {
-    // Windows cannot resolve Linux symlinks through a WSL UNC share.
-    if (!isAbsolute(scopePath) || parseWslUncPath(scopePath)) {
+    // Windows cannot resolve Linux symlinks through a WSL share, and the read boots a stopped distro.
+    if (!isAbsolute(scopePath) || isWslBackedPath(scopePath)) {
       continue
     }
     const realPath = await realpath(scopePath).catch(() => null)

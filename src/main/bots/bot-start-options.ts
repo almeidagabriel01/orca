@@ -1,9 +1,14 @@
 // The model and options a bot's new conversation starts on.
 import type { Bot } from '../../shared/bot-types'
 import { botLaunchSeedOptions } from '../../shared/bots/bot-launch'
-import { explicitStructuredLaunchSeedOptions } from '../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { usableChatAccountChoice } from '../claude-accounts/selection/claude-chat-account-choice'
+import {
+  explicitStructuredLaunchSeedOptions,
+  STRUCTURED_LAUNCH_SEED_OPTION_IDS
+} from '../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import { unpickedFastModeIsOff } from '../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
+import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 
 type LaunchSettings = Parameters<typeof explicitStructuredLaunchSeedOptions>[0]
 
@@ -34,4 +39,69 @@ export function botStartOptions(
 export function botStartAccount(bot: Pick<Bot, 'agent' | 'agentAccount'>): Record<string, string> {
   const account = usableChatAccountChoice(bot.agent, bot.agentAccount)
   return account ? { [AGENT_CHAT_ACCOUNT_OPTION_ID]: account } : {}
+}
+
+export function botEffectiveLaunchOptions(
+  settings: LaunchSettings,
+  bot: Pick<Bot, 'agent' | 'launch'>
+): Record<string, string> {
+  return supportedStructuredSeedOptions(
+    bot.agent,
+    botStartOptions(() => settings, bot, true)
+  )
+}
+
+export function botLaunchOptionsMatch(
+  agent: string,
+  recordOptions: Readonly<Record<string, string>> | undefined,
+  expectedOptions: Readonly<Record<string, string>>
+): boolean {
+  const saved = supportedStructuredSeedOptions(agent, recordOptions)
+  const expected = supportedStructuredSeedOptions(agent, expectedOptions)
+  const fastOff = unpickedFastModeIsOff(agent)
+  const norm = (opts: Record<string, string>, k: string) =>
+    k === 'fastMode' && opts[k] === 'false' && fastOff ? undefined : opts[k]
+  return STRUCTURED_LAUNCH_SEED_OPTION_IDS.every((key) => norm(saved, key) === norm(expected, key))
+}
+
+type ReusableChatStore = {
+  isSessionInBackground?: (sessionId: string) => boolean
+  getRecord: (id: string) => { provider: string; options?: Readonly<Record<string, string>> } | null
+} | null
+
+export function findReusableEmptyBotChat(
+  chats: readonly { chatId: string; empty: boolean }[],
+  tabbed: ReadonlySet<string>,
+  store: ReusableChatStore,
+  bot: Pick<Bot, 'agent' | 'launch'>,
+  reusable: (chatId: string) => boolean,
+  launchOptions?: (bot: Pick<Bot, 'agent' | 'launch'>) => Readonly<Record<string, string>>
+): string | null {
+  const expected =
+    launchOptions?.(bot) ??
+    supportedStructuredSeedOptions(bot.agent, botLaunchSeedOptions(bot.launch))
+  return (
+    chats.find((c) => {
+      const open = tabbed.has(c.chatId) || store?.isSessionInBackground?.(c.chatId) === true
+      const record = c.empty && open ? store?.getRecord(c.chatId) : null
+      return (
+        record?.provider === bot.agent &&
+        botLaunchOptionsMatch(bot.agent, record.options, expected) &&
+        reusable(c.chatId)
+      )
+    })?.chatId ?? null
+  )
+}
+
+/** The saved options the agent still offers; any it dropped are named in the log, not sent. */
+export function supportedBotLaunchOptions(
+  agent: Bot['agent'],
+  saved: Record<string, string>
+): Record<string, string> {
+  const launch = supportedStructuredSeedOptions(agent, saved)
+  const dropped = Object.keys(saved).filter((key) => !(key in launch))
+  if (dropped.length) {
+    console.warn(`[bots] ${agent} no longer offers ${dropped.join(', ')}; starting without them`)
+  }
+  return launch
 }

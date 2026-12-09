@@ -1,3 +1,5 @@
+import { formatAgentTypeLabel } from '../../../shared/agent-status/presentation/agent-type-label'
+
 export type NotificationTranslator = (key: string, fallback: string) => string
 
 // Fill after translating: headless, pre-init and wrapped translators only map keys to templates.
@@ -24,4 +26,12 @@ export function normalizeNotificationText(
   const safeTruncated =
     lastCode >= 0xd800 && lastCode <= 0xdbff ? truncated.slice(0, -1) : truncated
   return `${safeTruncated}…`
+}
+
+export const NOTIFICATION_AGENT_LABEL_MAX_LENGTH = 40
+
+export function formatNotificationAgentLabel(agentType: string | null | undefined): string {
+  return formatAgentTypeLabel(
+    normalizeNotificationText(agentType, NOTIFICATION_AGENT_LABEL_MAX_LENGTH)
+  )
 }

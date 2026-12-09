@@ -2,7 +2,10 @@ import type { AgentSessionAccountHome } from '../../../../shared/agent-session/l
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { UsageLimitAccountScope } from '../recovery/structured-agent-session-usage-limit-account-scope'
-import type { UsageLimitAccountSwitching } from '../recovery/structured-agent-session-usage-limit-account-types'
+import type {
+  UsageLimitAccountLabel,
+  UsageLimitAccountSwitching
+} from '../recovery/structured-agent-session-usage-limit-account-types'
 
 export type StructuredAgentSessionUsageLimitAutoContinue = UsageLimitAccountSwitching & {
   isEnabled: () => boolean
@@ -27,7 +30,10 @@ export type StructuredAgentSessionUsageLimitAutoContinue = UsageLimitAccountSwit
     home: AgentSessionAccountHome
   ) => string | undefined
   /** A saved account's name for the person, as the row shows it. */
-  accountLabel?: (provider: AgentSessionRecord['provider'], accountId: string) => string | undefined
+  accountLabel?: (
+    provider: AgentSessionRecord['provider'],
+    accountId: string
+  ) => UsageLimitAccountLabel | undefined
   /** Called when the provider's selected saved account changed; returns the unsubscribe. */
   subscribeAccounts?: (changed: () => void) => () => void
   /** Called when the set of providers with an open usage-limited chat changes. */

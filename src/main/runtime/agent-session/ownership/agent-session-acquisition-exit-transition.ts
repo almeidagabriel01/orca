@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { withRelayedRunRootExited } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
 import {
   agentSessionExecutionLocationsEqual,
   type AgentSessionRecord
@@ -65,12 +66,15 @@ export function withObservedAgentSessionExit(
   return record.lease.claimStatus === 'released' &&
     evidence?.kind === 'kill-delivered' &&
     evidence.ownerFence === fence
-    ? {
-        ...record,
-        lease: {
-          ...record.lease,
-          deathEvidence: { ...evidence, kind: 'exit-observed', observedAt }
-        }
-      }
+    ? withRelayedRunRootExited(
+        {
+          ...record,
+          lease: {
+            ...record.lease,
+            deathEvidence: { ...evidence, kind: 'exit-observed', observedAt }
+          }
+        },
+        fence
+      )
     : record
 }

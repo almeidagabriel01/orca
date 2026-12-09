@@ -9,6 +9,8 @@ import {
   supportsHeavyQueueControls
 } from './host-heavy-command-queue'
 
+type PidAction = Exclude<HeavyQueueAction, { action: 'slots' | 'priority-set' | 'priority-clear' }>
+
 const ACTION_TIMEOUT_MS = 10_000
 const MAX_ERROR_CHARS = 300
 
@@ -16,6 +18,12 @@ export function heavyQueueActionArgs(action: HeavyQueueAction): string[] {
   switch (action.action) {
     case 'move':
       return ['move', String(action.pid), action.to]
+    case 'move-to':
+      return ['move', String(action.pid), 'to', String(action.position)]
+    case 'priority-set':
+      return ['priority', 'set', action.project, ...(action.pauseOthers ? ['--pause-others'] : [])]
+    case 'priority-clear':
+      return ['priority', 'clear', action.project]
     case 'run-now':
       return ['run-now', String(action.pid), ...(action.extra ? ['--extra'] : [])]
     case 'cancel':
@@ -34,7 +42,7 @@ export function heavyQueueActionArgs(action: HeavyQueueAction): string[] {
 }
 
 /** Os mesmos controles, para uma linha da fila nativa. */
-function runNativeQueueAction(action: Exclude<HeavyQueueAction, { action: 'slots' }>): void {
+function runNativeQueueAction(action: PidAction): void {
   const service = peekQueueService()
   const id = service?.list().find((job) => nativeQueuePid(job.seq) === action.pid)?.id
   const done =
@@ -42,9 +50,11 @@ function runNativeQueueAction(action: Exclude<HeavyQueueAction, { action: 'slots
       ? false
       : action.action === 'move'
         ? service.move(id, action.to)
-        : action.action === 'run-now'
-          ? service.runNow(id)
-          : (action.action === 'cancel' || action.action === 'stop') && service.cancel(id)
+        : action.action === 'move-to'
+          ? service.move(id, action.position - 1)
+          : action.action === 'run-now'
+            ? service.runNow(id)
+            : (action.action === 'cancel' || action.action === 'stop') && service.cancel(id)
   if (!done) {
     throw new Error('heavy_queue_action_failed')
   }
@@ -52,7 +62,7 @@ function runNativeQueueAction(action: Exclude<HeavyQueueAction, { action: 'slots
 
 /** Runs one control through the host's own script; rejects with its message when it refuses. */
 export async function runHeavyQueueAction(action: HeavyQueueAction): Promise<void> {
-  if (action.action !== 'slots' && isNativeQueuePid(action.pid)) {
+  if ('pid' in action && isNativeQueuePid(action.pid)) {
     runNativeQueueAction(action)
     return
   }

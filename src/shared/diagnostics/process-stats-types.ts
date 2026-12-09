@@ -132,7 +132,17 @@ export type HeavyCommandQueue = {
   canMoveHost?: boolean
   /** What the script's admission sees now; absent from older scripts. */
   capacity?: HeavyQueueCapacity | null
+  /** Projects the script puts first (`priority set`); absent from older scripts. */
+  priorityProjects?: HeavyPriorityProject[]
   jobs: HeavyCommandJob[]
+}
+
+export type HeavyPriorityProject = {
+  name: string
+  /** Host epoch ms the priority ends; null while it has no end. */
+  until: number | null
+  /** While it has jobs, the script pauses everything else but deploys and releases. */
+  pauseOthers: boolean
 }
 
 export type HeavyQueueCapacity = {
@@ -219,7 +229,7 @@ export type HeavyCommandJob = {
   /** Stopped from outside the queue (kill -STOP, a freezer script): it keeps its memory and its slot. */
   extStopped?: boolean
   /** Who paused it: the brake, the owner (pause), or an outside kill -STOP. */
-  pausedBy?: 'freio' | 'dono' | 'externo'
+  pausedBy?: 'freio' | 'dono' | 'externo' | 'prioridade'
   /** The project whose priority moves this job ahead in the queue. */
   projectPriority?: string
   /** What the job's tree uses now, cpu as percent of one core; absent where the host does not measure it. */

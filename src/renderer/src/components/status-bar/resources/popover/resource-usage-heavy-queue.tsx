@@ -9,11 +9,7 @@ import type { HeavyCommandQueue } from '../../../../../../shared/diagnostics/pro
 import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import { useHostSectionCollapsed } from './resource-host-section'
 import { SECTION_TITLE_CLS } from './resource-usage-metrics'
-import {
-  buildHeavyQueueView,
-  heavyQueueMoveSteps,
-  withHeavyQueueOrder
-} from './resource-heavy-queue-view'
+import { buildHeavyQueueView, withHeavyQueueOrder } from './resource-heavy-queue-view'
 import { callHeavyQueueAction, useHeavyQueueActions } from './resource-heavy-queue-actions'
 import { SortableQueueRows } from './resource-heavy-queue-sortable'
 import { formatElapsed } from './resource-session-processes'
@@ -32,6 +28,11 @@ import {
   setHeavyJobRouteNote
 } from './resource-heavy-job-route'
 import { HeavyJobMoveCheckContext } from './resource-heavy-queue-move-items'
+import {
+  heavyJobProject,
+  QueuePriorityBar,
+  useHeavyPriority
+} from './resource-heavy-queue-priority'
 import { QueueMacOffloadBar, type QueueOffloadOverride } from './resource-heavy-queue-offload'
 
 const COLLAPSED_STORAGE_KEY = 'orca.resourceManager.heavyQueueCollapsed'
@@ -76,6 +77,7 @@ export function HostHeavyQueue({
     [queue, override]
   )
   const { run, runTask, pending, error } = useHeavyQueueActions(hostId)
+  const priority = useHeavyPriority(hostId, queue, runTask)
   const reorder = (pid: number, toIndex: number): void => {
     const all = view.waiting.filter((row) => row.can.startNow).map((row) => row.job.pid)
     // Script and native rows are two queues: a drag stays inside its own.
@@ -91,10 +93,8 @@ export function HostHeavyQueue({
     runTask(
       async () => {
         try {
-          // The script moves by up/down/top/bottom only, so a drop is a short run of those.
-          for (const to of heavyQueueMoveSteps(from, toIndex)) {
-            await callHeavyQueueAction(hostId, { action: 'move', pid, to })
-          }
+          // One absolute move: a job queued meanwhile cannot shift where the drop lands.
+          await callHeavyQueueAction(hostId, { action: 'move-to', pid, position: toIndex + 1 })
         } catch (cause) {
           setOverride(null)
           throw cause
@@ -111,6 +111,13 @@ export function HostHeavyQueue({
   const moveHosts: RowMoveHosts = {
     source,
     targets: source ? heavyMoveTargets(hostId, movableHosts) : [],
+    priorityOf: queue.controls
+      ? (job) => {
+          const project = heavyJobProject(job)
+          const active = priority.projects.some((p) => p.name === project)
+          return { project, active, toggle: () => priority.set(project, !active) }
+        }
+      : undefined,
     onMoveHost: (pid) => (target, plan) =>
       runTask(
         async () => {
@@ -284,6 +291,9 @@ export function HostHeavyQueue({
         </div>
       </div>
       {!collapsed && <QueueMacOffloadBar hostId={hostId} override={offloadOverride} />}
+      {!collapsed && (
+        <QueuePriorityBar priority={priority} local={hostId === 'local'} pending={pending} />
+      )}
       {!collapsed && suggestion && (
         <div
           data-queue-suggestion

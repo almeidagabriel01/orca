@@ -9,7 +9,7 @@ import type {
 import type { ExecMetrics, QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { JobHistoryStore } from './job-history-store'
 import { withoutLeased } from './lease-run'
-import type { QueueServiceDeps } from './queue-service-types'
+import type { MoveTo, QueueServiceDeps } from './queue-service-types'
 import { computeSignature } from './job-signature'
 
 export function defaultHostCapacity(
@@ -70,16 +70,21 @@ export function exitCodeOf(outcome: { exitCode: number | null; signal: string | 
   return outcome.signal ? { exitCode: outcome.signal === 'SIGKILL' ? 137 : 143 } : {}
 }
 
-/** Aplica o movimento na ordem que o usuário vê e fixa a posição de todos os que esperam. */
+/**
+ * Aplica o movimento na ordem que o usuário vê e fixa a posição de todos os que esperam.
+ * `to` número = índice absoluto (0-based) na ordem; `isProject` marca os de projeto prioritário, que vêm antes.
+ */
 export function reorderWaiting(
   jobs: QueueJob[],
   id: string,
-  to: 'up' | 'down' | 'top' | 'bottom'
-): QueueJob {
+  to: MoveTo | number,
+  isProject: (job: QueueJob) => boolean = () => false
+): { job: QueueJob; moved: MoveTo } {
   const order = jobs
     .filter((j) => j.status === 'waiting')
     .sort(
       (a, b) =>
+        Number(isProject(b)) - Number(isProject(a)) ||
         (a.manualRank ?? Infinity) - (b.manualRank ?? Infinity) ||
         b.priority - a.priority ||
         a.queuedAtMs - b.queuedAtMs ||
@@ -87,12 +92,15 @@ export function reorderWaiting(
     )
   const from = order.findIndex((j) => j.id === id)
   const [job] = order.splice(from, 1)
-  const target = { top: 0, bottom: order.length, up: from - 1, down: from + 1 }[to]
-  order.splice(Math.max(0, Math.min(order.length, target)), 0, job!)
-  order.forEach((j, index) => {
-    j.manualRank = index
+  const target =
+    typeof to === 'number' ? to : { top: 0, bottom: order.length, up: from - 1, down: from + 1 }[to]
+  const index = Math.max(0, Math.min(order.length, target))
+  order.splice(index, 0, job!)
+  order.forEach((j, i) => {
+    j.manualRank = i
   })
-  return job!
+  const moved = typeof to === 'number' ? (index === 0 ? 'top' : index < from ? 'up' : 'down') : to
+  return { job: job!, moved }
 }
 
 export const metricsOf = (outcome: ExecMetrics): ExecMetrics => ({

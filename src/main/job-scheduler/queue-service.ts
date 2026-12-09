@@ -5,6 +5,7 @@ import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-type
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import { createLeaseBook, type LeaseResult } from './lease-run'
 import { exclusiveGroupOf, planJobs } from './job-planner'
+import { computeSignature } from './job-signature'
 import { pickShortJobs } from './short-lane'
 import { createCpuBusyMeter, leasePlanning, tuneLeases } from './lease-tuning'
 import {
@@ -282,12 +283,15 @@ export function createQueueService(deps: QueueServiceDeps) {
       return false
     },
     /** Reordena só os que esperam, na ordem que o usuário vê. */
-    move(id: string, to: MoveTo): boolean {
+    move(id: string, to: MoveTo | number): boolean {
       if (jobs.get(id)?.status !== 'waiting') {
         return false
       }
-      const job = reorderWaiting([...jobs.values()], id, to)
-      void history.feedback(job.command, job.cwd, to).catch(() => undefined)
+      const projects = new Set(deps.scheduler().projectPriorities)
+      const { job, moved } = reorderWaiting([...jobs.values()], id, to, (j) =>
+        projects.has(computeSignature(j.command, j.cwd).repo)
+      )
+      void history.feedback(job.command, job.cwd, moved).catch(() => undefined)
       void pump()
       return true
     },

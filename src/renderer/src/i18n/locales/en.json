@@ -28748,7 +28748,15 @@
       "resumeFailed": "Couldn't resume it. {{value0}}",
       "pausedByOwner": "Paused by you; stays paused until you resume it",
       "pausedExternally": "Paused from outside (kill -STOP); resume it here",
-      "stillHolds": "Still holds {{value0}} MB ({{value1}} MB in swap)"
+      "stillHolds": "Still holds {{value0}} MB ({{value1}} MB in swap)",
+      "priorityChip": "Priority: {{value0}}",
+      "priorityOff": "Turn off priority for {{value0}}",
+      "priorityPauseOthers": "Pause others",
+      "priorityPauseOthersHint": "While {{value0}} has jobs, other running jobs pause. They resume on their own when it has none. Deploys and releases never pause.",
+      "priorityOn": "Prioritize project {{value0}}",
+      "priorityRemove": "Remove priority from {{value0}}",
+      "priorityFailed": "Couldn't change the priority. {{value0}}",
+      "pausedByPriority": "Paused so the priority project runs; resumes when it is done"
     },
     "hostChatsUpdateRequired": "Update {{value0}} to see its chats.",
     "tree": {

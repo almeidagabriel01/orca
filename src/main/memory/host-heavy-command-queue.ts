@@ -8,7 +8,7 @@ import type {
   HeavyCommandQueue,
   HeavyCommandWorkspace
 } from '../../shared/diagnostics/process-stats-types'
-import { parseHeavyBrakeFields } from './heavy-queue-brake-fields'
+import { parseHeavyBrakeFields, parseHeavyPriorityProjects } from './heavy-queue-brake-fields'
 import { parseHeavyJobMoveFields, parseHeavyQueueMoveFields } from './heavy-queue-move-fields'
 import {
   parseHeavyJobPlanFields,
@@ -138,7 +138,7 @@ type ScriptListing = {
   jobs: HeavyCommandJob[]
   slots: number | null
   controls: boolean
-} & Pick<HeavyCommandQueue, 'hostname' | 'peers' | 'canMoveHost' | 'capacity'>
+} & Pick<HeavyCommandQueue, 'hostname' | 'peers' | 'canMoveHost' | 'capacity' | 'priorityProjects'>
 
 function parseJobList(value: unknown): HeavyCommandJob[] {
   return Array.isArray(value)
@@ -155,10 +155,12 @@ export function parseHeavyQueueListing(value: unknown): ScriptListing | null {
     return null
   }
   const capacity = parseHeavyQueueCapacity(value.capacity)
+  const priorityProjects = parseHeavyPriorityProjects(value.priorityProjects)
   return {
     jobs: parseJobList(value.jobs),
     slots: isPositiveInteger(value.slots) ? value.slots : null,
     controls: true,
+    ...(priorityProjects.length > 0 ? { priorityProjects } : {}),
     ...parseHeavyQueueMoveFields(value),
     ...(capacity ? { capacity } : {})
   }
@@ -257,6 +259,7 @@ export async function readHeavyCommandQueue({
     ...(listing?.hostname !== undefined ? { hostname: listing.hostname } : {}),
     ...(listing?.canMoveHost ? { canMoveHost: true, peers: listing.peers ?? [] } : {}),
     ...(listing?.capacity ? { capacity: listing.capacity } : {}),
+    ...(listing?.priorityProjects ? { priorityProjects: listing.priorityProjects } : {}),
     jobs
   }
 }

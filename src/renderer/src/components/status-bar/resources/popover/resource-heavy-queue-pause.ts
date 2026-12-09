@@ -21,6 +21,12 @@ function whoPaused(job: HeavyCommandJob, t: Translate): string {
       'Paused by you; stays paused until you resume it'
     )
   }
+  if (job.pausedBy === 'prioridade') {
+    return t(
+      'resourceManager.heavyQueue.pausedByPriority',
+      'Paused so the priority project runs; resumes when it is done'
+    )
+  }
   if (job.pausedBy === 'externo') {
     return t(
       'resourceManager.heavyQueue.pausedExternally',

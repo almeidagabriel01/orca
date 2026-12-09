@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HeavyCommandJob } from '../../../../../../shared/diagnostics/process-stats-types'
 import { parseHeavyJobPlanFields } from '../../../../../../shared/diagnostics/heavy-queue-plan-fields'
-import {
-  buildHeavyQueueView,
-  cwdName,
-  heavyQueueMoveSteps,
-  withHeavyQueueOrder
-} from './resource-heavy-queue-view'
+import { buildHeavyQueueView, cwdName, withHeavyQueueOrder } from './resource-heavy-queue-view'
 
 const job = (pid: number, fields: Partial<HeavyCommandJob>): HeavyCommandJob => ({
   pid,
@@ -124,34 +119,5 @@ describe('buildHeavyQueueView', () => {
     expect(view.waiting[0].can).toEqual({ startNow: true, remove: true, stop: false })
     const reordered = buildHeavyQueueView(withHeavyQueueOrder(queue, [3, 2]))
     expect(reordered.waiting.map((row) => row.job.pid)).toEqual([3, 2])
-  })
-})
-
-describe('heavyQueueMoveSteps', () => {
-  // The script's op_move: pop the job, insert it at up i-1, down i+1, top 0, bottom end.
-  const apply = (order: number[], pid: number, to: string): number[] => {
-    const rest = order.filter((p) => p !== pid)
-    const i = order.indexOf(pid)
-    const at = { up: Math.max(i - 1, 0), down: i + 1, top: 0, bottom: rest.length }[to] ?? -1
-    rest.splice(at, 0, pid)
-    return rest
-  }
-
-  it('lands every job exactly where it was dropped', () => {
-    for (let count = 1; count <= 5; count++) {
-      for (let from = 0; from < count; from++) {
-        for (let to = 0; to < count; to++) {
-          const order = Array.from({ length: count }, (_, i) => i)
-          const moved = heavyQueueMoveSteps(from, to).reduce(
-            (current, step) => apply(current, from, step),
-            order
-          )
-          const expected = order.filter((p) => p !== from)
-          expected.splice(to, 0, from)
-          expect(moved).toEqual(expected)
-          expect(heavyQueueMoveSteps(from, to).length).toBeLessThanOrEqual(Math.abs(to - from))
-        }
-      }
-    }
   })
 })

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Copy, FolderOpen, MoreHorizontal, Pause, Play, Square, X, Zap } from 'lucide-react'
+import { Copy, FolderOpen, MoreHorizontal, Pause, Play, Square, Star, X, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -13,6 +13,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host
 import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import type { HeavyQueueRow } from './resource-heavy-queue-view'
 import { QueueMenuItem } from './resource-heavy-queue-row-menu-item'
+import type { RowPriority } from './resource-heavy-queue-priority'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
 import { RunOnHostItems, type HeavyJobMoveRequest } from './resource-heavy-queue-move-items'
 
@@ -27,7 +28,8 @@ export function QueueRowMenu({
   moveSource,
   moveTargets,
   onMoveHost,
-  onPauseToggle
+  onPauseToggle,
+  priority
 }: {
   hostId: string
   row: HeavyQueueRow
@@ -38,6 +40,7 @@ export function QueueRowMenu({
   moveTargets: readonly HeavyMoveHost[]
   onMoveHost: HeavyJobMoveRequest
   onPauseToggle: () => void
+  priority?: RowPriority
 }): React.JSX.Element {
   const t = useTranslate()
   const { job, can } = row
@@ -99,6 +102,26 @@ export function QueueRowMenu({
             />
             <DropdownMenuSeparator />
           </>
+        )}
+        {priority && (
+          <QueueMenuItem
+            icon={Star}
+            label={
+              priority.active
+                ? t(
+                    'resourceManager.heavyQueue.priorityRemove',
+                    'Remove priority from {{value0}}',
+                    {
+                      value0: priority.project
+                    }
+                  )
+                : t('resourceManager.heavyQueue.priorityOn', 'Prioritize project {{value0}}', {
+                    value0: priority.project
+                  })
+            }
+            reason={null}
+            onSelect={priority.toggle}
+          />
         )}
         <QueueMenuItem
           icon={Copy}

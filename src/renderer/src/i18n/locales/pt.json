@@ -27753,7 +27753,15 @@
       "resumeFailed": "Não deu para retomar. {{value0}}",
       "pausedByOwner": "Pausado por você; fica pausado até você retomar",
       "pausedExternally": "Pausado por fora (kill -STOP); retome por aqui",
-      "stillHolds": "Ainda ocupa {{value0}} MB ({{value1}} MB no swap)"
+      "stillHolds": "Ainda ocupa {{value0}} MB ({{value1}} MB no swap)",
+      "priorityChip": "Prioridade: {{value0}}",
+      "priorityOff": "Desligar a prioridade de {{value0}}",
+      "priorityPauseOthers": "Pausar os outros",
+      "priorityPauseOthersHint": "Enquanto {{value0}} tiver jobs, os outros que rodam ficam pausados. Eles retomam sozinhos quando ele fica sem job. Deploy e release nunca são pausados.",
+      "priorityOn": "Priorizar projeto {{value0}}",
+      "priorityRemove": "Tirar prioridade de {{value0}}",
+      "priorityFailed": "Não foi possível mudar a prioridade. {{value0}}",
+      "pausedByPriority": "Pausado para o projeto prioritário rodar; retoma quando ele terminar"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",

@@ -21,6 +21,7 @@ import {
   heavyJobEtaTooltip,
   heavyJobWaitText
 } from './resource-heavy-job-wait-text'
+import { pausedText, pauseToggle } from './resource-heavy-queue-pause'
 import { QueueRowConfirmBar, QueueRowSchedulerChip } from './resource-heavy-queue-row-parts'
 
 const CHIP_CLS =
@@ -82,12 +83,14 @@ function RowActions({
   row,
   pending,
   onConfirm,
+  onPauseToggle,
   moveHosts
 }: {
   hostId: string
   row: HeavyQueueRow
   pending: boolean
   onConfirm: (kind: ConfirmKind) => void
+  onPauseToggle: () => void
   moveHosts: RowMoveHosts
 }): React.JSX.Element {
   const t = useTranslate()
@@ -118,6 +121,7 @@ function RowActions({
         row={row}
         pending={pending}
         onConfirm={onConfirm}
+        onPauseToggle={onPauseToggle}
         moveSource={isNativeQueuePid(pid) ? null : moveHosts.source}
         moveTargets={isNativeQueuePid(pid) ? [] : moveHosts.targets}
         onMoveHost={moveHosts.onMoveHost(pid)}
@@ -175,11 +179,7 @@ export function QueueRow({
     job.status === 'waiting'
       ? heavyJobWaitText(row, t)
       : job.pausedAt
-        ? t(
-            'resourceManager.heavyQueue.pausedByBrake',
-            'Paused by the overload brake ({{value0}}); resumes on its own',
-            { value0: job.pauseWhy ?? '' }
-          )
+        ? pausedText(job, t)
         : (job.scheduler?.reason ?? null)
   // Won't use resources of its own: a dedupe follower, or a job holding a slot without CPU.
   const dimmed = Boolean(job.dedupeOf) || job.idle === true
@@ -204,6 +204,10 @@ export function QueueRow({
         })
       )
     }
+  }
+  const togglePause = (): void => {
+    const toggle = pauseToggle(job, t)
+    run(toggle.action, toggle.failure)
   }
   return (
     <li
@@ -342,6 +346,7 @@ export function QueueRow({
             row={row}
             pending={pending}
             onConfirm={setConfirm}
+            onPauseToggle={togglePause}
             moveHosts={moveHosts}
           />
         </div>

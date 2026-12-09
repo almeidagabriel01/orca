@@ -27745,6 +27745,12 @@
       "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimativa pelo histórico (confiança {{value0}})",
       "etaOriginDefault": "Estimativa padrão (confiança {{value0}})",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "pauseFailed": "Não deu para pausar. {{value0}}",
+      "resumeFailed": "Não deu para retomar. {{value0}}",
+      "pausedByOwner": "Pausado por você; fica pausado até você retomar",
+      "pausedExternally": "Pausado por fora (kill -STOP); retome por aqui",
       "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho"
     },
     "sessionProcesses": {

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Copy, FolderOpen, MoreHorizontal, Square, X, Zap } from 'lucide-react'
+import { Copy, FolderOpen, MoreHorizontal, Pause, Play, Square, X, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import type { HeavyQueueRow } from './resource-heavy-queue-view'
 import { QueueMenuItem } from './resource-heavy-queue-row-menu-item'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
@@ -25,7 +26,8 @@ export function QueueRowMenu({
   onConfirm,
   moveSource,
   moveTargets,
-  onMoveHost
+  onMoveHost,
+  onPauseToggle
 }: {
   hostId: string
   row: HeavyQueueRow
@@ -35,6 +37,7 @@ export function QueueRowMenu({
   moveSource: HeavyMoveHost | null
   moveTargets: readonly HeavyMoveHost[]
   onMoveHost: HeavyJobMoveRequest
+  onPauseToggle: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const { job, can } = row
@@ -117,6 +120,25 @@ export function QueueRowMenu({
           onSelect={() => void window.api.shell.openPath(job.cwd, LOCAL_EXECUTION_HOST_ID)}
         />
         <DropdownMenuSeparator />
+        {job.status === 'running' && !isNativeQueuePid(job.pid) && (
+          <QueueMenuItem
+            icon={job.pausedAt ? Play : Pause}
+            label={
+              job.pausedAt
+                ? t('resourceManager.heavyQueue.resume', 'Resume')
+                : t('resourceManager.heavyQueue.pause', 'Pause')
+            }
+            reason={
+              can.stop
+                ? null
+                : t(
+                    'resourceManager.heavyQueue.reasonCantStop',
+                    "This host's heavy queue can't stop commands; update it"
+                  )
+            }
+            onSelect={onPauseToggle}
+          />
+        )}
         {!waiting ? (
           <QueueMenuItem
             icon={Square}

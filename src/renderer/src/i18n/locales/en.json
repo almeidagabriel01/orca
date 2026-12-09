@@ -28740,6 +28740,12 @@
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "pause": "Pause",
+      "resume": "Resume",
+      "pauseFailed": "Couldn't pause it. {{value0}}",
+      "resumeFailed": "Couldn't resume it. {{value0}}",
+      "pausedByOwner": "Paused by you; stays paused until you resume it",
+      "pausedExternally": "Paused from outside (kill -STOP); resume it here",
       "pausedByBrake": "Paused by the overload brake ({{value0}}); resumes on its own"
     },
     "hostChatsUpdateRequired": "Update {{value0}} to see its chats.",

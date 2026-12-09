@@ -22,6 +22,10 @@ export function heavyQueueActionArgs(action: HeavyQueueAction): string[] {
       return ['cancel', String(action.pid)]
     case 'stop':
       return ['stop', String(action.pid)]
+    case 'pause':
+      return ['pause', String(action.pid)]
+    case 'resume':
+      return ['resume', String(action.pid)]
     case 'slots':
       return ['slots', String(action.slots)]
     case 'move-host':
@@ -40,7 +44,7 @@ function runNativeQueueAction(action: Exclude<HeavyQueueAction, { action: 'slots
         ? service.move(id, action.to)
         : action.action === 'run-now'
           ? service.runNow(id)
-          : action.action !== 'move-host' && service.cancel(id)
+          : (action.action === 'cancel' || action.action === 'stop') && service.cancel(id)
   if (!done) {
     throw new Error('heavy_queue_action_failed')
   }

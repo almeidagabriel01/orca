@@ -60,7 +60,8 @@ it('offers a local C:\\ folder its runtime setting while Settings is scoped to a
       settingsProjectHostSelection: {},
       settingsProjectSetupSelection: {},
       repos: [folderRepo],
-      repoHooksMap: {}
+      repoHooksMap: {},
+      settingsHostScope: { target: { kind: 'local' } }
     },
     navigation: { getSectionSearchEntries: () => [], projectByRepoId: new Map() },
     view: { isSectionMounted: () => true },

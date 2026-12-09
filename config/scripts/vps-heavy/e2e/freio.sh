@@ -100,3 +100,10 @@ mkdir -p $T/w/pa $T/w/pb; K='sleep 77'
 for i in 1 2; do echo "{\"t\":1,\"k\":\"$K\",\"proj\":\"pa\",\"memMB\":6000,\"cpu\":1,\"durationS\":100,\"rc\":0,\"pss\":true}" >> $T/s/history.jsonl; echo "{\"t\":1,\"k\":\"$K\",\"proj\":\"pb\",\"memMB\":300,\"cpu\":1,\"durationS\":100,\"rc\":0,\"pss\":true}" >> $T/s/history.jsonl; done
 (cd $T/w/pb && $V --no-dedupe sleep 77 >/dev/null 2>&1 &); nap 3
 ok "estimativa usa o histórico do próprio projeto" '$V ls --json | python3 -c "import json,sys;j=[x for x in json.load(sys.stdin)[\"jobs\"] if \"sleep 77\" in x[\"command\"]][0];sys.exit(0 if j[\"estimate\"][\"memMB\"]<1000 else 1)"'; pkill -f "[s]leep 77"
+# 15. pausa do dono usa cgroup.freeze, não expira com o freio e o resume vale com o freio ligado
+nopause; conf ',"maxPauseS":4'; job a --no-dedupe sleep 90; nap 8; P=$(pidof_ "sleep 90"); $V pause $P >/dev/null; CG=$(cgof $P)
+ok "pausa do dono congela o cgroup" 'grep -q "frozen 1" $CG/cgroup.events'; nap 10
+ok "pausa do dono não expira nem é retomada pelo freio" '$V ls | grep -q "PAUSADO (dono)"'
+$V resume $P >/dev/null; ok "resume retoma com o freio ligado" 'until_ "grep -q \"frozen 0\" $CG/cgroup.events" 25'
+job b --no-dedupe sleep 91; nap 2; hot; nap 14; ok "depois do resume manual o freio não repausa o mesmo job" '[ -z "$(paused | grep -x $P)" ]'; nopause
+ok "pause de pid que não é job falha" '! $V pause 1 2>/dev/null'

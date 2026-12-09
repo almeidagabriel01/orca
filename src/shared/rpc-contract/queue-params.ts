@@ -51,7 +51,11 @@ export const QueueWaitParams = lazyZodSchema(() =>
   z.object({ jobId: jobIdSchema(), timeoutMs: z.number().int().min(0).max(600_000).optional() })
 )
 export const QueueMoveParams = lazyZodSchema(() =>
-  z.object({ jobId: jobIdSchema(), to: z.enum(['up', 'down', 'top', 'bottom']) })
+  z.object({
+    jobId: jobIdSchema(),
+    /** A number is the absolute 0-based place in the waiting order. */
+    to: z.union([z.enum(['up', 'down', 'top', 'bottom']), z.number().int().min(0).max(10_000)])
+  })
 )
 export const QueueReleaseParams = lazyZodSchema(() =>
   z.object({

@@ -9,15 +9,15 @@ nap() { read -t $1 <> <(:); }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; nap 0.2; done; return 1; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fi; }
 conf() { echo "{\"brake\":{\"sustainS\":2,\"relieveS\":3,\"pauseGapS\":2,\"resumeGapS\":2,\"maxPauseS\":60,\"immuneS\":1$1}}" > $C/native.json; }
-hot() { echo '{"cpu":95}' > $T/s/fake-brake.json; }; calm() { echo '{}' > $T/s/fake-brake.json; }
+hot() { echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }; calm() { echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }
 job() { ($V "${@:2}" >/dev/null 2>$T/err.$1 &); }  # job <nome> [flags] cmd...
 pidof_() { pgrep -f "$V.*$1" | head -1; }
 st() { ps -o stat= -p $1 | tr -d ' '; }
 cgof() { python3 -c "import json;print(json.load(open('$T/s/jobs/$1.json')).get('cg',''))" 2>/dev/null; }
 frozen() { grep -q 'frozen 1' $(cgof $1)/cgroup.events 2>/dev/null; }
 paused() { $V ls --json | python3 -c 'import json,sys;print(",".join(str(j["pid"]) for j in json.load(sys.stdin)["jobs"] if j.get("pausedAt")))'; }
-softclean() { calm; $V brake resume >/dev/null; pkill -f "[s]leep 9[0-9]"; nap 1; rm -rf $T/s/{jobs,order,busy,paused,pause-meta,brake.json,brake-state.json,fake-brake.json}; mkdir -p $T/s/paused $T/s/pause-meta; }
-nopause() { calm; $V brake resume >/dev/null; pkill -f "[s]leep 9[0-9]"; nap 1; rm -rf $T/s/{jobs,order,busy,paused,pause-meta,brake.json,combos.json,brake-state.json,fake-brake.json}; mkdir -p $T/s/paused $T/s/pause-meta; }
+softclean() { calm; $V brake resume >/dev/null; pkill -f "[s]leep 9[0-9]"; nap 1; rm -rf $T/s/{jobs,order,busy,paused,pause-meta,brake.json,brake-state.json}; mkdir -p $T/s/paused $T/s/pause-meta; }
+nopause() { calm; $V brake resume >/dev/null; pkill -f "[s]leep 9[0-9]"; nap 1; rm -rf $T/s/{jobs,order,busy,paused,pause-meta,brake.json,combos.json,brake-state.json}; mkdir -p $T/s/paused $T/s/pause-meta; }
 
 conf ""; calm
 # 1. pausa o mais novo, congela no cgroup, mostra no ls, retoma quando alivia
@@ -81,7 +81,7 @@ $V priority set alvo >/dev/null; kill $(pidof_ "sleep 9000"); until_ '$V ls | gr
 ok "projeto prioritário passa à frente de quem esperava antes" '$V ls | grep "^running" | grep -q "sleep 9200"'
 ok "ls mostra o motivo" '$V ls | grep -q "projeto prioritário: alvo"'
 # 11. congelar zera a CPU da árvore inteira (inclusive filho em outra sessão) e manda a memória para o swap
-nopause; conf ""; echo '{}' > $T/s/fake-brake.json
+nopause; conf ""; echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
 job a --no-dedupe sh -c 'setsid sh -c "while :; do :; done" & python3 -c "b=bytearray(150<<20)
 while True: pass"'; nap 1; job b --no-dedupe sleep 9100; nap 8; hot; until_ '[ -n "$(paused)" ]' 200
 A=$(pidof_ "while"); [ -z "$A" ] && A=$(pidof_ "python3 -c")
@@ -90,7 +90,7 @@ ok "pausado: a CPU do escopo inteiro para (inclui filho em outra sessão)" '[ -n
 ok "ls mostra o que o congelado ainda ocupa" '$V ls | grep PAUSADO | grep -q "ainda ocupa"'
 calm; $V brake resume >/dev/null; ok "retomado, o escopo volta a gastar CPU" 'until_ "[ \"\$(grep \"frozen\" $CG/cgroup.events | cut -d\" \" -f2)\" = 0 ]" 25'; nopause
 # 12. sinais novos: swap em thrashing aciona o freio
-job a --no-dedupe sleep 9000; nap 2; echo '{"swapIO":900,"swapPct":60}' > $T/s/fake-brake.json; nap 16
+job a --no-dedupe sleep 9000; nap 2; echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":900,"swapPct":60}' > $T/s/fake-brake.json; nap 16
 ok "swap em thrashing aciona o freio" '$V ls | grep -q "freio ATIVO.*swap"'; nopause
 # 13. job parado por fora (kill -STOP) aparece e não é tratado como ocioso
 job a --no-dedupe sleep 9000; nap 8; kill -STOP $(pgrep -f "^sleep 9000"); until_ '$V ls | grep -q "PAUSADO (externo)"' 120

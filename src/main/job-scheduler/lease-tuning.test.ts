@@ -1,5 +1,5 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-scheduler-types'
@@ -96,7 +96,7 @@ function setup(tuning: Record<string, unknown>, autoConcurrency = true) {
 
 describe('automatic maximum for script leases', () => {
   it('rises one step at a time while healthy and stops at the vps-heavy ceiling', async () => {
-    const { service, running, pass } = setup({})
+    const { service, running, pass } = setup({ minJobs: 2 })
     await flush()
     const first = running().length
     await pass()
@@ -119,6 +119,16 @@ describe('automatic maximum for script leases', () => {
       await finish(4)
       expect(running().length).toBeLessThanOrEqual(2)
     }
+  })
+
+  it('never starves the queue: CPU saturated by outside work keeps four jobs running', async () => {
+    const { service, host, running, pass } = setup({})
+    host.cpu = 1
+    await pass()
+    await pass()
+    const floor = Math.min(4, Math.max(2, Math.round(cpus().length * 0.6)))
+    expect(service.autoMax()).toBe(floor)
+    expect(running().length).toBeGreaterThanOrEqual(floor)
   })
 
   it('honours maxJobs from native.json and a lower vps-heavy slots, live', async () => {

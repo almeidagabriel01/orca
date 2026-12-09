@@ -68,7 +68,7 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['queue', 'move'],
     summary: 'Reorder a waiting job',
-    usage: 'orca queue move --job <id> --to up|down|top|bottom [--json]',
+    usage: 'orca queue move --job <id> --to up|down|top|bottom|<position> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'job', 'to'],
     examples: ['orca queue move --job a1b2c3d4 --to top']
   }

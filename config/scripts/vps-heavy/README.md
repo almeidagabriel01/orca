@@ -51,14 +51,14 @@ Teto (`vps-heavy slots`), `fast-slots` e `limits` continuam valendo.
 
 O máximo de jobs pesados sobe e desce sozinho. O teto é sempre o de `vps-heavy slots`.
 
-| chave                | padrão        | o que é                                          |
-| -------------------- | ------------- | ------------------------------------------------ |
-| `autoMax`            | `true`        | `false` volta ao teto fixo                       |
-| `minJobs`            | `2`           | piso                                             |
-| `maxJobs`            | `64`          | teto do ajuste, além do `vps-heavy slots`        |
-| `cpuLow` / `cpuHigh` | `0.9`/`0.98`  | CPU ocupada (0 a 1): sobe até Low, desce em High |
-| `raiseS` / `lowerS`  | `60`/`30`     | segundos entre um degrau e outro                 |
-| `reserveMB`          | ajuste do app | memória que o ajuste deixa livre                 |
+| chave                | padrão                   | o que é                                          |
+| -------------------- | ------------------------ | ------------------------------------------------ |
+| `autoMax`            | `true`                   | `false` volta ao teto fixo                       |
+| `minJobs`            | 60% dos núcleos (mín. 2) | piso: CPU cheia não desce abaixo                 |
+| `maxJobs`            | `64`                     | teto do ajuste, além do `vps-heavy slots`        |
+| `cpuLow` / `cpuHigh` | `0.9`/`0.98`             | CPU ocupada (0 a 1): sobe até Low, desce em High |
+| `raiseS` / `lowerS`  | `60`/`30`                | segundos entre um degrau e outro                 |
+| `reserveMB`          | ajuste do app            | memória que o ajuste deixa livre                 |
 
 O interruptor "automático" nas Configurações do Orca também desliga.
 

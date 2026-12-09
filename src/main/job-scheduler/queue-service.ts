@@ -5,7 +5,6 @@ import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-type
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import { createLeaseBook, type LeaseResult } from './lease-run'
 import { exclusiveGroupOf, planJobs } from './job-planner'
-import { computeSignature } from './job-signature'
 import { pickShortJobs } from './short-lane'
 import { createCpuBusyMeter, leasePlanning, tuneLeases } from './lease-tuning'
 import {
@@ -38,6 +37,8 @@ export function createQueueService(deps: QueueServiceDeps) {
   let sequence = 0
   const cpuBusy = deps.cpuBusy ?? createCpuBusyMeter()
   let leaseMax: number | null = null
+  /** Jobs de projeto com prioridade no último plano (inclui a com validade). */
+  let top = new Set<string>()
 
   const ensureHistoryLoaded = (): Promise<unknown> => {
     historyLoaded ??= history.load().catch(() => history.get())
@@ -74,6 +75,7 @@ export function createQueueService(deps: QueueServiceDeps) {
       (j) => j.status === 'running' || j.status === 'waiting'
     )
     const { records, braking } = await gatherPlanRecords(deps, settings, nowMs, activeNative)
+    top = new Set(records.flatMap((r) => (r.projectPriority ? [r.jobId] : [])))
     if (records.length === 0) {
       return []
     }
@@ -287,10 +289,7 @@ export function createQueueService(deps: QueueServiceDeps) {
       if (jobs.get(id)?.status !== 'waiting') {
         return false
       }
-      const projects = new Set(deps.scheduler().projectPriorities)
-      const { job, moved } = reorderWaiting([...jobs.values()], id, to, (j) =>
-        projects.has(computeSignature(j.command, j.cwd).repo)
-      )
+      const { job, moved } = reorderWaiting([...jobs.values()], id, to, (j) => top.has(j.id))
       void history.feedback(job.command, job.cwd, moved).catch(() => undefined)
       void pump()
       return true

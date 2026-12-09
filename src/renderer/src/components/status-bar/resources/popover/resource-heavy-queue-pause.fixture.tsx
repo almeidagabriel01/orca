@@ -53,6 +53,7 @@ const host: ResourceHostSummary = {
         maxCpu: 14,
         cap: 4
       },
+      priorityProjects: [{ name: 'shop', until: null, pauseOthers: true }],
       jobs: [
         job(1, {
           pausedAt: NOW - MIN,
@@ -60,7 +61,16 @@ const host: ResourceHostSummary = {
           pauseWhy: 'CPU',
           frozen: { memMB: 512, swapMB: 2048, containers: 0 }
         }),
-        job(2, { slot: 2, command: 'pnpm test' })
+        job(2, { slot: 2, command: 'pnpm test', projectPriority: 'shop' }),
+        job(3, {
+          status: 'waiting',
+          slot: null,
+          position: 1,
+          ordered: true,
+          startedAt: null,
+          projectPriority: 'shop',
+          command: 'pnpm lint'
+        })
       ]
     }
   },
@@ -102,4 +112,9 @@ export const runningMenuPt = defineFixture({
   width: 512,
   render,
   interact: inPortuguese(openMenu(1))
+})
+export const priorityMenuPt = defineFixture({
+  width: 512,
+  render,
+  interact: inPortuguese(openMenu(2))
 })

@@ -473,9 +473,10 @@ def capacity(run=None):
     def need(d):  # sem histórico: começa pequeno e sobe pelo RSS medido
         e, rss = est_of(d), tree_mb(d)
         return max(0, (e["memMB"] if e["samples"] else max(e["memMB"], int(rss * 1.5))) - rss)
-    reserved = sum(need(d) for d in (running_jobs() if run is None else run)
-                   if not is_idle(d) and not d.get("hold") and time.time() - (d.get("startedAt") or 0) < RAMP_S)
-    return {"memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "freeMB": int(avail - lim["marginMB"] - reserved),
+    needs = [need(d) for d in (running_jobs() if run is None else run)
+             if not is_idle(d) and not d.get("hold") and time.time() - (d.get("startedAt") or 0) < RAMP_S]
+    reserved = sum(needs)
+    return {"memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - lim["marginMB"] - reserved),
             "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
 def job_text(d):  # comando + conteúdo dos scripts citados nos primeiros argumentos
@@ -646,7 +647,7 @@ def on_lock(d):  # rodando mas parado no lockf/flock (o filho ainda não lançou
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
     return any(os.path.basename(snap[c]["args"].split()[0]) in ("lockf", "flock") and not kids.get(c) for c in kids.get(str(d.get("pid")), []))
 
-def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
+def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
     heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
@@ -660,6 +661,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
     fresh = any(not est_of(d)["samples"] and now - (d.get("startedAt") or 0) < UNKNOWN_GAP_S for d in heavy)
     excl = any(d.get("exclusive") for d in heavy)  # exclusivo rodando: só passam pequenos que cabem
     small = excl  # exclusivo esperando também reserva a memória dele e só deixa pequenos passarem
+    held = 0  # memória reservada para o 1º da fila nesta passada
     out, head, stop, taken = {}, True, None, set()  # taken: grupos de quem vai começar antes de mim
     if any(is_strict(d) for d in heavy): stop = {"code": "strict"}
     for p in keep:
@@ -668,7 +670,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
         e = est_of(d)
         lk = ext_lock(d)
         if lk and lock_busy(lk): out[p] = {"code": "lock", "path": os.path.basename(lk)}; continue  # trava externa ocupada: nem entra
-        if d.get("sched", 0) < SCHED and p != me_pid: out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
+        if d.get("sched", 0) < SCHED and p != me_pid and not (explain and d.get("nativeId")): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
         if blocked(p) or (group_of(d) or None) in taken:
             out[p] = {"code": "group"}
             if d.get("exclusive"): free, small = free - e["memMB"], True  # exclusivo preso por grupo também reserva
@@ -697,6 +699,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
         sh = bool(sc and sc["shortBypass"] and e["samples"] >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"] and e["memMB"] <= sc["shortMaxMB"])
         fits = e["memMB"] <= (free + c["reservedMB"] if sh else free) and (cpu + e["cpu"] <= c["maxCpu"] or n < c["minRun"]) \
             and n < c["cap"] + (sc["shortExtra"] if sh else 0) and (not small or e["durationS"] <= SMALL_S)
+        # mínimo garantido: com poucos rodando, a maior reserva de rampa, a reserva do 1º e a CPU cheia não seguram quem cabe na memória real
+        fits = fits or bool(sc and n < min(sc["guaranteeJobs"], c["cap"]) and not small and e["memMB"] <= free + held + c["bigMB"])
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
         if floor or fits:  # piso: nada pesado roda
             floor, free, cpu, n, out[p] = False, free - e["memMB"], cpu + e["cpu"], n + 1, None
@@ -707,7 +711,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
             out[p] = {"code": "cap"} if n >= c["cap"] else {"code": "memory", "needMB": e["memMB"], "freeMB": int(free)} \
                 if e["memMB"] > free else {"code": "cpu", "load": round(cpu, 1), "maxLoad": c["maxCpu"]} \
                 if cpu + e["cpu"] > c["maxCpu"] else {"code": "exclusive"}
-            if head and out[p]["code"] == "memory" and now - d.get("queuedAt", now) >= HEAD_S: free -= e["memMB"]  # reserva de cabeça
+            if head and out[p]["code"] == "memory" and now - d.get("queuedAt", now) >= HEAD_S: free -= e["memMB"]; held = e["memMB"]  # reserva de cabeça
         head = False
     return out, c
 
@@ -724,6 +728,7 @@ def reason(w, cap):
             "brake": lambda: "freio: máquina sobrecarregada (" + ", ".join(w.get("why") or ["sustentada"]) + "); não admite até aliviar",
             "combo": lambda: "combinação que já sobrecarregou a máquina: espera " + ", ".join(x.replace("out:", "fora da fila: ") for x in w["with"])[:80],
             "order": lambda: "espera a vez na ordem",
+            "orca": lambda: (f"limite automático {n}" if (n := jload(f"{CONF}/orca-queue.json", {}).get("autoMax")) else "a fila do Orca ainda não deu a vaga") + f"; cabe na máquina, {w['running']} rodando (fila do Orca)",
             "ramp": lambda: "outro job novo ainda subindo; espera medir a memória dele",
             "dedupe": lambda: f"mesmo comando que {w['pid']}; reaproveita o resultado",
             }.get(w["code"], lambda: w["code"])()
@@ -741,7 +746,10 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
     for j in rd: j["etaS"] = max(0, int(j["estimate"]["durationS"] - (now - (j.get("startedAt") or now))))
     heavy = [str(j["pid"]) for j in wait if not j["direct"] and not j["lane"] and not j.get("dedupeOf")]
     heavy += [str(j["pid"]) for j in wait if not j["direct"] and j["lane"] and not j.get("dedupeOf")]  # rápidas transbordam no fim
-    w, cap = admit_walk(heavy, lambda p: (group_of(load(p) or {}) or "") in busy, rd)
+    w, cap = admit_walk(heavy, lambda p: (group_of(load(p) or {}) or "") in busy, rd, explain=True)
+    for q, x in list(w.items()):  # o script deixaria entrar, mas quem não deu a vaga é a fila do Orca: diga isso
+        d = load(q) or {}
+        if x is None and d.get("nativeId") and d.get("sched", 0) < SCHED: w[q] = {"code": "orca", "running": len(rd)}
     rem = sorted(j["etaS"] for j in rd if not j.get("idle") and not j.get("lane"))
     ahead, fast_ahead = 0, False
     for j in wait:
@@ -1464,7 +1472,7 @@ BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh"
              "ioPsiHigh": 40, "ioPsiLow": 15, "freeMemMB": 1200, "freeMemOkMB": 2000, "loadPerCore": 3.0, "loadPerCoreOk": 2.0,
              "sustainS": 20, "relieveS": 40, "pauseGapS": 15, "resumeGapS": 10, "maxPauseS": 300, "immuneS": 600, "maxPausesPerJob": 3,
              "minRunning": 1, "pauseTests": False, "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
-             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "swapIoHigh": 300, "swapPctMin": 25, "ioSomeHigh": 90, "diskMinGB": 5, "reclaim": True, "reclaimMB": 128, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
+             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "swapIoHigh": 300, "swapPctMin": 25, "ioSomeHigh": 90, "diskMinGB": 5, "guaranteeJobs": 4, "reclaim": True, "reclaimMB": 128, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
 TEST_RX = re.compile(r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b")
 CLASS_RX = re.compile(r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java", re.I)
 def brake_conf(force=False):  # None: freio desligado ou sem Linux/PSI (force: devolve a config mesmo desligado)

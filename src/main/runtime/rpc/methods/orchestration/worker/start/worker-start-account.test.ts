@@ -65,7 +65,8 @@ async function start(scenario: Start) {
   vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue()
   vi.spyOn(runtime, 'getTerminalLaunch').mockReturnValue(
     scenario.terminalAgent
-      ? { agent: scenario.terminalAgent as never, worktreeId: WORKSPACE }
+      ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double, only the fields read here are set.
+        { agent: scenario.terminalAgent as never, worktreeId: WORKSPACE }
       : null
   )
   vi.spyOn(runtime, 'resolveStructuredAgentSessionCreateIntent').mockImplementation(
@@ -79,6 +80,7 @@ async function start(scenario: Start) {
       options: {}
     })
   )
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double, only the fields read here are set.
   setStructuredAgentSessionHost({
     create,
     captureAgentStartDestination: () => null,

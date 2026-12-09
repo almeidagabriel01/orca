@@ -148,8 +148,10 @@ export function readWorkerResumeSession(
           providerSession,
           captureHostId: getConnectionExecutionHostId(connectionId),
           ...(launchConfig ? { launchConfig } : {}),
-          ...(isNineRouterAgent(launchAgent as string)
-            ? { launchAgent: launchAgent as TuiAgent }
+          ...(typeof launchAgent === 'string' &&
+          isNineRouterAgent(launchAgent) &&
+          isTuiAgent(launchAgent)
+            ? { launchAgent }
             : {})
         }
       : null

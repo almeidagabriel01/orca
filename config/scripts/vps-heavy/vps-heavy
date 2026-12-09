@@ -652,7 +652,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None):  # {pid: None (começa) | 
     heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
     free, cpu, n, floor = c["freeMB"], c["cpuBusy"], sum(1 for d in heavy if not d.get("extra")), not heavy
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True)
-    if bc and bc["countOutside"]: n += len(outside_jobs())  # o que os agentes rodam direto também ocupa vaga
+    # o que os agentes rodam direto também ocupa vaga: só os pesados de verdade e no máximo metade do teto (memória e CPU já os contam)
+    if bc and bc["countOutside"]: n += min(c["cap"] // 2, sum(1 for o in outside_jobs() if o["cpu"] >= 50 or o["rssMB"] >= 1000))
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
     paused_n = len(os.listdir(PAUSED)) if bc else 0
     # um job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
@@ -788,7 +789,12 @@ def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
         return False
     return inside
 
-def outside_jobs():  # pesados fora da fila (sem wrapper vivo como ancestral), agrupados pela raiz; só avisa
+OUT_CACHE = []  # (instante, resultado): um `ls` varre o fora da fila várias vezes
+def outside_jobs():
+    if OUT_CACHE and time.time() - OUT_CACHE[0][0] < 3: return OUT_CACHE[0][1]
+    OUT_CACHE[:] = [(time.time(), scan_outside())]
+    return OUT_CACHE[0][1]
+def scan_outside():  # pesados fora da fila (sem wrapper vivo como ancestral), agrupados pela raiz; só avisa
     snap, m = snapshot(), {}
     inside = queue_ctx(snap)
     for p, i in snap.items():
@@ -2145,7 +2151,7 @@ def main(a):
                 if not re.fullmatch(r"[1-9][0-9]*", a[3]): print("vps-heavy: move <pid> to <N> (N >= 1)", file=sys.stderr); return 2
                 a = a[:2] + ["to:" + a[3]]
             to = (a[2] if a[2] != "to:1" else "top") if c == "move" else "top" if c == "run-now" and len(a) == 2 else None
-            if to and to.startswith("to:"): to = None  # ponytail: to:N>1 não vai ao espelho nativo
+            if to and to.startswith("to:"): to = to[3:]  # posição 1-based: o `orca queue move --to <N>` entende
             with Control():
                 {"move": lambda: op_move(a[1], a[2]), "run-now": lambda: op_runnow(a[1], a[2] if len(a) > 2 else ""),
                  "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1])}[c]()

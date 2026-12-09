@@ -27052,7 +27052,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "Aucune autre tâche dans cette file avec qui échanger sa place.",
+      "fixedOwnLine": "Passe hors de l’ordre de la file (voie rapide ou flock) et ne peut donc pas être déplacée.",
+      "fixedNoControls": "La file ne répond pas. Le déplacement revient à sa prochaine réponse."
     },
     "hostChatsUpdateRequired": "Mettez à jour {{value0}} pour voir ses chats.",
     "tree": {

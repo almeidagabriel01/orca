@@ -87,7 +87,7 @@ def load(p):
     try: return json.load(open(f"{JOBS}/{p}.json"))
     except Exception: return None
 def save(path, text):
-    tmp = path + ".tmp"; open(tmp, "w").write(text); os.replace(tmp, path)
+    tmp = f"{path}.{os.getpid()}.tmp"; open(tmp, "w").write(text); os.replace(tmp, path)  # o `ls` grava caches fora do control.lock
 def save_job(d): save(f"{JOBS}/{d['pid']}.json", json.dumps(d))
 def read_order():
     try: return [l.strip() for l in open(ORDER) if l.strip()]
@@ -284,7 +284,13 @@ def hold_telemetry(run):  # hold do Actions não tem filho: mede a árvore vigia
         while todo: x = todo.pop(); t.append(x); todo += kids.get(x, [])
         j["rssMB"] = sum(mem_kb(x, snap[x]["rssKB"]) for x in t) // 1024; j["cpuNow"] = round(sum(snap[x].get("pcpu", 0) for x in t) / 100, 2)
 def op_ls(fmt):
-    n = max_jobs(); o = clean(); jobs = []; stopped = stopped_jobs()
+    # A varredura leva segundos sob carga: o `ls` não a faz com a trava na mão (o `move` esperaria atrás) nem espera por ela.
+    fd = try_lock(CONTROL)
+    if fd is None: o = read_order()
+    else:
+        try: o = clean()
+        finally: os.close(fd)
+    n = max_jobs(); jobs = []; stopped = stopped_jobs()
     for f in os.listdir(JOBS):
         if not f.endswith(".json"): continue
         p = f[:-5]
@@ -2148,7 +2154,7 @@ def main(a):
             if not a: usage()
         elif c in ("ls", "status", "list"):
             if len(a) > 2: usage()
-            with Control(): op_ls(a[1] if len(a) > 1 else "")
+            op_ls(a[1] if len(a) > 1 else "")
             return 0
         elif c in ("move", "run-now", "cancel", "stop", "move-host"):
             # exatamente UM pid numérico: nada de lista, all, * ou curinga

@@ -10,6 +10,7 @@ import {
   parseHeavyQueueListing,
   readHeavyCommandQueue
 } from './host-heavy-command-queue'
+import { preferControlledQueue } from './heavy-queue-keep-controlled'
 import type { MemorySnapshotStore } from './memory-snapshot-buckets'
 
 let home: string
@@ -379,5 +380,36 @@ describe('attributeHeavyQueueWorkspaces', () => {
       null,
       null
     ])
+  })
+})
+
+describe('slow queue script', () => {
+  it.skipIf(process.platform === 'win32')(
+    'keeps controls when the script answers after more than 5 s',
+    async () => {
+      const bin = path.join(home, '.local', 'bin')
+      await mkdir(bin, { recursive: true })
+      await writeFile(
+        path.join(bin, 'heavy'),
+        `#!/bin/sh\nsleep 6\necho '{"version":2,"slots":1,"jobs":[]}'\n`
+      )
+      await chmod(path.join(bin, 'heavy'), 0o755)
+      const queue = await readHeavyCommandQueue({
+        home,
+        pathEnv: '/bin:/usr/bin',
+        platform: 'linux'
+      })
+      expect(queue?.controls).toBe(true)
+    },
+    15_000
+  )
+
+  it('keeps the last controllable listing over the job-file fallback', () => {
+    const good = { readAt: 1_000, slots: 1, controls: true, jobs: [] }
+    const degraded = { ...good, readAt: 2_000, controls: false }
+    expect(preferControlledQueue(degraded, good, 2_000)).toBe(good)
+    expect(preferControlledQueue(degraded, good, 200_000)).toBe(degraded)
+    expect(preferControlledQueue(degraded, null, 2_000)).toBe(degraded)
+    expect(preferControlledQueue(null, good, 2_000)).toBeNull()
   })
 })

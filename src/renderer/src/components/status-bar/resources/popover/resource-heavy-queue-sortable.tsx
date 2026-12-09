@@ -11,6 +11,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { GripVertical } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import type { HeavyQueueRow } from './resource-heavy-queue-view'
 import type { QueueRowDrag } from './resource-heavy-queue-row'
 
@@ -42,7 +43,10 @@ export function SortableQueueRows({
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null)
   const fromIndex = drag ? orderable.indexOf(drag.from) : -1
   const overIndex = drag ? orderable.indexOf(drag.over) : -1
-  const sortable = orderable.length > 1
+  // Script and native rows are two queues: a row drags only if its own queue has another one.
+  const nativeCount = orderable.filter(isNativeQueuePid).length
+  const sortable = (pid: number): boolean =>
+    (isNativeQueuePid(pid) ? nativeCount : orderable.length - nativeCount) > 1
   return (
     <DndContext
       sensors={sensors}
@@ -65,7 +69,7 @@ export function SortableQueueRows({
       <SortableContext items={orderable} strategy={verticalListSortingStrategy}>
         <ul className="pb-1">
           {rows.map((row) =>
-            sortable && row.can.startNow ? (
+            row.can.startNow && sortable(row.job.pid) ? (
               <SortableQueueRow
                 key={row.job.pid}
                 row={row}

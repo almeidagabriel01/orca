@@ -26839,7 +26839,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "この列には入れ替える相手がありません。",
+      "fixedOwnLine": "キューの順番外（高速レーンまたは flock）で実行されるため、移動できません。",
+      "fixedNoControls": "キューが応答していません。次の応答で移動できるようになります。"
     },
     "hostChatsUpdateRequired": "チャットを表示するには {{value0}} を更新してください。",
     "tree": {

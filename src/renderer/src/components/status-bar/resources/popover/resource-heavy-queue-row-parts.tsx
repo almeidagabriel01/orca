@@ -1,4 +1,6 @@
 import type React from 'react'
+import type { LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -127,5 +129,54 @@ export function QueueRowConfirmBar({
             : t('resourceManager.heavyQueue.startConfirm', 'Start now')}
       </Button>
     </div>
+  )
+}
+
+/** The row's status icon; a waiting row without a drag handle says why on hover. */
+export function QueuePlaceIcon({
+  icon: Icon,
+  running,
+  hint
+}: {
+  icon: LucideIcon
+  running: boolean
+  hint?: string
+}): React.JSX.Element {
+  return (
+    <span className="flex shrink-0" title={hint}>
+      <Icon className={cn('size-3', running && 'fill-current text-foreground')} aria-hidden />
+    </span>
+  )
+}
+
+export function QueueAction({
+  label,
+  icon: Icon,
+  onClick,
+  disabled
+}: {
+  label: string
+  icon: LucideIcon
+  onClick: () => void
+  disabled: boolean
+}): React.JSX.Element {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          size="icon-xs"
+          variant="muted-field-icon"
+          disabled={disabled}
+          onClick={onClick}
+          aria-label={label}
+          className="size-5"
+        >
+          <Icon />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
   )
 }

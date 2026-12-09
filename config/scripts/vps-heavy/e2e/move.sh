@@ -9,4 +9,8 @@ for c in "move $p top" "run-now $p"; do
   out=$(v $c 2>&1); rc=$?
   [ $rc = 1 ] && echo "$out" | grep -q "não recebeu" && echo "PASS $c avisa" || echo "FAIL $c: $rc $out"
 done
+# Espelhado com o Orca respondendo: a posição pedida chega à fila do Orca.
+sed -i "s|\[ \"\$2\" = move \] && exit 1|[ \"\$2\" = move ] \&\& { echo \"\$*\" >> $T/moves; exit 0; }|" $T/orca
+v move $p to 1 >/dev/null 2>&1; rc=$?
+[ $rc = 0 ] && grep -q "move --job x --to" $T/moves && echo "PASS move espelhado chega ao Orca" || echo "FAIL espelhado: $rc $(cat $T/moves 2>/dev/null)"
 v cancel $p >/dev/null; wait $p; rm -rf $T

@@ -28874,7 +28874,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "В этой очереди не с кем поменяться местами.",
+      "fixedOwnLine": "Запускается вне порядка очереди (быстрая полоса или flock), поэтому переместить нельзя.",
+      "fixedNoControls": "Очередь не отвечает. Перемещение вернётся со следующим ответом."
     },
     "hostChatsUpdateRequired": "Обновите {{value0}}, чтобы видеть его чаты.",
     "tree": {

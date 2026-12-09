@@ -152,6 +152,14 @@ export function buildHeavyQueueView(queue: HeavyCommandQueue): HeavyQueueView {
   }
 }
 
+/** Whether the host's order already matches the requested one, ignoring jobs that left. */
+export function heavyQueueOrderApplied(queue: HeavyCommandQueue, pids: readonly number[]): boolean {
+  const places = pids.flatMap(
+    (pid) => queue.jobs.find((job) => job.pid === pid && job.status === 'waiting')?.position ?? []
+  )
+  return places.every((place, index) => index === 0 || places[index - 1] < place)
+}
+
 /** The queue with its ordered waiters in `pids` order; jobs not listed keep their place. */
 export function withHeavyQueueOrder(
   queue: HeavyCommandQueue,

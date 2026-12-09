@@ -26875,7 +26875,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "此佇列中沒有可交換位置的其他工作。",
+      "fixedOwnLine": "它不按佇列順序執行（快速通道或 flock），因此無法移動。",
+      "fixedNoControls": "佇列沒有回應。下次回應後即可移動。"
     },
     "hostChatsUpdateRequired": "請更新 {{value0}} 以查看其聊天。",
     "tree": {

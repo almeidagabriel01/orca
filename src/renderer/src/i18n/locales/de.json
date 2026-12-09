@@ -27455,7 +27455,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "In dieser Reihe gibt es nichts zum Tauschen.",
+      "fixedOwnLine": "Läuft außerhalb der Warteschlangenreihenfolge (schnelle Spur oder flock) und kann nicht verschoben werden.",
+      "fixedNoControls": "Die Warteschlange antwortet nicht. Verschieben geht nach der nächsten Antwort wieder."
     },
     "hostChatsUpdateRequired": "Aktualisiere {{value0}}, um seine Chats zu sehen.",
     "tree": {

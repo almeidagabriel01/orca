@@ -27761,7 +27761,10 @@
       "priorityOn": "Priorizar projeto {{value0}}",
       "priorityRemove": "Tirar prioridade de {{value0}}",
       "priorityFailed": "Não foi possível mudar a prioridade. {{value0}}",
-      "pausedByPriority": "Pausado para o projeto prioritário rodar; retoma quando ele terminar"
+      "pausedByPriority": "Pausado para o projeto prioritário rodar; retoma quando ele terminar",
+      "fixedAlone": "Não há outro job nesta fila para trocar de lugar.",
+      "fixedOwnLine": "Entra pela própria vez, fora da ordem (faixa rápida ou flock), por isso não dá para mover.",
+      "fixedNoControls": "A fila não está respondendo. Mover volta na próxima resposta."
     },
     "sessionProcesses": {
       "copy": "Copiar comando",

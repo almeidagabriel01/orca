@@ -174,3 +174,18 @@ export function heavyQueueCapacityParts(
     })
   }
 }
+
+/** Why a waiting row shows the hourglass instead of a drag handle. */
+export function fixedPlaceText(row: HeavyQueueRow, t: Translate): string {
+  return row.can.startNow
+    ? t('resourceManager.heavyQueue.fixedAlone', 'Nothing else in this line to swap places with.')
+    : row.can.remove
+      ? t(
+          'resourceManager.heavyQueue.fixedOwnLine',
+          'Takes its turn outside the queue order (fast lane or flock), so it cannot be moved.'
+        )
+      : t(
+          'resourceManager.heavyQueue.fixedNoControls',
+          'The queue is not answering. Moving returns with its next answer.'
+        )
+}

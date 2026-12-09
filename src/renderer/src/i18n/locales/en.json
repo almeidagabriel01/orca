@@ -28756,7 +28756,10 @@
       "priorityOn": "Prioritize project {{value0}}",
       "priorityRemove": "Remove priority from {{value0}}",
       "priorityFailed": "Couldn't change the priority. {{value0}}",
-      "pausedByPriority": "Paused so the priority project runs; resumes when it is done"
+      "pausedByPriority": "Paused so the priority project runs; resumes when it is done",
+      "fixedAlone": "Nothing else in this line to swap places with.",
+      "fixedOwnLine": "Takes its turn outside the queue order (fast lane or flock), so it cannot be moved.",
+      "fixedNoControls": "The queue is not answering. Moving returns with its next answer."
     },
     "hostChatsUpdateRequired": "Update {{value0}} to see its chats.",
     "tree": {

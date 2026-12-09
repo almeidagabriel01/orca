@@ -27179,7 +27179,10 @@
       "hostDecisionManual": "manual rule",
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
-      "etaOriginDefault": "Default estimate ({{value0}} confidence)"
+      "etaOriginDefault": "Default estimate ({{value0}} confidence)",
+      "fixedAlone": "이 줄에는 자리를 바꿀 다른 작업이 없습니다.",
+      "fixedOwnLine": "대기열 순서 밖(빠른 레인 또는 flock)에서 실행되어 이동할 수 없습니다.",
+      "fixedNoControls": "대기열이 응답하지 않습니다. 다음 응답부터 이동할 수 있습니다."
     },
     "hostChatsUpdateRequired": "채팅을 보려면 {{value0}}을(를) 업데이트하세요.",
     "tree": {

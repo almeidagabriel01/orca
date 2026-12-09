@@ -1,5 +1,5 @@
 import React from 'react'
-import { Copy, FolderOpen, MoreHorizontal, Square, X, Zap } from 'lucide-react'
+import { Copy, FolderOpen, MoreHorizontal, Square, Star, X, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,6 +12,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import type { HeavyQueueRow } from './resource-heavy-queue-view'
 import { QueueMenuItem } from './resource-heavy-queue-row-menu-item'
+import type { RowPriority } from './resource-heavy-queue-priority'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
 import { RunOnHostItems, type HeavyJobMoveRequest } from './resource-heavy-queue-move-items'
 
@@ -25,7 +26,8 @@ export function QueueRowMenu({
   onConfirm,
   moveSource,
   moveTargets,
-  onMoveHost
+  onMoveHost,
+  priority
 }: {
   hostId: string
   row: HeavyQueueRow
@@ -35,6 +37,7 @@ export function QueueRowMenu({
   moveSource: HeavyMoveHost | null
   moveTargets: readonly HeavyMoveHost[]
   onMoveHost: HeavyJobMoveRequest
+  priority?: RowPriority
 }): React.JSX.Element {
   const t = useTranslate()
   const { job, can } = row
@@ -96,6 +99,26 @@ export function QueueRowMenu({
             />
             <DropdownMenuSeparator />
           </>
+        )}
+        {priority && (
+          <QueueMenuItem
+            icon={Star}
+            label={
+              priority.active
+                ? t(
+                    'resourceManager.heavyQueue.priorityRemove',
+                    'Remove priority from {{value0}}',
+                    {
+                      value0: priority.project
+                    }
+                  )
+                : t('resourceManager.heavyQueue.priorityOn', 'Prioritize project {{value0}}', {
+                    value0: priority.project
+                  })
+            }
+            reason={null}
+            onSelect={priority.toggle}
+          />
         )}
         <QueueMenuItem
           icon={Copy}

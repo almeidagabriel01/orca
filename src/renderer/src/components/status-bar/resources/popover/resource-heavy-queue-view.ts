@@ -152,18 +152,6 @@ export function buildHeavyQueueView(queue: HeavyCommandQueue): HeavyQueueView {
   }
 }
 
-export type QueueMove = 'up' | 'down' | 'top' | 'bottom'
-
-/**
- * The fewest script moves (it only knows up/down/top/bottom) taking index `from` to `to`.
- * Never anchored on `bottom`: a job queued since the sample would shift that landing.
- */
-export function heavyQueueMoveSteps(from: number, to: number): QueueMove[] {
-  const relative: QueueMove[] = Array(Math.abs(to - from)).fill(to < from ? 'up' : 'down')
-  const viaTop: QueueMove[] = ['top', ...Array<QueueMove>(to).fill('down')]
-  return viaTop.length < relative.length ? viaTop : relative
-}
-
 /** The queue with its ordered waiters in `pids` order; jobs not listed keep their place. */
 export function withHeavyQueueOrder(
   queue: HeavyCommandQueue,

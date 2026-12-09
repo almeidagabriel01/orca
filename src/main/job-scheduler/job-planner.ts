@@ -158,6 +158,7 @@ export function planJobs(
     })
     .sort(
       (a, b) =>
+        Number(!!b.j.projectPriority) - Number(!!a.j.projectPriority) ||
         (a.j.manualRank ?? Infinity) - (b.j.manualRank ?? Infinity) ||
         Number(b.overdue) - Number(a.overdue) ||
         (a.overdue ? 0 : a.score - b.score) ||

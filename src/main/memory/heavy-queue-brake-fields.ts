@@ -1,4 +1,7 @@
-import type { HeavyCommandJob } from '../../shared/diagnostics/process-stats-types'
+import type {
+  HeavyCommandJob,
+  HeavyPriorityProject
+} from '../../shared/diagnostics/process-stats-types'
 
 /** Pause and project-priority fields of one `vps-heavy ls --json` row (epoch seconds in, ms out). */
 export function parseHeavyBrakeFields(
@@ -17,4 +20,26 @@ export function parseHeavyBrakeFields(
       ? { projectPriority: projectPriority.slice(0, 80) }
       : {})
   }
+}
+
+/** `priorityProjects` of `ls --json` (until in epoch seconds); bad rows are dropped. */
+export function parseHeavyPriorityProjects(value: unknown): HeavyPriorityProject[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value.slice(0, 50).flatMap((row): HeavyPriorityProject[] => {
+    if (typeof row !== 'object' || row === null) {
+      return []
+    }
+    const { name, until, pauseOthers } = row as Record<string, unknown>
+    return typeof name === 'string' && name
+      ? [
+          {
+            name: name.slice(0, 80),
+            until: typeof until === 'number' && Number.isFinite(until) ? until * 1000 : null,
+            pauseOthers: pauseOthers === true
+          }
+        ]
+      : []
+  })
 }

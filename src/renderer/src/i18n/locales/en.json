@@ -28740,7 +28740,14 @@
       "hostDecisionTooltip": "Host choice: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimate from history ({{value0}} confidence)",
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
-      "pausedByBrake": "Paused by the overload brake ({{value0}}); resumes on its own"
+      "pausedByBrake": "Paused by the overload brake ({{value0}}); resumes on its own",
+      "priorityChip": "Priority: {{value0}}",
+      "priorityOff": "Turn off priority for {{value0}}",
+      "priorityPauseOthers": "Pause others",
+      "priorityPauseOthersHint": "While {{value0}} has jobs, other running jobs pause. They resume on their own when it has none. Deploys and releases never pause.",
+      "priorityOn": "Prioritize project {{value0}}",
+      "priorityRemove": "Remove priority from {{value0}}",
+      "priorityFailed": "Couldn't change the priority. {{value0}}"
     },
     "hostChatsUpdateRequired": "Update {{value0}} to see its chats.",
     "tree": {

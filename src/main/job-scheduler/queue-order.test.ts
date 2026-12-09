@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SCHEDULER_SETTINGS as S,
+  type JobRecord
+} from '../../shared/job-scheduler/job-scheduler-types'
+import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import { planJobs } from './job-planner'
+import { computeSignature } from './job-signature'
+import { reorderWaiting } from './queue-planning'
+import { withProjectPriority } from './vps-heavy-config'
+
+const qj = (id: string, seq: number, cwd = '/w/workspaces/repo/b'): QueueJob => ({
+  id,
+  seq,
+  manualRank: null,
+  command: `cmd ${id}`,
+  cwd,
+  priority: 0,
+  hostPref: 'auto',
+  status: 'waiting',
+  host: null,
+  hostLostCount: 0,
+  queuedAtMs: seq,
+  startedAtMs: null,
+  finishedAtMs: null,
+  exitCode: null,
+  outputTail: '',
+  metrics: null
+})
+const ids = (jobs: QueueJob[]): string[] =>
+  [...jobs].sort((a, b) => a.manualRank! - b.manualRank!).map((j) => j.id)
+
+describe('reorderWaiting', () => {
+  it('moves to an absolute index, whatever arrived meanwhile', () => {
+    const jobs = ['a', 'b', 'c', 'd'].map((id, i) => qj(id, i))
+    reorderWaiting(jobs, 'd', 'top')
+    reorderWaiting(jobs, 'a', 2)
+    expect(ids(jobs)).toEqual(['d', 'b', 'a', 'c'])
+  })
+
+  it('keeps project-priority jobs ahead and the manual order within each group', () => {
+    const jobs = [
+      qj('a', 0),
+      qj('p1', 1, '/w/workspaces/hot/b'),
+      qj('b', 2),
+      qj('p2', 3, '/w/workspaces/hot/b')
+    ]
+    const isProject = (j: QueueJob): boolean => j.cwd.includes('/hot/')
+    reorderWaiting(jobs, 'b', 'top', isProject)
+    // Display order = projects first, then manual order.
+    const shown = [...jobs].sort(
+      (x, y) => Number(isProject(y)) - Number(isProject(x)) || x.manualRank! - y.manualRank!
+    )
+    expect(shown.map((j) => j.id)).toEqual(['p1', 'p2', 'b', 'a'])
+  })
+})
+
+describe('planJobs order', () => {
+  const rec = (id: string, repo: string, over: Partial<JobRecord> = {}): JobRecord => ({
+    jobId: id,
+    signature: { ...computeSignature(`cmd ${id}`, `/w/workspaces/${repo}/b`) },
+    command: `cmd ${id}`,
+    cwd: `/w/workspaces/${repo}/b`,
+    status: 'waiting',
+    queuedAtMs: 0,
+    startedAtMs: null,
+    priority: 0,
+    exclusiveGroup: null,
+    host: 'vps',
+    memoryBytes: null,
+    ...over
+  })
+  const cap = {
+    host: 'vps' as const,
+    reachable: true,
+    slots: 1,
+    freeMemoryBytes: 64 * 1024 ** 3,
+    cpuLoad: 0
+  }
+  const order = (jobs: JobRecord[]): string[] =>
+    planJobs(jobs, [cap], {}, S, 1000)
+      .sort((a, b) => a.position - b.position)
+      .map((e) => e.jobId)
+
+  it('project priority beats a manual rank; a new unranked job stays behind ranked ones', () => {
+    const projects = new Map<string, number | null>([['hot', null]])
+    const jobs = [
+      rec('manual', 'cold', { manualRank: 0 }),
+      rec('fresh', 'cold', { queuedAtMs: 500 }),
+      withProjectPriority(rec('hot', 'hot', { queuedAtMs: 900 }), projects)
+    ]
+    expect(order(jobs)).toEqual(['hot', 'manual', 'fresh'])
+  })
+})

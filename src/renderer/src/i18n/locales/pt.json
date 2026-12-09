@@ -27745,7 +27745,14 @@
       "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimativa pelo histórico (confiança {{value0}})",
       "etaOriginDefault": "Estimativa padrão (confiança {{value0}})",
-      "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho"
+      "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho",
+      "priorityChip": "Prioridade: {{value0}}",
+      "priorityOff": "Desligar a prioridade de {{value0}}",
+      "priorityPauseOthers": "Pausar os outros",
+      "priorityPauseOthersHint": "Enquanto {{value0}} tiver jobs, os outros que rodam ficam pausados. Eles retomam sozinhos quando ele fica sem job. Deploy e release nunca são pausados.",
+      "priorityOn": "Priorizar projeto {{value0}}",
+      "priorityRemove": "Tirar prioridade de {{value0}}",
+      "priorityFailed": "Não foi possível mudar a prioridade. {{value0}}"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",

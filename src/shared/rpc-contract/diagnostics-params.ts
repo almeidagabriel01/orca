@@ -11,6 +11,13 @@ export const DiagnosticsProcessTreeParams = lazyZodSchema(() =>
 )
 
 const HeavyQueuePid = lazyZodSchema(() => z.number().int().positive())
+const HeavyQueueProject = lazyZodSchema(() =>
+  z
+    .string()
+    .min(1)
+    .max(80)
+    .refine((name) => !name.startsWith('-') && !name.includes('\0'))
+)
 
 /** One control of a host's vps-heavy queue; the host's own script validates the job. */
 export const DiagnosticsHeavyQueueActionParams = lazyZodSchema(() =>
@@ -20,6 +27,18 @@ export const DiagnosticsHeavyQueueActionParams = lazyZodSchema(() =>
       pid: HeavyQueuePid,
       to: z.enum(['up', 'down', 'top', 'bottom'])
     }),
+    // Absolute 1-based place in the order, in one call so a job queued meanwhile cannot shift it.
+    z.object({
+      action: z.literal('move-to'),
+      pid: HeavyQueuePid,
+      position: z.number().int().min(1).max(10_000)
+    }),
+    z.object({
+      action: z.literal('priority-set'),
+      project: HeavyQueueProject,
+      pauseOthers: z.boolean().optional()
+    }),
+    z.object({ action: z.literal('priority-clear'), project: HeavyQueueProject }),
     z.object({ action: z.literal('run-now'), pid: HeavyQueuePid, extra: z.boolean() }),
     z.object({ action: z.literal('cancel'), pid: HeavyQueuePid }),
     z.object({ action: z.literal('stop'), pid: HeavyQueuePid }),

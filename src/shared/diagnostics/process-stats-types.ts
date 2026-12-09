@@ -132,7 +132,17 @@ export type HeavyCommandQueue = {
   canMoveHost?: boolean
   /** What the script's admission sees now; absent from older scripts. */
   capacity?: HeavyQueueCapacity | null
+  /** Projects the script puts first (`priority set`); absent from older scripts. */
+  priorityProjects?: HeavyPriorityProject[]
   jobs: HeavyCommandJob[]
+}
+
+export type HeavyPriorityProject = {
+  name: string
+  /** Host epoch ms the priority ends; null while it has no end. */
+  until: number | null
+  /** While it has jobs, the script pauses everything else but deploys and releases. */
+  pauseOthers: boolean
 }
 
 export type HeavyQueueCapacity = {

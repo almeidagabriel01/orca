@@ -12,6 +12,7 @@ import { formatElapsed } from './resource-session-processes'
 import { CopyCommand } from './resource-usage-session-processes'
 import { QueueRowMenu, type ConfirmKind } from './resource-heavy-queue-row-menu'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
+import type { RowPriority } from './resource-heavy-queue-priority'
 import type { HeavyJobMoveRequest } from './resource-heavy-queue-move-items'
 import { QueueRowHostNote } from './resource-heavy-queue-host-note'
 import { MetricPair } from './resource-usage-metrics'
@@ -31,6 +32,8 @@ export type RowMoveHosts = {
   source: HeavyMoveHost | null
   targets: readonly HeavyMoveHost[]
   onMoveHost: (pid: number) => HeavyJobMoveRequest
+  /** The row's project priority switch; absent where the host cannot set it. */
+  priorityOf?: (job: HeavyQueueRow['job']) => RowPriority
 }
 
 /** A sortable waiter's handle and drop line; plain rows get none. */
@@ -121,6 +124,7 @@ function RowActions({
         moveSource={isNativeQueuePid(pid) ? null : moveHosts.source}
         moveTargets={isNativeQueuePid(pid) ? [] : moveHosts.targets}
         onMoveHost={moveHosts.onMoveHost(pid)}
+        priority={moveHosts.priorityOf?.(row.job)}
       />
     </div>
   )

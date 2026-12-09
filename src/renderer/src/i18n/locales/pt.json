@@ -27745,8 +27745,15 @@
       "hostDecisionTooltip": "Escolha de host: {{value0}}. {{value1}}",
       "etaOriginHistory": "Estimativa pelo histórico (confiança {{value0}})",
       "etaOriginDefault": "Estimativa padrão (confiança {{value0}})",
-      "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho. Ainda ocupa {{value1}} MB ({{value2}} MB no swap)",
-      "stoppedOutside": "Parado por fora da fila (SIGSTOP): mantém a memória e a vaga"
+      "pausedByBrake": "Pausado pelo freio de sobrecarga ({{value0}}); retoma sozinho",
+      "stoppedOutside": "Parado por fora da fila (SIGSTOP): mantém a memória e a vaga",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "pauseFailed": "Não deu para pausar. {{value0}}",
+      "resumeFailed": "Não deu para retomar. {{value0}}",
+      "pausedByOwner": "Pausado por você; fica pausado até você retomar",
+      "pausedExternally": "Pausado por fora (kill -STOP); retome por aqui",
+      "stillHolds": "Ainda ocupa {{value0}} MB ({{value1}} MB no swap)"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",

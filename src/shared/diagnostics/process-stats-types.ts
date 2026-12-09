@@ -218,6 +218,8 @@ export type HeavyCommandJob = {
   frozen?: { memMB: number; swapMB: number; containers: number }
   /** Stopped from outside the queue (kill -STOP, a freezer script): it keeps its memory and its slot. */
   extStopped?: boolean
+  /** Who paused it: the brake, the owner (pause), or an outside kill -STOP. */
+  pausedBy?: 'freio' | 'dono' | 'externo'
   /** The project whose priority moves this job ahead in the queue. */
   projectPriority?: string
   /** What the job's tree uses now, cpu as percent of one core; absent where the host does not measure it. */

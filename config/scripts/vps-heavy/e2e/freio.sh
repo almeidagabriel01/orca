@@ -80,3 +80,23 @@ job a --no-dedupe sleep 90; nap 2; (cd $T/w/outro && $V --no-dedupe sleep 91 >/d
 $V priority set alvo >/dev/null; kill $(pidof_ "sleep 90"); until_ '$V ls | grep -q "running.*sleep 9[12]"' 100
 ok "projeto prioritário passa à frente de quem esperava antes" '$V ls | grep "^running" | grep -q "sleep 92"'
 ok "ls mostra o motivo" '$V ls | grep -q "projeto prioritário: alvo"'
+# 11. congelar zera a CPU da árvore inteira (inclusive filho em outra sessão) e manda a memória para o swap
+nopause; conf ""; echo '{}' > $T/s/fake-brake.json
+job a --no-dedupe sh -c 'setsid sh -c "while :; do :; done" & python3 -c "b=bytearray(150<<20)
+while True: pass"'; nap 1; job b --no-dedupe sleep 91; nap 8; hot; until_ '[ -n "$(paused)" ]' 200
+A=$(pidof_ "while"); [ -z "$A" ] && A=$(pidof_ "python3 -c")
+P=$(paused | cut -d, -f1); CG=$(cgof $P); nap 6; u1=$(grep usage_usec $CG/cpu.stat | cut -d' ' -f2); nap 4; u2=$(grep usage_usec $CG/cpu.stat | cut -d' ' -f2)
+ok "pausado: a CPU do escopo inteiro para (inclui filho em outra sessão)" '[ -n "$P" ] && [ $((u2 - u1)) -lt 20000 ]'
+ok "ls mostra o que o congelado ainda ocupa" '$V ls | grep PAUSADO | grep -q "ainda ocupa"'
+calm; $V brake resume >/dev/null; ok "retomado, o escopo volta a gastar CPU" 'until_ "[ \"\$(grep \"frozen\" $CG/cgroup.events | cut -d\" \" -f2)\" = 0 ]" 25'; nopause
+# 12. sinais novos: swap em thrashing aciona o freio
+job a --no-dedupe sleep 90; nap 2; echo '{"swapIO":900,"swapPct":60}' > $T/s/fake-brake.json; nap 16
+ok "swap em thrashing aciona o freio" '$V ls | grep -q "freio ATIVO.*swap"'; nopause
+# 13. job parado por fora (kill -STOP) aparece e não é tratado como ocioso
+job a --no-dedupe sleep 90; nap 8; kill -STOP $(pgrep -f "^sleep 90"); until_ '$V ls | grep -q "PARADO por fora"' 120
+ok "parado por fora aparece no ls" '$V ls | grep -q "PARADO por fora"'; kill -CONT $(pgrep -f "^sleep 90"); nopause
+# 14. estimativa por projeto: o mesmo comando em outro projeto não herda o pico
+mkdir -p $T/w/pa $T/w/pb; K='sleep 77'
+for i in 1 2; do echo "{\"t\":1,\"k\":\"$K\",\"proj\":\"pa\",\"memMB\":6000,\"cpu\":1,\"durationS\":100,\"rc\":0,\"pss\":true}" >> $T/s/history.jsonl; echo "{\"t\":1,\"k\":\"$K\",\"proj\":\"pb\",\"memMB\":300,\"cpu\":1,\"durationS\":100,\"rc\":0,\"pss\":true}" >> $T/s/history.jsonl; done
+(cd $T/w/pb && $V --no-dedupe sleep 77 >/dev/null 2>&1 &); nap 3
+ok "estimativa usa o histórico do próprio projeto" '$V ls --json | python3 -c "import json,sys;j=[x for x in json.load(sys.stdin)[\"jobs\"] if \"sleep 77\" in x[\"command\"]][0];sys.exit(0 if j[\"estimate\"][\"memMB\"]<1000 else 1)"'; pkill -f "[s]leep 77"

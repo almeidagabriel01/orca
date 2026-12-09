@@ -284,7 +284,7 @@ def op_ls(fmt):
         d.setdefault("extra", False); d["direct"] = False; d.setdefault("v", 1); d["group"] = group_of(d) or None
         pm = paused_marker(p) if d["status"] == "running" else None
         d.pop("pausedAt", None); d.pop("pauseWhy", None)
-        if pm: d["pausedAt"], d["pauseWhy"] = pm["at"], pm.get("why", "")
+        if pm: d["pausedAt"], d["pauseWhy"], d["frozen"] = pm["at"], pm.get("why", ""), frozen_usage(pm)
         if d["status"] == "waiting": d["slot"] = None
         jobs.append(d)
     for f in os.listdir(EXTRA):
@@ -324,7 +324,7 @@ def op_ls(fmt):
         tag = (f" [{j['group']}]" if j["group"] else "") + (" [exclusivo]" if j["exclusive"] else "") + (" [rápida]" if j["lane"] else "") + (" [prioridade]" if j["priority"] else "") + (" (flock)" if j["direct"] else "") + \
             (f" [de {j['movedFrom']}]" if j.get("movedFrom") else "") + (f" [ocioso {(now - j['lastCpuAt']) // 60}min]" if j.get("idle") and j.get("lastCpuAt") else "") + \
             (f" [mesmo que #{j['dedupeOf']}]" if j.get("dedupeOf") else "") + \
-            (f" [PAUSADO há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}]" if j.get("pausedAt") else "") + \
+            (f" [PAUSADO há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}; ainda ocupa {j['frozen']['memMB']} MB, swap {j['frozen']['swapMB']} MB]" if j.get("pausedAt") else "") + \
             (f" [projeto prioritário: {j['projectPriority']}]" if j.get("projectPriority") else "") + \
             (f" [começa em ~{-(-j['etaS'] // 60)} min]" if j["status"] == "waiting" and (j.get("exclusive") or is_strict(j)) and j.get("etaS") is not None else "")
         # rodando: tempo desde que ganhou a vaga; esperando: desde que entrou na fila
@@ -533,7 +533,7 @@ def docker_owned(snap):  # {pid do job: [contêiner]}: contêineres docker (cgro
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
     for d in running_jobs():
         if not d.get("startedAt"): continue
-        todo, hit = [str(d["pid"])], bool(d.get("docker"))  # já viu docker: segue dono depois que o CLI sai (supabase start)
+        todo, hit = [str(d["pid"])], bool(d.get("docker")) or bool(DOCKER_PAT.search(job_text(d)))  # já viu docker: segue dono depois que o CLI sai (supabase start)
         while todo and not hit: x = todo.pop(); hit = bool(DOCKER_PAT.search(snap.get(x, {}).get("args", ""))); todo += kids.get(x, [])
         if hit: jobs.append(d)
     out, now = {}, time.time()
@@ -1368,7 +1368,7 @@ BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh"
              "ioPsiHigh": 40, "ioPsiLow": 15, "freeMemMB": 1200, "freeMemOkMB": 2000, "loadPerCore": 3.0, "loadPerCoreOk": 2.0,
              "sustainS": 20, "relieveS": 40, "pauseGapS": 15, "resumeGapS": 10, "maxPauseS": 300, "immuneS": 600, "maxPausesPerJob": 3,
              "minRunning": 1, "pauseTests": False, "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
-             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
+             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "reclaim": True, "reclaimMB": 128, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
 TEST_RX = re.compile(r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b")
 CLASS_RX = re.compile(r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java", re.I)
 def brake_conf(force=False):  # None: freio desligado ou sem Linux/PSI (force: devolve a config mesmo desligado)
@@ -1451,11 +1451,27 @@ def cg_read(cg):  # (MB anônimos, segundos de CPU) do escopo inteiro: pega filh
 def freeze_cg(cg, on):
     try: open(f"{cg}/cgroup.freeze", "w").write("1" if on else "0"); return True
     except OSError: return False
-def thaw_marker(m):
-    if m.get("how") == "cgroup" and m.get("cg") and freeze_cg(m["cg"], False): return
+def docker_run(*a):
+    try: return subprocess.run(["docker", *a], stdin=subprocess.DEVNULL, capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.TimeoutExpired): return False
+def thaw_marker(m):  # descongela tudo o que a pausa tocou: escopo, árvore, contêineres e o limite de memória
+    for c in m.get("containers", []): docker_run("unpause", c)
+    if m.get("cg"):
+        try: open(f"{m['cg']}/memory.high", "w").write("max")
+        except OSError: pass
+        freeze_cg(m["cg"], False)
     for k in m.get("pids", []):
         try: os.kill(int(k), signal.SIGCONT)
         except OSError: pass
+def frozen_usage(m):  # o que o congelado ainda ocupa: {"memMB", "swapMB", "containers"}
+    out = {"memMB": 0, "swapMB": 0, "containers": len(m.get("containers", []))}
+    cg = m.get("cg")
+    try:
+        if cg: out["memMB"] = int(open(f"{cg}/memory.current").read()) >> 20; out["swapMB"] = int(open(f"{cg}/memory.swap.current").read()) >> 20
+        for c in m.get("containers", []):
+            for x in glob.glob(f"{CG_ROOT}/docker-{c}*.scope"): out["memMB"] += int(open(f"{x}/memory.current").read()) >> 20
+    except (OSError, ValueError): pass
+    return out
 def paused_marker(pid): return jload(f"{PAUSED}/{pid}.json", None)
 def resume_job(pid, why=""):  # idempotente; chamada também por kill_tree e pela saída do wrapper
     m = paused_marker(pid)
@@ -1472,12 +1488,18 @@ def brake_log(kind, pid, why):
 def pause_job(d, c, why):
     pid = str(d["pid"]); cg = d.get("cg") or ""
     how = "cgroup" if cg and os.path.exists(f"{cg}/cgroup.freeze") and freeze_cg(cg, True) else "stop"
-    pids = tree(pid) if how == "stop" else []
+    pids = tree(pid)  # também no modo cgroup: filho que saiu do escopo (systemd-run, ssh) para igual
     for k in pids:
         try: os.kill(int(k), signal.SIGSTOP)
         except OSError: pass
+    boxes = []  # contêineres do job (Supabase, Docker): fora do escopo, `docker pause` zera a CPU deles
+    try: boxes = [os.path.basename(x["id"])[7:19] for x in docker_owned(snapshot()).get(pid, [])]
+    except Exception: pass
+    boxes = [b for b in boxes if docker_run("pause", b)]
+    if how == "cgroup" and c["reclaim"]:  # a memória não sai ao congelar: empurra o escopo para o swap (o `memory.high` baixo reclama na hora)
+        subprocess.Popen(["sh", "-c", f"echo {int(c['reclaimMB'])}M > {cg}/memory.high"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     tok = f"{time.time():.3f}"
-    save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": int(time.time()), "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "maxS": c["maxPauseS"], "why": why}))
+    save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": int(time.time()), "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "maxS": c["maxPauseS"], "why": why}))
     meta = jload(f"{META}/{pid}.json", {}); meta["pauses"] = meta.get("pauses", 0) + 1; save(f"{META}/{pid}.json", json.dumps(meta))
     subprocess.Popen([os.path.realpath(__file__), "_guard", pid, tok], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     brake_log("pause", pid, why)

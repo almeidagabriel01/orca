@@ -1744,6 +1744,8 @@ def op_prio(a):
             if len(rest) == 2 and rest[0] == "--for" and re.fullmatch(r"\d+[mhd]", rest[1]): until = int(time.time()) + int(rest[1][:-1]) * {"m": 60, "h": 3600, "d": 86400}[rest[1][-1]]
             elif rest: die("uso: vps-heavy priority set <projeto> [--for 2h] [--pause-others]")
             pr[a[1]] = {"until": until, "pauseOthers": pause}
+            for f in glob.glob(f"{META}/*.json") if pause else ():  # ordem nova do dono: vale também para quem ele retomou à mão antes
+                m = jload(f, {}); m.pop("until", None); save(f, json.dumps(m))
         elif a[0] == "clear" and len(a) == 2: pr.pop(a[1], None)
         elif a[0] == "clear" and len(a) == 1: pr.clear()
         else: die("uso: vps-heavy priority [ls] | set <projeto> [--for 30m|2h|1d] [--pause-others] | clear [<projeto>]")

@@ -6,6 +6,7 @@ import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-sched
 import {
   mirrorBrakeSettings,
   mirrorProjectPriorities,
+  readBrakeFloor,
   readBrakeOver,
   readProjectPriorities
 } from './vps-heavy-config'
@@ -49,5 +50,18 @@ describe('vps-heavy config files', () => {
     )
     expect((await readProjectPriorities(dir, NOW)).size).toBe(0)
     expect(await readBrakeOver(dir, NOW)).toBe(false)
+    expect(await readBrakeFloor(dir, NOW)).toBeNull()
+  })
+
+  it('reads the guaranteed floor only while the brake is over', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'vh-'))
+    const write = (state: object): Promise<void> =>
+      writeFile(path.join(dir, 'brake-state.json'), JSON.stringify({ ts: NOW / 1000, ...state }))
+    await write({ enabled: true, over: true, floor: 4 })
+    expect(await readBrakeFloor(dir, NOW)).toBe(4)
+    await write({ enabled: true, over: true })
+    expect(await readBrakeFloor(dir, NOW)).toBe(0)
+    await write({ enabled: true, over: false, floor: 4 })
+    expect(await readBrakeFloor(dir, NOW)).toBeNull()
   })
 })

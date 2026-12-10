@@ -356,6 +356,8 @@ def op_ls(fmt):
         mins = (now - (j.get("startedAt") or j["queuedAt"] if j["status"] == "running" else j["queuedAt"])) // 60
         print(f"{j['status']:8} {where:7} {j['pid']:>8} {mins:4}min  {j['cwd'].replace(HOME, '~')[:40]:40}  {j['command'][:80]}{tag}{admit_tag(j)}")
     if not jobs: print("fila vazia")
+    for l in [x for x in (open(f"{Q}/brake.log").readlines()[-400:] if os.path.exists(f"{Q}/brake.log") else []) if '"stall"' in x or "travamento" in x][-4:]:
+        e = json.loads(l); print(f"cortado {time.strftime('%H:%M:%S', time.localtime(e['t']))}: {'travamento detectado' if e['ev'] == 'stall' else 'pausou ' + str(e['pid'])} ({e['why']}); combinação gravada, não repete sem folga")
     bs = brake_state()
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}")
     print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f}/{cap['maxCpu']:.1f}, teto {cap['cap']}")
@@ -658,7 +660,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     c = capacity(run); now = time.time()
     heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
     free, cpu, n, floor = c["freeMB"], c["cpuBusy"], sum(1 for d in heavy if not d.get("extra")), not heavy
-    bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True)
+    bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
     # o que os agentes rodam direto também ocupa vaga: só os pesados de verdade e no máximo metade do teto (memória e CPU já os contam)
     if bc and bc["countOutside"]: n += min(c["cap"] // 2, sum(1 for o in outside_jobs() if o["cpu"] >= 50 or o["rssMB"] >= 1000))
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
@@ -696,14 +698,16 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
                 free, small = free - e["memMB"], True  # reserva do exclusivo esperando
             head = False; continue
         if bc and not floor:  # freio: sobrecarga sustentada não admite; combinação que já sobrecarregou espera (com limite)
-            if over: out[p] = {"code": "brake", "why": brake_state().get("why", [])}; head = False; continue
+            # freio só de CPU cede ao mínimo garantido (guaranteeJobs); memória, disco e swap seguram sempre
+            known = bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"])  # o histórico mostra o custo: CPU alta sozinha não segura
+            if over and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
             if disk_low(bc) and not (e["samples"] and e["durationS"] <= bc["shortMaxS"]): out[p] = {"code": "disk"}; head = False; continue
             waited = now - d.get("queuedAt", now)
-            bad = combo_block(job_key(d), running_keys, waited, bc, now)
-            if bad: out[p] = {"code": "combo", "with": bad}; head = False; continue
+            bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"] and brake_state().get("signals", {}).get("cpu", 0) < bc["cpuPsiLow"])
+            if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
         # curto e leve (já rodou ≥ N vezes) não espera a reserva de memória de um job longo que ainda sobe, nem o teto de pesados (até shortExtra a mais)
         sh = bool(sc and sc["shortBypass"] and e["samples"] >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"] and e["memMB"] <= sc["shortMaxMB"])
-        fits = e["memMB"] <= (free + c["reservedMB"] if sh else free) and (cpu + e["cpu"] <= c["maxCpu"] or n < c["minRun"]) \
+        fits = e["memMB"] <= (free + c["reservedMB"] if sh else free) and (cpu + e["cpu"] <= c["maxCpu"] or n < c["minRun"] or bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"])) \
             and n < c["cap"] + (sc["shortExtra"] if sh else 0) and (not small or e["durationS"] <= SMALL_S)
         # mínimo garantido: com poucos rodando, a maior reserva de rampa, a reserva do 1º e a CPU cheia não seguram quem cabe na memória real
         fits = fits or bool(sc and n < min(sc["guaranteeJobs"], c["cap"]) and not small and e["memMB"] <= free + held + c["bigMB"])
@@ -721,6 +725,13 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         head = False
     return out, c
 
+def brake_why(w):  # motivo real do freio no ls: sinal, limiares e o que falta para soltar
+    if not w.get("cpuOnly"): return "freio: máquina sobrecarregada (" + ", ".join(w.get("why") or ["sustentada"]) + "); não admite até aliviar"
+    bs, bc = brake_state(), brake_conf(True); cpu = (bs.get("signals") or {}).get("cpu", 0)
+    out = f"freio: máquina sobrecarregada (CPU {cpu:g}%: liga em {bc['cpuPsiHigh']:g}, desliga abaixo de {bc['cpuPsiLow']:g}); mínimo garantido de {w['min']} já em uso ({w['n']})"
+    if bs.get("bandSince"): return out + f"; solta em {max(0, int(bc['bandReleaseS'] - (time.time() - bs['bandSince'])))}s se ficar abaixo de {bc['cpuPsiHigh']:g}"
+    return out + f"; solta quando ficar abaixo de {bc['cpuPsiHigh']:g} por {bc['bandReleaseS']:g}s"
+
 def reason(w, cap):
     if not w: return None
     return {"memory": lambda: f"esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB",
@@ -731,8 +742,8 @@ def reason(w, cap):
             "strict": lambda: f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
             "disk": lambda: "disco quase cheio: espera liberar espaço",
-            "brake": lambda: "freio: máquina sobrecarregada (" + ", ".join(w.get("why") or ["sustentada"]) + "); não admite até aliviar",
-            "combo": lambda: "combinação que já sobrecarregou a máquina: espera " + ", ".join(x.replace("out:", "fora da fila: ") for x in w["with"])[:80],
+            "brake": lambda: brake_why(w),
+            "combo": lambda: ("combinação que já TRAVOU a máquina (gravada; cede com folga grande): espera " if w.get("stall") else "combinação que já sobrecarregou a máquina: espera ") + ", ".join(x.replace("out:", "fora da fila: ") for x in w["with"])[:80],
             "order": lambda: "espera a vez na ordem",
             "orca": lambda: (f"limite automático {n}" if (n := jload(f"{CONF}/orca-queue.json", {}).get("autoMax")) else "a fila do Orca ainda não deu a vaga") + f"; cabe na máquina, {w['running']} rodando (fila do Orca)",
             "ramp": lambda: "outro job novo ainda subindo; espera medir a memória dele",
@@ -1474,11 +1485,11 @@ def try_lock(path):
 BRAKE_STATE, BRAKE_MEM, PAUSED, COMBOS, PRIO_FILE = f"{CONF}/brake-state.json", f"{Q}/brake.json", f"{Q}/paused", f"{Q}/combos.json", f"{CONF}/priorities.json"
 BRAKE_LOCK, META = f"{Q}/brake.lock", f"{Q}/pause-meta"
 os.makedirs(PAUSED, exist_ok=True); os.makedirs(META, exist_ok=True)
-BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh": 70, "cpuPsiLow": 40, "memPsiHigh": 10, "memPsiLow": 3,
+BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh": 80, "cpuPsiLow": 60, "bandReleaseS": 120, "memPsiHigh": 10, "memPsiLow": 3,
              "ioPsiHigh": 40, "ioPsiLow": 15, "freeMemMB": 1200, "freeMemOkMB": 2000, "loadPerCore": 3.0, "loadPerCoreOk": 2.0,
              "sustainS": 20, "relieveS": 40, "pauseGapS": 15, "resumeGapS": 10, "maxPauseS": 300, "immuneS": 600, "maxPausesPerJob": 3,
              "minRunning": 1, "pauseTests": False, "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
-             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "swapIoHigh": 300, "swapPctMin": 25, "ioSomeHigh": 90, "diskMinGB": 5, "guaranteeJobs": 4, "reclaim": True, "reclaimMB": 128, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "countOutside": True, "nice": 10, "ioNice": 7}
+             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "swapIoHigh": 300, "swapPctMin": 25, "ioSomeHigh": 90, "diskMinGB": 5, "guaranteeJobs": 4, "reclaim": True, "reclaimMB": 128, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "cpuSoft": True, "knownSamples": 2, "stallLatMs": 1500, "stallMemFull": 30, "stallIoFull": 60, "stallSustainS": 6, "stallGapS": 10, "stallPauseTests": True, "stallHalfLifeH": 720, "stallMaxWaitS": 3600, "stallSlackMB": 16000, "countOutside": True, "nice": 10, "ioNice": 7}
 TEST_RX = re.compile(r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b")
 CLASS_RX = re.compile(r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java", re.I)
 def brake_conf(force=False):  # None: freio desligado ou sem Linux/PSI (force: devolve a config mesmo desligado)
@@ -1513,10 +1524,19 @@ def swap_signals():  # swap usado (%) e páginas trocadas por segundo desde a le
         elif out["swapIO"] == 0: out["swapIO"] = prev.get("rate", 0)
     except (OSError, ValueError, KeyError): pass
     return out
+def sched_lat_ms():  # latência de um comando trivial e atraso de um sleep: a máquina parou de responder
+    t = time.time(); time.sleep(0.05); a = (time.time() - t - 0.05) * 1000
+    t = time.time()
+    try: subprocess.run(["true"], timeout=20)
+    except (OSError, subprocess.TimeoutExpired): pass
+    return round(max(a, (time.time() - t) * 1000))
+def stall_verdict(s, c):  # travamento de verdade (não só % de CPU): motivos, vazio se a máquina responde
+    return [n for n, v in (("latência " + str(int(s.get("latMs", 0))) + " ms", s.get("latMs", 0) >= c["stallLatMs"]), ("memória travada (PSI full)", s["memFull"] >= c["stallMemFull"]),
+                           ("disco travado (PSI full)", s["io"] >= c["stallIoFull"]), ("swap em disputa", s.get("swapIO", 0) >= 3 * c["swapIoHigh"] and s["availMB"] < c["freeMemMB"])) if v]
 def brake_signals():
     s = {"cpu": psi("cpu")["some"], "mem": psi("memory")["some"], "memFull": psi("memory")["full"], "io": psi("io")["full"],
          "availMB": mem_avail_mb(), "load": round(os.getloadavg()[0] / (os.cpu_count() or 1), 2), "ioSome": psi("io")["some"]}
-    s.update(swap_signals())
+    s.update(swap_signals()); s["latMs"] = 0 if SD and os.path.exists(f"{SD}/fake-brake.json") else sched_lat_ms()  # teste com sinais falsos não mede a máquina real
     try: du = os.statvfs(HOME); s["diskFreeGB"] = round(du.f_bavail * du.f_frsize / 1e9, 1)
     except OSError: pass
     if SD:  # testes: HEAVY_STATE_DIR/fake-brake.json sobrescreve qualquer sinal
@@ -1528,9 +1548,10 @@ def brake_verdict(s, c):  # (quente, calmo, motivos)
                            ("carga", s["load"] >= c["loadPerCore"]),
                            ("swap", s.get("swapIO", 0) >= c["swapIoHigh"] and s.get("swapPct", 0) >= c["swapPctMin"]), ("disco (espera)", s.get("ioSome", 0) >= c["ioSomeHigh"])) if v]
     calm = s["cpu"] < c["cpuPsiLow"] and s["mem"] < c["memPsiLow"] and s["memFull"] < c["memPsiLow"] / 2 and s["io"] < c["ioPsiLow"] \
-        and s["availMB"] >= c["freeMemOkMB"] and s["load"] < c["loadPerCoreOk"] and s.get("swapIO", 0) < c["swapIoHigh"] / 4 and s.get("ioSome", 0) < c["ioSomeHigh"] / 2
+        and s["availMB"] >= c["freeMemOkMB"] and s["load"] < c["loadPerCoreOk"] and s.get("swapIO", 0) < c["swapIoHigh"] / 4 and s.get("ioSome", 0) < c["ioSomeHigh"] / 2 and s.get("latMs", 0) < c["stallLatMs"] / 2
     return bool(hot), calm, hot
 
+CPU_WHY = {"CPU", "carga"}  # motivos de freio que só pesam na CPU
 def brake_state(): return jload(BRAKE_STATE, {})
 def disk_low(c):  # pouco espaço no disco: build/instalação/docker só piora; curtos passam
     try: du = os.statvfs(HOME); return du.f_bavail * du.f_frsize / 1e9 < c["diskMinGB"]
@@ -1668,23 +1689,24 @@ def members_now(run, c):  # o que roda junto agora: chaves dos jobs pesados da f
             x = CLASS_RX.search(o["command"])
             if x: m.add("out:" + x[0].lower())
     return m
-def combo_weight(e, c, now): return e["w"] * 0.5 ** ((now - e["last"]) / (c["comboHalfLifeH"] * 3600))
-def combo_learn(members, c, now):
+def combo_weight(e, c, now): return e["w"] * 0.5 ** ((now - e["last"]) / (c["stallHalfLifeH" if e.get("stall") else "comboHalfLifeH"] * 3600))
+def combo_learn(members, c, now, stall=False):  # stall: travou a máquina; fica gravado por mais tempo (stallHalfLifeH)
     if not c["learn"] or len(members) < 2: return
     with open(f"{Q}/combos.lock", "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
         data = [e for e in jload(COMBOS, []) if combo_weight(e, c, now) >= 0.1]
         mem = sorted(members); e = next((e for e in data if e["members"] == mem), None)
-        if e: e["w"], e["last"], e["count"] = combo_weight(e, c, now) + 1, now, e["count"] + 1
-        else: data.append({"members": mem, "w": 1.0, "last": now, "count": 1})
+        if e: e["w"], e["last"], e["count"], e["stall"] = combo_weight(e, c, now) + 1, now, e["count"] + 1, bool(stall or e.get("stall"))
+        else: data.append({"members": mem, "w": 1.0, "last": now, "count": 1, "stall": stall})
         save(COMBOS, json.dumps(data[-200:]))
-def combo_block(key, running, waited, c, now):  # combinação já vista em sobrecarga; nunca para sempre: decai e tem espera máxima
-    if not c or not c["learn"] or not running or waited >= c["comboMaxWaitS"]: return None
+def combo_block(key, running, waited, c, now, slack=False):  # (com quem, travou?) ou None; nunca para sempre: decai, tem espera máxima e, se travou, cede quando há folga grande
+    if not c or not c["learn"] or not running: return None
     for e in jload(COMBOS, []):
+        if e.get("stall") and slack or waited >= c["stallMaxWaitS" if e.get("stall") else "comboMaxWaitS"]: continue
         if key in e["members"] and combo_weight(e, c, now) >= c["comboMinWeight"]:
             others = set(e["members"]) - {key}
             qm = {x for x in others if not x.startswith("out:")}  # jobs da fila têm que estar rodando; o que era de fora vale se ainda estiver
-            if others and (qm <= running if qm else others <= running) and others & running: return sorted(others & running)
+            if others and (qm <= running if qm else others <= running) and others & running: return sorted(others & running), bool(e.get("stall"))
     return None
 
 def auto_paused(): return [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json") and (paused_marker(f[:-5]) or {}).get("by", "freio") == "freio"]  # pausa do dono só sai com resume
@@ -1702,16 +1724,29 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
             for p in auto_paused(): resume_job(p, "freio desligado")
             save(BRAKE_STATE, json.dumps({"ts": now, "enabled": False, "over": False, "paused": []})); return
         if now - st.get("ts", 0) < 4: return
-        sig = brake_signals(); hot, calm, why = brake_verdict(sig, c)
+        sig = brake_signals(); hot, calm, why = brake_verdict(sig, c); stall = stall_verdict(sig, c)
+        if stall: hot, calm, why = True, False, why + ["travamento"]
+        st["stallSince"] = (st.get("stallSince") or now) if stall else 0
         if hot: st["calmSince"] = 0; st["hotSince"] = st.get("hotSince") or now
         elif calm: st["hotSince"] = 0; st["calmSince"] = st.get("calmSince") or now
         else: st["hotSince"] = 0; st["calmSince"] = 0  # faixa de histerese: o estado não muda
+        # faixa de histerese: sobrecarga só de CPU solta depois de bandReleaseS abaixo do limiar alto (PSI estável entre os dois nunca fica preso)
+        cpu_only = bool(st.get("why")) and set(st["why"]) <= CPU_WHY and set(why) <= CPU_WHY  # e nada além de CPU quente agora
+        band = st.get("over") and cpu_only and not hot and brake_verdict(sig, {**c, "cpuPsiLow": c["cpuPsiHigh"]})[1]
+        st["bandSince"] = (st.get("bandSince") or now) if band else 0
         run = running_jobs()
+        if stall and now - st["stallSince"] >= c["stallSustainS"] and now - st.get("lastStall", 0) >= c["stallGapS"]:  # travou: pausa na hora o menos importante (também teste), grava a combinação
+            st["lastStall"], detail = now, ", ".join(stall)
+            if not st.get("over"): st["over"], st["overAt"], st["why"] = True, now, why
+            if now - st.get("stallLearn", 0) > 120: combo_learn(members_now(run, c), c, now, True); st["stallLearn"] = now
+            brake_log("stall", 0, detail)
+            v = pick_victim(run, {**c, "pauseTests": c["pauseTests"] or c["stallPauseTests"]}, now)
+            if v: pause_job(v, c, "travamento: " + detail); st["lastPause"] = now
         if not st.get("over") and hot and now - st["hotSince"] >= c["sustainS"]:
             st["over"], st["overAt"], st["why"] = True, now, why
             combo_learn(members_now(run, c), c, now); brake_log("over", 0, ",".join(why))
-        elif st.get("over") and calm and now - st["calmSince"] >= c["relieveS"]:
-            st["over"] = False; brake_log("calm", 0, "")
+        elif st.get("over") and (calm and now - st["calmSince"] >= c["relieveS"] or st["bandSince"] and now - st["bandSince"] >= c["bandReleaseS"]):
+            st["over"], st["bandSince"] = False, 0; brake_log("calm", 0, "faixa" if not calm else "")
         if st.get("over"):
             if hot and now - st.get("hotSince", now) >= c["sustainS"] and now - st.get("lastPause", 0) >= c["pauseGapS"]:
                 v = pick_victim(run, c, now)
@@ -1722,7 +1757,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         st["ts"] = now
         save(BRAKE_MEM, json.dumps(st))
         pz = [{"pid": int(p), "at": (paused_marker(p) or {}).get("at", 0)} for p in [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]]
-        save(BRAKE_STATE, json.dumps({"ts": now, "enabled": True, "over": bool(st.get("over")), "since": st.get("overAt"), "why": st.get("why", []) if st.get("over") else [],
+        save(BRAKE_STATE, json.dumps({"ts": now, "enabled": True, "over": bool(st.get("over")), "since": st.get("overAt"), "why": st.get("why", []) if st.get("over") else [], "cpuOnly": bool(st.get("over")) and cpu_only, "floor": c["guaranteeJobs"] if st.get("over") and cpu_only else 0, "bandSince": st.get("bandSince") or 0,
                                       "signals": sig, "paused": pz}))
     finally: os.close(fd)
 

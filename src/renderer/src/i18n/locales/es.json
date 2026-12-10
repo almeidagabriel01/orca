@@ -1013,8 +1013,6 @@
       "title": "Bots",
       "description": "Tu compañero de IA con nombre, memoria y automatizaciones.",
       "slackConnected": "Conectado",
-      "permissionSameAsChatsDescription": "Empieza como cualquier chat nuevo, según tu ajuste de permisos de chat.",
-      "permissionSameAsChats": "Igual que los chats",
       "enable": "Activar bots",
       "enableDescription": "Muestra los bots en este equipo, incluidos los de tus servidores, y permite que los bots de este equipo reciban mensajes y ejecuten automatizaciones. Al desactivarlo se ocultan; sus carpetas, memoria y chats siguen donde están.",
       "slackStatus": {
@@ -23274,7 +23272,6 @@
           "updatesAvailable": "Hay novedades. Actualizar"
         },
         "row": {
-          "sizeLabel": "Tamaño",
           "reviewLabel": "Revisión",
           "statusLabel": "Estado",
           "signalsLabel": "Señales",
@@ -29786,10 +29783,8 @@
       "hostUpdate": "Actualiza Orca en {{host}}",
       "hostNoBots": "Orca en {{host}} aún no puede ejecutar bots",
       "fromTemplate": "Plantilla",
-      "uploadOrPaste": "<upload>Sube</upload> o pega",
       "purposeLabel": "Identidad",
       "purposePlaceholder": "Quién es y qué hace",
-      "uploadPasteOrDrop": "o sube, pega o suelta la tuya",
       "pasteHint": "Pega una imagen con {{shortcut}}",
       "changePicture": "Cambiar imagen",
       "hostNeedsServer": "Necesita un servidor de Orca",

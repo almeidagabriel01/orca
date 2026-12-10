@@ -266,6 +266,8 @@ describe('projectSessionTabs', () => {
             title: 'Codex Chat',
             sessionId: 'session-1',
             agent: 'codex',
+            // Fork: the host names the dock (null: center) so a client never keeps a stale one.
+            dock: null,
             isActive: false
           }
         ]

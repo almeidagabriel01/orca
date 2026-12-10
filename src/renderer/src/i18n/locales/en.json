@@ -1879,8 +1879,6 @@
       "title": "Bots",
       "description": "Your AI teammate with a name, memory and automations.",
       "slackConnected": "Connected",
-      "permissionSameAsChatsDescription": "Starts like any new chat, from your chat permission setting.",
-      "permissionSameAsChats": "Same as chats",
       "permissionDefaultShort": "Default",
       "permissionDefaultTooltip": "From Settings → Agents",
       "permissionDefaultTooltipOnHost": "From Settings → Agents on {{host}}",

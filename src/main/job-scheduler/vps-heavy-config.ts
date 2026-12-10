@@ -105,6 +105,11 @@ const BRAKE_KEYS = [
   ['brakeCpuPsiLow', 'cpuPsiLow'],
   ['brakeBandReleaseS', 'bandReleaseS'],
   ['brakeGuaranteeJobs', 'guaranteeJobs'],
+  ['brakeCpuSoft', 'cpuSoft'],
+  ['brakeStallLatMs', 'stallLatMs'],
+  ['brakeStallPauseTests', 'stallPauseTests'],
+  ['brakeStallHalfLifeH', 'stallHalfLifeH'],
+  ['brakeStallSlackMB', 'stallSlackMB'],
   ['brakeMaxPauseS', 'maxPauseS'],
   ['brakeFreeMemMB', 'freeMemMB']
 ] as const

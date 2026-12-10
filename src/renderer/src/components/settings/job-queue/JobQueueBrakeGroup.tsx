@@ -87,6 +87,59 @@ export function JobQueueBrakeGroup({
             integer
             onChange={(v) => onUpdate({ brakeGuaranteeJobs: Math.round(v) })}
           />
+          <SettingsSwitchRow
+            label={t('jobQueue.settings.brakeCpuSoft', 'Trust history over CPU load')}
+            description={t(
+              'jobQueue.settings.brakeCpuSoftDescription',
+              'A command whose past runs show it fits is admitted even when CPU is high. Commands with no history still go one at a time.'
+            )}
+            checked={s.brakeCpuSoft}
+            onChange={() => onUpdate({ brakeCpuSoft: !s.brakeCpuSoft })}
+          />
+          <NumberField
+            label={t('jobQueue.settings.brakeStallLat', 'Hang: response time that counts')}
+            description={t(
+              'jobQueue.settings.brakeStallLatDescription',
+              'If a trivial command takes longer than this, the machine is hung: the newest least important command is paused at once and the mix is remembered.'
+            )}
+            value={s.brakeStallLatMs}
+            min={100}
+            step={100}
+            integer
+            suffix="ms"
+            onChange={(v) => onUpdate({ brakeStallLatMs: Math.round(v) })}
+          />
+          <SettingsSwitchRow
+            label={t('jobQueue.settings.brakeStallTests', 'Pause tests when hung')}
+            description={t(
+              'jobQueue.settings.brakeStallTestsDescription',
+              'On a real hang, tests can be paused too (never killed). Off keeps tests running.'
+            )}
+            checked={s.brakeStallPauseTests}
+            onChange={() => onUpdate({ brakeStallPauseTests: !s.brakeStallPauseTests })}
+          />
+          <NumberField
+            label={t('jobQueue.settings.brakeStallHalfLife', 'Remember a hang for')}
+            description={t(
+              'jobQueue.settings.brakeStallHalfLifeDescription',
+              'Half-life in hours of a command mix that hung the machine. It is not repeated until there is spare memory.'
+            )}
+            value={s.brakeStallHalfLifeH}
+            min={1}
+            step={24}
+            integer
+            suffix="h"
+            onChange={(v) => onUpdate({ brakeStallHalfLifeH: Math.round(v) })}
+          />
+          <NumberField
+            label={t('jobQueue.settings.brakeStallSlack', 'Spare memory that lets a hung mix run')}
+            value={s.brakeStallSlackMB}
+            min={0}
+            step={1000}
+            integer
+            suffix="MB"
+            onChange={(v) => onUpdate({ brakeStallSlackMB: Math.round(v) })}
+          />
           <NumberField
             label={t('jobQueue.settings.brakeFreeMem', 'Free memory that triggers it')}
             value={s.brakeFreeMemMB}

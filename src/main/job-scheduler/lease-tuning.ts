@@ -122,7 +122,8 @@ export async function leasePlanning(
   // Freio ativo: o teto vira o que já roda, mas nunca abaixo do mínimo garantido quando o freio é só de CPU
   // (as vagas próprias da faixa rápida ficam de fora).
   const running = active.filter((j) => j.status === 'running' && !own.has(j.id)).length
-  const hold = (n: number): number => (brakeFloor === null ? n : capWhileBraking(n, Math.max(1, running, brakeFloor)))
+  const hold = (n: number): number =>
+    brakeFloor === null ? n : capWhileBraking(n, Math.max(1, running, brakeFloor))
   const tuning = parseTuning(
     file ? await readText(path.join(path.dirname(file), 'native.json')) : null
   )

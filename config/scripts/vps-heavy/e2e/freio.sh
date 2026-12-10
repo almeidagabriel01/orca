@@ -120,3 +120,21 @@ ok "memória quente: o mínimo garantido não vale" '$V ls | grep "^waiting" | g
 conf ',"bandReleaseS":4'; job a --no-dedupe sleep 9000; nap 3; hot; until_ '$V ls | grep -q "freio ATIVO"' 100
 echo '{"cpu":70,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
 ok "PSI estável entre os limiares: solta sozinho depois de bandReleaseS" 'until_ "! \$V ls | grep -q \"freio ATIVO\"" 100'; nopause; conf ""
+# 17. caso real: CPU alta sozinha, memória sobrando: quem tem histórico anda, quem não tem espera (um por vez)
+nopause; conf ',"guaranteeJobs":1'; echo '{"sleep 9300":{"memMB":300,"cpu":1,"samples":3}}' > $T/s/fake-est.json
+job a --no-dedupe sleep 9000; job b --no-dedupe sleep 9100; job c --no-dedupe sleep 9200; nap 6; echo 30 > $T/s/fake-cpu; hot; nap 12
+job k --no-dedupe sleep 9300; nap 4; job u --no-dedupe sleep 9400; nap 4
+ok "CPU alta sozinha não segura comando com histórico que cabe" 'until_ "\$V ls | grep \"^running\" | grep -q \"sleep 9300\"" 60'
+ok "comando sem histórico continua esperando (freio de CPU)" '$V ls | grep "^waiting" | grep -q "sleep 9400"'
+rm -f $T/s/fake-est.json $T/s/fake-cpu; nopause; conf ""
+# 18. travamento falso: pausa na hora (inclusive teste), grava, não repete sem folga
+conf ',"stallSustainS":2,"stallGapS":3,"relieveS":3'; job a --no-dedupe sleep 9000; nap 1; job b --no-dedupe sleep 9100; nap 1; job c --no-dedupe sh -c 'sleep 9200 # vitest'; nap 4
+echo '{"cpu":10,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0,"latMs":6000}' > $T/s/fake-brake.json
+until_ '[ -n "$(paused)" ]' 100; C=$(pidof_ "sleep 9200 # vitest")
+ok "travamento: pausa na hora o mais novo, mesmo sendo teste" '[ "$(paused)" = "$C" ]'
+ok "grava a combinação como travamento" 'grep -q "\"stall\": true" $T/s/combos.json'
+ok "ls mostra o que foi cortado e por quê" '$V ls | grep -q "cortado.*travamento detectado" && $V ls | grep -q "travamento: latência 6000"'
+calm; until_ '[ -z "$(paused)" ]' 150; softclean
+job a --no-dedupe sleep 9000; nap 1; job b --no-dedupe sleep 9100; nap 3; job c --no-dedupe sh -c 'sleep 9200 # vitest'; nap 4
+ok "combinação que travou não repete" '$V ls | grep "^waiting" | grep -q "TRAVOU"'
+echo 30000 > $T/s/fake-mem; ok "com folga grande o comando roda" 'until_ "! \$V ls | grep -q \"^waiting\"" 100'; rm -f $T/s/fake-mem; nopause; conf ""

@@ -65,6 +65,12 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     brakeCpuPsiLow: num(r.brakeCpuPsiLow, d.brakeCpuPsiLow, 1, 100),
     brakeBandReleaseS: num(r.brakeBandReleaseS, d.brakeBandReleaseS, 10, 86_400),
     brakeGuaranteeJobs: num(r.brakeGuaranteeJobs, d.brakeGuaranteeJobs, 1, 32),
+    brakeCpuSoft: typeof r.brakeCpuSoft === 'boolean' ? r.brakeCpuSoft : d.brakeCpuSoft,
+    brakeStallLatMs: num(r.brakeStallLatMs, d.brakeStallLatMs, 100, 60_000),
+    brakeStallPauseTests:
+      typeof r.brakeStallPauseTests === 'boolean' ? r.brakeStallPauseTests : d.brakeStallPauseTests,
+    brakeStallHalfLifeH: num(r.brakeStallHalfLifeH, d.brakeStallHalfLifeH, 1, 87_600),
+    brakeStallSlackMB: num(r.brakeStallSlackMB, d.brakeStallSlackMB, 0),
     brakeMaxPauseS: num(r.brakeMaxPauseS, d.brakeMaxPauseS, 10, 86_400),
     brakeFreeMemMB: num(r.brakeFreeMemMB, d.brakeFreeMemMB, 0),
     projectPriorities: strings(r.projectPriorities, d.projectPriorities).slice(0, 50),

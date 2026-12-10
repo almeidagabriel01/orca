@@ -186,6 +186,16 @@ export type SchedulerSettings = {
   brakeBandReleaseS: number
   /** Mínimo de comandos que o freio só de CPU nunca barra (memória e disco seguram sempre). */
   brakeGuaranteeJobs: number
+  /** Com custo conhecido pelo histórico, CPU alta sozinha não segura o comando. */
+  brakeCpuSoft: boolean
+  /** Travamento real: latência de um comando trivial acima disto (ms) pausa o menos importante. */
+  brakeStallLatMs: number
+  /** No travamento também pausa teste (pausar, nunca matar). */
+  brakeStallPauseTests: boolean
+  /** Quanto tempo a combinação que travou fica gravada (meia-vida, horas). */
+  brakeStallHalfLifeH: number
+  /** Memória disponível (MB) a partir da qual uma combinação que travou pode rodar de novo. */
+  brakeStallSlackMB: number
   brakeMaxPauseS: number
   brakeFreeMemMB: number
   /** Projetos cujos comandos passam à frente na espera. */
@@ -298,6 +308,11 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   brakeCpuPsiLow: 60,
   brakeBandReleaseS: 120,
   brakeGuaranteeJobs: 4,
+  brakeCpuSoft: true,
+  brakeStallLatMs: 1500,
+  brakeStallPauseTests: true,
+  brakeStallHalfLifeH: 720,
+  brakeStallSlackMB: 16_000,
   brakeMaxPauseS: 300,
   brakeFreeMemMB: 1200,
   projectPriorities: [],

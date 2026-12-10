@@ -145,11 +145,11 @@ export async function gatherPlanRecords(
   settings: SchedulerSettings,
   nowMs: number,
   activeNative: QueueJob[]
-): Promise<{ records: JobRecord[]; braking: boolean }> {
+): Promise<{ records: JobRecord[]; brakeFloor: number | null }> {
   const scripted = (await deps.externalJobs?.().catch(() => [])) ?? []
   const external = withoutLeased(scripted, activeNative)
   const native = activeNative.map(toJobRecord)
   return deps.planInputs
     ? deps.planInputs(settings, nowMs, native, external)
-    : { records: [...native, ...external], braking: false }
+    : { records: [...native, ...external], brakeFloor: null }
 }

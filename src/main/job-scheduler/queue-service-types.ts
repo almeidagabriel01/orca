@@ -45,5 +45,5 @@ export type QueueServiceDeps = {
     nowMs: number,
     native: JobRecord[],
     external: JobRecord[]
-  ) => Promise<{ records: JobRecord[]; braking: boolean }>
+  ) => Promise<{ records: JobRecord[]; brakeFloor: number | null }>
 }

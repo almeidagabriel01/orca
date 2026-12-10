@@ -56,7 +56,7 @@ job a --no-dedupe sleep 9000; nap 1; job b --no-dedupe sleep 9100; ( setsid slee
 O=$(pgrep -f "^sleep 9500"); ok "processo fora da fila não é pausado" '[ "$(st $O)" != T ] && ! grep -q "frozen 1" /sys/fs/cgroup$(cut -d: -f3 /proc/$O/cgroup)/cgroup.events 2>/dev/null'
 conf ',"enabled":false'; until_ '[ -z "$(paused)" ]' 150; ok "desligar o freio retoma tudo" '[ -z "$(paused)" ]'; nap 8; ok "desligado, não pausa mais" '[ -z "$(paused)" ]'; pkill -f "sleep 9500"; nopause; conf ""
 # 7. admissão: sob sobrecarga não admite novo; alivia e admite
-job a --no-dedupe sleep 9000; nap 3; hot; nap 14; job n --no-dedupe sleep 9100; nap 3
+conf ',"guaranteeJobs":1'; job a --no-dedupe sleep 9000; nap 3; hot; nap 14; job n --no-dedupe sleep 9100; nap 3
 ok "sobrecarga sustentada não admite novo job" '$V ls | grep -q "freio: máquina sobrecarregada"'
 calm; until_ '$V ls | grep -q "sleep 9100" && ! $V ls | grep -q "^waiting"' 150; ok "alivia e admite" '! $V ls | grep -q "^waiting"'; nopause
 # 8. aprendizado: combinação que sobrecarregou espera, decai e tem espera máxima
@@ -108,3 +108,15 @@ ok "pausa do dono não expira nem é retomada pelo freio" '$V ls | grep -q "PAUS
 $V resume $P >/dev/null; ok "resume retoma com o freio ligado" 'until_ "grep -q \"frozen 0\" $CG/cgroup.events" 25'
 job b --no-dedupe sleep 9100; nap 2; hot; nap 14; ok "depois do resume manual o freio não repausa o mesmo job" '[ -z "$(paused | grep -x $P)" ]'; nopause
 ok "pause de pid que não é job falha" '! $V pause 1 2>/dev/null'
+# 16. freio só de CPU não passa por cima do mínimo garantido; memória segura sempre; faixa de histerese solta sozinha
+nopause; conf ""; job a --no-dedupe sleep 9000; nap 3; hot; nap 12; job n --no-dedupe sleep 9100; nap 4
+ok "freio só de CPU admite até o mínimo garantido" 'until_ "\$V ls | grep \"^running\" | grep -q \"sleep 9100\"" 100'
+nopause
+conf ',"guaranteeJobs":2'; job a --no-dedupe sleep 9000; nap 3; hot; nap 12; job n --no-dedupe sleep 9100; nap 4; job m --no-dedupe sleep 9200; nap 3
+ok "passado o mínimo garantido o freio segura" '$V ls | grep "^waiting" | grep -q "sleep 9200"'
+ok "ls explica: sinal, limiares e mínimo" '$V ls | grep -q "freio: máquina sobrecarregada (CPU 95%: liga em 80, desliga abaixo de 60); mínimo garantido de 2 já em uso"'; nopause
+conf ""; job a --no-dedupe sleep 9000; nap 3; echo '{"cpu":95,"mem":50,"memFull":30,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 12; job n --no-dedupe sleep 9100; nap 3
+ok "memória quente: o mínimo garantido não vale" '$V ls | grep "^waiting" | grep -q "sleep 9100"'; nopause
+conf ',"bandReleaseS":4'; job a --no-dedupe sleep 9000; nap 3; hot; until_ '$V ls | grep -q "freio ATIVO"' 100
+echo '{"cpu":70,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
+ok "PSI estável entre os limiares: solta sozinho depois de bandReleaseS" 'until_ "! \$V ls | grep -q \"freio ATIVO\"" 100'; nopause; conf ""

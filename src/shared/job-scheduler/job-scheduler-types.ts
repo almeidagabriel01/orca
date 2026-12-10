@@ -181,6 +181,11 @@ export type SchedulerSettings = {
   /** Freio de sobrecarga do vps-heavy: liga/desliga e limiares (o resto fica em native.json). */
   brakeEnabled: boolean
   brakeCpuPsi: number
+  /** CPU abaixo disto solta o freio; entre este e o limiar de cima só solta depois de brakeBandReleaseS. */
+  brakeCpuPsiLow: number
+  brakeBandReleaseS: number
+  /** Mínimo de comandos que o freio só de CPU nunca barra (memória e disco seguram sempre). */
+  brakeGuaranteeJobs: number
   brakeMaxPauseS: number
   brakeFreeMemMB: number
   /** Projetos cujos comandos passam à frente na espera. */
@@ -289,7 +294,10 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   shortLaneReserveBytes: 1.5 * 1024 ** 3,
   shortLaneMinSamples: 2,
   brakeEnabled: true,
-  brakeCpuPsi: 70,
+  brakeCpuPsi: 80,
+  brakeCpuPsiLow: 60,
+  brakeBandReleaseS: 120,
+  brakeGuaranteeJobs: 4,
   brakeMaxPauseS: 300,
   brakeFreeMemMB: 1200,
   projectPriorities: [],

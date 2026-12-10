@@ -74,7 +74,7 @@ export function createQueueService(deps: QueueServiceDeps) {
     const activeNative = [...jobs.values()].filter(
       (j) => j.status === 'running' || j.status === 'waiting'
     )
-    const { records, braking } = await gatherPlanRecords(deps, settings, nowMs, activeNative)
+    const { records, brakeFloor } = await gatherPlanRecords(deps, settings, nowMs, activeNative)
     top = new Set(records.flatMap((r) => (r.projectPriority ? [r.jobId] : [])))
     if (records.length === 0) {
       return []
@@ -86,7 +86,7 @@ export function createQueueService(deps: QueueServiceDeps) {
       settings,
       activeNative,
       cpuBusy,
-      braking
+      brakeFloor
     )
     const caps = [vpsCap, await capacityOf('mac', macReachable, settings)]
     const { limits, autoMax } = tuneLeases(history, caps, records, planning, own, auto)

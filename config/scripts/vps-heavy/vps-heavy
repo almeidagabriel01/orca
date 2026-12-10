@@ -658,7 +658,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     c = capacity(run); now = time.time()
     heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
     free, cpu, n, floor = c["freeMB"], c["cpuBusy"], sum(1 for d in heavy if not d.get("extra")), not heavy
-    bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True)
+    bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
     # o que os agentes rodam direto também ocupa vaga: só os pesados de verdade e no máximo metade do teto (memória e CPU já os contam)
     if bc and bc["countOutside"]: n += min(c["cap"] // 2, sum(1 for o in outside_jobs() if o["cpu"] >= 50 or o["rssMB"] >= 1000))
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
@@ -696,7 +696,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
                 free, small = free - e["memMB"], True  # reserva do exclusivo esperando
             head = False; continue
         if bc and not floor:  # freio: sobrecarga sustentada não admite; combinação que já sobrecarregou espera (com limite)
-            if over: out[p] = {"code": "brake", "why": brake_state().get("why", [])}; head = False; continue
+            # freio só de CPU cede ao mínimo garantido (guaranteeJobs); memória, disco e swap seguram sempre
+            if over and not (cpu_brake and n < min(sc["guaranteeJobs"], c["cap"])): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
             if disk_low(bc) and not (e["samples"] and e["durationS"] <= bc["shortMaxS"]): out[p] = {"code": "disk"}; head = False; continue
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now)
@@ -721,6 +722,13 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         head = False
     return out, c
 
+def brake_why(w):  # motivo real do freio no ls: sinal, limiares e o que falta para soltar
+    if not w.get("cpuOnly"): return "freio: máquina sobrecarregada (" + ", ".join(w.get("why") or ["sustentada"]) + "); não admite até aliviar"
+    bs, bc = brake_state(), brake_conf(True); cpu = (bs.get("signals") or {}).get("cpu", 0)
+    out = f"freio: máquina sobrecarregada (CPU {cpu:g}%: liga em {bc['cpuPsiHigh']:g}, desliga abaixo de {bc['cpuPsiLow']:g}); mínimo garantido de {w['min']} já em uso ({w['n']})"
+    if bs.get("bandSince"): return out + f"; solta em {max(0, int(bc['bandReleaseS'] - (time.time() - bs['bandSince'])))}s se ficar abaixo de {bc['cpuPsiHigh']:g}"
+    return out + f"; solta quando ficar abaixo de {bc['cpuPsiHigh']:g} por {bc['bandReleaseS']:g}s"
+
 def reason(w, cap):
     if not w: return None
     return {"memory": lambda: f"esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB",
@@ -731,7 +739,7 @@ def reason(w, cap):
             "strict": lambda: f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
             "disk": lambda: "disco quase cheio: espera liberar espaço",
-            "brake": lambda: "freio: máquina sobrecarregada (" + ", ".join(w.get("why") or ["sustentada"]) + "); não admite até aliviar",
+            "brake": lambda: brake_why(w),
             "combo": lambda: "combinação que já sobrecarregou a máquina: espera " + ", ".join(x.replace("out:", "fora da fila: ") for x in w["with"])[:80],
             "order": lambda: "espera a vez na ordem",
             "orca": lambda: (f"limite automático {n}" if (n := jload(f"{CONF}/orca-queue.json", {}).get("autoMax")) else "a fila do Orca ainda não deu a vaga") + f"; cabe na máquina, {w['running']} rodando (fila do Orca)",
@@ -1474,7 +1482,7 @@ def try_lock(path):
 BRAKE_STATE, BRAKE_MEM, PAUSED, COMBOS, PRIO_FILE = f"{CONF}/brake-state.json", f"{Q}/brake.json", f"{Q}/paused", f"{Q}/combos.json", f"{CONF}/priorities.json"
 BRAKE_LOCK, META = f"{Q}/brake.lock", f"{Q}/pause-meta"
 os.makedirs(PAUSED, exist_ok=True); os.makedirs(META, exist_ok=True)
-BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh": 70, "cpuPsiLow": 40, "memPsiHigh": 10, "memPsiLow": 3,
+BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh": 80, "cpuPsiLow": 60, "bandReleaseS": 120, "memPsiHigh": 10, "memPsiLow": 3,
              "ioPsiHigh": 40, "ioPsiLow": 15, "freeMemMB": 1200, "freeMemOkMB": 2000, "loadPerCore": 3.0, "loadPerCoreOk": 2.0,
              "sustainS": 20, "relieveS": 40, "pauseGapS": 15, "resumeGapS": 10, "maxPauseS": 300, "immuneS": 600, "maxPausesPerJob": 3,
              "minRunning": 1, "pauseTests": False, "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
@@ -1531,6 +1539,7 @@ def brake_verdict(s, c):  # (quente, calmo, motivos)
         and s["availMB"] >= c["freeMemOkMB"] and s["load"] < c["loadPerCoreOk"] and s.get("swapIO", 0) < c["swapIoHigh"] / 4 and s.get("ioSome", 0) < c["ioSomeHigh"] / 2
     return bool(hot), calm, hot
 
+CPU_WHY = {"CPU", "carga"}  # motivos de freio que só pesam na CPU
 def brake_state(): return jload(BRAKE_STATE, {})
 def disk_low(c):  # pouco espaço no disco: build/instalação/docker só piora; curtos passam
     try: du = os.statvfs(HOME); return du.f_bavail * du.f_frsize / 1e9 < c["diskMinGB"]
@@ -1706,12 +1715,16 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         if hot: st["calmSince"] = 0; st["hotSince"] = st.get("hotSince") or now
         elif calm: st["hotSince"] = 0; st["calmSince"] = st.get("calmSince") or now
         else: st["hotSince"] = 0; st["calmSince"] = 0  # faixa de histerese: o estado não muda
+        # faixa de histerese: sobrecarga só de CPU solta depois de bandReleaseS abaixo do limiar alto (PSI estável entre os dois nunca fica preso)
+        cpu_only = bool(st.get("why")) and set(st["why"]) <= CPU_WHY and set(why) <= CPU_WHY  # e nada além de CPU quente agora
+        band = st.get("over") and cpu_only and not hot and brake_verdict(sig, {**c, "cpuPsiLow": c["cpuPsiHigh"]})[1]
+        st["bandSince"] = (st.get("bandSince") or now) if band else 0
         run = running_jobs()
         if not st.get("over") and hot and now - st["hotSince"] >= c["sustainS"]:
             st["over"], st["overAt"], st["why"] = True, now, why
             combo_learn(members_now(run, c), c, now); brake_log("over", 0, ",".join(why))
-        elif st.get("over") and calm and now - st["calmSince"] >= c["relieveS"]:
-            st["over"] = False; brake_log("calm", 0, "")
+        elif st.get("over") and (calm and now - st["calmSince"] >= c["relieveS"] or st["bandSince"] and now - st["bandSince"] >= c["bandReleaseS"]):
+            st["over"], st["bandSince"] = False, 0; brake_log("calm", 0, "faixa" if not calm else "")
         if st.get("over"):
             if hot and now - st.get("hotSince", now) >= c["sustainS"] and now - st.get("lastPause", 0) >= c["pauseGapS"]:
                 v = pick_victim(run, c, now)
@@ -1722,7 +1735,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         st["ts"] = now
         save(BRAKE_MEM, json.dumps(st))
         pz = [{"pid": int(p), "at": (paused_marker(p) or {}).get("at", 0)} for p in [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]]
-        save(BRAKE_STATE, json.dumps({"ts": now, "enabled": True, "over": bool(st.get("over")), "since": st.get("overAt"), "why": st.get("why", []) if st.get("over") else [],
+        save(BRAKE_STATE, json.dumps({"ts": now, "enabled": True, "over": bool(st.get("over")), "since": st.get("overAt"), "why": st.get("why", []) if st.get("over") else [], "cpuOnly": bool(st.get("over")) and cpu_only, "floor": c["guaranteeJobs"] if st.get("over") and cpu_only else 0, "bandSince": st.get("bandSince") or 0,
                                       "signals": sig, "paused": pz}))
     finally: os.close(fd)
 

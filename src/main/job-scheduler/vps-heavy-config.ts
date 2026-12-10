@@ -32,15 +32,22 @@ async function writeJson(file: string, data: unknown): Promise<void> {
   await rename(tmp, file)
 }
 
-/** Freio barrando admissões agora; estado velho (script parado) não vale. */
-export async function readBrakeOver(dir: string, nowMs = Date.now()): Promise<boolean> {
+/**
+ * Freio barrando admissões agora: null = solto; número = mínimo de jobs que ainda passam
+ * (o script só dá mínimo quando o freio é só de CPU; 0 nos outros casos). Estado velho não vale.
+ */
+export async function readBrakeFloor(dir: string, nowMs = Date.now()): Promise<number | null> {
   const state = await readJson(path.join(dir, 'brake-state.json'))
-  return (
+  const over =
     state.enabled === true &&
     state.over === true &&
     typeof state.ts === 'number' &&
     nowMs - state.ts * 1000 < BRAKE_STATE_MAX_AGE_MS
-  )
+  return over ? (typeof state.floor === 'number' ? state.floor : 0) : null
+}
+
+export async function readBrakeOver(dir: string, nowMs = Date.now()): Promise<boolean> {
+  return (await readBrakeFloor(dir, nowMs)) !== null
 }
 
 /** Projetos com prioridade que ainda não venceram (nome → validade em epoch s, ou null). */
@@ -95,6 +102,9 @@ export async function mirrorProjectPriorities(
 const BRAKE_KEYS = [
   ['brakeEnabled', 'enabled'],
   ['brakeCpuPsi', 'cpuPsiHigh'],
+  ['brakeCpuPsiLow', 'cpuPsiLow'],
+  ['brakeBandReleaseS', 'bandReleaseS'],
+  ['brakeGuaranteeJobs', 'guaranteeJobs'],
   ['brakeMaxPauseS', 'maxPauseS'],
   ['brakeFreeMemMB', 'freeMemMB']
 ] as const
@@ -166,12 +176,12 @@ export async function planInputs(
   nowMs: number,
   native: JobRecord[],
   external: JobRecord[]
-): Promise<{ records: JobRecord[]; braking: boolean }> {
+): Promise<{ records: JobRecord[]; brakeFloor: number | null }> {
   const dir = vpsHeavyConfigDir()
   await panelSync.sync(dir, settings)
   const projects = await readProjectPriorities(dir, nowMs)
   return {
     records: [...native.map((record) => withProjectPriority(record, projects)), ...external],
-    braking: await readBrakeOver(dir, nowMs)
+    brakeFloor: await readBrakeFloor(dir, nowMs)
   }
 }

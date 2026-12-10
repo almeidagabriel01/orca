@@ -16,7 +16,10 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('../../../store/index', () => ({
-  useAppStore: (selector: (state: Record<string, unknown>) => unknown) => selector(mocks.state)
+  useAppStore: Object.assign(
+    (selector: (state: Record<string, unknown>) => unknown) => selector(mocks.state),
+    { getState: () => mocks.state }
+  )
 }))
 vi.mock('../../../store/workspaces/floating/floating-workspace-unread-selector', () => ({
   selectFloatingWorkspaceHasUnread: () => false
@@ -51,6 +54,8 @@ function renderMenu(zcodePlanApiKeyConfigured: boolean): void {
 }
 
 beforeEach(() => {
+  // The always-mounted 9router poll reads this; a pending read keeps it out of the menu under test.
+  vi.stubGlobal('api', { rateLimits: { nineRouterUsage: () => new Promise(() => {}) } })
   mocks.state = {
     statusBarVisible: true,
     statusBarItems: ['zcode'],
@@ -60,7 +65,10 @@ beforeEach(() => {
     settings: { experimentalAppRail: true }
   }
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 it('keeps the ZCode Usage toggle for a GLM plan key saved without the ZCode CLI', () => {
   renderMenu(true)

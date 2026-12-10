@@ -104,6 +104,10 @@ describe('switchedAgentSessionRecord', () => {
         // Approve for me (auto): supported by Claude <-> Codex
         { from: 'claude', to: 'codex', mode: 'auto' },
         { from: 'codex', to: 'claude', mode: 'auto' },
+        { from: 'claude', to: 'antigravity', mode: 'auto' },
+        { from: 'antigravity', to: 'claude', mode: 'auto' },
+        { from: 'codex', to: 'antigravity', mode: 'auto' },
+        { from: 'antigravity', to: 'codex', mode: 'auto' },
         // Accept edits: supported by Claude <-> Antigravity
         { from: 'claude', to: 'antigravity', mode: 'accept-edits' },
         { from: 'antigravity', to: 'claude', mode: 'accept-edits' }
@@ -130,9 +134,7 @@ describe('switchedAgentSessionRecord', () => {
 
       const unsupportedPairs: { from: string; to: string; mode: string }[] = [
         { from: 'claude', to: 'codex', mode: 'accept-edits' },
-        { from: 'antigravity', to: 'codex', mode: 'accept-edits' },
-        { from: 'claude', to: 'antigravity', mode: 'auto' },
-        { from: 'codex', to: 'antigravity', mode: 'auto' }
+        { from: 'antigravity', to: 'codex', mode: 'accept-edits' }
       ]
 
       for (const { from, to, mode } of unsupportedPairs) {

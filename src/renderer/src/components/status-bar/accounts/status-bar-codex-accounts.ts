@@ -218,7 +218,7 @@ function getCodexStatusAccountsFromSettings(
   )
   return {
     ...(systemDefaultDisplayName ? { systemDefaultDisplayName } : {}),
-    accounts: settings.codexManagedAccounts
+    accounts: (settings.codexManagedAccounts ?? [])
       .map((account) => ({
         id: account.id,
         email: account.email,

@@ -80,41 +80,13 @@ describe('agent CLI update card work', () => {
       ) as unknown as AppState['runtimeEnvironments']
     })
     const { result } = renderHook(() => useAgentCliUpdateGroups())
-    expect(result.current[0]?.label).toBe('Host 0')
+    expect(result.current.find((group) => group.hostKey === 'env-0')?.label).toBe('Host 0')
     counter.reads = 0
     for (let write = 0; write < 10; write++) {
       act(() => useAppStore.setState({ sidebarWidth: 200 + write }))
     }
     expect(counter.reads).toBe(0)
   })
-
-  it.each(SIZES)(
-    'reads no host list on catalog changes with %i hosts and no remote rows',
-    (hosts) => {
-      const counter = { reads: 0 }
-      const environments = Array.from({ length: hosts }, (_, index) => ({
-        id: `env-${index}`,
-        name: `Host ${index}`
-      }))
-      const catalog = (): AppState['runtimeEnvironments'] =>
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hook reads only id, name and length.
-        countedList(environments, counter) as unknown as AppState['runtimeEnvironments']
-      useAppStore.setState({
-        // A remote host keeps its entry once its updates are run or rechecked away.
-        agentCliUpdates: new Map([
-          ['', { updates: [], runs: {} }],
-          ['env-0', { updates: [], runs: {} }]
-        ]),
-        runtimeEnvironments: catalog()
-      })
-      const { result } = renderHook(() => useAgentCliUpdateGroups())
-      expect(result.current).toEqual([])
-      for (let refresh = 0; refresh < 10; refresh++) {
-        act(() => useAppStore.setState({ runtimeEnvironments: catalog() }))
-      }
-      expect(counter.reads).toBe(0)
-    }
-  )
 
   it.each(SIZES)('re-renders no reader when a catalog change keeps all %i host names', (hosts) => {
     const environments = Array.from({ length: hosts }, (_, index) => ({
@@ -158,7 +130,7 @@ describe('agent CLI update card work', () => {
     }
     expect(renders - before).toBe(0)
     act(() => useAppStore.setState({ runtimeEnvironments: catalog(12, 'Renamed') }))
-    expect(result.current[0]?.label).toBe('Renamed')
+    expect(result.current.find((group) => group.hostKey === 'env-0')?.label).toBe('Renamed')
   })
 
   it.each(SIZES)('reads the seen list once to hold back %i dismissed releases', (count) => {

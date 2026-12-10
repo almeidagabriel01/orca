@@ -44,7 +44,7 @@ async function launchClaudeHandoff(route: AgentLaunchRoute): Promise<LaunchAgent
       launchChoice: { agent: 'claude', route },
       launchSource: 'sidebar'
     })
-  ).resolves.toBe(true)
+  ).resolves.toEqual({ sessionId: null })
   expect(launchAgentInNewTabWithOutcome).toHaveBeenCalledTimes(1)
   return launchAgentInNewTabWithOutcome.mock.calls[0][0]
 }

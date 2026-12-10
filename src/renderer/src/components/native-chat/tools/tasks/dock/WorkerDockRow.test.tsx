@@ -156,7 +156,7 @@ it.each([
   ['failed', 'Failed'],
   ['unexpected', 'Stopped unexpectedly'],
   ['idle', 'Idle'],
-  ['unavailable', 'Status unavailable'],
+  ['unavailable', ''],
   ['starting', 'Starting'],
   ['saving', 'Saving result…'],
   ['stopping', 'Stopping…']

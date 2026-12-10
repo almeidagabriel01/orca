@@ -21,6 +21,12 @@ vi.mock('../../../../zcode/zcode-plan-api-key-store', () => ({
 vi.mock('../../../../deepseek/deepseek-api-key-store', () => ({
   hasDeepSeekApiKey: async () => false
 }))
+// The Antigravity roster is optional evidence; resolving it must not load the native host here.
+vi.mock('../../../../antigravity/native-account-host', () => ({
+  getAntigravityAccountService: async () => {
+    throw new Error('unavailable')
+  }
+}))
 vi.mock('../../../../rate-limits/providers/claude/claude-active-usage-fetch', () => ({
   fetchActiveClaudeRateLimits: async () => reading('claude')
 }))

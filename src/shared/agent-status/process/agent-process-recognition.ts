@@ -52,7 +52,12 @@ const PROCESS_TO_AGENT = new Map<string, TerminalAgent>([
 ])
 const AGENT_TYPE_IDS = new Set<string>(['dsb'])
 
-for (const [agent, config] of Object.entries(TUI_AGENT_CONFIG)) {
+// The 9router agents run the same binaries as claude and codex: registered last, they never take a name.
+const isNineRouterAgent = ([agent]: [string, unknown]): number =>
+  agent.startsWith('nine-router') ? 1 : 0
+for (const [agent, config] of Object.entries(TUI_AGENT_CONFIG).sort(
+  (a, b) => isNineRouterAgent(a) - isNineRouterAgent(b)
+)) {
   if (!isTuiAgent(agent)) {
     continue
   }

@@ -250,7 +250,7 @@ function getClaudeStatusAccountsFromSettings(
   const hostRows = new Map(runtimeState.accounts.map((account) => [account.id, account]))
   return {
     ...runtimeState,
-    accounts: settings.claudeManagedAccounts
+    accounts: (settings.claudeManagedAccounts ?? [])
       .map((account): ClaudeStatusAccount => {
         const hostRow = hostRows.get(account.id)
         // Settings carry the fresh name too; keyed by the login the host reads, as it keys it.

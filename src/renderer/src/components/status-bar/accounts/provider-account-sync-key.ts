@@ -61,7 +61,7 @@ export function getClaudeAccountRosterSyncKey(settings: GlobalSettings | null | 
     claudeKeyBySettings,
     settings,
     (resolved) =>
-      `${resolved.activeClaudeManagedAccountId ?? 'system'}:${JSON.stringify(resolved.activeClaudeManagedAccountIdsByRuntime ?? null)}:${resolved.claudeManagedAccounts.map((account) => `${account.id}:${account.updatedAt}`).join('|')}:${JSON.stringify(providerAccountNames(resolved, 'claude'))}`
+      `${resolved.activeClaudeManagedAccountId ?? 'system'}:${JSON.stringify(resolved.activeClaudeManagedAccountIdsByRuntime ?? null)}:${(resolved.claudeManagedAccounts ?? []).map((account) => `${account.id}:${account.updatedAt}`).join('|')}:${JSON.stringify(providerAccountNames(resolved, 'claude'))}`
   )
 }
 
@@ -76,7 +76,7 @@ export function getCodexAccountSyncKey(settings: GlobalSettings | null | undefin
     codexKeyBySettings,
     settings,
     (resolved) =>
-      `${resolved.activeRuntimeEnvironmentId?.trim() || 'local'}:${resolved.activeCodexManagedAccountId ?? 'system'}:${JSON.stringify(resolved.activeCodexManagedAccountIdsByRuntime ?? null)}:${resolved.codexManagedAccounts.map((account) => `${account.id}:${account.updatedAt}`).join('|')}:${JSON.stringify(providerAccountNames(resolved, 'codex'))}`
+      `${resolved.activeRuntimeEnvironmentId?.trim() || 'local'}:${resolved.activeCodexManagedAccountId ?? 'system'}:${JSON.stringify(resolved.activeCodexManagedAccountIdsByRuntime ?? null)}:${(resolved.codexManagedAccounts ?? []).map((account) => `${account.id}:${account.updatedAt}`).join('|')}:${JSON.stringify(providerAccountNames(resolved, 'codex'))}`
   )
 }
 

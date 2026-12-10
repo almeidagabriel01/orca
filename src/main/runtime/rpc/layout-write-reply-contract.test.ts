@@ -119,6 +119,7 @@ const COMMANDS: { [T in CommandType]?: { type: T } & Record<string, unknown> } =
     renames: [{ workspace: WS, tabId: TAB_ID, title: 'generated' }]
   },
   setTabProps: { type: 'setTabProps', workspace: WS, tabId: TAB_ID, isPinned: true },
+  setTabDock: { type: 'setTabDock', workspace: WS, tabId: TAB_ID, dock: 'right-panel' },
   movePaneToNewTab: {
     type: 'movePaneToNewTab',
     workspace: WS,
@@ -469,6 +470,9 @@ const NOT_LAYOUT_WRITES = new Set([
   'agentSession.rewind',
   'agentSession.rewindCheckpoint',
   'agentSession.send',
+  // Switches the chat's agent on its own record, and notes a handoff on it; neither touches a tab.
+  'agentSession.switchAgent',
+  'agentSession.markContinuedTo',
   'agentSession.sendRecorded',
   'agentSession.setOption',
   'agentSession.signInEnv',

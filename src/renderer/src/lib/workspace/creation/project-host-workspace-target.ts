@@ -18,6 +18,11 @@ import {
 } from '../../../../../shared/execution-host/project-run-host-preference'
 import { resolveNewWorkspaceDialogRepoId } from '../../../../../shared/new-workspace/new-workspace-dialog-repo'
 import {
+  createTarget,
+  findReadySetupTarget,
+  isReadySetup
+} from './project-host-workspace-target-ready'
+import {
   resolveLegacyWorkspaceCreationTarget,
   sameExecutionHostId
 } from './project-host-workspace-target-legacy'
@@ -113,48 +118,6 @@ function getProjectSetupModel({
     projects: projection.projects,
     setups: projection.setups
   }
-}
-
-function isReadySetup(setup: ProjectHostSetup): boolean {
-  return setup.setupState === 'ready'
-}
-
-function createTarget(
-  setup: ProjectHostSetup,
-  reposById: ReadonlyMap<string, readonly Repo[]>
-): WorkspaceCreationTarget | null {
-  const candidates = reposById.get(setup.repoId) ?? []
-  const repo =
-    candidates.find((candidate) => getRepoExecutionHostId(candidate) === setup.hostId) ??
-    (candidates.length === 1 ? candidates[0] : null)
-  if (!repo) {
-    return null
-  }
-  return {
-    projectId: setup.projectId,
-    hostId: setup.hostId,
-    projectHostSetupId: setup.id,
-    repoId: setup.repoId,
-    repo,
-    setup
-  }
-}
-
-function findReadySetupTarget(
-  setups: readonly ProjectHostSetup[],
-  reposById: ReadonlyMap<string, readonly Repo[]>,
-  predicate: (setup: ProjectHostSetup) => boolean
-): WorkspaceCreationTarget | null {
-  for (const setup of setups) {
-    if (!isReadySetup(setup) || !predicate(setup)) {
-      continue
-    }
-    const target = createTarget(setup, reposById)
-    if (target) {
-      return target
-    }
-  }
-  return null
 }
 
 export function resolveWorkspaceCreationTarget(

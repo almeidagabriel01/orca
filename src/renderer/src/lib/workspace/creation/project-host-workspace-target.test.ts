@@ -14,7 +14,14 @@ import { resolveWorkspaceCreationTarget } from './project-host-workspace-target'
 const VPS = 'runtime:vps' as const
 
 function repo(id: string, executionHostId: Repo['executionHostId']): Repo {
-  return { id, path: `/src/${id}`, displayName: 'app', badgeColor: '', addedAt: 0, executionHostId }
+  return {
+    id,
+    path: `/src/${id}`,
+    displayName: 'app',
+    badgeColor: '',
+    addedAt: 0,
+    executionHostId
+  }
 }
 
 function setup(id: string, repoId: string, hostId: ProjectHostSetup['hostId']): ProjectHostSetup {
@@ -77,13 +84,27 @@ describe('resolveWorkspaceCreationTarget run-on preference', () => {
 
   it('uses the global default when the project has none, and the project value over it', () => {
     const { projectRunHostIds: _unset, ...noProject } = base
-    const input = { ...noProject, projectId: 'p', focusedHostScope: 'local' as const }
+    const input = {
+      ...noProject,
+      projectId: 'p',
+      focusedHostScope: 'local' as const
+    }
     expect(hostOf({ ...input, heavyRunHostDefault: VPS })).toBe(VPS)
-    expect(hostOf({ ...noProject, initialRepoId: 'mac-repo', heavyRunHostDefault: VPS })).toBe(VPS)
+    expect(
+      hostOf({
+        ...noProject,
+        initialRepoId: 'mac-repo',
+        heavyRunHostDefault: VPS
+      })
+    ).toBe(VPS)
     expect(hostOf({ ...input, heavyRunHostDefault: null })).toBe('local')
-    expect(hostOf({ ...input, projectRunHostIds: { p: 'local' }, heavyRunHostDefault: VPS })).toBe(
-      'local'
-    )
+    expect(
+      hostOf({
+        ...input,
+        projectRunHostIds: { p: 'local' },
+        heavyRunHostDefault: VPS
+      })
+    ).toBe('local')
   })
 
   it('falls back to the global default when the project host lacks the project', () => {

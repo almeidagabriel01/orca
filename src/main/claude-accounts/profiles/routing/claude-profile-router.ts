@@ -1,12 +1,11 @@
+import { runClaudeProfileSetup } from './claude-profile-setup-run'
 import { claudeHostPreparation } from './claude-host-preparation'
 import { claudeAccountUsagePreparation } from './claude-account-usage-preparation'
 import { claudeProfileSelectionHomes } from './claude-profile-selection-homes'
 import { prepareClaudeProfileForLaunch } from './claude-profile-launch-preparation'
-import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import {
   CLAUDE_INJECTED_CONFIG_DIR_ENV,
   CLAUDE_PROFILE_POINTER_ENV,
@@ -18,11 +17,9 @@ import { claudeSystemDefaultRunsAnotherAccount } from './claude-profile-routed-h
 import { choicePointerPath, publishChoicePointer } from './claude-profile-pointer-file'
 import * as nineRouter from '../../../nine-router/nine-router-launch'
 import { claudeChatAccountId } from './claude-chat-account-route'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import type { ClaudeProfileRouterSettings } from './claude-profile-router-types'
 import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
-import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
-import { resolveClaudeCommand } from '../../../codex-cli/command'
 import {
   describeClaudeProfile,
   type ClaudeProfileDescriptor,
@@ -31,7 +28,7 @@ import {
   resolveClaudeDefaultHome
 } from '../claude-profile-paths'
 import type { ClaudeProfileSetupReport } from '../setup/claude-profile-setup'
-import { runClaudeProfileSetupInWorker } from '../setup/claude-profile-setup-worker'
+import type { runClaudeProfileSetupInWorker } from '../setup/claude-profile-setup-worker'
 import type { ClaudeEnvPatch } from '../../runtime-auth/environment'
 import type { ClaudeRuntimeAuthPreparation } from '../../runtime-auth/runtime-auth-types'
 import {
@@ -56,16 +53,7 @@ import {
 } from '../../sign-in/claude-account-folder'
 import { resolveLoginShellEnvironment } from '../../../startup/shell-environment/login-shell-environment'
 
-export type ClaudeProfileRouterSettings = Pick<
-  GlobalSettings,
-  | 'claudeManagedAccounts'
-  | 'activeClaudeManagedAccountId'
-  | 'activeClaudeManagedAccountIdsByRuntime'
-  | 'agentStatusHooksEnabled'
-  | 'disabledTuiAgents'
-  | 'accountNames'
-  | 'nineRouterBaseUrl'
->
+export type { ClaudeProfileRouterSettings } from './claude-profile-router-types'
 
 /** Mirror the settings selection to a pointer file for Claude in existing terminals. */
 export class ClaudeProfileRouter {
@@ -285,24 +273,15 @@ export class ClaudeProfileRouter {
 
   private async runSetup(profile: ClaudeProfileDescriptor): Promise<ClaudeProfileSetupReport> {
     await this.envReady
-    const hooks = isAgentStatusHooksEnabledForAgent(this.args.getSettings(), 'claude')
-    const claudeVersion = hooks ? await probeRecentClaudeCliVersion(resolveClaudeCommand()) : null
     try {
-      const report = await (this.args.runSetup ?? runClaudeProfileSetupInWorker)({
+      return await runClaudeProfileSetup({
         dataRoot: this.args.dataRoot,
+        settings: this.args.getSettings(),
         profile,
         userHome: this.userHome,
         userConfigDir: this.userConfigDir(),
-        hooks,
-        claudeVersion: claudeVersion ?? undefined
+        runSetup: this.args.runSetup
       })
-      if (report.outcome === 'prepared') {
-        await getClaudeAgentViewService(this.args.dataRoot).prepareProfile(profile.home)
-      }
-      if (report.outcome === 'refused' || report.warnings.length > 0) {
-        console.warn('[claude-profile] Account setup was incomplete:', report)
-      }
-      return report
     } finally {
       this.homesCache.invalidateAccountHomes()
     }

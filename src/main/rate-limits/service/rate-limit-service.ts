@@ -223,9 +223,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.usageViewers += 1
     if (!hadViewer) {
       // Queue a follow-up cycle only if connecting this viewer actually re-enabled a provider.
-      const { sharedReEnabled } = this.reconcileProviderUsageInternal({
-        triggerRefresh: false
-      })
+      const { sharedReEnabled } = this.reconcileProviderUsageInternal({ triggerRefresh: false })
       const now = Date.now()
       const unwindingAbortedAntigravity =
         this.isAntigravityFetching && this.antigravityInFlightAborted

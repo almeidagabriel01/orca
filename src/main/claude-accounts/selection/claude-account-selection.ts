@@ -14,15 +14,14 @@ import { savedWslClaudeAccountHome } from '../profiles/wsl/claude-profile-wsl-pa
 import type { ClaudeRuntimeAuthService } from '../runtime-auth-service'
 import {
   getClaudeSelectionTargetForAccount,
-  getClaudeWslSelectionKey,
   getSelectedClaudeAccountIdForTarget,
-  normalizeClaudeAccountSelectionTarget,
   normalizeClaudeRuntimeSelection,
   pruneInvalidClaudeRuntimeSelection,
   removeClaudeAccountIdFromSelection,
   setSelectedClaudeAccountIdForTarget,
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
+import { assertClaudeAccountRuntimeMatches } from './claude-account-runtime-check'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 import {
   accountHoldsNoLogin,
@@ -242,16 +241,7 @@ export class ClaudeAccountSelection {
     if (accountId !== null) {
       const account = this.requireAccount(accountId)
       const accountTarget = getClaudeSelectionTargetForAccount(account)
-      const requested = normalizeClaudeAccountSelectionTarget(target ?? accountTarget)
-      const owned = normalizeClaudeAccountSelectionTarget(accountTarget)
-      if (
-        requested.runtime !== owned.runtime ||
-        (requested.wslDistro !== null &&
-          getClaudeWslSelectionKey(requested.wslDistro) !==
-            getClaudeWslSelectionKey(owned.wslDistro))
-      ) {
-        throw new Error('That Claude account belongs to a different runtime.')
-      }
+      assertClaudeAccountRuntimeMatches(target ?? accountTarget, accountTarget)
       const { needsSignIn, home, runsOnSystemDefault } = this.summarize(account)
       if (needsSignIn || (home && !runsOnSystemDefault && (await accountHoldsNoLogin(home)))) {
         throw new Error(CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE)

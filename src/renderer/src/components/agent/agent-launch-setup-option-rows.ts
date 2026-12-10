@@ -6,18 +6,13 @@ import {
   agentPickerUsesComposerModelMenu
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-catalog'
 import { isNineRouterAgent } from '../../../../shared/nine-router/nine-router-contract'
-import {
-  TEXT_ACTION_DEFAULT_MODEL,
-  textActionArgumentsOwnEffort
-} from '../../../../shared/agent-launch/picker/agent-launch-picker-text-action'
+import { textActionArgumentsOwnEffort } from '../../../../shared/agent-launch/picker/agent-launch-picker-text-action'
+import { argumentsOwnedRow, textEffortDefaultChoice } from './agent-launch-setup-row-parts'
 import { withLaunchEffortDefault } from './agent-launch-setup-default-effort'
 import { translate } from '@/i18n/i18n'
 import { sayAgentSessionFailureTranslated } from '../native-chat/messages/notices/agent-session-failure-words-text'
 import type { Translate } from '@/i18n/use-translate'
-import type {
-  SessionOptionDescriptor,
-  SessionOptionSelectChoice
-} from '../../../../shared/native-chat/input/native-chat-session-options'
+import type { SessionOptionDescriptor } from '../../../../shared/native-chat/input/native-chat-session-options'
 import type {
   agentPickerEntryOptions,
   agentPickerModels
@@ -41,52 +36,6 @@ type AgentLaunchSetupOptionRowsInput = {
   disabled: boolean | undefined
   argumentsKnown: boolean
   effortDefault?: boolean
-}
-
-function argumentsOwnedRow(
-  id: string,
-  label: string,
-  category: SessionOptionDescriptor['category'],
-  t: Translate = translate
-): SessionOptionDescriptor {
-  return {
-    id,
-    label,
-    category,
-    kind: {
-      type: 'select',
-      choices: [
-        {
-          value: 'arguments',
-          label: t('agentPicker.setByArguments', 'Set by your Arguments')
-        }
-      ],
-      currentValue: 'arguments'
-    },
-    valueSource: 'default',
-    transport: 'agent-session',
-    settable: false
-  }
-}
-
-/** Clearing Effort keeps the selected model, so its default is that model's inherited effort.
- *  Why short: it sits in the effort row beside every level; its name still says what it inherits. */
-function textEffortDefaultChoice(
-  kind: {
-    choices: readonly { value: string; label: string }[]
-    defaultValue: string
-  },
-  t: Translate = translate
-): SessionOptionSelectChoice {
-  const effort = kind.choices.find((choice) => choice.value === kind.defaultValue)?.label
-  const short = t('settings.sourceControl.actionModel.effortDefault', 'Default')
-  return {
-    value: TEXT_ACTION_DEFAULT_MODEL,
-    label: effort
-      ? t('agentPicker.sameAsTextDefault', 'Same as default · {{value0}}', { value0: effort })
-      : short,
-    shortLabel: short
-  }
 }
 
 export function agentLaunchSetupOptionRows(
@@ -247,7 +196,9 @@ export function agentLaunchSetupCatalogState(
     : catalogPending
       ? t('agentPicker.catalogLoading', 'Loading models…')
       : commandRefused
-        ? sayAgentSessionFailureTranslated('agentCommandNotRunnable', { agent: entry.label })
+        ? sayAgentSessionFailureTranslated('agentCommandNotRunnable', {
+            agent: entry.label
+          })
         : unsupported
           ? t(
               'agentPicker.catalogUnsupportedLaunch',
@@ -273,7 +224,13 @@ export function agentLaunchSetupModelRows(
   legacyExpanded: boolean,
   modelInArguments: boolean
 ) {
-  type Row = { id: string; label: string; description?: string; legacy?: boolean; unlisted?: true }
+  type Row = {
+    id: string
+    label: string
+    description?: string
+    legacy?: boolean
+    unlisted?: true
+  }
   const sections = modelPickerSections({
     models,
     current: currentModel,
@@ -301,7 +258,13 @@ export function agentLaunchSetupModelRows(
     })),
     (choice) => choice.label
   )
-  return { rows, legacyRows: shownLegacy, legacyCount: sections.legacy?.count ?? 0, start, details }
+  return {
+    rows,
+    legacyRows: shownLegacy,
+    legacyCount: sections.legacy?.count ?? 0,
+    start,
+    details
+  }
 }
 
 /** The search box's hint: 9router has no models to search, only agents. */
@@ -311,7 +274,9 @@ export function agentSetupSearchPlaceholder(
 ): string {
   return isNineRouterAgent(entry.agent)
     ? t('agentPicker.searchAgents', 'Search agents…')
-    : t('agentPicker.searchAgentModels', 'Search {{agent}} models…', { agent: entry.label })
+    : t('agentPicker.searchAgentModels', 'Search {{agent}} models…', {
+        agent: entry.label
+      })
 }
 
 /** Constant-score filter over cmdk's default matcher so local setup search preserves modelPickerSections order. */

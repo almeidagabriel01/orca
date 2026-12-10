@@ -5,7 +5,6 @@ import { getComposerRepoWorktreeBranches } from '../../../../../src/shared/new-w
 import { getProjectIdentityKey } from '../../../../../src/shared/project/host-setup/project-host-setup-projection'
 import { shouldPreserveWorkspaceSourceOnRepoChange } from '../../../../../src/shared/new-workspace/workspace-source'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
-import type { SmartModeAvailabilityInput } from '../../source-selection/mobile-smart-source-modes'
 import {
   deriveRepoSlug,
   type PasteRepoCandidate
@@ -47,6 +46,7 @@ import {
 import { useNewWorkspaceAddProject } from './use-new-workspace-add-project'
 import { groupRunTarget, useGroupWorkspaceCreate } from './use-new-workspace-group-target'
 import { resolveFormHost, serverOf } from './new-workspace-form-host'
+import { buildSourceAvailability } from './new-workspace-source-availability'
 
 export function NewWorktreeModal(props: NewWorktreeModalProps) {
   // Remount fresh form before paint per committed opening. Use state, not render-mutated ref counter: react-freeze may discard opening renders.
@@ -244,15 +244,13 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     onCreated,
     onClose
   })
-  const sourceAvailability: SmartModeAvailabilityInput = {
+  const sourceAvailability = buildSourceAvailability({
     textOnly: group != null || (selectedRepo != null && !selectedRepoIsGit),
-    tasksSupported: repoRuntime.tasksSupported,
     hasRepo: selectedRepo != null,
-    githubAvailable: runtime.availableProviders.includes('github'),
-    gitlabAvailable: runtime.availableProviders.includes('gitlab'),
-    linearAvailable: runtime.availableProviders.includes('linear'),
-    jiraAvailable: runtime.jiraConnection.connected && runtime.availableProviders.includes('jira')
-  }
+    tasksSupported: repoRuntime.tasksSupported,
+    availableProviders: runtime.availableProviders,
+    jiraConnected: runtime.jiraConnection.connected
+  })
   // Why one client's: a source's repo switch is looked up through the picked repo's client.
   const hostRepos = useMemo(
     () => repos.filter((repo) => serverOf(repo) === repoServer),

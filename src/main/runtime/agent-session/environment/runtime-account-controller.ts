@@ -117,6 +117,11 @@ export class RuntimeAccountController {
     return this.requireServices().claudeAccounts.listAccounts()
   }
 
+  /** Undefined on a host whose desktop manages its Claude accounts. */
+  async readClaudeAccountsAsync() {
+    return this.services?.claudeAccounts.listAccountsAsync()
+  }
+
   async getSnapshot(): Promise<AccountsSnapshot> {
     const { snapshot } = await readRuntimeAccountsSnapshot(this.requireServices(), () =>
       this.dataAccountsSnapshot()

@@ -92,6 +92,7 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
           worktreeId={worktreeId}
           defaultModelHint={defaultModelHint}
           withPermission={false}
+          variant="switcher"
           onChange={(setup) => void setAgentSetup(setup)}
         />
         <RepositoryAgentAccountDefault

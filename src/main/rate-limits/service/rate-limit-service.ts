@@ -287,6 +287,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.detachWindowListeners?.()
     this.detachWindowListeners = null
     this.mainWindow = null
+    this.readingsStore?.stop()
   }
 
   /** A saved Claude account (or the System default's usage key) whose last reading has its 5-hour

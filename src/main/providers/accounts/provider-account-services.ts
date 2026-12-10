@@ -4,6 +4,7 @@ import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import type { Store } from '../../persistence/loading-store/store'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { UsageReadingsStore } from '../../rate-limits/readings/usage-readings-store'
 import { CodexRuntimeHomeService } from '../../codex-accounts/runtime-home-service'
 import { CodexAccountService } from '../../codex-accounts/service'
 import { ClaudeRuntimeAuthService } from '../../claude-accounts/runtime-auth-service'
@@ -39,11 +40,15 @@ export function createProviderAccountServices(
   options: {
     codexAccountLifecycle?: ConstructorParameters<typeof CodexAccountService>[3]
     setClaudeStatusLineListener: (listener: (event: ClaudeStatusLineRateLimits) => void) => void
+    readingsFilePath?: string
   }
 ): ProviderAccountServices {
   const agentView = getClaudeAgentViewService()
   void agentView.reconcile(store.getSettings())
   const rateLimits = new RateLimitService()
+  if (options.readingsFilePath) {
+    rateLimits.setReadingsStore(new UsageReadingsStore(options.readingsFilePath))
+  }
   const accountSwitchingEnabled = () => true
   // A project or bot default at its usage limit gives new launches to the host's selection.
   installClaudeAccountSpentReader((usageId) => rateLimits.claudeAccountSpent(usageId))

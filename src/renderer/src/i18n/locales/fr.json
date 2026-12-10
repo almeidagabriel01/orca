@@ -9,7 +9,8 @@
     "opencode": {
       "updateRequired": "Cette version d’OpenCode ne peut pas démarrer de façon sûre avec le modèle choisi. Mettez OpenCode à jour vers une version compatible ou ne précisez pas de modèle.",
       "invalidConfig": "OpenCode n’a pas pu appliquer ce modèle à la configuration de lancement. Vérifiez la configuration de lancement d’OpenCode et réessayez, ou ne précisez pas de modèle.",
-      "unsupportedLaunch": "OpenCode ne peut pas appliquer ce modèle à ce lancement. Ouvrez un nouveau terminal local avec des arguments de lancement compatibles ou ne précisez pas de modèle."
+      "unsupportedLaunch": "OpenCode ne peut pas appliquer ce modèle à ce lancement. Ouvrez un nouveau terminal local avec des arguments de lancement compatibles ou ne précisez pas de modèle.",
+      "notFound": "OpenCode est introuvable. Installez OpenCode ou définissez son chemin complet comme commande OpenCode dans les Paramètres, ou ne précisez pas de modèle."
     },
     "terminalPreparationFailed": "Impossible d’ouvrir un terminal pour {{value0}}. Vérifiez la connexion de l’espace de travail et les paramètres de l’agent, puis réessayez.",
     "terminalPromptFailed": "Orca a ouvert un terminal pour {{value0}}, mais n’a pas pu lui transmettre votre prompt. Envoyez le prompt dans ce terminal."
@@ -1845,7 +1846,17 @@
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "auteur",
-      "inlineBlameKeywordAnnotation": "annotation"
+      "inlineBlameKeywordAnnotation": "annotation",
+      "defaultWorktreeHost": {
+        "automatic": "Automatique",
+        "automaticDetail": "Suivre l’espace de travail actif",
+        "description": "Présélectionné dans « Exécuter sur » lors de la création d’un worktree, si le projet y est configuré.",
+        "keywordHost": "hôte par défaut",
+        "keywordRemote": "hôte distant",
+        "keywordRunOn": "exécuter sur",
+        "keywordServer": "serveur",
+        "title": "Hôte par défaut pour les nouveaux worktrees"
+      }
     },
     "openInApp": {
       "preset": {
@@ -2097,6 +2108,19 @@
         "unvetted": "Les versions non vérifiées peuvent ne pas fonctionner ; le retour à une version antérieure est possible."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "Utiliser la valeur globale ({{value0}})",
+      "label": "Exécuter sur",
+      "description": "Hôte où les nouveaux espaces de travail de ce projet sont créés et exécutés. Vous pouvez toujours choisir un autre hôte lors de la création."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} n’exécute plus de travail lourd, donc {{value1}} est utilisé."
+    },
+    "heavyRunHostDefault": {
+      "label": "Exécuter le travail lourd sur",
+      "description": "Hôte vers lequel vont les nouveaux espaces de travail et les commandes lourdes lorsqu’un projet n’a pas son propre hôte « Exécuter sur ». « Automatique » continue de choisir par projet.",
+      "automatic": "Automatique"
+    },
     "projectAgentDefaults": {
       "title": "Valeurs par défaut de l’agent",
       "description": "Agent par défaut, ouverture en chat ou en terminal, modèle et compte pour le nouveau travail de ce projet. Les choix non définis héritent des valeurs par défaut de cet hôte.",
@@ -2115,19 +2139,6 @@
       "reset": "Rétablir les valeurs de l’hôte",
       "saveFailed": "Impossible d’enregistrer les valeurs par défaut du projet. Vérifiez la connexion et mettez à jour le runtime du projet si nécessaire.",
       "keywords": "agent modèle raisonnement effort compte défaut ouvrir en tant que chat terminal surface"
-    },
-    "heavyRunHostDefault": {
-      "label": "Exécuter le travail lourd sur",
-      "description": "Hôte vers lequel vont les nouveaux espaces de travail et les commandes lourdes lorsqu’un projet n’a pas son propre hôte « Exécuter sur ». « Automatique » continue de choisir par projet.",
-      "automatic": "Automatique"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} n’exécute plus de travail lourd, donc {{value1}} est utilisé."
-    },
-    "projectRunHost": {
-      "useGlobal": "Utiliser la valeur globale ({{value0}})",
-      "label": "Exécuter sur",
-      "description": "Hôte où les nouveaux espaces de travail de ce projet sont créés et exécutés. Vous pouvez toujours choisir un autre hôte lors de la création."
     },
     "integrations": {
       "gitea": {
@@ -2841,7 +2852,8 @@
             "otherMachine": "Impossible de transférer le port {{port}} : cet espace de travail ne s’exécute pas sur {{host}} lui-même.",
             "useSshPorts": "Impossible de transférer le port {{port}} depuis {{host}}. Transférez-le dans Ports, puis réessayez.",
             "restoredMoved": "Port {{port}} transféré depuis {{host}} vers localhost:{{localPort}}",
-            "restoredMovedReason": "localhost:{{previousPort}} est déjà utilisé sur cet ordinateur."
+            "restoredMovedReason": "localhost:{{previousPort}} est déjà utilisé sur cet ordinateur.",
+            "unavailableInWeb": "Impossible de transférer le port {{port}} depuis {{host}}. La redirection de port n’est pas disponible dans le client web."
           },
           "forwardedUrl": {
             "openedIpv4": "127.0.0.1:{{port}} ouvert à la place de localhost",
@@ -5686,6 +5698,8 @@
             "agentsLoading": "Chargement des agents",
             "terminalListNeedsServerUpdate": "Mettez à jour Orca sur ce serveur pour lister les agents de terminal",
             "terminalListFailed": "Impossible de lister les agents de terminal de cet espace de travail",
+            "terminalListWslStopped": "Cette distribution WSL est arrêtée. Ouvrez un terminal pour la démarrer et lister ses agents.",
+            "agentListWslStopped": "Cette distribution WSL est arrêtée. Ses agents seront listés dès qu’elle sera démarrée.",
             "chatNotOnWindows": "Pas encore de chat sous Windows",
             "chatUpdateRequired": "Chat : mettre à jour le CLI"
           },
@@ -21640,9 +21654,10 @@
         "noMatchingChats": "Aucun chat correspondant",
         "noOtherChats": "Aucun autre chat",
         "retryChats": "Réessayer",
-        "permissionChooseBeforeSending": "Choisissez un mode d'autorisation avant d'envoyer",
+        "permissionPendingMenuHint": "L'autorisation précédente n'est pas disponible pour {{agent}}. Choisissez un mode pour continuer.",
         "permissionChoose": "Choisir l'autorisation",
-        "permissionPendingMenuHint": "L'autorisation précédente n'est pas disponible pour {{agent}}. Choisissez un mode pour continuer."
+        "permissionChooseBeforeSending": "Choisissez un mode d'autorisation avant d'envoyer",
+        "uploadStalled": "Le téléversement est bloqué — vérifiez votre connexion et réessayez"
       },
       "tool": {
         "result": "Résultat",
@@ -23278,13 +23293,6 @@
         },
         "stillFailing": "Échoue toujours après la reconnexion."
       },
-      "account": {
-        "followHost": "Compte sélectionné",
-        "title": "Compte",
-        "locked": "Ce chat garde le compte sur lequel il a démarré.",
-        "hint": "Le compte sur lequel tourne ce chat. Les autres chats utilisent celui par défaut.",
-        "changeFailed": "Impossible de changer de compte."
-      },
       "agentSwitch": {
         "title": "Continuer avec",
         "hostAccount": "Compte de l’hôte",
@@ -23308,6 +23316,13 @@
         "refusedTurnRunning": "L'agent répond encore, donc la conversation n'a pas été changée. Arrêter le tour et continuer sur {{target}} ?",
         "agyEveryChat": "Change toutes les conversations Antigravity"
       },
+      "account": {
+        "followHost": "Compte sélectionné",
+        "title": "Compte",
+        "locked": "Ce chat garde le compte sur lequel il a démarré.",
+        "hint": "Le compte sur lequel tourne ce chat. Les autres chats utilisent celui par défaut.",
+        "changeFailed": "Impossible de changer de compte."
+      },
       "reply": {
         "action": "Répondre",
         "showOriginal": "Afficher le message d’origine",
@@ -23328,6 +23343,7 @@
         "annotate": "Annoter",
         "annotateUnavailable": "Impossible de dessiner des notes sur cette image.",
         "atTime": "à {{time}}",
+        "captureFailed": "Impossible de capturer cette image. Marquez de nouveau pour réessayer.",
         "clear": "Effacer",
         "close": "Fermer",
         "closeEditor": "Fermer l’éditeur",
@@ -23354,18 +23370,23 @@
         "notSaved": "Votre modification de la note {{number}} n’est pas enregistrée.",
         "noteNumber": "Note {{number}}",
         "placeholder": "Ajouter une note",
+        "play": "Lire",
         "remove": "Retirer",
         "removeNote": "Retirer la note {{number}}",
         "removed_many": "{{count}} retirées",
         "removed_one": "{{count}} retirée",
         "removed_other": "{{count}} retirées",
         "save": "Enregistrer",
+        "seek": "Position",
         "showNotes_many": "Afficher les notes ({{count}})",
         "showNotes_one": "Afficher les notes ({{count}})",
         "showNotes_other": "Afficher les notes ({{count}})",
+        "speed": "Vitesse de lecture {{speed}}×",
         "stepBlocked": "Fermez ou effacez les notes pour changer d’image",
         "title": "Notes",
         "undo": "Annuler",
+        "videoLoading": "Chargement de la vidéo…",
+        "videoUnavailable": "Cette vidéo ne peut pas être lue ici.",
         "zoomIn": "Zoom avant",
         "annotateTooLarge": "Cette image est trop grande pour y dessiner des notes (plus de 33 mégapixels).",
         "imageNotReady": "L’image n’est pas encore prête.",
@@ -23378,7 +23399,30 @@
         "closeTooLarge": "Trop grande pour des notes.",
         "goneNotAdded": "Les notes sur {{name}} n’ont pas été ajoutées.",
         "closeAdds": "Ajoutées à votre message à la fermeture",
-        "closeAndAdd": "Fermer et ajouter les notes au message"
+        "closeAndAdd": "Fermer et ajouter les notes au message",
+        "openInEditor": "Ouvrir dans l’éditeur",
+        "pause": "Pause",
+        "noLength": "Les notes nécessitent une vidéo de durée connue.",
+        "videoControls": "Commandes vidéo",
+        "videoNotLocal": "Les notes sur les images d’une vidéo fonctionnent pour les vidéos des espaces de travail de cet ordinateur, pas sur les hôtes SSH ni les serveurs appairés.",
+        "zoomWhileAnnotating": "Les notes portent sur l’image entière",
+        "seekValue": "{{time}} sur {{duration}}",
+        "movedToFrame": "Image affichée à {{time}}.",
+        "captureUnreadable": "Impossible de lire la vidéo à cet instant.",
+        "closeBusy": "D’autres notes sont en cours d’ajout. Refermez dans un instant.",
+        "addingNotes": "Ajout des notes au message…",
+        "seekValueNoted": "{{position}}, image annotée",
+        "smallFrame": "Élargissez la fenêtre pour une image plus nette.",
+        "captureFull": "Plus de place pour une autre image. Fermez pour ajouter ces notes, puis rouvrez la vidéo pour en ajouter d’autres.",
+        "captureCovered": "Quelque chose recouvre l’image. Déplacez-le, puis marquez de nouveau.",
+        "capturing": "Capture de cette image…",
+        "notSeekable": "Les notes nécessitent une vidéo dans laquelle on peut se déplacer.",
+        "videoNeedsDesktop": "Les notes sur les images d’une vidéo fonctionnent dans l’application de bureau.",
+        "videoAttached": "Les notes sur les images ne sont pas disponibles pour les vidéos jointes.",
+        "openInEditorAddsNotes": "Ouvrir dans l’éditeur et ajouter les notes au message",
+        "copyNotes": "Copier les notes",
+        "notesCopied": "Notes copiées. Supprimer ferme sans les ajouter au message.",
+        "notesCopyFailed": "Impossible de copier les notes."
       },
       "nineRouter": {
         "label": "Modèle et compte via 9router",
@@ -24653,6 +24697,15 @@
         "serverLoadFailed": "Impossible de charger les thèmes de terminal depuis {{host}}.",
         "retry": "Réessayer"
       },
+      "usageColor": {
+        "title": "Couleur de la barre d’utilisation et du %",
+        "description": "La barre et le pourcentage de chaque fenêtre passent à l’ambre puis au rouge à ces seuils, selon la part utilisée. L’écart de rythme est distinct : toujours rouge au-dessus du rythme et vert en dessous.",
+        "keywordPace": "rythme",
+        "watchAt": "Ambre à partir de",
+        "watchAtHint": "Pourcentage utilisé. Doit être inférieur au rouge.",
+        "criticalAt": "Rouge à partir de",
+        "criticalAtHint": "Pourcentage utilisé. Doit être supérieur à l’ambre ({{value}} %)."
+      },
       "nineRouter": {
         "title": "Limites 9router",
         "description": "La barre d'état affiche chaque compte 9router à partir de son résumé d'utilisation. Les limites et plafonds se modifient dans 9router ; ici, vous choisissez où les lire et à quelle fréquence.",
@@ -24672,14 +24725,24 @@
         "mappingOffline": "9router est indisponible.",
         "mappingUnmatched": "Non associé ; ce compte garde son utilisation native."
       },
-      "usageColor": {
-        "title": "Couleur de la barre d’utilisation et du %",
-        "description": "La barre et le pourcentage de chaque fenêtre passent à l’ambre puis au rouge à ces seuils, selon la part utilisée. L’écart de rythme est distinct : toujours rouge au-dessus du rythme et vert en dessous.",
-        "keywordPace": "rythme",
-        "watchAt": "Ambre à partir de",
-        "watchAtHint": "Pourcentage utilisé. Doit être inférieur au rouge.",
-        "criticalAt": "Rouge à partir de",
-        "criticalAtHint": "Pourcentage utilisé. Doit être supérieur à l’ambre ({{value}} %)."
+      "mobile": {
+        "remote": {
+          "localDescription": "Le téléphone doit être sur le même réseau ou sur Tailscale que {{host}}.",
+          "offline": "{{host}} est hors ligne. Reconnectez-vous à {{host}} pour associer un téléphone.",
+          "overview": "Votre téléphone se connecte directement à {{host}}.",
+          "pathGroup": "Comment le téléphone joint {{host}}",
+          "relayDescription": "Le téléphone peut utiliser les données mobiles ou n’importe quel Wi‑Fi. Utilise le compte Orca de {{host}}.",
+          "relayNotEntitled": "Orca Relay n’est pas inclus dans le compte Orca connecté sur {{host}}.",
+          "relayOnlyNote": "Relay uniquement : {{host}} n’écoute que localement, votre téléphone passe donc par Orca Relay.",
+          "relaySignedOutTitle": "{{host}} doit se connecter à Orca pour utiliser Relay.",
+          "signInHost": "Connecter {{host}} à Orca",
+          "signInWaiting": "Approuvez la connexion dans votre navigateur. Code de confirmation : {{code}}",
+          "terminalFallback": "En attendant, exécutez ceci dans un terminal sur {{host}} :",
+          "title": "Associer un téléphone à {{host}}",
+          "updateRequired": "Mettez à jour Orca sur {{host}} pour associer un téléphone depuis ici.",
+          "useRelay": "Utiliser Relay"
+        },
+        "remoteHostDescription": "Contrôlez les terminaux et les agents sur {{host}} depuis votre téléphone."
       }
     },
     "agentChildRow": {
@@ -24946,7 +25009,8 @@
       "baseBranchLookupFailedHelp": "Réessayez, ou sélectionnez une branche de base dans « Créer à partir de ».",
       "dropTooManyPaths": "Les éléments déposés contiennent trop de chemins.",
       "dropPathsTooLarge": "La liste des chemins déposés est trop volumineuse.",
-      "fileOwnerResolveFailed": "Impossible de déterminer le propriétaire du fichier."
+      "fileOwnerResolveFailed": "Impossible de déterminer le propriétaire du fichier.",
+      "redoDeleteKeptChanges": "Le rétablissement a conservé « {{name}} », car son contenu a changé après sa restauration par l’annulation."
     },
     "agentNotes": {
       "targetSelected": "sélectionné",
@@ -25045,6 +25109,24 @@
         "removeSentNotes": "Retirer"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Chat annexe",
+        "close": "Fermer {{name}}",
+        "new": "Nouveau chat annexe",
+        "newShort": "Nouveau",
+        "starting": "Démarrage…",
+        "prompt": "Posez une question annexe dans une copie de « {{name}} ». Le chat continue.",
+        "slashHint": "Vous pouvez aussi taper /side dans le chat.",
+        "noSource": "Ouvrez un chat dans cet espace de travail pour lui poser une question annexe.",
+        "cannotFork": "Ce chat ne peut pas démarrer de chats annexes.",
+        "startFailed": "Le chat annexe n’a pas démarré. Réessayez."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "Impossible de récupérer {{value0}} depuis GitHub. Vérifiez la connexion et réessayez.",
+      "createWorkspaceFailed": "Impossible de créer l’espace de travail {{value0}} sur cet hôte. Réessayez."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -25099,24 +25181,6 @@
           "showAntigravityClaudeGpt": "Afficher Claude/GPT dans la barre d'état",
           "showAntigravityClaudeGptDesc": "Inclure les fenêtres du pool Claude/GPT d'Antigravity avec Session et Hebdomadaire dans la barre d'état"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "Impossible de récupérer {{value0}} depuis GitHub. Vérifiez la connexion et réessayez.",
-      "createWorkspaceFailed": "Impossible de créer l’espace de travail {{value0}} sur cet hôte. Réessayez."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Chat annexe",
-        "close": "Fermer {{name}}",
-        "new": "Nouveau chat annexe",
-        "newShort": "Nouveau",
-        "starting": "Démarrage…",
-        "prompt": "Posez une question annexe dans une copie de « {{name}} ». Le chat continue.",
-        "slashHint": "Vous pouvez aussi taper /side dans le chat.",
-        "noSource": "Ouvrez un chat dans cet espace de travail pour lui poser une question annexe.",
-        "cannotFork": "Ce chat ne peut pas démarrer de chats annexes.",
-        "startFailed": "Le chat annexe n’a pas démarré. Réessayez."
       }
     }
   },
@@ -28411,7 +28475,11 @@
   "wslMove": {
     "entry": {
       "hostRow": "Déplacer des projets depuis cette distro…",
-      "projectMenu": "Déplacer vers l'hôte {{distro}}…"
+      "projectMenu": "Déplacer vers l'hôte {{distro}}…",
+      "hostRowOfferMove": "Déplacer des projets…",
+      "hostRowOffer_one": "{{count}} projet ouvre les fichiers de cette distro depuis Windows.",
+      "hostRowOffer_many": "{{count}} projets ouvrent les fichiers de cette distro depuis Windows.",
+      "hostRowOffer_other": "{{count}} projets ouvrent les fichiers de cette distro depuis Windows."
     },
     "blockers": {
       "title": "Avant que ces projets puissent être déplacés",
@@ -28597,7 +28665,7 @@
       "titleOne": "Déplacer 1 projet vers l'hôte {{distro}}",
       "titleMany": "Déplacer {{n}} projets vers l'hôte {{distro}}",
       "why": "Git et les terminaux deviennent plus rapides et plus fiables.",
-      "waits": "Si quelque chose tourne encore dans ces projets, le déplacement l'attend. Orca ne l'arrête pas à votre place.",
+      "waits": "Les projets ayant des tâches en cours ne peuvent pas être déplacés avant qu’elles ne se terminent. Orca ne les arrêtera pas à votre place.",
       "move": "Déplacer…",
       "notNow": "Pas maintenant",
       "dontAskAgain": "Ne plus demander",
@@ -28618,6 +28686,9 @@
       "dismiss": "Ignorer",
       "wsl1": "{{distro}} utilise WSL 1, qui ne peut pas exécuter d’hôte Orca. Convertissez-la avec {{command}}, puis déplacez les projets vers son hôte, ou retirez-les d’Orca.",
       "checkAgain": "Vérifier à nouveau"
+    },
+    "repair": {
+      "blockedUnreadable": "{{path}} (Orca ne peut pas accéder à son dossier)"
     }
   },
   "automations": {
@@ -28742,7 +28813,8 @@
       "agent": "Agent",
       "agentInChat": "Agent de ce chat",
       "agentInChatHelp": "Une exécution dans un chat se poursuit avec l’agent de ce chat.",
-      "agentSameAsBot": "Identique à {{name}}"
+      "agentSameAsBot": "Identique à {{name}}",
+      "sessionInChat": "Poursuit le chat"
     },
     "botEvents": {
       "label": "Événements",
@@ -29659,7 +29731,8 @@
       },
       "hostSleeping": "En veille · se réveille à l’utilisation",
       "wslWaking": "{{distro}} : réveil…",
-      "hostWaking": "Réveil…"
+      "hostWaking": "Réveil…",
+      "upload": "Importer"
     },
     "googleSetup": {
       "otherAccount": "Changer de compte",
@@ -29958,6 +30031,7 @@
       "permissionNeeded": "Autorisation requise"
     },
     "items": {
+      "chatDeletedFallback": "Le chat d’origine a été supprimé. Ouvre Home Chat à la place.",
       "view": {
         "activity": "Activité",
         "canceledNote": "Annulé :",
@@ -30113,7 +30187,32 @@
         "cancel": "Annuler",
         "done": "Marquer comme terminé",
         "more": "Plus",
-        "select": "Sélectionner {{title}}"
+        "select": "Sélectionner {{title}}",
+        "waitingOn": {
+          "automation": "automatisation",
+          "calendarEvent": "événement de calendrier",
+          "ciChecks": "vérifications CI",
+          "deploy": "déploiement",
+          "email": "e-mail",
+          "event": "événement",
+          "githubActionsBuild": "build GitHub Actions",
+          "githubEvent": "événement GitHub",
+          "githubIssue": "issue GitHub",
+          "githubReply": "réponse GitHub",
+          "linearIssue": "ticket Linear",
+          "prClose": "fermeture de PR",
+          "prMerge": "fusion de PR",
+          "prReview": "revue de PR",
+          "prUpdate": "mise à jour de PR",
+          "securityAlert": "alerte de sécurité",
+          "slackReaction": "réaction Slack",
+          "slackReply": "réponse Slack",
+          "webhook": "webhook"
+        },
+        "waitingOnEvent": "En attente : {{what}}",
+        "waitingOnReminder": "En attente du rappel",
+        "waitingOnReminderAt": "En attente du rappel · {{when}}",
+        "waitingOnUntil": "En attente : {{what}} · jusqu’à {{when}}"
       },
       "selected": "Sélection : {{count}}",
       "stale": {
@@ -30168,7 +30267,10 @@
         "sendOther": "Envoyer la réponse",
         "answered": "Répondue",
         "answeredCount": "Réponses : {{count}} sur {{total}}",
-        "change": "Modifier"
+        "change": "Modifier",
+        "answeredSkippedCount": "Réponses : {{count}}, ignorées : {{skipped}}",
+        "skip": "Ignorer",
+        "skipQuestion": "Ignorer cette question"
       },
       "readMoreClosedFailed": "Impossible de lire plus d’éléments fermés",
       "link": {
@@ -30206,8 +30308,7 @@
         "placeholder": "Motif de l’attente",
         "keep": "Annuler",
         "confirm": "Marquer comme en attente"
-      },
-      "chatDeletedFallback": "Le chat d’origine a été supprimé. Ouvre Home Chat à la place."
+      }
     },
     "search": {
       "open": "Rechercher des bots",
@@ -31555,7 +31656,7 @@
         "drop": "Déposez ici"
       },
       "generate": {
-        "placeholder": "Décrivez l’apparence de votre bot…",
+        "placeholder": "Décrivez une apparence…",
         "describe": "Description de l’image",
         "button": "Générer",
         "generating": "Génération…",
@@ -31573,7 +31674,8 @@
         "unavailable": "Aucun agent installé ne peut créer d’images.",
         "failed": "{{agent}} n’a pas pu créer d’image. Réessayez.",
         "face": "Générer une image",
-        "agent": "Générer avec {{agent}}"
+        "agent": "Générer avec {{agent}}",
+        "needsAgent": "Nécessite d’être connecté à Codex ou Grok."
       }
     },
     "linear": {
@@ -32122,7 +32224,7 @@
     "sharingPage": {
       "teammates": "Coéquipiers",
       "add": "Ajouter",
-      "copyLink": "Lien de copie",
+      "copyLink": "Partager une copie",
       "createCopyLink": "Créer un lien de copie",
       "anyoneCanCopy": "Toute personne disposant du lien peut en faire une copie",
       "linkActions": "Actions du lien",
@@ -32130,6 +32232,19 @@
       "stopSharing": "Arrêter le partage…",
       "allYourLinks": "Tous vos liens",
       "alreadyUpToDate": "Le lien est déjà à jour"
+    },
+    "discord": {
+      "errors": {
+        "capacityReached": "La bêta Discord est actuellement complète. Nous vous préviendrons dès que de nouvelles places ouvriront."
+      },
+      "setup": {
+        "preview": {
+          "ask": "résume le déploiement d’aujourd’hui",
+          "label": "Mentionnez {{command}} dans un salon Discord pour solliciter {{name}}. Par exemple, « {{example}} ».",
+          "now": "maintenant",
+          "you": "Vous"
+        }
+      }
     }
   },
   "plugins": {
@@ -32652,6 +32767,11 @@
     "removal": {
       "gitUnconfirmed": "Impossible de vérifier avec Git, le nettoyage n'a donc pas pu être terminé",
       "replacementCheckoutKept": "Ce dossier a été conservé car un nouveau checkout l’utilise désormais"
+    }
+  },
+  "statusBar": {
+    "plugins": {
+      "unavailableOnPage": "Non disponible sur cette page"
     }
   }
 }

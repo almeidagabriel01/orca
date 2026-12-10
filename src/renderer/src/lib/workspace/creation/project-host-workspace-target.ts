@@ -10,13 +10,17 @@ import {
 } from '../../../../../shared/project/host-setup/project-host-setup-projection'
 import type { Project, ProjectHostSetup } from '../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
-import { resolveNewWorkspaceDialogRepoId } from '../../../../../shared/new-workspace/new-workspace-dialog-repo'
 import { findSoleHostCopy } from '../../../../../shared/worktree/host-qualified-identity'
 import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
 import {
   effectiveRunHostSetupFilter,
   type ProjectRunHostIds
 } from '../../../../../shared/execution-host/project-run-host-preference'
+import { resolveNewWorkspaceDialogRepoId } from '../../../../../shared/new-workspace/new-workspace-dialog-repo'
+import {
+  resolveLegacyWorkspaceCreationTarget,
+  sameExecutionHostId
+} from './project-host-workspace-target-legacy'
 
 export type WorkspaceCreationTarget = {
   projectId: string
@@ -37,7 +41,7 @@ export function getRepoWorkspaceCreationTargetHint(
 ): WorkspaceCreationTargetHint {
   const hostId = getRepoExecutionHostId(repo)
   const setup = projectHostSetups.find(
-    (candidate) => candidate.repoId === repo.id && candidate.hostId === hostId
+    (candidate) => candidate.repoId === repo.id && sameExecutionHostId(candidate.hostId, hostId)
   )
   return {
     projectId: setup?.projectId ?? getProjectIdentityKey(repo),
@@ -71,6 +75,10 @@ type ProjectHostWorkspaceTargetInput = {
   projectHostSetupId?: string | null
   projectHostSetupHostId?: ExecutionHostId | null
   focusedHostScope?: ExecutionHostScope | null
+  /** Soft default host (e.g. defaultWorktreeHostId); falls back cleanly when unavailable for a project. */
+  preferredHostId?: ExecutionHostId | null
+  /** Host of the currently active workspace, used to disambiguate cross-host duplicate repo IDs. */
+  activeHostId?: ExecutionHostId | null
   actionableHostIds?: ReadonlySet<ExecutionHostId>
   /** Per-project "Run on" host; a soft default below explicit picks, above the focused scope. */
   projectRunHostIds?: ProjectRunHostIds | null
@@ -152,7 +160,15 @@ function findReadySetupTarget(
 export function resolveWorkspaceCreationTarget(
   input: ProjectHostWorkspaceTargetInput
 ): WorkspaceCreationTargetResolution {
-  const { eligibleRepos, focusedHostScope, hostId, projectHostSetupId, projectId } = input
+  const {
+    activeHostId,
+    eligibleRepos,
+    focusedHostScope,
+    hostId,
+    preferredHostId,
+    projectHostSetupId,
+    projectId
+  } = input
   if (eligibleRepos.length === 0) {
     return { status: 'unavailable', reason: 'no-eligible-repo' }
   }
@@ -240,15 +256,19 @@ export function resolveWorkspaceCreationTarget(
     }
     const focusedHostId =
       focusedHostScope && focusedHostScope !== ALL_EXECUTION_HOSTS_SCOPE ? focusedHostScope : null
-    const focusedTarget = focusedHostId
-      ? findReadySetupTarget(
-          setups,
-          reposById,
-          (setup) => setup.projectId === projectId && setup.hostId === focusedHostId
-        )
-      : null
-    if (focusedTarget) {
-      return { status: 'ready', target: focusedTarget }
+    const candidateHosts = [preferredHostId, focusedHostId, activeHostId].filter(
+      (candidate): candidate is ExecutionHostId => Boolean(candidate)
+    )
+    for (const candidateHostId of candidateHosts) {
+      const hostTarget = findReadySetupTarget(
+        setups,
+        reposById,
+        (setup) =>
+          setup.projectId === projectId && sameExecutionHostId(setup.hostId, candidateHostId)
+      )
+      if (hostTarget) {
+        return { status: 'ready', target: hostTarget }
+      }
     }
     const target = findReadySetupTarget(setups, reposById, (setup) => setup.projectId === projectId)
     if (target) {
@@ -266,56 +286,43 @@ export function resolveWorkspaceCreationTarget(
     return { status: 'unavailable', reason: 'project-not-set-up-on-host' }
   }
 
-  const repoId = resolveNewWorkspaceDialogRepoId(input)
-  const legacyCandidates = repoId ? (reposById.get(repoId) ?? []) : []
-  // A repo picked in the dialog keeps its host; only a seeded one follows the preference.
-  const preferredLegacy =
-    repoId && !input.draftRepoId
-      ? effectiveRunHostSetupFilter(
-          input,
-          allSetups.find((setup) => setup.repoId === repoId)?.projectId,
-          setups
-        )
-      : null
+  // A repo picked in the dialog keeps its host; only a seeded one follows the "Run on" preference.
+  const seededRepoId = input.draftRepoId
+    ? null
+    : resolveNewWorkspaceDialogRepoId({
+        eligibleRepos,
+        draftRepoId: input.draftRepoId,
+        initialRepoId: input.initialRepoId,
+        activeRepoId: input.activeRepoId,
+        focusedHostScope: ALL_EXECUTION_HOSTS_SCOPE
+      })
+  const preferredLegacy = seededRepoId
+    ? effectiveRunHostSetupFilter(
+        input,
+        allSetups.find((setup) => setup.repoId === seededRepoId)?.projectId,
+        setups
+      )
+    : null
   const preferredLegacyTarget =
     preferredLegacy && findReadySetupTarget(setups, reposById, preferredLegacy)
   if (preferredLegacyTarget) {
     return { status: 'ready', target: preferredLegacyTarget }
   }
-  const focusedLegacyRepo =
-    focusedHostScope && focusedHostScope !== ALL_EXECUTION_HOSTS_SCOPE
-      ? legacyCandidates.find((candidate) => getRepoExecutionHostId(candidate) === focusedHostScope)
-      : null
-  const legacyRepo =
-    focusedLegacyRepo ?? (legacyCandidates.length === 1 ? legacyCandidates[0] : null)
-  let legacyTarget: WorkspaceCreationTarget | null = null
-  if (legacyRepo) {
-    const projectedLegacySetup = projectHostSetupProjectionFromRepos([legacyRepo]).setups[0]
-    const legacyHostId = getRepoExecutionHostId(legacyRepo)
-    const legacySetup =
-      setups.find(
-        (setup) =>
-          setup.repoId === legacyRepo.id && setup.hostId === legacyHostId && isReadySetup(setup)
-      ) ??
-      (!actionableHostIds || actionableHostIds.has(projectedLegacySetup.hostId)
-        ? projectedLegacySetup
-        : null)
-    legacyTarget = legacySetup ? createTarget(legacySetup, reposById) : null
-  } else if (repoId) {
-    // Cross-host duplicate repo IDs are ambiguous; retain the resolved setup instead of letting the composer repick arbitrarily.
-    legacyTarget = findReadySetupTarget(setups, reposById, (setup) => setup.repoId === repoId)
-  }
-  if (legacyTarget) {
-    return { status: 'ready', target: legacyTarget }
-  }
-  if (input.draftRepoId && reposById.has(input.draftRepoId)) {
-    // An explicit repo must not fall back to a different ready project/host.
-    return { status: 'unavailable', reason: 'setup-not-found' }
-  }
-  const fallbackTarget = findReadySetupTarget(setups, reposById, () => true)
-  return fallbackTarget
-    ? { status: 'ready', target: fallbackTarget }
-    : { status: 'unavailable', reason: legacyRepo ? 'setup-not-found' : 'no-eligible-repo' }
+  return resolveLegacyWorkspaceCreationTarget({
+    eligibleRepos,
+    reposById,
+    allSetups,
+    setups,
+    draftRepoId: input.draftRepoId,
+    initialRepoId: input.initialRepoId,
+    activeRepoId: input.activeRepoId,
+    focusedHostScope,
+    preferredHostId,
+    activeHostId,
+    actionableHostIds,
+    createTarget,
+    findReadySetupTarget
+  })
 }
 
 export function resolveWorkspaceCreationRepoId(input: ProjectHostWorkspaceTargetInput): string {

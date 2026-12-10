@@ -7,7 +7,11 @@ import {
 } from '@/store/slices/linear/linear-issue-read-lifecycle'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '@/store/index'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { getNewWorkspaceDialogEligibleRepos } from '../../../../../shared/new-workspace/new-workspace-dialog-repo'
+import { normalizeDefaultWorktreeHostId } from '../../../../../shared/execution-host/default-worktree-host'
+import { buildExecutionHostRegistry } from '../../../../../shared/execution-host/execution-host-registry'
+import { indexExecutionHostsById } from '../../../../../shared/execution-host/managed-orcad-execution-host'
 import { resolveComposerActiveRepoId } from '@/lib/workspace/creation/new-workspace-composer-repo'
 import { resolveWorkspaceCreationTarget } from '@/lib/workspace/creation/project-host-workspace-target'
 import { lookupCmdJGitHubUrlWorkItem } from '@/lib/workspace/search/palette/cmd-j-github-url-lookup'
@@ -51,12 +55,29 @@ function getComposerDefaultWorkspaceTarget(state: ReturnType<typeof useAppStore.
     state.activeRepoId,
     state.runtimeEnvironments
   )
+  const hostOptions = buildExecutionHostRegistry({
+    repos: state.repos,
+    settings: state.settings,
+    hostSource: 'configured-only',
+    sshTargetLabels: state.sshTargetLabels,
+    sshConnectionStates: state.sshConnectionStates,
+    runtimeEnvironments: state.runtimeEnvironments,
+    runtimeStatusByEnvironmentId: readRuntimeStatuses()
+  })
+  const actionableHostIds = new Set(hostOptions.map((host) => host.id))
+  const rawDefaultHostId = normalizeDefaultWorktreeHostId(state.settings?.defaultWorktreeHostId)
+  const preferredHostId = rawDefaultHostId
+    ? (indexExecutionHostsById(hostOptions).get(rawDefaultHostId)?.id ?? rawDefaultHostId)
+    : null
   const resolution = resolveWorkspaceCreationTarget({
     eligibleRepos,
     projects: state.projects,
     projectHostSetups: state.projectHostSetups,
     activeRepoId,
+    preferredHostId,
+    activeHostId: state.activeWorkspaceExecutionHostId,
     focusedHostScope: state.workspaceHostScope,
+    actionableHostIds,
     projectRunHostIds: state.settings?.projectRunHostIds,
     heavyRunHostDefault: state.settings?.heavyRunHostDefault
   })
@@ -80,7 +101,10 @@ export function useWorktreeJumpPaletteTaskUrl({
     () => (taskSourceUrl ? getCmdJTaskUrlCreatePreview(taskSourceUrl) : null),
     [taskSourceUrl]
   )
-  const creationTarget = getComposerDefaultWorkspaceTarget(useAppStore.getState())
+  const creationTarget =
+    visible && linearIssueUrlIntent
+      ? getComposerDefaultWorkspaceTarget(useAppStore.getState())
+      : null
   const linearSource =
     (creationTarget
       ? buildTaskSourceContextFromRepo({

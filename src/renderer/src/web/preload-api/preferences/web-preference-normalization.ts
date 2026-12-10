@@ -97,6 +97,7 @@ export function stripBrowserLocalRuntimeSettings(
     'terminalThemeDark',
     'terminalThemeLight',
     'terminalUseSeparateLightTheme',
+    'defaultWorktreeHostId',
     // What the host accepts from a desktop; a browser never writes those, so it keeps no copy.
     'hostSettingWrites'
   ]) {

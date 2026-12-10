@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { botStartAccount } from './bot-start-options'
+import { botStartAccount, findReusableEmptyBotChat } from './bot-start-options'
 import { makeTestBot } from './bot.test-fixture'
 import { BotSchema } from '../../shared/bot-types'
 import { applyBotUpdates } from '../../shared/rpc-contract/bots-params'
@@ -30,5 +30,32 @@ describe("a bot's account", () => {
   it('reads a malformed saved account as unset instead of losing the bot', () => {
     const parsed = BotSchema.safeParse({ ...bot, agentAccount: 'host' })
     expect(parsed.success && parsed.data.agentAccount).toBeUndefined()
+  })
+})
+
+describe('reusing an empty bot chat', () => {
+  it("skips one opened on another account than the bot's own", () => {
+    const bot = applyBotUpdates(makeTestBot({ agent: 'claude' }), { agentAccount: 'system' })
+    const records: Record<string, { provider: string; accountChoice?: string }> = {
+      other: { provider: 'claude', accountChoice: '9router' },
+      own: { provider: 'claude', accountChoice: 'system' }
+    }
+    const store = { getRecord: (id: string) => records[id] ?? null }
+    const chats = [
+      { chatId: 'other', empty: true },
+      { chatId: 'own', empty: true }
+    ]
+    const find = (b: typeof bot) =>
+      findReusableEmptyBotChat(
+        chats,
+        new Set(['other', 'own']),
+        store,
+        b,
+        () => true,
+        () => ({})
+      )
+    expect(find(bot)).toBe('own')
+    // Without an account of its own, the bot reuses any empty chat as before.
+    expect(find(applyBotUpdates(bot, { agentAccount: null }))).toBe('other')
   })
 })

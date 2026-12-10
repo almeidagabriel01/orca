@@ -66,20 +66,26 @@ export function botLaunchOptionsMatch(
 
 type ReusableChatStore = {
   isSessionInBackground?: (sessionId: string) => boolean
-  getRecord: (id: string) => { provider: string; options?: Readonly<Record<string, string>> } | null
+  getRecord: (id: string) => {
+    provider: string
+    options?: Readonly<Record<string, string>>
+    accountChoice?: string
+  } | null
 } | null
 
 export function findReusableEmptyBotChat(
   chats: readonly { chatId: string; empty: boolean }[],
   tabbed: ReadonlySet<string>,
   store: ReusableChatStore,
-  bot: Pick<Bot, 'agent' | 'launch'>,
+  bot: Pick<Bot, 'agent' | 'launch' | 'agentAccount'>,
   reusable: (chatId: string) => boolean,
   launchOptions?: (bot: Pick<Bot, 'agent' | 'launch'>) => Readonly<Record<string, string>>
 ): string | null {
   const expected =
     launchOptions?.(bot) ??
     supportedStructuredSeedOptions(bot.agent, botLaunchSeedOptions(bot.launch))
+  // Fork: a chat opened on another account than the bot's own is not this bot's empty chat.
+  const account = botStartAccount(bot)[AGENT_CHAT_ACCOUNT_OPTION_ID]
   return (
     chats.find((c) => {
       const open = tabbed.has(c.chatId) || store?.isSessionInBackground?.(c.chatId) === true
@@ -87,6 +93,7 @@ export function findReusableEmptyBotChat(
       return (
         record?.provider === bot.agent &&
         botLaunchOptionsMatch(bot.agent, record.options, expected) &&
+        (account === undefined || record.accountChoice === account) &&
         reusable(c.chatId)
       )
     })?.chatId ?? null

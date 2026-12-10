@@ -141,6 +141,70 @@ export function JobQueueBrakeGroup({
             onChange={(v) => onUpdate({ brakeStallSlackMB: Math.round(v) })}
           />
           <NumberField
+            label={t('jobQueue.settings.brakeStallMemFull', 'Hang: memory stall that counts')}
+            description={t(
+              'jobQueue.settings.brakeStallMemFullDescription',
+              'Memory pressure where all tasks stall (PSI full, %) that counts as a hang.'
+            )}
+            value={s.brakeStallMemFull}
+            min={1}
+            step={5}
+            integer
+            suffix="%"
+            onChange={(v) => onUpdate({ brakeStallMemFull: Math.round(v) })}
+          />
+          <NumberField
+            label={t('jobQueue.settings.brakeStallIoFull', 'Hang: disk stall that counts')}
+            description={t(
+              'jobQueue.settings.brakeStallIoFullDescription',
+              'Disk pressure where all tasks stall (PSI full, %) that counts as a hang.'
+            )}
+            value={s.brakeStallIoFull}
+            min={1}
+            step={5}
+            integer
+            suffix="%"
+            onChange={(v) => onUpdate({ brakeStallIoFull: Math.round(v) })}
+          />
+          <NumberField
+            label={t('jobQueue.settings.brakeStallSustainS', 'Hang: seconds before cutting')}
+            description={t(
+              'jobQueue.settings.brakeStallSustainSDescription',
+              'How long the hang signal must last before the newest least important command is paused.'
+            )}
+            value={s.brakeStallSustainS}
+            min={1}
+            step={2}
+            integer
+            suffix="s"
+            onChange={(v) => onUpdate({ brakeStallSustainS: Math.round(v) })}
+          />
+          <NumberField
+            label={t('jobQueue.settings.brakeKnownSamples', 'Runs that count as history')}
+            description={t(
+              'jobQueue.settings.brakeKnownSamplesDescription',
+              'How many past runs make the cost of a command known, so CPU load alone no longer holds it.'
+            )}
+            value={s.brakeKnownSamples}
+            min={1}
+            step={1}
+            integer
+            onChange={(v) => onUpdate({ brakeKnownSamples: Math.round(v) })}
+          />
+          <NumberField
+            label={t('jobQueue.settings.brakeStallMaxWaitS', 'Longest wait for a hung mix')}
+            description={t(
+              'jobQueue.settings.brakeStallMaxWaitSDescription',
+              'A command in a mix that hung the machine waits at most this long, then runs anyway.'
+            )}
+            value={s.brakeStallMaxWaitS}
+            min={10}
+            step={300}
+            integer
+            suffix="s"
+            onChange={(v) => onUpdate({ brakeStallMaxWaitS: Math.round(v) })}
+          />
+          <NumberField
             label={t('jobQueue.settings.brakeFreeMem', 'Free memory that triggers it')}
             value={s.brakeFreeMemMB}
             min={0}

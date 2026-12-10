@@ -1,6 +1,8 @@
 // Contrato compartilhado da fila nativa de comandos pesados (planejador, histórico, UI, integração).
 // Tudo que é limite ou peso mora em SchedulerSettings; nenhum valor fixo no código além dos padrões.
 
+/* eslint-disable max-lines -- contrato único das configurações do painel; cada campo novo do freio entra aqui */
+
 export type HostId = 'vps' | 'mac'
 
 export type JobStatus = 'running' | 'waiting'
@@ -186,16 +188,16 @@ export type SchedulerSettings = {
   brakeBandReleaseS: number
   /** Mínimo de comandos que o freio só de CPU nunca barra (memória e disco seguram sempre). */
   brakeGuaranteeJobs: number
-  /** Com custo conhecido pelo histórico, CPU alta sozinha não segura o comando. */
   brakeCpuSoft: boolean
-  /** Travamento real: latência de um comando trivial acima disto (ms) pausa o menos importante. */
+  brakeKnownSamples: number
   brakeStallLatMs: number
-  /** No travamento também pausa teste (pausar, nunca matar). */
+  brakeStallMemFull: number
+  brakeStallIoFull: number
+  brakeStallSustainS: number
   brakeStallPauseTests: boolean
-  /** Quanto tempo a combinação que travou fica gravada (meia-vida, horas). */
   brakeStallHalfLifeH: number
-  /** Memória disponível (MB) a partir da qual uma combinação que travou pode rodar de novo. */
   brakeStallSlackMB: number
+  brakeStallMaxWaitS: number
   brakeMaxPauseS: number
   brakeFreeMemMB: number
   /** Projetos cujos comandos passam à frente na espera. */
@@ -313,6 +315,11 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   brakeStallPauseTests: true,
   brakeStallHalfLifeH: 720,
   brakeStallSlackMB: 16_000,
+  brakeStallMemFull: 30,
+  brakeStallIoFull: 60,
+  brakeStallSustainS: 6,
+  brakeKnownSamples: 2,
+  brakeStallMaxWaitS: 3600,
   brakeMaxPauseS: 300,
   brakeFreeMemMB: 1200,
   projectPriorities: [],

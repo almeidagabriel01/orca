@@ -9,6 +9,7 @@ import { botMembersFullError, planBotMemberAdds } from '../bots/bot-member-capac
 import { botLookAround, patchLookAround } from '../bots/bot-look-around'
 import { withBotCancelledWait } from '../bots/bot-cancelled-waits'
 import { withBotOfferAnswer } from '../bots/bot-offer-answers'
+import { withUnrecordedBotHomeAgents } from '../bots/bot-home-of'
 import type { Bot, BotMember } from '../bot-types'
 import type { BotHostUpdates, BotUpdateParams } from './bots-params'
 
@@ -125,6 +126,16 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
         telegramBotIds.has(member.workspaceId)
     )
   }
+  if (rest.larkApps) {
+    // Drop Lark access entries for apps removed from this record.
+    const appIds = new Set(rest.larkApps.map((app) => app.appId))
+    next.members = next.members.filter(
+      (member) =>
+        botMemberSource(member) !== 'lark' ||
+        member.workspaceId === undefined ||
+        appIds.has(member.workspaceId)
+    )
+  }
   if (permissionMode === null) {
     delete next.permissionMode
   } else if (permissionMode !== undefined) {
@@ -138,5 +149,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
   if (agentAccount !== undefined || (rest.agent !== undefined && rest.agent !== bot.agent)) {
     next.agentAccount = agentAccount ?? undefined
   }
-  return next
+  return rest.agent !== undefined && rest.agent !== bot.agent
+    ? withUnrecordedBotHomeAgents(next, bot.agent)
+    : next
 }

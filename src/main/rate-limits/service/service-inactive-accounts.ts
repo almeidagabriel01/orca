@@ -6,6 +6,7 @@ import {
   type InactiveCodexAccountInfo,
   type InactiveCodexHome
 } from './service-types'
+import { startInactiveAntigravityFetch } from './service-inactive-antigravity'
 import { runInactiveClaudeAccountsCoordinator } from './service-inactive-claude-fetch'
 import { delayUnlessAborted } from '../../../shared/concurrency/abort-aware-delay'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -150,6 +151,17 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     if (!isCancelled()) {
       this.lastInactiveCodexFetchAt = Date.now()
     }
+  }
+
+  fetchInactiveAntigravityAccountsOnOpen(force = false): Promise<void> {
+    return startInactiveAntigravityFetch(
+      this.buildInactiveAntigravityHost(
+        () => this.isProviderUsageEnabled('antigravity'),
+        (s) => this.providerUsageFetchSignal('antigravity', s),
+        (a, k) => this.publishReconciledAccounts(a, k)
+      ),
+      force
+    )
   }
 
   protected async fetchCodexForHome(

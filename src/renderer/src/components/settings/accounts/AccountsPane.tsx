@@ -20,6 +20,7 @@ import { SettingsSectionStack } from '../section-layout/SettingsSectionStack'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { providerAccountMatchesView } from '../../provider-accounts/provider-account-visibility'
 import { GrokAccountsSection } from './providers/GrokAccountsSection'
+import { RemoteCliUsageAccountsSection } from './providers/RemoteCliUsageAccountsSection'
 import { AntigravityAccountsSection } from './providers/AntigravityAccountsSection'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { renderAccountsUsageSections } from './accounts-pane-usage-sections'
@@ -327,7 +328,6 @@ export function AccountsPane({
     node: React.JSX.Element
   ): React.JSX.Element | null => (readsOwnerLocalAccounts && matches(entries) ? node : null)
   const automaticSwitchLabel = t('accounts.automaticSwitch.title', 'Switch accounts automatically')
-  const devinKey = `devin:${accountOwnerKey}`
   const visibleSections = [
     automaticSwitching && matchesSettingsSearch(searchQuery, { title: automaticSwitchLabel }) ? (
       <AutomaticAccountSwitchingSetting
@@ -360,19 +360,42 @@ export function AccountsPane({
     !isWebClientLocation()
       ? localSection(getAccountsGeminiSearchEntries(), renderGeminiAccountsSection(model, t))
       : null,
-    localSection(
-      getAccountsGrokSearchEntries(),
-      <GrokAccountsSection key="grok" hostLabel={accountRuntimeSentenceLabel} />
-    ),
+    matches(getAccountsGrokSearchEntries()) ? (
+      readsOwnerLocalAccounts ? (
+        <GrokAccountsSection key="grok" hostLabel={accountRuntimeSentenceLabel} />
+      ) : scopeEnvironmentId ? (
+        <RemoteCliUsageAccountsSection
+          key={`grok:${accountOwnerKey}`}
+          provider="grok"
+          environmentId={scopeEnvironmentId}
+          hostLabel={remoteServerLabel ?? ''}
+          usage={remoteRateLimits?.grok ?? null}
+          authConfigured={remoteRateLimits?.grokAuthConfigured === true}
+          loaded={roster.ownerUsage?.environmentId === scopeEnvironmentId}
+          onRefreshed={(next) => roster.applyRemoteUsageSnapshot(scopeEnvironmentId, 'grok', next)}
+        />
+      ) : null
+    ) : null,
     managedDataSection('opencode', accountOwnerKey),
     matches(getAccountsOpencodeSearchEntries()) ? renderOpenCodeAccountsSection(model, t) : null,
-    managedDataSection('devin', devinKey),
+    managedDataSection('devin', `devin:${accountOwnerKey}`),
     ...renderAccountsUsageSections({
       searchQuery,
       accountOwnerKey,
       isRemoteAccountScope,
       readsOwnerGrokCursor: readsOwnerLocalAccounts,
       hostLabel: accountRuntimeSentenceLabel,
+      remoteCliUsage:
+        !readsOwnerLocalAccounts && scopeEnvironmentId
+          ? {
+              environmentId: scopeEnvironmentId,
+              hostLabel: remoteServerLabel ?? '',
+              rateLimits: remoteRateLimits,
+              loaded: roster.ownerUsage?.environmentId === scopeEnvironmentId,
+              onRefreshed: (provider, next) =>
+                roster.applyRemoteUsageSnapshot(scopeEnvironmentId, provider, next)
+            }
+          : null,
       usageCredentialHost,
       usageCredentialHostNamed: Boolean(remoteServerName?.trim()),
       usageHostSettings,

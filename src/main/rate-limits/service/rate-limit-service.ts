@@ -1,5 +1,4 @@
 import type { BrowserWindow } from 'electron'
-import { isClaudeReadingSpent } from './claude-account-spent'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
 import {
   bindRateLimitWindowListeners,
@@ -37,8 +36,13 @@ import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-a
 import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import type { AccountStreamUsage } from './service-publication'
+import { withCodexUsageRetry } from '../providers/codex/codex-usage-refresh-retry'
 
 export class RateLimitService extends RateLimitServiceTargetUsageRead {
+  /** A person's Codex refresh: a held Codex login it checks may send once more. */
+  refreshCodexForUser = (target?: CodexAccountSelectionTarget): Promise<RateLimitState> =>
+    withCodexUsageRetry(() => this.refreshCodexForTarget(target, true))
+
   private lastOwnerReturnAt = Number.NEGATIVE_INFINITY
 
   refreshOnOwnerReturn(): Promise<void> {
@@ -286,12 +290,6 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.detachWindowListeners = null
     this.mainWindow = null
     this.readingsStore?.stop()
-  }
-
-  /** A saved Claude account (or the System default's usage key) whose last reading has its 5-hour
-   *  or weekly window spent until a reset still ahead. */
-  claudeAccountSpent(usageId: string, now = Date.now()): boolean {
-    return isClaudeReadingSpent(this.inactiveClaudeCache.get(usageId), now)
   }
 
   async getState(): Promise<RateLimitState> {

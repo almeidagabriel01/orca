@@ -16,10 +16,11 @@ import {
   shouldIgnoreDownloadedUpdateEvent
 } from './linux-package/linux-package-downloaded-status'
 import { isExternallyManagedLinuxInstall } from './linux-package/linux-update-package-type'
-import { getForkReleasePageUrl, isForkManualDownload } from './releases/updater-fork-upstream'
+import { forkManualDownloadFields } from './releases/updater-fork-upstream'
 import { FORK_RELEASE_REPO } from '../../shared/updater/fork-release-repo'
 import * as linuxPackageRecovery from './linux-package/linux-package-update-recovery'
 import { preExtractDownloadedAppImageUpdate } from '../cli/appimage/appimage-copy-pre-extraction'
+import { prestageBunAotRuntimeForUpdate } from '../runtime/bun-aot-runtime-lifecycle'
 
 const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
@@ -183,9 +184,7 @@ export function registerAutoUpdaterHandlers({
             changelog,
             // Tell clients this host cannot self-update before offering a download.
             ...(isExternallyManagedLinuxInstall() ? { externallyManaged: true } : {}),
-            ...(isForkManualDownload()
-              ? { manualDownload: true, releaseUrl: getForkReleasePageUrl(info.version) }
-              : {})
+            ...forkManualDownloadFields(info.version)
           },
           {
             eligible:
@@ -280,6 +279,7 @@ export function registerAutoUpdaterHandlers({
     void preExtractDownloadedAppImageUpdate(info.downloadedFile, (filePath) =>
       linuxPackageRecovery.isInUpdaterPendingCache(filePath)
     )
+    void prestageBunAotRuntimeForUpdate(info.version)
     const linuxPackageStatus = resolveLinuxPackageDownloadedStatus(info)
     if (linuxPackageStatus) {
       sendStatus(linuxPackageStatus)

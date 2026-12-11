@@ -95,11 +95,15 @@ export function UsageRosterPanel({
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
   const rows: readonly UsageRowChip[] = accountRows ?? providers.map((p) => ({ id: p.provider, p }))
   const now = useResetCountdownClock(
-    rows.flatMap((row) =>
-      getUsageWindowSections(row.p).flatMap((section) =>
+    rows.flatMap(({ p: provider }) => {
+      const resets = getUsageWindowSections(provider).flatMap((section) =>
         section.window ? [section.window.resetsAt] : []
       )
-    )
+      const retryAtMs = provider.status === 'error' ? provider.usageMetadata?.retryAtMs : undefined
+      return typeof retryAtMs === 'number' && Number.isFinite(retryAtMs)
+        ? [...resets, retryAtMs]
+        : resets
+    })
   )
   const hasCustomOrder = Boolean(usageOrder && usageOrder.length > 0)
   const sorted = hasCustomOrder
@@ -146,7 +150,7 @@ export function UsageRosterPanel({
         <div className="border-t border-border/50" />
       ) : null
     const hasAnyWindow = hasUsageData(p)
-    const state = getUsageRosterRowState(p, hasAnyWindow, t)
+    const state = getUsageRosterRowState(p, hasAnyWindow, t, statusBarUsageMode)
     const showSignInAction = actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
     const noteId = state.note ? `${panelId}-note-${key}` : undefined
     const providerRefreshing = isProviderRefreshing?.(p.provider) ?? false

@@ -1,3 +1,4 @@
+import type { OrcadFeature } from '../../startup/orcad-readiness'
 import {
   AccountSyncApplyParams,
   AccountSyncPullParams,
@@ -63,7 +64,7 @@ function mergeUiBlocks(
 }
 
 // Metadata and toggles in the manifest; credentials only in the optional secrets channel.
-export const ACCOUNT_SYNC_METHODS = [
+const ACCOUNT_SYNC_METHOD_DEFINITIONS = [
   defineMethod({
     name: 'accounts.syncApply',
     permission: 'accounts-admin',
@@ -118,3 +119,8 @@ export const ACCOUNT_SYNC_METHODS = [
     }
   })
 ]
+
+export const ACCOUNT_SYNC_METHODS = ACCOUNT_SYNC_METHOD_DEFINITIONS.map((method) => ({
+  ...method,
+  requires: ['accounts'] satisfies OrcadFeature[]
+}))

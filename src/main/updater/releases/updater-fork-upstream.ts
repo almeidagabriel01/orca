@@ -24,6 +24,16 @@ export function getForkReleasePageUrl(version: string): string {
   return `https://github.com/${FORK_RELEASE_REPO}/releases/tag/v${encodeURIComponent(version)}`
 }
 
+/** Fields an available-update status carries when the fork's Mac build must be downloaded by hand. */
+export function forkManualDownloadFields(version: string): {
+  manualDownload?: true
+  releaseUrl?: string
+} {
+  return isForkManualDownload()
+    ? { manualDownload: true, releaseUrl: getForkReleasePageUrl(version) }
+    : {}
+}
+
 async function fetchUpstreamLatestVersion(): Promise<string | null> {
   const latestUrl = `https://github.com/${UPSTREAM_RELEASE_REPO}/releases/latest`
   const response = await requestReleaseHead(latestUrl)

@@ -15,9 +15,6 @@ import {
 } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
-import { formatCurrencyAmount } from '../../../../../shared/agent-usage/display/currency-format'
-import { formatCreditCount } from '../../../../../shared/agent-usage/display/credit-count-format'
-import { formatPrepaidBalanceSummary } from '../../../../../shared/agent-usage/display/prepaid-balance-format'
 import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
 import { UsageBar } from './usage-meter'
@@ -29,9 +26,13 @@ import {
 } from '../../../../../shared/agent-usage/status-copy/usage-error-copy'
 import { getTightestUsageSection, getUsageHeadlineSection } from './usage-headline-sections'
 import { formatUsageChipTitle } from './usage-chip-title'
-import { translate } from '@/i18n/i18n'
-import { useTranslate, useIntlLocale, type Translate } from '@/i18n/use-translate'
-import { getStatusBarUsageSections } from '../composition/status-bar-usage-sections'
+import { ApiSpendChip } from './ApiSpendChip'
+import { formatBalanceOnlyLabel, formatCompactExtraUsage } from './format-compact-extra-usage'
+import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
+import {
+  getStatusBarCountdownResetTimestamps,
+  getStatusBarUsageSections
+} from '../composition/status-bar-usage-sections'
 import { GroupedPoolUsage } from './usage-grouped-pools'
 import { formatStatusBarSectionLabel } from './usage-pool-label'
 import {
@@ -130,27 +131,6 @@ function isExtraUsageActive(p: ProviderRateLimits): boolean {
   )
 }
 
-function formatCompactExtraUsage(
-  balance: ProviderRateLimits['extraUsage'],
-  t: Translate = translate
-): string {
-  if (!balance) {
-    return ''
-  }
-  if (balance.unit === 'credits') {
-    return balance.unlimited
-      ? t('auto.components.status.bar.StatusBar.4025a6f62f', 'Unlimited')
-      : t('auto.components.status.bar.StatusBar.a95969101f', '{{value0}} credits', {
-          value0: formatCreditCount(balance.balance)
-        })
-  }
-  return balance.balance === null
-    ? ''
-    : t('auto.components.status.bar.StatusBar.4fba7dc1e7', '{{value0}} bal', {
-        value0: formatCurrencyAmount(balance.balance, balance.currencyCode)
-      })
-}
-
 function CustomUsageText({
   template,
   limits,
@@ -160,7 +140,7 @@ function CustomUsageText({
   template: string
   limits: ProviderRateLimits
   display: UsagePercentageDisplay
-  now: number
+  now?: number
 }): React.JSX.Element {
   const locale = useIntlLocale()
   const t = useTranslate()
@@ -272,40 +252,42 @@ function ProviderSegmentBody({
   const calm = p ? isUsageWaitingForCli(p) : false
   const calmClock = useNow(60_000, calm && p?.status === 'error')
   const tightest = p
-    ? mode === 'compact' || p.provider === 'antigravity'
+    ? mode === 'compact' || p.provider === 'antigravity' || p.provider === 'claude'
       ? getUsageHeadlineSection(p, t, 'all')
       : getTightestUsageSection(p, t, 'all')
     : null
-  const sections =
+  const accountSections =
     isAccountChip && p
       ? getAccountChipSections(p, mode, t, activeWindows, activeSecondaryPools)
-      : getStatusBarUsageSections(p, mode, t, activeWindows, activeSecondaryPools)
-  const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
+      : null
   // Why: an account chip's narrow form drops its window names; its tooltip still spells them out.
   const showLabels = isAccountChip ? !compact : mode === 'verbose' || !compact
   // Why: gate only the clock, never the label, so visibility can't change width and re-trigger itself.
   const sessionResetAt =
-    sections.find((section) => section.key === 'session')?.window.resetsAt ?? p?.session?.resetsAt
+    accountSections?.find((section) => section.key === 'session')?.window.resetsAt ??
+    p?.session?.resetsAt
   const now = useResetCountdownClock(
-    !countdownActive
+    !p
       ? []
-      : template && p
+      : template
         ? getUsageFormatResetTimestamps(p)
         : // Why: a wide account chip shows its session reset, which must count down.
           isAccountChip && showLabels
           ? [sessionResetAt]
-          : mode === 'verbose'
-            ? groupedBuckets
-                .filter((bucket) => clampUsedPercent(bucket.usedPercent) >= USAGE_WARNING_PERCENT)
-                .map((bucket) => bucket.resetsAt)
-            : []
+          : getStatusBarCountdownResetTimestamps(p, mode),
+    countdownActive
   )
+  const activeNow = countdownActive ? now : undefined
+  const sections =
+    accountSections ??
+    getStatusBarUsageSections(p, mode, t, activeWindows, activeSecondaryPools, activeNow)
+  const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
 
   const compactBar = barMode === 'compact'
   const chipClass = compactBar
     ? 'inline-flex items-center gap-[5px]'
     : 'inline-flex items-center gap-1.5'
-  const hasData = p ? hasUsageData(p) : false
+  const hasData = p ? hasUsageData(p) || Boolean(p.apiSpend) : false
 
   // Why static: unfocused windows never poll, so a pending chip's pulse would redraw the compositor indefinitely.
   if (!p || p.status === 'idle' || (p.status === 'fetching' && !hasData)) {
@@ -320,6 +302,21 @@ function ProviderSegmentBody({
   const description = getUsageChipDescription(p, t)
   const chipTitle =
     description && !measuring ? [description, hostLabel].filter(Boolean).join('\n') : undefined
+
+  // Why before "--": an API-key login has no plan windows, so today's spend from local logs stands in.
+  if (p.apiSpend) {
+    return (
+      <ApiSpendChip
+        p={p}
+        spend={p.apiSpend}
+        className={chipClass}
+        compact={compact}
+        compactBar={compactBar}
+        hostLabel={hostLabel}
+        measuring={measuring}
+      />
+    )
+  }
 
   if (p.status === 'unavailable') {
     return (
@@ -377,10 +374,12 @@ function ProviderSegmentBody({
       ? createPoolGroupLabelIndex(p.buckets)
       : undefined
 
+  const balanceLabel = sections.length === 0 ? formatBalanceOnlyLabel(p, t) : ''
+
   // Why the form, not barMode: a narrow Detailed chip is a bare percent too, so it needs the name.
   // Why unwrapped only: an account or read-on wrapper's own tooltip would be shadowed.
   const compactTitle =
-    mode === 'compact' && (tightest || p.prepaidBalance) && !measuring && !isAccountChip && !readOn
+    mode === 'compact' && (tightest || balanceLabel) && !measuring && !isAccountChip && !readOn
       ? [formatUsageChipTitle(p, sections[0], display, t), hostLabel].filter(Boolean).join('\n')
       : undefined
 
@@ -404,17 +403,17 @@ function ProviderSegmentBody({
         />
       ) : null}
       {template ? (
-        <CustomUsageText template={template} limits={p} display={display} now={now} />
+        <CustomUsageText template={template} limits={p} display={display} now={activeNow} />
       ) : showGroupedPools ? (
         <GroupedPoolUsage
           visibleBuckets={groupedBuckets}
           allBuckets={p.buckets ?? []}
           display={display}
-          now={now}
+          now={activeNow}
         />
-      ) : sections.length === 0 && p.prepaidBalance ? (
+      ) : balanceLabel ? (
         <span className={compactBar ? 'tabular-nums text-foreground' : 'tabular-nums'}>
-          {formatPrepaidBalanceSummary(p.prepaidBalance)}
+          {balanceLabel}
         </span>
       ) : (
         sections.map((section, index) => (
@@ -426,7 +425,7 @@ function ProviderSegmentBody({
             label={
               mode === 'compact' || isAccountChip
                 ? section.label
-                : formatStatusBarSectionLabel(p, section, now, t, sectionPoolLabels)
+                : formatStatusBarSectionLabel(p, section, activeNow, t, sectionPoolLabels)
             }
             display={display}
             now={now}

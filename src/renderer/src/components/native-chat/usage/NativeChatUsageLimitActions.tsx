@@ -265,7 +265,8 @@ export function NativeChatUsageLimitActionsProvider({
           initialCwd: directory.worktreePath,
           groupId: pane.groupId,
           launchSource: 'native_chat',
-          avoidSourceAgent: true
+          avoidSourceAgent: true,
+          replacedSessionId: pane.sessionId
         }
       })
     } else {

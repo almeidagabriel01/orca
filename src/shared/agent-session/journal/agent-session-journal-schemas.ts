@@ -5,7 +5,6 @@
 // Older rewind replaces unknown turn/tool/resolution states with placeholders and blocks with raw-JSON text, retaining unknown bodies.
 // History pages lack row v: extensions must also remain safe for older clients.
 
-import { AgentSessionAgentSwitchMarkSchema } from '../conversation-context/agent-session-agent-switch'
 import * as compactionSchemas from '../conversation-context/agent-session-compaction'
 import { BOT_JOURNAL_ITEM_BODIES } from './agent-session-journal-bot-item-schemas'
 import { BoundedPayload, ProviderFrame } from './agent-session-journal-bounded-payload-schema'
@@ -143,7 +142,10 @@ const Resolution = z.object({
       z.object({ kind: z.literal('named'), name: z.string() })
     ])
     .optional(),
-  resolvedAt: z.number().nullable()
+  resolvedAt: z.number().nullable(),
+  // Open like `state`: a cause a newer host writes must not turn the row malformed.
+  cancelCause: z.string().min(1).optional(),
+  delivered: z.boolean().optional()
 })
 
 const MessageBody = z.object({
@@ -253,7 +255,7 @@ const KnownItemBody = z.discriminatedUnion('kind', [
         sourceMissing: z.literal(true).optional()
       })
       .optional(),
-    agentSwitch: AgentSessionAgentSwitchMarkSchema.optional(),
+    agentSwitch: StatusRowSchemas.AgentSessionAgentSwitchMarkSchema.optional(),
     harnessSwitch: StatusRowSchemas.AgentJournalHarnessSwitchSchema.optional(),
     compaction: StatusRowSchemas.AgentJournalCompactionTokensSchema.optional(),
     liveRetryShown: z.literal(true).optional(),

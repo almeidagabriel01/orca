@@ -1,7 +1,6 @@
 import { defineMethod, type RpcContext, notShared } from '../../core'
 import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
 import { ACCOUNT_RENAME_METHODS } from './account-rename-methods'
-import { ACCOUNT_SYNC_METHODS } from './account-sync-methods'
 import { CLAUDE_RESET_GRANT_METHOD } from './claude-reset-grant-method'
 import type { OrcadFeature } from '../../startup/orcad-readiness'
 import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
@@ -71,7 +70,7 @@ async function refreshExplicitProviderUsage(
             rateLimits.fetchInactiveClaudeAccountsOnOpen(false, true)
           ]
         : [
-            rateLimits.refreshCodexForTarget(state.codexTarget, true),
+            rateLimits.refreshCodexForUser(state.codexTarget),
             rateLimits.fetchInactiveCodexAccountsOnOpen()
           ]
     )
@@ -81,7 +80,10 @@ async function refreshExplicitProviderUsage(
     Exclude<ExplicitUsageRefreshProvider, 'claude' | 'codex'>,
     () => Promise<unknown>
   > = {
-    antigravity: () => rateLimits.refreshAntigravity({ allowDisabled: false }),
+    antigravity: async () => {
+      await rateLimits.refreshAntigravity({ allowDisabled: false })
+      void rateLimits.fetchInactiveAntigravityAccountsOnOpen(true).catch(() => {})
+    },
     kimi: () => rateLimits.refreshKimi(),
     grok: () => rateLimits.refreshGrok(),
     cursor: () => rateLimits.refreshCursor(),
@@ -236,7 +238,6 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     handler: async (params, { runtime }) => runtime.removeCodexAccount(params.accountId)
   }),
   ...ACCOUNT_RENAME_METHODS,
-  ...ACCOUNT_SYNC_METHODS,
   defineMethod({
     name: 'accounts.addClaudeFromConfigDir',
     ...notShared('accounts-admin'),

@@ -26,6 +26,10 @@ import { resolveWorktreeDisplayName } from '@/lib/workspace/display/worktree-def
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import { workspaceNavigationToastAction } from '@/lib/workspace/activation/workspace-navigation-toast-action'
 import { nameHandoffContinuation } from './handoff-continued-on'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import { botOfHomeWorkspace } from '../../../../../../shared/bots/bot-homes'
+import { readHostBots } from '@/lib/bot-catalog-snapshot'
+import { callBotRpc } from '@/lib/bot-hosts'
 
 type LaunchAgentSessionContinuationArgs = {
   agent: TuiAgent
@@ -41,6 +45,7 @@ type LaunchAgentSessionContinuationArgs = {
   sessionOptions?: Readonly<Record<string, string>>
   chatSessionOptions?: Readonly<Record<string, string>>
   agentArgs?: string | null
+  replacedSessionId?: string
 }
 
 /** Detected agents, then those that open as a chat on the workspace's host without their CLI. */
@@ -121,7 +126,8 @@ export async function launchAgentSessionContinuation({
   signal,
   sessionOptions,
   chatSessionOptions,
-  agentArgs
+  agentArgs,
+  replacedSessionId
 }: LaunchAgentSessionContinuationArgs): Promise<false | { sessionId: string | null }> {
   const label = getAgentLabel(agent)
   // Blind PTY writes do not prove prompt delivery; claiming success can hide a lost handoff (#22479).
@@ -196,6 +202,22 @@ export async function launchAgentSessionContinuation({
   if (!result || 'refused' in result) {
     return false
   }
+  const adoptContinuedHome = (nextSessionId: string): void => {
+    if (!replacedSessionId) {
+      return
+    }
+    const hostId = executionHostId ?? LOCAL_EXECUTION_HOST_ID
+    const bot = botOfHomeWorkspace(readHostBots(hostId), worktreeId)
+    if (bot) {
+      void callBotRpc({ hostId }, 'bots.chats.adoptContinuedHome', {
+        botId: bot.id,
+        replacedSessionId,
+        nextSessionId
+      }).catch((error) => {
+        console.warn('[bots] Failed to adopt continued Home Chat:', error)
+      })
+    }
+  }
   // A launch still waiting on its host has opened nothing yet: the handoff counts once a chat or
   // terminal exists, so a declined or cancelled one leaves the dialog open to retry.
   let sessionId: string | null = null
@@ -205,6 +227,20 @@ export async function launchAgentSessionContinuation({
       return false
     }
     sessionId = settled.kind === 'terminal' ? null : settled.sessionId
+    if (settled.kind === 'structured') {
+      adoptContinuedHome(settled.sessionId)
+    }
+  } else if (replacedSessionId && result.structuredSettlement) {
+    // Local chat tabs open synchronously; adopt the bot's Home Chat once the session id settles.
+    void result.structuredSettlement
+      .then((settled) => {
+        if (settled.kind === 'structured') {
+          adoptContinuedHome(settled.sessionId)
+        }
+      })
+      .catch((error) => {
+        console.warn('[bots] Failed to settle continued Home Chat:', error)
+      })
   }
   if (sessionId && executionHostId) {
     nameHandoffContinuation(executionHostId, sessionId, name)

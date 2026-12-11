@@ -2,8 +2,15 @@ import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits
 import { RateLimitServiceInactiveAccounts } from './service-inactive-accounts'
 import { runSwitchAccountCheck } from './service-switch-account-check'
 import type { SwitchAccountCheckResult } from './service-types'
+import { isClaudeReadingSpent } from './claude-account-spent'
 
 export abstract class RateLimitServiceSwitchVerification extends RateLimitServiceInactiveAccounts {
+  /** A saved Claude account (or the System default's usage key) whose last reading has its 5-hour
+   *  or weekly window spent until a reset still ahead. */
+  claudeAccountSpent(usageId: string, now = Date.now()): boolean {
+    return isClaudeReadingSpent(this.inactiveClaudeCache.get(usageId), now)
+  }
+
   /** Lazy per-candidate login check before an automatic switch, deduped and capped per 30 min. */
   verifyAccountForSwitch(
     provider: 'claude' | 'codex',

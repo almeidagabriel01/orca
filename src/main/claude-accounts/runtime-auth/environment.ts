@@ -38,11 +38,11 @@ export function applyClaudeEnvPatch(
   patch: ClaudeEnvPatch,
   options?: { stripAuthEnv?: boolean; platform?: NodeJS.Platform }
 ): Record<string, string | undefined> {
+  const platform = options?.platform ?? process.platform
   if (options?.stripAuthEnv) {
     for (const key of CLAUDE_AUTH_ENV_VARS) {
       delete baseEnv[key]
     }
-    const platform = options.platform ?? process.platform
     for (const key of Object.keys(baseEnv)) {
       const normalized = platform === 'win32' ? key.toUpperCase() : key
       if (
@@ -54,6 +54,18 @@ export function applyClaudeEnvPatch(
     }
   }
 
+  const setPatchedKey = (key: string, value: string): void => {
+    if (platform === 'win32') {
+      const upper = key.toUpperCase()
+      for (const existing of Object.keys(baseEnv)) {
+        if (existing !== key && existing.toUpperCase() === upper) {
+          delete baseEnv[existing]
+        }
+      }
+    }
+    baseEnv[key] = value
+  }
+
   for (const key of [
     CLAUDE_PROFILE_POINTER_ENV,
     CLAUDE_INJECTED_CONFIG_DIR_ENV,
@@ -61,11 +73,11 @@ export function applyClaudeEnvPatch(
   ] as const) {
     const value = patch[key]
     if (value) {
-      baseEnv[key] = value
+      setPatchedKey(key, value)
     }
   }
   if (patch.CLAUDE_CONFIG_DIR) {
-    baseEnv.CLAUDE_CONFIG_DIR = patch.CLAUDE_CONFIG_DIR
+    setPatchedKey('CLAUDE_CONFIG_DIR', patch.CLAUDE_CONFIG_DIR)
   }
   if (patch.ANTHROPIC_BASE_URL && patch.ANTHROPIC_AUTH_TOKEN) {
     baseEnv.ANTHROPIC_BASE_URL = patch.ANTHROPIC_BASE_URL
@@ -74,7 +86,7 @@ export function applyClaudeEnvPatch(
     delete baseEnv.ANTHROPIC_API_KEY
   }
   if (patch.ANTHROPIC_CUSTOM_HEADERS !== undefined) {
-    baseEnv.ANTHROPIC_CUSTOM_HEADERS = patch.ANTHROPIC_CUSTOM_HEADERS
+    setPatchedKey('ANTHROPIC_CUSTOM_HEADERS', patch.ANTHROPIC_CUSTOM_HEADERS)
   }
 
   return baseEnv

@@ -17,3 +17,4 @@ export const AgentJournalCompactionTokensSchema = lazyZodSchema(() =>
     idle: z.literal(true).optional()
   })
 )
+export { AgentSessionAgentSwitchMarkSchema } from '../conversation-context/agent-session-agent-switch'

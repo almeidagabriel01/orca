@@ -155,6 +155,7 @@ export function buildClaudeStatusSwitchGroups(
             id: account.id,
             usageAccountId: usable?.id ?? account.id,
             usableAccountId: usable?.id ?? null,
+            ...(account.runsOnSystemDefault ? { runsOnSystemDefault: true } : {}),
             label: getAccountDisplayName(account) ?? account.email,
             active: selected !== undefined,
             runtimeTarget: target,
@@ -298,10 +299,9 @@ export function resolveClaudeStatusAccountState(
   runtimeState: ClaudeRateLimitAccountsState,
   ownerEnvironmentId: string | null
 ): ClaudeRateLimitAccountsState {
-  if (ownerEnvironmentId) {
-    return runtimeState
-  }
-  return getClaudeStatusAccountsFromSettings(settings, runtimeState) ?? runtimeState
+  return ownerEnvironmentId
+    ? runtimeState
+    : (getClaudeStatusAccountsFromSettings(settings, runtimeState) ?? runtimeState)
 }
 
 export function signedInClaudeAccountCount(state: ClaudeRateLimitAccountsState): number {

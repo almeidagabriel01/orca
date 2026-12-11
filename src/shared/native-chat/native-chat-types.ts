@@ -3,6 +3,7 @@ import type { AgentSwitchBlockFields } from '../agent-session/conversation-conte
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
 import type { LookAroundOffNote, TidyUpOffNote } from '../bots/bot-look-around-off-note'
 import type { TookOverNotice } from './took-over-notice'
+import type { NativeChatJournalRowFields } from './native-chat-steer-marks'
 import type {
   NativeChatBotCardFields,
   NativeChatBotMessageCardFields
@@ -25,7 +26,6 @@ import type {
   AgentJournalMessageSendMode,
   AgentJournalMessageState,
   AgentJournalPosition,
-  AgentJournalProducerLinkage,
   AgentJournalToolCallEnding,
   AgentJournalToolCallState
 } from '../agent-session/journal/agent-session-journal-types'
@@ -249,7 +249,7 @@ export type NativeChatBlock =
   | NativeChatBackgroundTaskBlock
 
 /** Structured rows preserve journal producer linkage; terminal-backed rows omit it. */
-export type NativeChatMessage = AgentJournalProducerLinkage & {
+export type NativeChatMessage = NativeChatJournalRowFields & {
   /** Client projection: this answer preceded a goal check grouped into its goal row. */
   goalCheckAnswer?: true
   /** The journal revision a structured row was saved at: a save bumps it, live text keeps it. */
@@ -334,8 +334,6 @@ export type NativeChatMessage = AgentJournalProducerLinkage & {
   pendingSend?: 'active' | 'queued'
   /** Client-derived submission facts; never persisted and independent of transcript placement. */
   deliveryState?: 'pending' | 'unknown'
-  /** Sent into a running turn whose agent has yet to read it. */
-  unreadSteer?: true
   queuedMessageId?: string
   /** A person's steer the host holds, under `queuedMessageId`, until the running turn takes it in:
    *  drawn as sent, though still queued, and read by a question card as its queue card. */

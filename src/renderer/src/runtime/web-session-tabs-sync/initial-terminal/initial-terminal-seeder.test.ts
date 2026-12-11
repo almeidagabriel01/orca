@@ -27,6 +27,9 @@ vi.mock(
     isEmptyWorkspaceDefaultSurfacePending: () => false
   })
 )
+vi.mock('@/lib/workspace/activation/initial-surface/automatic-default-surface', () => ({
+  awaitsWorktreeDeleteRetry: () => false
+}))
 vi.mock('../../../store/slices/tabs/split-landing-groups', () => ({
   hasSplitLandingGroup: () => false
 }))

@@ -2751,10 +2751,6 @@
           "wslWindowsOnly": "WSL CLI 注册仅适用于 Windows"
         }
       },
-      "emulator": {
-        "androidSdkNotFound": "未找到 Android SDK，请安装 Android Studio 并设置 ANDROID_HOME",
-        "xcodeSimulatorToolsUnavailable": "Xcode 模拟器工具不可用，请安装完整的 Xcode，打开一次，然后运行 `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer` 选择它"
-      },
       "rateLimits": {
         "errors": {
           "chatgptAuthRequired": "需要 ChatGPT 认证才能读取速率限制",
@@ -19890,10 +19886,6 @@
         "searchPlaceholder": "搜索工作树...",
         "noMatches": "无匹配项"
       },
-      "BrowserCookieImportDisclosure": {
-        "title": "Google 登录信息未导入",
-        "description": "请直接在 Orca 中登录 Google"
-      },
       "NativeChatResumeOnRestartModal": {
         "activityUnnamed": "未命名",
         "activityApproval": "等待你的批准：{{value0}}",
@@ -19935,10 +19927,6 @@
         "streamRestartFailed": "重启远程浏览器串流失败",
         "streamCapabilityUnsupported": "所选运行时不支持远程浏览器串流",
         "streamBrowserUnavailable": "远程浏览器不可用，请检查其在服务器上的设置"
-      },
-      "BrowserCookieImportMachineNotice": {
-        "remoteLabel": "{{value0}} 上的浏览器",
-        "remoteNoteRemoteStorage": "导入操作会读取 {{value0}} 上的浏览器，Cookie 存储在该设备上，其屏幕上可能会出现权限提示"
       },
       "native": {
         "chat": {
@@ -21600,15 +21588,6 @@
         "timelineTerminal": "在终端中浏览会话时间线",
         "exportTerminal": "在终端中导出会话"
       },
-      "modelDescriptions": {
-        "grok_4_7": "xAI 最新的前沿模型",
-        "grok_4_6": "xAI 上一代前沿模型",
-        "grok_4_5": "xAI 较早的前沿模型",
-        "fable": "最擅长处理最困难、耗时最长的任务",
-        "opus": "最适合日常复杂任务",
-        "sonnet": "高效处理日常任务",
-        "haiku": "快速回答的最快选择"
-      },
       "transcript": {
         "imageFallback": "图片"
       },
@@ -21842,15 +21821,12 @@
         "remoteOwner": "请在运行它的计算机上停止或清除",
         "alreadyStopped": "已停止",
         "cantStop": "暂时无法停止",
-        "clearAllLabel_other": "清除 {{count}} 个失败的工作者",
         "loadingWorker": "正在加载工作者…",
         "resultUnavailable": "工作者结果不可用",
         "workersRegion": "工作者",
-        "clearName": "清除 {{name}}",
         "stopUnavailable": "无法停止 {{name}} · {{title}} · {{reason}}",
         "stopName": "停止 {{name}} · {{title}}",
         "stopping": "正在停止…",
-        "clear": "清除",
         "stop": "停止",
         "coordinator": "等待协调者",
         "starting": "正在启动",
@@ -21879,7 +21855,6 @@
         "show": "显示",
         "runningCount": "{{count}} 个运行中",
         "stopAll": "全部停止",
-        "clearFailed": "清除失败项",
         "unlistedDetail": "部分后台工作未在此列出",
         "unlisted": "后台工作正在运行",
         "unread": "无法加载工作者",
@@ -21891,7 +21866,6 @@
         "commandsRegion": "后台命令",
         "stopSubagentsAndCommands": "停止子代理和命令",
         "workersKeepRunning": "工作者会继续运行",
-        "clearFailedWorkers": "清除失败的工作者",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}，{{commands}}",
         "elsewhereRow_other": "{{chat}}，{{count}} 个工作者正在运行，打开聊天",
@@ -26419,9 +26393,7 @@
     "delete": {
       "detachingChildren": "正在分离子工作区…",
       "nestedChildrenCannotBeKept": "此工作区内的子工作区文件夹需先移到此工作区之外，才能保留",
-      "childrenChanged": "子工作区已更改，请检查工作区列表后重试",
       "childrenChangedClearPreserve": "子工作区已更改，请取消勾选此选项以重新查看删除内容",
-      "detachFailed": "无法分离所有子工作区，父工作区未被删除。{{error}}",
       "loss": {
         "changes_one": "{{count}} 项未提交的更改",
         "changes_other": "{{count}} 项未提交的更改",

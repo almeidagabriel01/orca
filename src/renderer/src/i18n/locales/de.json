@@ -1425,12 +1425,9 @@
         "model": "Modell",
         "agentDefault": "Standard des Agenten",
         "effortDefault": "Standard",
-        "savedModel": "Modell aus den Einstellungen: {{value0}}",
         "chatsOnly": "Gilt nur für Chats",
         "terminalsOnly": "Gilt nur für Terminals",
-        "extraArgs": "Zusätzliche CLI-Argumente",
         "launchOptions": "Modell und Berechtigungen",
-        "savedLaunchOptions": "Gespeicherte Optionen: {{value0}}. Ältere Server verwenden ihre eigenen Berechtigungseinstellungen.",
         "effort": "Denkaufwand"
       }
     },
@@ -3542,10 +3539,6 @@
         "serverSshUpdateRequired": "Aktualisiere den Server, um Ports auf seinen SSH-Hosts anzuzeigen.",
         "hostMismatch": "Der Server hat einen anderen Host als den dieses Arbeitsbereichs durchsucht."
       },
-      "emulator": {
-        "androidSdkNotFound": "Android SDK nicht gefunden. Installiere Android Studio und setze ANDROID_HOME.",
-        "xcodeSimulatorToolsUnavailable": "Die Xcode-Simulator-Tools sind nicht verfügbar. Installiere das vollständige Xcode, öffne es einmal und wähle es dann mit `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer` aus."
-      },
       "rateLimits": {
         "errors": {
           "chatgptAuthRequired": "Zum Lesen der Ratenlimits ist eine ChatGPT-Authentifizierung erforderlich",
@@ -3826,10 +3819,6 @@
         "noHostsMatch": "Keine passenden Hosts.",
         "moreHosts_one": "{{count}} weiterer Host. Zum Finden nach dem Namen suchen.",
         "moreHosts_other": "{{count}} weitere Hosts. Zum Finden nach dem Namen suchen."
-      },
-      "BrowserCookieImportDisclosure": {
-        "title": "Google-Anmeldungen werden nicht importiert",
-        "description": "Direkt in Orca bei Google anmelden."
       },
       "CodexRestartChip": {
         "a4c8e1b2f7": "Codex ist weiterhin als {{value0}} angemeldet",
@@ -20853,10 +20842,6 @@
           "selected_other": "{{count}} ausgewählt"
         }
       },
-      "BrowserCookieImportMachineNotice": {
-        "remoteLabel": "Browser auf {{value0}}",
-        "remoteNoteRemoteStorage": "Beim Import werden die Browser auf {{value0}} ausgelesen. Cookies werden auf diesem Computer gespeichert, und auf dessen Bildschirm erscheint möglicherweise eine Berechtigungsabfrage."
-      },
       "native": {
         "chat": {
           "NativeChatLaunchRetry": {
@@ -22734,15 +22719,6 @@
         "timelineTerminal": "Sitzungsverlauf im Terminal durchsuchen",
         "exportTerminal": "Sitzung im Terminal exportieren"
       },
-      "modelDescriptions": {
-        "fable": "Am leistungsfähigsten für die schwierigsten und am längsten dauernden Aufgaben",
-        "grok_4_5": "Ein früheres Spitzenmodell von xAI",
-        "grok_4_6": "Das vorherige Spitzenmodell von xAI",
-        "grok_4_7": "Das neueste Spitzenmodell von xAI",
-        "haiku": "Schnellstes Modell für schnelle Antworten",
-        "opus": "Am besten für komplexe Aufgaben im Alltag",
-        "sonnet": "Effizient für Routineaufgaben"
-      },
       "transcript": {
         "imageFallback": "Bild"
       },
@@ -23263,16 +23239,12 @@
         "remoteOwner": "Auf dem Computer stoppen oder entfernen, auf dem dies läuft",
         "alreadyStopped": "Bereits gestoppt",
         "cantStop": "Stoppen derzeit nicht möglich",
-        "clearAllLabel_one": "Fehlgeschlagenen Worker entfernen",
-        "clearAllLabel_other": "Alle {{count}} fehlgeschlagenen Worker entfernen",
         "loadingWorker": "Worker wird geladen…",
         "resultUnavailable": "Worker-Ergebnis nicht verfügbar",
         "workersRegion": "Worker",
-        "clearName": "{{name}} entfernen",
         "stopUnavailable": "Stoppen von {{name}} · {{title}} nicht verfügbar · {{reason}}",
         "stopName": "{{name}} · {{title}} stoppen",
         "stopping": "Wird gestoppt…",
-        "clear": "Entfernen",
         "stop": "Stoppen",
         "coordinator": "Wartet auf den Koordinator",
         "starting": "Wird gestartet",
@@ -23303,7 +23275,6 @@
         "show": "Anzeigen",
         "runningCount": "{{count}} laufend",
         "stopAll": "Alle stoppen",
-        "clearFailed": "Fehlgeschlagene entfernen",
         "unlistedDetail": "Einige Hintergrundarbeiten werden hier nicht aufgeführt",
         "unlisted": "Hintergrundarbeit läuft",
         "unread": "Worker konnten nicht geladen werden",
@@ -23317,7 +23288,6 @@
         "commandsRegion": "Hintergrundbefehle",
         "stopSubagentsAndCommands": "Subagenten und Befehle stoppen",
         "workersKeepRunning": "Worker laufen weiter",
-        "clearFailedWorkers": "Fehlgeschlagene Worker entfernen",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}, {{commands}}",
         "elsewhereRow_one": "{{chat}}, {{count}} Worker läuft, öffnet den Chat",
@@ -26736,9 +26706,7 @@
       "changesIncomplete": "Einige Änderungen konnten nicht vollständig geprüft werden.",
       "detachingChildren": "Untergeordnete Arbeitsbereiche werden gelöst…",
       "nestedChildrenCannotBeKept": "Ordner untergeordneter Arbeitsbereiche innerhalb dieses Arbeitsbereichs müssen nach außen verschoben werden, bevor sie behalten werden können.",
-      "childrenChanged": "Untergeordnete Arbeitsbereiche haben sich geändert. Prüfe die Liste der Arbeitsbereiche und versuche es erneut.",
       "childrenChangedClearPreserve": "Untergeordnete Arbeitsbereiche haben sich geändert. Entferne diese Option, um das Löschen zu prüfen.",
-      "detachFailed": "Nicht alle untergeordneten Arbeitsbereiche konnten gelöst werden. Der übergeordnete wurde nicht gelöscht. {{error}}",
       "workspacesToReview": "Zu prüfende Arbeitsbereiche",
       "showDetails": "Details anzeigen",
       "workspaceCount_one": "{{count}} Arbeitsbereich",

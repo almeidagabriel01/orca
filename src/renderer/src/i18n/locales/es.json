@@ -650,12 +650,9 @@
         "model": "Modelo",
         "agentDefault": "Predeterminado del agente",
         "effortDefault": "Predeterminado",
-        "savedModel": "Modelo de Configuración: {{value0}}",
         "chatsOnly": "Solo se aplica a los chats",
         "terminalsOnly": "Solo se aplica a las terminales",
-        "extraArgs": "Argumentos CLI adicionales",
         "launchOptions": "Modelo y permisos",
-        "savedLaunchOptions": "Opciones guardadas: {{value0}}. Los servidores antiguos usan su propia configuración de permisos.",
         "effort": "Esfuerzo"
       }
     },
@@ -2815,10 +2812,6 @@
       "workspacePortScan": {
         "serverSshUpdateRequired": "Actualiza el servidor para ver los puertos de sus hosts SSH.",
         "hostMismatch": "El servidor analizó un host distinto de aquel en el que se ejecuta este espacio de trabajo."
-      },
-      "emulator": {
-        "androidSdkNotFound": "No se encontró el SDK de Android. Instala Android Studio y define ANDROID_HOME.",
-        "xcodeSimulatorToolsUnavailable": "Las herramientas de Xcode Simulator no están disponibles. Instala Xcode completo, ábrelo una vez y luego selecciónalo con `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`."
       },
       "rateLimits": {
         "errors": {
@@ -20341,10 +20334,6 @@
           }
         }
       },
-      "BrowserCookieImportDisclosure": {
-        "title": "Los inicios de sesión de Google no se importan",
-        "description": "Inicia sesión en Google directamente en Orca."
-      },
       "native": {
         "chat": {
           "NativeChatLaunchRetry": {
@@ -20464,10 +20453,6 @@
         "streamRestartFailed": "No se pudo reiniciar la transmisión del navegador remoto.",
         "streamCapabilityUnsupported": "El entorno de ejecución seleccionado no admite la transmisión del navegador remoto.",
         "streamBrowserUnavailable": "El navegador remoto no está disponible. Comprueba su configuración en el servidor."
-      },
-      "BrowserCookieImportMachineNotice": {
-        "remoteLabel": "Navegadores en {{value0}}",
-        "remoteNoteRemoteStorage": "Las importaciones leen los navegadores en {{value0}}. Las cookies se guardan en esa máquina y puede aparecer un aviso de permiso en su pantalla."
       },
       "HostedReviewUnlinkMenuItem": {
         "label": "Desvincular {{value0}} del espacio de trabajo",
@@ -22158,15 +22143,6 @@
         "timelineTerminal": "Explorar la cronología de la sesión en la terminal",
         "exportTerminal": "Exportar la sesión en la terminal"
       },
-      "modelDescriptions": {
-        "grok_4_7": "El modelo de vanguardia más reciente de xAI",
-        "grok_4_6": "El modelo de vanguardia anterior de xAI",
-        "grok_4_5": "Un modelo de vanguardia anterior de xAI",
-        "fable": "El más capaz para las tareas más difíciles y largas",
-        "opus": "Ideal para tareas cotidianas y complejas",
-        "sonnet": "Eficiente para tareas rutinarias",
-        "haiku": "El más rápido para respuestas breves"
-      },
       "transcript": {
         "imageFallback": "Imagen"
       },
@@ -22750,17 +22726,12 @@
         "remoteOwner": "Detenlo o bórralo desde el equipo en el que se ejecuta",
         "alreadyStopped": "Ya detenido",
         "cantStop": "No se puede detener ahora",
-        "clearAllLabel_one": "Borrar el trabajador con error",
-        "clearAllLabel_other": "Borrar los {{count}} trabajadores con error",
-        "clearAllLabel_many": "Borrar los {{count}} trabajadores con error",
         "loadingWorker": "Cargando trabajador…",
         "resultUnavailable": "Resultado del trabajador no disponible",
         "workersRegion": "Trabajadores",
-        "clearName": "Borrar {{name}}",
         "stopUnavailable": "Detener {{name}} · {{title}} no disponible · {{reason}}",
         "stopName": "Detener {{name}} · {{title}}",
         "stopping": "Deteniendo…",
-        "clear": "Borrar",
         "stop": "Detener",
         "coordinator": "Esperando al coordinador",
         "starting": "Iniciando",
@@ -22793,7 +22764,6 @@
         "show": "Mostrar",
         "runningCount": "{{count}} en ejecución",
         "stopAll": "Detener todo",
-        "clearFailed": "Borrar los que tienen error",
         "unlistedDetail": "Hay trabajo en segundo plano que no aparece aquí",
         "unlisted": "Trabajo en segundo plano en ejecución",
         "unread": "No se pudieron cargar los trabajadores",
@@ -22809,7 +22779,6 @@
         "commandsRegion": "Comandos en segundo plano",
         "stopSubagentsAndCommands": "Detener subagentes y comandos",
         "workersKeepRunning": "Los trabajadores siguen en ejecución",
-        "clearFailedWorkers": "Borrar trabajadores con error",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}, {{commands}}",
         "elsewhereRow_one": "{{chat}}, {{count}} trabajador en ejecución, abre el chat",
@@ -25253,21 +25222,9 @@
         "reload": "Recargar",
         "importedCount_many": "Se importaron {{countLabel}} cookies"
       },
-      "routedPage": {
-        "label": "Navegadores en este dispositivo",
-        "destination": "Importa al navegador de {{host}}.",
-        "hostAgents": "Los agentes en {{host}} pueden usar estos inicios de sesión, pero no pueden leer las cookies."
-      },
       "sshPage": {
         "stored": "Guardado en el navegador de {{host}}.",
         "googleCookiesSkipped": "No se importaron las cookies de Google. Abre una página que navegue a través de {{host}} e inicia sesión en Google."
-      },
-      "picker": {
-        "menuItem": "Importar cookies…",
-        "search": "Buscar perfiles",
-        "lastUsed": "Usado por última vez",
-        "noMatches": "Sin coincidencias",
-        "googleNote": "No se importan sesiones de Google"
       }
     },
     "passwords": {
@@ -27447,9 +27404,7 @@
       "changesIncomplete": "Algunos cambios no se pudieron comprobar por completo.",
       "detachingChildren": "Separando hijos...",
       "nestedChildrenCannotBeKept": "Las carpetas de espacios de trabajo hijos que están dentro de este espacio de trabajo deben moverse fuera de él para poder conservarlas.",
-      "childrenChanged": "Los espacios de trabajo hijos cambiaron. Revisa la lista de espacios de trabajo y vuelve a intentarlo.",
       "childrenChangedClearPreserve": "Los espacios de trabajo hijos cambiaron. Desmarca esta opción para revisar la eliminación.",
-      "detachFailed": "No se pudieron separar todos los espacios de trabajo hijos. El padre no se eliminó. {{error}}",
       "workspacesToReview": "Espacios de trabajo que revisar",
       "showDetails": "Mostrar detalles",
       "workspaceCount_one": "{{count}} espacio de trabajo",

@@ -289,21 +289,9 @@
         "reload": "Recharger",
         "importedCount_many": "{{countLabel}} cookies importés"
       },
-      "routedPage": {
-        "label": "Navigateurs sur cet appareil",
-        "destination": "Importe dans le navigateur de {{host}}.",
-        "hostAgents": "Les agents sur {{host}} peuvent utiliser ces connexions, mais ne peuvent pas lire les cookies."
-      },
       "sshPage": {
         "stored": "Enregistré dans le navigateur de {{host}}.",
         "googleCookiesSkipped": "Les cookies Google n’ont pas été importés. Ouvrez une page qui navigue via {{host}}, puis connectez-vous à Google."
-      },
-      "picker": {
-        "menuItem": "Importer des cookies…",
-        "search": "Rechercher des profils",
-        "lastUsed": "Dernière utilisation",
-        "noMatches": "Aucun résultat",
-        "googleNote": "Connexions Google non importées"
       }
     },
     "passwords": {
@@ -3227,10 +3215,6 @@
         "serverSshUpdateRequired": "Mettez à jour le serveur pour voir les ports de ses hôtes SSH.",
         "hostMismatch": "Le serveur a analysé un hôte différent de celui de cet espace de travail."
       },
-      "emulator": {
-        "androidSdkNotFound": "SDK Android introuvable. Installez Android Studio et définissez ANDROID_HOME.",
-        "xcodeSimulatorToolsUnavailable": "Les outils Xcode Simulator ne sont pas disponibles. Installez Xcode complet, ouvrez-le une fois, puis sélectionnez-le avec `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`."
-      },
       "rateLimits": {
         "errors": {
           "chatgptAuthRequired": "Authentification ChatGPT requise pour lire les limites d'utilisation",
@@ -3549,10 +3533,6 @@
         "moreHosts_one": "{{count}} autre hôte. Recherchez-le par son nom.",
         "moreHosts_other": "{{count}} autres hôtes. Recherchez par nom pour en trouver un.",
         "moreHosts_many": "{{count}} autres hôtes. Recherchez par nom pour en trouver un."
-      },
-      "BrowserCookieImportDisclosure": {
-        "title": "Connexions Google non importées",
-        "description": "Connectez-vous à Google directement dans Orca."
       },
       "CodexRestartChip": {
         "a4c8e1b2f7": "Codex est toujours connecté en tant que {{value0}}",
@@ -20811,10 +20791,6 @@
         "statusAtIdLimit": "Filtrer le maximum que cela peut contenir : les statuts des équipes {{value0}}. Les lignes sélectionnées sont laissées de côté.",
         "labelsAtIdLimit": "Filtrer le maximum que cela peut contenir : étiquettes d'équipe {{value0}}. Les lignes sélectionnées sont laissées de côté."
       },
-      "BrowserCookieImportMachineNotice": {
-        "remoteLabel": "Navigateurs sur {{value0}}",
-        "remoteNoteRemoteStorage": "Importe les navigateurs de lecture sur {{value0}}. Les cookies sont stockés sur cette machine et une invite d'autorisation peut apparaître sur son écran."
-      },
       "native": {
         "chat": {
           "NativeChatLaunchRetry": {
@@ -22610,15 +22586,6 @@
         "timelineTerminal": "Parcourir la chronologie de la session dans le terminal",
         "exportTerminal": "Exporter la session dans le terminal"
       },
-      "modelDescriptions": {
-        "grok_4_7": "Le dernier modèle de pointe de xAI",
-        "grok_4_6": "Le précédent modèle de pointe de xAI",
-        "grok_4_5": "Un ancien modèle de pointe de xAI",
-        "fable": "Le plus performant pour les tâches les plus difficiles et longues",
-        "opus": "Idéal pour les tâches complexes du quotidien",
-        "sonnet": "Efficace pour les tâches courantes",
-        "haiku": "Le plus rapide pour des réponses immédiates"
-      },
       "transcript": {
         "imageFallback": "Image"
       },
@@ -23202,17 +23169,12 @@
         "remoteOwner": "Arrêtez ou effacez-le depuis l’ordinateur sur lequel il s’exécute",
         "alreadyStopped": "Déjà arrêté",
         "cantStop": "Arrêt impossible pour le moment",
-        "clearAllLabel_one": "Effacer le worker en échec",
-        "clearAllLabel_other": "Effacer les {{count}} workers en échec",
-        "clearAllLabel_many": "Effacer les {{count}} workers en échec",
         "loadingWorker": "Chargement du worker…",
         "resultUnavailable": "Résultat du worker indisponible",
         "workersRegion": "Workers",
-        "clearName": "Effacer {{name}}",
         "stopUnavailable": "Arrêter {{name}} · {{title}} indisponible · {{reason}}",
         "stopName": "Arrêter {{name}} · {{title}}",
         "stopping": "Arrêt en cours…",
-        "clear": "Effacer",
         "stop": "Arrêter",
         "coordinator": "En attente du coordinateur",
         "starting": "Démarrage",
@@ -23245,7 +23207,6 @@
         "show": "Afficher",
         "runningCount": "{{count}} en cours",
         "stopAll": "Tout arrêter",
-        "clearFailed": "Effacer les échecs",
         "unlistedDetail": "Certaines tâches en arrière-plan ne sont pas listées ici",
         "unlisted": "Tâches en arrière-plan en cours",
         "unread": "Impossible de charger les workers",
@@ -23261,7 +23222,6 @@
         "commandsRegion": "Commandes en arrière-plan",
         "stopSubagentsAndCommands": "Arrêter les sous-agents et les commandes",
         "workersKeepRunning": "Les workers continuent de tourner",
-        "clearFailedWorkers": "Effacer les workers en échec",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}, {{commands}}",
         "elsewhereRow_one": "{{chat}}, {{count}} worker en cours, ouvre la discussion",

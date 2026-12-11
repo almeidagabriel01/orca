@@ -3569,10 +3569,6 @@
         "serverSshUpdateRequired": "SSH cihazlarındaki bağlantı noktalarını görmek için sunucuyu güncelleyin.",
         "hostMismatch": "Sunucu, bu çalışma alanının çalıştığı cihaz yerine başka bir cihazı taradı."
       },
-      "emulator": {
-        "androidSdkNotFound": "Android SDK bulunamadı. Android Studio'yu yükleyin ve ANDROID_HOME değişkenini ayarlayın.",
-        "xcodeSimulatorToolsUnavailable": "Xcode Simulator araçları kullanılamıyor. Xcode'un tam sürümünü yükleyin, bir kez açın, ardından `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer` komutuyla seçin."
-      },
       "rateLimits": {
         "errors": {
           "chatgptAuthRequired": "Kullanım sınırlarını okumak için ChatGPT’de oturum açmanız gerekiyor",
@@ -3832,10 +3828,6 @@
         "noHostsMatch": "Eşleşen sunucu yok.",
         "moreHosts_one": "{{count}} sunucu daha var. Bulmak için adıyla arayın.",
         "moreHosts_other": "{{count}} sunucu daha var. Birini bulmak için adıyla arayın."
-      },
-      "BrowserCookieImportDisclosure": {
-        "title": "Google oturum açma bilgileri içe aktarılmaz",
-        "description": "Google'da doğrudan Orca içinde oturum açın."
       },
       "CodexRestartChip": {
         "a4c8e1b2f7": "Codex hâlâ {{value0}} olarak oturum açmış durumda",
@@ -20859,10 +20851,6 @@
           "selected_other": "{{count}} seçili"
         }
       },
-      "BrowserCookieImportMachineNotice": {
-        "remoteLabel": "{{value0}} üzerindeki tarayıcılar",
-        "remoteNoteRemoteStorage": "İçe aktarmalar {{value0}} üzerindeki tarayıcıları okur. Çerezler o makinede depolanır ve ekranında bir izin istemi görünebilir."
-      },
       "native": {
         "chat": {
           "NativeChatLaunchRetry": {
@@ -22798,15 +22786,6 @@
         "timelineTerminal": "Oturumun zaman çizelgesine terminalde göz at",
         "exportTerminal": "Oturumu terminalde dışa aktar"
       },
-      "modelDescriptions": {
-        "fable": "En zor ve en uzun süren görevler için en yetkin model",
-        "grok_4_5": "xAI'ın daha eski bir öncü modeli",
-        "grok_4_6": "xAI'ın önceki öncü modeli",
-        "grok_4_7": "xAI'ın en yeni öncü modeli",
-        "haiku": "Hızlı yanıtlar için en hızlı model",
-        "opus": "Günlük ve karmaşık görevler için en iyi model",
-        "sonnet": "Rutin görevler için verimli"
-      },
       "transcript": {
         "imageFallback": "Görsel"
       },
@@ -23294,16 +23273,12 @@
         "remoteOwner": "Bunu, çalıştığı bilgisayardan durdurun veya temizleyin",
         "alreadyStopped": "Zaten durduruldu",
         "cantStop": "Şu anda durdurulamıyor",
-        "clearAllLabel_one": "Başarısız çalışanı temizle",
-        "clearAllLabel_other": "Başarısız {{count}} çalışanın tümünü temizle",
         "loadingWorker": "Çalışan yükleniyor…",
         "resultUnavailable": "Çalışan sonucu kullanılamıyor",
         "workersRegion": "Çalışanlar",
-        "clearName": "Temizle: {{name}}",
         "stopUnavailable": "Durdur: {{name}} · {{title}} kullanılamıyor · {{reason}}",
         "stopName": "Durdur: {{name}} · {{title}}",
         "stopping": "Durduruluyor…",
-        "clear": "Temizle",
         "stop": "Durdur",
         "coordinator": "Koordinatör bekleniyor",
         "starting": "Başlatılıyor",
@@ -23334,7 +23309,6 @@
         "show": "Göster",
         "runningCount": "{{count}} çalışıyor",
         "stopAll": "Tümünü durdur",
-        "clearFailed": "Başarısızları temizle",
         "unlistedDetail": "Bazı arka plan işleri burada listelenmiyor",
         "unlisted": "Arka plan işi çalışıyor",
         "unread": "Çalışanlar yüklenemedi",
@@ -23348,7 +23322,6 @@
         "commandsRegion": "Arka plan komutları",
         "stopSubagentsAndCommands": "Alt ajanları ve komutları durdur",
         "workersKeepRunning": "Çalışanlar çalışmaya devam eder",
-        "clearFailedWorkers": "Başarısız çalışanları temizle",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}, {{commands}}",
         "elsewhereRow_one": "{{chat}}, {{count}} çalışan çalışıyor, sohbeti açar",
@@ -26745,9 +26718,7 @@
       "workspacesToReview": "İncelenecek çalışma alanları",
       "detachingChildren": "Alt öğelerin bağlantısı kesiliyor…",
       "nestedChildrenCannotBeKept": "Alt çalışma alanlarını korumak için önce klasörlerini bu çalışma alanının dışına taşımalısınız.",
-      "childrenChanged": "Alt çalışma alanları değişti. Çalışma alanı listesini inceleyip yeniden deneyin.",
       "childrenChangedClearPreserve": "Alt çalışma alanları değişti. Silinecekleri gözden geçirmek için bu seçeneğin işaretini kaldırın.",
-      "detachFailed": "Alt çalışma alanlarının tümü ayrılamadı. Üst çalışma alanı silinmedi. {{error}}",
       "showDetails": "Ayrıntıları göster",
       "workspaceCount_one": "{{count}} çalışma alanı",
       "workspaceCount_other": "{{count}} çalışma alanı",

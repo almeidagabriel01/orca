@@ -1538,21 +1538,9 @@
         "reload": "Recarregar",
         "importedCount_many": "Cookies importados: {{countLabel}}"
       },
-      "routedPage": {
-        "label": "Navegadores neste dispositivo",
-        "destination": "Importa para o navegador de {{host}}.",
-        "hostAgents": "Os agentes em {{host}} podem usar esses logins, mas não podem ler os cookies."
-      },
       "sshPage": {
         "stored": "Salvo no navegador de {{host}}.",
         "googleCookiesSkipped": "Os cookies do Google não foram importados. Abra uma página que navegue por {{host}} e entre no Google."
-      },
-      "picker": {
-        "menuItem": "Importar Cookies…",
-        "search": "Pesquisar perfis",
-        "lastUsed": "Usado por último",
-        "noMatches": "Nenhum resultado",
-        "googleNote": "Logins do Google ficam de fora"
       }
     },
     "googleCookieClear": {
@@ -4666,10 +4654,6 @@
       "workspacePortScan": {
         "serverSshUpdateRequired": "Atualize o servidor para ver as portas nos hosts SSH dele.",
         "hostMismatch": "O servidor verificou um host diferente daquele em que este espaço de trabalho é executado."
-      },
-      "emulator": {
-        "androidSdkNotFound": "Android SDK não encontrado. Instale o Android Studio e defina ANDROID_HOME.",
-        "xcodeSimulatorToolsUnavailable": "As ferramentas do Simulador do Xcode não estão disponíveis. Instale o Xcode completo, abra-o uma vez e depois selecione-o com `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`."
       },
       "rateLimits": {
         "errors": {
@@ -22010,10 +21994,6 @@
         "streamCapabilityUnsupported": "O runtime selecionado não suporta streaming de navegador remoto.",
         "streamBrowserUnavailable": "O navegador remoto está indisponível. Verifique sua configuração no servidor."
       },
-      "BrowserCookieImportMachineNotice": {
-        "remoteLabel": "Navegadores em {{value0}}",
-        "remoteNoteRemoteStorage": "As importações leem navegadores em {{value0}}. Os cookies são armazenados nessa máquina, e um prompt de permissão pode aparecer na tela dela."
-      },
       "NewWorkspaceComposerModal": {
         "createWorktree": "Criar worktree",
         "createWorkspace": "Criar espaço de trabalho"
@@ -22148,10 +22128,6 @@
           "localFiles": "Arquivos locais",
           "fileTitle": "Este arquivo quer"
         }
-      },
-      "BrowserCookieImportDisclosure": {
-        "title": "Logins do Google não são importados",
-        "description": "Entre no Google diretamente no Orca."
       },
       "HostedReviewUnlinkMenuItem": {
         "label": "Desvincular {{value0}} do espaço de trabalho",
@@ -23883,15 +23859,6 @@
         "timelineTerminal": "Explorar a linha do tempo da sessão no terminal",
         "exportTerminal": "Exportar a sessão no terminal"
       },
-      "modelDescriptions": {
-        "grok_4_7": "O modelo de ponta mais recente da xAI",
-        "grok_4_6": "O modelo de ponta anterior da xAI",
-        "grok_4_5": "Um modelo de ponta mais antigo da xAI",
-        "fable": "O mais capaz para as tarefas mais difíceis e demoradas",
-        "opus": "Ideal para tarefas complexas do dia a dia",
-        "sonnet": "Eficiente para tarefas rotineiras",
-        "haiku": "O mais rápido para respostas rápidas"
-      },
       "transcript": {
         "imageFallback": "Imagem"
       },
@@ -24458,17 +24425,12 @@
         "remoteOwner": "Pare ou limpe no computador onde ele roda",
         "alreadyStopped": "Já está parado",
         "cantStop": "Não é possível parar agora",
-        "clearAllLabel_one": "Limpar worker com falha",
-        "clearAllLabel_other": "Limpar todos os {{count}} workers com falha",
-        "clearAllLabel_many": "Limpar todos os {{count}} workers com falha",
         "loadingWorker": "Carregando worker…",
         "resultUnavailable": "Resultado do worker indisponível",
         "workersRegion": "Workers",
-        "clearName": "Limpar {{name}}",
         "stopUnavailable": "Parar {{name}} · {{title}} indisponível · {{reason}}",
         "stopName": "Parar {{name}} · {{title}}",
         "stopping": "Parando…",
-        "clear": "Limpar",
         "stop": "Parar",
         "coordinator": "Aguardando o coordenador",
         "starting": "Iniciando",
@@ -24501,7 +24463,6 @@
         "show": "Mostrar",
         "runningCount": "{{count}} rodando",
         "stopAll": "Parar todos",
-        "clearFailed": "Limpar workers com falha",
         "unlistedDetail": "Alguns trabalhos em segundo plano não estão listados aqui",
         "unlisted": "Trabalho em segundo plano em execução",
         "unread": "Não foi possível carregar os workers",
@@ -24517,7 +24478,6 @@
         "commandsRegion": "Comandos em segundo plano",
         "stopSubagentsAndCommands": "Parar subagentes e comandos",
         "workersKeepRunning": "Os workers continuam em execução",
-        "clearFailedWorkers": "Limpar workers com falha",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}, {{commands}}",
         "elsewhereRow_one": "{{chat}}, {{count}} worker em execução, abre o chat",
@@ -27215,9 +27175,7 @@
       "changesIncomplete": "Não foi possível verificar completamente algumas alterações.",
       "detachingChildren": "Desvinculando os filhos...",
       "nestedChildrenCannotBeKept": "As pastas de espaços de trabalho filhos dentro deste espaço de trabalho precisam ser movidas para fora dele antes de poderem ser mantidas.",
-      "childrenChanged": "Os espaços de trabalho filhos mudaram. Revise a lista de espaços de trabalho e tente novamente.",
       "childrenChangedClearPreserve": "Os espaços de trabalho filhos mudaram. Desmarque esta opção para revisar a exclusão.",
-      "detachFailed": "Não foi possível desvincular todos os espaços de trabalho filhos. O pai não foi excluído. {{error}}",
       "workspacesToReview": "Espaços de trabalho para revisar",
       "showDetails": "Mostrar detalhes",
       "workspaceCount_one": "{{count}} espaço de trabalho",

@@ -1552,13 +1552,15 @@ def brake_verdict(s, c):  # (quente, calmo, motivos)
     return bool(hot), calm, hot
 
 CPU_WHY = {"CPU", "carga"}  # motivos de freio que só pesam na CPU
-def brake_state(): return jload(BRAKE_STATE, {})
+def brake_state():  # único ponto de leitura: só estado fresco (sem job ninguém reescreve) e só pausados vivos
+    st = jload(BRAKE_STATE, {})
+    if time.time() - st.get("ts", 0) >= 60: return {}
+    st["paused"] = [x for x in st.get("paused", []) if alive(x.get("pid"))]
+    return st
 def disk_low(c):  # pouco espaço no disco: build/instalação/docker só piora; curtos passam
     try: du = os.statvfs(HOME); return du.f_bavail * du.f_frsize / 1e9 < c["diskMinGB"]
     except OSError: return False
-def brake_over():  # o freio está barrando admissões (estado fresco, escrito por quem avalia)
-    st = brake_state()
-    return bool(st.get("over")) and time.time() - st.get("ts", 0) < 60
+def brake_over(): return bool(brake_state().get("over"))  # o freio está barrando admissões
 
 # -- cgroup do job
 def cg_wrap(argv, c):  # [prefixo systemd-run ...] + argv; argv igual se não der
@@ -1859,7 +1861,7 @@ def op_brake(a):
         n = 0
         for p in ([a[1]] if len(a) > 1 else [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]): n += resume_job(p, "pedido manual")
         print(f"retomados: {n}"); return 0
-    print(json.dumps(st, indent=1) if st else "sem estado do freio ainda"); return 0
+    print(json.dumps(st, indent=1) if st else "sem estado recente do freio"); return 0
 
 # ---- outro host (move-host) ------------------------------------------------------------------
 def peers(verify=False):

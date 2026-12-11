@@ -13,7 +13,7 @@ export function useNewWorkspaceAgentSelection(args: {
   visible: boolean
   runtimeSettings: NewWorktreeRuntimeSettings | null
   /** The project's own default agent, over the host's. */
-  projectDefaultAgent?: string
+  projectDefaultAgent?: NewWorktreeRuntimeSettings['defaultTuiAgent']
   detectedAgentIds: Set<string> | null
 }): {
   selectedAgent: NewWorktreeAgentOption

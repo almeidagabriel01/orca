@@ -7,7 +7,7 @@ import { structuredAgentSessionImmediatePermission } from './structured-agent-se
 export function structuredAgentSessionLaunchFields(
   deps: Parameters<typeof structuredAgentSessionImmediatePermission>[0] &
     Pick<StructuredAgentSessionHostDeps, 'launchAccountChoice'>,
-  record: AgentSessionRecord | undefined
+  record: AgentSessionRecord | null | undefined
 ) {
   if (!record) {
     return {}

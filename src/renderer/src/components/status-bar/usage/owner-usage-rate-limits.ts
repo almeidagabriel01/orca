@@ -28,8 +28,8 @@ export type OwnerUsageState =
       kind: 'remote'
       ownerLabel: string
       rateLimits: RateLimitState
-      /** The host's agent inventory (Settings > Agents); null until it loads. */
-      installedAgents: readonly TuiAgent[] | null
+      /** The host's agent inventory (Settings > Agents); null until it loads, absent: not gated. */
+      installedAgents?: readonly TuiAgent[] | null
     }
   /** The owning host's usage cannot be verified; no bar may claim numbers. */
   | {
@@ -231,7 +231,7 @@ function describePlaceholder(
   remote: RateLimitState,
   key: UsageProviderKey,
   ownerLabel: string,
-  installedAgents: readonly TuiAgent[] | null
+  installedAgents: readonly TuiAgent[] | null | undefined
 ): OwnerNotSetUpPlaceholder | null {
   if (!isSetUpHere(local, key)) {
     return null
@@ -241,7 +241,7 @@ function describePlaceholder(
   }
   // Why: a provider the host never installed is not a setup gap there; show it only where it exists.
   const agent = USAGE_PROVIDER_AGENTS[key]
-  if (!agent || !installedAgents?.includes(agent)) {
+  if (installedAgents !== undefined && (!agent || !installedAgents?.includes(agent))) {
     return null
   }
   return isMissingOnHost(remote, key)
@@ -271,7 +271,7 @@ function addNotSetUpPlaceholders(
   local: RateLimitState,
   remote: RateLimitState,
   ownerLabel: string,
-  installedAgents: readonly TuiAgent[] | null
+  installedAgents: readonly TuiAgent[] | null | undefined
 ): RateLimitState {
   return {
     ...remote,

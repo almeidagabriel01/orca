@@ -217,8 +217,7 @@ export function useWslOwnerUsage(
     return {
       kind: 'remote',
       ownerLabel,
-      rateLimits: wslOwnerRateLimits(local, distro, providers, copy, t, antigravity.accounts),
-      installedAgents: null
+      rateLimits: wslOwnerRateLimits(local, distro, providers, copy, t, antigravity.accounts)
     }
   }, [
     distro,

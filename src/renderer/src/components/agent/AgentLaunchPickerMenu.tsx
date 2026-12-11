@@ -166,7 +166,7 @@ export function AgentLaunchPickerMenu({
             )
           : entries,
         query,
-        value?.agent
+        [value?.agent]
       )
   // Filtering changes presentation; an active owner survives its result row disappearing.
   if (activeSetup) {

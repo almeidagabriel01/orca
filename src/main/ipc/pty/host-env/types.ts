@@ -45,6 +45,8 @@ export type CodexHomeLaunchContext = {
   launchesCodex?: boolean
   /** A chat's own account (a saved id or `system`), which its launch takes over the selection. */
   chatAccountId?: string
+  /** False skips the 30-min Windows elevated-sandbox marker poll when launching a non-Codex chat. */
+  pollWindowsSandboxMarker?: boolean
 }
 
 // Codex hook-trust preparation may await app-server I/O without blocking main (#16441).

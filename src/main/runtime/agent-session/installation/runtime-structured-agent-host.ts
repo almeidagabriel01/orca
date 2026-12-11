@@ -309,14 +309,12 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
   abstract resolveStructuredAgentLaunchAccountHome(
     ...args: Parameters<CreateSupport['resolveStructuredAgentLaunchAccountHome']>
   ): ReturnType<CreateSupport['resolveStructuredAgentLaunchAccountHome']>
-  abstract prepareStructuredAgentLaunchAccountHome(
-    ...args: Parameters<CreateSupport['prepareStructuredAgentLaunchAccountHome']>
-  ): ReturnType<CreateSupport['prepareStructuredAgentLaunchAccountHome']>
-
   abstract structuredAgentLaunchAccountDeps(): ReturnType<
     CreateSupport['structuredAgentLaunchAccountDeps']
   >
-
+  abstract prepareSelectedCodexHomeForChat(
+    ...args: Parameters<CreateSupport['prepareSelectedCodexHomeForChat']>
+  ): ReturnType<CreateSupport['prepareSelectedCodexHomeForChat']>
   abstract codexSystemDefaultHomeSelected(): boolean
   protected abstract assertStructuredChatAcquireAdmissible(
     record: AgentSessionRecord

@@ -27,6 +27,7 @@ import {
 } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-custody'
 import { resolveStructuredWorkerIdentityForRoot } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { structuredAgentSettingGates } from '../launch/structured-agent-setting-gates'
+import { structuredChatWorkspaceTrustDecision } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import { claudeCliFlagSupport } from '../../../claude/cli-capabilities/claude-cli-flag-support'
 import { nativeChatIdleStopMs } from '../../../../shared/native-chat/settings/native-chat-idle-stop'
 import { prWatchWorkspaceSources } from '../lifecycle/pr-watch-workspace-sources'
@@ -103,6 +104,9 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   >
   resolveStructuredAgentSwitchAccountHome: NonNullable<
     StructuredHostDeps['resolveSwitchAccountHome']
+  >
+  prepareSelectedCodexHomeForChat: NonNullable<
+    StructuredHostDeps['prepareSelectedCodexHomeForChat']
   >
   codexSystemDefaultHomeSelected: NonNullable<StructuredHostDeps['codexSystemDefaultHomeSelected']>
   onStructuredRequestFailureForErrorMail: NonNullable<StructuredHostDeps['onRequestFailure']>
@@ -191,6 +195,11 @@ export async function ensureRuntimeStructuredAgentSessionHost(
       },
       ...structuredAgentSettingGates(() => context.requireStore().getSettings()),
       ...context.structuredAgentLaunchAccountDeps(),
+      workspaceTrust: {
+        workspaceTrustSettings: () => context.requireStore().getSettings(),
+        workspaceTrustRepoDecision: (location) =>
+          structuredChatWorkspaceTrustDecision(location, context.requireStore())
+      },
       resolveSwitchAccountHome: (agent, record, permissionMode) =>
         context.resolveStructuredAgentSwitchAccountHome(agent, record, permissionMode),
       canSwitchAntigravityAccount: (record) =>
@@ -198,6 +207,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           record,
           context.requireStore().getSettings().antigravityChatAuth
         ),
+      prepareSelectedCodexHomeForChat: () => context.prepareSelectedCodexHomeForChat(),
       codexSystemDefaultHomeSelected: () => context.codexSystemDefaultHomeSelected(),
       onRequestFailure: (failure) => context.onStructuredRequestFailureForErrorMail(failure),
       onIdleProviderDeath: (death) => context.onStructuredIdleProviderDeathForMail(death),

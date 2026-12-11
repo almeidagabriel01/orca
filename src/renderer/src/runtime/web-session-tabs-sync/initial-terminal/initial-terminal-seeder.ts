@@ -14,6 +14,7 @@ import { hasStructuredAgentLaunchInWorktree } from '@/lib/agent-session/launch/s
 import { isEmptyWorkspaceDefaultSurfacePending } from '@/lib/workspace/activation/initial-surface/empty-workspace-default-surface-claims'
 import { openRemoteEmptyWorkspaceUserSurface } from '@/lib/workspace/activation/initial-surface/remote-empty-workspace-surface'
 import { userOpenedWorkspaceRecently } from '@/lib/workspace/activation/workspace-switch-user-act'
+import { awaitsWorktreeDeleteRetry } from '@/lib/workspace/activation/initial-surface/automatic-default-surface'
 import { isTeammateViewOwner } from '../../../../../shared/workspace/identity/teammate-view-owner-name'
 
 type SessionTabsFrame = RuntimeMobileSessionTabsResult & { type: 'snapshot' | 'updated' }
@@ -78,7 +79,8 @@ export function createInitialTerminalSeeder(
       hasSplitLandingGroup(state, worktreeId) ||
       hasRecordIndependentRenderableTab(state, worktreeId) ||
       findPendingWorktreeCreationId(state.pendingWorktreeCreations, worktreeId) !== null ||
-      hasStructuredAgentLaunchInWorktree(worktreeId)
+      hasStructuredAgentLaunchInWorktree(worktreeId) ||
+      awaitsWorktreeDeleteRetry(worktreeId)
     ) {
       return
     }

@@ -30,7 +30,7 @@ import type {
   AgentJournalToolCallState
 } from '../agent-session/journal/agent-session-journal-types'
 import type { AgentType } from '../agent-status/contracts/agent-status-types'
-import type { NativeChatToolMetadata } from './tools/native-chat-tool-identity'
+import type { NativeChatToolCallBlockMetadata } from './tools/native-chat-tool-identity'
 import type {
   AgentJournalAutomationSavedItem,
   AgentJournalWaitEndedItem,
@@ -99,7 +99,7 @@ export type NativeChatTextBlock = AgentSwitchBlockFields & {
 } & NativeChatBotCardFields
 
 /** Tool arguments remain unknown because provider shapes differ; renderers preview the serialized payload. */
-export type NativeChatToolCallBlock = NativeChatToolMetadata & {
+export type NativeChatToolCallBlock = NativeChatToolCallBlockMetadata & {
   type: 'tool-call'
   name: string
   input: unknown

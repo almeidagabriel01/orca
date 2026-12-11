@@ -26,7 +26,7 @@ import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../../shared/agent-sess
 import { ORCHESTRATION_SESSION_CALLER_ERROR_CODES as SESSION_CODES } from '../../../../../../shared/orchestration/orchestration-session-caller-codes'
 import { resolveDispatchCreator } from '../runs/dispatch-creator'
 import { checkedWorkerOrigin } from '../../bots-items-worker-origin'
-import { decideStartMode, noteTerminalFallbackOnItem } from './start/worker-chat-lineage'
+import { decideStartMode, noteTerminalFallbackInBackground } from './start/worker-chat-lineage'
 import { withKeepOpenDefault } from './start/worker-keep-open-default'
 import { withRetryWorkerLaunchDefaults } from './start/worker-retry-launch-defaults'
 import type { WorkerStartInput } from './start/worker-start-input'
@@ -141,7 +141,7 @@ export async function startWorker(
   })
   await stopHelperAfterStart(runtime, receipt, orchestrationMutation)
   const note = { itemUid: checked?.itemUid, chatLineage, terminal: params.terminal }
-  void noteTerminalFallbackOnItem(runtime, note, receipt).catch(warnItemNote)
+  noteTerminalFallbackInBackground(runtime, note, receipt)
   const next = withKeepOpenDefault(runtime, params.worktree, withWorkerStartNext(receipt))
   const started = withTerminalUsage(runtime, withLink(withRun(next)))
   return checked && started && typeof started === 'object'
@@ -281,13 +281,20 @@ export async function prepareWorkerStart(
         )
       }
     })
-    const { delivery, worktreeId, reopen, retainedChat, earlierWork, ...launchPlacement } =
-      placement
+    const {
+      delivery,
+      worktreeId,
+      reopen,
+      reopensTerminal,
+      retainedChat,
+      earlierWork,
+      ...launchPlacement
+    } = placement
     const spec = [params.spec, delivery === 'started_fresh' ? earlierWork : undefined]
       .filter(Boolean)
       .join('\n\n')
     params = { ...params, worktree: `id:${worktreeId}`, ...launchPlacement, spec }
-    followUp = { ...followUp, reopen, retainedChat, earlierWork }
+    followUp = { ...followUp, reopen, reopensTerminal, retainedChat, earlierWork }
     await assertWorkerStartTaskSpecWithinPromptBudget(spec)
   } else {
     params = await withRetryWorkerLaunchDefaults(runtime, db, existingTask?.id, params)
@@ -305,8 +312,4 @@ export async function prepareWorkerStart(
     existingTask,
     withRun
   }
-}
-
-function warnItemNote(error: unknown): void {
-  console.warn('[orchestration] item fallback note failed', error)
 }

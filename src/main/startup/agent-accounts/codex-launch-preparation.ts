@@ -7,16 +7,23 @@ export const prepareCodexRuntimeHomeForLaunch = createCodexRuntimeHomeLaunchPrep
 })
 
 /** `accountChoice`: the chat's own account, which takes over the host's selection. */
-type StructuredCodexLaunchInput = { launchEnv: NodeJS.ProcessEnv; accountChoice?: string }
+type StructuredCodexLaunchInput = {
+  launchEnv: NodeJS.ProcessEnv
+  accountChoice?: string
+  pollWindowsSandboxMarker?: boolean
+}
 
 /** Launch preparation and side-effect-free catalog reads must resolve one account-home key. */
 export const codexStructuredLaunchHomeResolvers = {
-  prepareCodexStructuredLaunch: ({ launchEnv, accountChoice }: StructuredCodexLaunchInput) =>
-    prepareCodexRuntimeHomeForLaunch(
-      undefined,
-      launchEnv,
-      accountChoice ? { chatAccountId: accountChoice } : undefined
-    ),
+  prepareCodexStructuredLaunch: ({
+    launchEnv,
+    accountChoice,
+    pollWindowsSandboxMarker
+  }: StructuredCodexLaunchInput) =>
+    prepareCodexRuntimeHomeForLaunch(undefined, launchEnv, {
+      ...(accountChoice ? { chatAccountId: accountChoice } : {}),
+      ...(pollWindowsSandboxMarker === undefined ? {} : { pollWindowsSandboxMarker })
+    }),
   // Throw like preparation: null would silently key the catalog to the system home instead of the account.
   resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }: StructuredCodexLaunchInput) => {
     const runtimeHome = state.core.codexRuntimeHome

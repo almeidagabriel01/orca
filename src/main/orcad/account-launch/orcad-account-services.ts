@@ -21,7 +21,11 @@ import { isWslHostOrcadProcess } from '../../wsl/filesystem/wsl-guest-windows-dr
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 
 /** `accountChoice`: a chat's own host account, which takes over any selection. */
-type StructuredLaunchInput = { launchEnv: NodeJS.ProcessEnv; accountChoice?: string }
+type StructuredLaunchInput = {
+  launchEnv: NodeJS.ProcessEnv
+  accountChoice?: string
+  pollWindowsSandboxMarker?: boolean
+}
 
 type OrcadAccountServices = {
   prepareCodexHome: ReturnType<typeof createCodexRuntimeHomeLaunchPreparation>
@@ -91,11 +95,22 @@ export function createOrcadAccountServices(args: {
         : resumeLaunch.prepareCodexSessionResumeForLaunch(resumeArgs),
     runtimeDeps: {
       // A chat on its own account runs in that host account's home, never a client's.
-      prepareCodexStructuredLaunch: async ({ launchEnv, accountChoice }) =>
+      prepareCodexStructuredLaunch: async ({
+        launchEnv,
+        accountChoice,
+        pollWindowsSandboxMarker
+      }) =>
         accountChoice
-          ? prepareCodexHome(undefined, launchEnv, { chatAccountId: accountChoice })
+          ? prepareCodexHome(undefined, launchEnv, {
+              chatAccountId: accountChoice,
+              ...(pollWindowsSandboxMarker === undefined ? {} : { pollWindowsSandboxMarker })
+            })
           : ((await clientCodexHomes.selectLaunchHome(undefined, launchEnv)) ??
-            prepareCodexHome(undefined, launchEnv)),
+            prepareCodexHome(
+              undefined,
+              launchEnv,
+              pollWindowsSandboxMarker === undefined ? undefined : { pollWindowsSandboxMarker }
+            )),
       resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }) =>
         accountChoice
           ? codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly(launchEnv, accountChoice)

@@ -108,6 +108,7 @@ export type RuntimeConstructionDependencies = {
   prepareCodexStructuredLaunch?: (input: {
     launchEnv: NodeJS.ProcessEnv
     accountChoice?: string
+    pollWindowsSandboxMarker?: boolean
   }) => string | null | Promise<string | null>
   resolveCodexStructuredLaunchHome?: (input: {
     launchEnv: NodeJS.ProcessEnv

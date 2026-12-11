@@ -1,4 +1,5 @@
 import type { AgentSessionContextDividerFields } from '../conversation-context/agent-session-agent-switch'
+import type { AgentJournalMcpApp } from '../../native-chat/mcp-apps/native-chat-mcp-app'
 import type { AgentJournalBotMessageFields } from './agent-journal-bot-message-fields'
 import type { AgentJournalTypedBy } from './agent-journal-typed-by'
 import type { AgentJournalStatusItemFields } from './agent-journal-status-item-fields'
@@ -113,6 +114,8 @@ export type AgentJournalToolCallItem = NativeChatToolMetadata & {
    *  both through `agentJournalToolCallLifecycle`. */
   endedAs?: AgentJournalToolCallEnding
   output?: AgentJournalBoundedPayload
+  /** The MCP App this call rendered, captured once it completed. */
+  mcpApp?: AgentJournalMcpApp
 }
 
 export type AgentJournalDiffItem = {

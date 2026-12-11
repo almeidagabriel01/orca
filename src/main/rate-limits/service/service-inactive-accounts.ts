@@ -153,15 +153,16 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     }
   }
 
-  fetchInactiveAntigravityAccountsOnOpen(force = false): Promise<void> {
-    return startInactiveAntigravityFetch(
-      this.buildInactiveAntigravityHost(
-        () => this.isProviderUsageEnabled('antigravity'),
-        (s) => this.providerUsageFetchSignal('antigravity', s),
-        (a, k) => this.publishReconciledAccounts(a, k)
-      ),
-      force
+  protected inactiveAntigravityHost() {
+    return this.buildInactiveAntigravityHost(
+      () => this.isProviderUsageEnabled('antigravity'),
+      (s) => this.providerUsageFetchSignal('antigravity', s),
+      (a, k) => this.publishReconciledAccounts(a, k)
     )
+  }
+
+  fetchInactiveAntigravityAccountsOnOpen(force = false): Promise<void> {
+    return startInactiveAntigravityFetch(this.inactiveAntigravityHost(), force)
   }
 
   protected async fetchCodexForHome(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { launchAccountHomeReadPurpose } from './structured-session-account-home'
+import { launchAccountHomeReadPurpose } from './structured-session-account-home-purpose'
 
 describe('launchAccountHomeReadPurpose', () => {
   it('uses catalog for Antigravity on cross-agent switch while keeping existing chats pinned on reads', () => {

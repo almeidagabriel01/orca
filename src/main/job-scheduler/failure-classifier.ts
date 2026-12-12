@@ -2,7 +2,7 @@
 import {
   HOST_ENV_FAILURE_CAUSES,
   type FailureCause
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '../../shared/job-scheduler/job-failure-cause'
 
 const MISSING_TOOL =
   /command not found|not recognized as an internal or external command|spawn\s+\S+\s+ENOENT/i

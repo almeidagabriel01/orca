@@ -27683,7 +27683,6 @@
       "invalidResultsSkipped_one": "已跳过 {{count}} 条无效的智能体会话历史记录条目。"
     },
     "sessionAccount": "账户",
-    "sessionAccountUnknown": "未知",
     "antigravityChatToCli": "聊天 → CLI",
     "recordedOnOtherMachineCopy": "在另一台电脑上记录 · 请在那里打开",
     "ownerRefusal": {
@@ -27936,8 +27935,6 @@
       },
       "openSwitcherAria": "打开 Antigravity 详情和账号切换器",
       "lastReadAgo": "上次读取 {{time}}",
-      "notReadYetHint": "此账号处于活跃状态时更新",
-      "notReadYet": "尚未读取",
       "gateway": "已配置的网关",
       "gatewayOption": "已配置的 Antigravity 网关",
       "unreadFallbackDetail": "最近已知登录 · 钥匙串已更改",

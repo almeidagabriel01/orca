@@ -97,7 +97,8 @@ export function useHostAgentAccountLabels(
         { runtime: 'host' },
         { background: true, timeoutMs: 20_000 }
       )
-        .then((next) => current && setAgy(next))
+        // Why: a host without this method (older build, test double) answers without an account list.
+        .then((next) => current && setAgy(Array.isArray(next?.accounts) ? next : null))
         .catch(() => undefined)
     }
     if (wantsData) {

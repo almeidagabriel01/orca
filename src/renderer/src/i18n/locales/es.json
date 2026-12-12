@@ -27610,8 +27610,6 @@
       },
       "openSwitcherAria": "Abrir detalles de Antigravity y selector de cuentas",
       "lastReadAgo": "Última lectura {{time}}",
-      "notReadYetHint": "Se actualiza cuando esta cuenta está activa",
-      "notReadYet": "Aún sin leer",
       "gateway": "Puerta de enlace configurada",
       "gatewayOption": "Tu puerta de enlace de Antigravity configurada",
       "unreadFallbackDetail": "Último inicio de sesión conocido · llavero cambiado",
@@ -28776,7 +28774,6 @@
       "runningElsewhere": "Esta conversación de {{agent}} se está ejecutando en otro chat o terminal en {{host}}. Detenla allí y luego reanúdala."
     },
     "recordedOnOtherMachineCopy": "Grabada en otro equipo · ábrela allí",
-    "sessionAccountUnknown": "Desconocido",
     "antigravityChatToCli": "Chat → CLI",
     "errors": {
       "runtimeHostsUnavailable": "Los hosts de ejecución no están disponibles."

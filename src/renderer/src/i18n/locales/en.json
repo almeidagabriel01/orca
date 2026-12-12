@@ -28184,8 +28184,6 @@
       "unreadFallbackDetail": "Last known login · keychain changed",
       "openSwitcherAria": "Open Antigravity details and account switcher",
       "lastReadAgo": "Last read {{time}}",
-      "notReadYetHint": "Updates when this account is active",
-      "notReadYet": "Not read yet",
       "gateway": "Configured gateway",
       "gatewayOption": "Your configured Antigravity gateway",
       "selectedAccount": "the selected account",

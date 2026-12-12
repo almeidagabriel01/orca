@@ -1,7 +1,9 @@
 // Contrato compartilhado da fila nativa de comandos pesados (planejador, histórico, UI, integração).
 // Tudo que é limite ou peso mora em SchedulerSettings; nenhum valor fixo no código além dos padrões.
 
-/* eslint-disable max-lines -- contrato único das configurações do painel; cada campo novo do freio entra aqui */
+import type { FailureCause } from './job-failure-cause'
+
+export type { FailureCause } from './job-failure-cause'
 
 export type HostId = 'vps' | 'mac'
 
@@ -74,24 +76,6 @@ export type DurationStats = {
   peakMemoryBytes: number
   meanCpu: number
 }
-
-/** Causa de falha classificada. As quatro primeiras são do ambiente do host e fixam a assinatura na VPS. */
-export type FailureCause =
-  | 'host-env'
-  | 'missing-tool'
-  | 'local-service'
-  | 'missing-path'
-  | 'timeout'
-  | 'code-error'
-  /** Morto por falta de memória (SIGKILL/SIGTERM do earlyoom). */
-  | 'out-of-memory'
-
-export const HOST_ENV_FAILURE_CAUSES: readonly FailureCause[] = [
-  'host-env',
-  'missing-tool',
-  'local-service',
-  'missing-path'
-]
 
 /** O que o histórico sabe de uma assinatura em um host. */
 export type HostStats = {

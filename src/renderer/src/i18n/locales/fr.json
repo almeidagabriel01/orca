@@ -28180,7 +28180,6 @@
       "runningElsewhere": "Cette conversation {{agent}} s’exécute dans un autre chat ou terminal sur {{host}}. Arrêtez-la là-bas, puis reprenez-la."
     },
     "recordedOnOtherMachineCopy": "Enregistrée sur un autre ordinateur · ouvrez-la là-bas",
-    "sessionAccountUnknown": "Inconnu",
     "errors": {
       "runtimeHostsUnavailable": "Les hôtes d'exécution sont indisponibles."
     }
@@ -28433,8 +28432,6 @@
       },
       "openSwitcherAria": "Ouvrir les détails Antigravity et le sélecteur de compte",
       "lastReadAgo": "Dernière lecture {{time}}",
-      "notReadYetHint": "Se met à jour lorsque ce compte est actif",
-      "notReadYet": "Pas encore lu",
       "gateway": "Passerelle configurée",
       "gatewayOption": "Votre passerelle Antigravity configurée",
       "unreadFallbackDetail": "Dernière connexion connue · trousseau modifié",

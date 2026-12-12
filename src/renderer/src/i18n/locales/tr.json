@@ -27744,7 +27744,6 @@
       "orcaJournalScanIncomplete": "Orca sohbet geçmişi taraması tamamlanamadı: {{detail}}"
     },
     "sessionAccount": "Hesap",
-    "sessionAccountUnknown": "Bilinmiyor",
     "antigravityChatToCli": "Sohbet → CLI",
     "recordedOnUnknownHost": "Başka bir bilgisayarda kaydedildi. Orada sürdürmek için klasörünü o bilgisayarda çalışma alanı olarak açın.",
     "recordedOnOfflineHost": "{{value0}} üzerinde kaydedildi ve çevrimdışı. Orada sürdürmek için yeniden bağlayın.",
@@ -28127,8 +28126,6 @@
       },
       "openSwitcherAria": "Antigravity ayrıntılarını ve hesap değiştiriciyi aç",
       "lastReadAgo": "Son okuma {{time}}",
-      "notReadYetHint": "Bu hesap etkinken güncellenir",
-      "notReadYet": "Henüz okunmadı",
       "gateway": "Yapılandırılmış ağ geçidi",
       "gatewayOption": "Yapılandırılmış Antigravity ağ geçidiniz",
       "unreadFallbackDetail": "Son bilinen giriş · anahtarlık değişti",

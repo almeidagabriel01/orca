@@ -27749,7 +27749,6 @@
       "runningElsewhere": "Diese {{agent}}-Unterhaltung läuft in einem anderen Chat oder Terminal auf {{host}}. Beende sie dort und setze sie dann fort."
     },
     "recordedOnOtherMachineCopy": "Auf einem anderen Computer aufgezeichnet · dort öffnen",
-    "sessionAccountUnknown": "Unbekannt",
     "antigravityChatToCli": "Chat → CLI",
     "errors": {
       "runtimeHostsUnavailable": "Laufzeit-Hosts sind nicht verfügbar."
@@ -28124,8 +28123,6 @@
       },
       "openSwitcherAria": "Antigravity-Details und Kontowechsler öffnen",
       "lastReadAgo": "Zuletzt gelesen {{time}}",
-      "notReadYetHint": "Wird aktualisiert, wenn dieses Konto aktiv ist",
-      "notReadYet": "Noch nicht gelesen",
       "gateway": "Konfiguriertes Gateway",
       "gatewayOption": "Dein konfiguriertes Antigravity-Gateway",
       "unreadFallbackDetail": "Letzte bekannte Anmeldung · Schlüsselbund geändert",

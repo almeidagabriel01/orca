@@ -434,7 +434,6 @@
       "orcaJournalScanIncomplete": "A verificação do histórico de chats do Orca não foi concluída: {{detail}}"
     },
     "sessionAccount": "Conta",
-    "sessionAccountUnknown": "Desconhecido",
     "antigravityChatToCli": "Bate-papo → CLI",
     "recordedOnUnknownHost": "Gravada em outro computador. Abra a pasta dela como workspace nesse computador para retomar lá.",
     "recordedOnOfflineHost": "Gravada em {{value0}}, que está offline. Reconecte-o para retomar lá.",
@@ -28635,8 +28634,6 @@
       },
       "openSwitcherAria": "Abrir detalhes do Antigravity e alternador de contas",
       "lastReadAgo": "Última leitura {{time}}",
-      "notReadYetHint": "Atualiza quando esta conta está ativa",
-      "notReadYet": "Ainda não lido",
       "gateway": "Gateway configurado",
       "gatewayOption": "Seu gateway Antigravity configurado",
       "unreadFallbackDetail": "Último login conhecido · chaveiro alterado",

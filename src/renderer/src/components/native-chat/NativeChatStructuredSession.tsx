@@ -103,6 +103,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   const hostHeld = hostSendGate.sendBlockedReason !== null
   const submits = useSubmitReveal(controller, provisionalLaunch.retry, hostHeld, focusComposer)
   const promptResponse = useStructuredPromptResponseHold(submits.respond)
+  const pairedAsks = { bot: chatBot, sessionId: props.sessionId, session: controller }
   const { startFailures, deliveryNotices } = useNativeChatStructuredFailureNotices({
     controller,
     agentLabel,
@@ -322,7 +323,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
             </NativeChatDockTranscript>
             <NativeChatUsageLimitActionsProvider {...usageProviderProps}>
               {subagents.dock}
-              <NativeChatPairedServerAskStack bot={chatBot} sessionId={props.sessionId} />
+              <NativeChatPairedServerAskStack {...pairedAsks} />
               {prompt ? null : (
                 <NativeChatStructuredComposerTabStrips
                   runtimeContext={imageRuntimeContext}
@@ -340,8 +341,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               {subagents.promptSlot(
                 <NativeChatStructuredPromptCard
                   key={prompt ? `${prompt.itemId}:${prompt.revision}` : undefined}
-                  prompt={prompt}
-                  promptResponse={promptResponse}
+                  {...{ prompt, promptResponse }}
                   awaitingAuthority={controller.awaitingPromptAuthority}
                   declineReply={{ send: transport.send, sessionId: props.sessionId, agentLabel }}
                   onCancel={() => cancelStructuredPrompt(controller, prompt)}

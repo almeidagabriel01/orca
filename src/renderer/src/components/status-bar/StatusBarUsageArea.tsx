@@ -15,6 +15,7 @@ import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
 import { isUsageDialogTarget } from './usage/ProviderDetailsMenu'
 import { renderUsageRowMenu } from './usage/render-usage-row-menu'
+import { isUsageOptionsMenuTarget } from './usage/UsageOptionsMenu'
 import {
   ClippedRowProviderSegment,
   ProviderSegment,
@@ -80,6 +81,8 @@ export function StatusBarUsageArea({
     setStatusBarUsageMode,
     showEmptyUsageCta,
     statusBarUsageMode,
+    usageMachine,
+    usageSurface,
     usageMenuFocusHandoff,
     usageMenuOpen,
     usagePercentageDisplay
@@ -150,7 +153,7 @@ export function StatusBarUsageArea({
           showEmptyUsageCta ? (
             <StatusBarUsageEmptyCta remoteOwner={remoteOwner} />
           ) : null
-        ) : hasVisibleUsageMeters ? (
+        ) : usageSurface === 'menu' ? (
           <StatusBarUsageChangeNotices hasVisibleUsageMeters={hasVisibleUsageMeters}>
             <DropdownMenu
               open={usageMenuOpen}
@@ -177,6 +180,12 @@ export function StatusBarUsageArea({
                     </span>
                   ) : null}
                   {showUnitLabel ? <UsageUnitLabel display={usagePercentageDisplay} /> : null}
+                  {/* A picked machine with no usage still needs something to click. */}
+                  {rosterProviders.length === 0 ? (
+                    <span className="text-muted-foreground">
+                      {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
+                    </span>
+                  ) : null}
                   <SortableUsageChipStrip
                     keys={shownChipOrderKeys}
                     onReorder={chipReorder.onReorder}
@@ -221,12 +230,12 @@ export function StatusBarUsageArea({
                 variant="picker"
                 className="w-[440px] max-w-[calc(100vw-1rem)]"
                 onInteractOutside={(event) => {
-                  if (isUsageDialogTarget(event.target)) {
+                  if (isUsageDialogTarget(event.target) || isUsageOptionsMenuTarget(event.target)) {
                     event.preventDefault()
                   }
                 }}
                 onPointerDownOutside={(event) => {
-                  if (isUsageDialogTarget(event.target)) {
+                  if (isUsageDialogTarget(event.target) || isUsageOptionsMenuTarget(event.target)) {
                     event.preventDefault()
                     return
                   }
@@ -246,6 +255,7 @@ export function StatusBarUsageArea({
                     ? { accountRows: usageChips }
                     : {})}
                   display={usagePercentageDisplay}
+                  machine={usageMachine}
                   statusBarUsageMode={statusBarUsageMode}
                   onStatusBarUsageModeChange={setStatusBarUsageMode}
                   {...(hasSavedAccounts

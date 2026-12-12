@@ -18,6 +18,7 @@ import {
   normalizeStatusBarShowAntigravityClaudeGpt,
   normalizeStatusBarShowFable
 } from '../../../shared/status-bar/status-bar-secondary-pools'
+import { normalizeUsageMachine } from '../../../shared/agent-usage/display/usage-machine'
 import { normalizeStatusBarUsageFormat } from '../../../shared/status-bar/status-bar-usage-format'
 import { normalizeStatusBarUsageOrder } from '../../../shared/status-bar/status-bar-usage-order'
 import { clampMarkdownTocPanelWidth } from '../../../shared/editor/markdown/markdown-toc-panel-width'
@@ -77,6 +78,7 @@ export function getPersistedUI(
     statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
       state.ui?.statusBarShowAntigravityClaudeGpt
     ),
+    usageMachine: normalizeUsageMachine(state.ui?.usageMachine),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(state.ui?.statusBarUsageFormat),
     statusBarUsageOrder: normalizeStatusBarUsageOrder(state.ui?.statusBarUsageOrder),
     statusBarCompactChangeNoticeDismissed:

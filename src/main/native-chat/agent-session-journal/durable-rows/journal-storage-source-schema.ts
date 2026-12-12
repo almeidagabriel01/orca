@@ -19,7 +19,10 @@ export const sender = lazyZodSchema(() =>
     toConversation: salvaged,
     bot: salvaged,
     host: salvaged,
-    botAvatar: salvaged
+    botAvatar: salvaged,
+    botId: salvaged,
+    botHostId: salvaged,
+    teammate: salvaged
   })
 )
 const orchestration = lazyZodSchema(() =>

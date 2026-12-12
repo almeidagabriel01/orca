@@ -241,7 +241,7 @@ function ProviderSegmentBody({
     (state) => state.statusBarShowAntigravityClaudeGpt
   )
   const activeWindows = windows ?? storeUsageWindows
-  const activeSecondaryPools = {
+  const activePools = {
     showFable: showFable ?? storeShowFable,
     showAntigravityClaudeGpt: showAntigravityClaudeGpt ?? storeShowAntigravityClaudeGpt
   }
@@ -257,9 +257,7 @@ function ProviderSegmentBody({
       : getTightestUsageSection(p, t, 'all')
     : null
   const accountSections =
-    isAccountChip && p
-      ? getAccountChipSections(p, mode, t, activeWindows, activeSecondaryPools)
-      : null
+    isAccountChip && p ? getAccountChipSections(p, mode, t, activeWindows, activePools) : null
   // Why: an account chip's narrow form drops its window names; its tooltip still spells them out.
   const showLabels = isAccountChip ? !compact : mode === 'verbose' || !compact
   // Why: gate only the clock, never the label, so visibility can't change width and re-trigger itself.
@@ -278,9 +276,10 @@ function ProviderSegmentBody({
     countdownActive
   )
   const activeNow = countdownActive ? now : undefined
+  // Why: measuring copies have no clock, so they measure the widest form a lifting block returns to.
   const sections =
     accountSections ??
-    getStatusBarUsageSections(p, mode, t, activeWindows, activeSecondaryPools, activeNow)
+    getStatusBarUsageSections(p, mode, t, activeWindows, activePools, activeNow, !measuring)
   const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
 
   const compactBar = barMode === 'compact'

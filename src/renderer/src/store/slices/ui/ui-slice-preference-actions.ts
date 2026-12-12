@@ -1,5 +1,6 @@
 import { createStatusBarUsagePreferenceActions } from './status-bar-usage-preference-actions'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
+import { normalizeUsageMachine } from '../../../../../shared/agent-usage/display/usage-machine'
 import { workspaceHostScopeForVisibleHosts } from '../../../../../shared/workspace-view/workspace-host-visibility'
 import { createAgentsViewPreferenceActions } from './ui-slice-agents-view-preference-actions'
 import {
@@ -289,6 +290,12 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
         usagePercentageDisplayChangeNoticeDismissed: true
       })
     },
-    ...createStatusBarUsagePreferenceActions(set, get)
+    ...createStatusBarUsagePreferenceActions(set, get),
+    usageMachine: null,
+    setUsageMachine: (machine) => {
+      const usageMachine = normalizeUsageMachine(machine)
+      window.api.ui.set({ usageMachine }).catch(console.error)
+      set({ usageMachine })
+    }
   }
 }

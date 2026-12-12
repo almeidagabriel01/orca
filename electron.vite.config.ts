@@ -26,6 +26,7 @@ import { createMinifyLocaleJsonPlugin } from './config/build-plugins/minify-loca
 import { createPdfjsViewerAssetsPlugin } from './config/build-plugins/pdfjs-viewer-assets'
 import { createInlinedWasmAssetsPlugin } from './config/build-plugins/inlined-wasm-assets'
 import { createPierreHighlightsCoreAliasPlugin } from './config/build-plugins/pierre-highlights-core-alias'
+import { createPierreDiffsShikiStubPlugin } from './config/build-plugins/pierre-diffs-shiki-stub'
 import { createProcessHostDevRebuildPlugin } from './config/build-plugins/process-host-dev-rebuild'
 import { createViteCacheRetentionPlugin } from './config/build-plugins/vite-cache-retention'
 import { MAIN_BUILD_ENTRY_POINTS } from './config/build-plugins/main-build-entry-points'
@@ -63,9 +64,7 @@ const LAYOUT_OWNER_FOLD_PLUGINS = layoutOwnerSwitchFoldPlugins()
 // Pin official skill installs to the bundled commit on every channel; main installs, renderer prints the command.
 const ORCA_BUILD_COMMIT_LITERAL = JSON.stringify(resolveBuildSourceCommit())
 // Fork release builds read updates from this repo only (docs/fork-releases.md).
-const ORCA_FORK_RELEASE_REPO_LITERAL = JSON.stringify(
-  process.env.ORCA_DESKTOP_UPDATE_REPOSITORY ?? ''
-)
+const { ORCA_DESKTOP_UPDATE_REPOSITORY: FORK_RELEASE_REPO = '' } = process.env
 
 function createStartupDiagnosticsBanner(chunkName: string): string {
   return `
@@ -192,10 +191,10 @@ export const electronViteConfig: UserConfig = {
       minify: MAIN_MINIFY,
       // Hidden maps omit sourceMappingURL because packaging strips them; release CI uploads maps for crash decoding.
       sourcemap: 'hidden',
-      // PR fixtures discard maps; official releases must always retain them.
-      ...(process.env.ORCA_CI_MAIN_SOURCEMAPS === '0' &&
-      orcaBuildIdentity !== 'stable' &&
-      orcaBuildIdentity !== 'rc'
+      // Local builds and PR fixtures skip hidden maps unless opted in; official releases always retain them.
+      ...(orcaBuildIdentity !== 'stable' &&
+      orcaBuildIdentity !== 'rc' &&
+      process.env.ORCA_MAIN_SOURCEMAPS !== '1'
         ? { sourcemap: false }
         : {}),
       // Forked daemon-entry.js must be unpacked; its Node resolver cannot reach app.asar, and startup-critical JS must survive partial Windows resource copies.
@@ -237,7 +236,7 @@ export const electronViteConfig: UserConfig = {
       ORCA_POSTHOG_WRITE_KEY: ORCA_POSTHOG_WRITE_KEY_LITERAL,
       ORCA_DIAGNOSTICS_TOKEN_URL: ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL,
       ORCA_BUILD_COMMIT: ORCA_BUILD_COMMIT_LITERAL,
-      ORCA_FORK_RELEASE_REPO: ORCA_FORK_RELEASE_REPO_LITERAL,
+      ORCA_FORK_RELEASE_REPO: JSON.stringify(FORK_RELEASE_REPO),
       ...DARK_BUILD_DEFINES
     },
     // @xterm/headless declares exports:null; point Vite directly at its published CJS main to permit inlining.
@@ -264,7 +263,7 @@ export const electronViteConfig: UserConfig = {
     cacheDir: resolve('.cache/vite/renderer'),
     define: {
       ORCA_BUILD_COMMIT: ORCA_BUILD_COMMIT_LITERAL,
-      ORCA_FORK_RELEASE_REPO: ORCA_FORK_RELEASE_REPO_LITERAL,
+      ORCA_FORK_RELEASE_REPO: JSON.stringify(FORK_RELEASE_REPO),
       ...DARK_BUILD_DEFINES
     },
     resolve: {
@@ -288,11 +287,12 @@ export const electronViteConfig: UserConfig = {
       // The 6.5 KB emitter stays inlined: a .wasm loader needs a top-level await, which splits every renderer chunk.
       createInlinedWasmAssetsPlugin({ keepInlined: ['pierre-highlights-emitter'] }),
       createPierreHighlightsCoreAliasPlugin(),
+      createPierreDiffsShikiStubPlugin(),
       createViteCacheRetentionPlugin()
     ],
     worker: {
       format: 'es',
-      plugins: () => [createInlinedWasmAssetsPlugin()],
+      plugins: () => [createInlinedWasmAssetsPlugin(), createPierreDiffsShikiStubPlugin()],
       rollupOptions: {
         output: { charset: 'ascii' }
       }

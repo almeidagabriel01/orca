@@ -28,6 +28,8 @@ type MainOwnedUIState =
   | 'hiddenWslMovedProjectKeys'
   // Stamped by main on toggle edits and by account sync; clients never write it.
   | 'syncedUiPreferencesUpdatedAt'
+  // The usage machine pick names this desktop's hosts, which a paired client's catalog does not share.
+  | 'usageMachine'
   // Teammates' own Activity marks: written only through agentActivity.mark on the host.
   | 'teammateActivityMarks'
 const _uiUpdateParity: AssertNoMissingKeys<

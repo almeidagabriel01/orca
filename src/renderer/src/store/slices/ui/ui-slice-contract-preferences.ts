@@ -29,6 +29,7 @@ import type { ChangelogData, UpdateStatus } from '../../../../../shared/updater/
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
 import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
+import type { UsageMachine } from '../../../../../shared/agent-usage/display/usage-machine'
 import type { PersistedUIWriteBaseline } from './persisted-ui-write-baseline'
 import type { UISliceCore } from './ui-slice-contract-core'
 import type { BotSidebarView } from '../../../../../shared/bots/bot-sidebar-view'
@@ -174,6 +175,8 @@ export type UISlicePreferences = {
   setStatusBarShowFable: (show: boolean) => void
   statusBarShowAntigravityClaudeGpt: boolean
   setStatusBarShowAntigravityClaudeGpt: (show: boolean) => void
+  usageMachine: UsageMachine
+  setUsageMachine: (machine: UsageMachine) => void
   statusBarUsageFormat: StatusBarUsageFormat
   setStatusBarUsageFormat: (format: StatusBarUsageFormat) => void
   statusBarUsageOrder: StatusBarUsageOrder

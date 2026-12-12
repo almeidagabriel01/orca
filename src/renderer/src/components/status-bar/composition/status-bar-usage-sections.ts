@@ -1,10 +1,10 @@
 import type {
   ProviderRateLimits,
+  RateLimitBucket,
   RateLimitWindow
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
-import { WEEKLY_WINDOW_MINUTES } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { isCursorUsageBucket } from '../../../../../shared/agent-usage/rate-limits/cursor-usage-buckets'
 import { COPILOT_AIC_BUCKET_NAME } from '../../../../../shared/agent-usage/rate-limits/copilot-usage-buckets'
 import { translate } from '@/i18n/i18n'
@@ -14,33 +14,19 @@ import { formatWindowLabel } from '../../../../../shared/agent-usage/rate-limits
 import { formatCompactResetDuration } from '../usage/rate-limit-window-localized-label'
 import { getUsageHeadlineSection, isScopedUsageWindow } from '../usage/usage-headline-sections'
 import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import {
-  formatPoolGroupLabel,
-  isGroupedUsagePool
-} from '../../../../../shared/agent-usage/display/grouped-usage-pool'
+import { isGroupedUsagePool } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
 import { USAGE_WARNING_PERCENT } from '../usage/usage-health-tone'
+import { overageCarriesTurns } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
+import {
+  filterUsageSectionsByWindow,
+  type StatusBarSecondaryPoolOptions
+} from './status-bar-usage-window-filter'
 
 export type StatusBarUsageSection = {
   key: string
   window: RateLimitWindow
   label: string
   labelFirst?: boolean
-}
-
-export function filterUsageSectionsByWindow(
-  sections: readonly StatusBarUsageSection[],
-  windows: StatusBarUsageWindows
-): StatusBarUsageSection[] {
-  if (windows === 'both' || sections.length === 0) {
-    return [...sections]
-  }
-  const filtered = sections.filter((section) =>
-    windows === 'session'
-      ? section.key === 'session' ||
-        (section.window.windowMinutes > 0 && section.window.windowMinutes < WEEKLY_WINDOW_MINUTES)
-      : section.key === 'weekly' || section.window.windowMinutes >= WEEKLY_WINDOW_MINUTES
-  )
-  return filtered.length > 0 ? filtered : [...sections]
 }
 
 const STATUS_BAR_BUCKET_NAMES = new Set(['Flash', 'Pro', '1.5 Pro'])
@@ -75,6 +61,83 @@ function formatSectionWindowLabel(window: RateLimitWindow, t: Translate, now: nu
     : formatCompactResetDuration(resetsAt - now, t)
 }
 
+// By length when either reset is unknown: an unstarted 5h window can't start inside a spent week.
+function lapsesBy(window: RateLimitWindow, blocking: RateLimitWindow): boolean {
+  const at = validResetAt(window.resetsAt)
+  const until = validResetAt(blocking.resetsAt)
+  return at !== null && until !== null
+    ? at <= until
+    : window.windowMinutes > 0 && window.windowMinutes <= blocking.windowMinutes
+}
+
+/** The spent stacked window that frees up last; one with no reset or length can't be placed. */
+function getBlockingWindow(
+  stacked: readonly RateLimitWindow[],
+  now: number
+): RateLimitWindow | null {
+  let blocking: RateLimitWindow | null = null
+  for (const window of stacked) {
+    const at = validResetAt(window.resetsAt)
+    const stillBlocks = at === null ? window.windowMinutes > 0 : at > now
+    if (
+      stillBlocks &&
+      clampUsedPercent(window.usedPercent) >= 100 &&
+      (!blocking || !lapsesBy(window, blocking))
+    ) {
+      blocking = window
+    }
+  }
+  return blocking
+}
+
+// Stacked windows all block once one is spent, so readings that lapse before it frees are moot (#63790).
+function dropBlockedWindows<T extends { window: RateLimitWindow }>(
+  items: T[],
+  blocking: RateLimitWindow | null
+): T[] {
+  return blocking
+    ? items.filter(({ window }) => window === blocking || !lapsesBy(window, blocking))
+    : items
+}
+
+// Each Antigravity pool's windows stack; pools and ungrouped buckets are independent.
+function dropBlockedPoolWindows(buckets: RateLimitBucket[], now: number): RateLimitBucket[] {
+  const pools = new Map<string, RateLimitBucket[]>()
+  for (const bucket of buckets) {
+    if (isGroupedUsagePool(bucket)) {
+      pools.set(bucket.group, [...(pools.get(bucket.group) ?? []), bucket])
+    }
+  }
+  const hidden = new Set<RateLimitBucket>()
+  for (const pool of pools.values()) {
+    const blocking = getBlockingWindow(pool, now)
+    if (!blocking) {
+      continue
+    }
+    for (const bucket of pool) {
+      if (bucket !== blocking && lapsesBy(bucket, blocking)) {
+        hidden.add(bucket)
+      }
+    }
+  }
+  return hidden.size > 0 ? buckets.filter((bucket) => !hidden.has(bucket)) : buckets
+}
+
+// Overage keeps turns running past a spent window, so nothing blocks then.
+function getStackedWindows(p: ProviderRateLimits): RateLimitWindow[] {
+  if (overageCarriesTurns(p.extraUsage)) {
+    return []
+  }
+  return [p.session, p.weekly, p.monthly].filter(
+    (window): window is RateLimitWindow => window != null && !isScopedUsageWindow(p, window)
+  )
+}
+
+// Time-free for the memoized clock input: a monthly that outlasts the others blocks until it resets.
+function canMonthlyBlock(p: ProviderRateLimits): boolean {
+  return p.monthly != null && getBlockingWindow(getStackedWindows(p), -Infinity) === p.monthly
+}
+
 function getRenderedStatusBarBuckets(
   p: ProviderRateLimits
 ): NonNullable<ProviderRateLimits['buckets']> {
@@ -91,7 +154,7 @@ function getRenderedStatusBarBuckets(
   )
 }
 
-/** Reset timestamps whose countdown text is actually rendered inline by this chip in verbose mode. */
+/** Resets this chip can count down inline in verbose mode, hidden-while-blocked ones included. */
 export function getStatusBarCountdownResetTimestamps(
   p: ProviderRateLimits | null,
   mode: StatusBarUsageMode
@@ -116,17 +179,19 @@ export function getStatusBarCountdownResetTimestamps(
   return [
     p.session?.resetsAt,
     p.weekly?.resetsAt,
-    !p.session && !p.weekly ? p.monthly?.resetsAt : null
+    (!p.session && !p.weekly) || canMonthlyBlock(p) ? p.monthly?.resetsAt : null
   ]
 }
 
+/** `collapseBlocked` off gives the widest form, for measuring copies that have no clock. */
 export function getStatusBarUsageSections(
   p: ProviderRateLimits | null,
   mode: StatusBarUsageMode,
   t: Translate = translate,
   windows: StatusBarUsageWindows = 'both',
   secondaryPools: StatusBarSecondaryPoolOptions = {},
-  now: number = Date.now()
+  now: number = Date.now(),
+  collapseBlocked = true
 ): StatusBarUsageSection[] {
   if (!p || p.status === 'idle' || p.status === 'unavailable') {
     return []
@@ -142,7 +207,11 @@ export function getStatusBarUsageSections(
       p.provider === 'antigravity' && !showAntigravityClaudeGpt
         ? rawBuckets.filter((bucket) => (bucket.group ?? '').toLowerCase().startsWith('gemini'))
         : []
-    const buckets = geminiBuckets.length > 0 ? geminiBuckets : rawBuckets
+    const rendered = geminiBuckets.length > 0 ? geminiBuckets : rawBuckets
+    const buckets =
+      collapseBlocked && !overageCarriesTurns(p.extraUsage)
+        ? dropBlockedPoolWindows(rendered, now)
+        : rendered
     if (buckets.length > 0) {
       return filterUsageSectionsByWindow(
         buckets.map((bucket) => ({
@@ -160,148 +229,29 @@ export function getStatusBarUsageSections(
       ? [{ key: 'fallback', window: fallback, label: formatSectionWindowLabel(fallback, t, now) }]
       : getHeadlineSections(p, t)
   }
+  const blocking = getBlockingWindow(getStackedWindows(p), now)
+  const sections = [
+    p.session
+      ? { key: 'session', window: p.session, label: formatSectionWindowLabel(p.session, t, now) }
+      : null,
+    p.weekly
+      ? { key: 'weekly', window: p.weekly, label: formatSectionWindowLabel(p.weekly, t, now) }
+      : null,
+    showFable && p.fableWeekly
+      ? {
+          key: 'fableWeekly',
+          window: p.fableWeekly,
+          label: t('auto.components.status.bar.StatusBar.a79c64f87e', 'Fable')
+        }
+      : null,
+    // Monthly-only providers keep their limit inline; other plans show it in the details unless it blocks them.
+    p.monthly && ((!p.session && !p.weekly) || blocking === p.monthly)
+      ? { key: 'monthly', window: p.monthly, label: formatSectionWindowLabel(p.monthly, t, now) }
+      : null
+  ].filter((section) => section !== null)
+  // Why: drop blocked windows before the window filter, whose empty-result fallback then keeps the blocking one.
   return filterUsageSectionsByWindow(
-    [
-      p.session
-        ? { key: 'session', window: p.session, label: formatSectionWindowLabel(p.session, t, now) }
-        : null,
-      p.weekly
-        ? { key: 'weekly', window: p.weekly, label: formatSectionWindowLabel(p.weekly, t, now) }
-        : null,
-      showFable && p.fableWeekly
-        ? {
-            key: 'fableWeekly',
-            window: p.fableWeekly,
-            label: t('auto.components.status.bar.StatusBar.a79c64f87e', 'Fable')
-          }
-        : null,
-      // Monthly-only providers keep their limit inline; other plans show it in the details.
-      p.monthly && !p.session && !p.weekly
-        ? { key: 'monthly', window: p.monthly, label: formatSectionWindowLabel(p.monthly, t, now) }
-        : null
-    ].filter((section) => section !== null),
+    collapseBlocked ? dropBlockedWindows(sections, blocking) : sections,
     windows
   )
-}
-
-function tightestBucket(
-  buckets: readonly NonNullable<ProviderRateLimits['buckets']>[number][]
-): NonNullable<ProviderRateLimits['buckets']>[number] | null {
-  let best: NonNullable<ProviderRateLimits['buckets']>[number] | null = null
-  for (const bucket of buckets) {
-    if (!best || clampUsedPercent(bucket.usedPercent) > clampUsedPercent(best.usedPercent)) {
-      best = bucket
-    }
-  }
-  return best
-}
-
-export type StatusBarSecondaryPoolOptions = {
-  showFable?: boolean
-  showAntigravityClaudeGpt?: boolean
-}
-
-/** Chip sections for an account chip: fixed window names, so each number says what it measures. */
-export function getAccountChipSections(
-  p: ProviderRateLimits,
-  mode: StatusBarUsageMode,
-  t: Translate = translate,
-  windows: StatusBarUsageWindows = 'both',
-  secondaryPools: StatusBarSecondaryPoolOptions = {},
-  now: number = Date.now()
-): StatusBarUsageSection[] {
-  const showFable = secondaryPools.showFable ?? true
-  const showAntigravityClaudeGpt = secondaryPools.showAntigravityClaudeGpt ?? true
-  const agyBuckets = p.provider === 'antigravity' && p.buckets?.length ? p.buckets : []
-  const geminiBuckets = agyBuckets.filter((b) => (b.group ?? '').toLowerCase().startsWith('gemini'))
-  const primaryAgyBuckets = geminiBuckets.length > 0 ? geminiBuckets : agyBuckets
-  const secondaryAgyBuckets =
-    geminiBuckets.length > 0
-      ? agyBuckets.filter((b) => b.group && !b.group.toLowerCase().startsWith('gemini'))
-      : []
-
-  const sessionWindow =
-    p.session ??
-    (primaryAgyBuckets.length > 0
-      ? tightestBucket(
-          primaryAgyBuckets.filter(
-            (bucket) => bucket.windowMinutes > 0 && bucket.windowMinutes < WEEKLY_WINDOW_MINUTES
-          )
-        )
-      : null)
-  const weeklyWindow =
-    p.weekly ??
-    (primaryAgyBuckets.length > 0
-      ? tightestBucket(
-          primaryAgyBuckets.filter((bucket) => bucket.windowMinutes >= WEEKLY_WINDOW_MINUTES)
-        )
-      : null)
-  if (!sessionWindow && !weeklyWindow) {
-    return getStatusBarUsageSections(p, mode, t, windows, secondaryPools, now)
-  }
-  const sessionLabel = t('components.status-bar.usage.windows.sessionChip', '5h')
-  const weeklyLabel = t('components.status-bar.usage.windows.weeklyChip', '7d')
-  if (mode === 'compact') {
-    if (windows === 'session' && sessionWindow) {
-      return [{ key: 'session', window: sessionWindow, label: sessionLabel, labelFirst: true }]
-    }
-    if (windows === 'weekly' && weeklyWindow) {
-      return [{ key: 'weekly', window: weeklyWindow, label: weeklyLabel, labelFirst: true }]
-    }
-    const headline = getUsageHeadlineSection(p, t)
-    return headline ? [{ key: 'headline', ...headline }] : []
-  }
-  const sections: StatusBarUsageSection[] = []
-  if (sessionWindow) {
-    sections.push({
-      key: 'session',
-      window: sessionWindow,
-      label: sessionLabel,
-      labelFirst: true
-    })
-  }
-  if (weeklyWindow) {
-    sections.push({
-      key: 'weekly',
-      window: weeklyWindow,
-      label: weeklyLabel,
-      labelFirst: true
-    })
-  }
-  if (showFable && p.fableWeekly) {
-    sections.push({
-      key: 'fableWeekly',
-      window: p.fableWeekly,
-      label: t('auto.components.status.bar.StatusBar.a79c64f87e', 'Fable'),
-      labelFirst: true
-    })
-  }
-  if (showAntigravityClaudeGpt && secondaryAgyBuckets.length > 0) {
-    const secondarySession = tightestBucket(
-      secondaryAgyBuckets.filter(
-        (bucket) => bucket.windowMinutes > 0 && bucket.windowMinutes < WEEKLY_WINDOW_MINUTES
-      )
-    )
-    const secondaryWeekly = tightestBucket(
-      secondaryAgyBuckets.filter((bucket) => bucket.windowMinutes >= WEEKLY_WINDOW_MINUTES)
-    )
-    const groupName = formatPoolGroupLabel(secondaryAgyBuckets[0]!.group!, agyBuckets)
-    if (secondarySession) {
-      sections.push({
-        key: 'secondary-session',
-        window: secondarySession,
-        label: `${groupName} ${sessionLabel}`.trim(),
-        labelFirst: true
-      })
-    }
-    if (secondaryWeekly) {
-      sections.push({
-        key: 'secondary-weekly',
-        window: secondaryWeekly,
-        label: `${groupName} ${weeklyLabel}`.trim(),
-        labelFirst: true
-      })
-    }
-  }
-  return filterUsageSectionsByWindow(sections, windows)
 }

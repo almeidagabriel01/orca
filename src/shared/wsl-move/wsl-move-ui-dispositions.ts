@@ -145,6 +145,7 @@ export const UI_STATE_GLOBAL_FIELDS = [
   'statusBarShowFable',
   'claudeIdleRenewalMinutes',
   'statusBarShowAntigravityClaudeGpt',
+  'usageMachine',
   'statusBarUsageFormat',
   'statusBarUsageOrder',
   'syncedUiPreferencesUpdatedAt',

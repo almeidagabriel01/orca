@@ -51,6 +51,7 @@ import { projectSourceControlLaunchRecipes } from './runtime-client-source-contr
 import * as awake from '../../../../shared/app-lifecycle/computer-awake-mode'
 import { settingsUpdateHookReconcile } from './runtime-client-settings-hook-reconcile'
 import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
+import { trackAutomaticAccountSwitchingSettingUpdate } from '../../../telemetry/automatic-account-switch-limit-telemetry'
 
 /** Which Orca cloud services this host registered; headless hosts register none. */
 export type RuntimeSharingServicePresence = {
@@ -189,13 +190,10 @@ export class RuntimeClientSettingsController {
     }
     const beforeSettings = this.store.getSettings()
     // Legacy clients can select an agent or a shell, but cannot select None.
-    this.store.updateSettings(
-      awake.withComputerAwakeSettings(
-        buildRuntimeClientSettingsPatch(beforeSettings, updates, process.platform)
-      ),
-      { notifyListeners: true }
-    )
+    const patch = buildRuntimeClientSettingsPatch(beforeSettings, updates, process.platform)
+    this.store.updateSettings(awake.withComputerAwakeSettings(patch), { notifyListeners: true })
     const settings = this.store.getSettings()
+    trackAutomaticAccountSwitchingSettingUpdate(beforeSettings, settings, updates)
     await getClaudeAgentViewService().reconcile(settings)
     // Nesting moves the worktree roots the base-directory watcher follows.
     if (updates.worktreeVisibilityDefaults !== undefined || updates.nestWorkspaces !== undefined) {

@@ -1222,6 +1222,7 @@
     "project.deleteSecretBinding",
     "project.list",
     "project.listSecretBindings",
+    "project.readInlineIcons",
     "project.setSecretBinding",
     "project.update",
     "projectGroup.checkHooks",

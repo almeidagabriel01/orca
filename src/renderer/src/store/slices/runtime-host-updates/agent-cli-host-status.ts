@@ -26,3 +26,51 @@ export function mergeAgentCliHostStatus<S extends HostStatusState>(
   }
   return { hostStatus: { ...state.hostStatus, [key]: next } }
 }
+
+export type AgentCliHostStatusSlice = {
+  hostStatus: Record<string, AgentCliHostStatus>
+  setAgentCliHostStatus: (key: string, status: AgentCliHostStatus) => void
+}
+
+/** The fork's per-host check status, written around each check of `agent-cli-updates`. */
+export function createAgentCliHostStatus<S extends HostStatusState>(
+  set: (update: (state: S) => S | Partial<HostStatusState>) => void,
+  get: () => S,
+  checks: Map<string, Map<string, Promise<void>>>,
+  checkedAt: Map<string, Map<string, number>>
+) {
+  const write = (key: string, status: AgentCliHostStatus): void =>
+    set((state) => mergeAgentCliHostStatus(state, key, status))
+  const slice: AgentCliHostStatusSlice = {
+    hostStatus: {},
+    setAgentCliHostStatus: (key, status) => {
+      if ((status.state === 'offline' || status.state === 'unknown') && checks.delete(key)) {
+        checkedAt.delete(key)
+      }
+      write(key, status)
+    }
+  }
+  return {
+    write,
+    slice,
+    /** The host cannot answer now; an offline host stays offline. */
+    unreachable: (key: string): void => {
+      if (get().hostStatus[key]?.state !== 'offline') {
+        write(key, { state: 'unknown' })
+      }
+    },
+    /** A recent answer still holds: checked, unless a check is on its way. */
+    cached: (key: string): void => {
+      if (!checks.get(key)?.size) {
+        write(key, { state: 'checked', error: undefined })
+      }
+    },
+    failed: (key: string, error: unknown): void =>
+      write(key, {
+        state: 'unknown',
+        error: error instanceof Error ? error.message : String(error)
+      }),
+    without: (hostStatus: Record<string, AgentCliHostStatus>, keys: readonly string[]) =>
+      Object.fromEntries(Object.entries(hostStatus).filter(([key]) => !keys.includes(key)))
+  }
+}

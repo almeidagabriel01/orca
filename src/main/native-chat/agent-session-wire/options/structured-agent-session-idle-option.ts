@@ -4,6 +4,27 @@ import type { AgentSessionTurnContext } from '../operations/structured-agent-ses
 import { contextStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-current-work'
 import { structuredAgentSessionSendBlock } from '../operations/structured-agent-session-send-preparation'
 import { notePickedSessionLaunchOption } from './structured-agent-session-launch-reset'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+
+/** Confirms a picked option in the background; the fork's account pick belongs to the launch, not the provider. */
+export function confirmIdleStructuredAgentSessionOptionInBackground(
+  context: StructuredAgentSessionMutationContext,
+  ctx: AgentSessionTurnContext,
+  input: { key: string; value: string }
+): void {
+  if (input.key === AGENT_CHAT_ACCOUNT_OPTION_ID) {
+    return
+  }
+  const confirming = confirmIdleStructuredAgentSessionOption(context, ctx, input)
+  context.trackProviderOperation?.(confirming)
+  void confirming.catch((error) => {
+    ctx.logger.warn('confirming idle session metadata failed', {
+      scope: 'idle-option',
+      sessionId: ctx.sessionId,
+      error
+    })
+  })
+}
 
 /** Reserve under admission; provider work and its readback never hold that lane. */
 export async function confirmIdleStructuredAgentSessionOption(

@@ -28,7 +28,7 @@ import {
 } from '../accounts/status-bar-codex-accounts'
 import { claudeRowUsageId, getCodexStatusRuntimeKey } from '../accounts/status-bar-runtime-targets'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
-export { getAccountChipSections } from './status-bar-usage-sections'
+export { getAccountChipSections } from './status-bar-account-chip-sections'
 import { orderUsageRowChips } from './status-bar-usage-order'
 import { usageAccountIdentity } from './usage-account-memory'
 

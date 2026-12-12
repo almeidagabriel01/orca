@@ -13,6 +13,7 @@ import type { UsagePercentageDisplay } from '../agent-usage/display/usage-percen
 import type { StatusBarUsageMode } from '../status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '../status-bar/status-bar-usage-accounts'
 import type { StatusBarUsageWindows } from '../status-bar/status-bar-usage-windows'
+import type { UsageMachine } from '../agent-usage/display/usage-machine'
 import type { StatusBarUsageFormat } from '../status-bar/status-bar-usage-format'
 import type { StatusBarUsageOrder } from '../status-bar/status-bar-usage-order'
 import type { PersistedTrustedOrcaHooks } from '../workspace-setup/orca-yaml-hook-types'
@@ -203,6 +204,8 @@ export type PersistedUIState = {
   claudeIdleRenewalMinutes?: number
   /** Client-side footer presentation; absent shows Antigravity Claude/GPT in the status bar. */
   statusBarShowAntigravityClaudeGpt?: boolean
+  /** Machine the usage popover shows; null or absent follows the focused workspace. */
+  usageMachine?: UsageMachine
   /** User template for footer usage text; empty template keeps the built-in rendering. */
   statusBarUsageFormat?: StatusBarUsageFormat
   /** User-defined order of usage chips and popover rows; empty uses the default order. */

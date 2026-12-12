@@ -25,7 +25,9 @@ import {
 } from '../composition/status-bar-usage-order'
 import { SortableUsageRosterList } from './UsageOrderSortable'
 import { providerRosterSortRank } from './usage-headline-sections'
-import { UsageDisplayToggle } from './usage-meter'
+import { UsageOptionsMenu } from './UsageOptionsMenu'
+import type { UsageMachineView } from './use-usage-host-options'
+import { UsageMachineIcon } from './UsageMachineIcon'
 import type { UsageAgentSession } from './usage-account-sessions'
 
 import { UsageRow } from './UsageRosterRow'
@@ -55,6 +57,7 @@ export function UsageRosterPanel({
   onManageAccounts,
   onUsageDetails,
   actionsAvailable = true,
+  machine,
   renderRow,
   sessionsForRow
 }: {
@@ -62,6 +65,7 @@ export function UsageRosterPanel({
   /** With 'All accounts': one row per account, grouped by provider; replaces the provider rows. */
   accountRows?: readonly UsageRowChip[]
   display: UsagePercentageDisplay
+  machine?: UsageMachineView
   statusBarUsageMode: StatusBarUsageMode
   onStatusBarUsageModeChange: (mode: StatusBarUsageMode) => void
   /** Present where saved accounts could add chips to the row. */
@@ -221,6 +225,7 @@ export function UsageRosterPanel({
           <span className="text-[13px] font-semibold text-foreground">
             {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
           </span>
+          {machine ? <UsageMachineIcon machine={machine} /> : null}
           <span className="truncate text-[11px]">
             · {t('auto.components.status.bar.UsageRosterPanel.allAgents', 'all agents')}
           </span>
@@ -248,7 +253,7 @@ export function UsageRosterPanel({
               {t('components.status-bar.usage.order.resetDefault', 'Reset default order')}
             </button>
           ) : null}
-          <UsageDisplayToggle asMenuItem />
+          <UsageOptionsMenu machine={machine} />
         </div>
       </div>
       <UsageRowPreferencePickers

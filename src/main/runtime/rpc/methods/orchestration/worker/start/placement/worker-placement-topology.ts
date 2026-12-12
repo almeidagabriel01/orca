@@ -164,7 +164,7 @@ export async function createStructuredWorkerSessionForWorktree(args: {
     args.accountChoice && agentSupportsChatAccountChoice(args.agent)
       ? { [AGENT_CHAT_ACCOUNT_OPTION_ID]: args.accountChoice }
       : undefined
-  // Auto its agent turns out not to offer on this account becomes Ask at start (`autoFallsBackToAsk`).
+  // Auto its agent turns out not to offer on this account becomes Ask at first start.
   const options =
     support && inheritedMode !== undefined
       ? {

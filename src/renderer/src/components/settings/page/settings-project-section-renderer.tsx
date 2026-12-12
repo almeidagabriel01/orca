@@ -2,6 +2,7 @@ import { ProjectGroupHooksSection } from '../repository/hooks/ProjectGroupHooksS
 import { RepoIconGlyph } from '../../repo/repo-icon'
 import { projectGroupHookOwner } from '../../../../../shared/workspace-setup/hooks/workspace-hook-owner'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { showsProjectRuntimeSetting } from '../repository/runtime/project-runtime-setting-visibility'
 import { getRepoHostIdentity } from '../../../../../shared/repository/repo-host-identity'
 import { RepositoryPane } from '../repository/RepositoryPane'
@@ -17,7 +18,6 @@ import {
 } from '../navigation/settings-project-list'
 import { getSettingsGroupSectionId } from '../navigation/settings-project-tree'
 import { translate } from '@/i18n/i18n'
-import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
 
@@ -75,11 +75,15 @@ export function renderProjectSettingsSections(
           model.settingsProjectSetupSelection,
           getRuntimeTargetHostId(model.settingsHostScope.target)
         )
+        const fallbackHostId = model.settingsHostScope
+          ? getRuntimeTargetHostId(model.settingsHostScope.target)
+          : undefined
         const repo = getSettingsProjectHostRepo(
           settingsProject,
           model.repos,
           hostSelection.hostId,
-          hostSelection.setupId
+          hostSelection.setupId,
+          fallbackHostId
         )
         if (!repo) {
           return null

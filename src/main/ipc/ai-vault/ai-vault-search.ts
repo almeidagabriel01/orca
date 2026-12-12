@@ -157,10 +157,14 @@ async function searchByExecutionHostScope(
 }
 
 async function searchLocalSessions(request: AiVaultSearchRequest): Promise<AiVaultSearchResponse> {
-  const response = await searchWithStructuredOwners(searchSessionService(request, 'ipc'), {
-    ensureHost: handlerOptions.ensureStructuredSessionOwnership,
-    opensChat: OPENS_EVERY_STRUCTURED_CHAT
-  })
+  const response = await searchWithStructuredOwners(
+    (chatNamed) => searchSessionService(request, 'ipc', undefined, { chatNamed }),
+    {
+      query: request.titles === false ? undefined : request.query,
+      ensureHost: handlerOptions.ensureStructuredSessionOwnership,
+      opensChat: OPENS_EVERY_STRUCTURED_CHAT
+    }
+  )
   return response.kind === 'results'
     ? { ...response, hits: await markOtherMachineHits(response.hits) }
     : response

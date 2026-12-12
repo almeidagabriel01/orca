@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { StoreApi } from 'zustand'
 import type { AppState } from '@/store/types'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useAppStore } from '@/store/index'
 import { runtimeStatusSubscriptionsFor } from '@/store/slices/runtime-status/views/runtime-status-subscriptions'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
@@ -8,6 +9,8 @@ import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/
 const LOCAL_TARGET = { kind: 'local' } as const
 // Defer background CLI update probes past initial launch so they do not spike startup memory/CPU.
 const STARTUP_CHECK_DELAY_MS = 15_000
+// Matches the host's hourly release cache so long-running windows discover new CLIs without restart.
+const PERIODIC_CHECK_INTERVAL_MS = 60 * 60_000
 
 export function installRemoteAgentCliUpdateChecks(store: StoreApi<AppState>): () => void {
   const statuses = runtimeStatusSubscriptionsFor(store)
@@ -47,7 +50,7 @@ export function installRemoteAgentCliUpdateChecks(store: StoreApi<AppState>): ()
   }
 }
 
-/** Checks connected hosts independently of chat and status bar visibility. */
+/** Checks this computer's CLIs shortly after launch and hourly while visible, and connected paired hosts as they connect, apart from the status bar so a hidden bar can't skip it. */
 export function useLocalAgentCliUpdateCheck(): void {
   const settingsLoaded = useAppStore((s) => s.settings !== null)
   const enabled = useAppStore((s) => s.settings?.checkAgentCliUpdates !== false)
@@ -61,13 +64,20 @@ export function useLocalAgentCliUpdateCheck(): void {
       clearAgentCliUpdates()
       return
     }
-    const stop = installRemoteAgentCliUpdateChecks(useAppStore)
+    const stopRemote = installRemoteAgentCliUpdateChecks(useAppStore)
+    let stopInterval: (() => void) | null = null
     const timer = window.setTimeout(() => {
-      void checkAgentCliUpdates(LOCAL_TARGET)
+      stopInterval = installWindowVisibilityInterval({
+        run: () => {
+          void checkAgentCliUpdates(LOCAL_TARGET)
+        },
+        intervalMs: PERIODIC_CHECK_INTERVAL_MS
+      })
     }, STARTUP_CHECK_DELAY_MS)
     return () => {
       window.clearTimeout(timer)
-      stop()
+      stopRemote()
+      stopInterval?.()
     }
   }, [checkAgentCliUpdates, clearAgentCliUpdates, enabled, settingsLoaded])
 }

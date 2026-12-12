@@ -255,11 +255,10 @@ export async function ensureRuntimeStructuredAgentSessionHost(
       // Opens the database if only a file exists: launch continuation runs before anything else reads it.
       workerDispatchesSettled: (record) =>
         structuredWorkerDispatchesSettled(context.getExistingOrchestrationDb(), record),
-      // The worker itself, not a /clear successor; the DB may be unopened right after a restart.
-      autoFallsBackToAsk: (sessionId) =>
+      // Workers fall back to Ask when a CLI meets its launch floor and only predates Auto; regular chats keep the upgrade prompt.
+      autoVersionFallback: (agent, installed, minimum, sessionId) =>
         resolveStructuredWorkerIdentityForRoot(sessionId, context.getExistingOrchestrationDb()) !==
-        null,
-      autoVersionFallback: acpAutoVersionFallbackAllowed
+          null && acpAutoVersionFallbackAllowed(agent, installed, minimum)
     }
   }, request).then(async () => {
     if (installs) {

@@ -2,6 +2,59 @@
 # E2E com o Mac de verdade: runtime de teste na VPS, `ssh mac` real, repositório descartável nos dois lados.
 set -u
 D=$(cd "$(dirname "$0")" && pwd); export R=$(cd "$D/../../../.." && pwd) T=$(mktemp -d)
+# --fake exercita o script e o executor da fila sem runtime, rede ou Mac real.
+if [[ ${1:-} == --fake ]]; then
+  set -e
+  . "$D/lib.sh"
+  E+=(ORCA_BACKGROUND_LAUNCH=1)
+  trap 'if [[ -n ${wrapper:-} ]]; then kill "$wrapper" 2>/dev/null || true; wait "$wrapper" || true; fi; rm -rf "$T"' EXIT
+  mkdir -p "$H/.local/bin" "$C" "$Q/jobs" "$W/repo/sub" "$W/roots"
+  cp "$D/../vps-heavy" "$V"
+  ln -s vps-heavy "$H/.local/bin/heavy"
+  echo "mac mac-fake" > "$C/peers"
+  printf '{"macRoots":["%s"],"macExistsTtlS":0,"offload":true}\n' "$W/roots" > "$C/native.json"
+  cat > "$H/.local/bin/ssh" <<'SSH'
+#!/usr/bin/env bash
+[[ " $* " == *" mac-fake "* ]] || exit 255
+case "${!#}" in
+  "python3 -c "*) echo probe >> "$HEAVY_STATE_DIR/log"; exec bash -c "${!#}" ;;
+  true) exit 0 ;;
+  *) echo job >> "$HEAVY_STATE_DIR/log"; exit 255 ;;
+esac
+SSH
+  chmod +x "$H/.local/bin/ssh"
+  git init -q "$W/repo"
+  git -C "$W/repo" -c user.name=e2e -c user.email=e2e@example.invalid commit -qm e2e --allow-empty
+  git -C "$W/repo" remote add origin https://example.invalid/orca/e2e.git
+  (exec -a vps-heavy sleep 120) & wrapper=$!
+  printf '{"pid":%s,"status":"waiting","argv":["true"],"cwd":"%s"}\n' "$wrapper" "$W/repo/sub" > "$Q/jobs/$wrapper.json"
+  rc=0
+  v move-host "$wrapper" mac "$W/roots/repo/sub" 2>"$T/error" || rc=$?
+  cat "$T/error"
+  [[ $rc == 1 && ! -e "$Q/move/$wrapper" && $(cat "$Q/log") == probe ]]
+  kill -0 "$wrapper"
+  kill "$wrapper"
+  wait "$wrapper" || true
+  unset wrapper
+  echo "PASS move-host recusou projeto sem clone e preservou o job"
+  rc=0
+  v mac-probe "$W/repo/sub" || rc=$?
+  [[ $rc == 3 ]]
+  echo "PASS mac-probe sem clone"
+  : > "$Q/log"
+  (cd "$R" && ORCA_BACKGROUND_LAUNCH=1 ORCA_VITEST_ISOLATE_EVERY_FILE=1 ORCA_TEST_MAC_FIXTURE="$T" \
+    pnpm test src/main/job-scheduler/queue-mac-probe.test.ts --maxWorkers=2 -t 'real script and no clone')
+  [[ $(cat "$Q/log") == probe ]]
+  echo "PASS queue run ficou na VPS sem lançar o comando no Mac"
+  git clone -q "$W/repo" "$W/roots/repo"
+  git -C "$W/roots/repo" remote set-url origin git@example.invalid:orca/e2e.git
+  mkdir "$W/roots/repo/sub"
+  v mac-probe "$W/repo/sub" > "$T/found"
+  cat "$T/found"
+  grep -Fq "$W/roots/repo/sub" "$T/found"
+  echo "PASS mac-probe encontrou o mesmo remoto e subdiretório"
+  exit 0
+fi
 MAC=${MAC:-mac}; MROOT=.cache/orca-offload-e2e
 mkdir -p $T/home/.local/bin $T/home/.cache/vps-heavy/config $T/home/.config/orca-dev $T/work
 cp $D/../vps-heavy $T/home/.local/bin/

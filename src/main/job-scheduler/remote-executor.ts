@@ -1,4 +1,5 @@
 import { runProcess } from '@orca/process-host'
+import { createMacProbe, type MacProbe } from './mac-probe'
 import type { Executor } from './executor-types'
 import type { ExecutionSettings } from './execution-settings'
 import { PS_ARGS, parsePs, treeUsage } from './process-metrics'
@@ -47,7 +48,8 @@ export function parseRemoteOutput(raw: string): { exitCode: number | null; outpu
 /** Executor do Mac por ssh (alias do peer). `ssh` é injetável para teste. */
 export function createRemoteExecutor(
   getSettings: () => ExecutionSettings,
-  ssh: SshRun = defaultSsh
+  ssh: SshRun = defaultSsh,
+  probe: MacProbe = createMacProbe()
 ): Executor {
   const sshBase = (s: ExecutionSettings): string[] => {
     const connectSecs = Math.max(1, Math.ceil(s.macReachTimeoutMs / 1000))
@@ -80,8 +82,24 @@ export function createRemoteExecutor(
   return {
     host: 'mac',
     isReachable,
-    run: (request, signal) => {
+    run: async (request, signal) => {
       const settings = getSettings()
+      const available =
+        settings.macAlias &&
+        !signal.aborted &&
+        (await probe(request.cwd, settings.macAlias).catch(() => false))
+      if (!available || signal.aborted) {
+        return {
+          ...(signal.aborted
+            ? { kind: 'cancelled' as const }
+            : { kind: 'host-lost' as const, reason: 'Projeto não confirmado no Mac' }),
+          durationMs: 0,
+          outputTail: '',
+          peakMemoryBytes: 0,
+          peakCpu: 0,
+          meanCpu: 0
+        }
+      }
       let remotePid: number | null = null
       let pidBuf = ''
       const sample = async (): Promise<Usage | null> => {

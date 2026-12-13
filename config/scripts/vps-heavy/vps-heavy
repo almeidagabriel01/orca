@@ -17,10 +17,41 @@ JOBS, ORDER, EXTRA, BUSY, MOVE = f"{Q}/jobs", f"{Q}/order", f"{Q}/extra", f"{Q}/
 CONTROL = f"{Q}/control.lock"
 SLOTS_FILE, FAST_SLOTS_FILE = f"{CONF}/slots", f"{CONF}/fast-slots"
 PEERS_FILE, PEERS_CACHE = f"{CONF}/peers", f"{Q}/peers.json"  # peers: linhas `nome alias-ssh`
-TIMEOUT = int(os.environ.get("VPS_HEAVY_WAIT", "7200"))
 LINUX = sys.platform.startswith("linux")
-IDLE_S = int(os.environ.get("VPS_HEAVY_IDLE_S", "900"))  # s sem CPU na árvore: o job rodando vira ocioso e não conta como vaga pesada
-IDLE_KILL_S = int(os.environ.get("VPS_HEAVY_IDLE_KILL_S", "0") or 0)  # >0: o wrapper mata a árvore ociosa há mais que isso
+# Ajustes do script: native.json "tune" (editável no painel do Orca) > padrão. A variável de ambiente antiga, se
+# houver, vence as duas (testes, chamada avulsa). Uma chave por linha: o teste do painel lê este bloco; cada área
+# acrescenta as suas com TUNE_DEF.update({...}), também uma por linha.
+TUNE_DEF = {
+    "waitS": 7200,  # sem vaga nesse tempo: desiste (código 75)
+    "idleS": 900,  # s sem CPU na árvore: o job rodando vira ocioso e não conta como vaga pesada
+    "idleKillS": 0,  # >0: o wrapper mata a árvore ociosa há mais que isso
+    "unknownGapS": 20,  # job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
+    "smallS": 300,  # job curto: passa por um exclusivo se couber
+    "histMaxMB": 2,  # history.jsonl: acima disso fica com as últimas histKeep linhas
+    "histKeep": 5000,
+    "decisionsMaxMB": 4,  # decisions.jsonl
+    "decisionsKeep": 20000,
+    "brakeLogMaxMB": 1,  # brake.log
+    "brakeLogKeep": 2000,
+}
+TUNE_ENV = {"waitS": "VPS_HEAVY_WAIT", "idleS": "VPS_HEAVY_IDLE_S", "idleKillS": "VPS_HEAVY_IDLE_KILL_S",
+            "unknownGapS": "VPS_HEAVY_UNKNOWN_GAP_S", "smallS": "VPS_HEAVY_SMALL_S"}
+_TUNE = [None, {}]  # (mtime do native.json, objeto "tune"): relido só quando o arquivo muda
+def tune(k):
+    d = TUNE_DEF[k]
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    env = os.environ.get(TUNE_ENV.get(k, ""), "")
+    if env:
+        try: return type(d)(float(env)) if num(d) else env
+        except ValueError: pass
+    try: m = os.stat(f"{CONF}/native.json").st_mtime_ns
+    except OSError: m = 0
+    if _TUNE[0] != m:
+        try: raw = json.load(open(f"{CONF}/native.json")).get("tune")
+        except Exception: raw = None
+        _TUNE[:] = [m, raw if isinstance(raw, dict) else {}]
+    v = _TUNE[1].get(k)
+    return v if v is not None and (num(v) and num(d) or type(v) is type(d)) else d
 NAMES = ("heavy", "vps-heavy")
 for d in (JOBS, EXTRA, BUSY, MOVE): os.makedirs(d, exist_ok=True)
 if LINUX:  # comm "vps-heavy" em vez de "python3": o earlyoom prefere matar python3, e o dono de um hold
@@ -32,7 +63,7 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
      vps-heavy -- <comando...>         idem, para comandos com nome de subcomando
      vps-heavy --group <nome> <comando...>   dois jobs do mesmo grupo nunca rodam juntos
      vps-heavy --exclusive <comando...>  começa no topo quando a memória dele cabe; esperando, reserva
-                                       a memória e só deixa passar pequenos (VPS_HEAVY_SMALL_S) que caibam;
+                                       a memória e só deixa passar pequenos (tune.smallS, VPS_HEAVY_SMALL_S) que caibam;
                                        rodando, só pequenos que caibam e a faixa rápida começam
      vps-heavy --alone <comando...>    medição (perf/medir e lighthouse entram sozinhos): começa sem pesado
                                        rodando e nada começa enquanto roda, nem a faixa rápida
@@ -375,7 +406,6 @@ def op_ls(fmt):
 MAXJOBS_FILE, LIMITS_FILE, HIST, SNAP = f"{CONF}/max-jobs", f"{CONF}/limits", f"{Q}/history.jsonl", f"{Q}/snap.json"
 HEAD_S, AGE_S, RAMP_S, UNKNOWN_MB, MAC_IDLE_S = 300, 1200, 180, 800, 300
 SCHED = 2  # versão do agendador gravada no job: waiters de versões antigas decidem sozinhos e não reservam memória aqui
-UNKNOWN_GAP_S = int(os.environ.get("VPS_HEAVY_UNKNOWN_GAP_S", "20"))
 CPUSTAT, DECISIONS = f"{Q}/cpustat.json", f"{Q}/decisions.jsonl"  # ocioso; reserva de cabeça; envelhecimento da ordem por custo
 CLASSES = ((r"check:changed", 6000, 900), (r"build|gradle|xcodebuild|assemble", 4000, 600), (r"vitest|jest|test|pytest", 2500, 300),
            (r"tsc", 1500, 120), (r"lint|eslint|oxlint", 1000, 60), (r"npm ci|pnpm install|npm install", 1500, 180),
@@ -446,8 +476,8 @@ def running_jobs():
         if d and d.get("status") == "running" and alive(f[:-5]) and is_wrapper(f[:-5]): out.append(d)
     return out
 def free_slot(): return min(set(range(1, 100)) - {d.get("slot") for d in running_jobs() if not is_fast(d)})
-def is_idle(d):  # rodando sem gastar CPU há IDLE_S (sem amostra = não ocioso); hold, moved e parado (por fora ou pelo freio) ficam isentos
-    return d.get("status") == "running" and not d.get("hold") and not d.get("extStopped") and not (d.get("pid") and os.path.exists(f"{PAUSED}/{d['pid']}.json")) and bool(d.get("lastCpuAt")) and time.time() - d["lastCpuAt"] >= IDLE_S
+def is_idle(d):  # rodando sem gastar CPU há tune idleS (sem amostra = não ocioso); hold, moved e parado (por fora ou pelo freio) ficam isentos
+    return d.get("status") == "running" and not d.get("hold") and not d.get("extStopped") and not (d.get("pid") and os.path.exists(f"{PAUSED}/{d['pid']}.json")) and bool(d.get("lastCpuAt")) and time.time() - d["lastCpuAt"] >= tune("idleS")
 
 def mac_in_use():  # macOS: teclado/mouse (também pelo acesso remoto) há menos de MAC_IDLE_S = o dono está usando
     fi = fake("fake-idle")
@@ -524,7 +554,7 @@ def estimate(d):
         for l in open(HIST):
             try: r = json.loads(l)
             except ValueError: continue
-            if r.get("k") == k: h.append(r)
+            if r.get("k") == k and not r.get("kind"): h.append(r)
     except OSError: pass
     if any(r.get("pss") for r in h): h = [r for r in h if r.get("pss")]  # linhas antigas em RSS contam páginas compartilhadas 2x
     mine = [r for r in h if r.get("proj") == proj_of(d.get("cwd", ""))]  # mesma chave em outro projeto (npm ci, bash {}) tem custo outro
@@ -542,16 +572,29 @@ def estimate(d):
     return {"memMB": mem, "cpu": 1.0, "durationS": dur, "samples": 0}
 def est_of(d): return d.get("est") or estimate(d)
 
+def job_facts(d):  # o que a medição precisa de cada job: espera, faixa, estimativa na entrada, árvore e host
+    q, s0, go = d.get("queuedAt"), d.get("startedAt"), d.get("goAt")
+    e = d.get("est") or {}
+    return {"cwd": d.get("cwd"), "host": socket.gethostname(), "queuedAt": q, "startedAt": s0,
+            "waitS": s0 - q if q and s0 else None, "orcaWaitS": max(0, s0 - go) if go and s0 else None,
+            "lane": "curta" if d.get("short") else "extra" if d.get("extra") else d.get("lane") or "pesada",
+            "dkey": d.get("dkeyRun") or d.get("dkey"), "sha": git_out(d["cwd"], "rev-parse", "HEAD") if d.get("cwd") else None,
+            "est": {k: e.get(k) for k in ("memMB", "durationS", "cpu", "samples")} if e else None,
+            "native": bool(d.get("nativeId")), "movedFrom": d.get("movedFrom")}
+def hist_write(r):
+    try:
+        with open(HIST, "a") as f: f.write(json.dumps(r) + "\n")
+        if os.path.getsize(HIST) > tune("histMaxMB") << 20:
+            with Control(): save(HIST, "".join(open(HIST).readlines()[-tune("histKeep"):]))
+    except OSError: pass
+def hist_event(kind, d, **kw):  # linha que não é execução (desistiu sem vaga, hold): kind marca, a estimativa ignora
+    hist_write({"t": int(time.time()), "kind": kind, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), **job_facts(d), **kw})
 def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (hold e moved não chegam aqui)
     r = {"t": int(time.time()), "k": job_key(d), "proj": proj_of(d.get("cwd", "")), "memMB": int(peak),
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {})}
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
-    r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"])
-    try:
-        with open(HIST, "a") as f: f.write(json.dumps(r) + "\n")
-        if os.path.getsize(HIST) > 2 << 20:
-            with Control(): save(HIST, "".join(open(HIST).readlines()[-5000:]))
-    except OSError: pass
+    r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
+    hist_write(r)
 
 def cost_slot(o, dur):  # o curto entra antes do 1º comum bem mais longo que chegou há pouco; o topo nunca é passado
     now = time.time()
@@ -666,7 +709,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
     paused_n = len(os.listdir(PAUSED)) if bc else 0
     # um job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
-    fresh = any(not est_of(d)["samples"] and now - (d.get("startedAt") or 0) < UNKNOWN_GAP_S for d in heavy)
+    fresh = any(not est_of(d)["samples"] and now - (d.get("startedAt") or 0) < tune("unknownGapS") for d in heavy)
     excl = any(d.get("exclusive") for d in heavy)  # exclusivo rodando: só passam pequenos que cabem
     small = excl  # exclusivo esperando também reserva a memória dele e só deixa pequenos passarem
     held = 0  # memória reservada para o 1º da fila nesta passada
@@ -708,7 +751,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         # curto e leve (já rodou ≥ N vezes) não espera a reserva de memória de um job longo que ainda sobe, nem o teto de pesados (até shortExtra a mais)
         sh = bool(sc and sc["shortBypass"] and e["samples"] >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"] and e["memMB"] <= sc["shortMaxMB"])
         fits = e["memMB"] <= (free + c["reservedMB"] if sh else free) and (cpu + e["cpu"] <= c["maxCpu"] or n < c["minRun"] or bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"])) \
-            and n < c["cap"] + (sc["shortExtra"] if sh else 0) and (not small or e["durationS"] <= SMALL_S)
+            and n < c["cap"] + (sc["shortExtra"] if sh else 0) and (not small or e["durationS"] <= tune("smallS"))
         # mínimo garantido: com poucos rodando, a maior reserva de rampa, a reserva do 1º e a CPU cheia não seguram quem cabe na memória real
         fits = fits or bool(sc and n < min(sc["guaranteeJobs"], c["cap"]) and not small and e["memMB"] <= free + held + c["bigMB"])
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
@@ -786,10 +829,11 @@ def admit_tag(j):
     return f"  ~{max(1, round(e['durationS'] / 60))}m {e['memMB'] / 1024:.1f}G" + (f"  ({j['reason']})" if j.get("reason") else "")
 
 # ---- hygiene ----------------------------------------------------------------------------------
-def idle_check(me, p):  # chamada pelo laço do wrapper: mata a árvore se ociosa há mais que IDLE_KILL_S
+def idle_check(me, p):  # chamada pelo laço do wrapper: mata a árvore se ociosa há mais que tune idleKillS
     d = load(me) or {}
-    if IDLE_KILL_S and is_idle(d) and time.time() - d["lastCpuAt"] > IDLE_KILL_S:
-        print(f"vps-heavy: job ocioso há mais de {IDLE_KILL_S}s; parando", file=sys.stderr, flush=True); kill_tree(me)
+    ks = tune("idleKillS")
+    if ks and is_idle(d) and time.time() - d["lastCpuAt"] > ks:
+        print(f"vps-heavy: job ocioso há mais de {ks}s; parando", file=sys.stderr, flush=True); kill_tree(me)
 
 OUT_PAT = re.compile(r"qemu-system|CoreSimulator|launchd_sim|Simulator\.app|simctl|xcodebuild|gradle|maestro|lighthouse|remotion"
                      r"|(?:^|/)emulator(?:64-\S+)? |\b(?:node|bun|c8|npx|pnpm)\b.*(?:\b(?:tsc|vitest|jest|mocha|eslint|oxlint|playwright|tsx|esbuild|next|vite)\b|--test\b|\.test\.[cm]?[jt]sx?|cobertura)"
@@ -1040,7 +1084,6 @@ def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código 
     return None
 
 # ---- excl ----------------------------------------------------------------------------------
-SMALL_S = int(os.environ.get("VPS_HEAVY_SMALL_S", "300"))  # job curto: passa por um exclusivo se couber
 STRICT = re.compile(r"perf/medir|lighthouse")
 def strict_text(argv):  # medição: no comando ou nos scripts dos primeiros argumentos
     text = " ".join(argv or [])
@@ -1081,16 +1124,39 @@ MAC_ALLOW = r"vitest|jest|pytest|\btsc\b|typecheck|\blint\b|oxlint|eslint|\btest
 MAC_DENY = (r"deploy|release|publish|git push|supabase|docker|psql|localhost|127\.0\.0\.1|playwright|maestro|\be2e\b|xcodebuild|gradle"
             r"|emulator|simctl|lighthouse|perf/|\bbuild\b|--fix|--write|--update|\s-u(\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\b|systemctl|\bgh ")
 NATIVE_FILE = f"{CONF}/native.json"
+NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha (o painel do Orca lê este bloco)
+    "orca": "orca",
+    "priority": 100,
+    "pollMs": 1000,
+    "connectTimeoutS": 30,
+    "releaseTimeoutS": 5,
+    "moveTimeoutS": 60,
+    "userDataPath": "",
+    "offload": True,
+    "macPeer": "mac",
+    "macRoots": ["~/orca/workspaces", "~/DEV"],
+    "macScanDepth": 5,
+    "macCheckTimeoutS": 20,
+    "macRetryCodes": [126, 127, 255],
+    "macAllow": MAC_ALLOW,
+    "macDeny": MAC_DENY,
+    "macMinS": 60,
+    "macColdS": 240,
+    "macExistsTtlS": 600,
+    "macPrepTimeoutS": 900,
+    "macVerifyFailure": True,
+    "macBadDays": 14,
+    "macLocks": ["~/.mac-sim-lock", "~/.mac-emu-lock"],
+    "macMirrorRoot": "~/.cache/vps-heavy-mirrors",
+    "macMirrorDays": 7,
+    "macMirrorKeep": 8,
+    "macMaxMB": 200,
+    "macDockerWaitS": 90,
+}
 def native_conf():
     env = os.environ.get("VPS_HEAVY_NATIVE")
     if env == "0": return None
-    conf = {"orca": "orca", "priority": 100, "pollMs": 1000, "connectTimeoutS": 30, "releaseTimeoutS": 5,
-            "moveTimeoutS": 60, "userDataPath": "", "offload": True, "macPeer": "mac",
-            "macRoots": ["~/orca/workspaces", "~/DEV"], "macScanDepth": 5, "macCheckTimeoutS": 20,
-            "macRetryCodes": [126, 127, 255], "macAllow": MAC_ALLOW, "macDeny": MAC_DENY, "macMinS": 60,
-            "macColdS": 240, "macExistsTtlS": 600, "macPrepTimeoutS": 900, "macVerifyFailure": True, "macBadDays": 14,
-            "macLocks": ["~/.mac-sim-lock", "~/.mac-emu-lock"], "macMirrorRoot": "~/.cache/vps-heavy-mirrors",
-            "macMirrorDays": 7, "macMirrorKeep": 8, "macMaxMB": 200, "macDockerWaitS": 90}
+    conf = dict(NATIVE_DEF)
     try: conf.update(json.load(open(NATIVE_FILE)))
     except FileNotFoundError:
         if env != "1": return None
@@ -1413,7 +1479,7 @@ def native_job(pid):
     return d.get("nativeId") if d.get("status") == "waiting" else None
 
 # ---- espera da vez ----------------------------------------------------------------------------
-def tick(me):
+def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só grava o motivo certo)
     d = load(me)
     if not d or d.get("status") != "waiting": return "canceled"
     if d.get("dedupeOf"): return "wait"  # seguidor: só o follow_step o solta
@@ -1436,7 +1502,7 @@ def tick(me):
     if me not in keep and not is_fast(d): keep.append(me)
     if any(is_strict(j) and not is_idle(j) for j in rj): return "wait"  # medição roda sozinha: ninguém começa, nem a faixa rápida
     keep = [p for p in keep if not is_strict(load(p) or {})] + [p for p in keep if is_strict(load(p) or {})]  # medição sempre no fim
-    if d.get("short") and not blocked(me): return "short"  # a fila do Orca já conferiu vaga curta e memória
+    if d.get("short") and not blocked(me): log_decision(d, None, True, lane="curta"); return "short"  # a fila do Orca já conferiu vaga curta e memória
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
         fw = []
         for f in os.listdir(JOBS):
@@ -1444,11 +1510,11 @@ def tick(me):
             if j and is_fast(j) and j.get("status") == "waiting" and alive(f[:-5]) and is_wrapper(f[:-5]): fw.append((j.get("queuedAt", 0), int(f[:-5])))
         fw = [str(p) for _, p in sorted(fw) if not blocked(str(p))]
         if fw[:1] != [me]: return "wait"
-        if fused < fast_slots(): return "first"
+        if fused < fast_slots(): log_decision(d, None, True, lane="rápida"); return "first"
         # vagas rápidas cheias: entra pela admissão pesada, depois dos pesados que esperam
         w = admit_walk(keep + [me], blocked, me_pid=me)[0]
         go = w.get(me, 0) is None
-        log_decision(d, w.get(me), go)
+        log_decision(d, w.get(me), go, orca, "rápida")
         return "spill" if go else "wait"
     w = admit_walk(keep, blocked, me_pid=me)[0]
     # O primeiro que vai começar sobe para o topo, logo à frente dos bloqueados (waiters antigos só começam no topo).
@@ -1456,21 +1522,25 @@ def tick(me):
     if i: keep.insert(0, keep.pop(i))
     if keep != o: write_order(keep)
     if blocked(me): return "wait"  # nem a vaga extra junta dois do mesmo grupo
-    if os.path.exists(f"{EXTRA}/{me}") and not d.get("exclusive"): return "extra"
+    if os.path.exists(f"{EXTRA}/{me}") and not d.get("exclusive"): log_decision(d, None, True, lane="extra"); return "extra"
     go = me in w and w[me] is None
-    log_decision(d, w.get(me), go)
+    log_decision(d, w.get(me), go, orca)
     return "first" if go else "wait"
 
-def log_decision(d, w, go):  # Q/decisions.jsonl: cada mudança de motivo de um job (e a admissão), para medir a fila
-    code = "start" if go else (w or {}).get("code", "order")
+def log_decision(d, w, go, orca=False, lane=None):  # Q/decisions.jsonl: cada mudança de motivo de um job (e a admissão), para medir a fila
+    # start = começou de verdade; orca = o script libera, mas a fila do Orca ainda não deu a vaga
+    code = ("orca" if orca else "start") if go else (w or {}).get("code", "order")
     if d.get("lastWait") == code: return
-    d["lastWait"] = code; save_job(d)
+    d["lastWait"] = code
+    if code == "orca": d.setdefault("goAt", int(time.time()))
+    save_job(d)
     c = capacity()
     r = {"t": int(time.time()), "pid": d["pid"], "code": code, **{k: v for k, v in (w or {}).items() if k != "code"},
-         "freeMB": c["freeMB"], "cpu": c["cpuBusy"], "maxCpu": c["maxCpu"], "cmd": d.get("command", "")[:80]}
+         "freeMB": c["freeMB"], "cpu": c["cpuBusy"], "maxCpu": c["maxCpu"], "cmd": d.get("command", "")[:80],
+         **({"lane": lane} if lane else {}), **({"orcaQueue": jload(f"{CONF}/orca-queue.json", {})} if code == "orca" else {})}
     try:
         with open(DECISIONS, "a") as f: f.write(json.dumps(r) + "\n")
-        if os.path.getsize(DECISIONS) > 4 << 20: save(DECISIONS, "".join(open(DECISIONS).readlines()[-20000:]))
+        if os.path.getsize(DECISIONS) > tune("decisionsMaxMB") << 20: save(DECISIONS, "".join(open(DECISIONS).readlines()[-tune("decisionsKeep"):]))
     except OSError: pass
 
 def try_lock(path):
@@ -1485,11 +1555,62 @@ def try_lock(path):
 BRAKE_STATE, BRAKE_MEM, PAUSED, COMBOS, PRIO_FILE = f"{CONF}/brake-state.json", f"{Q}/brake.json", f"{Q}/paused", f"{Q}/combos.json", f"{CONF}/priorities.json"
 BRAKE_LOCK, META = f"{Q}/brake.lock", f"{Q}/pause-meta"
 os.makedirs(PAUSED, exist_ok=True); os.makedirs(META, exist_ok=True)
-BRAKE_DEF = {"enabled": True, "cgroup": True, "memReserveMB": 2500, "cpuPsiHigh": 80, "cpuPsiLow": 60, "bandReleaseS": 120, "memPsiHigh": 10, "memPsiLow": 3,
-             "ioPsiHigh": 40, "ioPsiLow": 15, "freeMemMB": 1200, "freeMemOkMB": 2000, "loadPerCore": 3.0, "loadPerCoreOk": 2.0,
-             "sustainS": 20, "relieveS": 40, "pauseGapS": 15, "resumeGapS": 10, "maxPauseS": 300, "immuneS": 600, "maxPausesPerJob": 3,
-             "minRunning": 1, "pauseTests": False, "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
-             "shortBypass": True, "shortMaxS": 300, "shortMaxMB": 1024, "shortMinSamples": 2, "shortExtra": 2, "swapIoHigh": 300, "swapPctMin": 25, "ioSomeHigh": 90, "diskMinGB": 5, "guaranteeJobs": 4, "reclaim": True, "reclaimMB": 128, "learn": True, "comboHalfLifeH": 72, "comboMinWeight": 0.5, "comboMaxWaitS": 900, "cpuSoft": True, "knownSamples": 2, "stallLatMs": 1500, "stallMemFull": 30, "stallIoFull": 60, "stallSustainS": 6, "stallGapS": 10, "stallPauseTests": True, "stallHalfLifeH": 720, "stallMaxWaitS": 3600, "stallSlackMB": 16000, "countOutside": True, "nice": 10, "ioNice": 7}
+BRAKE_DEF = {  # uma chave por linha: o teste do painel do Orca lê este bloco; chave nova = linha nova (ou BRAKE_DEF.update({...}))
+    "enabled": True,
+    "cgroup": True,
+    "memReserveMB": 2500,
+    "cpuPsiHigh": 80,
+    "cpuPsiLow": 60,
+    "bandReleaseS": 120,
+    "memPsiHigh": 10,
+    "memPsiLow": 3,
+    "ioPsiHigh": 40,
+    "ioPsiLow": 15,
+    "freeMemMB": 1200,
+    "freeMemOkMB": 2000,
+    "loadPerCore": 3.0,
+    "loadPerCoreOk": 2.0,
+    "sustainS": 20,
+    "relieveS": 40,
+    "pauseGapS": 15,
+    "resumeGapS": 10,
+    "maxPauseS": 300,
+    "immuneS": 600,
+    "maxPausesPerJob": 3,
+    "minRunning": 1,
+    "pauseTests": False,
+    "neverPause": "deploy|release|publish|testflight|fastlane|eas build|migrat|lighthouse|perf/medir",
+    "shortBypass": True,
+    "shortMaxS": 300,
+    "shortMaxMB": 1024,
+    "shortMinSamples": 2,
+    "shortExtra": 2,
+    "swapIoHigh": 300,
+    "swapPctMin": 25,
+    "ioSomeHigh": 90,
+    "diskMinGB": 5,
+    "guaranteeJobs": 4,
+    "reclaim": True,
+    "reclaimMB": 128,
+    "learn": True,
+    "comboHalfLifeH": 72,
+    "comboMinWeight": 0.5,
+    "comboMaxWaitS": 900,
+    "cpuSoft": True,
+    "knownSamples": 2,
+    "stallLatMs": 1500,
+    "stallMemFull": 30,
+    "stallIoFull": 60,
+    "stallSustainS": 6,
+    "stallGapS": 10,
+    "stallPauseTests": True,
+    "stallHalfLifeH": 720,
+    "stallMaxWaitS": 3600,
+    "stallSlackMB": 16000,
+    "countOutside": True,
+    "nice": 10,
+    "ioNice": 7,
+}
 TEST_RX = re.compile(r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b")
 CLASS_RX = re.compile(r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java", re.I)
 def brake_conf(force=False):  # None: freio desligado ou sem Linux/PSI (force: devolve a config mesmo desligado)
@@ -1632,12 +1753,12 @@ def resume_job(pid, why=""):  # idempotente; chamada também por kill_tree e pel
     meta = jload(f"{META}/{pid}.json", {}); meta["pausedS"] = meta.get("pausedS", 0) + int(time.time() - m["at"]); meta["until"] = int(time.time() + brake_conf(True)["immuneS"]); save(f"{META}/{pid}.json", json.dumps(meta))
     brake_log("resume", pid, why)
     return True
-def brake_log(kind, pid, why):
+def brake_log(kind, pid, why, sig=None):  # sig: os sinais do freio no momento (over, calm, pause, stall)
     try:
-        with open(f"{Q}/brake.log", "a") as f: f.write(json.dumps({"t": int(time.time()), "ev": kind, "pid": int(pid), "why": why}) + "\n")
-        if os.path.getsize(f"{Q}/brake.log") > 1 << 20: save(f"{Q}/brake.log", "".join(open(f"{Q}/brake.log").readlines()[-2000:]))
+        with open(f"{Q}/brake.log", "a") as f: f.write(json.dumps({"t": int(time.time()), "ev": kind, "pid": int(pid), "why": why, **({"s": sig} if sig else {})}) + "\n")
+        if os.path.getsize(f"{Q}/brake.log") > tune("brakeLogMaxMB") << 20: save(f"{Q}/brake.log", "".join(open(f"{Q}/brake.log").readlines()[-tune("brakeLogKeep"):]))
     except OSError: pass
-def pause_job(d, c, why, by="freio"):
+def pause_job(d, c, why, by="freio", sig=None):
     pid = str(d["pid"]); cg = d.get("cg") or ""
     how = "cgroup" if cg and os.path.exists(f"{cg}/cgroup.freeze") and freeze_cg(cg, True) else "stop"
     pids = tree(pid)  # também no modo cgroup: filho que saiu do escopo (systemd-run, ssh) para igual
@@ -1654,7 +1775,7 @@ def pause_job(d, c, why, by="freio"):
     save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": int(time.time()), "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "maxS": c["maxPauseS"] if by == "freio" else PRIO_PAUSE_S if by == "prioridade" else 10 ** 9, "why": why, "by": by}))
     meta = jload(f"{META}/{pid}.json", {}); meta["pauses"] = meta.get("pauses", 0) + 1; save(f"{META}/{pid}.json", json.dumps(meta))
     subprocess.Popen([os.path.realpath(__file__), "_guard", pid, tok], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    brake_log("pause", pid, why)
+    brake_log("pause", pid, why, sig)
 def op_guard(pid, tok):  # processo solto: descongela se o wrapper morreu ou o tempo máximo passou, mesmo sem ninguém mais vivo
     while True:
         m = paused_marker(pid)
@@ -1741,18 +1862,18 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
             st["lastStall"], detail = now, ", ".join(stall)
             if not st.get("over"): st["over"], st["overAt"], st["why"] = True, now, why
             if now - st.get("stallLearn", 0) > 120: combo_learn(members_now(run, c), c, now, True); st["stallLearn"] = now
-            brake_log("stall", 0, detail)
+            brake_log("stall", 0, detail, sig)
             v = pick_victim(run, {**c, "pauseTests": c["pauseTests"] or c["stallPauseTests"]}, now)
-            if v: pause_job(v, c, "travamento: " + detail); st["lastPause"] = now
+            if v: pause_job(v, c, "travamento: " + detail, sig=sig); st["lastPause"] = now
         if not st.get("over") and hot and now - st["hotSince"] >= c["sustainS"]:
             st["over"], st["overAt"], st["why"] = True, now, why
-            combo_learn(members_now(run, c), c, now); brake_log("over", 0, ",".join(why))
+            combo_learn(members_now(run, c), c, now); brake_log("over", 0, ",".join(why), sig)
         elif st.get("over") and (calm and now - st["calmSince"] >= c["relieveS"] or st["bandSince"] and now - st["bandSince"] >= c["bandReleaseS"]):
-            st["over"], st["bandSince"] = False, 0; brake_log("calm", 0, "faixa" if not calm else "")
+            st["over"], st["bandSince"] = False, 0; brake_log("calm", 0, "faixa" if not calm else "", sig)
         if st.get("over"):
             if hot and now - st.get("hotSince", now) >= c["sustainS"] and now - st.get("lastPause", 0) >= c["pauseGapS"]:
                 v = pick_victim(run, c, now)
-                if v: pause_job(v, c, ",".join(why)); st["lastPause"] = now
+                if v: pause_job(v, c, ",".join(why), sig=sig); st["lastPause"] = now
         elif now - st.get("lastResume", 0) >= c["resumeGapS"]:
             old = sorted(auto_paused(), key=lambda p: (paused_marker(p) or {}).get("at", 0))
             if old: resume_job(old[0], "sobrecarga passou"); st["lastResume"] = now
@@ -1987,7 +2108,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         conf = native_conf()
         if conf and not (hold or moved_from or exclusive or alone or lane or strict_text(argv or [])):
             src = mac_source(conf, argv, load(me) or {})
-        deadline, fd, held = start_t + TIMEOUT, None, []
+        deadline, fd, held = start_t + tune("waitS"), None, []
         while True:
             r = follow_step(me, dd)
             if r is not None: return r
@@ -2034,7 +2155,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             with Control():
                 if lease: mark_native(me, nativeId=lease.id, sched=SCHED if native == "running" else 0,
                                       short=native == "running" and lease.short)
-                r = tick(sme)
+                r = tick(sme, native == "waiting")
                 if r == "canceled": return 143
                 if native == "waiting" and r != "extra": r = "wait"
                 if r in ("extra", "short"):
@@ -2063,7 +2184,10 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if started and hold:
                 if lease: lease.kill()  # a vaga fica com o dono; a fila do Orca a solta quando ele morrer
                 lease = None
-            if started and hold: return hold_slot([f for f in [fd] + held if f is not None], hold)
+            if started and hold:
+                t_h = time.time()
+                try: return hold_slot([f for f in [fd] + held if f is not None], hold)
+                finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"])
             if started:
                 t0 = time.time()
                 dedupe_started(me, dd)
@@ -2084,7 +2208,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if verify: mac_bad(verify, rc == 0)  # passou aqui e falhou lá: este comando não volta ao Mac
                 record(load(me) or {}, peak, cpu_s, int(time.time() - t0), rc)
                 return 128 - rc if rc < 0 else rc
-            if time.time() >= deadline and not dd["of"]: print(f"vps-heavy: sem vaga em {TIMEOUT}s", file=sys.stderr); return 75
+            if time.time() >= deadline and not dd["of"]:
+                hist_event("timeout", load(me) or {}, rc=75, waitS=int(time.time() - start_t))
+                print(f"vps-heavy: sem vaga em {tune('waitS')}s", file=sys.stderr); return 75
             for _ in range(5):  # acorda logo num pedido de move-host
                 if os.path.exists(f"{MOVE}/{me}"): break
                 time.sleep(0.2)

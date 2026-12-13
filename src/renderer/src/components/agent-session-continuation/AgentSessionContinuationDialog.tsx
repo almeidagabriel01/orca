@@ -44,6 +44,7 @@ import {
   chooseInitialContinuationAgent,
   isContinuationAgentAllowed
 } from './agent-session-continuation-selection'
+import { appStoreActions } from '@/store/actions'
 
 type AgentSessionContinuationDialogProps = {
   open: boolean
@@ -72,7 +73,7 @@ export function AgentSessionContinuationDialog({
   const abortRef = useRef<AbortController | null>(null)
   const agentFieldRef = useRef<HTMLDivElement>(null)
   const settings = useAppStore((state) => state.settings)
-  const updateSettings = useAppStore((state) => state.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
   const handleSetDefaultAgent = useCallback(
     (next: TuiAgent | 'blank'): void => {
       void updateSettings(buildDefaultAgentSettingsUpdate(next))

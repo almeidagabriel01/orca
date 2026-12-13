@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { resolveSchedulerSettings } from '../../../../../../shared/job-scheduler/job-scheduler-settings'
 
@@ -78,7 +79,7 @@ export function useQueueOffload(
   toggle: (next: boolean) => void
 } {
   const settings = useAppStore((state) => state.settings)
-  const updateSettings = useAppStore((state) => state.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
   const resolved = resolveSchedulerSettings(settings?.jobScheduler)
   const entry = useQueueOffloadStore((state) => state.byHost[hostId])
   const [saving, setSaving] = useState(false)

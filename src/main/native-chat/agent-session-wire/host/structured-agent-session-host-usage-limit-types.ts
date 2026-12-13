@@ -1,3 +1,4 @@
+import type { SupersededRunCheck } from '../recovery/superseded-scheduled-automation-sessions'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -44,4 +45,6 @@ export type StructuredAgentSessionUsageLimitAutoContinue = UsageLimitAccountSwit
   isAutomaticAccountSwitchingOn?: () => boolean
   /** Lowers a provider's switch floor if needed so the user's explicit switch pick covers this cut. */
   allowSwitchForCut?: (provider: string | undefined, turnEndedAt?: number) => void
+  /** True when a chat belongs to a scheduled automation run already replaced by a newer run. */
+  isSupersededRun?: SupersededRunCheck
 }

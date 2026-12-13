@@ -6,6 +6,7 @@ import {
   renderUsageFormatTemplate
 } from './usage-format-template'
 import { AlertTriangle } from 'lucide-react'
+import { antigravityChatBillingSource } from '@/components/provider-accounts/antigravity-chat-billing-words'
 import React from 'react'
 import { useSectionOnScreen } from '../../right-sidebar/source-control/panel/section-viewport-presence'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -16,6 +17,7 @@ import {
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
 import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import { StatusBarChatBillingChip } from './StatusBarChatBillingChip'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
 import { UsageBar } from './usage-meter'
 import { UsageErrorAlert, getUsageChipDescription } from './UsageErrorAlert'
@@ -315,6 +317,12 @@ function ProviderSegmentBody({
         measuring={measuring}
       />
     )
+  }
+
+  const billing = antigravityChatBillingSource(p.usageMetadata?.chatBilledMethod, t)
+  if (billing) {
+    const props = { provider, billing, chipClass, icon, compact, measuring, hostLabel }
+    return <StatusBarChatBillingChip {...props} />
   }
 
   if (p.status === 'unavailable') {

@@ -65,12 +65,19 @@ export function createAgentCliHostStatus<S extends HostStatusState>(
         write(key, { state: 'checked', error: undefined })
       }
     },
-    failed: (key: string, error: unknown): void =>
+    /** Still asked (so rechecks apply), but a failure must not hold off the next ask for the interval. */
+    failed: (key: string, error: unknown, scope: string): void => {
+      checkedAt.get(key)?.set(scope, 0)
       write(key, {
         state: 'unknown',
         error: error instanceof Error ? error.message : String(error)
-      }),
-    without: (hostStatus: Record<string, AgentCliHostStatus>, keys: readonly string[]) =>
-      Object.fromEntries(Object.entries(hostStatus).filter(([key]) => !keys.includes(key)))
+      })
+    },
+    forget: (keys: readonly string[]): void =>
+      set((state) => ({
+        hostStatus: Object.fromEntries(
+          Object.entries(state.hostStatus).filter(([key]) => !keys.includes(key))
+        )
+      }))
   }
 }

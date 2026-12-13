@@ -33,7 +33,7 @@ export function renderAgentsSettingsSection(
       searchEntries={navigation.getSectionSearchEntries('agents')}
     >
       {view.isSectionMounted('agents') ? (
-        <div className="space-y-8">
+        <div className="space-y-10">
           {/* A web page's server is set from a desktop; its caption names "this computer". */}
           {model.showDesktopOnlySettings || model.settingsHostScope.target.kind === 'local' ? (
             // Why distinct keys: siblings sharing a key keep the previous host's card on a host switch.
@@ -108,6 +108,7 @@ export function renderAccountsSettingsSection(
   return (
     <SettingsSection
       id="accounts"
+      hideHeader={model.settingsHostScope.available}
       title={t('auto.components.settings.Settings.4198aae333', 'AI provider accounts')}
       description={t(
         'auto.components.settings.Settings.21f09426ea',

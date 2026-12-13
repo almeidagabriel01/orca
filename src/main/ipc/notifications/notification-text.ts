@@ -1,4 +1,5 @@
 import { formatAgentTypeLabel } from '../../../shared/agent-status/presentation/agent-type-label'
+import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 
 export type NotificationTranslator = (key: string, fallback: string) => string
 
@@ -18,14 +19,9 @@ export function normalizeNotificationText(
   maxLength: number
 ): string {
   const normalized = value?.replace(/\s+/g, ' ').trim() ?? ''
-  if (normalized.length <= maxLength) {
-    return normalized
-  }
-  const truncated = normalized.slice(0, maxLength - 1)
-  const lastCode = truncated.charCodeAt(truncated.length - 1)
-  const safeTruncated =
-    lastCode >= 0xd800 && lastCode <= 0xdbff ? truncated.slice(0, -1) : truncated
-  return `${safeTruncated}…`
+  return normalized.length <= maxLength
+    ? normalized
+    : `${sliceAtCodeUnitLimit(normalized, maxLength - 1)}…`
 }
 
 export const NOTIFICATION_AGENT_LABEL_MAX_LENGTH = 40

@@ -150,7 +150,6 @@ describe('resolveAntigravityAccountView', () => {
         usedPercent: r.window?.usedPercent
       }))
     ).toEqual([
-      // Fork: a group's windows read shortest first (5h before 7d), like the desktop bar.
       { label: 'Gemini · 5h', usedPercent: 0 },
       { label: 'Gemini · 7d', usedPercent: 57 },
       { label: 'Claude/GPT · 7d', usedPercent: 16 }

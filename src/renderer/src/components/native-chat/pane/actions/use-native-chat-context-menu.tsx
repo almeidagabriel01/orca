@@ -6,7 +6,7 @@ import {
   type PointerEventHandler,
   type RefObject
 } from 'react'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { formatNativeChatQuote } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from '../../selection-quotes/native-chat-transcript-selection'
 import { Clipboard, Copy, Image as ImageIcon, SquareTerminal } from 'lucide-react'
@@ -91,7 +91,9 @@ export type UseNativeChatContextMenuArgs = {
 } & NativeChatContextMenuTargetArgs
 
 export type NativeChatContextMenuTargetArgs = {
-  messageListRef?: RefObject<Partial<Pick<NativeChatMessageListHandle, 'messageCopyText'>> | null>
+  messageListRef?: RefObject<Partial<
+    Pick<NativeChatMessageListHandle, 'messageCopyText' | 'messageReplyBot'>
+  > | null>
   /** A function resolves per link, for a transcript whose rows come from several workspaces. */
   fileLinkContext?: NativeChatFileLinkContext | null | NativeChatLinkContextResolver
   rewind?: NativeChatRewindSurface
@@ -259,14 +261,18 @@ export function useNativeChatContextMenu({
           composerRef={composerRef}
           enabled={enabled && !(state.open && hasItems)}
         />
-        <DropdownMenuTrigger asChild>
-          <button
-            aria-hidden
-            tabIndex={-1}
-            className="pointer-events-none fixed size-px opacity-0"
-            style={{ left: state.point.x, top: state.point.y }}
-          />
-        </DropdownMenuTrigger>
+        {/* Portal to body so viewport-relative clientX/clientY coordinates are unaffected by container-type:size on NativeChatSurface. */}
+        {createPortal(
+          <DropdownMenuTrigger asChild>
+            <button
+              aria-hidden
+              tabIndex={-1}
+              className="pointer-events-none fixed size-px opacity-0"
+              style={{ left: state.point.x, top: state.point.y }}
+            />
+          </DropdownMenuTrigger>,
+          document.body
+        )}
         <DropdownMenuContent
           data-native-chat-context-menu=""
           className="min-w-56"

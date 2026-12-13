@@ -26,6 +26,7 @@ import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { useAccountOwnerUsage } from '@/components/status-bar/usage/use-owner-usage-rate-limits'
 import { useNativeChatOrcaStopView } from '../../messages/notices/native-chat-orca-stop-context'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
@@ -72,8 +73,6 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
     owner,
     useAppStore((state) => state.rateLimits)
   )
-  const fetchInactiveClaudeUsage = useAppStore((state) => state.fetchInactiveClaudeAccountUsage)
-  const fetchInactiveCodexUsage = useAppStore((state) => state.fetchInactiveCodexAccountUsage)
   // Set only where a usage-limit row provides it; the composer has no schedule to name.
   const stop = useNativeChatOrcaStopView()
   const auto = stop.usageLimitTurnItemId === null ? null : stop.usageLimitAutoContinue
@@ -95,8 +94,8 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
       onOpen={() => {
         if (target.kind === 'local') {
           setAccountsRevision((revision) => revision + 1)
-          void fetchInactiveClaudeUsage()
-          void fetchInactiveCodexUsage()
+          void appStoreActions.fetchInactiveClaudeAccountUsage()
+          void appStoreActions.fetchInactiveCodexAccountUsage()
         } else {
           const stream = currentOwnerAccountsStream(target.environmentId)
           void fetchProviderAccountsSnapshot(target)

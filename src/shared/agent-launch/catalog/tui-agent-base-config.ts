@@ -14,7 +14,9 @@ export const CLAUDE_CONFIG_SOURCE: TuiAgentConfigSource = {
   draftPasteReadySignal: 'claude-composer-prompt',
   workerStartReadsComposerMarker: true,
   // Why: Claude decodes CSI-u Ctrl+Enter on local ConPTY; CR made a remapped ctrl+enter act as Enter (#29711).
-  ctrlEnterEncoding: 'csi-u'
+  ctrlEnterEncoding: 'csi-u',
+  // Why: mitigation for Claude Code reading CSI 3;5~ as Delete, even in kitty mode; \ed deletes the next word (#65693).
+  ctrlDeleteEncoding: 'esc-d'
 }
 export const CODEX_CONFIG_SOURCE: TuiAgentConfigSource = {
   detectCmd: 'codex',

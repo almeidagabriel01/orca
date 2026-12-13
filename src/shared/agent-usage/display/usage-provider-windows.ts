@@ -18,7 +18,7 @@ type ProviderUsageWindows = {
   weekly: RateLimitWindow | null
   fableWeekly?: RateLimitWindow | null
   monthly?: RateLimitWindow | null
-  buckets?: readonly (RateLimitWindow & { name: string })[]
+  buckets?: readonly (RateLimitWindow & { name: string; group?: string })[]
   prepaidBalance?: PrepaidAccountBalance | null
 }
 
@@ -64,53 +64,48 @@ export function hasUsageData(provider: ProviderUsageWindows): boolean {
   )
 }
 
-function sortGroupedBuckets<T extends RateLimitWindow & { name: string; group?: string }>(
+// Shortest window first; an unknown window (0) sorts last. Stable, so ties keep the provider's order.
+export function compareUsageWindows(a: RateLimitWindow, b: RateLimitWindow): number {
+  if (a.windowMinutes === b.windowMinutes) {
+    return 0
+  }
+  if (a.windowMinutes === 0) {
+    return 1
+  }
+  if (b.windowMinutes === 0) {
+    return -1
+  }
+  return a.windowMinutes - b.windowMinutes
+}
+
+// Why: providers list a pool's windows in any order; 5h before weekly keeps rows comparable.
+function orderBucketsWithinPools<T extends RateLimitWindow & { group?: string }>(
   buckets: readonly T[]
-): T[] {
-  if (!buckets.some((bucket) => Boolean(bucket.group))) {
-    return [...buckets]
+): readonly T[] {
+  if (!buckets.some((bucket) => bucket.group !== undefined)) {
+    return buckets
   }
-  const grouped = new Map<string, T[]>()
-  const ungrouped: T[] = []
-  for (const bucket of buckets) {
-    if (bucket.group) {
-      const list = grouped.get(bucket.group) ?? []
-      list.push(bucket)
-      grouped.set(bucket.group, list)
-    } else {
-      ungrouped.push(bucket)
+  const poolStart = new Map<string, number>()
+  const ranked = buckets.map((bucket, index) => {
+    const start = bucket.group === undefined ? index : (poolStart.get(bucket.group) ?? index)
+    if (bucket.group !== undefined) {
+      poolStart.set(bucket.group, start)
     }
-  }
-  const sorted: T[] = []
-  for (const list of grouped.values()) {
-    sorted.push(
-      ...[...list].sort((a, b) => {
-        if (a.windowMinutes === b.windowMinutes) {
-          return 0
-        }
-        if (a.windowMinutes === 0) {
-          return 1
-        }
-        if (b.windowMinutes === 0) {
-          return -1
-        }
-        return a.windowMinutes - b.windowMinutes
-      })
-    )
-  }
-  sorted.push(...ungrouped)
-  return sorted
+    return { bucket, start }
+  })
+  return ranked
+    .sort((a, b) => a.start - b.start || compareUsageWindows(a.bucket, b.bucket))
+    .map(({ bucket }) => bucket)
 }
 
 /** The usage windows a provider shows, in order; session and weekly stay as null placeholders. */
 export function getUsageWindowSections(p: ProviderUsageWindows): UsageWindowSection[] {
   if (p.buckets?.length) {
-    const orderedBuckets = sortGroupedBuckets(p.buckets)
     // Drop the rollup only when it repeats a listed weekly pool.
     const { weekly } = p
     const weeklyDuplicatesBucket =
       weekly !== null &&
-      orderedBuckets.some(
+      p.buckets.some(
         (bucket) =>
           bucket.windowMinutes === WEEKLY_WINDOW_MINUTES &&
           bucket.usedPercent === weekly.usedPercent &&
@@ -125,7 +120,7 @@ export function getUsageWindowSections(p: ProviderUsageWindows): UsageWindowSect
           bucket.name === CURSOR_OTHER_MODELS_BUCKET_NAME
       )
     return [
-      ...orderedBuckets.map((bucket) => ({
+      ...orderBucketsWithinPools(p.buckets).map((bucket) => ({
         kind: 'bucket' as const,
         name: bucket.name,
         window: bucket

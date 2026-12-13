@@ -14,7 +14,7 @@ import {
   structuredLaunchModelSeedOptions
 } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
-import type { CoordinatorChatPermission } from '../worker-chat-permission'
+import { workerChatPermissionMode, type CoordinatorChatPermission } from '../worker-chat-permission'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
   agentChatPermissionModes,
@@ -142,23 +142,19 @@ export async function createStructuredWorkerSessionForWorktree(args: {
   effects: WorkerEffect[]
   person: NewChatTabPerson
 }): Promise<Awaited<ReturnType<typeof createStructuredWorkerSession>>> {
+  const settings = args.runtime.requireStore().getSettings()
   const requested = narrowStructuredLaunchSeedOptions(args.launchPreferences)
   const selection = requested?.model
     ? supportedStructuredSeedOptions(
         args.agent,
-        structuredLaunchModelSeedOptions(args.runtime.requireStore().getSettings(), args.agent, {
+        structuredLaunchModelSeedOptions(settings, args.agent, {
           ...requested,
           model: requested.model
         })
       )
     : requested
   const support = agentChatPermissionModes(args.agent)
-  const { parentPermission } = args
-  // Another agent's own settings say nothing about this one's: it takes the new-chat default.
-  const inheritedMode =
-    parentPermission?.mode === 'own' && parentPermission.agent !== args.agent
-      ? undefined
-      : parentPermission?.mode
+  const inheritedMode = workerChatPermissionMode(args.parentPermission, args.agent, settings)
   // The create's explicit account wins over the project's seed. Only Claude chats take one.
   const account =
     args.accountChoice && agentSupportsChatAccountChoice(args.agent)

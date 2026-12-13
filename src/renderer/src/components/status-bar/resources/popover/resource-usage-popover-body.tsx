@@ -1,5 +1,5 @@
 import React, { type Dispatch, type SetStateAction } from 'react'
-import { ArrowDown, ChevronsDownUp, ChevronsUpDown, Search, Terminal } from 'lucide-react'
+import { ArrowDown, ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -20,9 +20,7 @@ import {
   CPU_COLUMN_CLS,
   MEM_COLUMN_CLS,
   METRIC_COLUMNS_CLS,
-  RESOURCE_ROW_CLS,
-  RESOURCE_SCROLL_CLS,
-  ResourceRowLead
+  RESOURCE_SCROLL_CLS
 } from './resource-usage-metrics'
 import type { getResourceMemoryMetricCopy } from './resource-memory-metric-copy'
 import { BrowserProcessesRow, SharedAgentProcessesRow } from './resource-usage-chat-row'
@@ -343,45 +341,4 @@ function SortHeaderButton({
       {!arrowFirst && arrow}
     </button>
   )
-}
-
-/** The footer's orphan-terminal row, only while there are any; Space follows it. */
-export function renderResourceUsagePopoverFooter(
-  {
-    orphanCount,
-    handleKillOrphans
-  }: {
-    orphanCount: number
-    handleKillOrphans: () => Promise<void>
-  },
-  t: Translate = translate
-): React.JSX.Element | null {
-  return orphanCount > 0 ? (
-    <div className={RESOURCE_ROW_CLS}>
-      <ResourceRowLead level={0} icon={<Terminal className="size-3" aria-hidden />}>
-        <span className="min-w-0 flex-1 truncate">
-          {t('resourceManager.terminalsWithNoTab', '{{count}} terminals with no tab', {
-            count: orphanCount,
-            defaultValue_one: '{{count}} terminal with no tab'
-          })}
-        </span>
-      </ResourceRowLead>
-      <Button
-        variant="ghost"
-        size="xs"
-        className="-mr-2 shrink-0"
-        onClick={() => void handleKillOrphans()}
-        aria-label={t(
-          'resourceManager.endTerminalsWithNoTab',
-          'End {{count}} terminals with no tab',
-          {
-            count: orphanCount,
-            defaultValue_one: 'End {{count}} terminal with no tab'
-          }
-        )}
-      >
-        {t('resourceManager.pty.endShort', 'End')}
-      </Button>
-    </div>
-  ) : null
 }

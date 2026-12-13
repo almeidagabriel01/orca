@@ -1,5 +1,5 @@
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { RateLimitServiceInactiveAccounts } from './service-inactive-accounts'
+import { RateLimitServiceCursorRefresh } from './service-cursor-refresh'
 import {
   runSwitchAccountCheck,
   type SwitchAccountCheckProvider
@@ -8,7 +8,7 @@ import { verifySingleInactiveAntigravityAccount } from './service-inactive-antig
 import type { SwitchAccountCheckResult } from './service-types'
 import { isClaudeReadingSpent } from './claude-account-spent'
 
-export abstract class RateLimitServiceSwitchVerification extends RateLimitServiceInactiveAccounts {
+export abstract class RateLimitServiceSwitchVerification extends RateLimitServiceCursorRefresh {
   /** A saved Claude account (or the System default's usage key) whose last reading has its 5-hour
    *  or weekly window spent until a reset still ahead. */
   claudeAccountSpent(usageId: string, now = Date.now()): boolean {

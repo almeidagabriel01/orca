@@ -90,6 +90,7 @@ export type RuntimeStore = {
   installPendingOrcadMigrationReceivedBlobs?: Store['installPendingOrcadMigrationReceivedBlobs']
   installDeferredOrcadMigrationShellHistory?: Store['installDeferredOrcadMigrationShellHistory']
   hasPendingOrcadMigrationShellHistory?: Store['hasPendingOrcadMigrationShellHistory']
+  whenOrcadMigrationTerminalHistoryInstalled?: Store['whenOrcadMigrationTerminalHistoryInstalled']
   peekOrcadMigrationTerminalRestoreHint?: Store['peekOrcadMigrationTerminalRestoreHint']
   consumeOrcadMigrationTerminalRestoreHint?: Store['consumeOrcadMigrationTerminalRestoreHint']
   persistPtyBinding?: Store['persistPtyBinding']
@@ -114,6 +115,7 @@ export type RuntimeStore = {
   assertAutomationOwnerFence?: Store['assertAutomationOwnerFence']
   automationOwnerPrecondition?: Store['automationOwnerPrecondition']
   automationChangeSelector?: Store['automationChangeSelector']
+  getAutomationRunsSnapshot?: Store['getAutomationRunsSnapshot']
   listAutomationRuns?: Store['listAutomationRuns']
   isAutomationStorageUnverified?: Store['isAutomationStorageUnverified']
   listAutomationRunsByAutomation?: Store['listAutomationRunsByAutomation']
@@ -137,6 +139,9 @@ export type RuntimeStore = {
   getSettings(): {
     computerAwakeMode?: GlobalSettings['computerAwakeMode']
     keepComputerAwakeWhileAgentsRun?: GlobalSettings['keepComputerAwakeWhileAgentsRun']
+    agentCliUpdateMode?: GlobalSettings['agentCliUpdateMode']
+    checkAgentCliUpdates?: boolean
+    agentCliAutoUpdatePromptSeen?: boolean
     telemetry?: GlobalSettings['telemetry']
     browserClientHostedRemoteEnabled?: GlobalSettings['browserClientHostedRemoteEnabled']
     autoRenameBranchFromWork?: GlobalSettings['autoRenameBranchFromWork']
@@ -267,6 +272,7 @@ export type RuntimeStore = {
     nativeChatIdleStopMinutes?: GlobalSettings['nativeChatIdleStopMinutes']
     nativeChatIdleCompaction?: GlobalSettings['nativeChatIdleCompaction']
     jobScheduler?: GlobalSettings['jobScheduler']
+    nativeChatClaudeArtifactTool?: GlobalSettings['nativeChatClaudeArtifactTool']
     nativeChatInlineVisuals?: GlobalSettings['nativeChatInlineVisuals']
     nativeChatPromptSuggestions?: GlobalSettings['nativeChatPromptSuggestions']
     experimentalSharedCodexServers?: GlobalSettings['experimentalSharedCodexServers']

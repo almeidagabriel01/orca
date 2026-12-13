@@ -12,8 +12,8 @@ import { NativeChatBackgroundTasksStatus } from '../NativeChatBackgroundTasksSta
 import type { WorkerDockRowView } from './WorkerDockRow'
 import { SOURCE, seed, worker, type Seed } from './worker-dock-seed-fixture'
 import { WorkerDockProviderDetailsDialog } from './WorkerDockProviderDetailsDialog'
-import { openWorkerDockRow } from './worker-dock-open'
-import { Toaster } from '@/components/ui/sonner'
+import { useWorkerDockExpandedDetail } from './worker-dock-open'
+import { useHarnessDismissals } from './worker-dock-harness-dismiss-fixture'
 
 // A live strip for the rendered interaction suite (tests/tools/worker-dock-rendered): it keeps its
 // own open state and answers Stop, Clear and Clear all the way the host does, a moment later.
@@ -147,28 +147,13 @@ function Harness({
       all.splice(all.indexOf(api), 1)
     }
   }, [count, events, remote, reads])
-  const [cleared] = useState(() => new Map<string, WorkerDockRowView>())
   const record = (event: WorkerDockHarnessEvent) => events.push(event)
+  const dismiss = useHarnessDismissals(setRows, record)
   const rpc = useLatestHandler(
     async ({ method, params }: Parameters<typeof window.api.runtime.call>[0]) => {
       if (method === 'orchestration.workerDockAcknowledge') {
         const { settlements, acknowledged } = WorkerDockAcknowledge.parse(params)
-        const ids = new Set(settlements.map((item) => item.dispatchId))
-        record({
-          action: acknowledged ? (ids.size > 1 ? 'clear-all' : 'clear') : 'restore',
-          id: settlements.map((item) => item.dispatchId).join(',')
-        })
-        if (acknowledged) {
-          for (const row of rows) {
-            if (ids.has(row.dispatchId)) {
-              cleared.set(row.dispatchId, row)
-            }
-          }
-          setRows((current) => current.filter((row) => !ids.has(row.dispatchId)))
-        } else {
-          const restored = [...ids].flatMap((id) => cleared.get(id) ?? [])
-          setRows((current) => [...restored, ...current])
-        }
+        dismiss(settlements, acknowledged)
       } else if (method === 'orchestration.workerDockStop') {
         const { dispatch } = WorkerDockStop.parse(params)
         const row = rows.find((item) => item.dispatchId === dispatch)
@@ -192,6 +177,14 @@ function Harness({
     [rows]
   )
   const owner = useWorkerDockOwnerActions(LOCAL, `orca_session_id:${SOURCE}`, identities)
+  const rowDetail = useWorkerDockExpandedDetail({
+    expanded,
+    target: LOCAL,
+    resolveRow: (id) => {
+      const row = rows.find((item) => item.id === id)
+      return row && { row, reasonCurrent: true }
+    }
+  })
   return (
     <>
       <NativeChatBackgroundTasksStatus
@@ -206,7 +199,12 @@ function Harness({
         indicatorActive
         isVisible
         expanded={expanded}
-        onExpandedChange={setExpanded}
+        onExpandedChange={(value) => {
+          if (!value) {
+            rowDetail.clear()
+          }
+          setExpanded(value)
+        }}
         onStop={(id) => {
           if (id) {
             record({ action: 'remote-stop', id })
@@ -221,16 +219,16 @@ function Harness({
         loadWindow={lazy ? loadWindow : undefined}
         onShowProviderDetails={details ? (row, opener) => setShown({ row, opener }) : undefined}
         workerIdentities={identities}
-        onOpenWorker={(row) => {
+        onOpenWorker={(row, opener) => {
           record({ action: 'open', id: row.id })
           if (realOpen) {
-            openWorkerDockRow(row, LOCAL)
+            rowDetail.openOrToggle(row, opener)
           }
         }}
+        expandedWorkerDetail={rowDetail.active}
         onWorkerAction={owner.action}
         onClearAll={owner.clearAll}
       />
-      {realOpen ? <Toaster toastOptions={{ className: 'font-sans text-sm' }} /> : null}
       {shown ? (
         <WorkerDockProviderDetailsDialog
           row={shown.row}
@@ -294,10 +292,14 @@ function failedRow(width: number) {
 }
 export const failedLong720 = failedRow(720)
 export const failedLong320 = failedRow(320)
-// A failed row whose worker can't be opened here: the click shows the open-failure toast.
+// A failed row whose host has nothing to open: clicking expands the reason inline, with Clear.
 export const failedOpenToast720 = defineFixture({
   width: 720,
-  render: () => workerDockFixturePane(<Harness count={1} failed={1} realOpen open />)
+  render: () => workerDockFixturePane(<Harness count={3} failed={1} realOpen open />),
+  interact: async (frame) => {
+    frame.querySelector<HTMLButtonElement>('[data-worker-dock-open="dock:0"]')?.click()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
 })
 // The first two detail reads fail; a later key press recovers the last row.
 export const lazyFailingOpen720 = defineFixture({

@@ -28,6 +28,7 @@ import {
 import { useCodexResetAction } from './use-codex-reset-action'
 import { canOfferReset } from '../usage/usage-row-actions'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
+import { appStoreActions } from '@/store/actions'
 
 const EMPTY_CODEX_ACCOUNTS: CodexRateLimitAccountsState = emptyCodexAccountsState()
 
@@ -39,10 +40,10 @@ export function useCodexSwitcherController(
 ) {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
-  const openSettingsPage = useAppStore((s) => s.openSettingsPage)
-  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
-  const refreshCodexRateLimitsForTarget = useAppStore((s) => s.refreshCodexRateLimitsForTarget)
-  const fetchInactiveCodexAccountUsage = useAppStore((s) => s.fetchInactiveCodexAccountUsage)
+  const openSettingsPage = appStoreActions.openSettingsPage
+  const openSettingsTarget = appStoreActions.openSettingsTarget
+  const refreshCodexRateLimitsForTarget = appStoreActions.refreshCodexRateLimitsForTarget
+  const fetchInactiveCodexAccountUsage = appStoreActions.fetchInactiveCodexAccountUsage
   const settings = useAppStore((s) => getCodexSwitcherSettings(s.settings))
   const { target: runtimeTarget, wslHostDistro } = owner
   const activeRuntimeEnvironmentId = runtimeTargetEnvironmentId(runtimeTarget)

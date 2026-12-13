@@ -217,6 +217,7 @@ import {
   BotGitHubDefaultBot,
   BotGitHubUnlink,
   BotGitHubUsers,
+  BotIMessageSetup,
   BotLarkAppId,
   BotLarkConnectManual,
   BotLarkDisconnect,
@@ -668,6 +669,11 @@ import {
   GmailSendParams
 } from './google-write-params'
 import {
+  AgentCliAutoPlanParams,
+  AgentCliAutoResultParams,
+  AgentCliAutoRunParams,
+  AgentCliConsentGetParams,
+  AgentCliConsentSetParams,
   AgentCliUpdateCheckParams,
   AgentCliUpdateRunParams
 } from './host-management/agent-cli-update-params'
@@ -1008,6 +1014,7 @@ import {
   WorktreeSelector as WorktreeSelectorOfGitCoreParams
 } from './source-control/git-core-params'
 import {
+  GitBulkDiscard,
   GitBulkPaths,
   GitBulkStage,
   GitCheckout,
@@ -1373,7 +1380,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentActivity.marks': AgentActivityMarksParams,
   'agentActivity.orchestration': AgentActivityOrchestrationParams,
   'agentActivity.setRead': AgentActivitySetReadParams,
+  'agentCliUpdate.autoPlan': AgentCliAutoPlanParams,
+  'agentCliUpdate.autoReceipts': null,
+  'agentCliUpdate.autoResult': AgentCliAutoResultParams,
+  'agentCliUpdate.autoRun': AgentCliAutoRunParams,
   'agentCliUpdate.check': AgentCliUpdateCheckParams,
+  'agentCliUpdate.consentGet': AgentCliConsentGetParams,
+  'agentCliUpdate.consentSet': AgentCliConsentSetParams,
   'agentCliUpdate.run': AgentCliUpdateRunParams,
   'agentCliUpdate.subscribe': null,
   'agentHooks.prepareCodexForWslPane': PrepareCodexForWslPaneParams,
@@ -1562,6 +1575,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.groups.stop': BotGroupStop,
   'bots.groups.turnRows': BotGroupTurnRows,
   'bots.groups.update': BotGroupUpdate,
+  'bots.imessage.setup': BotIMessageSetup,
   'bots.import.done': BotImportDoneCard,
   'bots.import.plan': BotImportPlanCard,
   'bots.import.sources': BotImportSources,
@@ -1933,7 +1947,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'git.blame': GitBlame,
   'git.branchCompare': GitBranchCompare,
   'git.branchDiff': GitBranchDiff,
-  'git.bulkDiscard': GitBulkPaths,
+  'git.bulkDiscard': GitBulkDiscard,
   'git.bulkStage': GitBulkStage,
   'git.bulkUnstage': GitBulkPaths,
   'git.cancelGenerateCommitMessage': WorktreeSelectorOfGitCoreParams,

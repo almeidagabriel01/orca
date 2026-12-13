@@ -3,10 +3,7 @@ import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { i18n, loadRendererUiLanguage } from '@/i18n/i18n'
 import { renderResourceUsageSummary } from './resource-usage-popover-summary'
 import { ResourceHostCards } from './resource-usage-hosts-summary'
-import {
-  renderResourceUsagePopoverBody,
-  renderResourceUsagePopoverFooter
-} from './resource-usage-popover-body'
+import { renderResourceUsagePopoverBody } from './resource-usage-popover-body'
 import type { SortOption } from './resource-usage-resource-tree'
 import { getResourceMemoryMetricCopy } from './resource-memory-metric-copy'
 import type { ResourceHostSummary } from './resource-host-summary'
@@ -84,10 +81,6 @@ function Popover({
         appCollapsed,
         setAppCollapsed,
         daemonUnreachable: true
-      })}
-      {renderResourceUsagePopoverFooter({
-        orphanCount: 0,
-        handleKillOrphans: async () => {}
       })}
     </div>
   )

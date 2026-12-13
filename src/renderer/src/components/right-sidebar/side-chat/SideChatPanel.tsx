@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MessageSquareText, PanelRightClose, Plus, X } from 'lucide-react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'

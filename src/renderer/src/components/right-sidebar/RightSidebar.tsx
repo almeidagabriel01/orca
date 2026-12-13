@@ -3,7 +3,7 @@ import { useSharedBotPendingBot } from '@/lib/shared-bot-pending-open'
 import { RightSidebarPendingBotChats } from './RightSidebarPendingBotChats'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import { useAppStore } from '@/store/index'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
@@ -23,11 +23,7 @@ import {
 } from './activity-bar/activity-bar-arrangement'
 import { getActiveChecksStatus } from './checks-panel/status/active-checks-status'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
-import {
-  clampRightSidebarPanelWidth,
-  computeMaxRightSidebarPanelWidth,
-  RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH as ACTIVITY_BAR_SIDE_WIDTH
-} from './layout/right-sidebar-width'
+import { selectRightSidebarActivityBarWidth } from './layout/right-sidebar-width'
 import { useTranslate } from '@/i18n/use-translate'
 import { RightSidebarResizeHandle, useWidthReadout } from './layout/right-sidebar-resize-handle'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
@@ -55,9 +51,9 @@ import {
 } from './layout/right-sidebar-titlebar-drag-regions'
 import { useRightSidebarActivityItems } from './activity-bar/use-right-sidebar-activity-items'
 import { useRightSidebarTabRouting } from './activity-bar/use-right-sidebar-tab-routing'
-import { useWindowWidth } from './layout/use-window-width'
 import { useRightSidebarPanelWidth } from './layout/use-right-sidebar-panel-width'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
+import { appStoreActions } from '@/store/actions'
 
 function RightSidebarInner(): React.JSX.Element {
   const t = useTranslate()
@@ -76,7 +72,7 @@ function RightSidebarInner(): React.JSX.Element {
   const settingsFocusRequested = useAppStore((s) => s.aiVaultSearchFocusRequested)
   const lastRouteRequestId = useRef(routeRequestId)
   const [focusVaultSearch, setFocusVaultSearch] = useState(false)
-  const toggleRightSidebar = useAppStore((s) => s.toggleRightSidebar)
+  const toggleRightSidebar = appStoreActions.toggleRightSidebar
   // Creation keeps the prior worktree active until handoff, so its panels would show that worktree.
   const creatingWorktree = useAppStore(selectWorktreeCreationSurfaceShown)
   const pendingBot = useSharedBotPendingBot()
@@ -84,7 +80,7 @@ function RightSidebarInner(): React.JSX.Element {
     s.rightSidebarOpen && !creatingWorktree ? getActiveChecksStatus(s) : null
   )
   const activityBarPosition = useAppStore((s) => s.activityBarPosition)
-  const setActivityBarPosition = useAppStore((s) => s.setActivityBarPosition)
+  const setActivityBarPosition = appStoreActions.setActivityBarPosition
   const [topActivityStripWidth, setTopActivityStripWidth] = useState<number | null>(null)
   const {
     visibleItems: availableItems,
@@ -110,8 +106,8 @@ function RightSidebarInner(): React.JSX.Element {
       hidden: s.activityBarHidden
     }))
   )
-  const setOrder = useAppStore((s) => s.setActivityBarOrder)
-  const setBotOrder = useAppStore((s) => s.setActivityBarBotOrder)
+  const setOrder = appStoreActions.setActivityBarOrder
+  const setBotOrder = appStoreActions.setActivityBarBotOrder
   const orderedItems = useMemo(
     () =>
       arrangeActivityItems(availableItems, activityOrderForPage({ order, botOrder }, isBotPage)),
@@ -155,21 +151,13 @@ function RightSidebarInner(): React.JSX.Element {
 
   useCancelVaultSearchFocusOnPress(focusVaultSearch, setFocusVaultSearch)
 
-  const activityBarSideWidth = activityBarPosition === 'side' ? ACTIVITY_BAR_SIDE_WIDTH : 0
+  const activityBarSideWidth = selectRightSidebarActivityBarWidth({ activityBarPosition })
   const {
-    width: rightSidebarWidth,
-    setWidth: setRightSidebarWidth,
+    maxWidth,
+    renderedWidth: renderedRightSidebarWidth,
     minWidth: panelMinWidth,
-    reservedWidth
-  } = useRightSidebarPanelWidth(effectiveTab === 'side-chat', activityBarSideWidth)
-  const windowWidth = useWindowWidth()
-  const maxWidth = computeMaxRightSidebarPanelWidth(windowWidth, reservedWidth, panelMinWidth)
-  const renderedRightSidebarWidth = clampRightSidebarPanelWidth(
-    rightSidebarWidth,
-    windowWidth,
-    reservedWidth,
-    panelMinWidth
-  )
+    setWidth: setRightSidebarWidth
+  } = useRightSidebarPanelWidth(effectiveTab === 'side-chat')
   const resizeHandleRef = useRef<HTMLDivElement | null>(null)
   const announceDraftWidth = useWidthReadout(resizeHandleRef)
   const { containerRef, isResizing, onResizeStart } = useSidebarResize<HTMLDivElement>({

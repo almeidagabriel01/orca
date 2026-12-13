@@ -4,6 +4,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { resolveSchedulerSettings } from '../../../../../../shared/job-scheduler/job-scheduler-settings'
 import type {
   HeavyCommandJob,
@@ -38,7 +39,7 @@ export function useHeavyPriority(
 ): HeavyPriority {
   const t = useTranslate()
   const settings = useAppStore((state) => state.settings)
-  const updateSettings = useAppStore((state) => state.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
   const local = hostId === 'local'
   const resolved = resolveSchedulerSettings(settings?.jobScheduler)
   const byName = new Map(

@@ -7,6 +7,7 @@ import {
 } from './account-name-field'
 import { renamingAccountKey } from './account-rename-runner'
 import { AccountCard, AccountCardTag } from './account-card'
+import { AccountRowMoreMenu } from './account-row-more-menu'
 
 /** The host login's card: its name (never "System default") or the editor, a default tag, and the pencil. */
 export function OwnLoginCard({
@@ -20,6 +21,7 @@ export function OwnLoginCard({
   onSelect,
   attention,
   detail,
+  card,
   t
 }: {
   model: AccountsPaneSectionModel
@@ -32,11 +34,15 @@ export function OwnLoginCard({
   onSelect: () => void
   attention?: boolean | string
   detail: React.ReactNode
+  /** Upstream card extras: accessible label, switching spinner, usage and its details. */
+  card?: Pick<React.ComponentProps<typeof AccountCard>, 'label' | 'selecting' | 'info' | 'usage'>
   t: Translate
 }): React.JSX.Element {
   const editing = isEditingAccountName(model, target)
+  const reapply = active && !disabled && !editing
   return (
     <AccountCard
+      {...card}
       title={
         editing
           ? renderAccountNameInput(model, target, account, t)
@@ -50,12 +56,24 @@ export function OwnLoginCard({
       selectDisabled={disabled}
       editing={editing}
       actions={
-        canRename ? (
-          <AccountRenameButton
-            t={t}
-            pending={model.renamingAccountKeys.has(renamingAccountKey(target))}
-            onRename={() => model.setEditingNameKey(renamingAccountKey(target))}
-          />
+        canRename || reapply ? (
+          <>
+            {canRename ? (
+              <AccountRenameButton
+                t={t}
+                pending={model.renamingAccountKeys.has(renamingAccountKey(target))}
+                onRename={() => model.setEditingNameKey(renamingAccountKey(target))}
+              />
+            ) : null}
+            {/* `actions` replaces the card's own menu, so the active card keeps "Switch again" here. */}
+            {reapply ? (
+              <AccountRowMoreMenu
+                accountLabel={card?.label ?? name ?? ''}
+                reapply={{ disabled: !!card?.selecting, onSelect }}
+                t={t}
+              />
+            ) : null}
+          </>
         ) : undefined
       }
     />

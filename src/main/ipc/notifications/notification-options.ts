@@ -1,6 +1,7 @@
+import { formatAgentTypeLabel } from '../../../shared/agent-status/presentation/agent-type-label'
 import {
   fillNotificationPlaceholders,
-  formatNotificationAgentLabel,
+  NOTIFICATION_AGENT_LABEL_MAX_LENGTH,
   normalizeNotificationText,
   type NotificationTranslator
 } from './notification-text'
@@ -25,11 +26,7 @@ const NOTIFICATION_MARKDOWN_SCAN_LIMIT = 4_096
 export function buildNotificationOptions(
   args: NotificationDispatchRequest,
   translate: NotificationTranslator = englishNotificationCopy
-): {
-  title: string
-  body: string
-  silent?: boolean
-} {
+): { title: string; body: string; silent?: boolean } {
   if (args.source === 'terminal-bell') {
     const attention = translate('notifications.bell.attentionRequested', 'Attention requested')
     const worktreeLabel = normalizeNotificationText(
@@ -100,13 +97,21 @@ function buildAgentTaskCompleteNotificationOptions(
     return null
   }
 
-  const agentLabel = formatNotificationAgentLabel(args.agentType)
+  const agentLabel = formatAgentTypeLabel(
+    normalizeNotificationText(args.agentType, NOTIFICATION_AGENT_LABEL_MAX_LENGTH),
+    translate('notifications.agentFallback', 'Agent')
+  )
   const worktreeContext = formatNotificationWorktreeContext(args, translate)
   const statusText = formatAgentNotificationStatusText(args, translate)
 
   return {
     title: `${worktreeContext} - ${agentLabel} ${statusText}`,
-    body: buildAgentTaskCompleteRichBody(args, translate) ?? `${agentLabel} ${statusText}.`
+    body:
+      buildAgentTaskCompleteRichBody(args, translate) ??
+      fillNotificationPlaceholders(
+        translate('notifications.agentTaskComplete.fallbackBody', '{{agentLabel}} {{statusText}}.'),
+        { agentLabel, statusText }
+      )
   }
 }
 
@@ -263,10 +268,7 @@ function agentFailureSentence(
 function buildAgentTaskCompleteFallbackNotificationOptions(
   args: NotificationDispatchRequest,
   translate: NotificationTranslator
-): {
-  title: string
-  body: string
-} {
+): { title: string; body: string } {
   return {
     title: fillNotificationPlaceholders(
       translate('notifications.taskComplete.title', 'Task complete in {{worktree}}'),

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store/index'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useProjectHostSetupProjection } from '@/store/projects/use-project-host-setup-projection'
@@ -317,7 +317,7 @@ export default function AiVaultPanel({
       {stripProgress ? <AiVaultScanProgressStrip {...stripProgress} /> : null}
 
       {!searching && error ? (
-        <div className="border-b border-sidebar-border px-3 py-2 text-xs text-destructive">
+        <div className="border-b border-sidebar-border px-3 py-2 text-xs text-destructive wrap-anywhere">
           {error}
         </div>
       ) : null}

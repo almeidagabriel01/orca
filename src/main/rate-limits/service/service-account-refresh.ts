@@ -139,8 +139,6 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceSwi
     this.refreshAndRead(this.fetchGrokOnly({ force: true }))
   refreshKimi = (): Promise<RateLimitState> =>
     this.refreshAndRead(this.fetchKimiOnly({ force: true, allowDisabled: true }))
-  refreshCursor = (): Promise<RateLimitState> =>
-    this.refreshAndRead(this.fetchCursorOnly({ force: true }))
   refreshCopilot = (): Promise<RateLimitState> =>
     this.refreshAndRead(this.fetchCopilotOnly({ force: true }))
   refreshOpenCodeGo = (): Promise<RateLimitState> =>

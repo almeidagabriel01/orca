@@ -32,7 +32,7 @@ import type { AgentSessionOwnerProbe } from '../../../../shared/agent-session/li
 import type { AgentJournalCursor } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type {
-  AgentSessionAccountHome,
+  AgentSessionAccountHome as AccountHome,
   SwitchAccountHomeResolver
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
@@ -123,7 +123,7 @@ export type StructuredAgentSessionProviderChild = StructuredAgentSessionProvider
   /** Launch-time permission mode, memory-only (updated if a first-start Auto falls back to Ask). */
   permissionMode?: AgentChatPermissionChoice
   /** The account home it was launched under, in memory only; absent when its adapter reports none. */
-  readonly accountHome?: AgentSessionAccountHome
+  readonly accountHome?: AccountHome
   /** The saved account it launched on, when its home can't tell (memory only). */
   readonly accountKey?: string
   /** The launch source that may publish observations for this child. */
@@ -183,6 +183,7 @@ export type StructuredAgentSessionHostSession = {
 }
 
 export type StructuredAgentSessionHostDeps = {
+  bindWorkerRuntime?: (id: string) => ((ran?: Record<string, string>) => void) | undefined
   readWorkerDockPresence?: (sessionId: string) => WorkerDockPresence | undefined
   /** The read gate's group membership, as a non-throwing predicate; absent means every session. */
   sessionMembershipCurrent?: (sessionId: string) => boolean
@@ -277,7 +278,7 @@ export type StructuredAgentSessionHostDeps = {
   launchAccountHome?: (
     record: AgentSessionRecord,
     purpose?: 'read' | 'identity' | 'switch'
-  ) => Promise<AgentSessionAccountHome | null>
+  ) => Promise<AccountHome | null>
   /** The account a launch of this chat runs on now: its own choice, else its project's default. */
   launchAccountChoice?: (
     record: Pick<AgentSessionRecord, 'accountChoice' | 'provider' | 'location'>

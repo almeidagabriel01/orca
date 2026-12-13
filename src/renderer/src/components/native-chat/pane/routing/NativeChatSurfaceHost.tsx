@@ -29,6 +29,7 @@ import {
   type ShownNativeChatSurfaceEntry,
   type StructuredAgentSessionTab
 } from './native-chat-surface-slots'
+import { appStoreActions } from '@/store/actions'
 
 const NativeChatView = lazy(() => import('../../NativeChatView'))
 
@@ -151,7 +152,7 @@ export const NativeChatSurfaceSlot = memo(function NativeChatSurfaceSlot({
   )
   const dockFocused = useSideChatDockStore((s) => s.focused)
   const isFocusedGroup = entry.isFocusedGroup && !(dockShown && dockFocused)
-  const focusGroup = useAppStore((state) => state.focusGroup)
+  const focusGroup = appStoreActions.focusGroup
   const focusOwningGroup = useCallback(
     (targetGroupId: string) => focusGroup(worktreeId, targetGroupId),
     [focusGroup, worktreeId]

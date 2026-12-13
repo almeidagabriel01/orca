@@ -15,6 +15,7 @@ import { usageBarClass } from './usage-health-tone'
 import { SEVERITY_TEXT_CLASS } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
 import { getUsageSeverity } from '../../../../../shared/agent-usage/pace/usage-pace'
+import { appStoreActions } from '@/store/actions'
 
 /**
  * Track stays neutral; the fill is the displayed %, colored by the user's limits on real use with
@@ -98,7 +99,7 @@ export function UsageDisplayToggle({
 }): React.JSX.Element {
   const t = useTranslate()
   const display = normalizeUsagePercentageDisplay(useAppStore((s) => s.usagePercentageDisplay))
-  const setDisplay = useAppStore((s) => s.setUsagePercentageDisplay)
+  const setDisplay = appStoreActions.setUsagePercentageDisplay
   const label = useUsageDisplayLabel(display)
   const next: UsagePercentageDisplay = display === 'used' ? 'remaining' : 'used'
   const actionLabel =

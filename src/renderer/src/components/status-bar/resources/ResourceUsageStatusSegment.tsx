@@ -1,5 +1,5 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Activity, Terminal } from 'lucide-react'
+import { Activity, Sparkles, Terminal } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ResourcePtyPanel, type ResourcePtyEndAllConfirmation } from './pty/ResourcePtyPanel'
 import React, { useRef, useState } from 'react'
@@ -24,14 +24,14 @@ import {
   renderResourceUsagePopoverHeaderActions,
   renderResourceUsageSummary
 } from './popover/resource-usage-popover-summary'
+import { renderResourceUsagePopoverBody } from './popover/resource-usage-popover-body'
 import {
-  renderResourceUsagePopoverBody,
-  renderResourceUsagePopoverFooter
-} from './popover/resource-usage-popover-body'
+  OrphanTerminalsBanner,
+  ResourceUsageCleanupPanel
+} from './popover/resource-usage-cleanup-panel'
 import { renderResourceUsageKillDialog } from './popover/resource-usage-kill-dialog'
 import { ResourceHostCards } from './popover/resource-usage-hosts-summary'
 import { setAllHostSectionsCollapsed } from './popover/resource-host-section'
-import { WorkspaceSpaceCompactPanel } from '../workspace-storage/WorkspaceSpaceCompactPanel'
 
 export const ResourceUsageStatusSegment = React.memo(
   function ResourceUsageStatusSegment(): React.JSX.Element {
@@ -86,6 +86,7 @@ export const ResourceUsageStatusSegment = React.memo(
       handleOpenWorkspaceCleanup,
       handleKillSession,
       handleKillOrphans,
+      endingOrphans,
       runKillConfirmed,
       openSpaceResults
     } = controller
@@ -159,15 +160,26 @@ export const ResourceUsageStatusSegment = React.memo(
                       </span>
                     )}
                   </TabsTrigger>
+                  <TabsTrigger value="cleanup">
+                    <Sparkles aria-hidden="true" className="size-3" />
+                    {t('resourceManager.cleanup.tab', 'Cleanup')}
+                    {orphanCount > 0 ? (
+                      <span className="rounded-full bg-status-warning-background px-1.5 py-0.5 text-[10px] leading-none font-semibold text-status-warning-text tabular-nums">
+                        {orphanCount}
+                      </span>
+                    ) : spaceScanReady ? (
+                      <span className="size-1.5 rounded-full bg-theme-accent" aria-hidden />
+                    ) : null}
+                  </TabsTrigger>
                 </TabsList>
                 <div className="min-w-0 flex-1" />
                 <div className="flex items-center">
                   {renderResourceUsagePopoverHeaderActions(
                     {
                       daemonActions,
-                      onCleanUpWorkspaces: handleOpenWorkspaceCleanup,
                       stale:
-                        controller.selectedTab === 'resources' &&
+                        (controller.selectedTab === 'resources' ||
+                          controller.selectedTab === 'cleanup') &&
                         !daemonUnreachable &&
                         sessionsOnlyError,
                       staleSince:
@@ -177,7 +189,9 @@ export const ResourceUsageStatusSegment = React.memo(
                       onRefresh:
                         controller.selectedTab === 'ptys'
                           ? () => void controller.localPtyInventory.refreshSessions()
-                          : controller.refreshResources
+                          : controller.selectedTab === 'cleanup'
+                            ? controller.refreshCleanupSessions
+                            : controller.refreshResources
                     },
                     t
                   )}
@@ -193,6 +207,13 @@ export const ResourceUsageStatusSegment = React.memo(
                   </p>
                 )}
                 {daemonUnreachable && renderDaemonUnreachableBanner({ daemonActions }, t)}
+                <OrphanTerminalsBanner
+                  orphanCount={orphanCount}
+                  endingOrphans={endingOrphans}
+                  onEndOrphans={handleKillOrphans}
+                  onOpenCleanup={() => controller.setSelectedTab('cleanup')}
+                  t={t}
+                />
                 {renderResourceUsagePopoverBody(
                   {
                     setPopoverBodyNode,
@@ -244,10 +265,6 @@ export const ResourceUsageStatusSegment = React.memo(
                   },
                   t
                 )}
-                <div className="shrink-0 border-t border-border p-1">
-                  {renderResourceUsagePopoverFooter({ orphanCount, handleKillOrphans }, t)}
-                  <WorkspaceSpaceCompactPanel onOpenFullPage={openSpaceResults} />
-                </div>
               </TabsContent>
               <TabsContent value="ptys" className="min-h-0 data-[state=inactive]:hidden">
                 <ResourcePtyPanel
@@ -263,6 +280,20 @@ export const ResourceUsageStatusSegment = React.memo(
                   activityStamps={controller.ptyActivityStamps}
                   onNavigate={navigateToTab}
                   onConfirmEndAll={setEndAllConfirmation}
+                />
+              </TabsContent>
+              <TabsContent
+                value="cleanup"
+                className="flex min-h-0 flex-col data-[state=inactive]:hidden"
+              >
+                <ResourceUsageCleanupPanel
+                  orphanCount={orphanCount}
+                  endingOrphans={endingOrphans}
+                  actionError={controller.actionError}
+                  onEndOrphans={handleKillOrphans}
+                  onOpenWorkspaceCleanup={handleOpenWorkspaceCleanup}
+                  onOpenSpaceResults={openSpaceResults}
+                  t={t}
                 />
               </TabsContent>
             </div>

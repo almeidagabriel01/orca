@@ -125,6 +125,10 @@ export type AccountsPaneSectionModel = {
   claudeAccounts: ClaudeRateLimitAccountsState
   claudeAction: ProviderAccountAction
   visibleClaudeAccounts: ClaudeRateLimitAccountsState['accounts']
+  rosterFailed?: boolean
+  reloadRoster?: () => void
+  claudeAccountsLoaded?: boolean
+  codexAccountsLoaded?: boolean
   systemClaudeActive: boolean
   setRemoveClaudeTarget: Dispatch<SetStateAction<RemoveAccountTarget | null>>
   /** `provider:id` of the account whose name is being edited inline. */
@@ -154,6 +158,9 @@ export type AccountsPaneSectionModel = {
     | 'blank-source'
     | 'unreadable-source'
     | null
+  geminiUsage?: ProviderRateLimits | null
+  openCodeUsage?: ProviderRateLimits | null
+  openCodeConfigured?: boolean
   codexRateLimits: ProviderRateLimits | null
   codexRateLimitTarget: RateLimitRuntimeTarget
   /** Readings by the account slot each one names, never by roster selection. */

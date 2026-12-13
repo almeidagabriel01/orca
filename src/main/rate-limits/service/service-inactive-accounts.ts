@@ -7,6 +7,10 @@ import {
   type InactiveCodexHome
 } from './service-types'
 import { startInactiveAntigravityFetch } from './service-inactive-antigravity'
+import {
+  peekSwitchAccountCheck,
+  type SwitchAccountCheckProvider
+} from './service-switch-account-check'
 import { runInactiveClaudeAccountsCoordinator } from './service-inactive-claude-fetch'
 import { delayUnlessAborted } from '../../../shared/concurrency/abort-aware-delay'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -244,5 +248,16 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     this.inactiveCodexFetching.delete(accountId)
     this.switchAccountChecks.delete(`codex:${accountId}`)
     this.pushToRenderer()
+  }
+
+  private readonly isSwitchCheckEnabled = (p: SwitchAccountCheckProvider): boolean =>
+    p === 'claude'
+      ? this.isClaudeOAuthUsageEnabled() && this.isProviderUsageEnabled('claude')
+      : this.isProviderUsageEnabled(p)
+
+  /** The check `verifyAccountForSwitch` already settled; never reads usage or a login. */
+  peekAccountSwitchCheck(provider: SwitchAccountCheckProvider, accountId: string, at = 0) {
+    const host = { checks: this.switchAccountChecks, isEnabled: this.isSwitchCheckEnabled }
+    return peekSwitchAccountCheck(host, provider, accountId, at)
   }
 }

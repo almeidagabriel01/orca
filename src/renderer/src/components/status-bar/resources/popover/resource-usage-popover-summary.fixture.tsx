@@ -87,7 +87,7 @@ export const overRamUsage = defineFixture({
       ownerSplit: overRamOwnerSplit,
       hostTotalMemory: HOST_36_GB,
       commitBadgeLabel: '34.20 GB',
-      commitToneClass: 'text-red-500'
+      commitToneClass: 'text-destructive'
     })
 })
 

@@ -685,8 +685,6 @@
     "accounts": {
       "claudeRemoveProfileOwnLogin": "Orca 会删除此账户在 {{host}} 上的专属 Claude 文件夹及其中保存的登录，保留 {{host}} 自己的 Claude 登录以及与之共享的聊天记录。如果它处于选中状态，下次启动的 Claude 将使用该登录。",
       "codexRemoveHomeOwnLogin": "Orca 会删除此账户在 {{host}} 上的 Codex 文件夹，包括其登录信息和 MCP 登录。此操作无法撤销。如果它处于选中状态，下次启动的 Codex 将使用 {{host}} 自己的 Codex 登录。",
-      "codexRemoveHome": "Orca 会删除此账户在 {{host}} 上的 Codex 文件夹，包括其中的登录信息和 MCP 登录。此操作无法撤销。如果此账户被选中，你下次启动的 Codex 将使用系统默认",
-      "claudeRemoveProfile": "Orca 会删除此账户在 {{host}} 上自己的 Claude 文件夹及其中保存的登录信息，你的系统默认登录以及与其共享的聊天记录会保留。如果此账户被选中，你下次启动的 Claude 将使用系统默认",
       "search": {
         "region": "地区",
         "group": "分组"
@@ -1519,8 +1517,6 @@
         "showMore": "再显示 {{count}} 个",
         "notLoaded": "没有智能体加载它"
       },
-      "askNewHomeChatDescription": "在“新的主聊天”替换 bot 当前的对话之前进行确认",
-      "askNewHomeChat": "开始新的主聊天前询问",
       "notifyCouldNotFinishOnHostDescription": "当自动化运行或工作者失败时。只有与 {{host}} 配对的手机会收到通知",
       "group": {
         "noAccount": "Orca 账户",
@@ -2336,6 +2332,21 @@
         "readConfigFallback": "无法读取配置",
         "readFailed": "无法读取配置：{{message}}",
         "readFileFallback": "无法读取配置文件"
+      }
+    },
+    "forkSearch": {
+      "kw": {
+        "statusBar": "状态栏",
+        "claude": "claude",
+        "fable": "fable",
+        "antigravity": "antigravity",
+        "gpt": "gpt",
+        "usage": "用量",
+        "pool": "额度池",
+        "renew": "续期",
+        "refresh": "刷新",
+        "token": "令牌",
+        "idle": "空闲"
       }
     }
   },
@@ -6336,7 +6347,6 @@
             "11e2354daf": "Claude 使用量运行时",
             "3dd7ddfae1": "打开 Claude 详情和账户切换器",
             "59c6e7b4e0": "可见会话将立即重启，其他会话会在其工作树变为活动状态时重启",
-            "c676918adc": "系统默认",
             "3325d996cb": "刷新速率限制",
             "cd9d7b40ff": "重新启动 {{value0}} 会话",
             "6cd6650b4c": "重新启动会话",
@@ -9372,17 +9382,11 @@
           "0c64dc2a64": "Gemini CLI（旧版）",
           "3d245ef7d9": "Codex 报告此登录已过时",
           "589eba1eee": "需要重新授权",
-          "e74831fb6b": "当前",
-          "b4c9450319": "{{value0}} 没有受管理的 Codex 账户，Orca 将使用该环境的系统默认 Codex 登录，直到你在此处添加一个",
           "93c47b333a": "需要登录",
-          "c0a52abfc5": "正在显示 {{value0}} 的账户，新账户会添加到此处",
           "f2a265f8c7": "系统默认",
           "94d351af4a": "AI 账户",
-          "d0d53b7eb0": "管理 Orca 使用哪个 Codex 账户进行实时速率限制提取",
           "ef91cfa06b": "Codex",
-          "3fe7862418": "{{value0}} 没有受管理的 Claude 账户，Orca 将使用该环境的系统默认 Claude 登录，直到你在此处添加一个",
           "fcc4093fc1": "使用 {{value0}} 的 Codex 登录信息。",
-          "72b36ea174": "Orca 可使用系统默认 Claude 登录，仅当你需要快速切换且不想迁移聊天会话时才添加账户",
           "26ef4b55be": "Claude",
           "2743cdc0af": "Claude 账户更新失败",
           "f921d32606": "Claude 账户已更新",
@@ -9435,9 +9439,6 @@
           "loadAccountsFailed": "无法加载提供商账户",
           "accountScopePrefix": "账户范围",
           "accountScopeRemoteServerUnnamed": "远程服务器",
-          "remoteScopeAuthContext": "每个账户在 {{value0}} 上保留自己的登录上下文",
-          "remoteEmptyClaudeAccounts": "{{value0}} 上没有受管理的 Claude 账户，它使用其系统默认的 Claude 登录，请在该服务器上添加账户",
-          "remoteEmptyCodexAccounts": "{{value0}} 上没有受管理的 Codex 账户，它使用其系统默认的 Codex 登录，请在该服务器上添加账户",
           "codexSystemDefaultCustomProvider": "自定义提供商 — 不跟踪使用情况",
           "codexSystemDefaultNeedsSignIn": "未找到 {{value0}} 的 Codex 登录信息",
           "codexConfigSyncMissingSource": "由于缺少 {{value0}}，Codex 仍在使用上次同步的设置，请恢复该文件以恢复同步",
@@ -9490,14 +9491,12 @@
           "bd16d363ed": "Codex 账户",
           "4d274a02f0": "OpenCode Go 会话 Cookie",
           "4d41177f74": "MiniMax 会话 Cookie",
-          "7e9977b560": "添加账户",
           "109431f707": "OpenCode Go 工作区 ID",
           "remoteEmptyClaudeOwnLogin": "{{value0}} 上没有托管的 Claude 账户。它使用自己的 Claude 登录；请在该服务器上添加账户。",
           "remoteEmptyCodexOwnLogin": "{{value0}} 上没有托管的 Codex 账户。它使用自己的 Codex 登录；请在该服务器上添加账户。",
           "emptyClaudeOwnLogin": "{{value0}} 没有托管的 Claude 账户。在你于此处添加账户之前，Orca 将使用该环境自己的 Claude 登录。",
           "emptyCodexOwnLogin": "{{value0}} 没有托管的 Codex 账户。在你于此处添加账户之前，Orca 将使用该环境自己的 Codex 登录。",
-          "340d6f7a85": "每个账户在 Orca 中都保留自己的本地登录上下文，账户身份验证保留在此设备上",
-          "cedfab35ab": "Orca 可使用系统默认 Codex 登录，仅当你需要在 Orca 中快速切换账户时才添加账户"
+          "340d6f7a85": "每个账户在 Orca 中都保留自己的本地登录上下文，账户身份验证保留在此设备上"
         },
         "AdvancedPane": {
           "40b29e0bf3": "重新启动",
@@ -23391,11 +23390,9 @@
         "remoteOwner": "请在运行它的计算机上停止或清除",
         "alreadyStopped": "已停止",
         "cantStop": "暂时无法停止",
-        "clearAllLabel_other": "清除 {{count}} 个失败的工作者",
         "loadingWorker": "正在加载工作者…",
         "resultUnavailable": "工作者结果不可用",
         "workersRegion": "工作者",
-        "clearName": "清除 {{name}}",
         "stopUnavailable": "无法停止 {{name}} · {{title}} · {{reason}}",
         "stopName": "停止 {{name}} · {{title}}",
         "stopping": "正在停止…",
@@ -23433,7 +23430,6 @@
         "show": "显示",
         "runningCount": "{{count}} 个运行中",
         "stopAll": "全部停止",
-        "clearFailed": "清除失败项",
         "unlistedDetail": "部分后台工作未在此列出",
         "unlisted": "后台工作正在运行",
         "unread": "无法加载工作者",
@@ -23445,7 +23441,6 @@
         "commandsRegion": "后台命令",
         "stopSubagentsAndCommands": "停止子智能体和命令",
         "workersKeepRunning": "工作者会继续运行",
-        "clearFailedWorkers": "清除失败的工作者",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}，{{commands}}",
         "elsewhereRow_other": "{{chat}}，{{count}} 个工作者正在运行，打开聊天",
@@ -23459,7 +23454,6 @@
         "dismissName": "关闭 {{name}}",
         "finished": "已完成",
         "copyCommand": "复制命令",
-        "clearAllLabel_one": "清除失败的工作智能体",
         "subagentResultUnavailable": "子智能体结果不可用",
         "subagentsRegion": "子智能体",
         "workersAndSubagentsRegion": "工作智能体和子智能体",
@@ -27965,11 +27959,7 @@
     "claude": {
       "added": "已添加账户，选择它即可将其用于你下次启动的 Claude",
       "nextLaunch": "{{value0}} → {{value1}}。你下次启动的 Claude 终端将使用此账户。正在运行的 Claude 终端会保留其账户",
-      "profileSwitching": "切换会应用于你在任何标签页中下次启动的 Claude，正在运行的会话会保留其账户",
-      "systemDefault": "系统默认",
       "unnamedAccount": "Claude 账户",
-      "systemDefaultNamed": "系统默认：{{value0}}",
-      "systemDefaultIsSaved": "系统默认已登录为 {{value0}}，它同时也是一个已保存的账户，较早版本的 Orca 可能已将那个登录信息复制到那里，如果它不是你自己的登录信息，请选择系统默认并运行 claude /login",
       "systemDefaultIsSavedDismiss": "关闭",
       "signInRequired": "请重新登录以使用此账户",
       "signInAgain": "重新登录",
@@ -29286,10 +29276,8 @@
     "stale": "已过时",
     "restartLocalMenu": "重启本地守护进程…",
     "noWorkspacesRunning": "没有正在运行的工作区或智能体",
-    "terminalsWithNoTab_other": "{{count}} 个无标签页的终端",
     "endTerminalsWithNoTab_other": "结束 {{count}} 个无标签页的终端",
     "killAllSessionsMenu": "终止所有会话…",
-    "terminalsWithNoTab_one": "{{count}} 个无标签页的终端",
     "endTerminalsWithNoTab_one": "结束 {{count}} 个无标签页的终端",
     "terminalsNotMeasured_one": "{{count}} 个未测量的终端",
     "cleanup": {
@@ -32969,12 +32957,6 @@
       "toolsMore": "另有 {{count}} 个来自 {{agent}}",
       "onlyYou": "仅你"
     },
-    "newHomeChat": {
-      "action": "新的主聊天",
-      "hint": "重新开始",
-      "title": "开始新的主聊天？",
-      "description": "{{name}} 会保留其灵魂与记忆，但不会保留此对话"
-    },
     "waits": {
       "cancel": "取消",
       "cancelNamed": "取消等待 {{name}}",
@@ -32987,7 +32969,6 @@
         "stop": "停止将 {{name}} 添加到 {{service}}"
       }
     },
-    "sideChatsWith": "与 {{name}} 的支线聊天",
     "groups": {
       "needsYou": "· 需要你",
       "stopCouldNotBeConfirmed": "无法确认是否已停止",
@@ -33172,7 +33153,6 @@
       "webhooksNotReaching": "Orca Cloud 无法连接到 {{name}}，因此暂时无法创建 Webhook",
       "discord": "Discord 通过 Orca Cloud 连接。请登录 Orca 以继续。"
     },
-    "newAgentChat": "新的 {{agent}} 聊天",
     "newChatWithAgent": "与 {{name}} 的新聊天 · {{agent}}",
     "webhooks": {
       "hookCount": "{{count}} 个 Webhook",
@@ -35086,9 +35066,6 @@
     "tryAgain": "重试",
     "update": "更新",
     "versions": "{{installed}} → {{latest}}",
-    "modelRequires": "需要 {{product}} {{version}} 或更高版本",
-    "modelRequiresCodex": "需要 Codex CLI {{version}} 或更高版本",
-    "modelRequiresClaude": "需要 Claude Code CLI {{version}} 或更高版本",
     "claudeProduct": "Claude Code",
     "codexProduct": "Codex CLI",
     "grokProduct": "Grok Build",
@@ -35118,7 +35095,6 @@
     "thisComputer": "此电脑",
     "statusUpdating": "正在更新 CLI",
     "statusCount_other": "{{count}} 个 CLI 更新",
-    "failedButton": "更新失败",
     "failedChip": "更新失败",
     "failedChipLabel": "更新失败：查看错误",
     "failedChipTooltip": "更新失败，点击查看详情",
@@ -35126,7 +35102,6 @@
     "failedDescription": "Orca 在 <strong>{{host}}</strong> 上运行了 <code>{{command}}</code>，以将你的 {{product}} 从 <strong>{{installedVersion}}</strong> 更新到 <strong>{{latestVersion}}</strong>，但运行失败",
     "failedDescriptionNoCommand": "Orca 无法更新你在 <strong>{{host}}</strong> 上的 {{product}}",
     "cardLabel": "智能体 CLI 更新",
-    "cardLater": "稍后",
     "copied": "已复制",
     "hideList": "收起列表",
     "manualSection": "需手动更新",

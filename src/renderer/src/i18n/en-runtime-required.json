@@ -13,7 +13,6 @@
       }
     },
     "claude": {
-      "profileSwitching": "Switching applies to the next Claude you start in any tab.",
       "switchSessions": {
         "body_one": "{{count}} Claude session is still running on {{previous}}. Restarting continues the conversation on {{next}}. Busy sessions stop their current work and restart now.",
         "body_other": "{{count}} Claude sessions are still running on {{previous}}. Restarting continues each conversation on {{next}}. Busy sessions stop their current work and restart now.",
@@ -21,10 +20,7 @@
         "restartCount_other": "Restart {{count}} sessions",
         "reviewBody_one": "{{count}} Claude session wasn't moved to {{next}}.",
         "reviewBody_other": "{{count}} Claude sessions weren't moved to {{next}}."
-      },
-      "systemDefault": "System default",
-      "systemDefaultIsSaved": "System default is signed in as {{value0}}, which is also a saved account. An earlier Orca version may have copied that login there. If it is not your own login, select System default and run claude /login.",
-      "systemDefaultNamed": "System default: {{value0}}"
+      }
     },
     "hostSignIn": {
       "errors": {
@@ -41,7 +37,6 @@
   "agentCliUpdate": {
     "antigravityProduct": "Antigravity CLI",
     "auggieProduct": "Auggie",
-    "cardLater": "Later",
     "claudeProduct": "Claude Code",
     "codebuddyProduct": "CodeBuddy Code",
     "codexProduct": "Codex CLI",
@@ -50,16 +45,12 @@
     "cursorProduct": "Cursor CLI",
     "devinProduct": "Devin CLI",
     "dshProduct": "DeepSeek Harness",
-    "failedButton": "Update failed",
     "gooseProduct": "Goose CLI",
     "grokProduct": "Grok Build",
     "hermesProduct": "Hermes Agent",
     "kiloProduct": "Kilo CLI",
     "kimiProduct": "Kimi Code",
     "mimoCodeProduct": "MiMo Code",
-    "modelRequires": "Requires {{product}} {{version}}",
-    "modelRequiresClaude": "Requires Claude Code CLI {{version}}",
-    "modelRequiresCodex": "Requires Codex CLI {{version}}",
     "ompProduct": "OMP",
     "opencode2Product": "OpenCode 2",
     "opencodeProduct": "OpenCode",
@@ -741,19 +732,6 @@
         }
       },
       "settings": {
-        "AccountsPane": {
-          "3fe7862418": "No managed Claude accounts for {{value0}}. Orca will use that environment's system default Claude login until you add one here.",
-          "72b36ea174": "Optional. Orca can use your normal Claude login; add accounts only if you want quick switching without moving chat sessions.",
-          "7e9977b560": "Add account",
-          "b4c9450319": "No managed Codex accounts for {{value0}}. Orca will use that environment's system default Codex login until you add one here.",
-          "c0a52abfc5": "Showing accounts for {{value0}}. New accounts are added there.",
-          "cedfab35ab": "Optional. Orca can use your normal Codex login; add accounts only if you want quick switching in Orca.",
-          "d0d53b7eb0": "Manage which Codex account Orca uses for live rate limit fetching.",
-          "e74831fb6b": "Active",
-          "remoteEmptyClaudeAccounts": "No managed Claude accounts on {{value0}}. It uses its system default Claude login; add accounts on that server.",
-          "remoteEmptyCodexAccounts": "No managed Codex accounts on {{value0}}. It uses its system default Codex login; add accounts on that server.",
-          "remoteScopeAuthContext": "Each account keeps its own sign-in context on {{value0}}."
-        },
         "ComputerUsePane": {
           "07bbe4c4cb": "Screenshots",
           "0c9a33f468": "Capture app windows so agents can inspect visual state.",
@@ -1215,7 +1193,6 @@
             "a95969101f": "{{value0}} credits",
             "a95969101f_one": "{{value0}} credit",
             "a95969101f_other": "{{value0}} credits",
-            "c676918adc": "System default",
             "claudeLimitResetsAvailable_one": "{{count}} reset available",
             "claudeLimitResetsAvailable_other": "{{count}} resets available",
             "claudeResetKindFable_one": "Fable reset",
@@ -1966,13 +1943,6 @@
         "skills_other": "{{count}} skills"
       }
     },
-    "newAgentChat": "New {{agent}} Chat",
-    "newHomeChat": {
-      "action": "New Home Chat",
-      "description": "{{name}} keeps its soul and memory, but not this conversation.",
-      "hint": "starts fresh",
-      "title": "Start a new Home Chat?"
-    },
     "notices": {
       "accessAsked": "{{person}} asked to use {{bot}}",
       "askedYou": "{{bot}} asked you",
@@ -2031,7 +2001,6 @@
         "files_other": "{{count}} files"
       }
     },
-    "sideChatsWith": "Side chats with {{name}}",
     "slack": {
       "postAs": {
         "line": "When you reply to a Slack thread from Orca, it posts as <picker>{{name}}</picker>"
@@ -3010,11 +2979,6 @@
       "workerDock": {
         "backgroundCommandCount_one": "{{count}} background command",
         "backgroundCommandCount_other": "{{count}} background commands",
-        "clearAllLabel_one": "Clear failed worker",
-        "clearAllLabel_other": "Clear all {{count}} failed workers",
-        "clearFailed": "Clear failed",
-        "clearFailedWorkers": "Clear failed workers",
-        "clearName": "Clear {{name}}",
         "commandCount_one": "{{count}} command",
         "commandCount_other": "{{count}} commands",
         "dismissed_one": "Dismissed 1 worker",
@@ -3532,9 +3496,7 @@
       "endRefusedCount_other": "Could not end {{count}} terminals."
     },
     "terminalsNotMeasured_one": "{{count}} terminal not measured",
-    "terminalsNotMeasured_other": "{{count}} terminals not measured",
-    "terminalsWithNoTab_one": "{{count}} terminal with no tab",
-    "terminalsWithNoTab_other": "{{count}} terminals with no tab"
+    "terminalsNotMeasured_other": "{{count}} terminals not measured"
   },
   "runtime": {
     "remoteServerPairingErrors": {
@@ -3589,10 +3551,6 @@
     }
   },
   "settings": {
-    "accounts": {
-      "claudeRemoveProfile": "Orca deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
-      "codexRemoveHome": "Orca deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default."
-    },
     "agents": {
       "defaultSurfaceKeptChat_one": "{{agents}} stays as a chat, as you set.",
       "defaultSurfaceKeptChat_other": "{{agents}} stay as chats, as you set.",
@@ -3606,8 +3564,6 @@
       "permissionOverridesKept_other": "{{count}} agents still use their own permission setting:"
     },
     "bots": {
-      "askNewHomeChat": "Ask before a new Home Chat",
-      "askNewHomeChatDescription": "Confirm before New Home Chat replaces the conversation a bot carries.",
       "connectorRequests": "{{count}} requests",
       "connectorRequests_one": "{{count}} request",
       "connectorRequests_other": "{{count}} requests",

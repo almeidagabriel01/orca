@@ -2,6 +2,7 @@ import type React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
+import { translateSearchKeyword, uniqueKeywords } from '../search/settings-search-keywords'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
@@ -33,7 +34,7 @@ export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
       <SearchableSetting
         title={fableTitle}
         description={fableDesc}
-        keywords={['status bar', 'claude', 'fable', 'usage', 'pool']}
+        keywords={poolKeywords(translateSearchKeyword('settings.forkSearch.kw.fable', 'fable'))}
       >
         <SettingsSwitchRow
           label={fableTitle}
@@ -46,7 +47,10 @@ export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
       <SearchableSetting
         title={claudeGptTitle}
         description={claudeGptDesc}
-        keywords={['status bar', 'antigravity', 'claude', 'gpt', 'usage', 'pool']}
+        keywords={poolKeywords([
+          ...translateSearchKeyword('settings.forkSearch.kw.antigravity', 'antigravity'),
+          ...translateSearchKeyword('settings.forkSearch.kw.gpt', 'gpt')
+        ])}
       >
         <SettingsSwitchRow
           label={claudeGptTitle}
@@ -58,4 +62,14 @@ export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
       </SearchableSetting>
     </>
   )
+}
+
+function poolKeywords(extra: string[]): string[] {
+  return uniqueKeywords([
+    ...translateSearchKeyword('settings.forkSearch.kw.statusBar', 'status bar'),
+    ...translateSearchKeyword('settings.forkSearch.kw.claude', 'claude'),
+    ...translateSearchKeyword('settings.forkSearch.kw.usage', 'usage'),
+    ...translateSearchKeyword('settings.forkSearch.kw.pool', 'pool'),
+    ...extra
+  ])
 }

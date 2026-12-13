@@ -1685,8 +1685,6 @@
     "accounts": {
       "claudeRemoveProfileOwnLogin": "Orca deletes this account's own Claude folder and the sign-in saved in it on {{host}}, keeping {{host}}'s own Claude login and the chat history shared with it. If it is selected, the next Claude you start uses that login.",
       "codexRemoveHomeOwnLogin": "Orca deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses {{host}}'s own Codex login.",
-      "codexRemoveHome": "Orca deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
-      "claudeRemoveProfile": "Orca deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
       "search": {
         "region": "region",
         "group": "group"
@@ -2256,8 +2254,6 @@
         "showMore": "Show {{count}} more",
         "notLoaded": "No agent loads it"
       },
-      "askNewHomeChatDescription": "Confirm before New Home Chat replaces the conversation a bot carries.",
-      "askNewHomeChat": "Ask before a new Home Chat",
       "tidyUp": {
         "readChats_one": "read {{count}} chat",
         "readChats_other": "read {{count}} chats",
@@ -3336,6 +3332,21 @@
         "readConfigFallback": "Could not read config",
         "readFailed": "Could not read config: {{message}}",
         "readFileFallback": "Could not read config file"
+      }
+    },
+    "forkSearch": {
+      "kw": {
+        "statusBar": "status bar",
+        "claude": "claude",
+        "fable": "fable",
+        "antigravity": "antigravity",
+        "gpt": "gpt",
+        "usage": "usage",
+        "pool": "pool",
+        "renew": "renew",
+        "refresh": "refresh",
+        "token": "token",
+        "idle": "idle"
       }
     }
   },
@@ -7339,7 +7350,6 @@
             "11e2354daf": "Claude usage runtime",
             "3dd7ddfae1": "Open Claude details and accounts",
             "59c6e7b4e0": "Visible sessions restart now. Others restart when their worktree becomes active.",
-            "c676918adc": "System default",
             "3325d996cb": "Refresh rate limits",
             "cd9d7b40ff": "Restart {{value0}} Sessions",
             "6cd6650b4c": "Restart Session",
@@ -10406,17 +10416,11 @@
           "0c64dc2a64": "Gemini CLI (legacy)",
           "3d245ef7d9": "Codex reported this sign-in is out of date",
           "589eba1eee": "Needs re-auth",
-          "e74831fb6b": "Active",
-          "b4c9450319": "No managed Codex accounts for {{value0}}. Orca will use that environment's system default Codex login until you add one here.",
           "93c47b333a": "Needs sign-in",
-          "c0a52abfc5": "Showing accounts for {{value0}}. New accounts are added there.",
           "f2a265f8c7": "System default",
           "94d351af4a": "AI Accounts",
-          "d0d53b7eb0": "Manage which Codex account Orca uses for live rate limit fetching.",
           "ef91cfa06b": "Codex",
-          "3fe7862418": "No managed Claude accounts for {{value0}}. Orca will use that environment's system default Claude login until you add one here.",
           "fcc4093fc1": "Use the Codex login on {{value0}}.",
-          "72b36ea174": "Optional. Orca can use your normal Claude login; add accounts only if you want quick switching without moving chat sessions.",
           "26ef4b55be": "Claude",
           "2743cdc0af": "Claude account update failed.",
           "f921d32606": "Claude account updated.",
@@ -10469,9 +10473,6 @@
           "loadAccountsFailed": "Could not load provider accounts.",
           "accountScopePrefix": "Account scope",
           "accountScopeRemoteServerUnnamed": "Remote server",
-          "remoteScopeAuthContext": "Each account keeps its own sign-in context on {{value0}}.",
-          "remoteEmptyClaudeAccounts": "No managed Claude accounts on {{value0}}. It uses its system default Claude login; add accounts on that server.",
-          "remoteEmptyCodexAccounts": "No managed Codex accounts on {{value0}}. It uses its system default Codex login; add accounts on that server.",
           "codexSystemDefaultCustomProvider": "Custom provider — no usage tracked.",
           "codexSystemDefaultNeedsSignIn": "No Codex sign-in was found for {{value0}}.",
           "codexConfigSyncMissingSource": "Codex is still using the settings it last synced because {{value0}} is missing. Restore that file to resume syncing.",
@@ -10520,14 +10521,12 @@
           "bd16d363ed": "Codex accounts",
           "4d274a02f0": "OpenCode Go session cookie",
           "4d41177f74": "MiniMax session cookie",
-          "7e9977b560": "Add account",
           "109431f707": "OpenCode Go workspace id",
           "remoteEmptyClaudeOwnLogin": "No managed Claude accounts on {{value0}}. It uses its own Claude login; add accounts on that server.",
           "remoteEmptyCodexOwnLogin": "No managed Codex accounts on {{value0}}. It uses its own Codex login; add accounts on that server.",
           "emptyClaudeOwnLogin": "No managed Claude accounts for {{value0}}. Orca will use that environment's own Claude login until you add one here.",
           "emptyCodexOwnLogin": "No managed Codex accounts for {{value0}}. Orca will use that environment's own Codex login until you add one here.",
-          "340d6f7a85": "Each account keeps its own local sign-in context in Orca. Account auth stays on this device.",
-          "cedfab35ab": "Optional. Orca can use your normal Codex login; add accounts only if you want quick switching in Orca."
+          "340d6f7a85": "Each account keeps its own local sign-in context in Orca. Account auth stays on this device."
         },
         "AdvancedPane": {
           "40b29e0bf3": "Restart",
@@ -25025,15 +25024,12 @@
         "remoteOwner": "Stop or clear this from the computer it runs on",
         "alreadyStopped": "Already stopped",
         "cantStop": "Can't stop now",
-        "clearAllLabel_one": "Clear failed worker",
-        "clearAllLabel_other": "Clear all {{count}} failed workers",
         "loadingWorker": "Loading worker…",
         "resultUnavailable": "Worker result unavailable",
         "subagentResultUnavailable": "Subagent result unavailable",
         "workersRegion": "Workers",
         "subagentsRegion": "Subagents",
         "workersAndSubagentsRegion": "Workers and subagents",
-        "clearName": "Clear {{name}}",
         "stopUnavailable": "Stop {{name}} · {{title}} unavailable · {{reason}}",
         "stopName": "Stop {{name}} · {{title}}",
         "stopping": "Stopping…",
@@ -25075,7 +25071,6 @@
         "show": "Show",
         "runningCount": "{{count}} running",
         "stopAll": "Stop all",
-        "clearFailed": "Clear failed",
         "unlistedDetail": "Some background work isn’t listed here",
         "unlisted": "Background work running",
         "unread": "Workers couldn’t load",
@@ -25091,7 +25086,6 @@
         "commandsRegion": "Background commands",
         "stopSubagentsAndCommands": "Stop subagents and commands",
         "workersKeepRunning": "Workers keep running",
-        "clearFailedWorkers": "Clear failed workers",
         "mixedCount": "{{workers}} · {{commands}}",
         "mixedCountSpoken": "{{workers}}, {{commands}}",
         "elsewhereRow_one": "{{chat}}, {{count}} worker running, opens chat",
@@ -28230,11 +28224,7 @@
     "claude": {
       "added": "Account added. Select it to use it for the next Claude you start.",
       "nextLaunch": "{{value0}} → {{value1}}. The next Claude terminal you start uses it. Running Claude terminals keep their account.",
-      "profileSwitching": "Switching applies to the next Claude you start in any tab.",
-      "systemDefault": "System default",
       "unnamedAccount": "Claude account",
-      "systemDefaultNamed": "System default: {{value0}}",
-      "systemDefaultIsSaved": "System default is signed in as {{value0}}, which is also a saved account. An earlier Orca version may have copied that login there. If it is not your own login, select System default and run claude /login.",
       "systemDefaultIsSavedDismiss": "Dismiss",
       "idleRenewal": {
         "title": "Renew idle Claude sign-ins",
@@ -29446,8 +29436,6 @@
     "stale": "Stale",
     "restartLocalMenu": "Restart local daemon…",
     "noWorkspacesRunning": "No workspaces or agents running",
-    "terminalsWithNoTab_other": "{{count}} terminals with no tab",
-    "terminalsWithNoTab_one": "{{count}} terminal with no tab",
     "endTerminalsWithNoTab_one": "End {{count}} terminal with no tab",
     "endTerminalsWithNoTab_other": "End {{count}} terminals with no tab",
     "killAllSessionsMenu": "Kill all sessions…",
@@ -31445,15 +31433,7 @@
       "mentionOwnChats": "Your other chats",
       "mentionLabelChat": "Mentioned bot: {{name}}, chat"
     },
-    "newAgentChat": "New {{agent}} Chat",
     "newChatWithAgent": "New chat with {{name}} · {{agent}}",
-    "newHomeChat": {
-      "action": "New Home Chat",
-      "hint": "starts fresh",
-      "title": "Start a new Home Chat?",
-      "description": "{{name}} keeps its soul and memory, but not this conversation."
-    },
-    "sideChatsWith": "Side chats with {{name}}",
     "agentSwitch": {
       "title": "Switch {{name}} to {{agent}}?",
       "description": "{{name}}'s Home Chat starts fresh on {{agent}}. The current conversation stays in history.",
@@ -35172,9 +35152,6 @@
     "tryAgain": "Try again",
     "update": "Update",
     "versions": "{{installed}} → {{latest}}",
-    "modelRequires": "Requires {{product}} {{version}}",
-    "modelRequiresCodex": "Requires Codex CLI {{version}}",
-    "modelRequiresClaude": "Requires Claude Code CLI {{version}}",
     "claudeProduct": "Claude Code",
     "codexProduct": "Codex CLI",
     "grokProduct": "Grok Build",
@@ -35205,7 +35182,6 @@
     "statusUpdating": "Updating CLIs",
     "statusCount_one": "{{count}} CLI update",
     "statusCount_other": "{{count}} CLI updates",
-    "failedButton": "Update failed",
     "failedChip": "update failed",
     "failedChipLabel": "Update failed: view error",
     "failedChipTooltip": "Update failed. Click to see details.",
@@ -35213,7 +35189,6 @@
     "failedDescription": "Orca ran <code>{{command}}</code> on <strong>{{host}}</strong> to update your {{product}} from <strong>{{installedVersion}}</strong> to <strong>{{latestVersion}}</strong>, and it failed.",
     "failedDescriptionNoCommand": "Orca couldn't update your {{product}} on <strong>{{host}}</strong>.",
     "cardLabel": "Agent CLI updates",
-    "cardLater": "Later",
     "toastUpdating_one": "Updating {{current}} of {{count}} CLI",
     "toastUpdating_other": "Updating {{current}} of {{count}} CLIs",
     "toastDone_one": "{{count}} CLI updated",

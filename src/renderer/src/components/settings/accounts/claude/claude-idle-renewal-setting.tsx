@@ -4,6 +4,7 @@ import { CLAUDE_IDLE_RENEWAL_MINUTES_OPTIONS } from '../../../../../../shared/ag
 import { Label } from '../../../ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
+import { translateSearchKeyword, uniqueKeywords } from '../../search/settings-search-keywords'
 
 export function ClaudeIdleRenewalSetting(): React.JSX.Element {
   const t = useTranslate()
@@ -18,7 +19,7 @@ export function ClaudeIdleRenewalSetting(): React.JSX.Element {
     <SearchableSetting
       title={title}
       description={description}
-      keywords={['claude', 'usage', 'renew', 'refresh', 'token', 'idle']}
+      keywords={idleRenewalKeywords()}
       className="flex items-center justify-between gap-4 py-3"
     >
       <div className="min-w-0">
@@ -43,4 +44,15 @@ export function ClaudeIdleRenewalSetting(): React.JSX.Element {
       </Select>
     </SearchableSetting>
   )
+}
+
+function idleRenewalKeywords(): string[] {
+  return uniqueKeywords([
+    ...translateSearchKeyword('settings.forkSearch.kw.claude', 'claude'),
+    ...translateSearchKeyword('settings.forkSearch.kw.usage', 'usage'),
+    ...translateSearchKeyword('settings.forkSearch.kw.renew', 'renew'),
+    ...translateSearchKeyword('settings.forkSearch.kw.refresh', 'refresh'),
+    ...translateSearchKeyword('settings.forkSearch.kw.token', 'token'),
+    ...translateSearchKeyword('settings.forkSearch.kw.idle', 'idle')
+  ])
 }

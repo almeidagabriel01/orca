@@ -39,8 +39,11 @@ import { handleRunningClaudeSessionsAfterSwitch } from '@/lib/provider-accounts/
 import { AccountRuntimeToggle } from '../composition/StatusBarAccountControls'
 import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
 import { isClaudeAccountNotChecked, renderClaudeRowUsage } from './AccountUsageGauge'
-import { AccountSwitchSection, AccountSwitchSignedOutHeading } from './AccountSwitchList'
-import { AccountManageLink } from './AccountSwitchList'
+import {
+  AccountManageLink,
+  AccountSwitchSection,
+  AccountSwitchSignedOutHeading
+} from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import { claudeInactiveUsageId } from '../../../../../shared/agent-accounts/claude/claude-system-default-usage'
@@ -76,7 +79,6 @@ export function ClaudeSwitcherForOwner({
   const [open, setOpen] = useState(false)
   const [isSwitching, setIsSwitching] = useState(false)
   const fetchSettings = appStoreActions.fetchSettings
-  const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
   const refreshClaudeRateLimitsForTarget = appStoreActions.refreshClaudeRateLimitsForTarget
   const fetchInactiveClaudeAccountUsage = appStoreActions.fetchInactiveClaudeAccountUsage
   const { runtimeTarget, wslHostDistro, chatOnHost } = claudeSwitcherScope(chatAction, owner)
@@ -165,7 +167,7 @@ export function ClaudeSwitcherForOwner({
             runtime: target.runtime,
             wslDistro: target.wslDistro
           })
-          recordFeatureInteraction('claude-account-switching')
+          appStoreActions.recordFeatureInteraction('claude-account-switching')
           if (mountedRef.current) {
             setAccounts(next)
           }

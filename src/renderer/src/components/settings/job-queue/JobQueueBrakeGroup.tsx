@@ -1,8 +1,10 @@
 import type { SchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import { useTranslate } from '@/i18n/use-translate'
+import { overlayPanelSettings } from '../../../../../shared/job-scheduler/vps-heavy-params'
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { LinesRow } from './JobQueueSettingsFields'
+import type { QueueParams } from './use-queue-params'
 
 const parseProjects = (text: string): string[] =>
   [
@@ -14,74 +16,98 @@ const parseProjects = (text: string): string[] =>
     )
   ].slice(0, 50)
 
-/** Freio de sobrecarga do vps-heavy e prioridade por projeto; o resto dos limiares fica em native.json. */
+/** Freio de sobrecarga do vps-heavy e prioridade por projeto; o restante fica em Todos os parâmetros da fila. */
 export function JobQueueBrakeGroup({
-  settings: s,
-  onUpdate
+  settings,
+  onUpdate,
+  params
 }: {
   settings: SchedulerSettings
   onUpdate: (patch: Partial<SchedulerSettings>) => void
+  /** Valores do native.json do host: o que vale ganha do que o painel guardou. */
+  params?: QueueParams
 }): React.JSX.Element {
   const t = useTranslate()
+  const s = params?.values ? overlayPanelSettings(settings, params.values) : settings
+  const cpuAlone = params?.values?.['brake.cpuAlone'] === true
   return (
     <SettingsGroup title={t('jobQueue.settings.brake', 'Overload brake')}>
       <SettingsSwitchRow
-        label={t('jobQueue.settings.brakeEnabled', 'Pause the least important command on overload')}
+        label={t('jobQueue.settings.brakeEnabled', 'Brake the queue on overload')}
         description={t(
           'jobQueue.settings.brakeEnabledDescription',
-          'On sustained CPU, memory or disk pressure, stop admitting commands and freeze the least important running one. It resumes on its own. Deploys, releases, measurements and commands holding a shared lock are never paused.'
+          'When pressure persists, the queue stops admitting commands and may pause running commands. They resume automatically as pressure eases.'
         )}
         checked={s.brakeEnabled}
         onChange={() => onUpdate({ brakeEnabled: !s.brakeEnabled })}
       />
       {s.brakeEnabled ? (
         <>
+          {params?.values ? (
+            <SettingsSwitchRow
+              label={t('jobQueue.settings.brakeCpuAlone', 'Let CPU or load brake by itself')}
+              description={t(
+                'jobQueue.settings.brakeCpuAloneDescription',
+                'Off (default): CPU and load never brake alone, only memory, disk, swap or latency do. On: the CPU fields below apply.'
+              )}
+              checked={cpuAlone}
+              onChange={() => params.set({ 'brake.cpuAlone': !cpuAlone })}
+            />
+          ) : null}
+          {cpuAlone || !params?.values ? (
+            <>
+              <NumberField
+                label={t('jobQueue.settings.brakeCpuPsi', 'CPU pressure that triggers it')}
+                description={t(
+                  'jobQueue.settings.brakeCpuPsiDescription',
+                  'Percent of time tasks wait for a CPU (10 s average). It must stay above this for a while.'
+                )}
+                value={s.brakeCpuPsi}
+                max={100}
+                min={5}
+                step={5}
+                integer
+                suffix="%"
+                onChange={(v) => onUpdate({ brakeCpuPsi: Math.round(v) })}
+              />
+              <NumberField
+                label={t('jobQueue.settings.brakeCpuPsiLow', 'CPU pressure that releases it')}
+                description={t(
+                  'jobQueue.settings.brakeCpuPsiLowDescription',
+                  'Below this the brake lets go. Between this and the trigger above it only lets go after the time below.'
+                )}
+                value={s.brakeCpuPsiLow}
+                max={100}
+                min={1}
+                step={5}
+                integer
+                suffix="%"
+                onChange={(v) => onUpdate({ brakeCpuPsiLow: Math.round(v) })}
+              />
+              <NumberField
+                label={t('jobQueue.settings.brakeBandRelease', 'Release time between the two')}
+                description={t(
+                  'jobQueue.settings.brakeBandReleaseDescription',
+                  'A CPU-only brake lets go after CPU pressure stays below the trigger for this long, so it never stays stuck.'
+                )}
+                value={s.brakeBandReleaseS}
+                max={86400}
+                min={10}
+                step={30}
+                integer
+                suffix="s"
+                onChange={(v) => onUpdate({ brakeBandReleaseS: Math.round(v) })}
+              />
+            </>
+          ) : null}
           <NumberField
-            label={t('jobQueue.settings.brakeCpuPsi', 'CPU pressure that triggers it')}
-            description={t(
-              'jobQueue.settings.brakeCpuPsiDescription',
-              'Percent of time tasks wait for a CPU (10 s average). It must stay above this for a while.'
-            )}
-            value={s.brakeCpuPsi}
-            min={5}
-            step={5}
-            integer
-            suffix="%"
-            onChange={(v) => onUpdate({ brakeCpuPsi: Math.round(v) })}
-          />
-          <NumberField
-            label={t('jobQueue.settings.brakeCpuPsiLow', 'CPU pressure that releases it')}
-            description={t(
-              'jobQueue.settings.brakeCpuPsiLowDescription',
-              'Below this the brake lets go. Between this and the trigger above it only lets go after the time below.'
-            )}
-            value={s.brakeCpuPsiLow}
-            min={1}
-            step={5}
-            integer
-            suffix="%"
-            onChange={(v) => onUpdate({ brakeCpuPsiLow: Math.round(v) })}
-          />
-          <NumberField
-            label={t('jobQueue.settings.brakeBandRelease', 'Release time between the two')}
-            description={t(
-              'jobQueue.settings.brakeBandReleaseDescription',
-              'A CPU-only brake lets go after CPU pressure stays below the trigger for this long, so it never stays stuck.'
-            )}
-            value={s.brakeBandReleaseS}
-            min={10}
-            step={30}
-            integer
-            suffix="s"
-            onChange={(v) => onUpdate({ brakeBandReleaseS: Math.round(v) })}
-          />
-          <NumberField
-            label={t('jobQueue.settings.brakeGuarantee', 'Commands a CPU-only brake never blocks')}
+            label={t('jobQueue.settings.brakeGuarantee', 'Guaranteed slots under CPU pressure')}
             description={t(
               'jobQueue.settings.brakeGuaranteeDescription',
               'This many heavy commands can always run when memory allows. Memory, disk and swap pressure still stop everything.'
             )}
             value={s.brakeGuaranteeJobs}
+            max={32}
             min={1}
             step={1}
             integer
@@ -96,13 +122,15 @@ export function JobQueueBrakeGroup({
             checked={s.brakeCpuSoft}
             onChange={() => onUpdate({ brakeCpuSoft: !s.brakeCpuSoft })}
           />
+
           <NumberField
             label={t('jobQueue.settings.brakeStallLat', 'Hang: response time that counts')}
             description={t(
               'jobQueue.settings.brakeStallLatDescription',
-              'If a trivial command takes longer than this, the machine is hung: the newest least important command is paused at once and the mix is remembered.'
+              'A simple command taking longer than this signals a hang. The queue checks which processes are consuming resources before pausing one.'
             )}
             value={s.brakeStallLatMs}
+            max={60000}
             min={100}
             step={100}
             integer
@@ -125,6 +153,7 @@ export function JobQueueBrakeGroup({
               'Half-life in hours of a command mix that hung the machine. It is not repeated until there is spare memory.'
             )}
             value={s.brakeStallHalfLifeH}
+            max={87600}
             min={1}
             step={24}
             integer
@@ -147,6 +176,7 @@ export function JobQueueBrakeGroup({
               'Memory pressure where all tasks stall (PSI full, %) that counts as a hang.'
             )}
             value={s.brakeStallMemFull}
+            max={100}
             min={1}
             step={5}
             integer
@@ -160,6 +190,7 @@ export function JobQueueBrakeGroup({
               'Disk pressure where all tasks stall (PSI full, %) that counts as a hang.'
             )}
             value={s.brakeStallIoFull}
+            max={100}
             min={1}
             step={5}
             integer
@@ -173,6 +204,7 @@ export function JobQueueBrakeGroup({
               'How long the hang signal must last before the newest least important command is paused.'
             )}
             value={s.brakeStallSustainS}
+            max={3600}
             min={1}
             step={2}
             integer
@@ -186,6 +218,7 @@ export function JobQueueBrakeGroup({
               'How many past runs make the cost of a command known, so CPU load alone no longer holds it.'
             )}
             value={s.brakeKnownSamples}
+            max={100}
             min={1}
             step={1}
             integer
@@ -198,6 +231,7 @@ export function JobQueueBrakeGroup({
               'A command in a mix that hung the machine waits at most this long, then runs anyway.'
             )}
             value={s.brakeStallMaxWaitS}
+            max={604800}
             min={10}
             step={300}
             integer
@@ -220,6 +254,7 @@ export function JobQueueBrakeGroup({
               'A paused command resumes after this long even if the load stays high. Pauses can trip test timeouts.'
             )}
             value={s.brakeMaxPauseS}
+            max={86400}
             min={10}
             step={30}
             integer

@@ -1,6 +1,12 @@
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { resolveSchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-settings'
 import {
+  overlayPanelSettings,
+  panelPatchToParams,
+  type ParamGroupId,
+  type ParamValue
+} from '../../../../../shared/job-scheduler/vps-heavy-params'
+import {
   DEFAULT_SCHEDULER_SETTINGS,
   type PinnedSignature,
   type SchedulerSettings
@@ -18,9 +24,11 @@ import { JobQueueAdvancedRules } from './JobQueueAdvancedRules'
 import { JobQueueBrakeGroup } from './JobQueueBrakeGroup'
 import { JobQueueCapacityGroup } from './JobQueueCapacityGroup'
 import { JobQueueOffloadRows } from './JobQueueOffloadRows'
+import { JobQueueParamsGroup, RemoteQueueParams } from './JobQueueParamsGroup'
 import { JobQueuePinnedSection } from './JobQueuePinnedSection'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'
 import { pairsToText, parsePairs } from './job-queue-settings-codec'
+import { useQueueParams } from './use-queue-params'
 
 const GB = 1024 ** 3
 const KB = 1024
@@ -32,12 +40,17 @@ export function JobQueueSettingsPane({
   settings,
   updateSettings,
   initialPinned,
-  advancedDefaultOpen
+  advancedDefaultOpen,
+  initialParams,
+  paramsOpenGroups
 }: {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
   initialPinned?: PinnedSignature[]
   advancedDefaultOpen?: boolean
+  /** Fixture: valores do native.json sem RPC; com eles o grupo de parâmetros já vem aberto. */
+  initialParams?: Record<string, ParamValue>
+  paramsOpenGroups?: ParamGroupId[]
 }): React.JSX.Element {
   const t = useTranslate()
   const s = resolveSchedulerSettings(settings.jobScheduler)
@@ -45,6 +58,12 @@ export function JobQueueSettingsPane({
   // Sempre grava o objeto inteiro: a persistência faz merge raso no topo.
   const update: Update = (patch) => {
     void updateSettings({ jobScheduler: { ...s, ...patch } })
+  }
+  const params = useQueueParams(initialParams)
+  // Campos que moram no native.json também vão direto para lá: valem na hora, sem esperar o próximo plano.
+  const updateMirrored: Update = (patch) => {
+    update(patch)
+    params.set(panelPatchToParams(patch))
   }
   const seconds = (
     key:
@@ -75,7 +94,10 @@ export function JobQueueSettingsPane({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void updateSettings({ jobScheduler: { ...d } })}
+            onClick={() => {
+              void updateSettings({ jobScheduler: { ...d } })
+              params.set(panelPatchToParams(d))
+            }}
           >
             {t('jobQueue.settings.restore', 'Restore defaults')}
           </Button>
@@ -104,9 +126,12 @@ export function JobQueueSettingsPane({
 
       <JobQueuePinnedSection initialPinned={initialPinned} />
 
-      <JobQueueCapacityGroup settings={s} onUpdate={update} />
+      <JobQueueCapacityGroup
+        settings={params.values ? overlayPanelSettings(s, params.values) : s}
+        onUpdate={updateMirrored}
+      />
 
-      <JobQueueBrakeGroup settings={s} onUpdate={update} />
+      <JobQueueBrakeGroup settings={s} onUpdate={updateMirrored} params={params} />
 
       <SettingsGroup title={t('jobQueue.settings.ordering', 'Order')}>
         {seconds(
@@ -279,6 +304,14 @@ export function JobQueueSettingsPane({
         />
       </SettingsGroup>
       <JobQueueAdvancedRules settings={s} onUpdate={update} defaultOpen={advancedDefaultOpen} />
+
+      <JobQueueParamsGroup
+        params={params}
+        memoryReserveMB={Math.round(s.memoryReserveBytes.vps / 1024 ** 2)}
+        defaultOpen={initialParams !== undefined}
+        openGroups={paramsOpenGroups}
+      />
+      {initialParams === undefined ? <RemoteQueueParams /> : null}
     </div>
   )
 }

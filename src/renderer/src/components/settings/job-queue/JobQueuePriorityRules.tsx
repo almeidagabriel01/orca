@@ -138,7 +138,13 @@ export function JobQueuePriorityRules({
           min: 0
         })}
       </SettingsGroup>
-      <SettingsGroup title={t('jobQueue.settings.tuningRules', 'Automatic maximum tuning')}>
+      <SettingsGroup
+        title={t('jobQueue.settings.tuningRules', 'Automatic maximum tuning')}
+        description={t(
+          'jobQueue.settings.tuningRulesDescription',
+          'These fields apply to commands Orca runs itself (orca queue run). Commands run through vps-heavy use the automatic maximum in All queue parameters.'
+        )}
+      >
         {number(
           'concurrencyRaiseIntervalMs',
           t('jobQueue.settings.concurrencyRaiseIntervalMs', 'Seconds between increases'),

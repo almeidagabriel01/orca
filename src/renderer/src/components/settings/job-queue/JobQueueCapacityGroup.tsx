@@ -62,9 +62,12 @@ export function JobQueueCapacityGroup({
       's'
     ],
     [
-      'shortLaneMaxMemoryBytes',
-      t('jobQueue.settings.shortMaxMemory', 'Short command: most memory'),
-      undefined,
+      'shortLaneMemoryCapBytes',
+      t('jobQueue.settings.shortMaxMemory', 'Short command: memory cap'),
+      t(
+        'jobQueue.settings.shortMaxMemoryDescription',
+        '0 = no cap: a short command starts if its memory fits in the free memory minus the amount kept free below.'
+      ),
       GB,
       'GB'
     ],
@@ -89,7 +92,7 @@ export function JobQueueCapacityGroup({
         label={t('jobQueue.settings.autoMax', 'Automatic maximum')}
         description={t(
           'jobQueue.settings.autoMaxDescription',
-          'Orca raises and lowers how many commands run at once from free memory, CPU and past memory kills.'
+          'Orca raises and lowers how many commands run at once from free memory, CPU and past memory kills. The fields below apply to commands Orca runs itself (orca queue run). Commands run through vps-heavy also need this on, and follow the automatic maximum in All queue parameters.'
         )}
         checked={s.autoConcurrency}
         onChange={() => onUpdate({ autoConcurrency: !s.autoConcurrency })}
@@ -99,14 +102,17 @@ export function JobQueueCapacityGroup({
           {perHost(
             'concurrencyFloor',
             t('jobQueue.settings.autoFloor', 'Minimum (auto)'),
-            undefined
+            t(
+              'jobQueue.settings.autoFloorDescription',
+              'Applies to commands Orca runs itself (orca queue run). For vps-heavy commands see All queue parameters, Automatic maximum.'
+            )
           )}
           {perHost(
             'concurrencyCeiling',
             t('jobQueue.settings.autoCeiling', 'Maximum (auto)'),
             t(
               'jobQueue.settings.autoCeilingDescription',
-              'The automatic maximum never goes past this.'
+              'The automatic maximum never goes past this, for commands Orca runs itself (orca queue run). For vps-heavy commands see All queue parameters, Automatic maximum.'
             )
           )}
         </>
@@ -136,7 +142,8 @@ export function JobQueueCapacityGroup({
           label={label}
           description={description}
           value={s[key] / unit}
-          min={key === 'shortLaneMinSamples' ? 1 : 0}
+          min={key === 'shortLaneMinSamples' || key === 'shortLaneMaxMs' ? 1 : 0}
+          max={key === 'shortLaneSlots' ? 16 : undefined}
           step={unit === GB ? 0.5 : 1}
           integer={unit !== GB}
           suffix={suffix}

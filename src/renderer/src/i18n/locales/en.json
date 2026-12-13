@@ -35587,10 +35587,10 @@
       "maxOutput": "Output kept per job (KB)",
       "finishedKept": "Finished jobs kept",
       "autoMax": "Automatic maximum",
-      "autoMaxDescription": "Orca raises and lowers how many commands run at once from free memory, CPU and past memory kills.",
+      "autoMaxDescription": "Orca raises and lowers how many commands run at once from free memory, CPU and past memory kills. The fields below apply to commands Orca runs itself (orca queue run). Commands run through vps-heavy also need this on, and follow the automatic maximum in All queue parameters.",
       "autoFloor": "Minimum (auto)",
       "autoCeiling": "Maximum (auto)",
-      "autoCeilingDescription": "The automatic maximum never goes past this.",
+      "autoCeilingDescription": "The automatic maximum never goes past this, for commands Orca runs itself (orca queue run). For vps-heavy commands see All queue parameters, Automatic maximum.",
       "allowSearchDescription": "Which commands may run on the Mac.",
       "priorityRules": "Priority",
       "tuningRules": "Automatic maximum tuning",
@@ -35636,24 +35636,25 @@
       "shortSlots": "Short command slots",
       "shortSlotsDescription": "Extra slots for commands learned to be short and light. They start even when the maximum is reached. 0 turns this off.",
       "shortMaxDuration": "Short command: longest duration",
-      "shortMaxMemory": "Short command: most memory",
+      "shortMaxMemory": "Short command: memory cap",
+      "shortMaxMemoryDescription": "0 = no cap: a short command starts if its memory fits in the free memory minus the amount kept free below.",
       "shortReserve": "Short command: memory kept free",
       "shortMinSamples": "Short command: past runs required",
       "brake": "Overload brake",
-      "brakeEnabled": "Pause the least important command on overload",
-      "brakeEnabledDescription": "On sustained CPU, memory or disk pressure, stop admitting commands and freeze the least important running one. It resumes on its own. Deploys, releases, measurements and commands holding a shared lock are never paused.",
+      "brakeEnabled": "Brake the queue on overload",
+      "brakeEnabledDescription": "When pressure persists, the queue stops admitting commands and may pause running commands. They resume automatically as pressure eases.",
       "brakeCpuPsi": "CPU pressure that triggers it",
       "brakeCpuPsiDescription": "Percent of time tasks wait for a CPU (10 s average). It must stay above this for a while.",
       "brakeCpuPsiLow": "CPU pressure that releases it",
       "brakeCpuPsiLowDescription": "Below this the brake lets go. Between this and the trigger above it only lets go after the time below.",
       "brakeBandRelease": "Release time between the two",
       "brakeBandReleaseDescription": "A CPU-only brake lets go after CPU pressure stays below the trigger for this long, so it never stays stuck.",
-      "brakeGuarantee": "Commands a CPU-only brake never blocks",
+      "brakeGuarantee": "Guaranteed slots under CPU pressure",
       "brakeGuaranteeDescription": "This many heavy commands can always run when memory allows. Memory, disk and swap pressure still stop everything.",
       "brakeCpuSoft": "Trust history over CPU load",
       "brakeCpuSoftDescription": "A command whose past runs show it fits is admitted even when CPU is high. Commands with no history still go one at a time.",
       "brakeStallLat": "Hang: response time that counts",
-      "brakeStallLatDescription": "If a trivial command takes longer than this, the machine is hung: the newest least important command is paused at once and the mix is remembered.",
+      "brakeStallLatDescription": "A simple command taking longer than this signals a hang. The queue checks which processes are consuming resources before pausing one.",
       "brakeStallTests": "Pause tests when hung",
       "brakeStallTestsDescription": "On a real hang, tests can be paused too (never killed). Off keeps tests running.",
       "brakeStallHalfLife": "Remember a hang for",
@@ -35673,7 +35674,604 @@
       "brakeMaxPause": "Longest pause",
       "brakeMaxPauseDescription": "A paused command resumes after this long even if the load stays high. Pauses can trip test timeouts.",
       "projectPriority": "Priority projects",
-      "projectPriorityDescription": "One project per line. Their commands go ahead of the others in the queue, including ones already waiting. Nothing running is stopped, and the brake pauses these last. For an expiry use `vps-heavy priority set <project> --for 2h`."
+      "projectPriorityDescription": "One project per line. Their commands go ahead of the others in the queue, including ones already waiting. Nothing running is stopped, and the brake pauses these last. For an expiry use `vps-heavy priority set <project> --for 2h`.",
+      "autoFloorDescription": "Applies to commands Orca runs itself (orca queue run). For vps-heavy commands see All queue parameters, Automatic maximum.",
+      "tuningRulesDescription": "These fields apply to commands Orca runs itself (orca queue run). Commands run through vps-heavy use the automatic maximum in All queue parameters.",
+      "brakeCpuAlone": "Let CPU or load brake by itself",
+      "brakeCpuAloneDescription": "Off (default): CPU and load never brake alone, only memory, disk, swap or latency do. On: the CPU fields below apply."
+    },
+    "params": {
+      "title": "All queue parameters",
+      "description": "Every vps-heavy setting of this host, stored in native.json. A change applies at once. An unset value shows its default.",
+      "default": "Default: {{value0}}.",
+      "defaultHost": "depends on the host",
+      "invalidRegex": "Invalid pattern",
+      "invalidClasses": "Each line: regex, memory in MB, duration in s",
+      "invalidNumbers": "Numbers separated by commas",
+      "saveFailed": "Could not save queue parameters.",
+      "enabled": "on",
+      "disabled": "off",
+      "brake": {
+        "enabled": {
+          "label": "Brake on",
+          "description": "Pause the least important command on overload."
+        },
+        "cpuAlone": {
+          "label": "CPU alone can brake",
+          "description": "Off: CPU or load never brakes by itself, only memory, disk, swap or latency."
+        },
+        "cgroup": {
+          "label": "Run in a systemd scope",
+          "description": "Needed to freeze a command."
+        },
+        "memReserveMB": {
+          "label": "Memory outside the scope limit",
+          "description": "The command scope may use total memory minus this."
+        },
+        "cpuPsiHigh": {
+          "label": "CPU pressure that triggers it",
+          "description": "Percent of time tasks wait for a CPU."
+        },
+        "cpuPsiLow": {
+          "label": "CPU pressure that releases it",
+          "description": "Below this the brake lets go."
+        },
+        "bandReleaseS": {
+          "label": "Release time between the two",
+          "description": "A CPU-only brake lets go after this long below the trigger."
+        },
+        "guaranteeJobs": {
+          "label": "Guaranteed slots under CPU pressure",
+          "description": "This many heavy commands can always run when memory allows."
+        },
+        "cpuSoft": {
+          "label": "Trust history over CPU load",
+          "description": "A command known to fit is admitted even with high CPU."
+        },
+        "memPsiHigh": {
+          "label": "Memory pressure that triggers it",
+          "description": "PSI some, in percent; full counts at half this value."
+        },
+        "memPsiLow": {
+          "label": "Memory pressure that releases it",
+          "description": "Below this level, memory pressure has eased."
+        },
+        "ioPsiHigh": {
+          "label": "Disk pressure that triggers it",
+          "description": "PSI full, in percent."
+        },
+        "ioPsiLow": {
+          "label": "Disk pressure that releases it",
+          "description": "Below this the disk counts as calm."
+        },
+        "ioSomeHigh": {
+          "label": "Disk wait that triggers it",
+          "description": "PSI some on the disk, in percent."
+        },
+        "freeMemMB": {
+          "label": "Free memory that triggers it",
+          "description": "Available memory below this turns the brake on."
+        },
+        "freeMemOkMB": {
+          "label": "Free memory that releases it",
+          "description": "Available memory must be above this to let go."
+        },
+        "loadPerCore": {
+          "label": "Load per core that triggers it",
+          "description": "Load average divided by cores. Only counts with CPU alone on."
+        },
+        "loadPerCoreOk": {
+          "label": "Load per core that releases it",
+          "description": "Below this the load counts as calm."
+        },
+        "swapIoHigh": {
+          "label": "Swap traffic that triggers it",
+          "description": "Pages per second moved to or from swap."
+        },
+        "swapPctMin": {
+          "label": "Swap use needed for the swap signal",
+          "description": "Swap traffic only counts when swap is at least this full."
+        },
+        "diskMinGB": {
+          "label": "Free disk that triggers it",
+          "description": "Home disk with less free space than this turns the brake on."
+        },
+        "sustainS": {
+          "label": "Seconds over the limit before braking",
+          "description": "A signal must stay over its trigger this long."
+        },
+        "relieveS": {
+          "label": "Seconds calm before releasing",
+          "description": "The pressure that triggered the brake must ease for this long."
+        },
+        "stateMaxAgeS": {
+          "label": "Brake state stays valid for",
+          "description": "Orca ignores a brake state older than this."
+        },
+        "pauseGapS": {
+          "label": "Seconds between pauses",
+          "description": "Least time before the brake pauses another command."
+        },
+        "pauseReliefS": {
+          "label": "Seconds a pause has to help",
+          "description": "If a pause does not relieve the load in this time, no other command is paused."
+        },
+        "resumeGapS": {
+          "label": "Seconds between resumes",
+          "description": "Least time between two resumes."
+        },
+        "maxPauseS": {
+          "label": "Longest pause",
+          "description": "A paused command resumes after this long."
+        },
+        "immuneS": {
+          "label": "Immune after a pause",
+          "description": "A command that just resumed is not paused again for this long."
+        },
+        "maxPausesPerJob": {
+          "label": "Pauses per command",
+          "description": "A command paused this many times is not paused again."
+        },
+        "minRunning": {
+          "label": "Commands always left running",
+          "description": "The brake never pauses below this many running commands."
+        },
+        "pauseTests": {
+          "label": "Pause tests on overload",
+          "description": "Tests are only paused on a hang unless this is on."
+        },
+        "neverPause": {
+          "label": "Never pause (regex)",
+          "description": "Commands that match are never paused."
+        },
+        "reclaim": {
+          "label": "Push a paused command to swap",
+          "description": "Frees memory while the command is frozen."
+        },
+        "reclaimMB": {
+          "label": "Memory limit of a frozen command",
+          "description": "The scope memory limit while paused."
+        },
+        "nice": {
+          "label": "CPU priority (nice)",
+          "description": "Higher is gentler on other work."
+        },
+        "ioNice": {
+          "label": "Disk priority (ionice)",
+          "description": "Best-effort level, 0 to 7."
+        },
+        "stallLatMs": {
+          "label": "Hang: response time that counts",
+          "description": "A trivial command slower than this means the machine is hung."
+        },
+        "stallMemFull": {
+          "label": "Hang: memory stall that counts",
+          "description": "PSI full on memory, in percent."
+        },
+        "stallIoFull": {
+          "label": "Hang: disk stall that counts",
+          "description": "PSI full on the disk, in percent."
+        },
+        "stallSustainS": {
+          "label": "Hang: seconds before cutting",
+          "description": "How long the hang signal must last."
+        },
+        "stallGapS": {
+          "label": "Hang: seconds between cuts",
+          "description": "Least time between two hang pauses."
+        },
+        "stallPauseTests": {
+          "label": "Pause tests when hung",
+          "description": "On a real hang, tests can be paused too."
+        },
+        "stallHalfLifeH": {
+          "label": "Remember a hang for",
+          "description": "Half-life of a mix that hung the machine."
+        },
+        "stallMaxWaitS": {
+          "label": "Longest wait for a hung mix",
+          "description": "A command in such a mix waits at most this long."
+        },
+        "stallSlackMB": {
+          "label": "Spare memory that lets a hung mix run",
+          "description": "With this much memory free the mix is allowed again."
+        },
+        "shortBypass": {
+          "label": "Short lane on",
+          "description": "Known short commands start without waiting for a slot."
+        },
+        "shortExtra": {
+          "label": "Short lane slots",
+          "description": "Extra slots for short commands. 0 turns the lane off."
+        },
+        "shortMaxS": {
+          "label": "Short command: longest duration",
+          "description": "A command learned to run longer is not short."
+        },
+        "shortMaxMB": {
+          "label": "Short command: memory cap",
+          "description": "0 = no cap: it starts if its memory fits in the free memory."
+        },
+        "shortMinSamples": {
+          "label": "Short command: past runs required",
+          "description": "Runs needed before a command counts as short."
+        },
+        "learn": {
+          "label": "Learn mixes that hung",
+          "description": "Remember which commands hung the machine together."
+        },
+        "knownSamples": {
+          "label": "Runs that count as history",
+          "description": "Past runs that make the cost of a command known."
+        },
+        "comboHalfLifeH": {
+          "label": "Remember a mix for",
+          "description": "Half-life of a learned mix, in hours."
+        },
+        "comboMinWeight": {
+          "label": "Weight that still blocks",
+          "description": "A mix whose weight fell below this no longer blocks."
+        },
+        "comboMaxWaitS": {
+          "label": "Longest wait for a learned mix",
+          "description": "A command in such a mix waits at most this long."
+        },
+        "comboMinCount": {
+          "label": "Hangs before a mix is saved",
+          "description": "A mix is blocked only after it hung this many times."
+        },
+        "comboIgnore": {
+          "label": "Never part of a mix (regex)",
+          "description": "Members that match are left out of a saved mix."
+        },
+        "countOutside": {
+          "label": "Count outside load",
+          "description": "Heavy work started outside the queue takes slots."
+        },
+        "outsideMaxJobs": {
+          "label": "Brake: outside load still pauses up to",
+          "description": "With this many queue commands or fewer, outside load does not pause them."
+        },
+        "outsideCpuShare": {
+          "label": "Brake: queue CPU share that counts",
+          "description": "Below this share of the total CPU the queue is not the cause."
+        }
+      },
+      "tune": {
+        "shortReserveMB": {
+          "label": "Short command: memory kept free",
+          "description": "Free memory that must remain after a short command starts."
+        },
+        "outsideCapShare": {
+          "label": "Slots outside load can take",
+          "description": "Share of the slots that outside work may use."
+        },
+        "outsideCpuPct": {
+          "label": "Heavy outside process: CPU",
+          "description": "A process using at least this CPU is heavy."
+        },
+        "outsideMB": {
+          "label": "Heavy outside process: memory",
+          "description": "A process using at least this much memory is heavy."
+        },
+        "outPat": {
+          "label": "Outside processes that count (regex)",
+          "description": "Command lines that match are heavy work outside the queue."
+        },
+        "tailFactor": {
+          "label": "Long duration threshold",
+          "description": "Use the upper percentile if it exceeds the median by this factor."
+        },
+        "rampFactor": {
+          "label": "Startup memory factor",
+          "description": "For a new command without history, multiply its current memory use by this factor."
+        },
+        "autoGroupRx": {
+          "label": "Automatic group pattern",
+          "description": "Match the working folder or command to group check:changed runs."
+        },
+        "autoGroupName": {
+          "label": "Automatic group name",
+          "description": "Use letters, numbers, dots, underscores or hyphens. Leave empty to disable grouping."
+        },
+        "histN": {
+          "label": "Runs used for the estimate",
+          "description": "Most recent runs of a command that feed the estimate."
+        },
+        "memPct": {
+          "label": "Memory percentile",
+          "description": "Share of past peaks the estimate must cover (0 to 1)."
+        },
+        "memFactor": {
+          "label": "Memory safety factor",
+          "description": "The memory estimate is multiplied by this."
+        },
+        "tailPct": {
+          "label": "Duration percentile for long tails",
+          "description": "Commands with a long tail use this percentile (0 to 1)."
+        },
+        "failMemFactor": {
+          "label": "Memory factor after a resource failure",
+          "description": "A command that failed for memory is estimated this many times larger."
+        },
+        "unknownMB": {
+          "label": "Memory of a command with no history",
+          "description": "Assumed until the first run shows the real peak."
+        },
+        "classes": {
+          "label": "Default by command type",
+          "description": "One line each: regex, memory in MB, duration in s. The first match wins."
+        },
+        "classRx": {
+          "label": "Heavy command types (regex)",
+          "description": "Used to name the kind of load in the list."
+        },
+        "testRx": {
+          "label": "Test commands (regex)",
+          "description": "Commands that match count as tests."
+        },
+        "headS": {
+          "label": "Seconds before the head reserves memory",
+          "description": "The first waiting command reserves its memory after this long."
+        },
+        "ageS": {
+          "label": "Seconds before order by cost stops",
+          "description": "A command waiting this long is not passed by a shorter one."
+        },
+        "rampS": {
+          "label": "Memory ramp-up",
+          "description": "A new command reserves its memory this long."
+        },
+        "unknownGapS": {
+          "label": "Gap between commands with no history",
+          "description": "The next one waits to see the memory of the one that just started."
+        },
+        "smallS": {
+          "label": "Small command passes an exclusive one",
+          "description": "A command shorter than this and that fits may pass."
+        },
+        "idleS": {
+          "label": "Idle after",
+          "description": "A running command with no CPU for this long stops holding a heavy slot."
+        },
+        "idleKillS": {
+          "label": "Kill an idle command after",
+          "description": "0 = never. Otherwise the idle tree is stopped after this long."
+        },
+        "waitS": {
+          "label": "Give up waiting after",
+          "description": "No slot in this time: the command exits with code 75."
+        },
+        "warnS": {
+          "label": "Warn when the wait plus estimate passes",
+          "description": "Agents are told when wait plus duration is longer than this."
+        },
+        "marginMB": {
+          "label": "Memory margin",
+          "description": "Memory kept free before a command is admitted."
+        },
+        "maxCpuPerCore": {
+          "label": "CPU limit per core",
+          "description": "Running load above cores times this holds new commands."
+        },
+        "minRun": {
+          "label": "Commands that pass a full CPU",
+          "description": "Up to this many commands start even when the CPU is full."
+        },
+        "strictRx": {
+          "label": "Measurements (regex)",
+          "description": "Commands that match run alone."
+        },
+        "dedupeTty": {
+          "label": "Dedupe commands run from a terminal",
+          "description": "On: a terminal command can lead a dedupe group."
+        },
+        "prioPauseS": {
+          "label": "Project priority pauses others for",
+          "description": "Longest time a priority project may pause the others."
+        },
+        "macBusyJobs": {
+          "label": "Mac in use: commands allowed",
+          "description": "While the owner uses the Mac, at most this many heavy commands run."
+        },
+        "macBusyCpuShare": {
+          "label": "Mac in use: CPU share",
+          "description": "Share of the cores the queue may use while the Mac is in use."
+        },
+        "macIdleS": {
+          "label": "Mac counts as idle after",
+          "description": "Seconds without keyboard or mouse."
+        },
+        "histMaxMB": {
+          "label": "History file size",
+          "description": "Above this history.jsonl keeps only the last lines."
+        },
+        "histKeep": {
+          "label": "History lines kept",
+          "description": "Lines kept when the file is cut."
+        },
+        "decisionsMaxMB": {
+          "label": "Decisions file size",
+          "description": "Above this decisions.jsonl keeps only the last lines."
+        },
+        "decisionsKeep": {
+          "label": "Decision lines kept",
+          "description": "Lines kept when the file is cut."
+        },
+        "brakeLogMaxMB": {
+          "label": "Brake log size",
+          "description": "Above this brake.log keeps only the last lines."
+        },
+        "brakeLogKeep": {
+          "label": "Brake log lines kept",
+          "description": "Lines kept when the file is cut."
+        }
+      },
+      "autoMax": {
+        "label": "Automatic maximum for vps-heavy",
+        "description": "Orca raises and lowers the commands that run at once."
+      },
+      "minJobs": {
+        "label": "Minimum (auto)",
+        "description": "The automatic maximum never goes below this. Default: 60% of the cores, at least 2."
+      },
+      "maxJobs": {
+        "label": "Maximum (auto)",
+        "description": "The automatic maximum never goes above this or the vps-heavy slots."
+      },
+      "cpuLow": {
+        "label": "CPU load that still allows raising (0 to 1)",
+        "description": "Above this the maximum stops growing."
+      },
+      "cpuHigh": {
+        "label": "CPU load that lowers the maximum (0 to 1)",
+        "description": "Above this threshold, Orca reduces the maximum when it also detects resource pressure."
+      },
+      "raiseS": {
+        "label": "Seconds between increases",
+        "description": "Least time between two raises."
+      },
+      "lowerS": {
+        "label": "Seconds between decreases",
+        "description": "Least time between two drops."
+      },
+      "reserveMB": {
+        "label": "Memory reserve (auto)",
+        "description": "Empty = the Memory reserve of the Capacity group."
+      },
+      "projectBoost": {
+        "label": "Priority project boost",
+        "description": "Priority points a priority project adds to its commands."
+      },
+      "offload": {
+        "label": "Send to the Mac",
+        "description": "The script may run commands on the Mac peer."
+      },
+      "macPeer": {
+        "label": "Mac peer",
+        "description": "ssh alias of the Mac."
+      },
+      "macRoots": {
+        "label": "Folders searched for clones",
+        "description": "One folder per line."
+      },
+      "macScanDepth": {
+        "label": "Clone search depth",
+        "description": "Folder levels searched under each root."
+      },
+      "macCheckTimeoutS": {
+        "label": "Mac check timeout",
+        "description": "How long to wait for the Mac to answer a check."
+      },
+      "macRetryCodes": {
+        "label": "Exit codes that retry on the VPS",
+        "description": "A command that exits with one of these on the Mac runs again on the VPS."
+      },
+      "macAllow": {
+        "label": "Commands the Mac may run (regex)",
+        "description": "Only commands that match can go to the Mac."
+      },
+      "macDeny": {
+        "label": "Commands never sent to the Mac (regex)",
+        "description": "Commands that match always stay on the VPS."
+      },
+      "macMinS": {
+        "label": "Shortest command worth sending",
+        "description": "A command expected to be shorter than this stays on the VPS."
+      },
+      "macColdS": {
+        "label": "Cold start penalty",
+        "description": "Extra time counted for a command whose clone is not prepared."
+      },
+      "macExistsTtlS": {
+        "label": "Clone check stays valid for",
+        "description": "How long the answer \"this project exists on the Mac\" is kept."
+      },
+      "macPrepTimeoutS": {
+        "label": "Prepare timeout",
+        "description": "How long preparing the clone on the Mac may take."
+      },
+      "macVerifyFailure": {
+        "label": "Re-run a failure on the VPS",
+        "description": "A command that fails on the Mac is run again on the VPS to confirm."
+      },
+      "macBadDays": {
+        "label": "Days a bad project stays on the VPS",
+        "description": "After an environment failure the project is not sent for this long."
+      },
+      "macLocks": {
+        "label": "Lock files that block the Mac",
+        "description": "One path per line. While a lock is held, nothing is sent."
+      },
+      "macMirrorRoot": {
+        "label": "Mirror folder",
+        "description": "Where mirrors of projects without a clone are kept."
+      },
+      "macMirrorDays": {
+        "label": "Days a mirror is kept",
+        "description": "Older mirrors are removed."
+      },
+      "macMirrorKeep": {
+        "label": "Mirrors kept",
+        "description": "At most this many mirrors stay on disk."
+      },
+      "macMaxMB": {
+        "label": "Largest copy sent",
+        "description": "A project bigger than this is not copied to the Mac."
+      },
+      "macDockerWaitS": {
+        "label": "Wait for Docker on the Mac",
+        "description": "How long to wait for Docker to be ready."
+      },
+      "orca": {
+        "label": "Orca command",
+        "description": "Program used to talk to Orca."
+      },
+      "priority": {
+        "label": "Queue priority",
+        "description": "Priority sent to Orca when a command asks for priority."
+      },
+      "pollMs": {
+        "label": "Poll interval",
+        "description": "How often a waiting command asks Orca."
+      },
+      "connectTimeoutS": {
+        "label": "Connect timeout",
+        "description": "How long to wait for Orca before using the script queue alone."
+      },
+      "releaseTimeoutS": {
+        "label": "Release timeout",
+        "description": "How long to wait when handing the slot back."
+      },
+      "moveTimeoutS": {
+        "label": "Move timeout",
+        "description": "How long a move to another host may take."
+      },
+      "userDataPath": {
+        "label": "Orca data folder",
+        "description": "Empty = the default Orca data folder."
+      },
+      "automaxLogMB": {
+        "label": "Automatic maximum log size",
+        "description": "Above this size, Orca trims automax.jsonl."
+      },
+      "automaxLogLines": {
+        "label": "Automatic maximum log lines kept",
+        "description": "Recent lines kept when Orca trims the file."
+      }
+    },
+    "paramGroups": {
+      "brake": "Overload brake",
+      "stall": "Hang detector",
+      "shortLane": "Short lane",
+      "learning": "Learned mixes",
+      "estimate": "Estimates",
+      "admission": "Admission and waiting",
+      "autoMax": "Automatic maximum",
+      "outside": "Load from outside the queue",
+      "mac": "Mac",
+      "orca": "Link to Orca",
+      "logs": "Logs and history size"
     }
   },
   "orcaProfiles": {

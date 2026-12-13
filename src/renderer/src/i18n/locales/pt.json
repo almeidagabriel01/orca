@@ -36028,10 +36028,10 @@
       "maxOutput": "Saída guardada por job (KB)",
       "finishedKept": "Jobs terminados guardados",
       "autoMax": "Máximo automático",
-      "autoMaxDescription": "O Orca aumenta e diminui quantos comandos rodam ao mesmo tempo, pela memória e CPU livres e pelas mortes por falta de memória.",
+      "autoMaxDescription": "O Orca aumenta e diminui quantos comandos rodam ao mesmo tempo, pela memória e CPU livres e pelas mortes por falta de memória. Os campos abaixo valem para os comandos que o Orca roda sozinho (orca queue run). Os comandos do vps-heavy também precisam disto ligado e seguem o máximo automático de Todos os parâmetros da fila.",
       "autoFloor": "Mínimo (auto)",
       "autoCeiling": "Máximo (auto)",
-      "autoCeilingDescription": "O máximo automático nunca passa disto.",
+      "autoCeilingDescription": "O máximo automático nunca passa disto, nos comandos que o Orca roda sozinho (orca queue run). Para os do vps-heavy, veja Todos os parâmetros da fila, Máximo automático.",
       "allowSearchDescription": "Quais comandos podem rodar no Mac.",
       "priorityRules": "Prioridade",
       "tuningRules": "Ajuste do máximo automático",
@@ -36074,20 +36074,20 @@
         "eta": "eta"
       },
       "brake": "Freio de sobrecarga",
-      "brakeEnabled": "Pausar o comando menos importante na sobrecarga",
-      "brakeEnabledDescription": "Com pressão sustentada de CPU, memória ou disco, para de admitir comandos e congela o menos importante que roda. Ele retoma sozinho. Deploy, release, medição e comando com trava compartilhada nunca são pausados.",
+      "brakeEnabled": "Frear a fila em caso de sobrecarga",
+      "brakeEnabledDescription": "Se a pressão persistir, a fila suspende novas admissões e pode pausar comandos. Eles voltam a rodar automaticamente quando a pressão diminui.",
       "brakeCpuPsi": "Pressão de CPU que aciona",
       "brakeCpuPsiDescription": "Percentual do tempo em que tarefas esperam CPU (média de 10 s). Precisa ficar acima disso por um tempo.",
       "brakeCpuPsiLow": "Pressão de CPU que solta",
       "brakeCpuPsiLowDescription": "Abaixo disso o freio solta. Entre isto e o gatilho acima, só solta depois do tempo abaixo.",
       "brakeBandRelease": "Tempo para soltar entre os dois",
       "brakeBandReleaseDescription": "O freio só de CPU solta quando a pressão fica abaixo do gatilho por este tempo, para nunca ficar preso.",
-      "brakeGuarantee": "Comandos que o freio de CPU nunca barra",
+      "brakeGuarantee": "Vagas garantidas sob pressão de CPU",
       "brakeGuaranteeDescription": "Esta quantidade de comandos pesados sempre pode rodar se a memória permitir. Pressão de memória, disco e swap continua parando tudo.",
       "brakeCpuSoft": "Confiar no histórico antes da CPU",
       "brakeCpuSoftDescription": "Comando que o histórico mostra que cabe entra mesmo com CPU alta. Sem histórico, entra um por vez.",
       "brakeStallLat": "Travamento: tempo de resposta que conta",
-      "brakeStallLatDescription": "Se um comando trivial demora mais que isto, a máquina travou: o menos importante e mais novo é pausado na hora e a combinação é gravada.",
+      "brakeStallLatDescription": "Se um comando simples levar mais tempo que isso, há sinal de travamento. A fila verifica o consumo dos processos antes de pausar um deles.",
       "brakeStallTests": "Pausar testes no travamento",
       "brakeStallTestsDescription": "No travamento real, testes também podem ser pausados (nunca mortos). Desligado, testes seguem rodando.",
       "brakeStallHalfLife": "Lembrar o travamento por",
@@ -36107,7 +36107,604 @@
       "brakeMaxPause": "Pausa máxima",
       "brakeMaxPauseDescription": "O comando pausado retoma depois disso mesmo com a carga alta. Pausa pode estourar o timeout de testes.",
       "projectPriority": "Projetos prioritários",
-      "projectPriorityDescription": "Um projeto por linha. Os comandos deles passam à frente dos outros na fila, inclusive os que já esperam. Nada que roda é parado e o freio pausa estes por último. Para validade use `vps-heavy priority set <projeto> --for 2h`."
+      "projectPriorityDescription": "Um projeto por linha. Os comandos deles passam à frente dos outros na fila, inclusive os que já esperam. Nada que roda é parado e o freio pausa estes por último. Para validade use `vps-heavy priority set <projeto> --for 2h`.",
+      "autoFloorDescription": "Vale para os comandos que o Orca roda sozinho (orca queue run). Para os do vps-heavy, veja Todos os parâmetros da fila, Máximo automático.",
+      "tuningRulesDescription": "Estes campos valem para os comandos que o Orca roda sozinho (orca queue run). Os comandos do vps-heavy usam o máximo automático de Todos os parâmetros da fila.",
+      "brakeCpuAlone": "Deixar a CPU ou a carga frear sozinha",
+      "brakeCpuAloneDescription": "Desligado (padrão): CPU e carga nunca freiam sozinhas, só memória, disco, swap ou latência. Ligado: valem os campos de CPU abaixo."
+    },
+    "params": {
+      "title": "Todos os parâmetros da fila",
+      "description": "Todos os ajustes do vps-heavy deste host, guardados no native.json. A mudança vale na hora. O valor não definido mostra o padrão.",
+      "default": "Padrão: {{value0}}.",
+      "defaultHost": "depende do host",
+      "invalidRegex": "Padrão inválido",
+      "invalidClasses": "Cada linha: regex, memória em MB, duração em s",
+      "invalidNumbers": "Números separados por vírgula",
+      "saveFailed": "Não foi possível salvar os parâmetros da fila.",
+      "enabled": "ligado",
+      "disabled": "desligado",
+      "brake": {
+        "enabled": {
+          "label": "Freio de sobrecarga",
+          "description": "Suspende novas admissões e pode pausar comandos."
+        },
+        "cpuAlone": {
+          "label": "Frear só por CPU ou carga",
+          "description": "Desligado, exige pressão de memória, disco, swap ou latência."
+        },
+        "cgroup": {
+          "label": "Executar em um grupo do systemd",
+          "description": "Permite congelar o comando."
+        },
+        "memReserveMB": {
+          "label": "Memória fora do grupo",
+          "description": "O limite do grupo é a memória total menos esta reserva."
+        },
+        "cpuPsiHigh": {
+          "label": "Pressão de CPU para frear",
+          "description": "Percentual de tempo em que há tarefas esperando pela CPU."
+        },
+        "cpuPsiLow": {
+          "label": "Pressão de CPU para soltar",
+          "description": "Abaixo deste valor, a CPU deixa de impedir a retomada."
+        },
+        "bandReleaseS": {
+          "label": "Tempo para soltar na faixa intermediária",
+          "description": "Espera entre os limites de pressão da CPU."
+        },
+        "guaranteeJobs": {
+          "label": "Vagas garantidas sob pressão de CPU",
+          "description": "Quantidade de comandos que o freio apenas de CPU deixa passar."
+        },
+        "cpuSoft": {
+          "label": "Confiar no histórico sob pressão de CPU",
+          "description": "Permite iniciar comandos conhecidos mesmo com a CPU ocupada."
+        },
+        "memPsiHigh": {
+          "label": "Pressão de memória para frear",
+          "description": "Percentual de espera parcial (PSI some). A espera total conta com metade do limite."
+        },
+        "memPsiLow": {
+          "label": "Pressão de memória para soltar",
+          "description": "Abaixo deste valor, a pressão de memória cedeu."
+        },
+        "ioPsiHigh": {
+          "label": "Pressão de disco para frear",
+          "description": "Percentual de espera total de disco (PSI full)."
+        },
+        "ioPsiLow": {
+          "label": "Pressão de disco para soltar",
+          "description": "Abaixo deste valor, a pressão de disco cedeu."
+        },
+        "ioSomeHigh": {
+          "label": "Espera parcial por disco",
+          "description": "Percentual de espera parcial (PSI some) que aciona o freio."
+        },
+        "freeMemMB": {
+          "label": "Memória livre para frear",
+          "description": "O freio liga quando a memória disponível cai abaixo deste valor."
+        },
+        "freeMemOkMB": {
+          "label": "Memória livre para soltar",
+          "description": "A memória disponível deve superar este valor."
+        },
+        "loadPerCore": {
+          "label": "Carga por núcleo para frear",
+          "description": "Média de carga dividida pelos núcleos. Só vale se a CPU puder frear sozinha."
+        },
+        "loadPerCoreOk": {
+          "label": "Carga por núcleo para soltar",
+          "description": "Abaixo deste valor, a carga deixou de ser alta."
+        },
+        "swapIoHigh": {
+          "label": "Tráfego de swap para frear",
+          "description": "Páginas lidas ou gravadas por segundo."
+        },
+        "swapPctMin": {
+          "label": "Uso mínimo de swap",
+          "description": "O tráfego de swap só conta a partir deste percentual de ocupação."
+        },
+        "diskMinGB": {
+          "label": "Espaço livre em disco",
+          "description": "O freio liga se o disco da pasta pessoal tiver menos espaço."
+        },
+        "sustainS": {
+          "label": "Tempo acima do limite",
+          "description": "O sinal precisa ultrapassar o limite por este tempo para frear."
+        },
+        "relieveS": {
+          "label": "Tempo de recuperação",
+          "description": "O sinal que acionou o freio precisa melhorar por este tempo."
+        },
+        "stateMaxAgeS": {
+          "label": "Validade do estado do freio",
+          "description": "O Orca ignora medições mais antigas."
+        },
+        "pauseGapS": {
+          "label": "Intervalo entre pausas",
+          "description": "Tempo mínimo até pausar outro comando."
+        },
+        "pauseReliefS": {
+          "label": "Prazo para a pausa aliviar a carga",
+          "description": "Se não houver melhora nesse tempo, o freio evita novas pausas."
+        },
+        "resumeGapS": {
+          "label": "Intervalo entre retomadas",
+          "description": "Tempo mínimo até retomar outro comando."
+        },
+        "maxPauseS": {
+          "label": "Pausa máxima",
+          "description": "Depois deste prazo, o comando volta a rodar."
+        },
+        "immuneS": {
+          "label": "Proteção após a retomada",
+          "description": "Durante este período, o comando não pode ser pausado de novo."
+        },
+        "maxPausesPerJob": {
+          "label": "Pausas por comando",
+          "description": "Limite de pausas durante uma execução."
+        },
+        "minRunning": {
+          "label": "Comandos que continuam rodando",
+          "description": "O freio mantém pelo menos esta quantidade em execução."
+        },
+        "pauseTests": {
+          "label": "Pausar testes na sobrecarga",
+          "description": "Desligado, só permite pausar testes em travamentos."
+        },
+        "neverPause": {
+          "label": "Nunca pausar (regex)",
+          "description": "Comandos que correspondem ao padrão ficam protegidos."
+        },
+        "reclaim": {
+          "label": "Mover comandos pausados para swap",
+          "description": "Libera memória enquanto o comando está congelado."
+        },
+        "reclaimMB": {
+          "label": "Memória de comandos pausados",
+          "description": "Limite de memória do grupo durante a pausa."
+        },
+        "nice": {
+          "label": "Prioridade de CPU (nice)",
+          "description": "Valores maiores dão preferência aos outros processos."
+        },
+        "ioNice": {
+          "label": "Prioridade de disco (ionice)",
+          "description": "Nível de melhor esforço, de 0 a 7."
+        },
+        "stallLatMs": {
+          "label": "Latência de travamento",
+          "description": "Tempo de resposta que indica travamento."
+        },
+        "stallMemFull": {
+          "label": "Travamento de memória",
+          "description": "Espera total por memória que indica travamento."
+        },
+        "stallIoFull": {
+          "label": "Travamento de disco",
+          "description": "Espera total pelo disco que indica travamento."
+        },
+        "stallSustainS": {
+          "label": "Duração do travamento",
+          "description": "Tempo de pressão antes da intervenção."
+        },
+        "stallGapS": {
+          "label": "Intervalo entre intervenções",
+          "description": "Tempo mínimo entre pausas por travamento."
+        },
+        "stallPauseTests": {
+          "label": "Pausar testes quando travar",
+          "description": "Inclui testes entre os comandos que podem ser pausados."
+        },
+        "stallHalfLifeH": {
+          "label": "Memória de travamentos",
+          "description": "Tempo para reduzir pela metade o peso de um travamento."
+        },
+        "stallMaxWaitS": {
+          "label": "Espera máxima por travamento",
+          "description": "Limite de espera de uma combinação que já travou."
+        },
+        "stallSlackMB": {
+          "label": "Folga de memória após travamento",
+          "description": "Permite repetir uma combinação se houver esta memória extra."
+        },
+        "shortBypass": {
+          "label": "Ativar faixa curta",
+          "description": "Comandos curtos conhecidos podem começar mesmo sem vaga comum."
+        },
+        "shortExtra": {
+          "label": "Vagas da faixa curta",
+          "description": "Vagas extras para comandos curtos. Zero desativa a faixa."
+        },
+        "shortMaxS": {
+          "label": "Duração máxima na faixa curta",
+          "description": "Maior duração estimada para passar pela faixa."
+        },
+        "shortMaxMB": {
+          "label": "Limite de memória na faixa curta",
+          "description": "Zero permite usar toda a memória disponível após a reserva."
+        },
+        "shortMinSamples": {
+          "label": "Histórico mínimo na faixa curta",
+          "description": "Execuções anteriores necessárias para reconhecer o comando."
+        },
+        "learn": {
+          "label": "Aprender combinações que travaram",
+          "description": "Guarda quais comandos travaram a máquina juntos."
+        },
+        "knownSamples": {
+          "label": "Histórico mínimo",
+          "description": "Número de execuções para considerar o comando conhecido."
+        },
+        "comboHalfLifeH": {
+          "label": "Meia-vida da combinação",
+          "description": "Tempo para o peso da combinação cair pela metade."
+        },
+        "comboMinWeight": {
+          "label": "Peso mínimo para bloquear",
+          "description": "Combinações abaixo deste peso deixam de bloquear."
+        },
+        "comboMaxWaitS": {
+          "label": "Espera máxima por combinação",
+          "description": "Limite de espera para um comando dessa combinação."
+        },
+        "comboMinCount": {
+          "label": "Travamentos para bloquear",
+          "description": "A combinação só bloqueia depois desta quantidade de travamentos."
+        },
+        "comboIgnore": {
+          "label": "Ignorar na combinação (regex)",
+          "description": "Itens que correspondem ao padrão ficam fora do registro."
+        },
+        "countOutside": {
+          "label": "Contar carga externa",
+          "description": "Processos pesados fora da fila ocupam vagas."
+        },
+        "outsideMaxJobs": {
+          "label": "Proteção contra carga externa",
+          "description": "Com até esta quantidade de comandos na fila, a carga externa não os pausa."
+        },
+        "outsideCpuShare": {
+          "label": "Fração de CPU da fila",
+          "description": "Abaixo desta fração do uso total da CPU, a carga é considerada externa."
+        }
+      },
+      "tune": {
+        "shortReserveMB": {
+          "label": "Reserva da faixa curta",
+          "description": "Memória que deve sobrar depois de iniciar o comando."
+        },
+        "outsideCapShare": {
+          "label": "Fração de vagas para carga externa",
+          "description": "Limita as vagas que processos externos podem ocupar."
+        },
+        "outsideCpuPct": {
+          "label": "CPU de processo externo",
+          "description": "A partir deste percentual de CPU, o processo conta como pesado."
+        },
+        "outsideMB": {
+          "label": "Memória de processo externo",
+          "description": "A partir deste consumo de memória, o processo conta como pesado."
+        },
+        "outPat": {
+          "label": "Processos externos (regex)",
+          "description": "Comandos que correspondem ao padrão contam como carga externa."
+        },
+        "tailFactor": {
+          "label": "Limite de duração longa",
+          "description": "Usa o percentil superior se ele ultrapassar a mediana multiplicada por este fator."
+        },
+        "rampFactor": {
+          "label": "Fator de memória na partida",
+          "description": "Multiplica o consumo atual de comandos sem histórico."
+        },
+        "autoGroupRx": {
+          "label": "Padrão do grupo automático",
+          "description": "Agrupa execuções de check:changed quando a pasta ou o comando corresponde ao padrão."
+        },
+        "autoGroupName": {
+          "label": "Nome do grupo automático",
+          "description": "Use letras, números, pontos, traços ou sublinhados. Deixe vazio para desativar."
+        },
+        "histN": {
+          "label": "Amostras da estimativa",
+          "description": "Quantidade de execuções recentes usadas no cálculo."
+        },
+        "memPct": {
+          "label": "Percentil de memória",
+          "description": "Fração dos picos anteriores que a estimativa deve cobrir, de 0 a 1."
+        },
+        "memFactor": {
+          "label": "Fator de segurança da memória",
+          "description": "Multiplica a estimativa de memória."
+        },
+        "tailPct": {
+          "label": "Percentil de duração longa",
+          "description": "Percentil usado quando há execuções muito longas, de 0 a 1."
+        },
+        "failMemFactor": {
+          "label": "Fator após falta de memória",
+          "description": "Multiplica a estimativa de comandos que falharam por falta de memória."
+        },
+        "unknownMB": {
+          "label": "Memória sem histórico",
+          "description": "Estimativa até a primeira medição de pico."
+        },
+        "classes": {
+          "label": "Padrões por tipo de comando",
+          "description": "Informe regex, memória em MB e duração em segundos em cada linha. Vale a primeira correspondência."
+        },
+        "classRx": {
+          "label": "Tipos de comando pesado (regex)",
+          "description": "Identifica o tipo de carga na lista."
+        },
+        "testRx": {
+          "label": "Comandos de teste (regex)",
+          "description": "Comandos que correspondem ao padrão contam como testes."
+        },
+        "headS": {
+          "label": "Reserva do primeiro da fila",
+          "description": "Após este tempo, o primeiro comando reserva memória."
+        },
+        "ageS": {
+          "label": "Espera para manter a posição",
+          "description": "Após este tempo, comandos curtos deixam de passar à frente."
+        },
+        "rampS": {
+          "label": "Reserva na partida",
+          "description": "Tempo em que um novo comando reserva memória."
+        },
+        "unknownGapS": {
+          "label": "Intervalo sem histórico",
+          "description": "Espera para medir o uso de memória do comando anterior."
+        },
+        "smallS": {
+          "label": "Duração de comando pequeno",
+          "description": "Comandos mais curtos que couberem podem passar à frente de um exclusivo."
+        },
+        "idleS": {
+          "label": "Tempo até ficar ocioso",
+          "description": "Sem uso de CPU por este tempo, o comando libera a vaga pesada."
+        },
+        "idleKillS": {
+          "label": "Encerrar comando ocioso",
+          "description": "Tempo para encerrar a árvore de processos ociosa. Zero desativa."
+        },
+        "waitS": {
+          "label": "Espera máxima por vaga",
+          "description": "Sem vaga neste prazo, o comando termina com código 75."
+        },
+        "warnS": {
+          "label": "Aviso de demora",
+          "description": "Avisa o agente quando a espera somada à duração estimada ultrapassa o limite."
+        },
+        "marginMB": {
+          "label": "Margem de memória",
+          "description": "Memória mantida livre antes de iniciar um comando."
+        },
+        "maxCpuPerCore": {
+          "label": "Limite de CPU por núcleo",
+          "description": "Se a carga superar este valor vezes o número de núcleos, novos comandos esperam."
+        },
+        "minRun": {
+          "label": "Vagas com CPU cheia",
+          "description": "Até esta quantidade de comandos pode começar mesmo com a CPU ocupada."
+        },
+        "strictRx": {
+          "label": "Medições (regex)",
+          "description": "Comandos que correspondem ao padrão rodam sozinhos."
+        },
+        "dedupeTty": {
+          "label": "Evitar duplicatas no terminal",
+          "description": "Um comando do terminal pode liderar um grupo de execuções idênticas."
+        },
+        "prioPauseS": {
+          "label": "Pausa por prioridade de projeto",
+          "description": "Tempo máximo em que um projeto prioritário pode pausar os outros."
+        },
+        "macBusyJobs": {
+          "label": "Comandos com o Mac em uso",
+          "description": "Limite de comandos pesados enquanto alguém usa o Mac."
+        },
+        "macBusyCpuShare": {
+          "label": "Fração de CPU com o Mac em uso",
+          "description": "Fração dos núcleos disponível para a fila durante o uso do Mac."
+        },
+        "macIdleS": {
+          "label": "Tempo até o Mac ficar ocioso",
+          "description": "Tempo sem atividade do teclado ou mouse."
+        },
+        "histMaxMB": {
+          "label": "Tamanho do histórico",
+          "description": "Acima deste limite, history.jsonl mantém apenas as linhas recentes."
+        },
+        "histKeep": {
+          "label": "Linhas do histórico",
+          "description": "Linhas recentes mantidas ao reduzir o arquivo."
+        },
+        "decisionsMaxMB": {
+          "label": "Tamanho do registro de decisões",
+          "description": "Acima deste limite, decisions.jsonl mantém apenas as linhas recentes."
+        },
+        "decisionsKeep": {
+          "label": "Linhas de decisões",
+          "description": "Linhas recentes mantidas ao reduzir o arquivo."
+        },
+        "brakeLogMaxMB": {
+          "label": "Tamanho do registro do freio",
+          "description": "Acima deste limite, brake.log mantém apenas as linhas recentes."
+        },
+        "brakeLogKeep": {
+          "label": "Linhas do freio",
+          "description": "Linhas recentes mantidas ao reduzir o arquivo."
+        }
+      },
+      "autoMax": {
+        "label": "Máximo automático do vps-heavy",
+        "description": "O Orca ajusta quantos comandos podem rodar ao mesmo tempo."
+      },
+      "minJobs": {
+        "label": "Mínimo automático",
+        "description": "Piso do ajuste. Por padrão, 60% dos núcleos, com pelo menos duas vagas."
+      },
+      "maxJobs": {
+        "label": "Máximo automático",
+        "description": "O ajuste respeita este teto e a quantidade de vagas do vps-heavy."
+      },
+      "cpuLow": {
+        "label": "CPU para aumentar o máximo",
+        "description": "Acima desta fração de uso, de 0 a 1, o máximo para de crescer."
+      },
+      "cpuHigh": {
+        "label": "CPU para reduzir o máximo",
+        "description": "Acima desta fração, de 0 a 1, o máximo cai se também houver pressão de recursos."
+      },
+      "raiseS": {
+        "label": "Intervalo entre aumentos",
+        "description": "Tempo mínimo entre dois aumentos."
+      },
+      "lowerS": {
+        "label": "Intervalo entre reduções",
+        "description": "Tempo mínimo entre duas reduções."
+      },
+      "reserveMB": {
+        "label": "Reserva automática de memória",
+        "description": "Deixe vazio para usar a reserva da seção Capacidade."
+      },
+      "projectBoost": {
+        "label": "Bônus de projeto prioritário",
+        "description": "Pontos extras para comandos de um projeto prioritário."
+      },
+      "offload": {
+        "label": "Envio ao Mac pelo vps-heavy",
+        "description": "Permite que o script envie comandos ao Mac pareado."
+      },
+      "macPeer": {
+        "label": "Mac pareado",
+        "description": "Apelido SSH do Mac."
+      },
+      "macRoots": {
+        "label": "Pastas de busca de clones",
+        "description": "Uma pasta por linha."
+      },
+      "macScanDepth": {
+        "label": "Profundidade da busca",
+        "description": "Níveis de pastas pesquisados em cada raiz."
+      },
+      "macCheckTimeoutS": {
+        "label": "Prazo de consulta ao Mac",
+        "description": "Tempo para o Mac responder à consulta."
+      },
+      "macRetryCodes": {
+        "label": "Códigos de nova tentativa na VPS",
+        "description": "Se o comando terminar no Mac com um destes códigos, a VPS tenta de novo."
+      },
+      "macAllow": {
+        "label": "Comandos permitidos no Mac (regex)",
+        "description": "Só comandos que correspondem ao padrão podem ir para o Mac."
+      },
+      "macDeny": {
+        "label": "Comandos proibidos no Mac (regex)",
+        "description": "Comandos que correspondem ao padrão ficam na VPS."
+      },
+      "macMinS": {
+        "label": "Duração mínima para envio",
+        "description": "Comandos com duração estimada menor ficam na VPS."
+      },
+      "macColdS": {
+        "label": "Custo de preparação",
+        "description": "Tempo extra estimado quando o clone ainda não está pronto."
+      },
+      "macExistsTtlS": {
+        "label": "Validade da consulta de clone",
+        "description": "Tempo para guardar a confirmação de que o projeto existe no Mac."
+      },
+      "macPrepTimeoutS": {
+        "label": "Prazo de preparação",
+        "description": "Tempo máximo para preparar o clone no Mac."
+      },
+      "macVerifyFailure": {
+        "label": "Confirmar falhas na VPS",
+        "description": "Se o comando falhar no Mac, a VPS repete a execução."
+      },
+      "macBadDays": {
+        "label": "Bloqueio após falha de ambiente",
+        "description": "Dias em que o projeto permanece na VPS após falha no ambiente do Mac."
+      },
+      "macLocks": {
+        "label": "Travas que impedem envio",
+        "description": "Um caminho por linha. Uma trava ativa bloqueia o envio ao Mac."
+      },
+      "macMirrorRoot": {
+        "label": "Pasta dos espelhos",
+        "description": "Local dos espelhos de projetos sem clone."
+      },
+      "macMirrorDays": {
+        "label": "Validade dos espelhos",
+        "description": "Espelhos mais antigos são removidos."
+      },
+      "macMirrorKeep": {
+        "label": "Espelhos mantidos",
+        "description": "Quantidade máxima de espelhos no disco."
+      },
+      "macMaxMB": {
+        "label": "Tamanho máximo da cópia",
+        "description": "Projetos maiores não são copiados para o Mac."
+      },
+      "macDockerWaitS": {
+        "label": "Espera pelo Docker no Mac",
+        "description": "Tempo máximo para o Docker ficar pronto."
+      },
+      "orca": {
+        "label": "Comando do Orca",
+        "description": "Programa usado para se comunicar com o Orca."
+      },
+      "priority": {
+        "label": "Prioridade da fila",
+        "description": "Prioridade enviada ao Orca quando o comando solicita preferência."
+      },
+      "pollMs": {
+        "label": "Intervalo de consulta",
+        "description": "Frequência com que o comando em espera consulta o Orca."
+      },
+      "connectTimeoutS": {
+        "label": "Prazo de conexão",
+        "description": "Tempo para aguardar o Orca antes de usar só a fila do script."
+      },
+      "releaseTimeoutS": {
+        "label": "Prazo de liberação",
+        "description": "Espera máxima para devolver uma vaga."
+      },
+      "moveTimeoutS": {
+        "label": "Prazo de transferência",
+        "description": "Tempo máximo para transferir o comando a outro host."
+      },
+      "userDataPath": {
+        "label": "Pasta de dados do Orca",
+        "description": "Deixe vazio para usar a pasta padrão."
+      },
+      "automaxLogMB": {
+        "label": "Registro do máximo automático",
+        "description": "Acima deste limite, o Orca reduz automax.jsonl."
+      },
+      "automaxLogLines": {
+        "label": "Linhas do máximo automático",
+        "description": "Linhas recentes mantidas ao reduzir o arquivo."
+      }
+    },
+    "paramGroups": {
+      "brake": "Freio de sobrecarga",
+      "stall": "Detector de travamentos",
+      "shortLane": "Faixa curta",
+      "learning": "Combinações aprendidas",
+      "estimate": "Estimativas",
+      "admission": "Admissão e espera",
+      "autoMax": "Máximo automático",
+      "outside": "Carga externa à fila",
+      "mac": "Mac",
+      "orca": "Conexão com o Orca",
+      "logs": "Registros e histórico"
     }
   },
   "statusBar": {

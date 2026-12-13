@@ -70,7 +70,7 @@ function fake(host: HostId, reachable: boolean, results: ExecOutcome[]) {
 }
 
 // ast-grep-ignore: test-no-real-time-wait -- the queue pumps over real async fs history loads; no single condition to wait on
-const flush = () => new Promise((resolve) => setTimeout(resolve, 10))
+const flush = () => new Promise((resolve) => setTimeout(resolve, 40))
 
 const generousCapacity = (
   host: HostId,

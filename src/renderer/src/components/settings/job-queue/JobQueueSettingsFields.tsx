@@ -56,13 +56,18 @@ export function TextRow({
   description,
   value,
   placeholder,
-  onCommit
+  preserveText = false,
+  onCommit,
+  validate
 }: {
   label: string
   description: string
   value: string
   placeholder: string
+  preserveText?: boolean
   onCommit: (next: string) => void
+  /** Mensagem de erro: com ela o valor não é gravado. */
+  validate?: (text: string) => string | null
 }): React.JSX.Element {
   const [draft, setDraft] = useState<{ base: string; text: string }>({
     base: value,
@@ -71,25 +76,32 @@ export function TextRow({
   if (draft.base !== value) {
     setDraft({ base: value, text: value })
   }
+  const error = validate?.(draft.text) ?? null
   return (
     <SettingsRow
       label={label}
       description={description}
       control={
-        <Input
-          value={draft.text}
-          placeholder={placeholder}
-          variant="code"
-          className="w-72 max-w-full"
-          onChange={(event) => setDraft({ base: draft.base, text: event.target.value })}
-          onBlur={() => {
-            const next = draft.text.trim() || placeholder
-            setDraft({ base: value, text: next })
-            if (next !== value) {
-              onCommit(next)
-            }
-          }}
-        />
+        <div className="w-72 max-w-full space-y-1">
+          <Input
+            value={draft.text}
+            placeholder={placeholder}
+            variant="code"
+            aria-invalid={error ? true : undefined}
+            onChange={(event) => setDraft({ base: draft.base, text: event.target.value })}
+            onBlur={() => {
+              if (error) {
+                return
+              }
+              const next = preserveText ? draft.text : draft.text.trim() || placeholder
+              setDraft({ base: value, text: next })
+              if (next !== value) {
+                onCommit(next)
+              }
+            }}
+          />
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        </div>
       }
     />
   )

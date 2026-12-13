@@ -1,3 +1,4 @@
+import { effectiveParams } from '../../../../../shared/job-scheduler/vps-heavy-params'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
@@ -27,8 +28,10 @@ const samplePinned: PinnedSignature[] = [
 ]
 
 function Pane({
+  native = false,
   advancedDefaultOpen = false
 }: {
+  native?: boolean
   advancedDefaultOpen?: boolean
 }): React.JSX.Element | null {
   const settings = useAppStore((state) => state.settings)
@@ -50,6 +53,15 @@ function Pane({
           settings={settings}
           updateSettings={updateSettings}
           initialPinned={samplePinned}
+          initialParams={
+            native
+              ? effectiveParams(
+                  { minJobs: 6, tune: { shortReserveMB: 2048 } },
+                  { platform: 'linux', cpus: 16 }
+                )
+              : undefined
+          }
+          paramsOpenGroups={['autoMax']}
           advancedDefaultOpen={advancedDefaultOpen}
         />
       </SettingsSection>
@@ -80,4 +92,10 @@ export const manualMax = defineFixture({
     settings: { ...getDefaultSettings('/Users/test'), jobScheduler: { autoConcurrency: false } }
   },
   render: () => <Pane />
+})
+
+export const nativeParams = defineFixture({
+  width: 784,
+  store: { settings: { ...getDefaultSettings('/Users/test'), uiLanguage: 'pt' } },
+  render: () => <Pane native />
 })

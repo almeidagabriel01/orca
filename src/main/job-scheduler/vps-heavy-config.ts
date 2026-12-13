@@ -301,7 +301,7 @@ export async function planInputs(
   const boost = numberAt(params, 'projectBoost', PROJECT_PRIORITY_BOOST)
   const effective = overlayPanelSettings(settings, params)
   effective.estimateTuning = {
-    memPct: numberAt(params, 'tune.memPct', 0.8),
+    memPct: numberAt(params, 'tune.memPct', 0.5),
     memFactor: numberAt(params, 'tune.memFactor', 1),
     tailPct: numberAt(params, 'tune.tailPct', 0.9),
     tailFactor: numberAt(params, 'tune.tailFactor', 2)

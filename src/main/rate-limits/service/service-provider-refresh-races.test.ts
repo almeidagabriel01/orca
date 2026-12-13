@@ -355,7 +355,8 @@ describe('RateLimitService provider refresh races', () => {
     expect(fetchZcodeRateLimits).toHaveBeenCalledTimes(1)
   })
 
-  it('refreshes the selected Claude account now and the stale saved reading on submenu open', async () => {
+  // Fork: the usage bar shows every saved account, so the Usage header's Refresh reads them too.
+  it('refreshes the selected Claude account and the stale saved reading from the Usage header', async () => {
     const service = new RateLimitService()
     service.setInactiveClaudeAccountsResolver(() => [{ id: 'saved' }])
     await service.fetchInactiveClaudeAccountsOnOpen()
@@ -370,13 +371,12 @@ describe('RateLimitService provider refresh races', () => {
     })
     const state = await refreshDesktopUsage(service, ['claude'])
     expect(state.claude?.session?.usedPercent).toBe(11)
-    expect(readSaved).not.toHaveBeenCalled()
-    await service.fetchInactiveClaudeAccountsOnOpen()
+    expect(readSaved).toHaveBeenCalled()
     await vi.waitFor(() => expect(savedUsage).toBe(47))
     unsubscribe()
   })
 
-  it('does not resolve saved Codex homes from the Usage header after the cooldown', async () => {
+  it('resolves saved Codex homes from the Usage header after the cooldown', async () => {
     const service = new RateLimitService()
     const resolveHome = vi.fn(() => ({ kind: 'ready' as const, managedHomePath: 'saved' }))
     service.setInactiveCodexAccountsResolver(() => [{ id: 'saved', resolveHome }])
@@ -386,11 +386,12 @@ describe('RateLimitService provider refresh races', () => {
 
     const state = await refreshDesktopUsage(service, ['codex'])
     expect(state.codex?.session?.usedPercent).toBe(22)
-    expect(resolveHome).not.toHaveBeenCalled()
+    expect(resolveHome).toHaveBeenCalledTimes(1)
 
+    vi.setSystemTime(START_MS + 122_000)
     vi.mocked(fetchCodexRateLimits).mockResolvedValueOnce(okReading('codex', 63))
     await service.fetchInactiveCodexAccountsOnOpen()
-    expect(resolveHome).toHaveBeenCalledTimes(1)
+    expect(resolveHome).toHaveBeenCalledTimes(2)
     expect(
       (await service.getState()).inactiveCodexAccounts[0]?.rateLimits?.session?.usedPercent
     ).toBe(63)

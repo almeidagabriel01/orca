@@ -48,6 +48,8 @@ import { localBotHomeFilesystem } from './bot-home'
 import { applyBotUpdates } from '../../shared/rpc-contract/bots-params'
 import { botRecentChatsSection, visibleBotRecentChats } from './bot-recent-chats'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { commitAgentSessionAgentSwitchRecord } from '../runtime/agent-session/records/agent-session-agent-switch-record'
+import type { AgentSessionStoreState } from '../runtime/agent-session/records/agent-session-store-state'
 
 const ALICE = { accountId: 'acct-alice' }
 const BO = { accountId: 'acct-bo' }
@@ -110,6 +112,21 @@ describe('a Home Chat for each person', () => {
           accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/tmp/claude' },
           now: 1
         }
+      })
+    }
+    // The fork's in-place agent switch: providerSegments, no switch fence.
+    const switchAgentInChat = async (sessionId: string, provider: Bot['agent']) => {
+      await current.host.close(sessionId, 'evict')
+      const { state } = current.store as unknown as { state: AgentSessionStoreState }
+      commitAgentSessionAgentSwitchRecord(state, {
+        sessionId,
+        fence: current.store.getRecord(sessionId)!.lease.runtimeFence,
+        switchId: `switch-${sessionId}`,
+        kind: 'agent',
+        provider,
+        accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/tmp/claude' },
+        accountChoice: null,
+        now: 2
       })
     }
     const attach = async (sessionId: string, provider: Bot['agent'] = 'codex') => {
@@ -217,6 +234,7 @@ describe('a Home Chat for each person', () => {
       attach,
       host,
       switchInChat,
+      switchAgentInChat,
       created,
       showTab,
       activateTab,
@@ -618,6 +636,19 @@ describe('a Home Chat for each person', () => {
     expect(await chats.withChat('bot-1', 'owner', (sessionId) => sessionId)).toBe(home)
     expect(created).toHaveLength(1)
     expect(bot()).toMatchObject({ agent: 'codex', chatSessionId: home, chatAgent: 'codex' })
+  })
+
+  it('keeps a Home whose agent switched in place in-chat, until Settings changes the agent', async () => {
+    const { chats, switchAgentInChat, created, bot, bots } = await setup()
+    const home = await chats.reset('bot-1', 'owner')
+    await switchAgentInChat(home, 'claude')
+    expect(await chats.ensure('bot-1', 'owner')).toBe(home)
+    expect(await chats.withChat('bot-1', 'owner', (sessionId) => sessionId)).toBe(home)
+    expect(created).toHaveLength(1)
+    expect(bot()).toMatchObject({ agent: 'codex', chatSessionId: home, chatAgent: 'codex' })
+    await bots.update('bot-1', () => ({ agent: 'gemini' }))
+    expect(await chats.ensure('bot-1', 'owner')).not.toBe(home)
+    expect(created).toHaveLength(2)
   })
 
   it('keeps a Home switched in-chat once Settings moves to the agent it already runs', async () => {

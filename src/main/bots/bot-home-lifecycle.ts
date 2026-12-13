@@ -17,6 +17,7 @@ import type { BotHomeSave } from './bot-controller-store'
 import { carryQueuedMessages } from './bot-chat-queued-carry'
 import type { BotChatDependencies, BotChatHost } from './bot-chat-session'
 import { botHomeRootOf, nameNewHome } from './bot-home-chat-name'
+import { chatRanBotAgent } from './bot-chat-replacement'
 
 function followedModeOf(mode: string | undefined): BotHomeSave['followedMode'] {
   return mode === 'picked' || isAgentChatPermissionChoice(mode) ? mode : undefined
@@ -238,7 +239,9 @@ export function botHomeLifecycle(
     if (!record) {
       return replace(host, bot, of)
     }
-    const switchedInChat = record.providerSwitchedAtFence !== undefined
+    // Fork: its in-place agent switch leaves providerSegments, not the upstream switch fence.
+    const switchedInChat =
+      record.providerSwitchedAtFence !== undefined || chatRanBotAgent(record, bot.agent)
     const recordedAgent = botHomeAgent(bot, of)
     if (recordedAgent === bot.agent && (record.provider === bot.agent || switchedInChat)) {
       return record.sessionId

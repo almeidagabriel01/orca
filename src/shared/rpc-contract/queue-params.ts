@@ -42,6 +42,30 @@ export const QueueListParams = lazyZodSchema(() => z.object({}))
 export const QueuePlanParams = lazyZodSchema(() => z.object({}))
 export const QueueGetOffloadParams = lazyZodSchema(() => z.object({}))
 export const QueueSetOffloadParams = lazyZodSchema(() => z.object({ enabled: z.boolean() }))
+export const QueueGetParamsParams = lazyZodSchema(() => z.object({}))
+// Caminhos e tipos são conferidos no host contra a tabela de parâmetros; `null` apaga a chave.
+export const QueueSetParamsParams = lazyZodSchema(() =>
+  z.object({
+    patch: z.record(
+      z.string().min(1).max(64),
+      z.union([
+        z.number(),
+        z.boolean(),
+        z.string().max(8192),
+        z.null(),
+        z
+          .array(
+            z.union([
+              z.string().max(1024),
+              z.number(),
+              z.tuple([z.string().max(1024), z.number(), z.number()])
+            ])
+          )
+          .max(200)
+      ])
+    )
+  })
+)
 export const QueueListPinnedParams = lazyZodSchema(() => z.object({}))
 export const QueueReleasePinnedParams = lazyZodSchema(() =>
   z.object({ signature: z.string().min(1).max(32_768) })

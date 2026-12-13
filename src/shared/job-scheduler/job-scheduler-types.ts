@@ -22,6 +22,8 @@ export type JobSignature = {
 
 /** O que o dono do comando já aprendeu dele (histórico do vps-heavy). */
 export type CallerEstimate = {
+  p50Ms?: number
+  p90Ms?: number
   durationMs: number
   memoryBytes: number
   /** Núcleos ocupados em média. */
@@ -55,6 +57,11 @@ export type JobRecord = {
   manualRank?: number
   /** Projeto com prioridade que põe este job à frente (aparece no motivo da posição). */
   projectPriority?: string
+  /** Job do script: id do lease do Orca que o wrapper já viu concedido e o script ainda barra. */
+  grantedLease?: string
+  /** Job do script rodando sem CPU há muito tempo (o script já soltou a vaga pesada dele). */
+  idle?: boolean
+  hold?: boolean
 }
 
 export type HostCapacity = {
@@ -66,6 +73,9 @@ export type HostCapacity = {
   cpuLoad: number
   /** O máximo deste host está no automático (a UI mostra "auto"). */
   auto?: boolean
+  /** Pressão medida além da CPU (memória, IO, latência, swap); ausente = sem medida fresca. */
+  pressure?: boolean
+  braking?: boolean
 }
 
 export type DurationStats = {
@@ -99,6 +109,8 @@ export type HistoryEntry = {
   kind: string
   /** Últimas durações (ms), mais recente por último; limitado por historyMaxSamplesPerSignature. */
   durationsMs: number[]
+  memoryPeaks?: number[]
+  oomFloorBytes?: number
   /** Média móvel exponencial da duração (ms). */
   emaMs: number
   peakMemoryBytes: number
@@ -108,7 +120,7 @@ export type HistoryEntry = {
 
 export type Confidence = 'low' | 'medium' | 'high'
 
-export type Estimate = {
+export type Estimate = Pick<CallerEstimate, 'p50Ms' | 'p90Ms'> & {
   /** Duração total estimada (ms). */
   totalMs: number
   confidence: Confidence
@@ -160,7 +172,8 @@ export type SchedulerSettings = {
   /** Faixa curta: vagas próprias, fora do máximo, para comando aprendido como curto e leve. 0 desliga. */
   shortLaneSlots: number
   shortLaneMaxMs: number
-  shortLaneMaxMemoryBytes: number
+  /** Teto fixo opcional de memória do curto; 0 = sem teto, vale só o que cabe na memória livre. */
+  shortLaneMemoryCapBytes: number
   /** Memória que precisa continuar livre depois de admitir um curto. */
   shortLaneReserveBytes: number
   shortLaneMinSamples: number
@@ -205,6 +218,7 @@ export type SchedulerSettings = {
   /** Peso da média móvel (0..1) e percentil usado como estimativa. */
   emaAlpha: number
   estimatePercentile: 50 | 90
+  estimateTuning?: { memPct: number; memFactor: number; tailPct: number; tailFactor: number }
   /** Crédito (ms de estimativa) por ms esperado: anti-starvation. */
   agingPerMs: number
   /** Peso da prioridade explícita no score (menor score roda antes). */
@@ -286,7 +300,7 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   enabled: true,
   shortLaneSlots: 2,
   shortLaneMaxMs: 300_000,
-  shortLaneMaxMemoryBytes: 1024 ** 3,
+  shortLaneMemoryCapBytes: 0,
   shortLaneReserveBytes: 1.5 * 1024 ** 3,
   shortLaneMinSamples: 2,
   brakeEnabled: true,

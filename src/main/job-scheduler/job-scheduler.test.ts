@@ -48,7 +48,25 @@ const job = (command: string, over: Partial<JobRecord> = {}): JobRecord => ({
   ...over
 })
 
+it('o freio impede a primeira entrada mesmo com o piso automático', () => {
+  const [entry] = planJobs(
+    [job('pnpm test', { pinnedHost: 'vps' })],
+    caps({ braking: true }),
+    {},
+    S,
+    1000
+  )
+  expect(entry!.etaStartMs).toBeGreaterThan(1000)
+})
+
 describe('assinatura', () => {
+  it('agrupa arquivos e branches sem juntar scripts diferentes', () => {
+    expect(normalizeCommand('pnpm test a.ts b.ts --branch feature/x')).toBe('pnpm test <files>')
+    expect(normalizeCommand('bash scripts/a/run.sh')).not.toBe(
+      normalizeCommand('bash scripts/b/run.sh')
+    )
+  })
+
   it('normaliza pids, caminhos, hashes e flags voláteis', () => {
     const a = normalizeCommand(
       '/usr/bin/pnpm test --port 3000 /home/x/proj/file.ts abcdef1234 --pid=99'
@@ -91,6 +109,38 @@ describe('histórico e estimador', () => {
       memoryBytes: GB
     })
   })
+  it('usa a cauda de duração, descarta um pico isolado e preserva evidência de OOM', () => {
+    const j = job('pnpm test')
+    let history: JobHistory = {}
+    const run = {
+      key: j.signature.key,
+      kind: 'pnpm',
+      durationMs: 10000,
+      peakMemoryBytes: GB,
+      cpu: 1,
+      nowMs: 1000
+    }
+    for (let i = 0; i < 10; i++) {
+      history = recordRun(
+        history,
+        { ...run, durationMs: i < 8 ? 10000 : 80000, peakMemoryBytes: i === 0 ? 8 * GB : GB },
+        S
+      )
+    }
+    expect(estimateJob(j, history, S)).toMatchObject({
+      totalMs: 80000,
+      p50Ms: 10000,
+      p90Ms: 80000,
+      memoryBytes: GB
+    })
+    history = recordRun(
+      history,
+      { ...run, ok: false, failureCause: 'out-of-memory', peakMemoryBytes: 3 * GB },
+      S
+    )
+    expect(estimateJob(j, history, S).memoryBytes).toBe(3 * GB)
+  })
+
   it('tempo restante tem piso', () => {
     expect(remainingMs(10_000, 0, 60_000, S)).toBe(S.minRemainingMs)
   })

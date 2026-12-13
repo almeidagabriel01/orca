@@ -29,8 +29,8 @@ function job(seq: number, over: Partial<QueueJob> = {}, durationMs = 5000, memor
     ...over
   } as QueueJob
 }
-const ids = (jobs: QueueJob[], free = 8 * GB, group: string | null = null) =>
-  pickShortJobs(jobs, free, settings, () => group).map((j) => j.id)
+const ids = (jobs: QueueJob[], free = 8 * GB, group: string | null = null, s = settings) =>
+  pickShortJobs(jobs, free, s, () => group).map((j) => j.id)
 
 describe('short lane', () => {
   it('admits learned short jobs past a full queue, up to its own slots', () => {
@@ -40,10 +40,30 @@ describe('short lane', () => {
   })
 
   it('keeps long, heavy, unproven and grouped jobs waiting, and respects memory', () => {
-    expect(ids([job(1, {}, 600_000), job(2, {}, 5000, 3 * GB)])).toEqual([])
+    expect(ids([job(1, {}, 600_000), job(2, {}, 5000, 7 * GB)])).toEqual([])
     expect(ids([job(1, { lease: { ownerPid: 9 } })])).toEqual([])
     expect(ids([job(1)], 1.6 * GB)).toEqual([])
     expect(ids([job(1, { status: 'running' }), job(2)], 8 * GB, 'g')).toEqual([])
+  })
+
+  it('admits a known short job by the memory that fits, not by a fixed 1 GB', () => {
+    const long = job(1, { status: 'running' }, 3_000_000, 3 * GB)
+    const big = job(2, {}, 5000, 2.4 * GB)
+    expect(ids([long, big], 8 * GB)).toEqual(['j2'])
+    expect(ids([long, big], 2 * GB)).toEqual([])
+    // Teto opcional > 0 volta a limitar.
+    expect(ids([long, big], 8 * GB, null, { ...settings, shortLaneMemoryCapBytes: GB })).toEqual([])
+  })
+
+  it('respects project priority before manual order in the last free slot', () => {
+    const picked = pickShortJobs(
+      [job(1, { manualRank: 0 }), job(2)],
+      8 * GB,
+      { ...settings, shortLaneSlots: 1 },
+      () => null,
+      new Set(['j2'])
+    )
+    expect(picked.map((j) => j.id)).toEqual(['j2'])
   })
 
   it("uses the caller's estimate for planning", () => {

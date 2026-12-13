@@ -201,7 +201,10 @@ export function planJobs(
       const seen = isExternal(j)
         ? intervals[h]
         : intervals[h].filter((i) => i.running || !i.external)
-      const from = h === 'vps' && !urgent ? barrier : nowMs
+      const from = Math.max(
+        h === 'vps' && !urgent ? barrier : nowMs,
+        capOf.get(h)?.braking ? nowMs + Math.max(1, s.replanIntervalMs) : nowMs
+      )
       const start = earliestStart(seen, from, est, group, capOf.get(h)!, s, duration)
       // Exploração: assinatura não provada só vai ao Mac se a VPS está cheia e o Mac ocioso.
       const exploring = h === 'mac' && mac.source === 'exploration'
@@ -219,6 +222,9 @@ export function planJobs(
       }
     }
     const b = best!
+    if (capOf.get(b.host)?.braking) {
+      why.push('freio ativo')
+    }
     // Preso por grupo exclusivo não segura os outros.
     if (urgent && !group && b.host === 'vps' && !isExternal(j)) {
       barrier = Math.max(barrier, b.start)
@@ -234,9 +240,13 @@ export function planJobs(
       group,
       external: isExternal(j)
     })
+    const span =
+      est.p50Ms !== undefined && est.p90Ms !== undefined && est.p90Ms > est.p50Ms
+        ? `${Math.round(est.p50Ms / 1000)}–${Math.round(est.p90Ms / 1000)}s`
+        : `${Math.round(est.totalMs / 1000)}s${est.source === 'history' ? '' : '?'}`
     const reasons = [
       ...why,
-      `estimativa ${Math.round(est.totalMs / 1000)}s (${est.confidence})${
+      `estimativa ${span} (${est.confidence})${
         j.estimate ? `, ${j.estimate.cpu.toFixed(1)} núcleos` : ''
       }`,
       b.start > nowMs

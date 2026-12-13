@@ -1,3 +1,4 @@
+import { systemLeaseProcess } from '../job-scheduler/lease-run'
 import { constants } from 'node:fs'
 import { access, readdir, readFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -44,6 +45,7 @@ export type HeavyQueueHost = {
   pathEnv: string | undefined
   platform: NodeJS.Platform
   isAlive?: (pid: number) => boolean
+  watch?: boolean
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -94,21 +96,10 @@ export function parseHeavyQueueJob(value: unknown): HeavyCommandJob | null {
     startedAt: running && isNonNegative(startedAt) ? startedAt * 1000 : null,
     cwd,
     command,
-    ...(value.hold === true && isPositiveInteger(value.watch) ? { watch: value.watch } : {}),
     ...parseHeavyBrakeFields(value, running),
     ...parseHeavyJobMoveFields(value),
     ...parseHeavyJobPlanFields(value),
     ...usage
-  }
-}
-
-function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    // EPERM: alive, owned by another user.
-    return error instanceof Error && 'code' in error && error.code === 'EPERM'
   }
 }
 
@@ -232,7 +223,8 @@ export async function readHeavyCommandQueue({
   home,
   pathEnv,
   platform,
-  isAlive = isPidAlive
+  watch,
+  isAlive = systemLeaseProcess.isAlive
 }: HeavyQueueHost): Promise<HeavyCommandQueue | null> {
   if (platform === 'win32') {
     return null
@@ -243,6 +235,9 @@ export async function readHeavyCommandQueue({
     script && (platform === 'linux' || (platform === 'darwin' && path.basename(script) === 'heavy'))
       ? await readScriptListing(script)
       : null
+  if (script && watch && listing?.controls) {
+    void import('../job-scheduler/brake-watch').then(({ watchBrake }) => watchBrake(script))
+  }
   const jobs =
     listing?.jobs ??
     (await readJobFiles(path.join(home, '.cache', 'vps-heavy', 'jobs'), isAlive)) ??
@@ -269,7 +264,8 @@ export const sampleHeavyCommandQueue = createSlowSample(
       await readHeavyCommandQueue({
         home: os.homedir(),
         pathEnv: process.env.PATH,
-        platform: process.platform
+        platform: process.platform,
+        watch: true
       })
     ),
   { ttlMs: QUEUE_TTL_MS, keepLastOnTimeout: true }

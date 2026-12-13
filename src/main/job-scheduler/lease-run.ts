@@ -92,8 +92,24 @@ export function createLeaseBook(injected: LeaseProcess | undefined, pollMs: () =
   }
 }
 
+const ownerRow = (job: QueueJob): string | undefined =>
+  job.lease && `vps-heavy:${job.lease.ownerPid}`
+
 /** A vaga também aparece na fila do script (é o mesmo processo): conta uma vez só. */
 export function withoutLeased(external: JobRecord[], active: QueueJob[]): JobRecord[] {
-  const leased = new Set(active.map((j) => j.lease && `vps-heavy:${j.lease.ownerPid}`))
+  const leased = new Set(active.map(ownerRow))
   return external.filter((record) => !leased.has(record.jobId))
+}
+
+/** Vagas dadas pelo Orca que não pesam agora: o script ainda barra o dono, ou ele está ocioso. */
+export function lightLeases(external: JobRecord[], active: QueueJob[]): Set<string> {
+  const rows = new Map(external.map((record) => [record.jobId, record]))
+  return new Set(
+    active
+      .filter((j) => {
+        const row = j.status === 'running' ? rows.get(ownerRow(j) ?? '') : undefined
+        return row?.idle || row?.hold || (row?.status === 'waiting' && row.grantedLease === j.id)
+      })
+      .map((j) => j.id)
+  )
 }

@@ -53,7 +53,8 @@ export function stepConcurrency(
   const running = jobs.filter((j) => j.status === 'running' && j.host === cap.host).length
   const free = cap.freeMemoryBytes - s.memoryReserveBytes[cap.host]
   const since = nowMs - h.changedMs
-  if (free < 0 || cap.cpuLoad >= s.concurrencyCpuHigh) {
+  // CPU sozinha nunca baixa: só junto com pressão medida (memória, IO, latência, swap).
+  if (free < 0 || (cap.cpuLoad >= s.concurrencyCpuHigh && cap.pressure === true)) {
     if (since >= s.concurrencyLowerIntervalMs) {
       // Memória estourada: corta já para abaixo do que roda.
       const base = free < 0 ? Math.min(h.limit, Math.max(1, running)) : h.limit
@@ -64,7 +65,7 @@ export function stepConcurrency(
     running >= h.limit &&
     since >= s.concurrencyRaiseIntervalMs &&
     nowMs >= h.holdUntilMs &&
-    cap.cpuLoad <= s.concurrencyCpuLow &&
+    (cap.cpuLoad <= s.concurrencyCpuLow || cap.pressure === false) &&
     jobs.some((j) => j.status === 'waiting' && estimateJob(j, history, s).memoryBytes <= free)
   ) {
     h.limit = clamp(h.limit + 1, cap.host, s)

@@ -57,7 +57,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     offloadEnabled: typeof r.offloadEnabled === 'boolean' ? r.offloadEnabled : d.offloadEnabled,
     shortLaneSlots: num(r.shortLaneSlots, d.shortLaneSlots, 0, 16),
     shortLaneMaxMs: num(r.shortLaneMaxMs, d.shortLaneMaxMs, 1000),
-    shortLaneMaxMemoryBytes: num(r.shortLaneMaxMemoryBytes, d.shortLaneMaxMemoryBytes, 0),
+    shortLaneMemoryCapBytes: num(r.shortLaneMemoryCapBytes, d.shortLaneMemoryCapBytes, 0),
     shortLaneReserveBytes: num(r.shortLaneReserveBytes, d.shortLaneReserveBytes, 0),
     shortLaneMinSamples: num(r.shortLaneMinSamples, d.shortLaneMinSamples, 1),
     brakeEnabled: typeof r.brakeEnabled === 'boolean' ? r.brakeEnabled : d.brakeEnabled,

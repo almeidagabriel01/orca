@@ -26,11 +26,28 @@ export function heavyQueueToJobRecords(
         queuedAtMs: job.queuedAt,
         startedAtMs: job.startedAt,
         priority: 0,
+        ...(job.projectPriority ? { projectPriority: job.projectPriority } : {}),
+        ...(job.estimate
+          ? {
+              estimate: {
+                durationMs: job.estimate.durationS * 1000,
+                ...(job.estimate.p50S !== undefined && job.estimate.p90S !== undefined
+                  ? { p50Ms: job.estimate.p50S * 1000, p90Ms: job.estimate.p90S * 1000 }
+                  : {}),
+                memoryBytes: job.estimate.memMB * 1024 ** 2,
+                cpu: job.estimate.cpu,
+                samples: job.estimate.samples
+              }
+            }
+          : {}),
         exclusiveGroup: job.group ?? null,
         host,
         // O script já decidiu onde roda; o planejador não manda esses ao Mac.
         pinnedHost: host,
-        memoryBytes: job.memory ?? null
+        memoryBytes: job.memory ?? null,
+        ...(job.grantedLease ? { grantedLease: job.grantedLease } : {}),
+        ...(job.hold ? { hold: true } : {}),
+        ...(job.idle ? { idle: true } : {})
       }))
   )
 }

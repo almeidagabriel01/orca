@@ -85,6 +85,9 @@ export function recordRun(history: JobHistory, run: RunRecord, s: SchedulerSetti
       kind: run.kind,
       durationsMs: prev?.durationsMs ?? [],
       emaMs: prev?.emaMs ?? 0,
+      ...(run.failureCause === 'out-of-memory'
+        ? { oomFloorBytes: Math.max(prev?.oomFloorBytes ?? 0, run.peakMemoryBytes) }
+        : {}),
       peakMemoryBytes:
         run.failureCause === 'out-of-memory'
           ? Math.max(prev?.peakMemoryBytes ?? 0, run.peakMemoryBytes)
@@ -104,6 +107,12 @@ export function recordRun(history: JobHistory, run: RunRecord, s: SchedulerSetti
     key: run.key,
     kind: run.kind,
     durationsMs: durations,
+    memoryPeaks:
+      run.peakMemoryBytes > 0
+        ? [...(prev?.memoryPeaks ?? []), run.peakMemoryBytes].slice(
+            -s.historyMaxSamplesPerSignature
+          )
+        : prev?.memoryPeaks,
     emaMs: prev?.durationsMs.length
       ? prev.emaMs + s.emaAlpha * (run.durationMs - prev.emaMs)
       : run.durationMs,

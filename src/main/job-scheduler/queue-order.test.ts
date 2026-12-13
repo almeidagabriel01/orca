@@ -82,6 +82,17 @@ describe('planJobs order', () => {
       .sort((a, b) => a.position - b.position)
       .map((e) => e.jobId)
 
+  it('recognizes a nested project and applies the configured boost once', () => {
+    const signature = computeSignature('pnpm test', '/home/user/projects/team/api/packages/web')
+    expect(
+      withProjectPriority(
+        rec('p', 'api', { signature, priority: 7 }),
+        new Map([['api', null]]),
+        200
+      )
+    ).toMatchObject({ priority: 207, projectPriority: 'api' })
+  })
+
   it('project priority beats a manual rank; a new unranked job stays behind ranked ones', () => {
     const projects = new Map<string, number | null>([['hot', null]])
     const jobs = [

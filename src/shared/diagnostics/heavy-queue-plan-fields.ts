@@ -12,7 +12,16 @@ const MAX_SIZE = 1e9
 
 type JobPlanFields = Pick<
   HeavyCommandJob,
-  'estimate' | 'wait' | 'reason' | 'etaS' | 'idle' | 'dedupeOf' | 'scheduler'
+  | 'estimate'
+  | 'wait'
+  | 'reason'
+  | 'etaS'
+  | 'idle'
+  | 'dedupeOf'
+  | 'scheduler'
+  | 'grantedLease'
+  | 'hold'
+  | 'watch'
 >
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,6 +115,9 @@ export function parseHeavyJobPlanFields(row: Record<string, unknown>): JobPlanFi
   const cpu = amount(estimate?.cpu)
   const durationS = count(estimate?.durationS)
   const samples = count(estimate?.samples)
+  const p50S = count(estimate?.p50S)
+  const p90S = count(estimate?.p90S)
+  const watch = pidOf(row.watch)
   const wait = waiting ? parseWait(row.wait) : null
   const reason =
     waiting && typeof row.reason === 'string' && row.reason
@@ -115,9 +127,25 @@ export function parseHeavyJobPlanFields(row: Record<string, unknown>): JobPlanFi
   const dedupeOf = waiting ? pidOf(row.dedupeOf) : null
   const scheduler = parseScheduling(row.scheduler)
   return {
+    ...(row.hold === true ? { hold: true, ...(watch ? { watch } : {}) } : {}),
+    ...(waiting &&
+    typeof row.nativeId === 'string' &&
+    row.nativeId &&
+    typeof row.sched === 'number' &&
+    row.sched > 0
+      ? { grantedLease: row.nativeId.slice(0, 64) }
+      : {}),
     ...(scheduler ? { scheduler } : {}),
     ...(memMB !== null && cpu !== null && durationS !== null && samples !== null
-      ? { estimate: { memMB, cpu, durationS, samples } }
+      ? {
+          estimate: {
+            memMB,
+            cpu,
+            durationS,
+            samples,
+            ...(p50S !== null && p90S !== null && p90S >= p50S ? { p50S, p90S } : {})
+          }
+        }
       : {}),
     ...(wait ? { wait } : {}),
     ...(reason ? { reason } : {}),

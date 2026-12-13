@@ -8,7 +8,7 @@ import type {
 } from '../../shared/job-scheduler/job-scheduler-types'
 import type { ExecMetrics, QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { JobHistoryStore } from './job-history-store'
-import { withoutLeased } from './lease-run'
+import { lightLeases, withoutLeased } from './lease-run'
 import type { MoveTo, QueueServiceDeps } from './queue-service-types'
 import { computeSignature } from './job-signature'
 
@@ -141,15 +141,29 @@ export const waitsForMac = (job: QueueJob): boolean =>
 
 /** Jobs desta fila mais os do script, já com prioridade de projeto e o estado do freio. */
 export async function gatherPlanRecords(
-  deps: Pick<QueueServiceDeps, 'externalJobs' | 'planInputs'>,
-  settings: SchedulerSettings,
+  deps: Pick<QueueServiceDeps, 'externalJobs' | 'planInputs' | 'scheduler'>,
   nowMs: number,
   activeNative: QueueJob[]
-): Promise<{ records: JobRecord[]; brakeFloor: number | null }> {
+): Promise<{
+  records: JobRecord[]
+  brakeFloor: number | null
+  light: Set<string>
+  settings: SchedulerSettings
+}> {
+  const settings = deps.scheduler()
   const scripted = (await deps.externalJobs?.().catch(() => [])) ?? []
+  // Antes do filtro: a linha do dono diz se a vaga pesa de verdade.
+  const light = lightLeases(scripted, activeNative)
   const external = withoutLeased(scripted, activeNative)
+  for (const row of external) {
+    if (row.status === 'running' && row.host === 'vps' && (row.idle || row.hold)) {
+      light.add(row.jobId)
+    }
+  }
   const native = activeNative.map(toJobRecord)
-  return deps.planInputs
-    ? deps.planInputs(settings, nowMs, native, external)
+  const maxJobsFile = activeNative.find((job) => job.lease?.maxJobsFile)?.lease?.maxJobsFile
+  const inputs = deps.planInputs
+    ? await deps.planInputs(settings, nowMs, native, external, maxJobsFile)
     : { records: [...native, ...external], brakeFloor: null }
+  return { settings, ...inputs, light }
 }

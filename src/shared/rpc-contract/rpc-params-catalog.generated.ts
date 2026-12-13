@@ -951,6 +951,7 @@ import {
 } from './projects/repo-params'
 import {
   QueueGetOffloadParams,
+  QueueGetParamsParams,
   QueueJobParams,
   QueueLeaseParams,
   QueueListParams,
@@ -960,6 +961,7 @@ import {
   QueueReleaseParams,
   QueueReleasePinnedParams,
   QueueSetOffloadParams,
+  QueueSetParamsParams,
   QueueSubmitParams,
   QueueWaitParams
 } from './queue-params'
@@ -2428,6 +2430,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'queue.cancel': QueueJobParams,
   'queue.get': QueueJobParams,
   'queue.getOffload': QueueGetOffloadParams,
+  'queue.getParams': QueueGetParamsParams,
   'queue.lease': QueueLeaseParams,
   'queue.list': QueueListParams,
   'queue.listPinned': QueueListPinnedParams,
@@ -2436,6 +2439,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'queue.release': QueueReleaseParams,
   'queue.releasePinned': QueueReleasePinnedParams,
   'queue.setOffload': QueueSetOffloadParams,
+  'queue.setParams': QueueSetParamsParams,
   'queue.submit': QueueSubmitParams,
   'queue.wait': QueueWaitParams,
   'reference.find': ReferenceFind,

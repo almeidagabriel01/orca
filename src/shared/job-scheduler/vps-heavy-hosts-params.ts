@@ -1,0 +1,231 @@
+import { type ParamDef, num, bool, text, list, nums } from './vps-heavy-param-types'
+
+export const HOSTS_PARAMS: ParamDef[] = [
+  // ---- máximo automático (lido pelo Orca) ----
+  bool(
+    'autoMax',
+    true,
+    'autoMax',
+    'Automatic maximum for vps-heavy',
+    'Orca raises and lowers the commands that run at once.'
+  ),
+  num(
+    'minJobs',
+    2,
+    'autoMax',
+    'Minimum (auto)',
+    'The automatic maximum never goes below this. Default: 60% of the cores, at least 2.',
+    {
+      min: 1,
+      step: 1,
+      defFn: (host) => Math.max(2, Math.round(host.cpus * 0.6))
+    }
+  ),
+  num(
+    'maxJobs',
+    64,
+    'autoMax',
+    'Maximum (auto)',
+    'The automatic maximum never goes above this or the vps-heavy slots.',
+    { min: 1, max: 64, step: 1 }
+  ),
+  num(
+    'cpuLow',
+    0.9,
+    'autoMax',
+    'CPU load that still allows raising (0 to 1)',
+    'Above this the maximum stops growing.',
+    { min: 0, max: 1, step: 0.01 }
+  ),
+  num(
+    'cpuHigh',
+    0.98,
+    'autoMax',
+    'CPU load that lowers the maximum (0 to 1)',
+    'Above this threshold, Orca reduces the maximum when it also detects resource pressure.',
+    { min: 0.1, max: 1, step: 0.01 }
+  ),
+  num('raiseS', 60, 'autoMax', 'Seconds between increases', 'Least time between two raises.', {
+    min: 0,
+    step: 5,
+    unit: 's'
+  }),
+  num('lowerS', 30, 'autoMax', 'Seconds between decreases', 'Least time between two drops.', {
+    min: 0,
+    step: 5,
+    unit: 's'
+  }),
+  num(
+    'reserveMB',
+    null,
+    'autoMax',
+    'Memory reserve (auto)',
+    'Empty = the Memory reserve of the Capacity group.',
+    { min: 0, step: 256, unit: 'MB', nullable: true }
+  ),
+  num(
+    'projectBoost',
+    1000,
+    'autoMax',
+    'Priority project boost',
+    'Priority points a priority project adds to its commands.',
+    { min: 0, step: 100 }
+  ),
+  // ---- Mac em uso ----
+  num(
+    'tune.macBusyJobs',
+    1,
+    'mac',
+    'Mac in use: commands allowed',
+    'While the owner uses the Mac, at most this many heavy commands run.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'tune.macBusyCpuShare',
+    0.25,
+    'mac',
+    'Mac in use: CPU share',
+    'Share of the cores the queue may use while the Mac is in use.',
+    { min: 0, max: 1, step: 0.05 }
+  ),
+  num(
+    'tune.macIdleS',
+    300,
+    'mac',
+    'Mac counts as idle after',
+    'Seconds without keyboard or mouse.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  // ---- Mac (native_conf) ----
+  bool('offload', true, 'mac', 'Send to the Mac', 'The script may run commands on the Mac peer.'),
+  text('macPeer', 'mac', 'mac', 'Mac peer', 'ssh alias of the Mac.'),
+  list(
+    'macRoots',
+    ['~/orca/workspaces', '~/DEV'],
+    'mac',
+    'Folders searched for clones',
+    'One folder per line.'
+  ),
+  num('macScanDepth', 5, 'mac', 'Clone search depth', 'Folder levels searched under each root.', {
+    min: 1,
+    step: 1
+  }),
+  num(
+    'macCheckTimeoutS',
+    20,
+    'mac',
+    'Mac check timeout',
+    'How long to wait for the Mac to answer a check.',
+    { min: 1, step: 5, unit: 's' }
+  ),
+  nums(
+    'macRetryCodes',
+    [126, 127, 255],
+    'mac',
+    'Exit codes that retry on the VPS',
+    'A command that exits with one of these on the Mac runs again on the VPS.',
+    { min: 0, max: 255 }
+  ),
+  text(
+    'macAllow',
+    'vitest|jest|pytest|\\btsc\\b|typecheck|\\blint\\b|oxlint|eslint|\\btest\\b|check',
+    'mac',
+    'Commands the Mac may run (regex)',
+    'Only commands that match can go to the Mac.',
+    { regex: true }
+  ),
+  text(
+    'macDeny',
+    'deploy|release|publish|git push|supabase|docker|psql|localhost|127\\.0\\.0\\.1|playwright|maestro|\\be2e\\b|xcodebuild|gradle|emulator|simctl|lighthouse|perf/|\\bbuild\\b|--fix|--write|--update|\\s-u(\\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\\b|systemctl|\\bgh ',
+    'mac',
+    'Commands never sent to the Mac (regex)',
+    'Commands that match always stay on the VPS.',
+    { regex: true }
+  ),
+  num(
+    'macMinS',
+    60,
+    'mac',
+    'Shortest command worth sending',
+    'A command expected to be shorter than this stays on the VPS.',
+    { min: 0, step: 10, unit: 's' }
+  ),
+  num(
+    'macColdS',
+    240,
+    'mac',
+    'Cold start penalty',
+    'Extra time counted for a command whose clone is not prepared.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  num(
+    'macExistsTtlS',
+    600,
+    'mac',
+    'Clone check stays valid for',
+    'How long the answer "this project exists on the Mac" is kept.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  num(
+    'macPrepTimeoutS',
+    900,
+    'mac',
+    'Prepare timeout',
+    'How long preparing the clone on the Mac may take.',
+    { min: 10, step: 60, unit: 's' }
+  ),
+  bool(
+    'macVerifyFailure',
+    true,
+    'mac',
+    'Re-run a failure on the VPS',
+    'A command that fails on the Mac is run again on the VPS to confirm.'
+  ),
+  num(
+    'macBadDays',
+    14,
+    'mac',
+    'Days a bad project stays on the VPS',
+    'After an environment failure the project is not sent for this long.',
+    { min: 0, step: 1, unit: 'days' }
+  ),
+  list(
+    'macLocks',
+    ['~/.mac-sim-lock', '~/.mac-emu-lock'],
+    'mac',
+    'Lock files that block the Mac',
+    'One path per line. While a lock is held, nothing is sent.'
+  ),
+  text(
+    'macMirrorRoot',
+    '~/.cache/vps-heavy-mirrors',
+    'mac',
+    'Mirror folder',
+    'Where mirrors of projects without a clone are kept.'
+  ),
+  num('macMirrorDays', 7, 'mac', 'Days a mirror is kept', 'Older mirrors are removed.', {
+    min: 0,
+    step: 1,
+    unit: 'days'
+  }),
+  num('macMirrorKeep', 8, 'mac', 'Mirrors kept', 'At most this many mirrors stay on disk.', {
+    min: 0,
+    step: 1
+  }),
+  num(
+    'macMaxMB',
+    200,
+    'mac',
+    'Largest copy sent',
+    'A project bigger than this is not copied to the Mac.',
+    { min: 1, step: 50, unit: 'MB' }
+  ),
+  num(
+    'macDockerWaitS',
+    90,
+    'mac',
+    'Wait for Docker on the Mac',
+    'How long to wait for Docker to be ready.',
+    { min: 0, step: 10, unit: 's' }
+  )
+]

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-scheduler-types'
 import {
   mirrorBrakeSettings,
+  patchNative,
   mirrorProjectPriorities,
   readBrakeFloor,
   readBrakeOver,
@@ -38,6 +39,14 @@ describe('vps-heavy config files', () => {
     })
   })
 
+  it('preserves a malformed native.json instead of overwriting unrelated keys', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'vh-'))
+    const file = path.join(dir, 'native.json')
+    await writeFile(file, '{"keep":')
+    await expect(patchNative(dir, { maxJobs: 4 })).rejects.toThrow()
+    expect(await readFile(file, 'utf8')).toBe('{"keep":')
+  })
+
   it('drops expired priorities and ignores a stale brake state', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'vh-'))
     await writeFile(
@@ -53,14 +62,18 @@ describe('vps-heavy config files', () => {
     expect(await readBrakeFloor(dir, NOW)).toBeNull()
   })
 
-  it('reads the guaranteed floor only while the brake is over', async () => {
+  it('limits the Orca only while a brake that is not CPU-only is over', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'vh-'))
     const write = (state: object): Promise<void> =>
       writeFile(path.join(dir, 'brake-state.json'), JSON.stringify({ ts: NOW / 1000, ...state }))
-    await write({ enabled: true, over: true, floor: 4 })
-    expect(await readBrakeFloor(dir, NOW)).toBe(4)
+    await write({ enabled: true, over: true, cpuOnly: true, floor: 4 })
+    expect(await readBrakeFloor(dir, NOW)).toBeNull()
+    expect(await readBrakeOver(dir, NOW)).toBe(true)
     await write({ enabled: true, over: true })
     expect(await readBrakeFloor(dir, NOW)).toBe(0)
+    await patchNative(dir, { 'brake.enabled': false })
+    expect(await readBrakeFloor(dir, NOW)).toBeNull()
+    await patchNative(dir, { 'brake.enabled': true })
     await write({ enabled: true, over: false, floor: 4 })
     expect(await readBrakeFloor(dir, NOW)).toBeNull()
   })

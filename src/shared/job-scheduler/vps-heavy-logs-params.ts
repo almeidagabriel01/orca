@@ -1,0 +1,102 @@
+import { type ParamDef, num, text } from './vps-heavy-param-types'
+
+export const LOGS_PARAMS: ParamDef[] = [
+  // ---- elo com o Orca ----
+  text('orca', 'orca', 'orca', 'Orca command', 'Program used to talk to Orca.'),
+  num(
+    'priority',
+    100,
+    'orca',
+    'Queue priority',
+    'Priority sent to Orca when a command asks for priority.',
+    { min: -1000, max: 1000, step: 10 }
+  ),
+  num('pollMs', 1000, 'orca', 'Poll interval', 'How often a waiting command asks Orca.', {
+    min: 100,
+    step: 100,
+    unit: 'ms'
+  }),
+  num(
+    'connectTimeoutS',
+    30,
+    'orca',
+    'Connect timeout',
+    'How long to wait for Orca before using the script queue alone.',
+    { min: 1, step: 5, unit: 's' }
+  ),
+  num(
+    'releaseTimeoutS',
+    5,
+    'orca',
+    'Release timeout',
+    'How long to wait when handing the slot back.',
+    { min: 1, step: 1, unit: 's' }
+  ),
+  num('moveTimeoutS', 60, 'orca', 'Move timeout', 'How long a move to another host may take.', {
+    min: 1,
+    step: 5,
+    unit: 's'
+  }),
+  text('userDataPath', '', 'orca', 'Orca data folder', 'Empty = the default Orca data folder.'),
+  // ---- registros ----
+  num(
+    'tune.histMaxMB',
+    2,
+    'logs',
+    'History file size',
+    'Above this history.jsonl keeps only the last lines.',
+    { min: 1, step: 1, unit: 'MB' }
+  ),
+  num(
+    'automaxLogMB',
+    1,
+    'logs',
+    'Automatic maximum log size',
+    'Above this size, Orca trims automax.jsonl.',
+    { min: 1, unit: 'MB' }
+  ),
+  num(
+    'automaxLogLines',
+    2000,
+    'logs',
+    'Automatic maximum log lines kept',
+    'Recent lines kept when Orca trims the file.',
+    { min: 1, step: 100 }
+  ),
+  num('tune.histKeep', 5000, 'logs', 'History lines kept', 'Lines kept when the file is cut.', {
+    min: 100,
+    step: 500
+  }),
+  num(
+    'tune.decisionsMaxMB',
+    4,
+    'logs',
+    'Decisions file size',
+    'Above this decisions.jsonl keeps only the last lines.',
+    { min: 1, step: 1, unit: 'MB' }
+  ),
+  num(
+    'tune.decisionsKeep',
+    20000,
+    'logs',
+    'Decision lines kept',
+    'Lines kept when the file is cut.',
+    { min: 100, step: 1000 }
+  ),
+  num(
+    'tune.brakeLogMaxMB',
+    1,
+    'logs',
+    'Brake log size',
+    'Above this brake.log keeps only the last lines.',
+    { min: 1, step: 1, unit: 'MB' }
+  ),
+  num(
+    'tune.brakeLogKeep',
+    2000,
+    'logs',
+    'Brake log lines kept',
+    'Lines kept when the file is cut.',
+    { min: 100, step: 500 }
+  )
+]

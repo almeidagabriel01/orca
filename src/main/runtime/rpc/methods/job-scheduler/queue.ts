@@ -1,6 +1,7 @@
 import { defineMethod } from '../../core'
 import {
   QueueGetOffloadParams,
+  QueueGetParamsParams,
   QueueJobParams,
   QueueLeaseParams,
   QueueListParams,
@@ -10,6 +11,7 @@ import {
   QueueReleaseParams,
   QueueReleasePinnedParams,
   QueueSetOffloadParams,
+  QueueSetParamsParams,
   QueueSubmitParams,
   QueueWaitParams
 } from '../../../../../shared/rpc-contract/queue-params'
@@ -19,6 +21,11 @@ import {
   setQueueOffloadEnabled,
   type QueueRuntimeStore
 } from '../../../../job-scheduler/queue-instance'
+import {
+  patchNative,
+  readParams,
+  vpsHeavyConfigDir
+} from '../../../../job-scheduler/vps-heavy-config'
 
 type Ctx = { runtime: { requireStore: () => unknown } }
 
@@ -92,6 +99,25 @@ export const QUEUE_METHODS = [
     handler: async ({ enabled }, ctx) => {
       const store = storeFrom(ctx)
       return offloadState(store, setQueueOffloadEnabled(enabled, store))
+    }
+  }),
+  // Parâmetros do vps-heavy deste host: leem e gravam o native.json daqui (VPS ou Mac).
+  defineMethod({
+    name: 'queue.getParams',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: QueueGetParamsParams,
+    handler: async () => ({ values: await readParams(vpsHeavyConfigDir()) })
+  }),
+  defineMethod({
+    name: 'queue.setParams',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: QueueSetParamsParams,
+    handler: async ({ patch }) => {
+      const dir = vpsHeavyConfigDir()
+      await patchNative(dir, patch)
+      return { values: await readParams(dir) }
     }
   }),
   defineMethod({

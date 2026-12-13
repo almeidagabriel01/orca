@@ -158,6 +158,8 @@ export type HeavyQueueCapacity = {
 
 /** What the script learned the command uses; samples 0 means a default guess. cpu is in cores. */
 export type HeavyJobEstimate = {
+  p50S?: number
+  p90S?: number
   memMB: number
   cpu: number
   durationS: number
@@ -220,6 +222,7 @@ export type HeavyCommandJob = {
   workspace?: HeavyCommandWorkspace
   /** A slot held for another process (a CI runner job): its tree is the job's work; the job pid has no children. */
   watch?: number
+  hold?: boolean
   /** Host epoch ms the overload brake froze this job at; absent while it runs. */
   pausedAt?: number
   /** Why the brake paused it (signals that were high). */
@@ -246,6 +249,8 @@ export type HeavyCommandJob = {
   scheduler?: HeavyJobScheduling
   /** Running with no CPU for a long while. */
   idle?: boolean
+  /** Waiting: id of the Orca lease the wrapper already saw granted; the script itself still holds it. */
+  grantedLease?: string
   /** Waiting to reuse the result of this pid's identical command. */
   dedupeOf?: number | null
 }

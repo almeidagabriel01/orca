@@ -3,7 +3,7 @@ import type { JobSignature } from '../../shared/job-scheduler/job-scheduler-type
 const SHELL_WRAPPERS = new Set(['sh', 'bash', 'zsh', 'env', 'nice', 'time', 'nohup', 'timeout'])
 // Flags voláteis: valem só para uma execução (porta, pid, arquivo temporário, semente).
 const VOLATILE_FLAG =
-  /^--?(port|pid|seed|out(?:put)?(?:-?dir|-?file)?|tmp(?:dir)?|run-?id|cache-?dir)(=|$)/i
+  /^--?(port|pid|seed|out(?:put)?(?:-?dir|-?file)?|tmp(?:dir)?|run-?id|branch|ref|sha|id|cache-?dir)(=|$)/i
 
 export function normalizeToken(token: string): string {
   if (/^[0-9a-f]{7,}$/i.test(token) && /\d/.test(token)) {
@@ -26,6 +26,8 @@ export function normalizeToken(token: string): string {
     .replace(/\b[0-9a-f]{12,}\b/gi, '<hash>')
     .replace(/=\d+$/, '=<n>')
 }
+
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|rb|go|java|kt|spec|test)["']?$/
 
 const SECRET_NAME = '(?:token|secret|passw(?:or)?d|api[-_]?key|key|auth|credential|cookie)'
 const SECRET_PATTERNS: [RegExp, string][] = [
@@ -67,7 +69,23 @@ export function normalizeCommand(command: string): string {
       }
       continue
     }
-    out.push(i === 0 ? t.split('/').pop()! : normalizeToken(t))
+    const script = i === 1 && /^(?:python[\d.]*|node|bun)$/.test(out[0] ?? '')
+    if (i > 0 && !script && SOURCE_FILE.test(t)) {
+      let end = i + 1
+      while (end < tokens.length && SOURCE_FILE.test(tokens[end]!)) {
+        end++
+      }
+      if (end > i + 1) {
+        out.push('<files>')
+        i = end - 1
+        continue
+      }
+    }
+    if ((i === 0 || script) && /\.(?:sh|bash|py|[cm]?[jt]s)$/.test(t)) {
+      out.push(t.replace(/^\.\//, '').replace(/^.*\/workspaces\/[^/]+\/[^/]+\//, ''))
+    } else {
+      out.push(i === 0 ? t.split('/').pop()! : normalizeToken(t))
+    }
   }
   return out.join(' ')
 }
@@ -78,6 +96,10 @@ export function repoNameFromCwd(cwd: string): string {
   const i = parts.lastIndexOf('workspaces')
   if (i !== -1 && parts[i + 1]) {
     return parts[i + 1]!
+  }
+  const projects = parts.lastIndexOf('projects')
+  if (projects !== -1 && parts[projects + 2]) {
+    return parts[projects + 2]!
   }
   return parts.at(-1) ?? ''
 }

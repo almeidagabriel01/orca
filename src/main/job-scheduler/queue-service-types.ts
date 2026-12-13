@@ -44,6 +44,7 @@ export type QueueServiceDeps = {
     settings: SchedulerSettings,
     nowMs: number,
     native: JobRecord[],
-    external: JobRecord[]
-  ) => Promise<{ records: JobRecord[]; brakeFloor: number | null }>
+    external: JobRecord[],
+    maxJobsFile?: string
+  ) => Promise<{ records: JobRecord[]; brakeFloor: number | null; settings?: SchedulerSettings }>
 }

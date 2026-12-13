@@ -4,8 +4,8 @@ import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import { createLeaseBook, type LeaseResult } from './lease-run'
-import { exclusiveGroupOf, planJobs } from './job-planner'
-import { pickShortJobs } from './short-lane'
+import { planJobs } from './job-planner'
+import { admitShortJobs } from './short-lane'
 import { createCpuBusyMeter, leasePlanning, tuneLeases } from './lease-tuning'
 import {
   defaultHostCapacity,
@@ -15,8 +15,7 @@ import {
   gatherPlanRecords,
   rankForPriority,
   waitsForMac,
-  reorderWaiting,
-  toJobRecord
+  reorderWaiting
 } from './queue-planning'
 
 export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
@@ -31,7 +30,7 @@ export function createQueueService(deps: QueueServiceDeps) {
   const waiters = new Map<string, (() => void)[]>()
   const leases = createLeaseBook(deps.leaseProcess, () => deps.scheduler().metricsIntervalMs)
   let historyLoaded: Promise<unknown> | null = null
-  let pumping = false
+  let pumping: Promise<void> | null = null
   let pumpAgain = false
   let replan: ReturnType<typeof setTimeout> | null = null
   let sequence = 0
@@ -68,28 +67,37 @@ export function createQueueService(deps: QueueServiceDeps) {
     settle(job)
   }
 
-  async function buildPlan(nowMs: number): Promise<Plan> {
+  async function buildPlan(nowMs: number, admitShort = false): Promise<Plan> {
     await ensureHistoryLoaded()
-    const settings = deps.scheduler()
     const activeNative = [...jobs.values()].filter(
       (j) => j.status === 'running' || j.status === 'waiting'
     )
-    const { records, brakeFloor } = await gatherPlanRecords(deps, settings, nowMs, activeNative)
+    const inputs = await gatherPlanRecords(deps, nowMs, activeNative)
+    const { records, brakeFloor, light, settings } = inputs
     top = new Set(records.flatMap((r) => (r.projectPriority ? [r.jobId] : [])))
     if (records.length === 0) {
       return []
     }
+    const capacity = await capacityOf('vps', true, settings)
+    if (admitShort && brakeFloor === null) {
+      admitShortJobs(activeNative, records, capacity.freeMemoryBytes, settings, top, execute)
+    }
     const macWanted = settings.offloadEnabled || activeNative.some(waitsForMac)
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
-    const { vpsCap, planning, own, auto } = await leasePlanning(
-      await capacityOf('vps', true, settings),
+    const { vpsCap, planning, own, auto, tuning } = await leasePlanning(
+      capacity,
       settings,
       activeNative,
       cpuBusy,
-      brakeFloor
+      brakeFloor,
+      { light, nowMs }
     )
     const caps = [vpsCap, await capacityOf('mac', macReachable, settings)]
-    const { limits, autoMax } = tuneLeases(history, caps, records, planning, own, auto)
+    const { limits, autoMax } = tuneLeases(history, caps, records, planning, own, auto, {
+      prev: leaseMax,
+      brakeFloor,
+      tuning
+    })
     leaseMax = autoMax
     return planJobs(records, caps, history.get(), planning, nowMs, limits)
   }
@@ -166,12 +174,13 @@ export function createQueueService(deps: QueueServiceDeps) {
     void pump()
   }
 
-  async function pump(): Promise<void> {
-    if (pumping) {
-      pumpAgain = true
-      return
-    }
-    pumping = true
+  function pump(): Promise<void> {
+    pumpAgain = true
+    pumping ??= Promise.resolve().then(drain)
+    return pumping
+  }
+
+  async function drain(): Promise<void> {
     if (replan) {
       clearTimeout(replan)
       replan = null
@@ -186,18 +195,8 @@ export function createQueueService(deps: QueueServiceDeps) {
         if (!hasWaiting) {
           continue
         }
-        // Só quem mandou estimativa pode entrar pela faixa curta.
-        if ([...jobs.values()].some((j) => j.status === 'waiting' && j.lease?.estimate)) {
-          const settings = deps.scheduler()
-          const { freeMemoryBytes } = await capacityOf('vps', true, settings)
-          const groupOf = (j: QueueJob) => exclusiveGroupOf(toJobRecord(j), settings)
-          for (const job of pickShortJobs([...jobs.values()], freeMemoryBytes, settings, groupOf)) {
-            job.short = true
-            void execute(job, 'vps')
-          }
-        }
         const nowMs = now()
-        const plan = await buildPlan(nowMs)
+        const plan = await buildPlan(nowMs, true)
         for (const entry of plan) {
           if (entry.etaStartMs > nowMs) {
             continue
@@ -209,7 +208,7 @@ export function createQueueService(deps: QueueServiceDeps) {
         }
       } while (pumpAgain)
     } finally {
-      pumping = false
+      pumping = null
       // Vaga e memória também mudam por fora (jobs do vps-heavy): sem evento, olha de novo.
       if ([...jobs.values()].some((j) => j.status === 'waiting')) {
         replan ??= setTimeout(() => {

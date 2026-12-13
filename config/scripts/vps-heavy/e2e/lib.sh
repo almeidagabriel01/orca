@@ -1,4 +1,4 @@
-E=(env -i VPS_HEAVY_UNKNOWN_GAP_S=0 HOME=$T/home PATH=$T/home/.local/bin:/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 ORCA_USER_DATA_PATH=$T/home/.config/orca-dev HEAVY_STATE_DIR=$T/home/.cache/vps-heavy)
+E=(env -i ORCA_BACKGROUND_LAUNCH=1 VPS_HEAVY_UNKNOWN_GAP_S=0 HOME=$T/home PATH=$T/home/.local/bin:/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 ORCA_USER_DATA_PATH=$T/home/.config/orca-dev HEAVY_STATE_DIR=$T/home/.cache/vps-heavy)
 H=$T/home; Q=$H/.cache/vps-heavy; C=$Q/config; V=$H/.local/bin/vps-heavy; W=$T/work
 v() { "${E[@]}" $V "$@"; }
 o() { "${E[@]}" $T/orca-test "$@"; }

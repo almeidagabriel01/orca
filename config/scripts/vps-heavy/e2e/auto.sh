@@ -7,8 +7,8 @@ tune ',"cpuLow":1.0,"cpuHigh":1.01'
 for n in $(seq 12); do v --no-dedupe sh -c "echo x>>count$n; sleep 90" a$n >/dev/null 2>&1 & nap 0.3; done
 early=$(auto); until_ '[ "$(auto)" = 6 ]' 200; ok "sobe sozinho até o teto de slots (de $early a $(auto))" '[ "$(auto)" = 6 ] && [ "$early" -lt 6 ]'
 until_ '[ "$(runn)" = 6 ]' 150; ok "6 rodando, nunca mais que o teto" '[ "$(runn)" = 6 ]'
-tune ',"cpuLow":0.0,"cpuHigh":0.0001'; until_ '[ "$(auto)" = 2 ]' 200; ok "desce com carga de CPU até o mínimo" '[ "$(auto)" = 2 ]'
-tune ',"cpuLow":1.0,"cpuHigh":1.01'; until_ '[ "$(auto)" -gt 2 ]' 100; ok "volta a subir" '[ "$(auto)" -gt 2 ]'
+tune ',"cpuLow":0.0,"cpuHigh":0.0001'; nap 8
+ok "CPU sozinha não reduz o teto" '[ "$(auto)" = 6 ]'
 tune ',"cpuLow":1.0,"cpuHigh":1.01,"reserveMB":10000000'; until_ '[ "$(auto)" = 2 ]' 200; ok "desce quando falta memória" '[ "$(auto)" = 2 ]'
 tune ',"autoMax":false'; nap 8; ok "autoMax false volta ao fixo" '[ -z "$(auto)" ]'
 wait; ok "12 jobs, cada um 1 vez" '[ $(cat count* | wc -l) = 12 ]'

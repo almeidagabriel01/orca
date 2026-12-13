@@ -2,14 +2,15 @@
 # Freio de sobrecarga, cgroup, aprendizado e prioridade por projeto. Sem Orca: só o script, estado em pasta temporária.
 # Uso: bash freio.sh [caminho do vps-heavy]   (o arquivo precisa se chamar vps-heavy)
 set -u
+if [[ ${1:-} == --fake ]]; then exec python3 -I "$(dirname "$0")/fake.py"; fi
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; cd $T/w; echo 6 > $C/max-jobs
 trap 'pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
 nap() { read -t $1 <> <(:); }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; nap 0.2; done; return 1; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fi; }
-conf() { echo "{\"brake\":{\"sustainS\":2,\"relieveS\":3,\"pauseGapS\":2,\"resumeGapS\":2,\"maxPauseS\":60,\"immuneS\":1$1}}" > $C/native.json; }
-hot() { echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }; calm() { echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }
+conf() { echo "{\"brake\":{\"sustainS\":2,\"relieveS\":3,\"pauseGapS\":2,\"resumeGapS\":2,\"maxPauseS\":60,\"outsideMaxJobs\":0,\"outsideCpuShare\":0,\"immuneS\":1$1}}" > $C/native.json; }
+hot() { echo '{"cpu":95,"mem":15,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }; calm() { echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }
 job() { ($V "${@:2}" >/dev/null 2>$T/err.$1 &); }  # job <nome> [flags] cmd...
 pidof_() { pgrep -f "$V.*$1" | head -1; }
 st() { ps -o stat= -p $1 | tr -d ' '; }
@@ -59,14 +60,9 @@ conf ',"enabled":false'; until_ '[ -z "$(paused)" ]' 150; ok "desligar o freio r
 conf ',"guaranteeJobs":1'; job a --no-dedupe sleep 9000; nap 3; hot; nap 14; job n --no-dedupe sleep 9100; nap 3
 ok "sobrecarga sustentada não admite novo job" '$V ls | grep -q "freio: máquina sobrecarregada"'
 calm; until_ '$V ls | grep -q "sleep 9100" && ! $V ls | grep -q "^waiting"' 150; ok "alivia e admite" '! $V ls | grep -q "^waiting"'; nopause
-# 8. aprendizado: combinação que sobrecarregou espera, decai e tem espera máxima
-conf ',"comboMaxWaitS":8'; job a --no-dedupe sleep 9000; job b --no-dedupe sleep 9100; nap 3; hot; until_ '[ -f $T/s/combos.json ]' 100; calm; softclean
-ok "registra a combinação" '[ -f $T/s/combos.json ]'
-job a --no-dedupe sleep 9000; nap 2; job b --no-dedupe sleep 9100; nap 2
-ok "mesma combinação não é admitida de novo" '$V ls | grep -q "combinação que já sobrecarregou"'
-until_ '! $V ls | grep -q "^waiting"' 100; ok "não bloqueia para sempre (espera máxima)" '! $V ls | grep -q "^waiting"'; nopause
-conf ',"comboHalfLifeH":0.00001'; job a --no-dedupe sleep 9000; nap 2; job b --no-dedupe sleep 9100; nap 3
-ok "com o tempo a combinação decai e deixa de bloquear" '! $V ls | grep -q "combinação"'; nopause; conf ""
+# 8. sobrecarga sem travamento não ensina
+job a --no-dedupe sleep 9000; job b --no-dedupe sleep 9100; nap 3; hot; nap 14
+ok "sem travamento não grava combinação" '[ ! -e $T/s/combos.json ]'; nopause
 # 9. prioridade por projeto
 $V priority set alvo --for 1h; ok "prioridade por CLI" '$V priority ls | grep -q alvo'
 $V priority clear alvo; ok "remove prioridade" '[ -z "$($V priority ls)" ]'
@@ -108,30 +104,17 @@ ok "pausa do dono não expira nem é retomada pelo freio" '$V ls | grep -q "PAUS
 $V resume $P >/dev/null; ok "resume retoma com o freio ligado" 'until_ "grep -q \"frozen 0\" $CG/cgroup.events" 25'
 job b --no-dedupe sleep 9100; nap 2; hot; nap 14; ok "depois do resume manual o freio não repausa o mesmo job" '[ -z "$(paused | grep -x $P)" ]'; nopause
 ok "pause de pid que não é job falha" '! $V pause 1 2>/dev/null'
-# 16. freio só de CPU não passa por cima do mínimo garantido; memória segura sempre; faixa de histerese solta sozinha
-nopause; conf ""; job a --no-dedupe sleep 9000; nap 3; hot; nap 12; job n --no-dedupe sleep 9100; nap 4
-ok "freio só de CPU admite até o mínimo garantido" 'until_ "\$V ls | grep \"^running\" | grep -q \"sleep 9100\"" 100'
+# 16. CPU e carga sozinhas não ligam o freio
+nopause; conf ""; job a --no-dedupe sleep 9000; nap 3
+echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":8,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
+nap 12; job n --no-dedupe sleep 9100; nap 4
+ok "CPU alta admite sem pausa e sem aprender" '! $V ls | grep -q "freio ATIVO" && [ -z "$(paused)" ] && [ ! -f $T/s/combos.json ] && ! $V ls | grep -q "^waiting"'
 nopause
-conf ',"guaranteeJobs":2'; job a --no-dedupe sleep 9000; nap 3; hot; nap 12; job n --no-dedupe sleep 9100; nap 4; job m --no-dedupe sleep 9200; nap 3
-ok "passado o mínimo garantido o freio segura" '$V ls | grep "^waiting" | grep -q "sleep 9200"'
-ok "ls explica: sinal, limiares e mínimo" '$V ls | grep -q "freio: máquina sobrecarregada (CPU 95%: liga em 80, desliga abaixo de 60); mínimo garantido de 2 já em uso"'; nopause
-conf ""; job a --no-dedupe sleep 9000; nap 3; echo '{"cpu":95,"mem":50,"memFull":30,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 12; job n --no-dedupe sleep 9100; nap 3
-ok "memória quente: o mínimo garantido não vale" '$V ls | grep "^waiting" | grep -q "sleep 9100"'; nopause
-conf ',"bandReleaseS":4'; job a --no-dedupe sleep 9000; nap 3; hot; until_ '$V ls | grep -q "freio ATIVO"' 100
-echo '{"cpu":70,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
-ok "PSI estável entre os limiares: solta sozinho depois de bandReleaseS" 'until_ "! \$V ls | grep -q \"freio ATIVO\"" 100'; nopause; conf ""
-# 17. caso real: CPU alta sozinha, memória sobrando: quem tem histórico anda, quem não tem espera (um por vez)
-nopause; conf ',"guaranteeJobs":1'; echo '{"sleep 9300":{"memMB":300,"cpu":1,"samples":3}}' > $T/s/fake-est.json
-job a --no-dedupe sleep 9000; job b --no-dedupe sleep 9100; job c --no-dedupe sleep 9200; nap 6; echo 30 > $T/s/fake-cpu; hot; nap 12
-job k --no-dedupe sleep 9300; nap 4; job u --no-dedupe sleep 9400; nap 4
-ok "CPU alta sozinha não segura comando com histórico que cabe" 'until_ "\$V ls | grep \"^running\" | grep -q \"sleep 9300\"" 60'
-ok "comando sem histórico continua esperando (freio de CPU)" '$V ls | grep "^waiting" | grep -q "sleep 9400"'
-rm -f $T/s/fake-est.json $T/s/fake-cpu; nopause; conf ""
 # 18. travamento falso: pausa na hora (inclusive teste), grava, não repete sem folga
-conf ',"stallSustainS":2,"stallGapS":3,"relieveS":3'; job a --no-dedupe sleep 9000; nap 1; job b --no-dedupe sleep 9100; nap 1; job c --no-dedupe sh -c 'sleep 9200 # vitest'; nap 4
+conf ',"comboMinCount":1,"stallSustainS":2,"stallGapS":3,"relieveS":3'; job a --no-dedupe sleep 9000; nap 1; job b --no-dedupe sleep 9100; nap 1; job c --no-dedupe sh -c 'sleep 9200 # vitest'; nap 4
 echo '{"cpu":10,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0,"latMs":6000}' > $T/s/fake-brake.json
-until_ '[ -n "$(paused)" ]' 100; C=$(pidof_ "sleep 9200 # vitest")
-ok "travamento: pausa na hora o mais novo, mesmo sendo teste" '[ "$(paused)" = "$C" ]'
+until_ '[ -n "$(paused)" ]' 100; victim=$(pidof_ "sleep 9200 # vitest")
+ok "travamento: pausa na hora o mais novo, mesmo sendo teste" '[ "$(paused)" = "$victim" ]'
 ok "grava a combinação como travamento" 'grep -q "\"stall\": true" $T/s/combos.json'
 ok "ls mostra o que foi cortado e por quê" '$V ls | grep -q "cortado.*travamento detectado" && $V ls | grep -q "travamento: latência 6000"'
 calm; until_ '[ -z "$(paused)" ]' 150; softclean

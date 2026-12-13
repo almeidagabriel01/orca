@@ -22,14 +22,14 @@ ok "ls mostra pausado pelo dono" '[ "$(by $B)" = dono ]'
 ok "pause de novo é recusado" '! $V pause $B 2>/dev/null'
 ok "pause de pid que não é da fila é recusado" '! $V pause 1 2>/dev/null'
 # freio ligado e quente: pausa do dono não é retomada, e o outro job (único vivo) não é pausado
-echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 12
+echo '{"cpu":95,"mem":15,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 12
 ok "freio quente não retoma o pausado do dono" '[ "$(by $B)" = dono ]'
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 8
 ok "freio calmo também não retoma o pausado do dono" '[ "$(by $B)" = dono ]'
 $V resume $B >/dev/null; ok "resume: volta a rodar" 'until_ "[[ \$(st $B) != T* ]]" 25 && [ "$(by $B)" = None ]'
 ok "resume de job rodando é recusado" '! $V resume $B 2>/dev/null'
 # retomada manual com freio quente: não repausa o mesmo job
-echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 14
+echo '{"cpu":95,"mem":15,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 14
 ok "freio quente com job retomado: não repausa" '[ "$(by $B)" = None ]'
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; $V brake resume >/dev/null; nap 2
 # externo

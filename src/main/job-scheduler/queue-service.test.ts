@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type HostCapacity,
@@ -69,8 +69,8 @@ function fake(host: HostId, reachable: boolean, results: ExecOutcome[]) {
   return { executor, ran, state, release: () => gates.shift()?.() }
 }
 
-// ast-grep-ignore: test-no-real-time-wait -- the queue pumps over real async fs history loads; no single condition to wait on
-const flush = () => new Promise((resolve) => setTimeout(resolve, 40))
+// A fila carrega o histórico do disco e replaneja sozinha: espera a condição, não um tempo fixo (sob carga demora).
+const until = (check: () => void) => vi.waitFor(check, { timeout: 10_000, interval: 5 })
 
 const generousCapacity = (
   host: HostId,
@@ -139,12 +139,13 @@ describe('queue service integration', () => {
     const { service, vps } = setup()
     const a = service.submit({ command: 'pnpm a', cwd: '/r' })
     const b = service.submit({ command: 'pnpm b', cwd: '/r' })
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['pnpm a']))
+    // A fila já olhou de novo: o segundo continua esperando.
+    await service.pump()
     expect(vps.ran).toEqual(['pnpm a'])
     vps.release()
     await service.wait(a.id)
-    await flush()
-    expect(vps.ran).toEqual(['pnpm a', 'pnpm b'])
+    await until(() => expect(vps.ran).toEqual(['pnpm a', 'pnpm b']))
     vps.release()
     await service.wait(b.id)
     expect(service.get(b.id)?.status).toBe('done')
@@ -156,7 +157,8 @@ describe('queue service integration', () => {
     service.submit({ command: 'pnpm a', cwd: '/r' })
     service.submit({ command: 'pnpm b', cwd: '/r' })
     service.submit({ command: 'supabase start', cwd: '/r' })
-    await flush()
+    await until(() => expect(mac.ran).toEqual(['pnpm a']))
+    await service.pump()
     // `supabase start` tem estimativa padrão menor (120s < 180s do pnpm) e é fixo na VPS; `pnpm a` vai ao Mac.
     expect(vps.ran).toEqual(['supabase start'])
     expect(mac.ran).toEqual(['pnpm a'])
@@ -173,9 +175,8 @@ describe('queue service integration', () => {
   it('falls back to VPS when the Mac is unreachable, even with host=mac', async () => {
     const { service, mac, vps } = setup({ offload: true, macReachable: false })
     const job = service.submit({ command: 'pnpm b', cwd: '/r', host: 'mac' })
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['pnpm b']))
     expect(mac.ran).toEqual([])
-    expect(vps.ran).toEqual(['pnpm b'])
     vps.release()
     await service.wait(job.id)
     expect(service.get(job.id)?.status).toBe('done')
@@ -185,18 +186,15 @@ describe('queue service integration', () => {
     const { service, mac, vps } = setup({ offload: true, macResults: [lost] })
     service.submit({ command: 'pnpm a', cwd: '/r' })
     const b = service.submit({ command: 'pnpm b', cwd: '/r' })
-    await flush()
-    expect(mac.ran).toEqual(['pnpm b'])
+    await until(() => expect(mac.ran).toEqual(['pnpm b']))
     mac.release()
-    await flush()
-    expect(service.get(b.id)?.hostLostCount).toBe(1)
+    await until(() => expect(service.get(b.id)?.hostLostCount).toBe(1))
     expect(service.get(b.id)?.hostPref).toBe('vps')
     // Mesmo com Mac alcançável novamente, o job volta fixado na VPS.
     const planWhileWaiting = await service.plan()
     expect(planWhileWaiting.find((e) => e.jobId === b.id)?.host).toBe('vps')
     vps.release()
-    await flush()
-    expect(vps.ran).toEqual(['pnpm a', 'pnpm b'])
+    await until(() => expect(vps.ran).toEqual(['pnpm a', 'pnpm b']))
     vps.release()
     await service.wait(b.id)
     expect(service.get(b.id)?.status).toBe('done')
@@ -284,7 +282,7 @@ describe('queue service integration', () => {
       now: () => clock
     })
     const blocker = service.submit({ command: 'pnpm blocker', cwd: '/r' })
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['pnpm blocker']))
     const slow = service.submit({ command: 'pnpm slow', cwd: '/r' })
     const fast = service.submit({ command: 'pnpm fast', cwd: '/r' })
     const plan = await service.plan()
@@ -296,9 +294,8 @@ describe('queue service integration', () => {
 
     vps.release()
     await service.wait(blocker.id)
-    await flush()
     // Planejador escolheu `pnpm fast` antes de `pnpm slow`.
-    expect(vps.ran).toEqual(['pnpm blocker', 'pnpm fast'])
+    await until(() => expect(vps.ran).toEqual(['pnpm blocker', 'pnpm fast']))
     expect(recorded).toContainEqual({
       command: 'pnpm blocker',
       durationMs: 12_000,
@@ -310,7 +307,7 @@ describe('queue service integration', () => {
   it('marks nonzero exit as failed and keeps the code', async () => {
     const { service, vps } = setup({ vpsResults: [ok(3)] })
     const job = service.submit({ command: 'x', cwd: '/r' })
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['x']))
     vps.release()
     await service.wait(job.id)
     expect(service.get(job.id)).toMatchObject({ status: 'failed', exitCode: 3 })
@@ -322,7 +319,7 @@ describe('queue service integration', () => {
       storageDir: () => mkdtempSync(join(tmpdir(), 'queue-')),
       getSettings: () => ({ ...DEFAULT_SCHEDULER_SETTINGS, seedHistoryPath: '' })
     })
-    const { service } = setup({
+    const { service, vps } = setup({
       history: {
         ...store,
         feedback: async (command, _cwd, action) => void boosts.push(`${command}:${action}`)
@@ -331,7 +328,7 @@ describe('queue service integration', () => {
     service.submit({ command: 'a', cwd: '/r' })
     service.submit({ command: 'b', cwd: '/r' })
     const c = service.submit({ command: 'c', cwd: '/r' })
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['a']))
     service.move(c.id, 'top')
     service.runNow(c.id)
     expect(boosts).toEqual(['c:top', 'c:run-now'])
@@ -342,14 +339,13 @@ describe('queue service integration', () => {
     const a = service.submit({ command: 'a', cwd: '/r' })
     const b = service.submit({ command: 'b', cwd: '/r' })
     const c = service.submit({ command: 'c', cwd: '/r' })
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['a']))
     expect(service.move(c.id, 'top')).toBe(true)
     expect(service.cancel(b.id)).toBe(true)
     expect(service.get(b.id)?.status).toBe('cancelled')
     expect(service.cancel(a.id)).toBe(true)
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['a', 'c']))
     expect(service.get(a.id)?.status).toBe('cancelled')
-    expect(vps.ran).toEqual(['a', 'c'])
   })
 
   it('includes external vps-heavy jobs in estimation and VPS slot capacity', async () => {
@@ -372,7 +368,8 @@ describe('queue service integration', () => {
       now: () => nowMs
     })
     const job = service.submit({ command: 'pnpm test', cwd: '/r' })
-    await flush()
+    // Um plano inteiro depois do pedido.
+    await service.pump()
     // A vaga única da VPS está ocupada pelo job externo do vps-heavy.
     expect(vps.ran).toEqual([])
     const plan = await service.plan()
@@ -404,18 +401,16 @@ describe('queue service integration', () => {
     })
     service.submit({ command: 'pnpm a', cwd: '/r' })
     const b = service.submit({ command: 'pnpm b', cwd: '/r' })
-    await flush()
-    expect(mac.ran).toEqual(['pnpm b'])
+    await until(() => expect(mac.ran).toEqual(['pnpm b']))
     mac.release()
-    await flush()
+    await until(() => expect(service.get(b.id)?.hostLostCount).toBe(1))
     // Falha de ambiente no Mac não finaliza o job: volta para a fila fixo na VPS.
     expect(service.get(b.id)?.status).toBe('waiting')
     expect(service.get(b.id)?.hostPref).toBe('vps')
     expect(recorded).toEqual([{ host: 'mac', ok: false, failureCause: 'missing-tool' }])
 
     vps.release()
-    await flush()
-    expect(vps.ran).toEqual(['pnpm a', 'pnpm b'])
+    await until(() => expect(vps.ran).toEqual(['pnpm a', 'pnpm b']))
     vps.release()
     await service.wait(b.id)
     expect(service.get(b.id)?.status).toBe('done')
@@ -430,16 +425,16 @@ describe('queue service integration', () => {
     })
     service.submit({ command: 'pnpm a', cwd: '/r' })
     const b = service.submit({ command: 'pnpm b', cwd: '/r' })
-    await flush()
+    await until(() => expect(mac.ran).toEqual(['pnpm b']))
     mac.release()
-    await flush()
+    await until(() => expect(service.get(b.id)?.hostLostCount).toBe(1))
     const pinned = await service.listPinned()
     expect(pinned).toHaveLength(1)
     expect(pinned[0]).toMatchObject({ signature: 'r::pnpm b', reason: 'missing-tool' })
     expect(await service.releasePinned('r::pnpm b')).toBe(true)
     expect(await service.listPinned()).toEqual([])
     vps.release()
-    await flush()
+    await until(() => expect(vps.ran).toEqual(['pnpm a', 'pnpm b']))
     vps.release()
     await service.wait(b.id)
   })
@@ -465,7 +460,7 @@ describe('queue service integration', () => {
     })
     service.submit({ command: 'pnpm a', cwd: '/r' })
     const b = service.submit({ command: 'pnpm b', cwd: '/r' })
-    await flush()
+    await until(() => expect(mac.ran).toEqual(['pnpm b']))
     mac.release()
     await service.wait(b.id)
     expect(service.get(b.id)).toMatchObject({ status: 'failed', exitCode: 1 })

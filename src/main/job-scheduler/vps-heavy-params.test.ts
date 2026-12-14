@@ -316,6 +316,7 @@ function otherValue(def: ParamDef): ParamValue {
 }
 
 describe('gravar e ler cada caminho do native.json', () => {
+  // Uma gravação e duas leituras por linha da tabela: o prazo cresce com ela.
   it('grava no lugar certo, lê de volta e apaga com null', async () => {
     for (const def of VPS_HEAVY_PARAMS) {
       const dir = await tempDir()
@@ -335,7 +336,6 @@ describe('gravar e ler cada caminho do native.json', () => {
         expect((await readParams(dir, HOST))[def.path], def.path).toBeNull()
       }
     }
-    // Uma gravação e duas leituras por linha da tabela: o prazo cresce com ela.
   }, 30_000)
 
   it('recusa caminho fora da tabela, tipo errado e regex inválida sem gravar nada', async () => {

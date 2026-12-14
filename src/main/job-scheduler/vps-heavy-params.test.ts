@@ -335,7 +335,8 @@ describe('gravar e ler cada caminho do native.json', () => {
         expect((await readParams(dir, HOST))[def.path], def.path).toBeNull()
       }
     }
-  })
+    // Uma gravação e duas leituras por linha da tabela: o prazo cresce com ela.
+  }, 30_000)
 
   it('recusa caminho fora da tabela, tipo errado e regex inválida sem gravar nada', async () => {
     const dir = await tempDir()

@@ -11,6 +11,7 @@ import { LANES_PARAMS } from './vps-heavy-lanes-params'
 import { ADMISSION_PARAMS } from './vps-heavy-admission-params'
 import { HOSTS_PARAMS } from './vps-heavy-hosts-params'
 import { LOGS_PARAMS } from './vps-heavy-logs-params'
+import { REAL_MEM_PARAMS } from './vps-heavy-real-mem-params'
 export type {
   ParamClass,
   ParamDef,
@@ -38,7 +39,8 @@ export const VPS_HEAVY_PARAMS: ParamDef[] = [
   ...LANES_PARAMS,
   ...ADMISSION_PARAMS,
   ...HOSTS_PARAMS,
-  ...LOGS_PARAMS
+  ...LOGS_PARAMS,
+  ...REAL_MEM_PARAMS
 ]
 
 export const PARAMS_BY_PATH: ReadonlyMap<string, ParamDef> = new Map(

@@ -2,10 +2,13 @@ import { runProcess } from '@orca/process-host'
 import { createMacProbe, type MacProbe } from './mac-probe'
 import type { Executor } from './executor-types'
 import type { ExecutionSettings } from './execution-settings'
-import { PS_ARGS, parsePs, treeUsage } from './process-metrics'
+import { parseTopFootprints } from '../memory/darwin-process-footprint'
+import { PS_ARGS, parsePs, treeUsage, withFootprints } from './process-metrics'
 import { runSpawned, type Usage } from './spawn-job'
 
 const PID_MARK = '__ORCA_PID__'
+/** Amostra do Mac: ps (árvore) e top (phys_footprint); sem o top vale o RSS. */
+export const MAC_SAMPLE_COMMAND = `ps ${PS_ARGS.join(' ')} && { /usr/bin/top -l 1 -stats pid,mem 2>/dev/null || true; }`
 const EXIT_MARK = '__ORCA_EXIT__'
 
 export const shQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`
@@ -106,12 +109,13 @@ export function createRemoteExecutor(
         if (remotePid === null) {
           return null
         }
-        // ps aqui é o do macOS: aceita -A -o, como o procps.
+        // ps aqui é o do macOS: aceita -A -o, como o procps. O top dá o phys_footprint (RSS não conta comprimida nem swap).
         const result = await ssh(
-          [...sshBase(settings), 'ps', ...PS_ARGS],
+          [...sshBase(settings), MAC_SAMPLE_COMMAND],
           settings.macReachTimeoutMs
         )
-        return result.code === 0 ? treeUsage(parsePs(result.stdout), remotePid) : null
+        const rows = withFootprints(parsePs(result.stdout), parseTopFootprints(result.stdout))
+        return result.code === 0 ? treeUsage(rows, remotePid) : null
       }
       return runSpawned(
         {

@@ -3838,6 +3838,10 @@
           "description": "One line each: regex, memory in MB, duration in s. The first match wins.",
           "label": "Default by command type"
         },
+        "costArgRx": {
+          "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command.",
+          "label": "Options that change the cost (regex)"
+        },
         "cutRc": {
           "description": "A run that ends with one of these codes was cut short and does not count as a duration.",
           "label": "Exit codes of a cut run"
@@ -3849,6 +3853,10 @@
         "decisionsMaxMB": {
           "description": "Above this decisions.jsonl keeps only the last lines.",
           "label": "Decisions file size"
+        },
+        "dedupeIgnoreRx": {
+          "description": "Runs of the same command, folder and code that differ only in these options (workers, reporter, timeouts, verbosity) count as one: the repeats wait for the first and get its output and exit code.",
+          "label": "Options ignored when merging duplicates (regex)"
         },
         "dedupeTty": {
           "description": "On: a terminal command can lead a dedupe group.",
@@ -3910,6 +3918,10 @@
           "description": "Seconds without keyboard or mouse.",
           "label": "Mac counts as idle after"
         },
+        "macRealMem": {
+          "description": "Measures each process by its physical footprint (the Activity Monitor number) and free memory as Activity Monitor does. Off: RSS and memory_pressure, which miss compressed memory and swap.",
+          "label": "Mac: real memory"
+        },
         "marginMB": {
           "description": "Memory kept free before a command is admitted.",
           "label": "Memory margin"
@@ -3958,13 +3970,41 @@
           "description": "A new command reserves its memory this long.",
           "label": "Memory ramp-up"
         },
+        "reuseRx": {
+          "description": "Only these reuse a recent passing result; deploy, build and install always run.",
+          "label": "Commands whose result can be reused (regex)"
+        },
+        "reuseS": {
+          "description": "The same test or check that passed this recently on the same code returns the saved output without running again. 0 always runs.",
+          "label": "Reuse a passing result for"
+        },
+        "sessionMaxWaiting": {
+          "description": "Above this a session’s next job waits outside the queue, so jobs from other sessions get ahead. 0 has no limit.",
+          "label": "Waiting jobs per agent session"
+        },
+        "shortOverrun": {
+          "description": "A short command running longer than this many times its estimate (and the short limit) counts as heavy again: it takes a slot, blocks the brake floor and can be paused.",
+          "label": "Short command that overruns"
+        },
         "shortReserveMB": {
           "description": "Free memory that must remain after a short command starts.",
           "label": "Short command: memory kept free"
         },
+        "simIdleH": {
+          "description": "An emulator or simulator outside the queue with no test, client or lock for this long is shut down and logged. 0 never turns it off.",
+          "label": "Turn off an unused emulator after"
+        },
+        "simUseRx": {
+          "description": "While a process matches, no emulator or simulator is turned off.",
+          "label": "Processes that use an emulator (regex)"
+        },
         "smallS": {
           "description": "A command shorter than this and that fits may pass.",
           "label": "Small command passes an exclusive one"
+        },
+        "staleFileRx": {
+          "description": "If a file named in the command changed after a past run, that run no longer counts as reliable history (short lane and brake floor).",
+          "label": "Files that invalidate history (regex)"
         },
         "strictRx": {
           "description": "Commands that match run alone.",

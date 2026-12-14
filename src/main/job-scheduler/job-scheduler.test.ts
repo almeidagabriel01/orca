@@ -50,7 +50,12 @@ const job = (command: string, over: Partial<JobRecord> = {}): JobRecord => ({
 
 describe('o freio e o piso automático', () => {
   const auto = { ...S, autoConcurrency: true, concurrencyFloor: { vps: 3, mac: 1 } }
-  const three = () => ['a', 'b', 'c'].map((c) => job(`pnpm test ${c}`, { pinnedHost: 'vps' }))
+  const known = { durationMs: 60_000, memoryBytes: GB, cpu: 1, samples: 5 }
+  // null: sem estimativa do dono (undefined cairia no padrão)
+  const three = (estimate: JobRecord['estimate'] | null = known) =>
+    ['a', 'b', 'c'].map((c) =>
+      job(`pnpm test ${c}`, { pinnedHost: 'vps', estimate: estimate ?? undefined })
+    )
 
   it('freio causado pela fila (piso 0): ninguém entra, nem pelo piso automático', () => {
     const plan = planJobs(three(), caps({ brakeRoom: 0 }), {}, auto, 1000)
@@ -64,20 +69,44 @@ describe('o freio e o piso automático', () => {
     expect(plan.filter((e) => e.etaStartMs > 1000)).toHaveLength(2)
   })
 
+  it('carga de fora (piso 1): sem histórico confiável ninguém entra pelo piso da VPS', () => {
+    // O freio é da VPS: o Mac continua podendo receber o job.
+    const onVps = (estimate: JobRecord['estimate'] | null) =>
+      planJobs(three(estimate), caps({ brakeRoom: 1 }), {}, auto, 1000).filter(
+        (e) => e.host === 'vps'
+      )
+    expect(onVps(null).every((e) => e.etaStartMs > 1000)).toBe(true)
+    expect(onVps({ ...known, samples: 1 }).every((e) => e.etaStartMs > 1000)).toBe(true)
+    expect(onVps(known).filter((e) => e.etaStartMs <= 1000)).toHaveLength(1)
+    expect(planJobs(three(null), caps(), {}, auto, 1000)[0]!.etaStartMs).toBe(1000)
+  })
+
   it('carga de fora (piso 1): o job que não cabe na memória não entra', () => {
     const big = job('pnpm build', { pinnedHost: 'vps', memoryBytes: null })
-    const history = recordRun(
-      {},
-      {
-        key: big.signature.key,
-        kind: 'pnpm',
-        durationMs: 10_000,
-        peakMemoryBytes: 32 * GB,
-        cpu: 1,
-        nowMs: 0
-      },
-      S
+    // 3 execuções: histórico confiável; quem barra é a memória
+    let history = {}
+    for (let i = 0; i < 3; i++) {
+      history = recordRun(
+        history,
+        {
+          key: big.signature.key,
+          kind: 'pnpm',
+          durationMs: 10_000,
+          peakMemoryBytes: 32 * GB,
+          cpu: 1,
+          nowMs: 0
+        },
+        S
+      )
+    }
+    const small = planJobs(
+      [big],
+      caps({ brakeRoom: 1, freeMemoryBytes: 64 * GB }),
+      history,
+      auto,
+      1000
     )
+    expect(small[0]!.etaStartMs).toBe(1000)
     const [entry] = planJobs([big], caps({ brakeRoom: 1 }), history, auto, 1000)
     expect(entry!.etaStartMs).toBeGreaterThan(1000)
     const [free] = planJobs([big], caps(), history, auto, 1000)

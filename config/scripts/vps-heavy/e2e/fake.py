@@ -57,7 +57,7 @@ def test(root, children):
         children.append(proc)
         row = {"pid": proc.pid, "command": f"job{i}", "argv": [f"job{i}"], "cwd": str(root), "status": "running",
                "queuedAt": int(time.time()) - 500, "startedAt": int(time.time()) - 400 + i, "slot": i + 1,
-               "cpuNow": 1, "rssMB": 4000 if i == 0 else 300, "writeBps": 999 if i == 1 else 0,
+               "cpuNow": 1, "rssMB": 4000 if i == 0 else 300, "writeBps": 5 << 20 if i == 1 else 0,
                "est": {"samples": 3, "durationS": 900, "cpu": 1, "memMB": 300}}
         rows.append(row)
         write(jobs / f"{proc.pid}.json", row)
@@ -70,7 +70,7 @@ def test(root, children):
     write(root / "fake-mem", 8192)
     print("PASS faixa curta com teto cheio, memória real e rc 75", flush=True)
 
-    assert sample(mem=15, cpuBusy=50)["outside"]
+    assert sample(mem=15, cpuBusy=50, memTotalMB=64000)["outside"]  # a fila usa pouco da memória e da CPU
     assert not list((root / "paused").glob("*.json"))
     assert sample(mem=15)["paused"][0]["pid"] == rows[0]["pid"]
     assert len(sample(mem=15)["paused"]) == 1
@@ -85,7 +85,39 @@ def test(root, children):
         assert bool(s["combo_block"]("job0", {r["command"] for r in rows[1:]}, 0, s["brake_conf"](), time.time())) == (n == 2)
         assert not sample()["over"]
     assert "combinação gravada" in run("ls", check=True).stdout
-    for row in rows: (jobs / f"{row['pid']}.json").unlink()
+    ls = run("ls", check=True).stdout
+    assert "pausou 0" not in ls, ls
+
+    def calm_all():
+        for _ in range(12):
+            if not sample()["paused"]: return
+        raise AssertionError("ainda pausado")
+    native["brake"].update(immuneS=0, pauseReliefS=0, maxPausesPerJob=99, stallGapS=0)
+    write(cfg / "native.json", native)
+    for row in rows[3:]: (jobs / f"{row['pid']}.json").unlink()
+    calm_all()
+    for m in (root / "pause-meta").glob("*.json"): m.unlink()  # imunidade de antes (immuneS 600)
+    assert len(sample(mem=15)["paused"]) == 1
+    assert sample(mem=15)["noRelief"]
+    assert len(sample(mem=15)["paused"]) == 1  # a pausa não aliviou: não pausa outro
+    assert len(sample(mem=15, latMs=5000)["paused"]) == 2  # travamento pausa mesmo assim
+    calm_all()
+    (jobs / f"{rows[2]['pid']}.json").unlink()
+    # 2 jobs da fila (4,3 GB de 12,5 GB usados) e memória travada: a carga é da fila, pausa um
+    st = sample(mem=40, memFull=35, availMB=500, memTotalMB=13000)
+    assert st["paused"] and not st["outside"], st
+    calm_all()
+    for row in rows[:2]: (jobs / f"{row['pid']}.json").unlink()
+    # fila vazia e freio por carga de fora: o piso deixa 1 job entrar se cabe na memória real
+    assert sample(mem=15, memTotalMB=64000)["outside"]
+    assert run("--no-dedupe", "sh", "-c", ":", env={**os.environ, "VPS_HEAVY_WAIT": "5"}).returncode == 0
+    write(root / "fake-mem", 3000)
+    assert run("--no-dedupe", "sh", "-c", ":", env={**os.environ, "VPS_HEAVY_WAIT": "3"}).returncode == 75
+    write(root / "fake-mem", 8192)
+    calm_all()
+    native["brake"].update(immuneS=600, pauseReliefS=60, maxPausesPerJob=3)
+    write(cfg / "native.json", native)
+    print("PASS sem alívio, travamento, 2 jobs da fila e piso com carga de fora", flush=True)
     print("PASS carga de fora, maior PSS, maior escrita e travamentos distintos", flush=True)
 
     native["tune"].update(idleS=1, warnS=1)

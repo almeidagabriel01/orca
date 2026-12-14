@@ -8,8 +8,8 @@ export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s
 trap 'pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
 nap() { read -t $1 <> <(:); }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; nap 0.2; done; return 1; }
-ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fi; }
-conf() { echo "{\"brake\":{\"sustainS\":2,\"relieveS\":3,\"pauseGapS\":2,\"resumeGapS\":2,\"maxPauseS\":60,\"outsideMaxJobs\":0,\"outsideCpuShare\":0,\"immuneS\":1$1}}" > $C/native.json; }
+ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }; F=0
+conf() { echo "{\"brake\":{\"sustainS\":2,\"relieveS\":3,\"pauseGapS\":2,\"resumeGapS\":2,\"maxPauseS\":60,\"immuneS\":1$1}}" > $C/native.json; }
 hot() { echo '{"cpu":95,"mem":15,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }; calm() { echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }
 job() { ($V "${@:2}" >/dev/null 2>$T/err.$1 &); }  # job <nome> [flags] cmd...
 pidof_() { pgrep -f "$V.*$1" | head -1; }
@@ -18,7 +18,7 @@ cgof() { python3 -c "import json;print(json.load(open('$T/s/jobs/$1.json')).get(
 frozen() { grep -q 'frozen 1' $(cgof $1)/cgroup.events 2>/dev/null; }
 paused() { $V ls --json | python3 -c 'import json,sys;print(",".join(str(j["pid"]) for j in json.load(sys.stdin)["jobs"] if j.get("pausedAt")))'; }
 softclean() { calm; $V brake resume >/dev/null; pkill -f "[s]leep 9[0-9]"; nap 1; rm -rf $T/s/{jobs,order,busy,paused,pause-meta,brake.json,brake-state.json}; mkdir -p $T/s/paused $T/s/pause-meta; }
-nopause() { calm; $V brake resume >/dev/null; pkill -f "[s]leep 9[0-9]"; nap 1; rm -rf $T/s/{jobs,order,busy,paused,pause-meta,brake.json,combos.json,brake-state.json}; mkdir -p $T/s/paused $T/s/pause-meta; }
+nopause() { calm; $V brake resume >/dev/null; pkill -f "[s]leep 9[0-9]"; nap 1; rm -rf $T/s/{jobs,order,busy,paused,pause-meta,brake.json,combos.json,brake-state.json,history.jsonl,fake-mem}; mkdir -p $T/s/paused $T/s/pause-meta; echo 6 > $C/max-jobs; }
 
 conf ""; calm
 # 1. pausa o mais novo, congela no cgroup, mostra no ls, retoma quando alivia
@@ -117,7 +117,14 @@ until_ '[ -n "$(paused)" ]' 100; victim=$(pidof_ "sleep 9200 # vitest")
 ok "travamento: pausa na hora o mais novo, mesmo sendo teste" '[ "$(paused)" = "$victim" ]'
 ok "grava a combinação como travamento" 'grep -q "\"stall\": true" $T/s/combos.json'
 ok "ls mostra o que foi cortado e por quê" '$V ls | grep -q "cortado.*travamento detectado" && $V ls | grep -q "travamento: latência 6000"'
-calm; until_ '[ -z "$(paused)" ]' 150; softclean
+calm; until_ '[ -z "$(paused)" ]' 150; softclean; echo 8000 > $T/s/fake-mem  # sem folga grande (stallSlackMB): a combinação vale
 job a --no-dedupe sleep 9000; nap 1; job b --no-dedupe sleep 9100; nap 3; job c --no-dedupe sh -c 'sleep 9200 # vitest'; nap 4
 ok "combinação que travou não repete" '$V ls | grep "^waiting" | grep -q "TRAVOU"'
 echo 30000 > $T/s/fake-mem; ok "com folga grande o comando roda" 'until_ "! \$V ls | grep -q \"^waiting\"" 100'; rm -f $T/s/fake-mem; nopause; conf ""
+# 19. carga de fora liga o freio sem pausar a fila; 2 jobs da fila com a memória travada: pausa um
+nopause; conf ""; job a --no-dedupe sleep 9000; nap 1; job b --no-dedupe sleep 9100; nap 3
+echo '{"cpu":0,"mem":15,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"memTotalMB":64000,"cpuBusy":8,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; nap 12
+ok "carga de fora: freio liga, não pausa e o ls diz" '$V ls | grep -q "freio ATIVO.*carga de fora" && [ -z "$(paused)" ]'
+echo '{"cpu":0,"mem":40,"memFull":35,"io":0,"ioSome":0,"load":0,"availMB":500,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
+until_ '[ -n "$(paused)" ]' 100; ok "2 jobs da fila com a memória travada: pausa um" '[ -n "$(paused)" ]'; nopause
+exit $F

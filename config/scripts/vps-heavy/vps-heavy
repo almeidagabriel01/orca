@@ -424,8 +424,13 @@ def op_ls(fmt):
         mins = (now - (j.get("startedAt") or j["queuedAt"] if j["status"] == "running" else j["queuedAt"])) // 60
         print(f"{j['status']:8} {where:7} {j['pid']:>8} {mins:4}min  {j['cwd'].replace(HOME, '~')[:40]:40}  {j['command'][:80]}{tag}{admit_tag(j)}")
     if not jobs: print("fila vazia")
-    for l in [x for x in (open(f"{Q}/brake.log").readlines()[-400:] if os.path.exists(f"{Q}/brake.log") else []) if '"stall"' in x or "travamento" in x][-4:]:
-        e = json.loads(l); print(f"cortado {time.strftime('%H:%M:%S', time.localtime(e['t']))}: {'travamento detectado' if e['ev'] == 'stall' else 'pausou ' + str(e['pid'])} ({e['why']})" + ("; combinação gravada" if e.get("learned") else ""))
+    cut = []
+    for l in (open(f"{Q}/brake.log").readlines()[-400:] if os.path.exists(f"{Q}/brake.log") else []):
+        try: e = json.loads(l)
+        except ValueError: continue
+        if e.get("ev") == "stall" or e.get("ev") == "pause" and "travamento" in str(e.get("why")): cut.append(e)
+    for e in cut[-4:]:
+        print(f"cortado {time.strftime('%H:%M:%S', time.localtime(e['t']))}: {'travamento detectado' if e['ev'] == 'stall' else 'pausou ' + str(e['pid'])} ({e['why']})" + ("; combinação gravada" if e.get("learned") else ""))
     bs = brake_state()
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}" + ("; carga de fora" if bs.get("outside") else ""))
     print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f}/{cap['maxCpu']:.1f}, teto {cap['cap']}")
@@ -788,6 +793,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
     free, cpu, n, floor = c["freeMB"], c["cpuBusy"], sum(1 for d in heavy if not d.get("extra")), not heavy
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
+    outside_brake = over and bool(brake_state().get("outside"))
     # o que os agentes rodam direto também ocupa vaga: só os pesados de verdade e no máximo metade do teto (memória e CPU já os contam)
     if bc and bc["countOutside"]: n += min(int(c["cap"] * tune("outsideCapShare")), sum(1 for o in outside_jobs() if o["cpu"] >= tune("outsideCpuPct") or o["rssMB"] >= tune("outsideMB")))
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
@@ -814,7 +820,9 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         if bc:  # freio: sobrecarga sustentada não admite; combinação que já sobrecarregou espera (com limite)
             # freio só de CPU cede ao mínimo garantido (guaranteeJobs); memória, disco e swap seguram sempre
             known = bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"])  # o histórico mostra o custo: CPU alta sozinha não segura
-            if over and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
+            # piso: freio por carga de fora e nada pesado da fila rodando: 1 job entra se cabe na memória real
+            base = floor and outside_brake and e["memMB"] <= c["memAvailMB"] - c["marginMB"]
+            if over and not base and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
             if disk_low(bc) and not (e["samples"] and e["durationS"] <= bc["shortMaxS"]): out[p] = {"code": "disk"}; head = False; continue
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"])
@@ -1122,12 +1130,24 @@ def dedupe_prepare(me, argv, skip, off=False):  # fora do control.lock (git leva
             if not alive(f.split(".")[0]) and os.path.getmtime(f"{OUT}/{f}") < now - 600: rm(f"{OUT}/{f}")
         except OSError: pass
     for x in ("out", "err", "rc", "stop"): rm(f"{OUT}/{me}.{x}")  # pid reusado
+    if dd["off"]:  # sem dedupe: a chave só mede repetição; o git roda em paralelo e não atrasa a entrada
+        cwd = os.getcwd()
+        def measure():
+            try: k = dedupe_key(cwd, argv)[0]
+            except Exception: return
+            dd["measured"] = k  # o job ainda não está na fila: dedupe_enqueue grava
+            with Control():
+                d = load(me)
+                if d: d["inputKey"] = k; save_job(d)
+        dd["measure"] = threading.Thread(target=measure, daemon=True); dd["measure"].start()
+        return dd
     dd["dk"], dd["git"] = dedupe_key(os.getcwd(), argv)
     dd["lead"] = not dd["off"] and (tune("dedupeTty") or not os.isatty(1))
     return dd
 
 def dedupe_enqueue(me, dd):  # sob control.lock, logo depois do enqueue: acha o líder ou se oferece como um
     d = load(me)
+    if d and dd.get("measured"): d["inputKey"] = dd["measured"]; save_job(d)
     if not d or not dd["dk"]: return
     mine = (group_of(d), bool(d.get("exclusive")), d.get("lane"))
     for f in (os.listdir(JOBS) if not dd["off"] else ()):
@@ -1239,6 +1259,7 @@ MAC_DENY = (r"deploy|release|publish|git push|supabase|docker|psql|localhost|127
             r"|emulator|simctl|lighthouse|perf/|\bbuild\b|--fix|--write|--update|\s-u(\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\b|systemctl|\bgh ")
 NATIVE_FILE = f"{CONF}/native.json"
 NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha (o painel do Orca lê este bloco)
+    "nativeQueue": True,  # false: este host não usa a fila do Orca (os outros ajustes valem)
     "orca": "orca",
     "priority": 100,
     "pollMs": 1000,
@@ -1276,6 +1297,7 @@ def native_conf():
         if env != "1": return None
     except Exception as e:
         print(f"vps-heavy: {NATIVE_FILE} inválido ({e}); sem a fila do Orca", file=sys.stderr); return None
+    if conf.get("nativeQueue") is False and env != "1": return None
     return conf
 
 def orca_env(conf):  # sempre o Orca deste host: um pid só vale aqui
@@ -1708,8 +1730,7 @@ BRAKE_DEF = {  # uma chave por linha: o teste do painel do Orca lê este bloco; 
     "stateMaxAgeS": 60,
     "comboMinCount": 2,
     "comboIgnore": r"^git\b|^out:",
-    "outsideMaxJobs": 2,
-    "outsideCpuShare": 0.3,
+    "outsideShare": 0.3,  # carga de fora: a fila usa menos que isto da memória usada e da CPU ocupada
     "cgroup": True,
     "memReserveMB": 2500,
     "cpuPsiHigh": 80,
@@ -1764,6 +1785,11 @@ BRAKE_DEF = {  # uma chave por linha: o teste do painel do Orca lê este bloco; 
     "nice": 10,
     "ioNice": 7,
 }
+TUNE_DEF.update({
+    "victimMemStepMB": 256,  # vítima do freio: diferenças menores que isto (memória, escrita em MB/s, núcleos) empatam e vence o mais novo
+    "victimWriteStepMB": 1,
+    "victimCpuStep": 0.5,
+})
 TUNE_DEF.update({
     "testRx": r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b"
 })
@@ -1827,10 +1853,13 @@ def mac_parse(mp, vm, sy):
     swp = round(100 * mb(su) / mb(st), 1) if st and su and mb(st) else 0.0
     return ((int(tot[1]) >> 20) * int(pct[1]) // 100 if tot and pct else None), swp, sum(int(x) for x in re.findall(r"^Swap(?:ins|outs):\s+(\d+)", vm, re.M))
 def mac_signals():
-    avail, swp, n = mac_parse(mac_out("/usr/bin/memory_pressure"), mac_out("/usr/bin/vm_stat"), mac_out("/usr/sbin/sysctl", "hw.memsize", "vm.swapusage"))
+    sy = mac_out("/usr/sbin/sysctl", "hw.memsize", "vm.swapusage")
+    avail, swp, n = mac_parse(mac_out("/usr/bin/memory_pressure"), mac_out("/usr/bin/vm_stat"), sy)
+    tot = re.search(r"hw\.memsize:\s*(\d+)", sy)
     s = {"cpu": 0.0, "load": round(os.getloadavg()[0] / (os.cpu_count() or 1), 2), "mem": 0.0, "memFull": 0.0,
          "io": 0.0, "ioSome": 0.0, "swapPct": swp, "swapIO": 0.0, "latMs": sched_lat_ms(),
          "availMB": 10 ** 6 if avail is None else avail}
+    if tot: s["memTotalMB"] = int(tot[1]) >> 20
     prev, now = jload(f"{Q}/vmstat-mac.json", {}), time.time()
     if prev and now > prev["t"]: s["swapIO"] = round(max(0, n - prev["n"]) / (now - prev["t"]), 1)
     if not prev or now - prev["t"] >= 4: save(f"{Q}/vmstat-mac.json", json.dumps({"t": now, "n": n}))
@@ -1839,14 +1868,19 @@ def mac_signals():
     return s
 def brake_signals():
     if SD and os.path.exists(f"{SD}/fake-brake.json"):
-        return {"cpu": 0, "load": 0, "mem": 0, "memFull": 0, "io": 0, "ioSome": 0, "swapIO": 0,
-                "swapPct": 0, "latMs": 0, "availMB": fake("fake-mem") or 8192, **jload(f"{SD}/fake-brake.json", {})}
+        s = {"cpu": 0, "load": 0, "mem": 0, "memFull": 0, "io": 0, "ioSome": 0, "swapIO": 0, "cpuBusy": 0,
+             "swapPct": 0, "latMs": 0, "availMB": fake("fake-mem") or 8192, **jload(f"{SD}/fake-brake.json", {})}
+        s.setdefault("memTotalMB", s["availMB"])  # teste sem memTotalMB: nada de fora usa memória
+        return s
     if mac_brake():
-        return mac_signals()
+        s = mac_signals(); s["cpuBusy"] = round(cpu_busy(), 2)
+        return s
 
     s = {"cpu": psi("cpu")["some"], "mem": psi("memory")["some"], "memFull": psi("memory")["full"], "io": psi("io")["full"],
          "availMB": mem_avail_mb(), "load": round(os.getloadavg()[0] / (os.cpu_count() or 1), 2), "ioSome": psi("io")["some"]}
-    s.update(swap_signals()); s["latMs"] = sched_lat_ms()
+    s.update(swap_signals()); s["latMs"] = sched_lat_ms(); s["cpuBusy"] = round(cpu_busy(), 2)
+    try: s["memTotalMB"] = next(int(l.split()[1]) for l in open("/proc/meminfo") if l.startswith("MemTotal:")) // 1024
+    except (OSError, StopIteration): pass
     try: du = os.statvfs(HOME); s["diskFreeGB"] = round(du.f_bavail * du.f_frsize / 1e9, 1)
     except OSError: pass
     return s
@@ -1996,8 +2030,9 @@ def pick_victim(run, c, now, why=()):
     live = [d for d in run if not paused_marker(d["pid"])]
     if len(live) - 1 < c["minRunning"]: return None
     cand = [d for d in live if pausable(d, c, now)]
-    metric = "rssMB" if any("memória" in x or "swap" in x for x in why) else "writeBps" if any("disco" in x for x in why) else "cpuNow"
-    return max(cand, key=lambda d: (project_rank(d), d.get(metric) or 0, d.get("startedAt") or 0), default=None)
+    metric, step = ("rssMB", tune("victimMemStepMB")) if any("memória" in x or "swap" in x for x in why) else \
+        ("writeBps", tune("victimWriteStepMB") * (1 << 20)) if any("disco" in x for x in why) else ("cpuNow", tune("victimCpuStep"))
+    return max(cand, key=lambda d: (project_rank(d), (d.get(metric) or 0) // max(step, 1e-9), d.get("startedAt") or 0), default=None)
 
 def members_now(run, c):
     m = {job_key(d) for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not d.get("hold")}
@@ -2031,6 +2066,12 @@ def combo_block(key, running, waited, c, now, slack=False):  # (com quem, travou
     return None
 
 def auto_paused(): return [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json") and (paused_marker(f[:-5]) or {}).get("by", "freio") == "freio"]  # pausa do dono só sai com resume
+def queue_share(live, sig):  # (fração da memória usada, fração da CPU ocupada) que é da fila
+    used_mem = (sig.get("memTotalMB") or 0) - sig.get("availMB", 0)
+    mem = sum(d.get("rssMB") or 0 for d in live) / used_mem if used_mem > 0 else 1.0
+    busy = sig.get("cpuBusy") or 0
+    cpu = sum(d.get("cpuNow") or 0 for d in live) / busy if busy > 0 else 1.0
+    return mem, cpu
 def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia por vez (flock sem esperar)
     c = brake_conf(); now = time.time()
     fd = try_lock(BRAKE_LOCK)
@@ -2068,10 +2109,8 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         st["why"] = why if st.get("over") else []
         run = [d for d in running_jobs() if not is_idle(d) and not d.get("hold")]
         live = [d for d in run if not paused_marker(d["pid"])]
-        used = sum(d.get("cpuNow") or 0 for d in live)
-        busy = sig.get("cpuBusy")
-        if busy is None: busy = cpu_busy() if hot else 0
-        outside = hot and (len(live) <= c["outsideMaxJobs"] or used < busy * c["outsideCpuShare"])
+        # carga de fora: a fila usa pouco da memória usada E da CPU ocupada (sem medida conta como da fila)
+        outside = bool(st.get("over")) and (not live or max(queue_share(live, sig)) < c["outsideShare"])
         if calm: st["stallRecorded"] = False
         if hung and not st.get("stallRecorded"):
             learned = combo_learn(members_now(live, c), c, now, True)
@@ -2084,7 +2123,9 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
             if not hot: st.pop("pendingPause")
             elif now - st["pendingPause"] >= c["pauseReliefS"]: st["noRelief"] = True
         gap = c["stallGapS"] if hung else c["pauseGapS"]
-        if (hung or sustained) and not (outside or cpu_only or st.get("pendingPause") or st.get("noRelief")) and now - st.get("lastPause", 0) >= gap:
+        # travamento pausa mesmo se uma pausa anterior não aliviou (noRelief só segura a sobrecarga comum)
+        held = not hung and (st.get("pendingPause") or st.get("noRelief"))
+        if (hung or sustained) and not (outside or cpu_only or held) and now - st.get("lastPause", 0) >= gap:
             policy = {**c, "pauseTests": c["pauseTests"] or bool(hung and c["stallPauseTests"])}
             v = pick_victim(run, policy, now, why + stall)
             if v:
@@ -2443,6 +2484,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     return proxy(me, req, True)
                 if lease: lease.end(128 - rc if rc < 0 else rc, peak, cpu_s / max(time.time() - t0, 1)); lease = None
                 if verify: mac_bad(verify, rc == 0)  # passou aqui e falhou lá: este comando não volta ao Mac
+                if dd.get("measure"): dd["measure"].join(5)
                 record(load(me) or {}, peak, cpu_s, int(time.time() - t0), rc)
                 return 128 - rc if rc < 0 else rc
             if not warned and not hold:

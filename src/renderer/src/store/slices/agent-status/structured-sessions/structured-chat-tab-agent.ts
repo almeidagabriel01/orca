@@ -2,7 +2,6 @@ import type { AppState } from '../../../types'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { defaultAgentChatLabel } from '../../../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { sendLayoutApply } from '@/runtime/workspace-layout/commands/layout-apply-send'
 import { findTabAndWorktree, patchTab } from '../../tabs/tab-group-state'
 
@@ -42,7 +41,6 @@ export function followChatTabAgent(
   )?.id
   // Switch point: main retypes its copy of the tab; the host's chat list relabels the drawn tab.
   const sent =
-    ORCA_LAYOUT_OWNER_IS_MAIN &&
     groupId !== undefined &&
     sendLayoutApply(
       state,

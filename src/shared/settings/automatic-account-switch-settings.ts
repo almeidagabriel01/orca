@@ -1,7 +1,8 @@
-import type { OrderedAccountProvider } from '../agent-accounts/provider-account-order'
+import { AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS } from '../agent-accounts/automatic-switch-providers'
 
 export type AutomaticAccountSwitching = boolean
-export type AutomaticAccountSwitchProvider = OrderedAccountProvider | 'antigravity'
+export { AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS }
+export type AutomaticAccountSwitchProvider = (typeof AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS)[number]
 export type AccountCooldowns = Partial<
   Record<AutomaticAccountSwitchProvider, Record<string, number>>
 >
@@ -20,7 +21,6 @@ export type AutomaticAccountSwitchSettings = {
     Record<AutomaticAccountSwitchProvider, { through?: unknown }>
   >
 }
-export const AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS = ['claude', 'codex', 'antigravity'] as const
 export const DEFAULT_ACCOUNT_COOLDOWN_MS = 5 * 60 * 60 * 1000
 const MAX_HANDLED_SWITCH_CUTS = 64
 
@@ -99,21 +99,17 @@ export function nextAutomaticAccountSwitchState(
 ): Pick<AutomaticAccountSwitchSettings, 'accountCooldowns' | 'automaticAccountSwitchHandledCuts'> {
   const existing = settings.accountCooldowns?.[provider]
   const nextCooldowns: Record<string, number> = {}
-  if (existing) {
-    for (const [key, until] of Object.entries(existing)) {
-      if (Number.isFinite(until) && until > now) {
-        nextCooldowns[key] = until
-      }
+  for (const [key, until] of Object.entries(existing ?? {})) {
+    if (Number.isFinite(until) && until > now) {
+      nextCooldowns[key] = until
     }
   }
   if (cooldownKey && Number.isFinite(resetAt) && resetAt > now) {
     nextCooldowns[cooldownKey] = Math.max(nextCooldowns[cooldownKey] ?? 0, resetAt)
   }
-  if (extraCooldowns) {
-    for (const [key, until] of Object.entries(extraCooldowns)) {
-      if (Number.isFinite(until) && until > now) {
-        nextCooldowns[key] = Math.max(nextCooldowns[key] ?? 0, until)
-      }
+  for (const [key, until] of Object.entries(extraCooldowns ?? {})) {
+    if (Number.isFinite(until) && until > now) {
+      nextCooldowns[key] = Math.max(nextCooldowns[key] ?? 0, until)
     }
   }
   const seen = readAutomaticAccountSwitchHandledCuts(settings, provider)

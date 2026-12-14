@@ -40,7 +40,6 @@ function StaleUsagePopover({ failed }: { failed: boolean }): React.JSX.Element {
           display="used"
           statusBarUsageMode="verbose"
           isRefreshing={false}
-          onStatusBarUsageModeChange={noop}
           onRefresh={noop}
           onOpenProvider={noop}
           onSignIn={noop}

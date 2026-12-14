@@ -1,11 +1,12 @@
-import { Copy, ExternalLink, Loader2, Monitor, Server } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Check, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { agentCliProductName } from '@/components/agent-cli-update/agent-cli-product-name'
-import { openAgentCliUpdateFailure } from '@/components/agent-cli-update/agent-cli-update-failure-modal'
 import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import type { AgentCliHostStatus } from '@/store/slices/runtime-host-updates/agent-cli-host-status'
 import { agentCliManualUpdate } from '../../../../../shared/agent-launch/installation/agent-cli-update'
@@ -16,10 +17,20 @@ import {
   type AgentCliUpdateHostRow
 } from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import {
+  AgentCliHostLabel,
+  AgentCliUpdateProviderList,
+  agentCliHostCanUpdate
+} from './AgentCliUpdateProviderList'
+
+export { agentCliHostCanUpdate, agentCliUpdatesByProvider } from './AgentCliUpdateProviderList'
+
+const COPIED_RESET_MS = 2400
+const ICON_BTN =
+  'inline-flex shrink-0 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
 
 export type AgentCliUpdateRow = AgentCliUpdateHostRow & { hostKey: string }
 
-/** Every update offered or run on a host, including one started from a chat's notice. */
 export function agentCliUpdateRows(hostKey: string, host: AgentCliUpdateHost): AgentCliUpdateRow[] {
   return agentCliUpdateHostRows(host).map((row) => ({ hostKey, ...row }))
 }
@@ -37,11 +48,9 @@ export function runAgentCliUpdateRow(row: AgentCliUpdateRow): void {
   void useAppStore.getState().runAgentCliUpdate(agentCliUpdateHostTarget(row.hostKey), row.agent)
 }
 
-/** For a CLI Orca can't update itself: the user runs its command in a terminal. Resolves whether it copied. */
 export function copyAgentCliUpdateCommand(
   command: string,
   t: Translate,
-  // Off when the button itself shows that it copied.
   { announce = true }: { announce?: boolean } = {}
 ): Promise<boolean> {
   return window.api.ui.writeClipboardText(command).then(
@@ -66,133 +75,188 @@ function AgentCliUpdateListRow({
   hideUpdate = false
 }: {
   row: AgentCliUpdateRow
-  /** The computer heading this row sits under, when the list names computers. */
   hostLabel: string | null
   onUpdate: (row: AgentCliUpdateRow) => void
+  /** Under a CLI heading: name the computer instead of the CLI. */
   hostOnly?: boolean
+  /** The heading's Update both/hosts covers this row. */
   hideUpdate?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const drawerId = useId()
+  const [expanded, setExpanded] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    },
+    []
+  )
+
   const { update, run } = row
   const manual = update ? agentCliManualUpdate(update) : null
   const product = agentCliProductName(row.agent, t, 'short')
-  // Repeated Update, Try again and Copy buttons name the CLI and computer they act on, after the
-  // visible label so speech and voice control match what is shown.
   const target = hostLabel
     ? t('agentCliUpdate.cliOnHost', '{{cli}} on {{host}}', { cli: product, host: hostLabel })
     : product
   const named = (label: string): string =>
     t('statusBar.attention.actionFor', '{{action}}, {{name}}', { action: label, name: target })
-  const tryAgain = t('agentCliUpdate.tryAgain', 'Try again')
+
+  const retryLabel = t('common.retry', 'Retry')
   const updateLabel = t('agentCliUpdate.update', 'Update')
   const copyLabel = t('agentCliUpdate.copyCommand', 'Copy')
-  const openLabel = t('agentCliUpdate.open', 'Open')
-  const openInstructions = t('agentCliUpdate.openInstructions', 'Open update instructions')
-  const failed = t('agentCliUpdate.failedStatus', 'Failed')
+  const copiedLabel = t('agentCliUpdate.copied', 'Copied')
+  const failedLabel = t('agentCliUpdate.failedStatus', 'Failed')
+  const fullVersion = update
+    ? t('agentCliUpdate.versions', '{{installed}} → {{latest}}', {
+        installed: update.installedVersion,
+        latest: update.latestVersion
+      })
+    : null
+  const compactVersion = update ? `→ ${update.latestVersion}` : null
+
+  const onCopy = () => {
+    if (!manual || 'url' in manual) {
+      return
+    }
+    void copyAgentCliUpdateCommand(manual.command, t, { announce: false }).then((ok) => {
+      if (!ok) {
+        return
+      }
+      setCopied(true)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false)
+        copyTimerRef.current = null
+      }, COPIED_RESET_MS)
+    })
+  }
+
+  const disclosureLabel =
+    manual && 'url' in manual
+      ? expanded
+        ? t('agentCliUpdate.hideInstructions', 'Hide instructions')
+        : t('agentCliUpdate.showInstructions', 'Show instructions')
+      : expanded
+        ? t('agentCliUpdate.hideCommand', 'Hide command')
+        : t('agentCliUpdate.showCommand', 'Show command')
+
   return (
-    <div>
-      <div
-        className={`flex items-center gap-2 rounded-md pe-1 ${hostOnly ? 'h-7 ps-7' : 'h-9 ps-2'}`}
-      >
+    <div className="rounded-[7px] transition-colors hover:bg-accent/50">
+      <div className={cn('flex items-center gap-2 px-2', hostOnly ? 'h-7 ps-8' : 'h-9')}>
         {hostOnly ? (
-          <>
-            {row.hostKey === '' ? (
-              <Monitor className="size-3 shrink-0 text-muted-foreground" />
-            ) : (
-              <Server className="size-3 shrink-0 text-muted-foreground" />
-            )}
-            <span
-              className="min-w-0 truncate text-2xs text-muted-foreground"
-              title={hostLabel ?? undefined}
-            >
-              {hostLabel ?? t('agentCliUpdate.thisComputer', 'This computer')}
-            </span>
-          </>
+          <AgentCliHostLabel hostKey={row.hostKey} label={hostLabel} />
         ) : (
           <>
-            <AgentIcon agent={row.agent} size={14} />
-            <span className="truncate text-[13px]">{product}</span>
+            <span className="inline-flex size-4 shrink-0 items-center justify-center">
+              <AgentIcon agent={row.agent} size={14} />
+            </span>
+            <span title={product} className="min-w-0 flex-1 truncate text-[13px] text-foreground">
+              {product}
+            </span>
           </>
         )}
-        <span className="ms-auto flex shrink-0 items-center gap-1.5">
+        <span className="flex shrink-0 items-center gap-1.5">
           {run?.phase === 'queued' ? (
-            <span className="text-2xs text-muted-foreground">
+            <span className="text-2xs whitespace-nowrap text-muted-foreground">
               {t('agentCliUpdate.queued', 'Queued')}
             </span>
           ) : run?.phase === 'running' ? (
-            <>
-              <span className="text-2xs text-muted-foreground">
-                {t('agentCliUpdate.updating', 'Updating…')}
-              </span>
-              <Loader2 className="size-3 animate-spin text-muted-foreground motion-reduce:animate-none" />
-            </>
+            <span className="inline-flex items-center gap-1.5 text-2xs whitespace-nowrap text-muted-foreground">
+              {t('agentCliUpdate.updating', 'Updating…')}
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
+            </span>
           ) : run?.phase === 'failed' ? (
             <>
-              {/* Plain status text like the popover's other rows; it still opens the error. */}
               <button
                 type="button"
-                aria-label={named(failed)}
-                title={t(
-                  'agentCliUpdate.failedChipTooltip',
-                  'Update failed. Click to see details.'
-                )}
-                className="cursor-pointer rounded text-2xs text-destructive hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                onClick={() =>
-                  openAgentCliUpdateFailure({
-                    hostKey: row.hostKey,
-                    agent: row.agent,
-                    tryAgain: () => onUpdate(row)
-                  })
-                }
+                aria-expanded={expanded}
+                aria-controls={drawerId}
+                aria-label={named(failedLabel)}
+                title={t('agentCliUpdate.showErrorDetails', 'Show error details')}
+                className="cursor-pointer rounded text-2xs whitespace-nowrap text-destructive hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                onClick={() => setExpanded((prev) => !prev)}
               >
-                {failed}
+                {failedLabel}
               </button>
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
-                aria-label={named(tryAgain)}
+                aria-label={named(retryLabel)}
                 data-attention-row-action=""
-                onClick={() => onUpdate(row)}
+                onClick={() => {
+                  setExpanded(false)
+                  onUpdate(row)
+                }}
               >
-                {tryAgain}
+                {retryLabel}
               </Button>
             </>
           ) : (
             <>
-              {update ? (
-                // Versions always read left to right, so an RTL layout never shows an upgrade backwards.
-                <span dir="ltr" className="text-2xs text-muted-foreground tabular-nums">
-                  {t('agentCliUpdate.versions', '{{installed}} → {{latest}}', {
-                    installed: update.installedVersion,
-                    latest: update.latestVersion
-                  })}
+              {compactVersion ? (
+                <span
+                  dir="ltr"
+                  title={fullVersion ?? undefined}
+                  className="shrink-0 text-2xs whitespace-nowrap text-muted-foreground tabular-nums"
+                >
+                  {compactVersion}
                 </span>
               ) : null}
-              {manual && 'url' in manual ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  aria-label={named(openInstructions)}
-                  data-attention-row-action=""
-                  onClick={(event) => openAppHttpLink(manual.url, { event })}
-                >
-                  <ExternalLink />
-                  {openLabel}
-                </Button>
-              ) : manual ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  aria-label={named(copyLabel)}
-                  data-attention-row-action=""
-                  onClick={() => void copyAgentCliUpdateCommand(manual.command, t)}
-                >
-                  <Copy />
-                  {copyLabel}
-                </Button>
+              {manual ? (
+                <>
+                  {'url' in manual ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      aria-label={named(
+                        t('agentCliUpdate.openInstructions', 'Open update instructions')
+                      )}
+                      data-attention-row-action=""
+                      onClick={(event) => openAppHttpLink(manual.url, { event })}
+                    >
+                      <ExternalLink className="size-3" />
+                      {t('agentCliUpdate.open', 'Open')}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      aria-label={named(copied ? copiedLabel : copyLabel)}
+                      title={manual.command}
+                      data-attention-row-action=""
+                      onClick={onCopy}
+                    >
+                      {copied ? <Check className="size-3 text-status-success" /> : null}
+                      {copied ? copiedLabel : copyLabel}
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={drawerId}
+                    aria-label={named(disclosureLabel)}
+                    title={disclosureLabel}
+                    className={cn(ICON_BTN, 'size-[22px] rounded-[5px]')}
+                    onClick={() => setExpanded((prev) => !prev)}
+                  >
+                    <ChevronRight
+                      className={cn(
+                        'size-3 transition-transform',
+                        expanded && 'rotate-90 text-foreground'
+                      )}
+                    />
+                  </button>
+                </>
               ) : !hideUpdate ? (
                 <Button
                   type="button"
@@ -209,178 +273,151 @@ function AgentCliUpdateListRow({
           )}
         </span>
       </div>
-      {manual ? (
-        <p className="px-2 pb-1.5 text-2xs text-muted-foreground">
-          {'url' in manual ? (
-            <>
-              {t('agentCliUpdate.updateInstructions', 'Update instructions:')}{' '}
-              <span className="break-all">{manual.url}</span>
-            </>
-          ) : (
-            <>
-              {t('agentCliUpdate.manualHint', 'Run in a terminal:')}{' '}
-              <code className="font-mono break-all text-foreground">{manual.command}</code>
-            </>
-          )}
-        </p>
+      {expanded && run?.phase === 'failed' ? (
+        <div id={drawerId} className="ps-8 pe-2 pb-2">
+          <pre className="m-0 max-h-40 overflow-y-auto rounded-md bg-destructive/10 px-2 py-1.5 font-mono text-2xs leading-[1.4] whitespace-pre-wrap break-words text-destructive scrollbar-sleek">
+            {run.output.trim() || t('agentCliUpdate.updateFailedFallback', 'Update failed.')}
+          </pre>
+        </div>
+      ) : expanded && manual && !run ? (
+        <div id={drawerId} className="ps-8 pe-2 pb-2">
+          <div className="mb-1 text-[10.5px] text-muted-foreground">
+            {'url' in manual
+              ? t('agentCliUpdate.updateInstructions', 'Update instructions:')
+              : fullVersion
+                ? t('agentCliUpdate.runInTerminalWithVersion', 'Run in terminal ({{versions}})', {
+                    versions: fullVersion
+                  })
+                : t('agentCliUpdate.runInTerminal', 'Run in terminal')}
+          </div>
+          <pre className="m-0 rounded-md bg-muted/60 px-2 py-1.5 font-mono text-2xs leading-[1.45] whitespace-pre-wrap break-all text-foreground">
+            {'url' in manual ? manual.url : manual.command}
+          </pre>
+        </div>
       ) : null}
     </div>
   )
 }
 
-export function agentCliUpdatesByProvider(groups: readonly AgentCliUpdateGroup[]) {
-  const agents = [...new Set(groups.flatMap((group) => group.rows.map((row) => row.agent)))]
-  return agents.map((agent) => ({
-    agent,
-    hosts: groups.map((group) => ({
-      ...group,
-      row: group.rows.find((row) => row.agent === agent) ?? null
-    }))
-  }))
-}
-
-export function agentCliHostCanUpdate(group: Pick<AgentCliUpdateGroup, 'status'>): boolean {
-  return group.status !== 'offline' && group.status !== 'unknown' && group.status !== 'checking'
-}
-
-/** The status bar popover's body: one entry per CLI with each computer's result. */
+/** The status bar popover's CLI updates body: header, one entry per CLI per computer, and footer. */
 export function AgentCliUpdateList({
   groups,
   onUpdate,
-  onUpdateAll
+  onUpdateAll,
+  onRetryFailed,
+  onDismiss
 }: {
   groups: readonly AgentCliUpdateGroup[]
   onUpdate: (row: AgentCliUpdateRow) => void
   onUpdateAll: () => void
+  onRetryFailed?: () => void
+  onDismiss?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const providers = agentCliUpdatesByProvider(groups)
-  const startable = groups
+  const nonEmptyGroups = groups.filter((group) => group.rows.length > 0)
+  const rows = nonEmptyGroups.flatMap((group) => group.rows)
+  const multiHost = nonEmptyGroups.length > 1
+  const thisComputer = t('agentCliUpdate.thisComputer', 'This computer')
+  const subtitle =
+    rows.length === 0
+      ? thisComputer
+      : multiHost
+        ? t('agentCliUpdate.machinesCount', '{{count}} machines', {
+            count: nonEmptyGroups.length,
+            defaultValue_one: '{{count}} machine'
+          })
+        : (nonEmptyGroups[0]?.label ?? thisComputer)
+
+  const failed = rows.filter((row) => row.run?.phase === 'failed')
+  // An offline or unchecked host's offer may be stale, so it is not started.
+  const startable = nonEmptyGroups
     .filter(agentCliHostCanUpdate)
     .flatMap((group) => group.rows)
-    .filter(agentCliUpdateStartable)
+    .filter((row) => agentCliUpdateStartable(row) && row.run?.phase !== 'failed')
+  // One CLI on several hosts has its own Update both/hosts, so Update all needs two CLIs.
+  const showUpdateAll = new Set(startable.map((row) => row.agent)).size > 1
+  const showFooter = showUpdateAll || failed.length > 1
+
   return (
-    <div className="flex flex-col p-1">
-      <div className="flex min-h-7 items-center gap-2 ps-2 pe-1">
-        <span className="text-2xs font-medium text-muted-foreground">
-          {t('agentCliUpdate.sectionHeading', 'CLIs')}
-        </span>
-        {new Set(startable.map((row) => row.agent)).size > 1 ? (
-          <Button
+    <div className="flex flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-2 pt-3 pe-3 pb-2 ps-3.5">
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <span className="text-[13px] font-semibold tracking-[-0.01em] whitespace-nowrap text-foreground">
+            {t('agentCliUpdate.popoverTitle', 'CLI updates')}
+          </span>
+          <span title={subtitle} className="truncate text-2xs text-muted-foreground">
+            {subtitle}
+          </span>
+        </div>
+        {onDismiss ? (
+          <button
             type="button"
-            variant="outline"
-            size="xs"
-            className="ms-auto"
-            data-attention-row-action=""
-            onClick={onUpdateAll}
+            aria-label={t('agentCliUpdate.dismiss', 'Dismiss')}
+            title={t('agentCliUpdate.dismissShortcut', 'Dismiss (Esc)')}
+            className={cn(ICON_BTN, 'size-6 rounded-md')}
+            onClick={onDismiss}
           >
-            {t('agentCliUpdate.updateAll', 'Update all')}
-          </Button>
+            <X className="size-3.5" />
+          </button>
         ) : null}
       </div>
-      {providers.map(({ agent, hosts }) => {
-        const available = hosts
-          .filter(agentCliHostCanUpdate)
-          .flatMap(({ row }) => (row && agentCliUpdateStartable(row) ? [row] : []))
-        if (hosts.length === 1 && hosts[0]?.row && agentCliHostCanUpdate(hosts[0])) {
-          return (
-            <AgentCliUpdateListRow
-              key={agent}
-              row={hosts[0].row}
-              hostLabel={hosts[0].label}
+
+      {rows.length === 0 ? (
+        <div className="flex items-center gap-2 pt-1.5 pe-3 pb-3 ps-3.5">
+          <span className="inline-flex size-4 shrink-0 items-center justify-center text-status-success">
+            <Check className="size-3.5" />
+          </span>
+          <span className="text-[12.5px] text-muted-foreground">
+            {t('agentCliUpdate.allUpToDate', 'All CLIs up to date')}
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className="max-h-[min(312px,50vh)] overflow-y-auto px-1.5 pt-0.5 pb-2.5 scrollbar-sleek">
+            <AgentCliUpdateProviderList
+              groups={groups}
               onUpdate={onUpdate}
+              Row={AgentCliUpdateListRow}
             />
-          )
-        }
-        return (
-          <div key={agent}>
-            <div className="flex min-h-9 items-center gap-2 ps-2 pe-1">
-              <AgentIcon agent={agent} size={14} />
-              <span className="truncate text-[13px]">{agentCliProductName(agent, t, 'short')}</span>
-              {available.length > 1 ? (
+          </div>
+
+          {showFooter ? (
+            <div className="flex shrink-0 items-center justify-end gap-2 px-3 pt-1.5 pb-2.5">
+              {onDismiss ? (
+                <Button type="button" variant="ghost-muted" size="xs" onClick={onDismiss}>
+                  {t('agentCliUpdate.dismiss', 'Dismiss')}
+                </Button>
+              ) : null}
+              {failed.length > 1 ? (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={showUpdateAll ? 'outline' : 'default'}
                   size="xs"
-                  className="ms-auto"
                   data-attention-row-action=""
-                  aria-label={t('statusBar.attention.actionFor', '{{action}}, {{name}}', {
-                    action:
-                      available.length === 2
-                        ? t('agentCliUpdate.updateBoth', 'Update both')
-                        : t('agentCliUpdate.updateHosts', 'Update hosts'),
-                    name: agentCliProductName(agent, t, 'short')
-                  })}
-                  onClick={() => available.forEach(onUpdate)}
+                  onClick={() => (onRetryFailed ? onRetryFailed() : failed.forEach(onUpdate))}
                 >
-                  {available.length === 2
-                    ? t('agentCliUpdate.updateBoth', 'Update both')
-                    : t('agentCliUpdate.updateHosts', 'Update hosts')}
+                  {t('agentCliUpdate.retryFailedCount', 'Retry failed ({{count}})', {
+                    count: failed.length
+                  })}
+                </Button>
+              ) : null}
+              {showUpdateAll ? (
+                <Button
+                  type="button"
+                  variant="default"
+                  size="xs"
+                  data-attention-row-action=""
+                  onClick={onUpdateAll}
+                >
+                  {t('agentCliUpdate.updateAllCount', 'Update all ({{count}})', {
+                    count: startable.length
+                  })}
                 </Button>
               ) : null}
             </div>
-            {hosts.map((host) => {
-              const status = host.status
-              if (status === 'offline' || status === 'unknown' || status === 'checking') {
-                const text =
-                  status === 'offline'
-                    ? t('agentCliUpdate.hostOffline', 'Offline')
-                    : status === 'checking'
-                      ? t('agentCliUpdate.hostChecking', 'Checking…')
-                      : t('agentCliUpdate.hostUnknown', 'Unknown')
-                return (
-                  <div
-                    key={host.hostKey}
-                    className="flex h-7 items-center gap-2 ps-7 pe-1 text-2xs text-muted-foreground"
-                  >
-                    {host.hostKey === '' ? (
-                      <Monitor className="size-3 shrink-0" />
-                    ) : (
-                      <Server className="size-3 shrink-0" />
-                    )}
-                    <span className="min-w-0 truncate">
-                      {host.label ?? t('agentCliUpdate.thisComputer', 'This computer')}
-                    </span>
-                    <span className="ms-auto shrink-0">{text}</span>
-                  </div>
-                )
-              }
-              if (host.row) {
-                return (
-                  <AgentCliUpdateListRow
-                    key={host.hostKey}
-                    row={host.row}
-                    hostLabel={host.label}
-                    hostOnly
-                    hideUpdate={available.length > 1}
-                    onUpdate={onUpdate}
-                  />
-                )
-              }
-              return (
-                <div
-                  key={host.hostKey}
-                  className="flex h-7 items-center gap-2 ps-7 pe-1 text-2xs text-muted-foreground"
-                >
-                  {host.hostKey === '' ? (
-                    <Monitor className="size-3 shrink-0" />
-                  ) : (
-                    <Server className="size-3 shrink-0" />
-                  )}
-                  <span className="min-w-0 truncate">
-                    {host.label ?? t('agentCliUpdate.thisComputer', 'This computer')}
-                  </span>
-                  <span className="ms-auto shrink-0">
-                    {host.updated?.[agent]
-                      ? t('agentCliUpdate.updated', 'Updated')
-                      : t('agentCliUpdate.noUpdateReported', 'No update reported')}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        )
-      })}
+          ) : null}
+        </>
+      )}
     </div>
   )
 }

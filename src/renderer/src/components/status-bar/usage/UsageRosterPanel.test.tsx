@@ -40,7 +40,6 @@ it('does not mount account drill-ins while the owner cannot provide account acti
               statusBarUsageMode="verbose"
               actionsAvailable={available}
               isRefreshing={false}
-              onStatusBarUsageModeChange={() => {}}
               onRefresh={() => {}}
               onOpenProvider={() => {}}
               onSignIn={() => {}}
@@ -116,7 +115,6 @@ it('respects custom order, supports keyboard reordering, and resets to default o
             usageOrder={['claude:work', 'codex:alpha']}
             onUsageOrderChange={onOrderChange}
             isRefreshing={false}
-            onStatusBarUsageModeChange={() => {}}
             onRefresh={() => {}}
             onOpenProvider={() => {}}
             onSignIn={() => {}}
@@ -239,7 +237,6 @@ it('keeps Antigravity in the popover with -- when signed out or switching', () =
               display="used"
               statusBarUsageMode="compact"
               isRefreshing={false}
-              onStatusBarUsageModeChange={() => {}}
               onRefresh={() => {}}
               onOpenProvider={() => {}}
               onSignIn={() => {}}
@@ -291,7 +288,6 @@ it('flags an old reading from a failed read with its age, reason and a retry', (
             display="used"
             statusBarUsageMode="verbose"
             isRefreshing={false}
-            onStatusBarUsageModeChange={() => {}}
             onRefresh={onRefresh}
             onOpenProvider={() => {}}
             onSignIn={() => {}}

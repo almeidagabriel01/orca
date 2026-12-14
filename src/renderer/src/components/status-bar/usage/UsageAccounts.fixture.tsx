@@ -319,7 +319,6 @@ export const vpsSingleAntigravityWorking = defineFixture({
                 ]}
                 display="used"
                 statusBarUsageMode="verbose"
-                onStatusBarUsageModeChange={noop}
                 usageAccounts="all"
                 onUsageAccountsChange={noop}
                 usageWindows="both"
@@ -357,7 +356,6 @@ function popover(mode: StatusBarUsageMode) {
               accountRows={CHIPS}
               display="used"
               statusBarUsageMode={mode}
-              onStatusBarUsageModeChange={noop}
               usageAccounts="all"
               onUsageAccountsChange={noop}
               usageOrder={

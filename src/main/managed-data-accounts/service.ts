@@ -9,7 +9,7 @@ import type {
 } from '../../shared/agent-accounts/managed-account-types'
 import { captureDataAccountCredentials } from './credential-capture'
 import { ManagedDataAccountProfileRemoval } from './profile-removal'
-import { stateSchema } from './managed-data-account-state'
+import { managedDataAccountStateSchema, signedOutAccountsState } from './managed-data-account-state'
 import { renamedAccountsState } from './managed-data-account-rename'
 import {
   captureManagedDataAccountOriginalEnvironment,
@@ -34,7 +34,7 @@ export class ManagedDataAccountService {
     this.profileRemoval = new ManagedDataAccountProfileRemoval(
       root,
       (path) => this.assertOwned(path),
-      (contents) => stateSchema.parse(JSON.parse(contents)),
+      (contents) => managedDataAccountStateSchema.parse(JSON.parse(contents)),
       removeDirectory
     )
     if (existsSync(root)) {
@@ -107,27 +107,34 @@ export class ManagedDataAccountService {
     })
   }
 
+  /** With `when`, selects only while it holds for the current selection, so a person's pick wins. */
   select(
     provider: ManagedDataAccountProvider,
-    accountId: string | null
+    accountId: string | null,
+    when?: (activeAccountId: string | null) => boolean
   ): Promise<ManagedDataAccountsState> {
     return this.mutate(async () => {
       const state = this.list(provider)
+      const moves = when?.(state.activeAccountId) !== false
       const activeAccountId =
         accountId === null ? null : this.requireAccount(provider, accountId).id
-      return this.persist(provider, { ...state, activeAccountId })
+      return moves ? this.persist(provider, { ...state, activeAccountId }) : state
     })
   }
 
-  rename(
-    provider: ManagedDataAccountProvider,
-    accountId: string | null,
-    label: string
-  ): Promise<ManagedDataAccountsState> {
+  /** Marks a profile signed out after a sign-in failed on it; no `at` clears the mark. */
+  markSignedOut(provider: ManagedDataAccountProvider, id: string, at?: number): Promise<unknown> {
     return this.mutate(async () => {
       const state = this.list(provider)
+      const next = signedOutAccountsState(state, id, at)
+      return next ? this.persist(provider, next) : state
+    })
+  }
+
+  rename(provider: ManagedDataAccountProvider, accountId: string | null, label: string) {
+    return this.mutate(async () => {
       const id = accountId === null ? null : this.requireAccount(provider, accountId).id
-      return this.persist(provider, renamedAccountsState(state, id, label))
+      return this.persist(provider, renamedAccountsState(this.list(provider), id, label))
     })
   }
 
@@ -147,11 +154,8 @@ export class ManagedDataAccountService {
   }
 
   launchEnvironment(provider: ManagedDataAccountProvider): Record<string, string> {
-    const state = this.list(provider)
-    if (!state.activeAccountId) {
-      return {}
-    }
-    return this.environmentForAccount(provider, state.activeAccountId)
+    const { activeAccountId } = this.list(provider)
+    return activeAccountId ? this.environmentForAccount(provider, activeAccountId) : {}
   }
 
   transcriptEnvironments(provider: ManagedDataAccountProvider): Record<string, string>[] {
@@ -261,14 +265,14 @@ export class ManagedDataAccountService {
 
   private readState(path: string): ManagedDataAccountsState {
     this.assertOwned(path)
-    return stateSchema.parse(JSON.parse(readFileSync(path, 'utf8')))
+    return managedDataAccountStateSchema.parse(JSON.parse(readFileSync(path, 'utf8')))
   }
 
   private writeState(
     provider: ManagedDataAccountProvider,
     state: ManagedDataAccountsState
   ): ManagedDataAccountsState {
-    const checked = stateSchema.parse(state)
+    const checked = managedDataAccountStateSchema.parse(state)
     const path = join(this.root, provider, 'accounts.json')
     if (existsSync(path)) {
       this.assertOwned(path)

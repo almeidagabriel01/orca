@@ -8,8 +8,12 @@ type CodexAuthWarning = 'missing-sign-in' | 'stale-sign-in' | null
 export function useCodexCliPresence(
   owner: RuntimeClientTarget,
   accountRuntime: { runtime: 'host' | 'wsl' },
-  authWarning: CodexAuthWarning,
-  hasLogin: boolean
+  codexStatus: {
+    activeCodexAuthWarning: CodexAuthWarning
+    activeCodexAccountId: string | null
+    systemCodexIdentity: { authKind: string } | null | undefined
+  },
+  hasAccounts: boolean
 ): {
   cliPresence: AgentCliPresence
   /** The host has no Codex CLI and no Codex login Orca can see. */
@@ -17,7 +21,10 @@ export function useCodexCliPresence(
   /** The warning to show: none where the CLI is absent. */
   activeCodexAuthWarning: CodexAuthWarning
   systemCodexMissingSignIn: boolean
+  systemCodexNeedsSignIn: boolean
 } {
+  const authWarning = codexStatus.activeCodexAuthWarning
+  const hasLogin = hasAccounts || (codexStatus.systemCodexIdentity?.authKind ?? 'none') !== 'none'
   const cliPresence = useAgentCliPresence(owner, accountRuntime.runtime)
   const installed = cliPresence.installed('codex')
   const state = providerSignInState(installed, Boolean(authWarning))
@@ -26,6 +33,7 @@ export function useCodexCliPresence(
     cliPresence,
     codexCliMissing: providerSignInState(installed, !hasLogin) === 'not-installed',
     activeCodexAuthWarning: shown,
-    systemCodexMissingSignIn: shown === 'missing-sign-in'
+    systemCodexMissingSignIn: shown === 'missing-sign-in',
+    systemCodexNeedsSignIn: codexStatus.activeCodexAccountId === null && shown !== null
   }
 }

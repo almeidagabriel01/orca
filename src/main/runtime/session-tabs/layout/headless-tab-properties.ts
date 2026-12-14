@@ -9,7 +9,6 @@ import type { WorkspaceSessionState } from '../../../../shared/workspace-session
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeMobileSessionSnapshotTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { TerminalLayoutSnapshot } from '../../../../shared/workspace-layout/terminal-tab-types'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { cloneTerminalLayoutSnapshot } from '../../terminal/surface/mobile-session-layout-projection'
 
 import { paneLayoutEditIsNoOp, type HeadlessPaneLayoutEdit } from './headless-pane-layout-edit'
@@ -40,13 +39,12 @@ export abstract class RuntimeHeadlessTabProperties extends OrcaRuntimeWithHeadle
       throw Object.assign(new Error(pinRefusal), { code: 'capability_unsupported' })
     }
     if (
-      ORCA_LAYOUT_OWNER_IS_MAIN &&
-      (await this.setMainTabProps(worktreeId, hostTabId, {
+      await this.setMainTabProps(worktreeId, hostTabId, {
         color: args.color,
         isPinned: args.isPinned,
         viewMode: args.viewMode,
         customTitle: args.customTitle
-      }))
+      })
     ) {
       return { updated: true }
     }

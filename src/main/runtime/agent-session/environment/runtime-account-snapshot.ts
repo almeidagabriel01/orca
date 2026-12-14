@@ -55,7 +55,7 @@ export async function readRuntimeAccountsSnapshot(
       }
       const accounts = {
         ...dataAccounts(),
-        claude: claudeAccounts.listAccounts(),
+        claude: await claudeAccounts.listAccountsAsync(),
         codex: await codexAccounts.listAccounts(),
         ...(antigravity ? { antigravity } : {})
       }

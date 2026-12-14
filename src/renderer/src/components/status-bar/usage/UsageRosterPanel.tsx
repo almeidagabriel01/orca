@@ -1,5 +1,5 @@
 import React from 'react'
-import { ChevronRight, RefreshCw, RotateCcw } from 'lucide-react'
+import { ChevronRight, RotateCcw } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
 import { useTranslate } from '@/i18n/use-translate'
@@ -25,9 +25,9 @@ import {
 } from '../composition/status-bar-usage-order'
 import { SortableUsageRosterList } from './UsageOrderSortable'
 import { providerRosterSortRank } from './usage-headline-sections'
-import { UsageOptionsMenu } from './UsageOptionsMenu'
+import { UsageHeaderRefreshButton, UsageOptionsMenu } from './UsageOptionsMenu'
 import type { UsageMachineView } from './use-usage-host-options'
-import { UsageMachineIcon } from './UsageMachineIcon'
+import { UsageMachineSwitcher } from './UsageMachineSwitcher'
 import type { UsageAgentSession } from './usage-account-sessions'
 
 import { UsageRow } from './UsageRosterRow'
@@ -40,7 +40,6 @@ export function UsageRosterPanel({
   accountRows,
   display,
   statusBarUsageMode,
-  onStatusBarUsageModeChange,
   usageAccounts,
   onUsageAccountsChange,
   usageWindows,
@@ -67,7 +66,6 @@ export function UsageRosterPanel({
   display: UsagePercentageDisplay
   machine?: UsageMachineView
   statusBarUsageMode: StatusBarUsageMode
-  onStatusBarUsageModeChange: (mode: StatusBarUsageMode) => void
   /** Present where saved accounts could add chips to the row. */
   usageAccounts?: StatusBarUsageAccounts
   onUsageAccountsChange?: (accounts: StatusBarUsageAccounts) => void
@@ -218,30 +216,25 @@ export function UsageRosterPanel({
     )
   }
 
+  const showMachineSwitcher =
+    machine !== undefined && (machine.hasOtherMachines || machine.pickedHostId !== null)
+
   return (
     <div className="@container w-full text-xs">
       <div className="flex items-center justify-between gap-2 px-3.5 pb-2 pt-3">
-        <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-          <span className="text-[13px] font-semibold text-foreground">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+          <span className="shrink-0 text-[13px] font-semibold text-foreground">
             {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
           </span>
-          {machine ? <UsageMachineIcon machine={machine} /> : null}
-          <span className="truncate text-[11px]">
-            · {t('auto.components.status.bar.UsageRosterPanel.allAgents', 'all agents')}
-          </span>
-          <DropdownMenuItem
-            onSelect={(event) => {
-              event.preventDefault()
-              onRefresh()
-            }}
-            disabled={!actionsAvailable}
-            aria-label={t('auto.components.status.bar.StatusBar.3325d996cb', 'Refresh rate limits')}
-            className="size-5 justify-center p-0"
-          >
-            <RefreshCw size={12} className={isRefreshing ? 'animate-spin' : ''} />
-          </DropdownMenuItem>
+          {showMachineSwitcher && machine ? (
+            <UsageMachineSwitcher machine={machine} />
+          ) : (
+            <span className="truncate text-[11px]">
+              · {t('auto.components.status.bar.UsageRosterPanel.allAgents', 'all agents')}
+            </span>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           {hasCustomOrder && onUsageOrderChange ? (
             <button
               type="button"
@@ -253,12 +246,15 @@ export function UsageRosterPanel({
               {t('components.status-bar.usage.order.resetDefault', 'Reset default order')}
             </button>
           ) : null}
-          <UsageOptionsMenu machine={machine} />
+          <UsageHeaderRefreshButton
+            disabled={!actionsAvailable}
+            isRefreshing={isRefreshing}
+            onRefresh={onRefresh}
+          />
+          <UsageOptionsMenu />
         </div>
       </div>
       <UsageRowPreferencePickers
-        statusBarUsageMode={statusBarUsageMode}
-        onStatusBarUsageModeChange={onStatusBarUsageModeChange}
         {...(usageAccounts && onUsageAccountsChange
           ? { usageAccounts, onUsageAccountsChange }
           : {})}

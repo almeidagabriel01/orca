@@ -38,6 +38,7 @@ export {
   QueuedMessagesResumeParams,
   RespondParams,
   SetOptionParams,
+  SetTargetSelectionParams,
   OptionsParams
 } from './structured-agent-session-core-params'
 

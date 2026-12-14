@@ -78,7 +78,6 @@ export function StatusBarUsageArea({
     setStatusBarUsageWindows,
     statusBarUsageOrder,
     setStatusBarUsageOrder,
-    setStatusBarUsageMode,
     showEmptyUsageCta,
     statusBarUsageMode,
     usageMachine,
@@ -257,7 +256,6 @@ export function StatusBarUsageArea({
                   display={usagePercentageDisplay}
                   machine={usageMachine}
                   statusBarUsageMode={statusBarUsageMode}
-                  onStatusBarUsageModeChange={setStatusBarUsageMode}
                   {...(hasSavedAccounts
                     ? {
                         usageAccounts: statusBarUsageAccounts,

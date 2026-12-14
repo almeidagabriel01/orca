@@ -165,11 +165,7 @@ export class RuntimeAccountController {
     return getManagedDataAccountService().remove(provider, accountId)
   }
 
-  renameData(
-    provider: ManagedDataAccountProvider,
-    accountId: string | null,
-    label: string
-  ): Promise<ManagedDataAccountsState> {
+  renameData(provider: ManagedDataAccountProvider, accountId: string | null, label: string) {
     return getManagedDataAccountService().rename(provider, accountId, label)
   }
 
@@ -212,7 +208,9 @@ export class RuntimeAccountController {
     }
     const before = claudeAccounts.listAccounts()
     // An answer to Ask selects nothing, so it can never undo a later switch.
-    const after = options.answersAsk ? before : await claudeAccounts.selectAccount(accountId)
+    const after = options.answersAsk
+      ? await claudeAccounts.withSystemDefaultSignInStatus(before)
+      : await claudeAccounts.selectAccount(accountId)
     const account = before.accounts.find((candidate) => candidate.id === accountId)
     const target: ClaudeAccountSelectionTarget = account
       ? getClaudeSelectionTargetForAccount(account)
@@ -252,7 +250,7 @@ export class RuntimeAccountController {
     // A phone replaces its whole snapshot with this one, so it keeps the OpenCode and Devin profiles.
     const snapshot = {
       ...readStreamDataAccountsSnapshot(),
-      claude: claudeAccounts.listAccounts(),
+      claude: await claudeAccounts.listAccountsAsync(),
       codex: result.codex,
       rateLimits: result.rateLimits
     }
@@ -304,7 +302,9 @@ export class RuntimeAccountController {
 
   renameAccount(provider: ManagedAccountNameProvider, id: string, name: string | null) {
     const { claudeAccounts, codexAccounts } = this.requireServices()
-    return (provider === 'claude' ? claudeAccounts : codexAccounts).renameAccount(id, name)
+    return provider === 'claude'
+      ? claudeAccounts.withSystemDefaultSignInStatus(claudeAccounts.renameAccount(id, name))
+      : codexAccounts.renameAccount(id, name)
   }
 
   /** Republishes account streams after a name set or merged outside the account services. */

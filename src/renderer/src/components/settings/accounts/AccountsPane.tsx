@@ -180,9 +180,8 @@ export function AccountsPane({
   const codexCli = useCodexCliPresence(
     accountOwner,
     accountRuntime,
-    codexStatus.activeCodexAuthWarning,
-    visibleCodexAccounts.length > 0 ||
-      (codexStatus.systemCodexIdentity?.authKind ?? 'none') !== 'none'
+    codexStatus,
+    visibleCodexAccounts.length > 0
   )
   const accountRuntimeUnavailable =
     accountRuntime.runtime === 'wsl' && !wslAvailable && !wslCapabilitiesLoading
@@ -195,9 +194,11 @@ export function AccountsPane({
   }
   // Usage credentials belong beside the selected host’s poller.
   const usageCredentialHost = { owner: accountOwner, label: remoteServerLabel }
+  const usageCredentialHostNamed = Boolean(remoteServerName?.trim())
   const usageHostSettings = useUsageHostSettings(
     accountOwner,
     remoteServerLabel,
+    usageCredentialHostNamed,
     settings,
     updateSettings
   )
@@ -280,8 +281,6 @@ export function AccountsPane({
       ),
     ...codexStatus,
     ...codexCli,
-    systemCodexNeedsSignIn:
-      codexStatus.activeCodexAccountId === null && !!codexCli.activeCodexAuthWarning,
     codexAccountsLoaded: roster.codexAccountsLoaded,
     claudeAccountsLoaded: roster.claudeAccountsLoaded,
     rosterFailed: roster.rosterFailed,
@@ -387,7 +386,7 @@ export function AccountsPane({
             }
           : null,
       usageCredentialHost,
-      usageCredentialHostNamed: Boolean(remoteServerName?.trim()),
+      usageCredentialHostNamed,
       usageHostSettings,
       miniMaxRateLimits,
       deepSeekRateLimits: isRemoteAccountScope

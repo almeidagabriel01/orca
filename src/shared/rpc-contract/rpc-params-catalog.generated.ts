@@ -533,6 +533,7 @@ import {
   FileSearch,
   FileTreePath,
   FileUnwatch,
+  HostPathsExist,
   ResolveTerminalPath,
   ServerDirectoryBrowse
 } from './filesystem/files-params'
@@ -1112,7 +1113,8 @@ import {
   QueuedMessagesSendAllParams,
   RespondParams,
   SendParams,
-  SetOptionParams
+  SetOptionParams,
+  SetTargetSelectionParams
 } from './structured-agent-session/structured-agent-session-core-params'
 import { ContinuationContextParams } from './structured-agent-session/structured-agent-session-identifiers'
 import {
@@ -1225,6 +1227,13 @@ import {
   WebhookSecret,
   WebhooksList
 } from './webhooks-params'
+import {
+  WindowClaimParams,
+  WindowDestinationsParams,
+  WindowFocusParams,
+  WindowMoveTabsParams,
+  WindowReleaseParams
+} from './window-ownership/window-ownership-params'
 import {
   WorkspaceCleanupApplyRulesParams,
   WorkspaceCleanupCodexHistoryDiskUsageParams,
@@ -1391,6 +1400,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentCliUpdate.consentSet': AgentCliConsentSetParams,
   'agentCliUpdate.run': AgentCliUpdateRunParams,
   'agentCliUpdate.subscribe': null,
+  'agentHooks.getClaudeSideloadPolicy': null,
   'agentHooks.prepareCodexForWslPane': PrepareCodexForWslPaneParams,
   'agentSession.accountUsage': OptionsParams,
   'agentSession.acknowledgeAttention': AcknowledgeAttentionParams,
@@ -1451,6 +1461,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.send': SendParams,
   'agentSession.sendRecorded': SendRecordedParams,
   'agentSession.setOption': SetOptionParams,
+  'agentSession.setTargetSelection': SetTargetSelectionParams,
   'agentSession.signInEnv': OptionsParams,
   'agentSession.skipAsyncQuestions': SkipAsyncQuestionsParams,
   'agentSession.sleepWorkspace': SleepWorkspaceParams,
@@ -1901,6 +1912,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'files.createFile': FileMutationOpen,
   'files.delete': FileDelete,
   'files.formatText': FileFormatText,
+  'files.hostPathsExist': HostPathsExist,
   'files.list': WorktreeSelector,
   'files.listAll': FileListAll,
   'files.listMarkdownDocuments': WorktreeSelector,
@@ -2636,6 +2648,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'webhooks.rotate': WebhookRotate,
   'webhooks.sample': WebhookSample,
   'webhooks.secret': WebhookSecret,
+  'window.claim': WindowClaimParams,
+  'window.destinations': WindowDestinationsParams,
+  'window.focus': WindowFocusParams,
+  'window.list': null,
+  'window.moveTabs': WindowMoveTabsParams,
+  'window.release': WindowReleaseParams,
   'workspaceCleanup.applyRules': WorkspaceCleanupApplyRulesParams,
   'workspaceCleanup.codexHistoryDiskUsage': WorkspaceCleanupCodexHistoryDiskUsageParams,
   'workspaceCleanup.deleteOldOrcaChats': WorkspaceCleanupDeleteOldOrcaChatsParams,

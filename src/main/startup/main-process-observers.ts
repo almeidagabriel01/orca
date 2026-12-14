@@ -23,6 +23,7 @@ import {
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { startPairedHostAgentAwake } from '../ipc/runtime-environments/paired-host-agent-awake-wiring'
 import { initTelemetry, isTelemetryEnabled, track } from '../telemetry/client'
+import { setBunAotRuntimeHealthSink } from '../runtime/bun-aot-runtime-health'
 import { trackRustNativeDaemonLaunch } from '../telemetry/rust-native-daemon-telemetry'
 import {
   getLastRustPtyHostLaunchStatus,
@@ -144,6 +145,10 @@ export function initializeMainProcessObservers(store: Store): void {
   initTelemetry(store, (start) =>
     runAfterFirstWindowShown(start, TELEMETRY_CLIENT_START_FALLBACK_MS)
   )
+  setBunAotRuntimeHealthSink({
+    isEnabled: isTelemetryEnabled,
+    track: (payload) => track('bun_aot_runtime_health', payload)
+  })
   // Inject tracking because plain-Node daemon/CLI imports of pty-backend cannot load Electron telemetry.
   const reportMainRustPtyHostLaunch = (status: RustPtyHostLaunchStatus): void => {
     trackRustNativeDaemonLaunch({

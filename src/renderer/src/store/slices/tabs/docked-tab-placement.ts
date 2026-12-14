@@ -4,7 +4,6 @@ import type { AppState } from '../../types'
 import type { TabsSlice, TabsSliceGet, TabsSliceSet } from './tabs-slice-contract'
 import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { dockedOnlyGroupMoves } from '../../../../../shared/workspace-layout/tab-groups/tab-dock'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { sendTabChangeToLayoutOwner } from '../../terminals/tabs/presentation/tab-change-through-layout-owner'
 import { findTabAndWorktree, patchTab } from './tab-group-state'
 import { mirrorTabDockToHost } from './tabs-host-mirroring'
@@ -46,7 +45,6 @@ export function createTabsDockActions(
       const groupId = state.activeGroupIdByWorktree[tab.worktreeId]
       // Switch point: main docks its copy and its frame draws it; the window then selects.
       if (
-        !ORCA_LAYOUT_OWNER_IS_MAIN ||
         !sendTabChangeToLayoutOwner(
           state,
           tab,

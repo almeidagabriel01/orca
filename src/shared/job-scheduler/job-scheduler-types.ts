@@ -62,6 +62,10 @@ export type JobRecord = {
   /** Job do script rodando sem CPU há muito tempo (o script já soltou a vaga pesada dele). */
   idle?: boolean
   hold?: boolean
+  /** Job do script rodando: o script diz se ocupa vaga do teto (false) ou não (true); ausente em script antigo. */
+  light?: boolean
+  /** Vaga pedida com `--mac-capable`: o script já conferiu clone no Mac, regras e arquivos. */
+  macVetted?: boolean
 }
 
 export type HostCapacity = {
@@ -240,6 +244,8 @@ export type SchedulerSettings = {
   macHeuristicPatterns: string[]
   /** Exploração: com assinatura não provada, só tenta o Mac se a VPS não tem vaga/memória e o Mac está ocioso. */
   explorationEnabled: boolean
+  /** VPS sem vaga agora e Mac livre: o job que pode ir vai ao Mac já (native.json `macWhenVpsFull`). Padrão: sim. */
+  macWhenVpsFull?: boolean
   /** Sucessos seguidos no Mac para a assinatura virar elegível sem exploração. */
   macSuccessesToTrust: number
   /** Dias que uma falha de ambiente no Mac fixa a assinatura na VPS; depois disso tenta de novo. */

@@ -341,6 +341,7 @@ export async function planInputs(
   if (typeof params['tune.tailRx'] === 'string') {
     effective.estimateTailRx = params['tune.tailRx']
   }
+  effective.macWhenVpsFull = params.macWhenVpsFull !== false
   if (params['brake.shortBypass'] === false) {
     effective.shortLaneSlots = 0
   }

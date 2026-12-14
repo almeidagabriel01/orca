@@ -18,7 +18,7 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
     path: ['queue', 'lease'],
     summary: 'Wait for a queue slot for a command the caller runs itself',
     usage:
-      'orca queue lease --owner-pid <pid> --command <text> [--group <name>] [--priority <n>] [--immediate] [--mac-capable] [--max-jobs <n>] [--max-jobs-file <path>] [--poll-ms <ms>] [--est-samples <n> --est-duration-s <s> --est-memory-mb <mb> --est-cpu <cores> --mac-setup-s <s>]',
+      'orca queue lease --owner-pid <pid> --command <text> [--group <name>] [--priority <n>] [--immediate] [--mac-capable] [--max-jobs <n>] [--max-jobs-file <path>] [--poll-ms <ms>] [--est-samples <n> --est-duration-s <s> --est-memory-mb <mb> --est-cpu <cores> --mac-setup-s <s> --queued-at-ms <ms>]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'owner-pid',
@@ -35,7 +35,8 @@ export const QUEUE_COMMAND_SPECS: CommandSpec[] = [
       'est-duration-s',
       'est-memory-mb',
       'est-cpu',
-      'mac-setup-s'
+      'mac-setup-s',
+      'queued-at-ms'
     ],
     booleanFlags: ['immediate', 'mac-capable'],
     notes: [

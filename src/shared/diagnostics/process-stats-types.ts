@@ -249,6 +249,8 @@ export type HeavyCommandJob = {
   scheduler?: HeavyJobScheduling
   /** Running with no CPU for a long while. */
   idle?: boolean
+  /** Running: false when it takes one of the script's capped slots; true for fast lane, short, extra, idle, waiting on a lock. Absent from older scripts. */
+  light?: boolean
   /** Waiting: id of the Orca lease the wrapper already saw granted; the script itself still holds it. */
   grantedLease?: string
   /** Waiting to reuse the result of this pid's identical command. */

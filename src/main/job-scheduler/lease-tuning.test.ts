@@ -209,6 +209,36 @@ describe('automatic maximum for script leases', () => {
     }
   })
 
+  it('counts the capped slots like the script: extra and fast-lane rows hold none', async () => {
+    const { dir, jobs, rows, running, pass, finish } = setup({ minJobs: 3, maxJobs: 3 }, true, {
+      count: 4,
+      slots: '3'
+    })
+    await pass(1)
+    expect(running()).toHaveLength(3)
+    // `run-now --extra` (vaga do Orca já devolvida) e faixa rápida sem vaga do Orca: o script não os conta no teto.
+    for (const [pid, extra] of [
+      [900, { extra: true }],
+      [901, { lane: 'fast' }]
+    ] as const) {
+      rows.push({
+        pid,
+        queuedAt: 1,
+        startedAt: 1000,
+        cwd: '/r',
+        command: `pnpm outro${pid}`,
+        status: 'running',
+        light: true,
+        ...extra
+      })
+    }
+    await pass(1)
+    expect(JSON.parse(readFileSync(join(dir, 'orca-queue.json'), 'utf8')).running).toBe(3)
+    await finish(1)
+    await pass(1)
+    expect(jobs[3]!.status).toBe('running')
+  })
+
   it('reads priorities and short-lane settings from the same directory as the lease', async () => {
     const { dir, slotsFile } = setup(
       { projectBoost: 250, brake: { shortMaxMB: 2400, shortExtra: 1 } },

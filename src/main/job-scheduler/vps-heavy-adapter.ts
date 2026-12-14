@@ -47,7 +47,8 @@ export function heavyQueueToJobRecords(
         memoryBytes: job.memory ?? null,
         ...(job.grantedLease ? { grantedLease: job.grantedLease } : {}),
         ...(job.hold ? { hold: true } : {}),
-        ...(job.idle ? { idle: true } : {})
+        ...(job.idle ? { idle: true } : {}),
+        ...(job.light === undefined ? {} : { light: job.light })
       }))
   )
 }

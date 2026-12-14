@@ -36164,11 +36164,19 @@
         },
         "dedupeIgnoreRx": {
           "label": "Options ignored when merging duplicates (regex)",
-          "description": "Two runs of the same command in the same folder that differ only in these options count as one: the second reuses the first result."
+          "description": "Runs of the same command, folder and code that differ only in these options (workers, reporter, timeouts, verbosity) count as one: the repeats wait for the first and get its output and exit code."
         },
         "sessionMaxWaiting": {
           "label": "Waiting jobs per agent session",
           "description": "Above this a session’s next job waits outside the queue, so jobs from other sessions get ahead. 0 has no limit."
+        },
+        "reuseS": {
+          "label": "Reuse a passing result for",
+          "description": "The same test or check that passed this recently on the same code returns the saved output without running again. 0 always runs."
+        },
+        "reuseRx": {
+          "label": "Commands whose result can be reused (regex)",
+          "description": "Only these reuse a recent passing result; deploy, build and install always run."
         }
       },
       "autoMax": {

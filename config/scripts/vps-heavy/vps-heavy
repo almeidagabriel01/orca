@@ -1220,7 +1220,9 @@ def tree_state(cwd):  # HEAD + status + mtime/tamanho dos alterados; None sem gi
     return b"\0".join(out)
 
 TUNE_DEF.update({
-    "dedupeIgnoreRx": r"workers|max-workers|maxWorkers|reporter",  # opção que não muda o resultado: com ela diferente, o comando ainda é o mesmo (dedupe)
+    "dedupeIgnoreRx": r"workers|max-workers|maxWorkers|reporter|(?:test-|hook-|global-)?timeout|testTimeout|hookTimeout|silent|quiet|verbose|color|no-color",  # opção que não muda o resultado: com ela diferente, o comando ainda é o mesmo (dedupe)
+    "reuseS": 900,  # passou há menos que isto no mesmo código: o pedido igual recebe o resultado gravado sem rodar; 0 = nunca
+    "reuseRx": r"vitest|jest|pytest|playwright|\btsc\b|typecheck|\blint\b|oxlint|eslint|\btest\b|check",  # só reaproveita teste/checagem (nunca deploy, build, instalação)
     "sessionMaxWaiting": 4,  # jobs esperando por sessão de agente; o excedente espera fora da fila (não trava as outras sessões); 0 = sem teto
 })
 def dedupe_argv(argv):  # quase-duplicado: `--workers=2`, `--reporter dot` fora da chave
@@ -1255,7 +1257,7 @@ def dedupe_prepare(me, argv, skip, off=False):  # fora do control.lock (git leva
     now = time.time()
     for f in os.listdir(OUT):  # limpeza oportunista: saídas de líderes mortos há mais de 10 min
         try:
-            if not alive(f.split(".")[0]) and os.path.getmtime(f"{OUT}/{f}") < now - 600: rm(f"{OUT}/{f}")
+            if not alive(f.split(".")[0]) and os.path.getmtime(f"{OUT}/{f}") < now - (max(600, tune("reuseS")) if f.startswith("ok-") else 600): rm(f"{OUT}/{f}")
         except OSError: pass
     for x in ("out", "err", "rc", "stop"): rm(f"{OUT}/{me}.{x}")  # pid reusado
     if dd["off"]:  # sem dedupe: a chave só mede repetição; o git roda em paralelo e não atrasa a entrada
@@ -1283,11 +1285,32 @@ def dedupe_enqueue(me, dd):  # sob control.lock, logo depois do enqueue: acha o 
         j = load(p) if f.endswith(".json") and p != str(me) else None
         if not j or j.get("hold") or j.get("dedupeOf") or (group_of(j), bool(j.get("exclusive")), j.get("lane")) != mine: continue
         if not ((j.get("status") == "waiting" and j.get("dkey") == dd["dk"]) or (j.get("status") == "running" and j.get("dkeyRun") == dd["dk"])): continue
-        if alive(p) and is_wrapper(p): dd["of"] = d["dedupeOf"] = int(p); break
+        if alive(p) and is_wrapper(p):
+            dd["of"] = d["dedupeOf"] = int(p)
+            dd["repeats"] = repeat_count(d.get("session"))
+            print(f"vps-heavy: igual ao job #{p} (mesmo comando e mesmo código); este pedido espera ele e devolve a mesma saída e o mesmo código. Não lance de novo.", file=sys.stderr, flush=True)
+            break
     if dd["lead"]: d["dkey"] = dd["dk"]
     d["inputKey"] = dd["dk"]
     save_job(d)
 
+def repeat_count(sess):  # quantas vezes a sessão pediu de novo o que já rodava ou tinha passado (Q/repeats.json)
+    if not sess: return 0
+    path = f"{Q}/repeats.json"; data = jload(path, {})
+    data[str(sess)] = data.get(str(sess), 0) + 1; save(path, json.dumps(data))
+    return data[str(sess)]
+def reusable(argv, dd):  # resultado recente que passou no mesmo código (chave com git), de teste/checagem: {rc, pid, t, base}
+    if dd["off"] or not dd.get("git") or not tune("reuseS") or not tuned_rx("reuseRx").search(" ".join(argv)): return None
+    r = jload(f"{OUT}/ok-{dd['dk']}.json", None)
+    return dict(r, base=f"{OUT}/ok-{dd['dk']}") if r and time.time() - r.get("t", 0) < tune("reuseS") else None
+def reuse_store(me, dd, argv):  # líder passou: guarda a saída pela chave de quando começou (o código que rodou)
+    k = (load(me) or {}).get("dkeyRun") or dd["dk"]
+    if not (k and dd.get("git") and tune("reuseS") and tuned_rx("reuseRx").search(" ".join(argv))): return
+    import shutil
+    for ext in ("out", "err"):
+        try: shutil.copyfile(f"{OUT}/{me}.{ext}", f"{OUT}/ok-{k}.{ext}")
+        except OSError: return
+    save(f"{OUT}/ok-{k}.json", json.dumps({"rc": 0, "pid": me, "t": time.time(), "sha": (load(me) or {}).get("sha")}))
 def dedupe_started(me, dd):  # líder ganhou a vaga: recalcula a chave para quem chegar com ele já rodando
     if not (dd["lead"] and dd.get("git")): return
     k, git = dedupe_key(os.getcwd(), dd["argv"])
@@ -1321,6 +1344,7 @@ def leader_done(me, dd, rc, moved):  # rc cru do Popen; ok=false: parado, movido
     for t in dd.get("tees", []): t.join(2)  # neto segurando o pipe não prende o wrapper
     stopped = os.path.exists(f"{OUT}/{me}.stop"); rm(f"{OUT}/{me}.stop")
     save(f"{OUT}/{me}.rc", json.dumps({"sha": (load(me) or {}).get("sha"), "rc": 128 - rc if rc < 0 else rc, "ok": rc >= 0 and not moved and not stopped}))
+    if rc == 0 and not moved and not stopped: reuse_store(me, dd, dd["argv"])
 
 def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código de saída quando ele termina bem
     of = dd["of"]
@@ -2505,6 +2529,16 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from: threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
     dd = dedupe_prepare(me, argv, bool(hold or moved_from), nodd)
+    hit = None if hold or moved_from else reusable(argv, dd)
+    if hit:  # passou há pouco no mesmo código: devolve o resultado gravado, sem fila e sem rodar
+        print(f"vps-heavy: igual ao job #{hit['pid']} (mesmo comando e mesmo código), que passou há {int(time.time() - hit['t'])}s; reaproveitando o resultado. Não lance de novo.", file=sys.stderr, flush=True)
+        for fd, ext in ((1, "out"), (2, "err")):
+            try: put(fd, open(f"{hit['base']}.{ext}", "rb").read())
+            except OSError: pass
+        sess = session_of(me)
+        hist_event("reuse", {"command": " ".join(argv), "argv": argv, "cwd": os.getcwd(), "pid": me}, rc=hit["rc"], leader=hit["pid"], sha=hit.get("sha"),
+                   session=sess, repeats=repeat_count(sess), agoS=int(time.time() - hit["t"]))
+        return hit["rc"]
     lease, conf, src, mirror, verify = None, None, None, None, None
     try:
         sess, said = None if hold or moved_from else session_of(me), False
@@ -2538,7 +2572,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         while True:
             r = follow_step(me, dd)
             if r is not None:
-                hist_event("dedupe", load(me) or {}, rc=r, leader=dd["of"], sha=dd.get("sha"), waitS=int(time.time() - start_t))
+                hist_event("dedupe", load(me) or {}, rc=r, leader=dd["of"], sha=dd.get("sha"), waitS=int(time.time() - start_t), session=(load(me) or {}).get("session"), repeats=dd.get("repeats", 0))
                 return r
             req = move_req(me)
             if req:

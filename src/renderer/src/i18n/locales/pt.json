@@ -36605,11 +36605,19 @@
         },
         "dedupeIgnoreRx": {
           "label": "Opções ignoradas ao juntar repetidos (regex)",
-          "description": "Duas execuções do mesmo comando na mesma pasta que só mudam nestas opções contam como uma: a segunda reaproveita o resultado da primeira."
+          "description": "Execuções do mesmo comando, pasta e código que só mudam nestas opções (workers, reporter, timeouts, verbosidade) contam como uma: as repetidas esperam a primeira e recebem a mesma saída e o mesmo código de saída."
         },
         "sessionMaxWaiting": {
           "label": "Jobs esperando por sessão de agente",
           "description": "Acima disto, o próximo job da sessão espera fora da fila, e os jobs das outras sessões passam à frente. 0 é sem limite."
+        },
+        "reuseS": {
+          "label": "Reaproveitar resultado que passou por",
+          "description": "O mesmo teste ou checagem que passou há menos que isto no mesmo código devolve a saída gravada sem rodar de novo. 0 sempre roda."
+        },
+        "reuseRx": {
+          "label": "Comandos cujo resultado pode ser reaproveitado (regex)",
+          "description": "Só estes reaproveitam um resultado recente que passou; deploy, build e instalação sempre rodam."
         }
       },
       "autoMax": {

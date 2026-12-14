@@ -52,7 +52,7 @@ export const REAL_MEM_PARAMS: ParamDef[] = [
   ),
   text(
     'tune.dedupeIgnoreRx',
-    'workers|max-workers|maxWorkers|reporter',
+    'workers|max-workers|maxWorkers|reporter|(?:test-|hook-|global-)?timeout|testTimeout|hookTimeout|silent|quiet|verbose|color|no-color',
     'admission',
     'Options ignored when merging duplicates (regex)',
     'Two runs of the same command in the same folder that differ only in these options count as one: the second reuses the first result.',
@@ -65,5 +65,21 @@ export const REAL_MEM_PARAMS: ParamDef[] = [
     'Waiting jobs per agent session',
     'Above this a session’s next job waits outside the queue, so jobs from other sessions get ahead. 0 has no limit.',
     { min: 0, step: 1 }
+  ),
+  num(
+    'tune.reuseS',
+    900,
+    'admission',
+    'Reuse a passing result for',
+    'The same test or check that passed this recently on the same code returns the saved output without running again. 0 always runs.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  text(
+    'tune.reuseRx',
+    'vitest|jest|pytest|playwright|\\btsc\\b|typecheck|\\blint\\b|oxlint|eslint|\\btest\\b|check',
+    'admission',
+    'Commands whose result can be reused (regex)',
+    'Only these reuse a recent passing result; deploy, build and install always run.',
+    { regex: true }
   )
 ]

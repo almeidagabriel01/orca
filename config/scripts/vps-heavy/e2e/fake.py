@@ -177,25 +177,45 @@ exec sleep 30
     assert nod["dkey"] == events[0]["dkey"] and nod["sha"] == events[0]["sha"], nod
     print("PASS dedupe, saída, SHA e dkey", flush=True)
 
-    # quase-duplicado: só --workers/--reporter mudam; o segundo reaproveita o resultado do primeiro
+    # duplicados: 3 pedidos que só mudam --workers rodam 1 vez e os 3 recebem a mesma saída e o mesmo código;
+    # depois, o mesmo pedido reaproveita o resultado que passou; com o código mudado, roda de novo
     assert s["dedupe_argv"](["npx", "playwright", "test", "e2e/sla.spec.ts", "--workers=1"]) == \
-        s["dedupe_argv"](["npx", "playwright", "test", "--workers", "3", "e2e/sla.spec.ts", "--reporter", "dot"])
+        s["dedupe_argv"](["npx", "playwright", "test", "--workers", "3", "e2e/sla.spec.ts", "--reporter", "dot", "--timeout=9"])
     assert s["dedupe_argv"](["vitest", "--reporter", "--run"]) == ["vitest", "--run"]
+    rep = root / "rep"
+    rep.mkdir()
+    subprocess.run(["git", "init", "-q", str(rep)], check=True)
+    (rep / "a.ts").write_text("1")
+    subprocess.run(["git", "-C", str(rep), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(rep), "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid", "commit", "-qm", "e2e"], check=True)
+    bin2 = root / "bin2"
+    bin2.mkdir()
+    (bin2 / "npx").write_text(f"#!/bin/sh\necho x >> {root}/runs\nsleep 4\necho done-$(cat a.ts)\nexit 0\n")
+    (bin2 / "npx").chmod(0o700)
+    env2 = {**os.environ, "PATH": str(bin2) + os.pathsep + os.environ["PATH"]}
     def near(workers):
-        child = subprocess.Popen([SCRIPT, "--", "npx", "tsc", "--noEmit", f"--workers={workers}"], env=env, cwd=SCRIPT.parent,
+        child = subprocess.Popen([SCRIPT, "--", "npx", "playwright", "test", f"--workers={workers}"], env=env2, cwd=rep,
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         children.append(child)
         return child
+    runs = lambda: len((root / "runs").read_text().splitlines()) if (root / "runs").exists() else 0
     leader = near(1)
-    leader_row = jobs / f"{leader.pid}.json"
-    wait_for(lambda: leader_row.exists() and read(leader_row).get("dkeyRun"))
-    follower = near(2)
-    for child in (leader, follower):
-        out, err = child.communicate(timeout=15)
-        assert child.returncode == 0 and out == b"done\n", (out, err)
-    events = [json.loads(l) for l in (root / "history.jsonl").read_text().splitlines()][-2:]
-    assert sum(x.get("kind") == "dedupe" for x in events) == 1, events
-    print("PASS quase-duplicado (--workers/--reporter) reaproveita o resultado", flush=True)
+    wait_for(lambda: (jobs / f"{leader.pid}.json").exists() and read(jobs / f"{leader.pid}.json").get("dkeyRun"))
+    followers = [near(2), near(3)]
+    results = [child.communicate(timeout=20) + (child.returncode,) for child in [leader] + followers]
+    assert runs() == 1, runs()
+    assert all(out == b"done-1\n" and rc == 0 for out, _, rc in results), results
+    assert all(b"igual ao job #" + str(leader.pid).encode() in err for _, err, _ in results[1:]), results
+    again = near(4)
+    out, err = again.communicate(timeout=20)
+    assert again.returncode == 0 and out == b"done-1\n" and b"reaproveitando o resultado" in err and runs() == 1, (out, err, runs())
+    events = [json.loads(l) for l in (root / "history.jsonl").read_text().splitlines()]
+    assert [e.get("kind") for e in events[-3:]] == ["dedupe", "dedupe", "reuse"] and events[-1]["repeats"] >= 3, events[-3:]
+    (rep / "a.ts").write_text("2")
+    changed = near(5)
+    out, err = changed.communicate(timeout=20)
+    assert changed.returncode == 0 and out == b"done-2\n" and runs() == 2, (out, err, runs())
+    print("PASS duplicados: 3 pedidos rodam 1 vez, reaproveita o que passou, código novo roda de novo", flush=True)
 
     # teto por sessão: com 1 esperando, o próximo da mesma sessão espera fora da fila e roda depois
     native["tune"].update(sessionMaxWaiting=1)

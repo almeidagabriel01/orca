@@ -1843,9 +1843,8 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         log_decision(d, w.get(me), go, orca, "rápida")
         return "spill" if go else "wait"
     w, cap = admit_walk(keep, blocked, me_pid=me)
-    # O primeiro que vai começar sobe para o topo, logo à frente dos bloqueados (waiters antigos só começam no topo).
-    i = next((i for i, p in enumerate(keep) if w.get(p, 0) is None), None)
-    if i: keep.insert(0, keep.pop(i))
+    # A capacidade do momento decide quem começa, não a posição: subir "quem cabe agora" ao topo fazia a ordem
+    # oscilar a cada tick (memória livre varia; com a fila do Orca, cada wrapper esperando se via no topo).
     if keep != o: write_order(keep)
     if blocked(me): log_decision(d, w.get(me), False); return "wait"  # nem a vaga extra junta dois do mesmo grupo
     if os.path.exists(f"{EXTRA}/{me}") and not d.get("exclusive"): log_decision(d, None, True, lane="extra"); return "extra"

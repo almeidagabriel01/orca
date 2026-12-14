@@ -283,9 +283,8 @@ export function planJobs(
     })
   }
 
-  // Posição = ordem de início previsto (rodando primeiro, depois a ordem de decisão).
-  const order = new Map(entries.map((e, i) => [e.jobId, i]))
-  entries.sort((a, b) => a.etaStartMs - b.etaStartMs || order.get(a.jobId)! - order.get(b.jobId)!)
+  // Posição = ordem de decisão (rodando primeiro): só chaves estáveis. O início previsto depende da memória
+  // livre do momento e fazia a ordem oscilar a cada replanejamento; a capacidade decide quem começa, não a posição.
   return entries.map((e, i) => ({ ...e, position: i }))
 }
 

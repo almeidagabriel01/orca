@@ -355,6 +355,29 @@ exec sleep 30
     assert not read(cfg / "brake-state.json")["over"]
     print("PASS freio básico no Mac (memory_pressure + swap)", flush=True)
 
+    # ordem estável: os mesmos jobs esperando a fila do Orca, com a memória livre oscilando, ficam na mesma ordem
+    # (antes, cada wrapper que "cabia agora" subia ao topo no seu tick e a ordem mudava a cada poucos segundos)
+    hold = root / "orca-hold"
+    hold.write_text('#!/bin/sh\n[ "$2" = lease ] || exit 0\necho \'{"id":"h","status":"waiting"}\'\nexec sleep 120\n')
+    hold.chmod(0o700)
+    write(cfg / "native.json", {**native, "orca": str(hold)})
+    write(cfg / "max-jobs", 9)
+    envh = {**os.environ, "VPS_HEAVY_NATIVE": "1"}
+    for n in range(4):
+        before = len(s["read_order"]())
+        children.append(subprocess.Popen([SCRIPT, "--no-dedupe", "sleep", str(60 + n)], env=envh,
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        wait_for(lambda: len(s["read_order"]()) > before)
+    seen = []
+    for r in range(10):
+        write(root / "fake-mem", 9000 if r % 2 else 1200)
+        time.sleep(1.5)
+        seen.append(tuple(s["read_order"]()))
+    assert len(seen[0]) == 4 and len(set(seen)) == 1, seen
+    for c in children[-4:]: c.terminate()
+    write(root / "fake-mem", 8192)
+    print("PASS ordem estável com memória oscilando (10 rodadas)", flush=True)
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         children = []

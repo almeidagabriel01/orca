@@ -102,4 +102,29 @@ describe('planJobs order', () => {
     ]
     expect(order(jobs)).toEqual(['hot', 'manual', 'fresh'])
   })
+
+  it('keeps the same order across replans while free memory swings', () => {
+    const GB = 1024 ** 3
+    const est = (memGB: number, min: number) => ({
+      estimate: { durationMs: min * 60_000, memoryBytes: memGB * GB, cpu: 1, samples: 5 }
+    })
+    const jobs = [
+      rec('run', 'r', { status: 'running', startedAtMs: 0, memoryBytes: 2 * GB, ...est(2, 30) }),
+      rec('big', 'r', { queuedAtMs: 0, ...est(6, 10) }),
+      rec('mid', 'r', { queuedAtMs: 10, ...est(3, 12) }),
+      rec('small', 'r', { queuedAtMs: 20, ...est(1, 14) })
+    ]
+    const seen = new Set<string>()
+    for (let r = 0; r < 10; r++) {
+      const free = [8, 2, 4, 1.5, 7][r % 5] * GB
+      const plan = planJobs(jobs, [{ ...cap, slots: 3, freeMemoryBytes: free }], {}, S, 1000 + r)
+      seen.add(
+        plan
+          .sort((a, b) => a.position - b.position)
+          .map((e) => e.jobId)
+          .join(',')
+      )
+    }
+    expect([...seen]).toEqual(['run,big,mid,small'])
+  })
 })

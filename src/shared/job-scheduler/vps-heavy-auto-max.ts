@@ -18,6 +18,9 @@ const SHARED = [
   ['lowerS', 'concurrencyLowerIntervalMs', 1000]
 ] as const
 
+/** As chaves do native.json destes campos (o "Restaurar padrão" apaga todas). */
+export const AUTO_MAX_PATHS: string[] = [...PER_HOST, ...SHARED].map(([path]) => path)
+
 /** Os valores do native.json (na unidade do painel) ganham dos guardados; `reserveMB` vazio = reserva do painel. */
 export function overlayAutoMax(
   settings: SchedulerSettings,

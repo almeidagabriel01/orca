@@ -189,7 +189,8 @@ export function patchNative(dir: string, patch: Record<string, unknown>): Promis
   const run = nativeWrites.then(async () => {
     const entries = Object.entries(patch).map(([key, raw]) => {
       const def = PARAMS_BY_PATH.get(key)
-      const value = def ? coerceParamValue(def, raw) : undefined
+      // `null` apaga a chave de qualquer linha da tabela: o script volta ao padrão dele.
+      const value = !def ? undefined : raw === null ? null : coerceParamValue(def, raw)
       if (value === undefined) {
         throw new Error(`invalid_param:${key}`)
       }

@@ -21,7 +21,11 @@ import {
   type ParamDef,
   type ParamValue
 } from '../../shared/job-scheduler/vps-heavy-params'
-import { autoMaxPatchToParams, overlayAutoMax } from '../../shared/job-scheduler/vps-heavy-auto-max'
+import {
+  AUTO_MAX_PATHS,
+  autoMaxPatchToParams,
+  overlayAutoMax
+} from '../../shared/job-scheduler/vps-heavy-auto-max'
 import { DEFAULT_LEASE_TUNING } from './lease-tuning'
 import { mirrorBrakeSettings, patchNative, planInputs, readParams } from './vps-heavy-config'
 
@@ -339,7 +343,7 @@ describe('gravar e ler cada caminho do native.json', () => {
     await expect(patchNative(dir, { 'brake.nope': 1 })).rejects.toThrow('invalid_param')
     await expect(patchNative(dir, { 'brake.sustainS': 'rápido' })).rejects.toThrow('invalid_param')
     await expect(patchNative(dir, { 'brake.neverPause': '(' })).rejects.toThrow('invalid_param')
-    await expect(patchNative(dir, { 'brake.sustainS': 5, 'tune.headS': null })).rejects.toThrow()
+    await expect(patchNative(dir, { 'brake.sustainS': 5, 'tune.headS': 'x' })).rejects.toThrow()
     expect(JSON.parse(await readFile(path.join(dir, 'native.json'), 'utf8'))).toEqual({
       orca: '/x'
     })
@@ -440,6 +444,18 @@ describe('concorrência da VPS com vps-heavy: native.json é a fonte única', ()
       autoMaxPatchToParams({ concurrencyCeiling: { ...shown.concurrencyCeiling, mac: 7 } }, shown)
     ).toEqual({})
     expect(autoMaxPatchToParams({ shortLaneSlots: 3 }, shown)).toEqual({})
+  })
+
+  it('restaurar padrão apaga os campos do native.json e o script volta ao padrão do host', async () => {
+    const dir = await tempDir()
+    await writeFile(path.join(dir, 'native.json'), JSON.stringify(values))
+    await patchNative(dir, Object.fromEntries(AUTO_MAX_PATHS.map((p) => [p, null])))
+    const file = JSON.parse(await readFile(path.join(dir, 'native.json'), 'utf8'))
+    expect(AUTO_MAX_PATHS.filter((p) => p in file)).toEqual([])
+    const back = await readParams(dir, HOST)
+    for (const p of AUTO_MAX_PATHS) {
+      expect(back[p], p).toEqual(effectiveParams({}, HOST)[p])
+    }
   })
 
   it('vale no plano também para o `orca queue run` da VPS, preso ao `vps-heavy slots`', async () => {

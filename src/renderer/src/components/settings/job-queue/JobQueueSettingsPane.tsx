@@ -8,6 +8,7 @@ import {
   type ParamValue
 } from '../../../../../shared/job-scheduler/vps-heavy-params'
 import {
+  AUTO_MAX_PATHS,
   autoMaxPatchToParams,
   overlayAutoMax
 } from '../../../../../shared/job-scheduler/vps-heavy-auto-max'
@@ -111,7 +112,10 @@ export function JobQueueSettingsPane({
             size="sm"
             onClick={() => {
               void updateSettings({ jobScheduler: { ...d } })
-              params.set(panelPatchToParams(d))
+              params.set({
+                ...panelPatchToParams(d),
+                ...(params.values ? Object.fromEntries(AUTO_MAX_PATHS.map((p) => [p, null])) : {})
+              })
             }}
           >
             {t('jobQueue.settings.restore', 'Restore defaults')}

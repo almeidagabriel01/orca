@@ -13,7 +13,9 @@ async function localSample(pid: number): Promise<Usage | null> {
     runProcess({ program: 'ps', args: PS_ARGS, maxOutputBytes: 16 * 1024 * 1024 }),
     process.platform === 'darwin' ? readDarwinProcessFootprints() : null
   ])
-  return result.code === 0 ? treeUsage(withFootprints(parsePs(result.stdout), footprints), pid) : null
+  return result.code === 0
+    ? treeUsage(withFootprints(parsePs(result.stdout), footprints), pid)
+    : null
 }
 
 /** Executor da máquina onde o Orca roda (a VPS, ou o próprio Mac quando o Orca roda lá). */

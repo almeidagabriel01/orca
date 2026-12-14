@@ -4,7 +4,10 @@ export type PsRow = { pid: number; ppid: number; rssKb: number; cpu: number }
 export const PS_ARGS = ['-eo', 'pid=,ppid=,rss=,pcpu=']
 
 /** macOS: troca o RSS pelo phys_footprint (o número do Monitor de Atividade; conta comprimida e swap). */
-export function withFootprints(rows: PsRow[], footprints: ReadonlyMap<number, number> | null): PsRow[] {
+export function withFootprints(
+  rows: PsRow[],
+  footprints: ReadonlyMap<number, number> | null
+): PsRow[] {
   return rows.map((row) => {
     const bytes = footprints?.get(row.pid)
     return bytes === undefined ? row : { ...row, rssKb: Math.round(bytes / 1024) }

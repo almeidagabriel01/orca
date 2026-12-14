@@ -506,7 +506,8 @@ describe('helpers', () => {
   })
 
   it('no Mac, a árvore usa o phys_footprint do top, não o RSS (emulador: 0,5 GB de RSS, 12 GB reais)', () => {
-    const out = '1 0 100 1.0\n2 1 524288 2.5\n3 2 300 0.5\nProcesses: 608 total\nLoad Avg: 1.71, 1.80, 1.85\nPID    MEM\n2      12G\n3      1024K\n'
+    const out =
+      '1 0 100 1.0\n2 1 524288 2.5\n3 2 300 0.5\nProcesses: 608 total\nLoad Avg: 1.71, 1.80, 1.85\nPID    MEM\n2      12G\n3      1024K\n'
     const rows = withFootprints(parsePs(out), parseTopFootprints(out))
     expect(treeUsage(rows, 2).memoryBytes).toBe(12 * 1024 ** 3 + 1024 * 1024)
     expect(treeUsage(parsePs(out), 2).memoryBytes).toBe((524288 + 300) * 1024)

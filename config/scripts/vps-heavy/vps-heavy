@@ -2361,7 +2361,9 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
     mine, p = set(), str(os.getpid())
     while p in ps and p not in mine: mine.add(p); p = ps[p]["ppid"]
     inside = queue_ctx(ps)
-    scope = os.path.dirname(SD) if SD else ""  # testes: só o que o próprio teste lançou
+    # testes: regras de processo só com SD/reap-scope (a pasta do teste); sem ele, só fila e estado
+    scope = (open(f"{SD}/reap-scope").read().strip() or None if os.path.exists(f"{SD}/reap-scope") else None) if SD else ""
+    def away(args): return scope is None or bool(scope) and scope not in args
     fake_init = set(open(f"{SD}/fake-init").read().split()) if SD and os.path.exists(f"{SD}/fake-init") else set()
     prot = tuned_rx("reapProtectRx")
     def orphan(p):  # adotado pelo init/launchd/systemd: quem o lançou já morreu
@@ -2384,17 +2386,17 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
         except OSError: cur = None
         # lockf sem -k (macOS) apaga o arquivo ao sair: quem já esperava fica com a trava velha e roda junto com quem abre a nova
         for c, i in ps.items():
-            if exe(i["args"]) not in ("lockf", "flock") or path not in i["args"].split() or i["ageS"] < 5 or scope and scope not in i["args"] or guarded([c], False): continue
+            if exe(i["args"]) not in ("lockf", "flock") or path not in i["args"].split() or i["ageS"] < 5 or away(i["args"]) or guarded([c], False): continue
             ino = fd_ino(c, path)
             if kids.get(c):
                 if ino is not None and (not cur or ino != cur.st_ino): add("warn", "trava-k", c, f"segura {path} já apagado (lockf sem -k): outro pode rodar junto")
-            elif ino is not None and (not cur or ino != cur.st_ino) or ino is None and not LINUX and (not cur or getattr(cur, "st_birthtime", 0) > i["start"] + 1):
+            elif ino is not None and (not cur or ino != cur.st_ino):  # sem fd visível (macOS espera no open) não há prova
                 add("kill", "trava-k", c, f"espera {path} que já foi apagado (lockf sem -k); solto para não rodar junto")
         if not cur: continue
         try: hold = set(subprocess.run(["lsof", "-t", "--", path], capture_output=True, text=True, timeout=20).stdout.split())
         except (OSError, subprocess.TimeoutExpired): continue
         for r in sorted(hold):
-            if r not in ps or ps[r]["ppid"] in hold or scope and scope not in ps[r]["args"]: continue
+            if r not in ps or ps[r]["ppid"] in hold or away(ps[r]["args"]): continue
             t = sub(r)
             if any(SIM_PAT.search(ps[x]["args"]) for x in t): add("skip", "trava", r, f"{path}: emulador/simulador, fica com o sim_sweep"); continue
             if guarded(t) or ps[r]["ageS"] < tune("reapLockS"): continue
@@ -2404,16 +2406,17 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
     # (b) teste/build órfão, velho e sem CPU
     out_rx = tuned_rx("outPat", re.I)
     for p, i in ps.items():
-        if not out_rx.search(i["args"]) or not orphan(p) or scope and scope not in i["args"]: continue
+        if not out_rx.search(i["args"]) or not orphan(p) or away(i["args"]): continue
         if SIM_PAT.search(i["args"]): add("skip", "órfão", p, "emulador/simulador, fica com o sim_sweep"); continue
         t = sub(p)
         if i["pgid"] == p or guarded(t) or i["ageS"] < tune("reapOrphanS"): continue  # líder de grupo adotado pelo init: serviço (launchd/systemd)
         ok, idle = still(f"b:{p}", p, tune("reapIdleS"), round(sum(ps[x]["cpuS"] for x in t), 2), io_of(t))
-        if ok: add("kill", "órfão", p, f"órfão há {ago(i['ageS'])}, sem CPU há {ago(int(idle))}")
+        if ok and tuned_rx("testRx").search(i["args"]): add("kill", "órfão", p, f"teste órfão há {ago(i['ageS'])}, sem CPU há {ago(int(idle))}")
+        elif ok: add("warn", "órfão", p, f"órfão há {ago(i['ageS'])}, sem CPU há {ago(int(idle))}; não é teste (servidor?)")
         else: add("wait", "órfão", p, f"órfão há {ago(i['ageS'])}; sem CPU há {ago(int(idle))} de {ago(tune('reapIdleS'))}")
     # (c) tail -f/-F de arquivo que sumiu
     for p, i in ps.items():
-        if exe(i["args"]) != "tail" or scope and scope not in i["args"] or guarded([p]): continue
+        if exe(i["args"]) != "tail" or away(i["args"]) or guarded([p]): continue
         files = tail_files(i["args"])
         if not files: continue
         cwd = ""
@@ -2424,13 +2427,12 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
         names = [os.path.join(cwd, f) for f in files] + [os.path.join(cwd, " ".join(files))]  # caminho com espaço vem quebrado do ps
         if any(os.path.exists(f) for f in names): keep.pop(f"c:{p}", None); continue
         ok, gone = still(f"c:{p}", p, tune("reapTailS"))
-        if ok and i["ageS"] >= tune("reapTailS"): add("kill", "tail", p, f"segue {files[0]} que sumiu há {ago(int(gone))}+")
+        if ok and i["ageS"] >= tune("reapTailS"): add("kill" if orphan(p) else "warn", "tail", p, f"segue {files[0]} que sumiu há {ago(int(gone))}+" + ("" if orphan(p) else "; quem lançou está vivo"))
         else: add("wait", "tail", p, f"segue {files[0]} que sumiu; espera {ago(tune('reapTailS'))}")
     # (d) job da fila cujo agente morreu (esperando, ou rodando sem CPU nem escrita)
     for f in os.listdir(JOBS):
         p = f[:-5]; d = load(p) if f.endswith(".json") else None
         if not d or p not in ps or not is_wrapper(p) or d.get("hold") or d.get("movedFrom") or d.get("status") not in ("waiting", "running"): continue
-        if scope and SD not in ps[p]["args"] and not str(d.get("cwd", "")).startswith(scope): continue
         a = d.get("asker"); dead = asker_dead(a, ps)
         if d["status"] == "waiting":
             waited = now - int(d.get("queuedAt") or now)
@@ -2616,7 +2618,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     if moved_from: threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
     dd = dedupe_prepare(me, argv, bool(hold or moved_from), nodd)
     lease, conf, src, mirror, verify = None, None, None, None, None
-    asker = None if hold or moved_from else asker_of(me)  # fora do control.lock: um ps
+    try: asker = None if hold or moved_from else asker_of(me)  # fora do control.lock: um ps; falha não impede o job
+    except Exception: asker = None
     try:
         with Control():
             ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}),

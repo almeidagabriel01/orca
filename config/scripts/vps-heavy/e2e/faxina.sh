@@ -1,6 +1,7 @@
 #!/bin/bash
 # Faxina (reap): trava presa, órfão parado, tail de arquivo apagado, job cujo agente morreu, estado sem dono e lockf sem -k.
-# Sem Orca: só o script, estado em pasta temporária. Com HEAVY_STATE_DIR o reap só olha processos com a pasta do teste.
+# Sem Orca: só o script, estado em pasta temporária. Com HEAVY_STATE_DIR o reap só olha processos com o texto de
+# $HEAVY_STATE_DIR/reap-scope (a pasta do teste); sem esse arquivo, nenhum processo de fora da fila.
 # Uso: bash faxina.sh [caminho do vps-heavy]   (o arquivo precisa se chamar vps-heavy)
 set -u
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
@@ -19,7 +20,7 @@ pidj() { pgrep -f "^python3 $V --no-dedupe sleep $1" | head -1; }  # o wrapper, 
 logged() { grep -q "\"rule\": \"$1\"" $T/s/reap.log 2>/dev/null && grep "\"rule\": \"$1\"" $T/s/reap.log | grep -q "\"act\": \"$2\""; }
 # quem adota órfão aqui (init, systemd --user ou um subreaper): o teste o trata como init
 ( (exec -a $T/adopt sleep 30) & ); nap 0.5; pgrep -f "^$T/adopt" | head -1 | xargs ps -o ppid= -p | tr -d ' ' > $T/s/fake-init
-conf ""
+echo $T > $T/s/reap-scope; conf ""
 
 # 1. dono de trava só com shell/sleep, órfão e velho: mata; com trabalho embaixo ou dono vivo: só avisa
 ( flock $T/sim-lock sh -c 'echo PRESA; while sleep 1; do :; done' $T >/dev/null & )
@@ -45,17 +46,20 @@ sweep
 # 3. teste/build órfão, velho e sem CPU: mata depois de reapIdleS; o que gasta CPU fica
 ( (exec -a "npx vitest run $T/parado" sleep 999) & )
 ( (exec -a "npx vitest run $T/ocupado" python3 -c 'while 1: pass') & )
-nap 3; PARADO=$(pidf "vitest run $T/parado"); OCUPADO=$(pidf "vitest run $T/ocupado"); reap; nap 4; reap
+( (exec -a "npx vite $T/dev" sleep 999) & )
+nap 3; PARADO=$(pidf "vitest run $T/parado"); OCUPADO=$(pidf "vitest run $T/ocupado"); DEV=$(pidf "npx vite $T/dev"); reap; nap 4; reap
 ok "teste órfão sem CPU: morto" 'until_ "! live $PARADO" 25 && logged órfão kill'
 ok "teste órfão gastando CPU: fica (falso positivo)" 'ran && live $OCUPADO'
+ok "servidor de dev órfão parado: só avisa (falso positivo)" 'live $DEV && grep "\"pid\": $DEV" $T/s/reap.log | grep -q "\"act\": \"warn\""'
 sweep
 
 # 4. tail -F de arquivo apagado: mata só o tail; o de arquivo que existe fica
 echo x > $T/some.log; echo y > $T/fica.log
-( tail -F $T/some.log >/dev/null 2>&1 & ); ( tail -F $T/fica.log >/dev/null 2>&1 & )
+( tail -F $T/some.log >/dev/null 2>&1 & ); ( tail -F $T/fica.log >/dev/null 2>&1 & ); tail -F $T/ainda-nao.log >/dev/null 2>&1 & NOVO=$!
 nap 1; SOME=$(pidf "tail -F $T/some.log"); FICA=$(pidf "tail -F $T/fica.log"); rm $T/some.log; reap; nap 4; reap
 ok "tail de arquivo apagado: morto" 'until_ "! live $SOME" 25 && logged tail kill'
 ok "tail de arquivo que existe: fica (falso positivo)" 'ran && live $FICA'
+ok "tail de arquivo ainda não criado, com quem lançou vivo: fica (falso positivo)" 'ran && live $NOVO'
 sweep
 
 # 5. job da fila cujo agente morreu: esperando é cancelado; rodando sem CPU é parado; com o agente vivo, nada

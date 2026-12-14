@@ -3,9 +3,14 @@ import { resolveSchedulerSettings } from '../../../../../shared/job-scheduler/jo
 import {
   overlayPanelSettings,
   panelPatchToParams,
+  VPS_HEAVY_PARAMS,
   type ParamGroupId,
   type ParamValue
 } from '../../../../../shared/job-scheduler/vps-heavy-params'
+import {
+  autoMaxPatchToParams,
+  overlayAutoMax
+} from '../../../../../shared/job-scheduler/vps-heavy-auto-max'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type PinnedSignature,
@@ -60,10 +65,20 @@ export function JobQueueSettingsPane({
     void updateSettings({ jobScheduler: { ...s, ...patch } })
   }
   const params = useQueueParams(initialParams)
+  // Com vps-heavy, mínimo, máximo, reserva e limiares da VPS moram no native.json (fonte única).
+  const shown = params.values
+    ? overlayAutoMax(overlayPanelSettings(s, params.values), params.values)
+    : s
+  const restoreTo = params.values
+    ? overlayAutoMax(d, Object.fromEntries(VPS_HEAVY_PARAMS.map((p) => [p.path, p.def])))
+    : d
   // Campos que moram no native.json também vão direto para lá: valem na hora, sem esperar o próximo plano.
   const updateMirrored: Update = (patch) => {
     update(patch)
-    params.set(panelPatchToParams(patch))
+    params.set({
+      ...panelPatchToParams(patch),
+      ...(params.values ? autoMaxPatchToParams(patch, shown) : {})
+    })
   }
   const seconds = (
     key:
@@ -126,10 +141,7 @@ export function JobQueueSettingsPane({
 
       <JobQueuePinnedSection initialPinned={initialPinned} />
 
-      <JobQueueCapacityGroup
-        settings={params.values ? overlayPanelSettings(s, params.values) : s}
-        onUpdate={updateMirrored}
-      />
+      <JobQueueCapacityGroup settings={shown} onUpdate={updateMirrored} />
 
       <JobQueueBrakeGroup settings={s} onUpdate={updateMirrored} params={params} />
 
@@ -303,7 +315,12 @@ export function JobQueueSettingsPane({
           onChange={(v) => update({ historyMaxBytes: Math.round(v * KB) })}
         />
       </SettingsGroup>
-      <JobQueueAdvancedRules settings={s} onUpdate={update} defaultOpen={advancedDefaultOpen} />
+      <JobQueueAdvancedRules
+        settings={shown}
+        defaults={restoreTo}
+        onUpdate={updateMirrored}
+        defaultOpen={advancedDefaultOpen}
+      />
 
       <JobQueueParamsGroup
         params={params}

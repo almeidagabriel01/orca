@@ -11,10 +11,13 @@ import { invalidPatterns, linesToList, pairsToText, parsePairs } from './job-que
 /** Collapsible optional rule overrides: empty by default because the queue learns on its own. */
 export function JobQueueAdvancedRules({
   settings,
+  defaults,
   onUpdate,
   defaultOpen = false
 }: {
   settings: SchedulerSettings
+  /** Padrões do "Restaurar" (com vps-heavy, os do script nos campos que moram no native.json). */
+  defaults?: SchedulerSettings
   onUpdate: (patch: Partial<SchedulerSettings>) => void
   defaultOpen?: boolean
 }): React.JSX.Element {
@@ -59,7 +62,9 @@ export function JobQueueAdvancedRules({
           'The queue learns on its own what runs well on the Mac. Rules here are optional and only override what was learned.'
         )}
       </p>
-      {open && <JobQueuePriorityRules settings={settings} onUpdate={onUpdate} />}
+      {open && (
+        <JobQueuePriorityRules settings={settings} defaults={defaults} onUpdate={onUpdate} />
+      )}
       {open && <JobQueueExecutionRules settings={settings} onUpdate={onUpdate} />}
       {open && (
         <SettingsGroup title={t('jobQueue.settings.hostRules', 'Where commands run')}>

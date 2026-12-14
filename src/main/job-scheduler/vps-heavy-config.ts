@@ -12,6 +12,7 @@ import {
   type ParamHost,
   type ParamValue
 } from '../../shared/job-scheduler/vps-heavy-params'
+import { overlayAutoMax } from '../../shared/job-scheduler/vps-heavy-auto-max'
 
 export type BrakeState = { enabled: boolean; over: boolean; paused: { pid: number }[] }
 
@@ -313,13 +314,23 @@ export async function planInputs(
   if (dir === vpsHeavyConfigDir()) {
     await panelSync.sync(dir, settings)
   }
-  const [projects, params, brakeFloor] = await Promise.all([
+  const [projects, params, brakeFloor, slotsText] = await Promise.all([
     readProjectPriorities(dir, nowMs),
     readParams(dir),
-    readBrakeFloor(dir, nowMs)
+    readBrakeFloor(dir, nowMs),
+    readFile(path.join(dir, 'max-jobs'), 'utf8').catch(() => '')
   ])
   const boost = numberAt(params, 'projectBoost', PROJECT_PRIORITY_BOOST)
-  const effective = overlayPanelSettings(settings, params)
+  // Mínimo, máximo, limiares e reserva da VPS vêm do native.json também para o `orca queue run`.
+  const effective = overlayAutoMax(overlayPanelSettings(settings, params), params)
+  // O teto de `vps-heavy slots` vale para todo job da VPS, com lease ou não.
+  const slots = Number(slotsText.trim())
+  if (Number.isInteger(slots) && slots > 0) {
+    effective.concurrencyCeiling = {
+      ...effective.concurrencyCeiling,
+      vps: Math.min(effective.concurrencyCeiling.vps, slots)
+    }
+  }
   effective.estimateTuning = {
     memPct: numberAt(params, 'tune.memPct', 0.5),
     memFactor: numberAt(params, 'tune.memFactor', 1),

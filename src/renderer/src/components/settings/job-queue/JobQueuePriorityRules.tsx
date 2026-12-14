@@ -38,9 +38,11 @@ type NumericKey = Exclude<
 /** Pesos da ordem e limiares do máximo automático, com restauração só deles. */
 export function JobQueuePriorityRules({
   settings,
+  defaults = DEFAULT_SCHEDULER_SETTINGS,
   onUpdate
 }: {
   settings: SchedulerSettings
+  defaults?: SchedulerSettings
   onUpdate: (patch: Partial<SchedulerSettings>) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -83,7 +85,7 @@ export function JobQueuePriorityRules({
             variant="outline"
             size="sm"
             onClick={() =>
-              onUpdate(Object.fromEntries(KEYS.map((k) => [k, DEFAULT_SCHEDULER_SETTINGS[k]])))
+              onUpdate(Object.fromEntries(KEYS.map((k) => [k, defaults[k]])))
             }
           >
             {t('jobQueue.settings.restorePriority', 'Restore defaults')}
@@ -142,7 +144,7 @@ export function JobQueuePriorityRules({
         title={t('jobQueue.settings.tuningRules', 'Automatic maximum tuning')}
         description={t(
           'jobQueue.settings.tuningRulesDescription',
-          'These fields apply to commands Orca runs itself (orca queue run). Commands run through vps-heavy use the automatic maximum in All queue parameters.'
+          'On a host with vps-heavy, the CPU thresholds and the intervals are the same as in All queue parameters, Automatic maximum, and apply to every command.'
         )}
       >
         {number(

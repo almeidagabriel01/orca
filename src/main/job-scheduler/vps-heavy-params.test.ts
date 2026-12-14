@@ -21,8 +21,12 @@ import {
   type ParamDef,
   type ParamValue
 } from '../../shared/job-scheduler/vps-heavy-params'
+import {
+  autoMaxPatchToParams,
+  overlayAutoMax
+} from '../../shared/job-scheduler/vps-heavy-auto-max'
 import { DEFAULT_LEASE_TUNING } from './lease-tuning'
-import { mirrorBrakeSettings, patchNative, readParams } from './vps-heavy-config'
+import { mirrorBrakeSettings, patchNative, planInputs, readParams } from './vps-heavy-config'
 
 const dirs: string[] = []
 async function tempDir(): Promise<string> {
@@ -385,6 +389,72 @@ describe('gravar e ler cada caminho do native.json', () => {
       brake: { shortMaxS: 120, shortMaxMB: 2048, shortMinSamples: 4, shortExtra: 3 },
       tune: { shortReserveMB: 2048 }
     })
+  })
+})
+
+describe('concorrência da VPS com vps-heavy: native.json é a fonte única', () => {
+  const D = DEFAULT_SCHEDULER_SETTINGS
+  const values = {
+    minJobs: 3,
+    maxJobs: 12,
+    reserveMB: 1024,
+    cpuLow: 0.7,
+    cpuHigh: 0.95,
+    raiseS: 45,
+    lowerS: 20
+  }
+
+  it('lê os campos da VPS (e os limiares) do native.json; o Mac fica no painel', () => {
+    const shown = overlayAutoMax(D, values)
+    expect(shown.concurrencyFloor).toEqual({ vps: 3, mac: D.concurrencyFloor.mac })
+    expect(shown.concurrencyCeiling).toEqual({ vps: 12, mac: D.concurrencyCeiling.mac })
+    expect(shown.memoryReserveBytes).toEqual({ vps: 1024 * 1024 ** 2, mac: D.memoryReserveBytes.mac })
+    expect(shown).toMatchObject({
+      concurrencyCpuLow: 0.7,
+      concurrencyCpuHigh: 0.95,
+      concurrencyRaiseIntervalMs: 45_000,
+      concurrencyLowerIntervalMs: 20_000
+    })
+    // Reserva vazia no arquivo: vale a do painel.
+    expect(overlayAutoMax(D, { ...values, reserveMB: null }).memoryReserveBytes).toEqual(
+      D.memoryReserveBytes
+    )
+  })
+
+  it('grava na unidade do script; mudança só do Mac não vai ao arquivo', () => {
+    const shown = overlayAutoMax(D, values)
+    expect(
+      autoMaxPatchToParams(
+        {
+          concurrencyFloor: { ...shown.concurrencyFloor, vps: 4 },
+          memoryReserveBytes: { ...shown.memoryReserveBytes, vps: 2 * 1024 ** 3 },
+          concurrencyRaiseIntervalMs: 90_000,
+          concurrencyCpuLow: 0.6
+        },
+        shown
+      )
+    ).toEqual({ minJobs: 4, reserveMB: 2048, raiseS: 90, cpuLow: 0.6 })
+    expect(
+      autoMaxPatchToParams(
+        { concurrencyCeiling: { ...shown.concurrencyCeiling, mac: 7 } },
+        shown
+      )
+    ).toEqual({})
+    expect(autoMaxPatchToParams({ shortLaneSlots: 3 }, shown)).toEqual({})
+  })
+
+  it('vale no plano também para o `orca queue run` da VPS, preso ao `vps-heavy slots`', async () => {
+    const dir = await tempDir()
+    await writeFile(path.join(dir, 'native.json'), JSON.stringify(values))
+    const file = path.join(dir, 'max-jobs')
+    const plan = () => planInputs(D, 1000, [], [], file).then((r) => r.settings)
+    expect((await plan()).concurrencyCeiling.vps).toBe(12)
+    await writeFile(file, '5\n')
+    const settings = await plan()
+    expect(settings.concurrencyCeiling).toEqual({ vps: 5, mac: D.concurrencyCeiling.mac })
+    expect(settings.concurrencyFloor.vps).toBe(3)
+    expect(settings.concurrencyCpuLow).toBe(0.7)
+    expect(settings.memoryReserveBytes.vps).toBe(1024 * 1024 ** 2)
   })
 })
 

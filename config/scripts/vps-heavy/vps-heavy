@@ -2821,10 +2821,12 @@ def op_move_host(pid, alias, cwd):
         save(f"{MOVE}/{pid}", json.dumps({"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": cwd, **({"mirror": True} if mirror else {})}))
         running = d["status"] == "running"
     if running: kill_tree(pid)  # o wrapper vê o pedido quando o comando morre e reinicia no outro host
-    for _ in range(100):
+    end = time.time() + ((native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})})["macPrepTimeoutS"] + 60 if mirror else 10)  # o espelho pode instalar dependências no Mac
+    while time.time() < end:
         d = load(pid)
         if not d or not alive(pid): rm(f"{MOVE}/{pid}"); die(f"{pid} terminou antes de mover")
         if d.get("status") == "moved": print(f"movido: {pid} → {peer['name']}"); return
+        if mirror and not os.path.exists(f"{MOVE}/{pid}"): die("o espelho no Mac não ficou pronto; o job segue na VPS")
         time.sleep(0.1)
     rm(f"{MOVE}/{pid}"); die(f"{pid} não respondeu ao pedido de mover")
 

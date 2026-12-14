@@ -175,8 +175,10 @@ exec sleep 120
       while not req and time.time() - t0 < 30 and mv.poll() is None:
           try: req = json.loads((state / f"move/{w.pid}").read_text())
           except (OSError, ValueError): time.sleep(0.05)
-      err = mv.communicate(timeout=30)[1]  # o wrapper de mentira não troca de host: "não respondeu"
+      (state / f"move/{w.pid}").unlink(missing_ok=True)  # o wrapper apaga o pedido quando o espelho não fica pronto
+      err = mv.communicate(timeout=30)[1]
       ok("move-host: clone em outro commit, job aceito pelo espelho: pede o espelho", "usando o espelho" in err and req.get("mirror") is True, (err, req))
+      ok("move-host: espera o preparo do espelho e diz quando ele falha", "não ficou pronto" in err and mv.returncode == 1, err)
       r = subprocess.run([SCRIPT, "mac-probe", str(repo / "sub")], capture_output=True, text=True, env=env)
       ok("mac-probe (Orca): clone em outro commit sai 4", r.returncode == 4, (r.returncode, r.stderr))
       w.terminate(); w.wait()

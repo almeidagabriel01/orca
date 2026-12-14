@@ -36494,6 +36494,14 @@
         "reapLogKeep": {
           "label": "Cleanup log lines kept",
           "description": "Lines kept when the file is cut."
+        },
+        "overrunFactor": {
+          "label": "Job far above its estimate",
+          "description": "A job running longer than this many times its estimated p90 while others wait is flagged in the list and in brake.log; if the Mac is free and the job can go, the move command is suggested. It is never stopped. 0 turns this off."
+        },
+        "overrunLogS": {
+          "label": "Repeat the overrun warning after",
+          "description": "Least time between two warnings about the same job in brake.log."
         }
       },
       "autoMax": {
@@ -36651,6 +36659,26 @@
       "nativeQueue": {
         "label": "Use the Orca queue on this host",
         "description": "Off: the script queues by itself here. The other settings still apply."
+      },
+      "macCopyMaxKB": {
+        "label": "Largest local file sent with a job",
+        "description": "A file from /tmp or the home folder named in the command (bash /tmp/x.sh) goes with the job to the Mac, with its path changed there, up to this size. Bigger files, folders, outputs and anything the script cites that does not go keep the job on the VPS."
+      },
+      "macLockRx": {
+        "label": "Commands that wait for the Mac locks (regex)",
+        "description": "Only a command that matches waits for the simulator and emulator locks. Others go to the Mac even with a simulator on."
+      },
+      "macPrepRetries": {
+        "label": "Retries of the Mac mirror",
+        "description": "If preparing the mirror fails (lock, network), the job keeps waiting on the VPS and tries the Mac again up to this many times. 0 tries once."
+      },
+      "macPrepRetryS": {
+        "label": "Wait before retrying the Mac",
+        "description": "Wait before the first retry; it doubles after each failure."
+      },
+      "macWhenVpsFull": {
+        "label": "Send to the Mac when the VPS is full",
+        "description": "With no VPS slot now and the Mac free, a job that can go starts on the Mac instead of waiting, in queue order."
       }
     },
     "paramGroups": {

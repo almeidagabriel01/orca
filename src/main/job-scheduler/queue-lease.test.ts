@@ -124,6 +124,33 @@ describe('queue leases (the caller runs the command)', () => {
     )
   })
 
+  it('a lease asked again keeps the place of when the job first came (queuedAtMs)', async () => {
+    let clock = 1000
+    const { service, lease } = setup(() => clock)
+    const running = lease(11)
+    await until(() => expect(running.status).toBe('running'))
+    clock = 2000
+    const later = lease(22)
+    clock = 3000
+    // O dono do 33 entrou antes do 22 e pede de novo (nova tentativa do Mac): o lugar é o de 1500.
+    const again = service.submit({
+      command: 'pnpm 33',
+      cwd: '/r',
+      lease: { ownerPid: 33, queuedAtMs: 1500 }
+    })
+    // Nunca no futuro.
+    const future = service.submit({
+      command: 'x',
+      cwd: '/r',
+      lease: { ownerPid: 11, queuedAtMs: 9e12 }
+    })
+    expect([again.queuedAtMs, future.queuedAtMs]).toEqual([1500, 3000])
+    service.cancel(future.id) // outro comando, outra estimativa: fora da disputa
+    service.release(running.id, null)
+    await until(() => expect(again.status).toBe('running'))
+    expect(later.status).toBe('waiting')
+  })
+
   it('honours move top/bottom and keeps a priority job ahead after a move', async () => {
     const { service, lease } = setup()
     const running = lease(11)

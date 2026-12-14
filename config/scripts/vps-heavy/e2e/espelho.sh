@@ -27,8 +27,9 @@ if mode == "go":
     s = src("sh", "-c", "echo lint"); assert s, "não elegível"
     m = vh.mac_mirror(conf, s); assert m, "sem espelho"; print(m["target"]["cwd"])
 elif mode == "no": print("NONE" if not src(*sys.argv[2:]) else "ELEGIVEL")
-elif mode == "locked":
-    s = src("sh", "-c", "echo lint"); print("NONE" if not vh.mac_mirror(conf, s) else "ESPELHOU")
+elif mode in ("locked", "locked-sim"):  # trava ocupada só barra quem usa simulador (macLockRx)
+    if mode == "locked-sim": conf.update(macLockRx="lint")
+    s = src("sh", "-c", "echo lint"); m = vh.mac_mirror(conf, s); print("NONE" if not m else "ESPELHOU")
 PY
 run() { env HEAVY_STATE_DIR=$T/state VPS_HEAVY_NATIVE=1 python3 $T/t.py "$@"; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fi; }
@@ -39,7 +40,10 @@ ok "clone original do Mac intacto" '[ "$(ssh $MAC "cd ~/$M/roots/repo && git rev
 ok "espelho velho removido" 'ssh $MAC "[ ! -e ~/$M/mirrors/velho/x ]"'
 git checkout -q a.txt; rm sub/novo.txt; P=$(run go)
 ok "segunda rodada volta ao estado atual" '[ "$(ssh $MAC "cd $P && cat a.txt; ls sub")" = "$(printf "v1\ns.txt")" ]'
-ssh $MAC "mkdir ~/$M/trava"; ok "trava de simulador ocupada: não vai" '[ "$(run locked 2>/dev/null)" = NONE ]'; ssh $MAC "rmdir ~/$M/trava"
+ssh $MAC "mkdir ~/$M/trava"
+ok "trava de simulador ocupada: job de simulador não vai" '[ "$(run locked-sim 2>/dev/null)" = NONE ]'
+ok "trava de simulador ocupada: job sem simulador vai" '[ "$(run locked 2>/dev/null)" = ESPELHOU ]'
+ssh $MAC "rmdir ~/$M/trava"
 for c in "./deploy.sh test" "supabase-local.sh run -- vitest" "npx vitest run /tmp/x" "npm run build"; do ok "fica na VPS: $c" '[ "$(run no $c)" = NONE ]'; done
 git remote set-url origin https://example.invalid/orca/so-na-vps.git; n=$(ssh $MAC "ls ~/$M/mirrors | wc -l")
 ok "projeto que só existe na VPS: nunca vai, nada é copiado" '[ "$(run no sh -c "echo lint")" = NONE ] && [ "$(ssh $MAC "ls ~/$M/mirrors | wc -l")" = "$n" ]'

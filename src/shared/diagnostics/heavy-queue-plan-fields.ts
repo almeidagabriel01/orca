@@ -17,6 +17,7 @@ type JobPlanFields = Pick<
   | 'reason'
   | 'etaS'
   | 'idle'
+  | 'light'
   | 'dedupeOf'
   | 'scheduler'
   | 'grantedLease'
@@ -151,6 +152,7 @@ export function parseHeavyJobPlanFields(row: Record<string, unknown>): JobPlanFi
     ...(reason ? { reason } : {}),
     ...(etaS !== null ? { etaS } : {}),
     ...(running && row.idle === true ? { idle: true } : {}),
+    ...(running && typeof row.light === 'boolean' ? { light: row.light } : {}),
     ...(dedupeOf !== null ? { dedupeOf } : {})
   }
 }

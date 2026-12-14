@@ -75,9 +75,11 @@ Só vai ao Mac o projeto que já tem um clone do mesmo remoto em `macRoots`. A �
 sem push, alterados, novos não ignorados, deleções) é espelhada em `macMirrorRoot`; o clone original só
 é lido; ignorados, `.env*` e chaves não vão; variáveis de ambiente também não. Dependências entram pelo
 lockfile, só quando ele muda. Só vai verificação (teste, tipo, lint): deploy, release, build, instalação,
-serviço desta VPS, simulador e caminho de `/tmp` ou do home ficam. A fila só manda quando preparar e
-rodar lá termina antes de esperar aqui. Qualquer falha de preparo roda na VPS. Falhou no Mac: a VPS
-repete e vale o resultado dela; se passar, esse comando não volta ao Mac por `macBadDays`.
+serviço desta VPS e simulador ficam. Arquivo pequeno de `/tmp` ou do home citado no comando
+(`bash /tmp/x.sh`) vai junto (ver "Mac livre" abaixo). A fila manda quando preparar e rodar lá termina
+antes de esperar aqui, e sempre que a VPS está sem vaga e o Mac livre (`macWhenVpsFull`). Falha de
+preparo: espera na VPS e tenta o Mac de novo. Falhou no Mac: a VPS repete e vale o resultado dela; se
+passar, esse comando não volta ao Mac por `macBadDays`.
 Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o OrbStack é ligado.
 
 | chave                                  | padrão                                | o que é                                |
@@ -142,6 +144,33 @@ Tudo em `tune` (painel: Mac, Estimativas e Faixa curta).
 - **Teto por sessão (`sessionMaxWaiting`, 4; 0 desliga):** sessão = o 1º ancestral agente (claude, codex...) do wrapper. Com o teto de jobs esperando atingido, o próximo da sessão espera fora da fila (avisa no stderr) e os das outras sessões passam à frente.
 - **Freio aliviando:** com os sinais já abaixo do limiar e o freio esperando `relieveS`, o `ls` mostra "aliviando (motivo) ; solta em Ns" em vez de motivo vazio.
 - **`move-host` para a cópia do `mac-job`:** além do clone achado pela varredura, aceita o caminho pedido se a raiz git dele fica dentro de `macRoots` e tem o mesmo remoto e o mesmo subdiretório (ex.: `~/DEV/.mac-wt/mj-*`). Outro remoto, fora das raízes ou outro subdiretório: recusa.
+
+## Mac livre usado de verdade (incidente de 14/12/2026)
+
+VPS com carga 33 e 10 esperando, Mac vazio, nada mandado para lá. Causas e o que mudou (painel: Mac; Admissão):
+
+- **`/tmp` e home (`macCopyMaxKB`, 1024 KB):** arquivo comum citado no comando vai junto ao espelho, em
+  `.git/vh-extra/` (o `git clean` não apaga), e o caminho é trocado no argv e dentro da cópia (também os
+  caminhos do próprio repo, que viram o espelho). Fica na VPS: pasta, arquivo maior, caminho que não existe,
+  saída (`-o`, `--output*`, `--outputFile=`), cara de segredo, e script que cita outro caminho daqui ou usa `$HOME`.
+  O argv e o comando originais não mudam (a VPS repete com eles). `supabase`/`docker`/`localhost` seguem em `macDeny`.
+- **Trava do simulador (`macLockRx`):** `macLocks` só barra o comando que casa a regex (simctl, emulador,
+  maestro, xcodebuild...). Antes, simulador ligado barrava todo espelho.
+- **Nova tentativa (`macPrepRetries` 6, `macPrepRetryS` 30 s, dobra):** preparo que falhou não desiste do Mac;
+  o job espera na VPS e pede de novo, no mesmo lugar da fila (`orca queue lease --queued-at-ms`).
+- **VPS cheia (`macWhenVpsFull`, lido pelo Orca):** sem vaga na VPS agora e Mac livre, o job conferido pelo
+  script (`--mac-capable`) vai ao Mac já, na ordem. O Orca aceita o que o script conferiu mesmo fora da
+  heurística dele (`bash /tmp/x.sh`).
+- **Contagem igual:** cada linha rodando do `ls --json` traz `light` (extra, faixa rápida, curta, ocioso, parado
+  na trava não ocupam vaga do teto), a mesma conta do admit. O Orca usa o campo; o `ls` mostra "pesados no teto".
+- **Job muito acima da estimativa (`tune.overrunFactor` 2x o p90, `tune.overrunLogS`):** com fila esperando,
+  o `ls` marca e o `brake.log` grava (`overrun`); se o Mac está livre e o job pode ir, sugere
+  `vps-heavy move-host <pid> mac`. Nunca para job vivo (mover recomeça do zero).
+- **`move-host` para o Mac:** só roda direto num clone do Mac com o mesmo HEAD e as duas árvores limpas. Senão
+  (ou sem o cwd: `vps-heavy move-host <pid> mac`) vai pelo espelho no commit daqui, ou recusa com o motivo. Nunca
+  instala nem compila no clone de trabalho. O `mac-probe` do Orca sai 4 nesse caso e o job fica na VPS.
+
+Testes: `python3 e2e/mac-livre.py [caminho do vps-heavy]` (sem rede; o `ssh` falso roda o lado do Mac aqui).
 
 ## Faxina (`vps-heavy reap`)
 

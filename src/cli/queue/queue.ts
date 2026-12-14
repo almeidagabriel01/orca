@@ -110,6 +110,7 @@ export const QUEUE_HANDLERS: Record<string, CommandHandler> = {
           ...(maxJobsFile ? { maxJobsFile } : {}),
           ...(flags.has('immediate') ? { immediate: true } : {}),
           ...(flags.has('mac-capable') ? { macCapable: true } : {}),
+          ...(text('queued-at-ms') ? { queuedAtMs: Math.round(amount('queued-at-ms')) } : {}),
           ...(samples ? { estimate } : {})
         }
       })

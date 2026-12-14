@@ -262,6 +262,32 @@ describe('planejador', () => {
       'vps'
     )
   })
+  it('VPS cheia e Mac livre: o job que o script conferiu vai ao Mac já, mesmo com o preparo', () => {
+    // A previsão da VPS acha que o job rodando acaba logo (piso de segundos), e o preparo do Mac perdia.
+    const running = job('npm run cobertura', {
+      status: 'running',
+      startedAtMs: 0,
+      host: 'vps',
+      estimate: { durationMs: 60_000, memoryBytes: GB, cpu: 1, samples: 5 }
+    })
+    const known = { durationMs: 600_000, memoryBytes: GB, cpu: 1, samples: 5, macSetupMs: 60_000 }
+    const w = job('bash /tmp/claude-1002/x.sh', { estimate: known, macVetted: true })
+    const at = 10_000_000
+    expect(planJobs([running, w], caps(), {}, S, at).find((p) => p.jobId === w.jobId)!.host).toBe(
+      'mac'
+    )
+    // Desligado no painel: espera a VPS (termina antes pela previsão).
+    expect(
+      planJobs([running, w], caps(), {}, { ...S, macWhenVpsFull: false }, at).find(
+        (p) => p.jobId === w.jobId
+      )!.host
+    ).toBe('vps')
+    // Sem a conferência do script, comando fora da heurística do Mac fica na VPS.
+    const plain = job('bash /tmp/claude-1002/x.sh', { estimate: known })
+    expect(
+      planJobs([running, plain], caps(), {}, S, at).find((p) => p.jobId === plain.jobId)!.host
+    ).toBe('vps')
+  })
   it('grupo exclusivo serializa e memória limita admissão', () => {
     const a = job('supabase start'),
       b = job('supabase db reset')

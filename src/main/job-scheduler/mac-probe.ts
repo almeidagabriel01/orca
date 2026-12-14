@@ -19,7 +19,8 @@ const isCleanAbsolute = (p: string): boolean =>
   path.posix.isAbsolute(p) && path.posix.normalize(p) === p && !p.endsWith('/')
 
 /**
- * Pasta no Mac quando o script respondeu que o clone existe; false = não existe (sai 3);
+ * Pasta no Mac quando o script respondeu que o clone existe; false = não existe (sai 3) ou está em
+ * outro commit/com alterações (sai 4: o comando nunca roda no clone de trabalho);
  * null em erro, resposta fora do clone ou script antigo (sai 2).
  */
 export function parseMacProbe(
@@ -27,7 +28,7 @@ export function parseMacProbe(
   stdout: string,
   alias: string
 ): string | false | null {
-  if (code === 3) {
+  if (code === 3 || code === 4) {
     return false
   }
   if (code !== 0) {

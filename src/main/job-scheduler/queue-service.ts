@@ -233,7 +233,7 @@ export function createQueueService(deps: QueueServiceDeps) {
         status: 'waiting',
         host: null,
         hostLostCount: 0,
-        queuedAtMs: now(),
+        queuedAtMs: Math.min(now(), input.lease?.queuedAtMs ?? now()),
         startedAtMs: null,
         finishedAtMs: null,
         exitCode: null,

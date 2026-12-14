@@ -36850,6 +36850,14 @@
         "reapLogKeep": {
           "label": "Linhas da faxina",
           "description": "Linhas recentes mantidas ao reduzir o arquivo."
+        },
+        "overrunFactor": {
+          "label": "Job muito acima da estimativa",
+          "description": "Job rodando há mais que este número de vezes o p90 estimado, com outros esperando, aparece marcado na lista e no brake.log; se o Mac está livre e o job pode ir, o comando para mover é sugerido. Nunca é parado. 0 desliga."
+        },
+        "overrunLogS": {
+          "label": "Repetir o aviso de estouro depois de",
+          "description": "Tempo mínimo entre dois avisos do mesmo job no brake.log."
         }
       },
       "autoMax": {
@@ -37007,6 +37015,26 @@
       "nativeQueue": {
         "label": "Usar a fila do Orca neste host",
         "description": "Desligado: o script enfileira sozinho aqui. Os outros ajustes continuam valendo."
+      },
+      "macCopyMaxKB": {
+        "label": "Maior arquivo local enviado com o job",
+        "description": "Um arquivo de /tmp ou do home citado no comando (bash /tmp/x.sh) vai com o job ao Mac, com o caminho trocado lá, até este tamanho. Arquivo maior, pasta, saída e qualquer coisa que o script cite e não vá deixam o job na VPS."
+      },
+      "macLockRx": {
+        "label": "Comandos que esperam as travas do Mac (regex)",
+        "description": "Só o comando que casa espera as travas do simulador e do emulador. Os outros vão ao Mac mesmo com o simulador ligado."
+      },
+      "macPrepRetries": {
+        "label": "Novas tentativas do espelho no Mac",
+        "description": "Se o preparo do espelho falhar (trava, rede), o job segue esperando na VPS e tenta o Mac de novo até este número de vezes. 0 tenta uma vez só."
+      },
+      "macPrepRetryS": {
+        "label": "Espera antes de tentar o Mac de novo",
+        "description": "Espera antes da primeira nova tentativa; dobra a cada falha."
+      },
+      "macWhenVpsFull": {
+        "label": "Mandar ao Mac quando a VPS está cheia",
+        "description": "Sem vaga na VPS agora e com o Mac livre, o job que pode ir começa no Mac em vez de esperar, na ordem da fila."
       }
     },
     "paramGroups": {

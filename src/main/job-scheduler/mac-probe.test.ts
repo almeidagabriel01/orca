@@ -13,6 +13,8 @@ describe('mac probe', () => {
     })
     expect(parseMacProbe(0, moved, 'mac')).toBe('/Users/g/DEV/r/sub')
     expect(parseMacProbe(3, '', 'mac')).toBe(false)
+    // Clone de trabalho em outro commit ou com alterações: o comando não roda nele.
+    expect(parseMacProbe(4, '', 'mac')).toBe(false)
     expect(parseMacProbe(0, found('/r'), 'outro')).toBe(false)
     const bad = (clone: string, cwd: string) =>
       parseMacProbe(0, JSON.stringify({ peer: 'mac', clone, cwd }), 'mac')

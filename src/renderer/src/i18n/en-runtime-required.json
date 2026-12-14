@@ -3702,6 +3702,10 @@
         "description": "Extra time counted for a command whose clone is not prepared.",
         "label": "Cold start penalty"
       },
+      "macCopyMaxKB": {
+        "label": "Largest local file sent with a job",
+        "description": "A file from /tmp or the home folder named in the command (bash /tmp/x.sh) goes with the job to the Mac, with its path changed there, up to this size. Bigger files, folders, outputs and anything the script cites that does not go keep the job on the VPS."
+      },
       "macDeny": {
         "description": "Commands that match always stay on the VPS.",
         "label": "Commands never sent to the Mac (regex)"
@@ -3713,6 +3717,10 @@
       "macExistsTtlS": {
         "description": "How long the answer \"this project exists on the Mac\" is kept.",
         "label": "Clone check stays valid for"
+      },
+      "macLockRx": {
+        "label": "Commands that wait for the Mac locks (regex)",
+        "description": "Only a command that matches waits for the simulator and emulator locks. Others go to the Mac even with a simulator on."
       },
       "macLocks": {
         "description": "One path per line. While a lock is held, nothing is sent.",
@@ -3742,6 +3750,14 @@
         "description": "ssh alias of the Mac.",
         "label": "Mac peer"
       },
+      "macPrepRetries": {
+        "label": "Retries of the Mac mirror",
+        "description": "If preparing the mirror fails (lock, network), the job keeps waiting on the VPS and tries the Mac again up to this many times. 0 tries once."
+      },
+      "macPrepRetryS": {
+        "label": "Wait before retrying the Mac",
+        "description": "Wait before the first retry; it doubles after each failure."
+      },
       "macPrepTimeoutS": {
         "description": "How long preparing the clone on the Mac may take.",
         "label": "Prepare timeout"
@@ -3761,6 +3777,10 @@
       "macVerifyFailure": {
         "description": "A command that fails on the Mac is run again on the VPS to confirm.",
         "label": "Re-run a failure on the VPS"
+      },
+      "macWhenVpsFull": {
+        "label": "Send to the Mac when the VPS is full",
+        "description": "With no VPS slot now and the Mac free, a job that can go starts on the Mac instead of waiting, in queue order."
       },
       "maxJobs": {
         "description": "The automatic maximum never goes above this or the vps-heavy slots.",
@@ -3958,6 +3978,14 @@
         "outsideMB": {
           "description": "A process using at least this much memory is heavy.",
           "label": "Heavy outside process: memory"
+        },
+        "overrunFactor": {
+          "label": "Job far above its estimate",
+          "description": "A job running longer than this many times its estimated p90 while others wait is flagged in the list and in brake.log; if the Mac is free and the job can go, the move command is suggested. It is never stopped. 0 turns this off."
+        },
+        "overrunLogS": {
+          "label": "Repeat the overrun warning after",
+          "description": "Least time between two warnings about the same job in brake.log."
         },
         "prioPauseS": {
           "description": "Longest time a priority project may pause the others.",

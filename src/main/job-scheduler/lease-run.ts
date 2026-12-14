@@ -101,6 +101,11 @@ export function withoutLeased(external: JobRecord[], active: QueueJob[]): JobRec
   return external.filter((record) => !leased.has(record.jobId))
 }
 
+/** A linha do script não ocupa vaga do teto. O script novo diz (`light`, a mesma conta do admit dele);
+ *  o antigo só marca ocioso e hold. */
+export const lightRow = (row: JobRecord | undefined): boolean =>
+  row?.light ?? Boolean(row?.idle || row?.hold)
+
 /** Vagas dadas pelo Orca que não pesam agora: o script ainda barra o dono, ou ele está ocioso. */
 export function lightLeases(external: JobRecord[], active: QueueJob[]): Set<string> {
   const rows = new Map(external.map((record) => [record.jobId, record]))
@@ -108,7 +113,10 @@ export function lightLeases(external: JobRecord[], active: QueueJob[]): Set<stri
     active
       .filter((j) => {
         const row = j.status === 'running' ? rows.get(ownerRow(j) ?? '') : undefined
-        return row?.idle || row?.hold || (row?.status === 'waiting' && row.grantedLease === j.id)
+        return (
+          (row?.status === 'running' && lightRow(row)) ||
+          (row?.status === 'waiting' && row.grantedLease === j.id)
+        )
       })
       .map((j) => j.id)
   )

@@ -8,7 +8,7 @@ import type {
 } from '../../shared/job-scheduler/job-scheduler-types'
 import type { ExecMetrics, QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { JobHistoryStore } from './job-history-store'
-import { lightLeases, withoutLeased } from './lease-run'
+import { lightLeases, lightRow, withoutLeased } from './lease-run'
 import type { MoveTo, QueueServiceDeps } from './queue-service-types'
 import { computeSignature } from './job-signature'
 
@@ -55,6 +55,7 @@ export function toJobRecord(job: QueueJob): JobRecord {
     memoryBytes: job.metrics?.peakMemoryBytes ?? null,
     ...(job.lease?.estimate ? { estimate: job.lease.estimate } : {}),
     ...(job.lease && !job.lease.macCapable ? { pinnedHost: 'vps' as const } : {}),
+    ...(job.lease?.macCapable ? { macVetted: true } : {}),
     ...(job.hostPref === 'auto' ? {} : { pinnedHost: job.hostPref }),
     ...(job.manualRank === null ? {} : { manualRank: job.manualRank })
   }
@@ -158,7 +159,7 @@ export async function gatherPlanRecords(
   const light = lightLeases(scripted, activeNative)
   const external = withoutLeased(scripted, activeNative)
   for (const row of external) {
-    if (row.status === 'running' && row.host === 'vps' && (row.idle || row.hold)) {
+    if (row.status === 'running' && row.host === 'vps' && lightRow(row)) {
       light.add(row.jobId)
     }
   }

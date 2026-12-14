@@ -12,6 +12,7 @@ import { ADMISSION_PARAMS } from './vps-heavy-admission-params'
 import { HOSTS_PARAMS } from './vps-heavy-hosts-params'
 import { LOGS_PARAMS } from './vps-heavy-logs-params'
 import { REAL_MEM_PARAMS } from './vps-heavy-real-mem-params'
+import { MAC_FREE_PARAMS } from './vps-heavy-mac-free-params'
 import { REAP_PARAMS } from './vps-heavy-reap-params'
 export type {
   ParamClass,
@@ -43,7 +44,8 @@ export const VPS_HEAVY_PARAMS: ParamDef[] = [
   ...HOSTS_PARAMS,
   ...LOGS_PARAMS,
   ...REAL_MEM_PARAMS,
-  ...REAP_PARAMS
+  ...REAP_PARAMS,
+  ...MAC_FREE_PARAMS
 ]
 
 export const PARAMS_BY_PATH: ReadonlyMap<string, ParamDef> = new Map(

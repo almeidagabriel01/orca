@@ -33,6 +33,8 @@ export type QueueJob = {
     maxJobsFile?: string
     macCapable?: boolean
     estimate?: CallerEstimate
+    /** Pedido de novo: o lugar de quando o job entrou (nunca no futuro). */
+    queuedAtMs?: number
   }
   /** Entrou pela faixa curta. */
   short?: boolean

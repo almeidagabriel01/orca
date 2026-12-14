@@ -177,6 +177,61 @@ exec sleep 30
     assert nod["dkey"] == events[0]["dkey"] and nod["sha"] == events[0]["sha"], nod
     print("PASS dedupe, saída, SHA e dkey", flush=True)
 
+    # quase-duplicado: só --workers/--reporter mudam; o segundo reaproveita o resultado do primeiro
+    assert s["dedupe_argv"](["npx", "playwright", "test", "e2e/sla.spec.ts", "--workers=1"]) == \
+        s["dedupe_argv"](["npx", "playwright", "test", "--workers", "3", "e2e/sla.spec.ts", "--reporter", "dot"])
+    assert s["dedupe_argv"](["vitest", "--reporter", "--run"]) == ["vitest", "--run"]
+    def near(workers):
+        child = subprocess.Popen([SCRIPT, "--", "npx", "tsc", "--noEmit", f"--workers={workers}"], env=env, cwd=SCRIPT.parent,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        children.append(child)
+        return child
+    leader = near(1)
+    leader_row = jobs / f"{leader.pid}.json"
+    wait_for(lambda: leader_row.exists() and read(leader_row).get("dkeyRun"))
+    follower = near(2)
+    for child in (leader, follower):
+        out, err = child.communicate(timeout=15)
+        assert child.returncode == 0 and out == b"done\n", (out, err)
+    events = [json.loads(l) for l in (root / "history.jsonl").read_text().splitlines()][-2:]
+    assert sum(x.get("kind") == "dedupe" for x in events) == 1, events
+    print("PASS quase-duplicado (--workers/--reporter) reaproveita o resultado", flush=True)
+
+    # teto por sessão: com 1 esperando, o próximo da mesma sessão espera fora da fila e roda depois
+    native["tune"].update(sessionMaxWaiting=1)
+    write(cfg / "native.json", native)
+    write(cfg / "max-jobs", 1)
+    sample()  # freio calmo
+    blocker = subprocess.Popen([SCRIPT, "--no-dedupe", "sleep", "6"], stderr=subprocess.PIPE)
+    children.append(blocker)
+    wait_for(lambda: (jobs / f"{blocker.pid}.json").exists() and read(jobs / f"{blocker.pid}.json").get("status") == "running")
+    w1 = subprocess.Popen([SCRIPT, "--no-dedupe", "sleep", "1"], stderr=subprocess.PIPE)
+    children.append(w1)
+    wait_for(lambda: str(w1.pid) in (root / "order").read_text())
+    w2 = subprocess.Popen([SCRIPT, "--no-dedupe", "true"], stderr=subprocess.PIPE)
+    children.append(w2)
+    time.sleep(3)
+    assert str(w2.pid) not in (root / "order").read_text() and w2.poll() is None
+    _, err2 = w2.communicate(timeout=30)
+    assert w2.returncode == 0 and b"fora da fila" in err2, err2
+    assert w1.wait(timeout=30) == 0 and blocker.wait(timeout=30) == 0
+    native["tune"].pop("sessionMaxWaiting")
+    write(cfg / "native.json", native)
+    write(cfg / "max-jobs", 9)
+    print("PASS teto de jobs esperando por sessão", flush=True)
+
+    # freio aliviando (sinais abaixo do limiar, esperando relieveS): o motivo aparece, não fica vazio
+    native["brake"].update(relieveS=600)
+    write(cfg / "native.json", native)
+    assert sample(mem=15)["over"]
+    st = sample()
+    assert st["over"] and st["why"] and "aliviando" in st["why"][0] and "memória" in st["why"][0], st["why"]
+    assert "aliviando" in run("ls", check=True).stdout
+    native["brake"].update(relieveS=0)
+    write(cfg / "native.json", native)
+    assert not sample()["over"]
+    print("PASS freio aliviando mostra o motivo", flush=True)
+
     # A: memória real (phys_footprint no Mac; aqui pelo fake-footprint.json) no job, no histórico e fora da fila
     write(cfg / "max-jobs", 9)
     native.update(macLocks=[])

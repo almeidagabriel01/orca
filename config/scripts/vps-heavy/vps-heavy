@@ -225,6 +225,17 @@ def waiter_in_order(p):
     return o
 
 # ---- transições (sempre sob control.lock) -----------------------------------------------------
+def session_of(pid):  # sessão de agente que lançou o job: o 1º ancestral agente (claude, codex...); sem agente, o pai direto
+    snap = snapshot()
+    if str(pid) not in snap: rm(SNAP); snap = snapshot()  # cache de 2 s ainda sem este wrapper
+    p = first = snap.get(str(pid), {}).get("ppid")
+    for _ in range(64):
+        if not p or p in ("0", "1") or p not in snap: break
+        if AGENT_RX.search(snap[p]["args"]): return p
+        p = snap[p]["ppid"]
+    return first
+def session_waiting(sess):  # jobs da sessão esperando na ordem (seguidor de dedupe não conta: não ocupa nada)
+    return sum(1 for p in read_order() if (j := load(p) or {}).get("session") == sess and j.get("status") == "waiting" and not j.get("dedupeOf") and alive(p))
 def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if not group:  # o check:changed pode estar dentro de um script: olha os primeiros argumentos que são arquivos
         text = cmd
@@ -1208,8 +1219,22 @@ def tree_state(cwd):  # HEAD + status + mtime/tamanho dos alterados; None sem gi
         except OSError: out.append(b"-")
     return b"\0".join(out)
 
+TUNE_DEF.update({
+    "dedupeIgnoreRx": r"workers|max-workers|maxWorkers|reporter",  # opção que não muda o resultado: com ela diferente, o comando ainda é o mesmo (dedupe)
+    "sessionMaxWaiting": 4,  # jobs esperando por sessão de agente; o excedente espera fora da fila (não trava as outras sessões); 0 = sem teto
+})
+def dedupe_argv(argv):  # quase-duplicado: `--workers=2`, `--reporter dot` fora da chave
+    rx, out, skip = tuned_rx("dedupeIgnoreRx"), [], False
+    for x in argv:
+        if skip:
+            skip = False
+            if not x.startswith("-"): continue
+        m = re.fullmatch(r"--?([\w-]+)(=.*)?", x)
+        if m and rx.fullmatch(m[1]): skip = m[2] is None; continue  # `--workers 2`: o valor vem no próximo argumento
+        out.append(x)
+    return out
 def dedupe_key(cwd, argv):  # (sha1, tem_git)
-    h = hashlib.sha1(json.dumps([os.path.realpath(cwd), argv]).encode())
+    h = hashlib.sha1(json.dumps([os.path.realpath(cwd), dedupe_argv(argv)]).encode())
     for x in argv[:3]:  # script reescrito no mesmo caminho (/tmp/...) muda a chave
         try:
             if os.path.isfile(x) and os.path.getsize(x) < 262144: h.update(b"\0" + open(x, "rb").read())
@@ -2224,6 +2249,9 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
             st.update(over=False, bandSince=0)
             brake_log("calm", 0, "faixa" if band else "", sig)
         st["why"] = why if st.get("over") else []
+        if why: st["lastWhy"] = why
+        # aliviando: os sinais já estão abaixo do limiar baixo, mas o freio só solta depois de relieveS; o ls mostra o motivo e o prazo
+        shown = st["why"] or ([f"aliviando ({', '.join(st.get('lastWhy') or ['sobrecarga'])} já abaixo do limiar); solta em {max(0, int(c['relieveS'] - (now - (st.get('calmSince') or now))))}s"] if st.get("over") else [])
         run = [d for d in running_jobs() if not is_idle(d) and not d.get("hold")]
         live = [d for d in run if not paused_marker(d["pid"])]
         # carga de fora: a fila usa pouco da memória usada E da CPU ocupada (sem medida conta como da fila)
@@ -2254,7 +2282,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         st["ts"] = now
         save(BRAKE_MEM, json.dumps(st))
         pz = [{"pid": int(p), "at": (paused_marker(p) or {}).get("at", 0)} for p in [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]]
-        save(BRAKE_STATE, json.dumps({"ts": now, "enabled": True, "over": bool(st.get("over")), "since": st.get("overAt"), "why": st.get("why", []) if st.get("over") else [], "cpuOnly": bool(st.get("over")) and cpu_only, "floor": c["guaranteeJobs"] if st.get("over") and cpu_only else 0, "bandSince": st.get("bandSince") or 0,
+        save(BRAKE_STATE, json.dumps({"ts": now, "enabled": True, "over": bool(st.get("over")), "since": st.get("overAt"), "why": shown, "cpuOnly": bool(st.get("over")) and cpu_only, "floor": c["guaranteeJobs"] if st.get("over") and cpu_only else 0, "bandSince": st.get("bandSince") or 0,
                                       "signals": sig, "paused": pz, "outside": outside, "noRelief": bool(st.get("noRelief"))}))
     finally: os.close(fd)
 
@@ -2479,13 +2507,21 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     dd = dedupe_prepare(me, argv, bool(hold or moved_from), nodd)
     lease, conf, src, mirror, verify = None, None, None, None, None
     try:
-        with Control():
-            ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}),
-                  **({"alone": True} if alone or strict_text(argv or []) else {})}
-            if hold: enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
-                             {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})
-            else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, ex)
-            dedupe_enqueue(me, dd)
+        sess, said = None if hold or moved_from else session_of(me), False
+        while True:  # teto por sessão: o excedente espera fora da fila; quem chega de outra sessão passa à frente
+            with Control():
+                cap = tune("sessionMaxWaiting")
+                if not (cap and sess) or session_waiting(sess) < cap:
+                    ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}),
+                          **({"alone": True} if alone or strict_text(argv or []) else {}), **({"session": sess} if sess else {})}
+                    if hold: enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
+                                     {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})
+                    else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, ex)
+                    dedupe_enqueue(me, dd)
+                    break
+            if not said: print(f"vps-heavy: esta sessão já tem {cap} jobs esperando; este espera fora da fila para não travar as outras", file=sys.stderr, flush=True); said = True
+            if time.time() - start_t >= tune("waitS"): print("vps-heavy: sem vaga na fila da sessão no prazo", file=sys.stderr); return 75
+            time.sleep(2)
         warned = False
         estimate_s = (load(me) or {}).get("est", {}).get("durationS", 0)
         def warn(wait):

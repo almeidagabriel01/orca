@@ -18,7 +18,20 @@ import { LinesRow, TextRow } from './JobQueueSettingsFields'
 import { useAppStore } from '@/store'
 import { useQueueParams, type QueueParams } from './use-queue-params'
 
-const GROUP_ORDER = Object.keys(PARAM_GROUP_TITLES) as ParamGroupId[]
+// Lista literal e nome próprio: o extrator de traduções resolve `${id}` por ela.
+const PARAM_GROUP_ORDER: ParamGroupId[] = [
+  'brake',
+  'stall',
+  'shortLane',
+  'learning',
+  'estimate',
+  'admission',
+  'autoMax',
+  'outside',
+  'mac',
+  'orca',
+  'logs'
+]
 const shown = (def: ParamDef): boolean => !def.panel && !def.own
 const asLines = (text: string): string[] =>
   text
@@ -203,7 +216,7 @@ export function JobQueueParamsGroup({
         )}
       </p>
       {open
-        ? GROUP_ORDER.map((id) => {
+        ? PARAM_GROUP_ORDER.map((id) => {
             const defs = VPS_HEAVY_PARAMS.filter(
               (def) =>
                 def.group === id &&

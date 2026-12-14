@@ -282,7 +282,9 @@ describe('tabela de parâmetros do vps-heavy', () => {
   })
 
   it('ida e volta do texto das classes', () => {
-    const classes = PARAMS_BY_PATH.get('tune.classes')!.def as ParamClass[]
+    const def = PARAMS_BY_PATH.get('tune.classes')?.def
+    const classes = Array.isArray(def) ? def.filter((c): c is ParamClass => Array.isArray(c)) : []
+    expect(classes.length).toBeGreaterThan(0)
     expect(textToClasses(classesToText(classes))).toEqual(classes)
     expect(textToClasses('sem numeros')).toBeNull()
     expect(textToClasses('(rx 1 2')).toBeNull()

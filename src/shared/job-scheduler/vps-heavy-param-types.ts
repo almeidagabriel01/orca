@@ -18,6 +18,7 @@ export type ParamGroupId =
   | 'mac'
   | 'orca'
   | 'logs'
+  | 'reap'
 
 export type ParamHost = { platform: string; cpus: number }
 

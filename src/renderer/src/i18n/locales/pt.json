@@ -36578,6 +36578,58 @@
         "filesExp": {
           "label": "Expoente do número de arquivos",
           "description": "Com 2 ou mais arquivos na linha de comando, a duração escala por (arquivos agora / arquivos antes) elevado a este valor."
+        },
+        "reapEnabled": {
+          "label": "Limpar travas e processos parados",
+          "description": "Desligado: a fila não faz a faxina sozinha. `vps-heavy reap` ainda funciona à mão."
+        },
+        "reapWarnOnly": {
+          "label": "Só avisar",
+          "description": "Ligado: a faxina grava o que achou no reap.log e na lista da fila, e não para nada."
+        },
+        "reapEveryS": {
+          "label": "Intervalo da faxina",
+          "description": "Tempo entre duas passadas da faxina."
+        },
+        "reapLocks": {
+          "label": "Travas vigiadas",
+          "description": "Um caminho por linha. Quem segura a trava só com shell ou sleep, sem pai vivo, é parado."
+        },
+        "reapLockS": {
+          "label": "Idade da trava presa",
+          "description": "Quem segura a trava há menos que isto nunca é parado."
+        },
+        "reapOrphanS": {
+          "label": "Idade do teste ou build órfão",
+          "description": "Teste ou build cujo pai morreu só é parado depois desta idade e sem gastar CPU."
+        },
+        "reapIdleS": {
+          "label": "Tempo sem CPU",
+          "description": "O processo conta como parado depois deste tempo sem CPU nem escrita em disco."
+        },
+        "reapCpuPct": {
+          "label": "CPU que ainda conta como parado",
+          "description": "CPU média abaixo desta parte de um núcleo conta como sem CPU."
+        },
+        "reapWaitS": {
+          "label": "Espera de job sem o agente",
+          "description": "Job esperando cujo agente morreu é cancelado depois desta espera."
+        },
+        "reapTailS": {
+          "label": "Tail de arquivo apagado",
+          "description": "Um tail -f cujo arquivo some por este tempo é parado."
+        },
+        "reapProtectRx": {
+          "label": "Nunca parar",
+          "description": "Padrão de nomes de programa que a faxina nunca toca."
+        },
+        "reapLogMaxMB": {
+          "label": "Tamanho do registro da faxina",
+          "description": "Acima deste limite, reap.log mantém apenas as linhas recentes."
+        },
+        "reapLogKeep": {
+          "label": "Linhas da faxina",
+          "description": "Linhas recentes mantidas ao reduzir o arquivo."
         }
       },
       "autoMax": {
@@ -36748,7 +36800,8 @@
       "outside": "Carga externa à fila",
       "mac": "Mac",
       "orca": "Conexão com o Orca",
-      "logs": "Registros e histórico"
+      "logs": "Registros e histórico",
+      "reap": "Faxina de travas e processos parados"
     }
   },
   "statusBar": {

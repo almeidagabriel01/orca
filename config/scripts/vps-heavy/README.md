@@ -127,3 +127,22 @@ Voltar: copiar a `.antes-freio`. O `orca-serve` precisa da versão nova para o p
 - **Prioridade por projeto:** `vps-heavy priority set <projeto> [--for 2h] [--pause-others]`, `priority clear [<projeto>]`, `priority ls`, ou o painel. Os comandos do projeto, na fila e novos, vão para o topo da ordem na hora; persiste em `priorities.json`, vence sozinha. `--pause-others` também pausa o que roda de outros projetos (nunca deploy/release, hold, exclusivo, medição, grupo, docker) e retoma sozinho quando o projeto fica sem job. O `ls` mostra o motivo da posição.
 - **Posição manual:** `vps-heavy move <pid> up|down|top|bottom|to <N>`. `to N` é atômico (não depende de quem chegou no meio). O job movido fica fixado: a ordenação por custo não passa na frente dele.
 - `vps-heavy ls` mostra `PAUSADO` e o freio ativo; `ls --json` traz `brake` e `priorities`. Testes: `bash config/scripts/vps-heavy/e2e/freio.sh [caminho do vps-heavy]` (sem Orca, estado temporário) e `e2e/freio-velho.sh` (estado velho do freio, sem carga).
+
+## Faxina (`vps-heavy reap`)
+
+Linux e macOS. Solta sozinha pelo laço do freio (wrappers e `ls`) a cada `tune.reapEveryS`, num processo à parte,
+sem cron. `vps-heavy reap --dry-run` só lista (não mata, não grava). Cada ação vai para `~/.cache/vps-heavy/reap.log`
+(o quê, por quê, pid, idade); o `ls` mostra a última e quantos avisos há. Limites no painel (Configurações da fila > Faxina).
+
+| caso                                             | mata (regra certa)                                                                                                               | só avisa                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| dono de trava de `reapLocks`                     | árvore só de shell/sleep/lockf, adotada pelo init/launchd/systemd, mais velha que `reapLockS`                                    | com trabalho embaixo ou dono vivo            |
+| `lockf` sem `-k` (macOS apaga o arquivo ao sair) | quem espera um arquivo de trava que já foi apagado (rodaria junto com o dono novo)                                               | quem já roda na trava apagada                |
+| teste/build (`tune.outPat`) órfão                | mais velho que `reapOrphanS` e sem CPU (nem escrita, no Linux) por `reapIdleS`                                                   | — (líder de grupo = serviço: ignora)         |
+| `tail -f/-F`                                     | o arquivo sumiu há `reapTailS` (mata só o tail)                                                                                  | —                                            |
+| job da fila                                      | agente que pediu (gravado na entrada) morreu: esperando há `reapWaitS` cancela; rodando sem CPU nem escrita por `reapIdleS` para | agente vivo ou sem registro (wrapper antigo) |
+| estado da fila (`move/`, `pause-meta/`, `*.tmp`) | dono morto há 10 min                                                                                                             | —                                            |
+
+Nunca toca: `reapProtectRx` (Orca, agentes, sshd, docker, OrbStack, runner, daemons do gradle/kotlin), emulador e
+simulador (`SIM_PAT`, ficam com o `sim_sweep`), processo de outro usuário, o próprio reap e quem está dentro de um
+job da fila (este só pela regra do job). `reapWarnOnly` troca toda ação por aviso. Testes: `bash e2e/faxina.sh`.

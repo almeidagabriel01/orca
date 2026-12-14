@@ -3386,6 +3386,7 @@
       "mac": "Mac",
       "orca": "Link to Orca",
       "outside": "Load from outside the queue",
+      "reap": "Cleanup of stuck locks and processes",
       "shortLane": "Short lane",
       "stall": "Hang detector"
     },
@@ -3932,6 +3933,58 @@
         "rampS": {
           "description": "A new command reserves its memory this long.",
           "label": "Memory ramp-up"
+        },
+        "reapCpuPct": {
+          "description": "Average CPU below this share of one core counts as no CPU.",
+          "label": "CPU that still counts as idle"
+        },
+        "reapEnabled": {
+          "description": "Off: the queue never runs the cleanup by itself. `vps-heavy reap` still works by hand.",
+          "label": "Clean up stuck locks and processes"
+        },
+        "reapEveryS": {
+          "description": "Time between two cleanup runs.",
+          "label": "Cleanup interval"
+        },
+        "reapIdleS": {
+          "description": "A process counts as stopped after this long without CPU or disk writes.",
+          "label": "Time without CPU"
+        },
+        "reapLockS": {
+          "description": "A lock holder younger than this is never stopped.",
+          "label": "Stuck lock age"
+        },
+        "reapLocks": {
+          "description": "One path per line. A holder that only runs a shell or sleep, without a live parent, is stopped.",
+          "label": "Watched lock files"
+        },
+        "reapLogKeep": {
+          "description": "Lines kept when the file is cut.",
+          "label": "Cleanup log lines kept"
+        },
+        "reapLogMaxMB": {
+          "description": "Above this reap.log keeps only the last lines.",
+          "label": "Cleanup log size"
+        },
+        "reapOrphanS": {
+          "description": "A test or build whose parent died is stopped only after this age and no CPU use.",
+          "label": "Orphan test or build age"
+        },
+        "reapProtectRx": {
+          "description": "Pattern for program names that the cleanup never touches.",
+          "label": "Never stop"
+        },
+        "reapTailS": {
+          "description": "A tail -f whose file stays missing this long is stopped.",
+          "label": "Tail of a deleted file"
+        },
+        "reapWaitS": {
+          "description": "A waiting job whose agent died is canceled after this wait.",
+          "label": "Wait of a job without its agent"
+        },
+        "reapWarnOnly": {
+          "description": "On: the cleanup writes what it found to reap.log and the queue list, and stops nothing.",
+          "label": "Only warn"
         },
         "shortReserveMB": {
           "description": "Free memory that must remain after a short command starts.",

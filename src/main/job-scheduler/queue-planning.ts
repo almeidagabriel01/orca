@@ -149,6 +149,8 @@ export async function gatherPlanRecords(
   brakeFloor: number | null
   light: Set<string>
   settings: SchedulerSettings
+  /** Jobs pesados do script rodando na VPS fora desta fila (contam no piso do freio). */
+  scriptRunning: number
 }> {
   const settings = deps.scheduler()
   const scripted = (await deps.externalJobs?.().catch(() => [])) ?? []
@@ -165,5 +167,8 @@ export async function gatherPlanRecords(
   const inputs = deps.planInputs
     ? await deps.planInputs(settings, nowMs, native, external, maxJobsFile)
     : { records: [...native, ...external], brakeFloor: null }
-  return { settings, ...inputs, light }
+  const scriptRunning = external.filter(
+    (r) => r.status === 'running' && r.host === 'vps' && !light.has(r.jobId)
+  ).length
+  return { settings, ...inputs, light, scriptRunning }
 }

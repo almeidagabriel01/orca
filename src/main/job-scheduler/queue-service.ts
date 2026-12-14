@@ -73,7 +73,7 @@ export function createQueueService(deps: QueueServiceDeps) {
       (j) => j.status === 'running' || j.status === 'waiting'
     )
     const inputs = await gatherPlanRecords(deps, nowMs, activeNative)
-    const { records, brakeFloor, light, settings } = inputs
+    const { records, brakeFloor, light, settings, scriptRunning } = inputs
     top = new Set(records.flatMap((r) => (r.projectPriority ? [r.jobId] : [])))
     if (records.length === 0) {
       return []
@@ -84,13 +84,6 @@ export function createQueueService(deps: QueueServiceDeps) {
     }
     const macWanted = settings.offloadEnabled || activeNative.some(waitsForMac)
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
-    const scriptRunning = records.filter(
-      (r) =>
-        r.jobId.startsWith('vps-heavy:') &&
-        r.status === 'running' &&
-        r.host === 'vps' &&
-        !light.has(r.jobId)
-    ).length
     const { vpsCap, planning, own, auto, tuning } = await leasePlanning(
       capacity,
       settings,

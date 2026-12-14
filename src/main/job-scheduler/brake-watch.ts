@@ -5,7 +5,10 @@ import { readParams, vpsHeavyConfigDir } from './vps-heavy-config'
 
 let watching = false
 
-/** Os wrappers e o ls também medem. Só acorda o script quando falta uma amostra. */
+/**
+ * Os wrappers e o ls também medem. Só acorda o script quando falta uma amostra.
+ * Intervalo: metade da validade do estado ou do tempo para ligar o freio (`brake.sustainS`), no mínimo 1 s.
+ */
 export async function sampleIfQuiet(script: string, dir: string, nowMs: number): Promise<number> {
   const params = await readParams(dir)
   const ageMs = Number(params['brake.stateMaxAgeS']) * 1000
@@ -24,7 +27,8 @@ export async function sampleIfQuiet(script: string, dir: string, nowMs: number):
   await runProcess({
     program: script,
     args: ['brake', 'sample'],
-    timeoutMs: 10_000,
+    // Amostra que passa da validade do estado (`brake.stateMaxAgeS`) já não serve.
+    timeoutMs: ageMs,
     maxOutputBytes: 65536
   })
   return interval

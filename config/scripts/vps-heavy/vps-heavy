@@ -595,7 +595,7 @@ def job_key(d, old=False):  # old: formato das linhas sem familyVersion (palavra
     a, cwd = d.get("argv") or [], d.get("cwd", "")
     key = norm if old else family_key
     if not a: return key(d.get("command", ""))
-    i = 1 if len(a) > 1 and re.fullmatch(r"(ba|z|da)?sh|python[\d.]*|node|bun", os.path.basename(a[0])) else 0
+    i = 1 if len(a) > 1 and re.fullmatch(r"(ba|z|da)?sh|python[\d.]*|node" + ("" if old else "|bun"), os.path.basename(a[0])) else 0  # a chave antiga não abria bun
     x = os.path.join(cwd, a[i])
     try: body = open(x, errors="ignore").read(262144) if (i or "/" in a[0]) and os.path.isfile(x) else None
     except OSError: body = None

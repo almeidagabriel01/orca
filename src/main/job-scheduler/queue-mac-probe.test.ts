@@ -83,7 +83,7 @@ describe('Mac project admission', () => {
   it.each(['queue run', 'run now', 'automatic'])(
     'keeps %s on the VPS without a clone',
     async (mode) => {
-      const { service, ran } = setup(async () => false)
+      const { service, ran } = setup(async () => null)
       const job = service.submit({ ...input, host: mode === 'automatic' ? 'auto' : 'mac' })
       if (mode === 'run now') {
         service.runNow(job.id)
@@ -115,7 +115,7 @@ describe('Mac project admission', () => {
   it('preserves cancellation during project lookup', async () => {
     const { service, ran } = setup(async () => {
       service.cancel(job.id)
-      return false
+      return null
     })
     const job = service.submit(input)
     await service.wait(job.id)
@@ -124,7 +124,7 @@ describe('Mac project admission', () => {
   })
 
   it.skipIf(process.platform === 'win32')(
-    'starts SSH only for the verified alias and path',
+    'starts SSH only for the verified alias, in the Mac path the probe found',
     async () => {
       const { service, dir } = setup()
       vi.stubEnv('PATH', `${dir}:/usr/bin:/bin`)
@@ -133,14 +133,14 @@ describe('Mac project admission', () => {
         join(dir, 'heavy'),
         `#!/bin/sh
 [ "$1" = mac-probe ] && [ "$2" = /r ] || exit 2
-echo '{"peer":"mac-fake","clone":"/r","cwd":"/r"}'
+echo '{"peer":"mac-fake","clone":"/Users/g/DEV/r","cwd":"/Users/g/DEV/r"}'
 `,
         { mode: 0o755 }
       )
       writeFileSync(
         join(dir, 'ssh'),
         `#!/bin/sh
-case "$*" in *"mac-fake cd '/r'"*) echo __ORCA_PID__42; echo __ORCA_EXIT__0;; esac
+case "$*" in *"mac-fake cd '/Users/g/DEV/r'"*) echo __ORCA_PID__42; echo __ORCA_EXIT__0;; esac
 `,
         { mode: 0o755 }
       )

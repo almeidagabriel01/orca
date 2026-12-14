@@ -4,15 +4,24 @@ import { createMacProbe, parseMacProbe } from './mac-probe'
 const found = (cwd: string) => JSON.stringify({ peer: 'mac', clone: cwd, cwd })
 
 describe('mac probe', () => {
-  it('only accepts a clone whose cwd equals the job cwd', () => {
-    expect(parseMacProbe(0, found('/r'), '/r', 'mac')).toBe(true)
-    expect(parseMacProbe(0, found('/m/r'), '/r', 'mac')).toBe(false)
-    expect(parseMacProbe(3, '', '/r', 'mac')).toBe(false)
-    expect(parseMacProbe(0, found('/r'), '/r', 'outro')).toBe(false)
-    expect(parseMacProbe(0, '{"cwd":"/r"}', '/r', 'mac')).toBeNull()
-    expect(parseMacProbe(2, '', '/r', 'mac')).toBeNull()
-    expect(parseMacProbe(null, '', '/r', 'mac')).toBeNull()
-    expect(parseMacProbe(0, 'nao json', '/r', 'mac')).toBeNull()
+  it('returns the Mac cwd only inside the clone, for the same peer', () => {
+    expect(parseMacProbe(0, found('/r'), 'mac')).toBe('/r')
+    const moved = JSON.stringify({ peer: 'mac', clone: '/Users/g/DEV/r', cwd: '/Users/g/DEV/r/sub' })
+    expect(parseMacProbe(0, moved, 'mac')).toBe('/Users/g/DEV/r/sub')
+    expect(parseMacProbe(3, '', 'mac')).toBe(false)
+    expect(parseMacProbe(0, found('/r'), 'outro')).toBe(false)
+    const bad = (clone: string, cwd: string) =>
+      parseMacProbe(0, JSON.stringify({ peer: 'mac', clone, cwd }), 'mac')
+    expect(bad('/m/r', '/m/other')).toBeNull()
+    expect(bad('/m/r', '/m/rx')).toBeNull()
+    expect(bad('/m/r', '/m/r/../x')).toBeNull()
+    expect(bad('/m/r', 'm/r/sub')).toBeNull()
+    expect(bad('m/r', 'm/r')).toBeNull()
+    expect(bad('/m/r', '/m/r/')).toBeNull()
+    expect(parseMacProbe(0, '{"cwd":"/r"}', 'mac')).toBeNull()
+    expect(parseMacProbe(2, '', 'mac')).toBeNull()
+    expect(parseMacProbe(null, '', 'mac')).toBeNull()
+    expect(parseMacProbe(0, 'nao json', 'mac')).toBeNull()
   })
 
   it('caches by cwd for the ttl and does not cache errors', async () => {
@@ -27,17 +36,17 @@ describe('mac probe', () => {
       async () => 600_000,
       () => clock
     )
-    expect(await probe('/r', 'mac')).toBe(true)
-    expect(await probe('/r', 'mac')).toBe(true)
+    expect(await probe('/r', 'mac')).toBe('/r')
+    expect(await probe('/r', 'mac')).toBe('/r')
     expect(calls).toBe(1)
     clock = 600_000
     result = { code: 3, stdout: '' }
-    expect(await probe('/r', 'mac')).toBe(false)
+    expect(await probe('/r', 'mac')).toBeNull()
     expect(calls).toBe(2)
     clock = 1_200_000
     result = { code: 2, stdout: '' }
-    expect(await probe('/r', 'mac')).toBe(false)
-    expect(await probe('/r', 'mac')).toBe(false)
+    expect(await probe('/r', 'mac')).toBeNull()
+    expect(await probe('/r', 'mac')).toBeNull()
     expect(calls).toBe(4)
   })
 })

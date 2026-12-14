@@ -84,11 +84,11 @@ export function createRemoteExecutor(
     isReachable,
     run: async (request, signal) => {
       const settings = getSettings()
-      const available =
-        settings.macAlias &&
-        !signal.aborted &&
-        (await probe(request.cwd, settings.macAlias).catch(() => false))
-      if (!available || signal.aborted) {
+      const macCwd =
+        settings.macAlias && !signal.aborted
+          ? await probe(request.cwd, settings.macAlias).catch(() => null)
+          : null
+      if (!macCwd || signal.aborted) {
         return {
           ...(signal.aborted
             ? { kind: 'cancelled' as const }
@@ -120,7 +120,7 @@ export function createRemoteExecutor(
           args: [
             '-tt',
             ...sshBase(settings),
-            buildRemoteCommand(request.cwd, request.command, settings.shell)
+            buildRemoteCommand(macCwd, request.command, settings.shell)
           ],
           detached: false
         },

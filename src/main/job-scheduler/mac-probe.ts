@@ -1,4 +1,5 @@
-// Sonda do clone no Mac: `vps-heavy mac-probe <cwd>`. O job nativo só vai ao Mac se o projeto existe lá.
+// Sonda do clone no Mac: `vps-heavy mac-probe <cwd>`. O job nativo só vai ao Mac se o projeto existe lá,
+// e roda na pasta que o script achou lá (o caminho no Mac costuma ser outro).
 import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,16 +12,21 @@ const DEFAULT_CHECK_S = 20
 const DEFAULT_TTL_S = 600
 
 export type ProbeRun = (cwd: string) => Promise<{ code: number | null; stdout: string }>
-/** true = o cwd existe no Mac (e é o mesmo caminho); false = fica na VPS. */
-export type MacProbe = (cwd: string, alias: string) => Promise<boolean>
+/** Pasta do job no Mac (o caminho lá pode ser outro); null = fica na VPS. */
+export type MacProbe = (cwd: string, alias: string) => Promise<string | null>
 
-/** true/false quando o script respondeu com certeza; null em erro ou script antigo (sai 2). */
+const isCleanAbsolute = (p: string): boolean =>
+  path.posix.isAbsolute(p) && path.posix.normalize(p) === p && !p.endsWith('/')
+
+/**
+ * Pasta no Mac quando o script respondeu que o clone existe; false = não existe (sai 3);
+ * null em erro, resposta fora do clone ou script antigo (sai 2).
+ */
 export function parseMacProbe(
   code: number | null,
   stdout: string,
-  cwd: string,
   alias: string
-): boolean | null {
+): string | false | null {
   if (code === 3) {
     return false
   }
@@ -29,7 +35,6 @@ export function parseMacProbe(
   }
   try {
     const parsed: unknown = JSON.parse(stdout)
-    // O executor faz `cd` neste caminho: só vale se for o do job.
     if (
       typeof parsed !== 'object' ||
       !parsed ||
@@ -37,19 +42,21 @@ export function parseMacProbe(
       typeof parsed.cwd !== 'string' ||
       !('clone' in parsed) ||
       typeof parsed.clone !== 'string' ||
-      !path.posix.isAbsolute(parsed.clone) ||
       !('peer' in parsed) ||
       typeof parsed.peer !== 'string'
     ) {
       return null
     }
-    return (
-      parsed.peer === alias &&
-      parsed.cwd === cwd &&
-      path.posix.isAbsolute(cwd) &&
-      (cwd === parsed.clone || cwd.startsWith(`${parsed.clone}/`)) &&
-      path.posix.normalize(cwd) === cwd
-    )
+    const { cwd, clone, peer } = parsed
+    // O executor faz `cd` neste caminho: absoluto, normalizado e dentro do clone.
+    if (peer !== alias) {
+      return false
+    }
+    return isCleanAbsolute(clone) &&
+      isCleanAbsolute(cwd) &&
+      (cwd === clone || cwd.startsWith(`${clone}/`))
+      ? cwd
+      : null
   } catch {
     return null
   }
@@ -93,19 +100,19 @@ export function createMacProbe(
     (await readSeconds('macExistsTtlS', DEFAULT_TTL_S)) * 1000,
   now: () => number = Date.now
 ): MacProbe {
-  const cache = new Map<string, { at: number; exists: boolean }>()
+  const cache = new Map<string, { at: number; macCwd: string | false }>()
   return async (cwd, alias) => {
     const key = JSON.stringify([alias, cwd])
     const hit = cache.get(key)
     if (hit && now() - hit.at < (await ttlMs())) {
-      return hit.exists
+      return hit.macCwd || null
     }
     const { code, stdout } = await run(cwd)
-    const exists = parseMacProbe(code, stdout, cwd, alias)
-    if (exists === null) {
-      return false
+    const macCwd = parseMacProbe(code, stdout, alias)
+    if (macCwd === null) {
+      return null
     }
-    cache.set(key, { at: now(), exists })
-    return exists
+    cache.set(key, { at: now(), macCwd })
+    return macCwd || null
   }
 }

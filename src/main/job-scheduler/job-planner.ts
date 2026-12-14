@@ -1,4 +1,5 @@
 import type {
+  Estimate,
   HostCapacity,
   HostDecision,
   HostId,
@@ -168,10 +169,14 @@ export function planJobs(
   // Quem tem prioridade (ou foi posto no topo) e ainda não cabe: nenhum comum depois dele passa na VPS.
   let barrier = nowMs
   // Freio: só entra quem cabe no piso; contado o que este plano já manda começar agora.
+  // No piso, só job com histórico confiável (memória medida): sem ele, a estimativa pequena engana (incidente do Mac, 14/12).
   const startedNow: Record<HostId, number> = { vps: 0, mac: 0 }
-  const braking = (h: HostId): boolean => {
+  const braking = (h: HostId, est: Estimate): boolean => {
     const room = capOf.get(h)?.brakeRoom
-    return room !== undefined && startedNow[h] >= room
+    return (
+      room !== undefined &&
+      (startedNow[h] >= room || est.source !== 'history' || est.confidence === 'low')
+    )
   }
   for (const { j, est, why } of waiting) {
     const urgent = j.priority > 0 || j.manualRank === 0
@@ -209,7 +214,7 @@ export function planJobs(
         : intervals[h].filter((i) => i.running || !i.external)
       const from = Math.max(
         h === 'vps' && !urgent ? barrier : nowMs,
-        braking(h) ? nowMs + Math.max(1, s.replanIntervalMs) : nowMs
+        braking(h, est) ? nowMs + Math.max(1, s.replanIntervalMs) : nowMs
       )
       const start = earliestStart(seen, from, est, group, capOf.get(h)!, s, duration)
       // Exploração: assinatura não provada só vai ao Mac se a VPS está cheia e o Mac ocioso.
@@ -228,7 +233,7 @@ export function planJobs(
       }
     }
     const b = best!
-    if (braking(b.host)) {
+    if (braking(b.host, est)) {
       why.push('freio ativo')
     }
     if (b.start <= nowMs) {

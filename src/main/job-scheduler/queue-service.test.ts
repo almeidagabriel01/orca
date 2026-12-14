@@ -12,7 +12,8 @@ import {
 import { createJobHistoryStore } from './job-history-store'
 import type { ExecOutcome, Executor } from './executor-types'
 import { createQueueService, type HistoryStore } from './queue-service'
-import { parsePs, treeUsage } from './process-metrics'
+import { parsePs, treeUsage, withFootprints } from './process-metrics'
+import { parseTopFootprints } from '../memory/darwin-process-footprint'
 import { heavyQueueToJobRecords } from './vps-heavy-adapter'
 import { buildRemoteCommand, createRemoteExecutor, parseRemoteOutput } from './remote-executor'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
@@ -502,6 +503,13 @@ describe('helpers', () => {
   it('sums a process tree from ps', () => {
     const rows = parsePs('1 0 100 1.0\n2 1 200 2.5\n3 2 300 0.5\n9 0 999 9\n')
     expect(treeUsage(rows, 2)).toEqual({ memoryBytes: 500 * 1024, cpu: 3 })
+  })
+
+  it('no Mac, a árvore usa o phys_footprint do top, não o RSS (emulador: 0,5 GB de RSS, 12 GB reais)', () => {
+    const out = '1 0 100 1.0\n2 1 524288 2.5\n3 2 300 0.5\nProcesses: 608 total\nLoad Avg: 1.71, 1.80, 1.85\nPID    MEM\n2      12G\n3      1024K\n'
+    const rows = withFootprints(parsePs(out), parseTopFootprints(out))
+    expect(treeUsage(rows, 2).memoryBytes).toBe(12 * 1024 ** 3 + 1024 * 1024)
+    expect(treeUsage(parsePs(out), 2).memoryBytes).toBe((524288 + 300) * 1024)
   })
 
   it('maps vps-heavy jobs with normalized signatures and skips moved ones', () => {

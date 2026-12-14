@@ -461,6 +461,12 @@ TUNE_DEF.update({
     "durationFactor": 1.15,  # erro aceito vai de 0,5x a 1,5x da estimativa: o centro fica acima da mediana
     "filesExp": 0.5,  # mesma família com outra quantidade de arquivos: duração x (arquivos agora / arquivos antes) ^ filesExp
 })
+TUNE_DEF.update({
+    "macRealMem": True,  # macOS: memória de cada processo pelo phys_footprint e livre pelo Monitor de Atividade (RSS não conta comprimida nem swap)
+    "costArgRx": r"samples|pct|percent|res(?:olution)?|width|height|scale|quality|fps|frames|threads|workers|shard",  # opção cujo valor muda o custo: outro valor = outra família
+    "staleFileRx": r"\.(?:py|sh|rb|json|ya?ml|blend)$",  # arquivo citado no comando mudou depois da execução: ela não é histórico confiável
+    "shortOverrun": 3,  # curta rodando há mais que max(shortMaxS, isto x estimativa) volta a contar como pesada
+})
 def max_jobs(): return slots(MAXJOBS_FILE, "9")
 def fake(name):  # testes: HEAVY_STATE_DIR/fake-mem, fake-cpu
     try: return float(open(f"{SD}/{name}").read()) if SD else None
@@ -480,29 +486,42 @@ def snapshot():  # {pid: {ppid, rssKB, cpuS, args}}, um ps por chamada, cache de
         try: out[f[0]] = {"ppid": f[1], "rssKB": int(f[2]), "pcpu": float(f[3].replace(",", ".")), "etimeS": int(ps_secs(f[4])),
                           "cpuS": ps_secs(f[5]), "args": f[6] if len(f) > 6 else ""}
         except (ValueError, IndexError): pass
+    for p, kb in footprints(out).items(): out[p].update(rssKB=kb, real=1)  # macOS: o número do Monitor de Atividade
     tmp = f"{SNAP}.{os.getpid()}"  # vários wrappers atualizam o cache fora do control.lock
     try: open(tmp, "w").write(json.dumps(out)); os.replace(tmp, SNAP)
     except OSError: pass
     return out
 
+LIBPROC = []
+def real_mem(): return bool(SD and os.path.exists(f"{SD}/fake-footprint.json")) or not LINUX and tune("macRealMem")
+def footprints(pids):  # macOS: {pid: KB} do phys_footprint (inclui comprimida, swap e GPU); pid de outro usuário fica no RSS
+    if not real_mem(): return {}
+    if SD and os.path.exists(f"{SD}/fake-footprint.json"): return {str(p): int(mb) << 10 for p, mb in jload(f"{SD}/fake-footprint.json", {}).items() if str(p) in pids}
+    try:
+        if not LIBPROC:
+            import ctypes
+            class Usage(ctypes.Structure):  # rusage_info_v0 inteira: o kernel escreve todos os campos
+                _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(n, ctypes.c_uint64) for n in ("user", "system", "idle", "intr", "pageins", "wired", "resident", "footprint", "start", "exit")]
+            LIBPROC[:] = [ctypes.CDLL("/usr/lib/libproc.dylib"), Usage(), ctypes]
+        lib, u, ct = LIBPROC
+        return {p: u.footprint >> 10 for p in pids if lib.proc_pid_rusage(int(p), 0, ct.byref(u)) == 0}
+    except (OSError, AttributeError, ValueError): return {}
+
 PSS = LINUX and os.path.exists("/proc/self/smaps_rollup")
-def mem_kb(pid, rss_kb):  # Linux: PSS (páginas compartilhadas divididas entre a árvore); sem smaps_rollup: RSS
-    if PSS:
-        try:
-            for l in open(f"/proc/{pid}/smaps_rollup"):
-                if l.startswith("Pss:"): return int(l.split()[1])
-        except (OSError, ValueError, IndexError): pass
-    return rss_kb
+def mem_kb(pid, info):  # macOS: phys_footprint (do snapshot); Linux: PSS + swap (páginas compartilhadas divididas entre a árvore); sem smaps_rollup: RSS
+    if info.get("real") or not PSS: return info["rssKB"]
+    try:
+        kb = {l.split(":")[0]: int(l.split()[1]) for l in open(f"/proc/{pid}/smaps_rollup") if l.startswith(("Pss:", "SwapPss:"))}
+        return kb["Pss"] + kb.get("SwapPss", 0)
+    except (OSError, ValueError, IndexError, KeyError): return info["rssKB"]
 
 def mem_avail_mb():
     if LINUX:
         for l in open("/proc/meminfo"):
             if l.startswith("MemAvailable:"): return int(l.split()[1]) // 1024
         return 0
-    # macOS: "free percentage" do memory_pressure (conta comprimível/inativa como o kernel) × memória física
-    pct = re.search(r"free percentage: (\d+)%", subprocess.run(["/usr/bin/memory_pressure"], capture_output=True, text=True).stdout)
-    total = int(subprocess.run(["/usr/sbin/sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout or 0)
-    return int(pct[1]) * total // 100 // 1048576 if pct else 0
+    # macOS: o menor entre o "free percentage" do memory_pressure e o livre do Monitor de Atividade (mac_parse)
+    return mac_parse(mac_out("/usr/bin/memory_pressure"), mac_out("/usr/bin/vm_stat"), mac_out("/usr/sbin/sysctl", "hw.memsize", "vm.swapusage"))[0] or 0
 def cpu_busy():  # núcleos ocupados de verdade; o loadavg conta quem espera E/S (VPS: carga 8 com 43% ociosa; Mac: 72 com 2 núcleos)
     if LINUX:  # /proc/stat: delta desde a última leitura com ≥2 s (cache em Q/cpustat.json, um valor para todos os wrappers)
         f = [int(x) for x in open("/proc/stat").readline().split()[1:]]
@@ -556,7 +575,7 @@ def capacity(run=None):
             snap.update(snapshot())
             for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
         t, todo = 0, [str(d.get("pid"))]
-        while todo: x = todo.pop(); t += mem_kb(x, snap[x]["rssKB"]) if x in snap else 0; todo += kids.get(x, [])
+        while todo: x = todo.pop(); t += mem_kb(x, snap[x]) if x in snap else 0; todo += kids.get(x, [])
         return t // 1024
     # MemAvailable já desconta o que os rodando usam: reserva só o que falta crescer (estimado − RSS atual)
     # ...e só na subida (tune("rampS")): depois disso o uso real já aparece na memória disponível, mesmo fora da árvore (simulador, docker)
@@ -635,11 +654,21 @@ def estimate(d):
     except OSError: pass
     return estimate_family(d, h, related or peers)
 
-def family_prefix(key):
-    return tuple(key.split(None, 2)[:2])
+def family_prefix(key):  # parentes: mesmo início, mesmas opções e mesmo valor nas que mudam o custo (--frame ≠ --seq, --samples 16 ≠ 40)
+    flags = re.findall(r"(?<!\S)--?([A-Za-z][\w-]*)(?:=(\S+)|\s+(?!-)(\S+))?", key)
+    cost = tuned_rx("costArgRx", re.I)
+    return tuple(key.split(None, 2)[:2]), tuple(sorted({f for f, _, _ in flags})), tuple(sorted((f, a or b) for f, a, b in flags if cost.fullmatch(f)))
+def cited_mtime(d):  # arquivo citado no comando (script, cena, config) mudado por último: execução anterior a ele não é confiável
+    rx, cwd, t = tuned_rx("staleFileRx", re.I), d.get("cwd", ""), 0
+    for x in (d.get("argv") or (d.get("command") or "").split())[:40]:
+        if rx.search(x):
+            try: t = max(t, os.path.getmtime(os.path.join(cwd, x)))
+            except OSError: pass
+    return t
 
 def estimate_family(d, h, related=()):
-    if any(r.get("pss") for r in h): h = [r for r in h if r.get("pss")]  # linhas antigas em RSS contam páginas compartilhadas 2x
+    measured = lambda r: r.get("pss") or r.get("real")  # Linux: PSS; macOS: phys_footprint. Sem a marca, a memória veio do RSS
+    if any(measured(r) for r in h): h = [r for r in h if measured(r)]  # linhas antigas em RSS contam páginas compartilhadas 2x (ou, no Mac, sem a comprimida)
     mine = [r for r in h if r.get("proj") == proj_of(d.get("cwd", ""))]  # mesma chave em outro projeto (npm ci, bash {}) tem custo outro
     if mine: h = mine
     if any(r.get("rc") in (0, None) or r.get("durationS", 0) >= 15 for r in h): h = [r for r in h if r.get("rc") in (0, None) or r.get("durationS", 0) >= 15]  # falha em segundos não ensina consumo
@@ -652,6 +681,8 @@ def estimate_family(d, h, related=()):
     # duração: só execução inteira (cortada por sinal é limite inferior); sucesso antes de falha
     ok = [r for r in h if r.get("rc") in (0, None)] or [r for r in h if r.get("rc") not in tune("cutRc") and r.get("durationS", 0) >= 15]
     ok = ok[-n:]
+    changed = cited_mtime(d)
+    trusted = sum(1 for r in ok if measured(r) and r.get("t", 0) >= changed)  # memória medida de verdade e o arquivo citado não mudou depois
     if ok:
         n0 = file_count(d.get("command", ""))
         def scaled(r):  # vitest a.ts b.ts c.ts: mais arquivos, mais tempo
@@ -662,7 +693,7 @@ def estimate_family(d, h, related=()):
         h = h[-n:]
         return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], 0.5),
                 "durationS": int((high if tail and high > med * tune("tailFactor") else med) * tune("durationFactor")),
-                "p50S": int(med), "p90S": int(high), "samples": len(ok)}
+                "p50S": int(med), "p90S": int(high), "samples": len(ok), "trusted": trusted}
     try: mem, dur = next(((m, t) for rx, m, t in tune("classes") if re.search(rx, text)), (2000, 300))
     except (ValueError, TypeError, re.error): mem, dur = 2000, 300
     if related:
@@ -677,6 +708,10 @@ def estimate_family(d, h, related=()):
     mem = 8000 if d.get("exclusive") else mem if re.search(r"check:changed", text) else tune("unknownMB")
     return {"memMB": mem, "cpu": 1.0, "durationS": dur, "samples": 0}
 def est_of(d): return d.get("est") or estimate(d)
+def trusted(e): return e.get("trusted", e["samples"])  # execuções que valem como histórico confiável (memória real, arquivo citado igual)
+def is_short(d):  # rodando na faixa curta; a que passou muito da estimativa volta a ser pesada (teto, piso, pausa)
+    if not d.get("short"): return False
+    return time.time() - (d.get("startedAt") or time.time()) <= max(brake_conf(True)["shortMaxS"], tune("shortOverrun") * est_of(d)["durationS"])
 
 def job_facts(d):  # o que a medição precisa de cada job: espera, faixa, estimativa na entrada, árvore e host
     q, s0, go = d.get("queuedAt"), d.get("startedAt"), d.get("goAt")
@@ -697,7 +732,7 @@ def hist_event(kind, d, **kw):  # linha que não é execução (desistiu sem vag
     hist_write({"t": int(time.time()), "kind": kind, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), **job_facts(d), **kw})
 def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (hold e moved não chegam aqui)
     r = {"t": int(time.time()), "familyVersion": 1, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), "memMB": int(peak),
-         "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {})}
+         "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {}), **({"real": True} if real_mem() else {})}
     if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
     r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
@@ -751,7 +786,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         t, todo = [], [str(child)] if str(child) in snap else []
         while todo: x = todo.pop(); t.append(x); todo += kids.get(x, [])
         if not t: return
-        rss, now, spent = sum(mem_kb(x, snap[x]["rssKB"]) for x in t) // 1024, time.time(), 0.0
+        rss, now, spent = sum(mem_kb(x, snap[x]) for x in t) // 1024, time.time(), 0.0
         for x in t: spent += max(0.0, snap[x]["cpuS"] - st["per"].get(x, 0.0)); st["per"][x] = snap[x]["cpuS"]  # ps esquece filhos mortos
         owned = docker_owned(snap).get(str(me), [])
         for c in owned:  # contêineres do job: filhos do containerd-shim, fora da árvore
@@ -818,14 +853,14 @@ def on_lock(d):  # rodando mas parado no lockf/flock (o filho ainda não lançou
 def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
-    heavy = [d for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
+    heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
     free, cpu, n, floor = c["freeMB"], c["cpuBusy"], sum(1 for d in heavy if not d.get("extra")), not heavy
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
     outside_brake = over and bool(brake_state().get("outside"))
     # o que os agentes rodam direto também ocupa vaga: só os pesados de verdade e no máximo metade do teto (memória e CPU já os contam)
     if bc and bc["countOutside"]: n += min(int(c["cap"] * tune("outsideCapShare")), sum(1 for o in outside_jobs() if o["cpu"] >= tune("outsideCpuPct") or o["rssMB"] >= tune("outsideMB")))
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
-    short_slots = sc["shortExtra"] - sum(bool(d.get("short")) for d in run)
+    short_slots = sc["shortExtra"] - sum(is_short(d) for d in run)
     short_free = c["memAvailMB"] - tune("shortReserveMB")
     reserve = max(c["marginMB"], c["reservedMB"])
     # um job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
@@ -848,8 +883,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         if bc:  # freio: sobrecarga sustentada não admite; combinação que já sobrecarregou espera (com limite)
             # freio só de CPU cede ao mínimo garantido (guaranteeJobs); memória, disco e swap seguram sempre
             known = bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"])  # o histórico mostra o custo: CPU alta sozinha não segura
-            # piso: freio por carga de fora e nada pesado da fila rodando: 1 job entra se cabe na memória real
-            base = floor and outside_brake and e["memMB"] <= c["memAvailMB"] - c["marginMB"]
+            # piso: freio por carga de fora e nada pesado da fila rodando: 1 job entra só com histórico confiável e se cabe na memória real
+            base = floor and outside_brake and trusted(e) >= sc["knownSamples"] and e["memMB"] <= c["memAvailMB"] - c["marginMB"]
             if over and not base and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
             if disk_low(bc) and not (e["samples"] and e["durationS"] <= bc["shortMaxS"]): out[p] = {"code": "disk"}; head = False; continue
             waited = now - d.get("queuedAt", now)
@@ -870,7 +905,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
                 out[p] = {"code": "exclusive", "needMB": e["memMB"], "freeMB": int(free)}
                 free, small = free - e["memMB"], True  # reserva do exclusivo esperando
             head = False; continue
-        sh = (not is_fast(d) and sc["shortBypass"] and short_slots > 0 and e["samples"] >= sc["shortMinSamples"]
+        sh = (not is_fast(d) and sc["shortBypass"] and short_slots > 0 and trusted(e) >= sc["shortMinSamples"]
               and e["durationS"] <= sc["shortMaxS"] and (not sc["shortMaxMB"] or e["memMB"] <= sc["shortMaxMB"])
               and e["memMB"] <= short_free and (not small or e["durationS"] <= tune("smallS")))
         if sh and (d.get("short") or not d.get("nativeId")):
@@ -1040,8 +1075,46 @@ def scan_outside():  # pesados fora da fila (sem wrapper vivo como ancestral), a
         rss, cpu = sum(m[p]["rssKB"] for p in ps if p in m) // 1024, round(sum(m[p].get("pcpu", 0) for p in ps if p in m))
         sim = bool(SIM_PAT.search(m[r]["args"]))  # simulador/emulador ligado sem job da fila: sempre aparece, com o tempo ligado
         if sim or cpu >= 30 or rss >= 500:
-            out.append({"pid": int(r), "command": ("simulador ligado sem job: " if sim else "") + m[r]["args"][:200], "rssMB": rss, "cpu": cpu, "etimeS": m[r].get("etimeS", 0)})
+            out.append({"pid": int(r), "command": ("simulador ligado sem job: " if sim else "") + m[r]["args"][:200], "rssMB": rss, "cpu": cpu, "etimeS": m[r].get("etimeS", 0), **({"sim": True} if sim else {})})
     return sorted(out, key=lambda x: -x["rssMB"])
+
+TUNE_DEF.update({
+    "simIdleH": 6,  # emulador/simulador fora da fila sem uso há mais que isto (horas): a fila desliga sozinha; 0 = nunca
+    "simUseRx": r"maestro|xcodebuild|simctl|xctest|detox|appium|flutter|fastlane|gradle.*(?:connected|install)|(?:^|/)adb\s(?!.*fork-server)",
+})
+def sim_busy(now, hours):  # alguém usa emulador/simulador: cliente (adb, maestro, xcodebuild...), job da fila de teste ou trava do Mac recente/segura
+    use, test = tuned_rx("simUseRx", re.I), tuned_rx("testRx")
+    if any(use.search(i["args"]) for i in snapshot().values()): return "processo usando"
+    if any(use.search(job_text(d)) or test.search(job_text(d)) for d in running_jobs()): return "job da fila"
+    locks = jload(NATIVE_FILE, {}).get("macLocks")  # o Mac não tem fila do Orca (native_conf None): lê a chave direto
+    for lk in map(os.path.expanduser, locks if isinstance(locks, list) else NATIVE_DEF["macLocks"]):
+        if os.path.isdir(lk) or os.path.isfile(lk) and now - os.path.getmtime(lk) < hours * 3600: return "trava " + lk
+        if os.path.isfile(lk):
+            with open(lk) as f:
+                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); fcntl.flock(f, fcntl.LOCK_UN)
+                except OSError: return "trava " + lk
+    return ""
+def sim_cmd(o):  # comando que desliga o aparelho (simulador iOS pelo UDID, emulador Android pela porta); None: não é aparelho (Simulator.app)
+    dev, port = re.search(r"CoreSimulator/Devices/([0-9A-Fa-f-]{36})", o["command"]), re.search(r"-port (\d+)", o["command"])
+    return ["xcrun", "simctl", "shutdown", dev[1]] if dev else ["adb", "-s", f"emulator-{port[1]}", "emu", "kill"] if port else None
+def sim_off(o):  # sem a ferramenta (ou se não saiu em 10 s), SIGTERM na árvore
+    try: subprocess.run(sim_cmd(o), capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired): pass
+    for _ in range(50):
+        if not alive(o["pid"]): return
+        time.sleep(0.2)
+    kill_tree(str(o["pid"]), True)
+def sim_sweep(now):  # chamada pelo freio (laço dos wrappers e `ls` com a fila vazia), no máximo 1x por minuto
+    hours, seen = tune("simIdleH"), jload(SIM_SEEN, {})
+    if hours <= 0 or now - seen.get("t", 0) < 60: return
+    sims = {f"{o['pid']}:{int(now - o['etimeS']) // 60}": o for o in outside_jobs() if o.get("sim") and sim_cmd(o)}  # pid + início: pid reusado é outro
+    busy = sim_busy(now, hours) if sims else ""
+    last = {k: now if busy or k not in seen.get("last", {}) else seen["last"][k] for k in sims}  # primeira vez visto conta como uso agora
+    for k, o in sims.items():
+        if not busy and now - last[k] >= hours * 3600:
+            sim_off(o); last.pop(k)
+            brake_log("sim-off", o["pid"], f"sem uso há {(now - seen['last'][k]) / 3600:.1f} h (limite {hours:g} h)", cmd=o["command"][:200], memMB=o["rssMB"], upH=round(o["etimeS"] / 3600, 1))
+    save(SIM_SEEN, json.dumps({"t": now, "last": last}))
 
 def outside_boxes():  # contêineres que nenhum job da fila criou, com o que gastam (só os que pesam); nunca são pausados
     try:
@@ -1352,7 +1425,7 @@ class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do O
         if mac: args += ["--mac-capable"]
         self.plain = args
         if est and est["samples"]:
-            args = args + ["--est-samples", str(est["samples"]), "--est-duration-s", str(est["durationS"]),
+            args = args + ["--est-samples", str(max(1, trusted(est))), "--est-duration-s", str(est["durationS"]),
                            "--est-memory-mb", str(est["memMB"]), "--est-cpu", str(est["cpu"])]
             if mac and setup is not None: args += ["--mac-setup-s", str(setup)]
         try: self.spawn(args)
@@ -1749,7 +1822,7 @@ def try_lock(path):
 # Sob sobrecarga sustentada (PSI, memória livre, carga) o freio para de admitir e pausa o job menos importante
 # (cgroup.freeze, ou SIGSTOP na árvore). Tudo vem de native.json "brake" e vale na hora.
 BRAKE_STATE, BRAKE_MEM, PAUSED, COMBOS, PRIO_FILE = f"{CONF}/brake-state.json", f"{Q}/brake.json", f"{Q}/paused", f"{Q}/combos.json", f"{CONF}/priorities.json"
-BRAKE_LOCK, META = f"{Q}/brake.lock", f"{Q}/pause-meta"
+BRAKE_LOCK, META, SIM_SEEN = f"{Q}/brake.lock", f"{Q}/pause-meta", f"{Q}/sim-seen.json"
 os.makedirs(PAUSED, exist_ok=True); os.makedirs(META, exist_ok=True)
 BRAKE_DEF = {  # uma chave por linha: o teste do painel do Orca lê este bloco; chave nova = linha nova (ou BRAKE_DEF.update({...}))
     "enabled": True,
@@ -1879,7 +1952,13 @@ def mac_parse(mp, vm, sy):
     tot, pct = re.search(r"hw\.memsize:\s*(\d+)", sy), re.search(r"free percentage:\s*(\d+)%", mp)
     st, su = re.search(r"total = ([\d.]+)([KMGT])", sy), re.search(r"used = ([\d.]+)([KMGT])", sy)
     swp = round(100 * mb(su) / mb(st), 1) if st and su and mb(st) else 0.0
-    return ((int(tot[1]) >> 20) * int(pct[1]) // 100 if tot and pct else None), swp, sum(int(x) for x in re.findall(r"^Swap(?:ins|outs):\s+(\d+)", vm, re.M))
+    avail = (int(tot[1]) >> 20) * int(pct[1]) // 100 if tot and pct else None
+    # Monitor de Atividade: usada = apps (anônimas − purgáveis) + fixa + comprimida; o memory_pressure conta comprimível como livre
+    pg, n = re.search(r"page size of (\d+) bytes", vm), lambda k: int((re.search(rf"^{k}:\s+(\d+)", vm, re.M) or [0, 0])[1])
+    if tot and pg and tune("macRealMem") and n("Anonymous pages"):
+        used = (n("Anonymous pages") - n("Pages purgeable") + n("Pages wired down") + n("Pages occupied by compressor")) * int(pg[1]) >> 20
+        avail = min(avail if avail is not None else 1 << 30, max(0, (int(tot[1]) >> 20) - used))
+    return avail, swp, sum(int(x) for x in re.findall(r"^Swap(?:ins|outs):\s+(\d+)", vm, re.M))
 def mac_signals():
     sy = mac_out("/usr/sbin/sysctl", "hw.memsize", "vm.swapusage")
     avail, swp, n = mac_parse(mac_out("/usr/bin/memory_pressure"), mac_out("/usr/bin/vm_stat"), sy)
@@ -1973,6 +2052,8 @@ def cg_read(cg):  # (MB anônimos, segundos de CPU) do escopo inteiro: pega filh
     try:
         anon = sum(int(l.split()[1]) for l in open(f"{cg}/memory.stat") if l.startswith(("anon ", "shmem "))) >> 20
         usec = next(int(l.split()[1]) for l in open(f"{cg}/cpu.stat") if l.startswith("usage_usec "))
+        try: anon += int(open(f"{cg}/memory.swap.current").read()) >> 20  # o que foi para o swap ainda é do job
+        except (OSError, ValueError): pass
         return anon, usec / 1e6
     except (OSError, StopIteration, ValueError): return None
 
@@ -2040,7 +2121,7 @@ def op_guard(pid, tok):  # processo solto: descongela se o wrapper morreu ou o t
             thaw_marker(m); rm(f"{PAUSED}/{pid}.json"); brake_log("guard-resume", pid, "wrapper morto ou tempo máximo"); return 0
         time.sleep(2)
 def pausable(d, c, now):
-    if d.get("hold") or d.get("exclusive") or d.get("short") or is_fast(d) or d.get("priority") or is_strict(d): return False
+    if d.get("hold") or d.get("exclusive") or is_short(d) or is_fast(d) or d.get("priority") or is_strict(d): return False
     meta = jload(f"{META}/{d['pid']}.json", {})
     if paused_marker(d["pid"]) or meta.get("until", 0) > now or meta.get("pauses", 0) >= c["maxPausesPerJob"]: return False
     if group_of(d) or ext_lock(d) or d.get("docker") or d.get("dedupeOf"): return False  # trava compartilhada, contêiner (banco) ou seguidores
@@ -2063,7 +2144,7 @@ def pick_victim(run, c, now, why=()):
     return max(cand, key=lambda d: (project_rank(d), (d.get(metric) or 0) // max(step, 1e-9), d.get("startedAt") or 0), default=None)
 
 def members_now(run, c):
-    m = {job_key(d) for d in run if not is_fast(d) and not d.get("short") and not is_idle(d) and not d.get("hold")}
+    m = {job_key(d) for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold")}
     if c["countOutside"] and not re.search(c["comboIgnore"], "out:"):
         for o in outside_jobs():
             x = tuned_rx("classRx", re.I).search(o["command"])
@@ -2105,6 +2186,8 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
     fd = try_lock(BRAKE_LOCK)
     if fd is None: return
     try:
+        try: sim_sweep(now)
+        except Exception: pass
         st = jload(BRAKE_MEM, {}); marks = [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]
         for p in marks:  # dono morto ou tempo máximo: nunca fica congelado
             m = paused_marker(p) or {}

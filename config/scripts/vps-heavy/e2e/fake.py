@@ -33,7 +33,8 @@ def test(root, children):
     write(cfg / "native.json", native)
     write(root / "fake-mem", 8192)
     write(root / "fake-cpu", 99)
-    write(root / "fake-est.json", {"curto": {"samples": 4, "memMB": 2400, "durationS": 80}})
+    write(root / "fake-est.json", {"curto": {"samples": 4, "memMB": 2400, "durationS": 80},
+                                   "conhecido": {"samples": 3, "memMB": 500, "durationS": 600}})
     def run(*args, **kw):
         return subprocess.run([SCRIPT, *args], capture_output=True, text=True, timeout=15, **kw)
     def sample(**signals):
@@ -108,11 +109,12 @@ def test(root, children):
     assert st["paused"] and not st["outside"], st
     calm_all()
     for row in rows[:2]: (jobs / f"{row['pid']}.json").unlink()
-    # fila vazia e freio por carga de fora: o piso deixa 1 job entrar se cabe na memória real
+    # fila vazia e freio por carga de fora: o piso deixa 1 job entrar só com histórico confiável e se cabe na memória real
     assert sample(mem=15, memTotalMB=64000)["outside"]
-    assert run("--no-dedupe", "sh", "-c", ":", env={**os.environ, "VPS_HEAVY_WAIT": "5"}).returncode == 0
+    assert run("--no-dedupe", "sh", "-c", ":", env={**os.environ, "VPS_HEAVY_WAIT": "3"}).returncode == 75  # sem histórico: espera
+    assert run("--no-dedupe", "sh", "-c", ": conhecido", env={**os.environ, "VPS_HEAVY_WAIT": "5"}).returncode == 0
     write(root / "fake-mem", 3000)
-    assert run("--no-dedupe", "sh", "-c", ":", env={**os.environ, "VPS_HEAVY_WAIT": "3"}).returncode == 75
+    assert run("--no-dedupe", "sh", "-c", ": conhecido", env={**os.environ, "VPS_HEAVY_WAIT": "3"}).returncode == 75
     write(root / "fake-mem", 8192)
     calm_all()
     native["brake"].update(immuneS=600, pauseReliefS=60, maxPausesPerJob=3)
@@ -174,6 +176,89 @@ exec sleep 30
     nod = json.loads((root / "history.jsonl").read_text().splitlines()[-1])
     assert nod["dkey"] == events[0]["dkey"] and nod["sha"] == events[0]["sha"], nod
     print("PASS dedupe, saída, SHA e dkey", flush=True)
+
+    # A: memória real (phys_footprint no Mac; aqui pelo fake-footprint.json) no job, no histórico e fora da fila
+    write(cfg / "max-jobs", 9)
+    native.update(macLocks=[])
+    native["tune"].update(simIdleH=0)
+    write(cfg / "native.json", native)
+    # emulador solto (pai = init), como o de verdade: um filho deste teste viraria zumbi e pareceria vivo
+    subprocess.run(["bash", "-c", "setsid bash -c \"exec -a 'qemu-system-x86_64 -avd t -port 5999' sleep 60\" >/dev/null 2>&1 &"], check=True)
+    alive = lambda: subprocess.run(["pgrep", "-f", "^qemu-system-x86_64 -avd t -port 5999"], capture_output=True).returncode == 0
+    wait_for(alive)
+    emu_pid = int(subprocess.run(["pgrep", "-f", "^qemu-system-x86_64 -avd t -port 5999"], capture_output=True, text=True).stdout.split()[0])
+    big = subprocess.Popen([SCRIPT, "--no-dedupe", "sleep", "14"])
+    children.append(big)
+    row = jobs / f"{big.pid}.json"
+    kid = []
+    def child():
+        kid[:] = subprocess.run(["pgrep", "-P", str(big.pid), "-x", "sleep"], capture_output=True, text=True).stdout.split()
+        return kid and row.exists()
+    wait_for(child)
+    write(root / "fake-footprint.json", {kid[0]: 9000, emu_pid: 7000})
+    wait_for(lambda: (read(row).get("rssMB") or 0) >= 9000)
+    time.sleep(2.1)
+    out = {o["pid"]: o for o in json.loads(run("ls", "--json", check=True).stdout)["outside"]}
+    assert out[emu_pid]["rssMB"] == 7000 and "simulador ligado" in out[emu_pid]["command"], out.get(emu_pid)
+    big.wait(timeout=20)
+    last = json.loads((root / "history.jsonl").read_text().splitlines()[-1])
+    assert last["memMB"] >= 9000 and last["real"], last
+    (root / "fake-footprint.json").unlink()
+    vm = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 8907.\nPages wired down: 203147.\n"
+          "Pages purgeable: 1340.\nAnonymous pages: 324575.\nPages occupied by compressor: 273039.\n")
+    avail = s["mac_parse"]("System-wide memory free percentage: 52%", vm, "hw.memsize: 17179869184\n")[0]
+    assert 3000 < avail < 4500, avail  # Monitor de Atividade: 16 GB − 12,3 GB usados; o memory_pressure dizia 8,5 GB
+    print("PASS memória real: job, histórico, fora da fila e livre do Mac", flush=True)
+
+    # B: mesma chave com histórico antigo (79 s, 102 s) e o script citado mudou depois: não é confiável (sem faixa curta, sem piso)
+    bl = root / "bl"
+    bl.mkdir()
+    (bl / "a_bancada.py").write_text("cena")
+    def bjob(c): return {"command": c, "argv": c.split(), "cwd": str(bl)}
+    seq = "Blender -b -P a_bancada.py -- --modo p6 --seq ../seq/p6 --samples 40 --pct 100"
+    old = time.time() - 3600
+    with open(root / "history.jsonl", "a") as f:
+        for c, d in [(seq, 102), (seq, 79)] + [(f"Blender -b -P a_bancada.py -- --modo p6 --frame {n} --out ../t/p6_{n}.png --samples 16 --pct 40", 3) for n in (0, 6, 14, 22)]:
+            f.write(json.dumps({"t": int(old), "familyVersion": 1, "k": s["job_key"](bjob(c)), "proj": "bl", "memMB": 1100, "cpu": 0.3,
+                                "durationS": d, "rc": 0, "pss": True, "real": True}) + "\n")
+    os.utime(bl / "a_bancada.py", (old - 60, old - 60))
+    assert s["trusted"](s["estimate"](bjob(seq))) == 2
+    os.utime(bl / "a_bancada.py", None)
+    e = s["estimate"](bjob(seq))
+    assert e["samples"] == 2 and s["trusted"](e) == 0, e
+    # parente: --seq novo não herda a duração dos --frame de 3 s (outras opções, outro --samples/--pct)
+    p7 = s["estimate"](bjob("Blender -b -P a_bancada.py -- --modo p7 --seq ../seq/p7 --samples 40 --pct 100"))
+    assert p7["samples"] == 0 and p7["durationS"] >= 79, p7
+    # curta que passou muito da estimativa volta a ser pesada
+    est = {"durationS": 90, "samples": 2, "memMB": 1100, "cpu": 0.3}
+    assert s["is_short"]({"short": True, "startedAt": time.time() - 10, "est": est})
+    assert not s["is_short"]({"short": True, "startedAt": time.time() - 1000, "est": est})
+    print("PASS histórico confiável, família por opções de custo e curta que estourou", flush=True)
+
+    # D: emulador fora da fila sem uso há mais que simIdleH: desliga e grava; com cliente usando (maestro), não
+    tool = root / "adb"
+    tool.write_text('#!/bin/sh\npkill -f "^qemu-system-x86_64 -avd t -port ${2#emulator-}"\n')
+    tool.chmod(0o700)
+    envp = {**os.environ, "PATH": str(root) + os.pathsep + os.environ["PATH"]}
+    native["tune"].update(simIdleH=0.0005, simUseRx="maestro-e2e")  # padrão próprio: um maestro de verdade na máquina seguraria o teste
+    write(cfg / "native.json", native)
+    use = subprocess.Popen(["bash", "-c", "exec -a 'maestro-e2e test fluxo.yaml' sleep 60"])
+    children.append(use)
+    def sweep():
+        seen = root / "sim-seen.json"
+        if seen.exists(): write(seen, {**read(seen), "t": 0})
+        run("brake", "sample", env=envp, check=True)
+    sweep(); time.sleep(2.5); sweep()
+    assert alive(), "desligou com o maestro rodando"
+    use.terminate(); use.wait(timeout=5)
+    time.sleep(2.5); sweep()
+    wait_for(lambda: not alive())
+    logged = [json.loads(l) for l in (root / "brake.log").read_text().splitlines() if '"sim-off"' in l]
+    assert logged and logged[-1]["pid"] == emu_pid and "5999" in logged[-1]["cmd"], logged
+    native["tune"].update(simIdleH=0)
+    native["tune"].pop("simUseRx")
+    write(cfg / "native.json", native)
+    print("PASS emulador sem uso desliga sozinho e grava; em uso fica", flush=True)
 
     (root / "fake-brake.json").unlink(missing_ok=True)
     (root / "brake.json").unlink(missing_ok=True)

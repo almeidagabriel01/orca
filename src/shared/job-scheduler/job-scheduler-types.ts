@@ -4,6 +4,7 @@
 import type { FailureCause } from './job-failure-cause'
 
 export type { FailureCause } from './job-failure-cause'
+export type { PinnedSignature } from './job-pinned-signature'
 
 export type HostId = 'vps' | 'mac'
 
@@ -138,15 +139,6 @@ export type HostDecision = {
   source: 'learned' | 'heuristic' | 'exploration' | 'manual'
   macSuccesses: number
   macFailures: number
-}
-
-/** Assinatura fixa na VPS por falha de ambiente no Mac. */
-export type PinnedSignature = {
-  signature: string
-  label: string
-  reason: string
-  since: number
-  expiresAt: number | null
 }
 
 export type PlanEntry = {

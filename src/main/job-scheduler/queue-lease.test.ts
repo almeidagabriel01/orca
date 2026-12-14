@@ -139,7 +139,11 @@ describe('queue leases (the caller runs the command)', () => {
       lease: { ownerPid: 33, queuedAtMs: 1500 }
     })
     // Nunca no futuro.
-    const future = service.submit({ command: 'x', cwd: '/r', lease: { ownerPid: 11, queuedAtMs: 9e12 } })
+    const future = service.submit({
+      command: 'x',
+      cwd: '/r',
+      lease: { ownerPid: 11, queuedAtMs: 9e12 }
+    })
     expect([again.queuedAtMs, future.queuedAtMs]).toEqual([1500, 3000])
     service.cancel(future.id) // outro comando, outra estimativa: fora da disputa
     service.release(running.id, null)

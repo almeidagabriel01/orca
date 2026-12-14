@@ -284,9 +284,9 @@ describe('planejador', () => {
     ).toBe('vps')
     // Sem a conferência do script, comando fora da heurística do Mac fica na VPS.
     const plain = job('bash /tmp/claude-1002/x.sh', { estimate: known })
-    expect(planJobs([running, plain], caps(), {}, S, at).find((p) => p.jobId === plain.jobId)!.host).toBe(
-      'vps'
-    )
+    expect(
+      planJobs([running, plain], caps(), {}, S, at).find((p) => p.jobId === plain.jobId)!.host
+    ).toBe('vps')
   })
   it('grupo exclusivo serializa e memória limita admissão', () => {
     const a = job('supabase start'),

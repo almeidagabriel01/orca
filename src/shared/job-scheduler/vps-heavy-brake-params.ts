@@ -271,30 +271,6 @@ export const BRAKE_PARAMS: ParamDef[] = [
     'The scope memory limit while paused.',
     { min: 0, step: 64, unit: 'MB' }
   ),
-  num(
-    'tune.victimMemStepMB',
-    256,
-    'brake',
-    'Memory difference that ties',
-    'When choosing what to pause, a smaller memory difference is a tie and the newest command wins.',
-    { min: 0, step: 64, unit: 'MB' }
-  ),
-  num(
-    'tune.victimWriteStepMB',
-    1,
-    'brake',
-    'Disk write difference that ties',
-    'When choosing what to pause, a smaller write rate difference is a tie and the newest command wins.',
-    { min: 0, step: 1, unit: 'MB/s' }
-  ),
-  num(
-    'tune.victimCpuStep',
-    0.5,
-    'brake',
-    'CPU difference that ties',
-    'When choosing what to pause, a smaller CPU difference, in cores, is a tie and the newest command wins.',
-    { min: 0, step: 0.5 }
-  ),
   num('brake.nice', 10, 'brake', 'CPU priority (nice)', 'Higher is gentler on other work.', {
     min: 0,
     max: 19,

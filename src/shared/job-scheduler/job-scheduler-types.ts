@@ -219,14 +219,9 @@ export type SchedulerSettings = {
   /** Peso da média móvel (0..1) e percentil usado como estimativa. */
   emaAlpha: number
   estimatePercentile: 50 | 90
-  estimateTuning?: {
-    memPct: number
-    memFactor: number
-    tailPct: number
-    tailFactor: number
-    /** Só comandos que casam usam a cauda (como `tune.tailRx` do script); ausente = todos. */
-    tailRx?: string
-  }
+  estimateTuning?: { memPct: number; memFactor: number; tailPct: number; tailFactor: number }
+  /** Só comandos que casam usam a cauda (como `tune.tailRx` do script); ausente = todos. */
+  estimateTailRx?: string
   /** Crédito (ms de estimativa) por ms esperado: anti-starvation. */
   agingPerMs: number
   /** Peso da prioridade explícita no score (menor score roda antes). */

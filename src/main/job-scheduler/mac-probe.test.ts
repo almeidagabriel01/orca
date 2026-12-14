@@ -6,7 +6,11 @@ const found = (cwd: string) => JSON.stringify({ peer: 'mac', clone: cwd, cwd })
 describe('mac probe', () => {
   it('returns the Mac cwd only inside the clone, for the same peer', () => {
     expect(parseMacProbe(0, found('/r'), 'mac')).toBe('/r')
-    const moved = JSON.stringify({ peer: 'mac', clone: '/Users/g/DEV/r', cwd: '/Users/g/DEV/r/sub' })
+    const moved = JSON.stringify({
+      peer: 'mac',
+      clone: '/Users/g/DEV/r',
+      cwd: '/Users/g/DEV/r/sub'
+    })
     expect(parseMacProbe(0, moved, 'mac')).toBe('/Users/g/DEV/r/sub')
     expect(parseMacProbe(3, '', 'mac')).toBe(false)
     expect(parseMacProbe(0, found('/r'), 'outro')).toBe(false)

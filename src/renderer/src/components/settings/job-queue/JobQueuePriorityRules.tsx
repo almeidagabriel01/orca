@@ -84,9 +84,7 @@ export function JobQueuePriorityRules({
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              onUpdate(Object.fromEntries(KEYS.map((k) => [k, defaults[k]])))
-            }
+            onClick={() => onUpdate(Object.fromEntries(KEYS.map((k) => [k, defaults[k]])))}
           >
             {t('jobQueue.settings.restorePriority', 'Restore defaults')}
           </Button>

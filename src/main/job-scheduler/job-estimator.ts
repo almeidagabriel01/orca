@@ -54,7 +54,8 @@ export function estimateJob(job: JobRecord, history: JobHistory, s: SchedulerSet
         tuning.tailPct * 100
       )
     : st.p90Ms
-  const longTail = tailAllowed(tuning?.tailRx, job.command) && tail > st.p50Ms * (tuning?.tailFactor ?? 2)
+  const longTail =
+    tailAllowed(s.estimateTailRx, job.command) && tail > st.p50Ms * (tuning?.tailFactor ?? 2)
   const observed =
     s.estimatePercentile === 90 ? st.p90Ms : longTail ? tail : (st.p50Ms + st.meanMs) / 2
   const peaks = [...(entry.memoryPeaks ?? [])].sort((a, b) => a - b)

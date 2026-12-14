@@ -335,8 +335,10 @@ export async function planInputs(
     memPct: numberAt(params, 'tune.memPct', 0.5),
     memFactor: numberAt(params, 'tune.memFactor', 1),
     tailPct: numberAt(params, 'tune.tailPct', 0.9),
-    tailFactor: numberAt(params, 'tune.tailFactor', 2),
-    ...(typeof params['tune.tailRx'] === 'string' ? { tailRx: params['tune.tailRx'] } : {})
+    tailFactor: numberAt(params, 'tune.tailFactor', 2)
+  }
+  if (typeof params['tune.tailRx'] === 'string') {
+    effective.estimateTailRx = params['tune.tailRx']
   }
   if (params['brake.shortBypass'] === false) {
     effective.shortLaneSlots = 0

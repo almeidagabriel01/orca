@@ -21,10 +21,7 @@ import {
   type ParamDef,
   type ParamValue
 } from '../../shared/job-scheduler/vps-heavy-params'
-import {
-  autoMaxPatchToParams,
-  overlayAutoMax
-} from '../../shared/job-scheduler/vps-heavy-auto-max'
+import { autoMaxPatchToParams, overlayAutoMax } from '../../shared/job-scheduler/vps-heavy-auto-max'
 import { DEFAULT_LEASE_TUNING } from './lease-tuning'
 import { mirrorBrakeSettings, patchNative, planInputs, readParams } from './vps-heavy-config'
 
@@ -408,7 +405,10 @@ describe('concorrência da VPS com vps-heavy: native.json é a fonte única', ()
     const shown = overlayAutoMax(D, values)
     expect(shown.concurrencyFloor).toEqual({ vps: 3, mac: D.concurrencyFloor.mac })
     expect(shown.concurrencyCeiling).toEqual({ vps: 12, mac: D.concurrencyCeiling.mac })
-    expect(shown.memoryReserveBytes).toEqual({ vps: 1024 * 1024 ** 2, mac: D.memoryReserveBytes.mac })
+    expect(shown.memoryReserveBytes).toEqual({
+      vps: 1024 * 1024 ** 2,
+      mac: D.memoryReserveBytes.mac
+    })
     expect(shown).toMatchObject({
       concurrencyCpuLow: 0.7,
       concurrencyCpuHigh: 0.95,
@@ -435,10 +435,7 @@ describe('concorrência da VPS com vps-heavy: native.json é a fonte única', ()
       )
     ).toEqual({ minJobs: 4, reserveMB: 2048, raiseS: 90, cpuLow: 0.6 })
     expect(
-      autoMaxPatchToParams(
-        { concurrencyCeiling: { ...shown.concurrencyCeiling, mac: 7 } },
-        shown
-      )
+      autoMaxPatchToParams({ concurrencyCeiling: { ...shown.concurrencyCeiling, mac: 7 } }, shown)
     ).toEqual({})
     expect(autoMaxPatchToParams({ shortLaneSlots: 3 }, shown)).toEqual({})
   })

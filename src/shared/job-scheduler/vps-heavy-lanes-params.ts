@@ -178,6 +178,31 @@ export const LANES_PARAMS: ParamDef[] = [
     'Members that match are left out of a saved mix.',
     { regex: true }
   ),
+  // ---- freio: empate na escolha de quem pausar ----
+  num(
+    'tune.victimMemStepMB',
+    256,
+    'brake',
+    'Memory difference that ties',
+    'When choosing what to pause, a smaller memory difference is a tie and the newest command wins.',
+    { min: 0, step: 64, unit: 'MB' }
+  ),
+  num(
+    'tune.victimWriteStepMB',
+    1,
+    'brake',
+    'Disk write difference that ties',
+    'When choosing what to pause, a smaller write rate difference is a tie and the newest command wins.',
+    { min: 0, step: 1, unit: 'MB/s' }
+  ),
+  num(
+    'tune.victimCpuStep',
+    0.5,
+    'brake',
+    'CPU difference that ties',
+    'When choosing what to pause, a smaller CPU difference, in cores, is a tie and the newest command wins.',
+    { min: 0, step: 0.5 }
+  ),
   // ---- fora da fila ----
   bool(
     'brake.countOutside',

@@ -453,7 +453,14 @@ TUNE_DEF.update({
            (r"tsc", 1500, 120), (r"lint|eslint|oxlint", 1000, 60), (r"npm ci|pnpm install|npm install", 1500, 180),
            (r"playwright|e2e|maestro|lighthouse", 3000, 600), (r"remotion", 3000, 600)]
 })
-KEYWORDS = r"check:changed|xcodebuild|gradle|assemble|build|vitest|jest|pytest|test|tsc|oxlint|eslint|lint|npm ci|pnpm install|npm install|playwright|e2e|maestro|lighthouse|remotion"
+TUNE_DEF.update({
+    "keywordsRx": r"check:changed|xcodebuild|gradle|assemble|build|vitest|jest|pytest|test|tsc|oxlint|eslint|lint|npm ci|pnpm install|npm install|playwright|e2e|maestro|lighthouse|remotion",
+    "familyFileRx": r"\S+\.(?:[cm]?[jt]sx?|py|rb|go|java|kt|spec|test)",
+    "tailRx": r"playwright|e2e|maestro|lighthouse",
+    "cutRc": [143, -15, 130, -2, 137, -9],  # sinal, Ctrl-C ou OOM: a duração é só limite inferior
+    "durationFactor": 1.15,  # erro aceito vai de 0,5x a 1,5x da estimativa: o centro fica acima da mediana
+    "filesExp": 0.5,  # mesma família com outra quantidade de arquivos: duração x (arquivos agora / arquivos antes) ^ filesExp
+})
 def max_jobs(): return slots(MAXJOBS_FILE, "9")
 def fake(name):  # testes: HEAVY_STATE_DIR/fake-mem, fake-cpu
     try: return float(open(f"{SD}/{name}").read()) if SD else None
@@ -577,14 +584,17 @@ def norm(s):
 def family_key(command):
     command = re.sub(r"^(git push(?: --?\S+)* \S+) .*$", r"\1 <ref>", command)
     command = re.sub(r"(--(?:branch|ref|sha|run-id|id)(?:=| ))\S+", r"\1<id>", command)
-    file = r"\S+\.(?:[cm]?[jt]sx?|py|rb|go|java|kt|spec|test)"
+    file = "(?:" + tuned_rx("familyFileRx").pattern + ")"
     command = re.sub(r"(?<!\S)" + file + r"(?:\s+" + file + r")+(?=\s|$)", "<files>", command)
     return norm(command.strip())
+def file_count(command):  # arquivos citados no comando (a chave da família troca a lista por <files>)
+    return len(re.findall(r"(?<!\S)(?:" + tuned_rx("familyFileRx").pattern + r")(?=\s|$)", command))
 
-def job_key(d):
-    if d.get("family"): return d["family"]
+def job_key(d, old=False):  # old: formato das linhas sem familyVersion (palavras-chave no lugar do script, sem o caminho)
+    if d.get("family") and not old: return d["family"]
     a, cwd = d.get("argv") or [], d.get("cwd", "")
-    if not a: return family_key(d.get("command", ""))
+    key = norm if old else family_key
+    if not a: return key(d.get("command", ""))
     i = 1 if len(a) > 1 and re.fullmatch(r"(ba|z|da)?sh|python[\d.]*|node|bun", os.path.basename(a[0])) else 0
     x = os.path.join(cwd, a[i])
     try: body = open(x, errors="ignore").read(262144) if (i or "/" in a[0]) and os.path.isfile(x) else None
@@ -592,11 +602,14 @@ def job_key(d):
     if body is not None and (i or body.startswith("#!")):
         path = os.path.relpath(x, cwd) if cwd and x.startswith(cwd + "/") else a[i]
         if path.startswith("/tmp/"): path = "<tmp>/" + os.path.basename(path)
-        a = a[:i] + [path, "{" + ",".join(sorted(set(re.findall(KEYWORDS, body)))) + "}"] + a[i + 1:]
-    return family_key(" ".join(a))
+        a = a[:i] + ([] if old else [path]) + ["{" + ",".join(sorted(set(tuned_rx("keywordsRx").findall(body)))) + "}"] + a[i + 1:]
+    return key(" ".join(a))
 def proj_of(cwd):
     m = re.match(re.escape(HOME) + r"/(?:orca/workspaces/([^/]+)|projects/[^/]+/([^/]+))", cwd)
     return (m[1] or m[2]) if m else os.path.basename(cwd.rstrip("/"))
+def job_class(key):  # índice da 1ª classe que casa (None: nenhuma)
+    try: return next((n for n, (rx, _, _) in enumerate(tune("classes")) if re.search(rx, key)), None)
+    except (ValueError, TypeError, re.error): return None
 
 def estimate(d):
     cmd = d.get("command", "")
@@ -604,20 +617,23 @@ def estimate(d):
         for s, v in (json.load(open(f"{SD}/fake-est.json")) if SD else {}).items():
             if s in cmd: return {"memMB": v.get("memMB", 2000), "cpu": v.get("cpu", 1.5), "durationS": v.get("durationS", 300), "samples": v.get("samples", 1)}
     except Exception: pass
-    k, h, related = job_key(d), [], []
-    project = proj_of(d.get("cwd", ""))
-    prefix = family_prefix(k)
+    k, h, related, peers = job_key(d), [], [], []
+    keys = {k, family_key(job_key(d, old=True))}  # linha antiga de script: chave sem o caminho
+    project, kind = proj_of(d.get("cwd", "")), job_class(k)
+    prefixes = {family_prefix(k)}, {family_prefix(x) for x in keys}
     try:
         for l in open(HIST):
             try: r = json.loads(l)
             except ValueError: continue
             if r.get("kind") or not r.get("k"): continue
             previous = r["k"] if r.get("familyVersion") else family_key(r["k"])
-            if previous == k: h.append(r)
-            elif r.get("proj") == project and r.get("rc") == 0 and family_prefix(previous) == prefix:
-                related.append(r["durationS"])
+            new = bool(r.get("familyVersion"))
+            if previous == k or not new and previous in keys: h.append(r)
+            elif r.get("proj") == project and r.get("rc") == 0:
+                if family_prefix(previous) in prefixes[not new]: related.append(r["durationS"])
+                elif kind is not None and job_class(previous) == kind: peers.append(r["durationS"])  # sem parente: mesma classe no projeto
     except OSError: pass
-    return estimate_family(d, h, related)
+    return estimate_family(d, h, related or peers)
 
 def family_prefix(key):
     return tuple(key.split(None, 2)[:2])
@@ -628,24 +644,35 @@ def estimate_family(d, h, related=()):
     if mine: h = mine
     if any(r.get("rc") in (0, None) or r.get("durationS", 0) >= 15 for r in h): h = [r for r in h if r.get("rc") in (0, None) or r.get("durationS", 0) >= 15]  # falha em segundos não ensina consumo
     h = [dict(r, memMB=int(r["memMB"] * tune("failMemFactor"))) if r.get("resourceFail") else r for r in h]  # morreu por falta de recurso: o pico real foi maior
-    if h:
-        h = h[-max(1, int(tune("histN"))):]
-        completed = [r for r in h if r.get("rc") in (None, 0)] or h
-        def pct(k, q):
-            values = sorted(r[k] for r in (completed if k == "durationS" else h))
-            return values[max(0, min(len(values) - 1, math.ceil(len(values) * q) - 1))]
-        med, high = pct("durationS", 0.5), pct("durationS", tune("tailPct"))
-        return {"memMB": int(pct("memMB", tune("memPct")) * tune("memFactor")), "cpu": pct("cpu", 0.5),
-                "durationS": high if high > max(tune("smallS"), med * tune("tailFactor")) else med,
-                "p50S": med, "p90S": pct("durationS", 0.9), "samples": len(h)}
-    text = job_text(d)
+    n, text = max(1, int(tune("histN"))), job_text(d)
+    tail = tuned_rx("tailRx").search(text)
+    def pct(values, q):
+        values = sorted(values)
+        return values[max(0, min(len(values) - 1, math.ceil(len(values) * q) - 1))]
+    # duração: só execução inteira (cortada por sinal é limite inferior); sucesso antes de falha
+    ok = [r for r in h if r.get("rc") in (0, None)] or [r for r in h if r.get("rc") not in tune("cutRc") and r.get("durationS", 0) >= 15]
+    ok = ok[-n:]
+    if ok:
+        n0 = file_count(d.get("command", ""))
+        def scaled(r):  # vitest a.ts b.ts c.ts: mais arquivos, mais tempo
+            nr = r.get("files", 0) if r.get("familyVersion") else file_count(r["k"])
+            return r["durationS"] * ((n0 / nr) ** tune("filesExp") if n0 > 1 and nr > 1 else 1)
+        durations = [scaled(r) for r in ok]
+        med, high = pct(durations, 0.5), pct(durations, tune("tailPct"))
+        h = h[-n:]
+        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], 0.5),
+                "durationS": int((high if tail and high > med * tune("tailFactor") else med) * tune("durationFactor")),
+                "p50S": int(med), "p90S": int(high), "samples": len(ok)}
     try: mem, dur = next(((m, t) for rx, m, t in tune("classes") if re.search(rx, text)), (2000, 300))
     except (ValueError, TypeError, re.error): mem, dur = 2000, 300
     if related:
-        recent = sorted(related[-max(1, int(tune("histN"))):])
+        recent = sorted(related[-n:])
         dur = recent[len(recent) // 2]
-        if re.search(r"playwright|e2e|maestro|lighthouse", text):
-            dur = max(dur, recent[min(len(recent)-1, math.ceil(len(recent) * tune("tailPct")) - 1)])
+        if tail: dur = max(dur, pct(recent, tune("tailPct")))
+    if h:  # só execuções cortadas ou falhas rápidas: a memória vem delas, a duração é pelo menos a maior delas
+        h = h[-n:]
+        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], 0.5),
+                "durationS": max(dur, max(r.get("durationS", 0) for r in h)), "samples": 0}
     # sem histórico: memória pequena (sobe pelo RSS medido na subida); só o que já derrubou a máquina parte grande
     mem = 8000 if d.get("exclusive") else mem if re.search(r"check:changed", text) else tune("unknownMB")
     return {"memMB": mem, "cpu": 1.0, "durationS": dur, "samples": 0}
@@ -671,6 +698,7 @@ def hist_event(kind, d, **kw):  # linha que não é execução (desistiu sem vag
 def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (hold e moved não chegam aqui)
     r = {"t": int(time.time()), "familyVersion": 1, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), "memMB": int(peak),
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {})}
+    if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
     r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
     hist_write(r)

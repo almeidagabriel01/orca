@@ -53,6 +53,23 @@ SSH
   cat "$T/found"
   grep -Fq "$W/roots/repo/sub" "$T/found"
   echo "PASS mac-probe encontrou o mesmo remoto e subdiretório"
+  # cópia do mac-job: worktree em pasta oculta dentro das raízes; o move-host aceita se remoto e subdiretório batem
+  git -C "$W/roots/repo" worktree add -q --detach "$W/roots/.mac-wt/mj-x"
+  mkdir -p "$W/roots/.mac-wt/mj-x/sub" "$W/fora"
+  git -C "$W/roots/repo" worktree add -q --detach "$W/fora/mj-y"; mkdir -p "$W/fora/mj-y/sub"
+  git init -q "$W/roots/.mac-wt/outro"; git -C "$W/roots/.mac-wt/outro" remote add origin https://example.invalid/orca/outro.git; mkdir -p "$W/roots/.mac-wt/outro/sub"
+  (exec -a vps-heavy sleep 120) & wrapper=$!
+  printf '{"pid":%s,"status":"waiting","argv":["true"],"cwd":"%s","queuedAt":1}\n' "$wrapper" "$W/repo/sub" > "$Q/jobs/$wrapper.json"
+  mv_() { rc=0; v move-host "$wrapper" mac "$1" 2>"$T/error" || rc=$?; cat "$T/error"; }
+  for bad in "$W/roots/.mac-wt/outro/sub" "$W/fora/mj-y/sub" "$W/roots/.mac-wt/mj-x"; do
+    mv_ "$bad"; [[ $rc == 1 ]] && grep -q "sem clone confirmado" "$T/error" && [[ ! -e $Q/move/$wrapper ]]
+  done
+  echo "PASS move-host recusa outro remoto, cópia fora das raízes e subdiretório errado"
+  mv_ "$W/roots/.mac-wt/mj-x/sub"
+  ! grep -q "sem clone confirmado" "$T/error"
+  grep -q "não respondeu ao pedido de mover" "$T/error"  # passou a conferência; o wrapper de mentira não troca de host
+  kill "$wrapper"; wait "$wrapper" || true; unset wrapper
+  echo "PASS move-host aceita a cópia do mac-job em ~/DEV/.mac-wt (mesmo remoto e subdiretório)"
   exit 0
 fi
 MAC=${MAC:-mac}; MROOT=.cache/orca-offload-e2e

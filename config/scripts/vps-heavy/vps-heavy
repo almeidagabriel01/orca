@@ -1534,6 +1534,10 @@ def found(d):
         print(json.dumps({"clone": os.path.realpath(d), "cwd": cwd})); sys.exit(0)
     have = (git(d, "for-each-ref", "--count=300", "--sort=-committerdate", "--format=%(objectname)") or "").split()
     print(json.dumps({"clone": d, "have": have + [git(d, "rev-parse", "HEAD")]})); sys.exit(0)
+# caminho pedido (cópia do mac-job em ~/DEV/.mac-wt, pasta oculta que a varredura pula): vale a raiz git dele,
+# se fica dentro de uma das raízes e tem o mesmo remoto e o mesmo subdiretório (found confere)
+top = git(q["target"], "rev-parse", "--show-toplevel") if q.get("target") and "rel" in q and os.path.isdir(q["target"]) else None
+if top and any(os.path.commonpath([os.path.realpath(os.path.expanduser(r)), os.path.realpath(top)]) == os.path.realpath(os.path.expanduser(r)) for r in q["roots"]): found(top)
 partial = None  # clone raso ou parcial não serve de semente: só se não houver um completo
 for root in q["roots"]:
     root = os.path.expanduser(root)

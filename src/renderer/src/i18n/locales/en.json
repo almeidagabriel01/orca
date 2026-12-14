@@ -36137,6 +36137,38 @@
         "filesExp": {
           "label": "File count exponent",
           "description": "With 2 or more files on the command line, the duration scales by (files now / files before) to this power."
+        },
+        "macRealMem": {
+          "label": "Mac: real memory",
+          "description": "Measures each process by its physical footprint (the Activity Monitor number) and free memory as Activity Monitor does. Off: RSS and memory_pressure, which miss compressed memory and swap."
+        },
+        "simIdleH": {
+          "label": "Turn off an unused emulator after",
+          "description": "An emulator or simulator outside the queue with no test, client or lock for this long is shut down and logged. 0 never turns it off."
+        },
+        "simUseRx": {
+          "label": "Processes that use an emulator (regex)",
+          "description": "While a process matches, no emulator or simulator is turned off."
+        },
+        "costArgRx": {
+          "label": "Options that change the cost (regex)",
+          "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command."
+        },
+        "staleFileRx": {
+          "label": "Files that invalidate history (regex)",
+          "description": "If a file named in the command changed after a past run, that run no longer counts as reliable history (short lane and brake floor)."
+        },
+        "shortOverrun": {
+          "label": "Short command that overruns",
+          "description": "A short command running longer than this many times its estimate (and the short limit) counts as heavy again: it takes a slot, blocks the brake floor and can be paused."
+        },
+        "dedupeIgnoreRx": {
+          "label": "Options ignored when merging duplicates (regex)",
+          "description": "Two runs of the same command in the same folder that differ only in these options count as one: the second reuses the first result."
+        },
+        "sessionMaxWaiting": {
+          "label": "Waiting jobs per agent session",
+          "description": "Above this a session’s next job waits outside the queue, so jobs from other sessions get ahead. 0 has no limit."
         }
       },
       "autoMax": {

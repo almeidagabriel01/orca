@@ -36578,6 +36578,38 @@
         "filesExp": {
           "label": "Expoente do número de arquivos",
           "description": "Com 2 ou mais arquivos na linha de comando, a duração escala por (arquivos agora / arquivos antes) elevado a este valor."
+        },
+        "macRealMem": {
+          "label": "Mac: memória real",
+          "description": "Mede cada processo pela memória física (o número do Monitor de Atividade) e a memória livre como o Monitor de Atividade. Desligado: RSS e memory_pressure, que não contam memória comprimida nem swap."
+        },
+        "simIdleH": {
+          "label": "Desligar emulador sem uso depois de",
+          "description": "Emulador ou simulador fora da fila sem teste, cliente ou trava por este tempo é desligado, e o caso vai para o log. 0 nunca desliga."
+        },
+        "simUseRx": {
+          "label": "Processos que usam o emulador (regex)",
+          "description": "Enquanto um processo casar, nenhum emulador ou simulador é desligado."
+        },
+        "costArgRx": {
+          "label": "Opções que mudam o custo (regex)",
+          "description": "Comando com outro valor numa destas opções, ou com outras opções, não herda a duração de um comando parecido."
+        },
+        "staleFileRx": {
+          "label": "Arquivos que invalidam o histórico (regex)",
+          "description": "Se um arquivo citado no comando mudou depois de uma execução, ela deixa de ser histórico confiável (faixa curta e piso do freio)."
+        },
+        "shortOverrun": {
+          "label": "Comando curto que estourou",
+          "description": "Comando curto rodando há mais que este número de vezes a estimativa (e o limite da faixa curta) volta a contar como pesado: ocupa vaga, barra o piso do freio e pode ser pausado."
+        },
+        "dedupeIgnoreRx": {
+          "label": "Opções ignoradas ao juntar repetidos (regex)",
+          "description": "Duas execuções do mesmo comando na mesma pasta que só mudam nestas opções contam como uma: a segunda reaproveita o resultado da primeira."
+        },
+        "sessionMaxWaiting": {
+          "label": "Jobs esperando por sessão de agente",
+          "description": "Acima disto, o próximo job da sessão espera fora da fila, e os jobs das outras sessões passam à frente. 0 é sem limite."
         }
       },
       "autoMax": {

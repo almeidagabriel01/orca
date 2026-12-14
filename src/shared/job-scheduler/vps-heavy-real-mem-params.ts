@@ -1,0 +1,69 @@
+import type { ParamDef } from './vps-heavy-param-types'
+import { bool, num, text } from './vps-heavy-param-types'
+
+/** Memória real no Mac, histórico confiável, emulador esquecido, quase-duplicados e teto por sessão (14/12/2026). */
+export const REAL_MEM_PARAMS: ParamDef[] = [
+  bool(
+    'tune.macRealMem',
+    true,
+    'mac',
+    'Mac: real memory',
+    'Measures each process by its physical footprint (the Activity Monitor number) and free memory as Activity Monitor does. Off: RSS and memory_pressure, which miss compressed memory and swap.'
+  ),
+  num(
+    'tune.simIdleH',
+    6,
+    'mac',
+    'Turn off an unused emulator after',
+    'An emulator or simulator outside the queue with no test, client or lock for this long is shut down and logged. 0 never turns it off.',
+    { min: 0, step: 1, unit: 'h' }
+  ),
+  text(
+    'tune.simUseRx',
+    'maestro|xcodebuild|simctl|xctest|detox|appium|flutter|fastlane|gradle.*(?:connected|install)|(?:^|/)adb\\s(?!.*fork-server)',
+    'mac',
+    'Processes that use an emulator (regex)',
+    'While a process matches, no emulator or simulator is turned off.',
+    { regex: true }
+  ),
+  text(
+    'tune.costArgRx',
+    'samples|pct|percent|res(?:olution)?|width|height|scale|quality|fps|frames|threads|workers|shard',
+    'estimate',
+    'Options that change the cost (regex)',
+    'A command with another value for one of these options, or with other options, does not borrow the duration of a related command.',
+    { regex: true }
+  ),
+  text(
+    'tune.staleFileRx',
+    '\\.(?:py|sh|rb|json|ya?ml|blend)$',
+    'estimate',
+    'Files that invalidate history (regex)',
+    'If a file named in the command changed after a past run, that run no longer counts as reliable history (short lane and brake floor).',
+    { regex: true }
+  ),
+  num(
+    'tune.shortOverrun',
+    3,
+    'shortLane',
+    'Short command that overruns',
+    'A short command running longer than this many times its estimate (and the short limit) counts as heavy again: it takes a slot, blocks the brake floor and can be paused.',
+    { min: 1, step: 0.5, unit: 'x' }
+  ),
+  text(
+    'tune.dedupeIgnoreRx',
+    'workers|max-workers|maxWorkers|reporter',
+    'admission',
+    'Options ignored when merging duplicates (regex)',
+    'Two runs of the same command in the same folder that differ only in these options count as one: the second reuses the first result.',
+    { regex: true }
+  ),
+  num(
+    'tune.sessionMaxWaiting',
+    4,
+    'admission',
+    'Waiting jobs per agent session',
+    'Above this a session’s next job waits outside the queue, so jobs from other sessions get ahead. 0 has no limit.',
+    { min: 0, step: 1 }
+  )
+]

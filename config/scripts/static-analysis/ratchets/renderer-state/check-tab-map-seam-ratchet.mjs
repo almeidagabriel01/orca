@@ -57,6 +57,8 @@ export const CONSUMERS = new Map([
         'sameCapturedInput',
         'sameStatusInput',
         'sameSemanticTab',
+        // One projection input's agent change, never a tab-map walk.
+        'agentCompanionWrites',
         'readBotBackgroundSessionTabs',
         'subscribeBotBackgroundSessionTabs',
         'withBotSessions',

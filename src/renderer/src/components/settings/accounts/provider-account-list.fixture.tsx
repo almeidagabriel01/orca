@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
-import type {
-  ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState
-} from '../../../../../shared/agent-accounts/managed-account-types'
+import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
+import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import { indexAccountUsageObservations } from '../../../../../shared/agent-usage/rate-limits/account-usage-observations'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
@@ -384,7 +382,8 @@ export const claudeSystemDefaultExpired = defineFixture({
       visibleClaudeAccounts: [],
       systemClaudeActive: true,
       setRemoveClaudeTarget: () => {},
-      setRenameTarget: () => {},
+      editingNameKey: null,
+      setEditingNameKey: () => {},
       renameAccount: async () => {},
       renamingAccountKeys: new Set(),
       runClaudeAccountAction: async () => {},
@@ -394,6 +393,8 @@ export const claudeSystemDefaultExpired = defineFixture({
       systemCodexActive: true,
       systemCodexNeedsSignIn: false,
       systemCodexMissingSignIn: false,
+      codexCliMissing: false,
+      cliPresence: { installed: () => true, refresh: async () => [] },
       systemCodexIdentity: undefined,
       activeCodexAuthWarning: null,
       activeCodexAccountId: null,

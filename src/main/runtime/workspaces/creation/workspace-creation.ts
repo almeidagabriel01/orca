@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: upstream keeps this file at exactly 300 lines; the fork adds the host empty-workspace choice. */
 import type {
   WorktreeLineageInput,
   WorktreeLineageResolution
@@ -22,7 +21,6 @@ import { getRepoExecutionHostId } from '../../../../shared/execution-host/execut
 import { withProjectWorktreeCreate } from '../../../workspaces/creation/worktree-create-in-flight'
 import { extendOrcaWorktreeSettle } from '../../../ipc/worktrees/listing/orca-worktree-mutation-echo'
 import { createdWorktreeLifecycleIdentity } from '../lifecycle/worktree-lifecycle-event'
-import { emptyWorkspaceSkipsHostShell } from '../../../../shared/workspace/activation/empty-workspace-surface'
 
 export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWithGroupFolderSetup {
   abstract resolveLineageForWorktreeCreate(
@@ -241,7 +239,7 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
     extendOrcaWorktreeSettle(repo.id)
     notifyLineageRepos(this.notifyWorktreesChanged.bind(this), repo.id, lineage?.parentWorktreeId)
     const terminalResult = await startRuntimeLocalWorktreeTerminals({
-      request: args,
+      request: { ...args, emptySurface: createSettings },
       repo,
       worktree,
       setup,
@@ -251,7 +249,6 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
       startupLaunchRuntime: startup.startupLaunchRuntime,
       createdWithAgent: startup.effectiveCreatedWithAgent,
       promisedAgentChat: args.promisedAgentChat,
-      emptySurfaceSkipsShell: emptyWorkspaceSkipsHostShell(createSettings),
       draftPaste: startup.effectiveDraftPaste,
       warning: preparedSetup.warning,
       ports: this.localWorktreeTerminalPorts(args, activationCallbacks.local, worktree)

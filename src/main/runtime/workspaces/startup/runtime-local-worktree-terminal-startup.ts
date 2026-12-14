@@ -15,6 +15,10 @@ import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/
 import type { TerminalCreateOptions } from '../../terminal/launch/terminal-create-options'
 import { ownerSurfacing } from '../../terminal/launch/terminal-presentation'
 import type { RuntimeManagedWorktreeCreateArgs } from '../creation/runtime-managed-worktree-create-types'
+import {
+  emptyWorkspaceSkipsHostShell,
+  type EmptyWorkspaceSurfaceSettings
+} from '../../../../shared/workspace/activation/empty-workspace-surface'
 import type {
   WorktreeStartupDraftPaste,
   WorktreeStartupFollowup
@@ -61,7 +65,10 @@ export type RuntimeLocalWorktreeTerminalStartupResult = {
 }
 
 export async function startRuntimeLocalWorktreeTerminals(args: {
-  request: Omit<RuntimeManagedWorktreeCreateArgs, 'repoSelector' | 'name'>
+  /** emptySurface: the host's empty-workspace choice; a non-shell one is shown by the opening client. */
+  request: Omit<RuntimeManagedWorktreeCreateArgs, 'repoSelector' | 'name'> & {
+    emptySurface?: EmptyWorkspaceSurfaceSettings
+  }
   repo: Pick<Repo, 'id'>
   worktree: Worktree
   setup?: CreateWorktreeResult['setup']
@@ -72,8 +79,6 @@ export async function startRuntimeLocalWorktreeTerminals(args: {
   startupLaunchRuntime?: AgentLaunchRuntime | Error
   createdWithAgent?: TuiAgent
   promisedAgentChat?: boolean
-  /** The host's empty-workspace choice is not a shell; the client that opens the workspace shows it. */
-  emptySurfaceSkipsShell?: boolean
   draftPaste?: WorktreeStartupDraftPaste
   warning?: string
   ports: RuntimeLocalWorktreeTerminalPorts
@@ -263,7 +268,7 @@ function callerProvidesInitialSurface(
   // Background agent creates already leave their initial surface to the caller.
   return (
     args.promisedAgentChat === true ||
-    args.emptySurfaceSkipsShell === true ||
+    emptyWorkspaceSkipsHostShell(args.request.emptySurface ?? {}) ||
     (args.createdWithAgent !== undefined &&
       args.request.activate !== true &&
       args.request.runHooks !== true)

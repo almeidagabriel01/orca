@@ -60,6 +60,7 @@ export function isWriteBehindLayoutCommand(command: Pick<LayoutCommand, 'type'>)
     case 'renameTab':
     case 'renamePane':
     case 'setTabProps':
+    case 'setTabDock':
     case 'setChatPane':
     case 'promotePreviewTab':
     case 'clearEditorFileUntitled':

@@ -23,11 +23,12 @@ function create(emptySurfaceSkipsShell?: boolean) {
     createTerminal,
     run: () =>
       startRuntimeLocalWorktreeTerminals({
-        request: {},
+        request: emptySurfaceSkipsShell
+          ? { emptySurface: { emptyWorkspaceSurface: 'nothing' } }
+          : {},
         repo: { id: 'repo' },
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a plain create with no setup or startup reads only id and path.
         worktree: { id: 'repo::/w', path: '/w' } as Worktree,
-        ...(emptySurfaceSkipsShell ? { emptySurfaceSkipsShell } : {}),
         ports
       })
   }

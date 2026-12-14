@@ -117,6 +117,7 @@ describe('a Home Chat for each person', () => {
     // The fork's in-place agent switch: providerSegments, no switch fence.
     const switchAgentInChat = async (sessionId: string, provider: Bot['agent']) => {
       await current.host.close(sessionId, 'evict')
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test store is the real AgentSessionStore, whose private state field this reads.
       const { state } = current.store as unknown as { state: AgentSessionStoreState }
       commitAgentSessionAgentSwitchRecord(state, {
         sessionId,

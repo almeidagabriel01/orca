@@ -12,6 +12,7 @@ import { ADMISSION_PARAMS } from './vps-heavy-admission-params'
 import { HOSTS_PARAMS } from './vps-heavy-hosts-params'
 import { LOGS_PARAMS } from './vps-heavy-logs-params'
 import { REAL_MEM_PARAMS } from './vps-heavy-real-mem-params'
+import { REAP_PARAMS } from './vps-heavy-reap-params'
 export type {
   ParamClass,
   ParamDef,
@@ -31,7 +32,8 @@ export const PARAM_GROUP_TITLES: Record<ParamGroupId, string> = {
   outside: 'Load from outside the queue',
   mac: 'Mac',
   orca: 'Link to Orca',
-  logs: 'Logs and history size'
+  logs: 'Logs and history size',
+  reap: 'Cleanup of stuck locks and processes'
 }
 
 export const VPS_HEAVY_PARAMS: ParamDef[] = [
@@ -40,7 +42,8 @@ export const VPS_HEAVY_PARAMS: ParamDef[] = [
   ...ADMISSION_PARAMS,
   ...HOSTS_PARAMS,
   ...LOGS_PARAMS,
-  ...REAL_MEM_PARAMS
+  ...REAL_MEM_PARAMS,
+  ...REAP_PARAMS
 ]
 
 export const PARAMS_BY_PATH: ReadonlyMap<string, ParamDef> = new Map(

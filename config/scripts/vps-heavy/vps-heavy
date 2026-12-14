@@ -130,6 +130,8 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
      vps-heavy mac-probe <cwd>         confirma o clone e o subdiretório no Mac antes de mover
      vps-heavy brake [sample|resume [pid]]    estado do freio de sobrecarga; resume retoma jobs pausados já
      vps-heavy priority [ls|set <projeto> [--for 2h]|clear [<projeto>]]   projeto que passa à frente na espera
+     vps-heavy reap [--dry-run]        faxina: trava presa, órfão parado, tail de arquivo apagado, job sem agente
+                                       e estado sem dono (roda sozinha a cada tune.reapEveryS; --dry-run só lista)
 """
 def usage(): sys.stderr.write(USAGE); sys.exit(2)
 def die(msg): print(f"vps-heavy: {msg}", file=sys.stderr); sys.exit(1)
@@ -419,7 +421,7 @@ def op_ls(fmt):
         print(json.dumps({"version": 2, "slots": n, "fastSlots": fast_slots(), "jobs": jobs, "hostname": socket.gethostname(),
                           "features": ["move-host", "brake", "project-priority", "move-to", "priority-pause"], "peers": peers(), "capacity": cap, "outside": out[:50],
                           "brake": brake_state() or None, "priorities": pp,
-                          "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals()})); return
+                          "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals(), "reap": reap_summary()})); return
     now = int(time.time())
     print(f"vagas: {n} (rápidas: {fast_slots()})  rodando: {len(run)}  esperando: {len(wait)}")
     for j in jobs:
@@ -452,6 +454,9 @@ def op_ls(fmt):
         print("fora da fila: pid cmd rssMB cpu%")
         for r in out[:10]: print(f"  {r['pid']:>8} {r['command'][:60]}  {r['rssMB']}MB  {r['cpu']}%  há {r['etimeS'] // 3600}h{r['etimeS'] % 3600 // 60:02d}")
     for s, pid, c in stuck: print(f"trava presa: lockfile {s} por pid {pid} ({c[:60]})")
+    rp = reap_summary()
+    if rp["last"]: e = rp["last"]; print(f"faxina {time.strftime('%d/%m %H:%M', time.localtime(e['t']))}: {REAP_DONE.get(e['act'], e['act'])} {e['pid']} ({e['why']})")
+    if rp["warn"]: print(f"faxina: {len(rp['warn'])} aviso(s); detalhes em vps-heavy reap --dry-run")
 
 # ---- admit ------------------------------------------------------------------------------------
 # Admissão por recurso na faixa pesada: começa quem cabe na memória livre (descontada a reserva dos que rodam)
@@ -2243,6 +2248,8 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
     try:
         try: sim_sweep(now)
         except Exception: pass
+        try: reap_gate(now)  # faxina: não depende do freio ligado
+        except Exception: pass
         st = jload(BRAKE_MEM, {}); marks = [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]
         for p in marks:  # dono morto ou tempo máximo: nunca fica congelado
             m = paused_marker(p) or {}
@@ -2411,6 +2418,228 @@ def op_brake(a):
         print(f"retomados: {n}"); return 0
     print(json.dumps(st, indent=1) if st else "sem estado recente do freio"); return 0
 
+# ---- faxina (reap): travas e processos parados que seguram a fila ---------------------------
+# Mata só com regra certa (árvore só de shell/sleep, arquivo apagado, agente morto e sem CPU); o resto só avisa
+# (reap.log + ls). Emulador e simulador (SIM_PAT) ficam com o sim_sweep. Solta pelo laço do freio (reap_gate).
+REAP_LOG, REAP_STATE, REAP_LOCK, REAP_STAMP = f"{Q}/reap.log", f"{Q}/reap.json", f"{Q}/reap.lock", f"{Q}/reap.stamp"
+TUNE_DEF.update({
+    "reapEnabled": True,
+    "reapWarnOnly": False,  # só avisa, nunca mata nem apaga
+    "reapEveryS": 600,  # intervalo entre passadas automáticas
+    "reapLocks": ["~/.mac-sim-lock", "~/.mac-emu-lock"],  # travas vigiadas
+    "reapLockS": 21600,  # dono da trava só com shell/sleep, órfão e mais velho que isto: mata
+    "reapOrphanS": 10800,  # teste/build órfão mais velho que isto e sem CPU por reapIdleS: mata
+    "reapIdleS": 1800,  # sem CPU (nem escrita, no Linux) por este tempo
+    "reapCpuPct": 1,  # média abaixo disto (% de um núcleo) conta como sem CPU
+    "reapWaitS": 1800,  # job esperando há mais que isto com o agente que pediu morto: cancela
+    "reapTailS": 1800,  # tail -f/-F com o arquivo sumido há mais que isto: mata o tail
+    "reapProtectRx": r"\b(?:orca[\w.-]*|claude|codex|agy|sshd|dockerd|containerd[\w-]*|com\.docker\.\w+|OrbStack\w*|orbstack[\w-]*|Runner\.\w+|vps-heavy|heavy|GradleDaemon|KotlinCompileDaemon)\b",
+    "reapLogMaxMB": 1,  # reap.log
+    "reapLogKeep": 2000,
+})
+SLEEPY = {"sh", "bash", "zsh", "dash", "fish", "sleep", "lockf", "flock"}
+INIT_COMMS = {"systemd", "launchd", "init"}
+REAP_DONE = {"kill": "matou", "stop": "parou", "cancel": "cancelou", "rm": "apagou", "warn": "avisou"}
+def is_agent(args):  # quem pede o job: o programa é claude/codex/agy (ou node/bun rodando um deles); se morrer, ninguém lê o resultado
+    n = [os.path.basename(x).lstrip("-") for x in args.split()[:2]]
+    return bool(n) and (n[0] in ("claude", "codex", "agy") or len(n) > 1 and n[0] in ("node", "bun") and bool(re.match(r"(?:claude|codex)\b", n[1])))
+
+def reap_ps():  # {pid: {ppid, pgid, uid, start, ageS, cpuS, args}}; sem cache: a faxina só lê
+    out, now = {}, time.time()
+    for l in subprocess.run(["ps", "-Ao", "pid=,ppid=,pgid=,uid=,etime=,time=,args="], capture_output=True, text=True).stdout.splitlines():
+        f = l.split(None, 6)
+        try:
+            age = int(ps_secs(f[4]))
+            out[f[0]] = {"ppid": f[1], "pgid": f[2], "uid": int(f[3]), "start": int(now) - age, "ageS": age, "cpuS": ps_secs(f[5]), "args": f[6] if len(f) > 6 else ""}
+        except (ValueError, IndexError): pass
+    return out
+def asker_of(pid, ps=None):  # agente mais próximo acima do wrapper: {pid, start} ou None
+    ps = ps or reap_ps(); p = ps.get(str(pid), {}).get("ppid")
+    for _ in range(64):
+        if not p or p in ("0", "1") or p not in ps: return None
+        if is_agent(ps[p]["args"]): return {"pid": int(p), "start": ps[p]["start"]}
+        p = ps[p]["ppid"]
+    return None
+def asker_dead(a, ps): return bool(a) and not (str(a["pid"]) in ps and abs(ps[str(a["pid"])]["start"] - a["start"]) <= 3)
+def exe(args): return os.path.basename((args.split() or [""])[0]).lstrip("-")
+def ago(s): return f"{s // 3600}h{s % 3600 // 60:02d}" if s >= 3600 else f"{s // 60}min"
+def tail_files(args):  # arquivos de um `tail -f/-F`; None: não segue arquivo, sai sozinho (--pid) ou não dá para saber
+    a, out, skip = args.split()[1:], [], False
+    if not any(re.fullmatch(r"-[a-zA-Z0-9]*[fF][a-zA-Z0-9]*|--follow(=\S+)?|--retry", x) for x in a) or any(x.startswith("--pid") for x in a): return None
+    for x in a:
+        if skip: skip = False
+        elif x in ("-n", "-c", "-s", "-b", "--lines", "--bytes", "--sleep-interval", "--max-unchanged-stats"): skip = True
+        elif not x.startswith("-"): out.append(x)
+    return out or None
+
+def fd_ino(p, path):  # inode do `path` que p tem aberto (também já apagado); None: não tem ou não dá para ver
+    if LINUX:
+        try:
+            for fd in os.listdir(f"/proc/{p}/fd"):
+                if os.readlink(f"/proc/{p}/fd/{fd}") in (path, path + " (deleted)"): return os.stat(f"/proc/{p}/fd/{fd}").st_ino
+        except OSError: pass
+        return None
+    try: out = subprocess.run(["lsof", "-a", "-p", str(p), "-Fin"], capture_output=True, text=True, timeout=10).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired): return None
+    for a, b in zip(out, out[1:]):
+        if a[:1] == "i" and b == "n" + path: return int(a[1:])
+    return None
+def reap_log(e):
+    try:
+        with open(REAP_LOG, "a") as f: f.write(json.dumps(e, ensure_ascii=False) + "\n")
+        if os.path.getsize(REAP_LOG) > tune("reapLogMaxMB") << 20: save(REAP_LOG, "".join(open(REAP_LOG).readlines()[-tune("reapLogKeep"):]))
+    except OSError: pass
+
+def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel|rm (certo), warn (só avisa), wait (precisa durar mais), skip
+    now, ps, uid = int(time.time()), reap_ps(), os.getuid()
+    st = jload(REAP_STATE, {}); seen, keep, found = st.get("seen", {}), {}, []
+    kids = {}
+    for p, i in ps.items(): kids.setdefault(i["ppid"], []).append(p)
+    def sub(r):
+        out, todo = [], [r]
+        while todo: x = todo.pop(); out.append(x); todo += kids.get(x, [])
+        return out
+    mine, p = set(), str(os.getpid())
+    while p in ps and p not in mine: mine.add(p); p = ps[p]["ppid"]
+    inside = queue_ctx(ps)
+    # testes: regras de processo só com SD/reap-scope (a pasta do teste); sem ele, só fila e estado
+    scope = (open(f"{SD}/reap-scope").read().strip() or None if os.path.exists(f"{SD}/reap-scope") else None) if SD else ""
+    def away(args): return scope is None or bool(scope) and scope not in args
+    fake_init = set(open(f"{SD}/fake-init").read().split()) if SD and os.path.exists(f"{SD}/fake-init") else set()
+    prot = tuned_rx("reapProtectRx")
+    def orphan(p):  # adotado pelo init/launchd/systemd: quem o lançou já morreu
+        pp = ps[p]["ppid"]; return pp == "1" or pp in fake_init or exe(ps.get(pp, {}).get("args", "")) in INIT_COMMS
+    def guarded(t, queue=True):  # proteção, simulador, o próprio reap, outro usuário, job da fila
+        return any(prot.search(" ".join(os.path.basename(w) for w in ps[x]["args"].split())) or SIM_PAT.search(ps[x]["args"]) or x in mine or ps[x]["uid"] != uid or queue and inside(x) for x in t)
+    def still(key, p, window, cpu=None, io=0):  # condição vale desde `window` s, com CPU e escrita paradas
+        r = seen.get(key)
+        busy = r and cpu is not None and (cpu - r["cpu"] > tune("reapCpuPct") / 100 * max(now - r["at"], 1) or io - r.get("io", 0) > 1 << 20)
+        if not r or abs(r["start"] - ps[p]["start"]) > 3 or busy: r = {"start": ps[p]["start"], "at": now, "cpu": cpu, "io": io}
+        keep[key] = r
+        return now - r["at"] >= window, now - r["at"]
+    def add(act, rule, p, why, age=None, cmd=None):
+        found.append({"act": act, "rule": rule, "pid": int(p), "ageS": ps[p]["ageS"] if age is None else int(age), "why": why, "cmd": (cmd or ps.get(p, {}).get("args", ""))[:200]})
+    def io_of(t): return sum(written_bytes(x) for x in t) if LINUX else 0
+    # (a) dono de trava vigiada sem trabalho embaixo
+    for path in tune("reapLocks") if isinstance(tune("reapLocks"), list) else ():
+        path = os.path.expanduser(str(path))
+        try: cur = os.stat(path)
+        except OSError: cur = None
+        # lockf sem -k (macOS) apaga o arquivo ao sair: quem já esperava fica com a trava velha e roda junto com quem abre a nova
+        for c, i in ps.items():
+            if exe(i["args"]) not in ("lockf", "flock") or path not in i["args"].split() or i["ageS"] < 5 or away(i["args"]) or guarded([c], False): continue
+            ino = fd_ino(c, path)
+            if kids.get(c):
+                if ino is not None and (not cur or ino != cur.st_ino): add("warn", "trava-k", c, f"segura {path} já apagado (lockf sem -k): outro pode rodar junto")
+            elif ino is not None and (not cur or ino != cur.st_ino):  # sem fd visível (macOS espera no open) não há prova
+                add("kill", "trava-k", c, f"espera {path} que já foi apagado (lockf sem -k); solto para não rodar junto")
+        if not cur: continue
+        try: hold = set(subprocess.run(["lsof", "-t", "--", path], capture_output=True, text=True, timeout=20).stdout.split())
+        except (OSError, subprocess.TimeoutExpired): continue
+        for r in sorted(hold):
+            if r not in ps or ps[r]["ppid"] in hold or away(ps[r]["args"]): continue
+            t = sub(r)
+            if any(SIM_PAT.search(ps[x]["args"]) for x in t): add("skip", "trava", r, f"{path}: emulador/simulador, fica com o sim_sweep"); continue
+            if guarded(t) or ps[r]["ageS"] < tune("reapLockS"): continue
+            sleepy = all(exe(ps[x]["args"]) in SLEEPY for x in t)
+            if sleepy and orphan(r): add("kill", "trava", r, f"segura {path} há {ago(ps[r]['ageS'])} só com shell/sleep, sem dono")
+            else: add("warn", "trava", r, f"segura {path} há {ago(ps[r]['ageS'])}" + ("" if sleepy else "; tem trabalho embaixo") + ("" if orphan(r) else "; dono vivo"))
+    # (b) teste/build órfão, velho e sem CPU
+    out_rx = tuned_rx("outPat", re.I)
+    for p, i in ps.items():
+        if not out_rx.search(i["args"]) or not orphan(p) or away(i["args"]): continue
+        if SIM_PAT.search(i["args"]): add("skip", "órfão", p, "emulador/simulador, fica com o sim_sweep"); continue
+        t = sub(p)
+        if i["pgid"] == p or guarded(t) or i["ageS"] < tune("reapOrphanS"): continue  # líder de grupo adotado pelo init: serviço (launchd/systemd)
+        ok, idle = still(f"b:{p}", p, tune("reapIdleS"), round(sum(ps[x]["cpuS"] for x in t), 2), io_of(t))
+        if ok and tuned_rx("testRx").search(i["args"]): add("kill", "órfão", p, f"teste órfão há {ago(i['ageS'])}, sem CPU há {ago(int(idle))}")
+        elif ok: add("warn", "órfão", p, f"órfão há {ago(i['ageS'])}, sem CPU há {ago(int(idle))}; não é teste (servidor?)")
+        else: add("wait", "órfão", p, f"órfão há {ago(i['ageS'])}; sem CPU há {ago(int(idle))} de {ago(tune('reapIdleS'))}")
+    # (c) tail -f/-F de arquivo que sumiu
+    for p, i in ps.items():
+        if exe(i["args"]) != "tail" or away(i["args"]) or guarded([p]): continue
+        files = tail_files(i["args"])
+        if not files: continue
+        cwd = ""
+        if LINUX:
+            try: cwd = os.readlink(f"/proc/{p}/cwd")
+            except OSError: pass
+        if any(not f.startswith("/") for f in files) and not cwd: continue
+        names = [os.path.join(cwd, f) for f in files] + [os.path.join(cwd, " ".join(files))]  # caminho com espaço vem quebrado do ps
+        if any(os.path.exists(f) for f in names): keep.pop(f"c:{p}", None); continue
+        ok, gone = still(f"c:{p}", p, tune("reapTailS"))
+        if ok and i["ageS"] >= tune("reapTailS"): add("kill" if orphan(p) else "warn", "tail", p, f"segue {files[0]} que sumiu há {ago(int(gone))}+" + ("" if orphan(p) else "; quem lançou está vivo"))
+        else: add("wait", "tail", p, f"segue {files[0]} que sumiu; espera {ago(tune('reapTailS'))}")
+    # (d) job da fila cujo agente morreu (esperando, ou rodando sem CPU nem escrita)
+    for f in os.listdir(JOBS):
+        p = f[:-5]; d = load(p) if f.endswith(".json") else None
+        if not d or p not in ps or not is_wrapper(p) or d.get("hold") or d.get("movedFrom") or d.get("status") not in ("waiting", "running"): continue
+        a = d.get("asker"); dead = asker_dead(a, ps)
+        if d["status"] == "waiting":
+            waited = now - int(d.get("queuedAt") or now)
+            if waited < tune("reapWaitS"): continue
+            if dead: add("cancel", "fila", p, f"espera há {ago(waited)}; o agente {a['pid']} que pediu morreu", waited, d.get("command"))
+            elif not a and orphan(p): add("warn", "fila", p, f"espera há {ago(waited)}, órfão e sem registro do agente", waited, d.get("command"))
+            continue
+        if paused_marker(p) or d.get("docker") or d.get("extStopped") or on_lock(d): continue
+        if d.get("writeBps"): continue  # escrevendo: tem progresso (e a janela recomeça)
+        ok, idle = still(f"d:{p}", p, tune("reapIdleS"), float(d.get("cpuS") or 0))
+        if not ok: continue
+        if dead: add("stop", "fila", p, f"roda sem CPU nem escrita há {ago(int(idle))}; o agente {a['pid']} que pediu morreu", now - int(d.get("startedAt") or now), d.get("command"))
+        else: add("warn", "fila", p, f"roda sem CPU nem escrita há {ago(int(idle))}" + ("" if a else "; sem registro do agente"), now - int(d.get("startedAt") or now), d.get("command"))
+    # (e) estado da fila sem dono vivo (wrapper morto com SIGKILL não limpa): move/, pause-meta/, *.tmp
+    for base, pick in ((MOVE, lambda f: f), (META, lambda f: f.split(".")[0]), (JOBS, lambda f: f.split(".")[-2] if f.endswith(".tmp") else None), (Q, lambda f: f.split(".")[-2] if f.endswith(".tmp") else None)):
+        for f in os.listdir(base):
+            owner, path = pick(f), f"{base}/{f}"
+            try: age = now - int(os.path.getmtime(path))
+            except OSError: continue
+            if owner and age > 600 and os.path.isfile(path) and not (alive(owner) and is_wrapper(owner)):
+                found.append({"act": "rm", "rule": "estado", "pid": int(owner) if owner.isdigit() else 0, "ageS": age, "why": f"dono {owner} morto", "cmd": path})
+    if dry: return found
+    warned = {f"{w['rule']}:{w['pid']}" for w in st.get("warn", [])}
+    for e in found:
+        if e["act"] in ("kill", "stop", "cancel", "rm") and tune("reapWarnOnly"): e.update(act="warn", why=e["why"] + " (só aviso)")
+        if e["act"] == "kill":
+            p = str(e["pid"]); r = reap_ps().get(p)
+            if not r or abs(r["start"] - ps[p]["start"]) > 3: continue  # pid reusado no meio
+            if e["rule"] == "tail": os.kill(e["pid"], signal.SIGTERM)
+            else: kill_tree(p, True)
+        elif e["act"] in ("stop", "cancel"):
+            with Control():
+                try: (op_stop if e["act"] == "stop" else op_cancel)(str(e["pid"]))
+                except SystemExit: continue
+        elif e["act"] == "rm": rm(e["cmd"])
+        if e["act"] in ("kill", "stop", "cancel", "rm") or e["act"] == "warn" and f"{e['rule']}:{e['pid']}" not in warned: reap_log({"t": now, **e})
+    save(REAP_STATE, json.dumps({"t": now, "seen": keep, "warn": [e for e in found if e["act"] == "warn"]}))
+    return found
+def op_reap(a):
+    if a not in ([], ["--dry-run"]): usage()
+    dry = a == ["--dry-run"]; fd = None if dry else try_lock(REAP_LOCK)
+    if not dry and fd is None: print("faxina já em andamento"); return 0
+    try: found = reap_scan(dry)
+    finally:
+        if fd is not None: os.close(fd)
+    verb = {"kill": "mata", "stop": "para", "cancel": "cancela", "rm": "apaga", "warn": "avisa", "wait": "observa", "skip": "ignora"}
+    for e in found: print(f"{verb[e['act']] if dry else e['act']:8} {e['rule']:7} {e['pid']:>8} {ago(e['ageS']):>7}  {e['why']}  :: {e['cmd'][:100]}")
+    if not found: print("faxina: nada encontrado")
+    return 0
+def reap_gate(now):  # laço do freio: solta `vps-heavy reap` a cada reapEveryS; nunca espera nem mata aqui
+    if not tune("reapEnabled"): return
+    try: last = os.path.getmtime(REAP_STAMP)
+    except OSError: last = 0
+    if now - last < tune("reapEveryS"): return
+    open(REAP_STAMP, "a").close(); os.utime(REAP_STAMP)
+    subprocess.Popen([os.path.realpath(__file__), "reap"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+def reap_summary():  # para o ls: última ação e avisos atuais
+    last = None
+    try:
+        for l in open(REAP_LOG).readlines()[-200:]:
+            try: e = json.loads(l)
+            except ValueError: continue
+            if e.get("act") != "warn": last = e
+    except OSError: pass
+    return {"last": last, "warn": jload(REAP_STATE, {}).get("warn", [])}
+
 # ---- outro host (move-host) ------------------------------------------------------------------
 def peers(verify=False):
     try: cache = json.load(open(PEERS_CACHE))
@@ -2540,6 +2769,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                    session=sess, repeats=repeat_count(sess), agoS=int(time.time() - hit["t"]))
         return hit["rc"]
     lease, conf, src, mirror, verify = None, None, None, None, None
+    try: asker = None if hold or moved_from else asker_of(me)  # fora do control.lock: um ps; falha não impede o job
+    except Exception: asker = None
     try:
         sess, said = None if hold or moved_from else session_of(me), False
         while True:  # teto por sessão: o excedente espera fora da fila; quem chega de outra sessão passa à frente
@@ -2550,7 +2781,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                           **({"alone": True} if alone or strict_text(argv or []) else {}), **({"session": sess} if sess else {})}
                     if hold: enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
                                      {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})
-                    else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, ex)
+                    else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, {**ex, "asker": asker})
                     dedupe_enqueue(me, dd)
                     break
             if not said: print(f"vps-heavy: esta sessão já tem {cap} jobs esperando; este espera fora da fila para não travar as outras", file=sys.stderr, flush=True); said = True
@@ -2815,6 +3046,7 @@ def main(a):
             op_kill_outside(a[1]); return 0
         elif c == "_guard": return op_guard(a[1], a[2])
         elif c == "brake": return op_brake(a[1:])
+        elif c == "reap": return op_reap(a[1:])
         elif c in ("pause", "resume"):
             if len(a) != 2 or not re.fullmatch(r"[1-9][0-9]*", a[1]): usage()
             return op_pause(a[1]) if c == "pause" else op_resume(a[1])

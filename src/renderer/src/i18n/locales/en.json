@@ -36442,6 +36442,58 @@
         "reuseRx": {
           "label": "Commands whose result can be reused (regex)",
           "description": "Only these reuse a recent passing result; deploy, build and install always run."
+        },
+        "reapEnabled": {
+          "label": "Clean up stuck locks and processes",
+          "description": "Off: the queue never runs the cleanup by itself. `vps-heavy reap` still works by hand."
+        },
+        "reapWarnOnly": {
+          "label": "Only warn",
+          "description": "On: the cleanup writes what it found to reap.log and the queue list, and stops nothing."
+        },
+        "reapEveryS": {
+          "label": "Cleanup interval",
+          "description": "Time between two cleanup runs."
+        },
+        "reapLocks": {
+          "label": "Watched lock files",
+          "description": "One path per line. A holder that only runs a shell or sleep, without a live parent, is stopped."
+        },
+        "reapLockS": {
+          "label": "Stuck lock age",
+          "description": "A lock holder younger than this is never stopped."
+        },
+        "reapOrphanS": {
+          "label": "Orphan test or build age",
+          "description": "A test or build whose parent died is stopped only after this age and no CPU use."
+        },
+        "reapIdleS": {
+          "label": "Time without CPU",
+          "description": "A process counts as stopped after this long without CPU or disk writes."
+        },
+        "reapCpuPct": {
+          "label": "CPU that still counts as idle",
+          "description": "Average CPU below this share of one core counts as no CPU."
+        },
+        "reapWaitS": {
+          "label": "Wait of a job without its agent",
+          "description": "A waiting job whose agent died is canceled after this wait."
+        },
+        "reapTailS": {
+          "label": "Tail of a deleted file",
+          "description": "A tail -f whose file stays missing this long is stopped."
+        },
+        "reapProtectRx": {
+          "label": "Never stop",
+          "description": "Pattern for program names that the cleanup never touches."
+        },
+        "reapLogMaxMB": {
+          "label": "Cleanup log size",
+          "description": "Above this reap.log keeps only the last lines."
+        },
+        "reapLogKeep": {
+          "label": "Cleanup log lines kept",
+          "description": "Lines kept when the file is cut."
         }
       },
       "autoMax": {
@@ -36612,7 +36664,8 @@
       "outside": "Load from outside the queue",
       "mac": "Mac",
       "orca": "Link to Orca",
-      "logs": "Logs and history size"
+      "logs": "Logs and history size",
+      "reap": "Cleanup of stuck locks and processes"
     }
   },
   "orcaProfiles": {

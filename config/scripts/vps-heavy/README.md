@@ -141,3 +141,22 @@ Tudo em `tune` (painel: Mac, Estimativas e Faixa curta).
 - **Teto por sessão (`sessionMaxWaiting`, 4; 0 desliga):** sessão = o 1º ancestral agente (claude, codex...) do wrapper. Com o teto de jobs esperando atingido, o próximo da sessão espera fora da fila (avisa no stderr) e os das outras sessões passam à frente.
 - **Freio aliviando:** com os sinais já abaixo do limiar e o freio esperando `relieveS`, o `ls` mostra "aliviando (motivo) ; solta em Ns" em vez de motivo vazio.
 - **`move-host` para a cópia do `mac-job`:** além do clone achado pela varredura, aceita o caminho pedido se a raiz git dele fica dentro de `macRoots` e tem o mesmo remoto e o mesmo subdiretório (ex.: `~/DEV/.mac-wt/mj-*`). Outro remoto, fora das raízes ou outro subdiretório: recusa.
+
+## Faxina (`vps-heavy reap`)
+
+Linux e macOS. Solta sozinha pelo laço do freio (wrappers e `ls`) a cada `tune.reapEveryS`, num processo à parte,
+sem cron. `vps-heavy reap --dry-run` só lista (não mata, não grava). Cada ação vai para `~/.cache/vps-heavy/reap.log`
+(o quê, por quê, pid, idade); o `ls` mostra a última e quantos avisos há. Limites no painel (Configurações da fila > Faxina).
+
+| caso                                             | mata (regra certa)                                                                                                               | só avisa                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| dono de trava de `reapLocks`                     | árvore só de shell/sleep/lockf, adotada pelo init/launchd/systemd, mais velha que `reapLockS`                                    | com trabalho embaixo ou dono vivo            |
+| `lockf` sem `-k` (macOS apaga o arquivo ao sair) | quem espera um arquivo de trava que já foi apagado (rodaria junto com o dono novo)                                               | quem já roda na trava apagada                |
+| teste/build (`tune.outPat`) órfão                | mais velho que `reapOrphanS` e sem CPU (nem escrita, no Linux) por `reapIdleS`                                                   | — (líder de grupo = serviço: ignora)         |
+| `tail -f/-F`                                     | o arquivo sumiu há `reapTailS` (mata só o tail)                                                                                  | —                                            |
+| job da fila                                      | agente que pediu (gravado na entrada) morreu: esperando há `reapWaitS` cancela; rodando sem CPU nem escrita por `reapIdleS` para | agente vivo ou sem registro (wrapper antigo) |
+| estado da fila (`move/`, `pause-meta/`, `*.tmp`) | dono morto há 10 min                                                                                                             | —                                            |
+
+Nunca toca: `reapProtectRx` (Orca, agentes, sshd, docker, OrbStack, runner, daemons do gradle/kotlin), emulador e
+simulador (`SIM_PAT`, ficam com o `sim_sweep`), processo de outro usuário, o próprio reap e quem está dentro de um
+job da fila (este só pela regra do job). `reapWarnOnly` troca toda ação por aviso. Testes: `bash e2e/faxina.sh`.

@@ -30,7 +30,8 @@ const PARAM_GROUP_ORDER: ParamGroupId[] = [
   'outside',
   'mac',
   'orca',
-  'logs'
+  'logs',
+  'reap'
 ]
 const shown = (def: ParamDef): boolean => !def.panel && !def.own
 const asLines = (text: string): string[] =>

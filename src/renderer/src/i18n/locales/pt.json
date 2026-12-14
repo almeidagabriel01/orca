@@ -36361,13 +36361,9 @@
           "label": "Contar carga externa",
           "description": "Processos pesados fora da fila ocupam vagas."
         },
-        "outsideMaxJobs": {
-          "label": "Proteção contra carga externa",
-          "description": "Com até esta quantidade de comandos na fila, a carga externa não os pausa."
-        },
-        "outsideCpuShare": {
-          "label": "Fração de CPU da fila",
-          "description": "Abaixo desta fração do uso total da CPU, a carga é considerada externa."
+        "outsideShare": {
+          "label": "Freio: fração da fila que conta",
+          "description": "Carga de fora: a fila usa menos que esta fração da memória usada e da CPU ocupada."
         }
       },
       "tune": {
@@ -36538,6 +36534,30 @@
         "brakeLogKeep": {
           "label": "Linhas do freio",
           "description": "Linhas recentes mantidas ao reduzir o arquivo."
+        },
+        "tailRx": {
+          "label": "Comandos de cauda longa (regex)",
+          "description": "Comandos que correspondem usam o percentil de duração para caudas longas."
+        },
+        "keywordsRx": {
+          "label": "Palavras que dão nome à família do comando (regex)",
+          "description": "Comandos com as mesmas palavras compartilham o histórico."
+        },
+        "familyFileRx": {
+          "label": "Nomes de arquivo fora da família (regex)",
+          "description": "Argumentos de arquivo que correspondem são ignorados; execuções em arquivos diferentes compartilham o histórico."
+        },
+        "victimMemStepMB": {
+          "label": "Diferença de memória que empata",
+          "description": "Na escolha de quem pausar, diferença de memória menor que esta empata e vence o comando mais novo."
+        },
+        "victimWriteStepMB": {
+          "label": "Diferença de escrita em disco que empata",
+          "description": "Na escolha de quem pausar, diferença de taxa de escrita menor que esta empata e vence o comando mais novo."
+        },
+        "victimCpuStep": {
+          "label": "Diferença de CPU que empata",
+          "description": "Na escolha de quem pausar, diferença de CPU menor que esta, em núcleos, empata e vence o comando mais novo."
         }
       },
       "autoMax": {
@@ -36691,6 +36711,10 @@
       "automaxLogLines": {
         "label": "Linhas do máximo automático",
         "description": "Linhas recentes mantidas ao reduzir o arquivo."
+      },
+      "nativeQueue": {
+        "label": "Usar a fila do Orca neste host",
+        "description": "Desligado: o script enfileira sozinho aqui. Os outros ajustes continuam valendo."
       }
     },
     "paramGroups": {

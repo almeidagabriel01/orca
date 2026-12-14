@@ -1,7 +1,14 @@
-import { type ParamDef, num, text } from './vps-heavy-param-types'
+import { type ParamDef, bool, num, text } from './vps-heavy-param-types'
 
 export const LOGS_PARAMS: ParamDef[] = [
   // ---- elo com o Orca ----
+  bool(
+    'nativeQueue',
+    true,
+    'orca',
+    'Use the Orca queue on this host',
+    'Off: the script queues by itself here. The other settings still apply.'
+  ),
   text('orca', 'orca', 'orca', 'Orca command', 'Program used to talk to Orca.'),
   num(
     'priority',

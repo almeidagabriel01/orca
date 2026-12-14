@@ -35928,13 +35928,9 @@
           "label": "Count outside load",
           "description": "Heavy work started outside the queue takes slots."
         },
-        "outsideMaxJobs": {
-          "label": "Brake: outside load still pauses up to",
-          "description": "With this many queue commands or fewer, outside load does not pause them."
-        },
-        "outsideCpuShare": {
-          "label": "Brake: queue CPU share that counts",
-          "description": "Below this share of the total CPU the queue is not the cause."
+        "outsideShare": {
+          "label": "Brake: queue share that counts",
+          "description": "Load from outside: the queue uses less than this share of the used memory and of the busy CPU."
         }
       },
       "tune": {
@@ -36105,6 +36101,30 @@
         "brakeLogKeep": {
           "label": "Brake log lines kept",
           "description": "Lines kept when the file is cut."
+        },
+        "tailRx": {
+          "label": "Long-tail commands (regex)",
+          "description": "Commands that match use the duration percentile for long tails."
+        },
+        "keywordsRx": {
+          "label": "Words that name a command family (regex)",
+          "description": "Commands with the same matching words share history."
+        },
+        "familyFileRx": {
+          "label": "File names left out of the family (regex)",
+          "description": "Matching file arguments are ignored, so runs on different files share history."
+        },
+        "victimMemStepMB": {
+          "label": "Memory difference that ties",
+          "description": "When choosing what to pause, a smaller memory difference is a tie and the newest command wins."
+        },
+        "victimWriteStepMB": {
+          "label": "Disk write difference that ties",
+          "description": "When choosing what to pause, a smaller write rate difference is a tie and the newest command wins."
+        },
+        "victimCpuStep": {
+          "label": "CPU difference that ties",
+          "description": "When choosing what to pause, a smaller CPU difference, in cores, is a tie and the newest command wins."
         }
       },
       "autoMax": {
@@ -36258,6 +36278,10 @@
       "automaxLogLines": {
         "label": "Automatic maximum log lines kept",
         "description": "Recent lines kept when Orca trims the file."
+      },
+      "nativeQueue": {
+        "label": "Use the Orca queue on this host",
+        "description": "Off: the script queues by itself here. The other settings still apply."
       }
     },
     "paramGroups": {

@@ -113,6 +113,30 @@ export const ADMISSION_PARAMS: ParamDef[] = [
     'Commands that match count as tests.',
     { regex: true }
   ),
+  text(
+    'tune.tailRx',
+    'playwright|e2e|maestro|lighthouse',
+    'estimate',
+    'Long-tail commands (regex)',
+    'Commands that match use the duration percentile for long tails.',
+    { regex: true }
+  ),
+  text(
+    'tune.keywordsRx',
+    'check:changed|xcodebuild|gradle|assemble|build|vitest|jest|pytest|test|tsc|oxlint|eslint|lint|npm ci|pnpm install|npm install|playwright|e2e|maestro|lighthouse|remotion',
+    'estimate',
+    'Words that name a command family (regex)',
+    'Commands with the same matching words share history.',
+    { regex: true }
+  ),
+  text(
+    'tune.familyFileRx',
+    '\\S+\\.(?:[cm]?[jt]sx?|py|rb|go|java|kt|spec|test)',
+    'estimate',
+    'File names left out of the family (regex)',
+    'Matching file arguments are ignored, so runs on different files share history.',
+    { regex: true }
+  ),
   // ---- admissão e espera ----
   num(
     'tune.headS',

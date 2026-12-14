@@ -187,19 +187,11 @@ export const LANES_PARAMS: ParamDef[] = [
     'Heavy work started outside the queue takes slots.'
   ),
   num(
-    'brake.outsideMaxJobs',
-    2,
-    'outside',
-    'Brake: outside load still pauses up to',
-    'With this many queue commands or fewer, outside load does not pause them.',
-    { min: 0, step: 1 }
-  ),
-  num(
-    'brake.outsideCpuShare',
+    'brake.outsideShare',
     0.3,
     'outside',
-    'Brake: queue CPU share that counts',
-    'Below this share of the total CPU the queue is not the cause.',
+    'Brake: queue share that counts',
+    'Load from outside: the queue uses less than this share of the used memory and of the busy CPU.',
     { min: 0, max: 1, step: 0.05 }
   ),
   num(

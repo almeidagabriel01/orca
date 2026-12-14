@@ -1107,13 +1107,15 @@ def sim_off(o):  # sem a ferramenta (ou se não saiu em 10 s), SIGTERM na árvor
 def sim_sweep(now):  # chamada pelo freio (laço dos wrappers e `ls` com a fila vazia), no máximo 1x por minuto
     hours, seen = tune("simIdleH"), jload(SIM_SEEN, {})
     if hours <= 0 or now - seen.get("t", 0) < 60: return
-    sims = {f"{o['pid']}:{int(now - o['etimeS']) // 60}": o for o in outside_jobs() if o.get("sim") and sim_cmd(o)}  # pid + início: pid reusado é outro
-    busy = sim_busy(now, hours) if sims else ""
-    last = {k: now if busy or k not in seen.get("last", {}) else seen["last"][k] for k in sims}  # primeira vez visto conta como uso agora
-    for k, o in sims.items():
-        if not busy and now - last[k] >= hours * 3600:
-            sim_off(o); last.pop(k)
-            brake_log("sim-off", o["pid"], f"sem uso há {(now - seen['last'][k]) / 3600:.1f} h (limite {hours:g} h)", cmd=o["command"][:200], memMB=o["rssMB"], upH=round(o["etimeS"] / 3600, 1))
+    sims = {str(o["pid"]): o for o in outside_jobs() if o.get("sim") and sim_cmd(o)}
+    busy, old, last = sim_busy(now, hours) if sims else "", seen.get("last", {}), {}
+    for p, o in sims.items():  # {pid: [último uso, início]}; primeira vez visto (ou pid reusado: outro início) conta como uso agora
+        prev, start = old.get(p), now - o["etimeS"]
+        known = isinstance(prev, list) and len(prev) == 2 and abs(prev[1] - start) < 120
+        last[p] = [now if busy or not known else prev[0], start]
+        if not busy and now - last[p][0] >= hours * 3600:
+            sim_off(o); last.pop(p)
+            brake_log("sim-off", p, f"sem uso há {(now - prev[0]) / 3600:.1f} h (limite {hours:g} h)", cmd=o["command"][:200], memMB=o["rssMB"], upH=round(o["etimeS"] / 3600, 1))
     save(SIM_SEEN, json.dumps({"t": now, "last": last}))
 
 def outside_boxes():  # contêineres que nenhum job da fila criou, com o que gastam (só os que pesam); nunca são pausados

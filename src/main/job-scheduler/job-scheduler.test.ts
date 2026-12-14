@@ -159,6 +159,11 @@ describe('histórico e estimador', () => {
       p90Ms: 80000,
       memoryBytes: GB
     })
+    // Como `tune.tailRx` do script: só o comando que casa usa a cauda.
+    expect(estimateJob(j, history, { ...S, estimateTailRx: 'test' }).totalMs).toBe(80000)
+    expect(
+      estimateJob(j, history, { ...S, estimateTailRx: 'playwright|e2e' }).totalMs
+    ).toBeLessThan(80000)
     history = recordRun(
       history,
       { ...run, ok: false, failureCause: 'out-of-memory', peakMemoryBytes: 3 * GB },

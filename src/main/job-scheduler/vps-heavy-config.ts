@@ -323,13 +323,13 @@ export async function planInputs(
   const boost = numberAt(params, 'projectBoost', PROJECT_PRIORITY_BOOST)
   // Mínimo, máximo, limiares e reserva da VPS vêm do native.json também para o `orca queue run`.
   const effective = overlayAutoMax(overlayPanelSettings(settings, params), params)
-  // O teto de `vps-heavy slots` vale para todo job da VPS, com lease ou não.
-  const slots = Number(slotsText.trim())
-  if (Number.isInteger(slots) && slots > 0) {
-    effective.concurrencyCeiling = {
-      ...effective.concurrencyCeiling,
-      vps: Math.min(effective.concurrencyCeiling.vps, slots)
-    }
+  // O teto de `vps-heavy slots` vale para todo job da VPS, com lease ou não (sem arquivo: 9, como o script).
+  const slots = /^[1-9]$/.test(slotsText.trim()) ? Number(slotsText.trim()) : 9
+  const ceiling = Math.min(effective.concurrencyCeiling.vps, slots)
+  effective.concurrencyCeiling = { ...effective.concurrencyCeiling, vps: ceiling }
+  effective.concurrencyFloor = {
+    ...effective.concurrencyFloor,
+    vps: Math.min(effective.concurrencyFloor.vps, ceiling)
   }
   effective.estimateTuning = {
     memPct: numberAt(params, 'tune.memPct', 0.5),

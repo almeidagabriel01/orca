@@ -328,6 +328,23 @@ describe('CPU, pressure and the brake', () => {
     // Dois rodando de verdade (o leve fica fora) mais a vaga leve.
     expect(await slotsWith()).toBe(3)
   })
+
+  it('brake room without a lease: floor minus what really runs, counting script jobs', async () => {
+    const room = async (floor: number | null, active: QueueJob[], scriptRunning = 0) =>
+      (
+        await leasePlanning(cap({}), DEFAULT_SCHEDULER_SETTINGS, active, () => 0.5, floor, {
+          scriptRunning
+        })
+      ).vpsCap.brakeRoom
+    const running: QueueJob = { ...queueJob, status: 'running', host: 'vps' }
+    expect(await room(null, [])).toBeUndefined()
+    expect(await room(0, [])).toBe(0)
+    expect(await room(1, [])).toBe(1)
+    expect(await room(1, [running])).toBe(0)
+    expect(await room(1, [], 1)).toBe(0)
+    // Na faixa rápida não conta como pesado.
+    expect(await room(1, [{ ...running, short: true }])).toBe(1)
+  })
 })
 
 describe('seed from the script history', () => {

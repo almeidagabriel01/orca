@@ -75,7 +75,8 @@ export type HostCapacity = {
   auto?: boolean
   /** Pressão medida além da CPU (memória, IO, latência, swap); ausente = sem medida fresca. */
   pressure?: boolean
-  braking?: boolean
+  /** Freio ativo: quantos jobs ainda podem começar (piso do freio menos o que já roda); ausente = sem freio. */
+  brakeRoom?: number
 }
 
 export type DurationStats = {
@@ -218,7 +219,14 @@ export type SchedulerSettings = {
   /** Peso da média móvel (0..1) e percentil usado como estimativa. */
   emaAlpha: number
   estimatePercentile: 50 | 90
-  estimateTuning?: { memPct: number; memFactor: number; tailPct: number; tailFactor: number }
+  estimateTuning?: {
+    memPct: number
+    memFactor: number
+    tailPct: number
+    tailFactor: number
+    /** Só comandos que casam usam a cauda (como `tune.tailRx` do script); ausente = todos. */
+    tailRx?: string
+  }
   /** Crédito (ms de estimativa) por ms esperado: anti-starvation. */
   agingPerMs: number
   /** Peso da prioridade explícita no score (menor score roda antes). */

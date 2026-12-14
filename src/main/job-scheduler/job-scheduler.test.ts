@@ -48,15 +48,41 @@ const job = (command: string, over: Partial<JobRecord> = {}): JobRecord => ({
   ...over
 })
 
-it('o freio impede a primeira entrada mesmo com o piso automático', () => {
-  const [entry] = planJobs(
-    [job('pnpm test', { pinnedHost: 'vps' })],
-    caps({ braking: true }),
-    {},
-    S,
-    1000
-  )
-  expect(entry!.etaStartMs).toBeGreaterThan(1000)
+describe('o freio e o piso automático', () => {
+  const auto = { ...S, autoConcurrency: true, concurrencyFloor: { vps: 3, mac: 1 } }
+  const three = () => ['a', 'b', 'c'].map((c) => job(`pnpm test ${c}`, { pinnedHost: 'vps' }))
+
+  it('freio causado pela fila (piso 0): ninguém entra, nem pelo piso automático', () => {
+    const plan = planJobs(three(), caps({ brakeRoom: 0 }), {}, auto, 1000)
+    expect(plan.every((e) => e.etaStartMs > 1000)).toBe(true)
+    expect(plan[0]!.reason).toContain('freio ativo')
+  })
+
+  it('carga de fora (piso 1): entra só 1 job, o resto espera', () => {
+    const plan = planJobs(three(), caps({ brakeRoom: 1 }), {}, auto, 1000)
+    expect(plan.filter((e) => e.etaStartMs <= 1000)).toHaveLength(1)
+    expect(plan.filter((e) => e.etaStartMs > 1000)).toHaveLength(2)
+  })
+
+  it('carga de fora (piso 1): o job que não cabe na memória não entra', () => {
+    const big = job('pnpm build', { pinnedHost: 'vps', memoryBytes: null })
+    const history = recordRun(
+      {},
+      {
+        key: big.signature.key,
+        kind: 'pnpm',
+        durationMs: 10_000,
+        peakMemoryBytes: 32 * GB,
+        cpu: 1,
+        nowMs: 0
+      },
+      S
+    )
+    const [entry] = planJobs([big], caps({ brakeRoom: 1 }), history, auto, 1000)
+    expect(entry!.etaStartMs).toBeGreaterThan(1000)
+    const [free] = planJobs([big], caps(), history, auto, 1000)
+    expect(free!.etaStartMs).toBe(1000)
+  })
 })
 
 describe('assinatura', () => {

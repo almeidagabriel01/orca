@@ -117,10 +117,16 @@ export async function leasePlanning(
   active: QueueJob[],
   cpuBusy: () => number | null,
   brakeFloor: number | null = null,
-  /** light: vagas que o script ainda barra ou de job ocioso; não pesam no máximo. */
-  { light = new Set<string>(), nowMs = Date.now() }: { light?: Set<string>; nowMs?: number } = {}
+  /**
+   * light: vagas que o script ainda barra ou de job ocioso; não pesam no máximo.
+   * scriptRunning: jobs pesados do script rodando fora desta fila (contam no piso do freio).
+   */
+  {
+    light = new Set<string>(),
+    nowMs = Date.now(),
+    scriptRunning = 0
+  }: { light?: Set<string>; nowMs?: number; scriptRunning?: number } = {}
 ): Promise<LeasePlanning> {
-  cap = { ...cap, braking: brakeFloor !== null }
   const leases = active.flatMap((j) => (j.lease ? [j.lease] : []))
   const own = new Set(
     active
@@ -137,6 +143,14 @@ export async function leasePlanning(
       own.add(id)
     }
   }
+  // O que roda de verdade (vagas próprias e leves ficam de fora).
+  const running = active.filter(
+    (j) => j.status === 'running' && j.host !== 'mac' && !own.has(j.id)
+  ).length
+  // Freio: só entra até o piso (0 = fila causou; 1 = carga de fora e nada pesado rodando).
+  if (brakeFloor !== null) {
+    cap = { ...cap, brakeRoom: Math.max(0, brakeFloor - running - scriptRunning) }
+  }
   const file = leases.find((lease) => lease.maxJobsFile)?.maxJobsFile
   const written = Number((file ? await readText(file) : null)?.trim())
   const slots =
@@ -146,10 +160,7 @@ export async function leasePlanning(
   if (!slots) {
     return { vpsCap: cap, planning: settings, own, auto: false, tuning: DEFAULT_LEASE_TUNING }
   }
-  // Freio ativo (não só de CPU): o teto vira o que roda de verdade (vagas próprias e leves ficam de fora).
-  const running = active.filter(
-    (j) => j.status === 'running' && j.host !== 'mac' && !own.has(j.id)
-  ).length
+  // Freio ativo (não só de CPU): o teto vira o que roda de verdade.
   const hold = (n: number): number =>
     brakeFloor === null ? n : capWhileBraking(n, Math.max(1, running, brakeFloor))
   const tuning = parseTuning(

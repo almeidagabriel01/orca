@@ -35956,7 +35956,7 @@
         },
         "tailFactor": {
           "label": "Long duration threshold",
-          "description": "Use the upper percentile if it exceeds the median by this factor."
+          "description": "For commands that match the long-tail pattern, use the upper percentile if it exceeds the median by this factor."
         },
         "rampFactor": {
           "label": "Startup memory factor",
@@ -35984,7 +35984,7 @@
         },
         "tailPct": {
           "label": "Duration percentile for long tails",
-          "description": "Commands with a long tail use this percentile (0 to 1)."
+          "description": "Only commands that match the long-tail pattern use this percentile (0 to 1)."
         },
         "failMemFactor": {
           "label": "Memory factor after a resource failure",
@@ -36125,6 +36125,18 @@
         "victimCpuStep": {
           "label": "CPU difference that ties",
           "description": "When choosing what to pause, a smaller CPU difference, in cores, is a tie and the newest command wins."
+        },
+        "cutRc": {
+          "label": "Exit codes of a cut run",
+          "description": "A run that ends with one of these codes was cut short and does not count as a duration."
+        },
+        "durationFactor": {
+          "label": "Duration factor",
+          "description": "The duration estimate is the median multiplied by this."
+        },
+        "filesExp": {
+          "label": "File count exponent",
+          "description": "With 2 or more files on the command line, the duration scales by (files now / files before) to this power."
         }
       },
       "autoMax": {

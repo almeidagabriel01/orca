@@ -84,13 +84,20 @@ export function createQueueService(deps: QueueServiceDeps) {
     }
     const macWanted = settings.offloadEnabled || activeNative.some(waitsForMac)
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))
+    const scriptRunning = records.filter(
+      (r) =>
+        r.jobId.startsWith('vps-heavy:') &&
+        r.status === 'running' &&
+        r.host === 'vps' &&
+        !light.has(r.jobId)
+    ).length
     const { vpsCap, planning, own, auto, tuning } = await leasePlanning(
       capacity,
       settings,
       activeNative,
       cpuBusy,
       brakeFloor,
-      { light, nowMs }
+      { light, nowMs, scriptRunning }
     )
     const caps = [vpsCap, await capacityOf('mac', macReachable, settings)]
     const { limits, autoMax } = tuneLeases(history, caps, records, planning, own, auto, {

@@ -167,6 +167,12 @@ export function planJobs(
 
   // Quem tem prioridade (ou foi posto no topo) e ainda não cabe: nenhum comum depois dele passa na VPS.
   let barrier = nowMs
+  // Freio: só entra quem cabe no piso; contado o que este plano já manda começar agora.
+  const startedNow: Record<HostId, number> = { vps: 0, mac: 0 }
+  const braking = (h: HostId): boolean => {
+    const room = capOf.get(h)?.brakeRoom
+    return room !== undefined && startedNow[h] >= room
+  }
   for (const { j, est, why } of waiting) {
     const urgent = j.priority > 0 || j.manualRank === 0
     const group = exclusiveGroupOf(j, s)
@@ -203,7 +209,7 @@ export function planJobs(
         : intervals[h].filter((i) => i.running || !i.external)
       const from = Math.max(
         h === 'vps' && !urgent ? barrier : nowMs,
-        capOf.get(h)?.braking ? nowMs + Math.max(1, s.replanIntervalMs) : nowMs
+        braking(h) ? nowMs + Math.max(1, s.replanIntervalMs) : nowMs
       )
       const start = earliestStart(seen, from, est, group, capOf.get(h)!, s, duration)
       // Exploração: assinatura não provada só vai ao Mac se a VPS está cheia e o Mac ocioso.
@@ -222,8 +228,11 @@ export function planJobs(
       }
     }
     const b = best!
-    if (capOf.get(b.host)?.braking) {
+    if (braking(b.host)) {
       why.push('freio ativo')
+    }
+    if (b.start <= nowMs) {
+      startedNow[b.host]++
     }
     // Preso por grupo exclusivo não segura os outros.
     if (urgent && !group && b.host === 'vps' && !isExternal(j)) {

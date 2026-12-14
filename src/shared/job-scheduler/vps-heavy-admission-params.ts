@@ -1,4 +1,4 @@
-import { type ParamDef, num, bool, text, classes } from './vps-heavy-param-types'
+import { type ParamDef, num, bool, text, classes, nums } from './vps-heavy-param-types'
 
 export const ADMISSION_PARAMS: ParamDef[] = [
   num(
@@ -6,7 +6,7 @@ export const ADMISSION_PARAMS: ParamDef[] = [
     2,
     'estimate',
     'Long duration threshold',
-    'Use the upper percentile if it exceeds the median by this factor.',
+    'For commands that match the long-tail pattern, use the upper percentile if it exceeds the median by this factor.',
     { min: 1, step: 0.1, unit: 'x' }
   ),
   num(
@@ -62,7 +62,7 @@ export const ADMISSION_PARAMS: ParamDef[] = [
     0.9,
     'estimate',
     'Duration percentile for long tails',
-    'Commands with a long tail use this percentile (0 to 1).',
+    'Only commands that match the long-tail pattern use this percentile (0 to 1).',
     { min: 0.1, max: 1, step: 0.05 }
   ),
   num(
@@ -136,6 +136,30 @@ export const ADMISSION_PARAMS: ParamDef[] = [
     'File names left out of the family (regex)',
     'Matching file arguments are ignored, so runs on different files share history.',
     { regex: true }
+  ),
+  nums(
+    'tune.cutRc',
+    [143, -15, 130, -2, 137, -9],
+    'estimate',
+    'Exit codes of a cut run',
+    'A run that ends with one of these codes was cut short and does not count as a duration.',
+    { min: -255, max: 255 }
+  ),
+  num(
+    'tune.durationFactor',
+    1.15,
+    'estimate',
+    'Duration factor',
+    'The duration estimate is the median multiplied by this.',
+    { min: 0.5, step: 0.05, unit: 'x' }
+  ),
+  num(
+    'tune.filesExp',
+    0.5,
+    'estimate',
+    'File count exponent',
+    'With 2 or more files on the command line, the duration scales by (files now / files before) to this power.',
+    { min: 0, max: 2, step: 0.1 }
   ),
   // ---- admissão e espera ----
   num(

@@ -43,8 +43,8 @@ export function earliestStart(
       return false
     }
     const used = live.reduce((a, i) => a + i.mem, 0)
-    // Job maior que o orçamento só entra com o host vazio (senão trava para sempre).
-    return live.length === 0 || used + est.memoryBytes <= budget
+    // Job maior que o orçamento só entra com o host vazio (senão trava para sempre); no piso do freio, nunca.
+    return (live.length === 0 && cap.brakeRoom === undefined) || used + est.memoryBytes <= budget
   }
   for (const t of candidates) {
     const later = intervals.map((i) => i.start).filter((x) => x > t && x < t + durationMs)
@@ -52,5 +52,6 @@ export function earliestStart(
       return t
     }
   }
-  return candidates.at(-1)!
+  // No freio, quem não cabe na memória não entra pelo piso: fica para o plano seguinte.
+  return cap.brakeRoom === undefined ? candidates.at(-1)! : Math.max(candidates.at(-1)!, from + 1)
 }

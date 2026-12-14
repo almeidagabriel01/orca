@@ -36389,7 +36389,7 @@
         },
         "tailFactor": {
           "label": "Limite de duração longa",
-          "description": "Usa o percentil superior se ele ultrapassar a mediana multiplicada por este fator."
+          "description": "Para comandos que casam com o padrão de cauda longa, usa o percentil alto se ele passar da mediana por este fator."
         },
         "rampFactor": {
           "label": "Fator de memória na partida",
@@ -36417,7 +36417,7 @@
         },
         "tailPct": {
           "label": "Percentil de duração longa",
-          "description": "Percentil usado quando há execuções muito longas, de 0 a 1."
+          "description": "Só os comandos que casam com o padrão de cauda longa usam este percentil, de 0 a 1."
         },
         "failMemFactor": {
           "label": "Fator após falta de memória",
@@ -36558,6 +36558,18 @@
         "victimCpuStep": {
           "label": "Diferença de CPU que empata",
           "description": "Na escolha de quem pausar, diferença de CPU menor que esta, em núcleos, empata e vence o comando mais novo."
+        },
+        "cutRc": {
+          "label": "Códigos de saída de execução cortada",
+          "description": "Execução que termina com um destes códigos foi cortada e não conta como duração."
+        },
+        "durationFactor": {
+          "label": "Fator de duração",
+          "description": "A estimativa de duração é a mediana multiplicada por este valor."
+        },
+        "filesExp": {
+          "label": "Expoente do número de arquivos",
+          "description": "Com 2 ou mais arquivos na linha de comando, a duração escala por (arquivos agora / arquivos antes) elevado a este valor."
         }
       },
       "autoMax": {

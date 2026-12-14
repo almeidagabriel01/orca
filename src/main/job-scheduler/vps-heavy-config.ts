@@ -1,5 +1,5 @@
 // Arquivos do vps-heavy que o Orca lê e escreve: native.json (brake), priorities.json e brake-state.json.
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { JobRecord, SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
@@ -51,12 +51,15 @@ const BRAKE_READ_DEFAULTS = {
   ioSomeHigh: 90,
   stallLatMs: 1500,
   freeMemOkMB: 2000,
-  swapIoHigh: 300
+  swapIoHigh: 300,
+  swapPctMin: 25
 }
 
 export type BrakeReading = {
   over: boolean
   cpuOnly: boolean
+  /** Freio por carga de fora da fila (o script deixa 1 job entrar se nada pesado roda). */
+  outside: boolean
   /** Memória, IO, latência ou swap perto do limiar do script; undefined = sem estado fresco. */
   pressure: boolean | undefined
 }
@@ -78,7 +81,7 @@ export async function readBrake(dir: string, nowMs = Date.now()): Promise<BrakeR
     typeof state.ts !== 'number' ||
     nowMs - state.ts * 1000 >= conf('stateMaxAgeS') * 1000
   ) {
-    return { over: false, cpuOnly: false, pressure: undefined }
+    return { over: false, cpuOnly: false, outside: false, pressure: undefined }
   }
   const over = state.enabled === true && state.over === true
   const { signals } = state
@@ -91,18 +94,28 @@ export async function readBrake(dir: string, nowMs = Date.now()): Promise<BrakeR
         sig('ioSome') >= conf('ioSomeHigh') / 2 ||
         sig('latMs') >= conf('stallLatMs') / 2 ||
         sig('availMB', Infinity) < conf('freeMemOkMB') ||
-        sig('swapIO') >= conf('swapIoHigh') / 4
+        // Como o script: swap só conta com o swap usado acima de `swapPctMin`.
+        (sig('swapPct') >= conf('swapPctMin') ? sig('swapIO') : 0) >= conf('swapIoHigh') / 4
       : undefined
-  return { over, cpuOnly: over && state.cpuOnly === true, pressure }
+  return {
+    over,
+    cpuOnly: over && state.cpuOnly === true,
+    outside: over && state.outside === true,
+    pressure
+  }
 }
 
 /**
- * Freio limitando o Orca agora: null = não limita; 0 = só o que já roda. Freio só de CPU não limita:
- * o script decide quem passa (o lease barrado lá não conta aqui).
+ * Piso do freio para o Orca: null = não limita; 0 = só o que já roda (a fila causou); 1 = carga de fora,
+ * entra até 1 job se nada pesado roda (o piso do script). Freio só de CPU não limita: o script decide
+ * quem passa (o lease barrado lá não conta aqui).
  */
 export async function readBrakeFloor(dir: string, nowMs = Date.now()): Promise<number | null> {
-  const { over, cpuOnly } = await readBrake(dir, nowMs)
-  return over && !cpuOnly ? 0 : null
+  const { over, cpuOnly, outside } = await readBrake(dir, nowMs)
+  if (!over || cpuOnly) {
+    return null
+  }
+  return outside ? 1 : 0
 }
 
 export async function readBrakeOver(dir: string, nowMs = Date.now()): Promise<boolean> {
@@ -185,7 +198,14 @@ export function patchNative(dir: string, patch: Record<string, unknown>): Promis
       return
     }
     const file = path.join(dir, 'native.json')
-    const data = await readJson(file, true)
+    // Arquivo novo liga a fila do Orca no script; o painel só ajusta, nunca liga.
+    const fresh = await access(file).then(
+      () => false,
+      () => true
+    )
+    const data: Record<string, unknown> = fresh
+      ? { nativeQueue: false }
+      : await readJson(file, true)
     for (const [key, value] of entries) {
       const [head, name] = key.includes('.') ? key.split('.') : [null, key]
       const scope: Record<string, unknown> =
@@ -233,7 +253,7 @@ export async function mirrorBrakeSettings(
   await patchNative(dir, patch)
 }
 
-/** Com o freio (não só de CPU) ativo ninguém novo entra: o teto vira o que já roda. */
+/** Com o freio (não só de CPU) ativo o teto vira o que já roda, ou o piso do freio. */
 export const capWhileBraking = (slots: number, running: number): number => Math.min(slots, running)
 
 /** Padrão de `projectBoost` em native.json. */
@@ -304,7 +324,8 @@ export async function planInputs(
     memPct: numberAt(params, 'tune.memPct', 0.5),
     memFactor: numberAt(params, 'tune.memFactor', 1),
     tailPct: numberAt(params, 'tune.tailPct', 0.9),
-    tailFactor: numberAt(params, 'tune.tailFactor', 2)
+    tailFactor: numberAt(params, 'tune.tailFactor', 2),
+    ...(typeof params['tune.tailRx'] === 'string' ? { tailRx: params['tune.tailRx'] } : {})
   }
   if (params['brake.shortBypass'] === false) {
     effective.shortLaneSlots = 0

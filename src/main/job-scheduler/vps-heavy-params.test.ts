@@ -381,6 +381,7 @@ describe('gravar e ler cada caminho do native.json', () => {
     }
     await mirrorBrakeSettings(dir, DEFAULT_SCHEDULER_SETTINGS, after)
     expect(JSON.parse(await readFile(path.join(dir, 'native.json'), 'utf8'))).toEqual({
+      nativeQueue: false,
       brake: { shortMaxS: 120, shortMaxMB: 2048, shortMinSamples: 4, shortExtra: 3 },
       tune: { shortReserveMB: 2048 }
     })

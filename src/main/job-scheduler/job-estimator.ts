@@ -13,6 +13,14 @@ export function confidenceFor(samples: number, s: SchedulerSettings): Confidence
   return samples >= s.confidenceMediumSamples ? 'medium' : 'low'
 }
 
+function tailAllowed(rx: string | undefined, command: string): boolean {
+  try {
+    return rx === undefined || new RegExp(rx).test(command)
+  } catch {
+    return true
+  }
+}
+
 export function estimateJob(job: JobRecord, history: JobHistory, s: SchedulerSettings): Estimate {
   const told = job.estimate
   if (told && told.samples > 0) {
@@ -46,12 +54,12 @@ export function estimateJob(job: JobRecord, history: JobHistory, s: SchedulerSet
         tuning.tailPct * 100
       )
     : st.p90Ms
-  const longTail = tail > st.p50Ms * (tuning?.tailFactor ?? 2)
+  const longTail = tailAllowed(tuning?.tailRx, job.command) && tail > st.p50Ms * (tuning?.tailFactor ?? 2)
   const observed =
     s.estimatePercentile === 90 ? st.p90Ms : longTail ? tail : (st.p50Ms + st.meanMs) / 2
   const peaks = [...(entry.memoryPeaks ?? [])].sort((a, b) => a - b)
   const memory = peaks.length
-    ? Math.round(percentile(peaks, (tuning?.memPct ?? 0.8) * 100) * (tuning?.memFactor ?? 1))
+    ? Math.round(percentile(peaks, (tuning?.memPct ?? 0.5) * 100) * (tuning?.memFactor ?? 1))
     : st.peakMemoryBytes
   const base = kindDefault ?? s.defaultDurationMs
   const w = confidence === 'low' ? 0.5 : 1

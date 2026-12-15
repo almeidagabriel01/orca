@@ -437,7 +437,7 @@ def op_ls(fmt):
             (f" [PAUSADO ({j.get('pausedBy')}) há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}; ainda ocupa {(j.get('frozen') or {}).get('memMB', j.get('rssMB') or 0)} MB, swap {(j.get('frozen') or {}).get('swapMB', 0)} MB]" if j.get("pausedAt") else "") + \
             (f" [projeto prioritário: {j['projectPriority']}]" if j.get("projectPriority") else "") + \
             (f" [passou {r:g}x o p90; progredindo" + (f"; Mac livre: {ov[str(j['pid'])]['suggest']}" if (ov.get(str(j['pid'])) or {}).get("suggest") else "") + "]" if (r := overrun(j, now)) and not j.get("light") else "") + \
-            (f" [começa em ~{-(-j['etaS'] // 60)} min]" if j["status"] == "waiting" and (j.get("exclusive") or is_strict(j)) and j.get("etaS") is not None else "")
+            (f" [começa em ~{-(-j['etaS'] // 60)} min ({j['forecast']})]" if j["status"] == "waiting" and j.get("etaS") and j.get("forecast") else f" [sem previsão: {j['forecast']}]" if j["status"] == "waiting" and j.get("forecast") and j.get("etaS") is None else f" [começa em ~{-(-j['etaS'] // 60)} min]" if j["status"] == "waiting" and (j.get("exclusive") or is_strict(j)) and j.get("etaS") is not None else "")
         # rodando: tempo desde que ganhou a vaga; esperando: desde que entrou na fila
         mins = (now - (j.get("startedAt") or j["queuedAt"] if j["status"] == "running" else j["queuedAt"])) // 60
         print(f"{j['status']:8} {where:7} {j['pid']:>8} {mins:4}min  {j['cwd'].replace(HOME, '~')[:40]:40}  {j['command'][:80]}{tag}{admit_tag(j)}")

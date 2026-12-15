@@ -363,7 +363,7 @@ def hold_telemetry(run):  # hold do Actions não tem filho: mede a árvore vigia
         if not (j.get("hold") and w in snap): continue
         todo, t = [w], []
         while todo: x = todo.pop(); t.append(x); todo += kids.get(x, [])
-        j["rssMB"] = sum(mem_kb(x, snap[x]["rssKB"]) for x in t) // 1024; j["cpuNow"] = round(sum(snap[x].get("pcpu", 0) for x in t) / 100, 2)
+        j["rssMB"] = sum(mem_kb(x, snap[x]) for x in t) // 1024; j["cpuNow"] = round(sum(snap[x].get("pcpu", 0) for x in t) / 100, 2)
 def op_ls(fmt):
     if not running_jobs(): brake_pass()
     # A varredura leva segundos sob carga: o `ls` não a faz com a trava na mão (o `move` esperaria atrás) nem espera por ela.

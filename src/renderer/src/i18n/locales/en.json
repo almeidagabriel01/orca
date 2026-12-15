@@ -36590,50 +36590,6 @@
         "strictWaitS": {
           "label": "Measurement wait limit",
           "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off."
-        },
-        "measureReserve": {
-          "label": "Reserve cores for measurements",
-          "description": "On: a measurement by text gets its own cores and the queue keeps running on the rest. Off, or where it cannot reserve, the queue holds like before."
-        },
-        "measureCpuShare": {
-          "label": "Share of cores for measurements",
-          "description": "Fraction of the cores kept for a running measurement (whole physical cores)."
-        },
-        "measureReserveUnits": {
-          "label": "Units confined to the remaining cores",
-          "description": "systemd units pushed to the cores left over while a measurement runs. Wildcards work."
-        },
-        "measureReserveCores": {
-          "label": "Cores shared out",
-          "description": "Cores to split between the measurement and the rest, like 0-7. Empty uses every core."
-        },
-        "measureReserveMinCpus": {
-          "label": "Fewest cores to reserve",
-          "description": "With fewer cores than this the measurement does not reserve and the queue holds instead."
-        },
-        "measureHoldMaxS": {
-          "label": "Longest exclusive hold",
-          "description": "Without reserved cores, a measurement by text stops holding the queue after this long."
-        },
-        "measureIntruderPct": {
-          "label": "Intruder CPU threshold",
-          "description": "A process outside the measurement that burns this share of a core on the reserved cores is listed as an intruder."
-        },
-        "measureReserveFreshS": {
-          "label": "Reserve heartbeat freshness",
-          "description": "A reserve heartbeat older than this counts as no reserve, so the queue holds instead."
-        },
-        "measureReserveWaitS": {
-          "label": "Reserve start wait",
-          "description": "How long to wait for the reserve process before trying again; two silent tries put the queue in exclusive mode."
-        },
-        "measureReserveRetryS": {
-          "label": "Exclusive mode after a failed reserve",
-          "description": "After the reserve fails or does not answer, the queue stays exclusive for this long."
-        },
-        "measureReserveIdleS": {
-          "label": "Idle time before giving cores back",
-          "description": "With no measurement for this long the reserve returns the cores and exits."
         }
       },
       "autoMax": {

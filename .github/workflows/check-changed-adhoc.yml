@@ -1,0 +1,25 @@
+name: Check changed (ad hoc)
+# Roda o gate local `pnpm check:changed` no runner do GitHub contra o fork-main, sem tocar na VPS. Só neste branch e por disparo manual.
+on:
+  workflow_dispatch:
+  push:
+    branches: [almeidagabriel01/fila-aprende-exclusivo]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git fetch --no-tags origin fork-main:refs/remotes/origin/fork-main
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+      - run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+      - run: pnpm check:changed --base=origin/fork-main

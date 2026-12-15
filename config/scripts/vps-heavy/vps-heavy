@@ -5,7 +5,7 @@
 # usado por `flock $HOME/.cache/vps-heavy.lock` (só Linux), então os dois jeitos convivem.
 # Estado de cada job: ~/.cache/vps-heavy/jobs/<pid>.json (lido pelo Orca e pelo status).
 # Ordem de espera: ~/.cache/vps-heavy/order (um pid por linha), sempre sob control.lock.
-import fcntl, fnmatch, glob, hashlib, json, math, os, re, shlex, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
+import fcntl, glob, hashlib, json, math, os, re, shlex, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
 
 HOME = os.path.expanduser("~")
 # HEAVY_STATE_DIR (testes): todo o estado e a config (config/slots, config/peers) ficam nele, longe da fila real.
@@ -425,7 +425,7 @@ def op_ls(fmt):
                           "features": ["move-host", "brake", "project-priority", "move-to", "priority-pause"], "peers": peers(), "capacity": cap, "outside": out[:50],
                           "brake": brake_state() or None, "priorities": pp,
                           "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals(), "reap": reap_summary(),
-                          "reserve": {k: v for k, v in (reserve_view() or {}).items() if k in ("state", "owner", "reserved", "others", "hb", "proven", "why", "dirty", "intruders")} or None, "idleCases": [{k: v for k, v in c.items() if k != "told"} for c in idle_cases()], "measureLearned": jload(LEARN, {})})); return
+                          "idleCases": [{k: v for k, v in c.items() if k != "told"} for c in idle_cases()], "measureLearned": jload(LEARN, {})})); return
     now, ov = int(time.time()), jload(OVERRUN, {})
     print(f"vagas: {n} (rápidas: {fast_slots()})  rodando: {len(run)} (pesados no teto: {sum(not j['light'] for j in run)})  esperando: {len(wait)}")
     for j in jobs:
@@ -453,9 +453,6 @@ def op_ls(fmt):
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}" + ("; carga de fora" if bs.get("outside") else ""))
     print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f}/{cap['maxCpu']:.1f}, teto {cap['cap']}")
 
-    rs = reserve_view()
-    if rs and rs.get("state") != "off": print(f"reserva de núcleos: {rs['state']}" + (f" (dono {rs['owner']}, medição em {rs['reserved']}, os outros em {rs['others']}{'' if rs.get('proven') else '; ainda sem prova de que a medição está só nos reservados'})" if rs["state"] == "active" else f": {rs.get('why')}" if rs.get("why") else ""))
-    for x in (rs or {}).get("intruders") or []: print(f"invasor dos núcleos reservados ({rs['reserved']}): {x['pid']} {x['cmd'][:50]} {x['cpu'] * 100:.0f}% no núcleo {x['core']}" + (f", unidade {x['unit']}" if x.get("unit") else ""))
     for c in idle_cases():
         print(f"ociosa: {len(c['waiters'])} job(s) esperam há {int((time.time() - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) com memória e CPU livres; ~{c['lostS'] // 60} min perdidos: {', '.join(map(str, c['waiters']))}")
     ot = outside_totals()
@@ -572,17 +569,6 @@ def cpu_busy():  # núcleos ocupados de verdade; o loadavg conta quem espera E/S
     out = subprocess.run(["ps", "-Ao", "%cpu="], capture_output=True, text=True).stdout
     return sum(float(x.replace(",", ".")) for x in out.split()) / 100
 
-def cpu_busy_set(cores):  # como cpu_busy, só nas linhas cpuN do conjunto (cache próprio de 2 s)
-    want, tot, idle = {f"cpu{c}" for c in cores}, 0, 0
-    for l in open("/proc/stat"):
-        f = l.split()
-        if f and f[0] in want: v = [int(x) for x in f[1:9]]; tot += sum(v); idle += v[3] + v[4]
-    path, key = f"{CPUSTAT}.set", fmt_cpus(cores)
-    prev = jload(path, None)
-    if prev and prev.get("key") == key and 0 < tot - prev["tot"] and time.time() - prev["t"] < 2: return prev["val"]
-    val = (1 - (idle - prev["idle"]) / (tot - prev["tot"])) * len(cores) if prev and prev.get("key") == key and tot > prev["tot"] else os.getloadavg()[0]
-    if not prev or prev.get("key") != key or time.time() - prev["t"] >= 2: save(path, json.dumps({"t": time.time(), "tot": tot, "idle": idle, "val": val, "key": key}))
-    return val
 def running_jobs():
     out = []
     for f in os.listdir(JOBS):
@@ -613,10 +599,6 @@ def capacity(run=None):
     fm, fc = fake("fake-mem"), fake("fake-cpu")
     avail = int(fm) if fm is not None else mem_avail_mb()
     busy = fc if fc is not None else cpu_busy()
-    rs = reserve_active()
-    if rs:  # núcleos reservados à medição: o teto e a CPU ocupada contam só o resto, onde os outros ficam
-        oth = read_cpus(rs["others"]); lim["maxCpu"] = tune("maxCpuPerCore") * len(oth)
-        if fc is None and LINUX: busy = cpu_busy_set(oth)
     snap, kids = {}, {}
     def tree_mb(d):  # job sem amostra (versão antiga, hold): PSS/RSS real da árvore do wrapper
         if d.get("rssMB") is not None: return d["rssMB"]
@@ -635,7 +617,7 @@ def capacity(run=None):
              if not is_idle(d) and not d.get("hold") and time.time() - (d.get("startedAt") or 0) < tune("rampS")]
     reserved = sum(needs)
     return {"memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
-            "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use, **({"reservedCpus": rs["reserved"], "otherCpus": rs["others"]} if rs else {})}
+            "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
 def job_text(d):  # comando + conteúdo dos scripts citados nos primeiros argumentos
     text = d.get("command", "")
@@ -863,9 +845,8 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 if d.get("textual"):
                     st["fast"] = True; ev, blind = meas_scan(snap, t, owned); rise = meas_record(d, ev, blind, spent >= 1)
                 save_job(d)
-                if rise: meas_rise(d, False)
+                if rise: meas_rise(d)
                 if d.get("textual"): meas_sweep()
-        if rise and not reserve_serves({"pid": me}) and tune("measurePauseEntrants"): meas_pause(load(me) or {})
     except Exception: pass
 def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e retomado
     m = paused_marker(me)
@@ -928,10 +909,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     if any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
     # medição esperando há mais que strictWaitS: a fila para de admitir pesado novo até ela rodar (senão entram na frente dela sem fim)
     sw = tune("strictWaitS")
-    ra = reserve_active()
-    rmodes = [q for q in keep if is_strict(load(q) or {}) and reserve_mode(load(q) or {})]
-    pending = bool(rmodes) and not (ra and ra.get("proven"))  # reserva ainda não ativa e provada: ninguém novo entra
-    starving = None if stop or not sw else next((q for q in keep if is_strict(load(q) or {}) and not reserve_mode(load(q) or {}) and not blocked(q) and now - (load(q) or {}).get("queuedAt", now) >= sw), None)
+    starving = None if stop or not sw else next((q for q in keep if is_strict(load(q) or {}) and not blocked(q) and now - (load(q) or {}).get("queuedAt", now) >= sw), None)
     for p in keep:
         d = load(p) or {}
         if stop: out[p] = stop; continue
@@ -941,7 +919,6 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         if d.get("sched", 0) < SCHED and p != me_pid and not (explain and d.get("nativeId")): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
         if starving and p != starving and not is_strict(d) and not is_fast(d) and not (sc["shortBypass"] and trusted(e) >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"]):
             out[p] = {"code": "strict", "pid": int(starving), "starve": True}; continue  # curto e conhecido não é pesado novo: passa
-        if pending and not is_strict(d) and not is_fast(d): out[p] = {"code": "strict", "reserve": "aguardando a reserva de núcleos"}; continue
         if blocked(p) or (group_of(d) or None) in taken:
             out[p] = {"code": "group"}
             if d.get("exclusive"): free, small = free - e["memMB"], True  # exclusivo preso por grupo também reserva
@@ -956,13 +933,10 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"])
             if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
-        rmode = is_strict(d) and reserve_mode(d)  # núcleos reservados: entra pela admissão comum (memória, CPU do resto, freio, disco), uma medição por vez
-        if rmode and ra and ra["owner"] != int(p): out[p] = {"code": "strict", "pid": ra["owner"]}; continue
-        if rmode and not (ra and ra.get("proven")): out[p] = {"code": "strict", "reserve": "aguardando a reserva de núcleos"}; continue
-        if is_strict(d) and not rmode:  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
+        if is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
             # medição nunca segura ninguém: só começa com a máquina vazia e sem outro pesado esperando
             alone = floor and (p == starving or not any(q != p and not blocked(q) and not is_strict(load(q) or {}) for q in keep))
-            out[p] = None if alone else {"code": "strict", "needMB": e["memMB"], "freeMB": int(free), **({"noReserve": reserve_avail(d)[1]} if strict_kind(d) == "text" and reserve_avail(d)[1] else {})}
+            out[p] = None if alone else {"code": "strict", "needMB": e["memMB"], "freeMB": int(free)}
             if alone: stop = {"code": "strict", "pid": int(p)}
             continue
         if d.get("exclusive"):
@@ -1021,7 +995,7 @@ def reason(w, cap):
             "cap": lambda: f"teto de {cap['cap']} jobs pesados",
             "group": lambda: "outro job do mesmo grupo roda",
             "exclusive": lambda: f"atrás do exclusivo {w['pid']}" if "pid" in w else f"exclusivo esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB" if "needMB" in w else "atrás de um exclusivo",
-            "strict": lambda: f"atrás da medição {w['pid']}" if "pid" in w else f"medição: {w['reserve']}" if "reserve" in w else ("medição: espera a fila esvaziar" + (f" (sem núcleos reservados: {w['noReserve']})" if w.get("noReserve") else "")) if "needMB" in w else "medição rodando sozinha",
+            "strict": lambda: f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
             "disk": lambda: "disco quase cheio: espera liberar espaço",
             "brake": lambda: brake_why(w),
@@ -1060,7 +1034,7 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
         # ponytail: eta grosseira (1º que termina + duração de quem espera na frente); refinar com simulação se for usada para decidir
         j["etaS"] = 0 if x is None else (rem[0] if rem else 0) + ahead // max(1, cap["cap"])
         if x is not None and not j["lane"]: ahead += j["estimate"]["durationS"]
-        if x is not None and (j.get("exclusive") or is_strict(j)) and not (is_strict(j) and reserve_mode(j)):
+        if x is not None and (j.get("exclusive") or is_strict(j)):
             j.update(alone_wait(j, rd)); j["reason"] = reason(j["wait"], cap)  # eta pelo que precisa terminar para ele caber
     for j in rd + [j for j in wait if not j["direct"]]:
         running = j["status"] == "running"
@@ -1446,19 +1420,7 @@ TUNE_DEF.update({
     "idleCaseFreshS": 60,  # o ls só mostra casos de varredura com menos que isto
     "measureSampleS": 2,  # job de medição por texto amostra a árvore a cada tanto
     "measurePauseMaxS": 1800,  # teto do congelamento de quem entrou durante a soltura
-    "measureReserve": True,  # medição por texto reserva núcleos (os outros ficam no resto) em vez de parar a fila
-    "measureCpuShare": 0.5,  # fração dos núcleos reservada à medição
-    "measureReserveUnits": "user.slice actions.runner* docker.service containerd.service",  # unidades confinadas ao resto (glob vale; o root só aceita as conhecidas)
-    "measureReserveCores": "",  # vazio = todos os núcleos online; ex.: 0-7
-    "measureReserveMinCpus": 4,  # com menos núcleos que isto não reserva
-    "measureReserveFreshS": 10,  # heartbeat do daemon mais velho que isto = sem reserva (modo exclusivo)
-    "measureReserveWaitS": 30,  # espera pelo daemon antes de tentar de novo; duas tentativas sem resposta = exclusivo
-    "measureReserveRetryS": 60,  # depois de falhar ou não responder, o modo exclusivo vale por este tempo
-    "measureReserveIdleS": 6,  # sem medição por este tempo o daemon devolve os núcleos e sai
-    "measureHoldMaxS": 3600,  # sem reserva, a medição por texto não segura a fila por mais que isto
-    "measureIntruderPct": 20,  # processo de fora da medição que gasta isto de um núcleo nos núcleos reservados é invasor (aparece no ls)
 })
-RESERVE = f"{Q}/reserve.json"
 LEARN, RECENT, IDLEC, IDLELOG = f"{Q}/learn.json", f"{Q}/measure-recent.json", f"{Q}/idle-cases.json", f"{Q}/idle-cases.jsonl"
 def strict_text(argv):  # medição: no comando ou nos scripts dos primeiros argumentos
     text = " ".join(argv or [])
@@ -1472,14 +1434,7 @@ def strict_kind(d):  # "explicit" (--alone) | "text" (só o texto casou) | None.
     if d.get("loose"): return None  # família aprendida: entra como comum
     return "text" if d.get("alone") or tuned_rx("strictRx").search(d.get("command") or "") else None
 def is_strict(d): return strict_kind(d) is not None
-def strict_holds(d):  # job rodando: a medição segura a fila agora? Com núcleos reservados a fila segue; sem prova de ausência, segura (até measureHoldMaxS)
-    k = strict_kind(d)
-    if k == "explicit": return True
-    if k == "text" and reserve_serves(d): return False
-    h = strict_base(d)
-    cap = tune("measureHoldMaxS")
-    return h and not (k == "text" and cap and time.time() - (d.get("startedAt") or time.time()) > cap)
-def strict_base(d):  # a medição precisa da máquina só para ela agora? (decide reservar núcleos ou segurar a fila)
+def strict_holds(d):  # job rodando: a medição segura a fila agora? Sem prova recente de ausência, segura
     k, m, now = strict_kind(d), d.get("meas"), time.time()
     if k == "explicit": return True
     if k is None: return bool(d.get("loose") and m and (m.get("ev") or now - m.get("evAt", 0) < tune("measureGraceS")))  # família solta que mediu
@@ -1487,243 +1442,6 @@ def strict_base(d):  # a medição precisa da máquina só para ela agora? (deci
     if d.get("hold"): return not m.get("seen") or now - max(m.get("evAt", 0), m.get("actAt", 0)) < tune("measureProveIdleS")
     return now - max(m.get("evAt", 0), d.get("startedAt") or 0) < tune("measureGraceS")
 
-# ---- reserva de núcleos para a medição ------------------------------------------------------------
-# Um único escritor: o reconciliador `vps-heavy reserve-daemon`, numa unit transitória do systemd (nome fixo = só um), como root, a partir
-# de uma cópia do script em /run (root-only). Nenhum wrapper muda cgroup. Enquanto há medição por texto esperando ou rodando com dono vivo,
-# ele confina as units de tune.measureReserveUnits ao resto dos núcleos (--runtime: o reboot limpa), prende a medição e só os contêineres
-# dela (provados por processo de medição dentro do escopo ou pelo nome de um `docker run` na árvore vigiada) aos reservados, e grava o
-# estado (off|applying|active|undoing|failed, com heartbeat) em arquivo. Os wrappers só leem: a fila só solta com active, heartbeat
-# recente e medição provadamente nos núcleos reservados; qualquer outro caso é o modo exclusivo (strictWaitS e measureHoldMaxS).
-RDIR, RUNIT = "/run/vps-heavy-reserve", "vps-heavy-reserve"
-RSTART, RLOCK = f"{Q}/reserve-start.json", f"{Q}/reserve-daemon.lock"
-CGFS = os.environ.get("VPS_HEAVY_CGFS", "/sys/fs/cgroup") if SD else "/sys/fs/cgroup"
-UNIT_OK = re.compile(r"^(user\.slice|actions\.runner[\w.@-]*\.service|docker\.service|containerd\.service" + (r"|vhtest\w*\.slice" if SD else "") + ")$")  # root só mexe nestas
-def read_cpus(t):  # "0-3,8" -> [0, 1, 2, 3, 8]
-    out = []
-    for x in (t or "").replace(" ", ",").split(","):
-        a, _, b = x.partition("-")
-        if a.strip().isdigit(): out += range(int(a), int(b or a) + 1)
-    return sorted(set(out))
-def fmt_cpus(l):
-    out, l = [], sorted(l)
-    for c in l:
-        if out and out[-1][1] == c - 1: out[-1][1] = c
-        else: out.append([c, c])
-    return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in out)
-def cpus_allowed(pid):
-    try: return set(read_cpus(next(l.split(":")[1] for l in open(f"/proc/{pid}/status") if l.startswith("Cpus_allowed_list"))))
-    except (OSError, StopIteration): return set()
-def proc_core(pid):  # último núcleo em que o processo rodou (campo 39 do stat)
-    try: return int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[36])
-    except (OSError, IndexError, ValueError): return None
-def cgroup_unit(pid):  # unidade systemd do processo (último componente do cgroup)
-    try: return open(f"/proc/{pid}/cgroup").read().strip().rsplit("/", 1)[-1] or ""
-    except OSError: return ""
-def reserve_full():  # todos os núcleos online (cpuset raiz)
-    try: return read_cpus(open(f"{CGFS}/cpuset.cpus.effective").read())
-    except OSError: return list(range(os.cpu_count() or 1))
-_PLAN = [0.0, None, None]
-def reserve_plan():  # (reservados, resto): núcleos físicos inteiros (irmãos de thread juntos); sempre sobra um grupo para os outros; cache de 5 s
-    key = (tune("measureReserveCores"), tune("measureCpuShare"))
-    if _PLAN[1] == key and time.time() - _PLAN[0] < 5: return _PLAN[2]
-    _PLAN[:] = [time.time(), key, _reserve_plan()]; return _PLAN[2]
-def _reserve_plan():
-    cpus = read_cpus(tune("measureReserveCores")) or reserve_full(); groups, seen = [], set()
-    for c in cpus:
-        if c in seen: continue
-        try: g = sorted(set(read_cpus(open(f"/sys/devices/system/cpu/cpu{c}/topology/thread_siblings_list").read())) & set(cpus)) or [c]
-        except OSError: g = [c]
-        seen |= set(g); groups.append(g)
-    res, target = [], max(1, math.ceil(tune("measureCpuShare") * len(cpus)))
-    for g in groups[:-1]:
-        if len(res) >= target: break
-        res += g
-    return res, [c for c in cpus if c not in res]
-def reserve_intruders(mem, snap, reserved, mine, core_of=proc_core):  # processos de fora da medição que gastam CPU nos núcleos reservados (qualquer slice)
-    now, prev, cur = time.time(), mem.get("icpu") or {}, {p: r["cpuS"] for p, r in snap.items()}
-    dt, mem["icpu"], mem["it"] = now - mem.get("it", now), cur, now
-    res, thr, out = set(read_cpus(reserved)), tune("measureIntruderPct") / 100, []
-    for p, c in cur.items():
-        if p in mine or p not in prev or dt <= 0 or (c - prev[p]) / dt < thr or snap[p]["args"].startswith("["): continue
-        core = core_of(p)
-        if core in res: out.append({"pid": int(p), "cpu": round((c - prev[p]) / dt, 2), "core": core, "unit": cgroup_unit(p), "cmd": snap[p]["args"][:80]})
-    return sorted(out, key=lambda x: -x["cpu"])[:10]
-
-def rcmd(name): return (os.environ.get("VPS_HEAVY_" + name.upper()) if SD else None) or name  # só o teste troca por comando simulado
-def rrun(argv, timeout=15):
-    try:
-        r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout); return r.returncode, r.stdout
-    except (OSError, subprocess.TimeoutExpired): return 1, ""
-def sysctl(*a): return rrun([rcmd("systemctl"), *a])
-def reserve_units():  # lista validada: nada fora de UNIT_OK chega ao systemctl do root
-    out = []
-    for t in tune("measureReserveUnits").split():
-        cand = [l.split()[0] for l in sysctl("list-units", t, "--plain", "--no-legend", "--all")[1].splitlines() if l.split()] if any(ch in t for ch in "*?[") else [t]
-        out += [u for u in cand if UNIT_OK.match(u)]
-    return list(dict.fromkeys(out))
-def cgroup_chain(pid):
-    try: return [x for x in open(f"/proc/{pid}/cgroup").read().strip().rsplit(":", 1)[-1].split("/") if x]
-    except OSError: return []
-# -- lado dos wrappers: só leitura (o tick só dispara o daemon, sem esperar)
-def reserve_view():  # estado do daemon com heartbeat recente, ou None
-    st = jload(RESERVE, None)
-    return st if st and time.time() - st.get("hb", 0) <= tune("measureReserveFreshS") else None
-def reserve_active():
-    st = reserve_view()
-    return st if st and st.get("state") == "active" else None
-def reserve_serves(d, st=None):  # a fila pode seguir: ativa, heartbeat recente e a medição provadamente nos núcleos reservados
-    st = st or reserve_active()
-    return bool(st and st.get("owner") == d.get("pid") and st.get("proven"))
-def reserve_avail(d):  # (ok, motivo): decidido antes da admissão, sem escrever nada
-    if not tune("measureReserve"): return False, "desligada (measureReserve)"
-    if not LINUX or not (SD or shutil_which("sudo")): return False, "só no Linux com sudo -n"
-    if SD and "measureReserveUnits" not in _TUNE[1]: return False, "estado de teste sem measureReserveUnits"  # teste nunca confina o user.slice real
-    res, oth = reserve_plan()
-    if len(res) + len(oth) < tune("measureReserveMinCpus") or not res or not oth: return False, f"poucos núcleos ({len(res) + len(oth)}; mínimo {tune('measureReserveMinCpus')})"
-    now, st, m = time.time(), jload(RESERVE, None), jload(RSTART, {"n": 0, "t": 0})
-    if st and st.get("state") == "failed" and now - st.get("hb", 0) < tune("measureReserveRetryS"): return False, st.get("why") or "a reserva falhou"
-    if m["n"] >= 2 and now - m["t"] > tune("measureReserveWaitS") and not reserve_view(): return False, "o reconciliador não respondeu"
-    if not d.get("hold") and any(fnmatch.fnmatch(c, pat) for c in cgroup_chain(d.get("pid")) for pat in tune("measureReserveUnits").split()): return False, "o job roda dentro de uma unidade confinada"
-    return True, ""
-def reserve_mode(d): return strict_kind(d) == "text" and reserve_avail(d)[0]
-def reserve_want(): return any(d.get("textual") and strict_kind(d) == "text" and d.get("status") in ("waiting", "running") and alive(d["pid"]) and is_wrapper(d["pid"]) and reserve_avail(d)[0] for d in (load(f[:-5]) or {} for f in os.listdir(JOBS) if f.endswith(".json")) if d)
-def reserve_ensure():  # sob o tick: dispara o daemon se há medição que precisa dele e ele não responde; nunca espera
-    if not (tune("measureReserve") and LINUX) or reserve_view() or not reserve_want():
-        if reserve_view() and os.path.exists(RSTART): rm(RSTART)
-        return
-    now, m, st = time.time(), jload(RSTART, {"n": 0, "t": 0}), jload(RESERVE, None)
-    if st and st.get("state") == "failed" and now - st.get("hb", 0) < tune("measureReserveRetryS"): return
-    if m["n"] >= 2:
-        if now - m["t"] > tune("measureReserveWaitS") + tune("measureReserveRetryS"): rm(RSTART)
-        return
-    if m["n"] == 0 or now - m["t"] > tune("measureReserveWaitS"):
-        save(RSTART, json.dumps({"n": m["n"] + 1, "t": now}))
-        me = os.path.realpath(__file__); dst = f"{RDIR}/vps-heavy"
-        argv = [me, "reserve-daemon"] if SD else ["sh", "-c", f"sudo -n install -D -m 0700 -o root -g root {shlex.quote(me)} {dst} && sudo -n systemd-run -q --unit={RUNIT} --collect -p 'ExecStopPost={dst} reserve-undo' -E HOME={shlex.quote(HOME)} -E PATH=/usr/sbin:/usr/bin:/sbin:/bin {dst} reserve-daemon"]
-        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-# -- lado do daemon (root): único escritor do cgroup e do estado
-def reserve_write(ctx, **kv):
-    st = {"state": ctx["state"], "owner": ctx.get("owner"), "hb": time.time(), "pid": os.getpid(), "reserved": ctx.get("reserved", ""), "others": ctx.get("others", ""), "confined": ctx["confined"],
-          "proven": ctx.get("proven", False), "intruders": ctx.get("intruders", []), "dirty": sorted(ctx.get("dirty", [])), "why": ctx.get("why", ""), **kv}
-    fd, tmp = tempfile.mkstemp(dir=Q, prefix="reserve.")
-    with os.fdopen(fd, "w") as f: f.write(json.dumps(st))
-    os.chmod(tmp, 0o644); os.replace(tmp, RESERVE)
-def reserve_fail(ctx, why):
-    ctx["why"] = why; ctx["state"] = "undoing"; ctx["failed"] = True; reserve_write(ctx)
-def reserve_undo(ctx):  # todos os núcleos de volta nas units que ele confinou, conferido no cpuset efetivo; True quando nada sobrou
-    full = reserve_full()
-    for u in list(ctx["confined"]):
-        sysctl("set-property", "--runtime", u, "AllowedCPUs=")
-        rc, cur = sysctl("show", "-p", "AllowedCPUs", "--value", u)
-        ok = not rc and read_cpus(cur) in ([], full)
-        cg = sysctl("show", "-p", "ControlGroup", "--value", u)[1].strip()
-        try: ok = ok and read_cpus(open(f"{CGFS}{cg}/cpuset.cpus.effective").read()) == full if cg else ok
-        except OSError: pass
-        if ok: ctx["confined"].remove(u)
-    return not ctx["confined"]
-def reserve_apply(ctx, cand):
-    res, oth = reserve_plan(); units = reserve_units(); full = reserve_full()
-    ctx.update(owner=cand["pid"], reserved=fmt_cpus(res), others=fmt_cpus(oth), proven=False, intruders=[], dirty=set(), why="")
-    if not units: return reserve_fail(ctx, "nenhuma unidade para confinar")
-    for u in units:
-        rc, cur = sysctl("show", "-p", "AllowedCPUs", "--value", u)
-        if rc: return reserve_fail(ctx, f"systemctl show falhou em {u}")
-        if read_cpus(cur) not in ([], full): return reserve_fail(ctx, f"{u} já tem AllowedCPUs={cur.strip()} de outro agente")
-    ctx["state"] = "applying"; reserve_write(ctx)
-    for u in units:
-        ctx["confined"].append(u); reserve_write(ctx)  # antes de mexer: a falha no meio também é desfeita
-        if sysctl("set-property", "--runtime", u, f"AllowedCPUs={ctx['others']}")[0]: return reserve_fail(ctx, f"systemctl set-property falhou em {u}")
-    for u in units:
-        rc, cur = sysctl("show", "-p", "AllowedCPUs", "--value", u)
-        if rc or read_cpus(cur) != oth: return reserve_fail(ctx, f"{u} não ficou com os núcleos do resto")
-    ctx["state"] = "active"; reserve_write(ctx)
-def reserve_pick():  # a medição que o daemon serve: a que já roda, senão a mais antiga esperando
-    c = [d for d in (load(f[:-5]) or {} for f in os.listdir(JOBS) if f.endswith(".json")) if d.get("textual") and strict_kind(d) == "text" and d.get("status") in ("waiting", "running")
-         and alive(d["pid"]) and is_wrapper(d["pid"]) and reserve_avail(d)[0]]
-    return min(c, key=lambda d: (d.get("status") != "running", d.get("queuedAt", 0)), default=None)
-def reserve_boxes(ctx, snap, pids, d):  # só contêineres provadamente da medição; terceiros nunca são tocados
-    rx, names, mine = tuned_rx("measureRx"), set(), set()
-    for p in pids:
-        a = snap[p]["args"]
-        if "docker" in a and " run" in a: names |= set(re.findall(r"--name[= ](\S+)", a))
-    for sc in glob.glob(f"{CG_ROOT}/docker-*.scope"):
-        cid = os.path.basename(sc)[7:-6]
-        try: procs = open(f"{sc}/cgroup.procs").read().split()
-        except OSError: continue
-        if any(rx.search(snap[p]["args"]) for p in procs if p in snap): mine.add(cid)
-        elif names:
-            nm = ctx["names"].get(cid)
-            if nm is None: nm = ctx["names"][cid] = rrun([rcmd("docker"), "inspect", "-f", "{{.Name}}", cid])[1].strip().lstrip("/")
-            if nm in names: mine.add(cid)
-        if cid in mine: ctx["boxprocs"] |= set(procs)
-    for cid in mine:
-        rc, cur = rrun([rcmd("docker"), "inspect", "-f", "{{.HostConfig.CpusetCpus}}", cid])
-        if rc or read_cpus(cur) != read_cpus(ctx["reserved"]):
-            if rrun([rcmd("docker"), "update", "--cpuset-cpus", ctx["reserved"], cid])[0]: ctx["dirty"].add(cid)
-            else: ctx["dirty"].discard(cid)
-def reserve_reconcile(ctx, cand):  # ativa: confere as units, prende a medição e os contêineres dela, prova que está nos núcleos reservados
-    oth, res = read_cpus(ctx["others"]), set(read_cpus(ctx["reserved"]))
-    for u in ctx["confined"]:
-        rc, cur = sysctl("show", "-p", "AllowedCPUs", "--value", u)
-        if (rc or read_cpus(cur) != oth) and (sysctl("set-property", "--runtime", u, f"AllowedCPUs={ctx['others']}")[0] or read_cpus(sysctl("show", "-p", "AllowedCPUs", "--value", u)[1]) != oth):
-            return reserve_fail(ctx, f"{u} saiu dos núcleos do resto e não voltou")
-    snap = snapshot(); pids = [p for p in meas_pids(snap, cand) if p in snap]; ctx["boxprocs"] = set(); fail = False
-    if not cand.get("hold"):  # o job é a medição; o hold só vigia de fora e fica onde está
-        for p in pids:
-            if cpus_allowed(p) - res and rrun([rcmd("taskset"), "-a", "-p", "-c", ctx["reserved"], p])[0] and cpus_allowed(p) - res: fail = True
-    reserve_boxes(ctx, snap, pids, cand)
-    rx = tuned_rx("measureRx")  # job: a árvore inteira tem de estar presa; hold: só o que mede (processo de medição) e os contêineres dele
-    look = [p for p in (pids if not cand.get("hold") else [p for p in pids if rx.search(snap[p]["args"])]) + list(ctx["boxprocs"]) if p in snap]
-    ctx["proven"] = not fail and not ctx["dirty"] and all(not (cpus_allowed(p) - res) for p in look)
-    ctx["intruders"] = reserve_intruders(ctx["mem"], snap, ctx["reserved"], {str(cand["pid"])} | set(pids) | ctx["boxprocs"])
-    reserve_write(ctx)
-def reserve_step(ctx):  # um passo (2 s); False = sai
-    now, cand = time.time(), reserve_pick()
-    if cand: ctx["idle0"] = None
-    elif ctx["idle0"] is None: ctx["idle0"] = now
-    if ctx["state"] == "undoing":
-        if reserve_undo(ctx):
-            failed = ctx.pop("failed", False); ctx["state"] = "failed" if failed else "off"; reserve_write(ctx)
-            if failed: return False
-        else:
-            ctx["undoTries"] = ctx.get("undoTries", 0) + 1
-            if ctx["undoTries"] > 30: ctx["why"] = "não deu para devolver os núcleos de " + ", ".join(ctx["confined"]); ctx["state"] = "failed"; reserve_write(ctx); return False
-            reserve_write(ctx); return True
-    if ctx["state"] == "off":
-        if not cand: reserve_write(ctx); return now - ctx["t0"] < 60  # nada a servir desde que subiu: sai
-        ctx["undoTries"] = 0; reserve_apply(ctx, cand)
-    if ctx["state"] == "active":
-        if not cand and now - ctx["idle0"] >= tune("measureReserveIdleS"): ctx["state"] = "undoing"; reserve_write(ctx); return True
-        if cand: ctx["owner"] = cand["pid"]; reserve_reconcile(ctx, cand)
-        else: reserve_write(ctx)
-    return True
-def op_reserve_daemon():
-    fd = try_lock(RLOCK)
-    if fd is None: return 0
-    ctx = {"state": "off", "confined": [], "idle0": None, "t0": time.time(), "mem": {}, "names": {}, "dirty": set(), "boxprocs": set()}
-    old = jload(RESERVE, None)
-    if old and old.get("confined"): ctx["confined"], ctx["state"] = list(old["confined"]), "undoing"  # sobra de um daemon que morreu: devolve antes de qualquer coisa
-    def term(*_): ctx["term"] = True
-    for sg in (signal.SIGTERM, signal.SIGINT): signal.signal(sg, term)
-    while True:
-        try:
-            if ctx.get("term"): break
-            if not reserve_step(ctx): break
-        except Exception as e: ctx["why"] = f"erro: {e}"[:120]
-        time.sleep(2)
-    for _ in range(5):  # saída: o que ele confinou volta, mesmo por sinal
-        if reserve_undo(ctx): break
-        time.sleep(1)
-    if ctx["state"] != "failed": ctx["state"] = "off" if not ctx["confined"] else "failed"
-    reserve_write(ctx); return 0
-def op_reserve_undo():  # ExecStopPost: o daemon pode ter morrido por SIGKILL
-    old = jload(RESERVE, None)
-    if not old or not old.get("confined"): return 0
-    ctx = {"state": "undoing", "confined": list(old["confined"]), "reserved": old.get("reserved", ""), "others": old.get("others", "")}
-    for _ in range(5):
-        if reserve_undo(ctx): break
-        time.sleep(1)
-    ctx["state"] = "off" if not ctx["confined"] else "failed"; reserve_write(ctx); return 0
 def meas_scan(snap, pids, owned):  # (pids com processo de medição, cego): docker na árvore e nenhum escopo para olhar dentro (macOS)
     rx = tuned_rx("measureRx")  # a raiz também conta: `sh perf/medir.sh` é a própria medição; o padrão não casa --only lighthouse-1
     ev = [p for p in list(pids) + [p for c in owned for p in c["procs"]] if p in snap and rx.search(snap[p]["args"])]
@@ -1749,14 +1467,15 @@ def meas_rescan(d):  # sob control.lock: lê de novo antes de soltar a fila (a a
     try: owned = docker_owned(snap).get(str(d["pid"]), [])
     except Exception: owned = []
     ev, blind = meas_scan(snap, pids, owned)
-    if ev or blind:  # só avisa que está quente: quem consome a subida (aprendizado, congelar quem entrou) é o dono, na amostra dele
-        m, now = d.setdefault("meas", {}), time.time(); m["hot"] = now
+    m, now = d.setdefault("meas", {}), time.time(); m["rescanAt"] = now
+    if ev or blind:  # só marca quente: quem consome a subida (aprendizado, congelar quem entrou) é o dono, na amostra dele
+        m["hot"] = now
         if ev: m["evAt"], m["seen"] = now, True
         if blind: m["blindSeen"] = True
-        save_job(d)
-def meas_rise(d, pause=True):  # começou a medir: desfaz o aprendizado e, sem núcleos reservados, congela quem entrou durante a soltura
+    save_job(d)
+def meas_rise(d):  # começou a medir: desfaz o aprendizado e congela quem entrou durante a soltura
     if d.get("loose"): learn_set(d.get("family"), None)
-    if pause and tune("measurePauseEntrants"): meas_pause(d)
+    if tune("measurePauseEntrants"): meas_pause(d)
 def meas_pause(d):  # congela só quem começou depois dele e passa nas exclusões do freio (pausable: deploy, grupo, trava, docker, teste...); o resto fica em meas.dirty
     c, t0, dirty, now = dict(brake_conf(True), reclaim=False), d.get("startedAt") or 0, [], time.time()
     for o in running_jobs():
@@ -1822,11 +1541,6 @@ def idle_cases():  # para o ls: casos abertos (o estado vale se algum wrapper o 
     return list((st.get("cases") or {}).values()) if time.time() - st.get("at", 0) < tune("idleCaseFreshS") else []
 def meas_tag(j):  # ls: o que a medição por texto está fazendo com a fila
     m = j.get("meas") or {}
-    rv = reserve_active()
-    if j.get("status") == "running" and reserve_serves(j, rv): return f" [medição com núcleos reservados {rv['reserved']}; os outros ficam em {rv['others']}]"
-    if j.get("status") == "running" and strict_kind(j) == "text":
-        ok, why = reserve_avail(j)
-        if not ok: return f" [medição exclusiva: sem núcleos reservados ({why})]" + (" [passou do limite: fila liberada]" if not strict_holds(j) else "")
     if j.get("status") != "running" or not (j.get("textual") or j.get("loose")): return " [família solta: entrou como comum]" if j.get("loose") else ""
     return (" [medindo: segura a fila]" if m.get("ev") else " [sem evidência de medição: solta a fila]" if not strict_holds(j) else " [medição por texto: segura a fila]") + \
         (f" [medição suja: {len(m['dirty'])} job(s) já rodavam]" if m.get("dirty") else "")
@@ -1857,9 +1571,8 @@ def meas_hold_tick(me, st):  # dono do hold: mede a árvore vigiada e os contêi
             d = load(me)
             if not (d and d.get("status") == "running"): return
             rise = meas_record(d, ev, blind, spent >= 1); save_job(d)
-            if rise: meas_rise(d, False)
+            if rise: meas_rise(d)
             meas_sweep()
-        if rise and not reserve_serves({"pid": me}) and tune("measurePauseEntrants"): meas_pause(load(me) or {})
     except Exception: pass
 
 
@@ -2356,8 +2069,6 @@ def native_job(pid):
 
 # ---- espera da vez ----------------------------------------------------------------------------
 def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só grava o motivo certo)
-    try: reserve_ensure()
-    except Exception: pass
     d = load(me)
     if not d or d.get("status") != "waiting": return "canceled"
     if d.get("dedupeOf"): log_decision(d, {"code": "dedupe", "leader": d["dedupeOf"]}, False); return "wait"  # seguidor: só o follow_step o solta
@@ -2379,13 +2090,12 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         if p.isdigit() and alive(p) and is_wrapper(p) and (load(p) or {}).get("status") == "waiting" and p not in keep: keep.append(p)
     if me not in keep and not is_fast(d): keep.append(me)
     for j in rj:
-        if j.get("textual") and not strict_holds(j): meas_rescan(j)  # vai soltar a fila: confere a árvore agora, sob a trava
+        if j.get("textual") and not strict_holds(j) and time.time() - (j.get("meas") or {}).get("rescanAt", 0) >= 2: meas_rescan(j)  # uma leitura por 2 s para todos que esperam  # vai soltar a fila: confere a árvore agora, sob a trava
     if any(strict_holds(j) and not is_idle(j) for j in rj):
         try: idle_note(me, {p: {"code": "strict"} for p in keep}, rj)
         except Exception: pass
         log_decision(d, {"code": "strict"}, False); return "wait"  # medição roda sozinha: ninguém começa, nem a faixa rápida
-    last = lambda p: is_strict(load(p) or {}) and not reserve_mode(load(p) or {})
-    keep = [p for p in keep if not last(p)] + [p for p in keep if last(p)]  # medição sem núcleos reservados sempre no fim
+    keep = [p for p in keep if not is_strict(load(p) or {})] + [p for p in keep if is_strict(load(p) or {})]  # medição sempre no fim
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
         fw = []
         for f in os.listdir(JOBS):
@@ -3588,7 +3298,6 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         if lease: lease.end()
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
-
         for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}"): rm(f)
 
 def hold_owners(key):
@@ -3716,8 +3425,6 @@ def main(a):
             if len(a) != 2 or not re.fullmatch(r"[1-9][0-9]*", a[1]): usage()
             op_kill_outside(a[1]); return 0
         elif c == "_guard": return op_guard(a[1], a[2])
-        elif c == "reserve-daemon": return op_reserve_daemon()
-        elif c == "reserve-undo": return op_reserve_undo()
         elif c == "brake": return op_brake(a[1:])
         elif c == "reap": return op_reap(a[1:])
         elif c in ("pause", "resume"):

@@ -3975,10 +3975,6 @@
           "description": "Running load above cores times this holds new commands.",
           "label": "CPU limit per core"
         },
-        "measureCpuShare": {
-          "description": "Fraction of the cores kept for a running measurement (whole physical cores).",
-          "label": "Share of cores for measurements"
-        },
         "measureFreshS": {
           "description": "A reading older than this proves nothing, so the measurement keeps holding the queue.",
           "label": "Measurement reading freshness"
@@ -3986,14 +3982,6 @@
         "measureGraceS": {
           "description": "A job that is exclusive only by its text lets others start after this long without a measurement process.",
           "label": "Measurement idle grace"
-        },
-        "measureHoldMaxS": {
-          "description": "Without reserved cores, a measurement by text stops holding the queue after this long.",
-          "label": "Longest exclusive hold"
-        },
-        "measureIntruderPct": {
-          "description": "A process outside the measurement that burns this share of a core on the reserved cores is listed as an intruder.",
-          "label": "Intruder CPU threshold"
         },
         "measureLearn": {
           "description": "On: a text-only measurement that ended without measuring, or opened its own measurement hold, runs as a normal job next time.",
@@ -4018,38 +4006,6 @@
         "measureProveIdleS": {
           "description": "A measurement hold releases the queue only after it measured, then stayed without a measurement process and without CPU for this long.",
           "label": "Measurement hold idle proof"
-        },
-        "measureReserve": {
-          "description": "On: a measurement by text gets its own cores and the queue keeps running on the rest. Off, or where it cannot reserve, the queue holds like before.",
-          "label": "Reserve cores for measurements"
-        },
-        "measureReserveCores": {
-          "description": "Cores to split between the measurement and the rest, like 0-7. Empty uses every core.",
-          "label": "Cores shared out"
-        },
-        "measureReserveFreshS": {
-          "description": "A reserve heartbeat older than this counts as no reserve, so the queue holds instead.",
-          "label": "Reserve heartbeat freshness"
-        },
-        "measureReserveIdleS": {
-          "description": "With no measurement for this long the reserve returns the cores and exits.",
-          "label": "Idle time before giving cores back"
-        },
-        "measureReserveMinCpus": {
-          "description": "With fewer cores than this the measurement does not reserve and the queue holds instead.",
-          "label": "Fewest cores to reserve"
-        },
-        "measureReserveRetryS": {
-          "description": "After the reserve fails or does not answer, the queue stays exclusive for this long.",
-          "label": "Exclusive mode after a failed reserve"
-        },
-        "measureReserveUnits": {
-          "description": "systemd units pushed to the cores left over while a measurement runs. Wildcards work.",
-          "label": "Units confined to the remaining cores"
-        },
-        "measureReserveWaitS": {
-          "description": "How long to wait for the reserve process before trying again; two silent tries put the queue in exclusive mode.",
-          "label": "Reserve start wait"
         },
         "measureRx": {
           "description": "Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive.",

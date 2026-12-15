@@ -36947,50 +36947,6 @@
           "label": "Limite de espera da medição",
           "description": "Uma medição que espera mais que isto faz a fila parar de admitir jobs pesados novos até ela rodar. 0 desliga."
         },
-        "measureReserve": {
-          "label": "Reservar núcleos para medições",
-          "description": "Ligado: a medição por texto ganha núcleos próprios e a fila segue nos outros. Desligado, ou onde não dá para reservar, a fila segura como antes."
-        },
-        "measureCpuShare": {
-          "label": "Fração de núcleos da medição",
-          "description": "Fração dos núcleos guardada para a medição que roda (núcleos físicos inteiros)."
-        },
-        "measureReserveUnits": {
-          "label": "Unidades confinadas ao resto",
-          "description": "Unidades do systemd empurradas para os núcleos que sobram enquanto a medição roda. Aceita curinga."
-        },
-        "measureReserveCores": {
-          "label": "Núcleos repartidos",
-          "description": "Núcleos a dividir entre a medição e o resto, como 0-7. Vazio usa todos."
-        },
-        "measureReserveMinCpus": {
-          "label": "Mínimo de núcleos para reservar",
-          "description": "Com menos núcleos que isto a medição não reserva e a fila segura."
-        },
-        "measureHoldMaxS": {
-          "label": "Limite da fila presa sem reserva",
-          "description": "Sem núcleos reservados, a medição por texto deixa de segurar a fila depois deste tempo."
-        },
-        "measureIntruderPct": {
-          "label": "Limite de CPU do invasor",
-          "description": "Um processo de fora da medição que gasta esta fração de um núcleo nos núcleos reservados aparece como invasor."
-        },
-        "measureReserveFreshS": {
-          "label": "Validade do heartbeat da reserva",
-          "description": "Heartbeat da reserva mais velho que isto conta como sem reserva, e a fila segura."
-        },
-        "measureReserveWaitS": {
-          "label": "Espera pelo processo da reserva",
-          "description": "Quanto esperar o processo da reserva antes de tentar de novo; duas tentativas sem resposta põem a fila em modo exclusivo."
-        },
-        "measureReserveRetryS": {
-          "label": "Modo exclusivo depois de falha",
-          "description": "Depois que a reserva falha ou não responde, a fila fica exclusiva por este tempo."
-        },
-        "measureReserveIdleS": {
-          "label": "Tempo ocioso antes de devolver os núcleos",
-          "description": "Sem medição por este tempo, a reserva devolve os núcleos e sai."
-        },
         "slowRatio": {
           "label": "Máquina lenta: CPU recebida abaixo de",
           "description": "CPU que os jobs rodando recebem dividida pelo que a família deles costuma usar. Abaixo disto, com a pressão de CPU alta, nenhum comando pesado novo começa."

@@ -152,7 +152,7 @@ describe.skipIf(!hasFlock)('flock-backed install lock, run for real', () => {
     expect(readFileSync(join(lock, INSTALL_LOCK_HOLDER_FILENAME), 'utf8')).toBe('held')
     expect(probe(lock)).toBe('')
     // Even a forged proof cannot take a lock whose holder still holds it.
-    const lockKey = sh(`stat -c %Y:%i '${lock}'`).stdout
+    const lockKey = sh(`stat -c %Y:%i '${lock}' 2>/dev/null || stat -f %m:%i '${lock}'`).stdout
     expect(stealAs(lock, { dirKey: lockKey, token: 't-first' })).toBe('BUSY')
 
     holder.stdin.end()
@@ -301,22 +301,25 @@ describe.skipIf(!hasFlock)('flock-backed install lock, run for real', () => {
     }, 30_000)
 
     // The unmark kills only after its real flock wait of about 10 seconds.
-    it('kills a holder that outlives the unmark wait, so it can never mark the lock late', async ({
-      onTestFinished
-    }) => {
-      const { localLockOwnedBy, localStart } = isolatedScope(onTestFinished)
-      const lock = localLockOwnedBy('t-first')
-      const holder = localStart(installLockHolderCommand(lock, first))
-      expect(await line(holder, 'HOLDER_READY')).toBe(true)
-      // Its stdin stays open, so only the kill can end it.
-      holder.stdin.write('mark\n')
-      expect(await line(holder, 'HOLDER_HELD')).toBe(true)
-      const unmark = localStart(installLockHolderUnmarkCommand(lock, first))
-      expect(await exited(unmark)).toBe(0)
-      expect(await exited(holder)).toBeNull()
-      expect(readFileSync(join(lock, INSTALL_LOCK_HOLDER_FILENAME), 'utf8')).toBe('')
-      expect(probe(lock)).toBe('')
-    }, 30_000)
+    // The unmark verifies the holder pid through /proc, so only Linux can kill it.
+    it.skipIf(process.platform !== 'linux')(
+      'kills a holder that outlives the unmark wait, so it can never mark the lock late',
+      async ({ onTestFinished }) => {
+        const { localLockOwnedBy, localStart } = isolatedScope(onTestFinished)
+        const lock = localLockOwnedBy('t-first')
+        const holder = localStart(installLockHolderCommand(lock, first))
+        expect(await line(holder, 'HOLDER_READY')).toBe(true)
+        // Its stdin stays open, so only the kill can end it.
+        holder.stdin.write('mark\n')
+        expect(await line(holder, 'HOLDER_HELD')).toBe(true)
+        const unmark = localStart(installLockHolderUnmarkCommand(lock, first))
+        expect(await exited(unmark)).toBe(0)
+        expect(await exited(holder)).toBeNull()
+        expect(readFileSync(join(lock, INSTALL_LOCK_HOLDER_FILENAME), 'utf8')).toBe('')
+        expect(probe(lock)).toBe('')
+      },
+      30_000
+    )
 
     // The unmark checks the pid only after its real flock wait of about 15 seconds.
     it('never kills a process that reused the holder pid', async ({ onTestFinished }) => {

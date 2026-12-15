@@ -36522,6 +36522,54 @@
         "overrunLogS": {
           "label": "Repeat the overrun warning after",
           "description": "Least time between two warnings about the same job in brake.log."
+        },
+        "measureRx": {
+          "label": "Measurement processes (regex)",
+          "description": "Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive."
+        },
+        "measureGraceS": {
+          "label": "Measurement idle grace",
+          "description": "A job that is exclusive only by its text lets others start after this long without a measurement process."
+        },
+        "measureProveIdleS": {
+          "label": "Measurement hold idle proof",
+          "description": "A measurement hold releases the queue only after it measured, then stayed without a measurement process and without CPU for this long."
+        },
+        "measureFreshS": {
+          "label": "Measurement reading freshness",
+          "description": "A reading older than this proves nothing, so the measurement keeps holding the queue."
+        },
+        "measureLearn": {
+          "label": "Learn commands that never measure",
+          "description": "On: a text-only measurement that ended without measuring, or opened its own measurement hold, runs as a normal job next time."
+        },
+        "measureLearnKeep": {
+          "label": "Learned families kept",
+          "description": "Most learned command families kept; the oldest go first."
+        },
+        "measureLinkS": {
+          "label": "Hold link window",
+          "description": "A measurement hold opened this soon after a job in the same folder teaches that job family."
+        },
+        "measurePauseEntrants": {
+          "label": "Freeze jobs that started during a release",
+          "description": "On: when a measurement starts after the queue was released, the jobs that entered meanwhile are frozen until it ends."
+        },
+        "idleCaseS": {
+          "label": "Idle queue case after",
+          "description": "A job that waits this long for a non-resource reason while memory and CPU are free is recorded and reported once."
+        },
+        "idleCaseFreeMB": {
+          "label": "Idle case free memory",
+          "description": "Free memory needed to count a wait as idle."
+        },
+        "idleCaseCpuShare": {
+          "label": "Idle case busy CPU share",
+          "description": "Busy CPU, as a share of the cores, below which a wait counts as idle."
+        },
+        "idleCasesKeep": {
+          "label": "Idle cases kept",
+          "description": "Lines kept in the idle case log."
         }
       },
       "autoMax": {

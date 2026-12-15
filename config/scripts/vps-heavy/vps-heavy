@@ -250,6 +250,8 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     d = {"pid": pid, "status": "waiting", "slot": 0, "queuedAt": queued_at, "startedAt": None,
          "cwd": cwd, "command": cmd, "v": 3, "sched": SCHED, "group": group, "argv": argv, "movedFrom": moved_from, "movedTo": None, **(more or {})}
     d["family"] = job_key(d)
+    if strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
+    if d.get("loose") or strict_kind(d) == "text": d["textual"] = True
     d["est"] = estimate(d); save_job(d)
     if (more or {}).get("lane") == "fast": rm(f"{EXTRA}/{pid}"); rm(f"{MOVE}/{pid}"); return  # a faixa rápida não entra na ordem pesada
     o = [p for p in clean() if p != str(pid)]  # entrada antiga do mesmo pid vai pro fim
@@ -422,7 +424,8 @@ def op_ls(fmt):
         print(json.dumps({"version": 2, "slots": n, "fastSlots": fast_slots(), "jobs": jobs, "hostname": socket.gethostname(),
                           "features": ["move-host", "brake", "project-priority", "move-to", "priority-pause"], "peers": peers(), "capacity": cap, "outside": out[:50],
                           "brake": brake_state() or None, "priorities": pp,
-                          "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals(), "reap": reap_summary()})); return
+                          "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals(), "reap": reap_summary(),
+                          "idleCases": [{k: v for k, v in c.items() if k != "told"} for c in idle_cases()], "measureLearned": jload(LEARN, {})})); return
     now, ov = int(time.time()), jload(OVERRUN, {})
     print(f"vagas: {n} (rápidas: {fast_slots()})  rodando: {len(run)} (pesados no teto: {sum(not j['light'] for j in run)})  esperando: {len(wait)}")
     for j in jobs:
@@ -430,7 +433,7 @@ def op_ls(fmt):
             f"→ {j['movedTo']['peer']}" if j["status"] == "moved" else f"#{j['position']}"
         tag = (f" [{j['group']}]" if j["group"] else "") + (" [exclusivo]" if j["exclusive"] else "") + (" [rápida]" if j["lane"] else "") + (" [prioridade]" if j["priority"] else "") + (" (flock)" if j["direct"] else "") + \
             (f" [de {j['movedFrom']}]" if j.get("movedFrom") else "") + (f" [ocioso {(now - j['lastCpuAt']) // 60}min]" if j.get("idle") and j.get("lastCpuAt") else "") + \
-            (f" [mesmo que #{j['dedupeOf']}]" if j.get("dedupeOf") else "") + \
+            (f" [mesmo que #{j['dedupeOf']}]" if j.get("dedupeOf") else "") + meas_tag(j) + \
             (f" [PAUSADO ({j.get('pausedBy')}) há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}; ainda ocupa {(j.get('frozen') or {}).get('memMB', j.get('rssMB') or 0)} MB, swap {(j.get('frozen') or {}).get('swapMB', 0)} MB]" if j.get("pausedAt") else "") + \
             (f" [projeto prioritário: {j['projectPriority']}]" if j.get("projectPriority") else "") + \
             (f" [passou {r:g}x o p90; progredindo" + (f"; Mac livre: {ov[str(j['pid'])]['suggest']}" if (ov.get(str(j['pid'])) or {}).get("suggest") else "") + "]" if (r := overrun(j, now)) and not j.get("light") else "") + \
@@ -450,6 +453,8 @@ def op_ls(fmt):
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}" + ("; carga de fora" if bs.get("outside") else ""))
     print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f}/{cap['maxCpu']:.1f}, teto {cap['cap']}")
 
+    for c in idle_cases():
+        print(f"ociosa: {len(c['waiters'])} job(s) esperam há {int((time.time() - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) com memória e CPU livres; ~{c['lostS'] // 60} min perdidos: {', '.join(map(str, c['waiters']))}")
     ot = outside_totals()
     if ot: print("fora da fila (total): " + ", ".join(f"{k} {v['cpu']}% {v['rssMB']}MB" for k, v in sorted(ot.items(), key=lambda kv: -kv[1]["rssMB"])))
     if out:
@@ -781,7 +786,7 @@ def docker_owned(snap):  # {pid do job: [contêiner]}: contêineres docker (cgro
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
     for d in running_jobs():
         if not d.get("startedAt"): continue
-        todo, hit = [str(d["pid"])], bool(d.get("docker")) or bool(DOCKER_PAT.search(job_text(d)))  # já viu docker: segue dono depois que o CLI sai (supabase start)
+        todo, hit = [str(d["pid"])] + ([str(d["watch"])] if d.get("hold") and d.get("watch") else []), bool(d.get("docker")) or bool(DOCKER_PAT.search(job_text(d)))  # já viu docker: segue dono depois que o CLI sai (supabase start)
         while todo and not hit: x = todo.pop(); hit = bool(DOCKER_PAT.search(snap.get(x, {}).get("args", ""))); todo += kids.get(x, [])
         if hit: jobs.append(d)
     out, now = {}, time.time()
@@ -836,7 +841,12 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 if owned: d["docker"] = True
                 if spent >= 1 or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
                 d["idle"] = is_idle(d)
+                rise = False
+                if d.get("textual"):
+                    st["fast"] = True; ev, blind = meas_scan(snap, t, owned, d.get("command", "")); rise = meas_record(d, ev, blind, spent >= 1)
                 save_job(d)
+                if rise: meas_rise(d)
+                if d.get("textual"): meas_sweep()
     except Exception: pass
 def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e retomado
     m = paused_marker(me)
@@ -844,13 +854,13 @@ def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e re
         st["said"] = bool(m)
         print(f"vps-heavy: job {('PAUSADO pelo dono; retoma com vps-heavy resume' if m.get('by') == 'dono' else 'PAUSADO pela sobrecarga (' + m['why'] + '); retoma sozinho') if m else 'retomado'}", file=sys.stderr, flush=True)
 def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s); wait4 dá o rusage só da árvore do comando
-    st, nxt = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}, time.time() + 2
+    st, nxt = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}, time.time() + 2  # st["fast"]: job de medição por texto amostra a cada 2 s
     while True:
         try: pid, status, ru = os.wait4(p.pid, os.WNOHANG)
         except ChildProcessError: return p.wait(), st["peak"], st["cpuS"]
         if pid: break
         if time.time() >= nxt:
-            sample(me, p.pid, st); idle_check(me, p); nxt = time.time() + 5
+            sample(me, p.pid, st); idle_check(me, p); nxt = time.time() + (2 if st.get("fast") else 5)
             try: prio_pass(); brake_pass(me); announce_pause(me, st)
             except Exception: pass
         time.sleep(0.2)
@@ -896,7 +906,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     excl = any(d.get("exclusive") for d in heavy)  # exclusivo rodando: só passam pequenos que cabem
     small = excl  # exclusivo esperando também reserva a memória dele e só deixa pequenos passarem
     out, head, stop, taken = {}, True, None, set()  # taken: grupos de quem vai começar antes de mim
-    if any(is_strict(d) for d in heavy): stop = {"code": "strict"}
+    if any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
     for p in keep:
         d = load(p) or {}
         if stop: out[p] = stop; continue
@@ -1387,8 +1397,21 @@ def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código 
 
 # ---- excl ----------------------------------------------------------------------------------
 TUNE_DEF.update({
-    "strictRx": r"perf/medir|lighthouse"
+    "strictRx": r"perf/medir|lighthouse",
+    "measureRx": r"perf/medir|chrom\S*.*--headless|headless_shell|chrome-headless-shell|(?:^|/)(?:lighthouse|lhci)(?:\s|$)|node_modules/(?:\.bin/)?(?:lighthouse|@lhci)|\blhci\b",  # processo de medição de verdade
+    "measureGraceS": 60,  # exclusivo só por texto, sem evidência de medição por este tempo: os outros entram
+    "measureProveIdleS": 300,  # hold de medição: parado e sem evidência por este tempo, depois de ter medido, para soltar
+    "measureFreshS": 20,  # amostra de evidência mais velha que isto não prova ausência: a medição segura a fila
+    "measureLearn": True,  # job só por texto que acabou sem medir: a família passa a entrar como comum
+    "measureLearnKeep": 500,
+    "measureLinkS": 900,  # hold de medição aberto neste tempo depois de um job do mesmo diretório: aprende a família dele
+    "measurePauseEntrants": True,  # a medição começou com jobs que entraram durante a soltura: congela até acabar
+    "idleCaseS": 600,  # espera por motivo que não é recurso, com memória e CPU sobrando: grava e avisa
+    "idleCaseFreeMB": 4096,
+    "idleCaseCpuShare": 0.6,
+    "idleCasesKeep": 200,
 })
+LEARN, RECENT, IDLEC, IDLELOG = f"{Q}/learn.json", f"{Q}/measure-recent.json", f"{Q}/idle-cases.json", f"{Q}/idle-cases.jsonl"
 def strict_text(argv):  # medição: no comando ou nos scripts dos primeiros argumentos
     text = " ".join(argv or [])
     for x in (argv or [])[:3]:
@@ -1396,7 +1419,147 @@ def strict_text(argv):  # medição: no comando ou nos scripts dos primeiros arg
             if os.path.isfile(x) and os.path.getsize(x) < 262144: text += "\n" + open(x, errors="ignore").read()
         except OSError: pass
     return bool(tuned_rx("strictRx").search(text))
-def is_strict(d): return bool(d.get("alone") or tuned_rx("strictRx").search(d.get("command") or ""))
+def strict_kind(d):  # "explicit" (--alone) | "text" (só o texto casou) | None. Sem aloneBy o alone é explícito: job da versão antiga nunca afrouxa
+    if d.get("alone") and d.get("aloneBy") != "text": return "explicit"
+    if d.get("loose"): return None  # família aprendida: entra como comum
+    return "text" if d.get("alone") or tuned_rx("strictRx").search(d.get("command") or "") else None
+def is_strict(d): return strict_kind(d) is not None
+def strict_holds(d):  # job rodando: a medição segura a fila agora? Sem prova recente de ausência, segura
+    k, m, now = strict_kind(d), d.get("meas"), time.time()
+    if k == "explicit": return True
+    if k is None: return bool(d.get("loose") and m and (m.get("ev") or now - m.get("evAt", 0) < tune("measureGraceS")))  # família solta que mediu
+    if not d.get("textual") or not m or now - m.get("at", 0) > tune("measureFreshS") or m.get("blind") or m.get("ev"): return True
+    if d.get("hold"): return not m.get("seen") or now - max(m.get("evAt", 0), m.get("actAt", 0)) < tune("measureProveIdleS")
+    return now - max(m.get("evAt", 0), d.get("startedAt") or 0) < tune("measureGraceS")
+
+def meas_scan(snap, pids, owned, own=""):  # (pids com processo de medição, cego): docker na árvore e nenhum escopo para olhar dentro (macOS)
+    rx = tuned_rx("measureRx")  # own: o texto do próprio comando; quem o carrega (o comando, systemd-run, bash -c) não é evidência
+    ev = [p for p in list(pids) + [p for c in owned for p in c["procs"]] if p in snap and not (own and own in snap[p]["args"]) and rx.search(snap[p]["args"])]
+    blind = not ev and not owned and any(DOCKER_PAT.search(snap[p]["args"]) for p in pids if p in snap) and not glob.glob(f"{CG_ROOT}/docker-*.scope")
+    return ev, blind
+def meas_pids(snap, d):  # árvore medida: a vigiada (hold) ou tudo sob o wrapper
+    kids = {}
+    for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
+    w = str(d.get("watch") or "") if d.get("hold") else ""
+    todo, out = ([w] if w in snap else []) if d.get("hold") else list(kids.get(str(d["pid"]), [])), []
+    while todo: x = todo.pop(); out.append(x); todo += kids.get(x, [])
+    return out
+def meas_record(d, ev, blind, active):  # sob control.lock; o dono salva. True quando a medição começou agora
+    m, now = d.setdefault("meas", {}), time.time()
+    rise = bool(ev) and not m.get("ev")
+    if ev: m["evAt"], m["seen"] = now, True
+    if active: m["actAt"] = now
+    if blind: m["blindSeen"] = True
+    m.update(ev=bool(ev), blind=bool(blind), at=now)
+    return rise
+def meas_rescan(d):  # sob control.lock: lê de novo antes de soltar a fila (a amostra do dono tem até alguns segundos)
+    snap = snapshot(); pids = meas_pids(snap, d)
+    try: owned = docker_owned(snap).get(str(d["pid"]), [])
+    except Exception: owned = []
+    ev, blind = meas_scan(snap, pids, owned, "" if d.get("hold") else d.get("command", ""))
+    if meas_record(d, ev, blind, False): save_job(d); meas_rise(d)
+    else: save_job(d)
+def meas_rise(d):  # começou a medir: desfaz o aprendizado e congela quem entrou durante a soltura
+    if d.get("loose"): learn_set(d.get("family"), None)
+    if tune("measurePauseEntrants"): meas_pause(d)
+def meas_pause(d):  # ponytail: só congela quem começou depois dele e tem árvore (hold não); os outros ficam marcados em meas.dirty
+    c, t0, dirty = brake_conf(True), d.get("startedAt") or 0, []
+    for o in running_jobs():
+        if o["pid"] == d["pid"] or paused_marker(o["pid"]): continue
+        if o.get("hold") or (o.get("startedAt") or 0) < t0: dirty.append(o["pid"]); continue
+        try:
+            pause_job(o, c, f"medição {d['pid']} começou", by="medicao")
+            m = paused_marker(o["pid"]); m["for"] = d["pid"]; save(f"{PAUSED}/{o['pid']}.json", json.dumps(m))
+        except Exception: dirty.append(o["pid"])
+    if dirty: d["meas"]["dirty"] = dirty; save_job(d)
+def meas_sweep():  # solta quem a medição congelou quando ela deixou de segurar a fila
+    for f in os.listdir(PAUSED):
+        m = paused_marker(f[:-5]) if f.endswith(".json") else None
+        if not m or m.get("by") != "medicao": continue
+        h = load(m.get("for"))
+        if not (h and h.get("status") == "running" and alive(m["for"]) and strict_holds(h)): resume_job(f[:-5], "medição acabou")
+def meas_release(me):  # o dono da medição saiu
+    for f in os.listdir(PAUSED):
+        m = paused_marker(f[:-5]) if f.endswith(".json") else None
+        if m and m.get("by") == "medicao" and str(m.get("for")) == str(me): resume_job(f[:-5], "medição acabou")
+def learn_set(fam, why):  # why None: desfaz. {família: {at, why, n}}
+    if not fam: return
+    L = jload(LEARN, {})
+    if why: L[fam] = {"at": int(time.time()), "why": why, "n": L.get(fam, {}).get("n", 0) + 1}
+    elif L.pop(fam, None) is None: return
+    for k in sorted(L, key=lambda k: L[k]["at"])[:-tune("measureLearnKeep")]: del L[k]
+    save(LEARN, json.dumps(L))
+IDLE_CODES = ("strict", "group", "lock", "combo", "order", "ramp", "exclusive", "cap")  # esperas que não são falta de recurso
+def idle_holder(x, d, run):
+    c, h = x["code"], None
+    if c == "strict": h = next((r for r in run if strict_holds(r)), None)
+    elif c == "group": h = next((r for r in run if group_of(r) and group_of(r) == group_of(d)), None)
+    elif c == "exclusive": h = next((r for r in run if r.get("exclusive")), None)
+    return {"pid": h["pid"], "cmd": (h.get("command") or "")[:60]} if h else {"label": str(x.get("path") or ", ".join(x.get("with") or []) or c)[:60]}
+def idle_log(ev, c, **kw):
+    try:
+        with open(IDLELOG, "a") as f: f.write(json.dumps({"t": int(time.time()), "ev": ev, "code": c["code"], "holder": c["holder"], "waiters": c["waiters"], "lostS": c["lostS"], **kw}) + "\n")
+        if os.path.getsize(IDLELOG) > 1 << 20: save(IDLELOG, "".join(open(IDLELOG).readlines()[-tune("idleCasesKeep"):]))
+    except OSError: pass
+def idle_note(me, w, run):  # sob control.lock: espera há mais de idleCaseS por motivo que não é recurso, com memória e CPU sobrando; só grava e avisa
+    now, st = time.time(), jload(IDLEC, {})
+    for c in (st.get("cases") or {}).values():  # avisa uma vez por caso, no stderr de quem espera
+        if int(me) in c["waiters"] and int(me) not in c.setdefault("told", []):
+            c["told"].append(int(me)); save(IDLEC, json.dumps(st))
+            print(f"vps-heavy: este job espera há {int((now - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) e a máquina tem memória e CPU livres; caso gravado em {IDLELOG}", file=sys.stderr, flush=True)
+    if now - st.get("at", 0) < 5: return
+    cap = capacity(run); free = cap["freeMB"] >= tune("idleCaseFreeMB") and cap["cpuBusy"] <= tune("idleCaseCpuShare") * cap["ncpu"]
+    since, old, live = {}, st.get("cases") or {}, {}
+    for p, x in w.items():
+        if x and x["code"] in IDLE_CODES and "needMB" not in x and free: since[p] = (st.get("since") or {}).get(p, now)
+    for p, t in since.items():
+        if now - t < tune("idleCaseS"): continue
+        h = idle_holder(w[p], load(p) or {}, run); k = f"{w[p]['code']}:{h.get('pid') or h.get('label')}"
+        c = live.setdefault(k, {"code": w[p]["code"], "holder": h, "waiters": [], "since": t, "lostS": 0, "told": (old.get(k) or {}).get("told", []), "openedAt": (old.get(k) or {}).get("openedAt", int(now))})
+        c["waiters"].append(int(p)); c["since"] = min(c["since"], t); c["lostS"] += int(now - t)
+    for k, c in live.items():
+        if k not in old: idle_log("open", c, freeMB=cap["freeMB"], cpu=cap["cpuBusy"])
+    for k, c in old.items():
+        if k not in live: idle_log("close", c)
+    save(IDLEC, json.dumps({"at": now, "since": since, "cases": live}))
+def idle_cases():  # para o ls: casos abertos (o estado vale se algum wrapper o gravou nos últimos 60 s)
+    st = jload(IDLEC, {})
+    return list((st.get("cases") or {}).values()) if time.time() - st.get("at", 0) < 60 else []
+def meas_tag(j):  # ls: o que a medição por texto está fazendo com a fila
+    m = j.get("meas") or {}
+    if j.get("status") != "running" or not (j.get("textual") or j.get("loose")): return " [família solta: entrou como comum]" if j.get("loose") else ""
+    return (" [medindo: segura a fila]" if m.get("ev") else " [sem evidência de medição: solta a fila]" if not strict_holds(j) else " [medição por texto: segura a fila]") + \
+        (f" [medição suja: {len(m['dirty'])} job(s) já rodavam]" if m.get("dirty") else "")
+def meas_done(me, rc):  # fim do job só por texto: acabou bem sem nunca ter medido (nem ter ficado cego) = a família entra como comum
+    d = load(me) or {}
+    if not d.get("textual") or d.get("hold"): return
+    m, now = d.get("meas") or {}, time.time()
+    with Control():
+        R = [r for r in jload(RECENT, []) if now - r["end"] < tune("measureLinkS")] + [{"family": d.get("family"), "cwd": d.get("cwd"), "end": now}]
+        save(RECENT, json.dumps(R[-50:]))
+        if tune("measureLearn") and rc == 0 and m and not m.get("seen") and not m.get("blindSeen") and not d.get("loose"): learn_set(d.get("family"), "terminou sem evidência de medição")
+def hold_link(cwd, label, me):  # sob control.lock: hold de medição aberto por um job do mesmo diretório ensina a família dele
+    if not (tune("measureLearn") and tuned_rx("strictRx").search(label or "")): return
+    now = time.time()
+    fams = {d.get("family") for d in running_jobs() if d.get("textual") and not d.get("hold") and d.get("cwd") == cwd and d["pid"] != me}
+    fams |= {r["family"] for r in jload(RECENT, []) if r.get("cwd") == cwd and now - r["end"] < tune("measureLinkS")}
+    for f in fams: learn_set(f, "abriu o próprio hold de medição")
+def meas_hold_tick(me, st):  # dono do hold: mede a árvore vigiada e os contêineres; nunca levanta (soltaria a vaga do runner)
+    try:
+        snap = snapshot(); d0 = load(me) or {}
+        if not d0.get("textual"): return
+        pids = meas_pids(snap, d0); spent = 0.0
+        for x in pids: spent += max(0.0, snap[x]["cpuS"] - st.get(x, 0.0)); st[x] = snap[x]["cpuS"]
+        owned = docker_owned(snap).get(str(me), [])
+        for c in owned: spent += max(0.0, c["usec"] / 1e6 - st.get(c["id"], 0.0)); st[c["id"]] = c["usec"] / 1e6
+        ev, blind = meas_scan(snap, pids, owned)
+        with Control():
+            d = load(me)
+            if not (d and d.get("status") == "running"): return
+            rise = meas_record(d, ev, blind, spent >= 1); save_job(d)
+            if rise: meas_rise(d)
+            meas_sweep()
+    except Exception: pass
 
 
 
@@ -1912,7 +2075,12 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     for p in o:
         if p.isdigit() and alive(p) and is_wrapper(p) and (load(p) or {}).get("status") == "waiting" and p not in keep: keep.append(p)
     if me not in keep and not is_fast(d): keep.append(me)
-    if any(is_strict(j) and not is_idle(j) for j in rj): log_decision(d, {"code": "strict"}, False); return "wait"  # medição roda sozinha: ninguém começa, nem a faixa rápida
+    for j in rj:
+        if j.get("textual") and not strict_holds(j): meas_rescan(j)  # vai soltar a fila: confere a árvore agora, sob a trava
+    if any(strict_holds(j) and not is_idle(j) for j in rj):
+        try: idle_note(me, {p: {"code": "strict"} for p in keep}, rj)
+        except Exception: pass
+        log_decision(d, {"code": "strict"}, False); return "wait"  # medição roda sozinha: ninguém começa, nem a faixa rápida
     keep = [p for p in keep if not is_strict(load(p) or {})] + [p for p in keep if is_strict(load(p) or {})]  # medição sempre no fim
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
         fw = []
@@ -1928,6 +2096,8 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         log_decision(d, w.get(me), go, orca, "rápida")
         return "spill" if go else "wait"
     w, cap = admit_walk(keep, blocked, me_pid=me)
+    try: idle_note(me, w, rj)
+    except Exception: pass
     # A capacidade do momento decide quem começa, não a posição: subir "quem cabe agora" ao topo fazia a ordem
     # oscilar a cada tick (memória livre varia; com a fila do Orca, cada wrapper esperando se via no topo).
     if keep != o: write_order(keep)
@@ -2261,11 +2431,11 @@ def op_guard(pid, tok):  # processo solto: descongela se o wrapper morreu ou o t
     while True:
         m = paused_marker(pid)
         if not m or m.get("token") != tok: return 0
-        if not alive(pid) or not is_wrapper(pid) or time.time() - m["at"] >= m["maxS"] + 30:
+        if not alive(pid) or not is_wrapper(pid) or time.time() - m["at"] >= m["maxS"] + 30 or (m.get("for") and not alive(m["for"])):
             thaw_marker(m); rm(f"{PAUSED}/{pid}.json"); brake_log("guard-resume", pid, "wrapper morto ou tempo máximo"); return 0
         time.sleep(2)
 def pausable(d, c, now):
-    if d.get("hold") or d.get("exclusive") or is_short(d) or is_fast(d) or d.get("priority") or is_strict(d): return False
+    if d.get("hold") or d.get("exclusive") or is_short(d) or is_fast(d) or d.get("priority") or is_strict(d) or strict_holds(d): return False
     meta = jload(f"{META}/{d['pid']}.json", {})
     if paused_marker(d["pid"]) or meta.get("until", 0) > now or meta.get("pauses", 0) >= c["maxPausesPerJob"]: return False
     if group_of(d) or ext_lock(d) or d.get("docker") or d.get("dedupeOf"): return False  # trava compartilhada, contêiner (banco) ou seguidores
@@ -2914,7 +3084,8 @@ def hold_slot(fds, h):
     os.write(h["pipe"], b"1"); os.close(h["pipe"])
     def rel(*_): raise SystemExit(0)
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, rel)
-    while not h["watch"] or alive(h["watch"]): time.sleep(2)
+    st = {}
+    while not h["watch"] or alive(h["watch"]): meas_hold_tick(os.getpid(), st); time.sleep(2)
     return 0
 
 def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=False, nodd=False, alone=False):
@@ -2944,9 +3115,12 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 cap = tune("sessionMaxWaiting")
                 if not (cap and sess) or session_waiting(sess) < cap:
                     ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}),
-                          **({"alone": True} if alone or strict_text(argv or []) else {}), **({"session": sess} if sess else {})}
-                    if hold: enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
-                                     {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})
+                          **({"alone": True} if alone else {"alone": True, "aloneBy": "text"} if strict_text(argv or []) else {}), **({"session": sess} if sess else {})}
+                    if hold:
+                        enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
+                                {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})
+                        try: hold_link(hold["cwd"], hold["label"], me)
+                        except Exception: pass
                     else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, {**ex, "asker": asker})
                     dedupe_enqueue(me, dd)
                     break
@@ -3094,6 +3268,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if verify: mac_bad(verify, rc == 0)  # passou aqui e falhou lá: este comando não volta ao Mac
                 if dd.get("measure"): dd["measure"].join(5)
                 record(load(me) or {}, peak, cpu_s, int(time.time() - t0), rc)
+                try: meas_done(me, rc)
+                except Exception: pass
                 return 128 - rc if rc < 0 else rc
             if not warned and not hold:
                 left = [max(0, est_of(j)["durationS"] - (time.time() - (j.get("startedAt") or time.time()))) for j in running_jobs() if not is_idle(j)]
@@ -3106,7 +3282,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 time.sleep(0.2)
     finally:
         if lease: lease.end()
-        try: resume_job(me, "fim do wrapper")
+        try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
         for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}"): rm(f)
 

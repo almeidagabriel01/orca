@@ -192,3 +192,12 @@ Nunca toca: `reapProtectRx` (Orca, agentes, sshd, docker, OrbStack, runner, daem
 simulador (`SIM_PAT`, ficam com o `sim_sweep`), processo de outro usuário, o próprio reap e quem está dentro de um
 job da fila (este só pela regra do job). Na regra do órfão girando, `reapProtectRx` vale sem distinguir maiúsculas e ignora a pasta
 temporária citada (ela leva o nome do projeto). `reapWarnOnly` troca toda ação por aviso. Testes: `bash e2e/faxina.sh`.
+
+## Medição por evidência, aprendizado e fila ociosa
+
+- **`--alone`** é explícito: segura a fila até acabar, sem afrouxar. O que só casa `tune.strictRx` (texto) é "medição por texto" (`alone` + `aloneBy: "text"` no job): começa sem pesado rodando, mas só segura a fila enquanto há evidência de medição, isto é, um processo de `tune.measureRx` vivo na árvore do comando (a raiz não conta: ela carrega o texto), na árvore vigiada do hold ou nos contêineres que ele abriu. Sem evidência por `measureGraceS`, os outros entram; com evidência, ninguém novo entra e quem entrou durante a soltura é congelado (`pause`, por `medicao`) até a medição soltar a fila. Job que não dá para congelar (hold, já rodando antes) vira `meas.dirty` no `ls`.
+- Prova de ausência: a leitura precisa ter menos de `measureFreshS`; sem leitura, leitura velha, job da versão antiga (sem `aloneBy`) ou docker na árvore sem escopo cgroup para olhar (macOS), a medição segura. O `tick` relê a árvore sob o `control.lock` antes de soltar.
+- **Hold de medição** só solta depois de ter medido e ficar `measureProveIdleS` sem processo de medição e sem CPU. Nunca vira família comum.
+- **Aprendizado** (`Q/learn.json`): job por texto que acabou com código 0 sem nunca ter evidência, ou que abriu hold de medição na mesma pasta (`measureLinkS`), grava a família; da próxima vez entra como comum (`loose`). Se aparecer evidência, desfaz. Desliga com `tune.measureLearn: false`.
+- **Fila ociosa**: espera há mais de `idleCaseS` por strict, group, lock, combo, order, ramp, exclusive ou cap com memória (`idleCaseFreeMB`) e CPU (`idleCaseCpuShare`) sobrando vira um caso (`Q/idle-cases.json`, log em `idle-cases.jsonl`), no `ls` (`ociosa:`, `idleCases` no JSON) e avisado uma vez no stderr de quem espera. Só registra: nunca fura trava, grupo, freio nem `--alone`.
+- Testes: `e2e/medicao.sh [caminho do vps-heavy]` (estado isolado).

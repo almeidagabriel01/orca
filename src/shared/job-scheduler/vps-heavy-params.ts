@@ -14,6 +14,7 @@ import { LOGS_PARAMS } from './vps-heavy-logs-params'
 import { REAL_MEM_PARAMS } from './vps-heavy-real-mem-params'
 import { MAC_FREE_PARAMS } from './vps-heavy-mac-free-params'
 import { REAP_PARAMS } from './vps-heavy-reap-params'
+import { MEASURE_PARAMS } from './vps-heavy-measure-params'
 export type {
   ParamClass,
   ParamDef,
@@ -45,6 +46,7 @@ export const VPS_HEAVY_PARAMS: ParamDef[] = [
   ...LOGS_PARAMS,
   ...REAL_MEM_PARAMS,
   ...REAP_PARAMS,
+  ...MEASURE_PARAMS,
   ...MAC_FREE_PARAMS
 ]
 

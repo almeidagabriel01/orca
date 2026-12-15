@@ -1,0 +1,95 @@
+import { type ParamDef, bool, num, text } from './vps-heavy-param-types'
+
+/** Medição por evidência, aprendizado por família e detector de fila ociosa. */
+export const MEASURE_PARAMS: ParamDef[] = [
+  text(
+    'tune.measureRx',
+    'perf/medir|chrom\\S*.*--headless|headless_shell|chrome-headless-shell|(?:^|/)(?:lighthouse|lhci)(?:\\s|$)|node_modules/(?:\\.bin/)?(?:lighthouse|@lhci)|\\blhci\\b',
+    'admission',
+    'Measurement processes (regex)',
+    'Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive.',
+    { regex: true }
+  ),
+  num(
+    'tune.measureGraceS',
+    60,
+    'admission',
+    'Measurement idle grace',
+    'A job that is exclusive only by its text lets others start after this long without a measurement process.',
+    { min: 0, step: 10, unit: 's' }
+  ),
+  num(
+    'tune.measureProveIdleS',
+    300,
+    'admission',
+    'Measurement hold idle proof',
+    'A measurement hold releases the queue only after it measured, then stayed without a measurement process and without CPU for this long.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  num(
+    'tune.measureFreshS',
+    20,
+    'admission',
+    'Measurement reading freshness',
+    'A reading older than this proves nothing, so the measurement keeps holding the queue.',
+    { min: 2, step: 1, unit: 's' }
+  ),
+  bool(
+    'tune.measureLearn',
+    true,
+    'learning',
+    'Learn commands that never measure',
+    'On: a text-only measurement that ended without measuring, or opened its own measurement hold, runs as a normal job next time.'
+  ),
+  num(
+    'tune.measureLearnKeep',
+    500,
+    'learning',
+    'Learned families kept',
+    'Most learned command families kept; the oldest go first.',
+    { min: 1, step: 50 }
+  ),
+  num(
+    'tune.measureLinkS',
+    900,
+    'learning',
+    'Hold link window',
+    'A measurement hold opened this soon after a job in the same folder teaches that job family.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  bool(
+    'tune.measurePauseEntrants',
+    true,
+    'admission',
+    'Freeze jobs that started during a release',
+    'On: when a measurement starts after the queue was released, the jobs that entered meanwhile are frozen until it ends.'
+  ),
+  num(
+    'tune.idleCaseS',
+    600,
+    'admission',
+    'Idle queue case after',
+    'A job that waits this long for a non-resource reason while memory and CPU are free is recorded and reported once.',
+    { min: 60, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.idleCaseFreeMB',
+    4096,
+    'admission',
+    'Idle case free memory',
+    'Free memory needed to count a wait as idle.',
+    { min: 0, step: 512, unit: 'MB' }
+  ),
+  num(
+    'tune.idleCaseCpuShare',
+    0.6,
+    'admission',
+    'Idle case busy CPU share',
+    'Busy CPU, as a share of the cores, below which a wait counts as idle.',
+    { min: 0.05, max: 1, step: 0.05 }
+  ),
+  num('tune.idleCasesKeep', 200, 'logs', 'Idle cases kept', 'Lines kept in the idle case log.', {
+    min: 10,
+    step: 50
+  })
+]

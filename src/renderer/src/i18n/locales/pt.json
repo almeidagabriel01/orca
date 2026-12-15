@@ -36878,6 +36878,54 @@
         "overrunLogS": {
           "label": "Repetir o aviso de estouro depois de",
           "description": "Tempo mínimo entre dois avisos do mesmo job no brake.log."
+        },
+        "measureRx": {
+          "label": "Processos de medição (regex)",
+          "description": "Processos que provam que uma medição de verdade roda. Um comando que só casa o padrão de medição segura a fila apenas enquanto um deles estiver vivo."
+        },
+        "measureGraceS": {
+          "label": "Tolerância sem medição",
+          "description": "Um job exclusivo só pelo texto deixa os outros começarem depois deste tempo sem processo de medição."
+        },
+        "measureProveIdleS": {
+          "label": "Prova de ociosidade do hold de medição",
+          "description": "O hold de medição só solta a fila depois de ter medido e ficar sem processo de medição e sem CPU por este tempo."
+        },
+        "measureFreshS": {
+          "label": "Validade da leitura da medição",
+          "description": "Uma leitura mais velha que isto não prova nada, então a medição continua segurando a fila."
+        },
+        "measureLearn": {
+          "label": "Aprender comandos que não medem",
+          "description": "Ligado: uma medição só por texto que acabou sem medir, ou que abriu o próprio hold de medição, roda como job comum na próxima vez."
+        },
+        "measureLearnKeep": {
+          "label": "Famílias aprendidas guardadas",
+          "description": "Máximo de famílias de comando aprendidas; as mais antigas saem primeiro."
+        },
+        "measureLinkS": {
+          "label": "Janela do elo com o hold",
+          "description": "Um hold de medição aberto logo depois de um job da mesma pasta ensina a família desse job."
+        },
+        "measurePauseEntrants": {
+          "label": "Congelar quem entrou durante a soltura",
+          "description": "Ligado: quando uma medição começa depois de a fila ser solta, os jobs que entraram nesse meio tempo ficam congelados até ela acabar."
+        },
+        "idleCaseS": {
+          "label": "Caso de fila ociosa depois de",
+          "description": "Um job que espera este tempo por motivo que não é recurso, com memória e CPU livres, é gravado e avisado uma vez."
+        },
+        "idleCaseFreeMB": {
+          "label": "Memória livre do caso ocioso",
+          "description": "Memória livre necessária para uma espera contar como ociosa."
+        },
+        "idleCaseCpuShare": {
+          "label": "CPU ocupada do caso ocioso",
+          "description": "CPU ocupada, em fração dos núcleos, abaixo da qual a espera conta como ociosa."
+        },
+        "idleCasesKeep": {
+          "label": "Casos ociosos guardados",
+          "description": "Linhas guardadas no registro de casos ociosos."
         }
       },
       "autoMax": {

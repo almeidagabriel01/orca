@@ -3915,6 +3915,22 @@
           "description": "Most recent runs of a command that feed the estimate.",
           "label": "Runs used for the estimate"
         },
+        "idleCaseCpuShare": {
+          "description": "Busy CPU, as a share of the cores, below which a wait counts as idle.",
+          "label": "Idle case busy CPU share"
+        },
+        "idleCaseFreeMB": {
+          "description": "Free memory needed to count a wait as idle.",
+          "label": "Idle case free memory"
+        },
+        "idleCaseS": {
+          "description": "A job that waits this long for a non-resource reason while memory and CPU are free is recorded and reported once.",
+          "label": "Idle queue case after"
+        },
+        "idleCasesKeep": {
+          "description": "Lines kept in the idle case log.",
+          "label": "Idle cases kept"
+        },
         "idleKillS": {
           "description": "0 = never. Otherwise the idle tree is stopped after this long.",
           "label": "Kill an idle command after"
@@ -3950,6 +3966,38 @@
         "maxCpuPerCore": {
           "description": "Running load above cores times this holds new commands.",
           "label": "CPU limit per core"
+        },
+        "measureFreshS": {
+          "description": "A reading older than this proves nothing, so the measurement keeps holding the queue.",
+          "label": "Measurement reading freshness"
+        },
+        "measureGraceS": {
+          "description": "A job that is exclusive only by its text lets others start after this long without a measurement process.",
+          "label": "Measurement idle grace"
+        },
+        "measureLearn": {
+          "description": "On: a text-only measurement that ended without measuring, or opened its own measurement hold, runs as a normal job next time.",
+          "label": "Learn commands that never measure"
+        },
+        "measureLearnKeep": {
+          "description": "Most learned command families kept; the oldest go first.",
+          "label": "Learned families kept"
+        },
+        "measureLinkS": {
+          "description": "A measurement hold opened this soon after a job in the same folder teaches that job family.",
+          "label": "Hold link window"
+        },
+        "measurePauseEntrants": {
+          "description": "On: when a measurement starts after the queue was released, the jobs that entered meanwhile are frozen until it ends.",
+          "label": "Freeze jobs that started during a release"
+        },
+        "measureProveIdleS": {
+          "description": "A measurement hold releases the queue only after it measured, then stayed without a measurement process and without CPU for this long.",
+          "label": "Measurement hold idle proof"
+        },
+        "measureRx": {
+          "description": "Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive.",
+          "label": "Measurement processes (regex)"
         },
         "memFactor": {
           "description": "The memory estimate is multiplied by this.",

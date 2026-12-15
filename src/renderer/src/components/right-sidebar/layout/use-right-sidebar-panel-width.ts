@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store/index'
 import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
 import {
   RIGHT_SIDEBAR_MIN_WIDTH,
@@ -25,7 +26,7 @@ export function useRightSidebarPanelWidth(showsSideChat: boolean): {
   setWidth: (width: number) => void
 } {
   const windowWidth = useWindowWidth()
-  const savedWidth = useAppStore((s) => s.rightSidebarWidth)
+  const savedWidth = useAppStoreKey('rightSidebarWidth')
   const sideChatWidth = useSideChatPanelWidth()
   // `orca plugin shot --width` sizes the panel for one capture, so it may cover the left column.
   const captureWidth = usePluginViewCaptureStore((s) => s.panelWidth)

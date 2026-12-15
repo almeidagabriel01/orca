@@ -61,6 +61,7 @@ export function AntigravityAccountsSection({
   limits,
   accountUsage,
   inactiveReads,
+  renameHostLabel,
   ownerPlatform
 }: {
   owner: RuntimeClientTarget
@@ -72,6 +73,7 @@ export function AntigravityAccountsSection({
   limits?: Parameters<typeof agyAccountView>[1]
   accountUsage?: Parameters<typeof agyAccountView>[2]
   inactiveReads?: Parameters<typeof agyAccountView>[3]
+  renameHostLabel: string | null
   ownerPlatform?: string | null
 }): React.JSX.Element {
   const t = useTranslate()
@@ -150,7 +152,7 @@ export function AntigravityAccountsSection({
     void runAntigravityAccountRename({
       owner,
       target,
-      hostLabel: label,
+      hostLabel: renameHostLabel,
       accountId: account.id,
       displayName,
       mounted,

@@ -1,11 +1,9 @@
 import { MobileNativeChatGoalCheckNotice } from './MobileNativeChatGoalCheckNotice'
+import { mobileTuiAgentLabel } from '../../../../agents/mobile-tui-agents'
 import { ANTIGRAVITY_NATIVE_ACCOUNT_CHANGED } from '../../../../../../src/shared/agent-accounts/antigravity/antigravity-launch-messages'
 import * as Fallback from '../../../../../../src/shared/native-chat/transcript/notices/claude-model-fallback'
 import * as CodexReroute from '../../../../../../src/shared/native-chat/transcript/notices/codex-model-reroute'
-import {
-  AGENT_ACCOUNT_NOT_MOVED_COPY,
-  AGENT_ACCOUNT_SWITCH_COPY
-} from '../../../../../../src/shared/native-chat/transcript/notices/agent-account-switch-notice'
+import * as AccountSwitch from '../../../../../../src/shared/native-chat/transcript/notices/agent-account-switch-notice'
 import { MobileNativeChatPermissionNextMessageRow } from './MobileNativeChatPermissionNextMessageRow'
 import { useContext, useId, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
@@ -40,7 +38,7 @@ import { mobileNativeChatNoticeStylesSheet } from './mobile-native-chat-notice-s
 import { MobileNativeChatToneIcon } from './MobileNativeChatToneIcon'
 import { nativeChatNoticeCopy } from './native-chat-notice-copy'
 import { MobileNativeChatHostStatusRow } from './MobileNativeChatHostStatusRow'
-import { noticeLineText, quietNoticeText } from './native-chat-notice-line-text'
+import { noticeDetailText, noticeLineText, quietNoticeText } from './native-chat-notice-line-text'
 import { nativeChatHostDetailText } from './native-chat-host-detail-text'
 import { nativeChatNoticeSignIn } from './native-chat-notice-sign-in'
 import { nativeChatReviewNoticeSummary } from './native-chat-review-notice-copy'
@@ -126,7 +124,8 @@ export function MobileNativeChatNoticeRow({
   const look = nativeChatNoticeLook(notice, cardId)
   const lineText = noticeLineText(notice, names, t)
   const failure = readWholeAgentSessionFailureFact(notice.failure)
-  const failureDetail = agentSessionFailureDetailText(failure)
+  // Built before sign-in, so a finished Sign in clears it like any failure's detail.
+  const failureDetail = noticeDetailText(notice, agentSessionFailureDetailText(failure), names, t)
   // A setup failure a later successful turn resolved reads as history: muted, with no action.
   const resolved =
     isAgentSessionSetupFailureKind(failure?.kind) &&
@@ -197,7 +196,15 @@ export function MobileNativeChatNoticeRow({
       return <MobileNativeChatCompactionDivider {...{ look, fontScale }} failureText={lineText} />
     case 'agent-switch':
     case 'harness-switched':
-      return <MobileNativeChatDivider label={notice.text} fontScale={fontScale} />
+      return (
+        <MobileNativeChatDivider
+          label={t('chat.notice.harnessSwitched', 'Switched from {{from}} to {{to}}', {
+            from: mobileTuiAgentLabel(look.fromAgent),
+            to: mobileTuiAgentLabel(look.toAgent)
+          })}
+          fontScale={fontScale}
+        />
+      )
     case 'automatic-switch':
       return <MobileNativeChatAutomaticSwitchDivider look={look} fontScale={fontScale} />
     case 'forked-from': {
@@ -248,7 +255,7 @@ export function MobileNativeChatNoticeRow({
       return (
         <MobileNativeChatQuietNotice {...quiet}>
           {'reason' in look
-            ? t('chat.notice.accountNotMoved', AGENT_ACCOUNT_NOT_MOVED_COPY, {
+            ? t('chat.notice.accountNotMoved', AccountSwitch.AGENT_ACCOUNT_NOT_MOVED_COPY, {
                 to: look.to,
                 reason:
                   look.reason === ANTIGRAVITY_NATIVE_ACCOUNT_CHANGED
@@ -258,7 +265,7 @@ export function MobileNativeChatNoticeRow({
                       )
                     : look.reason
               })
-            : t('chat.notice.accountSwitch', AGENT_ACCOUNT_SWITCH_COPY, {
+            : t('chat.notice.accountSwitch', AccountSwitch.AGENT_ACCOUNT_SWITCH_COPY, {
                 from: look.from,
                 to: look.to
               })}

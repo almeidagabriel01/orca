@@ -1,18 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { GaugeMaxIcon } from '@/components/icons/GaugeMaxIcon'
-import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { getIntlLocaleForCopy } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { validResetAt } from '@/components/status-bar/usage/usage-reset-caption'
 import { NativeChatDockJoinedCardFrame } from '../pane/dock/native-chat-dock-joined-card'
 import type { NativeChatTextBlock } from '../../../../../shared/native-chat/native-chat-types'
 import type { AgentSessionFailureFact } from '../../../../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureSentence } from '../../../../../shared/agent-session/failures/agent-session-failure-words'
 import {
-  formatUsageLimitResetClock,
-  isUsageLimitResetToday
+  isUsageLimitResetToday,
+  usageLimitModelFamily
 } from '../../../../../shared/agent-session/failures/agent-session-usage-limit'
 import { sayAgentSessionFailureTranslated } from '../messages/notices/agent-session-failure-words-text'
 import { useNativeChatOrcaStopView } from '../messages/notices/native-chat-orca-stop-context'
@@ -24,7 +22,7 @@ import {
   type NativeChatUsageLimitAutoContinueState
 } from './native-chat-usage-limit-auto-continue-setting'
 import { useUsageLimitContinueClock, useUsageLimitLocalDay } from './use-usage-limit-continue-clock'
-import { usageLimitNoticeCopyText } from './native-chat-usage-limit-copy-text'
+import { copyUsageLimitError, formatCardClock } from './native-chat-usage-limit-card-format'
 import { usageLimitRowWords, type UsageLimitPhase } from './native-chat-usage-limit-row-words'
 import {
   restoreUsageLimitFocus,
@@ -42,34 +40,12 @@ const TOGGLE_COPY_KEY = 'components.native-chat.usageLimitActions.continueAtTogg
 
 type ScheduledAutoContinue = Extract<NativeChatUsageLimitAutoContinueState, { kind: 'scheduled' }>
 
-async function copyUsageLimitError(
-  block: NativeChatTextBlock,
-  summary: string,
-  detail: string | undefined,
-  t: Translate
-): Promise<void> {
-  const text = usageLimitNoticeCopyText(block, summary, detail, t)
-  try {
-    await window.api.ui.writeClipboardText(text)
-  } catch {
-    toast.error(
-      t('components.native-chat.usageLimitActions.copyFailed', "Couldn't copy the error.")
-    )
-  }
-}
-
-function formatCardClock(at: number, copyKey: string, short = false): string {
-  const locale = getIntlLocaleForCopy(copyKey)
-  return formatUsageLimitResetClock(at, undefined, locale, {
-    hour24: locale.toLowerCase().startsWith('zh'),
-    short
-  })
-}
-
 export type UsageLimitCardProps = {
   block: NativeChatTextBlock
   failure: AgentSessionFailureFact
   agentName?: string
+  /** The chat's current model, which names a per-model limit. */
+  model?: string
   /** The failure's diagnostic text, when it adds to the card's words. */
   detail?: string
   /** False while Continue is in flight or send is temporarily blocked; keeps card visible with controls disabled. */
@@ -85,6 +61,7 @@ export function NativeChatUsageLimitCard({
   block,
   failure,
   agentName,
+  model,
   detail,
   actionable = true,
   closing = false,
@@ -140,6 +117,7 @@ export function NativeChatUsageLimitCard({
   const manualTime = manualAt === undefined ? null : formatCardClock(manualAt, manualCopyKey, true)
   const manualTooltipTime = manualAt === undefined ? null : formatCardClock(manualAt, manualCopyKey)
   const sameTime = scheduled !== null && scheduled.resetsAt === manualAt
+  const modelFamily = usageLimitModelFamily(model)
   const words = usageLimitRowWords(
     {
       phase,
@@ -166,7 +144,10 @@ export function NativeChatUsageLimitCard({
         : undefined,
       sameTime,
       actionable,
-      limitedAccount
+      limitedAccount,
+      ...(limit?.window === 'weeklyModel'
+        ? { modelLimit: modelFamily ? { family: modelFamily } : {} }
+        : {})
     },
     t
   )

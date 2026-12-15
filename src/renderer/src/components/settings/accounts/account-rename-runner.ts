@@ -67,7 +67,7 @@ export function withRenamedAccount<
 
 export type AccountRenameContext = {
   accountOwner: RuntimeClientTarget
-  hostLabel: string
+  hostLabel: string | null
   isCurrentAccountOwner: () => boolean
   isRemoteAccountScope: boolean
   setClaudeAccounts: Dispatch<SetStateAction<ClaudeRateLimitAccountsState>>

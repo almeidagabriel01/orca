@@ -1,5 +1,5 @@
 import { parseWslUncPath } from '../../file-access/wsl-paths'
-import { splitWorktreeIdForFilesystem } from '../../worktree/id'
+import { aiVaultPriorWorktreePaths } from '../scanning/ai-vault-prior-worktree-paths'
 import { aiVaultWorkspaceScopeRoot } from '../scanning/ai-vault-workspace-scope-root'
 import {
   getRepoExecutionHostId,
@@ -45,14 +45,8 @@ export function buildWorktreeCandidates(
     if (hasUsablePath(root)) {
       candidates.push(...makeWorktreeCandidates(worktree, root, hostId, 'current-path'))
     }
-    for (const priorWorktreeId of worktree.priorWorktreeIds ?? []) {
-      const parsed = splitWorktreeIdForFilesystem(priorWorktreeId)
-      if (!parsed || parsed.repoId !== worktree.repoId || !hasUsablePath(parsed.worktreePath)) {
-        continue
-      }
-      candidates.push(
-        ...makeWorktreeCandidates(worktree, parsed.worktreePath, hostId, 'prior-path')
-      )
+    for (const priorPath of aiVaultPriorWorktreePaths(worktree)) {
+      candidates.push(...makeWorktreeCandidates(worktree, priorPath, hostId, 'prior-path'))
     }
   }
   return candidates

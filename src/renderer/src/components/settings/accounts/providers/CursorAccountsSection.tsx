@@ -5,7 +5,7 @@ import { isLinuxUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '../../../../store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
 import type { CursorAccountStatus } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -52,7 +52,7 @@ export function CursorAccountsSection({ hostLabel }: { hostLabel: string }): Rea
   const t = useTranslate()
   const cli = useAgentCliPresence(LOCAL_OWNER)
   const refreshCursorRateLimits = appStoreActions.refreshCursorRateLimits
-  const cursorUsage = useAppStore((s) => s.rateLimits.cursor)
+  const cursorUsage = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.cursor)
   const [status, setStatus] = useState<CursorAccountStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)

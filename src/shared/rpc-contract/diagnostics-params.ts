@@ -96,8 +96,3 @@ export const DiagnosticsHeavyJobTargetParams = lazyZodSchema(() =>
     prepare: z.boolean()
   })
 )
-
-/** Clients that show chats ask for them; older hosts ignore it and send terminals only. */
-export const DiagnosticsMemoryParams = lazyZodSchema(() =>
-  z.object({ withChats: z.boolean().optional() })
-)

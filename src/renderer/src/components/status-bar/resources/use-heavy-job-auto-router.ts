@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import { getRepoRunHostProjectId } from '@/lib/workspace/creation/project-run-host'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
@@ -47,7 +48,7 @@ function executionHostIdOf(cardId: string): ExecutionHostId {
  * sends jobs stuck on a full host to an idle one (overflow). Repos and worktrees are read when the queues arrive, so no store churn reruns it.
  */
 export function useHeavyJobAutoRouter(hosts: readonly HeavyMoveHost[]): void {
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
 
   useEffect(() => {
     if (hosts.length < 2) {

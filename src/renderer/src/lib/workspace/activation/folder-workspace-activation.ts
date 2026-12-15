@@ -68,7 +68,13 @@ export function activateAndRevealFolderWorkspaceWithOutcome(
   }
 
   const previousActive = readPreviousActive(state)
-  noteUserWorkspaceOpen(workspaceKey, opts?.navigationIntent)
+  const isPlainAlreadyActiveFolder =
+    !opts?.startup &&
+    !opts?.setup &&
+    !opts?.backendStartupTerminalSpawned &&
+    state.activeWorktreeId === workspaceKey &&
+    state.activeWorkspaceExecutionHostId === (opts?.executionHostId ?? null) &&
+    state.activeView === 'terminal'
   if (
     state.setActiveFolderWorkspace(
       folderWorkspaceId,
@@ -85,9 +91,13 @@ export function activateAndRevealFolderWorkspaceWithOutcome(
 
   const providesInitialSurface = activationProvidesInitialSurface(opts)
   const seedUserDefaultSurface = activationSeedsUserDefaultSurface(opts)
-  markVisited(state, workspaceKey, previousActive, opts?.executionHostId, opts?.navigationIntent)
-  if (!state.isNavigatingHistory) {
-    state.recordWorktreeVisit(workspaceKey)
+  if (isPlainAlreadyActiveFolder) {
+    noteUserWorkspaceOpen(workspaceKey, opts?.navigationIntent)
+  } else {
+    markVisited(state, workspaceKey, previousActive, opts?.executionHostId, opts?.navigationIntent)
+    if (!state.isNavigatingHistory) {
+      state.recordWorktreeVisit(workspaceKey)
+    }
   }
   // Why: same ordering as the worktree path — gate first, then resume only when not deferring.
   const shouldGateAgentActivation =
@@ -134,7 +144,7 @@ export function activateAndRevealFolderWorkspaceWithOutcome(
       ...(seedUserDefaultSurface ? { seedUserDefaultSurface: true } : {})
     })
   }
-  recordShownTabFocus(useAppStore.getState(), workspaceKey)
+  recordShownTabFocus(useAppStore.getState(), workspaceKey, isPlainAlreadyActiveFolder)
 
   return { opened: { primaryTabId } }
 }

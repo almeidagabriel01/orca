@@ -1,4 +1,4 @@
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { resolveStatusBarUsageTemplate } from '../../../../../shared/status-bar/status-bar-usage-format'
 import {
   buildUsageFormatValues,
@@ -236,12 +236,10 @@ function ProviderSegmentBody({
       {isAccountChip ? <AccountChipName label={accountLabel} /> : null}
     </>
   )
-  const usageFormat = useAppStore((state) => state.statusBarUsageFormat)
-  const storeUsageWindows = useAppStore((state) => state.statusBarUsageWindows)
-  const storeShowFable = useAppStore((state) => state.statusBarShowFable)
-  const storeShowAntigravityClaudeGpt = useAppStore(
-    (state) => state.statusBarShowAntigravityClaudeGpt
-  )
+  const usageFormat = useAppStoreKey('statusBarUsageFormat')
+  const storeUsageWindows = useAppStoreKey('statusBarUsageWindows')
+  const storeShowFable = useAppStoreKey('statusBarShowFable')
+  const storeShowAntigravityClaudeGpt = useAppStoreKey('statusBarShowAntigravityClaudeGpt')
   const activeWindows = windows ?? storeUsageWindows
   const activePools = {
     showFable: showFable ?? storeShowFable,

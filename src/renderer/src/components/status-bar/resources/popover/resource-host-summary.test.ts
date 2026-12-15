@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  parseHostMachineTotals,
-  readRuntimeHostResources,
-  type RuntimeHostResourceCall
-} from '../../host-connections/runtime-host-resources'
-import { buildResourceHostSummaries } from './resource-host-summary'
+import { parseHostMachineTotals } from '../../host-connections/runtime-host-resources'
+import { buildResourceHostSummary } from './resource-host-summary'
 
 const session = (sessionId: string, paneKey: string | null) => ({
   sessionId,
@@ -25,99 +21,36 @@ const worktree = (sessions: ReturnType<typeof session>[]) => ({
   history: []
 })
 
-async function read(environmentId: string, call: RuntimeHostResourceCall) {
-  const result = await readRuntimeHostResources(environmentId, call)
-  if (!result) {
-    throw new Error('a wanted read returned nothing')
-  }
-  return result
-}
-
 const panes = {
   has: (paneKey: string) => paneKey === 'tab:agent',
   isRunningCommand: (paneKey: string) => paneKey === 'tab:command'
 }
 
-describe('buildResourceHostSummaries', () => {
-  it('reports each host on its own numbers and keeps unsampled hosts unknown', async () => {
-    const localSnapshot = {
-      app: { cpu: 12, memory: 500 },
-      host: { totalMemory: 16, usedMemory: 8, cpuCoreCount: 8, cpuUsagePercent: 25 },
-      worktrees: [
-        worktree([
-          session('daemon-agent', null),
-          session('hook-agent', 'tab:agent'),
-          session('cmd', 'tab:command'),
-          session('shell', 'tab:shell')
-        ])
-      ]
-    }
-    const results = {
-      'env-b': await read('env-b', async () => ({
-        app: { cpu: 3, memory: 70, main: { cpu: 2, memory: 40 } },
+describe('buildResourceHostSummary', () => {
+  it('reports the shown machine on its own numbers and counts agents and commands', () => {
+    const host = buildResourceHostSummary({
+      id: 'local',
+      label: 'This computer',
+      isLocal: true,
+      snapshot: {
+        app: { cpu: 12, memory: 500 },
+        host: { totalMemory: 16, usedMemory: 8, cpuCoreCount: 8, cpuUsagePercent: 25 },
         worktrees: [
-          {
-            ...worktree([session('r1', 'tab:agent'), session('r2', null)]),
-            chats: [
-              { agentSessionId: 'c1', agent: 'claude', name: null, cpu: 1, memory: 5 },
-              { agentSessionId: 'c2', agent: 'claude', name: 7, cpu: 1, memory: 5 }
-            ]
-          }
-        ],
-        chatsIncluded: true
-      })),
-      // Older headless servers count only their daemon, leaving main empty.
-      'env-a': await read('env-a', async () => ({
-        app: { cpu: 1, memory: 30, main: { cpu: 0, memory: 0 } },
-        worktrees: []
-      })),
-      'env-c': await read('env-c', async () => {
-        throw new Error('timeout')
-      })
-    }
-
-    const hosts = buildResourceHostSummaries(
-      {
-        localSnapshot,
-        localDaemonSessions: [
-          { id: 'daemon-agent', paneKey: undefined, agentOwnership: 'present' }
-        ],
-        runtimeResults: results,
-        runtimeHostLabel: (id) => `Server ${id}`,
-        panes
+          worktree([
+            session('daemon-agent', null),
+            session('hook-agent', 'tab:agent'),
+            session('cmd', 'tab:command'),
+            session('shell', 'tab:shell')
+          ])
+        ]
       },
-      (_key, fallback, values) => `${fallback}|${JSON.stringify(values ?? {})}`
-    )
-
-    expect(hosts.map(({ id, machine }) => [id, machine?.cpuPercent, machine?.memory])).toEqual([
-      ['local', 25, { used: 8, total: 16 }],
-      ['env-a', null, null],
-      ['env-b', null, null],
-      ['env-c', undefined, undefined]
-    ])
-    expect(
-      hosts.map(({ id, orca, counts, notice }) => ({ id, orca, counts, notice: !!notice }))
-    ).toEqual([
-      {
-        id: 'local',
-        orca: { cpu: 12, memory: 500 },
-        counts: { terminals: 4, agents: 2, commands: 1 },
-        notice: false
-      },
-      // A server that predates sending chats says its chat workers are missing.
-      { id: 'env-a', orca: null, counts: { terminals: 0, agents: 0, commands: 0 }, notice: true },
-      {
-        id: 'env-b',
-        orca: { cpu: 3, memory: 70 },
-        counts: { terminals: 2, agents: 1, commands: 0 },
-        notice: false
-      },
-      { id: 'env-c', orca: null, counts: null, notice: true }
-    ])
-    const envB = results['env-b']
-    expect(envB.status === 'sampled' && envB.worktrees[0].chats).toEqual([
-      { agentSessionId: 'c1', agent: 'claude', name: null, cpu: 1, memory: 5 }
-    ])
+      daemonSessions: [{ id: 'daemon-agent', paneKey: undefined, agentOwnership: 'present' }],
+      panes
+    })
+    expect(host.machine?.cpuPercent).toBe(25)
+    expect(host.machine?.memory).toEqual({ used: 8, total: 16 })
+    expect(host.orca).toEqual({ cpu: 12, memory: 500 })
+    expect(host.counts).toEqual({ terminals: 4, agents: 2, commands: 1 })
   })
 })
 

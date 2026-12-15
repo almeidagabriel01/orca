@@ -2,8 +2,12 @@ import { Loader2 } from 'lucide-react'
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { useAppStore } from '../../../store/index'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import type {
+  ProviderRateLimits,
+  RateLimitWindow
+} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
 import {
   getDisplayedUsagePercentage,
   normalizeUsagePercentageDisplay,
@@ -11,13 +15,14 @@ import {
 } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
 import { usageBarClass } from './usage-health-tone'
-import { SEVERITY_TEXT_CLASS } from './usage-pace-caption'
+import { SEVERITY_FILL_CLASS, SEVERITY_TEXT_CLASS } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
 import { getUsageSeverity } from '../../../../../shared/agent-usage/pace/usage-pace'
 import { formatWindowLabel } from '../../../../../shared/agent-usage/rate-limits/rate-limit-window-label'
 import { formatResetDuration } from '../../../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { formatBareUsagePercentage, formatUsagePercentageLabel } from './usage-percentage-label'
 import { getUsageRosterRowState } from './usage-roster-row-state'
+import { formatBlockedUsageReason } from './usage-blocked-reason'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
 import { formatUiNarrowDuration } from '@/i18n/relative-time-format'
@@ -28,7 +33,13 @@ const RESET_UNIT_FORMATS: Record<'minute' | 'hour' | 'day', Intl.NumberFormatOpt
   day: { style: 'unit', unit: 'day', unitDisplay: 'short' }
 }
 
-type InlineUsageWindow = { key: string; used: number; label: string; resetsAt: number | null }
+type InlineUsageWindow = {
+  key: string
+  used: number
+  label: string
+  resetsAt: number | null
+  source: RateLimitWindow
+}
 
 export function InlineUsageBars({
   limits,
@@ -40,15 +51,14 @@ export function InlineUsageBars({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const rule = useUsageColorRule()
-  const display = normalizeUsagePercentageDisplay(
-    useAppStore((state) => state.usagePercentageDisplay)
-  )
+  const display = normalizeUsagePercentageDisplay(useAppStoreKey('usagePercentageDisplay'))
   // Why: tick every displayed reset countdown live via one boundary-scheduled clock (#5399).
   const now = useResetCountdownClock([
     limits.session?.resetsAt,
     limits.weekly?.resetsAt,
     limits.fableWeekly?.resetsAt,
-    !limits.session && !limits.weekly ? limits.monthly?.resetsAt : null
+    // Monthly also when hidden: a spent month names its reset in blocked rows' hover text.
+    limits.monthly?.resetsAt
   ])
   const usageWindows = [
     limits.session
@@ -56,7 +66,8 @@ export function InlineUsageBars({
           key: 'session',
           used: clampUsedPercent(limits.session.usedPercent),
           label: formatWindowLabel(limits.session.windowMinutes),
-          resetsAt: limits.session.resetsAt
+          resetsAt: limits.session.resetsAt,
+          source: limits.session
         }
       : null,
     limits.weekly
@@ -64,7 +75,8 @@ export function InlineUsageBars({
           key: 'weekly',
           used: clampUsedPercent(limits.weekly.usedPercent),
           label: t('auto.components.status.bar.StatusBar.5c938d39ac', 'wk'),
-          resetsAt: limits.weekly.resetsAt
+          resetsAt: limits.weekly.resetsAt,
+          source: limits.weekly
         }
       : null,
     limits.fableWeekly
@@ -72,7 +84,8 @@ export function InlineUsageBars({
           key: 'fableWeekly',
           used: clampUsedPercent(limits.fableWeekly.usedPercent),
           label: t('auto.components.status.bar.StatusBar.54e8d6bb2d', 'Fable'),
-          resetsAt: limits.fableWeekly.resetsAt
+          resetsAt: limits.fableWeekly.resetsAt,
+          source: limits.fableWeekly
         }
       : null,
     // Why: matches the status bar chip; monthly is the only limit when there is no 5h/7d window.
@@ -81,10 +94,12 @@ export function InlineUsageBars({
           key: 'monthly',
           used: clampUsedPercent(limits.monthly.usedPercent),
           label: formatWindowLabel(limits.monthly.windowMinutes),
-          resetsAt: limits.monthly.resetsAt
+          resetsAt: limits.monthly.resetsAt,
+          source: limits.monthly
         }
       : null
   ].filter((window): window is InlineUsageWindow => window !== null)
+  const blocked = getBlockedUsageWindows(limits)
   // Why: a lapsed token or failed refresh is not a sign-out; ask for a sign-in only when one is confirmed.
   const emptyState =
     usageWindows.length === 0 && limits.status === 'error'
@@ -110,23 +125,26 @@ export function InlineUsageBars({
                     ? formatUiNarrowDuration(value, unit, intlLocale)
                     : uiNumberFormat(RESET_UNIT_FORMATS[unit], intlLocale).format(value)
                 )
+        const blocker = blocked.get(window.source)
+        const blockedReason = formatBlockedUsageReason(limits, blocker, now, t)
         return (
           <div
             key={window.key}
             role="img"
-            className="col-span-full grid min-w-0 grid-cols-subgrid items-center text-3xs text-muted-foreground"
+            className={`col-span-full grid min-w-0 grid-cols-subgrid items-center text-3xs text-muted-foreground ${blocker ? 'opacity-50' : ''}`}
+            title={blockedReason ?? undefined}
             aria-label={`${window.label}: ${formatUsagePercentageLabel(window.used, display, t)}${
               resetsAt == null
                 ? ''
                 : resetsAt <= now
                   ? `, ${t('auto.components.status.bar.InlineUsageBars.resetsNow', 'resets now')}`
                   : `, ${t('auto.components.status.bar.InlineUsageBars.resetsIn', 'resets in {{duration}}', { duration: resetDuration })}`
-            }`}
+            }${blockedReason ? `, ${blockedReason}` : ''}`}
           >
             <span className="truncate">{window.label}</span>
             <div className="h-1 overflow-hidden rounded-full bg-muted">
               <div
-                className={`h-full rounded-full ${usageBarClass(window.used, rule)}`}
+                className={`h-full rounded-full ${blocker ? SEVERITY_FILL_CLASS.calm : usageBarClass(window.used, rule)}`}
                 style={{ width: `${getDisplayedUsagePercentage(window.used, display)}%` }}
               />
             </div>

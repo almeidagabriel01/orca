@@ -1,4 +1,5 @@
 import { RateLimitServicePolling } from './service-polling'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import {
   INACTIVE_CODEX_PROBE_STAGGER_MS,
   INACTIVE_FETCH_DEBOUNCE_MS,
@@ -13,6 +14,17 @@ import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits
 
 export abstract class RateLimitServiceInactiveAccounts extends RateLimitServicePolling {
   protected abstract claudeReadsByHome(): Map<string, Promise<ProviderRateLimits>>
+
+  invalidateDeepSeekCredentialState(): void {
+    this.providerUsageGate.clearSuspendedReading('deepseek')
+    this.deepseekFetchGeneration += 1
+    this.updateState({
+      ...this.state,
+      deepseek: this.isProviderUsageEnabled('deepseek')
+        ? this.withFetchingStatus(null, 'deepseek')
+        : providerDisabledUsageSnapshot('deepseek')
+    })
+  }
 
   /** Fork: saved accounts follow the selected one's cadence: every poll, focus refresh and Refresh.
    *  Each read still waits out its account's Retry-After. */

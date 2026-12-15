@@ -34,6 +34,7 @@ import {
   FULL_CHECK_SCOPE,
   setScopedEntry
 } from './agent-cli-update-check-scope'
+import { isRemovedRuntimeEnvironmentId } from '../../host-catalog/removed-runtime-host-rows'
 
 // Chat starts come in bursts; one ask per host in this window is enough.
 const CHECK_INTERVAL_MS = 10 * 60_000
@@ -94,7 +95,7 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
     set((state) => {
       // A run result from a removed host must not list it again.
       if (
-        state.removedRuntimeEnvironmentIds.has(key) ||
+        isRemovedRuntimeEnvironmentId(key, state.removedRuntimeEnvironmentIds) ||
         (disabled(key) && !(settling && state.agentCliUpdates.get(key)?.runs[settling]))
       ) {
         return state
@@ -105,11 +106,9 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
     })
   const status = createAgentCliHostStatus(set, get, checks, checkedAt)
   const updateSlotsByHost = new Map<string, PrioritySemaphore>()
-  const updateSlots = (key: string): PrioritySemaphore => {
-    const slots = updateSlotsByHost.get(key) ?? new PrioritySemaphore(AGENT_CLI_UPDATES_AT_ONCE)
-    updateSlotsByHost.set(key, slots)
-    return slots
-  }
+  const updateSlots = (key: string): PrioritySemaphore =>
+    updateSlotsByHost.get(key) ??
+    updateSlotsByHost.set(key, new PrioritySemaphore(AGENT_CLI_UPDATES_AT_ONCE)).get(key)!
   const writeRun = (key: string, agent: AgentCliUpdateAgent, run: AgentCliUpdateRun) =>
     writeHost(key, (host) => ({ ...host, runs: { ...host.runs, [agent]: run } }))
   /** Records a run's answer; returns the failed run it wrote, or null when the update landed. */

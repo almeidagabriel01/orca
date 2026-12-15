@@ -25,7 +25,6 @@ export function filterProjectGroups(
       (worktree) =>
         has(worktree.worktreeName) ||
         has(workspaceLabel(worktree.worktreeId)) ||
-        has(worktree.hostLabel) ||
         worktree.sessions.some((session) => has(session.label)) ||
         (worktree.chats ?? []).some((chat) => has(chat.name) || has(chat.agent))
     )

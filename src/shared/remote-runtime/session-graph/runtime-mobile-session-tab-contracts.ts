@@ -8,6 +8,7 @@ import type { TerminalColorOverrides } from '../../terminal-themes/terminal-colo
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../workspace-layout/terminal-tab-types'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 import type { TabDock } from '../../workspace-layout/tab-groups/tab-types'
+import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
 import type { StructuredAgentId } from '../../agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 
 export type RuntimeMobileSessionTerminalTab = {
@@ -47,6 +48,8 @@ export type RuntimeMobileSessionTerminalTab = {
   viewMode?: 'terminal' | 'chat'
   launchDraft?: string
   launchDraftCreatedAt?: number
+  /** Options Orca launched this agent with, sent only until its process is typed into; older hosts omit it. */
+  appliedSessionOptions?: Record<string, SessionOptionValue>
   isActive: boolean
 }
 

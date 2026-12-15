@@ -1,3 +1,5 @@
+import type { AgentSessionStatusPermissionFields } from '../../options/permissions/agent-session-status-permission-fields'
+
 /** Account fields of an agent session status summary. */
 export type AgentSessionStatusAccountFields = {
   /** The account the chat launches on (`isAgentChatAccountChoice`): its own, else its project's
@@ -13,3 +15,7 @@ export type AgentSessionStatusAccountFields = {
    *  doesn't change (an Antigravity chat on agy's own home). Absent from older hosts. */
   ownLogin?: true
 }
+
+/** Permission and account fields a status summary carries. */
+export type AgentSessionStatusOptionFields = AgentSessionStatusPermissionFields &
+  AgentSessionStatusAccountFields

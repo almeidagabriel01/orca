@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import { subscribeToIpc } from '../subscribe-to-ipc'
 import type {
   HeavyQueueCounts,
   MemorySnapshot,
@@ -46,7 +47,6 @@ export const memoryApi = {
   onResourceWindowVisibility: (callback: (visible: boolean) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, visible: boolean): void =>
       callback(visible)
-    ipcRenderer.on('memory:resourceWindowVisibility', listener)
-    return () => ipcRenderer.removeListener('memory:resourceWindowVisibility', listener)
+    return subscribeToIpc('memory:resourceWindowVisibility', listener)
   }
 } satisfies PreloadApi['memory']

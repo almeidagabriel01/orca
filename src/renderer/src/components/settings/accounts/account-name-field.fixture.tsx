@@ -30,7 +30,6 @@ function model(editingNameKey: string | null): AccountsPaneSectionModel {
     localAccountRuntimeSentenceLabel: 'this device',
     isRemoteAccountScope: false,
     remoteServerName: null,
-    remoteAccountScopeNotice: null,
     accountRuntime: { runtime: 'host', label: 'This device' },
     accountRuntimeSentenceLabel: 'this device',
     accountRuntimeUnavailable: false,

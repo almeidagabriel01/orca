@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -55,7 +56,7 @@ export function useHeavyQueueChips(): HeavyQueueChipHost[] {
   const repos = useAppStore((s) => getResourceUsageRepos(s, true))
   const gitWorktrees = useAppStore((s) => getResourceUsageAllWorktrees(s, true))
   const folders = useAppStore((s) => getResourceUsageFolderWorkspaces(s, true))
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const environmentKey = useMemo(
     () =>
       collectRuntimeResourceEnvironmentIds([

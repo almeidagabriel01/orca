@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { formatShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TabStripScrollIndicator } from '../strip/TabStripScrollIndicator'
 import { getTabStripScrollMaskClassName } from '../strip/tab-strip-scroll-metrics'
@@ -43,7 +43,7 @@ export function TabBarCreateRowIcons({
   /** Where the row picks a default: the chosen icon stays lit and carries a check. */
   checkedIndex?: number | null
 }): React.JSX.Element {
-  const keybindings = useAppStore((state) => state.keybindings)
+  const keybindings = useAppStoreKey('keybindings')
   return (
     <div
       // Why: only the gear opens the customizer; the strip (icons, gaps, scroll rail) never does.

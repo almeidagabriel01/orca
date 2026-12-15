@@ -12,14 +12,7 @@ import {
 /** Where a sampled workspace's row goes, and how it is named. */
 export type SamplePlacement = Pick<
   UnifiedWorktreeRow,
-  | 'worktreeId'
-  | 'worktreeName'
-  | 'repoId'
-  | 'repoName'
-  | 'isRemote'
-  | 'hostLabel'
-  | 'unplaced'
-  | 'runtimeHostId'
+  'worktreeId' | 'worktreeName' | 'repoId' | 'repoName' | 'isRemote' | 'runtimeHostId' | 'unplaced'
 > & { readOnly?: true; environmentId?: string }
 
 /** The catalog inputs placement reads; a sample's cached rows stay valid while these keep their identity. */
@@ -57,7 +50,7 @@ export function localSamplePlacement(
   }
 }
 
-/** Foreign or unplaced paired load stays host-qualified so same-ID workspaces elsewhere cannot absorb it. */
+/** Foreign paired load stays host-qualified so same-ID workspaces elsewhere cannot absorb it; its chats can't open. */
 export function pairedSamplePlacement(
   ctx: MergeContext,
   host: RuntimeHostResourceSample,
@@ -72,12 +65,11 @@ export function pairedSamplePlacement(
     worktreeName: (owned && worktree?.displayName?.trim()) || wt.worktreeName,
     repoId: owned ? repoId : `${host.hostId}|${wt.repoId}`,
     repoName: (owned && ctx.repoDisplayNameById.get(repoId)) || wt.repoName,
-    isRemote: true,
-    hostLabel: host.hostLabel,
-    readOnly: true,
-    environmentId: host.hostId.slice('runtime:'.length),
-    // Its chats open on the host; one this window doesn't place there can't be opened from here.
+    isRemote: false,
+    // Chats open only where placed; an unplaced one still reads its processes from the host.
     runtimeHostId: host.hostId,
-    ...(owned ? {} : { unplaced: true as const })
+    ...(owned ? {} : { unplaced: true as const }),
+    readOnly: true,
+    environmentId: host.hostId.slice('runtime:'.length)
   }
 }

@@ -3,11 +3,7 @@ import type {
   MemorySnapshot,
   WorktreeMemory
 } from '../../../../../../shared/diagnostics/process-stats-types'
-import {
-  parseHostMachineTotals,
-  readRuntimeHostResources,
-  withRuntimeHostResult
-} from '../../host-connections/runtime-host-resources'
+import { readRuntimeHostResources } from '../../host-connections/runtime-host-resources'
 import { sharedAgentProcessUsage } from './resource-owner-split'
 
 function terminalOnlyWorktrees(count: number): WorktreeMemory[] {
@@ -59,24 +55,5 @@ describe('terminal-only Resource Manager samples pay nothing for chats', () => {
 
     expect(result).toBeNull()
     expect(parsedRows).not.toHaveBeenCalled()
-  })
-
-  it('keeps the same state when a host fails the same way again', () => {
-    const first = withRuntimeHostResult({ key: null, results: {} }, 'k', 'studio', {
-      status: 'unreachable'
-    })
-    const again = withRuntimeHostResult(first, 'k', 'studio', { status: 'unreachable' })
-    const sampled = {
-      status: 'sampled' as const,
-      worktrees: [],
-      app: null,
-      machine: parseHostMachineTotals(null),
-      chatsIncluded: true
-    }
-    const recovered = withRuntimeHostResult(again, 'k', 'studio', sampled)
-
-    expect(again).toBe(first)
-    expect(recovered).not.toBe(first)
-    expect(recovered.results.studio).toEqual(sampled)
   })
 })

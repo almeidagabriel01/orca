@@ -1,6 +1,6 @@
 import type { AgentCliPresence } from './provider-not-installed'
 import type { ObservedAccountUsage } from '@/lib/provider-accounts/observed-account-plans'
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type {
   ClaudeAccountSelectResult,
@@ -117,7 +117,6 @@ export type AccountsPaneSectionModel = {
   localAccountRuntimeSentenceLabel: string
   isRemoteAccountScope: boolean
   remoteServerName: string | null
-  remoteAccountScopeNotice: ReactNode
   accountRuntime: LocalAccountRuntime
   accountRuntimeSentenceLabel: string
   accountRuntimeUnavailable: boolean

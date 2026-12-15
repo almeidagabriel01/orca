@@ -10,7 +10,7 @@ import {
   type AiVaultSessionHostAction,
   type AiVaultSessionHostOrigin
 } from '../session-actions/ai-vault-session-host-actions'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { nativeChatPreferenceFor } from '../../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 import {
   adoptsCliConversations,
@@ -78,12 +78,11 @@ export function AiVaultSessionHostActions({
 
 /** Chat comes first where it is the default for a chat that can take the row over. */
 export function useAiVaultChatFirst(session: Pick<AiVaultSession, 'agent'>): boolean {
-  return useAppStore(
-    (state) =>
-      adoptsCliConversations(session.agent) &&
-      CLI_CONVERSATION_ADOPTING_AGENTS[session.agent].some((agent) =>
-        nativeChatPreferenceFor(state.settings, agent)
-      )
+  const adopters = adoptsCliConversations(session.agent)
+    ? CLI_CONVERSATION_ADOPTING_AGENTS[session.agent]
+    : []
+  return useAppStoreKey('settings', (settings) =>
+    adopters.some((agent) => nativeChatPreferenceFor(settings, agent))
   )
 }
 

@@ -1,14 +1,11 @@
+import { DiagnosticsMemoryParams } from '../../../../../shared/rpc-contract/host-management/diagnostics-memory-params'
 import { defineMethod } from '../../core'
-import {
-  toPairedMemoryReply,
-  toPairedMemoryReplyWithChats
-} from '../../../../memory/memory-snapshot-paired-reply'
+import { toPairedMemoryReply } from '../../../../memory/memory-snapshot-paired-reply'
 import {
   DiagnosticsHeavyJobMoveSourceParams,
   DiagnosticsHeavyJobTargetParams,
   DiagnosticsHeavyQueueActionParams,
   DiagnosticsHeavyQueueCountsParams,
-  DiagnosticsMemoryParams,
   DiagnosticsProcessTreeParams
 } from '../../../../../shared/rpc-contract/diagnostics-params'
 import { collectSessionProcessTree } from '../../../../memory/session-process-tree'
@@ -28,13 +25,13 @@ export const DIAGNOSTICS_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: DiagnosticsMemoryParams,
-    handler: async ({ withChats }, { runtime, caller }) => {
-      // Paired machines get terminals only unless they ask for chats, which older clients never do.
+    handler: async (params, { runtime, caller }) => {
       const snapshot = await runtime.getMemorySnapshot()
       if (caller?.kind === 'local-cli' || caller?.kind === 'desktop') {
-        return withChats ? { ...snapshot, chatsIncluded: true } : snapshot
+        return snapshot
       }
-      return withChats ? toPairedMemoryReplyWithChats(snapshot) : toPairedMemoryReply(snapshot)
+      // Paired machines get terminals only unless they opt in with includeAgents: true.
+      return toPairedMemoryReply(snapshot, { includeAgents: params.includeAgents === true })
     }
   }),
   defineMethod({

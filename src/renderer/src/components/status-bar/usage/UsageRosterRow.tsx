@@ -12,6 +12,7 @@ import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status
 import { SelectedAccountBadge } from './account-usage-chip'
 import { windowWordLabel, usedSections } from './usage-headline-sections'
 import { soonestResetLabel } from './usage-reset-caption'
+import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
 import { UsageWindowMetric } from './usage-window-metric'
 import { UsageActivityRing, UsageRowSessionCounts } from './usage-agent-sessions-view'
 import type { UsageAgentSession } from './usage-account-sessions'
@@ -68,8 +69,9 @@ export function UsageRow({
   // Why: Detailed lists every window below, so a top-right summary would repeat one of them.
   const showDetails = hasUsage && !isCompact
   const isAccountRow = accountLabel !== undefined
+  const blocked = showDetails ? getBlockedUsageWindows(p) : null
   const soonestReset =
-    showDetails && !isAccountRow ? soonestResetLabel(sections, now, intlLocale, t) : null
+    showDetails && !isAccountRow ? soonestResetLabel(sections, now, intlLocale, t, blocked) : null
   const pulseClass = isRefreshing ? 'animate-pulse motion-reduce:animate-none' : undefined
   const statusContent = !hasUsage ? (
     <>
@@ -201,6 +203,7 @@ export function UsageRow({
                 display={display}
                 now={now}
                 showReset={isAccountRow}
+                blocker={blocked?.get(section.window)}
               />
             )
           })}

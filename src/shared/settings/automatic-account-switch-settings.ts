@@ -1,4 +1,5 @@
 import { AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS } from '../agent-accounts/automatic-switch-providers'
+import { mergeAutomaticAccountSwitchHandledCuts } from './automatic-switch-walk-cuts'
 
 export type AutomaticAccountSwitching = boolean
 export { AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS }
@@ -22,7 +23,6 @@ export type AutomaticAccountSwitchSettings = {
   >
 }
 export const DEFAULT_ACCOUNT_COOLDOWN_MS = 5 * 60 * 60 * 1000
-const MAX_HANDLED_SWITCH_CUTS = 64
 
 export function automaticAccountSwitchAfter(
   settings: AutomaticAccountSwitchSettings,
@@ -113,14 +113,11 @@ export function nextAutomaticAccountSwitchState(
     }
   }
   const seen = readAutomaticAccountSwitchHandledCuts(settings, provider)
-  for (const id of handledCutIds) {
-    seen.add(id)
-  }
   return {
     accountCooldowns: { ...settings.accountCooldowns, [provider]: nextCooldowns },
     automaticAccountSwitchHandledCuts: {
       ...settings.automaticAccountSwitchHandledCuts,
-      [provider]: [...seen].slice(-MAX_HANDLED_SWITCH_CUTS)
+      [provider]: mergeAutomaticAccountSwitchHandledCuts(seen, handledCutIds)
     }
   }
 }

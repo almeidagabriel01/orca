@@ -11,7 +11,6 @@ const BASE = {
   codexConfigSync: null,
   codexConfigSyncWarning: null,
   isRemoteAccountScope: false,
-  remoteAccountScopeNotice: null,
   runCodexAccountAction: async () => {},
   accountOwner: { kind: 'local' },
   systemCodexActive: true,

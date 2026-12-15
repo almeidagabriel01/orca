@@ -3,6 +3,7 @@ import { useShallow } from '@/store/shallow'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import type { Tab, TabGroup } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import {
   structuredAgentSessionOwnerForTab,
   structuredAgentSessionTargetForHost
@@ -170,7 +171,15 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
     /** When true, window-level NativeChatSurfaceHost mounts the groups' chats; this layer keeps docked chats, closed-tab tracking and rooms. */
     useWindowChatSurface?: boolean
   }): React.JSX.Element {
-    const { unifiedTabs, groups, activeGroupId, preparingHandoff } = useAppStore(
+    const { unifiedTabs, groups, activeGroupId, preparingHandoff } = useAppStoreFields(
+      [
+        'unifiedTabsByWorktree',
+        'groupsByWorktree',
+        'activeGroupIdByWorktree',
+        'activeView',
+        'activePendingCreationId',
+        'pendingWorktreeCreations'
+      ],
       useShallow((state) => ({
         unifiedTabs: state.unifiedTabsByWorktree[worktreeId] ?? EMPTY_UNIFIED_TABS,
         groups: state.groupsByWorktree[worktreeId] ?? EMPTY_GROUPS,
@@ -185,7 +194,8 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
       }))
     )
     // The panel lists the active worktree's docked chats; a floating copy of this layer never shows them.
-    const dockShown = useAppStore(
+    const dockShown = useAppStoreFields(
+      ['activeWorktreeId', 'rightSidebarOpen', 'rightSidebarEffectiveTab'],
       (state) =>
         isWorktreeActive &&
         state.activeWorktreeId === worktreeId &&

@@ -8,7 +8,6 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { MemorySnapshot } from '../../../../../../shared/diagnostics/process-stats-types'
 import type {
-  RuntimeHostResourceSample,
   UnifiedProjectGroup,
   UnifiedWorktreeRow,
   UnifiedSessionRow
@@ -76,7 +75,7 @@ export function renderResourceUsagePopoverBody(
     appCollapsed,
     setAppCollapsed,
     daemonUnreachable,
-    runtimeHostResources = []
+    hostRecovery = null
   }: {
     setPopoverBodyNode: (node: HTMLDivElement | null) => void
     /** Owner split and machine cards, scrolled with the list so the popover has one scroll. */
@@ -105,7 +104,8 @@ export function renderResourceUsagePopoverBody(
     appCollapsed: boolean
     setAppCollapsed: Dispatch<SetStateAction<boolean>>
     daemonUnreachable: boolean
-    runtimeHostResources?: readonly RuntimeHostResourceSample[]
+    /** Why the shown server has no rows and its next step, in the list's place. */
+    hostRecovery?: React.ReactNode
   },
   t: Translate = translate
 ): React.JSX.Element {
@@ -120,15 +120,6 @@ export function renderResourceUsagePopoverBody(
     browserProcesses === null &&
     !teammateRows
   const unattributedTerminalCount = resourceSnapshot?.unattributedTerminalCount ?? 0
-  const pairedUnattributedTerminals = runtimeHostResources.flatMap((host) =>
-    host.unattributedTerminalCount && host.unattributedTerminalCount > 0
-      ? [{ hostId: host.hostId, hostLabel: host.hostLabel, count: host.unattributedTerminalCount }]
-      : []
-  )
-  const unmeasuredNoteLineCount =
-    (unattributedTerminalCount > 0 ? 1 : 0) + pairedUnattributedTerminals.length
-  const hasUnattributedTerminals = unmeasuredNoteLineCount > 0
-  const unmeasuredNotesCanOverflow = unmeasuredNoteLineCount > 3
   return (
     <div
       ref={setPopoverBodyNode}
@@ -138,7 +129,7 @@ export function renderResourceUsagePopoverBody(
       {/* Why one scroll: the overview scrolls with the list; the sort header and filter stick above the rows. */}
       <div className={cn('min-h-0 flex-1', RESOURCE_SCROLL_CLS)}>
         {overview}
-        {(unifiedRepos.length > 0 || resourceSnapshot) && (
+        {(unifiedRepos.length > 0 || resourceSnapshot || hostRecovery) && (
           <div className="sticky top-0 z-10 border-y border-border bg-popover">
             <div className="flex items-center gap-1 pt-1.5 pr-2 pl-3">
               {unifiedRepos.length > 0 ? (
@@ -215,6 +206,7 @@ export function renderResourceUsagePopoverBody(
             </div>
           </div>
         )}
+        {hostRecovery}
         <div className="py-1 pl-1">
           {unifiedRepos.length > 0 && (
             <ResourceTree
@@ -261,7 +253,7 @@ export function renderResourceUsagePopoverBody(
             </p>
           )}
 
-          {!resourceSnapshot && !daemonUnreachable && (
+          {!resourceSnapshot && !daemonUnreachable && !hostRecovery && (
             <div
               role="status"
               className="flex h-7 shrink-0 items-center px-2 text-xs text-muted-foreground"
@@ -274,28 +266,13 @@ export function renderResourceUsagePopoverBody(
         </div>
       </div>
 
-      {hasUnattributedTerminals && (
+      {unattributedTerminalCount > 0 && !hostRecovery && (
         <div
           role="region"
           aria-label={t('resourceManager.unmeasuredTerminals', 'Unmeasured terminals')}
-          tabIndex={unmeasuredNotesCanOverflow ? 0 : undefined}
-          className="scrollbar-sleek max-h-20 shrink-0 space-y-0.5 overflow-y-auto px-3 py-1.5 text-2xs text-muted-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="shrink-0 px-3 py-1.5 text-2xs text-muted-foreground tabular-nums"
         >
-          {unattributedTerminalCount > 0 && (
-            <p className="shrink-0 truncate">
-              {formatUnmeasuredTerminals(unattributedTerminalCount, t)}
-            </p>
-          )}
-          {pairedUnattributedTerminals.map((host) => (
-            <p key={host.hostId} className="flex min-w-0 shrink-0 items-center gap-1">
-              <span className="min-w-0 truncate" title={host.hostLabel}>
-                {host.hostLabel}
-              </span>
-              <span className="shrink-0 whitespace-nowrap">
-                {`· ${formatUnmeasuredTerminals(host.count, t)}`}
-              </span>
-            </p>
-          ))}
+          <p className="truncate">{formatUnmeasuredTerminals(unattributedTerminalCount, t)}</p>
         </div>
       )}
     </div>

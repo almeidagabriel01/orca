@@ -37,6 +37,7 @@ import { HandoffEnvironmentSection } from './HandoffEnvironmentField'
 import { HandoffContextField } from './HandoffContextField'
 import { HandoffStartReason } from './HandoffSourceChanges'
 import { useHandoffEnvironment } from './use-handoff-environment'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { buildDefaultAgentSettingsUpdate } from '../../../../shared/agent-launch/choices/default-agent-settings'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
@@ -72,7 +73,7 @@ export function AgentSessionContinuationDialog({
   const workspace = target ? worktreeLaunchWorkspace(target.worktreeId) : null
   const abortRef = useRef<AbortController | null>(null)
   const agentFieldRef = useRef<HTMLDivElement>(null)
-  const settings = useAppStore((state) => state.settings)
+  const settings = useAppStoreKey('settings')
   const updateSettings = appStoreActions.updateSettings
   const handleSetDefaultAgent = useCallback(
     (next: TuiAgent | 'blank'): void => {

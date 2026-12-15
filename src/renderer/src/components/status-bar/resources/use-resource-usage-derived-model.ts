@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { AppState } from '../../../store/types'
 import type { MemorySnapshot } from '../../../../../shared/diagnostics/process-stats-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
@@ -14,8 +14,7 @@ import {
   resolveResourceWorkspaceHost
 } from './workspace-attribution/resource-workspace-host'
 import type { RuntimeHostResourceSample } from './workspace-attribution/resource-usage-merge-types'
-import type { RuntimeHostResourceResult } from '../host-connections/runtime-host-resources'
-import { buildResourceHostSummaries } from './popover/resource-host-summary'
+import { useShownHostSummaries } from './use-shown-host-summaries'
 import type { PtyListedSession as DaemonSession } from '../../../../../shared/terminal/pty/lifecycle/pty-listed-session'
 
 import {
@@ -47,9 +46,8 @@ export function useResourceUsageDerivedModel({
   open,
   orphansActive = open,
   resourceSnapshot,
-  runtimeHostResources,
-  runtimeHostResults,
-  runtimeHostLabel,
+  serverHostId,
+  shownHostLabel,
   sessions,
   resourceSessionBindings,
   repos,
@@ -67,9 +65,9 @@ export function useResourceUsageDerivedModel({
   open: boolean
   orphansActive?: boolean
   resourceSnapshot: MemorySnapshot | null
-  runtimeHostResources: readonly RuntimeHostResourceSample[]
-  runtimeHostResults: Readonly<Record<string, RuntimeHostResourceResult>>
-  runtimeHostLabel: (environmentId: string) => string
+  serverHostId: RuntimeHostResourceSample['hostId'] | null
+  /** The shown machine's name for its card; empty falls back to its id or This computer. */
+  shownHostLabel: string
   sessions: readonly DaemonSession[]
   resourceSessionBindings: ResourceSessionBindingInputs
   repos: AppState['repos']
@@ -131,6 +129,13 @@ export function useResourceUsageDerivedModel({
   // Keep duplicate workspace IDs in the catalog; gate host attribution where the resource identity is ambiguous.
   const ambiguousWorktreeIds = useMemo(() => findAmbiguousWorktreeIds(allWorktrees), [allWorktrees])
 
+  const runtimeHostResources = useMemo<RuntimeHostResourceSample[]>(
+    () =>
+      serverHostId && resourceSnapshot
+        ? [{ hostId: serverHostId, worktrees: resourceSnapshot.worktrees }]
+        : [],
+    [serverHostId, resourceSnapshot]
+  )
   // A fresh cache per open, so a closed panel holds no rows.
   const mergeCache = useMemo(() => (open ? createResourceMergeCache() : undefined), [open])
   // Why: skip the merge when closed; the always-mounted segment recomputing on every keystroke-driven store mutation made the app laggy.
@@ -138,7 +143,7 @@ export function useResourceUsageDerivedModel({
     () =>
       open
         ? mergeSnapshotAndSessions(
-            resourceSnapshot,
+            serverHostId ? null : resourceSnapshot,
             sessions,
             {
               // Share all binding inputs with bulk selection so deferred SSH sessions also require single-row kill confirmation.
@@ -147,7 +152,7 @@ export function useResourceUsageDerivedModel({
               repoConnectionIdById,
               repoRuntimeHostIdById,
               runtimeHostResources,
-              browserTabsByWorktree,
+              ...(serverHostId ? {} : { browserTabsByWorktree }),
               worktreeById,
               ambiguousWorktreeIds
             },
@@ -159,6 +164,7 @@ export function useResourceUsageDerivedModel({
       mergeCache,
       open,
       resourceSnapshot,
+      serverHostId,
       sessions,
       resourceSessionBindings,
       repoDisplayNameById,
@@ -183,27 +189,17 @@ export function useResourceUsageDerivedModel({
   const ownerSplit = useMemo(
     () =>
       open && resourceSnapshot
-        ? splitSnapshotByOwner(resourceSnapshot, sessions, readAgentPaneKeys())
+        ? splitSnapshotByOwner(resourceSnapshot, sessions, readAgentPaneKeys(serverHostId !== null))
         : null,
-    [open, resourceSnapshot, sessions]
+    [open, resourceSnapshot, sessions, serverHostId]
   )
 
-  // Why: same open-only gate and status read as ownerSplit; remote rows refresh on their own poll.
-  const hostSummaries = useMemo(
-    () =>
-      open
-        ? buildResourceHostSummaries(
-            {
-              localSnapshot: resourceSnapshot,
-              localDaemonSessions: sessions,
-              runtimeResults: runtimeHostResults,
-              runtimeHostLabel,
-              panes: readAgentPaneKeys()
-            },
-            t
-          )
-        : [],
-    [open, resourceSnapshot, sessions, runtimeHostResults, runtimeHostLabel, t]
+  const hostSummaries = useShownHostSummaries(
+    open,
+    resourceSnapshot,
+    sessions,
+    serverHostId,
+    shownHostLabel
   )
 
   // Once per shown sample or host placement change; title and binding churn never rewalk it.
@@ -219,6 +215,9 @@ export function useResourceUsageDerivedModel({
     }
     // The merge leaves out local samples for workspaces a paired machine hosts, chats included; those stay shared.
     return sharedAgentProcessUsage(resourceSnapshot, (worktree) => {
+      if (serverHostId) {
+        return true
+      }
       const repoId =
         resolveResourceFolderWorkspace(hostCtx, worktree.worktreeId)?.repoId ?? worktree.repoId
       return !resolveResourceWorkspaceHost(hostCtx, worktree.worktreeId, repoId).runtimeHostId
@@ -226,6 +225,7 @@ export function useResourceUsageDerivedModel({
   }, [
     open,
     resourceSnapshot,
+    serverHostId,
     worktreeById,
     ambiguousWorktreeIds,
     repoConnectionIdById,
@@ -234,14 +234,35 @@ export function useResourceUsageDerivedModel({
 
   // Why: orphan detection needs daemon inventory; keep it open-only so the closed badge never triggers a background global session scan.
   const orphanCount = useMemo(() => {
-    if (!orphansActive || !workspaceSessionReady || sessionsRereading) {
+    if (!orphansActive || !workspaceSessionReady || sessionsRereading || serverHostId) {
       return 0
     }
     return countUnboundDaemonSessions(sessions, resourceSessionBindings)
-  }, [orphansActive, sessions, resourceSessionBindings, workspaceSessionReady, sessionsRereading])
+  }, [
+    orphansActive,
+    sessions,
+    resourceSessionBindings,
+    workspaceSessionReady,
+    sessionsRereading,
+    serverHostId
+  ])
 
-  // Share daemon inventory for open and closed counts; wake hints are bindings, not a live session count.
-  const triggerSessionCount = sessionCount
+  const liveServerCount =
+    serverHostId && resourceSnapshot
+      ? resourceSnapshot.worktrees.reduce((sum, wt) => sum + wt.sessions.length, 0) +
+        (resourceSnapshot.unattributedTerminalCount ?? 0)
+      : null
+  const [lastServerCount, setLastServerCount] = useState({ hostId: '', count: 0 })
+  if (
+    serverHostId &&
+    liveServerCount !== null &&
+    (lastServerCount.hostId !== serverHostId || lastServerCount.count !== liveServerCount)
+  ) {
+    setLastServerCount({ hostId: serverHostId, count: liveServerCount })
+  }
+  const triggerSessionCount = serverHostId
+    ? (liveServerCount ?? (lastServerCount.hostId === serverHostId ? lastServerCount.count : null))
+    : sessionCount
 
   const memoryMetricCopy = getResourceMemoryMetricCopy(
     resourceSnapshot?.processMemoryMetric ?? 'rss',
@@ -263,11 +284,13 @@ export function useResourceUsageDerivedModel({
       ? formatMemoryCompact(totalPrivateMemory)
       : null
 
-  const { daemonUnreachable, sessionsOnlyError } = getResourceSessionsErrorState({
+  const sessionsErrorState = getResourceSessionsErrorState({
     sessionsError,
     memorySnapshotError,
     snapshot
   })
+  const daemonUnreachable = !serverHostId && sessionsErrorState.daemonUnreachable
+  const sessionsOnlyError = !serverHostId && sessionsErrorState.sessionsOnlyError
   const resourceManagerTooltipLines = getResourceManagerTooltipLines(
     {
       sessionCount: triggerSessionCount,
@@ -288,6 +311,8 @@ export function useResourceUsageDerivedModel({
     teammateRows,
     ownerSplit,
     hostSummaries,
+    agentsUnknown:
+      serverHostId !== null && resourceSnapshot !== null && !resourceSnapshot.agentProcesses,
     sharedAgentUsage,
     orphanCount,
     triggerSessionCount,

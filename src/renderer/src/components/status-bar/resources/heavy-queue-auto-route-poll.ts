@@ -20,10 +20,22 @@ export async function pollHeavyQueues(
   read: (hostId: string) => Promise<unknown>,
   unsupported: Set<string>
 ): Promise<PolledHeavyQueue[]> {
-  const asked = hostIds.filter((id) => !unsupported.has(id))
-  if ((!hasRunHostPreference(settings) && !isHeavyAutoOverflowOn(settings)) || asked.length < 2) {
+  if (
+    (!hasRunHostPreference(settings) && !isHeavyAutoOverflowOn(settings)) ||
+    hostIds.filter((id) => !unsupported.has(id)).length < 2
+  ) {
     return []
   }
+  return readHeavyQueues(hostIds, read, unsupported)
+}
+
+/** Every host's queue that answers; a host lacking the method is remembered in unsupported. */
+export async function readHeavyQueues(
+  hostIds: readonly string[],
+  read: (hostId: string) => Promise<unknown>,
+  unsupported: Set<string>
+): Promise<PolledHeavyQueue[]> {
+  const asked = hostIds.filter((id) => !unsupported.has(id))
   const replies = await Promise.all(
     asked.map(async (id): Promise<PolledHeavyQueue[]> => {
       try {

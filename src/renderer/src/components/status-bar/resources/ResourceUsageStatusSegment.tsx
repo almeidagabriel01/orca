@@ -2,17 +2,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Activity, Sparkles, Terminal } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ResourcePtyPanel, type ResourcePtyEndAllConfirmation } from './pty/ResourcePtyPanel'
+import { ResourcePtyEndAllDialog } from './pty/ResourcePtyEndAllDialog'
 import React, { useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import { DialogCancel } from '@/components/ui/dialog-parts'
 import { Popover, PopoverContent } from '@/components/ui/popover'
 import { DaemonActionDialog } from '../../shared/useDaemonActions'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '../composition/status-bar-context-menu-policy'
@@ -30,8 +21,11 @@ import {
   ResourceUsageCleanupPanel
 } from './popover/resource-usage-cleanup-panel'
 import { renderResourceUsageKillDialog } from './popover/resource-usage-kill-dialog'
-import { ResourceHostCards } from './popover/resource-usage-hosts-summary'
+import { ShownHostCard } from './popover/resource-usage-hosts-summary'
 import { setAllHostSectionsCollapsed } from './popover/resource-host-section'
+import { HostRecoveryBlock } from './popover/resource-usage-host-notice-row'
+import { LocalOnlyGate } from './popover/resource-usage-machine-scope'
+import { UsageMachineSwitcher } from '../usage/UsageMachineSwitcher'
 
 export const ResourceUsageStatusSegment = React.memo(
   function ResourceUsageStatusSegment(): React.JSX.Element {
@@ -59,7 +53,8 @@ export const ResourceUsageStatusSegment = React.memo(
       daemonActions,
       resourceSnapshot,
       memoryUnavailable,
-      runtimeHostResources,
+      serverEnvironmentId,
+      serverProblem,
       spaceScanReady,
       recordFeatureInteraction,
       unifiedRepos,
@@ -145,7 +140,7 @@ export const ResourceUsageStatusSegment = React.memo(
           >
             {/* Why: one child, so the header row sits flush on the content; the tabs are the header, with no separate title bar. */}
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex h-10 shrink-0 items-stretch gap-4 border-b border-border px-3">
+              <div className="flex h-10 shrink-0 items-stretch justify-between gap-2 border-b border-border px-3">
                 <TabsList variant="line" size="header">
                   <TabsTrigger value="resources">
                     <Activity aria-hidden="true" className="size-3" />
@@ -154,7 +149,7 @@ export const ResourceUsageStatusSegment = React.memo(
                   <TabsTrigger value="ptys">
                     <Terminal aria-hidden="true" className="size-3" />
                     {t('resourceManager.ptys', 'PTYs')}
-                    {controller.localPtyInventory.observedAt !== null && (
+                    {!serverEnvironmentId && controller.localPtyInventory.observedAt !== null && (
                       <span className="font-normal text-muted-foreground tabular-nums">
                         {controller.localPtyInventory.sessionInventory.count}
                       </span>
@@ -172,11 +167,14 @@ export const ResourceUsageStatusSegment = React.memo(
                     ) : null}
                   </TabsTrigger>
                 </TabsList>
-                <div className="min-w-0 flex-1" />
                 <div className="flex items-center">
                   {renderResourceUsagePopoverHeaderActions(
                     {
                       daemonActions,
+                      beforeMenu: controller.machine.hasOtherMachines && (
+                        <UsageMachineSwitcher machine={controller.machine} iconOnly />
+                      ),
+                      serverShown: serverEnvironmentId !== null,
                       stale:
                         (controller.selectedTab === 'resources' ||
                           controller.selectedTab === 'cleanup') &&
@@ -186,8 +184,11 @@ export const ResourceUsageStatusSegment = React.memo(
                         controller.resourcesObservedAt === null
                           ? null
                           : new Date(controller.resourcesObservedAt).toLocaleTimeString(intlLocale),
-                      onRefresh:
-                        controller.selectedTab === 'ptys'
+                      onRefresh: serverEnvironmentId
+                        ? controller.selectedTab === 'resources'
+                          ? controller.refreshResources
+                          : undefined
+                        : controller.selectedTab === 'ptys'
                           ? () => void controller.localPtyInventory.refreshSessions()
                           : controller.selectedTab === 'cleanup'
                             ? controller.refreshCleanupSessions
@@ -219,17 +220,19 @@ export const ResourceUsageStatusSegment = React.memo(
                     setPopoverBodyNode,
                     overview: (
                       <>
-                        {ownerSplit &&
+                        {(ownerSplit || serverProblem) &&
                           renderResourceUsageSummary(
                             {
                               ownerSplit,
                               hostTotalMemory: resourceSnapshot?.host.totalMemory,
                               commitBadgeLabel,
-                              commitToneClass
+                              commitToneClass,
+                              agentsUnknown: controller.agentsUnknown,
+                              unknownReason: controller.serverUnknownReason
                             },
                             t
                           )}
-                        {hostSummaries.length > 0 && <ResourceHostCards hosts={hostSummaries} />}
+                        {hostSummaries.length > 0 && <ShownHostCard hosts={hostSummaries} />}
                       </>
                     ),
                     workspaceFilter: controller.workspaceFilter,
@@ -261,40 +264,53 @@ export const ResourceUsageStatusSegment = React.memo(
                     appCollapsed,
                     setAppCollapsed,
                     daemonUnreachable,
-                    runtimeHostResources
+                    hostRecovery:
+                      serverEnvironmentId && serverProblem ? (
+                        <HostRecoveryBlock
+                          problem={serverProblem}
+                          environmentId={serverEnvironmentId}
+                          hostLabel={controller.machine.shownLabel ?? serverEnvironmentId}
+                          onLeave={() => setOpen(false)}
+                          onReconnected={controller.refreshResources}
+                        />
+                      ) : null
                   },
                   t
                 )}
               </TabsContent>
               <TabsContent value="ptys" className="min-h-0 data-[state=inactive]:hidden">
-                <ResourcePtyPanel
-                  active={controller.ptyViewActive}
-                  inventory={controller.localPtyInventory}
-                  actions={controller.ptyActions}
-                  bindings={controller.ptySessionBindings}
-                  worktrees={controller.allWorktrees}
-                  repos={controller.repos}
-                  projectGroups={controller.projectGroups}
-                  runtimePaneTitlesByTabId={controller.runtimePaneTitlesByTabId}
-                  liveTabs={controller.resourceSessionBindings.tabsByWorktree}
-                  activityStamps={controller.ptyActivityStamps}
-                  onNavigate={navigateToTab}
-                  onConfirmEndAll={setEndAllConfirmation}
-                />
+                <LocalOnlyGate tab="ptys" controller={controller}>
+                  <ResourcePtyPanel
+                    active={controller.ptyViewActive}
+                    inventory={controller.localPtyInventory}
+                    actions={controller.ptyActions}
+                    bindings={controller.ptySessionBindings}
+                    worktrees={controller.allWorktrees}
+                    repos={controller.repos}
+                    projectGroups={controller.projectGroups}
+                    runtimePaneTitlesByTabId={controller.runtimePaneTitlesByTabId}
+                    liveTabs={controller.resourceSessionBindings.tabsByWorktree}
+                    activityStamps={controller.ptyActivityStamps}
+                    onNavigate={navigateToTab}
+                    onConfirmEndAll={setEndAllConfirmation}
+                  />
+                </LocalOnlyGate>
               </TabsContent>
               <TabsContent
                 value="cleanup"
                 className="flex min-h-0 flex-col data-[state=inactive]:hidden"
               >
-                <ResourceUsageCleanupPanel
-                  orphanCount={orphanCount}
-                  endingOrphans={endingOrphans}
-                  actionError={controller.actionError}
-                  onEndOrphans={handleKillOrphans}
-                  onOpenWorkspaceCleanup={handleOpenWorkspaceCleanup}
-                  onOpenSpaceResults={openSpaceResults}
-                  t={t}
-                />
+                <LocalOnlyGate tab="cleanup" controller={controller}>
+                  <ResourceUsageCleanupPanel
+                    orphanCount={orphanCount}
+                    endingOrphans={endingOrphans}
+                    actionError={controller.actionError}
+                    onEndOrphans={handleKillOrphans}
+                    onOpenWorkspaceCleanup={handleOpenWorkspaceCleanup}
+                    onOpenSpaceResults={openSpaceResults}
+                    t={t}
+                  />
+                </LocalOnlyGate>
               </TabsContent>
             </div>
           </Tabs>
@@ -309,83 +325,14 @@ export const ResourceUsageStatusSegment = React.memo(
           },
           t
         )}
-        <Dialog
-          open={endAllConfirmation !== null}
-          onOpenChange={(next) => {
-            if (!next) {
-              setEndAllConfirmation(null)
-            }
-          }}
-        >
-          <DialogContent
-            size="confirm"
-            initialFocus="cancel"
-            className="z-[80]"
-            overlayClassName="z-[80]"
-            onCloseAutoFocus={(event) => {
-              event.preventDefault()
-              popoverRef.current
-                ?.querySelector<HTMLElement>('[data-resource-pty-body]')
-                ?.focus({ preventScroll: true })
-            }}
-          >
-            <DialogHeader>
-              <DialogTitle>
-                {t('resourceManager.pty.endAllConfirmTitle', 'End all terminals?')}
-              </DialogTitle>
-              <DialogDescription>
-                {!!endAllConfirmation?.runningCount && (
-                  <>
-                    {t(
-                      'resourceManager.pty.endAllRunningCount',
-                      '{{count}} sessions are running agents or other programs.',
-                      {
-                        count: endAllConfirmation.runningCount,
-                        defaultValue_one:
-                          '{{count}} session is running an agent or another program.'
-                      }
-                    )}{' '}
-                  </>
-                )}
-                {!!endAllConfirmation?.unverifiableCount && (
-                  <>
-                    {t(
-                      'resourceManager.pty.endAllUnverifiableCount',
-                      "Couldn't check for running work in {{count}} terminals.",
-                      {
-                        count: endAllConfirmation.unverifiableCount,
-                        defaultValue_one: "Couldn't check for running work in {{count}} terminal."
-                      }
-                    )}{' '}
-                  </>
-                )}
-                {t(
-                  'resourceManager.pty.endAllConfirmWarning',
-                  'Ending these terminals stops their processes and can lose unsaved work.'
-                )}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <DialogCancel />
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={
-                  controller.localPtyInventory.sessionsError ||
-                  controller.localPtyInventory.rereading
-                }
-                onClick={() => {
-                  if (endAllConfirmation) {
-                    setEndAllConfirmation(null)
-                    endAllConfirmation.confirm()
-                  }
-                }}
-              >
-                {t('resourceManager.pty.endAll', 'End all')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ResourcePtyEndAllDialog
+          confirmation={endAllConfirmation}
+          onClose={() => setEndAllConfirmation(null)}
+          disabled={
+            controller.localPtyInventory.sessionsError || controller.localPtyInventory.rereading
+          }
+          popoverRef={popoverRef}
+        />
         <DaemonActionDialog api={daemonActions} />
       </Popover>
     )

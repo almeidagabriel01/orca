@@ -1,18 +1,15 @@
-import { translate } from '@/i18n/i18n'
-import type { Translate } from '@/i18n/use-translate'
-import {
-  parseExecutionHostId,
-  toRuntimeExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
 import type {
+  AppMemory,
   ChatAgentMemory,
   HeavyCommandQueue,
+  HostMemory,
+  MemorySnapshot,
   OutsideOrcaProcessGroup,
   SessionMemory,
   UsageValues,
   WorktreeMemory
 } from '../../../../../shared/diagnostics/process-stats-types'
-import type { RuntimeHostResourceSample } from '../resources/workspace-attribution/resource-usage-merge-types'
+import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { parseHeavyCommandQueue } from './heavy-command-queue-parse'
 import { parseOutsideOrcaGroups } from './outside-orca-parse'
 import { finiteNumber, isRecord } from './host-snapshot-value-guards'
@@ -39,41 +36,12 @@ export type HostMachineTotals = {
 }
 
 export type RuntimeHostResourceResult =
-  // app is null for servers that predate reporting it: unknown, not idle.
-  | {
-      status: 'sampled'
-      worktrees: WorktreeMemory[]
-      app: UsageValues | null
-      machine: HostMachineTotals
-      /** False for a host that predates sending chats: its chat workers are missing, not absent. */
-      chatsIncluded: boolean
-      unattributedTerminalCount?: number
-    }
+  | { status: 'sampled'; snapshot: MemorySnapshot }
   // An unanswered server is unverifiable, not idle.
   | { status: 'unreachable' }
   | { status: 'update-required' }
 
 export type RuntimeHostResourceCall = (environmentId: string) => Promise<unknown>
-
-export type RuntimeHostResourceState = {
-  key: string | null
-  results: Readonly<Record<string, RuntimeHostResourceResult>>
-}
-
-/** The state after one host's answer; a repeated failure keeps the same state so nothing re-renders. */
-export function withRuntimeHostResult(
-  prev: RuntimeHostResourceState,
-  key: string,
-  environmentId: string,
-  result: RuntimeHostResourceResult
-): RuntimeHostResourceState {
-  const results = prev.key === key ? prev.results : {}
-  const before = results[environmentId]
-  if (before && before.status !== 'sampled' && before.status === result.status) {
-    return prev
-  }
-  return { key, results: { ...results, [environmentId]: result } }
-}
 
 /** Paired servers that host at least one of this client's projects or folder workspaces. */
 export function collectRuntimeResourceEnvironmentIds(
@@ -96,75 +64,17 @@ export async function readRuntimeHostResources(
   isWanted: () => boolean = () => true
 ): Promise<RuntimeHostResourceResult | null> {
   try {
-    const snapshot = await call(environmentId)
+    const reply = await call(environmentId)
     if (!isWanted()) {
       return null
     }
-    const worktrees = parseSnapshotWorktrees(snapshot)
-    if (!worktrees) {
-      return { status: 'update-required' }
-    }
-    const unattributedTerminalCount = parseUnattributedTerminalCount(snapshot)
-    return {
-      status: 'sampled',
-      worktrees,
-      app: parseAppUsage(snapshot),
-      machine: parseHostMachineTotals(isRecord(snapshot) ? snapshot.host : null),
-      chatsIncluded: isRecord(snapshot) && snapshot.chatsIncluded === true,
-      ...(unattributedTerminalCount > 0 ? { unattributedTerminalCount } : {})
-    }
+    const snapshot = parseRuntimeHostSnapshot(reply)
+    return snapshot ? { status: 'sampled', snapshot } : { status: 'update-required' }
   } catch (error) {
     return hasErrorCode(error, 'method_not_found')
       ? { status: 'update-required' }
       : { status: 'unreachable' }
   }
-}
-
-export function toRuntimeHostResourceSamples(
-  results: Readonly<Record<string, RuntimeHostResourceResult>>,
-  hostLabel: (environmentId: string) => string
-): RuntimeHostResourceSample[] {
-  const samples: RuntimeHostResourceSample[] = []
-  for (const [environmentId, result] of Object.entries(results)) {
-    if (result.status === 'sampled') {
-      samples.push({
-        hostId: toRuntimeExecutionHostId(environmentId),
-        hostLabel: hostLabel(environmentId),
-        worktrees: result.worktrees,
-        ...(result.unattributedTerminalCount && result.unattributedTerminalCount > 0
-          ? { unattributedTerminalCount: result.unattributedTerminalCount }
-          : {})
-      })
-    }
-  }
-  return samples
-}
-
-export function getRuntimeHostResourceNotice(
-  result: RuntimeHostResourceResult,
-  label: string,
-  t: Translate = translate
-): string | null {
-  if (result.status === 'unreachable') {
-    return t(
-      'auto.components.status.bar.ResourceUsageStatusSegment.8a0472ab54',
-      "Couldn't reach {{value0}}; its resources are unknown.",
-      { value0: label }
-    )
-  }
-  if (result.status === 'update-required') {
-    return t(
-      'auto.components.status.bar.ResourceUsageStatusSegment.1ea066b73f',
-      'Update {{value0}} to see its resources.',
-      { value0: label }
-    )
-  }
-  if (!result.chatsIncluded) {
-    return t('resourceManager.hostChatsUpdateRequired', 'Update {{value0}} to see its chats.', {
-      value0: label
-    })
-  }
-  return null
 }
 
 export function hasErrorCode(error: unknown, code: string): boolean {
@@ -203,21 +113,80 @@ function isLoadAverage(load: (number | null)[]): load is [number, number, number
   return load.length === 3 && load.every((n) => n !== null && n >= 0)
 }
 
-// Why main must be sampled: older headless servers report only their terminal daemon, an undercount.
-function parseAppUsage(value: unknown): UsageValues | null {
-  const app = isRecord(value) && isRecord(value.app) ? value.app : null
-  const cpu = app ? finiteNumber(app.cpu) : null
-  const memory = app ? finiteNumber(app.memory) : null
-  const mainMemory = app && isRecord(app.main) ? finiteNumber(app.main.memory) : null
-  return cpu === null || memory === null || !mainMemory ? null : { cpu, memory }
+function parseUsage(value: unknown): UsageValues | null {
+  const cpu = isRecord(value) ? finiteNumber(value.cpu) : null
+  const memory = isRecord(value) ? finiteNumber(value.memory) : null
+  return cpu === null || memory === null ? null : { cpu, memory }
 }
 
-function parseUnattributedTerminalCount(value: unknown): number {
-  if (!isRecord(value)) {
-    return 0
+const NO_USAGE: UsageValues = { cpu: 0, memory: 0 }
+
+function parseApp(value: unknown): AppMemory | null {
+  const total = parseUsage(value)
+  if (!isRecord(value) || !total) {
+    return null
   }
-  const count = finiteNumber(value.unattributedTerminalCount)
-  return count !== null && count > 0 ? Math.floor(count) : 0
+  return {
+    ...total,
+    main: parseUsage(value.main) ?? NO_USAGE,
+    renderer: parseUsage(value.renderer) ?? NO_USAGE,
+    other: parseUsage(value.other) ?? NO_USAGE,
+    history: []
+  }
+}
+
+/** One server's whole sample; teammates stay out since their terminals can't be ended from here. */
+export function parseRuntimeHostSnapshot(value: unknown): MemorySnapshot | null {
+  const app = isRecord(value) ? parseApp(value.app) : null
+  const totalMemory =
+    isRecord(value) && isRecord(value.host) ? finiteNumber(value.host.totalMemory) : null
+  const worktrees = app && totalMemory !== null ? parseSnapshotWorktrees(value) : null
+  if (!isRecord(value) || !worktrees || !app || totalMemory === null) {
+    return null
+  }
+  const unattributed = finiteNumber(value.unattributedTerminalCount) ?? 0
+  const agentProcesses = parseUsage(value.agentProcesses)
+  const browserProcesses = parseUsage(value.browserProcesses)
+  const totalPrivateMemory = finiteNumber(value.totalPrivateMemory)
+  return {
+    app,
+    worktrees,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: totalMemory is validated above and is the only host field the popover reads.
+    host: { ...(value.host as HostMemory), totalMemory },
+    processMemoryMetric:
+      value.processMemoryMetric === 'working-set' || value.processMemoryMetric === 'footprint'
+        ? value.processMemoryMetric
+        : 'rss',
+    totalCpu: finiteNumber(value.totalCpu) ?? 0,
+    totalMemory: finiteNumber(value.totalMemory) ?? 0,
+    collectedAt: finiteNumber(value.collectedAt) ?? 0,
+    ...(unattributed > 0 ? { unattributedTerminalCount: Math.floor(unattributed) } : {}),
+    ...(agentProcesses ? { agentProcesses } : {}),
+    ...(browserProcesses ? { browserProcesses } : {}),
+    ...(value.processCommitMetric === 'private-bytes' && totalPrivateMemory !== null
+      ? { processCommitMetric: 'private-bytes' as const, totalPrivateMemory }
+      : {})
+  }
+}
+
+function parseChat(value: unknown): ChatAgentMemory[] {
+  const usage = parseUsage(value)
+  if (
+    !isRecord(value) ||
+    !usage ||
+    typeof value.agentSessionId !== 'string' ||
+    typeof value.agent !== 'string'
+  ) {
+    return []
+  }
+  return [
+    {
+      ...usage,
+      agentSessionId: value.agentSessionId,
+      agent: value.agent,
+      name: typeof value.name === 'string' ? value.name : null
+    }
+  ]
 }
 
 // Independently updated servers may send mixed shapes; keep valid rows and reject malformed data.
@@ -238,7 +207,6 @@ function parseSnapshotWorktrees(value: unknown): WorktreeMemory[] | null {
     ) {
       continue
     }
-    const chats = Array.isArray(row.chats) ? parseChats(row.chats) : []
     worktrees.push({
       worktreeId: row.worktreeId,
       worktreeName: typeof row.worktreeName === 'string' ? row.worktreeName : row.worktreeId,
@@ -247,10 +215,12 @@ function parseSnapshotWorktrees(value: unknown): WorktreeMemory[] | null {
       cpu,
       memory,
       sessions: Array.isArray(row.sessions) ? row.sessions.flatMap(parseSessionMemory) : [],
+      ...(Array.isArray(row.chats) && row.chats.length > 0
+        ? { chats: row.chats.flatMap(parseChat) }
+        : {}),
       history: Array.isArray(row.history)
         ? row.history.flatMap((sample) => finiteNumber(sample) ?? [])
-        : [],
-      ...(chats.length > 0 ? { chats } : {})
+        : []
     })
   }
   return worktrees
@@ -274,36 +244,4 @@ function parseSessionMemory(value: unknown): SessionMemory[] {
       memory
     }
   ]
-}
-
-const MAX_CHATS_PER_WORKSPACE = 200
-const MAX_CHAT_TEXT_CHARS = 256
-
-// Why capped: a paired server is another machine; malformed or oversized chats must not reach the UI.
-function parseChats(value: readonly unknown[]): ChatAgentMemory[] {
-  const chats: ChatAgentMemory[] = []
-  for (const chat of value.slice(0, MAX_CHATS_PER_WORKSPACE)) {
-    const cpu = isRecord(chat) ? finiteNumber(chat.cpu) : null
-    const memory = isRecord(chat) ? finiteNumber(chat.memory) : null
-    if (
-      isRecord(chat) &&
-      typeof chat.agentSessionId === 'string' &&
-      chat.agentSessionId.length > 0 &&
-      typeof chat.agent === 'string' &&
-      (chat.name === null || typeof chat.name === 'string') &&
-      cpu !== null &&
-      cpu >= 0 &&
-      memory !== null &&
-      memory >= 0
-    ) {
-      chats.push({
-        agentSessionId: chat.agentSessionId.slice(0, MAX_CHAT_TEXT_CHARS),
-        agent: chat.agent.slice(0, MAX_CHAT_TEXT_CHARS),
-        name: chat.name === null ? null : chat.name.slice(0, MAX_CHAT_TEXT_CHARS),
-        cpu,
-        memory
-      })
-    }
-  }
-  return chats
 }

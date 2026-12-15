@@ -32,6 +32,7 @@ import { HostHeavyQueue } from './resource-usage-heavy-queue'
 import { HostOutsideQueue } from './resource-usage-outside-queue'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
 import { HostLabelByHostnameContext } from './resource-heavy-queue-host-note'
+import { useHeavyMoveHosts } from '../use-heavy-move-hosts'
 
 const TONE_TEXT_CLS: Record<MeterTone, string> = {
   normal: 'text-foreground',
@@ -321,29 +322,41 @@ function HostCard({
   )
 }
 
+const NO_MOVE_HOSTS: readonly HeavyMoveHost[] = []
+
 /** One card per machine: its state, meters and counts, and its heavy queue when it has one. */
 export function ResourceHostCards({
-  hosts
+  hosts,
+  moveHosts = NO_MOVE_HOSTS
 }: {
   hosts: readonly ResourceHostSummary[]
+  /** Other machines' queues, polled apart from the cards, so a shown card's jobs can move there. */
+  moveHosts?: readonly HeavyMoveHost[]
 }): React.JSX.Element {
   const t = useTranslate()
-  const movableHosts = hosts.flatMap((host) =>
+  const cardHosts = hosts.flatMap((host) =>
     host.machine?.heavyQueue?.canMoveHost
       ? [{ id: host.id, label: host.label, queue: host.machine.heavyQueue }]
       : []
   )
-  const labelByHostname = useMemo(
-    () =>
-      new Map(
-        // Reversed so the first card wins when one machine is paired twice.
-        hosts.toReversed().flatMap((host) => {
-          const hostname = host.machine?.heavyQueue?.hostname
-          return hostname ? [[hostname, host.label] as const] : []
-        })
-      ),
-    [hosts]
-  )
+  const movableHosts = [
+    ...cardHosts,
+    ...moveHosts.filter(
+      (host) => host.queue.canMoveHost && !cardHosts.some((card) => card.id === host.id)
+    )
+  ]
+  const labelByHostname = useMemo(() => {
+    const pairs = [
+      ...hosts.map((host) => [host.machine?.heavyQueue?.hostname, host.label] as const),
+      ...moveHosts.map((host) => [host.queue.hostname, host.label] as const)
+    ]
+    // Reversed so the first card wins when one machine is paired twice.
+    return new Map(
+      pairs
+        .toReversed()
+        .flatMap(([hostname, label]) => (hostname ? [[hostname, label] as const] : []))
+    )
+  }, [hosts, moveHosts])
   return (
     <HostLabelByHostnameContext.Provider value={labelByHostname}>
       <ul className="flex flex-col" aria-label={t('resourceManager.hosts.machines', 'Machines')}>
@@ -353,4 +366,14 @@ export function ResourceHostCards({
       </ul>
     </HostLabelByHostnameContext.Provider>
   )
+}
+
+/** The shown machine's card; every machine's queue is polled so its jobs can move to another. */
+export function ShownHostCard({
+  hosts
+}: {
+  hosts: readonly ResourceHostSummary[]
+}): React.JSX.Element {
+  const moveHosts = useHeavyMoveHosts()
+  return <ResourceHostCards hosts={hosts} moveHosts={moveHosts} />
 }

@@ -1,15 +1,11 @@
-import { translate } from '@/i18n/i18n'
-import type { Translate } from '@/i18n/use-translate'
 import type {
   UsageValues,
   WorktreeMemory
 } from '../../../../../../shared/diagnostics/process-stats-types'
 import type { PtyListedSession } from '../../../../../../shared/terminal/pty/lifecycle/pty-listed-session'
 import {
-  getRuntimeHostResourceNotice,
   parseHostMachineTotals,
-  type HostMachineTotals,
-  type RuntimeHostResourceResult
+  type HostMachineTotals
 } from '../../host-connections/runtime-host-resources'
 import { isAgentSessionSample, type PaneActivityReader } from './resource-owner-split'
 
@@ -52,57 +48,33 @@ function countHostSessions(
   return counts
 }
 
-export function buildResourceHostSummaries(
-  {
-    localSnapshot,
-    localDaemonSessions,
-    runtimeResults,
-    runtimeHostLabel,
-    panes
-  }: {
-    localSnapshot: {
-      app: UsageValues
-      worktrees: readonly WorktreeMemory[]
-      host: unknown
-    } | null
-    localDaemonSessions: readonly DaemonSessionFacts[]
-    runtimeResults: Readonly<Record<string, RuntimeHostResourceResult>>
-    runtimeHostLabel: (environmentId: string) => string
-    panes: PaneActivityReader
-  },
-  t: Translate = translate
-): ResourceHostSummary[] {
-  const hosts: ResourceHostSummary[] = []
-  if (localSnapshot) {
-    hosts.push({
-      id: 'local',
-      label: t('resourceManager.hosts.local', 'This computer'),
-      isLocal: true,
-      orca: { cpu: localSnapshot.app.cpu, memory: localSnapshot.app.memory },
-      machine: parseHostMachineTotals(localSnapshot.host),
-      counts: countHostSessions(
-        localSnapshot.worktrees,
-        new Map(localDaemonSessions.map((session) => [session.id, session])),
-        panes
-      ),
-      notice: null
-    })
+/** The shown machine's card: Orca's own usage, whole-machine totals and session counts. */
+export function buildResourceHostSummary({
+  id,
+  label,
+  isLocal,
+  snapshot,
+  daemonSessions,
+  panes
+}: {
+  id: string
+  label: string
+  isLocal: boolean
+  snapshot: { app: UsageValues; worktrees: readonly WorktreeMemory[]; host: unknown }
+  daemonSessions: readonly DaemonSessionFacts[]
+  panes: PaneActivityReader
+}): ResourceHostSummary {
+  return {
+    id,
+    label,
+    isLocal,
+    orca: { cpu: snapshot.app.cpu, memory: snapshot.app.memory },
+    machine: parseHostMachineTotals(snapshot.host),
+    counts: countHostSessions(
+      snapshot.worktrees,
+      new Map(daemonSessions.map((session) => [session.id, session])),
+      panes
+    ),
+    notice: null
   }
-  const environmentIds = Object.keys(runtimeResults).sort()
-  for (const environmentId of environmentIds) {
-    const result = runtimeResults[environmentId]
-    const label = runtimeHostLabel(environmentId)
-    hosts.push({
-      id: environmentId,
-      label,
-      isLocal: false,
-      orca: result.status === 'sampled' ? result.app : null,
-      machine: result.status === 'sampled' ? result.machine : null,
-      // Why: paired-server sessions have no local daemon row; mirrored pane statuses classify them.
-      counts:
-        result.status === 'sampled' ? countHostSessions(result.worktrees, new Map(), panes) : null,
-      notice: getRuntimeHostResourceNotice(result, label, t)
-    })
-  }
-  return hosts
 }

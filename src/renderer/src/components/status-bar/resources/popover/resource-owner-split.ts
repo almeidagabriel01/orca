@@ -6,6 +6,8 @@ import type {
 import type { PtyListedSession } from '../../../../../../shared/terminal/pty/lifecycle/pty-listed-session'
 import { isProgramStatusRow } from '../../../../../../shared/program-status/program-status-row'
 import { useAppStore } from '../../../../store/index'
+import { makePaneKey, parsePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
+import { toWebTerminalSurfaceTabId } from '../../../../../../shared/workspace-layout/terminal-surface-id'
 
 export type ResourceOwnerUsage = { memory: number }
 
@@ -92,16 +94,22 @@ export function sharedAgentProcessUsage(
   return memory > 0 ? { cpu: Math.max(0, cpu), memory } : null
 }
 
-/** Panes with a real agent, and panes running a reported program (a finished one's kept row is neither). */
-export function readAgentPaneKeys(): PaneActivityReader {
+/** Panes with a real agent or a running reported program; server keys are read as this window mirrors them. */
+export function readAgentPaneKeys(serverKeys = false): PaneActivityReader {
   const statuses = useAppStore.getState().agentStatusByPaneKey
+  const entryFor = (paneKey: string) => {
+    const parsed = serverKeys ? parsePaneKey(paneKey) : null
+    return statuses.get(
+      parsed ? makePaneKey(toWebTerminalSurfaceTabId(parsed.tabId), parsed.leafId) : paneKey
+    )
+  }
   return {
     has: (paneKey) => {
-      const entry = statuses.get(paneKey)
+      const entry = entryFor(paneKey)
       return entry !== undefined && !isProgramStatusRow(entry)
     },
     isRunningCommand: (paneKey) => {
-      const entry = statuses.get(paneKey)
+      const entry = entryFor(paneKey)
       return entry !== undefined && isProgramStatusRow(entry) && entry.state !== 'done'
     }
   }

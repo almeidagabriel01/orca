@@ -24,7 +24,7 @@ export function useNativeChatStructuredFailureNotices({
       (submission) => submission.dispatchState === 'rejected' && !dispatchWasWithdrawn(submission)
     )
   const startFailures = useStructuredAgentSessionStartFailureFacts(
-    controller.journalItems,
+    controller.structureJournalItems,
     needsFailureFacts || activeAgent === 'claude' || activeAgent === 'antigravity',
     controller.submissions
   )

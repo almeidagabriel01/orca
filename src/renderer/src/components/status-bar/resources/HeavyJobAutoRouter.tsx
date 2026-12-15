@@ -1,53 +1,16 @@
 import { useEffect, useState } from 'react'
-import { translate } from '@/i18n/i18n'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStore } from '@/store'
-import type { AppState } from '@/store/types'
-import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '../../../store/workspaces/catalog/workspace-record-fields'
-import { getIndexedAllWorktrees } from '../../../store/slices/worktrees/listing/worktree-catalog-index'
-import { getFolderWorkspaceWorktreeHostId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { collectRuntimeResourceEnvironmentIds } from '../host-connections/runtime-host-resources'
 import type { HeavyMoveHost } from './popover/resource-heavy-job-move'
 import { pollHeavyQueues } from './heavy-queue-auto-route-poll'
 import { useHeavyJobAutoRouter } from './use-heavy-job-auto-router'
 import { useResourceViewVisible } from './use-resource-view-visible'
-
-const POLL_MS = 5_000
-
-function readHeavyQueue(hostId: string): Promise<unknown> {
-  return hostId === 'local'
-    ? window.api.memory.heavyQueue()
-    : callRuntimeRpc<unknown>(
-        { kind: 'environment', environmentId: hostId },
-        'diagnostics.heavyQueue',
-        undefined,
-        { timeoutMs: POLL_MS, background: true, reuseRecentCompatibilityFailure: true }
-      )
-}
-
-/** This client's host and each connected paired server that holds one of its workspaces. */
-function candidateHostIds(state: AppState): string[] {
-  const environmentIds = collectRuntimeResourceEnvironmentIds([
-    ...state.repos.map(getRepoExecutionHostId),
-    ...getIndexedAllWorktrees(selectWorktreesByRepo(state)).map((worktree) => worktree.hostId),
-    ...selectFolderWorkspaces(state).map(getFolderWorkspaceWorktreeHostId)
-  ]).filter((id) => state.runtimeStatusByEnvironmentId.get(id)?.status)
-  // Why: the web client has no host of its own to read.
-  return isPairedWebClientWindow() ? environmentIds : ['local', ...environmentIds]
-}
-
-function hostLabel(id: string): string {
-  return id === 'local'
-    ? translate('resourceManager.hosts.local', 'This computer')
-    : useAppStore.getState().runtimeEnvironments.find((environment) => environment.id === id)
-        ?.name || id
-}
+import {
+  HEAVY_QUEUE_POLL_MS as POLL_MS,
+  candidateHostIds,
+  heavyHostLabel as hostLabel,
+  readHeavyQueue
+} from './use-heavy-move-hosts'
 
 /**
  * Reads every host's heavy queue so "Run on" and overflow route jobs with the Resource Manager closed.

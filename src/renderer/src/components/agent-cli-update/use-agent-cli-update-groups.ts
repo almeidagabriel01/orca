@@ -1,9 +1,8 @@
 import { useMemo } from 'react'
 import { shallow } from '@/store/shallow'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
-import { selectAgentCliHostStatuses } from '@/store/slices/runtime-host-updates/agent-cli-host-status'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   agentCliUpdateRows,
@@ -18,8 +17,7 @@ const NO_HOST_NAMES: Readonly<Record<string, string>> = Object.freeze({})
 let lastNames = NO_HOST_NAMES
 
 /** Host names by id, built once per catalog array so unrelated store writes cost one lookup. */
-function hostNames(state: AppState): Readonly<Record<string, string>> {
-  const catalog = state.runtimeEnvironments
+function hostNames(catalog: AppState['runtimeEnvironments']): Readonly<Record<string, string>> {
   let names = NAMES_BY_CATALOG.get(catalog)
   if (!names) {
     const built = Object.fromEntries(
@@ -36,9 +34,9 @@ function hostNames(state: AppState): Readonly<Record<string, string>> {
 /** Every host's offered or running CLI updates, this computer first, labelled once another host is added. */
 export function useAgentCliUpdateGroups(): AgentCliUpdateGroup[] {
   const t = useTranslate()
-  const hosts = useAppStore((s) => s.agentCliUpdates)
-  const statuses = useAppStore(selectAgentCliHostStatuses)
-  const names = useAppStore(hostNames)
+  const hosts = useAppStoreKey('agentCliUpdates')
+  const statuses = useAppStoreKey('hostStatus')
+  const names = useAppStoreKey('runtimeEnvironments', hostNames)
   const pairedClient = isPairedWebClientWindow()
   return useMemo((): AgentCliUpdateGroup[] => {
     const keys = new Set([...hosts.keys(), ...Object.keys(statuses)])

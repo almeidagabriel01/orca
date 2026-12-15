@@ -8,7 +8,6 @@ import type { SortOption } from './resource-usage-resource-tree'
 import { getResourceMemoryMetricCopy } from './resource-memory-metric-copy'
 import type { ResourceHostSummary } from './resource-host-summary'
 import { useTranslate } from '@/i18n/use-translate'
-import { getRuntimeHostResourceNotice } from '../../host-connections/runtime-host-resources'
 import {
   localHost,
   offlineHost,
@@ -35,7 +34,11 @@ function Popover({
       : host.notice
         ? {
             ...host,
-            notice: getRuntimeHostResourceNotice({ status: 'unreachable' }, host.label, t)
+            notice: t(
+              'auto.components.status.bar.ResourceUsageStatusSegment.8a0472ab54',
+              "Couldn't reach {{value0}}; its resources are unknown.",
+              { value0: host.label }
+            )
           }
         : host
   )

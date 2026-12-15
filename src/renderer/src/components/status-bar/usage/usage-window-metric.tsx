@@ -1,6 +1,9 @@
 import React from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type {
+  ProviderRateLimits,
+  RateLimitWindow
+} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { isGroupedUsagePool } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
 import type { UsageSection } from './usage-headline-sections'
@@ -17,6 +20,7 @@ import {
 } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
 import { PaceLine } from './usage-pace-line'
+import { formatBlockedUsageReason } from './usage-blocked-reason'
 
 /** One window on a Detailed popover row: label, bar with its pace mark, value, reset, then its pace. */
 export function UsageWindowMetric({
@@ -25,7 +29,8 @@ export function UsageWindowMetric({
   label,
   display,
   now,
-  showReset
+  showReset,
+  blocker
 }: {
   p: ProviderRateLimits
   section: UsageSection
@@ -33,6 +38,8 @@ export function UsageWindowMetric({
   display: UsagePercentageDisplay
   now: number
   showReset: boolean
+  /** The spent window that blocks this one; dims it and explains why on hover. */
+  blocker?: RateLimitWindow
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -42,11 +49,13 @@ export function UsageWindowMetric({
     ? formatLocalizedResetDuration(section.window.resetsAt, now, intlLocale)
     : null
   const groupedPool = isGroupedUsagePool(section.window)
+  const title = formatScopedUsageTitle(p, { ...section, label }, display, t)
+  const reason = formatBlockedUsageReason(p, blocker, now, t)
   return (
     <div
       data-usage-window={section.label}
-      title={formatScopedUsageTitle(p, { ...section, label }, display, t) || undefined}
-      className="flex flex-col gap-0.5"
+      title={(title && reason ? `${title}. ${reason}` : (reason ?? title)) || undefined}
+      className={cn('flex flex-col gap-0.5', blocker && 'opacity-50')}
     >
       <span className="flex items-center gap-1.5">
         <span
@@ -61,7 +70,7 @@ export function UsageWindowMetric({
           usedPercent={section.window.usedPercent}
           display={display}
           className="h-[5px] min-w-0 flex-1"
-          fillClassName={SEVERITY_FILL_CLASS[severity]}
+          fillClassName={SEVERITY_FILL_CLASS[blocker ? 'calm' : severity]}
           paceTickPercent={paceTickPercent(pace, display)}
         />
         <UsageValue

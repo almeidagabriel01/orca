@@ -36590,6 +36590,50 @@
         "strictWaitS": {
           "label": "Measurement wait limit",
           "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off."
+        },
+        "measureReserve": {
+          "label": "Reserve cores for measurements",
+          "description": "On: a measurement by text gets its own cores and the queue keeps running on the rest. Off, or where it cannot reserve, the queue holds like before."
+        },
+        "measureCpuShare": {
+          "label": "Share of cores for measurements",
+          "description": "Fraction of the cores kept for a running measurement (whole physical cores)."
+        },
+        "measureReserveUnits": {
+          "label": "Units confined to the remaining cores",
+          "description": "systemd units pushed to the cores left over while a measurement runs. Wildcards work."
+        },
+        "measureReserveSudo": {
+          "label": "Prefix for systemctl",
+          "description": "Command placed before systemctl to change the cores of the units. Empty runs it as is."
+        },
+        "measureReserveDocker": {
+          "label": "Docker command",
+          "description": "Command used to pin containers to cores (docker update --cpuset-cpus)."
+        },
+        "measureReserveTaskset": {
+          "label": "Taskset command",
+          "description": "Command used to pin the measurement processes to the reserved cores."
+        },
+        "measureReserveCores": {
+          "label": "Cores shared out",
+          "description": "Cores to split between the measurement and the rest, like 0-7. Empty uses every core."
+        },
+        "measureReserveMinCpus": {
+          "label": "Fewest cores to reserve",
+          "description": "With fewer cores than this the measurement does not reserve and the queue holds instead."
+        },
+        "measureReserveProbeS": {
+          "label": "Reserve check validity",
+          "description": "How long a successful check that cores can be changed is trusted."
+        },
+        "measureReserveBoxes": {
+          "label": "Confine other containers",
+          "description": "On: containers outside the measurement also move to the remaining cores while it runs."
+        },
+        "measureHoldMaxS": {
+          "label": "Longest exclusive hold",
+          "description": "Without reserved cores, a measurement by text stops holding the queue after this long."
         }
       },
       "autoMax": {

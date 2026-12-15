@@ -131,5 +131,86 @@ export const MEASURE_PARAMS: ParamDef[] = [
     'Measurement wait limit',
     'A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.',
     { min: 0, step: 60, unit: 's' }
+  ),
+  bool(
+    'tune.measureReserve',
+    true,
+    'learning',
+    'Reserve cores for measurements',
+    'On: a measurement by text gets its own cores and the queue keeps running on the rest. Off, or where it cannot reserve, the queue holds like before.'
+  ),
+  num(
+    'tune.measureCpuShare',
+    0.5,
+    'admission',
+    'Share of cores for measurements',
+    'Fraction of the cores kept for a running measurement (whole physical cores).',
+    { min: 0.1, max: 0.9, step: 0.05 }
+  ),
+  text(
+    'tune.measureReserveUnits',
+    'user.slice actions.runner* docker.service containerd.service',
+    'admission',
+    'Units confined to the remaining cores',
+    'systemd units pushed to the cores left over while a measurement runs. Wildcards work.'
+  ),
+  text(
+    'tune.measureReserveSudo',
+    'sudo -n',
+    'admission',
+    'Prefix for systemctl',
+    'Command placed before systemctl to change the cores of the units. Empty runs it as is.'
+  ),
+  text(
+    'tune.measureReserveDocker',
+    'docker',
+    'admission',
+    'Docker command',
+    'Command used to pin containers to cores (docker update --cpuset-cpus).'
+  ),
+  text(
+    'tune.measureReserveTaskset',
+    'taskset',
+    'admission',
+    'Taskset command',
+    'Command used to pin the measurement processes to the reserved cores.'
+  ),
+  text(
+    'tune.measureReserveCores',
+    '',
+    'admission',
+    'Cores shared out',
+    'Cores to split between the measurement and the rest, like 0-7. Empty uses every core.'
+  ),
+  num(
+    'tune.measureReserveMinCpus',
+    4,
+    'admission',
+    'Fewest cores to reserve',
+    'With fewer cores than this the measurement does not reserve and the queue holds instead.',
+    { min: 2, step: 1 }
+  ),
+  num(
+    'tune.measureReserveProbeS',
+    300,
+    'admission',
+    'Reserve check validity',
+    'How long a successful check that cores can be changed is trusted.',
+    { min: 10, step: 10, unit: 's' }
+  ),
+  bool(
+    'tune.measureReserveBoxes',
+    true,
+    'admission',
+    'Confine other containers',
+    'On: containers outside the measurement also move to the remaining cores while it runs.'
+  ),
+  num(
+    'tune.measureHoldMaxS',
+    3600,
+    'admission',
+    'Longest exclusive hold',
+    'Without reserved cores, a measurement by text stops holding the queue after this long.',
+    { min: 60, step: 60, unit: 's' }
   )
 ]

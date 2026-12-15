@@ -3975,6 +3975,10 @@
           "description": "Running load above cores times this holds new commands.",
           "label": "CPU limit per core"
         },
+        "measureCpuShare": {
+          "description": "Fraction of the cores kept for a running measurement (whole physical cores).",
+          "label": "Share of cores for measurements"
+        },
         "measureFreshS": {
           "description": "A reading older than this proves nothing, so the measurement keeps holding the queue.",
           "label": "Measurement reading freshness"
@@ -3982,6 +3986,10 @@
         "measureGraceS": {
           "description": "A job that is exclusive only by its text lets others start after this long without a measurement process.",
           "label": "Measurement idle grace"
+        },
+        "measureHoldMaxS": {
+          "description": "Without reserved cores, a measurement by text stops holding the queue after this long.",
+          "label": "Longest exclusive hold"
         },
         "measureLearn": {
           "description": "On: a text-only measurement that ended without measuring, or opened its own measurement hold, runs as a normal job next time.",
@@ -4006,6 +4014,42 @@
         "measureProveIdleS": {
           "description": "A measurement hold releases the queue only after it measured, then stayed without a measurement process and without CPU for this long.",
           "label": "Measurement hold idle proof"
+        },
+        "measureReserve": {
+          "description": "On: a measurement by text gets its own cores and the queue keeps running on the rest. Off, or where it cannot reserve, the queue holds like before.",
+          "label": "Reserve cores for measurements"
+        },
+        "measureReserveBoxes": {
+          "description": "On: containers outside the measurement also move to the remaining cores while it runs.",
+          "label": "Confine other containers"
+        },
+        "measureReserveCores": {
+          "description": "Cores to split between the measurement and the rest, like 0-7. Empty uses every core.",
+          "label": "Cores shared out"
+        },
+        "measureReserveDocker": {
+          "description": "Command used to pin containers to cores (docker update --cpuset-cpus).",
+          "label": "Docker command"
+        },
+        "measureReserveMinCpus": {
+          "description": "With fewer cores than this the measurement does not reserve and the queue holds instead.",
+          "label": "Fewest cores to reserve"
+        },
+        "measureReserveProbeS": {
+          "description": "How long a successful check that cores can be changed is trusted.",
+          "label": "Reserve check validity"
+        },
+        "measureReserveSudo": {
+          "description": "Command placed before systemctl to change the cores of the units. Empty runs it as is.",
+          "label": "Prefix for systemctl"
+        },
+        "measureReserveTaskset": {
+          "description": "Command used to pin the measurement processes to the reserved cores.",
+          "label": "Taskset command"
+        },
+        "measureReserveUnits": {
+          "description": "systemd units pushed to the cores left over while a measurement runs. Wildcards work.",
+          "label": "Units confined to the remaining cores"
         },
         "measureRx": {
           "description": "Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive.",

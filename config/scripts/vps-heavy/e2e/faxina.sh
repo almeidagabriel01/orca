@@ -13,7 +13,7 @@ ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }; F=0
 conf() { echo "{\"brake\":{\"enabled\":false},\"tune\":{\"reapEnabled\":false,\"reapEveryS\":1,\"reapLockS\":2,\"reapOrphanS\":2,\"reapIdleS\":3,\"reapWaitS\":2,\"reapTailS\":3,\"reapLocks\":[\"$T/sim-lock\",\"$T/k-lock\",\"$T/k2-lock\"]$1}}" > $C/native.json; }
 reap() { timeout 30 $V reap >/dev/null 2>&1 && [ -e $T/s/reap.json ]; }  # sem a faxina, `reap` vira um job comum e falha
 ran() { [ -e $T/s/reap.json ]; }  # falso positivo só conta se a faxina rodou
-live() { kill -0 $1 2>/dev/null; }
+live() { [ -n "${1:-}" ] && kill -0 $1 2>/dev/null; }
 sweep() { pkill -f "$T" 2>/dev/null; nap 1.5; }  # tudo o que o teste lançou tem a pasta dele nos argumentos
 pidf() { pgrep -f "$1" | head -1; }
 pidj() { pgrep -f "^python3 $V --no-dedupe sleep $1" | head -1; }  # o wrapper, não o agente de mentira
@@ -22,7 +22,7 @@ logged() { grep -q "\"rule\": \"$1\"" $T/s/reap.log 2>/dev/null && grep "\"rule\
 ( (exec -a $T/adopt sleep 30) & ); nap 0.5; pgrep -f "^$T/adopt" | head -1 | xargs ps -o ppid= -p | tr -d ' ' > $T/s/fake-init
 echo $T > $T/s/reap-scope; conf ""
 
-[ -z "${SO:-}" ] && {  # SO=9 roda só a seção 9 (no Mac, que está carregado)
+[ "${SO:-}" != 9 ] && {  # SO=9 roda só a seção 9 e SO=1-8 só as outras (a VPS e o Mac estão cheios)
 # 1. dono de trava só com shell/sleep, órfão e velho: mata; com trabalho embaixo ou dono vivo: só avisa
 ( flock $T/sim-lock sh -c 'echo PRESA; while sleep 1; do :; done' $T >/dev/null & )
 ( flock $T/k2-lock bash -c 'exec -a fake-maestro sleep 999' & )
@@ -102,6 +102,7 @@ ok "ls --json traz a faxina" '$V ls --json | python3 -c "import json,sys;assert 
 conf ',"reapEnabled":false'; rm -f $T/s/reap.stamp; ( flock $T/sim-lock sh -c 'while sleep 1; do :; done' $T & ); nap 3; P=$(pidf "flock $T/sim-lock")
 $V ls >/dev/null; nap 3; ok "desligada: o laço não solta a faxina" 'ran && live $P'; sweep
 }
+[ "${SO:-}" != 1-8 ] && {
 # 9. órfão girando CPU, fora da fila: mata só shell -c sem trabalho embaixo cuja pasta temporária sumiu; o resto só avisa
 # (o script antigo só olhava o parado, e a palavra orca da pasta do teste o protegia)
 mkdir -p $T/tmp $T/tmp/vivo
@@ -121,7 +122,7 @@ orf "while [ \$SECONDS -lt 60 ]; do sleep 1; done # $T/tmp/gone-parado/x"
 ( python3 -c "import os,sys;os.setsid();os.execvp('bash',['bash','-c',sys.argv[1]])" "$SPIN # $T/tmp/gone-lider/x" >/dev/null 2>&1 & )
 $V --no-dedupe bash -c "$SPIN # $T/tmp/gone-fila/x" >/dev/null 2>&1 & nap 2
 K=$(pidf "gone-k/.install-lock"); nap 5; reap; nap 15; reap  # o ps do Linux conta CPU em segundos inteiros: janela longa o bastante com a VPS e o Mac cheios
-ok "shell órfão girando, pasta temporária sumiu: morto" 'until_ "! live $K" 25 && logged girando kill && grep "\"rule\": \"girando\"" $T/s/reap.log | grep -q "\"pid\": $K"'
+ok "shell órfão girando, pasta temporária sumiu: morto" '[ -n "$K" ] && until_ "! live $K" 25 && logged girando kill && grep "\"rule\": \"girando\"" $T/s/reap.log | grep -q "\"pid\": $K"'
 alive() { live $(pidf "$1"); }
 logpid() { grep "\"act\": \"$2\"" $T/s/reap.log 2>/dev/null | grep -q "\"pid\": $(pidf "$1")[,}]"; }  # pelo pid: o cmd do log é cortado em 200 letras e a pasta do teste é longa
 for w in gone-orca-serve gone-claude gone-codex gone-GradleDaemon gone-KotlinCompileDaemon gone-Orca gone-qemu-system-x86_64 gone-Simulator.app; do
@@ -137,4 +138,5 @@ conf ',"reapSpinAgeS":2,"reapSpinS":3,"reapSpinCpuPct":1,"reapSpinKill":false,"r
 orf "$SPIN # $T/tmp/orca-lock-holder-gone-d/.install-lock"; nap 5; reap; nap 15; reap
 ok "reapSpinKill desligado: só avisa" 'alive "gone-d/.install-lock" && logpid "gone-d/.install-lock" warn'
 sweep
+}
 exit $F

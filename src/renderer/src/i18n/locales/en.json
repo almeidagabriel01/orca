@@ -36570,6 +36570,26 @@
         "idleCasesKeep": {
           "label": "Idle cases kept",
           "description": "Lines kept in the idle case log."
+        },
+        "measurePauseMaxS": {
+          "label": "Freeze limit",
+          "description": "Longest time the jobs frozen by a measurement stay frozen."
+        },
+        "measureSampleS": {
+          "label": "Measurement sampling interval",
+          "description": "A measurement-by-text job is sampled this often."
+        },
+        "idleCaseTickS": {
+          "label": "Idle case scan interval",
+          "description": "Seconds between scans of the queue for idle cases."
+        },
+        "idleCaseFreshS": {
+          "label": "Idle case freshness",
+          "description": "The queue listing shows idle cases only if scanned within this many seconds."
+        },
+        "strictWaitS": {
+          "label": "Measurement wait limit",
+          "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off."
         }
       },
       "autoMax": {

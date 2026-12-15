@@ -3923,9 +3923,17 @@
           "description": "Free memory needed to count a wait as idle.",
           "label": "Idle case free memory"
         },
+        "idleCaseFreshS": {
+          "description": "The queue listing shows idle cases only if scanned within this many seconds.",
+          "label": "Idle case freshness"
+        },
         "idleCaseS": {
           "description": "A job that waits this long for a non-resource reason while memory and CPU are free is recorded and reported once.",
           "label": "Idle queue case after"
+        },
+        "idleCaseTickS": {
+          "description": "Seconds between scans of the queue for idle cases.",
+          "label": "Idle case scan interval"
         },
         "idleCasesKeep": {
           "description": "Lines kept in the idle case log.",
@@ -3991,6 +3999,10 @@
           "description": "On: when a measurement starts after the queue was released, the jobs that entered meanwhile are frozen until it ends.",
           "label": "Freeze jobs that started during a release"
         },
+        "measurePauseMaxS": {
+          "description": "Longest time the jobs frozen by a measurement stay frozen.",
+          "label": "Freeze limit"
+        },
         "measureProveIdleS": {
           "description": "A measurement hold releases the queue only after it measured, then stayed without a measurement process and without CPU for this long.",
           "label": "Measurement hold idle proof"
@@ -3998,6 +4010,10 @@
         "measureRx": {
           "description": "Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive.",
           "label": "Measurement processes (regex)"
+        },
+        "measureSampleS": {
+          "description": "A measurement-by-text job is sampled this often.",
+          "label": "Measurement sampling interval"
         },
         "memFactor": {
           "description": "The memory estimate is multiplied by this.",
@@ -4158,6 +4174,10 @@
         "strictRx": {
           "description": "Commands that match run alone.",
           "label": "Measurements (regex)"
+        },
+        "strictWaitS": {
+          "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.",
+          "label": "Measurement wait limit"
         },
         "tailFactor": {
           "description": "For commands that match the long-tail pattern, use the upper percentile if it exceeds the median by this factor.",

@@ -36926,6 +36926,26 @@
         "idleCasesKeep": {
           "label": "Casos ociosos guardados",
           "description": "Linhas guardadas no registro de casos ociosos."
+        },
+        "measurePauseMaxS": {
+          "label": "Limite do congelamento",
+          "description": "Tempo máximo que os jobs congelados por uma medição ficam congelados."
+        },
+        "measureSampleS": {
+          "label": "Intervalo de amostra da medição",
+          "description": "Um job de medição por texto é amostrado neste intervalo."
+        },
+        "idleCaseTickS": {
+          "label": "Intervalo da varredura de ociosidade",
+          "description": "Segundos entre as varreduras da fila atrás de casos ociosos."
+        },
+        "idleCaseFreshS": {
+          "label": "Validade do caso ocioso",
+          "description": "A listagem da fila só mostra casos varridos dentro deste número de segundos."
+        },
+        "strictWaitS": {
+          "label": "Limite de espera da medição",
+          "description": "Uma medição que espera mais que isto faz a fila parar de admitir jobs pesados novos até ela rodar. 0 desliga."
         }
       },
       "autoMax": {

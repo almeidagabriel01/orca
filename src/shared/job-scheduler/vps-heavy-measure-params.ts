@@ -91,5 +91,45 @@ export const MEASURE_PARAMS: ParamDef[] = [
   num('tune.idleCasesKeep', 200, 'logs', 'Idle cases kept', 'Lines kept in the idle case log.', {
     min: 10,
     step: 50
-  })
+  }),
+  num(
+    'tune.measurePauseMaxS',
+    1800,
+    'admission',
+    'Freeze limit',
+    'Longest time the jobs frozen by a measurement stay frozen.',
+    { min: 60, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.measureSampleS',
+    2,
+    'admission',
+    'Measurement sampling interval',
+    'A measurement-by-text job is sampled this often.',
+    { min: 1, step: 1, unit: 's' }
+  ),
+  num(
+    'tune.idleCaseTickS',
+    5,
+    'admission',
+    'Idle case scan interval',
+    'Seconds between scans of the queue for idle cases.',
+    { min: 1, step: 1, unit: 's' }
+  ),
+  num(
+    'tune.idleCaseFreshS',
+    60,
+    'admission',
+    'Idle case freshness',
+    'The queue listing shows idle cases only if scanned within this many seconds.',
+    { min: 5, step: 5, unit: 's' }
+  ),
+  num(
+    'tune.strictWaitS',
+    1200,
+    'admission',
+    'Measurement wait limit',
+    'A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.',
+    { min: 0, step: 60, unit: 's' }
+  )
 ]

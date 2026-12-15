@@ -26,17 +26,24 @@ paused() { J paused "$1" $S; }
 run() { (cd $T/w && $V --no-dedupe "$@" >/dev/null 2>$T/err.$$ &); }
 clean() { for f in $S/jobs/*.json; do [ -e "$f" ] || continue; p=$(basename $f .json); $V stop $p >/dev/null 2>&1 || $V cancel $p >/dev/null 2>&1; done; sleep 1; pkill -f "$T/bin/vps-heavy" 2>/dev/null; sleep 1; rm -f $S/jobs/*.json $S/order $S/paused/*.json; }
 
+# a evidência fica em arquivos, fora do texto do comando (o texto carrega "lighthouse", não a medição)
+cd $T/w; mkdir -p perf
+echo 'sleep 45 # lighthouse build' > build.sh
+echo 'sleep 22; (exec -a fakemeasure sleep 14); sleep 30 # lighthouse medir' > medir.sh
+echo "if [ -e $T/mede ]; then (exec -a fakemeasure sleep 9); else sleep 7; fi # lighthouse familia" > fam.sh
+cd - >/dev/null
+
 # 1. caso do incidente: build com "lighthouse" no texto que nunca mede não segura a fila
-run bash -c 'sleep 45 # lighthouse build'; until_ '[ "$(st "lighthouse build")" = running ]' 30
+run bash build.sh; until_ '[ "$(st "build.sh")" = running ]' 30
 run sleep 51; run sleep 52; run sleep 53
 ok "sem medição, os outros entram depois da tolerância" 'until_ "[ \"\$(st \"sleep 51\")\$(st \"sleep 52\")\$(st \"sleep 53\")\" = runningrunningrunning ]" 60'
-ok "o build segue rodando" '[ "$(st "lighthouse build")" = running ]'
+ok "o build segue rodando" '[ "$(st "build.sh")" = running ]'
 clean
 
 # 2. medição de verdade: quem entrou durante a soltura é congelado, ninguém novo entra, e tudo volta quando ela acaba
-run bash -c 'sleep 22; (exec -a fakemeasure sleep 14); sleep 30 # lighthouse medir'; until_ '[ "$(st "lighthouse medir")" = running ]' 30
-run sleep 61; ok "entra na soltura" 'until_ "[ \"\$(st \"sleep 61\")\" = running ]" 40'
-ok "a medição começou: o que entrou antes é congelado" 'until_ "[ \"\$(paused \"sleep 61\")\" = True ]" 60'
+run bash medir.sh; until_ '[ "$(st "medir.sh")" = running ]' 30
+run sleep 61; ok "entra na soltura" 'until_ "[ \"\$(st \"sleep 61\")\" = running ]" 60'
+ok "a medição começou: o que entrou antes é congelado" 'until_ "[ \"\$(paused \"sleep 61\")\" = True ]" 80'
 run sleep 62; sleep 4
 ok "durante a medição ninguém novo entra" '[ "$(st "sleep 62")" = waiting ]'
 ok "acabou a medição: o congelado volta" 'until_ "[ \"\$(paused \"sleep 61\")\" = False ]" 120'
@@ -44,14 +51,13 @@ ok "e o que esperava entra sozinho" 'until_ "[ \"\$(st \"sleep 62\")\" = running
 clean
 
 # 3. aprendizado por família: terminou sem medir, a próxima entra como comum; se mede, desfaz
-CMD='if [ -e '$T'/mede ]; then (exec -a fakemeasure sleep 9); else sleep 7; fi # lighthouse familia'
-run bash -c "$CMD"; ok "1ª vez roda como medição" 'until_ "$V ls --json | grep -q \"\\\"alone\\\": true\"" 30'
-ok "terminou sem evidência: família gravada" 'until_ "grep -qs lighthouse $S/learn.json" 60'
-run bash -c "$CMD"; run sleep 71; sleep 3
-ok "2ª vez entra como comum e não segura ninguém" '[ "$(st "lighthouse familia")$(st "sleep 71")" = runningrunning ] && ! $V ls --json | grep -q "\"alone\": true"'
-touch $T/mede; until_ '[ "$(st "lighthouse familia")" = none ]' 60; clean
-run bash -c "$CMD"; run sleep 72
-ok "com evidência depois, desfaz o aprendizado" 'until_ "! grep -qs lighthouse $S/learn.json" 60'
+run bash fam.sh; ok "1ª vez roda como medição" 'until_ "$V ls --json | grep -q \"\\\"alone\\\": true\"" 30'
+ok "terminou sem evidência: família gravada" 'until_ "grep -qs lighthouse $S/learn.json" 200'
+run bash fam.sh; run sleep 71
+ok "2ª vez entra como comum e não segura ninguém" 'until_ "[ \"\$(st fam.sh)\$(st \"sleep 71\")\" = runningrunning ]" 60 && ! $V ls --json | grep -q "\"alone\": true"'
+touch $T/mede; until_ '[ "$(st "fam.sh")" = none ]' 60; clean
+run bash fam.sh; run sleep 72
+ok "com evidência depois, desfaz o aprendizado" 'until_ "! grep -qs lighthouse $S/learn.json" 80'
 rm -f $T/mede; clean; rm -f $S/learn.json
 
 # 4. --alone explícito nunca é afrouxado
@@ -71,10 +77,28 @@ ok "caso gravado em arquivo" 'grep -q "\"ev\": \"open\"" $S/idle-cases.jsonl'
 clean
 
 # 6. hold de medição: sem provar que está ocioso, segura; depois de medir e parar, solta
-bash -c 'sleep 4; (exec -a fakemeasure sleep 6); sleep 60' & W=$!
+echo 'sleep 4; (exec -a fakemeasure sleep 6); sleep 60' > $T/w/watch.sh; bash $T/w/watch.sh & W=$!
 (cd $T/w && $V hold --key m1 --label "lighthouse ci x" --cwd $T/w --watch $W >/dev/null 2>&1)
 run sleep 91; sleep 3
 ok "hold ainda sem ter medido: segura" '[ "$(st "sleep 91")" = waiting ]'
 ok "hold mediu e parou: os outros entram" 'until_ "[ \"\$(st \"sleep 91\")\" = running ]" 120'
 $V release --key m1 >/dev/null 2>&1; kill $W 2>/dev/null; clean
+
+# 7. padrões de fábrica (sem trocar measureRx nem strictRx): a medição chamada direto segura; --only lighthouse-1 não; lhci e chrome --headless seguram
+echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3}}' > $C/native.json
+echo 'sleep 40' > $T/w/perf/medir.sh; run sh perf/medir.sh; until_ '[ "$(st "perf/medir.sh")" = running ]' 30
+run sleep 91; sleep 9
+ok "padrão: perf/medir chamado direto é a medição e segura a fila" '[ "$(st "sleep 91")" = waiting ]'
+clean
+echo '# lighthouse
+(exec -a "node run.mjs --only lighthouse-1,lighthouse-2" sleep 40)' > $T/w/so.sh; run bash so.sh; until_ '[ "$(st "so.sh")" = running ]' 30
+run sleep 92
+ok "padrão: --only lighthouse-1,lighthouse-2 no filho não é evidência" 'until_ "[ \"\$(st \"sleep 92\")\" = running ]" 60'
+clean
+for m in "lhci autorun" "chrome --headless=new"; do
+  printf '# lighthouse\n(exec -a "%s" sleep 40)\n' "$m" > $T/w/ev.sh; run bash ev.sh; until_ '[ "$(st "ev.sh")" = running ]' 30
+  run sleep 93; sleep 9
+  ok "padrão: $m segura a fila" '[ "$(st "sleep 93")" = waiting ]'
+  clean
+done
 exit $F

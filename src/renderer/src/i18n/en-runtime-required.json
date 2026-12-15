@@ -4107,6 +4107,18 @@
           "description": "One path per line. A holder that only runs a shell or sleep, without a live parent, is stopped.",
           "label": "Watched lock files"
         },
+        "reapContainers": {
+          "description": "Stops (docker stop, never rm) a testcontainers container with no live ryuk, no connection on its published ports in two passes in a row, older than the age below, and not created by a running queue job.",
+          "label": "Stop orphan test containers"
+        },
+        "reapContainerH": {
+          "description": "A test container younger than this is never stopped.",
+          "label": "Orphan test container age"
+        },
+        "reapHealthMinS": {
+          "description": "A container whose healthcheck runs more often than this is only named in a warning. 0 turns this off.",
+          "label": "Fast healthcheck warning"
+        },
         "reapLogKeep": {
           "description": "Lines kept when the file is cut.",
           "label": "Cleanup log lines kept"

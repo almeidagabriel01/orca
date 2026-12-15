@@ -188,6 +188,8 @@ sem cron. `vps-heavy reap --dry-run` só lista (não mata, não grava). Cada aç
 | job da fila                                      | agente que pediu (gravado na entrada) morreu: esperando há `reapWaitS` cancela; rodando sem CPU nem escrita por `reapIdleS` para                                                                                   | agente vivo ou sem registro (wrapper antigo)                                                                                                   |
 | estado da fila (`move/`, `pause-meta/`, `*.tmp`) | dono morto há 10 min                                                                                                                                                                                               | —                                                                                                                                              |
 
+**Contêiner de teste órfão** (`org.testcontainers=true`): `docker stop` (nunca rm nem volume) só se tudo valer: sem ryuk vivo da mesma sessão, mais velho que `reapContainerH` (6 h), sem conexão nas portas publicadas em duas passagens seguidas e sem job docker da fila que o tenha criado. Outro contêiner com healthcheck abaixo de `reapHealthMinS` s: só avisa o nome. Sem docker ou sem daemon: nada, sem falhar. Teste: `bash e2e/faxina-conteiner.sh`.
+
 Nunca toca: `reapProtectRx` (Orca, agentes, sshd, docker, OrbStack, runner, daemons do gradle/kotlin), emulador e
 simulador (`SIM_PAT`, ficam com o `sim_sweep`), processo de outro usuário, o próprio reap e quem está dentro de um
 job da fila (este só pela regra do job). Na regra do órfão girando, `reapProtectRx` vale sem distinguir maiúsculas e ignora a pasta

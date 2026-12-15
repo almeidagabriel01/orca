@@ -77,6 +77,29 @@ export const REAP_PARAMS: ParamDef[] = [
     { min: 60, step: 60, unit: 's' }
   ),
   bool(
+    'tune.reapContainers',
+    true,
+    'reap',
+    'Stop orphan test containers',
+    'Stops (docker stop, never rm) a testcontainers container with no live ryuk, no connection on its published ports in two passes in a row, older than the age below, and not created by a running queue job.'
+  ),
+  num(
+    'tune.reapContainerH',
+    6,
+    'reap',
+    'Orphan test container age',
+    'A test container younger than this is never stopped.',
+    { min: 1, step: 1, unit: 'h' }
+  ),
+  num(
+    'tune.reapHealthMinS',
+    1,
+    'reap',
+    'Fast healthcheck warning',
+    'A container whose healthcheck runs more often than this is only named in a warning. 0 turns this off.',
+    { min: 0, step: 1, unit: 's' }
+  ),
+  bool(
     'tune.reapSpinKill',
     true,
     'reap',

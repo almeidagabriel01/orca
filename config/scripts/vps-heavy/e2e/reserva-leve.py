@@ -11,11 +11,11 @@ with tempfile.TemporaryDirectory() as d:
     ok = lambda name, cond: print(("PASS " if cond else "FAIL ") + name, flush=True) or cond
     res = []
     res.append(ok("lista de núcleos: ida e volta", s["read_cpus"]("0-3,6,8-9") == [0, 1, 2, 3, 6, 8, 9] and s["fmt_cpus"]([0, 1, 2, 3, 6, 8, 9]) == "0-3,6,8-9"))
-    reason = s["reserve_probe"]()
+    reason = s["reserve_avail"]({"pid": os.getpid()})
     res.append(ok("estado de teste sem measureReserveUnits não reserva (trava)", reason[0] is False and "teste" in reason[1]))
     Path(f"{d}/config/native.json").write_text(json.dumps({"tune": {"measureReserve": False}}))
     time.sleep(0.01); os.utime(f"{d}/config/native.json", None)
-    res.append(ok("desligada por tune", s["reserve_probe"]() == (False, "desligada (measureReserve)")))
+    res.append(ok("desligada por tune", s["reserve_avail"]({"pid": os.getpid()}) == (False, "desligada (measureReserve)")))
     Path(f"{d}/config/native.json").write_text(json.dumps({"tune": {"measureReserveCores": "0-7", "measureCpuShare": 0.5}}))
     os.utime(f"{d}/config/native.json", (time.time() + 5, time.time() + 5))
     r, o = s["reserve_plan"]()

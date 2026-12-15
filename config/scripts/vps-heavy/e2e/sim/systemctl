@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+# systemctl simulado: AllowedCPUs por unidade em $FAKE/units, cpuset efetivo em $FAKE/cg. Falhas: $FAKE/fail-set e $FAKE/fail-undo (nomes de unidade, um por linha).
+import fnmatch, os, sys
+F = os.environ["FAKE"]; a = sys.argv[1:]
+full = open(f"{F}/cg/cpuset.cpus.effective").read().strip()
+def log(): open(f"{F}/calls.log", "a").write(" ".join(a) + "\n")
+def listed(f):
+    try: return open(f"{F}/{f}").read().split()
+    except OSError: return []
+log()
+if a[0] == "show":
+    u = a[-1]; prop = a[2]
+    if prop == "AllowedCPUs":
+        try: print(open(f"{F}/units/{u}").read().strip())
+        except OSError: print("")
+    elif prop == "ControlGroup": print("/" + u)
+elif a[0] == "set-property":
+    u, v = a[2], a[3].split("=", 1)[1]
+    if u in listed("fail-set" if v else "fail-undo"): sys.exit(1)
+    os.makedirs(f"{F}/cg/{u}", exist_ok=True); os.makedirs(f"{F}/units", exist_ok=True)
+    open(f"{F}/units/{u}", "w").write(v); open(f"{F}/cg/{u}/cpuset.cpus.effective", "w").write(v or full)
+elif a[0] == "list-units":
+    for u in listed("known"):
+        if fnmatch.fnmatch(u, a[1]): print(u, "loaded active")

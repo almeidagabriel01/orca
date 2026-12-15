@@ -13,8 +13,9 @@ LH=${LH_BIN:-/tmp/lh-test/node_modules/.bin/$L}; RUNS=${RUNS:-3}
 if ! { [ -x "$LH" ] && command -v google-chrome >/dev/null && sudo -n true 2>/dev/null && grep -q cpuset /sys/fs/cgroup/cgroup.controllers; }; then echo "SKIP sem o binario (LH_BIN), google-chrome, sudo -n ou cpuset"; exit 0; fi
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/s/config $T/w $T/site $T/out; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 N=vhtest$$; RES=${N}res.slice; MEAS=${N}meas.slice; FREE=${N}free.slice; S=$T/s; C=$S/config; echo 9 > $C/max-jobs; U=0; PORT=$((20000 + $$ % 20000))
-export HEAVY_STATE_DIR=$S VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0
-echo "{\"brake\":{\"cgroup\":false,\"countOutside\":false,\"diskMinGB\":0},\"tune\":{\"sessionMaxWaiting\":0,\"measureReserveUnits\":\"$RES\",\"measureReserveBoxes\":false,\"measureGraceS\":600,\"measureHoldMaxS\":600}}" > $C/native.json
+printf '#!/bin/sh\nexec sudo -n systemctl "$@"\n' > $T/bin/sysctl; chmod +x $T/bin/sysctl  # o daemon de teste roda como o usuário: o systemctl vai por sudo, só nas slices vhtest
+export HEAVY_STATE_DIR=$S VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0 VPS_HEAVY_SYSTEMCTL=$T/bin/sysctl
+echo "{\"brake\":{\"cgroup\":false,\"countOutside\":false,\"diskMinGB\":0},\"tune\":{\"sessionMaxWaiting\":0,\"measureReserveUnits\":\"$RES\",\"measureGraceS\":600,\"measureHoldMaxS\":600}}" > $C/native.json
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":99999,"swapIO":0,"swapPct":0}' > $S/fake-brake.json; echo 60000 > $S/fake-mem; echo 0.5 > $S/fake-cpu
 cat > $T/site/index.html <<'H'
 <!doctype html><title>t</title><h1>alvo</h1><script>let x=0;for(let i=0;i<2e7;i++)x+=Math.sqrt(i);document.body.append(String(x))</script>
@@ -23,7 +24,7 @@ python3 -m http.server $PORT --bind 127.0.0.1 -d $T/site >/dev/null 2>&1 & HTTP=
 cleanup() { kill $HTTP 2>/dev/null; sudo -n systemctl stop "$N-u*" >/dev/null 2>&1; sudo -n systemctl set-property --runtime $RES AllowedCPUs= >/dev/null 2>&1; sudo -n systemctl stop $RES $MEAS $FREE >/dev/null 2>&1; rm -rf $T; }
 trap cleanup EXIT
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; sleep 0.5; done; return 1; }
-runin() { local slice=$1; shift; U=$((U+1)); sudo -n systemd-run -q --slice=$slice --unit=$N-u$U --uid=$(id -u) --gid=$(id -g) --collect -p KillMode=process --working-directory=$T/w -E HEAVY_STATE_DIR=$S -E VPS_HEAVY_NATIVE=0 -E VPS_HEAVY_UNKNOWN_GAP_S=0 -E PATH=$PATH -E HOME=$HOME "$@"; }
+runin() { local slice=$1; shift; U=$((U+1)); sudo -n systemd-run -q --slice=$slice --unit=$N-u$U --uid=$(id -u) --gid=$(id -g) --collect -p KillMode=process --working-directory=$T/w -E HEAVY_STATE_DIR=$S -E VPS_HEAVY_NATIVE=0 -E VPS_HEAVY_UNKNOWN_GAP_S=0 -E VPS_HEAVY_SYSTEMCTL=$T/bin/sysctl -E PATH=$PATH -E HOME=$HOME "$@"; }
 cat > $T/w/lh.sh <<EOS
 # $L
 for i in \$(seq $RUNS); do $LH http://127.0.0.1:$PORT/ --chrome-flags="--headless=new --no-sandbox --disable-gpu" --only-categories=performance --output=json --output-path=$T/out/\$1.\$i.json --quiet >/dev/null 2>&1; done

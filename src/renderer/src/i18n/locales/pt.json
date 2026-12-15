@@ -36959,18 +36959,6 @@
           "label": "Unidades confinadas ao resto",
           "description": "Unidades do systemd empurradas para os núcleos que sobram enquanto a medição roda. Aceita curinga."
         },
-        "measureReserveSudo": {
-          "label": "Prefixo do systemctl",
-          "description": "Comando antes do systemctl para mudar os núcleos das unidades. Vazio roda direto."
-        },
-        "measureReserveDocker": {
-          "label": "Comando do docker",
-          "description": "Comando que prende contêineres a núcleos (docker update --cpuset-cpus)."
-        },
-        "measureReserveTaskset": {
-          "label": "Comando do taskset",
-          "description": "Comando que prende os processos da medição aos núcleos reservados."
-        },
         "measureReserveCores": {
           "label": "Núcleos repartidos",
           "description": "Núcleos a dividir entre a medição e o resto, como 0-7. Vazio usa todos."
@@ -36978,14 +36966,6 @@
         "measureReserveMinCpus": {
           "label": "Mínimo de núcleos para reservar",
           "description": "Com menos núcleos que isto a medição não reserva e a fila segura."
-        },
-        "measureReserveProbeS": {
-          "label": "Validade da prova de reserva",
-          "description": "Por quanto tempo vale a prova de que dá para mudar os núcleos."
-        },
-        "measureReserveBoxes": {
-          "label": "Confinar outros contêineres",
-          "description": "Ligado: contêineres de fora da medição também vão para os núcleos restantes enquanto ela roda."
         },
         "measureHoldMaxS": {
           "label": "Limite da fila presa sem reserva",
@@ -36995,9 +36975,21 @@
           "label": "Limite de CPU do invasor",
           "description": "Um processo de fora da medição que gasta esta fração de um núcleo nos núcleos reservados aparece como invasor."
         },
-        "measureConfineIntruders": {
-          "label": "Confinar também os invasores",
-          "description": "Ligado: a unidade do systemd do invasor também vai para os núcleos restantes enquanto a medição roda."
+        "measureReserveFreshS": {
+          "label": "Validade do heartbeat da reserva",
+          "description": "Heartbeat da reserva mais velho que isto conta como sem reserva, e a fila segura."
+        },
+        "measureReserveWaitS": {
+          "label": "Espera pelo processo da reserva",
+          "description": "Quanto esperar o processo da reserva antes de tentar de novo; duas tentativas sem resposta põem a fila em modo exclusivo."
+        },
+        "measureReserveRetryS": {
+          "label": "Modo exclusivo depois de falha",
+          "description": "Depois que a reserva falha ou não responde, a fila fica exclusiva por este tempo."
+        },
+        "measureReserveIdleS": {
+          "label": "Tempo ocioso antes de devolver os núcleos",
+          "description": "Sem medição por este tempo, a reserva devolve os núcleos e sai."
         }
       },
       "autoMax": {

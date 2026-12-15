@@ -155,27 +155,6 @@ export const MEASURE_PARAMS: ParamDef[] = [
     'systemd units pushed to the cores left over while a measurement runs. Wildcards work.'
   ),
   text(
-    'tune.measureReserveSudo',
-    'sudo -n',
-    'admission',
-    'Prefix for systemctl',
-    'Command placed before systemctl to change the cores of the units. Empty runs it as is.'
-  ),
-  text(
-    'tune.measureReserveDocker',
-    'docker',
-    'admission',
-    'Docker command',
-    'Command used to pin containers to cores (docker update --cpuset-cpus).'
-  ),
-  text(
-    'tune.measureReserveTaskset',
-    'taskset',
-    'admission',
-    'Taskset command',
-    'Command used to pin the measurement processes to the reserved cores.'
-  ),
-  text(
     'tune.measureReserveCores',
     '',
     'admission',
@@ -189,21 +168,6 @@ export const MEASURE_PARAMS: ParamDef[] = [
     'Fewest cores to reserve',
     'With fewer cores than this the measurement does not reserve and the queue holds instead.',
     { min: 2, step: 1 }
-  ),
-  num(
-    'tune.measureReserveProbeS',
-    300,
-    'admission',
-    'Reserve check validity',
-    'How long a successful check that cores can be changed is trusted.',
-    { min: 10, step: 10, unit: 's' }
-  ),
-  bool(
-    'tune.measureReserveBoxes',
-    true,
-    'admission',
-    'Confine other containers',
-    'On: containers outside the measurement also move to the remaining cores while it runs.'
   ),
   num(
     'tune.measureHoldMaxS',
@@ -221,11 +185,36 @@ export const MEASURE_PARAMS: ParamDef[] = [
     'A process outside the measurement that burns this share of a core on the reserved cores is listed as an intruder.',
     { min: 1, max: 100, step: 5, unit: '%' }
   ),
-  bool(
-    'tune.measureConfineIntruders',
-    false,
+  num(
+    'tune.measureReserveFreshS',
+    10,
     'admission',
-    'Confine intruders too',
-    'On: the systemd unit of an intruder also moves to the remaining cores while the measurement runs.'
+    'Reserve heartbeat freshness',
+    'A reserve heartbeat older than this counts as no reserve, so the queue holds instead.',
+    { min: 3, step: 1, unit: 's' }
+  ),
+  num(
+    'tune.measureReserveWaitS',
+    30,
+    'admission',
+    'Reserve start wait',
+    'How long to wait for the reserve process before trying again; two silent tries put the queue in exclusive mode.',
+    { min: 5, step: 5, unit: 's' }
+  ),
+  num(
+    'tune.measureReserveRetryS',
+    60,
+    'admission',
+    'Exclusive mode after a failed reserve',
+    'After the reserve fails or does not answer, the queue stays exclusive for this long.',
+    { min: 10, step: 10, unit: 's' }
+  ),
+  num(
+    'tune.measureReserveIdleS',
+    6,
+    'admission',
+    'Idle time before giving cores back',
+    'With no measurement for this long the reserve returns the cores and exits.',
+    { min: 2, step: 1, unit: 's' }
   )
 ]

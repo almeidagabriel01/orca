@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+# docker simulado: $FAKE/containers/<id>.name e <id>.cpuset; registra os `update` em $FAKE/docker.log
+import os, sys
+F = os.environ["FAKE"]; a = sys.argv[1:]
+if a[0] == "inspect":
+    f = {"{{.Name}}": "name", "{{.HostConfig.CpusetCpus}}": "cpuset"}[a[2]]
+    try: print(open(f"{F}/containers/{a[3]}.{f}").read().strip())
+    except OSError: sys.exit(1)
+elif a[0] == "update":
+    open(f"{F}/docker.log", "a").write(" ".join(a[1:]) + "\n"); open(f"{F}/containers/{a[3]}.cpuset", "w").write(a[2])

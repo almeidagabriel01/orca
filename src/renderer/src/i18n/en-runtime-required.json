@@ -3975,10 +3975,6 @@
           "description": "Running load above cores times this holds new commands.",
           "label": "CPU limit per core"
         },
-        "measureConfineIntruders": {
-          "description": "On: the systemd unit of an intruder also moves to the remaining cores while the measurement runs.",
-          "label": "Confine intruders too"
-        },
         "measureCpuShare": {
           "description": "Fraction of the cores kept for a running measurement (whole physical cores).",
           "label": "Share of cores for measurements"
@@ -4027,37 +4023,33 @@
           "description": "On: a measurement by text gets its own cores and the queue keeps running on the rest. Off, or where it cannot reserve, the queue holds like before.",
           "label": "Reserve cores for measurements"
         },
-        "measureReserveBoxes": {
-          "description": "On: containers outside the measurement also move to the remaining cores while it runs.",
-          "label": "Confine other containers"
-        },
         "measureReserveCores": {
           "description": "Cores to split between the measurement and the rest, like 0-7. Empty uses every core.",
           "label": "Cores shared out"
         },
-        "measureReserveDocker": {
-          "description": "Command used to pin containers to cores (docker update --cpuset-cpus).",
-          "label": "Docker command"
+        "measureReserveFreshS": {
+          "description": "A reserve heartbeat older than this counts as no reserve, so the queue holds instead.",
+          "label": "Reserve heartbeat freshness"
+        },
+        "measureReserveIdleS": {
+          "description": "With no measurement for this long the reserve returns the cores and exits.",
+          "label": "Idle time before giving cores back"
         },
         "measureReserveMinCpus": {
           "description": "With fewer cores than this the measurement does not reserve and the queue holds instead.",
           "label": "Fewest cores to reserve"
         },
-        "measureReserveProbeS": {
-          "description": "How long a successful check that cores can be changed is trusted.",
-          "label": "Reserve check validity"
-        },
-        "measureReserveSudo": {
-          "description": "Command placed before systemctl to change the cores of the units. Empty runs it as is.",
-          "label": "Prefix for systemctl"
-        },
-        "measureReserveTaskset": {
-          "description": "Command used to pin the measurement processes to the reserved cores.",
-          "label": "Taskset command"
+        "measureReserveRetryS": {
+          "description": "After the reserve fails or does not answer, the queue stays exclusive for this long.",
+          "label": "Exclusive mode after a failed reserve"
         },
         "measureReserveUnits": {
           "description": "systemd units pushed to the cores left over while a measurement runs. Wildcards work.",
           "label": "Units confined to the remaining cores"
+        },
+        "measureReserveWaitS": {
+          "description": "How long to wait for the reserve process before trying again; two silent tries put the queue in exclusive mode.",
+          "label": "Reserve start wait"
         },
         "measureRx": {
           "description": "Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive.",

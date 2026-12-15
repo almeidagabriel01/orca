@@ -911,7 +911,11 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     if any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
     # medição esperando há mais que strictWaitS: a fila para de admitir pesado novo até ela rodar (senão entram na frente dela sem fim)
     sw = tune("strictWaitS")
-    starving = None if stop or not sw else next((q for q in keep if is_strict(load(q) or {}) and not blocked(q) and now - (load(q) or {}).get("queuedAt", now) >= sw), None)
+    # só vale se falta apenas a máquina esvaziar (sem freio, disco, trava, vaga do Orca ou hold rodando) e por strictDrainS de cada strictDrainS + strictWaitS
+    def drains(q):
+        d = load(q) or {}; late = now - d.get("queuedAt", now) - sw; lk = ext_lock(d)
+        return is_strict(d) and late >= 0 and late % (sw + tune("strictDrainS")) < tune("strictDrainS") and not blocked(q) and d.get("sched", 0) >= SCHED and not (lk and lock_busy(lk))
+    starving = None if stop or not sw or over or (bc and disk_low(bc)) or any(d.get("hold") for d in heavy) else next((q for q in keep if drains(q)), None)
     for p in keep:
         d = load(p) or {}
         if stop: out[p] = stop; continue
@@ -935,7 +939,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"])
             if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
-        sw_ = settle_wait(d, e, n, sc, now, bs_, sl)
+        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl)  # nada da fila rodando: processo de fora não segura
         if sw_: out[p] = sw_; head = False; continue
         if is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
             # medição nunca segura ninguém: só começa com a máquina vazia e sem outro pesado esperando
@@ -1028,7 +1032,7 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
     st["lowSince"], st["okSince"] = (st.get("lowSince") or now) if low else 0, (st.get("okSince") or now) if ok else 0
     if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"): st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%")
     elif st.get("on") and ok and now - st["okSince"] >= tune("slowReleaseS"): st.update(on=False); brake_log("slow-end", 0, "máquina aliviou")
-    st.update(ratio=r, psi=psi_, ts=now)
+    st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, ts=now)  # sem jobs medidos: fica a última razão
     save(SLOW, json.dumps(st))
 def settle_wait(d, e, n, sc, now, bs, sl):  # calma depois do vaivém do freio ou máquina lenta: pesado novo espera; mínimo garantido e curto conhecido passam
     if is_fast(d) or is_strict(d) or n < tune("slowKeepJobs") or (sc["shortBypass"] and trusted(e) >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"]): return None
@@ -1056,7 +1060,7 @@ def reason(w, cap):
             "order": lambda: "espera a vez na ordem",
             "orca": lambda: (f"limite automático {n}" if (n := jload(f"{CONF}/orca-queue.json", {}).get("autoMax")) else "a fila do Orca ainda não deu a vaga") + f"; cabe na máquina, {w['running']} pesados no teto (fila do Orca)",
             "ramp": lambda: "outro job novo ainda subindo; espera medir a memória dele",
-            "slow": lambda: f"máquina lenta: os jobs recebem {w['ratio'] * 100:.0f}% da CPU normal (liga abaixo de {tune('slowRatio') * 100:.0f}%) com PSI de CPU {w['psi']:g}%; mínimo garantido de {w['min']} já em uso ({w['n']})",
+            "slow": lambda: f"máquina lenta: os jobs recebem {(w['ratio'] or 0) * 100:.0f}% da CPU normal (liga abaixo de {tune('slowRatio') * 100:.0f}%) com PSI de CPU {w['psi']:g}%; mínimo garantido de {w['min']} já em uso ({w['n']})",
             "settle": lambda: f"freio de memória oscilou {w['flaps']}x em {tune('flapWindowS') // 60:g} min: calma de mais {w['leftS']}s antes de admitir",
             "dedupe": lambda: f"mesmo comando que {w['pid']}; reaproveita o resultado",
             }.get(w["code"], lambda: w["code"])()
@@ -1103,12 +1107,13 @@ def wait_note(d, w, cap):  # sob control.lock: espera longa por motivo que não 
     lim, now = tune("waitNoticeS"), time.time()
     if not (lim and w and d.get("status") == "waiting") or now - d.get("queuedAt", now) < lim: return
     key = w["code"] + ":" + str(w.get("pid") or w.get("path") or "")
-    if d.get("noticeKey") == key: return
-    d["noticeKey"], why, miss = key, reason(w, cap), missing(w, cap, est_of(d)["cpu"])
+    told = d.get("noticeKeys") or []
+    if key in told: return  # motivo que vai e volta não repete o aviso
+    d["noticeKeys"], why, miss = told + [key], reason(w, cap), missing(w, cap, est_of(d)["cpu"])
     d["notice"] = {"at": int(now), "why": why, "missing": miss}
     save_job(d)
     if not any(int(d["pid"]) in c["waiters"] for c in idle_cases()):  # o detector de fila ociosa já avisou deste caso
-        print(f"vps-heavy: este job espera há {int((now - d['queuedAt']) // 60)} min: {why}" + (f". Falta: {miss}" if miss else ""), file=sys.stderr, flush=True)
+        warn(f"vps-heavy: este job espera há {int((now - d['queuedAt']) // 60)} min: {why}" + (f". Falta: {miss}" if miss else ""))
 def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
     now, rd = time.time(), [j for j in run if not j["direct"]]
     busy = {j["group"] for j in rd if j["group"]}
@@ -1522,6 +1527,7 @@ TUNE_DEF.update({
     "idleCaseFreeMB": 4096,
     "idleCaseCpuShare": 0.6,
     "idleCasesKeep": 200,
+    "strictDrainS": 600,  # e por este tempo no máximo; se a medição não começou, a fila volta a andar por strictWaitS antes de tentar de novo
     "strictWaitS": 1200,  # medição esperando há mais que isto: a fila para de admitir pesado novo até ela rodar (0 = desliga)
     "idleCaseTickS": 5,  # intervalo entre varreduras do detector
     "idleCaseFreshS": 60,  # o ls só mostra casos de varredura com menos que isto
@@ -1622,12 +1628,14 @@ def idle_log(ev, c, **kw):
         with open(IDLELOG, "a") as f: f.write(json.dumps({"t": int(time.time()), "ev": ev, "code": c["code"], "holder": c["holder"], "waiters": c["waiters"], "lostS": c["lostS"], **kw}) + "\n")
         if os.path.getsize(IDLELOG) > tune("idleCasesKeep") << 10: save(IDLELOG, "".join(open(IDLELOG).readlines()[-tune("idleCasesKeep"):]))
     except OSError: pass
+def warn(text):  # aviso dado com control.lock presa: um stderr cheio que ninguém lê não pode segurar a fila
+    threading.Thread(target=lambda: print(text, file=sys.stderr, flush=True), daemon=True).start()
 def idle_note(me, w, run):  # sob control.lock: espera há mais de idleCaseS por motivo que não é recurso, com memória e CPU sobrando; só grava e avisa
     now, st = time.time(), jload(IDLEC, {})
     for c in (st.get("cases") or {}).values():  # avisa uma vez por caso, no stderr de quem espera
         if int(me) in c["waiters"] and int(me) not in c.setdefault("told", []):
             c["told"].append(int(me)); save(IDLEC, json.dumps(st))
-            print(f"vps-heavy: este job espera há {int((now - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) e a máquina tem memória e CPU livres; caso gravado em {IDLELOG}", file=sys.stderr, flush=True)
+            warn(f"vps-heavy: este job espera há {int((now - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) e a máquina tem memória e CPU livres; caso gravado em {IDLELOG}")
     if now - st.get("at", 0) < tune("idleCaseTickS"): return
     cap = capacity(run); free = cap["freeMB"] >= tune("idleCaseFreeMB") and cap["cpuBusy"] <= tune("idleCaseCpuShare") * cap["ncpu"]
     since, old, live = {}, st.get("cases") or {}, {}
@@ -2137,7 +2145,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
     return deleted, refs
 
 MIRROR_MARK = "\0mirror\0"  # mac_subs sem saber o caminho do espelho: o MAC_PREP põe o dele no lugar
-MAC_SIM_RX = r"CoreSimulator|launchd_sim|Simulator\.app|qemu-system|(?:^|/)emulator(?:64-\S+)? "
+MAC_SIM_RX = r"launchd_sim|Simulator\.app|qemu-system|(?:^|/)emulator(?:64-\S+)? "
 MAC_READY = r'''
 import fcntl, json, os, re, subprocess, sys
 q = json.loads(sys.stdin.read()); bad = []
@@ -2563,7 +2571,11 @@ def brake_log(kind, pid, why, sig=None, **facts):  # sig: os sinais do freio no 
     except OSError: pass
 def pause_job(d, c, why, by="freio", sig=None):
     pid = str(d["pid"]); cg = d.get("cg") or ""
-    how = "cgroup" if cg and os.path.exists(f"{cg}/cgroup.freeze") and freeze_cg(cg, True) else "stop"
+    tok, now = f"{time.time():.3f}", int(time.time())
+    def mark(how, pids, boxes): save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": now, "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "maxS": c["maxPauseS"] if by == "freio" else tune("prioPauseS") if by == "prioridade" else 10 ** 9, "why": why, "by": by}))
+    fz = bool(cg) and os.path.exists(f"{cg}/cgroup.freeze")
+    mark("cgroup" if fz else "stop", tree(pid), [])  # antes de congelar: se quem pausa morrer no meio, outro wrapper acha o marcador e solta
+    how = "cgroup" if fz and freeze_cg(cg, True) else "stop"
     pids = tree(pid)  # também no modo cgroup: filho que saiu do escopo (systemd-run, ssh) para igual
     for k in pids:
         try: os.kill(int(k), signal.SIGSTOP)
@@ -2574,8 +2586,7 @@ def pause_job(d, c, why, by="freio", sig=None):
     boxes = [b for b in boxes if docker_run("pause", b)]
     if how == "cgroup" and c["reclaim"]:  # a memória não sai ao congelar: empurra o escopo para o swap (o `memory.high` baixo reclama na hora)
         subprocess.Popen(["sh", "-c", f"echo {int(c['reclaimMB'])}M > {cg}/memory.high"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    tok = f"{time.time():.3f}"
-    save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": int(time.time()), "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "maxS": c["maxPauseS"] if by == "freio" else tune("prioPauseS") if by == "prioridade" else 10 ** 9, "why": why, "by": by}))
+    mark(how, pids, boxes)
     meta = jload(f"{META}/{pid}.json", {}); meta["pauses"] = meta.get("pauses", 0) + 1; save(f"{META}/{pid}.json", json.dumps(meta))
     subprocess.Popen([os.path.realpath(__file__), "_guard", pid, tok], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     brake_log("pause", pid, why, sig)

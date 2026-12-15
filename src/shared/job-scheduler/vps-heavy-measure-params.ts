@@ -131,5 +131,13 @@ export const MEASURE_PARAMS: ParamDef[] = [
     'Measurement wait limit',
     'A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.',
     { min: 0, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.strictDrainS',
+    600,
+    'admission',
+    'Longest pause for a measurement',
+    'How long the queue holds new heavy jobs for a waiting measurement. If it has not started by then, the queue moves again and retries after the wait limit.',
+    { min: 60, step: 60, unit: 's' }
   )
 ]

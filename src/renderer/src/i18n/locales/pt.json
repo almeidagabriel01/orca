@@ -36943,6 +36943,10 @@
           "label": "Validade do caso ocioso",
           "description": "A listagem da fila só mostra casos varridos dentro deste número de segundos."
         },
+        "strictDrainS": {
+          "label": "Pausa máxima para a medição",
+          "description": "Por quanto tempo a fila segura jobs pesados novos para uma medição que espera. Se ela não começou até lá, a fila volta a andar e tenta de novo depois do limite de espera."
+        },
         "strictWaitS": {
           "label": "Limite de espera da medição",
           "description": "Uma medição que espera mais que isto faz a fila parar de admitir jobs pesados novos até ela rodar. 0 desliga."

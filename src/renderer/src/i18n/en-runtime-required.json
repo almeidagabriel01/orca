@@ -4235,6 +4235,10 @@
           "description": "Commands that match run alone.",
           "label": "Measurements (regex)"
         },
+        "strictDrainS": {
+          "description": "How long the queue holds new heavy jobs for a waiting measurement. If it has not started by then, the queue moves again and retries after the wait limit.",
+          "label": "Longest pause for a measurement"
+        },
         "strictWaitS": {
           "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.",
           "label": "Measurement wait limit"

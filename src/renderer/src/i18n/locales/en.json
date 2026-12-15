@@ -36587,6 +36587,10 @@
           "label": "Idle case freshness",
           "description": "The queue listing shows idle cases only if scanned within this many seconds."
         },
+        "strictDrainS": {
+          "label": "Longest pause for a measurement",
+          "description": "How long the queue holds new heavy jobs for a waiting measurement. If it has not started by then, the queue moves again and retries after the wait limit."
+        },
         "strictWaitS": {
           "label": "Measurement wait limit",
           "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off."

@@ -7,7 +7,7 @@ set -u
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; cd $T/w; echo 6 > $C/max-jobs
 trap 'pkill -f "$T" 2>/dev/null; rm -rf $T' EXIT
-nap() { read -t $1 <> <(:); }
+nap() { read -t $1 <> <(:) 2>/dev/null || sleep $1; }  # macOS: sem /dev/fd, cai no sleep
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; nap 0.2; done; return 1; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }; F=0
 conf() { echo "{\"brake\":{\"enabled\":false},\"tune\":{\"reapEnabled\":false,\"reapEveryS\":1,\"reapLockS\":2,\"reapOrphanS\":2,\"reapIdleS\":3,\"reapWaitS\":2,\"reapTailS\":3,\"reapLocks\":[\"$T/sim-lock\",\"$T/k-lock\",\"$T/k2-lock\"]$1}}" > $C/native.json; }
@@ -22,6 +22,7 @@ logged() { grep -q "\"rule\": \"$1\"" $T/s/reap.log 2>/dev/null && grep "\"rule\
 ( (exec -a $T/adopt sleep 30) & ); nap 0.5; pgrep -f "^$T/adopt" | head -1 | xargs ps -o ppid= -p | tr -d ' ' > $T/s/fake-init
 echo $T > $T/s/reap-scope; conf ""
 
+[ -z "${SO:-}" ] && {  # SO=9 roda só a seção 9 (no Mac, que está carregado)
 # 1. dono de trava só com shell/sleep, órfão e velho: mata; com trabalho embaixo ou dono vivo: só avisa
 ( flock $T/sim-lock sh -c 'echo PRESA; while sleep 1; do :; done' $T >/dev/null & )
 ( flock $T/k2-lock bash -c 'exec -a fake-maestro sleep 999' & )
@@ -100,4 +101,40 @@ ok "ls mostra a última ação da faxina" '$V ls | grep -q "^faxina .*matou $P"'
 ok "ls --json traz a faxina" '$V ls --json | python3 -c "import json,sys;assert json.load(sys.stdin)[\"reap\"][\"last\"][\"pid\"]==$P"'
 conf ',"reapEnabled":false'; rm -f $T/s/reap.stamp; ( flock $T/sim-lock sh -c 'while sleep 1; do :; done' $T & ); nap 3; P=$(pidf "flock $T/sim-lock")
 $V ls >/dev/null; nap 3; ok "desligada: o laço não solta a faxina" 'ran && live $P'; sweep
+}
+# 9. órfão girando CPU, fora da fila: mata só shell -c sem trabalho embaixo cuja pasta temporária sumiu; o resto só avisa
+# (o script antigo só olhava o parado, e a palavra orca da pasta do teste o protegia)
+mkdir -p $T/tmp $T/tmp/vivo
+conf ',"reapSpinAgeS":2,"reapSpinS":3,"reapSpinCpuPct":1,"reapTempRoots":["'$T'/tmp"]'
+SPIN='while [ $SECONDS -lt 60 ]; do i=0; while [ $i -lt 30000 ]; do i=$((i+1)); done; sleep 0.5; done'  # uns 20% de um núcleo, termina sozinho: a VPS e o Mac estão cheios
+orf() { ( bash -c "$1" >/dev/null 2>&1 & ); }
+# o comando real do incidente (installLockReleaseGate + removeOwnedInstallLockCommand): a pasta e o .orca-fence-owner levam "orca", que o reapProtectRx protege
+read -r -d '' GATE <<'EOF_GATE'
+if gate_owner=$(cat '@@LOCK@@/.orca-fence-owner' 2>/dev/null) && [ "$gate_owner" != 't-first' ]; then exit 0; fi; if ( : <'@@LOCK@@/.holder-flock' ) 2>/dev/null && exec 7<'@@LOCK@@/.holder-flock' && command -v flock >/dev/null 2>&1; then held_tries=0; until flock -x -n 7 2>/dev/null; do held_tries=$((held_tries + 1)); [ "$held_tries" -ge 10 ] && { echo INSTALL_LOCK_RELEASE_BUSY >&2; exit 1; }; sleep 1; done; fi;  if [ -x '/' ] && [ ! -e '@@LOCK@@' ] && [ ! -L '@@LOCK@@' ]; then :; elif [ ! -r '@@LOCK@@' ] || [ ! -x '@@LOCK@@' ]; then false; elif [ ! -e '@@LOCK@@/.orca-fence-owner' ] && [ ! -L '@@LOCK@@/.orca-fence-owner' ]; then :; elif current_owner=$(cat '@@LOCK@@/.orca-fence-owner' 2>/dev/null); then if [ "$current_owner" = 't-first' ]; then rm -rf '@@LOCK@@'; fi; else false; fi
+EOF_GATE
+orf "$SPIN # ${GATE//@@LOCK@@/$T/tmp/orca-lock-holder-gone-k/.install-lock}"
+for w in orca-serve claude codex GradleDaemon KotlinCompileDaemon /Applications/Orca.app/Contents/MacOS/Orca qemu-system-x86_64 Simulator.app; do orf "$SPIN # $w $T/tmp/gone-$(basename $w)/x"; done
+orf "python3 -c 'exec(\"import time;t=time.time()\\nwhile time.time()-t<60:\\n sum(range(3000000));time.sleep(.5)\")'; true # $T/tmp/gone-trabalho/x"
+orf "$SPIN # $T/tmp/vivo/x"
+orf "$SPIN # $T/x"
+orf "while [ \$SECONDS -lt 60 ]; do sleep 1; done # $T/tmp/gone-parado/x"
+( python3 -c "import os,sys;os.setsid();os.execvp('bash',['bash','-c',sys.argv[1]])" "$SPIN # $T/tmp/gone-lider/x" >/dev/null 2>&1 & )
+$V --no-dedupe bash -c "$SPIN # $T/tmp/gone-fila/x" >/dev/null 2>&1 & nap 2
+K=$(pidf "gone-k/.install-lock"); nap 5; reap; nap 15; reap  # o ps do Linux conta CPU em segundos inteiros: janela longa o bastante com a VPS e o Mac cheios
+ok "shell órfão girando, pasta temporária sumiu: morto" 'until_ "! live $K" 25 && logged girando kill && grep "\"rule\": \"girando\"" $T/s/reap.log | grep -q "\"pid\": $K"'
+alive() { live $(pidf "$1"); }
+logpid() { grep "\"act\": \"$2\"" $T/s/reap.log 2>/dev/null | grep -q "\"pid\": $(pidf "$1")[,}]"; }  # pelo pid: o cmd do log é cortado em 200 letras e a pasta do teste é longa
+for w in gone-orca-serve gone-claude gone-codex gone-GradleDaemon gone-KotlinCompileDaemon gone-Orca gone-qemu-system-x86_64 gone-Simulator.app; do
+  ok "protegido ou simulador, mesmo com a prova: fica ($w)" 'alive "$w/x" && ! logpid "$w/x" kill'
+done
+ok "shell com trabalho embaixo: fica e só avisa" 'alive "gone-trabalho/x" && logpid "gone-trabalho/x" warn'
+ok "pasta temporária ainda existe: fica e só avisa" 'alive "tmp/vivo/x" && logpid "tmp/vivo/x" warn'
+ok "sem pasta temporária citada: fica e só avisa" 'alive "# $T/x\$" && logpid "# $T/x\$" warn'
+ok "sem CPU, mesmo com a prova: fica (o (b) cuida do parado)" 'alive "gone-parado/x" && ! logpid "gone-parado/x" kill'
+ok "líder de grupo (serviço): fica, nem avisa" 'alive "gone-lider/x" && ! logpid "gone-lider/x" warn && ! logpid "gone-lider/x" kill'
+ok "job da fila: fica" 'alive "gone-fila/x" && ! logpid "gone-fila/x" warn && ! logpid "gone-fila/x" kill'
+conf ',"reapSpinAgeS":2,"reapSpinS":3,"reapSpinCpuPct":1,"reapSpinKill":false,"reapTempRoots":["'$T'/tmp"]'
+orf "$SPIN # $T/tmp/orca-lock-holder-gone-d/.install-lock"; nap 5; reap; nap 15; reap
+ok "reapSpinKill desligado: só avisa" 'alive "gone-d/.install-lock" && logpid "gone-d/.install-lock" warn'
+sweep
 exit $F

@@ -4039,9 +4039,29 @@
           "description": "Pattern for program names that the cleanup never touches.",
           "label": "Never stop"
         },
+        "reapSpinAgeS": {
+          "description": "An orphan process younger than this is never counted as stuck on the CPU.",
+          "label": "Age of an orphan stuck on the CPU"
+        },
+        "reapSpinCpuPct": {
+          "description": "An orphan process whose average CPU stays above this share of one core is stuck on the CPU.",
+          "label": "CPU that counts as stuck"
+        },
+        "reapSpinKill": {
+          "description": "On: an orphan shell with no work under it, stuck on the CPU, is stopped when the temp folder its command names is gone. Off: it only warns.",
+          "label": "Stop orphan shells stuck on the CPU"
+        },
+        "reapSpinS": {
+          "description": "The average CPU must stay high this long. The cleanup needs two runs to see it.",
+          "label": "Time stuck on the CPU"
+        },
         "reapTailS": {
           "description": "A tail -f whose file stays missing this long is stopped.",
           "label": "Tail of a deleted file"
+        },
+        "reapTempRoots": {
+          "description": "One path per line, * matches one name. The folder right under one of these is the temp folder of a test.",
+          "label": "Temp folders"
         },
         "reapWaitS": {
           "description": "A waiting job whose agent died is canceled after this wait.",

@@ -36479,6 +36479,26 @@
           "label": "Wait of a job without its agent",
           "description": "A waiting job whose agent died is canceled after this wait."
         },
+        "reapSpinKill": {
+          "label": "Stop orphan shells stuck on the CPU",
+          "description": "On: an orphan shell with no work under it, stuck on the CPU, is stopped when the temp folder its command names is gone. Off: it only warns."
+        },
+        "reapSpinAgeS": {
+          "label": "Age of an orphan stuck on the CPU",
+          "description": "An orphan process younger than this is never counted as stuck on the CPU."
+        },
+        "reapSpinS": {
+          "label": "Time stuck on the CPU",
+          "description": "The average CPU must stay high this long. The cleanup needs two runs to see it."
+        },
+        "reapSpinCpuPct": {
+          "label": "CPU that counts as stuck",
+          "description": "An orphan process whose average CPU stays above this share of one core is stuck on the CPU."
+        },
+        "reapTempRoots": {
+          "label": "Temp folders",
+          "description": "One path per line, * matches one name. The folder right under one of these is the temp folder of a test."
+        },
         "reapTailS": {
           "label": "Tail of a deleted file",
           "description": "A tail -f whose file stays missing this long is stopped."

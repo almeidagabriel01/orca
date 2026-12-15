@@ -36835,6 +36835,26 @@
           "label": "Espera de job sem o agente",
           "description": "Job esperando cujo agente morreu é cancelado depois desta espera."
         },
+        "reapSpinKill": {
+          "label": "Parar shell órfão preso na CPU",
+          "description": "Ligado: shell órfão sem trabalho embaixo, preso na CPU, é parado quando a pasta temporária que o comando cita sumiu. Desligado: só avisa."
+        },
+        "reapSpinAgeS": {
+          "label": "Idade do órfão preso na CPU",
+          "description": "Processo órfão mais novo que isto nunca conta como preso na CPU."
+        },
+        "reapSpinS": {
+          "label": "Tempo preso na CPU",
+          "description": "A CPU média precisa ficar alta por este tempo. A faxina precisa de duas passadas para ver."
+        },
+        "reapSpinCpuPct": {
+          "label": "CPU que conta como presa",
+          "description": "Processo órfão com CPU média acima desta parte de um núcleo está preso na CPU."
+        },
+        "reapTempRoots": {
+          "label": "Pastas temporárias",
+          "description": "Um caminho por linha; * vale por um nome. A pasta logo abaixo de uma delas é a pasta temporária de um teste."
+        },
         "reapTailS": {
           "label": "Tail de arquivo apagado",
           "description": "Um tail -f cujo arquivo some por este tempo é parado."

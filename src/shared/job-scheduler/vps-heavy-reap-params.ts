@@ -76,6 +76,51 @@ export const REAP_PARAMS: ParamDef[] = [
     'A tail -f whose file stays missing this long is stopped.',
     { min: 60, step: 60, unit: 's' }
   ),
+  bool(
+    'tune.reapSpinKill',
+    true,
+    'reap',
+    'Stop orphan shells stuck on the CPU',
+    'On: an orphan shell with no work under it, stuck on the CPU, is stopped when the temp folder its command names is gone. Off: it only warns.'
+  ),
+  num(
+    'tune.reapSpinAgeS',
+    3600,
+    'reap',
+    'Age of an orphan stuck on the CPU',
+    'An orphan process younger than this is never counted as stuck on the CPU.',
+    { min: 300, step: 300, unit: 's' }
+  ),
+  num(
+    'tune.reapSpinS',
+    600,
+    'reap',
+    'Time stuck on the CPU',
+    'The average CPU must stay high this long. The cleanup needs two runs to see it.',
+    { min: 60, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.reapSpinCpuPct',
+    50,
+    'reap',
+    'CPU that counts as stuck',
+    'An orphan process whose average CPU stays above this share of one core is stuck on the CPU.',
+    { min: 5, max: 100, step: 5, unit: '%' }
+  ),
+  list(
+    'tune.reapTempRoots',
+    [
+      '/tmp',
+      '/private/tmp',
+      '/var/tmp',
+      '/private/var/tmp',
+      '/var/folders/*/*/T',
+      '/private/var/folders/*/*/T'
+    ],
+    'reap',
+    'Temp folders',
+    'One path per line, * matches one name. The folder right under one of these is the temp folder of a test.'
+  ),
   text(
     'tune.reapProtectRx',
     String.raw`\b(?:orca[\w.-]*|claude|codex|agy|sshd|dockerd|containerd[\w-]*|com\.docker\.\w+|OrbStack\w*|orbstack[\w-]*|Runner\.\w+|vps-heavy|heavy|GradleDaemon|KotlinCompileDaemon)\b`,

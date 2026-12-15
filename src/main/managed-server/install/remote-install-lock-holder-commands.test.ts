@@ -32,35 +32,65 @@ const second = { fileName: OWNER, token: 't-second' }
 const hasFlock =
   process.platform !== 'win32' && spawnSync('/bin/sh', ['-c', 'command -v flock']).status === 0
 
-const roots: string[] = []
-const children: ChildProcessWithoutNullStreams[] = []
-afterEach(() => {
-  for (const child of children.splice(0)) {
-    child.kill('SIGKILL')
-  }
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
+// Each command is its own process group and carries a watchdog that kills the group once this
+// worker is gone, its shell has ended, or MAX_COMMAND_SECONDS passed, so none outlives the run.
+const MAX_COMMAND_SECONDS = 90
+const WATCHDOG = [
+  `n=0; while kill -0 ${process.pid} 2>/dev/null && kill -0 $$ 2>/dev/null`,
+  `&& [ "$n" -lt ${MAX_COMMAND_SECONDS} ]; do /bin/sleep 1; n=$((n + 1)); done;`,
+  'kill -s KILL -- -$$ 2>/dev/null'
+].join(' ')
+const guarded = (command: string): string =>
+  `( ${WATCHDOG} ) </dev/null >/dev/null 2>&1 & ${command}`
 
-function lockOwnedBy(token: string): string {
-  const root = mkdtempSync(join(tmpdir(), 'orca-lock-holder-'))
-  roots.push(root)
-  const lock = join(root, '.install-lock')
-  mkdirSync(lock)
-  writeFileSync(join(lock, OWNER), token)
-  return lock
+function killGroup(child: ChildProcessWithoutNullStreams): void {
+  try {
+    process.kill(-child.pid!, 'SIGKILL')
+  } catch {
+    // Group already gone.
+  }
 }
+
+function createScope() {
+  const roots: string[] = []
+  const children: ChildProcessWithoutNullStreams[] = []
+  return {
+    lockOwnedBy(token: string): string {
+      const root = mkdtempSync(join(tmpdir(), 'orca-lock-holder-'))
+      roots.push(root)
+      const lock = join(root, '.install-lock')
+      mkdirSync(lock)
+      writeFileSync(join(lock, OWNER), token)
+      return lock
+    },
+    start(command: string, env?: NodeJS.ProcessEnv): ChildProcessWithoutNullStreams {
+      const child = spawn('/bin/sh', ['-c', guarded(command)], { env, detached: true })
+      children.push(child)
+      return child
+    },
+    cleanup(): void {
+      for (const child of children.splice(0)) {
+        killGroup(child)
+      }
+      for (const root of roots.splice(0)) {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
+  }
+}
+
+const scope = createScope()
+const { lockOwnedBy, start } = scope
+afterEach(scope.cleanup)
 
 function sh(command: string, env?: NodeJS.ProcessEnv): { code: number | null; stdout: string } {
-  const result = spawnSync('/bin/sh', ['-c', command], { encoding: 'utf8', env })
+  const result = spawnSync('/bin/sh', ['-c', guarded(command)], {
+    encoding: 'utf8',
+    env,
+    timeout: 60_000,
+    killSignal: 'SIGKILL'
+  })
   return { code: result.status, stdout: result.stdout.trim() }
-}
-
-function start(command: string, env?: NodeJS.ProcessEnv): ChildProcessWithoutNullStreams {
-  const child = spawn('/bin/sh', ['-c', command], { env })
-  children.push(child)
-  return child
 }
 
 function line(child: ChildProcessWithoutNullStreams, expected: string): Promise<boolean> {
@@ -84,15 +114,11 @@ function exited(child: ChildProcessWithoutNullStreams): Promise<number | null> {
     : new Promise((resolve) => child.once('exit', (code) => resolve(code)))
 }
 
-async function holdLock(lock: string): Promise<ChildProcessWithoutNullStreams> {
-  return holdLockAs(lock, first)
-}
-
-async function holdLockAs(
+async function holdLock(
   lock: string,
-  owner: typeof first
+  startIn: typeof start = start
 ): Promise<ChildProcessWithoutNullStreams> {
-  const holder = start(installLockHolderCommand(lock, owner))
+  const holder = startIn(installLockHolderCommand(lock, first))
   expect(await line(holder, 'HOLDER_READY')).toBe(true)
   holder.stdin.write('mark\n')
   expect(await line(holder, 'HOLDER_HELD')).toBe(true)
@@ -243,107 +269,73 @@ describe.skipIf(!hasFlock)('flock-backed install lock, run for real', () => {
 
   // These three tests each wait 10-15s on real flock timeouts; run them concurrently with isolated cleanup.
   describe.concurrent('real flock timeout boundaries', () => {
-    function createIsolatedScope() {
-      const localRoots: string[] = []
-      const localChildren: ChildProcessWithoutNullStreams[] = []
-      const localLockOwnedBy = (token: string): string => {
-        const root = mkdtempSync(join(tmpdir(), 'orca-lock-holder-'))
-        localRoots.push(root)
-        const lock = join(root, '.install-lock')
-        mkdirSync(lock)
-        writeFileSync(join(lock, OWNER), token)
-        return lock
+    // onTestFinished also runs when the test times out, where a finally would never run.
+    function isolatedScope(onTestFinished: (fn: () => void) => void) {
+      const own = createScope()
+      onTestFinished(own.cleanup)
+      return {
+        localLockOwnedBy: own.lockOwnedBy,
+        localStart: own.start,
+        localHoldLock: (lock: string) => holdLock(lock, own.start)
       }
-      const localStart = (
-        command: string,
-        env?: NodeJS.ProcessEnv
-      ): ChildProcessWithoutNullStreams => {
-        const child = spawn('/bin/sh', ['-c', command], { env })
-        localChildren.push(child)
-        return child
-      }
-      const localHoldLock = async (lock: string): Promise<ChildProcessWithoutNullStreams> => {
-        const holder = localStart(installLockHolderCommand(lock, first))
-        expect(await line(holder, 'HOLDER_READY')).toBe(true)
-        holder.stdin.write('mark\n')
-        expect(await line(holder, 'HOLDER_HELD')).toBe(true)
-        return holder
-      }
-      const cleanup = (): void => {
-        for (const child of localChildren.splice(0)) {
-          child.kill('SIGKILL')
-        }
-        for (const root of localRoots.splice(0)) {
-          rmSync(root, { recursive: true, force: true })
-        }
-      }
-      return { localLockOwnedBy, localStart, localHoldLock, cleanup }
     }
 
     // The gate's real flock wait gives up only after about 10 seconds of wall-clock time.
-    it('fails the gated removal and keeps the lock while a fenced command outlives the wait', async () => {
-      const { localLockOwnedBy, localStart, localHoldLock, cleanup } = createIsolatedScope()
-      try {
-        const lock = localLockOwnedBy('t-first')
-        const holder = await localHoldLock(lock)
-        const straggler = localStart(
-          `${installLockFenceStatement(lock, first)} echo STARTED; sleep 30`
-        )
-        expect(await line(straggler, 'STARTED')).toBe(true)
-        holder.stdin.end()
-        const removal = localStart(
-          `${installLockReleaseGate(lock, first)} ${removeOwnedInstallLockCommand(host, lock, first)}`
-        )
-        expect(await exited(removal)).toBe(1)
-        expect(existsSync(lock)).toBe(true)
-      } finally {
-        cleanup()
-      }
+    it('fails the gated removal and keeps the lock while a fenced command outlives the wait', async ({
+      onTestFinished
+    }) => {
+      const { localLockOwnedBy, localStart, localHoldLock } = isolatedScope(onTestFinished)
+      const lock = localLockOwnedBy('t-first')
+      const holder = await localHoldLock(lock)
+      const straggler = localStart(
+        `${installLockFenceStatement(lock, first)} echo STARTED; sleep 30`
+      )
+      expect(await line(straggler, 'STARTED')).toBe(true)
+      holder.stdin.end()
+      const removal = localStart(
+        `${installLockReleaseGate(lock, first)} ${removeOwnedInstallLockCommand(host, lock, first)}`
+      )
+      expect(await exited(removal)).toBe(1)
+      expect(existsSync(lock)).toBe(true)
     }, 30_000)
 
     // The unmark kills only after its real flock wait of about 10 seconds.
-    it('kills a holder that outlives the unmark wait, so it can never mark the lock late', async () => {
-      const { localLockOwnedBy, localStart, cleanup } = createIsolatedScope()
-      try {
-        const lock = localLockOwnedBy('t-first')
-        const holder = localStart(installLockHolderCommand(lock, first))
-        expect(await line(holder, 'HOLDER_READY')).toBe(true)
-        // Its stdin stays open, so only the kill can end it.
-        holder.stdin.write('mark\n')
-        expect(await line(holder, 'HOLDER_HELD')).toBe(true)
-        const unmark = localStart(installLockHolderUnmarkCommand(lock, first))
-        expect(await exited(unmark)).toBe(0)
-        expect(await exited(holder)).toBeNull()
-        expect(readFileSync(join(lock, INSTALL_LOCK_HOLDER_FILENAME), 'utf8')).toBe('')
-        expect(probe(lock)).toBe('')
-      } finally {
-        cleanup()
-      }
+    it('kills a holder that outlives the unmark wait, so it can never mark the lock late', async ({
+      onTestFinished
+    }) => {
+      const { localLockOwnedBy, localStart } = isolatedScope(onTestFinished)
+      const lock = localLockOwnedBy('t-first')
+      const holder = localStart(installLockHolderCommand(lock, first))
+      expect(await line(holder, 'HOLDER_READY')).toBe(true)
+      // Its stdin stays open, so only the kill can end it.
+      holder.stdin.write('mark\n')
+      expect(await line(holder, 'HOLDER_HELD')).toBe(true)
+      const unmark = localStart(installLockHolderUnmarkCommand(lock, first))
+      expect(await exited(unmark)).toBe(0)
+      expect(await exited(holder)).toBeNull()
+      expect(readFileSync(join(lock, INSTALL_LOCK_HOLDER_FILENAME), 'utf8')).toBe('')
+      expect(probe(lock)).toBe('')
     }, 30_000)
 
     // The unmark checks the pid only after its real flock wait of about 15 seconds.
-    it('never kills a process that reused the holder pid', async () => {
-      const { localLockOwnedBy, localStart, localHoldLock, cleanup } = createIsolatedScope()
-      try {
-        const lock = localLockOwnedBy('t-first')
-        const holder = await localHoldLock(lock)
-        // A leftover fenced command keeps the lock busy past the unmark wait.
-        const straggler = localStart(
-          `${installLockFenceStatement(lock, first)} echo STARTED; sleep 30`
-        )
-        expect(await line(straggler, 'STARTED')).toBe(true)
-        holder.stdin.end()
-        await exited(holder)
-        // The holder's pid now names a bystander, even one whose command line carries the token.
-        const bystander = localStart('sleep 60; echo t-first')
-        writeFileSync(join(lock, '.holder-pid'), String(bystander.pid))
-        expect(await exited(localStart(installLockHolderUnmarkCommand(lock, first)))).toBe(0)
-        expect(bystander.exitCode === null && bystander.signalCode === null).toBe(true)
-        expect(straggler.exitCode === null && straggler.signalCode === null).toBe(true)
-        expect(readFileSync(join(lock, INSTALL_LOCK_HOLDER_FILENAME), 'utf8')).toBe('')
-      } finally {
-        cleanup()
-      }
+    it('never kills a process that reused the holder pid', async ({ onTestFinished }) => {
+      const { localLockOwnedBy, localStart, localHoldLock } = isolatedScope(onTestFinished)
+      const lock = localLockOwnedBy('t-first')
+      const holder = await localHoldLock(lock)
+      // A leftover fenced command keeps the lock busy past the unmark wait.
+      const straggler = localStart(
+        `${installLockFenceStatement(lock, first)} echo STARTED; sleep 30`
+      )
+      expect(await line(straggler, 'STARTED')).toBe(true)
+      holder.stdin.end()
+      await exited(holder)
+      // The holder's pid now names a bystander, even one whose command line carries the token.
+      const bystander = localStart('sleep 60; echo t-first')
+      writeFileSync(join(lock, '.holder-pid'), String(bystander.pid))
+      expect(await exited(localStart(installLockHolderUnmarkCommand(lock, first)))).toBe(0)
+      expect(bystander.exitCode === null && bystander.signalCode === null).toBe(true)
+      expect(straggler.exitCode === null && straggler.signalCode === null).toBe(true)
+      expect(readFileSync(join(lock, INSTALL_LOCK_HOLDER_FILENAME), 'utf8')).toBe('')
     }, 30_000)
   })
 

@@ -3694,6 +3694,10 @@
         "description": "After an environment failure the project is not sent for this long.",
         "label": "Days a bad project stays on the VPS"
       },
+      "macCheck": {
+        "description": "Before preparing and before starting a job on the Mac, check its locks, simulator or emulator, brake and free memory, whatever the command. Busy: the job stays on the VPS.",
+        "label": "Check the Mac before sending"
+      },
       "macCheckTimeoutS": {
         "description": "How long to wait for the Mac to answer a check.",
         "label": "Mac check timeout"
@@ -3898,6 +3902,22 @@
         "filesExp": {
           "description": "With 2 or more files on the command line, the duration scales by (files now / files before) to this power.",
           "label": "File count exponent"
+        },
+        "flapHoldMaxS": {
+          "description": "The calm period never grows past this.",
+          "label": "Longest calm period"
+        },
+        "flapHoldS": {
+          "description": "Calm after the first repeat; it doubles with each extra turn-on.",
+          "label": "First calm period"
+        },
+        "flapMinOvers": {
+          "description": "From this many turn-ons inside the window, admission waits for calm after the brake releases.",
+          "label": "Brake turn-ons that start a calm period"
+        },
+        "flapWindowS": {
+          "description": "Counts how many times the brake turned on within this window.",
+          "label": "Brake flapping window"
         },
         "headS": {
           "description": "The first waiting command reserves its memory after this long.",
@@ -4207,6 +4227,46 @@
           "description": "While a process matches, no emulator or simulator is turned off.",
           "label": "Processes that use an emulator (regex)"
         },
+        "slowKeepJobs": {
+          "description": "With this few heavy jobs running, slowness and the brake calm period never hold a new one. Short known commands always pass.",
+          "label": "Slow machine: guaranteed heavy jobs"
+        },
+        "slowMinCpu": {
+          "description": "A family that normally uses less CPU than this (cores) is left out of the measure.",
+          "label": "Slow machine: smallest normal CPU counted"
+        },
+        "slowMinJobs": {
+          "description": "Known jobs that must be measured before the signal counts.",
+          "label": "Slow machine: jobs needed"
+        },
+        "slowPsi": {
+          "description": "CPU pressure (PSI some, avg10) that must also be reached for the slowdown to count.",
+          "label": "Slow machine: CPU pressure from"
+        },
+        "slowPsiOk": {
+          "description": "Below this CPU pressure the machine counts as recovered.",
+          "label": "Slow machine: CPU pressure recovered below"
+        },
+        "slowRatio": {
+          "description": "CPU the running jobs receive divided by what their family normally uses. Below this, with CPU pressure high, no new heavy command starts.",
+          "label": "Slow machine: CPU received below"
+        },
+        "slowRatioOk": {
+          "description": "Above this ratio (or with CPU pressure low) the machine counts as recovered.",
+          "label": "Slow machine: recovered above"
+        },
+        "slowReleaseS": {
+          "description": "Recovered for this long before new heavy commands are admitted again.",
+          "label": "Slow machine: time to turn off"
+        },
+        "slowSustainS": {
+          "description": "The slowdown must last this long before new heavy commands wait.",
+          "label": "Slow machine: time to turn on"
+        },
+        "slowWindowS": {
+          "description": "Window over which the CPU received by running jobs is measured.",
+          "label": "Slow machine: measuring window"
+        },
         "smallS": {
           "description": "A command shorter than this and that fits may pass.",
           "label": "Small command passes an exclusive one"
@@ -4258,6 +4318,10 @@
         "victimWriteStepMB": {
           "description": "When choosing what to pause, a smaller write rate difference is a tie and the newest command wins.",
           "label": "Disk write difference that ties"
+        },
+        "waitNoticeS": {
+          "description": "A job waiting this long gets one notice with the reason and what is missing, and another only if the reason changes. 0 turns it off.",
+          "label": "Long wait notice"
         },
         "waitS": {
           "description": "No slot in this time: the command exits with code 75.",

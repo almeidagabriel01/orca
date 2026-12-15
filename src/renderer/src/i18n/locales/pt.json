@@ -36990,6 +36990,66 @@
         "measureReserveIdleS": {
           "label": "Tempo ocioso antes de devolver os núcleos",
           "description": "Sem medição por este tempo, a reserva devolve os núcleos e sai."
+        },
+        "slowRatio": {
+          "label": "Máquina lenta: CPU recebida abaixo de",
+          "description": "CPU que os jobs rodando recebem dividida pelo que a família deles costuma usar. Abaixo disto, com a pressão de CPU alta, nenhum comando pesado novo começa."
+        },
+        "slowRatioOk": {
+          "label": "Máquina lenta: recuperada acima de",
+          "description": "Acima desta razão (ou com pressão de CPU baixa) a máquina conta como recuperada."
+        },
+        "slowPsi": {
+          "label": "Máquina lenta: pressão de CPU a partir de",
+          "description": "Pressão de CPU (PSI some, avg10) que também precisa ser atingida para a lentidão valer."
+        },
+        "slowPsiOk": {
+          "label": "Máquina lenta: pressão de CPU recuperada abaixo de",
+          "description": "Abaixo desta pressão de CPU a máquina conta como recuperada."
+        },
+        "slowSustainS": {
+          "label": "Máquina lenta: tempo para ligar",
+          "description": "A lentidão precisa durar isto antes de os pesados novos esperarem."
+        },
+        "slowReleaseS": {
+          "label": "Máquina lenta: tempo para desligar",
+          "description": "Recuperada por este tempo antes de voltar a admitir pesados novos."
+        },
+        "slowWindowS": {
+          "label": "Máquina lenta: janela de medição",
+          "description": "Janela em que se mede a CPU recebida pelos jobs rodando."
+        },
+        "slowMinJobs": {
+          "label": "Máquina lenta: jobs necessários",
+          "description": "Jobs conhecidos que precisam estar medidos para o sinal valer."
+        },
+        "slowMinCpu": {
+          "label": "Máquina lenta: menor CPU normal contada",
+          "description": "Família que costuma usar menos CPU que isto (núcleos) fica fora da medida."
+        },
+        "slowKeepJobs": {
+          "label": "Máquina lenta: pesados garantidos",
+          "description": "Com tão poucos pesados rodando, a lentidão e a calma do freio nunca seguram um novo. Comando curto conhecido sempre passa."
+        },
+        "flapWindowS": {
+          "label": "Janela do vaivém do freio",
+          "description": "Conta quantas vezes o freio ligou dentro desta janela."
+        },
+        "flapMinOvers": {
+          "label": "Ligações do freio que abrem a calma",
+          "description": "A partir de tantas ligações na janela, a admissão espera calma depois que o freio solta."
+        },
+        "flapHoldS": {
+          "label": "Primeira calma",
+          "description": "Calma depois da primeira repetição; dobra a cada ligação a mais."
+        },
+        "flapHoldMaxS": {
+          "label": "Maior calma",
+          "description": "A calma nunca passa disto."
+        },
+        "waitNoticeS": {
+          "label": "Aviso de espera longa",
+          "description": "Job esperando este tempo recebe um aviso com o motivo e o que falta, e outro só se o motivo mudar. 0 desliga."
         }
       },
       "autoMax": {
@@ -37167,6 +37227,10 @@
       "macWhenVpsFull": {
         "label": "Mandar ao Mac quando a VPS está cheia",
         "description": "Sem vaga na VPS agora e com o Mac livre, o job que pode ir começa no Mac em vez de esperar, na ordem da fila."
+      },
+      "macCheck": {
+        "label": "Conferir o Mac antes de enviar",
+        "description": "Antes de preparar e antes de iniciar um job no Mac, confere travas, simulador ou emulador, freio e memória livre, qualquer que seja o comando. Ocupado: o job fica na VPS."
       }
     },
     "paramGroups": {

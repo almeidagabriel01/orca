@@ -1,0 +1,154 @@
+"""Lentidão medida, calma do freio, previsão, aviso de espera e Mac: sem carga, sem rede, sem tocar a fila real.
+Uso: python3 lentidao-leve.py [caminho do vps-heavy]   (um teste por item; o script antigo falha em todos)"""
+import contextlib, io, json, os, subprocess, sys, tempfile, time
+from pathlib import Path
+
+SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
+FAILED = []
+
+class Clock:  # relógio falso: o freio e a lentidão dependem de tempo sustentado
+    t = time.time()
+    def __getattr__(self, k): return getattr(time, k)
+    def time(self): return Clock.t
+
+def load_script(state):
+    os.environ.update(HEAVY_STATE_DIR=state, VPS_HEAVY_NATIVE="0")
+    g = {"__name__": "lib", "__file__": str(SCRIPT)}
+    exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), g)
+    for n in ("sim_sweep", "reap_gate", "overrun_pass", "outside_jobs"): g[n] = (lambda *a, **k: []) if n == "outside_jobs" else (lambda *a, **k: None)
+    g["time"] = Clock()
+    return g
+
+def check(name, fn):
+    try: fn(); print("PASS " + name, flush=True)
+    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:300]}", flush=True)
+
+def job(pid, status="running", cpu=1.7, mem=2000, dur=2000, cpuS=0.0, **kw):
+    now = Clock.t
+    return {"pid": pid, "status": status, "command": f"npm run job{pid}", "cwd": "/tmp/x", "sched": 2, "queuedAt": now - 60, "startedAt": now - 600, "slot": pid % 10,
+            "est": {"memMB": mem, "cpu": cpu, "durationS": dur, "samples": 4, "trusted": 4}, "rssMB": 500, "cpuNow": 0.5, "cpuS": cpuS, **kw}
+
+def main(t):
+    state = t / "state"; (state / "config").mkdir(parents=True)
+    (state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False}, "tune": {"flapHoldS": 60, "simUseRx": "zz-nunca-casa"}}))
+    (state / "fake-mem").write_text("30000"); (state / "fake-cpu").write_text("2")
+    g = load_script(str(state))
+    JOBS = Path(g["JOBS"])
+    walk = lambda run, wait: g["admit_walk"]([str(j["pid"]) for j in wait], lambda p: False, run)[0]
+    def put(*js):
+        for j in js: (JOBS / f"{j['pid']}.json").write_text(json.dumps(j))
+    def fake_brake(**s): (state / "fake-brake.json").write_text(json.dumps({"availMB": 20000, "memTotalMB": 24000, **s}))
+    def with_jobs(*cpus):  # jobs rodando recebendo `cpu` núcleos cada um, medidos pelo slow_pass
+        run = [job(100 + i) for i in range(len(cpus))]
+        return run
+    wait_job = job(900, "waiting", dur=2000, startedAt=None)
+    short_job = job(901, "waiting", dur=100, startedAt=None)
+    put(wait_job, short_job)
+
+    def slow_on():
+        run = [job(100), job(101), job(102)]
+        g["running_jobs"] = lambda: run
+        fake_brake(cpu=95)
+        base = Clock.t
+        for step in range(0, 125, 20):  # cada job recebe 0,5 núcleo, quando a família costuma usar 1,7
+            Clock.t = base + step
+            for j in run: j["cpuS"] = 0.5 * step
+            g["slow_pass"](Clock.t)
+        Clock.t = base + 125; g["slow_pass"](Clock.t)
+        assert g["slow_state"]().get("on"), jload_slow(g)
+        w = walk(run, [wait_job])[str(wait_job["pid"])]
+        assert w and w["code"] == "slow", w
+        assert walk(run[:1], [wait_job])[str(wait_job["pid"])] is None, "mínimo garantido"
+        assert walk(run, [short_job])[str(short_job["pid"])] is None, "curto conhecido passa"
+        assert "máquina lenta" in g["reason"](w, {"cap": 9}) and g["missing"](w, {"cap": 9})
+        for step in range(0, 420, 20):  # recuperou: recebe o normal
+            Clock.t = base + 125 + step
+            for j in run: j["cpuS"] = 0.5 * 125 + 1.7 * step
+            g["slow_pass"](Clock.t)
+        assert not g["slow_state"](), "histerese: voltou a admitir"
+        assert walk(run, [wait_job])[str(wait_job["pid"])] is None
+    check("A lentidão medida segura pesado novo, com mínimo garantido, curto e histerese", slow_on)
+
+    def flap():
+        g["running_jobs"] = lambda: [job(100), job(101), job(102)]
+        c = {"calm": {"mem": 0, "memFull": 0}, "hot": {"mem": 25, "memFull": 5}}
+        for cycle in range(2):
+            fake_brake(cpu=10, **c["hot"])
+            for _ in range(8): Clock.t += 6; g["brake_pass"]()
+            assert g["brake_state"]().get("over"), "ligou"
+            fake_brake(cpu=10, **c["calm"])
+            for _ in range(14): Clock.t += 6; g["brake_pass"]()
+        bs = g["brake_state"]()
+        assert not bs.get("over") and bs.get("holdUntil", 0) > Clock.t, bs
+        w = walk([job(100), job(101), job(102)], [wait_job])[str(wait_job["pid"])]
+        assert w and w["code"] == "settle", w
+        Clock.t = bs["holdUntil"] + 1
+        assert walk([job(100), job(101), job(102)], [wait_job])[str(wait_job["pid"])] is None, "calma acabou"
+    check("A vaivém do freio de memória segura a admissão por uma calma crescente", flap)
+
+    def forecast():
+        run = [dict(job(100, mem=3000, dur=1000), light=False, estimate={"memMB": 3000, "samples": 4, "durationS": 1000}),
+               dict(job(101, dur=300, startedAt=Clock.t - 900), light=False, estimate={"memMB": 2000, "samples": 4, "durationS": 300})]
+        run[0]["startedAt"] = Clock.t - 400
+        cap = {"freeMB": 500, "cap": 9}
+        w1 = dict(job(900, "waiting"), direct=False, lane=None, estimate={"memMB": 2500, "cpu": 1.0}, wait={"code": "memory", "needMB": 2500, "freeMB": 500})
+        w2 = dict(job(901, "waiting"), direct=False, lane=None, estimate={"memMB": 100, "cpu": 1.0}, wait={"code": "brake", "cpuOnly": False})
+        w3 = dict(job(902, "waiting"), direct=False, lane=None, estimate={"memMB": 100, "cpu": 1.0}, wait={"code": "memory", "needMB": 100, "freeMB": 0})
+        out = g["forecast"]([w1, w2, w3], run, cap, Clock.t)
+        assert out["900"][0] == 600 and "101" not in out["900"][1] and "100" in out["900"][1], out  # o 101 passou da estimativa: não conta
+        assert out["901"][0] is None and out["901"][1], out  # freio: só a condição
+        assert out["902"][0] is None, out  # depende de quem está na frente sem previsão
+        assert (state / "ls.out").exists() is False
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf): g["op_ls"]("--json")
+        assert json.loads(buf.getvalue())["jobs"] == []
+    check("C previsão só com número quando depende de job terminar; senão a condição", forecast)
+
+    def notice():
+        d = dict(job(900, "waiting"), queuedAt=Clock.t - 1000)
+        put(d)
+        w, cap, err = {"code": "memory", "needMB": 3000, "freeMB": 1000}, {"cap": 9}, io.StringIO()
+        with contextlib.redirect_stderr(err):
+            g["wait_note"](d, w, cap); g["wait_note"](g["load"]("900"), w, cap)
+            assert err.getvalue().count("espera há") == 1, err.getvalue()
+            g["wait_note"](g["load"]("900"), {"code": "cap"}, cap)
+        assert err.getvalue().count("espera há") == 2 and "Falta" in err.getvalue(), err.getvalue()
+        assert g["load"]("900")["notice"]["missing"]
+        young = dict(job(903, "waiting"), queuedAt=Clock.t - 60)
+        with contextlib.redirect_stderr(err): g["wait_note"](young, w, cap)
+        assert err.getvalue().count("espera há") == 2, "antes do prazo não avisa"
+    check("G aviso de espera longa uma vez, de novo só se o motivo mudar", notice)
+
+    def mac():
+        home = t / "machome"; (home / ".local/bin").mkdir(parents=True); (home / "locks").mkdir()
+        heavy = home / ".local/bin/heavy"
+        heavy.write_text("#!/bin/sh\necho '{\"brake\": {\"over\": false}, \"capacity\": {\"freeMB\": 9000}}'\n"); heavy.chmod(0o755)
+        def ssh(conf, alias, code, arg, data, timeout):
+            return subprocess.run([sys.executable, "-c", code, json.dumps(arg)], input=data, capture_output=True, env={**os.environ, "HOME": str(home)})
+        g["mac_ssh"] = ssh
+        g["MAC_SIM_RX"] = r"qemu-system-x86_64 -avd zz"  # a VPS de verdade tem outros processos; só o falso casa
+        conf = {"macLocks": [str(home / "locks/none"), str(home / "locks/dir")], "macCheckTimeoutS": 20, "macCheck": True}
+        assert g["mac_ready"](conf, "mac", 1000) == [], g["mac_ready"](conf, "mac", 1000)
+        (home / "locks/dir").mkdir()
+        assert any("trava" in b for b in g["mac_ready"](conf, "mac", 1000)), "trava em uso, qualquer comando"
+        (home / "locks/dir").rmdir()
+        assert any("memória" in b for b in g["mac_ready"](conf, "mac", 20000))
+        heavy.write_text("#!/bin/sh\necho '{\"brake\": {\"over\": true}, \"capacity\": {\"freeMB\": 9000}}'\n")
+        assert "freio ligado" in g["mac_ready"](conf, "mac", 1000)
+        heavy.write_text("#!/bin/sh\necho '{\"brake\": {\"over\": false}, \"capacity\": {\"freeMB\": 9000}}'\n")
+        sim = subprocess.Popen(["bash", "-c", "exec -a 'qemu-system-x86_64 -avd zz' sleep 30"])
+        try:
+            time.sleep(0.3)
+            assert any("simulador" in b for b in g["mac_ready"](conf, "mac", 1000)), "emulador ativo"
+        finally: sim.kill(); sim.wait()
+        assert g["mac_ready"](dict(conf, macCheck=False), "mac", 1000) == []
+    check("E Mac: trava, simulador, freio e memória barram qualquer comando", mac)
+
+    def defaults():
+        assert g["TUNE_DEF"]["maxCpuPerCore"] == 1.0 and g["BRAKE_DEF"]["cpuSoft"] is False
+    check("padrões novos: maxCpuPerCore 1,0 e cpuSoft desligado", defaults)
+
+def jload_slow(g): return g["jload"](g["SLOW"], {})
+
+with tempfile.TemporaryDirectory() as d: main(Path(d))
+sys.exit(1 if FAILED else 0)

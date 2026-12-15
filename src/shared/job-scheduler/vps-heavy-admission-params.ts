@@ -249,14 +249,14 @@ export const ADMISSION_PARAMS: ParamDef[] = [
   ),
   num(
     'tune.maxCpuPerCore',
-    1.5,
+    1,
     'admission',
     'CPU limit per core',
     'Running load above cores times this holds new commands.',
     {
       min: 0.1,
       step: 0.1,
-      defFn: (host) => (host.platform === 'darwin' ? 0.6 : 1.5)
+      defFn: (host) => (host.platform === 'darwin' ? 0.6 : 1)
     }
   ),
   num(

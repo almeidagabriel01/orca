@@ -61,7 +61,7 @@ export const BRAKE_PARAMS: ParamDef[] = [
   ),
   bool(
     'brake.cpuSoft',
-    true,
+    false,
     'brake',
     'Trust history over CPU load',
     'A command known to fit is admitted even with high CPU.',

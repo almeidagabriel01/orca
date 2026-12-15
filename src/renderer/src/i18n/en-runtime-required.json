@@ -3975,6 +3975,10 @@
           "description": "Running load above cores times this holds new commands.",
           "label": "CPU limit per core"
         },
+        "measureConfineIntruders": {
+          "description": "On: the systemd unit of an intruder also moves to the remaining cores while the measurement runs.",
+          "label": "Confine intruders too"
+        },
         "measureCpuShare": {
           "description": "Fraction of the cores kept for a running measurement (whole physical cores).",
           "label": "Share of cores for measurements"
@@ -3990,6 +3994,10 @@
         "measureHoldMaxS": {
           "description": "Without reserved cores, a measurement by text stops holding the queue after this long.",
           "label": "Longest exclusive hold"
+        },
+        "measureIntruderPct": {
+          "description": "A process outside the measurement that burns this share of a core on the reserved cores is listed as an intruder.",
+          "label": "Intruder CPU threshold"
         },
         "measureLearn": {
           "description": "On: a text-only measurement that ended without measuring, or opened its own measurement hold, runs as a normal job next time.",

@@ -3,6 +3,11 @@
 # Uso: bash reserva.sh [caminho do vps-heavy]. Sem sudo -n, systemd-run ou cpuset: SKIP. bash 3.2: sem read -t fracionário.
 set -u
 if ! { command -v systemd-run >/dev/null && sudo -n true 2>/dev/null && grep -q cpuset /sys/fs/cgroup/cgroup.controllers 2>/dev/null; }; then echo "SKIP sem sudo -n, systemd-run ou cpuset"; exit 0; fi
+RX="lighthouse|perf/medir"
+# recusa sozinho: medição real rodando na fila de verdade (ou reserva ativa) precisa dos núcleos; teste de carga nunca roda junto (FORCE_LOAD=1 ignora)
+if [ -z "${FORCE_LOAD:-}" ] && command -v vps-heavy >/dev/null; then
+  if [ -e "$HOME/.cache/vps-heavy/reserve.json" ] || vps-heavy ls --json 2>/dev/null | python3 -c "import json,re,sys;sys.exit(0 if any(x['status']=='running' and re.search(sys.argv[1],x['command'],re.I) for x in json.load(sys.stdin)['jobs']) else 1)" "$RX"; then echo "RECUSADO: há medição real rodando na fila; teste de carga não roda agora"; exit 3; fi
+fi
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/s/config $T/w; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 N=vhtest$$; RES=${N}res.slice; MEAS=${N}meas.slice; S=$T/s; C=$S/config; echo 9 > $C/max-jobs; U=0
 export HEAVY_STATE_DIR=$S VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0

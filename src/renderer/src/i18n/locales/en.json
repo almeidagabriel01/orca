@@ -36634,6 +36634,14 @@
         "measureHoldMaxS": {
           "label": "Longest exclusive hold",
           "description": "Without reserved cores, a measurement by text stops holding the queue after this long."
+        },
+        "measureIntruderPct": {
+          "label": "Intruder CPU threshold",
+          "description": "A process outside the measurement that burns this share of a core on the reserved cores is listed as an intruder."
+        },
+        "measureConfineIntruders": {
+          "label": "Confine intruders too",
+          "description": "On: the systemd unit of an intruder also moves to the remaining cores while the measurement runs."
         }
       },
       "autoMax": {

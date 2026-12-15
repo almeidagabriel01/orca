@@ -36990,6 +36990,14 @@
         "measureHoldMaxS": {
           "label": "Limite da fila presa sem reserva",
           "description": "Sem núcleos reservados, a medição por texto deixa de segurar a fila depois deste tempo."
+        },
+        "measureIntruderPct": {
+          "label": "Limite de CPU do invasor",
+          "description": "Um processo de fora da medição que gasta esta fração de um núcleo nos núcleos reservados aparece como invasor."
+        },
+        "measureConfineIntruders": {
+          "label": "Confinar também os invasores",
+          "description": "Ligado: a unidade do systemd do invasor também vai para os núcleos restantes enquanto a medição roda."
         }
       },
       "autoMax": {

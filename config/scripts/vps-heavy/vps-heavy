@@ -425,7 +425,7 @@ def op_ls(fmt):
                           "features": ["move-host", "brake", "project-priority", "move-to", "priority-pause"], "peers": peers(), "capacity": cap, "outside": out[:50],
                           "brake": brake_state() or None, "priorities": pp,
                           "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals(), "reap": reap_summary(),
-                          "reserve": {k: v for k, v in (reserve_state() or {}).items() if k in ("owner", "reserved", "others", "at")} or None, "idleCases": [{k: v for k, v in c.items() if k != "told"} for c in idle_cases()], "measureLearned": jload(LEARN, {})})); return
+                          "reserve": {k: v for k, v in (reserve_state() or {}).items() if k in ("owner", "reserved", "others", "at", "intruders")} or None, "idleCases": [{k: v for k, v in c.items() if k != "told"} for c in idle_cases()], "measureLearned": jload(LEARN, {})})); return
     now, ov = int(time.time()), jload(OVERRUN, {})
     print(f"vagas: {n} (rápidas: {fast_slots()})  rodando: {len(run)} (pesados no teto: {sum(not j['light'] for j in run)})  esperando: {len(wait)}")
     for j in jobs:
@@ -453,6 +453,8 @@ def op_ls(fmt):
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}" + ("; carga de fora" if bs.get("outside") else ""))
     print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f}/{cap['maxCpu']:.1f}, teto {cap['cap']}")
 
+    rs = reserve_state()
+    for x in (rs or {}).get("intruders") or []: print(f"invasor dos núcleos reservados ({rs['reserved']}): {x['pid']} {x['cmd'][:50]} {x['cpu'] * 100:.0f}% no núcleo {x['core']}" + (f", unidade {x['unit']}" if x.get("unit") else ""))
     for c in idle_cases():
         print(f"ociosa: {len(c['waiters'])} job(s) esperam há {int((time.time() - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) com memória e CPU livres; ~{c['lostS'] // 60} min perdidos: {', '.join(map(str, c['waiters']))}")
     ot = outside_totals()
@@ -863,7 +865,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 save_job(d)
                 if rise: meas_rise(d, False)
                 if d.get("textual"): meas_sweep()
-        if want is not None: reserve_sync(me, want, t, owned)  # sudo e docker: fora do control.lock
+        if want is not None: reserve_sync(me, want, t, owned, st, snap)  # sudo e docker: fora do control.lock
         if rise and not reserved_for({"pid": me}) and tune("measurePauseEntrants"): meas_pause(load(me) or {})
     except Exception: pass
 def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e retomado
@@ -1452,6 +1454,8 @@ TUNE_DEF.update({
     "measureReserveProbeS": 300,  # validade da prova de que o systemctl set-property funciona
     "measureReserveBoxes": True,  # contêineres de fora da medição também vão para o resto
     "measureHoldMaxS": 3600,  # sem reserva, a medição por texto não segura a fila por mais que isto
+    "measureIntruderPct": 20,  # processo de fora da medição que gasta isto de um núcleo nos núcleos reservados é invasor (aparece no ls)
+    "measureConfineIntruders": False,  # True: a unidade systemd do invasor também vai para o resto (restaurada no fim)
 })
 RESERVE, RPROBE = f"{Q}/reserve.json", f"{Q}/reserve-probe.json"
 LEARN, RECENT, IDLEC, IDLELOG = f"{Q}/learn.json", f"{Q}/measure-recent.json", f"{Q}/idle-cases.json", f"{Q}/idle-cases.jsonl"
@@ -1612,6 +1616,25 @@ def reserve_pin(st, d, pids, owned):  # a medição só nos núcleos reservados:
         rc, cur = sysrun(["inspect", "-f", "{{.HostConfig.CpusetCpus}}", cid], "measureReserveDocker")
         if not rc and read_cpus(cur) != read_cpus(res) and sysrun(["update", "--cpuset-cpus", res, cid], "measureReserveDocker")[0]: ok = False
     return ok
+def reserve_update(st, **kv):  # grava no estado só se a reserva ainda é a mesma (o guarda pode ter desfeito)
+    with Control():
+        cur = jload(RESERVE, None)
+        if cur and cur.get("token") == st.get("token"): cur.update(kv); save(RESERVE, json.dumps(cur)); _RS[0] = 0.0
+def proc_core(pid):  # último núcleo em que o processo rodou (campo 39 do stat)
+    try: return int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[36])
+    except (OSError, IndexError, ValueError): return None
+def cgroup_unit(pid):  # unidade systemd do processo (último componente do cgroup)
+    try: return open(f"/proc/{pid}/cgroup").read().strip().rsplit("/", 1)[-1] or ""
+    except OSError: return ""
+def reserve_intruders(mem, snap, reserved, mine, core_of=proc_core):  # processos de fora da medição que gastam CPU nos núcleos reservados (qualquer slice)
+    now, prev, cur = time.time(), mem.get("icpu") or {}, {p: r["cpuS"] for p, r in snap.items()}
+    dt, mem["icpu"], mem["it"] = now - mem.get("it", now), cur, now
+    res, thr, out = set(read_cpus(reserved)), tune("measureIntruderPct") / 100, []
+    for p, c in cur.items():
+        if p in mine or p not in prev or dt <= 0 or (c - prev[p]) / dt < thr or snap[p]["args"].startswith("["): continue
+        core = core_of(p)
+        if core in res: out.append({"pid": int(p), "cpu": round((c - prev[p]) / dt, 2), "core": core, "unit": cgroup_unit(p), "cmd": snap[p]["args"][:80]})
+    return sorted(out, key=lambda x: -x["cpu"])[:10]
 def reserve_boxes(st, owned):  # contêineres de fora da medição vão para o resto (estado só em produção: teste nunca mexe no docker real)
     if SD or not tune("measureReserveBoxes"): return
     mine = {os.path.basename(c["id"])[7:-6] for c in owned}
@@ -1620,8 +1643,8 @@ def reserve_boxes(st, owned):  # contêineres de fora da medição vão para o r
         if cid in mine or cid in st["boxes"]: continue
         rc, cur = sysrun(["inspect", "-f", "{{.HostConfig.CpusetCpus}}", cid], "measureReserveDocker")
         if not rc and sysrun(["update", "--cpuset-cpus", st["others"], cid], "measureReserveDocker")[0] == 0:
-            st["boxes"][cid] = cur.strip(); save(RESERVE, json.dumps(st))
-def reserve_sync(me, want, pids=(), owned=()):  # fora do control.lock (chama sudo): liga, confere, confina contêineres de fora e desliga conforme a medição segura a fila
+            st["boxes"][cid] = cur.strip(); reserve_update(st, boxes=st["boxes"])
+def reserve_sync(me, want, pids=(), owned=(), mem=None, snap=None):  # fora do control.lock (chama sudo): liga, confere, confina contêineres de fora e desliga conforme a medição segura a fila
     try:
         st, d = reserve_state(), load(me) or {}
         mine = bool(st and st["owner"] == me)
@@ -1634,6 +1657,16 @@ def reserve_sync(me, want, pids=(), owned=()):  # fora do control.lock (chama su
         if mine and st:
             if not reserve_pin(st, d, list(pids), owned): reserve_off(me); reserve_note(me, "medição presa nas unidades confinadas: sem como usar os núcleos reservados"); return
             reserve_boxes(st, owned)
+            if mem is not None and snap:
+                mine = {str(me)} | {str(x) for x in pids} | {str(x) for c in owned for x in c["procs"]}
+                intr = reserve_intruders(mem, snap, st["reserved"], mine)
+                if intr != st.get("intruders"): reserve_update(st, intruders=intr)
+                if tune("measureConfineIntruders"):
+                    for x in intr:
+                        u = x["unit"]
+                        if u and u not in st["prior"] and u.endswith((".service", ".scope")) and not u.startswith(("session-", "init")):
+                            pr = sysrun(["show", "-p", "AllowedCPUs", "--value", u])[1].strip()
+                            if not sysrun(["set-property", "--runtime", u, f"AllowedCPUs={st['others']}"])[0]: st["prior"][u] = pr; reserve_update(st, prior=st["prior"])
     except Exception: pass
 def reserve_note(me, why):
     with Control():
@@ -1774,7 +1807,7 @@ def meas_hold_tick(me, st):  # dono do hold: mede a árvore vigiada e os contêi
             rise = meas_record(d, ev, blind, spent >= 1); save_job(d)
             if rise: meas_rise(d, False)
             meas_sweep(); want = strict_base(d) if strict_kind(d) == "text" else None
-        if want is not None: reserve_sync(me, want, pids, owned)
+        if want is not None: reserve_sync(me, want, pids, owned, st, snap)
         if rise and not reserved_for({"pid": me}) and tune("measurePauseEntrants"): meas_pause(load(me) or {})
     except Exception: pass
 

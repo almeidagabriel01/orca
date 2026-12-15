@@ -212,5 +212,20 @@ export const MEASURE_PARAMS: ParamDef[] = [
     'Longest exclusive hold',
     'Without reserved cores, a measurement by text stops holding the queue after this long.',
     { min: 60, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.measureIntruderPct',
+    20,
+    'admission',
+    'Intruder CPU threshold',
+    'A process outside the measurement that burns this share of a core on the reserved cores is listed as an intruder.',
+    { min: 1, max: 100, step: 5, unit: '%' }
+  ),
+  bool(
+    'tune.measureConfineIntruders',
+    false,
+    'admission',
+    'Confine intruders too',
+    'On: the systemd unit of an intruder also moves to the remaining cores while the measurement runs.'
   )
 ]

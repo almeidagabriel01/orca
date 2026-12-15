@@ -36499,6 +36499,18 @@
           "label": "Temp folders",
           "description": "One path per line, * matches one name. The folder right under one of these is the temp folder of a test."
         },
+        "reapContainers": {
+          "label": "Stop orphan test containers",
+          "description": "Stops (docker stop, never rm) a testcontainers container with no live ryuk, no connection on its published ports in two passes in a row, older than the age below, and not created by a running queue job."
+        },
+        "reapContainerH": {
+          "label": "Orphan test container age",
+          "description": "A test container younger than this is never stopped."
+        },
+        "reapHealthMinS": {
+          "label": "Fast healthcheck warning",
+          "description": "A container whose healthcheck runs more often than this is only named in a warning. 0 turns this off."
+        },
         "reapTailS": {
           "label": "Tail of a deleted file",
           "description": "A tail -f whose file stays missing this long is stopped."

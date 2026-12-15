@@ -462,7 +462,7 @@ def op_ls(fmt):
         for r in out[:10]: print(f"  {r['pid']:>8} {r['command'][:60]}  {r['rssMB']}MB  {r['cpu']}%  há {r['etimeS'] // 3600}h{r['etimeS'] % 3600 // 60:02d}")
     for s, pid, c in stuck: print(f"trava presa: lockfile {s} por pid {pid} ({c[:60]})")
     rp = reap_summary()
-    if rp["last"]: e = rp["last"]; print(f"faxina {time.strftime('%d/%m %H:%M', time.localtime(e['t']))}: {REAP_DONE.get(e['act'], e['act'])} {e['pid']} ({e['why']})")
+    if rp["last"]: e = rp["last"]; print(f"faxina {time.strftime('%d/%m %H:%M', time.localtime(e['t']))}: {REAP_DONE.get(e['act'], e['act'])} {e.get('ref') or e['pid']} ({e['why']})")
     if rp["warn"]: print(f"faxina: {len(rp['warn'])} aviso(s); detalhes em vps-heavy reap --dry-run")
 
 # ---- admit ------------------------------------------------------------------------------------
@@ -2739,6 +2739,9 @@ TUNE_DEF.update({
     "reapSpinCpuPct": 50,  # média a partir daqui (% de um núcleo) conta como girando
     "reapTempRoots": ["/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", "/var/folders/*/*/T", "/private/var/folders/*/*/T"],  # a pasta logo abaixo de uma destas é a pasta temporária do teste
     "reapProtectRx": r"\b(?:orca[\w.-]*|claude|codex|agy|sshd|dockerd|containerd[\w-]*|com\.docker\.\w+|OrbStack\w*|orbstack[\w-]*|Runner\.\w+|vps-heavy|heavy|GradleDaemon|KotlinCompileDaemon)\b",
+    "reapContainers": True,  # contêiner de teste (testcontainers) órfão: docker stop (nunca rm nem volume); sem docker: nada
+    "reapContainerH": 6,  # contêiner de teste mais velho que isto (h) entra na regra
+    "reapHealthMinS": 1,  # contêiner com healthcheck de intervalo menor que isto (s): só avisa o nome; 0 desliga
     "reapLogMaxMB": 1,  # reap.log
     "reapLogKeep": 2000,
 })
@@ -2924,6 +2927,7 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
             except OSError: continue
             if owner and age > 600 and os.path.isfile(path) and not (alive(owner) and is_wrapper(owner)):
                 found.append({"act": "rm", "rule": "estado", "pid": int(owner) if owner.isdigit() else 0, "ageS": age, "why": f"dono {owner} morto", "cmd": path})
+    reap_containers(now, seen, keep, found)
     if dry: return found
     warned = {f"{w['rule']}:{w['pid']}" for w in st.get("warn", [])}
     for e in found:
@@ -2933,6 +2937,7 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
             if not r or abs(r["start"] - ps[p]["start"]) > 3: continue  # pid reusado no meio
             if e["rule"] == "tail": os.kill(e["pid"], signal.SIGTERM)
             else: kill_tree(p, True)
+        elif e["act"] == "stop" and e["rule"] == "contêiner": docker_run("stop", e["cid"])  # só stop: nada de rm nem volume
         elif e["act"] in ("stop", "cancel"):
             with Control():
                 try: (op_stop if e["act"] == "stop" else op_cancel)(str(e["pid"]))
@@ -2941,6 +2946,45 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
         if e["act"] in ("kill", "stop", "cancel", "rm") or e["act"] == "warn" and f"{e['rule']}:{e['pid']}" not in warned: reap_log({"t": now, **e})
     save(REAP_STATE, json.dumps({"t": now, "seen": keep, "warn": [e for e in found if e["act"] == "warn"]}))
     return found
+def est_ports():  # portas de conexões TCP estabelecidas (as duas pontas); None = não deu para olhar
+    for cmd, port in ((["ss", "-Htn", "state", "established"], lambda l: [x.rsplit(":", 1)[-1] for x in l.split()[-2:]]),
+                      (["lsof", "-nP", "-iTCP", "-sTCP:ESTABLISHED", "-Fn"], lambda l: re.findall(r":(\d+)", l) if l.startswith("n") else [])):
+        try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired): continue
+        if r.returncode == 0: return {int(x) for l in r.stdout.splitlines() for x in port(l) if x.isdigit()}
+    return None
+def reap_containers(now, seen, keep, found):  # contêiner de teste órfão: para (docker stop) na 2ª passagem seguida; healthcheck rápido só avisa
+    if not (tune("reapContainers") or tune("reapHealthMinS")): return
+    if SD and not os.path.exists(f"{SD}/reap-docker"): return  # testes só mexem no docker de mentira que pedem
+    try:
+        ids = subprocess.run(["docker", "ps", "-q", "--no-trunc"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        if ids.returncode or not ids.stdout.split(): return
+        cs = json.loads(subprocess.run(["docker", "inspect", *ids.stdout.split()], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL).stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError): return  # sem docker ou sem daemon: nada, sem falhar
+    def age(c):
+        try: return now - int(__import__("calendar").timegm(time.strptime(re.sub(r"\.\d+", "", c["Created"]), "%Y-%m-%dT%H:%M:%SZ")))
+        except (KeyError, ValueError): return 0
+    lab = lambda c: (c.get("Config") or {}).get("Labels") or {}
+    session = lambda c: lab(c).get("org.testcontainers.session-id") or lab(c).get("org.testcontainers.sessionId")
+    ryuk = {session(c) for c in cs if session(c) and "ryuk" in ((c.get("Config") or {}).get("Image") or "")}
+    jobs = [d for d in running_jobs() if d.get("startedAt") and (d.get("docker") or DOCKER_PAT.search(job_text(d)))]
+    ports, name = est_ports(), lambda c: c.get("Name", "").lstrip("/") or c["Id"][:12]
+    for c in cs:
+        a, n, key = age(c), name(c), "c:" + c["Id"]
+        ev = {"rule": "contêiner", "pid": int(c["Id"][:7], 16), "ref": n, "cid": c["Id"], "ageS": a, "cmd": n}
+        hc = ((c.get("Config") or {}).get("Healthcheck") or {}).get("Interval") or 0
+        fast = tune("reapHealthMinS") and 0 < hc < tune("reapHealthMinS") * 10**9
+        if lab(c).get("org.testcontainers") == "true" and tune("reapContainers") and "ryuk" not in ((c.get("Config") or {}).get("Image") or ""):
+            hp = {int(b["HostPort"]) for bs in ((c.get("NetworkSettings") or {}).get("Ports") or {}).values() for b in bs or [] if str(b.get("HostPort", "")).isdigit()}
+            made = any(d["startedAt"] - 5 <= now - a for d in jobs)  # um job docker da fila já rodava quando ele nasceu: pode ser dele
+            why = (f"ryuk vivo da sessão {session(c)}" if session(c) in ryuk else f"mais novo que {tune('reapContainerH')} h" if a < tune("reapContainerH") * 3600
+                   else "job da fila que usa docker rodando" if made else "não deu para ver as conexões" if ports is None else "conexão estabelecida" if hp & ports else None)
+            if why is None:
+                keep[key] = {"at": now}
+                if key in seen: found.append(dict(ev, act="stop", why=f"órfão há {ago(a)}, sem ryuk nem conexão em duas passagens" + ("; healthcheck a cada %.2g s" % (hc / 1e9) if fast else "")))
+                else: found.append(dict(ev, act="wait", why=f"candidato há {ago(a)}; para na próxima passagem se seguir sem conexão"))
+                continue
+        if fast: found.append(dict(ev, act="warn", rule="healthcheck", why=f"healthcheck a cada {hc / 1e9:.2g} s gasta CPU sem parar"))
 def op_reap(a):
     if a not in ([], ["--dry-run"]): usage()
     dry = a == ["--dry-run"]; fd = None if dry else try_lock(REAP_LOCK)
@@ -2949,7 +2993,7 @@ def op_reap(a):
     finally:
         if fd is not None: os.close(fd)
     verb = {"kill": "mata", "stop": "para", "cancel": "cancela", "rm": "apaga", "warn": "avisa", "wait": "observa", "skip": "ignora"}
-    for e in found: print(f"{verb[e['act']] if dry else e['act']:8} {e['rule']:7} {e['pid']:>8} {ago(e['ageS']):>7}  {e['why']}  :: {e['cmd'][:100]}")
+    for e in found: print(f"{verb[e['act']] if dry else e['act']:8} {e['rule']:7} {e.get('ref') or e['pid']:>8} {ago(e['ageS']):>7}  {e['why']}  :: {e['cmd'][:100]}")
     if not found: print("faxina: nada encontrado")
     return 0
 def reap_gate(now):  # laço do freio: solta `vps-heavy reap` a cada reapEveryS; nunca espera nem mata aqui

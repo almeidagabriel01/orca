@@ -36855,6 +36855,18 @@
           "label": "Pastas temporárias",
           "description": "Um caminho por linha; * vale por um nome. A pasta logo abaixo de uma delas é a pasta temporária de um teste."
         },
+        "reapContainers": {
+          "label": "Parar contêiner de teste órfão",
+          "description": "Para (docker stop, nunca rm) contêiner de testcontainers sem ryuk vivo, sem conexão nas portas publicadas em duas passagens seguidas, mais velho que a idade abaixo e não criado por job da fila rodando."
+        },
+        "reapContainerH": {
+          "label": "Idade do contêiner de teste órfão",
+          "description": "Contêiner de teste mais novo que isto nunca é parado."
+        },
+        "reapHealthMinS": {
+          "label": "Aviso de healthcheck rápido",
+          "description": "Contêiner com healthcheck mais frequente que isto só aparece num aviso, com o nome. 0 desliga."
+        },
         "reapTailS": {
           "label": "Tail de arquivo apagado",
           "description": "Um tail -f cujo arquivo some por este tempo é parado."

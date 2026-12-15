@@ -38,7 +38,8 @@ const MAX_COMMAND_SECONDS = 90
 const WATCHDOG = [
   `n=0; while kill -0 ${process.pid} 2>/dev/null && kill -0 $$ 2>/dev/null`,
   `&& [ "$n" -lt ${MAX_COMMAND_SECONDS} ]; do /bin/sleep 1; n=$((n + 1)); done;`,
-  'kill -s KILL -- -$$ 2>/dev/null'
+  // Not a group leader (spawnSync)? The group kill reaches nothing, so kill the shell itself.
+  'kill -0 $$ 2>/dev/null && { kill -s KILL -- -$$ 2>/dev/null; kill -s KILL $$ 2>/dev/null; }'
 ].join(' ')
 const guarded = (command: string): string =>
   `( ${WATCHDOG} ) </dev/null >/dev/null 2>&1 & ${command}`

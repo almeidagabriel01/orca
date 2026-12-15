@@ -1,0 +1,21 @@
+name: zz check changed
+on:
+  push:
+    branches: ['almeidagabriel01/fila-lentidao-ci']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - run: git fetch origin almeidagabriel01/fila-aprende-exclusivo:refs/remotes/origin/base-ci
+      - run: pnpm check:changed --base=origin/base-ci

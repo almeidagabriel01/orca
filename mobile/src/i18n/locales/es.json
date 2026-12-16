@@ -7049,6 +7049,9 @@
                 "apiKey": "La clave de API de DeepSeek fue rechazada. Reemplázala en Ajustes."
               }
             }
+          },
+          "StatusBar": {
+            "c676918adc": "Predeterminado del sistema"
           }
         }
       }

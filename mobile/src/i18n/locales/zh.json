@@ -6875,6 +6875,9 @@
                 "apiKey": "DeepSeek API 密钥被拒绝。请在设置中更换。"
               }
             }
+          },
+          "StatusBar": {
+            "c676918adc": "系统默认"
           }
         }
       }

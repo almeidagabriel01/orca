@@ -1,0 +1,26 @@
+name: Check changed (ad hoc)
+# Roda o gate local `pnpm check:changed` no runner do GitHub contra o upstream mesclado, sem tocar na VPS. Só neste branch e por disparo manual.
+on:
+  workflow_dispatch:
+  push:
+    branches: [almeidagabriel01/fila-hardware]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+      # Mobile tests need mobile/node_modules.
+      - uses: ./.github/actions/install-mobile-dependencies
+      - run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+      - run: pnpm check:changed --base=cd4f25d9c858765f50a8f148c4b52b6d4905a31d

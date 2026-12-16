@@ -1,3 +1,4 @@
+import { antigravityAccountName } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
 import { homedir } from 'node:os'
 import {
   AntigravityChatAuthConfigError,
@@ -157,13 +158,19 @@ export const readAntigravityAccountUsage: SessionAccountUsageReader = async ({
   const identity = active?.usageMetadata?.account
   let account: AgentSessionUsageAccount
   let reading
+  // Fork: global nicknames, keyed by the login's email, name agy accounts here too.
+  const names = runtime.requireStore().getSettings().accountNames
   if (saved) {
-    account = { kind: 'managed', email: saved.email ?? '', displayName: saved.displayName }
+    const displayName = antigravityAccountName(names, saved.email) ?? saved.displayName
+    account = { kind: 'managed', email: saved.email ?? '', displayName }
     const cached = hostState?.antigravityAccounts?.find((a) => a.accountId === saved.id)?.rateLimits
     reading = identity?.id === saved.id ? active : usable(cached)
   } else {
     const email = current?.email?.trim()
-    account = email ? { kind: 'shared', email } : { kind: 'unknown', reason: 'unreadable' }
+    const displayName = antigravityAccountName(names, email)
+    account = email
+      ? { kind: 'shared', email, ...(displayName ? { displayName } : {}) }
+      : { kind: 'unknown', reason: 'unreadable' }
     reading =
       email && identity?.id === null && identity.email?.trim().toLowerCase() === email.toLowerCase()
         ? active

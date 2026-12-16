@@ -16,7 +16,7 @@ export type AgentSessionUsageAccount =
     }
   | { kind: 'unknown'; reason?: 'unreadable' | 'signedOut' | 'keychainLocked' }
   // An Orca-shared home may hold a different account now; only a live chat knows its email.
-  | { kind: 'shared'; email?: string }
+  | { kind: 'shared'; email?: string; displayName?: string }
 
 export type AgentSessionAccountUsage =
   | {

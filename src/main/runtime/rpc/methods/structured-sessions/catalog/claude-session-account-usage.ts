@@ -1,5 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { getManagedAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import { resolveAccountName } from '../../../../../../shared/agent-accounts/account-names'
+import { managedAccountIdentity } from '../../../../../../shared/agent-accounts/account-name-identity'
 import type { AgentSessionUsageAccount } from '../../../../../../shared/agent-session/lifecycle/accounts/agent-session-account-usage'
 import { requireLegacyAgentSessionAccountHome } from '../../../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { getObservedAccountUsage } from '../../../../../../shared/agent-usage/rate-limits/account-usage-observations'
@@ -97,17 +99,25 @@ export const readClaudeAccountUsage: SessionAccountUsageReader = async ({
   const login = authPreparation.provenance === 'system' || custom ? await readLogin() : null
   let account: AgentSessionUsageAccount
   if (id && !custom) {
-    const email =
-      settings.claudeManagedAccounts?.find((a) => a.id === id)?.email ||
-      router.accountLogin(id)?.email ||
-      login?.email
+    const saved = settings.claudeManagedAccounts?.find((a) => a.id === id)
+    const email = saved?.email || router.accountLogin(id)?.email || login?.email
     account = {
       kind: 'managed',
       email: email ?? '',
-      displayName: getManagedAccountDisplayName(settings.managedAccountDisplayNames, 'claude', id)
+      displayName:
+        (saved &&
+          resolveAccountName(settings.accountNames, 'claude', managedAccountIdentity(saved))) ||
+        getManagedAccountDisplayName(settings.managedAccountDisplayNames, 'claude', id)
     }
   } else {
-    account = { kind: custom ? 'shared' : 'system', email: login?.email }
+    // A global nickname keyed by the login's identity names the system login too.
+    const identity = { email: login?.email, organization: login?.organizationUuid }
+    const displayName = custom
+      ? undefined
+      : resolveAccountName(settings.accountNames, 'claude', identity)
+    account = custom
+      ? { kind: 'shared', email: login?.email }
+      : { kind: 'system', email: login?.email, ...(displayName ? { displayName } : {}) }
   }
   const cache = runtime.getUsageRateLimits()?.cachedAccountUsage('claude')
   const live =

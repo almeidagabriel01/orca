@@ -12,8 +12,12 @@ export function agentSessionUsageAccountLabel(
   provider = 'codex'
 ): string {
   switch (account.kind) {
-    case 'system':
-      return getAccountDisplayName(account) ?? t('accounts.ownLogin', "This computer's login")
+    case 'system': {
+      // Fork: a global nickname names the system login; otherwise upstream's label.
+      const system = t('auto.components.status.bar.StatusBar.c676918adc', 'System default')
+      const email = account.email
+      return account.displayName?.trim() || (email ? `${system} · ${email}` : system)
+    }
     case 'managed':
       return (
         getAccountDisplayName(account) ??

@@ -78,3 +78,21 @@ export function buildResourceHostSummary({
     notice: null
   }
 }
+
+/** A machine with no sample: its header, and the notice when there is a reason. */
+export function unsampledHostSummary(
+  id: string,
+  label: string,
+  notice: string | null
+): ResourceHostSummary {
+  return { id, label, isLocal: id === 'local', orca: null, machine: null, counts: null, notice }
+}
+
+/** The chosen machine first; `pending` holds its place beside others while it has no sample. */
+export function orderHostCards(
+  chosen: readonly ResourceHostSummary[],
+  pending: ResourceHostSummary | null,
+  others: readonly ResourceHostSummary[]
+): ResourceHostSummary[] {
+  return [...chosen, ...(pending && others.length > 0 ? [pending] : []), ...others]
+}

@@ -36,6 +36,7 @@ export const pausedProfiles = defineFixture({
           key={provider}
           provider={provider}
           target={{ kind: 'local' }}
+          hostLabel="this computer"
           pausedAccounts={paused}
         />
       ))}

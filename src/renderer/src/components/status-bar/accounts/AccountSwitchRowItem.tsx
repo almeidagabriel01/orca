@@ -17,6 +17,22 @@ export function AccountDefaultBadge(): React.JSX.Element {
   )
 }
 
+/** Row flags for a host account: badged when the computer uses it, dimmed while automatic switching skips it. */
+export function hostAccountRowFlags(
+  wslHostDistro: string | null,
+  target: { active: boolean; id: string | null; runtimeTarget: { runtime: string } },
+  paused: ReadonlySet<string> | undefined
+): { isDefault: boolean; paused: boolean } {
+  return {
+    isDefault: target.active,
+    paused:
+      wslHostDistro === null &&
+      target.runtimeTarget.runtime === 'host' &&
+      target.id !== null &&
+      paused?.has(target.id) === true
+  }
+}
+
 export function AccountSwitchRowItem({
   label,
   detail,

@@ -44,7 +44,7 @@ import {
   AccountSwitchSection,
   AccountSwitchSignedOutHeading
 } from './AccountSwitchList'
-import { AccountSwitchRowItem } from './AccountSwitchRowItem'
+import { AccountSwitchRowItem, hostAccountRowFlags } from './AccountSwitchRowItem'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import { claudeInactiveUsageId } from '../../../../../shared/agent-accounts/claude/claude-system-default-usage'
 import { claudeSwitcherScope } from './claude-switcher-scope'
@@ -297,13 +297,7 @@ export function ClaudeSwitcherForOwner({
       label={target.label}
       detail={target.detail ?? target.hint}
       active={target.active}
-      isDefault={target.active}
-      paused={
-        owner.wslHostDistro === null &&
-        target.runtimeTarget.runtime === 'host' &&
-        target.id !== null &&
-        ownerUsage.pausedAccounts?.claude?.has(target.id)
-      }
+      {...hostAccountRowFlags(owner.wslHostDistro, target, ownerUsage.pausedAccounts?.claude)}
       key={`${selectedGroup?.key}:${target.id ?? 'system'}`}
       aria-description={
         !signInId &&

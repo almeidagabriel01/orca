@@ -5,16 +5,13 @@ import { resolveHostStructuredAgentLaunchEnvironment } from '../../agent-session
 import { structuredAgentConfiguredArgs } from '../../../native-chat/agent-launch/structured-agent-configured-args'
 import { structuredChatWorkspaceTrustDecision } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import { OrcaRuntimeWithStructuredSessionCliWriterHost } from './structured-session-cli-writer-host'
-import {
-  isLegacyAgentSessionAccountHome,
-  type AgentSessionAccountHome
-} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import {
-  classifyPreparedCodexLaunchAccount,
-  type CodexPreparedLaunchAccount
-} from '../../../codex/structured/launch/codex-structured-launch-resolution'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { CodexPreparedLaunchAccount } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { chatLaunchAccountChoice } from '../../../claude-accounts/selection/claude-chat-account-choice'
-import { launchAccountHomeReadPurpose } from './structured-session-account-home-purpose'
+import {
+  classifyPreparedLaunchHome,
+  launchAccountHomeReadPurpose
+} from './structured-session-account-home-purpose'
 import type { StructuredAgentSessionRuntimeDeps } from '../../agent-session/installation/structured-agent-session-runtime-contract'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
@@ -163,15 +160,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
     const account = chatLaunchAccountChoice(this.store ?? undefined, record)
     const home = (await prepare?.({ launchEnv, location }, undefined, account)) ?? null
-    if (
-      !home ||
-      provider !== 'codex' ||
-      location.wslDistro !== null ||
-      !isLegacyAgentSessionAccountHome(home)
-    ) {
-      return home
-    }
-    return classifyPreparedCodexLaunchAccount(home, hostIdBefore, this.requireStore().getSettings())
+    return classifyPreparedLaunchHome(home, record, hostIdBefore, this.requireStore().getSettings())
   }
 
   /** Prepare the host's selected managed Codex account home for a non-Codex chat; null leaves CODEX_HOME untouched. */

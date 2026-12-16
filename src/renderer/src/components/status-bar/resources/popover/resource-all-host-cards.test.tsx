@@ -18,8 +18,9 @@ vi.mock('../use-resource-memory-snapshot', () => ({
   RESOURCE_POLL_MS: 2_000,
   useResourceMemorySnapshot: () => async () => {}
 }))
+const inventory = { sessionInventory: { sessions: [] } }
 vi.mock('../inventory/use-resource-session-inventory', () => ({
-  useResourceSessionInventory: () => ({ sessionInventory: { sessions: [] } })
+  useResourceSessionInventory: () => inventory
 }))
 
 // Card markup has its own tests; this one is about which machines are listed, and in what order.
@@ -77,6 +78,14 @@ describe('AllHostCards', () => {
       'laptop|ok',
       'box|ok'
     ])
+  })
+
+  it('holds the first place for a chosen server that has not answered', () => {
+    expect(mount(['vps'], [], 'vps')).toEqual(['vps|ok', 'laptop|ok'])
+  })
+
+  it('lists a sampled chosen server first, once', () => {
+    expect(mount(['vps'], [card('vps', 'vps')], 'vps')).toEqual(['vps|ok', 'laptop|ok'])
   })
 
   it('lists one machine as before', () => {

@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
+import { useShallow } from '@/store/shallow'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
+import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useRuntimeHostResources } from '../../host-connections/use-runtime-host-resources'
 import { useResourceSessionInventory } from '../inventory/use-resource-session-inventory'
@@ -114,16 +118,23 @@ export function AllHostCards({
   const servers = active
     ? environments.filter((environment) => environment.id !== serverEnvironmentId)
     : []
+  const serverLabels = useAppStore(
+    useShallow((s) =>
+      servers.map((server) =>
+        selectExecutionHostDisplayLabel(s, toRuntimeExecutionHostId(server.id))
+      )
+    )
+  )
   // The web client has no host of its own to read.
   const readsLocal = active && serverEnvironmentId !== null && !isPairedWebClientWindow()
   const otherIds = [...(readsLocal ? ['local'] : []), ...servers.map((server) => server.id)]
   const hosts = orderHostCards(
     chosen,
-    serverEnvironmentId && serverDownNotice
+    serverEnvironmentId && chosen.length === 0
       ? unsampledHostSummary(
           serverEnvironmentId,
           serverLabel || serverEnvironmentId,
-          serverDownNotice
+          serverDownNotice ?? null
         )
       : null,
     otherIds.flatMap((id) => sampled[id] ?? [])
@@ -131,11 +142,11 @@ export function AllHostCards({
   return (
     <>
       {readsLocal && <LocalSampler label={localLabel} onSummary={report} />}
-      {servers.map((server) => (
+      {servers.map((server, index) => (
         <ServerSampler
           key={server.id}
           environmentId={server.id}
-          label={server.name || server.id}
+          label={serverLabels[index] ?? server.id}
           onSummary={report}
         />
       ))}

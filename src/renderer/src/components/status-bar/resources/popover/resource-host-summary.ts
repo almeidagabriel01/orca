@@ -88,11 +88,11 @@ export function unsampledHostSummary(
   return { id, label, isLocal: id === 'local', orca: null, machine: null, counts: null, notice }
 }
 
-/** The chosen machine first; alone it lists as before, so a down one gets a card only beside others. */
+/** The chosen machine first; `pending` holds its place beside others while it has no sample. */
 export function orderHostCards(
   chosen: readonly ResourceHostSummary[],
-  chosenDown: ResourceHostSummary | null,
+  pending: ResourceHostSummary | null,
   others: readonly ResourceHostSummary[]
 ): ResourceHostSummary[] {
-  return [...chosen, ...(chosenDown && others.length > 0 ? [chosenDown] : []), ...others]
+  return [...chosen, ...(pending && others.length > 0 ? [pending] : []), ...others]
 }

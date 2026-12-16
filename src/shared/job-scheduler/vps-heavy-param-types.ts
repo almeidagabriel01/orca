@@ -45,11 +45,13 @@ export type ParamDef = {
   panel?: { field: keyof SchedulerSettings; scale?: number }
   /** Tem controle próprio fora do grupo genérico (sem espelho). */
   own?: boolean
+  /** O padrão vem do hardware (computed.json do script); `def` é o da máquina de referência. */
+  hw?: boolean
 }
 
 type Extra = Pick<
   ParamDef,
-  'min' | 'max' | 'step' | 'unit' | 'regex' | 'nullable' | 'panel' | 'own' | 'defFn'
+  'min' | 'max' | 'step' | 'unit' | 'regex' | 'nullable' | 'panel' | 'own' | 'defFn' | 'hw'
 >
 type Row = (
   path: string,

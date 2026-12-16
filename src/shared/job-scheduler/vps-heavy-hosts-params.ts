@@ -1,6 +1,47 @@
 import { type ParamDef, num, bool, text, list, nums } from './vps-heavy-param-types'
 
 export const HOSTS_PARAMS: ParamDef[] = [
+  // ---- teto automático (`vps-heavy slots auto`): aprendido do histórico ----
+  num(
+    'tune.slotPriorMB',
+    2500,
+    'admission',
+    'Automatic slots: memory guess per heavy command',
+    'Starting guess of the peak memory of a heavy command; past runs replace it.',
+    { min: 100, step: 100, unit: 'MB' }
+  ),
+  num(
+    'tune.slotPriorCpu',
+    1,
+    'admission',
+    'Automatic slots: cores guess per heavy command',
+    'Starting guess of the cores a heavy command uses; past runs replace it.',
+    { min: 0.1, step: 0.1 }
+  ),
+  num(
+    'tune.slotPriorN',
+    20,
+    'admission',
+    'Automatic slots: weight of the guess',
+    'The guess counts as this many past runs.',
+    { min: 0, step: 5 }
+  ),
+  num(
+    'tune.slotRecalcS',
+    3600,
+    'admission',
+    'Automatic slots: recalculate every',
+    'A new value is used when two calculations in a row differ. New hardware applies at once.',
+    { min: 60, step: 600, unit: 's' }
+  ),
+  num(
+    'tune.slotRaiseS',
+    60,
+    'admission',
+    'Automatic slots: seconds between raises',
+    'With spare memory and CPU and commands waiting only for a slot, one more is allowed.',
+    { min: 1, step: 10, unit: 's' }
+  ),
   // ---- máximo automático (lido pelo Orca) ----
   bool(
     'autoMax',
@@ -9,25 +50,19 @@ export const HOSTS_PARAMS: ParamDef[] = [
     'Automatic maximum for vps-heavy',
     'Orca raises and lowers the commands that run at once.'
   ),
-  num(
-    'minJobs',
-    2,
-    'autoMax',
-    'Minimum (auto)',
-    'The automatic maximum never goes below this. Default: 60% of the cores, at least 2.',
-    {
-      min: 1,
-      step: 1,
-      defFn: (host) => Math.max(2, Math.round(host.cpus * 0.6))
-    }
-  ),
+  num('minJobs', 2, 'autoMax', 'Minimum (auto)', 'The automatic maximum never goes below this.', {
+    hw: true,
+    min: 1,
+    step: 1,
+    defFn: (host) => Math.max(2, Math.round(host.cpus * 0.6))
+  }),
   num(
     'maxJobs',
-    64,
+    99,
     'autoMax',
     'Maximum (auto)',
     'The automatic maximum never goes above this or the vps-heavy slots.',
-    { min: 1, max: 64, step: 1 }
+    { min: 1, max: 99, step: 1 }
   ),
   num(
     'cpuLow',
@@ -61,7 +96,7 @@ export const HOSTS_PARAMS: ParamDef[] = [
     'autoMax',
     'Memory reserve (auto)',
     'Empty = the Memory reserve of the Capacity group.',
-    { min: 0, step: 256, unit: 'MB', nullable: true }
+    { hw: true, min: 0, step: 256, unit: 'MB', nullable: true }
   ),
   num(
     'projectBoost',

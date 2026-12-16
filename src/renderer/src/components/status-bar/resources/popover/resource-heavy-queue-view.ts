@@ -28,6 +28,7 @@ export type HeavyQueueRow = {
 
 export type HeavyQueueView = {
   slots: number
+  slotsAuto?: boolean
   /** Slots in use; extra slots are counted apart. */
   busy: number
   extra: number
@@ -111,6 +112,7 @@ export function buildHeavyQueueView(queue: HeavyCommandQueue): HeavyQueueView {
   const orderable = waiting.filter((job) => queue.controls && job.ordered)
   return {
     slots: queue.slots,
+    slotsAuto: queue.slotsAuto,
     // Native rows don't hold one of the script's slots.
     busy: running.filter((job) => !job.extra && !isNativeQueuePid(job.pid)).length,
     extra: running.filter((job) => job.extra).length,

@@ -13,6 +13,7 @@ import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { ConcurrencyLimits } from './job-concurrency'
 import type { JobHistoryStore } from './job-history-store'
 import { capWhileBraking, readBrake } from './vps-heavy-config'
+import { readComputed } from './vps-heavy-computed'
 
 export type LeaseTuning = {
   autoMax: boolean
@@ -33,7 +34,7 @@ export const DEFAULT_LEASE_TUNING: LeaseTuning = {
   autoMax: true,
   // Piso pela máquina: CPU cheia por trabalho de fora derrubava o máximo para 2 e ele não voltava.
   minJobs: Math.max(2, Math.round(os.cpus().length * 0.6)),
-  maxJobs: 64,
+  maxJobs: 99,
   cpuLow: 0.9,
   cpuHigh: 0.98,
   raiseS: 60,
@@ -51,8 +52,11 @@ async function readText(file: string): Promise<string | null> {
   }
 }
 
-function parseTuning(text: string | null): LeaseTuning {
+function parseTuning(text: string | null, minJobs: unknown): LeaseTuning {
   const tuning = { ...DEFAULT_LEASE_TUNING }
+  if (typeof minJobs === 'number') {
+    tuning.minJobs = minJobs
+  }
   try {
     const raw: unknown = JSON.parse(text ?? '{}')
     if (typeof raw !== 'object' || raw === null) {
@@ -152,7 +156,10 @@ export async function leasePlanning(
     cap = { ...cap, brakeRoom: Math.max(0, brakeFloor - running - scriptRunning) }
   }
   const file = leases.find((lease) => lease.maxJobsFile)?.maxJobsFile
-  const written = Number((file ? await readText(file) : null)?.trim())
+  const text = (file ? await readText(file) : null)?.trim()
+  // "auto" vale já: os leases antigos ainda trazem o número fixo de antes.
+  const computed = file ? await readComputed(path.dirname(file)) : null
+  const written = text === 'auto' ? (computed?.slots ?? 0) : Number(text)
   const slots =
     Number.isInteger(written) && written > 0
       ? written
@@ -164,7 +171,8 @@ export async function leasePlanning(
   const hold = (n: number): number =>
     brakeFloor === null ? n : capWhileBraking(n, Math.max(1, running, brakeFloor))
   const tuning = parseTuning(
-    file ? await readText(path.join(path.dirname(file), 'native.json')) : null
+    file ? await readText(path.join(path.dirname(file), 'native.json')) : null,
+    computed?.values.minJobs
   )
   if (!settings.autoConcurrency || !tuning.autoMax) {
     return {

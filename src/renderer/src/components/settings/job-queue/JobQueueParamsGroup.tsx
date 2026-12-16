@@ -33,7 +33,8 @@ const PARAM_GROUP_ORDER: ParamGroupId[] = [
   'logs',
   'reap'
 ]
-const shown = (def: ParamDef): boolean => !def.panel && !def.own
+// Os calculados pelo hardware entram aqui mesmo com controle próprio: é onde o campo vazio volta ao automático.
+const shown = (def: ParamDef): boolean => (!def.panel || def.hw === true) && !def.own
 const asLines = (text: string): string[] =>
   text
     .split('\n')
@@ -57,8 +58,9 @@ function ParamRow({
   const label = t(`jobQueue.params.${def.path}.label`, def.label)
   const base = t(`jobQueue.params.${def.path}.description`, def.description)
   const standard = def.def
-  const description =
-    (def.type === 'number' || def.type === 'boolean') && standard !== null
+  const description = def.hw
+    ? `${base} ${t('jobQueue.params.automatic', 'Empty = automatic, calculated from this machine.')}`
+    : (def.type === 'number' || def.type === 'boolean') && standard !== null
       ? `${base} ${t('jobQueue.params.default', 'Default: {{value0}}.', {
           value0: def.defFn
             ? t('jobQueue.params.defaultHost', 'depends on the host')
@@ -82,7 +84,7 @@ function ParamRow({
         integer={integer}
         suffix={def.unit}
         placeholder={fallback === undefined ? undefined : String(fallback)}
-        onClear={def.nullable ? () => onSet(def.path, null) : undefined}
+        onClear={def.nullable || def.hw ? () => onSet(def.path, null) : undefined}
         onChange={(v) => onSet(def.path, v)}
       />
     )

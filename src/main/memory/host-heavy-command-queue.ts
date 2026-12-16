@@ -128,7 +128,10 @@ type ScriptListing = {
   jobs: HeavyCommandJob[]
   slots: number | null
   controls: boolean
-} & Pick<HeavyCommandQueue, 'hostname' | 'peers' | 'canMoveHost' | 'capacity' | 'priorityProjects'>
+} & Pick<
+  HeavyCommandQueue,
+  'hostname' | 'peers' | 'canMoveHost' | 'capacity' | 'priorityProjects' | 'slotsAuto'
+>
 
 function parseJobList(value: unknown): HeavyCommandJob[] {
   return Array.isArray(value)
@@ -149,6 +152,7 @@ export function parseHeavyQueueListing(value: unknown): ScriptListing | null {
   return {
     jobs: parseJobList(value.jobs),
     slots: isPositiveInteger(value.slots) ? value.slots : null,
+    ...(typeof value.slotsAuto === 'boolean' ? { slotsAuto: value.slotsAuto } : {}),
     controls: true,
     ...(priorityProjects.length > 0 ? { priorityProjects } : {}),
     ...parseHeavyQueueMoveFields(value),
@@ -162,7 +166,6 @@ export async function scriptSupportsStop(script: string): Promise<boolean> {
   return /\bheavy stop </.test(text)
 }
 
-/** The script's own listing also sees direct `flock` users and drops dead jobs. */
 async function readScriptListing(script: string): Promise<ScriptListing | null> {
   const result = await runProcess({
     program: script,
@@ -210,12 +213,7 @@ async function readSlots(home: string): Promise<number> {
   const raw = await readFile(path.join(home, '.config', 'vps-heavy', 'slots'), 'utf8').catch(
     () => ''
   )
-  // Same rule as the script: one digit 1-9, else one slot.
-  return /^[1-9]$/.test(raw.trim()) ? Number(raw.trim()) : 1
-}
-
-export function supportsHeavyQueueControls(platform: NodeJS.Platform): boolean {
-  return platform === 'linux' || platform === 'darwin'
+  return /^[1-9]\d?$/.test(raw.trim()) ? Number(raw.trim()) : 1
 }
 
 /** Null when the host has no queue: neither the script nor its jobs directory. */
@@ -248,6 +246,7 @@ export async function readHeavyCommandQueue({
   return {
     readAt: Date.now(),
     slots: listing?.slots ?? (await readSlots(home)),
+    ...(listing?.slotsAuto === undefined ? {} : { slotsAuto: listing.slotsAuto }),
     controls: listing?.controls ?? false,
     canStop: Boolean(listing?.controls && script && (await scriptSupportsStop(script))),
     ...(listing?.hostname !== undefined ? { hostname: listing.hostname } : {}),

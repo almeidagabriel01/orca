@@ -13,6 +13,7 @@ import {
   type ParamValue
 } from '../../shared/job-scheduler/vps-heavy-params'
 import { overlayAutoMax } from '../../shared/job-scheduler/vps-heavy-auto-max'
+import { readHostNative, readSlotCeiling } from './vps-heavy-computed'
 
 export type BrakeState = { enabled: boolean; over: boolean; paused: { pid: number }[] }
 
@@ -73,7 +74,7 @@ function numberAt(obj: unknown, key: string, fallback: number): number {
 
 /** Estado do freio que o script gravou; velho (passou de `brake.stateMaxAgeS`) não vale. */
 export async function readBrake(dir: string, nowMs = Date.now()): Promise<BrakeReading> {
-  const brake = (await readJson(path.join(dir, 'native.json'))).brake
+  const { brake } = await readHostNative(dir)
   const conf = (key: keyof typeof BRAKE_READ_DEFAULTS): number =>
     numberAt(brake, key, BRAKE_READ_DEFAULTS[key])
   const state = await readJson(path.join(dir, 'brake-state.json'))
@@ -174,9 +175,9 @@ export async function mirrorProjectPriorities(
   await writeJson(file, { ...data, projects: Object.fromEntries(projects) })
 }
 
-/** Parâmetros do painel que o Orca espelha em native.json (linhas da tabela com `panel`). */
+/** Espelhados em native.json. Os do hardware ficam fora: só a edição direta fixa um número. */
 const MIRRORED = VPS_HEAVY_PARAMS.flatMap((def) =>
-  def.panel ? [{ def, field: def.panel.field, scale: def.panel.scale ?? 1 }] : []
+  def.panel && !def.hw ? [{ def, field: def.panel.field, scale: def.panel.scale ?? 1 }] : []
 )
 
 let nativeWrites: Promise<unknown> = Promise.resolve()
@@ -236,7 +237,7 @@ export async function readParams(
   dir: string,
   host: ParamHost = { platform: process.platform, cpus: os.cpus().length }
 ): Promise<Record<string, ParamValue>> {
-  return effectiveParams(await readJson(path.join(dir, 'native.json')), host)
+  return effectiveParams(await readHostNative(dir), host)
 }
 
 /** Grava em native.json só os campos do painel que mudaram, no caminho e na unidade do script. */
@@ -315,17 +316,16 @@ export async function planInputs(
   if (dir === vpsHeavyConfigDir()) {
     await panelSync.sync(dir, settings)
   }
-  const [projects, params, brakeFloor, slotsText] = await Promise.all([
+  const [projects, params, brakeFloor, slots] = await Promise.all([
     readProjectPriorities(dir, nowMs),
     readParams(dir),
     readBrakeFloor(dir, nowMs),
-    readFile(path.join(dir, 'max-jobs'), 'utf8').catch(() => '')
+    readSlotCeiling(dir)
   ])
   const boost = numberAt(params, 'projectBoost', PROJECT_PRIORITY_BOOST)
   // Mínimo, máximo, limiares e reserva da VPS vêm do native.json também para o `orca queue run`.
   const effective = overlayAutoMax(overlayPanelSettings(settings, params), params)
-  // O teto de `vps-heavy slots` vale para todo job da VPS, com lease ou não (sem arquivo: 9, como o script).
-  const slots = /^[1-9]$/.test(slotsText.trim()) ? Number(slotsText.trim()) : 9
+  // `vps-heavy slots` vale para todo job da VPS, com lease ou não.
   const ceiling = Math.min(effective.concurrencyCeiling.vps, slots)
   effective.concurrencyCeiling = { ...effective.concurrencyCeiling, vps: ceiling }
   effective.concurrencyFloor = {

@@ -241,10 +241,10 @@ export const ADMISSION_PARAMS: ParamDef[] = [
     'Memory margin',
     'Memory kept free before a command is admitted.',
     {
+      hw: true,
       min: 0,
       step: 100,
-      unit: 'MB',
-      defFn: (host) => (host.platform === 'darwin' ? 2500 : 3000)
+      unit: 'MB'
     }
   ),
   num(
@@ -266,6 +266,7 @@ export const ADMISSION_PARAMS: ParamDef[] = [
     'Commands that pass a full CPU',
     'Up to this many commands start even when the CPU is full.',
     {
+      hw: true,
       min: 0,
       step: 1,
       defFn: (host) => (host.platform === 'darwin' ? 1 : 2)

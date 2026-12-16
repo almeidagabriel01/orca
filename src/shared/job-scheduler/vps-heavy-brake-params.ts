@@ -25,7 +25,7 @@ export const BRAKE_PARAMS: ParamDef[] = [
     'brake',
     'Memory outside the scope limit',
     'The command scope may use total memory minus this.',
-    { min: 0, step: 100, unit: 'MB' }
+    { hw: true, min: 0, step: 100, unit: 'MB' }
   ),
   num(
     'brake.cpuPsiHigh',
@@ -57,7 +57,13 @@ export const BRAKE_PARAMS: ParamDef[] = [
     'brake',
     'Commands a CPU-only brake never blocks',
     'This many heavy commands can always run when memory allows.',
-    { min: 1, max: 32, step: 1, ...panel('brakeGuaranteeJobs') }
+    {
+      hw: true,
+      min: 1,
+      max: 512,
+      step: 1,
+      ...panel('brakeGuaranteeJobs')
+    }
   ),
   bool(
     'brake.cpuSoft',
@@ -111,7 +117,7 @@ export const BRAKE_PARAMS: ParamDef[] = [
     'brake',
     'Free memory that triggers it',
     'Available memory below this turns the brake on.',
-    { min: 0, step: 100, unit: 'MB', ...panel('brakeFreeMemMB') }
+    { hw: true, min: 0, step: 100, unit: 'MB', ...panel('brakeFreeMemMB') }
   ),
   num(
     'brake.freeMemOkMB',
@@ -119,7 +125,7 @@ export const BRAKE_PARAMS: ParamDef[] = [
     'brake',
     'Free memory that releases it',
     'Available memory must be above this to let go.',
-    { min: 0, step: 100, unit: 'MB' }
+    { hw: true, min: 0, step: 100, unit: 'MB' }
   ),
   num(
     'brake.loadPerCore',
@@ -159,7 +165,7 @@ export const BRAKE_PARAMS: ParamDef[] = [
     'brake',
     'Free disk that triggers it',
     'Home disk with less free space than this turns the brake on.',
-    { min: 0, step: 1, unit: 'GB' }
+    { hw: true, min: 0, step: 1, unit: 'GB' }
   ),
   num(
     'brake.sustainS',
@@ -269,7 +275,7 @@ export const BRAKE_PARAMS: ParamDef[] = [
     'brake',
     'Memory limit of a frozen command',
     'The scope memory limit while paused.',
-    { min: 0, step: 64, unit: 'MB' }
+    { hw: true, min: 0, step: 64, unit: 'MB' }
   ),
   num('brake.nice', 10, 'brake', 'CPU priority (nice)', 'Higher is gentler on other work.', {
     min: 0,

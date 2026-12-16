@@ -120,6 +120,8 @@ export type HeavyCommandQueue = {
   /** Host epoch ms of the read; job times compare with it, never with the reader's clock. */
   readAt: number
   slots: number
+  /** True when `slots` comes from the host's hardware, not a chosen number; absent from older scripts. */
+  slotsAuto?: boolean
   /** True when the host can reorder, start, cancel and resize through diagnostics.heavyQueueAction. */
   controls: boolean
   /** True when the host's script can also stop a running job; absent from older hosts. */

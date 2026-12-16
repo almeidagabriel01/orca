@@ -55,7 +55,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
   return {
     enabled: typeof r.enabled === 'boolean' ? r.enabled : d.enabled,
     offloadEnabled: typeof r.offloadEnabled === 'boolean' ? r.offloadEnabled : d.offloadEnabled,
-    shortLaneSlots: num(r.shortLaneSlots, d.shortLaneSlots, 0, 16),
+    shortLaneSlots: num(r.shortLaneSlots, d.shortLaneSlots, 0, 512),
     shortLaneMaxMs: num(r.shortLaneMaxMs, d.shortLaneMaxMs, 1000),
     shortLaneMemoryCapBytes: num(r.shortLaneMemoryCapBytes, d.shortLaneMemoryCapBytes, 0),
     shortLaneReserveBytes: num(r.shortLaneReserveBytes, d.shortLaneReserveBytes, 0),
@@ -64,7 +64,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     brakeCpuPsi: num(r.brakeCpuPsi, d.brakeCpuPsi, 5, 100),
     brakeCpuPsiLow: num(r.brakeCpuPsiLow, d.brakeCpuPsiLow, 1, 100),
     brakeBandReleaseS: num(r.brakeBandReleaseS, d.brakeBandReleaseS, 10, 86_400),
-    brakeGuaranteeJobs: num(r.brakeGuaranteeJobs, d.brakeGuaranteeJobs, 1, 32),
+    brakeGuaranteeJobs: num(r.brakeGuaranteeJobs, d.brakeGuaranteeJobs, 1, 512),
     brakeCpuSoft: typeof r.brakeCpuSoft === 'boolean' ? r.brakeCpuSoft : d.brakeCpuSoft,
     brakeStallLatMs: num(r.brakeStallLatMs, d.brakeStallLatMs, 100, 60_000),
     brakeStallPauseTests:

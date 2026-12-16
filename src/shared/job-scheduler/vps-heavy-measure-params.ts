@@ -78,7 +78,7 @@ export const MEASURE_PARAMS: ParamDef[] = [
     'admission',
     'Idle case free memory',
     'Free memory needed to count a wait as idle.',
-    { min: 0, step: 512, unit: 'MB' }
+    { hw: true, min: 0, step: 512, unit: 'MB' }
   ),
   num(
     'tune.idleCaseCpuShare',

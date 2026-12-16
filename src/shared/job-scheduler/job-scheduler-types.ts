@@ -369,7 +369,7 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   replanIntervalMs: 5_000,
   autoConcurrency: true,
   concurrencyFloor: { vps: 1, mac: 1 },
-  concurrencyCeiling: { vps: 9, mac: 3 },
+  concurrencyCeiling: { vps: 99, mac: 3 },
   concurrencyRaiseIntervalMs: 60_000,
   concurrencyLowerIntervalMs: 10_000,
   concurrencyCpuHigh: 0.98,

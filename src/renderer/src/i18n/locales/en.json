@@ -29941,7 +29941,9 @@
       "pausedByPriority": "Paused so the priority project runs; resumes when it is done",
       "fixedAlone": "Nothing else in this line to swap places with.",
       "fixedOwnLine": "Takes its turn outside the queue order (fast lane or flock), so it cannot be moved.",
-      "fixedNoControls": "The queue is not answering. Moving returns with its next answer."
+      "fixedNoControls": "The queue is not answering. Moving returns with its next answer.",
+      "slotsAutoTooltip": "Automatic from the machine’s cores and memory. {{value0}}",
+      "slotsAutoItem": "Automatic"
     },
     "tree": {
       "filter": "Filter workspaces",
@@ -36920,6 +36922,26 @@
         "waitNoticeS": {
           "label": "Long wait notice",
           "description": "A job waiting this long gets one notice with the reason and what is missing, and another only if the reason changes. 0 turns it off."
+        },
+        "slotPriorMB": {
+          "label": "Automatic slots: memory guess per heavy command",
+          "description": "Starting guess of the peak memory of a heavy command; past runs replace it."
+        },
+        "slotPriorCpu": {
+          "label": "Automatic slots: cores guess per heavy command",
+          "description": "Starting guess of the cores a heavy command uses; past runs replace it."
+        },
+        "slotPriorN": {
+          "label": "Automatic slots: weight of the guess",
+          "description": "The guess counts as this many past runs."
+        },
+        "slotRecalcS": {
+          "label": "Automatic slots: recalculate every",
+          "description": "A new value is used when two calculations in a row differ. New hardware applies at once."
+        },
+        "slotRaiseS": {
+          "label": "Automatic slots: seconds between raises",
+          "description": "With spare memory and CPU and commands waiting only for a slot, one more is allowed."
         }
       },
       "autoMax": {
@@ -36928,7 +36950,7 @@
       },
       "minJobs": {
         "label": "Minimum (auto)",
-        "description": "The automatic maximum never goes below this. Default: 60% of the cores, at least 2."
+        "description": "The automatic maximum never goes below this."
       },
       "maxJobs": {
         "label": "Maximum (auto)",
@@ -37101,7 +37123,8 @@
       "macCheck": {
         "label": "Check the Mac before sending",
         "description": "Before preparing and before starting a job on the Mac, check its locks, simulator or emulator, brake and free memory, whatever the command. Busy: the job stays on the VPS."
-      }
+      },
+      "automatic": "Empty = automatic, calculated from this machine."
     },
     "paramGroups": {
       "brake": "Overload brake",

@@ -3,11 +3,7 @@ import { runProcess } from '@orca/process-host'
 import type { HeavyQueueAction } from '../../shared/rpc-contract/diagnostics-params'
 import { isNativeQueuePid, nativeQueuePid } from '../../shared/job-scheduler/queue-job-types'
 import { peekQueueService } from '../job-scheduler/queue-instance'
-import {
-  findHeavyQueueScript,
-  sampleHeavyCommandQueue,
-  supportsHeavyQueueControls
-} from './host-heavy-command-queue'
+import { findHeavyQueueScript, sampleHeavyCommandQueue } from './host-heavy-command-queue'
 
 type PidAction = Exclude<HeavyQueueAction, { action: 'slots' | 'priority-set' | 'priority-clear' }>
 
@@ -40,6 +36,10 @@ export function heavyQueueActionArgs(action: HeavyQueueAction): string[] {
     case 'move-host':
       return ['move-host', String(action.pid), action.peer, action.cwd]
   }
+}
+
+export function supportsHeavyQueueControls(platform: NodeJS.Platform): boolean {
+  return platform === 'linux' || platform === 'darwin'
 }
 
 /** Os mesmos controles, para uma linha da fila nativa. */

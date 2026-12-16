@@ -278,7 +278,8 @@ describe('tabela de parâmetros do vps-heavy', () => {
 
   it('troca o padrão no Mac e pelo número de núcleos', () => {
     const mac = effectiveParams({}, { platform: 'darwin', cpus: 10 })
-    expect(mac['tune.marginMB']).toBe(2500)
+    // Mesma fórmula nos dois: o número desta máquina vem do computed.json.
+    expect(mac['tune.marginMB']).toBe(3000)
     expect(mac['tune.maxCpuPerCore']).toBe(0.6)
     expect(mac['tune.minRun']).toBe(1)
     expect(mac.minJobs).toBe(6)
@@ -390,8 +391,8 @@ describe('gravar e ler cada caminho do native.json', () => {
     await mirrorBrakeSettings(dir, DEFAULT_SCHEDULER_SETTINGS, after)
     expect(JSON.parse(await readFile(path.join(dir, 'native.json'), 'utf8'))).toEqual({
       nativeQueue: false,
-      brake: { shortMaxS: 120, shortMaxMB: 2048, shortMinSamples: 4, shortExtra: 3 },
-      tune: { shortReserveMB: 2048 }
+      // Vagas curtas e reserva vêm do hardware: só a edição direta as fixa.
+      brake: { shortMaxS: 120, shortMaxMB: 2048, shortMinSamples: 4 }
     })
   })
 })
@@ -464,8 +465,6 @@ describe('concorrência da VPS com vps-heavy: native.json é a fonte única', ()
     await writeFile(path.join(dir, 'native.json'), JSON.stringify(values))
     const file = path.join(dir, 'max-jobs')
     const plan = () => planInputs(D, 1000, [], [], file).then((r) => r.settings)
-    // Sem o arquivo: 9, o padrão de `vps-heavy slots`.
-    expect((await plan()).concurrencyCeiling.vps).toBe(9)
     await writeFile(file, '5\n')
     const settings = await plan()
     expect(settings.concurrencyCeiling).toEqual({ vps: 5, mac: D.concurrencyCeiling.mac })

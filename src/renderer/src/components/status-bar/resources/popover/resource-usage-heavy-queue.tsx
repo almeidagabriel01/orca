@@ -8,6 +8,7 @@ import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import type { HeavyCommandQueue } from '../../../../../../shared/diagnostics/process-stats-types'
 import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
 import { useHostSectionCollapsed } from './resource-host-section'
+import { HeavyQueueSlotsMax } from './resource-heavy-queue-slots-max'
 import { SECTION_TITLE_CLS } from './resource-usage-metrics'
 import {
   buildHeavyQueueView,
@@ -40,8 +41,8 @@ import {
 import { QueueMacOffloadBar, type QueueOffloadOverride } from './resource-heavy-queue-offload'
 
 const COLLAPSED_STORAGE_KEY = 'orca.resourceManager.heavyQueueCollapsed'
-/** The Resource Manager offers up to this many slots; a host set higher by hand keeps its number. */
-const MAX_OFFERED_SLOTS = 3
+/** The highest number `vps-heavy slots` accepts. */
+const MAX_SLOTS = 99
 const ORDER_HOLD_MS = 30_000
 const NO_HOSTS: readonly HeavyMoveHost[] = []
 
@@ -174,7 +175,7 @@ export function HostHeavyQueue({
     )
   }
   const [collapsed, toggleCollapsed] = useHostSectionCollapsed(COLLAPSED_STORAGE_KEY, hostId)
-  const setSlots = (slots: number): void =>
+  const setSlots = (slots: number | 'auto'): void =>
     run({ action: 'slots', slots }, (message) =>
       t('resourceManager.heavyQueue.slotsFailed', "Couldn't change the slots. {{value0}}", {
         value0: message
@@ -276,23 +277,18 @@ export function HostHeavyQueue({
               onClick={() => setSlots(view.slots - 1)}
             />
           )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="min-w-4 cursor-default text-center text-2xs font-medium tabular-nums text-foreground">
-                {t('resourceManager.heavyQueue.slotsMax', 'max {{value0}}', {
-                  value0: view.slots
-                })}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {slotsLabel}
-            </TooltipContent>
-          </Tooltip>
+          <HeavyQueueSlotsMax
+            slots={view.slots}
+            label={slotsLabel}
+            auto={view.controls ? view.slotsAuto : undefined}
+            pending={pending}
+            onAuto={() => setSlots('auto')}
+          />
           {view.controls && (
             <QueueAction
               label={t('resourceManager.heavyQueue.moreSlots', 'Allow one more')}
               icon={Plus}
-              disabled={pending || view.slots >= MAX_OFFERED_SLOTS}
+              disabled={pending || view.slots >= MAX_SLOTS}
               onClick={() => setSlots(view.slots + 1)}
             />
           )}

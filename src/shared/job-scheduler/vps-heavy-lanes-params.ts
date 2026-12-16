@@ -72,7 +72,7 @@ export const LANES_PARAMS: ParamDef[] = [
     'stall',
     'Spare memory that lets a hung mix run',
     'With this much memory free the mix is allowed again.',
-    { min: 0, step: 1000, unit: 'MB', ...panel('brakeStallSlackMB') }
+    { hw: true, min: 0, step: 1000, unit: 'MB', ...panel('brakeStallSlackMB') }
   ),
   // ---- faixa curta ----
   bool(
@@ -88,7 +88,13 @@ export const LANES_PARAMS: ParamDef[] = [
     'shortLane',
     'Short lane slots',
     'Extra slots for short commands. 0 turns the lane off.',
-    { min: 0, max: 16, step: 1, ...panel('shortLaneSlots') }
+    {
+      hw: true,
+      min: 0,
+      max: 512,
+      step: 1,
+      ...panel('shortLaneSlots')
+    }
   ),
   num(
     'brake.shortMaxS',
@@ -120,7 +126,7 @@ export const LANES_PARAMS: ParamDef[] = [
     'shortLane',
     'Short command: memory kept free',
     'Free memory that must remain after a short command starts.',
-    { min: 0, step: 256, unit: 'MB', ...panel('shortLaneReserveBytes', MB) }
+    { hw: true, min: 0, step: 256, unit: 'MB', ...panel('shortLaneReserveBytes', MB) }
   ),
   // ---- aprendizado de combinações ----
   bool(
@@ -185,7 +191,7 @@ export const LANES_PARAMS: ParamDef[] = [
     'brake',
     'Memory difference that ties',
     'When choosing what to pause, a smaller memory difference is a tie and the newest command wins.',
-    { min: 0, step: 64, unit: 'MB' }
+    { hw: true, min: 0, step: 64, unit: 'MB' }
   ),
   num(
     'tune.victimWriteStepMB',
@@ -241,7 +247,7 @@ export const LANES_PARAMS: ParamDef[] = [
     'outside',
     'Heavy outside process: memory',
     'A process using at least this much memory is heavy.',
-    { min: 0, step: 100, unit: 'MB' }
+    { hw: true, min: 0, step: 100, unit: 'MB' }
   ),
   text(
     'tune.outPat',

@@ -30116,7 +30116,9 @@
       "pausedByPriority": "Pausado para o projeto prioritário rodar; retoma quando ele terminar",
       "fixedAlone": "Não há outro job nesta fila para trocar de lugar.",
       "fixedOwnLine": "Entra pela própria vez, fora da ordem (faixa rápida ou flock), por isso não dá para mover.",
-      "fixedNoControls": "A fila não está respondendo. Mover volta na próxima resposta."
+      "fixedNoControls": "A fila não está respondendo. Mover volta na próxima resposta.",
+      "slotsAutoItem": "Automático",
+      "slotsAutoTooltip": "Automático pelos núcleos e pela memória da máquina. {{value0}}"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",
@@ -37214,6 +37216,26 @@
         "waitNoticeS": {
           "label": "Aviso de espera longa",
           "description": "Job esperando este tempo recebe um aviso com o motivo e o que falta, e outro só se o motivo mudar. 0 desliga."
+        },
+        "slotPriorMB": {
+          "label": "Teto automático: palpite de memória por comando pesado",
+          "description": "Palpite inicial do pico de memória de um comando pesado; o histórico o substitui."
+        },
+        "slotPriorCpu": {
+          "label": "Teto automático: palpite de núcleos por comando pesado",
+          "description": "Palpite inicial dos núcleos que um comando pesado usa; o histórico o substitui."
+        },
+        "slotPriorN": {
+          "label": "Teto automático: peso do palpite",
+          "description": "O palpite vale como este número de execuções."
+        },
+        "slotRecalcS": {
+          "label": "Teto automático: recalcular a cada",
+          "description": "O número novo vale quando dois cálculos seguidos diferem. Hardware novo vale na hora."
+        },
+        "slotRaiseS": {
+          "label": "Teto automático: segundos entre subidas",
+          "description": "Com memória e CPU sobrando e comandos esperando só por vaga, libera mais uma."
         }
       },
       "autoMax": {
@@ -37222,7 +37244,7 @@
       },
       "minJobs": {
         "label": "Mínimo automático",
-        "description": "Piso do ajuste. Por padrão, 60% dos núcleos, com pelo menos duas vagas."
+        "description": "Piso do ajuste automático."
       },
       "maxJobs": {
         "label": "Máximo automático",
@@ -37395,7 +37417,8 @@
       "macCheck": {
         "label": "Conferir o Mac antes de enviar",
         "description": "Antes de preparar e antes de iniciar um job no Mac, confere travas, simulador ou emulador, freio e memória livre, qualquer que seja o comando. Ocupado: o job fica na VPS."
-      }
+      },
+      "automatic": "Vazio = automático, calculado por esta máquina."
     },
     "paramGroups": {
       "brake": "Freio de sobrecarga",

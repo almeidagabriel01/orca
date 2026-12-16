@@ -112,10 +112,12 @@ export function JobQueueSettingsPane({
             size="sm"
             onClick={() => {
               void updateSettings({ jobScheduler: { ...d } })
-              params.set({
-                ...panelPatchToParams(d),
-                ...(params.values ? Object.fromEntries(AUTO_MAX_PATHS.map((p) => [p, null])) : {})
-              })
+              // Apaga as chaves (não grava os padrões): os do hardware voltam ao automático.
+              const paths = [
+                ...Object.keys(panelPatchToParams(d)),
+                ...(params.values ? AUTO_MAX_PATHS : [])
+              ]
+              params.set(Object.fromEntries(paths.map((path) => [path, null])))
             }}
           >
             {t('jobQueue.settings.restore', 'Restore defaults')}

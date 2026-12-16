@@ -88,7 +88,7 @@ function ServerSampler({
   return null
 }
 
-/** Every machine's card, the chosen one first; the others are read only while this is on screen. */
+/** Every machine's card, this computer then servers as paired; the others are read only on screen. */
 export function AllHostCards({
   chosen,
   active,
@@ -105,6 +105,7 @@ export function AllHostCards({
   serverDownNotice: string | undefined
   localLabel: string
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const environments = useAppStoreKey('runtimeEnvironments')
   const [sampled, setSampled] = useState<Record<string, ResourceHostSummary>>({})
   const report = useCallback<Report>(
@@ -133,16 +134,26 @@ export function AllHostCards({
     )
   )
   // The web client has no host of its own to read.
-  const readsLocal = active && serverEnvironmentId !== null && !isPairedWebClientWindow()
+  const hasLocal = !isPairedWebClientWindow()
+  const readsLocal = active && serverEnvironmentId !== null && hasLocal
   const otherIds = [...(readsLocal ? ['local'] : []), ...servers.map((server) => server.id)]
+  const chosenId = serverEnvironmentId ?? 'local'
+  const order = [
+    ...new Set([
+      ...(hasLocal ? ['local'] : []),
+      ...environments.map((environment) => environment.id),
+      // A followed server missing from the list keeps its card.
+      ...(serverEnvironmentId ? [serverEnvironmentId] : [])
+    ])
+  ]
+  const chosenName = serverEnvironmentId
+    ? serverLabel || serverEnvironmentId
+    : localLabel || t('resourceManager.hosts.local', 'This computer')
   const hosts = orderHostCards(
+    order,
     chosen,
-    serverEnvironmentId && chosen.length === 0
-      ? unsampledHostSummary(
-          serverEnvironmentId,
-          serverLabel || serverEnvironmentId,
-          serverDownNotice ?? null
-        )
+    chosen.length === 0
+      ? unsampledHostSummary(chosenId, chosenName, serverDownNotice ?? null)
       : null,
     otherIds.flatMap((id) => sampled[id] ?? [])
   )

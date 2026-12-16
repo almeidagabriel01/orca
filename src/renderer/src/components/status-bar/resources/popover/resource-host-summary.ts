@@ -88,11 +88,14 @@ export function unsampledHostSummary(
   return { id, label, isLocal: id === 'local', orca: null, machine: null, counts: null, notice }
 }
 
-/** The chosen machine first; `pending` holds its place beside others while it has no sample. */
+/** Fixed order, whatever is chosen; `pending` holds the chosen machine's place beside others. */
 export function orderHostCards(
+  order: readonly string[],
   chosen: readonly ResourceHostSummary[],
   pending: ResourceHostSummary | null,
   others: readonly ResourceHostSummary[]
 ): ResourceHostSummary[] {
-  return [...chosen, ...(pending && others.length > 0 ? [pending] : []), ...others]
+  const held = pending && others.length > 0 ? [pending] : []
+  const byId = new Map([...others, ...held, ...chosen].map((host) => [host.id, host]))
+  return order.flatMap((id) => byId.get(id) ?? [])
 }

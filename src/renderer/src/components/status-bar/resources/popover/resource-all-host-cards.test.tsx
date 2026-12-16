@@ -77,28 +77,31 @@ function mount(
 const card = (id: string, label: string) => unsampledHostSummary(id, label, null)
 
 describe('AllHostCards', () => {
-  it('lists the chosen machine first and keeps it when another one is down', () => {
+  it('keeps this computer on top and servers as paired, whatever is chosen', () => {
+    const order = ['laptop|ok', 'vps|ok', 'box|ok']
+    expect(mount(['vps', 'box'], [card('local', 'laptop')], null)).toEqual(order)
+    cleanup()
+    expect(mount(['vps', 'box'], [card('box', 'box')], 'box')).toEqual(order)
+  })
+
+  it('keeps a down or unanswered chosen machine in its place', () => {
+    expect(mount(['vps', 'box'], [], 'box', 'box is down')).toEqual([
+      'laptop|ok',
+      'vps|ok',
+      'box|box is down'
+    ])
+    cleanup()
+    expect(mount(['vps'], [], 'vps')).toEqual(['laptop|ok', 'vps|ok'])
+    cleanup()
+    expect(mount(['vps'], [], null)).toEqual(['laptop|ok', 'vps|ok'])
+  })
+
+  it('keeps the chosen machine when another one is down', () => {
     statuses.set('vps', { status: 'unreachable' })
     expect(mount(['vps'], [card('local', 'laptop')], null)).toEqual([
       'laptop|ok',
       "vps|Couldn't reach vps; its resources are unknown."
     ])
-  })
-
-  it('keeps the other machines when the chosen server is down', () => {
-    expect(mount(['vps', 'box'], [], 'vps', 'vps is down')).toEqual([
-      'vps|vps is down',
-      'laptop|ok',
-      'box|ok'
-    ])
-  })
-
-  it('holds the first place for a chosen server that has not answered', () => {
-    expect(mount(['vps'], [], 'vps')).toEqual(['vps|ok', 'laptop|ok'])
-  })
-
-  it('lists a sampled chosen server first, once', () => {
-    expect(mount(['vps'], [card('vps', 'vps')], 'vps')).toEqual(['vps|ok', 'laptop|ok'])
   })
 
   it('lists one machine as before', () => {

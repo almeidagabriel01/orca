@@ -287,7 +287,11 @@ it.each([
           expect(
             screen.queryByRole('menuitem', { name: new RegExp(`${provider}-backup`) })
           ).toBeNull()
-          await act(async () => press(document.activeElement as HTMLElement, 'ArrowLeft'))
+          const focused = document.activeElement
+          expect(focused).toBeInstanceOf(HTMLElement)
+          if (focused instanceof HTMLElement) {
+            await act(async () => press(focused, 'ArrowLeft'))
+          }
         } else {
           const row = screen.getByRole('menuitem', { name: new RegExp(`${provider}-backup`) })
           await act(async () => row.focus())
@@ -328,8 +332,18 @@ it.each([
     expect(measured.calls.filter((method) => method === 'accounts.antigravityList')).toHaveLength(
       21
     )
-    expect(measured.subscriptions).toEqual(['accounts.subscribe', ...loginFollows])
-    expect(measured.releases).toEqual(loginFollows)
+    // Fork: the bar follows each account's chat status once, and agy's chat sign-in card follows
+    // every Antigravity open like its login changes.
+    const forkFollows = ['agentSession.subscribeStatus', 'accounts.antigravityChatSignInSubscribe']
+    const upstreamFollows = (methods: string[]) =>
+      methods.filter((method) => !forkFollows.includes(method))
+    expect(upstreamFollows(measured.subscriptions)).toEqual(['accounts.subscribe', ...loginFollows])
+    expect(upstreamFollows(measured.releases)).toEqual(loginFollows)
+    expect(
+      measured.subscriptions.filter(
+        (method) => method === 'accounts.antigravityChatSignInSubscribe'
+      )
+    ).toHaveLength(10)
     if (pending) {
       await act(async () =>
         measured.ownerStreams[0].onResponse(ready(enabled ? switching : undefined))

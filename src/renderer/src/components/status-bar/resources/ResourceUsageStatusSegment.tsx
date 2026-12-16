@@ -21,7 +21,7 @@ import {
   ResourceUsageCleanupPanel
 } from './popover/resource-usage-cleanup-panel'
 import { renderResourceUsageKillDialog } from './popover/resource-usage-kill-dialog'
-import { ShownHostCard } from './popover/resource-usage-hosts-summary'
+import { AllHostCards } from './popover/resource-all-host-cards'
 import { setAllHostSectionsCollapsed } from './popover/resource-host-section'
 import { HostRecoveryBlock } from './popover/resource-usage-host-notice-row'
 import { LocalOnlyGate } from './popover/resource-usage-machine-scope'
@@ -232,7 +232,14 @@ export const ResourceUsageStatusSegment = React.memo(
                             },
                             t
                           )}
-                        {hostSummaries.length > 0 && <ShownHostCard hosts={hostSummaries} />}
+                        <AllHostCards
+                          chosen={hostSummaries}
+                          active={controller.resourceViewActive}
+                          serverEnvironmentId={serverEnvironmentId}
+                          serverLabel={controller.machine.shownLabel}
+                          serverDownNotice={controller.serverUnknownReason}
+                          localLabel={controller.localLabel}
+                        />
                       </>
                     ),
                     workspaceFilter: controller.workspaceFilter,

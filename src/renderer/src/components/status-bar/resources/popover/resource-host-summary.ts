@@ -78,3 +78,21 @@ export function buildResourceHostSummary({
     notice: null
   }
 }
+
+/** A machine with no sample: its header, and the notice when there is a reason. */
+export function unsampledHostSummary(
+  id: string,
+  label: string,
+  notice: string | null
+): ResourceHostSummary {
+  return { id, label, isLocal: id === 'local', orca: null, machine: null, counts: null, notice }
+}
+
+/** The chosen machine first; alone it lists as before, so a down one gets a card only beside others. */
+export function orderHostCards(
+  chosen: readonly ResourceHostSummary[],
+  chosenDown: ResourceHostSummary | null,
+  others: readonly ResourceHostSummary[]
+): ResourceHostSummary[] {
+  return [...chosen, ...(chosenDown && others.length > 0 ? [chosenDown] : []), ...others]
+}

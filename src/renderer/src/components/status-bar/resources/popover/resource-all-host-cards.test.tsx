@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
+import type { PublicKnownRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { AllHostCards } from './resource-all-host-cards'
 import { unsampledHostSummary, type ResourceHostSummary } from './resource-host-summary'
 
@@ -39,6 +40,18 @@ afterEach(() => {
   statuses.clear()
 })
 
+const environment = (id: string): PublicKnownRuntimeEnvironment => ({
+  id,
+  name: id,
+  createdAt: 1,
+  updatedAt: 1,
+  pairingRevision: 1,
+  lastUsedAt: null,
+  runtimeId: null,
+  endpoints: [],
+  preferredEndpointId: 'ws'
+})
+
 function mount(
   servers: string[],
   chosen: ResourceHostSummary[],
@@ -46,7 +59,7 @@ function mount(
   downNotice?: string
 ): string[] {
   useAppStore.setState({
-    runtimeEnvironments: servers.map((id) => ({ id, name: id }) as never)
+    runtimeEnvironments: servers.map(environment)
   })
   render(
     <AllHostCards

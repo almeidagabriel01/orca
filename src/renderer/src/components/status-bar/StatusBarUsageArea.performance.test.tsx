@@ -130,6 +130,8 @@ function bridge() {
   const ownerStreams: Parameters<Window['api']['runtimeEnvironments']['subscribe']>[1][] = []
   const loginStreams: typeof ownerStreams = []
   const direct = vi.fn(async () => ({ accounts: [], activeAccountId: null }))
+  // Fork: the usage bar always reads this device's Claude/Codex rosters to name its chips.
+  const localRoster = vi.fn(async () => ({ accounts: [], activeAccountId: null }))
   const call = async ({ method }: { method: string }) => {
     calls.push(method)
     switch (method) {
@@ -169,8 +171,8 @@ function bridge() {
   Object.assign(window, {
     api: {
       runtimeEnvironments: { call, subscribe },
-      claudeAccounts: { list: direct },
-      codexAccounts: { list: direct },
+      claudeAccounts: { list: localRoster },
+      codexAccounts: { list: localRoster },
       antigravityAccounts: { list: direct },
       rateLimits: {
         refreshOnOwnerReturn: direct,
@@ -178,7 +180,7 @@ function bridge() {
       }
     }
   })
-  return { calls, subscriptions, releases, ownerStreams, loginStreams, direct }
+  return { calls, subscriptions, releases, ownerStreams, loginStreams, direct, localRoster }
 }
 
 afterEach(() => {
@@ -353,6 +355,7 @@ it.each([
       )
     }
     expect(measured.direct).not.toHaveBeenCalled()
+    expect(measured.localRoster).toHaveBeenCalledTimes(2)
     cleanup()
     expect(measured.releases.filter((method) => method === 'accounts.subscribe')).toEqual([
       'accounts.subscribe'

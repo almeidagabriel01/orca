@@ -142,8 +142,11 @@ it("clears a paired host's settled failure from this window once the host takes 
   hoisted.pairedDockOwner = true
   hoisted.workers = [worker, failed]
   renderStrip(REMOTE)
-  const clear = await screen.findByRole('button', { name: 'Dismiss Cleaner' })
-  expect(screen.getByRole('button', { name: /^Stop Verifier · Review journal$/ })).toBeVisible()
+  // Dismiss needs no owner, so wait for the host's answer that this window owns the dock.
+  expect(
+    await screen.findByRole('button', { name: /^Stop Verifier · Review journal$/ })
+  ).toBeVisible()
+  const clear = screen.getByRole('button', { name: 'Dismiss Cleaner' })
   expect(screen.queryByText(/from the computer it runs on/)).toBeNull()
   fireEvent.click(clear)
   await waitFor(() =>

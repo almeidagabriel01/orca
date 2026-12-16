@@ -13,6 +13,8 @@ import {
   refreshHostEmptyWorkspaceSettings
 } from './host-empty-workspace-settings'
 
+const SEAM_TAB_LIST_FIELDS = ['tabsByWorktree'] as const
+
 // ponytail: fixed wait for the host to publish the agent's tab; a launch receipt would be exact.
 const HOLD_UNTIL_TAB_MS = 20_000
 // Workspaces whose agent this helper is opening; activation and the host's answer both call it.
@@ -27,7 +29,7 @@ function releaseWhenTabArrives(worktreeId: string, release: () => void): void {
     release()
   }
   const timer = setTimeout(done, HOLD_UNTIL_TAB_MS)
-  unsubscribe = subscribeAppStoreKeys(['tabsByWorktree'], () => {
+  unsubscribe = subscribeAppStoreKeys(SEAM_TAB_LIST_FIELDS, () => {
     if (useAppStore.getState().tabsByWorktree[worktreeId]?.length) {
       done()
     }

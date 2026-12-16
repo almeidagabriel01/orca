@@ -48,7 +48,7 @@ function terminalTabTitles(
   }
 }
 
-const terminalSessionKeys = [
+const SEAM_TERMINAL_SESSION_FIELDS = [
   ...workspaceOwnerKeys,
   'agentStatusByPaneKey',
   'tabsByWorktree',
@@ -57,7 +57,7 @@ const terminalSessionKeys = [
   'terminalLayoutsByTabId',
   'codexRestartNoticeByPtyId'
 ] as const
-type TerminalSessionState = Pick<AppState, (typeof terminalSessionKeys)[number]>
+type TerminalSessionState = Pick<AppState, (typeof SEAM_TERMINAL_SESSION_FIELDS)[number]>
 
 /** The agent's real name: task title, display name, chat title, workspace name, then the prompt-derived text. */
 function terminalSessionTitle(
@@ -224,7 +224,7 @@ export function useHostUsageSessions(hosts: readonly string[]): Map<string, Usag
   const hostsKey = hosts.join('|')
   const chatRevision = useChatFeedRevision(hostsKey)
   // Why a string: agent status changes on every tool call; the bar redraws only when a row moves.
-  const terminalsKey = useAppStoreFields(terminalSessionKeys, (state) =>
+  const terminalsKey = useAppStoreFields(SEAM_TERMINAL_SESSION_FIELDS, (state) =>
     hostsKey ? hostTerminalSessionsKey(state, hostsKey, now) : ''
   )
   return useMemo(() => {

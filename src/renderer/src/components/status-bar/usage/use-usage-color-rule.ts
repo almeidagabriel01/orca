@@ -1,4 +1,4 @@
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   normalizeUsageColorRule,
   type UsageColorRule
@@ -6,5 +6,5 @@ import {
 
 /** The user's usage color rule (Settings > Appearance > Status bar). */
 export function useUsageColorRule(): UsageColorRule {
-  return normalizeUsageColorRule(useAppStore((s) => s.settings?.usageColorRule))
+  return normalizeUsageColorRule(useAppStoreKey('settings', (settings) => settings?.usageColorRule))
 }

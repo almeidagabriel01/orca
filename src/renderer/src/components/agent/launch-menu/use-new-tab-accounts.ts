@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
 import { useHostProviderAccounts } from '../../native-chat/composer/controls/host-claude-chat-accounts'
@@ -27,7 +27,7 @@ export function useNewTabAccounts(worktreeId: string | null): PickerAccount[] {
   const target = owner ?? LOCAL
   const snapshot = useHostProviderAccounts(target)
   const { antigravity } = useHostAgentAccountLabels(target, AGY_ONLY)
-  const names = useAppStore((s) => s.settings?.accountNames)
+  const names = useAppStoreKey('settings', (settings) => settings?.accountNames)
   const ownLogin = t('accounts.ownLogin', "This computer's login")
   return useMemo(
     () =>

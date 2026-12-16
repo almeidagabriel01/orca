@@ -200,12 +200,6 @@
       "findUnavailable": "Rechercher dans la page n'est pas disponible pendant la diffusion de cette page à partir de l'hôte distant.",
       "selectionTooLargeToCopy": "La sélection est trop volumineuse pour être copiée depuis une page diffusée par l’hôte distant."
     },
-    "userAgentMigration": {
-      "degradedDescription": "Un ancien choix d'identité de navigateur n'a pas pu être inspecté. Choisissez Nettoyé ou Natif dans les paramètres du navigateur ; les modifications prennent effet après un redémarrage.",
-      "description": "Les paramètres de l'agent utilisateur par profil ont été supprimés. Choisissez Nettoyé ou Natif dans les paramètres du navigateur ; les modifications prennent effet après un redémarrage.",
-      "title": "L'identité du navigateur est désormais à l'échelle de l'application",
-      "openSettings": "Ouvrir les paramètres"
-    },
     "request": {
       "pairedServerWorkspace": "Cet espace de travail s'exécute sur un serveur appairé. Utilisez les onglets de navigateur de ce serveur.",
       "floatingWorkspaceDisabled": "L’espace de travail flottant est désactivé sur cet ordinateur."
@@ -10257,12 +10251,10 @@
           "0c64dc2a64": "Gemini CLI (hérité)",
           "3d245ef7d9": "Codex signale que cette connexion est périmée",
           "589eba1eee": "Réauthentification requise",
-          "b4c9450319": "Aucun compte Codex géré pour {{value0}}. Orca utilisera la connexion Codex par défaut du système de cet environnement jusqu'à ce que vous en ajoutiez un ici.",
           "93c47b333a": "Connexion requise",
           "f2a265f8c7": "Valeur par défaut du système",
           "94d351af4a": "Comptes IA",
           "ef91cfa06b": "Codex",
-          "3fe7862418": "Aucun compte Claude géré pour {{value0}}. Orca utilisera la connexion Claude par défaut du système de cet environnement jusqu'à ce que vous en ajoutiez un ici.",
           "fcc4093fc1": "Utiliser la connexion Codex sur {{value0}}.",
           "26ef4b55be": "Claude",
           "2743cdc0af": "Échec de la mise à jour du compte Claude.",
@@ -10314,10 +10306,7 @@
           "9fec52de4b": "Comment copier le cookie",
           "remoteServerFallback": "le serveur distant",
           "loadAccountsFailed": "Impossible de charger les comptes du fournisseur.",
-          "accountScopePrefix": "Portée des comptes",
           "accountScopeRemoteServerUnnamed": "Serveur distant",
-          "remoteEmptyClaudeAccounts": "Aucun compte Claude géré sur {{value0}}. Il utilise sa connexion Claude par défaut du système ; ajoutez des comptes sur ce serveur.",
-          "remoteEmptyCodexAccounts": "Aucun compte Codex géré sur {{value0}}. Il utilise sa connexion Codex par défaut du système ; ajoutez des comptes sur ce serveur.",
           "codexSystemDefaultCustomProvider": "Fournisseur personnalisé — aucune consommation suivie.",
           "codexSystemDefaultNeedsSignIn": "Aucune connexion Codex trouvée pour {{value0}}.",
           "codexConfigSyncMissingSource": "Codex utilise toujours les derniers paramètres synchronisés car {{value0}} est absent. Restaurez ce fichier pour reprendre la synchronisation.",
@@ -10362,7 +10351,6 @@
               "9447604f08": "Clé API OpenCode Go"
             }
           },
-          "remoteScopeLocalAccountsKeptHostPicker": "Les comptes gérés sur ce bureau sont inchangés. Choisissez cet ordinateur dans le menu Hôte en haut des Paramètres pour les afficher.",
           "apiKeyUpdateFailed": "Échec de la mise à jour de la clé API MiniMax.",
           "91a1b78e67": "Emplacement des comptes",
           "699680a328": "Supprimer le compte",
@@ -18514,7 +18502,6 @@
           "16a9f0446a": "Aucun réglage Ghostty à importer",
           "ad19e5c916": "Importation…",
           "906c4373fe": "paramètres",
-          "moreTerminalOptions": "Plus d'options du terminal, dont la police, le curseur et la palette, dans <settings>Paramètres → Terminal</settings>",
           "8ca01945f2": "Séparateurs"
         },
         "use": {
@@ -21974,22 +21961,6 @@
       },
       "ShortcutKeyCombo": {
         "07eb4985a1": "Appuyez deux fois sur {{value0}}"
-      },
-      "star": {
-        "nag": {
-          "StarNagToastHost": {
-            "starredThanks": "Étoile ajoutée — merci !",
-            "githubOpened": "GitHub ouvert",
-            "opening": "Ouverture…",
-            "starring": "Ajout de l'étoile…",
-            "openGithub": "Ouvrir GitHub",
-            "starOnGithub": "Mettre une étoile sur GitHub",
-            "onboardingCompleted": "Prise en main terminée !",
-            "body": "Si Orca vous plaît jusqu'ici, une étoile GitHub aide d'autres développeurs à le découvrir.",
-            "dismiss": "Ignorer",
-            "later": "Plus tard"
-          }
-        }
       },
       "nativeChat": {
         "contextMenu": {
@@ -28663,12 +28634,9 @@
     "claude": {
       "added": "Compte ajouté. Sélectionnez-le pour l'utiliser pour le prochain Claude que vous démarrez.",
       "nextLaunch": "{{value0}} → {{value1}}. Le prochain terminal Claude que vous démarrez utilisera ce compte. Les terminaux Claude en cours conservent leur compte.",
-      "systemDefault": "Valeur par défaut du système",
       "unnamedAccount": "Compte Claude",
-      "systemDefaultNamed": "Système par défaut : {{value0}}",
       "systemDefaultMissingSignIn": "Aucune connexion Claude trouvée pour {{value0}}.",
       "systemDefaultExpiredSignIn": "La connexion Claude pour {{value0}} nécessite une nouvelle connexion.",
-      "systemDefaultIsSaved": "Système par défaut est connecté en tant que {{value0}}, qui est aussi un compte enregistré. Une version antérieure d'Orca a peut-être copié cette connexion à cet endroit. S'il ne s'agit pas de votre propre connexion, sélectionnez Système par défaut et exécutez claude /login.",
       "systemDefaultIsSavedDismiss": "Ignorer",
       "signInRequired": "Reconnectez-vous pour utiliser ce compte",
       "signInAgain": "Se reconnecter",

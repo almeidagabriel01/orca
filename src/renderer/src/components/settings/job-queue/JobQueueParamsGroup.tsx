@@ -15,7 +15,7 @@ import {
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useQueueParams, type QueueParams } from './use-queue-params'
 
 // Lista literal e nome próprio: o extrator de traduções resolve `${id}` por ela.
@@ -272,7 +272,7 @@ function RemoteParams({ id, name }: { id: string; name: string }): React.JSX.Ele
 }
 
 export function RemoteQueueParams(): React.JSX.Element {
-  const environments = useAppStore((state) => state.runtimeEnvironments)
+  const environments = useAppStoreKey('runtimeEnvironments')
   return (
     <>
       {environments.map(({ id, name }) => (

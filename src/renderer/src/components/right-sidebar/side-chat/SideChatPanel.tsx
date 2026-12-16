@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { MessageSquareText, PanelRightClose, Plus, X } from 'lucide-react'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
@@ -80,7 +81,10 @@ type NewSideChat = {
 /** Starts a side chat from the workspace's focused center chat, as `/side` does with no question. */
 function useNewSideChat(worktreeId: string): NewSideChat {
   const t = useTranslate()
-  const sourceTab = useAppStore((s) => selectFocusedChatTab(s, worktreeId))
+  const sourceTab = useAppStoreFields(
+    ['groupsByWorktree', 'activeGroupIdByWorktree', 'unifiedTabsByWorktree'],
+    (s) => selectFocusedChatTab(s, worktreeId)
+  )
   const sourceTabId = sourceTab?.id
   const sideChat = useSideChatSourceStore((s) => (sourceTabId ? s.byTabId[sourceTabId] : undefined))
   const [starting, setStarting] = useState(false)
@@ -321,10 +325,11 @@ function DockedChatSwitchItem({
 /** Hosts the active worktree's docked chats; the chat itself is the retained center slot, anchored over the body here. */
 export default function SideChatPanel(): React.JSX.Element {
   useSideChatDockFocusTracking()
-  const worktreeId = useAppStore((s) => s.activeWorktreeId)
-  const dockedTabs = useAppStore(
-    useShallow((s) =>
-      worktreeId ? (s.unifiedTabsByWorktree[worktreeId] ?? []).filter(isDockedChatTab) : []
+  const worktreeId = useAppStoreKey('activeWorktreeId')
+  const dockedTabs = useAppStoreKey(
+    'unifiedTabsByWorktree',
+    useShallow((tabsByWorktree) =>
+      worktreeId ? (tabsByWorktree[worktreeId] ?? []).filter(isDockedChatTab) : []
     )
   )
   const selectedTabId = useSideChatDockStore((s) =>

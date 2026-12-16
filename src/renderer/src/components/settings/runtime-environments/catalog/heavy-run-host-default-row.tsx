@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -53,7 +53,7 @@ export function HeavyRunHostDefaultRow({
   const hosts = useRunHostCandidates().filter(
     (host) => allowLocalRuntime || host.id !== LOCAL_EXECUTION_HOST_ID
   )
-  const value = useAppStore((state) => state.settings?.heavyRunHostDefault ?? null)
+  const value = useAppStoreKey('settings', (settings) => settings?.heavyRunHostDefault ?? null)
   const options: RunHostChoiceOption[] = hosts.map((host) => ({
     hostId: host.id,
     label: translateHostDisplayLabel(host, t)

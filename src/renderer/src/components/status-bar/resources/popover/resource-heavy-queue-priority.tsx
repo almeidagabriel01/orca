@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { resolveSchedulerSettings } from '../../../../../../shared/job-scheduler/job-scheduler-settings'
 import type {
@@ -38,7 +38,7 @@ export function useHeavyPriority(
   runTask: ReturnType<typeof useHeavyQueueActions>['runTask']
 ): HeavyPriority {
   const t = useTranslate()
-  const settings = useAppStore((state) => state.settings)
+  const settings = useAppStoreKey('settings')
   const updateSettings = appStoreActions.updateSettings
   const local = hostId === 'local'
   const resolved = resolveSchedulerSettings(settings?.jobScheduler)

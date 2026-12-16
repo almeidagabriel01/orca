@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { antigravityAccountName } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
 import { selectAntigravityAccount } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import { useAgyAccountList } from '@/runtime/provider-accounts/sign-in/agy-account-list-store'
@@ -90,7 +90,7 @@ export function AntigravityChatSwitcherMenu({
   const [open, setOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
   const focusHandoff = useStatusBarMenuFocusHandoff()
-  const accountNames = useAppStore((s) => s.settings?.accountNames)
+  const accountNames = useAppStoreKey('settings', (settings) => settings?.accountNames)
   const { state, activeAccountId, selectedAccountId, refresh, apply, captureSequence } =
     useAgyAccountList(owner, HOST, { follow: true })
 

@@ -2,7 +2,10 @@ import { useCallback } from 'react'
 import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
-import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import {
+  useAppStoreWithHostStatuses,
+  useRuntimeStatusByEnvironmentId
+} from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { selectAgentLaunchRouteView } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { useChatProgramFactsVersion } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
 import { recomputeOn } from '@/lib/recompute-on'
@@ -34,9 +37,6 @@ import {
   isDisconnectedRuntimeHostState,
   runtimeHostConnectionStateForEntry
 } from '@/runtime/hosts/connections/runtime-host-connection-state'
-import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
-
-const selectHostStatuses = (_state: unknown, statuses: RuntimeStatuses): RuntimeStatuses => statuses
 
 export function useAiVaultPanelSessionResume(args: {
   sessions: readonly AiVaultSession[]
@@ -79,7 +79,7 @@ export function useAiVaultPanelSessionResume(args: {
     [workspaceId, getSessionWorktreeInfo, ownerWorkspaces, repos, resumeTargetState]
   )
   // A synced copy resumes on the host that recorded it, so its row follows that host's connection.
-  const hostStatuses = useAppStoreWithHostStatuses(selectHostStatuses)
+  const hostStatuses = useRuntimeStatusByEnvironmentId()
   const isHostOffline = useCallback(
     (hostId: string) => {
       const host = parseExecutionHostId(hostId)

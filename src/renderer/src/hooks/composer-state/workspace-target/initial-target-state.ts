@@ -29,7 +29,7 @@ import { isWorkspaceStatusId } from '../../../../../shared/workspace/status/work
 import { resolveWorkspaceCreationTarget } from '@/lib/workspace/creation/project-host-workspace-target'
 import { findActionableFolderProjectGroup } from '@/lib/workspace/creation/new-workspace-project-options'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 export function useComposerInitialTargetState(input: ComposerInitialTargetStateInput) {
   const {
@@ -54,8 +54,11 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
     workspaceStatuses
   } = input
   const { resolveInitialWorkspaceRunSeed } = decisions
-  const projectRunHostIds = useAppStore((state) => state.settings?.projectRunHostIds)
-  const heavyRunHostDefault = useAppStore((state) => state.settings?.heavyRunHostDefault)
+  const projectRunHostIds = useAppStoreKey('settings', (settings) => settings?.projectRunHostIds)
+  const heavyRunHostDefault = useAppStoreKey(
+    'settings',
+    (settings) => settings?.heavyRunHostDefault
+  )
 
   const draftRepoId = persistDraft ? (newWorkspaceDraft?.repoId ?? null) : null
 

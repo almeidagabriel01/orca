@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useShallow } from '@/store/shallow'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AccountNames } from '../../../../shared/agent-accounts/account-names'
 import { planAccountNamesSync } from '../../../../shared/agent-accounts/account-name-identity'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -53,10 +53,11 @@ function requestSync(environmentId: string): void {
 
 /** Keeps account names global: syncs each saved host on connect, on its account updates, and on local renames. */
 export function useAccountNamesSync(): void {
-  const idsKey = useAppStore(
-    useShallow((s) => s.runtimeEnvironments.map((environment) => environment.id))
+  const idsKey = useAppStoreKey(
+    'runtimeEnvironments',
+    useShallow((environments) => environments.map((environment) => environment.id))
   ).join('|')
-  const localNames = useAppStore((s) => s.settings?.accountNames)
+  const localNames = useAppStoreKey('settings', (settings) => settings?.accountNames)
 
   useEffect(() => {
     const ids = idsKey ? idsKey.split('|') : []

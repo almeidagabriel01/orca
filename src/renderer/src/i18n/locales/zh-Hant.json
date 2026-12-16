@@ -10487,12 +10487,10 @@
           "0c64dc2a64": "Gemini CLI（舊版）",
           "3d245ef7d9": "Codex 報告此登入已過時",
           "589eba1eee": "需要重新驗證",
-          "b4c9450319": "{{value0}} 沒有受管理的 Codex 帳戶。Orca 將使用該環境的系統預設 Codex 登入，直到你在此處新增一個。",
           "93c47b333a": "需要登入",
           "f2a265f8c7": "系統預設",
           "94d351af4a": "AI 帳戶",
           "ef91cfa06b": "Codex",
-          "3fe7862418": "{{value0}} 沒有受管理的 Claude 帳戶。Orca 將使用該環境的系統預設 Claude 登入，直到你在此處新增一個。",
           "fcc4093fc1": "使用 {{value0}} 上的 Codex 登入資訊。",
           "26ef4b55be": "Claude",
           "2743cdc0af": "Claude 帳戶更新失敗。",
@@ -10544,10 +10542,7 @@
           "9fec52de4b": "如何複製 Cookie",
           "remoteServerFallback": "遠端伺服器",
           "loadAccountsFailed": "無法載入供應商帳戶。",
-          "accountScopePrefix": "帳戶範圍",
           "accountScopeRemoteServerUnnamed": "遠端伺服器",
-          "remoteEmptyClaudeAccounts": "{{value0}} 上沒有受管理的 Claude 帳戶。它使用其系統預設的 Claude 登入；請在該伺服器上新增帳戶。",
-          "remoteEmptyCodexAccounts": "{{value0}} 上沒有受管理的 Codex 帳戶。它使用其系統預設的 Codex 登入；請在該伺服器上新增帳戶。",
           "codexSystemDefaultCustomProvider": "自訂供應商 — 不追蹤用量。",
           "codexSystemDefaultNeedsSignIn": "未找到 {{value0}} 的 Codex 登入資訊。",
           "codexConfigSyncMissingSource": "由於缺少 {{value0}}，Codex 仍在使用上次同步的設定。請恢復該檔案以恢復同步。",
@@ -10588,7 +10583,6 @@
               "9447604f08": "OpenCode Go API 金鑰"
             }
           },
-          "remoteScopeLocalAccountsKeptHostPicker": "在此桌面上管理的帳戶保持不變。請在設定頂端的「主機」選單中選擇「本機」以檢視它們。",
           "apiKeyUpdateFailed": "MiniMax API 金鑰更新失敗。",
           "91a1b78e67": "帳戶位置",
           "699680a328": "移除帳戶",
@@ -18669,7 +18663,6 @@
           "16a9f0446a": "找不到要匯入的 Ghostty 設定",
           "ad19e5c916": "匯入中…",
           "906c4373fe": "設定",
-          "moreTerminalOptions": "更多終端機選項（包括字型、游標和配色）位於 <settings>設定 → 終端機</settings>",
           "8ca01945f2": "分隔線"
         },
         "use": {
@@ -22082,22 +22075,6 @@
       },
       "ShortcutKeyCombo": {
         "07eb4985a1": "連按兩下 {{value0}}"
-      },
-      "star": {
-        "nag": {
-          "StarNagToastHost": {
-            "starredThanks": "已加星，謝謝！",
-            "githubOpened": "已開啟 GitHub",
-            "opening": "正在開啟…",
-            "starring": "正在加星…",
-            "openGithub": "開啟 GitHub",
-            "starOnGithub": "在 GitHub 上加星",
-            "onboardingCompleted": "入門流程已完成！",
-            "body": "如果你目前喜歡 Orca，在 GitHub 上加星可以幫助其他開發者發現它。",
-            "dismiss": "關閉",
-            "later": "稍後"
-          }
-        }
       },
       "nativeChat": {
         "contextMenu": {
@@ -28355,12 +28332,9 @@
     "claude": {
       "added": "已新增帳戶。選擇它即可將其用於你下次啟動的 Claude。",
       "nextLaunch": "{{value0}} → {{value1}}。你下次啟動的 Claude 終端機將使用它。正在執行的 Claude 終端機會保留其帳戶。",
-      "systemDefault": "系統預設",
       "unnamedAccount": "Claude 帳戶",
-      "systemDefaultNamed": "系統預設：{{value0}}",
       "systemDefaultMissingSignIn": "未找到 {{value0}} 的 Claude 登入資訊。",
       "systemDefaultExpiredSignIn": "{{value0}} 的 Claude 登入需要重新登入。",
-      "systemDefaultIsSaved": "系統預設已登入為 {{value0}}，它同時也是一個已儲存的帳戶。較早版本的 Orca 可能已將那個登入資訊複製到那裡。如果它不是你自己的登入資訊，請選擇系統預設並執行 claude /login。",
       "systemDefaultIsSavedDismiss": "關閉",
       "signInRequired": "請重新登入以使用此帳戶",
       "signInAgain": "重新登入",

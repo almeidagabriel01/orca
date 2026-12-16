@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
@@ -102,11 +102,15 @@ export function ProjectRunHostRadioItems({
 /** Mounted inside the open menu, so its store subscriptions live only while it is shown. */
 export function ProjectRunHostMenuSection({ repo }: { repo: Repo }): React.JSX.Element | null {
   const t = useTranslate()
-  const projectHostSetups = useAppStore(
+  const projectHostSetups = useAppStoreFields(
+    ['repos', 'projects', 'projectHostSetups'],
     (state) => getProjectHostSetupProjectionFromState(state).setups
   )
-  const projectRunHostIds = useAppStore((state) => state.settings?.projectRunHostIds)
-  const heavyRunHostDefault = useAppStore((state) => state.settings?.heavyRunHostDefault)
+  const projectRunHostIds = useAppStoreKey('settings', (settings) => settings?.projectRunHostIds)
+  const heavyRunHostDefault = useAppStoreKey(
+    'settings',
+    (settings) => settings?.heavyRunHostDefault
+  )
   // Same configured-only registry the composer resolves against, so every option is creatable.
   const hostOptions = useRunHostCandidates()
   const projectId = getRepoRunHostProjectId(repo, projectHostSetups)

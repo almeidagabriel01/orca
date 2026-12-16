@@ -21,4 +21,7 @@ jobs:
         with:
           native-runtime: node
       - run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+      - run: pnpm --dir mobile install --frozen-lockfile
+      - run: pnpm test src/renderer/src/components/native-chat/tools/tasks/NativeChatStructuredSessionStatus.test.tsx
+        continue-on-error: true
       - run: pnpm check:changed --base=2ffe3b36164c5f50213bde5436160c62df3a2e28

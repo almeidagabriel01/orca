@@ -1,5 +1,6 @@
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { CLAUDE_IDLE_RENEWAL_MINUTES_OPTIONS } from '../../../../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
 import { Label } from '../../../ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select'
@@ -8,8 +9,8 @@ import { translateSearchKeyword, uniqueKeywords } from '../../search/settings-se
 
 export function ClaudeIdleRenewalSetting(): React.JSX.Element {
   const t = useTranslate()
-  const minutes = useAppStore((state) => state.claudeIdleRenewalMinutes)
-  const setMinutes = useAppStore((state) => state.setClaudeIdleRenewalMinutes)
+  const minutes = useAppStoreKey('claudeIdleRenewalMinutes')
+  const setMinutes = appStoreActions.setClaudeIdleRenewalMinutes
   const title = t('accounts.claude.idleRenewal.title', 'Renew idle Claude sign-ins')
   const description = t(
     'accounts.claude.idleRenewal.description',

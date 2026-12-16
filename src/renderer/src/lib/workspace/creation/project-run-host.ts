@@ -8,6 +8,8 @@ import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-hos
 import { useMemo } from 'react'
 import type { Translate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getRepoWorkspaceCreationTargetHint } from './project-host-workspace-target'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { buildHeavyRunHostRegistry } from '../../../../../shared/execution-host/heavy-run-hosts'
@@ -55,11 +57,11 @@ export function getRepoRunHostProjectId(
 
 /** Hosts that run the heavy queue: this computer and paired Orca servers, never SSH aliases. */
 export function useRunHostCandidates(): ExecutionHostRegistryEntry[] {
-  const repos = useAppStore((state) => state.repos)
-  const settings = useAppStore((state) => state.settings)
-  const sshTargetLabels = useAppStore((state) => state.sshTargetLabels)
-  const sshConnectionStates = useAppStore((state) => state.sshConnectionStates)
-  const runtimeEnvironments = useAppStore((state) => state.runtimeEnvironments)
+  const repos = useAppStoreKey('repos')
+  const settings = useAppStoreKey('settings')
+  const sshTargetLabels = useAppStoreKey('sshTargetLabels')
+  const sshConnectionStates = useAppStoreKey('sshConnectionStates')
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
   return useMemo(
     () =>
@@ -99,13 +101,15 @@ export function getGlobalRunHostLabel(
 
 /** null clears the project's choice so it follows the global default again. */
 export function setProjectRunHost(projectId: string, hostId: ExecutionHostId | null): void {
-  const { settings, updateSettings } = useAppStore.getState()
+  const { settings } = useAppStore.getState()
   const { [projectId]: _previous, ...rest } = settings?.projectRunHostIds ?? {}
-  void updateSettings({ projectRunHostIds: hostId ? { ...rest, [projectId]: hostId } : rest })
+  void appStoreActions.updateSettings({
+    projectRunHostIds: hostId ? { ...rest, [projectId]: hostId } : rest
+  })
 }
 
 export function setHeavyRunHostDefault(hostId: ExecutionHostId | null): void {
-  void useAppStore.getState().updateSettings({ heavyRunHostDefault: hostId })
+  void appStoreActions.updateSettings({ heavyRunHostDefault: hostId })
 }
 
 /** A saved host no longer in the list (e.g. an SSH alias saved by fork.2): its name, else null. */

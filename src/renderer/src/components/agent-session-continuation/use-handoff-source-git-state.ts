@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
 import { branchName } from '@/lib/source-control/branches/branch-name'
 import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
@@ -26,9 +27,12 @@ export function useHandoffSourceGitState(input: {
   executionHostId?: ExecutionHostId
 }): { state: HandoffSourceGitState; refresh(): void } {
   const { worktreeId, enabled, executionHostId } = input
-  const worktree = useAppStore((state) => findWorktreeById(state, worktreeId, executionHostId))
-  const connectionId = useAppStore(
-    (state) => state.repos.find((repo) => repo.id === worktree?.repoId)?.connectionId
+  const worktree = useAppStoreFields(workspaceOwnerKeys, (state) =>
+    findWorktreeById(state, worktreeId, executionHostId)
+  )
+  const connectionId = useAppStoreKey(
+    'repos',
+    (repos) => repos.find((repo) => repo.id === worktree?.repoId)?.connectionId
   )
   const target = useWorktreeGitOwnerTarget(worktreeId, executionHostId)
   const worktreePath = worktree?.path

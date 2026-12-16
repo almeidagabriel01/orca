@@ -1,16 +1,17 @@
 import type React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { translateSearchKeyword, uniqueKeywords } from '../search/settings-search-keywords'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
   const t = useTranslate()
-  const showFable = useAppStore((s) => s.statusBarShowFable)
-  const setShowFable = useAppStore((s) => s.setStatusBarShowFable)
-  const showAntigravityClaudeGpt = useAppStore((s) => s.statusBarShowAntigravityClaudeGpt)
-  const setShowAntigravityClaudeGpt = useAppStore((s) => s.setStatusBarShowAntigravityClaudeGpt)
+  const showFable = useAppStoreKey('statusBarShowFable')
+  const setShowFable = appStoreActions.setStatusBarShowFable
+  const showAntigravityClaudeGpt = useAppStoreKey('statusBarShowAntigravityClaudeGpt')
+  const setShowAntigravityClaudeGpt = appStoreActions.setStatusBarShowAntigravityClaudeGpt
 
   const fableTitle = t(
     'components.status-bar.usage.secondaryPools.showFable',

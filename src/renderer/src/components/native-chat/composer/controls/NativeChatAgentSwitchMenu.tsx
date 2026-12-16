@@ -25,7 +25,7 @@ import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
 import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { useAccountOwnerUsage } from '@/components/status-bar/usage/use-owner-usage-rate-limits'
 import { useNativeChatOrcaStopView } from '../../messages/notices/native-chat-orca-stop-context'
@@ -69,10 +69,7 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
   const [accountsRevision, setAccountsRevision] = useState(0)
   const hostAccounts = useHostProviderAccounts(target, accountsRevision)
   const owner = useMemo<AccountOwner>(() => ({ target, wslHostDistro: null }), [target])
-  const ownerUsage = useAccountOwnerUsage(
-    owner,
-    useAppStore((state) => state.rateLimits)
-  )
+  const ownerUsage = useAccountOwnerUsage(owner, useAppStoreKey('rateLimits'))
   // Set only where a usage-limit row provides it; the composer has no schedule to name.
   const stop = useNativeChatOrcaStopView()
   const auto = stop.usageLimitTurnItemId === null ? null : stop.usageLimitAutoContinue
@@ -140,9 +137,7 @@ export function NativeChatAgentSwitchMenuView({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const display = normalizeUsagePercentageDisplay(
-    useAppStore((state) => state.usagePercentageDisplay)
-  )
+  const display = normalizeUsagePercentageDisplay(useAppStoreKey('usagePercentageDisplay'))
   const [confirming, setConfirming] = useState<SwitchRow | null>(null)
   // The host refused because a turn is running, which this client hadn't seen yet.
   const [refused, setRefused] = useState(false)

@@ -1,5 +1,6 @@
 import { withProjectAgentLaunchDefaults } from '../../../../shared/agent-launch/choices/project-agent-launch-defaults'
-import { useAppStateValue, useAppViewExternalStore } from '@/store/retained-views/app-state-view'
+import { useAppViewExternalStore } from '@/store/retained-views/app-state-view'
+import { useAppStoreKey, useAppStoreKeyWhen } from '@/store/use-app-store-keys'
 import { useCallback, useMemo } from 'react'
 import { useShallow } from '@/store/shallow'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
@@ -57,10 +58,14 @@ export { findLaunchProjectRepo }
 
 /** The default agent the workspace's project sets for itself, if any. */
 export function useProjectDefaultTuiAgent(workspace: ProspectiveWorkspace) {
-  return useAppStateValue(
-    (state) =>
-      findLaunchProjectRepo(state, workspace, workspace.executionHostId ?? LOCAL_EXECUTION_HOST_ID)
-        ?.agentLaunchDefaults?.defaultTuiAgent
+  return useAppStoreKey(
+    'repos',
+    (repos) =>
+      findLaunchProjectRepo(
+        { repos },
+        workspace,
+        workspace.executionHostId ?? LOCAL_EXECUTION_HOST_ID
+      )?.agentLaunchDefaults?.defaultTuiAgent
   )
 }
 
@@ -187,8 +192,14 @@ export function useHostAgentMenuSettings(
   active: boolean,
   open: boolean
 ) {
-  const project = useAppStateValue((state) =>
-    owner?.workspace ? findLaunchProjectRepo(state, owner.workspace, owner.executionHostId) : null
+  const project = useAppStoreKeyWhen(
+    Boolean(owner?.workspace),
+    'repos',
+    (repos) =>
+      owner?.workspace
+        ? findLaunchProjectRepo({ repos }, owner.workspace, owner.executionHostId)
+        : null,
+    null
   )
   const host = parseExecutionHostId(owner?.executionHostId)
   const environmentId = host?.kind === 'runtime' ? host.environmentId : undefined

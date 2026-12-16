@@ -5,14 +5,14 @@ import {
 } from '../../../../../shared/nine-router/nine-router-contract'
 import { resolveNineRouterRefreshMs } from '../../../../../shared/nine-router/nine-router-settings'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 export type NineRouterReading = { usage: NineRouterUsage; readAt: number }
 
 /** 9router's limits for the status bar: read now and on the Settings interval, paused while hidden. */
 export function useNineRouterUsage(enabled: boolean): NineRouterReading | null {
   const pollMs = resolveNineRouterRefreshMs(
-    useAppStore((s) => s.settings?.nineRouterUsageRefreshSeconds)
+    useAppStoreKey('settings', (settings) => settings?.nineRouterUsageRefreshSeconds)
   )
   const [reading, setReading] = useState<NineRouterReading | null>(null)
   useEffect(() => {

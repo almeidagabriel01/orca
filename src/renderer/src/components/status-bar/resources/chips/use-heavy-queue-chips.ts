@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -53,9 +52,13 @@ async function readLocal(): Promise<HeavyQueueChipOutcome> {
 export function useHeavyQueueChips(): HeavyQueueChipHost[] {
   const t = useTranslate()
   // Same host set the Resource Manager samples, read unconditionally (its slices go empty when closed).
-  const repos = useAppStore((s) => getResourceUsageRepos(s, true))
-  const gitWorktrees = useAppStore((s) => getResourceUsageAllWorktrees(s, true))
-  const folders = useAppStore((s) => getResourceUsageFolderWorkspaces(s, true))
+  const repos = useAppStoreFields(['repos'], (s) => getResourceUsageRepos(s, true))
+  const gitWorktrees = useAppStoreFields(['worktreesByRepo'], (s) =>
+    getResourceUsageAllWorktrees(s, true)
+  )
+  const folders = useAppStoreFields(['folderWorkspaces'], (s) =>
+    getResourceUsageFolderWorkspaces(s, true)
+  )
   const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const environmentKey = useMemo(
     () =>

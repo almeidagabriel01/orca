@@ -11,7 +11,7 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { normalizeAgentSessionConversationName } from '../../../../../../shared/agent-session/conversation-naming/agent-session-conversation-name'
 import { getTranslatedExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   readRuntimeStatuses,
   type RuntimeStatuses
@@ -133,7 +133,7 @@ export function useHandoffContinuationPlace(
   continuedTo: AgentSessionContinuedTo | null
 ): HandoffContinuationPlace | null {
   const statuses = useRuntimeStatusByEnvironmentId()
-  const environments = useAppStore((s) => s.runtimeEnvironments)
+  const environments = useAppStoreKey('runtimeEnvironments')
   const [ownInstallationId, setOwnInstallationId] = useState<string | null>(null)
   const marked = continuedTo !== null
   useEffect(() => {

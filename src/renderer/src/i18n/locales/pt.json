@@ -1665,12 +1665,6 @@
       "findUnavailable": "Localizar na página não está disponível enquanto esta página é transmitida do host remoto.",
       "selectionTooLargeToCopy": "A seleção é grande demais para ser copiada de uma página transmitida pelo host remoto."
     },
-    "userAgentMigration": {
-      "degradedDescription": "Não foi possível inspecionar uma escolha antiga de identidade do navegador. Escolha Limpo ou Nativo nas configurações do Navegador; as alterações têm efeito após reiniciar.",
-      "description": "As configurações de user agent por perfil foram removidas. Escolha Limpo ou Nativo nas configurações do Navegador; as alterações têm efeito após reiniciar.",
-      "title": "A identidade do navegador agora é global no aplicativo",
-      "openSettings": "Abrir Configurações"
-    },
     "request": {
       "pairedServerWorkspace": "Este espaço de trabalho está em um servidor pareado. Use as abas do navegador desse servidor.",
       "floatingWorkspaceDisabled": "O espaço de trabalho flutuante está desativado neste computador."
@@ -6122,7 +6116,6 @@
           "16a9f0446a": "Nenhuma configuração do Ghostty encontrada para importar",
           "ad19e5c916": "Importando…",
           "906c4373fe": "configurações",
-          "moreTerminalOptions": "Mais opções do terminal, como fonte, cursor e paleta, em <settings>Configurações → Terminal</settings>",
           "8ca01945f2": "Divisores"
         },
         "use": {
@@ -7398,12 +7391,10 @@
           "0c64dc2a64": "Gemini CLI (versão legada)",
           "3d245ef7d9": "O Codex informou que este login está desatualizado",
           "589eba1eee": "Precisa reautenticar",
-          "b4c9450319": "Nenhuma conta gerenciada do Codex para {{value0}}. O Orca usará o login padrão do sistema do Codex nesse ambiente até que você adicione uma aqui.",
           "93c47b333a": "Precisa entrar",
           "f2a265f8c7": "Padrão do sistema",
           "94d351af4a": "Contas de IA",
           "ef91cfa06b": "Codex",
-          "3fe7862418": "Nenhuma conta gerenciada do Claude para {{value0}}. O Orca usará o login padrão do sistema do Claude nesse ambiente até que você adicione uma aqui.",
           "fcc4093fc1": "Usar o login do Codex em {{value0}}.",
           "26ef4b55be": "Claude",
           "2743cdc0af": "Falha ao atualizar a conta do Claude.",
@@ -7455,10 +7446,7 @@
           "9fec52de4b": "Como copiar o cookie",
           "remoteServerFallback": "o servidor remoto",
           "loadAccountsFailed": "Não foi possível carregar as contas de provedor.",
-          "accountScopePrefix": "Escopo da conta",
           "accountScopeRemoteServerUnnamed": "Servidor remoto",
-          "remoteEmptyClaudeAccounts": "Nenhuma conta gerenciada do Claude em {{value0}}. Ele usa o login padrão do sistema para o Claude; adicione contas nesse servidor.",
-          "remoteEmptyCodexAccounts": "Nenhuma conta gerenciada do Codex em {{value0}}. Ele usa o login padrão do sistema para o Codex; adicione contas nesse servidor.",
           "codexSystemDefaultCustomProvider": "Provedor personalizado — nenhum uso rastreado.",
           "codexSystemDefaultNeedsSignIn": "Nenhum login do Codex foi encontrado para {{value0}}.",
           "codexConfigSyncMissingSource": "O Codex ainda está usando as configurações da última sincronização porque {{value0}} está ausente. Restaure esse arquivo para retomar a sincronização.",
@@ -7503,7 +7491,6 @@
               "9447604f08": "Chave de API do OpenCode Go"
             }
           },
-          "remoteScopeLocalAccountsKeptHostPicker": "As contas gerenciadas neste computador não são alteradas. Escolha este computador no menu Host no topo das Configurações para vê-las.",
           "apiKeyUpdateFailed": "Falha ao atualizar a chave de API do MiniMax.",
           "91a1b78e67": "Local da Conta",
           "699680a328": "Remover Conta",
@@ -23496,22 +23483,6 @@
         "noGitLabWorkTitle": "Nenhum trabalho do GitLab",
         "noGitLabWorkDescription": "Nenhum trabalho do GitLab corresponde a este filtro."
       },
-      "star": {
-        "nag": {
-          "StarNagToastHost": {
-            "starredThanks": "Estrela dada — obrigado!",
-            "githubOpened": "GitHub aberto",
-            "opening": "Abrindo…",
-            "starring": "Dando estrela…",
-            "openGithub": "Abrir GitHub",
-            "starOnGithub": "Dar estrela no GitHub",
-            "onboardingCompleted": "Integração concluída!",
-            "body": "Se você está gostando do Orca até agora, uma estrela no GitHub ajuda outros desenvolvedores a descobri-lo.",
-            "dismiss": "Descartar",
-            "later": "Mais tarde"
-          }
-        }
-      },
       "worktree": {
         "creation": {
           "WorktreeCreationPanel": {
@@ -28896,12 +28867,9 @@
     "claude": {
       "added": "Conta adicionada. Selecione-a para usar no próximo Claude que iniciar.",
       "nextLaunch": "{{value0}} → {{value1}}. O próximo Claude que você iniciar usará essa conta. Sessões em execução mantêm suas contas.",
-      "systemDefault": "Padrão do sistema",
       "unnamedAccount": "Conta do Claude",
-      "systemDefaultNamed": "Padrão do sistema: {{value0}}",
       "systemDefaultMissingSignIn": "Nenhum login do Claude foi encontrado para {{value0}}.",
       "systemDefaultExpiredSignIn": "O login do Claude para {{value0}} precisa de um novo login.",
-      "systemDefaultIsSaved": "O Padrão do sistema está conectado como {{value0}}, que também é uma conta salva. Uma versão anterior do Orca pode ter copiado esse login para lá. Se não for seu próprio login, selecione Padrão do sistema e execute claude /login.",
       "systemDefaultIsSavedDismiss": "Dispensar",
       "idleRenewal": {
         "title": "Renovar logins parados do Claude",

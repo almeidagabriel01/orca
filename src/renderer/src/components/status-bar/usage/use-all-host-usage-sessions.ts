@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from '@/store/shallow'
 import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   readOwnerAccounts,
   subscribeOwnerAccounts
@@ -54,8 +54,9 @@ export function useAllHostUsageSessions(
   localRosters: LocalUsageAccountRosters
 ): UsageAgentSession[] {
   const ownerKey = usageHostKey(owner)
-  const environmentIds = useAppStore(
-    useShallow((s) => s.runtimeEnvironments.map((environment) => environment.id))
+  const environmentIds = useAppStoreKey(
+    'runtimeEnvironments',
+    useShallow((environments) => environments.map((environment) => environment.id))
   )
   const others = useMemo(
     () => ['local', ...environmentIds].filter((key) => key !== ownerKey),
@@ -65,9 +66,17 @@ export function useAllHostUsageSessions(
   const byHost = useHostUsageSessions(hosts)
   const remoteOthers = useMemo(() => others.filter((key) => key !== 'local'), [others])
   const snapshots = useOwnerAccountSnapshots(remoteOthers)
-  const settings = useAppStore((s) => s.settings)
-  const localRateLimits = useAppStore((s) => s.rateLimits)
-  const labels = useAppStore(
+  const settings = useAppStoreKey('settings')
+  const localRateLimits = useAppStoreKey('rateLimits')
+  const labels = useAppStoreFields(
+    [
+      'settings',
+      'runtimeEnvironments',
+      'runtimeStatusByEnvironmentId',
+      'sshTargetLabels',
+      'removedSshTargetLabels',
+      'sshStateByEnvironment'
+    ],
     useShallow((s) =>
       others.map((key) =>
         selectExecutionHostDisplayLabel(

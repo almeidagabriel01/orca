@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import { buildProjectHostSetupOptions } from '@/lib/workspace/creation/project-host-setup-options'
@@ -22,21 +22,21 @@ export function useHandoffDestinations(
   executionHostId?: ExecutionHostId
 ): HandoffDestination[] | null {
   // Ids can exist on two hosts; the host picks the copy (default: the focused one).
-  const source = useAppStore((state) =>
+  const source = useAppStoreFields(workspaceOwnerKeys, (state) =>
     worktreeId ? findWorktreeById(state, worktreeId, executionHostId) : null
   )
-  const sourceHostId = useAppStore((state) =>
+  const sourceHostId = useAppStoreFields(workspaceOwnerKeys, (state) =>
     executionHostId && source
       ? executionHostId
       : getResolvedExecutionHostIdForWorktree(state, worktreeId)
   )
-  const repos = useAppStore((state) => state.repos)
-  const settings = useAppStore((state) => state.settings)
-  const projectHostSetups = useAppStore((state) => state.projectHostSetups)
-  const worktreesByRepo = useAppStore((state) => selectWorktreesByRepo(state))
-  const sshConnectionStates = useAppStore((state) => state.sshConnectionStates)
-  const sshTargetLabels = useAppStore((state) => state.sshTargetLabels)
-  const runtimeEnvironments = useAppStore((state) => state.runtimeEnvironments)
+  const repos = useAppStoreKey('repos')
+  const settings = useAppStoreKey('settings')
+  const projectHostSetups = useAppStoreKey('projectHostSetups')
+  const worktreesByRepo = useAppStoreKey('worktreesByRepo')
+  const sshConnectionStates = useAppStoreKey('sshConnectionStates')
+  const sshTargetLabels = useAppStoreKey('sshTargetLabels')
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
 
   return useMemo(() => {

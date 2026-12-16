@@ -27,7 +27,7 @@ import {
 } from '@/lib/agent-session/launch/structured-agent-session-launch-state-store'
 import { agentSessionWriteFailureText } from '../../../messages/notices/agent-session-write-notice-text'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { projectAgentAccountChoice } from '../../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
 import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
@@ -96,12 +96,12 @@ export function useStructuredChatAccount(args: {
       getStructuredLaunchStateBySessionId(sessionId)?.intent.createPrepared !== true &&
       getStructuredLaunchStateBySessionId(sessionId) !== undefined
   )
-  const projectChoice = useAppStore((state) => {
+  const projectChoice = useAppStoreKey('repos', (repos) => {
     const intent = getStructuredLaunchStateBySessionId(sessionId)?.intent
     return intent && !intent.params.forkFrom
       ? projectAgentAccountChoice(
           findLaunchProjectRepo(
-            state,
+            { repos },
             worktreeLaunchWorkspace(intent.worktreeId),
             intent.executionHostId
           ),

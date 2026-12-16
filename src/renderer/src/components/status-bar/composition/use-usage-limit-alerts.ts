@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '../../../store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   USAGE_LIMIT_ALERT_RULES,
@@ -177,7 +178,7 @@ export function useUsageLimitAlerts(
   ownerUsage: OwnerUsageRateLimits,
   localRosters: LocalUsageAccountRosters
 ): void {
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const scope = getUsageOwnerHostScope(ownerUsage.remoteOwner)
   const owner = scope ? (scope.kind === 'local' ? 'local' : scope.environmentId) : null
   const candidates = owner ? collectCandidates(owner, ownerUsage, settings, localRosters) : []

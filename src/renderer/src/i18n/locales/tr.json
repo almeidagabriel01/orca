@@ -10490,12 +10490,10 @@
           "0c64dc2a64": "Gemini CLI (eski)",
           "3d245ef7d9": "Codex, bu girişin güncel olmadığını bildirdi",
           "589eba1eee": "Yeniden kimlik doğrulama gerekli",
-          "b4c9450319": "{{value0}} için yönetilen Codex hesabı yok. Siz burada bir hesap ekleyene kadar Orca, o ortamın sistem varsayılan Codex girişini kullanacak.",
           "93c47b333a": "Giriş gerekli",
           "f2a265f8c7": "Sistem varsayılanı",
           "94d351af4a": "Yapay zekâ hesapları",
           "ef91cfa06b": "Codex",
-          "3fe7862418": "{{value0}} için yönetilen Claude hesabı yok. Siz burada bir hesap ekleyene kadar Orca, o ortamın sistem varsayılan Claude girişini kullanacak.",
           "fcc4093fc1": "{{value0}} üzerindeki Codex oturumunu kullanın.",
           "26ef4b55be": "Claude",
           "2743cdc0af": "Claude hesabı güncellemesi başarısız oldu.",
@@ -10547,10 +10545,7 @@
           "9fec52de4b": "Çerez nasıl kopyalanır",
           "remoteServerFallback": "uzak sunucu",
           "loadAccountsFailed": "Sağlayıcı hesapları yüklenemedi.",
-          "accountScopePrefix": "Hesap kapsamı",
           "accountScopeRemoteServerUnnamed": "Uzak sunucu",
-          "remoteEmptyClaudeAccounts": "{{value0}} üzerinde yönetilen Claude hesabı yok. Sistem varsayılan Claude girişini kullanır; hesapları o sunucuda ekleyin.",
-          "remoteEmptyCodexAccounts": "{{value0}} üzerinde yönetilen Codex hesabı yok. Sistem varsayılan Codex girişini kullanır; hesapları o sunucuda ekleyin.",
           "codexSystemDefaultCustomProvider": "Özel sağlayıcı, kullanım izlenmiyor.",
           "codexSystemDefaultNeedsSignIn": "{{value0}} için Codex girişi bulunamadı.",
           "codexConfigSyncMissingSource": "{{value0}} eksik olduğu için Codex hâlâ son senkronize ettiği ayarları kullanıyor. Senkronizasyonu sürdürmek için o dosyayı geri yükleyin.",
@@ -10591,7 +10586,6 @@
               "9447604f08": "OpenCode Go API Anahtarı"
             }
           },
-          "remoteScopeLocalAccountsKeptHostPicker": "Bu masaüstünde yönetilen hesaplar değişmedi. Görüntülemek için Ayarlar'ın üst kısmındaki Ana makine menüsünden bu bilgisayarı seçin.",
           "apiKeyUpdateFailed": "MiniMax API anahtarı güncellenemedi.",
           "91a1b78e67": "Hesap Konumu",
           "699680a328": "Hesabı Kaldır",
@@ -18669,7 +18663,6 @@
           "16a9f0446a": "İçe aktarılacak Ghostty ayarı bulunamadı",
           "ad19e5c916": "İçe aktarılıyor…",
           "906c4373fe": "ayarlar",
-          "moreTerminalOptions": "Yazı tipi, imleç ve palet dahil daha fazla terminal seçeneği <settings>Ayarlar → Terminal</settings> bölümünde",
           "8ca01945f2": "Ayırıcılar"
         },
         "use": {
@@ -22082,22 +22075,6 @@
       },
       "ShortcutKeyCombo": {
         "07eb4985a1": "{{value0}} tuşuna iki kez basın"
-      },
-      "star": {
-        "nag": {
-          "StarNagToastHost": {
-            "starredThanks": "Yıldızlandı, teşekkürler!",
-            "githubOpened": "GitHub açıldı",
-            "opening": "Açılıyor…",
-            "starring": "Yıldızlanıyor…",
-            "openGithub": "GitHub'ı aç",
-            "starOnGithub": "GitHub'da yıldızla",
-            "onboardingCompleted": "Kurulum tamamlandı!",
-            "body": "Orca'yı şu ana kadar beğendiyseniz bir GitHub yıldızı, diğer geliştiricilerin onu keşfetmesine yardımcı olur.",
-            "dismiss": "Kapat",
-            "later": "Daha sonra"
-          }
-        }
       },
       "nativeChat": {
         "contextMenu": {
@@ -28355,12 +28332,9 @@
     "claude": {
       "added": "Hesap eklendi. Başlatacağınız bir sonraki Claude'da kullanmak için bu hesabı seçin.",
       "nextLaunch": "{{value0}} → {{value1}}. Başlatacağınız bir sonraki Claude bu hesabı kullanır. Çalışan oturumlar mevcut hesaplarını korur.",
-      "systemDefault": "Sistem varsayılanı",
       "unnamedAccount": "Claude hesabı",
-      "systemDefaultNamed": "Sistem varsayılanı: {{value0}}",
       "systemDefaultMissingSignIn": "{{value0}} için Claude girişi bulunamadı.",
       "systemDefaultExpiredSignIn": "{{value0}} için Claude girişinin yenilenmesi gerekiyor.",
-      "systemDefaultIsSaved": "Sistem varsayılanında, kayıtlı hesaplarınız arasında da bulunan {{value0}} ile oturum açılmış. Önceki bir Orca sürümü bu oturumu oraya kopyalamış olabilir. Bu sizin hesabınız değilse Sistem varsayılanı seçeneğini seçip claude /login komutunu çalıştırın.",
       "systemDefaultIsSavedDismiss": "Kapat",
       "signInRequired": "Bu hesabı kullanmak için yeniden oturum açın",
       "signInAgain": "Yeniden oturum aç",

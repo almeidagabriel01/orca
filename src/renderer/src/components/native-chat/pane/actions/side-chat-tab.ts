@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
-import { useAppStateValue, useAppViewExternalStore } from '@/store/retained-views/app-state-view'
+import { useAppViewExternalStore } from '@/store/retained-views/app-state-view'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import {
   structuredAgentSessionOwnerForTab,
   structuredAgentSessionTargetForHost
@@ -14,7 +16,7 @@ const noSubscription = (): (() => void) => () => {}
 export function useIsSideChatTab(
   tab: Pick<Tab, 'entityId' | 'worktreeId' | 'executionHostId'> | undefined
 ): boolean {
-  const owner = useAppStateValue((state) =>
+  const owner = useAppStoreFields(workspaceOwnerKeys, (state) =>
     tab ? structuredAgentSessionOwnerForTab(state, tab) : null
   )
   const feed = useMemo(() => {

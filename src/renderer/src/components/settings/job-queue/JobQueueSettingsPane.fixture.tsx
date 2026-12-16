@@ -4,6 +4,7 @@ import { getDefaultSettings } from '../../../../../shared/orca-profiles/constant
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { PinnedSignature } from '../../../../../shared/job-scheduler/job-scheduler-types'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { JobQueueSettingsPane } from './JobQueueSettingsPane'
 
@@ -34,7 +35,7 @@ function Pane({
   native?: boolean
   advancedDefaultOpen?: boolean
 }): React.JSX.Element | null {
-  const settings = useAppStore((state) => state.settings)
+  const settings = useAppStoreKey('settings')
   if (!settings) {
     return null
   }

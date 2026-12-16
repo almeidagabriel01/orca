@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useShallow } from '@/store/shallow'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   mergeAccountSyncManifests,
   type AccountSyncApplyResult,
@@ -145,12 +145,13 @@ export async function syncAccountsNow(environmentIds: string[]): Promise<Account
 
 /** Syncs accounts and credentials with each saved host on connect, on account changes and periodically. */
 export function useAccountSync(): void {
-  const idsKey = useAppStore(
-    useShallow((s) => s.runtimeEnvironments.map((environment) => environment.id))
+  const idsKey = useAppStoreKey(
+    'runtimeEnvironments',
+    useShallow((environments) => environments.map((environment) => environment.id))
   ).join('|')
-  const claude = useAppStore((s) => s.settings?.claudeManagedAccounts)
-  const codex = useAppStore((s) => s.settings?.codexManagedAccounts)
-  const names = useAppStore((s) => s.settings?.accountNames)
+  const claude = useAppStoreKey('settings', (settings) => settings?.claudeManagedAccounts)
+  const codex = useAppStoreKey('settings', (settings) => settings?.codexManagedAccounts)
+  const names = useAppStoreKey('settings', (settings) => settings?.accountNames)
 
   useEffect(() => {
     const ids = idsKey ? idsKey.split('|') : []

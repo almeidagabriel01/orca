@@ -2,7 +2,7 @@ import React from 'react'
 import { useQueueOffload } from '@/components/status-bar/resources/popover/queue-offload-state'
 import { useTranslate } from '@/i18n/use-translate'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 function OffloadRow({ hostId, name }: { hostId: string; name: string }): React.JSX.Element | null {
@@ -29,7 +29,7 @@ function OffloadRow({ hostId, name }: { hostId: string; name: string }): React.J
 /** One "Offload to the Mac" switch per computer: this one and each paired runtime. */
 export function JobQueueOffloadRows(): React.JSX.Element {
   const t = useTranslate()
-  const environments = useAppStore((state) => state.runtimeEnvironments)
+  const environments = useAppStoreKey('runtimeEnvironments')
   return (
     <>
       <OffloadRow hostId="local" name={translateLocalExecutionHostLabel(undefined, t)} />

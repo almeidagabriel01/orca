@@ -1,4 +1,5 @@
-import type { useAppStore } from '../store/index'
+import type { AppState } from '../store/types'
+import type { workspaceOwnerKeys } from '../lib/workspace/ownership/worktree-runtime-owner-state'
 import { getIndexedRepoMap } from '../store/repos/repository-catalog-index'
 import { getIndexedWorktreesById } from '../store/slices/worktrees/listing/worktree-catalog-index'
 import {
@@ -28,7 +29,7 @@ import {
   selectWorktreesByRepo
 } from '../store/workspaces/catalog/workspace-record-fields'
 
-type StoreSnapshot = ReturnType<typeof useAppStore.getState>
+type StoreSnapshot = Pick<AppState, (typeof workspaceOwnerKeys)[number]>
 
 /** Resolve the workspace’s owning host: repoId::path omits host and can collide. Hydrated ownership must prove one before naming the workspace (STA-4343). */
 function findWorktreeRowOnItsOwnHost(

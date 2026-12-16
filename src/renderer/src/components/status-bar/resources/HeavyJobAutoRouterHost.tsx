@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   hasRunHostPreference,
   isHeavyAutoOverflowOn
@@ -12,8 +12,9 @@ const HeavyJobAutoRouter = lazyWithRetry(() =>
 
 /** Loads and runs the heavy-job router while a "Run on" preference is saved or overflow is on. */
 export function HeavyJobAutoRouterHost(): React.JSX.Element | null {
-  const enabled = useAppStore(
-    (s) => hasRunHostPreference(s.settings) || isHeavyAutoOverflowOn(s.settings)
+  const enabled = useAppStoreKey(
+    'settings',
+    (settings) => hasRunHostPreference(settings) || isHeavyAutoOverflowOn(settings)
   )
   return enabled ? (
     <Suspense fallback={null}>

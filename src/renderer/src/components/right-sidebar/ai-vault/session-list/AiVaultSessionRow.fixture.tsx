@@ -9,11 +9,8 @@ import type { ExecutionHostId } from '../../../../../../shared/execution-host/ex
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
 import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/runtime-compatibility-test-fixture'
 import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
-import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '@/store/workspaces/catalog/workspace-record-fields'
 import { useTranslate } from '@/i18n/use-translate'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { useAiVaultPanelHostScope } from '../scope/ai-vault-host-scope'
@@ -134,16 +131,17 @@ function HistoryRow({
   picker: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const allWorktrees = useAllWorktrees()
-  const resumeTargetState = useAppStore(
+  const resumeTargetState = useAppStoreFields(
+    ['projects', 'settings', 'folderWorkspaces', 'projectGroups', 'repos', 'worktreesByRepo'],
     useShallow((state) => ({
       projects: state.projects,
       settings: state.settings,
-      folderWorkspaces: selectFolderWorkspaces(state),
+      folderWorkspaces: state.folderWorkspaces,
       projectGroups: state.projectGroups,
       repos: state.repos,
-      worktreesByRepo: selectWorktreesByRepo(state)
+      worktreesByRepo: state.worktreesByRepo
     }))
   )
   const { hostScopeOptions } = useAiVaultPanelHostScope(activeWorktreeId, resumeTargetState)

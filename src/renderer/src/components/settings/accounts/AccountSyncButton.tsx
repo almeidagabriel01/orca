@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { useShallow } from '@/store/shallow'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { syncAccountsNow } from '@/runtime/provider-accounts/account-sync-observer'
 
 /** Forces an accounts and credentials exchange with every saved host. */
 export function AccountSyncButton(): React.JSX.Element | null {
   const t = useTranslate()
-  const ids = useAppStore(
-    useShallow((s) => s.runtimeEnvironments.map((environment) => environment.id))
+  const ids = useAppStoreKey(
+    'runtimeEnvironments',
+    useShallow((environments) => environments.map((environment) => environment.id))
   )
   const [busy, setBusy] = useState(false)
   if (ids.length === 0) {

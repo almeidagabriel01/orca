@@ -7,7 +7,7 @@ import { installWindowVisibilityInterval } from '@/lib/window-activity/window-vi
 import { useAppStore } from '@/store/index'
 import { runtimeStatusSubscriptionsFor } from '@/store/slices/runtime-status/views/runtime-status-subscriptions'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 
 const LOCAL_TARGET = { kind: 'local' } as const
@@ -57,7 +57,7 @@ export function installRemoteAgentCliUpdateChecks(store: StoreApi<AppState>): ()
 /** Checks this computer's CLIs shortly after launch and hourly while visible, and connected paired hosts as they connect, apart from the status bar so a hidden bar can't skip it. */
 export function useLocalAgentCliUpdateCheck(): void {
   const settingsLoaded = useAppStoreKey('settings', (settings) => settings !== null)
-  const mode = useAppStore(selectAgentCliMode)
+  const mode = useAppStoreFields(['settings', 'orcaProfileAuthStatus'], selectAgentCliMode)
   const enabled = mode !== 'off'
   const auto = mode === 'auto' && !isPairedWebClientWindow()
   useEffect(() => {

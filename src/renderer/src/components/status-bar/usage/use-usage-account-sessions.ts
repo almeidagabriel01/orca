@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import type { AppState } from '@/store/types'
 import { getNotificationWorkspaceLabels } from '@/attention/notification-workspace-labels'
 import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
@@ -26,7 +28,7 @@ function targetKey(target: RuntimeClientTarget | null): string | null {
 }
 
 function terminalLaunchAgent(
-  state: AppState,
+  state: TerminalSessionState,
   worktreeId: string,
   tabId: string
 ): string | undefined {
@@ -34,7 +36,7 @@ function terminalLaunchAgent(
 }
 
 function terminalTabTitles(
-  state: AppState,
+  state: TerminalSessionState,
   worktreeId: string,
   tabId: string
 ): { custom?: string; generated?: string } {
@@ -46,9 +48,20 @@ function terminalTabTitles(
   }
 }
 
+const terminalSessionKeys = [
+  ...workspaceOwnerKeys,
+  'agentStatusByPaneKey',
+  'tabsByWorktree',
+  'unifiedTabsByWorktree',
+  'ptyIdsByTabId',
+  'terminalLayoutsByTabId',
+  'codexRestartNoticeByPtyId'
+] as const
+type TerminalSessionState = Pick<AppState, (typeof terminalSessionKeys)[number]>
+
 /** The agent's real name: task title, display name, chat title, workspace name, then the prompt-derived text. */
 function terminalSessionTitle(
-  state: AppState,
+  state: TerminalSessionState,
   entry: AgentStatusEntry,
   worktreeId: string,
   tabId: string
@@ -68,7 +81,7 @@ function terminalSessionTitle(
 
 /** Each listed host's terminal agents, as the inputs the pure collector reads. */
 function hostTerminalRows(
-  state: AppState,
+  state: TerminalSessionState,
   hosts: readonly string[],
   now: number
 ): Map<string, UsageTerminalInput[]> {
@@ -127,7 +140,11 @@ type TerminalInputsMemo = { inputs: readonly unknown[]; key: string }
 let terminalMemo: TerminalInputsMemo | null = null
 
 /** The hosts' terminal sessions as a comparable string; recomputed only when an input moved. */
-function hostTerminalSessionsKey(state: AppState, hostsKey: string, now: number): string {
+function hostTerminalSessionsKey(
+  state: TerminalSessionState,
+  hostsKey: string,
+  now: number
+): string {
   const inputs = [
     hostsKey,
     now,
@@ -207,7 +224,7 @@ export function useHostUsageSessions(hosts: readonly string[]): Map<string, Usag
   const hostsKey = hosts.join('|')
   const chatRevision = useChatFeedRevision(hostsKey)
   // Why a string: agent status changes on every tool call; the bar redraws only when a row moves.
-  const terminalsKey = useAppStore((state) =>
+  const terminalsKey = useAppStoreFields(terminalSessionKeys, (state) =>
     hostsKey ? hostTerminalSessionsKey(state, hostsKey, now) : ''
   )
   return useMemo(() => {

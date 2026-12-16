@@ -2,6 +2,7 @@ import { Activity, memo, Suspense, useCallback, useMemo, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import type { Tab, TabGroup } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import type { WorktreeRuntimeOwnerState } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import {
   sameStructuredAgentSessionOwnerInputs,
@@ -144,7 +145,8 @@ export const NativeChatSurfaceSlot = memo(function NativeChatSurfaceSlot({
 }): React.JSX.Element | null {
   const { tab, groupId, owner, worktreeId, isActive, preparingHandoff } = entry
   // The docked chat and the center take turns owning the keyboard.
-  const dockShown = useAppStore(
+  const dockShown = useAppStoreFields(
+    ['activeWorktreeId', 'rightSidebarOpen', 'rightSidebarEffectiveTab'],
     (state) =>
       state.activeWorktreeId === worktreeId &&
       state.rightSidebarOpen &&

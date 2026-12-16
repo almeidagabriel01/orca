@@ -13,7 +13,8 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { getProjectSetupRuntimeTarget } from '@/store/projects/project-host-routing'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { useHostAgentMenuSettings } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
@@ -80,7 +81,7 @@ export function RepositoryAgentDefaultsSection(
   props: ProjectDefaultsSectionProps
 ): React.JSX.Element | null {
   const t = useTranslate()
-  const search = useAppStore((state) => state.settingsSearchQuery)
+  const search = useAppStoreKey('settingsSearchQuery')
   if (
     !props.forceVisible &&
     !matchesSettingsSearch(search, [getRepositoryAgentDefaultsSearchEntry(t)])
@@ -99,10 +100,8 @@ function RepositoryAgentDefaultsEditor({
   const hostId = getRepoExecutionHostId(repo)
   const parsed = parseExecutionHostId(hostId)
   const environmentId = parsed?.kind === 'runtime' ? parsed.environmentId : undefined
-  const settings = useAppStore((state) => state.settings)
-  const status = useAppStore((state) =>
-    environmentId ? state.runtimeStatusByEnvironmentId.get(environmentId) : undefined
-  )
+  const settings = useAppStoreKey('settings')
+  const status = useRuntimeHostStatusSelector(environmentId, (entry) => entry)
   const owner = environmentId
     ? {
         executionHostId: hostId,

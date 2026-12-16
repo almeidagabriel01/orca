@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/index'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { normalizeEmptyWorkspaceSurface } from '../../../../../../shared/workspace/activation/empty-workspace-surface'
 import { openEmptyWorkspaceMenuSurface } from './empty-workspace-menu-surface'
 import {
@@ -26,8 +27,8 @@ function releaseWhenTabArrives(worktreeId: string, release: () => void): void {
     release()
   }
   const timer = setTimeout(done, HOLD_UNTIL_TAB_MS)
-  unsubscribe = useAppStore.subscribe((state) => {
-    if (state.tabsByWorktree[worktreeId]?.length) {
+  unsubscribe = subscribeAppStoreKeys(['tabsByWorktree'], () => {
+    if (useAppStore.getState().tabsByWorktree[worktreeId]?.length) {
       done()
     }
   })

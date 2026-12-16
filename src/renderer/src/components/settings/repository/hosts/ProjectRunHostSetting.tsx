@@ -6,7 +6,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import {
@@ -139,13 +139,17 @@ export function ProjectRunHostSetting({
 /** Project Settings hub "Run on" row, fed by the same heavy-run host list as the project menu. */
 export function ProjectRunHostRow({ repo }: { repo: Repo }): React.JSX.Element | null {
   const t = useTranslate()
-  const projectHostSetups = useAppStore(
+  const projectHostSetups = useAppStoreFields(
+    ['repos', 'projects', 'projectHostSetups'],
     (state) => getProjectHostSetupProjectionFromState(state).setups
   )
   const hosts = useRunHostCandidates()
   const projectId = getRepoRunHostProjectId(repo, projectHostSetups)
-  const value = useAppStore((state) => state.settings?.projectRunHostIds?.[projectId] ?? null)
-  const globalHostId = useAppStore((state) => state.settings?.heavyRunHostDefault)
+  const value = useAppStoreKey(
+    'settings',
+    (settings) => settings?.projectRunHostIds?.[projectId] ?? null
+  )
+  const globalHostId = useAppStoreKey('settings', (settings) => settings?.heavyRunHostDefault)
   const options = getProjectRunHostOptions(projectId, projectHostSetups, hosts, t)
   if (options.length < 2) {
     return null

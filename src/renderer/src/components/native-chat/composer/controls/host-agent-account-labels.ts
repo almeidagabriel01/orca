@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
@@ -82,7 +82,7 @@ export function useHostAgentAccountLabels(
   antigravity: AntigravityAccountState | null
   antigravityAccounts?: AntigravitySwitchAccount[]
 } {
-  const names = useAppStore((s) => s.settings?.accountNames)
+  const names = useAppStoreKey('settings', (settings) => settings?.accountNames)
   const wantsAgy = agents.includes('antigravity')
   const wantsData = agents.includes('opencode') || agents.includes('devin')
   const [agy, setAgy] = useState<AntigravityAccountState | null>(null)

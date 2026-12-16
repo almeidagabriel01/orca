@@ -28,10 +28,13 @@ import {
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY,
+  ANTIGRAVITY_CHAT_SIGN_IN_RUNTIME_CAPABILITY,
   ANTIGRAVITY_LOGIN_CHANGES_RUNTIME_CAPABILITY,
   CLAUDE_RESET_GRANT_RUNTIME_CAPABILITY,
   CODEX_RESET_CREDIT_RUNTIME_CAPABILITY
 } from '../../../../shared/remote-runtime/protocol/account-runtime-capabilities'
+import { AGENT_SESSION_STATUS_FEED_RUNTIME_CAPABILITY } from '../../../../shared/agent-session/view/agent-session-attention-capabilities'
+import { AGENT_SESSION_WORKSPACE_SLEEP_MARK_RUNTIME_CAPABILITY } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-workspace-sleep'
 import { StatusBarUsageArea } from './StatusBarUsageArea'
 import { useStatusBarController } from './composition/use-status-bar-controller'
 import { useAccountOwnerUsage } from './usage/use-owner-usage-rate-limits'
@@ -107,7 +110,12 @@ const status: RuntimeStatus = {
     ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY,
     ANTIGRAVITY_LOGIN_CHANGES_RUNTIME_CAPABILITY,
     CLAUDE_RESET_GRANT_RUNTIME_CAPABILITY,
-    CODEX_RESET_CREDIT_RUNTIME_CAPABILITY
+    CODEX_RESET_CREDIT_RUNTIME_CAPABILITY,
+    // Fork: the usage bar reads chat status per account and offers agy's chat sign-in, which
+    // current hosts advertise; a missing one makes every capability read ask status.get again.
+    ANTIGRAVITY_CHAT_SIGN_IN_RUNTIME_CAPABILITY,
+    AGENT_SESSION_STATUS_FEED_RUNTIME_CAPABILITY,
+    AGENT_SESSION_WORKSPACE_SLEEP_MARK_RUNTIME_CAPABILITY
   ]
 }
 
@@ -211,6 +219,9 @@ it.each([
       statusBarVisible: true,
       statusBarItems: [...providers],
       ensureDetectedAgents: async () => [],
+      // Fork: chips follow the host's installed agents, whose inventory reads stay out of this count.
+      ensureRuntimeDetectedAgents: async () => [...providers],
+      refreshRuntimeDetectedAgents: async () => [...providers],
       recordFeatureInteraction: async () => {},
       runtimeEnvironments: [
         {
@@ -271,25 +282,33 @@ it.each([
             measured.loginStreams.at(-1)?.onResponse(response({ loginRevision: 2 }))
           )
         }
-        const row = screen.getByRole('menuitem', { name: new RegExp(`${provider}-backup`) })
-        await act(async () => row.focus())
-        expect(document.activeElement).toBe(row)
-        expect(row.getAttribute('aria-disabled')).toBeNull()
-        if (enabled && !pending) {
-          expect(within(row).getByRole('img', { name: 'Paused' })).toBeDefined()
-          expect(screen.getByRole('tooltip').textContent).toBe('Paused from automatic switching')
-          await act(async () => press(row, 'Escape'))
-          expect(screen.queryByRole('tooltip')).toBeNull()
-          expect(document.activeElement).toBe(row)
+        // Fork: the Claude and Codex usage menus link to Settings instead of listing accounts.
+        if (provider !== 'antigravity') {
+          expect(
+            screen.queryByRole('menuitem', { name: new RegExp(`${provider}-backup`) })
+          ).toBeNull()
+          await act(async () => press(document.activeElement as HTMLElement, 'ArrowLeft'))
         } else {
-          expect(within(row).queryByRole('img', { name: 'Paused' })).toBeNull()
+          const row = screen.getByRole('menuitem', { name: new RegExp(`${provider}-backup`) })
+          await act(async () => row.focus())
+          expect(document.activeElement).toBe(row)
+          expect(row.getAttribute('aria-disabled')).toBeNull()
+          if (enabled && !pending) {
+            expect(within(row).getByRole('img', { name: 'Paused' })).toBeDefined()
+            expect(screen.getByRole('tooltip').textContent).toBe('Paused from automatic switching')
+            await act(async () => press(row, 'Escape'))
+            expect(screen.queryByRole('tooltip')).toBeNull()
+            expect(document.activeElement).toBe(row)
+          } else {
+            expect(within(row).queryByRole('img', { name: 'Paused' })).toBeNull()
+          }
+          await act(async () =>
+            press(row, enabled && !pending && cycle === 0 ? 'Escape' : 'ArrowLeft')
+          )
+          expect(
+            screen.queryByRole('menuitem', { name: new RegExp(`${provider}-backup`) })
+          ).toBeNull()
         }
-        await act(async () =>
-          press(row, enabled && !pending && cycle === 0 ? 'Escape' : 'ArrowLeft')
-        )
-        expect(
-          screen.queryByRole('menuitem', { name: new RegExp(`${provider}-backup`) })
-        ).toBeNull()
         await act(async () => {
           if (parent.getAttribute('aria-expanded') === 'true') {
             press(trigger!, 'Escape')

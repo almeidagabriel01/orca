@@ -37039,6 +37039,18 @@
           "label": "Pastas temporárias",
           "description": "Um caminho por linha; * vale por um nome. A pasta logo abaixo de uma delas é a pasta temporária de um teste."
         },
+        "reapContainers": {
+          "label": "Parar contêiner de teste órfão",
+          "description": "Para (docker stop, nunca rm) contêiner de testcontainers sem ryuk vivo, sem conexão nas portas publicadas em duas passagens seguidas, mais velho que a idade abaixo e não criado por job da fila rodando."
+        },
+        "reapContainerH": {
+          "label": "Idade do contêiner de teste órfão",
+          "description": "Contêiner de teste mais novo que isto nunca é parado."
+        },
+        "reapHealthMinS": {
+          "label": "Aviso de healthcheck rápido",
+          "description": "Contêiner com healthcheck mais frequente que isto só aparece num aviso, com o nome. 0 desliga."
+        },
         "reapTailS": {
           "label": "Tail de arquivo apagado",
           "description": "Um tail -f cujo arquivo some por este tempo é parado."
@@ -37062,6 +37074,138 @@
         "overrunLogS": {
           "label": "Repetir o aviso de estouro depois de",
           "description": "Tempo mínimo entre dois avisos do mesmo job no brake.log."
+        },
+        "measureRx": {
+          "label": "Processos de medição (regex)",
+          "description": "Processos que provam que uma medição de verdade roda. Um comando que só casa o padrão de medição segura a fila apenas enquanto um deles estiver vivo."
+        },
+        "measureGraceS": {
+          "label": "Tolerância sem medição",
+          "description": "Um job exclusivo só pelo texto deixa os outros começarem depois deste tempo sem processo de medição."
+        },
+        "measureProveIdleS": {
+          "label": "Prova de ociosidade do hold de medição",
+          "description": "O hold de medição só solta a fila depois de ter medido e ficar sem processo de medição e sem CPU por este tempo."
+        },
+        "measureFreshS": {
+          "label": "Validade da leitura da medição",
+          "description": "Uma leitura mais velha que isto não prova nada, então a medição continua segurando a fila."
+        },
+        "measureLearn": {
+          "label": "Aprender comandos que não medem",
+          "description": "Ligado: uma medição só por texto que acabou sem medir, ou que abriu o próprio hold de medição, roda como job comum na próxima vez."
+        },
+        "measureLearnKeep": {
+          "label": "Famílias aprendidas guardadas",
+          "description": "Máximo de famílias de comando aprendidas; as mais antigas saem primeiro."
+        },
+        "measureLinkS": {
+          "label": "Janela do elo com o hold",
+          "description": "Um hold de medição aberto logo depois de um job da mesma pasta ensina a família desse job."
+        },
+        "measurePauseEntrants": {
+          "label": "Congelar quem entrou durante a soltura",
+          "description": "Ligado: quando uma medição começa depois de a fila ser solta, os jobs que entraram nesse meio tempo ficam congelados até ela acabar."
+        },
+        "idleCaseS": {
+          "label": "Caso de fila ociosa depois de",
+          "description": "Um job que espera este tempo por motivo que não é recurso, com memória e CPU livres, é gravado e avisado uma vez."
+        },
+        "idleCaseFreeMB": {
+          "label": "Memória livre do caso ocioso",
+          "description": "Memória livre necessária para uma espera contar como ociosa."
+        },
+        "idleCaseCpuShare": {
+          "label": "CPU ocupada do caso ocioso",
+          "description": "CPU ocupada, em fração dos núcleos, abaixo da qual a espera conta como ociosa."
+        },
+        "idleCasesKeep": {
+          "label": "Casos ociosos guardados",
+          "description": "Linhas guardadas no registro de casos ociosos."
+        },
+        "measurePauseMaxS": {
+          "label": "Limite do congelamento",
+          "description": "Tempo máximo que os jobs congelados por uma medição ficam congelados."
+        },
+        "measureSampleS": {
+          "label": "Intervalo de amostra da medição",
+          "description": "Um job de medição por texto é amostrado neste intervalo."
+        },
+        "idleCaseTickS": {
+          "label": "Intervalo da varredura de ociosidade",
+          "description": "Segundos entre as varreduras da fila atrás de casos ociosos."
+        },
+        "idleCaseFreshS": {
+          "label": "Validade do caso ocioso",
+          "description": "A listagem da fila só mostra casos varridos dentro deste número de segundos."
+        },
+        "strictDrainS": {
+          "label": "Pausa máxima para a medição",
+          "description": "Por quanto tempo a fila segura jobs pesados novos para uma medição que espera. Se ela não começou até lá, a fila volta a andar e tenta de novo depois do limite de espera."
+        },
+        "strictWaitS": {
+          "label": "Limite de espera da medição",
+          "description": "Uma medição que espera mais que isto faz a fila parar de admitir jobs pesados novos até ela rodar. 0 desliga."
+        },
+        "slowRatio": {
+          "label": "Máquina lenta: CPU recebida abaixo de",
+          "description": "CPU que os jobs rodando recebem dividida pelo que a família deles costuma usar. Abaixo disto, com a pressão de CPU alta, nenhum comando pesado novo começa."
+        },
+        "slowRatioOk": {
+          "label": "Máquina lenta: recuperada acima de",
+          "description": "Acima desta razão (ou com pressão de CPU baixa) a máquina conta como recuperada."
+        },
+        "slowPsi": {
+          "label": "Máquina lenta: pressão de CPU a partir de",
+          "description": "Pressão de CPU (PSI some, avg10) que também precisa ser atingida para a lentidão valer."
+        },
+        "slowPsiOk": {
+          "label": "Máquina lenta: pressão de CPU recuperada abaixo de",
+          "description": "Abaixo desta pressão de CPU a máquina conta como recuperada."
+        },
+        "slowSustainS": {
+          "label": "Máquina lenta: tempo para ligar",
+          "description": "A lentidão precisa durar isto antes de os pesados novos esperarem."
+        },
+        "slowReleaseS": {
+          "label": "Máquina lenta: tempo para desligar",
+          "description": "Recuperada por este tempo antes de voltar a admitir pesados novos."
+        },
+        "slowWindowS": {
+          "label": "Máquina lenta: janela de medição",
+          "description": "Janela em que se mede a CPU recebida pelos jobs rodando."
+        },
+        "slowMinJobs": {
+          "label": "Máquina lenta: jobs necessários",
+          "description": "Jobs conhecidos que precisam estar medidos para o sinal valer."
+        },
+        "slowMinCpu": {
+          "label": "Máquina lenta: menor CPU normal contada",
+          "description": "Família que costuma usar menos CPU que isto (núcleos) fica fora da medida."
+        },
+        "slowKeepJobs": {
+          "label": "Máquina lenta: pesados garantidos",
+          "description": "Com tão poucos pesados rodando, a lentidão e a calma do freio nunca seguram um novo. Comando curto conhecido sempre passa."
+        },
+        "flapWindowS": {
+          "label": "Janela do vaivém do freio",
+          "description": "Conta quantas vezes o freio ligou dentro desta janela."
+        },
+        "flapMinOvers": {
+          "label": "Ligações do freio que abrem a calma",
+          "description": "A partir de tantas ligações na janela, a admissão espera calma depois que o freio solta."
+        },
+        "flapHoldS": {
+          "label": "Primeira calma",
+          "description": "Calma depois da primeira repetição; dobra a cada ligação a mais."
+        },
+        "flapHoldMaxS": {
+          "label": "Maior calma",
+          "description": "A calma nunca passa disto."
+        },
+        "waitNoticeS": {
+          "label": "Aviso de espera longa",
+          "description": "Job esperando este tempo recebe um aviso com o motivo e o que falta, e outro só se o motivo mudar. 0 desliga."
         }
       },
       "autoMax": {
@@ -37239,6 +37383,10 @@
       "macWhenVpsFull": {
         "label": "Mandar ao Mac quando a VPS está cheia",
         "description": "Sem vaga na VPS agora e com o Mac livre, o job que pode ir começa no Mac em vez de esperar, na ordem da fila."
+      },
+      "macCheck": {
+        "label": "Conferir o Mac antes de enviar",
+        "description": "Antes de preparar e antes de iniciar um job no Mac, confere travas, simulador ou emulador, freio e memória livre, qualquer que seja o comando. Ocupado: o job fica na VPS."
       }
     },
     "paramGroups": {

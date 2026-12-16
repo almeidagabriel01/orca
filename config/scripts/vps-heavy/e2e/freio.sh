@@ -105,7 +105,7 @@ $V resume $P >/dev/null; ok "resume retoma com o freio ligado" 'until_ "grep -q 
 job b --no-dedupe sleep 9100; nap 2; hot; nap 14; ok "depois do resume manual o freio não repausa o mesmo job" '[ -z "$(paused | grep -x $P)" ]'; nopause
 ok "pause de pid que não é job falha" '! $V pause 1 2>/dev/null'
 # 16. CPU e carga sozinhas não ligam o freio
-nopause; conf ""; job a --no-dedupe sleep 9000; nap 3
+nopause; conf ',"cpuSoft":true'; job a --no-dedupe sleep 9000; nap 3
 echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":8,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
 nap 12; job n --no-dedupe sleep 9100; nap 4
 ok "CPU alta admite sem pausa e sem aprender" '! $V ls | grep -q "freio ATIVO" && [ -z "$(paused)" ] && [ ! -f $T/s/combos.json ] && ! $V ls | grep -q "^waiting"'

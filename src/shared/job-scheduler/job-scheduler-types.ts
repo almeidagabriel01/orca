@@ -309,7 +309,7 @@ export const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
   brakeCpuPsiLow: 60,
   brakeBandReleaseS: 120,
   brakeGuaranteeJobs: 4,
-  brakeCpuSoft: true,
+  brakeCpuSoft: false,
   brakeStallLatMs: 1500,
   brakeStallPauseTests: true,
   brakeStallHalfLifeH: 720,

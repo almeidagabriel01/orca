@@ -3711,6 +3711,10 @@
         "description": "After an environment failure the project is not sent for this long.",
         "label": "Days a bad project stays on the VPS"
       },
+      "macCheck": {
+        "description": "Before preparing and before starting a job on the Mac, check its locks, simulator or emulator, brake and free memory, whatever the command. Busy: the job stays on the VPS.",
+        "label": "Check the Mac before sending"
+      },
       "macCheckTimeoutS": {
         "description": "How long to wait for the Mac to answer a check.",
         "label": "Mac check timeout"
@@ -3916,6 +3920,22 @@
           "description": "With 2 or more files on the command line, the duration scales by (files now / files before) to this power.",
           "label": "File count exponent"
         },
+        "flapHoldMaxS": {
+          "description": "The calm period never grows past this.",
+          "label": "Longest calm period"
+        },
+        "flapHoldS": {
+          "description": "Calm after the first repeat; it doubles with each extra turn-on.",
+          "label": "First calm period"
+        },
+        "flapMinOvers": {
+          "description": "From this many turn-ons inside the window, admission waits for calm after the brake releases.",
+          "label": "Brake turn-ons that start a calm period"
+        },
+        "flapWindowS": {
+          "description": "Counts how many times the brake turned on within this window.",
+          "label": "Brake flapping window"
+        },
         "headS": {
           "description": "The first waiting command reserves its memory after this long.",
           "label": "Seconds before the head reserves memory"
@@ -3931,6 +3951,30 @@
         "histN": {
           "description": "Most recent runs of a command that feed the estimate.",
           "label": "Runs used for the estimate"
+        },
+        "idleCaseCpuShare": {
+          "description": "Busy CPU, as a share of the cores, below which a wait counts as idle.",
+          "label": "Idle case busy CPU share"
+        },
+        "idleCaseFreeMB": {
+          "description": "Free memory needed to count a wait as idle.",
+          "label": "Idle case free memory"
+        },
+        "idleCaseFreshS": {
+          "description": "The queue listing shows idle cases only if scanned within this many seconds.",
+          "label": "Idle case freshness"
+        },
+        "idleCaseS": {
+          "description": "A job that waits this long for a non-resource reason while memory and CPU are free is recorded and reported once.",
+          "label": "Idle queue case after"
+        },
+        "idleCaseTickS": {
+          "description": "Seconds between scans of the queue for idle cases.",
+          "label": "Idle case scan interval"
+        },
+        "idleCasesKeep": {
+          "description": "Lines kept in the idle case log.",
+          "label": "Idle cases kept"
         },
         "idleKillS": {
           "description": "0 = never. Otherwise the idle tree is stopped after this long.",
@@ -3967,6 +4011,46 @@
         "maxCpuPerCore": {
           "description": "Running load above cores times this holds new commands.",
           "label": "CPU limit per core"
+        },
+        "measureFreshS": {
+          "description": "A reading older than this proves nothing, so the measurement keeps holding the queue.",
+          "label": "Measurement reading freshness"
+        },
+        "measureGraceS": {
+          "description": "A job that is exclusive only by its text lets others start after this long without a measurement process.",
+          "label": "Measurement idle grace"
+        },
+        "measureLearn": {
+          "description": "On: a text-only measurement that ended without measuring, or opened its own measurement hold, runs as a normal job next time.",
+          "label": "Learn commands that never measure"
+        },
+        "measureLearnKeep": {
+          "description": "Most learned command families kept; the oldest go first.",
+          "label": "Learned families kept"
+        },
+        "measureLinkS": {
+          "description": "A measurement hold opened this soon after a job in the same folder teaches that job family.",
+          "label": "Hold link window"
+        },
+        "measurePauseEntrants": {
+          "description": "On: when a measurement starts after the queue was released, the jobs that entered meanwhile are frozen until it ends.",
+          "label": "Freeze jobs that started during a release"
+        },
+        "measurePauseMaxS": {
+          "description": "Longest time the jobs frozen by a measurement stay frozen.",
+          "label": "Freeze limit"
+        },
+        "measureProveIdleS": {
+          "description": "A measurement hold releases the queue only after it measured, then stayed without a measurement process and without CPU for this long.",
+          "label": "Measurement hold idle proof"
+        },
+        "measureRx": {
+          "description": "Processes that prove a real measurement is running. A command that only matches the measurement pattern holds the queue just while one of these is alive.",
+          "label": "Measurement processes (regex)"
+        },
+        "measureSampleS": {
+          "description": "A measurement-by-text job is sampled this often.",
+          "label": "Measurement sampling interval"
         },
         "memFactor": {
           "description": "The memory estimate is multiplied by this.",
@@ -4039,6 +4123,18 @@
         "reapLocks": {
           "description": "One path per line. A holder that only runs a shell or sleep, without a live parent, is stopped.",
           "label": "Watched lock files"
+        },
+        "reapContainers": {
+          "description": "Stops (docker stop, never rm) a testcontainers container with no live ryuk, no connection on its published ports in two passes in a row, older than the age below, and not created by a running queue job.",
+          "label": "Stop orphan test containers"
+        },
+        "reapContainerH": {
+          "description": "A test container younger than this is never stopped.",
+          "label": "Orphan test container age"
+        },
+        "reapHealthMinS": {
+          "description": "A container whose healthcheck runs more often than this is only named in a warning. 0 turns this off.",
+          "label": "Fast healthcheck warning"
         },
         "reapLogKeep": {
           "description": "Lines kept when the file is cut.",
@@ -4116,6 +4212,46 @@
           "description": "While a process matches, no emulator or simulator is turned off.",
           "label": "Processes that use an emulator (regex)"
         },
+        "slowKeepJobs": {
+          "description": "With this few heavy jobs running, slowness and the brake calm period never hold a new one. Short known commands always pass.",
+          "label": "Slow machine: guaranteed heavy jobs"
+        },
+        "slowMinCpu": {
+          "description": "A family that normally uses less CPU than this (cores) is left out of the measure.",
+          "label": "Slow machine: smallest normal CPU counted"
+        },
+        "slowMinJobs": {
+          "description": "Known jobs that must be measured before the signal counts.",
+          "label": "Slow machine: jobs needed"
+        },
+        "slowPsi": {
+          "description": "CPU pressure (PSI some, avg10) that must also be reached for the slowdown to count.",
+          "label": "Slow machine: CPU pressure from"
+        },
+        "slowPsiOk": {
+          "description": "Below this CPU pressure the machine counts as recovered.",
+          "label": "Slow machine: CPU pressure recovered below"
+        },
+        "slowRatio": {
+          "description": "CPU the running jobs receive divided by what their family normally uses. Below this, with CPU pressure high, no new heavy command starts.",
+          "label": "Slow machine: CPU received below"
+        },
+        "slowRatioOk": {
+          "description": "Above this ratio (or with CPU pressure low) the machine counts as recovered.",
+          "label": "Slow machine: recovered above"
+        },
+        "slowReleaseS": {
+          "description": "Recovered for this long before new heavy commands are admitted again.",
+          "label": "Slow machine: time to turn off"
+        },
+        "slowSustainS": {
+          "description": "The slowdown must last this long before new heavy commands wait.",
+          "label": "Slow machine: time to turn on"
+        },
+        "slowWindowS": {
+          "description": "Window over which the CPU received by running jobs is measured.",
+          "label": "Slow machine: measuring window"
+        },
         "smallS": {
           "description": "A command shorter than this and that fits may pass.",
           "label": "Small command passes an exclusive one"
@@ -4127,6 +4263,14 @@
         "strictRx": {
           "description": "Commands that match run alone.",
           "label": "Measurements (regex)"
+        },
+        "strictDrainS": {
+          "description": "How long the queue holds new heavy jobs for a waiting measurement. If it has not started by then, the queue moves again and retries after the wait limit.",
+          "label": "Longest pause for a measurement"
+        },
+        "strictWaitS": {
+          "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.",
+          "label": "Measurement wait limit"
         },
         "tailFactor": {
           "description": "For commands that match the long-tail pattern, use the upper percentile if it exceeds the median by this factor.",
@@ -4163,6 +4307,10 @@
         "victimWriteStepMB": {
           "description": "When choosing what to pause, a smaller write rate difference is a tie and the newest command wins.",
           "label": "Disk write difference that ties"
+        },
+        "waitNoticeS": {
+          "description": "A job waiting this long gets one notice with the reason and what is missing, and another only if the reason changes. 0 turns it off.",
+          "label": "Long wait notice"
         },
         "waitS": {
           "description": "No slot in this time: the command exits with code 75.",

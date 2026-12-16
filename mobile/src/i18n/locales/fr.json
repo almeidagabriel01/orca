@@ -7049,6 +7049,9 @@
                 "apiKey": "La clé API DeepSeek a été rejetée. Remplacez-la dans les Paramètres."
               }
             }
+          },
+          "StatusBar": {
+            "c676918adc": "Valeur par défaut du système"
           }
         }
       }

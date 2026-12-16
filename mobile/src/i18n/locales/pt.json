@@ -7050,6 +7050,9 @@
                 "apiKey": "A chave de API do DeepSeek foi rejeitada. Substitua-a em Configurações."
               }
             }
+          },
+          "StatusBar": {
+            "c676918adc": "Padrão do sistema"
           }
         }
       }

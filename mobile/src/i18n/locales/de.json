@@ -6879,6 +6879,9 @@
                 "apiKey": "DeepSeek-API-Schlüssel wurde abgelehnt. Ersetze ihn in den Einstellungen."
               }
             }
+          },
+          "StatusBar": {
+            "c676918adc": "Systemstandard"
           }
         }
       }

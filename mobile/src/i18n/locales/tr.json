@@ -6879,6 +6879,9 @@
                 "apiKey": "DeepSeek API anahtarı reddedildi. Ayarlar bölümünden değiştirin."
               }
             }
+          },
+          "StatusBar": {
+            "c676918adc": "Sistem varsayılanı"
           }
         }
       }

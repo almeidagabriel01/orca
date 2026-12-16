@@ -141,7 +141,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     target,
     state,
     contextFloor,
-    enabled: providerVisible
+    enabled: providerVisible && args.readRailOutline !== false
   })
 
   const agentName = structuredAgentLabel(agent)
@@ -192,10 +192,13 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     send,
     agent
   })
+  const liveQueue = transportEnabled && readCurrent && state.status === 'ready'
   const queuedController = useStructuredAgentSessionQueuedMessages({
     ...transportState,
     enabled: queueCapability === 'supported' && transportState.fence !== null,
     batchCurrent: readCurrent && !conversationBusy,
+    nextWhileMonitoring:
+      liveQueue && transportState.backgroundTasks.isMonitoring ? state.nextQueuedMessageId : null,
     hasPendingPrompt: prompts.length > 0,
     isWorking,
     chatAgent: agent,
@@ -236,8 +239,6 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
       send: useStructuredAgentSessionCommandWrite(sessionId, write)
     }),
     journalItems: transcript.transcriptItems,
-    /** The same rows with each restart's resume unfolded, for scans of requests and failed starts. */
-    structureJournalItems: transcript.structureItems,
     /** The live tail's rows, while an older window may show instead. */
     liveJournalItems: transportState.journalItems,
     /** The host's latest `/clear`, which may sit past the loaded rows. */

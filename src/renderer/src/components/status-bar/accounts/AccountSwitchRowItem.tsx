@@ -1,9 +1,11 @@
 import { Check } from 'lucide-react'
-import React from 'react'
+import React, { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { isKeyboardOrVirtualFocus } from '@/lib/keyboard/keyboard-input-modality'
+import { PausedAccountBadge } from '../../settings/accounts/paused-account-badge'
 
 /** Marks the account the computer uses now, beside its name in an account picker. */
 export function AccountDefaultBadge(): React.JSX.Element {
@@ -20,9 +22,12 @@ export function AccountSwitchRowItem({
   detail,
   active,
   isDefault = false,
+  paused = false,
   children,
   action,
   className,
+  onFocus,
+  onBlur,
   ...props
 }: Omit<React.ComponentProps<typeof DropdownMenuItem>, 'children'> & {
   label: string
@@ -31,6 +36,7 @@ export function AccountSwitchRowItem({
   active: boolean
   /** Badges the account the computer uses now. */
   isDefault?: boolean
+  paused?: boolean
   /** Usage shown in the fixed-width right column so rows line up. */
   children?: React.ReactNode
   /** Rendered beside the item, not inside it, so its own menu item stays separately focusable. */
@@ -38,21 +44,33 @@ export function AccountSwitchRowItem({
 }): React.JSX.Element {
   const t = useTranslate()
   const title = detail ? `${label}\n${detail}` : label
+  const [keyboardFocused, setKeyboardFocused] = useState(false)
   return (
     // Why the wrapper owns the fill: the row and its action are two menu items that must hover as one.
     <div
       data-current={active ? 'true' : undefined}
+      data-paused={paused ? 'true' : undefined}
       className="flex items-center rounded-[8px] data-[current=true]:bg-accent not-data-[current=true]:hover:has-[[role=menuitem]:not([data-disabled])]:bg-black/8 not-data-[current=true]:has-[[data-highlighted]]:bg-black/8 dark:not-data-[current=true]:hover:has-[[role=menuitem]:not([data-disabled])]:bg-white/14 dark:not-data-[current=true]:has-[[data-highlighted]]:bg-white/14"
     >
       <DropdownMenuItem
         title={title}
         {...props}
+        onFocus={(event) => {
+          onFocus?.(event)
+          if (paused) {
+            setKeyboardFocused(isKeyboardOrVirtualFocus())
+          }
+        }}
+        onBlur={(event) => {
+          onBlur?.(event)
+          setKeyboardFocused(false)
+        }}
         aria-current={active ? 'true' : undefined}
         data-current={active ? 'true' : undefined}
         variant="account-row"
         className={cn('min-w-0 flex-1', className)}
       >
-        <span className="flex w-4 shrink-0 justify-center">
+        <span className={cn('flex w-4 shrink-0 justify-center', paused && 'opacity-60')}>
           {active ? (
             <>
               <Check className="size-3.5" />
@@ -64,16 +82,26 @@ export function AccountSwitchRowItem({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate">{label}</span>
+            <span className={cn('min-w-0 truncate', paused && 'opacity-60')}>{label}</span>
             {isDefault ? <AccountDefaultBadge /> : null}
+            {paused ? <PausedAccountBadge keyboardOpen={keyboardFocused} /> : null}
           </span>
           {detail ? (
-            <span className="truncate text-2xs text-muted-foreground">{detail}</span>
+            <span className={cn('truncate text-2xs text-muted-foreground', paused && 'opacity-60')}>
+              {detail}
+            </span>
           ) : null}
         </span>
         {/* Why: a disabled (current) row drops hit testing, which would hide its meters' hover reasons. */}
         {children ? (
-          <div className="pointer-events-auto w-1/2 max-w-48 shrink-0 text-xs">{children}</div>
+          <div
+            className={cn(
+              'pointer-events-auto w-1/2 max-w-48 shrink-0 text-xs',
+              paused && 'opacity-60'
+            )}
+          >
+            {children}
+          </div>
         ) : null}
       </DropdownMenuItem>
       {action ? <div className="shrink-0">{action}</div> : null}

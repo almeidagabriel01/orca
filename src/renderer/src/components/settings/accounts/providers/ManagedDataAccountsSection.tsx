@@ -28,6 +28,7 @@ import { AccountNameInput, AccountRenameButton } from '../account-name-field'
 import { ProviderNotInstalledNotice, useAgentCliPresence } from '../provider-not-installed'
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
 import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import type { AccountsPanePaused } from '../accounts-pane-types'
 import { SavedAccountList } from '../provider-account-list'
 
 type Snapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
@@ -39,11 +40,14 @@ function accountSearchText(account: ManagedDataAccountSummary): string {
 export function ManagedDataAccountsSection({
   provider,
   target,
-  hostLabel
+  hostLabel,
+  pausedAccounts
 }: {
   provider: ManagedDataAccountProvider
   target: RuntimeClientTarget
   hostLabel: string
+  /** Present only while automatic switching is on for this owner. */
+  pausedAccounts?: AccountsPanePaused
 }): React.JSX.Element {
   const t = useTranslate()
   const name =
@@ -173,7 +177,7 @@ export function ManagedDataAccountsSection({
             <p>
               {t(
                 'accounts.managedData.description',
-                'Add accounts by running this command in a terminal on the Orca host. Selection applies to new explicit agent launches on that host; direct SSH relay and Windows-hosted WSL launches use their own credentials.'
+                'Run this command on the Orca host. Your choice applies to new explicit launches there. Direct SSH relay and Windows-hosted WSL launches use their own credentials.'
               )}
             </p>
             {!state && !error && (
@@ -272,6 +276,7 @@ export function ManagedDataAccountsSection({
               label={label}
               active={isActive}
               editing={editing}
+              paused={pausedAccounts?.isPaused(provider, account.id) === true}
               detail={integrations || undefined}
               onSelect={editing ? undefined : () => void mutate('select', account.id)}
               selecting={selecting === account.id}

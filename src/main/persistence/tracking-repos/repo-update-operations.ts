@@ -81,6 +81,7 @@ export class RepoUpdatePersistenceOperations {
         | 'worktreeVisibilitySourcePreferences'
         | 'projectGroupId'
         | 'projectHostSetupMethod'
+        | 'linkedFolderProjectId'
       >
     > & {
       projectGroupOrder?: number | null
@@ -102,6 +103,10 @@ export class RepoUpdatePersistenceOperations {
     )
     if (!repo) {
       return null
+    }
+    const bound = repo.linkedFolderProjectId
+    if (bound && 'linkedFolderProjectId' in updates && updates.linkedFolderProjectId !== bound) {
+      throw new Error('This folder is already linked to another project.')
     }
     assertKindChangeKeepsFolderWorkspaces(repo, updates.kind, this.state.worktreeMeta)
     if (updates.kind === 'folder' && !isFolderRepo(repo)) {

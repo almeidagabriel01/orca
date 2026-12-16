@@ -197,7 +197,6 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   })
   const continuation = useNativeChatInterruptedContinuation({
     ...controller,
-    journalItems: controller.structureJournalItems,
     target: props.target,
     agent: activeAgent,
     sessionId: props.sessionId,

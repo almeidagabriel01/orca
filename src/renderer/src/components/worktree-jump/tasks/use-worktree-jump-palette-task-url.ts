@@ -87,17 +87,18 @@ function getComposerDefaultWorkspaceTarget(state: ReturnType<typeof useAppStore.
 }
 
 export function useWorktreeJumpPaletteTaskUrl({
-  visible,
+  openSession,
   createWorktreeName,
   taskSourceUrl,
   createLookupGuard
 }: {
-  visible: boolean
+  openSession: object | null
   createWorktreeName: string
   taskSourceUrl: CmdJTaskSourceUrl | null
   createLookupGuard: WorktreePaletteRequestGuard
 }) {
   const t = useTranslate()
+  const visible = openSession !== null
   const linearIssueUrlIntent = taskSourceUrl?.provider === 'linear' ? taskSourceUrl.intent : null
   const githubUrlLink = taskSourceUrl?.provider === 'github' ? taskSourceUrl.link : null
   const parsedTaskUrlCreatePreview = useMemo(
@@ -142,7 +143,7 @@ export function useWorktreeJumpPaletteTaskUrl({
   useLayoutEffect(() => {
     const generation = ++linearGenerationRef.current
     linearLookupRef.current = null
-    if (!visible || !linearIssueUrlIntent) {
+    if (!openSession || !linearIssueUrlIntent) {
       setLinearIssuePreview(null)
       return
     }
@@ -194,7 +195,7 @@ export function useWorktreeJumpPaletteTaskUrl({
   }, [
     createWorktreeName,
     linearIssueUrlIntent,
-    visible,
+    openSession,
     linearScopeKey,
     consumeLinearRead,
     setLinearIssuePreview
@@ -203,7 +204,7 @@ export function useWorktreeJumpPaletteTaskUrl({
   useLayoutEffect(() => {
     const generation = ++githubGenerationRef.current
     githubLookupRef.current = null
-    if (!visible || !githubUrlLink) {
+    if (!openSession || !githubUrlLink) {
       setGithubWorkItemPreview(null)
       return
     }
@@ -243,7 +244,7 @@ export function useWorktreeJumpPaletteTaskUrl({
         githubGenerationRef.current += 1
       }
     }
-  }, [createWorktreeName, githubUrlLink, visible])
+  }, [createWorktreeName, githubUrlLink, openSession])
 
   const currentLinearIssuePreview =
     linearIssuePreview?.query === createWorktreeName ? linearIssuePreview : null

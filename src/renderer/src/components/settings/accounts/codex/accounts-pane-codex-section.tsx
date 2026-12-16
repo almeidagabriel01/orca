@@ -193,13 +193,13 @@ function CodexAccounts({
                 <AccountCardPlaceholder>
                   {isRemoteAccountScope
                     ? t(
-                        'auto.components.settings.AccountsPane.remoteEmptyCodexOwnLogin',
-                        'No managed Codex accounts on {{value0}}. It uses its own Codex login; add accounts on that server.',
+                        'auto.components.settings.AccountsPane.remoteEmptyCodexAccounts',
+                        '{{value0}} uses its default Codex login. Add accounts on that server.',
                         { value0: accountRuntimeSentenceLabel }
                       )
                     : t(
-                        'auto.components.settings.AccountsPane.emptyCodexOwnLogin',
-                        "No managed Codex accounts for {{value0}}. Orca will use that environment's own Codex login until you add one here.",
+                        'auto.components.settings.AccountsPane.b4c9450319',
+                        '{{value0}} uses its default Codex login until you add an account here.',
                         { value0: accountRuntimeSentenceLabel }
                       )}
                 </AccountCardPlaceholder>

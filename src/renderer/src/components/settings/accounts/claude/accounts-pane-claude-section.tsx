@@ -188,13 +188,13 @@ function ClaudeAccounts({
                 <AccountCardPlaceholder>
                   {isRemoteAccountScope
                     ? t(
-                        'auto.components.settings.AccountsPane.remoteEmptyClaudeOwnLogin',
-                        'No managed Claude accounts on {{value0}}. It uses its own Claude login; add accounts on that server.',
+                        'auto.components.settings.AccountsPane.remoteEmptyClaudeAccounts',
+                        '{{value0}} uses its default Claude login. Add accounts on that server.',
                         { value0: accountRuntimeSentenceLabel }
                       )
                     : t(
-                        'auto.components.settings.AccountsPane.emptyClaudeOwnLogin',
-                        "No managed Claude accounts for {{value0}}. Orca will use that environment's own Claude login until you add one here.",
+                        'auto.components.settings.AccountsPane.3fe7862418',
+                        '{{value0}} uses its default Claude login until you add an account here.',
                         { value0: accountRuntimeSentenceLabel }
                       )}
                 </AccountCardPlaceholder>

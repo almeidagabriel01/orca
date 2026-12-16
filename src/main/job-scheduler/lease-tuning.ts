@@ -34,7 +34,7 @@ export const DEFAULT_LEASE_TUNING: LeaseTuning = {
   autoMax: true,
   // Piso pela máquina: CPU cheia por trabalho de fora derrubava o máximo para 2 e ele não voltava.
   minJobs: Math.max(2, Math.round(os.cpus().length * 0.6)),
-  maxJobs: 99,
+  maxJobs: 999,
   cpuLow: 0.9,
   cpuHigh: 0.98,
   raiseS: 60,

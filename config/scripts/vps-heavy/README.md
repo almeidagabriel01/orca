@@ -47,12 +47,18 @@ Jobs já em andamento terminam como começaram.
 
 Teto (`vps-heavy slots`), `fast-slots` e `limits` continuam valendo.
 
-## Teto pelo hardware
+## Teto e limites pelo hardware
 
-`vps-heavy slots` aceita `auto` (padrão, também sem arquivo) ou 1 a 99. Automático =
-min(núcleos + `tune.slotsExtraCores`, RAM total em GB / `tune.slotsGBPerJob`), de 2 a 99. Com 8 núcleos e
-24 GB dá 9. No Linux, `guaranteeJobs` = metade dos núcleos (mín. 4), `shortExtra` e `fast-slots` = um quarto
-(mín. 2), se ninguém escolher outro número. Testes: `HEAVY_STATE_DIR/fake-ncpu` e `fake-total-mb`.
+C = núcleos, R = RAM em MB (o limite de cgroup da raiz vale se for menor), lidos a cada decisão. Os números de
+`TUNE_DEF` e `BRAKE_DEF` valem para 8 núcleos e 24028 MB; chave escrita no `native.json` vale como está.
+
+- Memória: base × raiz(R / 24028). Quantidades (`guaranteeJobs`, `shortExtra`, `minRun`, vagas rápidas): base × C / 8,
+  no mínimo 1 e no que a memória comporta. `diskMinGB`: base × disco / 312, entre 1 e 20.
+- `vps-heavy slots` aceita `auto` (padrão) ou 1 a 999. Automático = menor entre (R − `marginMB`) / memória típica
+  e C × `maxCpuPerCore` / CPU típica dos jobs pesados do histórico (mediana pelo tempo rodado, partindo de
+  `slotPriorMB`/`slotPriorCpu`). Recalcula a cada `slotRecalcS`; com folga e gente esperando só pelo teto, sobe 1
+  a cada `slotRaiseS`. Hardware novo vale na hora.
+- O script grava o que calculou em `config/computed.json`; o app lê dali.
 
 ## Máximo automático (lido pelo Orca no mesmo `native.json`, vale na hora)
 
@@ -62,7 +68,7 @@ O máximo de jobs pesados sobe e desce sozinho. O teto é sempre o de `vps-heavy
 | -------------------- | ------------------------ | ------------------------------------------------ |
 | `autoMax`            | `true`                   | `false` volta ao teto fixo                       |
 | `minJobs`            | 60% dos núcleos (mín. 2) | piso: CPU cheia não desce abaixo                 |
-| `maxJobs`            | `99`                     | teto do ajuste, além do `vps-heavy slots`        |
+| `maxJobs`            | `999`                    | teto do ajuste, além do `vps-heavy slots`        |
 | `cpuLow` / `cpuHigh` | `0.9`/`0.98`             | CPU ocupada (0 a 1): sobe até Low, desce em High |
 | `raiseS` / `lowerS`  | `60`/`30`                | segundos entre um degrau e outro                 |
 | `reserveMB`          | ajuste do app            | memória que o ajuste deixa livre                 |

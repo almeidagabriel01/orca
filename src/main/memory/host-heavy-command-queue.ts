@@ -213,7 +213,7 @@ async function readSlots(home: string): Promise<number> {
   const raw = await readFile(path.join(home, '.config', 'vps-heavy', 'slots'), 'utf8').catch(
     () => ''
   )
-  return /^[1-9]\d?$/.test(raw.trim()) ? Number(raw.trim()) : 1
+  return /^[1-9]\d{0,2}$/.test(raw.trim()) ? Number(raw.trim()) : 1
 }
 
 /** Null when the host has no queue: neither the script nor its jobs directory. */

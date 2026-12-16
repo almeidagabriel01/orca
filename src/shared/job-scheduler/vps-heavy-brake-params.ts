@@ -60,7 +60,7 @@ export const BRAKE_PARAMS: ParamDef[] = [
     {
       hw: true,
       min: 1,
-      max: 512,
+      max: 999,
       step: 1,
       ...panel('brakeGuaranteeJobs')
     }

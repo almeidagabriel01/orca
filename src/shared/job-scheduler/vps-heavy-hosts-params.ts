@@ -58,11 +58,11 @@ export const HOSTS_PARAMS: ParamDef[] = [
   }),
   num(
     'maxJobs',
-    99,
+    999,
     'autoMax',
     'Maximum (auto)',
     'The automatic maximum never goes above this or the vps-heavy slots.',
-    { min: 1, max: 99, step: 1 }
+    { min: 1, max: 999, step: 1 }
   ),
   num(
     'cpuLow',

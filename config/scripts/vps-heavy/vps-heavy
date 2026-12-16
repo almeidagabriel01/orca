@@ -151,7 +151,7 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
      vps-heavy cancel <pid>            cancela um job que ainda espera
      vps-heavy stop <pid>              para um job que está rodando (mata a árvore do comando)
      vps-heavy kill-outside <pid>      para um processo pesado fora da fila (só os listados em `ls`, "fora da fila")
-     vps-heavy slots [1-99|auto]       mostra ou muda o teto de jobs pesados simultâneos (config/max-jobs);
+     vps-heavy slots [1-999|auto]      mostra ou muda o teto de jobs pesados simultâneos (config/max-jobs);
                                        auto (padrão): calculado pelos núcleos e pela memória da máquina
      vps-heavy move-host <pid> <peer> [<cwd-remoto>]   roda o job no outro host via ssh (espera ou rodando);
                                        no Mac, sem cwd (ou com o clone em outro commit/alterado), vai pelo espelho
@@ -201,7 +201,7 @@ def write_order(o): save(ORDER, "".join(p + "\n" for p in o))
 def slots(path=SLOTS_FILE, dflt="1"):
     try: n = open(path).read().strip()
     except OSError: n = dflt
-    return int(n) if re.fullmatch(r"[1-9][0-9]?", n) else int(dflt)
+    return int(n) if re.fullmatch(r"[1-9][0-9]{0,2}", n) else int(dflt)
 def fast_slots(): return slots(FAST_SLOTS_FILE, str(count_for(2, hardware())))
 def lockfile(s, fast=False): return f"{LOCK}.fast.{s}" if fast else LOCK if s == 1 else f"{LOCK}.{s}"
 def is_fast(d): return (d or {}).get("lane") == "fast"
@@ -210,7 +210,8 @@ def rm(path):
     except FileNotFoundError: pass
 
 class Control:  # control.lock: flock bloqueante no arquivo, solto ao sair do bloco
-    def __enter__(self): self.fd = os.open(CONTROL, os.O_WRONLY | os.O_CREAT, 0o644); fcntl.flock(self.fd, fcntl.LOCK_EX); return self
+    def __init__(self, path=None): self.path = path or CONTROL
+    def __enter__(self): self.fd = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o644); fcntl.flock(self.fd, fcntl.LOCK_EX); return self
     def __exit__(self, *e): os.close(self.fd)
 
 # Dois check:changed do fork juntos esgotam a memória (~6 GB cada).
@@ -554,7 +555,9 @@ def learned_slots(cpus, mb):  # memória que sobra ÷ pico típico, e CPU ÷ uso
             except ValueError: continue
             if not r.get("kind") and r.get("lane", "pesada") == "pesada" and r.get("memMB", 0) > 0 and r.get("cpu") is not None and r.get("durationS", 0) > 0: rows.append(r)
     except OSError: pass
-    n, k = len(rows), tune("slotPriorN")
+    k = tune("slotPriorN"); here = [r for r in rows if same_hw(hw_of(r), (cpus, mb))]
+    if len(here) >= max(1, k): rows = here  # máquina nova já medida o bastante: a velha sai da conta
+    n = len(rows)
     def typical(key, prior):
         total, seen = sum(r["durationS"] for r in rows), 0
         for r in sorted(rows, key=lambda r: r[key]):
@@ -562,27 +565,29 @@ def learned_slots(cpus, mb):  # memória que sobra ÷ pico típico, e CPU ÷ uso
             if 2 * seen >= total: return (n * r[key] + k * prior) / (n + k)
         return prior
     mem, cpu = max(1, typical("memMB", tune("slotPriorMB"))), max(0.1, typical("cpu", tune("slotPriorCpu")))
-    return max(2, min(99, int((mb - tune("marginMB")) / mem), int(cpus * tune("maxCpuPerCore") / cpu)))
-def ceiling_state():  # teto base + o que a folga somou; histerese: muda só se o cálculo novo se repetir
-    cpus, mb = hw = hardware(); now = time.time(); st = jload(CEILING, {})
-    if not st or not same_hw(st["hw"], hw):
-        st = {"hw": [cpus, mb], "base": learned_slots(*hw), "bonus": 0, "at": now, "pending": None, "raisedAt": 0}
-    elif now - st["at"] >= tune("slotRecalcS"):
-        new = learned_slots(*hw)
-        if new != st["base"] and st["pending"] is not None: st.update(base=new, bonus=0, pending=None)
-        else: st["pending"] = new if new != st["base"] else None
-        st["at"] = now
-    else: return st
-    save(CEILING, json.dumps(st)); return st
+    return max(2, min(999, int((mb - tune("marginMB")) / mem), int(cpus * tune("maxCpuPerCore") / cpu)))
+def ceiling_state(change=None):  # teto base + o que a folga somou; histerese: muda só se o cálculo novo se repetir
+    with Control(f"{Q}/ceiling.lock"):  # lê, ajusta e grava juntos: escrita velha não apaga a troca de máquina
+        cpus, mb = hw = hardware(); now = time.time(); st = jload(CEILING, {}); before = json.dumps(st)
+        try: ok = same_hw(st["hw"], hw) and all(isinstance(st[k], (int, float)) for k in ("base", "bonus", "at", "raisedAt")) and "pending" in st
+        except (KeyError, IndexError, TypeError): ok = False  # arquivo cortado ou de versão antiga
+        if not ok:
+            st = {"hw": [cpus, mb], "base": learned_slots(*hw), "bonus": 0, "at": now, "pending": None, "raisedAt": 0}
+        elif now - st["at"] >= tune("slotRecalcS"):
+            new = learned_slots(*hw)
+            if new != st["base"] and st["pending"] is not None: st.update(base=new, bonus=0, pending=None)
+            else: st["pending"] = new if new != st["base"] else None
+            st["at"] = now
+        if change: change(st)
+        if json.dumps(st) != before: save(CEILING, json.dumps(st))
+        return st
 def auto_slots():
-    st = ceiling_state(); return min(99, st["base"] + st["bonus"])
-def drop_raises():  # o freio ligou: a folga acabou, volta ao teto aprendido
-    st = ceiling_state()
-    if st["bonus"]: st["bonus"] = 0; save(CEILING, json.dumps(st))
+    st = ceiling_state(); return min(999, st["base"] + st["bonus"])
+def drop_raises(): ceiling_state(lambda st: st.update(bonus=0))  # o freio ligou: a folga acabou
 def raise_slots():  # o teto é só proteção: com folga medida e gente esperando só por ele, sobe 1
-    st = ceiling_state()
-    if time.time() - st["raisedAt"] >= tune("slotRaiseS") and st["base"] + st["bonus"] < 99:
-        st.update(bonus=st["bonus"] + 1, raisedAt=time.time()); save(CEILING, json.dumps(st))
+    def up(st):
+        if time.time() - st["raisedAt"] >= tune("slotRaiseS") and st["base"] + st["bonus"] < 999: st.update(bonus=st["bonus"] + 1, raisedAt=time.time())
+    ceiling_state(up)
 def computed():  # valores desta máquina para o app (e para os testes): os mesmos que o script usa sem chave no native.json
     cpus, mb = hw = hardware()
     return {"hw": [cpus, mb], "slots": auto_slots(), "minJobs": count_for(4.8, hw), "reserveMB": int(2048 * mem_factor(mb) + 0.5),
@@ -3746,7 +3751,7 @@ def main(a):
         elif c == "hostname": print(socket.gethostname()); return 0
         elif c == "slots":
             if len(a) == 1: print(fixed_slots() or f"{auto_slots()} (automático)"); return 0
-            if len(a) != 2 or not re.fullmatch(r"auto|[1-9][0-9]?", a[1]): die("slots aceita 1 a 99 ou auto")
+            if len(a) != 2 or not re.fullmatch(r"auto|[1-9][0-9]{0,2}", a[1]): die("slots aceita 1 a 999 ou auto")
             os.makedirs(CONF, exist_ok=True)
             save(MAXJOBS_FILE, a[1] + "\n"); return 0
     if (excl or alone) and lane: die("--exclusive/--alone e --lane fast não combinam")

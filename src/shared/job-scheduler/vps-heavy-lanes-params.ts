@@ -91,7 +91,7 @@ export const LANES_PARAMS: ParamDef[] = [
     {
       hw: true,
       min: 0,
-      max: 512,
+      max: 999,
       step: 1,
       ...panel('shortLaneSlots')
     }

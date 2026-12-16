@@ -8,6 +8,7 @@ import {
   DEFAULT_SCHEDULER_SETTINGS,
   type HostCapacity
 } from '../../shared/job-scheduler/job-scheduler-types'
+import { resolveSchedulerSettings } from '../../shared/job-scheduler/job-scheduler-settings'
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import { VPS_HEAVY_PARAMS } from '../../shared/job-scheduler/vps-heavy-params'
 import { leasePlanning } from './lease-tuning'
@@ -65,7 +66,7 @@ const usable = (v: Values): number[] => [
 describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', () => {
   it('é monotônico, cabe na RAM e mantém a ordem dos limiares na grade toda', async () => {
     const grid = await model<Values[]>('grid')
-    expect(grid.length).toBe(14 * 15)
+    expect(grid.length).toBe(15 * 16)
     for (const v of grid) {
       const [cpus, mb] = v.hw
       const at = `${cpus} CPUs, ${mb} MB`
@@ -125,6 +126,8 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
       fixed: { cpu: number; memMB: number }
       comboBig: number
       hysteresis: number[]
+      newRows: number[]
+      broken: boolean[]
     }>('swap')
     const [small, big, back, tiny] = out.changes
     for (const change of out.changes) {
@@ -140,6 +143,10 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     const [before, first, second] = out.hysteresis
     expect(first).toBe(before)
     expect(second).not.toBe(before)
+    const [mixed, own] = out.newRows
+    expect(mixed).toBeGreaterThan(own * 2)
+    expect(own).toBe(Math.floor((65_536 - 4955) / ((20 * 8000 + 20 * 2500) / 40)))
+    expect(out.broken).toEqual([true, true, true, true, true])
   }, 60_000)
 
   it('o app lê o que o script calculou; o que o dono digitou vale por cima', async () => {
@@ -172,9 +179,10 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     await patchNative(dir, { 'brake.guaranteeJobs': null })
     expect((await readParams(dir))['brake.guaranteeJobs']).toBe(8)
 
-    // O 9 salvo pelo app antigo não limita; "auto" vale já para quem ainda traz o 9.
+    // O 9 salvo pelo app antigo não é escolha; "auto" vale já para quem ainda traz o 9.
     const file = path.join(dir, 'max-jobs')
-    const saved = { ...DEFAULT_SCHEDULER_SETTINGS, concurrencyCeiling: { vps: 9, mac: 3 } }
+    const saved = resolveSchedulerSettings({ concurrencyCeiling: { vps: 9, mac: 3 } })
+    expect(saved.concurrencyCeiling).toEqual({ vps: 999, mac: 3 })
     const ceiling = async (): Promise<number> =>
       (await planInputs(saved, 1000, [], [], file)).settings.concurrencyCeiling.vps
     expect(await ceiling()).toBe(slots)
@@ -188,6 +196,8 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     expect(out.planning.concurrencyCeiling.vps).toBe(slots)
     run('slots', '3')
     expect(await ceiling()).toBe(3)
-    expect(() => run('slots', '100')).toThrow()
+    run('slots', '400')
+    expect(await ceiling()).toBe(400)
+    expect(() => run('slots', '1000')).toThrow()
   }, 60_000)
 })

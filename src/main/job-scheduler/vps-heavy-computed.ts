@@ -36,5 +36,5 @@ export async function readHostNative(dir: string): Promise<Record<string, unknow
 /** `vps-heavy slots`: o número do dono; automático é o que o script calculou (sem script, sem teto). */
 export async function readSlotCeiling(dir: string): Promise<number> {
   const chosen = Number(await readFile(path.join(dir, 'max-jobs'), 'utf8').catch(() => ''))
-  return chosen || ((await readComputed(dir)).slots ?? 99)
+  return chosen || ((await readComputed(dir)).slots ?? 999)
 }

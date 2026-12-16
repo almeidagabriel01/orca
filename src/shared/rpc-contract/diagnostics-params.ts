@@ -46,7 +46,7 @@ export const DiagnosticsHeavyQueueActionParams = lazyZodSchema(() =>
     z.object({ action: z.literal('resume'), pid: HeavyQueuePid }),
     z.object({
       action: z.literal('slots'),
-      slots: z.union([z.number().int().min(1).max(99), z.literal('auto')])
+      slots: z.union([z.number().int().min(1).max(999), z.literal('auto')])
     }),
     z.object({
       action: z.literal('move-host'),

@@ -24,8 +24,8 @@ def values(cpus, mb):
     return {**v, "slots": vh.learned_slots(cpus, mb), "fastSlots": vh.fast_slots()}
 
 def grid():
-    cpus = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]
-    ram = [2, 4, 8, 16, 23, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512]
+    cpus = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 256]
+    ram = [2, 4, 8, 16, 23, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024]
     return [values(c, 24028 if g == 24 else g * 1024) for c in cpus for g in ram]
 
 def simulate(cpus, mb):  # fila de jobs do histórico pela admissão real, em passos de 30 s
@@ -84,7 +84,22 @@ def swap():  # troca de máquina com o histórico antigo, sem mexer em arquivo d
     json.dump({"brake": {"enabled": False}, "tune": {"slotRecalcS": 0, "slotPriorN": 0}}, open(f"{SD}/config/native.json", "w"))
     vh._TUNE[0] = None
     first, second = vh.auto_slots(), vh.auto_slots()
-    return {"changes": out, "scales": scales, "fixed": fixed, "comboBig": combo_big,
+    # depois da troca, 20 execuções novas e mais pesadas mandam no teto; 19 ainda misturam
+    json.dump({"brake": {"enabled": False}}, open(f"{SD}/config/native.json", "w"))
+    vh._TUNE[0] = None
+    old = [json.dumps({"memMB": 500, "cpu": 0.2, "durationS": 1000}) for _ in range(100)]
+    new = json.dumps({"memMB": 8000, "cpu": 0.2, "durationS": 1000, "hw": [16, 65536]})
+    learned = []
+    for count in (19, 20):
+        open(f"{SD}/history.jsonl", "w").write("\n".join(old + [new] * count) + "\n")
+        learned.append(vh.learned_slots(16, 65536))
+    # ceiling.json cortado ou de versão antiga conta como vazio
+    machine(8, 24028)
+    broken = []
+    for text in ('{"base": 5}', '{"hw": [8, 24028], "base": 5}', '[1]', '{"hw"', '{"hw": null}'):
+        open(vh.CEILING, "w").write(text)
+        broken.append(vh.max_jobs() == vh.learned_slots(8, 24028))
+    return {"newRows": learned, "broken": broken, "changes": out, "scales": scales, "fixed": fixed, "comboBig": combo_big,
             "hysteresis": [before, first, second]}
 
 print(json.dumps({"grid": grid, "sim": lambda: [simulate(*m) for m in FIVE], "swap": swap}[sys.argv[1]]()))

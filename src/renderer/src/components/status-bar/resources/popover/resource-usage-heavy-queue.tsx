@@ -42,7 +42,7 @@ import { QueueMacOffloadBar, type QueueOffloadOverride } from './resource-heavy-
 
 const COLLAPSED_STORAGE_KEY = 'orca.resourceManager.heavyQueueCollapsed'
 /** The highest number `vps-heavy slots` accepts. */
-const MAX_SLOTS = 99
+const MAX_SLOTS = 999
 const ORDER_HOLD_MS = 30_000
 const NO_HOSTS: readonly HeavyMoveHost[] = []
 

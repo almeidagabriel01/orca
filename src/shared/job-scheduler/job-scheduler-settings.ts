@@ -24,6 +24,13 @@ function perHost(
   return { vps: num(r.vps, fallback.vps, min), mac: num(r.mac, fallback.mac, min) }
 }
 
+/** O 9 salvo é o padrão antigo, não uma escolha (a do dono mora no native.json `maxJobs`). */
+function chosenCeiling(saved: Record<HostId, number>): Record<HostId, number> {
+  return saved.vps === 9
+    ? { ...saved, vps: DEFAULT_SCHEDULER_SETTINGS.concurrencyCeiling.vps }
+    : saved
+}
+
 function validRegex(p: string): boolean {
   try {
     new RegExp(p, 'i')
@@ -55,7 +62,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
   return {
     enabled: typeof r.enabled === 'boolean' ? r.enabled : d.enabled,
     offloadEnabled: typeof r.offloadEnabled === 'boolean' ? r.offloadEnabled : d.offloadEnabled,
-    shortLaneSlots: num(r.shortLaneSlots, d.shortLaneSlots, 0, 512),
+    shortLaneSlots: num(r.shortLaneSlots, d.shortLaneSlots, 0, 999),
     shortLaneMaxMs: num(r.shortLaneMaxMs, d.shortLaneMaxMs, 1000),
     shortLaneMemoryCapBytes: num(r.shortLaneMemoryCapBytes, d.shortLaneMemoryCapBytes, 0),
     shortLaneReserveBytes: num(r.shortLaneReserveBytes, d.shortLaneReserveBytes, 0),
@@ -64,7 +71,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     brakeCpuPsi: num(r.brakeCpuPsi, d.brakeCpuPsi, 5, 100),
     brakeCpuPsiLow: num(r.brakeCpuPsiLow, d.brakeCpuPsiLow, 1, 100),
     brakeBandReleaseS: num(r.brakeBandReleaseS, d.brakeBandReleaseS, 10, 86_400),
-    brakeGuaranteeJobs: num(r.brakeGuaranteeJobs, d.brakeGuaranteeJobs, 1, 512),
+    brakeGuaranteeJobs: num(r.brakeGuaranteeJobs, d.brakeGuaranteeJobs, 1, 999),
     brakeCpuSoft: typeof r.brakeCpuSoft === 'boolean' ? r.brakeCpuSoft : d.brakeCpuSoft,
     brakeStallLatMs: num(r.brakeStallLatMs, d.brakeStallLatMs, 100, 60_000),
     brakeStallPauseTests:
@@ -125,7 +132,7 @@ export function resolveSchedulerSettings(raw: unknown): SchedulerSettings {
     replanIntervalMs: num(r.replanIntervalMs, d.replanIntervalMs, 50),
     autoConcurrency: typeof r.autoConcurrency === 'boolean' ? r.autoConcurrency : d.autoConcurrency,
     concurrencyFloor: perHost(r.concurrencyFloor, d.concurrencyFloor, 1),
-    concurrencyCeiling: perHost(r.concurrencyCeiling, d.concurrencyCeiling, 1),
+    concurrencyCeiling: chosenCeiling(perHost(r.concurrencyCeiling, d.concurrencyCeiling, 1)),
     importantPatterns: regexes(r.importantPatterns, d.importantPatterns),
     finishingPatterns: regexes(r.finishingPatterns, d.finishingPatterns),
     seedHistoryPath: typeof r.seedHistoryPath === 'string' ? r.seedHistoryPath : d.seedHistoryPath,

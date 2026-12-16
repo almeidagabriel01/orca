@@ -143,7 +143,7 @@ export function JobQueueCapacityGroup({
           description={description}
           value={s[key] / unit}
           min={key === 'shortLaneMinSamples' || key === 'shortLaneMaxMs' ? 1 : 0}
-          max={key === 'shortLaneSlots' ? 512 : undefined}
+          max={key === 'shortLaneSlots' ? 999 : undefined}
           step={unit === GB ? 0.5 : 1}
           integer={unit !== GB}
           suffix={suffix}

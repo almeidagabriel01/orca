@@ -35,7 +35,7 @@ export const QueueLeaseParams = lazyZodSchema(() =>
         .optional(),
       /** Pedido de novo (nova tentativa do Mac): mantém o lugar de quando o job entrou. */
       queuedAtMs: z.number().int().min(0).optional(),
-      maxJobs: z.number().int().min(1).max(99).optional(),
+      maxJobs: z.number().int().min(1).max(999).optional(),
       maxJobsFile: z.string().max(4096).optional()
     })
   })

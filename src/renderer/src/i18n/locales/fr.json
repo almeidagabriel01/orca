@@ -16360,9 +16360,6 @@
           "useName": "Utiliser {{value0}}",
           "use": "Utiliser"
         },
-        "PluginsAlphaNotice": {
-          "body": "L’interface des plugins peut changer. Attendez-vous à des nuances."
-        },
         "PluginStatus": {
           "needsReview": "En attente de relecture",
           "restarting": "Redémarrage",
@@ -24392,10 +24389,8 @@
         "copyFailed": "Échec de la copie",
         "copyIdentity": "Copier {{value0}}",
         "detachedCommit": "Commit {{head}} (pas une branche)",
-        "mainCheckout": "Copie principale",
         "turnWorking": "Attendez la fin de ce tour.",
-        "handOffEnvironment": "Continuer sur un autre hôte",
-        "worktree": "Worktree"
+        "handOffEnvironment": "Continuer sur un autre hôte"
       },
       "creationChatNotOpened": "Votre worktree est prêt, mais le chat n’a pas pu s’ouvrir. Réessayez pour l’ouvrir avec votre message.",
       "explicitChatWindows": "Le chat de cet agent n’est pas encore disponible sous Windows. Ouvrez-le plutôt dans un terminal.",
@@ -28499,7 +28494,6 @@
       "add": "Copier la commande de configuration",
       "refresh": "Actualiser les comptes",
       "upgrade": "Si les comptes n’apparaissent pas, mettez à jour ou redémarrez l’hôte Orca.",
-      "system": "Compte système par défaut",
       "remove": "Supprimer",
       "removeTitle": "Supprimer le compte géré ?",
       "removeDescription": "Arrêtez d’abord les agents utilisant ce profil. Sa suppression efface les identifiants et conversations enregistrés. Votre connexion système reste inchangée.",
@@ -28534,7 +28528,6 @@
       "switched": "Passé à {{account}}",
       "switchedDescription": "Les nouveaux chats l'utilisent dès maintenant. Les chats dont un tour est en cours changeront de compte à leur prochain message.",
       "switchFailedToast": "Échec de la mise à jour du compte Antigravity.",
-      "authMethod": "Se connecter avec",
       "personal": "Compte Google",
       "enterprise": "Gemini Enterprise",
       "gcpProject": "Projet Google Cloud",
@@ -28589,8 +28582,6 @@
       "description": "Les chats et agy partagent les comptes Google. Les chats peuvent aussi utiliser une clé API Gemini ou gcloud.",
       "descriptionWindows": "Les chats et agy partagent les comptes Google. Changer de compte modifie la connexion agy par défaut de l’hôte. Les chats peuvent aussi utiliser une clé API Gemini ou gcloud.",
       "signInGoogle": "Se connecter avec Google",
-      "addAccountInApp": "Connectez-vous à un autre compte Google. Les deux restent enregistrés ici pour passer de l'un à l'autre.",
-      "addAccount": "Ajouter un compte",
       "chatCancelSignIn": "Annuler la connexion",
       "chatCopied": "Copié",
       "chatCopySignInLink": "Copier le lien de connexion",
@@ -28664,12 +28655,9 @@
     "claude": {
       "added": "Compte ajouté. Sélectionnez-le pour l'utiliser pour le prochain Claude que vous démarrez.",
       "nextLaunch": "{{value0}} → {{value1}}. Le prochain terminal Claude que vous démarrez utilisera ce compte. Les terminaux Claude en cours conservent leur compte.",
-      "systemDefault": "Valeur par défaut du système",
       "unnamedAccount": "Compte Claude",
-      "systemDefaultNamed": "Système par défaut : {{value0}}",
       "systemDefaultMissingSignIn": "Aucune connexion Claude trouvée pour {{value0}}.",
       "systemDefaultExpiredSignIn": "La connexion Claude pour {{value0}} nécessite une nouvelle connexion.",
-      "systemDefaultIsSaved": "Système par défaut est connecté en tant que {{value0}}, qui est aussi un compte enregistré. Une version antérieure d'Orca a peut-être copié cette connexion à cet endroit. S'il ne s'agit pas de votre propre connexion, sélectionnez Système par défaut et exécutez claude /login.",
       "systemDefaultIsSavedDismiss": "Ignorer",
       "signInRequired": "Reconnectez-vous pour utiliser ce compte",
       "signInAgain": "Se reconnecter",

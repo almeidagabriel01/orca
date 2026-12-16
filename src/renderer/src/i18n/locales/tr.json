@@ -16685,9 +16685,6 @@
           "updatedTo": "{{value0}} sürümüne güncellendi",
           "devUnverified": "Geliştirme · doğrulanmadı"
         },
-        "PluginsAlphaNotice": {
-          "body": "Eklenti arayüzü değişebilir. Bazı pürüzler olabilir."
-        },
         "PluginStatus": {
           "needsReview": "İnceleme gerekiyor",
           "restarting": "Yeniden başlatılıyor",
@@ -24523,10 +24520,8 @@
         "copyFailed": "Kopyalanamadı",
         "copyIdentity": "{{value0}} kopyala",
         "detachedCommit": "Commit {{head}} (dal değil)",
-        "mainCheckout": "Ana çalışma kopyası",
         "turnWorking": "Bu sohbet turunun bitmesini bekleyin.",
-        "handOffEnvironment": "Başka bir sunucuda devam et",
-        "worktree": "Worktree"
+        "handOffEnvironment": "Başka bir sunucuda devam et"
       },
       "explicitChatWindows": "Bu ajanın sohbeti henüz Windows'ta kullanılamıyor. Bunun yerine bir terminalde açın.",
       "fork": {
@@ -28238,7 +28233,6 @@
         "google": "google",
         "accounts": "hesaplar"
       },
-      "authMethod": "Şununla oturum aç",
       "personal": "Google hesabı",
       "gcpProject": "Google Cloud projesi",
       "settingsIncomplete": "Bir Antigravity hesap türü seçin ve Google Cloud projesini ve konumunu girin.",
@@ -28290,8 +28284,6 @@
       "description": "Sohbetler ve agy Google hesaplarını paylaşır. Sohbetler Gemini API anahtarı veya gcloud da kullanabilir.",
       "descriptionWindows": "Sohbetler ve agy Google hesaplarını paylaşır. Geçiş, ana makinenin varsayılan agy oturumunu değiştirir. Sohbetler Gemini API anahtarı veya gcloud da kullanabilir.",
       "signInGoogle": "Google ile oturum aç",
-      "addAccountInApp": "Başka bir Google hesabında oturum açın. Aralarında geçiş yapabilmeniz için ikisi de burada kayıtlı kalır.",
-      "addAccount": "Hesap ekle",
       "chatCancelSignIn": "Oturum açmayı iptal et",
       "chatCopied": "Kopyalandı",
       "chatCopySignInLink": "Oturum açma bağlantısını kopyala",
@@ -28361,12 +28353,9 @@
     "claude": {
       "added": "Hesap eklendi. Başlatacağınız bir sonraki Claude'da kullanmak için bu hesabı seçin.",
       "nextLaunch": "{{value0}} → {{value1}}. Başlatacağınız bir sonraki Claude bu hesabı kullanır. Çalışan oturumlar mevcut hesaplarını korur.",
-      "systemDefault": "Sistem varsayılanı",
       "unnamedAccount": "Claude hesabı",
-      "systemDefaultNamed": "Sistem varsayılanı: {{value0}}",
       "systemDefaultMissingSignIn": "{{value0}} için Claude girişi bulunamadı.",
       "systemDefaultExpiredSignIn": "{{value0}} için Claude girişinin yenilenmesi gerekiyor.",
-      "systemDefaultIsSaved": "Sistem varsayılanında, kayıtlı hesaplarınız arasında da bulunan {{value0}} ile oturum açılmış. Önceki bir Orca sürümü bu oturumu oraya kopyalamış olabilir. Bu sizin hesabınız değilse Sistem varsayılanı seçeneğini seçip claude /login komutunu çalıştırın.",
       "systemDefaultIsSavedDismiss": "Kapat",
       "signInRequired": "Bu hesabı kullanmak için yeniden oturum açın",
       "signInAgain": "Yeniden oturum aç",
@@ -28456,7 +28445,6 @@
       "add": "Kurulum komutunu kopyala",
       "refresh": "Hesapları yenile",
       "upgrade": "Hesaplar görünmüyorsa Orca ana makinesini güncelleyin veya yeniden başlatın.",
-      "system": "Sistem varsayılanı",
       "remove": "Kaldır",
       "removeTitle": "Yönetilen hesap kaldırılsın mı?",
       "removeDescription": "Önce bu profili kullanan ajanları durdurun. Kaldırma işlemi kayıtlı kimlik bilgilerini ve konuşma verilerini siler. Sistem oturumunuz değişmez.",

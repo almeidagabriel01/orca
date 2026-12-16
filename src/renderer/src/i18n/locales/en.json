@@ -16647,9 +16647,6 @@
           "useName": "Use {{value0}}",
           "use": "Use"
         },
-        "PluginsAlphaNotice": {
-          "body": "The plugin interface may change. Expect nuances."
-        },
         "PluginStatus": {
           "needsReview": "Needs review",
           "restarting": "Restarting",
@@ -24675,10 +24672,8 @@
         "copyFailed": "Failed to copy",
         "copyIdentity": "Copy {{value0}}",
         "detachedCommit": "Commit {{head}} (not a branch)",
-        "mainCheckout": "Main checkout",
         "turnWorking": "Wait for this chat's turn to finish.",
-        "handOffEnvironment": "Continue on another host",
-        "worktree": "Worktree"
+        "handOffEnvironment": "Continue on another host"
       },
       "creationChatNotOpened": "Your worktree is ready, but the chat could not open. Retry to open it with your message.",
       "fork": {
@@ -28390,7 +28385,6 @@
       "switched": "Switched to {{account}}",
       "switchedDescription": "New chats use it now. Chats running a turn switch at their next message.",
       "switchFailedToast": "Antigravity account update failed.",
-      "authMethod": "Sign in with",
       "personal": "Google account",
       "enterprise": "Gemini Enterprise",
       "gcpProject": "Google Cloud project",
@@ -28445,8 +28439,6 @@
       "description": "Chats and agy share Google accounts. Chats can also use a Gemini API key or gcloud.",
       "descriptionWindows": "Chats and agy share Google accounts. Switching changes the host’s default agy login. Chats can also use a Gemini API key or gcloud.",
       "signInGoogle": "Sign in with Google",
-      "addAccountInApp": "Sign in to another Google account. Both stay saved here to switch between.",
-      "addAccount": "Add account",
       "chatCancelSignIn": "Cancel sign-in",
       "chatCopied": "Copied",
       "chatCopySignInLink": "Copy the sign-in link",
@@ -28523,12 +28515,9 @@
     "claude": {
       "added": "Account added. Select it to use it for the next Claude you start.",
       "nextLaunch": "{{value0}} → {{value1}}. The next Claude terminal you start uses it. Running Claude terminals keep their account.",
-      "systemDefault": "System default",
       "unnamedAccount": "Claude account",
-      "systemDefaultNamed": "System default: {{value0}}",
       "systemDefaultMissingSignIn": "No Claude sign-in was found for {{value0}}.",
       "systemDefaultExpiredSignIn": "The Claude login for {{value0}} needs a fresh sign-in.",
-      "systemDefaultIsSaved": "System default is signed in as {{value0}}, which is also a saved account. An earlier Orca version may have copied that login there. If it is not your own login, select System default and run claude /login.",
       "systemDefaultIsSavedDismiss": "Dismiss",
       "idleRenewal": {
         "title": "Renew idle Claude sign-ins",
@@ -28624,7 +28613,6 @@
       "add": "Copy setup command",
       "refresh": "Refresh accounts",
       "upgrade": "If accounts do not appear, update or restart the Orca host.",
-      "system": "System default",
       "remove": "Remove",
       "removeTitle": "Remove managed account?",
       "removeDescription": "Stop agents using this profile first. Removal deletes its saved credentials and conversation data. Your system login stays unchanged.",

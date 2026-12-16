@@ -15512,9 +15512,6 @@
           "useName": "{{value0}} を使用",
           "use": "使用"
         },
-        "PluginsAlphaNotice": {
-          "body": "プラグインのインターフェースは変更される可能性があります。細かな違いが生じることがあります。"
-        },
         "PluginStatus": {
           "needsReview": "レビュー待ち",
           "restarting": "再起動中",
@@ -23499,10 +23496,8 @@
         "copyFailed": "コピーできませんでした",
         "copyIdentity": "{{value0}} をコピー",
         "detachedCommit": "コミット {{head}}（ブランチではありません）",
-        "mainCheckout": "メインチェックアウト",
         "turnWorking": "このターンの完了を待ってください。",
-        "handOffEnvironment": "別のホストで続行",
-        "worktree": "ワークツリー"
+        "handOffEnvironment": "別のホストで続行"
       },
       "creationChatNotOpened": "ワークツリーの準備はできましたが、チャットを開けませんでした。メッセージを含めてチャットを開くには、再試行してください。",
       "explicitChatWindows": "この Agent のチャットはまだ Windows では利用できません。ターミナルで開いてください。",
@@ -27990,7 +27985,6 @@
       "add": "セットアップコマンドをコピー",
       "refresh": "アカウントを更新",
       "upgrade": "アカウントが表示されない場合はOrcaホストを更新または再起動してください。",
-      "system": "システムの既定",
       "remove": "削除",
       "removeTitle": "管理アカウントを削除しますか？",
       "removeDescription": "まずこのプロファイルを使う Agent を停止してください。削除すると保存済みの認証情報と会話データが消去されます。システムのログインには影響しません。",
@@ -28025,7 +28019,6 @@
       "switched": "{{account}} に切り替えました",
       "switchedDescription": "新規チャットではすぐに使用されます。ターンを実行中のチャットは、次のメッセージから切り替わります。",
       "switchFailedToast": "Antigravity アカウントを更新できませんでした。",
-      "authMethod": "サインイン方法",
       "personal": "Google アカウント",
       "enterprise": "Gemini Enterprise",
       "gcpProject": "Google Cloud プロジェクト",
@@ -28079,8 +28072,6 @@
       "description": "チャットと agy は Google アカウントを共有します。チャットでは Gemini API キーや gcloud も使えます。",
       "descriptionWindows": "チャットと agy は Google アカウントを共有します。切り替えるとホストのデフォルトの agy ログインが変わります。チャットでは Gemini API キーや gcloud も使えます。",
       "signInGoogle": "Google でサインイン",
-      "addAccountInApp": "別の Google アカウントにサインインします。両方ともここに保存され、切り替えられます。",
-      "addAccount": "アカウントを追加",
       "chatCancelSignIn": "サインインをキャンセル",
       "chatCopied": "コピーしました",
       "chatCopySignInLink": "サインインリンクをコピー",
@@ -28151,12 +28142,9 @@
     "claude": {
       "added": "アカウントを追加しました。次に起動する Claude で使用するには、これを選択してください。",
       "nextLaunch": "{{value0}} → {{value1}}。次に起動する Claude ターミナルはこのアカウントを使用します。実行中の Claude ターミナルはそれぞれのアカウントを維持します。",
-      "systemDefault": "システムのデフォルト",
       "unnamedAccount": "Claude アカウント",
-      "systemDefaultNamed": "システムのデフォルト: {{value0}}",
       "systemDefaultMissingSignIn": "{{value0}} の Claude サインインが見つかりません。",
       "systemDefaultExpiredSignIn": "{{value0}} の Claude ログインは再サインインが必要です。",
-      "systemDefaultIsSaved": "システムのデフォルトは {{value0}} としてサインインしており、これは保存済みのアカウントでもあります。以前のバージョンの Orca がそのログインをここにコピーした可能性があります。自分のログインでない場合は、システムのデフォルトを選択して claude /login を実行してください。",
       "systemDefaultIsSavedDismiss": "閉じる",
       "signInRequired": "このアカウントを使用するにはもう一度サインインしてください",
       "signInAgain": "もう一度サインイン",

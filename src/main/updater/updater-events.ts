@@ -16,8 +16,7 @@ import {
   shouldIgnoreDownloadedUpdateEvent
 } from './linux-package/linux-package-downloaded-status'
 import { isExternallyManagedLinuxInstall } from './linux-package/linux-update-package-type'
-import { forkManualDownloadFields } from './releases/updater-fork-upstream'
-import { FORK_RELEASE_REPO } from '../../shared/updater/fork-release-repo'
+import { FORK_RELEASE_REPO, forkManualDownloadFields } from './releases/updater-fork-upstream'
 import * as linuxPackageRecovery from './linux-package/linux-package-update-recovery'
 import { preExtractDownloadedAppImageUpdate } from '../cli/appimage/appimage-copy-pre-extraction'
 import { prestageBunAotRuntimeForUpdate } from '../runtime/bun-aot-runtime-lifecycle'

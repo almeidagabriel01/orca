@@ -8,6 +8,8 @@ import type {
   ForkBuildPending
 } from '../../../shared/updater/update-status-types'
 
+export { FORK_RELEASE_REPO }
+
 // Must match the fork's workflow files, the branch they run from and the sync's issue (docs/fork-releases.md).
 const FORK_SYNC_WORKFLOW = 'fork-sync.yml'
 const FORK_RELEASE_WORKFLOW = 'fork-release.yml'

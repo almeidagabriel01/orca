@@ -3582,7 +3582,6 @@
       },
       "projectHostSetupOptions": {
         "hostLocalGitProject": "Este proyecto no tiene remoto de Git coincidente",
-        "hostLocalFolderProject": "Los proyectos de carpeta no pueden vincularse a otros hosts",
         "pendingNotSetUp": "Proyecto registrado en este host, pero sin configurar",
         "pendingSettingUp": "La configuración del proyecto está en curso",
         "pendingError": "La configuración del proyecto requiere atención",
@@ -15738,9 +15737,6 @@
           "useName": "Usar {{value0}}",
           "use": "Usar"
         },
-        "PluginsAlphaNotice": {
-          "body": "La interfaz de plugins puede cambiar. Espera matices."
-        },
         "PluginStatus": {
           "needsReview": "Requiere revisión",
           "restarting": "Reiniciando",
@@ -23770,10 +23766,8 @@
         "copyFailed": "No se pudo copiar",
         "copyIdentity": "Copiar {{value0}}",
         "detachedCommit": "Commit {{head}} (no es una rama)",
-        "mainCheckout": "Checkout principal",
         "turnWorking": "Espera a que termine este turno.",
-        "handOffEnvironment": "Continuar en otro host",
-        "worktree": "Worktree"
+        "handOffEnvironment": "Continuar en otro host"
       },
       "creationChatNotOpened": "Tu worktree está listo, pero no se pudo abrir el chat. Reintenta para abrirlo con tu mensaje.",
       "explicitChatWindows": "El chat de este agente aún no está disponible en Windows. Ábralo en una terminal.",
@@ -27570,7 +27564,6 @@
       "add": "Copiar comando de configuración",
       "refresh": "Actualizar cuentas",
       "upgrade": "Si las cuentas no aparecen, actualiza o reinicia el host de Orca.",
-      "system": "Predeterminada del sistema",
       "remove": "Eliminar",
       "removeTitle": "¿Eliminar la cuenta administrada?",
       "removeDescription": "Detén primero los agentes que usan este perfil. Al eliminarlo se borran sus credenciales y conversaciones guardadas. Tu inicio de sesión del sistema no cambia.",
@@ -27605,7 +27598,6 @@
       "switched": "Cambiado a {{account}}",
       "switchedDescription": "Los chats nuevos ya usan esta cuenta. Los chats con un turno en curso cambian con su próximo mensaje.",
       "switchFailedToast": "Error al actualizar la cuenta de Antigravity.",
-      "authMethod": "Iniciar sesión con",
       "personal": "Cuenta de Google",
       "enterprise": "Gemini Enterprise",
       "gcpProject": "Proyecto de Google Cloud",
@@ -27660,8 +27652,6 @@
       "description": "Los chats y agy comparten cuentas de Google. Los chats también pueden usar una clave de API de Gemini o gcloud.",
       "descriptionWindows": "Los chats y agy comparten cuentas de Google. Cambiar de cuenta cambia el inicio de sesión predeterminado de agy del host. Los chats también pueden usar una clave de API de Gemini o gcloud.",
       "signInGoogle": "Iniciar sesión con Google",
-      "addAccountInApp": "Inicia sesión en otra cuenta de Google. Ambas se quedan guardadas aquí para cambiar entre ellas.",
-      "addAccount": "Agregar cuenta",
       "chatCancelSignIn": "Cancelar el inicio de sesión",
       "chatCopied": "Copiado",
       "chatCopySignInLink": "Copiar el enlace de inicio de sesión",
@@ -27735,12 +27725,9 @@
     "claude": {
       "added": "Cuenta agregada. Selecciónala para usarla en el próximo Claude que inicies.",
       "nextLaunch": "{{value0}} → {{value1}}. El próximo terminal de Claude que inicies usará esta cuenta. Los terminales de Claude en ejecución conservan su cuenta.",
-      "systemDefault": "Predeterminado del sistema",
       "unnamedAccount": "Cuenta de Claude",
-      "systemDefaultNamed": "Predeterminado del sistema: {{value0}}",
       "systemDefaultMissingSignIn": "No se encontró ningún inicio de sesión de Claude para {{value0}}.",
       "systemDefaultExpiredSignIn": "El inicio de sesión de Claude para {{value0}} necesita volver a iniciar sesión.",
-      "systemDefaultIsSaved": "Predeterminado del sistema ha iniciado sesión como {{value0}}, que también es una cuenta guardada. Puede que una versión anterior de Orca haya copiado ese inicio de sesión allí. Si no es tu propio inicio de sesión, selecciona Predeterminado del sistema y ejecuta claude /login.",
       "systemDefaultIsSavedDismiss": "Descartar",
       "signInRequired": "Inicia sesión de nuevo para usar esta cuenta",
       "signInAgain": "Iniciar sesión de nuevo",

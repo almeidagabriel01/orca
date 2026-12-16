@@ -16728,9 +16728,6 @@
           "updatedTo": "已更新至 {{value0}}",
           "devUnverified": "開發 · 未驗證"
         },
-        "PluginsAlphaNotice": {
-          "body": "外掛介面可能會變更，部分細節仍可能調整。"
-        },
         "PluginStatus": {
           "needsReview": "需要審查",
           "restarting": "正在重新啟動",
@@ -24495,10 +24492,8 @@
         "copyFailed": "複製失敗",
         "copyIdentity": "複製 {{value0}}",
         "detachedCommit": "提交 {{head}}（非分支）",
-        "mainCheckout": "主要工作副本",
         "turnWorking": "請等待此聊天回合完成。",
-        "handOffEnvironment": "在其他主機上繼續",
-        "worktree": "工作樹"
+        "handOffEnvironment": "在其他主機上繼續"
       },
       "creationChatNotOpened": "你的工作樹已就緒，但無法開啟聊天。請重試，以帶著你的訊息開啟聊天。",
       "explicitChatWindows": "此代理程式的聊天尚不支援 Windows。請改為在終端機中開啟。",
@@ -28235,7 +28230,6 @@
       "switched": "已切換至 {{account}}",
       "switchedDescription": "新聊天現在就會使用此帳戶。正在執行回合的聊天會在下一則訊息時切換。",
       "switchFailedToast": "Antigravity 帳戶更新失敗。",
-      "authMethod": "登入方式",
       "personal": "Google 帳戶",
       "enterprise": "Gemini Enterprise",
       "gcpProject": "Google Cloud 專案",
@@ -28290,8 +28284,6 @@
       "description": "聊天與 agy 共用 Google 帳戶。聊天也可使用 Gemini API 金鑰或 gcloud。",
       "descriptionWindows": "聊天與 agy 共用 Google 帳戶。切換會變更主機的預設 agy 登入。聊天也可使用 Gemini API 金鑰或 gcloud。",
       "signInGoogle": "使用 Google 登入",
-      "addAccountInApp": "登入另一個 Google 帳戶。兩個帳戶都會儲存在這裡，方便切換。",
-      "addAccount": "新增帳戶",
       "chatCancelSignIn": "取消登入",
       "chatCopied": "已複製",
       "chatCopySignInLink": "複製登入連結",
@@ -28361,12 +28353,9 @@
     "claude": {
       "added": "已新增帳戶。選擇它即可將其用於你下次啟動的 Claude。",
       "nextLaunch": "{{value0}} → {{value1}}。你下次啟動的 Claude 終端機將使用它。正在執行的 Claude 終端機會保留其帳戶。",
-      "systemDefault": "系統預設",
       "unnamedAccount": "Claude 帳戶",
-      "systemDefaultNamed": "系統預設：{{value0}}",
       "systemDefaultMissingSignIn": "未找到 {{value0}} 的 Claude 登入資訊。",
       "systemDefaultExpiredSignIn": "{{value0}} 的 Claude 登入需要重新登入。",
-      "systemDefaultIsSaved": "系統預設已登入為 {{value0}}，它同時也是一個已儲存的帳戶。較早版本的 Orca 可能已將那個登入資訊複製到那裡。如果它不是你自己的登入資訊，請選擇系統預設並執行 claude /login。",
       "systemDefaultIsSavedDismiss": "關閉",
       "signInRequired": "請重新登入以使用此帳戶",
       "signInAgain": "重新登入",
@@ -28456,7 +28445,6 @@
       "add": "複製設定指令",
       "refresh": "重新整理帳戶",
       "upgrade": "如果帳戶未顯示，請更新或重新啟動 Orca 主機。",
-      "system": "系統預設",
       "remove": "移除",
       "removeTitle": "移除受管理的帳戶？",
       "removeDescription": "請先停止使用此設定檔的代理程式。移除將刪除其儲存的憑證和對話資料。系統登入不受影響。",

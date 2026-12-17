@@ -23,7 +23,7 @@ import {
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { HostUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-chain'
-import { attachParamsForRecord } from '../host/structured-agent-session-conversation-open'
+import { attachParamsForRecord } from '../acquisition/structured-agent-session-attach'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
 import { hostStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-host-current-work'

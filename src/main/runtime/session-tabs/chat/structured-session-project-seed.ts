@@ -7,13 +7,16 @@ import { projectClaudeAccountChoice } from '../../../claude-accounts/selection/c
 
 /** What a new chat in this project starts with: the project's defaults over this host's. */
 export function structuredProjectLaunchSeedOptions(
-  settings: NonNullable<Parameters<typeof structuredLaunchSeedOptions>[0]>,
+  store: { getSettings(): NonNullable<Parameters<typeof structuredLaunchSeedOptions>[0]> },
   repo: Repo | null,
   agent: StructuredAgentId,
   /** Only create seeds the account; a client's own pick still replaces it. */
   withAccount = false
 ): Record<string, string> | undefined {
-  const seed = structuredLaunchSeedOptions(withProjectAgentLaunchDefaults(settings, repo), agent)
+  const seed = structuredLaunchSeedOptions(
+    withProjectAgentLaunchDefaults(store.getSettings(), repo),
+    agent
+  )
   const account = withAccount ? projectClaudeAccountChoice(repo, agent) : undefined
   return account ? { ...seed, [AGENT_CHAT_ACCOUNT_OPTION_ID]: account } : seed
 }

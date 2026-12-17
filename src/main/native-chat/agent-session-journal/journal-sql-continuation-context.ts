@@ -54,6 +54,26 @@ export function journalDomainContextHead(
   }
 }
 
+// A switch's divider starts the new agent fresh, but the chat it hands on spans every agent.
+const SPANS_SWITCHES = `AND json_extract(payload_json,'$.body.agentSwitch') IS NULL`
+
+function latestClear(db: Database.Database, t: { sessionId: string; epoch: string }, spans = '') {
+  return db
+    .prepare(`SELECT sequence FROM journal_items INDEXED BY journal_items_context_clear
+      WHERE session_id=? AND epoch=? AND hidden=0 AND context_clear=1 ${spans} ORDER BY sequence DESC LIMIT 1`)
+    .get(t.sessionId, t.epoch)
+}
+
+export function journalDomainContextFloor(
+  db: Database.Database,
+  target: { sessionId: string; epoch: string }
+): AgentJournalCursor | null {
+  const row = latestClear(db, target)
+  return row
+    ? { epoch: journalDomainContextHead(db, target).epoch, sequence: Number(row.sequence) }
+    : null
+}
+
 type JournalContinuationItemsPage = {
   items: AgentJournalRenderItem[]
   continued: JournalContinuedPayload[]
@@ -108,14 +128,7 @@ function readJournalDomainContinuationContext(
   const continued: JournalContinuedPayload[] = []
   // One snapshot: the head and clear boundary hold for every page.
   const cursor = journalDomainContextHead(db, target)
-  // A switch's divider starts the new agent fresh, but the chat it hands on spans every agent.
-  const clear = Number(
-    db
-      .prepare(`SELECT MAX(sequence) AS sequence FROM journal_items INDEXED BY journal_items_context_clear
-      WHERE session_id=? AND epoch=? AND hidden=0 AND context_clear=1
-        AND json_extract(payload_json,'$.body.agentSwitch') IS NULL`)
-      .get(target.sessionId, target.epoch)?.sequence ?? 0
-  )
+  const clear = Number(latestClear(db, target, SPANS_SWITCHES)?.sequence ?? 0)
   if (
     (boundary?.checkHistoryOnly || boundary?.excludeStatus) &&
     !journalPromptEligibilityReady(db, target.sessionId)

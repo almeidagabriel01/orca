@@ -6,7 +6,7 @@ import { structuredAgentConfiguredArgs } from '../../../native-chat/agent-launch
 import { structuredChatWorkspaceTrustDecision } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import { OrcaRuntimeWithStructuredSessionCliWriterHost } from './structured-session-cli-writer-host'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { CodexPreparedLaunchAccount } from '../../../codex/structured/launch/codex-structured-launch-resolution'
+import type { CodexPreparedLaunchAccount } from '../../../codex/structured/launch/codex-structured-launch-account'
 import { chatLaunchAccountChoice } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import {
   classifyPreparedLaunchHome,

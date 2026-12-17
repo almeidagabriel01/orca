@@ -1,6 +1,7 @@
 // Fill unsaved choices from execution evidence, never startup/config reports or host defaults; and
 // receipt the host instructions a taken turn carried.
 
+import type { AgentSessionBotContextKeys } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionCapabilities } from '../../../../shared/agent-session/capabilities/agent-session-capabilities'
 import type { AgentSessionOptionsResult } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
@@ -130,8 +131,12 @@ export type StructuredAgentSessionRanRecorder = (
 ) => ((handed: StructuredAgentSessionHandedOptions) => Promise<void>) & {
   prepareInput?: () => void
   checkpoint?: () => void
-  /** The host instructions the taken turn vouched for, by this owner; resolves whether written. */
-  instructions?: (key: string, context: string) => Promise<boolean>
+  /** The host instructions and context keys the taken turn vouched for; resolves whether key was written. */
+  instructions?: (
+    key: string | undefined,
+    context: string,
+    botContextKeys?: AgentSessionBotContextKeys
+  ) => Promise<boolean>
   handoffGiven?: (switchId: string) => Promise<void>
 }
 
@@ -193,13 +198,13 @@ export function createStructuredAgentSessionRanRecorder(
               error
             })
           }),
-      instructions: (key: string, instructionsContext: string) =>
+      instructions: (key, instructionsContext, botContextKeys) =>
         context.deps.store
           .updateRecord(sessionId, {
             kind: 'instructions-key',
-            receipt: { sessionId, fence, key, context: instructionsContext }
+            receipt: { sessionId, fence, key, botContextKeys, context: instructionsContext }
           })
-          .then((record) => record.instructionsKey === key)
+          .then((record) => key !== undefined && record.instructionsKey === key)
           .catch((error: unknown) => {
             context.deps.logger.warn('recording the instructions a turn carried failed', {
               scope: 'ran-options',

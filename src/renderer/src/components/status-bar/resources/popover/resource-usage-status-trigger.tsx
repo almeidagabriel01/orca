@@ -22,7 +22,8 @@ export function renderResourceUsageStatusTrigger(
     triggerSessionCount,
     orphanCount,
     resourceManagerTooltipLines,
-    heavyQueueHosts = []
+    heavyQueueHosts = [],
+    onIntent
   }: {
     daemonUnreachable: boolean
     resourceManagerAriaLabel: string
@@ -32,6 +33,8 @@ export function renderResourceUsageStatusTrigger(
     orphanCount: number
     resourceManagerTooltipLines: { id: string; text: string; emphasized: boolean }[]
     heavyQueueHosts?: readonly HeavyQueueChipHost[]
+    /** Hover or focus: load the popover body before the click that opens it. */
+    onIntent?: () => void
   },
   t: Translate = translate
 ): React.JSX.Element {
@@ -54,6 +57,8 @@ export function renderResourceUsageStatusTrigger(
             data-resource-manager-trigger=""
             {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
             className="relative inline-flex shrink-0 items-center gap-1.5 cursor-pointer rounded-md border border-border/60 px-1.5 py-0.5 outline-none hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onPointerEnter={onIntent}
+            onFocus={onIntent}
             aria-label={queueLines.length ? `${baseLabel}. ${queueLines.join('; ')}` : baseLabel}
           >
             {spaceScanReady ? (

@@ -8,6 +8,9 @@ import type {
 } from '../../../../../../shared/diagnostics/process-stats-types'
 import type { Metric } from '../workspace-attribution/resource-usage-merge-types'
 import { isHeavyCpu, isHeavyMemory } from './resource-host-meters'
+import { formatMemoryCompact } from './resource-memory-format'
+
+export { formatMemoryCompact }
 
 export const METRIC_COLUMNS_CLS = 'flex items-center gap-2 shrink-0 tabular-nums'
 export const CPU_COLUMN_CLS = 'w-10 text-right'
@@ -53,18 +56,6 @@ export function formatMemory(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   }
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
-}
-
-export function formatMemoryCompact(bytes: number, style: 'usage' | 'capacity' = 'usage'): string {
-  const mb = Math.round(bytes / (1024 * 1024))
-  if (mb < 1024) {
-    return `${mb} MB`
-  }
-  const gb = bytes / (1024 * 1024 * 1024)
-  if (style === 'capacity') {
-    return `${Number(gb.toFixed(1))} GB`
-  }
-  return gb < 99.95 ? `${gb.toFixed(1)} GB` : `${Math.round(gb)} GB`
 }
 
 // Why: ps %cpu is a smoothed average, so decimals would be false precision.

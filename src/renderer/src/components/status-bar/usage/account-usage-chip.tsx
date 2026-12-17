@@ -7,7 +7,7 @@ import { usedSections, windowWordLabel } from './usage-headline-sections'
 import { formatResetsInCaption } from './usage-reset-caption'
 import { formatUsagePercentageLabel } from './usage-percentage-label'
 import { formatPaceSummary, getReadingPace } from './usage-pace-caption'
-import { formatTimeAgo } from './provider-usage-panel'
+import { formatTimeAgo } from './provider-usage-labels'
 
 /** Where and when a reading from another host was taken. */
 export type UsageReadOn = { host: string; at: number }

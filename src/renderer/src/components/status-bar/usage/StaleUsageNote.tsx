@@ -2,7 +2,7 @@ import React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { getProviderUsageStatusLabel } from '../../../../../shared/agent-usage/status-copy/usage-error-copy'
-import { formatTimeAgo } from './provider-usage-panel'
+import { formatTimeAgo } from './provider-usage-labels'
 
 /** Under a row whose bars come from a failed read: how old they are, why, and a retry. */
 export function StaleUsageNote({

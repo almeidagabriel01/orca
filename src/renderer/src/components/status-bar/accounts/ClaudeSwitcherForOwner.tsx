@@ -35,7 +35,7 @@ import {
   normalizeClaudeStatusRuntimeTarget,
   resolveClaudeStatusAccountState
 } from './status-bar-claude-accounts'
-import { handleRunningClaudeSessionsAfterSwitch } from '@/lib/provider-accounts/claude-account-switch-sessions'
+import { handleRunningClaudeSessionsAfterSwitchLazily } from '@/lib/provider-accounts/claude-account-switch-prompt'
 import { AccountRuntimeToggle } from '../composition/StatusBarAccountControls'
 import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
 import { isClaudeAccountNotChecked, renderClaudeRowUsage } from './AccountUsageGauge'
@@ -177,7 +177,7 @@ export function ClaudeSwitcherForOwner({
           }
           const nextActiveAccountId = getClaudeStatusActiveId(next, target)
           if (runningSessions) {
-            void handleRunningClaudeSessionsAfterSwitch({
+            handleRunningClaudeSessionsAfterSwitchLazily({
               owner: runtimeTarget,
               target,
               before: { state: accountState, accountId: previousActiveAccountId ?? null },

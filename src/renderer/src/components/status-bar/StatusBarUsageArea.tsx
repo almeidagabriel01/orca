@@ -1,6 +1,8 @@
 import { USAGE_POPOVER_COLLISION_PADDING } from './usage/usage-popover-collision-padding'
 import React, { useId } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
+import { Loader2, RefreshCw } from 'lucide-react'
+import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   DropdownMenu,
@@ -9,12 +11,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { UsageRosterPanel } from './usage/UsageRosterPanel'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
-import { isUsageDialogTarget } from './usage/ProviderDetailsMenu'
-import { renderUsageRowMenu } from './usage/render-usage-row-menu'
+import { isUsageDialogTarget } from './usage/status-bar-menu-handoff'
 import { isUsageOptionsMenuTarget } from './usage/UsageOptionsMenu'
 import {
   ClippedRowProviderSegment,
@@ -36,12 +36,20 @@ import type { useStatusBarController } from './composition/use-status-bar-contro
 import { getUsageOwnerHostScope } from './usage/use-owner-usage-rate-limits'
 import { useAllHostUsageSessions } from './usage/use-all-host-usage-sessions'
 import { sessionsInScope } from './usage/usage-account-sessions'
-import { UsageRowSessionsScope } from './usage/usage-agent-sessions-view'
 import type { UsageRowChip } from './composition/status-bar-usage-chips'
 import { getUsageChipOrderKey } from './composition/status-bar-usage-order'
 import { SortableUsageChipStrip, useUsageChipStripReorder } from './usage/UsageOrderSortable'
 
 type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>
+
+// A failed menu chunk stays inside the menu's own boundary instead of reloading the window.
+const StatusBarUsageMenuPanel = lazyWithPreload(
+  () =>
+    import('./usage/StatusBarUsageMenuPanel').then((module) => ({
+      default: module.StatusBarUsageMenuPanel
+    })),
+  { reloadKey: 'status-bar-usage-menu', canRecover: () => false }
+)
 
 /** The status bar's usage chips, their roster popover and the refresh button. */
 export function StatusBarUsageArea({
@@ -54,33 +62,21 @@ export function StatusBarUsageArea({
   const {
     anyFetching,
     anyVisible,
-    canSignInFromUsageRow,
-    handleManageAccounts,
-    handleOpenProviderAccounts,
     handleRefresh,
-    handleRefreshProvider,
-    handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
     isEmptyUsageState,
-    isProviderRefreshing,
     isRefreshing,
     nineRouter,
-    ownerUsage,
     localRosters,
     remoteOwner,
     rosterProviders,
     usageChips,
-    hasSavedAccounts,
-    statusBarUsageAccounts,
-    setStatusBarUsageAccounts,
     statusBarUsageWindows,
-    setStatusBarUsageWindows,
     statusBarUsageOrder,
     setStatusBarUsageOrder,
     showEmptyUsageCta,
     statusBarUsageMode,
-    usageMachine,
     usageSurface,
     usageMenuFocusHandoff,
     usageMenuOpen,
@@ -164,6 +160,8 @@ export function StatusBarUsageArea({
                   role="button"
                   tabIndex={0}
                   data-usage-trigger=""
+                  onPointerEnter={StatusBarUsageMenuPanel.preload}
+                  onFocus={StatusBarUsageMenuPanel.preload}
                   className={cn(
                     'inline-flex cursor-pointer items-center rounded px-1 py-0.5',
                     compactBar ? 'gap-3.5' : 'gap-3'
@@ -242,55 +240,23 @@ export function StatusBarUsageArea({
                 }}
                 onCloseAutoFocus={usageMenuFocusHandoff.onCloseAutoFocus}
               >
-                <UsageRosterPanel
-                  // Why: a WSL distro's accounts are managed on this device, so its rows stay actionable.
-                  actionsAvailable={
-                    remoteOwner === null ||
-                    remoteOwner.environmentId !== null ||
-                    remoteOwner.wslDistro !== undefined
-                  }
-                  providers={rosterProviders}
-                  {...(usageChips.some((chip) => chip.accountLabel !== undefined)
-                    ? { accountRows: usageChips }
-                    : {})}
-                  display={usagePercentageDisplay}
-                  machine={usageMachine}
-                  statusBarUsageMode={statusBarUsageMode}
-                  {...(hasSavedAccounts
-                    ? {
-                        usageAccounts: statusBarUsageAccounts,
-                        onUsageAccountsChange: setStatusBarUsageAccounts
-                      }
-                    : {})}
-                  usageWindows={statusBarUsageWindows}
-                  onUsageWindowsChange={setStatusBarUsageWindows}
-                  usageOrder={statusBarUsageOrder}
-                  onUsageOrderChange={setStatusBarUsageOrder}
-                  isRefreshing={isRefreshing || anyFetching}
-                  onRefresh={handleRefresh}
-                  isProviderRefreshing={isProviderRefreshing}
-                  onRefreshProvider={(provider) => void handleRefreshProvider(provider)}
-                  onOpenProvider={handleOpenProviderAccounts}
-                  onSignIn={handleOpenProviderAccounts}
-                  canSignIn={canSignInFromUsageRow}
-                  onManageAccounts={handleManageAccounts}
-                  onUsageDetails={handleUsageDetails}
-                  sessionsForRow={chipSessions}
-                  renderRow={(p, rowNode, entry, renderRowWithAction) => {
-                    const menu = renderUsageRowMenu(
-                      { ownerUsage, sessionOwner, hostLabel: remoteOwner?.label, t },
-                      p,
-                      rowNode,
-                      entry,
-                      renderRowWithAction
-                    )
-                    return menu === null ? null : (
-                      <UsageRowSessionsScope sessions={chipSessions(entry)} owner={sessionOwner}>
-                        {menu}
-                      </UsageRowSessionsScope>
-                    )
-                  }}
-                />
+                <RecoverableRenderErrorBoundary
+                  boundaryId="status-bar.usage-menu"
+                  surface="overlay"
+                  compact
+                >
+                  <StatusBarUsageMenuPanel.WithFallback
+                    recoveryEnabled={false}
+                    fallback={
+                      <div className="flex h-9 items-center justify-center text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" />
+                      </div>
+                    }
+                    controller={controller}
+                    sessionOwner={sessionOwner}
+                    chipSessions={chipSessions}
+                  />
+                </RecoverableRenderErrorBoundary>
               </DropdownMenuContent>
             </DropdownMenu>
           </StatusBarUsageChangeNotices>

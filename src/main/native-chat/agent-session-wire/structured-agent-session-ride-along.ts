@@ -82,6 +82,7 @@ export function structuredAgentSessionRideAlong(
   let held: string | null | undefined
   let handoff: { switchId: string; text: string } | null = null
   let parent: SideChatParentRead | null = null
+  let compactionGen = 0
   let replacementTarget:
     | { linkId: string; beforeFence: number; wslDistro: string | null; announce?: string }
     | undefined
@@ -110,6 +111,7 @@ export function structuredAgentSessionRideAlong(
       }
       context = record ? agentSessionInstructionsContext(record) : null
       held = record ? (record.instructionsKey ?? null) : undefined
+      compactionGen = ctx.turnContext?.compactionGeneration?.(ctx.sessionId) ?? 0
       const pending =
         scope.kind === 'thread' && !isPromptCommand(body) ? record?.pendingHandoff : undefined
       const [read, named, handedOff, parentRead] = await Promise.all([
@@ -197,10 +199,13 @@ export function structuredAgentSessionRideAlong(
         return
       }
       const key = plan.instructionsKey
+      const compacted =
+        (ctx.turnContext?.compactionGeneration?.(ctx.sessionId) ?? 0) !== compactionGen
+      const botContextKeys = compacted ? undefined : plan.botContextKeys
       // At least once: a crash before this write sends them again, which is harmless.
       const instructionsRecorded =
-        key !== undefined && context !== null && writeReceipt
-          ? await writeReceipt(key, context)
+        (key !== undefined || botContextKeys !== undefined) && context !== null && writeReceipt
+          ? await writeReceipt(key, context, botContextKeys)
           : false
       plan.given({ instructionsRecorded })
       if (!plan.note) {

@@ -58,6 +58,7 @@ export type {
 
 export class RuntimeAccountController {
   private services: RuntimeAccountServices | null = null
+  readonly onRateLimits = new Set<(service: RateLimitService) => void>()
   private commitMessageAgentEnvironment: CommitMessageAgentEnvironmentResolvers | null = null
   private readonly hostAccounts = new HostAccountLaunchEnvState(() => this.services !== null)
 
@@ -67,6 +68,7 @@ export class RuntimeAccountController {
 
   setServices(services: RuntimeAccountServices): void {
     this.services = services
+    this.onRateLimits.forEach((listener) => listener(services.rateLimits))
   }
 
   setCommitMessageAgentEnvironment(resolvers: CommitMessageAgentEnvironmentResolvers): void {

@@ -22,6 +22,7 @@ export function listChatProviderSessionOwnership(
               provider,
               providerSessionId,
               conversationName: record.conversationName,
+              leaseNeverAcquired: record.leaseNeverAcquired,
               ownerObservation: record.ownerObservation,
               role: 'earlier' as const,
               key: {

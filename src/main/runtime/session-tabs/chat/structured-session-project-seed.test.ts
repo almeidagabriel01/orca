@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { structuredProjectLaunchSeedOptions } from './structured-session-project-seed'
+import { structuredProjectLaunchSeedOptions as seedFromStore } from './structured-session-project-seed'
 import { foundAgentSessionRecord } from '../../agent-session/records/agent-session-record-founding'
 import { normalizeProjectAgentLaunchDefaults } from '../../../../shared/agent-launch/choices/project-agent-launch-defaults'
 import { structuredCreateOptions } from '../../../../shared/native-chat/input/session-options/native-chat-structured-create-options'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID as ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import type { Repo } from '../../../../shared/repository/repo-types'
+
+const structuredProjectLaunchSeedOptions = (
+  settings: ReturnType<Parameters<typeof seedFromStore>[0]['getSettings']>,
+  ...rest: [Repo | null, 'claude', boolean?]
+): ReturnType<typeof seedFromStore> => seedFromStore({ getSettings: () => settings }, ...rest)
 
 const host = {
   agentLaunchChoices: { claude: { model: 'sonnet', options: { effort: 'low' } } }

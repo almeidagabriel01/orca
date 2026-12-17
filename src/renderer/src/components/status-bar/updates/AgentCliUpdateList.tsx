@@ -22,6 +22,7 @@ import {
   AgentCliUpdateProviderList,
   agentCliHostCanUpdate
 } from './AgentCliUpdateProviderList'
+import { AgentCliUpdateFooter } from './AgentCliUpdateFooter'
 
 export { agentCliHostCanUpdate, agentCliUpdatesByProvider } from './AgentCliUpdateProviderList'
 
@@ -120,7 +121,7 @@ function AgentCliUpdateListRow({
   const compactVersion = update ? `→ ${update.latestVersion}` : null
 
   const onCopy = () => {
-    if (!manual || 'url' in manual) {
+    if (!manual || !('command' in manual)) {
       return
     }
     void copyAgentCliUpdateCommand(manual.command, t, { announce: false }).then((ok) => {
@@ -146,6 +147,52 @@ function AgentCliUpdateListRow({
       : expanded
         ? t('agentCliUpdate.hideCommand', 'Hide command')
         : t('agentCliUpdate.showCommand', 'Show command')
+
+  const message = manual && 'message' in manual ? manual.message : null
+  const manualControl =
+    manual && !('message' in manual) ? (
+      <>
+        {'url' in manual ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            aria-label={named(t('agentCliUpdate.openInstructions', 'Open update instructions'))}
+            data-attention-row-action=""
+            onClick={(event) => openAppHttpLink(manual.url, { event })}
+          >
+            <ExternalLink className="size-3" />
+            {t('agentCliUpdate.open', 'Open')}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            aria-label={named(copied ? copiedLabel : copyLabel)}
+            title={manual.command}
+            data-attention-row-action=""
+            onClick={onCopy}
+          >
+            {copied ? <Check className="size-3 text-status-success" /> : null}
+            {copied ? copiedLabel : copyLabel}
+          </Button>
+        )}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={drawerId}
+          aria-label={named(disclosureLabel)}
+          title={disclosureLabel}
+          className={cn(ICON_BTN, 'size-[22px] rounded-[5px]')}
+          onClick={() => setExpanded((prev) => !prev)}
+        >
+          <ChevronRight
+            className={cn('size-3 transition-transform', expanded && 'rotate-90 text-foreground')}
+          />
+        </button>
+      </>
+    ) : null
 
   return (
     <div className="rounded-[7px] transition-colors hover:bg-accent/50">
@@ -185,19 +232,21 @@ function AgentCliUpdateListRow({
               >
                 {failedLabel}
               </button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                aria-label={named(retryLabel)}
-                data-attention-row-action=""
-                onClick={() => {
-                  setExpanded(false)
-                  onUpdate(row)
-                }}
-              >
-                {retryLabel}
-              </Button>
+              {message ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  aria-label={named(retryLabel)}
+                  data-attention-row-action=""
+                  onClick={() => {
+                    setExpanded(false)
+                    onUpdate(row)
+                  }}
+                >
+                  {retryLabel}
+                </Button>
+              )}
             </>
           ) : (
             <>
@@ -210,76 +259,35 @@ function AgentCliUpdateListRow({
                   {compactVersion}
                 </span>
               ) : null}
-              {manual ? (
-                <>
-                  {'url' in manual ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      aria-label={named(
-                        t('agentCliUpdate.openInstructions', 'Open update instructions')
-                      )}
-                      data-attention-row-action=""
-                      onClick={(event) => openAppHttpLink(manual.url, { event })}
-                    >
-                      <ExternalLink className="size-3" />
-                      {t('agentCliUpdate.open', 'Open')}
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      aria-label={named(copied ? copiedLabel : copyLabel)}
-                      title={manual.command}
-                      data-attention-row-action=""
-                      onClick={onCopy}
-                    >
-                      {copied ? <Check className="size-3 text-status-success" /> : null}
-                      {copied ? copiedLabel : copyLabel}
-                    </Button>
-                  )}
-                  <button
+              {manualControl ??
+                (message || hideUpdate ? null : (
+                  <Button
                     type="button"
-                    aria-expanded={expanded}
-                    aria-controls={drawerId}
-                    aria-label={named(disclosureLabel)}
-                    title={disclosureLabel}
-                    className={cn(ICON_BTN, 'size-[22px] rounded-[5px]')}
-                    onClick={() => setExpanded((prev) => !prev)}
+                    variant="outline"
+                    size="xs"
+                    aria-label={named(updateLabel)}
+                    data-attention-row-action=""
+                    onClick={() => onUpdate(row)}
                   >
-                    <ChevronRight
-                      className={cn(
-                        'size-3 transition-transform',
-                        expanded && 'rotate-90 text-foreground'
-                      )}
-                    />
-                  </button>
-                </>
-              ) : !hideUpdate ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  aria-label={named(updateLabel)}
-                  data-attention-row-action=""
-                  onClick={() => onUpdate(row)}
-                >
-                  {updateLabel}
-                </Button>
-              ) : null}
+                    {updateLabel}
+                  </Button>
+                ))}
             </>
           )}
         </span>
       </div>
+      {message ? (
+        <div className="ps-8 pe-2 pb-2 text-xs leading-[1.4] whitespace-pre-wrap break-words text-muted-foreground">
+          {message}
+        </div>
+      ) : null}
       {expanded && run?.phase === 'failed' ? (
         <div id={drawerId} className="ps-8 pe-2 pb-2">
           <pre className="m-0 max-h-40 overflow-y-auto rounded-md bg-destructive/10 px-2 py-1.5 font-mono text-2xs leading-[1.4] whitespace-pre-wrap break-words text-destructive scrollbar-sleek">
             {run.output.trim() || t('agentCliUpdate.updateFailedFallback', 'Update failed.')}
           </pre>
         </div>
-      ) : expanded && manual && !run ? (
+      ) : expanded && manual && !('message' in manual) && !run ? (
         <div id={drawerId} className="ps-8 pe-2 pb-2">
           <div className="mb-1 text-[10.5px] text-muted-foreground">
             {'url' in manual
@@ -328,7 +336,7 @@ export function AgentCliUpdateList({
           })
         : (nonEmptyGroups[0]?.label ?? thisComputer)
 
-  const failed = rows.filter((row) => row.run?.phase === 'failed')
+  const retryable = rows.filter((row) => row.run?.phase === 'failed' && !row.update?.message)
   // An offline or unchecked host's offer may be stale, so it is not started.
   const startable = nonEmptyGroups
     .filter(agentCliHostCanUpdate)
@@ -336,7 +344,7 @@ export function AgentCliUpdateList({
     .filter((row) => agentCliUpdateStartable(row) && row.run?.phase !== 'failed')
   // One CLI on several hosts has its own Update both/hosts, so Update all needs two CLIs.
   const showUpdateAll = new Set(startable.map((row) => row.agent)).size > 1
-  const showFooter = showUpdateAll || failed.length > 1
+  const showFooter = showUpdateAll || retryable.length > 1
 
   return (
     <div className="flex flex-col">
@@ -382,39 +390,13 @@ export function AgentCliUpdateList({
           </div>
 
           {showFooter ? (
-            <div className="flex shrink-0 items-center justify-end gap-2 px-3 pt-1.5 pb-2.5">
-              {onDismiss ? (
-                <Button type="button" variant="ghost-muted" size="xs" onClick={onDismiss}>
-                  {t('agentCliUpdate.dismiss', 'Dismiss')}
-                </Button>
-              ) : null}
-              {failed.length > 1 ? (
-                <Button
-                  type="button"
-                  variant={showUpdateAll ? 'outline' : 'default'}
-                  size="xs"
-                  data-attention-row-action=""
-                  onClick={() => (onRetryFailed ? onRetryFailed() : failed.forEach(onUpdate))}
-                >
-                  {t('agentCliUpdate.retryFailedCount', 'Retry failed ({{count}})', {
-                    count: failed.length
-                  })}
-                </Button>
-              ) : null}
-              {showUpdateAll ? (
-                <Button
-                  type="button"
-                  variant="default"
-                  size="xs"
-                  data-attention-row-action=""
-                  onClick={onUpdateAll}
-                >
-                  {t('agentCliUpdate.updateAllCount', 'Update all ({{count}})', {
-                    count: startable.length
-                  })}
-                </Button>
-              ) : null}
-            </div>
+            <AgentCliUpdateFooter
+              updateCount={showUpdateAll ? startable.length : 0}
+              retryCount={retryable.length}
+              onUpdateAll={onUpdateAll}
+              onRetryFailed={() => (onRetryFailed ? onRetryFailed() : retryable.forEach(onUpdate))}
+              onDismiss={onDismiss}
+            />
           ) : null}
         </>
       )}

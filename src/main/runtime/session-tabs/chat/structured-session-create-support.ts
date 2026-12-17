@@ -84,8 +84,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
     withAccount = false
   ): Promise<Record<string, string> | undefined> {
     const repo = await this.resolveStructuredAgentSessionRepo(worktreeSelector)
-    const settings = this.requireStore().getSettings()
-    return structuredProjectLaunchSeedOptions(settings, repo, agent, withAccount)
+    return structuredProjectLaunchSeedOptions(this.requireStore(), repo, agent, withAccount)
   }
 
   async resolveStructuredAgentSessionCreateIntent(
@@ -300,18 +299,20 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
   protected async prepareStructuredAgentSessionStartupRestorationOnce(): Promise<void> {
     const startup = this.structuredAgentSessionStartupOpen
     this.structuredAgentSessionStartupOpen = undefined
-    if (!(startup ? startup.persisted : this.hasPersistedStructuredAgentSessionStore())) {
+    if (!startup && !this.hasPersistedStructuredAgentSessionStore()) {
       return
     }
     // Load durable agent records before reconciling daemon inventory; refused hosts block only structured requests, not app startup.
     // This startup's refused open is its answer; a later chat request retries the install.
-    await ensureStructuredAgentSessionHostUnlessRefused(() =>
+    const restored = await ensureStructuredAgentSessionHostUnlessRefused(() =>
       ensureStructuredAgentSessionHostAfterStartupOpen(startup?.opened, (request) =>
         this.ensureStructuredAgentSessionHost(request)
       )
     )
-    await this.refreshMobileSessionPtyRecords()
-    await getStructuredAgentSessionHost()?.reconcileRestartLeases()
+    if (restored !== false) {
+      await this.refreshMobileSessionPtyRecords()
+      await getStructuredAgentSessionHost()?.reconcileRestartLeases()
+    }
   }
 
   protected hasPersistedStructuredAgentSessionStore(): boolean {

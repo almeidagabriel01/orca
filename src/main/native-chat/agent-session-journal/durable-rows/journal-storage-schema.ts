@@ -71,7 +71,7 @@ export const storedFailureFact = lazyZodSchema(() =>
         maxRetries: count
       })
       .optional(),
-    usageLimit: z.object({ window: text, resetsAt: count }).optional(),
+    usageLimit: z.object({ window: text, resetsAt: count, blockers: salvaged }).optional(),
     neverReachedAgent: z.literal(true).optional(),
     startFinal: z.literal(true).optional(),
     backgroundStop: text,

@@ -194,16 +194,18 @@ export function MobileNativeChatNoticeRow({
     case 'compaction':
       return <MobileNativeChatCompactionDivider {...{ look, fontScale }} failureText={lineText} />
     case 'agent-switch':
-    case 'harness-switched':
+    case 'harness-switched': {
+      const { fromAgent, toAgent } = look.kind === 'agent-switch' ? look.mark : look
       return (
         <MobileNativeChatDivider
           label={t('chat.notice.harnessSwitched', 'Switched from {{from}} to {{to}}', {
-            from: mobileTuiAgentLabel(look.fromAgent),
-            to: mobileTuiAgentLabel(look.toAgent)
+            from: mobileTuiAgentLabel(fromAgent),
+            to: mobileTuiAgentLabel(toAgent)
           })}
           fontScale={fontScale}
         />
       )
+    }
     case 'automatic-switch':
       return <MobileNativeChatAutomaticSwitchDivider look={look} fontScale={fontScale} />
     case 'forked-from': {

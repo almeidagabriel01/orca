@@ -36974,10 +36974,6 @@
         "unknownCpuMinS": {
           "label": "New command CPU: shortest run counted",
           "description": "Only runs of commands that started without history and lasted this long feed the CPU estimate."
-        },
-        "psiHoldShare": {
-          "label": "CPU pressure hold: queue share",
-          "description": "With high CPU pressure and no known jobs to measure, new heavy commands wait only if the queue uses at least this share of the busy CPU. Below it the load comes from outside."
         }
       },
       "autoMax": {

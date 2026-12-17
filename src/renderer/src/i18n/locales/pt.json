@@ -37268,10 +37268,6 @@
         "unknownCpuMinS": {
           "label": "CPU de comando novo: menor execução contada",
           "description": "Só contam para a estimativa de CPU as execuções de comandos que começaram sem histórico e duraram isto."
-        },
-        "psiHoldShare": {
-          "label": "Pressão de CPU: parte da fila",
-          "description": "Com a pressão de CPU alta e sem jobs conhecidos para medir, pesado novo só espera se a fila usa ao menos esta parte da CPU ocupada. Abaixo disso a carga vem de fora."
         }
       },
       "autoMax": {

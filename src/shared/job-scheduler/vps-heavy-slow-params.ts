@@ -85,7 +85,7 @@ export const SLOW_PARAMS: ParamDef[] = [
   ),
   num(
     'tune.cpuRampS',
-    240,
+    120,
     'admission',
     'Startup CPU reserve time',
     'A heavy command that just started reserves the CPU it is still expected to take (expected minus what it already uses) for this long. 0 turns it off.',
@@ -130,14 +130,6 @@ export const SLOW_PARAMS: ParamDef[] = [
     'New command CPU: shortest run counted',
     'Only runs of commands that started without history and lasted this long feed the CPU estimate.',
     { min: 0, step: 30, unit: 's' }
-  ),
-  num(
-    'tune.psiHoldShare',
-    0.5,
-    'admission',
-    'CPU pressure hold: queue share',
-    'With high CPU pressure and no known jobs to measure, new heavy commands wait only if the queue uses at least this share of the busy CPU. Below it the load comes from outside.',
-    { min: 0, max: 1, step: 0.05 }
   ),
   num(
     'tune.flapWindowS',

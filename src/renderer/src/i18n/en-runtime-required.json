@@ -4098,10 +4098,6 @@
           "description": "Longest time a priority project may pause the others.",
           "label": "Project priority pauses others for"
         },
-        "psiHoldShare": {
-          "description": "With high CPU pressure and no known jobs to measure, new heavy commands wait only if the queue uses at least this share of the busy CPU. Below it the load comes from outside.",
-          "label": "CPU pressure hold: queue share"
-        },
         "rampFactor": {
           "description": "For a new command without history, multiply its current memory use by this factor.",
           "label": "Startup memory factor"

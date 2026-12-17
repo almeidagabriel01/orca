@@ -707,8 +707,8 @@ def mac_in_use():  # macOS: teclado/mouse (também pelo acesso remoto) há menos
 def busy_now():
     fc = fake("fake-cpu")
     return fc if fc is not None else cpu_busy()
-def cpu_need(d):  # núcleos que um pesado na subida ainda vai tomar: esperado − o que já usa (o medido já tem o que ele usa: não conta em dobro)
-    return max(0.0, est_of(d)["cpu"] - (d.get("cpuNow") or 0))
+def cpu_need(d, ramp):  # job SEM histórico na subida: núcleos que ainda vai tomar = esperado − o que já usa (o medido já tem o que ele usa: não conta em dobro), caindo a 0 em cpuRampS
+    return max(0.0, est_of(d)["cpu"] - (d.get("cpuNow") or 0)) * max(0.0, 1 - (time.time() - (d.get("startedAt") or 0)) / ramp)
 
 def capacity(run=None):
     ncpu = hardware()[0]; publish()
@@ -742,7 +742,7 @@ def capacity(run=None):
     reserved = sum(needs)
     ramp = tune("cpuRampS")  # CPU: quem acabou de entrar ainda está ligando; o medido do instante não mostra o que ele vai tomar
     live = [d for d in (running_jobs() if run is None else run) if not is_idle(d) and not d.get("hold") and not paused_marker(d["pid"])]
-    cpu_res = sum(cpu_need(d) for d in live if ramp and time.time() - (d.get("startedAt") or 0) < ramp)
+    cpu_res = sum(cpu_need(d, ramp) for d in live if ramp and not est_of(d)["samples"] and time.time() - (d.get("startedAt") or 0) < ramp)
     return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(sum(d.get("cpuNow") or 0 for d in live), 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
             "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
@@ -1151,7 +1151,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             out[p] = {"code": "memory", "needMB": e["memMB"], "freeMB": int(short_free)} if e["memMB"] > short_free else {"code": "cap"}
             continue
         fits = (e["memMB"] <= free and n < c["cap"] and (not small or e["durationS"] <= tune("smallS"))
-                and (cpu + e["cpu"] <= c["maxCpu"] or n < max(c["minRun"], sc["guaranteeJobs"]) and (not c["hardCpu"] or own + e["cpu"] <= c["hardCpu"])
+                and (cpu + e["cpu"] <= c["maxCpu"] or n < max(c["minRun"], sc["guaranteeJobs"]) and (e["samples"] or not c["hardCpu"] or own + e["cpu"] <= c["hardCpu"])
                      or sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl))
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
         if floor or fits:  # piso: nada pesado roda
@@ -1187,13 +1187,12 @@ TUNE_DEF.update({
     "flapMinOvers": 2,  # a partir de tantas ligações na janela, a admissão espera calma depois de soltar
     "flapHoldS": 60,  # calma da 1ª repetição; dobra a cada ligação a mais
     "flapHoldMaxS": 600,
-    "cpuRampS": 240,  # pesado que acabou de entrar reserva a CPU que ainda vai tomar (esperada − a que já usa) por este tempo; 0 desliga (Mac: 0)
+    "cpuRampS": 120,  # pesado que acabou de entrar reserva a CPU que ainda vai tomar (esperada − a que já usa) por este tempo; 0 desliga (Mac: 0)
     "guaranteeCpuPerCore": 1.0,  # o mínimo garantido (minRun, guaranteeJobs) ignora carga de fora, mas a CPU da própria fila (medida + reservada + a do job novo) não passa disto por núcleo; 0 desliga (Mac: 0)
     "unknownCpu": 1.0,  # palpite de CPU (núcleos) de job sem histórico até o histórico daqui ter unknownCpuN execuções
     "unknownCpuN": 20,  # peso do palpite, em execuções
     "unknownCpuPct": 0.9,  # percentil da CPU dos desconhecidos longos desta máquina
     "unknownCpuMinS": 180,  # só execuções de job sem histórico que duraram isto contam (o curto não chega a pesar)
-    "psiHoldShare": 0.5,  # PSI de CPU alto segura pesado novo mesmo sem jobs conhecidos se a fila usa ao menos esta fração da CPU ocupada (senão é carga de fora)
     "waitNoticeS": 900,  # esperando há mais que isto: avisa uma vez quem lançou (motivo e o que falta); de novo só se o motivo mudar; 0 desliga
 })
 if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0)  # Mac: regras de uso do dono ficam como estão
@@ -1218,19 +1217,16 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
     st = jload(SLOW, {})
     if now - st.get("ts", 0) < 4: return
     r, psi_ = slow_ratio(now, st), cpu_psi()
-    live = [d for d in running_jobs() if not is_idle(d) and not d.get("hold") and not paused_marker(d["pid"])]
-    share = round(queue_share(live, {"cpuBusy": busy_now()})[1], 2)  # sem jobs conhecidos medidos, a pressão só vale se for da fila (E/S e carga de fora não)
-    mine = share >= tune("psiHoldShare")
-    low = psi_ >= tune("slowPsi") and (r < tune("slowRatio") if r is not None else mine and bool(live))
-    ok = r is not None and r >= tune("slowRatioOk") or psi_ < tune("slowPsiOk") or r is None and not (mine and live)
+    low = r is not None and r < tune("slowRatio") and psi_ >= tune("slowPsi")
+    ok = r is None or r >= tune("slowRatioOk") or psi_ < tune("slowPsiOk")
     st["lowSince"], st["okSince"] = (st.get("lowSince") or now) if low else 0, (st.get("okSince") or now) if ok else 0
-    if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"): st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%" if r is not None else f"PSI de CPU {psi_:g}%, fila usa {share:.0%} da CPU ocupada")
+    if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"): st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%")
     elif st.get("on") and ok and now - st["okSince"] >= tune("slowReleaseS"): st.update(on=False); brake_log("slow-end", 0, "máquina aliviou")
-    st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, share=share, byPsi=r is None, ts=now)  # sem jobs medidos: fica a última razão
+    st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, ts=now)  # sem jobs medidos: fica a última razão
     save(SLOW, json.dumps(st))
 def settle_wait(d, e, n, sc, now, bs, sl):  # calma depois do vaivém do freio ou máquina lenta: pesado novo espera; mínimo garantido e curto conhecido passam
     if is_fast(d) or is_strict(d) or n < tune("slowKeepJobs") or (sc["shortBypass"] and trusted(e) >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"]): return None
-    if sl: return {"code": "slow", "ratio": None if sl.get("byPsi") else sl.get("ratio"), "psi": sl.get("psi"), "share": sl.get("share"), "n": n, "min": tune("slowKeepJobs")}
+    if sl: return {"code": "slow", "ratio": sl.get("ratio"), "psi": sl.get("psi"), "n": n, "min": tune("slowKeepJobs")}
     if not bs.get("over") and bs.get("holdUntil", 0) > now: return {"code": "settle", "leftS": int(bs["holdUntil"] - now), "flaps": bs.get("flaps", 0)}
 def brake_why(w):  # motivo real do freio no ls: sinal, limiares e o que falta para soltar
     if not w.get("cpuOnly"): return "freio: máquina sobrecarregada (" + ", ".join(w.get("why") or ["sustentada"]) + "); não admite até aliviar"
@@ -1255,7 +1251,7 @@ def reason(w, cap):
             "order": lambda: "espera a vez na ordem",
             "orca": lambda: (f"limite automático {n}" if (n := jload(f"{CONF}/orca-queue.json", {}).get("autoMax")) else "a fila do Orca ainda não deu a vaga") + f"; cabe na máquina, {w['running']} pesados no teto (fila do Orca)",
             "ramp": lambda: "outro job novo ainda subindo; espera medir a memória dele",
-            "slow": lambda: (f"máquina lenta: os jobs recebem {w['ratio'] * 100:.0f}% da CPU normal (liga abaixo de {tune('slowRatio') * 100:.0f}%) com PSI de CPU {w['psi']:g}%" if w.get("ratio") is not None else f"máquina lenta: CPU disputada, PSI de CPU {w['psi']:g}% (liga em {tune('slowPsi'):g}%) e a fila usa {(w.get('share') or 0) * 100:.0f}% da CPU ocupada") + f"; mínimo garantido de {w['min']} já em uso ({w['n']})",
+            "slow": lambda: f"máquina lenta: os jobs recebem {(w['ratio'] or 0) * 100:.0f}% da CPU normal (liga abaixo de {tune('slowRatio') * 100:.0f}%) com PSI de CPU {w['psi']:g}%; mínimo garantido de {w['min']} já em uso ({w['n']})",
             "settle": lambda: f"freio de memória oscilou {w['flaps']}x em {tune('flapWindowS') // 60:g} min: calma de mais {w['leftS']}s antes de admitir",
             "dedupe": lambda: f"mesmo comando que {w['pid']}; reaproveita o resultado",
             }.get(w["code"], lambda: w["code"])()
@@ -1266,7 +1262,7 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "cap": lambda: f"falta vaga: teto de {cap['cap']} pesados cheio; um deles terminar",
             "cpu": lambda: f"falta CPU: carga {w['load']} de {w['maxLoad']:g}; entra quando cair abaixo de {max(0, w['maxLoad'] - need):.1f}" + (f" (os {w['reserved']:g} reservados caem conforme os jobs novos terminam de subir)" if w.get("reserved") else ""),
             "brake": lambda: "o freio soltar" + (f" (CPU abaixo de {brake_conf(True)['cpuPsiHigh']:g}%)" if w.get("cpuOnly") else " (sinais abaixo do limiar por " + f"{brake_conf(True)['relieveS']:g}s)"),
-            "slow": lambda: f"a máquina aliviar: " + ("CPU recebida acima de {:.0f}% do normal ou ".format(tune('slowRatioOk') * 100) if w.get("ratio") is not None else "a fila usar menos de {:.0f}% da CPU ocupada ou ".format(tune('psiHoldShare') * 100)) + f"PSI de CPU abaixo de {tune('slowPsiOk'):g}%, por {tune('slowReleaseS'):g}s",
+            "slow": lambda: f"a máquina aliviar: CPU recebida acima de {tune('slowRatioOk') * 100:.0f}% do normal ou PSI de CPU abaixo de {tune('slowPsiOk'):g}%, por {tune('slowReleaseS'):g}s",
             "settle": lambda: f"{w['leftS']}s de calma depois do freio",
             "group": lambda: "o job do mesmo grupo terminar", "lock": lambda: f"a trava {w['path']} liberar",
             "exclusive": lambda: "o exclusivo terminar ou liberar memória", "strict": lambda: f"os jobs que já rodavam terminarem (até {hhmm(w['at'])})" if "at" in w and "meas" not in w else "a medição terminar",

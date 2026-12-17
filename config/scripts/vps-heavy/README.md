@@ -222,6 +222,16 @@ temporária citada (ela leva o nome do projeto). `reapWarnOnly` troca toda açã
 
 Com os jobs rodando recebendo menos que `slowRatio` da CPU normal da família (e PSI de CPU acima de `slowPsi`) por `slowSustainS`, a admissão não aceita pesado novo até a máquina aliviar (`slowRatioOk` ou PSI abaixo de `slowPsiOk`, por `slowReleaseS`). `slowKeepJobs` pesados e o curto conhecido sempre passam. O freio que liga de novo dentro de `flapWindowS` segura a admissão por uma calma que dobra (`flapHoldS` até `flapHoldMaxS`). O `ls` mostra o motivo, o que falta e, em vez de um número chutado, a condição quando não há previsão. `waitNoticeS` avisa uma vez quem lançou. `macCheck` confere o Mac (travas, simulador, freio, memória) antes de espelhar e antes de iniciar. Teste: `python3 e2e/lentidao-leve.py [script]`.
 
+## CPU na subida de job sem histórico (tune.cpuRampS, guaranteeCpuPerCore, unknownCpu*)
+
+Vale só para job sem histórico (`samples == 0`); com histórico a regra é a de antes.
+
+- **Palpite:** a CPU esperada vem do percentil `unknownCpuPct` do que os jobs que entraram sem histórico e duraram `unknownCpuMinS` ou mais usaram nesta máquina (linhas de outra máquina são ajustadas). Com menos de `unknownCpuN` amostras o palpite `unknownCpu` completa a lista.
+- **Reserva:** nos primeiros `cpuRampS`, o job reserva `max(0, esperada − CPU que já usa)`, caindo a 0 com o tempo e somada ao uso medido (o medido já tem o que ele usa: sem conta em dobro). O `ls` mostra a parte reservada e o motivo `esperando CPU`.
+- **Mínimo garantido** (`minRun`, `guaranteeJobs`) continua ignorando carga de fora; mas um job sem histórico só entra por ele se a CPU da própria fila (medida + reservada + a do job novo) fica até `guaranteeCpuPerCore` × núcleos. Um job sozinho sempre entra.
+- **Mac:** `cpuRampS` e `guaranteeCpuPerCore` valem 0 (desligados).
+- Testes: `python3 e2e/cpu-reserva.py [script]` (o antigo falha no caso real). Simulação: `python3 e2e/sim-cpu.py <history.jsonl> <script> [--compress N --demand X --seeds S --hours H]` compara scripts com a admissão real, num modelo de CPU repartida; não prova o efeito na máquina.
+
 ## Escopo herdado, move na faixa rápida e vaga rápida ociosa
 
 - O freio só congela (`cgroup.freeze`, `memory.high`) o escopo que é do próprio job: nunca um que contenha o wrapper ou quem pausa (fila dentro de fila herda o escopo do job de fora). Sem escopo próprio, pausa por SIGSTOP na árvore. Escopo do job congelado sem marcador de pausa desta fila é descongelado pelo wrapper e gravado no `brake.log` (`thaw`).

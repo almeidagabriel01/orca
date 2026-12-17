@@ -3806,7 +3806,7 @@
         "label": "Maximum (auto)"
       },
       "minJobs": {
-        "description": "The automatic maximum never goes below this. Default: 60% of the cores, at least 2.",
+        "description": "The automatic maximum never goes below this.",
         "label": "Minimum (auto)"
       },
       "moveTimeoutS": {
@@ -4209,6 +4209,26 @@
         "simUseRx": {
           "description": "While a process matches, no emulator or simulator is turned off.",
           "label": "Processes that use an emulator (regex)"
+        },
+        "slotPriorCpu": {
+          "description": "Starting guess of the cores a heavy command uses; past runs replace it.",
+          "label": "Automatic slots: cores guess per heavy command"
+        },
+        "slotPriorMB": {
+          "description": "Starting guess of the peak memory of a heavy command; past runs replace it.",
+          "label": "Automatic slots: memory guess per heavy command"
+        },
+        "slotPriorN": {
+          "description": "The guess counts as this many past runs.",
+          "label": "Automatic slots: weight of the guess"
+        },
+        "slotRaiseS": {
+          "description": "With spare memory and CPU and commands waiting only for a slot, one more is allowed.",
+          "label": "Automatic slots: seconds between raises"
+        },
+        "slotRecalcS": {
+          "description": "A new value is used when two calculations in a row differ. New hardware applies at once.",
+          "label": "Automatic slots: recalculate every"
         },
         "slowKeepJobs": {
           "description": "With this few heavy jobs running, slowness and the brake calm period never hold a new one. Short known commands always pass.",

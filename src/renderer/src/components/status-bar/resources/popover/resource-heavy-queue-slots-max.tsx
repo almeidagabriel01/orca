@@ -52,11 +52,14 @@ export function HeavyQueueSlotsMax({
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
-          <DropdownMenuTrigger
-            disabled={pending}
-            className={`rounded-sm px-0.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${MAX_CLS}`}
-          >
-            {text}
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              disabled={pending}
+              className={`rounded-sm px-0.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${MAX_CLS}`}
+            >
+              {text}
+            </button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
         {tip}

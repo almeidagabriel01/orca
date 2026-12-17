@@ -64,6 +64,7 @@ const usable = (v: Values): number[] => [
 
 // O script usa fcntl: não roda no Windows.
 describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', () => {
+  // Prazo maior: roda o script Python de verdade numa grade ou fila de máquinas.
   it('é monotônico, cabe na RAM e mantém a ordem dos limiares na grade toda', async () => {
     const grid = await model<Values[]>('grid')
     expect(grid.length).toBe(15 * 16)
@@ -88,6 +89,7 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     }
   }, 60_000)
 
+  // Prazo maior: roda o script Python de verdade numa grade ou fila de máquinas.
   it('em 8 núcleos e 24 GB fica como hoje', async () => {
     const grid = await model<Values[]>('grid')
     const today = grid.find((v) => v.hw[0] === 8 && v.hw[1] === 24_028)!
@@ -107,6 +109,7 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     expect(today.tune).toMatchObject({ marginMB: 3000, shortReserveMB: 1536, minRun: 2 })
   }, 60_000)
 
+  // Prazo maior: roda o script Python de verdade numa grade ou fila de máquinas.
   it('a fila real não promete mais que a RAM, não para com folga e rende mais na máquina maior', async () => {
     type Sim = { mb: number; peakMemMB: number; makespanS: number; stalledShare: number }
     const runs = await model<Sim[]>('sim')
@@ -119,6 +122,7 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     }
   }, 300_000)
 
+  // Prazo maior: roda o script Python de verdade numa grade ou fila de máquinas.
   it('troca de máquina vale na primeira decisão; histórico e mistura antigos se ajustam', async () => {
     const out = await model<{
       changes: { first: number; learned: number }[]
@@ -149,6 +153,7 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     expect(out.broken).toEqual([true, true, true, true, true])
   }, 60_000)
 
+  // Prazo maior: roda o script Python de verdade numa grade ou fila de máquinas.
   it('o app lê o que o script calculou; o que o dono digitou vale por cima', async () => {
     const state = await tempDir()
     const dir = path.join(state, 'config')

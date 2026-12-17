@@ -221,3 +221,10 @@ temporária citada (ela leva o nome do projeto). `reapWarnOnly` troca toda açã
 ## Lentidão medida e calma do freio (tune.slow*, tune.flap*)
 
 Com os jobs rodando recebendo menos que `slowRatio` da CPU normal da família (e PSI de CPU acima de `slowPsi`) por `slowSustainS`, a admissão não aceita pesado novo até a máquina aliviar (`slowRatioOk` ou PSI abaixo de `slowPsiOk`, por `slowReleaseS`). `slowKeepJobs` pesados e o curto conhecido sempre passam. O freio que liga de novo dentro de `flapWindowS` segura a admissão por uma calma que dobra (`flapHoldS` até `flapHoldMaxS`). O `ls` mostra o motivo, o que falta e, em vez de um número chutado, a condição quando não há previsão. `waitNoticeS` avisa uma vez quem lançou. `macCheck` confere o Mac (travas, simulador, freio, memória) antes de espelhar e antes de iniciar. Teste: `python3 e2e/lentidao-leve.py [script]`.
+
+## Escopo herdado, move na faixa rápida e vaga rápida ociosa
+
+- O freio só congela (`cgroup.freeze`, `memory.high`) o escopo que é do próprio job: nunca um que contenha o wrapper ou quem pausa (fila dentro de fila herda o escopo do job de fora). Sem escopo próprio, pausa por SIGSTOP na árvore. Escopo do job congelado sem marcador de pausa desta fila é descongelado pelo wrapper e gravado no `brake.log` (`thaw`).
+- `move <pid> up|down|top|bottom|to N` também reordena a faixa rápida (campo `fastAt` do job), sem entrar na ordem pesada.
+- Job rápido ocioso (`tune.idleS` sem CPU) deixa de contar nas vagas rápidas e volta a contar se usar CPU; ninguém é morto por isso.
+- Testes: `python3 e2e/correcoes.py`, `bash e2e/fila-dentro.sh` (dentro de um job da fila real).

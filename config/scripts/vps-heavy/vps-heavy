@@ -505,7 +505,7 @@ def op_ls(fmt):
         print(f"cortado {time.strftime('%H:%M:%S', time.localtime(e['t']))}: {'travamento detectado' if e['ev'] == 'stall' else 'pausou ' + str(e['pid'])} ({e['why']})" + ("; combinação gravada" if e.get("learned") else ""))
     bs = brake_state()
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}" + ("; carga de fora" if bs.get("outside") else ""))
-    print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f}" + (f" + {cap['cpuReserved']:.1f} reservada (jobs subindo)" if cap.get("cpuReserved") else "") + f"/{cap['maxCpu']:.1f}, teto {cap['cap']}")
+    print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f} usada, {cap.get('cpuDemand', cap['cpuBusy']):.1f} pedida/{cap['maxCpu']:.1f}, teto {cap['cap']}")
 
     for c in idle_cases():
         print(f"ociosa: {len(c['waiters'])} job(s) esperam há {int((time.time() - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) com memória e CPU livres; ~{c['lostS'] // 60} min perdidos: {', '.join(map(str, c['waiters']))}")
@@ -743,7 +743,9 @@ def capacity(run=None):
     ramp = tune("cpuRampS")  # CPU: quem acabou de entrar ainda está ligando; o medido do instante não mostra o que ele vai tomar
     live = [d for d in (running_jobs() if run is None else run) if not is_idle(d) and not d.get("hold") and not paused_marker(d["pid"])]
     cpu_res = sum(cpu_need(d, ramp) for d in live if ramp and not est_of(d)["samples"] and time.time() - (d.get("startedAt") or 0) < ramp)
-    return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(sum(d.get("cpuNow") or 0 for d in live), 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
+    used = sum(d.get("cpuNow") or 0 for d in live)
+    need = sum(max(est_of(d)["cpu"], d.get("cpuNow") or 0) for d in live)  # medido encolhe com a disputa; a necessidade, não
+    return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(max(used + cpu_res, need), 2), "cpuDemand": round(max(busy + cpu_res, busy - used + need), 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
             "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
 def job_text(d):  # comando + conteúdo dos scripts citados nos primeiros argumentos
@@ -851,7 +853,7 @@ def estimate_family(d, h, related=()):
         durations = [scaled(r) for r in ok]
         med, high = pct(durations, 0.5), pct(durations, tune("tailPct"))
         h = h[-n:]
-        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], 0.5),
+        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], tune("cpuPct")),
                 "durationS": int((high if tail and high > med * tune("tailFactor") else med) * tune("durationFactor")),
                 "p50S": int(med), "p90S": int(high), "samples": len(ok), "trusted": trusted}
     try: mem, dur = next(((m, t) for rx, m, t in tune("classes") if re.search(rx, text)), (2000, 300))
@@ -862,7 +864,7 @@ def estimate_family(d, h, related=()):
         if tail: dur = max(dur, pct(recent, tune("tailPct")))
     if h:  # só execuções cortadas ou falhas rápidas: a memória vem delas, a duração é pelo menos a maior delas
         h = h[-n:]
-        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], 0.5),
+        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], tune("cpuPct")),
                 "durationS": max(dur, max(r.get("durationS", 0) for r in h)), "samples": 0}
     # sem histórico: memória pequena (sobe pelo RSS medido na subida); só o que já derrubou a máquina parte grande
     mem = 8000 if d.get("exclusive") else mem if re.search(r"check:changed", text) else tune("unknownMB")
@@ -1073,8 +1075,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
     heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
-    free, cpu, n, floor = c["freeMB"], c["cpuBusy"] + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy
-    own = c["cpuOwn"] + c["cpuReserved"]  # CPU da própria fila (medida + reservada): o mínimo garantido ignora carga de fora, mas não a da fila
+    free, cpu, n, floor = c["freeMB"], c["cpuDemand"], sum(1 for d in run if holds_slot(d)), not heavy
+    own = c["cpuOwn"]  # CPU que a própria fila precisa: o mínimo garantido ignora carga de fora, mas não a da fila
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
     outside_brake = over and bool(brake_state().get("outside"))
     bs_, sl = brake_state(), slow_state()  # calma do vaivém do freio e lentidão medida
@@ -1168,15 +1170,15 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             if head and out[p]["code"] == "memory" and now - d.get("queuedAt", now) >= tune("headS"): free -= max(0, e["memMB"] - reserve)
         head = False
     if fixed_slots() is None:
-        if over: drop_raises()
+        if over or sl: drop_raises()
         elif slack and not c["inUse"]: raise_slots()
     return out, c
 
 TUNE_DEF.update({
-    "slowRatio": 0.5,  # lentidão: CPU que os jobs recebem ÷ CPU normal da família abaixo disto (com PSI de CPU alto) = máquina lenta
-    "slowRatioOk": 0.7,  # sai da lentidão acima disto (ou com PSI baixo)
-    "slowPsi": 80,  # PSI de CPU (some, avg10, %) a partir do qual a lentidão conta
-    "slowPsiOk": 60,
+    "slowRatio": 0.6,  # lentidão: CPU que os jobs recebem ÷ CPU normal da família abaixo disto (com PSI de CPU alto) = máquina lenta
+    "slowRatioOk": 0.8,  # sai da lentidão acima disto (ou com PSI baixo)
+    "slowPsi": 60,  # PSI de CPU (some, avg10, %) a partir do qual a lentidão conta
+    "slowPsiOk": 40,
     "slowSustainS": 60,  # lento por este tempo seguido liga; recuperado por slowReleaseS desliga
     "slowReleaseS": 120,
     "slowWindowS": 180,  # janela da medição de CPU recebida
@@ -1187,6 +1189,7 @@ TUNE_DEF.update({
     "flapMinOvers": 2,  # a partir de tantas ligações na janela, a admissão espera calma depois de soltar
     "flapHoldS": 60,  # calma da 1ª repetição; dobra a cada ligação a mais
     "flapHoldMaxS": 600,
+    "cpuPct": 0.9,  # CPU (núcleos) que a família precisa: este percentil do histórico; a mediana cai quando a máquina está disputada e deixava entrar mais
     "cpuRampS": 120,  # pesado que acabou de entrar reserva a CPU que ainda vai tomar (esperada − a que já usa) por este tempo; 0 desliga (Mac: 0)
     "guaranteeCpuPerCore": 1.0,  # o mínimo garantido (minRun, guaranteeJobs) ignora carga de fora, mas a CPU da própria fila (medida + reservada + a do job novo) não passa disto por núcleo; 0 desliga (Mac: 0)
     "unknownCpu": 1.0,  # palpite de CPU (núcleos) de job sem histórico até o histórico daqui ter unknownCpuN execuções
@@ -1213,6 +1216,9 @@ def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos roda
         num += max(0.0, pts[p][-1][1] - pts[p][0][1]); den += e["cpu"] * (pts[p][-1][0] - pts[p][0][0]); n += 1
     for p in set(pts) - live: del pts[p]
     return round(num / den, 2) if n >= tune("slowMinJobs") and den > 0 else None
+def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
+    st = jload(SLOW, {}); r = st.get("ratio")
+    return round(min(10.0, 1 / r), 2) if r and r < 1 and time.time() - st.get("ts", 0) < brake_conf(True)["stateMaxAgeS"] else 1.0
 def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentidão com histerese e grava em SLOW
     st = jload(SLOW, {})
     if now - st.get("ts", 0) < 4: return
@@ -1220,7 +1226,7 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
     low = r is not None and r < tune("slowRatio") and psi_ >= tune("slowPsi")
     ok = r is None or r >= tune("slowRatioOk") or psi_ < tune("slowPsiOk")
     st["lowSince"], st["okSince"] = (st.get("lowSince") or now) if low else 0, (st.get("okSince") or now) if ok else 0
-    if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"): st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%")
+    if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"): st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%", members=sorted(members_now(running_jobs(), brake_conf(True))))
     elif st.get("on") and ok and now - st["okSince"] >= tune("slowReleaseS"): st.update(on=False); brake_log("slow-end", 0, "máquina aliviou")
     st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, ts=now)  # sem jobs medidos: fica a última razão
     save(SLOW, json.dumps(st))
@@ -2941,7 +2947,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         save(BRAKE_MEM, json.dumps(st))
         pz = [{"pid": int(p), "at": (paused_marker(p) or {}).get("at", 0)} for p in [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]]
         save(BRAKE_STATE, json.dumps({"ts": now, "enabled": True, "over": bool(st.get("over")), "since": st.get("overAt"), "why": shown, "cpuOnly": bool(st.get("over")) and cpu_only, "floor": c["guaranteeJobs"] if st.get("over") and cpu_only else 0, "bandSince": st.get("bandSince") or 0,
-                                      "signals": sig, "paused": pz, "outside": outside, "noRelief": bool(st.get("noRelief")),
+                                      "signals": sig, "paused": pz, "outside": outside, "slow": bool(slow_state()), "slowFactor": slow_factor(), "noRelief": bool(st.get("noRelief")),
                                       "holdUntil": st.get("holdUntil", 0), "flaps": len([x for x in st.get("overs", []) if now - x < tune("flapWindowS")])}))
     finally: os.close(fd)
 

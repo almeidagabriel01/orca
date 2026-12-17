@@ -5,15 +5,15 @@ import { bool, num } from './vps-heavy-param-types'
 export const SLOW_PARAMS: ParamDef[] = [
   num(
     'tune.slowRatio',
-    0.5,
+    0.6,
     'admission',
     'Slow machine: CPU received below',
-    'CPU the running jobs receive divided by what their family normally uses. Below this, with CPU pressure high, no new heavy command starts.',
+    'CPU the running jobs receive divided by what their family needs. Below this, with CPU pressure high, no new heavy command starts.',
     { min: 0.1, max: 1, step: 0.05 }
   ),
   num(
     'tune.slowRatioOk',
-    0.7,
+    0.8,
     'admission',
     'Slow machine: recovered above',
     'Above this ratio (or with CPU pressure low) the machine counts as recovered.',
@@ -21,7 +21,7 @@ export const SLOW_PARAMS: ParamDef[] = [
   ),
   num(
     'tune.slowPsi',
-    80,
+    60,
     'admission',
     'Slow machine: CPU pressure from',
     'CPU pressure (PSI some, avg10) that must also be reached for the slowdown to count.',
@@ -29,7 +29,7 @@ export const SLOW_PARAMS: ParamDef[] = [
   ),
   num(
     'tune.slowPsiOk',
-    60,
+    40,
     'admission',
     'Slow machine: CPU pressure recovered below',
     'Below this CPU pressure the machine counts as recovered.',
@@ -82,6 +82,14 @@ export const SLOW_PARAMS: ParamDef[] = [
     'Slow machine: guaranteed heavy jobs',
     'With this few heavy jobs running, slowness and the brake calm period never hold a new one. Short known commands always pass.',
     { min: 1, step: 1 }
+  ),
+  num(
+    'tune.cpuPct',
+    0.9,
+    'admission',
+    'CPU a command needs: history percentile',
+    'Cores a known command needs come from this percentile of its past runs. The median drops when the machine is crowded and let more jobs in.',
+    { min: 0.5, max: 1, step: 0.05 }
   ),
   num(
     'tune.cpuRampS',

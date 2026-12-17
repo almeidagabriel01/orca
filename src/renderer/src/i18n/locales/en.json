@@ -36991,7 +36991,7 @@
         },
         "slowRatio": {
           "label": "Slow machine: CPU received below",
-          "description": "CPU the running jobs receive divided by what their family normally uses. Below this, with CPU pressure high, no new heavy command starts."
+          "description": "CPU the running jobs receive divided by what their family needs. Below this, with CPU pressure high, no new heavy command starts."
         },
         "slowRatioOk": {
           "label": "Slow machine: recovered above",
@@ -37068,6 +37068,10 @@
         "slotRaiseS": {
           "label": "Automatic slots: seconds between raises",
           "description": "With spare memory and CPU and commands waiting only for a slot, one more is allowed."
+        },
+        "cpuPct": {
+          "label": "CPU a command needs: history percentile",
+          "description": "Cores a known command needs come from this percentile of its past runs. The median drops when the machine is crowded and let more jobs in."
         },
         "cpuRampS": {
           "label": "Startup CPU reserve time",

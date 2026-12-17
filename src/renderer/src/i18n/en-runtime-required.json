@@ -3901,6 +3901,10 @@
           "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command.",
           "label": "Options that change the cost (regex)"
         },
+        "cpuPct": {
+          "description": "Cores a known command needs come from this percentile of its past runs. The median drops when the machine is crowded and let more jobs in.",
+          "label": "CPU a command needs: history percentile"
+        },
         "cpuRampS": {
           "description": "A heavy command that just started reserves the CPU it is still expected to take (expected minus what it already uses) for this long. 0 turns it off.",
           "label": "Startup CPU reserve time"
@@ -4278,7 +4282,7 @@
           "label": "Slow machine: CPU pressure recovered below"
         },
         "slowRatio": {
-          "description": "CPU the running jobs receive divided by what their family normally uses. Below this, with CPU pressure high, no new heavy command starts.",
+          "description": "CPU the running jobs receive divided by what their family needs. Below this, with CPU pressure high, no new heavy command starts.",
           "label": "Slow machine: CPU received below"
         },
         "slowRatioOk": {

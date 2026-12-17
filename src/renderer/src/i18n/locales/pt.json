@@ -37330,7 +37330,7 @@
         },
         "slowRatio": {
           "label": "Máquina lenta: CPU recebida abaixo de",
-          "description": "CPU que os jobs rodando recebem dividida pelo que a família deles costuma usar. Abaixo disto, com a pressão de CPU alta, nenhum comando pesado novo começa."
+          "description": "CPU que os jobs rodando recebem dividida pelo que a família deles precisa. Abaixo disto, com a pressão de CPU alta, nenhum comando pesado novo começa."
         },
         "slowRatioOk": {
           "label": "Máquina lenta: recuperada acima de",
@@ -37407,6 +37407,10 @@
         "slotRaiseS": {
           "label": "Teto automático: segundos entre subidas",
           "description": "Com memória e CPU sobrando e comandos esperando só por vaga, libera mais uma."
+        },
+        "cpuPct": {
+          "label": "Necessidade de CPU: percentil do histórico",
+          "description": "Os núcleos que um comando conhecido precisa vêm deste percentil das execuções passadas. A mediana cai quando a máquina está cheia e deixava entrar mais."
         },
         "cpuRampS": {
           "label": "Reserva de CPU na subida",

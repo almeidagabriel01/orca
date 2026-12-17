@@ -1034,8 +1034,8 @@ def reservation(keep, blocked, run, stamp=False):  # janela reservada da 1ª med
     t = max((pred_end(d, now) for d in busy if (d.get("startedAt") or 0) <= since), default=now)
     last = max(busy, key=lambda d: pred_end(d, now), default=None)
     return {"pid": int(p), "t": t, "at": max(t, pred_end(last, now)) if last else t, "cause": last}
-def fits_before(d, e, res, sc):  # preenchimento: histórico confiável e p90 termina antes da medição; a prioridade do dono passa
-    return is_top(d) or trusted(e) >= sc["knownSamples"] and time.time() + p90(e) <= res["t"]
+def fits_before(d, e, res, sc):  # preenchimento: histórico confiável e p90 termina antes da medição; a prioridade só ordena (só run-now --extra fura)
+    return trusted(e) >= sc["knownSamples"] and time.time() + p90(e) <= res["t"]
 def reserved_wait(res): return {"code": "strict", "at": int(res["at"]), "meas": res["pid"]}
 def meas_chain(start):  # sob control.lock: medições seguidas; começou ou acabou
     st, now = jload(RESERVE, {}), time.time()

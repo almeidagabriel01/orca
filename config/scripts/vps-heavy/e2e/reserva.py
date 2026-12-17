@@ -45,7 +45,7 @@ class World:  # uma fila falsa: jobs em JOBS, admissão pelo admit_walk do scrip
     def meas(self, dur=600, cmd="node perf/medir.mjs", **kw): return self.add(dur, cmd=cmd, known=False, **kw)
 
     def keep(self):
-        k = list(self.wait)
+        k = sorted(self.wait, key=lambda p: not self.wait[p].get("priority"))
         st = lambda p: self.g["is_strict"](self.wait[p])
         return [p for p in k if not st(p)] + [p for p in k if st(p)]
     def walk(self):
@@ -115,12 +115,21 @@ def tests():
         assert r[str(ok["pid"])] is None and r[str(no["pid"])]["code"] == "strict", r
     check("faixa rápida segue a mesma conta", fast_lane)
 
-    def priority():
-        w = World(); w.add_run(3000); w.meas(); p = w.add(3600, priority=True)
-        assert w.walk()[str(p["pid"])] is None
+    def priority():  # os testes de 40 min com --priority e sem histórico chegam sem parar: a medição começa até T
+        for seed in range(5):
+            Clock.t = float(int(Clock.t) + 10 ** 6); rng = random.Random(seed); w = World()
+            w.add_run(3000); m = w.meas(); t0 = Clock.t
+            while str(m["pid"]) in w.wait:
+                while len(w.wait) < 5: w.add(2400, known=False, priority=True)
+                w.step(); Clock.t += 60
+                assert Clock.t - t0 < 4 * 3600, f"seed {seed}: --priority empurrou a medição sem fim"
+            start = next(t for t, d in w.log if d["pid"] == m["pid"])
+            assert start <= t0 + 3000 + 60, f"seed {seed}: começou {int(start - t0 - 3000)}s depois de T"
+        w = World(); w.add_run(3000); w.meas(); p = w.add(2400, known=True, priority=True, p90=600)
+        assert w.walk()[str(p["pid"])] is None, "prioridade com histórico e p90 antes de T preenche"
         w2 = World(); w2.add_run(3000, cmd="node perf/medir.mjs"); p2 = w2.add(10, priority=True)
-        assert w2.walk()[str(p2["pid"])]["code"] == "strict"
-    check("--priority passa a reserva, mas não a medição em curso", priority)
+        assert w2.walk()[str(p2["pid"])]["code"] == "strict", "medição rodando: nada começa"
+    check("--priority sem histórico não empurra a medição; com histórico e p90 antes de T preenche", priority)
 
     def fixed_t():
         w = World(); a = w.add_run(1000); m = w.meas(); w.walk(); t = Clock.t + 1000
@@ -220,13 +229,14 @@ def tests():
 def sim():
     old = Path(sys.argv[2]).resolve()
     rows = [json.loads(l) for l in (NEW.parent / "history-sample.jsonl").read_text().splitlines() if l.strip()]
-    def one(script, seed, n_meas):
+    def one(script, seed, n_meas, prio=0.0, prio_known=0.75):
         Clock.t = float(int(Clock.t) + 10 ** 6); rng = random.Random(seed); w = World(script)
         w.g["publish"] = w.g["log_decision"] = lambda *a, **k: None  # só E/S; não decide nada
         def fill():
             while sum(not w.g["is_strict"](d) for d in w.wait.values()) < 8:
                 r = rng.choice(rows); base = min(r["durationS"], 5400)
-                w.add(base * rng.uniform(0.6, 1.5), p90=base * 1.4, known=rng.random() < 0.75, mem=r["memMB"])
+                pr = rng.random() < prio
+                w.add(base * rng.uniform(0.6, 1.5), p90=base * 1.4, known=rng.random() < (prio_known if pr else 0.75), mem=r["memMB"], priority=pr)
         def tick(): fill(); w.step(); Clock.t += 60
         for _ in range(120): tick()
         ms = [w.meas() for _ in range(n_meas)]; t0 = Clock.t
@@ -236,11 +246,11 @@ def sim():
         done = [d for t, d in w.log if t >= t0 and not w.g["is_strict"](d)]
         return max(waits), len(done), sum(min(d["dur"], t0 + 6 * 3600 - d["startedAt"]) for d in done) / 3600
     SEEDS = 10
-    for n_meas in (1, 2):
+    for label, n_meas, prio, known in (("", 1, 0, 0.75), ("", 2, 0, 0.75), (" 70% --priority", 1, 0.7, 0.75), (" 70% --priority sem histórico", 1, 0.7, 0)):
         for name, script in (("antiga", old), ("nova", NEW)):
-            res = [one(script, s, n_meas) for s in range(SEEDS)]
+            res = [one(script, s, n_meas, prio, known) for s in range(SEEDS)]
             waits = sorted(r[0] for r in res)
-            print(f"{n_meas} medição(ões) regra {name}: espera da última min mediana={statistics.median(waits):.0f} p90={waits[int(SEEDS * 0.9) - 1]:.0f} máx={waits[-1]:.0f} | "
+            print(f"{n_meas} medição(ões){label} regra {name}: espera da última min mediana={statistics.median(waits):.0f} p90={waits[int(SEEDS * 0.9) - 1]:.0f} máx={waits[-1]:.0f} | "
                   f"outros em 6 h: jobs iniciados={statistics.mean(r[1] for r in res):.1f} job-hora={statistics.mean(r[2] for r in res):.1f}")
 
 if __name__ == "__main__":

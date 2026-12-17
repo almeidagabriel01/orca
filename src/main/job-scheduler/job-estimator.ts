@@ -74,12 +74,13 @@ export function estimateJob(job: JobRecord, history: JobHistory, s: SchedulerSet
   }
 }
 
-/** Tempo restante de job rodando: total - decorrido, com piso. */
+/** Tempo restante de job rodando: total - decorrido; passou da estimativa, conta outro tanto do que já passou. */
 export function remainingMs(
   totalMs: number,
   startedAtMs: number,
   nowMs: number,
   s: SchedulerSettings
 ): number {
-  return Math.max(s.minRemainingMs, totalMs - (nowMs - startedAtMs))
+  const left = totalMs - (nowMs - startedAtMs)
+  return Math.max(s.minRemainingMs, Math.abs(left))
 }

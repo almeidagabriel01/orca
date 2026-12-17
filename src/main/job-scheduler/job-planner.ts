@@ -104,7 +104,7 @@ function durationOn(
   s: SchedulerSettings
 ): number {
   if (host !== 'mac') {
-    return totalMs
+    return totalMs * (s.vpsSlowFactor ?? 1)
   }
   const mac = history[job.signature.key]?.hosts?.mac
   return (
@@ -210,7 +210,6 @@ export function planJobs(
       continue
     }
     let best: { host: HostId; start: number; end: number } | null = null
-    const tried: Partial<Record<HostId, { host: HostId; start: number; end: number }>> = {}
     for (const h of hosts) {
       const duration = durationOn(h, j, est.totalMs, history, s)
       // Fila do script ainda esperando não reserva vaga nem memória contra um job nativo.
@@ -228,7 +227,6 @@ export function planJobs(
         continue
       }
       const end = start + duration + (h !== j.host ? s.hostSwitchPenaltyMs : 0)
-      tried[h] = { host: h, start, end }
       // Com o preparo do Mac contado: só sai da VPS quem termina antes por lá.
       if (exploring && best && j.estimate?.macSetupMs !== undefined && end >= best.end) {
         continue
@@ -237,18 +235,6 @@ export function planJobs(
       if (!best || (exploring ? start < best.start : end < best.end)) {
         best = { host: h, start, end }
       }
-    }
-    // VPS sem vaga agora e Mac livre: vai já, em vez de esperar. A previsão da VPS erra para menos
-    // quando um job passa muito da estimativa (o restante dele tem piso de segundos).
-    if (
-      s.macWhenVpsFull !== false &&
-      mac.source !== 'exploration' &&
-      tried.mac &&
-      tried.vps &&
-      tried.vps.start > nowMs &&
-      tried.mac.start <= nowMs
-    ) {
-      best = tried.mac
     }
     const b = best!
     if (braking(b.host, est)) {

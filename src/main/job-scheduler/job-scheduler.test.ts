@@ -201,8 +201,9 @@ describe('histórico e estimador', () => {
     expect(estimateJob(j, history, S).memoryBytes).toBe(3 * GB)
   })
 
-  it('tempo restante tem piso', () => {
-    expect(remainingMs(10_000, 0, 60_000, S)).toBe(S.minRemainingMs)
+  it('tempo restante tem piso e, passada a estimativa, conta outro tanto do que passou', () => {
+    expect(remainingMs(10_000, 0, 9_000, S)).toBe(S.minRemainingMs)
+    expect(remainingMs(10_000, 0, 60_000, S)).toBe(50_000)
   })
   it('expira e limita tamanho', () => {
     const e = {
@@ -262,30 +263,29 @@ describe('planejador', () => {
       'vps'
     )
   })
-  it('VPS cheia e Mac livre: o job que o script conferiu vai ao Mac já, mesmo com o preparo', () => {
-    // A previsão da VPS acha que o job rodando acaba logo (piso de segundos), e o preparo do Mac perdia.
-    const running = job('npm run cobertura', {
-      status: 'running',
-      startedAtMs: 0,
-      host: 'vps',
-      estimate: { durationMs: 60_000, memoryBytes: GB, cpu: 1, samples: 5 }
-    })
+  it('VPS cheia e Mac livre: vai ao Mac só quando termina antes por lá', () => {
+    const running = (startedAtMs: number) =>
+      job('npm run cobertura', {
+        status: 'running',
+        startedAtMs,
+        host: 'vps',
+        estimate: { durationMs: 60_000, memoryBytes: GB, cpu: 1, samples: 5 }
+      })
     const known = { durationMs: 600_000, memoryBytes: GB, cpu: 1, samples: 5, macSetupMs: 60_000 }
     const w = job('bash /tmp/claude-1002/x.sh', { estimate: known, macVetted: true })
     const at = 10_000_000
-    expect(planJobs([running, w], caps(), {}, S, at).find((p) => p.jobId === w.jobId)!.host).toBe(
-      'mac'
-    )
-    // Desligado no painel: espera a VPS (termina antes pela previsão).
-    expect(
-      planJobs([running, w], caps(), {}, { ...S, macWhenVpsFull: false }, at).find(
-        (p) => p.jobId === w.jobId
-      )!.host
-    ).toBe('vps')
+    const hostAt = (r: JobRecord, settings: SchedulerSettings = S) =>
+      planJobs([r, w], caps(), {}, settings, at).find((p) => p.jobId === w.jobId)!.host
+    // O rodando passou muito da estimativa: o restante dele conta outro tanto, não um piso de segundos.
+    expect(hostAt(running(0))).toBe('mac')
+    // A VPS libera em 10 s: o preparo do Mac (60 s) faz ele terminar depois.
+    expect(hostAt(running(at - 50_000))).toBe('vps')
+    // VPS lenta (fator do freio): a mesma conta passa a favor do Mac.
+    expect(hostAt(running(at - 50_000), { ...S, vpsSlowFactor: 2 })).toBe('mac')
     // Sem a conferência do script, comando fora da heurística do Mac fica na VPS.
     const plain = job('bash /tmp/claude-1002/x.sh', { estimate: known })
     expect(
-      planJobs([running, plain], caps(), {}, S, at).find((p) => p.jobId === plain.jobId)!.host
+      planJobs([running(0), plain], caps(), {}, S, at).find((p) => p.jobId === plain.jobId)!.host
     ).toBe('vps')
   })
   it('grupo exclusivo serializa e memória limita admissão', () => {

@@ -166,6 +166,7 @@ export type OffloadRules = {
 
 export type SchedulerSettings = {
   enabled: boolean
+  vpsSlowFactor?: number
   /** Faixa curta: vagas próprias, fora do máximo, para comando aprendido como curto e leve. 0 desliga. */
   shortLaneSlots: number
   shortLaneMaxMs: number

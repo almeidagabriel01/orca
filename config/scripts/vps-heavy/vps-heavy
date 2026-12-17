@@ -202,6 +202,8 @@ def slots(path=SLOTS_FILE, dflt="1"):
     try: n = open(path).read().strip()
     except OSError: n = dflt
     return int(n) if re.fullmatch(r"[1-9][0-9]{0,2}", n) else int(dflt)
+def fast_slot_range():  # vagas rápidas a tentar: as configuradas e uma a mais por rápido ocioso (a trava dele continua segurada)
+    return range(1, fast_slots() + sum(1 for d in running_jobs() if is_fast(d) and is_idle(d)) + 1)
 def fast_slots(): return slots(FAST_SLOTS_FILE, str(count_for(2, hardware())))
 def lockfile(s, fast=False): return f"{LOCK}.fast.{s}" if fast else LOCK if s == 1 else f"{LOCK}.{s}"
 def is_fast(d): return (d or {}).get("lane") == "fast"
@@ -261,6 +263,12 @@ def direct_jobs():
                     "command": args.split(LOCK, 1)[1].strip(), "direct": True, "extra": False})
     return out
 
+def fast_waiters():  # faixa rápida esperando: a ordem escolhida no move (fastAt) e depois a de chegada
+    out = []
+    for f in os.listdir(JOBS):
+        j = load(f[:-5]) if f.endswith(".json") else None
+        if j and is_fast(j) and j.get("status") == "waiting" and alive(f[:-5]) and is_wrapper(f[:-5]): out.append((j.get("fastAt", j.get("queuedAt", 0)), int(f[:-5])))
+    return [str(p) for _, p in sorted(out)]
 def waiter_in_order(p):
     o = clean()
     if p not in o: die(f"{p} não é um job esperando na fila")
@@ -319,8 +327,15 @@ def start(pid, slot, short=False):  # False se outro do mesmo grupo roda
 def op_move(pid, where):  # where: up|down|top|bottom ou to:<N> (posição 1-based, atômica: não depende de quem chegou no meio)
     n = int(where[3:]) if re.fullmatch(r"to:[1-9][0-9]*", where) else 0
     if not n and where not in ("up", "down", "top", "bottom"): die("use up|down|top|bottom|to <N>")
-    o = waiter_in_order(pid); i = o.index(pid); o.pop(i)
-    o.insert(n - 1 if n else {"up": max(i - 1, 0), "down": i + 1, "top": 0, "bottom": len(o)}[where], pid); write_order(o)
+    fast = is_fast(load(pid) or {})
+    o = fast_waiters() if fast else waiter_in_order(pid)
+    if pid not in o: die(f"{pid} não é um job esperando na fila")
+    i = o.index(pid); o.pop(i)
+    o.insert(n - 1 if n else {"up": max(i - 1, 0), "down": i + 1, "top": 0, "bottom": len(o)}[where], pid)
+    if not fast: write_order(o)
+    for k, q in enumerate(o if fast else ()):  # a faixa rápida fica fora da ordem pesada: cada um guarda a posição
+        dq = load(q)
+        if dq: dq["fastAt"] = k; save_job(dq)
     d = load(pid)
     if d: d["pinned"] = True; save_job(d)  # posição escolhida pelo dono: a reordenação automática não passa na frente
 
@@ -441,10 +456,10 @@ def op_ls(fmt):
     wait = [j for j in jobs if j["status"] == "waiting"]
     idx = {p: i for i, p in enumerate(o)}
     # ordenados, depois waiters legados (fora da ordem), depois flock direto; os dois últimos por queuedAt
-    wait.sort(key=lambda j: (j["direct"], str(j["pid"]) not in idx, idx.get(str(j["pid"]), 0), j["queuedAt"]))
+    wait.sort(key=lambda j: (j["direct"], str(j["pid"]) not in idx, idx.get(str(j["pid"]), 0), j.get("fastAt", j["queuedAt"])))
     for j in run: j["position"] = None; j["ordered"] = False
     # ordered: está na ordem, então move e run-now valem para ele (legado e flock direto não)
-    for i, j in enumerate(wait, 1): j["position"] = i; j["ordered"] = j.get("v", 1) >= 2 and str(j["pid"]) in idx
+    for i, j in enumerate(wait, 1): j["position"] = i; j["ordered"] = j.get("v", 1) >= 2 and (str(j["pid"]) in idx or is_fast(j))
     moved = sorted((j for j in jobs if j["status"] == "moved"), key=lambda j: j["queuedAt"])
     for j in moved: j["position"] = None; j["ordered"] = False
     jobs = run + wait + moved
@@ -932,7 +947,8 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         except (OSError, IndexError): stopped = False
         ext = stopped and not os.path.exists(f"{PAUSED}/{me}.json")
         st["treeS"] = st.get("treeS", 0.0) + spent; st["cpuS"] = st["treeS"]
-        if LINUX and not st.get("cg"): st["cg"] = cg_of(child)
+        if LINUX and not st.get("cg"): st["cg"] = own_cg(cg_of(child), me, os.getpid())
+        if st.get("cg"): thaw_stray(me, st["cg"])
         if st.get("cg") and (m := cg_read(st["cg"])): rss, st["cpuS"] = max(rss, m[0]), max(st["treeS"], m[1])  # escopo inteiro: pega o que escapou da árvore
         st["peak"] = max(st["peak"], rss)
         if spent >= 1: st["last"] = now
@@ -2352,7 +2368,7 @@ def mark_native(me, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: 
 
 def native_job(pid):
     d = load(pid) or {}
-    return d.get("nativeId") if d.get("status") == "waiting" else None
+    return d.get("nativeId") if d.get("status") == "waiting" and not is_fast(d) else None  # a faixa rápida não tem lugar na fila do Orca
 
 # ---- espera da vez ----------------------------------------------------------------------------
 def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só grava o motivo certo)
@@ -2364,7 +2380,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         j = load(f[:-5]) if f.endswith(".json") else None
         if not j or j.get("status") != "running" or not alive(f[:-5]): continue
         rj.append(j)
-        if is_fast(j): fused += 1  # vaga rápida: não conta nas pesadas
+        if is_fast(j) and not is_idle(j): fused += 1  # vaga rápida (o ocioso a solta, como o pesado); não conta nas pesadas
         if group_of(j): busy.add(group_of(j))
     for g in os.listdir(BUSY):
         try: p = open(f"{BUSY}/{g}").read().strip()
@@ -2385,14 +2401,11 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         log_decision(d, {"code": "strict"}, False); return "wait"  # medição roda sozinha: ninguém começa, nem a faixa rápida
     keep = [p for p in keep if not is_strict(load(p) or {})] + [p for p in keep if is_strict(load(p) or {})]  # medição sempre no fim
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
-        fw = []
-        for f in os.listdir(JOBS):
-            j = load(f[:-5]) if f.endswith(".json") else None
-            if j and is_fast(j) and j.get("status") == "waiting" and alive(f[:-5]) and is_wrapper(f[:-5]): fw.append((j.get("queuedAt", 0), int(f[:-5])))
+        fw = fast_waiters()
         res, sc = reservation(keep, blocked, rj, stamp=True), brake_conf(True)
         held = lambda p: bool(res) and not fits_before(load(p) or {}, est_of(load(p) or {}), res, sc)
         if held(me): log_decision(d, reserved_wait(res), False); return "wait"
-        fw = [str(p) for _, p in sorted(fw) if not blocked(str(p)) and not held(str(p))]
+        fw = [p for p in fw if not blocked(p) and not held(p)]
         if fw[:1] != [me]: log_decision(d, {"code": "order"}, False); return "wait"
         if fused < fast_slots(): log_decision(d, None, True, lane="rápida"); return "first"
         # vagas rápidas cheias: entra pela admissão pesada, depois dos pesados que esperam
@@ -2669,6 +2682,12 @@ def cg_of(pid):  # /sys/fs/cgroup/... do escopo do job (só o do nosso slice), o
             if "vpsheavy.slice" in p: return "/sys/fs/cgroup" + p
     except (OSError, IndexError): pass
     return ""
+def own_cg(cg, *who):  # só o escopo do próprio job: nunca um que contenha o wrapper ou quem pausa (fila dentro de fila herda o escopo de fora)
+    return "" if not cg or any(w == cg or w.startswith(cg + "/") for w in (cg_of(p) for p in who)) else cg
+def thaw_stray(me, cg):  # escopo do job congelado sem marcador de pausa desta fila: outra fila o congelou e ninguém o descongelaria
+    try:
+        if open(f"{cg}/cgroup.freeze").read().strip() == "1" and not paused_marker(me): freeze_cg(cg, False); brake_log("thaw", me, "escopo congelado sem marcador de pausa nesta fila")
+    except OSError: pass
 def cg_read(cg):  # (MB anônimos, segundos de CPU) do escopo inteiro: pega filhos que escapam da árvore (daemon do gradle)
     try:
         anon = sum(int(l.split()[1]) for l in open(f"{cg}/memory.stat") if l.startswith(("anon ", "shmem "))) >> 20
@@ -2717,7 +2736,7 @@ def brake_log(kind, pid, why, sig=None, **facts):  # sig: os sinais do freio no 
         if os.path.getsize(f"{Q}/brake.log") > tune("brakeLogMaxMB") << 20: save(f"{Q}/brake.log", "".join(open(f"{Q}/brake.log").readlines()[-tune("brakeLogKeep"):]))
     except OSError: pass
 def pause_job(d, c, why, by="freio", sig=None):
-    pid = str(d["pid"]); cg = d.get("cg") or ""
+    pid = str(d["pid"]); cg = own_cg(d.get("cg") or "", int(pid), os.getpid())
     tok, now = f"{time.time():.3f}", int(time.time())
     def mark(how, pids, boxes): save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": now, "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "maxS": c["maxPauseS"] if by == "freio" else tune("prioPauseS") if by == "prioridade" else 10 ** 9, "why": why, "by": by}))
     fz = bool(cg) and os.path.exists(f"{cg}/cgroup.freeze")
@@ -3586,7 +3605,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         if r == "spill": dj = load(me); dj["lane"] = None; save_job(dj)  # transbordou: conta como pesado
                     elif f is not None: os.close(f)
                 elif r == "first":
-                    for s in range(1, fast_slots() + 1):
+                    for s in fast_slot_range():
                         f = try_lock(lockfile(s, bool(lane)))
                         if f is None: continue
                         if start(me, s): fd = f

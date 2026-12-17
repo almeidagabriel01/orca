@@ -1,0 +1,72 @@
+"""Congelamento de escopo herdado, move na faixa rápida e vaga rápida ociosa. Relógio falso, script real, estado em pasta temporária.
+Uso: python3 correcoes.py [caminho do vps-heavy]"""
+import json, os, signal, subprocess, sys, tempfile, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reserva import World, Clock, check, FAILED  # noqa: E402
+
+def sleeper(): return subprocess.Popen(["vps-heavy", "-c", "sleep 60 & wait"], executable="/bin/bash", start_new_session=True)  # pai = wrapper, filho = comando
+def state(pid): return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+def fake_cg(n):
+    d = Path(tempfile.mkdtemp()) / f"scope{n}"; d.mkdir(); (d / "cgroup.freeze").write_text("0"); return str(d)
+
+def tests():
+    def inherited_scope():  # fila dentro de fila: o filho herda o escopo do job de fora, onde também vive o wrapper
+        w = World(); outer = fake_cg(1); p = sleeper(); time.sleep(0.3); kid = int(w.g["tree"](str(p.pid))[0])
+        w.g["cg_of"] = lambda pid: outer
+        d = dict(w.job(60), pid=p.pid, status="running", startedAt=Clock.t, cg=outer); w.put(d)
+        try:
+            w.g["pause_job"](d, w.g["brake_conf"](True), "teste")
+            assert Path(outer, "cgroup.freeze").read_text() == "0", "congelou o escopo que também guarda a fila"
+            m = w.g["paused_marker"](p.pid); assert m and m["how"] == "stop" and m["cg"] == "", m
+            time.sleep(0.3); assert state(kid) == "T", "o job parou por SIGSTOP na árvore"
+            w.g["resume_job"](p.pid, "teste"); time.sleep(0.3); assert state(kid) != "T"
+        finally: p.kill(); p.wait()
+    check("escopo herdado nunca é congelado: usa SIGSTOP na árvore", inherited_scope)
+
+    def own_scope():
+        w = World(); outer, own = fake_cg(1), fake_cg(2); p = sleeper(); time.sleep(0.3); kid = int(w.g["tree"](str(p.pid))[0])
+        w.g["cg_of"] = lambda pid: own if pid == kid else outer
+        assert w.g["own_cg"](own, os.getpid()) == own
+        d = dict(w.job(60), pid=p.pid, status="running", startedAt=Clock.t, cg=own); w.put(d)
+        try:
+            w.g["pause_job"](d, w.g["brake_conf"](True), "teste")
+            assert Path(own, "cgroup.freeze").read_text() == "1" and w.g["paused_marker"](p.pid)["how"] == "cgroup"
+        finally: w.g["resume_job"](p.pid, "teste"); p.kill(); p.wait()
+        assert Path(own, "cgroup.freeze").read_text() == "0"
+    check("escopo próprio do job continua sendo congelado", own_scope)
+
+    def stray():  # rede de segurança: escopo do job congelado por fora, sem marcador desta fila
+        w = World(); own = fake_cg(3); Path(own, "cgroup.freeze").write_text("1")
+        w.g["thaw_stray"](4242, own)
+        assert Path(own, "cgroup.freeze").read_text() == "0"
+        assert "escopo congelado" in Path(w.g["Q"], "brake.log").read_text()
+        Path(own, "cgroup.freeze").write_text("1"); (Path(w.g["PAUSED"]) / "4242.json").write_text(json.dumps({"how": "cgroup"}))
+        w.g["thaw_stray"](4242, own)
+        assert Path(own, "cgroup.freeze").read_text() == "1", "com marcador desta fila a pausa é nossa"
+    check("escopo congelado por fora, sem marcador, é descongelado e gravado no brake.log", stray)
+
+    def move_fast():
+        w = World(); w.g["alive"] = w.g["is_wrapper"] = lambda *a: True
+        a, b, c = (w.add(60, lane="fast") for _ in range(3)); Clock.t += 1
+        w.g["op_move"](str(c["pid"]), "top")
+        assert [p for p in w.g["fast_waiters"]()] == [str(c["pid"]), str(a["pid"]), str(b["pid"])], w.g["fast_waiters"]()
+        w.g["op_move"](str(c["pid"]), "bottom"); assert w.g["fast_waiters"]()[-1] == str(c["pid"])
+        n = w.add(60, lane="fast"); assert w.g["fast_waiters"]()[-1] == str(n["pid"]), "quem chega depois vai ao fim"
+        assert not set(w.g["read_order"]()) & {str(x["pid"]) for x in (a, b, c, n)}, "a ordem pesada não mistura"
+    check("move reordena a faixa rápida sem misturá-la na ordem pesada", move_fast)
+
+    def idle_fast():
+        w = World(cap=1); w.g["alive"] = w.g["is_wrapper"] = lambda *a: True
+        (w.dir / "config/fast-slots").write_text("1"); w.add_run(9000)  # o teto pesado cheio: a vaga rápida cheia não transborda
+        r = w.add_run(9000, lane="fast", lastCpuAt=int(Clock.t)); me = w.add(60, lane="fast")
+        r1 = w.g["tick"](str(me["pid"])); assert r1 == "wait", f"vaga rápida cheia: {r1}"
+        r["lastCpuAt"] = int(Clock.t) - w.g["tune"]("idleS") - 1; w.put(r)
+        assert w.g["tick"](str(me["pid"])) == "first", "o rápido ocioso solta a vaga"
+        assert list(w.g["fast_slot_range"]())[-1] == 2, "e a trava dele não bloqueia o novo"
+        r["lastCpuAt"] = int(Clock.t); w.put(r)
+        assert w.g["tick"](str(me["pid"])) == "wait", "voltou a usar CPU: volta a contar"
+    check("rápido ocioso deixa de contar na faixa rápida e volta quando usa CPU", idle_fast)
+
+if __name__ == "__main__":
+    tests(); sys.exit(1 if FAILED else 0)

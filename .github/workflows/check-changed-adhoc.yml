@@ -34,6 +34,8 @@ jobs:
           persist-credentials: false
       - run: python3 config/scripts/vps-heavy/e2e/reserva.py
       - run: python3 config/scripts/vps-heavy/e2e/lentidao-leve.py
+      - run: python3 config/scripts/vps-heavy/e2e/correcoes.py
+      - run: bash config/scripts/vps-heavy/e2e/fila-dentro.sh
       - run: bash config/scripts/vps-heavy/e2e/medicao-espera.sh
       - run: bash config/scripts/vps-heavy/e2e/medicao.sh
       - run: |

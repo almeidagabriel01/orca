@@ -21354,7 +21354,6 @@
           "moveOriginalUnverified": "Auf {host} erstellt, aber das Löschen des Originals konnte nicht bestätigt werden. Vor einem erneuten Versuch den alten Host prüfen.",
           "32534e7c9c": "Vor dem Speichern einen verfügbaren Arbeitsbereich auswählen.",
           "2360ffc956": "Vor dem Speichern einen aktivierten Agenten auswählen.",
-          "6e91dab317": "Vor dem Speichern einen gültigen erweiterten Zeitplan eingeben.",
           "64bdb2304f": "Vor dem Speichern einen unterstützten Zeitplan auswählen.",
           "2430fecf53": "Vor dem Speichern einen Ausführungsort auswählen und einen Prompt eingeben.",
           "376631ef2b": "Fortsetzen",

@@ -61,7 +61,7 @@ exec sleep 120
     lock = home / "sim-lock"
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macMinS": 0, "macExistsTtlS": 0,
               "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)],
-              "macPrepRetryS": 1, "macDeny": "deploy|release", "tune": {"unknownGapS": 0}}
+              "macPrepRetryS": 1, "macDeny": "deploy|release", "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-sem-cliente"}}  # o "Mac" é esta VPS: sem a CPU nem os processos dela
     (state / "config/native.json").write_text(json.dumps(native))
     os.chdir(repo)
     s = runpy.run_path(str(SCRIPT))
@@ -113,14 +113,17 @@ exec sleep 120
       ok("pasta fica na VPS", *refused(["npx", "vitest", "run", str(tmp)], None, "não é arquivo"))
 
     def trava_so_simulador():  # item 2 (causa confirmada)
-      # 2. trava do simulador ocupada: só barra quem usa simulador
+      # 2. trava do simulador ocupada: barra qualquer job (o Mac é do dono enquanto o simulador roda; regra de 15/12)
       lock.mkdir(exist_ok=True)
       argv = ["sh", "-c", "echo test"]
       plain = s["mac_source"](conf, argv, {"command": " ".join(argv), "cwd": str(repo), "argv": argv})
-      m = s["mac_mirror"](conf, plain)
-      ok("trava do simulador ocupada não barra job sem simulador", m is not None)
-      os.close(m["lock"])
-      ok("job de simulador espera a trava", s["mac_mirror"](conf, dict(plain, sim=True)) is None)
+      ok("trava do simulador ocupada barra job sem simulador", s["mac_mirror"](conf, plain) is None)
+      lock.rmdir()
+      m = s["mac_mirror"](conf, plain); m2 = s["mac_mirror"](conf, plain)
+      ok("dois jobs do mesmo repo juntos: espelhos diferentes, sem esperar um pelo outro", m2 and m2["target"]["cwd"] != m["target"]["cwd"], (m, m2))
+      os.close(m["lock"]); os.close(m2["lock"])
+      m3 = s["mac_mirror"](conf, plain); os.close(m3["lock"])
+      ok("espelho livre é reaproveitado (dependências já instaladas)", m3["target"]["cwd"] in (m["target"]["cwd"], m2["target"]["cwd"]), m3)
 
     def copia_no_espelho():  # item 1
       x.write_text(f"cd {repo}/sub && cat s.txt\ncat {repo}/a.txt\necho test-ok \"$PWD\"\n")

@@ -27,7 +27,7 @@ if mode == "go":
     s = src("sh", "-c", "echo lint"); assert s, "não elegível"
     m = vh.mac_mirror(conf, s); assert m, "sem espelho"; print(m["target"]["cwd"])
 elif mode == "no": print("NONE" if not src(*sys.argv[2:]) else "ELEGIVEL")
-elif mode in ("locked", "locked-sim"):  # trava ocupada só barra quem usa simulador (macLockRx)
+elif mode in ("locked", "locked-sim"):  # trava ocupada barra qualquer job
     if mode == "locked-sim": conf.update(macLockRx="lint")
     s = src("sh", "-c", "echo lint"); m = vh.mac_mirror(conf, s); print("NONE" if not m else "ESPELHOU")
 PY
@@ -42,7 +42,7 @@ git checkout -q a.txt; rm sub/novo.txt; P=$(run go)
 ok "segunda rodada volta ao estado atual" '[ "$(ssh $MAC "cd $P && cat a.txt; ls sub")" = "$(printf "v1\ns.txt")" ]'
 ssh $MAC "mkdir ~/$M/trava"
 ok "trava de simulador ocupada: job de simulador não vai" '[ "$(run locked-sim 2>/dev/null)" = NONE ]'
-ok "trava de simulador ocupada: job sem simulador vai" '[ "$(run locked 2>/dev/null)" = ESPELHOU ]'
+ok "trava de simulador ocupada: job sem simulador também espera" '[ "$(run locked 2>/dev/null)" = NONE ]'
 ssh $MAC "rmdir ~/$M/trava"
 for c in "./deploy.sh test" "supabase-local.sh run -- vitest" "npx vitest run /tmp/x" "npm run build"; do ok "fica na VPS: $c" '[ "$(run no $c)" = NONE ]'; done
 git remote set-url origin https://example.invalid/orca/so-na-vps.git; n=$(ssh $MAC "ls ~/$M/mirrors | wc -l")

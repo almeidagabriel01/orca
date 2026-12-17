@@ -172,6 +172,20 @@ def main(t):
             time.sleep(0.3)
             assert any("simulador" in b for b in g["mac_ready"](conf, "mac", 1000)), "emulador ativo"
         finally: sim.kill(); sim.wait()
+        old_tune = g["tune"]; g["tune"] = lambda k: "simctl-zz" if k == "simUseRx" else old_tune(k)  # cliente só conta usando CPU: órfão parado não barra
+        idle = subprocess.Popen(["bash", "-c", "exec -a 'simctl-zz io recordVideo' sleep 30"])
+        spin = None
+        try:
+            time.sleep(0.3)
+            assert g["mac_ready"](conf, "mac", 1000) == [], "cliente parado"
+            spin = subprocess.Popen(["bash", "-c", "exec -a 'simctl-zz spawn' python3 -c 'while 1: pass'"]); time.sleep(1.5)
+            assert any("simulador" in b for b in g["mac_ready"](conf, "mac", 1000)), "cliente usando CPU"
+        finally:
+            for p in (idle, spin):
+                if p: p.kill(); p.wait()
+            g["tune"] = old_tune
+        heavy.write_text("#!/bin/sh\necho '{\"brake\": {\"over\": false}, \"capacity\": {\"freeMB\": 9000, \"cpuBusy\": 5, \"maxCpu\": 6}}'\n")
+        assert g["mac_ready"](conf, "mac", 1000, 0.5) == [] and "CPU ocupada" in g["mac_ready"](conf, "mac", 1000, 2), "CPU do Mac"
         assert g["mac_ready"](dict(conf, macCheck=False), "mac", 1000) == []
     check("E Mac: trava, simulador, freio e memória barram qualquer comando", mac)
 

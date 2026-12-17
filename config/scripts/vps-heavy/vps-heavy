@@ -2148,7 +2148,10 @@ try:
         if r.returncode: stop(5, "clone: " + r.stderr.strip()[-300:])
     git("remote", "set-url", "origin", q["origin"])
     bundle = os.path.join(tmp, "head.bundle")
-    if os.path.exists(bundle): git("fetch", "-q", "--no-tags", bundle, "HEAD")
+    if os.path.exists(bundle):
+        # espelho reaproveitado sem um commit base do bundle (o clone andou depois): busca do clone e tenta de novo
+        if subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, "HEAD"], capture_output=True).returncode:
+            git("fetch", "-q", "--no-tags", q["clone"], "+refs/heads/*:refs/vh-clone/*"); git("fetch", "-q", "--no-tags", bundle, "HEAD")
     elif subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["head"]], capture_output=True).returncode:
         git("fetch", "-q", q["clone"], q["head"])
     git("checkout", "-qf", "--detach", q["head"]); git("clean", "-qfd")
@@ -2290,15 +2293,15 @@ def mac_source(conf, argv, job, why=None):  # None: este job não pode sair daqu
     key = f"{k} {rel} {job.get('command', '')}"  # o comando exato: a chave do histórico junta scripts diferentes
     if now - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400: return no("falhou no Mac e passou na VPS há pouco")
     install = install_plan(top, rel)
-    mkey = hashlib.sha1(k.encode()).hexdigest()[:12] + "/" + hashlib.sha1(top.encode()).hexdigest()[:12]
+    mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
-    seen = state_json("mac-setup.json").get(mkey)
+    seen = min((v for s, v in state_json("mac-setup.json").items() if s.startswith(mkey + "/s") and v["stamp"] == stamp), key=lambda v: v["s"], default=None)
     try: sim = bool(re.search(conf["macLockRx"], text))
     except re.error: sim = True
     return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
             "files": files, "sim": sim, "argv": list(argv),
             "stamp": stamp, "clone": hit["clone"], "have": hit["have"], "docker": bool(re.search(r"docker|supabase", text)),
-            "setupS": seen["s"] if seen and seen["stamp"] == stamp else conf["macColdS"] if install else 20}
+            "setupS": seen["s"] if seen else conf["macColdS"] if install else 20}
 
 def mac_subs(src, mirror):  # [(como foi escrito aqui, caminho no Mac)], o mais longo primeiro: a raiz do repo e cada cópia
     tops = {src["top"], os.path.realpath(src["top"])}
@@ -2349,32 +2352,43 @@ for p in map(os.path.expanduser, q["locks"]):
         with open(p) as f:
             try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError: bad.append("trava " + p)
-ps = "\n".join(l for l in subprocess.run(["ps", "-Ao", "args="], capture_output=True, text=True).stdout.splitlines() if "q = json.loads(sys.stdin.read())" not in l)
-m = re.search(q["rx"], ps, re.M)
+rows = [l.strip().split(None, 1) for l in subprocess.run(["ps", "-Ao", "pcpu=,args="], capture_output=True, text=True).stdout.splitlines() if "q = json.loads(sys.stdin.read())" not in l and len(l.split()) > 1]
+m = re.search(q["rx"], "\n".join(a for _, a in rows), re.M)
+# cliente (simctl, adb, xcodebuild...) só conta usando CPU agora: um parado há dias (simctl io órfão) não ocupa o Mac
+m = m or next((re.search(q["client"], a) for c, a in rows if q.get("client") and float(c.replace(",", ".")) >= 1 and re.search(q["client"], a)), None)
 if m: bad.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")
 try:
     j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout)
     if (j.get("brake") or {}).get("over"): bad.append("freio ligado")
-    if (j.get("capacity") or {}).get("freeMB", 1 << 30) < q["need"]: bad.append("memória baixa")
+    cap = j.get("capacity") or {}
+    if cap.get("freeMB", 1 << 30) < q["need"]: bad.append("memória baixa")
+    if cap.get("cpuBusy", 0) + q.get("cpu", 0) > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
 except Exception: pass
 print(json.dumps({"bad": bad}))
 '''
-def mac_ready(conf, alias, need_mb):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
+def mac_ready(conf, alias, need_mb, cpu=0):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
     if not conf.get("macCheck", True): return []
-    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX + ("|" + tune("simUseRx") if tune("simUseRx") else ""), "need": need_mb}
+    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "need": need_mb, "cpu": cpu}
     try:
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
         return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]
     except (OSError, ValueError, KeyError, subprocess.SubprocessError): return ["Mac não respondeu"]
+def mirror_slot(conf, src):  # (trava, chave) do espelho livre do repo; primeiro o que já tem as mesmas dependências instaladas
+    seen = state_json("mac-setup.json")
+    used = sorted((k for k in seen if k.startswith(src["key"] + "/s")), key=lambda k: (seen[k]["stamp"] != src["stamp"], -seen[k].get("at", 0)))
+    for k in used + [f"{src['key']}/s{n}" for n in range(conf["macMirrorKeep"]) if f"{src['key']}/s{n}" not in used]:
+        lock = try_lock(f"{Q}/mirror-{k.replace('/', '-')}.lock")  # um job por espelho de cada vez
+        if lock is not None: return lock, k
+    return None, None
 def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer falha de preparo
-    lock = try_lock(f"{Q}/mirror-{src['key'].replace('/', '-')}.lock")  # um job por espelho de cada vez
+    lock, key = mirror_slot(conf, src)
     if lock is None: return None
     t0 = time.time()
     try:
         with tempfile.TemporaryFile() as pack:
             deleted, refs = mac_pack(conf, src, pack)
             pack.seek(0)
-            arg = {"root": conf["macMirrorRoot"], "key": src["key"], "name": os.path.basename(src["top"]), "clone": src["clone"],
+            arg = {"root": conf["macMirrorRoot"], "key": key, "name": os.path.basename(repo_key(src["url"])), "clone": src["clone"],
                    "origin": src["url"], "head": src["head"], "refs": refs, "deleted": deleted, "install": src["install"],
                    "locks": conf["macLocks"], "docker": src["docker"],
                    "subs": [(a, b.replace(MIRROR_MARK, "")) for a, b in mac_subs(src, MIRROR_MARK)], "dockerWait": conf["macDockerWaitS"],
@@ -2388,7 +2402,7 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
         print(f"vps-heavy: preparo no Mac falhou ({str(e)[:300]}); seguindo na VPS", file=sys.stderr, flush=True)
         os.close(lock); return None
-    setup = state_json("mac-setup.json"); setup[src["key"]] = {"stamp": src["stamp"], "s": int(time.time() - t0) + 1}
+    setup = state_json("mac-setup.json"); setup[key] = {"stamp": src["stamp"], "s": int(time.time() - t0) + 1, "at": int(time.time())}
     save(f"{Q}/mac-setup.json", json.dumps(setup))
     peer = src["peer"]
     pairs = mac_subs(src, path)
@@ -2964,7 +2978,7 @@ def overrun_pass(now):  # job muito acima do p90 segurando vaga com fila esperan
         conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
         sug = None
         src = d.get("argv") and not d.get("movedFrom") and not d.get("exclusive") and not d.get("lane") and mac_source(conf, d["argv"], d)
-        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)):
+        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0), (d.get("est") or {}).get("cpu", 0)):
             # o Mac pode rodar: sugere mover (recomeça do zero lá; só vale para verificação, que é idempotente)
             sug = f"vps-heavy move-host {p} {conf['macPeer']}"
         why = f"{r:g}x o p90 estimado ({int((now - d['startedAt']) // 60)} min), progredindo; {len(waiting)} esperando"
@@ -3585,10 +3599,10 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if native == "waiting" and lease.immediate: native = "running"
             if native == "cancelled": return 143
             if native == "running" and lease.host == "mac":  # a fila do Orca escolheu o Mac
-                need_mb = (load(me) or {}).get("est", {}).get("memMB", 0)
-                bad = mac_ready(conf, src["peer"]["alias"], need_mb) if src else []
+                need_mb, need_cpu = (load(me) or {}).get("est", {}).get("memMB", 0), (load(me) or {}).get("est", {}).get("cpu", 0)
+                bad = mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu) if src else []
                 mirror = mac_mirror(conf, src) if src and not bad else None
-                if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb)): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
+                if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu)): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
                 sent = src
                 if mirror: src = None  # rodou lá: queda ou falha daqui em diante é VPS
                 else:  # preparo falhou (trava, rede): espera na VPS e tenta de novo, com espera dobrando, até macPrepRetries
@@ -3611,7 +3625,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     for s in (signal.SIGINT, signal.SIGHUP): signal.signal(s, signal.SIG_DFL)
                     signal.signal(signal.SIGTERM, term)
                     with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, ex)
-                else: lease.end(); hist_event("mac-prep", load(me) or {}, tries=mac_tries, retryAt=int(mac_after) if src else None)
+                else: lease.end(); hist_event("mac-prep", load(me) or {}, tries=mac_tries, retryAt=int(mac_after) if src else None, why=bad or ["espelho não ficou pronto"])
                 lease = None
                 continue
             if native == "lost":

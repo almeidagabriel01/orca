@@ -7,11 +7,9 @@ import {
   mirrorBrakeSettings,
   patchNative,
   mirrorProjectPriorities,
-  readBrake,
-  readBrakeFloor,
-  readBrakeOver,
   readProjectPriorities
 } from './vps-heavy-config'
+import { readBrake, readBrakeFloor, readBrakeOver } from './vps-heavy-brake-state'
 
 const NOW = 1_800_000_000_000
 

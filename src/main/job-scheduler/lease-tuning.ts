@@ -12,7 +12,8 @@ import type {
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import type { ConcurrencyLimits } from './job-concurrency'
 import type { JobHistoryStore } from './job-history-store'
-import { capWhileBraking, readBrake } from './vps-heavy-config'
+import { readBrake } from './vps-heavy-brake-state'
+import { capWhileBraking } from './vps-heavy-config'
 import { readComputed } from './vps-heavy-computed'
 
 export type LeaseTuning = {
@@ -187,7 +188,9 @@ export async function leasePlanning(
   const floor = Math.max(1, Math.min(ceiling, tuning.minJobs))
   const reserve =
     tuning.reserveMB === null ? settings.memoryReserveBytes.vps : tuning.reserveMB * 1024 ** 2
-  const { pressure } = file ? await readBrake(path.dirname(file), nowMs) : { pressure: undefined }
+  const { pressure, slowFactor } = file
+    ? await readBrake(path.dirname(file), nowMs)
+    : { pressure: undefined, slowFactor: 1 }
   return {
     // Sem amostra ainda: no meio da faixa, o máximo não anda.
     vpsCap: {
@@ -198,6 +201,7 @@ export async function leasePlanning(
     },
     planning: {
       ...settings,
+      vpsSlowFactor: slowFactor,
       concurrencyFloor: { ...settings.concurrencyFloor, vps: floor },
       concurrencyCeiling: { ...settings.concurrencyCeiling, vps: ceiling },
       concurrencyCpuLow: tuning.cpuLow,

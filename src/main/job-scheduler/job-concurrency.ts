@@ -53,7 +53,7 @@ export function stepConcurrency(
   const running = jobs.filter((j) => j.status === 'running' && j.host === cap.host).length
   const free = cap.freeMemoryBytes - s.memoryReserveBytes[cap.host]
   const since = nowMs - h.changedMs
-  // CPU sozinha nunca baixa: só junto com pressão medida (memória, IO, latência, swap).
+  // Uso de CPU sozinho nunca baixa: só com pressão medida (memória, IO, latência, swap, PSI de CPU, jobs lentos).
   if (free < 0 || (cap.cpuLoad >= s.concurrencyCpuHigh && cap.pressure === true)) {
     if (since >= s.concurrencyLowerIntervalMs) {
       // Memória estourada: corta já para abaixo do que roda.

@@ -16,7 +16,8 @@ import { flushLeaseLogs, leasePlanning } from './lease-tuning'
 import { createQueueService } from './queue-service'
 import { toJobRecord } from './queue-planning'
 import { heavyQueueToJobRecords } from './vps-heavy-adapter'
-import { planInputs, readBrakeFloor } from './vps-heavy-config'
+import { readBrakeFloor } from './vps-heavy-brake-state'
+import { planInputs } from './vps-heavy-config'
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 
 const GB = 1024 ** 3

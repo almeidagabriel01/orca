@@ -9,7 +9,7 @@ const record = (value: unknown): Record<string, unknown> =>
 
 export type Computed = { values: Record<string, unknown>; slots: number | null }
 
-const readObject = (file: string): Promise<Record<string, unknown>> =>
+export const readObject = (file: string): Promise<Record<string, unknown>> =>
   readFile(file, 'utf8')
     .then((text): Record<string, unknown> => record(JSON.parse(text)))
     .catch((): Record<string, unknown> => ({}))

@@ -3524,7 +3524,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if conf and not lease and not dd["of"]:  # seguidor do dedupe só pede vaga se tiver que rodar
                 d = load(me) or {}
                 lease = Lease(me, conf, d.get("command", ""), group_of(d), prio,
-                              bool(exclusive or lane == "fast" or d.get("alone")), bool(src) and time.time() >= mac_after,
+                              bool(exclusive or lane == "fast" or is_strict(d)), bool(src) and time.time() >= mac_after,
                               None if hold else d.get("est"), src["setupS"] if src else None, start_t if relet else None)
                 relet = True  # o próximo pedido (nova tentativa do Mac, volta do Mac) mantém o lugar
                 with Control(): mark_native(me, sched=0)

@@ -994,6 +994,39 @@ def on_lock(d):  # rodando mas parado no lockf/flock (o filho ainda não lançou
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
     return any(os.path.basename(snap[c]["args"].split()[0]) in ("lockf", "flock") and not kids.get(c) for c in kids.get(str(d.get("pid")), []))
 
+def meas_busy(run):  # com o que a medição não pode rodar junto: tudo que gasta agora, curtos e rápidos também
+    return [d for d in run if not (is_idle(d) or on_lock(d) or d.get("extStopped") or paused_marker(d["pid"]))]
+def p90(e): return e.get("p90S", e["durationS"])
+def pred_end(d, now):  # fim previsto de um job rodando; estourou o p90: falta uma fração do que já rodou
+    start = d.get("startedAt") or now; end = start + p90(est_of(d))
+    return end if end > now else now + tune("strictOverrunFrac") * (now - start)
+def meas_ready(q, blocked):  # só a máquina cheia a impede de começar?
+    d = load(q) or {}; lk = ext_lock(d)
+    if not (is_strict(d) and d.get("sched", 0) >= SCHED and not blocked(q) and not (lk and lock_busy(lk))): return False
+    bc = brake_conf()
+    return not (bc and bc["learn"] and combo_block(job_key(d), members_now(running_jobs(), bc), time.time() - d.get("queuedAt", time.time()), bc, time.time()))
+def reservation(keep, blocked, run, stamp=False):  # janela reservada da 1ª medição pronta: {pid, t (admissão), at (início previsto), cause} ou None
+    now, st, bc = time.time(), jload(RESERVE, {}), brake_conf()
+    most = tune("strictChainMax")
+    if most and st.get("n", 0) >= most and now - st.get("end", 0) < tune("strictChainPauseS"): return None
+    p = None if bc and (brake_over() or disk_low(bc)) else next((q for q in keep if meas_ready(q, blocked)), None)
+    since = (st.get("since") or {}).get(p) or now
+    if stamp and (st.get("since") or {}) != ({p: since} if p else {}): save(RESERVE, json.dumps(dict(st, since={p: since} if p else {})))
+    if not p: return None
+    busy = meas_busy(run)
+    # t só olha quem já rodava quando a reserva nasceu: quem a fila admitiu depois nunca a adia
+    t = max((pred_end(d, now) for d in busy if (d.get("startedAt") or 0) <= since), default=now)
+    last = max(busy, key=lambda d: pred_end(d, now), default=None)
+    return {"pid": int(p), "t": t, "at": max(t, pred_end(last, now)) if last else t, "cause": last}
+def fits_before(d, e, res, sc):  # preenchimento: histórico confiável e p90 termina antes da medição; a prioridade do dono passa
+    return is_top(d) or trusted(e) >= sc["knownSamples"] and time.time() + p90(e) <= res["t"]
+def reserved_wait(res): return {"code": "strict", "at": int(res["at"]), "meas": res["pid"]}
+def meas_chain(start):  # sob control.lock: medições seguidas; começou ou acabou
+    st, now = jload(RESERVE, {}), time.time()
+    if start: st["n"] = 1 if now - st.get("end", 0) >= tune("strictChainPauseS") else st.get("n", 0) + 1
+    st["end"] = now
+    save(RESERVE, json.dumps(st))
+
 def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
@@ -1014,13 +1047,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     small = excl  # exclusivo esperando também reserva a memória dele e só deixa pequenos passarem
     out, head, stop, taken, slack = {}, True, None, set(), False  # taken: grupos de quem vai começar antes de mim
     if any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
-    # medição esperando há mais que strictWaitS: a fila para de admitir pesado novo até ela rodar (senão entram na frente dela sem fim)
-    sw = tune("strictWaitS")
-    # só vale se falta apenas a máquina esvaziar (sem freio, disco, trava, vaga do Orca ou hold rodando) e por strictDrainS de cada strictDrainS + strictWaitS
-    def drains(q):
-        d = load(q) or {}; late = now - d.get("queuedAt", now) - sw; lk = ext_lock(d)
-        return is_strict(d) and late >= 0 and late % (sw + tune("strictDrainS")) < tune("strictDrainS") and not blocked(q) and d.get("sched", 0) >= SCHED and not (lk and lock_busy(lk))
-    starving = None if stop or not sw or over or (bc and disk_low(bc)) or any(d.get("hold") for d in heavy) else next((q for q in keep if drains(q)), None)
+    res = reservation(keep, blocked, run, stamp=me_pid is not None)
     for p in keep:
         d = load(p) or {}
         if stop: out[p] = stop; continue
@@ -1028,8 +1055,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         lk = ext_lock(d)
         if lk and lock_busy(lk): out[p] = {"code": "lock", "path": os.path.basename(lk)}; continue  # trava externa ocupada: nem entra
         if d.get("sched", 0) < SCHED and p != me_pid and not (explain and d.get("nativeId")): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
-        if starving and p != starving and not is_strict(d) and not is_fast(d) and not (sc["shortBypass"] and trusted(e) >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"]):
-            out[p] = {"code": "strict", "pid": int(starving), "starve": True}; continue  # curto e conhecido não é pesado novo: passa
+        if res and not is_strict(d) and not fits_before(d, e, res, sc): out[p] = reserved_wait(res); continue
         if blocked(p) or (group_of(d) or None) in taken:
             out[p] = {"code": "group"}
             if d.get("exclusive"): free, small = free - e["memMB"], True  # exclusivo preso por grupo também reserva
@@ -1047,9 +1073,14 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl)  # nada da fila rodando: processo de fora não segura
         if sw_: out[p] = sw_; head = False; continue
         if is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
-            # medição nunca segura ninguém: só começa com a máquina vazia e sem outro pesado esperando
-            alone = floor and (p == starving or not any(q != p and not blocked(q) and not is_strict(load(q) or {}) for q in keep))
+            mine = bool(res) and res["pid"] == int(p)
+            # sem reserva (presa, ou pausa entre medições) não passa à frente de ninguém
+            alone = not meas_busy(run) and None not in out.values() and (mine or not res and not any(q != p and not blocked(q) and not is_strict(load(q) or {}) for q in keep))
             out[p] = None if alone else {"code": "strict", "needMB": e["memMB"], "freeMB": int(free)}
+            if mine and not alone:
+                out[p]["at"] = int(res["at"])
+                c_ = res["cause"]
+                if c_ and res["at"] - d.get("queuedAt", now) > tune("strictMaxWaitS"): out[p]["cause"] = {"pid": c_["pid"], "cmd": (c_.get("command") or "")[:60]}
             if alone: stop = {"code": "strict", "pid": int(p)}
             continue
         if d.get("exclusive"):
@@ -1154,6 +1185,7 @@ def brake_why(w):  # motivo real do freio no ls: sinal, limiares e o que falta p
     if bs.get("bandSince"): return out + f"; solta em {max(0, int(bc['bandReleaseS'] - (time.time() - bs['bandSince'])))}s se ficar abaixo de {bc['cpuPsiHigh']:g}"
     return out + f"; solta quando ficar abaixo de {bc['cpuPsiHigh']:g} por {bc['bandReleaseS']:g}s"
 
+def hhmm(t): return time.strftime("%H:%M", time.localtime(t))
 def reason(w, cap):
     if not w: return None
     return {"memory": lambda: f"esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB",
@@ -1161,7 +1193,7 @@ def reason(w, cap):
             "cap": lambda: f"teto de {cap['cap']} jobs pesados",
             "group": lambda: "outro job do mesmo grupo roda",
             "exclusive": lambda: f"atrás do exclusivo {w['pid']}" if "pid" in w else f"exclusivo esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB" if "needMB" in w else "atrás de um exclusivo",
-            "strict": lambda: f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
+            "strict": lambda: f"espera a medição de {hhmm(w['at'])}" if "meas" in w else f"medição reservada para {hhmm(w['at'])}" + (f"; passa do limite por causa do job {w['cause']['pid']} ({w['cause']['cmd']})" if "cause" in w else "") if "at" in w else f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
             "disk": lambda: "disco quase cheio: espera liberar espaço",
             "brake": lambda: brake_why(w),
@@ -1183,7 +1215,7 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "slow": lambda: f"a máquina aliviar: CPU recebida acima de {tune('slowRatioOk') * 100:.0f}% do normal ou PSI de CPU abaixo de {tune('slowPsiOk'):g}%, por {tune('slowReleaseS'):g}s",
             "settle": lambda: f"{w['leftS']}s de calma depois do freio",
             "group": lambda: "o job do mesmo grupo terminar", "lock": lambda: f"a trava {w['path']} liberar",
-            "exclusive": lambda: "o exclusivo terminar ou liberar memória", "strict": lambda: "a medição terminar",
+            "exclusive": lambda: "o exclusivo terminar ou liberar memória", "strict": lambda: f"os jobs que já rodavam terminarem (até {hhmm(w['at'])})" if "at" in w and "meas" not in w else "a medição terminar",
             "disk": lambda: "espaço em disco", "ramp": lambda: "o job novo estabilizar a memória (segundos)",
             "combo": lambda: "a combinação sair da lista (espera máxima) ou sobrar folga", "order": lambda: "a vez na ordem",
             "orca": lambda: "a fila do Orca dar a vaga", "dedupe": lambda: f"o job {w['pid']} terminar"}.get(c, lambda: None)()
@@ -1250,7 +1282,8 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
         # ponytail: eta grosseira (1º que termina + duração de quem espera na frente); refinar com simulação se for usada para decidir
         j["etaS"] = 0 if x is None else None
         j["missing"] = None if x is None else missing(x, cap, j["estimate"]["cpu"])
-        if x is not None and (j.get("exclusive") or is_strict(j)):
+        if x and "at" in x and "meas" not in x: j["etaS"] = max(0, int(x["at"] - time.time()))  # reserva da medição
+        elif x is not None and (j.get("exclusive") or is_strict(j)) and "meas" not in x:
             j.update(alone_wait(j, rd)); j["reason"] = reason(j["wait"], cap)  # eta pelo que precisa terminar para ele caber
     try:
         for q, (eta, base) in forecast([j for j in wait if not j["direct"] and not j.get("etaS") == 0], rd, cap, now).items():
@@ -1636,8 +1669,10 @@ TUNE_DEF.update({
     "idleCaseFreeMB": 4096,
     "idleCaseCpuShare": 0.6,
     "idleCasesKeep": 200,
-    "strictDrainS": 600,  # e por este tempo no máximo; se a medição não começou, a fila volta a andar por strictWaitS antes de tentar de novo
-    "strictWaitS": 1200,  # medição esperando há mais que isto: a fila para de admitir pesado novo até ela rodar (0 = desliga)
+    "strictMaxWaitS": 3600,  # medição com espera prevista acima disto: o ls diz qual job a causa
+    "strictChainMax": 2,  # medições seguidas na mesma janela reservada (0 = sem limite)
+    "strictChainPauseS": 600,  # depois do limite, a fila anda por este tempo antes de reservar de novo
+    "strictOverrunFrac": 0.2,  # job que passou do p90: previsão de fim = agora + esta fração do que já rodou
     "idleCaseTickS": 5,  # intervalo entre varreduras do detector
     "idleCaseFreshS": 60,  # o ls só mostra casos de varredura com menos que isto
     "measureSampleS": 2,  # job de medição por texto amostra a árvore a cada tanto
@@ -1749,7 +1784,7 @@ def idle_note(me, w, run):  # sob control.lock: espera há mais de idleCaseS por
     cap = capacity(run); free = cap["freeMB"] >= tune("idleCaseFreeMB") and cap["cpuBusy"] <= tune("idleCaseCpuShare") * cap["ncpu"]
     since, old, live = {}, st.get("cases") or {}, {}
     for p, x in w.items():
-        if x and x["code"] in IDLE_CODES and not x.get("starve") and ("needMB" not in x or x["code"] == "strict") and free: since[p] = (st.get("since") or {}).get(p, now)
+        if x and x["code"] in IDLE_CODES and "at" not in x and ("needMB" not in x or x["code"] == "strict") and free: since[p] = (st.get("since") or {}).get(p, now)
     for p, t in since.items():
         if now - t < tune("idleCaseS"): continue
         h = idle_holder(w[p], load(p) or {}, run); k = f"{w[p]['code']}:{h.get('pid') or h.get('label')}"
@@ -2346,6 +2381,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     if any(strict_holds(j) and not is_idle(j) for j in rj):
         try: idle_note(me, {p: {"code": "strict"} for p in keep}, rj)
         except Exception: pass
+        if jload(RESERVE, {}).get("n"): meas_chain(False)  # a pausa entre medições conta de quando a última segurou a fila
         log_decision(d, {"code": "strict"}, False); return "wait"  # medição roda sozinha: ninguém começa, nem a faixa rápida
     keep = [p for p in keep if not is_strict(load(p) or {})] + [p for p in keep if is_strict(load(p) or {})]  # medição sempre no fim
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
@@ -2353,7 +2389,10 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         for f in os.listdir(JOBS):
             j = load(f[:-5]) if f.endswith(".json") else None
             if j and is_fast(j) and j.get("status") == "waiting" and alive(f[:-5]) and is_wrapper(f[:-5]): fw.append((j.get("queuedAt", 0), int(f[:-5])))
-        fw = [str(p) for _, p in sorted(fw) if not blocked(str(p))]
+        res, sc = reservation(keep, blocked, rj, stamp=True), brake_conf(True)
+        held = lambda p: bool(res) and not fits_before(load(p) or {}, est_of(load(p) or {}), res, sc)
+        if held(me): log_decision(d, reserved_wait(res), False); return "wait"
+        fw = [str(p) for _, p in sorted(fw) if not blocked(str(p)) and not held(str(p))]
         if fw[:1] != [me]: log_decision(d, {"code": "order"}, False); return "wait"
         if fused < fast_slots(): log_decision(d, None, True, lane="rápida"); return "first"
         # vagas rápidas cheias: entra pela admissão pesada, depois dos pesados que esperam
@@ -2404,6 +2443,7 @@ def try_lock(path):
 # Jobs rodam num escopo systemd do usuário (slice vpsheavy.slice): MemoryHigh (só freia, não mata), CPU/IO baixos.
 # Sob sobrecarga sustentada (PSI, memória livre, carga) o freio para de admitir e pausa o job menos importante
 # (cgroup.freeze, ou SIGSTOP na árvore). Tudo vem de native.json "brake" e vale na hora.
+RESERVE = f"{Q}/meas-res.json"  # {since: {pid da medição: quando reservou}, n: seguidas, end}
 BRAKE_STATE, BRAKE_MEM, PAUSED, COMBOS, PRIO_FILE = f"{CONF}/brake-state.json", f"{Q}/brake.json", f"{Q}/paused", f"{Q}/combos.json", f"{CONF}/priorities.json"
 BRAKE_LOCK, META, SIM_SEEN = f"{Q}/brake.lock", f"{Q}/pause-meta", f"{Q}/sim-seen.json"
 os.makedirs(PAUSED, exist_ok=True); os.makedirs(META, exist_ok=True)
@@ -3557,6 +3597,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if started and hold:
                 if lease: lease.kill()  # a vaga fica com o dono; a fila do Orca a solta quando ele morrer
                 lease = None
+            if started and is_strict(load(me) or {}):
+                with Control(): meas_chain(True)
             if started and hold:
                 t_h = time.time()
                 try: return hold_slot([f for f in [fd] + held if f is not None], hold)
@@ -3605,6 +3647,11 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 time.sleep(0.2)
     finally:
         if lease: lease.end()
+        try:
+            d = load(me) or {}
+            if d.get("status") == "running" and is_strict(d):
+                with Control(): meas_chain(False)
+        except Exception: pass
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
         for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}"): rm(f)

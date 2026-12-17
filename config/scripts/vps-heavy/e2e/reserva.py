@@ -1,0 +1,250 @@
+"""Janela reservada da medição (EASY backfill): relógio falso, script real, estado em pasta temporária.
+Uso: python3 reserva.py [caminho do vps-heavy]            testes
+     python3 reserva.py --sim <script antigo>             compara espera da medição e vazão com a regra antiga"""
+import contextlib, io, json, os, random, statistics, sys, tempfile, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SIM = sys.argv[1:2] == ["--sim"]
+NEW = HERE.parent / "vps-heavy"
+SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 and not SIM else NEW
+FAILED = []
+
+class Clock:
+    t = float(int(time.time()))
+    def __getattr__(self, k): return getattr(time, k)
+    def time(self): return Clock.t
+
+class World:  # uma fila falsa: jobs em JOBS, admissão pelo admit_walk do script
+    def __init__(self, script=SCRIPT, cap=6, brake=None, tune=None):
+        self.dir = Path(tempfile.mkdtemp()); (self.dir / "config").mkdir()
+        (self.dir / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False, "diskMinGB": 0, **(brake or {})}, "tune": {"simUseRx": "zz-nunca-casa", **(tune or {})}}))
+        (self.dir / "config/max-jobs").write_text(str(cap))
+        for k, v in (("fake-mem", 200000), ("fake-cpu", 1), ("fake-ncpu", 64), ("fake-total-mb", 256000)): (self.dir / k).write_text(str(v))
+        os.environ.update(HEAVY_STATE_DIR=str(self.dir), VPS_HEAVY_NATIVE="0")
+        g = {"__name__": "lib", "__file__": str(script)}
+        exec(compile(script.read_text(), str(script), "exec"), g)
+        for n in ("sim_sweep", "reap_gate", "overrun_pass"): g[n] = lambda *a, **k: None
+        g["outside_jobs"] = lambda *a, **k: []
+        g["time"] = Clock()
+        g["running_jobs"] = lambda: list(self.run.values())
+        self.g, self.run, self.wait, self.pid, self.log = g, {}, {}, 1000, []
+
+    def job(self, dur, p90=None, known=True, cmd=None, mem=500, **kw):
+        self.pid += 1
+        return {"pid": self.pid, "status": "waiting", "command": cmd or f"npm run job{self.pid}", "cwd": "/tmp/x", "sched": 2,
+                "queuedAt": Clock.t, "startedAt": None, "slot": self.pid % 90, "rssMB": mem, "cpuNow": 0.5, "lastCpuAt": None,
+                "est": {"memMB": mem, "cpu": 0.1, "durationS": int(p90 or dur), "p50S": int(dur), "p90S": int(p90 or dur), "samples": 4 if known else 0, "trusted": 4 if known else 0},
+                "dur": dur, **kw}
+
+    def put(self, d): (Path(self.g["JOBS"]) / f"{d['pid']}.json").write_text(json.dumps(d))
+    def add(self, *a, **kw):
+        d = self.job(*a, **kw); self.wait[str(d["pid"])] = d; self.put(d); return d
+    def add_run(self, *a, ago=0, **kw):
+        d = self.job(*a, **kw); d.update(status="running", startedAt=Clock.t - ago); self.run[str(d["pid"])] = d; self.put(d); return d
+    def meas(self, dur=600, cmd="node perf/medir.mjs", **kw): return self.add(dur, cmd=cmd, known=False, **kw)
+
+    def keep(self):
+        k = list(self.wait)
+        st = lambda p: self.g["is_strict"](self.wait[p])
+        return [p for p in k if not st(p)] + [p for p in k if st(p)]
+    def walk(self):
+        k = self.keep()
+        return self.g["admit_walk"](k, lambda p: False, list(self.run.values()), me_pid=k[0])[0] if k else {}
+    def why(self, d): return self.walk().get(str(d["pid"]))
+    def finish(self, d):
+        p = str(d["pid"]); self.run.pop(p); (Path(self.g["JOBS"]) / f"{p}.json").unlink()
+        if self.g["is_strict"](d) and "meas_chain" in self.g: self.g["meas_chain"](False)
+    def step(self):  # termina quem acabou, admite quem puder (um por vez, como os wrappers)
+        for d in list(self.run.values()):
+            if Clock.t >= d["startedAt"] + d["dur"]: self.finish(d)
+        while True:
+            go = next((p for p, w in self.walk().items() if w is None), None)
+            if go is None: return
+            d = self.wait.pop(go); d.update(status="running", startedAt=Clock.t)
+            running = [x for x in self.run.values() if self.g["is_strict"](x)]
+            assert not running, f"job {d['pid']} começou com a medição {running[0]['pid']} rodando"
+            if self.g["is_strict"](d):
+                assert not self.run, f"medição começou junto de {list(self.run)}"
+                if "meas_chain" in self.g: self.g["meas_chain"](True)
+            self.run[go] = d; self.put(d); self.log.append((Clock.t, d))
+
+def check(name, fn):
+    try: fn(); print("PASS " + name, flush=True)
+    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:400]}", flush=True)
+
+def stream(w, rng, known=1.0, n=8):  # mantém n jobs de 5 a 60 min esperando
+    while sum(not w.g["is_strict"](d) for d in w.wait.values()) < n:
+        dur = rng.randint(300, 3600); w.add(dur, known=rng.random() < known)
+
+def tests():
+    def the_240():
+        for seed in range(10):
+            Clock.t = float(int(Clock.t) + 10 ** 6); rng = random.Random(seed); w = World()
+            for _ in range(120):
+                stream(w, rng); w.step(); Clock.t += 60
+            longest = max(d["startedAt"] + d["dur"] for d in w.run.values())
+            m = w.meas(); t0 = Clock.t
+            while str(m["pid"]) in w.wait:
+                stream(w, rng); w.step(); Clock.t += 60
+                assert Clock.t - t0 < 4 * 3600, "nunca começou"
+            start = next(t for t, d in w.log if d["pid"] == m["pid"])
+            assert start <= longest + 60, f"seed {seed}: começou {int(start - longest)}s depois do job mais longo que já rodava"
+            while str(m["pid"]) in w.run:
+                stream(w, rng); w.step(); Clock.t += 60  # step() falha se algo começar com ela rodando
+    check("2 h 40: fluxo contínuo de 5 a 60 min, começa até o fim do mais longo que já rodava", the_240)
+
+    def backfill():
+        w = World(); w.add_run(3000); m = w.meas()
+        short, long_, unknown = w.add(600), w.add(3600), w.add(60, known=False)
+        r = w.walk()
+        assert r[str(short["pid"])] is None, r
+        for x in (long_, unknown):
+            assert r[str(x["pid"])]["code"] == "strict" and r[str(x["pid"])]["at"] == Clock.t + 3000, r
+        mw = r[str(m["pid"])]
+        hhmm = time.strftime("%H:%M", time.localtime(Clock.t + 3000))
+        assert w.g["reason"](mw, {"cap": 6}) == f"medição reservada para {hhmm}", w.g["reason"](mw, {"cap": 6})
+        assert w.g["reason"](r[str(long_["pid"])], {"cap": 6}) == f"espera a medição de {hhmm}"
+        assert w.g["missing"](mw, {"cap": 6}) and w.g["missing"](r[str(long_["pid"])], {"cap": 6})
+    check("curto conhecido entra antes de T; longo e sem histórico esperam", backfill)
+
+    def fast_lane():
+        w = World(); w.add_run(3000); w.meas()
+        ok, no = w.add(600, lane="fast"), w.add(3600, lane="fast")
+        r = w.walk()
+        assert r[str(ok["pid"])] is None and r[str(no["pid"])]["code"] == "strict", r
+    check("faixa rápida segue a mesma conta", fast_lane)
+
+    def priority():
+        w = World(); w.add_run(3000); w.meas(); p = w.add(3600, priority=True)
+        assert w.walk()[str(p["pid"])] is None
+        w2 = World(); w2.add_run(3000, cmd="node perf/medir.mjs"); p2 = w2.add(10, priority=True)
+        assert w2.walk()[str(p2["pid"])]["code"] == "strict"
+    check("--priority passa a reserva, mas não a medição em curso", priority)
+
+    def fixed_t():
+        w = World(); a = w.add_run(1000); m = w.meas(); w.walk(); t = Clock.t + 1000
+        Clock.t += 10
+        w.add_run(5000, priority=True)  # admitido depois da medição
+        x = w.add(2000); r = w.walk()
+        assert r[str(x["pid"])]["code"] == "strict", r
+        assert w.g["reservation"](w.keep(), lambda p: False, list(w.run.values()))["t"] == t, "job admitido depois não empurra T"
+        w.finish(a); y = w.add(5)
+        assert w.walk()[str(y["pid"])]["code"] == "strict", "quem já rodava terminou: não preenche mais"
+    check("T não anda por job admitido depois; acabando os antigos, para de preencher", fixed_t)
+
+    def early():
+        w = World(); a, b = w.add_run(600), w.add_run(3000); m = w.meas()
+        assert w.why(m)["at"] == Clock.t + 3000
+        w.finish(b); assert w.why(m)["at"] == Clock.t + 600, "recalcula quando um termina antes"
+        w.finish(a); assert w.why(m) is None
+    check("T recalcula quando um termina; a medição começa antes", early)
+
+    def over():
+        w = World(); w.add_run(2000, p90=1000, ago=1500); m = w.meas()
+        assert w.why(m)["at"] == Clock.t + 300, w.why(m)
+        s, l = w.add(200), w.add(400); r = w.walk()
+        assert r[str(s["pid"])] is None and r[str(l["pid"])], r
+    check("job que estourou o p90: previsão = agora + 20 % do que já rodou", over)
+
+    def idle():
+        w = World(); d = w.add_run(9000, ago=4000, lastCpuAt=Clock.t - 4000); m = w.meas()
+        assert w.why(m) is None, w.why(m)
+    check("ocioso não conta como rodando", idle)
+
+    def short_running():
+        w = World(); w.add_run(100, short=True); m = w.meas()
+        assert w.why(m)["at"] == Clock.t + 100, w.why(m)
+        f = World(); f.add_run(100, lane="fast"); m2 = f.meas()
+        assert f.why(m2) is not None
+    check("medição não começa com curto ou rápido rodando", short_running)
+
+    def not_ready():
+        def held(w, m):
+            x = w.add(9000); w.add_run(3000)
+            r = w.walk()
+            return (r[str(x["pid"])] or {}).get("code") == "strict"
+        w = World(); assert held(w, w.meas()), "controle: sem impedimento segura"
+        w = World(); w.g["ext_lock"] = lambda d: "/x" if "medir" in d.get("command", "") else None; w.g["lock_busy"] = lambda p: True
+        assert not held(w, w.meas()), "trava externa"
+        w = World(); w.g["brake_over"] = lambda *a: True; w.g["brake_state"] = lambda: {"over": True, "cpuOnly": False}
+        x = w.add(9000); w.meas(); w.add_run(3000)
+        assert w.walk()[str(x["pid"])]["code"] == "brake", "freio: o motivo é o freio"
+        w = World(); assert not held(w, w.meas(sched=0)), "sem vaga do Orca"
+        w = World(); w.g["disk_low"] = lambda c: True
+        x = w.add(100); w.meas(); w.add_run(3000)
+        assert w.walk()[str(x["pid"])] is None, "disco"
+    check("medição presa por trava, freio, disco ou Orca não segura a fila", not_ready)
+
+    def chain():
+        w = World(); m1, m2, m3 = w.meas(), w.meas(), w.meas()
+        other = w.add(3000, queuedAt=Clock.t)
+        w.run.clear(); w.wait = {str(d["pid"]): d for d in (m1, m2, m3, other)}
+        w.step(); assert list(w.run) == [str(m1["pid"])], w.run
+        Clock.t += 600; w.step(); assert list(w.run) == [str(m2["pid"])], "a 2ª roda em seguida"
+        Clock.t += 600; w.step(); assert list(w.run) == [str(other["pid"])], "depois do limite a fila anda"
+        x = w.add(9000); Clock.t += 601; r = w.walk()
+        assert r[str(x["pid"])]["code"] == "strict", "passado o tempo, a 3ª reserva de novo: " + str(r)
+    check("duas medições seguidas; a 3ª deixa a fila andar um tempo", chain)
+
+    def cause():
+        w = World(); a = w.add_run(7200); m = w.meas(); mw = w.why(m)
+        txt = w.g["reason"](mw, {"cap": 6})
+        assert str(a["pid"]) in txt and a["command"] in txt and "reservada para" in txt, txt
+    check("espera prevista acima de strictMaxWaitS diz o job que causa", cause)
+
+    def hold_label():
+        w = World(); w.add_run(3000)
+        h = w.meas(cmd="lighthouse ci-local 318ab597e80c", hold=True, holdKey="k")
+        x = w.add(9000)
+        r = w.walk()
+        assert r[str(h["pid"])].get("at") and r[str(x["pid"])]["code"] == "strict", r
+    check("hold 'lighthouse ci-local <sha>' é medição", hold_label)
+
+    def old_keys():
+        w = World(tune={"strictWaitS": 5, "strictDrainS": 5}); m = w.meas(); assert w.why(m) is None
+        for k in ("strictWaitS", "strictDrainS"): assert k not in w.g["TUNE_DEF"]
+    check("chave antiga no native.json é ignorada sem erro", old_keys)
+
+    def ls():
+        w = World(); w.add_run(3000); m = w.meas(); x = w.add(9000)
+        w.walk()
+        w.g["is_wrapper"] = lambda p: True; w.g["alive"] = lambda p: True
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf): w.g["op_ls"]("--json")
+        js = {j["pid"]: j for j in json.loads(buf.getvalue())["jobs"]}
+        assert js[m["pid"]]["reason"].startswith("medição reservada para ") and js[m["pid"]]["etaS"] == 3000, js[m["pid"]]
+        assert js[x["pid"]]["reason"].startswith("espera a medição de "), js[x["pid"]]
+    check("ls mostra a reserva e quem espera", ls)
+
+def sim():
+    old = Path(sys.argv[2]).resolve()
+    rows = [json.loads(l) for l in (NEW.parent / "history-sample.jsonl").read_text().splitlines() if l.strip()]
+    def one(script, seed, n_meas):
+        Clock.t = float(int(Clock.t) + 10 ** 6); rng = random.Random(seed); w = World(script)
+        w.g["publish"] = w.g["log_decision"] = lambda *a, **k: None  # só E/S; não decide nada
+        def fill():
+            while sum(not w.g["is_strict"](d) for d in w.wait.values()) < 8:
+                r = rng.choice(rows); base = min(r["durationS"], 5400)
+                w.add(base * rng.uniform(0.6, 1.5), p90=base * 1.4, known=rng.random() < 0.75, mem=r["memMB"])
+        def tick(): fill(); w.step(); Clock.t += 60
+        for _ in range(120): tick()
+        ms = [w.meas() for _ in range(n_meas)]; t0 = Clock.t
+        while Clock.t - t0 < 6 * 3600: tick()
+        starts = {d["pid"]: t for t, d in w.log}
+        waits = [(starts.get(m["pid"], t0 + 6 * 3600) - t0) / 60 for m in ms]
+        done = [d for t, d in w.log if t >= t0 and not w.g["is_strict"](d)]
+        return max(waits), len(done), sum(min(d["dur"], t0 + 6 * 3600 - d["startedAt"]) for d in done) / 3600
+    SEEDS = 10
+    for n_meas in (1, 2):
+        for name, script in (("antiga", old), ("nova", NEW)):
+            res = [one(script, s, n_meas) for s in range(SEEDS)]
+            waits = sorted(r[0] for r in res)
+            print(f"{n_meas} medição(ões) regra {name}: espera da última min mediana={statistics.median(waits):.0f} p90={waits[int(SEEDS * 0.9) - 1]:.0f} máx={waits[-1]:.0f} | "
+                  f"outros em 6 h: jobs iniciados={statistics.mean(r[1] for r in res):.1f} job-hora={statistics.mean(r[2] for r in res):.1f}")
+
+if __name__ == "__main__":
+    if SIM: sim()
+    else:
+        tests()
+        sys.exit(1 if FAILED else 0)

@@ -120,24 +120,21 @@ def main(t):
         assert err.getvalue().count("espera há") == 2, "antes do prazo não avisa"
     check("G aviso de espera longa uma vez, de novo só se o motivo mudar", notice)
 
-    def drain():  # medição que espera demais: só segura a fila se falta apenas a máquina esvaziar, e por tempo limitado
+    def reserved():  # medição pronta reserva a janela; a que não pode começar por outro motivo não segura ninguém
         g["running_jobs"] = lambda: []; fake_brake(cpu=10); (state / "brake.json").unlink(missing_ok=True)
         big = job(900, "waiting", startedAt=None)
-        def see(late, run=None, **kw):
-            m = dict(job(905, "waiting", startedAt=None), command="node perf/medir.mjs", queuedAt=Clock.t - 1200 - late, **kw)
+        def see(run=None, **kw):
+            m = dict(job(905, "waiting", startedAt=None), command="node perf/medir.mjs", **kw)
             put(big, m); return walk([job(100)] if run is None else run, [big, m])["900"]
-        w = see(100); assert w and w.get("starve"), w
-        assert see(700) is None, "passou de strictDrainS: a fila volta a andar"
-        assert (see(1900) or {}).get("starve"), "tenta de novo depois de strictWaitS"
-        assert see(100, sched=0) is None, "sem a vaga do Orca ela não pode começar"
-        assert see(100, run=[dict(job(100), hold=True)]) is None, "hold não esvazia"
+        w = see(); assert w and w.get("meas") == 905, w
+        assert see(sched=0) is None, "sem a vaga do Orca ela não pode começar"
         g["ext_lock"], old = lambda d: "/x" if d["pid"] == 905 else None, g["ext_lock"]; g["lock_busy"], oldb = lambda p: True, g["lock_busy"]
-        assert see(100) is None, "trava externa ocupada"
+        assert see() is None, "trava externa ocupada"
         g["ext_lock"], g["lock_busy"] = old, oldb
         g["brake_over"], oldo = lambda *a: True, g["brake_over"]
-        assert not (see(100) or {}).get("starve"), "freio ligado"
+        assert not (see() or {}).get("meas"), "freio ligado"
         g["brake_over"] = oldo; (JOBS / "905.json").unlink()
-    check("medição faminta não para a fila quando ela mesma não pode começar", drain)
+    check("medição reservada não para a fila quando ela mesma não pode começar", reserved)
 
     def floor_settle():
         put(wait_job); g["brake_state"], old = lambda: {"over": False, "holdUntil": Clock.t + 300, "flaps": 3, "ts": Clock.t}, g["brake_state"]

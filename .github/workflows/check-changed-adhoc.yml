@@ -39,5 +39,7 @@ jobs:
       - run: pnpm build:cli && node config/scripts/desktop-build/execution/run-electron-vite-build.mjs
       - run: |
           command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb; }
+          # O systemd do runner troca `$$` no comando; o da VPS (249) não. Sem ele o job roda direto.
+          sudo mv "$(command -v systemd-run)" /tmp/systemd-run.off
           bash config/scripts/vps-heavy/e2e/run.sh 2>&1 | tee /tmp/e2e.log
           grep -q '^PASS' /tmp/e2e.log && ! grep -q '^FAIL' /tmp/e2e.log

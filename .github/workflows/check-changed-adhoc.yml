@@ -3,7 +3,7 @@ name: Check changed (ad hoc)
 on:
   workflow_dispatch:
   push:
-    branches: [almeidagabriel01/fila-hardware]
+    branches: [almeidagabriel01/fila-medicao]
 
 permissions:
   contents: read
@@ -23,4 +23,4 @@ jobs:
       # Mobile tests need mobile/node_modules.
       - uses: ./.github/actions/install-mobile-dependencies
       - run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
-      - run: pnpm check:changed --base=cd4f25d9c858765f50a8f148c4b52b6d4905a31d
+      - run: pnpm check:changed --base=9e616764445f57b050a6c41ac85ab09cb8ac1af8

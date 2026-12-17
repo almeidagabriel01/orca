@@ -24,3 +24,19 @@ jobs:
       - uses: ./.github/actions/install-mobile-dependencies
       - run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
       - run: pnpm check:changed --base=9e616764445f57b050a6c41ac85ab09cb8ac1af8
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 config/scripts/vps-heavy/e2e/reserva.py
+      - run: python3 config/scripts/vps-heavy/e2e/lentidao-leve.py
+      - run: bash config/scripts/vps-heavy/e2e/medicao-espera.sh
+      - run: bash config/scripts/vps-heavy/e2e/medicao.sh
+      - run: |
+          mkdir -p "$RUNNER_TEMP/old"
+          git show 9e616764445:config/scripts/vps-heavy/vps-heavy > "$RUNNER_TEMP/old/vps-heavy"
+          timeout 1500 python3 -u config/scripts/vps-heavy/e2e/reserva.py --sim "$RUNNER_TEMP/old/vps-heavy"

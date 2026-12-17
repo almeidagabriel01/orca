@@ -37149,13 +37149,21 @@
           "label": "Validade do caso ocioso",
           "description": "A listagem da fila só mostra casos varridos dentro deste número de segundos."
         },
-        "strictDrainS": {
-          "label": "Pausa máxima para a medição",
-          "description": "Por quanto tempo a fila segura jobs pesados novos para uma medição que espera. Se ela não começou até lá, a fila volta a andar e tenta de novo depois do limite de espera."
+        "strictMaxWaitS": {
+          "label": "Aviso de espera da medição",
+          "description": "Quando a previsão de espera de uma medição passa disto, a lista da fila diz qual job causa a demora."
         },
-        "strictWaitS": {
-          "label": "Limite de espera da medição",
-          "description": "Uma medição que espera mais que isto faz a fila parar de admitir jobs pesados novos até ela rodar. 0 desliga."
+        "strictChainMax": {
+          "label": "Medições seguidas",
+          "description": "Quantas medições esperando rodam uma atrás da outra antes de os outros comandos terem a vez. 0 tira o limite."
+        },
+        "strictChainPauseS": {
+          "label": "Vez dos outros após medições",
+          "description": "Depois do limite de medições seguidas, a fila roda os outros comandos por este tempo antes de reservar de novo."
+        },
+        "strictOverrunFrac": {
+          "label": "Previsão de job atrasado",
+          "description": "Um job rodando que passou da duração habitual deve precisar de mais esta fração do tempo que já rodou."
         },
         "slowRatio": {
           "label": "Máquina lenta: CPU recebida abaixo de",

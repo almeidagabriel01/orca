@@ -125,19 +125,35 @@ export const MEASURE_PARAMS: ParamDef[] = [
     { min: 5, step: 5, unit: 's' }
   ),
   num(
-    'tune.strictWaitS',
-    1200,
+    'tune.strictMaxWaitS',
+    3600,
     'admission',
-    'Measurement wait limit',
-    'A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.',
+    'Measurement wait warning',
+    'When a measurement is predicted to wait longer than this, the queue listing names the job that causes it.',
     { min: 0, step: 60, unit: 's' }
   ),
   num(
-    'tune.strictDrainS',
+    'tune.strictChainMax',
+    2,
+    'admission',
+    'Measurements in a row',
+    'How many waiting measurements run back to back before other commands get a turn. 0 removes the limit.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'tune.strictChainPauseS',
     600,
     'admission',
-    'Longest pause for a measurement',
-    'How long the queue holds new heavy jobs for a waiting measurement. If it has not started by then, the queue moves again and retries after the wait limit.',
-    { min: 60, step: 60, unit: 's' }
+    'Turn after measurements',
+    'After the limit of measurements in a row, the queue runs other commands for this long before reserving again.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.strictOverrunFrac',
+    0.2,
+    'admission',
+    'Overdue job estimate',
+    'A running job past its usual duration is expected to need this fraction more of the time it has already run.',
+    { min: 0.05, step: 0.05 }
   )
 ]

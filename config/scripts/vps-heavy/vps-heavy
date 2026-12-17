@@ -133,8 +133,8 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
      vps-heavy --exclusive <comando...>  começa no topo quando a memória dele cabe; esperando, reserva
                                        a memória e só deixa passar pequenos (tune.smallS, VPS_HEAVY_SMALL_S) que caibam;
                                        rodando, só pequenos que caibam e a faixa rápida começam
-     vps-heavy --alone <comando...>    medição (perf/medir e lighthouse entram sozinhos): começa sem pesado
-                                       rodando e nada começa enquanto roda, nem a faixa rápida
+     vps-heavy --alone <comando...>    medição (perf/medir e lighthouse entram sozinhos): esperando, reserva
+                                       uma hora (só entra job conhecido que termina antes); nada começa enquanto roda
                                        (check:changed em orca-ref já entra no grupo orca-check)
      vps-heavy --lane fast <comando...>  faixa rápida: vagas próprias (config/fast-slots, padrão 2), fora da ordem
                                        dos pesados; só espera um exclusivo no topo ou uma medição rodando;

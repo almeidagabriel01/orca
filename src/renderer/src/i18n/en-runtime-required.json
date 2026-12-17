@@ -4278,17 +4278,25 @@
           "description": "If a file named in the command changed after a past run, that run no longer counts as reliable history (short lane and brake floor).",
           "label": "Files that invalidate history (regex)"
         },
-        "strictDrainS": {
-          "description": "How long the queue holds new heavy jobs for a waiting measurement. If it has not started by then, the queue moves again and retries after the wait limit.",
-          "label": "Longest pause for a measurement"
+        "strictChainMax": {
+          "description": "How many waiting measurements run back to back before other commands get a turn. 0 removes the limit.",
+          "label": "Measurements in a row"
+        },
+        "strictChainPauseS": {
+          "description": "After the limit of measurements in a row, the queue runs other commands for this long before reserving again.",
+          "label": "Turn after measurements"
+        },
+        "strictMaxWaitS": {
+          "description": "When a measurement is predicted to wait longer than this, the queue listing names the job that causes it.",
+          "label": "Measurement wait warning"
+        },
+        "strictOverrunFrac": {
+          "description": "A running job past its usual duration is expected to need this fraction more of the time it has already run.",
+          "label": "Overdue job estimate"
         },
         "strictRx": {
           "description": "Commands that match run alone.",
           "label": "Measurements (regex)"
-        },
-        "strictWaitS": {
-          "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off.",
-          "label": "Measurement wait limit"
         },
         "tailFactor": {
           "description": "For commands that match the long-tail pattern, use the upper percentile if it exceeds the median by this factor.",

@@ -36855,13 +36855,21 @@
           "label": "Idle case freshness",
           "description": "The queue listing shows idle cases only if scanned within this many seconds."
         },
-        "strictDrainS": {
-          "label": "Longest pause for a measurement",
-          "description": "How long the queue holds new heavy jobs for a waiting measurement. If it has not started by then, the queue moves again and retries after the wait limit."
+        "strictMaxWaitS": {
+          "label": "Measurement wait warning",
+          "description": "When a measurement is predicted to wait longer than this, the queue listing names the job that causes it."
         },
-        "strictWaitS": {
-          "label": "Measurement wait limit",
-          "description": "A measurement that waits longer than this stops the queue from admitting new heavy jobs until it runs. 0 turns it off."
+        "strictChainMax": {
+          "label": "Measurements in a row",
+          "description": "How many waiting measurements run back to back before other commands get a turn. 0 removes the limit."
+        },
+        "strictChainPauseS": {
+          "label": "Turn after measurements",
+          "description": "After the limit of measurements in a row, the queue runs other commands for this long before reserving again."
+        },
+        "strictOverrunFrac": {
+          "label": "Overdue job estimate",
+          "description": "A running job past its usual duration is expected to need this fraction more of the time it has already run."
         },
         "slowRatio": {
           "label": "Slow machine: CPU received below",

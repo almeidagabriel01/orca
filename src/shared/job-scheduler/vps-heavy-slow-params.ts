@@ -84,6 +84,62 @@ export const SLOW_PARAMS: ParamDef[] = [
     { min: 1, step: 1 }
   ),
   num(
+    'tune.cpuRampS',
+    240,
+    'admission',
+    'Startup CPU reserve time',
+    'A heavy command that just started reserves the CPU it is still expected to take (expected minus what it already uses) for this long. 0 turns it off.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  num(
+    'tune.guaranteeCpuPerCore',
+    1,
+    'admission',
+    'Guaranteed jobs: CPU limit per core',
+    'The guaranteed minimum of jobs ignores load from outside the queue, but the CPU of the queue itself (measured plus reserved plus the new job) never passes this many cores per core. 0 turns it off.',
+    { min: 0, step: 0.05, unit: 'x' }
+  ),
+  num(
+    'tune.unknownCpu',
+    1,
+    'admission',
+    'New command CPU guess',
+    'CPU (cores) expected from a command without history until this machine has enough runs of its own.',
+    { min: 0.1, step: 0.1 }
+  ),
+  num(
+    'tune.unknownCpuN',
+    20,
+    'admission',
+    'New command guess weight',
+    'How many past runs the guess counts for when the history is learned.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'tune.unknownCpuPct',
+    0.9,
+    'admission',
+    'New command CPU percentile',
+    'Share of CPU use, among long commands that started without history on this machine, that the estimate must cover (0 to 1).',
+    { min: 0.1, max: 1, step: 0.05 }
+  ),
+  num(
+    'tune.unknownCpuMinS',
+    180,
+    'admission',
+    'New command CPU: shortest run counted',
+    'Only runs of commands that started without history and lasted this long feed the CPU estimate.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  num(
+    'tune.psiHoldShare',
+    0.5,
+    'admission',
+    'CPU pressure hold: queue share',
+    'With high CPU pressure and no known jobs to measure, new heavy commands wait only if the queue uses at least this share of the busy CPU. Below it the load comes from outside.',
+    { min: 0, max: 1, step: 0.05 }
+  ),
+  num(
     'tune.flapWindowS',
     1800,
     'brake',

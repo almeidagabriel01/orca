@@ -37244,6 +37244,34 @@
         "slotRaiseS": {
           "label": "Teto automático: segundos entre subidas",
           "description": "Com memória e CPU sobrando e comandos esperando só por vaga, libera mais uma."
+        },
+        "cpuRampS": {
+          "label": "Reserva de CPU na subida",
+          "description": "Um pesado que acabou de começar reserva, por este tempo, a CPU que ainda vai tomar (esperada menos a que já usa). 0 desliga."
+        },
+        "guaranteeCpuPerCore": {
+          "label": "Mínimo garantido: limite de CPU por núcleo",
+          "description": "O mínimo garantido de jobs ignora a carga de fora da fila, mas a CPU da própria fila (medida mais reservada mais a do job novo) nunca passa de tantos núcleos por núcleo. 0 desliga."
+        },
+        "unknownCpu": {
+          "label": "Palpite de CPU de comando novo",
+          "description": "CPU (núcleos) esperada de um comando sem histórico, até esta máquina ter execuções suficientes."
+        },
+        "unknownCpuN": {
+          "label": "Peso do palpite de comando novo",
+          "description": "A quantas execuções passadas o palpite equivale enquanto o histórico é aprendido."
+        },
+        "unknownCpuPct": {
+          "label": "Percentil de CPU de comando novo",
+          "description": "Parte do uso de CPU, entre os comandos longos que começaram sem histórico nesta máquina, que a estimativa deve cobrir (0 a 1)."
+        },
+        "unknownCpuMinS": {
+          "label": "CPU de comando novo: menor execução contada",
+          "description": "Só contam para a estimativa de CPU as execuções de comandos que começaram sem histórico e duraram isto."
+        },
+        "psiHoldShare": {
+          "label": "Pressão de CPU: parte da fila",
+          "description": "Com a pressão de CPU alta e sem jobs conhecidos para medir, pesado novo só espera se a fila usa ao menos esta parte da CPU ocupada. Abaixo disso a carga vem de fora."
         }
       },
       "autoMax": {

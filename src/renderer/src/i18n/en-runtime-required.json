@@ -3882,6 +3882,10 @@
           "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command.",
           "label": "Options that change the cost (regex)"
         },
+        "cpuRampS": {
+          "description": "A heavy command that just started reserves the CPU it is still expected to take (expected minus what it already uses) for this long. 0 turns it off.",
+          "label": "Startup CPU reserve time"
+        },
         "cutRc": {
           "description": "A run that ends with one of these codes was cut short and does not count as a duration.",
           "label": "Exit codes of a cut run"
@@ -3933,6 +3937,10 @@
         "flapWindowS": {
           "description": "Counts how many times the brake turned on within this window.",
           "label": "Brake flapping window"
+        },
+        "guaranteeCpuPerCore": {
+          "description": "The guaranteed minimum of jobs ignores load from outside the queue, but the CPU of the queue itself (measured plus reserved plus the new job) never passes this many cores per core. 0 turns it off.",
+          "label": "Guaranteed jobs: CPU limit per core"
         },
         "headS": {
           "description": "The first waiting command reserves its memory after this long.",
@@ -4089,6 +4097,10 @@
         "prioPauseS": {
           "description": "Longest time a priority project may pause the others.",
           "label": "Project priority pauses others for"
+        },
+        "psiHoldShare": {
+          "description": "With high CPU pressure and no known jobs to measure, new heavy commands wait only if the queue uses at least this share of the busy CPU. Below it the load comes from outside.",
+          "label": "CPU pressure hold: queue share"
         },
         "rampFactor": {
           "description": "For a new command without history, multiply its current memory use by this factor.",
@@ -4313,6 +4325,22 @@
         "testRx": {
           "description": "Commands that match count as tests.",
           "label": "Test commands (regex)"
+        },
+        "unknownCpu": {
+          "description": "CPU (cores) expected from a command without history until this machine has enough runs of its own.",
+          "label": "New command CPU guess"
+        },
+        "unknownCpuMinS": {
+          "description": "Only runs of commands that started without history and lasted this long feed the CPU estimate.",
+          "label": "New command CPU: shortest run counted"
+        },
+        "unknownCpuN": {
+          "description": "How many past runs the guess counts for when the history is learned.",
+          "label": "New command guess weight"
+        },
+        "unknownCpuPct": {
+          "description": "Share of CPU use, among long commands that started without history on this machine, that the estimate must cover (0 to 1).",
+          "label": "New command CPU percentile"
         },
         "unknownGapS": {
           "description": "The next one waits to see the memory of the one that just started.",

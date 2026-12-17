@@ -50,7 +50,7 @@ def simulate(cpus, mb):  # fila de jobs do histórico pela admissão real, em pa
         out, c = vh.admit_walk(waiting, lambda p: False, run=list(run))
         for p in [p for p in waiting if out[p] is None]:
             d = jobs[p]
-            d.update(status="running", startedAt=clock[0], rssMB=d["est"]["memMB"])
+            d.update(status="running", startedAt=clock[0], rssMB=d["est"]["memMB"], cpuNow=d["est"]["cpu"])  # medido já na CPU esperada: a reserva da subida não entra
             waiting.remove(p)
             run.append(d)
         used_mem, used_cpu = sum(d["est"]["memMB"] for d in run), sum(d["est"]["cpu"] for d in run)

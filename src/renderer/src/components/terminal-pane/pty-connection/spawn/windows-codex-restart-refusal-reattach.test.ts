@@ -381,8 +381,8 @@ describe('Windows Codex restart refusal recovery', () => {
     await expect(session.startFreshSpawn()).resolves.toBe(replacementPtyId)
     await vi.waitFor(() =>
       expect(storeState.codexRestartNoticeByPtyId[replacementPtyId]).toEqual({
-        previousAccountLabel: 'old@example.test',
-        nextAccountLabel: 'new@example.test',
+        previousAccountLabel: 'old',
+        nextAccountLabel: 'new',
         previousAccountId: 'acc-old',
         nextAccountId: 'acc-new'
       })

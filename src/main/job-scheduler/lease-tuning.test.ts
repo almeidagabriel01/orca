@@ -158,10 +158,14 @@ describe('automatic maximum for script leases', () => {
   })
 
   it('never lowers for CPU alone: saturated by outside work, it keeps every slot', async () => {
-    const { service, host, running, pass, brake } = setup({ brake: { stateMaxAgeS: 1e9 } })
+    const { service, host, running, pass, brake } = setup({
+      minJobs: 2,
+      brake: { stateMaxAgeS: 1e9 }
+    })
     await pass()
     host.cpu = 1
-    brake({ over: false, signals: { cpu: 95, mem: 0, availMB: 30_000 } })
+    // CPU saturated without measured pressure (CPU PSI below slowPsi=60, no mem/IO pressure).
+    brake({ over: false, signals: { cpu: 50, mem: 0, availMB: 30_000 } })
     await pass()
     expect(service.autoMax()).toBe(4)
     expect(running()).toHaveLength(4)

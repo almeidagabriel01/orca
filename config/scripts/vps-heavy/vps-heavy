@@ -3722,11 +3722,14 @@ def proxy(me, req, notice):
             print(f"heavy: wrapper parado por sinal; o job segue em {req['peer']} até o fim (saída e código em ~/.cache/vps-heavy/out de lá)", file=sys.stderr, flush=True)
             sp.terminate()
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)
-    rc = sp.wait()
+    t0 = time.time(); rc = sp.wait()
     if stopped: return 143
     if rc == 255 or rc < 0:  # ssh morto por sinal que não veio do stop também é queda
-        print(f"heavy: conexão ssh com {req['peer']} caiu; job falhou", file=sys.stderr); return 255
+        # caiu depois de conectar: o job segue lá (não morre no EOF); rodar de novo aqui seria trabalho em dobro
+        PROXY_LIVE[0] = time.time() - t0 > (native_conf() or NATIVE_DEF)["connectTimeoutS"]
+        print(f"heavy: conexão ssh com {req['peer']} caiu; " + ("o job segue lá até o fim (saída e código em ~/.cache/vps-heavy/out de lá)" if PROXY_LIVE[0] else "job falhou"), file=sys.stderr); return 255
     return rc
+PROXY_LIVE = [False]
 
 def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono parou; EOF sem ele (wrapper ou ssh caiu) não para
     tail = b""
@@ -3864,9 +3867,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if mirror:
                     rc = proxy(me, mirror["target"], False)
                     os.close(mirror["lock"])
-                    infra = rc in conf["macRetryCodes"]
+                    infra = rc in conf["macRetryCodes"] and not (rc == 255 and PROXY_LIVE[0])
                     # falha no Mac pode ser do Mac (.env que não vai junto, diferença de sistema): a VPS dá o veredito
-                    if rc == 0 or rc in (130, 143) or not (infra or conf["macVerifyFailure"]):
+                    if rc == 0 or rc in (130, 143) or rc == 255 and PROXY_LIVE[0] or not (infra or conf["macVerifyFailure"]):
                         lease.end(rc); lease = None; return rc
                     verify = None if infra else sent["job"]
                     print(f"vps-heavy: o Mac {'não rodou' if infra else 'falhou'} (código {rc}); " +

@@ -111,14 +111,15 @@ def main(t):
 
     for how in ("SIGHUP no grupo (terminal/Orca fechou)", "SIGTERM no wrapper", "SIGKILL no wrapper"):
         w, r = moved(6)
+        rcs = lambda: [json.loads(f.read_text()) for f in (mac / "out").glob("*.rc")] if (mac / "out").exists() else []
+        before = sum(x.get("rc") == 0 for x in rcs())
         until(lambda: (mark / "started").exists(), 30)
         if how.startswith("SIGHUP"): os.killpg(w.pid, signal.SIGHUP)
         else: os.kill(w.pid, signal.SIGTERM if "TERM" in how else signal.SIGKILL)
         w.wait(30)
         if "KILL" in how: ok("wrapper caído: novo preparo não mexe no espelho do job vivo", s["mac_mirror"](conf, src) is None)
         ok(f"{how}: o job do Mac sobrevive e termina", (mark / "started").exists() and until(lambda: (mark / "done").exists(), 20), (t / "err").read_text())
-        rcs = [json.loads(f.read_text()) for f in (mac / "out").glob("*.rc")] if (mac / "out").exists() else []
-        ok(f"{how}: resultado fica gravado no Mac", any(x.get("rc") == 0 for x in rcs), rcs)
+        ok(f"{how}: resultado fica gravado no Mac", until(lambda: sum(x.get("rc") == 0 for x in rcs()) > before, 15), rcs())  # o .rc vem logo depois do fim do comando
         for f in (mac / "out").glob("*.rc"): f.unlink()
 
     w, r = moved(30)

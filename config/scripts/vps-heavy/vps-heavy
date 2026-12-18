@@ -1255,10 +1255,49 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
         brake_log("slow-case", 0, f"fator provável: {factor}", scores=scores)
         return case
     except Exception: return None
+TUNE_DEF.update({
+    "ruleTtlH": 168,  # regra aprendida sem repetir há mais que isto (horas) é ignorada e some na próxima gravação
+    "ruleMinHits": 2,  # a regra só vale depois de tantas ocorrências (um mau momento não é regra)
+})
+RULES = f"{CONF}/learned-rules.json"  # {"rules": [...]}: legível e apagável no painel do Orca
+def rules_live(now):  # regras dentro do prazo
+    return [r for r in jload(RULES, {}).get("rules", []) if now - r.get("last", 0) <= tune("ruleTtlH") * 3600]
 def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo legível, editável no painel)
-    return None
+    if not case: return
+    f, hw, t = case.get("factor"), list(case["hw"]), case.get("t") or time.time()
+    if f in ("cpu-fila", "cpu-fora"):
+        cpu, heavy = int((case.get("psi") or {}).get("cpu", 0) // 5 * 5), max(1, int(case.get("heavy") or 0))
+        new = {"id": f"load-{hw[0]}c", "kind": "load", "cpuPsi": cpu, "heavy": heavy, "why": f"com CPU PSI a partir de {cpu}% e {heavy} pesados rodando, tudo ficou lento"}
+    elif f == "combinacao":
+        cl = sorted({j["cls"] for j in case.get("jobs", []) if j.get("cls") and (j.get("pace") or 0) > 1.5})[:2]  # ponytail: um par por caso; mais de dois vira o primeiro par
+        if len(cl) < 2: return
+        new = {"id": "pair-" + "+".join(cl), "kind": "pair", "classes": cl, "why": f"{cl[0]} e {cl[1]} juntos deixaram tudo lento"}
+    else: return
+    with Control(RULES + ".lock"):
+        rules, old = rules_live(t), None
+        for r in rules:
+            if r["id"] == new["id"]: old = r
+        if old:
+            old.update(hits=old.get("hits", 1) + 1, last=t, why=new["why"])
+            if new["kind"] == "load": old.update(cpuPsi=min(old["cpuPsi"], new["cpuPsi"]), heavy=min(old["heavy"], new["heavy"]))
+        else: rules.append({**new, "hits": 1, "first": t, "last": t, "hw": hw})
+        save(RULES, json.dumps({"rules": rules}, ensure_ascii=False, indent=1))
+def run_class(d):  # classe do comando (vitest, playwright, tsc...) para as regras por par
+    m = tuned_rx("classRx", re.I).search(job_text(d)); return m.group(0).lower() if m else None
 def rule_wait(d, e, n, now):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa
-    return None
+    if n == 0: return None
+    try: rules = [r for r in rules_live(now) if r.get("hits", 0) >= tune("ruleMinHits") and r.get("hw", [0])[0] == hardware()[0]]
+    except Exception: return None
+    if not rules: return None
+    mine, running = None, None
+    for r in rules:
+        if r["kind"] == "load":
+            if cpu_psi() >= r["cpuPsi"] and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}
+        elif r["kind"] == "pair":
+            if mine is None: mine = run_class(d) or ""
+            if mine not in r["classes"]: continue
+            if running is None: running = {run_class(x) for x in running_jobs()}
+            if (set(r["classes"]) - {mine}).pop() in running: return {"code": "rule", "id": r["id"], "why": r["why"]}
 TUNE_DEF.update({
     "reliefAfterS": 120,  # lentidão ligada por este tempo seguido: começa a aliviar (menos peso de CPU, sem matar nem congelar) o pesado que entrou por último;
     "reliefGapS": 120,  # enquanto a lentidão durar, alivia mais um pesado a cada tanto (no máximo metade dos pesados rodando)
@@ -1345,6 +1384,7 @@ def reason(w, cap):
             "slow": lambda: f"máquina lenta: os jobs recebem {(w['ratio'] or 0) * 100:.0f}% da CPU normal (liga abaixo de {tune('slowRatio') * 100:.0f}%) com PSI de CPU {w['psi']:g}%; mínimo garantido de {w['min']} já em uso ({w['n']})",
             "settle": lambda: f"freio de memória oscilou {w['flaps']}x em {tune('flapWindowS') // 60:g} min: calma de mais {w['leftS']}s antes de admitir",
             "dedupe": lambda: f"mesmo comando que {w['pid']}; reaproveita o resultado",
+            "rule": lambda: f"regra aprendida {w['id']}: {w['why']}",
             }.get(w["code"], lambda: w["code"])()
 
 def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai no ls e no ls --json
@@ -1359,7 +1399,7 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "exclusive": lambda: "o exclusivo terminar ou liberar memória", "strict": lambda: f"os jobs que já rodavam terminarem (até {hhmm(w['at'])})" if "at" in w and "meas" not in w else "a medição terminar",
             "disk": lambda: "espaço em disco", "ramp": lambda: "o job novo estabilizar a memória (segundos)",
             "combo": lambda: "a combinação sair da lista (espera máxima) ou sobrar folga", "order": lambda: "a vez na ordem",
-            "orca": lambda: "a fila do Orca dar a vaga", "dedupe": lambda: f"o job {w['pid']} terminar"}.get(c, lambda: None)()
+            "orca": lambda: "a fila do Orca dar a vaga", "rule": lambda: "a condição da regra aliviar (CPU ou combinação) ou a regra ser apagada no painel", "dedupe": lambda: f"o job {w['pid']} terminar"}.get(c, lambda: None)()
 def left_s(r, now):  # segundos que faltam a um job rodando; None: sem histórico ou já passou da estimativa (não dá para dizer)
     e = r.get("estimate") or {}
     if not e.get("samples") or not r.get("startedAt") or r.get("hold"): return None

@@ -2043,7 +2043,7 @@ def alone_wait(j, run):  # ls: por que e até quando um exclusivo/estrito espera
 # depende de serviço desta VPS ou usa simulador fica aqui. Editável em native.json (macAllow/macDeny).
 MAC_ALLOW = r"vitest|jest|pytest|\btsc\b|typecheck|\blint\b|oxlint|eslint|\btest\b|check"
 MAC_DENY = (r"deploy|release|publish|git push|supabase|docker|psql|localhost|127\.0\.0\.1|playwright|maestro|\be2e\b|xcodebuild|gradle"
-            r"|emulator|simctl|lighthouse|perf/|(?<![\w-])build(?![\w-])|--fix|--write|--update|\s-u(\s|$)|(npm|pnpm|yarn|bun) (install|add)\b(?![^\n;&|]*--frozen-lockfile)|systemctl|\bgh ")
+            r"|emulator|simctl|lighthouse|perf/|(?<![\w-])build(?![\w-])|--fix|--write|--update|\s-u(\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\b|systemctl|\bgh ")
 NATIVE_FILE = f"{CONF}/native.json"
 NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha (o painel do Orca lê este bloco)
     "nativeQueue": True,  # false: este host não usa a fila do Orca (os outros ajustes valem)
@@ -2411,8 +2411,11 @@ def mac_source(conf, argv, job, why=None):  # None: este job não pode sair daqu
     files, bad = mac_files(conf, argv, top)
     if files is None: return no(bad)
     text = script_text(job, cwd)
+    # instalação digitada só reenche o espelho descartável; dentro de script continua barrando (costuma subir banco junto)
+    cmd = job.get("command", "")
+    checked = re.sub(r"\bnpm ci\b|\b(npm|pnpm|yarn|bun) install\b[^\n;&|]*--frozen-lockfile", "", cmd) + text[len(cmd):]
     try:
-        if not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], text): return no("macAllow/macDeny")
+        if not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], checked): return no("macAllow/macDeny")
     except re.error: return no("regex inválida")
     # existe no Mac um clone deste remoto? Sem isso o projeto NUNCA sai da VPS (nada é copiado)
     cache, k, now = state_json("mac-repos.json"), repo_key(url), time.time()

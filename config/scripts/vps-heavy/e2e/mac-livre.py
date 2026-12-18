@@ -121,6 +121,9 @@ exec sleep 120
       ok("comando build continua na VPS", not vai("sh", "-c", "pnpm build && vitest"))
       ok("npm ci antes do teste vai ao Mac", vai("sh", "-c", "npm ci && vitest"))
       ok("npm install continua na VPS", not vai("sh", "-c", "npm install x && vitest"))
+      (repo / "gate.sh").write_text("npm ci\nvitest\n")
+      ok("npm ci dentro de script continua na VPS", not vai("sh", "gate.sh"))
+      (repo / "gate.sh").unlink()
       (repo / "a.test.js").unlink()
 
     def trava_so_simulador():  # item 2 (causa confirmada)

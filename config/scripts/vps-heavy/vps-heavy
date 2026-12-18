@@ -928,9 +928,11 @@ def cost_slot(o, dur):  # o curto entra antes do 1º comum bem mais longo que ch
     return len(o)
 
 CG_ROOT = os.environ.get("VPS_HEAVY_CGROUP_ROOT", "/sys/fs/cgroup/system.slice")
+def box_scopes(pat="docker-*.scope"):  # também os contêineres criados com --cgroup-parent=<slice> (ex.: CI de peso baixo)
+    return glob.glob(f"{CG_ROOT}/{pat}") + glob.glob(f"{os.path.dirname(CG_ROOT)}/*.slice/{pat}") if os.path.basename(CG_ROOT) == "system.slice" else glob.glob(f"{CG_ROOT}/{pat}")
 DOCKER_PAT = re.compile(r"docker|supabase|podman")
 def docker_owned(snap):  # {pid do job: [contêiner]}: contêineres docker (cgroup v2) que um job rodando criou; Mac/sem cgroup: {}
-    scopes = glob.glob(f"{CG_ROOT}/docker-*.scope")
+    scopes = box_scopes()
     if not scopes: return {}
     kids, jobs = {}, []
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
@@ -1600,7 +1602,7 @@ def sim_sweep(now):  # chamada pelo freio (laço dos wrappers e `ls` com a fila 
 def outside_boxes():  # contêineres que nenhum job da fila criou, com o que gastam (só os que pesam); nunca são pausados
     try:
         owned = {c["id"] for cs in docker_owned(snapshot()).values() for c in cs}
-        scopes = [x for x in glob.glob(f"{CG_ROOT}/docker-*.scope") if x not in owned]
+        scopes = [x for x in box_scopes() if x not in owned]
     except Exception: return []
     prev, now, cur, out = jload(f"{Q}/boxcpu.json", {}), time.time(), {}, []
     names = jload(f"{Q}/boxnames.json", {})
@@ -1883,7 +1885,7 @@ def strict_holds(d):  # job rodando: a medição segura a fila agora? Sem prova 
 def meas_scan(snap, pids, owned):  # (pids com processo de medição, cego): docker na árvore e nenhum escopo para olhar dentro (macOS)
     rx = tuned_rx("measureRx")  # a raiz também conta: `sh perf/medir.sh` é a própria medição; o padrão não casa --only lighthouse-1
     ev = [p for p in list(pids) + [p for c in owned for p in c["procs"]] if p in snap and rx.search(snap[p]["args"])]
-    blind = not ev and not owned and any(DOCKER_PAT.search(snap[p]["args"]) for p in pids if p in snap) and not glob.glob(f"{CG_ROOT}/docker-*.scope")
+    blind = not ev and not owned and any(DOCKER_PAT.search(snap[p]["args"]) for p in pids if p in snap) and not box_scopes()
     return ev, blind
 def meas_pids(snap, d):  # árvore medida: a vigiada (hold) ou tudo sob o wrapper
     kids = {}
@@ -2699,6 +2701,7 @@ BRAKE_DEF = {  # uma chave por linha: o teste do painel do Orca lê este bloco; 
     "countOutside": True,
     "nice": 10,
     "ioNice": 7,
+    "cpuWeight": 400,  # cpu.weight do vpsheavy.slice: vale quando o controlador cpu está delegado ao usuário (README)
 }
 TUNE_DEF.update({
     "victimMemStepMB": 256,  # vítima do freio: diferenças menores que isto (memória, escrita em MB/s, núcleos) empatam e vence o mais novo
@@ -2851,7 +2854,7 @@ def cg_slice(c):  # MemoryHigh do slice: memória total menos a reserva do siste
     st = jload(f"{Q}/cgroup-slice.json", {})
     if time.time() - st.get("t", 0) < 60: return
     high = max(1024, hardware()[1] - c["memReserveMB"])
-    subprocess.run(["systemctl", "--user", "set-property", "--runtime", "vpsheavy.slice", f"MemoryHigh={high}M"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+    subprocess.run(["systemctl", "--user", "set-property", "--runtime", "vpsheavy.slice", f"MemoryHigh={high}M", f"CPUWeight={int(c['cpuWeight'])}"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
     save(f"{Q}/cgroup-slice.json", json.dumps({"t": time.time(), "high": high}))
 def cg_of(pid):  # /sys/fs/cgroup/... do escopo do job (só o do nosso slice), ou ""
     try:
@@ -2897,7 +2900,7 @@ def frozen_usage(m):  # o que o congelado ainda ocupa: {"memMB", "swapMB", "cont
     try:
         if cg: out["memMB"] = int(open(f"{cg}/memory.current").read()) >> 20; out["swapMB"] = int(open(f"{cg}/memory.swap.current").read()) >> 20
         for c in m.get("containers", []):
-            for x in glob.glob(f"{CG_ROOT}/docker-{c}*.scope"): out["memMB"] += int(open(f"{x}/memory.current").read()) >> 20
+            for x in box_scopes(f"docker-{c}*.scope"): out["memMB"] += int(open(f"{x}/memory.current").read()) >> 20
     except (OSError, ValueError): pass
     return out
 def paused_marker(pid): return jload(f"{PAUSED}/{pid}.json", None)

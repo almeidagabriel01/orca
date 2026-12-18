@@ -286,5 +286,13 @@ export const BRAKE_PARAMS: ParamDef[] = [
     min: 0,
     max: 7,
     step: 1
-  })
+  }),
+  num(
+    'brake.cpuWeight',
+    400,
+    'brake',
+    'Queue CPU weight',
+    'cgroup cpu.weight of the queue slice against agents and the app (100). Needs the cpu controller delegated to the user.',
+    { min: 1, max: 10000, step: 50 }
+  )
 ]

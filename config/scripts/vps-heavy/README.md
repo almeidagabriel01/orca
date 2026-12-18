@@ -245,3 +245,30 @@ Vale só para job sem histórico (`samples == 0`), salvo o mínimo garantido aba
 - `move <pid> up|down|top|bottom|to N` também reordena a faixa rápida (campo `fastAt` do job), sem entrar na ordem pesada.
 - Job rápido ocioso (`tune.idleS` sem CPU) deixa de contar nas vagas rápidas e volta a contar se usar CPU; ninguém é morto por isso.
 - Testes: `python3 e2e/correcoes.py`, `bash e2e/fila-dentro.sh` (dentro de um job da fila real).
+
+## Peso de CPU: fila, agentes e CI (cgroup v2, drop-ins reversíveis)
+
+- Causa: o controlador `cpu` para em `user.slice` (só `memory pids` delegados ao `user@<uid>.service`). Fila, agentes e app ficam num grupo só e dividem a CPU por `nice`; a fila roda em nice 10 e recebe ~1/9 de um agente em nice 0. Medido com 2 laços nice 0 no mesmo núcleo: 133 s em nice 10 contra 8,7 s com o slice da fila em peso 400 (7,5 s sozinho).
+- O CI em Docker fica em `system.slice`, que divide a raiz com `user.slice` em 100:100. Peso em contêiner (`--cpu-shares`) só reordena dentro de `system.slice`; para o CI ceder, ele precisa de um slice próprio na raiz.
+- `brake.cpuWeight` (painel, padrão 400): `CPUWeight` do `vpsheavy.slice`, aplicado junto com o `MemoryHigh`. Os slices dos agentes (`orca_ptys_*`) e o `app.slice` ficam em 100. Sem o passo 1 a chave não tem efeito.
+- Contêineres em outro slice na raiz (`--cgroup-parent=<x>.slice`) continuam em "fora da fila" e no freio.
+
+### Passo 1: delegar `cpu` ao usuário (vale na hora, sem reiniciar o `user@`)
+
+```sh
+U=$(id -u); D=/etc/systemd/system/user@$U.service.d
+sudo -n mkdir -p $D && printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo -n tee $D/vps-heavy-cpu.conf
+sudo -n systemctl daemon-reload && systemctl --user daemon-reexec
+cat /sys/fs/cgroup/user.slice/user-$U.slice/user@$U.service/cgroup.subtree_control   # deve ter cpu
+```
+
+Desfazer: `sudo -n rm $D/vps-heavy-cpu.conf && sudo -n systemctl daemon-reload && systemctl --user daemon-reexec`.
+
+### Passo 2: CI num slice de peso baixo (só com o OK do dono do CI)
+
+```sh
+printf '[Slice]\nCPUWeight=50\n' | sudo -n tee /etc/systemd/system/ci.slice && sudo -n systemctl daemon-reload
+```
+
+O script do CI cria os contêineres com `docker run --cgroup-parent=ci.slice ...`. Runners de serviço: drop-in `[Service]\nSlice=ci.slice` (vale no próximo início do runner; não reinicie job em andamento). Sob disputa o CI recebe 50/(50+100+100) da máquina; sem disputa usa toda a CPU livre.
+Desfazer: tirar a opção do script, `sudo -n rm /etc/systemd/system/ci.slice && sudo -n systemctl daemon-reload` (contêineres em andamento terminam no slice antigo).

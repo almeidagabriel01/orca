@@ -37605,9 +37605,9 @@
         "label": "Espera antes de tentar o Mac de novo",
         "description": "Espera antes da primeira nova tentativa; dobra a cada falha."
       },
-      "macWhenVpsFull": {
-        "label": "Mandar ao Mac quando a VPS está cheia",
-        "description": "Sem vaga na VPS agora e com o Mac livre, o job que pode ir começa no Mac em vez de esperar, na ordem da fila."
+      "macClientCpuPct": {
+        "label": "Cliente do simulador conta a partir desta CPU",
+        "description": "Um cliente de simulador ou emulador no Mac (simctl, adb, xcodebuild, maestro) só afasta os jobs enquanto usa ao menos esta CPU. Um cliente parado há dias, deixado por um teste, não afasta. Simulador ou emulador ligado e as travas sempre contam."
       },
       "macCheck": {
         "label": "Conferir o Mac antes de enviar",

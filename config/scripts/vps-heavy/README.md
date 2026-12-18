@@ -90,7 +90,9 @@ sem push, alterados, novos não ignorados, deleções) é espelhada em `macMirro
 lockfile, só quando ele muda. Só vai verificação (teste, tipo, lint): deploy, release, build, instalação,
 serviço desta VPS e simulador ficam. Arquivo pequeno de `/tmp` ou do home citado no comando
 (`bash /tmp/x.sh`) vai junto (ver "Mac livre" abaixo). A fila manda quando preparar e rodar lá termina
-antes de esperar aqui, e sempre que a VPS está sem vaga e o Mac livre (`macWhenVpsFull`). Falha de
+antes de esperar aqui (preparo + duração no Mac contra espera + duração na VPS, esta vezes o `slowFactor`
+do freio). Espelhos são por repositório (`<repo>/s0`, `s1`...): qualquer worktree usa um livre, de preferência
+um com as mesmas dependências já instaladas, então o preparo frio só acontece quando o lockfile muda. Falha de
 preparo: espera na VPS e tenta o Mac de novo. Falhou no Mac: a VPS repete e vale o resultado dela; se
 passar, esse comando não volta ao Mac por `macBadDays`.
 Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o OrbStack é ligado.
@@ -167,13 +169,14 @@ VPS com carga 33 e 10 esperando, Mac vazio, nada mandado para lá. Causas e o qu
   caminhos do próprio repo, que viram o espelho). Fica na VPS: pasta, arquivo maior, caminho que não existe,
   saída (`-o`, `--output*`, `--outputFile=`), cara de segredo, e script que cita outro caminho daqui ou usa `$HOME`.
   O argv e o comando originais não mudam (a VPS repete com eles). `supabase`/`docker`/`localhost` seguem em `macDeny`.
-- **Trava do simulador (`macLockRx`):** `macLocks` só barra o comando que casa a regex (simctl, emulador,
-  maestro, xcodebuild...). Antes, simulador ligado barrava todo espelho.
+- **Mac conferido (`macCheck`):** trava, simulador ou emulador ligado, freio, memória e CPU livres barram
+  qualquer comando. Cliente do simulador (`simUseRx`: simctl, adb, xcodebuild...) só barra usando ao menos
+  `macClientCpuPct` de CPU: um `simctl io` órfão parado há dias barrou todo envio de 15/12 a 17/12.
 - **Nova tentativa (`macPrepRetries` 6, `macPrepRetryS` 30 s, dobra):** preparo que falhou não desiste do Mac;
   o job espera na VPS e pede de novo, no mesmo lugar da fila (`orca queue lease --queued-at-ms`).
-- **VPS cheia (`macWhenVpsFull`, lido pelo Orca):** sem vaga na VPS agora e Mac livre, o job conferido pelo
-  script (`--mac-capable`) vai ao Mac já, na ordem. O Orca aceita o que o script conferiu mesmo fora da
-  heurística dele (`bash /tmp/x.sh`).
+- **VPS cheia:** o job conferido pelo script (`--mac-capable`) vai ao Mac só se termina antes lá. Job rodando
+  que passou da estimativa conta outro tanto do que já passou (antes, piso de segundos fazia a VPS parecer
+  livre). O Orca aceita o que o script conferiu mesmo fora da heurística dele (`bash /tmp/x.sh`).
 - **Contagem igual:** cada linha rodando do `ls --json` traz `light` (extra, faixa rápida, curta, ocioso, parado
   na trava não ocupam vaga do teto), a mesma conta do admit. O Orca usa o campo; o `ls` mostra "pesados no teto".
 - **Job muito acima da estimativa (`tune.overrunFactor` 2x o p90, `tune.overrunLogS`):** com fila esperando,

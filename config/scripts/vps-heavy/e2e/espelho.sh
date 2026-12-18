@@ -19,7 +19,7 @@ cat > $T/t.py <<PY
 import importlib.machinery, importlib.util, json, os, sys
 l = importlib.machinery.SourceFileLoader("vh", "$D/../vps-heavy"); vh = importlib.util.module_from_spec(importlib.util.spec_from_loader("vh", l)); l.exec_module(vh)
 os.makedirs(vh.Q, exist_ok=True)
-conf = vh.native_conf(); conf.update(macRoots=["~/$M/roots"], macMirrorRoot="~/$M/mirrors", macLocks=["~/$M/trava"])
+conf = vh.native_conf(); conf.update(macRoots=["~/$M/roots"], macMirrorRoot="~/$M/mirrors", macLocks=["~/$M/trava"], macExistsTtlS=0)
 def job(cmd): return {"command": " ".join(cmd), "cwd": os.getcwd(), "argv": cmd, "est": {"samples": 0}}
 def src(*cmd): return vh.mac_source(conf, list(cmd), job(list(cmd)))
 mode = sys.argv[1]
@@ -40,6 +40,11 @@ ok "clone original do Mac intacto" '[ "$(ssh $MAC "cd ~/$M/roots/repo && git rev
 ok "espelho velho removido" 'ssh $MAC "[ ! -e ~/$M/mirrors/velho/x ]"'
 git checkout -q a.txt; rm sub/novo.txt; P=$(run go)
 ok "segunda rodada volta ao estado atual" '[ "$(ssh $MAC "cd $P && cat a.txt; ls sub")" = "$(printf "v1\ns.txt")" ]'
+# o clone do Mac andou só num ref remoto depois do espelho: o bundle conta com esse commit e o espelho reaproveitado não o tem
+echo c2 > d.txt; g add d.txt; g commit -qm c2; git bundle create -q $T/b2 main
+ssh $MAC "cat > ~/$M/b2 && git -C ~/$M/roots/repo fetch -q ~/$M/b2 main:refs/remotes/origin/feature && rm ~/$M/b2" < $T/b2
+echo c3 > e.txt; g add e.txt; g commit -qm c3; P2=$(run go)
+ok "espelho reaproveitado busca do clone o commit que o bundle não leva" '[ "$P2" = "$P" ] && [ "$(ssh $MAC "cd $P && cat d.txt e.txt")" = "$(printf "c2\nc3")" ]'
 ssh $MAC "mkdir ~/$M/trava"
 ok "trava de simulador ocupada: job de simulador não vai" '[ "$(run locked-sim 2>/dev/null)" = NONE ]'
 ok "trava de simulador ocupada: job sem simulador também espera" '[ "$(run locked 2>/dev/null)" = NONE ]'

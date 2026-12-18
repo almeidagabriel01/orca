@@ -37266,9 +37266,9 @@
         "label": "Wait before retrying the Mac",
         "description": "Wait before the first retry; it doubles after each failure."
       },
-      "macWhenVpsFull": {
-        "label": "Send to the Mac when the VPS is full",
-        "description": "With no VPS slot now and the Mac free, a job that can go starts on the Mac instead of waiting, in queue order."
+      "macClientCpuPct": {
+        "label": "Simulator client counts from this CPU",
+        "description": "A simulator or emulator client on the Mac (simctl, adb, xcodebuild, maestro) keeps jobs away only while it uses at least this much CPU. A client stopped for days, left behind by a test, does not. A booted simulator or emulator and the locks always count."
       },
       "macCheck": {
         "label": "Check the Mac before sending",

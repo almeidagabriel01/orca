@@ -1948,7 +1948,7 @@ NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha
     "macLockRx": r"simctl|emulator|maestro|xcodebuild|detox|appium|\badb\b|expo run|flutter|fastlane",  # só quem casa espera macLocks
     "macPrepRetries": 6,  # preparo do espelho falhou: tenta de novo até N vezes enquanto espera na VPS
     "macPrepRetryS": 30,  # espera antes da 1ª nova tentativa; dobra a cada falha
-    "macWhenVpsFull": True,  # lido pelo Orca: VPS sem vaga agora e Mac livre, o job que pode ir começa no Mac
+    "macClientCpuPct": 1,  # cliente do simulador (simctl, adb, xcodebuild...) só barra o Mac usando ao menos esta % de CPU; parado (órfão) não
 }
 def native_conf():
     env = os.environ.get("VPS_HEAVY_NATIVE")
@@ -2151,7 +2151,7 @@ try:
     if os.path.exists(bundle):
         # espelho reaproveitado sem um commit base do bundle (o clone andou depois): busca do clone e tenta de novo
         if subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, "HEAD"], capture_output=True).returncode:
-            git("fetch", "-q", "--no-tags", q["clone"], "+refs/heads/*:refs/vh-clone/*"); git("fetch", "-q", "--no-tags", bundle, "HEAD")
+            git("fetch", "-q", "--no-tags", q["clone"], "+refs/*:refs/vh-clone/*"); git("fetch", "-q", "--no-tags", bundle, "HEAD")
     elif subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["head"]], capture_output=True).returncode:
         git("fetch", "-q", q["clone"], q["head"])
     git("checkout", "-qf", "--detach", q["head"]); git("clean", "-qfd")
@@ -2354,8 +2354,7 @@ for p in map(os.path.expanduser, q["locks"]):
             except OSError: bad.append("trava " + p)
 rows = [l.strip().split(None, 1) for l in subprocess.run(["ps", "-Ao", "pcpu=,args="], capture_output=True, text=True).stdout.splitlines() if "q = json.loads(sys.stdin.read())" not in l and len(l.split()) > 1]
 m = re.search(q["rx"], "\n".join(a for _, a in rows), re.M)
-# cliente (simctl, adb, xcodebuild...) só conta usando CPU agora: um parado há dias (simctl io órfão) não ocupa o Mac
-m = m or next((re.search(q["client"], a) for c, a in rows if q.get("client") and float(c.replace(",", ".")) >= 1 and re.search(q["client"], a)), None)
+m = m or next((re.search(q["client"], a) for c, a in rows if q.get("client") and float(c.replace(",", ".")) >= q["clientPct"] and re.search(q["client"], a)), None)
 if m: bad.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")
 try:
     j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout)
@@ -2368,7 +2367,7 @@ print(json.dumps({"bad": bad}))
 '''
 def mac_ready(conf, alias, need_mb, cpu=0):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
     if not conf.get("macCheck", True): return []
-    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "need": need_mb, "cpu": cpu}
+    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu}
     try:
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
         return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]

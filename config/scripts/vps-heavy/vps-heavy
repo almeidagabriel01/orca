@@ -902,11 +902,12 @@ def job_facts(d):  # o que a medição precisa de cada job: espera, faixa, estim
             "dkey": d.get("dkeyRun") or d.get("inputKey") or d.get("dkey"), "sha": d.get("sha"), "pid": d.get("pid"), "needMB": e.get("memMB"),
             "est": e or None,
             "native": bool(d.get("nativeId")), "movedFrom": d.get("movedFrom")}
-def hist_write(r):
+def hist_write(r, path=None):  # path: outro jsonl com a mesma rotação (slow-cases)
+    path = path or HIST
     try:
-        with open(HIST, "a") as f: f.write(json.dumps(r) + "\n")
-        if os.path.getsize(HIST) > tune("histMaxMB") << 20:
-            with Control(): save(HIST, "".join(open(HIST).readlines()[-tune("histKeep"):]))
+        with open(path, "a") as f: f.write(json.dumps(r) + "\n")
+        if os.path.getsize(path) > tune("histMaxMB") << 20:
+            with Control(): save(path, "".join(open(path).readlines()[-tune("histKeep"):]))
     except OSError: pass
 def hist_event(kind, d, **kw):  # linha que não é execução (desistiu sem vaga, hold): kind marca, a estimativa ignora
     hist_write({"t": int(time.time()), "kind": kind, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), **job_facts(d), **kw})
@@ -1217,7 +1218,43 @@ def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos roda
     for p in set(pts) - live: del pts[p]
     return round(num / den, 2) if n >= tune("slowMinJobs") and den > 0 else None
 def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sinais, jobs juntos, carga de fora, fator provável) e devolve-o; None se não deu
-    return None
+    # fator = maior nota 0..1: cpu-fila (necessidade da fila ÷ núcleos), cpu-fora (CPU de fora ÷ núcleos), memoria (PSI/swap ÷ limiar do freio),
+    # disco (PSI io ÷ limiar), combinacao (2+ jobs da mesma classe, todos com ritmo > 1,5x o normal). normalCpu = mediana das execuções ok da mesma chave
+    try:
+        s, c = brake_signals(), brake_conf(True)
+        ncpu, mem = hardware()
+        norm = {}
+        try:
+            for l in open(HIST):
+                try: r = json.loads(l)
+                except ValueError: continue
+                if r.get("rc") == 0 and r.get("cpu") is not None and not r.get("kind"): norm.setdefault(r.get("k"), []).append(r["cpu"])
+        except OSError: pass
+        crx, jobs, heavy = tuned_rx("classRx", re.I), [], 0
+        for d in running_jobs():
+            if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold"): heavy += 1
+            e, k = est_of(d), job_key(d)
+            m = crx.search(job_text(d).lower()); el = max(0, int(now - (d.get("startedAt") or now))); p50 = e.get("p50S") or e.get("durationS")
+            v = sorted(norm.get(k, []))
+            jobs.append({"pid": d["pid"], "key": k, "cls": m.group(0) if m else None, "need": e["cpu"], "got": d.get("cpuNow"), "elapsedS": el, "p50S": p50,
+                         "pace": round(el / p50, 2) if p50 else None, "normalCpu": v[len(v) // 2] if v else None})
+        out = outside_totals(); need = round(sum(j["need"] for j in jobs), 2)
+        cls = {}
+        for j in jobs:
+            if j["cls"]: cls.setdefault(j["cls"], []).append(j["pace"] or 0)
+        swap = s.get("swapIO", 0) / c["swapIoHigh"] if s.get("swapPct", 0) >= c["swapPctMin"] else 0
+        scores = {"cpu-fila": need / ncpu, "cpu-fora": sum(o["cpu"] for o in out.values()) / 100 / ncpu,
+                  "memoria": max(max(s["mem"], s["memFull"] * 2) / c["memPsiHigh"], swap), "disco": s["io"] / c["ioPsiHigh"],
+                  "combinacao": float(any(len(p) >= 2 and min(p) > 1.5 for p in cls.values()))}
+        factor = max(scores, key=scores.get)  # escolhe pela nota bruta (acima de 1 desempata); grava cortada em 0..1
+        scores = {k: round(min(1.0, max(0.0, v)), 2) for k, v in scores.items()}
+        case = {"t": int(now), "hw": [ncpu, mem], "ratio": ratio, "psi": {k: s.get(k, 0) for k in ("cpu", "mem", "memFull", "io", "ioSome")},
+                "loadPerCore": s.get("load"), "swapPct": s.get("swapPct"), "availMB": s.get("availMB"), "heavy": heavy, "jobs": jobs, "queueNeed": need,
+                "outside": out, "factor": factor, "scores": scores}
+        hist_write(case, f"{Q}/slow-cases.jsonl")
+        brake_log("slow-case", 0, f"fator provável: {factor}", scores=scores)
+        return case
+    except Exception: return None
 def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo legível, editável no painel)
     return None
 def rule_wait(d, e, n, now):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa

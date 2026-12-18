@@ -259,10 +259,13 @@ Vale só para job sem histórico (`samples == 0`), salvo o mínimo garantido aba
 U=$(id -u); D=/etc/systemd/system/user@$U.service.d
 sudo -n mkdir -p $D && printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo -n tee $D/vps-heavy-cpu.conf
 sudo -n systemctl daemon-reload && systemctl --user daemon-reexec
+systemctl --user set-property --runtime vpsheavy.slice CPUWeight=400   # a fila faz isso a cada job; é o que liga o cpu no user@
 cat /sys/fs/cgroup/user.slice/user-$U.slice/user@$U.service/cgroup.subtree_control   # deve ter cpu
 ```
 
-Desfazer: `sudo -n rm $D/vps-heavy-cpu.conf && sudo -n systemctl daemon-reload && systemctl --user daemon-reexec`.
+Desfazer: `systemctl --user revert vpsheavy.slice && sudo -n rm $D/vps-heavy-cpu.conf && sudo -n systemctl daemon-reload && systemctl --user daemon-reexec` (para a fila não religar: `brake.cgroup` false, ou versão sem `cpuWeight`).
+
+Medido em 18/12 00:49–00:57 (PSI cpu 65–80%, CI rodando): 2 processos de CPU fixa pela fila, rodadas intercaladas. Parte de um núcleo recebida por processo: 0,21–0,62 (mediana 0,38) sem cpu delegado; 0,54–0,80 (mediana 0,63) com. Pares seguidos: 22,7→15,8 s, 13,8→10,9 s, 16,0→11,2 s. Peso 100 e 400 deram o mesmo nessa hora: o ganho veio de tirar a disputa por nice.
 
 ### Passo 2: CI num slice de peso baixo (só com o OK do dono do CI)
 

@@ -7,6 +7,7 @@ import type { AgentSessionOptionChoice } from '../../agent-session-wire'
 import type { AgentSessionOptionsResult } from '../protocol/agent-session-options-result'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 import { usesModelSpecificAcpEfforts } from './agent-model-catalog-ownership'
+import { isModelCompatibleWithAgent } from './agent-model-compatibility'
 import { unlistedModelLabel } from './model-id-label'
 
 export function structuredModelEfforts(
@@ -113,10 +114,14 @@ export function structuredAgentSessionOptionCatalog(
   result: AgentSessionOptionsResult,
   agent: AgentType
 ): AgentSessionOptionCatalog {
-  const models: CatalogModel[] = result.models.map((model) =>
-    discoveredModel(model, result.fastModeSupport?.supported === true, agent)
-  )
-  if (result.current.model && !models.some((model) => model.id === result.current.model)) {
+  const models: CatalogModel[] = result.models
+    .filter((model) => isModelCompatibleWithAgent(agent, model.id))
+    .map((model) => discoveredModel(model, result.fastModeSupport?.supported === true, agent))
+  if (
+    result.current.model &&
+    isModelCompatibleWithAgent(agent, result.current.model) &&
+    !models.some((model) => model.id === result.current.model)
+  ) {
     models.push({
       id: result.current.model,
       label: unlistedModelLabel(agent, result.current.model),

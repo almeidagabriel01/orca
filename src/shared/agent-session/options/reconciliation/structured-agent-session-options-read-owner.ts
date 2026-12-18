@@ -30,6 +30,7 @@ type ReadContext = {
 }
 
 type ReadSnapshot = {
+  owner: readonly unknown[] | null
   optionState: StructuredAgentSessionOptionState
   support: {
     result: AgentSessionOptionsResult
@@ -54,7 +55,7 @@ const applyKeepingIdentity = (
 export function createStructuredAgentSessionOptionsReadOwner(
   seed: StructuredAgentSessionOptionState
 ) {
-  let snapshot: ReadSnapshot = { optionState: seed, support: null }
+  let snapshot: ReadSnapshot = { owner: null, optionState: seed, support: null }
   let previous: ReadContext | undefined
   let lease: (ReadContext & { key: string }) | undefined
   let leases = 0
@@ -157,7 +158,7 @@ export function createStructuredAgentSessionOptionsReadOwner(
           ? before.support
           : { result, owner: attached.owner, sessionId: attached.sessionId, fence: attached.fence }
       if (optionState !== before.optionState || support !== before.support) {
-        snapshot = { optionState, support }
+        snapshot = { owner: attached.owner, optionState, support }
       }
       attached.accepted?.()
       attached.controller.retire(completed)
@@ -175,6 +176,8 @@ export function createStructuredAgentSessionOptionsReadOwner(
   }
   return {
     getSnapshot: () => snapshot,
+    isOwnedBy: (owner: readonly unknown[]) =>
+      snapshot.owner === null || same(snapshot.owner, owner),
     supportFor: (owner: readonly unknown[]) =>
       snapshot.support && same(snapshot.support.owner, owner) ? snapshot.support : null,
     subscribe: (listener: () => void) => {
@@ -235,9 +238,12 @@ export function createStructuredAgentSessionOptionsReadOwner(
         // Support stays tagged with its session; consumers filter by session, so it bridges a re-pair.
         snapshot = {
           ...snapshot,
+          owner: context.owner,
           optionState: sameOwner ? { ...kept, permissionMode: current.permissionMode } : kept
         }
         notify()
+      } else if (snapshot.owner === null) {
+        snapshot = { ...snapshot, owner: context.owner }
       }
       previous = context
       const attached = { ...context, key: String(++leases) }
@@ -254,10 +260,14 @@ export function createStructuredAgentSessionOptionsReadOwner(
     },
     receiveCatalog(
       catalog: AgentSessionModelCatalogResult | null,
-      _event: 'demand' | 'progress' | 'settled'
+      _event: 'demand' | 'progress' | 'settled',
+      forAgent?: string
     ) {
       const context = lease
       if (!context) {
+        return
+      }
+      if (forAgent !== undefined && snapshot.optionState.record.agent !== forAgent) {
         return
       }
       updateOptionState((state) =>

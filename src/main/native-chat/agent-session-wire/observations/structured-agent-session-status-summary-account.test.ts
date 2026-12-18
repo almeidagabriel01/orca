@@ -4,8 +4,11 @@ import { agentSessionRecordFixture } from '../../../../shared/agent-session/life
 import { projectStructuredAgentSessionStatusState } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import {
   claudeLaunchedAccount,
+  renamedStructuredStatusSummary,
   structuredAgentSessionStatusSummary
 } from './structured-agent-session-status-summary'
+import { savedStructuredAgentSessionStatus } from './structured-agent-session-saved-status'
+import { structuredAgentSessionOptionStamp } from '../../../../shared/agent-session/options/reconciliation/structured-agent-session-option-state'
 
 const summaryOf = (accountChoice: string | undefined, launchAccountChoice: string | undefined) => {
   const saved = agentSessionRecordFixture()
@@ -49,4 +52,39 @@ it('reports the Claude account a chat launched on from the folder recorded at la
   expect(claudeLaunchedAccount(agentSessionConversationView(agentSessionRecordFixture()))).toBe(
     undefined
   )
+})
+
+it('preserves accountChoice in saved resting status and updates it on ProOps -> Beyond switches', () => {
+  const saved = { ...agentSessionRecordFixture(), accountChoice: 'beyond' }
+  const resting = savedStructuredAgentSessionStatus(agentSessionConversationView(saved))
+  expect(resting.accountChoice).toBe('beyond')
+
+  const before = summaryOf('proops', 'proops')
+  const switchedRecord = agentSessionConversationView({
+    ...agentSessionRecordFixture(),
+    accountChoice: 'beyond'
+  })
+  const updated = renamedStructuredStatusSummary(
+    before,
+    {
+      getConversation: () => switchedRecord,
+      launchAccountChoice: (record) => record.accountChoice
+    },
+    switchedRecord.sessionId
+  )
+  expect(updated?.accountChoice).toBe('beyond')
+  expect(structuredAgentSessionOptionStamp(updated ?? undefined)).not.toBe(
+    structuredAgentSessionOptionStamp(before)
+  )
+
+  const clearedRecord = agentSessionConversationView(agentSessionRecordFixture())
+  const cleared = renamedStructuredStatusSummary(
+    updated!,
+    {
+      getConversation: () => clearedRecord,
+      launchAccountChoice: () => undefined
+    },
+    clearedRecord.sessionId
+  )
+  expect(cleared?.accountChoice).toBeUndefined()
 })

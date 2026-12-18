@@ -12,6 +12,7 @@ import { chatPaneKey } from '../../../../shared/agent-session/view/structured-ag
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useNativeChatRewindHost } from './messages/actions/use-native-chat-rewind-host'
 import { useStructuredAgentSessionHostExecution } from '@/components/native-chat/session/status/structured-agent-session-status-hooks'
+import { resolveStructuredChatActiveAgent } from '@/runtime/native-chat/session-identity/last-known-chat-selection'
 
 export function useNativeChatStructuredSessionController(
   props: Omit<NativeChatStructuredViewProps, 'mode'>,
@@ -19,7 +20,12 @@ export function useNativeChatStructuredSessionController(
 ) {
   // The host's own word on whether the provider child has answered startup yet.
   const hostExecution = useStructuredAgentSessionHostExecution(props.sessionId, props.target)
-  const activeAgent = hostExecution.agent ?? props.agent
+  const activeAgent = resolveStructuredChatActiveAgent(
+    props.target,
+    props.sessionId,
+    hostExecution.agent,
+    props.agent
+  )
   const activeProps = activeAgent === props.agent ? props : { ...props, agent: activeAgent }
   const paneKey = chatPaneKey(props.sessionId)
   const isBotChat =
@@ -39,6 +45,7 @@ export function useNativeChatStructuredSessionController(
     queueFollowUps,
     hostStopping: hostExecution.stopping,
     hostOptionStamp: hostExecution.optionStamp,
+    ...(hostExecution.accountChoice ? { hostAccountChoice: hostExecution.accountChoice } : {}),
     providerStarting: hostExecution.phase === 'starting',
     // A start's own verdict (a signed-out agent) exists only once that start is proven.
     providerRunning: hostExecution.phase === 'ready',

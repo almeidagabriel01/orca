@@ -159,7 +159,8 @@ function hostExecutionKey(summary: AgentSessionStatusSummary | undefined): strin
     summary.stopping ? 1 : 0,
     structuredAgentSessionOptionStamp(summary),
     summary.agent ?? null,
-    summary.stagedTargetSelection ?? null
+    summary.stagedTargetSelection ?? null,
+    summary.accountChoice ?? null
   ])
 }
 
@@ -172,6 +173,7 @@ export function useStructuredAgentSessionHostExecution(
   stopping: boolean
   optionStamp: string
   agent: string | null
+  accountChoice: string | undefined
   stagedTargetSelection: StructuredAgentSessionTargetSelection | null | undefined
 } {
   const { feed, subscribe } = useSessionFeed(sessionId, target)
@@ -187,21 +189,24 @@ export function useStructuredAgentSessionHostExecution(
         stopping: false,
         optionStamp: '',
         agent: null,
+        accountChoice: undefined,
         stagedTargetSelection: undefined
       }
     }
-    const [phaseRaw, stoppingRaw, optionStamp, agentRaw, stagedTargetSelection]: [
+    const [phaseRaw, stoppingRaw, optionStamp, agentRaw, stagedTargetSelection, accountChoiceRaw]: [
       string | null,
       number,
       string,
       string | null,
-      StructuredAgentSessionTargetSelection | null
+      StructuredAgentSessionTargetSelection | null,
+      string | null
     ] = JSON.parse(key)
     return {
       phase: phaseRaw === 'starting' || phaseRaw === 'ready' ? phaseRaw : null,
       stopping: stoppingRaw === 1,
       optionStamp: optionStamp ?? '',
       agent: agentRaw || null,
+      accountChoice: accountChoiceRaw || undefined,
       stagedTargetSelection: stagedTargetSelection ?? null
     }
   }, [key])

@@ -84,6 +84,7 @@ export function commitAgentSessionProviderSwitch(
     providerContextBoundary: _previousBoundary,
     launchedAccount: _launchedAccount,
     acquiredAccount: _acquiredAccount,
+    accountChoice: previousAccountChoice,
     launchArgs: _launchArgs,
     options: _previousOptions,
     permissionMode: _previousPermissionMode,
@@ -92,6 +93,10 @@ export function commitAgentSessionProviderSwitch(
     stagedTargetSelection: previousStaged,
     ...kept
   } = withoutAgentSessionInstructionsKey(record)
+  const keptAccountChoice =
+    commit.provider === record.provider && previousAccountChoice
+      ? { accountChoice: previousAccountChoice }
+      : {}
   const keptStaged =
     previousStaged && previousStaged.agent !== commit.provider
       ? { stagedTargetSelection: previousStaged }
@@ -120,6 +125,7 @@ export function commitAgentSessionProviderSwitch(
       lease: nextLease,
       ...(cleanOptions ? { options: cleanOptions } : {}),
       ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
+      ...keptAccountChoice,
       ...keptStaged,
       ...divider,
       updatedAt: commit.now
@@ -142,6 +148,7 @@ export function commitAgentSessionProviderSwitch(
     ...(cleanOptions ? { options: cleanOptions } : {}),
     ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
     ...(commit.handoff ? { providerHandoff: commit.handoff } : {}),
+    ...keptAccountChoice,
     ...keptStaged,
     ...divider,
     updatedAt: commit.now

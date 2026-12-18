@@ -93,12 +93,13 @@ export function switchedAgentSessionRecord(
   if (change.kind === 'account') {
     return moved
   }
-  // Another agent: its options, launch args, launches and conversation are the old agent's.
+  // Another agent: its options, launch args, launches, staged target and conversation are the old agent's.
   const {
     options: _options,
     launchArgs: _launchArgs,
     launchedAccount: _launched,
     acquiredAccount: _acquired,
+    stagedTargetSelection: _staged,
     permissionMode,
     ...fresh
   } = withoutAgentSessionInstructionsKey(moved)

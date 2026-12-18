@@ -30,7 +30,10 @@ import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-tar
 import { onProviderAccountOrderChanged } from '@/lib/provider-account-order-window-event'
 import { createStructuredAgentSessionOptionsReadOwner } from '../../../../../../../shared/agent-session/options/reconciliation/structured-agent-session-options-read-owner'
 
-import { firstFrameOptionState } from './structured-agent-session-option-first-frame'
+import {
+  firstFrameOptionState,
+  rememberAnsweredChatOptionState
+} from './structured-agent-session-option-first-frame'
 
 /** The picker's option state for one session: seeded, kept across its fences, re-read each turn. */
 export function useStructuredAgentSessionOptionState(args: {
@@ -74,12 +77,12 @@ export function useStructuredAgentSessionOptionState(args: {
       firstFrameOptionState(agent, target, {
         newLaunch,
         seedsModel,
+        sessionId,
         ...(worktree ? { worktree } : {})
       })
     )
   )
   const readerSnapshot = useSyncExternalStore(reader.subscribe, reader.getSnapshot)
-  const { optionState } = readerSnapshot
   const authority = structuredSessionSelectionAuthority(target)
   const controller = structuredSessionSelectionController(target, sessionId, agent)
   const hostKey = structuredAgentSessionHostKey(target)
@@ -87,6 +90,19 @@ export function useStructuredAgentSessionOptionState(args: {
     () => [agent, sessionId, hostKey, identity, controller],
     [agent, sessionId, hostKey, identity, controller]
   )
+  // Reused surface slots switch chats before attach() runs; never expose another chat/agent's state.
+  const owned = reader.isOwnedBy(owner) && readerSnapshot.optionState.record.agent === agent
+  const optionState = owned
+    ? readerSnapshot.optionState
+    : firstFrameOptionState(agent, target, {
+        newLaunch,
+        seedsModel,
+        sessionId,
+        ...(worktree ? { worktree } : {})
+      })
+  useEffect(() => {
+    rememberAnsweredChatOptionState(target, sessionId, agent, owned, optionState)
+  }, [target, sessionId, agent, owned, optionState])
   const acceptedSupport = recomputeOn([readerSnapshot], () => reader.supportFor(owner))
   // Projected once per accepted answer so consumers keep stable references between answers.
   const conversationSupport = useMemo(
@@ -120,9 +136,16 @@ export function useStructuredAgentSessionOptionState(args: {
     optionStateRef,
     activeOptionRecordRef,
     updateOptionState,
-    receiveCatalog,
+    receiveCatalog: rawReceiveCatalog,
     invalidate: rereadOptions
   } = reader
+  const receiveCatalog = useCallback(
+    (
+      catalog: Parameters<typeof rawReceiveCatalog>[0],
+      event: Parameters<typeof rawReceiveCatalog>[1]
+    ) => rawReceiveCatalog(catalog, event, agent),
+    [rawReceiveCatalog, agent]
+  )
   const takesSelection = useStructuredAgentSessionHostCapability(
     target,
     AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY
@@ -148,6 +171,7 @@ export function useStructuredAgentSessionOptionState(args: {
           firstFrameOptionState(agent, target, {
             newLaunch,
             seedsModel,
+            sessionId,
             ...(worktree ? { worktree } : {})
           }),
         controller,

@@ -744,8 +744,8 @@ def capacity(run=None):
     live = [d for d in (running_jobs() if run is None else run) if not is_idle(d) and not d.get("hold") and not paused_marker(d["pid"])]
     cpu_res = sum(cpu_need(d, ramp) for d in live if ramp and not est_of(d)["samples"] and time.time() - (d.get("startedAt") or 0) < ramp)
     used = sum(d.get("cpuNow") or 0 for d in live)
-    need = sum(max(est_of(d)["cpu"], d.get("cpuNow") or 0) for d in live)  # medido encolhe com a disputa; a necessidade, não
-    return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(max(used + cpu_res, need), 2), "cpuDemand": round(max(busy + cpu_res, busy - used + need), 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
+    need = sum(max(est_of(d)["cpu"], d.get("cpuNow") or 0) if est_of(d)["samples"] else d.get("cpuNow") or 0 for d in live)  # medido encolhe com a disputa; a necessidade do histórico, não
+    return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(need + cpu_res, 2), "cpuDemand": round(busy - used + need + cpu_res, 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
             "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
 def job_text(d):  # comando + conteúdo dos scripts citados nos primeiros argumentos
@@ -1171,7 +1171,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         head = False
     if fixed_slots() is None:
         if over or sl: drop_raises()
-        elif slack and not c["inUse"]: raise_slots()
+        elif slack and not c["inUse"] and cpu_psi() < tune("slowPsi"): raise_slots()
     return out, c
 
 TUNE_DEF.update({
@@ -1198,7 +1198,7 @@ TUNE_DEF.update({
     "unknownCpuMinS": 180,  # só execuções de job sem histórico que duraram isto contam (o curto não chega a pesar)
     "waitNoticeS": 900,  # esperando há mais que isto: avisa uma vez quem lançou (motivo e o que falta); de novo só se o motivo mudar; 0 desliga
 })
-if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0)  # Mac: regras de uso do dono ficam como estão
+if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # Mac: regras de uso do dono ficam como estão
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
     st = jload(SLOW, {})
     return st if st.get("on") and time.time() - st.get("ts", 0) < brake_conf(True)["stateMaxAgeS"] else {}
@@ -1218,7 +1218,7 @@ def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos roda
     return round(num / den, 2) if n >= tune("slowMinJobs") and den > 0 else None
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
     st = jload(SLOW, {}); r = st.get("ratio")
-    return round(min(10.0, 1 / r), 2) if r and r < 1 and time.time() - st.get("ts", 0) < brake_conf(True)["stateMaxAgeS"] else 1.0
+    return round(min(10.0, 1 / r), 2) if r and r < 1 and slow_state() else 1.0
 def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentidão com histerese e grava em SLOW
     st = jload(SLOW, {})
     if now - st.get("ts", 0) < 4: return

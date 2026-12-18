@@ -5,7 +5,6 @@ import { readHostNative, readObject } from './vps-heavy-computed'
 /** Chaves do `brake` em native.json que o Orca lê; padrões iguais aos do script (BRAKE_DEF). */
 const BRAKE_READ_DEFAULTS = {
   stateMaxAgeS: 60,
-  cpuPsiHigh: 80,
   memPsiLow: 3,
   ioPsiLow: 15,
   ioSomeHigh: 90,
@@ -34,7 +33,7 @@ export function numberAt(obj: unknown, key: string, fallback: number): number {
 
 /** Estado do freio que o script gravou; velho (passou de `brake.stateMaxAgeS`) não vale. */
 export async function readBrake(dir: string, nowMs = Date.now()): Promise<BrakeReading> {
-  const { brake } = await readHostNative(dir)
+  const { brake, tune } = await readHostNative(dir)
   const conf = (key: keyof typeof BRAKE_READ_DEFAULTS): number =>
     numberAt(brake, key, BRAKE_READ_DEFAULTS[key])
   const state = await readObject(path.join(dir, 'brake-state.json'))
@@ -51,7 +50,7 @@ export async function readBrake(dir: string, nowMs = Date.now()): Promise<BrakeR
   const pressure =
     typeof signals === 'object' && signals !== null
       ? state.slow === true ||
-        sig('cpu') >= conf('cpuPsiHigh') ||
+        sig('cpu') >= numberAt(tune, 'slowPsi', 60) ||
         sig('mem') >= conf('memPsiLow') ||
         sig('memFull') >= conf('memPsiLow') / 2 ||
         sig('io') >= conf('ioPsiLow') ||

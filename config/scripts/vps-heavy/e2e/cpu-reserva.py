@@ -119,9 +119,10 @@ def main(t):
         b.g["running_jobs"] = lambda: run
         assert not b.g["slow_state"](), "carga de fora (a fila usa pouco da CPU) não liga a lentidão"
         w = b.walk(run, wait)
-        assert w[str(wait[0]["pid"])] is None, "o mínimo garantido segue entrando com a CPU cheia por fora"
-        assert sum(x is None for x in w.values()) <= 3, w  # mas o teto duro limita
-    check("CPU cheia por carga de fora: mínimo garantido entra, o teto duro limita", outside)
+        assert all(x and x["code"] == "cpu" for x in w.values()), w  # o mínimo só vale com folga real
+        b.fake(**{"fake-cpu": 6}); w = b.walk(run, wait)
+        assert w[str(wait[0]["pid"])] is None and sum(x is None for x in w.values()) <= 6, w  # com folga, entra o que cabe
+    check("CPU cheia por carga de fora: nem o mínimo garantido entra; com folga, entra o que cabe", outside)
 
     def prio():
         b = Box(t, "prio"); run = b.load(5, now=2.0); b.fake(**{"fake-cpu": 10}); b.psi(10)
@@ -154,11 +155,36 @@ def main(t):
         # job COM histórico: o garantido ignora a carga de fora, mas não passa da CPU que a própria fila precisa
         run = [b.job(cpu=0.46, samples=3, cpuNow=2.0) for _ in range(3)]; b.fake(**{"fake-cpu": 12}); b.psi(60)
         w = b.job("waiting", cpu=0.46, samples=3, startedAt=None)
-        assert b.walk(run, [w])[str(w["pid"])] is None, "a fila precisa de 6,5 de 12: entra"
+        assert b.walk(run, [w])[str(w["pid"])]["code"] == "cpu", "CPU real cheia: nem o garantido entra"
+        b.fake(**{"fake-cpu": 6})
+        assert b.walk(run, [w])[str(w["pid"])] is None, "a fila precisa de 6,5 de 12 e há folga real: entra"
         run = [b.job(cpu=4.0, samples=3, cpuNow=1.0) for _ in range(3)]  # medido baixo pela disputa; a necessidade é 4 cada
         r = b.walk(run, [w])[str(w["pid"])]
         assert r and r["code"] == "cpu", r
-    check("job com histórico: o garantido conta a CPU que a fila precisa, não a medida", known)
+    check("job com histórico: entra com folga real; sensível conta a CPU que a fila precisa, não a medida", known)
+
+    def real_queue():
+        b = Box(t, "queue"); run = [b.job(cpu=2.0, samples=3, cpuNow=2.0, command="npm run build")]; b.fake(**{"fake-cpu": 4}); b.psi(0)
+        w = b.job("waiting", cpu=1.0, samples=3, startedAt=None, command="npm run lint")
+        assert b.walk(run, [w])[str(w["pid"])] is None, "folga real: entra"
+        b.fake(**{"fake-load": 30}); b.psi(100)  # carga 30 em 12 (a noite real) e PSI alta: fila de CPU real
+        r = b.walk(run, [w])[str(w["pid"])]; assert r and r["code"] == "cpu" and r.get("queued"), r
+        b.fake(**{"fake-load": 2})
+        # sensível rodando (e2e): o medido baixo engana; a soma das necessidades (4 + 3×2,5 + 1 > 12) segura
+        run = [b.job(cpu=4.0, samples=3, cpuNow=1.0, command="npx playwright test")] + [b.job(cpu=2.5, samples=3, cpuNow=1.0, command="npm run build") for _ in range(3)]
+        r = b.walk(run, [w])[str(w["pid"])]; assert r and r["code"] == "cpu" and r.get("sensitive"), r
+        run = [b.job(cpu=4.0, samples=3, cpuNow=1.0, command="npm run x")] + run[1:]
+        assert b.walk(run, [w])[str(w["pid"])] is None, "sem sensível, a CPU real (4 de 12) decide"
+    check("fila de CPU real (carga e PSI) e job sensível rodando seguram qualquer pesado", real_queue)
+
+    def kin():
+        b = Box(t, "kin"); g = b.g
+        rows = [{"t": i, "k": f"bash -lc echo {i}\nnpx playwright test", "proj": "a", "cwd": "/w/p/a", "cpu": c, "durationS": d, "rc": 1, "hw": [12, 49152], "familyVersion": 1}
+                for i, (c, d) in enumerate(((0.9, 8000), (3.2, 4800), (1.5, 6500)))]
+        Path(g["HIST"]).write_text("".join(json.dumps(r) + "\n" for r in rows))
+        e = g["estimate"]({"command": "bash -lc echo novo\nnpx playwright test", "cwd": "/w/p/a", "argv": []})
+        assert e["samples"] == 0 and e["cpu"] == 3.2 and e["p50S"] == 6500 and e["sensitive"], e  # mesmo script na mesma pasta: CPU e ritmo dele
+    check("sem histórico: a família parecida (mesma pasta e script) dá CPU e ritmo", kin)
 
     def unknown():
         b = Box(t, "unk"); g = b.g

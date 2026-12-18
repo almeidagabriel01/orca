@@ -679,7 +679,9 @@ def cpu_busy():  # núcleos ocupados de verdade; o loadavg conta quem espera E/S
         val = (1 - (idle - prev["idle"]) / (tot - prev["tot"])) * hardware()[0] if prev and tot > prev["tot"] else os.getloadavg()[0]
         if not prev or time.time() - prev["t"] >= 2:
             tmp = f"{CPUSTAT}.{os.getpid()}"
-            try: open(tmp, "w").write(json.dumps({"t": time.time(), "tot": tot, "idle": idle, "val": val})); os.replace(tmp, CPUSTAT)
+            # média móvel (constante tune cpuAvgS): o instantâneo de 2 s pega um vale e deixa entrar com a máquina cheia
+            ew = val if not prev or "ew" not in prev else prev["ew"] + (val - prev["ew"]) * (1 - math.exp(-(time.time() - prev["t"]) / max(1, tune("cpuAvgS"))))
+            try: open(tmp, "w").write(json.dumps({"t": time.time(), "tot": tot, "idle": idle, "val": val, "ew": ew})); os.replace(tmp, CPUSTAT)
             except OSError: pass
         return val
     out = subprocess.run(["ps", "-Ao", "%cpu="], capture_output=True, text=True).stdout
@@ -707,9 +709,20 @@ def mac_in_use():  # macOS: teclado/mouse (também pelo acesso remoto) há menos
 def busy_now():
     fc = fake("fake-cpu")
     return fc if fc is not None else cpu_busy()
+def cpu_real():  # núcleos ocupados de verdade (nice incluso): o maior entre o instante e a média móvel
+    b = busy_now()
+    if SD or not LINUX: return b
+    return max(b, jload(CPUSTAT, {}).get("ew", b))
+def cpu_queued():  # a máquina real tem fila de CPU: carga por núcleo e PSI juntas (só a carga engana com E/S; só a PSI, com rajada curta)
+    load = fake("fake-load") if SD else os.getloadavg()[0]
+    return load is not None and load / hardware()[0] >= tune("admitLoadPerCore") and cpu_psi() >= tune("admitPsi")
 def cpu_need(d, ramp):  # job SEM histórico na subida: núcleos que ainda vai tomar = esperado − o que já usa (o medido já tem o que ele usa: não conta em dobro), caindo a 0 em cpuRampS
     return max(0.0, est_of(d)["cpu"] - (d.get("cpuNow") or 0)) * max(0.0, 1 - (time.time() - (d.get("startedAt") or 0)) / ramp)
 
+def run_need(d, ramp):  # CPU que um job rodando precisa: estimativa; passou dela (média desde o início, depois da subida), vale a média
+    e, el = est_of(d), time.time() - (d.get("startedAt") or time.time())
+    avg = (d.get("cpuS") or 0) / el if el >= max(ramp, 60) else 0
+    return max(e["cpu"] if e["samples"] else 0, avg, d.get("cpuNow") or 0)  # sem histórico, na subida: cpu_need reserva o resto
 def capacity(run=None):
     ncpu = hardware()[0]; publish()
     # minRun: até quantos pesados a CPU cheia não barra (memória sempre barra); o Mac é de uso do dono
@@ -744,9 +757,9 @@ def capacity(run=None):
     live = [d for d in (running_jobs() if run is None else run) if not is_idle(d) and not d.get("hold") and not paused_marker(d["pid"])]
     cpu_res = sum(cpu_need(d, ramp) for d in live if ramp and not est_of(d)["samples"] and time.time() - (d.get("startedAt") or 0) < ramp)
     used = sum(d.get("cpuNow") or 0 for d in live)
-    need = sum(max(est_of(d)["cpu"], d.get("cpuNow") or 0) if est_of(d)["samples"] else d.get("cpuNow") or 0 for d in live)  # medido encolhe com a disputa; a necessidade do histórico, não
+    need = sum(run_need(d, ramp) for d in live)  # medido encolhe com a disputa; a necessidade do histórico (ou a média que já passou dela), não
     return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(need + cpu_res, 2), "cpuDemand": round(busy - used + need + cpu_res, 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
-            "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
+            "cpuBusy": round(busy, 2), "cpuReal": round(cpu_real(), 2), "cpuQueued": cpu_queued(), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
 def job_text(d, skip=None):  # comando + conteúdo dos scripts citados nos primeiros argumentos
     text = d.get("command", "")
@@ -796,7 +809,7 @@ def estimate(d):
         for s, v in (json.load(open(f"{SD}/fake-est.json")) if SD else {}).items():
             if s in cmd: return {"memMB": v.get("memMB", 2000), "cpu": v.get("cpu", 1.5), "durationS": v.get("durationS", 300), "samples": v.get("samples", 1)}
     except Exception: pass
-    k, h, related, peers = job_key(d), [], [], []
+    k, h, related, peers, kin = job_key(d), [], [], [], []
     keys = {k, family_key(job_key(d, old=True))}  # linha antiga de script: chave sem o caminho
     project, kind = proj_of(d.get("cwd", "")), job_class(k)
     prefixes = {family_prefix(k)}, {family_prefix(x) for x in keys}
@@ -808,11 +821,12 @@ def estimate(d):
             previous = r["k"] if r.get("familyVersion") else family_key(r["k"])
             new = bool(r.get("familyVersion"))
             if previous == k or not new and previous in keys: h.append(r)
-            elif r.get("proj") == project and r.get("rc") == 0:
-                if family_prefix(previous) in prefixes[not new]: related.append(r["durationS"])
-                elif kind is not None and job_class(previous) == kind: peers.append(r["durationS"])  # sem parente: mesma classe no projeto
+            elif r.get("proj") == project and r.get("rc") == 0 and family_prefix(previous) in prefixes[not new]: related.append(r)
+            elif r.get("proj") == project and r.get("cwd") == d.get("cwd") and previous.split(None, 2)[:2] == k.split(None, 2)[:2] \
+                    and r.get("rc") not in tune("cutRc") and r.get("durationS", 0) >= 15: kin.append(r)  # mesmo script na mesma pasta (bash -lc com texto que muda): falha no fim também mede o custo
+            elif r.get("proj") == project and r.get("rc") == 0 and kind is not None and job_class(previous) == kind: peers.append(r)  # sem parente: mesma classe no projeto
     except OSError: pass
-    return estimate_family(d, h, related or peers)
+    return estimate_family(d, h, related or kin or peers)
 
 def family_prefix(key):  # parentes: mesmo início, mesmas opções e mesmo valor nas que mudam o custo (--frame ≠ --seq, --samples 16 ≠ 40)
     flags = re.findall(r"(?<!\S)--?([A-Za-z][\w-]*)(?:=(\S+)|\s+(?!-)(\S+))?", key)
@@ -826,7 +840,21 @@ def cited_mtime(d):  # arquivo citado no comando (script, cena, config) mudado p
             except OSError: pass
     return t
 
-def estimate_family(d, h, related=()):
+def estimate_family(d, h, related=()):  # estimativa + se é sensível a tempo (aprendido ou pela regex)
+    e = family_est(d, h, related)
+    return {**e, "sensitive": sensitive_of(d, h, related)}
+def sensitive_of(d, h, related):  # e2e, tela, emulador: sob disputa passa do tempo, repete e falha. Aprende pela inflação do núcleo-min da família
+    # lista de arquivos que muda (<files>) muda o custo por desenho: não ensina inflação
+    cm = sorted(r["cpu"] * r["durationS"] for r in list(h) + [x for x in related if isinstance(x, dict)] if r.get("cpu") is not None and r.get("durationS", 0) >= 60 and "<files>" not in r.get("k", ""))
+    if len(cm) >= 3 and cm[len(cm) // 2] > 0 and cm[-1] / cm[len(cm) // 2] >= tune("sensitiveInflate"): return True
+    try: return bool(re.search(tune("sensitiveRx"), job_text(d), re.I))
+    except re.error: return False
+def is_sensitive(d):
+    e = est_of(d)
+    if "sensitive" in e: return bool(e["sensitive"])
+    try: return bool(re.search(tune("sensitiveRx"), d.get("command", ""), re.I))
+    except re.error: return False
+def family_est(d, h, related=()):
     measured = lambda r: r.get("pss") or r.get("real")  # Linux: PSS; macOS: phys_footprint. Sem a marca, a memória veio do RSS
     if any(measured(r) for r in h): h = [r for r in h if measured(r)]  # linhas antigas em RSS contam páginas compartilhadas 2x (ou, no Mac, sem a comprimida)
     mine = [r for r in h if r.get("proj") == proj_of(d.get("cwd", ""))]  # mesma chave em outro projeto (npm ci, bash {}) tem custo outro
@@ -858,9 +886,11 @@ def estimate_family(d, h, related=()):
                 "p50S": int(med), "p90S": int(high), "samples": len(ok), "trusted": trusted}
     try: mem, dur = next(((m, t) for rx, m, t in tune("classes") if re.search(rx, text)), (2000, 300))
     except (ValueError, TypeError, re.error): mem, dur = 2000, 300
+    rows = [x for x in related[-n:] if isinstance(x, dict) and x.get("cpu") is not None]  # parentes com a CPU medida (replay antigo passa só durações)
+    p50 = None
     if related:
-        recent = sorted(related[-n:])
-        dur = recent[len(recent) // 2]
+        recent = sorted(x["durationS"] if isinstance(x, dict) else x for x in related[-n:])
+        dur = p50 = recent[len(recent) // 2]
         if tail: dur = max(dur, pct(recent, tune("tailPct")))
     if h:  # só execuções cortadas ou falhas rápidas: a memória vem delas, a duração é pelo menos a maior delas
         h = h[-n:]
@@ -869,7 +899,9 @@ def estimate_family(d, h, related=()):
     # sem histórico: memória pequena (sobe pelo RSS medido na subida); só o que já derrubou a máquina parte grande
     mem = 8000 if d.get("exclusive") else mem if re.search(r"check:changed", text) else tune("unknownMB")
     mem = min(mem, max(256, hardware()[1] - tune("marginMB")))  # palpite nunca maior do que cabe
-    return {"memMB": mem, "cpu": unknown_cpu(), "durationS": dur, "samples": 0}
+    # CPU: a dos parentes (percentil cpuPct) ou o palpite dos desconhecidos, o maior (conservador: a recebida encolhe com a disputa)
+    cpu = max(unknown_cpu(), pct([r["cpu"] for r in rows], tune("cpuPct"))) if rows else unknown_cpu()
+    return {"memMB": mem, "cpu": round(cpu, 2), "durationS": dur, "samples": 0, **({"p50S": int(p50)} if p50 else {})}
 _UCPU = [None, 0.0]  # (assinatura do histórico e da máquina, valor)
 def unknown_cpu():  # CPU (núcleos) esperada de job sem histórico: percentil do que os desconhecidos longos usaram aqui; com poucas amostras, o palpite completa
     prior, hw = tune("unknownCpu"), hardware()
@@ -1078,7 +1110,10 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
     heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
-    free, cpu, n, floor = c["freeMB"], c["cpuBusy"] + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy
+    # CPU real (nice incluso, média móvel) + o que os que sobem ainda vão tomar; fila de CPU real (carga e PSI) barra qualquer pesado
+    free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy
+    queued, dem, sens = c["cpuQueued"], c["cpuDemand"], any(is_sensitive(d) for d in heavy)  # sensível rodando: soma das necessidades não passa dos núcleos
+    def cpu_ok(d, e): return not queued and cpu + e["cpu"] <= c["maxCpu"] and (not (sens or is_sensitive(d)) or dem + e["cpu"] <= c["ncpu"])
     own = c["cpuOwn"]  # CPU que a própria fila precisa: o mínimo garantido ignora carga de fora, mas não a da fila
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
     outside_brake = over and bool(brake_state().get("outside"))
@@ -1132,9 +1167,10 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             if alone: stop = {"code": "strict", "pid": int(p)}
             continue
         if d.get("exclusive"):
-            if floor or (not excl and e["memMB"] <= free):
+            if floor or (not excl and e["memMB"] <= free and cpu_ok(d, e)):
                 short_free -= e["memMB"]
                 floor, excl, small, free, cpu, own, n, out[p] = False, True, True, free - e["memMB"], cpu + e["cpu"], own + e["cpu"], n + 1, None
+                dem += e["cpu"]; sens = sens or is_sensitive(d)
                 taken.add(group_of(d) or None) if group_of(d) else None
             else:
                 out[p] = {"code": "exclusive", "needMB": e["memMB"], "freeMB": int(free)}
@@ -1142,11 +1178,12 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             head = False; continue
         sh = (not is_fast(d) and sc["shortBypass"] and short_slots > 0 and trusted(e) >= sc["shortMinSamples"]
               and e["durationS"] <= sc["shortMaxS"] and (not sc["shortMaxMB"] or e["memMB"] <= sc["shortMaxMB"])
-              and e["memMB"] <= short_free and (not small or e["durationS"] <= tune("smallS")))
+              and e["memMB"] <= short_free and (not small or e["durationS"] <= tune("smallS")) and (not sens or dem + e["cpu"] <= c["ncpu"]))
         if sh and (d.get("short") or not d.get("nativeId")):
             short_slots -= 1
             short_free -= e["memMB"]
             free -= e["memMB"]
+            dem += e["cpu"]
             out[p] = None
             if group_of(d): taken.add(group_of(d))
             if p == me_pid: c["short"] = True
@@ -1156,19 +1193,19 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             out[p] = {"code": "memory", "needMB": e["memMB"], "freeMB": int(short_free)} if e["memMB"] > short_free else {"code": "cap"}
             continue
         fits = (e["memMB"] <= free and n < c["cap"] and (not small or e["durationS"] <= tune("smallS"))
-                and (cpu + e["cpu"] <= c["maxCpu"] or n < max(c["minRun"], sc["guaranteeJobs"]) and (not c["hardCpu"] or own + e["cpu"] <= c["hardCpu"])
-                     or sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl))
+                and (cpu_ok(d, e) or sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl and not queued and not sens))  # o mínimo garantido só vale com folga real
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
         if floor or fits:  # piso: nada pesado roda
             floor, free, cpu, own, n, out[p] = False, free - e["memMB"], cpu + e["cpu"], own + e["cpu"], n + 1, None
+            dem += e["cpu"]; sens = sens or is_sensitive(d)
             short_free -= e["memMB"]
             fresh = fresh or not e["samples"]
             running_keys.add(job_key(d))
             taken.add(group_of(d) or None) if group_of(d) else None
         else:
             out[p] = {"code": "cap"} if n >= c["cap"] else {"code": "memory", "needMB": e["memMB"], "freeMB": int(free)} \
-                if e["memMB"] > free else {"code": "cpu", "load": round(cpu, 1), "maxLoad": c["maxCpu"], "reserved": c["cpuReserved"], "hard": c["hardCpu"]} \
-                if cpu + e["cpu"] > c["maxCpu"] else {"code": "exclusive"}
+                if e["memMB"] > free else {"code": "cpu", "load": round(cpu, 1), "maxLoad": c["maxCpu"], "reserved": c["cpuReserved"], "hard": c["hardCpu"], **({"queued": True} if queued else {}), **({"sensitive": round(dem, 1)} if sens or is_sensitive(d) else {})} \
+                if not cpu_ok(d, e) else {"code": "exclusive"}
             slack = slack or out[p]["code"] == "cap" and e["memMB"] <= free and cpu + e["cpu"] <= c["maxCpu"] and not over
             if head and out[p]["code"] == "memory" and now - d.get("queuedAt", now) >= tune("headS"): free -= max(0, e["memMB"] - reserve)
         head = False
@@ -1184,7 +1221,14 @@ TUNE_DEF.update({
     "slowPsiOk": 40,
     "macLoadOk": 1.0,  # Mac (sem PSI): carga por núcleo até isto vale PSI 0 (todos os núcleos ocupados, ninguém na fila)
     "macLoadHigh": 2.0,  # carga por núcleo a partir disto vale PSI 100; entre os dois é linear (slowPsi 60 = 1,6 por núcleo)
-    "macSlowPace": 1.5,  # Mac: ritmo mediano (decorrido ÷ p50) dos pesados conhecidos acima disto, com CPU recebida baixa, também é lentidão
+    "macSlowPace": 1.5,
+    "slowPace": 1.5,  # VPS, com fila de CPU real: ritmo (decorrido ÷ p50, ou núcleo-min ÷ o normal) mediano acima disto, ou de um job sensível, é lentidão
+    "cpuAvgS": 120,  # admissão: média móvel da CPU ocupada (/proc/stat, nice incluso) com esta constante, em s; o maior entre ela e o instante vale
+    "admitLoadPerCore": 1.0,  # carga de 1 min por núcleo a partir disto, junto com admitPsi, é fila de CPU real: nenhum pesado entra (nem pelo mínimo)
+    "admitPsi": 40,  # PSI de CPU (some, avg10, %) que confirma a fila de CPU real junto com a carga
+    "sensitiveRx": "playwright|\\be2e\\b|maestro|emulator|detox|cypress|fumaca|smoke",  # ponto de partida do job sensível a tempo; o resto vem da inflação aprendida
+    "sensitiveInflate": 3.0,  # família cujo núcleo-min maior passou disto × a mediana: sensível a tempo (a disputa faz o trabalho crescer)
+    "sensitiveNice": 5,  # nice do job sensível (os outros usam brake.nice): mais peso de CPU  # Mac: ritmo mediano (decorrido ÷ p50) dos pesados conhecidos acima disto, com CPU recebida baixa, também é lentidão
     "slowSustainS": 60,  # lento por este tempo seguido liga; recuperado por slowReleaseS desliga
     "slowReleaseS": 120,
     "slowWindowS": 180,  # janela da medição de CPU recebida
@@ -1339,7 +1383,7 @@ def slow_relief(now, slow):  # lentidão sustentada: alivia (menos peso) o pesad
     if slow and len(heavy) >= max(2, tune("slowKeepJobs")) and len(rel) < len(heavy) // 2 and now - (slow.get("since") or now) >= tune("reliefAfterS") \
             and now - max([r["at"] for r in rel.values()], default=0) >= tune("reliefGapS"):
         cand = [d for d in heavy if str(d["pid"]) not in rel]
-        cand = [d for d in cand if not is_top(d)] or cand
+        cand = [d for d in cand if not is_top(d) and not is_sensitive(d)] or cand
         v = max(cand, key=lambda d: (d.get("startedAt") or 0, -(est_of(d).get("p50S") or est_of(d)["durationS"])))
         rel[str(v["pid"])] = {"at": now, "nice": base}; renice_job(v, RELIEF_NICE)
         brake_log("relief", v["pid"], f"lentidão há {int(now - (slow.get('since') or now))}s: menos CPU ao pesado que entrou por último")
@@ -1354,11 +1398,16 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
     r, psi_ = slow_ratio(now, st), cpu_psi()
     low = r is not None and r < tune("slowRatio") and psi_ >= tune("slowPsi")
     ok = r is None or r >= tune("slowRatioOk") or psi_ < tune("slowPsiOk")
-    if not LINUX and not low and (r is None or r < tune("slowRatio")):  # Mac: a carga por núcleo engana (E-cores, swap); o ritmo confirma
-        k = brake_conf(True)["knownSamples"]
-        pace = sorted((now - d["startedAt"]) / e["p50S"] for d in running_jobs() if d.get("startedAt") and now - d["startedAt"] >= 60 and not (d.get("hold") or is_idle(d) or paused_marker(d["pid"]))
-                      and (e := est_of(d)).get("samples", 0) >= k and e.get("p50S"))
-        if len(pace) >= tune("slowMinJobs") and pace[len(pace) // 2] > tune("macSlowPace"): low, ok = True, False
+    # pelo ritmo: decorrido ÷ p50 da família, ou núcleo-min gasto ÷ o normal. Mac: a carga por núcleo engana (E-cores, swap); VPS: só com fila de CPU real
+    if not low and ((r is None or r < tune("slowRatio")) if not LINUX else cpu_queued()):
+        k, lim, pace, sens = brake_conf(True)["knownSamples"], tune("slowPace" if LINUX else "macSlowPace"), [], False
+        for d in running_jobs():
+            e = est_of(d)
+            if not d.get("startedAt") or now - d["startedAt"] < 60 or d.get("hold") or is_idle(d) or paused_marker(d["pid"]) or not e.get("p50S") or e.get("samples", 0) < k and (not LINUX or e.get("samples")): continue
+            x = max((now - d["startedAt"]) / e["p50S"], (d.get("cpuS") or 0) / max(1, e["cpu"] * e["p50S"]) if LINUX else 0)
+            pace.append(x); sens = sens or is_sensitive(d) and x > lim
+        pace.sort()
+        if sens or len(pace) >= tune("slowMinJobs") and pace[len(pace) // 2] > lim: low, ok = True, False
     st["lowSince"], st["okSince"] = (st.get("lowSince") or now) if low else 0, (st.get("okSince") or now) if ok else 0
     if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"):
         st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r if r is not None else '?'}x o normal, PSI {psi_:g}%", members=sorted(members_now(running_jobs(), brake_conf(True))))
@@ -1802,7 +1851,7 @@ def dedupe_started(me, dd):  # líder ganhou a vaga: recalcula a chave para quem
 
 def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados para os próprios fd 1/2 e para Q/out
     if kw.get("stdin") is None:  # job movido de outro host (stdin do ssh) fica como está
-        try: argv = cg_wrap(argv, brake_conf())
+        try: c = brake_conf(); argv = cg_wrap(argv, dict(c, nice=min(c["nice"], tune("sensitiveNice"))) if c and is_sensitive(load(me) or {}) else c)  # sensível: mais peso de CPU
         except Exception: pass  # o escopo é um extra: qualquer falha roda o comando puro
     if not dd["lead"]: return subprocess.Popen(argv, **kw)
     p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)

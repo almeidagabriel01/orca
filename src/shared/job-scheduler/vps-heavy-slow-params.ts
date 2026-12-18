@@ -1,5 +1,5 @@
 import type { ParamDef } from './vps-heavy-param-types'
-import { bool, num } from './vps-heavy-param-types'
+import { bool, num, text } from './vps-heavy-param-types'
 
 /** Lentidão medida (CPU recebida contra o normal), calma depois do vaivém do freio, aviso de espera e checagem do Mac. */
 export const SLOW_PARAMS: ParamDef[] = [
@@ -58,6 +58,62 @@ export const SLOW_PARAMS: ParamDef[] = [
     'Mac: slow when jobs run this many times their normal time',
     'On the Mac, the median known heavy job taking longer than this times its usual duration, with low CPU received, also counts as a slow machine.',
     { min: 1, step: 0.1 }
+  ),
+  num(
+    'tune.slowPace',
+    1.5,
+    'admission',
+    'VPS: slow when jobs run this many times their normal time',
+    'With a real CPU queue (load and CPU pressure), the median heavy job, or any time-sensitive job, past this times its family p50 duration or normal core-minutes counts as a slow machine.',
+    { min: 1, step: 0.1 }
+  ),
+  num(
+    'tune.cpuAvgS',
+    120,
+    'admission',
+    'Real CPU: moving average window',
+    'Admission uses the larger of the instant CPU busy (/proc/stat, nice included) and its moving average with this time constant, so a short dip never lets a heavy job into a full machine.',
+    { min: 0, step: 10, unit: 's' }
+  ),
+  num(
+    'tune.admitLoadPerCore',
+    1,
+    'admission',
+    'Real CPU queue: load per core from',
+    'Load per core at or above this, together with the CPU pressure below, means a real CPU queue: no heavy command starts, not even by the guaranteed minimum.',
+    { min: 0.1, step: 0.1 }
+  ),
+  num(
+    'tune.admitPsi',
+    40,
+    'admission',
+    'Real CPU queue: CPU pressure from',
+    'CPU pressure (PSI some, avg10) that confirms the real CPU queue together with the load per core.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  text(
+    'tune.sensitiveRx',
+    'playwright|\\be2e\\b|maestro|emulator|detox|cypress|fumaca|smoke',
+    'admission',
+    'Time-sensitive: command pattern',
+    'Starting point for time-sensitive jobs (UI tests, emulator, smoke). The rest is learned from core-minute inflation.',
+    { regex: true }
+  ),
+  num(
+    'tune.sensitiveInflate',
+    3,
+    'admission',
+    'Time-sensitive: core-minute inflation from',
+    'A family whose largest core-minutes reached this times its median counts as time-sensitive (contention made its work grow). While one runs, no heavy command starts if the sum of CPU needs passes the cores.',
+    { min: 1, step: 0.1 }
+  ),
+  num(
+    'tune.sensitiveNice',
+    5,
+    'admission',
+    'Time-sensitive: nice',
+    'Nice of a time-sensitive job (others use the brake nice): more CPU weight.',
+    { min: 0, max: 19, step: 1 }
   ),
   num(
     'tune.slowSustainS',

@@ -112,6 +112,20 @@ exec sleep 120
       ok("caminho que não existe fica na VPS", *refused(["npx", "vitest", "run", "/tmp/nao-existe-vh"], None, "não é arquivo"))
       ok("pasta fica na VPS", *refused(["npx", "vitest", "run", str(tmp)], None, "não é arquivo"))
 
+    def falso_bloqueio():  # o filtro padrão não prende o job por texto de teste nem por pasta "x-build"
+      (repo / "a.test.js").write_text("// release publish supabase\n")
+      padrao = {**conf, "macDeny": s["MAC_DENY"]}
+      def vai(*argv): return bool(s["mac_source"](padrao, list(argv), {"command": " ".join(argv), "cwd": str(repo), "argv": list(argv)}))
+      ok("teste que cita release vai ao Mac", vai("vitest", "a.test.js"))
+      ok("pasta native-build/ vai ao Mac", vai("sh", "-c", "node native-build/build-packages.mjs && vitest"))
+      ok("comando build continua na VPS", not vai("sh", "-c", "pnpm build && vitest"))
+      ok("npm ci antes do teste vai ao Mac", vai("sh", "-c", "npm ci && vitest"))
+      ok("npm install continua na VPS", not vai("sh", "-c", "npm install x && vitest"))
+      (repo / "gate.sh").write_text("npm ci\nvitest\n")
+      ok("npm ci dentro de script continua na VPS", not vai("sh", "gate.sh"))
+      (repo / "gate.sh").unlink()
+      (repo / "a.test.js").unlink()
+
     def trava_so_simulador():  # item 2 (causa confirmada)
       # 2. trava do simulador ocupada: barra qualquer job (o Mac é do dono enquanto o simulador roda; regra de 15/12)
       lock.mkdir(exist_ok=True)
@@ -186,7 +200,7 @@ exec sleep 120
       ok("mac-probe (Orca): clone em outro commit sai 4", r.returncode == 4, (r.returncode, r.stderr))
       w.terminate(); w.wait()
 
-    for f in (contagem_e_estouro, tmp_vai_junto, copia_no_espelho, trava_so_simulador, nova_tentativa, move_host_outro_commit): section(f)
+    for f in (contagem_e_estouro, tmp_vai_junto, falso_bloqueio, copia_no_espelho, trava_so_simulador, nova_tentativa, move_host_outro_commit): section(f)
     if FAILED: sys.exit(1)
 
 if __name__ == "__main__":

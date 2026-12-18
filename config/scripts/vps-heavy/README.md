@@ -115,6 +115,19 @@ Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o Or
 | `macDockerWaitS`                       | `90`                                  | espera o Docker subir                  |
 | `macRetryCodes`                        | `[126,127,255]`                       | códigos de falha de infraestrutura     |
 
+## O que roda no Mac e o que não
+
+| roda sem ajuste                                                               | não roda (fica na VPS)                                                        |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| testes unitários, lint, typecheck de repo com clone no Mac                    | banco local, Docker, `supabase`, `localhost`                                  |
+| script do repo ou de `/tmp` pequeno, sem caminho daqui                        | e2e, simulador, build, publicação                                             |
+| `npm ci` e `--frozen-lockfile` digitados no comando (dentro de script barram) | `.env` e segredos (nunca vão), `unshare` (só Linux), projeto sem clone no Mac |
+
+Portão com e2e ou build não se divide sozinho: envie typecheck, lint e testes num job separado.
+Comando que o filtro barra por texto: `macDeny`/`macAllow` no painel. O Mac usa o Node dele: falha lá é
+reconferida na VPS, sucesso não. A pasta `macMirrorRoot` é cache da fila; faxina de disco não precisa
+apagá-la (os espelhos velhos saem por `macMirrorDays`/`macMirrorKeep`).
+
 ## O que muda na saída
 
 - `ls`: quem espera a fila do Orca aparece com "espera a vez na ordem" (`wait.code: order`), sem o

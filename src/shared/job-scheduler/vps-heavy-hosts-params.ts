@@ -171,7 +171,7 @@ export const HOSTS_PARAMS: ParamDef[] = [
   ),
   text(
     'macDeny',
-    'deploy|release|publish|git push|supabase|docker|psql|localhost|127\\.0\\.0\\.1|playwright|maestro|\\be2e\\b|xcodebuild|gradle|emulator|simctl|lighthouse|perf/|\\bbuild\\b|--fix|--write|--update|\\s-u(\\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\\b|systemctl|\\bgh ',
+    'deploy|release|publish|git push|supabase|docker|psql|localhost|127\\.0\\.0\\.1|playwright|maestro|\\be2e\\b|xcodebuild|gradle|emulator|simctl|lighthouse|perf/|(?<![\\w-])build(?![\\w-])|--fix|--write|--update|\\s-u(\\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\\b|systemctl|\\bgh ',
     'mac',
     'Commands never sent to the Mac (regex)',
     'Commands that match always stay on the VPS.',

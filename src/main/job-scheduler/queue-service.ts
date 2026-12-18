@@ -5,7 +5,7 @@ import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-type
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import { createLeaseBook, type LeaseResult } from './lease-run'
 import { planJobs } from './job-planner'
-import { admitShortJobs } from './short-lane'
+import { admitShortJobs, withoutMacBound } from './short-lane'
 import { createCpuBusyMeter, leasePlanning, tuneLeases } from './lease-tuning'
 import {
   defaultHostCapacity,
@@ -80,7 +80,9 @@ export function createQueueService(deps: QueueServiceDeps) {
     }
     const capacity = await capacityOf('vps', true, settings)
     if (admitShort && brakeFloor === null) {
-      admitShortJobs(activeNative, records, capacity.freeMemoryBytes, settings, top, execute)
+      const reach = () => deps.executors.mac.isReachable()
+      const shorts = await withoutMacBound(activeNative, records, history.get(), settings, reach)
+      admitShortJobs(shorts, records, capacity.freeMemoryBytes, settings, top, execute)
     }
     const macWanted = settings.offloadEnabled || activeNative.some(waitsForMac)
     const macReachable = macWanted && (await deps.executors.mac.isReachable().catch(() => false))

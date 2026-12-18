@@ -1,7 +1,9 @@
 // Faixa curta: comando aprendido como curto e leve não espera atrás dos longos. Vagas próprias,
 // fora do máximo; a memória e o grupo exclusivo continuam barrando. Mesmo critério do script:
 // curto conhecido passa se a memória dele cabe no livre menos a reserva (teto fixo só se > 0).
-import { exclusiveGroupOf } from './job-planner'
+import { durationOn, estimateJob } from './job-estimator'
+import type { JobHistory } from './job-history'
+import { exclusiveGroupOf, macEligibility } from './job-planner'
 import { toJobRecord } from './queue-planning'
 import type { JobRecord, SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
@@ -48,6 +50,42 @@ export function pickShortJobs(
     picked.push(job)
   }
   return picked
+}
+
+/** Job curto que o Mac, livre, termina antes: fica para o planejador em vez de entrar na VPS. */
+export function shortJobForMac(
+  records: JobRecord[],
+  native: ReadonlySet<string>,
+  history: JobHistory,
+  s: SchedulerSettings,
+  nowMs: number
+): string | undefined {
+  if (records.some((r) => r.status === 'running' && r.host === 'mac')) {
+    return undefined
+  }
+  return records.find((r) => {
+    if (r.status !== 'waiting' || !native.has(r.jobId)) {
+      return false
+    }
+    const { totalMs } = estimateJob(r, history, s)
+    return (
+      macEligibility(r, history, s, nowMs).ok &&
+      durationOn('mac', r, totalMs, history, s) < durationOn('vps', r, totalMs, history, s)
+    )
+  })?.jobId
+}
+
+/** A sonda só roda quando há quem mandar: Mac dormindo não atrasa a faixa curta. */
+export async function withoutMacBound(
+  jobs: QueueJob[],
+  records: JobRecord[],
+  history: JobHistory,
+  s: SchedulerSettings,
+  isMacReachable: () => Promise<boolean>
+): Promise<QueueJob[]> {
+  const native = new Set(jobs.map((j) => j.id))
+  const id = shortJobForMac(records, native, history, s, Date.now())
+  return id && (await isMacReachable().catch(() => false)) ? jobs.filter((j) => j.id !== id) : jobs
 }
 
 export function admitShortJobs(

@@ -1,6 +1,7 @@
 import type {
   Confidence,
   Estimate,
+  HostId,
   JobRecord,
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
@@ -83,4 +84,41 @@ export function remainingMs(
 ): number {
   const left = totalMs - (nowMs - startedAtMs)
   return Math.max(s.minRemainingMs, Math.abs(left))
+}
+
+/** Quanto o Mac leva em relação à VPS: mediana dos comandos já medidos nos dois; sem par, o ajuste. */
+function macSpeedRatio(history: JobHistory, s: SchedulerSettings): number {
+  const ratios = Object.values(history).flatMap(({ hosts }) =>
+    hosts?.mac?.successes && hosts.vps?.successes && hosts.vps.emaMs > 0
+      ? [hosts.mac.emaMs / hosts.vps.emaMs]
+      : []
+  )
+  return ratios.length
+    ? percentile(
+        ratios.sort((a, b) => a - b),
+        50
+      )
+    : s.macSpeedFactor
+}
+
+/** Duração prevista por host; no Mac inclui o preparo do espelho. */
+export function durationOn(
+  host: HostId,
+  job: JobRecord,
+  totalMs: number,
+  history: JobHistory,
+  s: SchedulerSettings
+): number {
+  if (host !== 'mac') {
+    return totalMs * (s.vpsSlowFactor ?? 1)
+  }
+  const mac = history[job.signature.key]?.hosts?.mac
+  // Job do script: a vaga no Mac vai da concessão ao fim, então o histórico de lá já inclui o preparo.
+  if (job.macVetted && mac?.successes) {
+    return mac.emaMs
+  }
+  return (
+    (job.estimate?.macSetupMs ?? s.macOverheadMs) +
+    (mac?.successes ? mac.emaMs : totalMs * macSpeedRatio(history, s))
+  )
 }

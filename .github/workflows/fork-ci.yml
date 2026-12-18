@@ -1,0 +1,256 @@
+name: Fork CI
+
+# Runs typecheck, lint, sharded unit tests and vps-heavy E2E suites on GitHub's free public runners,
+# keeping the VPS free for fast local checks (pnpm tc + targeted tests). Never runs on upstream.
+# See docs/fork-releases.md.
+
+on:
+  push:
+    branches: [fork-main]
+  pull_request:
+    branches: [fork-main]
+  schedule:
+    # Daily at 06:00 UTC (03:00 BRT) on the default branch (fork-main).
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Unit test scope: full runs the sharded suite; affected runs changed tests only.'
+        type: choice
+        options:
+          - full
+          - affected
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/fork-main' }}
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  typecheck:
+    name: Typecheck
+    if: github.repository != 'stablyai/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - name: Typecheck
+        run: pnpm run tc
+
+  lint:
+    name: Lint & format
+    if: github.repository != 'stablyai/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 1 }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          node-version: '24'
+
+      - name: Run oxlint and oxfmt
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+            mapfile -t changed < <(git diff --name-only --diff-filter=ACMR "$PR_BASE_SHA" HEAD || true)
+            mapfile -t lint_files < <(printf '%s\n' "${changed[@]}" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' || true)
+            if (( ${#lint_files[@]} )); then
+              node node_modules/oxlint/bin/oxlint --format github "${lint_files[@]}"
+              node node_modules/oxfmt/bin/oxfmt --check "${lint_files[@]}"
+            else
+              echo "No JS/TS files changed in this PR."
+            fi
+          else
+            node node_modules/oxlint/bin/oxlint --format github
+            node node_modules/oxfmt/bin/oxfmt --check .
+          fi
+
+  unit-tests:
+    name: Unit tests (${{ matrix.shard }}/6)
+    if: github.repository != 'stablyai/orca' && (github.event_name != 'workflow_dispatch' || inputs.mode != 'affected')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+          cache-electron-package: 'true'
+
+      - name: Install Electron package binary for tests
+        run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Bun
+        if: steps.installed-bun.outputs.found != 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - name: Run unit test shard
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/orca-node-compile-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          ORCA_BALANCE_UNIT_SHARDS: '1'
+        run: |
+          ORCA_SHARD_SOURCE_SHA="$(git rev-parse HEAD)"
+          export ORCA_SHARD_SOURCE_SHA
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
+            --config config/vitest.config.ts \
+            --shard=${{ matrix.shard }}/6 \
+            --maxWorkers=4
+
+  unit-tests-affected:
+    name: Unit tests (affected)
+    if: github.repository != 'stablyai/orca' && github.event_name == 'workflow_dispatch' && inputs.mode == 'affected'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 50
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+          cache-electron-package: 'true'
+
+      - name: Install Electron package binary for tests
+        run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Bun
+        if: steps.installed-bun.outputs.found != 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - name: Run affected unit tests
+        run: |
+          set -euo pipefail
+          base="HEAD~1"
+          if [[ "${GITHUB_REF_NAME:-}" != "fork-main" ]] && git fetch --no-tags --depth=50 origin fork-main 2>/dev/null; then
+            base="$(git merge-base origin/fork-main HEAD 2>/dev/null || echo HEAD~1)"
+          fi
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
+            --config config/vitest.config.ts \
+            --changed="$base" \
+            --maxWorkers=4
+
+  vps-heavy-e2e:
+    name: vps-heavy E2E & job-scheduler
+    if: github.repository != 'stablyai/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run vps-heavy Python E2E suites
+        run: |
+          set -euo pipefail
+          suites=(
+            alivio.py
+            caso-lento.py
+            correcoes.py
+            cpu-reserva.py
+            fake.py
+            lentidao-leve.py
+            mac-livre.py
+            regras.py
+            reserva.py
+          )
+          for suite in "${suites[@]}"; do
+            echo "::group::vps-heavy e2e: $suite"
+            python3 "config/scripts/vps-heavy/e2e/$suite"
+            echo "::endgroup::"
+          done
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Bun
+        if: steps.installed-bun.outputs.found != 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - name: Run job-scheduler Vitest suites
+        run: |
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
+            --config config/vitest.config.ts \
+            src/main/job-scheduler \
+            src/shared/job-scheduler \
+            --maxWorkers=2

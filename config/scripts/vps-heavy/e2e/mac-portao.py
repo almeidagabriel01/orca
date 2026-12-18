@@ -45,15 +45,15 @@ def main(t):
     (bin_ / "ssh").write_text(FAKE_SSH); (bin_ / "ssh").chmod(0o755)
     (bin_ / "orca").write_text("#!/usr/bin/env bash\n[ \"$2\" = lease ] || exit 0\necho '{\"id\":\"j1\",\"status\":\"waiting\"}'\nexec sleep 120\n")
     (bin_ / "orca").chmod(0o755)
-    (bin_ / "npm").write_text('#!/usr/bin/env bash\necho "npm $*"\n[ "$2" = orcamento ] && git rev-parse HEAD > "$MARK/sha"\nexit 0\n')
+    (bin_ / "npm").write_text('#!/usr/bin/env bash\necho "npm $*"\n[ "$2" = resumo ] && git rev-parse HEAD > "$MARK/sha"\nexit 0\n')
     (bin_ / "npm").chmod(0o755)
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}:{os.environ['PATH']}", "HEAVY_STATE_DIR": str(state), "MAC_STATE": str(mac),
            "MARK": str(mark), "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_UNKNOWN_GAP_S": "0", "VPS_HEAVY_NATIVE": "1"}
     os.environ.update(env)
-    repo = home / "orca/workspaces/P-app/site-entrega-1712"
+    repo = home / "orca/workspaces/app/site-entrega"
     (repo / "web").mkdir(parents=True); (repo / "scripts").mkdir()
     (repo / "web/.dev.vars.example").write_text("X=1\n"); (repo / ".gitignore").write_text("web/.dev.vars\n")
-    (repo / "scripts/supabase-local.sh").write_text('#!/usr/bin/env bash\ntouch "$MARK/started"; echo $$ > "$MARK/pid"\nsleep ${GATE_S:-0}\ntouch "$MARK/done"\n')
+    (repo / "scripts/supabase-local.sh").write_text('#!/usr/bin/env bash\ntouch "$MARK/started"; echo $$ > "$MARK/pid"\nsleep ${GATE_S:-0}\necho fim; echo fim >&2\ntouch "$MARK/done"\n')
     (repo / "scripts/supabase-local.sh").chmod(0o755)
     subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
     subprocess.run([*GIT, "-C", repo, "add", "-A"], check=True); subprocess.run([*GIT, "-C", repo, "commit", "-qm", "base"], check=True)
@@ -68,7 +68,7 @@ def main(t):
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000}}
     (state / "config/native.json").write_text(json.dumps(native))
     gate = (f"set -euo pipefail\ncd {repo}\ntrap \"rm -f {repo}/web/.dev.vars\" EXIT\ncp web/.dev.vars.example web/.dev.vars\ncd web\n"
-            "CLOUDFLARE_ENV=staging npm run build -- --mode staging\nnpm run orcamento\n../scripts/supabase-local.sh run -- npx playwright test --reporter=line\n")
+            "CLOUDFLARE_ENV=staging npm run build -- --mode staging\nnpm run resumo\n../scripts/supabase-local.sh run -- npx playwright test --reporter=line\n")
     argv = ["bash", "-lc", gate]
     os.chdir(repo)
     s = runpy.run_path(str(SCRIPT))
@@ -115,6 +115,7 @@ def main(t):
         if how.startswith("SIGHUP"): os.killpg(w.pid, signal.SIGHUP)
         else: os.kill(w.pid, signal.SIGTERM if "TERM" in how else signal.SIGKILL)
         w.wait(30)
+        if "KILL" in how: ok("wrapper caído: novo preparo não mexe no espelho do job vivo", s["mac_mirror"](conf, src) is None)
         ok(f"{how}: o job do Mac sobrevive e termina", (mark / "started").exists() and until(lambda: (mark / "done").exists(), 20), (t / "err").read_text())
         rcs = [json.loads(f.read_text()) for f in (mac / "out").glob("*.rc")] if (mac / "out").exists() else []
         ok(f"{how}: resultado fica gravado no Mac", any(x.get("rc") == 0 for x in rcs), rcs)

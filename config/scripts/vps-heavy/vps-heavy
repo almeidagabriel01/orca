@@ -2294,6 +2294,9 @@ try:
         shutil.rmtree(mirror, ignore_errors=True)
         r = subprocess.run(["git", "clone", "-q", "--no-checkout", q["clone"], mirror], capture_output=True, text=True)
         if r.returncode: stop(5, "clone: " + r.stderr.strip()[-300:])
+    busy = os.open(os.path.join(mirror, ".git", "vh-busy"), os.O_CREAT | os.O_RDWR, 0o644)
+    try: fcntl.flock(busy, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: stop(4, "espelho em uso por um job que segue rodando")
     git("remote", "set-url", "origin", q["origin"])
     bundle = os.path.join(tmp, "head.bundle")
     if q.get("base") and subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["base"]], capture_output=True).returncode:
@@ -2422,7 +2425,8 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     # o espelho fica no commit em que o job rodou (sha gravado no início ou no pedido de move-host), não no HEAD de agora
     head = job.get("sha") and git_out(cwd, "rev-parse", "--verify", "-q", job["sha"] + "^{commit}") or git_out(cwd, "rev-parse", "HEAD")
     if not top or not head or not url or os.path.exists(os.path.join(top, ".gitmodules")): return no("sem git, sem origin ou com submódulo")
-    try: free = explicit and any(re.search(r, url) for r in conf.get("macMoveRepos") or [])
+    rx = conf.get("macMoveRepos")
+    try: free = explicit and isinstance(rx, list) and any(re.search(r, url) for r in rx)  # string viraria regex por letra
     except re.error: return no("regex inválida em macMoveRepos")
     est = job.get("est") or {}
     if not free and est.get("samples") and est["durationS"] < conf["macMinS"]: return no("curto: o preparo custa mais que rodar")
@@ -3681,8 +3685,9 @@ def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono
         while b := os.read(0, 65536):
             tail = (tail + b)[-16:]
             if b"stop" in tail: break
-        else: return
-    except OSError: return
+        else: raise OSError
+    except OSError:  # o ssh foi embora com a saída: aviso do próprio wrapper não pode morrer de pipe quebrado
+        n = os.open(os.devnull, os.O_WRONLY); os.dup2(n, 1); os.dup2(n, 2); return
     kill_tree(me)
     os.kill(me, signal.SIGTERM)
 
@@ -3711,7 +3716,11 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     extra_lock = f"{LOCK}.extra.{me}"
     def term(*_): sys.exit(143)  # cancel; só durante a espera
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
-    if moved_from: threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
+    if moved_from:
+        threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
+        gd = git_out(os.getcwd(), "rev-parse", "--absolute-git-dir")
+        if gd:  # o preparo de outro envio não mexe no espelho enquanto este job vive (mesmo com o wrapper de lá caído)
+            busy = os.open(f"{gd}/vh-busy", os.O_CREAT | os.O_RDWR, 0o644); fcntl.flock(busy, fcntl.LOCK_SH)
     dd = dedupe_prepare(me, argv, bool(hold or moved_from), nodd)
     dd["tee"] = bool(moved_from)  # saída em Q/out e cópia ao ssh: se o ssh cair, o job não morre de pipe quebrado e o resultado fica lá
     hit = None if hold or moved_from else reusable(argv, dd)

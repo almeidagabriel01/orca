@@ -1,4 +1,4 @@
-import { ChevronDown, UserRound } from 'lucide-react'
+import { ChevronDown, Loader2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -32,6 +32,23 @@ export function NativeChatComposerAccountPicker({
   )
 }
 
+export function NativeChatAccountLoadingPill(): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      disabled
+      className="min-w-0 max-w-40 shrink"
+      aria-busy="true"
+      aria-label={t('common.loading', 'Loading…')}
+    >
+      <Loader2 className="size-3 animate-spin shrink-0" aria-hidden />
+    </Button>
+  )
+}
+
 /** Picks which of the host's accounts this chat runs on, apart from the host-wide selection. */
 function NativeChatComposerAccountOnlyPicker({
   control
@@ -40,6 +57,9 @@ function NativeChatComposerAccountOnlyPicker({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const state = useHostClaudeAccounts(control.target)
+  if (control.loading) {
+    return <NativeChatAccountLoadingPill />
+  }
   // With no saved account every chat already runs on the host's own login.
   if (!state || claudeChatAccountRows(state).length === 0) {
     return null

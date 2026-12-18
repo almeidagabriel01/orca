@@ -32,6 +32,10 @@ import { projectAgentAccountChoice } from '../../../../../../../shared/agent-lau
 import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { replaceUnstartedChatAgent } from '@/lib/agent-session/launch/replace-unstarted-chat-agent'
+import {
+  rememberLastKnownChatSelection,
+  resolveStructuredChatAccountChoice
+} from '@/runtime/native-chat/session-identity/last-known-chat-selection'
 
 /** The account a chat runs on, as the composer shows and changes it. */
 export type NativeChatAccountControl = {
@@ -39,6 +43,8 @@ export type NativeChatAccountControl = {
   target: RuntimeClientTarget
   /** The chat's own account; absent follows the host's selection. */
   choice: string | undefined
+  /** True while an existing chat with no cached account awaits its first authoritative host read. */
+  loading?: true
   /** Absent once the chat has started: a running chat keeps the account it launched on. */
   choose?: (choice: string) => void
   /** Present once the chat has started on a host that continues it on another agent or account. */
@@ -155,12 +161,17 @@ export function useStructuredChatAccount(args: {
     optimisticAccount.agent === agent &&
     optimisticAccount.baselineHostChoice === args.hostChoice &&
     optimisticAccount.baselineStatusChoice === args.hostStatusChoice
-  const liveHostChoice =
-    args.hostStatusChoice !== undefined &&
-    (!args.optionsAnswerPresent || args.hostStatusChoice !== args.hostChoice)
-      ? args.hostStatusChoice
-      : args.hostChoice
-  const activeHostChoice = optimisticValid ? optimisticAccount.choice : liveHostChoice
+  const resolved = resolveStructuredChatAccountChoice({
+    target,
+    sessionId,
+    agent,
+    launching,
+    hostChoice: args.hostChoice,
+    hostStatusChoice: args.hostStatusChoice,
+    optionsAnswerPresent: args.optionsAnswerPresent === true
+  })
+  const accountResolved = optimisticValid || resolved.resolved
+  const activeHostChoice = optimisticValid ? optimisticAccount.choice : resolved.choice
   const ownsAccount = agentSupportsChatAccountChoice(agent) && capability === 'supported'
   // A created chat that never ran still picks its account through the option, as before.
   const switchFence =
@@ -172,17 +183,24 @@ export function useStructuredChatAccount(args: {
         return 'failed'
       }
       const outcome = await switchStructuredAgentSessionAgent(target, sessionId, switchFence, next)
-      if (outcome.kind === 'accepted' && next.agent === agent) {
-        setOptimisticAccount({
-          sessionId,
-          agent,
-          choice:
-            next.accountChoice === undefined || next.accountChoice === AGENT_CHAT_HOST_ACCOUNT
-              ? undefined
-              : next.accountChoice,
-          baselineHostChoice: args.hostChoice,
-          baselineStatusChoice: args.hostStatusChoice
+      if (outcome.kind === 'accepted') {
+        const nextChoice =
+          next.accountChoice === undefined || next.accountChoice === AGENT_CHAT_HOST_ACCOUNT
+            ? undefined
+            : next.accountChoice
+        rememberLastKnownChatSelection(target, sessionId, {
+          agent: next.agent,
+          accountChoice: nextChoice ?? null
         })
+        if (next.agent === agent) {
+          setOptimisticAccount({
+            sessionId,
+            agent,
+            choice: nextChoice,
+            baselineHostChoice: args.hostChoice,
+            baselineStatusChoice: args.hostStatusChoice
+          })
+        }
       }
       reread()
       if (outcome.kind === 'accepted') {
@@ -215,10 +233,15 @@ export function useStructuredChatAccount(args: {
       choice
     )
     if (outcome.kind === 'accepted') {
+      const nextChoice = choice === AGENT_CHAT_HOST_ACCOUNT ? undefined : choice
+      rememberLastKnownChatSelection(target, sessionId, {
+        agent,
+        accountChoice: nextChoice ?? null
+      })
       setOptimisticAccount({
         sessionId,
         agent,
-        choice: choice === AGENT_CHAT_HOST_ACCOUNT ? undefined : choice,
+        choice: nextChoice,
         baselineHostChoice: args.hostChoice,
         baselineStatusChoice: args.hostStatusChoice
       })
@@ -280,8 +303,9 @@ export function useStructuredChatAccount(args: {
   }
   return {
     target,
-    choice: beforeCreate ? (held ?? projectChoice) : activeHostChoice,
-    ...(ownsAccount && (beforeCreate || args.sessionNeverStarted === true)
+    choice: launching ? (held ?? projectChoice) : activeHostChoice,
+    ...(!accountResolved ? { loading: true as const } : {}),
+    ...(ownsAccount && (launching || args.sessionNeverStarted === true)
       ? { choose: (choice: string) => void choose(choice) }
       : {}),
     ...(switchFence !== null || unstarted

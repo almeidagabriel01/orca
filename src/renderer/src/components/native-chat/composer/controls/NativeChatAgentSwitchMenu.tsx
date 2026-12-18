@@ -49,6 +49,7 @@ import { useHostAgentAccountLabels } from './host-agent-account-labels'
 import { agentSwitchMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
 import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
 import { selectChatHostAntigravityAccount, switchToRow } from './native-chat-antigravity-select'
+import { NativeChatAccountLoadingPill } from './NativeChatComposerAccountPicker'
 import type {
   NativeChatAccountControl,
   NativeChatAgentSwitch
@@ -75,6 +76,18 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
   const auto = stop.usageLimitTurnItemId === null ? null : stop.usageLimitAutoContinue
   const presence = useAgentCliPresence(target)
   const hostAgents = useHostAgentAccountLabels(target, props.agentSwitch.agents)
+  const handleOpen = (): void => {
+    if (target.kind === 'local') {
+      setAccountsRevision((revision) => revision + 1)
+      void appStoreActions.fetchInactiveClaudeAccountUsage()
+      void appStoreActions.fetchInactiveCodexAccountUsage()
+      return
+    }
+    const stream = currentOwnerAccountsStream(target.environmentId)
+    void fetchProviderAccountsSnapshot(target)
+      .then((snapshot) => applyOwnerAccountsSnapshot(target.environmentId, snapshot, stream))
+      .catch((error: unknown) => console.warn('[native-chat] Provider accounts unavailable', error))
+  }
   return (
     <NativeChatAgentSwitchMenuView
       {...props}
@@ -87,21 +100,7 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
       accounts={ownerUsage.accounts ?? hostAccounts}
       usage={ownerUsage.rateLimits}
       autoContinueAt={auto?.kind === 'scheduled' ? auto.resetsAt : null}
-      // A remote host streams its readings; this device reads its other accounts on demand.
-      onOpen={() => {
-        if (target.kind === 'local') {
-          setAccountsRevision((revision) => revision + 1)
-          void appStoreActions.fetchInactiveClaudeAccountUsage()
-          void appStoreActions.fetchInactiveCodexAccountUsage()
-        } else {
-          const stream = currentOwnerAccountsStream(target.environmentId)
-          void fetchProviderAccountsSnapshot(target)
-            .then((snapshot) => applyOwnerAccountsSnapshot(target.environmentId, snapshot, stream))
-            .catch((error: unknown) =>
-              console.warn('[native-chat] Provider accounts unavailable', error)
-            )
-        }
-      }}
+      onOpen={handleOpen}
     />
   )
 }
@@ -199,6 +198,9 @@ export function NativeChatAgentSwitchMenuView({
     void run(row, false)
   }
 
+  if (control.loading && variant === 'pill') {
+    return <NativeChatAccountLoadingPill />
+  }
   const spinner = switching ? <Loader2 className="size-3.5 animate-spin" /> : null
   const trigger =
     variant === 'pill' ? (
@@ -212,7 +214,10 @@ export function NativeChatAgentSwitchMenuView({
         aria-label={t(
           'components.native-chat.composer.pillAccessibleName',
           '{{value0}} {{value1}}',
-          { value0: title, value1: currentLabel }
+          {
+            value0: title,
+            value1: currentLabel
+          }
         )}
       >
         {value === `claude:${NINE_ROUTER_ACCOUNT_CHOICE}` ? (

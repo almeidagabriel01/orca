@@ -27,6 +27,10 @@ import {
   membershipChanges,
   type StructuredAgentSessionStatusChange
 } from './structured-agent-session-status-dispatch'
+import {
+  forgetLastKnownChatSelections,
+  rememberLastKnownChatSelection
+} from '../session-identity/last-known-chat-selection'
 
 export type StructuredAgentSessionStatusFeedOwner = {
   activate: () => () => void
@@ -102,11 +106,22 @@ function createOwner(target: RuntimeClientTarget): OwnedStatusFeed {
       for (const session of event.sessions) {
         confirmedSessions.add(session.sessionId)
         knownSleep.set(session.sessionId, agentSessionStatusSleptAt(session))
+        rememberLastKnownChatSelection(target, session.sessionId, {
+          ...(session.agent ? { agent: session.agent } : {}),
+          ...(session.accountChoice ? { accountChoice: session.accountChoice } : {}),
+          ...(session.model ? { model: session.model } : {})
+        })
       }
     } else if (event.type === 'status') {
       confirmedSessions.add(event.session.sessionId)
       knownSleep.set(event.session.sessionId, agentSessionStatusSleptAt(event.session))
+      rememberLastKnownChatSelection(target, event.session.sessionId, {
+        ...(event.session.agent ? { agent: event.session.agent } : {}),
+        ...(event.session.accountChoice ? { accountChoice: event.session.accountChoice } : {}),
+        ...(event.session.model ? { model: event.session.model } : {})
+      })
     } else if (event.type === 'removed' && Array.isArray(event.sessionIds)) {
+      forgetLastKnownChatSelections(target, event.sessionIds)
       for (const sessionId of event.sessionIds) {
         confirmedSessions.delete(sessionId)
         knownSleep.delete(sessionId)

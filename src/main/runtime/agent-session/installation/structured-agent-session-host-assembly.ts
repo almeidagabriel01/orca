@@ -128,6 +128,9 @@ export async function installOnJournal(
     ...(deps.resolveDefaultTargetSelection
       ? { resolveDefaultTargetSelection: deps.resolveDefaultTargetSelection }
       : {}),
+    ...(deps.configuredPermissionMode
+      ? { configuredPermissionMode: deps.configuredPermissionMode }
+      : {}),
     onChildEnded: (sessionId) => {
       const record = store.getRecord(sessionId)
       return record && chatFileCleanup ? chatFileCleanup.chatAgentEnded(record) : Promise.resolve()
@@ -145,9 +148,7 @@ export async function installOnJournal(
       : {}),
     ...(deps.turnContext ? { turnContext: deps.turnContext } : {}),
     ...(deps.hasOpenDispatch ? { hasOpenDispatch: deps.hasOpenDispatch } : {}),
-    ...(deps.workerDispatchesSettled
-      ? { workerDispatchesSettled: deps.workerDispatchesSettled }
-      : {}),
+    workerDispatchesSettled: deps.workerDispatchesSettled,
     ...(deps.autoVersionFallback ? { autoVersionFallback: deps.autoVersionFallback } : {}),
     ...(deps.quietTurnEnd ? { quietTurnEnd: deps.quietTurnEnd } : {}),
     ...(deps.isBotHome ? { isBotHome: deps.isBotHome } : {}),

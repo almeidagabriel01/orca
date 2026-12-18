@@ -10,12 +10,14 @@ export function structuredProjectLaunchSeedOptions(
   store: { getSettings(): NonNullable<Parameters<typeof structuredLaunchSeedOptions>[0]> },
   repo: Repo | null,
   agent: StructuredAgentId,
+  source: 'chat' | 'configured',
   /** Only create seeds the account; a client's own pick still replaces it. */
   withAccount = false
 ): Record<string, string> | undefined {
   const seed = structuredLaunchSeedOptions(
     withProjectAgentLaunchDefaults(store.getSettings(), repo),
-    agent
+    agent,
+    source
   )
   const account = withAccount ? projectClaudeAccountChoice(repo, agent) : undefined
   return account ? { ...seed, [AGENT_CHAT_ACCOUNT_OPTION_ID]: account } : seed

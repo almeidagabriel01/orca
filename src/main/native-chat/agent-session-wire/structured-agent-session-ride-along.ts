@@ -4,6 +4,7 @@
 // A side chat's turn also carries its parent's newer messages, once each.
 
 import { readFile } from 'node:fs/promises'
+import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
   type AgentJournalMessageItem,
@@ -36,7 +37,7 @@ import {
 export type StructuredAgentSessionRideAlong = {
   /** Claims what rides, after the pending write. A fresh agent started for this send reads the host's
    *  context again, so it never gets what its start already gave it. */
-  claim: (fence: number, turnScope: AgentJournalTurnScope) => Promise<void>
+  claim: (fence: number, turnScope: AgentJournalTurnScope, personal?: boolean) => Promise<void>
   /** Reads and writes any owed replacement history outside the chat's serialized queue. */
   prepareCatchUp: (signal?: AbortSignal) => Promise<void>
   /** `sent` with what rides along, behind any provider `handoff` context. */
@@ -55,14 +56,14 @@ export function structuredAgentSessionRideAlong(
   body: AgentJournalMessageItem
 ): StructuredAgentSessionRideAlong {
   // Every message that starts a turn names it, attachments or not; the plan rides only on some.
-  const readPlan = (scope: AgentJournalTurnScope) => {
+  const readPlan = (scope: AgentJournalTurnScope, personal: boolean) => {
     if (scope.kind === 'thread') {
       ctx.turnContext?.handedOver?.(ctx.sessionId, body)
     }
     if (!ctx.turnContext || scope.kind !== 'thread') {
       return Promise.resolve(null)
     }
-    carried = sendCarriesRideAlong(scope, submission, body)
+    carried = sendCarriesRideAlong(scope, personal, body)
     if (carried) {
       return ctx.turnContext.plan(ctx.sessionId, body, held, submission.clientMessageId)
     }
@@ -89,14 +90,14 @@ export function structuredAgentSessionRideAlong(
   let replacementPreparedLinkId: string | undefined
   let catchUp: Awaited<ReturnType<typeof readReplacementCatchUp>> = null
   return {
-    claim: async (fence, scope) => {
+    claim: async (fence, scope, personal = submission.source?.kind === 'user') => {
       const record = ctx.record?.()
       const link = owedHistoryCatchUp(record)
       if (
         record &&
         link &&
         scope.kind === 'thread' &&
-        sendDeliversReplacementCatchUp(submission, body)
+        sendDeliversReplacementCatchUp(ctx.sessionId, submission, body)
       ) {
         replacementTarget = {
           linkId: link.linkId,
@@ -115,8 +116,8 @@ export function structuredAgentSessionRideAlong(
       const pending =
         scope.kind === 'thread' && !isPromptCommand(body) ? record?.pendingHandoff : undefined
       const [read, named, handedOff, parentRead] = await Promise.all([
-        readPlan(scope),
-        agentSessionSendDeliversStoppedHistory(submission, body)
+        readPlan(scope, personal),
+        agentSessionSendDeliversStoppedHistory(personal, body)
           ? ctx.turnContext?.mentions?.(ctx.sessionId, body).catch(() => null)
           : null,
         // A swept snapshot leaves the agent without the earlier chat; the send still goes.
@@ -129,7 +130,7 @@ export function structuredAgentSessionRideAlong(
       handoff = pending && handedOff ? { switchId: pending.operationId, text: handedOff } : null
       plan = read
       mentions = named ?? null
-      results = await carriedAutomationResults(ctx.journal, scope, submission, body)
+      results = await carriedAutomationResults(ctx.journal, scope, submission, personal, body)
       await markAutomationResultsRead(ctx.journal, results, submission.clientMessageId, fence)
     },
     prepareCatchUp: async (signal) => {
@@ -162,10 +163,21 @@ export function structuredAgentSessionRideAlong(
     outgoing: (sent, providerHandoff) => {
       // A plan may only vouch for what the launch gave, with nothing to say.
       const text = plan?.text || null
+      const source =
+        body.origin === 'automation-run'
+          ? '[Orca sent this automation run. No person sent a new message.]'
+          : body.memorySource && !body.origin && !body.from
+            ? '[Orca sent this background update. No person sent a new message.]'
+            : null
       // Fork: the agent-switch handoff and the side chat's parent ride with the provider handoff.
-      const ahead = [providerHandoff, handoff?.text, catchUp?.text, mentions, parent?.text].filter(
-        (part): part is string => !!part
-      )
+      const ahead = [
+        providerHandoff,
+        handoff?.text,
+        catchUp?.text,
+        mentions,
+        parent?.text,
+        source && !isPromptCommand(body) ? source : null
+      ].filter((part): part is string => !!part)
       if (!carried && text) {
         // One context block ahead of the words: merging them would glue it on with a single `\n`.
         return {
@@ -224,6 +236,7 @@ export function structuredAgentSessionRideAlong(
 }
 
 function sendDeliversReplacementCatchUp(
+  sessionId: string,
   submission: AgentJournalSubmission,
   body: AgentJournalMessageItem
 ): boolean {
@@ -234,7 +247,11 @@ function sendDeliversReplacementCatchUp(
     body.role === 'user' &&
     (body.from !== undefined ||
       submission.origin === 'host' ||
-      agentSessionSendDeliversStoppedHistory(submission, body))
+      (submission.origin === undefined &&
+        submission.source === undefined &&
+        isBotGroupMemberSession(sessionId)) ||
+      submission.source?.kind === 'user' ||
+      submission.queuedMessageId !== undefined)
   )
 }
 

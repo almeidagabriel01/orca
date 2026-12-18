@@ -51,7 +51,7 @@ export function createHostAccountSecretSync(
         : null,
     writeClaudeKeychain:
       process.platform === 'darwin'
-        ? (configDir, contents) => writeActiveClaudeKeychainCredentials(contents, configDir)
+        ? (configDir, contents) => writeActiveClaudeKeychainCredentials(configDir, contents)
         : null,
     // Installed only on the owner; it holds the lock, the live-session check and the backoff.
     refreshClaudeAccount: async (home) => {

@@ -83,7 +83,8 @@ function launchSeedOptions(
                   LOCAL_EXECUTION_HOST_ID
                 )
               ),
-          agent
+          agent,
+          resumeFrom ? 'configured' : 'chat'
         )
       : resumeFrom
         ? undefined

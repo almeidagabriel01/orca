@@ -1,4 +1,3 @@
-import { structuredProjectLaunchSeedOptions } from './structured-session-project-seed'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { resolveStructuredAgentSessionForkIntent } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-fork-intent'
 import {
@@ -75,16 +74,6 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       })
     }
     return definition
-  }
-
-  /** Share new-chat selection between create and createSupport so client pickers show what create will run. */
-  async structuredAgentSessionLaunchSeedOptions(
-    agent: StructuredAgentId,
-    worktreeSelector?: string,
-    withAccount = false
-  ): Promise<Record<string, string> | undefined> {
-    const repo = await this.resolveStructuredAgentSessionRepo(worktreeSelector)
-    return structuredProjectLaunchSeedOptions(this.requireStore(), repo, agent, withAccount)
   }
 
   async resolveStructuredAgentSessionCreateIntent(
@@ -179,8 +168,17 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
     const settings = this.requireStore().getSettings()
     const launchEnv = this.structuredAgentLaunchEnv(input.agent, settings)
     const options = input.resumeFrom
-      ? structuredLaunchSeedOptions({ ...settings, agentLaunchChoices: undefined }, input.agent)
-      : await this.structuredAgentSessionLaunchSeedOptions(input.agent, input.worktree, true)
+      ? structuredLaunchSeedOptions(
+          { ...settings, agentLaunchChoices: undefined },
+          input.agent,
+          input.seedSource ?? 'configured'
+        )
+      : await this.structuredAgentSessionLaunchSeedOptions(
+          input.agent,
+          input.worktree,
+          input.seedSource ?? 'configured',
+          true
+        )
     const location = await this.resolveStructuredAgentSessionLocation(input.worktree)
     const definition = this.requireRegisteredStructuredAgent(input.agent)
     const host = getStructuredAgentSessionHost()

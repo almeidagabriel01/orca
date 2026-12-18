@@ -14,9 +14,21 @@ import {
 } from '../../../native-chat/agent-session-journal/history-import/journal-transcript-import-limits'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { throwIfSignalAborted } from '../../../../shared/concurrency/abort-signal-reason'
+import { structuredProjectLaunchSeedOptions } from './structured-session-project-seed'
 import { StructuredSessionWorkspaceScope } from './structured-session-workspace-scope'
 
 export abstract class OrcaRuntimeWithStructuredResumeFolderCheck extends StructuredSessionWorkspaceScope {
+  /** Share new-chat selection between create and createSupport so client pickers show what create will run. */
+  async structuredAgentSessionLaunchSeedOptions(
+    agent: StructuredAgentId,
+    worktreeSelector?: string,
+    source: 'chat' | 'configured' = 'configured',
+    withAccount = false
+  ): Promise<Record<string, string> | undefined> {
+    const repo = await this.resolveStructuredAgentSessionRepo(worktreeSelector)
+    return structuredProjectLaunchSeedOptions(this.requireStore(), repo, agent, source, withAccount)
+  }
+
   /** Prepare Antigravity history before closing its terminal; create reuses it if unchanged. */
   async assertAntigravityAdoptionTranscript(
     worktreeSelector: string,

@@ -263,6 +263,7 @@ export function UpdateStatusRow({
                       type="button"
                       variant="ghost-muted"
                       size="icon-sm"
+                      className="size-7"
                       aria-label={t('settings.about.action.checkForUpdates', 'Check for updates')}
                       disabled={model.secondaryCheck.disabled}
                       // Modifier clicks pick a one-off release track, not a saved setting.
@@ -328,6 +329,7 @@ function UpdateStatusAction({
           type="button"
           variant="outline"
           size="sm"
+          className="h-7"
           disabled={disabled}
           // A disabled Check (a stuck macOS staging) can't take modifier clicks, so it drops the hint.
           title={disabled ? undefined : getUpdateCheckHint()}
@@ -361,6 +363,7 @@ function UpdateStatusAction({
           type="button"
           variant="outline"
           size="sm"
+          className="h-7"
           // The narrow label is just "Check", so the description says what it checks; a disabled
           // one can't check, so it drops the hint like a disabled Check does.
           title={disabled ? undefined : skipHint}
@@ -380,7 +383,7 @@ function UpdateStatusAction({
     }
     case 'download':
       return (
-        <Button type="button" size="sm" onClick={onDownload}>
+        <Button type="button" size="sm" className="h-7" onClick={onDownload}>
           {forkBuild
             ? t(
                 'auto.components.settings.GeneralUpdateSettingsSection.downloadForkBuild',
@@ -391,14 +394,14 @@ function UpdateStatusAction({
       )
     case 'restart':
       return (
-        <Button type="button" size="sm" disabled={disabled} onClick={onRestart}>
+        <Button type="button" size="sm" className="h-7" disabled={disabled} onClick={onRestart}>
           {spinner}
           {t('settings.about.action.restart', 'Restart')}
         </Button>
       )
     case 'retry-install':
       return (
-        <Button type="button" variant="outline" size="sm" onClick={onRestart}>
+        <Button type="button" variant="outline" size="sm" className="h-7" onClick={onRestart}>
           {t('settings.about.action.retry', 'Retry')}
         </Button>
       )
@@ -407,6 +410,7 @@ function UpdateStatusAction({
         <Button
           type="button"
           size="sm"
+          className="h-7"
           onClick={() => void window.api.app.quit().catch(console.error)}
         >
           {t('updates.installOnQuit.quit', 'Quit Orca')}

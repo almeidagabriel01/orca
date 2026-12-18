@@ -8,8 +8,11 @@ import type { Repo } from '../../../../shared/repository/repo-types'
 
 const structuredProjectLaunchSeedOptions = (
   settings: ReturnType<Parameters<typeof seedFromStore>[0]['getSettings']>,
-  ...rest: [Repo | null, 'claude', boolean?]
-): ReturnType<typeof seedFromStore> => seedFromStore({ getSettings: () => settings }, ...rest)
+  repo: Repo | null,
+  agent: 'claude',
+  withAccount?: boolean
+): ReturnType<typeof seedFromStore> =>
+  seedFromStore({ getSettings: () => settings }, repo, agent, 'configured', withAccount)
 
 const host = {
   agentLaunchChoices: { claude: { model: 'sonnet', options: { effort: 'low' } } }

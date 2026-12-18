@@ -11,8 +11,13 @@ export const orcaEngineRangeSchema = lazyZodSchema(() =>
     .regex(/^>=\d+\.\d+\.\d+$/, 'must be a ">=x.y.z" version range')
 )
 
+// Why: build-mac-local.mjs stamps `local.<ms>.<commit>` onto the version it builds; that marks
+// a local build of that version, not a prerelease below it.
+const LOCAL_BUILD_SUFFIX = /[-.]local\.\d+\.[0-9A-Za-z-]+$/
+
 /** v0 engines gate: supports the ">=x.y.z" grammar the schema enforces. A prerelease host
- *  (`1.5.0-rc.1`) ranks below its release, as in semver, but a fork build (`1.5.0-fork.1`) does not; build metadata (`+…`) is ignored. */
+ *  (`1.5.0-rc.1`) ranks below its release, as in semver, but a fork build (`1.5.0-fork.1`) does not;
+ *  build metadata (`+…`) and the local build suffix are ignored. */
 export function satisfiesOrcaEngineRange(hostVersion: string, range: string): boolean {
   const minimum = range.slice(2)
   const parse = (value: string): number[] =>
@@ -29,5 +34,6 @@ export function satisfiesOrcaEngineRange(hostVersion: string, range: string): bo
       return a > b
     }
   }
-  return !/^[^+]*-/.test(hostVersion) || isForkAppVersion(hostVersion)
+  const release = hostVersion.replace(LOCAL_BUILD_SUFFIX, '')
+  return !/^[^+]*-/.test(release) || isForkAppVersion(release)
 }

@@ -184,7 +184,11 @@ export class ClaudeAccountService {
 
   removeAccount(accountId: string): Promise<ClaudeRateLimitAccountsState> {
     this.supersedePendingLogin()
-    return this.mutateAccounts(() => this.trackSelection(() => this.selection.remove(accountId)))
+    return this.mutateAccounts(() =>
+      this.trackSelection(() =>
+        this.registration.removeWithStagedCleanup(accountId, () => this.selection.remove(accountId))
+      )
+    )
   }
 
   // Outside the mutation queue: a pending sign-in can hold it for minutes, and this
@@ -201,9 +205,7 @@ export class ClaudeAccountService {
 
   /** Republishes account streams after any name change, including a merge from another host. */
   notifyRenamed(): void {
-    for (const listener of this.renameListeners) {
-      listener()
-    }
+    this.renameListeners.forEach((listener) => listener())
   }
 
   /** Listeners live as long as their account stream subscription. */

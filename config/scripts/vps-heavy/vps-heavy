@@ -389,9 +389,10 @@ def kill_tree(pid, also_root=False):
 def op_stop(pid):
     d = load(pid)
     if not (d and alive(pid) and is_wrapper(pid)): die(f"{pid} não é um job vps-heavy vivo")
-    if d.get("status") == "moved":  # só o wrapper: ele fecha o ssh e o outro host para o job
+    if d.get("status") == "moved":  # só o wrapper: ele manda "stop" pelo ssh e o outro host para o job
+        open(f"{OUT}/{pid}.stop", "w").close()  # sem a marca, SIGTERM no wrapper (Orca reiniciando) solta o job lá e não para
         os.kill(int(pid), signal.SIGTERM)
-        for _ in range(50):
+        for _ in range(150):
             if not alive(pid): break
             time.sleep(0.1)
         if alive(pid): kill_tree(pid, True)
@@ -1853,7 +1854,7 @@ def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados
     if kw.get("stdin") is None:  # job movido de outro host (stdin do ssh) fica como está
         try: c = brake_conf(); argv = cg_wrap(argv, dict(c, nice=min(c["nice"], tune("sensitiveNice"))) if c and is_sensitive(load(me) or {}) else c)  # sensível: mais peso de CPU
         except Exception: pass  # o escopo é um extra: qualquer falha roda o comando puro
-    if not dd["lead"]: return subprocess.Popen(argv, **kw)
+    if not (dd["lead"] or dd.get("tee")): return subprocess.Popen(argv, **kw)
     p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
     def tee(src, dst, f):
         ok = True
@@ -1870,7 +1871,7 @@ def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados
     return p
 
 def leader_done(me, dd, rc, moved):  # rc cru do Popen; ok=false: parado, movido ou morto por sinal
-    if not dd["lead"]: return
+    if not (dd["lead"] or dd.get("tee")): return
     for t in dd.get("tees", []): t.join(2)  # neto segurando o pipe não prende o wrapper
     stopped = os.path.exists(f"{OUT}/{me}.stop"); rm(f"{OUT}/{me}.stop")
     save(f"{OUT}/{me}.rc", json.dumps({"sha": (load(me) or {}).get("sha"), "rc": 128 - rc if rc < 0 else rc, "ok": rc >= 0 and not moved and not stopped}))
@@ -2125,6 +2126,7 @@ NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha
     "macRetryCodes": [126, 127, 255],
     "macAllow": MAC_ALLOW,
     "macDeny": MAC_DENY,
+    "macMoveRepos": [],  # regex do remote url: move-host do dono ao Mac ignora macAllow/macDeny, macMinS e macBadDays nestes repos
     "macMinS": 60,
     "macColdS": 240,
     "macExistsTtlS": 600,
@@ -2341,14 +2343,18 @@ try:
         shutil.rmtree(mirror, ignore_errors=True)
         r = subprocess.run(["git", "clone", "-q", "--no-checkout", q["clone"], mirror], capture_output=True, text=True)
         if r.returncode: stop(5, "clone: " + r.stderr.strip()[-300:])
+    busy = os.open(os.path.join(mirror, ".git", "vh-busy"), os.O_CREAT | os.O_RDWR, 0o644)
+    try: fcntl.flock(busy, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: stop(4, "espelho em uso por um job que segue rodando")
     git("remote", "set-url", "origin", q["origin"])
     bundle = os.path.join(tmp, "head.bundle")
     if q.get("base") and subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["base"]], capture_output=True).returncode:
         git("fetch", "-q", "--no-tags", "origin", q["base"])
     if os.path.exists(bundle):
         # espelho reaproveitado sem um commit base do bundle (o clone andou depois): busca do clone e tenta de novo
-        if subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, "HEAD"], capture_output=True).returncode:
-            git("fetch", "-q", "--no-tags", q["clone"], "+refs/*:refs/vh-clone/*"); git("fetch", "-q", "--no-tags", bundle, "HEAD")
+        bref = q.get("bref") or "HEAD"
+        if subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, bref], capture_output=True).returncode:
+            git("fetch", "-q", "--no-tags", q["clone"], "+refs/*:refs/vh-clone/*"); git("fetch", "-q", "--no-tags", bundle, bref)
     elif subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["head"]], capture_output=True).returncode:
         git("fetch", "-q", q["clone"], q["head"])
     git("checkout", "-qf", "--detach", q["head"]); git("clean", "-qfd")
@@ -2458,17 +2464,21 @@ def mac_files(conf, argv, top):  # (cópias, por quê): {caminho como foi escrit
         if re.search(r"\$\{?HOME\b", body): return None, f"{p} usa $HOME (no Mac é outro)"
     return out, ""
 
-def mac_source(conf, argv, job, why=None):  # None: este job não pode sair daqui; why: lista que recebe o motivo
+def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
         if why is not None: why.append(reason)
     peer = next((r for r in peers() if r["name"] == conf["macPeer"]), None)
     if not conf["offload"] or not peer: return no("envio ao Mac desligado ou sem peer")
     cwd = job.get("cwd") or os.getcwd()
-    est = job.get("est") or {}
-    if est.get("samples") and est["durationS"] < conf["macMinS"]: return no("curto: o preparo custa mais que rodar")
-    top, head = git_out(cwd, "rev-parse", "--show-toplevel"), git_out(cwd, "rev-parse", "HEAD")
-    url = git_out(cwd, "remote", "get-url", "origin")
+    top, url = git_out(cwd, "rev-parse", "--show-toplevel"), git_out(cwd, "remote", "get-url", "origin")
+    # o espelho fica no commit em que o job rodou (sha gravado no início ou no pedido de move-host), não no HEAD de agora
+    head = job.get("sha") and git_out(cwd, "rev-parse", "--verify", "-q", job["sha"] + "^{commit}") or git_out(cwd, "rev-parse", "HEAD")
     if not top or not head or not url or os.path.exists(os.path.join(top, ".gitmodules")): return no("sem git, sem origin ou com submódulo")
+    rx = conf.get("macMoveRepos")
+    try: free = explicit and isinstance(rx, list) and any(re.search(r, url) for r in rx)  # string viraria regex por letra
+    except re.error: return no("regex inválida em macMoveRepos")
+    est = job.get("est") or {}
+    if not free and est.get("samples") and est["durationS"] < conf["macMinS"]: return no("curto: o preparo custa mais que rodar")
     # caminho absoluto daqui (/tmp, home): arquivo pequeno de entrada vai junto, com o caminho trocado lá
     files, bad = mac_files(conf, argv, top)
     if files is None: return no(bad)
@@ -2477,7 +2487,7 @@ def mac_source(conf, argv, job, why=None):  # None: este job não pode sair daqu
     cmd = job.get("command", "")
     checked = re.sub(r"\bnpm ci\b|\b(npm|pnpm|yarn|bun) install\b[^\n;&|]*--frozen-lockfile", "", cmd) + text[len(cmd):]
     try:
-        if not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], checked): return no("macAllow/macDeny")
+        if not free and (not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], checked)): return no("macAllow/macDeny")
     except re.error: return no("regex inválida")
     # existe no Mac um clone deste remoto? Sem isso o projeto NUNCA sai da VPS (nada é copiado)
     cache, k, now = state_json("mac-repos.json"), repo_key(url), time.time()
@@ -2491,7 +2501,7 @@ def mac_source(conf, argv, job, why=None):  # None: este job não pode sair daqu
     rel = os.path.relpath(os.path.realpath(cwd), os.path.realpath(top))
     rel = "" if rel == "." else rel
     key = f"{k} {rel} {job.get('command', '')}"  # o comando exato: a chave do histórico junta scripts diferentes
-    if now - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400: return no("falhou no Mac e passou na VPS há pouco")
+    if not free and now - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400: return no("falhou no Mac e passou na VPS há pouco")
     install = install_plan(top, rel)
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
@@ -2515,9 +2525,10 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
     def z(*a):  # clone velho no Mac: o bundle é grande e demora
         r = subprocess.run(["git", "--no-optional-locks", "-C", top, *a], capture_output=True, timeout=conf["macPrepTimeoutS"], stdin=subprocess.DEVNULL, check=True)
         return [os.fsdecode(x) for x in r.stdout.split(b"\0") if x]
-    changed = z("diff", "--name-only", "--no-renames", "--ignore-submodules", "-z", "HEAD")
+    same = src["head"] == git_out(top, "rev-parse", "HEAD")  # a árvore daqui só vale para o commit do job
+    changed = z("diff", "--name-only", "--no-renames", "--ignore-submodules", "-z", "HEAD") if same else []
     # segredo não ignorado por descuido também não vai
-    new = [p for p in z("ls-files", "-o", "--exclude-standard", "-z")
+    new = [p for p in (z("ls-files", "-o", "--exclude-standard", "-z") if same else [])
            if not re.match(r"\.env(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$", os.path.basename(p))]
     here = [p for p in changed + new if os.path.lexists(os.path.join(top, p)) and not os.path.isdir(os.path.join(top, p)) or os.path.islink(os.path.join(top, p))]
     deleted = [p for p in changed if not os.path.lexists(os.path.join(top, p))]
@@ -2533,13 +2544,17 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
     with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=out, mode="w") as t:
         bundle = os.path.join(tmp, "head.bundle")
         # sem nada que falte lá, o git recusa o bundle vazio
-        missing = git_out(top, "rev-list", "--count", "HEAD", "--not", *known)
+        missing = git_out(top, "rev-list", "--count", src["head"], "--not", *known)
         base = next(iter(refs.values()), None)
         if base and int(missing or 0) > 500:  # clone velho no Mac: empacotar milhares de commits leva minutos; o espelho busca no origin
             src["base"] = base; known.append(base)
-            missing = git_out(top, "rev-list", "--count", "HEAD", "--not", *known)
+            missing = git_out(top, "rev-list", "--count", src["head"], "--not", *known)
         if missing != "0":
-            z("bundle", "create", "-q", bundle, "HEAD", *(["--not", *known] if known else []))
+            src["bref"] = "HEAD" if same else f"refs/vh-heavy/{os.getpid()}"  # o git só empacota por ref: ref temporária no commit do job
+            if not same: z("update-ref", src["bref"], src["head"])
+            try: z("bundle", "create", "-q", bundle, src["bref"], *(["--not", *known] if known else []))
+            finally:
+                if not same: z("update-ref", "-d", src["bref"])
             t.add(bundle, "head.bundle")
         for p in here: t.add(os.path.join(top, p), "files/" + p, recursive=False)
         for i, (_, f) in enumerate(sorted(src["files"].items())): t.add(f, f"extra/{i}-{os.path.basename(f)}", recursive=False)
@@ -2594,7 +2609,7 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
             deleted, refs = mac_pack(conf, src, pack)
             pack.seek(0)
             arg = {"root": conf["macMirrorRoot"], "key": key, "name": os.path.basename(repo_key(src["url"])), "clone": src["clone"],
-                   "origin": src["url"], "head": src["head"], "base": src.get("base"), "refs": refs, "deleted": deleted, "install": src["install"],
+                   "origin": src["url"], "head": src["head"], "base": src.get("base"), "bref": src.get("bref"), "refs": refs, "deleted": deleted, "install": src["install"],
                    "locks": conf["macLocks"], "docker": src["docker"],
                    "subs": [(a, b.replace(MIRROR_MARK, "")) for a, b in mac_subs(src, MIRROR_MARK)], "dockerWait": conf["macDockerWaitS"],
                    "days": conf["macMirrorDays"], "keep": conf["macMirrorKeep"], "timeout": conf["macPrepTimeoutS"]}
@@ -3635,13 +3650,15 @@ def op_move_host(pid, alias, cwd):
     before = load(pid) or {}
     conf = {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
     mirror = False
+    sha = before.get("sha") or before.get("cwd") and git_out(before["cwd"], "rev-parse", "HEAD")  # o commit do pedido: o espelho fica nele
+    if sha: before = {**before, "sha": sha}
     if conf["macPeer"] in (peer["name"], peer["alias"]) and before.get("cwd"):
         hit = probe_cwd(conf, peer, before["cwd"], cwd) if cwd else None
         if cwd and (not hit or hit.get("cwd") != cwd): die("Mac sem clone confirmado deste projeto no caminho pedido")
         if not cwd or not hit.get("same"):
             # clone de trabalho do Mac em outro commit ou com alterações (ou sem caminho): nunca roda nele; vai pelo espelho
             why = []
-            if not before.get("argv") or not mac_source(conf, before["argv"], before, why):
+            if not before.get("argv") or not mac_source(conf, before["argv"], before, why, explicit=True):
                 die(("clone do Mac em outro commit ou com alterações, e " if cwd else "") + f"o espelho não serve para este job ({(why or ['sem argv'])[0]}); fica na VPS")
             if cwd: print(f"clone do Mac em outro commit ou com alterações (Mac {str(hit.get('head'))[:10]}); usando o espelho no commit daqui", file=sys.stderr)
             mirror = True
@@ -3654,7 +3671,7 @@ def op_move_host(pid, alias, cwd):
         if not d.get("argv"): die(f"{pid} veio de uma versão antiga do script (sem argv); não dá para mover")
         if d.get("status") == "moved" or d.get("movedFrom"): die(f"{pid} já foi movido de host")
         if not d.get("cwd") or any(d.get(k) != before.get(k) for k in ("cwd", "queuedAt", "argv")): die("job mudou durante a consulta")
-        save(f"{MOVE}/{pid}", json.dumps({"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": cwd, **({"mirror": True} if mirror else {})}))
+        save(f"{MOVE}/{pid}", json.dumps({"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": cwd, **({"mirror": True, "sha": sha} if mirror else {})}))
         running = d["status"] == "running"
     if running: kill_tree(pid)  # o wrapper vê o pedido quando o comando morre e reinicia no outro host
     end = time.time() + ((native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})})["macPrepTimeoutS"] + 60 if mirror else 10)  # o espelho pode instalar dependências no Mac
@@ -3669,7 +3686,7 @@ def op_move_host(pid, alias, cwd):
 def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho) ou (None, None): o espelho não ficou pronto
     if not req.get("mirror"): return req, None
     conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
-    src = mac_source(conf, argv, load(me) or {})
+    src = mac_source(conf, argv, {**(load(me) or {}), **({"sha": req["sha"]} if req.get("sha") else {})}, explicit=True)
     m = mac_mirror(conf, src) if src else None
     if not m:
         print("vps-heavy: move-host: o espelho no Mac não ficou pronto; o job segue na VPS", file=sys.stderr, flush=True)
@@ -3686,11 +3703,24 @@ def proxy(me, req, notice):
     g = d.get("group") or ""
     inner = f"cd {shlex.quote(req['cwd'])} && exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
         (f"--group {shlex.quote(g)} " if g else "") + ("--exclusive " if d.get("exclusive") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
-    # stdin fica aberto e vazio: quando este wrapper morre o ssh fecha e o outro lado para o job
+    # o job lá só para com "stop" pelo stdin (parada do dono); queda deste wrapper ou do ssh o deixa rodando até o fim.
+    # Sessão própria: o SIGHUP do terminal (Orca reiniciando) não derruba o ssh antes de o wrapper decidir
     sp = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
-                           "-o", "ServerAliveCountMax=3", req["alias"], 'exec "$SHELL" -lc ' + shlex.quote(inner)], stdin=subprocess.PIPE)
+                           "-o", "ServerAliveCountMax=3", req["alias"], 'exec "$SHELL" -lc ' + shlex.quote(inner)], stdin=subprocess.PIPE,
+                          start_new_session=True)
     stopped = []
-    def stop(*_): stopped.append(1); sp.terminate()
+    def stop(n, _f):
+        if stopped: return
+        stopped.append(1)
+        mark = f"{OUT}/{me}.stop"
+        if n == signal.SIGINT or os.path.exists(mark):  # Ctrl-C ou `vps-heavy stop`: para o job lá
+            rm(mark)
+            try: sp.stdin.write(b"stop\n"); sp.stdin.close()
+            except OSError: pass
+            threading.Timer(20, sp.terminate).start()  # lado antigo ou mudo: o EOF também para
+        else:
+            print(f"heavy: wrapper parado por sinal; o job segue em {req['peer']} até o fim (saída e código em ~/.cache/vps-heavy/out de lá)", file=sys.stderr, flush=True)
+            sp.terminate()
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)
     rc = sp.wait()
     if stopped: return 143
@@ -3698,10 +3728,15 @@ def proxy(me, req, notice):
         print(f"heavy: conexão ssh com {req['peer']} caiu; job falhou", file=sys.stderr); return 255
     return rc
 
-def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; EOF = o dono parou ou a conexão caiu
+def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono parou; EOF sem ele (wrapper ou ssh caiu) não para
+    tail = b""
     try:
-        while os.read(0, 65536): pass
-    except OSError: pass
+        while b := os.read(0, 65536):
+            tail = (tail + b)[-16:]
+            if b"stop" in tail: break
+        else: raise OSError
+    except OSError:  # o ssh foi embora com a saída: aviso do próprio wrapper não pode morrer de pipe quebrado
+        n = os.open(os.devnull, os.O_WRONLY); os.dup2(n, 1); os.dup2(n, 2); return
     kill_tree(me)
     os.kill(me, signal.SIGTERM)
 
@@ -3730,8 +3765,13 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     extra_lock = f"{LOCK}.extra.{me}"
     def term(*_): sys.exit(143)  # cancel; só durante a espera
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
-    if moved_from: threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
+    if moved_from:
+        threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
+        gd = git_out(os.getcwd(), "rev-parse", "--absolute-git-dir")
+        if gd:  # o preparo de outro envio não mexe no espelho enquanto este job vive (mesmo com o wrapper de lá caído)
+            busy = os.open(f"{gd}/vh-busy", os.O_CREAT | os.O_RDWR, 0o644); fcntl.flock(busy, fcntl.LOCK_SH)
     dd = dedupe_prepare(me, argv, bool(hold or moved_from), nodd)
+    dd["tee"] = bool(moved_from)  # saída em Q/out e cópia ao ssh: se o ssh cair, o job não morre de pipe quebrado e o resultado fica lá
     hit = None if hold or moved_from else reusable(argv, dd)
     if hit:  # passou há pouco no mesmo código: devolve o resultado gravado, sem fila e sem rodar
         print(f"vps-heavy: igual ao job #{hit['pid']} (mesmo comando e mesmo código), que passou há {int(time.time() - hit['t'])}s; reaproveitando o resultado. Não lance de novo.", file=sys.stderr, flush=True)

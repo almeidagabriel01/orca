@@ -1334,8 +1334,6 @@
       "unreadable_many": "{{count}} sessões não puderam ser lidas; uma nova tentativa será feita.",
       "roots_one": "{{count}} pasta de sessão não pôde ser verificada.",
       "roots_other": "{{count}} pastas de sessão não puderam ser verificadas.",
-      "searchableSessions": "{{sessions}} sessões pesquisáveis",
-      "searchable": "{{sessions}} sessões · {{messages}} mensagens pesquisáveis",
       "roots_many": "{{count}} pastas de sessão não puderam ser verificadas."
     },
     "settings": {
@@ -29100,12 +29098,9 @@
     "claude": {
       "added": "Conta adicionada. Selecione-a para usar no próximo Claude que iniciar.",
       "nextLaunch": "{{value0}} → {{value1}}. O próximo Claude que você iniciar usará essa conta. Sessões em execução mantêm suas contas.",
-      "systemDefault": "Padrão do sistema",
       "unnamedAccount": "Conta do Claude",
-      "systemDefaultNamed": "Padrão do sistema: {{value0}}",
       "systemDefaultMissingSignIn": "Nenhum login do Claude foi encontrado para {{value0}}.",
       "systemDefaultExpiredSignIn": "O login do Claude para {{value0}} precisa de um novo login.",
-      "systemDefaultIsSaved": "O Padrão do sistema está conectado como {{value0}}, que também é uma conta salva. Uma versão anterior do Orca pode ter copiado esse login para lá. Se não for seu próprio login, selecione Padrão do sistema e execute claude /login.",
       "systemDefaultIsSavedDismiss": "Dispensar",
       "idleRenewal": {
         "title": "Renovar logins parados do Claude",
@@ -29120,7 +29115,6 @@
       "signIn": "Entrar",
       "moreSignInOptions": "Mais opções de login",
       "copySignInLink": "Copiar link de login",
-      "signInLinkCopied": "Link de login copiado. Abra-o em uma janela privativa para entrar com outra conta.",
       "signInLinkCopyFailed": "Não foi possível copiar o link.",
       "switchSessions": {
         "title": "Conta alterada para {{account}}",

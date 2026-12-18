@@ -70,6 +70,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
           sessionNeverStarted: undefined,
           reread: () => {}
         }),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture, only these fields are read
       { initialProps: { hostStatusChoice: undefined as string | undefined } }
     )
 
@@ -87,6 +88,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
         }}
         variant="pill"
         accounts={
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture, only these fields are read
           {
             claude: {
               activeAccountId: 'proops',

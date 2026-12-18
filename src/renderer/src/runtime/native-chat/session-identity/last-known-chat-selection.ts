@@ -65,11 +65,9 @@ function hydrateOnce(): void {
       }
       const entry = value as Record<string, unknown>
       const agent = typeof entry.agent === 'string' && entry.agent ? entry.agent : undefined
+      const saved = entry.accountChoice
       const accountChoice =
-        entry.accountChoice === null ||
-        (typeof entry.accountChoice === 'string' && entry.accountChoice.length > 0)
-          ? (entry.accountChoice as string | null)
-          : undefined
+        saved === null || (typeof saved === 'string' && saved.length > 0) ? saved : undefined
       const rawModel = typeof entry.model === 'string' && entry.model ? entry.model : undefined
       const model = agent ? compatibleAgentModel(agent, rawModel) : rawModel
       const updatedAt = typeof entry.updatedAt === 'number' ? entry.updatedAt : 0

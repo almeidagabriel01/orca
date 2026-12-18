@@ -28046,9 +28046,7 @@
       "unreadable_one": "{{count}} Sitzung konnte nicht gelesen werden. Ein erneuter Versuch wird unternommen.",
       "unreadable_other": "{{count}} Sitzungen konnten nicht gelesen werden. Ein erneuter Versuch wird unternommen.",
       "roots_one": "{{count}} Sitzungsordner konnte nicht überprüft werden.",
-      "roots_other": "{{count}} Sitzungsordner konnten nicht überprüft werden.",
-      "searchableSessions": "{{sessions}} Sitzungen durchsuchbar",
-      "searchable": "{{sessions}} Sitzungen · {{messages}} Nachrichten durchsuchbar"
+      "roots_other": "{{count}} Sitzungsordner konnten nicht überprüft werden."
     },
     "settings": {
       "saveError": "Speichern fehlgeschlagen. Erneut versuchen.",
@@ -28567,12 +28565,9 @@
     "claude": {
       "added": "Konto hinzugefügt. Das Konto auswählen, um es beim nächsten Start von Claude zu verwenden.",
       "nextLaunch": "{{value0}} → {{value1}}. Beim nächsten Start verwendet Claude dieses Konto. Laufende Sitzungen behalten ihr Konto.",
-      "systemDefault": "Systemstandard",
       "unnamedAccount": "Claude-Konto",
-      "systemDefaultNamed": "Systemstandard: {{value0}}",
       "systemDefaultMissingSignIn": "Keine Claude-Anmeldung für {{value0}} gefunden.",
       "systemDefaultExpiredSignIn": "Die Claude-Anmeldung für {{value0}} erfordert eine erneute Anmeldung.",
-      "systemDefaultIsSaved": "Der Systemstandard ist als {{value0}} angemeldet; dieses Konto ist auch gespeichert. Eine frühere Orca-Version hat diese Anmeldung möglicherweise dorthin kopiert. Falls dies nicht die eigene Anmeldung ist, „Systemstandard“ auswählen und claude /login ausführen.",
       "systemDefaultIsSavedDismiss": "Ausblenden",
       "signInRequired": "Erneute Anmeldung erforderlich, um dieses Konto zu verwenden",
       "signInAgain": "Erneut anmelden",
@@ -28581,7 +28576,6 @@
       "signIn": "Anmelden",
       "moreSignInOptions": "Weitere Anmeldeoptionen",
       "copySignInLink": "Stattdessen Anmeldelink kopieren",
-      "signInLinkCopied": "Anmeldelink kopiert. In einem privaten Fenster öffnen, um sich mit einem anderen Konto anzumelden.",
       "signInLinkCopyFailed": "Der Link konnte nicht kopiert werden.",
       "switchSessions": {
         "title": "Zu {{account}} gewechselt",

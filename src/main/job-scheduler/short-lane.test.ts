@@ -86,6 +86,7 @@ describe('short lane and the Mac', () => {
       })
     )
   // Outro comando que já rodou nos dois: o Mac levou um décimo do tempo.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture, only these fields are read
   const history = {
     other: {
       hosts: {

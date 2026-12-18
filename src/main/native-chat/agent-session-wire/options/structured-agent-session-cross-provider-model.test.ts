@@ -20,6 +20,7 @@ describe('cross-provider model and account reconciliation', () => {
   })
 
   it('refuses setting a Gemini model option on a Claude session', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture, only these fields are read
     const agents = {
       definition: (provider: string) =>
         provider === 'claude'

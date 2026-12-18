@@ -172,7 +172,7 @@ export const ADMISSION_PARAMS: ParamDef[] = [
   ),
   num(
     'tune.ageS',
-    1200,
+    7200,
     'admission',
     'Seconds before order by cost stops',
     'A command waiting this long is not passed by a shorter one.',

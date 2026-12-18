@@ -23,7 +23,7 @@ LINUX = sys.platform.startswith("linux")
 # acrescenta as suas com TUNE_DEF.update({...}), também uma por linha.
 TUNE_DEF = {
     "headS": 300,
-    "ageS": 1200,
+    "ageS": 7200,  # curto passa à frente de pesado que chegou há menos que isto (sim-cpu --outside: 1200 → 7200 cortou o tempo total 20–30%)
     "rampS": 180,
     "rampFactor": 1.5,
     "unknownMB": 800,

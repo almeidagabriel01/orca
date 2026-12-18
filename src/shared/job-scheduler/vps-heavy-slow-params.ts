@@ -36,6 +36,30 @@ export const SLOW_PARAMS: ParamDef[] = [
     { min: 0, max: 100, step: 5, unit: '%' }
   ),
   num(
+    'tune.macLoadOk',
+    1,
+    'admission',
+    'Mac: load per core counted as no pressure',
+    'Mac has no CPU pressure (PSI). Load per core up to this counts as 0 pressure; between this and the next value it grows linearly. Used by the slow machine, the relief and the learned rules.',
+    { min: 0, step: 0.1 }
+  ),
+  num(
+    'tune.macLoadHigh',
+    2,
+    'admission',
+    'Mac: load per core counted as full pressure',
+    'Load per core from this on counts as 100% CPU pressure on the Mac.',
+    { min: 0.1, step: 0.1 }
+  ),
+  num(
+    'tune.macSlowPace',
+    1.5,
+    'admission',
+    'Mac: slow when jobs run this many times their normal time',
+    'On the Mac, the median known heavy job taking longer than this times its usual duration, with low CPU received, also counts as a slow machine.',
+    { min: 1, step: 0.1 }
+  ),
+  num(
     'tune.slowSustainS',
     60,
     'admission',

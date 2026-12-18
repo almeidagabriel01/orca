@@ -37013,6 +37013,18 @@
           "label": "Slow machine: CPU pressure recovered below",
           "description": "Below this CPU pressure the machine counts as recovered."
         },
+        "macLoadOk": {
+          "label": "Mac: load per core counted as no pressure",
+          "description": "Mac has no CPU pressure (PSI). Load per core up to this counts as 0 pressure; between this and the next value it grows linearly. Used by the slow machine, the relief and the learned rules."
+        },
+        "macLoadHigh": {
+          "label": "Mac: load per core counted as full pressure",
+          "description": "Load per core from this on counts as 100% CPU pressure on the Mac."
+        },
+        "macSlowPace": {
+          "label": "Mac: slow when jobs run this many times their normal time",
+          "description": "On the Mac, the median known heavy job taking longer than this times its usual duration, with low CPU received, also counts as a slow machine."
+        },
         "slowSustainS": {
           "label": "Slow machine: time to turn on",
           "description": "The slowdown must last this long before new heavy commands wait."

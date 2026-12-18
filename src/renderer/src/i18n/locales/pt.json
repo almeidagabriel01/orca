@@ -37352,6 +37352,18 @@
           "label": "Máquina lenta: pressão de CPU recuperada abaixo de",
           "description": "Abaixo desta pressão de CPU a máquina conta como recuperada."
         },
+        "macLoadOk": {
+          "label": "Mac: carga por núcleo sem pressão",
+          "description": "O Mac não tem pressão de CPU (PSI). Carga por núcleo até isto vale pressão 0; entre isto e o próximo valor cresce em linha reta. Usada pela máquina lenta, pelo alívio e pelas regras aprendidas."
+        },
+        "macLoadHigh": {
+          "label": "Mac: carga por núcleo com pressão máxima",
+          "description": "Carga por núcleo a partir disto vale pressão de CPU 100% no Mac."
+        },
+        "macSlowPace": {
+          "label": "Mac: lenta quando os jobs levam tantas vezes o normal",
+          "description": "No Mac, o job pesado conhecido mediano levando mais que isto vezes a duração normal, com pouca CPU recebida, também conta como máquina lenta."
+        },
         "slowSustainS": {
           "label": "Máquina lenta: tempo para ligar",
           "description": "A lentidão precisa durar isto antes de os pesados novos esperarem."

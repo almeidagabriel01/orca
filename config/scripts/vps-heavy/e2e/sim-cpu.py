@@ -1,7 +1,12 @@
 """Simulação antigo x novo: chegadas e custos do history.jsonl real (só leitura), admissão REAL do script, CPU repartida entre os jobs.
 Uso: python3 sim-cpu.py <history.jsonl> <vps-heavy> [--seeds 4] [--hours 72] [--compress 1] [--demand 1.0] [--ncpu 12] [--gb 47]
-Modelo (não prova o efeito na máquina): cada job quer `cpu`×demand núcleos (sobe em 45 s) e tem `cpu`×duração de trabalho; passando da máquina, todos
-recebem a mesma fração. PSI(some) ≈ 100×(demanda/núcleos − 0,7)/0,4 limitado a 0..100, média de 10 s. Estado em pasta temporária; nunca toca a fila real."""
+Modelo (não prova o efeito na máquina): cada job quer `cpu`×demand núcleos (sobe em 45 s) e tem `cpu`×duração de trabalho.
+Sem --outside: passando da máquina, todos recebem a mesma fração; PSI(some) ≈ 100×(demanda/núcleos − 0,7)/0,4.
+Com --outside (a VPS real): CI no system.slice (nível CIlo..CIhi, troca a cada 10 min, desligado com --ci-off), agentes e app no user.slice em nice 0,
+a fila no user.slice em nice 10 (peso 110 contra 1024). O system.slice e o user.slice têm o mesmo peso: cada um tem pelo menos a metade se pedir.
+A fila recebe o que sobra; pedindo mais do que recebe, perde --thrash (eficiência 1/(1+thrash×(pedido/recebido−1))). PSI = 100×(1 − núcleos/demanda).
+A ordem de chegada passa pelo cost_slot do script (como no enqueue real). Tempo total = soma de (fim − chegada) de cada tarefa.
+Estado em pasta temporária; nunca toca a fila real."""
 import argparse, collections, json, math, os, random, statistics, sys, tempfile, types
 from pathlib import Path
 
@@ -13,6 +18,9 @@ ap.add_argument("--tune", default="{}")
 ap.add_argument("--spike", type=float, default=0.0, help="fração dos jobs cujo custo real é spikex vezes o do histórico (família de custo variável, estimativa errada)")
 ap.add_argument("--thrash", type=float, default=0.0, help="perda de trabalho útil com a máquina acima da CPU: eficiência = 1/(1+thrash×(demanda/núcleos−1)) (E/S, troca de contexto, timeout e repetição de e2e)")
 ap.add_argument("--spikex", type=float, default=5.0)
+ap.add_argument("--outside", action="store_true", help="carga de fora da VPS real (CI, agentes, app) e a divisão por slice e nice")
+ap.add_argument("--ci", default="5,6.5", help="núcleos do CI: mínimo,máximo"); ap.add_argument("--ci-off", type=float, default=0.2, help="fração das janelas sem CI")
+ap.add_argument("--agents", default="3,5", help="núcleos dos agentes: mínimo,máximo"); ap.add_argument("--app", type=float, default=1.0)
 A = ap.parse_args()
 RAMP, ROWS = 45.0, []
 for l in open(A.history):
@@ -40,28 +48,47 @@ def run_once(seed):
         if r["queuedAt"] < T0: hist[g["family_key"](r["k"])].append(r)
     pend = [r for r in ROWS if T0 <= r["queuedAt"] < T1 and rnd.random() < 0.9]
     jobs, arrive = {}, []
+    fam_cpu = collections.defaultdict(list)
+    for r in ROWS:
+        if r["queuedAt"] < T0: fam_cpu[r["k"]].append(r["cpu"])
+    def want(r):  # o que o job pede sem disputa: o p90 da CPU recebida pela mesma chave (a recebida encolhe com a disputa)
+        v = sorted(fam_cpu.get(r["k"], []) + [r["cpu"]]); return v[int(0.9 * (len(v) - 1))] if A.outside else r["cpu"]
     for i, r in enumerate(pend):
         pid = str(i + 1); at = T0 + (r["queuedAt"] - T0) / A.compress + rnd.uniform(-120, 120)
         arrive.append((max(T0, at), pid, r))
         mult = rnd.uniform(0.8, 1.25) * A.demand * (A.spikex if rnd.random() < A.spike else 1.0)
         jobs[pid] = {"pid": int(pid), "status": "waiting", "sched": g["SCHED"], "command": r["k"], "cwd": "/" + (r.get("proj") or ""), "argv": [], "queuedAt": at,
-                     "_cpu": max(0.05, r["cpu"] * mult), "_work": r["cpu"] * r["durationS"], "_mem": min(r["memMB"], int(A.gb * 600)), "_row": r}
+                     "_cpu": max(0.05, want(r) * mult), "_work": r["cpu"] * r["durationS"], "_mem": min(r["memMB"], int(A.gb * 600)), "_row": r}
     arrive.sort(key=lambda x: x[0])
     g["load"] = lambda p: jobs.get(str(p))
     waiting, run, ai, psi, done, waits, win = [], [], 0, 0.0, 0, [], 0
     tend = T0 + A.hours * 3600 / A.compress  # fim das chegadas: vazão sem a cauda final
     over = {1.0: 0, 1.25: 0}; peak = ticks = 0; util = utilT = 0; dt = A.dt; pidx = {}
+    lvl = lambda spec: rnd.uniform(*map(float, spec.split(",")))
+    ci = ag = 0.0; turn = []; qover = psisum = qcpu = 0.0
     while ai < len(arrive) or waiting or run:
         while ai < len(arrive) and arrive[ai][0] <= clock[0]:
             _, pid, r = arrive[ai]; ai += 1; d = jobs[pid]
             d["est"] = g["estimate_family"]({"command": r["k"], "cwd": d["cwd"]}, list(hist[g["family_key"](r["k"])]), [])
-            waiting.append(pid)
+            waiting.insert(g["cost_slot"](waiting, d["est"]["durationS"]), pid)
         dem = sum(j["_cpu"] * min(1.0, (clock[0] - j["startedAt"]) / RAMP) for j in run)
-        share = (min(1.0, A.ncpu / dem) if dem else 1.0) / (1 + A.thrash * max(0.0, dem / A.ncpu - 1))
+        if A.outside:
+            if int(clock[0] - T0) % 600 < dt: ci, ag = (1.0 if rnd.random() < A.ci_off else lvl(A.ci)), lvl(A.agents)
+            u0 = ag + A.app
+            ci_got = min(ci, max(A.ncpu / 2, A.ncpu - u0 - dem)); uav = A.ncpu - ci_got
+            q_got = min(dem, max(uav - u0, uav * dem * 110 / (dem * 110 + u0 * 1024))) if dem else 0.0
+            busy = ci_got + min(u0, uav - q_got) + q_got
+            share = (q_got / dem / (1 + A.thrash * max(0.0, dem / q_got - 1))) if dem else 1.0
+            tot = ci + u0 + dem; psi_now = 100 * max(0.0, 1 - A.ncpu / tot)
+            qover += dt * (dem > 1.25 * q_got) if run or waiting else 0
+        else:
+            share = (min(1.0, A.ncpu / dem) if dem else 1.0) / (1 + A.thrash * max(0.0, dem / A.ncpu - 1))
+            busy = min(A.ncpu, dem); psi_now = min(100, max(0, 100 * (dem / A.ncpu - 0.7) / 0.4))
         for j in run:
             j["cpuNow"] = round(j["_cpu"] * min(1.0, (clock[0] - j["startedAt"]) / RAMP) * share, 2); j["_work"] -= j["cpuNow"] * dt; j["cpuS"] = j.get("cpuS", 0) + j["cpuNow"] * dt
-        psi += (min(100, max(0, 100 * (dem / A.ncpu - 0.7) / 0.4)) - psi) * (1 - math.exp(-dt / 10))
-        (state / "fake-cpu").write_text(str(round(min(A.ncpu, dem), 2))); (state / "fake-mem").write_text(str(int(A.gb * 1024) - sum(j["_mem"] for j in run)))
+        qcpu += sum(j["cpuNow"] for j in run) * dt
+        psi += (psi_now - psi) * (1 - math.exp(-dt / 10)); psisum += psi * dt
+        (state / "fake-cpu").write_text(str(round(busy, 2))); (state / "fake-mem").write_text(str(int(A.gb * 1024) - sum(j["_mem"] for j in run)))
         (state / "fake-brake.json").write_text(json.dumps({"cpu": psi, "availMB": int(A.gb * 1024) - sum(j["_mem"] for j in run), "memTotalMB": int(A.gb * 1024)}))
         peak = max(peak, dem / A.ncpu)
         if waiting: util += min(1.0, dem / A.ncpu) * dt; utilT += dt  # uso da CPU enquanto há fila
@@ -74,13 +101,15 @@ def run_once(seed):
             d = jobs[p]; d.update(status="running", startedAt=clock[0], rssMB=d["_mem"], cpuNow=0.0, cpuS=0.0); waiting.remove(p); run.append(d); waits.append(clock[0] - d["queuedAt"])
         clock[0] += dt
         for j in [j for j in run if j["_work"] <= 0]:
-            run.remove(j); done += 1; win += clock[0] <= tend; r = dict(j["_row"]); hist[g["family_key"](r["k"])].append(r)
+            run.remove(j); turn.append(clock[0] - j["queuedAt"]); done += 1; win += clock[0] <= tend; r = dict(j["_row"]); hist[g["family_key"](r["k"])].append(r)
         if not arrive[ai:] and not waiting and not run: break
         if clock[0] - T0 > A.hours * 3600 * 6: break  # nunca esvazia: corta
     span = clock[0] - T0
     waits.sort()
     pct = lambda q: waits[min(len(waits) - 1, int(len(waits) * q))] if waits else 0
-    return {"peak": peak, "over1": over[1.0] / span, "over125": over[1.25] / span, "waitMed": pct(0.5), "waitP90": pct(0.9), "util": util / max(1, utilT), "perHour": done / (span / 3600), "perHourWin": win / ((tend - T0) / 3600), "makespanH": span / 3600, "jobs": len(pend), "done": done}
+    turn.sort()
+    return {"sumTurnH": sum(turn) / 3600, "turnMedMin": turn[len(turn) // 2] / 60 if turn else 0, "turnP90Min": turn[int(len(turn) * 0.9)] / 60 if turn else 0,
+            "queueOver": qover / span, "qCpuMean": qcpu / span, "psiMean": psisum / span, "peak": peak, "over1": over[1.0] / span, "over125": over[1.25] / span, "waitMed": pct(0.5), "waitP90": pct(0.9), "util": util / max(1, utilT), "perHour": done / (span / 3600), "perHourWin": win / ((tend - T0) / 3600), "makespanH": span / 3600, "jobs": len(pend), "done": done}
 
 res = [run_once(s) for s in range(A.seeds)]
 mean = lambda k: statistics.mean(r[k] for r in res)

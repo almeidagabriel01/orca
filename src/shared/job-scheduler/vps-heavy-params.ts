@@ -16,6 +16,7 @@ import { MAC_FREE_PARAMS } from './vps-heavy-mac-free-params'
 import { REAP_PARAMS } from './vps-heavy-reap-params'
 import { MEASURE_PARAMS } from './vps-heavy-measure-params'
 import { SLOW_PARAMS } from './vps-heavy-slow-params'
+import { DOCKER_FAST_PARAMS } from './vps-heavy-docker-fast-params'
 export type {
   ParamClass,
   ParamDef,
@@ -49,7 +50,8 @@ export const VPS_HEAVY_PARAMS: ParamDef[] = [
   ...REAP_PARAMS,
   ...MEASURE_PARAMS,
   ...MAC_FREE_PARAMS,
-  ...SLOW_PARAMS
+  ...SLOW_PARAMS,
+  ...DOCKER_FAST_PARAMS
 ]
 
 export const PARAMS_BY_PATH: ReadonlyMap<string, ParamDef> = new Map(

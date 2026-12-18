@@ -1180,6 +1180,9 @@ TUNE_DEF.update({
     "slowRatioOk": 0.8,  # sai da lentidão acima disto (ou com PSI baixo)
     "slowPsi": 60,  # PSI de CPU (some, avg10, %) a partir do qual a lentidão conta
     "slowPsiOk": 40,
+    "macLoadOk": 1.0,  # Mac (sem PSI): carga por núcleo até isto vale PSI 0 (todos os núcleos ocupados, ninguém na fila)
+    "macLoadHigh": 2.0,  # carga por núcleo a partir disto vale PSI 100; entre os dois é linear (slowPsi 60 = 1,6 por núcleo)
+    "macSlowPace": 1.5,  # Mac: ritmo mediano (decorrido ÷ p50) dos pesados conhecidos acima disto, com CPU recebida baixa, também é lentidão
     "slowSustainS": 60,  # lento por este tempo seguido liga; recuperado por slowReleaseS desliga
     "slowReleaseS": 120,
     "slowWindowS": 180,  # janela da medição de CPU recebida
@@ -1203,9 +1206,12 @@ if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # 
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
     st = jload(SLOW, {})
     return st if st.get("on") and time.time() - st.get("ts", 0) < brake_conf(True)["stateMaxAgeS"] else {}
-def cpu_psi():
-    if SD: return float(jload(f"{SD}/fake-brake.json", {}).get("cpu", 0))  # estado de teste: nunca a PSI da máquina que roda o teste
-    return psi("cpu")["some"]
+def cpu_psi():  # PSI de CPU (some, avg10, %); no Mac, sem PSI, o equivalente pela carga por núcleo
+    if SD and fake("fake-load") is None: return float(jload(f"{SD}/fake-brake.json", {}).get("cpu", 0))  # estado de teste: nunca a PSI da máquina que roda o teste
+    if LINUX and not SD: return psi("cpu")["some"]
+    lo, hi = tune("macLoadOk"), tune("macLoadHigh")
+    lpc = (fake("fake-load") if SD else os.getloadavg()[0]) / hardware()[0]
+    return round(min(100.0, max(0.0, 100 * (lpc - lo) / max(0.01, hi - lo))), 1)
 def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos rodando, na janela; None sem jobs medidos suficientes
     pts, num, den, n, w = mem.setdefault("pts", {}), 0.0, 0.0, 0, tune("slowWindowS")
     live = set()
@@ -1248,7 +1254,7 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
                   "combinacao": float(any(len(p) >= 2 and min(p) > 1.5 for p in cls.values()))}
         factor = max(scores, key=scores.get)  # escolhe pela nota bruta (acima de 1 desempata); grava cortada em 0..1
         scores = {k: round(min(1.0, max(0.0, v)), 2) for k, v in scores.items()}
-        case = {"t": int(now), "hw": [ncpu, mem], "ratio": ratio, "psi": {k: s.get(k, 0) for k in ("cpu", "mem", "memFull", "io", "ioSome")},
+        case = {"t": int(now), "hw": [ncpu, mem], "ratio": ratio, "psi": {k: s.get(k, 0) for k in ("cpu", "mem", "memFull", "io", "ioSome")} | {"cpu": psi_},
                 "loadPerCore": s.get("load"), "swapPct": s.get("swapPct"), "availMB": s.get("availMB"), "heavy": heavy, "jobs": jobs, "queueNeed": need,
                 "outside": out, "factor": factor, "scores": scores}
         hist_write(case, f"{Q}/slow-cases.jsonl")
@@ -1346,10 +1352,15 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
     r, psi_ = slow_ratio(now, st), cpu_psi()
     low = r is not None and r < tune("slowRatio") and psi_ >= tune("slowPsi")
     ok = r is None or r >= tune("slowRatioOk") or psi_ < tune("slowPsiOk")
+    if not LINUX and not low and (r is None or r < tune("slowRatio")):  # Mac: a carga por núcleo engana (E-cores, swap); o ritmo confirma
+        k = brake_conf(True)["knownSamples"]
+        pace = sorted((now - d["startedAt"]) / e["p50S"] for d in running_jobs() if d.get("startedAt") and now - d["startedAt"] >= 60 and not (d.get("hold") or is_idle(d) or paused_marker(d["pid"]))
+                      and (e := est_of(d)).get("samples", 0) >= k and e.get("p50S"))
+        if len(pace) >= tune("slowMinJobs") and pace[len(pace) // 2] > tune("macSlowPace"): low, ok = True, False
     st["lowSince"], st["okSince"] = (st.get("lowSince") or now) if low else 0, (st.get("okSince") or now) if ok else 0
     if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"):
-        st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%", members=sorted(members_now(running_jobs(), brake_conf(True))))
-        try: rules_learn(slow_case(now, r, psi_))
+        st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r if r is not None else '?'}x o normal, PSI {psi_:g}%", members=sorted(members_now(running_jobs(), brake_conf(True))))
+        try: case = slow_case(now, r, psi_); rules_learn(case if psi_ >= tune("slowPsi") or (case or {}).get("factor") not in ("cpu-fila", "cpu-fora") else None)  # só pelo ritmo: sem regra de carga
         except Exception: pass
     elif st.get("on") and ok and now - st["okSince"] >= tune("slowReleaseS"): st.update(on=False); brake_log("slow-end", 0, "máquina aliviou")
     st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, ts=now)  # sem jobs medidos: fica a última razão

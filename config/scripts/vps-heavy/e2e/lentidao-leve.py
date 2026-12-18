@@ -150,6 +150,19 @@ def main(t):
         g["slow_pass"](Clock.t); assert jload_slow(g)["ratio"] == 0.3, jload_slow(g)
     check("ls não quebra sem razão medida", no_ratio)
 
+    def mac_slow():  # Mac sem PSI: carga por núcleo vira PSI; ritmo dos conhecidos liga a lentidão sem PSI alta
+        (state / "fake-ncpu").write_text("10")
+        for load, want in ((5, 0), (16, 60), (14, 40), (30, 100)):
+            (state / "fake-load").write_text(str(load)); assert g["cpu_psi"]() == want, (load, g["cpu_psi"]())
+        (state / "fake-load").write_text("5"); g["LINUX"] = False
+        run = [job(100, startedAt=Clock.t - 4000, est={"memMB": 2000, "cpu": 1.7, "durationS": 2000, "p50S": 2000, "samples": 4, "trusted": 4}),
+               job(101, startedAt=Clock.t - 4000, est={"memMB": 2000, "cpu": 1.7, "durationS": 2000, "p50S": 2000, "samples": 4, "trusted": 4})]
+        g["running_jobs"] = lambda: run; g["save"](g["SLOW"], "{}")
+        for _ in range(8): Clock.t += 20; g["slow_pass"](Clock.t)
+        assert g["slow_state"]().get("on"), jload_slow(g)
+        g["LINUX"] = True; (state / "fake-load").unlink(); (state / "fake-ncpu").unlink(); g["save"](g["SLOW"], "{}")
+    check("Mac: carga por núcleo como PSI e ritmo lento ligam a lentidão", mac_slow)
+
     def mac():
         home = t / "machome"; (home / ".local/bin").mkdir(parents=True); (home / "locks").mkdir()
         heavy = home / ".local/bin/heavy"

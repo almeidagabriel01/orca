@@ -119,6 +119,8 @@ exec sleep 120
       ok("teste que cita release vai ao Mac", vai("vitest", "a.test.js"))
       ok("pasta native-build/ vai ao Mac", vai("sh", "-c", "node native-build/build-packages.mjs && vitest"))
       ok("comando build continua na VPS", not vai("sh", "-c", "pnpm build && vitest"))
+      ok("npm ci antes do teste vai ao Mac", vai("sh", "-c", "npm ci && vitest"))
+      ok("npm install continua na VPS", not vai("sh", "-c", "npm install x && vitest"))
       (repo / "a.test.js").unlink()
 
     def trava_so_simulador():  # item 2 (causa confirmada)

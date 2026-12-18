@@ -121,8 +121,9 @@ Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o Or
 | --- | --- |
 | testes unitários, lint, typecheck de repo com clone no Mac | banco local, Docker, `supabase`, `localhost` |
 | script do repo ou de `/tmp` pequeno, sem caminho daqui | e2e, simulador, build, publicação |
-| dependências por lockfile (o espelho instala sozinho) | `.env` e segredos (nunca vão), `unshare` (só Linux), projeto sem clone no Mac |
+| `npm ci` e `--frozen-lockfile` (o espelho é descartável) | `.env` e segredos (nunca vão), `unshare` (só Linux), projeto sem clone no Mac |
 
+Portão com e2e ou build não se divide sozinho: envie typecheck, lint e testes num job separado.
 Comando que o filtro barra por texto: `macDeny`/`macAllow` no painel. O Mac usa o Node dele: falha lá é
 reconferida na VPS, sucesso não. A pasta `macMirrorRoot` é cache da fila; faxina de disco não precisa
 apagá-la (os espelhos velhos saem por `macMirrorDays`/`macMirrorKeep`).

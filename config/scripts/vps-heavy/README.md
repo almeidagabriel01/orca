@@ -275,3 +275,21 @@ printf '[Slice]\nCPUWeight=50\n' | sudo -n tee /etc/systemd/system/ci.slice && s
 
 O script do CI cria os contêineres com `docker run --cgroup-parent=ci.slice ...`. Runners de serviço: drop-in `[Service]\nSlice=ci.slice` (vale no próximo início do runner; não reinicie job em andamento). Sob disputa o CI recebe 50/(50+100+100) da máquina; sem disputa usa toda a CPU livre.
 Desfazer: tirar a opção do script, `sudo -n rm /etc/systemd/system/ci.slice && sudo -n systemctl daemon-reload` (contêineres em andamento terminam no slice antigo).
+
+## Tempo total das tarefas e Mac sem PSI (18/12/2026)
+
+- **Simulação com a VPS real** (`e2e/sim-cpu.py --outside`): CI no `system.slice`, agentes e app no `user.slice` em nice 0, fila no `user.slice` em nice 10 (o `user@` não tem o controlador `cpu` delegado: a fila disputa com os agentes só pelo nice). Cada job pede o p90 da CPU da mesma chave; pedindo mais do que recebe, perde `--thrash`. Mede o tempo total (soma de fim − chegada de cada tarefa). Rode com `PYTHONHASHSEED=0` e uma cópia fixa do `history.jsonl` (o arquivo vivo muda a janela a cada job e o resultado não se repete).
+- **Resultado** (12 h do histórico, thrash 0,25, 3 sementes; cenário real: agentes 0,5–3, CI 2–6 com 50% sem CI; cheio: agentes 1–4, CI 3–6,5 com 40% sem CI), horas de tempo total por semente:
+
+|                         | real                  | cheio                              |
+| ----------------------- | --------------------- | ---------------------------------- |
+| antigo (antes de 313-2) | 158,8 / 192,3 / 174,6 | 448,2 / 505,4 / 423,4              |
+| instalado (313-2)       | 152,0 / 148,5 / 174,2 | 428,1 / 394,3 / 453,8 (pior na 3ª) |
+| `ageS` 7200 (este)      | 132,8 / 136,0 / 141,6 | 338,9 / 354,6 / 339,4              |
+
+Mediana da volta: 21,7 → 13,2 min (real) e 59,9 → 41,9 min (cheio); p90 66 → 60 e 198 → 130 min; PSI médio 8,6 → 5,3 e 15,9 → 12,9; tempo com a fila pedindo mais de 1,25× o que recebe 31% → 22% e 56% → 48%.
+
+- **O que mudou:** `ageS` 1200 → 7200: o curto passa à frente do pesado que chegou há menos de 2 h (antes 20 min). Fila longa com o pesado à frente era o que alongava o tempo total.
+- **Testado e descartado:** limitar a CPU pedida pela fila à que sobra dela (máquina − CPU de fora): a fila fica ociosa quando o CI para e o tempo total sobe 30–100%. `ageS` 14400 ganha um pouco mais no cenário cheio, mas deixa um pesado esperar 4 h.
+- **Mac (sem PSI):** `cpu_psi()` usa a carga por núcleo (`os.getloadavg()[0] / núcleos`): até `macLoadOk` (1,0) vale 0, a partir de `macLoadHigh` (2,0) vale 100 (`slowPsi` 60 = 1,6 por núcleo; no `brake.log` do Mac, a partir de 1,5 por núcleo o freio ligado passa o calmo). A lentidão também liga pelo ritmo: pesado conhecido mediano acima de `macSlowPace` (1,5) vezes o p50, com CPU recebida baixa. Lentidão só pelo ritmo não cria regra de carga. Alívio e regras passam a atuar. Limite: a volta do nice 19 para 10 falha no Mac sem `sudo -n`; o job segue em 19 até acabar.
+- **Desfazer:** no painel, `ageS` 1200 e `macLoadOk`/`macLoadHigh` altos (ex.: 99/100) desligam o efeito; ou reinstale o script anterior (`~/.local/bin/vps-heavy.antes-*`).

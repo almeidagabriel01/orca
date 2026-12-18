@@ -3901,14 +3901,6 @@
           "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command.",
           "label": "Options that change the cost (regex)"
         },
-        "reliefAfterS": {
-          "description": "With the slowdown on this long, the heavy command that entered last gets less CPU (nice 19), without being killed or frozen.",
-          "label": "Relief: after slowdown for"
-        },
-        "reliefGapS": {
-          "description": "While the slowdown lasts, one more heavy command gets less CPU every this many seconds, at most half of them.",
-          "label": "Relief: one more every"
-        },
         "cpuPct": {
           "description": "Cores a known command needs come from this percentile of its past runs. The median drops when the machine is crowded and let more jobs in.",
           "label": "CPU a command needs: history percentile"
@@ -4037,9 +4029,21 @@
           "description": "Seconds without keyboard or mouse.",
           "label": "Mac counts as idle after"
         },
+        "macLoadHigh": {
+          "description": "Load per core from this on counts as 100% CPU pressure on the Mac.",
+          "label": "Mac: load per core counted as full pressure"
+        },
+        "macLoadOk": {
+          "description": "Mac has no CPU pressure (PSI). Load per core up to this counts as 0 pressure; between this and the next value it grows linearly. Used by the slow machine, the relief and the learned rules.",
+          "label": "Mac: load per core counted as no pressure"
+        },
         "macRealMem": {
           "description": "Measures each process by its physical footprint (the Activity Monitor number) and free memory as Activity Monitor does. Off: RSS and memory_pressure, which miss compressed memory and swap.",
           "label": "Mac: real memory"
+        },
+        "macSlowPace": {
+          "description": "On the Mac, the median known heavy job taking longer than this times its usual duration, with low CPU received, also counts as a slow machine.",
+          "label": "Mac: slow when jobs run this many times their normal time"
         },
         "marginMB": {
           "description": "Memory kept free before a command is admitted.",
@@ -4220,6 +4224,14 @@
         "reapWarnOnly": {
           "description": "On: the cleanup writes what it found to reap.log and the queue list, and stops nothing.",
           "label": "Only warn"
+        },
+        "reliefAfterS": {
+          "description": "With the slowdown on this long, the heavy command that entered last gets less CPU (nice 19), without being killed or frozen.",
+          "label": "Relief: after slowdown for"
+        },
+        "reliefGapS": {
+          "description": "While the slowdown lasts, one more heavy command gets less CPU every this many seconds, at most half of them.",
+          "label": "Relief: one more every"
         },
         "reuseRx": {
           "description": "Only these reuse a recent passing result; deploy, build and install always run.",

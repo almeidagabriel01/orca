@@ -357,7 +357,7 @@ describe('gravar e ler cada caminho do native.json', () => {
     const values = await readParams(dir, HOST)
     expect(values['brake.cpuPsiHigh']).toBe(100)
     expect(values['tune.headS']).toBe(120)
-    expect(values['tune.ageS']).toBe(1200)
+    expect(values['tune.ageS']).toBe(7200)
   })
 
   it('serializa gravações juntas sem perder nenhuma', async () => {

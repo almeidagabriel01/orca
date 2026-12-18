@@ -16,6 +16,7 @@ import {
   isUnitTestFile,
   selectImportingTests
 } from './check-changed-direct-tests.mjs'
+import { runThroughHeavyQueue } from './check-changed-heavy-queue.mjs'
 import { cmdEscapedLength, runMobileTests } from './check-changed-mobile-tests.mjs'
 import { planChangedChecks } from './check-changed-selection.mjs'
 import { resolveOxcCliInvocation } from '../../tool-invocation/oxc-cli-invocation.mjs'
@@ -539,8 +540,12 @@ export async function main(root, argv) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
-    process.exitCode = await main(root, process.argv.slice(2))
+    const queued = runThroughHeavyQueue()
+    const root =
+      queued === null
+        ? execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+        : ''
+    process.exitCode = queued ?? (await main(root, process.argv.slice(2)))
   } catch (error) {
     console.error(`check:changed: ${error.message ?? error}`)
     process.exitCode = 1

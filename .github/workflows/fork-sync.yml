@@ -203,7 +203,7 @@ jobs:
         run: |
           set -euo pipefail
           gh workflow list --all --limit 1000 --json path,state --jq '.[] | select(.state == "active") | .path' |
-            { grep -vE '/fork-(release|sync)\.yml$' || true; } |
+            { grep -vE '/fork-(release|sync|ci)\.yml$' || true; } |
             while read -r path; do
               echo "Disabling $path"
               gh workflow disable "$(basename "$path")"

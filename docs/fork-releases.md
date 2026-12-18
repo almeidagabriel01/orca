@@ -68,8 +68,8 @@ needs a person with how many fork commits touched the file since the last merge 
 is the fork's) and its latest subject. Every `gh` call acts on this repo through `GH_REPO`: the merge adds an `upstream`
 remote, which `gh` would otherwise pick.
 
-Every run also disables any active workflow other than `fork-release.yml` and `fork-sync.yml`,
-since workflows that arrive from upstream start out enabled.
+Every run also disables any active workflow other than `fork-release.yml`, `fork-sync.yml` and
+`fork-ci.yml`, since workflows that arrive from upstream start out enabled.
 
 Schedules run only on the default branch, so `fork-main` must be the default branch. GitHub runs
 the hourly schedule only on a best-effort basis here: on 2026-11-24 it fired twice in 22 hours. So
@@ -93,6 +93,27 @@ matching step in `.github/workflows/fork-release.yml` aligned (in particular
 `ORCA_NODE_PTY_FLOOR_APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu` and the `nick-fields/retry`
 wrapper, since `archive.ubuntu.com` and `security.ubuntu.com` stall or fail to connect from x64
 GitHub runners).
+
+## CI do fork e verificações locais
+
+A suíte completa de testes e checagens pesadas roda nos runners públicos gratuitos do GitHub Actions
+(`.github/workflows/fork-ci.yml`), não na VPS:
+
+- **Na VPS (desenvolvimento, sync e resolução de conflitos):** rode apenas `pnpm tc` (~45 s) e os
+  testes direcionados dos arquivos do fork ou dos arquivos em conflito (`pnpm test <arquivo> --maxWorkers=2`,
+  ~2–4 min). **Nunca** rode `pnpm check:changed` contra `origin/main` na VPS — o diff acumulado do
+  fork varre mais de 1.000 arquivos e consome ~2 horas na máquina.
+- **No GitHub Actions (`fork-ci.yml`):** roda automaticamente em `push` e `pull_request` para
+  `fork-main`, no agendamento noturno diário (`0 6 * * *` UTC = 03:00 BRT) e sob demanda via
+  `workflow_dispatch` (`mode: full | affected`, padrão `full`). Executa em paralelo em `ubuntu-24.04-arm`:
+  - `typecheck` (`pnpm run tc`)
+  - `lint` (`oxlint` e `oxfmt --check`)
+  - `unit-tests` (suíte unitária completa em 8 shards paralelos; ou `unit-tests-affected` quando
+    disparado com `mode=affected`)
+  - `vps-heavy-e2e` (suítes Python em `config/scripts/vps-heavy/e2e/` e testes Vitest de
+    `job-scheduler`)
+
+Todos os jobs usam `if: github.repository != 'stablyai/orca'` para nunca rodarem no upstream.
 
 ## GitHub secrets
 

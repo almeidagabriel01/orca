@@ -85,7 +85,7 @@ export const SLOW_PARAMS: ParamDef[] = [
   ),
   num(
     'tune.cpuPct',
-    0.9,
+    0.75,
     'admission',
     'CPU a command needs: history percentile',
     'Cores a known command needs come from this percentile of its past runs. The median drops when the machine is crowded and let more jobs in.',

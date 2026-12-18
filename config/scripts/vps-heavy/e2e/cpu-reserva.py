@@ -151,14 +151,14 @@ def main(t):
 
     def known():
         b = Box(t, "known"); real_history(b)
-        # job COM histórico: a regra de antes (o mínimo garantido ignora a CPU), igual ao script antigo
-        run = [b.job(cpu=0.46, samples=3, cpuNow=6.0) for _ in range(3)]; b.fake(**{"fake-cpu": 12}); b.psi(60)
+        # job COM histórico: o garantido ignora a carga de fora, mas não passa da CPU que a própria fila precisa
+        run = [b.job(cpu=0.46, samples=3, cpuNow=2.0) for _ in range(3)]; b.fake(**{"fake-cpu": 12}); b.psi(60)
         w = b.job("waiting", cpu=0.46, samples=3, startedAt=None)
-        assert b.walk(run, [w])[str(w["pid"])] is None, "com histórico o garantido segue como antes"
-        run += [b.job(cpu=0.46, samples=3, cpuNow=2.0) for _ in range(3)]  # 6 rodando: acabou o garantido, vale o limite de CPU
+        assert b.walk(run, [w])[str(w["pid"])] is None, "a fila precisa de 6,5 de 12: entra"
+        run = [b.job(cpu=4.0, samples=3, cpuNow=1.0) for _ in range(3)]  # medido baixo pela disputa; a necessidade é 4 cada
         r = b.walk(run, [w])[str(w["pid"])]
         assert r and r["code"] == "cpu", r
-    check("job com histórico decide como o script antigo", known)
+    check("job com histórico: o garantido conta a CPU que a fila precisa, não a medida", known)
 
     def unknown():
         b = Box(t, "unk"); g = b.g

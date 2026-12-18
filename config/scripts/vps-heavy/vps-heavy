@@ -1075,7 +1075,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
     heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
-    free, cpu, n, floor = c["freeMB"], c["cpuDemand"], sum(1 for d in run if holds_slot(d)), not heavy
+    free, cpu, n, floor = c["freeMB"], c["cpuBusy"] + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy
     own = c["cpuOwn"]  # CPU que a própria fila precisa: o mínimo garantido ignora carga de fora, mas não a da fila
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
     outside_brake = over and bool(brake_state().get("outside"))
@@ -1153,7 +1153,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             out[p] = {"code": "memory", "needMB": e["memMB"], "freeMB": int(short_free)} if e["memMB"] > short_free else {"code": "cap"}
             continue
         fits = (e["memMB"] <= free and n < c["cap"] and (not small or e["durationS"] <= tune("smallS"))
-                and (cpu + e["cpu"] <= c["maxCpu"] or n < max(c["minRun"], sc["guaranteeJobs"]) and (e["samples"] or not c["hardCpu"] or own + e["cpu"] <= c["hardCpu"])
+                and (cpu + e["cpu"] <= c["maxCpu"] or n < max(c["minRun"], sc["guaranteeJobs"]) and (not c["hardCpu"] or own + e["cpu"] <= c["hardCpu"])
                      or sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl))
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
         if floor or fits:  # piso: nada pesado roda
@@ -1189,7 +1189,7 @@ TUNE_DEF.update({
     "flapMinOvers": 2,  # a partir de tantas ligações na janela, a admissão espera calma depois de soltar
     "flapHoldS": 60,  # calma da 1ª repetição; dobra a cada ligação a mais
     "flapHoldMaxS": 600,
-    "cpuPct": 0.9,  # CPU (núcleos) que a família precisa: este percentil do histórico; a mediana cai quando a máquina está disputada e deixava entrar mais
+    "cpuPct": 0.75,  # CPU (núcleos) que a família precisa: este percentil do histórico; a mediana cai quando a máquina está disputada e deixava entrar mais
     "cpuRampS": 120,  # pesado que acabou de entrar reserva a CPU que ainda vai tomar (esperada − a que já usa) por este tempo; 0 desliga (Mac: 0)
     "guaranteeCpuPerCore": 1.0,  # o mínimo garantido (minRun, guaranteeJobs) ignora carga de fora, mas a CPU da própria fila (medida + reservada + a do job novo) não passa disto por núcleo; 0 desliga (Mac: 0)
     "unknownCpu": 1.0,  # palpite de CPU (núcleos) de job sem histórico até o histórico daqui ter unknownCpuN execuções

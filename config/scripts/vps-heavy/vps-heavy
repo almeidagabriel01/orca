@@ -748,12 +748,12 @@ def capacity(run=None):
     return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(need + cpu_res, 2), "cpuDemand": round(busy - used + need + cpu_res, 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
             "cpuBusy": round(busy, 2), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "inUse": in_use}
 
-def job_text(d):  # comando + conteúdo dos scripts citados nos primeiros argumentos
+def job_text(d, skip=None):  # comando + conteúdo dos scripts citados nos primeiros argumentos
     text = d.get("command", "")
     for x in (d.get("argv") or [])[:3]:
         x = os.path.join(d.get("cwd", ""), x)
         try:
-            if os.path.isfile(x) and os.path.getsize(x) < 262144: text += "\n" + open(x, errors="ignore").read()
+            if os.path.isfile(x) and os.path.getsize(x) < 262144 and not (skip and re.search(skip, x)): text += "\n" + open(x, errors="ignore").read()
         except OSError: pass
     return text
 def norm(s):
@@ -2043,7 +2043,7 @@ def alone_wait(j, run):  # ls: por que e até quando um exclusivo/estrito espera
 # depende de serviço desta VPS ou usa simulador fica aqui. Editável em native.json (macAllow/macDeny).
 MAC_ALLOW = r"vitest|jest|pytest|\btsc\b|typecheck|\blint\b|oxlint|eslint|\btest\b|check"
 MAC_DENY = (r"deploy|release|publish|git push|supabase|docker|psql|localhost|127\.0\.0\.1|playwright|maestro|\be2e\b|xcodebuild|gradle"
-            r"|emulator|simctl|lighthouse|perf/|\bbuild\b|--fix|--write|--update|\s-u(\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\b|systemctl|\bgh ")
+            r"|emulator|simctl|lighthouse|perf/|(?<![\w-])build(?![\w-])|--fix|--write|--update|\s-u(\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\b|systemctl|\bgh ")
 NATIVE_FILE = f"{CONF}/native.json"
 NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha (o painel do Orca lê este bloco)
     "nativeQueue": True,  # false: este host não usa a fila do Orca (os outros ajustes valem)
@@ -2186,7 +2186,7 @@ def install_plan(top, rel):  # [{dir, cmd, stamp}] da raiz até o cwd, onde houv
     return out
 
 def script_text(d, cwd):  # o comando, os scripts citados e os do package.json que ele chama
-    text = job_text(d)
+    text = job_text(d, r"\.(test|spec)\.\w+$")  # teste não é script: citar "release" nele não prende o job
     try: scripts = json.load(open(os.path.join(cwd, "package.json"))).get("scripts", {})
     except Exception: return text
     seen = set()
@@ -2270,6 +2270,8 @@ def sh(cmd, cwd, timeout):
 root = os.path.expanduser(q["root"])
 home = os.path.join(root, q["key"]); mirror = os.path.join(home, q["name"])
 os.makedirs(home, exist_ok=True); os.utime(home)
+with open(os.path.join(root, "LEIA-ME.txt"), "w") as f:  # faxina de disco já apagou esta pasta
+    f.write("Cache da fila vps-heavy (espelhos para rodar testes aqui). Não apague à mão: cada envio remove os velhos sozinho (macMirrorDays e macMirrorKeep, no painel).\n")
 tmp = tempfile.mkdtemp(dir=home)
 try:
     with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t: t.extractall(tmp)

@@ -1115,7 +1115,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"])
             if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
-        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl)  # nada da fila rodando: processo de fora não segura
+        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl) or rule_wait(d, e, n, now)  # nada da fila rodando: processo de fora não segura
         if sw_: out[p] = sw_; head = False; continue
         if is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
             mine = bool(res) and res["pid"] == int(p)
@@ -1216,6 +1216,14 @@ def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos roda
         num += max(0.0, pts[p][-1][1] - pts[p][0][1]); den += e["cpu"] * (pts[p][-1][0] - pts[p][0][0]); n += 1
     for p in set(pts) - live: del pts[p]
     return round(num / den, 2) if n >= tune("slowMinJobs") and den > 0 else None
+def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sinais, jobs juntos, carga de fora, fator provável) e devolve-o; None se não deu
+    return None
+def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo legível, editável no painel)
+    return None
+def rule_wait(d, e, n, now):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa
+    return None
+def slow_relief(now, slow):  # lentidão sustentada: alivia (menos peso) o pesado mais novo; lentidão desligada: devolve o peso
+    return None
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
     st = jload(SLOW, {}); r = st.get("ratio")
     return round(min(10.0, 1 / r), 2) if r and r < 1 and slow_state() else 1.0
@@ -1226,7 +1234,10 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
     low = r is not None and r < tune("slowRatio") and psi_ >= tune("slowPsi")
     ok = r is None or r >= tune("slowRatioOk") or psi_ < tune("slowPsiOk")
     st["lowSince"], st["okSince"] = (st.get("lowSince") or now) if low else 0, (st.get("okSince") or now) if ok else 0
-    if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"): st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%", members=sorted(members_now(running_jobs(), brake_conf(True))))
+    if not st.get("on") and low and now - st["lowSince"] >= tune("slowSustainS"):
+        st.update(on=True, since=now); brake_log("slow", 0, f"CPU recebida {r:g}x o normal, PSI {psi_:g}%", members=sorted(members_now(running_jobs(), brake_conf(True))))
+        try: rules_learn(slow_case(now, r, psi_))
+        except Exception: pass
     elif st.get("on") and ok and now - st["okSince"] >= tune("slowReleaseS"): st.update(on=False); brake_log("slow-end", 0, "máquina aliviou")
     st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, ts=now)  # sem jobs medidos: fica a última razão
     save(SLOW, json.dumps(st))
@@ -2881,6 +2892,8 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         try: reap_gate(now)  # faxina: não depende do freio ligado
         except Exception: pass
         try: slow_pass(now)  # lentidão medida: também não depende do freio ligado
+        except Exception: pass
+        try: slow_relief(now, slow_state())
         except Exception: pass
         st = jload(BRAKE_MEM, {}); marks = [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]
         for p in marks:  # dono morto ou tempo máximo: nunca fica congelado

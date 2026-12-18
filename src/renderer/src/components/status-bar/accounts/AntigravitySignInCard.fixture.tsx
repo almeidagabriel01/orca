@@ -11,6 +11,7 @@ const controls = (over: Partial<AntigravityChatSignInControls>): AntigravityChat
   url: null,
   line: null,
   alert: null,
+  verification: null,
   action: 'signIn',
   pending: false,
   copy: { canCopy: true, copyText: async () => true, status: 'idle' },

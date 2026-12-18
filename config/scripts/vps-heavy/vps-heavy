@@ -1204,8 +1204,8 @@ def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estad
     st = jload(SLOW, {})
     return st if st.get("on") and time.time() - st.get("ts", 0) < brake_conf(True)["stateMaxAgeS"] else {}
 def cpu_psi():
-    s = jload(f"{SD}/fake-brake.json", {}) if SD else {}
-    return float(s["cpu"]) if "cpu" in s else psi("cpu")["some"]
+    if SD: return float(jload(f"{SD}/fake-brake.json", {}).get("cpu", 0))  # estado de teste: nunca a PSI da máquina que roda o teste
+    return psi("cpu")["some"]
 def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos rodando, na janela; None sem jobs medidos suficientes
     pts, num, den, n, w = mem.setdefault("pts", {}), 0.0, 0.0, 0, tune("slowWindowS")
     live = set()

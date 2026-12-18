@@ -34,7 +34,8 @@ import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-tex
 export function savedStructuredAgentSessionStatus(
   record: AgentSessionConversationView,
   markerAt?: number,
-  botSession = false
+  botSession = false,
+  launchAccountChoice?: string
 ): AgentSessionStatusSummary {
   const turn = record.lastTurn
   const at = turn?.at ?? markerAt
@@ -42,6 +43,7 @@ export function savedStructuredAgentSessionStatus(
     turn?.state === 'open' || (!turn && markerAt !== undefined) ? 'cancellation' : turn?.outcome
   const model = normalizeOptionalField(record.options?.model, AGENT_MODEL_MAX_LENGTH)
   const interactionMode = record.options?.interactionMode
+  const accountChoice = launchAccountChoice ?? record.accountChoice
   const launchDirectory = agentSessionPinnedLaunchDirectory(record)
   const reply = turn?.reply && (botSession ? quietBotResultText(turn.reply).trim() : turn.reply)
   return {
@@ -55,6 +57,7 @@ export function savedStructuredAgentSessionStatus(
     ...(outcome ? { turnOutcome: outcome } : {}),
     ...(at !== undefined ? { statusStartedAt: at } : {}),
     ...(model ? { model } : {}),
+    ...(accountChoice ? { accountChoice } : {}),
     ...(isAgentSessionInteractionMode(interactionMode) ? { interactionMode } : {}),
     ...(record.stagedTargetSelection
       ? { stagedTargetSelection: record.stagedTargetSelection }
@@ -163,6 +166,7 @@ export function createSavedStructuredStatusGroup(
     sessions: ReadonlyMap<string, unknown>
     statusSink?: () => StructuredAgentSessionStatusSink | undefined
     isBotHome?: (workspaceId: string) => boolean
+    launchAccountChoice?: (record: AgentSessionConversationView) => string | undefined
   },
   published: Map<string, StatusPublication>,
   sink: (
@@ -185,7 +189,8 @@ export function createSavedStructuredStatusGroup(
       record,
       markerAt,
       deps.isBotHome?.(record.location.workspaceId) === true ||
-        isBotGroupMemberSession(record.sessionId)
+        isBotGroupMemberSession(record.sessionId),
+      deps.launchAccountChoice?.(record)
     )
     published.set(record.sessionId, { summary, firstInputSubmissionKey: null })
     if (summary.status !== null) {

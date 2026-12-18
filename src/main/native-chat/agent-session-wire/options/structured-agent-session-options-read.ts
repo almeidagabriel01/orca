@@ -31,6 +31,10 @@ import { structuredAgentSessionLaunchFields } from './structured-agent-session-l
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import { readStructuredSessionRecovery } from '../recovery/structured-agent-session-recovery-read'
 import { fillUnknownModelEfforts } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-efforts'
+import {
+  firstCompatibleAgentModel,
+  withoutForeignAgentModel
+} from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
 
 /** A live child's own answer, or the answer at rest; the goal, usage and rewind either way. */
 export async function readStructuredAgentSessionOptions(
@@ -159,9 +163,16 @@ export async function readStructuredAgentSessionOptions(
         )?.id
       : undefined
   const stored = record?.options ?? {}
-  const { effort: storedEffort, ...choices } =
+  const { effort: storedEffort, ...rawChoices } =
     agents.definition(agent)?.restingOptions.listedSelection?.(stored, options.models) ?? stored
-  const model = choices.model ?? (options.current.model || selected.current.model || displayDefault)
+  const choices = withoutForeignAgentModel(agent, rawChoices)
+  const model = firstCompatibleAgentModel(
+    agent,
+    choices.model,
+    options.current.model,
+    selected.current.model,
+    displayDefault
+  )
   // A saved effort the saved model's listing lacks is no input; that model's own default runs.
   const effort = savedEffectiveEffort({ model, effort: storedEffort }, agent, restingOptions)
   const saved: Readonly<Record<string, string>> = effort ? { ...choices, effort } : choices
@@ -260,12 +271,7 @@ export async function readStructuredAgentSessionOptions(
           : 'unsupported',
     ...(supportsSessionAccountUsage(record) ? { accountUsage: true as const } : {}),
     ...(live?.effortFixed
-      ? {
-          models: options.models.map(({ effortsKnown: _unknown, ...row }) => ({
-            ...row,
-            efforts: []
-          }))
-        }
+      ? { models: options.models.map(({ effortsKnown: _u, ...row }) => ({ ...row, efforts: [] })) }
       : {}),
     current: {
       ...current,

@@ -31,6 +31,7 @@ import {
 } from './structured-agent-session-pick-reply'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
 import { queuedPickApprovalRefusal } from '../operations/structured-agent-session-provider-handoff'
+import { isModelCompatibleWithAgent } from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
 
 function acceptsOptionPick(
   agents: Pick<StructuredAgentRegistry, 'definition'>,
@@ -52,7 +53,8 @@ function acceptsOptionPick(
         (value === 'own' ||
           agentChatPermissionModes(provider)?.modes.some((mode) => mode === value) === true)
     : definition?.restingOptions.acceptsKey(key) === true &&
-        (key !== 'interactionMode' || isAgentSessionInteractionMode(value))
+        (key !== 'interactionMode' || isAgentSessionInteractionMode(value)) &&
+        (key !== 'model' || isModelCompatibleWithAgent(provider, value))
 }
 
 export function structuredAgentSessionOptionOverridesRefusal(

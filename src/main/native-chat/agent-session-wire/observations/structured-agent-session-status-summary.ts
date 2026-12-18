@@ -216,7 +216,10 @@ export function structuredSummaryConversationNaming(
 
 export function renamedStructuredStatusSummary(
   previous: AgentSessionStatusSummary,
-  deps: Pick<StructuredAgentSessionStatusFeedDeps, 'getConversation' | 'namingFailure'>,
+  deps: Pick<
+    StructuredAgentSessionStatusFeedDeps,
+    'getConversation' | 'namingFailure' | 'launchAccountChoice'
+  >,
   sessionId: string
 ): AgentSessionStatusSummary | null {
   const record = deps.getConversation(sessionId)
@@ -232,23 +235,27 @@ export function renamedStructuredStatusSummary(
     fastMode: prevFastMode,
     serviceTier: prevServiceTier,
     interactionMode: prevInteractionMode,
+    accountChoice: prevAccountChoice,
     stagedTargetSelection: prevStagedTargetSelection,
     ...rest
   } = previous
-  const model = record
-    ? normalizeOptionalField(record.options?.model, AGENT_MODEL_MAX_LENGTH)
-    : prevModel
-  const effort = record ? record.options?.effort : prevEffort
-  const fastMode = record ? record.options?.fastMode : prevFastMode
-  const serviceTier = record ? record.options?.serviceTier : prevServiceTier
+  const opts = record?.options
+  const model = record ? normalizeOptionalField(opts?.model, AGENT_MODEL_MAX_LENGTH) : prevModel
   const interactionMode = record
-    ? isAgentSessionInteractionMode(record.options?.interactionMode)
-      ? record.options.interactionMode
+    ? isAgentSessionInteractionMode(opts?.interactionMode)
+      ? opts.interactionMode
       : undefined
     : prevInteractionMode
+  const accountChoice = record
+    ? (deps.launchAccountChoice?.(record) ?? record.accountChoice)
+    : prevAccountChoice
   const stagedTargetSelection = record ? record.stagedTargetSelection : prevStagedTargetSelection
+  const effort = record ? opts?.effort : prevEffort
+  const fastMode = record ? opts?.fastMode : prevFastMode
+  const serviceTier = record ? opts?.serviceTier : prevServiceTier
   const summary: AgentSessionStatusSummary = {
     ...rest,
+    ...(record ? { agent: record.provider } : {}),
     ...structuredSummaryConversationNaming(record, deps.namingFailure?.(sessionId)),
     ...(typeof record?.sleptAt === 'number' ? { sleptAt: record.sleptAt } : {}),
     ...(model ? { model } : {}),
@@ -256,6 +263,7 @@ export function renamedStructuredStatusSummary(
     ...(fastMode ? { fastMode } : {}),
     ...(serviceTier ? { serviceTier } : {}),
     ...(interactionMode ? { interactionMode } : {}),
+    ...(accountChoice ? { accountChoice } : {}),
     ...(stagedTargetSelection ? { stagedTargetSelection } : {})
   }
   return structuredStatusSummariesEqual(previous, summary) ? null : summary
@@ -273,17 +281,15 @@ export function retainedStructuredStatusSummaries(
 export function releasedStructuredStatusSummary(
   previous: AgentSessionStatusSummary
 ): AgentSessionStatusSummary {
-  const {
-    hostExecutionOwned: _hostExecutionOwned,
-    hostExecutionPhase: _hostExecutionPhase,
-    stopping: _stopping,
-    restartResume: _restartResume,
-    usageLimitSwitch: _usageLimitSwitch,
-    reportedModel: _reportedModel,
-    fallbackModel: _fallbackModel,
-    steering: _steering,
-    ...retained
-  } = previous
+  const retained = { ...previous }
+  delete retained.hostExecutionOwned
+  delete retained.hostExecutionPhase
+  delete retained.stopping
+  delete retained.restartResume
+  delete retained.usageLimitSwitch
+  delete retained.reportedModel
+  delete retained.fallbackModel
+  delete retained.steering
   return { ...retained, runtimePermission: null }
 }
 
@@ -310,6 +316,8 @@ export function heldStatusSummaries(
   }
   const held = { ...raw, status: 'working' as const, turnOutcome: undefined }
   const switching = cut && (switchHold === 'pending' || switchHold === true)
-  const summary = switching ? { ...held, usageLimitSwitch: { turnItemId: cut.turnItemId } } : held
-  return { held, summary }
+  return {
+    held,
+    summary: switching ? { ...held, usageLimitSwitch: { turnItemId: cut.turnItemId } } : held
+  }
 }

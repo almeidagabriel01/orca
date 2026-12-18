@@ -39,6 +39,7 @@ export function useNativeChatStructuredSessionController(
     queueFollowUps,
     hostStopping: hostExecution.stopping,
     hostOptionStamp: hostExecution.optionStamp,
+    ...(hostExecution.accountChoice ? { hostAccountChoice: hostExecution.accountChoice } : {}),
     providerStarting: hostExecution.phase === 'starting',
     // A start's own verdict (a signed-out agent) exists only once that start is proven.
     providerRunning: hostExecution.phase === 'ready',

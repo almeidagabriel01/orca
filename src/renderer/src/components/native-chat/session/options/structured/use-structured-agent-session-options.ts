@@ -179,6 +179,8 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     target,
     fence: transportEnabled ? fence : null,
     hostChoice: optionState.accountChoice,
+    hostStatusChoice: args.hostAccountChoice,
+    optionsAnswerPresent: optionState.optionsAnswerPresent === true,
     sessionNeverStarted: optionState.sessionNeverStarted,
     ...(args.turnRunning ? { turnRunning: true } : {}),
     ...(args.stopTurn ? { stopTurn: args.stopTurn } : {}),

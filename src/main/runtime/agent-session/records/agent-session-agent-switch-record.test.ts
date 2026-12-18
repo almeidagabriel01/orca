@@ -179,4 +179,22 @@ describe('switchedAgentSessionRecord', () => {
     expect(switched).not.toHaveProperty('retiredConversations')
     expect(savesAndLoads(switched)).toBe(true)
   })
+
+  it('clears stagedTargetSelection when switching to another agent', () => {
+    const source: AgentSessionRecord = {
+      ...claudeChat('auto'),
+      stagedTargetSelection: { agent: 'antigravity', options: { model: 'gemini-4-neon' } }
+    }
+    const switched = switchedAgentSessionRecord(source, {
+      switchId: 'switch-clear-staged',
+      kind: 'agent',
+      provider: 'codex',
+      accountHome: CODEX_HOME,
+      accountChoice: null,
+      now: 7_000
+    })
+
+    expect(switched.stagedTargetSelection).toBeUndefined()
+    expect(savesAndLoads(switched)).toBe(true)
+  })
 })

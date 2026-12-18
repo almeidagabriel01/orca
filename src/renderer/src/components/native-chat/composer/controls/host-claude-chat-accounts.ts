@@ -114,21 +114,25 @@ export function useHostProviderAccounts(
   target: RuntimeClientTarget,
   revision = 0
 ): ProviderAccountsSnapshot | null {
-  const [snapshot, setSnapshot] = useState<ProviderAccountsSnapshot | null>(null)
+  const targetKey = target.kind === 'local' ? 'local' : target.environmentId
+  const [loaded, setLoaded] = useState<{
+    targetKey: string
+    snapshot: ProviderAccountsSnapshot | null
+  }>({ targetKey, snapshot: null })
   useEffect(() => {
     let current = true
     fetchProviderAccountsSnapshot(target)
       .then((next) => {
         if (current) {
-          setSnapshot(next)
+          setLoaded({ targetKey, snapshot: next })
         }
       })
       .catch((error: unknown) => console.warn('[native-chat] Provider accounts unavailable', error))
     return () => {
       current = false
     }
-  }, [target, revision])
-  return snapshot
+  }, [target, targetKey, revision])
+  return loaded.targetKey === targetKey ? loaded.snapshot : null
 }
 
 /** The host's Claude accounts, or null until they load or when the host can't list them. */

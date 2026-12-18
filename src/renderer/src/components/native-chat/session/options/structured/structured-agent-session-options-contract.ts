@@ -20,6 +20,7 @@ export type StructuredAgentSessionOptionsArgs = {
   /** Presses the chat's Stop; resolves once the request is sent, not when the turn ends. */
   stopTurn?: () => Promise<unknown>
   hostOptionStamp?: string
+  hostAccountChoice?: string
   fence: number | null
   turnId: string | null
   /** The chat has a turn or a send: its value picks keep the remembered new-chat model. */

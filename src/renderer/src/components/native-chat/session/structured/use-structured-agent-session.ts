@@ -88,6 +88,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     providerStarting,
     ...(args.providerRunning ? { providerRunning: true } : {}),
     ...(args.hostOptionStamp ? { hostOptionStamp: args.hostOptionStamp } : {}),
+    ...(args.hostAccountChoice ? { hostAccountChoice: args.hostAccountChoice } : {}),
     turnRunning: transportState.isWorking || prompts.length > 0,
     fence: state.fence,
     turnId: transportState.turnId,

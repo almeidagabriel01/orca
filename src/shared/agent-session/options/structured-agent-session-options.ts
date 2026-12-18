@@ -8,10 +8,7 @@ import {
   replaceStructuredAgentSessionAnsweredValues,
   type StructuredAgentSessionOptionRecord
 } from './reconciliation/structured-agent-session-option-state'
-import {
-  STRUCTURED_LAUNCH_OPTION_IDS,
-  STRUCTURED_LAUNCH_SEED_OPTION_IDS
-} from '../../native-chat/input/session-options/native-chat-session-option-defaults'
+import { STRUCTURED_LAUNCH_OPTION_IDS } from '../../native-chat/input/session-options/native-chat-session-option-defaults'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
   usesInstalledAgentModelCatalog,
@@ -22,8 +19,6 @@ import {
   fillUnknownCatalogEfforts,
   enrichStructuredAgentEfforts
 } from './model-catalog/agent-session-model-efforts'
-import { structuredAgentSessionRememberedPickModel } from './selection/structured-agent-session-remembered-pick-model'
-import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
 import type {
   AgentSessionAcceptedInputSources,
   AgentSessionOptionsResult
@@ -31,10 +26,11 @@ import type {
 import type { AgentSessionChildPermissionFields } from './permissions/agent-session-status-permission-fields'
 import type { AgentSessionModelCatalogResult } from '../agent-session-wire'
 import { listingVerifiedModelIds } from './model-catalog/structured-agent-session-listing-verified-ids'
+import { decodeStructuredAgentSessionOptionValue } from './selection/structured-agent-session-option-codec'
 import {
-  decodeStructuredAgentSessionOptionValue,
-  encodeStructuredAgentSessionOptionValue
-} from './selection/structured-agent-session-option-codec'
+  compatibleAgentModel,
+  isModelCompatibleWithAgent
+} from './model-catalog/agent-model-compatibility'
 
 /** Child permission choices are live-host reports, absent on older hosts. */
 export type StructuredAgentSessionOptionState = AgentSessionChildPermissionFields & {
@@ -190,10 +186,14 @@ export function applyStructuredAgentSessionOptions(
     }
   }
   // Catalog defaults supply picker context without claiming the chat chose them.
+  const compatibleModel = compatibleAgentModel(state.record.agent, current.model)
+  const replaceForeign =
+    (current.model !== undefined && !compatibleModel) ||
+    !isModelCompatibleWithAgent(state.record.agent, String(state.record.values.model?.value ?? ''))
   replaceStructuredAgentSessionAnsweredValues(
     state.record,
     {
-      ...(current.model ? { model: current.model } : {}),
+      ...(compatibleModel ? { model: compatibleModel } : {}),
       ...(!policyEffort && current.effort ? { effort: current.effort } : {}),
       ...(current.fastMode !== undefined ? { fastMode: current.fastMode } : {}),
       ...(current.serviceTier ? { serviceTier: current.serviceTier } : {}),
@@ -207,7 +207,7 @@ export function applyStructuredAgentSessionOptions(
           : id === 'serviceTier' && current.defaulted !== undefined
             ? 'applied'
             : 'dispatched',
-    state.record.agent === 'codex' && current.defaulted !== undefined
+    replaceForeign || (state.record.agent === 'codex' && current.defaulted !== undefined)
   )
   return {
     ...state,
@@ -216,7 +216,7 @@ export function applyStructuredAgentSessionOptions(
     interactionModeSupported: current.interactionMode !== undefined,
     sessionNeverStarted: result.sessionNeverStarted,
     reportedEffort: state.record.agent === 'pi' ? current.reportedEffort : undefined,
-    fallbackModel: current.fallbackModel,
+    fallbackModel: compatibleAgentModel(state.record.agent, current.fallbackModel),
     catalog: keepCatalog ? state.catalog : answeredCatalog,
     fastModeRestricted:
       installed &&
@@ -250,19 +250,23 @@ export function commitStructuredAgentSessionOption(
   value: string,
   origin: 'picked' | 'seeded' = 'picked'
 ): StructuredAgentSessionOptionState {
-  if (id === 'model') {
-    state = { ...state, fallbackModel: undefined }
+  if (id === 'model' && !isModelCompatibleWithAgent(state.record.agent, value)) {
+    return state
   }
   if (id === 'model' || id === 'effort') {
-    state = { ...state, reportedEffort: undefined }
+    state = {
+      ...state,
+      reportedEffort: undefined,
+      ...(id === 'model' ? { fallbackModel: undefined } : {})
+    }
   }
   if (id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID) {
     return { ...state, permissionMode: value, reportedPermissionMode: undefined }
   }
-  if (!state.catalog && id !== 'interactionMode') {
-    return state
-  }
-  const decoded = decodeStructuredAgentSessionOptionValue(id, value)
+  const decoded =
+    state.catalog || id === 'interactionMode'
+      ? decodeStructuredAgentSessionOptionValue(id, value)
+      : null
   if (decoded === null) {
     return state
   }
@@ -293,37 +297,7 @@ export function commitStructuredAgentSessionOptionValues(
   return next
 }
 
-export type StructuredSessionOptionPick = {
-  modelId: string
-  optionId: string
-  value: SessionOptionValue
-  adoptModelAsLaunchDefault?: boolean
-}
-
-/** Persist only reseedable IDs, using provider-committed values after reconciliation. Effort-only picks adopt their controls’ model
- * because launch reads effort only under a stored model. Pre-commit state is valid: committed supplies changed model, record supplies unchanged model. */
-export function structuredAgentSessionOptionPicks(
-  state: StructuredAgentSessionOptionState,
-  committed: Readonly<Record<string, string>>,
-  existingChat = false
-): StructuredSessionOptionPick[] {
-  if (!state.catalog) {
-    return []
-  }
-  const remembered = structuredAgentSessionRememberedPickModel(state, committed.model, existingChat)
-  if (!remembered) {
-    return []
-  }
-  return STRUCTURED_LAUNCH_SEED_OPTION_IDS.flatMap((optionId) => {
-    const value = committed[optionId]
-    if (value === undefined) {
-      return []
-    }
-    const decoded = decodeStructuredAgentSessionOptionValue(optionId, value)
-    return decoded === null ||
-      (typeof decoded === 'string' && !decoded.trim()) ||
-      encodeStructuredAgentSessionOptionValue(optionId, decoded) === null
-      ? []
-      : [{ ...remembered, optionId, value: decoded }]
-  })
-}
+export {
+  structuredAgentSessionOptionPicks,
+  type StructuredSessionOptionPick
+} from './structured-agent-session-option-picks'

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import {
   AGENT_CHAT_ACCOUNT_OPTION_ID,
@@ -74,6 +74,9 @@ export function useStructuredChatAccount(args: {
   fence: number | null
   /** The host's last statement of the chat's account and whether it ever started. */
   hostChoice: string | undefined
+  /** The host status feed's live account choice (updates ahead of async options reads). */
+  hostStatusChoice?: string | undefined
+  optionsAnswerPresent?: boolean
   sessionNeverStarted: boolean | undefined
   /** A turn is running or waiting on an answer. */
   turnRunning?: boolean
@@ -139,6 +142,25 @@ export function useStructuredChatAccount(args: {
     running.current = args.turnRunning === true
     runPending()
   }, [args.turnRunning])
+  const [optimisticAccount, setOptimisticAccount] = useState<{
+    sessionId: string
+    agent: string
+    choice: string | undefined
+    baselineHostChoice: string | undefined
+    baselineStatusChoice: string | undefined
+  } | null>(null)
+  const optimisticValid =
+    optimisticAccount !== null &&
+    optimisticAccount.sessionId === sessionId &&
+    optimisticAccount.agent === agent &&
+    optimisticAccount.baselineHostChoice === args.hostChoice &&
+    optimisticAccount.baselineStatusChoice === args.hostStatusChoice
+  const liveHostChoice =
+    args.hostStatusChoice !== undefined &&
+    (!args.optionsAnswerPresent || args.hostStatusChoice !== args.hostChoice)
+      ? args.hostStatusChoice
+      : args.hostChoice
+  const activeHostChoice = optimisticValid ? optimisticAccount.choice : liveHostChoice
   const ownsAccount = agentSupportsChatAccountChoice(agent) && capability === 'supported'
   // A created chat that never ran still picks its account through the option, as before.
   const switchFence =
@@ -150,6 +172,18 @@ export function useStructuredChatAccount(args: {
         return 'failed'
       }
       const outcome = await switchStructuredAgentSessionAgent(target, sessionId, switchFence, next)
+      if (outcome.kind === 'accepted' && next.agent === agent) {
+        setOptimisticAccount({
+          sessionId,
+          agent,
+          choice:
+            next.accountChoice === undefined || next.accountChoice === AGENT_CHAT_HOST_ACCOUNT
+              ? undefined
+              : next.accountChoice,
+          baselineHostChoice: args.hostChoice,
+          baselineStatusChoice: args.hostStatusChoice
+        })
+      }
       reread()
       if (outcome.kind === 'accepted') {
         return 'switched'
@@ -180,7 +214,15 @@ export function useStructuredChatAccount(args: {
       AGENT_CHAT_ACCOUNT_OPTION_ID,
       choice
     )
-    if (outcome.kind !== 'accepted') {
+    if (outcome.kind === 'accepted') {
+      setOptimisticAccount({
+        sessionId,
+        agent,
+        choice: choice === AGENT_CHAT_HOST_ACCOUNT ? undefined : choice,
+        baselineHostChoice: args.hostChoice,
+        baselineStatusChoice: args.hostStatusChoice
+      })
+    } else {
       const failure = 'failure' in outcome ? outcome.failure : undefined
       toast.error(
         failure
@@ -238,7 +280,7 @@ export function useStructuredChatAccount(args: {
   }
   return {
     target,
-    choice: beforeCreate ? (held ?? projectChoice) : args.hostChoice,
+    choice: beforeCreate ? (held ?? projectChoice) : activeHostChoice,
     ...(ownsAccount && (beforeCreate || args.sessionNeverStarted === true)
       ? { choose: (choice: string) => void choose(choice) }
       : {}),

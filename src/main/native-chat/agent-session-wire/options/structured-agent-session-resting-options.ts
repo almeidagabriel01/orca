@@ -15,6 +15,7 @@ import {
   structuredAgentSessionOptionModels,
   type StructuredAgentSessionRestingOptions as RestingOptions
 } from './structured-agent-session-option-models'
+import { compatibleAgentModel } from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
 
 /** What the asking client takes: whether it reads an answer that names no model. */
 export type StructuredAgentSessionOptionsReader = { readsWithoutModel: boolean; deadline?: number }
@@ -121,8 +122,9 @@ export async function readStructuredAgentSessionOptionsAtRest(
       : decodeStructuredAgentSessionOptionValue('fastMode', saved.fastMode)
   // An unknown model is one the client already treats as unconfirmed. Only a real listing names the
   // account's default; a built-in list's default is a guess, so with none the client keeps its own.
+  const compatibleSavedModel = compatibleAgentModel(record.provider, saved.model)
   const model =
-    saved.model ??
+    compatibleSavedModel ??
     (catalog.origin === 'unknown' ? undefined : models.find((entry) => entry.isDefault)?.id)
   // A chat that ran resumes on the model its cursor names; with no saved level, that level is shown,
   // not sent, or the one a model saved since switches to. Only saved effort is input; model
@@ -147,7 +149,9 @@ export async function readStructuredAgentSessionOptionsAtRest(
         ? rules?.switchedEffort?.(recorded, switched)
         : undefined)
   const defaulted = (['model', 'effort'] as const).filter(
-    (key) => saved[key] === undefined && Boolean(key === 'model' ? model : effort)
+    (key) =>
+      (key === 'model' ? compatibleSavedModel : saved[key]) === undefined &&
+      Boolean(key === 'model' ? model : effort)
   )
   // The tier the chat's own model runs; the record keeps the saved one for a model that offers it.
   const serviceTier = savedEffectiveServiceTier(saved, models)

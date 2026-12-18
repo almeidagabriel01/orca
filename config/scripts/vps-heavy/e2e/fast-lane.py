@@ -1,0 +1,100 @@
+"""Blindagem da faixa --lane fast: rebaixa padrões pesados, histórico longo, estouro de fastMaxS e pressão/sobrecarga.
+Uso: python3 fast-lane.py [caminho do vps-heavy]"""
+import json, os, sys, tempfile, time
+from pathlib import Path
+
+SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
+FAILED = []
+
+class Clock:
+    t = time.time()
+    def __getattr__(self, k): return getattr(time, k)
+    def time(self): return Clock.t
+
+def check(name, fn):
+    try: fn(); print("PASS " + name, flush=True)
+    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:300]}", flush=True)
+
+def main(t: Path):
+    state = t / "state"; (state / "config").mkdir(parents=True)
+    (state / "fake-mem").write_text("24000")
+    (state / "fake-cpu").write_text("0.5")
+    (state / "fake-ncpu").write_text("8")
+    (state / "fake-total-mb").write_text("24028")
+    os.environ.update(HEAVY_STATE_DIR=str(state), VPS_HEAVY_NATIVE="0")
+    g = {"__name__": "lib", "__file__": str(SCRIPT)}
+    exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), g)
+    g["time"] = Clock()
+
+    def rebaixa_padrao_pesado():
+        heavy_cmds = [
+            ["docker", "exec", "app", "php", "artisan", "test"],
+            ["vendor/bin/phpunit"],
+            ["pnpm", "playwright", "test"],
+            ["pnpm", "check:changed"],
+            ["pnpm", "vitest", "run"],
+            ["bash", "scripts/portao.sh"],
+            ["pnpm", "ci:local"],
+        ]
+        for idx, argv in enumerate(heavy_cmds, 5000):
+            g["enqueue"](idx, int(Clock.t), "/tmp", " ".join(argv), "", argv, None, {"lane": "fast"})
+            d = g["load"](idx)
+            assert d["lane"] is None and d.get("demotedFromFast"), f"deveria rebaixar {argv}: {d}"
+            assert str(idx) in g["read_order"](), f"rebaixado deve entrar na ordem pesada: {argv}"
+
+        # comandos realmente rápidos permanecem na faixa rápida
+        for idx, argv in enumerate([["pnpm", "vitest", "run", "src/foo.test.ts"], ["git", "status"]], 5100):
+            g["enqueue"](idx, int(Clock.t), "/tmp", " ".join(argv), "", argv, None, {"lane": "fast"})
+            d = g["load"](idx)
+            assert d["lane"] == "fast" and not d.get("demotedFromFast"), f"não deveria rebaixar {argv}: {d}"
+            assert str(idx) not in g["read_order"](), f"rápido não entra na ordem pesada: {argv}"
+    check("--lane fast rebaixa padrões pesados/suítes e mantém comandos rápidos/vitest de 1 arquivo", rebaixa_padrao_pesado)
+
+    def rebaixa_historico_longo():
+        # grava histórico com p50 = 300s (> fastMaxS 120s)
+        cmd = "python3 scripts/custom-sync.py"
+        row = {"t": int(Clock.t - 100), "familyVersion": 1, "k": g["family_key"](cmd), "proj": "tmp",
+               "memMB": 400, "cpu": 0.5, "durationS": 300, "rc": 0, "pss": True, "hw": [8, 24028]}
+        Path(g["HIST"]).write_text(json.dumps(row) + "\n")
+        g["enqueue"](5200, int(Clock.t), "/tmp", cmd, "", cmd.split(), None, {"lane": "fast"})
+        d = g["load"](5200)
+        assert d["lane"] is None and "fastMaxS" in (d.get("demotedFromFast") or ""), d
+        assert "5200" in g["read_order"]()
+    check("--lane fast rebaixa comando cujo histórico p50 > fastMaxS", rebaixa_historico_longo)
+
+    def reclassifica_estouro_runtime():
+        d = {"pid": 5300, "status": "running", "lane": "fast", "command": "echo slow",
+             "cwd": "/tmp", "startedAt": int(Clock.t - 30), "est": {"memMB": 200, "cpu": 0.5, "durationS": 30, "samples": 1}}
+        assert g["is_fast"](d) and not g["holds_slot"](d)
+        d["startedAt"] = int(Clock.t - 150)  # > fastMaxS (120s)
+        assert not g["is_fast"](d), "rápido acima de fastMaxS deve virar pesado"
+        assert g["holds_slot"](d), "reclassificado deve contar no teto de pesados"
+    check("job --lane fast rodando há mais de fastMaxS vira pesado e conta no teto", reclassifica_estouro_runtime)
+
+    def pressao_e_sobrecarga_travam_fast():
+        # limpa estado anterior
+        for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
+        g["write_order"]([])
+        me = str(os.getpid())
+        g["alive"] = lambda p: str(p) in (me, "6001")
+        g["is_wrapper"] = lambda p: str(p) in (me, "6001")
+        g["save_job"]({"pid": int(me), "status": "waiting", "lane": "fast", "command": "git status",
+                       "cwd": "/tmp", "queuedAt": int(Clock.t), "sched": 2,
+                       "est": {"memMB": 100, "cpu": 0.2, "durationS": 5, "samples": 2}})
+        # Pressão alta (CPU PSI 55 >= 50) com 0 rápidos rodando: permite 1 rápido leve
+        (state / "fake-brake.json").write_text(json.dumps({"cpu": 55, "load": 1.5, "ioSome": 2}))
+        assert g["tick"](me) == "first", "com pressão alta e 0 rápidos rodando, permite 1 rápido leve"
+        # Agora já tem 1 rápido rodando -> 2º rápido fica bloqueado
+        g["save_job"]({"pid": 6001, "status": "running", "lane": "fast", "slot": 1, "command": "git diff",
+                       "cwd": "/tmp", "startedAt": int(Clock.t - 10), "lastCpuAt": int(Clock.t)})
+        assert g["tick"](me) == "wait", "com pressão alta e 1 rápido já rodando, 2º rápido deve esperar"
+        assert g["load"](me)["lastWait"] == "pressure", g["load"](me)
+        # Sobrecarga crítica (load/core 3.5 >= 3.0 + IO PSI 20 >= 15): 0 rápidos permitidos mesmo com 0 rodando
+        Path(f"{g['JOBS']}/6001.json").unlink()
+        (state / "fake-brake.json").write_text(json.dumps({"cpu": 70, "load": 3.5, "ioSome": 20}))
+        assert g["tick"](me) == "wait", "em sobrecarga crítica, nem 1 rápido deve entrar"
+        assert g["load"](me)["lastWait"] == "overload", g["load"](me)
+    check("pressão alta limita --lane fast a no máximo 1; sobrecarga crítica trava 100%", pressao_e_sobrecarga_travam_fast)
+
+with tempfile.TemporaryDirectory() as d: main(Path(d))
+sys.exit(1 if FAILED else 0)

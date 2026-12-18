@@ -1,0 +1,126 @@
+import type { ParamDef } from './vps-heavy-param-types'
+import { num, text } from './vps-heavy-param-types'
+
+/** Controle de docker exec, blindagem da faixa --lane fast e contenção de sobrecarga crítica / IO PSI. */
+export const DOCKER_FAST_PARAMS: ParamDef[] = [
+  num(
+    'tune.dockerExecMaxPerContainer',
+    2,
+    'admission',
+    'Docker exec: max per container',
+    'Maximum concurrent docker exec jobs targeting the same container (scales with cores). 0 turns the cap off.',
+    { hw: true, min: 0, step: 1 }
+  ),
+  text(
+    'tune.dockerExecProtectRx',
+    String.raw`\b(?:php-fpm|mysqld|mariadbd|postgres|redis-server|nginx|apache2|httpd|supervisord|s6-svscan|tini|dumb-init|systemd|init|sshd|cron|crond|docker-entrypoint)\b`,
+    'reap',
+    'Docker exec: protected container processes',
+    'Main container processes that docker exec orphan cleanup never kills.',
+    { regex: true }
+  ),
+  num(
+    'tune.fastMaxS',
+    120,
+    'admission',
+    'Fast lane: longest duration',
+    'Commands with historical p50 above this are demoted from --lane fast to heavy; running fast jobs past this are reclassified as heavy.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  text(
+    'tune.fastDenyRx',
+    String.raw`phpunit|artisan\s+test|playwright|\bportao\b|ci:local|check:changed|docker\s+exec\b.*(?:test|phpunit|pytest|vitest|jest|artisan)|(?:^|\s)(?:vitest|jest)\s+run(?:\s+--?\S+)*\s*$|pytest\s*$|xcodebuild|gradle\s+(?:test|check|assemble|build)|maestro|lighthouse|remotion`,
+    'admission',
+    'Fast lane: heavy patterns demoted',
+    'Commands matching this pattern are automatically demoted from --lane fast to the heavy queue.',
+    { regex: true }
+  ),
+  num(
+    'tune.fastPressureCpuPsi',
+    50,
+    'admission',
+    'Fast lane: CPU pressure limit',
+    'CPU pressure (PSI some, %) from which --lane fast is capped to at most 1 lightweight job.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
+    'tune.fastPressureLoadPerCore',
+    2,
+    'admission',
+    'Fast lane: load per core limit',
+    'Load per core from which --lane fast is capped to at most 1 lightweight job.',
+    { min: 0.1, step: 0.1 }
+  ),
+  num(
+    'tune.fastPressureIoPsi',
+    10,
+    'admission',
+    'Fast lane: IO pressure limit',
+    'Disk IO pressure (PSI some, %) from which --lane fast is capped to at most 1 lightweight job.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
+    'tune.slowIoPsi',
+    15,
+    'admission',
+    'Slow machine: IO pressure from',
+    'Disk IO pressure (PSI some avg10/avg60, %) from which disk contention counts as a slow machine.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
+    'tune.slowIoPsiOk',
+    8,
+    'admission',
+    'Slow machine: IO pressure recovered below',
+    'Below this disk IO pressure the machine counts as recovered from disk contention.',
+    { min: 0, max: 100, step: 2, unit: '%' }
+  ),
+  num(
+    'tune.critLoadPerCore',
+    3,
+    'brake',
+    'Critical overload: load per core from',
+    'Load per core that, together with critical CPU or IO pressure, immediately locks all new admissions (including fast lane and guaranteed minimum).',
+    { min: 0.5, step: 0.5 }
+  ),
+  num(
+    'tune.critCpuPsi',
+    65,
+    'brake',
+    'Critical overload: CPU pressure from',
+    'CPU pressure (PSI some, %) that confirms critical overload together with load per core.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
+    'tune.critIoPsi',
+    15,
+    'brake',
+    'Critical overload: IO pressure from',
+    'Disk IO pressure (PSI some avg10/avg60, %) that confirms critical overload together with load per core.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
+    'tune.critReliefAfterS',
+    15,
+    'brake',
+    'Critical overload: fast relief after',
+    'Seconds in critical overload before applying CPU relief (nice 19) to the newest non-sensitive heavy job.',
+    { min: 0, step: 5, unit: 's' }
+  ),
+  num(
+    'tune.critReliefGapS',
+    15,
+    'brake',
+    'Critical overload: fast relief interval',
+    'Seconds between additional relief steps while critical overload lasts.',
+    { min: 5, step: 5, unit: 's' }
+  ),
+  num(
+    'tune.critPauseAfterS',
+    30,
+    'brake',
+    'Critical overload: pause after',
+    'Seconds in sustained critical overload before pausing the lowest-priority non-sensitive job. 0 turns it off.',
+    { min: 0, step: 10, unit: 's' }
+  )
+]

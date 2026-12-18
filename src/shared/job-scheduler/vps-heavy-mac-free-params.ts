@@ -1,5 +1,5 @@
 import type { ParamDef } from './vps-heavy-param-types'
-import { bool, num, text } from './vps-heavy-param-types'
+import { num, text } from './vps-heavy-param-types'
 
 /** Mac livre usado de verdade: cópia de /tmp e do home, trava só para simulador, nova tentativa,
  *  VPS cheia vai ao Mac e aviso de job muito acima da estimativa (14/12/2026). */
@@ -36,12 +36,13 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     'Wait before the first retry; it doubles after each failure.',
     { min: 1, step: 5, unit: 's' }
   ),
-  bool(
-    'macWhenVpsFull',
-    true,
+  num(
+    'macClientCpuPct',
+    1,
     'mac',
-    'Send to the Mac when the VPS is full',
-    'With no VPS slot now and the Mac free, a job that can go starts on the Mac instead of waiting, in queue order.'
+    'Simulator client counts from this CPU',
+    'A simulator or emulator client on the Mac (simctl, adb, xcodebuild, maestro) keeps jobs away only while it uses at least this much CPU. A client stopped for days, left behind by a test, does not. A booted simulator or emulator and the locks always count.',
+    { min: 0, step: 1, unit: '%' }
   ),
   num(
     'tune.overrunFactor',

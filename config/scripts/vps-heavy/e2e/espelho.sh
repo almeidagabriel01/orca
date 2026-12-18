@@ -19,7 +19,7 @@ cat > $T/t.py <<PY
 import importlib.machinery, importlib.util, json, os, sys
 l = importlib.machinery.SourceFileLoader("vh", "$D/../vps-heavy"); vh = importlib.util.module_from_spec(importlib.util.spec_from_loader("vh", l)); l.exec_module(vh)
 os.makedirs(vh.Q, exist_ok=True)
-conf = vh.native_conf(); conf.update(macRoots=["~/$M/roots"], macMirrorRoot="~/$M/mirrors", macLocks=["~/$M/trava"])
+conf = vh.native_conf(); conf.update(macRoots=["~/$M/roots"], macMirrorRoot="~/$M/mirrors", macLocks=["~/$M/trava"], macExistsTtlS=0)
 def job(cmd): return {"command": " ".join(cmd), "cwd": os.getcwd(), "argv": cmd, "est": {"samples": 0}}
 def src(*cmd): return vh.mac_source(conf, list(cmd), job(list(cmd)))
 mode = sys.argv[1]
@@ -27,7 +27,7 @@ if mode == "go":
     s = src("sh", "-c", "echo lint"); assert s, "não elegível"
     m = vh.mac_mirror(conf, s); assert m, "sem espelho"; print(m["target"]["cwd"])
 elif mode == "no": print("NONE" if not src(*sys.argv[2:]) else "ELEGIVEL")
-elif mode in ("locked", "locked-sim"):  # trava ocupada só barra quem usa simulador (macLockRx)
+elif mode in ("locked", "locked-sim"):  # trava ocupada barra qualquer job
     if mode == "locked-sim": conf.update(macLockRx="lint")
     s = src("sh", "-c", "echo lint"); m = vh.mac_mirror(conf, s); print("NONE" if not m else "ESPELHOU")
 PY
@@ -40,9 +40,14 @@ ok "clone original do Mac intacto" '[ "$(ssh $MAC "cd ~/$M/roots/repo && git rev
 ok "espelho velho removido" 'ssh $MAC "[ ! -e ~/$M/mirrors/velho/x ]"'
 git checkout -q a.txt; rm sub/novo.txt; P=$(run go)
 ok "segunda rodada volta ao estado atual" '[ "$(ssh $MAC "cd $P && cat a.txt; ls sub")" = "$(printf "v1\ns.txt")" ]'
+# o clone do Mac andou só num ref remoto depois do espelho: o bundle conta com esse commit e o espelho reaproveitado não o tem
+echo c2 > d.txt; g add d.txt; g commit -qm c2; git bundle create -q $T/b2 main
+ssh $MAC "cat > ~/$M/b2 && git -C ~/$M/roots/repo fetch -q ~/$M/b2 main:refs/remotes/origin/feature && rm ~/$M/b2" < $T/b2
+echo c3 > e.txt; g add e.txt; g commit -qm c3; P2=$(run go)
+ok "espelho reaproveitado busca do clone o commit que o bundle não leva" '[ "$P2" = "$P" ] && [ "$(ssh $MAC "cd $P && cat d.txt e.txt")" = "$(printf "c2\nc3")" ]'
 ssh $MAC "mkdir ~/$M/trava"
 ok "trava de simulador ocupada: job de simulador não vai" '[ "$(run locked-sim 2>/dev/null)" = NONE ]'
-ok "trava de simulador ocupada: job sem simulador vai" '[ "$(run locked 2>/dev/null)" = ESPELHOU ]'
+ok "trava de simulador ocupada: job sem simulador também espera" '[ "$(run locked 2>/dev/null)" = NONE ]'
 ssh $MAC "rmdir ~/$M/trava"
 for c in "./deploy.sh test" "supabase-local.sh run -- vitest" "npx vitest run /tmp/x" "npm run build"; do ok "fica na VPS: $c" '[ "$(run no $c)" = NONE ]'; done
 git remote set-url origin https://example.invalid/orca/so-na-vps.git; n=$(ssh $MAC "ls ~/$M/mirrors | wc -l")

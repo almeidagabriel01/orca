@@ -237,7 +237,7 @@ export type SchedulerSettings = {
   macHeuristicPatterns: string[]
   /** Exploração: com assinatura não provada, só tenta o Mac se a VPS não tem vaga/memória e o Mac está ocioso. */
   explorationEnabled: boolean
-  /** VPS sem vaga agora e Mac livre: o job que pode ir vai ao Mac já (native.json `macWhenVpsFull`). Padrão: sim. */
+  /** Sem efeito desde 17/12/2026: o Mac vai só quando termina antes. Sai junto com a leitura em vps-heavy-config.ts. */
   macWhenVpsFull?: boolean
   /** Sucessos seguidos no Mac para a assinatura virar elegível sem exploração. */
   macSuccessesToTrust: number

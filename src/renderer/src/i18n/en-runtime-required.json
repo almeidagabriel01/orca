@@ -3736,6 +3736,10 @@
         "description": "How long to wait for the Mac to answer a check.",
         "label": "Mac check timeout"
       },
+      "macClientCpuPct": {
+        "description": "A simulator or emulator client on the Mac (simctl, adb, xcodebuild, maestro) keeps jobs away only while it uses at least this much CPU. A client stopped for days, left behind by a test, does not. A booted simulator or emulator and the locks always count.",
+        "label": "Simulator client counts from this CPU"
+      },
       "macColdS": {
         "description": "Extra time counted for a command whose clone is not prepared.",
         "label": "Cold start penalty"
@@ -3815,10 +3819,6 @@
       "macVerifyFailure": {
         "description": "A command that fails on the Mac is run again on the VPS to confirm.",
         "label": "Re-run a failure on the VPS"
-      },
-      "macWhenVpsFull": {
-        "description": "With no VPS slot now and the Mac free, a job that can go starts on the Mac instead of waiting, in queue order.",
-        "label": "Send to the Mac when the VPS is full"
       },
       "maxJobs": {
         "description": "The automatic maximum never goes above this or the vps-heavy slots.",

@@ -36658,6 +36658,14 @@
       "shortMinSamples": "Comando curto: execuções anteriores exigidas",
       "offloadFor": "Enviar para o Mac: {{value0}}"
     },
+    "rules": {
+      "title": "Regras aprendidas",
+      "empty": "Nenhuma regra aprendida ainda. A fila grava uma quando os jobs ficam muito mais lentos que o normal.",
+      "load": "PSI de CPU ≥ {{value0}}% com ≥ {{value1}} jobs pesados",
+      "pair": "Juntos: {{value0}}",
+      "seen": "{{value0}}x, última {{value1}}",
+      "delete": "Apagar"
+    },
     "params": {
       "title": "Todos os parâmetros da fila",
       "description": "Todos os ajustes do vps-heavy deste host, guardados no native.json. A mudança vale na hora. O valor não definido mostra o padrão.",
@@ -37388,6 +37396,14 @@
           "label": "Aviso de espera longa",
           "description": "Job esperando este tempo recebe um aviso com o motivo e o que falta, e outro só se o motivo mudar. 0 desliga."
         },
+        "ruleTtlH": {
+          "label": "Regras aprendidas: validade",
+          "description": "Regra aprendida que não se repetiu por tantas horas é ignorada e some na próxima gravação."
+        },
+        "ruleMinHits": {
+          "label": "Regras aprendidas: ocorrências para valer",
+          "description": "A regra só segura comando pesado novo depois de aprendida tantas vezes. Um mau momento não é regra."
+        },
         "slotPriorMB": {
           "label": "Teto automático: palpite de memória por comando pesado",
           "description": "Palpite inicial do pico de memória de um comando pesado; o histórico o substitui."
@@ -37407,6 +37423,14 @@
         "slotRaiseS": {
           "label": "Teto automático: segundos entre subidas",
           "description": "Com memória e CPU sobrando e comandos esperando só por vaga, libera mais uma."
+        },
+        "reliefAfterS": {
+          "label": "Alívio: depois de lentidão por",
+          "description": "Com a lentidão ligada por este tempo, o comando pesado que entrou por último recebe menos CPU (nice 19), sem ser morto nem congelado."
+        },
+        "reliefGapS": {
+          "label": "Alívio: mais um a cada",
+          "description": "Enquanto a lentidão durar, mais um comando pesado recebe menos CPU a cada tanto, no máximo metade deles."
         },
         "cpuPct": {
           "label": "Necessidade de CPU: percentil do histórico",

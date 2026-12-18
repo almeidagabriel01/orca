@@ -1,10 +1,12 @@
 import { defineMethod } from '../../core'
 import {
+  QueueDeleteRuleParams,
   QueueGetOffloadParams,
   QueueGetParamsParams,
   QueueJobParams,
   QueueLeaseParams,
   QueueListParams,
+  QueueListRulesParams,
   QueueListPinnedParams,
   QueueMoveParams,
   QueuePlanParams,
@@ -26,6 +28,10 @@ import {
   readParams,
   vpsHeavyConfigDir
 } from '../../../../job-scheduler/vps-heavy-config'
+import {
+  deleteLearnedRule,
+  readLearnedRules
+} from '../../../../job-scheduler/vps-heavy-learned-rules'
 
 type Ctx = { runtime: { requireStore: () => unknown } }
 
@@ -119,6 +125,20 @@ export const QUEUE_METHODS = [
       await patchNative(dir, patch)
       return { values: await readParams(dir) }
     }
+  }),
+  defineMethod({
+    name: 'queue.listRules',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: QueueListRulesParams,
+    handler: async () => ({ rules: await readLearnedRules(vpsHeavyConfigDir()) })
+  }),
+  defineMethod({
+    name: 'queue.deleteRule',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: QueueDeleteRuleParams,
+    handler: async ({ id }) => ({ rules: await deleteLearnedRule(vpsHeavyConfigDir(), id) })
   }),
   defineMethod({
     name: 'queue.listPinned',

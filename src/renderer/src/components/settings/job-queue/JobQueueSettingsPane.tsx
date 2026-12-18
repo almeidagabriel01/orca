@@ -31,6 +31,7 @@ import { JobQueueBrakeGroup } from './JobQueueBrakeGroup'
 import { JobQueueCapacityGroup } from './JobQueueCapacityGroup'
 import { JobQueueOffloadRows } from './JobQueueOffloadRows'
 import { JobQueueParamsGroup, RemoteQueueParams } from './JobQueueParamsGroup'
+import { JobQueueLearnedRules } from './JobQueueLearnedRules'
 import { JobQueuePinnedSection } from './JobQueuePinnedSection'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'
 import { pairsToText, parsePairs } from './job-queue-settings-codec'
@@ -150,6 +151,8 @@ export function JobQueueSettingsPane({
       <JobQueueCapacityGroup settings={shown} onUpdate={updateMirrored} />
 
       <JobQueueBrakeGroup settings={s} onUpdate={updateMirrored} params={params} />
+
+      <JobQueueLearnedRules />
 
       <SettingsGroup title={t('jobQueue.settings.ordering', 'Order')}>
         {seconds(

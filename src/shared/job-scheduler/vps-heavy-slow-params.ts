@@ -179,6 +179,38 @@ export const SLOW_PARAMS: ParamDef[] = [
     'A job waiting this long gets one notice with the reason and what is missing, and another only if the reason changes. 0 turns it off.',
     { min: 0, step: 60, unit: 's' }
   ),
+  num(
+    'tune.reliefAfterS',
+    120,
+    'admission',
+    'Relief: after slowdown for',
+    'With the slowdown on this long, the heavy command that entered last gets less CPU (nice 19), without being killed or frozen.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  num(
+    'tune.reliefGapS',
+    120,
+    'admission',
+    'Relief: one more every',
+    'While the slowdown lasts, one more heavy command gets less CPU every this many seconds, at most half of them.',
+    { min: 30, step: 30, unit: 's' }
+  ),
+  num(
+    'tune.ruleTtlH',
+    168,
+    'admission',
+    'Learned rules: lifetime',
+    'A learned rule that did not repeat for this many hours is ignored and dropped on the next write.',
+    { min: 1, step: 12, unit: 'h' }
+  ),
+  num(
+    'tune.ruleMinHits',
+    2,
+    'admission',
+    'Learned rules: occurrences to apply',
+    'A rule only holds new heavy commands after it was learned this many times. One bad moment is not a rule.',
+    { min: 1, step: 1 }
+  ),
   bool(
     'macCheck',
     true,

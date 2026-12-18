@@ -68,6 +68,10 @@ export const QueueSetParamsParams = lazyZodSchema(() =>
     )
   })
 )
+export const QueueListRulesParams = lazyZodSchema(() => z.object({}))
+export const QueueDeleteRuleParams = lazyZodSchema(() =>
+  z.object({ id: z.string().min(1).max(128) })
+)
 export const QueueListPinnedParams = lazyZodSchema(() => z.object({}))
 export const QueueReleasePinnedParams = lazyZodSchema(() =>
   z.object({ signature: z.string().min(1).max(32_768) })

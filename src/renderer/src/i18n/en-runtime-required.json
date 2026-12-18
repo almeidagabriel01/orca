@@ -3901,6 +3901,14 @@
           "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command.",
           "label": "Options that change the cost (regex)"
         },
+        "reliefAfterS": {
+          "description": "With the slowdown on this long, the heavy command that entered last gets less CPU (nice 19), without being killed or frozen.",
+          "label": "Relief: after slowdown for"
+        },
+        "reliefGapS": {
+          "description": "While the slowdown lasts, one more heavy command gets less CPU every this many seconds, at most half of them.",
+          "label": "Relief: one more every"
+        },
         "cpuPct": {
           "description": "Cores a known command needs come from this percentile of its past runs. The median drops when the machine is crowded and let more jobs in.",
           "label": "CPU a command needs: history percentile"
@@ -4220,6 +4228,14 @@
         "reuseS": {
           "description": "The same test or check that passed this recently on the same code returns the saved output without running again. 0 always runs.",
           "label": "Reuse a passing result for"
+        },
+        "ruleMinHits": {
+          "description": "A rule only holds new heavy commands after it was learned this many times. One bad moment is not a rule.",
+          "label": "Learned rules: occurrences to apply"
+        },
+        "ruleTtlH": {
+          "description": "A learned rule that did not repeat for this many hours is ignored and dropped on the next write.",
+          "label": "Learned rules: lifetime"
         },
         "sessionMaxWaiting": {
           "description": "Above this a session’s next job waits outside the queue, so jobs from other sessions get ahead. 0 has no limit.",

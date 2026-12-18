@@ -36319,6 +36319,14 @@
       "brakeCpuAlone": "Let CPU or load brake by itself",
       "brakeCpuAloneDescription": "Off (default): CPU and load never brake alone, only memory, disk, swap or latency do. On: the CPU fields below apply."
     },
+    "rules": {
+      "title": "Learned rules",
+      "empty": "No learned rule yet. The queue writes one when jobs get much slower than normal.",
+      "load": "CPU pressure ≥ {{value0}}% with ≥ {{value1}} heavy jobs",
+      "pair": "Together: {{value0}}",
+      "seen": "{{value0}}x, last {{value1}}",
+      "delete": "Delete"
+    },
     "params": {
       "title": "All queue parameters",
       "description": "Every vps-heavy setting of this host, stored in native.json. A change applies at once. An unset value shows its default.",
@@ -37049,6 +37057,14 @@
           "label": "Long wait notice",
           "description": "A job waiting this long gets one notice with the reason and what is missing, and another only if the reason changes. 0 turns it off."
         },
+        "ruleTtlH": {
+          "label": "Learned rules: lifetime",
+          "description": "A learned rule that did not repeat for this many hours is ignored and dropped on the next write."
+        },
+        "ruleMinHits": {
+          "label": "Learned rules: occurrences to apply",
+          "description": "A rule only holds new heavy commands after it was learned this many times. One bad moment is not a rule."
+        },
         "slotPriorMB": {
           "label": "Automatic slots: memory guess per heavy command",
           "description": "Starting guess of the peak memory of a heavy command; past runs replace it."
@@ -37068,6 +37084,14 @@
         "slotRaiseS": {
           "label": "Automatic slots: seconds between raises",
           "description": "With spare memory and CPU and commands waiting only for a slot, one more is allowed."
+        },
+        "reliefAfterS": {
+          "label": "Relief: after slowdown for",
+          "description": "With the slowdown on this long, the heavy command that entered last gets less CPU (nice 19), without being killed or frozen."
+        },
+        "reliefGapS": {
+          "label": "Relief: one more every",
+          "description": "While the slowdown lasts, one more heavy command gets less CPU every this many seconds, at most half of them."
         },
         "cpuPct": {
           "label": "CPU a command needs: history percentile",

@@ -3,7 +3,7 @@ Uso: python3 sim-cpu.py <history.jsonl> <vps-heavy> [--seeds 4] [--hours 72] [--
 Modelo (não prova o efeito na máquina): cada job quer `cpu`×demand núcleos (sobe em 45 s) e tem `cpu`×duração de trabalho.
 Sem --outside: passando da máquina, todos recebem a mesma fração; PSI(some) ≈ 100×(demanda/núcleos − 0,7)/0,4.
 Com --outside (a VPS real): CI no system.slice (nível CIlo..CIhi, troca a cada 10 min, desligado com --ci-off), agentes e app no user.slice em nice 0,
-a fila no user.slice em nice 10 (peso 110 contra 1024). O system.slice e o user.slice têm o mesmo peso: cada um tem pelo menos a metade se pedir.
+a fila no user.slice em nice 10 (peso 110 contra 1024); com --qweight W, fila em slice de peso W contra agentes e app (100 cada). O system.slice e o user.slice têm o mesmo peso: cada um tem pelo menos a metade se pedir.
 A fila recebe o que sobra; pedindo mais do que recebe, perde --thrash (eficiência 1/(1+thrash×(pedido/recebido−1))). PSI = 100×(1 − núcleos/demanda).
 A ordem de chegada passa pelo cost_slot do script (como no enqueue real). Tempo total = soma de (fim − chegada) de cada tarefa.
 Estado em pasta temporária; nunca toca a fila real."""
@@ -21,6 +21,7 @@ ap.add_argument("--spikex", type=float, default=5.0)
 ap.add_argument("--outside", action="store_true", help="carga de fora da VPS real (CI, agentes, app) e a divisão por slice e nice")
 ap.add_argument("--ci", default="5,6.5", help="núcleos do CI: mínimo,máximo"); ap.add_argument("--ci-off", type=float, default=0.2, help="fração das janelas sem CI")
 ap.add_argument("--agents", default="3,5", help="núcleos dos agentes: mínimo,máximo"); ap.add_argument("--app", type=float, default=1.0)
+ap.add_argument("--qweight", type=float, default=0, help="cpu delegado ao user@: peso do vpsheavy.slice contra agentes e app (100 cada); 0 = nice 10 sem cpu delegado")
 A = ap.parse_args()
 RAMP, ROWS = 45.0, []
 for l in open(A.history):
@@ -76,7 +77,8 @@ def run_once(seed):
             if int(clock[0] - T0) % 600 < dt: ci, ag = (1.0 if rnd.random() < A.ci_off else lvl(A.ci)), lvl(A.agents)
             u0 = ag + A.app
             ci_got = min(ci, max(A.ncpu / 2, A.ncpu - u0 - dem)); uav = A.ncpu - ci_got
-            q_got = min(dem, max(uav - u0, uav * dem * 110 / (dem * 110 + u0 * 1024))) if dem else 0.0
+            fair = uav * A.qweight / (A.qweight + 200) if A.qweight else uav * dem * 110 / (dem * 110 + u0 * 1024)
+            q_got = min(dem, max(uav - u0, fair)) if dem else 0.0
             busy = ci_got + min(u0, uav - q_got) + q_got
             share = (q_got / dem / (1 + A.thrash * max(0.0, dem / q_got - 1))) if dem else 1.0
             tot = ci + u0 + dem; psi_now = 100 * max(0.0, 1 - A.ncpu / tot)

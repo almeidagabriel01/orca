@@ -289,6 +289,7 @@ Desfazer: tirar a opção do script, `sudo -n rm /etc/systemd/system/ci.slice &&
 
 Mediana da volta: 21,7 → 13,2 min (real) e 59,9 → 41,9 min (cheio); p90 66 → 60 e 198 → 130 min; PSI médio 8,6 → 5,3 e 15,9 → 12,9; tempo com a fila pedindo mais de 1,25× o que recebe 31% → 22% e 56% → 48%.
 
+- **Com o cpu delegado** (`--qweight 400`, mesmo cenário real, 3 sementes): `ageS` 1200 → 129 h (137,4 / 130,8 / 117,7); `ageS` 7200 → 122 h (125,9 / 126,5 / 113,4), mediana da volta 11,5 → 10,1 min. A política continua certa, e o peso sozinho baixa de 137 para 122 h.
 - **O que mudou:** `ageS` 1200 → 7200: o curto passa à frente do pesado que chegou há menos de 2 h (antes 20 min). Fila longa com o pesado à frente era o que alongava o tempo total.
 - **Testado e descartado:** limitar a CPU pedida pela fila à que sobra dela (máquina − CPU de fora): a fila fica ociosa quando o CI para e o tempo total sobe 30–100%. `ageS` 14400 ganha um pouco mais no cenário cheio, mas deixa um pesado esperar 4 h.
 - **Mac (sem PSI):** `cpu_psi()` usa a carga por núcleo (`os.getloadavg()[0] / núcleos`): até `macLoadOk` (1,0) vale 0, a partir de `macLoadHigh` (2,0) vale 100 (`slowPsi` 60 = 1,6 por núcleo; no `brake.log` do Mac, a partir de 1,5 por núcleo o freio ligado passa o calmo). A lentidão também liga pelo ritmo: pesado conhecido mediano acima de `macSlowPace` (1,5) vezes o p50, com CPU recebida baixa. Lentidão só pelo ritmo não cria regra de carga. Alívio e regras passam a atuar. Limite: a volta do nice 19 para 10 falha no Mac sem `sudo -n`; o job segue em 19 até acabar.

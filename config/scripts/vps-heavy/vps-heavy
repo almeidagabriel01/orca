@@ -487,7 +487,7 @@ def op_ls(fmt):
             f"→ {j['movedTo']['peer']}" if j["status"] == "moved" else f"#{j['position']}"
         tag = (f" [{j['group']}]" if j["group"] else "") + (" [exclusivo]" if j["exclusive"] else "") + (" [rápida]" if j["lane"] else "") + (" [prioridade]" if j["priority"] else "") + (" (flock)" if j["direct"] else "") + \
             (f" [de {j['movedFrom']}]" if j.get("movedFrom") else "") + (f" [ocioso {(now - j['lastCpuAt']) // 60}min]" if j.get("idle") and j.get("lastCpuAt") else "") + \
-            (f" [mesmo que #{j['dedupeOf']}]" if j.get("dedupeOf") else "") + meas_tag(j) + \
+            (f" [mesmo que #{j['dedupeOf']}]" if j.get("dedupeOf") else "") + meas_tag(j) + relief_tag(j) + \
             (f" [PAUSADO ({j.get('pausedBy')}) há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}; ainda ocupa {(j.get('frozen') or {}).get('memMB', j.get('rssMB') or 0)} MB, swap {(j.get('frozen') or {}).get('swapMB', 0)} MB]" if j.get("pausedAt") else "") + \
             (f" [projeto prioritário: {j['projectPriority']}]" if j.get("projectPriority") else "") + \
             (f" [passou {r:g}x o p90; progredindo" + (f"; Mac livre: {ov[str(j['pid'])]['suggest']}" if (ov.get(str(j['pid'])) or {}).get("suggest") else "") + "]" if (r := overrun(j, now)) and not j.get("light") else "") + \
@@ -1259,8 +1259,45 @@ def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo l
     return None
 def rule_wait(d, e, n, now):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa
     return None
+TUNE_DEF.update({
+    "reliefAfterS": 120,  # lentidão ligada por este tempo seguido: começa a aliviar (menos peso de CPU, sem matar nem congelar) o pesado que entrou por último;
+    "reliefGapS": 120,  # enquanto a lentidão durar, alivia mais um pesado a cada tanto (no máximo metade dos pesados rodando)
+})
+RELIEF_NICE = 19
+def job_pids(d):  # todos os processos do job: o escopo (pega filho que escapou da árvore) ou, sem ele, a árvore do wrapper; contêiner docker não entra
+    pid = str(d["pid"]); cg = own_cg(d.get("cg") or "", int(pid), os.getpid()) if LINUX else ""
+    try:
+        if cg: return [x for x in open(f"{cg}/cgroup.procs").read().split() if x.isdigit()]
+    except OSError: pass
+    try: return [pid] + tree(pid)
+    except Exception: return [pid]
+def renice_job(d, nice):  # erros (processo sumiu) são ignorados; usuário comum não baixa o nice: tenta sudo -n (nunca pede senha). False se não voltou
+    pids, ok = job_pids(d), True
+    for p in pids:
+        try: os.setpriority(os.PRIO_PROCESS, int(p), nice)
+        except ProcessLookupError: pass
+        except OSError: ok = False
+    if not ok and shutil_which("sudo"):
+        try: ok = subprocess.run(["sudo", "-n", "renice", "-n", str(nice), "-p", *pids], stdin=subprocess.DEVNULL, capture_output=True, timeout=5).returncode == 0
+        except (OSError, subprocess.TimeoutExpired): pass
+    return ok
 def slow_relief(now, slow):  # lentidão sustentada: alivia (menos peso) o pesado mais novo; lentidão desligada: devolve o peso
-    return None
+    f, rel = f"{Q}/relief.json", jload(f"{Q}/relief.json", {})
+    base = brake_conf(True)["nice"]
+    for p in list(rel):
+        d = load(p)
+        if not alive(p) or not d or d.get("status") != "running": rel.pop(p)
+        elif not slow: brake_log("relief-end", p, "lentidão acabou: peso devolvido" if renice_job(d, rel.pop(p).get("nice", base)) else "lentidão acabou; sem permissão para devolver o nice: segue em 19")
+    heavy = [d for d in running_jobs() if not (is_fast(d) or is_short(d) or is_idle(d) or d.get("hold") or paused_marker(d["pid"]))]
+    if slow and len(heavy) >= max(2, tune("slowKeepJobs")) and len(rel) < len(heavy) // 2 and now - (slow.get("since") or now) >= tune("reliefAfterS") \
+            and now - max([r["at"] for r in rel.values()], default=0) >= tune("reliefGapS"):
+        cand = [d for d in heavy if str(d["pid"]) not in rel]
+        cand = [d for d in cand if not is_top(d)] or cand
+        v = max(cand, key=lambda d: (d.get("startedAt") or 0, -(est_of(d).get("p50S") or est_of(d)["durationS"])))
+        rel[str(v["pid"])] = {"at": now, "nice": base}; renice_job(v, RELIEF_NICE)
+        brake_log("relief", v["pid"], f"lentidão há {int(now - (slow.get('since') or now))}s: menos CPU ao pesado que entrou por último")
+    save(f, json.dumps(rel))
+def relief_tag(j): return " [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else ""
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
     st = jload(SLOW, {}); r = st.get("ratio")
     return round(min(10.0, 1 / r), 2) if r and r < 1 and slow_state() else 1.0

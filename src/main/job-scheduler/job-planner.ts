@@ -9,7 +9,7 @@ import type {
   SchedulerSettings
 } from '../../shared/job-scheduler/job-scheduler-types'
 import type { ConcurrencyLimits } from './job-concurrency'
-import { estimateJob, remainingMs } from './job-estimator'
+import { durationOn, estimateJob, remainingMs } from './job-estimator'
 import { priorityOf } from './job-priority'
 import { earliestStart, type Interval } from './job-slot-fit'
 import { isPinnedByEnvFailure, type JobHistory } from './job-history'
@@ -94,27 +94,6 @@ export function macEligibility(
 function decisionFor(job: JobRecord, history: JobHistory, e: MacEligibility): HostDecision {
   const mac = history[job.signature.key]?.hosts?.mac
   return { source: e.source, macSuccesses: mac?.successes ?? 0, macFailures: mac?.failures ?? 0 }
-}
-
-function durationOn(
-  host: HostId,
-  job: JobRecord,
-  totalMs: number,
-  history: JobHistory,
-  s: SchedulerSettings
-): number {
-  if (host !== 'mac') {
-    return totalMs * (s.vpsSlowFactor ?? 1)
-  }
-  const mac = history[job.signature.key]?.hosts?.mac
-  // Job do script: a vaga no Mac vai da concessão ao fim, então o histórico de lá já inclui o preparo.
-  if (job.macVetted && mac?.successes) {
-    return mac.emaMs
-  }
-  return (
-    (job.estimate?.macSetupMs ?? s.macOverheadMs) +
-    (mac?.successes ? mac.emaMs : totalMs * s.macSpeedFactor)
-  )
 }
 
 export function planJobs(

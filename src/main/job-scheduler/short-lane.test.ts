@@ -3,7 +3,8 @@ import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-sched
 import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
 import { estimateJob } from './job-estimator'
 import { toJobRecord } from './queue-planning'
-import { pickShortJobs } from './short-lane'
+import type { JobHistory } from './job-history'
+import { pickShortJobs, shortJobForMac } from './short-lane'
 
 const GB = 1024 ** 3
 const settings = DEFAULT_SCHEDULER_SETTINGS
@@ -69,5 +70,39 @@ describe('short lane', () => {
   it("uses the caller's estimate for planning", () => {
     const estimate = estimateJob(toJobRecord(job(1, {}, 3_000_000, 3 * GB)), {}, settings)
     expect(estimate).toMatchObject({ totalMs: 3_000_000, memoryBytes: 3 * GB, source: 'history' })
+  })
+})
+
+describe('short lane and the Mac', () => {
+  const on = { ...settings, offloadEnabled: true }
+  const record = (seq: number) =>
+    toJobRecord(
+      job(seq, {
+        lease: {
+          ownerPid: seq,
+          macCapable: true,
+          estimate: { durationMs: 170_000, memoryBytes: GB, cpu: 1, samples: 8, macSetupMs: 5000 }
+        }
+      })
+    )
+  // Outro comando que já rodou nos dois: o Mac levou um décimo do tempo.
+  const history = {
+    other: {
+      hosts: {
+        vps: { successes: 3, emaMs: 200_000 },
+        mac: { successes: 1, emaMs: 20_000 }
+      }
+    }
+  } as unknown as JobHistory
+  const pick = (records = [record(1)], h = history, s = on) =>
+    shortJobForMac(records, new Set(['j1', 'j2']), h, s, 0)
+
+  it('holds back a short job only when the free Mac would finish it first', () => {
+    expect(pick()).toBe('j1')
+    // Sem nenhuma medida do Mac, vale o ajuste (mesma velocidade): a VPS livre ganha.
+    expect(pick([record(1)], {})).toBeUndefined()
+    expect(pick([record(1)], history, settings)).toBeUndefined()
+    const busy = { ...record(2), status: 'running' as const, host: 'mac' as const }
+    expect(pick([busy, record(1)])).toBeUndefined()
   })
 })

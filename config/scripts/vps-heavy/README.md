@@ -307,3 +307,13 @@ Mediana da volta: 21,7 → 13,2 min (real) e 59,9 → 41,9 min (cheio); p90 66 �
 - **Testado e descartado:** limitar a CPU pedida pela fila à que sobra dela (máquina − CPU de fora): a fila fica ociosa quando o CI para e o tempo total sobe 30–100%. `ageS` 14400 ganha um pouco mais no cenário cheio, mas deixa um pesado esperar 4 h.
 - **Mac (sem PSI):** `cpu_psi()` usa a carga por núcleo (`os.getloadavg()[0] / núcleos`): até `macLoadOk` (1,0) vale 0, a partir de `macLoadHigh` (2,0) vale 100 (`slowPsi` 60 = 1,6 por núcleo; no `brake.log` do Mac, a partir de 1,5 por núcleo o freio ligado passa o calmo). A lentidão também liga pelo ritmo: pesado conhecido mediano acima de `macSlowPace` (1,5) vezes o p50, com CPU recebida baixa. Lentidão só pelo ritmo não cria regra de carga. Alívio e regras passam a atuar. Limite: a volta do nice 19 para 10 falha no Mac sem `sudo -n`; o job segue em 19 até acabar.
 - **Desfazer:** no painel, `ageS` 1200 e `macLoadOk`/`macLoadHigh` altos (ex.: 99/100) desligam o efeito; ou reinstale o script anterior (`~/.local/bin/vps-heavy.antes-*`).
+
+## Entrada pela CPU real e job sensível a tempo (noite de 18/12/2026)
+
+Incidente: o portão do site (e2e com supabase local, sem histórico) entrou com 11,6 de 12 núcleos ocupados pelo mínimo garantido (`n < guaranteeJobs`) e com estimativa de 1,97 núcleo. Depois entraram mais pesados com a máquina em 93–98% (carga 30–42). Ele rodou 272 min e gastou ~870 núcleo-min (o normal: 150–260).
+
+- **CPU real**: a admissão usa o maior entre o instante (`/proc/stat`, nice incluso) e a média móvel (`cpuAvgS`). Carga por núcleo ≥ `admitLoadPerCore` com PSI de CPU ≥ `admitPsi` é fila de CPU real: nenhum pesado entra. O mínimo garantido (`minRun`, `guaranteeJobs`) não passa mais por cima da CPU; só o piso (nada da fila rodando) segue deixando entrar um.
+- **Sem histórico**: a estimativa usa os parentes (mesmo projeto e prefixo) e, sem eles, o mesmo script na mesma pasta (`bash -lc` com texto que muda; falha no fim também mede o custo). A CPU é o maior entre o percentil `cpuPct` deles e `unknownCpu`. Rodando, a necessidade de um job é o maior entre a estimativa e a média que ele já usou: quem passa da estimativa sobe a reserva.
+- **Sensível a tempo** (`sensitiveRx` como ponto de partida; aprendido quando o núcleo-min maior da família passa de `sensitiveInflate` × a mediana): enquanto um roda, nada entra se a soma das necessidades passar dos núcleos; ele roda em `sensitiveNice` e não é escolhido pelo alívio.
+- **Lentidão pelo ritmo na VPS**: com fila de CPU real, decorrido ÷ p50 da família (ou núcleo-min ÷ o normal) acima de `slowPace`, na mediana ou em um job sensível, liga a lentidão.
+- Testes: `python3 e2e/cpu-reserva.py [script]`.

@@ -177,6 +177,13 @@ export const HOSTS_PARAMS: ParamDef[] = [
     'Commands that match always stay on the VPS.',
     { regex: true }
   ),
+  list(
+    'macMoveRepos',
+    [],
+    'mac',
+    'Repos the owner may move to the Mac',
+    'One regex of the origin URL per line. A manual move-host of these repos skips the allow/deny lists.'
+  ),
   num(
     'macMinS',
     60,

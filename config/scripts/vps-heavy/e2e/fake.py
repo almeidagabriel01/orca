@@ -33,6 +33,8 @@ def test(root, children):
     write(cfg / "native.json", native)
     write(root / "fake-mem", 8192)
     write(root / "fake-cpu", 99)
+    write(root / "fake-total-mb", 24028)
+    write(root / "fake-ncpu", 8)
     write(root / "fake-est.json", {"curto": {"samples": 4, "memMB": 2400, "durationS": 80},
                                    "conhecido": {"samples": 3, "memMB": 500, "durationS": 600}})
     def run(*args, **kw):

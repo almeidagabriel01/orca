@@ -105,10 +105,10 @@ A suíte completa de testes e checagens pesadas roda nos runners públicos gratu
   fork varre mais de 1.000 arquivos e consome ~2 horas na máquina.
 - **No GitHub Actions (`fork-ci.yml`):** roda automaticamente em `push` e `pull_request` para
   `fork-main`, no agendamento noturno diário (`0 6 * * *` UTC = 03:00 BRT) e sob demanda via
-  `workflow_dispatch` (`mode: full | affected`, padrão `full`). Executa em paralelo em `ubuntu-latest`:
+  `workflow_dispatch` (`mode: full | affected`, padrão `full`). Executa em paralelo em `ubuntu-24.04-arm`:
   - `typecheck` (`pnpm run tc`)
   - `lint` (`oxlint` e `oxfmt --check`)
-  - `unit-tests` (suíte unitária completa em 6 shards paralelos; ou `unit-tests-affected` quando
+  - `unit-tests` (suíte unitária completa em 8 shards paralelos; ou `unit-tests-affected` quando
     disparado com `mode=affected`)
   - `vps-heavy-e2e` (suítes Python em `config/scripts/vps-heavy/e2e/` e testes Vitest de
     `job-scheduler`)

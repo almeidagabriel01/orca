@@ -216,6 +216,7 @@ export default function AiVaultPanel({
     allWorktrees,
     workspaceId: effectiveActiveWorktreeId,
     resumeTargetState,
+    getSessionPaneOwnerWorkspaceId: paneActions.getSessionPaneOwnerWorkspaceId,
     hostLabel: useCallback(
       (hostId: ExecutionHostId) => aiVaultHostLabel(hostId, hostScopeOptions, t),
       [hostScopeOptions, t]

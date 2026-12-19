@@ -19,6 +19,10 @@ import {
   sender,
   storedConnectorDelivery
 } from './journal-storage-source-schema'
+import {
+  AgentJournalHarnessSwitchSchema,
+  AgentSessionChangeOriginSchema
+} from '../../../../shared/agent-session/journal/agent-session-status-row-schemas'
 import { storedRefusalReference } from './journal-storage-refusal-schema'
 import * as botSchema from '../journal-storage-bot-schema'
 
@@ -104,13 +108,7 @@ const block = lazyZodSchema(() =>
         })
         .optional(),
       agentSwitch: AgentSessionAgentSwitchMarkSchema.optional(),
-      harnessSwitch: z
-        .object({
-          fromAgent: z.string(),
-          toAgent: z.string(),
-          toModel: z.string().optional()
-        })
-        .optional(),
+      harnessSwitch: AgentJournalHarnessSwitchSchema.optional(),
       compaction: z
         .object({
           tokensBefore: z.number().optional(),
@@ -263,7 +261,9 @@ export const storedSubmission = lazyZodSchema(() =>
       .object({
         agent: z.string(),
         options: z.record(z.string(), z.string()).optional(),
-        permissionMode: z.string().optional()
+        permissionMode: z.string().optional(),
+        modelLabel: z.string().optional(),
+        changedBy: AgentSessionChangeOriginSchema.optional()
       })
       .optional()
   })

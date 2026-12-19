@@ -100,6 +100,7 @@ export function switchedAgentSessionRecord(
     launchedAccount: _launched,
     acquiredAccount: _acquired,
     stagedTargetSelection: _staged,
+    pendingModelChange: _pendingModel,
     permissionMode,
     ...fresh
   } = withoutAgentSessionInstructionsKey(moved)

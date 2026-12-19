@@ -1,10 +1,12 @@
 import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { VoiceSettings } from '../../../shared/speech/speech-types'
+import type { RuntimeStoreForkSettings } from './runtime-store-fork-settings'
 
 export type RuntimeStore = {
   getRepos: Store['getRepos']
   getSshTargets?: Store['getSshTargets']
+  getSshTarget?: Store['getSshTarget']
   getRepo: Store['getRepo']
   getRepoForHost?: Store['getRepoForHost']
   getRepoRegistrations?: Store['getRepoRegistrations']
@@ -115,6 +117,7 @@ export type RuntimeStore = {
   applyEditorFileRenamesAcrossPartitions?: Store['applyEditorFileRenamesAcrossPartitions']
   getSshRemotePtyLeases?: Store['getSshRemotePtyLeases']
   getUI?: Store['getUI']
+  getActivityMarkRecords?: Store['getActivityMarkRecords']
   onUIChanged?: Store['onUIChanged']
   updateUI?: Store['updateUI']
   recordFeatureInteraction?: Store['recordFeatureInteraction']
@@ -144,9 +147,7 @@ export type RuntimeStore = {
   removeSparsePreset?: Store['removeSparsePreset']
   getMobileClientTabSelections?: Store['getMobileClientTabSelections']
   setMobileClientTabSelections?: Store['setMobileClientTabSelections']
-  getSettings(): Partial<Pick<GlobalSettings, 'accountNames' | 'accountSyncMeta'>> & {
-    computerAwakeMode?: GlobalSettings['computerAwakeMode']
-    keepComputerAwakeWhileAgentsRun?: GlobalSettings['keepComputerAwakeWhileAgentsRun']
+  getSettings(): RuntimeStoreForkSettings & {
     agentCliUpdateMode?: GlobalSettings['agentCliUpdateMode']
     checkAgentCliUpdates?: boolean
     agentCliAutoUpdatePromptSeen?: boolean
@@ -282,7 +283,6 @@ export type RuntimeStore = {
     nativeChatAutoContinueAfterUsageLimit?: GlobalSettings['nativeChatAutoContinueAfterUsageLimit']
     nativeChatIdleStopMinutes?: GlobalSettings['nativeChatIdleStopMinutes']
     nativeChatIdleCompaction?: GlobalSettings['nativeChatIdleCompaction']
-    jobScheduler?: GlobalSettings['jobScheduler']
     nativeChatBackgroundCompaction?: GlobalSettings['nativeChatBackgroundCompaction']
     nativeChatClaudeArtifactTool?: GlobalSettings['nativeChatClaudeArtifactTool']
     nativeChatInlineVisuals?: GlobalSettings['nativeChatInlineVisuals']

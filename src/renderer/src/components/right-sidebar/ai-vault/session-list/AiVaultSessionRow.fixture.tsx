@@ -151,6 +151,7 @@ function HistoryRow({
     allWorktrees,
     workspaceId: activeWorktreeId,
     resumeTargetState,
+    getSessionPaneOwnerWorkspaceId: () => null,
     hostLabel: useCallback(
       (hostId: ExecutionHostId) => aiVaultHostLabel(hostId, hostScopeOptions, t),
       [hostScopeOptions, t]

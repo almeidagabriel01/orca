@@ -17,7 +17,7 @@ const controls = (over: Partial<AntigravityChatSignInControls>): AntigravityChat
   dismissError: () => {},
   action: 'signIn',
   pending: false,
-  copy: { canCopy: true, copyText: async () => true, status: 'idle' },
+  copy: { canCopy: true, copyText: async () => true, status: 'idle', feedbackId: undefined },
   copyLabel: 'Copy sign-in link',
   signInDisabled: false,
   recoveryDisabled: false,

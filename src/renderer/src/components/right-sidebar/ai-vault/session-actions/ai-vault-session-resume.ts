@@ -121,6 +121,7 @@ export function resolveAiVaultHistorySessionResumeState(
     /** Runtime hosts known to be disconnected. */
     isHostOffline?: (hostId: ExecutionHostId) => boolean
     hostLabel?: (hostId: ExecutionHostId) => string
+    paneOwnerWorkspaceId?: string | null
   }
 ): AiVaultSessionResumeState {
   if (args.session.recordedOnOtherMachine) {
@@ -137,7 +138,8 @@ export function resolveAiVaultHistorySessionResumeState(
           session: args.session,
           worktrees: args.worktrees,
           repos: args.repos,
-          activeWorktreeId: args.activeWorktreeId
+          activeWorktreeId: args.activeWorktreeId,
+          paneOwnerWorkspaceId: args.paneOwnerWorkspaceId
         })
       : args.worktreeInfo,
     // Lazy children are absent from the panel map; never resume them in an unrelated active workspace.

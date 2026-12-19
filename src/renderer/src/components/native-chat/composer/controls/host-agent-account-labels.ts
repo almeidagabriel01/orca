@@ -53,8 +53,9 @@ export function antigravitySwitchAccounts(
     selected: account.id === state.selectedAccountId
   }))
   const current = state.currentAccount
-  const email = current && !current.unread && current.identityKnown ? current.email : null
-  if (!email || state.accounts.some((account) => account.email === email)) {
+  // agy's stored email names an unmanaged login even without a Google subject (`identityKnown`).
+  const email = current && !current.unread ? current.email : null
+  if (!email || state.activeAccountId || state.accounts.some((a) => a.email === email)) {
     return saved
   }
   const label = getAccountDisplayName({

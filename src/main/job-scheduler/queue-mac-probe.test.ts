@@ -10,7 +10,6 @@ import {
 } from '../../shared/job-scheduler/job-scheduler-types'
 import type { ExecOutcome, Executor } from './executor-types'
 import { createJobHistoryStore } from './job-history-store'
-import { parseQueueRunArgs } from '../../cli/queue/queue'
 import { createRemoteExecutor } from './remote-executor'
 import type { MacProbe } from './mac-probe'
 import { createQueueService } from './queue-service'
@@ -77,7 +76,7 @@ function setup(probe?: MacProbe) {
   return { service, ran, dir }
 }
 
-const input = parseQueueRunArgs(['queue', 'run', '--host', 'mac', '--', 'pnpm', 'a'], '/r')
+const input = { command: 'pnpm a', cwd: '/r', host: 'mac' as const }
 
 describe('Mac project admission', () => {
   it.each(['queue run', 'run now', 'automatic'])(

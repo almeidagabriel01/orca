@@ -58,16 +58,33 @@ export async function withClaudeLaunchAccountPin(
   followDesktopSelection = false,
   accountChoice?: string
 ): Promise<Record<string, string>> {
-  const home = router
-    ? await resolveStructuredClaudeAccountHomePath({
-        launchEnv: env,
-        wslDistro: null,
-        purpose: 'identity',
-        ...(accountChoice !== undefined ? { accountChoice } : {}),
-        getClaudeConfigDirectory: () => router.systemDefaultHome()
-      })
-    : followDesktopSelection
-      ? defaultClaudeConfigDir(env)
-      : recordHome
+  const home = await claudeLaunchAccountHome(
+    router,
+    env,
+    recordHome,
+    followDesktopSelection,
+    accountChoice
+  )
   return { ...env, ...claudeConfigDirEnvPatch(home, { env }) }
+}
+
+/** The home a launch runs under now: the chat's own account, else the current selection, not the
+ *  record's old home. */
+export async function claudeLaunchAccountHome(
+  router: Pick<ClaudeProfileRouter, 'systemDefaultHome'> | undefined,
+  env: Record<string, string>,
+  recordHome: string,
+  followDesktopSelection: boolean,
+  accountChoice?: string
+): Promise<string> {
+  if (router) {
+    return resolveStructuredClaudeAccountHomePath({
+      launchEnv: env,
+      wslDistro: null,
+      purpose: 'identity',
+      ...(accountChoice !== undefined ? { accountChoice } : {}),
+      getClaudeConfigDirectory: () => router.systemDefaultHome()
+    })
+  }
+  return followDesktopSelection ? defaultClaudeConfigDir(env) : recordHome
 }

@@ -78,7 +78,16 @@ export async function prepareStructuredAgentSessionFork(
     throw new Error('a native fork requires the source conversation')
   }
   const copy = await host.deps.adapter.copyConversation!({
-    record,
+    // The account the branch will launch on, which may be its project's default.
+    record: {
+      ...record,
+      accountChoice:
+        host.deps.launchAccountChoice?.({
+          ...record,
+          provider: input.agent,
+          location: input.location
+        }) ?? record.accountChoice
+    },
     checkpoint: selected.checkpoint,
     title,
     identity: {

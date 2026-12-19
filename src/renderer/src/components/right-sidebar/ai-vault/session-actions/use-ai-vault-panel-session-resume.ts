@@ -44,10 +44,18 @@ export function useAiVaultPanelSessionResume(args: {
   allWorktrees: readonly Worktree[]
   workspaceId: string | null
   resumeTargetState: AiVaultSessionResumeTargetState
+  getSessionPaneOwnerWorkspaceId: (session: AiVaultSession) => string | null
   /** Host names as the host menu shows them. */
   hostLabel?: (hostId: ExecutionHostId) => string
 }) {
-  const { repos, allWorktrees, workspaceId, resumeTargetState, hostLabel } = args
+  const {
+    repos,
+    allWorktrees,
+    workspaceId,
+    resumeTargetState,
+    getSessionPaneOwnerWorkspaceId,
+    hostLabel
+  } = args
   // Folder workspaces also own sessions by cwd for resume and jump.
   const ownerWorkspaces = useAiVaultSessionOwnerWorkspaces(allWorktrees, resumeTargetState)
   const resolveSessionWorktree = useAiVaultSessionWorktreeResolver({
@@ -55,28 +63,44 @@ export function useAiVaultPanelSessionResume(args: {
     worktrees: ownerWorkspaces
   })
   // Stamp current per row to preserve the cached ownership resolver across streaming batches.
-  const getSessionWorktreeInfo = useCallback(
-    (session: AiVaultSession) =>
+  const resolveWorktreeInfo = useCallback(
+    (session: AiVaultSession, paneOwnerWorkspaceId: string | null) =>
       withAiVaultCurrentWorktreeStatus(
         // A copy's aliases name this holder's folder; it belongs to its recording host's workspace.
         session.recordedOnOtherMachine
           ? (resolveAiVaultOtherMachineOrigin({ session, worktrees: ownerWorkspaces, repos })
               ?.worktreeInfo ?? null)
-          : resolveSessionWorktree(session),
+          : resolveSessionWorktree(session, paneOwnerWorkspaceId),
         workspaceId
       ),
     [workspaceId, resolveSessionWorktree, ownerWorkspaces, repos]
   )
+  const getSessionWorktreeInfo = useCallback(
+    (session: AiVaultSession) =>
+      resolveWorktreeInfo(session, getSessionPaneOwnerWorkspaceId(session)),
+    [resolveWorktreeInfo, getSessionPaneOwnerWorkspaceId]
+  )
   const getSessionRowResumeArgs = useCallback(
-    (session: AiVaultSession) => ({
-      session,
-      worktreeInfo: getSessionWorktreeInfo(session),
-      activeWorktreeId: workspaceId,
-      worktrees: ownerWorkspaces,
+    (session: AiVaultSession) => {
+      const paneOwnerWorkspaceId = getSessionPaneOwnerWorkspaceId(session)
+      return {
+        session,
+        worktreeInfo: resolveWorktreeInfo(session, paneOwnerWorkspaceId),
+        activeWorktreeId: workspaceId,
+        worktrees: ownerWorkspaces,
+        repos,
+        targetState: resumeTargetState,
+        paneOwnerWorkspaceId
+      }
+    },
+    [
+      workspaceId,
+      resolveWorktreeInfo,
+      ownerWorkspaces,
       repos,
-      targetState: resumeTargetState
-    }),
-    [workspaceId, getSessionWorktreeInfo, ownerWorkspaces, repos, resumeTargetState]
+      resumeTargetState,
+      getSessionPaneOwnerWorkspaceId
+    ]
   )
   // A synced copy resumes on the host that recorded it, so its row follows that host's connection.
   const hostStatuses = useRuntimeStatusByEnvironmentId()

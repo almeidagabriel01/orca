@@ -29,7 +29,11 @@ import {
   isAgentSessionAgentSwitchMark,
   type AgentSessionAgentSwitchMark
 } from '../../../agent-session/conversation-context/agent-session-agent-switch'
-import { AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION } from '../../../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import {
+  AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
+  AGENT_SESSION_MODEL_SWITCHED_PRESENTATION,
+  type AgentSessionHarnessSwitchRow
+} from '../../../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { NativeChatBlock, NativeChatTextBlock } from '../../native-chat-types'
 import type { AgentSessionCompactionTokens } from '../../../agent-session/conversation-context/agent-session-compaction'
 import {
@@ -69,13 +73,12 @@ export type NativeChatNoticeLook =
     }
   /** The rule where the chat moved to another agent or account, with what the new one was handed. */
   | { kind: 'agent-switch'; mark: AgentSessionAgentSwitchMark }
-  /** The quiet rule in the transcript marking an in-chat switch from one agent harness to another. */
-  | {
+  /** The quiet rule marking an in-chat switch of agent, or of model on the same agent. */
+  | ({
       kind: 'harness-switched'
-      fromAgent: string
-      toAgent: string
-      toModel?: string
-    }
+      /** A model change on the same agent; clients without model endpoints show the row's text. */
+      sameAgent: boolean
+    } & AgentSessionHarnessSwitchRow)
   /** Laid out in columns, so drawn in monospace. */
   | ({ kind: 'automatic-switch' } & AutomaticSwitchMove)
   | { kind: 'command-output' }
@@ -149,13 +152,13 @@ export function nativeChatNoticeLook(
   ) {
     return { kind: 'agent-switch', mark: block.agentSwitch }
   }
-  if (presentation === AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION && block.harnessSwitch) {
-    return {
-      kind: 'harness-switched',
-      fromAgent: block.harnessSwitch.fromAgent,
-      toAgent: block.harnessSwitch.toAgent,
-      ...(block.harnessSwitch.toModel ? { toModel: block.harnessSwitch.toModel } : {})
-    }
+  if (
+    (presentation === AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION ||
+      presentation === AGENT_SESSION_MODEL_SWITCHED_PRESENTATION) &&
+    block.harnessSwitch
+  ) {
+    const row = block.harnessSwitch
+    return { kind: 'harness-switched', ...row, sameAgent: row.fromAgent === row.toAgent }
   }
   const move = readAutomaticSwitchMove(messageId, block.text)
   if (move) {

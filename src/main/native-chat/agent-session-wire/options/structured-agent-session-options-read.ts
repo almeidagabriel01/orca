@@ -35,6 +35,7 @@ import {
   firstCompatibleAgentModel,
   withoutForeignAgentModel
 } from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
+import { listedModelDescribing } from '../../../../shared/agent-session/options/model-catalog/structured-agent-session-listed-model'
 
 /** A live child's own answer, or the answer at rest; the goal, usage and rewind either way. */
 export async function readStructuredAgentSessionOptions(
@@ -226,9 +227,7 @@ export async function readStructuredAgentSessionOptions(
     const { inventory, fallback, listedModelIds } = restingOptions
     if (saved.model === undefined && current.model && inventory.origin !== 'unknown') {
       current.model =
-        inventory.models.find(
-          (row) => row.id === current.model || row.resolvedModel === current.model
-        )?.id ?? current.model
+        listedModelDescribing(inventory.models, undefined, current.model)?.id ?? current.model
     }
     const { listedServiceTiers: _tiers, ...view } = structuredAgentSessionCapabilityView(
       agent,
@@ -299,9 +298,9 @@ export async function readStructuredAgentSessionOptions(
       ? { compactInstructions: true }
       : {}),
     // Live children may narrow declared capabilities, never expand them — except adapters whose
-    // steering command is confirmed only by the running agent's command list.
+    // steering support is confirmed only by the running agent.
     acceptsImages: capabilities?.imagePrompts === true && options.acceptsImages !== false,
-    steering: agents.definition(agent)?.liveSteerCommand
+    steering: agents.definition(agent)?.liveSteering
       ? (live?.steering ?? 'queue')
       : capabilities?.steering === 'inject' && options.steering === 'queue'
         ? 'queue'

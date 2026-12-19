@@ -41,6 +41,7 @@ import type { NestedWorkerDepthSettings } from '../orchestration/workers/nested-
 import type { SshRemoteControlSettings } from '../remote-runtime/ssh/ssh-remote-control-settings'
 import type { AgentWorkspaceTrustSettings } from '../agent-launch/permissions/agent-workspace-trust-decision'
 import type { KeybindingGlobalSettings } from '../keybindings/global-settings'
+import type { AgentHookConsentGlobalSettings } from '../agent-hook-listener/configuration/agent-hook-consent'
 import type { FloatingWorkspaceRolloutSettings } from './floating-workspace-settings-types'
 import type { UsageColorSettings } from '../agent-usage/pace/usage-pace'
 import type { NineRouterSettings } from '../nine-router/nine-router-settings'
@@ -130,6 +131,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   UsageColorSettings &
   NineRouterSettings &
   EmptyWorkspaceSurfaceSettings &
+  AgentHookConsentGlobalSettings &
   WorkspaceCleanupPolicySettings &
   PRAutoRefreshSettings &
   GiteaGlobalSettings &

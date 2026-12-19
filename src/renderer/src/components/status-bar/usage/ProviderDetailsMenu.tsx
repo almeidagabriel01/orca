@@ -150,7 +150,7 @@ export function ProviderDetailsMenu({
           {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
           collisionPadding={USAGE_POPOVER_COLLISION_PADDING}
           scrollable
-          className="w-[440px] max-w-[calc(100vw-1rem)]"
+          className="w-[440px] max-w-(--radix-dropdown-menu-content-available-width)"
           onInteractOutside={(event) => {
             if (isUsageDialogTarget(event.target)) {
               event.preventDefault()

@@ -40,6 +40,7 @@ export type QuickLaunchAgentMenuItemsProps = {
   canSendPrompt?: () => boolean
   /** Called after a prompt is queued into the agent, or immediately for argv prompt launches. */
   onPromptDelivered?: () => void
+  onPromptDeliveryUnconfirmed?: () => void
   /** Given the launch's own delivery result while the prompt is still on its way. */
   onPromptHandedOff?: (delivered: Promise<unknown>) => void
   /** Nothing to send: e.g. every note is already on its way, so no agent is started. */
@@ -59,6 +60,7 @@ export function useTabAgentMenuLaunch({
   launchSource,
   canSendPrompt,
   onPromptDelivered,
+  onPromptDeliveryUnconfirmed,
   onPromptHandedOff,
   disabled,
   onFocusHostTerminal,
@@ -133,6 +135,7 @@ export function useTabAgentMenuLaunch({
         ...(promptDelivery !== undefined ? { promptDelivery } : {}),
         ...(launchSource !== undefined ? { launchSource } : {}),
         ...(onPromptDelivered !== undefined ? { onPromptDelivered } : {}),
+        ...(onPromptDeliveryUnconfirmed ? { onPromptDeliveryUnconfirmed } : {}),
         // Notes keep their text until it goes out, so the new chat's composer never gets a copy.
         ...(onPromptHandedOff ? { promptKeptByCaller: true as const } : {})
       })
@@ -185,6 +188,7 @@ export function useTabAgentMenuLaunch({
       launchSource,
       canSendPrompt,
       onPromptDelivered,
+      onPromptDeliveryUnconfirmed,
       onPromptHandedOff,
       disabled,
       onFocusHostTerminal,

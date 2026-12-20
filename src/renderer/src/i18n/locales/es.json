@@ -28006,12 +28006,9 @@
     "claude": {
       "added": "Cuenta agregada. Selecciónala para usarla en el próximo Claude que inicies.",
       "nextLaunch": "{{value0}} → {{value1}}. El próximo terminal de Claude que inicies usará esta cuenta. Los terminales de Claude en ejecución conservan su cuenta.",
-      "systemDefault": "Predeterminado del sistema",
       "unnamedAccount": "Cuenta de Claude",
-      "systemDefaultNamed": "Predeterminado del sistema: {{value0}}",
       "systemDefaultMissingSignIn": "No se encontró ningún inicio de sesión de Claude para {{value0}}.",
       "systemDefaultExpiredSignIn": "El inicio de sesión de Claude para {{value0}} necesita volver a iniciar sesión.",
-      "systemDefaultIsSaved": "Predeterminado del sistema ha iniciado sesión como {{value0}}, que también es una cuenta guardada. Puede que una versión anterior de Orca haya copiado ese inicio de sesión allí. Si no es tu propio inicio de sesión, selecciona Predeterminado del sistema y ejecuta claude /login.",
       "systemDefaultIsSavedDismiss": "Descartar",
       "signInRequired": "Inicia sesión de nuevo para usar esta cuenta",
       "signInAgain": "Iniciar sesión de nuevo",
@@ -31462,9 +31459,6 @@
       "openSettings": "Abrir la configuración de hosts de WSL",
       "driveNoPathWhy": "Orca ya no abre proyectos de unidades de Windows a través de WSL, y este no tiene una ruta de unidad de Windows que Orca pueda abrir. Puedes quitarlo de Orca. Tus archivos se quedan donde están.",
       "folderDriveNoPathWhy": "Orca ya no abre carpetas de unidades de Windows a través de WSL, y estas no tienen una ruta de unidad de Windows que Orca pueda abrir. Puedes quitar estos espacios de trabajo de carpeta de Orca. Tus archivos se quedan donde están."
-    },
-    "undo": {
-      "spawnFenced": "Este proyecto se está moviendo de vuelta a este equipo; sus terminales se inician aquí."
     }
   },
   "automations": {

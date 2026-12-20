@@ -204,7 +204,7 @@ def slots(path=SLOTS_FILE, dflt="1"):
     return int(n) if re.fullmatch(r"[1-9][0-9]{0,2}", n) else int(dflt)
 def fast_slot_range():  # vagas rápidas a tentar: as configuradas e uma a mais por rápido ocioso ou rebaixado por tempo (a trava dele continua segurada)
     return range(1, fast_slots() + sum(1 for d in running_jobs() if d.get("lane") == "fast" and (is_idle(d) or not is_fast(d))) + 1)
-def fast_slots(): return slots(FAST_SLOTS_FILE, str(count_for(2, hardware())))
+def fast_slots(): return slots(FAST_SLOTS_FILE, str(cpu_plan()["fastCores"]))  # padrão: os núcleos que o teto de pesados deixa
 def lockfile(s, fast=False): return f"{LOCK}.fast.{s}" if fast else LOCK if s == 1 else f"{LOCK}.{s}"
 def is_fast(d):
     if (d or {}).get("lane") != "fast": return False
@@ -223,6 +223,9 @@ class Control:  # control.lock: flock bloqueante no arquivo, solto ao sair do bl
 
 # Dois check:changed do fork juntos esgotam a memória (~6 GB cada).
 def auto_group(cwd, text):
+    try:
+        if tune("e2eGroupRx") and re.search(tune("e2eGroupRx"), text, re.I): return "e2e"  # um e2e por vez
+    except re.error: pass
     name = tune("autoGroupName")
     return name if re.fullmatch(r"[A-Za-z0-9._-]+", name) and name not in (".", "..") and "check:changed" in text and tuned_rx("autoGroupRx").search(cwd + text) else ""
 def group_of(d): return d["group"] if "group" in d else auto_group(d.get("cwd", ""), d.get("command", ""))
@@ -618,7 +621,7 @@ def ceiling_state(change=None):  # teto base + o que a folga somou; histerese: m
         if json.dumps(st) != before: save(CEILING, json.dumps(st))
         return st
 def auto_slots():
-    st = ceiling_state(); return min(999, st["base"] + st["bonus"])
+    st = ceiling_state(); return min(999, st["base"] + st["bonus"], cpu_plan()["heavy"])
 def drop_raises(): ceiling_state(lambda st: st.update(bonus=0))  # o freio ligou: a folga acabou
 def raise_slots():  # o teto é só proteção: com folga medida e gente esperando só por ele, sobe 1
     def up(st):
@@ -1445,6 +1448,9 @@ TUNE_DEF.update({
     "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
     "capHoldS": 60,
+    "procsPerJob": 0,  # processos por comando pesado (node --test, vitest, gradle) e parte da cota; teto automático = (núcleos − 1) ÷ isto, vagas rápidas = o que sobra; 0 = pela máquina
+    "e2eGroupRx": r"playwright|\be2e\b|cypress|detox|maestro",  # e2e: no máximo 1 por vez (grupo "e2e"); vazio desliga
+    "fastReserve": False,  # pesados num sub-slice com CPUQuota = teto × processos: a reserva dos rápidos vale no cgroup (ligar depois de medir o teto novo)
     "gradleDaemonRx": r"GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon",  # daemon ligado fora da fila: ocioso (CPU < outsideCpuPct) não ocupa vaga só pela memória  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
 })
 if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # Mac: regras de uso do dono ficam como estão
@@ -1644,12 +1650,13 @@ def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: aliv
     save(f, json.dumps(rel))
 def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else "") + (f" [CPU limitada a {j['cpuCap']:g}]" if j.get("cpuCap") else "")
 def waiting_n(): return sum(1 for p in read_order() if (load(p) or {}).get("status") == "waiting" and alive(p))
-def cpu_share(d, run=None, waiting=None):  # núcleos que a fila dá ao job: o maior entre a estimativa e núcleos ÷ os pesados que rodam juntos (rodando + esperando, até o teto); de 1 aos núcleos
-    ncpu = hardware()[0]
-    run = running_jobs() if run is None else run
-    heavy = sum(1 for x in run if not (is_fast(x) or is_short(x) or is_idle(x) or x.get("hold")) and x.get("pid") != d.get("pid")) + 1
-    n = min(heavy + (waiting_n() if waiting is None else waiting), max(heavy, max_jobs()))  # dividir por todos os que esperam deixaria a CPU ociosa (README: testado e descartado)
-    return round(max(1.0, min(ncpu, max((d.get("est") or {}).get("cpu") or 0, ncpu / n))), 2)
+def procs_per_job():  # processos (núcleos) por comando pesado: o limite que a fila injeta e a parte da cota; 0 = pela máquina (raiz dos núcleos, no mínimo 2)
+    k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(hardware()[0])))
+def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por comando; a reserva dos rápidos é o que sobra (ao menos 1 núcleo)
+    ncpu, k = hardware()[0], procs_per_job()
+    heavy = max(1, (ncpu - 1) // k)
+    return {"procs": k, "heavy": heavy, "fastCores": max(1, ncpu - heavy * k)}
+def cpu_share(d=None): return float(procs_per_job())  # a parte de CPU de cada pesado
 def spread_limit(argv, n, env):  # executores em leque abrem n processos: vitest pelo ambiente; node --test pelo argv (NODE_OPTIONS não aceita --test-concurrency)
     n = max(1, int(n))
     for k in ("VITEST_MAX_WORKERS", "VITEST_MAX_THREADS", "VITEST_MAX_FORKS"): env.setdefault(k, str(n))
@@ -1688,16 +1695,9 @@ def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à p
                     if x: x.pop("cpuCap", None); x.pop("cpuCapAt", None); save_job(x)
                 brake_log("cap-end", p, "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando" if not waiting else "sem fila de CPU", got=d.get("cpuNow"))
             continue
-        if cap:  # a fila andou (menos gente esperando): a parte cresce e a cota acompanha
-            new = cpu_share(d, run, waiting)
-            if new >= cap * tune("capTol") and set_quota(d, new):
-                with Control():
-                    x = load(p)
-                    if x: x["cpuCap"] = new; save_job(x)
-                brake_log("cap", p, f"parte subiu para {new:g} ({waiting} esperando)", got=d.get("cpuNow"), share=new)
-            continue
+        if cap: continue
         if exempt or not press or not waiting or is_fast(d) or d.get("hold") or paused_marker(p): continue
-        share, got = cpu_share(d, run, waiting), d.get("cpuNow") or 0
+        share, got = cpu_share(d), d.get("cpuNow") or 0
         if got > share * tune("capTol") and got - share >= 1 and set_quota(d, share):  # leque de verdade: ao menos 1 núcleo além da parte
             with Control():
                 x = load(p)
@@ -2176,7 +2176,7 @@ def dedupe_started(me, dd):  # líder ganhou a vaga: recalcula a chave para quem
 
 def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados para os próprios fd 1/2 e para Q/out
     if kw.get("stdin") is None:  # job movido de outro host (stdin do ssh) fica como está
-        try: c = brake_conf(); argv = cg_wrap(argv, dict(c, nice=min(c["nice"], tune("sensitiveNice"))) if c and is_sensitive(load(me) or {}) else c)  # sensível: mais peso de CPU
+        try: c = brake_conf(); argv = cg_wrap(argv, dict(c, nice=min(c["nice"], tune("sensitiveNice"))) if c and is_sensitive(load(me) or {}) else c, not is_fast(load(me) or {}))  # sensível: mais peso de CPU
         except Exception: pass  # o escopo é um extra: qualquer falha roda o comando puro
     if tune("spreadLimit") and "env" not in kw:
         try: env = dict(os.environ); argv = spread_limit(argv, cpu_share(load(me) or {"pid": me}), env); kw["env"] = env
@@ -3272,14 +3272,18 @@ def disk_low(c):  # pouco espaço no disco: build/instalação/docker só piora;
 def brake_over(): return bool(brake_state().get("over"))  # o freio está barrando admissões
 
 # -- cgroup do job
-def cg_wrap(argv, c):  # [prefixo systemd-run ...] + argv; argv igual se não der
+def cg_wrap(argv, c, heavy=False):  # [prefixo systemd-run ...] + argv; argv igual se não der
     if not (c and c["cgroup"] and LINUX) or shutil_which("systemd-run") is None or shutil_which(argv[0]) is None: return argv
     os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     try: good = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "true"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.TimeoutExpired): good = False
     if not good: return argv  # sem barramento do usuário neste ambiente: roda o comando puro
     cg_slice(c)
-    pre = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=vpsheavy.slice", f"--unit=vh{os.getpid()}-{int(time.time())}", "-p", "MemoryAccounting=yes", "--"]
+    sl = "vpsheavy.slice"
+    if heavy and tune("fastReserve"):  # pesados juntos não passam de teto × processos: o resto da CPU fica para os rápidos
+        sl = "vpsheavy-pesada.slice"; p = cpu_plan()
+        subprocess.run(["systemctl", "--user", "set-property", "--runtime", sl, f"CPUQuota={p['heavy'] * p['procs'] * 100}%"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+    pre = ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--slice={sl}", f"--unit=vh{os.getpid()}-{int(time.time())}", "-p", "MemoryAccounting=yes", "--"]
     # nice sem setsid: o job continua no grupo de processos de quem chamou, e matar o grupo ainda o alcança
     if shutil_which("nice"): pre += ["nice", "-n", str(int(c["nice"]))]
     if shutil_which("ionice"): pre += ["ionice", "-c2", "-n", str(int(c["ioNice"]))]

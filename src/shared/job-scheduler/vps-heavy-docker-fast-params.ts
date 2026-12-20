@@ -153,6 +153,29 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'The quota stays at least this long; after it, with no CPU queue, it is removed even with jobs waiting.',
     { min: 0, step: 10, unit: 's' }
   ),
+  num(
+    'tune.procsPerJob',
+    0,
+    'admission',
+    'Processes per heavy command',
+    'Worker limit injected into each heavy command (node --test, vitest, gradle) and its CPU quota share. Automatic ceiling = (cores − 1) ÷ this; fast slots get the rest. 0 = from the machine (square root of the cores, at least 2).',
+    { min: 0, step: 1 }
+  ),
+  text(
+    'tune.e2eGroupRx',
+    String.raw`playwright|\be2e\b|cypress|detox|maestro`,
+    'admission',
+    'E2E: one at a time',
+    'Commands matching this run in the "e2e" group, at most one at a time. Empty turns it off.',
+    { regex: true }
+  ),
+  bool(
+    'tune.fastReserve',
+    false,
+    'brake',
+    'Reserve CPU for fast jobs in the cgroup',
+    'Heavy jobs run in a sub-slice whose CPUQuota is ceiling × processes per command, so the rest stays for fast jobs. Turn on after measuring the new ceiling.'
+  ),
   text(
     'tune.gradleDaemonRx',
     String.raw`GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon`,

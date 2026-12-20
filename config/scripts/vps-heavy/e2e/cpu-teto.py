@@ -32,16 +32,54 @@ def main(t):
     me = os.getpid()  # alive() e is_wrapper(): o próprio teste faz papel de wrapper
     g["is_wrapper"] = lambda p: True
 
-    def share():
-        d = {"pid": 1, "est": {"cpu": 2.75}}
-        assert g["cpu_share"](d, run=[], waiting=8) == 2.75, "8 esperando: a estimativa vale (12/9 < 2,75)"
-        assert g["cpu_share"](d, run=[], waiting=0) == 12, "sozinho e sem fila: a máquina toda"
-        assert g["cpu_share"]({"pid": 1, "est": {"cpu": 0.5}}, run=[{"pid": 2}, {"pid": 3}], waiting=1) == 3, "4 pesados: 12/4"
-        assert g["cpu_share"]({"pid": 1}, run=[], waiting=99) == 1.5, "fila enorme: divide pelo teto (8), não por 100 (a CPU ficaria ociosa)"
-        g["max_jobs"] = lambda: 40
-        assert g["cpu_share"]({"pid": 1}, run=[], waiting=99) == 1, "teto alto e fila enorme: no mínimo 1"
-        g["max_jobs"] = lambda: 8
-    check("parte de CPU do job: estimativa ou núcleos ÷ pesados", share)
+    def plan():
+        hw = g["hardware"]
+        for cores, want in ((12, (3, 3, 3)), (8, (3, 2, 2)), (4, (2, 1, 2)), (16, (4, 3, 4)), (1, (2, 1, 1))):
+            g["hardware"] = lambda c=cores: (c, 48000); p = g["cpu_plan"]()
+            assert (p["procs"], p["heavy"], p["fastCores"]) == want, (cores, p)
+        g["hardware"] = hw
+        cfg = state / "config" / "native.json"
+        try:
+            cfg.write_text(json.dumps({"tune": {"procsPerJob": 4}})); p = g["cpu_plan"]()
+            assert (p["procs"], p["heavy"], p["fastCores"]) == (4, 2, 4) and g["cpu_share"]() == 4.0, ("editável", p)
+            cfg.write_text(json.dumps({"tune": {"procsPerJob": 12}})); p = g["cpu_plan"]()
+            assert (p["heavy"], p["fastCores"]) == (1, 1), ("um comando com a máquina toda: 1 pesado e ainda 1 rápido", p)
+        finally: cfg.unlink()
+        cs = g["ceiling_state"]; g["ceiling_state"] = lambda change=None: {"base": 7, "bonus": 2}
+        try: assert g["auto_slots"]() == 3, "teto automático = (12 − 1) ÷ 3, mesmo com a memória deixando 9"
+        finally: g["ceiling_state"] = cs
+        assert g["fast_slots"]() == 3, "vagas rápidas = o que sobra"
+        (state / "config" / "fast-slots").write_text("5"); assert g["fast_slots"]() == 5, "vps-heavy fast-slots N vale"; (state / "config" / "fast-slots").unlink()
+    check("uma conta só: processos por comando, teto de pesados e reserva dos rápidos pela máquina, editáveis", plan)
+
+    def e2e_group():
+        ag = g["auto_group"]
+        assert ag("/w", "scripts/supabase-local.sh run -- npx playwright test x") == "e2e" and ag("/w", "npm run e2e") == "e2e" and ag("/w", "npx cypress run") == "e2e"
+        assert ag("/w", "npx tsc --noEmit") == "" and ag("/w", "npx eslint e2etools.ts") == "", "tsc e lint fora do grupo"
+        (state / "config" / "native.json").write_text(json.dumps({"tune": {"e2eGroupRx": ""}}))
+        try: assert ag("/w", "npx playwright test") == "", "vazio desliga"
+        finally: (state / "config" / "native.json").unlink()
+        assert g["group_of"]({"group": "meu", "command": "npx playwright test"}) == "meu", "grupo pedido pelo dono vale"
+    check("e2e: no máximo 1 por vez (grupo e2e), editável", e2e_group)
+
+    def reserve():
+        calls, real = [], g["subprocess"].run
+        class Sp:
+            def __getattr__(self, k): return getattr(subprocess, k)
+            def run(self, a, **kw):
+                if a[0] == "systemctl": calls.append(a); return subprocess.CompletedProcess(a, 0)
+                return real(a, **kw)
+        g["subprocess"] = Sp(); c = {"cgroup": True, "nice": 10, "ioNice": 7, "memReserveMB": 1024, "cpuWeight": 400}
+        try:
+            if not systemd_ok(): return "skip"
+            assert "--slice=vpsheavy.slice" in g["cg_wrap"](["true"], c, True), "desligado (padrão): slice de sempre"
+            (state / "config" / "native.json").write_text(json.dumps({"tune": {"fastReserve": True}}))
+            assert "--slice=vpsheavy-pesada.slice" in g["cg_wrap"](["true"], c, True) and any("CPUQuota=900%" in x for a in calls for x in a), calls
+            assert "--slice=vpsheavy.slice" in g["cg_wrap"](["true"], c, False), "rápido fica fora do sub-slice"
+        finally:
+            g["subprocess"] = subprocess; p_ = state / "config" / "native.json"
+            if p_.exists(): p_.unlink()
+    check("reserva dos rápidos no cgroup: desligada por padrão; ligada, pesados no sub-slice com CPUQuota = teto × processos", reserve)
 
     def spread():
         sl, env = g["spread_limit"], {}
@@ -93,8 +131,6 @@ def main(t):
     def follow():
         job(me, 11.0); g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: True)
         g["cpu_cap_pass"](time.time()); assert json.loads((JOBS / f"{me}.json").read_text())["cpuCap"] == 3.0
-        g["waiting_n"] = lambda: 1
-        g["cpu_cap_pass"](time.time()); assert json.loads((JOBS / f"{me}.json").read_text())["cpuCap"] == 6.0, "1 esperando: parte 12/2, a cota sobe junto"
         g["cpu_queued"] = lambda: False
         g["cpu_cap_pass"](time.time()); assert "cpuCap" in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU, mas antes de capHoldS: fica"
         g["cpu_cap_pass"](time.time() + 61); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU por capHoldS: sai mesmo com gente esperando"
@@ -104,7 +140,7 @@ def main(t):
             g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "chave desligada: solta o que estava limitado"
             g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "desligada: não limita"
         finally: (state / "config" / "native.json").unlink()
-    check("a cota acompanha a fila, sai sem pressão e com a chave desligada", follow)
+    check("a cota sai sem pressão e com a chave desligada", follow)
 
     def no_cap():
         job(me, 11.0)

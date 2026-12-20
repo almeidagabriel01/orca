@@ -144,5 +144,29 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'CPU quota: tolerance over the share',
     'A job is capped only when its real CPU passes this many times its share.',
     { min: 1, step: 0.05 }
+  ),
+  num(
+    'tune.capHoldS',
+    60,
+    'brake',
+    'CPU quota: minimum hold',
+    'The quota stays at least this long; after it, with no CPU queue, it is removed even with jobs waiting.',
+    { min: 0, step: 10, unit: 's' }
+  ),
+  text(
+    'tune.gradleClientRx',
+    String.raw`gradlew|GradleWrapperMain|org\.gradle\.launcher\.GradleMain`,
+    'brake',
+    'Gradle client in a job',
+    'A job whose tree runs this builds through the Gradle daemon: the daemon CPU counts as that job, not as outside load.',
+    { regex: true }
+  ),
+  text(
+    'tune.gradleDaemonRx',
+    String.raw`GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon`,
+    'brake',
+    'Gradle and Kotlin daemons',
+    'Daemons started outside the queue whose CPU (with their children) is charged to the job using the Gradle client.',
+    { regex: true }
   )
 ]

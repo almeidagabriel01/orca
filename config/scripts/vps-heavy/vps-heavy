@@ -1143,6 +1143,12 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         if not t: return
         rss, now, spent = sum(mem_kb(x, snap[x]) for x in t) // 1024, time.time(), 0.0
         for x in t: spent += max(0.0, snap[x]["cpuS"] - st["per"].get(x, 0.0)); st["per"][x] = snap[x]["cpuS"]  # ps esquece filhos mortos
+        if tuned_rx("gradleClientRx").search(" ".join(snap[x]["args"] for x in t)):  # build pelo daemon do gradle: a CPU dele é deste job (dividida com quem também usa)
+            st["gradle"], users = True, max(1, sum(1 for x in running_jobs() if x.get("gradle") and x.get("pid") != me) + 1)
+            for x in daemon_tree(snap, kids):
+                k, cur = "gd:" + x, snap[x]["cpuS"]
+                if k in st["per"]: spent += max(0.0, cur - st["per"][k]) / users
+                st["per"][k] = cur
         owned = docker_owned(snap).get(str(me), [])
         for c in owned:  # contêineres do job: filhos do containerd-shim, fora da árvore
             rss += c["anonMB"]; spent += max(0.0, c["usec"] / 1e6 - st["per"].get(c["id"], 0.0)); st["per"][c["id"]] = c["usec"] / 1e6
@@ -1177,6 +1183,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
             d = load(me)
             if d and d.get("status") == "running":
                 d.update(rssMB=rss, writeBps=rate, cpuNow=round(cpu_now, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
+                if st.get("gradle"): d["gradle"] = True
                 if owned: d["docker"] = True
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
                 if spent >= 1 or (dexec_stats and dexec_stats.get("running")) or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
@@ -1429,7 +1436,9 @@ TUNE_DEF.update({
     "spreadLimit": True,  # job em leque (node --test, vitest) abre só os processos da parte de CPU que a fila dá a ele (cpu_share); false desliga
     "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
-    "capHoldS": 60,  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
+    "capHoldS": 60,
+    "gradleClientRx": r"gradlew|GradleWrapperMain|org\.gradle\.launcher\.GradleMain",  # cliente do gradle na árvore do job: o build roda no daemon
+    "gradleDaemonRx": r"GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon",  # daemons ligados fora da fila: a CPU deles (e dos filhos) é do job que usa o cliente  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
 })
 if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # Mac: regras de uso do dono ficam como estão
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
@@ -1638,6 +1647,8 @@ def spread_limit(argv, n, env):  # executores em leque abrem n processos: vitest
     n = max(1, int(n))
     for k in ("VITEST_MAX_WORKERS", "VITEST_MAX_THREADS", "VITEST_MAX_FORKS"): env.setdefault(k, str(n))
     env.setdefault("VPS_HEAVY_CPUS", str(n))
+    go = env.get("GRADLE_OPTS", "")  # o cliente passa ao daemon quente (não o reinicia); o que o dono escreveu vale
+    if "workers.max" not in go: env["GRADLE_OPTS"] = f"{go} -Dorg.gradle.workers.max={n}".strip()
     if any("--test-concurrency" in a for a in argv): return argv
     if os.path.basename(argv[0]) == "node" and "--test" in argv and all(x.startswith("-") for x in argv[1:argv.index("--test")]):
         i = argv.index("--test"); return argv[:i + 1] + [f"--test-concurrency={n}"] + argv[i + 1:]
@@ -1656,7 +1667,7 @@ def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à p
     press = on and (cpu_queued() or bool(critical_overload()))
     for d in run:
         cap, p = d.get("cpuCap"), d["pid"]
-        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), job_text(d), re.I))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo
+        try: exempt = bool(d.get("docker") or d.get("gradle") or re.search(tune("sensitiveRx"), job_text(d), re.I))  # e2e/tela: cota estoura timeout; contêiner e daemon do gradle ficam fora do escopo (gradle: workers.max)
         except re.error: exempt = True
         calm = not press and now - (d.get("cpuCapAt") or 0) >= tune("capHoldS")
         if cap and (not on or not waiting or exempt or calm):
@@ -1864,12 +1875,23 @@ AGENT_RX = re.compile(r"claude|orca-provider|orca-ide|codex|\bagy\b|actions-runn
 LAUNCHERS = {"bash", "sh", "zsh", "fish", "dash", "claude", "sshd", "systemd", "tmux", "screen", "orca-ide", "orca", "login", "su", "sudo", "script", "python3", "setsid", "cron", "agy"}
 OUT_SKIP = re.compile(r"(?i)^(orca|claude|code|cursor|sshd|windowserver|vps-heavy|heavy|electron)")
 
+def daemon_tree(snap, kids):  # daemons do gradle/kotlin e os filhos deles (clang, aapt2...)
+    rx, out = tuned_rx("gradleDaemonRx"), []
+    todo = [p for p, i in snap.items() if rx.search(i["args"])]
+    while todo: x = todo.pop(); out.append(x); todo += kids.get(x, [])
+    return out
 def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
     wr = {p for p, i in snap.items() if any(os.path.basename(x) in NAMES for x in i["args"].split()[:3]) or
           (i["args"].split()[0].endswith("flock") and "vps-heavy.lock" in i["args"])}
     try: wr |= {p for cs in docker_owned(snap).values() for c in cs for p in c["procs"]}  # processos de contêiner de um job
     except Exception: pass
     try: wr |= {str(d["watch"]) for d in running_jobs() if d.get("hold") and d.get("watch")}  # runner do Actions: a árvore vigiada é do hold, não "fora"
+    except Exception: pass
+    try:  # build da fila pelo daemon do gradle: o daemon é carga do job, não de fora
+        if any(d.get("gradle") for d in running_jobs()):
+            kids = {}
+            for p, i in snap.items(): kids.setdefault(i["ppid"], []).append(p)
+            wr |= set(daemon_tree(snap, kids))
     except Exception: pass
     def inside(p):
         for _ in range(64):

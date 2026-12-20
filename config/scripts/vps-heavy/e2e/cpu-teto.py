@@ -55,7 +55,34 @@ def main(t):
         for keep in (["node", "script.js", "--test"], ["bash", "-c", "node script.js --test"], ["bash", "-c", "mynode --test x"], ["npx", "tsc"]):
             assert sl(keep, 2, {}) == keep, keep
         assert sl(["node", "--test"], 0.4, {}) == ["node", "--test", "--test-concurrency=1"], "nunca abaixo de 1"
-    check("node --test e vitest abrem só a parte do job; argumento de script e escolha do dono não mudam", spread)
+        assert env["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=2", env
+        e3 = {"GRADLE_OPTS": "-Xmx2g"}; sl(["./gradlew", "assembleDebug"], 3, e3); assert e3["GRADLE_OPTS"] == "-Xmx2g -Dorg.gradle.workers.max=3", e3
+        e4 = {"GRADLE_OPTS": "-Dorg.gradle.workers.max=8"}; sl(["./gradlew"], 3, e4); assert e4["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=8", "o que o dono escreveu vale"
+    check("node --test, vitest e gradle abrem só a parte do job; argumento de script e escolha do dono não mudam", spread)
+
+    def gradle():
+        burn = "import time\nwhile True: pass"
+        # daemon de verdade é órfão (pai = init): não pode ser filho deste teste, que tem "vps-heavy" no argv e passa por wrapper
+        dpid = int(subprocess.run(["bash", "-c", f"{sys.executable} -c '{burn}' org.gradle.launcher.daemon.bootstrap.GradleDaemon >/dev/null 2>&1 & echo $!"], capture_output=True, text=True).stdout)
+        client = subprocess.Popen(["bash", "-c", "sleep 30; : ./gradlew assembleDebug"])
+        other = subprocess.Popen(["bash", "-c", "sleep 30; : npx tsc"])
+        try:
+            for c, want in ((client, True), (other, False)):
+                job(me, 0.0, cg=""); st = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}  # igual ao wrapper
+                g["sample"](me, c.pid, st); time.sleep(2.2); g["sample"](me, c.pid, st)
+                d = json.loads((JOBS / f"{me}.json").read_text())
+                if want: assert d["cpuNow"] >= 0.5 and d.get("gradle"), f"cliente gradle na árvore: a CPU do daemon é do job ({d['cpuNow']})"
+                else: assert d["cpuNow"] < 0.3 and not d.get("gradle"), f"sem cliente gradle: o daemon não é do job ({d['cpuNow']})"
+            job(me, 0.0, cg="", gradle=True); g["running_jobs"] = lambda: [json.loads((JOBS / f"{me}.json").read_text())]
+            inside = g["queue_ctx"](g["snapshot"]())
+            assert inside(str(dpid)), "daemon usado por job da fila: não é carga de fora"
+            job(me, 0.0, cg=""); assert not g["queue_ctx"](g["snapshot"]())(str(dpid)), "sem job gradle: o daemon volta a ser de fora"
+            job(me, 11.0, gradle=True); g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: True)
+            g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "daemon fora do escopo: sem cota (quem limita é o workers.max)"
+        finally:
+            for x in (client, other): x.kill(); x.wait()
+            os.kill(dpid, 9)
+    check("daemon do gradle: CPU do job que usa o cliente, fora da carga de fora, sem cota", gradle)
 
     def cap():
         fan, small = job(me, 11.0), None
@@ -127,15 +154,15 @@ def main(t):
     if not systemd_ok():
         check("cota real no systemd", lambda: "skip"); check("CPU real do escopo com filhos curtos", lambda: "skip"); return
     unit = f"vhteste{me}-{int(time.time())}"
-    burn = "for r in 1 2 3 4 5 6 7 8; do for i in 1 2 3; do timeout 0.25 sh -c 'while :; do :; done' & done; wait; done; sleep 30"
+    burn = "while :; do for i in 1 2 3; do timeout 0.25 sh -c 'while :; do :; done' & done; wait; done"  # até o fim do teste: a janela sempre pega filhos
     p = subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=vpsheavy.slice", f"--unit={unit}", "--", "bash", "-c", burn])
     try:
         time.sleep(1)
         cg = g["cg_of"](p.pid); assert cg.endswith(f"{unit}.scope"), cg
 
         def real():
-            job(me, 0.0, cg=cg); st = {"per": {}, "peak": 0, "t": time.time()}
-            g["sample"](me, p.pid, st); time.sleep(1.5); g["sample"](me, p.pid, st)
+            job(me, 0.0, cg=cg); st = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}  # igual ao wrapper
+            for _ in range(3): g["sample"](me, p.pid, st); time.sleep(2.1)  # o snapshot tem cache de 2 s; a 1ª leitura do escopo só marca a base
             got = json.loads((JOBS / f"{me}.json").read_text())["cpuNow"]
             assert got >= 1.0, f"3 filhos de 0,25 s girando: o ps quase não os vê, o cpu.stat sim (cpuNow={got})"
         check("CPU real do escopo com filhos curtos (antes ~0)", real)
@@ -145,7 +172,7 @@ def main(t):
             try:
                 assert g["set_quota"]({"cg": cg}, 1.5), "systemctl set-property"
                 assert Path(cg, "cpu.max").read_text().split() == ["150000", "100000"]
-                assert g["set_quota"]({"cg": cg}, None) and not Path(cg, "cpu.max").exists(), "CPUQuota= solta (sem cpu.max)"
+                assert g["set_quota"]({"cg": cg}, None) and (not Path(cg, "cpu.max").exists() or Path(cg, "cpu.max").read_text().split()[0] == "max"), "CPUQuota= solta (sem cpu.max ou max)"
                 assert not g["set_quota"]({"cg": ""}, 2), "sem escopo: não finge"
             finally: g["SD"] = sd
         check("cota real no systemd: CPUQuota grava cpu.max e solta", quota)

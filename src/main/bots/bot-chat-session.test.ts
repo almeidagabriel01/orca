@@ -228,6 +228,7 @@ describe('a Home Chat for each person', () => {
         }
         return { stopped: true }
       },
+      moveRunChat: async () => {},
       dropUnreadMail: async () => {}
     })
     return {

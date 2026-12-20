@@ -165,8 +165,7 @@ function DropdownMenuItem({
       className={cn(
         menuItemVariants({ density: rowDensity, menu: 'dropdown' }),
         'data-[variant=combobox]:h-8 data-[variant=combobox]:px-2.5 data-[variant=combobox]:py-0',
-        'data-[variant=create]:rounded-[7px] data-[variant=create]:px-2 data-[variant=create]:py-1.5 data-[variant=create]:text-[12px] data-[variant=create]:leading-5 data-[variant=create]:font-medium',
-        'data-[variant=icon-row]:gap-0.5 data-[variant=icon-row]:rounded-[9px] data-[variant=icon-row]:p-0 data-[variant=icon-row]:focus:bg-transparent',
+        'data-[variant=create]:rounded-[7px] data-[variant=create]:px-2 data-[variant=create]:py-1.5 data-[variant=create]:text-[12px] data-[variant=create]:leading-5 data-[variant=create]:font-medium data-[variant=icon-row]:gap-0.5 data-[variant=icon-row]:rounded-[9px] data-[variant=icon-row]:p-0 data-[variant=icon-row]:focus:bg-transparent',
         'data-[variant=account-row]:min-h-9 data-[variant=account-row]:rounded-[8px] data-[variant=account-row]:focus:bg-transparent data-[variant=account-row]:data-[current=true]:bg-transparent dark:data-[variant=account-row]:focus:bg-transparent',
         'data-[variant=account-row-action]:gap-1 data-[variant=account-row-action]:px-2.5 data-[variant=account-row-action]:text-xs data-[variant=account-row-action]:font-medium data-[variant=account-row-action]:focus:bg-transparent dark:data-[variant=account-row-action]:focus:bg-transparent',
         className
@@ -365,6 +364,7 @@ function DropdownMenuSubContent({
   style,
   alignOffset,
   scrollable = false,
+  skipOpenAnimation = false,
   variant = 'default',
   density,
   ...props
@@ -373,6 +373,7 @@ function DropdownMenuSubContent({
   /** Defaults to the parent menu's density. */
   density?: MenuDensity
   scrollable?: boolean
+  skipOpenAnimation?: boolean
   variant?: 'default' | 'picker'
 }) {
   const container = usePortalContainer(portalContainer)
@@ -394,6 +395,7 @@ function DropdownMenuSubContent({
                 'z-[70] min-w-[11rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden',
                 MENU_SURFACE_CLASS,
                 'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none data-[state=open]:fade-in-0 data-[state=open]:duration-150 data-[state=open]:zoom-in-[0.98]',
+                skipOpenAnimation && 'data-[state=open]:animate-none',
                 dropdownMenuContentVariants({ density: subDensity, variant }),
                 scrollable &&
                   'max-h-(--radix-dropdown-menu-content-available-height) overflow-x-hidden overflow-y-auto scrollbar-sleek',

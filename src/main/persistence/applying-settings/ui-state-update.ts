@@ -1,4 +1,3 @@
-import { normalizeClaudeIdleRenewalMinutes } from '../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
 import { normalizeGitGraphFilters } from '../../../shared/git/history/git-graph-filters'
 import { normalizeExplorerDisplayRootByWorktree } from '../../../shared/file-listing/file-explorer-display-root'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -14,17 +13,11 @@ import {
 import { normalizeUsagePercentageDisplay } from '../../../shared/agent-usage/display/usage-percentage-display'
 import { DEFAULT_ON_STATUS_BAR_FLAGS } from '../../../shared/status-bar/status-bar-defaults'
 import { normalizeStatusBarUsageMode } from '../../../shared/status-bar/status-bar-usage-mode'
-import { normalizeStatusBarUsageAccounts } from '../../../shared/status-bar/status-bar-usage-accounts'
-import { normalizeStatusBarUsageWindows } from '../../../shared/status-bar/status-bar-usage-windows'
-import {
-  normalizeStatusBarShowAntigravityClaudeGpt,
-  normalizeStatusBarShowFable
-} from '../../../shared/status-bar/status-bar-secondary-pools'
 import { normalizeUsageMachine } from '../../../shared/agent-usage/display/usage-machine'
 import { normalizeStatusBarUsageFormat } from '../../../shared/status-bar/status-bar-usage-format'
-import { normalizeStatusBarUsageOrder } from '../../../shared/status-bar/status-bar-usage-order'
 import { clampMarkdownTocPanelWidth } from '../../../shared/editor/markdown/markdown-toc-panel-width'
 import { normalizeSidebarBotsHeight } from '../../../shared/sidebar-bots-height'
+import { normalizeSidebarThreadsPosition } from '../../../shared/sidebar-section-order'
 import { clampCombinedDiffFileTreeWidth } from '../../../shared/source-control/diff/combined-diff-file-tree-width'
 import {
   normalizeExecutionHostScope,
@@ -56,6 +49,7 @@ import {
   mergeFeatureInteractions,
   stripMainOwnedTelemetryMarkerFromUI
 } from './ui-interaction-merge'
+import { statusBarUsageUIUpdate } from './status-bar-usage-ui-update'
 
 export type UIUpdateOperations = {
   state: PersistedState
@@ -175,8 +169,17 @@ export function updatePersistedUI(
           ? sanitizedUpdates.sidebarBotsHeight
           : operations.state.ui?.sidebarBotsHeight
       ) ?? undefined,
+    sidebarThreadsHeight:
+      normalizeSidebarBotsHeight(
+        sanitizedUpdates.sidebarThreadsHeight !== undefined
+          ? sanitizedUpdates.sidebarThreadsHeight
+          : operations.state.ui?.sidebarThreadsHeight
+      ) ?? undefined,
     sidebarProjectsFirst:
       (sanitizedUpdates.sidebarProjectsFirst ?? operations.state.ui?.sidebarProjectsFirst) === true,
+    sidebarThreadsPosition: normalizeSidebarThreadsPosition(
+      sanitizedUpdates.sidebarThreadsPosition ?? operations.state.ui?.sidebarThreadsPosition
+    ),
     syncTaskStatusFromWorkspaceBoard:
       sanitizedUpdates.syncTaskStatusFromWorkspaceBoard !== undefined
         ? sanitizedUpdates.syncTaskStatusFromWorkspaceBoard === true
@@ -187,22 +190,7 @@ export function updatePersistedUI(
     statusBarUsageMode: normalizeStatusBarUsageMode(
       sanitizedUpdates.statusBarUsageMode ?? operations.state.ui?.statusBarUsageMode
     ),
-    statusBarUsageAccounts: normalizeStatusBarUsageAccounts(
-      sanitizedUpdates.statusBarUsageAccounts ?? operations.state.ui?.statusBarUsageAccounts
-    ),
-    statusBarUsageWindows: normalizeStatusBarUsageWindows(
-      sanitizedUpdates.statusBarUsageWindows ?? operations.state.ui?.statusBarUsageWindows
-    ),
-    claudeIdleRenewalMinutes: normalizeClaudeIdleRenewalMinutes(
-      sanitizedUpdates.claudeIdleRenewalMinutes ?? operations.state.ui?.claudeIdleRenewalMinutes
-    ),
-    statusBarShowFable: normalizeStatusBarShowFable(
-      sanitizedUpdates.statusBarShowFable ?? operations.state.ui?.statusBarShowFable
-    ),
-    statusBarShowAntigravityClaudeGpt: normalizeStatusBarShowAntigravityClaudeGpt(
-      sanitizedUpdates.statusBarShowAntigravityClaudeGpt ??
-        operations.state.ui?.statusBarShowAntigravityClaudeGpt
-    ),
+    ...statusBarUsageUIUpdate(sanitizedUpdates, operations.state.ui),
     // An explicit null returns to following the workspace, so it must not fall back to the saved pick.
     usageMachine: normalizeUsageMachine(
       sanitizedUpdates.usageMachine !== undefined
@@ -211,9 +199,6 @@ export function updatePersistedUI(
     ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(
       sanitizedUpdates.statusBarUsageFormat ?? operations.state.ui?.statusBarUsageFormat
-    ),
-    statusBarUsageOrder: normalizeStatusBarUsageOrder(
-      sanitizedUpdates.statusBarUsageOrder ?? operations.state.ui?.statusBarUsageOrder
     ),
     // A sync apply passes its own timestamp; any other edit of the toggles stamps now.
     syncedUiPreferencesUpdatedAt:

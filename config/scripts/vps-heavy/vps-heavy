@@ -743,7 +743,8 @@ def cpu_need(d, ramp):  # job SEM histórico na subida: núcleos que ainda vai t
 def run_need(d, ramp):  # CPU que um job rodando precisa: estimativa; passou dela (média desde o início, depois da subida), vale a média
     e, el = est_of(d), time.time() - (d.get("startedAt") or time.time())
     avg = (d.get("cpuS") or 0) / el if el >= max(ramp, 60) else 0
-    return max(e["cpu"] if e["samples"] else 0, avg, d.get("cpuNow") or 0)  # sem histórico, na subida: cpu_need reserva o resto
+    need = max(e["cpu"] if e["samples"] else 0, avg, d.get("cpuNow") or 0)  # sem histórico, na subida: cpu_need reserva o resto
+    return min(need, d["cpuCap"]) if d.get("cpuCap") else need  # limitado pelo CPUQuota: não toma mais que a parte
 def capacity(run=None):
     ncpu = hardware()[0]; publish()
     # minRun: até quantos pesados a CPU cheia não barra (memória sempre barra); o Mac é de uso do dono
@@ -1162,7 +1163,10 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         st["treeS"] = st.get("treeS", 0.0) + spent; st["cpuS"] = st["treeS"]
         if LINUX and not st.get("cg"): st["cg"] = own_cg(cg_of(child), me, os.getpid())
         if st.get("cg"): thaw_stray(me, st["cg"])
-        if st.get("cg") and (m := cg_read(st["cg"])): rss, st["cpuS"] = max(rss, m[0]), max(st["treeS"], m[1])  # escopo inteiro: pega o que escapou da árvore
+        if st.get("cg") and (m := cg_read(st["cg"])):  # escopo inteiro: pega o que escapou da árvore
+            rss, st["cpuS"] = max(rss, m[0]), max(st["treeS"], m[1])
+            if "cgS" in st: spent = max(spent, m[1] - st["cgS"])  # filho de vida curta (node --test, vitest) some entre dois ps: o cpu.stat do escopo não
+            st["cgS"] = m[1]
         st["peak"] = max(st["peak"], rss)
         if spent >= 1: st["last"] = now
         writes = {x: written_bytes(x) for x in t} if LINUX else {}
@@ -1422,6 +1426,9 @@ TUNE_DEF.update({
     "critReliefAfterS": 15,  # segundos em sobrecarga crítica antes de aplicar alívio (nice 19) rápido
     "critReliefGapS": 15,  # intervalo (s) entre alívios extras durante sobrecarga crítica
     "critPauseAfterS": 30,  # segundos em sobrecarga crítica sustentada antes de pausar job de baixa prioridade não sensível (0 desliga)
+    "spreadLimit": True,  # job em leque (node --test, vitest) abre só os processos da parte de CPU que a fila dá a ele (cpu_share); false desliga
+    "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
+    "capTol": 1.25,
 })
 if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # Mac: regras de uso do dono ficam como estão
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
@@ -1497,7 +1504,9 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
             v = sorted(norm.get(k, []))
             jobs.append({"pid": d["pid"], "key": k, "cls": m.group(0) if m else None, "need": e["cpu"], "got": d.get("cpuNow"), "elapsedS": el, "p50S": p50,
                          "pace": round(el / p50, 2) if p50 else None, "normalCpu": v[len(v) // 2] if v else None})
-        out = outside_totals(); need = round(sum(j["need"] for j in jobs), 2)
+        out = outside_totals(); need = round(sum(max(j["need"], j["got"] or 0) for j in jobs), 2)  # a CPU real conta: job em leque gasta muito mais que a estimativa
+        top = max(jobs, key=lambda j: j["got"] or 0, default=None)
+        culprit = top and (top["got"] or 0) > max(1.0, top["need"] * tune("capTol")) and (top["got"] or 0) >= need / 2 and top
         cls = {}
         for j in jobs:
             if j["cls"]: cls.setdefault(j["cls"], []).append(j["pace"] or 0)
@@ -1510,9 +1519,9 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
         scores = {k: round(min(1.0, max(0.0, v)), 2) for k, v in scores.items()}
         case = {"t": int(now), "hw": [ncpu, mem], "ratio": ratio, "psi": {k: s.get(k, 0) for k in ("cpu", "mem", "memFull", "io", "ioSome", "ioSome60")} | {"cpu": psi_},
                 "loadPerCore": s.get("load"), "swapPct": s.get("swapPct"), "availMB": s.get("availMB"), "heavy": heavy, "jobs": jobs, "queueNeed": need,
-                "outside": out, "factor": factor, "scores": scores}
+                "outside": out, "factor": factor, "scores": scores, **({"culprit": {k: culprit[k] for k in ("pid", "key", "need", "got")}} if culprit else {})}
         hist_write(case, f"{Q}/slow-cases.jsonl")
-        brake_log("slow-case", 0, f"fator provável: {factor}", scores=scores)
+        brake_log("slow-case", culprit["pid"] if culprit else 0, f"fator provável: {factor}" + (f"; culpado: job {culprit['pid']} usa {culprit['got']:g} núcleos (estimativa {culprit['need']:g})" if culprit else ""), scores=scores)
         return case
     except Exception: return None
 TUNE_DEF.update({
@@ -1523,7 +1532,7 @@ RULES = f"{CONF}/learned-rules.json"  # {"rules": [...]}: legível e apagável n
 def rules_live(now):  # regras dentro do prazo
     return [r for r in jload(RULES, {}).get("rules", []) if now - r.get("last", 0) <= tune("ruleTtlH") * 3600]
 def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo legível, editável no painel)
-    if not case: return
+    if not case or case.get("culprit"): return  # um job da fila passou da parte dele: o limite age nele (cpu_cap_pass); regra geral barraria todos
     f, hw, t = case.get("factor"), list(case["hw"]), case.get("t") or time.time()
     if f in ("cpu-fila", "cpu-fora"):
         cpu, heavy = int((case.get("psi") or {}).get("cpu", 0) // 5 * 5), max(1, int(case.get("heavy") or 0))
@@ -1616,7 +1625,50 @@ def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: aliv
         brake_log("relief", v["pid"], f"{why_}: menos CPU ao pesado que entrou por último")
     if crit_since: rel["_critSince"] = crit_since
     save(f, json.dumps(rel))
-def relief_tag(j): return " [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else ""
+def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else "") + (f" [CPU limitada a {j['cpuCap']:g}]" if j.get("cpuCap") else "")
+def waiting_n(): return sum(1 for p in read_order() if (load(p) or {}).get("status") == "waiting" and alive(p))
+def cpu_share(d, run=None, waiting=None):  # núcleos que a fila dá ao job: o maior entre a estimativa e os núcleos ÷ pesados (rodando + esperando); de 1 aos núcleos
+    ncpu = hardware()[0]
+    run = running_jobs() if run is None else run
+    heavy = sum(1 for x in run if not (is_fast(x) or is_short(x) or is_idle(x) or x.get("hold")) and x.get("pid") != d.get("pid")) + 1
+    n = heavy + (waiting_n() if waiting is None else waiting)
+    return round(max(1.0, min(ncpu, max((d.get("est") or {}).get("cpu") or 0, ncpu / n))), 2)
+def spread_limit(argv, n, env):  # executores em leque abrem n processos: vitest pelo ambiente; node --test pelo argv (NODE_OPTIONS não aceita --test-concurrency)
+    n = max(1, int(n))
+    for k in ("VITEST_MAX_WORKERS", "VITEST_MAX_THREADS", "VITEST_MAX_FORKS"): env.setdefault(k, str(n))
+    env.setdefault("VPS_HEAVY_CPUS", str(n))
+    if any("--test-concurrency" in a for a in argv): return argv
+    if os.path.basename(argv[0]) == "node" and "--test" in argv and all(x.startswith("-") for x in argv[1:argv.index("--test")]):
+        i = argv.index("--test"); return argv[:i + 1] + [f"--test-concurrency={n}"] + argv[i + 1:]
+    # ponytail: texto de bash -c; script chamado por dentro não é reescrito (o CPUQuota cobre)
+    return [re.sub(r"(?<![\w.-])((?:[\w./-]*/)?node(?:\s+--?[\w-]+(?:[= ](?!-)[^\s;&|]+)?)*?\s+--test)(?=\s|$|;|&|\|)", rf"\1 --test-concurrency={n}", a) for a in argv]
+def scope_unit(cg): return os.path.basename(cg) if cg.endswith(".scope") else ""
+def set_quota(d, cores):  # CPUQuota do escopo do job (None solta); False se não deu
+    u = scope_unit(d.get("cg") or "")
+    if not u or SD: return bool(SD)
+    try: return subprocess.run(["systemctl", "--user", "set-property", "--runtime", u, f"CPUQuota={int(cores * 100)}%" if cores else "CPUQuota="],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired): return False
+def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à parte dele (não só barra os outros); sem ninguém esperando, solta
+    if not tune("cpuCap") or not LINUX and not SD: return
+    run, waiting = running_jobs(), waiting_n()
+    press = cpu_queued() or bool(critical_overload())
+    for d in run:
+        cap, p = d.get("cpuCap"), d["pid"]
+        if cap and not waiting:
+            if set_quota(d, None):
+                with Control():
+                    x = load(p)
+                    if x: x.pop("cpuCap", None); save_job(x)
+                brake_log("cap-end", p, "ninguém esperando: CPU do job solta")
+            continue
+        if cap or not press or not waiting or is_fast(d) or d.get("hold") or paused_marker(p): continue
+        share, got = cpu_share(d, run, waiting), d.get("cpuNow") or 0
+        if got > share * tune("capTol") and set_quota(d, share):
+            with Control():
+                x = load(p)
+                if x: x["cpuCap"] = share; save_job(x)
+            brake_log("cap", p, f"job usa {got:g} núcleos, a parte dele é {share:g} ({waiting} esperando): CPU limitada a {share:g}", got=got, share=share)
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
     st = jload(SLOW, {}); r = st.get("ratio")
     return round(min(10.0, 1 / r), 2) if r and r < 1 and slow_state() else 1.0
@@ -2089,6 +2141,9 @@ def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados
     if kw.get("stdin") is None:  # job movido de outro host (stdin do ssh) fica como está
         try: c = brake_conf(); argv = cg_wrap(argv, dict(c, nice=min(c["nice"], tune("sensitiveNice"))) if c and is_sensitive(load(me) or {}) else c)  # sensível: mais peso de CPU
         except Exception: pass  # o escopo é um extra: qualquer falha roda o comando puro
+    if tune("spreadLimit") and "env" not in kw:
+        try: env = dict(os.environ); argv = spread_limit(argv, cpu_share(load(me) or {"pid": me}), env); kw["env"] = env
+        except Exception: pass
     if not (dd["lead"] or dd.get("tee")): return subprocess.Popen(argv, **kw)
     p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
     def tee(src, dst, f):
@@ -2342,6 +2397,8 @@ def alone_wait(j, run):  # ls: por que e até quando um exclusivo/estrito espera
 MAC_ALLOW = r"vitest|jest|pytest|\btsc\b|typecheck|\blint\b|oxlint|eslint|\btest\b|check"
 MAC_DENY = (r"deploy|release|publish|git push|supabase|docker|psql|localhost|127\.0\.0\.1|playwright|maestro|\be2e\b|xcodebuild|gradle"
             r"|emulator|simctl|lighthouse|perf/|(?<![\w-])build(?![\w-])|--fix|--write|--update|\s-u(\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\b|systemctl|\bgh ")
+MAC_RUNNER = r"(?:^|[\s;&|(])(?:node|tsx|ts-node|bun|deno(?:\s+run)?|python3?|npx\s+(?:tsx|ts-node))(?:\s+-\S+)*\s+$"  # quem executa o arquivo citado logo depois
+MAC_SRC_ARG = r"(?<![\w./@-])[\w./@-]+\.(?:[cm]?[jt]sx?|json|md|mdx|css|scss|ya?ml|py)(?![\w./-])"  # caminho de fonte/dado como argumento: fora do macDeny
 NATIVE_FILE = f"{CONF}/native.json"
 NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha (o painel do Orca lê este bloco)
     "nativeQueue": True,  # false: este host não usa a fila do Orca (os outros ajustes valem)
@@ -2721,6 +2778,8 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     # instalação digitada só reenche o espelho descartável; dentro de script continua barrando (costuma subir banco junto)
     cmd = job.get("command", "")
     checked = re.sub(r"\bnpm ci\b|\b(npm|pnpm|yarn|bun) install\b[^\n;&|]*--frozen-lockfile", "", cmd) + text[len(cmd):]
+    # `eslint e2e/x.e2e.ts` lê o arquivo, não roda e2e; script (.sh), diretório e arquivo executado (`node e2e/x.js`) seguem barrando
+    checked = re.sub(MAC_SRC_ARG, lambda m: m[0] if re.search(MAC_RUNNER, m.string[max(0, m.start() - 80):m.start()]) else "", checked)
     try:
         if not free and (not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], checked)): return no("macAllow/macDeny")
     except re.error: return no("regex inválida")
@@ -3364,6 +3423,8 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         try: slow_pass(now)  # lentidão medida: também não depende do freio ligado
         except Exception: pass
         try: slow_relief(now, slow_state())
+        except Exception: pass
+        try: cpu_cap_pass(now)
         except Exception: pass
         st = jload(BRAKE_MEM, {}); marks = [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]
         for p in marks:  # dono morto ou tempo máximo: nunca fica congelado

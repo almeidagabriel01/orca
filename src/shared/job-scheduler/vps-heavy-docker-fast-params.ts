@@ -1,5 +1,5 @@
 import type { ParamDef } from './vps-heavy-param-types'
-import { num, text } from './vps-heavy-param-types'
+import { bool, num, text } from './vps-heavy-param-types'
 
 /** Controle de docker exec, blindagem da faixa --lane fast e contenção de sobrecarga crítica / IO PSI. */
 export const DOCKER_FAST_PARAMS: ParamDef[] = [
@@ -122,5 +122,27 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'Critical overload: pause after',
     'Seconds in sustained critical overload before pausing the lowest-priority non-sensitive job. 0 turns it off.',
     { min: 0, step: 10, unit: 's' }
+  ),
+  bool(
+    'tune.spreadLimit',
+    true,
+    'brake',
+    'Fan-out jobs: limit workers to their CPU share',
+    'At start, node --test gets --test-concurrency and vitest gets VITEST_MAX_WORKERS equal to the job CPU share (estimate or cores ÷ heavy jobs running and waiting).'
+  ),
+  bool(
+    'tune.cpuCap',
+    true,
+    'brake',
+    'CPU quota on the job causing CPU queueing',
+    'With a real CPU queue and jobs waiting, a job using more than its share gets CPUQuota equal to the share on its scope; removed when nobody waits. Needs cpu delegated to the user.'
+  ),
+  num(
+    'tune.capTol',
+    1.25,
+    'brake',
+    'CPU quota: tolerance over the share',
+    'A job is capped only when its real CPU passes this many times its share.',
+    { min: 1, step: 0.05 }
   )
 ]

@@ -317,3 +317,15 @@ Incidente: o portão do site (e2e com supabase local, sem histórico) entrou com
 - **Sensível a tempo** (`sensitiveRx` como ponto de partida; aprendido quando o núcleo-min maior da família passa de `sensitiveInflate` × a mediana): enquanto um roda, nada entra se a soma das necessidades passar dos núcleos; ele roda em `sensitiveNice` e não é escolhido pelo alívio.
 - **Lentidão pelo ritmo na VPS**: com fila de CPU real, decorrido ÷ p50 da família (ou núcleo-min ÷ o normal) acima de `slowPace`, na mediana ou em um job sensível, liga a lentidão.
 - Testes: `python3 e2e/cpu-reserva.py [script]`.
+
+## Job em leque e CPU real (noite de 20/12/2026)
+
+Incidente: um `node --test` abriu 11 processos (concorrência padrão = núcleos − 1). A fila o contava pela estimativa (2,75 núcleos), a carga foi a 39–45, a sobrecarga crítica barrou 8 jobs de 1 núcleo e o `brake.log` culpou o disco (0,52 contra 0,23 da "cpu-fila", que usava a estimativa).
+
+- **CPU real:** a CPU do job (`cpuNow`) é o maior entre a árvore e o `cpu.stat` do escopo. Filho de vida curta (`node --test`, `vitest`) some entre dois `ps`; o escopo não perde nada.
+- **Parte do job (`cpu_share`):** o maior entre a estimativa e núcleos ÷ (pesados rodando + esperando), de 1 aos núcleos.
+- **Espalhamento (`spreadLimit`, ligado):** ao começar, `VITEST_MAX_WORKERS`/`VITEST_MAX_THREADS`/`VITEST_MAX_FORKS` e `VPS_HEAVY_CPUS` recebem a parte (o que o dono definiu vale), e `node --test` digitado no comando ganha `--test-concurrency=<parte>` (`NODE_OPTIONS` não aceita essa opção). Script chamado por dentro não é reescrito: o limite abaixo cobre.
+- **Limite (`cpuCap`, ligado; `capTol` 1,25):** com fila de CPU real (`cpu_queued`) ou sobrecarga crítica e alguém esperando, o job que usa mais que `capTol` × a parte recebe `CPUQuota` = a parte no escopo (`systemctl --user set-property --runtime`, precisa do cpu delegado, passo 1 acima). A admissão conta o job pela cota. Sem ninguém esperando, a cota sai. `brake.log`: `cap` (pid, CPU usada, parte) e `cap-end`; `ls`: `[CPU limitada a N]`.
+- **Diagnóstico:** o `slow-case` soma a CPU real, aponta o culpado (job acima da estimativa com metade ou mais da CPU da fila) e, com culpado, não aprende regra geral: a regra barraria todos e o limite já age nele.
+- **Mac:** caminho de fonte ou dado como argumento (`eslint e2e/x.e2e.ts`) não casa o `macDeny`; o arquivo executado (`node e2e/x.js`), script `.sh`, diretório e as palavras do `macDeny` seguem barrando.
+- Testes: `python3 e2e/cpu-teto.py [script]` (com `systemd-run --user`, também a cota real e a CPU do escopo), `python3 e2e/mac-rota.py [script]`.

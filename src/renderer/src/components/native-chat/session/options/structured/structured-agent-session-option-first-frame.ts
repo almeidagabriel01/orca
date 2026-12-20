@@ -10,7 +10,7 @@ import {
   rememberLastKnownChatSelection
 } from '@/runtime/native-chat/session-identity/last-known-chat-selection'
 
-/** Persists the host-confirmed account and model for this session so reopens show them on frame 0. */
+/** Persists the host-confirmed account, model and effort for this session so reopens show them on frame 0. */
 export function rememberAnsweredChatOptionState(
   target: RuntimeClientTarget,
   sessionId: string,
@@ -25,10 +25,11 @@ export function rememberAnsweredChatOptionState(
     typeof optionState.record.values.model?.value === 'string'
       ? optionState.record.values.model.value
       : undefined
+  const effort = optionState.record.values.effort?.value
   rememberLastKnownChatSelection(target, sessionId, {
     agent,
     accountChoice: optionState.accountChoice ?? null,
-    ...(model ? { model } : {})
+    ...(model ? { model, effort: typeof effort === 'string' ? effort : null } : {})
   })
 }
 
@@ -58,7 +59,10 @@ export function firstFrameOptionState(
           ...base.record,
           values: {
             ...base.record.values,
-            model: { value: cachedModel, source: 'reported' as const }
+            model: { value: cachedModel, source: 'reported' as const },
+            ...(cached.effort
+              ? { effort: { value: cached.effort, source: 'reported' as const } }
+              : {})
           }
         }
       : base.record

@@ -109,7 +109,7 @@ function createOwner(target: RuntimeClientTarget): OwnedStatusFeed {
         rememberLastKnownChatSelection(target, session.sessionId, {
           ...(session.agent ? { agent: session.agent } : {}),
           ...(session.accountChoice ? { accountChoice: session.accountChoice } : {}),
-          ...(session.model ? { model: session.model } : {})
+          ...(session.model ? { model: session.model, effort: session.effort ?? null } : {})
         })
       }
     } else if (event.type === 'status') {
@@ -118,7 +118,9 @@ function createOwner(target: RuntimeClientTarget): OwnedStatusFeed {
       rememberLastKnownChatSelection(target, event.session.sessionId, {
         ...(event.session.agent ? { agent: event.session.agent } : {}),
         ...(event.session.accountChoice ? { accountChoice: event.session.accountChoice } : {}),
-        ...(event.session.model ? { model: event.session.model } : {})
+        ...(event.session.model
+          ? { model: event.session.model, effort: event.session.effort ?? null }
+          : {})
       })
     } else if (event.type === 'removed' && Array.isArray(event.sessionIds)) {
       forgetLastKnownChatSelections(target, event.sessionIds)

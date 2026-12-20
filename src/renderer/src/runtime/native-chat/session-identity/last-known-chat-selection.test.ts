@@ -6,7 +6,21 @@ import {
   resetLastKnownChatSelectionsForTests,
   resolveStructuredChatActiveAgent
 } from './last-known-chat-selection'
-import { firstFrameOptionState } from '@/components/native-chat/session/options/structured/structured-agent-session-option-first-frame'
+import { structuredAgentSessionSeedCatalog } from '../../../../../shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
+import { applyStructuredAgentSessionOptions } from '../../../../../shared/agent-session/options/structured-agent-session-options'
+import {
+  structuredAgentSessionShownSnapshot,
+  structuredAgentSessionMessageSendControl
+} from '../../../../../shared/agent-session/options/view/structured-agent-session-option-view'
+import { harnessSwitcherValue } from '@/components/native-chat/session/options/controls/native-chat-harness-switcher-options'
+import {
+  recordHostModelCatalogSnapshot,
+  forgetHostModelCatalogSnapshots
+} from '../model-catalogs/host-model-catalog-snapshots'
+import {
+  firstFrameOptionState,
+  rememberAnsweredChatOptionState
+} from '@/components/native-chat/session/options/structured/structured-agent-session-option-first-frame'
 
 const VPS_TARGET = { kind: 'environment' as const, environmentId: 'env-vps' }
 
@@ -34,6 +48,62 @@ describe('last-known chat selection cache', () => {
     })
     expect(frame0.accountChoice).toBe('beyond')
     expect(frame0.record.values.model?.value).toBe('claude-opus-4-6')
+  })
+
+  it('keeps the saved model and effort through reopen, picker and send while new chats use defaults', ({
+    onTestFinished
+  }) => {
+    const target = { ...VPS_TARGET, environmentId: 'bot-host' }
+    const launch = { sessionId: 'bot', newLaunch: false, seedsModel: false }
+    const models = ['claude-opus-5-5', 'claude-sonnet-4-6'].map((id, index) => ({
+      id,
+      label: id,
+      isDefault: index === 0,
+      declaredDefaultEffort: 'medium',
+      efforts: ['medium', 'high'].map((value) => ({ value, label: value }))
+    }))
+    recordHostModelCatalogSnapshot(target, 'claude', '', {
+      origin: 'probe',
+      fetchedAt: 1,
+      models,
+      listingNamesConfiguredModel: true
+    })
+    onTestFinished(() => forgetHostModelCatalogSnapshots(target))
+    const saved = { model: 'claude-sonnet-4-6', effort: 'high' }
+    const answer = (state: ReturnType<typeof firstFrameOptionState>) =>
+      applyStructuredAgentSessionOptions(state, structuredAgentSessionSeedCatalog('claude')!, {
+        models,
+        current: {
+          ...saved,
+          defaulted: [],
+          acceptedInputSources: { model: 'saved', effort: 'saved' }
+        }
+      })
+    rememberAnsweredChatOptionState(
+      target,
+      'bot',
+      'claude',
+      true,
+      answer(firstFrameOptionState('claude', target, launch))
+    )
+    const reopened = firstFrameOptionState('claude', target, launch)
+    const picker = (state: typeof reopened) =>
+      harnessSwitcherValue(undefined, 'claude', structuredAgentSessionShownSnapshot(state))?.choices
+    expect(picker(reopened)).toMatchObject({ model: saved.model, options: { effort: 'high' } })
+    expect(structuredAgentSessionMessageSendControl(reopened, false)).toEqual({})
+    const confirmed = answer(reopened)
+    expect(picker(confirmed)).toMatchObject({ model: saved.model, options: { effort: 'high' } })
+    expect(structuredAgentSessionMessageSendControl(confirmed, false).selection).toMatchObject(
+      saved
+    )
+    expect(
+      picker(firstFrameOptionState('claude', target, { ...launch, newLaunch: true }))
+    ).toMatchObject({
+      model: 'claude-opus-5-5',
+      options: { effort: 'medium' }
+    })
+    rememberLastKnownChatSelection(target, 'bot', { model: 'claude-opus-5-5' })
+    expect(readLastKnownChatSelection(target, 'bot')?.effort).toBeUndefined()
   })
 
   it('drops previous provider account and model when the chat switches agents, and rejects foreign models', () => {

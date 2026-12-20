@@ -10,6 +10,7 @@ export type LastKnownChatSelection = {
   /** `null` = confirmed following host default; `string` = pinned account; `undefined` = unconfirmed. */
   accountChoice?: string | null
   model?: string
+  effort?: string
   updatedAt: number
 }
 
@@ -17,6 +18,7 @@ type SelectionPatch = {
   agent?: string
   accountChoice?: string | null
   model?: string
+  effort?: string | null
 }
 
 const STORAGE_KEY = 'orca:last-known-chat-selection:v1'
@@ -75,6 +77,9 @@ function hydrateOnce(): void {
         ...(agent ? { agent } : {}),
         ...(accountChoice !== undefined ? { accountChoice } : {}),
         ...(model ? { model } : {}),
+        ...(model && typeof entry.effort === 'string' && entry.effort
+          ? { effort: entry.effort }
+          : {}),
         updatedAt
       })
     }
@@ -138,11 +143,19 @@ export function rememberLastKnownChatSelection(
     rawModel && (!nextAgent || isModelCompatibleWithAgent(nextAgent, rawModel))
       ? rawModel
       : undefined
+  const nextEffort = nextModel
+    ? patch.effort !== undefined
+      ? patch.effort || undefined
+      : !agentChanged && nextModel === existing?.model
+        ? existing.effort
+        : undefined
+    : undefined
   if (
     existing &&
     existing.agent === nextAgent &&
     existing.accountChoice === nextAccountChoice &&
-    existing.model === nextModel
+    existing.model === nextModel &&
+    existing.effort === nextEffort
   ) {
     return
   }
@@ -151,6 +164,7 @@ export function rememberLastKnownChatSelection(
     ...(nextAgent ? { agent: nextAgent } : {}),
     ...(nextAccountChoice !== undefined ? { accountChoice: nextAccountChoice } : {}),
     ...(nextModel ? { model: nextModel } : {}),
+    ...(nextEffort ? { effort: nextEffort } : {}),
     updatedAt: Date.now()
   })
   trimToLimit()

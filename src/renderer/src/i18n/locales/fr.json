@@ -29678,7 +29678,6 @@
       "workspacesTitle": "Espaces de travail"
     },
     "serverNeedsUpdateTitle": "{{host}} nécessite une mise à jour",
-    "serverNeedsUpdateBody": "Mettez à jour Orca sur {{host}} pour voir ses ressources.",
     "ptysLocalOnly": "PTY affiche uniquement {{host}}",
     "cleanupLocalOnly": "Nettoyage affiche uniquement {{host}}",
     "showMachine": "Afficher {{host}}",

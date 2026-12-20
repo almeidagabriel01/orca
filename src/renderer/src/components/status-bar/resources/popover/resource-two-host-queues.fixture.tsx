@@ -114,7 +114,7 @@ const host = (
     heavyQueue: queue
   },
   counts: { terminals: 4, agents: 2, commands: 1 },
-  notice: null
+  problem: null
 })
 
 const hosts = [host('local', 'Mac', true, 10, macQueue), host('env-vps', 'vps', false, 8, vpsQueue)]

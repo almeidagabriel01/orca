@@ -13,6 +13,7 @@ import {
   buildResourceHostSummary,
   orderHostCards,
   unsampledHostSummary,
+  type ResourceHostProblem,
   type ResourceHostSummary
 } from './resource-host-summary'
 import { ShownHostCard } from './resource-usage-hosts-summary'
@@ -54,7 +55,6 @@ function ServerSampler({
   label: string
   onSummary: Report
 }): null {
-  const t = useTranslate()
   const { result } = useRuntimeHostResources(true, environmentId, RESOURCE_POLL_MS)
   const summary = useMemo(() => {
     if (result?.status === 'sampled') {
@@ -67,23 +67,8 @@ function ServerSampler({
         panes: readAgentPaneKeys(true)
       })
     }
-    const value0 = label
-    const notice =
-      result?.status === 'unreachable'
-        ? t(
-            'auto.components.status.bar.ResourceUsageStatusSegment.8a0472ab54',
-            "Couldn't reach {{value0}}; its resources are unknown.",
-            { value0 }
-          )
-        : result?.status === 'update-required'
-          ? t(
-              'auto.components.status.bar.ResourceUsageStatusSegment.1ea066b73f',
-              'Update {{value0}} to see its resources.',
-              { value0 }
-            )
-          : null
-    return unsampledHostSummary(environmentId, label, notice)
-  }, [result, environmentId, label, t])
+    return unsampledHostSummary(environmentId, label, result?.status ?? null)
+  }, [result, environmentId, label])
   useEffect(() => onSummary(summary), [summary, onSummary])
   return null
 }
@@ -94,7 +79,7 @@ export function AllHostCards({
   active,
   serverEnvironmentId,
   serverLabel,
-  serverDownNotice,
+  serverProblem,
   localLabel
 }: {
   /** The chosen machine's card from the panel's own reads; empty until it has a sample. */
@@ -102,7 +87,7 @@ export function AllHostCards({
   active: boolean
   serverEnvironmentId: string | null
   serverLabel: string | null
-  serverDownNotice: string | undefined
+  serverProblem: ResourceHostProblem | null
   localLabel: string
 }): React.JSX.Element | null {
   const t = useTranslate()
@@ -152,9 +137,7 @@ export function AllHostCards({
   const hosts = orderHostCards(
     order,
     chosen,
-    chosen.length === 0
-      ? unsampledHostSummary(chosenId, chosenName, serverDownNotice ?? null)
-      : null,
+    chosen.length === 0 ? unsampledHostSummary(chosenId, chosenName, serverProblem) : null,
     otherIds.flatMap((id) => sampled[id] ?? [])
   )
   return (

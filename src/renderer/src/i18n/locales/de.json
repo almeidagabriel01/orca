@@ -30140,7 +30140,6 @@
       "workspacesTitle": "Arbeitsbereiche"
     },
     "serverNeedsUpdateTitle": "{{host}} benötigt ein Update",
-    "serverNeedsUpdateBody": "Aktualisiere Orca auf {{host}}, um die Ressourcen anzuzeigen.",
     "ptysLocalOnly": "PTYs zeigt nur {{host}}",
     "cleanupLocalOnly": "Bereinigung zeigt nur {{host}}",
     "showMachine": "{{host}} anzeigen",

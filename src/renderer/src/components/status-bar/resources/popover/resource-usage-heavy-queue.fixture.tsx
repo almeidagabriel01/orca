@@ -51,7 +51,7 @@ const host = (id: string, label: string, queue: HeavyCommandQueue | null): Resou
   orca: { cpu: 12, memory: 2 * GIB },
   machine: machine(queue),
   counts: { terminals: 4, agents: 2, commands: 1 },
-  notice: null
+  problem: null
 })
 
 const busyQueue: HeavyCommandQueue = {

@@ -29791,7 +29791,6 @@
       "workspacesTitle": "ワークスペース"
     },
     "serverNeedsUpdateTitle": "{{host}} の更新が必要です",
-    "serverNeedsUpdateBody": "リソースを表示するには、{{host}} 上の Orca を更新してください。",
     "ptysLocalOnly": "PTY は {{host}} のみ表示します",
     "cleanupLocalOnly": "クリーンアップは {{host}} のみ表示します",
     "showMachine": "{{host}} を表示",

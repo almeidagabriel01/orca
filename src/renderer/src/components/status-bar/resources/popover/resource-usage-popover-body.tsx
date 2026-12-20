@@ -75,7 +75,7 @@ export function renderResourceUsagePopoverBody(
     appCollapsed,
     setAppCollapsed,
     daemonUnreachable,
-    hostRecovery = null
+    serverDown = false
   }: {
     setPopoverBodyNode: (node: HTMLDivElement | null) => void
     /** Owner split and machine cards, scrolled with the list so the popover has one scroll. */
@@ -104,8 +104,8 @@ export function renderResourceUsagePopoverBody(
     appCollapsed: boolean
     setAppCollapsed: Dispatch<SetStateAction<boolean>>
     daemonUnreachable: boolean
-    /** Why the shown server has no rows and its next step, in the list's place. */
-    hostRecovery?: React.ReactNode
+    /** The shown server can't be sampled; its own section says why, so the list shows nothing. */
+    serverDown?: boolean
   },
   t: Translate = translate
 ): React.JSX.Element {
@@ -129,7 +129,7 @@ export function renderResourceUsagePopoverBody(
       {/* Why one scroll: the overview scrolls with the list; the sort header and filter stick above the rows. */}
       <div className={cn('min-h-0 flex-1', RESOURCE_SCROLL_CLS)}>
         {overview}
-        {(unifiedRepos.length > 0 || resourceSnapshot || hostRecovery) && (
+        {(unifiedRepos.length > 0 || resourceSnapshot) && (
           <div className="sticky top-0 z-10 border-y border-border bg-popover">
             <div className="flex items-center gap-1 pt-1.5 pr-2 pl-3">
               {unifiedRepos.length > 0 ? (
@@ -206,7 +206,6 @@ export function renderResourceUsagePopoverBody(
             </div>
           </div>
         )}
-        {hostRecovery}
         <div className="py-1 pl-1">
           {unifiedRepos.length > 0 && (
             <ResourceTree
@@ -253,7 +252,7 @@ export function renderResourceUsagePopoverBody(
             </p>
           )}
 
-          {!resourceSnapshot && !daemonUnreachable && !hostRecovery && (
+          {!resourceSnapshot && !daemonUnreachable && !serverDown && (
             <div
               role="status"
               className="flex h-7 shrink-0 items-center px-2 text-xs text-muted-foreground"
@@ -266,7 +265,7 @@ export function renderResourceUsagePopoverBody(
         </div>
       </div>
 
-      {unattributedTerminalCount > 0 && !hostRecovery && (
+      {unattributedTerminalCount > 0 && !serverDown && (
         <div
           role="region"
           aria-label={t('resourceManager.unmeasuredTerminals', 'Unmeasured terminals')}

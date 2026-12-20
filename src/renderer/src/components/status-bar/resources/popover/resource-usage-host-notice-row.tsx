@@ -1,10 +1,11 @@
-import React, { useState } from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { Download, ServerOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 import { connectRuntimeHostAndReloadProjects } from '../../host-connections/runtime-environment-explicit-connect'
+import { clearRecentRuntimeCompatibilityFailure } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 
 // Stripes read as "unknown"; an empty or zero cell would read as idle.
 export const UNKNOWN_MEMORY_STYLE: React.CSSProperties = {
@@ -27,68 +28,45 @@ export function noWrapHost(text: string, host: string): React.ReactNode {
   )
 }
 
-/** The shown server can't be sampled: why, with its one next step, in the list's place. */
-export function HostRecoveryBlock({
+/** Closes the Resource Manager, for a step that leaves it (Update server opens Settings). */
+export const ResourcePopoverLeaveContext = createContext<() => void>(() => {})
+
+/** A server that can't be sampled: one line in its own section, with its one next step. */
+export function HostProblemRow({
   problem,
   environmentId,
-  hostLabel,
-  onLeave,
-  onReconnected
+  hostLabel
 }: {
   problem: 'unreachable' | 'update-required'
   environmentId: string
   hostLabel: string
-  onLeave: () => void
-  onReconnected: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const leave = useContext(ResourcePopoverLeaveContext)
   const [connecting, setConnecting] = useState(false)
   const mountedRef = useMountedRef()
-  const host = hostLabel
   const unreachable = problem === 'unreachable'
   const Icon = unreachable ? ServerOff : Download
   return (
-    <div
-      role="status"
-      className="m-3 flex items-center gap-3 rounded-md border border-border bg-card px-3 py-3 text-card-foreground"
-    >
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
-        <Icon className="size-4" aria-hidden />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold">
-          {noWrapHost(
-            unreachable
-              ? t('bots.page.serverDownTitle', 'Can’t reach {{host}}', { host: HOST_MARK })
-              : t('resourceManager.serverNeedsUpdateTitle', '{{host}} needs an update', {
-                  host: HOST_MARK
-                }),
-            host
-          )}
-        </div>
-        <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
-          {noWrapHost(
-            unreachable
-              ? t(
-                  'bots.page.serverDownBody',
-                  'Check that Orca is running on {{host}}, then reconnect.',
-                  { host: HOST_MARK }
-                )
-              : t(
-                  'resourceManager.serverNeedsUpdateBody',
-                  'Update Orca on {{host}} to see its resources.',
-                  { host: HOST_MARK }
-                ),
-            host
-          )}
-        </div>
-      </div>
+    <div role="status" className="flex items-center gap-1.5 px-3 pt-1 pb-2.5 text-2xs">
+      <Icon className="size-3 shrink-0 text-status-warning" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-foreground">
+        {noWrapHost(
+          unreachable
+            ? t('bots.page.serverDownTitle', 'Can’t reach {{host}}', { host: HOST_MARK })
+            : t('resourceManager.serverNeedsUpdateTitle', '{{host}} needs an update', {
+                host: HOST_MARK
+              }),
+          hostLabel
+        )}
+      </span>
       <Button
-        size="sm"
+        size="xs-compact"
+        variant="outline"
         disabled={connecting}
         onClick={() => {
           if (!unreachable) {
-            onLeave()
+            leave()
             appStoreActions.openSettingsPage()
             appStoreActions.openSettingsTarget({
               pane: 'servers',
@@ -100,8 +78,9 @@ export function HostRecoveryBlock({
           setConnecting(true)
           void connectRuntimeHostAndReloadProjects(environmentId)
             .then((reachable) => {
+              // The poll reads it again within its interval instead of replaying the old failure.
               if (reachable) {
-                onReconnected()
+                clearRecentRuntimeCompatibilityFailure(environmentId)
               }
             })
             .finally(() => {

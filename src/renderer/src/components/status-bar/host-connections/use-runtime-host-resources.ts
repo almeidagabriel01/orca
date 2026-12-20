@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { readRuntimeHostResources, type RuntimeHostResourceResult } from './runtime-host-resources'
 
-const RUNTIME_RESOURCE_TIMEOUT_MS = 5_000
+// Why split: a cold connect to a paired server can outlast the 5s a reply gets once it is up.
+const RUNTIME_RESOURCE_CONNECT_TIMEOUT_MS = 15_000
+const RUNTIME_RESOURCE_REPLY_TIMEOUT_MS = 5_000
+/** Real attempts that must fail in a row before a server reads as unreachable. */
+export const RUNTIME_RESOURCE_UNREACHABLE_AFTER = 2
 
-function callDiagnosticsMemory(environmentId: string, manual: boolean): Promise<unknown> {
+function callDiagnosticsMemory(environmentId: string, reuseFailure: boolean): Promise<unknown> {
   return callRuntimeRpc<unknown>(
     { kind: 'environment', environmentId },
     'diagnostics.memory',
     { includeAgents: true },
     {
-      timeoutMs: RUNTIME_RESOURCE_TIMEOUT_MS,
-      // Why: a Refresh after the server comes back must ask it, not replay a cached failure.
-      reuseRecentCompatibilityFailure: !manual
+      timeoutMs: RUNTIME_RESOURCE_CONNECT_TIMEOUT_MS,
+      responseTimeoutMs: RUNTIME_RESOURCE_REPLY_TIMEOUT_MS,
+      reuseRecentCompatibilityFailure: reuseFailure
     }
   )
 }
@@ -37,6 +41,7 @@ export function useRuntimeHostResources(
     let inFlight = false
     let manualQueued = false
     let misses = 0
+    let shownUnreachable = false
     const poll = (manual = false): void => {
       // Why: a slow server must not stack requests; a Refresh asked meanwhile runs once it answers.
       if (inFlight) {
@@ -48,7 +53,9 @@ export function useRuntimeHostResources(
       inFlight = true
       void readRuntimeHostResources(
         sessionKey,
-        (environmentId) => callDiagnosticsMemory(environmentId, manual),
+        // Why: until this view has itself seen the server fail, a failure cached by another caller
+        // (often a startup probe made before the connection was up) must not stand in for an attempt.
+        (environmentId) => callDiagnosticsMemory(environmentId, !manual && shownUnreachable),
         () => !cancelled
       ).then((result) => {
         inFlight = false
@@ -63,16 +70,17 @@ export function useRuntimeHostResources(
         } else if (timer === undefined) {
           timer = startTimer()
         }
-        setState((prev) =>
-          // One slow answer keeps a shown sample; with nothing shown yet, the failure shows now.
-          misses === 1 && prev.key === sessionKey && prev.result?.status === 'sampled'
-            ? prev
-            : prev.key === sessionKey &&
-                prev.result?.status === result.status &&
-                result.status !== 'sampled'
+        // Fewer misses than that keep what is shown: a sample, or the loading state.
+        if (result.status !== 'unreachable' || misses >= RUNTIME_RESOURCE_UNREACHABLE_AFTER) {
+          shownUnreachable = result.status === 'unreachable'
+          setState((prev) =>
+            prev.key === sessionKey &&
+            prev.result?.status === result.status &&
+            result.status !== 'sampled'
               ? prev
               : { key: sessionKey, result }
-        )
+          )
+        }
         if (manualQueued) {
           manualQueued = false
           poll(true)

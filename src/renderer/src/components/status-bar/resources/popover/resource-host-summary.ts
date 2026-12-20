@@ -20,9 +20,9 @@ export type ResourceHostSummary = {
   orca: UsageValues | null
   /** The whole machine; null when the host could not be sampled. */
   machine: HostMachineTotals | null
-  /** Null when the host could not be sampled; notice says why. */
+  /** Null when the host could not be sampled; problem says why. */
   counts: ResourceHostCounts | null
-  notice: string | null
+  problem: ResourceHostProblem | null
 }
 
 type DaemonSessionFacts = Pick<PtyListedSession, 'id' | 'paneKey' | 'agentOwnership'>
@@ -75,17 +75,19 @@ export function buildResourceHostSummary({
       new Map(daemonSessions.map((session) => [session.id, session])),
       panes
     ),
-    notice: null
+    problem: null
   }
 }
 
-/** A machine with no sample: its header, and the notice when there is a reason. */
+export type ResourceHostProblem = 'unreachable' | 'update-required'
+
+/** A machine with no sample: its header, and its problem when there is one. */
 export function unsampledHostSummary(
   id: string,
   label: string,
-  notice: string | null
+  problem: ResourceHostProblem | null
 ): ResourceHostSummary {
-  return { id, label, isLocal: id === 'local', orca: null, machine: null, counts: null, notice }
+  return { id, label, isLocal: id === 'local', orca: null, machine: null, counts: null, problem }
 }
 
 /** Fixed order, whatever is chosen; `pending` holds the chosen machine's place beside others. */

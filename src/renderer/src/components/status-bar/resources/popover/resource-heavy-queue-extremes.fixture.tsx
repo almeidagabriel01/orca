@@ -91,7 +91,7 @@ const host: ResourceHostSummary = {
     }
   },
   counts: { terminals: 1, agents: 0, commands: 1 },
-  notice: null
+  problem: null
 }
 
 const expandAll = async (frame: HTMLElement): Promise<void> => {

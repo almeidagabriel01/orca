@@ -224,7 +224,7 @@ class Control:  # control.lock: flock bloqueante no arquivo, solto ao sair do bl
 # Dois check:changed do fork juntos esgotam a memória (~6 GB cada).
 def auto_group(cwd, text):
     try:
-        if tune("e2eGroupRx") and re.search(tune("e2eGroupRx"), text, re.I): return "e2e"  # um e2e por vez
+        if tune("endToEndGroupRx") and re.search(tune("endToEndGroupRx"), text, re.I): return "e2e"  # um e2e por vez
     except re.error: pass
     name = tune("autoGroupName")
     return name if re.fullmatch(r"[A-Za-z0-9._-]+", name) and name not in (".", "..") and "check:changed" in text and tuned_rx("autoGroupRx").search(cwd + text) else ""
@@ -1449,7 +1449,7 @@ TUNE_DEF.update({
     "capTol": 1.25,
     "capHoldS": 60,
     "procsPerJob": 0,  # processos por comando pesado (node --test, vitest, gradle) e parte da cota; teto automático = (núcleos − 1) ÷ isto, vagas rápidas = o que sobra; 0 = pela máquina
-    "e2eGroupRx": r"playwright|\be2e\b|cypress|detox|maestro",  # e2e: no máximo 1 por vez (grupo "e2e"); vazio desliga
+    "endToEndGroupRx": r"playwright|\be2e\b|cypress|detox|maestro",  # e2e: no máximo 1 por vez (grupo "e2e"); vazio desliga
     "fastReserve": False,  # pesados num sub-slice com CPUQuota = teto × processos: a reserva dos rápidos vale no cgroup (ligar depois de medir o teto novo)
     "gradleDaemonRx": r"GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon",  # daemon ligado fora da fila: ocioso (CPU < outsideCpuPct) não ocupa vaga só pela memória  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
 })

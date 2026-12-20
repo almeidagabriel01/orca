@@ -31,7 +31,7 @@ def check(name, fn):
 class Box:
     def __init__(self, t, name, ncpu=12, mb=49152, platform=None, native=None):
         self.state = t / name; (self.state / "config").mkdir(parents=True)
-        (self.state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False, "shortBypass": False}, "tune": {"simUseRx": "zz-nunca-casa", **(native or {})}}))
+        (self.state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False, "shortBypass": False}, "tune": {"simUseRx": "zz-nunca-casa", "procsPerJob": 1, "endToEndGroupRx": "", **(native or {})}}))
         (self.state / "config/max-jobs").write_text("99")
         for k, v in (("fake-mem", 40000), ("fake-ncpu", ncpu), ("fake-total-mb", mb)): (self.state / k).write_text(str(v))
         Clock.t = 1_800_000_000.0

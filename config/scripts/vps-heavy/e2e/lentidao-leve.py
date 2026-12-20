@@ -30,7 +30,7 @@ def job(pid, status="running", cpu=1.7, mem=2000, dur=2000, cpuS=0.0, **kw):
 
 def main(t):
     state = t / "state"; (state / "config").mkdir(parents=True)
-    (state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False}, "tune": {"flapHoldS": 60, "simUseRx": "zz-nunca-casa"}}))
+    (state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False}, "tune": {"flapHoldS": 60, "simUseRx": "zz-nunca-casa", "procsPerJob": 1, "endToEndGroupRx": ""}}))
     (state / "fake-mem").write_text("30000"); (state / "fake-cpu").write_text("2")
     g = load_script(str(state))
     JOBS = Path(g["JOBS"])

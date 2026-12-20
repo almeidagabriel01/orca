@@ -42,7 +42,7 @@ def main(t):
         try:
             cfg.write_text(json.dumps({"tune": {"procsPerJob": 4}})); p = g["cpu_plan"]()
             assert (p["procs"], p["heavy"], p["fastCores"]) == (4, 2, 4) and g["cpu_share"]() == 4.0, ("editável", p)
-            cfg.write_text(json.dumps({"tune": {"procsPerJob": 12}})); p = g["cpu_plan"]()
+            time.sleep(0.05); cfg.write_text(json.dumps({"tune": {"procsPerJob": 12}})); p = g["cpu_plan"]()  # mtime novo: o tune relê
             assert (p["heavy"], p["fastCores"]) == (1, 1), ("um comando com a máquina toda: 1 pesado e ainda 1 rápido", p)
         finally: cfg.unlink()
         cs = g["ceiling_state"]; g["ceiling_state"] = lambda change=None: {"base": 7, "bonus": 2}
@@ -56,7 +56,7 @@ def main(t):
         ag = g["auto_group"]
         assert ag("/w", "scripts/supabase-local.sh run -- npx playwright test x") == "e2e" and ag("/w", "npm run e2e") == "e2e" and ag("/w", "npx cypress run") == "e2e"
         assert ag("/w", "npx tsc --noEmit") == "" and ag("/w", "npx eslint e2etools.ts") == "", "tsc e lint fora do grupo"
-        (state / "config" / "native.json").write_text(json.dumps({"tune": {"e2eGroupRx": ""}}))
+        (state / "config" / "native.json").write_text(json.dumps({"tune": {"endToEndGroupRx": ""}}))
         try: assert ag("/w", "npx playwright test") == "", "vazio desliga"
         finally: (state / "config" / "native.json").unlink()
         assert g["group_of"]({"group": "meu", "command": "npx playwright test"}) == "meu", "grupo pedido pelo dono vale"

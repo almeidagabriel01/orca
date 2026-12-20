@@ -162,7 +162,7 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     { min: 0, step: 1 }
   ),
   text(
-    'tune.e2eGroupRx',
+    'tune.endToEndGroupRx',
     String.raw`playwright|\be2e\b|cypress|detox|maestro`,
     'admission',
     'E2E: one at a time',

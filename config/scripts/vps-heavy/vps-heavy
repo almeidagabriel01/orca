@@ -1429,6 +1429,7 @@ TUNE_DEF.update({
     "spreadLimit": True,  # job em leque (node --test, vitest) abre só os processos da parte de CPU que a fila dá a ele (cpu_share); false desliga
     "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
+    "capHoldS": 60,  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
 })
 if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # Mac: regras de uso do dono ficam como estão
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
@@ -1627,11 +1628,11 @@ def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: aliv
     save(f, json.dumps(rel))
 def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else "") + (f" [CPU limitada a {j['cpuCap']:g}]" if j.get("cpuCap") else "")
 def waiting_n(): return sum(1 for p in read_order() if (load(p) or {}).get("status") == "waiting" and alive(p))
-def cpu_share(d, run=None, waiting=None):  # núcleos que a fila dá ao job: o maior entre a estimativa e os núcleos ÷ pesados (rodando + esperando); de 1 aos núcleos
+def cpu_share(d, run=None, waiting=None):  # núcleos que a fila dá ao job: o maior entre a estimativa e núcleos ÷ os pesados que rodam juntos (rodando + esperando, até o teto); de 1 aos núcleos
     ncpu = hardware()[0]
     run = running_jobs() if run is None else run
     heavy = sum(1 for x in run if not (is_fast(x) or is_short(x) or is_idle(x) or x.get("hold")) and x.get("pid") != d.get("pid")) + 1
-    n = heavy + (waiting_n() if waiting is None else waiting)
+    n = min(heavy + (waiting_n() if waiting is None else waiting), max(heavy, max_jobs()))  # dividir por todos os que esperam deixaria a CPU ociosa (README: testado e descartado)
     return round(max(1.0, min(ncpu, max((d.get("est") or {}).get("cpu") or 0, ncpu / n))), 2)
 def spread_limit(argv, n, env):  # executores em leque abrem n processos: vitest pelo ambiente; node --test pelo argv (NODE_OPTIONS não aceita --test-concurrency)
     n = max(1, int(n))
@@ -1650,24 +1651,35 @@ def set_quota(d, cores):  # CPUQuota do escopo do job (None solta); False se nã
                                stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.TimeoutExpired): return False
 def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à parte dele (não só barra os outros); sem ninguém esperando, solta
-    if not tune("cpuCap") or not LINUX and not SD: return
-    run, waiting = running_jobs(), waiting_n()
-    press = cpu_queued() or bool(critical_overload())
+    if not LINUX and not SD: return
+    run, waiting, on = running_jobs(), waiting_n(), tune("cpuCap")
+    press = on and (cpu_queued() or bool(critical_overload()))
     for d in run:
         cap, p = d.get("cpuCap"), d["pid"]
-        if cap and not waiting:
+        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), job_text(d), re.I))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo
+        except re.error: exempt = True
+        calm = not press and now - (d.get("cpuCapAt") or 0) >= tune("capHoldS")
+        if cap and (not on or not waiting or exempt or calm):
             if set_quota(d, None):
                 with Control():
                     x = load(p)
-                    if x: x.pop("cpuCap", None); save_job(x)
-                brake_log("cap-end", p, "ninguém esperando: CPU do job solta")
+                    if x: x.pop("cpuCap", None); x.pop("cpuCapAt", None); save_job(x)
+                brake_log("cap-end", p, "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando" if not waiting else "sem fila de CPU", got=d.get("cpuNow"))
             continue
-        if cap or not press or not waiting or is_fast(d) or d.get("hold") or paused_marker(p): continue
+        if cap:  # a fila andou (menos gente esperando): a parte cresce e a cota acompanha
+            new = cpu_share(d, run, waiting)
+            if new >= cap * tune("capTol") and set_quota(d, new):
+                with Control():
+                    x = load(p)
+                    if x: x["cpuCap"] = new; save_job(x)
+                brake_log("cap", p, f"parte subiu para {new:g} ({waiting} esperando)", got=d.get("cpuNow"), share=new)
+            continue
+        if exempt or not press or not waiting or is_fast(d) or d.get("hold") or paused_marker(p): continue
         share, got = cpu_share(d, run, waiting), d.get("cpuNow") or 0
-        if got > share * tune("capTol") and set_quota(d, share):
+        if got > share * tune("capTol") and got - share >= 1 and set_quota(d, share):  # leque de verdade: ao menos 1 núcleo além da parte
             with Control():
                 x = load(p)
-                if x: x["cpuCap"] = share; save_job(x)
+                if x: x.update(cpuCap=share, cpuCapAt=int(now)); save_job(x)
             brake_log("cap", p, f"job usa {got:g} núcleos, a parte dele é {share:g} ({waiting} esperando): CPU limitada a {share:g}", got=got, share=share)
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
     st = jload(SLOW, {}); r = st.get("ratio")

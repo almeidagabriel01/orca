@@ -22,7 +22,7 @@ def main(t):
     os.environ.update(HEAVY_STATE_DIR=str(state), VPS_HEAVY_NATIVE="0")
     g = {"__name__": "lib", "__file__": str(SCRIPT)}
     exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), g)
-    g["hardware"] = lambda: (12, 48000)
+    g["hardware"], g["max_jobs"] = (lambda: (12, 48000)), (lambda: 8)
     JOBS, LOG = Path(g["JOBS"]), Path(g["Q"]) / "brake.log"
     def job(pid, got, est=2.75, **kw):
         d = {"pid": pid, "status": "running", "command": f"bash -c node --test {pid}", "cwd": "/tmp/x", "startedAt": time.time() - 300,
@@ -37,7 +37,10 @@ def main(t):
         assert g["cpu_share"](d, run=[], waiting=8) == 2.75, "8 esperando: a estimativa vale (12/9 < 2,75)"
         assert g["cpu_share"](d, run=[], waiting=0) == 12, "sozinho e sem fila: a máquina toda"
         assert g["cpu_share"]({"pid": 1, "est": {"cpu": 0.5}}, run=[{"pid": 2}, {"pid": 3}], waiting=1) == 3, "4 pesados: 12/4"
-        assert g["cpu_share"]({"pid": 1}, run=[], waiting=99) == 1, "sem estimativa e fila enorme: no mínimo 1"
+        assert g["cpu_share"]({"pid": 1}, run=[], waiting=99) == 1.5, "fila enorme: divide pelo teto (8), não por 100 (a CPU ficaria ociosa)"
+        g["max_jobs"] = lambda: 40
+        assert g["cpu_share"]({"pid": 1}, run=[], waiting=99) == 1, "teto alto e fila enorme: no mínimo 1"
+        g["max_jobs"] = lambda: 8
     check("parte de CPU do job: estimativa ou núcleos ÷ pesados", share)
 
     def spread():
@@ -73,6 +76,22 @@ def main(t):
         assert "cpuCap" not in d and logs("cap-end"), d
     check("ninguém esperando: a cota sai", lift)
 
+    def follow():
+        job(me, 11.0); g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: True)
+        g["cpu_cap_pass"](time.time()); assert json.loads((JOBS / f"{me}.json").read_text())["cpuCap"] == 3.0
+        g["waiting_n"] = lambda: 1
+        g["cpu_cap_pass"](time.time()); assert json.loads((JOBS / f"{me}.json").read_text())["cpuCap"] == 6.0, "1 esperando: parte 12/2, a cota sobe junto"
+        g["cpu_queued"] = lambda: False
+        g["cpu_cap_pass"](time.time()); assert "cpuCap" in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU, mas antes de capHoldS: fica"
+        g["cpu_cap_pass"](time.time() + 61); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU por capHoldS: sai mesmo com gente esperando"
+        job(me, 11.0, cpuCap=3.0, cpuCapAt=int(time.time())); g["cpu_queued"] = lambda: True
+        (state / "config" / "native.json").write_text(json.dumps({"tune": {"cpuCap": False}}))
+        try:
+            g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "chave desligada: solta o que estava limitado"
+            g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "desligada: não limita"
+        finally: (state / "config" / "native.json").unlink()
+    check("a cota acompanha a fila, sai sem pressão e com a chave desligada", follow)
+
     def no_cap():
         job(me, 11.0)
         g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: False)
@@ -82,7 +101,13 @@ def main(t):
         job(me, 3.5); g["waiting_n"] = lambda: 3
         g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "3,5 ≤ 1,25 × 3: dentro da tolerância"
         job(me, 11.0, lane="fast", startedAt=time.time()); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "faixa rápida não é limitada"
-    check("sem pressão, sem espera, dentro da tolerância ou faixa rápida: nada muda", no_cap)
+        job(me, 1.6, est=1.0); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "1,6 contra parte 1: menos de 1 núcleo além, não vale a cota"
+        job(me, 11.0, command="scripts/supabase-local.sh run -- npx cypress run"); g["cpu_cap_pass"](time.time())
+        assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "e2e (cypress) é sensível a tempo: sem cota"
+        job(me, 11.0, docker=True); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "job com contêiner: sem cota"
+        job(me, 11.0, cpuCap=1.0, command="npx cypress run"); g["cpu_cap_pass"](time.time())
+        assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "cota antiga num sensível sai mesmo com gente esperando"
+    check("sem pressão, sem espera, dentro da tolerância, pouco além, faixa rápida, e2e ou contêiner: nada muda", no_cap)
 
     def culprit():
         job(me, 11.0)

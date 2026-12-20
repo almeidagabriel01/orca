@@ -31022,7 +31022,6 @@
       "workspacesTitle": "Рабочие пространства"
     },
     "serverNeedsUpdateTitle": "Требуется обновление {{host}}",
-    "serverNeedsUpdateBody": "Обновите Orca на {{host}}, чтобы видеть его ресурсы.",
     "ptysLocalOnly": "PTY показывает только {{host}}",
     "cleanupLocalOnly": "Очистка показывает только {{host}}",
     "showMachine": "Показать {{host}}",

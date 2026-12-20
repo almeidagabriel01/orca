@@ -104,7 +104,7 @@ export const localHost: ResourceHostSummary = {
     heavyQueue: null
   },
   counts: { terminals: 13, agents: 0, commands: 0 },
-  notice: null
+  problem: null
 }
 
 export const vpsHost: ResourceHostSummary = {
@@ -126,7 +126,7 @@ export const vpsHost: ResourceHostSummary = {
     heavyQueue: fullQueue
   },
   counts: { terminals: 6, agents: 3, commands: 2 },
-  notice: null
+  problem: null
 }
 
 export const offlineHost: ResourceHostSummary = {
@@ -136,7 +136,7 @@ export const offlineHost: ResourceHostSummary = {
   orca: null,
   machine: null,
   counts: null,
-  notice: "Couldn't reach old-server. Its numbers are missing."
+  problem: 'unreachable'
 }
 
 export const popoverHosts: ResourceHostSummary[] = [localHost, vpsHost, offlineHost]

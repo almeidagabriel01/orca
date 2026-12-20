@@ -29791,7 +29791,6 @@
       "workspacesTitle": "워크스페이스"
     },
     "serverNeedsUpdateTitle": "{{host}} 업데이트 필요",
-    "serverNeedsUpdateBody": "리소스를 보려면 {{host}}의 Orca를 업데이트하세요.",
     "ptysLocalOnly": "PTY는 {{host}}만 표시합니다",
     "cleanupLocalOnly": "정리는 {{host}}만 표시합니다",
     "showMachine": "{{host}} 표시",

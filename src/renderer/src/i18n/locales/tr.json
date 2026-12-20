@@ -29868,7 +29868,6 @@
       "workspacesTitle": "Çalışma alanları"
     },
     "serverNeedsUpdateTitle": "{{host}} güncelleme gerektiriyor",
-    "serverNeedsUpdateBody": "Kaynaklarını görmek için {{host}} üzerindeki Orca'yı güncelleyin.",
     "ptysLocalOnly": "PTY'ler yalnızca {{host}} için gösterilir",
     "cleanupLocalOnly": "Temizlik yalnızca {{host}} için gösterilir",
     "showMachine": "Göster: {{host}}",

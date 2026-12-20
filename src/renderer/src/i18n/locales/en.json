@@ -30213,7 +30213,6 @@
       "cleanUpAction": "Clean up"
     },
     "serverNeedsUpdateTitle": "{{host}} needs an update",
-    "serverNeedsUpdateBody": "Update Orca on {{host}} to see its resources.",
     "ptysLocalOnly": "PTYs shows {{host}} only",
     "cleanupLocalOnly": "Cleanup shows {{host}} only",
     "showMachine": "Show {{host}}",

@@ -29,7 +29,7 @@ vi.mock('./resource-usage-hosts-summary', () => ({
   ShownHostCard: ({ hosts }: { hosts: readonly ResourceHostSummary[] }) => (
     <ul>
       {hosts.map((host) => (
-        <li key={host.id}>{`${host.label}|${host.notice ?? 'ok'}`}</li>
+        <li key={host.id}>{`${host.label}|${host.problem ?? 'ok'}`}</li>
       ))}
     </ul>
   )
@@ -56,7 +56,7 @@ function mount(
   servers: string[],
   chosen: ResourceHostSummary[],
   shownServer: string | null,
-  downNotice?: string
+  downProblem: 'unreachable' | null = null
 ): string[] {
   useAppStore.setState({
     runtimeEnvironments: servers.map(environment)
@@ -67,7 +67,7 @@ function mount(
       active
       serverEnvironmentId={shownServer}
       serverLabel={shownServer}
-      serverDownNotice={downNotice}
+      serverProblem={downProblem}
       localLabel="laptop"
     />
   )
@@ -85,10 +85,10 @@ describe('AllHostCards', () => {
   })
 
   it('keeps a down or unanswered chosen machine in its place', () => {
-    expect(mount(['vps', 'box'], [], 'box', 'box is down')).toEqual([
+    expect(mount(['vps', 'box'], [], 'box', 'unreachable')).toEqual([
       'laptop|ok',
       'vps|ok',
-      'box|box is down'
+      'box|unreachable'
     ])
     cleanup()
     expect(mount(['vps'], [], 'vps')).toEqual(['laptop|ok', 'vps|ok'])
@@ -100,7 +100,7 @@ describe('AllHostCards', () => {
     statuses.set('vps', { status: 'unreachable' })
     expect(mount(['vps'], [card('local', 'laptop')], null)).toEqual([
       'laptop|ok',
-      "vps|Couldn't reach vps; its resources are unknown."
+      'vps|unreachable'
     ])
   })
 

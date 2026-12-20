@@ -1,6 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Activity, Sparkles, Terminal } from 'lucide-react'
-import React from 'react'
+import React, { useCallback } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ResourcePtyPanel, type ResourcePtyEndAllConfirmation } from '../pty/ResourcePtyPanel'
 import type { useResourceUsageStatusController } from '../use-resource-usage-status-controller'
@@ -13,7 +13,7 @@ import { renderResourceUsagePopoverBody } from './resource-usage-popover-body'
 import { OrphanTerminalsBanner, ResourceUsageCleanupPanel } from './resource-usage-cleanup-panel'
 import { AllHostCards } from './resource-all-host-cards'
 import { setAllHostSectionsCollapsed } from './resource-host-section'
-import { HostRecoveryBlock } from './resource-usage-host-notice-row'
+import { ResourcePopoverLeaveContext } from './resource-usage-host-notice-row'
 import { LocalOnlyGate } from './resource-usage-machine-scope'
 import { UsageMachineSwitcher } from '../../usage/UsageMachineSwitcher'
 
@@ -68,6 +68,7 @@ export function ResourceUsagePopoverPanel({
     endingOrphans,
     openSpaceResults
   } = controller
+  const closePopover = useCallback(() => setOpen(false), [setOpen])
 
   return (
     <Tabs
@@ -169,14 +170,16 @@ export function ResourceUsagePopoverPanel({
                       },
                       t
                     )}
-                  <AllHostCards
-                    chosen={hostSummaries}
-                    active={controller.resourceViewActive}
-                    serverEnvironmentId={serverEnvironmentId}
-                    serverLabel={controller.machine.shownLabel}
-                    serverDownNotice={controller.serverUnknownReason}
-                    localLabel={controller.localLabel}
-                  />
+                  <ResourcePopoverLeaveContext.Provider value={closePopover}>
+                    <AllHostCards
+                      chosen={hostSummaries}
+                      active={controller.resourceViewActive}
+                      serverEnvironmentId={serverEnvironmentId}
+                      serverLabel={controller.machine.shownLabel}
+                      serverProblem={serverProblem}
+                      localLabel={controller.localLabel}
+                    />
+                  </ResourcePopoverLeaveContext.Provider>
                 </>
               ),
               workspaceFilter: controller.workspaceFilter,
@@ -208,16 +211,7 @@ export function ResourceUsagePopoverPanel({
               appCollapsed,
               setAppCollapsed,
               daemonUnreachable,
-              hostRecovery:
-                serverEnvironmentId && serverProblem ? (
-                  <HostRecoveryBlock
-                    problem={serverProblem}
-                    environmentId={serverEnvironmentId}
-                    hostLabel={controller.machine.shownLabel ?? serverEnvironmentId}
-                    onLeave={() => setOpen(false)}
-                    onReconnected={controller.refreshResources}
-                  />
-                ) : null
+              serverDown: serverEnvironmentId !== null && serverProblem !== null
             },
             t
           )}

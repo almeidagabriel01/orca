@@ -29,18 +29,7 @@ function Popover({
   const t = useTranslate()
   // Why here: the app words these through t(), so the Portuguese views must too.
   const hosts = rawHosts.map((host) =>
-    host.isLocal
-      ? { ...host, label: t('resourceManager.hosts.local', 'This computer') }
-      : host.notice
-        ? {
-            ...host,
-            notice: t(
-              'auto.components.status.bar.ResourceUsageStatusSegment.8a0472ab54',
-              "Couldn't reach {{value0}}; its resources are unknown.",
-              { value0: host.label }
-            )
-          }
-        : host
+    host.isLocal ? { ...host, label: t('resourceManager.hosts.local', 'This computer') } : host
   )
   const [sortOption, setSortOption] = useState<SortOption>('memory')
   const [appCollapsed, setAppCollapsed] = useState(true)

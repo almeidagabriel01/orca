@@ -30487,7 +30487,6 @@
       "workspacesTitle": "Workspaces"
     },
     "serverNeedsUpdateTitle": "{{host}} precisa de uma atualização",
-    "serverNeedsUpdateBody": "Atualize o Orca em {{host}} para ver seus recursos.",
     "ptysLocalOnly": "PTYs mostra apenas {{host}}",
     "cleanupLocalOnly": "Limpeza mostra apenas {{host}}",
     "showMachine": "Mostrar {{host}}",

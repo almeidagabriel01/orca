@@ -1,13 +1,5 @@
 import React, { useMemo } from 'react'
-import {
-  AlertTriangle,
-  Bot,
-  Laptop,
-  Play,
-  Server,
-  SquareTerminal,
-  type LucideIcon
-} from 'lucide-react'
+import { Bot, Laptop, Play, Server, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import * as ProgressPrimitive from 'radix-ui/progress'
@@ -33,6 +25,7 @@ import { HostOutsideQueue } from './resource-usage-outside-queue'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
 import { HostLabelByHostnameContext } from './resource-heavy-queue-host-note'
 import { useHeavyMoveHosts } from '../use-heavy-move-hosts'
+import { HostProblemRow } from './resource-usage-host-notice-row'
 
 const TONE_TEXT_CLS: Record<MeterTone, string> = {
   normal: 'text-foreground',
@@ -234,7 +227,6 @@ function HostCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const Icon = host.isLocal ? Laptop : Server
-  const sampled = host.counts !== null
   const [collapsed, toggleCollapsed] = useHostSectionCollapsed(
     HOST_CARD_COLLAPSED_STORAGE_KEY,
     host.id
@@ -277,16 +269,8 @@ function HostCard({
           className="px-3 pb-2.5"
         />
       )}
-      {!collapsed && host.notice && (
-        <p
-          className={cn(
-            'flex items-start gap-1.5 px-3 pt-1 text-2xs',
-            sampled ? 'text-muted-foreground' : 'text-foreground'
-          )}
-        >
-          <AlertTriangle className="mt-px size-3 shrink-0 text-status-warning" aria-hidden />
-          <span>{host.notice}</span>
-        </p>
+      {!collapsed && host.problem && (
+        <HostProblemRow problem={host.problem} environmentId={host.id} hostLabel={host.label} />
       )}
       {!collapsed && (host.machine || host.counts) && (
         <div className="px-3 pt-1.5 pb-3">

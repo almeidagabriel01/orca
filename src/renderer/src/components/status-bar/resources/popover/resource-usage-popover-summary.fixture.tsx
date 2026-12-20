@@ -303,7 +303,7 @@ export const hostsSummary = defineFixture({
             }
           },
           counts: { terminals: 5, agents: 2, commands: 1 },
-          notice: null
+          problem: null
         },
         {
           id: 'env-build',
@@ -322,7 +322,7 @@ export const hostsSummary = defineFixture({
             heavyQueue: null
           },
           counts: { terminals: 3, agents: 1, commands: 0 },
-          notice: null
+          problem: null
         },
         {
           id: 'env-old',
@@ -331,7 +331,7 @@ export const hostsSummary = defineFixture({
           orca: null,
           machine: null,
           counts: null,
-          notice: 'Update old-server to see its resources.'
+          problem: 'update-required'
         }
       ]}
     />

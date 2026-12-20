@@ -29855,7 +29855,6 @@
       "workspacesTitle": "工作區"
     },
     "serverNeedsUpdateTitle": "{{host}} 需要更新",
-    "serverNeedsUpdateBody": "更新 {{host}} 上的 Orca 以檢視其資源。",
     "ptysLocalOnly": "PTY 僅顯示 {{host}}",
     "cleanupLocalOnly": "清理僅顯示 {{host}}",
     "showMachine": "顯示 {{host}}",

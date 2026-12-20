@@ -75,7 +75,7 @@ const host: ResourceHostSummary = {
     }
   },
   counts: { terminals: 1, agents: 0, commands: 1 },
-  notice: null
+  problem: null
 }
 
 // Opens the ⋯ menu on one row: 0 is the running slot, 3 the flock job still waiting.

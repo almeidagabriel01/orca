@@ -2926,7 +2926,7 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
         if r.returncode or not path.startswith("/"):
             raise ValueError((r.stderr.decode(errors="replace").strip().splitlines() or [f"código {r.returncode}"])[-1])
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
-        print(f"vps-heavy: preparo no Mac falhou ({str(e)[:300]}); seguindo na VPS", file=sys.stderr, flush=True)
+        print(f"vps-heavy: preparo no Mac falhou ({str(e)[:300]}); seguindo na VPS", file=sys.stderr, flush=True); PREP_WHY[0] = str(e)[:300]
         setup = state_json("mac-setup.json")
         if setup.get(key, {}).pop("head", None): save(f"{Q}/mac-setup.json", json.dumps(setup))  # espelho sumiu: o próximo envio manda tudo
         os.close(lock); return None
@@ -3852,7 +3852,7 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
         if dead: add("stop", "fila", p, f"roda sem CPU nem escrita há {ago(int(idle))}; o agente {a['pid']} que pediu morreu", now - int(d.get("startedAt") or now), d.get("command"))
         else: add("warn", "fila", p, f"roda sem CPU nem escrita há {ago(int(idle))}" + ("" if a else "; sem registro do agente"), now - int(d.get("startedAt") or now), d.get("command"))
     # (e) estado da fila sem dono vivo (wrapper morto com SIGKILL não limpa): move/, pause-meta/, *.tmp
-    for base, pick in ((MOVE, lambda f: f), (META, lambda f: f.split(".")[0]), (JOBS, lambda f: f.split(".")[-2] if f.endswith(".tmp") else None), (Q, lambda f: f.split(".")[-2] if f.endswith(".tmp") else None)):
+    for base, pick in ((MOVE, lambda f: f.split(".")[0]), (META, lambda f: f.split(".")[0]), (JOBS, lambda f: f.split(".")[-2] if f.endswith(".tmp") else None), (Q, lambda f: f.split(".")[-2] if f.endswith(".tmp") else None)):
         for f in os.listdir(base):
             owner, path = pick(f), f"{base}/{f}"
             try: age = now - int(os.path.getmtime(path))
@@ -4049,17 +4049,24 @@ def op_move_host(pid, alias, cwd):
         d = load(pid)
         if not d or not alive(pid): rm(f"{MOVE}/{pid}"); die(f"{pid} terminou antes de mover")
         if d.get("status") == "moved": print(f"movido: {pid} → {peer['name']}"); return
-        if mirror and not os.path.exists(f"{MOVE}/{pid}"): die("o espelho no Mac não ficou pronto; o job segue na VPS")
+        if mirror and not os.path.exists(f"{MOVE}/{pid}"):
+            try: why = open(f"{MOVE}/{pid}.why").read().strip()
+            except OSError: why = ""
+            rm(f"{MOVE}/{pid}.why"); die(f"o espelho no Mac não ficou pronto{' (' + why + ')' if why else ''}; o job segue na VPS")
         time.sleep(0.1)
     rm(f"{MOVE}/{pid}"); die(f"{pid} não respondeu ao pedido de mover")
 
+PREP_WHY = [""]  # último motivo do preparo do espelho que falhou (o move-host do dono mostra)
 def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho) ou (None, None): o espelho não ficou pronto
     if not req.get("mirror"): return req, None
     conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
-    src = mac_source(conf, argv, {**(load(me) or {}), **({"sha": req["sha"]} if req.get("sha") else {})}, explicit=True)
+    why, PREP_WHY[0] = [], "vagas de espelho do repositório ocupadas"
+    src = mac_source(conf, argv, {**(load(me) or {}), **({"sha": req["sha"]} if req.get("sha") else {})}, why, explicit=True)
     m = mac_mirror(conf, src) if src else None
     if not m:
-        print("vps-heavy: move-host: o espelho no Mac não ficou pronto; o job segue na VPS", file=sys.stderr, flush=True)
+        why = "; ".join(why) or PREP_WHY[0]
+        print(f"vps-heavy: move-host: o espelho no Mac não ficou pronto ({why}); o job segue na VPS", file=sys.stderr, flush=True)
+        save(f"{MOVE}/{me}.why", why)
         return None, None
     return m["target"], m["lock"]
 

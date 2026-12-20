@@ -55,34 +55,21 @@ def main(t):
         for keep in (["node", "script.js", "--test"], ["bash", "-c", "node script.js --test"], ["bash", "-c", "mynode --test x"], ["npx", "tsc"]):
             assert sl(keep, 2, {}) == keep, keep
         assert sl(["node", "--test"], 0.4, {}) == ["node", "--test", "--test-concurrency=1"], "nunca abaixo de 1"
-        assert env["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=2", env
-        e3 = {"GRADLE_OPTS": "-Xmx2g"}; sl(["./gradlew", "assembleDebug"], 3, e3); assert e3["GRADLE_OPTS"] == "-Xmx2g -Dorg.gradle.workers.max=3", e3
-        e4 = {"GRADLE_OPTS": "-Dorg.gradle.workers.max=8"}; sl(["./gradlew"], 3, e4); assert e4["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=8", "o que o dono escreveu vale"
+        G = "-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.workers.max="
+        assert env["GRADLE_OPTS"] == G + "2" and env["ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy"] == "in-process", env
+        e3 = {"GRADLE_OPTS": "-Xmx2g"}; sl(["./gradlew", "assembleDebug"], 3, e3); assert e3["GRADLE_OPTS"] == "-Xmx2g " + G + "3", e3
+        e4 = {"GRADLE_OPTS": "-Dorg.gradle.workers.max=8 -Dorg.gradle.daemon=true"}; sl(["./gradlew"], 3, e4)
+        assert e4["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=8 -Dorg.gradle.daemon=true -Dkotlin.compiler.execution.strategy=in-process", "o que o dono escreveu vale"
     check("node --test, vitest e gradle abrem só a parte do job; argumento de script e escolha do dono não mudam", spread)
 
-    def gradle():
-        burn = "import time\nwhile True: pass"
-        # daemon de verdade é órfão (pai = init): não pode ser filho deste teste, que tem "vps-heavy" no argv e passa por wrapper
-        dpid = int(subprocess.run(["bash", "-c", f"{sys.executable} -c '{burn}' org.gradle.launcher.daemon.bootstrap.GradleDaemon >/dev/null 2>&1 & echo $!"], capture_output=True, text=True).stdout)
-        client = subprocess.Popen(["bash", "-c", "sleep 30; : ./gradlew assembleDebug"])
-        other = subprocess.Popen(["bash", "-c", "sleep 30; : npx tsc"])
-        try:
-            for c, want in ((client, True), (other, False)):
-                job(me, 0.0, cg=""); st = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}  # igual ao wrapper
-                g["sample"](me, c.pid, st); time.sleep(2.2); g["sample"](me, c.pid, st)
-                d = json.loads((JOBS / f"{me}.json").read_text())
-                if want: assert d["cpuNow"] >= 0.5 and d.get("gradle"), f"cliente gradle na árvore: a CPU do daemon é do job ({d['cpuNow']})"
-                else: assert d["cpuNow"] < 0.3 and not d.get("gradle"), f"sem cliente gradle: o daemon não é do job ({d['cpuNow']})"
-            job(me, 0.0, cg="", gradle=True); g["running_jobs"] = lambda: [json.loads((JOBS / f"{me}.json").read_text())]
-            inside = g["queue_ctx"](g["snapshot"]())
-            assert inside(str(dpid)), "daemon usado por job da fila: não é carga de fora"
-            job(me, 0.0, cg=""); assert not g["queue_ctx"](g["snapshot"]())(str(dpid)), "sem job gradle: o daemon volta a ser de fora"
-            job(me, 11.0, gradle=True); g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: True)
-            g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "daemon fora do escopo: sem cota (quem limita é o workers.max)"
-        finally:
-            for x in (client, other): x.kill(); x.wait()
-            os.kill(dpid, 9)
-    check("daemon do gradle: CPU do job que usa o cliente, fora da carga de fora, sem cota", gradle)
+    def idle_daemon():
+        oh, g["tune"] = g["outside_heavy"], g["tune"]
+        d = "/usr/lib/jvm/java-21/bin/java -cp gradle-daemon-main.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.3.1"
+        assert not oh({"cpu": 0, "rssMB": 7600, "command": d}), "daemon do gradle ocioso com 7,6 GB: não ocupa vaga"
+        assert oh({"cpu": 380, "rssMB": 7600, "command": d}), "daemon de fora em uso (380%): ocupa vaga"
+        assert oh({"cpu": 0, "rssMB": 7600, "command": "node vite --port 4211"}), "outro processo grande segue ocupando"
+        assert not oh({"cpu": 5, "rssMB": 100, "command": "node x"})
+    check("daemon ocioso de fora não ocupa vaga só pela memória; em uso, ocupa", idle_daemon)
 
     def cap():
         fan, small = job(me, 11.0), None

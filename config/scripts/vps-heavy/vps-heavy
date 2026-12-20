@@ -592,6 +592,7 @@ def learned_slots(cpus, mb):  # memória que sobra ÷ pico típico, e CPU ÷ uso
     except OSError: pass
     k = tune("slotPriorN"); here = [r for r in rows if same_hw(hw_of(r), (cpus, mb))]
     if len(here) >= max(1, k): rows = here  # máquina nova já medida o bastante: a velha sai da conta
+    rows = [r for r in rows if not hist_crowded(r)] or rows  # CPU medida com a máquina lotada encolhe e abriria mais vagas
     n = len(rows)
     def typical(key, prior):
         total, seen = sum(r["durationS"] for r in rows), 0
@@ -903,7 +904,7 @@ def family_est(d, h, related=()):
         durations = [scaled(r) for r in ok]
         med, high = pct(durations, 0.5), pct(durations, tune("tailPct"))
         h = h[-n:]
-        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], tune("cpuPct")),
+        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct(calm_cpu(h), tune("cpuPct")),
                 "durationS": int((high if tail and high > med * tune("tailFactor") else med) * tune("durationFactor")),
                 "p50S": int(med), "p90S": int(high), "samples": len(ok), "trusted": trusted}
     try: mem, dur = next(((m, t) for rx, m, t in tune("classes") if re.search(rx, text)), (2000, 300))
@@ -916,13 +917,13 @@ def family_est(d, h, related=()):
         if tail: dur = max(dur, pct(recent, tune("tailPct")))
     if h:  # só execuções cortadas ou falhas rápidas: a memória vem delas, a duração é pelo menos a maior delas
         h = h[-n:]
-        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct([r["cpu"] for r in h], tune("cpuPct")),
+        return {"memMB": int(pct([r["memMB"] for r in h], tune("memPct")) * tune("memFactor")), "cpu": pct(calm_cpu(h), tune("cpuPct")),
                 "durationS": max(dur, max(r.get("durationS", 0) for r in h)), "samples": 0}
     # sem histórico: memória pequena (sobe pelo RSS medido na subida); só o que já derrubou a máquina parte grande
     mem = 8000 if d.get("exclusive") else mem if re.search(r"check:changed", text) else tune("unknownMB")
     mem = min(mem, max(256, hardware()[1] - tune("marginMB")))  # palpite nunca maior do que cabe
     # CPU: a dos parentes (percentil cpuPct) ou o palpite dos desconhecidos, o maior (conservador: a recebida encolhe com a disputa)
-    cpu = max(unknown_cpu(), pct([r["cpu"] for r in rows], tune("cpuPct"))) if rows else unknown_cpu()
+    cpu = max(unknown_cpu(), pct(calm_cpu(rows), tune("cpuPct"))) if rows else unknown_cpu()
     return {"memMB": mem, "cpu": round(cpu, 2), "durationS": dur, "samples": 0, **({"p50S": int(p50)} if p50 else {})}
 _UCPU = [None, 0.0]  # (assinatura do histórico e da máquina, valor)
 def unknown_cpu():  # CPU (núcleos) esperada de job sem histórico: percentil do que os desconhecidos longos usaram aqui; com poucas amostras, o palpite completa
@@ -965,12 +966,23 @@ def hist_write(r, path=None):  # path: outro jsonl com a mesma rotação (slow-c
     except OSError: pass
 def hist_event(kind, d, **kw):  # linha que não é execução (desistiu sem vaga, hold): kind marca, a estimativa ignora
     hist_write({"t": int(time.time()), "kind": kind, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), **job_facts(d), **kw})
+TUNE_DEF.update({
+    "histPsiMax": 60,  # = slowPsi: execução com PSI de CPU médio a partir disto recebeu menos CPU que precisava; fora da CPU típica
+    "histLoadPerCore": 2.0,  # = macLoadHigh: 2 na fila por núcleo, cada job recebe no máximo meio núcleo; fora da CPU típica
+    "histCutoffTs": 0,  # data de corte (epoch): linha sem a carga medida e mais velha que isto conta como lotada; 0 desliga
+})
+RUN_LOAD = {}  # carga da máquina durante o job deste wrapper (wait_sampled acumula, record grava)
+def hist_crowded(r):  # a linha foi medida com a máquina lotada: a CPU dela é a que sobrou, não a que o job precisa
+    if "psiAvg" in r: return r["psiAvg"] >= tune("histPsiMax") or r.get("lpcAvg", 0) >= tune("histLoadPerCore")
+    return 0 < tune("histCutoffTs") and r.get("t", 0) < tune("histCutoffTs")
+def calm_cpu(rows): return [r["cpu"] for r in ([r for r in rows if not hist_crowded(r)] or rows)]  # todas lotadas: usa todas
 def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (hold e moved não chegam aqui)
     r = {"t": int(time.time()), "familyVersion": 1, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), "memMB": int(peak),
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {}), **({"real": True} if real_mem() else {})}
     if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
     r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
+    if RUN_LOAD.get("n"): r.update(psiAvg=round(RUN_LOAD["psi"] / RUN_LOAD["n"], 1), lpcAvg=round(RUN_LOAD["lpc"] / RUN_LOAD["n"], 2), lpcMax=round(RUN_LOAD["lpcMax"], 2))
     hist_write(r)
 
 def cost_slot(o, dur):  # o curto entra antes do 1º comum bem mais longo que chegou há pouco; o topo nunca é passado
@@ -1143,12 +1155,6 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         if not t: return
         rss, now, spent = sum(mem_kb(x, snap[x]) for x in t) // 1024, time.time(), 0.0
         for x in t: spent += max(0.0, snap[x]["cpuS"] - st["per"].get(x, 0.0)); st["per"][x] = snap[x]["cpuS"]  # ps esquece filhos mortos
-        if tuned_rx("gradleClientRx").search(" ".join(snap[x]["args"] for x in t)):  # build pelo daemon do gradle: a CPU dele é deste job (dividida com quem também usa)
-            st["gradle"], users = True, max(1, sum(1 for x in running_jobs() if x.get("gradle") and x.get("pid") != me) + 1)
-            for x in daemon_tree(snap, kids):
-                k, cur = "gd:" + x, snap[x]["cpuS"]
-                if k in st["per"]: spent += max(0.0, cur - st["per"][k]) / users
-                st["per"][k] = cur
         owned = docker_owned(snap).get(str(me), [])
         for c in owned:  # contêineres do job: filhos do containerd-shim, fora da árvore
             rss += c["anonMB"]; spent += max(0.0, c["usec"] / 1e6 - st["per"].get(c["id"], 0.0)); st["per"][c["id"]] = c["usec"] / 1e6
@@ -1183,7 +1189,6 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
             d = load(me)
             if d and d.get("status") == "running":
                 d.update(rssMB=rss, writeBps=rate, cpuNow=round(cpu_now, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
-                if st.get("gradle"): d["gradle"] = True
                 if owned: d["docker"] = True
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
                 if spent >= 1 or (dexec_stats and dexec_stats.get("running")) or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
@@ -1211,6 +1216,9 @@ def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s
         if pid: break
         if time.time() >= nxt:
             sample(me, p.pid, st); idle_check(me, p); nxt = time.time() + (tune("measureSampleS") if st.get("fast") else 5)
+            try:
+                lpc = load_per_core(); RUN_LOAD.update(n=RUN_LOAD.get("n", 0) + 1, psi=RUN_LOAD.get("psi", 0) + cpu_psi(), lpc=RUN_LOAD.get("lpc", 0) + lpc, lpcMax=max(RUN_LOAD.get("lpcMax", 0), lpc))
+            except Exception: pass
             try: prio_pass(); brake_pass(me); announce_pause(me, st)
             except Exception: pass
         time.sleep(0.2)
@@ -1284,7 +1292,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     outside_brake = over and bool(brake_state().get("outside"))
     bs_, sl = brake_state(), slow_state()  # calma do vaivém do freio e lentidão medida
     # o que os agentes rodam direto também ocupa vaga: só os pesados de verdade e no máximo metade do teto (memória e CPU já os contam)
-    if bc and bc["countOutside"]: n += min(int(c["cap"] * tune("outsideCapShare")), sum(1 for o in outside_jobs() if o["cpu"] >= tune("outsideCpuPct") or o["rssMB"] >= tune("outsideMB")))
+    if bc and bc["countOutside"]: n += min(int(c["cap"] * tune("outsideCapShare")), sum(1 for o in outside_jobs() if outside_heavy(o)))
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
     short_slots = sc["shortExtra"] - sum(is_short(d) for d in run)
     short_free = c["memAvailMB"] - tune("shortReserveMB")
@@ -1437,8 +1445,7 @@ TUNE_DEF.update({
     "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
     "capHoldS": 60,
-    "gradleClientRx": r"gradlew|GradleWrapperMain|org\.gradle\.launcher\.GradleMain",  # cliente do gradle na árvore do job: o build roda no daemon
-    "gradleDaemonRx": r"GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon",  # daemons ligados fora da fila: a CPU deles (e dos filhos) é do job que usa o cliente  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
+    "gradleDaemonRx": r"GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon",  # daemon ligado fora da fila: ocioso (CPU < outsideCpuPct) não ocupa vaga só pela memória  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
 })
 if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # Mac: regras de uso do dono ficam como estão
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
@@ -1647,8 +1654,12 @@ def spread_limit(argv, n, env):  # executores em leque abrem n processos: vitest
     n = max(1, int(n))
     for k in ("VITEST_MAX_WORKERS", "VITEST_MAX_THREADS", "VITEST_MAX_FORKS"): env.setdefault(k, str(n))
     env.setdefault("VPS_HEAVY_CPUS", str(n))
-    go = env.get("GRADLE_OPTS", "")  # o cliente passa ao daemon quente (não o reinicia); o que o dono escreveu vale
-    if "workers.max" not in go: env["GRADLE_OPTS"] = f"{go} -Dorg.gradle.workers.max={n}".strip()
+    # gradle: sem daemon e Kotlin no mesmo processo, o build inteiro (clang do NDK incluso) fica no escopo: medido pelo cpu.stat e limitado pelo CPUQuota; o que o dono escreveu vale
+    go = env.get("GRADLE_OPTS", "")
+    for k, v in (("org.gradle.daemon", "false"), ("kotlin.compiler.execution.strategy", "in-process"), ("org.gradle.workers.max", n)):
+        if k not in go: go = f"{go} -D{k}={v}".strip()
+    env["GRADLE_OPTS"] = go
+    env.setdefault("ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy", "in-process")  # o KGP novo lê a propriedade do projeto, não a do sistema
     if any("--test-concurrency" in a for a in argv): return argv
     if os.path.basename(argv[0]) == "node" and "--test" in argv and all(x.startswith("-") for x in argv[1:argv.index("--test")]):
         i = argv.index("--test"); return argv[:i + 1] + [f"--test-concurrency={n}"] + argv[i + 1:]
@@ -1667,7 +1678,7 @@ def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à p
     press = on and (cpu_queued() or bool(critical_overload()))
     for d in run:
         cap, p = d.get("cpuCap"), d["pid"]
-        try: exempt = bool(d.get("docker") or d.get("gradle") or re.search(tune("sensitiveRx"), job_text(d), re.I))  # e2e/tela: cota estoura timeout; contêiner e daemon do gradle ficam fora do escopo (gradle: workers.max)
+        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), job_text(d), re.I))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo
         except re.error: exempt = True
         calm = not press and now - (d.get("cpuCapAt") or 0) >= tune("capHoldS")
         if cap and (not on or not waiting or exempt or calm):
@@ -1875,11 +1886,6 @@ AGENT_RX = re.compile(r"claude|orca-provider|orca-ide|codex|\bagy\b|actions-runn
 LAUNCHERS = {"bash", "sh", "zsh", "fish", "dash", "claude", "sshd", "systemd", "tmux", "screen", "orca-ide", "orca", "login", "su", "sudo", "script", "python3", "setsid", "cron", "agy"}
 OUT_SKIP = re.compile(r"(?i)^(orca|claude|code|cursor|sshd|windowserver|vps-heavy|heavy|electron)")
 
-def daemon_tree(snap, kids):  # daemons do gradle/kotlin e os filhos deles (clang, aapt2...)
-    rx, out = tuned_rx("gradleDaemonRx"), []
-    todo = [p for p, i in snap.items() if rx.search(i["args"])]
-    while todo: x = todo.pop(); out.append(x); todo += kids.get(x, [])
-    return out
 def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
     wr = {p for p, i in snap.items() if any(os.path.basename(x) in NAMES for x in i["args"].split()[:3]) or
           (i["args"].split()[0].endswith("flock") and "vps-heavy.lock" in i["args"])}
@@ -1887,12 +1893,7 @@ def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
     except Exception: pass
     try: wr |= {str(d["watch"]) for d in running_jobs() if d.get("hold") and d.get("watch")}  # runner do Actions: a árvore vigiada é do hold, não "fora"
     except Exception: pass
-    try:  # build da fila pelo daemon do gradle: o daemon é carga do job, não de fora
-        if any(d.get("gradle") for d in running_jobs()):
-            kids = {}
-            for p, i in snap.items(): kids.setdefault(i["ppid"], []).append(p)
-            wr |= set(daemon_tree(snap, kids))
-    except Exception: pass
+
     def inside(p):
         for _ in range(64):
             if p in wr: return True
@@ -1901,6 +1902,8 @@ def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
         return False
     return inside
 
+def outside_heavy(o):  # pesado fora da fila que ocupa vaga: usa CPU, ou memória grande que não seja daemon ocioso (gradle/kotlin guardam GBs parados)
+    return o["cpu"] >= tune("outsideCpuPct") or o["rssMB"] >= tune("outsideMB") and not tuned_rx("gradleDaemonRx").search(o.get("command", ""))
 OUT_CACHE = []  # (instante, resultado): um `ls` varre o fora da fila várias vezes
 def outside_jobs():
     if OUT_CACHE and time.time() - OUT_CACHE[0][0] < 3: return OUT_CACHE[0][1]

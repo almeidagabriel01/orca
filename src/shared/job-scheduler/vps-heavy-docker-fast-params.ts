@@ -154,19 +154,11 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     { min: 0, step: 10, unit: 's' }
   ),
   text(
-    'tune.gradleClientRx',
-    String.raw`gradlew|GradleWrapperMain|org\.gradle\.launcher\.GradleMain`,
-    'brake',
-    'Gradle client in a job',
-    'A job whose tree runs this builds through the Gradle daemon: the daemon CPU counts as that job, not as outside load.',
-    { regex: true }
-  ),
-  text(
     'tune.gradleDaemonRx',
     String.raw`GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon`,
     'brake',
     'Gradle and Kotlin daemons',
-    'Daemons started outside the queue whose CPU (with their children) is charged to the job using the Gradle client.',
+    'Daemons started outside the queue: idle ones (CPU below the outside threshold) never take a slot by memory alone. Queue builds run without a daemon.',
     { regex: true }
   )
 ]

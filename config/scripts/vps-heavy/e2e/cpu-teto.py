@@ -46,7 +46,10 @@ def main(t):
             assert (p["heavy"], p["fastCores"]) == (1, 1), ("um comando com a máquina toda: 1 pesado e ainda 1 rápido", p)
         finally: cfg.unlink()
         cs = g["ceiling_state"]; g["ceiling_state"] = lambda change=None: {"base": 7, "bonus": 2}
-        try: assert g["auto_slots"]() == 3, "teto automático = (12 − 1) ÷ 3, mesmo com a memória deixando 9"
+        try: assert g["auto_slots"]() == 9, "teto de jobs = orçamento de processos (3 pesados × 3), mesmo com a memória deixando 9+"
+        finally: g["ceiling_state"] = cs
+        g["ceiling_state"] = lambda change=None: {"base": 5, "bonus": 0}
+        try: assert g["auto_slots"]() == 5, "a memória aprendida segura antes"
         finally: g["ceiling_state"] = cs
         assert g["fast_slots"]() == 3, "vagas rápidas = o que sobra"
         (state / "config" / "fast-slots").write_text("5"); assert g["fast_slots"]() == 5, "vps-heavy fast-slots N vale"; (state / "config" / "fast-slots").unlink()
@@ -56,6 +59,9 @@ def main(t):
         ag = g["auto_group"]
         assert ag("/w", "scripts/supabase-local.sh run -- npx playwright test x") == "e2e" and ag("/w", "npm run e2e") == "e2e" and ag("/w", "npx cypress run") == "e2e"
         assert ag("/w", "npx tsc --noEmit") == "" and ag("/w", "npx eslint e2etools.ts") == "", "tsc e lint fora do grupo"
+        assert ag("/w", "npx eslint e2e/contas-extrato.e2e.ts src/a.ts") == "" and ag("/w", "npx prettier --check e2e/x.e2e.ts") == "", "caminho de arquivo e2e citado não é e2e"
+        assert ag("/w", "bash /tmp/fotos643.sh\ncd app && npx playwright test e2e/fotos.spec.ts") == "e2e", "script com playwright dentro"
+        assert ag("/w", "node e2e/run-all.js") == "e2e" and ag("/w", "bash e2e/sessao.sh") == "e2e", "arquivo executado e script .sh continuam"
         (state / "config" / "native.json").write_text(json.dumps({"tune": {"endToEndGroupRx": ""}}))
         try: assert ag("/w", "npx playwright test") == "", "vazio desliga"
         finally: (state / "config" / "native.json").unlink()
@@ -93,11 +99,15 @@ def main(t):
         for keep in (["node", "script.js", "--test"], ["bash", "-c", "node script.js --test"], ["bash", "-c", "mynode --test x"], ["npx", "tsc"]):
             assert sl(keep, 2, {}) == keep, keep
         assert sl(["node", "--test"], 0.4, {}) == ["node", "--test", "--test-concurrency=1"], "nunca abaixo de 1"
-        G = "-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.workers.max="
-        assert env["GRADLE_OPTS"] == G + "2" and env["ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy"] == "in-process", env
+        G = "-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process -Dorg.gradle.workers.max="
+        assert env["GRADLE_OPTS"] == G + "2", env  # sem variável com ponto no nome: o sh (dash) a apaga
+        assert env["TEST_MAX_WORKERS"] == env["E2E_WORKERS"] == env["TEST_CONCURRENCY"] == "2", "nomes que os projetos leem"
+        e5 = {"E2E_WORKERS": "1"}; sl(["npx", "playwright", "test"], 3, e5); assert e5["E2E_WORKERS"] == "1" and e5["TEST_MAX_WORKERS"] == "3", "o do dono vale"
+        e6 = {"GRADLE_OPTS": "-Dkotlin.compiler.execution.strategy=daemon"}; sl(["./gradlew"], 3, e6)
+        assert e6["GRADLE_OPTS"] == "-Dkotlin.compiler.execution.strategy=daemon -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=3", ("estratégia do dono vale", e6)
         e3 = {"GRADLE_OPTS": "-Xmx2g"}; sl(["./gradlew", "assembleDebug"], 3, e3); assert e3["GRADLE_OPTS"] == "-Xmx2g " + G + "3", e3
         e4 = {"GRADLE_OPTS": "-Dorg.gradle.workers.max=8 -Dorg.gradle.daemon=true"}; sl(["./gradlew"], 3, e4)
-        assert e4["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=8 -Dorg.gradle.daemon=true -Dkotlin.compiler.execution.strategy=in-process", "o que o dono escreveu vale"
+        assert e4["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=8 -Dorg.gradle.daemon=true -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process", "o que o dono escreveu vale"
     check("node --test, vitest e gradle abrem só a parte do job; argumento de script e escolha do dono não mudam", spread)
 
     def idle_daemon():

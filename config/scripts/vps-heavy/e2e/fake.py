@@ -40,7 +40,7 @@ def test(root, children):
     def run(*args, **kw):
         return subprocess.run([SCRIPT, *args], capture_output=True, text=True, timeout=15, **kw)
     def sample(**signals):
-        write(root / "fake-brake.json", dict({"cpu": 95, "load": 8, "mem": 0, "memFull": 0, "io": 0,
+        write(root / "fake-brake.json", dict({"cpu": 95, "load": 1, "mem": 0, "memFull": 0, "io": 0,
               "ioSome": 0, "availMB": 8192, "swapIO": 0, "swapPct": 0, "cpuBusy": 8}, **signals))
         state = root / "brake.json"
         if state.exists(): write(state, {**read(state), "ts": time.time() - 5})

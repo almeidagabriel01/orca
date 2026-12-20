@@ -59,7 +59,8 @@ def simulate(cpus, mb):  # fila de jobs do histórico pela admissão real, em pa
             busy_ticks += 1
             # sobra memória (com a margem) e CPU para o próximo da fila e ele não entrou
             nxt = jobs[waiting[0]]["est"]
-            stalled += nxt["memMB"] <= mb - used_mem - c["marginMB"] and used_cpu + nxt["cpu"] <= c["maxCpu"]
+            procs = sum(vh.job_procs(d) for d in run) + vh.job_procs(jobs[waiting[0]], nxt["cpu"])  # o teto conta processos
+            stalled += nxt["memMB"] <= mb - used_mem - c["marginMB"] and used_cpu + nxt["cpu"] <= c["maxCpu"] and (not c["procs"] or procs <= c["procs"])
         ticks += 1
         clock[0] += 30
         run = [d for d in run if d["startedAt"] + d["est"]["durationS"] > clock[0]]
@@ -71,7 +72,7 @@ def swap():  # troca de máquina com o histórico antigo, sem mexer em arquivo d
     out = []
     for cpus, mb in [(8, 24028), (16, 65536), (8, 24028), (4, 8192)]:
         machine(cpus, mb)
-        out.append({"first": vh.max_jobs(), "learned": vh.learned_slots(cpus, mb)})
+        out.append({"first": vh.max_jobs(), "learned": vh.learned_slots(cpus, mb), "budget": vh.proc_budget()})
     machine(16, 65536)
     scales = vh.estimate_family({"command": "x"}, [{"k": "x", "memMB": 1000, "cpu": 6, "durationS": 60, "rc": 0}])
     fixed = vh.estimate_family({"command": "x"}, [{"k": "x", "memMB": 1000, "cpu": 1, "durationS": 60, "rc": 0}])
@@ -79,11 +80,11 @@ def swap():  # troca de máquina com o histórico antigo, sem mexer em arquivo d
     combo_big = vh.combo_weight(combo, vh.brake_conf(True), combo["last"])
     # histerese: o cálculo novo só vale quando se repete
     machine(8, 24028)
-    before = vh.auto_slots()
+    before = vh.ceiling_state()["base"]  # a histerese é do aprendido; o orçamento de processos não muda com o histórico
     open(f"{SD}/history.jsonl", "w").write(json.dumps({"memMB": 1000, "cpu": 0.2, "durationS": 10 ** 7}) + "\n")
     json.dump({"brake": {"enabled": False}, "tune": {"slotRecalcS": 0, "slotPriorN": 0}}, open(f"{SD}/config/native.json", "w"))
     vh._TUNE[0] = None
-    first, second = vh.auto_slots(), vh.auto_slots()
+    first, second = vh.ceiling_state()["base"], vh.ceiling_state()["base"]
     # depois da troca, 20 execuções novas e mais pesadas mandam no teto; 19 ainda misturam
     json.dump({"brake": {"enabled": False}}, open(f"{SD}/config/native.json", "w"))
     vh._TUNE[0] = None
@@ -98,7 +99,7 @@ def swap():  # troca de máquina com o histórico antigo, sem mexer em arquivo d
     broken = []
     for text in ('{"base": 5}', '{"hw": [8, 24028], "base": 5}', '[1]', '{"hw"', '{"hw": null}'):
         open(vh.CEILING, "w").write(text)
-        broken.append(vh.max_jobs() == vh.learned_slots(8, 24028))
+        broken.append(vh.max_jobs() == min(vh.learned_slots(8, 24028), vh.proc_budget()))
     return {"newRows": learned, "broken": broken, "changes": out, "scales": scales, "fixed": fixed, "comboBig": combo_big,
             "hysteresis": [before, first, second]}
 

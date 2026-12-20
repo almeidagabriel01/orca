@@ -1695,9 +1695,15 @@ def scope_unit(cg): return os.path.basename(cg) if cg.endswith(".scope") else ""
 def set_quota(d, cores):  # CPUQuota do escopo do job (None solta); False se não deu
     u = scope_unit(d.get("cg") or "")
     if not u or SD: return bool(SD)
-    try: return subprocess.run(["systemctl", "--user", "set-property", "--runtime", u, f"CPUQuota={int(cores * 100)}%" if cores else "CPUQuota="],
-                               stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
-    except (OSError, subprocess.TimeoutExpired): return False
+    def put(v):
+        try: return subprocess.run(["systemctl", "--user", "set-property", "--runtime", u, f"CPUQuota={v}"],
+                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
+        except (OSError, subprocess.TimeoutExpired): return False
+    if cores: return put(f"{int(cores * 100)}%")
+    ok = put("")
+    try: left = open(f"{d['cg']}/cpu.max").read().split()[0] != "max"
+    except (OSError, IndexError): left = False
+    return put(f"{hardware()[0] * 100}%") if not ok or left else ok  # systemd que não aceita o vazio: todos os núcleos = sem limite
 def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à parte dele (não só barra os outros); sem ninguém esperando, solta
     if not LINUX and not SD: return
     run, waiting, on = running_jobs(), waiting_n(), tune("cpuCap")

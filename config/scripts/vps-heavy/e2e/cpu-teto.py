@@ -205,7 +205,15 @@ def main(t):
             try:
                 assert g["set_quota"]({"cg": cg}, 1.5), "systemctl set-property"
                 assert Path(cg, "cpu.max").read_text().split() == ["150000", "100000"]
-                assert g["set_quota"]({"cg": cg}, None) and (not Path(cg, "cpu.max").exists() or Path(cg, "cpu.max").read_text().split()[0] == "max"), "CPUQuota= solta (sem cpu.max ou max)"
+                assert g["set_quota"]({"cg": cg}, None), "solta"
+                m = Path(cg, "cpu.max").read_text().split() if Path(cg, "cpu.max").exists() else ["max"]
+                assert m[0] == "max" or int(m[0]) >= g["hardware"]()[0] * int(m[1]), ("solta: sem cpu.max, max ou todos os núcleos", m)
+                class NoEmpty:  # systemd que recusa CPUQuota= vazio: solta com todos os núcleos
+                    def __getattr__(self, k): return getattr(subprocess, k)
+                    def run(self, a, **kw): return subprocess.CompletedProcess(a, 1) if a[-1] == "CPUQuota=" else subprocess.run(a, **kw)
+                g["set_quota"]({"cg": cg}, 1.5); real, g["subprocess"] = g["subprocess"], NoEmpty()
+                try: assert g["set_quota"]({"cg": cg}, None) and Path(cg, "cpu.max").read_text().split() == [str(g["hardware"]()[0] * 100000), "100000"], Path(cg, "cpu.max").read_text()
+                finally: g["subprocess"] = real
                 assert not g["set_quota"]({"cg": ""}, 2), "sem escopo: não finge"
             finally: g["SD"] = sd
         check("cota real no systemd: CPUQuota grava cpu.max e solta", quota)

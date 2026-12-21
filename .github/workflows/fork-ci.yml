@@ -221,6 +221,7 @@ jobs:
             mac-livre.py
             mac-espelho.py
             mac-grupo.py
+            mac-mao-dupla.py
             mac-rota.py
             regras.py
             reserva.py

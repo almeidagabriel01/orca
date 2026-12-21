@@ -78,8 +78,11 @@ def main(t):
     job(["bash", "-c", "scripts/e2e.sh supabase"], est={"samples": 3, "durationS": 600, "memMB": 1500, "cpu": 1})
     ok("job com Supabase que cabe no Docker do Mac: vai", gm()[0] is not None, gm())
     (bin_ / "docker").unlink()
+    job(["bash", "-c", "scripts/e2e.sh"], lastWait="order")
+    ok("espera que não é de recurso (a vez na ordem): nada", gm() == (None, None))
     job(["bash", "-c", "scripts/e2e.sh"], lastWait="cpu")
-    ok("espera outra coisa além do grupo: nada", gm() == (None, None))
+    ok("espera CPU, mas a vaga do Orca ainda é pedida: o planejador do Orca escolhe", s["mac_move"]("4242", s["native_conf"](), False) == (None, None))
+    ok("espera CPU e macMoveAll desligado: nada", gm(macMoveAll=False) == (None, None))
     job(["bash", "-c", "scripts/e2e.sh"])
     with open(lock) as f:
         fcntl.flock(f, fcntl.LOCK_EX)

@@ -4340,15 +4340,15 @@ def mac_move(me, conf, script_holds=True):  # (pedido do move-host, motivo de fi
     bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g if by_group else None, src["docker"])
     if bad: return None, "Mac sem folga: " + "; ".join(bad)
     if by_group:
-        start = max((pred_end(j, now) for j in running_jobs() if group_of(j) == g), default=now)
-        if start - now <= src["setupS"]:  # a vaga daqui sai antes de o espelho ficar pronto
+        start = max((pred_end(j, now) for j in running_jobs() if group_of(j) == g), default=None)
+        if start is not None and start - now <= src["setupS"]:  # a vaga daqui sai antes de o espelho ficar pronto
             return None, f"a vaga do grupo sai em {int((start - now) // 60)} min, antes do preparo no Mac ({int(src['setupS'] // 60)} min)"
     else: start = vps_start(me, now)
-    here, there = start + e["durationS"], now + src["setupS"] + mac_dur(d, e["durationS"])
+    here, there = (start + e["durationS"]) if start is not None else float("inf"), now + src["setupS"] + mac_dur(d, e["durationS"])  # dono da vaga do grupo sem previsão (flock direto): o Mac
     if there >= here: return None, f"termina antes aqui (VPS ~{hhmm(here)}, Mac ~{hhmm(there)} com o preparo)"
     p = src["peer"]
     return {"peer": p["name"], "alias": p["alias"], "hostname": p["hostname"], "cwd": None, "mirror": True, "sha": src["head"], "auto": True,
-            "why": f"termina antes no Mac (~{hhmm(there)} contra ~{hhmm(here)} aqui)"}, None
+            "why": f"termina antes no Mac (~{hhmm(there)} contra ~{hhmm(here)} aqui)" if here != float("inf") else f"a vaga do grupo daqui sem previsão; no Mac termina ~{hhmm(there)}"}, None
 def back_step(me, req, st):  # volta do Mac: o job ainda espera lá há macBackDwellS, aqui tem vaga e termina antes; True = mandar "back" (uma vez)
     now = time.time()
     if st.get("done") or now < st["next"]: return False

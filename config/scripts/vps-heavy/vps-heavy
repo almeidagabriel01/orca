@@ -1358,10 +1358,14 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             dexec_counts[rj_["dockerExec"]] = dexec_counts.get(rj_["dockerExec"], 0) + 1
     if any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
     res = reservation(keep, blocked, run, stamp=me_pid is not None)
+    starve, last = None, None  # o 1º que espera recurso há mais que o limite dele reserva a vaga: pesado novo não passa à frente
     for p in keep:
+        if last is not None and starve is None: starve = starve_of(last, out.get(last), now)
+        last = p
         d = load(p) or {}
         if stop: out[p] = stop; continue
         if crit: out[p] = {"code": "overload", "why": crit}; head = False; continue
+        if starve and not d.get("oneProc"): out[p] = starve; head = False; continue
         e = est_of(d); w = job_procs(d, e["cpu"])
         lk = ext_lock(d)
         if lk and lock_busy(lk): out[p] = {"code": "lock", "path": os.path.basename(lk)}; continue  # trava externa ocupada: nem entra
@@ -1449,7 +1453,26 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     if fixed_slots() is None:
         if over or sl: drop_raises()
         elif slack and not c["inUse"] and cpu_psi() < tune("slowPsi"): raise_slots()
+    if me_pid is not None:  # a faixa rápida lê a reserva sem refazer a admissão
+        starve = starve or (starve_of(last, out.get(last), now) if last else None)
+        try: save(STARVE, json.dumps({**starve, "ts": now} if starve else {}))
+        except OSError: pass
     return out, c
+STARVE = f"{Q}/starve.json"
+STARVE_CODES = ("cpu", "cap", "memory", "slow")  # falta de recurso que outro job terminar resolve (grupo, trava, regra e combinação não)
+def starve_limit(e):  # quanto o 1º da fila espera antes de reservar: starveS, ou a duração típica dele
+    return tune("starveS") or e.get("p50S") or e.get("durationS") or 0
+def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recurso há mais que o limite dele
+    if not w or w.get("code") not in STARVE_CODES: return None
+    d = load(p) or {}
+    if is_fast(d) or d.get("status") != "waiting": return None
+    waited = now - (d.get("queuedAt") or now)
+    lim = starve_limit(est_of(d))
+    return {"code": "starve", "pid": int(p), "waitS": int(waited), "limitS": int(lim)} if lim and waited >= lim else None
+def starve_hold(d):  # faixa rápida que não é de 1 processo espera a reserva do 1º da fila
+    st = jload(STARVE, {})
+    if d.get("oneProc") or not st.get("pid") or str(st["pid"]) == str(d.get("pid")) or time.time() - st.get("ts", 0) > 30 or not alive(str(st["pid"])): return None
+    return {k: v for k, v in st.items() if k != "ts"}
 
 TUNE_DEF.update({
     "slowRatio": 0.6,  # lentidão: CPU que os jobs recebem ÷ CPU normal da família abaixo disto (com PSI de CPU alto) = máquina lenta
@@ -1599,12 +1622,16 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
         return case
     except Exception: return None
 TUNE_DEF.update({
+    "starveS": 0,  # o 1º da fila que espera CPU, vaga ou memória há mais que isto (s) reserva a vaga; 0 = a duração típica dele
     "ruleTtlH": 168,  # regra aprendida sem repetir há mais que isto (horas) é ignorada e some na próxima gravação
     "ruleMinHits": 2,  # a regra só vale depois de tantas ocorrências (um mau momento não é regra)
 })
 RULES = f"{CONF}/learned-rules.json"  # {"rules": [...]}: legível e apagável no painel do Orca
-def rules_live(now):  # regras dentro do prazo
-    return [r for r in jload(RULES, {}).get("rules", []) if now - r.get("last", 0) <= tune("ruleTtlH") * 3600]
+RULE_V = 2  # regras aprendidas com a CPU real do escopo e o teto por processos; as de antes (sem "v") não valem mais
+def rules_live(now):  # regras dentro do prazo, aprendidas depois da data de corte do histórico e com o teto por processos
+    cut = tune("histCutoffTs")
+    return [r for r in jload(RULES, {}).get("rules", []) if now - r.get("last", 0) <= tune("ruleTtlH") * 3600
+            and r.get("v", 1) >= RULE_V and r.get("first", 0) >= cut]
 def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo legível, editável no painel)
     if not case or case.get("culprit"): return  # um job da fila passou da parte dele: o limite age nele (cpu_cap_pass); regra geral barraria todos
     f, hw, t = case.get("factor"), list(case["hw"]), case.get("t") or time.time()
@@ -1630,7 +1657,7 @@ def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo l
             old.update(hits=old.get("hits", 1) + 1, last=t, why=new["why"])
             if new["kind"] == "load": old.update(cpuPsi=min(old["cpuPsi"], new["cpuPsi"]), heavy=min(old["heavy"], new["heavy"]))
             elif new["kind"] == "io": old.update(ioPsi=min(old["ioPsi"], new["ioPsi"]), heavy=min(old["heavy"], new["heavy"]))
-        else: rules.append({**new, "hits": 1, "first": t, "last": t, "hw": hw})
+        else: rules.append({**new, "hits": 1, "first": t, "last": t, "hw": hw, "v": RULE_V})
         save(RULES, json.dumps({"rules": rules}, ensure_ascii=False, indent=1))
 def run_class(d):  # classe do comando (vitest, playwright, tsc...) para as regras por par
     m = tuned_rx("classRx", re.I).search(job_text(d)); return m.group(0).lower() if m else None
@@ -1825,6 +1852,7 @@ def reason(w, cap):
             "settle": lambda: f"freio de memória oscilou {w['flaps']}x em {tune('flapWindowS') // 60:g} min: calma de mais {w['leftS']}s antes de admitir",
             "dedupe": lambda: f"mesmo comando que {w['pid']}; reaproveita o resultado",
             "rule": lambda: f"regra aprendida {w['id']}: {w['why']}",
+            "starve": lambda: f"vaga reservada para o job {w['pid']}, que espera há {w['waitS'] // 60} min (limite {w['limitS'] // 60} min)",
             "overload": lambda: f"sobrecarga crítica ({', '.join(w.get('why') or [])}); novas admissões travadas",
             "pressure": lambda: f"pressão alta ({', '.join(w.get('why') or [])}); faixa rápida limitada a {w.get('max', 1)}",
             "docker-exec": lambda: f"limite de {w['max']} docker exec simultâneos no contêiner {w['container']} ({w['running']} rodando)",
@@ -1842,7 +1870,7 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "exclusive": lambda: "o exclusivo terminar ou liberar memória", "strict": lambda: f"os jobs que já rodavam terminarem (até {hhmm(w['at'])})" if "at" in w and "meas" not in w else "a medição terminar",
             "disk": lambda: "espaço em disco", "ramp": lambda: "o job novo estabilizar a memória (segundos)",
             "combo": lambda: "a combinação sair da lista (espera máxima) ou sobrar folga", "order": lambda: "a vez na ordem",
-            "orca": lambda: "a fila do Orca dar a vaga", "rule": lambda: "a condição da regra aliviar (CPU ou combinação) ou a regra ser apagada no painel", "dedupe": lambda: f"o job {w['pid']} terminar",
+            "orca": lambda: "a fila do Orca dar a vaga", "rule": lambda: "a condição da regra aliviar (CPU ou combinação) ou a regra ser apagada no painel", "starve": lambda: f"o job {w['pid']} entrar", "dedupe": lambda: f"o job {w['pid']} terminar",
             "overload": lambda: "carga/PSI saírem da sobrecarga crítica",
             "pressure": lambda: "a pressão da máquina baixar ou o job rápido atual terminar",
             "docker-exec": lambda: f"um docker exec em {w['container']} terminar"}.get(c, lambda: None)()
@@ -3072,6 +3100,8 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         dexec, dexec_max = d.get("dockerExec"), tune("dockerExecMaxPerContainer")
         if dexec and dexec_max and sum(1 for j in rj if j.get("dockerExec") == dexec and not is_idle(j) and not paused_marker(j["pid"])) >= dexec_max:
             log_decision(d, {"code": "docker-exec", "container": dexec, "running": dexec_max, "max": dexec_max}, False); return "wait"
+        sv = starve_hold(d)
+        if sv: log_decision(d, sv, False); return "wait"
         fw = fast_waiters()
         res, sc = reservation(keep, blocked, rj, stamp=True), brake_conf(True)
         held = lambda p: bool(res) and not fits_before(load(p) or {}, est_of(load(p) or {}), res, sc)

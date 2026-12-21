@@ -1,7 +1,7 @@
 """Job em leque (node --test, vitest): a fila mede a CPU real do escopo, limita o espalhamento à parte do job e, sob fila de CPU
 com alguém esperando, põe CPUQuota no job culpado em vez de só barrar os outros. Estado temporário, relógio real.
 Uso: python3 cpu-teto.py [caminho do vps-heavy]   (as partes com systemd rodam só se `systemd-run --user` funcionar)"""
-import json, os, shutil, subprocess, sys, tempfile, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -104,6 +104,9 @@ def main(t):
         G = "-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process -Dorg.gradle.workers.max="
         assert env["GRADLE_OPTS"] == G + "2", env  # sem variável com ponto no nome: o sh (dash) a apaga
         assert env["TEST_MAX_WORKERS"] == env["E2E_WORKERS"] == env["TEST_CONCURRENCY"] == "2", "nomes que os projetos leem"
+        assert env["CMAKE_BUILD_PARALLEL_LEVEL"] == "2" and env["MAKEFLAGS"] == "-j2", "NDK, cmake e make seguem a parte"
+        e7 = {"MAKEFLAGS": "-j8", "CMAKE_BUILD_PARALLEL_LEVEL": "8"}; sl(["make"], 2, e7); assert e7 == {**e7, "MAKEFLAGS": "-j8", "CMAKE_BUILD_PARALLEL_LEVEL": "8"}, "o do dono vale"
+        e8 = {"MAKEFLAGS": "--silent"}; sl(["make"], 3, e8); assert e8["MAKEFLAGS"] == "--silent -j3", e8
         e5 = {"E2E_WORKERS": "1"}; sl(["npx", "playwright", "test"], 3, e5); assert e5["E2E_WORKERS"] == "1" and e5["TEST_MAX_WORKERS"] == "3", "o do dono vale"
         e6 = {"GRADLE_OPTS": "-Dkotlin.compiler.execution.strategy=daemon"}; sl(["./gradlew"], 3, e6)
         assert e6["GRADLE_OPTS"] == "-Dkotlin.compiler.execution.strategy=daemon -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=3", ("estratégia do dono vale", e6)
@@ -169,6 +172,22 @@ def main(t):
         job(me, 11.0, docker=True); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "job com contêiner: sem cota"
         job(me, 11.0, cpuCap=1.0, command="npx cypress run"); g["cpu_cap_pass"](time.time())
         assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "cota antiga num sensível sai mesmo com gente esperando"
+        tm, g["tree_match"] = g["tree_match"], lambda p, rx: bool(re.search(rx, "java org.gradle.wrapper.GradleWrapperMain assembleRelease"))
+        try:
+            job(me, 11.0, docker=True); g["cpu_cap_pass"](time.time())
+            assert json.loads((JOBS / f"{me}.json").read_text()).get("cpuCap") == 3.0, "build (gradle) na árvore: cota mesmo marcado com contêiner"
+        finally: g["tree_match"] = tm
+        rx = g["tune"]("capBuildRx")
+        for argv0, hit in (("ninja", True), ("/opt/ndk/clang++", True), ("node /x/make-fixtures.js", False), ("node /x/playwright test", False)):
+            k = subprocess.Popen(["bash", "-c", f'exec -a "{argv0}" sleep 30'])
+            try:
+                time.sleep(0.3); Path(g["SNAP"]).unlink(missing_ok=True)
+                assert g["tree_match"](me, rx) == hit, (argv0, hit)  # a árvore real do teste (ps)
+            finally: k.kill(); k.wait()
+        Path(g["SNAP"]).unlink(missing_ok=True)
+        dp = g["DOCKER_PAT"]
+        assert not dp.search('grep -q "kwriuifcwyvdrxtspjiz\\.supabase\\.co" "$js"') and not dp.search("https://x.supabase.co"), "URL não é contêiner"
+        assert dp.search("scripts/supabase-local.sh run") and dp.search("docker compose up") and dp.search("supabase start")
     check("sem pressão, sem espera, dentro da tolerância, pouco além, faixa rápida, e2e ou contêiner: nada muda", no_cap)
 
     def culprit():

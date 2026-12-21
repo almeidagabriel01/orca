@@ -102,5 +102,19 @@ def main(t: Path):
         assert g["load"](me)["lastWait"] == "overload", g["load"](me)
     check("pressão alta limita --lane fast a no máximo 1; sobrecarga crítica trava 100%", pressao_e_sobrecarga_travam_fast)
 
+    def cabeca_presa_nao_segura():
+        for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
+        me = str(os.getpid())
+        g["alive"] = lambda p: str(p) in (me, "6100")
+        g["is_wrapper"] = lambda p: str(p) in (me, "6100")
+        (state / "fake-brake.json").write_text(json.dumps({"cpu": 5, "load": 0.5, "ioSome": 2})); (state / "fake-cpu").write_text("1")
+        base = {"status": "waiting", "lane": "fast", "command": "git status", "cwd": "/tmp", "sched": 2, "est": {"memMB": 100, "cpu": 0.2, "durationS": 5, "samples": 2}}
+        g["save_job"]({**base, "pid": 6100, "queuedAt": int(Clock.t) - 60, "lastWait": "order"})
+        g["save_job"]({**base, "pid": int(me), "queuedAt": int(Clock.t)})
+        assert g["tick"](me) == "wait" and g["load"](me)["lastWait"] == "order", "atrás de outro rápido que pode entrar: espera a vez"
+        g["save_job"]({**g["load"](6100), "lastWait": "docker-exec"})
+        assert g["tick"](me) == "first", "o da frente espera só o docker exec dele: não segura os de trás"
+    check("rápido da frente preso por motivo só dele não segura a faixa rápida", cabeca_presa_nao_segura)
+
 with tempfile.TemporaryDirectory() as d: main(Path(d))
 sys.exit(1 if FAILED else 0)

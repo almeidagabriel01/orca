@@ -153,6 +153,14 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'The quota stays at least this long; after it, with no CPU queue, it is removed even with jobs waiting.',
     { min: 0, step: 10, unit: 's' }
   ),
+  text(
+    'tune.capBuildRx',
+    '^(?:\\S*/)?(?:gradlew?|clang(?:\\+\\+)?(?:-\\d+)?|cmake|ninja|ndk-build|g?make|cargo|xcodebuild)(?:\\s|$)|org\\.gradle\\.(?:wrapper|launcher)|\\bexpo export\\b',
+    'brake',
+    'CPU quota: build processes (regex)',
+    'A process in the job tree whose command line matches is a build: the job gets the CPU quota even when it is time-sensitive or has a container.',
+    { regex: true }
+  ),
   num(
     'tune.procsPerJob',
     0,

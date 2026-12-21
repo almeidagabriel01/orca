@@ -89,7 +89,10 @@ def main(t: Path):
                        "cwd": "/tmp", "startedAt": int(Clock.t - 10), "lastCpuAt": int(Clock.t)})
         assert g["tick"](me) == "wait", "com pressão alta e 1 rápido já rodando, 2º rápido deve esperar"
         assert g["load"](me)["lastWait"] == "pressure", g["load"](me)
-        (state / "fake-cpu").write_text("5")  # PSI alta sem falta de núcleo (job em leque já limitado): a rápida anda
+        assert g["load"](me)["fastWait"]["code"] == "pressure", "o ls mostra a pressão, não a ordem dos pesados"
+        (state / "fake-cpu").write_text("5"); (state / "fake-brake.json").write_text(json.dumps({"cpu": 5, "load": 0.5, "ioSome": 25}))
+        assert g["fast_pressure"]() == [], "IO PSI com núcleo livre não segura a faixa rápida"
+        (state / "fake-brake.json").write_text(json.dumps({"cpu": 55, "load": 1.5, "ioSome": 2}))  # PSI alta sem falta de núcleo (job em leque já limitado): a rápida anda
         assert g["fast_pressure"]() == [] and g["tick"](me) == "first", "núcleo livre: PSI de CPU não segura a faixa rápida"
         g["save_job"]({**g["load"](me), "status": "waiting"}); (state / "fake-cpu").write_text("8")
         # Sobrecarga crítica (load/core 3.5 >= 3.0 + IO PSI 20 >= 15): 0 rápidos permitidos mesmo com 0 rodando

@@ -77,6 +77,13 @@ def main(t):
     subprocess.run(["rm", "-rf", str(clone), str(t / "mirrors")]); (state / "mac-setup.json").unlink()
     d, why = mirror()
     ok("projeto sem clone no Mac: espelho do bundle daqui", d and rev(d) == head and Path(d, "y").exists(), why)
+    # 501 commits à frente da base e o Mac sem acesso ao origin: a base não chega lá, a VPS manda o bundle inteiro
+    subprocess.run(["git", "-C", repo, "update-ref", "refs/remotes/origin/main", head], check=True)
+    subprocess.run(["bash", "-c", "for i in $(seq 501); do git -c user.email=t@t -c user.name=t commit -q --allow-empty -m c$i; done"], cwd=repo, check=True)
+    far = rev(repo); (t / "origin.git").rename(t / "origin-off.git")
+    subprocess.run(["rm", "-rf", str(t / "mirrors")]); (state / "mac-setup.json").unlink()
+    d, why = mirror(job={**job, "sha": far})
+    ok("Mac sem acesso ao origin e base longe: bundle inteiro, espelho no commit do job", d and rev(d) == far, why)
     why = []; s["mac_source"]({**conf, "macNoClone": False}, argv, job, why, explicit=True)
     ok("macNoClone desligado: sem clone fica", why == ["projeto sem clone no Mac"], why)
 

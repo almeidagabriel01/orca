@@ -270,13 +270,12 @@ function addNotSetUpPlaceholders(
   return {
     ...remote,
     ...mapProviders((key) => {
-      // Claude keeps its unknown-login chip even where the host lacks its CLI.
-      const noCli = key !== 'claude' && hostLacksProviderCli(key, installedAgents)
-      if (rawRemote[key] === undefined || noCli) {
+      if (rawRemote[key] === undefined) {
         return remote[key]
       }
       const ownerNotSetUp = describePlaceholder(local, remote, key, ownerLabel)
-      if (!ownerNotSetUp) {
+      // Claude keeps its unknown-login chip even where the host lacks its CLI.
+      if (!ownerNotSetUp || (key !== 'claude' && hostLacksProviderCli(key, installedAgents))) {
         return remote[key]
       }
       return ownerPlaceholderSnapshot(key, describeOwnerNotSetUp(ownerNotSetUp, translate), {

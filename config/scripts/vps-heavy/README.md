@@ -4,6 +4,10 @@ A fila do Orca (`orca queue lease`) decide a vez. O comando continua rodando no 
 saída, código, cwd, env, sinais, `ls`, `cancel`, `move-host` e `hold` não mudam, e reiniciar o
 `orca-serve` não mata job. Sem resposta do Orca, o script volta sozinho à fila dele, no mesmo processo.
 
+O Orca deu a vaga, mas o script barra o job (medição, reserva, freio, CPU): o job devolve a vaga na hora e
+espera só no script. Assim, ele não segura vaga nem grupo. Quando o script deixar, ele pede de novo, no mesmo
+lugar (`--queued-at-ms`). O `brake.log` grava `orca-back` (incidente de 21/12/2026, 03:11).
+
 ## Atualizar um host que já usa a fila nativa
 
 1. Atualize o `orca-serve`. O máximo automático passa a valer nesse momento (para segurar, ponha

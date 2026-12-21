@@ -216,6 +216,7 @@ jobs:
             cpu-teto.py
             fake.py
             historico-corte.py
+            lease-devolve.py
             lentidao-leve.py
             mac-livre.py
             mac-rota.py

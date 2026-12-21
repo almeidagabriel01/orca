@@ -8,7 +8,14 @@ export const REAL_MEM_PARAMS: ParamDef[] = [
     true,
     'mac',
     'Mac: real memory',
-    'Measures each process by its physical footprint (the Activity Monitor number) and free memory as Activity Monitor does. Off: RSS and memory_pressure, which miss compressed memory and swap.'
+    'Measures each process by its physical footprint (the Activity Monitor number). Off: RSS, which misses compressed memory and swap.'
+  ),
+  bool(
+    'tune.macFreeActivity',
+    false,
+    'mac',
+    'Mac: free memory as Activity Monitor',
+    'Off: free memory is what memory_pressure reports (inactive, compressible and purgeable memory count as free, as the kernel sees it). On: the lower of that and total minus apps, wired and compressed.'
   ),
   num(
     'tune.simIdleH',

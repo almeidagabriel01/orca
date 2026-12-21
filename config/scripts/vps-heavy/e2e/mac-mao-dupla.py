@@ -50,7 +50,7 @@ def main(t):
     subprocess.run(["git", "clone", "-q", str(repo), str(home / "roots/caixinha")], check=True)
     subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
-              "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1,
+              "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macCheckTimeoutS": 60,
               "macBackCheckS": 1, "macBackDwellS": 1,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
@@ -101,6 +101,64 @@ def main(t):
     ok("veio de outro host: não vai de novo", s["mac_move"]("4242", conf) == (None, None))
     job(backing=True)
     ok("voltando ao outro host: não começa", s["start"]("4242", 1) is False)
+    # quantos e2e juntos: pela máquina, não por um número fixo
+    e2e = lambda pid, cmd="bash scripts/web.sh", **kw: {"pid": pid, "status": "running", "group": "e2e", "startedAt": time.time() - 900, "command": cmd, "cwd": str(repo),
+                               "argv": cmd.split(), "est": {"samples": 3, "durationS": 3600, "p90S": 3600, "memMB": 2000, "cpu": 2}, "slot": 1, "lastCpuAt": now, "cpuNow": 2, "rssMB": 2000, **kw}
+    linux, room = s["LINUX"], {"maxCpu": 6.0, "cpuBusy": 2.2, "cpuDemand": 2.2, "freeMB": 9000}  # o Mac de 21/12: 2,2 núcleos usados
+    tune = lambda **kw: (state / "config/native.json").write_text(json.dumps({**native, "tune": {**native["tune"], "simUseRx": "maestro", **kw}}))
+    stats = Path(s["E2E_STATS"]); one = [e2e(5151)]
+    line = lambda a, dur, k="bash scripts/web.sh {playwright}", rc=0: json.dumps({"t": int(a + dur), "startedAt": int(a), "familyVersion": 1, "k": k, "proj": "caixinha", "durationS": dur,
+                               "rc": rc, "group": "e2e", "cpu": 1.8, "memMB": 2000, "hw": list(s["hardware"]())}) + "\n"
+    def limit(hist="", d=None, run=one, c=room):
+        stats.unlink(missing_ok=True); hist and Path(s["HIST"]).write_text(hist)
+        n = s["e2e_max"](d or {}, run, c); Path(s["HIST"]).unlink(missing_ok=True); return n
+    solo = "".join(line(now - 90000 + i * 2000, 600) for i in range(3))
+    pairs = lambda dur: "".join(line(now - 50000 + i * 4000 + j, dur) for i in range(6) for j in (0, 5))
+    tune()
+    ok("VPS sem prova de que dois juntos andam bem: um por vez", limit(solo) == 1)
+    ok("VPS com prova de que juntos ficam 2x mais lentos: um por vez", limit(solo + pairs(1200)) == 1)
+    ok("com prova de que não ficam lentos, os recursos decidem", limit(solo + pairs(620)) == 3, limit(solo + pairs(620)))
+    ok("job fora do grupo, que só cita e2e no script, não serve de prova", limit((solo + pairs(620)).replace('"group": "e2e", ', "")) == 1)
+    ok("lista de arquivos que muda não serve de prova", limit((solo + pairs(620)).replace("{playwright}", "<files>")) == 1)
+    tune(endToEndNeedProof=False)
+    ok("Mac: um rodando, 3,8 núcleos livres, 1,8 por e2e: até 3", limit(solo) == 3, limit(solo))
+    ok("Mac sem núcleos: só o que já roda", limit(solo, c={**room, "cpuBusy": 5.0}) == 1)
+    ok("Mac sem RAM: só o que já roda", limit(solo, c={**room, "freeMB": 1500}) == 1)
+    ok("nenhum rodando e sem folga: o mínimo é 1", limit(solo, run=[], c={**room, "freeMB": 0}) == 1)
+    ok("Mac em que o histórico mostra lentidão: volta a um por vez", limit(solo + pairs(1200)) == 1)
+    s["LINUX"] = False
+    vm = lambda used, age=0: Path(s["DOCKER_VM"]).write_text(json.dumps({"t": time.time() - age, "vm": {"totMB": 8000, "usedMB": used, "vmMB": 2000, "boxes": []}}))
+    need = {"dockerNeed": 1200}
+    vm(1200); ok("Docker do Mac com lugar: entra outro", limit(solo, need) >= 2)
+    vm(6800); ok("Docker do Mac cheio: não entra outro", limit(solo, need) == 1)
+    vm(1200, 3600); ok("leitura velha do Docker: não entra outro", limit(solo, need) == 1)
+    s["LINUX"] = linux; Path(s["DOCKER_VM"]).unlink()
+    tune(endToEndMax=2); ok("endToEndMax do dono vale sobre a conta", limit(solo + pairs(1200)) == 2)
+    s["running_jobs"] = lambda: one
+    job(group="e2e", command="bash scripts/web.sh", argv=["bash", "scripts/web.sh"])
+    ok("com lugar no grupo, o segundo e2e começa", s["start"]("4242", 2) is True)
+    job(group="e2e"); s["running_jobs"] = lambda: [e2e(5151), e2e(5152)]
+    ok("grupo cheio: o terceiro não começa", s["start"]("4242", 3) is False)
+    job(group="e2e", command="maestro test a.yaml", argv=["maestro", "test", "a.yaml"]); s["running_jobs"] = lambda: [e2e(5151, "maestro test b.yaml")]
+    ok("simulador e emulador seguem um por vez", s["start"]("4242", 2) is False)
+    job(group="e2e", command="emulator -avd x", argv=["emulator", "-avd", "x"])
+    ok("o emulador citado só em macLockRx também", s["start"]("4242", 2) is False)
+    s["running_jobs"] = lambda: one; tune(); stats.unlink(missing_ok=True); job(group="e2e")
+    ok("VPS com o padrão: o segundo e2e não começa", s["start"]("4242", 2) is False)
+    job(group="outro"); s["running_jobs"] = lambda: [e2e(5151, group="outro")]; tune(endToEndMax=9)
+    ok("outros grupos seguem um por vez", s["start"]("4242", 2) is False)
+    for g in Path(s["BUSY"]).iterdir(): g.unlink()
+
+    # estimativa: parada não é falta de memória, e 2 partes não ensinam 1 parte
+    est = lambda rows, *parts: s["family_est"]({"argv": ["bash", "p.sh", "e2e", *parts], "command": "p.sh", "cwd": str(repo)}, rows)["memMB"]
+    row = {"proj": "caixinha", "k": "p.sh", "familyVersion": 1, "durationS": 2231, "cpu": 4, "pss": True, "rc": 0, "memMB": 6898, "hw": list(s["hardware"]())}
+    kill = {**row, "rc": -9, "resourceFail": True}
+    ok("morto por sinal 9 com swap em 1%: memória sem o fator de falta", est([{**kill, "swapPct": 1.1}]) == 6898)
+    ok("morto por sinal 9 com o swap cheio: fator mantido", est([{**kill, "swapPct": 70}]) == 10347)
+    ok("histórico de 2 partes vale a metade para 1 parte", est([{**row, "parts": 2}], "a.ts b.ts") == 3449)
+    ok("e o de 1 parte vale o dobro para 2", est([{**row, "parts": 1, "memMB": 3000}], "a.ts b.ts", "c.ts d.ts") == 6000)
+    (state / "config/native.json").write_text(json.dumps(native))
+
     (state / "jobs/4242.json").unlink()
     s["running_jobs"] = lambda: []
 

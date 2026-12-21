@@ -50,9 +50,10 @@ def main(t):
     subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
     lock = t / "mac-sim-lock"; lock.write_text("")
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
-              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macProbeGapS": 0,
+              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macCheckTimeoutS": 60, "macProbeGapS": 0,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
+    (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))  # a carga real daqui não é a do Mac
     def conf_set(**kw): (state / "config/native.json").write_text(json.dumps({**native, **kw}))
     conf_set()
     os.chdir(repo)
@@ -70,13 +71,38 @@ def main(t):
     ok("repo fora de macMoveRepos: fica, com o motivo", gm(macMoveRepos=[]) == (None, "repositório fora de macMoveRepos"))
     job(["bash", "/tmp/cx/p604.sh"], group="e2e")
     ok("comando com arquivo de /tmp da VPS: fica", gm() == (None, "depende de /tmp/cx/p604.sh, que só existe na VPS"), gm())
-    (bin_ / "docker").write_text('#!/usr/bin/env bash\n[ "$1" = info ] && echo 8589934592\n[ "$1" = stats ] && printf "5.5GiB / 7.8GiB\\n512MiB / 7.8GiB\\n"\nexit 0\n')
-    (bin_ / "docker").chmod(0o755)  # VM do Docker do Mac: 8 GB, 6 GB em uso
-    job(["bash", "-c", "scripts/e2e.sh supabase"], est={"samples": 3, "durationS": 600, "memMB": 9200, "cpu": 1})
+    def docker(*gb):  # VM do Docker do Mac: 8 GB, com estes contêineres
+        rows = "".join(f"c{i} {g}GiB / 7.8GiB\\n" for i, g in enumerate(gb))
+        (bin_ / "docker").write_text(f'#!/usr/bin/env bash\n[ "$1" = info ] && echo 8589934592\n[ "$1" = stats ] && printf "{rows}"\nexit 0\n')
+        (bin_ / "docker").chmod(0o755)
+    portao = lambda *parts: ["bash", "-c", "scripts/e2e.sh supabase", "x", *parts]
+    um, dois = portao("e2e/a.e2e.ts e2e/b.e2e.ts"), portao("e2e/a.e2e.ts e2e/b.e2e.ts", "e2e/c.e2e.ts e2e/d.e2e.ts")
+    real = {"samples": 1, "durationS": 2557, "memMB": 10347, "cpu": 1}  # o 3550917: 10,3 GB somando navegador, build e contêiner
+    ran = lambda **kw: json.dumps({"t": int(time.time()), "familyVersion": 1, "proj": "x", "rc": 0, "durationS": 900, "cpu": 1, **kw}) + "\n"
+    key = lambda argv: s["job_key"]({"argv": argv, "command": " ".join(argv), "cwd": str(repo)})
+    docker(1.3)
+    job(um, est=real)
+    ok("caso real: 10,3 GB no total, 6,7 GB livres no Docker, sem histórico: vai (vale o padrão por parte)", gm()[0] is not None, gm())
+    (state / "history.jsonl").write_text(ran(k="outro", memMB=3000, dockerMB=1200, stack="supabase", parts=1))
+    docker(5.5)  # livre: 8 − 5,5 − 0,5 de folga = 2,0 GB
+    ok("uma parte de 1,2 GB, medida em outro job da mesma pilha, cabe em 2,0 GB: vai", gm()[0] is not None, gm())
+    job(dois, est=real)
     req, why = gm()
-    ok("job com Supabase maior que a memória livre do Docker do Mac: fica, com o motivo", req is None and "memória do Docker do Mac: o job usa 9.0 GB, livre 2.0 GB de 8.0 GB" in (why or ""), why)
-    job(["bash", "-c", "scripts/e2e.sh supabase"], est={"samples": 3, "durationS": 600, "memMB": 1500, "cpu": 1})
-    ok("job com Supabase que cabe no Docker do Mac: vai", gm()[0] is not None, gm())
+    ok("duas partes não cabem em 2,0 GB: ficam, com o motivo", req is None and "memória do Docker do Mac: o job usa 2.3 GB em contêineres, livre 2.0 GB de 8.0 GB" in (why or ""), why)
+    job(um, est=real)
+    with (state / "history.jsonl").open("a") as f: f.write(ran(k=key(um), memMB=9000, dockerMB=2500, stack="supabase", parts=1))
+    ok("a medida do próprio comando vale mais que a da pilha", "o job usa 2.4 GB em contêineres" in (gm()[1] or ""), gm())
+    (mac / "history.jsonl").write_text(ran(k=key(um), memMB=2000, real=True, dockerMB=1100, stack="supabase", parts=1))
+    ok("a medida do Mac vale mais que a da VPS: vai", gm()[0] is not None, gm())
+    (mac / "fake-total-mb").write_text("16000"); (mac / "fake-mem").write_text("7000")  # margem de ~2,4 GB: livres ~4,5 GB
+    ok("macOS com 4,5 GB livres recebe 2 GB de fora do Docker + 1,1 GB da VM, não os 10,3 GB", gm()[0] is not None, gm())
+    (mac / "fake-mem").write_text("4500")
+    ok("macOS sem lugar para a parte dele: fica", "memória baixa" in (gm()[1] or ""), gm())
+    (mac / "fake-mem").write_text("200000"); (mac / "fake-total-mb").write_text("256000")
+    (mac / "history.jsonl").unlink(); (state / "history.jsonl").unlink()
+    young = {"status": "running", "startedAt": time.time(), "dockerNeed": 1200, "dockerMB": 200}
+    ok("job que acabou de começar no Mac reserva o que ainda vai pôr no Docker; o antigo, não",
+       s["docker_pending"]([young, {**young, "startedAt": time.time() - 3600}, {**young, "status": "waiting", "dockerMB": 0}]) == 2200)
     (bin_ / "docker").unlink()
     job(["bash", "-c", "scripts/e2e.sh"], lastWait="order")
     ok("espera que não é de recurso (a vez na ordem): nada", gm() == (None, None))

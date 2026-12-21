@@ -173,8 +173,8 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'tune.endToEndGroupRx',
     String.raw`playwright|\be2e\b|cypress|detox|maestro`,
     'admission',
-    'E2E: one at a time',
-    'Commands matching this run in the "e2e" group, at most one at a time. Empty turns it off.',
+    'E2E: commands (regex)',
+    'Commands matching this run in the "e2e" group; tune.endToEndMax says how many run together. Empty turns it off.',
     { regex: true }
   ),
   bool(

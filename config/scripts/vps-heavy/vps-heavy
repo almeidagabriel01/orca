@@ -14,7 +14,7 @@ exec python3 "$0" "$@"
 # usado por `flock $HOME/.cache/vps-heavy.lock` (só Linux), então os dois jeitos convivem.
 # Estado de cada job: ~/.cache/vps-heavy/jobs/<pid>.json (lido pelo Orca e pelo status).
 # Ordem de espera: ~/.cache/vps-heavy/order (um pid por linha), sempre sob control.lock.
-import fcntl, glob, hashlib, itertools, json, math, os, re, shlex, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
+import datetime, fcntl, glob, hashlib, itertools, json, math, os, re, shlex, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
 
 HOME = os.path.expanduser("~")
 # HEAVY_STATE_DIR (testes): todo o estado e a config (config/slots, config/peers) ficam nele, longe da fila real.
@@ -234,7 +234,7 @@ class Control:  # control.lock: flock bloqueante no arquivo, solto ao sair do bl
 def auto_group(cwd, text):
     try:
         code = src_args_out(re.sub(r"(?m)(?:^|\s)#.*$", "", text))  # comentário e arquivo citado não rodam e2e (o supabase-local.sh cita "e2e" no cabeçalho)
-        if tune("endToEndGroupRx") and re.search(tune("endToEndGroupRx"), code, re.I): return "e2e"  # um e2e por vez
+        if tune("endToEndGroupRx") and re.search(tune("endToEndGroupRx"), code, re.I): return "e2e"  # quantos por vez: e2e_max
     except re.error: pass
     name = tune("autoGroupName")
     return name if re.fullmatch(r"[A-Za-z0-9._-]+", name) and name not in (".", "..") and "check:changed" in text and tuned_rx("autoGroupRx").search(cwd + text) else ""
@@ -322,6 +322,7 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
     if d.get("loose") or strict_kind(d) == "text": d["textual"] = True
     d["est"] = estimate(d)
+    if not d.get("hold") and (stack := stack_of(d)): d["dockerNeed"] = box_hist(d["family"], parts_of(d), stack)[0]
     if not (d.get("hold") or d.get("exclusive") or d.get("alone") or d.get("dockerExec")) and one_proc(cmd):
         d["lane"], d["oneProc"] = "fast", True  # 1 processo: faixa rápida, sem depender de histórico
     if d.get("lane") == "fast" and not d.get("hold"):
@@ -344,9 +345,8 @@ def start(pid, slot, short=False):  # False se outro do mesmo grupo roda
     pid = str(pid); d = load(pid); g = group_of(d)
     if d.get("backing"): return False  # voltando ao outro host: não começa aqui
     if g:
-        mine = [x[:-5] for x in os.listdir(JOBS) if x.endswith(".json") and x[:-5] != pid]
-        clash = next((x for x in mine if alive(x) and is_wrapper(x) and (load(x) or {}).get("status") == "running"
-                      and group_of(load(x) or {}) == g), None)
+        run = [j for j in running_jobs() if str(j["pid"]) != pid]
+        clash = next(str(j["pid"]) for j in run if group_of(j) == g) if group_full(d, run) else None
         clash = clash or next((str(j["pid"]) for j in direct_jobs()
                                if j["status"] == "running" and auto_group(j["cwd"], j["command"]) == g), None)
         if clash: save(f"{BUSY}/{g}", clash); return False
@@ -908,6 +908,8 @@ def is_sensitive(d):
     if "sensitive" in e: return bool(e["sensitive"])
     try: return bool(re.search(tune("sensitiveRx"), d.get("command", ""), re.I))
     except re.error: return False
+def out_of_memory(r):  # sinal 9 com o swap quase vazio veio de uma parada: nem o kernel nem o earlyoom matam assim
+    return bool(r.get("resourceFail")) and not (LINUX and r.get("swapPct") is not None and r["swapPct"] < tune("oomSwapPct"))
 def family_est(d, h, related=()):
     measured = lambda r: r.get("pss") or r.get("real")  # Linux: PSS; macOS: phys_footprint. Sem a marca, a memória veio do RSS
     if any(measured(r) for r in h): h = [r for r in h if measured(r)]  # linhas antigas em RSS contam páginas compartilhadas 2x (ou, no Mac, sem a comprimida)
@@ -916,7 +918,9 @@ def family_est(d, h, related=()):
     if any(r.get("rc") in (0, None) or r.get("durationS", 0) >= 15 for r in h): h = [r for r in h if r.get("rc") in (0, None) or r.get("durationS", 0) >= 15]  # falha em segundos não ensina consumo
     hw = hardware(); here = [r for r in h if same_hw(hw_of(r), hw)]
     h = here if len(here) >= 3 else [adapt(r, hw) for r in h]  # poucas amostras desta máquina: as antigas, corrigidas
-    h = [dict(r, memMB=int(r["memMB"] * tune("failMemFactor"))) if r.get("resourceFail") else r for r in h]  # morreu por falta de recurso: o pico real foi maior
+    h = [dict(r, memMB=int(r["memMB"] * tune("failMemFactor"))) if out_of_memory(r) else r for r in h]  # morreu por falta de recurso: o pico real foi maior
+    if (parts := parts_of(d)) and any(r.get("parts") for r in h):  # 2 partes gastam o dobro de 1: corrige quem tem a medida
+        h = [dict(r, memMB=int(r["memMB"] * parts / r["parts"]), cpu=min(hw[0], round((r.get("cpu") or 0) * parts / r["parts"], 2))) for r in h if r.get("parts")]
     n, text = max(1, int(tune("histN"))), job_text(d)
     tail = tuned_rx("tailRx").search(text)
     def pct(values, q):
@@ -1013,6 +1017,9 @@ def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (h
     if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
     r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
+    if (parts := parts_of(d)): r["parts"] = parts
+    if group_of(d): r["group"] = group_of(d)
+    if RUN_LOAD.get("dockerMB"): r.update(dockerMB=RUN_LOAD["dockerMB"], stack=stack_of(d) or "docker")  # 0 = pilha de outro job: não ensina
     if RUN_LOAD.get("n"): r.update(psiAvg=round(RUN_LOAD["psi"] / RUN_LOAD["n"], 1), lpcAvg=round(RUN_LOAD["lpc"] / RUN_LOAD["n"], 2), lpcMax=round(RUN_LOAD["lpcMax"], 2))
     hist_write(r)
 
@@ -1160,29 +1167,113 @@ def fast_demote_reason(d, e):  # motivo para rebaixar --lane fast para pesada na
 def box_scopes(pat="docker-*.scope"):  # também os contêineres criados com --cgroup-parent=<slice> (ex.: CI de peso baixo)
     return glob.glob(f"{CG_ROOT}/{pat}") + glob.glob(f"{os.path.dirname(CG_ROOT)}/*.slice/{pat}") if os.path.basename(CG_ROOT) == "system.slice" else glob.glob(f"{CG_ROOT}/{pat}")
 DOCKER_PAT = re.compile(r"(?<![\w.])(?:docker|supabase|podman)(?![\w.])")  # comando, não URL (xyz.supabase.co num script de build não é contêiner)
-def docker_owned(snap):  # {pid do job: [contêiner]}: contêineres docker (cgroup v2) que um job rodando criou; Mac/sem cgroup: {}
-    scopes = box_scopes()
-    if not scopes: return {}
+def docker_text(d):  # texto do job sem o `env A=b` da frente, para achar o script
+    a = list(d.get("argv") or [])
+    if a[:1] == ["env"]: a = a[1:]
+    while a and re.match(r"\w+=", a[0]): a = a[1:]
+    return job_text(dict(d, argv=a))
+def stack_of(d):  # pilha de contêineres que o job sobe: supabase, docker, podman ou ""
+    names = set(DOCKER_PAT.findall(docker_text(d)))
+    return next((n for n in ("supabase", "podman", "docker") if n in names), "")
+def parts_of(d):  # listas de arquivos no comando (`e2e "a b" "c d"`): cada uma é uma parte, com pilha própria; 0 = sem lista
+    rx, n = tuned_rx("familyFileRx"), 0
+    for x in d.get("argv") or []:
+        t = x.split()
+        if t and all(rx.fullmatch(f) for f in t) and (n or len(t) > 1): n += 1
+    return n
+def hist_rows():
+    try: lines = open(HIST).readlines()
+    except OSError: return
+    for l in lines:
+        try: r = json.loads(l)
+        except ValueError: continue
+        if not r.get("kind") and r.get("k"): yield r
+def pctl(values, q): values = sorted(values); return values[max(0, min(len(values) - 1, math.ceil(len(values) * q) - 1))]
+def box_hist(k, parts, stack):  # (MB em contêiner, nível): 2 = medido neste comando, 1 = na mesma pilha, 0 = padrão
+    n = max(1, parts); same, peer = [], []
+    for r in hist_rows():
+        if r.get("dockerMB"): (same if r["k"] == k else peer if r.get("stack") == stack else []).append(r["dockerMB"] / max(1, r.get("parts", 0)) * n)
+    for level, rows in ((2, same), (1, peer)):
+        if rows: return int(pctl(rows[-50:], tune("dockerPct"))), level
+    return int(tune("dockerDefaultMB") * n), 0
+def host_hist(k, parts):  # Mac: MB fora do Docker medidos aqui neste comando (o memMB do Mac não vê contêiner); None sem medida que sirva
+    n = tune("histN"); rows = [r for r in hist_rows() if r["k"] == k and r.get("real") and r.get("durationS", 0) >= 15 and (r.get("parts") or parts <= 1)]
+    return int(pctl([r["memMB"] * (max(1, parts) / r["parts"] if r.get("parts") else 1) for r in rows[-n:]], tune("memPct"))) if rows else None
+def box_need(d):  # o que o mac_ready manda ao Mac para separar contêiner e macOS
+    k, parts, stack = job_key(d), parts_of(d), stack_of(d) or "docker"
+    mb, level = box_hist(k, parts, stack)
+    return {"k": k, "parts": parts, "stack": stack, "mb": mb, "level": level, "floor": tune("unknownMB")}
+DOCKER_VM = f"{Q}/docker-vm.json"
+def docker_vm():  # lê a VM do Docker (uns 2 s: nunca sob control.lock) e guarda; None = Docker parado
+    out = lambda *a: subprocess.run(["docker", *a], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL).stdout
+    unit = {"B": 2**-20, "KIB": 2**-10, "KB": 2**-10, "MIB": 1, "MB": 1, "GIB": 2**10, "GB": 2**10}
+    vm = None
+    try:
+        total = int(out("info", "--format", "{{.MemTotal}}").strip() or 0) >> 20
+        if total:
+            born, boxes = {}, []
+            for l in out("ps", "--format", "{{.ID}} {{.CreatedAt}}").splitlines():
+                f = l.split()
+                try: born[f[0]] = datetime.datetime.strptime(" ".join(f[1:4]), "%Y-%m-%d %H:%M:%S %z").timestamp()
+                except (ValueError, IndexError): pass
+            for l in out("stats", "--no-stream", "--format", "{{.ID}} {{.MemUsage}}").splitlines():
+                m = re.match(r"(\S+)\s+([\d.]+)\s*([A-Za-z]+)", l)
+                if m: boxes.append({"id": m[1], "mb": float(m[2]) * unit.get(m[3].upper(), 1), "born": born.get(m[1], 0)})
+            rx = tuned_rx("dockerVmRx")
+            vm = {"totMB": total, "usedMB": int(sum(b["mb"] for b in boxes)), "vmMB": sum(r["rssKB"] for r in snapshot().values() if rx.search(r["args"])) >> 10, "boxes": boxes}
+    except (OSError, ValueError, subprocess.SubprocessError): vm = None
+    save(DOCKER_VM, json.dumps({"t": time.time(), "vm": vm}))
+    return vm
+def docker_pending(jobs):  # MB que jobs da fila ainda vão pôr em contêiner: os que esperam e os que acabaram de começar
+    now = time.time()
+    return sum(max(0, d.get("dockerNeed", 0) - (d.get("dockerMB") or 0)) for d in jobs
+               if d.get("status") == "waiting" or now - (d.get("startedAt") or 0) < tune("rampS"))
+def docker_free(vm, jobs): return vm["totMB"] - vm["usedMB"] - tune("dockerMarginMB") - docker_pending(jobs)
+def mac_need():  # lado do Mac do mac_ready: o medido aqui e o livre da VM do Docker
+    q = json.loads(sys.stdin.read()); vm = docker_vm()
+    jobs = [j for f in os.listdir(JOBS) if f.endswith(".json") and alive(f[:-5]) and (j := load(f[:-5])) and j.get("status") in ("running", "waiting")]
+    return {"docker": box_hist(q["k"], q["parts"], q["stack"]), "host": host_hist(q["k"], q["parts"]),
+            "vm": vm and {"totMB": vm["totMB"], "vmMB": vm["vmMB"], "freeMB": int(docker_free(vm, jobs))}}
+def docker_jobs(snap):  # jobs rodando que usam contêiner: no texto, na árvore, ou já vistos
     kids, jobs = {}, []
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
     for d in running_jobs():
         if not d.get("startedAt"): continue
-        todo, hit = [str(d["pid"])] + ([str(d["watch"])] if d.get("hold") and d.get("watch") else []), bool(d.get("docker")) or bool(DOCKER_PAT.search(job_text(d)))  # já viu docker: segue dono depois que o CLI sai (supabase start)
+        todo, hit = [str(d["pid"])] + ([str(d["watch"])] if d.get("hold") and d.get("watch") else []), bool(d.get("docker") or d.get("dockerNeed")) or bool(DOCKER_PAT.search(job_text(d)))  # já viu docker: segue dono depois que o CLI sai (supabase start)
         while todo and not hit: x = todo.pop(); hit = bool(DOCKER_PAT.search(snap.get(x, {}).get("args", ""))); todo += kids.get(x, [])
         if hit: jobs.append(d)
+    return jobs
+# ponytail: dono = job com docker/supabase/podman na árvore que começou por último antes do contêiner; jobs docker
+# sobrepostos podem trocar de dono . Exato: rotular o contêiner com o pid do job
+def box_owner(jobs, created): return max((d for d in jobs if d["startedAt"] - 5 <= created), key=lambda d: d["startedAt"], default=None)
+def mac_box_mb(me, snap, d):  # macOS: MB nos contêineres deste job pela última leitura; leitura velha pede outra em segundo plano
+    if LINUX or not (d.get("dockerNeed") or d.get("dockerMB")): return 0
+    st = jload(DOCKER_VM, {})
+    if time.time() - st.get("t", 0) >= tune("dockerStatS") and (lk := try_lock(f"{Q}/docker-vm.lock")) is not None:
+        def read():
+            try: docker_vm()
+            finally: os.close(lk)
+        threading.Thread(target=read, daemon=True).start()
+    jobs = docker_jobs(snap)
+    return int(sum(b["mb"] for b in (st.get("vm") or {}).get("boxes", []) if str((box_owner(jobs, b["born"]) or {}).get("pid")) == str(me)))
+def docker_owned(snap):  # {pid do job: [contêiner]}: contêineres docker (cgroup v2) que um job rodando criou; Mac/sem cgroup: {}
+    scopes = box_scopes()
+    if not scopes: return {}
+    jobs = docker_jobs(snap)
     out, now = {}, time.time()
     for c in scopes if jobs else ():
         try:
             procs = open(f"{c}/cgroup.procs").read().split()
-            anon = next(int(l.split()[1]) for l in open(f"{c}/memory.stat") if l.startswith("anon "))
+            mem = {f[0]: int(f[1]) for f in map(str.split, open(f"{c}/memory.stat")) if f[0] in ("anon", "inactive_file")}
+            anon = mem["anon"]
+            try: stat = int(open(f"{c}/memory.current").read()) - mem.get("inactive_file", 0)  # a conta do docker stats
+            except (OSError, ValueError): stat = anon
             usec = next(int(l.split()[1]) for l in open(f"{c}/cpu.stat") if l.startswith("usage_usec "))
             ages = [snap[p]["etimeS"] for p in procs if p in snap]
             created = now - max(ages) if ages else os.path.getmtime(c)
-        except (OSError, StopIteration, ValueError, IndexError): continue
-        # ponytail: dono = job com docker/supabase/podman na árvore que começou por último antes do contêiner; jobs docker
-        # sobrepostos podem trocar de dono . Exato: rotular o contêiner com o pid do job
-        own = max((d for d in jobs if d["startedAt"] - 5 <= created), key=lambda d: d["startedAt"], default=None)
-        if own: out.setdefault(str(own["pid"]), []).append({"id": c, "procs": procs, "anonMB": anon >> 20, "usec": usec})
+        except (OSError, StopIteration, ValueError, IndexError, KeyError): continue
+        own = box_owner(jobs, created)
+        if own: out.setdefault(str(own["pid"]), []).append({"id": c, "procs": procs, "anonMB": anon >> 20, "statMB": stat >> 20, "usec": usec})
     return out
 
 def written_bytes(pid):
@@ -1204,6 +1295,8 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         for c in owned:  # contêineres do job: filhos do containerd-shim, fora da árvore
             rss += c["anonMB"]; spent += max(0.0, c["usec"] / 1e6 - st["per"].get(c["id"], 0.0)); st["per"][c["id"]] = c["usec"] / 1e6
         d0 = load(me) or {}
+        box = sum(c["statMB"] for c in owned) or mac_box_mb(me, snap, d0)
+        RUN_LOAD["dockerMB"] = max(RUN_LOAD.get("dockerMB", 0), box)
         dexec_stats = docker_exec_container_stats(d0["dockerExec"]) if d0.get("dockerExec") else None
         if dexec_stats and dexec_stats.get("running"):
             st["last"] = now  # contêiner alvo ativo: nunca marca ocioso
@@ -1235,6 +1328,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
             if d and d.get("status") == "running":
                 d.update(rssMB=rss, writeBps=rate, cpuNow=round(cpu_now, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
                 if owned: d["docker"] = True
+                if box: d["dockerMB"] = box
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
                 if spent >= 1 or (dexec_stats and dexec_stats.get("running")) or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
                 if d.get("lane") == "fast" and not is_fast(d) and not d.get("fastOverrun"):
@@ -1331,6 +1425,62 @@ def meas_chain(start):  # sob control.lock: medições seguidas; começou ou aca
     st["end"] = now
     save(RESERVE, json.dumps(st))
 
+def is_sim(d):  # usa simulador ou emulador (comentário de script não conta)
+    text = re.sub(r"(?m)(?:^|\s)#.*$", "", docker_text(d))
+    lock = {**NATIVE_DEF, **jload(NATIVE_FILE, {})}["macLockRx"]
+    try: return bool(tuned_rx("simUseRx", re.I).search(text) or re.search(lock, text))
+    except re.error: return True
+E2E_STATS = f"{Q}/e2e-stats.json"
+def e2e_stats():  # medido nesta máquina: CPU, memória e contêiner por e2e, e quanto dois juntos ficam mais lentos que um; refeito a cada slotRecalcS
+    st = jload(E2E_STATS, {})
+    if time.time() - st.get("t", 0) < tune("slotRecalcS"): return st
+    hw, rx, sim = hardware(), tuned_rx("endToEndGroupRx", re.I), tuned_rx("simUseRx", re.I)
+    rows = [r for r in hist_rows() if tune("endToEndGroupRx") and r.get("startedAt") and r.get("durationS", 0) >= 60 and rx.search(r["k"]) and not sim.search(r["k"]) and same_hw(hw_of(r), hw)]
+    def joint(r): return sum(max(0, min(r["t"], o["t"]) - max(r["startedAt"], o["startedAt"])) for o in rows if o is not r and o.get("group") == "e2e") / max(1, r["t"] - r["startedAt"])
+    tasks = {}
+    for r in rows:
+        # só prova quem era mesmo do grupo: o texto de um script cita e2e sem rodar um, e roda junto à vontade
+        if r.get("rc") == 0 and r.get("group") == "e2e" and not re.search(r"<(?:files|tmp|n|id)>", r["k"]): tasks.setdefault((r.get("proj"), r["k"]), []).append((joint(r), r["durationS"]))  # lista ou script que muda não compara
+    slow = []
+    for xs in tasks.values():
+        solo = [s for j, s in xs if j < 0.1]
+        if solo: slow += [s / pctl(solo, 0.5) for j, s in xs if j >= 0.5]
+    cpu, mem, box = calm_cpu([r for r in rows if r.get("cpu") is not None]), [r["memMB"] for r in rows if r.get("memMB")], [r["dockerMB"] for r in rows if r.get("dockerMB")]
+    st = {"t": time.time(), "n": len(slow), "slow": round(pctl(slow, 0.5), 2) if slow else None, "cpu": max(0.1, pctl(cpu, tune("cpuPct"))) if cpu else unknown_cpu(),
+          "memMB": pctl(mem, tune("memPct")) if mem else tune("slotPriorMB"), "dockerMB": pctl(box, tune("dockerPct")) if box else tune("dockerDefaultMB")}
+    save(E2E_STATS, json.dumps(st)); return st
+def e2e_max(d, run, c=None):  # quantos e2e cabem juntos nesta máquina agora; d: o que quer entrar ({} = um típico)
+    # ponytail: na VPS a fila do Orca também recebe --group e2e e segue um por vez; se o histórico liberar 2 aqui, tirar o grupo do Lease
+    if tune("endToEndMax"): return max(1, int(tune("endToEndMax")))
+    st = e2e_stats(); proof = st["n"] >= max(1, tune("endToEndProofN"))
+    if proof and st["slow"] > tune("endToEndSlowMax") or not proof and tune("endToEndNeedProof"): return 1
+    c, e = c or capacity(run), d.get("est") or {}
+    e = e if e.get("samples") else {}
+    box = max(st["dockerMB"], d.get("dockerNeed", 0)) if not d or d.get("dockerNeed") else 0
+    fits = [(c["maxCpu"] - max(c["cpuBusy"], c.get("cpuDemand", 0))) / max(st["cpu"], e.get("cpu", 0)), c["freeMB"] / max(1, st["memMB"], e.get("memMB", 0))]
+    if box and not LINUX:  # VM do Docker: sem leitura recente não abre mais um
+        v = jload(DOCKER_VM, {})
+        fits.append(docker_free(v["vm"], run) / box if v.get("vm") and time.time() - v["t"] < 4 * tune("dockerStatS") else 0)
+    return max(1, sum(group_of(j) == "e2e" for j in run) + int(max(0, min(fits))))
+def group_full(d, run, direct=()):  # o grupo de d não aceita mais um; direct: grupos com um flock direto rodando
+    g = group_of(d); mates = [j for j in run if g and group_of(j) == g and str(j["pid"]) != str(d.get("pid"))]
+    if not mates or g != "e2e": return bool(mates) or bool(g) and g in direct
+    if is_sim(d) and any(is_sim(j) for j in mates): return True  # um simulador ou emulador por vez
+    return len(mates) + (g in direct) >= e2e_max(d, run)
+def direct_groups(run):  # grupos presos por quem não é job rodando daqui (flock direto que o start marcou em busy/)
+    pids, out = {str(j["pid"]) for j in run}, set()
+    for g in os.listdir(BUSY):
+        try: p = open(f"{BUSY}/{g}").read().strip()
+        except OSError: continue
+        if not alive(p): rm(f"{BUSY}/{g}")
+        elif p not in pids: out.add(g)
+    return out
+def group_blocker(run):  # p -> o grupo dele está cheio? uma conta por job e por passada
+    direct, seen = direct_groups(run), {}
+    def full(p):
+        if p not in seen: seen[p] = group_full(load(p) or {}, run, direct)
+        return seen[p]
+    return full
 def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
@@ -1540,10 +1690,23 @@ TUNE_DEF.update({
     "capHoldS": 60,
     "capBuildRx": r"^(?:\S*/)?(?:gradlew?|clang(?:\+\+)?(?:-\d+)?|cmake|ninja|ndk-build|g?make|cargo|xcodebuild)(?:\s|$)|org\.gradle\.(?:wrapper|launcher)|\bexpo export\b",  # executável de build na árvore: recebe a cota mesmo em job sensível ou com contêiner
     "procsPerJob": 0,  # processos por comando pesado (node --test, vitest, gradle) e parte da cota; teto automático = (núcleos − 1) ÷ isto, vagas rápidas = o que sobra; 0 = pela máquina
-    "endToEndGroupRx": r"playwright|\be2e\b|cypress|detox|maestro",  # e2e: no máximo 1 por vez (grupo "e2e"); vazio desliga
+    "endToEndGroupRx": r"playwright|\be2e\b|cypress|detox|maestro",  # e2e: grupo "e2e", no máximo e2e_max por vez; vazio desliga
     "fastReserve": False,  # pesados num sub-slice com CPUQuota = teto × processos: a reserva dos rápidos vale no cgroup (ligar depois de medir o teto novo)
     "gradleDaemonRx": r"GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon",  # daemon ligado fora da fila: ocioso (CPU < outsideCpuPct) não ocupa vaga só pela memória  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
 })
+TUNE_DEF.update({
+    "dockerPct": 0.9,  # memória em contêiner de um job: este percentil do que o histórico mediu
+    "dockerDefaultMB": 1500,  # job com contêiner sem medida dele nem da mesma pilha
+    "dockerMarginMB": 512,  # folga da VM do Docker (kernel, dockerd, picos)
+    "dockerStatS": 30,  # Mac: intervalo entre leituras do docker stats
+    "dockerVmRx": r"OrbStack Helper.* vmgr|com\.docker\.virtualization|com\.apple\.Virtualization\.VirtualMachine",  # processo da VM do Docker no macOS
+    "oomSwapPct": 20,  # Linux: morte por sinal 9 com o swap usado abaixo disto não foi falta de memória (parada, cancelamento)
+    "endToEndMax": 0,  # e2e simultâneos nesta máquina; 0 = pelos núcleos, RAM e Docker livres e pelo histórico
+    "endToEndNeedProof": True,  # só passa de 1 com prova no histórico de que juntos não ficam lentos
+    "endToEndProofN": 10,  # execuções juntas, com a mesma tarefa medida sozinha, que valem como prova
+    "endToEndSlowMax": 1.25,  # juntos, a duração mediana acima disto x a de sozinho: um por vez
+})
+if not LINUX: TUNE_DEF.update(endToEndNeedProof=False)  # Mac: sem prova contra, valem os recursos livres
 if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # Mac: regras de uso do dono ficam como estão
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
     st = jload(SLOW, {})
@@ -1874,7 +2037,7 @@ def reason(w, cap):
     return {"memory": lambda: f"esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB",
             "cpu": lambda: f"esperando CPU: carga {w['load']} de {w['maxLoad']:g}" + (f" ({w['reserved']:g} núcleos reservados para jobs que ainda estão subindo)" if w.get("reserved") else ""),
             "cap": lambda: f"teto de {w['budget']} processos dos pesados: {w['procs']} em uso, este precisa {w['need']}" if "budget" in w else f"teto de {cap['cap']} jobs pesados",
-            "group": lambda: "outro job do mesmo grupo roda",
+            "group": lambda: "o grupo já tem o máximo de jobs rodando nesta máquina",
             "exclusive": lambda: f"atrás do exclusivo {w['pid']}" if "pid" in w else f"exclusivo esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB" if "needMB" in w else "atrás de um exclusivo",
             "strict": lambda: f"espera a medição de {hhmm(w['at'])}" if "meas" in w else f"medição reservada para {hhmm(w['at'])}" + (f"; passa do limite por causa do job {w['cause']['pid']} ({w['cause']['cmd']})" if "cause" in w else "") if "at" in w else f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
@@ -1949,11 +2112,6 @@ def wait_note(d, w, cap):  # sob control.lock: espera longa por motivo que não 
         warn(f"vps-heavy: este job espera há {int((now - d['queuedAt']) // 60)} min: {why}" + (f". Falta: {miss}" if miss else ""))
 def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
     now, rd = time.time(), [j for j in run if not j["direct"]]
-    busy = {j["group"] for j in rd if j["group"]}
-    for g in os.listdir(BUSY):
-        try:
-            if alive(open(f"{BUSY}/{g}").read().strip()): busy.add(g)
-        except OSError: pass
     for j in rd + [j for j in wait if not j["direct"]]:
         j["estimate"] = est_of(j); j["idle"] = is_idle(j)
         for k in ("rssMB", "cpuNow"): j.setdefault(k, None)
@@ -1961,7 +2119,8 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
     for j in run: j["light"] = j["direct"] or not holds_slot(j)  # flock direto: fora da conta do admit (rd)
     heavy = [str(j["pid"]) for j in wait if not j["direct"] and not j["lane"] and not j.get("dedupeOf")]
     heavy += [str(j["pid"]) for j in wait if not j["direct"] and j["lane"] and not j.get("dedupeOf")]  # rápidas transbordam no fim
-    w, cap = admit_walk(heavy, lambda p: (group_of(load(p) or {}) or "") in busy, rd, explain=True)
+    w, cap = admit_walk(heavy, group_blocker(rd), rd, explain=True)
+    cap["groupMax"] = {"e2e": e2e_max({}, rd, cap)}  # quem manda jobs para cá lê isto
     for q, x in list(w.items()):  # o script deixaria entrar, mas quem não deu a vaga é a fila do Orca: diga isso
         d = load(q) or {}
         if x is None and d.get("nativeId") and d.get("sched", 0) < SCHED: w[q] = {"code": "orca", "running": sum(not j["light"] for j in run)}
@@ -3082,26 +3241,28 @@ try:
     j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout)
     if (j.get("brake") or {}).get("over"): bad.append("freio ligado")
     cap = j.get("capacity") or {}
-    if cap.get("freeMB", 1 << 30) < q["need"]: bad.append("memória baixa")
     if cap.get("cpuBusy", 0) + q.get("cpu", 0) > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
-    if q.get("group") and any(x.get("status") in ("running", "waiting") and x.get("group") == q["group"] for x in j.get("jobs", [])): bad.append("o Mac já tem um job do grupo " + q["group"])
+    g = sum(1 for x in j.get("jobs", []) if x.get("status") in ("running", "waiting") and x.get("group") == q["group"]) if q.get("group") else 0
+    most = (cap.get("groupMax") or {}).get(q.get("group"), 1)
+    if g >= most: bad.append(f"o Mac já tem {g} job(s) do grupo {q['group']} (máximo agora: {most})")
     n = sum(1 for x in j.get("jobs", []) if x.get("status") == "waiting" or x.get("status") == "running" and not x.get("light"))
     if q.get("queue") and n >= cap.get("cap", 1 << 30): bad.append(f"fila do Mac cheia ({n} de {cap.get('cap')})")
-except Exception: pass
-if q.get("docker"):  # job que sobe Docker ou Supabase: precisa caber na VM do Docker do Mac, não só na RAM do macOS
+except Exception: cap = {}
+need, dk = q["need"], q.get("docker")
+if dk:  # contêiner roda na VM do Docker; navegador, node e build, no macOS: cada parte com a memória dela
     try:
-        tot = int(subprocess.run(["docker", "info", "--format", "{{.MemTotal}}"], capture_output=True, text=True, timeout=20).stdout.strip()) / 2**20
-        u = {"B": 2**-20, "KIB": 2**-10, "KB": 2**-10, "MIB": 1, "MB": 1, "GIB": 2**10, "GB": 2**10}
-        st = subprocess.run(["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}"], capture_output=True, text=True, timeout=30).stdout.splitlines()
-        used = sum(float(m[1]) * u.get(m[2].upper(), 1) for m in (re.match(r"\s*([\d.]+)\s*([A-Za-z]+)", l.split("/")[0]) for l in st) if m)
-        if tot - used < q["need"]: bad.append(f"memória do Docker do Mac: o job usa {q['need'] / 1024:.1f} GB, livre {(tot - used) / 1024:.1f} GB de {tot / 1024:.1f} GB")
-    except (OSError, ValueError, subprocess.SubprocessError): pass  # Docker parado: o preparo o liga
+        r = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "mac-need"], input=json.dumps(dk), capture_output=True, text=True, timeout=60).stdout)
+        box, vm = r["docker"][0] if r["docker"][1] >= dk["level"] else dk["mb"], r["vm"]
+        if vm and vm["freeMB"] < box: bad.append(f"memória do Docker do Mac: o job usa {box / 1024:.1f} GB em contêineres, livre {max(0, vm['freeMB']) / 1024:.1f} GB de {vm['totMB'] / 1024:.1f} GB")
+        need = (r["host"] or max(dk["floor"], need - box)) + (min(box, max(0, vm["totMB"] - vm["vmMB"])) if vm else box)  # a VM cresce no macOS até o tamanho dela
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError): bad.append("memória do Docker do Mac: sem leitura")
+if cap.get("freeMB", 1 << 30) < need: bad.append("memória baixa")
 print(json.dumps({"bad": bad}))
 '''
-def mac_ready(conf, alias, need_mb, cpu=0, group=None, docker=False, sim=True, queue=False):  # sim=False: travas e simulador só barram quem usa simulador  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
+def mac_ready(conf, alias, need_mb, cpu=0, group=None, docker=None, sim=True, queue=False):  # docker: box_need do job que usa contêiner; sim=False: travas e simulador só barram quem usa simulador  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
     if not conf.get("macCheck", True): return []
     arg = {"locks": conf["macLocks"] if sim else [], "rx": MAC_SIM_RX if sim else r"(?!x)x", "client": tune("simUseRx") if sim else None,
-           "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group, "docker": docker, "queue": queue}
+           "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group, "docker": docker or None, "queue": queue}
     try:
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
         return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]
@@ -3168,19 +3329,14 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     d = load(me)
     if not d or d.get("status") != "waiting": return "canceled"
     if d.get("dedupeOf"): log_decision(d, {"code": "dedupe", "leader": d["dedupeOf"]}, False); return "wait"  # seguidor: só o follow_step o solta
-    busy, fused, rj = set(), 0, []  # grupos com job rodando (wrapper, ou flock direto que o start marcou em busy/)
+    fused, rj = 0, []
     for f in os.listdir(JOBS):
         j = load(f[:-5]) if f.endswith(".json") else None
         if not j or j.get("status") != "running" or not alive(f[:-5]): continue
         rj.append(j)
         if is_fast(j) and not is_idle(j): fused += 1  # vaga rápida (o ocioso a solta, como o pesado); não conta nas pesadas
-        if group_of(j): busy.add(group_of(j))
-    for g in os.listdir(BUSY):
-        try: p = open(f"{BUSY}/{g}").read().strip()
-        except OSError: continue
-        if alive(p): busy.add(g)
-        else: rm(f"{BUSY}/{g}")
-    blocked = lambda p: (group_of(load(p) or {}) or "") in busy or bool((load(p) or {}).get("dedupeOf"))
+    full = group_blocker(rj)
+    blocked = lambda p: full(p) or bool((load(p) or {}).get("dedupeOf"))
     o = read_order(); keep = []
     for p in o:
         if p.isdigit() and alive(p) and is_wrapper(p) and (load(p) or {}).get("status") == "waiting" and p not in keep: keep.append(p)
@@ -3767,7 +3923,7 @@ def overrun_pass(now):  # job muito acima do p90 segurando vaga com fila esperan
         conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
         sug = None
         src = d.get("argv") and not d.get("movedFrom") and not d.get("exclusive") and not d.get("lane") and mac_source(conf, d["argv"], d)
-        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0), (d.get("est") or {}).get("cpu", 0), docker=src["docker"]):
+        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0), (d.get("est") or {}).get("cpu", 0), docker=src["docker"] and box_need(d)):
             # o Mac pode rodar: sugere mover (recomeça do zero lá; só vale para verificação, que é idempotente)
             sug = f"vps-heavy move-host {p} {conf['macPeer']}"
         why = f"{r:g}x o p90 estimado ({int((now - d['startedAt']) // 60)} min), progredindo; {len(waiting)} esperando"
@@ -4254,7 +4410,7 @@ def op_move_host(pid, alias, cwd):
         if cwd and (not hit or hit.get("cwd") != cwd): die("Mac sem clone confirmado deste projeto no caminho pedido")
         e = before.get("est") or {}
         if DOCKER_PAT.search(script_text(before, before["cwd"])):  # o Docker do Mac tem VM própria, menor que a RAM do macOS
-            dk = [x for x in mac_ready(conf, peer["alias"], e.get("memMB", 0), docker=True) if x.startswith("memória do Docker")]
+            dk = [x for x in mac_ready(conf, peer["alias"], e.get("memMB", 0), docker=box_need(before)) if x.startswith("memória do Docker")]
             if dk: die(f"{dk[0]}; o job fica na VPS")
         if not cwd or not hit.get("same"):
             # clone de trabalho do Mac em outro commit ou com alterações (ou sem caminho): nunca roda nele; vai pelo espelho
@@ -4362,7 +4518,7 @@ def mac_move(me, conf, script_holds=True):  # (pedido do move-host, motivo de fi
     src = mac_source(conf, d["argv"], d, why, explicit=listed and by_group)  # fora do grupo: macAllow, macDeny e macMinS, como a ida pela fila do Orca
     if not src: return None, (why or ["o espelho não serve para este job"])[0]
     e, now = est_of(d), time.time()
-    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g if by_group else None, src["docker"], src["sim"], True)
+    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g if by_group else None, src["docker"] and box_need(d), src["sim"], True)
     if bad: return None, "Mac sem folga: " + "; ".join(bad)
     if by_group:
         start = max((pred_end(j, now) for j in running_jobs() if group_of(j) == g), default=None)
@@ -4611,9 +4767,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if native == "cancelled": return 143
             if native == "running" and lease.host == "mac":  # a fila do Orca escolheu o Mac
                 need_mb, need_cpu = (load(me) or {}).get("est", {}).get("memMB", 0), (load(me) or {}).get("est", {}).get("cpu", 0)
-                bad = mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"]) if src else []
+                bad = mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"] and box_need(load(me) or {})) if src else []
                 mirror = mac_mirror(conf, src) if src and not bad else None
-                if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"])): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
+                if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"] and box_need(load(me) or {}))): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
                 sent = src
                 if mirror: src = None  # rodou lá: queda ou falha daqui em diante é VPS
                 else:  # preparo falhou (trava, rede): espera na VPS e tenta de novo, com espera dobrando, até macPrepRetries
@@ -4892,6 +5048,7 @@ def main(a):
             if len(a) != 2: usage()
             return op_mac_probe(a[1])
         elif c == "peers": return op_peers(a[1:])
+        elif c == "mac-need": print(json.dumps(mac_need())); return 0
         elif c == "hostname": print(socket.gethostname()); return 0
         elif c == "slots":
             if len(a) == 1: print(fixed_slots() or f"{auto_slots()} (automático)"); return 0

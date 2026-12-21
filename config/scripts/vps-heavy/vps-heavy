@@ -4329,6 +4329,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         if conf and not (hold or moved_from or exclusive or alone or lane or strict_text(argv or [])):
             src = mac_source(conf, argv, load(me) or {})
         mac_tries, mac_after, relet = 0, 0.0, False  # preparo do espelho que falhou: nova tentativa com espera crescente
+        parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar
         deadline, fd, held = start_t + tune("waitS"), None, []
         while True:
             r = follow_step(me, dd)
@@ -4350,7 +4351,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             started = False
             if lease and src and not lease.mac and lease.state == "waiting" and time.time() >= mac_after:
                 lease.end(); lease = None  # passou a espera: pede de novo, agora podendo ir ao Mac (mesmo lugar na fila)
-            if conf and not lease and not dd["of"]:  # seguidor do dedupe só pede vaga se tiver que rodar
+            if conf and not lease and not dd["of"] and not parked:  # seguidor do dedupe só pede vaga se tiver que rodar
                 d = load(me) or {}
                 lease = Lease(me, conf, d.get("command", ""), group_of(d), prio,
                               bool(exclusive or lane == "fast" or is_strict(d)), bool(src) and time.time() >= mac_after,
@@ -4397,8 +4398,15 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             with Control():
                 if lease: mark_native(me, nativeId=lease.id, sched=SCHED if native == "running" else 0,
                                       short=native == "running" and lease.short)
-                r = tick(sme, native == "waiting")
+                r = tick(sme, native == "waiting" or parked)
                 if r == "canceled": return 143
+                if parked:  # sem vaga do Orca: o script deixando, pede de novo (mesmo lugar); run-now --extra segue sem ela
+                    if r != "wait": parked = False
+                    if r != "extra": r = "wait"
+                elif native == "running" and r == "wait":  # o Orca deu a vaga, mas o script barra (medição, reserva, freio): devolve, para não segurar vaga nem grupo
+                    lease.end(); lease, parked = None, True
+                    mark_native(me, nativeId=None, sched=SCHED)
+                    brake_log("orca-back", me, f"o script barra ({(load(me) or {}).get('lastWait')}): vaga do Orca devolvida até poder rodar")
                 if native == "waiting" and r != "extra": r = "wait"
                 if r in ("extra", "short"):
                     fd = try_lock(extra_lock)

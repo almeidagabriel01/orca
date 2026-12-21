@@ -207,5 +207,13 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'ls --json cache',
     'ls --json repeats the output from less than this ago without starting Python. 0 = off.',
     { min: 0, step: 1, unit: 's' }
+  ),
+  num(
+    'tune.starveS',
+    0,
+    'admission',
+    'Reserve for a starving first job',
+    'The first job that waits for CPU, a slot or memory longer than this reserves the slot: new heavy jobs wait until it fits; one-process fast jobs still run. 0 = its typical duration.',
+    { min: 0, step: 60, unit: 's' }
   )
 ]

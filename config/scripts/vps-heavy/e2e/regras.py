@@ -47,6 +47,7 @@ def main(t):
         fake_psi(85); w = g["rule_wait"](new, {}, 5, Clock.t)
         assert w and w["code"] == "rule" and w["id"] == r[0]["id"], w
         assert "regra aprendida" in g["reason"](w, {"cap": 9}) and g["missing"](w, {"cap": 9})
+        assert g["rule_wait"](new, {}, 5, Clock.t, True) is None, "regra de carga com núcleo livre para o job (PSI de leque na cota) passa"
         fake_psi(40); assert g["rule_wait"](new, {}, 5, Clock.t) is None, "PSI baixo passa"
         fake_psi(85); assert g["rule_wait"](new, {}, 3, Clock.t) is None, "poucos pesados passa"
         assert g["rule_wait"](new, {}, 0, Clock.t) is None, "nada rodando nunca bloqueia"

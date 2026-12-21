@@ -81,14 +81,17 @@ def main(t: Path):
         g["save_job"]({"pid": int(me), "status": "waiting", "lane": "fast", "command": "git status",
                        "cwd": "/tmp", "queuedAt": int(Clock.t), "sched": 2,
                        "est": {"memMB": 100, "cpu": 0.2, "durationS": 5, "samples": 2}})
-        # Pressão alta (CPU PSI 55 >= 50) com 0 rápidos rodando: permite 1 rápido leve
-        (state / "fake-brake.json").write_text(json.dumps({"cpu": 55, "load": 1.5, "ioSome": 2}))
+        # Pressão alta (CPU PSI 55 >= 50) com os 8 núcleos ocupados e 0 rápidos rodando: permite 1 rápido leve
+        (state / "fake-brake.json").write_text(json.dumps({"cpu": 55, "load": 1.5, "ioSome": 2})); (state / "fake-cpu").write_text("8")
         assert g["tick"](me) == "first", "com pressão alta e 0 rápidos rodando, permite 1 rápido leve"
         # Agora já tem 1 rápido rodando -> 2º rápido fica bloqueado
         g["save_job"]({"pid": 6001, "status": "running", "lane": "fast", "slot": 1, "command": "git diff",
                        "cwd": "/tmp", "startedAt": int(Clock.t - 10), "lastCpuAt": int(Clock.t)})
         assert g["tick"](me) == "wait", "com pressão alta e 1 rápido já rodando, 2º rápido deve esperar"
         assert g["load"](me)["lastWait"] == "pressure", g["load"](me)
+        (state / "fake-cpu").write_text("5")  # PSI alta sem falta de núcleo (job em leque já limitado): a rápida anda
+        assert g["fast_pressure"]() == [] and g["tick"](me) == "first", "núcleo livre: PSI de CPU não segura a faixa rápida"
+        g["save_job"]({**g["load"](me), "status": "waiting"}); (state / "fake-cpu").write_text("8")
         # Sobrecarga crítica (load/core 3.5 >= 3.0 + IO PSI 20 >= 15): 0 rápidos permitidos mesmo com 0 rodando
         Path(f"{g['JOBS']}/6001.json").unlink()
         (state / "fake-brake.json").write_text(json.dumps({"cpu": 70, "load": 3.5, "ioSome": 20}))

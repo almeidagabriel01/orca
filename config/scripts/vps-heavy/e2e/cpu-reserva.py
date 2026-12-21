@@ -31,7 +31,7 @@ def check(name, fn):
 class Box:
     def __init__(self, t, name, ncpu=12, mb=49152, platform=None, native=None):
         self.state = t / name; (self.state / "config").mkdir(parents=True)
-        (self.state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False, "shortBypass": False}, "tune": {"simUseRx": "zz-nunca-casa", **(native or {})}}))
+        (self.state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False, "shortBypass": False}, "tune": {"simUseRx": "zz-nunca-casa", "procsPerJob": 1, "endToEndGroupRx": "", **(native or {})}}))
         (self.state / "config/max-jobs").write_text("99")
         for k, v in (("fake-mem", 40000), ("fake-ncpu", ncpu), ("fake-total-mb", mb)): (self.state / k).write_text(str(v))
         Clock.t = 1_800_000_000.0
@@ -197,6 +197,28 @@ def main(t):
         Path(g["HIST"]).write_text("".join(json.dumps(r) + "\n" for r in rows[:2]))
         assert g["unknown_cpu"]() == 1.0, g["unknown_cpu"]()  # 2 amostras de 20: o palpite pesa mais
     check("CPU esperada de job desconhecido vem do histórico desta máquina", unknown)
+
+    def procs():  # 12 núcleos, 3 processos por comando: orçamento de 9 processos, teto de jobs pela memória (12)
+        b = Box(t, "procs", native={"procsPerJob": 0}); g = b.g; (b.state / "config/max-jobs").unlink()
+        g["ceiling_state"] = lambda change=None: {"base": 12, "bonus": 0}; b.fake(**{"fake-cpu": 6}); b.psi(10)
+        fan = lambda: b.job(cpu=3.0, samples=5, cpuNow=3.0, command="bash -c node --test")
+        lint = lambda: b.job(cpu=1.0, samples=5, cpuNow=1.0, command="npx eslint src")
+        tsc = lambda: b.job("waiting", startedAt=None, command="npx tsc --noEmit")  # sem histórico: o palpite (1 núcleo)
+        run = [fan(), lint(), lint(), lint()]; w = tsc(); g["running_jobs"] = lambda: run
+        assert b.walk(run, [w])[str(w["pid"])] is None, "1 em leque + 3 lint ocupam 6 de 9: o 4º pesado (tsc) entra"
+        assert g["slots_now"]() == 7, ("o Orca vê 4 rodando + 3 processos livres", g["slots_now"]())
+        run[:] = [fan(), fan(), fan()]
+        for p_ in (1001, 1002, 1003, 1004): Path(g["JOBS"], f"{p_}.json").unlink(missing_ok=True)
+        r = b.walk(run, [w])[str(w["pid"])]
+        assert r and r["code"] == "cap" and (r["procs"], r["need"], r["budget"]) == (9, 1, 9), ("3 em leque enchem os 9 processos", r)
+        assert "9 de 9" in g["missing"](r, {"cap": 9}), g["missing"](r, {"cap": 9})
+        assert g["slots_now"]() == 3, ("o Orca não concede mais que o script", g["slots_now"]())
+        assert g["computed"]()["minJobs"] == 3, ("piso do Orca = os pesados que sempre cabem", g["computed"]()["minJobs"])
+        big = b.job("waiting", startedAt=None, cpu=3.0, samples=5)
+        assert b.walk(run[:2], [big])[str(big["pid"])] is None, "2 em leque + 1 em leque = 9: cabe"
+        (b.state / "config/max-jobs").write_text("5")
+        assert b.walk(run, [w])[str(w["pid"])] is None, "teto fixo do dono: só conta jobs"
+    check("teto conta processos: o tsc entra ao lado de 1 em leque; 3 em leque enchem; o Orca vê o mesmo teto", procs)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d: main(Path(d))

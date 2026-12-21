@@ -30,8 +30,8 @@ def job(pid, status="running", cpu=1.7, mem=2000, dur=2000, cpuS=0.0, **kw):
 
 def main(t):
     state = t / "state"; (state / "config").mkdir(parents=True)
-    (state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False}, "tune": {"flapHoldS": 60, "simUseRx": "zz-nunca-casa"}}))
-    (state / "fake-mem").write_text("30000"); (state / "fake-cpu").write_text("2")
+    (state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False}, "tune": {"flapHoldS": 60, "simUseRx": "zz-nunca-casa", "procsPerJob": 1, "endToEndGroupRx": ""}}))
+    (state / "fake-mem").write_text("30000"); (state / "fake-cpu").write_text("2"); (state / "fake-ncpu").write_text("12")  # a máquina do teste, não a do runner
     g = load_script(str(state))
     JOBS = Path(g["JOBS"])
     walk = lambda run, wait: g["admit_walk"]([str(j["pid"]) for j in wait], lambda p: False, run)[0]
@@ -160,7 +160,7 @@ def main(t):
         g["running_jobs"] = lambda: run; g["save"](g["SLOW"], "{}")
         for _ in range(8): Clock.t += 20; g["slow_pass"](Clock.t)
         assert g["slow_state"]().get("on"), jload_slow(g)
-        g["LINUX"] = True; (state / "fake-load").unlink(); (state / "fake-ncpu").unlink(); g["save"](g["SLOW"], "{}")
+        g["LINUX"] = True; (state / "fake-load").unlink(); (state / "fake-ncpu").write_text("12"); g["save"](g["SLOW"], "{}")
     check("Mac: carga por núcleo como PSI e ritmo lento ligam a lentidão", mac_slow)
 
     def mac():

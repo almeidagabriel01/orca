@@ -213,9 +213,12 @@ jobs:
             caso-lento.py
             correcoes.py
             cpu-reserva.py
+            cpu-teto.py
             fake.py
+            historico-corte.py
             lentidao-leve.py
             mac-livre.py
+            mac-rota.py
             regras.py
             reserva.py
           )

@@ -81,5 +81,29 @@ export const REAL_MEM_PARAMS: ParamDef[] = [
     'Commands whose result can be reused (regex)',
     'Only these reuse a recent passing result; deploy, build and install always run.',
     { regex: true }
+  ),
+  num(
+    'tune.histPsiMax',
+    60,
+    'estimate',
+    'History: crowded run, CPU pressure',
+    'A run whose average CPU pressure reached this is left out of the typical CPU (it got less CPU than it needed).',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
+    'tune.histLoadPerCore',
+    2,
+    'estimate',
+    'History: crowded run, load per core',
+    'A run whose average load per core reached this is left out of the typical CPU.',
+    { min: 0, step: 0.5 }
+  ),
+  num(
+    'tune.histCutoffTs',
+    0,
+    'estimate',
+    'History: cutoff date',
+    'Runs without measured load recorded before this epoch (seconds) count as crowded. 0 turns it off.',
+    { min: 0, step: 1 }
   )
 ]

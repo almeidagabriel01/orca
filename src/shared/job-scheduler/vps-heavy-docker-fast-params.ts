@@ -1,5 +1,5 @@
 import type { ParamDef } from './vps-heavy-param-types'
-import { num, text } from './vps-heavy-param-types'
+import { bool, num, text } from './vps-heavy-param-types'
 
 /** Controle de docker exec, blindagem da faixa --lane fast e contenção de sobrecarga crítica / IO PSI. */
 export const DOCKER_FAST_PARAMS: ParamDef[] = [
@@ -122,5 +122,66 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'Critical overload: pause after',
     'Seconds in sustained critical overload before pausing the lowest-priority non-sensitive job. 0 turns it off.',
     { min: 0, step: 10, unit: 's' }
+  ),
+  bool(
+    'tune.spreadLimit',
+    true,
+    'brake',
+    'Fan-out jobs: limit workers to their CPU share',
+    'At start, node --test gets --test-concurrency and vitest gets VITEST_MAX_WORKERS equal to the job CPU share (estimate or cores ÷ heavy jobs running and waiting).'
+  ),
+  bool(
+    'tune.cpuCap',
+    true,
+    'brake',
+    'CPU quota on the job causing CPU queueing',
+    'With a real CPU queue and jobs waiting, a job using more than its share gets CPUQuota equal to the share on its scope; removed when nobody waits. Needs cpu delegated to the user.'
+  ),
+  num(
+    'tune.capTol',
+    1.25,
+    'brake',
+    'CPU quota: tolerance over the share',
+    'A job is capped only when its real CPU passes this many times its share.',
+    { min: 1, step: 0.05 }
+  ),
+  num(
+    'tune.capHoldS',
+    60,
+    'brake',
+    'CPU quota: minimum hold',
+    'The quota stays at least this long; after it, with no CPU queue, it is removed even with jobs waiting.',
+    { min: 0, step: 10, unit: 's' }
+  ),
+  num(
+    'tune.procsPerJob',
+    0,
+    'admission',
+    'Processes per heavy command',
+    'Worker limit injected into each heavy command (node --test, vitest, gradle) and its CPU quota share. Automatic ceiling = (cores − 1) ÷ this; fast slots get the rest. 0 = from the machine (square root of the cores, at least 2).',
+    { min: 0, step: 1 }
+  ),
+  text(
+    'tune.endToEndGroupRx',
+    String.raw`playwright|\be2e\b|cypress|detox|maestro`,
+    'admission',
+    'E2E: one at a time',
+    'Commands matching this run in the "e2e" group, at most one at a time. Empty turns it off.',
+    { regex: true }
+  ),
+  bool(
+    'tune.fastReserve',
+    false,
+    'brake',
+    'Reserve CPU for fast jobs in the cgroup',
+    'Heavy jobs run in a sub-slice whose CPUQuota is ceiling × processes per command, so the rest stays for fast jobs. Turn on after measuring the new ceiling.'
+  ),
+  text(
+    'tune.gradleDaemonRx',
+    String.raw`GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon`,
+    'brake',
+    'Gradle and Kotlin daemons',
+    'Daemons started outside the queue: idle ones (CPU below the outside threshold) never take a slot by memory alone. Queue builds run without a daemon.',
+    { regex: true }
   )
 ]

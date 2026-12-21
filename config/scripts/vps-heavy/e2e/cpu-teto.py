@@ -1,0 +1,226 @@
+"""Job em leque (node --test, vitest): a fila mede a CPU real do escopo, limita o espalhamento à parte do job e, sob fila de CPU
+com alguém esperando, põe CPUQuota no job culpado em vez de só barrar os outros. Estado temporário, relógio real.
+Uso: python3 cpu-teto.py [caminho do vps-heavy]   (as partes com systemd rodam só se `systemd-run --user` funcionar)"""
+import json, os, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
+FAILED = []
+
+def check(name, fn):
+    try: r = fn(); print(("SKIP " if r == "skip" else "PASS ") + name, flush=True)
+    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:300]}", flush=True)
+
+def systemd_ok():
+    if not shutil.which("systemd-run"): return False
+    os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    return subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "true"], capture_output=True).returncode == 0
+
+def main(t):
+    state = t / "state"; (state / "config").mkdir(parents=True)
+    os.environ.update(HEAVY_STATE_DIR=str(state), VPS_HEAVY_NATIVE="0")
+    g = {"__name__": "lib", "__file__": str(SCRIPT)}
+    exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), g)
+    g["hardware"], g["max_jobs"] = (lambda: (12, 48000)), (lambda: 8)
+    JOBS, LOG = Path(g["JOBS"]), Path(g["Q"]) / "brake.log"
+    def job(pid, got, est=2.75, **kw):
+        d = {"pid": pid, "status": "running", "command": f"bash -c node --test {pid}", "cwd": "/tmp/x", "startedAt": time.time() - 300,
+             "est": {"cpu": est, "memMB": 800, "durationS": 59, "samples": 0}, "cpuNow": got, "cg": f"/sys/fs/cgroup/x/vh{pid}-1.scope", **kw}
+        (JOBS / f"{pid}.json").write_text(json.dumps(d)); return d
+    logs = lambda ev: [json.loads(l) for l in LOG.read_text().splitlines() if json.loads(l)["ev"] == ev] if LOG.exists() else []
+    me = os.getpid()  # alive() e is_wrapper(): o próprio teste faz papel de wrapper
+    g["is_wrapper"] = lambda p: True
+
+    def plan():
+        hw = g["hardware"]
+        for cores, want in ((12, (3, 3, 3)), (8, (3, 2, 2)), (4, (2, 1, 2)), (16, (4, 3, 4)), (1, (2, 1, 1))):
+            g["hardware"] = lambda c=cores: (c, 48000); p = g["cpu_plan"]()
+            assert (p["procs"], p["heavy"], p["fastCores"]) == want, (cores, p)
+        g["hardware"] = hw
+        cfg = state / "config" / "native.json"
+        try:
+            cfg.write_text(json.dumps({"tune": {"procsPerJob": 4}})); p = g["cpu_plan"]()
+            assert (p["procs"], p["heavy"], p["fastCores"]) == (4, 2, 4) and g["cpu_share"]() == 4.0, ("editável", p)
+            time.sleep(0.05); cfg.write_text(json.dumps({"tune": {"procsPerJob": 12}})); p = g["cpu_plan"]()  # mtime novo: o tune relê
+            assert (p["heavy"], p["fastCores"]) == (1, 1), ("um comando com a máquina toda: 1 pesado e ainda 1 rápido", p)
+        finally: cfg.unlink()
+        cs = g["ceiling_state"]; g["ceiling_state"] = lambda change=None: {"base": 7, "bonus": 2}
+        try: assert g["auto_slots"]() == 9, "teto de jobs = orçamento de processos (3 pesados × 3), mesmo com a memória deixando 9+"
+        finally: g["ceiling_state"] = cs
+        g["ceiling_state"] = lambda change=None: {"base": 5, "bonus": 0}
+        try: assert g["auto_slots"]() == 5, "a memória aprendida segura antes"
+        finally: g["ceiling_state"] = cs
+        assert g["fast_slots"]() == 3, "vagas rápidas = o que sobra"
+        (state / "config" / "fast-slots").write_text("5"); assert g["fast_slots"]() == 5, "vps-heavy fast-slots N vale"; (state / "config" / "fast-slots").unlink()
+    check("uma conta só: processos por comando, teto de pesados e reserva dos rápidos pela máquina, editáveis", plan)
+
+    def e2e_group():
+        ag = g["auto_group"]
+        assert ag("/w", "scripts/supabase-local.sh run -- npx playwright test x") == "e2e" and ag("/w", "npm run e2e") == "e2e" and ag("/w", "npx cypress run") == "e2e"
+        assert ag("/w", "npx tsc --noEmit") == "" and ag("/w", "npx eslint e2etools.ts") == "", "tsc e lint fora do grupo"
+        assert ag("/w", "npx eslint e2e/contas-extrato.e2e.ts src/a.ts") == "" and ag("/w", "npx prettier --check e2e/x.e2e.ts") == "", "caminho de arquivo e2e citado não é e2e"
+        assert ag("/w", "bash /tmp/fotos643.sh\ncd app && npx playwright test e2e/fotos.spec.ts") == "e2e", "script com playwright dentro"
+        wrap = "scripts/supabase-local.sh run -- /tmp/t.sh\n# Supabase local para a automação (testes, e2e, prints)\nexport E2E_SUPABASE_URL=$url  # o que web/e2e lê\nexec \"$@\""
+        assert ag("/w", wrap) == "" and ag("/w", wrap + "\nnpx playwright test") == "e2e", "comentário do script não é e2e; código é"
+        assert ag("/w", "node e2e/run-all.js") == "e2e" and ag("/w", "bash e2e/sessao.sh") == "e2e", "arquivo executado e script .sh continuam"
+        (state / "config" / "native.json").write_text(json.dumps({"tune": {"endToEndGroupRx": ""}}))
+        try: assert ag("/w", "npx playwright test") == "", "vazio desliga"
+        finally: (state / "config" / "native.json").unlink()
+        assert g["group_of"]({"group": "meu", "command": "npx playwright test"}) == "meu", "grupo pedido pelo dono vale"
+    check("e2e: no máximo 1 por vez (grupo e2e), editável", e2e_group)
+
+    def reserve():
+        calls, real = [], g["subprocess"].run
+        class Sp:
+            def __getattr__(self, k): return getattr(subprocess, k)
+            def run(self, a, **kw):
+                if a[0] == "systemctl": calls.append(a); return subprocess.CompletedProcess(a, 0)
+                return real(a, **kw)
+        g["subprocess"] = Sp(); c = {"cgroup": True, "nice": 10, "ioNice": 7, "memReserveMB": 1024, "cpuWeight": 400}
+        try:
+            if not systemd_ok(): return "skip"
+            assert "--slice=vpsheavy.slice" in g["cg_wrap"](["true"], c, True), "desligado (padrão): slice de sempre"
+            (state / "config" / "native.json").write_text(json.dumps({"tune": {"fastReserve": True}}))
+            assert "--slice=vpsheavy-pesada.slice" in g["cg_wrap"](["true"], c, True) and any("CPUQuota=900%" in x for a in calls for x in a), calls
+            assert "--slice=vpsheavy.slice" in g["cg_wrap"](["true"], c, False), "rápido fica fora do sub-slice"
+        finally:
+            g["subprocess"] = subprocess; p_ = state / "config" / "native.json"
+            if p_.exists(): p_.unlink()
+    check("reserva dos rápidos no cgroup: desligada por padrão; ligada, pesados no sub-slice com CPUQuota = teto × processos", reserve)
+
+    def spread():
+        sl, env = g["spread_limit"], {}
+        assert sl(["bash", "-c", "npx tsc && node --test $(cat l) > /tmp/o 2>&1"], 2.75, env)[2] == "npx tsc && node --test --test-concurrency=2 $(cat l) > /tmp/o 2>&1"
+        assert env["VITEST_MAX_WORKERS"] == env["VITEST_MAX_FORKS"] == env["VITEST_MAX_THREADS"] == env["VPS_HEAVY_CPUS"] == "2"
+        assert sl(["node", "--test", "a.js"], 3, {}) == ["node", "--test", "--test-concurrency=3", "a.js"]
+        assert sl(["/usr/bin/node", "--import", "tsx", "--test", "x"], 3, {})[0] == "/usr/bin/node", "argv com valor de opção solto: não mexe no lugar errado"
+        assert sl(["bash", "-c", "node --import tsx --test src/*.test.ts;echo"], 4, {})[2] == "node --import tsx --test --test-concurrency=4 src/*.test.ts;echo"
+        e2 = {"VITEST_MAX_WORKERS": "6"}
+        assert sl(["node", "--test", "--test-concurrency=8", "a"], 2, e2) == ["node", "--test", "--test-concurrency=8", "a"] and e2["VITEST_MAX_WORKERS"] == "6", "o que o dono escreveu vale"
+        for keep in (["node", "script.js", "--test"], ["bash", "-c", "node script.js --test"], ["bash", "-c", "mynode --test x"], ["npx", "tsc"]):
+            assert sl(keep, 2, {}) == keep, keep
+        assert sl(["node", "--test"], 0.4, {}) == ["node", "--test", "--test-concurrency=1"], "nunca abaixo de 1"
+        G = "-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process -Dorg.gradle.workers.max="
+        assert env["GRADLE_OPTS"] == G + "2", env  # sem variável com ponto no nome: o sh (dash) a apaga
+        assert env["TEST_MAX_WORKERS"] == env["E2E_WORKERS"] == env["TEST_CONCURRENCY"] == "2", "nomes que os projetos leem"
+        e5 = {"E2E_WORKERS": "1"}; sl(["npx", "playwright", "test"], 3, e5); assert e5["E2E_WORKERS"] == "1" and e5["TEST_MAX_WORKERS"] == "3", "o do dono vale"
+        e6 = {"GRADLE_OPTS": "-Dkotlin.compiler.execution.strategy=daemon"}; sl(["./gradlew"], 3, e6)
+        assert e6["GRADLE_OPTS"] == "-Dkotlin.compiler.execution.strategy=daemon -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=3", ("estratégia do dono vale", e6)
+        e3 = {"GRADLE_OPTS": "-Xmx2g"}; sl(["./gradlew", "assembleDebug"], 3, e3); assert e3["GRADLE_OPTS"] == "-Xmx2g " + G + "3", e3
+        e4 = {"GRADLE_OPTS": "-Dorg.gradle.workers.max=8 -Dorg.gradle.daemon=true"}; sl(["./gradlew"], 3, e4)
+        assert e4["GRADLE_OPTS"] == "-Dorg.gradle.workers.max=8 -Dorg.gradle.daemon=true -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process", "o que o dono escreveu vale"
+    check("node --test, vitest e gradle abrem só a parte do job; argumento de script e escolha do dono não mudam", spread)
+
+    def idle_daemon():
+        oh, g["tune"] = g["outside_heavy"], g["tune"]
+        d = "/usr/lib/jvm/java-21/bin/java -cp gradle-daemon-main.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.3.1"
+        assert not oh({"cpu": 0, "rssMB": 7600, "command": d}), "daemon do gradle ocioso com 7,6 GB: não ocupa vaga"
+        assert oh({"cpu": 380, "rssMB": 7600, "command": d}), "daemon de fora em uso (380%): ocupa vaga"
+        assert oh({"cpu": 0, "rssMB": 7600, "command": "node vite --port 4211"}), "outro processo grande segue ocupando"
+        assert not oh({"cpu": 5, "rssMB": 100, "command": "node x"})
+    check("daemon ocioso de fora não ocupa vaga só pela memória; em uso, ocupa", idle_daemon)
+
+    def cap():
+        fan, small = job(me, 11.0), None
+        g["running_jobs"] = lambda: [json.loads((JOBS / f"{me}.json").read_text())]
+        g["waiting_n"], g["cpu_queued"], g["critical_overload"] = (lambda: 3), (lambda: True), (lambda sig=None: [])
+        g["cpu_cap_pass"](time.time())
+        d = json.loads((JOBS / f"{me}.json").read_text())
+        assert d.get("cpuCap") == 3.0, d.get("cpuCap")  # 12 / (1 + 3)
+        c = logs("cap"); assert c and c[-1]["pid"] == me and c[-1]["got"] == 11.0, c
+        assert g["run_need"](d, 120) == 3.0, "a admissão conta o job pela cota, não pelo que ele tomava"
+        g["cpu_cap_pass"](time.time()); assert len(logs("cap")) == 1, "limitado não é limitado de novo"
+    check("fila de CPU, 3 esperando, job usa 11 núcleos: CPUQuota = 3 e o brake.log aponta o job", cap)
+
+    def lift():
+        g["waiting_n"] = lambda: 0
+        g["cpu_cap_pass"](time.time())
+        d = json.loads((JOBS / f"{me}.json").read_text())
+        assert "cpuCap" not in d and logs("cap-end"), d
+    check("ninguém esperando: a cota sai", lift)
+
+    def follow():
+        job(me, 11.0); g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: True)
+        g["cpu_cap_pass"](time.time()); assert json.loads((JOBS / f"{me}.json").read_text())["cpuCap"] == 3.0
+        g["cpu_queued"] = lambda: False
+        g["cpu_cap_pass"](time.time()); assert "cpuCap" in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU, mas antes de capHoldS: fica"
+        g["cpu_cap_pass"](time.time() + 61); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU por capHoldS: sai mesmo com gente esperando"
+        job(me, 11.0, cpuCap=3.0, cpuCapAt=int(time.time())); g["cpu_queued"] = lambda: True
+        (state / "config" / "native.json").write_text(json.dumps({"tune": {"cpuCap": False}}))
+        try:
+            g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "chave desligada: solta o que estava limitado"
+            g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "desligada: não limita"
+        finally: (state / "config" / "native.json").unlink()
+    check("a cota sai sem pressão e com a chave desligada", follow)
+
+    def no_cap():
+        job(me, 11.0)
+        g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: False)
+        g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU: não limita"
+        g["cpu_queued"], g["waiting_n"] = (lambda: True), (lambda: 0)
+        g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem ninguém esperando: não limita"
+        job(me, 3.5); g["waiting_n"] = lambda: 3
+        g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "3,5 ≤ 1,25 × 3: dentro da tolerância"
+        job(me, 11.0, lane="fast", startedAt=time.time()); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "faixa rápida não é limitada"
+        job(me, 1.6, est=1.0); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "1,6 contra parte 1: menos de 1 núcleo além, não vale a cota"
+        job(me, 11.0, command="scripts/supabase-local.sh run -- npx cypress run"); g["cpu_cap_pass"](time.time())
+        assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "e2e (cypress) é sensível a tempo: sem cota"
+        job(me, 11.0, docker=True); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "job com contêiner: sem cota"
+        job(me, 11.0, cpuCap=1.0, command="npx cypress run"); g["cpu_cap_pass"](time.time())
+        assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "cota antiga num sensível sai mesmo com gente esperando"
+    check("sem pressão, sem espera, dentro da tolerância, pouco além, faixa rápida, e2e ou contêiner: nada muda", no_cap)
+
+    def culprit():
+        job(me, 11.0)
+        g["running_jobs"] = lambda: [json.loads((JOBS / f"{me}.json").read_text())]
+        g["brake_signals"] = lambda: {"cpu": 80, "mem": 0, "memFull": 0, "io": 0, "ioSome": 2.6, "ioSome60": 7.7, "load": 3.0, "swapPct": 1, "swapIO": 0, "availMB": 40000}
+        g["outside_totals"] = lambda: {}
+        case = g["slow_case"](time.time(), None, 80)
+        assert case["factor"] == "cpu-fila", case["scores"]  # antes: disco 0,52 contra cpu-fila 0,23 (estimativa)
+        assert case["culprit"]["pid"] == me and case["culprit"]["got"] == 11.0, case.get("culprit")
+        assert any(f"culpado: job {me}" in x["why"] for x in logs("slow-case"))
+        g["rules_learn"](case); assert not Path(g["RULES"]).exists(), "culpado conhecido: nenhuma regra que barre todos"
+        job(me, 2.0); case = g["slow_case"](time.time(), None, 80)
+        assert "culprit" not in case, "dentro da estimativa: sem culpado"
+        g["rules_learn"](case); assert Path(g["RULES"]).exists(), "sem culpado a regra segue sendo aprendida como antes"
+    check("diagnóstico pela CPU real: culpado apontado e sem regra geral", culprit)
+
+    if not systemd_ok():
+        check("cota real no systemd", lambda: "skip"); check("CPU real do escopo com filhos curtos", lambda: "skip"); return
+    unit = f"vhteste{me}-{int(time.time())}"
+    burn = "while :; do for i in 1 2 3; do timeout 0.25 sh -c 'while :; do :; done' & done; wait; done"  # até o fim do teste: a janela sempre pega filhos
+    p = subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=vpsheavy.slice", f"--unit={unit}", "--", "bash", "-c", burn])
+    try:
+        time.sleep(1)
+        cg = g["cg_of"](p.pid); assert cg.endswith(f"{unit}.scope"), cg
+
+        def real():
+            job(me, 0.0, cg=cg); st = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}  # igual ao wrapper
+            for _ in range(3): g["sample"](me, p.pid, st); time.sleep(2.1)  # o snapshot tem cache de 2 s; a 1ª leitura do escopo só marca a base
+            got = json.loads((JOBS / f"{me}.json").read_text())["cpuNow"]
+            assert got >= 1.0, f"3 filhos de 0,25 s girando: o ps quase não os vê, o cpu.stat sim (cpuNow={got})"
+        check("CPU real do escopo com filhos curtos (antes ~0)", real)
+
+        def quota():
+            sd, g["SD"] = g["SD"], ""
+            try:
+                assert g["set_quota"]({"cg": cg}, 1.5), "systemctl set-property"
+                assert Path(cg, "cpu.max").read_text().split() == ["150000", "100000"]
+                assert g["set_quota"]({"cg": cg}, None), "solta"
+                m = Path(cg, "cpu.max").read_text().split() if Path(cg, "cpu.max").exists() else ["max"]
+                assert m[0] == "max" or int(m[0]) >= g["hardware"]()[0] * int(m[1]), ("solta: sem cpu.max, max ou todos os núcleos", m)
+                class NoEmpty:  # systemd que recusa CPUQuota= vazio: solta com todos os núcleos
+                    def __getattr__(self, k): return getattr(subprocess, k)
+                    def run(self, a, **kw): return subprocess.CompletedProcess(a, 1) if a[-1] == "CPUQuota=" else subprocess.run(a, **kw)
+                g["set_quota"]({"cg": cg}, 1.5); real, g["subprocess"] = g["subprocess"], NoEmpty()
+                try: assert g["set_quota"]({"cg": cg}, None) and Path(cg, "cpu.max").read_text().split() == [str(g["hardware"]()[0] * 100000), "100000"], Path(cg, "cpu.max").read_text()
+                finally: g["subprocess"] = real
+                assert not g["set_quota"]({"cg": ""}, 2), "sem escopo: não finge"
+            finally: g["SD"] = sd
+        check("cota real no systemd: CPUQuota grava cpu.max e solta", quota)
+    finally:
+        p.kill(); subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], capture_output=True); p.wait()
+
+with tempfile.TemporaryDirectory() as d: main(Path(d))
+sys.exit(1 if FAILED else 0)

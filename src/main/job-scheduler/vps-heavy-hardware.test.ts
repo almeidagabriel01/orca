@@ -47,9 +47,9 @@ type Values = {
   tune: Record<string, number>
 }
 
+// fastSlots fica de fora: é o resto da conta inteira (núcleos − pesados × processos) e sobe e desce com os núcleos.
 const quantities = (v: Values): number[] => [
   v.slots,
-  v.fastSlots,
   v.minJobs,
   v.brake.guaranteeJobs,
   v.brake.shortExtra,
@@ -74,6 +74,7 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
       for (const n of [...quantities(v), ...Object.values(v.brake), ...Object.values(v.tune)]) {
         expect(Number.isFinite(n) && n > 0, at).toBe(true)
       }
+      expect(v.fastSlots, at).toBeGreaterThan(0)
       expect(v.brake.freeMemMB, at).toBeLessThan(v.brake.freeMemOkMB)
       expect(v.brake.freeMemOkMB, at).toBeLessThan(v.tune.marginMB)
       for (const reserve of [v.tune.marginMB, v.brake.memReserveMB, v.brake.stallSlackMB]) {
@@ -125,7 +126,7 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
   // Prazo maior: roda o script Python de verdade numa grade ou fila de máquinas.
   it('troca de máquina vale na primeira decisão; histórico e mistura antigos se ajustam', async () => {
     const out = await model<{
-      changes: { first: number; learned: number }[]
+      changes: { first: number; learned: number; budget: number }[]
       scales: { cpu: number; memMB: number }
       fixed: { cpu: number; memMB: number }
       comboBig: number
@@ -135,7 +136,7 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     }>('swap')
     const [small, big, back, tiny] = out.changes
     for (const change of out.changes) {
-      expect(change.first).toBe(change.learned)
+      expect(change.first).toBe(Math.min(change.learned, change.budget))
     }
     expect(big.first).toBeGreaterThan(small.first)
     expect(back.first).toBe(small.first)
@@ -177,7 +178,8 @@ describe.skipIf(process.platform === 'win32')('vps-heavy em qualquer hardware', 
     const hardware = VPS_HEAVY_PARAMS.filter((p) => p.hw).map((p) => p.path)
     expect(computed['brake.guaranteeJobs']).toBe(8)
     expect(computed['tune.marginMB']).toBe(4955)
-    expect(computed.minJobs).toBe(10)
+    // Piso do Orca: os pesados que sempre cabem com a parte inteira de cada um, (16 − 1) ÷ 4.
+    expect(computed.minJobs).toBe(3)
     expect(hardware.filter((p) => computed[p] === null)).toEqual([])
     await patchNative(dir, { 'brake.guaranteeJobs': 3 })
     expect((await readParams(dir))['brake.guaranteeJobs']).toBe(3)

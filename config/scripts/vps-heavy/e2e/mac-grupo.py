@@ -50,7 +50,7 @@ def main(t):
     subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
     lock = t / "mac-sim-lock"; lock.write_text("")
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
-              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1,
+              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macProbeGapS": 0,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
     def conf_set(**kw): (state / "config/native.json").write_text(json.dumps({**native, **kw}))
@@ -58,11 +58,11 @@ def main(t):
     os.chdir(repo)
     s = runpy.run_path(str(SCRIPT))
 
-    def job(argv, **kw):  # job esperando só a vaga do grupo e2e (direto no estado, para o group_move)
+    def job(argv, **kw):  # job esperando só a vaga do grupo e2e (direto no estado, para o mac_move)
         d = {"pid": 4242, "status": "waiting", "cwd": str(repo), "argv": argv, "command": " ".join(argv), "lastWait": "group",
              "queuedAt": time.time(), "est": {"samples": 3, "durationS": 600, "memMB": 500, "cpu": 1}, **kw}
         (state / "jobs/4242.json").write_text(json.dumps(d))
-    gm = lambda **kw: s["group_move"]("4242", {**s["native_conf"](), **kw})
+    gm = lambda **kw: s["mac_move"]("4242", {**s["native_conf"](), **kw})
     job(["bash", "-c", "scripts/e2e.sh"])
     req, why = gm()
     ok("repo em macMoveRepos, Mac livre: pede o move-host pelo espelho", req and req["mirror"] and req["auto"] and why is None, (req, why))
@@ -78,13 +78,16 @@ def main(t):
     job(["bash", "-c", "scripts/e2e.sh supabase"], est={"samples": 3, "durationS": 600, "memMB": 1500, "cpu": 1})
     ok("job com Supabase que cabe no Docker do Mac: vai", gm()[0] is not None, gm())
     (bin_ / "docker").unlink()
+    job(["bash", "-c", "scripts/e2e.sh"], lastWait="order")
+    ok("espera que não é de recurso (a vez na ordem): nada", gm() == (None, None))
     job(["bash", "-c", "scripts/e2e.sh"], lastWait="cpu")
-    ok("espera outra coisa além do grupo: nada", gm() == (None, None))
+    ok("espera CPU, mas a vaga do Orca ainda é pedida: o planejador do Orca escolhe", s["mac_move"]("4242", s["native_conf"](), False) == (None, None))
+    ok("espera CPU e macMoveAll desligado: nada", gm(macMoveAll=False) == (None, None))
     job(["bash", "-c", "scripts/e2e.sh"])
     with open(lock) as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         req, why = gm()
-    ok("trava do simulador no Mac: fica, com o motivo", req is None and why.startswith("Mac sem folga: trava "), why)
+    ok("trava do simulador no Mac não barra quem não usa simulador", req is not None, why)
     (mac / "jobs").mkdir(exist_ok=True)
     (state / "jobs/4242.json").unlink()
 

@@ -1,5 +1,5 @@
 import type { ParamDef } from './vps-heavy-param-types'
-import { num, text } from './vps-heavy-param-types'
+import { bool, num, text } from './vps-heavy-param-types'
 
 /** Mac livre usado de verdade: cópia de /tmp e do home, trava só para simulador, nova tentativa,
  *  VPS cheia vai ao Mac e aviso de job muito acima da estimativa (14/12/2026). */
@@ -59,5 +59,43 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     'Repeat the overrun warning after',
     'Least time between two warnings about the same job in brake.log.',
     { min: 60, step: 60, unit: 's' }
+  ),
+  bool(
+    'macMoveAll',
+    true,
+    'mac',
+    'Send waiting jobs to the Mac',
+    'A job that waits here for a resource (slot, CPU, memory, brake, measurement, slowness) goes to the Mac on its own when it ends earlier there, counting the mirror setup and the Mac duration of past runs. Off: only macMoveGroups.'
+  ),
+  bool(
+    'macBack',
+    true,
+    'mac',
+    'Bring jobs back from the Mac',
+    'A job sent to the Mac that still waits in the Mac queue comes back here when this host has room and it ends earlier here. At most one trip there and one back per job.'
+  ),
+  num(
+    'macBackDwellS',
+    0,
+    'mac',
+    'Wait on the Mac before coming back',
+    'How long a sent job must wait in the Mac queue before it can come back. 0 = twice the check interval, at least 60 s.',
+    { min: 0, step: 10, unit: 's' }
+  ),
+  num(
+    'macBackCheckS',
+    30,
+    'mac',
+    'Mac queue check interval',
+    'How often this host reads the Mac queue for a job it sent there.',
+    { min: 5, step: 5, unit: 's' }
+  ),
+  num(
+    'macProbeGapS',
+    5,
+    'mac',
+    'Gap between Mac probes',
+    'Waiting jobs probe the Mac one at a time, at most once per this interval, so they do not all open ssh at once.',
+    { min: 0, step: 1, unit: 's' }
   )
 ]

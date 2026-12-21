@@ -30,7 +30,7 @@ def job(pid, status="running", cpu=1.7, mem=2000, dur=2000, cpuS=0.0, **kw):
 
 def main(t):
     state = t / "state"; (state / "config").mkdir(parents=True)
-    (state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False}, "tune": {"flapHoldS": 60, "simUseRx": "zz-nunca-casa", "procsPerJob": 1, "endToEndGroupRx": ""}}))
+    (state / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False}, "tune": {"flapHoldS": 60, "simUseRx": "zz-nunca-casa", "procsPerJob": 1, "endToEndGroupRx": "", "strictAlone": True}}))
     (state / "fake-mem").write_text("30000"); (state / "fake-cpu").write_text("2"); (state / "fake-ncpu").write_text("12")  # a máquina do teste, não a do runner
     g = load_script(str(state))
     JOBS = Path(g["JOBS"])
@@ -192,7 +192,7 @@ def main(t):
         idle = subprocess.Popen(["bash", "-c", "exec -a 'simctl-zz io recordVideo' sleep 30"])
         spin = None
         try:
-            time.sleep(0.3)
+            time.sleep(3)  # % de CPU de vida inteira: o início do bash passa de 1% nos primeiros décimos com a máquina carregada
             assert g["mac_ready"](conf, "mac", 1000) == [], "cliente parado"
             spin = subprocess.Popen(["bash", "-c", "exec -a 'simctl-zz spawn' python3 -c 'while 1: pass'"]); time.sleep(1.5)
             assert any("simulador" in b for b in g["mac_ready"](conf, "mac", 1000)), "cliente usando CPU"

@@ -4,7 +4,7 @@
 set -u
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/s/config $T/w; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; S=$T/s; echo 6 > $C/max-jobs
-echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"sessionMaxWaiting":0}}' > $C/native.json
+echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"strictAlone":true,"sessionMaxWaiting":0}}' > $C/native.json
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $S/fake-brake.json
 echo '{"sleep 40":{"durationS":40,"samples":4},"sleep 5":{"durationS":5,"samples":4},"sleep 90":{"durationS":90,"samples":4}}' > $S/fake-est.json
 echo 30000 > $S/fake-mem; echo 0.5 > $S/fake-cpu

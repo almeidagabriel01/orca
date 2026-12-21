@@ -4,7 +4,7 @@
 set -u
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/s/config $T/w; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; S=$T/s; echo 4 > $C/max-jobs
-echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3,"idleCaseS":4,"idleCaseFreeMB":100,"measureRx":"fakemeasure","strictRx":"lighthouse"}}' > $C/native.json
+echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"strictAlone":true,"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3,"idleCaseS":4,"idleCaseFreeMB":100,"measureRx":"fakemeasure","strictRx":"lighthouse"}}' > $C/native.json
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $S/fake-brake.json
 echo 30000 > $S/fake-mem; echo 0.5 > $S/fake-cpu
 trap 'pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
@@ -85,7 +85,7 @@ ok "hold mediu e parou: os outros entram" 'until_ "[ \"\$(st \"sleep 91\")\" = r
 $V release --key m1 >/dev/null 2>&1; kill $W 2>/dev/null; clean
 
 # 7. padrões de fábrica (sem trocar measureRx nem strictRx): a medição chamada direto segura; --only lighthouse-1 não; lhci e chrome --headless seguram
-echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3}}' > $C/native.json
+echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"strictAlone":true,"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3}}' > $C/native.json
 echo 'sleep 40' > $T/w/perf/medir.sh; run sh perf/medir.sh; until_ '[ "$(st "perf/medir.sh")" = running ]' 30
 run sleep 91; sleep 9
 ok "padrão: perf/medir chamado direto é a medição e segura a fila" '[ "$(st "sleep 91")" = waiting ]'

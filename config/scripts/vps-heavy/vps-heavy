@@ -1366,8 +1366,10 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     for rj_ in run:
         if rj_.get("dockerExec") and not is_idle(rj_) and not paused_marker(rj_["pid"]):
             dexec_counts[rj_["dockerExec"]] = dexec_counts.get(rj_["dockerExec"], 0) + 1
-    if any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
-    res = reservation(keep, blocked, run, stamp=me_pid is not None)
+    solo = tune("strictAlone")
+    if solo and any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
+    meas_on = next((d for d in run if strict_holds(d) and not is_idle(d)), None)  # sem strictAlone: uma medição por vez
+    res = reservation(keep, blocked, run, stamp=me_pid is not None) if solo else None
     starve, last = None, None  # o 1º que espera recurso há mais que o limite dele reserva a vaga: pesado novo não passa à frente
     for p in keep:
         if last is not None and starve is None: starve = starve_of(last, out.get(last), now)
@@ -1376,7 +1378,11 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         if stop: out[p] = stop; continue
         if crit: out[p] = {"code": "overload", "why": crit}; head = False; continue
         if starve and not d.get("oneProc"): out[p] = starve; head = False; continue
-        e = est_of(d); w = job_procs(d, e["cpu"])
+        e = est_of(d)
+        if not solo and is_strict(d):
+            if meas_on: out[p] = {"code": "strict", "pid": int(meas_on["pid"])}; continue
+            e = {**e, "cpu": float(meas_cores(d))}  # reserva os núcleos dela, e só eles
+        w = job_procs(d, e["cpu"])
         lk = ext_lock(d)
         if lk and lock_busy(lk): out[p] = {"code": "lock", "path": os.path.basename(lk)}; continue  # trava externa ocupada: nem entra
         dexec, dexec_max = d.get("dockerExec"), tune("dockerExecMaxPerContainer")
@@ -1401,7 +1407,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
         sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl if cpu + w > lim_ else {}) or rule_wait(d, e, n, now, cpu + w <= lim_)  # nada da fila rodando: processo de fora não segura
         if sw_: out[p] = sw_; head = False; continue
-        if is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
+        if solo and is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
             mine = bool(res) and res["pid"] == int(p)
             # sem reserva (presa, ou pausa entre medições) não passa à frente de ninguém
             alone = not meas_busy(run) and None not in out.values() and (mine or not res and not any(q != p and not blocked(q) and not is_strict(load(q) or {}) for q in keep))
@@ -1442,7 +1448,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             out[p] = {"code": "memory", "needMB": e["memMB"], "freeMB": int(short_free)} if e["memMB"] > short_free else {"code": "cap"}
             continue
         fits = (e["memMB"] <= free and room(w) and (not small or e["durationS"] <= tune("smallS"))
-                and (cpu_ok(d, e) or sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl and not queued and not sens))  # o mínimo garantido só vale com folga real
+                and (cpu_ok(d, e) or sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl and not queued and not sens and not is_strict(d)))  # o mínimo garantido só vale com folga real; a medição quer os núcleos de verdade
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
         if floor or fits:  # piso: nada pesado roda
             floor, free, cpu, own, n, out[p] = False, free - e["memMB"], cpu + e["cpu"], own + e["cpu"], n + 1, None
@@ -1472,16 +1478,19 @@ STARVE = f"{Q}/starve.json"
 STARVE_CODES = ("cpu", "cap", "memory", "slow")  # falta de recurso que outro job terminar resolve (grupo, trava, regra e combinação não)
 def starve_limit(e):  # quanto o 1º da fila espera antes de reservar: starveS, ou a duração típica dele
     return tune("starveS") or e.get("p50S") or e.get("durationS") or 0
+def meas_cores(d):  # núcleos que a medição reserva: a CPU dela no histórico (ou a medida agora, a maior), arredondada para cima
+    return max(1, math.ceil(max(est_of(d)["cpu"], d.get("cpuNow") or 0)))
 def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recurso há mais que o limite dele
     if not w or w.get("code") not in STARVE_CODES: return None
     d = load(p) or {}
     if is_fast(d) or d.get("status") != "waiting": return None
     waited = now - (d.get("queuedAt") or now)
-    lim = starve_limit(est_of(d))
-    return {"code": "starve", "pid": int(p), "waitS": int(waited), "limitS": int(lim)} if lim and waited >= lim else None
+    meas = is_strict(d) and not tune("strictAlone")  # medição esperando núcleos: reserva já; a faixa rápida segue fora deles
+    lim = 0 if meas else starve_limit(est_of(d))
+    return {"code": "starve", "pid": int(p), "waitS": int(waited), "limitS": int(lim), **({"meas": True} if meas else {})} if meas or lim and waited >= lim else None
 def starve_hold(d):  # faixa rápida que não é de 1 processo espera a reserva do 1º da fila
     st = jload(STARVE, {})
-    if d.get("oneProc") or not st.get("pid") or str(st["pid"]) == str(d.get("pid")) or time.time() - st.get("ts", 0) > 30 or not alive(str(st["pid"])): return None
+    if d.get("oneProc") or st.get("meas") or not st.get("pid") or str(st["pid"]) == str(d.get("pid")) or time.time() - st.get("ts", 0) > 30 or not alive(str(st["pid"])): return None
     return {k: v for k, v in st.items() if k != "ts"}
 
 TUNE_DEF.update({
@@ -1879,7 +1888,7 @@ def reason(w, cap):
             "settle": lambda: f"freio de memória oscilou {w['flaps']}x em {tune('flapWindowS') // 60:g} min: calma de mais {w['leftS']}s antes de admitir",
             "dedupe": lambda: f"mesmo comando que {w['pid']}; reaproveita o resultado",
             "rule": lambda: f"regra aprendida {w['id']}: {w['why']}",
-            "starve": lambda: f"vaga reservada para o job {w['pid']}, que espera há {w['waitS'] // 60} min (limite {w['limitS'] // 60} min)",
+            "starve": lambda: f"núcleos reservados para a medição {w['pid']}" if w.get("meas") else f"vaga reservada para o job {w['pid']}, que espera há {w['waitS'] // 60} min (limite {w['limitS'] // 60} min)",
             "overload": lambda: f"sobrecarga crítica ({', '.join(w.get('why') or [])}); novas admissões travadas",
             "pressure": lambda: f"pressão alta ({', '.join(w.get('why') or [])}); faixa rápida limitada a {w.get('max', 1)}",
             "docker-exec": lambda: f"limite de {w['max']} docker exec simultâneos no contêiner {w['container']} ({w['running']} rodando)",
@@ -2356,6 +2365,7 @@ TUNE_DEF.update({
     "measureLearn": True,  # job só por texto que acabou sem medir: a família passa a entrar como comum
     "measureLearnKeep": 500,
     "measureLinkS": 900,  # hold de medição aberto neste tempo depois de um job do mesmo diretório: aprende a família dele
+    "strictAlone": False,  # True: a medição roda sozinha (modo antigo: segura a fila e a faixa rápida). False: reserva só os núcleos dela (CPU do histórico)
     "measurePauseEntrants": True,  # a medição começou com jobs que entraram durante a soltura: congela até acabar
     "idleCaseS": 600,  # espera por motivo que não é recurso, com memória e CPU sobrando: grava e avisa
     "idleCaseFreeMB": 4096,
@@ -2424,7 +2434,7 @@ def meas_rescan(d):  # sob control.lock: lê de novo antes de soltar a fila (a a
     save_job(d)
 def meas_rise(d):  # começou a medir: desfaz o aprendizado e congela quem entrou durante a soltura
     if d.get("loose"): learn_set(d.get("family"), None)
-    if tune("measurePauseEntrants"): meas_pause(d)
+    if tune("measurePauseEntrants") and tune("strictAlone"): meas_pause(d)
 def meas_pause(d):  # congela só quem começou depois dele e passa nas exclusões do freio (pausable: deploy, grupo, trava, docker, teste...); o resto fica em meas.dirty
     c, t0, dirty, now = dict(brake_conf(True), reclaim=False), d.get("startedAt") or 0, [], time.time()
     for o in running_jobs():
@@ -3177,12 +3187,13 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     if me not in keep and not is_fast(d): keep.append(me)
     for j in rj:
         if j.get("textual") and not strict_holds(j) and time.time() - (j.get("meas") or {}).get("rescanAt", 0) >= 2: meas_rescan(j)  # uma leitura por 2 s para todos que esperam  # vai soltar a fila: confere a árvore agora, sob a trava
-    if any(strict_holds(j) and not is_idle(j) for j in rj):
+    if tune("strictAlone") and any(strict_holds(j) and not is_idle(j) for j in rj):
         try: idle_note(me, {p: {"code": "strict"} for p in keep}, rj)
         except Exception: pass
         if jload(RESERVE, {}).get("n"): meas_chain(False)  # a pausa entre medições conta de quando a última segurou a fila
         log_decision(d, {"code": "strict"}, False); return "wait"  # medição roda sozinha: ninguém começa, nem a faixa rápida
-    keep = [p for p in keep if not is_strict(load(p) or {})] + [p for p in keep if is_strict(load(p) or {})]  # medição sempre no fim
+    first = not tune("strictAlone")  # medição: no fim (modo sozinha, com a janela reservada) ou na frente (reserva os núcleos dela)
+    keep = [p for p in keep if is_strict(load(p) or {}) == first] + [p for p in keep if is_strict(load(p) or {}) != first]
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
         crit = critical_overload()
         if crit: log_decision(d, {"code": "overload", "why": crit}, False); return "wait"
@@ -3192,7 +3203,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         sv = starve_hold(d) if fused >= fast_slots() else None  # vaga rápida livre usa os núcleos dela, não os da reserva
         if sv: log_decision(d, sv, False); return "wait"
         fw = fast_waiters()
-        res, sc = reservation(keep, blocked, rj, stamp=True), brake_conf(True)
+        res, sc = reservation(keep, blocked, rj, stamp=True) if tune("strictAlone") else None, brake_conf(True)
         held = lambda p: bool(res) and not fits_before(load(p) or {}, est_of(load(p) or {}), res, sc)
         if held(me): log_decision(d, reserved_wait(res), False); return "wait"
         own = lambda p: p != me and (load(p) or {}).get("lastWait") in ("docker-exec", "starve")  # espera só dele: não segura os de trás

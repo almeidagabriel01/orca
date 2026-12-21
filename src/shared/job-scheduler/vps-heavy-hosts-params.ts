@@ -257,10 +257,29 @@ export const HOSTS_PARAMS: ParamDef[] = [
     step: 1,
     unit: 'days'
   }),
-  num('macMirrorKeep', 8, 'mac', 'Mirrors kept', 'At most this many mirrors stay on disk.', {
-    min: 0,
-    step: 1
-  }),
+  num(
+    'macMirrorKeep',
+    0,
+    'mac',
+    'Mirrors per repo',
+    'At most this many mirrors per repo. 0 = from the Mac: its queue slots, within the free disk share below.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'macMirrorDiskShare',
+    0.5,
+    'mac',
+    'Disk share for mirrors',
+    'With the automatic number, mirrors may use up to this share of the Mac free disk.',
+    { min: 0.05, max: 1, step: 0.05 }
+  ),
+  bool(
+    'macNoClone',
+    true,
+    'mac',
+    'Repos without a Mac clone',
+    'A repo with no clone on the Mac still goes: the mirror comes from origin and a bundle from here.'
+  ),
   num(
     'macMaxMB',
     200,

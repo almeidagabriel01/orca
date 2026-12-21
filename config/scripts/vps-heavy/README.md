@@ -101,25 +101,27 @@ preparo: espera na VPS e tenta o Mac de novo. Falhou no Mac: a VPS repete e vale
 passar, esse comando não volta ao Mac por `macBadDays`.
 Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o OrbStack é ligado.
 
-| chave                                  | padrão                                | o que é                                |
-| -------------------------------------- | ------------------------------------- | -------------------------------------- |
-| `offload`                              | `true`                                | `false` nunca manda                    |
-| `macPeer`                              | `mac`                                 | nome no arquivo `peers`                |
-| `macRoots` / `macScanDepth`            | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                  |
-| `macAllow` / `macDeny`                 | ver `MAC_ALLOW`/`MAC_DENY` no script  | regex sobre o comando e os scripts     |
-| `macMinS`                              | `60`                                  | mais curto que isso fica na VPS        |
-| `macColdS`                             | `240`                                 | preparo estimado sem dependências lá   |
-| `macVerifyFailure` / `macBadDays`      | `true` / `14`                         | repetir na VPS o que falhou no Mac     |
-| `macLocks`                             | `~/.mac-sim-lock`, `~/.mac-emu-lock`  | ocupada: não vai                       |
-| `macMirrorRoot`                        | `~/.cache/vps-heavy-mirrors`          | pasta dos espelhos                     |
-| `macMirrorDays` / `macMirrorKeep`      | `7` / `8`                             | limpeza dos espelhos                   |
-| `macMaxMB`                             | `200`                                 | máximo de arquivos alterados enviados  |
-| `macExistsTtlS`                        | `600`                                 | validade da resposta "há clone no Mac" |
-| `macCheckTimeoutS` / `macPrepTimeoutS` | `20` / `900`                          | prazos                                 |
-| `macDockerWaitS`                       | `90`                                  | espera o Docker subir                  |
-| `macRetryCodes`                        | `[126,127,255]`                       | códigos de falha de infraestrutura     |
+| chave                                  | padrão                                | o que é                                   |
+| -------------------------------------- | ------------------------------------- | ----------------------------------------- |
+| `offload`                              | `true`                                | `false` nunca manda                       |
+| `macPeer`                              | `mac`                                 | nome no arquivo `peers`                   |
+| `macRoots` / `macScanDepth`            | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                     |
+| `macAllow` / `macDeny`                 | ver `MAC_ALLOW`/`MAC_DENY` no script  | regex sobre o comando e os scripts        |
+| `macMinS`                              | `60`                                  | mais curto que isso fica na VPS           |
+| `macColdS`                             | `240`                                 | preparo estimado sem dependências lá      |
+| `macVerifyFailure` / `macBadDays`      | `true` / `14`                         | repetir na VPS o que falhou no Mac        |
+| `macLocks`                             | `~/.mac-sim-lock`, `~/.mac-emu-lock`  | ocupada: não vai                          |
+| `macMirrorRoot`                        | `~/.cache/vps-heavy-mirrors`          | pasta dos espelhos                        |
+| `macMirrorDays` / `macMirrorKeep`      | `7` / `0`                             | limpeza; espelhos por repo (0 = pelo Mac) |
+| `macMaxMB`                             | `200`                                 | máximo de arquivos alterados enviados     |
+| `macExistsTtlS`                        | `600`                                 | validade da resposta "há clone no Mac"    |
+| `macCheckTimeoutS` / `macPrepTimeoutS` | `20` / `900`                          | prazos                                    |
+| `macDockerWaitS`                       | `90`                                  | espera o Docker subir                     |
+| `macRetryCodes`                        | `[126,127,255]`                       | códigos de falha de infraestrutura        |
 
 - **E2E esperando só a vaga do grupo (`macMoveGroups`, padrão `["e2e"]`; 21/12/2026):** o grupo e2e roda um por vez. O job de um repo de `macMoveRepos` que espera só essa vaga vai sozinho ao Mac pelo mesmo caminho do `move-host` (espelho). Condições: clone do repo no Mac, Mac com folga (memória e CPU do `heavy ls` de lá, travas `macLocks`, simulador, nenhum job do mesmo grupo lá), nenhum arquivo de `/tmp` da VPS no comando e a vaga daqui livre só depois do preparo no Mac. A conferência repete a cada `macPrepRetryS`; o preparo que falha dobra a espera, até `macPrepRetries`. Não deu: o `ls` diz `não vai ao Mac: <motivo>`.
+- **Espelho sem depender do clone do Mac (21/12/2026):** a trava do simulador só barra o preparo de job que usa o simulador; o envio automático continua conferindo as travas antes (regra de 15/12). Com a trava ocupada, o espelho não toca no clone de lá: sai do origin e do bundle daqui. Projeto sem clone no Mac também ganha espelho assim (`macNoClone`). Commit que falta no espelho vem pelo sha (do clone, com `uploadpack.allowAnySHA1InWant`, ou do origin): buscar `refs/*` do clone quebrava no APFS com refs que diferem só na caixa ("migrate to reftables").
+- **Número de espelhos pelo Mac (`macMirrorKeep` 0, `macMirrorDiskShare` 0,5):** cada preparo mede o espelho (`.git/vh-size`), o disco livre e as vagas da fila do Mac. Por repo: as vagas de lá, sem passar da fração do disco livre. Antes da 1ª medida: um a mais que os de agora.
 - **Motivo exato no `ls`:** job que não pode ir ao Mac mostra o porquê (`usa e2e (macDeny)`, `projeto sem clone no Mac`, `/tmp/x.sh cita /tmp/y, que não vai ao Mac`, `exclusivo`, `medição`...).
 
 ## O que roda no Mac e o que não

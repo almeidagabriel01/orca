@@ -116,5 +116,23 @@ def main(t: Path):
         assert g["tick"](me) == "first", "o da frente espera só o docker exec dele: não segura os de trás"
     check("rápido da frente preso por motivo só dele não segura a faixa rápida", cabeca_presa_nao_segura)
 
+    def reserva_nao_segura_vaga_livre():  # 21/12 14:11: biome && tsc (não é de 1 processo) esperou 6 min a reserva com as 3 vagas rápidas livres
+        for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
+        me = str(os.getpid())
+        g["alive"] = lambda p: str(p) in (me, "7100")
+        g["is_wrapper"] = lambda p: str(p) == me
+        Path(g["STARVE"]).write_text(json.dumps({"code": "starve", "pid": 7100, "waitS": 467, "ts": Clock.t}))
+        g["save_job"]({"pid": int(me), "status": "waiting", "lane": "fast", "command": "bunx biome format x && bunx tsc", "cwd": "/tmp", "sched": 2,
+                       "queuedAt": int(Clock.t), "est": {"memMB": 100, "cpu": 0.5, "durationS": 45, "samples": 3}})
+        assert g["tick"](me) == "first", "vaga rápida livre: a reserva do 1º pesado não segura"
+        g["save_job"]({**g["load"](me), "status": "waiting", "lastWait": None})
+        g["fast_slots"] = lambda: 0
+        g["tick"](me)
+        rows = [json.loads(l) for l in Path(g["DECISIONS"]).read_text().splitlines()]
+        r = next(x for x in reversed(rows) if x["code"] == "starve")
+        assert r["pid"] == int(me) and r["by"] == 7100, ("a linha da decisão é do job que espera; o da reserva vai em by", r)
+        Path(g["STARVE"]).unlink()
+    check("reserva do 1º pesado não segura vaga rápida livre; decisão com o pid certo", reserva_nao_segura_vaga_livre)
+
 with tempfile.TemporaryDirectory() as d: main(Path(d))
 sys.exit(1 if FAILED else 0)

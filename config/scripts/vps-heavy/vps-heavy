@@ -2792,13 +2792,16 @@ try:
     except OSError: stop(4, "espelho em uso por um job que segue rodando")
     git("remote", "set-url", "origin", q["origin"])
     bundle = os.path.join(tmp, "head.bundle")
-    if q.get("base") and subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["base"]], capture_output=True).returncode:
-        git("fetch", "-q", "--no-tags", "origin", q["base"])
-    def want(shas):  # só os commits que faltam, pelo sha: buscar refs/* do clone quebra no APFS (refs que diferem só na caixa)
+    def want(shas, code=5):  # só os commits que faltam, pelo sha: buscar refs/* do clone quebra no APFS (refs que diferem só na caixa)
+        err = ""
         for src in ([clone] if clone else []) + ["origin"]:
             up = ["--upload-pack", "git -c uploadpack.allowAnySHA1InWant=true upload-pack"] if src == clone else []
-            if not subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", *up, src, *shas], capture_output=True).returncode: return
-        stop(5, "git fetch: commits que faltam (" + " ".join(x[:10] for x in shas[:3]) + ") nem no clone do Mac nem no origin")
+            r = subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", *up, src, *shas], capture_output=True, text=True)
+            if not r.returncode: return
+            err = r.stderr.strip()
+        stop(code, "git fetch: commits que faltam (" + " ".join(x[:10] for x in shas[:3]) + ") nem no clone do Mac nem no origin: " + err)
+    if q.get("base") and subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["base"]], capture_output=True).returncode:
+        want([q["base"]], 6)  # 6: a VPS manda o bundle inteiro (o Mac não alcança o origin)
     if os.path.exists(bundle):
         bref = q.get("bref") or "HEAD"
         if subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, bref], capture_output=True).returncode:
@@ -3016,7 +3019,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
         # sem nada que falte lá, o git recusa o bundle vazio
         missing = git_out(top, "rev-list", "--count", src["head"], "--not", *known)
         base = next(iter(refs.values()), None)
-        if base and int(missing or 0) > 500:  # clone velho no Mac: empacotar milhares de commits leva minutos; o espelho busca no origin
+        if base and int(missing or 0) > 500 and not src.get("full"):  # clone velho no Mac: empacotar milhares de commits leva minutos; o espelho busca no origin
             src["base"] = base; known.append(base)
             missing = git_out(top, "rev-list", "--count", src["head"], "--not", *known)
         if missing != "0":
@@ -3085,6 +3088,8 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
     last = state_json("mac-setup.json").get(key, {}).get("head")  # o espelho já tem o que recebeu da última vez
     if last: src = {**src, "have": [*src["have"], last]}
     try:
+      for full in (False, True):  # o Mac não alcançou a base no origin (código 6): manda o bundle inteiro daqui
+        if full: src = {**src, "full": True, "base": None}
         with tempfile.TemporaryFile() as pack:
             deleted, refs = mac_pack(conf, src, pack)
             pack.seek(0)
@@ -3096,12 +3101,13 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
             r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", src["peer"]["alias"],
                                 "python3 -c " + shlex.quote(MAC_PREP) + " " + shlex.quote(json.dumps(arg))],
                                stdin=pack, capture_output=True, timeout=conf["macPrepTimeoutS"])
-        lines = r.stdout.decode(errors="replace").strip().splitlines() or [""]
-        path = lines[-1]
-        try: auto = json.loads(lines[-2]) if len(lines) > 1 else {}
-        except ValueError: auto = {}
-        if r.returncode or not path.startswith("/"):
-            raise ValueError(" / ".join(x.strip() for x in r.stderr.decode(errors="replace").splitlines() if x.strip()) or f"código {r.returncode}")  # a mensagem inteira do git
+        if r.returncode != 6: break
+      lines = r.stdout.decode(errors="replace").strip().splitlines() or [""]
+      path = lines[-1]
+      try: auto = json.loads(lines[-2]) if len(lines) > 1 else {}
+      except ValueError: auto = {}
+      if r.returncode or not path.startswith("/"):
+          raise ValueError(" / ".join(x.strip() for x in r.stderr.decode(errors="replace").splitlines() if x.strip()) or f"código {r.returncode}")  # a mensagem inteira do git
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
         print(f"vps-heavy: preparo no Mac falhou ({e}); seguindo na VPS", file=sys.stderr, flush=True); PREP_WHY[0] = str(e)
         setup = state_json("mac-setup.json")
@@ -4203,6 +4209,7 @@ def op_move_host(pid, alias, cwd):
     peer = next((r for r in peers() if alias in (r["alias"], r["name"])), None)
     if not peer: die(f"peer desconhecido: {alias} (veja `peers`)")
     before = load(pid) or {}
+    if not before.get("cwd") or not alive(pid): die(f"{pid} não é um job vps-heavy vivo (terminou, ou o pid não é o do wrapper: veja `vps-heavy ls`)")
     conf = {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
     mirror = False
     sha = before.get("sha") or before.get("cwd") and git_out(before["cwd"], "rev-parse", "HEAD")  # o commit do pedido: o espelho fica nele
@@ -4223,6 +4230,7 @@ def op_move_host(pid, alias, cwd):
             if cwd: print(f"clone do Mac em outro commit ou com alterações (Mac {str(hit.get('head'))[:10]}); usando o espelho no commit daqui", file=sys.stderr)
             # o espelho é montado aqui, com o código instalado agora: o wrapper que já esperava (código antigo na memória) só recebe o destino pronto
             PREP_WHY[0] = "vagas de espelho do repositório ocupadas"
+            print(f"preparando o espelho no Mac (commit {src['head'][:10]}; a instalação pode levar minutos)...", file=sys.stderr, flush=True)
             ready = mac_mirror(conf, src)
             if not ready: die(f"o espelho no Mac não ficou pronto ({PREP_WHY[0]}); o job segue na VPS")
             mirror = True

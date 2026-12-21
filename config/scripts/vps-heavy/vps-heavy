@@ -1018,6 +1018,7 @@ def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (h
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
     r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
     if (parts := parts_of(d)): r["parts"] = parts
+    if group_of(d): r["group"] = group_of(d)
     if RUN_LOAD.get("dockerMB"): r.update(dockerMB=RUN_LOAD["dockerMB"], stack=stack_of(d) or "docker")  # 0 = pilha de outro job: não ensina
     if RUN_LOAD.get("n"): r.update(psiAvg=round(RUN_LOAD["psi"] / RUN_LOAD["n"], 1), lpcAvg=round(RUN_LOAD["lpc"] / RUN_LOAD["n"], 2), lpcMax=round(RUN_LOAD["lpcMax"], 2))
     hist_write(r)
@@ -1425,17 +1426,21 @@ def meas_chain(start):  # sob control.lock: medições seguidas; começou ou aca
     save(RESERVE, json.dumps(st))
 
 def is_sim(d):  # usa simulador ou emulador (comentário de script não conta)
-    return bool(tuned_rx("simUseRx", re.I).search(re.sub(r"(?m)(?:^|\s)#.*$", "", docker_text(d))))
+    text = re.sub(r"(?m)(?:^|\s)#.*$", "", docker_text(d))
+    lock = {**NATIVE_DEF, **jload(NATIVE_FILE, {})}["macLockRx"]
+    try: return bool(tuned_rx("simUseRx", re.I).search(text) or re.search(lock, text))
+    except re.error: return True
 E2E_STATS = f"{Q}/e2e-stats.json"
 def e2e_stats():  # medido nesta máquina: CPU, memória e contêiner por e2e, e quanto dois juntos ficam mais lentos que um; refeito a cada slotRecalcS
     st = jload(E2E_STATS, {})
     if time.time() - st.get("t", 0) < tune("slotRecalcS"): return st
     hw, rx, sim = hardware(), tuned_rx("endToEndGroupRx", re.I), tuned_rx("simUseRx", re.I)
     rows = [r for r in hist_rows() if tune("endToEndGroupRx") and r.get("startedAt") and r.get("durationS", 0) >= 60 and rx.search(r["k"]) and not sim.search(r["k"]) and same_hw(hw_of(r), hw)]
-    def joint(r): return sum(max(0, min(r["t"], o["t"]) - max(r["startedAt"], o["startedAt"])) for o in rows if o is not r) / max(1, r["t"] - r["startedAt"])
+    def joint(r): return sum(max(0, min(r["t"], o["t"]) - max(r["startedAt"], o["startedAt"])) for o in rows if o is not r and o.get("group") == "e2e") / max(1, r["t"] - r["startedAt"])
     tasks = {}
     for r in rows:
-        if r.get("rc") == 0 and not re.search(r"<(?:files|tmp|n|id)>", r["k"]): tasks.setdefault((r.get("proj"), r["k"]), []).append((joint(r), r["durationS"]))  # lista ou script que muda não compara
+        # só prova quem era mesmo do grupo: o texto de um script cita e2e sem rodar um, e roda junto à vontade
+        if r.get("rc") == 0 and r.get("group") == "e2e" and not re.search(r"<(?:files|tmp|n|id)>", r["k"]): tasks.setdefault((r.get("proj"), r["k"]), []).append((joint(r), r["durationS"]))  # lista ou script que muda não compara
     slow = []
     for xs in tasks.values():
         solo = [s for j, s in xs if j < 0.1]

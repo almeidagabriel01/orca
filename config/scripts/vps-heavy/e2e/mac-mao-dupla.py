@@ -108,7 +108,7 @@ def main(t):
     tune = lambda **kw: (state / "config/native.json").write_text(json.dumps({**native, "tune": {**native["tune"], "simUseRx": "maestro", **kw}}))
     stats = Path(s["E2E_STATS"]); one = [e2e(5151)]
     line = lambda a, dur, k="bash scripts/web.sh {playwright}", rc=0: json.dumps({"t": int(a + dur), "startedAt": int(a), "familyVersion": 1, "k": k, "proj": "caixinha", "durationS": dur,
-                               "rc": rc, "cpu": 1.8, "memMB": 2000, "hw": list(s["hardware"]())}) + "\n"
+                               "rc": rc, "group": "e2e", "cpu": 1.8, "memMB": 2000, "hw": list(s["hardware"]())}) + "\n"
     def limit(hist="", d=None, run=one, c=room):
         stats.unlink(missing_ok=True); hist and Path(s["HIST"]).write_text(hist)
         n = s["e2e_max"](d or {}, run, c); Path(s["HIST"]).unlink(missing_ok=True); return n
@@ -118,6 +118,7 @@ def main(t):
     ok("VPS sem prova de que dois juntos andam bem: um por vez", limit(solo) == 1)
     ok("VPS com prova de que juntos ficam 2x mais lentos: um por vez", limit(solo + pairs(1200)) == 1)
     ok("com prova de que não ficam lentos, os recursos decidem", limit(solo + pairs(620)) == 3, limit(solo + pairs(620)))
+    ok("job fora do grupo, que só cita e2e no script, não serve de prova", limit((solo + pairs(620)).replace('"group": "e2e", ', "")) == 1)
     ok("lista de arquivos que muda não serve de prova", limit((solo + pairs(620)).replace("{playwright}", "<files>")) == 1)
     tune(endToEndNeedProof=False)
     ok("Mac: um rodando, 3,8 núcleos livres, 1,8 por e2e: até 3", limit(solo) == 3, limit(solo))
@@ -140,6 +141,8 @@ def main(t):
     ok("grupo cheio: o terceiro não começa", s["start"]("4242", 3) is False)
     job(group="e2e", command="maestro test a.yaml", argv=["maestro", "test", "a.yaml"]); s["running_jobs"] = lambda: [e2e(5151, "maestro test b.yaml")]
     ok("simulador e emulador seguem um por vez", s["start"]("4242", 2) is False)
+    job(group="e2e", command="emulator -avd x", argv=["emulator", "-avd", "x"])
+    ok("o emulador citado só em macLockRx também", s["start"]("4242", 2) is False)
     s["running_jobs"] = lambda: one; tune(); stats.unlink(missing_ok=True); job(group="e2e")
     ok("VPS com o padrão: o segundo e2e não começa", s["start"]("4242", 2) is False)
     job(group="outro"); s["running_jobs"] = lambda: [e2e(5151, group="outro")]; tune(endToEndMax=9)

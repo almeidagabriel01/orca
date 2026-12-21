@@ -184,6 +184,13 @@ export const HOSTS_PARAMS: ParamDef[] = [
     'Repos the owner may move to the Mac',
     'One regex of the origin URL per line. A manual move-host of these repos skips the allow/deny lists.'
   ),
+  list(
+    'macMoveGroups',
+    ['e2e'],
+    'mac',
+    'Groups sent to a free Mac',
+    'A job of a macMoveRepos repo that waits only for the slot of one of these groups goes to the Mac on its own when the Mac is free. Empty = off.'
+  ),
   num(
     'macMinS',
     60,

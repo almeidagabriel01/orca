@@ -35,14 +35,14 @@ def main(t):
     new = job(900, status="waiting")
 
     def um_caso_nao_vale():
-        g["rules_learn"](case("cpu-fora"))
+        g["rules_learn"](case("cpu-fila"))
         r = rules(); assert len(r) == 1 and r[0]["hits"] == 1 and r[0]["cpuPsi"] == 80 and r[0]["heavy"] == 5, r
         fake_psi(85); g["running_jobs"] = lambda: [job(i) for i in range(5)]
         assert g["rule_wait"](new, {}, 5, Clock.t) is None, "um caso só não é regra"
     check("um caso só não bloqueia (ruleMinHits)", um_caso_nao_vale)
 
     def dois_casos():
-        Clock.t += 60; g["rules_learn"](case("cpu-fora", psi=87, heavy=6))
+        Clock.t += 60; g["rules_learn"](case("cpu-fila", psi=87, heavy=6))
         r = rules(); assert len(r) == 1 and r[0]["hits"] == 2 and r[0]["cpuPsi"] == 80 and r[0]["heavy"] == 5, r  # mantém o mais conservador
         fake_psi(85); w = g["rule_wait"](new, {}, 5, Clock.t)
         assert w and w["code"] == "rule" and w["id"] == r[0]["id"], w
@@ -70,6 +70,25 @@ def main(t):
         g["running_jobs"] = lambda: [job(1, "gradle build")]
         assert g["rule_wait"](job(901, "pnpm exec vitest run"), {}, 1, Clock.t) is None, "par não montado passa"
     check("par de classes espera quando a outra roda", par)
+
+    def so_a_fila():  # 21/12: io-12c (IO PSI 5%, 1 pesado) e load-12c (1 pesado) seguraram tudo com a carga vindo de agentes de fora
+        Path(g["RULES"]).unlink()
+        g["rules_learn"](case("cpu-fora")); assert not rules(), "carga de fora não vira regra"
+        g["rules_learn"](case("cpu-fila", heavy=1)); assert not rules(), "1 pesado só não vira regra"
+        g["rules_learn"](dict(case("cpu-fila", jobs=[{"need": 1, "got": 0.9}]), outside={"agente/orca": {"cpu": 400, "rssMB": 1}}))
+        assert not rules(), "fora usa mais CPU que a fila: a fila não leva a culpa"
+        g["rules_learn"](case("cpu-fila", psi=g["tune"]("slowPsi") - 10)); assert not rules(), "CPU PSI abaixo do limiar de lentidão não é gatilho"
+        g["rules_learn"](dict(case("disco"), psi={"io": 5, "ioSome": 5})); assert not rules(), "IO PSI de 5% não é gatilho"
+        g["rules_learn"](dict(case("disco"), psi={"io": 30})); r = rules(); assert len(r) == 1 and r[0]["ioPsi"] == 30 and r[0]["heavy"] == 5, r
+        hw = list(g["hardware"]())
+        old = lambda **kw: {"hits": 9, "first": Clock.t, "last": Clock.t, "hw": hw, "v": 2, "why": "x", **kw}
+        Path(g["RULES"]).write_text(json.dumps({"rules": [old(id="io-12c", kind="io", ioPsi=5, heavy=1), old(id="load-12c", kind="load", cpuPsi=65, heavy=1),
+                                                          old(id="io-baixo", kind="io", ioPsi=5, heavy=2)]}))
+        g["io_psi"] = lambda: 10; fake_psi(70); g["running_jobs"] = lambda: [job(1)]
+        assert g["rule_wait"](new, {}, 1, Clock.t) is None, "regra antiga de 1 pesado ou IO abaixo do limiar não segura"
+        g["io_psi"] = lambda: g["tune"]("slowIoPsi") + 5
+        assert (g["rule_wait"](new, {}, 1, Clock.t) or {}).get("id") == "io-baixo", "IO acima do limiar: a regra de 2 pesados vale"
+    check("regra só culpa a fila: 2+ pesados, carga da fila, PSI acima do limiar da máquina", so_a_fila)
 
 with tempfile.TemporaryDirectory() as d: main(Path(d))
 sys.exit(1 if FAILED else 0)

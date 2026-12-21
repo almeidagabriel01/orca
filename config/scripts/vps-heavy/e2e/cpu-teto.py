@@ -183,7 +183,7 @@ def main(t):
         g["rules_learn"](case); assert not Path(g["RULES"]).exists(), "culpado conhecido: nenhuma regra que barre todos"
         job(me, 2.0); case = g["slow_case"](time.time(), None, 80)
         assert "culprit" not in case, "dentro da estimativa: sem culpado"
-        g["rules_learn"](case); assert Path(g["RULES"]).exists(), "sem culpado a regra segue sendo aprendida como antes"
+        g["rules_learn"](case); assert not Path(g["RULES"]).exists(), "sem culpado, mas com 1 pesado só: nenhuma regra"
     check("diagnóstico pela CPU real: culpado apontado e sem regra geral", culprit)
 
     if not systemd_ok():

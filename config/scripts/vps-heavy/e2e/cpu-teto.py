@@ -61,6 +61,8 @@ def main(t):
         assert ag("/w", "npx tsc --noEmit") == "" and ag("/w", "npx eslint e2etools.ts") == "", "tsc e lint fora do grupo"
         assert ag("/w", "npx eslint e2e/contas-extrato.e2e.ts src/a.ts") == "" and ag("/w", "npx prettier --check e2e/x.e2e.ts") == "", "caminho de arquivo e2e citado não é e2e"
         assert ag("/w", "bash /tmp/fotos643.sh\ncd app && npx playwright test e2e/fotos.spec.ts") == "e2e", "script com playwright dentro"
+        wrap = "scripts/supabase-local.sh run -- /tmp/t.sh\n# Supabase local para a automação (testes, e2e, prints)\nexport E2E_SUPABASE_URL=$url  # o que web/e2e lê\nexec \"$@\""
+        assert ag("/w", wrap) == "" and ag("/w", wrap + "\nnpx playwright test") == "e2e", "comentário do script não é e2e; código é"
         assert ag("/w", "node e2e/run-all.js") == "e2e" and ag("/w", "bash e2e/sessao.sh") == "e2e", "arquivo executado e script .sh continuam"
         (state / "config" / "native.json").write_text(json.dumps({"tune": {"endToEndGroupRx": ""}}))
         try: assert ag("/w", "npx playwright test") == "", "vazio desliga"

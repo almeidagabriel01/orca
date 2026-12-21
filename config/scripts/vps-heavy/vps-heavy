@@ -224,7 +224,8 @@ class Control:  # control.lock: flock bloqueante no arquivo, solto ao sair do bl
 # Dois check:changed do fork juntos esgotam a memória (~6 GB cada).
 def auto_group(cwd, text):
     try:
-        if tune("endToEndGroupRx") and re.search(tune("endToEndGroupRx"), src_args_out(text), re.I): return "e2e"  # um e2e por vez
+        code = src_args_out(re.sub(r"(?m)(?:^|\s)#.*$", "", text))  # comentário e arquivo citado não rodam e2e (o supabase-local.sh cita "e2e" no cabeçalho)
+        if tune("endToEndGroupRx") and re.search(tune("endToEndGroupRx"), code, re.I): return "e2e"  # um e2e por vez
     except re.error: pass
     name = tune("autoGroupName")
     return name if re.fullmatch(r"[A-Za-z0-9._-]+", name) and name not in (".", "..") and "check:changed" in text and tuned_rx("autoGroupRx").search(cwd + text) else ""
@@ -1672,9 +1673,9 @@ def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por co
     return {"procs": k, "heavy": heavy, "fastCores": max(1, ncpu - heavy * k)}
 def cpu_share(d=None): return float(procs_per_job())  # a parte de CPU de cada pesado
 def proc_budget(): p = cpu_plan(); return p["heavy"] * p["procs"]  # processos que os pesados somam juntos
-def job_procs(d, cpu=None):  # processos que um pesado ocupa no orçamento: a CPU dele (estimada ou medida) arredondada, de 1 até a parte
+def job_procs(d, cpu=None):  # processos que um pesado ocupa no orçamento: a CPU dele (estimada ou medida) arredondada para cima, de 1 até a parte
     if cpu is None: cpu = max(est_of(d)["cpu"], run_need(d, tune("cpuRampS")))
-    return max(1, min(procs_per_job(), round(cpu)))
+    return max(1, min(procs_per_job(), math.ceil(cpu)))
 def spread_limit(argv, n, env):  # executores em leque abrem n processos: vitest pelo ambiente; node --test pelo argv (NODE_OPTIONS não aceita --test-concurrency)
     n = max(1, int(n))
     for k in ("VITEST_MAX_WORKERS", "VITEST_MAX_THREADS", "VITEST_MAX_FORKS", "TEST_MAX_WORKERS", "E2E_WORKERS", "TEST_CONCURRENCY"): env.setdefault(k, str(n))  # TEST_*/E2E_*: nomes que os projetos leem nos próprios configs

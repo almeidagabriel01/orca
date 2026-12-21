@@ -58,11 +58,11 @@ def main(t):
     os.chdir(repo)
     s = runpy.run_path(str(SCRIPT))
 
-    def job(argv, **kw):  # job esperando só a vaga do grupo e2e (direto no estado, para o group_move)
+    def job(argv, **kw):  # job esperando só a vaga do grupo e2e (direto no estado, para o mac_move)
         d = {"pid": 4242, "status": "waiting", "cwd": str(repo), "argv": argv, "command": " ".join(argv), "lastWait": "group",
              "queuedAt": time.time(), "est": {"samples": 3, "durationS": 600, "memMB": 500, "cpu": 1}, **kw}
         (state / "jobs/4242.json").write_text(json.dumps(d))
-    gm = lambda **kw: s["group_move"]("4242", {**s["native_conf"](), **kw})
+    gm = lambda **kw: s["mac_move"]("4242", {**s["native_conf"](), **kw})
     job(["bash", "-c", "scripts/e2e.sh"])
     req, why = gm()
     ok("repo em macMoveRepos, Mac livre: pede o move-host pelo espelho", req and req["mirror"] and req["auto"] and why is None, (req, why))

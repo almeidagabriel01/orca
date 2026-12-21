@@ -56,8 +56,11 @@ def main(t):
             g["slow_pass"](Clock.t)
         Clock.t = base + 125; g["slow_pass"](Clock.t)
         assert g["slow_state"]().get("on"), jload_slow(g)
+        assert walk(run, [wait_job])[str(wait_job["pid"])] is None, "lenta, mas com CPU livre (2 de 12): entra"
+        (state / "fake-cpu").write_text("11.5")  # CPU perto do total: a lentidão segura
         w = walk(run, [wait_job])[str(wait_job["pid"])]
         assert w and w["code"] == "slow", w
+        (state / "fake-cpu").write_text("2")
         assert walk(run[:1], [wait_job])[str(wait_job["pid"])] is None, "mínimo garantido"
         assert walk(run, [short_job])[str(short_job["pid"])] is None, "curto conhecido passa"
         assert "máquina lenta" in g["reason"](w, {"cap": 9}) and g["missing"](w, {"cap": 9})

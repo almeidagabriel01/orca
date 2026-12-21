@@ -1,6 +1,6 @@
 """CPU na subida de job sem histórico: reserva, palpite do histórico e teto do mínimo garantido (só para quem não tem histórico).
 Uso: python3 cpu-reserva.py [caminho do vps-heavy]   (o script antigo falha no caso real). Sem carga, sem rede, sem tocar a fila real."""
-import json, os, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -167,8 +167,10 @@ def main(t):
         b = Box(t, "queue"); run = [b.job(cpu=2.0, samples=3, cpuNow=2.0, command="npm run build")]; b.fake(**{"fake-cpu": 4}); b.psi(0)
         w = b.job("waiting", cpu=1.0, samples=3, startedAt=None, command="npm run lint")
         assert b.walk(run, [w])[str(w["pid"])] is None, "folga real: entra"
-        b.fake(**{"fake-load": 30}); b.psi(100)  # carga 30 em 12 (a noite real) e PSI alta: fila de CPU real
+        b.fake(**{"fake-load": 30, "fake-cpu": 12}); b.psi(100)  # carga 30 em 12 (a noite real), PSI alta e CPU cheia: fila de CPU real
         r = b.walk(run, [w])[str(w["pid"])]; assert r and r["code"] == "cpu" and r.get("queued"), r
+        b.fake(**{"fake-cpu": 4})  # carga e PSI de um job em leque já limitado, com 8 núcleos livres: a fila não segura
+        assert b.walk(run, [w])[str(w["pid"])] is None, "fila de CPU sem falta de CPU não segura"
         b.fake(**{"fake-load": 2})
         # sensível rodando (e2e): o medido baixo engana; a soma das necessidades (4 + 3×2,5 + 1 > 12) segura
         run = [b.job(cpu=4.0, samples=3, cpuNow=1.0, command="npx playwright test")] + [b.job(cpu=2.5, samples=3, cpuNow=1.0, command="npm run build") for _ in range(3)]
@@ -219,6 +221,44 @@ def main(t):
         (b.state / "config/max-jobs").write_text("5")
         assert b.walk(run, [w])[str(w["pid"])] is None, "teto fixo do dono: só conta jobs"
     check("teto conta processos: o tsc entra ao lado de 1 em leque; 3 em leque enchem; o Orca vê o mesmo teto", procs)
+
+    def tonight():  # 20/12 22:42: 2 em leque presos na cota, "máquina lenta" pela PSI, 6,7 de 12 núcleos usados, tsc, eslint, vitest e e2e esperando
+        b = Box(t, "tonight", native={"procsPerJob": 0}); g = b.g; (b.state / "config/max-jobs").unlink()
+        g["ceiling_state"] = lambda change=None: {"base": 12, "bonus": 0}; b.fake(**{"fake-cpu": 6.7, "fake-load": 30}); b.psi(90)
+        run = [b.job(cpu=3.0, samples=5, cpuNow=3.0, cpuCap=3.0, command="bash -c node --test") for _ in range(2)]
+        g["save"](g["SLOW"], json.dumps({"on": True, "ts": Clock.t, "ratio": 0.4, "psi": 90}))
+        vit = b.job("waiting", startedAt=None, cpu=1.0, samples=5, command="npx vitest run --maxWorkers=2")
+        e2e = b.job("waiting", startedAt=None, cpu=1.5, samples=5, command="npx playwright test e2e/lote.spec.ts")
+        w = b.walk(run, [vit, e2e])
+        assert w[str(vit["pid"])] is None and w[str(e2e["pid"])] is None, ("lenta pela PSI, mas com 5 núcleos livres: entram", w)
+        b.fake(**{"fake-cpu": 11.5}); r = b.walk(run, [vit])[str(vit["pid"])]
+        assert r and r["code"] in ("slow", "cpu"), ("CPU perto do total: segura", r)
+        (b.state / "config/native.json").write_text(json.dumps({"tune": {"procsPerJob": 0, "slowCpuMax": 8, "simUseRx": "zz"}, "brake": {"countOutside": False, "shortBypass": False}}))
+        b.fake(**{"fake-cpu": 7.5}); r = b.walk(run, [vit])[str(vit["pid"])]; assert r and r["code"] in ("slow", "cpu"), ("slowCpuMax editável", r)
+        for cmd in ("npx tsc --noEmit; echo TSC_EXIT=$?; npx eslint src/a.tsx", "bash -c cd web && pnpm exec tsc -p . > /tmp/o 2>&1", "npx expo lint",
+                    "npx oxlint src && npx oxfmt --check src", "npx prettier --check .", "./node_modules/.bin/eslint src | tail -5"):
+            assert g["one_proc"](cmd), cmd
+        for cmd in ("npx vitest run", "pnpm test", "npx tsc && npm run build", "bash /tmp/tudo.sh", "npx eslint . && npx playwright test", "echo oi"):
+            assert not g["one_proc"](cmd), cmd
+        (b.state / "fake-est.json").write_text(json.dumps({"tsc": {"samples": 5, "durationS": 600, "cpu": 1.0, "memMB": 900}}))
+        g["enqueue"](4242, Clock.t, "/tmp/x", "npx tsc --noEmit", "", ["npx", "tsc", "--noEmit"])
+        d = g["load"](4242); assert d["lane"] == "fast" and d["oneProc"] and not d.get("demotedFromFast"), ("tsc de 10 min vai à rápida sem depender de histórico", d)
+        d.update(status="running", startedAt=Clock.t - 900); assert g["is_fast"](d), "1 processo não vira pesado por passar de fastMaxS"
+        g["enqueue"](4243, Clock.t, "/tmp/x", "npx vitest run", "", ["npx", "vitest", "run"]); assert g["load"](4243).get("lane") is None
+    check("caso de 20/12: lentidão pela PSI de jobs na cota não segura com CPU livre; tsc/eslint na faixa rápida", tonight)
+
+    def ls_cache():  # `ls --json` repete a saída de há menos de lsCacheS segundos sem abrir o python
+        b = Box(t, "lscache"); env = {**os.environ, "HEAVY_STATE_DIR": str(b.state), "VPS_HEAVY_NATIVE": "0"}
+        run_ = lambda: subprocess.run([str(SCRIPT), "ls", "--json"], capture_output=True, text=True, env=env, timeout=60)
+        r = run_(); assert r.returncode == 0 and json.loads(r.stdout)["version"] == 2, r.stderr[-300:]
+        assert (b.state / "ls.json.ttl").read_text() == "0", "teste sem a chave: sem cache"
+        (b.state / "config/native.json").write_text(json.dumps({"tune": {"lsCacheS": 30}}))
+        first = run_().stdout; (b.state / "ls.json").write_text(first.replace('"version": 2', '"version": 2, "cached": true'))
+        t0 = time.time(); hit = run_(); dt = time.time() - t0
+        assert hit.returncode == 0 and json.loads(hit.stdout).get("cached") and dt < 0.3, ("2ª chamada sai do cache", dt, hit.stdout[:80])
+        (b.state / "ls.json.ttl").write_text("0"); assert not json.loads(run_().stdout).get("cached"), "lsCacheS 0 desliga"
+        assert subprocess.run([str(SCRIPT), "ls"], capture_output=True, text=True, env=env, timeout=60).stdout.startswith("vagas:"), "ls de texto não usa o cache"
+    check("ls --json: cache de lsCacheS segundos, desligado com 0", ls_cache)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d: main(Path(d))

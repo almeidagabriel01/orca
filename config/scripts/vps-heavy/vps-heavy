@@ -1,4 +1,13 @@
-#!/usr/bin/env python3
+#!/bin/sh
+''':'
+# `ls --json` (o Resource Manager chama sem parar): a saída de há menos de lsCacheS segundos sai daqui, sem compilar o script
+c="${HEAVY_STATE_DIR:-$HOME/.cache/vps-heavy}/ls.json"
+if [ "$*" = "ls --json" ] && [ -s "$c" ] && [ -s "$c.ttl" ]; then
+  m=$(stat -c %Y "$c" 2>/dev/null || stat -f %m "$c" 2>/dev/null); t=$(cat "$c.ttl")
+  if [ -n "$m" ] && [ $(( $(date +%s) - m )) -lt "$t" ] 2>/dev/null; then cat "$c"; exit 0; fi
+fi
+exec python3 "$0" "$@"
+'''
 # heavy / vps-heavy: fila FIFO para comandos pesados (build, tsc, suíte, install, e2e).
 # Um arquivo só, Linux e macOS (python3 stdlib; locks via fcntl.flock).
 # Vagas: número em ~/.config/vps-heavy/slots (padrão 1). A vaga 1 é o mesmo arquivo
@@ -100,7 +109,7 @@ def scaled(k, v, hw=None):
     return int(min(x, 0.75 * mb) + 0.5)  # stallSlackMB passaria da RAM em máquina pequena
 TUNE_ENV = {"waitS": "VPS_HEAVY_WAIT", "idleS": "VPS_HEAVY_IDLE_S", "idleKillS": "VPS_HEAVY_IDLE_KILL_S",
             "unknownGapS": "VPS_HEAVY_UNKNOWN_GAP_S", "smallS": "VPS_HEAVY_SMALL_S"}
-_TUNE = [None, {}]  # (mtime do native.json, objeto "tune"): relido só quando o arquivo muda
+_TUNE = [None, {}]  # (mtime, tamanho e inode do native.json, objeto "tune"): relido só quando o arquivo muda
 def tune(k):
     d = TUNE_DEF[k]
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
@@ -108,7 +117,7 @@ def tune(k):
     if env:
         try: return type(d)(float(env)) if num(d) else env
         except ValueError: pass
-    try: m = os.stat(f"{CONF}/native.json").st_mtime_ns
+    try: st = os.stat(f"{CONF}/native.json"); m = (st.st_mtime_ns, st.st_size, st.st_ino)  # duas gravações no mesmo tique do relógio: tamanho e inode mudam
     except OSError: m = 0
     if _TUNE[0] != m:
         try: raw = json.load(open(f"{CONF}/native.json")).get("tune")
@@ -209,7 +218,7 @@ def lockfile(s, fast=False): return f"{LOCK}.fast.{s}" if fast else LOCK if s ==
 def is_fast(d):
     if (d or {}).get("lane") != "fast": return False
     lim = tune("fastMaxS")
-    if lim and d.get("status") == "running" and d.get("startedAt") and not d.get("hold") and time.time() - d["startedAt"] > lim:
+    if lim and d.get("status") == "running" and d.get("startedAt") and not d.get("hold") and not d.get("oneProc") and time.time() - d["startedAt"] > lim:
         return False
     return True
 def rm(path):
@@ -312,6 +321,8 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
     if d.get("loose") or strict_kind(d) == "text": d["textual"] = True
     d["est"] = estimate(d)
+    if not (d.get("hold") or d.get("exclusive") or d.get("alone") or d.get("dockerExec")) and one_proc(cmd):
+        d["lane"], d["oneProc"] = "fast", True  # 1 processo: faixa rápida, sem depender de histórico
     if d.get("lane") == "fast" and not d.get("hold"):
         demote = fast_demote_reason(d, d["est"])
         if demote:
@@ -498,11 +509,16 @@ def op_ls(fmt):
         if j["projectPriority"] and j["status"] == "waiting": j["reason"] = f"prioridade do projeto {j['projectPriority']}" + (f"; {j['reason']}" if j.get("reason") else "")
     out, stuck = outside_jobs(), stuck_locks()
     if fmt == "--json":
-        print(json.dumps({"version": 2, "slots": n, "slotsAuto": fixed_slots() is None, "fastSlots": fast_slots(), "jobs": jobs, "hostname": socket.gethostname(),
+        text = (json.dumps({"version": 2, "slots": n, "slotsAuto": fixed_slots() is None, "fastSlots": fast_slots(), "jobs": jobs, "hostname": socket.gethostname(),
                           "features": ["move-host", "brake", "project-priority", "move-to", "priority-pause"], "peers": peers(), "capacity": cap, "outside": out[:50],
                           "brake": brake_state() or None, "priorities": pp,
                           "priorityProjects": [{"name": k, "until": (v or {}).get("until"), "pauseOthers": bool((v or {}).get("pauseOthers"))} for k, v in pp.items()], "outsideBoxes": outside_boxes()[:20], "outsideTotals": outside_totals(), "reap": reap_summary(),
-                          "idleCases": [{k: v for k, v in c.items() if k != "told"} for c in idle_cases()], "measureLearned": jload(LEARN, {})})); return
+                          "idleCases": [{k: v for k, v in c.items() if k != "told"} for c in idle_cases()], "measureLearned": jload(LEARN, {})}))
+        print(text)
+        ttl = tune("lsCacheS") if not SD else jload(NATIVE_FILE, {}).get("tune", {}).get("lsCacheS", 0)  # testes: só com a chave escrita
+        try: save(f"{Q}/ls.json", text + "\n"); save(f"{Q}/ls.json.ttl", str(int(ttl)))
+        except (OSError, TypeError, ValueError): pass
+        return
     now, ov = int(time.time()), jload(OVERRUN, {})
     print(f"vagas: {n} (rápidas: {fast_slots()})  rodando: {len(run)} (pesados no teto: {sum(not j['light'] for j in run)})  esperando: {len(wait)}")
     for j in jobs:
@@ -1008,6 +1024,9 @@ CG_ROOT = os.environ.get("VPS_HEAVY_CGROUP_ROOT", "/sys/fs/cgroup/system.slice")
 TUNE_DEF.update({
     "dockerExecMaxPerContainer": 2,  # máximo de jobs `docker exec` simultâneos no mesmo contêiner (escala com núcleos; 0 desliga)
     "dockerExecProtectRx": r"\b(?:php-fpm|mysqld|mariadbd|postgres|redis-server|nginx|apache2|httpd|supervisord|s6-svscan|tini|dumb-init|systemd|init|sshd|cron|crond|docker-entrypoint)\b",  # processos principais do contêiner que a limpeza de docker exec nunca mata
+    "oneProcRx": r"(?:tsc|vue-tsc|tsgo|eslint|oxlint|oxfmt|prettier|biome|expo\s+lint)\b",  # ferramentas de 1 processo: o comando só com elas vai à faixa rápida, sem depender de histórico
+    "slowCpuMax": 0,  # lentidão, freio de CPU e fila de CPU só seguram pesado com CPU usada + o job acima disto; 0 = pela máquina (os núcleos)
+    "lsCacheS": 3,  # `ls --json` repete a saída de há menos disto (s), sem abrir o python; 0 desliga
     "fastMaxS": 120,  # teto de duração (s) da faixa --lane fast: histórico p50 acima disto rebaixa na entrada; rodando acima disto reclassifica para pesada
     "fastDenyRx": r"phpunit|artisan\s+test|playwright|\bportao\b|ci:local|check:changed|docker\s+exec\b.*(?:test|phpunit|pytest|vitest|jest|artisan)|(?:^|\s)(?:vitest|jest)\s+run(?:\s+--?\S+)*\s*$|pytest\s*$|xcodebuild|gradle\s+(?:test|check|assemble|build)|maestro|lighthouse|remotion",  # comandos pesados/suítes rebaixados automaticamente de --lane fast para pesada
     "fastPressureCpuPsi": 50,  # PSI de CPU (%) a partir do qual --lane fast limita para no máximo 1 job rápido leve
@@ -1112,6 +1131,17 @@ def docker_exec_cleanup(container, exec_id):  # encerra filhos órfãos dentro d
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
         return r.returncode == 0
     except (OSError, subprocess.TimeoutExpired): return False
+def one_proc(cmd):  # o comando só roda ferramentas de 1 processo (oneProcRx); cd, echo e afins em volta não contam
+    seen = False
+    for seg in re.split(r"&&|\|\||[;|\n]", cmd):
+        x = re.sub(r"^\s*[({]?\s*(?:(?:ba|z|da)?sh\s+-l?c\s+)?['\"]?\s*(?:\w+=\S*\s+)*", "", seg)
+        x = re.sub(r"^(?:npx|bunx|bun\s+x|pnpm\s+(?:exec|dlx)|pnpm|yarn\s+exec|yarn|\S*node_modules/\.bin/)\s*(?:--?\S+\s+)*", "", x).strip(" '\")}")
+        if not x or re.match(r"(?:echo|printf|cd|true|false|exit|export|tee|tail|head|grep|:)(?:\s|$)", x): continue
+        try:
+            if not re.match(tune("oneProcRx"), x): return False
+        except re.error: return False
+        seen = True
+    return seen
 def fast_demote_reason(d, e):  # motivo para rebaixar --lane fast para pesada na entrada; None se pode ficar na rápida
     text, cmd = job_text(d), d.get("command", "")
     if tuned_rx("fastDenyRx", re.I).search(text):
@@ -1119,7 +1149,7 @@ def fast_demote_reason(d, e):  # motivo para rebaixar --lane fast para pesada na
     if re.search(r"\b(?:vitest|jest)\b", text, re.I) and file_count(cmd) != 1:
         return "suíte vitest/jest sem arquivo único"
     lim = tune("fastMaxS")
-    if lim and e.get("samples", 0) >= 1:
+    if lim and e.get("samples", 0) >= 1 and not d.get("oneProc"):
         p50 = e.get("p50S") or e.get("durationS") or 0
         if p50 > lim: return f"histórico p50 {int(p50)}s > fastMaxS ({int(lim)}s)"
     return None
@@ -1298,7 +1328,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy
     units = sum(job_procs(d) for d in run if holds_slot(d))  # o teto conta processos: cada pesado vale a CPU dele, até a parte
     queued, dem, sens = c["cpuQueued"], c["cpuDemand"], any(is_sensitive(d) for d in heavy)  # sensível rodando: soma das necessidades não passa dos núcleos
-    def cpu_ok(d, e): return not queued and cpu + e["cpu"] <= c["maxCpu"] and (not (sens or is_sensitive(d)) or dem + e["cpu"] <= c["ncpu"])
+    lim_ = slow_cpu_max()
+    def cpu_ok(d, e): return not (queued and cpu + job_procs(d, e["cpu"]) > lim_) and cpu + e["cpu"] <= c["maxCpu"] and (not (sens or is_sensitive(d)) or dem + e["cpu"] <= c["ncpu"])
     own = c["cpuOwn"]  # CPU que a própria fila precisa: o mínimo garantido ignora carga de fora, mas não a da fila
     bc = brake_conf(); over = bool(bc) and brake_over(); sc = brake_conf(True); cpu_brake = over and bool(brake_state().get("cpuOnly"))
     outside_brake = over and bool(brake_state().get("outside"))
@@ -1347,12 +1378,12 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             known = bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl)  # o histórico mostra o custo: CPU alta sozinha não segura
             # piso: freio por carga de fora e nada pesado da fila rodando: 1 job entra só com histórico confiável e se cabe na memória real
             base = floor and outside_brake and trusted(e) >= sc["knownSamples"] and e["memMB"] <= c["memAvailMB"] - c["marginMB"]
-            if over and not base and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
+            if over and not base and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known or cpu + w <= lim_)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
             if disk_low(bc) and not (e["samples"] and e["durationS"] <= bc["shortMaxS"]): out[p] = {"code": "disk"}; head = False; continue
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"])
             if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
-        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl) or rule_wait(d, e, n, now)  # nada da fila rodando: processo de fora não segura
+        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl if cpu + w > lim_ else {}) or rule_wait(d, e, n, now)  # nada da fila rodando: processo de fora não segura
         if sw_: out[p] = sw_; head = False; continue
         if is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
             mine = bool(res) and res["pid"] == int(p)
@@ -1504,18 +1535,21 @@ def critical_overload(sig=None):  # sobrecarga crítica: carga/núcleo alta junt
 def fast_pressure():  # pressão alta que restringe --lane fast a no máximo 1 job rápido leve (se houver folga de memória)
     why = []
     cpsi, lpc, ipsi = cpu_psi(), load_per_core(), io_psi()
-    if cpsi >= tune("fastPressureCpuPsi"): why.append(f"CPU PSI {cpsi:g}%")
-    if lpc >= tune("fastPressureLoadPerCore"): why.append(f"carga {lpc:.1f}/núcleo")
+    short = cpu_used() + 1 > hardware()[0]  # PSI e lentidão sem falta de núcleo (job em leque já limitado) não seguram a faixa rápida
+    if short and cpsi >= tune("fastPressureCpuPsi"): why.append(f"CPU PSI {cpsi:g}%")
+    if short and lpc >= tune("fastPressureLoadPerCore"): why.append(f"carga {lpc:.1f}/núcleo")
     if ipsi >= tune("fastPressureIoPsi"): why.append(f"IO PSI {ipsi:g}%")
     if brake_over(): why.append("freio ativo")
-    if slow_state(): why.append("máquina lenta")
+    if short and slow_state(): why.append("máquina lenta")
     return why
+def cpu_used(): return max(busy_now(), cpu_real())  # núcleos em uso na máquina (média móvel inclusa)
+def slow_cpu_max(): return tune("slowCpuMax") or hardware()[0]  # lentidão, freio e fila de CPU só seguram o pesado que não cabe nos núcleos livres
 def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos rodando, na janela; None sem jobs medidos suficientes
     pts, num, den, n, w = mem.setdefault("pts", {}), 0.0, 0.0, 0, tune("slowWindowS")
     live = set()
     for d in running_jobs():
         p, e = str(d["pid"]), d.get("est") or {}
-        if d.get("hold") or is_idle(d) or paused_marker(d["pid"]) or d.get("cpuS") is None: continue
+        if d.get("hold") or is_idle(d) or paused_marker(d["pid"]) or d.get("cpuS") is None or d.get("cpuCap"): continue  # cota: recebe menos por desenho
         live.add(p); pts[p] = [x for x in pts.get(p, []) if now - x[0] <= w] + [[now, d["cpuS"]]]
         if e.get("samples", 0) < brake_conf(True)["knownSamples"] or e.get("cpu", 0) < tune("slowMinCpu") or len(pts[p]) < 2 or pts[p][-1][0] - pts[p][0][0] < 30: continue
         num += max(0.0, pts[p][-1][1] - pts[p][0][1]); den += e["cpu"] * (pts[p][-1][0] - pts[p][0][0]); n += 1
@@ -1745,7 +1779,7 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
         k, lim, pace, sens = brake_conf(True)["knownSamples"], tune("slowPace" if LINUX else "macSlowPace"), [], False
         for d in running_jobs():
             e = est_of(d)
-            if not d.get("startedAt") or now - d["startedAt"] < 60 or d.get("hold") or is_idle(d) or paused_marker(d["pid"]) or not e.get("p50S") or e.get("samples", 0) < k and (not LINUX or e.get("samples")): continue
+            if not d.get("startedAt") or now - d["startedAt"] < 60 or d.get("hold") or d.get("cpuCap") or is_idle(d) or paused_marker(d["pid"]) or not e.get("p50S") or e.get("samples", 0) < k and (not LINUX or e.get("samples")): continue
             x = max((now - d["startedAt"]) / e["p50S"], (d.get("cpuS") or 0) / max(1, e["cpu"] * e["p50S"]) if LINUX else 0)
             pace.append(x); sens = sens or is_sensitive(d) and x > lim
         pace.sort()

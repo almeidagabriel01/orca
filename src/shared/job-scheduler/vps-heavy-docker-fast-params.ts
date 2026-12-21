@@ -183,5 +183,29 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'Gradle and Kotlin daemons',
     'Daemons started outside the queue: idle ones (CPU below the outside threshold) never take a slot by memory alone. Queue builds run without a daemon.',
     { regex: true }
+  ),
+  text(
+    'tune.oneProcRx',
+    String.raw`(?:tsc|vue-tsc|tsgo|eslint|oxlint|oxfmt|prettier|biome|expo\s+lint)\b`,
+    'admission',
+    'One-process tools',
+    'A command that only runs these tools (cd and echo around them are fine) goes to the fast lane without history and is never reclassified as heavy.',
+    { regex: true }
+  ),
+  num(
+    'tune.slowCpuMax',
+    0,
+    'admission',
+    'Slowness holds only above this CPU',
+    'Slowness, the CPU brake and the CPU queue hold a heavy job only when used CPU plus the job is above this (cores). 0 = the machine cores.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'tune.lsCacheS',
+    3,
+    'admission',
+    'ls --json cache',
+    'ls --json repeats the output from less than this ago without starting Python. 0 = off.',
+    { min: 0, step: 1, unit: 's' }
   )
 ]

@@ -182,6 +182,7 @@ export type TabsSlice = {
   dropUnifiedTab: (
     tabId: string,
     target: {
+      worktreeId?: string
       groupId: string
       index?: number
       splitDirection?: TabSplitDirection

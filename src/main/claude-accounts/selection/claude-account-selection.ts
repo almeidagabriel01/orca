@@ -8,6 +8,7 @@ import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../shared/agent-accounts/
 import { setStoredAccountName } from '../../agent-accounts/stored-account-names'
 import { withClaudeAccountNames } from './claude-account-names'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { clearUnsharedClaudeHomeHolds } from '../../rate-limits/providers/claude/claude-usage-holds'
 import { claudeStateFile, readClaudeFolderLogin } from '../sign-in/claude-account-folder'
 import { invalidateClaudeLoginRenewalChecks } from '../runtime-auth/claude-login-renewal-due'
 import { savedWslClaudeAccountHome } from '../profiles/wsl/claude-profile-wsl-paths'
@@ -188,14 +189,21 @@ export class ClaudeAccountSelection {
       throw new Error(CLAUDE_ACCOUNT_FOLDER_IN_USE_MESSAGE)
     }
     // Re-read after the folder delete. The login's name stays: it is global, not this row's.
-    const remaining = this.store.getSettings()
-    this.saveSettings({
-      claudeManagedAccounts: remaining.claudeManagedAccounts.filter(
-        (entry) => entry.id !== accountId
-      )
-    })
-    await this.runtimeAuth.syncForCurrentSelection(target)
+    const accounts = this.store
+      .getSettings()
+      .claudeManagedAccounts.filter((entry) => entry.id !== accountId)
+    this.saveSettings({ claudeManagedAccounts: accounts })
     this.rateLimits.evictInactiveClaudeCache(accountId)
+    const { router } = this.runtimeAuth
+    const toH = (a: ClaudeManagedAccount) => ({
+      configDir:
+        a.managedAuthRuntime === 'wsl' ? savedWslClaudeAccountHome(a) : router.accountHome(a.id),
+      runtime: a.managedAuthRuntime,
+      wslDistro: a.wslDistro
+    })
+    const sys = target.runtime === 'wsl' ? [] : [router.systemDefaultHome(), router.userConfigDir()]
+    clearUnsharedClaudeHomeHolds(account, accounts, toH, sys)
+    await this.runtimeAuth.syncForCurrentSelection(target)
     this.refreshUsage(wasSelected ? accountId : undefined, target)
     this.rateLimits.deleteAccountReadings?.('claude', accountId)
     return this.list()

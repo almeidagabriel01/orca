@@ -479,6 +479,7 @@ it('keeps Antigravity in accountRows when Local Mac currentAccount is unread and
         zcode: null,
         muse: null,
         deepseek: null,
+        mistralVibe: null,
         copilotAuthConfigured: false,
         minimaxCookieConfigured: false,
         minimaxApiKeyConfigured: false,

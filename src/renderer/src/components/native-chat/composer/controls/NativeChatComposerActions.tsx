@@ -80,7 +80,7 @@ export type NativeChatComposerActionsProps = {
   agent?: string
   /** Present where the chat can run on an account of its own. */
   chatAccount?: NativeChatAccountControl
-  /** A launch prompt: Attach and dictation are its only controls; launching is the panel's. */
+  /** A launch prompt: dictation is its only control; launching is the panel's. */
   launchPrompt?: boolean
 }
 
@@ -239,12 +239,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     />
   )
   if (launchPrompt) {
-    return (
-      <div className="flex items-center text-muted-foreground">
-        {attach}
-        {dictation}
-      </div>
-    )
+    return <div className="flex items-center text-muted-foreground">{dictation}</div>
   }
 
   const left: NativeChatComposerControl[] = [
@@ -279,11 +274,20 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           {
             id: 'goal',
             priority: 4,
-            content: <NativeChatComposerGoalChip onExit={onExitGoalMode} />,
+            // Same as Plan: leaving via the focused chip must put the caret back in the box.
+            content: (
+              <NativeChatComposerGoalChip
+                onExit={() => {
+                  onExitGoalMode()
+                  focusComposer?.()
+                }}
+              />
+            ),
             overflow: (close: () => void) => (
               <NativeChatComposerGoalChip
                 onExit={() => {
                   onExitGoalMode()
+                  focusComposer?.()
                   close()
                 }}
               />

@@ -18,6 +18,7 @@ import { describeOwnerNotSetUp } from '../../../../../shared/agent-usage/status-
 import type { OwnerAccountsFailure } from '@/runtime/provider-accounts/observations/owner-accounts-stream'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { hostLacksProviderCli } from './owner-usage-provider-agents'
 
 /** Whose usage the status bar shows: this device, or the remote host that owns the accounts. */
 export type OwnerUsageState =
@@ -42,7 +43,7 @@ export type OwnerUsageState =
 
 export type OwnerUsageFailureReason = OwnerAccountsFailure | 'unsupported-owner'
 
-type UsageProviderKey = {
+export type UsageProviderKey = {
   [K in keyof RateLimitState]-?: RateLimitState[K] extends ProviderRateLimits | null ? K : never
 }[keyof RateLimitState]
 
@@ -60,24 +61,8 @@ const USAGE_PROVIDER_IDS: Record<UsageProviderKey, ProviderRateLimits['provider'
   copilot: 'copilot',
   zcode: 'zcode',
   muse: 'muse',
-  deepseek: 'deepseek'
-}
-
-// The CLI whose presence on a host makes a missing sign-in worth a chip; null for key-only providers.
-const USAGE_PROVIDER_AGENTS: Record<UsageProviderKey, TuiAgent | null> = {
-  claude: 'claude',
-  codex: 'codex',
-  gemini: 'gemini',
-  opencodeGo: null,
-  kimi: 'kimi',
-  minimax: null,
-  grok: 'grok',
-  antigravity: null,
-  cursor: 'cursor',
-  copilot: 'copilot',
-  zcode: null,
-  muse: 'muse',
-  deepseek: null
+  deepseek: 'deepseek',
+  mistralVibe: 'mistral-vibe'
 }
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the keys of a Record<UsageProviderKey, …>.
@@ -125,12 +110,25 @@ export function describeUnverifiableOwner(
       )
 }
 
+function createOmittedRemoteProviderSnapshot(key: UsageProviderKey): ProviderRateLimits {
+  return {
+    provider: USAGE_PROVIDER_IDS[key],
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }
+}
+
 function adoptRemoteRateLimits(remote: RateLimitState): RateLimitState {
-  // Default fields omitted by older hosts without substituting viewer credentials or usage.
+  // Settle provider fields omitted by older hosts as unavailable so newer providers do not stay pending.
   const partial: Partial<RateLimitState> = remote
   return {
     ...remote,
-    ...mapProviders((key) => partial[key] ?? null),
+    ...mapProviders((key) =>
+      partial[key] === undefined ? createOmittedRemoteProviderSnapshot(key) : partial[key]
+    ),
     minimaxCookieConfigured: partial.minimaxCookieConfigured === true,
     minimaxApiKeyConfigured: partial.minimaxApiKeyConfigured === true,
     opencodeGoApiKeyConfigured: partial.opencodeGoApiKeyConfigured === true,
@@ -201,7 +199,8 @@ const NOT_SET_UP_NEEDS_REASON: ReadonlySet<UsageProviderKey> = new Set([
   'cursor',
   'copilot',
   'muse',
-  'deepseek'
+  'deepseek',
+  'mistralVibe'
 ])
 
 /** Null may mean an unfinished or skipped fetch; only positive absence can establish missing host setup. */
@@ -230,19 +229,13 @@ function describePlaceholder(
   local: RateLimitState,
   remote: RateLimitState,
   key: UsageProviderKey,
-  ownerLabel: string,
-  installedAgents: readonly TuiAgent[] | null | undefined
+  ownerLabel: string
 ): OwnerNotSetUpPlaceholder | null {
   if (!isSetUpHere(local, key)) {
     return null
   }
   if (key === 'claude') {
     return isClaudeUnknownOnHost(remote) ? { kind: 'claude-unknown', ownerLabel } : null
-  }
-  // Why: a provider the host never installed is not a setup gap there; show it only where it exists.
-  const agent = USAGE_PROVIDER_AGENTS[key]
-  if (installedAgents !== undefined && (!agent || !installedAgents?.includes(agent))) {
-    return null
   }
   return isMissingOnHost(remote, key)
     ? {
@@ -269,6 +262,7 @@ export function ownerPlaceholderSnapshot(
 // Keep locally configured provider slots visible without presenting viewer numbers as host usage.
 function addNotSetUpPlaceholders(
   local: RateLimitState,
+  rawRemote: Partial<RateLimitState>,
   remote: RateLimitState,
   ownerLabel: string,
   installedAgents: readonly TuiAgent[] | null | undefined
@@ -276,7 +270,12 @@ function addNotSetUpPlaceholders(
   return {
     ...remote,
     ...mapProviders((key) => {
-      const ownerNotSetUp = describePlaceholder(local, remote, key, ownerLabel, installedAgents)
+      // Claude keeps its unknown-login chip even where the host lacks its CLI.
+      const noCli = key !== 'claude' && hostLacksProviderCli(key, installedAgents)
+      if (rawRemote[key] === undefined || noCli) {
+        return remote[key]
+      }
+      const ownerNotSetUp = describePlaceholder(local, remote, key, ownerLabel)
       if (!ownerNotSetUp) {
         return remote[key]
       }
@@ -301,6 +300,7 @@ export function resolveOwnerUsageRateLimits(
   if (owner.kind === 'remote') {
     return addNotSetUpPlaceholders(
       local,
+      owner.rateLimits,
       adoptRemoteRateLimits(owner.rateLimits),
       owner.ownerLabel,
       owner.installedAgents

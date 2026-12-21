@@ -10,17 +10,20 @@ import { resolvePlainTerminalPtyOptions } from '../../../workspaces/execution-ho
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import { agentLaunchPlatformForScope } from './agent-launch-scope-runtime'
-import { resolveQoderTerminalCommand } from './qoder-terminal-command-resolution'
+import {
+  isQoderLaunchAgent,
+  resolveQoderTerminalCommand
+} from './qoder-terminal-command-resolution'
 import type { TerminalCreateOptions } from './terminal-create-options'
 
-/** Qoder ships under two command names; the launch runs whichever the machine that runs it has. */
+/** Each Qoder agent ships under a primary command and an alias; the launch runs whichever the machine has. */
 export function resolveQoderLaunchCommand(
   launch: TerminalCreateOptions,
   workspace: TerminalWorkspaceLaunchScope,
   store: RuntimeStore,
   runtime: AgentLaunchRuntime | undefined
 ): Promise<TerminalCreateOptions> {
-  if (launch.launchAgent !== 'qoder') {
+  if (!isQoderLaunchAgent(launch.launchAgent)) {
     return Promise.resolve(launch)
   }
   if (workspace.connectionId) {

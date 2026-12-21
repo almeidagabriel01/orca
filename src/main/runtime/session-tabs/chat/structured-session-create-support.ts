@@ -90,7 +90,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
         })
       } catch (ownerConflict) {
         // Refuse transfer from a live terminal or the chat's first send starts a second writer.
-        await this.assertStructuredAdoptionTerminalWritersExited(input.agent, providerSessionId)
+        await this.assertStructuredResumeTerminalWritersExited(input.agent, input.resumeFrom)
         throw ownerConflict
       }
     }
@@ -193,10 +193,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
     }
     const resumeFrom = input.resumeFrom
     if (resumeFrom) {
-      await this.assertStructuredAdoptionTerminalWritersExited(
-        input.agent,
-        resumeFrom.providerSessionId
-      )
+      await this.assertStructuredResumeTerminalWritersExited(input.agent, resumeFrom)
     }
     const workspaceCwd = resumeFrom
       ? (await this.resolveRuntimeFileTarget(input.worktree)).worktree.path

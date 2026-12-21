@@ -20,6 +20,10 @@ import type {
   ManagedCodexHomeLocation
 } from './codex-account-service-types'
 import type { CodexAccountSelection } from './codex-account-selection'
+import {
+  createAwaitingCodexCredential,
+  type AwaitingCodexAccount
+} from './codex-awaiting-credential'
 import type { CodexConfigMirror } from '../managed-homes/codex-config-mirror'
 import type { CodexManagedHomeLifecycle } from '../managed-homes/codex-managed-home-lifecycle'
 import type { CodexManagedHomePath } from '../managed-homes/codex-managed-home-path'
@@ -45,6 +49,10 @@ type CodexAccountRegistrationDependencies = {
   managedHomePaths: CodexManagedHomePath
   managedHomes: CodexManagedHomeLifecycle
   login: (managedHomePath: string) => Promise<void>
+  onAccountReauthenticated?: (account: {
+    accountId: string
+    codexHome: string
+  }) => Promise<void> | void
 }
 
 const REAUTH_STAGING_DIR_NAME = '.orca-reauth-login'
@@ -79,30 +87,8 @@ export class CodexAccountRegistration {
   }
 
   /** Saves an account that another host synced: an empty managed home, no login yet. */
-  async createAwaitingCredential(account: {
-    id: string
-    email: string | null
-    updatedAt: number
-  }): Promise<void> {
-    if (this.dependencies.selection.findAccount(account.id)) {
-      return
-    }
-    const home = await this.dependencies.managedHomes.create(account.id, { runtime: 'host' })
-    const now = Date.now()
-    this.dependencies.selection.saveSettings({
-      codexManagedAccounts: [
-        ...this.dependencies.store.getSettings().codexManagedAccounts,
-        {
-          id: account.id,
-          email: account.email ?? '',
-          ...home,
-          createdAt: now,
-          updatedAt: account.updatedAt,
-          lastAuthenticatedAt: 0,
-          awaitingCredential: true
-        }
-      ]
-    })
+  createAwaitingCredential(account: AwaitingCodexAccount): Promise<void> {
+    return createAwaitingCodexCredential(this.dependencies, account)
   }
 
   async addFromHome(
@@ -187,6 +173,14 @@ export class CodexAccountRegistration {
       this.dependencies.runtimeHome.clearLastWrittenAuthJson(accountId)
       this.dependencies.runtimeHome.syncForCurrentSelection(accountTarget)
     } finally {
+      try {
+        await this.dependencies.onAccountReauthenticated?.({
+          accountId: account.id,
+          codexHome: managedHomePath
+        })
+      } catch (error: unknown) {
+        console.warn('[codex-accounts] onAccountReauthenticated failed:', error)
+      }
       // Reauthentication can change identity, so refresh quota without reusing the old account cache.
       this.startQuotaRefresh(undefined, accountTarget)
     }

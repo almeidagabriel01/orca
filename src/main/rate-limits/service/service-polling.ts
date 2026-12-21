@@ -53,7 +53,9 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
           lastRetryAt: this.lastActiveFailureRetryAtByProvider
         }),
       onRegularPoll: () =>
-        this.fetchAll().then(() => this.refreshInactiveAccounts(this.pollInterval / 2)),
+        this.fetchAll({ scheduled: true }).then(() =>
+          this.refreshInactiveAccounts(this.pollInterval / 2)
+        ),
       onFailureRetry: () => this.runScheduledFailureRetries(),
       resync: () => this.syncPollTimer()
     })
@@ -101,13 +103,9 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
   }
 
   /** Whether a failing provider's backoff allows another automatic read now. */
-  protected failureRetryDue(provider: ActiveRateLimitProvider, now: number): boolean {
-    const throttleMs = failureRetryThrottleMs(
-      provider,
-      this.activeFailureStreakByProvider[provider]
-    )
-    const elapsed = now - this.lastActiveFailureRetryAtByProvider[provider]
-    return elapsed < 0 || elapsed >= throttleMs
+  protected failureRetryDue(p: ActiveRateLimitProvider, now: number): boolean {
+    const dt = now - this.lastActiveFailureRetryAtByProvider[p]
+    return dt < 0 || dt >= failureRetryThrottleMs(p, this.activeFailureStreakByProvider[p])
   }
 
   protected getActiveWindowRefreshPlan(now: number): ActiveWindowRefreshPlan {
@@ -285,6 +283,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       resetBackoff: (p, now) => {
         this.activeFailureStreakByProvider[p] = 0
         this.lastActiveFailureRetryAtByProvider[p] = now
+        this.lastClaudeCheckCompletedAt = p === 'claude' ? null : this.lastClaudeCheckCompletedAt
       },
       canDeferToFullPlan: (now) =>
         !this.isFetching &&

@@ -9,5 +9,7 @@ export type RuntimeStoreForkSettings = Partial<
     | 'computerAwakeMode'
     | 'keepComputerAwakeWhileAgentsRun'
     | 'jobScheduler'
+    | 'emptyWorkspaceSurface'
+    | 'managedAccountDisplayNames'
   >
 >

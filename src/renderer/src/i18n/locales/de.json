@@ -1566,6 +1566,7 @@
         "neverHeading_one": "Für {{count}} Website nie gespeichert",
         "neverHeading_other": "Für {{count}} Websites nie gespeichert",
         "removeNever": "Entfernen",
+        "importBlockedByTeam": "Der Passwortimport wurde von deinem Team deaktiviert.",
         "importFailed": "Passwörter konnten nicht importiert werden",
         "importDuplicates": "{{count}} bereits gespeichert",
         "importConflicts": "{{count}} beibehalten, weil ein anderes Passwort gespeichert ist",
@@ -2300,6 +2301,14 @@
         "hooksStillPresent": "Orca-Hooks sind noch in dieser Datei vorhanden.",
         "otherBuildUsesHooks": "{{otherBuild}} verwendet diese Hooks noch.",
         "otherBuildUsesScripts": "{{otherBuild}} verwendet sie noch.",
+        "daemonsUnverified": "Es konnte nicht überprüft werden, welche Terminal-Daemons laufen.",
+        "daemonStopUnconfirmed": "Es konnte nicht bestätigt werden, dass der Hintergrundprozess des Terminals beendet wurde.",
+        "daemonReplaced": "Ein anderer Terminal-Daemon wurde gestartet. Prüfe den Deinstallationsplan erneut.",
+        "retiredMacServiceStopUnconfirmed": "Es konnte nicht bestätigt werden, dass der alte macOS-Terminaldienst beendet wurde.",
+        "daemonStillRunning": "Der Hintergrundprozess des Terminals läuft noch.",
+        "macServicePidUnverified": "Die PID des macOS-Terminaldienstes konnte nicht überprüft werden",
+        "macServicesTooMany": "Zu viele macOS-Terminaldienste für eine sichere Wiederherstellung",
+        "macServiceReleaseFailed": "Der macOS-Terminaldienst konnte nicht entladen werden.",
         "stillInstalledUnits": "Noch installiert: {{units}}",
         "stillUsedByAgents": "Noch verwendet von {{names}}.",
         "unverifiedDaemon": "Orca konnte die Prozess-ID nicht überprüfen. Beende den Hintergrundprozess des Terminals manuell."
@@ -3248,6 +3257,8 @@
         "notSetUp": "Nicht eingerichtet",
         "manage": "Verwalten",
         "setUp": "Einrichten",
+        "saveFailed": "Die Anbietereinstellungen konnten nicht gespeichert werden. Versuche es erneut.",
+        "disconnectFailed": "Die Verbindung zum Anbieter konnte nicht getrennt werden. Versuche es erneut.",
         "cloudSandboxesConnect": "Cloud-Sandboxes:"
       },
       "env": {
@@ -3423,6 +3434,7 @@
           "disableTitle": "Neu starten, um Standard-Laufzeit wiederherzustellen",
           "readyTitle": "Bun-AOT-Laufzeit bereit",
           "downloadTitle": "Bun-AOT-Laufzeit wird heruntergeladen",
+          "pausedTitle": "Bun-AOT-Laufzeit pausiert",
           "disableDesc": "Orca wechselt beim Neustart zurück zur Standard-Electron-Hilfslaufzeit.",
           "readyDesc": "Starte Orca neu, um Hintergrund-Hilfsprozesse mit der kompilierten Bun-AOT-Laufzeit zu starten.",
           "downloadDesc": "Die native Bun-AOT-Hilfsdatei für dein System wird geladen. Du kannst jederzeit abbrechen, um bei der Standard-Laufzeit zu bleiben."
@@ -3435,6 +3447,10 @@
         "later": "Später neu starten",
         "escapeHatch": "Abbrechen & Standard-Laufzeit nutzen",
         "retry": "Download erneut versuchen",
+        "bundledCopy": "Mit der mitgelieferten nativen Bun-AOT-Laufzeit starten die Hintergrund-Hilfsprozesse schneller und benötigen weniger Speicher. Zum Anwenden neu starten. Deaktivieren, um wieder Electron zu verwenden.",
+        "killSwitched": "Durch eine Sicherheitsrichtlinie aus der Ferne vorübergehend pausiert. Orca verwendet die Standard-Laufzeit von Electron.",
+        "disabledAfterFailure": "Nach einem Fehler beim Start eines Hilfsprozesses für diese Version automatisch pausiert. Zum erneuten Versuch wieder aktivieren.",
+        "stayOnStandard": "Standard-Laufzeit beibehalten",
         "kw": {
           "bun": "bun",
           "aot": "aot",
@@ -15151,6 +15167,10 @@
           "plainClickLabel": "Normaler Klick",
           "plainClickDescriptionV2": "Wähle, was ein Klick bewirkt. Cmd/Ctrl-Klick öffnet den Link immer direkt.",
           "plainClickAriaLabelV2": "Link-Verhalten bei normalem Klick",
+          "requireCmdClickForFilesLabel": "Für Dateien ⌘-Klick erfordern",
+          "requireCtrlClickForFilesLabel": "Für Dateien Ctrl-Klick erfordern",
+          "plainClickNoneWebLinkHintMac": "Auch Weblinks im Terminal erfordern einen ⌘-Klick. In Chats lassen sich Weblinks weiterhin mit einem normalen Klick öffnen.",
+          "plainClickNoneWebLinkHintNonMac": "Auch Weblinks im Terminal erfordern einen Ctrl-Klick. In Chats lassen sich Weblinks weiterhin mit einem normalen Klick öffnen.",
           "middleClickLabel": "Mittelklick",
           "middleClickDescription": "Festlegen, was ein Mausradklick auf eine erkannte Terminal-URL bewirkt.",
           "middleClickAriaLabel": "Mittelklick",
@@ -24288,7 +24308,22 @@
         "percentLabel": "Kontext zu {{percent}} % genutzt",
         "title": "Kontext",
         "estimated": "Anhand der letzten Antwort geschätzt.",
-        "deferredNote": "Bei Bedarf geladen. Nicht in der Nutzung enthalten."
+        "deferredNote": "Bei Bedarf geladen. Nicht in der Nutzung enthalten.",
+        "categories": {
+          "systemPrompt": "Systemprompt",
+          "systemTools": "Systemtools",
+          "deferredSystemTools": "Systemtools (bei Bedarf)",
+          "mcpTools": "MCP-Tools",
+          "deferredMcpTools": "MCP-Tools (bei Bedarf)",
+          "mcpInstructions": "MCP-Anweisungen",
+          "customAgents": "Eigene Agenten",
+          "memoryFiles": "Gedächtnisdateien",
+          "skills": "Skills",
+          "messages": "Nachrichten",
+          "autocompactBuffer": "Puffer für Autokomprimierung",
+          "compactBuffer": "Komprimierungspuffer",
+          "freeSpace": "Freier Platz"
+        }
       },
       "contextMenu": {
         "copyOrcaSessionId": "Orca-Sitzungs-ID kopieren",
@@ -25662,6 +25697,9 @@
           "hostUnreachable": "Orca konnte nicht bestätigen, dass der Host dieses Chats Namen speichern kann. Versuche es erneut, sobald er verbunden ist.",
           "windowOnly": "Nur in diesem Fenster umbenannt",
           "windowOnlyUnavailable": "Das Speichern von Chat-Namen ist auf diesem Host nicht verfügbar oder die Orca-Versionen sind inkompatibel, daher behalten andere Fenster und Geräte den alten Namen."
+        },
+        "chatTab": {
+          "newChat": "Neuer Chat"
         }
       }
     },
@@ -25721,7 +25759,8 @@
           "botWorkActiveBlocker": "Bot-Arbeit aktiv",
           "botWorkspaceSharedBlocker": "Von einem Bot benötigt",
           "botStorageUnverifiedBlocker": "Bot-Status nicht überprüft",
-          "openPrBlocker": "Offener Pull Request"
+          "openPrBlocker": "Offener Pull Request",
+          "wslStoppedBlocker": "WSL-Distribution nicht verfügbar"
         },
         "confirm": {
           "title_one": "{{count}} Arbeitsbereich löschen?",
@@ -25755,7 +25794,8 @@
           "uncommittedFiles_one": "{{count}} nicht committete Datei",
           "uncommittedFiles_other": "{{count}} nicht committete Dateien",
           "couldntCheck": "Änderungen konnten nicht geprüft werden",
-          "unreachableReconnectOnly": "{{host}} ist nicht erreichbar. Zum Löschen erneut verbinden."
+          "unreachableReconnectOnly": "{{host}} ist nicht erreichbar. Zum Löschen erneut verbinden.",
+          "wslStopped": "Der Git-Status kann nicht geprüft werden, solange die WSL-Distribution nicht verfügbar ist."
         },
         "group": {
           "nothingLocal": "Nichts lokal"
@@ -27133,7 +27173,8 @@
         "ghostHostLine": "{{host}} ist kein gespeicherter Host mehr. Die Dateien bleiben dort.",
         "disconnectedHostLine": "{{host}} ist nicht verbunden. Die Dateien bleiben auf dem Host.",
         "filesStayLine": "Die Dateien bleiben auf {{host}}.",
-        "removing": "Wird entfernt…"
+        "removing": "Wird entfernt…",
+        "wslOfflineLine": "{{name}} hat Dateien in {{distro}}, das Orca nicht mehr von Windows aus öffnet. Orca beendet seine Terminals und vergisst ihn; alle Dateien bleiben, wo sie sind."
       }
     },
     "terminal": {
@@ -29818,6 +29859,10 @@
       "remove": "Aus Orca entfernen…",
       "refusal": "Von Windows aus geöffnete Projekte in {{distro}} sind offline. Verschiebe sie auf den Host {{distro}} oder entferne sie aus Orca.",
       "driveRefusal": "Über {{distro}} geöffnete Projekte auf Windows-Laufwerken sind offline. Öffne sie unter ihrem Windows-Laufwerkspfad oder entferne sie aus Orca.",
+      "driveProjectRefusal": "Dieser Workspace liegt in {{distro}}, das Orca nicht mehr von Windows aus öffnet. Entferne ihn aus Orca (seine Dateien bleiben in {{distro}}) oder öffne ihn in einem WSL-Terminal.",
+      "hostRefusal": "Orca auf dem Host-Computer kann diesen Workspace nicht öffnen, solange {{distro}} dort offline ist. Entferne ihn auf diesem Computer aus Orca.",
+      "workspaceTitle": "Offline: in {{distro}}",
+      "workspaceWhy": "Orca öffnet Ordner in WSL nicht mehr von Windows aus. Entferne ihn aus Orca (seine Dateien bleiben in WSL) oder öffne ihn in einem WSL-Terminal.",
       "folderRestartWhy": "WSL-Hosts sind deaktiviert. Starte Orca neu, um diese Ordner-Workspaces wieder von Windows aus zu öffnen, oder entferne sie aus Orca. Deine Dateien bleiben, wo sie sind.",
       "restartWhy": "WSL-Hosts sind deaktiviert. Starte Orca neu, um dieses Projekt wieder von Windows aus zu öffnen, oder entferne es aus Orca. Deine Dateien bleiben, wo sie sind.",
       "folderWsl1": "{{distro}} verwendet WSL 1 und kann keinen Orca-Host ausführen. Konvertiere es mit {{command}} und verschiebe diese Ordner-Workspaces dann auf seinen Host, oder entferne sie aus Orca.",
@@ -31479,14 +31524,6 @@
       "mentionLabelChat": "Erwähnter Bot: {{name}}, Chat"
     },
     "newChatWithAgent": "Neuer Chat mit {{name}} · {{agent}}",
-    "agentSwitch": {
-      "title": "{{name}} zu {{agent}} wechseln?",
-      "description": "Der Home-Chat von {{name}} beginnt neu mit {{agent}}. Die aktuelle Unterhaltung bleibt im Verlauf.",
-      "kept": "Bleibt erhalten: Seele, Gedächtnis, Automatisierungen, Konnektoren",
-      "notKept": "Bleibt nicht erhalten: die aktuelle Unterhaltung",
-      "threads": "Slack-Threads mit einem bestehenden Orca-Chat behalten den Agenten dieses Chats",
-      "action": "Zu {{agent}} wechseln"
-    },
     "avatar": {
       "intake": {
         "tooBig": "Dieses Bild ist größer als 10 MB.",
@@ -32640,7 +32677,6 @@
         "previous": "Vorheriges Element",
         "place": "{{index}} / {{total}}",
         "next": "Nächstes Element",
-        "subWhere": "Element {{number}} · {{chat}}",
         "showEarlier": "Frühere anzeigen"
       },
       "activity": {
@@ -32906,7 +32942,12 @@
         "pick": "Zugewiesen an: {{name}}",
         "paused": "Pausiert"
       },
-      "commentTextLimit": "Ein Kommentar darf bis zu {{max}} Zeichen lang sein. Kürze ihn und versuche es erneut."
+      "commentTextLimit": "Ein Kommentar darf bis zu {{max}} Zeichen lang sein. Kürze ihn und versuche es erneut.",
+      "search": {
+        "label": "Elemente suchen",
+        "placeholder": "Elemente suchen…",
+        "noMatches": "Keine Elemente passen zu „{{query}}“."
+      }
     },
     "search": {
       "open": "Bots suchen",
@@ -33124,7 +33165,7 @@
         "copyLink": "Link kopieren",
         "linkUntil": "(funktioniert einmal, bis {{time}}).",
         "linkOnce": "(funktioniert einmal).",
-        "tryIt": "Probiere es in einem beliebigen Kanal oder einer DM aus",
+        "tryIt": "Erwähne @{{name}} in einem beliebigen Kanal oder einer DM",
         "preview": {
           "label": "Erwähne @{{name}} in Slack, um ihn zu fragen.",
           "now": "jetzt",
@@ -35368,7 +35409,7 @@
     "homeAgentSwitch": {
       "title": "{{name}} zu {{agent}} wechseln?",
       "action": "Zu {{agent}} wechseln",
-      "body": "Dieser Chat, neue Chats und Automatisierungen verwenden {{agent}}. Andere Chats und Slack-Threads bleiben unverändert."
+      "body": "Der Home-Chat, neue Chats und Automatisierungen verwenden {{agent}}. Andere Chats und Slack-Threads bleiben unverändert."
     },
     "followUpsChangeNotice": {
       "title": "Neu: Bots lesen Nachrichten früher",
@@ -36356,7 +36397,8 @@
       "selected": "{{count}} von {{total}}",
       "selected_one": "{{count}} von {{total}}",
       "selected_other": "{{count}} von {{total}}"
-    }
+    },
+    "memberOnOtherFilesystem": "„{{member}}“ liegt auf {{memberPlace}}, aber der Ordner dieses Workspaces liegt auf {{rootPlace}}, wo sein Checkout nicht funktionieren würde. Wähle in den Einstellungen dieses Projekts einen Workspace-Ordner auf {{memberPlace}} oder lass „{{member}}“ weg und versuche es dann erneut."
   },
   "orchestration": {
     "progressNote": {
@@ -36625,6 +36667,10 @@
   },
   "projectSetup": {
     "absolutePath": "Projektpfad muss ein absoluter Pfad sein",
+    "folderDoesNotExist": "Der Ordner existiert nicht: {{path}}. Wähle einen vorhandenen Ordner.",
+    "pathNotFolder": "Der Pfad ist kein Ordner: {{path}}. Wähle stattdessen einen Ordner.",
+    "sourceIdentityUnconfirmed": "Die Projektidentität auf dem Quellhost konnte nicht bestätigt werden.",
+    "folderInaccessible": "Auf den Ordner kann nicht zugegriffen werden: {{path}}. Prüfe die Berechtigungen und versuche es erneut.",
     "folderAlreadyLinked": "Dieser Ordner ist bereits mit einem anderen Projekt verknüpft.",
     "folderRequired": "Ein Ordnerprojekt muss mit einem Ordner auf dem ausgewählten Host verknüpft werden.",
     "ambiguousSourceFolder": "Der Quellordner ist nicht eindeutig. Wähle das Projekt erneut aus.",
@@ -36683,5 +36729,9 @@
     "agentIcon": "Agentensymbol",
     "timestamp": "Letzte Aktivität",
     "status": "Statusanzeige"
+  },
+  "repoBaseRefPicker": {
+    "wslDistroStopped": "WSL-Distribution '{{distro}}' läuft nicht.",
+    "startAndRetry": "Starten und erneut versuchen"
   }
 }

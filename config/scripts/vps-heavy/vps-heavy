@@ -1942,6 +1942,8 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
         x = {"code": "dedupe", "pid": j["dedupeOf"]} if j.get("dedupeOf") else {"code": "order"} if j["lane"] and fast_ahead else w.get(str(j["pid"]), {"code": "order"})
         if j["lane"] and x and x["code"] not in ("group", "dedupe"): fast_ahead = True  # o tick só transborda a 1ª rápida
         j["wait"], j["reason"] = x, reason(x, cap)
+        mm = j.get("macMove") or {}
+        if x and x["code"] == "group" and mm: j["reason"] += "; indo ao Mac pelo espelho" if mm.get("go") else f"; não vai ao Mac: {mm['why']}"
         # ponytail: eta grosseira (1º que termina + duração de quem espera na frente); refinar com simulação se for usada para decidir
         j["etaS"] = 0 if x is None else None
         j["missing"] = None if x is None else missing(x, cap, j["estimate"]["cpu"])
@@ -2556,6 +2558,7 @@ NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha
     "macAllow": MAC_ALLOW,
     "macDeny": MAC_DENY,
     "macMoveRepos": [],  # regex do remote url: move-host do dono ao Mac ignora macAllow/macDeny, macMinS e macBadDays nestes repos
+    "macMoveGroups": ["e2e"],  # job destes repos que espera só a vaga de um destes grupos vai sozinho ao Mac livre (o mesmo move-host); [] desliga
     "macMinS": 60,
     "macColdS": 240,
     "macExistsTtlS": 600,
@@ -3012,12 +3015,13 @@ try:
     cap = j.get("capacity") or {}
     if cap.get("freeMB", 1 << 30) < q["need"]: bad.append("memória baixa")
     if cap.get("cpuBusy", 0) + q.get("cpu", 0) > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
+    if q.get("group") and any(x.get("status") in ("running", "waiting") and x.get("group") == q["group"] for x in j.get("jobs", [])): bad.append("o Mac já tem um job do grupo " + q["group"])
 except Exception: pass
 print(json.dumps({"bad": bad}))
 '''
-def mac_ready(conf, alias, need_mb, cpu=0):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
+def mac_ready(conf, alias, need_mb, cpu=0, group=None):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
     if not conf.get("macCheck", True): return []
-    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu}
+    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group}
     try:
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
         return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]
@@ -4188,6 +4192,30 @@ def op_move_host(pid, alias, cwd):
     rm(f"{MOVE}/{pid}"); die(f"{pid} não respondeu ao pedido de mover")
 
 PREP_WHY = [""]  # último motivo do preparo do espelho que falhou (o move-host do dono mostra)
+TMP_PATH = re.compile(r"^(?:/private)?/tmp/")
+def group_move(me, conf):  # (pedido do move-host, motivo de ficar): job que espera só a vaga de um grupo de macMoveGroups vai ao Mac livre pelo espelho
+    d = load(me) or {}
+    g = group_of(d)
+    if d.get("status") != "waiting" or d.get("lastWait") != "group" or g not in (conf.get("macMoveGroups") or []): return None, None
+    if not d.get("argv") or d.get("movedFrom") or d.get("exclusive") or d.get("hold") or d.get("dedupeOf") or is_fast(d): return None, None
+    url = git_out(d.get("cwd") or os.getcwd(), "remote", "get-url", "origin")
+    rx = conf.get("macMoveRepos")
+    try: listed = bool(url) and isinstance(rx, list) and any(re.search(r, url) for r in rx)
+    except re.error: return None, "regex inválida em macMoveRepos"
+    if not listed: return None, "repositório fora de macMoveRepos"
+    tmp = next((m[0] for a in d["argv"] for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0])), None)
+    if tmp: return None, f"depende de {tmp}, que só existe na VPS"
+    why = []
+    src = mac_source(conf, d["argv"], d, why, explicit=True)
+    if not src: return None, (why or ["o espelho não serve para este job"])[0]
+    e, now = est_of(d), time.time()
+    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g)
+    if bad: return None, "Mac sem folga: " + "; ".join(bad)
+    left = max((pred_end(j, now) for j in running_jobs() if group_of(j) == g), default=None)
+    if left is not None and left - now <= src["setupS"]:  # a vaga daqui sai antes de o espelho ficar pronto
+        return None, f"a vaga do grupo sai em {int((left - now) // 60)} min, antes do preparo no Mac ({int(src['setupS'] // 60)} min)"
+    p = src["peer"]
+    return {"peer": p["name"], "alias": p["alias"], "hostname": p["hostname"], "cwd": None, "mirror": True, "sha": src["head"], "auto": True}, None
 def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho) ou (None, None): o espelho não ficou pronto
     if not req.get("mirror"): return req, None
     conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
@@ -4330,6 +4358,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             src = mac_source(conf, argv, load(me) or {})
         mac_tries, mac_after, relet = 0, 0.0, False  # preparo do espelho que falhou: nova tentativa com espera crescente
         parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar
+        gm_after, gm_tries = 0.0, 0  # próxima conferência do envio ao Mac de quem espera só a vaga do grupo
         deadline, fd, held = start_t + tune("waitS"), None, []
         while True:
             r = follow_step(me, dd)
@@ -4345,6 +4374,12 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     finally:
                         if mlock is not None: os.close(mlock)
                 rm(f"{MOVE}/{me}")  # espelho não ficou pronto: segue esperando aqui
+                if req.get("auto"):  # envio do grupo: o motivo vai ao ls; nova tentativa com espera dobrando
+                    try: why = open(f"{MOVE}/{me}.why").read().strip()
+                    except OSError: why = "o espelho no Mac não ficou pronto"
+                    rm(f"{MOVE}/{me}.why"); gm_tries += 1
+                    gm_after = time.time() + conf["macPrepRetryS"] * 2 ** gm_tries if conf else float("inf")
+                    with Control(): mark_native(me, macMove={"why": why})
             if hold and hold["watch"] and not alive(hold["watch"]):
                 print(f"vps-heavy: hold {hold['key']}: pid vigiado {hold['watch']} morreu na espera", file=sys.stderr); return 1
             brake_pass()
@@ -4430,6 +4465,13 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         else: os.close(f)  # outro do grupo roda
                         break
             started = started or fd is not None
+            if not started and conf and time.time() >= gm_after and gm_tries <= conf["macPrepRetries"]:
+                gm_after = time.time() + conf["macPrepRetryS"]
+                req, why = group_move(me, native_conf() or conf)  # a config vale na hora
+                with Control():
+                    if req: save(f"{MOVE}/{me}", json.dumps(req)); mark_native(me, macMove={"go": True})  # o próximo passo faz o move-host
+                    elif why or (load(me) or {}).get("macMove"): mark_native(me, macMove={"why": why} if why else None)
+                if req: continue
             if started and lease and native != "running": lease.end(); lease = None  # run-now --extra
             if started and hold:
                 if lease: lease.kill()  # a vaga fica com o dono; a fila do Orca a solta quando ele morrer

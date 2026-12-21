@@ -1383,7 +1383,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"])
             if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
-        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl if cpu + w > lim_ else {}) or rule_wait(d, e, n, now)  # nada da fila rodando: processo de fora não segura
+        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl if cpu + w > lim_ else {}) or rule_wait(d, e, n, now, cpu + w <= lim_)  # nada da fila rodando: processo de fora não segura
         if sw_: out[p] = sw_; head = False; continue
         if is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
             mine = bool(res) and res["pid"] == int(p)
@@ -1632,7 +1632,7 @@ def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo l
         save(RULES, json.dumps({"rules": rules}, ensure_ascii=False, indent=1))
 def run_class(d):  # classe do comando (vitest, playwright, tsc...) para as regras por par
     m = tuned_rx("classRx", re.I).search(job_text(d)); return m.group(0).lower() if m else None
-def rule_wait(d, e, n, now):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa
+def rule_wait(d, e, n, now, room=False):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa; room: o job cabe nos núcleos livres
     if n == 0: return None
     try: rules = [r for r in rules_live(now) if r.get("hits", 0) >= tune("ruleMinHits") and r.get("hw", [0])[0] == hardware()[0]]
     except Exception: return None
@@ -1640,7 +1640,7 @@ def rule_wait(d, e, n, now):  # regra aprendida que a admissão deste job agora 
     mine, running = None, None
     for r in rules:
         if r["kind"] == "load":
-            if cpu_psi() >= r["cpuPsi"] and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}
+            if not room and cpu_psi() >= r["cpuPsi"] and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}  # PSI sem falta de núcleo (leque na cota) não segura
         elif r["kind"] == "io":
             if io_psi() >= r["ioPsi"] and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}
         elif r["kind"] == "pair":

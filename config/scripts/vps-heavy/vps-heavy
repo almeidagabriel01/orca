@@ -4204,9 +4204,14 @@ def op_move_host(pid, alias, cwd):
         if not cwd or not hit.get("same"):
             # clone de trabalho do Mac em outro commit ou com alterações (ou sem caminho): nunca roda nele; vai pelo espelho
             why = []
-            if not before.get("argv") or not mac_source(conf, before["argv"], before, why, explicit=True):
+            src = before.get("argv") and mac_source(conf, before["argv"], before, why, explicit=True)
+            if not src:
                 die(("clone do Mac em outro commit ou com alterações, e " if cwd else "") + f"o espelho não serve para este job ({(why or ['sem argv'])[0]}); fica na VPS")
             if cwd: print(f"clone do Mac em outro commit ou com alterações (Mac {str(hit.get('head'))[:10]}); usando o espelho no commit daqui", file=sys.stderr)
+            # o espelho é montado aqui, com o código instalado agora: o wrapper que já esperava (código antigo na memória) só recebe o destino pronto
+            PREP_WHY[0] = "vagas de espelho do repositório ocupadas"
+            ready = mac_mirror(conf, src)
+            if not ready: die(f"o espelho no Mac não ficou pronto ({PREP_WHY[0]}); o job segue na VPS")
             mirror = True
     elif not cwd: die("cwd remoto é obrigatório fora do Mac")
     with Control():
@@ -4217,14 +4222,21 @@ def op_move_host(pid, alias, cwd):
         if not d.get("argv"): die(f"{pid} veio de uma versão antiga do script (sem argv); não dá para mover")
         if d.get("status") == "moved" or d.get("movedFrom"): die(f"{pid} já foi movido de host")
         if not d.get("cwd") or any(d.get(k) != before.get(k) for k in ("cwd", "queuedAt", "argv")): die("job mudou durante a consulta")
-        save(f"{MOVE}/{pid}", json.dumps({"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": cwd, **({"mirror": True, "sha": sha} if mirror else {})}))
+        save(f"{MOVE}/{pid}", json.dumps(ready["target"] if mirror else {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": cwd}))
         running = d["status"] == "running"
     if running: kill_tree(pid)  # o wrapper vê o pedido quando o comando morre e reinicia no outro host
-    end = time.time() + ((native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})})["macPrepTimeoutS"] + 60 if mirror else 10)  # o espelho pode instalar dependências no Mac
+    end = time.time() + 30
     while time.time() < end:
         d = load(pid)
         if not d or not alive(pid): rm(f"{MOVE}/{pid}"); die(f"{pid} terminou antes de mover")
-        if d.get("status") == "moved": print(f"movido: {pid} → {peer['name']}"); return
+        if d.get("status") == "moved":
+            print(f"movido: {pid} → {peer['name']}", flush=True)
+            if mirror and os.fork() == 0:  # a trava do espelho fica presa até o job acabar: outro envio não pega este espelho enquanto ele roda
+                os.setsid(); n = os.open(os.devnull, os.O_RDWR)
+                for x in (0, 1, 2): os.dup2(n, x)
+                while alive(pid): time.sleep(5)
+                os._exit(0)
+            return
         if mirror and not os.path.exists(f"{MOVE}/{pid}"):
             try: why = open(f"{MOVE}/{pid}.why").read().strip()
             except OSError: why = ""

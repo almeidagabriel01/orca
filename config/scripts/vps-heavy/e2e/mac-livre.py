@@ -199,7 +199,7 @@ exec sleep 120
           except (OSError, ValueError): time.sleep(0.05)
       (state / f"move/{w.pid}").unlink(missing_ok=True)  # o wrapper apaga o pedido quando o espelho não fica pronto
       err = mv.communicate(timeout=30)[1]
-      ok("move-host: clone em outro commit, job aceito pelo espelho: pede o espelho", "usando o espelho" in err and req.get("mirror") is True, (err, req))
+      ok("move-host: clone em outro commit, job aceito pelo espelho: monta o espelho e entrega o destino pronto ao wrapper", "usando o espelho" in err and str(t / "mirrors") in req.get("cwd", "") and not req.get("mirror"), (err, req))
       ok("move-host: espera o preparo do espelho e diz quando ele falha", "não ficou pronto" in err and mv.returncode == 1, err)
       r = subprocess.run([SCRIPT, "mac-probe", str(repo / "sub")], capture_output=True, text=True, env=env)
       ok("mac-probe (Orca): clone em outro commit sai 4", r.returncode == 4, (r.returncode, r.stderr))

@@ -177,6 +177,14 @@ def main(t):
             job(me, 11.0, docker=True); g["cpu_cap_pass"](time.time())
             assert json.loads((JOBS / f"{me}.json").read_text()).get("cpuCap") == 3.0, "build (gradle) na árvore: cota mesmo marcado com contêiner"
         finally: g["tree_match"] = tm
+        rx = g["tune"]("capBuildRx")
+        for argv0, hit in (("ninja", True), ("/opt/ndk/clang++", True), ("node /x/make-fixtures.js", False), ("node /x/playwright test", False)):
+            k = subprocess.Popen(["bash", "-c", f'exec -a "{argv0}" sleep 30'])
+            try:
+                time.sleep(0.3); Path(g["SNAP"]).unlink(missing_ok=True)
+                assert g["tree_match"](me, rx) == hit, (argv0, hit)  # a árvore real do teste (ps)
+            finally: k.kill(); k.wait()
+        Path(g["SNAP"]).unlink(missing_ok=True)
         dp = g["DOCKER_PAT"]
         assert not dp.search('grep -q "kwriuifcwyvdrxtspjiz\\.supabase\\.co" "$js"') and not dp.search("https://x.supabase.co"), "URL não é contêiner"
         assert dp.search("scripts/supabase-local.sh run") and dp.search("docker compose up") and dp.search("supabase start")

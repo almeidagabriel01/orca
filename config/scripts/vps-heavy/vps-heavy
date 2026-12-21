@@ -1526,7 +1526,7 @@ TUNE_DEF.update({
     "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
     "capHoldS": 60,
-    "capBuildRx": r"gradle|clang|cmake|ninja|ndk-build|expo export|\bmake\b|cargo build|xcodebuild",  # processo de build na árvore: recebe a cota mesmo em job sensível ou com contêiner
+    "capBuildRx": r"^(?:\S*/)?(?:gradlew?|clang(?:\+\+)?(?:-\d+)?|cmake|ninja|ndk-build|g?make|cargo|xcodebuild)(?:\s|$)|org\.gradle\.(?:wrapper|launcher)|\bexpo export\b",  # executável de build na árvore: recebe a cota mesmo em job sensível ou com contêiner
     "procsPerJob": 0,  # processos por comando pesado (node --test, vitest, gradle) e parte da cota; teto automático = (núcleos − 1) ÷ isto, vagas rápidas = o que sobra; 0 = pela máquina
     "endToEndGroupRx": r"playwright|\be2e\b|cypress|detox|maestro",  # e2e: no máximo 1 por vez (grupo "e2e"); vazio desliga
     "fastReserve": False,  # pesados num sub-slice com CPUQuota = teto × processos: a reserva dos rápidos vale no cgroup (ligar depois de medir o teto novo)
@@ -1789,7 +1789,7 @@ def tree_match(pid, rx):  # algum processo da árvore do job casa rx
     todo = [str(pid)]
     while todo:
         x = todo.pop()
-        if re.search(rx, snap.get(x, {}).get("args", ""), re.I): return True
+        if re.search(rx, snap.get(x, {}).get("args", "")): return True
         todo += kids.get(x, [])
     return False
 def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à parte dele (não só barra os outros); sem ninguém esperando, solta
@@ -2995,7 +2995,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     except re.error: sim = True
     return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
             "files": files, "sim": sim, "argv": list(argv),
-            "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(re.search(r"docker|supabase", text)),
+            "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
             "setupS": seen["s"] if seen else conf["macColdS"] if install else 20}
 
 def mac_subs(src, mirror):  # [(como foi escrito aqui, caminho no Mac)], o mais longo primeiro: a raiz do repo e cada cópia
@@ -3184,7 +3184,8 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         res, sc = reservation(keep, blocked, rj, stamp=True), brake_conf(True)
         held = lambda p: bool(res) and not fits_before(load(p) or {}, est_of(load(p) or {}), res, sc)
         if held(me): log_decision(d, reserved_wait(res), False); return "wait"
-        fw = [p for p in fw if not blocked(p) and not held(p)]
+        own = lambda p: p != me and (load(p) or {}).get("lastWait") in ("docker-exec", "starve")  # espera só dele: não segura os de trás
+        fw = [p for p in fw if not blocked(p) and not held(p) and not own(p)]
         if fw[:1] != [me]: log_decision(d, {"code": "order"}, False); return "wait"
         fp = fast_pressure()
         if fp:
@@ -4230,7 +4231,7 @@ def op_move_host(pid, alias, cwd):
         hit = probe_cwd(conf, peer, before["cwd"], cwd) if cwd else None
         if cwd and (not hit or hit.get("cwd") != cwd): die("Mac sem clone confirmado deste projeto no caminho pedido")
         e = before.get("est") or {}
-        if re.search(r"docker|supabase", script_text(before, before["cwd"])):  # o Docker do Mac tem VM própria, menor que a RAM do macOS
+        if DOCKER_PAT.search(script_text(before, before["cwd"])):  # o Docker do Mac tem VM própria, menor que a RAM do macOS
             dk = [x for x in mac_ready(conf, peer["alias"], e.get("memMB", 0), docker=True) if x.startswith("memória do Docker")]
             if dk: die(f"{dk[0]}; o job fica na VPS")
         if not cwd or not hit.get("same"):

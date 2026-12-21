@@ -97,5 +97,84 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     'Gap between Mac probes',
     'Waiting jobs probe the Mac one at a time, at most once per this interval, so they do not all open ssh at once.',
     { min: 0, step: 1, unit: 's' }
+  ),
+  num(
+    'tune.dockerPct',
+    0.9,
+    'mac',
+    'Container memory: percentile',
+    'Container memory of a job = this percentile of what past runs of the command (or of the same stack) used.',
+    { min: 0.1, max: 1, step: 0.05 }
+  ),
+  num(
+    'tune.dockerDefaultMB',
+    1500,
+    'mac',
+    'Container memory without history',
+    'Used for a job with containers when neither the command nor its stack was measured. Per part of the job.',
+    { min: 0, step: 100, unit: 'MB' }
+  ),
+  num(
+    'tune.dockerMarginMB',
+    512,
+    'mac',
+    'Docker VM margin',
+    'Memory kept free in the Docker VM of the Mac.',
+    { min: 0, step: 128, unit: 'MB' }
+  ),
+  num(
+    'tune.dockerStatS',
+    30,
+    'mac',
+    'Gap between Docker readings',
+    'How often the Mac reads docker stats while a job with containers runs.',
+    { min: 5, step: 5, unit: 's' }
+  ),
+  text(
+    'tune.dockerVmRx',
+    String.raw`OrbStack Helper.* vmgr|com\.docker\.virtualization|com\.apple\.Virtualization\.VirtualMachine`,
+    'mac',
+    'Docker VM process (regex)',
+    'macOS process of the Docker VM. What it does not hold yet counts as growth against the Mac memory.',
+    { regex: true }
+  ),
+  num(
+    'tune.oomSwapPct',
+    20,
+    'estimate',
+    'Out of memory: least swap use',
+    'Linux: a job killed by signal 9 with swap use below this was stopped, not out of memory, so its memory is not raised.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
+    'tune.endToEndMax',
+    0,
+    'admission',
+    'E2E at the same time',
+    'E2E jobs that run together on this host. 0 = from free cores, memory and Docker memory, and from the history. Simulator and emulator jobs always run one at a time.',
+    { min: 0, step: 1 }
+  ),
+  bool(
+    'tune.endToEndNeedProof',
+    true,
+    'admission',
+    'E2E together: require proof',
+    'More than one E2E only when the history shows that running together is not slower. The Mac default is off: free resources decide until the history shows slowness.'
+  ),
+  num(
+    'tune.endToEndProofN',
+    10,
+    'admission',
+    'E2E together: runs that prove it',
+    'Runs made together, of tasks also measured alone, needed before the history decides.',
+    { min: 1, step: 1 }
+  ),
+  num(
+    'tune.endToEndSlowMax',
+    1.25,
+    'admission',
+    'E2E together: slowest accepted',
+    'One at a time when the median duration together is above this times the duration alone.',
+    { min: 1, step: 0.05 }
   )
 ]

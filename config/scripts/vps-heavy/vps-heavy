@@ -541,7 +541,7 @@ def op_ls(fmt):
         except ValueError: continue
         if e.get("ev") == "stall" or e.get("ev") == "pause" and "travamento" in str(e.get("why")): cut.append(e)
     for e in cut[-4:]:
-        print(f"cortado {time.strftime('%H:%M:%S', time.localtime(e['t']))}: {'travamento detectado' if e['ev'] == 'stall' else 'pausou ' + str(e['pid'])} ({e['why']})" + ("; combinação gravada" if e.get("learned") else ""))
+        print(f"cortado {time.strftime('%H:%M:%S' if time.time() - e['t'] < 86400 else '%d/%m %H:%M', time.localtime(e['t']))}: {'travamento detectado' if e['ev'] == 'stall' else 'pausou ' + str(e['pid'])} ({e['why']})" + ("; combinação gravada" if e.get("learned") else ""))
     bs = brake_state()
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}" + ("; carga de fora" if bs.get("outside") else ""))
     if bs.get("critical"): print(f"sobrecarga CRÍTICA: {', '.join(bs['critical'])} (novas admissões travadas)")
@@ -580,6 +580,7 @@ TUNE_DEF.update({
     "filesExp": 0.5,  # mesma família com outra quantidade de arquivos: duração x (arquivos agora / arquivos antes) ^ filesExp
 })
 TUNE_DEF.update({
+    "macFreeActivity": False,  # macOS: livre = o menor entre o memory_pressure e o Monitor de Atividade (anônimas − purgáveis + fixa + comprimida)
     "macRealMem": True,  # macOS: memória de cada processo pelo phys_footprint e livre pelo Monitor de Atividade (RSS não conta comprimida nem swap)
     "costArgRx": r"samples|pct|percent|res(?:olution)?|width|height|scale|quality|fps|frames|threads|workers|shard",  # opção cujo valor muda o custo: outro valor = outra família
     "staleFileRx": r"\.(?:py|sh|rb|json|ya?ml|blend)$",  # arquivo citado no comando mudou depois da execução: ela não é histórico confiável
@@ -3368,9 +3369,9 @@ def mac_parse(mp, vm, sy):
     st, su = re.search(r"total = ([\d.]+)([KMGT])", sy), re.search(r"used = ([\d.]+)([KMGT])", sy)
     swp = round(100 * mb(su) / mb(st), 1) if st and su and mb(st) else 0.0
     avail = (int(tot[1]) >> 20) * int(pct[1]) // 100 if tot and pct else None
-    # Monitor de Atividade: usada = apps (anônimas − purgáveis) + fixa + comprimida; o memory_pressure conta comprimível como livre
+    # livre = o do memory_pressure (inativa, comprimível e purgável contam, como o kernel); macFreeActivity: o menor com o Monitor de Atividade
     pg, n = re.search(r"page size of (\d+) bytes", vm), lambda k: int((re.search(rf"^{k}:\s+(\d+)", vm, re.M) or [0, 0])[1])
-    if tot and pg and tune("macRealMem") and n("Anonymous pages"):
+    if tot and pg and tune("macFreeActivity") and n("Anonymous pages"):
         used = (n("Anonymous pages") - n("Pages purgeable") + n("Pages wired down") + n("Pages occupied by compressor")) * int(pg[1]) >> 20
         avail = min(avail if avail is not None else 1 << 30, max(0, (int(tot[1]) >> 20) - used))
     return avail, swp, sum(int(x) for x in re.findall(r"^Swap(?:ins|outs):\s+(\d+)", vm, re.M))

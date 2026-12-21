@@ -284,7 +284,11 @@ exec sleep 30
     vm = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 8907.\nPages wired down: 203147.\n"
           "Pages purgeable: 1340.\nAnonymous pages: 324575.\nPages occupied by compressor: 273039.\n")
     avail = s["mac_parse"]("System-wide memory free percentage: 52%", vm, "hw.memsize: 17179869184\n")[0]
-    assert 3000 < avail < 4500, avail  # Monitor de Atividade: 16 GB − 12,3 GB usados; o memory_pressure dizia 8,5 GB
+    assert avail == 8519, avail  # o livre do memory_pressure (inativa, comprimível e purgável contam), pedido do Gabriel em 21/12/2026
+    s["_TUNE"][1]["macFreeActivity"] = True
+    avail = s["mac_parse"]("System-wide memory free percentage: 52%", vm, "hw.memsize: 17179869184\n")[0]
+    assert 3000 < avail < 4500, avail  # macFreeActivity: o Monitor de Atividade, 16 GB − 12,3 GB usados
+    del s["_TUNE"][1]["macFreeActivity"]
     print("PASS memória real: job, histórico, fora da fila e livre do Mac", flush=True)
 
     # B: mesma chave com histórico antigo (79 s, 102 s) e o script citado mudou depois: não é confiável (sem faixa curta, sem piso)

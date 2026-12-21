@@ -4333,6 +4333,10 @@ def mac_move(me, conf, script_holds=True):  # (pedido do move-host, motivo de fi
     tmp = next((m[0] for a in d["argv"] for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0])), None)
     if tmp: return None, f"depende de {tmp}, que só existe na VPS"
     if any(x.isdigit() and x != str(me) and alive(x) for x in os.listdir(MOVE)): return None, "outro job está indo ao Mac agora"  # um envio por vez: todos leriam o mesmo "Mac livre"
+    order = read_order()
+    for x in order[:order.index(str(me))] if str(me) in order and not by_group else []:  # o 1º elegível da fila sonda o Mac; quem tem motivo para ficar não segura
+        dx = load(x) or {}
+        if alive(x) and dx.get("lastWait") in MOVE_WAITS and not (dx.get("macMove") or {}).get("why") and not (dx.get("movedFrom") or dx.get("macBack") or dx.get("exclusive") or is_fast(dx) or is_strict(dx)): return None, None
     why = []
     src = mac_source(conf, d["argv"], d, why, explicit=listed)
     if not src: return None, (why or ["o espelho não serve para este job"])[0]

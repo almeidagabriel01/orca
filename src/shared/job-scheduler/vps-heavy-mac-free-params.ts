@@ -89,5 +89,13 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     'Mac queue check interval',
     'How often this host reads the Mac queue for a job it sent there.',
     { min: 5, step: 5, unit: 's' }
+  ),
+  num(
+    'macProbeGapS',
+    5,
+    'mac',
+    'Gap between Mac probes',
+    'Waiting jobs probe the Mac one at a time, at most once per this interval, so they do not all open ssh at once.',
+    { min: 0, step: 1, unit: 's' }
   )
 ]

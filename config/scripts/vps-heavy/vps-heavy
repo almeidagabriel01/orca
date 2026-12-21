@@ -2582,7 +2582,8 @@ NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha
     "macMoveAll": True,  # job que espera recurso na VPS (vaga, freio, medição, lentidão) vai ao Mac quando termina antes lá; False: só macMoveGroups
     "macBack": True,  # job que foi ao Mac e ainda espera lá volta à VPS quando aqui tem vaga e termina antes
     "macBackDwellS": 0,  # tempo esperando no Mac antes de voltar; 0 = o preparo do espelho (ao menos 60 s)
-    "macBackCheckS": 30,  # de quanto em quanto tempo a VPS confere a fila do Mac
+    "macBackCheckS": 30,
+    "macProbeGapS": 5,  # intervalo mínimo entre duas sondagens do Mac para a ida  # de quanto em quanto tempo a VPS confere a fila do Mac
     "macMoveGroups": ["e2e"],  # job destes repos que espera só a vaga de um destes grupos vai sozinho ao Mac livre (o mesmo move-host); [] desliga
     "macMinS": 60,
     "macColdS": 240,
@@ -3074,6 +3075,8 @@ try:
     if cap.get("freeMB", 1 << 30) < q["need"]: bad.append("memória baixa")
     if cap.get("cpuBusy", 0) + q.get("cpu", 0) > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
     if q.get("group") and any(x.get("status") in ("running", "waiting") and x.get("group") == q["group"] for x in j.get("jobs", [])): bad.append("o Mac já tem um job do grupo " + q["group"])
+    n = sum(1 for x in j.get("jobs", []) if x.get("status") == "waiting" or x.get("status") == "running" and not x.get("light"))
+    if q.get("queue") and n >= cap.get("cap", 1 << 30): bad.append(f"fila do Mac cheia ({n} de {cap.get('cap')})")
 except Exception: pass
 if q.get("docker"):  # job que sobe Docker ou Supabase: precisa caber na VM do Docker do Mac, não só na RAM do macOS
     try:
@@ -3085,9 +3088,10 @@ if q.get("docker"):  # job que sobe Docker ou Supabase: precisa caber na VM do D
     except (OSError, ValueError, subprocess.SubprocessError): pass  # Docker parado: o preparo o liga
 print(json.dumps({"bad": bad}))
 '''
-def mac_ready(conf, alias, need_mb, cpu=0, group=None, docker=False):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
+def mac_ready(conf, alias, need_mb, cpu=0, group=None, docker=False, sim=True, queue=False):  # sim=False: travas e simulador só barram quem usa simulador  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
     if not conf.get("macCheck", True): return []
-    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group, "docker": docker}
+    arg = {"locks": conf["macLocks"] if sim else [], "rx": MAC_SIM_RX if sim else r"(?!x)x", "client": tune("simUseRx") if sim else None,
+           "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group, "docker": docker, "queue": queue}
     try:
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
         return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]
@@ -4296,10 +4300,12 @@ def ls_rows(maxage=30):  # jobs do `ls --json` daqui (o cache do ls, ou um novo)
     except (OSError, ValueError, KeyError): pass
     try: return json.loads(subprocess.run([sys.executable, os.path.abspath(__file__), "ls", "--json"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL).stdout)["jobs"]
     except (OSError, ValueError, KeyError, subprocess.SubprocessError): return []
-def vps_start(me, now):  # início previsto aqui: o do ls; sem previsão, quando a 1ª vaga pesada sai
+def vps_start(me, now):  # início previsto aqui: o do ls; sem previsão, quando sai a vaga da minha posição na fila
     row = next((j for j in ls_rows() if str(j.get("pid")) == str(me)), {})
     if row.get("estimatedStartAt"): return row["estimatedStartAt"]
-    return min((pred_end(j, now) for j in running_jobs() if holds_slot(j)), default=now)
+    ends, order = sorted(pred_end(j, now) for j in running_jobs() if holds_slot(j)), read_order()
+    pos = order.index(str(me)) if str(me) in order else 0
+    return ends[min(pos, len(ends) - 1)] if ends else now
 def mac_dur(d, vps_s):  # duração no Mac: as idas anteriores do mesmo comando; sem elas, a razão Mac ÷ VPS das outras; sem nada, a daqui
     k, mine, ratio = job_key(d), [], []
     try:
@@ -4333,15 +4339,19 @@ def mac_move(me, conf, script_holds=True):  # (pedido do move-host, motivo de fi
     tmp = next((m[0] for a in d["argv"] for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0])), None)
     if tmp: return None, f"depende de {tmp}, que só existe na VPS"
     if any(x.isdigit() and x != str(me) and alive(x) for x in os.listdir(MOVE)): return None, "outro job está indo ao Mac agora"  # um envio por vez: todos leriam o mesmo "Mac livre"
-    order = read_order()
-    for x in order[:order.index(str(me))] if str(me) in order and not by_group else []:  # o 1º elegível da fila sonda o Mac; quem tem motivo para ficar não segura
-        dx = load(x) or {}
-        if alive(x) and dx.get("lastWait") in MOVE_WAITS and not (dx.get("macMove") or {}).get("why") and not (dx.get("movedFrom") or dx.get("macBack") or dx.get("exclusive") or is_fast(dx) or is_strict(dx)): return None, None
+    gap = conf.get("macProbeGapS", 5)
+    lk = try_lock(f"{Q}/mac-probe.lock")  # uma sondagem do Mac por vez, com intervalo: N esperando não abrem N ssh juntos
+    if lk is None: return None, None
+    try:
+        last = jload(f"{Q}/mac-probe.json", {}).get("t", 0)
+        if time.time() - last < gap: return None, None
+        save(f"{Q}/mac-probe.json", json.dumps({"t": time.time(), "pid": str(me)}))
+    finally: os.close(lk)
     why = []
-    src = mac_source(conf, d["argv"], d, why, explicit=listed)
+    src = mac_source(conf, d["argv"], d, why, explicit=listed and by_group)  # fora do grupo: macAllow, macDeny e macMinS, como a ida pela fila do Orca
     if not src: return None, (why or ["o espelho não serve para este job"])[0]
     e, now = est_of(d), time.time()
-    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g if by_group else None, src["docker"])
+    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g if by_group else None, src["docker"], src["sim"], True)
     if bad: return None, "Mac sem folga: " + "; ".join(bad)
     if by_group:
         start = max((pred_end(j, now) for j in running_jobs() if group_of(j) == g), default=None)
@@ -4363,7 +4373,7 @@ def back_step(me, req, st):  # volta do Mac: o job ainda espera lá há macBackD
     if not j: return False
     d = load(me) or {}
     if j.get("status") == "running":
-        st.update(done=True, ranAt=now)
+        st.update(done=True, ranAt=j.get("startedAt") or now)
         with Control(): mark_native(me, macState="rodando no Mac")
         return False
     if j.get("status") != "waiting": return False
@@ -4374,6 +4384,9 @@ def back_step(me, req, st):  # volta do Mac: o job ainda espera lá há macBackD
     with Control(): mark_native(me, macState=f"esperando no Mac ({j.get('reason') or 'na fila de lá'})" + (f"; lá termina ~{hhmm(there)}" if at else "; lá sem previsão"))
     if not conf.get("macBack") or d.get("macBack") or now - st["waitAt"] < (conf["macBackDwellS"] or max(60, 2 * conf["macBackCheckS"])): return False
     if there <= here or not vps_room(d): return False
+    other = jload(f"{Q}/mac-back.json", {})
+    if other.get("pid") != str(me) and alive(other.get("pid", "0")) and now - other.get("t", 0) < 120: return False  # uma volta por vez: todos leriam a mesma vaga
+    save(f"{Q}/mac-back.json", json.dumps({"pid": str(me), "t": now}))
     st.update(done=True, sent=True)
     brake_log("mac-back", me, f"esperava no Mac há {int(now - st['waitAt'])}s; aqui tem vaga e termina ~{hhmm(here)}" + (f" (lá ~{hhmm(there)})" if at else " (lá sem previsão)"))
     return True
@@ -4433,8 +4446,9 @@ def proxy(me, req, notice):
     rc = sp.wait()
     if stopped: return 143
     if rc == BACK_RC and back.get("sent"): return BACK_RC  # só se a VPS pediu: 76 do próprio comando segue sendo o código dele
-    if rc in (0, 1) and back.get("ranAt"):  # rodou lá: a duração no Mac ensina a escolha de host
-        hist_event("mac-run", d, rc=rc, runS=int(time.time() - back["ranAt"]), vpsS=est_of(d)["durationS"])
+    if rc == 0 and back.get("ranAt"):  # rodou lá com sucesso: a duração no Mac ensina a escolha de host
+        e = est_of(d)
+        hist_event("mac-run", d, rc=rc, runS=int(time.time() - back["ranAt"]), vpsS=e["durationS"] if e.get("samples") else None)
     if rc == 255 or rc < 0:  # ssh morto por sinal que não veio do stop também é queda
         # caiu depois de conectar: o job segue lá (não morre no EOF); rodar de novo aqui seria trabalho em dobro
         PROXY_LIVE[0] = time.time() - t0 > (native_conf() or NATIVE_DEF)["connectTimeoutS"]

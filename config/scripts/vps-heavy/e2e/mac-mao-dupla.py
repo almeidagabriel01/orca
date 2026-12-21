@@ -62,13 +62,15 @@ def main(t):
     now = time.time()
 
     def job(**kw):  # job esperando CPU na VPS, com a vaga do Orca devolvida (o script segura)
-        d = {"pid": 4242, "status": "waiting", "cwd": str(repo), "argv": ["bash", "scripts/build.sh"], "command": "bash scripts/build.sh", "lastWait": "cpu",
+        d = {"pid": 4242, "status": "waiting", "cwd": str(repo), "argv": ["npx", "vitest", "run"], "command": "npx vitest run", "lastWait": "cpu",
              "queuedAt": now, "est": {"samples": 3, "durationS": 600, "memMB": 500, "cpu": 1}, **kw}
         (state / "jobs/4242.json").write_text(json.dumps(d)); return d
     holder = lambda left: {"pid": 5151, "status": "running", "startedAt": time.time() - 3600 + left, "command": "bash pesado.sh", "cwd": str(repo),
                            "est": {"samples": 3, "durationS": 3600, "p90S": 3600, "memMB": 500, "cpu": 1}, "slot": 1, "lastCpuAt": now, "cpuNow": 1}
     s["ls_rows"] = lambda maxage=30: []  # sem previsão do ls: vale quando a 1ª vaga pesada sai
 
+    for x in ("mac-probe.json",): Path(s["Q"], x).unlink(missing_ok=True)
+    conf = {**conf, "macProbeGapS": 0}
     job(); s["running_jobs"] = lambda: [holder(3000)]
     req, why = s["mac_move"]("4242", conf)
     ok("espera CPU, a vaga daqui sai em 50 min: vai ao Mac, com o motivo", req and req["mirror"] and req["auto"] and "termina antes no Mac" in req["why"], (req, why))
@@ -86,12 +88,13 @@ def main(t):
     (Path(s["MOVE"]) / str(os.getpid())).write_text("{}")
     ok("outro job indo ao Mac agora: um envio por vez", s["mac_move"]("4242", conf) == (None, "outro job está indo ao Mac agora"))
     (Path(s["MOVE"]) / str(os.getpid())).unlink()
-    me = str(os.getpid()); s["write_order"]([me, "4242"])
-    (state / f"jobs/{me}.json").write_text(json.dumps({"pid": int(me), "status": "waiting", "lastWait": "cpu", "command": "x", "cwd": str(repo), "queuedAt": now - 60}))
-    ok("outro elegível na frente da fila: ele sonda o Mac primeiro", s["mac_move"]("4242", conf) == (None, None))
-    (state / f"jobs/{me}.json").write_text(json.dumps({"pid": int(me), "status": "waiting", "lastWait": "cpu", "command": "x", "cwd": str(repo), "queuedAt": now - 60, "macMove": {"why": "usa build (macDeny)"}}))
-    ok("o da frente tem motivo para ficar: não segura", (s["mac_move"]("4242", conf)[0] or {}).get("auto") is True)
-    (state / f"jobs/{me}.json").unlink(); s["write_order"]([])
+    pr = Path(s["Q"]) / "mac-probe.json"
+    pr.write_text(json.dumps({"t": time.time()}))
+    ok("outro wrapper sondou o Mac há pouco: espera o intervalo", s["mac_move"]("4242", {**conf, "macProbeGapS": 60}) == (None, None))
+    pr.unlink()
+    job(argv=["bash", "-c", "npx vitest run && npm run build"], command="bash -c npx vitest run && npm run build")
+    req, why = s["mac_move"]("4242", conf)
+    ok("build (macDeny) fica na VPS mesmo em repo de macMoveRepos", req is None and "macDeny" in (why or ""), why)
     job(macBack=True)
     ok("já voltou do Mac uma vez: não vai de novo", s["mac_move"]("4242", conf) == (None, None))
     job(movedFrom="vps")
@@ -109,7 +112,9 @@ def main(t):
     try:
         running = lambda st, p: (json.loads((st / f"jobs/{p}.json").read_text()) if (st / f"jobs/{p}.json").exists() else {}).get("status") == "running"
         ok("um job roda no Mac e outro na VPS", until(lambda: running(mac, mhold.pid) and running(state, vhold.pid), 30))
-        w = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "bash", "scripts/build.sh"], cwd=repo, env=env,
+        bad = s["mac_ready"](conf, "mac-fake", 100, 0, None, False, False, True)
+        ok("Mac com o teto cheio: a ida geral não vai", "fila do Mac cheia (1 de 1)" in bad, bad)
+        w = subprocess.Popen([str(SCRIPT), "--", "bash", "scripts/build.sh"], cwd=repo, env=env,  # com dedupe: depois do execv o job não segue a si mesmo
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
         ok("o novo espera na VPS", until(lambda: (json.loads((state / f"jobs/{w.pid}.json").read_text()) if (state / f"jobs/{w.pid}.json").exists() else {}).get("status") == "waiting", 30))
         req = {"peer": "mac", "alias": "mac-fake", "hostname": "mac-fake", "cwd": None, "mirror": True, "auto": True}

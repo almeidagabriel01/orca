@@ -50,7 +50,7 @@ def main(t):
     subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
     lock = t / "mac-sim-lock"; lock.write_text("")
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
-              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1,
+              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macProbeGapS": 0,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
     def conf_set(**kw): (state / "config/native.json").write_text(json.dumps({**native, **kw}))
@@ -87,7 +87,7 @@ def main(t):
     with open(lock) as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         req, why = gm()
-    ok("trava do simulador no Mac: fica, com o motivo", req is None and why.startswith("Mac sem folga: trava "), why)
+    ok("trava do simulador no Mac não barra quem não usa simulador", req is not None, why)
     (mac / "jobs").mkdir(exist_ok=True)
     (state / "jobs/4242.json").unlink()
 

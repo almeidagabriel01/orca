@@ -127,11 +127,16 @@ exec sleep 120
       (repo / "a.test.js").unlink()
 
     def trava_so_simulador():  # item 2 (causa confirmada)
-      # 2. trava do simulador ocupada: barra qualquer job (o Mac é do dono enquanto o simulador roda; regra de 15/12)
+      # 2. trava do simulador ocupada: o envio ao Mac espera (o Mac é do dono enquanto o simulador roda; regra de 15/12);
+      # o preparo do espelho não depende dela (21/12: move-host do dono falhava com "trava ocupada")
       lock.mkdir(exist_ok=True)
       argv = ["sh", "-c", "echo test"]
       plain = s["mac_source"](conf, argv, {"command": " ".join(argv), "cwd": str(repo), "argv": argv})
-      ok("trava do simulador ocupada barra job sem simulador", s["mac_mirror"](conf, plain) is None)
+      bad = s["mac_ready"](conf, plain["peer"]["alias"], 0)
+      ok("trava do simulador ocupada barra o envio ao Mac de job sem simulador", any("trava" in b for b in bad), bad)
+      m0 = s["mac_mirror"](conf, plain)
+      ok("o espelho de job sem simulador não depende da trava", m0 is not None, s["PREP_WHY"][0])
+      if m0: os.close(m0["lock"])
       lock.rmdir()
       m = s["mac_mirror"](conf, plain); m2 = s["mac_mirror"](conf, plain)
       ok("dois jobs do mesmo repo juntos: espelhos diferentes, sem esperar um pelo outro", m2 and m2["target"]["cwd"] != m["target"]["cwd"], (m, m2))

@@ -3189,7 +3189,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         dexec, dexec_max = d.get("dockerExec"), tune("dockerExecMaxPerContainer")
         if dexec and dexec_max and sum(1 for j in rj if j.get("dockerExec") == dexec and not is_idle(j) and not paused_marker(j["pid"])) >= dexec_max:
             log_decision(d, {"code": "docker-exec", "container": dexec, "running": dexec_max, "max": dexec_max}, False); return "wait"
-        sv = starve_hold(d)
+        sv = starve_hold(d) if fused >= fast_slots() else None  # vaga rápida livre usa os núcleos dela, não os da reserva
         if sv: log_decision(d, sv, False); return "wait"
         fw = fast_waiters()
         res, sc = reservation(keep, blocked, rj, stamp=True), brake_conf(True)
@@ -3237,7 +3237,7 @@ def log_decision(d, w, go, orca=False, lane=None):  # Q/decisions.jsonl: cada mu
         d["orcaWaitS"] = d.get("orcaWaitS", 0) + max(0, int(time.time()) - d.pop("goAt"))
     save_job(d)
     c = capacity()
-    r = {"t": int(time.time()), "pid": d["pid"], "code": code, **{k: v for k, v in (w or {}).items() if k != "code"},
+    r = {"t": int(time.time()), **{("by" if k == "pid" else k): v for k, v in (w or {}).items() if k != "code"}, "pid": d["pid"], "code": code,  # pid do motivo (reserva, exclusivo) vai em "by"
          "freeMB": c["freeMB"], "cpu": c["cpuBusy"], "maxCpu": c["maxCpu"], "cmd": d.get("command", "")[:80],
          **({"lane": lane} if lane else {}), **({"orcaQueue": jload(f"{CONF}/orca-queue.json", {})} if code == "orca" else {})}
     try:

@@ -115,6 +115,28 @@ def tests():
         assert r[str(ok["pid"])] is None and r[str(no["pid"])]["code"] == "strict", r
     check("faixa rápida segue a mesma conta", fast_lane)
 
+    def fast_unknown():  # 02:51 de 21/12: portão de p90 81 min rodando há 11 min; lighthouse reservou 04:00; vitest rápido sem histórico parado
+        w = World(); w.add_run(4860, ago=660, cmd="bash scripts/portao.sh")
+        m = w.meas(cmd="lighthouse ci-local 318ab597e80c", hold=True, holdKey="k")
+        vt = w.add(90, known=False, lane="fast", mem=800, cmd="npm exec -w proops-web -- vitest run --maxWorkers=2 src/__tests__/ci-local-jobs")
+        heavy = w.add(90, known=False, cmd="npm run sem-historico")
+        r = w.walk()
+        assert r[str(vt["pid"])] is None, r
+        assert r[str(heavy["pid"])]["code"] == "strict" and r[str(m["pid"])]["code"] == "strict", r
+        sc, res = w.g["brake_conf"](True), {"t": Clock.t + 4200}
+        e = dict(vt["est"]); e.pop("p50S"); e.pop("p90S")
+        assert w.g["fill_dur"](vt, e, sc) == w.g["tune"]("fastMaxS"), "sem amostra nem parente: o teto da faixa rápida"
+        assert w.g["fill_dur"](vt, dict(e, p50S=600, p90S=5000), sc) == 5000, "parentes de 83 min: o p90 deles"
+        assert not w.g["fits_before"](vt, dict(e, p50S=600, p90S=5000), res, sc)
+        w.wait.pop(str(heavy["pid"])); (Path(w.g["JOBS"]) / f"{heavy['pid']}.json").unlink()
+        vt["dur"] = 5000; w.step()
+        assert str(vt["pid"]) in w.run, "o rápido entrou"
+        Clock.t += 4300; w.step()  # o portão acabou; o rápido passou da reserva: a medição espera ele, como espera quem já roda
+        assert str(m["pid"]) in w.wait and str(vt["pid"]) in w.run, (list(w.run), list(w.wait))
+        Clock.t += 800; w.step()
+        assert str(m["pid"]) in w.run, "o rápido acabou: a medição começa"
+    check("rápido sem histórico cabe antes da reserva pelo teto da faixa; atrasado, a medição espera", fast_unknown)
+
     def priority():  # os testes de 40 min com --priority e sem histórico chegam sem parar: a medição começa até T
         for seed in range(5):
             Clock.t = float(int(Clock.t) + 10 ** 6); rng = random.Random(seed); w = World()

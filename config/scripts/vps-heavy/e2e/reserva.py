@@ -18,7 +18,7 @@ class Clock:
 class World:  # uma fila falsa: jobs em JOBS, admissão pelo admit_walk do script
     def __init__(self, script=SCRIPT, cap=6, brake=None, tune=None):
         self.dir = Path(tempfile.mkdtemp()); (self.dir / "config").mkdir()
-        (self.dir / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False, "diskMinGB": 0, **(brake or {})}, "tune": {"simUseRx": "zz-nunca-casa", **(tune or {})}}))
+        (self.dir / "config/native.json").write_text(json.dumps({"brake": {"countOutside": False, "diskMinGB": 0, **(brake or {})}, "tune": {"simUseRx": "zz-nunca-casa", "strictAlone": True, **(tune or {})}}))
         (self.dir / "config/max-jobs").write_text(str(cap))
         for k, v in (("fake-mem", 200000), ("fake-cpu", 1), ("fake-ncpu", 64), ("fake-total-mb", 256000)): (self.dir / k).write_text(str(v))
         os.environ.update(HEAVY_STATE_DIR=str(self.dir), VPS_HEAVY_NATIVE="0")
@@ -223,6 +223,24 @@ def tests():
         txt = w.g["reason"](mw, {"cap": 6})
         assert str(a["pid"]) in txt and a["command"] in txt and "reservada para" in txt, txt
     check("espera prevista acima de strictMaxWaitS diz o job que causa", cause)
+
+    def cores():  # 21/12 12:5x, sem strictAlone: a medição reserva só os núcleos dela; o resto da máquina e a faixa rápida seguem
+        w = World(tune={"strictAlone": False})
+        for k, v in (("fake-ncpu", 12), ("fake-cpu", 3)): (w.dir / k).write_text(str(v))
+        m = w.add_run(600, cmd="lighthouse ci-local 6b09343b", hold=True, holdKey="k"); m["est"]["cpu"] = 2.5; w.put(m)
+        a, m2 = w.add(300), w.meas(cmd="lighthouse ci-local outro")
+        r = w.g["admit_walk"]([str(m2["pid"]), str(a["pid"])], lambda p: False, list(w.run.values()), me_pid=str(a["pid"]))[0]
+        assert r[str(a["pid"])] is None, ("pesado que cabe fora dos núcleos dela entra", r)
+        assert r[str(m2["pid"])] == {"code": "strict", "pid": m["pid"]}, ("uma medição por vez", r)
+        assert w.g["meas_cores"](m) == 3 and w.g["meas_cores"](dict(m, cpuNow=3.4)) == 4
+        for p in (str(a["pid"]), str(m2["pid"])): w.wait.pop(p); (Path(w.g["JOBS"]) / f"{p}.json").unlink()
+        w.finish(m); (w.dir / "fake-cpu").write_text("11.5")  # máquina cheia: a medição que espera reserva os núcleos já
+        for _ in range(4): x = w.add_run(3000, ago=60); x["est"]["cpu"] = 2.75; x["cpuNow"] = 2.75; w.put(x)  # o mínimo garantido já roda
+        m3, b = w.meas(cmd="lighthouse ci-local 3"), w.add(300)
+        r = w.g["admit_walk"]([str(m3["pid"]), str(b["pid"])], lambda p: False, list(w.run.values()), me_pid=str(b["pid"]))[0]
+        assert r[str(m3["pid"])]["code"] in ("cpu", "cap") and r[str(b["pid"])]["code"] == "starve" and r[str(b["pid"])].get("meas"), r
+        assert w.g["starve_hold"]({"pid": 1, "lane": "fast"}) is None, "a faixa rápida segue fora dos núcleos da medição"
+    check("sem strictAlone: medição reserva só os núcleos dela, uma por vez; a faixa rápida segue", cores)
 
     def hold_label():
         w = World(); w.add_run(3000)

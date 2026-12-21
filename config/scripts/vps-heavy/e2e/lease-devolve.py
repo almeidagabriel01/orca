@@ -26,7 +26,7 @@ echo '{{"id":"L'$n'","status":"running"}}'
 exec sleep 300
 """)
     orca.chmod(0o700)
-    (cfg / "native.json").write_text(json.dumps({"orca": str(orca), "offload": False, "tune": {"unknownGapS": 0},
+    (cfg / "native.json").write_text(json.dumps({"orca": str(orca), "offload": False, "tune": {"unknownGapS": 0, "strictAlone": True},
         "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0, "sustainS": 0, "stallSustainS": 0, "relieveS": 0}}))
     env = {**os.environ, "HEAVY_STATE_DIR": str(root), "VPS_HEAVY_NATIVE": "1", "ORCA_BACKGROUND_LAUNCH": "1"}
     subprocess.run([SCRIPT, "ls"], env=env, capture_output=True, timeout=30)  # cria as pastas do estado

@@ -58,6 +58,13 @@ export const MEASURE_PARAMS: ParamDef[] = [
     { min: 0, step: 60, unit: 's' }
   ),
   bool(
+    'tune.strictAlone',
+    false,
+    'admission',
+    'Measurement runs alone',
+    'On: a measurement holds the whole queue and the fast lane (old mode). Off: it reserves only its own cores (CPU from history), one measurement at a time.'
+  ),
+  bool(
     'tune.measurePauseEntrants',
     true,
     'admission',

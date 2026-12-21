@@ -643,7 +643,8 @@ def slots_now():  # o teto que o Orca vê: o de jobs e, no automático, só os q
     s = max_jobs()
     if fixed_slots() is not None: return s
     run = [d for d in running_jobs() if holds_slot(d)]
-    return max(1, min(s, len(run) + proc_budget() - sum(job_procs(d) for d in run)))
+    free = max(proc_budget() - sum(job_procs(d) for d in run), int(slow_cpu_max() - cpu_used()))  # processos livres, ou os núcleos livres medidos
+    return max(1, min(s, len(run) + free))
 def drop_raises(): ceiling_state(lambda st: st.update(bonus=0))  # o freio ligou: a folga acabou
 def raise_slots():  # o teto é só proteção: com folga medida e gente esperando só por ele, sobe 1
     def up(st):
@@ -1339,7 +1340,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         oh = [o for o in outside_jobs() if outside_heavy(o)]
         n += min(int(c["cap"] * tune("outsideCapShare")), len(oh))
         units += min(int(c["procs"] * tune("outsideCapShare")), sum(job_procs({}, o["cpu"] / 100) for o in oh))
-    room = lambda w: n < c["cap"] and (not c["procs"] or units + w <= c["procs"])
+    # processos pelas estimativas cheios, mas CPU medida livre para o job: entra (as estimativas passam do real; leque já fica na parte)
+    room = lambda w: n < c["cap"] and (not c["procs"] or units + w <= c["procs"] or cpu + w <= lim_)
     running_keys = members_now(run, bc) if bc and bc["learn"] else set()
     short_slots = sc["shortExtra"] - sum(is_short(d) for d in run)
     short_free = c["memAvailMB"] - tune("shortReserveMB")

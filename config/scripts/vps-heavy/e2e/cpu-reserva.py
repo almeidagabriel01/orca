@@ -208,14 +208,16 @@ def main(t):
         tsc = lambda: b.job("waiting", startedAt=None, command="npx tsc --noEmit")  # sem histórico: o palpite (1 núcleo)
         run = [fan(), lint(), lint(), lint()]; w = tsc(); g["running_jobs"] = lambda: run
         assert b.walk(run, [w])[str(w["pid"])] is None, "1 em leque + 3 lint ocupam 6 de 9: o 4º pesado (tsc) entra"
-        assert g["slots_now"]() == 7, ("o Orca vê 4 rodando + 3 processos livres", g["slots_now"]())
+        assert g["slots_now"]() == 9, ("o Orca vê 4 rodando + 6 núcleos livres, até o teto de 9", g["slots_now"]())
         run[:] = [fan(), fan(), fan()]
         for p_ in (1001, 1002, 1003, 1004): Path(g["JOBS"], f"{p_}.json").unlink(missing_ok=True)
-        r = b.walk(run, [w])[str(w["pid"])]
-        assert r and r["code"] == "cap" and (r["procs"], r["need"], r["budget"]) == (9, 1, 9), ("3 em leque enchem os 9 processos", r)
+        assert b.walk(run, [w])[str(w["pid"])] is None, "9 de 9 processos pelas estimativas, mas 6 núcleos usados: o tsc entra"
+        b.fake(**{"fake-cpu": 11.5}); r = b.walk(run, [w])[str(w["pid"])]
+        assert r and r["code"] == "cap" and (r["procs"], r["need"], r["budget"]) == (9, 1, 9), ("3 em leque enchem os 9 processos e a CPU", r)
         assert "9 de 9" in g["missing"](r, {"cap": 9}), g["missing"](r, {"cap": 9})
-        assert g["slots_now"]() == 3, ("o Orca não concede mais que o script", g["slots_now"]())
+        assert g["slots_now"]() == 3, ("CPU cheia: o Orca não concede mais que o script", g["slots_now"]())
         assert g["computed"]()["minJobs"] == 3, ("piso do Orca = os pesados que sempre cabem", g["computed"]()["minJobs"])
+        b.fake(**{"fake-cpu": 6})
         big = b.job("waiting", startedAt=None, cpu=3.0, samples=5)
         assert b.walk(run[:2], [big])[str(big["pid"])] is None, "2 em leque + 1 em leque = 9: cabe"
         (b.state / "config/max-jobs").write_text("5")

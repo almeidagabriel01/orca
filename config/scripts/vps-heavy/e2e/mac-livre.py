@@ -127,11 +127,16 @@ exec sleep 120
       (repo / "a.test.js").unlink()
 
     def trava_so_simulador():  # item 2 (causa confirmada)
-      # 2. trava do simulador ocupada: barra qualquer job (o Mac é do dono enquanto o simulador roda; regra de 15/12)
+      # 2. trava do simulador ocupada: o envio ao Mac espera (o Mac é do dono enquanto o simulador roda; regra de 15/12);
+      # o preparo do espelho não depende dela (21/12: move-host do dono falhava com "trava ocupada")
       lock.mkdir(exist_ok=True)
       argv = ["sh", "-c", "echo test"]
       plain = s["mac_source"](conf, argv, {"command": " ".join(argv), "cwd": str(repo), "argv": argv})
-      ok("trava do simulador ocupada barra job sem simulador", s["mac_mirror"](conf, plain) is None)
+      bad = s["mac_ready"](conf, plain["peer"]["alias"], 0)
+      ok("trava do simulador ocupada barra o envio ao Mac de job sem simulador", any("trava" in b for b in bad), bad)
+      m0 = s["mac_mirror"](conf, plain)
+      ok("o espelho de job sem simulador não depende da trava", m0 is not None, s["PREP_WHY"][0])
+      if m0: os.close(m0["lock"])
       lock.rmdir()
       m = s["mac_mirror"](conf, plain); m2 = s["mac_mirror"](conf, plain)
       ok("dois jobs do mesmo repo juntos: espelhos diferentes, sem esperar um pelo outro", m2 and m2["target"]["cwd"] != m["target"]["cwd"], (m, m2))
@@ -194,7 +199,7 @@ exec sleep 120
           except (OSError, ValueError): time.sleep(0.05)
       (state / f"move/{w.pid}").unlink(missing_ok=True)  # o wrapper apaga o pedido quando o espelho não fica pronto
       err = mv.communicate(timeout=30)[1]
-      ok("move-host: clone em outro commit, job aceito pelo espelho: pede o espelho", "usando o espelho" in err and req.get("mirror") is True, (err, req))
+      ok("move-host: clone em outro commit, job aceito pelo espelho: monta o espelho e entrega o destino pronto ao wrapper", "usando o espelho" in err and str(t / "mirrors") in req.get("cwd", "") and not req.get("mirror"), (err, req))
       ok("move-host: espera o preparo do espelho e diz quando ele falha", "não ficou pronto" in err and mv.returncode == 1, err)
       r = subprocess.run([SCRIPT, "mac-probe", str(repo / "sub")], capture_output=True, text=True, env=env)
       ok("mac-probe (Orca): clone em outro commit sai 4", r.returncode == 4, (r.returncode, r.stderr))

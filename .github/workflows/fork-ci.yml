@@ -219,6 +219,8 @@ jobs:
             lease-devolve.py
             lentidao-leve.py
             mac-livre.py
+            mac-espelho.py
+            mac-grupo.py
             mac-rota.py
             regras.py
             reserva.py

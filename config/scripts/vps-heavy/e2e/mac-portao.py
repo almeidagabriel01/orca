@@ -78,9 +78,9 @@ def main(t):
     why = []; src = s["mac_source"](conf, argv, job, why, explicit=True)
     ok("move-host do dono: portão do repo liberado passa (why vazio)", src and why == [], why)
     why = []; s["mac_source"](conf, argv, {**job, "est": {}}, why)
-    ok("envio automático do mesmo portão continua barrado", why == ["macAllow/macDeny"], why)
+    ok("envio automático do mesmo portão continua barrado, com o motivo exato", why == ["usa build (macDeny)"], why)
     why = []; s["mac_source"]({**conf, "macMoveRepos": []}, argv, {**job, "est": {}}, why, explicit=True)
-    ok("macMoveRepos vazio: move-host barra como antes", why == ["macAllow/macDeny"], why)
+    ok("macMoveRepos vazio: move-host barra como antes", why == ["usa build (macDeny)"], why)
 
     # espelho no commit gravado do job, mesmo com o HEAD daqui à frente e a árvore suja
     old = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD~0"], capture_output=True, text=True).stdout.strip()
@@ -117,7 +117,12 @@ def main(t):
         if how.startswith("SIGHUP"): os.killpg(w.pid, signal.SIGHUP)
         else: os.kill(w.pid, signal.SIGTERM if "TERM" in how else signal.SIGKILL)
         w.wait(30)
-        if "KILL" in how: ok("wrapper caído: novo preparo não mexe no espelho do job vivo", s["mac_mirror"](conf, src) is None)
+        if "KILL" in how:
+            until(lambda: (mark / "pid").exists(), 10)
+            live = os.path.realpath(os.readlink(f"/proc/{int((mark / 'pid').read_text())}/cwd") + "/..")  # espelho do job que segue rodando
+            m2 = s["mac_mirror"](conf, src)
+            ok("wrapper caído: novo preparo não mexe no espelho do job vivo", m2 is None or not os.path.realpath(m2["target"]["cwd"]).startswith(live), (live, m2))
+            if m2: os.close(m2["lock"])
         ok(f"{how}: o job do Mac sobrevive e termina", (mark / "started").exists() and until(lambda: (mark / "done").exists(), 20), (t / "err").read_text())
         ok(f"{how}: resultado fica gravado no Mac", until(lambda: sum(x.get("rc") == 0 for x in rcs()) > before, 15), rcs())  # o .rc vem logo depois do fim do comando
         for f in (mac / "out").glob("*.rc"): f.unlink()

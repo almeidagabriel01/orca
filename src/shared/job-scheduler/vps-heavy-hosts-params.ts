@@ -184,6 +184,13 @@ export const HOSTS_PARAMS: ParamDef[] = [
     'Repos the owner may move to the Mac',
     'One regex of the origin URL per line. A manual move-host of these repos skips the allow/deny lists.'
   ),
+  list(
+    'macMoveGroups',
+    ['e2e'],
+    'mac',
+    'Groups sent to a free Mac',
+    'A job of a macMoveRepos repo that waits only for the slot of one of these groups goes to the Mac on its own when the Mac is free. Empty = off.'
+  ),
   num(
     'macMinS',
     60,
@@ -250,10 +257,29 @@ export const HOSTS_PARAMS: ParamDef[] = [
     step: 1,
     unit: 'days'
   }),
-  num('macMirrorKeep', 8, 'mac', 'Mirrors kept', 'At most this many mirrors stay on disk.', {
-    min: 0,
-    step: 1
-  }),
+  num(
+    'macMirrorKeep',
+    0,
+    'mac',
+    'Mirrors per repo',
+    'At most this many mirrors per repo. 0 = from the Mac: its queue slots, within the free disk share below.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'macMirrorDiskShare',
+    0.5,
+    'mac',
+    'Disk share for mirrors',
+    'With the automatic number, mirrors may use up to this share of the Mac free disk.',
+    { min: 0.05, max: 1, step: 0.05 }
+  ),
+  bool(
+    'macNoClone',
+    true,
+    'mac',
+    'Repos without a Mac clone',
+    'A repo with no clone on the Mac still goes: the mirror comes from origin and a bundle from here.'
+  ),
   num(
     'macMaxMB',
     200,

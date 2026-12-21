@@ -101,23 +101,29 @@ preparo: espera na VPS e tenta o Mac de novo. Falhou no Mac: a VPS repete e vale
 passar, esse comando não volta ao Mac por `macBadDays`.
 Se o comando usar Docker (só com `macDeny` ajustado) e ele estiver parado, o OrbStack é ligado.
 
-| chave                                  | padrão                                | o que é                                |
-| -------------------------------------- | ------------------------------------- | -------------------------------------- |
-| `offload`                              | `true`                                | `false` nunca manda                    |
-| `macPeer`                              | `mac`                                 | nome no arquivo `peers`                |
-| `macRoots` / `macScanDepth`            | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                  |
-| `macAllow` / `macDeny`                 | ver `MAC_ALLOW`/`MAC_DENY` no script  | regex sobre o comando e os scripts     |
-| `macMinS`                              | `60`                                  | mais curto que isso fica na VPS        |
-| `macColdS`                             | `240`                                 | preparo estimado sem dependências lá   |
-| `macVerifyFailure` / `macBadDays`      | `true` / `14`                         | repetir na VPS o que falhou no Mac     |
-| `macLocks`                             | `~/.mac-sim-lock`, `~/.mac-emu-lock`  | ocupada: não vai                       |
-| `macMirrorRoot`                        | `~/.cache/vps-heavy-mirrors`          | pasta dos espelhos                     |
-| `macMirrorDays` / `macMirrorKeep`      | `7` / `8`                             | limpeza dos espelhos                   |
-| `macMaxMB`                             | `200`                                 | máximo de arquivos alterados enviados  |
-| `macExistsTtlS`                        | `600`                                 | validade da resposta "há clone no Mac" |
-| `macCheckTimeoutS` / `macPrepTimeoutS` | `20` / `900`                          | prazos                                 |
-| `macDockerWaitS`                       | `90`                                  | espera o Docker subir                  |
-| `macRetryCodes`                        | `[126,127,255]`                       | códigos de falha de infraestrutura     |
+| chave                                  | padrão                                | o que é                                   |
+| -------------------------------------- | ------------------------------------- | ----------------------------------------- |
+| `offload`                              | `true`                                | `false` nunca manda                       |
+| `macPeer`                              | `mac`                                 | nome no arquivo `peers`                   |
+| `macRoots` / `macScanDepth`            | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                     |
+| `macAllow` / `macDeny`                 | ver `MAC_ALLOW`/`MAC_DENY` no script  | regex sobre o comando e os scripts        |
+| `macMinS`                              | `60`                                  | mais curto que isso fica na VPS           |
+| `macColdS`                             | `240`                                 | preparo estimado sem dependências lá      |
+| `macVerifyFailure` / `macBadDays`      | `true` / `14`                         | repetir na VPS o que falhou no Mac        |
+| `macLocks`                             | `~/.mac-sim-lock`, `~/.mac-emu-lock`  | ocupada: não vai                          |
+| `macMirrorRoot`                        | `~/.cache/vps-heavy-mirrors`          | pasta dos espelhos                        |
+| `macMirrorDays` / `macMirrorKeep`      | `7` / `0`                             | limpeza; espelhos por repo (0 = pelo Mac) |
+| `macMaxMB`                             | `200`                                 | máximo de arquivos alterados enviados     |
+| `macExistsTtlS`                        | `600`                                 | validade da resposta "há clone no Mac"    |
+| `macCheckTimeoutS` / `macPrepTimeoutS` | `20` / `900`                          | prazos                                    |
+| `macDockerWaitS`                       | `90`                                  | espera o Docker subir                     |
+| `macRetryCodes`                        | `[126,127,255]`                       | códigos de falha de infraestrutura        |
+
+- **E2E esperando só a vaga do grupo (`macMoveGroups`, padrão `["e2e"]`; 21/12/2026):** o grupo e2e roda um por vez. O job de um repo de `macMoveRepos` que espera só essa vaga vai sozinho ao Mac pelo mesmo caminho do `move-host` (espelho). Condições: clone do repo no Mac, Mac com folga (memória e CPU do `heavy ls` de lá, travas `macLocks`, simulador, nenhum job do mesmo grupo lá), nenhum arquivo de `/tmp` da VPS no comando e a vaga daqui livre só depois do preparo no Mac. A conferência repete a cada `macPrepRetryS`; o preparo que falha dobra a espera, até `macPrepRetries`. Não deu: o `ls` diz `não vai ao Mac: <motivo>`.
+- **Espelho sem depender do clone do Mac (21/12/2026):** a trava do simulador só barra o preparo de job que usa o simulador; o envio automático continua conferindo as travas antes (regra de 15/12). Com a trava ocupada, o espelho não toca no clone de lá: sai do origin e do bundle daqui. Projeto sem clone no Mac também ganha espelho assim (`macNoClone`). Commit que falta no espelho vem pelo sha (do clone, com `uploadpack.allowAnySHA1InWant`, ou do origin): buscar `refs/*` do clone quebrava no APFS com refs que diferem só na caixa ("migrate to reftables").
+- **`move-host` monta o espelho ele mesmo (21/12/2026):** o wrapper que já esperava roda o código de quando entrou; com o espelho montado pelo `move-host` (código instalado agora), ele só recebe o destino pronto. A trava do espelho fica com um processo do `move-host` até o job acabar.
+- **Número de espelhos pelo Mac (`macMirrorKeep` 0, `macMirrorDiskShare` 0,5):** cada preparo mede o espelho (`.git/vh-size`), o disco livre e as vagas da fila do Mac. Por repo: as vagas de lá, sem passar da fração do disco livre. Antes da 1ª medida: um a mais que os de agora.
+- **Motivo exato no `ls`:** job que não pode ir ao Mac mostra o porquê (`usa e2e (macDeny)`, `projeto sem clone no Mac`, `/tmp/x.sh cita /tmp/y, que não vai ao Mac`, `exclusivo`, `medição`...).
 
 ## O que roda no Mac e o que não
 
@@ -339,6 +345,7 @@ Incidente: um `node --test` abriu 11 processos (concorrência padrão = núcleos
 - **1 processo vai à faixa rápida (`oneProcRx`):** comando que só roda tsc, eslint, `expo lint`, prettier, oxfmt, oxlint ou biome (com `cd`, `echo` e afins em volta) entra na faixa rápida sem depender de histórico. Também não é rebaixado por `fastMaxS`.
 - **Lentidão só com falta de CPU (`slowCpuMax`, 0 = os núcleos):** a máquina lenta, o freio só de CPU, a fila de CPU e a regra aprendida de carga (`load-*`) seguram um pesado só quando a CPU usada mais o job passa de `slowCpuMax`. A PSI de um job em leque preso na cota não segura mais a fila. O teto de processos (pelas estimativas) também cede quando a CPU medida tem lugar para o job, e o `slots` que o Orca vê conta esses núcleos livres. A faixa rápida só sofre pressão de CPU sem núcleo livre. A razão e o ritmo da lentidão ignoram os jobs com cota.
 - **`ls --json` em cache (`lsCacheS`, 3 s):** o começo do arquivo é shell. `ls --json` repete a saída de há menos de `lsCacheS` segundos sem abrir o python (compilar o script custava 0,5 s por chamada). Com 0, o cache fica desligado. No estado de teste, ele só liga com a chave escrita.
+- **Regra aprendida só culpa a fila (21/12/2026):** só vira regra o caso com 2 ou mais pesados e com a CPU da fila acima da CPU de fora (`cpu-fora` nunca). O gatilho nunca fica abaixo do limiar de lentidão da máquina (`slowPsi` para CPU, `slowIoPsi` para disco), ao aprender e ao usar; regra antiga de 1 pesado não segura. Incidente: `io-12c` (IO PSI 5%, 1 pesado) e `load-12c` seguraram a fila com a carga vinda de agentes de fora.
 - **Reserva para o 1º da fila (`starveS`, 0 = a duração típica dele; noite de 21/12/2026):** o 1º que espera CPU, vaga ou memória há mais que o limite reserva a vaga. Pesado novo não entra até ele caber (`ls`: `vaga reservada para o job N`); a faixa rápida de 1 processo continua. Espera por grupo, trava, regra ou combinação não reserva. Incidente: o `portao-site` esperou 103 min em 9 de 12 núcleos enquanto jobs menores passavam.
 - **Regras de antes do teto por processos não valem:** regra aprendida sem `"v": 2` (de antes do teto por processos e da CPU real) ou aprendida antes de `histCutoffTs` é ignorada. Ela some do arquivo quando a fila aprende a próxima.
 - **Reserva dos rápidos no cgroup (`fastReserve`, desligada):** ligada, os pesados rodam em `vpsheavy-pesada.slice` com `CPUQuota` = teto × `procsPerJob`.

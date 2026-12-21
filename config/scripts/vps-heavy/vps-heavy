@@ -3053,11 +3053,19 @@ try:
     if cap.get("cpuBusy", 0) + q.get("cpu", 0) > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
     if q.get("group") and any(x.get("status") in ("running", "waiting") and x.get("group") == q["group"] for x in j.get("jobs", [])): bad.append("o Mac já tem um job do grupo " + q["group"])
 except Exception: pass
+if q.get("docker"):  # job que sobe Docker ou Supabase: precisa caber na VM do Docker do Mac, não só na RAM do macOS
+    try:
+        tot = int(subprocess.run(["docker", "info", "--format", "{{.MemTotal}}"], capture_output=True, text=True, timeout=20).stdout.strip()) / 2**20
+        u = {"B": 2**-20, "KIB": 2**-10, "KB": 2**-10, "MIB": 1, "MB": 1, "GIB": 2**10, "GB": 2**10}
+        st = subprocess.run(["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}"], capture_output=True, text=True, timeout=30).stdout.splitlines()
+        used = sum(float(m[1]) * u.get(m[2].upper(), 1) for m in (re.match(r"\s*([\d.]+)\s*([A-Za-z]+)", l.split("/")[0]) for l in st) if m)
+        if tot - used < q["need"]: bad.append(f"memória do Docker do Mac: o job usa {q['need'] / 1024:.1f} GB, livre {(tot - used) / 1024:.1f} GB de {tot / 1024:.1f} GB")
+    except (OSError, ValueError, subprocess.SubprocessError): pass  # Docker parado: o preparo o liga
 print(json.dumps({"bad": bad}))
 '''
-def mac_ready(conf, alias, need_mb, cpu=0, group=None):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
+def mac_ready(conf, alias, need_mb, cpu=0, group=None, docker=False):  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
     if not conf.get("macCheck", True): return []
-    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group}
+    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group, "docker": docker}
     try:
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
         return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]
@@ -3718,7 +3726,7 @@ def overrun_pass(now):  # job muito acima do p90 segurando vaga com fila esperan
         conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
         sug = None
         src = d.get("argv") and not d.get("movedFrom") and not d.get("exclusive") and not d.get("lane") and mac_source(conf, d["argv"], d)
-        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0), (d.get("est") or {}).get("cpu", 0)):
+        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0), (d.get("est") or {}).get("cpu", 0), docker=src["docker"]):
             # o Mac pode rodar: sugere mover (recomeça do zero lá; só vale para verificação, que é idempotente)
             sug = f"vps-heavy move-host {p} {conf['macPeer']}"
         why = f"{r:g}x o p90 estimado ({int((now - d['startedAt']) // 60)} min), progredindo; {len(waiting)} esperando"
@@ -4202,6 +4210,10 @@ def op_move_host(pid, alias, cwd):
     if conf["macPeer"] in (peer["name"], peer["alias"]) and before.get("cwd"):
         hit = probe_cwd(conf, peer, before["cwd"], cwd) if cwd else None
         if cwd and (not hit or hit.get("cwd") != cwd): die("Mac sem clone confirmado deste projeto no caminho pedido")
+        e = before.get("est") or {}
+        if re.search(r"docker|supabase", script_text(before, before["cwd"])):  # o Docker do Mac tem VM própria, menor que a RAM do macOS
+            dk = [x for x in mac_ready(conf, peer["alias"], e.get("memMB", 0), docker=True) if x.startswith("memória do Docker")]
+            if dk: die(f"{dk[0]}; o job fica na VPS")
         if not cwd or not hit.get("same"):
             # clone de trabalho do Mac em outro commit ou com alterações (ou sem caminho): nunca roda nele; vai pelo espelho
             why = []
@@ -4263,7 +4275,7 @@ def group_move(me, conf):  # (pedido do move-host, motivo de ficar): job que esp
     src = mac_source(conf, d["argv"], d, why, explicit=True)
     if not src: return None, (why or ["o espelho não serve para este job"])[0]
     e, now = est_of(d), time.time()
-    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g)
+    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g, src["docker"])
     if bad: return None, "Mac sem folga: " + "; ".join(bad)
     left = max((pred_end(j, now) for j in running_jobs() if group_of(j) == g), default=None)
     if left is not None and left - now <= src["setupS"]:  # a vaga daqui sai antes de o espelho ficar pronto
@@ -4455,9 +4467,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if native == "cancelled": return 143
             if native == "running" and lease.host == "mac":  # a fila do Orca escolheu o Mac
                 need_mb, need_cpu = (load(me) or {}).get("est", {}).get("memMB", 0), (load(me) or {}).get("est", {}).get("cpu", 0)
-                bad = mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu) if src else []
+                bad = mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"]) if src else []
                 mirror = mac_mirror(conf, src) if src and not bad else None
-                if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu)): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
+                if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"])): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
                 sent = src
                 if mirror: src = None  # rodou lá: queda ou falha daqui em diante é VPS
                 else:  # preparo falhou (trava, rede): espera na VPS e tenta de novo, com espera dobrando, até macPrepRetries

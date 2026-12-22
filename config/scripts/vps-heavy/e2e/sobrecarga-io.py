@@ -79,6 +79,26 @@ def main(t: Path):
         assert "sobrecarga crítica" in g["reason"](w["9100"], {"cap": 9})
     check("sobrecarga crítica (load/núcleo + CPU/IO PSI) trava novas admissões inclusive piso", sobrecarga_critica_trava_admissao_inclusive_piso)
 
+    def disco_de_fora():  # 22/12 13:31: fstrim e restic, IO PSI 30%, CPU em 8,5 de 12 e 31 GB livres
+        def sinais(share, io=30, age=0, cpu=50):
+            sig = {"cpu": cpu, "load": 3.5, "ioSome": io, "availMB": 31000}
+            (state / "fake-brake.json").write_text(json.dumps(sig)); Path(g["SLOW"]).write_text(json.dumps({"ioShare": share, "ts": Clock.t - age}))
+            assert bool(g["critical_overload"]()) == bool(g["critical_overload"](sig)), "com e sem sinais prontos: a mesma conta"
+            return g["critical_overload"]()
+        (state / "fake-cpu").write_text("8.5"); slow = Path(g["SLOW"]).read_text()
+        try:
+            assert not sinais(0.02), "disco de fora da fila não trava a admissão"
+            w, _ = g["admit_walk"](["9100"], lambda _p: False, []); assert w["9100"] is None, w
+            assert "CPU PSI" in sinais(0.02, cpu=73)[0] and len(sinais(0.02, cpu=73)) == 1, "a CPU segue travando"
+            assert sinais(0.8), "a fila faz o disco: trava"
+            assert sinais(0.02, io=65), "PSI de E/S muito alta: trava seja de quem for"
+            assert sinais(None) and sinais(0.02, age=600), "sem medida fresca de quem grava: trava"
+            (state / "fake-cpu").write_text("11.5")
+            assert (sinais(0.02), any("IO PSI" in x for x in g["fast_pressure"]()))[1] is False, "faixa rápida: a mesma conta"
+            assert (sinais(0.8), any("IO PSI" in x for x in g["fast_pressure"]()))[1] is True
+        finally: (state / "fake-cpu").write_text("1.0"); Path(g["SLOW"]).write_text(slow)
+    check("disco de fora da fila não trava a admissão; muito alto ou sem medida, trava", disco_de_fora)
+
     def alivio_rapido_sem_esperar_120s():
         (state / "fake-brake.json").write_text(json.dumps({"cpu": 73.5, "load": 4.45, "ioSome": 20.5, "availMB": 24000}))
         t0 = Clock.t

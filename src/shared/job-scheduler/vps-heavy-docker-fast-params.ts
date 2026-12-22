@@ -100,6 +100,14 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     { min: 0, max: 100, step: 5, unit: '%' }
   ),
   num(
+    'tune.critIoPsiAny',
+    60,
+    'brake',
+    'Critical overload: IO pressure from any source',
+    'Below this, disk IO pressure counts only when the queue does at least half of the disk writes. From this on it counts whoever writes.',
+    { min: 0, max: 100, step: 5, unit: '%' }
+  ),
+  num(
     'tune.critReliefAfterS',
     15,
     'brake',

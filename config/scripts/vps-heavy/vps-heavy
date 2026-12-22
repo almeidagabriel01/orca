@@ -1895,6 +1895,7 @@ TUNE_DEF.update({
     "critLoadPerCore": 3.0,  # sobrecarga crítica: carga/núcleo a partir disto junto com critCpuPsi ou critIoPsi trava toda admissão
     "critCpuPsi": 65,  # PSI de CPU (some, avg10, %) que confirma sobrecarga crítica junto com critLoadPerCore
     "critIoPsi": 15,  # PSI de E/S (some, avg10/avg60, %) que confirma sobrecarga crítica junto com critLoadPerCore
+    "critIoPsiAny": 60,  # PSI de E/S (some, avg10/avg60, %) que conta mesmo quando o disco é ocupado por quem é de fora da fila; abaixo disto, só com a fila fazendo ao menos metade da gravação
     "critReliefAfterS": 15,  # segundos em sobrecarga crítica antes de aplicar alívio (nice 19) rápido
     "critReliefGapS": 15,  # intervalo (s) entre alívios extras durante sobrecarga crítica
     "critPauseAfterS": 30,  # segundos em sobrecarga crítica sustentada antes de pausar job de baixa prioridade não sensível (0 desliga)
@@ -1940,6 +1941,9 @@ def io_psi():  # PSI de E/S (some, maior entre avg10 e avg60, %)
     if not LINUX: return 0.0
     p = psi("io")
     return max(p["some"], p["some60"])
+def io_counts(p):  # PSI de E/S p que pesa contra a fila: 0 se a gravação é de fora (backup, fstrim), porque segurar a fila não resolve; sem medida fresca de quem grava, vale p
+    st = jload(SLOW, {}); share = st.get("ioShare")
+    return p if share is None or share >= 0.5 or time.time() - st.get("ts", 0) >= brake_conf(True)["stateMaxAgeS"] or p >= tune("critIoPsiAny") else 0.0
 def load_per_core():  # carga de 1 min dividida pelos núcleos
     if SD:
         fl = fake("fake-load")
@@ -1950,7 +1954,7 @@ def load_per_core():  # carga de 1 min dividida pelos núcleos
 def critical_overload(sig=None):  # sobrecarga crítica: carga/núcleo alta junto com CPU PSI ou IO PSI altos; lista de motivos (vazia = normal)
     lpc = sig["load"] if sig and "load" in sig else load_per_core()
     cpsi = sig["cpu"] if sig and "cpu" in sig else cpu_psi()
-    ipsi = max(sig.get("ioSome", 0), sig.get("ioSome60", 0)) if sig else io_psi()
+    ipsi = io_counts(max(sig.get("ioSome", 0), sig.get("ioSome60", 0)) if sig else io_psi())
     why = []
     if lpc >= tune("critLoadPerCore"):
         if cpsi >= tune("critCpuPsi"): why.append(f"carga {lpc:.1f}/núcleo + CPU PSI {cpsi:g}%")
@@ -1958,7 +1962,7 @@ def critical_overload(sig=None):  # sobrecarga crítica: carga/núcleo alta junt
     return why
 def fast_pressure():  # pressão alta que restringe --lane fast a no máximo 1 job rápido leve (se houver folga de memória)
     why = []
-    cpsi, lpc, ipsi = cpu_psi(), load_per_core(), io_psi()
+    cpsi, lpc, ipsi = cpu_psi(), load_per_core(), io_counts(io_psi())
     short = cpu_used() + 1 > hardware()[0]  # PSI e lentidão sem falta de núcleo (job em leque já limitado) não seguram a faixa rápida
     if short and cpsi >= tune("fastPressureCpuPsi"): why.append(f"CPU PSI {cpsi:g}%")
     if short and lpc >= tune("fastPressureLoadPerCore"): why.append(f"carga {lpc:.1f}/núcleo")
@@ -2225,7 +2229,7 @@ def is_brief(d):  # curto: faixa rápida, ou histórico confiável até shortMax
 def crit_door(d, run, used=()):  # sobrecarga crítica causada por 1 ou 2 jobs da fila: "short" ou "priority" se este pode entrar, um de cada por vez; "" = barrado
     kinds = [k for k, ok in (("short", is_brief(d)), ("priority", d.get("priority"))) if ok and k not in used]
     if not kinds or d.get("exclusive") or is_strict(d): return ""
-    if load_per_core() >= tune("critDoorLoadPerCore") or io_psi() >= tune("critIoPsi"): return ""  # carga extrema ou disco cheio: ninguém
+    if load_per_core() >= tune("critDoorLoadPerCore") or io_counts(io_psi()) >= tune("critIoPsi"): return ""  # carga extrema ou disco cheio: ninguém
     b = brake_state()
     if not b.get("signals") or stall_verdict(b["signals"], brake_conf(True)) or b.get("over") and not b.get("cpuOnly"): return ""  # memória, swap, latência; sem medida fresca, fechado
     live = [j for j in run if not is_idle(j) and not j.get("hold") and not paused_marker(j["pid"])]
@@ -4252,7 +4256,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         if crit and tune("critPauseAfterS") > 0 and now - st["critSince"] >= tune("critPauseAfterS") and now - st.get("lastPause", 0) >= c["stallGapS"]:
             policy = {**c, "pauseTests": True, "minRunning": 0}
             non_sens = [d for d in live if not is_sensitive(d) and not is_brief(d)] if len(live) - 1 >= c["minRunning"] else []
-            v = pick_victim(non_sens, policy, now, crit + (["disco"] if sig.get("ioSome", 0) >= tune("critIoPsi") or sig.get("ioSome60", 0) >= tune("critIoPsi") else []))
+            v = pick_victim(non_sens, policy, now, crit + (["disco"] if io_counts(max(sig.get("ioSome", 0), sig.get("ioSome60", 0))) >= tune("critIoPsi") else []))
             if v:
                 pause_job(v, c, "sobrecarga crítica: " + ", ".join(crit), sig=sig)
                 st["lastPause"] = now

@@ -161,6 +161,22 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'A process in the job tree whose command line matches is a build: the job gets the CPU quota even when it is time-sensitive or has a container.',
     { regex: true }
   ),
+  text(
+    'tune.screenRx',
+    String.raw`^\S*(?:node|bun|deno)(?:\s+\S+){0,6}?\s+\S*node_modules/\S*(?:playwright|cypress|detox|webdriverio|wdio)\b|^\S*/playwright/driver/|^(?:\S*/)?(?:[Cc]ypress|chromedriver|geckodriver|Xvfb|qemu-system-\S+|emulator(?:64-\S+)?)(?:\s|$)|maestro\.cli|/\.?maestro/(?:bin|lib)/`,
+    'brake',
+    'CPU quota: screen test processes (regex)',
+    'A live process of the job whose command line matches is a real screen test (Playwright, Cypress, emulator): the job gets no CPU quota.',
+    { regex: true }
+  ),
+  num(
+    'tune.critDoorLoadPerCore',
+    6,
+    'brake',
+    'Critical overload: exception up to load per core',
+    'When only CPU is overloaded and one or two queue jobs cause it, one short command and one --priority job may still start below this load per core. 0 turns the exception off.',
+    { min: 0, step: 0.5 }
+  ),
   num(
     'tune.procsPerJob',
     0,

@@ -176,28 +176,45 @@ def main(t):
         g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "3,5 ≤ 1,25 × 3: dentro da tolerância"
         job(me, 11.0, lane="fast", startedAt=time.time()); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "faixa rápida não é limitada"
         job(me, 1.6, est=1.0); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "1,6 contra parte 1: menos de 1 núcleo além, não vale a cota"
-        job(me, 11.0, command="scripts/supabase-local.sh run -- npx cypress run"); g["cpu_cap_pass"](time.time())
-        assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "e2e (cypress) é sensível a tempo: sem cota"
-        job(me, 11.0, docker=True); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "job com contêiner: sem cota"
-        job(me, 11.0, cpuCap=1.0, command="npx cypress run"); g["cpu_cap_pass"](time.time())
-        assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "cota antiga num sensível sai mesmo com gente esperando"
-        tm, g["tree_match"] = g["tree_match"], lambda p, rx: bool(re.search(rx, "java org.gradle.wrapper.GradleWrapperMain assembleRelease"))
-        try:
-            job(me, 11.0, docker=True); g["cpu_cap_pass"](time.time())
-            assert json.loads((JOBS / f"{me}.json").read_text()).get("cpuCap") == 3.0, "build (gradle) na árvore: cota mesmo marcado com contêiner"
-        finally: g["tree_match"] = tm
         rx = g["tune"]("capBuildRx")
         for argv0, hit in (("ninja", True), ("/opt/ndk/clang++", True), ("node /x/make-fixtures.js", False), ("node /x/playwright test", False)):
             k = subprocess.Popen(["bash", "-c", f'exec -a "{argv0}" sleep 30'])
             try:
                 time.sleep(0.3); Path(g["SNAP"]).unlink(missing_ok=True)
-                assert g["tree_match"](me, rx) == hit, (argv0, hit)  # a árvore real do teste (ps)
+                assert g["args_match"](g["job_args"]({"pid": me}), rx) == hit, (argv0, hit)  # a árvore real do teste (ps)
             finally: k.kill(); k.wait()
         Path(g["SNAP"]).unlink(missing_ok=True)
         dp = g["DOCKER_PAT"]
         assert not dp.search('grep -q "kwriuifcwyvdrxtspjiz\\.supabase\\.co" "$js"') and not dp.search("https://x.supabase.co"), "URL não é contêiner"
         assert dp.search("scripts/supabase-local.sh run") and dp.search("docker compose up") and dp.search("supabase start")
-    check("sem pressão, sem espera, dentro da tolerância, pouco além, faixa rápida, e2e ou contêiner: nada muda", no_cap)
+    check("sem pressão, sem espera, dentro da tolerância, pouco além, faixa rápida: nada muda", no_cap)
+
+    class Proc:  # processo vivo na árvore do job, com o nome dado
+        def __init__(self, argv0): self.a = argv0
+        def __enter__(self): self.k = subprocess.Popen(["bash", "-c", 'exec -a "$0" sleep 60', self.a]); time.sleep(0.3); Path(g["SNAP"]).unlink(missing_ok=True)
+        def __exit__(self, *e): self.k.kill(); self.k.wait(); Path(g["SNAP"]).unlink(missing_ok=True)
+    capped = lambda: json.loads((JOBS / f"{me}.json").read_text()).get("cpuCap")
+    PW, CHROME = "node /w/node_modules/.bin/playwright test", "/root/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome --headless"
+
+    def by_process():  # 22/12/2026: job 1503822, node --test por dentro com 7,73 núcleos, sem cota porque o script citava "e2e" e havia contêiner
+        w = Path(tempfile.mkdtemp(dir=t)); (w / "testar-mudou.mjs").write_text("const e2e = mudou('web/e2e/'); // playwright\n")
+        real = {"command": "node testar-mudou.mjs --leve --portao", "argv": ["node", "testar-mudou.mjs", "--leve"], "cwd": str(w), "docker": True}
+        g["waiting_n"], g["cpu_queued"] = (lambda: 13), (lambda: True); now = time.time(); go = lambda dt=0: g["cpu_cap_pass"](now + dt)
+        with Proc("node --test /home/x/e2e-enxuto/playwright/a.test.mjs"):
+            job(me, 7.73, est=3.65, **real); go(); assert capped() == 3.0, "palavra no script, no caminho e contêiner não provam teste de tela"
+        job(me, 7.73, cpuBox=6.0, **real); go(); assert not capped(), "a CPU é do contêiner, que a cota não alcança"
+        assert g["run_need"]({"pid": me, "cpuNow": 9.0, "cpuBox": 6.0, "cpuCap": 3.0, "est": {"cpu": 3, "memMB": 1, "durationS": 9, "samples": 0}}, 120) == 9.0, "a admissão conta o contêiner fora da cota"
+        for name in (PW, "/w/node_modules/playwright/driver/node cli.js", "Xvfb :99", "/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -avd x"):
+            with Proc(name): job(me, 11.0, command="npm test"); go(); assert not capped(), ("teste de tela vivo: sem cota", name)
+        with Proc(CHROME):
+            job(me, 11.0, command="npx cypress run"); go(); assert not capped(), "navegador e palavra: tela"
+            job(me, 11.0, command="node render.mjs"); go(); assert capped() == 3.0, "navegador de render segue com cota"
+        with Proc("ninja"), Proc(PW): job(me, 11.0, command="npm test"); go(); assert capped() == 3.0, "build na árvore: sempre com cota"
+        job(me, 11.0, command="npm test"); go(); assert capped() == 3.0
+        with Proc(PW): go(5); assert not capped(), "o teste de tela começou: a cota sai na hora"
+        go(30); assert not capped(), "entre dois navegadores a cota não volta"
+        go(5 + 61); assert capped() == 3.0, "a tela acabou: a cota volta"
+    check("teste de tela é o processo vivo, não a palavra no script: 1503822 contido, tela de verdade sem cota", by_process)
 
     def culprit():
         job(me, 11.0)

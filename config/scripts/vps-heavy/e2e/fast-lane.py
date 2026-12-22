@@ -102,6 +102,37 @@ def main(t: Path):
         assert g["load"](me)["lastWait"] == "overload", g["load"](me)
     check("pressão alta limita --lane fast a no máximo 1; sobrecarga crítica trava 100%", pressao_e_sobrecarga_travam_fast)
 
+    def porta_da_sobrecarga():  # 22/12/2026, 09:55 a 10:14: 1 job em leque, carga 5,5/núcleo só de CPU, e o bun install --priority de 1 min parado
+        for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
+        now = int(Clock.t); base = {"cwd": "/tmp", "sched": 2, "queuedAt": now, "lastCpuAt": now}
+        def sinais(brake=None, **kw):
+            sig = {"cpu": 90, "load": 5.5, "ioSome": 1, "io": 0, "memFull": 0, "latMs": 30, "swapIO": 0, "availMB": 24000, **kw}
+            (state / "fake-brake.json").write_text(json.dumps(sig)); Path(g["BRAKE_STATE"]).write_text(json.dumps({"ts": Clock.t, "over": False, "signals": sig, **(brake or {})}))
+        (state / "fake-cpu").write_text("8")
+        leque = {**base, "pid": 7201, "status": "running", "command": "node testar-mudou.mjs", "startedAt": now - 1800, "cpuNow": 7.73, "est": {"memMB": 1883, "cpu": 3.65, "durationS": 585, "samples": 0}}
+        w = lambda pid, dur, n=3, **kw: {**base, "pid": pid, "status": "waiting", "command": f"cmd {pid}", "est": {"memMB": 600, "cpu": 1.0, "durationS": dur, "samples": n}, **kw}
+        jobs = [w(7301, 900), w(7302, 40), w(7303, 40), w(7304, 900, priority=True), w(7305, 900, priority=True)]
+        for j in jobs: g["save_job"](j)
+        def walk(run): r, _ = g["admit_walk"]([str(j["pid"]) for j in jobs], lambda _p: False, run); return [p for p, x in r.items() if x is None]
+        sinais(); assert walk([leque]) == ["7302", "7304"], ("1 curto e o 1º prioritário; comum e 2ºs esperam", walk([leque]))
+        assert walk([{**leque, "cpuNow": 3.0, "cpuCap": 3.0}]) == ["7302", "7304"], "culpado já com cota: igual"
+        assert walk([leque, {**w(7302, 40), "status": "running", "startedAt": now}]) == ["7304"], "um curto por vez"
+        assert walk([leque, {**w(7304, 900, priority=True), "status": "running", "startedAt": now}]) == ["7302"], "um prioritário por vez"
+        assert walk([]) == [] and walk([{**leque, "cpuNow": 2.0}]) == [], "carga de fora da fila: a trava total continua"
+        assert walk([{**leque, "pid": 7201 + i} for i in range(3)]) == [], "3 jobs passando da parte: trava total"
+        for why, brake, kw in (("disco", None, {"ioSome": 20}), ("carga extrema", None, {"load": 6.4}), ("latência", None, {"latMs": 2000}), ("memória travada", None, {"memFull": 40}), ("freio de memória", {"over": True, "cpuOnly": False}, {})):
+            sinais(brake, **kw); assert walk([leque]) == [], f"travamento de verdade ({why}): ninguém entra"
+        sinais(); Path(g["BRAKE_STATE"]).unlink(); assert walk([leque]) == [], "sem medida fresca: fechado"
+        sinais(); g["save_job"](w(7302, 40, est={"memMB": 90000, "cpu": 1.0, "durationS": 40, "samples": 3})); assert "7302" not in walk([leque]), "não cabe na memória: espera"
+        for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
+        me = str(os.getpid()); g["alive"] = g["is_wrapper"] = lambda p: str(p) in (me, "7201")
+        g["save_job"](leque); g["save_job"]({**w(int(me), 12), "lane": "fast"})
+        assert g["tick"](me) == "first", "faixa rápida: um curto entra"
+        (state / "config" / "native.json").write_text(json.dumps({"tune": {"critDoorLoadPerCore": 0}}))
+        try: g["save_job"]({**g["load"](me), "status": "waiting"}); assert g["tick"](me) == "wait", "0 desliga"
+        finally: (state / "config" / "native.json").unlink()
+    check("sobrecarga de CPU de 1 job da fila: entram 1 curto e 1 --priority; travamento de verdade barra todos", porta_da_sobrecarga)
+
     def cabeca_presa_nao_segura():
         for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
         me = str(os.getpid())

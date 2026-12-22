@@ -207,7 +207,7 @@ def alive(p):
     except OSError: return False
 def cmdline(p):
     if LINUX:
-        try: return open(f"/proc/{p}/cmdline").read().split("\0")
+        try: return open(f"/proc/{p}/cmdline", errors="replace").read().split("\0")
         except OSError: return []
     try: return subprocess.run(["ps", "-o", "args=", "-p", str(p)], capture_output=True, text=True).stdout.split()
     except OSError: return []

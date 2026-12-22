@@ -110,5 +110,14 @@ def tests():
         finally: p.kill(); p.wait()
     check("processo com args vazio (ps ou cache antigo) não derruba a fila", empty_args)
 
+    def latin1_args():  # um job com argumento fora de UTF-8 derrubava todos os outros, que leem o /proc dele
+        w = World(); g = {"__name__": "lib", "__file__": str(SCRIPT)}; exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), g)  # running_jobs de verdade
+        p = subprocess.Popen([b"vps-heavy", b"-c", b"sleep 60 & wait", b"relat\xf3rio"], executable="/bin/bash", start_new_session=True); time.sleep(0.3)
+        try:
+            w.put(dict(w.job(60), pid=p.pid, status="running", startedAt=Clock.t))
+            assert [d["pid"] for d in g["running_jobs"]()] == [p.pid]
+        finally: os.killpg(p.pid, signal.SIGKILL); p.wait()
+    check("job com argumento fora de UTF-8 não derruba a fila", latin1_args)
+
 if __name__ == "__main__":
     tests(); sys.exit(1 if FAILED else 0)

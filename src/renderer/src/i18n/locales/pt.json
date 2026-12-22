@@ -37640,6 +37640,14 @@
           "label": "Intervalo de amostra da medição",
           "description": "Um job de medição por texto é amostrado neste intervalo."
         },
+        "measureBadS": {
+          "label": "Medição inválida após",
+          "description": "Uma medição rodando é encerrada como inválida depois deste tempo sob pressão de CPU ou disco, com outro trabalho na máquina."
+        },
+        "measureCalmHoldS": {
+          "label": "Espera por máquina calma",
+          "description": "Uma medição que espera a máquina calma segura os jobs pesados novos por até este tempo. Depois a fila anda."
+        },
         "idleCaseTickS": {
           "label": "Intervalo da varredura de ociosidade",
           "description": "Segundos entre as varreduras da fila atrás de casos ociosos."

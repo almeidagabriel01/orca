@@ -116,6 +116,22 @@ export const MEASURE_PARAMS: ParamDef[] = [
     { min: 1, step: 1, unit: 's' }
   ),
   num(
+    'tune.measureBadS',
+    90,
+    'admission',
+    'Invalid measurement after',
+    'A running measurement is stopped as invalid after this long under CPU or disk pressure caused with other work on the machine.',
+    { min: 6, step: 10, unit: 's' }
+  ),
+  num(
+    'tune.measureCalmHoldS',
+    1800,
+    'admission',
+    'Hold for a calm machine',
+    'A measurement waiting for a calm machine holds new heavy jobs for up to this long. After that the queue moves on.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  num(
     'tune.idleCaseTickS',
     5,
     'admission',

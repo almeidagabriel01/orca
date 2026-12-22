@@ -580,7 +580,7 @@ it("never tells a handoff's asker to take it over when its chat's hung start was
 
   await settleBotRequestFailure(runtime(), refusedSend('m1'))
   expect(notices()).toEqual([expect.stringContaining(`Helper's chat didn't hand your`)])
-  expect(notices()[0]).not.toContain("couldn't take it")
+  expect(notices()[0]).not.toContain('do it yourself')
   expect(db.getBotRequestOutcome(r1)).toBeNull()
 })
 
@@ -612,7 +612,7 @@ it('a hung start Orca stopped after the send was handed over still ends the hand
   refuse('m1', r1, HOST_STOPPED, { handedOver: true })
 
   await settleBotRequestFailure(runtime(), refusedSend('m1'))
-  expect(notices()).toEqual([expect.stringContaining("couldn't take it")])
+  expect(notices()).toEqual([expect.stringContaining('do it yourself')])
   expect(db.getBotRequestOutcome(r1)).toBe('unanswered')
 })
 
@@ -621,7 +621,7 @@ it('a refusal that is not a start failure still ends the handoff as it did', asy
   refuse('m1', r1, agentSessionFailureWords({ kind: 'contextFull' }, { surface: 'rejection' }))
 
   await settleBotRequestFailure(runtime(), refusedSend('m1'))
-  expect(notices()).toEqual([expect.stringContaining("couldn't take it")])
+  expect(notices()).toEqual([expect.stringContaining('do it yourself')])
   expect(db.getBotRequestOutcome(r1)).toBe('unanswered')
 })
 
@@ -675,7 +675,7 @@ it('a refusal a host wrote before handover tracking still ends the handoff as it
   refuse('m1', r1, HOST_STOPPED, { legacy: true })
 
   await settleBotRequestFailure(runtime(), refusedSend('m1'))
-  expect(notices()).toEqual([expect.stringContaining("couldn't take it")])
+  expect(notices()).toEqual([expect.stringContaining('do it yourself')])
   expect(db.getBotRequestOutcome(r1)).toBe('unanswered')
 })
 

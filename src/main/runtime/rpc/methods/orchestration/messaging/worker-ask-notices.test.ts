@@ -68,12 +68,13 @@ function setupTerminalCoordinator() {
     paneKeys: [paneKey],
     asking: false,
     takesInput: true,
-    working: false
+    working: false,
+    closed: false
   }
   const { reconciler, stop } = startRestingQuestionReconciler(
     db,
     async (taker) => workerAskNotices(runtime, taker),
-    { terminal: (id) => (id === handle ? terminal : null) }
+    { terminal: (id) => (id === handle && !terminal.closed ? terminal : null) }
   )
   onTestFinished(() => {
     stop()
@@ -106,7 +107,7 @@ function setupTerminalCoordinator() {
     reconciler.terminalChanged(`terminal:${handle}`, working)
     await reconciler.settled()
   }
-  return { db, createRun, takeAsk, observe }
+  return { db, terminal, createRun, takeAsk, observe }
 }
 
 it('waits for the terminal turn that read the ask before reporting an unanswered question', async () => {
@@ -345,7 +346,7 @@ it('asks the coordinator again before telling the worker, which is never told to
   await take(id)
   await endTurn()
 
-  expect(db.getMessageById(`msg_reminder_${id}`)).toMatchObject({ thread_id: id })
+  expect(db.getUnreadRunMailbox(run.id).map((m) => m.id)).toContain(`msg_reminder_${id}`)
   expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: null })
   expect(db.getAllMessagesForHandle(mailbox)).toEqual([])
 
@@ -391,4 +392,27 @@ it('tells the worker at once, without a reminder, when the coordinator cannot be
   expect(db.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
     expect.stringContaining('Tell your owner')
   ])
+})
+
+it('ends a wait note only when the coordinator terminal closes', async () => {
+  const { db, terminal, createRun, takeAsk, observe } = setupTerminalCoordinator()
+  const run = createRun()
+  await observe(true)
+  const id = await takeAsk(run)
+  const dispatchId = db.getQuestion(id)!.dispatch_id
+  db.insertMessage({
+    from: `run:${run.id}`,
+    to: `dispatch:${dispatchId}`,
+    subject: 'Asking the user',
+    body: 'Wait.',
+    threadId: id,
+    runId: run.id
+  })
+  await observe(false)
+  expect(db.getQuestion(id)?.told).toBeNull()
+
+  terminal.closed = true
+  await observe(false)
+
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
 })

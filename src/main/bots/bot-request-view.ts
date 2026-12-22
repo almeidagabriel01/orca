@@ -355,7 +355,10 @@ export function botRequestUnansweredText(
                 ? `${bot}'s owner unpaired its computer from this one before ${bot} answered your ${record.purpose}`
                 : `${bot} was ${why} before it ${verb} your ${record.purpose}`
   const who = record.fromWorker ? record.fromBotName : askersOf(record)
-  return `${what}. Don't decide or do it in ${bot}'s place: tell ${who} that ${bot} couldn't take it, and wait for their call.`
+  // A question is a decision to wait for; other requests are work the sender may take over.
+  return record.purpose === 'question'
+    ? `${what}. Don't decide or do it in ${bot}'s place: tell ${who} that ${bot} couldn't take it, and wait for their call.`
+    : `${what}, so do it yourself or tell ${who} that ${bot} couldn't take it.`
 }
 
 /** A bot request's mail payload: its view, and any store images claimed for the receiving chat

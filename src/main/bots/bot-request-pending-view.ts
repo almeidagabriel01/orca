@@ -30,6 +30,13 @@ function namedRequest(
   return `your ${record.purpose} ${request.id} (${JSON.stringify(request.subject)})`
 }
 
+/** A question waits for its answer; other work the sender may take over. */
+function withoutIt(purpose: BotRequestRecord['purpose'], bot: string): string {
+  return purpose === 'question'
+    ? `tell your owner you're waiting on ${bot}; don't decide in its place.`
+    : `decide without it and tell ${bot} so it doesn't also do it.`
+}
+
 /** The notice a sender gets: it never says the request ended, so the sender neither resends it nor
  *  takes it over unasked. */
 export function botRequestNotStartedText(
@@ -43,7 +50,7 @@ export function botRequestNotStartedText(
   const couldnt = `${bot}'s chat didn't hand ${yours} to its agent${reason ? ` (${reason})` : ''}, so ${bot} hasn't read it yet.`
   const retryWarning = reason ? "If that reason tells you to send it or try again, don't: " : ''
   return why.card
-    ? `${couldnt} ${retryWarning}${reason ? 'it' : 'It'} waits as a Retry card in that chat, and a later turn won't send it on its own. Ask ${bot}'s owner to press Retry there, or tell your owner you're waiting on ${bot}; don't decide in its place.`
+    ? `${couldnt} ${retryWarning}${reason ? 'it' : 'It'} waits as a Retry card in that chat, and a later turn won't send it on its own. Ask ${bot}'s owner to press Retry there, or ${withoutIt(record.purpose, bot)}`
     : `${couldnt} ${retryWarning}Orca hands it over on that chat's next turn that starts. To prompt one, reply to this message: the reply goes to that chat.`
 }
 
@@ -54,5 +61,5 @@ export function botRequestHeldText(
   request: { id: string; subject: string }
 ): string {
   const bot = record.toBotName
-  return `${bot}'s chat is waiting for its owner to approve or answer something, so ${bot} hasn't finished ${namedRequest(record, request)} yet. ${bot} continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, tell your owner and wait for their call; don't decide in its place.`
+  return `${bot}'s chat is waiting for its owner to approve or answer something, so ${bot} hasn't finished ${namedRequest(record, request)} yet. ${bot} continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, ${withoutIt(record.purpose, bot)}`
 }

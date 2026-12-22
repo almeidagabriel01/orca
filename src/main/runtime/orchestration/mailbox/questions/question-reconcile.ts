@@ -32,6 +32,8 @@ export type QuestionNotice = {
   kind: QuestionKind
   /** A delivery pass could hand the taker mail now, so it can still be asked again. */
   reachable: boolean
+  /** The terminal taker was seen here and has closed; never set for a fact that only can't be read. */
+  gone?: boolean
 }
 
 /** The question tables, worker asks first: telling one can wake a worker started for another. */

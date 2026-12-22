@@ -299,6 +299,10 @@ export class QuestionReconciler {
   /** Tells what is owed now; the ids still held. */
   private tell(taker: string, facts: QuestionPartyFacts, write: QuestionNoticeWriter): string[] {
     let unverified = false
+    // Only a terminal seen in this process: a restart reissues handles, which proves nothing.
+    const gone =
+      this.terminalTakers.has(taker) &&
+      this.deps.reads.terminal(taker.slice('terminal:'.length)) === null
     reconcileQuestions(
       this.db,
       facts,
@@ -306,7 +310,7 @@ export class QuestionReconciler {
         if (this.terminalTakers.get(taker)?.awaitingTurn.has(notice.messageId)) {
           return 'held'
         }
-        const result = write(notice)
+        const result = write(gone ? { ...notice, gone } : notice)
         unverified ||= result === 'unverified'
         if (result === 'reminded') {
           // Typing the reminder can precede the terminal's working hook.

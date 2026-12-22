@@ -15,7 +15,7 @@ const COORDINATOR_ADDRESSES = `(r.coordinator_handle, ${currentRunCoordinatorSes
 
 // A Run's ask is held only by its current coordinator's mail to the asker threaded to that question,
 // here or relayed to a paired computer. A reply ends the hold, as does the Run losing that
-// coordinator, or that coordinator becoming unreachable (the asker is told then).
+// coordinator or its terminal closing (the asker is told then).
 // A `question` back never holds: an asker waiting in `ask --wait` can't read it until told.
 const COORDINATOR_HOLDS = `SELECT 1 FROM question_threads q
   JOIN messages asked ON asked.id = q.message_id
@@ -56,16 +56,17 @@ export function workerAskNotices(
 ): QuestionNoticeWriter {
   const db = runtime.getOrchestrationDb()
   const dropped = taker.startsWith('dropped:') ? taker.slice('dropped:'.length) : null
-  return ({ messageId, reachable }) => {
+  return ({ messageId, reachable, gone }) => {
     const question = db.getQuestionRaw(messageId)
     if (question?.status !== 'pending' || question.told !== null) {
       return 'told'
     }
-    if (dropped === null && reachable) {
+    // A wait note holds even a coordinator that can't be read right now; only a closed one ends it.
+    if (dropped === null && !gone) {
       if (db.db.prepare(COORDINATOR_HOLDS).get(messageId)) {
         return 'held'
       }
-      if (remindQuestionHolder(runtime, messageId, question.dispatch_id)) {
+      if (reachable && remindQuestionHolder(runtime, messageId, question.dispatch_id)) {
         return 'reminded'
       }
     }

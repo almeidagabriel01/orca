@@ -22,6 +22,8 @@ import type { BackendServiceCleanup } from '../../backend/service-composition'
 
 /** `accountChoice`: a chat's own host account, which takes over any selection. */
 type StructuredLaunchInput = {
+  assertHome?: (home: string | null) => void | Promise<void>
+  reusePreparedLaunch?: boolean
   launchEnv: NodeJS.ProcessEnv
   accountChoice?: string
   pollWindowsSandboxMarker?: boolean
@@ -34,7 +36,9 @@ type OrcadAccountServices = {
   prepareCodexSessionResume: PrepareCodexSessionResume
   runtimeDeps: {
     prepareCodexStructuredLaunch: (input: StructuredLaunchInput) => Promise<string | null>
-    resolveCodexStructuredLaunchHome: (input: StructuredLaunchInput) => string | null
+    resolveCodexStructuredLaunchHome: (
+      input: StructuredLaunchInput
+    ) => string | null | Promise<string | null>
     prepareCodexCatalogProbeHome: (homePath: string) => void | Promise<void>
     prepareAiVaultSessionResume: (
       args: AiVaultPrepareSessionResumeArgs
@@ -61,7 +65,7 @@ export function createOrcadAccountServices(args: {
   /** Client-provided account homes override host selection, as for PTYs. */
   clientCodexHomes: {
     selectLaunchHome: GetSelectedCodexHomePath
-    readLaunchHome: (launchEnv?: NodeJS.ProcessEnv) => string | null
+    readLaunchHome: (launchEnv?: NodeJS.ProcessEnv) => string | null | Promise<string | null>
   }
   isWslHost?: () => boolean
 }): OrcadAccountServices | null {
@@ -99,7 +103,7 @@ export function createOrcadAccountServices(args: {
     prepareClaudeAuth,
     // Client-owned sessions live outside the host’s trusted home list.
     prepareCodexSessionResume: async (resumeArgs) =>
-      clientCodexHomes.readLaunchHome(resumeArgs.launchEnv)
+      (await clientCodexHomes.readLaunchHome(resumeArgs.launchEnv))
         ? null
         : resumeLaunch.prepareCodexSessionResumeForLaunch(resumeArgs),
     runtimeDeps: {
@@ -107,24 +111,33 @@ export function createOrcadAccountServices(args: {
       prepareCodexStructuredLaunch: async ({
         launchEnv,
         accountChoice,
-        pollWindowsSandboxMarker
+        pollWindowsSandboxMarker,
+        assertHome,
+        reusePreparedLaunch
       }) =>
-        accountChoice
-          ? prepareCodexHome(undefined, launchEnv, {
-              chatAccountId: accountChoice,
-              ...(pollWindowsSandboxMarker === undefined ? {} : { pollWindowsSandboxMarker })
-            })
-          : ((await clientCodexHomes.selectLaunchHome(undefined, launchEnv)) ??
-            prepareCodexHome(
-              undefined,
-              launchEnv,
-              pollWindowsSandboxMarker === undefined ? undefined : { pollWindowsSandboxMarker }
-            )),
-      resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }) =>
-        accountChoice
-          ? codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly(launchEnv, accountChoice)
-          : (clientCodexHomes.readLaunchHome(launchEnv) ??
-            codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly(launchEnv)),
+        (accountChoice
+          ? null
+          : await clientCodexHomes.selectLaunchHome(undefined, launchEnv, {
+              assertHome,
+              reusePreparedLaunch
+            })) ??
+        prepareCodexHome(undefined, launchEnv, {
+          ...(accountChoice ? { chatAccountId: accountChoice } : {}),
+          pollWindowsSandboxMarker,
+          assertHome,
+          reusePreparedLaunch
+        }),
+      resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }) => {
+        const readHostHome = () =>
+          codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnlyNonBlocking(
+            launchEnv,
+            accountChoice
+          )
+        const clientHome = accountChoice ? null : clientCodexHomes.readLaunchHome(launchEnv)
+        return clientHome instanceof Promise
+          ? clientHome.then((resolved) => resolved ?? readHostHome())
+          : (clientHome ?? readHostHome())
+      },
       prepareCodexCatalogProbeHome: (homePath) =>
         codexRuntimeHome.prepareHostCodexHomeForReadOnlyAppServer(
           homePath,

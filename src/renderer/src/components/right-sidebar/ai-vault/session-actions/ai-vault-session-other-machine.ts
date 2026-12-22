@@ -99,6 +99,15 @@ export function aiVaultResumeSessionForWorkspace(
     : null
 }
 
+/** `aiVaultResumeSessionForWorkspace`, leaving a prepared session or an unmatched row as it is. */
+export function aiVaultResumeSourceForWorkspace<Prepared extends { prepared: true }>(
+  row: AiVaultSession | Prepared,
+  state: Parameters<typeof aiVaultResumeSessionForWorkspace>[1],
+  worktreeId: string
+): AiVaultSession | Prepared {
+  return 'prepared' in row ? row : (aiVaultResumeSessionForWorkspace(row, state, worktreeId) ?? row)
+}
+
 /** A synced copy's hand-off source: its recording host's workspace, when the copy's preview holds a conversation. */
 export function aiVaultCopyHandoffSourceWorktreeId(
   session: AiVaultSession,

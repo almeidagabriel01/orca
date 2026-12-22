@@ -63,10 +63,18 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
       const runtimeHomePath = await runtimeHome.prepareForCodexLaunchAsync(target, launchEnv, {
         unavailableManagedHomePath: launchContext?.unavailableManagedHomePath,
         ...(launchContext?.chatAccountId ? { chatAccountId: launchContext.chatAccountId } : {}),
-        deferConfigSync: (homes) => {
-          mirrorHomes = homes
-        }
+        assertHome: launchContext?.assertHome,
+        reusePreparedLaunch: launchContext?.reusePreparedLaunch,
+        deferConfigSync: launchContext?.reusePreparedLaunch
+          ? undefined
+          : (homes) => {
+              mirrorHomes = homes
+            }
       })
+      if (launchContext?.reusePreparedLaunch) {
+        configComplete = true
+        return runtimeHomePath
+      }
       const launchesCodex = launchContext?.launchesCodex === true
       const birthProof = target?.runtime !== 'wsl' && pendingAgentHookBirthProof()
       if (birthProof) {

@@ -1,3 +1,4 @@
+import type { StructuredAgentSessionRuntimeDeps } from '../../agent-session/installation/structured-agent-session-runtime-contract'
 import type { StructuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-registration-types'
 import {
   isLegacyAgentSessionAccountHome,
@@ -8,6 +9,13 @@ import {
   classifyPreparedCodexLaunchAccount,
   type CodexPreparedLaunchAccount
 } from '../../../codex/structured/launch/codex-structured-launch-resolution'
+
+export type StructuredAgentLaunchAccountDeps = Required<
+  Pick<
+    StructuredAgentSessionRuntimeDeps,
+    'launchAccountHome' | 'prepareLaunchAccountHome' | 'launchAccountChoice'
+  >
+>
 
 /** Decides which resolver purpose reads a chat's launch account home, or null when the agent keeps
  *  the account its chat was created on. `switch` always resolves the fresh segment's initial home. */

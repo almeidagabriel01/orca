@@ -47,6 +47,8 @@ export type BuildPtyHostEnvOptions = {
 }
 
 export type CodexHomeLaunchContext = {
+  assertHome?: (home: string | null) => void | Promise<void>
+  reusePreparedLaunch?: boolean
   unavailableManagedHomePath?: string
   launchesCodex?: boolean
   /** A chat's own account (a saved id or `system`), which its launch takes over the selection. */

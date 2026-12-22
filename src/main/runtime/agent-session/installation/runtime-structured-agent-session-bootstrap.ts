@@ -232,8 +232,18 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           openExistingDb: () => context.getExistingOrchestrationDb()
         }),
       // Re-read dispatch ownership each sweep; absence of a database cannot keep the worker alive.
-      hasOpenDispatch: (record) =>
-        structuredWorkerOwesWork(context.getOrchestrationDbIfAvailable(), record),
+      hasOpenDispatch: (record, settlement) => {
+        const db = context.getOrchestrationDbIfAvailable()
+        if (!db || !structuredWorkerOwesWork(db, record)) {
+          return false
+        }
+        if (settlement) {
+          const revision = db.workerStatusRevision
+          settlement.dispatchBlocked = () =>
+            context.getOrchestrationDbIfAvailable() === db && db.workerStatusRevision === revision
+        }
+        return true
+      },
       // Opens the database if only a file exists: launch continuation runs before anything else reads it.
       workerDispatchesSettled: (record) =>
         structuredWorkerDispatchesSettled(context.getExistingOrchestrationDb(), record),

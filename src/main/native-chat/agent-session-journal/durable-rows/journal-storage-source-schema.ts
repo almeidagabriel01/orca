@@ -70,6 +70,7 @@ export const storedConnectorDelivery = lazyZodSchema(() =>
     account: z.string(),
     conversation: z.object({ source: z.string(), externalId: z.string() }),
     deliveryId: z.string(),
+    bindingId: z.string().optional(),
     carried: z.array(z.string()).optional(),
     directedSlack: z
       .array(

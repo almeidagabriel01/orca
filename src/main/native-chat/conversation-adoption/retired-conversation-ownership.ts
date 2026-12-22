@@ -16,9 +16,11 @@ export function listChatProviderSessionOwnership(
       (record.retiredConversations ?? []).flatMap(({ provider, accountHome, providerSessionIds }) =>
         structuredAgentRuntimeMetadata(provider)?.sessionHistory
           ? providerSessionIds.map((providerSessionId) => ({
+              executionHostId: record.location.executionHostId,
               sessionId: record.sessionId,
               wslDistro: record.location.wslDistro,
               workspaceId: record.location.workspaceId,
+              ...(record.launchDirectory ? { launchDirectory: record.launchDirectory } : {}),
               provider,
               providerSessionId,
               conversationName: record.conversationName,

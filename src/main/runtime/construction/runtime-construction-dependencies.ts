@@ -108,6 +108,8 @@ export type RuntimeConstructionDependencies = {
   ) => Promise<AiVaultPrepareSessionResumeResult>
   /** `accountChoice`: a chat's own account, which takes over the host's selection. */
   prepareCodexStructuredLaunch?: (input: {
+    assertHome?: (home: string | null) => void | Promise<void>
+    reusePreparedLaunch?: boolean
     launchEnv: NodeJS.ProcessEnv
     accountChoice?: string
     pollWindowsSandboxMarker?: boolean

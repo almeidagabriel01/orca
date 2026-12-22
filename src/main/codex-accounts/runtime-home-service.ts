@@ -1,7 +1,7 @@
 import type { Store } from '../persistence/loading-store/store'
-import { CodexRuntimeHomeAuthSync } from './runtime-home/credentials/runtime-home-service-auth-sync'
+import { CodexRuntimeHomeChatAccount } from './runtime-home/routing/runtime-home-chat-account'
 
-export class CodexRuntimeHomeService extends CodexRuntimeHomeAuthSync {
+export class CodexRuntimeHomeService extends CodexRuntimeHomeChatAccount {
   constructor(store: Store) {
     super(store)
     this.safeRecoverInterruptedRuntimeAuthOperation()

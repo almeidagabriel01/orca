@@ -822,7 +822,7 @@ def run_need(d, ramp):  # CPU que um job rodando precisa: estimativa; passou del
     e, el = est_of(d), time.time() - (d.get("startedAt") or time.time())
     avg = (d.get("cpuS") or 0) / el if el >= max(ramp, 60) else 0
     need = max(e["cpu"] if e["samples"] else 0, avg, d.get("cpuNow") or 0)  # sem histórico, na subida: cpu_need reserva o resto
-    return min(need, d["cpuCap"]) if d.get("cpuCap") else need  # limitado pelo CPUQuota: não toma mais que a parte
+    return min(need, d["cpuCap"] + (d.get("cpuBox") or 0)) if d.get("cpuCap") else need  # limitado pelo CPUQuota: não toma mais que a parte (contêiner fica fora da cota)
 def capacity(run=None):
     ncpu = hardware()[0]; publish()
     # minRun: até quantos pesados a CPU cheia não barra (memória sempre barra); o Mac é de uso do dono
@@ -1392,6 +1392,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         if not t: return
         rss, now, spent = sum(mem_kb(x, snap[x]) for x in t) // 1024, time.time(), 0.0
         for x in t: spent += max(0.0, snap[x]["cpuS"] - st["per"].get(x, 0.0)); st["per"][x] = snap[x]["cpuS"]  # ps esquece filhos mortos
+        own_s = spent  # sem os contêineres: é o que a cota do escopo alcança
         owned = docker_owned(snap).get(str(me), [])
         for c in owned:  # contêineres do job: filhos do containerd-shim, fora da árvore
             rss += c["anonMB"]; spent += max(0.0, c["usec"] / 1e6 - st["per"].get(c["id"], 0.0)); st["per"][c["id"]] = c["usec"] / 1e6
@@ -1416,7 +1417,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         if st.get("cg"): thaw_stray(me, st["cg"])
         if st.get("cg") and (m := cg_read(st["cg"])):  # escopo inteiro: pega o que escapou da árvore
             rss, st["cpuS"] = max(rss, m[0]), max(st["treeS"], m[1])
-            if "cgS" in st: spent = max(spent, m[1] - st["cgS"])  # filho de vida curta (node --test, vitest) some entre dois ps: o cpu.stat do escopo não
+            if "cgS" in st: own_s = max(own_s, m[1] - st["cgS"]); spent = max(spent, own_s)  # filho de vida curta (node --test, vitest) some entre dois ps: o cpu.stat do escopo não
             st["cgS"] = m[1]
         st["peak"] = max(st["peak"], rss)
         if spent >= 1: st["last"] = now
@@ -1424,11 +1425,12 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         delta = sum(max(0, n - st.get("writes", {}).get(x, 0)) for x, n in writes.items())
         RUN_LOAD["wB"] = RUN_LOAD.get("wB", 0) + delta
         st["writes"], rate = writes, int(delta / max(now - st["t"], 1))
+        cpu_box = (spent - own_s) / max(now - st["t"], 1)
         cpu_now, st["t"] = spent / max(now - st["t"], 1), now
         with Control():
             d = load(me)
             if d and d.get("status") == "running":
-                d.update(rssMB=rss, writeBps=rate, cpuNow=round(cpu_now, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
+                d.update(rssMB=rss, writeBps=rate, cpuNow=round(cpu_now, 2), cpuBox=round(cpu_box, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
                 if owned: d["docker"] = True
                 if box: d["dockerMB"] = box
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
@@ -1610,6 +1612,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy and not any(shelved(d) for d in run)  # pausado ainda ocupa memória: sem piso, o próximo tem que caber
     units = sum(job_procs(d) for d in run if holds_slot(d))  # o teto conta processos: cada pesado vale a CPU dele, até a parte
     queued, dem, sens = c["cpuQueued"], c["cpuDemand"], any(is_sensitive(d) for d in heavy)  # sensível rodando: soma das necessidades não passa dos núcleos
+    slots_used = n  # só jobs da fila, sem a carga de fora
     lim_ = slow_cpu_max()
     def cpu_ok(d, e): return not (queued and cpu + job_procs(d, e["cpu"]) > lim_) and cpu + e["cpu"] <= c["maxCpu"] and (not (sens or is_sensitive(d)) or dem + e["cpu"] <= c["ncpu"])
     own = c["cpuOwn"]  # CPU que a própria fila precisa: o mínimo garantido ignora carga de fora, mas não a da fila
@@ -1632,7 +1635,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     excl = any(d.get("exclusive") for d in heavy)  # exclusivo rodando: só passam pequenos que cabem
     small = excl  # exclusivo esperando também reserva a memória dele e só deixa pequenos passarem
     out, head, stop, taken, slack = {}, True, None, set(), False  # taken: grupos de quem vai começar antes de mim
-    crit = critical_overload()
+    crit, doors = critical_overload(), set()  # doors: portas da sobrecarga já usadas nesta volta
     dexec_counts = {}
     for rj_ in run:
         if rj_.get("dockerExec") and not is_idle(rj_) and not paused_marker(rj_["pid"]):
@@ -1649,8 +1652,9 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         last = p
         d = load(p) or {}
         if stop: out[p] = stop; continue
-        if crit: out[p] = {"code": "overload", "why": crit}; head = False; continue
-        if starve and not d.get("oneProc") and not yields_to(d, starve["waitS"] - starve["limitS"]): out[p] = starve; head = False; continue
+        door = crit_door(d, run, doors) if crit else ""
+        if crit and not door: out[p] = {"code": "overload", "why": crit}; head = False; continue
+        if starve and not door and not d.get("oneProc") and not yields_to(d, starve["waitS"] - starve["limitS"]): out[p] = starve; head = False; continue
         e = est_of(d)
         if not solo and is_strict(d):
             if meas_on: out[p] = {"code": "strict", "pid": int(meas_on["pid"])}; continue
@@ -1683,12 +1687,12 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             known = bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl)  # o histórico mostra o custo: CPU alta sozinha não segura
             # piso: freio por carga de fora e nada pesado da fila rodando: 1 job entra só com histórico confiável e se cabe na memória real
             base = floor and outside_brake and trusted(e) >= sc["knownSamples"] and e["memMB"] <= c["memAvailMB"] - c["marginMB"]
-            if over and not base and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known or cpu + w <= lim_)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
+            if over and not base and not (door and cpu_brake) and not (cpu_brake and (n < min(sc["guaranteeJobs"], c["cap"]) or known or cpu + w <= lim_)): out[p] = {"code": "brake", "why": brake_state().get("why", []), "cpuOnly": cpu_brake, "n": n, "min": min(sc["guaranteeJobs"], c["cap"])}; head = False; continue
             if disk_low(bc) and not (e["samples"] and e["durationS"] <= bc["shortMaxS"]): out[p] = {"code": "disk"}; head = False; continue
             waited = now - d.get("queuedAt", now)
             bad = combo_block(job_key(d), running_keys, waited, bc, now, c["memAvailMB"] >= bc["stallSlackMB"])
             if bad: out[p] = {"code": "combo", "with": bad[0], "stall": bad[1]}; head = False; continue
-        sw_ = None if floor else settle_wait(d, e, n, sc, now, bs_, sl if cpu + w > lim_ else {}) or rule_wait(d, e, n, now, cpu + w <= lim_)  # nada da fila rodando: processo de fora não segura
+        sw_ = None if floor or door else settle_wait(d, e, n, sc, now, bs_, sl if cpu + w > lim_ else {}) or rule_wait(d, e, n, now, cpu + w <= lim_)  # nada da fila rodando: processo de fora não segura
         if sw_: out[p] = sw_; head = False; continue
         if solo and is_strict(d):  # medição: só sem nenhum pesado rodando ou para começar; ninguém passa à frente dela
             mine = bool(res) and res["pid"] == int(p)
@@ -1713,7 +1717,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
                 out[p] = {"code": "exclusive", "needMB": e["memMB"], "freeMB": int(free)}
                 free, small = free - e["memMB"], True  # reserva do exclusivo esperando
             head = False; continue
-        sh = (not is_fast(d) and sc["shortBypass"] and short_slots > 0 and trusted(e) >= sc["shortMinSamples"]
+        roomy = door and e["memMB"] <= min(free, short_free)  # porta da sobrecarga: passa pela CPU, nunca pela memória
+        sh = door == "short" and roomy or (not is_fast(d) and sc["shortBypass"] and short_slots > 0 and trusted(e) >= sc["shortMinSamples"]
               and e["durationS"] <= sc["shortMaxS"] and (not sc["shortMaxMB"] or e["memMB"] <= sc["shortMaxMB"])
               and e["memMB"] <= short_free and (not small or e["durationS"] <= tune("smallS")) and (not sens or dem + e["cpu"] <= c["ncpu"]))
         if sh and (d.get("short") or not d.get("nativeId")):
@@ -1722,6 +1727,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             free -= e["memMB"]
             dem += e["cpu"]
             out[p] = None
+            if door: doors.add(door)
             if dexec: dexec_counts[dexec] = dexec_counts.get(dexec, 0) + 1
             if group_of(d): taken.add(group_of(d))
             if p == me_pid: c["short"] = True
@@ -1730,11 +1736,12 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         if d.get("short"):
             out[p] = {"code": "memory", "needMB": e["memMB"], "freeMB": int(short_free)} if e["memMB"] > short_free else {"code": "cap"}
             continue
-        fits = (e["memMB"] <= free and room(w) and (not small or e["durationS"] <= tune("smallS"))
+        fits = roomy and slots_used + len(doors) < c["cap"] or (e["memMB"] <= free and room(w) and (not small or e["durationS"] <= tune("smallS"))
                 and (cpu_ok(d, e) or sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl and not queued and not sens and not is_strict(d)))  # o mínimo garantido só vale com folga real; a medição quer os núcleos de verdade
         if fits and not floor and not e["samples"] and fresh: out[p] = {"code": "ramp"}; head = False; continue
         if floor or fits:  # piso: nada pesado roda
             floor, free, cpu, own, n, out[p] = False, free - e["memMB"], cpu + e["cpu"], own + e["cpu"], n + 1, None
+            if door: doors.add(door)
             units += w
             dem += e["cpu"]; sens = sens or is_sensitive(d)
             short_free -= e["memMB"]
@@ -1823,6 +1830,8 @@ TUNE_DEF.update({
     "capTol": 1.25,
     "capHoldS": 60,
     "capBuildRx": r"^(?:\S*/)?(?:gradlew?|clang(?:\+\+)?(?:-\d+)?|cmake|ninja|ndk-build|g?make|cargo|xcodebuild)(?:\s|$)|org\.gradle\.(?:wrapper|launcher)|\bexpo export\b",  # executável de build na árvore: recebe a cota mesmo em job sensível ou com contêiner
+    "screenRx": r"^\S*(?:node|bun|deno)(?:\s+\S+){0,6}?\s+\S*node_modules/\S*(?:playwright|cypress|detox|webdriverio|wdio)\b|^\S*/playwright/driver/|^(?:\S*/)?(?:[Cc]ypress|chromedriver|geckodriver|Xvfb|qemu-system-\S+|emulator(?:64-\S+)?)(?:\s|$)|maestro\.cli|/\.?maestro/(?:bin|lib)/",  # processo vivo que prova teste de tela: job sem cota de CPU; navegador sozinho (render, print) só conta com contêiner ou palavra do sensitiveRx
+    "critDoorLoadPerCore": 6.0,  # sobrecarga só de CPU causada por 1 ou 2 jobs da fila: até esta carga/núcleo entram 1 curto e 1 --priority por vez; 0 desliga
     "procsPerJob": 0,  # processos por comando pesado (node --test, vitest, gradle) e parte da cota; teto automático = (núcleos − 1) ÷ isto, vagas rápidas = o que sobra; 0 = pela máquina
     "endToEndGroupRx": r"playwright|\be2e\b|cypress|detox|maestro",  # e2e: grupo "e2e", no máximo e2e_max por vez; vazio desliga
     "fastReserve": False,  # pesados num sub-slice com CPUQuota = teto × processos: a reserva dos rápidos vale no cgroup (ligar depois de medir o teto novo)
@@ -2125,23 +2134,46 @@ def set_quota(d, cores):  # CPUQuota do escopo do job (None solta); False se nã
     try: left = open(f"{d['cg']}/cpu.max").read().split()[0] != "max"
     except (OSError, IndexError): left = False
     return put(f"{hardware()[0] * 100}%") if not ok or left else ok  # systemd que não aceita o vazio: todos os núcleos = sem limite
-def tree_match(pid, rx):  # algum processo da árvore do job casa rx
-    snap, kids = snapshot(), {}
-    for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
-    todo = [str(pid)]
-    while todo:
-        x = todo.pop()
-        if re.search(rx, snap.get(x, {}).get("args", "")): return True
-        todo += kids.get(x, [])
-    return False
+BROWSER_RX = r"^(?:\S*/)?(?:chrome|chromium(?:-browser)?|google-chrome(?:-stable)?|chrome-headless-shell|headless_shell|firefox|msedge|MiniBrowser|electron)(?:\s|$)|/MacOS/(?:Google Chrome|Chromium|firefox|Electron)\b"
+def job_args(d):  # comando de cada processo vivo do job (escopo ou árvore); contêiner fica fora: a cota não o alcança e o dono dele é só um palpite
+    snap = snapshot(); return [snap[p]["args"] for p in job_pids(d) if p in snap]
+def args_match(args, rx): return any(re.search(rx, a) for a in args)
+def screen_job(d):  # teste de tela de verdade agora: a cota estouraria o timeout dele; build sempre tem cota
+    args = job_args(d)
+    if args_match(args, tune("capBuildRx")): return False
+    return args_match(args, tune("screenRx")) or args_match(args, BROWSER_RX) and bool(d.get("docker") or re.search(tune("sensitiveRx"), check_args_out(job_text(d)), re.I))
+def own_cpu(d): return max(0.0, (d.get("cpuNow") or 0) - (d.get("cpuBox") or 0))  # sem os contêineres, que a cota não alcança
+def over_share(d): return own_cpu(d) > cpu_share(d) * tune("capTol") and own_cpu(d) - cpu_share(d) >= 1  # leque de verdade: ao menos 1 núcleo além da parte
+def is_brief(d):  # curto: faixa rápida, ou histórico confiável até shortMaxS; rodando além disso deixa de ser
+    e, c = est_of(d), brake_conf(True)
+    if d.get("status") == "running" and time.time() - (d.get("startedAt") or time.time()) > c["shortMaxS"]: return False
+    return d.get("lane") == "fast" or trusted(e) >= c["shortMinSamples"] and e["durationS"] <= c["shortMaxS"]
+def crit_door(d, run, used=()):  # sobrecarga crítica causada por 1 ou 2 jobs da fila: "short" ou "priority" se este pode entrar, um de cada por vez; "" = barrado
+    kinds = [k for k, ok in (("short", is_brief(d)), ("priority", d.get("priority"))) if ok and k not in used]
+    if not kinds or d.get("exclusive") or is_strict(d): return ""
+    if load_per_core() >= tune("critDoorLoadPerCore") or io_psi() >= tune("critIoPsi"): return ""  # carga extrema ou disco cheio: ninguém
+    b = brake_state()
+    if not b.get("signals") or stall_verdict(b["signals"], brake_conf(True)) or b.get("over") and not b.get("cpuOnly"): return ""  # memória, swap, latência; sem medida fresca, fechado
+    live = [j for j in run if not is_idle(j) and not j.get("hold") and not paused_marker(j["pid"])]
+    try: hogs = [j for j in live if j.get("cpuCap") or not is_fast(j) and over_share(j) and not screen_job(j)]
+    except Exception: return ""  # regex inválida no native.json: fechado, sem derrubar a fila
+    if not 1 <= len(hogs) <= 2: return ""
+    busy = {"short": any(is_short(j) or j.get("lane") == "fast" or is_brief(j) for j in live if j not in hogs), "priority": any(j.get("priority") for j in live)}
+    return next((k for k in kinds if not busy[k]), "")
 def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à parte dele (não só barra os outros); sem ninguém esperando, solta
     if not LINUX and not SD: return
     run, waiting, on = running_jobs(), waiting_n(), tune("cpuCap")
     press = on and (cpu_queued() or bool(critical_overload()))
     for d in run:
         cap, p = d.get("cpuCap"), d["pid"]
-        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), check_args_out(job_text(d)), re.I)) and not tree_match(d["pid"], tune("capBuildRx"))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo; build sempre tem cota
+        if not cap and not (press and waiting and not is_fast(d) and over_share(d)): continue
+        try: exempt = screen_job(d)
         except re.error: exempt = True
+        if exempt:
+            with Control():
+                x = load(p)
+                if x: x["screenAt"] = int(now); save_job(x)
+        exempt = exempt or now - (d.get("screenAt") or 0) < tune("capHoldS")  # navegador fecha e abre entre dois testes: a cota não oscila
         calm = not press and now - (d.get("cpuCapAt") or 0) >= tune("capHoldS")
         if cap and (not on or not waiting or exempt or calm):
             if set_quota(d, None):
@@ -2151,9 +2183,9 @@ def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à p
                 brake_log("cap-end", p, "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando" if not waiting else "sem fila de CPU", got=d.get("cpuNow"))
             continue
         if cap: continue
-        if exempt or not press or not waiting or is_fast(d) or d.get("hold") or paused_marker(p): continue
-        share, got = cpu_share(d), d.get("cpuNow") or 0
-        if got > share * tune("capTol") and got - share >= 1 and set_quota(d, share):  # leque de verdade: ao menos 1 núcleo além da parte
+        if exempt or d.get("hold") or paused_marker(p): continue
+        share, got = cpu_share(d), round(own_cpu(d), 2)
+        if set_quota(d, share):
             with Control():
                 x = load(p)
                 if x: x.update(cpuCap=share, cpuCapAt=int(now)); save_job(x)
@@ -3604,7 +3636,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     keep = [p for p in keep if is_strict(load(p) or {}) == first] + [p for p in keep if is_strict(load(p) or {}) != first]
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
         crit = critical_overload()
-        if crit: log_decision(d, {"code": "overload", "why": crit}, False); return "wait"
+        if crit and not crit_door(d, rj): log_decision(d, {"code": "overload", "why": crit}, False); return "wait"
         dexec, dexec_max = d.get("dockerExec"), tune("dockerExecMaxPerContainer")
         if not tune("strictAlone") and not is_strict(d) and any(strict_holds(j) and not is_idle(j) for j in rj) and (why := meas_uncalm()):
             log_decision(d, {"code": "meas-load", "why": why}, False); return "wait"
@@ -4142,7 +4174,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
             st["critRecorded"] = True
         if crit and tune("critPauseAfterS") > 0 and now - st["critSince"] >= tune("critPauseAfterS") and now - st.get("lastPause", 0) >= c["stallGapS"]:
             policy = {**c, "pauseTests": True, "minRunning": 0}
-            non_sens = [d for d in live if not is_sensitive(d)] if len(live) - 1 >= c["minRunning"] else []
+            non_sens = [d for d in live if not is_sensitive(d) and not is_brief(d)] if len(live) - 1 >= c["minRunning"] else []
             v = pick_victim(non_sens, policy, now, crit + (["disco"] if sig.get("ioSome", 0) >= tune("critIoPsi") or sig.get("ioSome60", 0) >= tune("critIoPsi") else []))
             if v:
                 pause_job(v, c, "sobrecarga crítica: " + ", ".join(crit), sig=sig)

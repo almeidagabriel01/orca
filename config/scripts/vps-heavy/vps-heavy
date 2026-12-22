@@ -2135,10 +2135,8 @@ def set_quota(d, cores):  # CPUQuota do escopo do job (None solta); False se nã
     except (OSError, IndexError): left = False
     return put(f"{hardware()[0] * 100}%") if not ok or left else ok  # systemd que não aceita o vazio: todos os núcleos = sem limite
 BROWSER_RX = r"^(?:\S*/)?(?:chrome|chromium(?:-browser)?|google-chrome(?:-stable)?|chrome-headless-shell|headless_shell|firefox|msedge|MiniBrowser|electron)(?:\s|$)|/MacOS/(?:Google Chrome|Chromium|firefox|Electron)\b"
-def job_args(d):  # comando de cada processo vivo do job: escopo ou árvore, e os contêineres dele
-    snap = snapshot(); pids = job_pids(d)
-    if d.get("docker"): pids = pids + [p for c in docker_owned(snap).get(str(d["pid"]), []) for p in c["procs"]]
-    return [snap[p]["args"] for p in pids if p in snap]
+def job_args(d):  # comando de cada processo vivo do job (escopo ou árvore); contêiner fica fora: a cota não o alcança e o dono dele é só um palpite
+    snap = snapshot(); return [snap[p]["args"] for p in job_pids(d) if p in snap]
 def args_match(args, rx): return any(re.search(rx, a) for a in args)
 def screen_job(d):  # teste de tela de verdade agora: a cota estouraria o timeout dele; build sempre tem cota
     args = job_args(d)

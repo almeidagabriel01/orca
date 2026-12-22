@@ -96,5 +96,28 @@ def tests():
         bad = subprocess.run([heavy, "stop", "1", "--reason"], capture_output=True, text=True); assert bad.returncode == 2 and "--reason" in bad.stderr, bad
     check("o histórico diz por que o job parou, o sinal e quem pediu", stop_reason)
 
+    def empty_args():  # processo com argv[0] vazio: um só na máquina derrubava a fila inteira
+        w = World(tune={"outPat": "|vitest"}); g = w.g; p = subprocess.Popen(["", "60"], executable="/bin/sleep"); time.sleep(0.3); pid = str(p.pid)
+        try:
+            g["queue_ctx"](g["snapshot"]()); g["scan_outside"]()
+            snap = g["snapshot"](); assert pid in snap, "o processo aparece no ps"
+            # cache que um job de versão antiga ainda grava, com args vazio no pai de um pesado de fora
+            snap[pid]["args"] = ""; snap["999999999"] = {"ppid": pid, "rssKB": 600 << 10, "pcpu": 0.0, "etimeS": 9, "cpuS": 0.0, "args": "node vitest run"}
+            Path(g["SNAP"]).write_text(json.dumps(snap)); assert g["snapshot"]()[pid]["args"] == "", "leu o cache"
+            assert not g["queue_ctx"](g["snapshot"]())(pid)
+            assert any(o["rssMB"] >= 600 for o in g["scan_outside"]()), "o pesado filho do processo sem nome segue contado"
+            g["ext_lock"] = lambda d: True; assert g["on_lock"]({"pid": snap[pid]["ppid"]}) is False
+        finally: p.kill(); p.wait()
+    check("processo com args vazio (ps ou cache antigo) não derruba a fila", empty_args)
+
+    def latin1_args():  # um job com argumento fora de UTF-8 derrubava todos os outros, que leem o /proc dele
+        w = World(); g = {"__name__": "lib", "__file__": str(SCRIPT)}; exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), g)  # running_jobs de verdade
+        p = subprocess.Popen([b"vps-heavy", b"-c", b"sleep 60 & wait", b"relat\xf3rio"], executable="/bin/bash", start_new_session=True); time.sleep(0.3)
+        try:
+            w.put(dict(w.job(60), pid=p.pid, status="running", startedAt=Clock.t))
+            assert [d["pid"] for d in g["running_jobs"]()] == [p.pid]
+        finally: os.killpg(p.pid, signal.SIGKILL); p.wait()
+    check("job com argumento fora de UTF-8 não derruba a fila", latin1_args)
+
 if __name__ == "__main__":
     tests(); sys.exit(1 if FAILED else 0)

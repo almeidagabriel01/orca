@@ -102,7 +102,7 @@ export async function botQuestionNotices(
       words.why === 'ended' &&
       // A room shows the member's turn itself; a second one would answer out of order.
       !botRequestRecord(db, messageId)?.group &&
-      remindQuestionHolder(runtime, messageId)
+      remindQuestionHolder(runtime, taker, messageId)
     ) {
       return 'reminded'
     }

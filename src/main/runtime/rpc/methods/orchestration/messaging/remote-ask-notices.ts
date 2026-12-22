@@ -45,6 +45,7 @@ export function remoteAskNotices(
     | 'readMachineName'
     | 'getRuntimeId'
     | 'notifyMessageArrived'
+    | 'getTerminalOrchestrationCliTarget'
   >,
   taker: string
 ): QuestionNoticeWriter {
@@ -61,7 +62,7 @@ export function remoteAskNotices(
       endRemoteAsk(db, messageId, 'dropped')
       return 'told'
     }
-    if (dropped === null && reachable && remindQuestionHolder(runtime, messageId)) {
+    if (dropped === null && reachable && remindQuestionHolder(runtime, taker, messageId)) {
       return 'reminded'
     }
     if (sending.has(messageId)) {

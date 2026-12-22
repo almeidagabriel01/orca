@@ -107,7 +107,7 @@ function setupTerminalCoordinator() {
     reconciler.terminalChanged(`terminal:${handle}`, working)
     await reconciler.settled()
   }
-  return { db, terminal, createRun, takeAsk, observe }
+  return { db, runtime, terminal, createRun, takeAsk, observe }
 }
 
 it('waits for the terminal turn that read the ask before reporting an unanswered question', async () => {
@@ -427,3 +427,22 @@ it('answers the question when the coordinator replies to the reminder itself', a
 
   expect(db.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
 })
+
+it.each(['orca', 'orca-ide'] as const)(
+  'names the holder terminal CLI (%s) in both commands of the reminder',
+  async (cliCommand) => {
+    const { db, runtime, createRun, takeAsk, observe } = setupTerminalCoordinator()
+    vi.spyOn(runtime, 'getTerminalOrchestrationCliTarget').mockReturnValue({
+      cliCommand,
+      runsOnNativeWindows: false
+    })
+    const run = createRun()
+    await observe(true)
+    const id = await takeAsk(run)
+    await observe(false)
+
+    const body = db.getMessageById(`msg_reminder_${id}`)?.body
+    expect(body).toContain(`Answer with: ${cliCommand} orchestration reply --id ${id}`)
+    expect(body).toContain(`waiting with: ${cliCommand} orchestration send --to dispatch:`)
+  }
+)

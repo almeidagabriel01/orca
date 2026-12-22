@@ -66,7 +66,7 @@ export function workerAskNotices(
       if (db.db.prepare(COORDINATOR_HOLDS).get(messageId)) {
         return 'held'
       }
-      if (reachable && remindQuestionHolder(runtime, messageId, question.dispatch_id)) {
+      if (reachable && remindQuestionHolder(runtime, taker, messageId, question.dispatch_id)) {
         return 'reminded'
       }
     }

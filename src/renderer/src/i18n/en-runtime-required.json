@@ -4016,6 +4016,14 @@
           "description": "On: a terminal command can lead a dedupe group.",
           "label": "Dedupe commands run from a terminal"
         },
+        "deliveryPauseRx": {
+          "description": "Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off.",
+          "label": "Pause for a priority job (regex)"
+        },
+        "deliveryPauseS": {
+          "description": "Total time one job may stay paused for priority jobs. 0 uses its own typical duration.",
+          "label": "Longest pause for priority jobs"
+        },
         "durationFactor": {
           "description": "The duration estimate is the median multiplied by this.",
           "label": "Duration factor"

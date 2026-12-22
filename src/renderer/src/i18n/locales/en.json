@@ -37395,6 +37395,14 @@
           "label": "Relief: after slowdown for",
           "description": "With the slowdown on this long, the heavy command that entered last gets less CPU (nice 19), without being killed or frozen."
         },
+        "deliveryPauseRx": {
+          "label": "Pause for a priority job (regex)",
+          "description": "Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off."
+        },
+        "deliveryPauseS": {
+          "label": "Longest pause for priority jobs",
+          "description": "Total time one job may stay paused for priority jobs. 0 uses its own typical duration."
+        },
         "reliefGapS": {
           "label": "Relief: one more every",
           "description": "While the slowdown lasts, one more heavy command gets less CPU every this many seconds, at most half of them."

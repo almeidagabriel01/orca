@@ -1412,7 +1412,9 @@ def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e re
     m = paused_marker(me)
     if bool(m) != bool(st.get("said")):
         st["said"] = bool(m)
-        print(f"vps-heavy: job {('PAUSADO pelo dono; retoma com vps-heavy resume' if m.get('by') == 'dono' else 'PAUSADO pela sobrecarga (' + m['why'] + '); retoma sozinho') if m else 'retomado'}", file=sys.stderr, flush=True)
+        by = m and m.get("by")
+        what = "retomado" if not m else "PAUSADO pelo dono; retoma com vps-heavy resume" if by == "dono" else f"PAUSADO: {m['why']}; retoma sozinho em até {int(m['maxS'] // 60)} min" if by == "prioridade" else f"PAUSADO pela sobrecarga ({m['why']}); retoma sozinho"
+        print(f"vps-heavy: job {what}", file=sys.stderr, flush=True)
 def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s); wait4 dá o rusage só da árvore do comando
     st, nxt = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}, time.time() + 2  # st["fast"]: job de medição por texto amostra a cada 2 s
     while True:
@@ -1451,7 +1453,8 @@ def lock_busy(path):  # testa sem segurar: pega e solta na hora
     except OSError: return True
     finally: os.close(fd)
 def holds_slot(d):  # ocupa uma das vagas do teto: a mesma conta no admit, no `ls` e na fila do Orca (campo light)
-    return not (is_fast(d) or is_short(d) or is_idle(d) or on_lock(d) or prio_paused(d) or d.get("extra"))
+    return not (is_fast(d) or is_short(d) or is_idle(d) or on_lock(d) or shelved(d) or d.get("extra"))
+def shelved(d): return (paused_marker(d["pid"]) or {}).get("by") in ("prioridade", "dono")  # pausado para outro passar: não ocupa vaga nem prende o grupo para a entrega; a memória dele segue contada
 def on_lock(d):  # rodando mas parado no lockf/flock (o filho ainda não lançou nada): não ocupa vaga
     if not ext_lock(d): return False
     snap = snapshot(); kids = {}
@@ -1484,6 +1487,11 @@ def reservation(keep, blocked, run, stamp=False):  # janela reservada da 1ª med
     t = max((pred_end(d, now) for d in busy if (d.get("startedAt") or 0) <= since), default=now)
     last = max(busy, key=lambda d: pred_end(d, now), default=None)
     return {"pid": int(p), "t": t, "at": max(t, pred_end(last, now)) if last else t, "cause": last}
+def yields_to(d, waited):  # reserva (medição que não começou, 1º da fila) cede à entrega, mas não sem fim: passou de strictMaxWaitS, vale para todos
+    return is_top(d) and waited < tune("strictMaxWaitS")
+def res_blocks(d, e, res, sc):  # a janela reservada da medição segura este job
+    if not res or is_strict(d) or fits_before(d, e, res, sc): return False
+    return not yields_to(d, time.time() - (load(res["pid"]) or {}).get("queuedAt", 0))
 def fits_before(d, e, res, sc):  # preenchimento: o p90 (ou o teto da faixa rápida) termina antes da medição; a prioridade só ordena (só run-now --extra fura)
     dur = fill_dur(d, e, sc)
     return dur is not None and time.time() + dur <= res["t"]
@@ -1538,7 +1546,7 @@ def e2e_max(d, run, c=None):  # quantos e2e cabem juntos nesta máquina agora; d
         fits.append(docker_free(v["vm"], run) / box if v.get("vm") and time.time() - v["t"] < 4 * tune("dockerStatS") else 0)
     return max(1, sum(group_of(j) == "e2e" for j in run) + int(max(0, min(fits))))
 def group_full(d, run, direct=()):  # o grupo de d não aceita mais um; direct: grupos com um flock direto rodando
-    g = group_of(d); mates = [j for j in run if g and group_of(j) == g and str(j["pid"]) != str(d.get("pid"))]
+    g = group_of(d); mates = [j for j in run if g and group_of(j) == g and str(j["pid"]) != str(d.get("pid")) and not (shelved(j) and is_top(d))]
     if not mates or g != "e2e": return bool(mates) or bool(g) and g in direct
     if is_sim(d) and any(is_sim(j) for j in mates): return True  # um simulador ou emulador por vez
     return len(mates) + (g in direct) >= e2e_max(d, run)
@@ -1559,9 +1567,9 @@ def group_blocker(run):  # p -> o grupo dele está cheio? uma conta por job e po
 def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
-    heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
+    heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not shelved(d)]
     # CPU real (nice incluso, média móvel) + o que os que sobem ainda vão tomar; fila de CPU real (carga e PSI) barra qualquer pesado
-    free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy
+    free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy and not any(shelved(d) for d in run)  # pausado ainda ocupa memória: sem piso, o próximo tem que caber
     units = sum(job_procs(d) for d in run if holds_slot(d))  # o teto conta processos: cada pesado vale a CPU dele, até a parte
     queued, dem, sens = c["cpuQueued"], c["cpuDemand"], any(is_sensitive(d) for d in heavy)  # sensível rodando: soma das necessidades não passa dos núcleos
     lim_ = slow_cpu_max()
@@ -1604,7 +1612,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         d = load(p) or {}
         if stop: out[p] = stop; continue
         if crit: out[p] = {"code": "overload", "why": crit}; head = False; continue
-        if starve and not d.get("oneProc"): out[p] = starve; head = False; continue
+        if starve and not d.get("oneProc") and not yields_to(d, starve["waitS"] - starve["limitS"]): out[p] = starve; head = False; continue
         e = est_of(d)
         if not solo and is_strict(d):
             if meas_on: out[p] = {"code": "strict", "pid": int(meas_on["pid"])}; continue
@@ -1617,7 +1625,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             out[p] = {"code": "docker-exec", "container": dexec, "running": dexec_counts[dexec], "max": dexec_max}
             head = False; continue
         if d.get("sched", 0) < SCHED and p != me_pid and not (explain and d.get("nativeId")): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
-        if res and not is_strict(d) and not fits_before(d, e, res, sc): out[p] = reserved_wait(res); continue
+        if res_blocks(d, e, res, sc): out[p] = reserved_wait(res); continue
         if blocked(p) or (group_of(d) or None) in taken:
             out[p] = {"code": "group"}
             if d.get("exclusive"): free, small = free - e["memMB"], True  # exclusivo preso por grupo também reserva
@@ -1728,7 +1736,7 @@ def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recu
     return {"code": "starve", "pid": int(p), "waitS": int(waited), "limitS": int(lim), **({"meas": True} if meas else {})} if meas or lim and waited >= lim else None
 def starve_hold(d):  # faixa rápida que não é de 1 processo espera a reserva do 1º da fila
     st = jload(STARVE, {})
-    if d.get("oneProc") or st.get("meas") or not st.get("pid") or str(st["pid"]) == str(d.get("pid")) or time.time() - st.get("ts", 0) > 30 or not alive(str(st["pid"])): return None
+    if d.get("oneProc") or st.get("meas") or st.get("pid") and yields_to(d, st.get("waitS", 0) - st.get("limitS", 0)) or not st.get("pid") or str(st["pid"]) == str(d.get("pid")) or time.time() - st.get("ts", 0) > 30 or not alive(str(st["pid"])): return None
     return {k: v for k, v in st.items() if k != "ts"}
 
 TUNE_DEF.update({
@@ -3533,7 +3541,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         if sv: log_decision(d, sv, False); return "wait"
         fw = fast_waiters()
         res, sc = reservation(keep, blocked, rj, stamp=True) if tune("strictAlone") else None, brake_conf(True)
-        held = lambda p: bool(res) and not fits_before(load(p) or {}, est_of(load(p) or {}), res, sc)
+        held = lambda p: res_blocks(load(p) or {}, est_of(load(p) or {}), res, sc)
         if held(me): log_decision(d, reserved_wait(res), False); return "wait"
         own = lambda p: p != me and (load(p) or {}).get("lastWait") in ("docker-exec", "starve")  # espera só dele: não segura os de trás
         fw = [p for p in fw if not blocked(p) and not held(p) and not own(p)]
@@ -3934,7 +3942,7 @@ def pick_victim(run, c, now, why=()):
     return max(cand, key=lambda d: (project_rank(d), (d.get(metric) or 0) // max(step, 1e-9), d.get("startedAt") or 0), default=None)
 
 def members_now(run, c):
-    m = {job_key(d) for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold")}
+    m = {job_key(d) for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold") and not shelved(d)}
     if c["countOutside"] and not re.search(c["comboIgnore"], "out:"):
         for o in outside_jobs():
             x = tuned_rx("classRx", re.I).search(o["command"])
@@ -4139,7 +4147,35 @@ def op_prio(a):
 # -- pausa dos outros: só jobs de fora do projeto com prioridade (pauseOthers); nunca deploy/release, hold, exclusivo, medição, faixa rápida, grupo, docker
 PRIO_LOCK = f"{Q}/prio.lock"
 def prio_pause_projects(): return {k for k, v in prio_projects().items() if (v or {}).get("pauseOthers")}
-def prio_paused(d): return (paused_marker(d["pid"]) or {}).get("by") == "prioridade"
+def prio_paused(d): m = paused_marker(d["pid"]) or {}; return m.get("by") == "prioridade" and not m.get("delivery")
+TUNE_DEF.update({
+    "deliveryPauseRx": r"\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b",  # o que a fila pausa sozinha para um job --priority entrar (render, ensaio); vazio desliga
+    "deliveryPauseS": 0,  # total que uma entrega pode deixar cada um desses parado (s); 0 = a duração típica dele
+})
+DELIVERY_WAITS = ("cap", "cpu", "group", "slow", "rule", "combo", "overload", "orca")  # esperas que parar um render resolve (memória não: ela segue ocupada)
+def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - jload(f"{META}/{d['pid']}.json", {}).get("pausedS", 0)  # quanto este job ainda pode ficar parado
+def delivery_victim(d, c, now):
+    text = job_text(d)  # pausable: nunca deploy, migração, teste, medição, contêiner, trava, hold, exclusivo, prioridade nem quem tem seguidor
+    return bool(tune("deliveryPauseRx")) and not is_top(d) and tuned_rx("deliveryPauseRx", re.I).search(text) and not DOCKER_PAT.search(text) and not re.search(r"\b(?:psql|pg_\w+)\b", text) \
+        and delivery_left(d) >= c["pauseGapS"] and pausable(dict(d, group=""), dict(c, pauseTests=False), now)
+def delivery_pass(run, now):  # job --priority parado por falta de máquina: pausa um render por vez; devolve quando a entrega não precisa mais
+    c, mine = brake_conf(True), [(d, m) for d in run if (m := paused_marker(d["pid"]) or {}).get("delivery")]
+    if any(strict_holds(d) and not is_idle(d) for d in run): return  # medição rodando: a entrega espera por ela, e soltar um render agora a estragaria
+    tops = [d for d in (load(p) for p in read_order()) if d and d.get("status") == "waiting" and d.get("priority") and d.get("lastWait") in DELIVERY_WAITS and now - d.get("queuedAt", now) >= c["sustainS"]]
+    if tops:
+        if any(now - m["at"] < c["pauseGapS"] for _, m in mine): return  # a máquina ainda não mostrou o efeito da última pausa
+        for t in tops:
+            v = max((d for d in run if (t["lastWait"] != "group" or group_of(d) == group_of(t)) and delivery_victim(d, c, now)), key=lambda d: d.get("cpuNow") or 0, default=None)
+            if not v: continue
+            most = int(delivery_left(v))
+            pause_job(v, dict(c, reclaim=False), f"entrega {t['pid']} espera", "prioridade")
+            m = paused_marker(v["pid"]); m.update(delivery=t["pid"], maxS=most); save(f"{PAUSED}/{v['pid']}.json", json.dumps(m)); return
+        return
+    if not mine: return
+    d = min(mine, key=lambda x: x[1]["at"])[0]; live = [j for j in run if not shelved(j)]; cap = capacity(run)
+    if group_of(d) and any(group_of(j) == group_of(d) for j in live): return  # a entrega está com a vaga do grupo dele
+    if any(j.get("priority") for j in live) and (slow_state() or cap["cpuBusy"] + est_of(d)["cpu"] > cap["maxCpu"]): return
+    resume_job(d["pid"], "a entrega não precisa mais do lugar")
 def prio_safe(d):
     if d.get("hold") or d.get("exclusive") or is_fast(d) or is_strict(d) or group_of(d) or ext_lock(d) or d.get("docker") or d.get("dedupeOf"): return False
     return not re.search((brake_conf(True) or BRAKE_DEF)["neverPause"], job_text(d), re.I)
@@ -4154,6 +4190,7 @@ def prio_pass():  # chamada pelo laço dos wrappers e pelo priority set/clear; u
         for d in run:
             if prio_paused(d) and (not busy or mine(d)):  # projeto sem job (ou desligado): todos voltam
                 resume_job(d["pid"], "prioridade do projeto acabou")
+        delivery_pass(run, time.time())
         if not busy: return
         for d in run:
             held = jload(f"{META}/{d['pid']}.json", {}).get("until", 0) > time.time()  # retomado à mão: não repausa
@@ -4761,7 +4798,7 @@ def proxy(me, req, notice):
     if notice: print(f"heavy: movido para {req['peer']}, reiniciado", file=sys.stderr, flush=True)
     g = d.get("group") or ""
     inner = f"cd {shlex.quote(req['cwd'])} && VH_FROM_PID={me} exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
-        (f"--group {shlex.quote(g)} " if g else "") + ("--exclusive " if d.get("exclusive") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
+        (f"--group {shlex.quote(g)} " if g else "") + ("--exclusive " if d.get("exclusive") else "") + ("--priority " if d.get("priority") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
     # o job lá só para com "stop" pelo stdin (parada do dono); queda deste wrapper ou do ssh o deixa rodando até o fim.
     # Sessão própria: o SIGHUP do terminal (Orca reiniciando) não derruba o ssh antes de o wrapper decidir
     sp = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
@@ -4950,7 +4987,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if req: continue
             if conf and not lease and not dd["of"] and not parked:  # seguidor do dedupe só pede vaga se tiver que rodar
                 d = load(me) or {}
-                lease = Lease(me, conf, d.get("command", ""), group_of(d), prio,
+                lease = Lease(me, conf, d.get("command", ""), "" if is_top(d) else group_of(d), prio,  # entrega: o Orca não sabe que o dono do grupo está pausado; quem confere o grupo é o script
                               bool(exclusive or lane == "fast" or is_strict(d)), bool(src) and time.time() >= mac_after,
                               None if hold else d.get("est"), src["setupS"] if src else None, start_t if relet else None)
                 relet = True  # o próximo pedido (nova tentativa do Mac, volta do Mac) mantém o lugar

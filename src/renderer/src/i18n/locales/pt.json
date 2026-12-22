@@ -37788,6 +37788,14 @@
           "label": "Alívio: depois de lentidão por",
           "description": "Com a lentidão ligada por este tempo, o comando pesado que entrou por último recebe menos CPU (nice 19), sem ser morto nem congelado."
         },
+        "deliveryPauseRx": {
+          "label": "Pausar para um job prioritário (regex)",
+          "description": "Render e ensaio que casam pausam enquanto um job --priority espera lugar. Vazio desliga."
+        },
+        "deliveryPauseS": {
+          "label": "Pausa máxima para jobs prioritários",
+          "description": "Tempo total que um job pode ficar pausado para jobs prioritários. 0 usa a duração típica dele."
+        },
         "reliefGapS": {
           "label": "Alívio: mais um a cada",
           "description": "Enquanto a lentidão durar, mais um comando pesado recebe menos CPU a cada tanto, no máximo metade deles."

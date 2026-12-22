@@ -17,7 +17,7 @@ import {
 } from '@/components/new-workspace/branch-selection/composer-member-base-branches-draft'
 import { buildQuickCreationRequest, type QuickSubmitOptions } from './quick-creation-request'
 import type { PendingSmartGitHubSubmitResolution } from '../linked-work-items/source-selection-decisions'
-import { resolveQuickLaunchRoute } from './quick-launch-route'
+import { quickLaunchRoutesWithNotice } from './quick-launch-route'
 
 // Startup planning loads on Create; a failed load reports like any create error.
 const loadQuickStartupPlan = () =>
@@ -149,17 +149,19 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
       }
 
       const promptDelivery = quickDraftPrompt ? 'draft' : 'auto-submit'
-      const agentLaunchRoute = resolveQuickLaunchRoute({
+      const launch = quickLaunchRoutesWithNotice(useAppStore.getState(), {
         agent,
-        options,
-        repoId,
-        isGit: selectedRepoIsGit,
-        hasEphemeralVm: Boolean(ephemeralVmRecipe),
-        hostId: workspaceRunContext?.hostId ?? selectedRepoExecutionHostId ?? undefined,
+        choice: options?.launchChoice,
+        workspace: {
+          kind: selectedRepoIsGit ? 'git-worktree' : 'folder',
+          repoId,
+          executionHostId: ephemeralVmRecipe
+            ? 'runtime:pending-ephemeral-vm'
+            : (workspaceRunContext?.hostId ?? selectedRepoExecutionHostId ?? undefined)
+        },
         prompt: quickDraftPrompt ?? quickPrompt,
         promptDelivery
       })
-      const structuredLaunch = agentLaunchRoute === 'structured-native-chat'
 
       const { prepareQuickComposerStartup } = await loadQuickStartupPlan()
       const quickStartup = await prepareQuickComposerStartup({
@@ -173,7 +175,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
         shell: selectedRepoStartupShell,
         isRemote: selectedRepoIsRemote,
         telemetrySource,
-        route: agentLaunchRoute,
+        route: launch.agentLaunchRoute,
         launchInputs: options?.launchInputs,
         legacyLaunchInputs: options?.legacyLaunchInputs,
         ephemeralVm: Boolean(ephemeralVmRecipe)
@@ -211,7 +213,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
         linkedPR: submitLinkedPR,
         pushTarget: submitPushTarget,
         agent,
-        agentLaunchRoute,
+        ...launch,
         launchInputs: options?.launchInputs,
         legacyLaunchInputs: options?.legacyLaunchInputs,
         creationStartup: quickStartup.creationStartup,
@@ -238,7 +240,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
         linkedGitLabMR,
         linkedGitLabIssue,
         includeGitLabLinks: smartGitHubResolution.kind === 'none',
-        startup: structuredLaunch ? undefined : quickStartup.backendStartup,
+        startup: quickStartup.backendStartup,
         hookPreparation: ephemeralVmRecipe
           ? {
               ...hookPreparation,

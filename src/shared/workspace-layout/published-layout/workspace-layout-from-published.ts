@@ -30,6 +30,7 @@ function layoutTab(tab: PublishedTab): LayoutTab {
       'dock',
       'viewMode',
       'isPreview',
+      'sourceControlOwnerHostId',
       'agentSessionAgent'
     ])
   }

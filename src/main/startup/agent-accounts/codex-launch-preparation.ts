@@ -1,37 +1,32 @@
+import type { RuntimeConstructionDependencies } from '../../runtime/construction/runtime-construction-dependencies'
 import { createCodexRuntimeHomeLaunchPreparation } from '../../codex/configuration/homes/codex-runtime-home-launch-preparation'
 import { mainProcessState as state } from '../main-process-state'
+
+type StructuredLaunchInput = Parameters<
+  NonNullable<RuntimeConstructionDependencies['prepareCodexStructuredLaunch']>
+>[0]
 
 export const prepareCodexRuntimeHomeForLaunch = createCodexRuntimeHomeLaunchPreparation({
   getRuntimeHome: () => state.core.codexRuntimeHome,
   getSettings: () => state.store?.getSettings()
 })
 
-/** `accountChoice`: the chat's own account, which takes over the host's selection. */
-type StructuredCodexLaunchInput = {
-  launchEnv: NodeJS.ProcessEnv
-  accountChoice?: string
-  assertHome?: (home: string | null) => void | Promise<void>
-  reusePreparedLaunch?: boolean
-  pollWindowsSandboxMarker?: boolean
-}
-
 /** Launch preparation and side-effect-free catalog reads must resolve one account-home key. */
 export const codexStructuredLaunchHomeResolvers = {
   prepareCodexStructuredLaunch: ({
     launchEnv,
+    targetAccount,
     accountChoice,
-    pollWindowsSandboxMarker,
-    assertHome,
-    reusePreparedLaunch
-  }: StructuredCodexLaunchInput) =>
-    prepareCodexRuntimeHomeForLaunch(undefined, launchEnv, {
-      ...(accountChoice ? { chatAccountId: accountChoice } : {}),
-      pollWindowsSandboxMarker,
-      assertHome,
-      reusePreparedLaunch
-    }),
+    ...context
+  }: StructuredLaunchInput) =>
+    prepareCodexRuntimeHomeForLaunch(
+      undefined,
+      launchEnv,
+      { ...context, ...(accountChoice ? { chatAccountId: accountChoice } : {}) },
+      targetAccount
+    ),
   // Throw like preparation: null would silently key the catalog to the system home instead of the account.
-  resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }: StructuredCodexLaunchInput) => {
+  resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }: StructuredLaunchInput) => {
     const runtimeHome = state.core.codexRuntimeHome
     if (!runtimeHome) {
       throw new Error('Codex runtime home service is not initialized')

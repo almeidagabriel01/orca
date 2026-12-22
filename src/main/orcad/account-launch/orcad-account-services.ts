@@ -1,3 +1,5 @@
+import { launchAccountFencedError } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import type { RuntimeConstructionDependencies } from '../../runtime/construction/runtime-construction-dependencies'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type {
@@ -20,14 +22,9 @@ import { resolveHostAgentBaseEnvironment } from '../../runtime/agent-session/env
 import { isWslHostOrcadProcess } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 
-/** `accountChoice`: a chat's own host account, which takes over any selection. */
-type StructuredLaunchInput = {
-  assertHome?: (home: string | null) => void | Promise<void>
-  reusePreparedLaunch?: boolean
-  launchEnv: NodeJS.ProcessEnv
-  accountChoice?: string
-  pollWindowsSandboxMarker?: boolean
-}
+type StructuredLaunchInput = Parameters<
+  NonNullable<RuntimeConstructionDependencies['prepareCodexStructuredLaunch']>
+>[0]
 
 type OrcadAccountServices = {
   prepareCodexHome: ReturnType<typeof createCodexRuntimeHomeLaunchPreparation>
@@ -107,26 +104,33 @@ export function createOrcadAccountServices(args: {
         ? null
         : resumeLaunch.prepareCodexSessionResumeForLaunch(resumeArgs),
     runtimeDeps: {
-      // A chat on its own account runs in that host account's home, never a client's.
       prepareCodexStructuredLaunch: async ({
         launchEnv,
+        targetAccount,
         accountChoice,
-        pollWindowsSandboxMarker,
-        assertHome,
-        reusePreparedLaunch
-      }) =>
-        (accountChoice
-          ? null
-          : await clientCodexHomes.selectLaunchHome(undefined, launchEnv, {
-              assertHome,
-              reusePreparedLaunch
-            })) ??
-        prepareCodexHome(undefined, launchEnv, {
-          ...(accountChoice ? { chatAccountId: accountChoice } : {}),
-          pollWindowsSandboxMarker,
-          assertHome,
-          reusePreparedLaunch
-        }),
+        ...context
+      }) => {
+        if (targetAccount) {
+          if (await clientCodexHomes.readLaunchHome(launchEnv)) {
+            throw launchAccountFencedError()
+          }
+          return prepareCodexHome(undefined, launchEnv, context, targetAccount)
+        }
+        // A chat on its own account runs in that host account's home, never a client's.
+        if (accountChoice) {
+          return prepareCodexHome(undefined, launchEnv, {
+            ...context,
+            chatAccountId: accountChoice
+          })
+        }
+        const { assertHome, reusePreparedLaunch } = context
+        return (
+          (await clientCodexHomes.selectLaunchHome(undefined, launchEnv, {
+            assertHome,
+            reusePreparedLaunch
+          })) ?? prepareCodexHome(undefined, launchEnv, context)
+        )
+      },
       resolveCodexStructuredLaunchHome: ({ launchEnv, accountChoice }) => {
         const readHostHome = () =>
           codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnlyNonBlocking(

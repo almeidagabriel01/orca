@@ -29,6 +29,7 @@ function contentFields(entry: Tab) {
       'dock',
       'viewMode',
       'isPreview',
+      'sourceControlOwnerHostId',
       'agentSessionAgent'
     ]),
     ...(entry.generatedLabel !== undefined ? { generatedTitle: entry.generatedLabel } : {})

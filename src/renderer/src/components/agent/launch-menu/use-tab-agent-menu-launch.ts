@@ -24,6 +24,7 @@ import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
 import { nineRouterTerminalAgent, type PickerAccount } from './new-tab-account-rows'
 import { selectChatHostAntigravityAccount } from '@/components/native-chat/composer/controls/native-chat-antigravity-select'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { botChatDefaults } from '../../terminal/keyboard-shortcuts/agent-tab-shortcut-launch'
 
 export type QuickLaunchAgentMenuItemsProps = {
   worktreeId: string
@@ -94,8 +95,9 @@ export function useTabAgentMenuLaunch({
       const agent = nineRouterAgent ?? row.agent
       const entry = getCatalogEntry(agent)
       const label = entry?.label ?? agent
-      const draftInputs =
-        draft && !nineRouterAgent
+      const draftInputs = nineRouterAgent
+        ? {}
+        : draft
           ? agentPickerFreshLaunchInputs(
               draft,
               {
@@ -104,7 +106,8 @@ export function useTabAgentMenuLaunch({
               },
               pickerEntry
             )
-          : {}
+          : // Like the New Agent shortcut, a bot home's chat starts on the bot's saved choices.
+            { chatSessionOptions: botChatDefaults(worktreeId, agent) }
       const result = launchAgentInNewTabWithOutcome({
         requestId: createNonSecureContextUuid(),
         focusIntent: captureNativeChatComposerFocusIntent(),

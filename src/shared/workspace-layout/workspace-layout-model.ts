@@ -32,6 +32,7 @@ type LayoutTabFields = {
   dock?: TabDock
   viewMode?: 'terminal' | 'chat'
   isPreview?: boolean
+  sourceControlOwnerHostId?: ExecutionHostId
   agentSessionAgent?: AgentType
 }
 

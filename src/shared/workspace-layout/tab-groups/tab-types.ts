@@ -89,6 +89,7 @@ export type Tab = {
   /** Shown in that panel instead of the center: kept in its group's order, never its active tab. */
   dock?: TabDock
   /** Provider backing a structured agent-session tab. */
+  sourceControlOwnerHostId?: ExecutionHostId
   agentSessionAgent?: AgentType
   /** Chat overlays retain the mounted terminal; missing/legacy mode uses raw xterm. */
   viewMode?: 'terminal' | 'chat'

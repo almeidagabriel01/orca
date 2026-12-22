@@ -99,6 +99,15 @@ class Harness {
     this.startReconciler()
   }
 
+  /** Home was reminded of the open question, and that turn ends without answering too. */
+  async homeGivesUp(questionId: string): Promise<void> {
+    this.setRunning(HOME_SESSION, true)
+    this.db.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(HOME_SESSION))
+    await this.quiesce()
+    this.setRunning(HOME_SESSION, false)
+    await this.quiesce()
+  }
+
   async quiesce(): Promise<void> {
     for (let i = 0; i < 4; i++) {
       await new Promise((resolve) => setImmediate(resolve))
@@ -341,6 +350,8 @@ describe('question passed to another chat of the same agent', () => {
     harness.setRunning(OTHER_SESSION, false)
     await harness.quiesce()
 
+    await harness.homeGivesUp(questionId)
+
     expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
     const inbox = harness.askerMessages()
     expect(inbox).toHaveLength(1)
@@ -358,6 +369,8 @@ describe('question passed to another chat of the same agent', () => {
     harness.db.recordBotRequestOutcome(forwardId, 'dropped')
     harness.db.markAsRead([forwardId], { kind: 'dropped', why: 'chat-deleted' })
     await harness.quiesce()
+
+    await harness.homeGivesUp(questionId)
 
     expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
     const inbox = harness.askerMessages()
@@ -383,6 +396,8 @@ describe('question passed to another chat of the same agent', () => {
 
     harness.setRunning(OTHER_SESSION, false)
     await harness.quiesce()
+
+    await harness.homeGivesUp(questionId)
 
     expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
     const inbox = harness.askerMessages()

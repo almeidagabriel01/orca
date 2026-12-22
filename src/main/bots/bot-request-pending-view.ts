@@ -37,6 +37,18 @@ function withoutIt(purpose: BotRequestRecord['purpose'], bot: string): string {
     : `decide without it and tell ${bot} so it doesn't also do it.`
 }
 
+/** A question is a decision to wait for; other requests are work the sender may take over. */
+export function botRequestNoAnswerText(
+  record: Pick<BotRequestRecord, 'toBotName' | 'purpose'>,
+  what: string,
+  who: string | null
+): string {
+  const bot = record.toBotName
+  return record.purpose === 'question'
+    ? `${what}. Don't decide or do it in ${bot}'s place: tell ${who} that ${bot} couldn't take it, and wait for their call.`
+    : `${what}, so do it yourself or tell ${who} that ${bot} couldn't take it.`
+}
+
 /** The notice a sender gets: it never says the request ended, so the sender neither resends it nor
  *  takes it over unasked. */
 export function botRequestNotStartedText(

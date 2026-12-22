@@ -362,6 +362,13 @@ describe('orchestration send --for <question>', () => {
     vi.restoreAllMocks()
   })
 
+  /** The chat was reminded of its open question and left the reminder unanswered too. */
+  async function giveUp(questionId: string): Promise<void> {
+    h.db.markAsRead([`msg_reminder_${questionId}`], { kind: 'session', sessionId: SESSION_X })
+    reconciler.chatObserved(SESSION_X, false)
+    await quiesce(reconciler)
+  }
+
   it('holds the question across 2 finished-worker follow-ups with --for and delivers one answer once they finish', async () => {
     const w1 = setupWorker(SESSION_Y, 'finished')
     const w2 = setupWorker(SESSION_W2, 'finished')
@@ -481,6 +488,8 @@ describe('orchestration send --for <question>', () => {
     reconciler.chatObserved(SESSION_X, false)
     await quiesce(reconciler)
 
+    await giveUp(questionId)
+
     expect(h.db.getBotRequestOutcome(questionId)).toBe('unanswered')
     const notices = askerMail(questionId)
     expect(notices).toHaveLength(1)
@@ -515,6 +524,7 @@ describe('orchestration send --for <question>', () => {
     runningChats.delete(SESSION_Y)
     reconciler.chatObserved(SESSION_Y, false)
     await quiesce(reconciler)
+    await giveUp(questionId)
     expect(h.db.getBotRequestOutcome(questionId)).toBe('unanswered')
     expect(askerMail(questionId)).toHaveLength(1)
 
@@ -553,6 +563,7 @@ describe('orchestration send --for <question>', () => {
     await quiesce(reconciler)
     expect(h.db.getBotRequestOutcome(q1)).toBeNull()
     expect(askerMail(q1)).toEqual([])
+    await giveUp(q2)
     expect(h.db.getBotRequestOutcome(q2)).toBe('unanswered')
 
     // Once Q1 is closed, the same running worker can be linked to a new open question Q3.

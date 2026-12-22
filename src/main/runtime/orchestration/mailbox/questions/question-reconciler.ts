@@ -20,6 +20,7 @@ import {
   readQuestionPartyFacts,
   type QuestionPartyReads
 } from './question-party-facts'
+import { terminalTakerWriter, type TerminalTaker } from './question-terminal-taker'
 
 export type QuestionReconcilerDeps = {
   reads: QuestionPartyReads
@@ -29,8 +30,6 @@ export type QuestionReconcilerDeps = {
   sessionParty(sessionId: string): string
   terminalParty(ptyId: string): string | null
 }
-
-type TerminalTaker = { ptyId: string; paneKeys: readonly string[]; awaitingTurn: Set<string> }
 
 export class QuestionReconciler {
   /** Takers holding a question whose asker may be owed a notice. */
@@ -299,23 +298,18 @@ export class QuestionReconciler {
   /** Tells what is owed now; the ids still held. */
   private tell(taker: string, facts: QuestionPartyFacts, write: QuestionNoticeWriter): string[] {
     let unverified = false
-    // Only a terminal seen in this process: a restart reissues handles, which proves nothing.
-    const gone =
-      this.terminalTakers.has(taker) &&
-      this.deps.reads.terminal(taker.slice('terminal:'.length)) === null
+    const terminalWrite = terminalTakerWriter(
+      this.terminalTakers.get(taker),
+      this.deps.reads,
+      taker,
+      write
+    )
     reconcileQuestions(
       this.db,
       facts,
       (notice) => {
-        if (this.terminalTakers.get(taker)?.awaitingTurn.has(notice.messageId)) {
-          return 'held'
-        }
-        const result = write(gone ? { ...notice, gone } : notice)
+        const result = terminalWrite(notice)
         unverified ||= result === 'unverified'
-        if (result === 'reminded') {
-          // Typing the reminder can precede the terminal's working hook.
-          this.terminalTakers.get(taker)?.awaitingTurn.add(notice.messageId)
-        }
         return result
       },
       taker

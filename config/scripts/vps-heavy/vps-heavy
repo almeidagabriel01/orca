@@ -2157,7 +2157,8 @@ def crit_door(d, run, used=()):  # sobrecarga crítica causada por 1 ou 2 jobs d
     b = brake_state()
     if not b.get("signals") or stall_verdict(b["signals"], brake_conf(True)) or b.get("over") and not b.get("cpuOnly"): return ""  # memória, swap, latência; sem medida fresca, fechado
     live = [j for j in run if not is_idle(j) and not j.get("hold") and not paused_marker(j["pid"])]
-    hogs = [j for j in live if j.get("cpuCap") or not is_fast(j) and over_share(j) and not screen_job(j)]
+    try: hogs = [j for j in live if j.get("cpuCap") or not is_fast(j) and over_share(j) and not screen_job(j)]
+    except Exception: return ""  # regex inválida no native.json: fechado, sem derrubar a fila
     if not 1 <= len(hogs) <= 2: return ""
     busy = {"short": any(is_short(j) or j.get("lane") == "fast" or is_brief(j) for j in live if j not in hogs), "priority": any(j.get("priority") for j in live)}
     return next((k for k in kinds if not busy[k]), "")

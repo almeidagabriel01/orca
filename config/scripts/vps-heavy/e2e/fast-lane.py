@@ -123,6 +123,9 @@ def main(t: Path):
         for why, brake, kw in (("disco", None, {"ioSome": 20}), ("carga extrema", None, {"load": 6.4}), ("latência", None, {"latMs": 2000}), ("memória travada", None, {"memFull": 40}), ("freio de memória", {"over": True, "cpuOnly": False}, {})):
             sinais(brake, **kw); assert walk([leque]) == [], f"travamento de verdade ({why}): ninguém entra"
         sinais(); Path(g["BRAKE_STATE"]).unlink(); assert walk([leque]) == [], "sem medida fresca: fechado"
+        sinais(); (state / "config" / "native.json").write_text(json.dumps({"tune": {"screenRx": "("}}))
+        try: assert walk([leque]) == [], "regex inválida: fechado, sem erro na fila"
+        finally: (state / "config" / "native.json").unlink()
         sinais(); g["save_job"](w(7302, 40, est={"memMB": 90000, "cpu": 1.0, "durationS": 40, "samples": 3})); assert "7302" not in walk([leque]), "não cabe na memória: espera"
         for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
         me = str(os.getpid()); g["alive"] = g["is_wrapper"] = lambda p: str(p) in (me, "7201")

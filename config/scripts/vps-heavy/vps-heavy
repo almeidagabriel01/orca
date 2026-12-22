@@ -3210,6 +3210,13 @@ def mac_files(conf, argv, top):  # (cópias, por quê): {caminho como foi escrit
         if re.search(r"\$\{?HOME\b", body): return None, f"{p} usa $HOME (no Mac é outro)"
     return out, ""
 
+def mac_listed(conf, url):  # repo que o dono liberou para sair da VPS pelo espelho (macMoveRepos); string viraria regex por letra
+    rx = conf.get("macMoveRepos")
+    return bool(url) and isinstance(rx, list) and any(re.search(r, url) for r in rx)
+def mac_moves(conf, d):  # e2e (macMoveGroups) pelo grupo dele ou pelo comando, mesmo com um --group próprio
+    return bool({group_of(d), auto_group(d.get("cwd", ""), d.get("command", ""))} & set(conf.get("macMoveGroups") or []))
+def tmp_arg(argv, top=None): return next((m[0].rstrip(".:") for a in argv for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0]) and not (top and (m[0] + "/").startswith(top + "/"))), None)
+def tmp_why(p): return f"depende de {p}, que só existe na VPS"
 def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
         if why is not None: why.append(reason)
@@ -4589,12 +4596,11 @@ def mac_move(me, conf, script_holds=True):  # (pedido do move-host, motivo de fi
     if not by_group and not (conf.get("macMoveAll") and script_holds): return None, None  # vaga do Orca ainda pedida: o planejador do Orca escolhe o host
     if not d.get("argv") or d.get("movedFrom") or d.get("macBack") or d.get("exclusive") or d.get("hold") or d.get("dedupeOf") or is_fast(d) or is_strict(d): return None, None
     url = git_out(d.get("cwd") or os.getcwd(), "remote", "get-url", "origin")
-    rx = conf.get("macMoveRepos")
-    try: listed = bool(url) and isinstance(rx, list) and any(re.search(r, url) for r in rx)
+    try: listed = mac_listed(conf, url)
     except re.error: return None, "regex inválida em macMoveRepos"
     if by_group and not listed: return None, "repositório fora de macMoveRepos"
-    tmp = next((m[0] for a in d["argv"] for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0])), None)
-    if tmp: return None, f"depende de {tmp}, que só existe na VPS"
+    tmp = tmp_arg(d["argv"])
+    if tmp: return None, tmp_why(tmp)
     if any(x.isdigit() and x != str(me) and alive(x) for x in os.listdir(MOVE)): return None, "outro job está indo ao Mac agora"  # um envio por vez: todos leriam o mesmo "Mac livre"
     gap = conf.get("macProbeGapS", 5)
     lk = try_lock(f"{Q}/mac-probe.lock")  # uma sondagem do Mac por vez, com intervalo: N esperando não abrem N ssh juntos

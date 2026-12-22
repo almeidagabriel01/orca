@@ -166,7 +166,7 @@ describe("a paired worker's question its coordinator here stopped on", () => {
     expect(call.send.mock.calls[0]?.[2]).toMatchObject({
       params: {
         to: 'dispatch:ctx_box',
-        body: `No one coordinates Run ${run.id} now, so no one will read your question. Decide it yourself and say what you chose when you report.`
+        body: expect.stringContaining(`No one coordinates Run ${run.id} now`)
       }
     })
     expect(getRemoteOwnedQuestion(db, 'msg_box_q')).toMatchObject({ ended: 'dropped' })

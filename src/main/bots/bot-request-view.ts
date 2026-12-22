@@ -1,5 +1,6 @@
 // What each side of a bot request reads, worked out from Orca's record of it: who sent it and for whom,
 // how to answer and where the answer appears, and what the sender does when an answer comes back.
+import { botRequestNoAnswerText } from './bot-request-pending-view'
 import { CONNECTOR_SOURCE_NAMES } from '../../shared/connectors/external-conversation-link'
 import { slackPlaceOfConversation } from '../../shared/connectors/slack-place'
 import { BOT_QUIET_MARKER } from '../../shared/bot-quiet-result'
@@ -354,9 +355,8 @@ export function botRequestUnansweredText(
               : why === 'unpaired'
                 ? `${bot}'s owner unpaired its computer from this one before ${bot} answered your ${record.purpose}`
                 : `${bot} was ${why} before it ${verb} your ${record.purpose}`
-  return record.fromWorker
-    ? `${what}, so do it yourself or tell ${record.fromBotName} that ${bot} couldn't take it.`
-    : `${what}, so do it yourself or tell ${askersOf(record)} that ${bot} couldn't take it.`
+  const who = record.fromWorker ? record.fromBotName : askersOf(record)
+  return botRequestNoAnswerText(record, what, who)
 }
 
 /** A bot request's mail payload: its view, and any store images claimed for the receiving chat

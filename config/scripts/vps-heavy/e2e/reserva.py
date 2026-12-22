@@ -137,7 +137,7 @@ def tests():
         assert str(m["pid"]) in w.run, "o rápido acabou: a medição começa"
     check("rápido sem histórico cabe antes da reserva pelo teto da faixa; atrasado, a medição espera", fast_unknown)
 
-    def priority():  # os testes de 40 min com --priority e sem histórico chegam sem parar: a medição começa até T
+    def priority():  # entregas de 40 min sem histórico chegam sem parar: passam à frente da medição que não começou, mas só até strictMaxWaitS
         for seed in range(5):
             Clock.t = float(int(Clock.t) + 10 ** 6); rng = random.Random(seed); w = World()
             w.add_run(3000); m = w.meas(); t0 = Clock.t
@@ -146,12 +146,42 @@ def tests():
                 w.step(); Clock.t += 60
                 assert Clock.t - t0 < 4 * 3600, f"seed {seed}: --priority empurrou a medição sem fim"
             start = next(t for t, d in w.log if d["pid"] == m["pid"])
-            assert start <= t0 + 3000 + 60, f"seed {seed}: começou {int(start - t0 - 3000)}s depois de T"
+            assert start <= t0 + 3600 + 2400 + 120, f"seed {seed}: começou {int(start - t0)}s depois de entrar"
         w = World(); w.add_run(3000); w.meas(); p = w.add(2400, known=True, priority=True, p90=600)
         assert w.walk()[str(p["pid"])] is None, "prioridade com histórico e p90 antes de T preenche"
+        w = World(); w.add_run(3000); w.meas(); p, q = w.add(2400, known=False, priority=True), w.add(2400, known=False)
+        r = w.walk(); assert r[str(p["pid"])] is None and r[str(q["pid"])]["code"] == "strict", r  # a entrega passa; o comum segue esperando
         w2 = World(); w2.add_run(3000, cmd="node perf/medir.mjs"); p2 = w2.add(10, priority=True)
         assert w2.walk()[str(p2["pid"])]["code"] == "strict", "medição rodando: nada começa"
-    check("--priority sem histórico não empurra a medição; com histórico e p90 antes de T preenche", priority)
+    check("entrega passa à frente da medição que não começou, com limite; a que já roda termina", priority)
+
+    def delivery():  # um render pausa sozinho para a entrega entrar e volta depois; nada fica parado além da duração típica dele
+        w = World(cap=2); g, t0 = w.g, Clock.t
+        def mark(d, c, why, by="freio", sig=None):
+            assert not c["reclaim"]; (Path(g["PAUSED"]) / f"{d['pid']}.json").write_text(json.dumps({"token": "x", "at": Clock.t, "how": "stop", "pids": [], "containers": [], "maxS": 9, "why": why, "by": by}))
+        g["pause_job"] = mark; paused = lambda d: g["paused_marker"](d["pid"])
+        render = w.add_run(1200, cmd="npx remotion render src/index.ts X", group="lote", ago=300)
+        other = w.add_run(1200, cmd="npx vitest run", ago=300); sem = lambda **kw: w.job(600, **kw)
+        for cmd in ("bash deploy.sh remotion", "npx remotion render && psql x", "supabase db push # remotion", "npx playwright test remotion", "node migrate.js remotion", "npm run job"):
+            assert not g["delivery_victim"](sem(cmd=cmd), g["brake_conf"](True), Clock.t), cmd
+        assert not g["delivery_victim"](sem(cmd="npx remotion render", priority=True), g["brake_conf"](True), Clock.t), "render que é entrega"
+        t = w.add(600, priority=True, group="lote", lastWait="cap", queuedAt=t0 - 100); g["write_order"]([str(t["pid"])])
+        full = lambda d: g["group_full"](d, list(w.run.values()))
+        assert full(t) and w.why(t)["code"] == "cap", w.why(t)
+        run = lambda: list(w.run.values())
+        g["delivery_pass"](run(), Clock.t); m = paused(render)
+        assert m and m["delivery"] == t["pid"] and m["maxS"] == 1200 and not paused(other), m
+        assert not full(t) and w.why(t) is None, "pausado não ocupa vaga nem o grupo da entrega"
+        assert full(sem(group="lote")), "para os comuns o grupo segue ocupado"
+        g["prio_pass"](); assert paused(render), "entrega ainda esperando: segue pausado"
+        t.update(status="running", startedAt=Clock.t); w.put(t); w.run[str(t["pid"])] = w.wait.pop(str(t["pid"])); g["write_order"]([])
+        g["delivery_pass"](run(), Clock.t); assert paused(render), "a entrega usa a vaga do grupo dele"
+        w.finish(t); Clock.t += 700; g["delivery_pass"](run(), Clock.t); assert not paused(render), "entrega acabou: volta"
+        Clock.t += 601; assert g["delivery_left"](render) == 500 and g["delivery_victim"](render, g["brake_conf"](True), Clock.t)
+        (Path(g["META"]) / f"{render['pid']}.json").write_text(json.dumps({"pausedS": 1200})); assert not g["delivery_victim"](render, g["brake_conf"](True), Clock.t), "já ficou parado a duração típica dele"
+        med = w.add_run(600, cmd="node perf/medir.mjs"); t2 = w.add(600, priority=True, lastWait="cap", queuedAt=Clock.t - 100); g["write_order"]([str(t2["pid"])])
+        (Path(g["META"]) / f"{render['pid']}.json").unlink(); g["delivery_pass"](run(), Clock.t); assert not paused(render), "medição rodando: pausar não ajuda"
+    check("render pausa para a entrega, solta vaga e grupo, e volta com limite", delivery)
 
     def fixed_t():
         w = World(); a = w.add_run(1000); m = w.meas(); w.walk(); t = Clock.t + 1000
@@ -254,6 +284,35 @@ def tests():
         w = World(tune={"strictWaitS": 5, "strictDrainS": 5}); m = w.meas(); assert w.why(m) is None
         for k in ("strictWaitS", "strictDrainS"): assert k not in w.g["TUNE_DEF"]
     check("chave antiga no native.json é ignorada sem erro", old_keys)
+
+    def pace():  # job que escreve n/total: o fim previsto vem do ritmo dele, sem o preparo; data, caminho e outro total não enganam
+        w = World(); g, t0 = w.g, Clock.t; d = w.add_run(600, ago=1800); pc = None
+        for n, at in ((1, 0), (2, 60), (11, 600)): pc = g["pace_step"](pc, f"\x1b[1A\x1b[2K[{n}/90] [chromium] a.e2e.ts:63:3\nlote 2/3\n", t0 + at)
+        assert (pc["total"], pc["n0"], pc["n"]) == (90, 1, 11), pc
+        assert g["pace_step"](None, "21/12/2026 src/3/90 v1.2/10.5 9/3", t0) is None
+        d["pace"] = pc
+        assert g["pace_left"](d, t0 + 600) == 79 * 60, g["pace_left"](d, t0 + 600)
+        assert g["pred_end"](d, t0 + 600) == t0 + 600 + 79 * 60
+        assert g["pace_left"]({**d, "startedAt": t0 + 400}, t0 + 600) is None, "antes de paceAfterS o ritmo ainda não vale"
+        (Path(g["OUT"]) / f"{d['pid']}.out").write_text("[12/90] x\n")
+        assert g["pace_read"](str(d["pid"]), pc, t0 + 660)["n"] == 12
+    check("previsão pelo ritmo do próprio job", pace)
+
+    def honest():  # sem ritmo: a faixa é a do erro real das estimativas, só com as que duraram mais do que o job já rodou; nunca 0 falso
+        w = World(); g = w.g
+        Path(g["HIST"]).write_text("".join(json.dumps({"t": Clock.t, "k": f"job {i}", "rc": 0, "durationS": 100 * i, "est": {"durationS": 1000, "samples": 4}}) + "\n" for i in range(1, 101)))
+        q = w.add(600); r = w.add_run(600, ago=1500); old = w.add_run(600, ago=60000)
+        assert g["eta_left"](q, Clock.t)[:3] == (600, 3000, 5400), g["eta_left"](q, Clock.t)  # razões de 0,1 a 10 sobre 600 s
+        lo, mid, hi, by = g["eta_left"](r, Clock.t)
+        assert by == "histórico" and 0 < lo < mid < hi <= 4500, (lo, mid, hi)
+        assert g["eta_left"](old, Clock.t) is None
+        g["is_wrapper"] = g["alive"] = lambda p: True
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out): g["op_ls"]("--json")
+        js = {j["pid"]: j for j in json.loads(out.getvalue())["jobs"]}
+        assert js[r["pid"]]["etaS"] == mid and js[r["pid"]]["etaRangeS"] == [lo, hi] and js[old["pid"]]["etaS"] is None, js[r["pid"]]
+        assert js[q["pid"]]["durRangeS"] == [600, 5400], js[q["pid"]]
+    check("previsão sem ritmo é uma faixa honesta", honest)
 
     def ls():
         w = World(); w.add_run(3000); m = w.meas(); x = w.add(9000)

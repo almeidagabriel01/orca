@@ -142,6 +142,14 @@ class Harness {
     return admitted.message.id
   }
 
+  /** Bravo ends its turn, is reminded, and ends the reminder's turn without answering too. */
+  async giveUp(questionId: string): Promise<void> {
+    await this.observe(ENDED)
+    this.db.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(BRAVO_SESSION))
+    await this.observe(running())
+    await this.observe(ENDED)
+  }
+
   askerBodies(): string[] {
     return this.db.getAllMessages(this.askerMailbox).map((message) => message.body)
   }
@@ -168,7 +176,7 @@ describe('bot question notices', () => {
 
     await harness.observe(running(['approval-1']))
     expect(harness.askerBodies()).toEqual([
-      `Bravo's chat is waiting for its owner to approve or answer something, so Bravo hasn't finished your question ${questionId} ("Review draft") yet. Bravo continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, decide without it and tell Bravo so it doesn't also do it.`
+      `Bravo's chat is waiting for its owner to approve or answer something, so Bravo hasn't finished your question ${questionId} ("Review draft") yet. Bravo continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, tell your owner you're waiting on Bravo; don't decide in its place.`
     ])
     // Still open: no outcome, and the sender's question is not settled by this notice.
     expect(harness.db.getBotRequestOutcome(questionId)).toBeNull()
@@ -180,25 +188,33 @@ describe('bot question notices', () => {
     await harness.observe(running(['approval-2']))
     expect(harness.askerBodies()).toHaveLength(1)
 
-    // The owner denied it and the turn ended without answering: the sender hears the end.
-    await harness.observe(ENDED)
+    // The owner denied it and no turn answered: the sender hears the end.
+    await harness.giveUp(questionId)
     expect(harness.askerBodies()).toHaveLength(2)
     expect(harness.askerBodies()).toContain(
-      "Bravo ended its turn without answering your question, so do it yourself or tell your owner that Bravo couldn't take it."
+      "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     )
     expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
   })
 
   it('words nothing held when the turn ends while the wording reads the chat', async () => {
-    await harness.askAndTake()
+    const questionId = await harness.askAndTake()
     harness.afterRead = () => {
       harness.afterRead = undefined
       harness.chat = ENDED
       harness.reconciler.chatObserved(BRAVO_SESSION, false)
     }
     await harness.observe(running(['approval-1']))
+    // The turn's end asks Bravo again before the sender hears anything.
+    expect(harness.askerBodies()).toEqual([])
+    expect(harness.db.getUnreadMessages(BRAVO_MAILBOX).map((m) => m.id)).toContain(
+      `msg_reminder_${questionId}`
+    )
+    harness.db.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(BRAVO_SESSION))
+    await harness.observe(running())
+    await harness.observe(ENDED)
     expect(harness.askerBodies()).toEqual([
-      "Bravo ended its turn without answering your question, so do it yourself or tell your owner that Bravo couldn't take it."
+      "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     ])
   })
 
@@ -212,7 +228,7 @@ describe('bot question notices', () => {
     })
     await harness.observe(running(['approval-1']))
     expect(harness.askerBodies()).toEqual([
-      "Bravo ended its turn without answering your question, so do it yourself or tell your owner that Bravo couldn't take it."
+      "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     ])
     expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
 
@@ -238,7 +254,8 @@ describe('bot question notices', () => {
   it('a late answer retires only its own notice in the asking mailbox', async () => {
     const first = await harness.askAndTake()
     const second = await harness.askAndTake()
-    await harness.observe(ENDED)
+    await harness.giveUp(first)
+    await harness.giveUp(second)
     const notice = (id: string) =>
       harness.db.getAllMessages(harness.askerMailbox).find((row) => row.reply_to === id)
     const mailbox = { to: harness.askerMailbox, runId: harness.askerRunId }

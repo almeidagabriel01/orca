@@ -10,6 +10,7 @@ import type { ReplyParams } from '../../../../../../shared/rpc-contract/orchestr
 import { resolveRunScope } from '../runs/run-scope'
 import type { OrchestrationAccessRuleInput } from '../access/orchestration-method-access'
 import { helperQuestionAnswerer } from './helper-question-answerer'
+import { questionReminderId } from './question-reminder'
 import { getRemoteOwnedQuestion } from '../../../../orchestration/db/remote-owned/remote-dispatch-records'
 
 /** Who may answer: the helper a question was asked of, the Run's current consumer, or anyone for plain mail. */
@@ -32,7 +33,12 @@ export function replyAccess({
 }: OrchestrationAccessRuleInput<z.infer<typeof ReplyParams>>): ReplyAccess {
   const { runtime, legacyCoordinatorRunId } = ctx
   const db = runtime.getOrchestrationDb()
-  const original = db.getMessageById(params.id)
+  const addressed = db.getMessageById(params.id)
+  // A reply to Orca's reminder answers the question it is about.
+  const original =
+    addressed?.thread_id && addressed.id === questionReminderId(addressed.thread_id)
+      ? db.getMessageById(addressed.thread_id)
+      : addressed
   if (!original) {
     throw new Error(`Message not found: ${params.id}`)
   }
@@ -58,8 +64,8 @@ export function replyAccess({
       { effectsApplied: false }
     )
   }
-  const question = db.getQuestion(params.id)
-  const remote = question ? undefined : getRemoteOwnedQuestion(db, params.id)
+  const question = db.getQuestion(original.id)
+  const remote = question ? undefined : getRemoteOwnedQuestion(db, original.id)
   if (remote) {
     // Answered by its Run's coordinator, as a question from a worker here is.
     const run = resolveRunScope(runtime, {

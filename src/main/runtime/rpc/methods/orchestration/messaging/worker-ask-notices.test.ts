@@ -13,7 +13,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function setupCoordinator() {
+function setupCoordinator(reads: { chatReceiving?: () => string } = {}) {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
   const harness = createOrchestrationRpcHarness()
   const { db, runtime } = harness.setup(false)
@@ -29,7 +29,7 @@ function setupCoordinator() {
   const { reconciler, stop } = startRestingQuestionReconciler(
     db,
     async (taker) => workerAskNotices(runtime, taker),
-    { chatRunning: async () => running }
+    { chatRunning: async () => running, ...reads }
   )
   onTestFinished(() => {
     stop()
@@ -68,12 +68,13 @@ function setupTerminalCoordinator() {
     paneKeys: [paneKey],
     asking: false,
     takesInput: true,
-    working: false
+    working: false,
+    closed: false
   }
   const { reconciler, stop } = startRestingQuestionReconciler(
     db,
     async (taker) => workerAskNotices(runtime, taker),
-    { terminal: (id) => (id === handle ? terminal : null) }
+    { terminal: (id) => (id === handle && !terminal.closed ? terminal : null) }
   )
   onTestFinished(() => {
     stop()
@@ -106,7 +107,7 @@ function setupTerminalCoordinator() {
     reconciler.terminalChanged(`terminal:${handle}`, working)
     await reconciler.settled()
   }
-  return { db, createRun, takeAsk, observe }
+  return { db, runtime, terminal, createRun, takeAsk, observe }
 }
 
 it('waits for the terminal turn that read the ask before reporting an unanswered question', async () => {
@@ -127,6 +128,15 @@ it('waits for the terminal turn that read the ask before reporting an unanswered
 
   const unanswered = await takeAsk(run)
   expect(db.getQuestion(unanswered)?.told).toBeNull()
+  await observe(true)
+  await observe(false)
+  // First the coordinator is asked again; only the turn after that tells the worker.
+  expect(db.getMessageById(`msg_reminder_${unanswered}`)).toBeDefined()
+  expect(db.getQuestion(unanswered)?.told).toBeNull()
+  db.markAsRead([`msg_reminder_${unanswered}`], {
+    kind: 'terminal',
+    handle: 'term_coordinator'
+  })
   await observe(true)
   await observe(false)
   expect(db.getQuestion(unanswered)?.told).toBe('unanswered')
@@ -314,3 +324,125 @@ it('holds only the matching paired thread despite a run notice and another dispa
   expect(db.getQuestion(id)?.told).toBe('unanswered')
   expect(JSON.parse(pending()[2]!.payload)).toMatchObject({ type: 'status', threadId: id })
 })
+
+function askFrom(db: OrchestrationDb, runId: string) {
+  const task = db.createTask({ spec: 'Ship', runId })
+  const dispatch = createRootDispatch(db, task.id, WORKER)
+  const { message } = db.createQuestion({
+    runId,
+    dispatchId: dispatch.id,
+    askerHandle: WORKER,
+    question: 'Ship?'
+  })
+  return { id: message.id, dispatchId: dispatch.id, mailbox: `dispatch:${dispatch.id}` }
+}
+
+const reachableChat = { chatReceiving: () => DOCS_CHAT }
+const readByCoordinator = { kind: 'session', sessionId: DOCS_CHAT } as const
+
+it('asks the coordinator again before telling the worker, which is never told to decide', async () => {
+  const { db, run, take, endTurn, reply } = setupCoordinator(reachableChat)
+  const { id, dispatchId, mailbox } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+
+  expect(db.getUnreadRunMailbox(run.id).map((m) => m.id)).toContain(`msg_reminder_${id}`)
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: null })
+  expect(db.getAllMessagesForHandle(mailbox)).toEqual([])
+
+  db.markAsRead([`msg_reminder_${id}`], readByCoordinator)
+  await endTurn()
+
+  expect(db.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
+    expect.stringContaining('Do not decide it yourself')
+  ])
+  // The notice doesn't turn the worker's waiting turn end into a stop report.
+  expect(db.awaitsAnswerToLatestQuestion(dispatchId)).toBe(true)
+
+  await reply(id)
+  expect(db.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
+})
+
+it('does not ask the coordinator twice across a restart', async () => {
+  const { db, runtime, run, take, endTurn } = setupCoordinator(reachableChat)
+  const { id } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+  db.markAsRead([`msg_reminder_${id}`], readByCoordinator)
+
+  const restarted = startRestingQuestionReconciler(
+    db,
+    async (taker) => workerAskNotices(runtime, taker),
+    reachableChat
+  )
+  onTestFinished(restarted.stop)
+  await restarted.reconciler.settled()
+
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+})
+
+it('tells the worker at once, without a reminder, when the coordinator cannot be woken', async () => {
+  const { db, run, take, endTurn } = setupCoordinator()
+  const { id, mailbox } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+
+  expect(db.getMessageById(`msg_reminder_${id}`)).toBeUndefined()
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+  expect(db.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
+    expect.stringContaining('Tell your owner')
+  ])
+})
+
+it('ends a wait note only when the coordinator terminal closes', async () => {
+  const { db, terminal, createRun, takeAsk, observe } = setupTerminalCoordinator()
+  const run = createRun()
+  await observe(true)
+  const id = await takeAsk(run)
+  const dispatchId = db.getQuestion(id)!.dispatch_id
+  db.insertMessage({
+    from: `run:${run.id}`,
+    to: `dispatch:${dispatchId}`,
+    subject: 'Asking the user',
+    body: 'Wait.',
+    threadId: id,
+    runId: run.id
+  })
+  await observe(false)
+  expect(db.getQuestion(id)?.told).toBeNull()
+
+  terminal.closed = true
+  await observe(false)
+
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+})
+
+it('answers the question when the coordinator replies to the reminder itself', async () => {
+  const { db, run, take, endTurn, reply } = setupCoordinator(reachableChat)
+  const { id } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+
+  await reply(`msg_reminder_${id}`)
+
+  expect(db.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
+})
+
+it.each(['orca', 'orca-ide'] as const)(
+  'names the holder terminal CLI (%s) in both commands of the reminder',
+  async (cliCommand) => {
+    const { db, runtime, createRun, takeAsk, observe } = setupTerminalCoordinator()
+    vi.spyOn(runtime, 'getTerminalOrchestrationCliTarget').mockReturnValue({
+      cliCommand,
+      runsOnNativeWindows: false
+    })
+    const run = createRun()
+    await observe(true)
+    const id = await takeAsk(run)
+    await observe(false)
+
+    const body = db.getMessageById(`msg_reminder_${id}`)?.body
+    expect(body).toContain(`Answer with: ${cliCommand} orchestration reply --id ${id}`)
+    expect(body).toContain(`waiting with: ${cliCommand} orchestration send --to dispatch:`)
+  }
+)

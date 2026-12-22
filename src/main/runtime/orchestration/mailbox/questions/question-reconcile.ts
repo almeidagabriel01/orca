@@ -26,7 +26,15 @@ export type QuestionPartyFacts = {
 }
 
 export type QuestionKind = 'worker-ask' | 'remote-ask' | 'bot'
-export type QuestionNotice = { messageId: string; taker: string; kind: QuestionKind }
+export type QuestionNotice = {
+  messageId: string
+  taker: string
+  kind: QuestionKind
+  /** A delivery pass could hand the taker mail now, so it can still be asked again. */
+  reachable: boolean
+  /** The terminal taker was seen here and has closed; never set for a fact that only can't be read. */
+  gone?: boolean
+}
 
 /** The question tables, worker asks first: telling one can wake a worker started for another. */
 const QUESTION_TABLE: Record<QuestionKind, string> = {
@@ -39,10 +47,11 @@ const QUESTION_KINDS: readonly QuestionKind[] = ['worker-ask', 'remote-ask', 'bo
 /** Writes the notice and the question's outcome, inside the decision's transaction. 'unverified'
  *  leaves the question awaiting: its asker can't be resolved yet, so a later edge tries again.
  *  'sending': the notice goes to a paired computer, which records the outcome once it lands.
- *  'held': its taker waits on a person and may still answer, so it stays awaiting for its end. */
+ *  'held': its taker waits on a person and may still answer, so it stays awaiting for its end.
+ *  'reminded': the taker was just asked again, so it stays awaiting for that turn's end. */
 export type QuestionNoticeWriter = (
   notice: QuestionNotice
-) => 'told' | 'unverified' | 'sending' | 'held'
+) => 'told' | 'unverified' | 'sending' | 'held' | 'reminded'
 
 // Takers that never run again: a caller with no agent behind it, or a drop.
 const NEVER_RUNS = /^(shell|reply|orca|dropped:.*)$/
@@ -285,7 +294,12 @@ export function reconcileQuestions(
       if (!still) {
         return null
       }
-      const decided: QuestionNotice = { messageId, taker, kind }
+      const decided: QuestionNotice = {
+        messageId,
+        taker,
+        kind,
+        reachable: facts.mailboxes(taker).length > 0
+      }
       if (write(decided) !== 'told') {
         return null
       }

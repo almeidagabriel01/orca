@@ -3,7 +3,7 @@ Uso: python3 correcoes.py [caminho do vps-heavy]"""
 import json, os, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from reserva import World, Clock, check, FAILED  # noqa: E402
+from reserva import World, Clock, check, FAILED, SCRIPT  # noqa: E402
 
 def sleeper(): return subprocess.Popen(["vps-heavy", "-c", "sleep 60 & wait"], executable="/bin/bash", start_new_session=True)  # pai = wrapper, filho = comando
 def state(pid): return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
@@ -67,6 +67,34 @@ def tests():
         r["lastCpuAt"] = int(Clock.t); w.put(r)
         assert w.g["tick"](str(me["pid"])) == "wait", "voltou a usar CPU: volta a contar"
     check("rápido ocioso deixa de contar na faixa rápida e volta quando usa CPU", idle_fast)
+
+    def stop_reason():  # wrappers de verdade: a linha do histórico diz por que o job parou e quem pediu
+        w = World(tune={"unknownGapS": 0}); hist = Path(w.g["HIST"]); heavy = str(SCRIPT)
+        (w.dir / "fake-brake.json").write_text("{}")  # nunca a carga da máquina que roda o teste
+        def ended(act, cmd="sleep 60", rc=None):
+            p = subprocess.Popen([heavy, "--no-dedupe", "--", "bash", "-c", cmd], stderr=subprocess.PIPE, text=True, cwd=w.dir)
+            try:
+                until = time.monotonic() + 30
+                while act and (w.g["load"](p.pid) or {}).get("status") != "running":
+                    assert time.monotonic() < until and p.poll() is None, "o job não começou"
+                    time.sleep(0.1)
+                if act: time.sleep(0.5); act(p.pid)
+                err = p.communicate(timeout=30)[1]
+            finally: p.kill()
+            return [r for r in map(json.loads, hist.read_text().splitlines()) if r["pid"] == p.pid and not r.get("kind")][-1].get("stop"), err
+        stop = lambda *extra: lambda pid: subprocess.run([heavy, "stop", str(pid), *extra], check=True, capture_output=True, cwd=w.dir)
+        got, err = ended(stop("--reason", "entrega  na frente"))
+        assert got["by"] == "stop" and got["why"] == "entrega na frente" and got["who"]["cwd"] == str(w.dir) and got["signal"] == "SIGTERM", got
+        assert "job parado: stop: entrega na frente" in err, err
+        got, _ = ended(stop()); assert got["by"] == "stop" and "why" not in got and got["who"]["pid"], got
+        got, _ = ended(lambda pid: os.kill(pid, signal.SIGTERM)); assert (got["by"], got["signal"], got["to"]) == ("desconhecida", "SIGTERM", "fila"), got
+        got, _ = ended(lambda pid: [os.kill(int(k), signal.SIGKILL) for k in w.g["tree"](str(pid)) if w.g["cmdline"](k)[:1] == ["sleep"]]); assert (got["by"], got["signal"], got["to"]) == ("desconhecida", "SIGKILL", "comando"), got
+        got, _ = ended(None, "exit 124"); assert got == {"by": "tempo esgotado"}, got
+        got, _ = ended(None, "exit 1"); assert got is None, "teste que falhou não foi parado"
+        assert w.g["stop_info"]({"pid": 1, "asker": {"pid": 2 ** 30, "start": 0}}, -15)["by"] == "dono morto"
+        assert not list((w.dir / "out").glob("*.why")), "o aviso não sobra para outro job com o mesmo pid"
+        bad = subprocess.run([heavy, "stop", "1", "--reason"], capture_output=True, text=True); assert bad.returncode == 2 and "--reason" in bad.stderr, bad
+    check("o histórico diz por que o job parou, o sinal e quem pediu", stop_reason)
 
 if __name__ == "__main__":
     tests(); sys.exit(1 if FAILED else 0)

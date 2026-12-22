@@ -9,7 +9,7 @@ function isRule(value: unknown): value is LearnedRule {
     typeof value === 'object' &&
     value !== null &&
     typeof Reflect.get(value, 'id') === 'string' &&
-    (Reflect.get(value, 'kind') === 'load' || Reflect.get(value, 'kind') === 'pair')
+    ['load', 'io', 'pair'].includes(String(Reflect.get(value, 'kind')))
   )
 }
 

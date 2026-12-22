@@ -200,8 +200,10 @@ export function awaitsAnswerToLatestQuestion(this: OrchestrationDb, dispatchId: 
          SELECT 1 FROM question_threads q JOIN messages asked ON asked.id = q.message_id
           WHERE q.dispatch_id = ? AND q.status = 'pending'
             AND NOT EXISTS (
+              -- Mail on the question itself (wait notes, notices) leaves it waiting.
               SELECT 1 FROM messages m
                WHERE m.to_handle = 'dispatch:' || q.dispatch_id AND m.sequence > asked.sequence
+                 AND m.thread_id IS NOT q.message_id
             )
        ) OR EXISTS (
          -- Bot questions settle through bot request outcomes, outside question_threads. CROSS JOIN keeps

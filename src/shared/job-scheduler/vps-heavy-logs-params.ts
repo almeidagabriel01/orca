@@ -105,5 +105,30 @@ export const LOGS_PARAMS: ParamDef[] = [
     'Brake log lines kept',
     'Lines kept when the file is cut.',
     { min: 100, step: 500 }
+  ),
+  // ---- previsão ----
+  num(
+    'tune.paceAfterS',
+    300,
+    'estimate',
+    'Use own pace after',
+    'A job that prints "done/total" is forecast by its own pace after running this long.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  text(
+    'tune.paceRx',
+    String.raw`(?<![\w./:-])(\d{1,6})\s?/\s?(\d{1,6})(?![\w/:-]|\.\d)`,
+    'estimate',
+    'Progress pattern',
+    'Pattern for "done/total" in the job output. The first group is done, the second is total.',
+    { regex: true }
+  ),
+  num(
+    'tune.etaTailPct',
+    0.1,
+    'estimate',
+    'Forecast range cut',
+    'Share of past forecast errors left out at each end of the range.',
+    { min: 0, max: 0.45, step: 0.05 }
   )
 ]

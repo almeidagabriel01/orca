@@ -40,6 +40,7 @@ def main(t: Path):
     for j in jobs: g["save_job"](j)
     g["running_jobs"] = lambda: [j for j in jobs if j["status"] == "running"]
     g["is_wrapper"] = lambda p: str(p) in {str(j["pid"]) for j in jobs}
+    g["outside_totals"] = lambda: {}  # a CPU real de fora da fila mudaria o fator provável do caso
     base = Clock.t
 
     def io_psi_liga_lentidao_e_aprende_regra():
@@ -137,4 +138,8 @@ with tempfile.TemporaryDirectory() as d:
         for p in PROCS:
             try: subprocess.run(["pkill", "-P", str(p.pid)]); p.kill(); p.wait()
             except OSError: pass
+        subprocess.run(["pkill", "-KILL", "-P", str(os.getpid())])  # o `_guard` da pausa ainda grava em state e quebra a limpeza
+        try:
+            while True: os.wait()
+        except ChildProcessError: pass
 sys.exit(1 if FAILED else 0)

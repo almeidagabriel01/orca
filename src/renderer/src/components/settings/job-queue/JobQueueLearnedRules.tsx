@@ -59,9 +59,14 @@ export function JobQueueLearnedRules({ hostId = 'local' }: { hostId?: string }):
           value0: rule.cpuPsi ?? 0,
           value1: rule.heavy ?? 0
         })
-      : t('jobQueue.rules.pair', 'Together: {{value0}}', {
-          value0: (rule.classes ?? []).join(' + ')
-        })
+      : rule.kind === 'io'
+        ? t('jobQueue.rules.io', 'Disk pressure ≥ {{value0}}% with ≥ {{value1}} heavy jobs', {
+            value0: rule.ioPsi ?? 0,
+            value1: rule.heavy ?? 0
+          })
+        : t('jobQueue.rules.pair', 'Together: {{value0}}', {
+            value0: (rule.classes ?? []).join(' + ')
+          })
 
   return (
     <SettingsGroup title={t('jobQueue.rules.title', 'Learned rules')}>

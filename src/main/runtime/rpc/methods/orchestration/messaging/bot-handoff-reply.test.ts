@@ -173,6 +173,12 @@ it.each(['answered', 'unanswered'])(
       await mail.reply(DOCS_CHAT, { id: questionId, body: 'Approved' })
     }
     settle()
+    if (outcome === 'unanswered') {
+      // Home is reminded once before the asker hears anything.
+      expect(mail.db.getBotRequestOutcome(questionId)).toBeNull()
+      mail.db.markAsRead([`msg_reminder_${questionId}`], home)
+      settle()
+    }
     expect(mail.db.getBotRequestOutcome(questionId)).toBe(outcome)
     expect(inbox()).toHaveLength(1)
     expect(inbox()[0]?.body).toContain(outcome === 'answered' ? 'Approved' : "couldn't take it")

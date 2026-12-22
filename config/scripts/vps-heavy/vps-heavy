@@ -165,7 +165,8 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
      vps-heavy move <pid> up|down|top|bottom   reordena quem espera
      vps-heavy run-now <pid> [--extra] põe no topo; com --extra roda já numa vaga extra
      vps-heavy cancel <pid>            cancela um job que ainda espera
-     vps-heavy stop <pid>              para um job que está rodando (mata a árvore do comando)
+     vps-heavy stop <pid> [--reason "texto"]   para um job que está rodando (mata a árvore do comando); o motivo
+                                       e quem pediu ficam em "stop" no history.jsonl
      vps-heavy kill-outside <pid>      para um processo pesado fora da fila (só os listados em `ls`, "fora da fila")
      vps-heavy slots [1-999|auto]      mostra ou muda o teto de jobs pesados simultâneos (config/max-jobs);
                                        auto (padrão): calculado pelos núcleos e pela memória da máquina
@@ -244,10 +245,20 @@ class Control:  # control.lock: flock bloqueante no arquivo, solto ao sair do bl
     def __enter__(self): self.fd = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o644); fcntl.flock(self.fd, fcntl.LOCK_EX); return self
     def __exit__(self, *e): os.close(self.fd)
 
+CHECK_ARGS = re.compile(r"\b(eslint|oxlint|oxfmt|prettier|tsc|vitest)(?=\s)[^;&|\n()`'\"$]*")
+def check_args_out(text):  # `eslint src e2e` cita a pasta e `playwright test --list` só lista: nenhum roda teste de tela
+    return CHECK_ARGS.sub(r"\1 ", re.sub(r"playwright test[^;&|\n]*\s--list\b", "", text))
+def called_scripts(cwd, cmd, argv=()):  # texto dos arquivos nos 3 primeiros argumentos (o script que o comando roda)
+    for x in (argv or [])[:3]:
+        if re.search(re.escape(x) + r"\s+(?:instalar|leve)\b", cmd): continue  # modos do portão que não sobem tela
+        p = os.path.join(cwd, x)
+        try:
+            if os.path.isfile(p) and os.path.getsize(p) < 262144: yield open(p, errors="ignore").read()
+        except OSError: pass
 # Dois check:changed do fork juntos esgotam a memória (~6 GB cada).
 def auto_group(cwd, text):
     try:
-        code = src_args_out(re.sub(r"(?m)(?:^|\s)#.*$", "", text))  # comentário e arquivo citado não rodam e2e (o supabase-local.sh cita "e2e" no cabeçalho)
+        code = check_args_out(src_args_out(re.sub(r"(?m)(?:^|\s)#.*$", "", text)))  # comentário e arquivo citado não rodam e2e (o supabase-local.sh cita "e2e" no cabeçalho)
         if tune("endToEndGroupRx") and re.search(tune("endToEndGroupRx"), code, re.I): return "e2e"  # quantos por vez: e2e_max
     except re.error: pass
     name = tune("autoGroupName")
@@ -320,11 +331,7 @@ def session_waiting(sess):  # jobs da sessão esperando na ordem (seguidor de de
     return sum(1 for p in read_order() if (j := load(p) or {}).get("session") == sess and j.get("status") == "waiting" and not j.get("dedupeOf") and alive(p))
 def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if not group:  # o check:changed pode estar dentro de um script: olha os primeiros argumentos que são arquivos
-        text = cmd
-        for x in (argv or [])[:3]:
-            try:
-                if os.path.isfile(x) and os.path.getsize(x) < 262144: text += "\n" + open(x, errors="ignore").read()
-            except OSError: pass
+        text = "\n".join([cmd] + [*called_scripts(cwd, cmd, argv)])
         group = auto_group(cwd, text)
     d = {"pid": pid, "status": "waiting", "slot": 0, "queuedAt": queued_at, "startedAt": None,
          "cwd": cwd, "command": cmd, "v": 3, "sched": SCHED, "group": group, "argv": argv, "movedFrom": moved_from, "movedTo": None, **(more or {})}
@@ -435,9 +442,35 @@ def kill_tree(pid, also_root=False):
         try: docker_exec_cleanup(d["dockerExec"], d["dockerExecId"])
         except Exception: pass
 
-def op_stop(pid):
+STOP_SIG = []  # sinais que este wrapper recebeu com o comando rodando
+def stop_who():  # quem pediu: o agente mais próximo; sem agente, o programa que chamou. Falha não impede a parada
+    try: ps = reap_ps(); a = asker_of(os.getpid(), ps)
+    except Exception: ps, a = {}, None
+    p = str(a["pid"] if a else os.getppid())
+    n = [os.path.basename(x) for x in (ps.get(p, {}).get("args") or "?").split()[:2]]
+    return {"pid": int(p), "name": n[-1] if n[0] in ("node", "bun") else n[0], "cwd": os.getcwd()}
+def stop_note(pid, by, why="", who=None):  # antes de matar; a primeira causa vale
+    try:
+        with open(f"{OUT}/{pid}.why", "x") as f: json.dump({"by": by, **({"why": why} if why else {}), **({"who": who} if who else {})}, f)
+    except OSError: pass
+def stop_info(d, rc):  # campo "stop" do histórico; None = o comando terminou sozinho
+    n = jload(f"{OUT}/{d.get('pid')}.why", {})
+    sig = STOP_SIG[0] if STOP_SIG else -rc if rc < 0 else rc - 128 if rc in (129, 130, 137, 143) else 0
+    if not n and rc == 124: n = {"by": "tempo esgotado"}  # `timeout` do próprio comando
+    if not n and (not sig or rc == 0): return None
+    try: n = n or {"by": "dono morto" if asker_dead(d.get("asker"), reap_ps()) else "desconhecida"}
+    except Exception: n = {"by": "desconhecida"}  # o ps falhou: a linha do histórico sai assim mesmo
+    return {**n, **({"signal": signal.Signals(sig).name if sig in list(signal.Signals) else str(int(sig)), "to": "fila" if STOP_SIG else "comando"} if sig else {})}
+def stop_say(i):
+    w = i.get("who")
+    text = i["by"] + (f": {i['why']}" if i.get("why") else "") + (f" ({i['signal']} n{'a fila' if i['to'] == 'fila' else 'o comando'})" if i.get("signal") else "") + (f"; pedido por {w['name']} #{w['pid']} em {w['cwd']}" if w else "")
+    try: print(f"vps-heavy: job parado: {text}", file=sys.stderr, flush=True)
+    except OSError: pass  # quem lia a saída já morreu
+
+def op_stop(pid, why="", by="stop", who=None):
     d = load(pid)
     if not (d and alive(pid) and is_wrapper(pid)): die(f"{pid} não é um job vps-heavy vivo")
+    if d.get("status") in ("moved", "running"): stop_note(pid, by, why, who)
     if d.get("status") == "moved":  # só o wrapper: ele manda "stop" pelo ssh e o outro host para o job
         open(f"{OUT}/{pid}.stop", "w").close()  # sem a marca, SIGTERM no wrapper (Orca reiniciando) solta o job lá e não para
         os.kill(int(pid), signal.SIGTERM)
@@ -854,6 +887,8 @@ def job_key(d, old=False):  # old: formato das linhas sem familyVersion (palavra
     if d.get("family") and not old: return d["family"]
     a, cwd = d.get("argv") or [], d.get("cwd", "")
     key = norm if old else family_key
+    if not old and a[:1] == ["env"]:  # `env A=b cmd` é a família de `cmd`: o valor muda a cada execução
+        n = next((i for i, x in enumerate(a) if i and not re.match(r"\w+=", x)), len(a)); a = a if n == len(a) or a[n].startswith("-") else a[n:]
     if not a: return key(d.get("command", ""))
     i = 1 if len(a) > 1 and re.fullmatch(r"(ba|z|da)?sh|python[\d.]*|node" + ("" if old else "|bun"), os.path.basename(a[0])) else 0  # a chave antiga não abria bun
     x = os.path.join(cwd, a[i])
@@ -886,7 +921,7 @@ def estimate(d):
             try: r = json.loads(l)
             except ValueError: continue
             if r.get("kind") or not r.get("k"): continue
-            previous = r["k"] if r.get("familyVersion") else family_key(r["k"])
+            previous = re.sub(r"^env (?:\w+=\S*\s+)+(?=[^-\s])", "", r["k"]) if r.get("familyVersion") else family_key(r["k"])  # gravada antes de o `env A=b` sair da família
             new = bool(r.get("familyVersion"))
             if previous == k or not new and previous in keys: h.append(r)
             elif r.get("proj") == project and r.get("rc") == 0 and family_prefix(previous) in prefixes[not new]: related.append(r)
@@ -910,17 +945,18 @@ def cited_mtime(d):  # arquivo citado no comando (script, cena, config) mudado p
 
 def estimate_family(d, h, related=()):  # estimativa + se é sensível a tempo (aprendido ou pela regex)
     e = family_est(d, h, related)
-    return {**e, "sensitive": sensitive_of(d, h, related)}
+    w = [r["wMBs"] for r in h[-max(1, int(tune("histN"))):] if r.get("wMBs") is not None]
+    return {**e, "sensitive": sensitive_of(d, h, related), **({"wMBs": pctl(w, 0.5)} if w else {})}
 def sensitive_of(d, h, related):  # e2e, tela, emulador: sob disputa passa do tempo, repete e falha. Aprende pela inflação do núcleo-min da família
     # lista de arquivos que muda (<files>) muda o custo por desenho: não ensina inflação
     cm = sorted(r["cpu"] * r["durationS"] for r in list(h) + [x for x in related if isinstance(x, dict)] if r.get("cpu") is not None and r.get("durationS", 0) >= 60 and "<files>" not in r.get("k", ""))
     if len(cm) >= 3 and cm[len(cm) // 2] > 0 and cm[-1] / cm[len(cm) // 2] >= tune("sensitiveInflate"): return True
-    try: return bool(re.search(tune("sensitiveRx"), job_text(d), re.I))
+    try: return bool(re.search(tune("sensitiveRx"), check_args_out(job_text(d)), re.I))
     except re.error: return False
 def is_sensitive(d):
     e = est_of(d)
     if "sensitive" in e: return bool(e["sensitive"])
-    try: return bool(re.search(tune("sensitiveRx"), d.get("command", ""), re.I))
+    try: return bool(re.search(tune("sensitiveRx"), check_args_out(d.get("command", "")), re.I))
     except re.error: return False
 def out_of_memory(r):  # sinal 9 com o swap quase vazio veio de uma parada: nem o kernel nem o earlyoom matam assim
     return bool(r.get("resourceFail")) and not (LINUX and r.get("swapPct") is not None and r["swapPct"] < tune("oomSwapPct"))
@@ -935,7 +971,7 @@ def family_est(d, h, related=()):
     h = [dict(r, memMB=int(r["memMB"] * tune("failMemFactor"))) if out_of_memory(r) else r for r in h]  # morreu por falta de recurso: o pico real foi maior
     if (parts := parts_of(d)) and any(r.get("parts") for r in h):  # 2 partes gastam o dobro de 1: corrige quem tem a medida
         h = [dict(r, memMB=int(r["memMB"] * parts / r["parts"]), cpu=min(hw[0], round((r.get("cpu") or 0) * parts / r["parts"], 2))) for r in h if r.get("parts")]
-    n, text = max(1, int(tune("histN"))), job_text(d)
+    n, text = max(1, int(tune("histN"))), check_args_out(job_text(d))
     tail = tuned_rx("tailRx").search(text)
     def pct(values, q):
         values = sorted(values)
@@ -993,6 +1029,54 @@ def unknown_cpu():  # CPU (núcleos) esperada de job sem histórico: percentil d
     return v
 def est_of(d): return d.get("est") or estimate(d)
 def trusted(e): return e.get("trusted", e["samples"])  # execuções que valem como histórico confiável (memória real, arquivo citado igual)
+TUNE_DEF.update({
+    "paceAfterS": 300,  # rodou isto (s) e escreve "n/total" na saída: a previsão passa a ser o ritmo do próprio job
+    "paceRx": r"(?<![\w./:-])(\d{1,6})\s?/\s?(\d{1,6})(?![\w/:-]|\.\d)",  # progresso na saída: (feito, total)
+    "etaTailPct": 0.1,  # a faixa da previsão deixa de fora esta fração de cada ponta do que o histórico mostra
+})
+def paused_s(pid):  # segundos que o job passou congelado até agora
+    m = paused_marker(pid)
+    return jload(f"{META}/{pid}.json", {}).get("pausedS", 0) + (time.time() - m["at"] if m else 0)
+def pace_step(pc, text, now, paused=0):  # progresso do job: 1ª e última contagem do mesmo total; o preparo antes da 1ª fica fora do ritmo
+    seen = {}
+    for a, b in tuned_rx("paceRx").findall(re.sub(r"\x1b\[[\d;]*[A-Za-z]", "", text)):
+        if 5 <= int(b) >= int(a): seen.pop(int(b), None); seen[int(b)] = int(a)
+    if not seen: return pc
+    total = pc["total"] if pc and pc["total"] in seen else list(seen)[-1]; n = seen[total]
+    if not pc or pc["total"] != total or n < pc["n"]: return {"total": total, "n0": n, "t0": now, "n": n, "p0": paused}
+    return {**pc, "n": n}
+def pace_read(me, pc, now):  # fim da saída copiada do job (Q/out); sem cópia não há o que ler
+    text = ""
+    for ext in ("out", "err"):
+        try:
+            with open(f"{OUT}/{me}.{ext}", "rb") as f: f.seek(max(0, os.fstat(f.fileno()).st_size - 16384)); text += f.read().decode(errors="replace") + "\n"
+        except OSError: pass
+    return pace_step(pc, text, now, paused_s(me)) if text else pc
+def pace_left(d, now):  # segundos que faltam pelo ritmo do próprio job; None: cedo ou sem progresso legível
+    pc = d.get("pace"); done = pc["n"] - pc["n0"] if pc else 0
+    if done < 3 or now - (d.get("startedAt") or now) < tune("paceAfterS"): return None
+    return max(0, int((pc["total"] - pc["n"]) * (now - pc["t0"] - (paused_s(d["pid"]) - pc["p0"])) / done))
+ETA_RATIOS = f"{Q}/eta-ratios.json"
+def eta_bucket(samples): return "0" if not samples else "1" if samples < 3 else "3" if samples < 10 else "10"
+def eta_ratios(samples):  # real ÷ estimado na entrada, dos jobs daqui com histórico parecido; refeito a cada slotRecalcS
+    st = jload(ETA_RATIOS, {})
+    if not 0 <= time.time() - st.get("t", 0) < tune("slotRecalcS"):
+        by = {}
+        for r in hist_rows():
+            e = r.get("est") or {}
+            if r.get("rc") == 0 and r.get("durationS") and e.get("durationS"): by.setdefault(eta_bucket(e.get("samples")), []).append(round(r["durationS"] / e["durationS"], 3))
+        st = {"t": time.time(), "by": {k: v[-300:] for k, v in by.items()}}; save(ETA_RATIOS, json.dumps(st))
+    v = st["by"].get(eta_bucket(samples), [])
+    return v if len(v) >= 20 else []
+def eta_left(d, now, e=None):  # (mínimo, provável, máximo, base) em segundos que faltam; None = passou de tudo o que se conhece
+    e, ran = e or est_of(d), max(0, now - (d.get("startedAt") or now) - (paused_s(d["pid"]) if d.get("startedAt") else 0))
+    if (x := pace_left(d, now)) is not None: return x, x, x, "ritmo"
+    if (rs := eta_ratios(e.get("samples"))):
+        left = [r * e["durationS"] - ran for r in rs if r * e["durationS"] > ran]  # só as que duraram mais do que este já rodou
+        return (*(int(pctl(left, q)) for q in (tune("etaTailPct"), 0.5, 1 - tune("etaTailPct"))), "histórico") if len(left) >= 5 else None
+    x = int(e["durationS"] - ran)
+    return (x, x, x, "estimativa") if x > 0 else None
+def eta_min(lo, hi): lo, hi = max(1, round(lo / 60)), max(1, -(-int(hi) // 60)); return f"entre {lo} e {hi} min" if hi > lo else f"~{hi} min"
 def is_short(d):  # rodando na faixa curta; a que passou muito da estimativa volta a ser pesada (teto, piso, pausa)
     if not d.get("short"): return False
     return time.time() - (d.get("startedAt") or time.time()) <= max(brake_conf(True)["shortMaxS"], tune("shortOverrun") * est_of(d)["durationS"])
@@ -1030,12 +1114,15 @@ def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (h
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {}), **({"real": True} if real_mem() else {})}
     if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
+    if (i := stop_info(d, rc)): r["stop"] = i
     r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
     if (parts := parts_of(d)): r["parts"] = parts
     if group_of(d): r["group"] = group_of(d)
     if RUN_LOAD.get("dockerMB"): r.update(dockerMB=RUN_LOAD["dockerMB"], stack=stack_of(d) or "docker")  # 0 = pilha de outro job: não ensina
+    if LINUX and "wB" in RUN_LOAD: r["wMBs"] = round(RUN_LOAD["wB"] / 1e6 / max(dur, 1), 2)  # MB/s gravados: a regra de disco só segura quem grava
     if RUN_LOAD.get("n"): r.update(psiAvg=round(RUN_LOAD["psi"] / RUN_LOAD["n"], 1), lpcAvg=round(RUN_LOAD["lpc"] / RUN_LOAD["n"], 2), lpcMax=round(RUN_LOAD["lpcMax"], 2))
     hist_write(r)
+    if i: stop_say(i)
 
 def cost_slot(o, dur):  # o curto entra antes do 1º comum bem mais longo que chegou há pouco; o topo nunca é passado
     now = time.time()
@@ -1335,6 +1422,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         if spent >= 1: st["last"] = now
         writes = {x: written_bytes(x) for x in t} if LINUX else {}
         delta = sum(max(0, n - st.get("writes", {}).get(x, 0)) for x, n in writes.items())
+        RUN_LOAD["wB"] = RUN_LOAD.get("wB", 0) + delta
         st["writes"], rate = writes, int(delta / max(now - st["t"], 1))
         cpu_now, st["t"] = spent / max(now - st["t"], 1), now
         with Control():
@@ -1345,6 +1433,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 if box: d["dockerMB"] = box
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
                 if spent >= 1 or (dexec_stats and dexec_stats.get("running")) or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
+                if (pc := pace_read(me, d.get("pace"), now)): d["pace"] = pc
                 if d.get("lane") == "fast" and not is_fast(d) and not d.get("fastOverrun"):
                     d["fastOverrun"] = True
                     brake_log("fast-demote", me, f"faixa rápida passou de {tune('fastMaxS')}s: reclassificado para pesada")
@@ -1361,7 +1450,9 @@ def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e re
     m = paused_marker(me)
     if bool(m) != bool(st.get("said")):
         st["said"] = bool(m)
-        print(f"vps-heavy: job {('PAUSADO pelo dono; retoma com vps-heavy resume' if m.get('by') == 'dono' else 'PAUSADO pela sobrecarga (' + m['why'] + '); retoma sozinho') if m else 'retomado'}", file=sys.stderr, flush=True)
+        by = m and m.get("by")
+        what = "retomado" if not m else "PAUSADO pelo dono; retoma com vps-heavy resume" if by == "dono" else f"PAUSADO: {m['why']}; retoma sozinho em até {int(m['maxS'] // 60)} min" if by == "prioridade" else f"PAUSADO pela sobrecarga ({m['why']}); retoma sozinho"
+        print(f"vps-heavy: job {what}", file=sys.stderr, flush=True)
 def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s); wait4 dá o rusage só da árvore do comando
     st, nxt = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}, time.time() + 2  # st["fast"]: job de medição por texto amostra a cada 2 s
     while True:
@@ -1400,7 +1491,8 @@ def lock_busy(path):  # testa sem segurar: pega e solta na hora
     except OSError: return True
     finally: os.close(fd)
 def holds_slot(d):  # ocupa uma das vagas do teto: a mesma conta no admit, no `ls` e na fila do Orca (campo light)
-    return not (is_fast(d) or is_short(d) or is_idle(d) or on_lock(d) or prio_paused(d) or d.get("extra"))
+    return not (is_fast(d) or is_short(d) or is_idle(d) or on_lock(d) or shelved(d) or d.get("extra"))
+def shelved(d): return (paused_marker(d["pid"]) or {}).get("by") in ("prioridade", "dono")  # pausado para outro passar: não ocupa vaga nem prende o grupo para a entrega; a memória dele segue contada
 def on_lock(d):  # rodando mas parado no lockf/flock (o filho ainda não lançou nada): não ocupa vaga
     if not ext_lock(d): return False
     snap = snapshot(); kids = {}
@@ -1411,6 +1503,7 @@ def meas_busy(run):  # com o que a medição não pode rodar junto: tudo que gas
     return [d for d in run if not (is_idle(d) or on_lock(d) or d.get("extStopped") or paused_marker(d["pid"]))]
 def p90(e): return e.get("p90S", e["durationS"])
 def pred_end(d, now):  # fim previsto de um job rodando; estourou o p90: falta uma fração do que já rodou
+    if (left := pace_left(d, now)) is not None: return now + left
     start = d.get("startedAt") or now; end = start + p90(est_of(d))
     return end if end > now else now + tune("strictOverrunFrac") * (now - start)
 def meas_ready(q, blocked):  # só a máquina cheia a impede de começar?
@@ -1432,6 +1525,11 @@ def reservation(keep, blocked, run, stamp=False):  # janela reservada da 1ª med
     t = max((pred_end(d, now) for d in busy if (d.get("startedAt") or 0) <= since), default=now)
     last = max(busy, key=lambda d: pred_end(d, now), default=None)
     return {"pid": int(p), "t": t, "at": max(t, pred_end(last, now)) if last else t, "cause": last}
+def yields_to(d, waited):  # reserva (medição que não começou, 1º da fila) cede à entrega, mas não sem fim: passou de strictMaxWaitS, vale para todos
+    return is_top(d) and waited < tune("strictMaxWaitS")
+def res_blocks(d, e, res, sc):  # a janela reservada da medição segura este job
+    if not res or is_strict(d) or fits_before(d, e, res, sc): return False
+    return not yields_to(d, time.time() - (load(res["pid"]) or {}).get("queuedAt", 0))
 def fits_before(d, e, res, sc):  # preenchimento: o p90 (ou o teto da faixa rápida) termina antes da medição; a prioridade só ordena (só run-now --extra fura)
     dur = fill_dur(d, e, sc)
     return dur is not None and time.time() + dur <= res["t"]
@@ -1486,7 +1584,7 @@ def e2e_max(d, run, c=None):  # quantos e2e cabem juntos nesta máquina agora; d
         fits.append(docker_free(v["vm"], run) / box if v.get("vm") and time.time() - v["t"] < 4 * tune("dockerStatS") else 0)
     return max(1, sum(group_of(j) == "e2e" for j in run) + int(max(0, min(fits))))
 def group_full(d, run, direct=()):  # o grupo de d não aceita mais um; direct: grupos com um flock direto rodando
-    g = group_of(d); mates = [j for j in run if g and group_of(j) == g and str(j["pid"]) != str(d.get("pid"))]
+    g = group_of(d); mates = [j for j in run if g and group_of(j) == g and str(j["pid"]) != str(d.get("pid")) and not (shelved(j) and is_top(d))]
     if not mates or g != "e2e": return bool(mates) or bool(g) and g in direct
     if is_sim(d) and any(is_sim(j) for j in mates): return True  # um simulador ou emulador por vez
     return len(mates) + (g in direct) >= e2e_max(d, run)
@@ -1507,9 +1605,9 @@ def group_blocker(run):  # p -> o grupo dele está cheio? uma conta por job e po
 def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
-    heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not prio_paused(d)]
+    heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not shelved(d)]
     # CPU real (nice incluso, média móvel) + o que os que sobem ainda vão tomar; fila de CPU real (carga e PSI) barra qualquer pesado
-    free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy
+    free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy and not any(shelved(d) for d in run)  # pausado ainda ocupa memória: sem piso, o próximo tem que caber
     units = sum(job_procs(d) for d in run if holds_slot(d))  # o teto conta processos: cada pesado vale a CPU dele, até a parte
     queued, dem, sens = c["cpuQueued"], c["cpuDemand"], any(is_sensitive(d) for d in heavy)  # sensível rodando: soma das necessidades não passa dos núcleos
     lim_ = slow_cpu_max()
@@ -1552,7 +1650,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         d = load(p) or {}
         if stop: out[p] = stop; continue
         if crit: out[p] = {"code": "overload", "why": crit}; head = False; continue
-        if starve and not d.get("oneProc"): out[p] = starve; head = False; continue
+        if starve and not d.get("oneProc") and not yields_to(d, starve["waitS"] - starve["limitS"]): out[p] = starve; head = False; continue
         e = est_of(d)
         if not solo and is_strict(d):
             if meas_on: out[p] = {"code": "strict", "pid": int(meas_on["pid"])}; continue
@@ -1565,7 +1663,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             out[p] = {"code": "docker-exec", "container": dexec, "running": dexec_counts[dexec], "max": dexec_max}
             head = False; continue
         if d.get("sched", 0) < SCHED and p != me_pid and not (explain and d.get("nativeId")): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
-        if res and not is_strict(d) and not fits_before(d, e, res, sc): out[p] = reserved_wait(res); continue
+        if res_blocks(d, e, res, sc): out[p] = reserved_wait(res); continue
         if blocked(p) or (group_of(d) or None) in taken:
             out[p] = {"code": "group"}
             if d.get("exclusive"): free, small = free - e["memMB"], True  # exclusivo preso por grupo também reserva
@@ -1676,7 +1774,7 @@ def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recu
     return {"code": "starve", "pid": int(p), "waitS": int(waited), "limitS": int(lim), **({"meas": True} if meas else {})} if meas or lim and waited >= lim else None
 def starve_hold(d):  # faixa rápida que não é de 1 processo espera a reserva do 1º da fila
     st = jload(STARVE, {})
-    if d.get("oneProc") or st.get("meas") or not st.get("pid") or str(st["pid"]) == str(d.get("pid")) or time.time() - st.get("ts", 0) > 30 or not alive(str(st["pid"])): return None
+    if d.get("oneProc") or st.get("meas") or st.get("pid") and yields_to(d, st.get("waitS", 0) - st.get("limitS", 0)) or not st.get("pid") or str(st["pid"]) == str(d.get("pid")) or time.time() - st.get("ts", 0) > 30 or not alive(str(st["pid"])): return None
     return {k: v for k, v in st.items() if k != "ts"}
 
 TUNE_DEF.update({
@@ -1835,7 +1933,7 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
         scores = {k: round(min(1.0, max(0.0, v)), 2) for k, v in scores.items()}
         case = {"t": int(now), "hw": [ncpu, mem], "ratio": ratio, "psi": {k: s.get(k, 0) for k in ("cpu", "mem", "memFull", "io", "ioSome", "ioSome60")} | {"cpu": psi_},
                 "loadPerCore": s.get("load"), "swapPct": s.get("swapPct"), "availMB": s.get("availMB"), "heavy": heavy, "jobs": jobs, "queueNeed": need,
-                "outside": out, "factor": factor, "scores": scores, **({"culprit": {k: culprit[k] for k in ("pid", "key", "need", "got")}} if culprit else {})}
+                "outside": out, "diskMBs": round(disk_mbs(), 1), "ioShare": jload(SLOW, {}).get("ioShare"), "factor": factor, "scores": scores, **({"culprit": {k: culprit[k] for k in ("pid", "key", "need", "got")}} if culprit else {})}
         hist_write(case, f"{Q}/slow-cases.jsonl")
         brake_log("slow-case", culprit["pid"] if culprit else 0, f"fator provável: {factor}" + (f"; culpado: job {culprit['pid']} usa {culprit['got']:g} núcleos (estimativa {culprit['need']:g})" if culprit else ""), scores=scores)
         return case
@@ -1846,11 +1944,41 @@ TUNE_DEF.update({
     "ruleMinHits": 2,  # a regra só vale depois de tantas ocorrências (um mau momento não é regra)
 })
 RULES = f"{CONF}/learned-rules.json"  # {"rules": [...]}: legível e apagável no painel do Orca
-RULE_V = 2  # regras aprendidas com a CPU real do escopo e o teto por processos; as de antes (sem "v") não valem mais
+RULE_V = 3  # limite pela mediana dos casos e disco só com carga da fila; as load/io de antes (o menor valor já visto) não valem mais, nem as anuladas à mão
+RULE_STEP = 5  # os PSI das regras andam de 5 em 5
 def rules_live(now):  # regras dentro do prazo, aprendidas depois da data de corte do histórico e com o teto por processos
     cut = tune("histCutoffTs")
     return [r for r in jload(RULES, {}).get("rules", []) if now - r.get("last", 0) <= tune("ruleTtlH") * 3600
-            and r.get("v", 1) >= RULE_V and r.get("first", 0) >= cut]
+            and r.get("v", 1) >= (2 if r.get("kind") == "pair" else RULE_V) and r.get("first", 0) >= cut]
+def rule_fit(r):  # limites e texto da regra: a mediana dos casos guardados, mais o que rodou sem dano (up)
+    if r["kind"] == "pair": return r
+    mid = lambda i: pctl([x[i] for x in r["seen"]], 0.5)
+    k, what, harm = ("cpuPsi", "CPU PSI", "tudo ficou lento") if r["kind"] == "load" else ("ioPsi", "IO PSI", "o disco travou")
+    r.update({k: mid(0) + r.get("up", 0), "heavy": mid(1), **({"mbs": mid(2)} if r["kind"] == "io" else {})})
+    r["why"] = f"com {what} a partir de {r[k]}% e {r['heavy']} pesados rodando, {harm}"
+    return r
+def rules_loosen(st, now, psi_, io_):  # rodou no limite da regra sem lentidão por slowReleaseS: o limite sobe; regra de versão antiga sai do arquivo
+    rules, ok = rules_live(now), st.setdefault("ruleOk", {})
+    stale = len(rules) < len(jload(RULES, {}).get("rules", []))
+    n = sum(1 for d in running_jobs() if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold") and not paused_marker(d["pid"]))
+    up = []
+    for r in rules:
+        cur, lim = (psi_, max(r.get("cpuPsi", 0), tune("slowPsi"))) if r["kind"] == "load" else (io_, max(r.get("ioPsi", 0), tune("slowIoPsi")))
+        if r["kind"] == "pair" or cur < lim or n < max(2, r["heavy"] - 1): ok.pop(r["id"], None)
+        elif now - ok.setdefault(r["id"], now) >= tune("slowReleaseS"): up.append(r["id"]); ok.pop(r["id"])
+    if not up and not stale: return
+    with Control(RULES + ".lock"):
+        rules = rules_live(now)
+        for r in rules:
+            if r["id"] in up: r["up"] = r.get("up", 0) + RULE_STEP; rule_fit(r)
+        save(RULES, json.dumps({"rules": rules}, ensure_ascii=False, indent=1))
+def disk_share(st, now):  # fração do que a máquina grava em disco que é da fila; None: sem leitura. Contêiner fica fora da conta (só erra para não culpar a fila)
+    if SD: return jload(f"{SD}/fake-brake.json", {}).get("ioShare")
+    try: kb = next(int(l.split()[1]) for l in open("/proc/vmstat") if l.startswith("pgpgout "))
+    except (OSError, StopIteration, ValueError): return None
+    t0, kb0 = st.get("diskOut") or (now, kb); st["diskOut"] = [now, kb]
+    return round(min(1.0, disk_mbs() * 1000 * (now - t0) / (kb - kb0)), 2) if kb > kb0 and now > t0 else None
+def disk_mbs(): return sum(d.get("writeBps") or 0 for d in running_jobs() if not paused_marker(d["pid"])) / 1e6
 def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo legível, editável no painel)
     if not case or case.get("culprit"): return  # um job da fila passou da parte dele: o limite age nele (cpu_cap_pass); regra geral barraria todos
     f, hw, t = case.get("factor"), list(case["hw"]), case.get("t") or time.time()
@@ -1858,15 +1986,16 @@ def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo l
     queue = sum(max(j.get("need") or 0, j.get("got") or 0) for j in case.get("jobs", []))
     if f == "cpu-fora" or sum(o["cpu"] for o in (case.get("outside") or {}).values()) / 100 > queue: return  # a carga é de fora: a fila não leva a culpa
     if f in ("cpu-fila", "cpu-fora"):
-        cpu, heavy = int((case.get("psi") or {}).get("cpu", 0) // 5 * 5), int(case["heavy"])
+        cpu, heavy = int((case.get("psi") or {}).get("cpu", 0) // RULE_STEP * RULE_STEP), int(case["heavy"])
         if cpu < tune("slowPsi"): return  # abaixo do limiar de lentidão da máquina não é gatilho
-        new = {"id": f"load-{hw[0]}c", "kind": "load", "cpuPsi": cpu, "heavy": heavy, "why": f"com CPU PSI a partir de {cpu}% e {heavy} pesados rodando, tudo ficou lento"}
+        new = {"id": f"load-{hw[0]}c", "kind": "load", "seen": [[cpu, heavy]]}
     elif f == "disco":
         p_ = case.get("psi") or {}
-        iop = int(max(p_.get("ioSome", 0), p_.get("ioSome60", 0), p_.get("io", 0)) // 5 * 5)
+        iop = int(max(p_.get("ioSome", 0), p_.get("ioSome60", 0), p_.get("io", 0)) // RULE_STEP * RULE_STEP)
         heavy = int(case["heavy"])
+        if (case.get("ioShare") or 0) < 0.5: return  # git, npm e agentes de fora gravam mais que a fila (ou sem prova): segurar a fila não resolve
         if iop < tune("slowIoPsi"): return  # IO PSI abaixo do limiar de disco travado da máquina não é gatilho
-        new = {"id": f"io-{hw[0]}c", "kind": "io", "ioPsi": iop, "heavy": heavy, "why": f"com IO PSI a partir de {iop}% e {heavy} pesados rodando, o disco travou"}
+        new = {"id": f"io-{hw[0]}c", "kind": "io", "seen": [[iop, heavy, case.get("diskMBs") or 0]]}
     elif f == "combinacao":
         cl = sorted({j["cls"] for j in case.get("jobs", []) if j.get("cls") and (j.get("pace") or 0) > 1.5})[:2]  # ponytail: um par por caso; mais de dois vira o primeiro par
         if len(cl) < 2: return
@@ -1877,15 +2006,14 @@ def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo l
         for r in rules:
             if r["id"] == new["id"]: old = r
         if old:
-            old.update(hits=old.get("hits", 1) + 1, last=t, why=new["why"])
-            if new["kind"] == "load": old.update(cpuPsi=min(old["cpuPsi"], new["cpuPsi"]), heavy=min(old["heavy"], new["heavy"]))
-            elif new["kind"] == "io": old.update(ioPsi=min(old["ioPsi"], new["ioPsi"]), heavy=min(old["heavy"], new["heavy"]))
-        else: rules.append({**new, "hits": 1, "first": t, "last": t, "hw": hw, "v": RULE_V})
+            old.update(hits=old.get("hits", 1) + 1, last=t)
+            if new["kind"] != "pair": old.update(seen=(old["seen"] + new["seen"])[-20:], up=0); rule_fit(old)  # dano de novo: o que afrouxou volta
+        else: rules.append(rule_fit({**new, "hits": 1, "first": t, "last": t, "hw": hw, "v": RULE_V}))
         save(RULES, json.dumps({"rules": rules}, ensure_ascii=False, indent=1))
 def run_class(d):  # classe do comando (vitest, playwright, tsc...) para as regras por par
     m = tuned_rx("classRx", re.I).search(job_text(d)); return m.group(0).lower() if m else None
 def rule_wait(d, e, n, now, room=False):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa; room: o job cabe nos núcleos livres
-    if n == 0: return None
+    if n < max(1, tune("slowKeepJobs")) or room and is_top(d): return None  # regra aprendida nunca leva a fila a 1 pesado, e a entrega com núcleo livre não espera por ela
     try: rules = [r for r in rules_live(now) if r.get("hits", 0) >= tune("ruleMinHits") and r.get("hw", [0])[0] == hardware()[0]]
     except Exception: return None
     if not rules: return None
@@ -1893,9 +2021,12 @@ def rule_wait(d, e, n, now, room=False):  # regra aprendida que a admissão dest
     for r in rules:
         if r["kind"] in ("load", "io") and r.get("heavy", 0) < 2: continue  # regra de 1 pesado barraria a fila inteira
         if r["kind"] == "load":
-            if not room and cpu_psi() >= max(r["cpuPsi"], tune("slowPsi")) and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}  # PSI sem falta de núcleo (leque na cota) não segura
+            cur, lim = cpu_psi(), max(r["cpuPsi"], tune("slowPsi"))
+            if not room and cur >= lim and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": f"{r['why']}; agora CPU PSI {cur:g}% e {n} rodando"}  # PSI sem falta de núcleo (leque na cota) não segura
         elif r["kind"] == "io":
-            if io_psi() >= max(r["ioPsi"], tune("slowIoPsi")) and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}
+            cur, lim = io_psi(), max(r["ioPsi"], tune("slowIoPsi"))
+            mine_ = e.get("wMBs") is not None and e["wMBs"] >= max(0.1, r["mbs"] / r["heavy"])  # grava ao menos a parte de um pesado no dia do dano; sem medida, não segura
+            if cur >= lim and n + 1 >= r["heavy"] and mine_ and (jload(SLOW, {}).get("ioShare") or 0) >= 0.5: return {"code": "rule", "id": r["id"], "why": f"{r['why']}; agora IO PSI {cur:g}% e {n} rodando"}
         elif r["kind"] == "pair":
             if mine is None: mine = run_class(d) or ""
             if mine not in r["classes"]: continue
@@ -2009,7 +2140,7 @@ def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à p
     press = on and (cpu_queued() or bool(critical_overload()))
     for d in run:
         cap, p = d.get("cpuCap"), d["pid"]
-        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), job_text(d), re.I)) and not tree_match(d["pid"], tune("capBuildRx"))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo; build sempre tem cota
+        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), check_args_out(job_text(d)), re.I)) and not tree_match(d["pid"], tune("capBuildRx"))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo; build sempre tem cota
         except re.error: exempt = True
         calm = not press and now - (d.get("cpuCapAt") or 0) >= tune("capHoldS")
         if cap and (not on or not waiting or exempt or calm):
@@ -2054,6 +2185,8 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
         try: case = slow_case(now, r, psi_); rules_learn(case if psi_ >= tune("slowPsi") or io_ >= tune("slowIoPsi") or (case or {}).get("factor") not in ("cpu-fila", "cpu-fora") else None)  # só pelo ritmo: sem regra de carga
         except Exception: pass
     elif st.get("on") and ok and now - st["okSince"] >= tune("slowReleaseS"): st.update(on=False); brake_log("slow-end", 0, "máquina aliviou")
+    st["ioShare"] = disk_share(st, now)
+    if not st.get("on") and not low: rules_loosen(st, now, psi_, io_)
     st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, ioPsi=io_, ts=now)  # sem jobs medidos: fica a última razão
     save(SLOW, json.dumps(st))
 def settle_wait(d, e, n, sc, now, bs, sl):  # calma depois do vaivém do freio ou máquina lenta: pesado novo espera; mínimo garantido e curto conhecido passam
@@ -2113,11 +2246,9 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "overload": lambda: "carga/PSI saírem da sobrecarga crítica",
             "pressure": lambda: "a pressão da máquina baixar ou o job rápido atual terminar",
             "docker-exec": lambda: f"um docker exec em {w['container']} terminar"}.get(c, lambda: None)()
-def left_s(r, now):  # segundos que faltam a um job rodando; None: sem histórico ou já passou da estimativa (não dá para dizer)
-    e = r.get("estimate") or {}
-    if not e.get("samples") or not r.get("startedAt") or r.get("hold"): return None
-    left = e["durationS"] - (now - r["startedAt"])
-    return int(left) if left > 0 else None
+def left_s(r, now):  # segundos que faltam a um job rodando; None: sem histórico ou já passou de tudo o que se conhece (não dá para dizer)
+    x = eta_left(r, now, r["estimate"]) if r.get("estimate") and r.get("startedAt") and not r.get("hold") else None
+    return x[1] if x and (x[3] != "estimativa" or r["estimate"].get("samples")) else None
 def forecast(wait, run, cap, now):  # {pid: (etaS, base)}; etaS None = sem previsão (base diz a condição). Só dá número quando a entrada depende de job terminar
     out, rel, free, n, unknown = {}, [], cap["freeMB"], sum(1 for j in run if not j.get("light")), False
     for j in run:
@@ -2132,7 +2263,9 @@ def forecast(wait, run, cap, now):  # {pid: (etaS, base)}; etaS None = sem previ
             f_, n_, k = free, n, 0
             short = lambda: need > f_ or n_ >= cap["cap"] or "budget" in w and not k  # faltam processos: ao menos um pesado termina
             while short() and k < len(rel): f_ += rel[k][1]; n_ -= 1; k += 1
-            if not short(): eta = rel[k - 1][0] if k else 0; out[p] = (eta, f"quando o job {rel[k - 1][2]['pid']} terminar" if k else "agora")
+            if not short():
+                eta = rel[k - 1][0] if k else 0; x = eta_left(rel[k - 1][2], now, rel[k - 1][2]["estimate"]) if k else None
+                out[p] = (eta, f"quando o job {rel[k - 1][2]['pid']} terminar" + (f", {eta_min(x[0], x[2])}" if x and x[2] > x[0] else "") if k else "agora")
             else: out[p] = (None, "nenhum job rodando tem estimativa para dizer quando libera; " + (base or ""))
             if eta is not None: free, n = f_ - need, n_ + 1; rel = rel[k:]
         elif c == "settle": eta = w["leftS"]; out[p] = (eta, "fim da calma do freio (no mínimo)")
@@ -2155,7 +2288,10 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
     for j in rd + [j for j in wait if not j["direct"]]:
         j["estimate"] = est_of(j); j["idle"] = is_idle(j)
         for k in ("rssMB", "cpuNow"): j.setdefault(k, None)
-    for j in rd: j["etaS"] = max(0, int(j["estimate"]["durationS"] - (now - (j.get("startedAt") or now))))
+    for j in rd + [j for j in wait if not j["direct"]]:
+        x = eta_left(j, now, j["estimate"]); ran = max(0, int(now - (j.get("startedAt") or now)))
+        if j["status"] == "running": j["etaS"] = x and x[1]  # passou de tudo o que se conhece: sem número, nunca um 0 falso
+        if x and x[3] != "estimativa": j.update(etaRangeS=[x[0], x[2]], durRangeS=[ran + x[0], ran + x[2]], etaBy=x[3])
     for j in run: j["light"] = j["direct"] or not holds_slot(j)  # flock direto: fora da conta do admit (rd)
     heavy = [str(j["pid"]) for j in wait if not j["direct"] and not j["lane"] and not j.get("dedupeOf")]
     heavy += [str(j["pid"]) for j in wait if not j["direct"] and j["lane"] and not j.get("dedupeOf")]  # rápidas transbordam no fim
@@ -2193,9 +2329,10 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
 def admit_tag(j):
     e = j.get("estimate")
     if not e: return ""
-    lo = max(1, round(e.get("p50S", e["durationS"]) / 60))
-    hi = max(1, round(e.get("p90S", e["durationS"]) / 60))
-    dur = "?" if not e["samples"] else f"~{lo}–{hi}m" if hi > lo else f"~{lo}m"
+    r = j.get("durRangeS")  # o que o histórico mostra de erro da estimativa, não só o p50–p90 da família
+    lo, hi = (max(1, round(x / 60)) for x in r or (e.get("p50S", e["durationS"]), e.get("p90S", e["durationS"])))
+    dur = "?" if not e["samples"] and not r else f"~{lo}–{hi}m" if hi > lo else f"~{lo}m"
+    if j["status"] == "running" and r: dur += f" (falta {eta_min(*j['etaRangeS'])}" + (f", ritmo {j['pace']['n']}/{j['pace']['total']})" if j["etaBy"] == "ritmo" else ")")
     return f"  {dur} {e['memMB'] / 1024:.1f}G" + (f"  ({j['reason']})" if j.get("reason") else "")
 
 # ---- hygiene ----------------------------------------------------------------------------------
@@ -2203,7 +2340,7 @@ def idle_check(me, p):  # chamada pelo laço do wrapper: mata a árvore se ocios
     d = load(me) or {}
     ks = tune("idleKillS")
     if ks and is_idle(d) and time.time() - d["lastCpuAt"] > ks:
-        print(f"vps-heavy: job ocioso há mais de {ks}s; parando", file=sys.stderr, flush=True); kill_tree(me)
+        print(f"vps-heavy: job ocioso há mais de {ks}s; parando", file=sys.stderr, flush=True); stop_note(me, "ocioso", f"sem CPU há mais de {ks}s"); kill_tree(me)
 
 TUNE_DEF.update({
     "outPat": r"qemu-system|CoreSimulator|launchd_sim|Simulator\.app|simctl|xcodebuild|gradle|maestro|lighthouse|remotion"
@@ -2688,7 +2825,7 @@ def meas_abort(me, why):  # grava o caso; quem chama encerra a medição
         d = load(me) or {}; d["invalid"] = text; save_job(d)
     others = [j.get("command", "")[:80] for j in running_jobs() if str(j["pid"]) != str(me)]
     brake_log("invalid-load", me, text, brake_signals(), others=others)
-    hist_event("invalid-load", d, rc=INVALID_RC, why=why, others=others, durationS=int(time.time() - (d.get("startedAt") or time.time())))
+    hist_event("invalid-load", d, rc=INVALID_RC, why=why, others=others, stop={"by": "medição inválida", "why": text}, durationS=int(time.time() - (d.get("startedAt") or time.time())))
     return text
 def meas_hold_guard(me, h, st):  # hold inválido: marca para o release e avisa o --watch; a vaga segue até o release ou o --watch sair
     if st.get("invalid") or not (why := meas_load_check(me, st, (load(me) or {}).get("cpuNow") or 0)): return
@@ -3210,6 +3347,33 @@ def mac_files(conf, argv, top):  # (cópias, por quê): {caminho como foi escrit
         if re.search(r"\$\{?HOME\b", body): return None, f"{p} usa $HOME (no Mac é outro)"
     return out, ""
 
+def mac_listed(conf, url):  # repo que o dono liberou para sair da VPS pelo espelho (macMoveRepos); string viraria regex por letra
+    rx = conf.get("macMoveRepos")
+    return bool(url) and isinstance(rx, list) and any(re.search(r, url) for r in rx)
+def mac_moves(conf, d):  # e2e (macMoveGroups) pelo grupo dele ou pelo comando, mesmo com um --group próprio
+    return bool({group_of(d), auto_group(d.get("cwd", ""), d.get("command", ""))} & set(conf.get("macMoveGroups") or []))
+def tmp_arg(argv, top=None): return next((m[0].rstrip(".:") for a in argv for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0]) and not (top and (m[0] + "/").startswith(top + "/"))), None)
+def tmp_why(p): return f"depende de {p}, que só existe na VPS"
+def mac_stay(conf, argv, job):  # "motivo. Conserto: ..." do job que iria ao Mac e só fica por um caminho de fora da worktree; None: nada a avisar
+    cwd = job.get("cwd") or os.getcwd(); top = git_out(cwd, "rev-parse", "--show-toplevel")
+    if not top or not conf["offload"] or not any(r["name"] == conf["macPeer"] for r in peers()): return None
+    files, bad = mac_files(conf, argv, top)
+    moves = mac_moves(conf, job)
+    tmp = moves and tmp_arg(argv, top)
+    if files is not None and not tmp: return None
+    text = script_text(job, cwd)
+    try:
+        if not (moves and mac_listed(conf, git_out(cwd, "remote", "get-url", "origin"))) and (not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], src_args_out(text))): return None
+    except re.error: return None
+    why = bad or tmp_why(tmp)
+    path = tmp if not bad else re.split(r": | cita | usa ", bad)[0]
+    if "parece segredo" in why: return f"{why}. Sem conserto: segredo não sai da VPS"
+    if "escreve ali" in why: fix = f"tire {path} do comando e mande o resultado para a saída (do Mac só voltam a saída e o código)"
+    elif " cita " in why: fix = f"ponha o arquivo citado em {top} e, em {path}, cite pelo caminho relativo"
+    elif "$HOME" in why: fix = f"tire $HOME de {path} e use caminho relativo a {top}"
+    else: fix = f"cp -r {path} {top}/ (fora do .gitignore) e use {top}/{os.path.basename(path.rstrip('/'))} no comando"
+    return f"{why}. Conserto: {fix}"
+
 def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
         if why is not None: why.append(reason)
@@ -3450,7 +3614,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         if sv: log_decision(d, sv, False); return "wait"
         fw = fast_waiters()
         res, sc = reservation(keep, blocked, rj, stamp=True) if tune("strictAlone") else None, brake_conf(True)
-        held = lambda p: bool(res) and not fits_before(load(p) or {}, est_of(load(p) or {}), res, sc)
+        held = lambda p: res_blocks(load(p) or {}, est_of(load(p) or {}), res, sc)
         if held(me): log_decision(d, reserved_wait(res), False); return "wait"
         own = lambda p: p != me and (load(p) or {}).get("lastWait") in ("docker-exec", "starve")  # espera só dele: não segura os de trás
         fw = [p for p in fw if not blocked(p) and not held(p) and not own(p)]
@@ -3851,7 +4015,7 @@ def pick_victim(run, c, now, why=()):
     return max(cand, key=lambda d: (project_rank(d), (d.get(metric) or 0) // max(step, 1e-9), d.get("startedAt") or 0), default=None)
 
 def members_now(run, c):
-    m = {job_key(d) for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold")}
+    m = {job_key(d) for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold") and not shelved(d)}
     if c["countOutside"] and not re.search(c["comboIgnore"], "out:"):
         for o in outside_jobs():
             x = tuned_rx("classRx", re.I).search(o["command"])
@@ -4056,7 +4220,35 @@ def op_prio(a):
 # -- pausa dos outros: só jobs de fora do projeto com prioridade (pauseOthers); nunca deploy/release, hold, exclusivo, medição, faixa rápida, grupo, docker
 PRIO_LOCK = f"{Q}/prio.lock"
 def prio_pause_projects(): return {k for k, v in prio_projects().items() if (v or {}).get("pauseOthers")}
-def prio_paused(d): return (paused_marker(d["pid"]) or {}).get("by") == "prioridade"
+def prio_paused(d): m = paused_marker(d["pid"]) or {}; return m.get("by") == "prioridade" and not m.get("delivery")
+TUNE_DEF.update({
+    "deliveryPauseRx": r"\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b",  # o que a fila pausa sozinha para um job --priority entrar (render, ensaio); vazio desliga
+    "deliveryPauseS": 0,  # total que uma entrega pode deixar cada um desses parado (s); 0 = a duração típica dele
+})
+DELIVERY_WAITS = ("cap", "cpu", "group", "slow", "rule", "combo", "overload", "orca")  # esperas que parar um render resolve (memória não: ela segue ocupada)
+def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - jload(f"{META}/{d['pid']}.json", {}).get("pausedS", 0)  # quanto este job ainda pode ficar parado
+def delivery_victim(d, c, now):
+    text = job_text(d)  # pausable: nunca deploy, migração, teste, medição, contêiner, trava, hold, exclusivo, prioridade nem quem tem seguidor
+    return bool(tune("deliveryPauseRx")) and not is_top(d) and tuned_rx("deliveryPauseRx", re.I).search(text) and not DOCKER_PAT.search(text) and not re.search(r"\b(?:psql|pg_\w+)\b", text) \
+        and delivery_left(d) >= c["pauseGapS"] and pausable(dict(d, group=""), dict(c, pauseTests=False), now)
+def delivery_pass(run, now):  # job --priority parado por falta de máquina: pausa um render por vez; devolve quando a entrega não precisa mais
+    c, mine = brake_conf(True), [(d, m) for d in run if (m := paused_marker(d["pid"]) or {}).get("delivery")]
+    if any(strict_holds(d) and not is_idle(d) for d in run): return  # medição rodando: a entrega espera por ela, e soltar um render agora a estragaria
+    tops = [d for d in (load(p) for p in read_order()) if d and d.get("status") == "waiting" and d.get("priority") and d.get("lastWait") in DELIVERY_WAITS and now - d.get("queuedAt", now) >= c["sustainS"]]
+    if tops:
+        if any(now - m["at"] < c["pauseGapS"] for _, m in mine): return  # a máquina ainda não mostrou o efeito da última pausa
+        for t in tops:
+            v = max((d for d in run if (t["lastWait"] != "group" or group_of(d) == group_of(t)) and delivery_victim(d, c, now)), key=lambda d: d.get("cpuNow") or 0, default=None)
+            if not v: continue
+            most = int(delivery_left(v))
+            pause_job(v, dict(c, reclaim=False), f"entrega {t['pid']} espera", "prioridade")
+            m = paused_marker(v["pid"]); m.update(delivery=t["pid"], maxS=most); save(f"{PAUSED}/{v['pid']}.json", json.dumps(m)); return
+        return
+    if not mine: return
+    d = min(mine, key=lambda x: x[1]["at"])[0]; live = [j for j in run if not shelved(j)]; cap = capacity(run)
+    if group_of(d) and any(group_of(j) == group_of(d) for j in live): return  # a entrega está com a vaga do grupo dele
+    if any(j.get("priority") for j in live) and (slow_state() or cap["cpuBusy"] + est_of(d)["cpu"] > cap["maxCpu"]): return
+    resume_job(d["pid"], "a entrega não precisa mais do lugar")
 def prio_safe(d):
     if d.get("hold") or d.get("exclusive") or is_fast(d) or is_strict(d) or group_of(d) or ext_lock(d) or d.get("docker") or d.get("dedupeOf"): return False
     return not re.search((brake_conf(True) or BRAKE_DEF)["neverPause"], job_text(d), re.I)
@@ -4071,6 +4263,7 @@ def prio_pass():  # chamada pelo laço dos wrappers e pelo priority set/clear; u
         for d in run:
             if prio_paused(d) and (not busy or mine(d)):  # projeto sem job (ou desligado): todos voltam
                 resume_job(d["pid"], "prioridade do projeto acabou")
+        delivery_pass(run, time.time())
         if not busy: return
         for d in run:
             held = jload(f"{META}/{d['pid']}.json", {}).get("until", 0) > time.time()  # retomado à mão: não repausa
@@ -4350,7 +4543,7 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
         elif e["act"] == "stop" and e["rule"] == "contêiner": docker_run("stop", e["cid"])  # só stop: nada de rm nem volume
         elif e["act"] in ("stop", "cancel"):
             with Control():
-                try: (op_stop if e["act"] == "stop" else op_cancel)(str(e["pid"]))
+                try: op_stop(str(e["pid"]), e["why"], "dono morto") if e["act"] == "stop" else op_cancel(str(e["pid"]))
                 except SystemExit: continue
         elif e["act"] == "rm": rm(e["cmd"])
         if e["act"] in ("kill", "stop", "cancel", "rm") or e["act"] == "warn" and f"{e['rule']}:{e['pid']}" not in warned: reap_log({"t": now, **e})
@@ -4563,60 +4756,64 @@ def vps_start(me, now):  # início previsto aqui: o do ls; sem previsão, quando
     ends, order = sorted(pred_end(j, now) for j in running_jobs() if holds_slot(j)), read_order()
     pos = order.index(str(me)) if str(me) in order else 0
     return ends[min(pos, len(ends) - 1)] if ends else now
-def mac_dur(d, vps_s):  # duração no Mac: as idas anteriores do mesmo comando; sem elas, a razão Mac ÷ VPS das outras; sem nada, a daqui
-    k, mine, ratio = job_key(d), [], []
+def mac_dur(d, vps_s):  # duração no Mac: as idas da mesma família; sem elas, a razão real Mac ÷ VPS das parecidas; sem nada, a daqui
+    k, proj, n0, runs, real = job_key(d), proj_of(d.get("cwd", "")), file_count(d.get("command", "")), [], {}
     try:
         for l in open(HIST):
-            if '"mac-run"' not in l: continue
-            r = json.loads(l)
-            if r.get("kind") != "mac-run" or not r.get("runS"): continue
-            if r["k"] == k: mine.append(r["runS"])
-            elif r.get("vpsS"): ratio.append(r["runS"] / r["vpsS"])
-    except (OSError, ValueError): pass
+            try: r = json.loads(l)
+            except ValueError: continue
+            if r.get("kind") == "mac-run" and r.get("runS"): runs.append(r)
+            elif not r.get("kind") and r.get("rc") == 0 and r.get("durationS"): real.setdefault(r.get("k"), []).append(r["durationS"])
+    except OSError: pass
     mid = lambda xs: sorted(xs)[len(xs) // 2]
-    return mid(mine[-5:]) if mine else vps_s * (mid(ratio[-20:]) if ratio else 1.0)
+    mine = [r for r in runs if r["k"] == k]
+    mine = [r for r in mine if not r.get("rc")] or [r for r in mine if r["runS"] >= 15]  # e2e com um teste vermelho também mede o tempo; falha em segundos não
+    if mine: return mid([r["runS"] * ((n0 / r["files"]) ** tune("filesExp") if n0 > 1 and r.get("files", 0) > 1 else 1) for r in mine[-5:]])
+    base = lambda r: mid(real[r["k"]][-5:]) if r["k"] in real else r.get("vpsS")  # o que a VPS levou de verdade; sem isso, a estimativa da ida
+    sort = lambda key: (auto_group("", key), job_class(key))  # e2e só se compara com e2e
+    rows = [(sort(r["k"]) == sort(k), r.get("proj") == proj, r["runS"] / base(r)) for r in runs if not r.get("rc") and base(r)]
+    near = [x for c, q, x in rows if c and q] or [x for c, q, x in rows if c] or [x for *_, x in rows]
+    return vps_s * (pctl(near[-20:], 0.75) if near else 1.0)  # família dos outros: o lado lento, para não prometer demais
 def vps_room(d):  # a VPS começaria este job agora: ninguém esperando vaga pesada, cabe na memória e na CPU, sem freio nem sobrecarga
-    if any(alive(p) and not is_fast(load(p) or {}) for p in read_order()): return False
+    if any(p != str(d.get("pid")) and alive(p) and not is_fast(load(p) or {}) for p in read_order()): return False
     if brake_over() or critical_overload() or slow_state(): return False
     c, e = capacity(), est_of(d)
     return sum(1 for j in running_jobs() if holds_slot(j)) < c["cap"] and e["memMB"] <= c["freeMB"] and c["cpuBusy"] + e["cpu"] <= c["maxCpu"]
-def mac_move(me, conf, script_holds=True):  # (pedido do move-host, motivo de ficar): job que espera recurso aqui e termina antes no Mac vai pelo espelho
+def mac_move(me, conf, script_holds=True, fresh=False):  # (pedido do move-host, motivo de ficar): vai pelo espelho o job que termina antes no Mac; fresh: acabou de entrar, mesmo com a VPS livre
     d = load(me) or {}
-    code, g = d.get("lastWait"), group_of(d)
-    if d.get("status") != "waiting" or code not in MOVE_WAITS: return None, None
-    by_group = code == "group"
-    if by_group and g not in (conf.get("macMoveGroups") or []): return None, None
-    if not by_group and not (conf.get("macMoveAll") and script_holds): return None, None  # vaga do Orca ainda pedida: o planejador do Orca escolhe o host
+    code, g, moves = d.get("lastWait"), group_of(d), mac_moves(conf, d)
+    if d.get("status") != "waiting" or not fresh and code not in MOVE_WAITS: return None, None
+    ours = fresh or code == "group"
+    if ours and not moves: return None, None  # sem ser e2e: na entrada, o planejador do Orca já compara os dois
+    if not ours and not (conf.get("macMoveAll") and script_holds): return None, None  # vaga do Orca ainda pedida: o planejador do Orca escolhe o host
     if not d.get("argv") or d.get("movedFrom") or d.get("macBack") or d.get("exclusive") or d.get("hold") or d.get("dedupeOf") or is_fast(d) or is_strict(d): return None, None
     url = git_out(d.get("cwd") or os.getcwd(), "remote", "get-url", "origin")
-    rx = conf.get("macMoveRepos")
-    try: listed = bool(url) and isinstance(rx, list) and any(re.search(r, url) for r in rx)
+    try: listed = mac_listed(conf, url)
     except re.error: return None, "regex inválida em macMoveRepos"
-    if by_group and not listed: return None, "repositório fora de macMoveRepos"
-    tmp = next((m[0] for a in d["argv"] for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0])), None)
-    if tmp: return None, f"depende de {tmp}, que só existe na VPS"
+    if ours and not listed: return None, "repositório fora de macMoveRepos"
+    tmp = tmp_arg(d["argv"])
+    if tmp: return None, tmp_why(tmp)
     if any(x.isdigit() and x != str(me) and alive(x) for x in os.listdir(MOVE)): return None, "outro job está indo ao Mac agora"  # um envio por vez: todos leriam o mesmo "Mac livre"
     gap = conf.get("macProbeGapS", 5)
     lk = try_lock(f"{Q}/mac-probe.lock")  # uma sondagem do Mac por vez, com intervalo: N esperando não abrem N ssh juntos
-    if lk is None: return None, None
+    if lk is None and not fresh: return None, None
     try:
         last = jload(f"{Q}/mac-probe.json", {}).get("t", 0)
-        if time.time() - last < gap: return None, None
+        if not fresh and time.time() - last < gap: return None, None  # quem acabou de entrar pergunta uma vez só
         save(f"{Q}/mac-probe.json", json.dumps({"t": time.time(), "pid": str(me)}))
-    finally: os.close(lk)
+    finally:
+        if lk is not None: os.close(lk)
     why = []
-    src = mac_source(conf, d["argv"], d, why, explicit=listed and by_group)  # fora do grupo: macAllow, macDeny e macMinS, como a ida pela fila do Orca
+    src = mac_source(conf, d["argv"], d, why, explicit=listed and moves)  # os outros: macAllow, macDeny e macMinS, como a ida pela fila do Orca
     if not src: return None, (why or ["o espelho não serve para este job"])[0]
-    e, now = est_of(d), time.time()
-    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], g if by_group else None, src["docker"] and box_need(d), src["sim"], True)
-    if bad: return None, "Mac sem folga: " + "; ".join(bad)
-    if by_group:
-        start = max((pred_end(j, now) for j in running_jobs() if group_of(j) == g), default=None)
-        if start is not None and start - now <= src["setupS"]:  # a vaga daqui sai antes de o espelho ficar pronto
-            return None, f"a vaga do grupo sai em {int((start - now) // 60)} min, antes do preparo no Mac ({int(src['setupS'] // 60)} min)"
-    else: start = vps_start(me, now)
-    here, there = (start + e["durationS"]) if start is not None else float("inf"), now + src["setupS"] + mac_dur(d, e["durationS"])  # dono da vaga do grupo sem previsão (flock direto): o Mac
+    e, now, run = est_of(d), time.time(), running_jobs()
+    if code == "group" or fresh and group_full(d, run, direct_groups(run)): start = max((pred_end(j, now) for j in run if g and group_of(j) == g), default=None)
+    else: start = now if fresh and vps_room(d) else vps_start(me, now)
+    # dono da vaga do grupo sem previsão (flock direto): o Mac. A máquina lenta agora também conta no tempo daqui
+    here, there = (start + e["durationS"] * slow_factor()) if start is not None else float("inf"), now + src["setupS"] + mac_dur(d, e["durationS"])
     if there >= here: return None, f"termina antes aqui (VPS ~{hhmm(here)}, Mac ~{hhmm(there)} com o preparo)"
+    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], (g or "e2e") if moves else None, src["docker"] and box_need(d), src["sim"], True)
+    if bad: return None, "Mac sem folga: " + "; ".join(bad)
     p = src["peer"]
     return {"peer": p["name"], "alias": p["alias"], "hostname": p["hostname"], "cwd": None, "mirror": True, "sha": src["head"], "auto": True,
             "why": f"termina antes no Mac (~{hhmm(there)} contra ~{hhmm(here)} aqui)" if here != float("inf") else f"a vaga do grupo daqui sem previsão; no Mac termina ~{hhmm(there)}"}, None
@@ -4674,7 +4871,7 @@ def proxy(me, req, notice):
     if notice: print(f"heavy: movido para {req['peer']}, reiniciado", file=sys.stderr, flush=True)
     g = d.get("group") or ""
     inner = f"cd {shlex.quote(req['cwd'])} && VH_FROM_PID={me} exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
-        (f"--group {shlex.quote(g)} " if g else "") + ("--exclusive " if d.get("exclusive") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
+        (f"--group {shlex.quote(g)} " if g else "") + ("--exclusive " if d.get("exclusive") else "") + ("--priority " if d.get("priority") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
     # o job lá só para com "stop" pelo stdin (parada do dono); queda deste wrapper ou do ssh o deixa rodando até o fim.
     # Sessão própria: o SIGHUP do terminal (Orca reiniciando) não derruba o ssh antes de o wrapper decidir
     sp = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
@@ -4686,7 +4883,7 @@ def proxy(me, req, notice):
         stopped.append(1)
         mark = f"{OUT}/{me}.stop"
         if n == signal.SIGINT or os.path.exists(mark):  # Ctrl-C ou `vps-heavy stop`: para o job lá
-            rm(mark)
+            rm(mark); STOP_SIG.append(n)
             try: sp.stdin.write(b"stop\n"); sp.stdin.close()
             except OSError: pass
             threading.Timer(20, sp.terminate).start()  # lado antigo ou mudo: o EOF também para
@@ -4701,11 +4898,13 @@ def proxy(me, req, notice):
         except Exception: pass  # conferência que falha não derruba o job
         time.sleep(1)
     rc = sp.wait()
-    if stopped: return 143
+    if stopped:  # a linha do outro host fica lá; aqui fica o motivo
+        if STOP_SIG: i = stop_info(d, 143); hist_event("mac-stop", d, rc=143, stop=i); stop_say(i)
+        return 143
     if rc == BACK_RC and back.get("sent"): return BACK_RC  # só se a VPS pediu: 76 do próprio comando segue sendo o código dele
-    if rc == 0 and back.get("ranAt"):  # rodou lá com sucesso: a duração no Mac ensina a escolha de host
+    if 0 <= rc < 255 and rc not in tune("cutRc") and back.get("ranAt"):  # rodou lá até o fim: a duração no Mac ensina a escolha de host
         e = est_of(d)
-        hist_event("mac-run", d, rc=rc, runS=int(time.time() - back["ranAt"]), vpsS=e["durationS"] if e.get("samples") else None)
+        hist_event("mac-run", d, rc=rc, files=file_count(d.get("command", "")), runS=int(time.time() - back["ranAt"]), vpsS=e["durationS"] if e.get("samples") else None)
     if rc == 255 or rc < 0:  # ssh morto por sinal que não veio do stop também é queda
         # caiu depois de conectar: o job segue lá (não morre no EOF); rodar de novo aqui seria trabalho em dobro
         PROXY_LIVE[0] = time.time() - t0 > (native_conf() or NATIVE_DEF)["connectTimeoutS"]
@@ -4729,6 +4928,7 @@ def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono
         else: raise OSError
     except OSError:  # o ssh foi embora com a saída: aviso do próprio wrapper não pode morrer de pipe quebrado
         n = os.open(os.devnull, os.O_WRONLY); os.dup2(n, 1); os.dup2(n, 2); return
+    stop_note(me, "stop", "pedido no host que enviou o job")
     kill_tree(me)
     os.kill(me, signal.SIGTERM)
 
@@ -4758,7 +4958,7 @@ def hold_slot(fds, h):
 
 def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=False, nodd=False, alone=False):
     me = os.getpid(); sme = str(me); back_at = os.environ.pop("VH_BACK_AT", None); start_t = int(back_at or time.time())
-    extra_lock = f"{LOCK}.extra.{me}"
+    extra_lock = f"{LOCK}.extra.{me}"; rm(f"{OUT}/{me}.why")  # pid reusado
     def term(*_): sys.exit(BACK_RC if BACK[0] else 143)  # cancel (ou volta à VPS); só durante a espera
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from:
@@ -4803,11 +5003,12 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             time.sleep(2)
         warned = False
         estimate_s = (load(me) or {}).get("est", {}).get("durationS", 0)
+        faixa = eta_left(load(me) or {}, time.time()) or (estimate_s,) * 3
         def warn(wait):
             nonlocal warned
             limit = tune("warnS")
             if not (warned or hold or dd["of"]) and limit and wait + estimate_s > limit:
-                print(f"vps-heavy: espera + execução estimadas em {(wait + estimate_s + 59) // 60:.0f} min. Rode em segundo plano para evitar o prazo do agente.", file=sys.stderr, flush=True)
+                print(f"vps-heavy: espera + execução: {eta_min(wait + faixa[0], wait + faixa[2])}. Rode em segundo plano para evitar o prazo do agente.", file=sys.stderr, flush=True)
                 warned = True
         warn(0)
         conf = native_conf()
@@ -4815,9 +5016,12 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         if back_at: mwhy = ["voltou do Mac: roda aqui"]
         if conf and not (hold or moved_from or exclusive or alone or lane or back_at or strict_text(argv or [])):
             src = mac_source(conf, argv, load(me) or {}, mwhy)
+            stay = None if dd["of"] else mac_stay(conf, argv, load(me) or {})
+            if stay: print(f"vps-heavy: este job não pode ir ao Mac: {stay}", file=sys.stderr, flush=True)
         if conf and not src and mwhy and not (hold or moved_from or lane):
             with Control(): mark_native(me, macWhy=mwhy[0])  # o ls diz por que este job não vai ao Mac
         mac_tries, mac_after, relet = 0, 0.0, False  # preparo do espelho que falhou: nova tentativa com espera crescente
+        fresh = not (hold or moved_from or back_at)
         parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar
         gm_after, gm_tries = 0.0, 0  # próxima conferência do envio ao Mac de quem espera só a vaga do grupo
         deadline, fd, held = start_t + tune("waitS"), None, []
@@ -4849,9 +5053,17 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             started = False
             if lease and src and not lease.mac and lease.state == "waiting" and time.time() >= mac_after:
                 lease.end(); lease = None  # passou a espera: pede de novo, agora podendo ir ao Mac (mesmo lugar na fila)
+            if conf and fresh and not dd["of"]:  # e2e que acabou de entrar: roda onde termina antes, mesmo com a VPS livre
+                fresh = False; req, why = mac_move(me, conf, fresh=True)
+                if req or why:
+                    brake_log("host", me, req["why"] if req else why)
+                    with Control():
+                        if req: save(f"{MOVE}/{me}", json.dumps(req))
+                        mark_native(me, macMove={"go": True, "why": req["why"]} if req else {"why": why})
+                if req: continue
             if conf and not lease and not dd["of"] and not parked:  # seguidor do dedupe só pede vaga se tiver que rodar
                 d = load(me) or {}
-                lease = Lease(me, conf, d.get("command", ""), group_of(d), prio,
+                lease = Lease(me, conf, d.get("command", ""), "" if is_top(d) else group_of(d), prio,  # entrega: o Orca não sabe que o dono do grupo está pausado; quem confere o grupo é o script
                               bool(exclusive or lane == "fast" or is_strict(d)), bool(src) and time.time() >= mac_after,
                               None if hold else d.get("est"), src["setupS"] if src else None, start_t if relet else None)
                 relet = True  # o próximo pedido (nova tentativa do Mac, volta do Mac) mantém o lugar
@@ -4944,7 +5156,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if started and hold:
                 t_h = time.time()
                 try: return hold_slot([f for f in [fd] + held if f is not None], hold)
-                finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"])
+                finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"], stop=jload(f"{OUT}/{me}.why", None))
             if started:
                 t0 = time.time()
                 dedupe_started(me, dd)
@@ -4955,7 +5167,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 try: p = leader_popen(me, dd, run_argv, stdin=subprocess.DEVNULL if moved_from else None)
                 except FileNotFoundError: print(f"vps-heavy: {argv[0]}: comando não encontrado", file=sys.stderr); return 127
                 except OSError as e: print(f"vps-heavy: {argv[0]}: {e.strerror}", file=sys.stderr); return 126
-                for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, lambda n, _f: (resume_job(me, "sinal"), p.send_signal(n)))
+                for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, lambda n, _f: (STOP_SIG.append(n), resume_job(me, "sinal"), p.send_signal(n)))
                 if move_req(me): kill_tree(me)  # pedido chegou entre o start e o Popen
                 rc, peak, cpu_s = wait_sampled(me, p)
                 req = move_req(me)
@@ -4987,7 +5199,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 left = [max(0, est_of(j)["durationS"] - (time.time() - (j.get("startedAt") or time.time()))) for j in running_jobs() if not is_idle(j)]
                 warn(time.time() - start_t + min(left, default=0))
             if time.time() >= deadline and not dd["of"]:
-                hist_event("timeout", load(me) or {}, rc=75, waitS=int(time.time() - start_t))
+                hist_event("timeout", load(me) or {}, rc=75, waitS=int(time.time() - start_t), stop={"by": "tempo esgotado", "why": "sem vaga"})
                 print(f"vps-heavy: sem vaga em {tune('waitS')}s", file=sys.stderr); return 75
             for _ in range(5):  # acorda logo num pedido de move-host
                 if os.path.exists(f"{MOVE}/{me}"): break
@@ -5001,7 +5213,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         except Exception: pass
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
-        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}"): rm(f)
+        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{OUT}/{me}.why"): rm(f)
 
 def hold_owners(key):
     out = []
@@ -5106,12 +5318,17 @@ def main(a):
             op_ls(a[1] if len(a) > 1 else "")
             return 0
         elif c in ("move", "run-now", "cancel", "stop", "move-host"):
+            why = ""
+            if c == "stop" and a[2:3] == ["--reason"]:
+                why = " ".join(" ".join(a[3:]).split())[:300]
+                if len(a) != 4 or not why: print('vps-heavy: stop <pid> --reason "texto" (um texto só, entre aspas)', file=sys.stderr); return 2
+                a = a[:2]
             # exatamente UM pid numérico: nada de lista, all, * ou curinga
             n = {"move": 4 if a[2:3] == ["to"] else 3, "run-now": 3 if a[2:] == ["--extra"] else 2, "cancel": 2, "stop": 2, "move-host": 4 if len(a) > 3 else 3}[c]
             if len(a) != n or not re.fullmatch(r"[1-9][0-9]*", a[1]):
                 print(f"vps-heavy: {c} aceita exatamente um pid numérico (sem lista, all, * ou curinga)", file=sys.stderr); return 2
             if c == "move-host": op_move_host(a[1], a[2], a[3] if len(a) > 3 else ""); return 0
-            if c == "stop": hold_cancel_run(a[1])
+            if c == "stop": hold_cancel_run(a[1]); who = stop_who()
             if c == "move" and a[2] == "to":
                 if not re.fullmatch(r"[1-9][0-9]*", a[3]): print("vps-heavy: move <pid> to <N> (N >= 1)", file=sys.stderr); return 2
                 a = a[:2] + ["to:" + a[3]]
@@ -5119,7 +5336,7 @@ def main(a):
             if to and to.startswith("to:"): to = to[3:]  # posição 1-based: o `orca queue move --to <N>` entende
             with Control():
                 {"move": lambda: op_move(a[1], a[2]), "run-now": lambda: op_runnow(a[1], a[2] if len(a) > 2 else ""),
-                 "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1])}[c]()
+                 "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1], why, who=who)}[c]()
                 nid = to and native_job(a[1])
             conf = nid and native_conf()
             # a ordem que vale é a do Orca: falha aqui não pode passar calada

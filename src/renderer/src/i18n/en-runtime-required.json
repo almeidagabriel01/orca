@@ -4023,9 +4023,21 @@
           "description": "On: a terminal command can lead a dedupe group.",
           "label": "Dedupe commands run from a terminal"
         },
+        "deliveryPauseRx": {
+          "description": "Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off.",
+          "label": "Pause for a priority job (regex)"
+        },
+        "deliveryPauseS": {
+          "description": "Total time one job may stay paused for priority jobs. 0 uses its own typical duration.",
+          "label": "Longest pause for priority jobs"
+        },
         "durationFactor": {
           "description": "The duration estimate is the median multiplied by this.",
           "label": "Duration factor"
+        },
+        "etaTailPct": {
+          "description": "Share of past forecast errors left out at each end of the range.",
+          "label": "Forecast range cut"
         },
         "failMemFactor": {
           "description": "A command that failed for memory is estimated this many times larger.",
@@ -4230,6 +4242,14 @@
         "overrunLogS": {
           "description": "Least time between two warnings about the same job in brake.log.",
           "label": "Repeat the overrun warning after"
+        },
+        "paceAfterS": {
+          "description": "A job that prints \"done/total\" is forecast by its own pace after running this long.",
+          "label": "Use own pace after"
+        },
+        "paceRx": {
+          "description": "Pattern for \"done/total\" in the job output. The first group is done, the second is total.",
+          "label": "Progress pattern"
         },
         "prioPauseS": {
           "description": "Longest time a priority project may pause the others.",

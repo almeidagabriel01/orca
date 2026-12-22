@@ -36645,6 +36645,7 @@
       "title": "Learned rules",
       "empty": "No learned rule yet. The queue writes one when jobs get much slower than normal.",
       "load": "CPU pressure ≥ {{value0}}% with ≥ {{value1}} heavy jobs",
+      "io": "Disk pressure ≥ {{value0}}% with ≥ {{value1}} heavy jobs",
       "pair": "Together: {{value0}}",
       "seen": "{{value0}}x, last {{value1}}",
       "delete": "Delete"
@@ -37403,6 +37404,18 @@
           "label": "Learned rules: lifetime",
           "description": "A learned rule that did not repeat for this many hours is ignored and dropped on the next write."
         },
+        "paceAfterS": {
+          "label": "Use own pace after",
+          "description": "A job that prints \"done/total\" is forecast by its own pace after running this long."
+        },
+        "paceRx": {
+          "label": "Progress pattern",
+          "description": "Pattern for \"done/total\" in the job output. The first group is done, the second is total."
+        },
+        "etaTailPct": {
+          "label": "Forecast range cut",
+          "description": "Share of past forecast errors left out at each end of the range."
+        },
         "ruleMinHits": {
           "label": "Learned rules: occurrences to apply",
           "description": "A rule only holds new heavy commands after it was learned this many times. One bad moment is not a rule."
@@ -37430,6 +37443,14 @@
         "reliefAfterS": {
           "label": "Relief: after slowdown for",
           "description": "With the slowdown on this long, the heavy command that entered last gets less CPU (nice 19), without being killed or frozen."
+        },
+        "deliveryPauseRx": {
+          "label": "Pause for a priority job (regex)",
+          "description": "Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off."
+        },
+        "deliveryPauseS": {
+          "label": "Longest pause for priority jobs",
+          "description": "Total time one job may stay paused for priority jobs. 0 uses its own typical duration."
         },
         "reliefGapS": {
           "label": "Relief: one more every",

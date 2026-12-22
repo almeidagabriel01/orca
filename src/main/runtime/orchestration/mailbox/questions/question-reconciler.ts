@@ -20,6 +20,7 @@ import {
   readQuestionPartyFacts,
   type QuestionPartyReads
 } from './question-party-facts'
+import { terminalTakerWriter, type TerminalTaker } from './question-terminal-taker'
 
 export type QuestionReconcilerDeps = {
   reads: QuestionPartyReads
@@ -29,8 +30,6 @@ export type QuestionReconcilerDeps = {
   sessionParty(sessionId: string): string
   terminalParty(ptyId: string): string | null
 }
-
-type TerminalTaker = { ptyId: string; paneKeys: readonly string[]; awaitingTurn: Set<string> }
 
 export class QuestionReconciler {
   /** Takers holding a question whose asker may be owed a notice. */
@@ -299,14 +298,17 @@ export class QuestionReconciler {
   /** Tells what is owed now; the ids still held. */
   private tell(taker: string, facts: QuestionPartyFacts, write: QuestionNoticeWriter): string[] {
     let unverified = false
+    const terminalWrite = terminalTakerWriter(
+      this.terminalTakers.get(taker),
+      this.deps.reads,
+      taker,
+      write
+    )
     reconcileQuestions(
       this.db,
       facts,
       (notice) => {
-        if (this.terminalTakers.get(taker)?.awaitingTurn.has(notice.messageId)) {
-          return 'held'
-        }
-        const result = write(notice)
+        const result = terminalWrite(notice)
         unverified ||= result === 'unverified'
         return result
       },

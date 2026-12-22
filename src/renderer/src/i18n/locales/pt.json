@@ -36996,6 +36996,7 @@
       "title": "Regras aprendidas",
       "empty": "Nenhuma regra aprendida ainda. A fila grava uma quando os jobs ficam muito mais lentos que o normal.",
       "load": "PSI de CPU ≥ {{value0}}% com ≥ {{value1}} jobs pesados",
+      "io": "PSI de disco ≥ {{value0}}% com ≥ {{value1}} jobs pesados",
       "pair": "Juntos: {{value0}}",
       "seen": "{{value0}}x, última {{value1}}",
       "delete": "Apagar"
@@ -37754,6 +37755,18 @@
           "label": "Regras aprendidas: validade",
           "description": "Regra aprendida que não se repetiu por tantas horas é ignorada e some na próxima gravação."
         },
+        "paceAfterS": {
+          "label": "Usar o próprio ritmo após",
+          "description": "O job que escreve \"feito/total\" é previsto pelo próprio ritmo depois de rodar este tempo."
+        },
+        "paceRx": {
+          "label": "Padrão do progresso",
+          "description": "Padrão de \"feito/total\" na saída do job. O primeiro grupo é o feito, o segundo é o total."
+        },
+        "etaTailPct": {
+          "label": "Corte da faixa da previsão",
+          "description": "Fração dos erros passados da previsão que fica fora em cada ponta da faixa."
+        },
         "ruleMinHits": {
           "label": "Regras aprendidas: ocorrências para valer",
           "description": "A regra só segura comando pesado novo depois de aprendida tantas vezes. Um mau momento não é regra."
@@ -37781,6 +37794,14 @@
         "reliefAfterS": {
           "label": "Alívio: depois de lentidão por",
           "description": "Com a lentidão ligada por este tempo, o comando pesado que entrou por último recebe menos CPU (nice 19), sem ser morto nem congelado."
+        },
+        "deliveryPauseRx": {
+          "label": "Pausar para um job prioritário (regex)",
+          "description": "Render e ensaio que casam pausam enquanto um job --priority espera lugar. Vazio desliga."
+        },
+        "deliveryPauseS": {
+          "label": "Pausa máxima para jobs prioritários",
+          "description": "Tempo total que um job pode ficar pausado para jobs prioritários. 0 usa a duração típica dele."
         },
         "reliefGapS": {
           "label": "Alívio: mais um a cada",

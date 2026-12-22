@@ -256,5 +256,21 @@ export const LANES_PARAMS: ParamDef[] = [
     'Outside processes that count (regex)',
     'Command lines that match are heavy work outside the queue.',
     { regex: true }
+  ),
+  text(
+    'tune.deliveryPauseRx',
+    String.raw`\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b`,
+    'admission',
+    'Pause for a priority job (regex)',
+    'Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off.',
+    { regex: true }
+  ),
+  num(
+    'tune.deliveryPauseS',
+    0,
+    'admission',
+    'Longest pause for priority jobs',
+    'Total time one job may stay paused for priority jobs. 0 uses its own typical duration.',
+    { min: 0, step: 60, unit: 's' }
   )
 ]

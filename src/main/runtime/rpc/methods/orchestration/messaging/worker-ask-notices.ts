@@ -1,11 +1,13 @@
-/** A worker's `ask` its coordinator stopped without answering, or that no one will read: the
- *  worker is told on the route an answer takes, so its stop reporting resumes. */
+/** A worker's `ask` its coordinator stopped without answering: the coordinator is reminded once.
+ *  After that, or when no one can read it, the worker is told on the route an answer takes to
+ *  surface it to its owner. It is never told to decide alone: the question stays pending. */
 
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import type { QuestionNoticeWriter } from '../../../../orchestration/mailbox/questions/question-reconcile'
 import { encodeFederatedControlMessage } from '../../../../orchestration/legacy-remote/federation-control-message'
 import { deliverQuestionAnswer } from '../../../../orchestration/mailbox/questions/question-answer-delivery'
 import { armStrandedDispatchMailCheck } from './send-delivery-hold'
+import { remindQuestionHolder } from './question-reminder'
 import { currentRunCoordinatorSessionAddressSql } from '../../../../orchestration/db/runs/run-coordinator-orca-session'
 import { ORCHESTRATION_FEDERATION_CONTROL_MAIL_PROTOCOL_VERSION } from '../../../../../../shared/orchestration/orchestration-runtime-capabilities'
 
@@ -13,7 +15,7 @@ const COORDINATOR_ADDRESSES = `(r.coordinator_handle, ${currentRunCoordinatorSes
 
 // A Run's ask is held only by its current coordinator's mail to the asker threaded to that question,
 // here or relayed to a paired computer. A reply ends the hold, as does the Run losing that
-// coordinator (the asker is told then); a waiting ask still returns at its timeout, left pending.
+// coordinator, or that coordinator becoming unreachable (the asker is told then).
 // A `question` back never holds: an asker waiting in `ask --wait` can't read it until told.
 const COORDINATOR_HOLDS = `SELECT 1 FROM question_threads q
   JOIN messages asked ON asked.id = q.message_id
@@ -30,12 +32,13 @@ const COORDINATOR_HOLDS = `SELECT 1 FROM question_threads q
         AND json_extract(sent.payload, '$.from') IN ${COORDINATOR_ADDRESSES}))`
 
 export function workerAskNoticeText(runId: string, why: string): string {
-  if (why === 'withdrawn') {
-    return 'Your question was removed before your coordinator read it. Decide it yourself and say what you chose when you report.'
-  }
-  return why === 'no-reader'
-    ? `No one coordinates Run ${runId} now, so no one will read your question. Decide it yourself and say what you chose when you report.`
-    : 'Your coordinator stopped without answering your question and has no worker running for it. Decide it yourself and say what you chose when you report. If an answer comes later, it still reaches you.'
+  const what =
+    why === 'withdrawn'
+      ? 'Your question was removed before your coordinator read it.'
+      : why === 'no-reader'
+        ? `No one coordinates Run ${runId} now, so no one is reading your question.`
+        : 'Your coordinator has not answered your question.'
+  return `${what} Do not decide it yourself or act on it. Tell your owner here that you are waiting on this decision, then end your turn and wait. An answer still reaches you.`
 }
 
 export function workerAskNotices(
@@ -53,13 +56,18 @@ export function workerAskNotices(
 ): QuestionNoticeWriter {
   const db = runtime.getOrchestrationDb()
   const dropped = taker.startsWith('dropped:') ? taker.slice('dropped:'.length) : null
-  return ({ messageId }) => {
+  return ({ messageId, reachable }) => {
     const question = db.getQuestionRaw(messageId)
     if (question?.status !== 'pending' || question.told !== null) {
       return 'told'
     }
-    if (dropped === null && db.db.prepare(COORDINATOR_HOLDS).get(messageId)) {
-      return 'held'
+    if (dropped === null && reachable) {
+      if (db.db.prepare(COORDINATOR_HOLDS).get(messageId)) {
+        return 'held'
+      }
+      if (remindQuestionHolder(runtime, messageId, question.dispatch_id)) {
+        return 'reminded'
+      }
     }
     db.db
       .prepare('UPDATE question_threads SET told = ? WHERE message_id = ?')

@@ -308,6 +308,10 @@ export class QuestionReconciler {
         }
         const result = write(notice)
         unverified ||= result === 'unverified'
+        if (result === 'reminded') {
+          // Typing the reminder can precede the terminal's working hook.
+          this.terminalTakers.get(taker)?.awaitingTurn.add(notice.messageId)
+        }
         return result
       },
       taker

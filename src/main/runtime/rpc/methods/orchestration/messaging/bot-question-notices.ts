@@ -13,6 +13,8 @@ import {
   type BotRequestNoticeWhy
 } from '../../../../../bots/bot-request-view'
 import { ensureSenderRecords, tellSender, tellSenderHeld } from './bot-request-sender-notice'
+import { remindQuestionHolder } from './question-reminder'
+import { botRequestRecord } from './bot-request-record'
 
 type FailureWords = {
   requestId: string
@@ -84,7 +86,7 @@ export async function botQuestionNotices(
   )
   const words = await noticeWords(taker, readChat)
   const outcome = taker.startsWith('dropped:') ? 'dropped' : 'unanswered'
-  return ({ messageId }) => {
+  return ({ messageId, reachable }) => {
     const message = db.getMessageById(messageId)
     if (!message) {
       return 'told'
@@ -93,6 +95,16 @@ export async function botQuestionNotices(
     const held = words.awaitsPerson ? tellSenderHeld(runtime, db, message) : null
     if (held) {
       return held === 'unverified' ? 'unverified' : 'held'
+    }
+    // A failed or dropped chat would only fail again, so only a turn that just ended is reminded.
+    if (
+      reachable &&
+      words.why === 'ended' &&
+      // A room shows the member's turn itself; a second one would answer out of order.
+      !botRequestRecord(db, messageId)?.group &&
+      remindQuestionHolder(runtime, messageId)
+    ) {
+      return 'reminded'
     }
     return tellSender(runtime, db, message, outcome, words.why, words.reason)
       ? 'told'

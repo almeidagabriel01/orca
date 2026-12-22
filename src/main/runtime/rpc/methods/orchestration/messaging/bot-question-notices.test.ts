@@ -168,7 +168,7 @@ describe('bot question notices', () => {
 
     await harness.observe(running(['approval-1']))
     expect(harness.askerBodies()).toEqual([
-      `Bravo's chat is waiting for its owner to approve or answer something, so Bravo hasn't finished your question ${questionId} ("Review draft") yet. Bravo continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, decide without it and tell Bravo so it doesn't also do it.`
+      `Bravo's chat is waiting for its owner to approve or answer something, so Bravo hasn't finished your question ${questionId} ("Review draft") yet. Bravo continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, tell your owner and wait for their call; don't decide in its place.`
     ])
     // Still open: no outcome, and the sender's question is not settled by this notice.
     expect(harness.db.getBotRequestOutcome(questionId)).toBeNull()
@@ -184,7 +184,7 @@ describe('bot question notices', () => {
     await harness.observe(ENDED)
     expect(harness.askerBodies()).toHaveLength(2)
     expect(harness.askerBodies()).toContain(
-      "Bravo ended its turn without answering your question, so do it yourself or tell your owner that Bravo couldn't take it."
+      "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     )
     expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
   })
@@ -198,7 +198,7 @@ describe('bot question notices', () => {
     }
     await harness.observe(running(['approval-1']))
     expect(harness.askerBodies()).toEqual([
-      "Bravo ended its turn without answering your question, so do it yourself or tell your owner that Bravo couldn't take it."
+      "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     ])
   })
 
@@ -212,7 +212,7 @@ describe('bot question notices', () => {
     })
     await harness.observe(running(['approval-1']))
     expect(harness.askerBodies()).toEqual([
-      "Bravo ended its turn without answering your question, so do it yourself or tell your owner that Bravo couldn't take it."
+      "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     ])
     expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
 

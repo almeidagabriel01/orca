@@ -89,7 +89,7 @@ it.each([
     `${opening} If that reason tells you to send it or try again, don't: Orca hands it over on that chat's next turn that starts. To prompt one, reply to this message: the reply goes to that chat.`
   )
   expect(botRequestNotStartedText(record({}), request, { card: true, reason })).toBe(
-    `${opening} If that reason tells you to send it or try again, don't: it waits as a Retry card in that chat, and a later turn won't send it on its own. Ask Helper's owner to press Retry there, or decide without it and tell Helper so it doesn't also do it.`
+    `${opening} If that reason tells you to send it or try again, don't: it waits as a Retry card in that chat, and a later turn won't send it on its own. Ask Helper's owner to press Retry there, or tell your owner you're waiting on Helper; don't decide in its place.`
   )
 })
 
@@ -101,6 +101,6 @@ it.each([undefined, ''])('explains redelivery when the reason is absent (%j)', (
     `${opening} Orca hands it over on that chat's next turn that starts. To prompt one, reply to this message: the reply goes to that chat.`
   )
   expect(botRequestNotStartedText(record({}), request, { card: true, reason })).toBe(
-    `${opening} It waits as a Retry card in that chat, and a later turn won't send it on its own. Ask Helper's owner to press Retry there, or decide without it and tell Helper so it doesn't also do it.`
+    `${opening} It waits as a Retry card in that chat, and a later turn won't send it on its own. Ask Helper's owner to press Retry there, or tell your owner you're waiting on Helper; don't decide in its place.`
   )
 })

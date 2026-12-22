@@ -13,7 +13,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function setupCoordinator() {
+function setupCoordinator(reads: { chatReceiving?: () => string } = {}) {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
   const harness = createOrchestrationRpcHarness()
   const { db, runtime } = harness.setup(false)
@@ -29,7 +29,7 @@ function setupCoordinator() {
   const { reconciler, stop } = startRestingQuestionReconciler(
     db,
     async (taker) => workerAskNotices(runtime, taker),
-    { chatRunning: async () => running }
+    { chatRunning: async () => running, ...reads }
   )
   onTestFinished(() => {
     stop()
@@ -127,6 +127,15 @@ it('waits for the terminal turn that read the ask before reporting an unanswered
 
   const unanswered = await takeAsk(run)
   expect(db.getQuestion(unanswered)?.told).toBeNull()
+  await observe(true)
+  await observe(false)
+  // First the coordinator is asked again; only the turn after that tells the worker.
+  expect(db.getMessageById(`msg_reminder_${unanswered}`)).toBeDefined()
+  expect(db.getQuestion(unanswered)?.told).toBeNull()
+  db.markAsRead([`msg_reminder_${unanswered}`], {
+    kind: 'terminal',
+    handle: 'term_coordinator'
+  })
   await observe(true)
   await observe(false)
   expect(db.getQuestion(unanswered)?.told).toBe('unanswered')
@@ -313,4 +322,73 @@ it('holds only the matching paired thread despite a run notice and another dispa
   expect(db.getQuestion(held)?.told).toBeNull()
   expect(db.getQuestion(id)?.told).toBe('unanswered')
   expect(JSON.parse(pending()[2]!.payload)).toMatchObject({ type: 'status', threadId: id })
+})
+
+function askFrom(db: OrchestrationDb, runId: string) {
+  const task = db.createTask({ spec: 'Ship', runId })
+  const dispatch = createRootDispatch(db, task.id, WORKER)
+  const { message } = db.createQuestion({
+    runId,
+    dispatchId: dispatch.id,
+    askerHandle: WORKER,
+    question: 'Ship?'
+  })
+  return { id: message.id, dispatchId: dispatch.id, mailbox: `dispatch:${dispatch.id}` }
+}
+
+const reachableChat = { chatReceiving: () => DOCS_CHAT }
+const readByCoordinator = { kind: 'session', sessionId: DOCS_CHAT } as const
+
+it('asks the coordinator again before telling the worker, which is never told to decide', async () => {
+  const { db, run, take, endTurn, reply } = setupCoordinator(reachableChat)
+  const { id, dispatchId, mailbox } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+
+  expect(db.getMessageById(`msg_reminder_${id}`)).toMatchObject({ thread_id: id })
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: null })
+  expect(db.getAllMessagesForHandle(mailbox)).toEqual([])
+
+  db.markAsRead([`msg_reminder_${id}`], readByCoordinator)
+  await endTurn()
+
+  expect(db.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
+    expect.stringContaining('Do not decide it yourself')
+  ])
+  // The notice doesn't turn the worker's waiting turn end into a stop report.
+  expect(db.awaitsAnswerToLatestQuestion(dispatchId)).toBe(true)
+
+  await reply(id)
+  expect(db.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
+})
+
+it('does not ask the coordinator twice across a restart', async () => {
+  const { db, runtime, run, take, endTurn } = setupCoordinator(reachableChat)
+  const { id } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+  db.markAsRead([`msg_reminder_${id}`], readByCoordinator)
+
+  const restarted = startRestingQuestionReconciler(
+    db,
+    async (taker) => workerAskNotices(runtime, taker),
+    reachableChat
+  )
+  onTestFinished(restarted.stop)
+  await restarted.reconciler.settled()
+
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+})
+
+it('tells the worker at once, without a reminder, when the coordinator cannot be woken', async () => {
+  const { db, run, take, endTurn } = setupCoordinator()
+  const { id, mailbox } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+
+  expect(db.getMessageById(`msg_reminder_${id}`)).toBeUndefined()
+  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+  expect(db.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
+    expect.stringContaining('Tell your owner')
+  ])
 })

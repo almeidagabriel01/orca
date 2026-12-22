@@ -10,6 +10,7 @@ import { getOpenRemoteRunLink } from '../../../../orchestration/db/remote-owned/
 import { callRemoteOwnedServer } from '../../../../orchestration/federation/remote-owned/remote-owned-calls'
 import { isRemoteServerUnreachable } from '../../../../orchestration/federation/remote-owned/remote-server-unreachable'
 import { workerAskNoticeText } from './worker-ask-notices'
+import { remindQuestionHolder } from './question-reminder'
 import { noteQuestionEdge } from '../../../../orchestration/db/messages/question-edges'
 
 const SEND_TIMEOUT_MS = 30_000
@@ -49,7 +50,7 @@ export function remoteAskNotices(
 ): QuestionNoticeWriter {
   const db = runtime.getOrchestrationDb()
   const dropped = taker.startsWith('dropped:') ? taker.slice('dropped:'.length) : null
-  return ({ messageId }) => {
+  return ({ messageId, reachable }) => {
     const question = getRemoteOwnedQuestion(db, messageId)
     if (!question) {
       return 'told'
@@ -59,6 +60,9 @@ export function remoteAskNotices(
       // The computer no longer runs this Run's workers: no notice can reach the worker.
       endRemoteAsk(db, messageId, 'dropped')
       return 'told'
+    }
+    if (dropped === null && reachable && remindQuestionHolder(runtime, messageId)) {
+      return 'reminded'
     }
     if (sending.has(messageId)) {
       return 'sending'

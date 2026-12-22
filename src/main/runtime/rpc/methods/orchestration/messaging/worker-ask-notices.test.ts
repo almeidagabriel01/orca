@@ -416,3 +416,14 @@ it('ends a wait note only when the coordinator terminal closes', async () => {
 
   expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
 })
+
+it('answers the question when the coordinator replies to the reminder itself', async () => {
+  const { db, run, take, endTurn, reply } = setupCoordinator(reachableChat)
+  const { id } = askFrom(db, run.id)
+  await take(id)
+  await endTurn()
+
+  await reply(`msg_reminder_${id}`)
+
+  expect(db.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
+})

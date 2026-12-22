@@ -2,6 +2,10 @@
 
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 
+export function questionReminderId(questionId: string): string {
+  return `msg_reminder_${questionId}`
+}
+
 /** False when this question was already reminded: the reminder's own id is the durable record. */
 export function remindQuestionHolder(
   runtime: Pick<OrcaRuntimeService, 'getOrchestrationDb' | 'notifyMessageArrived'>,
@@ -10,7 +14,7 @@ export function remindQuestionHolder(
   askerDispatchId?: string
 ): boolean {
   const db = runtime.getOrchestrationDb()
-  const id = `msg_reminder_${questionId}`
+  const id = questionReminderId(questionId)
   const asked = db.getMessageById(questionId)
   if (!asked || db.getMessageById(id)) {
     return false

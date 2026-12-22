@@ -36990,6 +36990,7 @@
       "title": "Regras aprendidas",
       "empty": "Nenhuma regra aprendida ainda. A fila grava uma quando os jobs ficam muito mais lentos que o normal.",
       "load": "PSI de CPU ≥ {{value0}}% com ≥ {{value1}} jobs pesados",
+      "io": "PSI de disco ≥ {{value0}}% com ≥ {{value1}} jobs pesados",
       "pair": "Juntos: {{value0}}",
       "seen": "{{value0}}x, última {{value1}}",
       "delete": "Apagar"

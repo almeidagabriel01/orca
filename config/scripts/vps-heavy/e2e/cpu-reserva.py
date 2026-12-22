@@ -294,7 +294,7 @@ def main(t):
         (b.state / "config/native.json").write_text(json.dumps({"tune": {"histCutoffTs": now - 3600}}))
         assert [r["id"] for r in g["rules_live"](now)] == ["nova"], g["rules_live"](now)
         g["rules_learn"]({"factor": "cpu-fila", "hw": [12, 49152], "t": now, "psi": {"cpu": 80}, "heavy": 3})
-        assert all(r.get("v") == 2 for r in json.loads(Path(g["RULES"]).read_text())["rules"]), "regra nova grava a versão"
+        assert {r["id"]: r.get("v") for r in json.loads(Path(g["RULES"]).read_text())["rules"]} == {"nova": 2, "load-12c": 3}, "regra nova grava a versão"
     check("regra aprendida antes do teto por processos ou da data de corte não vale mais", old_rules)
 
 if __name__ == "__main__":

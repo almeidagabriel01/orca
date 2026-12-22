@@ -36597,6 +36597,7 @@
       "title": "Learned rules",
       "empty": "No learned rule yet. The queue writes one when jobs get much slower than normal.",
       "load": "CPU pressure ≥ {{value0}}% with ≥ {{value1}} heavy jobs",
+      "io": "Disk pressure ≥ {{value0}}% with ≥ {{value1}} heavy jobs",
       "pair": "Together: {{value0}}",
       "seen": "{{value0}}x, last {{value1}}",
       "delete": "Delete"

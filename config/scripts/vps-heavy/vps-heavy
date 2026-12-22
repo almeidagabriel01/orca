@@ -912,7 +912,8 @@ def cited_mtime(d):  # arquivo citado no comando (script, cena, config) mudado p
 
 def estimate_family(d, h, related=()):  # estimativa + se é sensível a tempo (aprendido ou pela regex)
     e = family_est(d, h, related)
-    return {**e, "sensitive": sensitive_of(d, h, related)}
+    w = [r["wMBs"] for r in h[-max(1, int(tune("histN"))):] if r.get("wMBs") is not None]
+    return {**e, "sensitive": sensitive_of(d, h, related), **({"wMBs": pctl(w, 0.5)} if w else {})}
 def sensitive_of(d, h, related):  # e2e, tela, emulador: sob disputa passa do tempo, repete e falha. Aprende pela inflação do núcleo-min da família
     # lista de arquivos que muda (<files>) muda o custo por desenho: não ensina inflação
     cm = sorted(r["cpu"] * r["durationS"] for r in list(h) + [x for x in related if isinstance(x, dict)] if r.get("cpu") is not None and r.get("durationS", 0) >= 60 and "<files>" not in r.get("k", ""))
@@ -1084,6 +1085,7 @@ def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (h
     if (parts := parts_of(d)): r["parts"] = parts
     if group_of(d): r["group"] = group_of(d)
     if RUN_LOAD.get("dockerMB"): r.update(dockerMB=RUN_LOAD["dockerMB"], stack=stack_of(d) or "docker")  # 0 = pilha de outro job: não ensina
+    if LINUX and "wB" in RUN_LOAD: r["wMBs"] = round(RUN_LOAD["wB"] / 1e6 / max(dur, 1), 2)  # MB/s gravados: a regra de disco só segura quem grava
     if RUN_LOAD.get("n"): r.update(psiAvg=round(RUN_LOAD["psi"] / RUN_LOAD["n"], 1), lpcAvg=round(RUN_LOAD["lpc"] / RUN_LOAD["n"], 2), lpcMax=round(RUN_LOAD["lpcMax"], 2))
     hist_write(r)
 
@@ -1385,6 +1387,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         if spent >= 1: st["last"] = now
         writes = {x: written_bytes(x) for x in t} if LINUX else {}
         delta = sum(max(0, n - st.get("writes", {}).get(x, 0)) for x, n in writes.items())
+        RUN_LOAD["wB"] = RUN_LOAD.get("wB", 0) + delta
         st["writes"], rate = writes, int(delta / max(now - st["t"], 1))
         cpu_now, st["t"] = spent / max(now - st["t"], 1), now
         with Control():
@@ -1895,7 +1898,7 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
         scores = {k: round(min(1.0, max(0.0, v)), 2) for k, v in scores.items()}
         case = {"t": int(now), "hw": [ncpu, mem], "ratio": ratio, "psi": {k: s.get(k, 0) for k in ("cpu", "mem", "memFull", "io", "ioSome", "ioSome60")} | {"cpu": psi_},
                 "loadPerCore": s.get("load"), "swapPct": s.get("swapPct"), "availMB": s.get("availMB"), "heavy": heavy, "jobs": jobs, "queueNeed": need,
-                "outside": out, "factor": factor, "scores": scores, **({"culprit": {k: culprit[k] for k in ("pid", "key", "need", "got")}} if culprit else {})}
+                "outside": out, "diskMBs": round(disk_mbs(), 1), "ioShare": jload(SLOW, {}).get("ioShare"), "factor": factor, "scores": scores, **({"culprit": {k: culprit[k] for k in ("pid", "key", "need", "got")}} if culprit else {})}
         hist_write(case, f"{Q}/slow-cases.jsonl")
         brake_log("slow-case", culprit["pid"] if culprit else 0, f"fator provável: {factor}" + (f"; culpado: job {culprit['pid']} usa {culprit['got']:g} núcleos (estimativa {culprit['need']:g})" if culprit else ""), scores=scores)
         return case
@@ -1906,11 +1909,41 @@ TUNE_DEF.update({
     "ruleMinHits": 2,  # a regra só vale depois de tantas ocorrências (um mau momento não é regra)
 })
 RULES = f"{CONF}/learned-rules.json"  # {"rules": [...]}: legível e apagável no painel do Orca
-RULE_V = 2  # regras aprendidas com a CPU real do escopo e o teto por processos; as de antes (sem "v") não valem mais
+RULE_V = 3  # limite pela mediana dos casos e disco só com carga da fila; as load/io de antes (o menor valor já visto) não valem mais, nem as anuladas à mão
+RULE_STEP = 5  # os PSI das regras andam de 5 em 5
 def rules_live(now):  # regras dentro do prazo, aprendidas depois da data de corte do histórico e com o teto por processos
     cut = tune("histCutoffTs")
     return [r for r in jload(RULES, {}).get("rules", []) if now - r.get("last", 0) <= tune("ruleTtlH") * 3600
-            and r.get("v", 1) >= RULE_V and r.get("first", 0) >= cut]
+            and r.get("v", 1) >= (2 if r.get("kind") == "pair" else RULE_V) and r.get("first", 0) >= cut]
+def rule_fit(r):  # limites e texto da regra: a mediana dos casos guardados, mais o que rodou sem dano (up)
+    if r["kind"] == "pair": return r
+    mid = lambda i: pctl([x[i] for x in r["seen"]], 0.5)
+    k, what, harm = ("cpuPsi", "CPU PSI", "tudo ficou lento") if r["kind"] == "load" else ("ioPsi", "IO PSI", "o disco travou")
+    r.update({k: mid(0) + r.get("up", 0), "heavy": mid(1), **({"mbs": mid(2)} if r["kind"] == "io" else {})})
+    r["why"] = f"com {what} a partir de {r[k]}% e {r['heavy']} pesados rodando, {harm}"
+    return r
+def rules_loosen(st, now, psi_, io_):  # rodou no limite da regra sem lentidão por slowReleaseS: o limite sobe; regra de versão antiga sai do arquivo
+    rules, ok = rules_live(now), st.setdefault("ruleOk", {})
+    stale = len(rules) < len(jload(RULES, {}).get("rules", []))
+    n = sum(1 for d in running_jobs() if not is_fast(d) and not is_short(d) and not is_idle(d) and not d.get("hold") and not paused_marker(d["pid"]))
+    up = []
+    for r in rules:
+        cur, lim = (psi_, max(r.get("cpuPsi", 0), tune("slowPsi"))) if r["kind"] == "load" else (io_, max(r.get("ioPsi", 0), tune("slowIoPsi")))
+        if r["kind"] == "pair" or cur < lim or n < max(2, r["heavy"] - 1): ok.pop(r["id"], None)
+        elif now - ok.setdefault(r["id"], now) >= tune("slowReleaseS"): up.append(r["id"]); ok.pop(r["id"])
+    if not up and not stale: return
+    with Control(RULES + ".lock"):
+        rules = rules_live(now)
+        for r in rules:
+            if r["id"] in up: r["up"] = r.get("up", 0) + RULE_STEP; rule_fit(r)
+        save(RULES, json.dumps({"rules": rules}, ensure_ascii=False, indent=1))
+def disk_share(st, now):  # fração do que a máquina grava em disco que é da fila; None: sem leitura. Contêiner fica fora da conta (só erra para não culpar a fila)
+    if SD: return jload(f"{SD}/fake-brake.json", {}).get("ioShare")
+    try: kb = next(int(l.split()[1]) for l in open("/proc/vmstat") if l.startswith("pgpgout "))
+    except (OSError, StopIteration, ValueError): return None
+    t0, kb0 = st.get("diskOut") or (now, kb); st["diskOut"] = [now, kb]
+    return round(min(1.0, disk_mbs() * 1000 * (now - t0) / (kb - kb0)), 2) if kb > kb0 and now > t0 else None
+def disk_mbs(): return sum(d.get("writeBps") or 0 for d in running_jobs() if not paused_marker(d["pid"])) / 1e6
 def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo legível, editável no painel)
     if not case or case.get("culprit"): return  # um job da fila passou da parte dele: o limite age nele (cpu_cap_pass); regra geral barraria todos
     f, hw, t = case.get("factor"), list(case["hw"]), case.get("t") or time.time()
@@ -1918,15 +1951,16 @@ def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo l
     queue = sum(max(j.get("need") or 0, j.get("got") or 0) for j in case.get("jobs", []))
     if f == "cpu-fora" or sum(o["cpu"] for o in (case.get("outside") or {}).values()) / 100 > queue: return  # a carga é de fora: a fila não leva a culpa
     if f in ("cpu-fila", "cpu-fora"):
-        cpu, heavy = int((case.get("psi") or {}).get("cpu", 0) // 5 * 5), int(case["heavy"])
+        cpu, heavy = int((case.get("psi") or {}).get("cpu", 0) // RULE_STEP * RULE_STEP), int(case["heavy"])
         if cpu < tune("slowPsi"): return  # abaixo do limiar de lentidão da máquina não é gatilho
-        new = {"id": f"load-{hw[0]}c", "kind": "load", "cpuPsi": cpu, "heavy": heavy, "why": f"com CPU PSI a partir de {cpu}% e {heavy} pesados rodando, tudo ficou lento"}
+        new = {"id": f"load-{hw[0]}c", "kind": "load", "seen": [[cpu, heavy]]}
     elif f == "disco":
         p_ = case.get("psi") or {}
-        iop = int(max(p_.get("ioSome", 0), p_.get("ioSome60", 0), p_.get("io", 0)) // 5 * 5)
+        iop = int(max(p_.get("ioSome", 0), p_.get("ioSome60", 0), p_.get("io", 0)) // RULE_STEP * RULE_STEP)
         heavy = int(case["heavy"])
+        if (case.get("ioShare") or 0) < 0.5: return  # git, npm e agentes de fora gravam mais que a fila (ou sem prova): segurar a fila não resolve
         if iop < tune("slowIoPsi"): return  # IO PSI abaixo do limiar de disco travado da máquina não é gatilho
-        new = {"id": f"io-{hw[0]}c", "kind": "io", "ioPsi": iop, "heavy": heavy, "why": f"com IO PSI a partir de {iop}% e {heavy} pesados rodando, o disco travou"}
+        new = {"id": f"io-{hw[0]}c", "kind": "io", "seen": [[iop, heavy, case.get("diskMBs") or 0]]}
     elif f == "combinacao":
         cl = sorted({j["cls"] for j in case.get("jobs", []) if j.get("cls") and (j.get("pace") or 0) > 1.5})[:2]  # ponytail: um par por caso; mais de dois vira o primeiro par
         if len(cl) < 2: return
@@ -1937,15 +1971,14 @@ def rules_learn(case):  # generaliza o caso numa regra por condição (arquivo l
         for r in rules:
             if r["id"] == new["id"]: old = r
         if old:
-            old.update(hits=old.get("hits", 1) + 1, last=t, why=new["why"])
-            if new["kind"] == "load": old.update(cpuPsi=min(old["cpuPsi"], new["cpuPsi"]), heavy=min(old["heavy"], new["heavy"]))
-            elif new["kind"] == "io": old.update(ioPsi=min(old["ioPsi"], new["ioPsi"]), heavy=min(old["heavy"], new["heavy"]))
-        else: rules.append({**new, "hits": 1, "first": t, "last": t, "hw": hw, "v": RULE_V})
+            old.update(hits=old.get("hits", 1) + 1, last=t)
+            if new["kind"] != "pair": old.update(seen=(old["seen"] + new["seen"])[-20:], up=0); rule_fit(old)  # dano de novo: o que afrouxou volta
+        else: rules.append(rule_fit({**new, "hits": 1, "first": t, "last": t, "hw": hw, "v": RULE_V}))
         save(RULES, json.dumps({"rules": rules}, ensure_ascii=False, indent=1))
 def run_class(d):  # classe do comando (vitest, playwright, tsc...) para as regras por par
     m = tuned_rx("classRx", re.I).search(job_text(d)); return m.group(0).lower() if m else None
 def rule_wait(d, e, n, now, room=False):  # regra aprendida que a admissão deste job agora montaria de novo: espera {code: "rule", ...}; None passa; room: o job cabe nos núcleos livres
-    if n == 0: return None
+    if n < max(1, tune("slowKeepJobs")) or room and is_top(d): return None  # regra aprendida nunca leva a fila a 1 pesado, e a entrega com núcleo livre não espera por ela
     try: rules = [r for r in rules_live(now) if r.get("hits", 0) >= tune("ruleMinHits") and r.get("hw", [0])[0] == hardware()[0]]
     except Exception: return None
     if not rules: return None
@@ -1953,9 +1986,12 @@ def rule_wait(d, e, n, now, room=False):  # regra aprendida que a admissão dest
     for r in rules:
         if r["kind"] in ("load", "io") and r.get("heavy", 0) < 2: continue  # regra de 1 pesado barraria a fila inteira
         if r["kind"] == "load":
-            if not room and cpu_psi() >= max(r["cpuPsi"], tune("slowPsi")) and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}  # PSI sem falta de núcleo (leque na cota) não segura
+            cur, lim = cpu_psi(), max(r["cpuPsi"], tune("slowPsi"))
+            if not room and cur >= lim and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": f"{r['why']}; agora CPU PSI {cur:g}% e {n} rodando"}  # PSI sem falta de núcleo (leque na cota) não segura
         elif r["kind"] == "io":
-            if io_psi() >= max(r["ioPsi"], tune("slowIoPsi")) and n + 1 >= r["heavy"]: return {"code": "rule", "id": r["id"], "why": r["why"]}
+            cur, lim = io_psi(), max(r["ioPsi"], tune("slowIoPsi"))
+            mine_ = e.get("wMBs") is not None and e["wMBs"] >= max(0.1, r["mbs"] / r["heavy"])  # grava ao menos a parte de um pesado no dia do dano; sem medida, não segura
+            if cur >= lim and n + 1 >= r["heavy"] and mine_ and (jload(SLOW, {}).get("ioShare") or 0) >= 0.5: return {"code": "rule", "id": r["id"], "why": f"{r['why']}; agora IO PSI {cur:g}% e {n} rodando"}
         elif r["kind"] == "pair":
             if mine is None: mine = run_class(d) or ""
             if mine not in r["classes"]: continue
@@ -2114,6 +2150,8 @@ def slow_pass(now):  # sob o avaliador único do freio: liga e desliga a lentid�
         try: case = slow_case(now, r, psi_); rules_learn(case if psi_ >= tune("slowPsi") or io_ >= tune("slowIoPsi") or (case or {}).get("factor") not in ("cpu-fila", "cpu-fora") else None)  # só pelo ritmo: sem regra de carga
         except Exception: pass
     elif st.get("on") and ok and now - st["okSince"] >= tune("slowReleaseS"): st.update(on=False); brake_log("slow-end", 0, "máquina aliviou")
+    st["ioShare"] = disk_share(st, now)
+    if not st.get("on") and not low: rules_loosen(st, now, psi_, io_)
     st.update(ratio=st.get("ratio") if r is None else r, psi=psi_, ioPsi=io_, ts=now)  # sem jobs medidos: fica a última razão
     save(SLOW, json.dumps(st))
 def settle_wait(d, e, n, sc, now, bs, sl):  # calma depois do vaivém do freio ou máquina lenta: pesado novo espera; mínimo garantido e curto conhecido passam

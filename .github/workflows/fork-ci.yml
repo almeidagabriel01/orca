@@ -215,6 +215,7 @@ jobs:
             cpu-reserva.py
             cpu-teto.py
             fake.py
+            fast-lane.py
             historico-corte.py
             lease-devolve.py
             lentidao-leve.py
@@ -224,12 +225,17 @@ jobs:
             mac-mao-dupla.py
             mac-rota.py
             medicao-carga.py
+            ordem.sh
+            pausa.sh
             regras.py
             reserva.py
           )
           for suite in "${suites[@]}"; do
             echo "::group::vps-heavy e2e: $suite"
-            python3 "config/scripts/vps-heavy/e2e/$suite"
+            if [[ "$suite" == *.sh ]]; then runner=bash; else runner=python3; fi
+            timeout 600 "$runner" "config/scripts/vps-heavy/e2e/$suite" | tee "$RUNNER_TEMP/suite.log"
+            # The shell suites print FAIL without a failing exit code.
+            if grep -q '^FAIL' "$RUNNER_TEMP/suite.log"; then exit 1; fi
             echo "::endgroup::"
           done
 

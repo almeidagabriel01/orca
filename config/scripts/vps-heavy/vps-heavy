@@ -3217,6 +3217,26 @@ def mac_moves(conf, d):  # e2e (macMoveGroups) pelo grupo dele ou pelo comando, 
     return bool({group_of(d), auto_group(d.get("cwd", ""), d.get("command", ""))} & set(conf.get("macMoveGroups") or []))
 def tmp_arg(argv, top=None): return next((m[0].rstrip(".:") for a in argv for m in VPS_PATH.finditer(a) if TMP_PATH.match(m[0]) and not (top and (m[0] + "/").startswith(top + "/"))), None)
 def tmp_why(p): return f"depende de {p}, que só existe na VPS"
+def mac_stay(conf, argv, job):  # "motivo. Conserto: ..." do job que iria ao Mac e só fica por um caminho de fora da worktree; None: nada a avisar
+    cwd = job.get("cwd") or os.getcwd(); top = git_out(cwd, "rev-parse", "--show-toplevel")
+    if not top or not conf["offload"] or not any(r["name"] == conf["macPeer"] for r in peers()): return None
+    files, bad = mac_files(conf, argv, top)
+    moves = mac_moves(conf, job)
+    tmp = moves and tmp_arg(argv, top)
+    if files is not None and not tmp: return None
+    text = script_text(job, cwd)
+    try:
+        if not (moves and mac_listed(conf, git_out(cwd, "remote", "get-url", "origin"))) and (not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], src_args_out(text))): return None
+    except re.error: return None
+    why = bad or tmp_why(tmp)
+    path = tmp if not bad else re.split(r": | cita | usa ", bad)[0]
+    if "parece segredo" in why: return f"{why}. Sem conserto: segredo não sai da VPS"
+    if "escreve ali" in why: fix = f"tire {path} do comando e mande o resultado para a saída (do Mac só voltam a saída e o código)"
+    elif " cita " in why: fix = f"ponha o arquivo citado em {top} e, em {path}, cite pelo caminho relativo"
+    elif "$HOME" in why: fix = f"tire $HOME de {path} e use caminho relativo a {top}"
+    else: fix = f"cp -r {path} {top}/ (fora do .gitignore) e use {top}/{os.path.basename(path.rstrip('/'))} no comando"
+    return f"{why}. Conserto: {fix}"
+
 def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
         if why is not None: why.append(reason)
@@ -4821,6 +4841,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         if back_at: mwhy = ["voltou do Mac: roda aqui"]
         if conf and not (hold or moved_from or exclusive or alone or lane or back_at or strict_text(argv or [])):
             src = mac_source(conf, argv, load(me) or {}, mwhy)
+            stay = None if dd["of"] else mac_stay(conf, argv, load(me) or {})
+            if stay: print(f"vps-heavy: este job não pode ir ao Mac: {stay}", file=sys.stderr, flush=True)
         if conf and not src and mwhy and not (hold or moved_from or lane):
             with Control(): mark_native(me, macWhy=mwhy[0])  # o ls diz por que este job não vai ao Mac
         mac_tries, mac_after, relet = 0, 0.0, False  # preparo do espelho que falhou: nova tentativa com espera crescente

@@ -16,7 +16,7 @@ def check(name, fn):
     except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:300]}", flush=True)
 
 def spawn(age, cmd=None):
-    p = subprocess.Popen(["bash", "-c", "sleep 60 & wait"], preexec_fn=lambda: os.nice(10)); PROCS.append(p)
+    p = subprocess.Popen(["bash", "-c", "sleep 60 & wait"], preexec_fn=lambda: os.nice(max(0, 10 - os.nice(0)))); PROCS.append(p)
     return {"pid": p.pid, "status": "running", "command": cmd or f"npm run build-{p.pid}", "cwd": "/tmp/x",
             "startedAt": int(Clock.t - age), "lastCpuAt": int(Clock.t), "cpuNow": 1.5, "rssMB": 1000,
             "est": {"memMB": 1000, "cpu": 1.5, "durationS": 1200, "p50S": 1200, "samples": 4}}
@@ -44,7 +44,13 @@ def main(t: Path):
 
     def io_psi_liga_lentidao_e_aprende_regra():
         # IO PSI some avg60 = 20.5% (>= slowIoPsi 15%), CPU PSI baixo
-        (state / "fake-brake.json").write_text(json.dumps({"cpu": 20, "load": 1.5, "ioSome": 12, "ioSome60": 20.5, "availMB": 24000}))
+        disk = {"cpu": 20, "load": 1.5, "ioSome": 12, "ioSome60": 20.5, "availMB": 24000}
+        for share in (None, 0.1):  # disco ocupado por quem é de fora da fila (ou sem prova): não é lentidão da fila
+            (state / "fake-brake.json").write_text(json.dumps({**disk, "ioShare": share}))
+            for _ in range(3): Clock.t += 65; g["slow_pass"](Clock.t)
+            assert not g["slow_state"]() and not Path(g["RULES"]).exists(), ("disco de fora", share)
+        (state / "fake-brake.json").write_text(json.dumps({**disk, "ioShare": 0.8}))  # a fila faz 80% da gravação
+        Clock.t += 5
         g["slow_pass"](Clock.t)
         assert not g["slow_state"](), "ainda não sustentou slowSustainS"
         Clock.t += 65

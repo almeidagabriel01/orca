@@ -227,8 +227,10 @@ jobs:
             medicao-carga.py
             ordem.sh
             pausa.sh
+            prioridade.py
             regras.py
             reserva.py
+            sobrecarga-io.py
           )
           for suite in "${suites[@]}"; do
             echo "::group::vps-heavy e2e: $suite"

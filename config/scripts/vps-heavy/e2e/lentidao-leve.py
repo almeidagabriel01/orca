@@ -150,7 +150,9 @@ def main(t):
     def no_ratio():
         assert "máquina lenta" in g["reason"]({"code": "slow", "ratio": None, "psi": 90, "n": 2, "min": 2}, {"cap": 9})
         g["save"](g["SLOW"], json.dumps({"on": True, "ratio": 0.3, "ts": 0})); g["running_jobs"] = lambda: []
-        g["slow_pass"](Clock.t); assert jload_slow(g)["ratio"] == 0.3, jload_slow(g)
+        g["slow_pass"](Clock.t); assert jload_slow(g)["ratio"] is None and g["slow_factor"]() == 1.0, ("medida velha expira", jload_slow(g))
+        g["save"](g["SLOW"], json.dumps({"on": True, "ratio": 0.3, "ratioAt": Clock.t - 60, "ts": 0}))
+        g["slow_pass"](Clock.t); assert jload_slow(g)["ratio"] == 0.3, ("dentro da janela a última razão vale", jload_slow(g))
     check("ls não quebra sem razão medida", no_ratio)
 
     def mac_slow():  # Mac sem PSI: carga por núcleo vira PSI; ritmo dos conhecidos liga a lentidão sem PSI alta

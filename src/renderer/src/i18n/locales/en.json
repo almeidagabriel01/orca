@@ -37378,7 +37378,7 @@
         },
         "slowKeepJobs": {
           "label": "Slow machine: guaranteed heavy jobs",
-          "description": "With this few heavy jobs running, slowness and the brake calm period never hold a new one. Short known commands always pass."
+          "description": "Heavy jobs the guaranteed minimum covers when the guaranteed cores are 0 (times processes per command). Under it, slowness and the brake calm period never hold a new job."
         },
         "flapWindowS": {
           "label": "Brake flapping window",

@@ -239,5 +239,37 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'Reserve for a starving first job',
     'The first job that waits for CPU, a slot or memory longer than this reserves the slot: new heavy jobs wait until it fits; one-process fast jobs still run. 0 = its typical duration.',
     { min: 0, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.prioReserveMaxS',
+    3600,
+    'admission',
+    'Priority job: longest CPU reserve',
+    'The first --priority job waiting for CPU holds back jobs that would delay it, for at most this long in a row. Jobs that end before it can start still run. 0 = off.',
+    { min: 0, step: 300, unit: 's' }
+  ),
+  num(
+    'tune.prioReserveGraceS',
+    300,
+    'admission',
+    'Priority job: reserve grace',
+    'When the job is this late and no running job explains the wait, its CPU reserve is released.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.prioReservePauseS',
+    600,
+    'admission',
+    'Priority job: pause between reserves',
+    'After a reserve is released, the queue runs freely for this long before reserving again.',
+    { min: 0, step: 60, unit: 's' }
+  ),
+  num(
+    'tune.slowKeepCores',
+    0,
+    'admission',
+    'Slow machine: guaranteed cores',
+    'While the heavy jobs of the queue take fewer cores than this, slowness never holds a new one. 0 = guaranteed heavy jobs times processes per command.',
+    { min: 0, step: 1 }
   )
 ]

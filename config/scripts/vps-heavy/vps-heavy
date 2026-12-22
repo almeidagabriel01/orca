@@ -1497,7 +1497,7 @@ def on_lock(d):  # rodando mas parado no lockf/flock (o filho ainda não lançou
     if not ext_lock(d): return False
     snap = snapshot(); kids = {}
     for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
-    return any(os.path.basename(snap[c]["args"].split()[0]) in ("lockf", "flock") and not kids.get(c) for c in kids.get(str(d.get("pid")), []))
+    return any(os.path.basename((snap[c]["args"].split() or [""])[0]) in ("lockf", "flock") and not kids.get(c) for c in kids.get(str(d.get("pid")), []))
 
 def meas_busy(run):  # com o que a medição não pode rodar junto: tudo que gasta agora, curtos e rápidos também
     return [d for d in run if not (is_idle(d) or on_lock(d) or d.get("extStopped") or paused_marker(d["pid"]))]
@@ -2354,7 +2354,7 @@ OUT_SKIP = re.compile(r"(?i)^(orca|claude|code|cursor|sshd|windowserver|vps-heav
 
 def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
     wr = {p for p, i in snap.items() if any(os.path.basename(x) in NAMES for x in i["args"].split()[:3]) or
-          (i["args"].split()[0].endswith("flock") and "vps-heavy.lock" in i["args"])}
+          ((i["args"].split() or [""])[0].endswith("flock") and "vps-heavy.lock" in i["args"])}
     try: wr |= {p for cs in docker_owned(snap).values() for c in cs for p in c["procs"]}  # processos de contêiner de um job
     except Exception: pass
     try: wr |= {str(d["watch"]) for d in running_jobs() if d.get("hold") and d.get("watch")}  # runner do Actions: a árvore vigiada é do hold, não "fora"
@@ -2380,10 +2380,10 @@ def scan_outside():  # pesados fora da fila (sem wrapper vivo como ancestral), a
     snap, m = snapshot(), {}
     inside = queue_ctx(snap)
     for p, i in snap.items():
-        if outside_rx.search(i["args"]) and not OUT_SKIP.match(os.path.basename(i["args"].split()[0])) and not inside(p): m[p] = i
+        if outside_rx.search(i["args"]) and not OUT_SKIP.match(os.path.basename((i["args"].split() or [""])[0])) and not inside(p): m[p] = i
     groups, kids = {}, {}
     for p, i in snap.items(): kids.setdefault(i["ppid"], []).append(p)
-    def launcher(p): return p in ("0", "1") or p not in snap or os.path.basename(snap[p]["args"].split()[0]).lstrip("-") in LAUNCHERS or bool(AGENT_RX.search(snap[p]["args"]))
+    def launcher(p): return p in ("0", "1") or p not in snap or os.path.basename((snap[p]["args"].split() or [""])[0]).lstrip("-") in LAUNCHERS or bool(AGENT_RX.search(snap[p]["args"]))
     def sub(r):  # a árvore inteira da raiz, não só o que casa o padrão
         out, todo = [], [r]
         while todo: x = todo.pop(); out.append(x); todo += kids.get(x, [])

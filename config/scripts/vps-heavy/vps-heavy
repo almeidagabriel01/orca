@@ -245,10 +245,20 @@ class Control:  # control.lock: flock bloqueante no arquivo, solto ao sair do bl
     def __enter__(self): self.fd = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o644); fcntl.flock(self.fd, fcntl.LOCK_EX); return self
     def __exit__(self, *e): os.close(self.fd)
 
+CHECK_ARGS = re.compile(r"\b(eslint|oxlint|oxfmt|prettier|tsc|vitest)(?=\s)[^;&|\n()`'\"$]*")
+def check_args_out(text):  # `eslint src e2e` cita a pasta e `playwright test --list` só lista: nenhum roda teste de tela
+    return CHECK_ARGS.sub(r"\1 ", re.sub(r"playwright test[^;&|\n]*\s--list\b", "", text))
+def called_scripts(cwd, cmd, argv=()):  # texto dos arquivos nos 3 primeiros argumentos (o script que o comando roda)
+    for x in (argv or [])[:3]:
+        if re.search(re.escape(x) + r"\s+(?:instalar|leve)\b", cmd): continue  # modos do portão que não sobem tela
+        p = os.path.join(cwd, x)
+        try:
+            if os.path.isfile(p) and os.path.getsize(p) < 262144: yield open(p, errors="ignore").read()
+        except OSError: pass
 # Dois check:changed do fork juntos esgotam a memória (~6 GB cada).
 def auto_group(cwd, text):
     try:
-        code = src_args_out(re.sub(r"(?m)(?:^|\s)#.*$", "", text))  # comentário e arquivo citado não rodam e2e (o supabase-local.sh cita "e2e" no cabeçalho)
+        code = check_args_out(src_args_out(re.sub(r"(?m)(?:^|\s)#.*$", "", text)))  # comentário e arquivo citado não rodam e2e (o supabase-local.sh cita "e2e" no cabeçalho)
         if tune("endToEndGroupRx") and re.search(tune("endToEndGroupRx"), code, re.I): return "e2e"  # quantos por vez: e2e_max
     except re.error: pass
     name = tune("autoGroupName")
@@ -321,11 +331,7 @@ def session_waiting(sess):  # jobs da sessão esperando na ordem (seguidor de de
     return sum(1 for p in read_order() if (j := load(p) or {}).get("session") == sess and j.get("status") == "waiting" and not j.get("dedupeOf") and alive(p))
 def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if not group:  # o check:changed pode estar dentro de um script: olha os primeiros argumentos que são arquivos
-        text = cmd
-        for x in (argv or [])[:3]:
-            try:
-                if os.path.isfile(x) and os.path.getsize(x) < 262144: text += "\n" + open(x, errors="ignore").read()
-            except OSError: pass
+        text = "\n".join([cmd] + [*called_scripts(cwd, cmd, argv)])
         group = auto_group(cwd, text)
     d = {"pid": pid, "status": "waiting", "slot": 0, "queuedAt": queued_at, "startedAt": None,
          "cwd": cwd, "command": cmd, "v": 3, "sched": SCHED, "group": group, "argv": argv, "movedFrom": moved_from, "movedTo": None, **(more or {})}
@@ -945,12 +951,12 @@ def sensitive_of(d, h, related):  # e2e, tela, emulador: sob disputa passa do te
     # lista de arquivos que muda (<files>) muda o custo por desenho: não ensina inflação
     cm = sorted(r["cpu"] * r["durationS"] for r in list(h) + [x for x in related if isinstance(x, dict)] if r.get("cpu") is not None and r.get("durationS", 0) >= 60 and "<files>" not in r.get("k", ""))
     if len(cm) >= 3 and cm[len(cm) // 2] > 0 and cm[-1] / cm[len(cm) // 2] >= tune("sensitiveInflate"): return True
-    try: return bool(re.search(tune("sensitiveRx"), job_text(d), re.I))
+    try: return bool(re.search(tune("sensitiveRx"), check_args_out(job_text(d)), re.I))
     except re.error: return False
 def is_sensitive(d):
     e = est_of(d)
     if "sensitive" in e: return bool(e["sensitive"])
-    try: return bool(re.search(tune("sensitiveRx"), d.get("command", ""), re.I))
+    try: return bool(re.search(tune("sensitiveRx"), check_args_out(d.get("command", "")), re.I))
     except re.error: return False
 def out_of_memory(r):  # sinal 9 com o swap quase vazio veio de uma parada: nem o kernel nem o earlyoom matam assim
     return bool(r.get("resourceFail")) and not (LINUX and r.get("swapPct") is not None and r["swapPct"] < tune("oomSwapPct"))
@@ -965,7 +971,7 @@ def family_est(d, h, related=()):
     h = [dict(r, memMB=int(r["memMB"] * tune("failMemFactor"))) if out_of_memory(r) else r for r in h]  # morreu por falta de recurso: o pico real foi maior
     if (parts := parts_of(d)) and any(r.get("parts") for r in h):  # 2 partes gastam o dobro de 1: corrige quem tem a medida
         h = [dict(r, memMB=int(r["memMB"] * parts / r["parts"]), cpu=min(hw[0], round((r.get("cpu") or 0) * parts / r["parts"], 2))) for r in h if r.get("parts")]
-    n, text = max(1, int(tune("histN"))), job_text(d)
+    n, text = max(1, int(tune("histN"))), check_args_out(job_text(d))
     tail = tuned_rx("tailRx").search(text)
     def pct(values, q):
         values = sorted(values)
@@ -2134,7 +2140,7 @@ def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à p
     press = on and (cpu_queued() or bool(critical_overload()))
     for d in run:
         cap, p = d.get("cpuCap"), d["pid"]
-        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), job_text(d), re.I)) and not tree_match(d["pid"], tune("capBuildRx"))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo; build sempre tem cota
+        try: exempt = bool(d.get("docker") or re.search(tune("sensitiveRx"), check_args_out(job_text(d)), re.I)) and not tree_match(d["pid"], tune("capBuildRx"))  # e2e/tela: cota estoura timeout; contêiner fica fora do escopo; build sempre tem cota
         except re.error: exempt = True
         calm = not press and now - (d.get("cpuCapAt") or 0) >= tune("capHoldS")
         if cap and (not on or not waiting or exempt or calm):

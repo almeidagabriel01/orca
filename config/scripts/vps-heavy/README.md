@@ -144,6 +144,10 @@ Comando que o filtro barra por texto: `macDeny`/`macAllow` no painel. O Mac usa 
 reconferida na VPS, sucesso não. A pasta `macMirrorRoot` é cache da fila; faxina de disco não precisa
 apagá-la (os espelhos velhos saem por `macMirrorDays`/`macMirrorKeep`).
 
+### O que é e2e para a fila
+
+O grupo `e2e` é de quem executa teste de tela (`tune.endToEndGroupRx`), no comando ou no script dos 3 primeiros argumentos. Não conta: `e2e` como pasta em `eslint`, `tsc`, `vitest` ou `prettier`; `playwright test --list`; os modos `leve` e `instalar` de qualquer `.sh`. A estimativa e o teto de CPU usam a mesma limpeza. O envio ao Mac (`macDeny`) segue mais rígido de propósito.
+
 ## O que muda na saída
 
 - `ls`: quem espera a fila do Orca aparece com "espera a vez na ordem" (`wait.code: order`), sem o

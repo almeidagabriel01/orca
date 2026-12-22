@@ -64,6 +64,15 @@ def main(t):
         wrap = "scripts/supabase-local.sh run -- /tmp/t.sh\n# Supabase local para a automação (testes, e2e, prints)\nexport E2E_SUPABASE_URL=$url  # o que web/e2e lê\nexec \"$@\""
         assert ag("/w", wrap) == "" and ag("/w", wrap + "\nnpx playwright test") == "e2e", "comentário do script não é e2e; código é"
         assert ag("/w", "node e2e/run-all.js") == "e2e" and ag("/w", "bash e2e/sessao.sh") == "e2e", "arquivo executado e script .sh continuam"
+        lint = "npx tsc --noEmit && npx eslint src worker e2e && npx vitest run --maxWorkers=2; echo FIM=$?"
+        assert ag("/w", lint) == "" and ag("/w", "npx vitest run e2e") == "" and ag("/w", lint + " && npx playwright test") == "e2e", "pasta e2e como argumento de lint e teste de unidade não é e2e"
+        assert not g["is_sensitive"]({"command": lint}) and g["is_sensitive"]({"command": "npx playwright test"}), "a estimativa também não o trata como tela"
+        assert ag("/w", "cd web && npx playwright test --list --reporter=json") == "", "listar não executa"
+        w = Path(tempfile.mkdtemp()); (w / "web").mkdir(); enq = lambda cmd: ag(str(w), "\n".join([cmd, *g["called_scripts"](str(w), cmd, cmd.split())]))
+        (w / "banco.sh").write_text("# testes, e2e, prints\nexec \"$@\"\n"); (w / "web/job.sh").write_text("npx eslint e2e\nfoto() { npx playwright test -g \"$1\"; }\n")
+        (w / "web/lint.sh").write_text("npx eslint src e2e\n"); (w / "portao.sh").write_text("npx eslint src e2e\nnpx playwright test $arquivos\n")
+        assert enq("bash web/job.sh") == "e2e" and enq("bash web/lint.sh") == "" and ag("/w", "cd e2e && npm test") == "e2e", "vale o que o script roda"
+        assert [enq("bash portao.sh " + m) for m in ("e2e", "", "leve", "instalar")] == ["e2e", "e2e", "", ""], "modos leves do portão não sobem tela"
         (state / "config" / "native.json").write_text(json.dumps({"tune": {"endToEndGroupRx": ""}}))
         try: assert ag("/w", "npx playwright test") == "", "vazio desliga"
         finally: (state / "config" / "native.json").unlink()

@@ -122,6 +122,9 @@ def main(t: Path):
         assert walk([{**leque, "pid": os.getpid() + i} for i in range(3)]) == [], "3 jobs passando da parte: trava total"
         for why, brake, kw in (("disco", None, {"ioSome": 20}), ("carga extrema", None, {"load": 6.4}), ("latência", None, {"latMs": 2000}), ("memória travada", None, {"memFull": 40}), ("freio de memória", {"over": True, "cpuOnly": False}, {})):
             sinais(brake, **kw); assert walk([leque]) == [], f"travamento de verdade ({why}): ninguém entra"
+        for share, io, want in ((0.02, 20, ["7302", "7304"]), (0.8, 20, []), (0.02, 65, [])):  # disco de fora não fecha a porta; da fila, ou muito alto, fecha
+            Path(g["SLOW"]).write_text(json.dumps({"ioShare": share, "ts": Clock.t})); sinais(ioSome=io); assert walk([leque]) == want, ("disco", share, io, walk([leque]))
+        Path(g["SLOW"]).unlink()
         sinais(); Path(g["BRAKE_STATE"]).unlink(); assert walk([leque]) == [], "sem medida fresca: fechado"
         sinais(); (state / "config" / "native.json").write_text(json.dumps({"tune": {"screenRx": "("}}))
         try: assert walk([leque]) == [], "regex inválida: fechado, sem erro na fila"

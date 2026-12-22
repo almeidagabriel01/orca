@@ -37729,7 +37729,7 @@
         },
         "slowKeepJobs": {
           "label": "Máquina lenta: pesados garantidos",
-          "description": "Com tão poucos pesados rodando, a lentidão e a calma do freio nunca seguram um novo. Comando curto conhecido sempre passa."
+          "description": "Pesados que o mínimo garantido cobre quando os núcleos garantidos são 0 (vezes os processos por comando). Abaixo dele, a lentidão e a calma do freio nunca seguram um novo."
         },
         "flapWindowS": {
           "label": "Janela do vaivém do freio",

@@ -160,7 +160,7 @@ export const SLOW_PARAMS: ParamDef[] = [
     2,
     'admission',
     'Slow machine: guaranteed heavy jobs',
-    'With this few heavy jobs running, slowness and the brake calm period never hold a new one. Short known commands always pass.',
+    'Heavy jobs the guaranteed minimum covers when the guaranteed cores are 0 (times processes per command). Under it, slowness and the brake calm period never hold a new job.',
     { min: 1, step: 1 }
   ),
   num(

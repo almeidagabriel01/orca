@@ -16,7 +16,7 @@ def check(name, fn):
     except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:300]}", flush=True)
 
 def spawn(age, cmd=None):
-    p = subprocess.Popen(["bash", "-c", "sleep 60 & wait"], preexec_fn=lambda: os.nice(10)); PROCS.append(p)
+    p = subprocess.Popen(["bash", "-c", "sleep 60 & wait"], preexec_fn=lambda: os.nice(max(0, 10 - os.nice(0)))); PROCS.append(p)
     return {"pid": p.pid, "status": "running", "command": cmd or f"npm run build-{p.pid}", "cwd": "/tmp/x",
             "startedAt": int(Clock.t - age), "lastCpuAt": int(Clock.t), "cpuNow": 1.5, "rssMB": 1000,
             "est": {"memMB": 1000, "cpu": 1.5, "durationS": 1200, "p50S": 1200, "samples": 4}}
@@ -40,11 +40,18 @@ def main(t: Path):
     for j in jobs: g["save_job"](j)
     g["running_jobs"] = lambda: [j for j in jobs if j["status"] == "running"]
     g["is_wrapper"] = lambda p: str(p) in {str(j["pid"]) for j in jobs}
+    g["outside_totals"] = lambda: {}  # a CPU real de fora da fila mudaria o fator provável do caso
     base = Clock.t
 
     def io_psi_liga_lentidao_e_aprende_regra():
         # IO PSI some avg60 = 20.5% (>= slowIoPsi 15%), CPU PSI baixo
-        (state / "fake-brake.json").write_text(json.dumps({"cpu": 20, "load": 1.5, "ioSome": 12, "ioSome60": 20.5, "availMB": 24000}))
+        disk = {"cpu": 20, "load": 1.5, "ioSome": 12, "ioSome60": 20.5, "availMB": 24000}
+        for share in (None, 0.1):  # disco ocupado por quem é de fora da fila (ou sem prova): não é lentidão da fila
+            (state / "fake-brake.json").write_text(json.dumps({**disk, "ioShare": share}))
+            for _ in range(3): Clock.t += 65; g["slow_pass"](Clock.t)
+            assert not g["slow_state"]() and not Path(g["RULES"]).exists(), ("disco de fora", share)
+        (state / "fake-brake.json").write_text(json.dumps({**disk, "ioShare": 0.8}))  # a fila faz 80% da gravação
+        Clock.t += 5
         g["slow_pass"](Clock.t)
         assert not g["slow_state"](), "ainda não sustentou slowSustainS"
         Clock.t += 65
@@ -72,6 +79,26 @@ def main(t: Path):
         assert w["9100"] and w["9100"]["code"] == "overload", w
         assert "sobrecarga crítica" in g["reason"](w["9100"], {"cap": 9})
     check("sobrecarga crítica (load/núcleo + CPU/IO PSI) trava novas admissões inclusive piso", sobrecarga_critica_trava_admissao_inclusive_piso)
+
+    def disco_de_fora():  # 22/12 13:31: fstrim e restic, IO PSI 30%, CPU em 8,5 de 12 e 31 GB livres
+        def sinais(share, io=30, age=0, cpu=50):
+            sig = {"cpu": cpu, "load": 3.5, "ioSome": io, "availMB": 31000}
+            (state / "fake-brake.json").write_text(json.dumps(sig)); Path(g["SLOW"]).write_text(json.dumps({"ioShare": share, "ts": Clock.t - age}))
+            assert bool(g["critical_overload"]()) == bool(g["critical_overload"](sig)), "com e sem sinais prontos: a mesma conta"
+            return g["critical_overload"]()
+        (state / "fake-cpu").write_text("8.5"); slow = Path(g["SLOW"]).read_text()
+        try:
+            assert not sinais(0.02), "disco de fora da fila não trava a admissão"
+            w, _ = g["admit_walk"](["9100"], lambda _p: False, []); assert w["9100"] is None, w
+            assert "CPU PSI" in sinais(0.02, cpu=73)[0] and len(sinais(0.02, cpu=73)) == 1, "a CPU segue travando"
+            assert sinais(0.8), "a fila faz o disco: trava"
+            assert sinais(0.02, io=65), "PSI de E/S muito alta: trava seja de quem for"
+            assert sinais(None) and sinais(0.02, age=600), "sem medida fresca de quem grava: trava"
+            (state / "fake-cpu").write_text("11.5")
+            assert (sinais(0.02), any("IO PSI" in x for x in g["fast_pressure"]()))[1] is False, "faixa rápida: a mesma conta"
+            assert (sinais(0.8), any("IO PSI" in x for x in g["fast_pressure"]()))[1] is True
+        finally: (state / "fake-cpu").write_text("1.0"); Path(g["SLOW"]).write_text(slow)
+    check("disco de fora da fila não trava a admissão; muito alto ou sem medida, trava", disco_de_fora)
 
     def alivio_rapido_sem_esperar_120s():
         (state / "fake-brake.json").write_text(json.dumps({"cpu": 73.5, "load": 4.45, "ioSome": 20.5, "availMB": 24000}))
@@ -111,4 +138,8 @@ with tempfile.TemporaryDirectory() as d:
         for p in PROCS:
             try: subprocess.run(["pkill", "-P", str(p.pid)]); p.kill(); p.wait()
             except OSError: pass
+        subprocess.run(["pkill", "-KILL", "-P", str(os.getpid())])  # o `_guard` da pausa ainda grava em state e quebra a limpeza
+        try:
+            while True: os.wait()
+        except ChildProcessError: pass
 sys.exit(1 if FAILED else 0)

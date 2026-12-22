@@ -106,6 +106,15 @@ def main(t):
     hist.unlink(); job()
     (Path(s["MOVE"]) / str(os.getpid())).write_text("{}")
     ok("outro job indo ao Mac agora: um envio por vez", s["mac_move"]("4242", conf) == (None, "outro job está indo ao Mac agora"))
+    # 22/12: o 1960133 rodava no Mac havia 16 min, com a marca ainda em move/, e ninguém mais ia
+    gone = Path(s["JOBS"]) / f"{os.getpid()}.json"
+    moved = lambda **kw: gone.write_text(json.dumps({"pid": os.getpid(), "status": "moved", "movedTo": {"peer": "mac"}, **kw}))
+    busy = lambda: s["mac_move"]("4242", conf)[1] == "outro job está indo ao Mac agora"
+    moved(movedAt=time.time()); ok("saiu daqui agora e o Mac ainda não o mostrou: segue um envio por vez", busy())
+    moved(movedAt=time.time(), macState="rodando no Mac"); ok("o que já roda no Mac não segura o próximo envio", not busy())
+    (Path(s["Q"]) / "mac-probe.json").unlink(missing_ok=True)
+    moved(); ok("marca de wrapper antigo, sem hora: não segura", not busy())
+    (Path(s["Q"]) / "mac-probe.json").unlink(missing_ok=True); gone.unlink()
     (Path(s["MOVE"]) / str(os.getpid())).unlink()
     pr = Path(s["Q"]) / "mac-probe.json"
     pr.write_text(json.dumps({"t": time.time()}))

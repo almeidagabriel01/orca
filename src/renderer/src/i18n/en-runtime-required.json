@@ -4020,6 +4020,10 @@
           "description": "The duration estimate is the median multiplied by this.",
           "label": "Duration factor"
         },
+        "etaTailPct": {
+          "description": "Share of past forecast errors left out at each end of the range.",
+          "label": "Forecast range cut"
+        },
         "failMemFactor": {
           "description": "A command that failed for memory is estimated this many times larger.",
           "label": "Memory factor after a resource failure"
@@ -4223,6 +4227,14 @@
         "overrunLogS": {
           "description": "Least time between two warnings about the same job in brake.log.",
           "label": "Repeat the overrun warning after"
+        },
+        "paceAfterS": {
+          "description": "A job that prints \"done/total\" is forecast by its own pace after running this long.",
+          "label": "Use own pace after"
+        },
+        "paceRx": {
+          "description": "Pattern for \"done/total\" in the job output. The first group is done, the second is total.",
+          "label": "Progress pattern"
         },
         "prioPauseS": {
           "description": "Longest time a priority project may pause the others.",

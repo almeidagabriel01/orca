@@ -37748,6 +37748,18 @@
           "label": "Regras aprendidas: validade",
           "description": "Regra aprendida que não se repetiu por tantas horas é ignorada e some na próxima gravação."
         },
+        "paceAfterS": {
+          "label": "Usar o próprio ritmo após",
+          "description": "O job que escreve \"feito/total\" é previsto pelo próprio ritmo depois de rodar este tempo."
+        },
+        "paceRx": {
+          "label": "Padrão do progresso",
+          "description": "Padrão de \"feito/total\" na saída do job. O primeiro grupo é o feito, o segundo é o total."
+        },
+        "etaTailPct": {
+          "label": "Corte da faixa da previsão",
+          "description": "Fração dos erros passados da previsão que fica fora em cada ponta da faixa."
+        },
         "ruleMinHits": {
           "label": "Regras aprendidas: ocorrências para valer",
           "description": "A regra só segura comando pesado novo depois de aprendida tantas vezes. Um mau momento não é regra."

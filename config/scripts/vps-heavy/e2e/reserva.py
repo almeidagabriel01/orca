@@ -255,6 +255,35 @@ def tests():
         for k in ("strictWaitS", "strictDrainS"): assert k not in w.g["TUNE_DEF"]
     check("chave antiga no native.json é ignorada sem erro", old_keys)
 
+    def pace():  # job que escreve n/total: o fim previsto vem do ritmo dele, sem o preparo; data, caminho e outro total não enganam
+        w = World(); g, t0 = w.g, Clock.t; d = w.add_run(600, ago=1800); pc = None
+        for n, at in ((1, 0), (2, 60), (11, 600)): pc = g["pace_step"](pc, f"\x1b[1A\x1b[2K[{n}/90] [chromium] a.e2e.ts:63:3\nlote 2/3\n", t0 + at)
+        assert (pc["total"], pc["n0"], pc["n"]) == (90, 1, 11), pc
+        assert g["pace_step"](None, "21/12/2026 src/3/90 v1.2/10.5 9/3", t0) is None
+        d["pace"] = pc
+        assert g["pace_left"](d, t0 + 600) == 79 * 60, g["pace_left"](d, t0 + 600)
+        assert g["pred_end"](d, t0 + 600) == t0 + 600 + 79 * 60
+        assert g["pace_left"]({**d, "startedAt": t0 + 400}, t0 + 600) is None, "antes de paceAfterS o ritmo ainda não vale"
+        (Path(g["OUT"]) / f"{d['pid']}.out").write_text("[12/90] x\n")
+        assert g["pace_read"](str(d["pid"]), pc, t0 + 660)["n"] == 12
+    check("previsão pelo ritmo do próprio job", pace)
+
+    def honest():  # sem ritmo: a faixa é a do erro real das estimativas, só com as que duraram mais do que o job já rodou; nunca 0 falso
+        w = World(); g = w.g
+        Path(g["HIST"]).write_text("".join(json.dumps({"t": Clock.t, "k": f"job {i}", "rc": 0, "durationS": 100 * i, "est": {"durationS": 1000, "samples": 4}}) + "\n" for i in range(1, 101)))
+        q = w.add(600); r = w.add_run(600, ago=1500); old = w.add_run(600, ago=60000)
+        assert g["eta_left"](q, Clock.t)[:3] == (600, 3000, 5400), g["eta_left"](q, Clock.t)  # razões de 0,1 a 10 sobre 600 s
+        lo, mid, hi, by = g["eta_left"](r, Clock.t)
+        assert by == "histórico" and 0 < lo < mid < hi <= 4500, (lo, mid, hi)
+        assert g["eta_left"](old, Clock.t) is None
+        g["is_wrapper"] = g["alive"] = lambda p: True
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out): g["op_ls"]("--json")
+        js = {j["pid"]: j for j in json.loads(out.getvalue())["jobs"]}
+        assert js[r["pid"]]["etaS"] == mid and js[r["pid"]]["etaRangeS"] == [lo, hi] and js[old["pid"]]["etaS"] is None, js[r["pid"]]
+        assert js[q["pid"]]["durRangeS"] == [600, 5400], js[q["pid"]]
+    check("previsão sem ritmo é uma faixa honesta", honest)
+
     def ls():
         w = World(); w.add_run(3000); m = w.meas(); x = w.add(9000)
         w.walk()

@@ -993,6 +993,54 @@ def unknown_cpu():  # CPU (núcleos) esperada de job sem histórico: percentil d
     return v
 def est_of(d): return d.get("est") or estimate(d)
 def trusted(e): return e.get("trusted", e["samples"])  # execuções que valem como histórico confiável (memória real, arquivo citado igual)
+TUNE_DEF.update({
+    "paceAfterS": 300,  # rodou isto (s) e escreve "n/total" na saída: a previsão passa a ser o ritmo do próprio job
+    "paceRx": r"(?<![\w./:-])(\d{1,6})\s?/\s?(\d{1,6})(?![\w/:-]|\.\d)",  # progresso na saída: (feito, total)
+    "etaTailPct": 0.1,  # a faixa da previsão deixa de fora esta fração de cada ponta do que o histórico mostra
+})
+def paused_s(pid):  # segundos que o job passou congelado até agora
+    m = paused_marker(pid)
+    return jload(f"{META}/{pid}.json", {}).get("pausedS", 0) + (time.time() - m["at"] if m else 0)
+def pace_step(pc, text, now, paused=0):  # progresso do job: 1ª e última contagem do mesmo total; o preparo antes da 1ª fica fora do ritmo
+    seen = {}
+    for a, b in tuned_rx("paceRx").findall(re.sub(r"\x1b\[[\d;]*[A-Za-z]", "", text)):
+        if 5 <= int(b) >= int(a): seen.pop(int(b), None); seen[int(b)] = int(a)
+    if not seen: return pc
+    total = pc["total"] if pc and pc["total"] in seen else list(seen)[-1]; n = seen[total]
+    if not pc or pc["total"] != total or n < pc["n"]: return {"total": total, "n0": n, "t0": now, "n": n, "p0": paused}
+    return {**pc, "n": n}
+def pace_read(me, pc, now):  # fim da saída copiada do job (Q/out); sem cópia não há o que ler
+    text = ""
+    for ext in ("out", "err"):
+        try:
+            with open(f"{OUT}/{me}.{ext}", "rb") as f: f.seek(max(0, os.fstat(f.fileno()).st_size - 16384)); text += f.read().decode(errors="replace") + "\n"
+        except OSError: pass
+    return pace_step(pc, text, now, paused_s(me)) if text else pc
+def pace_left(d, now):  # segundos que faltam pelo ritmo do próprio job; None: cedo ou sem progresso legível
+    pc = d.get("pace"); done = pc["n"] - pc["n0"] if pc else 0
+    if done < 3 or now - (d.get("startedAt") or now) < tune("paceAfterS"): return None
+    return max(0, int((pc["total"] - pc["n"]) * (now - pc["t0"] - (paused_s(d["pid"]) - pc["p0"])) / done))
+ETA_RATIOS = f"{Q}/eta-ratios.json"
+def eta_bucket(samples): return "0" if not samples else "1" if samples < 3 else "3" if samples < 10 else "10"
+def eta_ratios(samples):  # real ÷ estimado na entrada, dos jobs daqui com histórico parecido; refeito a cada slotRecalcS
+    st = jload(ETA_RATIOS, {})
+    if not 0 <= time.time() - st.get("t", 0) < tune("slotRecalcS"):
+        by = {}
+        for r in hist_rows():
+            e = r.get("est") or {}
+            if r.get("rc") == 0 and r.get("durationS") and e.get("durationS"): by.setdefault(eta_bucket(e.get("samples")), []).append(round(r["durationS"] / e["durationS"], 3))
+        st = {"t": time.time(), "by": {k: v[-300:] for k, v in by.items()}}; save(ETA_RATIOS, json.dumps(st))
+    v = st["by"].get(eta_bucket(samples), [])
+    return v if len(v) >= 20 else []
+def eta_left(d, now, e=None):  # (mínimo, provável, máximo, base) em segundos que faltam; None = passou de tudo o que se conhece
+    e, ran = e or est_of(d), max(0, now - (d.get("startedAt") or now) - (paused_s(d["pid"]) if d.get("startedAt") else 0))
+    if (x := pace_left(d, now)) is not None: return x, x, x, "ritmo"
+    if (rs := eta_ratios(e.get("samples"))):
+        left = [r * e["durationS"] - ran for r in rs if r * e["durationS"] > ran]  # só as que duraram mais do que este já rodou
+        return (*(int(pctl(left, q)) for q in (tune("etaTailPct"), 0.5, 1 - tune("etaTailPct"))), "histórico") if len(left) >= 5 else None
+    x = int(e["durationS"] - ran)
+    return (x, x, x, "estimativa") if x > 0 else None
+def eta_min(lo, hi): lo, hi = max(1, round(lo / 60)), max(1, -(-int(hi) // 60)); return f"entre {lo} e {hi} min" if hi > lo else f"~{hi} min"
 def is_short(d):  # rodando na faixa curta; a que passou muito da estimativa volta a ser pesada (teto, piso, pausa)
     if not d.get("short"): return False
     return time.time() - (d.get("startedAt") or time.time()) <= max(brake_conf(True)["shortMaxS"], tune("shortOverrun") * est_of(d)["durationS"])
@@ -1345,6 +1393,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 if box: d["dockerMB"] = box
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
                 if spent >= 1 or (dexec_stats and dexec_stats.get("running")) or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
+                if (pc := pace_read(me, d.get("pace"), now)): d["pace"] = pc
                 if d.get("lane") == "fast" and not is_fast(d) and not d.get("fastOverrun"):
                     d["fastOverrun"] = True
                     brake_log("fast-demote", me, f"faixa rápida passou de {tune('fastMaxS')}s: reclassificado para pesada")
@@ -1411,6 +1460,7 @@ def meas_busy(run):  # com o que a medição não pode rodar junto: tudo que gas
     return [d for d in run if not (is_idle(d) or on_lock(d) or d.get("extStopped") or paused_marker(d["pid"]))]
 def p90(e): return e.get("p90S", e["durationS"])
 def pred_end(d, now):  # fim previsto de um job rodando; estourou o p90: falta uma fração do que já rodou
+    if (left := pace_left(d, now)) is not None: return now + left
     start = d.get("startedAt") or now; end = start + p90(est_of(d))
     return end if end > now else now + tune("strictOverrunFrac") * (now - start)
 def meas_ready(q, blocked):  # só a máquina cheia a impede de começar?
@@ -2113,11 +2163,9 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "overload": lambda: "carga/PSI saírem da sobrecarga crítica",
             "pressure": lambda: "a pressão da máquina baixar ou o job rápido atual terminar",
             "docker-exec": lambda: f"um docker exec em {w['container']} terminar"}.get(c, lambda: None)()
-def left_s(r, now):  # segundos que faltam a um job rodando; None: sem histórico ou já passou da estimativa (não dá para dizer)
-    e = r.get("estimate") or {}
-    if not e.get("samples") or not r.get("startedAt") or r.get("hold"): return None
-    left = e["durationS"] - (now - r["startedAt"])
-    return int(left) if left > 0 else None
+def left_s(r, now):  # segundos que faltam a um job rodando; None: sem histórico ou já passou de tudo o que se conhece (não dá para dizer)
+    x = eta_left(r, now, r["estimate"]) if r.get("estimate") and r.get("startedAt") and not r.get("hold") else None
+    return x[1] if x and (x[3] != "estimativa" or r["estimate"].get("samples")) else None
 def forecast(wait, run, cap, now):  # {pid: (etaS, base)}; etaS None = sem previsão (base diz a condição). Só dá número quando a entrada depende de job terminar
     out, rel, free, n, unknown = {}, [], cap["freeMB"], sum(1 for j in run if not j.get("light")), False
     for j in run:
@@ -2132,7 +2180,9 @@ def forecast(wait, run, cap, now):  # {pid: (etaS, base)}; etaS None = sem previ
             f_, n_, k = free, n, 0
             short = lambda: need > f_ or n_ >= cap["cap"] or "budget" in w and not k  # faltam processos: ao menos um pesado termina
             while short() and k < len(rel): f_ += rel[k][1]; n_ -= 1; k += 1
-            if not short(): eta = rel[k - 1][0] if k else 0; out[p] = (eta, f"quando o job {rel[k - 1][2]['pid']} terminar" if k else "agora")
+            if not short():
+                eta = rel[k - 1][0] if k else 0; x = eta_left(rel[k - 1][2], now, rel[k - 1][2]["estimate"]) if k else None
+                out[p] = (eta, f"quando o job {rel[k - 1][2]['pid']} terminar" + (f", {eta_min(x[0], x[2])}" if x and x[2] > x[0] else "") if k else "agora")
             else: out[p] = (None, "nenhum job rodando tem estimativa para dizer quando libera; " + (base or ""))
             if eta is not None: free, n = f_ - need, n_ + 1; rel = rel[k:]
         elif c == "settle": eta = w["leftS"]; out[p] = (eta, "fim da calma do freio (no mínimo)")
@@ -2155,7 +2205,10 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
     for j in rd + [j for j in wait if not j["direct"]]:
         j["estimate"] = est_of(j); j["idle"] = is_idle(j)
         for k in ("rssMB", "cpuNow"): j.setdefault(k, None)
-    for j in rd: j["etaS"] = max(0, int(j["estimate"]["durationS"] - (now - (j.get("startedAt") or now))))
+    for j in rd + [j for j in wait if not j["direct"]]:
+        x = eta_left(j, now, j["estimate"]); ran = max(0, int(now - (j.get("startedAt") or now)))
+        if j["status"] == "running": j["etaS"] = x and x[1]  # passou de tudo o que se conhece: sem número, nunca um 0 falso
+        if x and x[3] != "estimativa": j.update(etaRangeS=[x[0], x[2]], durRangeS=[ran + x[0], ran + x[2]], etaBy=x[3])
     for j in run: j["light"] = j["direct"] or not holds_slot(j)  # flock direto: fora da conta do admit (rd)
     heavy = [str(j["pid"]) for j in wait if not j["direct"] and not j["lane"] and not j.get("dedupeOf")]
     heavy += [str(j["pid"]) for j in wait if not j["direct"] and j["lane"] and not j.get("dedupeOf")]  # rápidas transbordam no fim
@@ -2193,9 +2246,10 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
 def admit_tag(j):
     e = j.get("estimate")
     if not e: return ""
-    lo = max(1, round(e.get("p50S", e["durationS"]) / 60))
-    hi = max(1, round(e.get("p90S", e["durationS"]) / 60))
-    dur = "?" if not e["samples"] else f"~{lo}–{hi}m" if hi > lo else f"~{lo}m"
+    r = j.get("durRangeS")  # o que o histórico mostra de erro da estimativa, não só o p50–p90 da família
+    lo, hi = (max(1, round(x / 60)) for x in r or (e.get("p50S", e["durationS"]), e.get("p90S", e["durationS"])))
+    dur = "?" if not e["samples"] and not r else f"~{lo}–{hi}m" if hi > lo else f"~{lo}m"
+    if j["status"] == "running" and r: dur += f" (falta {eta_min(*j['etaRangeS'])}" + (f", ritmo {j['pace']['n']}/{j['pace']['total']})" if j["etaBy"] == "ritmo" else ")")
     return f"  {dur} {e['memMB'] / 1024:.1f}G" + (f"  ({j['reason']})" if j.get("reason") else "")
 
 # ---- hygiene ----------------------------------------------------------------------------------
@@ -4829,11 +4883,12 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             time.sleep(2)
         warned = False
         estimate_s = (load(me) or {}).get("est", {}).get("durationS", 0)
+        faixa = eta_left(load(me) or {}, time.time()) or (estimate_s,) * 3
         def warn(wait):
             nonlocal warned
             limit = tune("warnS")
             if not (warned or hold or dd["of"]) and limit and wait + estimate_s > limit:
-                print(f"vps-heavy: espera + execução estimadas em {(wait + estimate_s + 59) // 60:.0f} min. Rode em segundo plano para evitar o prazo do agente.", file=sys.stderr, flush=True)
+                print(f"vps-heavy: espera + execução: {eta_min(wait + faixa[0], wait + faixa[2])}. Rode em segundo plano para evitar o prazo do agente.", file=sys.stderr, flush=True)
                 warned = True
         warn(0)
         conf = native_conf()

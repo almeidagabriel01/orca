@@ -37355,6 +37355,18 @@
           "label": "Learned rules: lifetime",
           "description": "A learned rule that did not repeat for this many hours is ignored and dropped on the next write."
         },
+        "paceAfterS": {
+          "label": "Use own pace after",
+          "description": "A job that prints \"done/total\" is forecast by its own pace after running this long."
+        },
+        "paceRx": {
+          "label": "Progress pattern",
+          "description": "Pattern for \"done/total\" in the job output. The first group is done, the second is total."
+        },
+        "etaTailPct": {
+          "label": "Forecast range cut",
+          "description": "Share of past forecast errors left out at each end of the range."
+        },
         "ruleMinHits": {
           "label": "Learned rules: occurrences to apply",
           "description": "A rule only holds new heavy commands after it was learned this many times. One bad moment is not a rule."

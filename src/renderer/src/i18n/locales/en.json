@@ -37247,6 +37247,14 @@
           "label": "Measurement sampling interval",
           "description": "A measurement-by-text job is sampled this often."
         },
+        "measureBadS": {
+          "label": "Invalid measurement after",
+          "description": "A running measurement is stopped as invalid after this long under CPU or disk pressure caused with other work on the machine."
+        },
+        "measureCalmHoldS": {
+          "label": "Hold for a calm machine",
+          "description": "A measurement waiting for a calm machine holds new heavy jobs for up to this long. After that the queue moves on."
+        },
         "idleCaseTickS": {
           "label": "Idle case scan interval",
           "description": "Seconds between scans of the queue for idle cases."

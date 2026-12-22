@@ -143,8 +143,15 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
                                        a memória e só deixa passar pequenos (tune.smallS, VPS_HEAVY_SMALL_S) que caibam;
                                        rodando, só pequenos que caibam e a faixa rápida começam
      vps-heavy --alone <comando...>    medição (perf/medir e lighthouse entram sozinhos): esperando, reserva
-                                       uma hora (só entra job conhecido que termina antes); nada começa enquanto roda
+                                       os núcleos dela (tune.strictAlone true: a máquina toda, nada começa)
                                        (check:changed em orca-ref já entra no grupo orca-check)
+                                       Só começa com a máquina calma (PSI de CPU e IO abaixo de slowPsiOk e
+                                       slowIoPsiOk, sem lentidão); esperando, segura o pesado novo enquanto
+                                       esvaziar a fila puder acalmar, até tune.measureCalmHoldS. Rodando, só
+                                       entra quem cabe sem disputa. Contenção (critCpuPsi, critIoPsi com
+                                       critLoadPerCore ou slowRatio) com outro gastando a
+                                       máquina por tune.measureBadS: a medição é encerrada, sai 79
+                                       ("inválida por carga", em history.jsonl e brake.log). Rode de novo.
      vps-heavy --lane fast <comando...>  faixa rápida: vagas próprias (config/fast-slots, padrão 2), fora da ordem
                                        dos pesados; só espera um exclusivo no topo ou uma medição rodando;
                                        com as vagas rápidas cheias, entra pela admissão pesada atrás dos pesados
@@ -172,7 +179,14 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
                                        ou quando PID morre. Mesma K: substitui o dono anterior. Sai ≠0 se
                                        a espera for cancelada, o PID morrer ou passar VPS_HEAVY_WAIT.
                                        stop num hold com --cancel-run roda `gh run cancel` antes de soltar.
-     vps-heavy release --key K         solta o hold da chave K (sem dono: sai 0)
+                                       Hold de medição inválido por carga: o dono manda SIGTERM ao PID de
+                                       --watch (e aos processos de medição dele; com --cancel-run, só o
+                                       `gh run cancel`) e segura a vaga até o release ou o PID sair. Quem chama:
+                                       trate o SIGTERM (mate os próprios filhos e contêineres; no bash, rode a
+                                       medição com & e wait) e rode o release. Sem --watch não há aviso: só o
+                                       código do release.
+     vps-heavy release --key K         solta o hold da chave K (sem dono: sai 0); sai 79 se a medição
+                                       dele foi inválida por carga (até o próximo hold da mesma K)
      vps-heavy pause <pid>             pausa um job rodando (fica pausado até resume; o freio não o retoma)
      vps-heavy resume <pid>            retoma job pausado pelo freio, por você ou por fora (kill -STOP); vale com o freio ligado
      vps-heavy mac-probe <cwd>         confirma o clone e o subdiretório no Mac antes de mover
@@ -1336,6 +1350,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                     brake_log("fast-demote", me, f"faixa rápida passou de {tune('fastMaxS')}s: reclassificado para pesada")
                 d["idle"] = is_idle(d)
                 rise = False
+                if is_strict(d): st["fast"] = True
                 if d.get("textual"):
                     st["fast"] = True; ev, blind = meas_scan(snap, t, owned); rise = meas_record(d, ev, blind, spent >= 1)
                 save_job(d)
@@ -1356,12 +1371,19 @@ def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s
         if time.time() >= nxt:
             sample(me, p.pid, st); idle_check(me, p); nxt = time.time() + (tune("measureSampleS") if st.get("fast") else 5)
             try:
+                if not st.get("invalid") and (why := meas_load_check(me, st, (load(me) or {}).get("cpuNow") or 0)):
+                    st["invalid"] = meas_abort(me, why)
+                    open(f"{OUT}/{me}.stop", "w").close()  # seguidores do dedupe rodam por conta
+                    print(f"vps-heavy: medição {st['invalid']}; encerrando (código {INVALID_RC}), rode de novo", file=sys.stderr, flush=True)
+                    kill_tree(me)
+            except Exception: pass
+            try:
                 lpc = load_per_core(); RUN_LOAD.update(n=RUN_LOAD.get("n", 0) + 1, psi=RUN_LOAD.get("psi", 0) + cpu_psi(), lpc=RUN_LOAD.get("lpc", 0) + lpc, lpcMax=max(RUN_LOAD.get("lpcMax", 0), lpc))
             except Exception: pass
             try: prio_pass(); brake_pass(me); announce_pause(me, st)
             except Exception: pass
         time.sleep(0.2)
-    p.returncode = os.waitstatus_to_exitcode(status)
+    p.returncode = INVALID_RC if st.get("invalid") else os.waitstatus_to_exitcode(status)
     return p.returncode, max(st["peak"], ru.ru_maxrss // (1024 if LINUX else 1048576)), max(st["cpuS"], ru.ru_utime + ru.ru_stime)
 
 def ext_lock(d):  # `lockf [-t N] <arquivo> ...` / `flock [opções] <arquivo> ...` no início do comando: o arquivo da trava
@@ -1394,6 +1416,7 @@ def pred_end(d, now):  # fim previsto de um job rodando; estourou o p90: falta u
 def meas_ready(q, blocked):  # só a máquina cheia a impede de começar?
     d = load(q) or {}; lk = ext_lock(d)
     if not (is_strict(d) and d.get("sched", 0) >= SCHED and not blocked(q) and not (lk and lock_busy(lk))): return False
+    if meas_uncalm() and not calm_holds(d): return False  # não segura a fila sem fim, nem por carga de fora
     bc = brake_conf()
     return not (bc and bc["learn"] and combo_block(job_key(d), members_now(running_jobs(), bc), time.time() - d.get("queuedAt", time.time()), bc, time.time()))
 def reservation(keep, blocked, run, stamp=False):  # janela reservada da 1ª medição pronta: {pid, t (admissão), at (início previsto), cause} ou None
@@ -1519,6 +1542,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
     solo = tune("strictAlone")
     if solo and any(strict_holds(d) for d in heavy): stop = {"code": "strict"}
     meas_on = next((d for d in run if strict_holds(d) and not is_idle(d)), None)  # sem strictAlone: uma medição por vez
+    uncalm = meas_uncalm()
+    if meas_on and not solo: cpu += max(0.0, meas_cores(meas_on) - (meas_on.get("cpuNow") or 0))  # os núcleos dela seguem tomados nos vales
     res = reservation(keep, blocked, run, stamp=me_pid is not None) if solo else None
     starve, last = None, None  # o 1º que espera recurso há mais que o limite dele reserva a vaga: pesado novo não passa à frente
     for p in keep:
@@ -1545,6 +1570,16 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
             out[p] = {"code": "group"}
             if d.get("exclusive"): free, small = free - e["memMB"], True  # exclusivo preso por grupo também reserva
             continue
+        if is_strict(d) and uncalm:  # medição só começa calma
+            if p == me_pid:
+                drain = any(not is_fast(j) for j in meas_busy(run)) and now - d.get("drainAt", 0) > 5
+                if drain: d["drainAt"] = now
+                if drain or not d.get("calmSince"): d.setdefault("calmSince", now); save_job(d)
+            out[p] = {"code": "calm", "why": uncalm}; head = False; continue
+        if meas_on and not solo and not is_strict(d):  # ao lado da medição, só quem não disputa: pesado conta a parte inteira (a estimativa erra para menos)
+            brief = trusted(e) >= sc["shortMinSamples"] and e["durationS"] <= sc["shortMaxS"]
+            if uncalm or cpu + (e["cpu"] if brief else max(e["cpu"], cpu_share(d))) > c["ncpu"]:
+                out[p] = {"code": "meas-load", "meas": int(meas_on["pid"]), "why": uncalm}; head = False; continue
         if bc:  # freio: sobrecarga sustentada não admite; combinação que já sobrecarregou espera (com limite)
             # freio só de CPU cede ao mínimo garantido (guaranteeJobs); memória, disco e swap seguram sempre
             known = bool(sc and sc["cpuSoft"] and e["samples"] >= sc["knownSamples"] and not sl)  # o histórico mostra o custo: CPU alta sozinha não segura
@@ -1625,7 +1660,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False):  # {pid: No
         except OSError: pass
     return out, c
 STARVE = f"{Q}/starve.json"
-STARVE_CODES = ("cpu", "cap", "memory", "slow")  # falta de recurso que outro job terminar resolve (grupo, trava, regra e combinação não)
+STARVE_CODES = ("cpu", "cap", "memory", "slow", "calm")  # falta de recurso que outro job terminar resolve (grupo, trava, regra e combinação não)
 def starve_limit(e):  # quanto o 1º da fila espera antes de reservar: starveS, ou a duração típica dele
     return tune("starveS") or e.get("p50S") or e.get("durationS") or 0
 def meas_cores(d):  # núcleos que a medição reserva: a CPU dela no histórico (ou a medida agora, a maior), arredondada para cima
@@ -1636,6 +1671,7 @@ def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recu
     if is_fast(d) or d.get("status") != "waiting": return None
     waited = now - (d.get("queuedAt") or now)
     meas = is_strict(d) and not tune("strictAlone")  # medição esperando núcleos: reserva já; a faixa rápida segue fora deles
+    if w["code"] == "calm" and not (meas and calm_holds(d)): return None  # sozinha: a janela é a do reservation
     lim = 0 if meas else starve_limit(est_of(d))
     return {"code": "starve", "pid": int(p), "waitS": int(waited), "limitS": int(lim), **({"meas": True} if meas else {})} if meas or lim and waited >= lim else None
 def starve_hold(d):  # faixa rápida que não é de 1 processo espera a reserva do 1º da fila
@@ -2041,6 +2077,8 @@ def reason(w, cap):
             "exclusive": lambda: f"atrás do exclusivo {w['pid']}" if "pid" in w else f"exclusivo esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB" if "needMB" in w else "atrás de um exclusivo",
             "strict": lambda: f"espera a medição de {hhmm(w['at'])}" if "meas" in w else f"medição reservada para {hhmm(w['at'])}" + (f"; passa do limite por causa do job {w['cause']['pid']} ({w['cause']['cmd']})" if "cause" in w else "") if "at" in w else f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
+            "calm": lambda: f"medição espera a máquina calma ({', '.join(w['why'])})",
+            "meas-load": lambda: f"medição rodando; este entraria em disputa ({', '.join(w.get('why') or ['faltam núcleos livres'])})",
             "disk": lambda: "disco quase cheio: espera liberar espaço",
             "brake": lambda: brake_why(w),
             "combo": lambda: ("combinação que já TRAVOU a máquina (gravada; cede com folga grande): espera " if w.get("stall") else "combinação que já sobrecarregou a máquina: espera ") + ", ".join(x.replace("out:", "fora da fila: ") for x in w["with"])[:80],
@@ -2067,6 +2105,8 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "settle": lambda: f"{w['leftS']}s de calma depois do freio",
             "group": lambda: "o job do mesmo grupo terminar", "lock": lambda: f"a trava {w['path']} liberar",
             "exclusive": lambda: "o exclusivo terminar ou liberar memória", "strict": lambda: f"os jobs que já rodavam terminarem (até {hhmm(w['at'])})" if "at" in w and "meas" not in w else "a medição terminar",
+            "calm": lambda: f"CPU PSI abaixo de {tune('slowPsiOk'):g}%, IO PSI abaixo de {tune('slowIoPsiOk'):g}% e a máquina sem lentidão",
+            "meas-load": lambda: "a medição terminar, ou sobrarem núcleos com a máquina calma",
             "disk": lambda: "espaço em disco", "ramp": lambda: "o job novo estabilizar a memória (segundos)",
             "combo": lambda: "a combinação sair da lista (espera máxima) ou sobrar folga", "order": lambda: "a vez na ordem",
             "orca": lambda: "a fila do Orca dar a vaga", "rule": lambda: "a condição da regra aliviar (CPU ou combinação) ou a regra ser apagada no painel", "starve": lambda: f"o job {w['pid']} entrar", "dedupe": lambda: f"o job {w['pid']} terminar",
@@ -2137,7 +2177,7 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
         j["etaS"] = 0 if x is None else None
         j["missing"] = None if x is None else missing(x, cap, j["estimate"]["cpu"])
         if x and "at" in x and "meas" not in x: j["etaS"] = max(0, int(x["at"] - time.time()))  # reserva da medição
-        elif x is not None and (j.get("exclusive") or is_strict(j)) and "meas" not in x:
+        elif x is not None and (j.get("exclusive") or is_strict(j)) and "meas" not in x and x["code"] != "calm":
             j.update(alone_wait(j, rd)); j["reason"] = reason(j["wait"], cap)  # eta pelo que precisa terminar para ele caber
     try:
         for q, (eta, base) in forecast([j for j in wait if not j["direct"] and not j.get("etaS") == 0], rd, cap, now).items():
@@ -2538,7 +2578,10 @@ TUNE_DEF.update({
     "idleCaseFreshS": 60,  # o ls só mostra casos de varredura com menos que isto
     "measureSampleS": 2,  # job de medição por texto amostra a árvore a cada tanto
     "measurePauseMaxS": 1800,  # teto do congelamento de quem entrou durante a soltura
+    "measureBadS": 90,  # contenção (crit*/slowRatio) com outro gastando a máquina por este tempo: a medição é inválida e acaba
+    "measureCalmHoldS": 1800,  # medição esperando calma segura o pesado novo até isto; depois a fila anda e ela entra na próxima calma
 })
+INVALID_RC, INVALID = 79, f"{Q}/invalid"  # medição encerrada pela carga; hold: marca por --key, lida pelo release
 LEARN, RECENT, IDLEC, IDLELOG = f"{Q}/learn.json", f"{Q}/measure-recent.json", f"{Q}/idle-cases.json", f"{Q}/idle-cases.jsonl"
 def strict_text(argv):  # medição: no comando ou nos scripts dos primeiros argumentos
     text = " ".join(argv or [])
@@ -2614,6 +2657,49 @@ def meas_release(me):  # o dono da medição saiu
     for f in os.listdir(PAUSED):
         m = paused_marker(f[:-5]) if f.endswith(".json") else None
         if m and m.get("by") == "medicao" and str(m.get("for")) == str(me): resume_job(f[:-5], "medição acabou")
+def meas_uncalm():  # o que impede uma medição de começar (e quem entra ao lado dela); [] = máquina calma
+    cpu, io, sl = cpu_psi(), io_psi(), slow_state()
+    return [t for t, bad in ((f"CPU PSI {cpu:g}%", cpu >= tune("slowPsiOk")), (f"IO PSI {io:g}%", io >= tune("slowIoPsiOk")),
+                             (f"máquina lenta (CPU recebida {sl.get('ratio')}x o normal)", sl)) if bad]
+def meas_contention():  # o que invalida uma medição que roda; IO só com carga alta junto (sozinha a PSI de IO é baixa demais de limiar)
+    cpu, io, r = cpu_psi(), io_psi(), slow_state().get("ratio")
+    return [t for t, bad in ((f"CPU PSI {cpu:g}%", cpu >= tune("critCpuPsi")), (f"IO PSI {io:g}%", io >= tune("critIoPsi") and load_per_core() >= tune("critLoadPerCore")),
+                             (f"CPU recebida {r}x o normal", r is not None and r < tune("slowRatio"))) if bad]
+def calm_holds(d):  # medição esperando calma ainda segura a fila? Só enquanto esvaziá-la pode acalmar, até measureCalmHoldS
+    now = time.time()
+    if now - (d.get("calmSince") or now) > tune("measureCalmHoldS"): return False
+    # depois do último pesado, a PSI (média móvel) ainda demora a cair; carga só de fora não segura ninguém
+    return now - d.get("drainAt", 0) < tune("measureBadS") or any(not is_fast(j) for j in meas_busy(running_jobs()))
+def meas_load_check(me, st, own):  # dono do job; own: núcleos da própria medição. Motivos quando a contenção dura measureBadS
+    d, now = load(me) or {}, time.time()
+    if d.get("status") != "running" or not (is_strict(d) or strict_holds(d)): return None
+    m = d.get("meas") or {}
+    if d.get("textual") and not (m.get("blind") or now - m.get("evAt", 0) < tune("measureFreshS")): return None  # sem processo de medição agora
+    why, busy = meas_contention(), busy_now()
+    # sem ninguém além dela, a pressão é a própria medição: repetir daria o mesmo
+    if not (why and (busy - own > brake_conf(True)["outsideShare"] * busy or any(str(j["pid"]) != str(me) and not is_idle(j) and not paused_marker(j["pid"]) for j in running_jobs()))):
+        if not meas_uncalm() or now - st.get("badLast", 0) > max(3 * tune("measureSampleS"), tune("measureBadS") / 4): st.pop("badSince", None)  # pico curto zera
+        return None
+    st.setdefault("badSince", now); st["badLast"] = now
+    return why if now - st["badSince"] >= tune("measureBadS") else None
+def meas_abort(me, why):  # grava o caso; quem chama encerra a medição
+    text = "inválida por carga: " + ", ".join(why)
+    with Control():
+        d = load(me) or {}; d["invalid"] = text; save_job(d)
+    others = [j.get("command", "")[:80] for j in running_jobs() if str(j["pid"]) != str(me)]
+    brake_log("invalid-load", me, text, brake_signals(), others=others)
+    hist_event("invalid-load", d, rc=INVALID_RC, why=why, others=others, durationS=int(time.time() - (d.get("startedAt") or time.time())))
+    return text
+def meas_hold_guard(me, h, st):  # hold inválido: marca para o release e avisa o --watch; a vaga segue até o release ou o --watch sair
+    if st.get("invalid") or not (why := meas_load_check(me, st, (load(me) or {}).get("cpuNow") or 0)): return
+    st["invalid"] = text = meas_abort(me, why)
+    os.makedirs(INVALID, exist_ok=True); save(f"{INVALID}/{h['key']}.json", json.dumps({"why": text, "t": int(time.time())}))
+    if h["cancelRun"]: return hold_cancel_run(str(me))
+    if not h["watch"]: return
+    snap, rx, w = snapshot(), tuned_rx("measureRx"), str(h["watch"])
+    for p in [w] + [p for p in meas_pids(snap, load(me) or {}) if p != w and rx.search(snap[p]["args"])]:  # o --watch primeiro: o trap dele vê o motivo
+        try: os.kill(int(p), signal.SIGTERM)
+        except OSError: pass
 def learn_set(fam, why):  # why None: desfaz. {família: {at, why, n}}
     if not fam: return
     L = jload(LEARN, {})
@@ -2690,6 +2776,8 @@ def meas_hold_tick(me, st):  # dono do hold: mede a árvore vigiada e os contêi
         with Control():
             d = load(me)
             if not (d and d.get("status") == "running"): return
+            if "t" in st: d["cpuNow"] = round(spent / max(time.time() - st["t"], 1), 2)
+            st["t"] = time.time()
             rise = meas_record(d, ev, blind, spent >= 1); save_job(d)
             if rise: meas_rise(d)
             meas_sweep()
@@ -3354,6 +3442,8 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         crit = critical_overload()
         if crit: log_decision(d, {"code": "overload", "why": crit}, False); return "wait"
         dexec, dexec_max = d.get("dockerExec"), tune("dockerExecMaxPerContainer")
+        if not tune("strictAlone") and not is_strict(d) and any(strict_holds(j) and not is_idle(j) for j in rj) and (why := meas_uncalm()):
+            log_decision(d, {"code": "meas-load", "why": why}, False); return "wait"
         if dexec and dexec_max and sum(1 for j in rj if j.get("dockerExec") == dexec and not is_idle(j) and not paused_marker(j["pid"])) >= dexec_max:
             log_decision(d, {"code": "docker-exec", "container": dexec, "running": dexec_max, "max": dexec_max}, False); return "wait"
         sv = starve_hold(d) if fused >= fast_slots() else None  # vaga rápida livre usa os núcleos dela, não os da reserva
@@ -3392,7 +3482,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         except Exception: pass
     return ("short" if cap.get("short") else "first") if go else "wait"
 
-FAST_WAITS = ("pressure", "overload", "docker-exec")  # esperas só da faixa rápida (o admit_walk do ls não as vê)
+FAST_WAITS = ("pressure", "overload", "docker-exec", "meas-load")  # esperas só da faixa rápida (o admit_walk do ls não as vê)
 def log_decision(d, w, go, orca=False, lane=None):  # Q/decisions.jsonl: cada mudança de motivo de um job (e a admissão), para medir a fila
     # start = começou de verdade; orca = o script libera, mas a fila do Orca ainda não deu a vaga
     code = ("orca" if orca else "start") if go else (w or {}).get("code", "order")
@@ -4459,7 +4549,7 @@ def op_move_host(pid, alias, cwd):
 PREP_WHY = [""]  # último motivo do preparo do espelho que falhou (o move-host do dono mostra)
 TMP_PATH = re.compile(r"^(?:/private)?/tmp/")
 BACK_RC, BACK = 76, [False]  # volta do Mac: o job de lá ainda não começou e sai com 76; o wrapper daqui roda de novo na VPS, no mesmo lugar
-MOVE_WAITS = ("group", "strict", "starve", "brake", "slow", "rule", "combo", "overload", "cpu", "cap", "memory")  # esperas por recurso daqui
+MOVE_WAITS = ("group", "strict", "meas-load", "starve", "brake", "slow", "rule", "combo", "overload", "cpu", "cap", "memory")  # esperas por recurso daqui
 def ls_rows(maxage=30):  # jobs do `ls --json` daqui (o cache do ls, ou um novo)
     p = f"{Q}/ls.json"
     try:
@@ -4658,8 +4748,12 @@ def hold_slot(fds, h):
     os.write(h["pipe"], b"1"); os.close(h["pipe"])
     def rel(*_): raise SystemExit(0)
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, rel)
-    st = {}
-    while not h["watch"] or alive(h["watch"]): meas_hold_tick(os.getpid(), st); time.sleep(2)
+    st, bad = {}, {}
+    while not h["watch"] or alive(h["watch"]):
+        meas_hold_tick(os.getpid(), st)
+        try: meas_hold_guard(os.getpid(), h, bad)
+        except Exception: pass  # nunca solta a vaga do runner por erro aqui
+        time.sleep(2)
     return 0
 
 def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=False, nodd=False, alone=False):
@@ -4885,7 +4979,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if lease: lease.end(128 - rc if rc < 0 else rc, peak, cpu_s / max(time.time() - t0, 1)); lease = None
                 if verify: mac_bad(verify, rc == 0)  # passou aqui e falhou lá: este comando não volta ao Mac
                 if dd.get("measure"): dd["measure"].join(5)
-                record(load(me) or {}, peak, cpu_s, int(time.time() - t0), rc)
+                if not (load(me) or {}).get("invalid"): record(load(me) or {}, peak, cpu_s, int(time.time() - t0), rc)  # medida inválida não ensina
                 try: meas_done(me, rc)
                 except Exception: pass
                 return 128 - rc if rc < 0 else rc
@@ -4919,18 +5013,20 @@ def hold_owners(key):
     return out
 
 def op_release(key):
+    mark = lambda: jload(f"{INVALID}/{key}.json", None) if re.fullmatch(r"[A-Za-z0-9._:@-]+", key) else None
     ps = hold_owners(key)
     for p in ps:
         try: os.kill(int(p), signal.SIGTERM)
         except OSError: pass
     for _ in range(50):
-        if not any(alive(p) and is_wrapper(p) for p in ps): return 0
+        if not any(alive(p) and is_wrapper(p) for p in ps): break
         time.sleep(0.1)
     for p in ps:
         if alive(p) and is_wrapper(p):
             try: os.kill(int(p), signal.SIGKILL)
             except OSError: pass
-    return 0
+    if not (m := mark()): return 0
+    print(f"vps-heavy: hold {key}: {m['why']}", file=sys.stderr); return INVALID_RC
 
 def op_hold(a):
     o = {}
@@ -4951,6 +5047,7 @@ def op_hold(a):
     if cr is not None and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:[0-9]+", cr): die("--cancel-run espera owner/repo:run_id")
     key = o["--key"]
     op_release(key)  # mesma chave: substitui o dono anterior
+    rm(f"{INVALID}/{key}.json")
     r, w = os.pipe()
     child = os.fork()
     if child == 0:

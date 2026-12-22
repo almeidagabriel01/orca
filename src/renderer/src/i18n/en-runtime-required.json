@@ -4180,6 +4180,14 @@
           "description": "A measurement-by-text job is sampled this often.",
           "label": "Measurement sampling interval"
         },
+        "measureBadS": {
+          "description": "A running measurement is stopped as invalid after this long under CPU or disk pressure caused with other work on the machine.",
+          "label": "Invalid measurement after"
+        },
+        "measureCalmHoldS": {
+          "description": "A measurement waiting for a calm machine holds new heavy jobs for up to this long. After that the queue moves on.",
+          "label": "Hold for a calm machine"
+        },
         "memFactor": {
           "description": "The memory estimate is multiplied by this.",
           "label": "Memory safety factor"

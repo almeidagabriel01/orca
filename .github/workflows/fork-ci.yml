@@ -223,6 +223,7 @@ jobs:
             mac-grupo.py
             mac-mao-dupla.py
             mac-rota.py
+            medicao-carga.py
             regras.py
             reserva.py
           )

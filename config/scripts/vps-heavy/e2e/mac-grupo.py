@@ -147,6 +147,12 @@ def main(t):
         pwd = (mark / "pwd").read_text().strip() if (mark / "pwd").exists() else ""
         ok("na lista: vai sozinho ao Mac, roda no espelho e devolve 0", rc == 0 and pwd.startswith(str(t / "mirrors")), (rc, pwd, w.stderr.read().decode()[-600:]))
         ok("o 1º e2e segue na VPS", holder.poll() is None)
+        holder.kill(); holder.wait(); (mark / "pwd").unlink(missing_ok=True)
+        argv = ["bash", "-c", "scripts/e2e.sh", "x"]; k = key(argv)
+        (state / "history.jsonl").write_text(ran(k=k, proj="app", memMB=500, durationS=900) + json.dumps({"t": int(time.time()), "kind": "mac-run", "k": k, "proj": "app", "runS": 5}) + "\n")
+        r = subprocess.run([str(SCRIPT), "--no-dedupe", "--", *argv], cwd=repo, env=env, capture_output=True, text=True, timeout=90)
+        pwd = (mark / "pwd").read_text().strip() if (mark / "pwd").exists() else ""
+        ok("VPS livre: o e2e vai ao Mac porque termina antes lá", r.returncode == 0 and pwd.startswith(str(t / "mirrors")), (r.returncode, pwd, r.stderr[-600:]))
     finally:
         if holder.poll() is None: holder.kill()
 

@@ -16,7 +16,7 @@ def check(name, fn):
     except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:300]}", flush=True)
 
 def spawn(age):  # wrapper falso: bash com um sleep filho, os dois em nice 10 como o cg_wrap faz
-    p = subprocess.Popen(["bash", "-c", "sleep 60 & wait"], preexec_fn=lambda: os.nice(10)); PROCS.append(p)
+    p = subprocess.Popen(["bash", "-c", "sleep 60 & wait"], preexec_fn=lambda: os.setpriority(os.PRIO_PROCESS, 0, 10)); PROCS.append(p)
     return {"pid": p.pid, "status": "running", "command": f"npm run j{p.pid}", "cwd": "/tmp/x", "startedAt": Clock.t - age, "est": {"durationS": 2000, "samples": 4}}
 
 def main(t):

@@ -241,6 +241,10 @@ simulador (`SIM_PAT`, ficam com o `sim_sweep`), processo de outro usuário, o pr
 job da fila (este só pela regra do job). Na regra do órfão girando, `reapProtectRx` vale sem distinguir maiúsculas e ignora a pasta
 temporária citada (ela leva o nome do projeto). `reapWarnOnly` troca toda ação por aviso. Testes: `bash e2e/faxina.sh`.
 
+### Por que o job parou
+
+`vps-heavy stop <pid> --reason "texto"` grava o motivo e quem pediu. Todo job parado leva `stop` na linha do `history.jsonl`: `by` (`stop`, `ocioso`, `tempo esgotado`, `dono morto`, `medição inválida` ou `desconhecida`), `why`, `who`, `signal` e `to` (se o sinal chegou à fila ou só ao comando). O mesmo texto sai no stderr do job. O freio só pausa, nunca para: a pausa fica em `pausedS`. Job que falhou sozinho não leva o campo. Parado no Mac: a VPS grava `kind: mac-stop`.
+
 ## Medição por evidência, aprendizado e fila ociosa
 
 - **Núcleos da medição (`tune.strictAlone: false`, padrão):** a medição reserva só os núcleos dela (a CPU do histórico ou a medida agora, a maior, arredondada para cima) e entra quando eles estão livres de verdade (o mínimo garantido não vale para ela). Roda uma medição por vez. Esperando núcleos, ela reserva na hora: pesado novo não passa à frente, a faixa rápida segue. Quem espera a medição pode ir ao Mac. Com `strictAlone: true` vale o modo antigo abaixo: a medição roda sozinha e segura a fila e a faixa rápida.

@@ -165,7 +165,8 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
      vps-heavy move <pid> up|down|top|bottom   reordena quem espera
      vps-heavy run-now <pid> [--extra] põe no topo; com --extra roda já numa vaga extra
      vps-heavy cancel <pid>            cancela um job que ainda espera
-     vps-heavy stop <pid>              para um job que está rodando (mata a árvore do comando)
+     vps-heavy stop <pid> [--reason "texto"]   para um job que está rodando (mata a árvore do comando); o motivo
+                                       e quem pediu ficam em "stop" no history.jsonl
      vps-heavy kill-outside <pid>      para um processo pesado fora da fila (só os listados em `ls`, "fora da fila")
      vps-heavy slots [1-999|auto]      mostra ou muda o teto de jobs pesados simultâneos (config/max-jobs);
                                        auto (padrão): calculado pelos núcleos e pela memória da máquina
@@ -435,9 +436,35 @@ def kill_tree(pid, also_root=False):
         try: docker_exec_cleanup(d["dockerExec"], d["dockerExecId"])
         except Exception: pass
 
-def op_stop(pid):
+STOP_SIG = []  # sinais que este wrapper recebeu com o comando rodando
+def stop_who():  # quem pediu: o agente mais próximo; sem agente, o programa que chamou. Falha não impede a parada
+    try: ps = reap_ps(); a = asker_of(os.getpid(), ps)
+    except Exception: ps, a = {}, None
+    p = str(a["pid"] if a else os.getppid())
+    n = [os.path.basename(x) for x in (ps.get(p, {}).get("args") or "?").split()[:2]]
+    return {"pid": int(p), "name": n[-1] if n[0] in ("node", "bun") else n[0], "cwd": os.getcwd()}
+def stop_note(pid, by, why="", who=None):  # antes de matar; a primeira causa vale
+    try:
+        with open(f"{OUT}/{pid}.why", "x") as f: json.dump({"by": by, **({"why": why} if why else {}), **({"who": who} if who else {})}, f)
+    except OSError: pass
+def stop_info(d, rc):  # campo "stop" do histórico; None = o comando terminou sozinho
+    n = jload(f"{OUT}/{d.get('pid')}.why", {})
+    sig = STOP_SIG[0] if STOP_SIG else -rc if rc < 0 else rc - 128 if rc in (129, 130, 137, 143) else 0
+    if not n and rc == 124: n = {"by": "tempo esgotado"}  # `timeout` do próprio comando
+    if not n and (not sig or rc == 0): return None
+    try: n = n or {"by": "dono morto" if asker_dead(d.get("asker"), reap_ps()) else "desconhecida"}
+    except Exception: n = {"by": "desconhecida"}  # o ps falhou: a linha do histórico sai assim mesmo
+    return {**n, **({"signal": signal.Signals(sig).name if sig in list(signal.Signals) else str(int(sig)), "to": "fila" if STOP_SIG else "comando"} if sig else {})}
+def stop_say(i):
+    w = i.get("who")
+    text = i["by"] + (f": {i['why']}" if i.get("why") else "") + (f" ({i['signal']} n{'a fila' if i['to'] == 'fila' else 'o comando'})" if i.get("signal") else "") + (f"; pedido por {w['name']} #{w['pid']} em {w['cwd']}" if w else "")
+    try: print(f"vps-heavy: job parado: {text}", file=sys.stderr, flush=True)
+    except OSError: pass  # quem lia a saída já morreu
+
+def op_stop(pid, why="", by="stop", who=None):
     d = load(pid)
     if not (d and alive(pid) and is_wrapper(pid)): die(f"{pid} não é um job vps-heavy vivo")
+    if d.get("status") in ("moved", "running"): stop_note(pid, by, why, who)
     if d.get("status") == "moved":  # só o wrapper: ele manda "stop" pelo ssh e o outro host para o job
         open(f"{OUT}/{pid}.stop", "w").close()  # sem a marca, SIGTERM no wrapper (Orca reiniciando) solta o job lá e não para
         os.kill(int(pid), signal.SIGTERM)
@@ -1081,6 +1108,7 @@ def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (h
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {}), **({"real": True} if real_mem() else {})}
     if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
+    if (i := stop_info(d, rc)): r["stop"] = i
     r.update(durationS=max(1, dur - ps_), pausedS=ps_, resourceFail=rc in (137, -9, 9) or None, swapPct=swap_signals()["swapPct"], **job_facts(d))
     if (parts := parts_of(d)): r["parts"] = parts
     if group_of(d): r["group"] = group_of(d)
@@ -1088,6 +1116,7 @@ def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (h
     if LINUX and "wB" in RUN_LOAD: r["wMBs"] = round(RUN_LOAD["wB"] / 1e6 / max(dur, 1), 2)  # MB/s gravados: a regra de disco só segura quem grava
     if RUN_LOAD.get("n"): r.update(psiAvg=round(RUN_LOAD["psi"] / RUN_LOAD["n"], 1), lpcAvg=round(RUN_LOAD["lpc"] / RUN_LOAD["n"], 2), lpcMax=round(RUN_LOAD["lpcMax"], 2))
     hist_write(r)
+    if i: stop_say(i)
 
 def cost_slot(o, dur):  # o curto entra antes do 1º comum bem mais longo que chegou há pouco; o topo nunca é passado
     now = time.time()
@@ -2305,7 +2334,7 @@ def idle_check(me, p):  # chamada pelo laço do wrapper: mata a árvore se ocios
     d = load(me) or {}
     ks = tune("idleKillS")
     if ks and is_idle(d) and time.time() - d["lastCpuAt"] > ks:
-        print(f"vps-heavy: job ocioso há mais de {ks}s; parando", file=sys.stderr, flush=True); kill_tree(me)
+        print(f"vps-heavy: job ocioso há mais de {ks}s; parando", file=sys.stderr, flush=True); stop_note(me, "ocioso", f"sem CPU há mais de {ks}s"); kill_tree(me)
 
 TUNE_DEF.update({
     "outPat": r"qemu-system|CoreSimulator|launchd_sim|Simulator\.app|simctl|xcodebuild|gradle|maestro|lighthouse|remotion"
@@ -2790,7 +2819,7 @@ def meas_abort(me, why):  # grava o caso; quem chama encerra a medição
         d = load(me) or {}; d["invalid"] = text; save_job(d)
     others = [j.get("command", "")[:80] for j in running_jobs() if str(j["pid"]) != str(me)]
     brake_log("invalid-load", me, text, brake_signals(), others=others)
-    hist_event("invalid-load", d, rc=INVALID_RC, why=why, others=others, durationS=int(time.time() - (d.get("startedAt") or time.time())))
+    hist_event("invalid-load", d, rc=INVALID_RC, why=why, others=others, stop={"by": "medição inválida", "why": text}, durationS=int(time.time() - (d.get("startedAt") or time.time())))
     return text
 def meas_hold_guard(me, h, st):  # hold inválido: marca para o release e avisa o --watch; a vaga segue até o release ou o --watch sair
     if st.get("invalid") or not (why := meas_load_check(me, st, (load(me) or {}).get("cpuNow") or 0)): return
@@ -4508,7 +4537,7 @@ def reap_scan(dry):  # [{act, rule, pid, ageS, why, cmd}]; act: kill|stop|cancel
         elif e["act"] == "stop" and e["rule"] == "contêiner": docker_run("stop", e["cid"])  # só stop: nada de rm nem volume
         elif e["act"] in ("stop", "cancel"):
             with Control():
-                try: (op_stop if e["act"] == "stop" else op_cancel)(str(e["pid"]))
+                try: op_stop(str(e["pid"]), e["why"], "dono morto") if e["act"] == "stop" else op_cancel(str(e["pid"]))
                 except SystemExit: continue
         elif e["act"] == "rm": rm(e["cmd"])
         if e["act"] in ("kill", "stop", "cancel", "rm") or e["act"] == "warn" and f"{e['rule']}:{e['pid']}" not in warned: reap_log({"t": now, **e})
@@ -4848,7 +4877,7 @@ def proxy(me, req, notice):
         stopped.append(1)
         mark = f"{OUT}/{me}.stop"
         if n == signal.SIGINT or os.path.exists(mark):  # Ctrl-C ou `vps-heavy stop`: para o job lá
-            rm(mark)
+            rm(mark); STOP_SIG.append(n)
             try: sp.stdin.write(b"stop\n"); sp.stdin.close()
             except OSError: pass
             threading.Timer(20, sp.terminate).start()  # lado antigo ou mudo: o EOF também para
@@ -4863,7 +4892,9 @@ def proxy(me, req, notice):
         except Exception: pass  # conferência que falha não derruba o job
         time.sleep(1)
     rc = sp.wait()
-    if stopped: return 143
+    if stopped:  # a linha do outro host fica lá; aqui fica o motivo
+        if STOP_SIG: i = stop_info(d, 143); hist_event("mac-stop", d, rc=143, stop=i); stop_say(i)
+        return 143
     if rc == BACK_RC and back.get("sent"): return BACK_RC  # só se a VPS pediu: 76 do próprio comando segue sendo o código dele
     if 0 <= rc < 255 and rc not in tune("cutRc") and back.get("ranAt"):  # rodou lá até o fim: a duração no Mac ensina a escolha de host
         e = est_of(d)
@@ -4891,6 +4922,7 @@ def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono
         else: raise OSError
     except OSError:  # o ssh foi embora com a saída: aviso do próprio wrapper não pode morrer de pipe quebrado
         n = os.open(os.devnull, os.O_WRONLY); os.dup2(n, 1); os.dup2(n, 2); return
+    stop_note(me, "stop", "pedido no host que enviou o job")
     kill_tree(me)
     os.kill(me, signal.SIGTERM)
 
@@ -4920,7 +4952,7 @@ def hold_slot(fds, h):
 
 def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=False, nodd=False, alone=False):
     me = os.getpid(); sme = str(me); back_at = os.environ.pop("VH_BACK_AT", None); start_t = int(back_at or time.time())
-    extra_lock = f"{LOCK}.extra.{me}"
+    extra_lock = f"{LOCK}.extra.{me}"; rm(f"{OUT}/{me}.why")  # pid reusado
     def term(*_): sys.exit(BACK_RC if BACK[0] else 143)  # cancel (ou volta à VPS); só durante a espera
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from:
@@ -5118,7 +5150,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if started and hold:
                 t_h = time.time()
                 try: return hold_slot([f for f in [fd] + held if f is not None], hold)
-                finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"])
+                finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"], stop=jload(f"{OUT}/{me}.why", None))
             if started:
                 t0 = time.time()
                 dedupe_started(me, dd)
@@ -5129,7 +5161,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 try: p = leader_popen(me, dd, run_argv, stdin=subprocess.DEVNULL if moved_from else None)
                 except FileNotFoundError: print(f"vps-heavy: {argv[0]}: comando não encontrado", file=sys.stderr); return 127
                 except OSError as e: print(f"vps-heavy: {argv[0]}: {e.strerror}", file=sys.stderr); return 126
-                for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, lambda n, _f: (resume_job(me, "sinal"), p.send_signal(n)))
+                for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, lambda n, _f: (STOP_SIG.append(n), resume_job(me, "sinal"), p.send_signal(n)))
                 if move_req(me): kill_tree(me)  # pedido chegou entre o start e o Popen
                 rc, peak, cpu_s = wait_sampled(me, p)
                 req = move_req(me)
@@ -5161,7 +5193,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 left = [max(0, est_of(j)["durationS"] - (time.time() - (j.get("startedAt") or time.time()))) for j in running_jobs() if not is_idle(j)]
                 warn(time.time() - start_t + min(left, default=0))
             if time.time() >= deadline and not dd["of"]:
-                hist_event("timeout", load(me) or {}, rc=75, waitS=int(time.time() - start_t))
+                hist_event("timeout", load(me) or {}, rc=75, waitS=int(time.time() - start_t), stop={"by": "tempo esgotado", "why": "sem vaga"})
                 print(f"vps-heavy: sem vaga em {tune('waitS')}s", file=sys.stderr); return 75
             for _ in range(5):  # acorda logo num pedido de move-host
                 if os.path.exists(f"{MOVE}/{me}"): break
@@ -5175,7 +5207,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         except Exception: pass
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
-        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}"): rm(f)
+        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{OUT}/{me}.why"): rm(f)
 
 def hold_owners(key):
     out = []
@@ -5280,12 +5312,17 @@ def main(a):
             op_ls(a[1] if len(a) > 1 else "")
             return 0
         elif c in ("move", "run-now", "cancel", "stop", "move-host"):
+            why = ""
+            if c == "stop" and a[2:3] == ["--reason"]:
+                why = " ".join(" ".join(a[3:]).split())[:300]
+                if len(a) != 4 or not why: print('vps-heavy: stop <pid> --reason "texto" (um texto só, entre aspas)', file=sys.stderr); return 2
+                a = a[:2]
             # exatamente UM pid numérico: nada de lista, all, * ou curinga
             n = {"move": 4 if a[2:3] == ["to"] else 3, "run-now": 3 if a[2:] == ["--extra"] else 2, "cancel": 2, "stop": 2, "move-host": 4 if len(a) > 3 else 3}[c]
             if len(a) != n or not re.fullmatch(r"[1-9][0-9]*", a[1]):
                 print(f"vps-heavy: {c} aceita exatamente um pid numérico (sem lista, all, * ou curinga)", file=sys.stderr); return 2
             if c == "move-host": op_move_host(a[1], a[2], a[3] if len(a) > 3 else ""); return 0
-            if c == "stop": hold_cancel_run(a[1])
+            if c == "stop": hold_cancel_run(a[1]); who = stop_who()
             if c == "move" and a[2] == "to":
                 if not re.fullmatch(r"[1-9][0-9]*", a[3]): print("vps-heavy: move <pid> to <N> (N >= 1)", file=sys.stderr); return 2
                 a = a[:2] + ["to:" + a[3]]
@@ -5293,7 +5330,7 @@ def main(a):
             if to and to.startswith("to:"): to = to[3:]  # posição 1-based: o `orca queue move --to <N>` entende
             with Control():
                 {"move": lambda: op_move(a[1], a[2]), "run-now": lambda: op_runnow(a[1], a[2] if len(a) > 2 else ""),
-                 "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1])}[c]()
+                 "cancel": lambda: op_cancel(a[1]), "stop": lambda: op_stop(a[1], why, who=who)}[c]()
                 nid = to and native_job(a[1])
             conf = nid and native_conf()
             # a ordem que vale é a do Orca: falha aqui não pode passar calada

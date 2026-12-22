@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
-import { replaceCodexAuth } from '../../../codex/structured/launch/codex-auth-epoch'
 import { isLaunchAccountFenced } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { Store } from '../../../persistence/loading-store/store'
 import { createSettings } from '../runtime-home-settings-test-fixtures'
@@ -68,6 +67,8 @@ describe('a chat on its own Codex account', () => {
 
   it('replays a start only on the login it first launched on', async () => {
     const { runtime, side } = await service()
+    // Setup resets modules; the service's own epoch map is the one to advance.
+    const { replaceCodexAuth } = await import('../../../codex/structured/launch/codex-auth-epoch')
     const options = { chatAccountId: 'side', reusePreparedLaunch: true }
     await expect(
       runtime.prepareForCodexLaunchAsync(undefined, undefined, options)

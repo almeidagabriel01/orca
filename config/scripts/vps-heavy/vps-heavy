@@ -66,7 +66,7 @@ TUNE_DEF = {
     "idleS": 900,  # s sem CPU na árvore: o job rodando vira ocioso e não conta como vaga pesada
     "idleKillS": 0,  # >0: o wrapper mata a árvore ociosa há mais que isso
     "unknownGapS": 20,  # job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
-    "smallS": 300,  # job curto: passa por um exclusivo se couber
+    "smallS": 300,  # job curto: passa por um exclusivo que espera se couber; pelo que roda, só com histórico e leve
     "histMaxMB": 2,  # history.jsonl: acima disso fica com as últimas histKeep linhas
     "histKeep": 5000,
     "decisionsMaxMB": 4,  # decisions.jsonl
@@ -141,7 +141,8 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
      vps-heavy --group <nome> <comando...>   dois jobs do mesmo grupo nunca rodam juntos
      vps-heavy --exclusive <comando...>  começa no topo quando a memória dele cabe; esperando, reserva
                                        a memória e só deixa passar pequenos (tune.smallS, VPS_HEAVY_SMALL_S) que caibam;
-                                       rodando, só pequenos que caibam e a faixa rápida começam
+                                       rodando, só começam a faixa rápida (menos simulador) e job leve com
+                                       histórico confiável (até smallS, 1 núcleo, unknownMB); sem histórico, espera
      vps-heavy --alone <comando...>    medição (perf/medir e lighthouse entram sozinhos): esperando, reserva
                                        os núcleos dela (tune.strictAlone true: a máquina toda, nada começa)
                                        (check:changed em orca-ref já entra no grupo orca-check)
@@ -1678,6 +1679,12 @@ def direct_groups(run):  # grupos presos por quem não é job rodando daqui (flo
         if not alive(p): rm(f"{BUSY}/{g}")
         elif p not in pids: out.add(g)
     return out
+def exclusive_on(run): return next((d for d in run if d.get("exclusive") and not on_lock(d) and not shelved(d)), None)  # sem CPU na árvore também conta: o trabalho dele pode estar em contêiner ou processo solto
+def beside_exclusive(d, e, x):  # chamado de dentro dele (esperar travaria os dois), ou o que não pesa ao lado do exclusivo: histórico confiável, curto, 1 núcleo, pouca memória. O palpite de quem não tem histórico não prova nada
+    snap, p = snapshot(), str(d.get("pid"))
+    while p in snap and p != "1" and p != str(x["pid"]): p = snap[p]["ppid"]
+    if p == str(x["pid"]): return True
+    return trusted(e) >= brake_conf(True)["shortMinSamples"] and e["durationS"] <= tune("smallS") and e["cpu"] <= 1 and e["memMB"] <= tune("unknownMB") and not (d.get("exclusive") or is_strict(d) or is_sim(d))
 def group_blocker(run):  # p -> o grupo dele está cheio? uma conta por job e por passada
     direct, seen = direct_groups(run), {}
     def full(p):
@@ -1713,8 +1720,8 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False, probe=None):
     reserve = max(c["marginMB"], c["reservedMB"])
     # um job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
     fresh = any(not est_of(d)["samples"] and now - (d.get("startedAt") or 0) < tune("unknownGapS") for d in heavy)
-    excl = any(d.get("exclusive") for d in heavy)  # exclusivo rodando: só passam pequenos que cabem
-    small = excl  # exclusivo esperando também reserva a memória dele e só deixa pequenos passarem
+    excl = exclusive_on(run)  # rodando, ou quem começa nesta volta: só entra o que não pesa (beside_exclusive)
+    small = False  # exclusivo esperando: reserva a memória dele e só deixa passar os de até smallS
     out, head, stop, taken, slack = {}, True, None, set(), False  # taken: grupos de quem vai começar antes de mim
     crit, doors = critical_overload(), set()  # doors: portas da sobrecarga já usadas nesta volta
     dexec_counts = {}
@@ -1736,6 +1743,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False, probe=None):
         last = p
         d = load(p) or {}
         if stop: out[p] = stop; continue
+        if excl and not beside_exclusive(d, est_of(d), excl): out[p] = {"code": "exclusive", "pid": int(excl["pid"])}; head = False; continue  # antes de piso, porta da sobrecarga e transbordo da faixa rápida
         door = crit_door(d, run, doors) if crit else ""
         if crit and not door: out[p] = {"code": "overload", "why": crit}; head = False; continue
         if starve and not door and not d.get("oneProc") and not yields_to(d, starve["waitS"] - starve["limitS"]): out[p] = starve; head = False; continue
@@ -1791,9 +1799,9 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False, probe=None):
             if alone: stop = {"code": "strict", "pid": int(p)}
             continue
         if d.get("exclusive"):
-            if floor or (not excl and e["memMB"] <= free and cpu_ok(d, e)):
+            if floor or e["memMB"] <= free and cpu_ok(d, e):
                 short_free -= e["memMB"]
-                floor, excl, small, free, cpu, own, n, out[p] = False, True, True, free - e["memMB"], cpu + e["cpu"], own + e["cpu"], n + 1, None
+                floor, excl, free, cpu, own, n, out[p] = False, d, free - e["memMB"], cpu + e["cpu"], own + e["cpu"], n + 1, None
                 units += w; cores += e["cpu"]
                 dem += e["cpu"]; sens = sens or is_sensitive(d)
                 if dexec: dexec_counts[dexec] = dexec_counts.get(dexec, 0) + 1
@@ -1856,8 +1864,8 @@ def starve_limit(e):  # quanto o 1º da fila espera antes de reservar: starveS, 
 def meas_cores(d):  # núcleos que a medição reserva: a CPU dela no histórico (ou a medida agora, a maior), arredondada para cima
     return max(1, math.ceil(max(est_of(d)["cpu"], d.get("cpuNow") or 0)))
 def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recurso há mais que o limite dele
-    if not w or w.get("code") not in STARVE_CODES: return None
     d = load(p) or {}
+    if not w or w.get("code") not in STARVE_CODES and not (w.get("code") == "exclusive" and "needMB" in w and d.get("exclusive")): return None  # exclusivo sem memória ou CPU: os pequenos novos não passam à frente para sempre
     if is_fast(d) or d.get("status") != "waiting" or prio_kind(d): return None  # --priority: a janela dele (prio_window) tem prazo e deixa preencher
     waited = now - (d.get("queuedAt") or now)
     meas = is_strict(d) and not tune("strictAlone")  # medição esperando núcleos: reserva já; a faixa rápida segue fora deles
@@ -3754,6 +3762,7 @@ if m: bad.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")
 try:
     j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout)
     if (j.get("brake") or {}).get("over"): bad.append("freio ligado")
+    if any(x.get("exclusive") and x.get("status") in ("running", "waiting") for x in j.get("jobs", [])): bad.append("exclusivo no Mac")
     cap = j.get("capacity") or {}
     if cap.get("cpuBusy", 0) + q.get("cpu", 0) > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
     g = sum(1 for x in j.get("jobs", []) if x.get("status") in ("running", "waiting") and x.get("group") == q["group"]) if q.get("group") else 0
@@ -3920,6 +3929,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     first = not tune("strictAlone")  # medição: no fim (modo sozinha, com a janela reservada) ou na frente (reserva os núcleos dela)
     keep = [p for p in keep if is_strict(load(p) or {}) == first] + [p for p in keep if is_strict(load(p) or {}) != first]
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
+        if is_sim(d) and (x := exclusive_on(rj)): log_decision(d, {"code": "exclusive", "pid": x["pid"]}, False); return "wait"
         crit = critical_overload()
         if crit and not crit_door(d, rj): log_decision(d, {"code": "overload", "why": crit}, False); return "wait"
         dexec, dexec_max = d.get("dockerExec"), tune("dockerExecMaxPerContainer")
@@ -3933,7 +3943,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         res, sc = reservation(keep, blocked, rj, stamp=True) if tune("strictAlone") else None, brake_conf(True)
         held = lambda p: res_blocks(load(p) or {}, est_of(load(p) or {}), res, sc)
         if held(me): log_decision(d, reserved_wait(res), False); return "wait"
-        own = lambda p: p != me and (load(p) or {}).get("lastWait") in ("docker-exec", "starve")  # espera só dele: não segura os de trás
+        own = lambda p: p != me and (load(p) or {}).get("lastWait") in ("docker-exec", "starve", "exclusive")  # espera só dele: não segura os de trás
         fw = [p for p in fw if not blocked(p) and not held(p) and not own(p) and (p == me or not (load(p) or {}).get("macPrep"))]
         if fw[:1] != [me]: log_decision(d, {"code": "order"}, False); return "wait"
         fp = fast_pressure()
@@ -3963,7 +3973,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         except Exception: pass
     return ("short" if cap.get("short") else "first") if go else "wait"
 
-FAST_WAITS = ("pressure", "overload", "docker-exec", "meas-load")  # esperas só da faixa rápida (o admit_walk do ls não as vê)
+FAST_WAITS = ("exclusive", "pressure", "overload", "docker-exec", "meas-load")  # esperas só da faixa rápida (o admit_walk do ls não as vê)
 def log_decision(d, w, go, orca=False, lane=None):  # Q/decisions.jsonl: cada mudança de motivo de um job (e a admissão), para medir a fila
     # start = começou de verdade; orca = o script libera, mas a fila do Orca ainda não deu a vaga
     code = ("orca" if orca else "start") if go else (w or {}).get("code", "order")

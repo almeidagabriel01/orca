@@ -5,6 +5,8 @@ import type {
   HeavyJobWait,
   HeavyQueueCapacity
 } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HostCpuCores } from '../../host-connections/runtime-host-resources'
+import { formatCores } from './resource-host-cpu-cores'
 import { formatElapsed } from './resource-session-processes'
 import { formatMemoryCompact } from './resource-usage-metrics'
 
@@ -160,7 +162,8 @@ export function heavyQueueTotalEtaMs(jobs: readonly HeavyCommandJob[]): number |
 /** The queue header's capacity: memory left for new jobs (as the waits count it), low below 1 GB, and busy cores against the limit. */
 export function heavyQueueCapacityParts(
   capacity: HeavyQueueCapacity,
-  t: Translate
+  t: Translate,
+  hostCores?: HostCpuCores
 ): { free: string; low: boolean; cpu: string } {
   const freeMB = Math.max(0, capacity.memAvailMB - capacity.marginMB - capacity.reservedMB)
   return {
@@ -168,10 +171,15 @@ export function heavyQueueCapacityParts(
       value0: megabytes(freeMB)
     }),
     low: freeMB < 1024,
-    cpu: t('resourceManager.heavyQueue.capacityCpu', 'CPU {{value0}}/{{value1}}', {
-      value0: capacity.cpuBusy.toFixed(1),
-      value1: Number(capacity.maxCpu.toFixed(1))
-    })
+    // Why: when the host card reads in cores, this line must not read on another base.
+    cpu: hostCores
+      ? t('resourceManager.heavyQueue.coresInUse', '{{value0}} cores in use', {
+          value0: formatCores(hostCores.used)
+        })
+      : t('resourceManager.heavyQueue.capacityCpu', 'CPU {{value0}}/{{value1}}', {
+          value0: capacity.cpuBusy.toFixed(1),
+          value1: Number(capacity.maxCpu.toFixed(1))
+        })
   }
 }
 

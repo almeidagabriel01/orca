@@ -2,12 +2,19 @@ import { runProcess } from '@orca/process-host'
 import { statfs } from 'node:fs/promises'
 import os from 'node:os'
 import type { HostMemory } from '../../shared/diagnostics/process-stats-types'
+import { sampleCpuDelivery } from './host-cpu-delivery'
 
 type CpuTimes = { idle: number; total: number }
 type UsedOfTotal = { used: number; total: number }
 export type HostMachineTotals = Pick<
   HostMemory,
-  'cpuUsagePercent' | 'swapTotal' | 'swapUsed' | 'diskTotal' | 'diskUsed' | 'loadAverage'
+  | 'cpuUsagePercent'
+  | 'cpuDelivery'
+  | 'swapTotal'
+  | 'swapUsed'
+  | 'diskTotal'
+  | 'diskUsed'
+  | 'loadAverage'
 >
 
 // Why: shorter windows are noise, and several callers may sample the same host back to back.
@@ -143,15 +150,17 @@ export async function collectHostMachineTotals(
   platform: NodeJS.Platform,
   meminfo: string | null
 ): Promise<HostMachineTotals> {
-  const [disk, darwinSwap] = await Promise.all([
+  const [disk, darwinSwap, cpuDelivery] = await Promise.all([
     sampleHomeDisk(),
-    platform === 'darwin' ? sampleDarwinSwap() : null
+    platform === 'darwin' ? sampleDarwinSwap() : null,
+    sampleCpuDelivery(platform)
   ])
   const swap = platform === 'linux' && meminfo !== null ? parseLinuxSwap(meminfo) : darwinSwap
   const cpuUsagePercent = sampleCpuUsagePercent()
   const [load1, load5, load15] = os.loadavg()
   return {
     ...(cpuUsagePercent === undefined ? {} : { cpuUsagePercent }),
+    ...(cpuDelivery === undefined ? {} : { cpuDelivery }),
     ...(swap ? { swapTotal: swap.total, swapUsed: swap.used } : {}),
     ...(disk ? { diskTotal: disk.total, diskUsed: disk.used } : {}),
     // Why: Windows has no load average; os.loadavg() reports zeros there.

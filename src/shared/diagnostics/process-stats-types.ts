@@ -78,6 +78,13 @@ export type TeammateMemory = UsageValues & {
   history: number[]
 }
 
+export type CpuCoreDelivery = {
+  used: number
+  delivered: number
+  /** True after a sustained shortfall against cpuCoreCount. */
+  short: boolean
+}
+
 export type HostMemory = {
   totalMemory: number
   /** Immediately free memory reported by Node's host API. */
@@ -93,6 +100,8 @@ export type HostMemory = {
   // Whole-machine totals below; absent means unknown (older hosts, unsupported platforms, first sample).
   /** Busy share of all cores since the previous snapshot, 0-100. */
   cpuUsagePercent?: number
+  /** Cores in use and cores the machine really gets; null on a host with no procfs to count from. */
+  cpuDelivery?: CpuCoreDelivery | null
   swapTotal?: number
   swapUsed?: number
   /** Volume holding the home directory; used counts reserved blocks, like df's Use%. */

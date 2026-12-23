@@ -29755,7 +29755,8 @@
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
       "fixedAlone": "この列には入れ替える相手がありません。",
       "fixedOwnLine": "キューの順番外（高速レーンまたは flock）で実行されるため、移動できません。",
-      "fixedNoControls": "キューが応答していません。次の応答で移動できるようになります。"
+      "fixedNoControls": "キューが応答していません。次の応答で移動できるようになります。",
+      "coresInUse": "{{value0}} コアを使用中"
     },
     "outsideOrca": {
       "kernel": "カーネル",
@@ -29784,7 +29785,10 @@
       "terminals_one": "ターミナル {{count}} 件",
       "agents_one": "Agent {{count}} 件",
       "commands_one": "コマンド {{count}} 件",
-      "cores_one": "コア {{count}} 個"
+      "cores_one": "コア {{count}} 個",
+      "coresShort": "サーバーは契約した {{value1}} コアのうち {{value0}} コアしか提供していません",
+      "coresInUse": "{{value1}} コア中 {{value0}} コアを使用中",
+      "tasksWantingCpu": "今 CPU を待っているタスク: {{value0}}"
     },
     "sessionProcesses": {
       "copy": "コマンドをコピー",

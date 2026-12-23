@@ -30108,7 +30108,8 @@
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
       "fixedAlone": "In dieser Reihe gibt es nichts zum Tauschen.",
       "fixedOwnLine": "Läuft außerhalb der Warteschlangenreihenfolge (schnelle Spur oder flock) und kann nicht verschoben werden.",
-      "fixedNoControls": "Die Warteschlange antwortet nicht. Verschieben geht nach der nächsten Antwort wieder."
+      "fixedNoControls": "Die Warteschlange antwortet nicht. Verschieben geht nach der nächsten Antwort wieder.",
+      "coresInUse": "{{value0}} Kerne belegt"
     },
     "outsideOrca": {
       "kernel": "Kernel",
@@ -30137,7 +30138,10 @@
       "swapLabel": "Swap",
       "expandCard": "{{value0}} aufklappen",
       "collapseCard": "{{value0}} zuklappen",
-      "outsideCount": "{{count}} schwere außerhalb der Warteschlange"
+      "outsideCount": "{{count}} schwere außerhalb der Warteschlange",
+      "coresShort": "Der Server liefert nur {{value0}} der {{value1}} bezahlten Kerne",
+      "coresInUse": "{{value0}} von {{value1}} Kernen belegt",
+      "tasksWantingCpu": "Aufgaben, die jetzt CPU wollen: {{value0}}"
     },
     "sessionProcesses": {
       "copy": "Befehl kopieren",

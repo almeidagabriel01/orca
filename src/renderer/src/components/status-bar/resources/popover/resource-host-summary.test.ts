@@ -197,3 +197,28 @@ describe('parseHostMachineTotals', () => {
     expect(parseHostMachineTotals('garbage').memory).toBeNull()
   })
 })
+
+describe('parseHostMachineTotals CPU cores', () => {
+  const delivery = { used: 4.8, delivered: 6.5, short: true }
+  const read = (cpuDelivery: unknown, cpuUsagePercent: number | undefined = 30) =>
+    parseHostMachineTotals({ cpuCoreCount: 10, cpuUsagePercent, cpuDelivery }).hostCores
+
+  it('reads delivered cores from a host that sends them', () => {
+    expect(read(delivery)).toEqual({ ...delivery, cores: 10 })
+  })
+
+  it('counts only busy cores, from the percentage, where the host cannot measure delivery', () => {
+    expect(read(null)).toEqual({ used: 3, delivered: null, cores: 10, short: false })
+    expect(read(null, -1)).toBeUndefined()
+    expect(
+      parseHostMachineTotals({ cpuCoreCount: 10, cpuDelivery: null }).hostCores
+    ).toBeUndefined()
+  })
+
+  it('stays on the percentage for an older host, and for numbers that cannot be true', () => {
+    expect(read(undefined)).toBeUndefined()
+    expect(read({ ...delivery, delivered: 13 })).toBeUndefined()
+    expect(read({ ...delivery, used: 7 })).toBeUndefined()
+    expect(parseHostMachineTotals({ cpuDelivery: delivery }).hostCores).toBeUndefined()
+  })
+})

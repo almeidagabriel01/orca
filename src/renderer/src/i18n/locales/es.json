@@ -29633,7 +29633,8 @@
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
       "fixedAlone": "No hay otro trabajo en esta fila con el que cambiar de lugar.",
       "fixedOwnLine": "Toma su turno fuera del orden de la cola (carril rápido o flock), así que no se puede mover.",
-      "fixedNoControls": "La cola no responde. Mover vuelve con su próxima respuesta."
+      "fixedNoControls": "La cola no responde. Mover vuelve con su próxima respuesta.",
+      "coresInUse": "{{value0}} núcleos en uso"
     },
     "outsideOrca": {
       "kernel": "Kernel",
@@ -29666,7 +29667,10 @@
       "swapLabel": "Swap",
       "expandCard": "Expandir {{value0}}",
       "collapseCard": "Contraer {{value0}}",
-      "outsideCount": "{{count}} pesados fuera de la cola"
+      "outsideCount": "{{count}} pesados fuera de la cola",
+      "coresShort": "El servidor solo entrega {{value0}} de los {{value1}} núcleos que pagas",
+      "coresInUse": "{{value0}} de {{value1}} núcleos en uso",
+      "tasksWantingCpu": "Tareas que quieren CPU ahora: {{value0}}"
     },
     "sessionProcesses": {
       "copy": "Copiar comando",

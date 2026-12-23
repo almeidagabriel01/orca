@@ -7,13 +7,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { HostMachineTotals } from '../../host-connections/runtime-host-resources'
 import { formatCpu, formatMemory } from './resource-usage-metrics'
 import type { ResourceHostSummary } from './resource-host-summary'
-import {
-  formatUsedOfTotal,
-  loadPercent,
-  percentTone,
-  usedPercent,
-  type MeterTone
-} from './resource-host-meters'
+import { formatUsedOfTotal, percentTone, usedPercent, type MeterTone } from './resource-host-meters'
+import { HostCpuCoresMeter } from './resource-host-cpu-cores'
 import { useHostSectionCollapsed } from './resource-host-section'
 import {
   HOST_CARD_COLLAPSED_STORAGE_KEY,
@@ -102,16 +97,24 @@ function MachineMeters({
           count: machine.cpuCores,
           defaultValue_one: '{{count}} core'
         })
-  const load = machine.loadAverage
+  const tasks = machine.loadAverage
+    ? t('resourceManager.hosts.tasksWantingCpu', 'Tasks wanting CPU now: {{value0}}', {
+        value0: Math.round(machine.loadAverage[0])
+      })
+    : undefined
   return (
     // Why auto-fill: three meters a row at the popover's width, two when it is squeezed.
     <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-2.5">
-      <Meter
-        label={t('auto.components.status.bar.ResourceUsageStatusSegment.298f4be7f2', 'CPU')}
-        value={machine.cpuPercent === null ? '—' : `${Math.round(machine.cpuPercent)}%`}
-        percent={machine.cpuPercent}
-        detail={cores}
-      />
+      {machine.hostCores ? (
+        <HostCpuCoresMeter cpu={machine.hostCores} tasks={tasks} />
+      ) : (
+        <Meter
+          label={t('auto.components.status.bar.ResourceUsageStatusSegment.298f4be7f2', 'CPU')}
+          value={machine.cpuPercent === null ? '—' : `${Math.round(machine.cpuPercent)}%`}
+          percent={machine.cpuPercent}
+          detail={tasks ?? cores}
+        />
+      )}
       <Meter
         label={t('resourceManager.hosts.ram', 'RAM')}
         value={machine.memory ? formatUsedOfTotal(machine.memory) : '—'}
@@ -121,18 +124,6 @@ function MachineMeters({
         label={t('resourceManager.hosts.disk', 'Disk')}
         value={machine.disk ? formatUsedOfTotal(machine.disk) : '—'}
         percent={usedPercent(machine.disk)}
-      />
-      <Meter
-        label={t('resourceManager.hosts.loadLabel', 'Load')}
-        value={load ? load[0].toFixed(2) : '—'}
-        percent={loadPercent(load, machine.cpuCores)}
-        detail={
-          load
-            ? t('resourceManager.hosts.loadDetail', '1, 5 and 15 min: {{value0}}', {
-                value0: load.map((n) => n.toFixed(2)).join(' · ')
-              }) + (cores ? ` · ${cores}` : '')
-            : undefined
-        }
       />
       <Meter
         label={t('resourceManager.hosts.swapLabel', 'Swap')}
@@ -289,6 +280,7 @@ function HostCard({
           hostId={host.id}
           label={host.label}
           queue={host.machine.heavyQueue}
+          hostCores={host.machine.hostCores}
           movableHosts={movableHosts}
           outsideCount={host.machine.outsideQueue?.length}
         />

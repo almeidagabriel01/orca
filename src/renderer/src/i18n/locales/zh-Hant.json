@@ -29899,7 +29899,8 @@
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
       "fixedAlone": "此佇列中沒有可交換位置的其他工作。",
       "fixedOwnLine": "它不按佇列順序執行（快速通道或 flock），因此無法移動。",
-      "fixedNoControls": "佇列沒有回應。下次回應後即可移動。"
+      "fixedNoControls": "佇列沒有回應。下次回應後即可移動。",
+      "coresInUse": "正在使用 {{value0}} 個核心"
     },
     "outsideOrca": {
       "kernel": "核心",
@@ -29928,7 +29929,10 @@
       "terminals_one": "{{count}} 個終端機",
       "agents_one": "{{count}} 個代理程式",
       "commands_one": "{{count}} 個指令",
-      "cores_one": "{{count}} 個核心"
+      "cores_one": "{{count}} 個核心",
+      "coresShort": "伺服器只提供了您付費的 {{value1}} 個核心中的 {{value0}} 個",
+      "coresInUse": "{{value1}} 個核心中正在使用 {{value0}} 個",
+      "tasksWantingCpu": "目前需要 CPU 的工作：{{value0}}"
     },
     "sessionProcesses": {
       "copy": "複製命令",

@@ -133,10 +133,43 @@ def main(t):
         assert not oh({"cpu": 5, "rssMB": 100, "command": "node x"})
     check("daemon ocioso de fora não ocupa vaga só pela memória; em uso, ocupa", idle_daemon)
 
+    def slack():  # 22/12/2026: build --priority preso a 3 núcleos com metade dos núcleos ociosos
+        keep = {k: g[k] for k in ("running_jobs", "alive")}
+        g["running_jobs"], g["alive"] = (lambda: [json.loads((JOBS / f"{me}.json").read_text())]), (lambda p: True)
+        now, cpu, get = time.time(), state / "fake-cpu", lambda: json.loads((JOBS / f"{me}.json").read_text()).get("cpuCap")
+        def waiter(code, **kw):
+            (JOBS / "9001.json").write_text(json.dumps({"pid": 9001, "status": "waiting", "command": "x", "cwd": "/tmp/x", "lastWait": code, "queuedAt": now - 500, **kw})); (Path(g["Q"]) / "order").write_text("9001\n")
+        def go(busy, dt=0): cpu.write_text(str(busy)); g["cpu_cap_pass"](now + dt); return get()
+        (state / "fake-load").write_text("30"); (state / "fake-brake.json").write_text(json.dumps({"cpu": 81}))
+        psi = lambda: g["cpu_psi"]()
+        g_psi = g.get("cpu_psi_raw"); name = "cpu_psi_raw" if g_psi else "cpu_psi"; keep[name] = g[name]; g[name] = lambda: 81.0
+        try:
+            waiter("group"); job(me, 11.0)
+            assert go(12) is None, "só quem espera vaga de e2e: não limita"
+            waiter("cpu"); job(me, 11.0, priority=True)
+            assert go(12) is None, "--priority não cede a job comum"
+            waiter("cpu", priority=True); assert go(12) == 3.0, "--priority cede a outro --priority"
+            waiter("cpu"); job(me, 11.0); assert go(6) is None, "6 núcleos ociosos: a cota não entra"
+            job(me, 3.0, cpuCap=3.0, cpuCapAt=now - 100); assert go(12) == 3.0 and psi() == 81, "máquina cheia de verdade: a cota fica e a PSI vale"
+            assert go(10) == 3.0, "entre os dois limiares nada muda"
+            assert go(6) > 3.0 and psi() == 0, "folga: a cota sobe, e a PSI que ela cria não conta"
+            up = get(); assert up == 7.0, up  # 3 + floor(6 − 1,5)
+            job(me, up, cpuCap=up, cpuCapAt=now)
+            for dt in (5, 65, 125, 600): assert go(10, dt) == up, "usando a folga, a cota não oscila"
+            assert go(12, 5) == up and go(12, 65) == 3.0, "encheu de novo: volta à parte, só depois de capHoldS"
+            job(me, up, cpuCap=up, cpuCapAt=now - 10); waiter("cpu", queuedAt=now); assert go(10) == 3.0, "chegou quem precisa de CPU: cede já"
+            job(me, 1.0, cpuCap=3.0, cpuCapAt=now - 100); assert go(4) is None, "não usa a cota: sai"
+            job(me, 11.0, cpuCapAt=now - 10); assert go(12) is None and go(12, 61) == 3.0, "a cota que acabou de sair não volta antes de capHoldS"
+        finally:
+            g.update(keep); (JOBS / "9001.json").unlink(); (Path(g["Q"]) / "order").write_text("")
+            for f in ("fake-load", "fake-brake.json"): (state / f).unlink()
+            cpu.write_text("12"); LOG.unlink()
+    check("cota só com a CPU cheia: folga sobe, e2e e prioridade não limitam, a espera da cota não é pressão", slack)
+
     def cap():
         fan, small = job(me, 11.0), None
         g["running_jobs"] = lambda: [json.loads((JOBS / f"{me}.json").read_text())]
-        g["waiting_n"], g["cpu_queued"], g["critical_overload"] = (lambda: 3), (lambda: True), (lambda sig=None: [])
+        g["cpu_waiters"], g["cpu_queued"], g["critical_overload"] = (lambda d: [{}] * 3), (lambda: True), (lambda sig=None: [])
         g["cpu_cap_pass"](time.time())
         d = json.loads((JOBS / f"{me}.json").read_text())
         assert d.get("cpuCap") == 3.0, d.get("cpuCap")  # 12 / (1 + 3)
@@ -146,18 +179,20 @@ def main(t):
     check("fila de CPU, 3 esperando, job usa 11 núcleos: CPUQuota = 3 e o brake.log aponta o job", cap)
 
     def lift():
-        g["waiting_n"] = lambda: 0
+        g["cpu_waiters"] = lambda d: [{}] * 0
         g["cpu_cap_pass"](time.time())
         d = json.loads((JOBS / f"{me}.json").read_text())
         assert "cpuCap" not in d and logs("cap-end"), d
     check("ninguém esperando: a cota sai", lift)
 
     def follow():
-        job(me, 11.0); g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: True)
+        job(me, 11.0); g["cpu_waiters"], g["cpu_queued"] = (lambda d: [{}] * 3), (lambda: True)
         g["cpu_cap_pass"](time.time()); assert json.loads((JOBS / f"{me}.json").read_text())["cpuCap"] == 3.0
         g["cpu_queued"] = lambda: False
         g["cpu_cap_pass"](time.time()); assert "cpuCap" in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU, mas antes de capHoldS: fica"
-        g["cpu_cap_pass"](time.time() + 61); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU por capHoldS: sai mesmo com gente esperando"
+        (state / "fake-cpu").write_text("4")
+        g["cpu_cap_pass"](time.time() + 61); assert json.loads((JOBS / f"{me}.json").read_text())["cpuCap"] == 9.0, "folga por capHoldS: sobe mesmo com gente esperando"
+        (state / "fake-cpu").write_text("12")
         job(me, 11.0, cpuCap=3.0, cpuCapAt=int(time.time())); g["cpu_queued"] = lambda: True
         (state / "config" / "native.json").write_text(json.dumps({"tune": {"cpuCap": False}}))
         try:
@@ -168,11 +203,11 @@ def main(t):
 
     def no_cap():
         job(me, 11.0)
-        g["waiting_n"], g["cpu_queued"] = (lambda: 3), (lambda: False)
+        g["cpu_waiters"], g["cpu_queued"] = (lambda d: [{}] * 3), (lambda: False)
         g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem fila de CPU: não limita"
-        g["cpu_queued"], g["waiting_n"] = (lambda: True), (lambda: 0)
+        g["cpu_queued"], g["cpu_waiters"] = (lambda: True), (lambda d: [])
         g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "sem ninguém esperando: não limita"
-        job(me, 3.5); g["waiting_n"] = lambda: 3
+        job(me, 3.5); g["cpu_waiters"] = lambda d: [{}] * 3
         g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "3,5 ≤ 1,25 × 3: dentro da tolerância"
         job(me, 11.0, lane="fast", startedAt=time.time()); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "faixa rápida não é limitada"
         job(me, 1.6, est=1.0); g["cpu_cap_pass"](time.time()); assert "cpuCap" not in json.loads((JOBS / f"{me}.json").read_text()), "1,6 contra parte 1: menos de 1 núcleo além, não vale a cota"
@@ -199,7 +234,7 @@ def main(t):
     def by_process():  # 22/12/2026: job 1503822, node --test por dentro com 7,73 núcleos, sem cota porque o script citava "e2e" e havia contêiner
         w = Path(tempfile.mkdtemp(dir=t)); (w / "testar-mudou.mjs").write_text("const e2e = mudou('web/e2e/'); // playwright\n")
         real = {"command": "node testar-mudou.mjs --leve --portao", "argv": ["node", "testar-mudou.mjs", "--leve"], "cwd": str(w), "docker": True}
-        g["waiting_n"], g["cpu_queued"] = (lambda: 13), (lambda: True); now = time.time(); go = lambda dt=0: g["cpu_cap_pass"](now + dt)
+        g["cpu_waiters"], g["cpu_queued"] = (lambda d: [{}] * 13), (lambda: True); now = time.time(); go = lambda dt=0: g["cpu_cap_pass"](now + dt)
         with Proc("node --test /home/x/e2e-enxuto/playwright/a.test.mjs"):
             job(me, 7.73, est=3.65, **real); go(); assert capped() == 3.0, "palavra no script, no caminho e contêiner não provam teste de tela"
         job(me, 7.73, cpuBox=6.0, **real); go(); assert not capped(), "a CPU é do contêiner, que a cota não alcança"

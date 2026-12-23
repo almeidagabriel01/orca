@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { HostMachineTotals } from '../../host-connections/runtime-host-resources'
 import { formatUsedOfTotal } from './resource-host-meters'
+import { cpuCoresText } from './resource-host-cpu-cores'
 
 export const HOST_CARD_COLLAPSED_STORAGE_KEY = 'orca.resourceManager.hostCardCollapsed'
 
@@ -37,7 +38,7 @@ export function HostCardChevron({
   )
 }
 
-/** A folded card's or metrics block's one line: CPU, RAM and load stay readable without unfolding. */
+/** A folded card's or metrics block's one line: CPU and RAM stay readable without unfolding. */
 export function HostCollapsedSummary({
   machine,
   terminals,
@@ -53,14 +54,13 @@ export function HostCollapsedSummary({
   }
   const heavyOutside = machine.outsideQueue?.length
   const parts = [
-    machine.cpuPercent === null
-      ? null
-      : `${t('auto.components.status.bar.ResourceUsageStatusSegment.298f4be7f2', 'CPU')} ${Math.round(machine.cpuPercent)}%`,
+    machine.hostCores
+      ? `${t('auto.components.status.bar.ResourceUsageStatusSegment.298f4be7f2', 'CPU')} ${cpuCoresText(machine.hostCores, t)}`
+      : machine.cpuPercent === null
+        ? null
+        : `${t('auto.components.status.bar.ResourceUsageStatusSegment.298f4be7f2', 'CPU')} ${Math.round(machine.cpuPercent)}%`,
     machine.memory
       ? `${t('resourceManager.hosts.ram', 'RAM')} ${formatUsedOfTotal(machine.memory)}`
-      : null,
-    machine.loadAverage
-      ? `${t('resourceManager.hosts.loadLabel', 'Load')} ${machine.loadAverage[0].toFixed(2)}`
       : null,
     terminals === undefined
       ? null

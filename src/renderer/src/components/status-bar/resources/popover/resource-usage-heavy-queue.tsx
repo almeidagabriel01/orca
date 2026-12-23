@@ -19,6 +19,7 @@ import { callHeavyQueueAction, useHeavyQueueActions } from './resource-heavy-que
 import { SortableQueueRows } from './resource-heavy-queue-sortable'
 import { formatElapsed } from './resource-session-processes'
 import { heavyQueueCapacityParts, heavyQueueTotalEtaMs } from './resource-heavy-job-wait-text'
+import type { HostCpuCores } from '../../host-connections/runtime-host-resources'
 import { QueueAction, QueueRow, type RowMoveHosts } from './resource-heavy-queue-row'
 import {
   executeHeavyJobMove,
@@ -53,7 +54,8 @@ export function HostHeavyQueue({
   queue,
   movableHosts = NO_HOSTS,
   outsideCount = 0,
-  offloadOverride
+  offloadOverride,
+  hostCores
 }: {
   hostId: string
   label: string
@@ -62,6 +64,7 @@ export function HostHeavyQueue({
   movableHosts?: readonly HeavyMoveHost[]
   outsideCount?: number
   offloadOverride?: QueueOffloadOverride
+  hostCores?: HostCpuCores
 }): React.JSX.Element {
   const t = useTranslate()
   // Why: a reorder shows at once and holds until the host's order agrees, because a slow
@@ -183,7 +186,7 @@ export function HostHeavyQueue({
     )
   const rows = [...view.running, ...view.moved, ...view.waiting]
   const full = view.busy >= view.slots && view.waiting.length > 0
-  const capacity = queue.capacity ? heavyQueueCapacityParts(queue.capacity, t) : null
+  const capacity = queue.capacity ? heavyQueueCapacityParts(queue.capacity, t, hostCores) : null
   const totalMs = heavyQueueTotalEtaMs(queue.jobs)
   const slotsLabel = t('resourceManager.heavyQueue.slots', 'Runs up to {{count}} at once', {
     count: view.slots,

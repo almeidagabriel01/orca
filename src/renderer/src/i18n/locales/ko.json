@@ -29765,7 +29765,8 @@
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
       "fixedAlone": "이 줄에는 자리를 바꿀 다른 작업이 없습니다.",
       "fixedOwnLine": "대기열 순서 밖(빠른 레인 또는 flock)에서 실행되어 이동할 수 없습니다.",
-      "fixedNoControls": "대기열이 응답하지 않습니다. 다음 응답부터 이동할 수 있습니다."
+      "fixedNoControls": "대기열이 응답하지 않습니다. 다음 응답부터 이동할 수 있습니다.",
+      "coresInUse": "{{value0}}코어 사용 중"
     },
     "outsideOrca": {
       "kernel": "커널",
@@ -29794,7 +29795,10 @@
       "terminals_one": "터미널 {{count}}개",
       "agents_one": "에이전트 {{count}}개",
       "commands_one": "명령 {{count}}개",
-      "cores_one": "코어 {{count}}개"
+      "cores_one": "코어 {{count}}개",
+      "coresShort": "서버가 결제한 {{value1}}코어 중 {{value0}}코어만 제공합니다",
+      "coresInUse": "{{value1}}코어 중 {{value0}}코어 사용 중",
+      "tasksWantingCpu": "지금 CPU를 원하는 작업: {{value0}}"
     },
     "sessionProcesses": {
       "copy": "명령 복사",

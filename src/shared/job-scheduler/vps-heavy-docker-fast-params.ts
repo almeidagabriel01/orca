@@ -158,8 +158,16 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     60,
     'brake',
     'CPU quota: minimum hold',
-    'The quota stays at least this long; after it, with no CPU queue, it is removed even with jobs waiting.',
+    'The quota stays at least this long; after it, with idle cores, it rises even with jobs waiting.',
     { min: 0, step: 10, unit: 's' }
+  ),
+  num(
+    'tune.cpuFreeCores',
+    0,
+    'brake',
+    'CPU quota: idle cores',
+    'With this many idle cores no job gets the CPU quota; with twice as many the quota rises. 0 = an eighth of the cores, at least 1.',
+    { min: 0, step: 0.5 }
   ),
   text(
     'tune.capBuildRx',
@@ -279,5 +287,12 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'Slow machine: guaranteed cores',
     'While the heavy jobs of the queue take fewer cores than this, slowness never holds a new one. 0 = guaranteed heavy jobs times processes per command.',
     { min: 0, step: 1 }
+  ),
+  bool(
+    'tune.boxProof',
+    false,
+    'admission',
+    'Containers: owner by proof',
+    'Each job reaches Docker through its own socket, which records the containers it starts. Off: no container belongs to any job.'
   )
 ]

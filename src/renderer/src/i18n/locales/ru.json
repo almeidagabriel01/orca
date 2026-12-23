@@ -30876,7 +30876,10 @@
       "swapLabel": "Swap",
       "expandCard": "Развернуть {{value0}}",
       "collapseCard": "Свернуть {{value0}}",
-      "outsideCount": "Тяжёлых вне очереди: {{count}}"
+      "outsideCount": "Тяжёлых вне очереди: {{count}}",
+      "coresShort": "Сервер даёт только {{value0}} из {{value1}} оплаченных ядер",
+      "coresInUse": "Занято ядер: {{value0}} из {{value1}}",
+      "tasksWantingCpu": "Задач, которым сейчас нужен CPU: {{value0}}"
     },
     "outsideOrca": {
       "kernel": "Ядро",
@@ -31017,7 +31020,8 @@
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
       "fixedAlone": "В этой очереди не с кем поменяться местами.",
       "fixedOwnLine": "Запускается вне порядка очереди (быстрая полоса или flock), поэтому переместить нельзя.",
-      "fixedNoControls": "Очередь не отвечает. Перемещение вернётся со следующим ответом."
+      "fixedNoControls": "Очередь не отвечает. Перемещение вернётся со следующим ответом.",
+      "coresInUse": "Занято ядер: {{value0}}"
     },
     "tree": {
       "filter": "Фильтр рабочих пространств",

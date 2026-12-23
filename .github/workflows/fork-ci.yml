@@ -223,6 +223,8 @@ jobs:
             mac-espelho.py
             mac-grupo.py
             mac-mao-dupla.py
+            mac-curto.py
+            conteiner-dono.py
             mac-rota.py
             medicao-carga.py
             ordem.sh

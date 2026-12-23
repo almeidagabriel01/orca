@@ -30484,7 +30484,8 @@
       "fixedOwnLine": "Entra pela própria vez, fora da ordem (faixa rápida ou flock), por isso não dá para mover.",
       "fixedNoControls": "A fila não está respondendo. Mover volta na próxima resposta.",
       "slotsAutoItem": "Automático",
-      "slotsAutoTooltip": "Automático pelos núcleos e pela memória da máquina. {{value0}}"
+      "slotsAutoTooltip": "Automático pelos núcleos e pela memória da máquina. {{value0}}",
+      "coresInUse": "{{value0}} núcleos em uso"
     },
     "hosts": {
       "local": "Este computador",
@@ -30512,7 +30513,10 @@
       "swapLabel": "Swap",
       "expandCard": "Expandir {{value0}}",
       "collapseCard": "Recolher {{value0}}",
-      "outsideCount": "{{count}} pesados fora da fila"
+      "outsideCount": "{{count}} pesados fora da fila",
+      "coresShort": "O servidor só entrega {{value0}} dos {{value1}} núcleos contratados",
+      "coresInUse": "{{value0}} de {{value1}} núcleos em uso",
+      "tasksWantingCpu": "Tarefas querendo CPU agora: {{value0}}"
     },
     "noWorkspacesRunning": "Nenhum espaço de trabalho ou agente em execução",
     "endTerminalsWithNoTab_one": "Encerrar {{count}} terminal sem aba",

@@ -19,7 +19,7 @@ def main(t):
     (state / "config/native.json").write_text(json.dumps({"orca": "/bin/false", "macMinS": 0, "macExistsTtlS": 10 ** 9}))  # macAllow/macDeny padrão
     os.chdir(repo)
     s = runpy.run_path(str(SCRIPT))
-    (state / "mac-repos.json").write_text(json.dumps({s["repo_key"](url): {"t": time.time(), "clone": "/Users/x/repo", "have": True}}))
+    (state / "mac-repos.json").write_text(json.dumps({s["repo_key"](url): {"t": time.time(), "clone": "/Users/x/repo", "have": []}}))
     conf = s["native_conf"]()
     def why_of(cmd):
         argv, why = ["bash", "-c", cmd], []

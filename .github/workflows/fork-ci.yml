@@ -224,6 +224,7 @@ jobs:
             mac-grupo.py
             mac-mao-dupla.py
             mac-curto.py
+            mac-preparo.py
             conteiner-dono.py
             mac-rota.py
             medicao-carga.py

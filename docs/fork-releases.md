@@ -47,7 +47,8 @@ The Linux server package updates from this repo's `latest-linux.yml` like an off
 
 ## Upstream sync
 
-`Fork upstream sync` (`.github/workflows/fork-sync.yml`) runs hourly and on demand. When
+`Fork upstream sync` (`.github/workflows/fork-sync.yml`) runs on `workflow_dispatch`; an installed app
+with `gh` signed in dispatches it when it sees a new upstream release. When
 upstream's latest stable release is newer than the fork's base, it merges upstream `main` into
 `fork-main`. A conflict on the `package.json` version line resolves to ours. The workflow then
 typechecks (`pnpm tc`), runs the test files the fork adds or changes, bumps to
@@ -71,12 +72,8 @@ remote, which `gh` would otherwise pick.
 Every run also disables any active workflow other than `fork-release.yml`, `fork-sync.yml` and
 `fork-ci.yml`, since workflows that arrive from upstream start out enabled.
 
-Schedules run only on the default branch, so `fork-main` must be the default branch. GitHub runs
-the hourly schedule only on a best-effort basis here: on 2026-11-24 it fired twice in 22 hours. So
-the VPS also dispatches the sync every hour with a systemd user timer (`fork-sync-dispatch.timer`,
-running `gh workflow run fork-sync.yml -R almeidagabriel01/orca --ref fork-main`), and an installed
-app with `gh` signed in dispatches it when it sees a new upstream release. The concurrency group
-queues overlapping runs.
+`fork-main` must be the default branch: GitHub accepts `workflow_dispatch` only for workflows on it.
+The concurrency group queues overlapping runs.
 
 A run with no newer upstream release exits in seconds: it compares versions through the API before
 checking anything out, and the full-history checkout runs only when there is something to merge.

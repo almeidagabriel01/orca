@@ -1,15 +1,13 @@
 name: Fork upstream sync
 
-# Hourly: when stablyai/orca publishes a newer stable release, merge upstream main into fork-main,
+# When stablyai/orca publishes a newer stable release, merge upstream main into fork-main,
 # check it, bump to <upstream version>-fork.1 and run the fork release, so installed fork builds offer
 # the update. On a conflict or a failing check nothing is pushed or released: one issue labelled
-# upstream-sync says why, updated only when something changes; a conflict leaves the run green. Installed fork builds also dispatch this when they see the new release.
+# upstream-sync says why, updated only when something changes; a conflict leaves the run green.
+# Runs on workflow_dispatch; installed fork builds dispatch it when they see a new release.
 # See docs/fork-releases.md.
 
 on:
-  # Fires hourly (GitHub may delay it); installed apps also dispatch the sync (docs/fork-releases.md).
-  schedule:
-    - cron: '41 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -49,7 +47,7 @@ jobs:
             echo "Re-enabled \`fork-release.yml\`, which was \`$state\`." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # Why before checkout: most hours have no new release, and a full-history checkout takes minutes.
+      # Why before checkout: most runs have no new release, and a full-history checkout takes minutes.
       - name: Find a newer upstream release
         id: upstream
         run: |
@@ -127,7 +125,7 @@ jobs:
             auto="$(node config/scripts/fork/merge-locale-json.mjs --resolve-conflicts | sed 's/^Merged //')"
             conflicts="$(git diff --name-only --diff-filter=U)"
             if [[ -n "$conflicts" ]]; then
-              # A conflict needs a person, not an hourly red run: report it once in the sync issue and stop.
+              # A conflict needs a person, not a red run each time: report it once in the sync issue and stop.
               # Each row: path, how many fork commits since the last merge touched it, the latest such subject.
               mbase="$(git merge-base HEAD upstream/main)"
               details=""
@@ -197,7 +195,7 @@ jobs:
         run: git push origin "HEAD:$FORK_BRANCH"
 
       # Upstream workflows arrive enabled with every merge; only the fork's own may run here. Every
-      # run sweeps, so one registered a moment after the push is caught the next hour.
+      # run sweeps, so one registered a moment after the push is caught by the next run.
       - name: Disable upstream workflows
         if: always()
         run: |

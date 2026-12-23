@@ -16,11 +16,21 @@ import { finiteNumber, isRecord } from './host-snapshot-value-guards'
 
 export type UsedOfTotal = { used: number; total: number }
 
+/** delivered is null where the host cannot count what really arrives. */
+export type HostCpuCores = {
+  used: number
+  delivered: number | null
+  cores: number
+  short: boolean
+}
+
 /** Whole-machine numbers; each is null when the host does not report it. */
 export type HostMachineTotals = {
   /** Busy share of all cores, 0-100. */
   cpuPercent: number | null
   cpuCores: number | null
+  /** The CPU read in cores; absent on older hosts, which keep the percentage. */
+  hostCores?: HostCpuCores
   memory: UsedOfTotal | null
   /** total 0 means the host has no swap. */
   swap: UsedOfTotal | null
@@ -96,9 +106,13 @@ export function parseHostMachineTotals(value: unknown): HostMachineTotals {
   const cpuPercent = finiteNumber(host.cpuUsagePercent)
   const cpuCores = finiteNumber(host.cpuCoreCount)
   const load = Array.isArray(host.loadAverage) ? host.loadAverage.map(finiteNumber) : []
+  const cores = cpuCores !== null && Number.isInteger(cpuCores) && cpuCores > 0 ? cpuCores : null
+  const percent = cpuPercent !== null && cpuPercent >= 0 && cpuPercent <= 100 ? cpuPercent : null
+  const hostCores = parseHostCpuCores(host.cpuDelivery, cores, percent)
   return {
-    cpuPercent: cpuPercent !== null && cpuPercent >= 0 && cpuPercent <= 100 ? cpuPercent : null,
-    cpuCores: cpuCores !== null && Number.isInteger(cpuCores) && cpuCores > 0 ? cpuCores : null,
+    cpuPercent: percent,
+    cpuCores: cores,
+    ...(hostCores ? { hostCores } : {}),
     memory: usedOfTotal(host.usedMemory, host.totalMemory),
     swap: usedOfTotal(host.swapUsed, host.swapTotal, true),
     disk: usedOfTotal(host.diskUsed, host.diskTotal),
@@ -107,6 +121,30 @@ export function parseHostMachineTotals(value: unknown): HostMachineTotals {
     outsideQueue: parseOutsideOrcaGroups(host.outsideQueue),
     heavyQueue: parseHeavyCommandQueue(host.heavyQueue)
   }
+}
+
+// Why null differs from absent: a host with no delivered-core measure still knows its busy cores.
+function parseHostCpuCores(
+  value: unknown,
+  cores: number | null,
+  percent: number | null
+): HostCpuCores | null {
+  if (cores === null) {
+    return null
+  }
+  if (value === null) {
+    return percent === null
+      ? null
+      : { used: (percent / 100) * cores, delivered: null, cores, short: false }
+  }
+  if (!isRecord(value)) {
+    return null
+  }
+  const used = finiteNumber(value.used)
+  const delivered = finiteNumber(value.delivered)
+  return used !== null && delivered !== null && used >= 0 && used <= delivered && delivered <= cores
+    ? { used, delivered, cores, short: value.short === true }
+    : null
 }
 
 function isLoadAverage(load: (number | null)[]): load is [number, number, number] {

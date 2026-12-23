@@ -29768,7 +29768,8 @@
       "etaOriginDefault": "Default estimate ({{value0}} confidence)",
       "fixedAlone": "此队列中没有可交换位置的其他任务。",
       "fixedOwnLine": "它不按队列顺序执行（快速通道或 flock），因此无法移动。",
-      "fixedNoControls": "队列未响应。下次响应后即可移动。"
+      "fixedNoControls": "队列未响应。下次响应后即可移动。",
+      "coresInUse": "正在使用 {{value0}} 个核心"
     },
     "outsideOrca": {
       "kernel": "内核",
@@ -29797,7 +29798,10 @@
       "terminals_one": "{{count}} 个终端",
       "agents_one": "{{count}} 个代理",
       "commands_one": "{{count}} 个命令",
-      "cores_one": "{{count}} 个核心"
+      "cores_one": "{{count}} 个核心",
+      "coresShort": "服务器只提供了您付费的 {{value1}} 个核心中的 {{value0}} 个",
+      "coresInUse": "{{value1}} 个核心中正在使用 {{value0}} 个",
+      "tasksWantingCpu": "当前需要 CPU 的任务：{{value0}}"
     },
     "sessionProcesses": {
       "copy": "复制命令",

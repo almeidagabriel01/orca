@@ -30257,7 +30257,8 @@
       "fixedOwnLine": "Takes its turn outside the queue order (fast lane or flock), so it cannot be moved.",
       "fixedNoControls": "The queue is not answering. Moving returns with its next answer.",
       "slotsAutoTooltip": "Automatic from the machine’s cores and memory. {{value0}}",
-      "slotsAutoItem": "Automatic"
+      "slotsAutoItem": "Automatic",
+      "coresInUse": "{{value0}} cores in use"
     },
     "outsideOrca": {
       "kernel": "Kernel",
@@ -30286,7 +30287,10 @@
       "swapLabel": "Swap",
       "expandCard": "Expand {{value0}}",
       "collapseCard": "Collapse {{value0}}",
-      "outsideCount": "{{count}} heavy outside the queue"
+      "outsideCount": "{{count}} heavy outside the queue",
+      "coresShort": "The server only delivers {{value0}} of the {{value1}} cores you pay for",
+      "coresInUse": "{{value0}} of {{value1}} cores in use",
+      "tasksWantingCpu": "Tasks wanting CPU now: {{value0}}"
     },
     "sessionProcesses": {
       "copy": "Copy command",

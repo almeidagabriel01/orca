@@ -133,7 +133,7 @@ async function fetchForkBuildFailure(version: string): Promise<ForkBuildFailure 
   return findForkBuildFailure(FORK_RELEASE_REPO, version, [syncRun, releaseRun], issues)
 }
 
-// Best effort: the hourly schedule syncs anyway; a signed-in gh only shortens the wait.
+// Best effort: the sync has no schedule, and dispatching it needs a signed-in gh.
 async function requestForkSync(version: string): Promise<void> {
   if (syncRequestedFor === version) {
     return

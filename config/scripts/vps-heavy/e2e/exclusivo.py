@@ -156,7 +156,7 @@ def tests():
         home = Path(tempfile.mkdtemp()); b = home / ".local/bin"; b.mkdir(parents=True)
         def bad(jobs):
             (b / "heavy").write_text("#!/bin/sh\ncat <<'X'\n" + json.dumps({"jobs": jobs, "capacity": {}}) + "\nX\n"); (b / "heavy").chmod(0o755)
-            q = {"locks": [], "rx": r"(?!x)x", "client": None, "clientPct": 5, "need": 0}
+            q = {"locks": [], "rx": r"(?!x)x", "client": None, "clientPct": 5, "need": 0, "going": {"n": 0, "group": 0, "mem": 0, "cpu": 0}}
             p = subprocess.run([sys.executable, "-c", world().g["MAC_READY"]], input=json.dumps(q), env={**os.environ, "HOME": str(home)}, capture_output=True, text=True)
             return json.loads(p.stdout)["bad"]
         assert any("exclusivo" in x for x in bad([{"status": "running", "exclusive": True}]))

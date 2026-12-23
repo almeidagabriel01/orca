@@ -229,6 +229,7 @@ jobs:
             conteiner-dono.py
             mac-rota.py
             medicao-carga.py
+            memoria-parecida.py
             ordem.sh
             pausa.sh
             prioridade.py

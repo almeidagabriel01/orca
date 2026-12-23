@@ -29677,7 +29677,7 @@
       "collapseCard": "Réduire {{value0}}",
       "outsideCount": "{{count}} lourds hors de la file",
       "coresShort": "Le serveur ne fournit que {{value0}} des {{value1}} cœurs que vous payez",
-      "coresInUse": "{{value0}} cœurs utilisés sur {{value1}}",
+      "coresInUse": "{{value0}} cœurs utilisés sur {{value1}} · {{value2}} %",
       "tasksWantingCpu": "Tâches qui veulent du CPU maintenant : {{value0}}"
     },
     "sessionProcesses": {

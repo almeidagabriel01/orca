@@ -30315,7 +30315,7 @@
       "collapseCard": "Collapse {{value0}}",
       "outsideCount": "{{count}} heavy outside the queue",
       "coresShort": "The server only delivers {{value0}} of the {{value1}} cores you pay for",
-      "coresInUse": "{{value0}} of {{value1}} cores in use",
+      "coresInUse": "{{value0}} of {{value1}} cores in use · {{value2}}%",
       "tasksWantingCpu": "Tasks wanting CPU now: {{value0}}"
     },
     "sessionProcesses": {

@@ -1,5 +1,6 @@
 import React from 'react'
 import { TriangleAlert } from 'lucide-react'
+import { cn } from '@/lib/class-names'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -17,19 +18,27 @@ const ONE_DECIMAL: Intl.NumberFormatOptions = {
   maximumFractionDigits: 1
 }
 
+const UP_TO_ONE_DECIMAL: Intl.NumberFormatOptions = { maximumFractionDigits: 1 }
+
+/** A core total: one decimal only when it is not whole. */
+function formatCoreTotal(cores: number): string {
+  return uiNumberFormat(UP_TO_ONE_DECIMAL).format(cores)
+}
+
 /** Cores with one decimal, written the way the UI language writes it. */
 export function formatCores(cores: number): string {
   return uiNumberFormat(ONE_DECIMAL).format(cores)
 }
 
-export function cpuCoresText({ used, cores }: HostCpuCores, t: Translate): string {
-  return t('resourceManager.hosts.coresInUse', '{{value0}} of {{value1}} cores in use', {
-    value0: formatCores(used),
-    value1: cores
-  })
+export function cpuCoresText({ used, total, percent }: HostCpuCores, t: Translate): string {
+  return t(
+    'resourceManager.hosts.coresInUse',
+    '{{value0}} of {{value1}} cores in use · {{value2}}%',
+    { value0: formatCores(used), value1: formatCoreTotal(total), value2: percent }
+  )
 }
 
-/** The CPU meter in cores; a sustained shortfall adds a hatched part and a plain sentence. */
+/** The CPU meter in cores; a sustained shortfall adds a plain sentence. */
 export function HostCpuCoresMeter({
   cpu,
   tasks
@@ -41,30 +50,23 @@ export function HostCpuCoresMeter({
   const t = useTranslate()
   const label = t('auto.components.status.bar.ResourceUsageStatusSegment.298f4be7f2', 'CPU')
   const value = cpuCoresText(cpu, t)
-  const arriving = cpu.delivered ?? cpu.cores
-  const missing = cpu.short ? cpu.cores - arriving : 0
-  const share = (n: number): string => `${(n / cpu.cores) * 100}%`
-  const tone = percentTone(arriving > 0 ? (cpu.used / arriving) * 100 : 0)
   const body = (
     <div className="col-span-full min-w-0" data-cpu-cores>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-2xs leading-4">
         <span className="shrink-0 text-muted-foreground">{label}</span>
-        <span className="ml-auto font-medium tabular-nums text-foreground">{value}</span>
+        <span data-cpu-cores-value className="ml-auto font-medium tabular-nums text-foreground">
+          {value}
+        </span>
       </div>
       <div
         role="img"
         aria-label={`${label} ${value}`}
-        className="mt-1 flex h-1 w-full overflow-hidden rounded-full bg-foreground/10"
+        className="mt-1 h-1 w-full overflow-hidden rounded-full bg-foreground/10"
       >
-        <span className={USED_BAR_CLS[tone]} style={{ width: share(cpu.used) }} />
-        {/* The free part is the track; a sustained shortfall hatches what never arrives. */}
-        {cpu.short && (
-          <span
-            data-cores-missing
-            className="ml-auto bg-[repeating-linear-gradient(135deg,currentColor_0_1px,transparent_1px_3px)] text-status-warning"
-            style={{ width: share(missing) }}
-          />
-        )}
+        <div
+          className={cn('h-full', USED_BAR_CLS[percentTone(cpu.percent)])}
+          style={{ width: `${cpu.percent}%` }}
+        />
       </div>
       {cpu.short && (
         <p className="mt-1 flex items-start gap-1 text-2xs leading-4 text-status-warning-text">
@@ -73,7 +75,7 @@ export function HostCpuCoresMeter({
             {t(
               'resourceManager.hosts.coresShort',
               'The server only delivers {{value0}} of the {{value1}} cores you pay for',
-              { value0: formatCores(arriving), value1: cpu.cores }
+              { value0: formatCoreTotal(cpu.total), value1: cpu.cores }
             )}
           </span>
         </p>

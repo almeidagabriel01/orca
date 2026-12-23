@@ -29795,7 +29795,7 @@
       "commands_one": "명령 {{count}}개",
       "cores_one": "코어 {{count}}개",
       "coresShort": "서버가 결제한 {{value1}}코어 중 {{value0}}코어만 제공합니다",
-      "coresInUse": "{{value1}}코어 중 {{value0}}코어 사용 중",
+      "coresInUse": "{{value1}}코어 중 {{value0}}코어 사용 중 · {{value2}}%",
       "tasksWantingCpu": "지금 CPU를 원하는 작업: {{value0}}"
     },
     "sessionProcesses": {

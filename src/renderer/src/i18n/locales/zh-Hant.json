@@ -29929,7 +29929,7 @@
       "commands_one": "{{count}} 個指令",
       "cores_one": "{{count}} 個核心",
       "coresShort": "伺服器只提供了您付費的 {{value1}} 個核心中的 {{value0}} 個",
-      "coresInUse": "{{value1}} 個核心中正在使用 {{value0}} 個",
+      "coresInUse": "{{value1}} 個核心中正在使用 {{value0}} 個 · {{value2}}%",
       "tasksWantingCpu": "目前需要 CPU 的工作：{{value0}}"
     },
     "sessionProcesses": {

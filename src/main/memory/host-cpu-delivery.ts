@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { isCpuCoreShortfall } from '../../shared/diagnostics/cpu-core-shortfall'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import type { CpuCoreDelivery } from '../../shared/diagnostics/process-stats-types'
 
@@ -8,8 +9,6 @@ import type { CpuCoreDelivery } from '../../shared/diagnostics/process-stats-typ
 const TICKS_PER_SECOND = 100
 // Why: shorter windows are too noisy for tick counting.
 const MIN_WINDOW_MS = 5_000
-/** A window is short when more than this share of the cores does not arrive. */
-const SHORTFALL_SHARE = 0.15
 /** Short windows must add up to this long before the host is flagged. */
 const SHORTFALL_SUSTAINED_MS = 120_000
 
@@ -54,7 +53,7 @@ export function createCpuDeliveryMeter(): (
     const total = delta.reduce((sum, n) => sum + n, 0)
     const delivered = Math.min(cores, coresOf(total))
     const used = Math.min(delivered, coresOf(total - delta[3] - delta[4]))
-    shortMs = delivered < cores * (1 - SHORTFALL_SHARE) ? shortMs + elapsedMs : 0
+    shortMs = isCpuCoreShortfall(delivered, cores) ? shortMs + elapsedMs : 0
     last = { used, delivered, short: shortMs >= SHORTFALL_SUSTAINED_MS }
     return last
   }

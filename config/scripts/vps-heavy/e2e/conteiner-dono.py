@@ -104,7 +104,12 @@ def job(tag, *names, wait=True):
     procs.append(p)
     if wait: assert until(lambda: (T / f"w/{tag}.ready").exists(), 90), (T / f"{tag}.log").read_text()
     return p
-def vh(*a): return subprocess.run([str(V), *map(str, a)], cwd=T / "w", env=ENV, capture_output=True, text=True, timeout=40)
+def vh(*a):
+    for _ in range(20):
+        r = subprocess.run([str(V), *map(str, a)], cwd=T / "w", env=ENV, capture_output=True, text=True, timeout=40)
+        if a[0] != "pause" or "já está pausado" not in r.stderr: break
+        time.sleep(0.5)  # máquina cheia: o processo recém-retomado ainda aparece parado
+    return r
 def frozen(n): return (scope(n) / "cgroup.freeze").read_text() == "1"
 def state(p):
     kid = subprocess.run(["pgrep", "-P", str(p.pid), "-f", "docker-job"], capture_output=True, text=True).stdout.split()
@@ -131,7 +136,7 @@ def dono():
     vh("pause", b.pid); ok("religado por outro job: não é mais do antigo", not frozen("cb")); vh("resume", b.pid)
     vh("pause", d.pid); ok("religado por outro job: é de quem religou", frozen("cb")); vh("resume", d.pid)
 def retomada():
-    turn_on("parado"); turn_off("parado"); turn_on("cb"); turn_off("cb"); c, d = job("c", "parado"), job("d", "cb")
+    turn_on("parado"); turn_off("parado"); turn_on("cb"); turn_off("cb"); c = job("c", "parado")
     # quem alguém já tinha pausado não é solto pela retomada
     (scope("parado") / "cgroup.freeze").write_text("1"); vh("pause", c.pid); vh("resume", c.pid)
     ok("contêiner já pausado por alguém: a retomada não solta", frozen("parado")); (scope("parado") / "cgroup.freeze").write_text("0")
@@ -150,6 +155,7 @@ def retomada():
     left = frozen("parado"); r = vh("resume", c.pid)
     ok("fila reiniciou no meio: resume solta o contêiner e o processo", left and not frozen("parado") and not marker(c).exists() and all(open(f"/proc/{x}/stat").read().rsplit(")", 1)[1].split()[0] != "T" for x in kids), r.stderr)
     for x in kids: os.kill(int(x), signal.SIGKILL)
+    d = job("d", "cb")  # só agora: o laço dele soltaria o contêiner de cima antes do resume
     kids = subprocess.run(["pgrep", "-P", str(d.pid), "-f", "docker-job"], capture_output=True, text=True).stdout.split()
     vh("pause", d.pid); subprocess.run(["pkill", "-9", "-f", f"{V} _guard {d.pid} "]); d.kill(); d.wait(); vh("brake", "sample")
     ok("fila reiniciou no meio: o próximo laço da fila solta", not frozen("cb") and not marker(d).exists())

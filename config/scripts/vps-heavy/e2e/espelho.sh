@@ -19,7 +19,7 @@ cat > $T/t.py <<PY
 import importlib.machinery, importlib.util, json, os, sys
 l = importlib.machinery.SourceFileLoader("vh", "$D/../vps-heavy"); vh = importlib.util.module_from_spec(importlib.util.spec_from_loader("vh", l)); l.exec_module(vh)
 os.makedirs(vh.Q, exist_ok=True)
-conf = vh.native_conf(); conf.update(macRoots=["~/$M/roots"], macMirrorRoot="~/$M/mirrors", macLocks=["~/$M/trava"], macExistsTtlS=0)
+conf = vh.native_conf(); conf.update(macRoots=["~/$M/roots"], macMirrorRoot="~/$M/mirrors", macLocks=["~/$M/trava"], macExistsTtlS=0, macNoClone=os.environ.get("NOCLONE") != "0")
 def job(cmd): return {"command": " ".join(cmd), "cwd": os.getcwd(), "argv": cmd, "est": {"samples": 0}}
 def src(*cmd): return vh.mac_source(conf, list(cmd), job(list(cmd)))
 mode = sys.argv[1]
@@ -27,7 +27,7 @@ if mode == "go":
     s = src("sh", "-c", "echo lint"); assert s, "não elegível"
     m = vh.mac_mirror(conf, s); assert m, "sem espelho"; print(m["target"]["cwd"])
 elif mode == "no": print("NONE" if not src(*sys.argv[2:]) else "ELEGIVEL")
-elif mode in ("locked", "locked-sim"):  # trava ocupada barra qualquer job
+elif mode in ("locked", "locked-sim"):  # trava ocupada só barra quem usa simulador (macLockRx)
     if mode == "locked-sim": conf.update(macLockRx="lint")
     s = src("sh", "-c", "echo lint"); m = vh.mac_mirror(conf, s); print("NONE" if not m else "ESPELHOU")
 PY
@@ -47,8 +47,11 @@ echo c3 > e.txt; g add e.txt; g commit -qm c3; P2=$(run go)
 ok "espelho reaproveitado busca do clone o commit que o bundle não leva" '[ "$P2" = "$P" ] && [ "$(ssh $MAC "cd $P && cat d.txt e.txt")" = "$(printf "c2\nc3")" ]'
 ssh $MAC "mkdir ~/$M/trava"
 ok "trava de simulador ocupada: job de simulador não vai" '[ "$(run locked-sim 2>/dev/null)" = NONE ]'
-ok "trava de simulador ocupada: job sem simulador também espera" '[ "$(run locked 2>/dev/null)" = NONE ]'
+ok "trava de simulador ocupada: job sem simulador vai, sem tocar no clone do Mac" 'c=$(ssh $MAC "cd ~/$M/roots/repo && git for-each-ref && git status --porcelain"); [ "$(run locked 2>/dev/null)" = ESPELHOU ] && [ "$(ssh $MAC "cd ~/$M/roots/repo && git for-each-ref && git status --porcelain")" = "$c" ]'
 ssh $MAC "rmdir ~/$M/trava"
-for c in "./deploy.sh test" "supabase-local.sh run -- vitest" "npx vitest run /tmp/x" "npm run build"; do ok "fica na VPS: $c" '[ "$(run no $c)" = NONE ]'; done
+for c in "./deploy.sh test" "supabase-local.sh run -- vitest" "npx vitest run $T/nao-existe" "npm run build"; do ok "fica na VPS: $c" '[ "$(run no $c)" = NONE ]'; done
+echo x > $T/x; ok "arquivo pequeno de /tmp vai junto" '[ "$(run no npx vitest run $T/x)" = ELEGIVEL ]'
 git remote set-url origin https://example.invalid/orca/so-na-vps.git; n=$(ssh $MAC "ls ~/$M/mirrors | wc -l")
-ok "projeto que só existe na VPS: nunca vai, nada é copiado" '[ "$(run no sh -c "echo lint")" = NONE ] && [ "$(ssh $MAC "ls ~/$M/mirrors | wc -l")" = "$n" ]'
+ok "sem clone no Mac e macNoClone desligado: não vai, nada é copiado" '[ "$(NOCLONE=0 run no sh -c "echo lint")" = NONE ] && [ "$(ssh $MAC "ls ~/$M/mirrors | wc -l")" = "$n" ]'
+P3=$(run go)
+ok "sem clone no Mac: o espelho sai do origin e do bundle, com a árvore daqui" '[ -n "$P3" ] && [ "$P3" != "$P" ] && [ "$(ssh $MAC "cd $P3 && git rev-parse HEAD && cat a.txt c.txt e.txt && git remote get-url origin && ls -d ~/$M/roots/*")" = "$(git rev-parse HEAD; cat a.txt c.txt e.txt; git remote get-url origin; ssh $MAC "echo ~/$M/roots/repo")" ]'

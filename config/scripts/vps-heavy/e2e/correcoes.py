@@ -101,12 +101,13 @@ def tests():
         try:
             g["queue_ctx"](g["snapshot"]()); g["scan_outside"]()
             snap = g["snapshot"](); assert pid in snap, "o processo aparece no ps"
+            up, snap[pid]["ppid"] = snap[pid]["ppid"], "1"  # a suíte pode rodar pela própria fila: sem isto o processo é "de dentro"
             # cache que um job de versão antiga ainda grava, com args vazio no pai de um pesado de fora
             snap[pid]["args"] = ""; snap["999999999"] = {"ppid": pid, "rssKB": 600 << 10, "pcpu": 0.0, "etimeS": 9, "cpuS": 0.0, "args": "node vitest run"}
             Path(g["SNAP"]).write_text(json.dumps(snap)); assert g["snapshot"]()[pid]["args"] == "", "leu o cache"
             assert not g["queue_ctx"](g["snapshot"]())(pid)
             assert any(o["rssMB"] >= 600 for o in g["scan_outside"]()), "o pesado filho do processo sem nome segue contado"
-            g["ext_lock"] = lambda d: True; assert g["on_lock"]({"pid": snap[pid]["ppid"]}) is False
+            g["ext_lock"] = lambda d: True; assert g["on_lock"]({"pid": up}) is False
         finally: p.kill(); p.wait()
     check("processo com args vazio (ps ou cache antigo) não derruba a fila", empty_args)
 

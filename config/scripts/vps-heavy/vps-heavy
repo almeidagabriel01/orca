@@ -343,7 +343,10 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
     if d.get("loose") or strict_kind(d) == "text": d["textual"] = True
     d["est"] = estimate(d)
-    if not d.get("hold") and (stack := stack_of(d)): d["dockerNeed"] = box_hist(d["family"], parts_of(d), stack)[0]
+    if not d.get("hold"):
+        mb, level = box_hist(d["family"], parts_of(d), stack := stack_of(d))
+        if stack or level == 2: d["dockerNeed"] = mb  # 2: já medido neste comando, mesmo que o texto não cite docker
+        if box_blind(d) and not d["est"]["samples"]: d["est"]["memMB"] += mb
     if not (d.get("hold") or d.get("exclusive") or d.get("alone") or d.get("dockerExec")) and one_proc(cmd):
         d["lane"], d["oneProc"] = "fast", True  # 1 processo: faixa rápida, sem depender de histórico
     if d.get("lane") == "fast" and not d.get("hold"):
@@ -596,6 +599,8 @@ def op_ls(fmt):
     if bs.get("critical"): print(f"sobrecarga CRÍTICA: {', '.join(bs['critical'])} (novas admissões travadas)")
     print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f} usada, {cap.get('cpuDemand', cap['cpuBusy']):.1f} pedida/{cap['maxCpu']:.1f}, teto {cap['cap']}")
 
+    for k, f in prep_fails().items():
+        if f["n"] > 1: print(f"Mac: o preparo do espelho de {k} falhou {f['n']} vezes desde {time.strftime('%d/%m %H:%M', time.localtime(f['since']))}: {f['why']}; nova tentativa às {hhmm(prep_retry({**NATIVE_DEF, **jload(NATIVE_FILE, {})}, k)[0])}")
     for c in idle_cases():
         print(f"ociosa: {len(c['waiters'])} job(s) esperam há {int((time.time() - c['since']) // 60)} min por '{c['code']}' ({c['holder'].get('cmd') or c['holder'].get('label')}) com memória e CPU livres; ~{c['lostS'] // 60} min perdidos: {', '.join(map(str, c['waiters']))}")
     ot = outside_totals()
@@ -796,6 +801,7 @@ def free_slot():
     return next(n for n in itertools.count(1) if n not in used)
 def is_idle(d):  # rodando sem gastar CPU há tune idleS (sem amostra = não ocioso); hold, moved, docker exec ativo e parado ficam isentos
     if d.get("dockerExec") and d.get("dockerExecActive", True): return False
+    if d.get("docker") and not d.get("boxId"): return False  # o trabalho pode estar no contêiner, que conta como de fora: não dá para provar que parou
     return d.get("status") == "running" and not d.get("hold") and not d.get("extStopped") and not (d.get("pid") and os.path.exists(f"{PAUSED}/{d['pid']}.json")) and bool(d.get("lastCpuAt")) and time.time() - d["lastCpuAt"] >= tune("idleS")
 
 def mac_in_use():  # macOS: teclado/mouse (também pelo acesso remoto) há menos de tune("macIdleS") = o dono está usando
@@ -1114,7 +1120,9 @@ def hist_crowded(r):  # a linha foi medida com a máquina lotada: a CPU dela é 
     if "psiAvg" in r: return r["psiAvg"] >= tune("histPsiMax") or r.get("lpcAvg", 0) >= tune("histLoadPerCore")
     return 0 < tune("histCutoffTs") and r.get("t", 0) < tune("histCutoffTs")
 def calm_cpu(rows): return [r["cpu"] for r in ([r for r in rows if not hist_crowded(r)] or rows)]  # todas lotadas: usa todas
+def box_blind(d): return LINUX and not tune("boxProof") and bool(d.get("dockerNeed")) and not d.get("dockerExec")  # os contêineres do job contam como de fora: a estimativa dele precisa somar o que eles pedem
 def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (hold e moved não chegam aqui)
+    if box_blind(d): peak += d["dockerNeed"]  # como as linhas com contêiner medido: sem isto a estimativa encolhe e a fila deixa entrar mais do que cabe
     r = {"t": int(time.time()), "familyVersion": 1, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), "memMB": int(peak),
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {}), **({"real": True} if real_mem() else {})}
     if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
@@ -1317,14 +1325,11 @@ def docker_vm():  # lê a VM do Docker (uns 2 s: nunca sob control.lock) e guard
     try:
         total = int(out("info", "--format", "{{.MemTotal}}").strip() or 0) >> 20
         if total:
-            born, boxes = {}, []
-            for l in out("ps", "--format", "{{.ID}} {{.CreatedAt}}").splitlines():
-                f = l.split()
-                try: born[f[0]] = datetime.datetime.strptime(" ".join(f[1:4]), "%Y-%m-%d %H:%M:%S %z").timestamp()
-                except (ValueError, IndexError): pass
+            ids, boxes = out("ps", "-q").split(), []
+            at = {f[0][:12]: f[1] for l in (out("inspect", "--format", "{{.Id}} {{.State.StartedAt}}", *ids).splitlines() if ids else ()) if len(f := l.split()) == 2}
             for l in out("stats", "--no-stream", "--format", "{{.ID}} {{.MemUsage}}").splitlines():
                 m = re.match(r"(\S+)\s+([\d.]+)\s*([A-Za-z]+)", l)
-                if m: boxes.append({"id": m[1], "mb": float(m[2]) * unit.get(m[3].upper(), 1), "born": born.get(m[1], 0)})
+                if m: boxes.append({"id": m[1], "mb": float(m[2]) * unit.get(m[3].upper(), 1), "at": at.get(m[1][:12], "")})
             rx = tuned_rx("dockerVmRx")
             vm = {"totMB": total, "usedMB": int(sum(b["mb"] for b in boxes)), "vmMB": sum(r["rssKB"] for r in snapshot().values() if rx.search(r["args"])) >> 10, "boxes": boxes}
     except (OSError, ValueError, subprocess.SubprocessError): vm = None
@@ -1340,46 +1345,116 @@ def mac_need():  # lado do Mac do mac_ready: o medido aqui e o livre da VM do Do
     jobs = [j for f in os.listdir(JOBS) if f.endswith(".json") and alive(f[:-5]) and (j := load(f[:-5])) and j.get("status") in ("running", "waiting")]
     return {"docker": box_hist(q["k"], q["parts"], q["stack"]), "host": host_hist(q["k"], q["parts"]),
             "vm": vm and {"totMB": vm["totMB"], "vmMB": vm["vmMB"], "freeMB": int(docker_free(vm, jobs))}}
-def docker_jobs(snap):  # jobs rodando que usam contêiner: no texto, na árvore, ou já vistos
-    kids, jobs = {}, []
-    for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
-    for d in running_jobs():
-        if not d.get("startedAt"): continue
-        todo, hit = [str(d["pid"])] + ([str(d["watch"])] if d.get("hold") and d.get("watch") else []), bool(d.get("docker") or d.get("dockerNeed")) or bool(DOCKER_PAT.search(job_text(d)))  # já viu docker: segue dono depois que o CLI sai (supabase start)
-        while todo and not hit: x = todo.pop(); hit = bool(DOCKER_PAT.search(snap.get(x, {}).get("args", ""))); todo += kids.get(x, [])
-        if hit: jobs.append(d)
-    return jobs
-# ponytail: dono = job com docker/supabase/podman na árvore que começou por último antes do contêiner; jobs docker
-# sobrepostos podem trocar de dono . Exato: rotular o contêiner com o pid do job
-def box_owner(jobs, created): return max((d for d in jobs if d["startedAt"] - 5 <= created), key=lambda d: d["startedAt"], default=None)
-def mac_box_mb(me, snap, d):  # macOS: MB nos contêineres deste job pela última leitura; leitura velha pede outra em segundo plano
-    if LINUX or not (d.get("dockerNeed") or d.get("dockerMB")): return 0
+# -- dono de contêiner: só por prova, nunca pela hora. O job recebe em DOCKER_HOST um socket só dele, que repassa tudo ao Docker e anota
+# cada contêiner que o job ligou (docker run, compose, supabase, testcontainers: todos ligam pela API). A anotação vale para aquela
+# ligada (`ino` do escopo no Linux, `at` = StartedAt no Mac): religado por fora ou já ligado antes do job, fica sem dono.
+BOXES = f"{Q}/boxes"; BOX = {}  # BOX: {"id", "sock"} do job deste wrapper
+def docker_sock():  # socket unix do Docker que o job usaria; "" = tcp, ssh ou sem Docker
+    h = os.environ.get("DOCKER_HOST") or ""
+    if not h:
+        ctx = os.environ.get("DOCKER_CONTEXT") or jload(os.path.join(os.environ.get("DOCKER_CONFIG") or os.path.expanduser("~/.docker"), "config.json"), {}).get("currentContext") or "default"
+        h = "unix:///var/run/docker.sock" if ctx == "default" else subprocess.run(["docker", "context", "inspect", ctx, "--format", "{{.Endpoints.docker.Host}}"],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip()
+    return h[7:] if h.startswith("unix://") and os.path.exists(h[7:]) else ""
+def box_rec(cid): return jload(f"{BOXES}/{cid[:12]}.json", {}) if tune("boxProof") else {}
+def box_note(up, ref):  # o job ligou o contêiner `ref` (id ou nome)
+    import http.client
+    c = http.client.HTTPConnection("docker", timeout=10); c.sock = socket.socket(socket.AF_UNIX); c.sock.settimeout(10)
+    try: c.sock.connect(up); c.request("GET", f"/containers/{ref}/json"); i = json.loads(c.getresponse().read())
+    finally: c.close()
+    ino = next((os.stat(x).st_ino for x in box_scopes(f"docker-{i['Id']}.scope")), 0)
+    save(f"{BOXES}/{i['Id'][:12]}.json", json.dumps({"job": BOX["id"], "at": i["State"]["StartedAt"], "ino": ino})); BOX["any"] = True
+BOX_REQ = re.compile(rb"POST (?:/v[\d.]+)?/containers/(?:(create)|([^/?\s]+)/(?:start|restart))[?\s]")
+def http_head(f):
+    out = b""
+    while not out.endswith(b"\r\n\r\n"):
+        l = f.readline(65536)
+        if not l: break
+        out += l
+    return out
+def http_body(f, head):
+    if (m := re.search(rb"(?i)\r\ncontent-length:\s*(\d+)", head)): return f.read(int(m[1]))
+    out = b""
+    while re.search(rb"(?i)\r\ntransfer-encoding:\s*chunked", head) and (n := int(f.readline().split(b";")[0], 16)): out += f.read(n); f.readline()
+    if out: f.readline()
+    return out
+def box_pump(src, dst):
+    try:
+        while (b := src.read1(65536)): dst.sendall(b)
+    except (OSError, ValueError): pass
+    try: dst.shutdown(socket.SHUT_WR)  # meio fechado passa adiante: `docker run -i < arquivo`
+    except OSError: pass
+def box_conn(c, up):  # um pedido por conexão (Connection: close): depois do primeiro cabeçalho, só bytes
+    u = socket.socket(socket.AF_UNIX)
+    try:
+        with c, u, c.makefile("rb") as f, u.makefile("rb") as g:
+            u.connect(up); head = http_head(f); m = BOX_REQ.match(head); body = b""
+            if not head: return
+            closed = lambda h: re.sub(rb"(?i)\r\nconnection:[^\r]*", b"", h)[:-2] + b"Connection: close\r\n\r\n"
+            single = not head.startswith(b"PRI ") and not re.search(rb"(?i)\r\nupgrade:", head)
+            if single: head = closed(head)
+            if m and m[1]:  # quem monta o socket do DOCKER_HOST num contêiner (vector do supabase, ryuk) recebe o de verdade: este some com o job
+                body = http_body(f, head).replace(BOX["sock"].encode(), up.encode())
+                head = re.sub(rb"(?i)\r\n(?:content-length|transfer-encoding):[^\r]*", b"", head)[:-2] + b"Content-Length: %d\r\n\r\n" % len(body)
+            u.sendall(head + body)
+            t = threading.Thread(target=box_pump, args=(f, u), daemon=True); t.start()
+            try:
+                if single:
+                    while (r := http_head(g)).startswith(b"HTTP/1.1 1"): c.sendall(r)  # 100-continue
+                    if m and m[2] and r.split(b" ")[1:2] == [b"204"]:  # 304 = já estava ligado: não é deste job
+                        try: box_note(up, m[2].decode())
+                        except Exception: pass  # sem anotação = sem dono
+                    c.sendall(closed(r) if r else r)  # na resposta também: senão o cliente reaproveita a conexão que vai fechar
+                box_pump(g, c)
+            finally:
+                for x in (u, c):
+                    try: x.shutdown(socket.SHUT_RDWR)
+                    except OSError: pass
+                t.join()
+    except (OSError, ValueError): pass
+def box_sweep():  # socket de wrapper morto com SIGKILL (o normal sai no fim do run)
+    for f in glob.glob(f"{BOXES}/*.sock"):
+        if not alive(p := os.path.basename(f)[:-5]) or not is_wrapper(p): rm(f)
+def box_serve(me):  # abre o socket do job e devolve o caminho; "" = sem prova possível (o job usa o Docker direto e nenhum contêiner é dele)
+    if BOX:
+        with Control(): mark_native(me, boxId=BOX["id"])  # voltou à fila e recomeçou: o registro do job é novo
+        return BOX["sock"]
+    up, path = docker_sock() if tune("boxProof") else "", f"{BOXES}/{me}.sock"
+    if not up: return ""
+    os.makedirs(BOXES, mode=0o700, exist_ok=True); rm(path)
+    s = socket.socket(socket.AF_UNIX); s.bind(path); s.listen(128)
+    def loop():
+        while True:
+            try: threading.Thread(target=box_conn, args=(s.accept()[0], up), daemon=True).start()
+            except (OSError, RuntimeError): time.sleep(0.2)  # sem descritor ou thread agora: o próximo pedido tenta de novo
+    threading.Thread(target=loop, daemon=True).start()
+    BOX.update(id=f"{me}-{time.time():.3f}", sock=path)
+    with Control(): mark_native(me, boxId=BOX["id"])
+    return path
+def mac_box_mb(d):  # macOS: MB nos contêineres deste job pela última leitura; leitura velha pede outra em segundo plano
+    if LINUX or not (BOX.get("any") or d.get("dockerNeed") or d.get("dockerMB")): return 0
     st = jload(DOCKER_VM, {})
     if time.time() - st.get("t", 0) >= tune("dockerStatS") and (lk := try_lock(f"{Q}/docker-vm.lock")) is not None:
         def read():
             try: docker_vm()
             finally: os.close(lk)
         threading.Thread(target=read, daemon=True).start()
-    jobs = docker_jobs(snap)
-    return int(sum(b["mb"] for b in (st.get("vm") or {}).get("boxes", []) if str((box_owner(jobs, b["born"]) or {}).get("pid")) == str(me)))
-def docker_owned(snap):  # {pid do job: [contêiner]}: contêineres docker (cgroup v2) que um job rodando criou; Mac/sem cgroup: {}
-    scopes = box_scopes()
-    if not scopes: return {}
-    jobs = docker_jobs(snap)
-    out, now = {}, time.time()
-    for c in scopes if jobs else ():
+    mine = lambda b: (r := box_rec(b["id"])) and r["job"] == d.get("boxId") and r["at"] == b.get("at")
+    return int(sum(b["mb"] for b in (st.get("vm") or {}).get("boxes", []) if mine(b)))
+def docker_owned():  # {pid do job: [contêiner]}: contêineres docker (cgroup v2) que um job rodando provou ter ligado; Mac/sem cgroup: {}
+    jobs, out = {d["boxId"]: str(d["pid"]) for d in running_jobs() if d.get("boxId")}, {}
+    for c in box_scopes() if jobs else ():
         try:
+            r = box_rec(os.path.basename(c)[7:19]); own = jobs.get(r.get("job"))
+            if not own or r["ino"] != os.stat(c).st_ino: continue
             procs = open(f"{c}/cgroup.procs").read().split()
             mem = {f[0]: int(f[1]) for f in map(str.split, open(f"{c}/memory.stat")) if f[0] in ("anon", "inactive_file")}
             anon = mem["anon"]
             try: stat = int(open(f"{c}/memory.current").read()) - mem.get("inactive_file", 0)  # a conta do docker stats
             except (OSError, ValueError): stat = anon
             usec = next(int(l.split()[1]) for l in open(f"{c}/cpu.stat") if l.startswith("usage_usec "))
-            ages = [snap[p]["etimeS"] for p in procs if p in snap]
-            created = now - max(ages) if ages else os.path.getmtime(c)
         except (OSError, StopIteration, ValueError, IndexError, KeyError): continue
-        own = box_owner(jobs, created)
-        if own: out.setdefault(str(own["pid"]), []).append({"id": c, "procs": procs, "anonMB": anon >> 20, "statMB": stat >> 20, "usec": usec})
+        out.setdefault(own, []).append({"id": c, "procs": procs, "anonMB": anon >> 20, "statMB": stat >> 20, "usec": usec})
     return out
 
 def written_bytes(pid):
@@ -1398,11 +1473,11 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         rss, now, spent = sum(mem_kb(x, snap[x]) for x in t) // 1024, time.time(), 0.0
         for x in t: spent += max(0.0, snap[x]["cpuS"] - st["per"].get(x, 0.0)); st["per"][x] = snap[x]["cpuS"]  # ps esquece filhos mortos
         own_s = spent  # sem os contêineres: é o que a cota do escopo alcança
-        owned = docker_owned(snap).get(str(me), [])
+        owned = docker_owned().get(str(me), [])
         for c in owned:  # contêineres do job: filhos do containerd-shim, fora da árvore
             rss += c["anonMB"]; spent += max(0.0, c["usec"] / 1e6 - st["per"].get(c["id"], 0.0)); st["per"][c["id"]] = c["usec"] / 1e6
         d0 = load(me) or {}
-        box = sum(c["statMB"] for c in owned) or mac_box_mb(me, snap, d0)
+        box = sum(c["statMB"] for c in owned) or mac_box_mb(d0)
         RUN_LOAD["dockerMB"] = max(RUN_LOAD.get("dockerMB", 0), box)
         dexec_stats = docker_exec_container_stats(d0["dockerExec"]) if d0.get("dockerExec") else None
         if dexec_stats and dexec_stats.get("running"):
@@ -1436,7 +1511,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
             d = load(me)
             if d and d.get("status") == "running":
                 d.update(rssMB=rss, writeBps=rate, cpuNow=round(cpu_now, 2), cpuBox=round(cpu_box, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
-                if owned: d["docker"] = True
+                if owned or not d.get("boxId") and any(DOCKER_PAT.search(snap[x]["args"]) for x in t): d["docker"] = True  # sem prova possível: segue fora do freio
                 if box: d["dockerMB"] = box
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
                 if spent >= 1 or (dexec_stats and dexec_stats.get("running")) or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
@@ -1448,7 +1523,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 rise = False
                 if is_strict(d): st["fast"] = True
                 if d.get("textual"):
-                    st["fast"] = True; ev, blind = meas_scan(snap, t, owned); rise = meas_record(d, ev, blind, spent >= 1)
+                    st["fast"] = True; ev, blind = meas_scan(snap, t, owned, d); rise = meas_record(d, ev, blind, spent >= 1)
                 save_job(d)
                 if rise: meas_rise(d)
                 if d.get("textual"): meas_sweep()
@@ -1903,6 +1978,7 @@ TUNE_DEF.update({
     "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
     "capHoldS": 60,
+    "cpuFreeCores": 0,  # núcleos ociosos (/proc/stat, instante e média cpuAvgS) a partir dos quais a CPU não falta: a cota não entra e a PSI criada por ela não conta; com o dobro, a cota sobe; 0 = 1/8 dos núcleos, ao menos 1
     "capBuildRx": r"^(?:\S*/)?(?:gradlew?|clang(?:\+\+)?(?:-\d+)?|cmake|ninja|ndk-build|g?make|cargo|xcodebuild)(?:\s|$)|org\.gradle\.(?:wrapper|launcher)|\bexpo export\b",  # executável de build na árvore: recebe a cota mesmo em job sensível ou com contêiner
     "screenRx": r"^\S*(?:node|bun|deno)(?:\s+\S+){0,6}?\s+\S*node_modules/\S*(?:playwright|cypress|detox|webdriverio|wdio)\b|^\S*/playwright/driver/|^(?:\S*/)?(?:[Cc]ypress|chromedriver|geckodriver|Xvfb|qemu-system-\S+|emulator(?:64-\S+)?)(?:\s|$)|maestro\.cli|/\.?maestro/(?:bin|lib)/",  # processo vivo que prova teste de tela: job sem cota de CPU; navegador sozinho (render, print) só conta com contêiner ou palavra do sensitiveRx
     "critDoorLoadPerCore": 6.0,  # sobrecarga só de CPU causada por 1 ou 2 jobs da fila: até esta carga/núcleo entram 1 curto e 1 --priority por vez; 0 desliga
@@ -1912,6 +1988,7 @@ TUNE_DEF.update({
     "gradleDaemonRx": r"GradleDaemon|KotlinCompileDaemon|org\.jetbrains\.kotlin\.daemon",  # daemon ligado fora da fila: ocioso (CPU < outsideCpuPct) não ocupa vaga só pela memória  # a cota fica ao menos isto; sem fila de CPU depois disso, sai (gente esperando ainda) e volta se o job passar da parte de novo
 })
 TUNE_DEF.update({
+    "boxProof": False,  # True: cada job fala com o Docker por um socket próprio, que prova quais contêineres ele ligou. False: o Docker fica direto e nenhum contêiner tem dono
     "dockerPct": 0.9,  # memória em contêiner de um job: este percentil do que o histórico mediu
     "dockerDefaultMB": 1500,  # job com contêiner sem medida dele nem da mesma pilha
     "dockerMarginMB": 512,  # folga da VM do Docker (kernel, dockerd, picos)
@@ -1928,7 +2005,14 @@ if not LINUX: TUNE_DEF.update(cpuRampS=0, guaranteeCpuPerCore=0, cpuPct=0.5)  # 
 def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estado envelheceu
     st = jload(SLOW, {})
     return st if st.get("on") and time.time() - st.get("ts", 0) < brake_conf(True)["stateMaxAgeS"] else {}
-def cpu_psi():  # PSI de CPU (some, avg10, %); no Mac, sem PSI, o equivalente pela carga por núcleo
+def cpu_free():  # núcleos ociosos: (o menor, o maior) entre o instante e a média móvel
+    b = busy_now(); e = b if SD or not LINUX else jload(CPUSTAT, {}).get("ew", b)
+    return hardware()[0] - max(b, e), hardware()[0] - min(b, e)
+def cpu_slack(): return tune("cpuFreeCores") or max(1.0, hardware()[0] / 8)
+def cpu_psi():  # a PSI sem a espera que a própria cota cria: tarefa parada pelo CPUQuota conta como esperando CPU mesmo com núcleos ociosos
+    p = cpu_psi_raw()
+    return 0.0 if p and any(d.get("cpuCap") and not is_idle(d) for d in running_jobs()) and cpu_free()[0] >= cpu_slack() else p
+def cpu_psi_raw():  # PSI de CPU (some, avg10, %); no Mac, sem PSI, o equivalente pela carga por núcleo
     if SD and fake("fake-load") is None: return float(jload(f"{SD}/fake-brake.json", {}).get("cpu", 0))  # estado de teste: nunca a PSI da máquina que roda o teste
     if LINUX and not SD: return psi("cpu")["some"]
     lo, hi = tune("macLoadOk"), tune("macLoadHigh")
@@ -2168,7 +2252,10 @@ def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: aliv
     if crit_since: rel["_critSince"] = crit_since
     save(f, json.dumps(rel))
 def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else "") + (f" [CPU limitada a {j['cpuCap']:g}]" if j.get("cpuCap") else "")
-def waiting_n(): return sum(1 for p in read_order() if (load(p) or {}).get("status") == "waiting" and alive(p))
+CPU_WAITS = ("cpu", "cap", "slow", "overload", "pressure")  # esperas que menos CPU em outro job resolve; vaga de e2e, trava, memória e ordem não
+def cpu_waiters(d):  # quem a cota de d ajudaria; job com prioridade só cede a outro com prioridade
+    ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
+    return [w for w in ws if (w.get("lastWait") in CPU_WAITS or w.get("lastWait") == "brake" and brake_state().get("cpuOnly")) and (is_top(w) or not d.get("priority"))]
 def procs_per_job():  # processos (núcleos) por comando pesado: o limite que a fila injeta e a parte da cota; 0 = pela máquina (raiz dos núcleos, no mínimo 2)
     k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(hardware()[0])))
 def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por comando; a reserva dos rápidos é o que sobra (ao menos 1 núcleo)
@@ -2238,13 +2325,22 @@ def crit_door(d, run, used=()):  # sobrecarga crítica causada por 1 ou 2 jobs d
     if not 1 <= len(hogs) <= 2: return ""
     busy = {"short": any(is_short(j) or j.get("lane") == "fast" or is_brief(j) for j in live if j not in hogs), "priority": any(j.get("priority") for j in live)}
     return next((k for k in kinds if not busy[k]), "")
-def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à parte dele (não só barra os outros); sem ninguém esperando, solta
+def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que passa da parte dele recebe cota; com folga a cota sobe; sem ninguém esperando, sai
     if not LINUX and not SD: return
-    run, waiting, on = running_jobs(), waiting_n(), tune("cpuCap")
-    press = on and (cpu_queued() or bool(critical_overload()))
+    run, on, k, (least, most) = running_jobs(), tune("cpuCap"), cpu_slack(), cpu_free()
+    queued = cpu_queued() or bool(critical_overload())
+    press = on and queued and most < k
+    def put(d, cores, ev, why):
+        if not set_quota(d, cores): return
+        with Control():
+            x = load(d["pid"])
+            if x: x.pop("cpuCap", None); x["cpuCapAt"] = int(now); x.update({"cpuCap": cores} if cores else {}); save_job(x)
+        brake_log(ev, d["pid"], why, got=round(own_cpu(d), 2), **({"share": cores} if cores else {}))
     for d in run:
-        cap, p = d.get("cpuCap"), d["pid"]
-        if not cap and not (press and waiting and not is_fast(d) and over_share(d)): continue
+        cap, p, share = d.get("cpuCap"), d["pid"], cpu_share(d)
+        if not cap and not (press and not is_fast(d) and over_share(d)): continue
+        waiting = cpu_waiters(d)
+        if not cap and not waiting: continue
         try: exempt = screen_job(d)
         except re.error: exempt = True
         if exempt:
@@ -2252,22 +2348,14 @@ def cpu_cap_pass(now):  # o job da fila que causa a fila de CPU é limitado à p
                 x = load(p)
                 if x: x["screenAt"] = int(now); save_job(x)
         exempt = exempt or now - (d.get("screenAt") or 0) < tune("capHoldS")  # navegador fecha e abre entre dois testes: a cota não oscila
-        calm = not press and now - (d.get("cpuCapAt") or 0) >= tune("capHoldS")
-        if cap and (not on or not waiting or exempt or calm):
-            if set_quota(d, None):
-                with Control():
-                    x = load(p)
-                    if x: x.pop("cpuCap", None); x.pop("cpuCapAt", None); save_job(x)
-                brake_log("cap-end", p, "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando" if not waiting else "sem fila de CPU", got=d.get("cpuNow"))
-            continue
-        if cap: continue
-        if exempt or d.get("hold") or paused_marker(p): continue
-        share, got = cpu_share(d), round(own_cpu(d), 2)
-        if set_quota(d, share):
-            with Control():
-                x = load(p)
-                if x: x.update(cpuCap=share, cpuCapAt=int(now)); save_job(x)
-            brake_log("cap", p, f"job usa {got:g} núcleos, a parte dele é {share:g} ({waiting} esperando): CPU limitada a {share:g}", got=got, share=share)
+        at = d.get("cpuCapAt") or 0; held = now - at >= tune("capHoldS")  # última mudança da cota, a saída também
+        if cap:
+            if not on or not waiting or exempt: put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando CPU")
+            elif cap > share and (press and held or any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}")
+            elif held and own_cpu(d) < 0.9 * cap and (least >= 2 * k or not queued): put(d, None, "cap-end", "não usa a cota toda e sobra CPU")
+            elif held and least >= 2 * k and (new := min(cap + math.floor(least - k), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}")  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria
+        elif not (exempt or not held or d.get("hold") or paused_marker(p)):
+            put(d, share, "cap", f"job usa {own_cpu(d):g} núcleos, a parte dele é {share:g} ({len(waiting)} esperando CPU): CPU limitada a {share:g}")
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
     st = jload(SLOW, {}); r = st.get("ratio")
     return round(min(10.0, 1 / r), 2) if r and r < 1 and slow_state() else 1.0
@@ -2420,7 +2508,7 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
         if j["lane"] and x and x["code"] not in ("group", "dedupe"): fast_ahead = True  # o tick só transborda a 1ª rápida
         j["wait"], j["reason"] = x, reason(x, cap)
         mm = j.get("macMove") or {}
-        if x and x["code"] in MOVE_WAITS and mm: j["reason"] += ("; indo ao Mac pelo espelho" + (f" ({mm['why']})" if mm.get("why") else "")) if mm.get("go") else f"; não vai ao Mac: {mm['why']}"
+        if x and can_move(j, x["code"]) and mm: j["reason"] += ("; indo ao Mac pelo espelho" + (f" ({mm['why']})" if mm.get("why") else "")) if mm.get("go") else f"; não vai ao Mac: {mm['why']}"
         elif x and x["code"] != "dedupe" and j.get("macWhy") and j["reason"]: j["reason"] += f"; não vai ao Mac: {j['macWhy']}"
         # ponytail: eta grosseira (1º que termina + duração de quem espera na frente); refinar com simulação se for usada para decidir
         j["etaS"] = 0 if x is None else None
@@ -2468,7 +2556,7 @@ OUT_SKIP = re.compile(r"(?i)^(orca|claude|code|cursor|sshd|windowserver|vps-heav
 def queue_ctx(snap):  # (pid -> está sob wrapper vivo ou flock direto da fila?)
     wr = {p for p, i in snap.items() if any(os.path.basename(x) in NAMES for x in i["args"].split()[:3]) or
           ((i["args"].split() or [""])[0].endswith("flock") and "vps-heavy.lock" in i["args"])}
-    try: wr |= {p for cs in docker_owned(snap).values() for c in cs for p in c["procs"]}  # processos de contêiner de um job
+    try: wr |= {p for cs in docker_owned().values() for c in cs for p in c["procs"]}  # processos de contêiner de um job
     except Exception: pass
     try: wr |= {str(d["watch"]) for d in running_jobs() if d.get("hold") and d.get("watch")}  # runner do Actions: a árvore vigiada é do hold, não "fora"
     except Exception: pass
@@ -2563,14 +2651,14 @@ def sim_sweep(now):  # chamada pelo freio (laço dos wrappers e `ls` com a fila 
             brake_log("sim-off", p, f"sem uso há {(now - prev[0]) / 3600:.1f} h (limite {hours:g} h)", cmd=o["command"][:200], memMB=o["rssMB"], upH=round(o["etimeS"] / 3600, 1))
     save(SIM_SEEN, json.dumps({"t": now, "last": last}))
 
-def outside_boxes():  # contêineres que nenhum job da fila criou, com o que gastam (só os que pesam); nunca são pausados
+def outside_boxes(named=True):  # named=False: sem perguntar os nomes ao Docker (vale sob control.lock). contêineres que nenhum job da fila criou, com o que gastam (só os que pesam); nunca são pausados
     try:
-        owned = {c["id"] for cs in docker_owned(snapshot()).values() for c in cs}
+        owned = {c["id"] for cs in docker_owned().values() for c in cs}
         scopes = [x for x in box_scopes() if x not in owned]
     except Exception: return []
     prev, now, cur, out = jload(f"{Q}/boxcpu.json", {}), time.time(), {}, []
     names = jload(f"{Q}/boxnames.json", {})
-    if now - names.get("t", 0) > 60:
+    if named and now - names.get("t", 0) > 60:
         try:
             ps = subprocess.run(["docker", "ps", "--format", "{{.ID}} {{.Names}}"], capture_output=True, text=True, timeout=4).stdout.split("\n")
             names = {"t": now, **{l.split()[0]: l.split()[1] for l in ps if l.strip()}}
@@ -2760,6 +2848,9 @@ def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados
     if tune("spreadLimit") and "env" not in kw:
         try: env = dict(os.environ); argv = spread_limit(argv, cpu_share(load(me) or {"pid": me}), env); kw["env"] = env
         except Exception: pass
+    try: sock = box_serve(me)
+    except Exception: sock = ""  # sem o socket o job roda igual, só não tem contêiner provado
+    if sock: kw["env"] = dict(kw.get("env") or os.environ, DOCKER_HOST=f"unix://{sock}")
     if not (dd["lead"] or dd.get("tee")): return subprocess.Popen(argv, **kw)
     p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
     def tee(src, dst, f):
@@ -2853,10 +2944,10 @@ def strict_holds(d):  # job rodando: a medição segura a fila agora? Sem prova 
     if d.get("hold"): return not m.get("seen") or now - max(m.get("evAt", 0), m.get("actAt", 0)) < tune("measureProveIdleS")
     return now - max(m.get("evAt", 0), d.get("startedAt") or 0) < tune("measureGraceS")
 
-def meas_scan(snap, pids, owned):  # (pids com processo de medição, cego): docker na árvore e nenhum escopo para olhar dentro (macOS)
+def meas_scan(snap, pids, owned, d):  # (pids com processo de medição, cego). Cego: docker na árvore, ou já visto e com contêiner de fora ocupado, e nenhum contêiner provado para olhar dentro
     rx = tuned_rx("measureRx")  # a raiz também conta: `sh perf/medir.sh` é a própria medição; o padrão não casa --only lighthouse-1
     ev = [p for p in list(pids) + [p for c in owned for p in c["procs"]] if p in snap and rx.search(snap[p]["args"])]
-    blind = not ev and not owned and any(DOCKER_PAT.search(snap[p]["args"]) for p in pids if p in snap) and not box_scopes()
+    blind = not ev and not owned and (any(DOCKER_PAT.search(snap[p]["args"]) for p in pids if p in snap) or bool((d.get("meas") or {}).get("blindSeen")) and any(b["cpu"] >= 30 for b in outside_boxes(False)))
     return ev, blind
 def meas_pids(snap, d):  # árvore medida: a vigiada (hold) ou tudo sob o wrapper
     kids = {}
@@ -2875,9 +2966,9 @@ def meas_record(d, ev, blind, active):  # sob control.lock; o dono salva. True q
     return rise
 def meas_rescan(d):  # sob control.lock: lê de novo antes de soltar a fila (a amostra do dono tem até alguns segundos)
     snap = snapshot(); pids = meas_pids(snap, d)
-    try: owned = docker_owned(snap).get(str(d["pid"]), [])
+    try: owned = docker_owned().get(str(d["pid"]), [])
     except Exception: owned = []
-    ev, blind = meas_scan(snap, pids, owned)
+    ev, blind = meas_scan(snap, pids, owned, d)
     m, now = d.setdefault("meas", {}), time.time(); m["rescanAt"] = now
     if ev or blind:  # só marca quente: quem consome a subida (aprendizado, congelar quem entrou) é o dono, na amostra dele
         m["hot"] = now
@@ -2926,8 +3017,8 @@ def meas_load_check(me, st, own):  # dono do job; own: núcleos da própria medi
     m = d.get("meas") or {}
     if d.get("textual") and not (m.get("blind") or now - m.get("evAt", 0) < tune("measureFreshS")): return None  # sem processo de medição agora
     why, busy = meas_contention(), busy_now()
-    # sem ninguém além dela, a pressão é a própria medição: repetir daria o mesmo
-    if not (why and (busy - own > brake_conf(True)["outsideShare"] * busy or any(str(j["pid"]) != str(me) and not is_idle(j) and not paused_marker(j["pid"]) for j in running_jobs()))):
+    # cega: o contêiner dela conta como de fora, e a CPU de fora pode ser ela mesma. Sem ninguém além dela, a pressão é a própria medição: repetir daria o mesmo
+    if not (why and (not m.get("blind") and busy - own > brake_conf(True)["outsideShare"] * busy or any(str(j["pid"]) != str(me) and not is_idle(j) and not paused_marker(j["pid"]) for j in running_jobs()))):
         if not meas_uncalm() or now - st.get("badLast", 0) > max(3 * tune("measureSampleS"), tune("measureBadS") / 4): st.pop("badSince", None)  # pico curto zera
         return None
     st.setdefault("badSince", now); st["badLast"] = now
@@ -3020,9 +3111,9 @@ def meas_hold_tick(me, st):  # dono do hold: mede a árvore vigiada e os contêi
         if not d0.get("textual"): return
         pids = meas_pids(snap, d0); spent = 0.0
         for x in pids: spent += max(0.0, snap[x]["cpuS"] - st.get(x, 0.0)); st[x] = snap[x]["cpuS"]
-        owned = docker_owned(snap).get(str(me), [])
+        owned = docker_owned().get(str(me), [])
         for c in owned: spent += max(0.0, c["usec"] / 1e6 - st.get(c["id"], 0.0)); st[c["id"]] = c["usec"] / 1e6
-        ev, blind = meas_scan(snap, pids, owned)
+        ev, blind = meas_scan(snap, pids, owned, d0)
         with Control():
             d = load(me)
             if not (d and d.get("status") == "running"): return
@@ -3293,10 +3384,14 @@ def held(p):
         except OSError: return True
 busy_lock = next((p for p in map(os.path.expanduser, q["locks"]) if held(p)), None)
 if busy_lock and q.get("sim"): stop(4, "trava ocupada: " + busy_lock)  # só o job que usa o simulador disputa a trava
+spent = 0  # segundos de instalação: o próximo preparo com as mesmas dependências não os paga
 clone = None if busy_lock else q["clone"]  # trava ocupada: o clone de lá fica intocado; o espelho sai do origin e do bundle daqui
-def git(*a, d=None):
-    r = subprocess.run(["git", "-C", d or mirror, *a], capture_output=True, text=True)
-    if r.returncode: stop(5, "git " + a[0] + ": " + r.stderr.strip())
+def git(*a, d=None, again=False):  # again: falhou, espera 1 s e tenta só mais uma vez
+    for last in ((False, True) if again else (True,)):
+        r = subprocess.run(["git", "-C", d or mirror, *a], capture_output=True, text=True)
+        if not r.returncode or last: break
+        time.sleep(1)
+    if r.returncode: stop(5, "git " + a[0] + ": " + r.stderr.strip() + (f" (disco livre: {shutil.disk_usage(root).free / 1e9:.1f} GB)" if again else ""))
     return r.stdout.strip()
 def sh(cmd, cwd, timeout):
     return subprocess.run([os.environ.get("SHELL", "/bin/zsh"), "-lc", cmd], cwd=cwd, stdin=subprocess.DEVNULL,
@@ -3342,7 +3437,8 @@ try:
             git("fetch", "-q", "--no-tags", bundle, bref)
     elif subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["head"]], capture_output=True).returncode:
         want([q["head"]])
-    git("checkout", "-qf", "--detach", q["head"]); git("clean", "-qfd")
+    git("checkout", "-qf", "--detach", q["head"], again=True)  # 22/12/2026: "unable to write new index file" uma vez, com 78 GB livres
+    git("clean", "-qfd")
     for ref, sha in q["refs"].items():
         subprocess.run(["git", "-C", mirror, "update-ref", ref, sha], capture_output=True)
     for name in q["deleted"]:
@@ -3369,7 +3465,9 @@ try:
         try: done = open(stamp).read() == step["stamp"]
         except OSError: done = False
         if done: continue
+        t0 = time.time()
         if sh(step["cmd"], d, q["timeout"]): stop(5, "instalação falhou: " + step["cmd"])
+        spent += time.time() - t0
         open(stamp, "w").write(step["stamp"])
     if q["docker"] and sh("docker info >/dev/null 2>&1", mirror, 30):
         # Docker desligado nunca trava: liga o OrbStack e espera
@@ -3395,7 +3493,7 @@ keep = q["keep"] or max(1, disk)
 for i, (t, p) in enumerate(reversed(old)):
     age = time.time() - t
     if p != home and age > 3 * 3600 and (age > q["days"] * 86400 or i >= keep): shutil.rmtree(p, ignore_errors=True)
-print(json.dumps({"keep": max(1, min(slots or disk, disk)), "mb": mb}))
+print(json.dumps({"keep": max(1, min(slots or disk, disk)), "mb": mb, "installS": int(spent)}))
 print(mirror)
 '''
 
@@ -3487,7 +3585,7 @@ def mac_stay(conf, argv, job):  # "motivo. Conserto: ..." do job que iria ao Mac
     else: fix = f"cp -r {path} {top}/ (fora do .gitignore) e use {top}/{os.path.basename(path.rstrip('/'))} no comando"
     return f"{why}. Conserto: {fix}"
 
-def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
+def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono; timed: quem chama já compara o término nos dois hosts (macMinS não vale)
     def no(reason):
         if why is not None: why.append(reason)
     peer = next((r for r in peers() if r["name"] == conf["macPeer"]), None)
@@ -3501,7 +3599,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     try: free = explicit and isinstance(rx, list) and any(re.search(r, url) for r in rx)  # string viraria regex por letra
     except re.error: return no("regex inválida em macMoveRepos")
     est = job.get("est") or {}
-    if not free and est.get("samples") and est["durationS"] < conf["macMinS"]: return no("curto: o preparo custa mais que rodar")
+    if not free and not timed and est.get("samples") and est["durationS"] < conf["macMinS"]: return no("curto: o preparo custa mais que rodar")
     # caminho absoluto daqui (/tmp, home): arquivo pequeno de entrada vai junto, com o caminho trocado lá
     files, bad = mac_files(conf, argv, top)
     if files is None: return no(bad)
@@ -3532,7 +3630,9 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     install = install_plan(top, rel)
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
-    seen = min((v for s, v in state_json("mac-setup.json").items() if s.startswith(mkey + "/s") and v["stamp"] == stamp), key=lambda v: v["s"], default=None)
+    # quente = mesmas dependências, livre agora e ainda não apagado lá
+    seen = min((v for s, v in state_json("mac-setup.json").items() if s.startswith(mkey + "/s") and v["stamp"] == stamp and now - v.get("at", now) < conf["macMirrorDays"] * 86400
+                and not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock")), key=lambda v: v["s"], default=None)
     try: sim = bool(re.search(conf["macLockRx"], text))
     except re.error: sim = True
     return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
@@ -3640,10 +3740,31 @@ def mirror_slot(conf, src):  # (trava, chave) do espelho livre do repo; primeiro
         lock = try_lock(f"{Q}/mirror-{k.replace('/', '-')}.lock")  # um job por espelho de cada vez
         if lock is not None: return lock, k
     return None, None
+PREP_WHY = [""]  # último motivo do preparo do espelho que falhou
+def prep_error(text):  # a instalação imprime muito: fica o passo e a última linha de erro; as mensagens do git ficam inteiras
+    ls = [x for x in (re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", l).strip() for l in text.splitlines()) if x]
+    step = next((x for x in reversed(ls) if x.startswith("instalação falhou")), None)
+    if not step: return " / ".join(ls)
+    out = [x for x in ls if x != step]
+    hit = [x for x in out if re.search(r"\berr(or)?\b|\bERR|\bexited\b", x, re.I) and not re.search(r"complete log|^(?:npm (?:error|ERR!)\s+)?at ", x)] or out
+    return step + (f": {hit[-1][:300]}" if hit else "")
+def prep_fails():  # {repo: {n, since, t, why}}: falhas seguidas do preparo; some quando ele passa ou quando ninguém tenta há macMirrorDays
+    days = {**NATIVE_DEF, **jload(NATIVE_FILE, {})}["macMirrorDays"]
+    return {k: v for k, v in state_json("mac-fail.json").items() if time.time() - v["t"] < days * 86400}
+def prep_retry(conf, url):  # (quando tentar de novo, erro): dobra a cada falha seguida do repositório, até o prazo de espera da fila; 0 = pode já
+    f = prep_fails().get(repo_key(url))
+    return (f["t"] + min(conf["macPrepRetryS"] * 2 ** (f["n"] - 1), tune("waitS")), f["why"]) if f else (0, "")
+def prep_note(src, t0, why=None):  # why None: passou
+    with Control():
+        fails, k, now = prep_fails(), repo_key(src["url"]), int(time.time())
+        old = fails.pop(k, None)
+        if why:  # tentativas simultâneas contam uma vez
+            fails[k] = {"n": (old["n"] + (t0 >= old["t"])) if old else 1, "since": old["since"] if old else now, "t": now, "why": why}
+        if why or old: save(f"{Q}/mac-fail.json", json.dumps(fails))
 def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer falha de preparo
     lock, key = mirror_slot(conf, src)
-    if lock is None: return None
-    t0 = time.time()
+    if lock is None: PREP_WHY[0] = "vagas de espelho do repositório ocupadas"; return None
+    t0, r = time.time(), None
     last = state_json("mac-setup.json").get(key, {}).get("head")  # o espelho já tem o que recebeu da última vez
     if last: src = {**src, "have": [*src["have"], last]}
     try:
@@ -3666,15 +3787,18 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
       try: auto = json.loads(lines[-2]) if len(lines) > 1 else {}
       except ValueError: auto = {}
       if r.returncode or not path.startswith("/"):
-          raise ValueError(" / ".join(x.strip() for x in r.stderr.decode(errors="replace").splitlines() if x.strip()) or f"código {r.returncode}")  # a mensagem inteira do git
+          raise ValueError(prep_error(r.stderr.decode(errors="replace")) or f"código {r.returncode}")
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
-        print(f"vps-heavy: preparo no Mac falhou ({e}); seguindo na VPS", file=sys.stderr, flush=True); PREP_WHY[0] = str(e)
+        PREP_WHY[0] = why = f"passou de {e.timeout:g}s" if isinstance(e, subprocess.TimeoutExpired) else str(e)
+        print(f"vps-heavy: preparo no Mac falhou ({why}); seguindo na VPS", file=sys.stderr, flush=True)
+        decision_write({"t": int(time.time()), "pid": os.getpid(), "code": "mac-prep", "repo": repo_key(src["url"]), "why": why, "cmd": " ".join(src["argv"])[:80]})
+        if not r or r.returncode != 4: prep_note(src, t0, why)  # 4: trava ou espelho ocupado, não é defeito do repositório
         setup = state_json("mac-setup.json")
         if setup.get(key, {}).pop("head", None): save(f"{Q}/mac-setup.json", json.dumps(setup))  # espelho sumiu: o próximo envio manda tudo
         os.close(lock); return None
-    setup = state_json("mac-setup.json"); setup[key] = {"head": src["head"], "stamp": src["stamp"], "s": int(time.time() - t0) + 1, "at": int(time.time())}
+    setup = state_json("mac-setup.json"); setup[key] = {"head": src["head"], "stamp": src["stamp"], "s": max(0, int(time.time() - t0) - int(auto.get("installS") or 0)) + 1, "at": int(time.time())}
     if auto.get("keep"): setup["_auto"] = {"keep": int(auto["keep"]), "at": int(time.time())}
-    save(f"{Q}/mac-setup.json", json.dumps(setup))
+    save(f"{Q}/mac-setup.json", json.dumps(setup)); prep_note(src, t0)
     peer = src["peer"]
     pairs = mac_subs(src, path)
     return {"lock": lock, "target": {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"],
@@ -3774,6 +3898,8 @@ def log_decision(d, w, go, orca=False, lane=None):  # Q/decisions.jsonl: cada mu
     r = {"t": int(time.time()), **{("by" if k == "pid" else k): v for k, v in (w or {}).items() if k != "code"}, "pid": d["pid"], "code": code,  # pid do motivo (reserva, exclusivo) vai em "by"
          "freeMB": c["freeMB"], "cpu": c["cpuBusy"], "maxCpu": c["maxCpu"], "cmd": d.get("command", "")[:80],
          **({"lane": lane} if lane else {}), **({"orcaQueue": jload(f"{CONF}/orca-queue.json", {})} if code == "orca" else {})}
+    decision_write(r)
+def decision_write(r):
     try:
         with open(DECISIONS, "a") as f: f.write(json.dumps(r) + "\n")
         if os.path.getsize(DECISIONS) > tune("decisionsMaxMB") << 20: save(DECISIONS, "".join(open(DECISIONS).readlines()[-tune("decisionsKeep"):]))
@@ -3957,7 +4083,7 @@ def brake_signals():
         return s
 
     iop = psi("io")
-    s = {"cpu": psi("cpu")["some"], "mem": psi("memory")["some"], "memFull": psi("memory")["full"], "io": iop["full"],
+    s = {"cpu": cpu_psi(), "mem": psi("memory")["some"], "memFull": psi("memory")["full"], "io": iop["full"],
          "availMB": mem_avail_mb(), "load": round(os.getloadavg()[0] / hardware()[0], 2), "ioSome": iop["some"], "ioSome60": iop["some60"]}
     s.update(swap_signals()); s["latMs"] = sched_lat_ms(); s["cpuBusy"] = round(cpu_busy(), 2)
     s["memTotalMB"] = hardware()[1]
@@ -4045,8 +4171,19 @@ def freeze_cg(cg, on):
 def docker_run(*a):
     try: return subprocess.run(["docker", *a], stdin=subprocess.DEVNULL, capture_output=True, timeout=20).returncode == 0
     except (OSError, subprocess.TimeoutExpired): return False
+def box_frozen(c):
+    try: return any(open(f"{x}/cgroup.freeze").read().strip() == "1" for x in box_scopes(f"docker-{c}*.scope"))
+    except OSError: return False
+def thaw_left():  # contêineres que uma retomada não conseguiu soltar; devolve quantos seguem congelados
+    n = 0
+    for f in glob.glob(f"{BOXES}/*.thaw"):
+        c = os.path.basename(f)[:-5]
+        if box_frozen(c) and not docker_run("unpause", c) and box_frozen(c): n += 1
+        else: rm(f)
+    return n
 def thaw_marker(m):  # descongela tudo o que a pausa tocou: escopo, árvore, contêineres e o limite de memória
-    for c in m.get("containers", []): docker_run("unpause", c)
+    for c in m.get("containers", []):
+        if not docker_run("unpause", c) and box_frozen(c): os.makedirs(BOXES, mode=0o700, exist_ok=True); save(f"{BOXES}/{c}.thaw", "")  # Docker lento ou fora: thaw_left insiste
     if m.get("cg"):
         try: open(f"{m['cg']}/memory.high", "w").write("max")
         except OSError: pass
@@ -4079,18 +4216,18 @@ def brake_log(kind, pid, why, sig=None, **facts):  # sig: os sinais do freio no 
 def pause_job(d, c, why, by="freio", sig=None):
     pid = str(d["pid"]); cg = own_cg(d.get("cg") or "", int(pid), os.getpid())
     tok, now = f"{time.time():.3f}", int(time.time())
-    def mark(how, pids, boxes): save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": now, "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "maxS": c["maxPauseS"] if by == "freio" else tune("prioPauseS") if by == "prioridade" else 10 ** 9, "why": why, "by": by}))
+    def mark(how, pids, boxes): save(f"{PAUSED}/{pid}.json", json.dumps({"token": tok, "at": now, "how": how, "cg": cg if how == "cgroup" else "", "pids": pids, "containers": boxes, "proof": True, "maxS": c["maxPauseS"] if by == "freio" else tune("prioPauseS") if by == "prioridade" else 10 ** 9, "why": why, "by": by}))
     fz = bool(cg) and os.path.exists(f"{cg}/cgroup.freeze")
-    mark("cgroup" if fz else "stop", tree(pid), [])  # antes de congelar: se quem pausa morrer no meio, outro wrapper acha o marcador e solta
+    boxes = []  # contêineres provados do job: fora do escopo, `docker pause` zera a CPU deles. O que alguém já tinha pausado não é nosso
+    try: boxes = [b for b in (os.path.basename(x["id"])[7:19] for x in docker_owned().get(pid, [])) if os.path.exists(f"{BOXES}/{b}.thaw") or not box_frozen(b)]
+    except Exception: pass
+    mark("cgroup" if fz else "stop", tree(pid), boxes)  # antes de congelar: se quem pausa morrer no meio, outro wrapper acha o marcador e solta
     how = "cgroup" if fz and freeze_cg(cg, True) else "stop"
     pids = tree(pid)  # também no modo cgroup: filho que saiu do escopo (systemd-run, ssh) para igual
     for k in pids:
         try: os.kill(int(k), signal.SIGSTOP)
         except OSError: pass
-    boxes = []  # contêineres do job (Supabase, Docker): fora do escopo, `docker pause` zera a CPU deles
-    try: boxes = [os.path.basename(x["id"])[7:19] for x in docker_owned(snapshot()).get(pid, [])]
-    except Exception: pass
-    boxes = [b for b in boxes if docker_run("pause", b)]
+    for b in boxes: rm(f"{BOXES}/{b}.thaw"); docker_run("pause", b)  # falhou ou estourou o tempo: segue no marcador, soltar de novo não faz mal
     if how == "cgroup" and c["reclaim"]:  # a memória não sai ao congelar: empurra o escopo para o swap (o `memory.high` baixo reclama na hora)
         subprocess.Popen(["sh", "-c", f"echo {int(c['reclaimMB'])}M > {cg}/memory.high"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     mark(how, pids, boxes)
@@ -4100,9 +4237,11 @@ def pause_job(d, c, why, by="freio", sig=None):
 def op_guard(pid, tok):  # processo solto: descongela se o wrapper morreu ou o tempo máximo passou, mesmo sem ninguém mais vivo
     while True:
         m = paused_marker(pid)
-        if not m or m.get("token") != tok: return 0
+        if not m or m.get("token") != tok:
+            while thaw_left(): time.sleep(5)
+            return 0
         if not alive(pid) or not is_wrapper(pid) or time.time() - m["at"] >= m["maxS"] + 30 or (m.get("for") and not alive(m["for"])):
-            thaw_marker(m); rm(f"{PAUSED}/{pid}.json"); brake_log("guard-resume", pid, "wrapper morto ou tempo máximo"); return 0
+            thaw_marker(m); rm(f"{PAUSED}/{pid}.json"); brake_log("guard-resume", pid, "wrapper morto ou tempo máximo"); continue
         time.sleep(2)
 def pausable(d, c, now):
     if d.get("hold") or d.get("exclusive") or is_short(d) or is_fast(d) or d.get("priority") or is_strict(d) or strict_holds(d): return False
@@ -4187,9 +4326,12 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         except Exception: pass
         try: cpu_cap_pass(now)
         except Exception: pass
-        st = jload(BRAKE_MEM, {}); marks = [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]
+        thaw_left(); box_sweep(); st = jload(BRAKE_MEM, {}); marks = [f[:-5] for f in os.listdir(PAUSED) if f.endswith(".json")]
         for p in marks:  # dono morto ou tempo máximo: nunca fica congelado
             m = paused_marker(p) or {}
+            if m.get("containers") and not m.get("proof"):  # pausa da versão antiga: o contêiner foi dado pela hora e pode ser de outro job. Solta já; o job segue pausado
+                thaw_marker({"containers": m["containers"]}); m["containers"] = []
+                if (paused_marker(p) or {}).get("token") == m.get("token"): save(f"{PAUSED}/{p}.json", json.dumps(m)); brake_log("thaw", p, "contêineres sem prova, congelados pela versão antiga")
             if not alive(p) or not is_wrapper(p): thaw_marker(m); rm(f"{PAUSED}/{p}.json"); brake_log("resume", p, "wrapper morto")
             elif now - m.get("at", now) >= m.get("maxS", 300): resume_job(p, "tempo máximo pausado")
         if not c:
@@ -4413,8 +4555,8 @@ def op_pause(pid):
     pause_job(d, brake_conf(True), "pedido do dono", "dono"); print(f"pausado: {pid}"); return 0
 def op_resume(pid):  # vale com o freio ligado: a imunidade de resume_job evita nova pausa logo em seguida
     d = load(pid) if pid.isdigit() else None
+    if pid.isdigit() and resume_job(pid, "pedido manual"): print(f"retomado: {pid}"); return 0  # também com o wrapper já morto
     if not d or not alive(pid) or not is_wrapper(pid): die(f"{pid} não é um job da fila")
-    if resume_job(pid, "pedido manual"): print(f"retomado: {pid}"); return 0
     if pid not in stopped_jobs(): die(f"{pid} não está pausado")
     thaw_marker({"pids": [pid] + tree(pid)}); rm(f"{META}/{pid}.ext")
     meta = jload(f"{META}/{pid}.json", {}); meta["until"] = int(time.time() + brake_conf(True)["immuneS"]); save(f"{META}/{pid}.json", json.dumps(meta))
@@ -4683,7 +4825,9 @@ def reap_containers(now, seen, keep, found):  # contêiner de teste órfão: par
     lab = lambda c: (c.get("Config") or {}).get("Labels") or {}
     session = lambda c: lab(c).get("org.testcontainers.session-id") or lab(c).get("org.testcontainers.sessionId")
     ryuk = {session(c) for c in cs if session(c) and "ryuk" in ((c.get("Config") or {}).get("Image") or "")}
-    jobs = [d for d in running_jobs() if d.get("startedAt") and (d.get("docker") or DOCKER_PAT.search(job_text(d)))]
+    live, up = {d.get("boxId") for d in running_jobs()}, {c["Id"][:12] for c in cs}
+    for f in glob.glob(f"{BOXES}/*.json"):  # anotação de contêiner que não roda mais
+        if os.path.basename(f)[:-5] not in up and now - os.path.getmtime(f) > 600: rm(f)
     ports, name = est_ports(), lambda c: c.get("Name", "").lstrip("/") or c["Id"][:12]
     for c in cs:
         a, n, key = age(c), name(c), "c:" + c["Id"]
@@ -4692,9 +4836,10 @@ def reap_containers(now, seen, keep, found):  # contêiner de teste órfão: par
         fast = tune("reapHealthMinS") and 0 < hc < tune("reapHealthMinS") * 10**9
         if lab(c).get("org.testcontainers") == "true" and tune("reapContainers") and "ryuk" not in ((c.get("Config") or {}).get("Image") or ""):
             hp = {int(b["HostPort"]) for bs in ((c.get("NetworkSettings") or {}).get("Ports") or {}).values() for b in bs or [] if str(b.get("HostPort", "")).isdigit()}
-            made = any(d["startedAt"] - 5 <= now - a for d in jobs)  # um job docker da fila já rodava quando ele nasceu: pode ser dele
+            r = box_rec(c["Id"]); proof = bool(r) and r["at"] == (c.get("State") or {}).get("StartedAt")  # ligado por um job da fila; sem prova nunca para
             why = (f"ryuk vivo da sessão {session(c)}" if session(c) in ryuk else f"mais novo que {tune('reapContainerH')} h" if a < tune("reapContainerH") * 3600
-                   else "job da fila que usa docker rodando" if made else "não deu para ver as conexões" if ports is None else "conexão estabelecida" if hp & ports else None)
+                   else "job da fila que o ligou rodando" if proof and r["job"] in live else "não deu para ver as conexões" if ports is None else "conexão estabelecida" if hp & ports else None)
+            if why is None and not proof: found.append(dict(ev, act="warn", why=f"contêiner de teste há {ago(a)} sem ryuk nem conexão; sem prova de que foi a fila que ligou")); continue
             if why is None:
                 keep[key] = {"at": now}
                 if key in seen: found.append(dict(ev, act="stop", why=f"órfão há {ago(a)}, sem ryuk nem conexão em duas passagens" + ("; healthcheck a cada %.2g s" % (hc / 1e9) if fast else "")))
@@ -4816,7 +4961,6 @@ def op_move_host(pid, alias, cwd):
                 die(("clone do Mac em outro commit ou com alterações, e " if cwd else "") + f"o espelho não serve para este job ({(why or ['sem argv'])[0]}); fica na VPS")
             if cwd: print(f"clone do Mac em outro commit ou com alterações (Mac {str(hit.get('head'))[:10]}); usando o espelho no commit daqui", file=sys.stderr)
             # o espelho é montado aqui, com o código instalado agora: o wrapper que já esperava (código antigo na memória) só recebe o destino pronto
-            PREP_WHY[0] = "vagas de espelho do repositório ocupadas"
             print(f"preparando o espelho no Mac (commit {src['head'][:10]}; a instalação pode levar minutos)...", file=sys.stderr, flush=True)
             ready = mac_mirror(conf, src)
             if not ready: die(f"o espelho no Mac não ficou pronto ({PREP_WHY[0]}); o job segue na VPS")
@@ -4852,10 +4996,21 @@ def op_move_host(pid, alias, cwd):
         time.sleep(0.1)
     rm(f"{MOVE}/{pid}"); die(f"{pid} não respondeu ao pedido de mover")
 
-PREP_WHY = [""]  # último motivo do preparo do espelho que falhou (o move-host do dono mostra)
 TMP_PATH = re.compile(r"^(?:/private)?/tmp/")
 BACK_RC, BACK = 76, [False]  # volta do Mac: o job de lá ainda não começou e sai com 76; o wrapper daqui roda de novo na VPS, no mesmo lugar
 MOVE_WAITS = ("group", "strict", "meas-load", "starve", "brake", "slow", "rule", "combo", "overload", "cpu", "cap", "memory")  # esperas por recurso daqui
+def can_move(d, code): return code in MOVE_WAITS or is_fast(d) and code in ("pressure", "order")  # na faixa rápida, estas duas são a faixa cheia
+def fast_start(me, now):  # início previsto na faixa rápida: as vagas dela (1 sob pressão) e os rápidos na frente
+    run, order = [j for j in running_jobs() if not is_idle(j)], fast_waiters()
+    ends, lim = sorted(pred_end(j, now) for j in run if is_fast(j)), 1 if fast_pressure() else max(1, fast_slots())
+    free = sorted([now] * (lim - len(ends)) + ends[max(0, len(ends) - lim):])
+    for p in order[:order.index(str(me))] if str(me) in order else []:
+        free[0] += fast_dur(load(p) or {}); free.sort()
+    if free[0] <= now and (load(me) or {}).get("lastWait") != "order":  # tem vaga e mesmo assim espera (freio, memória): só alivia quando alguém terminar
+        return min((pred_end(j, now) for j in run), default=now)
+    return free[0]
+def fast_dur(d):  # sem histórico, o palpite é o de um pesado; rápido passa no máximo fastMaxS
+    e = est_of(d); return e["durationS"] if e.get("samples") else min(e["durationS"], tune("fastMaxS") or e["durationS"])
 def ls_rows(maxage=30):  # jobs do `ls --json` daqui (o cache do ls, ou um novo)
     p = f"{Q}/ls.json"
     try:
@@ -4897,12 +5052,12 @@ def mac_arrived(p, conf):  # o wrapper segue vivo (e a marca em MOVE também) en
     return d.get("status") == "moved" and bool(d.get("macState") or time.time() - (d.get("movedAt") or 0) >= 2 * conf["macBackCheckS"])
 def mac_move(me, conf, script_holds=True, fresh=False):  # (pedido do move-host, motivo de ficar): vai pelo espelho o job que termina antes no Mac; fresh: acabou de entrar, mesmo com a VPS livre
     d = load(me) or {}
-    code, g, moves = d.get("lastWait"), group_of(d), mac_moves(conf, d)
-    if d.get("status") != "waiting" or not fresh and code not in MOVE_WAITS: return None, None
+    code, g, moves, fast = d.get("lastWait"), group_of(d), mac_moves(conf, d), is_fast(d)
+    if d.get("status") != "waiting" or not fresh and not can_move(d, code): return None, None
     ours = fresh or code == "group"
     if ours and not moves: return None, None  # sem ser e2e: na entrada, o planejador do Orca já compara os dois
     if not ours and not (conf.get("macMoveAll") and script_holds): return None, None  # vaga do Orca ainda pedida: o planejador do Orca escolhe o host
-    if not d.get("argv") or d.get("movedFrom") or d.get("macBack") or d.get("exclusive") or d.get("hold") or d.get("dedupeOf") or is_fast(d) or is_strict(d): return None, None
+    if not d.get("argv") or d.get("movedFrom") or d.get("macBack") or d.get("exclusive") or d.get("hold") or d.get("dedupeOf") or fast and (fresh or d.get("priority")) or is_strict(d): return None, None
     url = git_out(d.get("cwd") or os.getcwd(), "remote", "get-url", "origin")
     try: listed = mac_listed(conf, url)
     except re.error: return None, "regex inválida em macMoveRepos"
@@ -4910,28 +5065,32 @@ def mac_move(me, conf, script_holds=True, fresh=False):  # (pedido do move-host,
     tmp = tmp_arg(d["argv"])
     if tmp: return None, tmp_why(tmp)
     if any(x.isdigit() and x != str(me) and alive(x) and not mac_arrived(x, conf) for x in os.listdir(MOVE)): return None, "outro job está indo ao Mac agora"  # um envio por vez: todos leriam o mesmo "Mac livre"
-    gap = conf.get("macProbeGapS", 5)
-    lk = try_lock(f"{Q}/mac-probe.lock")  # uma sondagem do Mac por vez, com intervalo: N esperando não abrem N ssh juntos
+    if fast and any((load(x) or {}).get("macGo") for x in read_order()): return None, "um pesado está indo ao Mac agora"
+    at, err = prep_retry(conf, url)
+    if at > time.time(): return None, f"o preparo no Mac falhou ({err}); nova tentativa às {hhmm(at)}"
+    gap, probe = conf.get("macProbeGapS", 5), f"{Q}/mac-probe" + ("-fast" if fast else "")  # o curto não gasta a sondagem do pesado
+    lk = try_lock(f"{probe}.lock")  # uma sondagem do Mac por vez, com intervalo: N esperando não abrem N ssh juntos
     if lk is None and not fresh: return None, None
     try:
-        last = jload(f"{Q}/mac-probe.json", {}).get("t", 0)
+        last = jload(f"{probe}.json", {}).get("t", 0)
         if not fresh and time.time() - last < gap: return None, None  # quem acabou de entrar pergunta uma vez só
-        save(f"{Q}/mac-probe.json", json.dumps({"t": time.time(), "pid": str(me)}))
+        save(f"{probe}.json", json.dumps({"t": time.time(), "pid": str(me)}))
     finally:
         if lk is not None: os.close(lk)
     why = []
-    src = mac_source(conf, d["argv"], d, why, explicit=listed and moves)  # os outros: macAllow, macDeny e macMinS, como a ida pela fila do Orca
+    src = mac_source(conf, d["argv"], d, why, explicit=listed and moves, timed=True)  # os outros: macAllow e macDeny, como a ida pela fila do Orca
     if not src: return None, (why or ["o espelho não serve para este job"])[0]
     e, now, run = est_of(d), time.time(), running_jobs()
+    dur = fast_dur(d) if fast else e["durationS"]
     if code == "group" or fresh and group_full(d, run, direct_groups(run)): start = max((pred_end(j, now) for j in run if g and group_of(j) == g), default=None)
-    else: start = now if fresh and vps_room(d) else vps_start(me, now)
+    else: start = now if fresh and vps_room(d) else fast_start(me, now) if fast else vps_start(me, now)
     # dono da vaga do grupo sem previsão (flock direto): o Mac. A máquina lenta agora também conta no tempo daqui
-    here, there = (start + e["durationS"] * slow_factor()) if start is not None else float("inf"), now + src["setupS"] + mac_dur(d, e["durationS"])
+    here, there = (start + dur * slow_factor()) if start is not None else float("inf"), now + src["setupS"] + mac_dur(d, dur)
     if there >= here: return None, f"termina antes aqui (VPS ~{hhmm(here)}, Mac ~{hhmm(there)} com o preparo)"
     bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], (g or "e2e") if moves else None, src["docker"] and box_need(d), src["sim"], True)
     if bad: return None, "Mac sem folga: " + "; ".join(bad)
     p = src["peer"]
-    return {"peer": p["name"], "alias": p["alias"], "hostname": p["hostname"], "cwd": None, "mirror": True, "sha": src["head"], "auto": True,
+    return {"peer": p["name"], "alias": p["alias"], "hostname": p["hostname"], "cwd": None, "mirror": True, "sha": src["head"], "auto": True, **({"verify": src["job"]} if fast else {}),
             "why": f"termina antes no Mac (~{hhmm(there)} contra ~{hhmm(here)} aqui)" if here != float("inf") else f"a vaga do grupo daqui sem previsão; no Mac termina ~{hhmm(there)}"}, None
 def back_step(me, req, st):  # volta do Mac: o job ainda espera lá há macBackDwellS, aqui tem vaga e termina antes; True = mandar "back" (uma vez)
     now = time.time()
@@ -4968,8 +5127,8 @@ def back_here(me, start_t):  # voltou do Mac sem começar lá: roda de novo aqui
 def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho) ou (None, None): o espelho não ficou pronto
     if not req.get("mirror"): return req, None
     conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
-    why, PREP_WHY[0] = [], "vagas de espelho do repositório ocupadas"
-    src = mac_source(conf, argv, {**(load(me) or {}), **({"sha": req["sha"]} if req.get("sha") else {})}, why, explicit=True)
+    why = []
+    src = mac_source(conf, argv, {**(load(me) or {}), **({"sha": req["sha"]} if req.get("sha") else {})}, why, explicit=True, timed=True)
     m = mac_mirror(conf, src) if src else None
     if not m:
         why = "; ".join(why) or PREP_WHY[0]
@@ -5075,6 +5234,7 @@ def hold_slot(fds, h):
 def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=False, nodd=False, alone=False):
     me = os.getpid(); sme = str(me); back_at = os.environ.pop("VH_BACK_AT", None); start_t = int(back_at or time.time())
     extra_lock = f"{LOCK}.extra.{me}"; rm(f"{OUT}/{me}.why")  # pid reusado
+    if (m := paused_marker(sme)): thaw_marker(m); rm(f"{PAUSED}/{sme}.json")  # pausa de um job antigo com este pid (a fila reiniciou no meio)
     def term(*_): sys.exit(BACK_RC if BACK[0] else 143)  # cancel (ou volta à VPS); só durante a espera
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from:
@@ -5141,6 +5301,12 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar
         gm_after, gm_tries = 0.0, 0  # próxima conferência do envio ao Mac de quem espera só a vaga do grupo
         deadline, fd, held = start_t + tune("waitS"), None, []
+        def recheck(rc, infra):  # falha no Mac pode ser do Mac (.env que não vai junto, diferença de sistema): a VPS dá o veredito
+            print(f"vps-heavy: o Mac {'não rodou' if infra else 'falhou'} (código {rc}); " + ("voltando para a VPS" if infra else "conferindo na VPS"), file=sys.stderr, flush=True)
+            for s in (signal.SIGINT, signal.SIGHUP): signal.signal(s, signal.SIG_DFL)
+            signal.signal(signal.SIGTERM, term)
+            with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "macBack": True})
+        def mac_final(rc): return rc == 0 or rc in (130, 143) or rc == 255 and PROXY_LIVE[0] or not (rc in conf["macRetryCodes"] or conf["macVerifyFailure"])
         while True:
             r = follow_step(me, dd)
             if r is not None:
@@ -5154,8 +5320,10 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     try: rc = proxy(me, target, False)
                     finally:
                         if mlock is not None: os.close(mlock)
-                    if rc != BACK_RC: return rc
-                    back_here(me, start_t)
+                    if rc == BACK_RC: back_here(me, start_t)
+                    if not (conf and req.get("verify")) or mac_final(rc): return rc
+                    infra = rc in conf["macRetryCodes"]; verify = None if infra else req["verify"]
+                    recheck(rc, infra); continue
                 rm(f"{MOVE}/{me}")  # espelho não ficou pronto: segue esperando aqui
                 if req.get("auto"):  # envio do grupo: o motivo vai ao ls; nova tentativa com espera dobrando
                     try: why = open(f"{MOVE}/{me}.why").read().strip()
@@ -5167,6 +5335,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 print(f"vps-heavy: hold {hold['key']}: pid vigiado {hold['watch']} morreu na espera", file=sys.stderr); return 1
             brake_pass()
             started = False
+            if src and time.time() >= mac_after: mac_after = prep_retry(conf, src["url"])[0]  # o preparo deste repositório vem falhando: a espera vale para todos os jobs dele
             if lease and src and not lease.mac and lease.state == "waiting" and time.time() >= mac_after:
                 lease.end(); lease = None  # passou a espera: pede de novo, agora podendo ir ao Mac (mesmo lugar na fila)
             if conf and fresh and not dd["of"]:  # e2e que acabou de entrar: roda onde termina antes, mesmo com a VPS livre
@@ -5195,29 +5364,22 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"] and box_need(load(me) or {}))): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
                 sent = src
                 if not mirror:
-                    with Control(): mark_native(me, macGo=False)
+                    bad = bad or [f"o preparo falhou: {PREP_WHY[0]}"]
+                    with Control(): mark_native(me, macGo=False, macWhy="; ".join(bad))
                 if mirror: src = None  # rodou lá: queda ou falha daqui em diante é VPS
                 else:  # preparo falhou (trava, rede): espera na VPS e tenta de novo, com espera dobrando, até macPrepRetries
                     mac_tries += 1
                     if mac_tries > conf["macPrepRetries"]: src = None
                     else:
                         mac_after = time.time() + conf["macPrepRetryS"] * 2 ** (mac_tries - 1)
-                        print(f"vps-heavy: Mac não recebe agora ({'; '.join(bad) or 'espelho não ficou pronto'}); esperando na VPS, nova tentativa em {int(mac_after - time.time())}s ({mac_tries}/{conf['macPrepRetries']})", file=sys.stderr, flush=True)
+                        print(f"vps-heavy: Mac não recebe agora ({'; '.join(bad)}); esperando na VPS, nova tentativa em {int(mac_after - time.time())}s ({mac_tries}/{conf['macPrepRetries']})", file=sys.stderr, flush=True)
                 if mirror:
                     rc = proxy(me, mirror["target"], False)
                     os.close(mirror["lock"])
-                    infra = rc in conf["macRetryCodes"] and not (rc == 255 and PROXY_LIVE[0])
-                    # falha no Mac pode ser do Mac (.env que não vai junto, diferença de sistema): a VPS dá o veredito
-                    if rc == 0 or rc in (130, 143) or rc == 255 and PROXY_LIVE[0] or not (infra or conf["macVerifyFailure"]):
-                        lease.end(rc); lease = None; return rc
-                    verify = None if infra else sent["job"]
-                    print(f"vps-heavy: o Mac {'não rodou' if infra else 'falhou'} (código {rc}); " +
-                          ("voltando para a VPS" if infra else "conferindo na VPS"), file=sys.stderr, flush=True)
-                    lease.end(None if rc == 255 else rc)
-                    for s in (signal.SIGINT, signal.SIGHUP): signal.signal(s, signal.SIG_DFL)
-                    signal.signal(signal.SIGTERM, term)
-                    with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, ex)
-                else: lease.end(); hist_event("mac-prep", load(me) or {}, tries=mac_tries, retryAt=int(mac_after) if src else None, why=bad or ["espelho não ficou pronto"])
+                    if mac_final(rc): lease.end(rc); lease = None; return rc
+                    infra = rc in conf["macRetryCodes"]; verify = None if infra else sent["job"]
+                    lease.end(None if rc == 255 else rc); recheck(rc, infra)
+                else: lease.end(); hist_event("mac-prep", load(me) or {}, tries=mac_tries, retryAt=int(mac_after) if src else None, why=bad)
                 lease = None
                 continue
             if native == "lost":
@@ -5332,7 +5494,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         except Exception: pass
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
-        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{OUT}/{me}.why"): rm(f)
+        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{OUT}/{me}.why", f"{BOXES}/{me}.sock"): rm(f)
 
 def hold_owners(key):
     out = []

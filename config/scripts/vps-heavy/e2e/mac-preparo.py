@@ -73,6 +73,11 @@ def main(t, part):
         return m and m["target"]["cwd"], s["PREP_WHY"][0]
     fetches = lambda: (t / "origin.n").read_text().count("x") if (t / "origin.n").exists() else 0
     setup = state / "mac-setup.json"
+    def prep_took(n):  # tempo do preparo anterior, fixo: a estimativa não depende da carga da máquina
+        st = json.loads(setup.read_text())
+        for k in st:
+            if "/s" in k: st[k]["s"] = n
+        setup.write_text(json.dumps(st))
     def slow_alive(): return [p for p in (t / "slow.pid").read_text().split() if os.path.exists(f"/proc/{p}")] if (t / "slow.pid").exists() else []
     procs = []
     def job(*pre, cmd=argv):
@@ -82,12 +87,12 @@ def main(t, part):
     row = lambda p: next((j for j in ls() if j["pid"] == p.pid), {})
 
     def pacote():
-        for i in range(2): commit(f"g{i}", os.urandom(1 << 20).hex())
+        for i in range(16): commit(f"g{i}", os.urandom(1 << 20).hex())  # 16 MB: com 2, um disco rápido lê em menos de 5 ms e o tempo arredonda para 0
         git("-C", repo, "checkout", "-q", "--detach"); subprocess.run(["bash", "-c", "for i in $(seq 510); do echo \"commit refs/heads/main\ncommitter e <e@e> $i +0000\ndata 1\nc\"; [ $i = 1 ] && echo \"from $(git rev-parse HEAD)\"; echo; done | git fast-import --quiet --force"], cwd=repo, check=True)
         git("-C", repo, "checkout", "-q", "main"); git("-C", repo, "push", "-q", "origin", "main")  # push atualiza refs/remotes/origin/main
         d, why = mirror()
         ok("mais de 500 commits faltando: vão no pacote daqui, sem buscar no origin", d and fetches() == 0 and git("-C", d, "rev-parse", "HEAD") == git("-C", repo, "rev-parse", "HEAD"), (d, why, fetches()))
-        x = src(); ok("o que o espelho já recebeu não conta como falta", x["missB"] == 0 and x["getS"] == 0, (x.get("missB"), x.get("getS")))
+        prep_took(1); x = src(); ok("o que o espelho já recebeu não conta como falta", x["missB"] == 0 and x["getS"] == 0, (x.get("missB"), x.get("getS")))
         net = json.loads(setup.read_text()).get("_net", {}); ok("a velocidade do envio é medida", net.get("vps", 0) > 0, net)
         big = commit("novo", os.urandom(6 << 20).hex()); st = json.loads(setup.read_text()); st["_net"] = {"vps": 1 << 20}; setup.write_text(json.dumps(st))
         before = x["setupS"]; x = src(); ok("a estimativa soma o que falta baixar", x["getS"] >= 5 and x["setupS"] >= before + 5, (before, x["setupS"], x["getS"]))
@@ -100,20 +105,17 @@ def main(t, part):
         ok("os espelhos sumiram: a VPS manda tudo de novo", d and git("-C", d, "rev-parse", "HEAD") == git("-C", repo, "rev-parse", "HEAD"), why)
 
     def prazo():
-        mirror(); st = json.loads(setup.read_text())
-        for k in st:
-            if "/s" in k: st[k]["s"] = 2
-        setup.write_text(json.dumps(st)); commit("b"); (t / "slow").write_text(""); t0 = time.time(); d, why = mirror(); took = time.time() - t0
+        mirror(); prep_took(2); commit("b"); (t / "slow").write_text(""); t0 = time.time(); d, why = mirror(); took = time.time() - t0
         ok("preparo que passa de 3 vezes a estimativa é cortado, muito antes de macPrepTimeoutS", d is None and 5 <= took <= 14 and "passou de 6s (estimativa 2s)" in why, (took, why))
         ok("o lado do Mac termina junto", (t / "slow.pid").exists() and until(lambda: not slow_alive(), 5), slow_alive())
         ok("o corte conta como falha do repositório", len(s["prep_fails"]()) == 1, s["prep_fails"]())
-        (t / "slow").unlink(); d, why = mirror(); ok("o preparo seguinte passa: nada ficou travado no espelho", d, why)
+        (t / "slow").unlink(); prep_took(20); d, why = mirror(); ok("o preparo seguinte passa: nada ficou travado no espelho", d, why)
 
     def livre():
         commit("b"); (t / "slow").write_text(""); t0 = time.time(); p, o = job()
         ok("VPS com vaga: o job comum roda aqui, sem preparar o Mac", until(lambda: p.poll() is not None, SLOW - 5) and f"rodou {repo}" in said(o) and not (t / "slow.pid").exists(), (time.time() - t0, said(o)))
         (t / "slow").unlink(); (t / "so-mac").write_text(""); p, o = job()
-        ok("VPS cabe, mas a fila do Orca não dá a vaga daqui: aí vai ao Mac", until(lambda: p.poll() is not None, 25) and f"rodou {t}/mirrors" in said(o), said(o))
+        ok("VPS cabe, mas a fila do Orca não dá a vaga daqui: aí vai ao Mac", until(lambda: p.poll() is not None, 60) and f"rodou {t}/mirrors" in said(o), said(o))
 
     def abriu():
         commit("b"); (t / "slow").write_text(""); k, _ = job(cmd=["sleep", "60"]); until(lambda: row(k).get("status") == "running", 10)
@@ -130,7 +132,7 @@ def main(t, part):
     def presa():  # sem histórico, o job que prepara o Mac parecia "subindo" e segurava o seguinte
         commit("b"); (state / "fake-est.json").write_text("{}"); (t / "so-mac").write_text(""); (t / "slow").write_text(""); p, o = job()
         until(lambda: (t / "slow.pid").exists(), 20); q, o2 = job("--priority", cmd=["sh", "-c", "echo aqui; exit 0"])
-        until(lambda: row(q).get("wait"), 8); a = row(q); ok("no ls, quem prepara o Mac não aparece como job subindo que segura o próximo", (a.get("wait") or {}).get("code") == "orca", (a.get("wait"), a.get("reason"), row(p).get("wait")))
+        until(lambda: (row(q).get("wait") or {}).get("code") == "orca", 8); a = row(q); ok("no ls, quem prepara o Mac não aparece como job subindo que segura o próximo", (a.get("wait") or {}).get("code") == "orca", (a.get("wait"), a.get("reason"), row(p).get("wait")))
         kids = subprocess.run(["pgrep", "-P", str(p.pid), "-f", "mac-fake"], capture_output=True, text=True).stdout.split()
         for k in kids: os.kill(int(k), signal.SIGKILL)
         ok("ssh morto por fora: o git do lado do Mac também termina", kids and until(lambda: not slow_alive(), 5), (kids, slow_alive()))

@@ -395,6 +395,7 @@
     },
     "botWindow": {
       "offlineNotice": "Host is offline. Actions are unavailable until it reconnects.",
+      "hostFullNotice": "{{bot}}’s computer has reached its connection limit. Orca will keep trying.",
       "offlineBot": "Offline bot"
     },
     "tabWindow": {
@@ -1549,7 +1550,8 @@
           "profileUnavailable": "Browser profile is not available for extensions",
           "alreadyAdded": "{{name}} is already added"
         },
-        "enabledToggleLabel": "Turn browser extensions on or off"
+        "enabledToggleLabel": "Turn browser extensions on or off",
+        "teamDisabled": "Browser extensions are turned off by your team."
       },
       "passwords": {
         "searchKeywords": {
@@ -2370,6 +2372,10 @@
         "link": "Link a project",
         "search": "Search projects",
         "noMatch": "No projects match your search.",
+        "noProjects": "No projects on this bot’s host yet.",
+        "loadingProjects": "Loading projects…",
+        "projectsFailed": "Couldn’t load this host’s projects.",
+        "otherHost": "On another host. {{bot}} can only load skills from projects on its own host.",
         "title": "Skills",
         "listedTitle": "{{agent}} can’t load these skills directly.",
         "listedBody": "{{bot}} gets a list of them in its instructions and reads one when it fits. They won’t appear in its / menu.",
@@ -2589,8 +2595,8 @@
       "useExample": "Use this example",
       "description": "Run in the shared folder when creating a workspace. Local scripts stay here. Your team shares `orca.yaml`.",
       "invalidSetup": "The file is present, but Orca could not find a valid setup script.",
-      "supportedKeys": "Define only the supported keys: `scripts` and `setup`.",
-      "supportedArchiveKeys": "Define only the supported keys: `scripts`, `setup`, and `archive`.",
+      "supportedKeys": "Supported top-level keys include {{keys}}. Put `setup` under `scripts`.",
+      "supportedArchiveKeys": "Supported top-level keys include {{keys}}. Put `setup` and `archive` under `scripts`.",
       "invalidArchive": "The file is present, but Orca could not find a valid setup or archive script."
     },
     "uninstall": {
@@ -2782,7 +2788,8 @@
     },
     "shareSkills": {
       "hostReadFailed": "Couldn’t load skill publishing settings from {{host}}.",
-      "hostUnsupported": "{{host}} needs a newer Orca to share skills. Update Orca on {{host}}."
+      "hostUnsupported": "{{host}} needs a newer Orca to share skills. Update Orca on {{host}}.",
+      "teamDisabled": "Skill sharing is turned off by your team."
     },
     "navigation": {
       "browse": "Browse settings",
@@ -3196,19 +3203,6 @@
         "gdpr": "GDPR"
       }
     },
-    "heavyRunHostDefault": {
-      "label": "Run heavy work on",
-      "description": "Host new workspaces and heavy commands go to when a project has no Run on host of its own. Automatic keeps choosing per project.",
-      "automatic": "Automatic"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} no longer runs heavy work, so {{value1}} is used."
-    },
-    "projectRunHost": {
-      "useGlobal": "Use global default ({{value0}})",
-      "label": "Run on",
-      "description": "Host where new workspaces of this project are created and run. You can still pick another host when creating one."
-    },
     "projectAgentDefaults": {
       "title": "Agent defaults",
       "description": "Default agent, whether it opens as chat or terminal, model and account for new work in this project. Unset choices inherit this host’s defaults.",
@@ -3227,6 +3221,19 @@
       "reset": "Reset to host defaults",
       "saveFailed": "Could not save project defaults. Check the connection and update the project’s runtime if needed.",
       "keywords": "agent model reasoning effort account default open as chat terminal surface"
+    },
+    "projectRunHost": {
+      "useGlobal": "Use global default ({{value0}})",
+      "label": "Run on",
+      "description": "Host where new workspaces of this project are created and run. You can still pick another host when creating one."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} no longer runs heavy work, so {{value1}} is used."
+    },
+    "heavyRunHostDefault": {
+      "label": "Run heavy work on",
+      "description": "Host new workspaces and heavy commands go to when a project has no Run on host of its own. Automatic keeps choosing per project.",
+      "automatic": "Automatic"
     },
     "projects": {
       "showCheckouts": "Show checkouts for {{name}}",
@@ -3849,7 +3856,9 @@
             "gitStatusUnavailable": "Orca couldn't check this workspace's git status. Try again, or delete it from its host-specific sidebar or project list.",
             "gitStatusUnavailableOlderPeer": "Orca couldn't match this git-status failure to a host. Update the older connected peer, or delete the workspace from its host-specific sidebar or project list.",
             "forceNeedsApproval": "Review and confirm this workspace before force deleting it.",
-            "agentStartedSinceConfirmation": "An agent is running in this workspace. Delete it again to review stopping the agent."
+            "agentStartedSinceConfirmation": "An agent is running in this workspace. Delete it again to review stopping the agent.",
+            "hostCollisionUpdateNamedServer": "This workspace exists on multiple hosts at the same path. Update Orca on {{server}} to remove it safely.",
+            "hostCollisionUpdateServer": "This workspace exists on multiple hosts at the same path. Update Orca on the paired server to remove it safely."
           }
         },
         "worktrees": {
@@ -11794,7 +11803,7 @@
           "175daba180": "Example",
           "623e0c9f31": "`orca.yaml` could not be parsed",
           "07ba35bc68": "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.",
-          "787ca433ef": "Define only the supported keys: `scripts`, `setup`, `archive`, and `issueCommand`.",
+          "787ca433ef": "Supported top-level keys include {{keys}}. Put `setup` and `archive` under `scripts`.",
           "ecc73d9125": "Compare your file against the working template below and copy that shape if needed.",
           "0cc712b823": "The core configuration file exists in the repo root, but Orca could not parse the supported hook definitions yet.",
           "aba825233f": "The file contains configuration keys that this version of Orca does not recognize. You may need to update Orca, or check the file for typos.",
@@ -15882,6 +15891,7 @@
             "updateAnyway": "Update anyway",
             "notNow": "Not now",
             "forceUpdate": "Terminals keep running and reconnect after the server restarts.",
+            "forceUpdateLegacyChats": "Current chats and terminals can keep running. This older server could interrupt messages sent during the update. Wait until it finishes to send more.",
             "forceUpdateUncounted": "Orca couldn’t count the terminals on this host. The update goes ahead only if no terminal daemon is running there, and any terminals Orca’s server runs itself will end."
           },
           "description": "Orca installs itself on an empty SSH host and keeps itself up to date.",
@@ -15950,6 +15960,9 @@
           },
           "loadFailed": "Orca couldn’t load SSH hosts and unfinished moves. Reopen Settings to try again.",
           "outcome": {
+            "chatInterrupted": "Updating could interrupt “{{title}}”. Retry when the chat is idle. Older servers may need the agent to stop first.",
+            "chatsRunning": "Updating restarts the server and could interrupt a chat. Try again when agents finish. Older servers may count idle chats too.",
+            "chatsUncounted": "Orca couldn’t tell whether a restart would interrupt a chat. Try updating again when this host is idle.",
             "live": "Not done: terminals or kept chats on this server are still active. Close them and try again.",
             "unverifiable": "Not done: Orca couldn’t confirm what is running on this server. Try again when the host is reachable.",
             "migration": "Not done: a move onto this server is unfinished. Resume it first.",
@@ -15963,9 +15976,7 @@
             "policyRefused": "Not done: Orca won’t activate this build on this host. Check the host and update again, or update Orca first if a newer Orca last ran it.",
             "hostNewer": "Not done: a newer Orca last ran this host’s server. Update Orca, then try again.",
             "preflightFailed": "Not done: the new Orca server failed its startup check on this host, so Orca left the host as it was.",
-            "defaultServerRowMenu": "Not done: this server is the default host for new projects. Change the default from a server’s ⋯ menu before stopping it.",
-            "chatsRunning": "Not done yet: chats are running on this host. Update when they finish.",
-            "chatsUncounted": "Not done yet: this host’s server can’t say whether chats are running, and updating would end them. Update when the host is idle."
+            "defaultServerRowMenu": "Not done: this server is the default host for new projects. Change the default from a server’s ⋯ menu before stopping it."
           },
           "reassurance": "Connect over SSH. Only Orca’s list of projects, tabs and terminals moves to the host. Code and files stay in place."
         },
@@ -17461,6 +17472,10 @@
             "d7492cafce": "Could not refresh Source Control. Retry Create PR.",
             "473f18758e": "Source Control AI settings",
             "createPrIntentConfigureAi": "Add a commit message or configure Source Control AI settings.",
+            "memberPushSkipped": "Committed locally. Another operation is running. Push when it finishes.",
+            "memberReviewChanged": "Repository changed. Refresh and review the changes before retrying.",
+            "incompleteTaskIndex": "Source Control can’t show all changes. Reduce the change set and refresh before committing.",
+            "createPrIntentReviewStaged": "Review the staged changes, then retry Create PR.",
             "createPrIntentGenerateFailed": "Could not generate a commit message. Add one and retry.",
             "createPrIntentCommitFailed": "Could not commit changes. Fix the issue, then retry Create PR.",
             "createPrIntentNeedsSync": "Sync this branch before creating a review.",
@@ -23616,6 +23631,7 @@
         "planMode": "Plan",
         "moreControls": "More chat controls",
         "exitPlanMode": "Exit plan mode",
+        "sendShortcutHint": "{{shortcut}} to send",
         "alternateSteerHint": "{{shortcut}} to steer",
         "alternateInterruptHint": "{{shortcut}} to interrupt & send",
         "previewQueue": "Queue",
@@ -23773,9 +23789,9 @@
         "modelAndEffort": "Model and effort",
         "modelsLoading": "Loading models…",
         "signInForModels": "Sign in to see the models you can use.",
-        "permissionChooseBeforeSending": "Choose a permission mode before sending",
-        "permissionChoose": "Choose permission",
         "permissionPendingMenuHint": "The previous permission isn't available for {{agent}}. Choose a mode to continue.",
+        "permissionChoose": "Choose permission",
+        "permissionChooseBeforeSending": "Choose a permission mode before sending",
         "convertingImage": "Converting {{name}} to JPEG…",
         "imageConversionFailed": "Couldn't convert {{files}} to JPEG, so it attached as a file. The image may be damaged.",
         "conversionHoldsSend": "Send waits while {{name}} converts to JPEG.",
@@ -25567,10 +25583,12 @@
         "serverOff": "This server can't switch agents yet",
         "hostUnreachable": "Can't reach {{host}}, so agents can't be switched right now"
       },
-      "nineRouter": {
-        "label": "Model and account via 9router",
-        "unreachable": "9router unreachable on 127.0.0.1:20128",
-        "unreachableHint": "Open the tunnel to the VPS (port 20128); see docs/nine-router-tunnel.md."
+      "account": {
+        "followHost": "Selected account",
+        "title": "Account",
+        "locked": "This chat keeps the account it started on.",
+        "hint": "The account this chat runs on. Other chats use the default.",
+        "changeFailed": "Couldn't change the account."
       },
       "agentSwitch": {
         "title": "Continue with",
@@ -25595,12 +25613,10 @@
         "showAll": "Show all providers",
         "agyEveryChat": "Switches all Antigravity chats"
       },
-      "account": {
-        "followHost": "Selected account",
-        "title": "Account",
-        "locked": "This chat keeps the account it started on.",
-        "hint": "The account this chat runs on. Other chats use the default.",
-        "changeFailed": "Couldn't change the account."
+      "nineRouter": {
+        "label": "Model and account via 9router",
+        "unreachable": "9router unreachable on 127.0.0.1:20128",
+        "unreachableHint": "Open the tunnel to the VPS (port 20128); see docs/nine-router-tunnel.md."
       },
       "sharedHeld": {
         "waiting": "Waiting for {{owner}}’s computer",
@@ -26160,6 +26176,11 @@
         "inlineVisualsTitle": "Inline visuals",
         "inlineVisualsCopy": "Let agents include charts, diagrams and mockups in new chats.",
         "inlineVisualsToggleLabel": "Toggle inline visuals",
+        "followUpBehaviorShortcutCopy": "Hold messages and images until the turn ends. {{shortcut}} reverses this for one message. With an empty box, it sends the first queued message now.",
+        "sendShortcutTitle": "Send messages with",
+        "sendShortcutCopy": "Choose {{shortcut}} to add new lines with Enter.",
+        "sendShortcutSearchNewLine": "new line",
+        "sendShortcutSearchShortcut": "keyboard shortcut",
         "followUpBehaviorCopy": "Hold messages and images until the turn ends. Cmd/Ctrl+Enter reverses this for one message. With an empty box, it sends the first queued message now.",
         "behaviorTitle": "Behavior",
         "resumeSearchUpdate": "update",
@@ -26323,7 +26344,8 @@
             "whisperTurbo": "Most languages, about 100. Slow without a GPU.",
             "senseVoice": "Fast. For Chinese, Japanese and Korean.",
             "nemotron": "{{languages}} languages, including Arabic, Hindi and Japanese."
-          }
+          },
+          "teamLocalOnly": "Cloud speech models and AI cleanup are turned off by your team."
         },
         "vocabulary": {
           "title": "Vocabulary",
@@ -26475,6 +26497,7 @@
         "orcaYamlApprovalTitle": "orca.yaml scripts",
         "orcaYamlApprovalDescription": "Approve shared repository scripts to run without prompting.",
         "orcaYamlApproved": "Approved",
+        "orcaYamlApprovalUnavailable": "Server approval unavailable",
         "orcaYamlNeedsApproval": "Needs approval",
         "approveOrcaYaml": "Approve",
         "approveOrcaYamlAria": "Approve orca.yaml scripts",
@@ -26828,6 +26851,15 @@
         "serverLoadFailed": "Couldn't load terminal themes from {{host}}.",
         "retry": "Try again"
       },
+      "usageColor": {
+        "title": "Usage bar and % color",
+        "description": "Each window's bar and percent turn amber and red at these limits, by the share used. The pace delta is separate: always red over pace and green under it.",
+        "keywordPace": "pace",
+        "watchAt": "Amber from",
+        "watchAtHint": "Percent used. Must be below red.",
+        "criticalAt": "Red from",
+        "criticalAtHint": "Percent used. Must be above amber ({{value}}%)."
+      },
       "nineRouter": {
         "title": "9router limits",
         "description": "The status bar shows each 9router account from its usage summary. Limits and ceilings are edited in 9router; here you set where to read them and how often.",
@@ -26846,15 +26878,6 @@
         "mappingNone": "Unmatched",
         "mappingOffline": "9router is unavailable.",
         "mappingUnmatched": "Not matched; this account keeps its native usage."
-      },
-      "usageColor": {
-        "title": "Usage bar and % color",
-        "description": "Each window's bar and percent turn amber and red at these limits, by the share used. The pace delta is separate: always red over pace and green under it.",
-        "keywordPace": "pace",
-        "watchAt": "Amber from",
-        "watchAtHint": "Percent used. Must be below red.",
-        "criticalAt": "Red from",
-        "criticalAtHint": "Percent used. Must be above amber ({{value}}%)."
       },
       "wslHosts": {
         "account": {
@@ -27311,24 +27334,6 @@
         "removeSentNotes": "Remove"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Side chat",
-        "close": "Close {{name}}",
-        "new": "New side chat",
-        "newShort": "New",
-        "starting": "Starting…",
-        "prompt": "Ask a side question in a copy of “{{name}}”. The chat keeps going.",
-        "slashHint": "You can also type /side in the chat.",
-        "noSource": "Open a chat in this workspace to ask it a side question.",
-        "cannotFork": "This chat can’t start side chats.",
-        "startFailed": "The side chat didn’t start. Try again."
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "Couldn't fetch {{value0}} from GitHub. Check the connection and try again.",
-      "createWorkspaceFailed": "Couldn't create the {{value0}} workspace on this host. Try again."
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -27390,6 +27395,24 @@
           "reorderRowHint": "Drag to reorder, or press Alt+Up / Alt+Down",
           "reorderChipHint": "Drag to reorder, or press Alt+Left / Alt+Right"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "Couldn't fetch {{value0}} from GitHub. Check the connection and try again.",
+      "createWorkspaceFailed": "Couldn't create the {{value0}} workspace on this host. Try again."
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Side chat",
+        "close": "Close {{name}}",
+        "new": "New side chat",
+        "newShort": "New",
+        "starting": "Starting…",
+        "prompt": "Ask a side question in a copy of “{{name}}”. The chat keeps going.",
+        "slashHint": "You can also type /side in the chat.",
+        "noSource": "Open a chat in this workspace to ask it a side question.",
+        "cannotFork": "This chat can’t start side chats.",
+        "startFailed": "The side chat didn’t start. Try again."
       }
     },
     "integrations": {
@@ -27752,6 +27775,8 @@
       "selected_one": "{{count}} of {{total}}",
       "selected": "{{count}} of {{total}}"
     },
+    "looseFilesAcrossDrives": "Orca couldn’t link some files outside Git across drives. Open them in the project folder or create a workspace on the same drive as the project.",
+    "looseFilesUnavailable": "Orca couldn’t link some files outside Git to this workspace. Open them in the project folder.",
     "memberOnOtherFilesystem": "“{{member}}” is on {{memberPlace}}, but this workspace’s folder is on {{rootPlace}}, where its checkout would not work. Choose a workspace folder on {{memberPlace}} in this project’s settings, or leave “{{member}}” out, then try again."
   },
   "sourceControl": {
@@ -27959,6 +27984,7 @@
       "savedBranchRecipeGlobal": "Saved branch-name recipe as a global default."
     },
     "remoteError": {
+      "trackingIncomplete": "Push succeeded. Check this branch’s upstream settings before pushing again.",
       "submodule": {
         "namedRemoteChanged": "Submodule '{{name}}' has remote changes. Pull inside the submodule, then try again.",
         "remoteChanged": "A submodule has remote changes. Pull inside the submodule, then try again.",
@@ -28023,6 +28049,8 @@
       },
       "syncRequiresReview": "Sync stopped. Review the diverged branches before pushing.",
       "syncRemoteMoved": "Sync failed — remote moved while syncing. Try again.",
+      "forcePushDestinationUnverified": "Set an upstream branch or choose an explicit push destination, then refresh and review the remote branch.",
+      "forcePushDestinationChanged": "The push destination changed. Refresh and review the remote branch.",
       "forcePushRejected": "Force push rejected — remote changed since last fetch. Fetch first, then try again.",
       "pushRejected": "Push rejected — remote has changes. Pull first, then try again.",
       "untrackedFilesBlocked": {
@@ -28600,7 +28628,7 @@
       "search": "Search all providers and accounts",
       "refresh": "Refresh Claude and Codex usage",
       "more": "More providers",
-      "order": "Drag to set priority. You can still switch to paused accounts manually.",
+      "order": "Drag to set priority when Claude, Codex or Antigravity has two or more saved accounts. You can still switch to paused accounts manually.",
       "auto": "Try the next eligible account when a usage limit is reached.",
       "switch": "Switch",
       "details": "Details",
@@ -28963,8 +28991,6 @@
       "clearButton": "Clear",
       "resultsStatus": "{{value0}} of {{value1}} accounts"
     },
-    "defaultBadge": "default",
-    "ownLogin": "This computer's login",
     "cliNotInstalled": {
       "title": "{{name}} is not installed on {{host}}.",
       "hint": "Install the {{name}} CLI there to sign in and add accounts.",
@@ -28972,6 +28998,8 @@
       "howTo": "How to install",
       "thisHost": "this host"
     },
+    "ownLogin": "This computer's login",
+    "defaultBadge": "default",
     "automaticSwitch": {
       "saveFailed": "Could not save automatic account switching",
       "title": "Switch accounts automatically"
@@ -30282,8 +30310,6 @@
       "remoteBadge": "Remote",
       "orcaUsage": "Orca's own CPU and memory on this machine",
       "machines": "Machines",
-      "loadLabel": "Load",
-      "loadDetail": "1, 5 and 15 min: {{value0}}",
       "swapLabel": "Swap",
       "expandCard": "Expand {{value0}}",
       "collapseCard": "Collapse {{value0}}",
@@ -31649,10 +31675,11 @@
       "waitingForUntil": "Waiting for {{label}} · until {{time}}",
       "waitingCount": "Waiting on {{count}} events",
       "settings": "Bot settings…",
-      "disconnected": "Disconnected",
-      "runsOn": "Runs on {{host}}",
       "share": "Share…",
+      "disconnected": "Disconnected",
+      "hostFull": "Connection limit reached",
       "connecting": "Connecting…",
+      "runsOn": "Runs on {{host}}",
       "permissionNeeded": "Permission needed"
     },
     "new": {
@@ -32771,10 +32798,7 @@
       "lookNowPaused": "Turn the bot on to look around.",
       "lookNowFailed": "Could not start a look. Try again.",
       "startFailed": "That suggestion is no longer listed.",
-      "newSuggestions_one": "{{count}} new suggestion · click to see",
-      "newSuggestions_other": "{{count}} new suggestions · click to see",
       "newCount": "{{count}} new",
-      "newSuggestions": "{{count}} new suggestions · click to see",
       "lookingShort": "Looking around"
     },
     "firstScreen": {
@@ -36416,7 +36440,8 @@
           "workspaceMissing": "Workspace no longer exists",
           "forceNeedsApproval": "Needs confirmation before force delete",
           "hostOwnerUnclear": "Host owner unclear",
-          "removalFailed": "Removal failed"
+          "removalFailed": "Removal failed",
+          "pairedServerUpdateRequired": "Paired server needs an update"
         }
       }
     }

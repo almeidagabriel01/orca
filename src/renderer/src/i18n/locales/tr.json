@@ -380,6 +380,7 @@
     },
     "botWindow": {
       "offlineNotice": "Sunucu çevrimdışı. Yeniden bağlanana kadar işlemler kullanılamaz.",
+      "hostFullNotice": "{{bot}} botunun bilgisayarı bağlantı sınırına ulaştı. Orca denemeye devam edecek.",
       "offlineBot": "Çevrimdışı bot"
     },
     "tabWindow": {
@@ -2010,8 +2011,8 @@
       "useExample": "Bu örneği kullan",
       "description": "Çalışma alanı oluştururken paylaşılan klasörde çalıştırın. Yerel betikler burada kalır. Ekibiniz `orca.yaml` dosyasını paylaşır.",
       "invalidSetup": "Dosya mevcut, ancak Orca geçerli bir kurulum betiği bulamadı.",
-      "supportedKeys": "Yalnızca desteklenen anahtarları tanımlayın: `scripts` ve `setup`.",
-      "supportedArchiveKeys": "Yalnızca desteklenen anahtarları tanımlayın: `scripts`, `setup` ve `archive`.",
+      "supportedKeys": "Desteklenen üst düzey anahtarlar arasında {{keys}} bulunur. `setup` anahtarlarını `scripts` altına ekleyin.",
+      "supportedArchiveKeys": "Desteklenen üst düzey anahtarlar arasında {{keys}} bulunur. `setup` ve `archive` anahtarlarını `scripts` altına ekleyin.",
       "invalidArchive": "Dosya mevcut, ancak Orca geçerli bir kurulum veya arşivleme betiği bulamadı."
     },
     "uninstall": {
@@ -3086,6 +3087,19 @@
         "unvetted": "Doğrulanmamış sürümler çalışmayabilir; eski sürümlere dönmek mümkündür."
       }
     },
+    "projectRunHost": {
+      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
+      "label": "Çalıştırma yeri",
+      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
+    },
+    "heavyRunHostDefault": {
+      "label": "Ağır işleri şurada çalıştır",
+      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
+      "automatic": "Otomatik"
+    },
     "projectAgentDefaults": {
       "title": "Ajan varsayılanları",
       "description": "Bu projedeki yeni işler için varsayılan ajan, sohbet mi terminal mi açılacağı, model ve hesap. Ayarlanmamış seçimler bu sunucunun varsayılanlarını devralır.",
@@ -3104,19 +3118,6 @@
       "reset": "Sunucu varsayılanlarına sıfırla",
       "saveFailed": "Proje varsayılanları kaydedilemedi. Bağlantıyı kontrol et ve gerekirse projenin çalışma ortamını güncelle.",
       "keywords": "ajan model akıl yürütme efor hesap varsayılan şu şekilde aç sohbet terminal yüzey"
-    },
-    "heavyRunHostDefault": {
-      "label": "Ağır işleri şurada çalıştır",
-      "description": "Bir projenin kendi “Çalıştırma yeri” sunucusu yoksa yeni çalışma alanlarının ve ağır komutların gittiği sunucu. “Otomatik” proje başına seçmeye devam eder.",
-      "automatic": "Otomatik"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} artık ağır iş çalıştırmıyor, bu yüzden {{value1}} kullanılıyor."
-    },
-    "projectRunHost": {
-      "useGlobal": "Genel varsayılanı kullan ({{value0}})",
-      "label": "Çalıştırma yeri",
-      "description": "Bu projenin yeni çalışma alanlarının oluşturulup çalıştırıldığı sunucu. Oluştururken yine başka bir sunucu seçebilirsin."
     },
     "integrations": {
       "gitea": {
@@ -11743,7 +11744,7 @@
           "175daba180": "Örnek",
           "623e0c9f31": "`orca.yaml` ayrıştırılamadı",
           "07ba35bc68": "`scripts:` altındaki girintiyi kontrol edin. Hook anahtarları iki boşluk, komut satırları ise dört boşluk kullanmalıdır.",
-          "787ca433ef": "Yalnızca desteklenen anahtarları tanımlayın: `scripts`, `setup`, `archive` ve `issueCommand`.",
+          "787ca433ef": "Desteklenen üst düzey anahtarlar arasında {{keys}} bulunur. `setup` ve `archive` anahtarlarını `scripts` altına ekleyin.",
           "ecc73d9125": "Dosyanızı aşağıdaki çalışan şablonla karşılaştırın ve gerekirse aynı yapıyı kopyalayın.",
           "0cc712b823": "Temel yapılandırma dosyası repo kökünde mevcut, ancak Orca desteklenen hook tanımlarını henüz ayrıştıramadı.",
           "aba825233f": "Dosya, Orca'nın bu sürümünün tanımadığı yapılandırma anahtarları içeriyor. Orca'yı güncellemeniz veya dosyada yazım hatası olup olmadığını kontrol etmeniz gerekebilir.",
@@ -15856,6 +15857,7 @@
             "updateAnyway": "Yine de güncelle",
             "notNow": "Şimdi değil",
             "forceUpdate": "Terminaller çalışmaya devam eder ve sunucu yeniden başlatıldıktan sonra yeniden bağlanır.",
+            "forceUpdateLegacyChats": "Mevcut sohbetler ve terminaller çalışmaya devam edebilir. Bu eski sunucu, güncelleme sırasında gönderilen mesajların iletimini kesintiye uğratabilir. Yeni mesaj göndermeden önce güncellemenin bitmesini bekleyin.",
             "forceUpdateUncounted": "Orca bu cihazdaki terminalleri sayamadı. Güncelleme yalnızca cihazda terminal arka plan hizmeti çalışmıyorsa sürer. Orca sunucusunun doğrudan çalıştırdığı terminaller kapanır."
           },
           "description": "Orca, boş bir SSH sunucusuna kendini kurar ve güncel tutar.",
@@ -15938,8 +15940,9 @@
             "hostNewer": "Tamamlanamadı: bu ana makinedeki sunucuyu en son daha yeni bir Orca sürümü çalıştırdı. Orca'yı güncelleyin, ardından yeniden deneyin.",
             "preflightFailed": "Tamamlanamadı: yeni Orca sunucusu bu ana makinedeki başlatma denetiminden geçemedi, bu yüzden Orca ana makineyi olduğu gibi bıraktı.",
             "defaultServerRowMenu": "Tamamlanamadı: Bu sunucu yeni projeler için varsayılan ana makinedir. Durdurmadan önce bir sunucunun ⋯ menüsünden varsayılan ana makineyi değiştirin.",
-            "chatsRunning": "Henüz tamamlanmadı: Bu ana makinede sohbetler çalışıyor. Tamamlandıklarında güncelleyin.",
-            "chatsUncounted": "Henüz tamamlanmadı: Bu ana makinenin sunucusu sohbetlerin çalışıp çalışmadığını belirleyemiyor ve güncelleme sohbetleri sonlandırır. Ana makine boştayken güncelleyin."
+            "chatInterrupted": "Güncelleme “{{title}}” sohbetini kesintiye uğratabilir. Sohbet boştayken tekrar deneyin. Eski sunucularda önce ajanın durmasını beklemek gerekebilir.",
+            "chatsRunning": "Güncelleme sunucuyu yeniden başlatır ve bir sohbeti kesintiye uğratabilir. Ajanlar işlerini bitirdiğinde tekrar deneyin. Eski sunucular boştaki sohbetleri de sayabilir.",
+            "chatsUncounted": "Orca, yeniden başlatmanın bir sohbeti kesintiye uğratıp uğratmayacağını belirleyemedi. Bu ana makine boştayken güncellemeyi tekrar deneyin."
           },
           "reassurance": "SSH üzerinden bağlanın. Ana makineye yalnızca Orca'nın proje, sekme ve terminal listesi taşınır. Kod ve dosyalar yerinde kalır."
         },
@@ -23555,6 +23558,7 @@
       "composer": {
         "planMode": "Planla",
         "send": "Gönder",
+        "sendShortcutHint": "Göndermek için {{shortcut}}",
         "alternateSteerHint": "Yönlendirmek için {{shortcut}}",
         "alternateInterruptHint": "Kesip göndermek için {{shortcut}}",
         "previewQueue": "Sıraya al",
@@ -23711,9 +23715,9 @@
         "modelAndEffort": "Model ve akıl yürütme düzeyi",
         "modelsLoading": "Modeller yükleniyor…",
         "signInForModels": "Kullanabileceğiniz modelleri görmek için oturum açın.",
-        "permissionPendingMenuHint": "Önceki izin {{agent}} için kullanılamıyor. Devam etmek için bir mod seçin.",
-        "permissionChoose": "İzin seç",
         "permissionChooseBeforeSending": "Göndermeden önce bir izin modu seçin",
+        "permissionChoose": "İzin seç",
+        "permissionPendingMenuHint": "Önceki izin {{agent}} için kullanılamıyor. Devam etmek için bir mod seçin.",
         "uploadStalled": "Yükleme takıldı — bağlantınızı kontrol edip yeniden deneyin",
         "mcpSkillConnecting": "Bağlanıyor… Hazır olduğunda becerileri görünür.",
         "mcpSkillNeedsSignIn": "Oturum açmanız gerekiyor. Becerilerini kullanmak için /mcp üzerinden oturum açın.",
@@ -25448,13 +25452,6 @@
       "signIn": {
         "title": "Sohbete başlamak için {{agent}} oturumunuzu açın"
       },
-      "account": {
-        "followHost": "Seçili hesap",
-        "title": "Hesap",
-        "locked": "Bu sohbet başladığı hesabı korur.",
-        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
-        "changeFailed": "Hesap değiştirilemedi."
-      },
       "agentSwitch": {
         "title": "Şununla devam et",
         "hostAccount": "Sunucu hesabı",
@@ -25477,6 +25474,13 @@
         "busyHint": "Ajan yanıt veriyor. Bir hesap seçmek önce turu durdurur.",
         "refusedTurnRunning": "Ajan hâlâ yanıt veriyor, bu yüzden sohbet değiştirilmedi. Tur durdurulup {{target}} üzerinde devam edilsin mi?",
         "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir"
+      },
+      "account": {
+        "followHost": "Seçili hesap",
+        "title": "Hesap",
+        "locked": "Bu sohbet başladığı hesabı korur.",
+        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
+        "changeFailed": "Hesap değiştirilemedi."
       },
       "reply": {
         "action": "Yanıtla",
@@ -26075,6 +26079,11 @@
         "inlineVisualsTitle": "Yanıtlarda görseller",
         "inlineVisualsCopy": "Ajanların yeni sohbetlere grafik, diyagram ve taslak eklemesine izin verin.",
         "inlineVisualsToggleLabel": "Yanıtlardaki görselleri aç/kapat",
+        "followUpBehaviorShortcutCopy": "Mesajları ve görselleri tur bitene kadar bekletin. {{shortcut}}, tek mesaj için bu davranışı tersine çevirir. Kutu boşsa sıradaki ilk mesajı hemen gönderir.",
+        "sendShortcutTitle": "Mesaj gönderme tuşu",
+        "sendShortcutCopy": "Enter ile yeni satır eklemek için {{shortcut}} seçeneğini belirleyin.",
+        "sendShortcutSearchNewLine": "yeni satır",
+        "sendShortcutSearchShortcut": "klavye kısayolu",
         "followUpBehaviorCopy": "Mesajları ve görselleri tur bitene kadar bekletin. Cmd/Ctrl+Enter, tek mesaj için bu davranışı tersine çevirir. Kutu boşsa sıradaki ilk mesajı hemen gönderir.",
         "behaviorTitle": "Davranış",
         "resumeSearchUpdate": "güncelle",
@@ -26728,6 +26737,15 @@
         "serverLoadFailed": "{{host}} üzerinden terminal temaları yüklenemedi.",
         "retry": "Tekrar dene"
       },
+      "usageColor": {
+        "title": "Kullanım çubuğu ve % rengi",
+        "description": "Her pencerenin çubuğu ve yüzdesi, kullanılan paya göre bu sınırlarda kehribar ve kırmızıya döner. Tempo farkı ayrıdır: tempo üzerinde her zaman kırmızı, altında yeşil.",
+        "keywordPace": "tempo",
+        "watchAt": "Kehribar başlangıcı",
+        "watchAtHint": "Kullanılan yüzde. Kırmızıdan düşük olmalı.",
+        "criticalAt": "Kırmızı başlangıcı",
+        "criticalAtHint": "Kullanılan yüzde. Kehribardan ({{value}}%) yüksek olmalı."
+      },
       "nineRouter": {
         "title": "9router sınırları",
         "description": "Durum çubuğu her 9router hesabını kullanım özetinden gösterir. Sınırlar ve tavanlar 9router'da düzenlenir; burada nereden ve ne sıklıkla okunacağını ayarlarsınız.",
@@ -26746,15 +26764,6 @@
         "mappingNone": "Eşleşmedi",
         "mappingOffline": "9router kullanılamıyor.",
         "mappingUnmatched": "Eşleşmedi; bu hesap kendi kullanımını korur."
-      },
-      "usageColor": {
-        "title": "Kullanım çubuğu ve % rengi",
-        "description": "Her pencerenin çubuğu ve yüzdesi, kullanılan paya göre bu sınırlarda kehribar ve kırmızıya döner. Tempo farkı ayrıdır: tempo üzerinde her zaman kırmızı, altında yeşil.",
-        "keywordPace": "tempo",
-        "watchAt": "Kehribar başlangıcı",
-        "watchAtHint": "Kullanılan yüzde. Kırmızıdan düşük olmalı.",
-        "criticalAt": "Kırmızı başlangıcı",
-        "criticalAtHint": "Kullanılan yüzde. Kehribardan ({{value}}%) yüksek olmalı."
       },
       "mobile": {
         "remote": {
@@ -27230,6 +27239,24 @@
         "removeSentNotes": "Kaldır"
       }
     },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Yan sohbet",
+        "close": "{{name}} kapat",
+        "new": "Yeni yan sohbet",
+        "newShort": "Yeni",
+        "starting": "Başlatılıyor…",
+        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
+        "slashHint": "Sohbette /side da yazabilirsin.",
+        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
+        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
+        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
+      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
+    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -27284,24 +27311,6 @@
           "showAntigravityClaudeGpt": "Durum çubuğunda Claude/GPT'yi göster",
           "showAntigravityClaudeGptDesc": "Durum çubuğunda oturum ve haftalıkla birlikte Antigravity Claude/GPT havuz pencerelerini de göster"
         }
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "{{value0}} GitHub'dan alınamadı. Bağlantıyı kontrol et ve tekrar dene.",
-      "createWorkspaceFailed": "{{value0}} çalışma alanı bu sunucuda oluşturulamadı. Tekrar dene."
-    },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Yan sohbet",
-        "close": "{{name}} kapat",
-        "new": "Yeni yan sohbet",
-        "newShort": "Yeni",
-        "starting": "Başlatılıyor…",
-        "prompt": "“{{name}}” sohbetinin bir kopyasında yan bir soru sor. Sohbet devam eder.",
-        "slashHint": "Sohbette /side da yazabilirsin.",
-        "noSource": "Yan bir soru sormak için bu çalışma alanında bir sohbet aç.",
-        "cannotFork": "Bu sohbet yan sohbet başlatamaz.",
-        "startFailed": "Yan sohbet başlamadı. Tekrar dene."
       }
     },
     "paneResize": {
@@ -27868,6 +27877,7 @@
       "savedBranchRecipeGlobal": "Branch adı tarifi genel varsayılan olarak kaydedildi."
     },
     "remoteError": {
+      "trackingIncomplete": "Gönderme başarılı. Tekrar göndermeden önce bu dalın uzak dal izleme ayarlarını kontrol edin.",
       "submodule": {
         "namedRemoteChanged": "Alt modül '{{name}}' için remote'da değişiklikler var. Alt modülün içinde pull yapın, ardından tekrar deneyin.",
         "remoteChanged": "Bir alt modül için remote'da değişiklikler var. Alt modülün içinde pull yapın, ardından tekrar deneyin.",
@@ -28787,8 +28797,6 @@
       "inputLabel": "Hesap adı",
       "unsupportedHostNoName": "Bu ayarı uzak sunucuda değiştirmek için oradaki Orca’yı güncelleyin."
     },
-    "defaultBadge": "varsayılan",
-    "ownLogin": "Bu bilgisayarın oturumu",
     "cliNotInstalled": {
       "title": "{{name}}, {{host}} üzerinde yüklü değil.",
       "hint": "Oturum açmak ve hesap eklemek için {{name}} CLI'yi oraya yükle.",
@@ -28796,6 +28804,8 @@
       "howTo": "Nasıl yüklenir",
       "thisHost": "bu sunucu"
     },
+    "ownLogin": "Bu bilgisayarın oturumu",
+    "defaultBadge": "varsayılan",
     "lastSignedInTooltip": "Son oturum açma: {{value0}}",
     "search": {
       "noMatches": "“{{value0}}” ile eşleşen hesap yok",
@@ -28863,7 +28873,7 @@
       "more": "Diğer sağlayıcılar",
       "multiple": "{{value0}} etkin",
       "noWsl": "Bu ana bilgisayarda WSL kullanılamıyor.",
-      "order": "Öncelik belirlemek için sürükleyin. Duraklatılmış hesaplara yine elle geçebilirsiniz.",
+      "order": "Claude, Codex veya Antigravity için iki veya daha fazla kayıtlı hesap olduğunda öncelik belirlemek için sürükleyin. Duraklatılmış hesaplara yine elle geçebilirsiniz.",
       "pending": "Önce geçerli oturum açma işlemini tamamlayın veya iptal edin.",
       "reapply": "Hesabı yeniden uygula",
       "refresh": "Claude ve Codex kullanımını yenile",
@@ -29857,8 +29867,6 @@
       "remoteBadge": "Uzak",
       "orcaUsage": "Orca'nın bu makinedeki kendi CPU ve bellek kullanımı",
       "machines": "Makineler",
-      "loadLabel": "Yük",
-      "loadDetail": "1, 5 ve 15 dk: {{value0}}",
       "swapLabel": "Swap",
       "expandCard": "{{value0}} genişlet",
       "collapseCard": "{{value0}} daralt",
@@ -32169,6 +32177,8 @@
     "row": {
       "runsOn": "{{host}} üzerinde çalışıyor",
       "disconnected": "Bağlantı kesildi",
+      "hostFull": "Bağlantı sınırına ulaşıldı",
+      "connecting": "Bağlanıyor…",
       "idle": "Boşta",
       "paused": "Duraklatıldı",
       "reading": "Mesajınızı okuyor",
@@ -32189,7 +32199,6 @@
       "markUnread": "Okunmadı Olarak İşaretle",
       "delete": "Botu sil",
       "settings": "Bot ayarları…",
-      "connecting": "Bağlanıyor…",
       "share": "Paylaş…",
       "permissionNeeded": "İzin gerekiyor"
     },
@@ -33365,10 +33374,7 @@
       "lookNowRunning": "Tarama zaten sürüyor.",
       "lookNowPaused": "Taramayı başlatmak için botu etkinleştirin.",
       "lookNowFailed": "Tarama başlatılamadı. Yeniden deneyin.",
-      "startFailed": "Bu öneri artık listede yok.",
-      "newSuggestions_one": "{{count}} yeni öneri · Görmek için tıklayın",
-      "newSuggestions_other": "{{count}} yeni öneri · Görmek için tıklayın",
-      "newSuggestions": "{{count}} yeni öneri · Görmek için tıklayın"
+      "startFailed": "Bu öneri artık listede yok."
     },
     "webhooks": {
       "delete": {

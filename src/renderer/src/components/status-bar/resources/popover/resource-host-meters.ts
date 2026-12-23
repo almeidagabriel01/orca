@@ -26,14 +26,6 @@ export function usedPercent(pair: UsedOfTotal | null): number | null {
   return pair && pair.total > 0 ? (pair.used / pair.total) * 100 : null
 }
 
-/** The 1-minute load as a share of the cores, so 8.0 on 8 cores reads as full. */
-export function loadPercent(
-  loadAverage: readonly [number, number, number] | null,
-  cores: number | null
-): number | null {
-  return loadAverage && cores && cores > 0 ? (loadAverage[0] / cores) * 100 : null
-}
-
 const GIB = 1024 ** 3
 
 export function formatUsedOfTotal({ used, total }: UsedOfTotal): string {

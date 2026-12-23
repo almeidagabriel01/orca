@@ -5,8 +5,10 @@ import { ArrowUp, CircleStop, CornerDownRight, ListEnd, Loader2, Save, Square } 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { getScreenSubmitShortcutLabel } from '@/lib/keyboard/screen-submit-shortcut'
+import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { nativeChatSendShortcut } from '../../../../../../shared/native-chat/input/composer/native-chat-send-shortcut'
 import type { NativeChatFollowUpBehavior } from '../../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type {
   SessionOptionDescriptor,
@@ -122,6 +124,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
 }: NativeChatComposerActionsProps): React.JSX.Element {
   const t = useTranslate()
   useUiLanguageRevision()
+  const sendShortcut = useAppStoreKey('settings', nativeChatSendShortcut)
   const saveReason =
     editSession && sendDisabled && saveReasonId ? editSession.saveBlockedReason : undefined
   const room = useContext(NativeChatRoomContext)
@@ -155,25 +158,31 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
             'Choose a permission mode before sending'
           )
         : null))
-  const sendHint =
-    sendReason ??
-    (!stops && alternateSend
+  const alternateShortcut = getNativeChatSendShortcutLabel(sendShortcut, 'alternate')
+  const alternateHint =
+    !stops && alternateSend
       ? alternateSend === 'steer'
         ? steerInterrupts
           ? t(
               'components.native-chat.composer.alternateInterruptHint',
               '{{shortcut}} to interrupt & send',
-              {
-                shortcut: getScreenSubmitShortcutLabel()
-              }
+              { shortcut: alternateShortcut }
             )
           : t('components.native-chat.composer.alternateSteerHint', '{{shortcut}} to steer', {
-              shortcut: getScreenSubmitShortcutLabel()
+              shortcut: alternateShortcut
             })
         : t('components.native-chat.composer.alternateQueueHint', '{{shortcut}} to queue', {
-            shortcut: getScreenSubmitShortcutLabel()
+            shortcut: alternateShortcut
           })
-      : null)
+      : null
+  // Enter sending is what people expect; only the other choice needs saying.
+  const plainHint =
+    sendShortcut === 'mod-enter' && !stops && !editSession
+      ? t('components.native-chat.composer.sendShortcutHint', '{{shortcut}} to send', {
+          shortcut: getNativeChatSendShortcutLabel(sendShortcut)
+        })
+      : null
+  const sendHint = sendReason ?? ([plainHint, alternateHint].filter(Boolean).join(' · ') || null)
   const interruptsPreview =
     steerInterrupts && isWorking && (steerPreview === 'steer' || steerPreview === 'steer-queued')
   const steerPreviewLabel =
@@ -340,13 +349,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : []),
     { id: 'dictation', priority: 2, content: dictation },
     ...(draftNotSaved
-      ? [
-          {
-            id: 'draft',
-            priority: 1,
-            content: <NativeChatComposerDraftNotSavedIcon shown />
-          }
-        ]
+      ? [{ id: 'draft', priority: 1, content: <NativeChatComposerDraftNotSavedIcon shown /> }]
       : []),
     ...(editSession
       ? [

@@ -104,10 +104,11 @@ ok "pausa do dono não expira nem é retomada pelo freio" '$V ls | grep -q "PAUS
 $V resume $P >/dev/null; ok "resume retoma com o freio ligado" 'until_ "grep -q \"frozen 0\" $CG/cgroup.events" 25'
 job b --no-dedupe sleep 9100; nap 2; hot; nap 14; ok "depois do resume manual o freio não repausa o mesmo job" '[ -z "$(paused | grep -x $P)" ]'; nopause
 ok "pause de pid que não é job falha" '! $V pause 1 2>/dev/null'
-# 16. CPU e carga sozinhas não ligam o freio
-nopause; conf ',"cpuSoft":true'; job a --no-dedupe sleep 9000; nap 3
-echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":8,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
-nap 12; job n --no-dedupe sleep 9100; nap 4
+# 16. CPU e carga sozinhas não ligam o freio; abaixo de critLoadPerCore (acima, a trava crítica segura a entrada) também não seguram a entrada
+nopause; conf ',"cpuSoft":true'; job a --no-dedupe sleep 9000; job b --no-dedupe sleep 9200; nap 3
+high() { echo '{"cpu":95,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":'$1',"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json; }
+high 8; nap 12; ok "CPU e carga altas: sem freio, sem pausa e sem aprender" '! $V ls | grep -q "freio ATIVO" && [ -z "$(paused)" ] && [ ! -f $T/s/combos.json ]'
+high 2; nap 2; job n --no-dedupe sleep 9100; nap 4
 ok "CPU alta admite sem pausa e sem aprender" '! $V ls | grep -q "freio ATIVO" && [ -z "$(paused)" ] && [ ! -f $T/s/combos.json ] && ! $V ls | grep -q "^waiting"'
 nopause
 # 18. travamento falso: pausa na hora (inclusive teste), grava, não repete sem folga

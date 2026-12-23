@@ -29786,8 +29786,6 @@
       "remoteBadge": "リモート",
       "orcaUsage": "このマシンでの Orca 自身の CPU とメモリ",
       "machines": "マシン",
-      "loadLabel": "負荷",
-      "loadDetail": "1、5、15 分: {{value0}}",
       "swapLabel": "スワップ",
       "expandCard": "{{value0}} を展開",
       "collapseCard": "{{value0}} を折りたたむ",

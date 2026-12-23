@@ -3,7 +3,6 @@ import {
   formatUsedOfTotal,
   isHeavyCpu,
   isHeavyMemory,
-  loadPercent,
   percentTone,
   usedPercent
 } from './resource-host-meters'
@@ -30,18 +29,6 @@ describe('usedPercent', () => {
   })
   it('is the used share', () => {
     expect(usedPercent({ used: 12 * GIB, total: 16 * GIB })).toBe(75)
-  })
-})
-
-describe('loadPercent', () => {
-  it('reads the 1-minute load against the cores', () => {
-    expect(loadPercent([8, 1, 1], 8)).toBe(100)
-    expect(loadPercent([2, 9, 9], 8)).toBe(25)
-  })
-  it('is unknown without load or cores', () => {
-    expect(loadPercent(null, 8)).toBeNull()
-    expect(loadPercent([1, 1, 1], null)).toBeNull()
-    expect(loadPercent([1, 1, 1], 0)).toBeNull()
   })
 })
 

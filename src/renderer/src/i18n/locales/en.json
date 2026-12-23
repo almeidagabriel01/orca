@@ -30310,8 +30310,6 @@
       "remoteBadge": "Remote",
       "orcaUsage": "Orca's own CPU and memory on this machine",
       "machines": "Machines",
-      "loadLabel": "Load",
-      "loadDetail": "1, 5 and 15 min: {{value0}}",
       "swapLabel": "Swap",
       "expandCard": "Expand {{value0}}",
       "collapseCard": "Collapse {{value0}}",

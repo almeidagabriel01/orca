@@ -29920,8 +29920,6 @@
       "remoteBadge": "遠端",
       "orcaUsage": "Orca 在此機器上自身的 CPU 和記憶體",
       "machines": "機器",
-      "loadLabel": "負載",
-      "loadDetail": "1、5 和 15 分鐘：{{value0}}",
       "swapLabel": "交換空間",
       "expandCard": "展開 {{value0}}",
       "collapseCard": "收合 {{value0}}",

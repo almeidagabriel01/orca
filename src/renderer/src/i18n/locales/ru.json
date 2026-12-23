@@ -30871,8 +30871,6 @@
       "remoteBadge": "Удалённый",
       "orcaUsage": "Собственные CPU и память Orca на этой машине",
       "machines": "Машины",
-      "loadLabel": "Нагрузка",
-      "loadDetail": "1, 5 и 15 мин: {{value0}}",
       "swapLabel": "Swap",
       "expandCard": "Развернуть {{value0}}",
       "collapseCard": "Свернуть {{value0}}",

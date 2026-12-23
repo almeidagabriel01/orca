@@ -29799,8 +29799,6 @@
       "remoteBadge": "远程",
       "orcaUsage": "Orca 在此机器上自身的 CPU 和内存",
       "machines": "机器",
-      "loadLabel": "负载",
-      "loadDetail": "1、5 和 15 分钟：{{value0}}",
       "swapLabel": "交换空间",
       "expandCard": "展开 {{value0}}",
       "collapseCard": "折叠 {{value0}}",

@@ -29867,8 +29867,6 @@
       "remoteBadge": "Uzak",
       "orcaUsage": "Orca'nın bu makinedeki kendi CPU ve bellek kullanımı",
       "machines": "Makineler",
-      "loadLabel": "Yük",
-      "loadDetail": "1, 5 ve 15 dk: {{value0}}",
       "swapLabel": "Swap",
       "expandCard": "{{value0}} genişlet",
       "collapseCard": "{{value0}} daralt",

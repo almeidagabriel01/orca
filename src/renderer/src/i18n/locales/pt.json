@@ -30508,8 +30508,6 @@
       "remoteBadge": "Remoto",
       "orcaUsage": "CPU e memória do próprio Orca nesta máquina",
       "machines": "Máquinas",
-      "loadLabel": "Carga",
-      "loadDetail": "1, 5 e 15 min: {{value0}}",
       "swapLabel": "Swap",
       "expandCard": "Expandir {{value0}}",
       "collapseCard": "Recolher {{value0}}",

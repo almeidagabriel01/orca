@@ -30143,8 +30143,6 @@
       "remoteBadge": "Remote",
       "orcaUsage": "Orcas eigene CPU- und Speichernutzung auf diesem Rechner",
       "machines": "Rechner",
-      "loadLabel": "Last",
-      "loadDetail": "1, 5 und 15 Min.: {{value0}}",
       "swapLabel": "Swap",
       "expandCard": "{{value0}} aufklappen",
       "collapseCard": "{{value0}} zuklappen",

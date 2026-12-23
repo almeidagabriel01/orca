@@ -29786,8 +29786,6 @@
       "remoteBadge": "원격",
       "orcaUsage": "이 머신에서 Orca 자체의 CPU 및 메모리",
       "machines": "머신",
-      "loadLabel": "부하",
-      "loadDetail": "1, 5, 15분: {{value0}}",
       "swapLabel": "스왑",
       "expandCard": "{{value0}} 펼치기",
       "collapseCard": "{{value0}} 접기",

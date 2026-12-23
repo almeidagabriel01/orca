@@ -25,6 +25,7 @@ import type { GroupSide, NewGroupSplit } from './tab-groups/new-group-split'
 export type { GroupSide, NewGroupSplit } from './tab-groups/new-group-split'
 
 type On = { workspace: string }
+type PaneMove = { tabId: string; leafId: string; targetLeafId: string; side: PaneSide }
 
 /** Desktop drag-out trusts the displayed PTY over stale bindings and permits moving the last known pane because the window may hold unseen siblings. */
 export type WindowPaneDetach = {
@@ -112,7 +113,8 @@ export type LayoutCommand =
       root?: TerminalPaneLayoutNode
       ratios?: SplitRatioIntent[]
     })
-  | (On & { type: 'movePane'; tabId: string; leafId: string; targetLeafId: string; side: PaneSide })
+  | (On & PaneMove & { type: 'movePane' })
+  | (On & PaneMove & { type: 'movePaneToTab'; expectedPtyId: string; targetTabId: string })
   | (On & { type: 'equalizePanes'; tabId: string })
   | (On & {
       type: 'movePaneToNewTab'
@@ -225,7 +227,7 @@ export type LayoutCommand =
   /** A bot group's room; `botGroupId` is the tab's entity: the group's id, or a thread's. */
   | (On & DrawnTabPlacement & { type: 'openRoomTab'; tabId?: string; botGroupId: string })
   | (On & { type: 'startPane'; paneKey: string })
-  | (On & { type: 'restartPane'; paneKey: string })
+  | (On & { type: 'restartPane'; paneKey: string; launchAgent?: LayoutModel.LayoutLaunchAgent })
   | (On & {
       type: 'sleep'
       paneKeys?: string[]

@@ -26,7 +26,10 @@ import {
   recordConversationKey
 } from '../../native-chat/conversation-adoption/structured-conversation-key'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { StructuredProviderSessionOwnership } from '../../native-chat/agent-session-wire/host/structured-provider-session-ownership'
+import {
+  agentSessionLeasePossiblyWriting,
+  type StructuredProviderSessionOwnership
+} from '../../native-chat/agent-session-wire/host/structured-provider-session-ownership'
 import { listChatProviderSessionOwnership } from '../../native-chat/conversation-adoption/retired-conversation-ownership'
 
 // Each row asks the store's ownership index, so a projection never walks every saved chat.
@@ -257,7 +260,7 @@ export function resumesOwnedSession(
   }
   // A targetless resume could open any owned session, so require a provably different target.
   if (invocation.target === null) {
-    return true
+    return !invocation.opensPicker || agentSessionLeasePossiblyWriting(ownership)
   }
   const matches = invocation.history.resumeTargetMatches ?? sameIdInAnyCase
   return matches(invocation.target, ownership.providerSessionId)

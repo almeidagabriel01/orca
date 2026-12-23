@@ -20,12 +20,11 @@ import type {
 import { structuredAgentSessionProviderSessionMetadata } from '../publication/history/structured-agent-session-history-result'
 import { agentSessionPinnedLaunchDirectory } from '../../../runtime/agent-session/records/agent-session-record-launch-directory'
 import { isAgentChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import { agentSessionAccountHomePath } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
   StructuredAgentSessionStatusFeedDeps,
   StatusPublication
 } from './structured-agent-session-status-feed-deps'
+import { claudeLaunchedAccount } from './claude-launched-account'
 import { structuredStatusSummariesEqual } from './structured-agent-session-status-summary-equality'
 import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { structuredAgentSessionAwaitsAnswer } from '../../../../shared/agent-session/view/structured-agent-session-async-questions'
@@ -38,6 +37,8 @@ export function structuredAgentSessionStatusSummary({
   launchAccountChoice,
   state,
   stopping,
+  compacting,
+  replyItemEvents,
   starting,
   usageLimitContinue,
   runningPermissionMode,
@@ -63,6 +64,8 @@ export function structuredAgentSessionStatusSummary({
   usageLimitContinue?: AgentSessionStatusSummary['usageLimitContinue']
   runningPermissionMode?: string
   stopping: boolean
+  compacting?: boolean
+  replyItemEvents?: readonly string[]
   childWork: Pick<AgentSessionStatusSummary, 'children' | 'backgroundTasks'>
   namingFailure: StructuredChatNamingFailure | undefined
   now: () => number
@@ -105,6 +108,11 @@ export function structuredAgentSessionStatusSummary({
     runtimePermission: structuredAgentSessionRuntimePermission(session.child ?? undefined),
     // Only a working session is still being stopped; any other status already ended that work.
     ...(stopping && projected.status === 'working' ? { stopping: true as const } : {}),
+    // The host's own live activity: gone with the agent, whatever it last said.
+    ...(compacting && session.child && projected.status === 'working'
+      ? { compacting: true as const }
+      : {}),
+    ...(replyItemEvents?.length ? { replyItemEvents } : {}),
     ...(record?.rewind?.phase === 'prepared' || record?.rewind?.phase === 'provider-succeeded'
       ? { rewindBlockedReason: 'outcome-unknown' as const }
       : {}),
@@ -135,22 +143,6 @@ export function structuredAgentSessionStatusSummary({
     ...(typeof record?.sleptAt === 'number' ? { sleptAt: record.sleptAt } : {}),
     updatedAt: lastActivityAt || now()
   }
-}
-
-/** The Claude account the last launch ran on, from the config folder recorded at launch: a managed
- *  account's `claude-profiles/<id>/home`, else System default. */
-export function claudeLaunchedAccount(
-  record: Pick<AgentSessionConversationView, 'provider' | 'launchedAccount'> | null
-): string | undefined {
-  const home = record?.provider === 'claude' ? record.launchedAccount?.accountHome : undefined
-  const path = agentSessionAccountHomePath(home ?? null)
-  if (!path) {
-    return undefined
-  }
-  return (
-    /[\\/]claude-profiles[\\/]([a-zA-Z0-9_-]+)[\\/]home[\\/]?$/.exec(path)?.[1] ??
-    AGENT_CHAT_SYSTEM_ACCOUNT
-  )
 }
 
 /** Marks chats whose pinned account runs a host program, which need no managed install. */
@@ -285,6 +277,7 @@ export function releasedStructuredStatusSummary(
   delete retained.hostExecutionOwned
   delete retained.hostExecutionPhase
   delete retained.stopping
+  delete retained.compacting
   delete retained.restartResume
   delete retained.usageLimitSwitch
   delete retained.reportedModel

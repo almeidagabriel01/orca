@@ -75,6 +75,8 @@ export const CLAUDE_STRUCTURED_BASE_OPTIONS: ClaudeStructuredSdkOptions = {
 }
 
 export type ClaudeStructuredLaunchPartDeps = {
+  /** The chat's account now; absent: its own. */
+  launchAccountChoice?: StructuredAgentSessionHostDeps['launchAccountChoice']
   resolveLaunchArgs: () => Promise<string[]> | string[]
   resolveCommand?: ClaudeEnvDeps['resolveCommand']
   /** Explicit policy identifies the account for sign-in errors; use claudeStructuredAuthPolicyForSettings. */
@@ -83,8 +85,6 @@ export type ClaudeStructuredLaunchPartDeps = {
   artifactTool?: () => boolean
   /** Host attachment store outside the workspace, granted to the agent at launch. */
   attachmentDirectory?: string
-  /** The chat's account now (`StructuredAgentSessionHostDeps.launchAccountChoice`); absent: its own. */
-  launchAccountChoice?: StructuredAgentSessionHostDeps['launchAccountChoice']
   /** Omit version-gated flags when support cannot be checked. */
   cliFlags?: Pick<ClaudeCliFlagSupport, 'check'>
   /** This host's setting for suggested next prompts, read at each spawn; absent means off. */
@@ -128,7 +128,7 @@ export function claudeStructuredLaunchPart(
     const accountHome = keptAccountHome ?? requireLegacyAgentSessionAccountHome(record.accountHome)
     const router = getClaudeProfileRouter()
     const choice = deps.launchAccountChoice?.(record) ?? record.accountChoice
-    const recordHome = accountHome.path
+    const ownHome = accountHome.path
     const active = activeProviderContext(record)
     const head = active.head?.handle ?? null
     if (
@@ -168,7 +168,7 @@ export function claudeStructuredLaunchPart(
       sources,
       cwd,
       router,
-      recordHome,
+      ownHome,
       followDesktopSelection,
       bound,
       choice
@@ -194,6 +194,8 @@ export function claudeStructuredLaunchPart(
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
     // --resume fails without a transcript; --session-id collides with an existing one.
     const leafUuid = head && continuesChain ? claudeProviderHandleLeafUuid(head) : null
+    // Each start appends a resume, so what began the conversation is the link before them.
+    const origin = active.handleChain.findLast((link) => link.origin !== 'resumed')?.origin
     const { hasTranscript } = deps
     const launchedHome = claudeLastLaunchedHome(record)
     const resumeCheck = {
@@ -208,6 +210,7 @@ export function claudeStructuredLaunchPart(
       claudeLaunchResumesTranscript({
         ...resumeCheck,
         leafUuid,
+        adopted: continuesChain && origin === 'adopted',
         providerSessionId,
         claudeConfigDir,
         cwdBucketOnly: head === null && !active.pendingClear,
@@ -242,13 +245,7 @@ export function claudeStructuredLaunchPart(
     const baseEnv = bound ? claudeTargetEnv(invocationEnv, bound) : invocationEnv
     const accountRecipe =
       bound ??
-      (await prepareClaudeLaunchAccount(
-        router,
-        baseEnv,
-        recordHome,
-        followDesktopSelection,
-        choice
-      ))
+      (await prepareClaudeLaunchAccount(router, baseEnv, ownHome, followDesktopSelection, choice))
     const launchHome = accountRecipe.home
     // Read the config of the account directory the spawn pins, as session acquisition does.
     const launchEnv = { ...baseEnv, ...claudeConfigDirEnvPatch(launchHome, { env: baseEnv }) }

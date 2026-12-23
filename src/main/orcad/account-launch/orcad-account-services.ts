@@ -83,7 +83,7 @@ export function createOrcadAccountServices(args: {
     getSettings: () => store.getSettings()
   })
   const prepareClaudeAuth: PrepareClaudeAuth = (target, accountChoice) =>
-    services.claudeRuntimeAuth.prepareForClaudeLaunch(target, accountChoice)
+    services.claudeRuntimeAuth.prepareForClaudeLaunch(target, undefined, accountChoice)
   let attachedRuntime: Pick<OrcaRuntimeService, 'getAutomaticSwitchRuntime'> | null = null
   const resumeLaunch = createCodexSessionResumeLaunchPreparation({
     getRuntimeHome: () => codexRuntimeHome,

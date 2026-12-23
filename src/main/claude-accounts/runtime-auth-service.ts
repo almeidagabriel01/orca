@@ -55,10 +55,13 @@ export class ClaudeRuntimeAuthService {
   /** `accountChoice` is the launch's own account; WSL launches always follow the guest's selection. */
   prepareForClaudeLaunch(
     target?: ClaudeAccountSelectionTarget,
+    purpose?: 'launch' | 'push',
     accountChoice?: string
   ): Promise<ClaudeRuntimeAuthPreparation> {
     const wsl = this.wslRouteFor(target)
-    return wsl ? wsl.router.prepareLaunch(wsl.distro) : this.router.prepareLaunch(accountChoice)
+    return wsl
+      ? wsl.router.prepareLaunch(wsl.distro, purpose)
+      : this.router.prepareLaunch(accountChoice)
   }
 
   async prepareForRateLimitFetch(

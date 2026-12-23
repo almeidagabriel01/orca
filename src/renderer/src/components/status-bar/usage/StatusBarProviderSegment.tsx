@@ -30,6 +30,7 @@ import { getTightestUsageSection, getUsageHeadlineSection } from './usage-headli
 import { formatUsageChipTitle } from './usage-chip-title'
 import { ApiSpendChip } from './ApiSpendChip'
 import { formatBalanceOnlyLabel, formatCompactExtraUsage } from './format-compact-extra-usage'
+import { isExtraUsageShown } from './extra-usage-visibility'
 import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
 import {
   getStatusBarCountdownResetTimestamps,
@@ -119,22 +120,6 @@ function getProviderLetter(provider: ProviderRateLimits['provider']): string {
 }
 
 // Treat 99.5% as capped to tolerate rounding before revealing spendable overage.
-const CAP_THRESHOLD_PERCENT = 99.5
-
-function isExtraUsageActive(p: ProviderRateLimits): boolean {
-  if (
-    !p.extraUsage ||
-    !p.extraUsage.enabled ||
-    (p.extraUsage.unit === 'currency' &&
-      (p.extraUsage.balance === null || p.extraUsage.balance <= 0))
-  ) {
-    return false
-  }
-  return [p.session, p.weekly, p.monthly, p.fableWeekly].some(
-    (w) => w != null && clampUsedPercent(w.usedPercent) >= CAP_THRESHOLD_PERCENT
-  )
-}
-
 function CustomUsageText({
   template,
   limits,
@@ -368,7 +353,7 @@ function ProviderSegmentBody({
     p.status === 'error' &&
     !isUsageStatusNotice(p) &&
     (!calm || calmClock - p.updatedAt > CALM_STALE_USAGE_MAX_AGE_MS)
-  const showBalance = isExtraUsageActive(p)
+  const showBalance = isExtraUsageShown(p, sections.length > 0)
   // Why the first window: the bar sits beside that number, so it must show the same window.
   const barWindow = sections[0]?.window ?? tightest?.window
   const showGroupedPools =

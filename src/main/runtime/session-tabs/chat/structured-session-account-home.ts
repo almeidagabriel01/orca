@@ -1,3 +1,5 @@
+import * as codexLaunch from '../../../codex-accounts/runtime-home/routing/named-codex-launch-home'
+import type { TargetAccount } from '../../agent-session/launch/structured-agent-account-route'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
@@ -11,6 +13,7 @@ import { chatLaunchAccountChoice } from '../../../claude-accounts/selection/clau
 import {
   classifyPreparedLaunchHome,
   launchAccountHomeReadPurpose,
+  selectedHostCodexHome,
   type StructuredAgentLaunchAccountDeps
 } from './structured-session-account-home-purpose'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -41,7 +44,8 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     worktree: string,
     purpose: 'launch' | 'read' | 'identity' | 'catalog',
     hostLaunchDirectory?: string,
-    accountFence?: AgentSessionAccountHome
+    accountFence?: AgentSessionAccountHome,
+    named?: codexLaunch.NamedPreparation
   ) {
     const registration = structuredAgentRuntimeMetadata(agent)
     if (!registration) {
@@ -67,7 +71,8 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
           getClaudeConfigDirectory: (target) => this.accounts.getClaudeConfigDirectory(target),
           prepareCodexLaunchHome: codexAccount.fencedCodexLaunchPreparer(
             this.prepareCodexStructuredLaunchFn,
-            agent === 'codex' ? accountFence : undefined
+            agent === 'codex' ? accountFence : undefined,
+            named
           ),
           readCodexLaunchHome: this.resolveCodexStructuredLaunchHomeFn,
           workspaceTrustSettings: () => this.requireStore().getSettings(),
@@ -144,15 +149,17 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
   async prepareStructuredAgentLaunchAccountHome(
     record: AgentSessionRecord,
     directory: string,
-    fence?: AgentSessionAccountHome
+    fence?: AgentSessionAccountHome,
+    targetAccount?: TargetAccount
   ): Promise<AgentSessionAccountHome | codexAccount.CodexPreparedLaunchAccount | null> {
     const { provider, location } = record
     if (!structuredAgentRuntimeMetadata(provider)?.launchFollowsSelection?.()) {
       return null
     }
-    const resolveHome = this.structuredAgentAccountHomeResolver
-    const prepare = resolveHome.call(this, provider, '', 'launch', directory, fence)
-    if (!fence) {
+    const named = codexLaunch.namedPreparation(record, targetAccount)
+    const resolve = this.structuredAgentAccountHomeResolver
+    const prepare = resolve.call(this, provider, '', 'launch', directory, fence, named)
+    if (!fence && !named) {
       await this.accounts.prepareHostAgentLaunch(provider)
     }
     const hostIdBefore =
@@ -162,6 +169,9 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
     const account = chatLaunchAccountChoice(this.store ?? undefined, record)
     const home = (await prepare?.({ launchEnv, location }, undefined, account)) ?? null
+    if (named) {
+      return named.prepared(home)
+    }
     return classifyPreparedLaunchHome(home, record, hostIdBefore, this.requireStore().getSettings())
   }
 
@@ -169,18 +179,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
   async prepareSelectedCodexHomeForChat(): Promise<string | null> {
     if (this.prepareCodexStructuredLaunchFn) {
       const prepare = this.prepareCodexStructuredLaunchFn
-      const readSelection = (): { key: string; homePath: string } | null => {
-        const settings = this.requireStore().getSettings()
-        const hostAccountId = normalizeCodexRuntimeSelection(settings).host
-        if (hostAccountId === null) {
-          return null
-        }
-        const homePath =
-          settings.codexManagedAccounts
-            ?.find((account) => account.id === hostAccountId)
-            ?.managedHomePath?.trim() ?? ''
-        return { key: `${hostAccountId}\0${homePath}`, homePath }
-      }
+      const readSelection = () => selectedHostCodexHome(this.requireStore().getSettings())
       if (!this.codexSelectionGenerationWatched) {
         this.codexSelectionGenerationWatched = true
         this.lastObservedCodexSelectionKey = readSelection()?.key ?? null

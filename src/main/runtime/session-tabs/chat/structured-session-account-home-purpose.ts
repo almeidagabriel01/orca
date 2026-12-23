@@ -4,6 +4,8 @@ import {
   isLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { normalizeCodexRuntimeSelection } from '../../../codex-accounts/account-management/runtime-selection'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import {
   classifyPreparedCodexLaunchAccount,
@@ -51,4 +53,20 @@ export function classifyPreparedLaunchHome(
     return home
   }
   return classifyPreparedCodexLaunchAccount(home, hostIdBefore, settings)
+}
+
+/** The host's selected managed Codex account and its home; null on System default. */
+export function selectedHostCodexHome(
+  settings: Parameters<typeof normalizeCodexRuntimeSelection>[0] &
+    Pick<Partial<GlobalSettings>, 'codexManagedAccounts'>
+): { key: string; homePath: string } | null {
+  const hostAccountId = normalizeCodexRuntimeSelection(settings).host
+  if (hostAccountId === null) {
+    return null
+  }
+  const homePath =
+    settings.codexManagedAccounts
+      ?.find((account) => account.id === hostAccountId)
+      ?.managedHomePath?.trim() ?? ''
+  return { key: `${hostAccountId}\0${homePath}`, homePath }
 }

@@ -220,6 +220,8 @@ export class StructuredAgentSessionStatusFeed {
       launchAccountChoice: record ? this.deps.launchAccountChoice?.(record) : undefined,
       state: projection.state,
       stopping: projection.stopping,
+      compacting: this.deps.compacting?.(sessionId) === true,
+      replyItemEvents: projection.work?.activeTurnItemEvents,
       usageLimitContinue: switchHeld ? undefined : usageLimitContinue,
       runningPermissionMode: this.deps.runningPermissionMode?.(sessionId),
       childWork: this.childWorkFields(sessionId, session.params.provider),

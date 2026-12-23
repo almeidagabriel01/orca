@@ -1,9 +1,9 @@
+import { claudeLaunchedAccount } from './claude-launched-account'
 import { expect, it } from 'vitest'
 import { agentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { agentSessionRecordFixture } from '../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import { projectStructuredAgentSessionStatusState } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import {
-  claudeLaunchedAccount,
   renamedStructuredStatusSummary,
   structuredAgentSessionStatusSummary
 } from './structured-agent-session-status-summary'

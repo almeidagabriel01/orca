@@ -30876,7 +30876,7 @@
       "collapseCard": "Свернуть {{value0}}",
       "outsideCount": "Тяжёлых вне очереди: {{count}}",
       "coresShort": "Сервер даёт только {{value0}} из {{value1}} оплаченных ядер",
-      "coresInUse": "Занято ядер: {{value0}} из {{value1}}",
+      "coresInUse": "Занято ядер: {{value0}} из {{value1}} · {{value2}} %",
       "tasksWantingCpu": "Задач, которым сейчас нужен CPU: {{value0}}"
     },
     "outsideOrca": {

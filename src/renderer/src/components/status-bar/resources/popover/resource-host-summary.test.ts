@@ -203,12 +203,13 @@ describe('parseHostMachineTotals CPU cores', () => {
   const read = (cpuDelivery: unknown, cpuUsagePercent: number | undefined = 30) =>
     parseHostMachineTotals({ cpuCoreCount: 10, cpuUsagePercent, cpuDelivery }).hostCores
 
-  it('reads delivered cores from a host that sends them', () => {
-    expect(read(delivery)).toEqual({ ...delivery, cores: 10 })
+  it('takes the delivered cores as the total once more than 15% are missing', () => {
+    expect(read(delivery)).toEqual({ used: 4.8, cores: 10, total: 6.5, percent: 74, short: true })
+    expect(read({ ...delivery, delivered: 8.5 })).toMatchObject({ total: 10, percent: 48 })
   })
 
   it('counts only busy cores, from the percentage, where the host cannot measure delivery', () => {
-    expect(read(null)).toEqual({ used: 3, delivered: null, cores: 10, short: false })
+    expect(read(null)).toEqual({ used: 3, cores: 10, total: 10, percent: 30, short: false })
     expect(read(null, -1)).toBeUndefined()
     expect(
       parseHostMachineTotals({ cpuCoreCount: 10, cpuDelivery: null }).hostCores
@@ -219,6 +220,7 @@ describe('parseHostMachineTotals CPU cores', () => {
     expect(read(undefined)).toBeUndefined()
     expect(read({ ...delivery, delivered: 13 })).toBeUndefined()
     expect(read({ ...delivery, used: 7 })).toBeUndefined()
+    expect(read({ used: 0, delivered: 0, short: true })).toBeUndefined()
     expect(parseHostMachineTotals({ cpuDelivery: delivery }).hostCores).toBeUndefined()
   })
 })

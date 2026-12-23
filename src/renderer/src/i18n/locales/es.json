@@ -29677,7 +29677,7 @@
       "collapseCard": "Contraer {{value0}}",
       "outsideCount": "{{count}} pesados fuera de la cola",
       "coresShort": "El servidor solo entrega {{value0}} de los {{value1}} núcleos que pagas",
-      "coresInUse": "{{value0}} de {{value1}} núcleos en uso",
+      "coresInUse": "{{value0}} de {{value1}} núcleos en uso · {{value2}} %",
       "tasksWantingCpu": "Tareas que quieren CPU ahora: {{value0}}"
     },
     "sessionProcesses": {

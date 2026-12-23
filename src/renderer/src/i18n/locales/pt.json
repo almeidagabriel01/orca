@@ -30513,7 +30513,7 @@
       "collapseCard": "Recolher {{value0}}",
       "outsideCount": "{{count}} pesados fora da fila",
       "coresShort": "O servidor só entrega {{value0}} dos {{value1}} núcleos contratados",
-      "coresInUse": "{{value0}} de {{value1}} núcleos em uso",
+      "coresInUse": "{{value0}} de {{value1}} núcleos em uso · {{value2}}%",
       "tasksWantingCpu": "Tarefas querendo CPU agora: {{value0}}"
     },
     "noWorkspacesRunning": "Nenhum espaço de trabalho ou agente em execução",

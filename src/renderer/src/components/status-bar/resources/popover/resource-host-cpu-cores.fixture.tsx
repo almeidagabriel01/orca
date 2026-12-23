@@ -53,30 +53,52 @@ function card(
   }
 }
 
-const withLoss = [card({ used: 4.8, delivered: 6.5, short: true }, 'server')]
+// The longest headline of a 12-core machine: a total with a decimal, fully used.
+const withLoss = [card({ used: 10.1, delivered: 10.1, short: true }, 'server')]
 const noLoss = [card({ used: 4.8, delivered: 11.9, short: false }, 'server')]
 // A host with no procfs: busy cores only, taken from the CPU percentage.
 const noMeasure = [card(null, 'Mac', 10)]
 
-function inPortuguese(hosts: ReturnType<typeof card>[], width: number) {
+/** Fails the shot when the CPU headline wraps, drops under its label or overflows. */
+function assertCpuHeadlineFits(frame: HTMLElement): void {
+  const value = frame.querySelector<HTMLElement>('[data-cpu-cores-value]')
+  const row = value?.parentElement
+  if (!value || !row) {
+    throw new Error('The CPU headline is missing')
+  }
+  const range = document.createRange()
+  range.selectNodeContents(value)
+  const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.bottom))).size
+  const { width, top } = value.getBoundingClientRect()
+  const dropped = Math.abs(top - (row.firstElementChild?.getBoundingClientRect().top ?? top)) > 2
+  if (lines !== 1 || dropped || width > row.clientWidth || row.scrollWidth > row.clientWidth) {
+    throw new Error(
+      `The CPU headline does not fit: ${lines} lines, dropped ${dropped}, ${width}/${row.clientWidth}px: ${value.textContent}`
+    )
+  }
+}
+
+function inLanguage(language: 'pt' | 'de', hosts: ReturnType<typeof card>[], width: number) {
   return defineFixture({
     width,
     setup: () => {
       useAppStore.setState((state) => ({
-        settings: state.settings && { ...state.settings, uiLanguage: 'pt' }
+        settings: state.settings && { ...state.settings, uiLanguage: language }
       }))
     },
     render: () => <ResourceHostCards hosts={hosts} />,
-    interact: async () => {
-      await i18n.changeLanguage(await loadRendererUiLanguage('pt'))
+    interact: async (frame) => {
+      await i18n.changeLanguage(await loadRendererUiLanguage(language))
       await new Promise((resolve) => setTimeout(resolve, 300))
+      assertCpuHeadlineFits(frame)
     }
   })
 }
 
-export const coresLost = inPortuguese(withLoss, 512)
-export const coresLostNarrow = inPortuguese(withLoss, 320)
-export const coresFull = inPortuguese(noLoss, 512)
-export const coresFullNarrow = inPortuguese(noLoss, 320)
-export const coresMac = inPortuguese(noMeasure, 512)
-export const coresMacNarrow = inPortuguese(noMeasure, 320)
+// 480 is the popover's width, 320 a squeezed one.
+export const coresLost = inLanguage('pt', withLoss, 480)
+export const coresLostNarrow = inLanguage('pt', withLoss, 320)
+export const coresLostGerman = inLanguage('de', withLoss, 480)
+export const coresLostGermanNarrow = inLanguage('de', withLoss, 320)
+export const coresFull = inLanguage('pt', noLoss, 480)
+export const coresMac = inLanguage('pt', noMeasure, 480)

@@ -29872,7 +29872,7 @@
       "collapseCard": "{{value0}} daralt",
       "outsideCount": "Kuyruk dışında {{count}} ağır",
       "coresShort": "Sunucu, ödediğiniz {{value1}} çekirdeğin yalnızca {{value0}} kadarını veriyor",
-      "coresInUse": "{{value1}} çekirdeğin {{value0}} kadarı kullanımda",
+      "coresInUse": "{{value1}} çekirdeğin {{value0}} kadarı kullanımda · %{{value2}}",
       "tasksWantingCpu": "Şu anda CPU isteyen görevler: {{value0}}"
     },
     "sessionProcesses": {

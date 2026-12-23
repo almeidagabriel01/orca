@@ -9,6 +9,7 @@ import type {
   UsageValues,
   WorktreeMemory
 } from '../../../../../shared/diagnostics/process-stats-types'
+import { isCpuCoreShortfall } from '../../../../../shared/diagnostics/cpu-core-shortfall'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { parseHeavyCommandQueue } from './heavy-command-queue-parse'
 import { parseOutsideOrcaGroups } from './outside-orca-parse'
@@ -16,11 +17,14 @@ import { finiteNumber, isRecord } from './host-snapshot-value-guards'
 
 export type UsedOfTotal = { used: number; total: number }
 
-/** delivered is null where the host cannot count what really arrives. */
 export type HostCpuCores = {
   used: number
-  delivered: number | null
+  /** The machine's core count. */
   cores: number
+  /** What really is there: cores, or fewer when the host measures a shortfall. */
+  total: number
+  /** used of total, a whole number from 0 to 100. */
+  percent: number
   short: boolean
 }
 
@@ -135,16 +139,35 @@ function parseHostCpuCores(
   if (value === null) {
     return percent === null
       ? null
-      : { used: (percent / 100) * cores, delivered: null, cores, short: false }
+      : {
+          used: (percent / 100) * cores,
+          cores,
+          total: cores,
+          percent: Math.round(percent),
+          short: false
+        }
   }
   if (!isRecord(value)) {
     return null
   }
   const used = finiteNumber(value.used)
   const delivered = finiteNumber(value.delivered)
-  return used !== null && delivered !== null && used >= 0 && used <= delivered && delivered <= cores
-    ? { used, delivered, cores, short: value.short === true }
-    : null
+  // Why > 0: a host that answers has cores; zero is a broken reading.
+  if (used === null || delivered === null || delivered <= 0 || delivered > cores) {
+    return null
+  }
+  if (used < 0 || used > delivered) {
+    return null
+  }
+  // Why the threshold: without it the total would flicker between 11.8 and 12.
+  const total = isCpuCoreShortfall(delivered, cores) ? delivered : cores
+  return {
+    used,
+    cores,
+    total,
+    percent: Math.round((used / total) * 100),
+    short: value.short === true
+  }
 }
 
 function isLoadAverage(load: (number | null)[]): load is [number, number, number] {

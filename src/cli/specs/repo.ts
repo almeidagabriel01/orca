@@ -48,7 +48,7 @@ export const REPO_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       'show and hide override the global non-Orca worktree visibility default for this repo; inherit clears the override.',
       'Per-worktree visibility rules still apply.',
-      "--browser-profile picks the profile new browser tabs in this repo use, overriding the Browser setting's profile for new tabs; inherit clears it. Ids come from `orca tab profile list`; `default` is the Default profile.",
+      "--browser-profile picks the profile new browser tabs in this repo use, overriding the Browser setting's profile for new tabs; inherit clears it. Ids come from `orca browser tab profile list`; `default` is the Default profile.",
       "The --default-* flags set the project's agent defaults (Settings > Projects > Agent defaults), saved on the host that owns the repo; with --environment, that paired server. Unset choices follow the host's own defaults.",
       '--default-agent picks the agent new work in this project starts (blank for a plain terminal); --default-surface picks chat or terminal for it; --default-model and --default-effort take <agent>=<value> and repeat for several agents; <agent>=inherit clears one agent, a bare inherit clears every agent.',
       "--default-account picks the Claude account new Claude chats in this project start on: an id, email or label from `orca account list --agent claude` (run on that host), or system for the provider's own sign-in; host or inherit clears it."

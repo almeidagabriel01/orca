@@ -68,7 +68,9 @@ def main(t):
     check("subida da faixa rápida reserva a parte de uma vaga dela, não a de um pesado", fast_ramp)
 
     def deadline():  # os jobs que ele espera passam da hora e nunca saem
-        b = Box(t, "deadline", prioReserveMaxS=1800); b.on(3.0, left=60); b.on(5.0, left=60); b.machine(9); p, new = b.prio(), b.wait(2.0)
+        both = Box(t, "both"); both.on(3.0, left=60); both.on(5.0, left=60); both.machine(9); q, light = both.prio(), both.wait(2.0); Clock.t += 5000
+        assert both.go(q, light)[1] is None, "os dois estouraram: na saída deles cabem ele e o leve, ninguém fica preso"
+        b = Box(t, "deadline", prioReserveMaxS=1800); b.on(3.0, left=60); b.on(5.0, left=50000); b.machine(9); p, new = b.prio(), b.wait(2.0)
         seen = []
         for _ in range(300): seen.append(b.go(p, new)[1]); Clock.t += 20
         first = seen.index(None) * 20
@@ -102,6 +104,23 @@ def main(t):
         b.put(p); (Path(b.g["MOVE"]) / str(p["pid"])).write_text("{}"); assert b.go(p, new)[1] is None, "move-host pedido: não reserva"
         off = Box(t, "off", prioReserveMaxS=0); off.on(3.0); off.on(3.0); off.machine(9); assert off.go(off.prio(), off.wait(2.0))[1] is None, "0 desliga"
     check("preso em grupo, memória ou indo ao Mac: não reserva; 0 desliga", stuck)
+
+    def dip():  # um vale de CPU promete a entrada para já; a promessa vencida não segura a fila
+        b = Box(t, "dip"); b.on(3.0, left=600); b.on(3.0, left=3000); b.machine(4); p, new = b.prio(), b.wait(1.0, dur=300)
+        b.g["cpu_real"] = lambda: 10.0; assert b.go(p, new) == ["cpu", "starve"], "no vale ele pode entrar já: segura"
+        b.machine(10); Clock.t += 20
+        assert b.go(p, new) == ["cpu", None], "o vale passou: a hora dele volta a ser o fim do 1º job, e o curto preenche a folga"
+        assert b.lane(b.wait(1.0, dur=60, lane="fast")) is None, "a faixa rápida também"
+        assert b.go(p, b.wait(4.0, dur=2000)) == ["cpu", "starve"], "quem atrasa a entrada continua esperando"
+    check("hora prometida num vale de CPU não segura a fila depois dele", dip)
+
+    def overdue():  # previsão que não vale: o job passou do p90, e o histórico diz que quem passou daí ainda leva muito
+        b = Box(t, "overdue"); g = b.g; run = b.on(3.0, left=-100); b.on(3.0, left=9000); b.machine(9); p, new = b.prio(), b.wait(2.0, dur=400)
+        assert b.go(p, new) == ["cpu", "starve"], "sem histórico: falta uma fração do que já rodou"
+        Path(g["HIST"]).write_text("".join(json.dumps({"t": 1, "k": f"k{i}", "rc": 0, "durationS": 3000, "est": {"samples": 5, "durationS": 500}}) + "\n" for i in range(30)))
+        g["rm"](g["ETA_RATIOS"]); g["hist_rows"] = lambda *a, **k: [json.loads(l) for l in open(g["HIST"])]
+        assert b.go(p, new) == ["cpu", None], "falta muito: quem acaba antes preenche"
+    check("job que estourou a previsão: o que falta vem do histórico", overdue)
 
     def hunger():  # fila contínua de leves sem histórico: sem reserva ele nunca junta 4,55 núcleos
         b = Box(t, "hunger"); [b.on(1.5, left=60 * i) for i in range(1, 6)]; p, lights = b.prio(), 0

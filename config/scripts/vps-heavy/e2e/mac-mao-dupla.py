@@ -92,6 +92,7 @@ def main(t):
     def ido(run_s, **kw): hist.write_text(json.dumps({"t": int(now), "kind": "mac-run", "k": s["job_key"](pw("a.e2e.ts")), "proj": "app", "runS": run_s, **kw}) + "\n")
     ido(120); req, why = fresco()
     ok("VPS livre e o Mac 5x mais rápido nesta família: vai ao Mac", req and "termina antes no Mac" in req["why"], (req, why))
+    s["mac_bad"](req["job"], True); ok("e2e que não rodou no Mac e passou aqui (127): não gasta outra ida", fresco() == (None, "falhou no Mac e passou na VPS há pouco")); s["mac_bad"](req["job"], False)
     ido(900); req, why = fresco()
     ok("VPS livre e o Mac mais lento: roda na VPS", req is None and (why or "").startswith("termina antes aqui"), why)
     ido(590); ok("o ganho do Mac não paga o preparo: roda na VPS", fresco()[0] is None, fresco())
@@ -104,17 +105,19 @@ def main(t):
     ok("`env A=b` na frente não muda a família", len({s["job_key"]({"argv": [*x, "bash", "scripts/build.sh"], "command": "", "cwd": str(repo)}) for x in ([], ["env", "P=1"], ["env", "P=2", "Q=3"])}) == 1)
     job(lastWait=None); ok("quem não é e2e: na entrada o planejador do Orca escolhe", fresco() == (None, None))
     hist.unlink(); job()
+    # quem está a caminho conta na folga do Mac; quem já roda lá não segura os outros
     (Path(s["MOVE"]) / str(os.getpid())).write_text("{}")
-    ok("outro job indo ao Mac agora: um envio por vez", s["mac_move"]("4242", conf) == (None, "outro job está indo ao Mac agora"))
-    # 22/12: o 1960133 rodava no Mac havia 16 min, com a marca ainda em move/, e ninguém mais ia
     gone = Path(s["JOBS"]) / f"{os.getpid()}.json"
-    moved = lambda **kw: gone.write_text(json.dumps({"pid": os.getpid(), "status": "moved", "movedTo": {"peer": "mac"}, **kw}))
-    busy = lambda: s["mac_move"]("4242", conf)[1] == "outro job está indo ao Mac agora"
-    moved(movedAt=time.time()); ok("saiu daqui agora e o Mac ainda não o mostrou: segue um envio por vez", busy())
-    moved(movedAt=time.time(), macState="rodando no Mac"); ok("o que já roda no Mac não segura o próximo envio", not busy())
-    (Path(s["Q"]) / "mac-probe.json").unlink(missing_ok=True)
-    moved(); ok("marca de wrapper antigo, sem hora: não segura", not busy())
+    s["running_jobs"] = lambda: [holder(3000)]
+    moved = lambda **kw: gone.write_text(json.dumps({"pid": os.getpid(), "status": "moved", "est": {"memMB": 300000, "cpu": 1}, "movedTo": {"peer": "mac"}, **kw}))
+    def busy(): (Path(s["Q"]) / "mac-probe.json").unlink(missing_ok=True); return s["mac_move"]("4242", conf)[1] == "Mac sem folga: memória baixa"
+    moved(status="waiting"); ok("outro a caminho toma a memória que falta: espera", busy())
+    moved(status="waiting", est={"memMB": 100, "cpu": 1}); ok("outro a caminho e o Mac tem lugar para os dois: vai junto", not busy())
+    moved(movedAt=time.time()); ok("saiu daqui agora e o Mac ainda não o mostrou: segue contando", busy())
+    moved(movedAt=time.time(), macState="rodando no Mac"); ok("o que já roda no Mac não conta de novo", not busy())
+    moved(); ok("marca de wrapper antigo, sem hora: não conta", not busy())
     (Path(s["Q"]) / "mac-probe.json").unlink(missing_ok=True); gone.unlink()
+    s["running_jobs"] = lambda: []
     (Path(s["MOVE"]) / str(os.getpid())).unlink()
     pr = Path(s["Q"]) / "mac-probe.json"
     pr.write_text(json.dumps({"t": time.time()}))

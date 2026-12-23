@@ -267,22 +267,34 @@ def main(t):
         g["ceiling_state"] = lambda change=None: {"base": 12, "bonus": 0}; b.fake(**{"fake-cpu": 9.5}); b.psi(10)
         run = [b.job(cpu=3.0, samples=5, cpuNow=3.0, command="bash -c node --test") for _ in range(2)] + [b.job(cpu=1.0, samples=5, cpuNow=1.0)]
         g["running_jobs"] = lambda: run; g["alive"] = lambda p: True
+        for j in run[1:]: j["est"]["p90S"] = 9000  # só o 1º está para acabar
         head = b.job("waiting", startedAt=None, cpu=3.0, samples=5, command="bash scripts/portao-site.sh", queuedAt=Clock.t - 103 * 60)
-        v5 = b.job("waiting", startedAt=None, cpu=1.0, samples=5, command="/tmp/cx/v5.sh")
+        v5 = b.job("waiting", startedAt=None, cpu=3.0, samples=5, command="/tmp/cx/v5.sh")
         tsc = b.job("waiting", startedAt=None, cpu=1.0, samples=5, command="npx tsc --noEmit; npx eslint src", lane="fast", oneProc=True)
         w = g["admit_walk"]([str(head["pid"]), str(v5["pid"]), str(tsc["pid"])], lambda p: False, run, me_pid=str(v5["pid"]))[0]
         assert w[str(head["pid"])]["code"] in ("cpu", "cap"), w
         assert w[str(v5["pid"])] == {"code": "starve", "pid": head["pid"], "waitS": 103 * 60, "limitS": 300}, ("pesado novo não passa à frente", w)
         assert w[str(tsc["pid"])] is None, "1 processo segue"
         assert "reservada para o job" in g["reason"](w[str(v5["pid"])], {"cap": 9}) and g["missing"](w[str(v5["pid"])], {"cap": 9})
-        v4 = b.job("waiting", startedAt=None, cpu=2.0, samples=5, command="/tmp/cx/v4.sh", lane="fast")
+        light = b.job("waiting", startedAt=None, cpu=1.0, samples=5, command="/tmp/cx/v6.sh")
+        assert b.walk(run, [head, light])[str(light["pid"])] is None, "cabe ao lado dele na hora prevista: não o atrasa"
+        def put(j, **kw): j.update(kw); (Path(g["JOBS"]) / f"{j['pid']}.json").write_text(json.dumps(j)); return b.walk(run, [head, light])[str(light["pid"])]
+        long = dict(light["est"], durationS=7200, p90S=7200); assert put(light, est=long) is None, "longo, mas cabe ao lado"
+        assert put(light, exclusive=True)["code"] == "starve", "exclusivo cabe na conta, mas nada roda ao lado dele"
+        put(light, exclusive=False, group="g"); put(head, group="g"); assert put(light)["code"] == "starve", "do mesmo grupo: nunca rodam juntos"
+        put(light, group="e2e"); put(head, group="e2e"); g["e2e_max"] = lambda *a: 2; assert put(light) is None, "o grupo e2e aceita dois agora: não atrasa"
+        g["e2e_max"] = lambda *a: 1; assert put(light)["code"] == "starve", "só um e2e por vez: segura"
+        put(light, group="g"); put(head, group="outro"); assert put(light) is None, "de outro grupo segue"
+        v4 = b.job("waiting", startedAt=None, cpu=3.0, samples=5, command="/tmp/cx/v4.sh", lane="fast")
         assert g["starve_hold"](v4)["pid"] == head["pid"] and g["starve_hold"](tsc) is None, "rápida de vários processos espera; a de 1 processo não"
         run.pop(); b.fake(**{"fake-cpu": 8.5})  # um job terminou: os 3 núcleos do 1º sobram
         w = b.walk(run, [head, v5]); assert w[str(head["pid"])] is None, ("o 1º entra", w)
         young = b.job("waiting", startedAt=None, cpu=3.0, samples=5, queuedAt=Clock.t - 60); b.fake(**{"fake-cpu": 9.5}); run.append(b.job(cpu=1.0, samples=5, cpuNow=1.0))
-        w = b.walk(run, [young, v5]); assert w[str(young["pid"])]["code"] in ("cpu", "cap") and w[str(v5["pid"])] is None, ("espera curta (1 min, limite 5): sem reserva", w)
+        w = b.walk(run, [young, light]); assert w[str(young["pid"])]["code"] in ("cpu", "cap") and w[str(light["pid"])] is None, ("espera curta (1 min, limite 5): sem reserva", w)
         (b.state / "config/native.json").write_text(json.dumps({"tune": {"procsPerJob": 0, "starveS": 30, "simUseRx": "zz"}, "brake": {"countOutside": False, "shortBypass": False}}))
-        assert b.walk(run, [young, v5])[str(v5["pid"])]["code"] == "starve", "starveS editável"
+        b.fake(**{"fake-cpu": 10.5}); assert b.walk(run, [young, v5])[str(v5["pid"])]["code"] == "starve", "starveS editável"
+        (b.state / "config/native.json").write_text(json.dumps({"tune": {"procsPerJob": 0, "starveS": 30, "prioReserveMaxS": 0, "simUseRx": "zz"}, "brake": {"countOutside": False, "shortBypass": False}}))
+        assert b.walk(run, [young, light])[str(light["pid"])]["code"] == "starve", "prioReserveMaxS 0 desliga a janela, não a reserva do 1º da fila"
         g["alive"] = lambda p: str(p) != str(head["pid"]); assert g["starve_hold"](v4) is None, "reserva de job que morreu não segura"
     check("caso de 21/12: o 1º da fila que espera mais que a duração dele reserva a vaga; 1 processo segue", starve)
 

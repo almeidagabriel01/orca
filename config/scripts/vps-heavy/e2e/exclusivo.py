@@ -1,6 +1,6 @@
 """Exclusivo rodando: nada pesado nem simulador entra, por nenhum caminho. Exclusivo esperando: não fica atrás de jobs novos para sempre.
 Uso: python3 exclusivo.py [caminho do vps-heavy]"""
-import json, os, subprocess, sys, tempfile
+import contextlib, io, json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 import reserva
 from reserva import Clock, World, check
@@ -78,6 +78,72 @@ def tests():
         c.write_text("1"); r = w.walk(); assert r[str(x["pid"])] is None, r
     check("exclusivo esperando CPU: os pequenos passam até o limite dele, depois param", fome)
 
+    class Suite:  # um exclusivo de verdade no sample(): ps, contêineres, saída e relógio falsos; uma amostra a cada 5 s
+        def __init__(self, linux=True, cg=True, past=(1000, 1200, 900)):
+            Clock.t = float(int(time.time()))  # a hora de criação do escopo do contêiner é a de verdade
+            self.w = w = world(); g = w.g; self.cg = w.dir / "cg"; self.cg.mkdir(); self.t0 = Clock.t; self.cpu, self.boxes = 0.0, {}
+            g["CG_ROOT"] = str(self.cg); self.linux = linux; g["snapshot"] = self.ps; g["mem_kb"] = lambda *a: 1000
+            g["own_cg"] = lambda *a: "x" if cg else ""; g["cg_read"] = lambda c: (1, self.cpu) if cg else None; g["thaw_stray"] = lambda *a: None; g["docker_owned"] = lambda: {}
+            g["vm_read"] = lambda: {"vm": {"boxes": [{"id": n, "mb": 1, "at": at, "cores": c} for n, (at, c) in self.boxes.items()]}}
+            x = self.x = w.job(1800, known=False, exclusive=True, cmd="npm run suite", docker=True); x.update(status="running", startedAt=Clock.t); w.put(x)
+            g["running_jobs"] = lambda: [g["load"](x["pid"])]
+            Path(g["HIST"]).write_text("".join(json.dumps({"k": g["job_key"](x), "familyVersion": 1, "proj": "x", "rc": 0, "durationS": n, "t": 1}) + "\n" for n in past))
+            self.st = {"per": {}, "cpuS": 0.0, "peak": 0, "t": Clock.t, "last": Clock.t}
+        def ps(self): return {"70": {"ppid": "1", "rssKB": 1, "pcpu": 0, "etimeS": int(Clock.t - self.t0), "cpuS": self.cpu, "args": "npm run suite"}}
+        def box(self, name, cores):  # contêiner no Linux: escopo com cpu.stat
+            d = self.cg / f"docker-{name}.scope"; d.mkdir(); self.boxes[name] = [d, cores, 0.0]
+        def go(self, secs, tree=0.0, say=0):  # tree: núcleos na árvore; say: escreve uma linha a cada say segundos
+            self.w.g["LINUX"] = self.linux  # só na amostra: o resto da fila falsa segue Linux
+            for i in range(int(secs // 5)):
+                Clock.t += 5; self.cpu += tree * 5
+                if self.linux:
+                    for b in self.boxes.values(): b[2] += b[1] * 5; (b[0] / "cpu.stat").write_text(f"usage_usec {int(b[2] * 1e6)}\n")
+                if say and i % (say // 5) == 0:
+                    with open(f"{self.w.g['OUT']}/{self.x['pid']}.out", "a") as f: f.write("passou mais um\n")
+                self.w.g["sample"](str(self.x["pid"]), 70, self.st)
+            self.w.g["LINUX"] = True
+        def stuck(self): return (self.w.g["load"](self.x["pid"]) or {}).get("stuck")
+        def holds(self):  # um job pesado sem histórico fica atrás dele?
+            d = add(self.w, 300, known=False); self.w.run = {str(self.x["pid"]): self.w.g["load"](self.x["pid"])}; r = self.w.why(d)
+            del self.w.wait[str(d["pid"])]; return bool(r and r["code"] == "exclusive")
+
+    def parado():
+        s = Suite(); s.go(300, tree=2); assert s.holds(); s.go(840); assert s.holds(), "antes de idleS"
+        s.go(120); assert not s.holds() and "sem CPU na árvore nem em contêiner" in s.stuck()["why"], s.stuck()
+        s.w.g["running_jobs"] = lambda: [s.w.g["load"](s.x["pid"])]; b = io.StringIO()
+        with contextlib.redirect_stdout(b): s.w.g["op_ls"]("")
+        assert "não segura mais a fila" in b.getvalue(), b.getvalue()
+        s.go(30, tree=1); assert s.holds(), "voltou a trabalhar: volta a barrar"
+    check("exclusivo parado de verdade libera a fila, o ls diz, e volta a barrar se voltar a trabalhar", parado)
+
+    def conteiner():
+        s = Suite(); s.box("suite", 0.05); s.go(1400); assert s.holds(), ("contêiner lento, dentro do limite", s.stuck())
+        s = Suite(); s.box("suite", 2); s.go(6000); assert s.holds(), ("contêiner trabalhando, muito além do limite", s.stuck())
+    check("suíte em contêiner, com a árvore ociosa há mais de 15 min, continua barrando", conteiner)
+
+    def lento():
+        s = Suite(); s.go(9000, tree=0.01); assert s.holds(), ("pouca CPU, mas constante", s.stuck())
+        s = Suite(cg=False); s.go(9000, say=600); assert s.holds(), ("sem CPU visível, mas escreve", s.stuck())
+    check("exclusivo lento, mas progredindo, continua barrando", lento)
+
+    def solto():
+        s = Suite(cg=False); ps = s.w.g["snapshot"]; free = lambda: Clock.t > s.t0 + 20  # depois de 20 s é adotado pelo init
+        s.w.g["snapshot"] = lambda: {**ps(), "71": {"ppid": "1" if free() else "70", "rssKB": 1, "pcpu": 0, "etimeS": int(Clock.t - s.t0), "cpuS": (Clock.t - s.t0) * 0.5, "args": "node servidor"}}
+        s.go(4000)
+        assert s.holds(), s.stuck()
+    check("processo que se soltou da árvore conta como trabalho", solto)
+
+    def limite():
+        s = Suite(); s.box("banco", 0.01); s.go(1100); assert s.holds(), "banco do job quase parado: não prova que parou"
+        s.go(1200); assert not s.holds() and "limite pelo histórico" in s.stuck()["why"], s.stuck()
+        s = Suite(); s.box("alheio", 3); s.x["startedAt"] += 100; s.w.put(s.x); s.go(1100); assert s.holds(), "contêiner de antes do job pode ser dele"
+        s.go(1300); assert not s.holds(), "mas não segura para sempre"
+        s = Suite(linux=False, cg=False); s.go(1100); assert s.holds(), "Mac: só o silêncio não basta"
+        s.go(1200); assert not s.holds(), s.stuck()
+        s = Suite(linux=False, cg=False); s.boxes["suite"] = ("2099-01-01T00:00:00Z", 0.5); s.go(6000); assert s.holds(), ("Mac: contêiner trabalhando", s.stuck())
+        s = Suite(linux=False, cg=False, past=()); s.go(6000); assert s.holds(), "sem histórico nenhum não há limite"
+    check("sem medição completa, libera só depois do limite do histórico", limite)
+
     def por_dentro():
         t = Path(tempfile.mkdtemp()); (t / "config").mkdir(); (t / "config/native.json").write_text(json.dumps({"brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}))
         for k, v in (("fake-mem", 60000), ("fake-cpu", 1), ("fake-ncpu", 16), ("fake-total-mb", 64000)): (t / k).write_text(str(v))
@@ -94,7 +160,7 @@ def tests():
             p = subprocess.run([sys.executable, "-c", world().g["MAC_READY"]], input=json.dumps(q), env={**os.environ, "HOME": str(home)}, capture_output=True, text=True)
             return json.loads(p.stdout)["bad"]
         assert any("exclusivo" in x for x in bad([{"status": "running", "exclusive": True}]))
-        assert not any("exclusivo" in x for x in bad([{"status": "running", "exclusive": False}]))
+        assert not any("exclusivo" in x for x in bad([{"status": "running", "exclusive": False}, {"status": "running", "exclusive": True, "stuck": {"since": 1}}]))
     check("a VPS não manda job para o Mac com exclusivo lá", mac)
 
 if __name__ == "__main__": tests(); sys.exit(1 if reserva.FAILED else 0)

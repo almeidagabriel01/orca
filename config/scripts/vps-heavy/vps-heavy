@@ -14,7 +14,7 @@ exec python3 "$0" "$@"
 # usado por `flock $HOME/.cache/vps-heavy.lock` (só Linux), então os dois jeitos convivem.
 # Estado de cada job: ~/.cache/vps-heavy/jobs/<pid>.json (lido pelo Orca e pelo status).
 # Ordem de espera: ~/.cache/vps-heavy/order (um pid por linha), sempre sob control.lock.
-import datetime, fcntl, glob, hashlib, itertools, json, math, os, re, shlex, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
+import calendar, datetime, fcntl, glob, hashlib, itertools, json, math, os, re, shlex, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
 
 HOME = os.path.expanduser("~")
 # HEAVY_STATE_DIR (testes): todo o estado e a config (config/slots, config/peers) ficam nele, longe da fila real.
@@ -578,7 +578,7 @@ def op_ls(fmt):
         where = ("curta" if j.get("short") else "extra" if j["extra"] else "todas" if j["exclusive"] else f"rápida {j['slot']}" if is_fast(j) else f"vaga {j['slot']}") if j["status"] == "running" else \
             f"→ {j['movedTo']['peer']}" if j["status"] == "moved" else f"#{j['position']}"
         tag = (f" [{j['group']}]" if j["group"] else "") + (" [exclusivo]" if j["exclusive"] else "") + (" [rápida]" if is_fast(j) else " [rápida→pesada]" if j.get("fastOverrun") else "") + (" [prioridade]" if j["priority"] else "") + (" (flock)" if j["direct"] else "") + \
-            (f" [de {j['movedFrom']}]" if j.get("movedFrom") else "") + (f" [{j['macState']}]" if j["status"] == "moved" and j.get("macState") else "") + (" [voltou do Mac]" if j.get("macBack") else "") + (f" [ocioso {(now - j['lastCpuAt']) // 60}min]" if j.get("idle") and j.get("lastCpuAt") else "") + \
+            (f" [de {j['movedFrom']}]" if j.get("movedFrom") else "") + (f" [{j['macState']}]" if j["status"] == "moved" and j.get("macState") else "") + (" [voltou do Mac]" if j.get("macBack") else "") + (f" [parado há {(now - j['stuck']['since']) // 60} min: não segura mais a fila ({j['stuck']['why']})]" if j.get("stuck") else "") + (f" [ocioso {(now - j['lastCpuAt']) // 60}min]" if j.get("idle") and not j.get("stuck") and j.get("lastCpuAt") else "") + \
             (f" [mesmo que #{j['dedupeOf']}]" if j.get("dedupeOf") else "") + meas_tag(j) + relief_tag(j) + \
             (f" [PAUSADO ({j.get('pausedBy')}) há {(now - j['pausedAt']) // 60}min{(now - j['pausedAt']) % 60:02d}s: {j.get('pauseWhy', '')}; ainda ocupa {(j.get('frozen') or {}).get('memMB', j.get('rssMB') or 0)} MB, swap {(j.get('frozen') or {}).get('swapMB', 0)} MB]" if j.get("pausedAt") else "") + \
             (f" [projeto prioritário: {j['projectPriority']}]" if j.get("projectPriority") else "") + \
@@ -1328,9 +1328,9 @@ def docker_vm():  # lê a VM do Docker (uns 2 s: nunca sob control.lock) e guard
         if total:
             ids, boxes = out("ps", "-q").split(), []
             at = {f[0][:12]: f[1] for l in (out("inspect", "--format", "{{.Id}} {{.State.StartedAt}}", *ids).splitlines() if ids else ()) if len(f := l.split()) == 2}
-            for l in out("stats", "--no-stream", "--format", "{{.ID}} {{.MemUsage}}").splitlines():
-                m = re.match(r"(\S+)\s+([\d.]+)\s*([A-Za-z]+)", l)
-                if m: boxes.append({"id": m[1], "mb": float(m[2]) * unit.get(m[3].upper(), 1), "at": at.get(m[1][:12], "")})
+            for l in out("stats", "--no-stream", "--format", "{{.ID}} {{.MemUsage}} {{.CPUPerc}}").splitlines():
+                m = re.match(r"(\S+)\s+([\d.]+)\s*([A-Za-z]+)", l); pc = re.search(r"([\d.]+)%\s*$", l)
+                if m: boxes.append({"id": m[1], "mb": float(m[2]) * unit.get(m[3].upper(), 1), "at": at.get(m[1][:12], ""), "cores": float(pc[1]) / 100 if pc else 0})
             rx = tuned_rx("dockerVmRx")
             vm = {"totMB": total, "usedMB": int(sum(b["mb"] for b in boxes)), "vmMB": sum(r["rssKB"] for r in snapshot().values() if rx.search(r["args"])) >> 10, "boxes": boxes}
     except (OSError, ValueError, subprocess.SubprocessError): vm = None
@@ -1432,14 +1432,17 @@ def box_serve(me):  # abre o socket do job e devolve o caminho; "" = sem prova p
     BOX.update(id=f"{me}-{time.time():.3f}", sock=path)
     with Control(): mark_native(me, boxId=BOX["id"])
     return path
-def mac_box_mb(d):  # macOS: MB nos contêineres deste job pela última leitura; leitura velha pede outra em segundo plano
-    if LINUX or not (BOX.get("any") or d.get("dockerNeed") or d.get("dockerMB")): return 0
+def vm_read():  # macOS: última leitura da VM do Docker; a velha pede outra em segundo plano
     st = jload(DOCKER_VM, {})
     if time.time() - st.get("t", 0) >= tune("dockerStatS") and (lk := try_lock(f"{Q}/docker-vm.lock")) is not None:
         def read():
             try: docker_vm()
             finally: os.close(lk)
         threading.Thread(target=read, daemon=True).start()
+    return st
+def mac_box_mb(d):  # macOS: MB nos contêineres deste job pela última leitura
+    if LINUX or not (BOX.get("any") or d.get("dockerNeed") or d.get("dockerMB")): return 0
+    st = vm_read()
     mine = lambda b: (r := box_rec(b["id"])) and r["job"] == d.get("boxId") and r["at"] == b.get("at")
     return int(sum(b["mb"] for b in (st.get("vm") or {}).get("boxes", []) if mine(b)))
 def docker_owned():  # {pid do job: [contêiner]}: contêineres docker (cgroup v2) que um job rodando provou ter ligado; Mac/sem cgroup: {}
@@ -1463,6 +1466,57 @@ def written_bytes(pid):
         with open(f"/proc/{pid}/io") as f:
             return next((int(l.split()[1]) for l in f if l.startswith("write_bytes:")), 0)
     except (OSError, ValueError): return 0
+
+# ---- exclusivo parado de verdade: deixa de segurar a fila ------------------------------------
+# Trabalho = CPU na árvore, no escopo, em processo que se soltou dela ou em contêiner, e saída nova. Contêiner sem dono provado que começou
+# depois do job conta como dele. No Linux, com escopo, nada escapa: sem CPU nenhuma por idleS, parou. Onde algo pode escapar (Mac, sem escopo)
+# ou há contêiner gastando pouco que pode ser dele (banco, emulador), o silêncio só vale depois do limite do histórico.
+def loose_cpu(snap, t, kids, st):  # s de CPU desde a última amostra em processos do job que saíram da árvore (nohup, daemon)
+    born, seen, spent = lambda p: time.time() - snap[p]["etimeS"], st.setdefault("seen", {}), 0.0
+    out = [p for p, at in seen.items() if p in snap and p not in t and abs(born(p) - at) < 5]
+    for p in out: out += [k for k in kids.get(p, []) if k not in out and k not in t]
+    for p in t: seen.setdefault(p, born(p))
+    for p in out: spent += max(0.0, snap[p]["cpuS"] - st["per"].get(p, snap[p]["cpuS"])); st["per"][p] = snap[p]["cpuS"]
+    return spent
+def box_cpu(d, st, owned, dt):  # (de contêiner que começou depois do job, de outro qualquer): s de CPU desde a última amostra, sem os de dono provado
+    new = old = 0.0; prev, st["boxU"] = st.get("boxU", {}), {}; t0 = d.get("startedAt") or 0
+    if LINUX:
+        for x in box_scopes():
+            if x in owned: continue
+            try: at, u = os.stat(x).st_ctime, next(int(l.split()[1]) for l in open(f"{x}/cpu.stat") if l.startswith("usage_usec ")) / 1e6
+            except (OSError, StopIteration, ValueError): continue
+            st["boxU"][x] = u; c = max(0.0, u - prev.get(x, 0 if at >= t0 else u))
+            if at >= t0: new += c
+            else: old += c
+    elif d.get("docker") or BOX.get("any"):
+        for b in (vm_read().get("vm") or {}).get("boxes", []):
+            try: at = calendar.timegm(time.strptime(b["at"][:19], "%Y-%m-%dT%H:%M:%S"))
+            except (KeyError, ValueError): at = t0  # sem a hora: pode ser dele
+            if at >= t0: new += b.get("cores", 0) * dt
+            else: old += b.get("cores", 0) * dt
+    return new, old
+def stuck_limit(d):  # s: a execução mais longa que deu certo (deste comando; sem amostras, do projeto) x o quanto esta máquina costuma passar da estimativa
+    k, proj, mine, near, far = job_key(d), proj_of(d.get("cwd", "")), [], [], []
+    for r in hist_rows():
+        if r.get("rc") == 0 and r.get("durationS"): (mine if r["k"] == k else near if r.get("proj") == proj else far).append(r["durationS"])
+    ds = mine if len(mine) >= brake_conf(True)["shortMinSamples"] else mine + near
+    if not ds: return max(far, default=float("inf"))
+    rs = eta_ratios(len(mine)) or [x / pctl(ds, 0.5) for x in ds]
+    return max(ds) * max(1.0, pctl(rs, 1 - tune("etaTailPct")))
+def stuck(me, d, st, now, spent, new, old):  # None = trabalhando (ou não dá para afirmar que parou); senão {since, why}
+    out = 0
+    for x in ("out", "err"):
+        try: out += os.path.getsize(f"{OUT}/{me}.{x}")
+        except OSError: pass
+    st["slow"], st["faint"] = st.get("slow", 0.0) + spent, st.get("faint", 0.0) + spent + new + old  # somam entre amostras: lento também é trabalho
+    if st["slow"] >= 1 or new >= 1 or out != st.get("outB", out) or "workAt" not in st: st["slow"], st["workAt"] = 0.0, now
+    if st["faint"] >= 1 or st["workAt"] == now: st["faint"], st["faintAt"] = 0.0, now
+    st["outB"] = out
+    if now - st["workAt"] < tune("idleS"): return None
+    if LINUX and st.get("cg") and now - st["faintAt"] >= tune("idleS"): return {"since": int(st["faintAt"]), "why": "sem CPU na árvore nem em contêiner"}
+    if "stuckLim" not in st: st["stuckLim"] = stuck_limit(d)
+    ran = now - (d.get("startedAt") or now) - paused_s(me)
+    return {"since": int(st["workAt"]), "why": f"sem CPU e passou de {int(st['stuckLim'] // 60)} min, o limite pelo histórico"} if ran > st["stuckLim"] else None
 
 def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comando no job JSON; nunca levanta
     try:
@@ -1507,6 +1561,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         RUN_LOAD["wB"] = RUN_LOAD.get("wB", 0) + delta
         st["writes"], rate = writes, int(delta / max(now - st["t"], 1))
         cpu_box = (spent - own_s) / max(now - st["t"], 1)
+        halt = stuck(me, d0, st, now, spent + loose_cpu(snap, t, kids, st), *box_cpu(d0, st, {c["id"] for c in owned}, now - st["t"])) if d0.get("exclusive") and not d0.get("hold") else None
         cpu_now, st["t"] = spent / max(now - st["t"], 1), now
         with Control():
             d = load(me)
@@ -1514,6 +1569,8 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 d.update(rssMB=rss, writeBps=rate, cpuNow=round(cpu_now, 2), cpuBox=round(cpu_box, 2), cpuS=round(st["cpuS"], 1), cg=st.get("cg") or "", extStopped=ext)
                 if owned or not d.get("boxId") and any(DOCKER_PAT.search(snap[x]["args"]) for x in t): d["docker"] = True  # sem prova possível: segue fora do freio
                 if box: d["dockerMB"] = box
+                if halt and not d.get("stuck"): brake_log("exclusive-stuck", me, f"exclusivo parado ({halt['why']}): não segura mais a fila")
+                d["stuck"] = halt
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
                 if spent >= 1 or (dexec_stats and dexec_stats.get("running")) or "lastCpuAt" not in d: d["lastCpuAt"] = int(st["last"])
                 if (pc := pace_read(me, d.get("pace"), now)): d["pace"] = pc
@@ -1679,7 +1736,7 @@ def direct_groups(run):  # grupos presos por quem não é job rodando daqui (flo
         if not alive(p): rm(f"{BUSY}/{g}")
         elif p not in pids: out.add(g)
     return out
-def exclusive_on(run): return next((d for d in run if d.get("exclusive") and not on_lock(d) and not shelved(d)), None)  # sem CPU na árvore também conta: o trabalho dele pode estar em contêiner ou processo solto
+def exclusive_on(run): return next((d for d in run if d.get("exclusive") and not d.get("stuck") and not on_lock(d) and not shelved(d)), None)  # sem CPU na árvore também conta (o trabalho pode estar em contêiner); stuck: parou de verdade
 def beside_exclusive(d, e, x):  # chamado de dentro dele (esperar travaria os dois), ou o que não pesa ao lado do exclusivo: histórico confiável, curto, 1 núcleo, pouca memória. O palpite de quem não tem histórico não prova nada
     snap, p = snapshot(), str(d.get("pid"))
     while p in snap and p != "1" and p != str(x["pid"]): p = snap[p]["ppid"]
@@ -3762,7 +3819,7 @@ if m: bad.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")
 try:
     j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout)
     if (j.get("brake") or {}).get("over"): bad.append("freio ligado")
-    if any(x.get("exclusive") and x.get("status") in ("running", "waiting") for x in j.get("jobs", [])): bad.append("exclusivo no Mac")
+    if any(x.get("exclusive") and not x.get("stuck") and x.get("status") in ("running", "waiting") for x in j.get("jobs", [])): bad.append("exclusivo no Mac")
     cap = j.get("capacity") or {}
     if cap.get("cpuBusy", 0) + q.get("cpu", 0) > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
     g = sum(1 for x in j.get("jobs", []) if x.get("status") in ("running", "waiting") and x.get("group") == q["group"]) if q.get("group") else 0

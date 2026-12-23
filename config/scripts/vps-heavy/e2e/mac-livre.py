@@ -163,7 +163,10 @@ exec sleep 120
       conf_sim = {**native, "macLockRx": "test-ok"}  # este job passa a contar como de simulador
       (state / "config/native.json").write_text(json.dumps(conf_sim))
       lock.mkdir(exist_ok=True)
-      p = subprocess.Popen([SCRIPT, "--no-dedupe", "sh", "-c", 'cat a.txt; echo test-ok "$PWD"'], cwd=repo, env={**env, "VPS_HEAVY_WAIT": "40"},
+      # grupo ocupado na VPS: com vaga aqui, o job comum não vai ao Mac (23/12/2026)
+      full = subprocess.Popen(["vps-heavy", "120"], executable="/bin/sleep")
+      (state / f"jobs/{full.pid}.json").write_text(json.dumps({"pid": full.pid, "status": "running", "argv": ["true"], "command": "true", "cwd": str(repo), "queuedAt": 1, "startedAt": time.time() - 60, "slot": 1, "group": "g1"}))
+      p = subprocess.Popen([SCRIPT, "--no-dedupe", "--group", "g1", "sh", "-c", 'cat a.txt; echo test-ok "$PWD"'], cwd=repo, env={**env, "VPS_HEAVY_WAIT": "40"},
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
       t0 = time.time()
       while "--mac-capable" not in (t / "orca.log").read_text() if (t / "orca.log").exists() else True:
@@ -178,6 +181,7 @@ exec sleep 120
       ok("nova tentativa mantém o lugar (--queued-at-ms)", all("--queued-at-ms" in c for c in calls[1:]), calls)
       ok("na nova tentativa rodou no espelho do Mac", out.splitlines()[:1] == ["do-repo"] and str(t / "mirrors") in out, out)
       (state / "config/native.json").write_text(json.dumps(native))
+      full.kill(); full.wait(); (state / f"jobs/{full.pid}.json").unlink(missing_ok=True)
 
     def move_host_outro_commit():  # caso do move-host
       # 6. move-host: clone do Mac em outro commit não roda direto; vai pelo espelho ou recusa

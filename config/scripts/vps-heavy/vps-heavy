@@ -3575,6 +3575,7 @@ def mac_bad(job, passed_here):  # job que falhou no Mac e passou na VPS fica na 
     save(f"{Q}/mac-bad.json", json.dumps(bad))
 
 MAC_BAD = "falhou no Mac e passou na VPS há pouco"
+WRITES = "o job grava num arquivo levado daqui, e o outro host não o devolve"
 def mac_was_bad(conf, key): return time.time() - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400
 
 def mac_kin_bad(conf, repo, rel, cmd, cwd):  # o mesmo programa, na mesma pasta, já falhou lá e passou aqui em comandos diferentes, e nunca passou lá
@@ -3785,6 +3786,7 @@ try:
         with open(kept + ".new", "w") as f: f.write("\0".join(y for x in ignored() for y in leaves(x)))
         os.replace(kept + ".new", kept)
         open(stamp, "w").write(step["stamp"])
+    open(os.path.join(mirror, ".git", "vh-extra.stamp"), "w").close()  # o que ficar mais novo que isto nas cópias, o job gravou
     if q["docker"] and sh("docker info >/dev/null 2>&1", mirror, 30):
         # Docker desligado nunca trava: liga o OrbStack e espera
         sh("open -g -a OrbStack", mirror, 30)
@@ -4125,6 +4127,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     rel = "" if rel == "." else rel
     key = f"{k} {rel} {job.get('command', '')}"  # o comando exato: a chave do histórico junta scripts diferentes
     if not free and mac_was_bad(conf, key): return no(MAC_BAD)
+    if mac_was_bad(conf, "grava " + key): return no(WRITES)
     if not free and mac_kin_bad(conf, k, rel, job.get("command", ""), cwd): return no("os comandos parecidos desta pasta falham no Mac e passam aqui")
     install = install_plan(top, rel)
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
@@ -4389,6 +4392,7 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
     pairs = mac_subs(src, path)
     return {"lock": lock, "target": {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"],
                                      "cwd": os.path.join(path, src["rel"]) if src["rel"] else path,
+                                     **({"check": path, "written": src["job"]} if src.get("files") else {}),
                                      **({"argv": [subst(a, pairs) for a in src["argv"]]} if src.get("files") or any(subst(a, pairs) != a for a in src["argv"]) else {})}}
 
 def mark_native(me, note=None, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este
@@ -5711,7 +5715,7 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
     except Exception as e: brake_log("mac-err", me, f"{type(e).__name__}: {e}")  # dado de um job não derruba o wrapper que fez a passada
     finally: os.close(lk)
 def back_here(me, start_t):  # voltou do Mac sem começar lá: roda de novo aqui, mesmo pid e mesmo lugar na fila (uma volta só)
-    print("heavy: voltou do Mac sem começar lá; roda na VPS", file=sys.stderr, flush=True)
+    print("heavy: voltou do Mac; roda na VPS", file=sys.stderr, flush=True)
     sys.stdout.flush()
     os.environ["VH_BACK_AT"] = str(start_t)
     os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
@@ -5800,6 +5804,13 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
         return halted()
     rm(f"{MOVE}/{me}.back")
     if rc == BACK_RC and sent: return BACK_RC  # só se a VPS pediu: 76 do próprio comando segue sendo o código dele
+    if rc == 0 and req.get("check"):  # o que o job gravou numa cópia não volta: verde sem o resultado não vale. -cnewer: data preservada (cp -p) também conta
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", req["alias"], f"cd {shlex.quote(req['check'])}/.git && find vh-extra -cnewer vh-extra.stamp -type f ! -path '*/node_modules/*'"],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+        if r.returncode or r.stdout.strip():
+            if r.stdout.strip(): save(f"{Q}/mac-bad.json", json.dumps({**state_json("mac-bad.json"), "grava " + req["written"]: time.time()}))
+            print(f"heavy: {WRITES if r.stdout.strip() else 'não deu para conferir o que o job gravou'}; rodando de novo aqui", file=sys.stderr, flush=True)
+            return None
     seen = load(me) or {}; ran = seen.get("macRanAt") or (None if seen.get("macWaitAt") or time.time() - t0 > (native_conf() or NATIVE_DEF)["macCheckTimeoutS"] else t0)  # curto demais para uma passada o ver: rodou desde a chegada
     if 0 <= rc < 255 and rc not in tune("cutRc") and ran:  # rodou lá até o fim: a duração no Mac ensina a escolha de host
         e = est_of(d)

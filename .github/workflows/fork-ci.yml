@@ -219,6 +219,7 @@ jobs:
             fake.py
             fast-lane.py
             historico-corte.py
+            janela.py
             lease-devolve.py
             lentidao-leve.py
             mac-livre.py

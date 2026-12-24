@@ -328,8 +328,16 @@ def session_of(pid):  # sessão de agente que lançou o job: o 1º ancestral age
         if AGENT_RX.search(snap[p]["args"]): return p
         p = snap[p]["ppid"]
     return first
+def window_on(): return tune("exclusiveFromH") != tune("exclusiveToH")
+def window_at(d, now=None):  # exclusivo fora da janela: quando ela abre; None: pode rodar (hold de runner e run-now não esperam)
+    if not (d.get("exclusive") and window_on()) or d.get("hold") or d.get("now"): return None
+    a, b = int(tune("exclusiveFromH")), int(tune("exclusiveToH"))
+    now = now or time.time(); t = time.localtime(now)
+    if (a <= t.tm_hour < b) if a < b else (t.tm_hour >= a or t.tm_hour < b): return None
+    at = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, a, 0, 0, 0, 0, -1))
+    return at if at > now else time.mktime((t.tm_year, t.tm_mon, t.tm_mday + 1, a, 0, 0, 0, 0, -1))
 def session_waiting(sess):  # jobs da sessão esperando na ordem (seguidor de dedupe não conta: não ocupa nada)
-    return sum(1 for p in read_order() if (j := load(p) or {}).get("session") == sess and j.get("status") == "waiting" and not j.get("dedupeOf") and alive(p))
+    return sum(1 for p in read_order() if (j := load(p) or {}).get("session") == sess and j.get("status") == "waiting" and not j.get("dedupeOf") and not window_at(j) and alive(p))
 def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if not group:  # o check:changed pode estar dentro de um script: olha os primeiros argumentos que são arquivos
         text = "\n".join([cmd] + [*called_scripts(cwd, cmd, argv)])
@@ -400,6 +408,7 @@ def op_move(pid, where):  # where: up|down|top|bottom ou to:<N> (posição 1-bas
 def op_runnow(pid, flag):
     if flag not in ("", "--extra"): die("use run-now <pid> [--extra]")
     o = waiter_in_order(pid)
+    if (d := load(pid)) and d.get("exclusive"): d["now"] = True; save_job(d)  # passa por cima da janela
     if flag: open(f"{EXTRA}/{pid}", "w").close()
     else: write_order([pid] + [p for p in o if p != pid])
 
@@ -1882,6 +1891,8 @@ def group_blocker(run):  # p -> o grupo dele está cheio? uma conta por job e po
 def admit_walk(keep, blocked, run=None, me_pid=None, explain=False, probe=None):  # {pid: None (começa) | wait{code,...}} na ordem, e a capacidade
     run = running_jobs() if run is None else run
     c = capacity(run); now = time.time()
+    closed = {p: {"code": "window", "at": at} for p in keep if (at := window_at(load(p) or {}, now))}  # exclusivo esperando a janela não reserva nem segura ninguém
+    keep = [p for p in keep if p not in closed]
     heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not shelved(d)]
     # CPU real (nice incluso, média móvel) + o que os que sobem ainda vão tomar; fila de CPU real (carga e PSI) barra qualquer pesado
     free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy and not any(shelved(d) for d in run)  # pausado ainda ocupa memória: sem piso, o próximo tem que caber
@@ -2050,7 +2061,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False, probe=None):
         win = win or window()
         try: save(STARVE, json.dumps({**(starve or {}), **({"gap": gap} if gap else {}), **({"win": win} if win else {}), "ts": now} if starve or win else {}))
         except OSError: pass
-    return out, c
+    return {**out, **closed}, c
 STARVE = f"{Q}/starve.json"
 STARVE_CODES = ("cpu", "cap", "memory", "slow", "calm")  # falta de recurso que outro job terminar resolve (grupo, trava, regra e combinação não)
 def starve_limit(e):  # quanto o 1º da fila espera antes de reservar: starveS, ou a duração típica dele
@@ -2637,6 +2648,7 @@ def reason(w, cap):
             "exclusive": lambda: f"atrás do exclusivo {w['pid']}" if "pid" in w else f"exclusivo esperando memória: precisa {w['needMB'] / 1024:.1f} GB, livre {w['freeMB'] / 1024:.1f} GB" if "needMB" in w else "atrás de um exclusivo",
             "strict": lambda: f"espera a medição de {hhmm(w['at'])}" if "meas" in w else f"medição reservada para {hhmm(w['at'])}" + (f"; passa do limite por causa do job {w['cause']['pid']} ({w['cause']['cmd']})" if "cause" in w else "") if "at" in w else f"atrás da medição {w['pid']}" if "pid" in w else "medição: espera a fila esvaziar" if "needMB" in w else "medição rodando sozinha",
             "lock": lambda: f"espera trava {w['path']}",
+            "window": lambda: f"espera a janela dos exclusivos: começa a partir de {hhmm(w['at'])} (run-now passa por cima)",
             "calm": lambda: f"medição espera a máquina calma ({', '.join(w['why'])})",
             "meas-load": lambda: f"medição rodando; este entraria em disputa ({', '.join(w.get('why') or ['faltam núcleos livres'])})",
             "disk": lambda: "disco quase cheio: espera liberar espaço",
@@ -2665,6 +2677,7 @@ def missing(w, cap, need=0):  # o que falta para o job entrar, em uma frase; vai
             "slow": lambda: f"a máquina aliviar: CPU recebida acima de {tune('slowRatioOk') * 100:.0f}% do normal ou PSI de CPU abaixo de {tune('slowPsiOk'):g}%, por {tune('slowReleaseS'):g}s",
             "settle": lambda: f"{w['leftS']}s de calma depois do freio",
             "group": lambda: "o job do mesmo grupo terminar", "lock": lambda: f"a trava {w['path']} liberar",
+            "window": lambda: f"a janela abrir às {hhmm(w['at'])}",
             "exclusive": lambda: "o exclusivo terminar ou liberar memória", "strict": lambda: f"os jobs que já rodavam terminarem (até {hhmm(w['at'])})" if "at" in w and "meas" not in w else "a medição terminar",
             "calm": lambda: f"CPU PSI abaixo de {tune('slowPsiOk'):g}%, IO PSI abaixo de {tune('slowIoPsiOk'):g}% e a máquina sem lentidão",
             "meas-load": lambda: "a medição terminar, ou sobrarem núcleos com a máquina calma",
@@ -2685,7 +2698,7 @@ def forecast(wait, run, cap, now):  # {pid: (etaS, base)}; etaS None = sem previ
     rel.sort(key=lambda x: x[0])
     for j in wait:
         w, p = j.get("wait"), str(j["pid"])
-        if j["direct"] or j.get("lane") or not w: continue
+        if j["direct"] or j.get("lane") or not w or w["code"] == "window": continue  # espera o relógio, não os de trás
         c, need, eta, base = w["code"], j["estimate"]["memMB"], None, missing(w, cap, j["estimate"]["cpu"])
         if unknown: out[p] = (None, "depende de quem está na frente e não tem previsão; " + (base or ""))
         elif c in ("memory", "cap"):
@@ -3014,6 +3027,33 @@ def dedupe_key(cwd, argv):  # (sha1, tem_git)
     if st is not None: h.update(b"\0git\0" + st)
     return h.hexdigest(), st is not None
 
+XDIR = f"{Q}/excl"  # resultado de cada exclusivo por commit, com a janela ligada
+def excl_key(argv, cwd):  # o mesmo exclusivo: comando, ambiente, pasta dentro do repositório e commit; com alterações, a árvore daqui
+    top, head = git_out(cwd, "rev-parse", "--show-toplevel"), git_out(cwd, "rev-parse", "HEAD")
+    dirty = git_out(cwd, "status", "--porcelain", "--untracked-files=all")
+    if not top or not head or dirty is None: return None
+    repo = repo_key(git_out(cwd, "remote", "get-url", "origin")) or git_out(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    where = [repo, os.path.relpath(os.path.realpath(cwd), os.path.realpath(top)), head]
+    return hashlib.sha1(json.dumps([*where, dedupe_argv(argv)]).encode() + ENV_KEY + ((tree_state(cwd) or b"") if dirty else b"")).hexdigest()
+def excl_done(dd):  # já rodou neste commit: devolve a saída e o código dele sem rodar; None: roda
+    r = jload(f"{XDIR}/{dd['xk']}.json", None) if dd.get("xk") and not dd["off"] and not dd["of"] else None
+    if not r: return None
+    print(f"vps-heavy: este exclusivo já rodou neste commit (job #{r['pid']}, {hhmm(r['t'])}, código {r['rc']}); não roda de novo. Para rodar: --no-dedupe", file=sys.stderr, flush=True)
+    for fd, ext in ((1, "out"), (2, "err")):
+        try: put(fd, open(f"{XDIR}/{dd['xk']}.{ext}", "rb").read())
+        except OSError: pass
+    return r["rc"]
+def excl_store(me, dd, rc):
+    import shutil
+    os.makedirs(XDIR, exist_ok=True)
+    for f in os.listdir(XDIR):
+        try:
+            if time.time() - os.path.getmtime(f"{XDIR}/{f}") > 7 * 86400: rm(f"{XDIR}/{f}")  # ponytail: uma semana por commit; vira tune se precisar
+        except OSError: pass
+    for ext in ("out", "err"):
+        try: shutil.copyfile(f"{OUT}/{me}.{ext}", f"{XDIR}/{dd['xk']}.{ext}")
+        except OSError: return
+    save(f"{XDIR}/{dd['xk']}.json", json.dumps({"rc": rc, "pid": me, "t": time.time()}))
 def put(fd, b):  # False se o destino fechou
     try:
         while b: b = b[os.write(fd, b):]
@@ -3123,6 +3163,8 @@ def leader_done(me, dd, rc, moved):  # rc cru do Popen; ok=false: parado, movido
     for x in ("out", "err"):  # a limpeza conta do fim do job, não da última linha
         if os.path.exists(f"{OUT}/{me}.{x}"): os.utime(f"{OUT}/{me}.{x}")
     if rc == 0 and not moved and not stopped: reuse_store(me, dd, dd["argv"])
+    # terminou por conta própria (passou ou falhou): vale para o commit. Sinal, falha de partida e medição inválida não
+    if dd.get("xk") and 0 <= rc < 126 and rc != INVALID_RC and not moved and not stopped: excl_store(me, dd, rc)
 
 def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código de saída quando ele termina bem
     of = dd["of"]
@@ -3147,6 +3189,8 @@ def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código 
 
 # ---- excl ----------------------------------------------------------------------------------
 TUNE_DEF.update({
+    "exclusiveFromH": 0,  # janela em que o --exclusive roda (hora local); início igual ao fim = desligada
+    "exclusiveToH": 0,
     "strictRx": r"perf/medir|lighthouse",
     "measureRx": r"perf/medir|chrom\S*.*--headless|headless_shell|chrome-headless-shell|(?:^|/)(?:lighthouse|lhci)(?:\s|$)|node_modules/(?:\.bin/)?(?:lighthouse|@lhci)|\blhci\b",  # processo de medição de verdade
     "measureGraceS": 60,  # exclusivo só por texto, sem evidência de medição por este tempo: os outros entram
@@ -6015,7 +6059,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         if gd:  # o preparo de outro envio não mexe no espelho enquanto este job vive (mesmo com o wrapper de lá caído)
             busy = os.open(f"{gd}/vh-busy", os.O_CREAT | os.O_RDWR, 0o644); fcntl.flock(busy, fcntl.LOCK_SH)
     dd = dedupe_prepare(me, argv, bool(hold or moved_from), nodd)
-    dd["tee"] = bool(moved_from)  # saída em Q/out e cópia ao ssh: se o ssh cair, o job não morre de pipe quebrado e o resultado fica lá
+    dd["xk"] = excl_key(argv, os.getcwd()) if exclusive and window_on() and not (hold or moved_from) else None
+    dd["tee"] = bool(moved_from or dd["xk"])  # saída em Q/out e cópia ao ssh: se o ssh cair, o job não morre de pipe quebrado e o resultado fica lá
     hit = None if hold or moved_from else reusable(argv, dd)
     if hit:  # passou há pouco no mesmo código: devolve o resultado gravado, sem fila e sem rodar
         print(f"vps-heavy: igual ao job #{hit['pid']} (mesmo comando, código e variáveis), que passou há {int(time.time() - hit['t'])}s; reaproveitando o resultado. Não lance de novo.", file=sys.stderr, flush=True)
@@ -6076,6 +6121,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "macBack": True})
         def mac_final(rc): return rc == 0 or rc in (130, 143) or rc == 255 and PROXY_LIVE[0] or not (rc in conf["macRetryCodes"] or conf["macVerifyFailure"])
         while True:
+            if (done := excl_done(dd)) is not None: return done
+            if (at := window_at(load(me) or {})): deadline = at + tune("waitS")  # o prazo da fila conta a partir da janela
             r = follow_step(me, dd)
             if r is not None:
                 hist_event("dedupe", load(me) or {}, rc=r, leader=dd["of"], sha=dd.get("sha"), waitS=int(time.time() - start_t), session=(load(me) or {}).get("session"), repeats=dd.get("repeats", 0))
@@ -6107,7 +6154,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 fresh = False
                 if mac_moves(conf, load(me) or {}): mac_pass(me, conf, fresh=True)
                 if move_req(me): continue
-            if asks and not lease and not dd["of"] and not parked:  # seguidor do dedupe só pede vaga se tiver que rodar
+            if asks and not lease and not dd["of"] and not parked and not window_at(load(me) or {}):  # seguidor do dedupe só pede vaga se tiver que rodar
                 d = load(me) or {}
                 lease = Lease(me, conf, d.get("command", ""), "" if is_top(d) else group_of(d), prio,  # entrega: o Orca não sabe que o dono do grupo está pausado; quem confere o grupo é o script
                               bool(exclusive or lane == "fast" or is_strict(d)), None if hold else d.get("est"), start_t if relet else None)
@@ -6170,6 +6217,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"], stop=jload(f"{OUT}/{me}.why", None))
             if started:
                 t0 = time.time()
+                if (done := excl_done(dd)) is not None: return done  # outro pedido do mesmo commit acabou agora
                 dedupe_started(me, dd)
                 sha = git_out(os.getcwd(), "rev-parse", "HEAD")
                 with Control(): mark_native(me, sha=sha)

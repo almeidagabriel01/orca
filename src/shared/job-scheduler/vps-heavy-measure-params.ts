@@ -148,6 +148,22 @@ export const MEASURE_PARAMS: ParamDef[] = [
     { min: 5, step: 5, unit: 's' }
   ),
   num(
+    'tune.exclusiveFromH',
+    0,
+    'admission',
+    'Exclusive window start',
+    'Hour (local time) from which --exclusive jobs may start. Outside the window they wait without holding the queue; run-now skips it. Same start and end turns the window off.',
+    { min: 0, max: 23, step: 1, unit: 'h' }
+  ),
+  num(
+    'tune.exclusiveToH',
+    0,
+    'admission',
+    'Exclusive window end',
+    'Hour (local time) at which the window closes. A running exclusive job is not stopped.',
+    { min: 0, max: 23, step: 1, unit: 'h' }
+  ),
+  num(
     'tune.strictMaxWaitS',
     3600,
     'admission',

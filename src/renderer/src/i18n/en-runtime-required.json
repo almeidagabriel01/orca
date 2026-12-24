@@ -4037,6 +4037,14 @@
           "description": "Share of past forecast errors left out at each end of the range.",
           "label": "Forecast range cut"
         },
+        "exclusiveFromH": {
+          "description": "Hour (local time) from which --exclusive jobs may start. Outside the window they wait without holding the queue; run-now skips it. Same start and end turns the window off.",
+          "label": "Exclusive window start"
+        },
+        "exclusiveToH": {
+          "description": "Hour (local time) at which the window closes. A running exclusive job is not stopped.",
+          "label": "Exclusive window end"
+        },
         "failMemFactor": {
           "description": "A command that failed for memory is estimated this many times larger.",
           "label": "Memory factor after a resource failure"

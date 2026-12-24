@@ -348,6 +348,8 @@ def window_refuse(argv, cwd, at):
     print(f"vps-heavy: não rodou (código {WINDOW_RC}: nem passou, nem falhou). A janela dos exclusivos é das {a:02d}:00 às {b:02d}:00. Agende o mesmo comando numa automação para esse horário. Se for urgente, repita com --no-window, que fura a janela.", file=sys.stderr, flush=True)
     hist_event("window", {"command": " ".join(argv), "argv": argv, "cwd": cwd, "pid": os.getpid()}, rc=WINDOW_RC, opensAt=int(at))
     return WINDOW_RC
+def running_twin(dd):  # há um igual rodando, cujo resultado serve a este pedido
+    return bool(dd.get("dk")) and any(f.endswith(".json") and alive(f[:-5]) and (j := load(f[:-5]) or {}).get("status") == "running" and j.get("dkeyRun") == dd["dk"] for f in os.listdir(JOBS))
 def session_waiting(sess):  # jobs da sessão esperando na ordem (seguidor de dedupe não conta: não ocupa nada)
     return sum(1 for p in read_order() if (j := load(p) or {}).get("session") == sess and j.get("status") == "waiting" and not j.get("dedupeOf") and not window_at(j) and alive(p))
 def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
@@ -3018,7 +3020,7 @@ SESSION_ENV = re.compile(  # o que muda por sessão de agente, terminal ou job: 
     r"|APP_VERSION|ENVIRONMENT|PAIRING_CODE|REMOTE_PAIRING|STRUCTURED_SESSION)"
     r"|CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AGENT_SDK_VERSION|AI_AGENT|__CLAUDE_CC_COMMAND_TEXT|CODEX_THREAD_ID"
     r"|CLAUDE_CODE_(?:SESSION_ID|MESSAGING_SOCKET|MESSAGING_TOKEN|CHILD_NOTES_DIR|CHILD_SESSION|SESSION_ATTENDED|ENTRYPOINT|EXECPATH)"
-    r"|VH_(?:BACK_AT|FROM_PID|PAIR|EST)|VPS_HEAVY_(?:CPUS|EXEC_ID|WAIT)|FNM_MULTISHELL_PATH"
+    r"|VH_(?:BACK_AT|FROM_PID|PAIR|EST|NOW)|VPS_HEAVY_(?:CPUS|EXEC_ID|WAIT)|FNM_MULTISHELL_PATH"
     r"|_|PWD|OLDPWD|SHLVL|INVOCATION_ID|JOURNAL_STREAM|SYSTEMD_EXEC_PID|MANAGERPID"
     r"|TERM|TERM_PROGRAM|TERM_PROGRAM_VERSION|TERM_SESSION_ID|COLORTERM|COLUMNS|LINES|WINDOWID|TMUX|TMUX_PANE|STY|WINDOW"
     r"|SSH_AUTH_SOCK|SSH_AGENT_PID|SSH_CLIENT|SSH_CONNECTION|SSH_TTY|GPG_TTY|XAUTHORITY|XDG_SESSION_ID|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS")
@@ -3107,11 +3109,11 @@ def dedupe_enqueue(me, dd):  # sob control.lock, logo depois do enqueue: acha o 
     d = load(me)
     if d and dd.get("measured"): d["inputKey"] = dd["measured"]; save_job(d)
     if not d or not dd["dk"]: return
-    mine = (group_of(d), bool(d.get("exclusive")), d.get("lane"))
+    mine = (group_of(d), bool(d.get("exclusive")), d.get("lane"), bool(d.get("now")))  # --no-window não espera um igual que espera a janela
     for f in (os.listdir(JOBS) if not dd["off"] else ()):
         p = f[:-5]
         j = load(p) if f.endswith(".json") and p != str(me) else None
-        if not j or j.get("hold") or j.get("dedupeOf") or (group_of(j), bool(j.get("exclusive")), j.get("lane")) != mine: continue
+        if not j or j.get("hold") or j.get("dedupeOf") or (group_of(j), bool(j.get("exclusive")), j.get("lane"), bool(j.get("now"))) != mine: continue
         if not ((j.get("status") == "waiting" and j.get("dkey") == dd["dk"]) or (j.get("status") == "running" and j.get("dkeyRun") == dd["dk"])): continue
         if alive(p) and is_wrapper(p):
             dd["of"] = d["dedupeOf"] = int(p)
@@ -5949,7 +5951,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
         save_job(d); write_order([p for p in read_order() if p != str(me)])
     if notice: print(f"heavy: movido para {req['peer']}, reiniciado", file=sys.stderr, flush=True)
     g, est = d.get("group") or "", dict(zip(("memMB", "cpu", "durationS", "samples"), (*mac_size(d), est_of(d)["durationS"], est_of(d).get("samples", 0))))
-    inner = f"cd {shlex.quote(req['cwd'])} && VH_FROM_PID={me} VH_PAIR={shlex.quote(pair)} VH_EST={shlex.quote(json.dumps(est))} exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
+    inner = f"cd {shlex.quote(req['cwd'])} && VH_FROM_PID={me} VH_PAIR={shlex.quote(pair)} VH_EST={shlex.quote(json.dumps(est))} " + ("VH_NOW=1 " if d.get("now") else "") + f"exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
         (f"--group {shlex.quote(g)} " if g else "") + ("--env-stdin " if send else "") + ("--exclusive " if d.get("exclusive") else "") + ("--priority " if d.get("priority") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
     if stopped and stopped[0]: return halted()
     # Sessão própria: o SIGHUP do terminal não derruba o ssh antes de o wrapper decidir
@@ -6082,9 +6084,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     cache = exclusive and window_on() and not (hold or moved_from) and (tune("dedupeTty") or not os.isatty(1))  # no terminal o comando segue com o terminal dele
     dd["xk"] = excl_key(argv, os.getcwd()) if cache else None
     dd["tee"] = bool(moved_from or dd["xk"])  # saída em Q/out e cópia ao ssh: se o ssh cair, o job não morre de pipe quebrado e o resultado fica lá
-    if exclusive and not (hold or moved_from or back_at) and too_early({"exclusive": True, "now": urgent}):
+    if exclusive and not (hold or moved_from or back_at) and (at := too_early({"exclusive": True, "now": urgent})):
         if (done := excl_done(dd)) is not None: return done  # o deste commit já rodou: devolve, sem precisar da janela
-        return window_refuse(argv, os.getcwd(), too_early({"exclusive": True}))
+        if not running_twin(dd): return window_refuse(argv, os.getcwd(), at)  # igual a um que roda: entra e espera a saída dele
     hit = None if hold or moved_from else reusable(argv, dd)
     if hit:  # passou há pouco no mesmo código: devolve o resultado gravado, sem fila e sem rodar
         print(f"vps-heavy: igual ao job #{hit['pid']} (mesmo comando, código e variáveis), que passou há {int(time.time() - hit['t'])}s; reaproveitando o resultado. Não lance de novo.", file=sys.stderr, flush=True)
@@ -6104,7 +6106,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             with Control():
                 cap = tune("sessionMaxWaiting")
                 if not (cap and sess) or session_waiting(sess) < cap:
-                    ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}), **({"now": True} if urgent else {}),
+                    ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}), **({"now": True} if urgent or moved_from and os.environ.get("VH_NOW") else {}),
                           **({"alone": True} if alone else {"alone": True, "aloneBy": "text"} if strict_text(argv or []) else {}), **({"session": sess} if sess else {}), **({"macBack": True} if back_at else {})}
                     if hold:
                         enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
@@ -6148,7 +6150,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if not asked and (done := excl_done(dd)) is not None: return done
             asked = True
             if (at := window_at(load(me) or {})):
-                if not (hold or moved_from) and too_early(load(me) or {}):  # a janela fechou com ele ainda na fila
+                if not (hold or moved_from or back_at or dd["of"]) and too_early(load(me) or {}):  # a janela fechou com ele ainda na fila
                     if (done := excl_done(dd)) is not None: return done
                     return window_refuse(argv, os.getcwd(), at)
                 deadline, closed = at + tune("waitS"), True  # o prazo da fila conta a partir da janela
@@ -6250,6 +6252,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 t0 = time.time()
                 if dd["xk"]: dd["xk"] = excl_key(argv, os.getcwd())  # o código de agora: pode ter mudado na espera
                 if (done := excl_done(dd)) is not None: return done  # outro pedido do mesmo commit acabou agora
+                if exclusive: ex["now"] = True  # admitido: se voltar à fila (move-host que falhou), não espera nem é recusado
                 dedupe_started(me, dd)
                 sha = git_out(os.getcwd(), "rev-parse", "HEAD")
                 with Control(): mark_native(me, sha=sha)

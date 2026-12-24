@@ -150,7 +150,10 @@ def main(root):
     check("longe da janela sai na hora com código próprio; --no-window roda; o do commit é devolvido", far_away)
 
     def near():  # a janela abre na próxima hora cheia: menos que o limite, espera como antes
-        window(((hour + 1) % 24, (hour + 2) % 24), exclusiveMaxWaitS=FAR)
+        t = time.localtime()
+        if t.tm_min == 59 and t.tm_sec > 45: time.sleep(61 - t.tm_sec)  # longe da virada da hora
+        h = time.localtime().tm_hour
+        window(((h + 1) % 24, (h + 2) % 24), exclusiveMaxWaitS=FAR)
         x = launch("--exclusive", "suite", "perto"); wait_for(lambda: row(x).get("status") == "waiting")
         time.sleep(2)
         assert x.poll() is None, x.poll()
@@ -175,6 +178,26 @@ def main(root):
         before = runs()
         assert done(launch("--exclusive", "por-dentro"))[0] == 78 and done(launch("--exclusive", "por-dentro"))[0] == 78 and runs() == before + 2
     check("o código de recusa nunca vira resultado guardado", inner_refusal)
+
+    def urgent_twin():  # o urgente não fica preso atrás de um pedido igual que espera a janela
+        window(CLOSED)
+        before = runs()
+        a = launch("--exclusive", "suite", "urgente"); wait_for(lambda: row(a).get("status") == "waiting")
+        rc, out, err = done(launch("--exclusive", "--no-window", "suite", "urgente"))
+        assert rc == 0 and "igual ao job" not in err and runs() == before + 1, (rc, out, err)
+        a.terminate(); done(a)
+    check("--no-window não espera o pedido igual que está na fila", urgent_twin)
+
+    def joins_running():  # igual a um que já roda: recebe o resultado dele, mesmo com a janela já fechada
+        (tools / "lenta").write_text(f"#!/bin/sh\necho x >> {root}/runs\nsleep 6\necho lenta\n"); (tools / "lenta").chmod(0o700)
+        window(OPEN)
+        before = runs()
+        a = launch("--exclusive", "lenta"); wait_for(lambda: row(a).get("dkeyRun") and runs() == before + 1)
+        window(CLOSED, exclusiveMaxWaitS=FAR)
+        b = launch("--exclusive", "lenta")
+        rb, ra = done(b), done(a)
+        assert ra[:2] == rb[:2] == (0, "lenta\n") and runs() == before + 1, (ra, rb, runs())
+    check("igual a um que roda entra junto, sem recusa", joins_running)
 
     def night():  # janela que vira a meia-noite
         sys.argv = [str(SCRIPT)]

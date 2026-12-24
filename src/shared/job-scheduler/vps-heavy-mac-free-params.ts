@@ -4,6 +4,35 @@ import { bool, num, text } from './vps-heavy-param-types'
 /** Mac livre usado de verdade: cópia de /tmp e do home, trava só para simulador, nova tentativa,
  *  VPS cheia vai ao Mac e aviso de job muito acima da estimativa (14/12/2026). */
 export const MAC_FREE_PARAMS: ParamDef[] = [
+  num('macMirrorDays', 7, 'mac', 'Days a mirror is kept', 'Older mirrors are removed.', {
+    min: 1,
+    step: 1,
+    unit: 'days'
+  }),
+  num(
+    'macMirrorKeep',
+    0,
+    'mac',
+    'Mirrors per repo',
+    'At most this many mirrors per repo. 0 = from the Mac: its queue slots, within the total limit.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'macMirrorMaxGB',
+    0,
+    'mac',
+    'Total limit for mirrors',
+    'Disk all mirrors may use together, counting only what removing them frees. Above it, the least recently used one that is idle is removed. 0 = the disk share below.',
+    { min: 0, step: 5, unit: 'GB' }
+  ),
+  num(
+    'macMirrorDiskShare',
+    0.5,
+    'mac',
+    'Disk share for mirrors',
+    'Automatic total limit: this share of the Mac disk that would be free without mirrors.',
+    { min: 0.05, max: 1, step: 0.05 }
+  ),
   num(
     'macCopyMaxKB',
     1024,

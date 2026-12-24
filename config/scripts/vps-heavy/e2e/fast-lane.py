@@ -48,6 +48,22 @@ def main(t: Path):
             d = g["load"](idx)
             assert d["lane"] == "fast" and not d.get("demotedFromFast"), f"não deveria rebaixar {argv}: {d}"
             assert str(idx) not in g["read_order"](), f"rápido não entra na ordem pesada: {argv}"
+    def opcao_nao_e_arquivo():
+        n, key = g["file_count"], g["family_key"]
+        for cmd, want in (("npx vitest run --config config/v.config.ts src/a.test.ts", 1), ("npx vitest run src/a.test.ts --config=config/v.config.ts", 1), ("bunx vitest run -c v.mts a.test.ts", 1),
+                          ("node scripts/run-vitest.mjs run --config v.config.ts --maxWorkers=2 a.test.ts", 1), ("NODE_OPTIONS=--import=./x.mjs npx vitest run --reporter ./r.ts --exclude b.test.ts a.test.ts", 1),
+                          ("npx jest --config jest.config.js --runTestsByPath a.test.js", 1), ("npx vitest run -c v.ts a.test.ts b.test.ts", 2), ("npx jest --findRelatedTests a.ts b.ts c.ts", 3),
+                          ("node --test a.test.mjs b.test.mjs", 2), ("bun run scripts/run-vitest.ts a.test.ts", 1), ("bun run test a.test.ts", 1), ("npx vitest run --config v.config.ts", 0), ("npx vitest run --config", 0), ("npx vitest run --bail a.test.ts", 1)):
+            assert n(cmd) == want, (cmd, n(cmd), want)
+        assert key("npx vitest run -c v.ts a.test.ts") != key("npx vitest run -c v.ts b.test.ts"), "um teste só tem a família dele, não a das listas"
+        assert key("npx vitest run -c v.ts a.test.ts b.test.ts") == key("npx vitest run -c v.ts c.test.ts d.test.ts e.test.ts") == "npx vitest run -c v.ts <files>", "listas seguem juntas"
+        assert key("npx vitest run a.test.ts  b.test.ts --bail 1") == "npx vitest run <files> --bail 1"
+        assert g["parts_of"]({"argv": ["e2e", "a.ts b.ts", "c.ts d.ts", "--config", "x.ts"]}) == 2 and g["parts_of"]({"argv": ["e2e", "a.ts b.ts", "c.ts", "--config=x.ts"]}) == 2, "a config não é mais uma parte"
+        for idx, (cmd, lane) in enumerate((("npx vitest run --config config/v.config.ts src/a.test.ts", "fast"), ("node scripts/run-vitest.mjs run --config v.config.ts a.test.ts", "fast"),
+                                           ("npx vitest run -c v.config.ts a.test.ts b.test.ts", None), ("npx vitest run --config v.config.ts", None)), 5150):
+            argv = cmd.split(); g["enqueue"](idx, int(Clock.t), "/tmp", cmd, "", argv, None, {"lane": "fast"}); d = g["load"](idx)
+            assert d["lane"] == lane, (cmd, d["lane"], d.get("demotedFromFast"))
+    check("--config, outras opções com caminho e o script executado não contam como arquivo de teste", opcao_nao_e_arquivo)
     check("--lane fast rebaixa padrões pesados/suítes e mantém comandos rápidos/vitest de 1 arquivo", rebaixa_padrao_pesado)
 
     def rebaixa_historico_longo():

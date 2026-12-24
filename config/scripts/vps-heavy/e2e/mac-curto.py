@@ -91,6 +91,8 @@ def main(t, part):
         m = s["mac_mirror"](conf, x); os.close(m["lock"]); total = time.time() - t0
         entry = json.loads(setup.read_text())[f"{src()['key']}/s0"]
         ok("a instalação não entra no custo do espelho quente", entry["s"] <= total - 2 + 1, (entry, total))
+        lock = s["try_lock"](f"{state}/mirror-{x['key']}-s0.lock"); cold = src()["setupS"]; os.close(lock)
+        ok("outro espelho do repositório é estimado pelo último criado do zero, não por macColdS", 1 < cold <= total + 1 < conf["macColdS"], (cold, total))
 
     def quem_vai():
         ends(300); job()
@@ -117,6 +119,7 @@ def main(t, part):
         job(argv=("npx", "vitest", "run", "/tmp/x.test.ts")); fica("cita /tmp: fica", "depende de /tmp/x.test.ts")
         job(argv=("sh", "-c", "npx vitest run a.test.ts && npm run deploy")); fica("macDeny: fica", "macDeny")
         job(); (mac / "fake-mem").write_text("100"); fica("Mac sem memória: fica", "Mac sem folga"); (mac / "fake-mem").write_text("200000")
+        slow = json.loads(old); slow["_cold"] = {src()["key"]: 240}; setup.write_text(json.dumps(slow))
         ends(100); lock = s["try_lock"](f"{state}/mirror-{src()['key']}-s0.lock"); job()
         fica("o único espelho quente está em uso: conta como frio e fica", "termina antes aqui")
         os.close(lock); ok("espelho livre de novo: vai", move()[0])

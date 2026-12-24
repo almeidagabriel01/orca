@@ -97,7 +97,7 @@ exit 0
     check("pacote que não instala lá: fica, sem travar o resto do repositório", broken)
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(dir=os.path.expanduser("~/.cache"), prefix="vh-mac-venv-") as directory:
+    with tempfile.TemporaryDirectory(prefix="vh-mac-venv-") as directory:
         try: main(Path(directory))
         finally:
             for child in CHILDREN:

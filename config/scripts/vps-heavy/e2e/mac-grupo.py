@@ -143,11 +143,11 @@ def main(t):
     (state / "jobs/4242.json").unlink()
 
     # de ponta a ponta: um e2e roda na VPS; o segundo espera só a vaga do grupo e vai sozinho ao Mac
+    conf_set(macMoveRepos=[])  # fora da lista: máquina ocupada não manda o 1º ao Mac
     holder = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--group", "e2e", "--", "sleep", "60"], cwd=repo, env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         ok("o 1º e2e roda na VPS", until(lambda: (json.loads((state / f"jobs/{holder.pid}.json").read_text()) if (state / f"jobs/{holder.pid}.json").exists() else {}).get("status") == "running", 30))
-        conf_set(macMoveRepos=[])  # primeiro fora da lista: espera e o ls diz o motivo
         w = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "bash", "-c", "scripts/e2e.sh"], cwd=repo, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
         ls = lambda: {j["pid"]: j for j in json.loads(subprocess.run([str(SCRIPT), "ls", "--json"], capture_output=True, text=True, env=env).stdout)["jobs"]}

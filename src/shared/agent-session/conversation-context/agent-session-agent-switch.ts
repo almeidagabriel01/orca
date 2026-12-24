@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
-import { isRecord } from '../../agent-status/child-work/agent-status-child-work-value-guards'
+import { isPlainRecord } from '../../validation/plain-record'
 import {
   isAgentChatAccountChoice,
   isAgentChatAccountPick
@@ -93,7 +93,7 @@ const isText = (value: unknown, max: number): value is string =>
 export function isAgentSessionAgentSwitchTarget(
   value: unknown
 ): value is AgentSessionAgentSwitchTarget {
-  if (!isRecord(value)) {
+  if (!isPlainRecord(value)) {
     return false
   }
   const target = value
@@ -108,7 +108,7 @@ export function isAgentSessionAgentSwitchTarget(
 export function isAgentSessionAgentSwitchMark(
   value: unknown
 ): value is AgentSessionAgentSwitchMark {
-  if (!isRecord(value)) {
+  if (!isPlainRecord(value)) {
     return false
   }
   const mark = value
@@ -120,7 +120,7 @@ export function isAgentSessionAgentSwitchMark(
     (mark.fromAccountLabel === undefined || isText(mark.fromAccountLabel, MAX_LABEL)) &&
     (mark.toAccountLabel === undefined || isText(mark.toAccountLabel, MAX_LABEL)) &&
     (handoff === undefined ||
-      (isRecord(handoff) &&
+      (isPlainRecord(handoff) &&
         typeof handoff.excerpt === 'string' &&
         handoff.excerpt.length <= MAX_AGENT_SESSION_AGENT_SWITCH_EXCERPT_CHARS &&
         (handoff.transcriptPath === undefined || isText(handoff.transcriptPath, MAX_PATH))))
@@ -130,7 +130,7 @@ export function isAgentSessionAgentSwitchMark(
 export function isAgentSessionProviderSegment(
   value: unknown
 ): value is AgentSessionProviderSegment {
-  if (!isRecord(value)) {
+  if (!isPlainRecord(value)) {
     return false
   }
   const segment = value
@@ -147,7 +147,7 @@ export function isAgentSessionProviderSegment(
 export function isAgentSessionRetiredConversations(
   value: unknown
 ): value is AgentSessionRetiredConversations {
-  if (!isRecord(value)) {
+  if (!isPlainRecord(value)) {
     return false
   }
   const retired = value
@@ -171,7 +171,7 @@ export function withAgentSessionProviderSegment(
 }
 
 export function isAgentSessionPendingHandoff(value: unknown): value is AgentSessionPendingHandoff {
-  if (!isRecord(value)) {
+  if (!isPlainRecord(value)) {
     return false
   }
   const pending = value

@@ -5,7 +5,7 @@ import { CLAUDE_IDLE_RENEWAL_MINUTES_OPTIONS } from '../../../../../../shared/ag
 import { Label } from '../../../ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
-import { translateSearchKeyword, uniqueKeywords } from '../../search/settings-search-keywords'
+import { searchKeywords } from '../../search/settings-search-keywords'
 
 export function ClaudeIdleRenewalSetting(): React.JSX.Element {
   const t = useTranslate()
@@ -48,12 +48,12 @@ export function ClaudeIdleRenewalSetting(): React.JSX.Element {
 }
 
 function idleRenewalKeywords(): string[] {
-  return uniqueKeywords([
-    ...translateSearchKeyword('settings.forkSearch.kw.claude', 'claude'),
-    ...translateSearchKeyword('settings.forkSearch.kw.usage', 'usage'),
-    ...translateSearchKeyword('settings.forkSearch.kw.renew', 'renew'),
-    ...translateSearchKeyword('settings.forkSearch.kw.refresh', 'refresh'),
-    ...translateSearchKeyword('settings.forkSearch.kw.token', 'token'),
-    ...translateSearchKeyword('settings.forkSearch.kw.idle', 'idle')
+  return searchKeywords([
+    ['settings.forkSearch.kw.claude', 'claude'],
+    ['settings.forkSearch.kw.usage', 'usage'],
+    ['settings.forkSearch.kw.renew', 'renew'],
+    ['settings.forkSearch.kw.refresh', 'refresh'],
+    ['settings.forkSearch.kw.token', 'token'],
+    ['settings.forkSearch.kw.idle', 'idle']
   ])
 }

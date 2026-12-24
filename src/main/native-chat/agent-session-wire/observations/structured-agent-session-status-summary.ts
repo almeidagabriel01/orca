@@ -99,6 +99,9 @@ export function structuredAgentSessionStatusSummary({
           hostExecutionPhase: session.child?.phase ?? 'starting'
         }
       : {}),
+    ...(session.child?.phase === 'starting' && session.child.startingMcpServers?.length
+      ? { startingMcpServers: session.child.startingMcpServers }
+      : {}),
     ...(session.restartResume ? { restartResume: { phase: session.restartResume.phase } } : {}),
     ...projected,
     ...(structuredAgentSessionAwaitsAnswer(openAsyncQuestion, skippedThrough)
@@ -276,6 +279,7 @@ export function releasedStructuredStatusSummary(
   const retained = { ...previous }
   delete retained.hostExecutionOwned
   delete retained.hostExecutionPhase
+  delete retained.startingMcpServers
   delete retained.stopping
   delete retained.compacting
   delete retained.restartResume

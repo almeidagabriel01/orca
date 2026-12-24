@@ -10,7 +10,8 @@ export function revealActivatedWorktreeInSidebar(
   if (opts?.sidebarRevealBehavior || opts?.executionHostId) {
     state.revealWorktreeInSidebar(worktreeId, {
       ...(opts.sidebarRevealBehavior ? { behavior: opts.sidebarRevealBehavior } : {}),
-      ...(opts.executionHostId ? { executionHostId: opts.executionHostId } : {})
+      ...(opts.executionHostId ? { executionHostId: opts.executionHostId } : {}),
+      ...(opts.keepFolds ? { keepFolds: true } : {})
     })
   } else {
     state.revealWorktreeInSidebar(worktreeId)

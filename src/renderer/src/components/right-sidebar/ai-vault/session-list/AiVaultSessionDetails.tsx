@@ -35,7 +35,6 @@ import { SessionAccountSection } from '../accounts/AiVaultSessionAccount'
 import { SessionReceiptSection } from './AiVaultSessionReceiptSection'
 import { ResumeInNewChatButton } from './AiVaultResumeInNewChatButton'
 import { useAiVaultChatFirst } from './AiVaultSessionHostActions'
-import './ai-vault-session-worktree'
 import {
   aiVaultResumeInSessionWorkspaceLabel,
   aiVaultSessionWorkspaceHeading,

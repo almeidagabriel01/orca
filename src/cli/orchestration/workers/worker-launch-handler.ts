@@ -60,17 +60,16 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
         'The connected Orca runtime cannot start a worker as a chat or a terminal on request. Update Orca on that host, or omit --surface.'
       )
     }
-    if (status && (model || effort)) {
-      if (
-        !status.result.capabilities?.includes(
-          ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY
-        )
-      ) {
-        throw new RuntimeClientError(
-          'incompatible_runtime',
-          'The connected Orca runtime does not support worker model or effort overrides. Update or restart Orca and try again.'
-        )
-      }
+    if (
+      (model || effort) &&
+      !status?.result.capabilities?.includes(
+        ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY
+      )
+    ) {
+      throw new RuntimeClientError(
+        'incompatible_runtime',
+        'The connected Orca runtime does not support worker model or effort overrides. Update or restart Orca and try again.'
+      )
     }
     const task = getPresentNonBlankStringFlag(flags, 'task')
     const spec = await readTextOrFileFlag(flags, cwd, 'spec', false)
@@ -112,7 +111,7 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
       effort,
       ...(surface ? { surface } : {}),
       terminal,
-      retryOf: getOptionalStringFlag(flags, 'retry-of'),
+      retryOf: getPresentNonBlankStringFlag(flags, 'retry-of'),
       timeoutMs: getOptionalPositiveIntegerValueFlag(flags, 'timeout-ms'),
       run: getPresentNonBlankStringFlag(flags, 'run'),
       from: await resolveCoordinatorTerminalHandle(flags, cwd, client),

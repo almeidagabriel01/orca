@@ -27,6 +27,7 @@ import {
   isUsageWaitingForCli
 } from '../../../../../shared/agent-usage/status-copy/usage-error-copy'
 import { getTightestUsageSection, getUsageHeadlineSection } from './usage-headline-sections'
+import { getEarlierReadingLabel } from '../../../../../shared/agent-usage/status-copy/earlier-reading-copy'
 import { formatUsageChipTitle } from './usage-chip-title'
 import { ApiSpendChip } from './ApiSpendChip'
 import { formatBalanceOnlyLabel, formatCompactExtraUsage } from './format-compact-extra-usage'
@@ -215,6 +216,7 @@ function ProviderSegmentBody({
   note
 }: ProviderSegmentProps): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const provider = p?.provider ?? 'claude'
   const isAccountChip = accountLabel !== undefined
   const icon = (
@@ -349,10 +351,12 @@ function ProviderSegmentBody({
 
   // Why: calm is honest only while the kept bars are recent; old ones still deserve the warning.
   // A notice (e.g. no subscription) is not a failure, so its kept bars never carry the alert.
+  const earlierReading = getEarlierReadingLabel(p, t, intlLocale)
   const isStale =
-    p.status === 'error' &&
-    !isUsageStatusNotice(p) &&
-    (!calm || calmClock - p.updatedAt > CALM_STALE_USAGE_MAX_AGE_MS)
+    earlierReading !== null ||
+    (p.status === 'error' &&
+      !isUsageStatusNotice(p) &&
+      (!calm || calmClock - p.updatedAt > CALM_STALE_USAGE_MAX_AGE_MS))
   const showBalance = isExtraUsageShown(p, sections.length > 0)
   // Why the first window: the bar sits beside that number, so it must show the same window.
   const barWindow = sections[0]?.window ?? tightest?.window
@@ -372,8 +376,10 @@ function ProviderSegmentBody({
   // Why unwrapped only: an account or read-on wrapper's own tooltip would be shadowed.
   const compactTitle =
     mode === 'compact' && (tightest || balanceLabel) && !measuring && !isAccountChip && !readOn
-      ? [formatUsageChipTitle(p, sections[0], display, t), hostLabel].filter(Boolean).join('\n')
-      : undefined
+      ? [formatUsageChipTitle(p, sections[0], display, t), earlierReading, hostLabel]
+          .filter(Boolean)
+          .join('\n')
+      : (!measuring && !isAccountChip && !readOn && earlierReading) || undefined
 
   return (
     <span

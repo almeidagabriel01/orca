@@ -1,7 +1,6 @@
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 /** Create PTY worktrees agent-first; structured workers create sessions afterwards without startup agents. Setup/default tabs/lineage stay identical. */
 
-import { terminalWorkerAgent } from '../worker-start-account'
 import type { AgentLaunchPreferences } from '../../../../../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
 import { suggestCreatureNameForPaths } from '../../../../../../../../shared/worktree/naming/worktree-name-suggestion'
@@ -138,6 +137,7 @@ export async function createWorkerWorktree(args: {
   runtime: OrcaRuntimeService
   db: OrchestrationDb
   dispatchId: string
+  terminalTitle: string
   requestedWorktree: string
   target: WorkerWorktreeCreationTarget
   /** Recorded on the new workspace's lineage, so it reads as this worker's. */
@@ -151,7 +151,8 @@ export async function createWorkerWorktree(args: {
     from: string
   }
   agent: TuiAgent
-  accountChoice?: string
+  /** What the startup terminal launches when it differs from `agent` (its router variant). */
+  startupAgent?: TuiAgent
   /** Structured creation skips startup agent and TUI trust presets: no PTY menu can consume its first paste. Setup/default tabs still run, matching renderer chat creates. */
   withAgentTerminal: boolean
   promisedAgentChat?: boolean
@@ -206,7 +207,8 @@ export async function createWorkerWorktree(args: {
     ...(args.onWorkspaceCreated ? { onWorkspaceCreated: args.onWorkspaceCreated } : {}),
     ...(args.withAgentTerminal
       ? {
-          startupAgent: terminalWorkerAgent(args.agent, args.accountChoice),
+          startupAgent: args.startupAgent ?? args.agent,
+          startupTitle: args.terminalTitle,
           startupLaunchSource: 'orchestration',
           startupSuppressUpdatePrompt: true,
           ...(args.startupPrompt ? { startupPrompt: args.startupPrompt } : {}),
@@ -242,7 +244,8 @@ export async function createWorkerWorktree(args: {
     id: created.worktree.id,
     name: created.worktree.displayName,
     createdAt: created.worktree.createdAt ?? Date.now(),
-    hostScope: repoWorktreeHostScope(repo)
+    hostScope: repoWorktreeHostScope(repo),
+    baseRef: created.worktree.baseRef
   })
   db.recordWorkerStage({
     dispatchId,
@@ -299,9 +302,7 @@ export async function createWorkerWorktree(args: {
       leafId: terminal.leafId
     })
   }
-  const setupTerminal = effects.find(
-    (effect) => effect.kind === 'terminal' && effect.role === 'setup'
-  )
+  const setupTerminal = effects.find(({ kind, role }) => kind === 'terminal' && role === 'setup')
   effects.push({
     kind: 'setup',
     action: effectiveDecision,

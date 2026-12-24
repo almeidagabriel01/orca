@@ -17,7 +17,10 @@ import {
 } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { claudeChatAccountChoiceProblem } from '../../../claude-accounts/selection/claude-chat-account-choice'
-import { agentChatPermissionModes } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import {
+  agentChatPermissionModes,
+  savableChatPermissionModes
+} from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
 import type {
@@ -37,7 +40,8 @@ function acceptsOptionPick(
   agents: Pick<StructuredAgentRegistry, 'definition'>,
   provider: string,
   key: string,
-  value: string
+  value: string,
+  permissions = agentChatPermissionModes(provider)
 ): boolean {
   const definition = agents.definition(provider)
   if (key === AGENT_CHAT_ACCOUNT_OPTION_ID) {
@@ -49,21 +53,28 @@ function acceptsOptionPick(
   }
   return key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID
     ? definition !== null &&
-        agentChatPermissionModes(provider) !== null &&
-        (value === 'own' ||
-          agentChatPermissionModes(provider)?.modes.some((mode) => mode === value) === true)
+        permissions !== null &&
+        (value === 'own' || permissions.modes.some((mode) => mode === value))
     : definition?.restingOptions.acceptsKey(key) === true &&
         (key !== 'interactionMode' || isAgentSessionInteractionMode(value)) &&
         (key !== 'model' || isModelCompatibleWithAgent(provider, value))
 }
 
+/** A launch that asks for Full access while a team blocks it still starts: it is saved, and runs as Ask. */
 export function structuredAgentSessionOptionOverridesRefusal(
   agents: Pick<StructuredAgentRegistry, 'definition'>,
   provider: string,
   options: Readonly<Record<string, string>>
 ) {
   const key = Object.keys(options).find(
-    (key) => !acceptsOptionPick(agents, provider, key, options[key] ?? '')
+    (key) =>
+      !acceptsOptionPick(
+        agents,
+        provider,
+        key,
+        options[key] ?? '',
+        savableChatPermissionModes(provider)
+      )
   )
   const account = options[AGENT_CHAT_ACCOUNT_OPTION_ID]
   const accountProblem =

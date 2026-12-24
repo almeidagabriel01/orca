@@ -1,4 +1,4 @@
-import type { AgentSessionContinuedTo } from '../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import { markStructuredSessionContinuedTo } from './structured-agent-session-mark-continued-to'
 import type { StructuredAgentSessionIdleSweep } from '../termination/structured-agent-session-idle-sweep'
 import { optionCatalogAgent } from '../../../../shared/agent-session/options/option-catalog-agent'
 import { agentSessionLeaseOwnerVerdict } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
@@ -193,15 +193,7 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
         publishStatus(sessionId)
       })
     },
-    /** Saved on the chat so every device reads it as handed off to another host. */
-    markContinuedTo: async (sessionId: string, continuedTo: AgentSessionContinuedTo) => {
-      await context().conversation(sessionId)
-      return context().serialize(sessionId, async () => {
-        const { deps, publishStatus } = context()
-        await deps.store.updateRecord(sessionId, { kind: 'continued-to', continuedTo })
-        publishStatus(sessionId)
-      })
-    },
+    markContinuedTo: markStructuredSessionContinuedTo(context),
     holdMailSources: (attempts: readonly JournalMailAttempt[], signal: AbortSignal) => {
       const { serialize, sessions, deps, conversation, seal } = context()
       return holdStructuredMailSources(
@@ -272,6 +264,19 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
     agentRunning: (id: string): boolean => {
       const { runtimeState, sessions } = context()
       return runtimeState.startFlights.has(id) || sessions.get(id)?.child != null
+    },
+    /** Its Codex is writing an answer, which a steer would cut off. */
+    writingAnswer: (id: string): boolean => {
+      const { deps, sessions } = context()
+      const child = sessions.get(id)?.child
+      const live =
+        child &&
+        deps.adapter.captureMessageSteeringInputs?.({
+          sessionId: id,
+          fence: child.fence,
+          acquisitionGeneration: child.generation
+        })
+      return live?.kind === 'codex' && live.writingAnswer === true
     },
     /** Chats whose running agent an app quit would stop rather than hand to the terminal daemon. */
     agentsStoppedByQuit: (): RemoteServerUpdateStoppedChat[] => {

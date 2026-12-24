@@ -22,7 +22,6 @@ import {
 } from './ai-vault-session-other-machine'
 import type { Translate } from '@/i18n/use-translate'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
-import '../session-list/ai-vault-session-worktree'
 import { aiVaultResumeInSessionWorkspaceLabel } from '../session-list/ai-vault-session-worktree-affordances'
 import {
   canJumpToAiVaultSessionWorktree,

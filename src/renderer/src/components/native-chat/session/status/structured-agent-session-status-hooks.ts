@@ -62,18 +62,6 @@ export function useStructuredAgentSessionPermissionStatus(
   return { permissionReport, launchPermissionMode, runningPermissionMode, observation }
 }
 
-export function useStructuredAgentSessionOptionStamp(
-  sessionId: string,
-  target: RuntimeClientTarget
-): string {
-  const { feed, subscribe } = useSessionFeed(sessionId, target)
-  return useSyncExternalStore(
-    subscribe,
-    () => structuredAgentSessionOptionStamp(feed.getSnapshot().get(sessionId)),
-    () => ''
-  )
-}
-
 /** Subscribe only to startup phase changes, avoiding unrelated status renders. */
 export function useStructuredAgentSessionHostExecutionPhase(
   sessionId: string,
@@ -126,31 +114,6 @@ export function useStructuredAgentSessionOwnLogin(
   )
 }
 
-/** Whether the host says a person's Stop is still ending the work; an older host never does. */
-export function useStructuredAgentSessionHostStopping(
-  sessionId: string,
-  target: RuntimeClientTarget
-): boolean {
-  const { feed, subscribe } = useSessionFeed(sessionId, target)
-  return useSyncExternalStore(
-    subscribe,
-    () => feed.getSnapshot().get(sessionId)?.stopping === true,
-    () => false
-  )
-}
-
-export function useStructuredAgentSessionActiveAgent(
-  sessionId: string,
-  target: RuntimeClientTarget
-): string | null {
-  const { feed, subscribe } = useSessionFeed(sessionId, target)
-  return useSyncExternalStore(
-    subscribe,
-    () => feed.getSnapshot().get(sessionId)?.agent ?? null,
-    () => null
-  )
-}
-
 function hostExecutionKey(summary: AgentSessionStatusSummary | undefined): string {
   if (!summary) {
     return ''
@@ -161,6 +124,7 @@ function hostExecutionKey(summary: AgentSessionStatusSummary | undefined): strin
     structuredAgentSessionOptionStamp(summary),
     summary.agent ?? null,
     summary.stagedTargetSelection ?? null,
+    summary.startingMcpServers ?? null,
     summary.accountChoice ?? null
   ])
 }
@@ -176,6 +140,8 @@ export function useStructuredAgentSessionHostExecution(
   agent: string | null
   accountChoice: string | undefined
   stagedTargetSelection: StructuredAgentSessionTargetSelection | null | undefined
+  /** The servers an agent that is still starting was handed; null once it answered, or on an older host. */
+  startingMcpServers: readonly string[] | null
 } {
   const { feed, subscribe } = useSessionFeed(sessionId, target)
   const key = useSyncExternalStore(
@@ -191,15 +157,25 @@ export function useStructuredAgentSessionHostExecution(
         optionStamp: '',
         agent: null,
         accountChoice: undefined,
-        stagedTargetSelection: undefined
+        stagedTargetSelection: undefined,
+        startingMcpServers: null
       }
     }
-    const [phaseRaw, stoppingRaw, optionStamp, agentRaw, stagedTargetSelection, accountChoiceRaw]: [
+    const [
+      phaseRaw,
+      stoppingRaw,
+      optionStamp,
+      agentRaw,
+      stagedTargetSelection,
+      startingMcpServers,
+      accountChoiceRaw
+    ]: [
       string | null,
       number,
       string,
       string | null,
       StructuredAgentSessionTargetSelection | null,
+      string[] | null,
       string | null
     ] = JSON.parse(key)
     return {
@@ -208,7 +184,8 @@ export function useStructuredAgentSessionHostExecution(
       optionStamp: optionStamp ?? '',
       agent: agentRaw || null,
       accountChoice: accountChoiceRaw || undefined,
-      stagedTargetSelection: stagedTargetSelection ?? null
+      stagedTargetSelection: stagedTargetSelection ?? null,
+      startingMcpServers
     }
   }, [key])
 }

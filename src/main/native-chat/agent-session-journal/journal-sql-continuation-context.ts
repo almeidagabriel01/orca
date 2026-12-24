@@ -26,11 +26,13 @@ import {
 import {
   EXPORT_BOUNDED_PAYLOAD,
   EXPORT_PAYLOAD,
-  ITEM_CLIPPED_SQL
+  ITEM_CLIPPED_SQL,
+  continuedPayload
 } from './journal-sql-continuation-payload'
 import { readHandoffContinuation } from './journal-sql-continuation-fallback'
 import { journalPromptEligibilityReady } from './database/journal-prompt-eligibility'
-import { EXPORT_STORED_BLOB, continuedPayload } from './journal-stored-output-continuation'
+import { EXPORT_STORED_BLOB } from './journal-stored-output-continuation'
+import { latestClear, SPANS_SWITCHES } from './journal-sql-latest-clear'
 import { readStoredOutputExcerpts } from './journal-stored-output-excerpt'
 
 const PAGE = 256
@@ -52,16 +54,6 @@ export function journalDomainContextHead(
     epoch: journalContextEpoch(target.epoch, Number(head.context_boundary)),
     sequence: Number(head.last_sequence)
   }
-}
-
-// A switch's divider starts the new agent fresh, but the chat it hands on spans every agent.
-const SPANS_SWITCHES = `AND json_extract(payload_json,'$.body.agentSwitch') IS NULL`
-
-function latestClear(db: Database.Database, t: { sessionId: string; epoch: string }, spans = '') {
-  return db
-    .prepare(`SELECT sequence FROM journal_items INDEXED BY journal_items_context_clear
-      WHERE session_id=? AND epoch=? AND hidden=0 AND context_clear=1 ${spans} ORDER BY sequence DESC LIMIT 1`)
-    .get(t.sessionId, t.epoch)
 }
 
 export function journalDomainContextFloor(

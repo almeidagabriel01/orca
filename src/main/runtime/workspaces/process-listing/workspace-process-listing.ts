@@ -299,8 +299,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         notifyCrewChanges: (change) => this.crewChanges.notify(change),
         onStructuredSessionStatusForMail: (summary) =>
           this.onStructuredSessionStatusForMail(summary),
-        observeWorkerAutoReleaseChat: (summary) =>
-          this.workerAutoReleaseActivity.observeChat(summary),
+        workerAutoReleaseActivity: this.workerAutoReleaseActivity,
         firstWorkRenameRuntime: this,
         followStructuredChatTabAgent: (chat) => this.followStructuredChatTabAgent(chat),
         structuredAgentStatusSinkFn: this.structuredAgentStatusSinkFn,

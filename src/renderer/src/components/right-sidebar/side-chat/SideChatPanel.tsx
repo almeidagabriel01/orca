@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { chatPaneAddressTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
-import { useStructuredChatTabConversationName } from '@/runtime/native-chat/naming/structured-conversation-name'
+import { useStructuredChatTabNaming } from '@/runtime/native-chat/naming/structured-conversation-name'
 import { tabGroupBodyAnchorName } from '../../tab-group/retained-pane/tab-group-body-anchor'
 import { registerTabGroupBody } from '../../tab-group/retained-pane/tab-group-body-geometry'
 import { useTabGroupTabCloseCommands } from '../../tab-group/workspace-model/useTabGroupTabCloseCommands'
@@ -63,7 +63,7 @@ function useSideChatDockFocusTracking(): void {
 }
 
 function useChatTabTitle(tab: Tab): string {
-  const name = useStructuredChatTabConversationName(tab)
+  const { name } = useStructuredChatTabNaming(tab)
   return tab.customLabel?.trim() || name || tab.label
 }
 

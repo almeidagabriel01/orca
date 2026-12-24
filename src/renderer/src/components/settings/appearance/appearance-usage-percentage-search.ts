@@ -1,6 +1,6 @@
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translate } from '@/i18n/i18n'
-import { translateSearchKeyword } from '../search/settings-search-keywords'
+import { searchKeywords } from '../search/settings-search-keywords'
 
 /** Stable Settings deep-link / scroll target for the Used/Remaining control. */
 export const USAGE_PERCENTAGE_DISPLAY_SETTING_ID = 'usage-percentage-display'
@@ -27,10 +27,10 @@ export const getUsagePercentageDisplayEntry = createLocalizedCatalog(() => ({
     'auto.components.settings.appearance.search.usagePercentageDisplayDescription',
     'Show usage as a percentage used or remaining.'
   ),
-  keywords: [
-    ...translateSearchKeyword('auto.components.settings.appearance.search.00a028f25f', 'usage'),
-    ...translateSearchKeyword('auto.components.settings.appearance.search.896eb53fd4', 'status bar')
-  ]
+  keywords: searchKeywords([
+    ['auto.components.settings.appearance.search.00a028f25f', 'usage'],
+    ['auto.components.settings.appearance.search.896eb53fd4', 'status bar']
+  ])
 }))
 
 export const getUsageColorRuleEntry = createLocalizedCatalog(() => ({
@@ -39,10 +39,10 @@ export const getUsageColorRuleEntry = createLocalizedCatalog(() => ({
     'components.settings.usageColor.description',
     "Each window's bar and percent turn amber and red at these limits, by the share used. The pace delta is separate: always red over pace and green under it."
   ),
-  keywords: [
-    ...translateSearchKeyword('auto.components.settings.appearance.search.00a028f25f', 'usage'),
-    ...translateSearchKeyword('components.settings.usageColor.keywordPace', 'pace')
-  ]
+  keywords: searchKeywords([
+    ['auto.components.settings.appearance.search.00a028f25f', 'usage'],
+    ['components.settings.usageColor.keywordPace', 'pace']
+  ])
 }))
 
 export const getNineRouterUsageEntry = createLocalizedCatalog(() => ({
@@ -51,10 +51,10 @@ export const getNineRouterUsageEntry = createLocalizedCatalog(() => ({
     'components.settings.nineRouter.description',
     'The status bar shows each 9router account from its usage summary. Limits and ceilings are edited in 9router; here you set where to read them and how often.'
   ),
-  keywords: [
-    ...translateSearchKeyword('components.settings.nineRouter.keyword', '9router'),
-    ...translateSearchKeyword('auto.components.settings.appearance.search.896eb53fd4', 'status bar')
-  ]
+  keywords: searchKeywords([
+    ['components.settings.nineRouter.keyword', '9router'],
+    ['auto.components.settings.appearance.search.896eb53fd4', 'status bar']
+  ])
 }))
 
 export const getUsageSearchEntries = () => [

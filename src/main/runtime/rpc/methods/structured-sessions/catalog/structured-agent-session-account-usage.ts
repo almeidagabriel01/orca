@@ -28,9 +28,6 @@ import { readAntigravityAccountUsage } from './antigravity-session-account-usage
 import { defineMethod, type RpcContext } from '../../../core'
 import { requireInstalledStructuredHost } from '../creation/structured-agent-session-gate'
 import { OptionsParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
-import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-continue-params'
-import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-rename-params'
-import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-queued-edit-params'
 
 /** The host's own Codex login, read off the main thread; empty when unreadable. */
 async function readSystemCodexIdentity(): Promise<AccountIdentity> {

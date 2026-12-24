@@ -1,3 +1,4 @@
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
 import { OrcaRuntimeWithRestoredAgentDialogScreen } from './restored-agent-dialog-screen'
 import type { TerminalOscLinkRange } from '../../../../shared/terminal/links/terminal-osc-link-ranges'
@@ -9,9 +10,17 @@ import type {
 } from '../../orchestration/terminal-authority/orchestration-compatibility-authority'
 import { resolveRemotePaneTerminalHandle } from '../surface/remote-layout-subscription-pool'
 import { randomUUID } from 'node:crypto'
+import { RuntimeKittyFileReader } from '../../files/paths/runtime-kitty-file-reader'
 import type { RuntimeHeadlessTerminal } from '../records/runtime-terminal-state-records'
 
 export abstract class OrcaRuntimeWithSerializeHeadlessTerminalBuffer extends OrcaRuntimeWithRestoredAgentDialogScreen {
+  readonly kittyFiles = new RuntimeKittyFileReader({
+    resolveLiveLeafForHandle: (handle) => this.resolveLiveLeafForHandle(handle),
+    getPty: (ptyId) => this.ptysById.get(ptyId),
+    getWslDistro: (ptyId) => this.wslDistroByPtyId.get(ptyId),
+    resolveWorkspaceSelector: (selector) => this.resolveWorkspaceSelector(selector)
+  })
+
   /** Keyed by the attachment that carries each one, so releasing it forgets the terminal. */
   protected readonly orchestrationCompatibilitySshTerminals = new Map<
     string,
@@ -210,6 +219,18 @@ export abstract class OrcaRuntimeWithSerializeHeadlessTerminalBuffer extends Orc
       throw new Error('terminal_handle_stale')
     }
     return { ptyId: leaf.ptyId }
+  }
+
+  /** What a live terminal was launched as, and where; null for a chat's or unknown handle. */
+  getTerminalLaunch(handle: string): { agent: TuiAgent | null; worktreeId: string } | null {
+    try {
+      const ptyId =
+        this.getLivePtyForHandle(handle)?.pty.ptyId ?? this.resolveLiveLeafForHandle(handle)?.ptyId
+      const pty = ptyId ? this.ptysById.get(ptyId) : undefined
+      return pty ? { agent: pty.launchAgent, worktreeId: pty.worktreeId } : null
+    } catch {
+      return null
+    }
   }
 
   protected resolveRemotePaneTerminalHandle(ptyId: string) {

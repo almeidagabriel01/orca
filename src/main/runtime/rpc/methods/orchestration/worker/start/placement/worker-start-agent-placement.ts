@@ -1,3 +1,4 @@
+import { terminalWorkerAgent } from '../worker-start-account'
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 /** Use the shared executor for new workers; structured worktrees omit startup agent, then resolve host support before chat creation.
  * Keep worker lineage/effects and background presentation in factories; caller passes the pre-decided mode.
@@ -53,6 +54,7 @@ type WorkerAgentPlacementArgs = {
   db: OrchestrationDb
   dispatchId: string
   taskId: string
+  terminalTitle: string
   params: WorkerStartInput
   requestedWorktree: string
   /** Present only when this start creates a worktree. */
@@ -186,6 +188,7 @@ async function launchWorkerAgent(
             db: args.db,
             dispatchId: args.dispatchId,
             requestedWorktree: args.requestedWorktree,
+            terminalTitle: args.terminalTitle,
             target: requirePlacement(args.creationTarget),
             orchestrationContext: {
               taskId: args.taskId,
@@ -193,7 +196,7 @@ async function launchWorkerAgent(
             },
             params: args.params,
             agent,
-            accountChoice: args.accountChoice,
+            startupAgent: startupAgent && terminalWorkerAgent(agent, args.accountChoice),
             // The executor withholds the startup agent exactly when the worker is to be a session.
             withAgentTerminal: startupAgent !== undefined,
             promisedAgentChat,

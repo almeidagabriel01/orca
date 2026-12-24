@@ -3,7 +3,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { translateSearchKeyword, uniqueKeywords } from '../search/settings-search-keywords'
+import { searchKeywords, type SearchKeywordTuple } from '../search/settings-search-keywords'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
@@ -35,7 +35,7 @@ export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
       <SearchableSetting
         title={fableTitle}
         description={fableDesc}
-        keywords={poolKeywords(translateSearchKeyword('settings.forkSearch.kw.fable', 'fable'))}
+        keywords={poolKeywords([['settings.forkSearch.kw.fable', 'fable']])}
       >
         <SettingsSwitchRow
           label={fableTitle}
@@ -49,8 +49,8 @@ export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
         title={claudeGptTitle}
         description={claudeGptDesc}
         keywords={poolKeywords([
-          ...translateSearchKeyword('settings.forkSearch.kw.antigravity', 'antigravity'),
-          ...translateSearchKeyword('settings.forkSearch.kw.gpt', 'gpt')
+          ['settings.forkSearch.kw.antigravity', 'antigravity'],
+          ['settings.forkSearch.kw.gpt', 'gpt']
         ])}
       >
         <SettingsSwitchRow
@@ -65,12 +65,12 @@ export function StatusBarSecondaryPoolToggles(): React.JSX.Element {
   )
 }
 
-function poolKeywords(extra: string[]): string[] {
-  return uniqueKeywords([
-    ...translateSearchKeyword('settings.forkSearch.kw.statusBar', 'status bar'),
-    ...translateSearchKeyword('settings.forkSearch.kw.claude', 'claude'),
-    ...translateSearchKeyword('settings.forkSearch.kw.usage', 'usage'),
-    ...translateSearchKeyword('settings.forkSearch.kw.pool', 'pool'),
+function poolKeywords(extra: SearchKeywordTuple[]): string[] {
+  return searchKeywords([
+    ['settings.forkSearch.kw.statusBar', 'status bar'],
+    ['settings.forkSearch.kw.claude', 'claude'],
+    ['settings.forkSearch.kw.usage', 'usage'],
+    ['settings.forkSearch.kw.pool', 'pool'],
     ...extra
   ])
 }

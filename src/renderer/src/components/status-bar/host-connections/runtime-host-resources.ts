@@ -9,6 +9,7 @@ import type {
   UsageValues,
   WorktreeMemory
 } from '../../../../../shared/diagnostics/process-stats-types'
+import { isPlainRecord } from '../../../../../shared/validation/plain-record'
 import { isCpuCoreShortfall } from '../../../../../shared/diagnostics/cpu-core-shortfall'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { parseHeavyCommandQueue } from './heavy-command-queue-parse'
@@ -175,8 +176,8 @@ function isLoadAverage(load: (number | null)[]): load is [number, number, number
 }
 
 function parseUsage(value: unknown): UsageValues | null {
-  const cpu = isRecord(value) ? finiteNumber(value.cpu) : null
-  const memory = isRecord(value) ? finiteNumber(value.memory) : null
+  const cpu = isPlainRecord(value) ? finiteNumber(value.cpu) : null
+  const memory = isPlainRecord(value) ? finiteNumber(value.memory) : null
   return cpu === null || memory === null ? null : { cpu, memory }
 }
 
@@ -184,7 +185,7 @@ const NO_USAGE: UsageValues = { cpu: 0, memory: 0 }
 
 function parseApp(value: unknown): AppMemory | null {
   const total = parseUsage(value)
-  if (!isRecord(value) || !total) {
+  if (!isPlainRecord(value) || !total) {
     return null
   }
   return {
@@ -198,11 +199,11 @@ function parseApp(value: unknown): AppMemory | null {
 
 /** One server's whole sample; teammates stay out since their terminals can't be ended from here. */
 export function parseRuntimeHostSnapshot(value: unknown): MemorySnapshot | null {
-  const app = isRecord(value) ? parseApp(value.app) : null
+  const app = isPlainRecord(value) ? parseApp(value.app) : null
   const totalMemory =
-    isRecord(value) && isRecord(value.host) ? finiteNumber(value.host.totalMemory) : null
+    isPlainRecord(value) && isPlainRecord(value.host) ? finiteNumber(value.host.totalMemory) : null
   const worktrees = app && totalMemory !== null ? parseSnapshotWorktrees(value) : null
-  if (!isRecord(value) || !worktrees || !app || totalMemory === null) {
+  if (!isPlainRecord(value) || !worktrees || !app || totalMemory === null) {
     return null
   }
   const unattributed = finiteNumber(value.unattributedTerminalCount) ?? 0
@@ -233,7 +234,7 @@ export function parseRuntimeHostSnapshot(value: unknown): MemorySnapshot | null 
 function parseChat(value: unknown): ChatAgentMemory[] {
   const usage = parseUsage(value)
   if (
-    !isRecord(value) ||
+    !isPlainRecord(value) ||
     !usage ||
     typeof value.agentSessionId !== 'string' ||
     typeof value.agent !== 'string'
@@ -252,15 +253,15 @@ function parseChat(value: unknown): ChatAgentMemory[] {
 
 // Independently updated servers may send mixed shapes; keep valid rows and reject malformed data.
 function parseSnapshotWorktrees(value: unknown): WorktreeMemory[] | null {
-  if (!isRecord(value) || !Array.isArray(value.worktrees)) {
+  if (!isPlainRecord(value) || !Array.isArray(value.worktrees)) {
     return null
   }
   const worktrees: WorktreeMemory[] = []
   for (const row of value.worktrees) {
-    const cpu = isRecord(row) ? finiteNumber(row.cpu) : null
-    const memory = isRecord(row) ? finiteNumber(row.memory) : null
+    const cpu = isPlainRecord(row) ? finiteNumber(row.cpu) : null
+    const memory = isPlainRecord(row) ? finiteNumber(row.memory) : null
     if (
-      !isRecord(row) ||
+      !isPlainRecord(row) ||
       typeof row.worktreeId !== 'string' ||
       typeof row.repoId !== 'string' ||
       cpu === null ||
@@ -288,7 +289,7 @@ function parseSnapshotWorktrees(value: unknown): WorktreeMemory[] | null {
 }
 
 function parseSessionMemory(value: unknown): SessionMemory[] {
-  if (!isRecord(value) || typeof value.sessionId !== 'string') {
+  if (!isPlainRecord(value) || typeof value.sessionId !== 'string') {
     return []
   }
   const cpu = finiteNumber(value.cpu)

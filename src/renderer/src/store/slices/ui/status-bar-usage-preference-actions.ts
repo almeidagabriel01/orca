@@ -1,9 +1,8 @@
-import type { StoreApi } from 'zustand'
 import {
   DEFAULT_CLAUDE_IDLE_RENEWAL_MINUTES,
   normalizeClaudeIdleRenewalMinutes
 } from '../../../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
-import type { AppState } from '../../types'
+import type { AppStoreGet, AppStoreSet } from '../../types'
 import type { UISlicePreferences } from './ui-slice-contract-preferences'
 import {
   DEFAULT_STATUS_BAR_USAGE_ACCOUNTS,
@@ -53,8 +52,8 @@ type StatusBarUsagePreferenceActions = Pick<
 >
 
 export function createStatusBarUsagePreferenceActions(
-  set: StoreApi<AppState>['setState'],
-  get: StoreApi<AppState>['getState']
+  set: AppStoreSet,
+  get: AppStoreGet
 ): StatusBarUsagePreferenceActions {
   return {
     statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },

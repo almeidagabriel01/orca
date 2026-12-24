@@ -38,11 +38,8 @@ function starterRunsOnNineRouter(
   })()
   const session = sessionCallerOf(caller)
   const record = session && getStructuredAgentSessionHost()?.deps.store.getRecord(session.sessionId)
-  if (record) {
-    const choice = chatLaunchAccountChoice(store, record)
-    if (choice === NINE_ROUTER_ACCOUNT_CHOICE) {
-      return true
-    }
+  if (record && chatLaunchAccountChoice(store, record) === NINE_ROUTER_ACCOUNT_CHOICE) {
+    return true
   }
   const terminal = from ? runtime.getTerminalLaunch?.(from) : null
   if (!terminal) {
@@ -66,14 +63,15 @@ export function resolveWorkerStartAccount<
   params: T
 ): { params: T; accountChoice?: string } {
   const { account } = params
-  if (account !== undefined) {
-    if (!isAgentChatAccountChoice(account) || params.terminal || params.on) {
-      throw new OrchestrationError(
-        'invalid_argument',
-        '--account takes a saved account id, system or 9router, on a new worker on this computer. No effects were applied.',
-        { effectsApplied: false }
-      )
-    }
+  if (
+    account !== undefined &&
+    (!isAgentChatAccountChoice(account) || params.terminal || params.on)
+  ) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      '--account takes a saved account id, system or 9router, on a new worker on this computer. No effects were applied.',
+      { effectsApplied: false }
+    )
   }
   // A reused agent keeps its own provider; a paired server decides by its own router.
   if (params.terminal || params.on) {

@@ -1,0 +1,147 @@
+"""Job movido leva as variáveis do pedido, ou fica na VPS; segredo e valor nunca saem. Sem rede: o `ssh` falso roda o lado do
+Mac aqui mesmo, com o ambiente vazio como num ssh de verdade. Uso: python3 mac-env.py [caminho do vps-heavy]"""
+import json, os, runpy, subprocess, sys, tempfile, time
+from pathlib import Path
+
+SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
+GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
+SECRET = "segredo-que-nunca-sai-55102"
+FAILED, CHILDREN = [], []
+
+def check(name, fn):
+    try: fn(); print("PASS " + name, flush=True)
+    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:500]}", flush=True)
+
+def main(t):
+    home, state, inner, repo = t / "home", t / "home/.cache/vps-heavy", t / "inner", t / "home/repo"
+    bin_, log = home / ".local/bin", t / "ssh.log"
+    for d in (bin_, state / "config", inner / "config", home / "roots"): d.mkdir(parents=True)
+    os.symlink(SCRIPT, bin_ / "heavy")
+    (state / "config/peers").write_text("mac mac-fake\n")
+    for k, v in (("fake-mem", 200000), ("fake-cpu", 1), ("fake-ncpu", 64), ("fake-total-mb", 256000)): (inner / k).write_text(str(v))
+    (bin_ / "ssh").write_text(f"""#!/usr/bin/env bash
+[[ " $* " == *" mac-fake "* ]] || exit 255
+echo "$*" >> {log}
+exec env -i HOME={home} PATH=/usr/local/bin:/usr/bin:/bin SHELL=/bin/bash LANG=C.UTF-8 VPS_HEAVY_NATIVE=0 HEAVY_STATE_DIR={inner} bash -c "${{!#}}"
+""")
+    (bin_ / "orca").write_text("""#!/usr/bin/env bash
+[ "$2" = lease ] || exit 0
+echo '{"id":"j1","status":"waiting"}'
+exec sleep 60
+""")
+    for tool in ("ssh", "orca"): (bin_ / tool).chmod(0o755)
+    base = {"HOME": str(home), "PATH": f"{bin_}:/usr/local/bin:/usr/bin:/bin", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
+            "HEAVY_STATE_DIR": str(state), "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_UNKNOWN_GAP_S": "0", "VPS_HEAVY_NATIVE": "1"}
+    (state / "fake-base-env.json").write_text(json.dumps(base))  # o ambiente de quem chamou, sem o que o pedido exporta
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    (repo / "check.sh").write_text(f'[ "$HEAVY_STATE_DIR" = {inner} ] && onde=mac || onde=vps\n[ $onde = vps ] && [ "$APP_MODE" = longo ] && sleep 15\necho "test onde=$onde modo=${{APP_MODE-vazio}} token=${{API_TOKEN+presente}}"\n')
+    for cmd in (["add", "-A"], ["commit", "-qm", "base"], ["remote", "add", "origin", "https://example.invalid/orca/ambiente.git"]):
+        subprocess.run([*GIT, "-C", str(repo), *cmd], check=True)
+    native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"),
+              "macLocks": [], "macProbeGapS": 1, "macPrepRetryS": 1, "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-sem-cliente"}}
+    (state / "config/native.json").write_text(json.dumps(native))
+
+    def run(**extra):
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "sh", "check.sh"], cwd=repo, env={**base, **extra}, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        CHILDREN.append(p)
+        return p
+    def moved(**extra):  # a fila do Orca nunca dá a vaga: só o Mac pode rodar
+        p = run(**extra)
+        out, err = p.communicate(timeout=60)
+        return p.returncode, out.decode(), err.decode()
+    def stays(name, **extra):  # fica esperando aqui, com o motivo pelo nome e sem o valor
+        p, row = run(**extra), None
+        until = time.monotonic() + 30
+        while time.monotonic() < until:
+            try: row = json.loads((state / "jobs" / f"{p.pid}.json").read_text())
+            except (OSError, ValueError): row = None
+            if row and name in (row.get("macWhy") or ""): break
+            time.sleep(.2)
+        p.terminate(); out, err = p.communicate(timeout=20)
+        assert row and name in (row.get("macWhy") or "") and not out, (name, row and row.get("macWhy"), out, err.decode()[-300:])
+        return row["macWhy"]
+
+    def travels():
+        rc, out, err = moved(APP_MODE="dois", SHARD="1 de 2", COREPACK_ENABLE_AUTO_PIN="0", GIT_EDITOR="true")  # as duas do shell do agente, em todo comando
+        assert (rc, out) == (0, "test onde=mac modo=dois token=\n"), (rc, out, err[-600:])
+    check("a variável do pedido chega ao comando no Mac", travels)
+
+    def without_it():
+        rc, out, err = moved()
+        assert (rc, out) == (0, "test onde=mac modo=vazio token=\n"), (rc, out, err[-600:])
+    check("sem variável do pedido vai ao Mac como antes", without_it)
+
+    def secret():
+        why = stays("API_TOKEN", API_TOKEN=SECRET)
+        assert SECRET not in why, why
+    check("segredo segura o job aqui, com o nome da variável", secret)
+
+    def local_things():
+        stays("FIXTURES_DIR", FIXTURES_DIR=str(t))
+        stays("PGHOST", PGHOST="banco-interno")
+        stays("PATH", PATH=f"{t}/ferramentas:{base['PATH']}")
+        stays("RUN_ID", RUN_ID="a1b2c3d4e5f6a7b8c9d0e1f2")
+        stays("CONTA", CONTA="550e8400-e29b-41d4-a716-446655440000")
+        stays("API_ALVO", API_ALVO="10.0.0.5:8080")
+        for name in ("ADMIN_PW", "LOGIN_OTP", "SEED_PHRASE", "MNEMONIC", "BEARER", "APP_JWT"): stays(name, **{name: "abc 123"})
+    check("caminho, serviço, PATH novo e valor com cara de chave seguram aqui", local_things)
+
+    def no_leak():
+        assert "heavy" in log.read_text()
+        rc, out, err = moved(APP_MODE="modo-unico-771")
+        assert rc == 0 and "modo=modo-unico-771" in out and "onde=mac" in out, (rc, out, err[-600:])
+        assert "modo-unico-771" not in log.read_text() and SECRET not in log.read_text(), "valor na linha de comando do ssh"
+        where = [str(p) for d in (state, inner) for p in d.rglob("*") if p.is_file() and SECRET.encode() in p.read_bytes()]
+        state_text = [str(p) for d in (state, inner) for p in d.rglob("*") if p.is_file() and p.suffix in (".json", ".jsonl", ".log") and p.name != "fake-base-env.json" and b"modo-unico-771" in p.read_bytes()]
+        procs = [v['args'][:200] for w in where if w.endswith('snap.json') for v in json.loads(Path(w).read_text()).values() if SECRET in v['args']]
+        assert not where, (where, procs)  # snap.json é o ps da máquina: mostra o processo
+        assert all("/out/" in x for x in state_text), state_text  # só a saída do próprio comando
+    check("valor não vai na linha de comando, no log nem no estado", no_leak)
+
+    def old_mac():
+        old = t / "old-heavy"
+        old.write_text(SCRIPT.read_text().replace("--env-stdin", "--sem-isso"))
+        old.chmod(0o755)
+        (bin_ / "heavy").unlink(); os.symlink(old, bin_ / "heavy")
+        p, err = run(APP_MODE="tres"), b""
+        until = time.monotonic() + 40
+        while time.monotonic() < until and p.poll() is None and not (state / "jobs" / f"{p.pid}.json").exists(): time.sleep(.2)
+        time.sleep(8)  # tempo de o Mac tentar, recusar e a fila recomeçar aqui
+        p.terminate(); out, err = p.communicate(timeout=20)
+        (bin_ / "heavy").unlink(); os.symlink(SCRIPT, bin_ / "heavy")
+        assert b"onde=mac" not in out and b"script antigo" in err and b"voltou do Mac" in err, (out, err.decode()[-600:])
+        assert not (state / "mac-bad.json").exists(), (state / "mac-bad.json").read_text()
+    check("Mac com o script antigo: o job volta sem rodar lá e sem ser marcado como ruim", old_mac)
+
+    def old_mac_running():  # move-host do dono com o job rodando: o Mac antigo não serve, e o job recomeça aqui
+        old = t / "old-heavy"
+        (bin_ / "heavy").unlink(); os.symlink(old, bin_ / "heavy")
+        try:
+            p = run(APP_MODE="longo", VPS_HEAVY_NATIVE="0")
+            row, until = state / "jobs" / f"{p.pid}.json", time.monotonic() + 30
+            while time.monotonic() < until and not (row.exists() and json.loads(row.read_text()).get("status") == "running"): time.sleep(.2)
+            m = subprocess.run([str(SCRIPT), "move-host", str(p.pid), "mac"], cwd=repo, env={**base, "VPS_HEAVY_NATIVE": "0"}, capture_output=True, text=True, timeout=60)
+            out, err = p.communicate(timeout=60)
+            assert p.returncode == 0 and b"onde=vps" in out and b"script antigo" in err, (p.returncode, m.stderr[-200:], out, err.decode()[-500:])
+        finally: (bin_ / "heavy").unlink(); os.symlink(SCRIPT, bin_ / "heavy")
+    check("move-host com o Mac antigo não encerra o job que rodava", old_mac_running)
+
+    def base_is_the_caller():  # sem o arquivo de teste: o ambiente de quem chamou é o do agente, ou o do processo pai
+        s = runpy.run_path(str(SCRIPT))
+        s["base_env"].__globals__["SD"] = None
+        child = subprocess.Popen(["sleep", "20"], env={"APP_MODE": "agente"})
+        CHILDREN.append(child)
+        time.sleep(.3)
+        assert s["base_env"]({"asker": {"pid": child.pid}}) == {"APP_MODE": "agente"}
+        got = s["env_to_send"]({"asker": None, "pid": os.getpid()})  # o pai pode já ter as variáveis do pedido (timeout, make, pnpm)
+        assert got[0] == {} and "sem agente" in (got[1] or ""), got
+    check("a base é o ambiente do agente; sem agente, o job fica aqui", base_is_the_caller)
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vh-mac-env-") as directory:
+        try: main(Path(directory))
+        finally:
+            for child in CHILDREN:
+                if child.poll() is None: child.kill()
+    sys.exit(1 if FAILED else 0)

@@ -4,6 +4,7 @@ Sem rede: o `ssh` falso roda o lado do Mac aqui, com o estado do "Mac" em outra 
 Uso: python3 mac-mao-dupla.py [caminho do vps-heavy]"""
 import json, os, runpy, subprocess, sys, tempfile, time
 from pathlib import Path
+from mac_passada import passada
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
 GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
@@ -51,14 +52,13 @@ def main(t):
     subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
               "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macCheckTimeoutS": 60,
-              "macBackCheckS": 1, "macBackDwellS": 1,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
-    (state / "config/native.json").write_text(json.dumps(native))
+    (state / "config/native.json").write_text(json.dumps(native)); (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))  # a carga real daqui não é a do Mac
     os.chdir(repo)
     s = runpy.run_path(str(SCRIPT))
-    s = s["mac_move"].__globals__  # as funções leem estes globais (o run_path devolve uma cópia)
-    conf = s["native_conf"]()
+    s = s["mac_pass"].__globals__  # as funções leem estes globais (o run_path devolve uma cópia)
+    conf, move = s["native_conf"](), passada(s)
     now = time.time()
 
     def job(**kw):  # job esperando CPU na VPS, com a vaga do Orca devolvida (o script segura)
@@ -67,20 +67,25 @@ def main(t):
         (state / "jobs/4242.json").write_text(json.dumps(d)); return d
     holder = lambda left: {"pid": 5151, "status": "running", "startedAt": time.time() - 3600 + left, "command": "bash pesado.sh", "cwd": str(repo),
                            "est": {"samples": 3, "durationS": 3600, "p90S": 3600, "memMB": 500, "cpu": 1}, "slot": 1, "lastCpuAt": now, "cpuNow": 1}
-    s["ls_rows"] = lambda maxage=30: []  # sem previsão do ls: vale quando a 1ª vaga pesada sai
+    vaga = [3000]; s["ls_rows"] = lambda maxage=30: [{"pid": 4242, "estimatedStartAt": vaga[0] and time.time() + vaga[0]}]  # quando o ls daqui diz que o job começa
 
     for x in ("mac-probe.json",): Path(s["Q"], x).unlink(missing_ok=True)
     conf = {**conf, "macProbeGapS": 0}
-    job(); s["running_jobs"] = lambda: [holder(3000)]
-    req, why = s["mac_move"]("4242", conf)
-    ok("espera CPU, a vaga daqui sai em 50 min: vai ao Mac, com o motivo", req and req["mirror"] and req["auto"] and "termina antes no Mac" in req["why"], (req, why))
-    s["running_jobs"] = lambda: [holder(5)]  # preparo de 20 s: 5 s aqui ganha
-    req, why = s["mac_move"]("4242", conf)
+    job(); s["running_jobs"] = lambda: [holder(3000)]; s["critical_overload"] = s["brake_over"] = lambda *a: None
+    req, why = move("4242", conf)
+    ok("espera CPU, a vaga daqui sai em 50 min: vai ao Mac, com o motivo", req and req["mirror"] and req["auto"] and "o Mac tem vaga e aqui espera (cpu)" in req["why"], (req, why))
+    vaga[0] = 5  # preparo de 20 s: 5 s aqui ganha
+    req, why = move("4242", conf)
     ok("a vaga daqui sai já: fica, e diz onde termina antes", req is None and (why or "").startswith("termina antes aqui"), why)
-    s["running_jobs"] = lambda: [holder(3000)]
+    s["critical_overload"] = lambda *a: ["CPU"]; ok("sobrecarga aqui nunca segura a ida", move("4242", conf)[0]); s["critical_overload"] = lambda *a: None
+    job(est={"samples": 0, "durationS": 600, "memMB": 500, "cpu": 1}); ok("comando sem histórico: vai, sem comparar", move("4242", conf)[0])
+    job(); vaga[0] = None; ok("sem previsão de quando começa aqui: vai, sem comparar", move("4242", conf)[0])
+    vaga[0] = 3000
+    job(lastWait="group", group="banco"); ok("espera a vez de um grupo do próprio dono: fica", move("4242", conf)[1] == "espera a vez do grupo banco, que é daqui")
+    for x in ("order", "cap", "exclusive", "overload"): job(lastWait=x); ok(f"espera por {x}: vai", move("4242", conf)[0])
     hist = Path(s["HIST"]); k = s["job_key"](job())
     hist.write_text(json.dumps({"t": int(now), "kind": "mac-run", "k": k, "runS": 9000, "vpsS": 600}) + "\n")
-    req, why = s["mac_move"]("4242", conf)
+    req, why = move("4242", conf)
     ok("o Mac já levou 2,5 h com este comando: fica", req is None and (why or "").startswith("termina antes aqui"), why)
     hist.write_text(json.dumps({"t": int(now), "kind": "mac-run", "k": "outro", "runS": 60, "vpsS": 600}) + "\n")
     ok("sem ida deste comando, a razão Mac ÷ VPS das outras vale", s["mac_dur"](job(), 600) == 60.0)
@@ -88,9 +93,12 @@ def main(t):
     # e2e que acabou de entrar, com a VPS livre: roda onde termina antes, pelo que cada host levou de verdade
     s["running_jobs"] = lambda: []
     pw = lambda *a, **kw: job(argv=["bash", "-c", "npx playwright test " + " ".join(a)], command="bash -c npx playwright test " + " ".join(a), lastWait=None, **kw)
-    fresco = lambda: s["mac_move"]("4242", conf, fresh=True)
+    fresco = lambda: move("4242", conf, fresh=True)
     def ido(run_s, **kw): hist.write_text(json.dumps({"t": int(now), "kind": "mac-run", "k": s["job_key"](pw("a.e2e.ts")), "proj": "app", "runS": run_s, **kw}) + "\n")
-    ido(120); req, why = fresco()
+    ido(120); pw("a.e2e.ts"); s["vps_room"], sala = (lambda *a: False), s["vps_room"]; f = state / "jobs/4242.json"
+    f.write_text(json.dumps({k: v for k, v in json.loads(f.read_text()).items() if k != "lastWait"})); r = fresco()
+    ok("e2e que acaba de entrar com a VPS cheia, ainda sem motivo de espera: vai", r[0] and "mac-err" not in (state / "brake.log").read_text(), r); s["vps_room"] = sala; pw("a.e2e.ts")
+    req, why = fresco()
     ok("VPS livre e o Mac 5x mais rápido nesta família: vai ao Mac", req and "termina antes no Mac" in req["why"], (req, why))
     s["mac_bad"](req["job"], True); ok("e2e que não rodou no Mac e passou aqui (127): não gasta outra ida", fresco() == (None, "falhou no Mac e passou na VPS há pouco")); s["mac_bad"](req["job"], False)
     ido(900); req, why = fresco()
@@ -103,16 +111,16 @@ def main(t):
     hist.write_text(json.dumps({"kind": "mac-run", "k": s["job_key"](muitos), "runS": 100, "files": 16}) + "\n")
     ok("mesma família com menos arquivos: o tempo do Mac acompanha", s["mac_dur"](muitos, 600) == 50, s["mac_dur"](muitos, 600))
     ok("`env A=b` na frente não muda a família", len({s["job_key"]({"argv": [*x, "bash", "scripts/build.sh"], "command": "", "cwd": str(repo)}) for x in ([], ["env", "P=1"], ["env", "P=2", "Q=3"])}) == 1)
-    job(lastWait=None); ok("quem não é e2e: na entrada o planejador do Orca escolhe", fresco() == (None, None))
     hist.unlink(); job()
     # quem está a caminho conta na folga do Mac; quem já roda lá não segura os outros
     (Path(s["MOVE"]) / str(os.getpid())).write_text("{}")
     gone = Path(s["JOBS"]) / f"{os.getpid()}.json"
     s["running_jobs"] = lambda: [holder(3000)]
     moved = lambda **kw: gone.write_text(json.dumps({"pid": os.getpid(), "status": "moved", "est": {"memMB": 300000, "cpu": 1}, "movedTo": {"peer": "mac"}, **kw}))
-    def busy(): (Path(s["Q"]) / "mac-probe.json").unlink(missing_ok=True); return s["mac_move"]("4242", conf)[1] == "Mac sem folga: memória baixa"
+    def busy(): (Path(s["Q"]) / "mac-probe.json").unlink(missing_ok=True); return "memória: precisa de" in (move("4242", conf)[1] or "")
+    teto = lambda n: (mac / "config/max-jobs").write_text(str(n)); teto(1)  # com teto maior iria como sucessor
     moved(status="waiting"); ok("outro a caminho toma a memória que falta: espera", busy())
-    moved(status="waiting", est={"memMB": 100, "cpu": 1}); ok("outro a caminho e o Mac tem lugar para os dois: vai junto", not busy())
+    moved(status="waiting", est={"memMB": 100, "cpu": 1}); teto(2); ok("outro a caminho e o Mac tem lugar para os dois: vai junto", not busy()); teto(1)
     moved(movedAt=time.time()); ok("saiu daqui agora e o Mac ainda não o mostrou: segue contando", busy())
     moved(movedAt=time.time(), macState="rodando no Mac"); ok("o que já roda no Mac não conta de novo", not busy())
     moved(); ok("marca de wrapper antigo, sem hora: não conta", not busy())
@@ -121,17 +129,22 @@ def main(t):
     (Path(s["MOVE"]) / str(os.getpid())).unlink()
     pr = Path(s["Q"]) / "mac-probe.json"
     pr.write_text(json.dumps({"t": time.time()}))
-    ok("outro wrapper sondou o Mac há pouco: espera o intervalo", s["mac_move"]("4242", {**conf, "macProbeGapS": 60}) == (None, None))
+    ok("outro wrapper sondou o Mac há pouco: espera o intervalo", move("4242", {**conf, "macProbeGapS": 60}) == (None, None))
     pr.unlink()
     job(argv=["bash", "-c", "npx vitest run && npm run build"], command="bash -c npx vitest run && npm run build")
-    req, why = s["mac_move"]("4242", conf)
+    req, why = move("4242", conf)
     ok("build (macDeny) fica na VPS mesmo em repo de macMoveRepos", req is None and "macDeny" in (why or ""), why)
     job(macBack=True)
-    ok("já voltou do Mac uma vez: não vai de novo", s["mac_move"]("4242", conf) == (None, None))
-    job(movedFrom="vps")
-    ok("veio de outro host: não vai de novo", s["mac_move"]("4242", conf) == (None, None))
+    ok("já voltou do Mac uma vez: não vai de novo", move("4242", conf) == (None, "já voltou do Mac"))
     job(backing=True)
     ok("voltando ao outro host: não começa", s["start"]("4242", 1) is False)
+    # a volta: só quando a VPS começaria o job de verdade, e sem chamar mais do que cabe
+    volta = lambda run, **kw: (s.__setitem__("running_jobs", lambda: run), s["vps_room"](job(**kw)))[1]
+    ok("VPS vazia: volta", volta([])); ok("exclusivo rodando aqui: não volta", not volta([{**holder(900), "exclusive": True}]))
+    ok("rápido com o grupo ocupado aqui: não volta", not volta([{**holder(900), "group": "e2e"}], group="e2e", lane="fast") and volta([], lane="fast"))
+    ok("grupo ocupado aqui: não volta", not volta([{**holder(900), "group": "e2e"}], group="e2e"))
+    (state / "config/max-jobs").write_text("1"); x = {**job(), "pid": 5152}; s["running_jobs"] = lambda: []
+    ok("uma vaga e outro já voltando: não chama o segundo", not s["vps_room"](job(), [x])); (state / "config/max-jobs").unlink()
     # quantos e2e juntos: pela máquina, não por um número fixo
     e2e = lambda pid, cmd="bash scripts/web.sh", **kw: {"pid": pid, "status": "running", "group": "e2e", "startedAt": time.time() - 900, "command": cmd, "cwd": str(repo),
                                "argv": cmd.split(), "est": {"samples": 3, "durationS": 3600, "p90S": 3600, "memMB": 2000, "cpu": 2}, "slot": 1, "lastCpuAt": now, "cpuNow": 2, "rssMB": 2000, **kw}
@@ -201,8 +214,10 @@ def main(t):
     try:
         running = lambda st, p: (json.loads((st / f"jobs/{p}.json").read_text()) if (st / f"jobs/{p}.json").exists() else {}).get("status") == "running"
         ok("um job roda no Mac e outro na VPS", until(lambda: running(mac, mhold.pid) and running(state, vhold.pid), 30))
-        bad = s["mac_ready"](conf, "mac-fake", 100, 0, None, False, False, True)
-        ok("Mac com o teto cheio: a ida geral não vai", "fila do Mac cheia (1 de 1)" in bad, bad)
+        j = lambda p: {"pid": p, "command": "npx vitest run", "argv": ["npx", "vitest", "run"], "cwd": str(repo), "est": {"samples": 3, "memMB": 100, "cpu": 0, "durationS": 60}}
+        ok("Mac com o teto cheio pela fila de lá: vai um sucessor por vaga", s["mac_ready"](conf, "mac-fake", j(1)) == [], s["mac_ready"](conf, "mac-fake", j(1)))
+        bad = s["mac_ask"](conf, "mac-fake", [j(1)], [j(2)])["bad"]["1"]
+        ok("teto cheio e o sucessor já a caminho: ninguém mais vai", bad == ["fila do Mac cheia (2 de 1)"], bad)
         w = subprocess.Popen([str(SCRIPT), "--", "bash", "scripts/build.sh"], cwd=repo, env=env,  # com dedupe: depois do execv o job não segue a si mesmo
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
         ok("o novo espera na VPS", until(lambda: (json.loads((state / f"jobs/{w.pid}.json").read_text()) if (state / f"jobs/{w.pid}.json").exists() else {}).get("status") == "waiting", 30))

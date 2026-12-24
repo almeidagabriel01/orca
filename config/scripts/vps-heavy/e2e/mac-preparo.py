@@ -45,11 +45,10 @@ if [ -n "$NO_MAC" ]; then case " $* " in *" fetch "*)
 esac; fi
 exec "$REAL_GIT" "$@"
 '''.replace("SLOW_S", str(SLOW))
-# fila do Orca: dá o Mac a quem pode ir; com `so-mac`, não dá vaga na VPS
+# fila do Orca: com `so-mac`, não dá vaga
 FAKE_ORCA = r'''#!/usr/bin/env bash
 [ "$2" = lease ] || exit 0
-case " $* " in *" --mac-capable "*) echo '{"id":"j'$$'","status":"running","host":"mac"}';;
-*) if [ -e "$T/so-mac" ]; then echo '{"id":"j'$$'","status":"waiting"}'; else echo '{"id":"j'$$'","status":"running","host":"vps"}'; fi;; esac
+if [ -e "$T/so-mac" ]; then echo '{"id":"j'$$'","status":"waiting"}'; else echo '{"id":"j'$$'","status":"running"}'; fi
 exec sleep 120
 '''
 
@@ -75,7 +74,7 @@ def main(t, part):
     def commit(name, text="x\n"): (repo / name).write_text(text); git("-C", repo, "add", "-A"); git("-C", repo, "commit", "-qm", name); return git("-C", repo, "rev-parse", "HEAD")
     commit("a.test.ts"); git("clone", "-q", repo, clone); git("-C", clone, "remote", "set-url", "origin", origin)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"),
-              "macLocks": [], "macPrepRetryS": 3, "macProbeGapS": 0, "macCheckTimeoutS": 60, "macMoveAll": False,
+              "macLocks": [], "macPrepRetryS": 3, "macProbeGapS": 1, "macCheckTimeoutS": 60,
               "tune": {"maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa", "warnS": 0}, "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
     (state / "config/native.json").write_text(json.dumps(native)); (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))
     os.chdir(repo)
@@ -129,20 +128,16 @@ def main(t, part):
     def livre():
         commit("b"); (t / "slow").write_text(""); t0 = time.time(); p, o = job()
         ok("VPS com vaga: o job comum roda aqui, sem preparar o Mac", until(lambda: p.poll() is not None, SLOW - 5) and f"rodou {repo}" in said(o) and not (t / "slow.pid").exists(), (time.time() - t0, said(o)))
-        (t / "slow").unlink(); (t / "so-mac").write_text(""); p, o = job()
-        ok("VPS cabe, mas a fila do Orca não dá a vaga daqui: aí vai ao Mac", until(lambda: p.poll() is not None, 60) and f"rodou {t}/mirrors" in said(o), said(o))
 
     def abriu():
         commit("b"); (t / "slow").write_text(""); k, _ = job(cmd=["sleep", "60"]); until(lambda: row(k).get("status") == "running", 10)
         (state / "fake-mem").write_text("100"); p, o = job()
         ok("VPS cheia: prepara o Mac", until(lambda: (t / "slow.pid").exists(), 15), said(o))
-        q, o2 = job("--priority", cmd=["npx", "outro", "vitest"]); until(lambda: row(q).get("reason"), 8); a = row(p)
+        q, o2 = job("--priority", cmd=["sh", "-c", "echo aqui; exit 0"]); until(lambda: row(q).get("reason"), 8); a = row(p)
         ok("o ls diz há quanto tempo prepara", "preparando o Mac há " in (a.get("reason") or "") and a["wait"]["code"] == "mac-prep", a.get("reason"))
         (state / "fake-mem").write_text("200000"); t0 = time.time()
-        ok("a VPS abriu vaga: larga o preparo e roda aqui", until(lambda: p.poll() is not None, 14) and f"rodou {repo}" in said(o), (time.time() - t0, said(o)))
-        ok("cortar o ssh encerra o git do lado do Mac", until(lambda: not slow_alive(), 5), slow_alive())
-        ok("largar o preparo não conta como falha", s["prep_fails"]() == {}, s["prep_fails"]())
-        ok("o outro job também rodou", until(lambda: q.poll() is not None, 10), said(o2))
+        ok("a VPS abriu vaga no meio do preparo: não larga, termina no Mac", until(lambda: p.poll() is not None, SLOW + 40) and f"rodou {t}/mirrors" in said(o) and f"rodou {repo}" not in said(o), (time.time() - t0, said(o)))
+        ok("a vaga que abriu aqui é de quem está na fila", until(lambda: q.poll() is not None, 25), (row(q).get("reason"), row(q).get("wait"), row(p).get("wait"), said(o2)))
 
     def presa():  # sem histórico, o job que prepara o Mac parecia "subindo" e segurava o seguinte
         commit("b"); (state / "fake-est.json").write_text("{}"); (t / "so-mac").write_text(""); (t / "slow").write_text(""); p, o = job()

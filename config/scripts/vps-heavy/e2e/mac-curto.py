@@ -3,6 +3,7 @@ Sem rede: o `ssh` falso roda o lado do Mac aqui, com o estado do "Mac" em outra 
 Uso: python3 mac-curto.py [caminho do vps-heavy]"""
 import json, os, re, runpy, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
+from mac_passada import passada
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
 GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
@@ -61,23 +62,21 @@ def main(t, part):
     subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
               "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macPrepRetryS": 60, "macCheckTimeoutS": 60, "macProbeGapS": 0,
-              "macBackCheckS": 1, "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
+              "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
     (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))
     (state / "config/native.json").write_text(json.dumps(native))
     os.chdir(repo)
-    s = runpy.run_path(str(SCRIPT))["mac_move"].__globals__  # as funções leem estes globais (o run_path devolve uma cópia)
+    s = runpy.run_path(str(SCRIPT))["mac_pass"].__globals__  # as funções leem estes globais (o run_path devolve uma cópia)
     conf, now = s["native_conf"](), time.time()
 
     def job(dur=30, argv=("npx", "vitest", "run", "a.test.ts"), **kw):
         d = {"pid": 4242, "status": "waiting", "lane": "fast", "cwd": str(repo), "argv": list(argv), "command": " ".join(argv), "lastWait": "pressure",
              "queuedAt": now, "est": {"samples": 3, "durationS": dur, "memMB": 500, "cpu": 1}, **kw}
         (state / "jobs/4242.json").write_text(json.dumps(d)); return d
-    def running(left): return {"pid": 5151, "status": "running", "lane": "fast", "oneProc": True, "slot": 1, "startedAt": time.time() - 600 + left, "command": "tsc", "cwd": str(repo),
-                               "est": {"samples": 3, "durationS": 600, "p90S": 600, "memMB": 500, "cpu": 1}, "lastCpuAt": time.time(), "cpuNow": 1}
-    move = lambda **kw: s["mac_move"]("4242", conf, **kw)
-    s["fast_pressure"], s["fast_waiters"] = (lambda: ["CPU PSI 74%"]), (lambda: ["4242"])
-    ends = lambda *left: s.__setitem__("running_jobs", lambda: [running(x) for x in left])
+    passa = passada(s); move = lambda: passa("4242", conf)
+    s["critical_overload"] = s["brake_over"] = lambda *a: None
+    ends = lambda left: s.__setitem__("ls_rows", lambda maxage=30: [{"pid": 4242, "estimatedStartAt": time.time() + left}])  # quando o ls daqui diz que o job começa
     setup = state / "mac-setup.json"
     src = lambda: s["mac_source"](conf, job(600)["argv"], job(600))
     fails = lambda: json.loads((state / "mac-fail.json").read_text()) if (state / "mac-fail.json").exists() else {}
@@ -97,12 +96,9 @@ def main(t, part):
     def quem_vai():
         ends(300); job()
         req, why = move()
-        ok("faixa rápida cheia, espelho quente: o job de 30 s vai ao Mac", req and "termina antes no Mac" in req["why"], (req, why))
+        ok("faixa rápida cheia, espelho quente: o job de 30 s vai ao Mac", req and "o Mac tem vaga" in req["why"], (req, why))
         job(lastWait="order"); ok("atrás de outro rápido: também vai", move()[0])
-        job(); s["fast_waiters"] = lambda: ["7001", "4242"]
-        (state / "jobs/7001.json").write_text(json.dumps({**job(200), "pid": 7001})); job(); ends(1)
-        ok("a vaga sai já, mas há um de 200 s na frente: vai", move()[0])
-        s["fast_waiters"] = lambda: ["4242"]; (state / "jobs/7001.json").unlink()
+        job(priority=True); ok("prioridade: também vai", move()[0])
 
     def quem_fica():
         def fica(name, want):  # want: trecho do motivo; None: nem é candidato
@@ -110,13 +106,10 @@ def main(t, part):
         old = setup.read_text(); warm = json.loads(old); warm[f"{src()['key']}/s0"]["s"] = 60; setup.write_text(json.dumps(warm))  # folga de 40 s: máquina lenta não muda o resultado
         job(); ends(20)
         req, why = move(); setup.write_text(old); ok("a vaga rápida sai antes do preparo: fica", req is None and "termina antes aqui" in (why or ""), (req, why))
-        s["fast_pressure"] = lambda: []; ends(300); s["fast_slots"] = lambda: 2; job(lastWait="order")
-        fica("VPS com vaga rápida: fica", "termina antes aqui")
-        s["fast_pressure"] = lambda: ["CPU"]
-        job(lastWait=None); fica("ainda não esperou: fica", None); ok("acabou de entrar: fica", move(fresh=True) == (None, None))
-        job(priority=True); fica("prioridade: fica", None)
-        job(exclusive=True); fica("exclusivo: fica", None)
-        job(argv=("npx", "vitest", "run", "/tmp/x.test.ts")); fica("cita /tmp: fica", "depende de /tmp/x.test.ts")
+        ends(300); job(lastWait=None); fica("ainda não esperou: fica", None)
+        job(lastWait="ramp"); fica("espera de segundos: fica", None)
+        job(exclusive=True); fica("exclusivo: fica", "exclusivo")
+        job(argv=("npx", "vitest", "run", "/tmp/x.test.ts")); fica("cita um arquivo de /tmp que não existe: fica", "/tmp/x.test.ts: não é arquivo comum")
         job(argv=("sh", "-c", "npx vitest run a.test.ts && npm run deploy")); fica("macDeny: fica", "macDeny")
         job(); (mac / "fake-mem").write_text("100"); fica("Mac sem memória: fica", "Mac sem folga"); (mac / "fake-mem").write_text("200000")
         slow = json.loads(old); slow["_cold"] = {src()["key"]: 240}; setup.write_text(json.dumps(slow))
@@ -138,7 +131,7 @@ def main(t, part):
         ok("falha repetida: uma linha no ls com repositório, quantas, desde quando e o erro", "falhou 2 vezes desde" in line and real in line, ls())
         at = s["prep_retry"](conf, src()["url"])[0]
         ok("a espera cresce: 60 s, depois 120 s", 110 < at - time.time() <= 120, at - time.time())
-        ends(9000); job(600, lane=None, lastWait="cpu"); s["vps_start"] = lambda *_: time.time() + 9000
+        ends(9000); job(600, lane=None, lastWait="cpu")
         req, why = move(); ok("durante a espera nenhum job tenta de novo, e diz por quê", req is None and "preparo no Mac falhou" in (why or ""), (req, why))
         bun_ok.write_text("")
         m = s["mac_mirror"](conf, src()); os.close(m["lock"]); (state / "jobs/4242.json").unlink(missing_ok=True)
@@ -164,7 +157,7 @@ def main(t, part):
 
     def ponta_a_ponta():  # o Mac reprova (NO_MAC), a VPS confere: um teste que só falha lá não volta vermelho a quem pediu
         (state / "jobs/4242.json").unlink(missing_ok=True); (state / "config/fast-slots").write_text("1")
-        (state / "config/native.json").write_text(json.dumps({**native, "macBackCheckS": 0}))  # nenhuma ida cabe em 2 × 0 s: a que acaba antes da 1ª conferência (5 s) também ensina
+        (state / "config/native.json").write_text(json.dumps(native))
         bun_ok.write_text(""); os.close(s["mac_mirror"](conf, src())["lock"]); (state / "jobs/4242.json").unlink()
         (state / "fake-est.json").write_text(json.dumps({"sleep": {"durationS": 60, "memMB": 100, "cpu": 1}, "vitest": {"durationS": 30, "memMB": 100, "cpu": 1}}))
         for k, v in (("fake-cpu", 64), ("fake-load", 141), ("fake-brake.json", '{"cpu": 60, "load": 2.2, "availMB": 200000}')): (state / k).write_text(str(v))  # pressão: 1 rápido por vez
@@ -205,7 +198,7 @@ def main(t, part):
         pid = os.getpid()
         def vai(*argv, cwd=repo):
             why = []; d = {**job(600, argv), "pid": pid, "cwd": str(cwd), "lane": None}
-            return bool(s["mac_source"](conf, list(argv), d, why, timed=True)) or (why or ["?"])[0]
+            return bool(s["mac_source"](conf, list(argv), d, why)) or (why or ["?"])[0]
         teste = ("npx", "vitest", "run", "a.test.ts")
         def com(**kw):
             os.environ.update(kw)
@@ -237,7 +230,7 @@ def main(t, part):
         pid = os.getpid(); (repo / "agente").mkdir(); (repo / "scripts").mkdir()
         def vai(*argv):
             why = []; d = {**job(600, argv), "pid": pid, "lane": None}
-            return bool(s["mac_source"](conf, list(argv), d, why, timed=True)) or (why or ["?"])[0]
+            return bool(s["mac_source"](conf, list(argv), d, why)) or (why or ["?"])[0]
         fora = t / "venv"; (fora / "bin").mkdir(parents=True); (fora / "bin/python").write_text("#!/bin/sh\n"); (fora / "bin/python").chmod(0o755)
         (repo / ".gitignore").write_text("agente/.venv\nnode_modules/\n")
         def script(nome, corpo): (repo / f"scripts/{nome}").write_text("#!/usr/bin/env bash\n" + corpo)
@@ -271,7 +264,7 @@ def main(t, part):
     def familia():  # comandos parecidos que só falham no Mac não gastam uma ida cada um
         def vai(arq):
             why = []; a = ["npx", "vitest", "run", "--bail", arq]
-            return bool(s["mac_source"](conf, a, {**job(600, a), "lane": None}, why, timed=True)) or (why or ["?"])[0]
+            return bool(s["mac_source"](conf, a, {**job(600, a), "lane": None}, why)) or (why or ["?"])[0]
         base = s["repo_key"]("git@example.invalid:time/caixinha.git"); bad, hist = state / "mac-bad.json", state / "history.jsonl"
         marca = lambda *arqs: bad.write_text(json.dumps({f"{base}  npx vitest run --bail {a}": time.time() for a in arqs}))
         marca("a.test.ts"); ok("um só comando falhou: o parecido ainda tenta", vai("z.test.ts") is True, vai("z.test.ts"))
@@ -286,58 +279,47 @@ def main(t, part):
         hist.write_text(json.dumps({"kind": "mac-run", "rc": 0, "k": "scripts/t.sh {playwright,test} d", "proj": "app", "cwd": str(repo)}) + "\n")
         ok("o sucesso do script no Mac conta, com a chave do histórico", not fam(("scripts/t.sh a", "scripts/t.sh b"), "scripts/t.sh c")); bad.unlink(); hist.unlink()
 
-    def motivos():  # a vez de sondar, a previsão sob reserva e o motivo no histórico
+    def motivos():  # a vez de sondar e o motivo no histórico
         espera = lambda: job(600, lane=None, lastWait="cpu")
         probe, ler = state / "mac-probe.json", lambda: json.loads((state / "jobs/4242.json").read_text())
-        s["vps_start"] = lambda *_: time.time() + 9000; bun_ok.write_text(""); com = {**conf, "macProbeGapS": 60}
-        job(600, ("sh", "-c", "npx vitest run && npm run deploy"), lane=None, lastWait="cpu")
-        probe.unlink(missing_ok=True); s["mac_move"]("4242", com)
-        ok("quem não pode ir não gasta a vez de sondar dos outros", not probe.exists())
-        espera(); probe.write_text(json.dumps({"t": time.time()})); r = s["mac_move"]("4242", com)
-        ok("perdeu a vez: tenta de novo no próximo intervalo, não depois da espera longa", r == (None, None) and s.get("MAC_TURN") == [True])
-        probe.unlink(); r = s["mac_move"]("4242", com); ok("a vez é dele: vai", r[0] and s.get("MAC_TURN") == [False] and probe.exists(), r)
-        job(600, lane=None, lastWait="ramp")
-        for _ in range(3): s["mac_move"]("4242", conf)
-        for hora in ("10:15", "10:16"): s["mac_book"]("4242", conf, None, f"termina antes aqui (VPS ~{hora})")
-        w = ler()["macWhys"]; ok("cada motivo entra uma vez, sem contar a hora", len(w) == 2 and "ramp" in w[0] and "10:15" in w[1], w)
+        ends(9000); bun_ok.write_text(""); com = {**conf, "macProbeGapS": 60}
+        espera(); probe.write_text(json.dumps({"t": time.time()})); r = passa("4242", com)
+        ok("sondaram o Mac há pouco: espera o próximo intervalo", r == (None, None), r)
+        probe.unlink(); r = passa("4242", com); ok("passou o intervalo: vai", r[0] and probe.exists(), r)
+        espera(); [s["mark_native"]("4242", macWhy=f"termina antes aqui (VPS ~{h})") for h in ("10:15", "10:16")]; s["mark_native"]("4242", macWhy="Mac sem folga: x")
+        w = ler()["macWhys"]; ok("cada motivo entra uma vez, sem contar a hora", len(w) == 2 and "10:15" in w[0] and "folga" in w[1], w)
         ok("o motivo vai na linha do histórico", s["job_facts"](ler())["macWhy"] == w)
         ok("sem espera nem motivo, a linha não ganha campo", "macWhy" not in s["job_facts"]({}))
-        s["running_jobs"] = lambda: [running(5)]; s["fast_pressure"] = lambda: []; s["fast_slots"] = lambda: 1; job(lastWait="starve")
-        s["starve_hold"] = lambda d, run=None: {"code": "starve", "pid": 7001}; s["vps_start"] = lambda p, now: now + 500 if str(p) == "7001" else now
-        ini = s["fast_start"]("4242", time.time()) - time.time()
-        ok("rápido preso pela reserva: a previsão é o começo do dono dela, não a primeira vaga", 490 < ini < 510, ini)
-        s["fast_slots"] = lambda: 2; ini = s["fast_start"]("4242", time.time()) - time.time()
-        ok("com vaga rápida livre, a reserva não conta", ini < 490, ini)
-        s["mac_source"] = lambda *a, **k: a[3].append("Mac não respondeu à sonda"); espera(); probe.unlink(missing_ok=True); s["mac_move"]("4242", com)
-        ok("Mac fora do ar: a sonda sem resposta também gasta o intervalo", probe.exists())
+        espera(); probe.unlink(missing_ok=True); (bin_ / "ssh").rename(t / "ssh"); (bin_ / "ssh").write_text("#!/bin/sh\nexit 255\n"); (bin_ / "ssh").chmod(0o755)
+        d = ler(); src = s["mac_elig"]; s["mac_elig"] = lambda *a: ({**{k: "x" for k in ("url", "key", "stamp", "job")}, "getS": 1, "sim": False, "docker": False, "verify": True}, None)
+        r = passa("4242", com); s["mac_elig"] = src; (t / "ssh").rename(bin_ / "ssh")
+        ok("Mac fora do ar: fica com o motivo, e a sonda sem resposta também gasta o intervalo", r == (None, "Mac sem folga: Mac não respondeu") and probe.exists(), r)
 
-    def juntos():  # vários a caminho: a folga do Mac desconta quem ainda não chegou
+    def juntos():  # uma passada só decide por todos
         for f in list((state / "jobs").iterdir()) + list((state / "move").iterdir()): f.unlink()
-        s["vps_start"] = lambda *_: time.time() + 9000; bun_ok.write_text(""); book = lambda p, r: s["mac_book"](str(p), conf, *r)
-        kids = [subprocess.Popen(["sleep", "60"]) for _ in range(6)]
+        bun_ok.write_text(""); s["ls_rows"] = lambda maxage=30: []; s["mirror_slots"] = lambda *a: range(9)  # espelho não limita aqui
+        kids = [subprocess.Popen(["sleep", "90"]) for _ in range(6)]
         try:
             def fila(n, **kw):
                 for f in list((state / "jobs").iterdir()) + list((state / "move").iterdir()): f.unlink()
-                for k in kids[:n]: (state / f"jobs/{k.pid}.json").write_text(json.dumps({**job(600, lane=None, lastWait="cpu", **kw), "pid": k.pid}))
-                (state / "jobs/4242.json").unlink(missing_ok=True); (state / "mac-probe.json").unlink(missing_ok=True)
-                return [book(k.pid, s["mac_move"](str(k.pid), conf)) for k in kids[:n]]
-            gone = lambda rs: sum(bool(q) for q, _ in rs)
-            rs = fila(3); ok("Mac com lugar: os três vão, sem esperar um pelo outro", gone(rs) == 3, rs)
+                d = job(600, lane=None, lastWait="cpu", **kw); (state / "jobs/4242.json").unlink(); mac_ = s["mac_elig"](conf, d["argv"], d)[0]
+                for k in kids[:n]: (state / f"jobs/{k.pid}.json").write_text(json.dumps({**d, "pid": k.pid, "mac": mac_}))
+                (state / "mac-probe.json").unlink(missing_ok=True); s["read_order"] = lambda: [str(k.pid) for k in kids[:n]]
+                s["mac_pass"](kids[0].pid, conf)
+                return [((state / f"move/{k.pid}").exists(), json.loads((state / f"jobs/{k.pid}.json").read_text()).get("macWhy")) for k in kids[:n]]
+            foi = lambda rs: [q for q, _ in rs]
+            rs = fila(3); ok("Mac com lugar: os três vão na mesma passada", foi(rs) == [True] * 3, rs)
             (mac / "fake-mem").write_text("9999"); free = json.loads(subprocess.run([str(SCRIPT), "ls", "--json"], capture_output=True, text=True, env={**env, "HEAVY_STATE_DIR": str(mac), "VPS_HEAVY_NATIVE": "0"}).stdout)["capacity"]["freeMB"]
-            est = {"samples": 3, "durationS": 600, "memMB": int(free / 3.5), "cpu": 1}
-            rs = fila(5, est=est); ok("memória para três: vão três, nunca cinco", gone(rs) == 3 and rs[-1][1] == "Mac sem folga: memória baixa", rs)
+            est = {"samples": 3, "durationS": 600, "memMB": int(free / 3.5), "cpu": 1}; (mac / "config/max-jobs").write_text("3")
+            rs = fila(5, est=est); ok("memória para três: vão os três primeiros da fila, nunca cinco", foi(rs) == [True] * 3 + [False] * 2 and "memória: precisa de" in rs[-1][1], rs)
             (mac / "fake-mem").write_text("200000"); (mac / "config/max-jobs").write_text("2")
-            rs = fila(4); ok("duas vagas no Mac: vão dois", gone(rs) == 2 and "fila do Mac cheia" in rs[-1][1], rs)
+            rs = fila(4); ok("duas vagas no Mac: vão dois", foi(rs) == [True] * 2 + [False] * 2 and "fila do Mac cheia" in rs[-1][1], rs)
+            (state / "mac-probe.json").unlink(); s["mac_pass"](kids[2].pid, conf)
+            ok("a passada seguinte conta quem ainda está a caminho", not (state / f"move/{kids[2].pid}").exists())
             (mac / "config/max-jobs").unlink()
-            a, b = kids[0].pid, kids[1].pid; fila(0)
-            for p in (a, b): (state / f"jobs/{p}.json").write_text(json.dumps({**job(600, lane=None, lastWait="cpu", macWhy="motivo velho"), "pid": p}))
-            (state / "jobs/4242.json").unlink(); ra = s["mac_move"](str(a), conf); (state / "mac-probe.json").unlink(); rb = s["mac_move"](str(b), conf)
-            ok("os dois contaram antes de marcar: só um vai, o outro refaz a conta", book(a, ra)[0] and book(b, rb)[0] is None, (ra, rb))
-            why = lambda p: json.loads((state / f"jobs/{p}.json").read_text())["macWhy"]
-            ok("o motivo velho sai do ls: um foi, o outro diz o motivo de agora", why(a) is None and "nesta conferência" in why(b), (why(a), why(b)))
-            sim = [{**job(600, ("maestro", "test", "x")), "pid": a}]
             s["tune"] = (lambda t0: lambda k: "maestro" if k == "simUseRx" else t0(k))(s["tune"])
-            ok("dois simuladores nunca vão juntos", "simulador" in str(s["mac_ready"](conf, "mac-fake", 1, sim=True, going=sim)))
+            sim = [{**job(600, ("maestro", "test", x)), "pid": k.pid} for x, k in zip("ab", kids)]
+            bad = s["mac_ask"](conf, "mac-fake", sim)["bad"]; ok("dois simuladores nunca vão juntos", bad[str(kids[0].pid)] == [] and "simulador" in str(bad[str(kids[1].pid)]), bad)
         finally: [k.kill() for k in kids]
 
     for f in {"escolha": (espelho_quente, quem_vai, quem_fica), "preparo": (npm_e_git, preparo_que_falha, checkout_que_falha), "ponta": (ponta_a_ponta,), "pesado": (pesado_que_falha,), "ida": (recusa_antes, juntos), "motivo": (programa_de_fora, familia, motivos)}[part]: section(f)

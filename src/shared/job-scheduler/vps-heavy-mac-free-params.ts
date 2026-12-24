@@ -14,7 +14,7 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     0,
     'mac',
     'Mirrors per repo',
-    'At most this many mirrors per repo. 0 = from the Mac: its queue slots, within the total limit.',
+    'At most this many mirrors per repo. 0 = from the Mac: twice its queue slots, within the total limit.',
     { min: 0, step: 1 }
   ),
   num(
@@ -94,37 +94,21 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     true,
     'mac',
     'Send waiting jobs to the Mac',
-    'A job that waits here for a resource (slot, CPU, memory, brake, measurement, slowness) goes to the Mac on its own when it ends earlier there, counting the mirror setup and the Mac duration of past runs. Off: only macMoveGroups.'
+    'When the Mac has room it takes, in one pass, every waiting job that can go and fits there. With a real forecast on both hosts, a job that ends earlier here stays. Off: only macMoveGroups.'
   ),
   bool(
     'macBack',
     true,
     'mac',
     'Bring jobs back from the Mac',
-    'A job sent to the Mac that still waits in the Mac queue comes back here when this host has room and it ends earlier here. At most one trip there and one back per job.'
-  ),
-  num(
-    'macBackDwellS',
-    0,
-    'mac',
-    'Wait on the Mac before coming back',
-    'How long a sent job must wait in the Mac queue before it can come back. 0 = twice the check interval, at least 60 s.',
-    { min: 0, step: 10, unit: 's' }
-  ),
-  num(
-    'macBackCheckS',
-    30,
-    'mac',
-    'Mac queue check interval',
-    'How often this host reads the Mac queue for a job it sent there.',
-    { min: 5, step: 5, unit: 's' }
+    'A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. At most one trip there and one back per job.'
   ),
   num(
     'macProbeGapS',
     5,
     'mac',
-    'Gap between Mac probes',
-    'Waiting jobs probe the Mac one at a time, at most once per this interval, so they do not all open ssh at once.',
+    'Gap between Mac passes',
+    'How often this host asks the Mac what fits and decides, for all jobs at once, who goes and who comes back.',
     { min: 0, step: 1, unit: 's' }
   ),
   num(

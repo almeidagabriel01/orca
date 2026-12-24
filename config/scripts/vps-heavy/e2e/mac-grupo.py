@@ -3,6 +3,7 @@ Sem rede: o `ssh` falso roda o lado do Mac aqui, com o estado do "Mac" em outra 
 Uso: python3 mac-grupo.py [caminho do vps-heavy]"""
 import fcntl, json, os, runpy, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
+from mac_passada import passada
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
 GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
@@ -57,17 +58,17 @@ def main(t):
     def conf_set(**kw): (state / "config/native.json").write_text(json.dumps({**native, **kw}))
     conf_set()
     os.chdir(repo)
-    s = runpy.run_path(str(SCRIPT))
+    s = runpy.run_path(str(SCRIPT))["mac_pass"].__globals__; move = passada(s)
 
     def job(argv, **kw):  # job esperando só a vaga do grupo e2e (direto no estado, para o mac_move)
         d = {"pid": 4242, "status": "waiting", "cwd": str(repo), "argv": argv, "command": " ".join(argv), "lastWait": "group",
              "queuedAt": time.time(), "est": {"samples": 3, "durationS": 600, "memMB": 500, "cpu": 1}, **kw}
         (state / "jobs/4242.json").write_text(json.dumps(d))
-    gm = lambda **kw: s["mac_move"]("4242", {**s["native_conf"](), **kw})
+    gm = lambda **kw: move("4242", {**s["native_conf"](), **kw})
     job(["bash", "-c", "scripts/e2e.sh"])
     req, why = gm()
     ok("repo em macMoveRepos, Mac livre: pede o move-host pelo espelho", req and req["mirror"] and req["auto"] and why is None, (req, why))
-    ok("macMoveGroups vazio desliga", gm(macMoveGroups=[]) == (None, None))
+    ok("macMoveGroups e macMoveAll desligados: fica", gm(macMoveGroups=[], macMoveAll=False) == (None, "macMoveAll desligado"))
     ok("repo fora de macMoveRepos: fica, com o motivo", gm(macMoveRepos=[]) == (None, "repositório fora de macMoveRepos"))
     job(["bash", "/tmp/cx/p604.sh"], group="e2e")
     ok("comando com arquivo de /tmp da VPS: fica", gm() == (None, "depende de /tmp/cx/p604.sh, que só existe na VPS"), gm())
@@ -113,7 +114,7 @@ def main(t):
     (mac / "fake-total-mb").write_text("16000"); (mac / "fake-mem").write_text("7000")  # margem de ~2,4 GB: livres ~4,5 GB
     ok("macOS com 4,5 GB livres recebe 2 GB de fora do Docker + 1,1 GB da VM, não os 10,3 GB", gm()[0] is not None, gm())
     (mac / "fake-mem").write_text("4500")
-    ok("macOS sem lugar para a parte dele: fica", "memória baixa" in (gm()[1] or ""), gm())
+    ok("macOS sem lugar para a parte dele: fica", "memória: precisa de" in (gm()[1] or ""), gm())
     (mac / "fake-mem").write_text("200000"); (mac / "fake-total-mb").write_text("256000")
     (mac / "history.jsonl").unlink(); (state / "history.jsonl").unlink()
     young = {"status": "running", "startedAt": time.time(), "dockerNeed": 1200, "dockerMB": 200}
@@ -121,20 +122,18 @@ def main(t):
        s["docker_pending"]([young, {**young, "startedAt": time.time() - 3600}, {**young, "status": "waiting", "dockerMB": 0}]) == 2200)
     (bin_ / "docker").unlink()
     job(["bash", "-c", "scripts/e2e.sh"], lastWait="order")
-    G = s["mac_move"].__globals__; antes, G["vps_start"] = G["vps_start"], lambda *_: time.time() + 9000
-    r = gm(); ok("pesado atrás de outros na ordem, Mac livre: vai", r[0] is not None, r); G["vps_start"] = antes
+    r = gm(); ok("pesado atrás de outros na ordem, Mac livre: vai", r[0] is not None, r)
     job(["bash", "-c", "scripts/e2e.sh"], lastWait="ramp")
     ok("espera de segundos, que não é de recurso: nada", gm() == (None, None))
     heavy = subprocess.Popen(["vps-heavy", "60"], executable="/bin/sleep")  # o ls de lá só mostra job vivo da fila
     porta = {"pid": heavy.pid, "status": "running", "group": "e2e", "startedAt": int(time.time()), "command": "x", "cwd": str(repo), "argv": ["x"], "ports": [4310], "queuedAt": int(time.time()), "slot": 1, "v": 3, "sched": 9, "est": {"samples": 3, "durationS": 600, "memMB": 500, "cpu": 1}}
     (mac / "jobs").mkdir(exist_ok=True); (mac / f"jobs/{heavy.pid}.json").write_text(json.dumps(porta)); (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}, "tune": {"endToEndMax": 4}}))
-    ready = lambda ports: s["mac_ready"](s["native_conf"](), "mac-fake", 1, sim=False, job={"pid": 1, "ports": ports})
+    ready = lambda ports: s["mac_ready"](s["native_conf"](), "mac-fake", {"pid": 1, "ports": ports, "command": "x", "argv": ["x"], "cwd": str(repo), "est": {"samples": 3, "memMB": 1, "cpu": 0, "durationS": 9}})
     ok("a porta do job já é de um que roda no Mac: não vai", "a porta 4310 é de um job que já está no Mac" in ready([4310]), ready([4310]))
     ok("outra porta: vai", ready([4791]) == [], ready([4791]))
     heavy.kill(); heavy.wait(); (mac / f"jobs/{heavy.pid}.json").unlink(missing_ok=True); (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))
-    job(["bash", "-c", "scripts/e2e.sh"], lastWait="cpu")
-    ok("espera CPU, mas a vaga do Orca ainda é pedida: o planejador do Orca escolhe", s["mac_move"]("4242", s["native_conf"](), False) == (None, None))
-    ok("espera CPU e macMoveAll desligado: nada", gm(macMoveAll=False) == (None, None))
+    job(["npx", "vitest", "run"], lastWait="cpu")
+    ok("espera CPU e macMoveAll desligado: fica", gm(macMoveAll=False) == (None, "macMoveAll desligado"))
     job(["bash", "-c", "scripts/e2e.sh"])
     with open(lock) as f:
         fcntl.flock(f, fcntl.LOCK_EX)
@@ -154,7 +153,8 @@ def main(t):
         ls = lambda: {j["pid"]: j for j in json.loads(subprocess.run([str(SCRIPT), "ls", "--json"], capture_output=True, text=True, env=env).stdout)["jobs"]}
         seen = until(lambda: "não vai ao Mac: repositório fora de macMoveRepos" in (ls().get(w.pid, {}).get("reason") or ""), 30)
         ok("ls mostra por que não vai ao Mac", seen, ls().get(w.pid))
-        conf_set()
+        os.killpg(w.pid, 15); w.wait(20); conf_set()  # a lista vale para quem entra
+        w = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "bash", "-c", "scripts/e2e.sh"], cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
         rc = w.wait(90)
         pwd = (mark / "pwd").read_text().strip() if (mark / "pwd").exists() else ""
         ok("na lista: vai sozinho ao Mac, roda no espelho e devolve 0", rc == 0 and pwd.startswith(str(t / "mirrors")), (rc, pwd, w.stderr.read().decode()[-600:]))

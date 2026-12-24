@@ -139,7 +139,7 @@ exec sleep 60
     check("a base é o ambiente do agente; sem agente, o job fica aqui", base_is_the_caller)
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(dir=os.path.expanduser("~/.cache"), prefix="vh-mac-env-") as directory:
+    with tempfile.TemporaryDirectory(prefix="vh-mac-env-") as directory:
         try: main(Path(directory))
         finally:
             for child in CHILDREN:

@@ -232,6 +232,7 @@ jobs:
             memoria-parecida.py
             ordem.sh
             pausa.sh
+            portas.py
             prioridade.py
             regras.py
             reserva.py

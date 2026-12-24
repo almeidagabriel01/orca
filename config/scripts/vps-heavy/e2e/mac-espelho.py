@@ -1,7 +1,7 @@
 """Espelho no Mac sem depender do clone de lá (21/12/2026): trava do simulador ocupada, projeto sem clone, commit que o
 clone só tem numa ref remota (o fetch de refs/* quebrava no APFS: "migrate to reftables") e número de espelhos pelo Mac.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-espelho.py [caminho do vps-heavy]"""
-import fcntl, json, os, runpy, subprocess, sys, tempfile
+import fcntl, json, os, runpy, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -63,6 +63,31 @@ def main(t):
     ok("commit só na ref remota do clone: o espelho busca pelo sha e fica no commit do job", d and rev(d) == head and Path(d, "y").exists(), why)
     ok("número de espelhos medido no Mac", (json.loads((state / "mac-setup.json").read_text()).get("_auto") or {}).get("keep", 0) >= 1, (state / "mac-setup.json").read_text())
 
+    # o job deixa arquivos ignorados pelo git: o próximo começa sem eles, com as dependências e os caches
+    commit(repo, "z"); (repo / ".gitignore").write_text(".dev.vars\nbuild/\nnode_modules/\n.venv/\n.eslintcache\ngerado.ts\n")
+    (repo / "cache").mkdir(); head = commit(repo, "cache/lido"); job["sha"] = head
+    cria = "mkdir -p build/dep build/vazia build/.cache/a node_modules; echo x > build/dep/lib.js; echo x > gerado.ts; echo x >> .git/instalou"
+    s["install_plan"].__globals__["install_plan"] = lambda top, rel: [{"dir": "", "cmd": cria, "stamp": "1"}]
+    d, why = mirror(); d = Path(d); vezes = lambda: (d / ".git/instalou").read_text().count("x")
+    def put(*names):
+        for n in names: (d / n).parent.mkdir(parents=True, exist_ok=True); (d / n).write_text("x")
+    fica = ("node_modules/a/.dev.vars", ".venv/bin/python", ".eslintcache", "build/cache/b", "gerado.ts", "build/dep/lib.js")
+    sai = (".dev.vars", "cache/.dev.vars", "build/saida.js", "build/server/x", "build/dep/.dev.vars", "build/vazia/.env", "solto.txt")
+    (d / "gerado.ts").unlink(); put(*fica[:5], *sai)  # o job gera de novo um arquivo da instalação
+    subprocess.run(["git", "init", "-q", str(d / "clonado")]); (d / "clonado/x").write_text("x")
+    d2, why = mirror()
+    ok("o mesmo espelho volta", d2 == str(d), (d2, why))
+    ok("sobra do job anterior: não fica nenhuma", [n for n in (*sai, "clonado") if (d / n).exists()] == [], [n for n in (*sai, "clonado") if (d / n).exists()])
+    ok("dependência, cache e o que a instalação criou: ficam", [n for n in (*fica, "build/vazia") if not (d / n).exists()] == [], [n for n in fica if not (d / n).exists()])
+    ok("o arquivo do projeto na pasta de nome cache fica", (d / "cache/lido").exists())
+    ok("a instalação não roda de novo", vezes() == 1, vezes())
+    (d / ".git/vh-kept").unlink(missing_ok=True); put(".dev.vars"); mirror()  # espelho criado por uma versão antiga
+    ok("espelho sem a lista da instalação: limpa e instala uma vez", vezes() == 2 and (d / "gerado.ts").exists() and not (d / ".dev.vars").exists(), vezes())
+    lixo = t / "mirrors/.lixo"; end = time.time() + 15
+    while time.time() < end and list(lixo.iterdir()): time.sleep(0.2)
+    ok("a sobra é apagada do disco", not list(lixo.iterdir()), list(lixo.rglob("*")))
+
+    s["install_plan"].__globals__["install_plan"] = lambda top, rel: []
     refs_before = subprocess.run(["git", "-C", clone, "for-each-ref"], capture_output=True, text=True).stdout
     subprocess.run(["rm", "-rf", str(t / "mirrors")]); (state / "mac-setup.json").unlink()
     subprocess.run(["git", "-C", repo, "push", "-q", str(origin), "main"], check=True)

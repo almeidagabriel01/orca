@@ -233,6 +233,84 @@ def main(t, part):
         ok("node_modules: vai, a instalação de lá cria", vai("node", "node_modules/x.test.js") is True, vai("node", "node_modules/x.test.js"))
         for c in ("npm run test out > out/log.txt", "rm -rf out/ && npm run test", "npx eslint --cache-location out/job.test.sh a.ts"): ok(f"só escreve ou apaga na pasta ignorada: vai ({c})", vai("bash", "-c", c) is True, vai("bash", "-c", c))
 
+    def programa_de_fora():  # o script do job chama um programa que só existe aqui
+        pid = os.getpid(); (repo / "agente").mkdir(); (repo / "scripts").mkdir()
+        def vai(*argv):
+            why = []; d = {**job(600, argv), "pid": pid, "lane": None}
+            return bool(s["mac_source"](conf, list(argv), d, why, timed=True)) or (why or ["?"])[0]
+        fora = t / "venv"; (fora / "bin").mkdir(parents=True); (fora / "bin/python").write_text("#!/bin/sh\n"); (fora / "bin/python").chmod(0o755)
+        (repo / ".gitignore").write_text("agente/.venv\nnode_modules/\n")
+        def script(nome, corpo): (repo / f"scripts/{nome}").write_text("#!/usr/bin/env bash\n" + corpo)
+        script("tela.sh", 'RAIZ=x\n(\n  cd "$RAIZ/agente"\n  exec env -i A=1 \\\n    .venv/bin/python -m app\n)\nnpx playwright test\n')
+        script("fora.sh", 'shift\n"$@"\n')
+        cmd = ("scripts/fora.sh", "run", "--", "bash", "-c", "true; exec scripts/tela.sh test")
+        ok("o programa também não existe aqui: não é motivo", vai(*cmd) is True, vai(*cmd))
+        os.symlink(fora, repo / "agente/.venv")
+        w = str(vai(*cmd)); ok("programa ignorado pelo git, chamado por um script do script: fica, com o nome", ".venv/bin/python: um script do job usa e não cria" in w, w)
+        w = str(vai("agente/.venv/bin/python", "-m", "pytest", "test")); ok("citado no comando, por dentro de um link: fica", "ignorado pelo git" in w, w)
+        ok("o aviso ao enfileirar diz o conserto", "faça o script criar .venv/bin/python" in str(s["mac_stay"](conf, list(cmd), job(600, cmd))), s["mac_stay"](conf, list(cmd), job(600, cmd)))
+        script("cria.sh", "cd agente\n[[ -x .venv/bin/python ]] || python3 -m venv .venv\n.venv/bin/python -m pytest test\n")
+        ok("o script cria a venv quando falta: vai", vai("bash", "scripts/cria.sh") is True, vai("bash", "scripts/cria.sh"))
+        script("cria2.sh", "cd agente\npython3 -m venv .venv\n.venv/bin/pip install -r x.txt\n.venv/bin/python -m pytest test\n")
+        ok("o script cria a venv antes de instalar e rodar: vai", vai("bash", "scripts/cria2.sh") is True, vai("bash", "scripts/cria2.sh"))
+        (repo / "raiz.sh").write_text("agente/.venv/bin/python -m pytest test\n")
+        w = str(vai("bash", "raiz.sh")); ok("script sem pasta no nome também é lido", "usa e não cria" in w, w)
+        script("nota.sh", "# usa agente/.venv/bin/python\nnpx vitest run test\n")
+        ok("só citado num comentário: vai", vai("bash", "scripts/nota.sh") is True, vai("bash", "scripts/nota.sh"))
+        (repo / "agente/.venv").unlink(); (repo / "agente/.venv").mkdir(); (repo / "agente/.venv/pyvenv.cfg").write_text("")
+        for d in ("agente/.venv/bin", "agente/bin"): (repo / d).mkdir(); (repo / d / "python").write_text("#!/bin/sh\n"); (repo / d / "python").chmod(0o755)
+        (repo / ".gitignore").write_text("agente/.venv/\nagente/bin/\nnode_modules/\n")
+        w = str(vai("bash", "raiz.sh")); ok("venv em pasta de verdade, que ninguém cria: fica", "usa e não cria" in w, w)
+        ok("a mesma venv, criada pelo script: vai", vai("bash", "scripts/cria2.sh") is True, vai("bash", "scripts/cria2.sh"))
+        (repo / "agente/.venv/bin/python").unlink(); (repo / "agente/.venv/bin/python").symlink_to("/bin/sh")
+        ok("a venv comum, com o python por link do sistema, criada pelo script: vai", vai("bash", "scripts/cria2.sh") is True, vai("bash", "scripts/cria2.sh"))
+        w = str(vai("bash", "raiz.sh")); ok("a mesma, que ninguém cria: fica", "usa e não cria" in w, w)
+        script("gera.sh", "make\nagente/bin/python -m pytest test\n"); ok("saída de build que já existe aqui: vai", vai("bash", "scripts/gera.sh") is True, vai("bash", "scripts/gera.sh"))
+        subprocess.run(["rm", "-rf", repo / "agente", repo / "raiz.sh"])
+
+    def familia():  # comandos parecidos que só falham no Mac não gastam uma ida cada um
+        def vai(arq):
+            why = []; a = ["npx", "vitest", "run", "--bail", arq]
+            return bool(s["mac_source"](conf, a, {**job(600, a), "lane": None}, why, timed=True)) or (why or ["?"])[0]
+        base = s["repo_key"]("git@example.invalid:time/caixinha.git"); bad, hist = state / "mac-bad.json", state / "history.jsonl"
+        marca = lambda *arqs: bad.write_text(json.dumps({f"{base}  npx vitest run --bail {a}": time.time() for a in arqs}))
+        marca("a.test.ts"); ok("um só comando falhou: o parecido ainda tenta", vai("z.test.ts") is True, vai("z.test.ts"))
+        marca(*(f"{x}.test.ts" for x in "ab")); ok("dois diferentes falharam e nenhum passou: fica, com o motivo", "parecidos" in str(vai("z.test.ts")), vai("z.test.ts"))
+        hist.write_text(json.dumps({"kind": "mac-run", "rc": 0, "k": "npx vitest run --bail y.test.ts", "proj": "app", "cwd": str(repo.parent / "outra-worktree")}) + "\n")
+        ok("um da família já passou lá: vai", vai("z.test.ts") is True, vai("z.test.ts")); hist.unlink()
+        fam = lambda feitos, cmd: s["mac_kin_bad"](conf, "r", "", cmd, str(repo)) if bad.write_text(json.dumps({f"r  {x}": time.time() for x in feitos})) else None
+        ok("outro script do mesmo gerenciador não é da família", not fam(("pnpm run e2e:a", "pnpm run e2e:b"), "pnpm run lint"))
+        ok("outro arquivo do mesmo interpretador não é da família", not fam((".venv/bin/python a.py", ".venv/bin/python b.py"), ".venv/bin/python c.py"))
+        ok("outro texto de `bash -c` não é da família", not fam(("bash -c a", "bash -c b"), "bash -c c"))
+        ok("o mesmo script com outros arquivos é da família", fam(("scripts/t.sh a", "scripts/t.sh b"), "scripts/t.sh c") is True)
+        hist.write_text(json.dumps({"kind": "mac-run", "rc": 0, "k": "scripts/t.sh {playwright,test} d", "proj": "app", "cwd": str(repo)}) + "\n")
+        ok("o sucesso do script no Mac conta, com a chave do histórico", not fam(("scripts/t.sh a", "scripts/t.sh b"), "scripts/t.sh c")); bad.unlink(); hist.unlink()
+
+    def motivos():  # a vez de sondar, a previsão sob reserva e o motivo no histórico
+        espera = lambda: job(600, lane=None, lastWait="cpu")
+        probe, ler = state / "mac-probe.json", lambda: json.loads((state / "jobs/4242.json").read_text())
+        s["vps_start"] = lambda *_: time.time() + 9000; bun_ok.write_text(""); com = {**conf, "macProbeGapS": 60}
+        job(600, ("sh", "-c", "npx vitest run && npm run deploy"), lane=None, lastWait="cpu")
+        probe.unlink(missing_ok=True); s["mac_move"]("4242", com)
+        ok("quem não pode ir não gasta a vez de sondar dos outros", not probe.exists())
+        espera(); probe.write_text(json.dumps({"t": time.time()})); r = s["mac_move"]("4242", com)
+        ok("perdeu a vez: tenta de novo no próximo intervalo, não depois da espera longa", r == (None, None) and s.get("MAC_TURN") == [True])
+        probe.unlink(); r = s["mac_move"]("4242", com); ok("a vez é dele: vai", r[0] and s.get("MAC_TURN") == [False] and probe.exists(), r)
+        job(600, lane=None, lastWait="ramp")
+        for _ in range(3): s["mac_move"]("4242", conf)
+        for hora in ("10:15", "10:16"): s["mac_book"]("4242", conf, None, f"termina antes aqui (VPS ~{hora})")
+        w = ler()["macWhys"]; ok("cada motivo entra uma vez, sem contar a hora", len(w) == 2 and "ramp" in w[0] and "10:15" in w[1], w)
+        ok("o motivo vai na linha do histórico", s["job_facts"](ler())["macWhy"] == w)
+        ok("sem espera nem motivo, a linha não ganha campo", "macWhy" not in s["job_facts"]({}))
+        s["running_jobs"] = lambda: [running(5)]; s["fast_pressure"] = lambda: []; s["fast_slots"] = lambda: 1; job(lastWait="starve")
+        s["starve_hold"] = lambda d, run=None: {"code": "starve", "pid": 7001}; s["vps_start"] = lambda p, now: now + 500 if str(p) == "7001" else now
+        ini = s["fast_start"]("4242", time.time()) - time.time()
+        ok("rápido preso pela reserva: a previsão é o começo do dono dela, não a primeira vaga", 490 < ini < 510, ini)
+        s["fast_slots"] = lambda: 2; ini = s["fast_start"]("4242", time.time()) - time.time()
+        ok("com vaga rápida livre, a reserva não conta", ini < 490, ini)
+        s["mac_source"] = lambda *a, **k: a[3].append("Mac não respondeu à sonda"); espera(); probe.unlink(missing_ok=True); s["mac_move"]("4242", com)
+        ok("Mac fora do ar: a sonda sem resposta também gasta o intervalo", probe.exists())
+
     def juntos():  # vários a caminho: a folga do Mac desconta quem ainda não chegou
         for f in list((state / "jobs").iterdir()) + list((state / "move").iterdir()): f.unlink()
         s["vps_start"] = lambda *_: time.time() + 9000; bun_ok.write_text(""); book = lambda p, r: s["mac_book"](str(p), conf, *r)
@@ -262,11 +340,11 @@ def main(t, part):
             ok("dois simuladores nunca vão juntos", "simulador" in str(s["mac_ready"](conf, "mac-fake", 1, sim=True, going=sim)))
         finally: [k.kill() for k in kids]
 
-    for f in {"escolha": (espelho_quente, quem_vai, quem_fica), "preparo": (npm_e_git, preparo_que_falha, checkout_que_falha), "ponta": (ponta_a_ponta,), "pesado": (pesado_que_falha,), "ida": (recusa_antes, juntos)}[part]: section(f)
+    for f in {"escolha": (espelho_quente, quem_vai, quem_fica), "preparo": (npm_e_git, preparo_que_falha, checkout_que_falha), "ponta": (ponta_a_ponta,), "pesado": (pesado_que_falha,), "ida": (recusa_antes, juntos), "motivo": (programa_de_fora, familia, motivos)}[part]: section(f)
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:  # as partes são independentes: rodam juntas, cada uma com o estado dela
-        ps = [subprocess.Popen([sys.executable, __file__, str(SCRIPT), x]) for x in ("escolha", "preparo", "ponta", "pesado", "ida")]
+        ps = [subprocess.Popen([sys.executable, __file__, str(SCRIPT), x]) for x in ("escolha", "preparo", "ponta", "pesado", "ida", "motivo")]
         sys.exit(max(p.wait() for p in ps))
     t = Path(tempfile.mkdtemp(prefix="vh-curto-"))
     try: main(t, sys.argv[2])

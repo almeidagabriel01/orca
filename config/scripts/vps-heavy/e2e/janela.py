@@ -102,6 +102,37 @@ def main(root):
         assert ra[0] == rb[0] == 0 and runs() == before + 1, (ra, rb, runs())
     check("dois pedidos do mesmo commit em pastas diferentes rodam uma vez", queued_elsewhere)
 
+    def commit_moves():  # o código mudou enquanto esperava: a chave é a de quando roda
+        window(CLOSED)
+        before = runs()
+        x = launch("--exclusive", "suite", "anda"); wait_for(lambda: row(x).get("status") == "waiting")
+        (repo / "a.ts").write_text("9"); git("commit", "-qam", "andou")
+        window(OPEN)
+        assert done(x)[:2] == (0, "suite 9\n")
+        git("revert", "--no-edit", "HEAD"); git("reset", "-q", "--soft", "HEAD~1"); git("reset", "-q", "--hard", "HEAD~1")  # volta ao commit de antes
+        old = done(launch("--exclusive", "suite", "anda"))
+        assert "não roda de novo" not in old[2] and runs() == before + 2, (old, runs())
+    check("commit que mudou na espera não leva o resultado para o anterior", commit_moves)
+
+    def outside_script():
+        window(OPEN)
+        script = root / "medir.sh"
+        script.write_text("echo um\n")
+        assert done(launch("--exclusive", "bash", str(script)))[1] == "um\n"
+        script.write_text("echo dois\n")
+        assert done(launch("--exclusive", "bash", str(script)))[1] == "dois\n"
+    check("script de fora reescrito roda de novo", outside_script)
+
+    def interrupted():  # quem trata o sinal e sai 1 não grava falha no commit
+        window(OPEN)
+        (tools / "trata").write_text(f"#!/bin/sh\ntrap 'exit 1' TERM\necho x >> {root}/runs\nfor i in $(seq 40); do sleep 0.2; done\necho inteiro\n"); (tools / "trata").chmod(0o700)
+        before = runs()
+        x = launch("--exclusive", "trata"); wait_for(lambda: runs() == before + 1)
+        x.terminate(); done(x)
+        r = done(launch("--exclusive", "trata"))
+        assert r[1] == "inteiro\n" and runs() == before + 2, (r, runs())
+    check("parado no meio não vale para o commit", interrupted)
+
     def night():  # janela que vira a meia-noite
         sys.argv = [str(SCRIPT)]
         os.environ.update(HEAVY_STATE_DIR=str(state), VPS_HEAVY_NATIVE="0")

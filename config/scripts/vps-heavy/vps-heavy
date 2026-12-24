@@ -1757,6 +1757,7 @@ def meas_ready(q, blocked):  # só a máquina cheia a impede de começar?
     return not (bc and bc["learn"] and combo_block(job_key(d), members_now(running_jobs(), bc), time.time() - d.get("queuedAt", time.time()), bc, time.time()))
 def reservation(keep, blocked, run, stamp=False):  # janela reservada da 1ª medição pronta: {pid, t (admissão), at (início previsto), cause} ou None
     now, st, bc = time.time(), jload(RESERVE, {}), brake_conf()
+    keep = [q for q in keep if not window_at(load(q) or {})]  # esperando a janela não reserva
     most = tune("strictChainMax")
     if most and st.get("n", 0) >= most and now - st.get("end", 0) < tune("strictChainPauseS"): return None
     p = None if bc and (brake_over() or disk_low(bc)) else next((q for q in keep if meas_ready(q, blocked)), None)
@@ -3017,12 +3018,16 @@ def env_digest(env):  # o ambiente muda o resultado. Valor pode ser segredo: daq
     kept["PATH"] = ":".join(dict.fromkeys(p for p in path if not SESSION_PATH.search(p)))
     return hashlib.sha256(json.dumps(sorted(kept.items())).encode()).digest()
 ENV_KEY = env_digest(os.environ)  # uma vez, na entrada: o wrapper mexe no ambiente dele depois
-def dedupe_key(cwd, argv):  # (sha1, tem_git)
-    h = hashlib.sha1(json.dumps([os.path.realpath(cwd), dedupe_argv(argv)]).encode() + ENV_KEY)
-    for x in argv[:3]:  # script reescrito no mesmo caminho (/tmp/...) muda a chave
+def script_bytes(cwd, argv):  # script reescrito no mesmo caminho (/tmp/...) muda a chave
+    out = b""
+    for x in argv[:3]:
         try:
-            if os.path.isfile(x) and os.path.getsize(x) < 262144: h.update(b"\0" + open(x, "rb").read())
+            f = os.path.join(cwd, x)
+            if os.path.isfile(f) and os.path.getsize(f) < 262144: out += b"\0" + open(f, "rb").read()
         except OSError: pass
+    return out
+def dedupe_key(cwd, argv):  # (sha1, tem_git)
+    h = hashlib.sha1(json.dumps([os.path.realpath(cwd), dedupe_argv(argv)]).encode() + ENV_KEY + script_bytes(cwd, argv))
     st = tree_state(cwd)
     if st is not None: h.update(b"\0git\0" + st)
     return h.hexdigest(), st is not None
@@ -3034,10 +3039,12 @@ def excl_key(argv, cwd):  # o mesmo exclusivo: comando, ambiente, pasta dentro d
     if not top or not head or dirty is None: return None
     repo = repo_key(git_out(cwd, "remote", "get-url", "origin")) or git_out(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
     where = [repo, os.path.relpath(os.path.realpath(cwd), os.path.realpath(top)), head]
-    return hashlib.sha1(json.dumps([*where, dedupe_argv(argv)]).encode() + ENV_KEY + ((tree_state(cwd) or b"") if dirty else b"")).hexdigest()
+    tree = tree_state(cwd) if dirty else b""
+    if tree is None: return None  # alterada e sem leitura: não vale como o commit limpo
+    return hashlib.sha1(json.dumps([*where, dedupe_argv(argv)]).encode() + ENV_KEY + script_bytes(cwd, argv) + tree).hexdigest()
 def excl_done(dd):  # já rodou neste commit: devolve a saída e o código dele sem rodar; None: roda
     r = jload(f"{XDIR}/{dd['xk']}.json", None) if dd.get("xk") and not dd["off"] and not dd["of"] else None
-    if not r: return None
+    if not r or time.time() - r["t"] > 7 * 86400: return None
     print(f"vps-heavy: este exclusivo já rodou neste commit (job #{r['pid']}, {hhmm(r['t'])}, código {r['rc']}); não roda de novo. Para rodar: --no-dedupe", file=sys.stderr, flush=True)
     for fd, ext in ((1, "out"), (2, "err")):
         try: put(fd, open(f"{XDIR}/{dd['xk']}.{ext}", "rb").read())
@@ -3164,7 +3171,7 @@ def leader_done(me, dd, rc, moved):  # rc cru do Popen; ok=false: parado, movido
         if os.path.exists(f"{OUT}/{me}.{x}"): os.utime(f"{OUT}/{me}.{x}")
     if rc == 0 and not moved and not stopped: reuse_store(me, dd, dd["argv"])
     # terminou por conta própria (passou ou falhou): vale para o commit. Sinal, falha de partida e medição inválida não
-    if dd.get("xk") and 0 <= rc < 126 and rc != INVALID_RC and not moved and not stopped: excl_store(me, dd, rc)
+    if dd.get("xk") and 0 <= rc < 126 and rc != INVALID_RC and not moved and not stopped and not STOP_SIG: excl_store(me, dd, rc)
 
 def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código de saída quando ele termina bem
     of = dd["of"]
@@ -4383,7 +4390,7 @@ m = m or next((re.search(q["client"], a) for c, a in ps if q.get("client") and f
 if m: sims.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")
 try:
     j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout)
-    cap, rows = j.get("capacity") or {}, [x for x in j.get("jobs", []) if x.get("status") in ("running", "waiting")]
+    cap, rows = j.get("capacity") or {}, [x for x in j.get("jobs", []) if x.get("status") in ("running", "waiting") and (x.get("wait") or {}).get("code") != "window"]
     if (j.get("brake") or {}).get("over"): every.append("freio ligado")
     if any(x.get("exclusive") and not x.get("stuck") for x in rows): every.append("exclusivo no Mac")
 except Exception: cap = {}; every.append("a fila do Mac não respondeu")
@@ -6059,7 +6066,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         if gd:  # o preparo de outro envio não mexe no espelho enquanto este job vive (mesmo com o wrapper de lá caído)
             busy = os.open(f"{gd}/vh-busy", os.O_CREAT | os.O_RDWR, 0o644); fcntl.flock(busy, fcntl.LOCK_SH)
     dd = dedupe_prepare(me, argv, bool(hold or moved_from), nodd)
-    dd["xk"] = excl_key(argv, os.getcwd()) if exclusive and window_on() and not (hold or moved_from) else None
+    cache = exclusive and window_on() and not (hold or moved_from) and (tune("dedupeTty") or not os.isatty(1))  # no terminal o comando segue com o terminal dele
+    dd["xk"] = excl_key(argv, os.getcwd()) if cache else None
     dd["tee"] = bool(moved_from or dd["xk"])  # saída em Q/out e cópia ao ssh: se o ssh cair, o job não morre de pipe quebrado e o resultado fica lá
     hit = None if hold or moved_from else reusable(argv, dd)
     if hit:  # passou há pouco no mesmo código: devolve o resultado gravado, sem fila e sem rodar
@@ -6113,7 +6121,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         relet, mac_tries, asks = False, 0, bool(conf)  # asks: a fila do Orca responde; sem ela, o script decide e o Mac segue valendo
         fresh = not (hold or moved_from or back_at)
         parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar
-        deadline, fd, held = start_t + tune("waitS"), None, []
+        deadline, fd, held, closed, asked = start_t + tune("waitS"), None, [], False, False
         def recheck(rc, infra):  # falha no Mac pode ser do Mac (.env que não vai junto, diferença de sistema): a VPS dá o veredito
             print(f"vps-heavy: o Mac {'não rodou' if infra else 'falhou'} (código {rc}); " + ("voltando para a VPS" if infra else "conferindo na VPS"), file=sys.stderr, flush=True)
             for s in (signal.SIGINT, signal.SIGHUP): signal.signal(s, signal.SIG_DFL)
@@ -6121,8 +6129,12 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "macBack": True})
         def mac_final(rc): return rc == 0 or rc in (130, 143) or rc == 255 and PROXY_LIVE[0] or not (rc in conf["macRetryCodes"] or conf["macVerifyFailure"])
         while True:
-            if (done := excl_done(dd)) is not None: return done
-            if (at := window_at(load(me) or {})): deadline = at + tune("waitS")  # o prazo da fila conta a partir da janela
+            if not asked and (done := excl_done(dd)) is not None: return done
+            asked = True
+            if (at := window_at(load(me) or {})):
+                deadline, closed = at + tune("waitS"), True  # o prazo da fila conta a partir da janela
+                if lease: lease.end(); lease, parked = None, False  # fora da janela não ocupa a fila do Orca
+            elif closed: deadline, closed = time.time() + tune("waitS"), False  # abriu, ou run-now
             r = follow_step(me, dd)
             if r is not None:
                 hist_event("dedupe", load(me) or {}, rc=r, leader=dd["of"], sha=dd.get("sha"), waitS=int(time.time() - start_t), session=(load(me) or {}).get("session"), repeats=dd.get("repeats", 0))
@@ -6217,6 +6229,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"], stop=jload(f"{OUT}/{me}.why", None))
             if started:
                 t0 = time.time()
+                if dd["xk"]: dd["xk"] = excl_key(argv, os.getcwd())  # o código de agora: pode ter mudado na espera
                 if (done := excl_done(dd)) is not None: return done  # outro pedido do mesmo commit acabou agora
                 dedupe_started(me, dd)
                 sha = git_out(os.getcwd(), "rev-parse", "HEAD")

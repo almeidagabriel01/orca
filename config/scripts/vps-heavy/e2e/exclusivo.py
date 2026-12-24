@@ -156,9 +156,9 @@ def tests():
         home = Path(tempfile.mkdtemp()); b = home / ".local/bin"; b.mkdir(parents=True)
         def bad(jobs):
             (b / "heavy").write_text("#!/bin/sh\ncat <<'X'\n" + json.dumps({"jobs": jobs, "capacity": {}}) + "\nX\n"); (b / "heavy").chmod(0o755)
-            q = {"locks": [], "rx": r"(?!x)x", "client": None, "clientPct": 5, "need": 0, "going": {"n": 0, "group": 0, "mem": 0, "cpu": 0}}
+            q = {"locks": [], "rx": r"(?!x)x", "client": None, "clientPct": 5, "going": {"all": 0, "n": 0, "group": {}, "mem": 0, "cpu": 0}, "jobs": [{"pid": "1", "need": 0, "cpu": 0, "group": "", "fast": False, "ports": [], "sim": False, "docker": None}]}
             p = subprocess.run([sys.executable, "-c", world().g["MAC_READY"]], input=json.dumps(q), env={**os.environ, "HOME": str(home)}, capture_output=True, text=True)
-            return json.loads(p.stdout)["bad"]
+            return json.loads(p.stdout)["bad"]["1"]
         assert any("exclusivo" in x for x in bad([{"status": "running", "exclusive": True}]))
         assert not any("exclusivo" in x for x in bad([{"status": "running", "exclusive": False}, {"status": "running", "exclusive": True, "stuck": {"since": 1}}]))
     check("a VPS não manda job para o Mac com exclusivo lá", mac)

@@ -100,7 +100,7 @@ def main(t):
         p = b.prio(); assert b.go(p, new) == ["cpu", "starve"], "livre: reserva"
         assert b.go(p, new, blocked=[p]) == ["group", None], "preso em grupo, trava ou e2e: não reserva"
         big = b.prio(); big["est"]["memMB"] = 45000; b.put(big); assert b.go(big, new) == ["memory", None], "preso por memória: não reserva CPU"
-        for mark in ({"macGo": True}, {"macMove": {"go": True}}): assert b.go(b.put({**p, **mark}), new)[1] is None, ("indo ao Mac: não reserva", mark)
+        assert b.go(b.put({**p, "macMove": {"go": True}}), new)[1] is None, "indo ao Mac: não reserva"
         b.put(p); (Path(b.g["MOVE"]) / str(p["pid"])).write_text("{}"); assert b.go(p, new)[1] is None, "move-host pedido: não reserva"
         off = Box(t, "off", prioReserveMaxS=0); off.on(3.0); off.on(3.0); off.machine(9); assert off.go(off.prio(), off.wait(2.0))[1] is None, "0 desliga"
     check("preso em grupo, memória ou indo ao Mac: não reserva; 0 desliga", stuck)

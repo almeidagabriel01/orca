@@ -5,7 +5,7 @@
 set -u
 D=$(cd "$(dirname "$0")" && pwd); R=$(cd "$D/../../../.." && pwd); LOGS=${LOGS:-$HOME/.cache/vps-heavy-serie/$(date +%m%d-%H%M%S)}; mkdir -p "$LOGS"
 ci=$(sed -n '/suites=(/,/^ *)/p' "$R/.github/workflows/fork-ci.yml" | grep -oE '[a-z-]+\.(py|sh)')
-[ $# -gt 0 ] || set -- $ci mac-portao.py freio.sh medicao.sh medicao-espera.sh faxina-conteiner.sh sim-cpu.py replay.py params
+[ $# -gt 0 ] || set -- $ci freio.sh medicao.sh medicao-espera.sh faxina-conteiner.sh sim-cpu.py replay.py params
 link=; trap '[ -z "$link" ] || rm -f "$link"' EXIT; trap 'exit 143' TERM INT
 [ -e "$R/node_modules" ] || [ ! -d "${NODE_MODULES:-}" ] || { link=$R/node_modules; ln -s "$NODE_MODULES" "$link"; }
 run() {

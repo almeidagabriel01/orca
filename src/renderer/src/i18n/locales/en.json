@@ -37190,6 +37190,10 @@
           "label": "Processes that use an emulator (regex)",
           "description": "While a process matches, no emulator or simulator is turned off."
         },
+        "pairGraceS": {
+          "label": "Job sent by another host: time without a sign",
+          "description": "If the connection drops, the job keeps running here while the host that sent it keeps asking about it. Without a sign for this long, the job stops."
+        },
         "costArgRx": {
           "label": "Options that change the cost (regex)",
           "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command."
@@ -37623,10 +37627,6 @@
         "label": "Commands never sent to the Mac (regex)",
         "description": "Commands that match always stay on the VPS."
       },
-      "macMinS": {
-        "label": "Shortest command worth sending",
-        "description": "A command expected to be shorter than this stays on the VPS."
-      },
       "macColdS": {
         "label": "Cold start penalty",
         "description": "Extra time counted for a command whose clone is not prepared."
@@ -37661,7 +37661,7 @@
       },
       "macMirrorKeep": {
         "label": "Mirrors per repo",
-        "description": "At most this many mirrors per repo. 0 = from the Mac: its queue slots, within the total limit."
+        "description": "At most this many mirrors per repo. 0 = from the Mac: twice its queue slots, within the total limit."
       },
       "macMirrorMaxGB": {
         "label": "Total limit for mirrors",

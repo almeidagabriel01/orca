@@ -176,36 +176,38 @@ def main(t):
             return subprocess.run([sys.executable, "-c", code, json.dumps(arg)], input=data, capture_output=True, env={**os.environ, "HOME": str(home)})
         g["mac_ssh"] = ssh
         g["MAC_SIM_RX"] = r"qemu-system-x86_64 -avd zz"  # a VPS de verdade tem outros processos; só o falso casa
-        conf = {"macLocks": [str(home / "locks/none"), str(home / "locks/dir")], "macCheckTimeoutS": 20, "macCheck": True}
-        assert g["mac_ready"](conf, "mac", 1000) == [], g["mac_ready"](conf, "mac", 1000)
+        conf = {"macLocks": [str(home / "locks/none"), str(home / "locks/dir")], "macCheckTimeoutS": 20, "macCheck": True, "macClientCpuPct": g["NATIVE_DEF"]["macClientCpuPct"]}
+        def ready(c, _alias, mb, cpu=0, sim=True): return g["mac_ready"](c, "mac", {"pid": 1, "command": "x", "argv": ["x"], "cwd": str(t), "est": {"samples": 1, "memMB": mb, "cpu": cpu, "durationS": 1}, "mac": {"sim": sim, "docker": False}})
+        assert ready(conf, "mac", 1000) == [], ready(conf, "mac", 1000)
         (home / "locks/dir").mkdir()
-        assert any("trava" in b for b in g["mac_ready"](conf, "mac", 1000)), "trava em uso, qualquer comando"
+        assert any("trava" in b for b in ready(conf, "mac", 1000)), "trava em uso"
+        assert ready(conf, "mac", 1000, sim=False) == [], "a trava só barra quem usa simulador"
         (home / "locks/dir").rmdir()
-        assert any("memória" in b for b in g["mac_ready"](conf, "mac", 20000))
+        assert any("memória" in b for b in ready(conf, "mac", 20000))
         heavy.write_text("#!/bin/sh\necho '{\"brake\": {\"over\": true}, \"capacity\": {\"freeMB\": 9000}}'\n")
-        assert "freio ligado" in g["mac_ready"](conf, "mac", 1000)
+        assert "freio ligado" in ready(conf, "mac", 1000)
         heavy.write_text("#!/bin/sh\necho '{\"brake\": {\"over\": false}, \"capacity\": {\"freeMB\": 9000}}'\n")
         sim = subprocess.Popen(["bash", "-c", "exec -a 'qemu-system-x86_64 -avd zz' sleep 30"])
         try:
             time.sleep(0.3)
-            assert any("simulador" in b for b in g["mac_ready"](conf, "mac", 1000)), "emulador ativo"
+            assert any("simulador" in b for b in ready(conf, "mac", 1000)), "emulador ativo"
         finally: sim.kill(); sim.wait()
         old_tune = g["tune"]; g["tune"] = lambda k: "simctl-zz" if k == "simUseRx" else old_tune(k)  # cliente só conta usando CPU: órfão parado não barra
         idle = subprocess.Popen(["bash", "-c", "exec -a 'simctl-zz io recordVideo' sleep 30"])
         spin = None
         try:
             time.sleep(3)  # % de CPU de vida inteira: o início do bash passa de 1% nos primeiros décimos com a máquina carregada
-            assert g["mac_ready"](conf, "mac", 1000) == [], "cliente parado"
+            assert ready(conf, "mac", 1000) == [], "cliente parado"
             spin = subprocess.Popen(["bash", "-c", "exec -a 'simctl-zz spawn' python3 -c 'while 1: pass'"]); time.sleep(1.5)
-            assert any("simulador" in b for b in g["mac_ready"](conf, "mac", 1000)), "cliente usando CPU"
+            assert any("simulador" in b for b in ready(conf, "mac", 1000)), "cliente usando CPU"
         finally:
             for p in (idle, spin):
                 if p: p.kill(); p.wait()
             g["tune"] = old_tune
         heavy.write_text("#!/bin/sh\necho '{\"brake\": {\"over\": false}, \"capacity\": {\"freeMB\": 9000, \"cpuBusy\": 5, \"maxCpu\": 6}}'\n")
-        assert g["mac_ready"](conf, "mac", 1000, 0.5) == [] and "CPU ocupada" in g["mac_ready"](conf, "mac", 1000, 2), "CPU do Mac"
-        assert g["mac_ready"](dict(conf, macCheck=False), "mac", 1000) == []
-    check("E Mac: trava, simulador, freio e memória barram qualquer comando", mac)
+        assert ready(conf, "mac", 1000, 0.5) == [] and "CPU: precisa de" in str(ready(conf, "mac", 1000, 2)), "CPU do Mac, mesmo sem job na fila de lá"
+        assert ready(dict(conf, macCheck=False), "mac", 1000) == []
+    check("E Mac: trava, simulador, freio e memória barram", mac)
 
     def defaults():
         assert g["TUNE_DEF"]["maxCpuPerCore"] == 1.0 and g["BRAKE_DEF"]["cpuSoft"] is False

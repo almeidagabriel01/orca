@@ -192,14 +192,6 @@ export const HOSTS_PARAMS: ParamDef[] = [
     'A job of a macMoveRepos repo that waits only for the slot of one of these groups goes to the Mac on its own when the Mac is free. Empty = off.'
   ),
   num(
-    'macMinS',
-    60,
-    'mac',
-    'Shortest command worth sending',
-    'A command expected to be shorter than this stays on the VPS.',
-    { min: 0, step: 10, unit: 's' }
-  ),
-  num(
     'macColdS',
     240,
     'mac',

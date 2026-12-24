@@ -37529,6 +37529,10 @@
           "label": "Processos que usam o emulador (regex)",
           "description": "Enquanto um processo casar, nenhum emulador ou simulador é desligado."
         },
+        "pairGraceS": {
+          "label": "Job vindo de outro host: tempo sem sinal",
+          "description": "Se a conexão cair, o job segue rodando aqui enquanto o host que o enviou continuar perguntando por ele. Sem sinal por este tempo, o job para."
+        },
         "costArgRx": {
           "label": "Opções que mudam o custo (regex)",
           "description": "Comando com outro valor numa destas opções, ou com outras opções, não herda a duração de um comando parecido."
@@ -37962,10 +37966,6 @@
         "label": "Comandos proibidos no Mac (regex)",
         "description": "Comandos que correspondem ao padrão ficam na VPS."
       },
-      "macMinS": {
-        "label": "Duração mínima para envio",
-        "description": "Comandos com duração estimada menor ficam na VPS."
-      },
       "macColdS": {
         "label": "Custo de preparação",
         "description": "Tempo extra estimado quando o clone ainda não está pronto."
@@ -38000,7 +38000,7 @@
       },
       "macMirrorKeep": {
         "label": "Espelhos por repositório",
-        "description": "Quantidade máxima de espelhos de cada repositório. 0 = pelo Mac: as vagas da fila dele, dentro do teto total."
+        "description": "Quantidade máxima de espelhos de cada repositório. 0 = pelo Mac: o dobro das vagas da fila dele, dentro do teto total."
       },
       "macMirrorMaxGB": {
         "label": "Teto total dos espelhos",

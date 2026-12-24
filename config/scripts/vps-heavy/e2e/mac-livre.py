@@ -28,22 +28,21 @@ def main(t):
     for d in (bin_, state / "config", state / "jobs", home / "roots", t / "inner"): d.mkdir(parents=True, exist_ok=True)
     os.symlink(SCRIPT, bin_ / "heavy")
     (state / "config/peers").write_text("mac mac-fake\n")
+    for k, v in (("fake-mem", 200000), ("fake-cpu", 1), ("fake-ncpu", 64), ("fake-total-mb", 256000)): (t / "inner" / k).write_text(str(v))
     # ssh falso: sonda e preparo rodam aqui; o job (proxy) roda o `heavy --moved-from` aqui, com estado próprio
     (bin_ / "ssh").write_text(f"""#!/usr/bin/env bash
 [[ " $* " == *" mac-fake "* ]] || exit 255
 last="${{!#}}"
 case "$last" in
-  "python3 -c "*) exec bash -c "$last" ;;
+  "python3 -c "*) exec env HEAVY_STATE_DIR={t}/inner bash -c "$last" ;;
   *) exec env SHELL=/bin/bash VPS_HEAVY_NATIVE=0 HEAVY_STATE_DIR={t}/inner bash -c "$last" ;;
 esac
 """)
     (bin_ / "ssh").chmod(0o755)
-    # Orca falso: vaga com --mac-capable sai no Mac; sem ela nunca sai (fica esperando a VPS)
+    # Orca falso: a vaga nunca sai (fica esperando a VPS)
     (bin_ / "orca").write_text(f"""#!/usr/bin/env bash
-echo "$*" >> {t}/orca.log
 [ "$2" = lease ] || exit 0
 echo '{{"id":"j1","status":"waiting"}}'
-case " $* " in *" --mac-capable "*) sleep 0.3; echo '{{"id":"j1","status":"running","host":"mac"}}'; exit 0;; esac
 exec sleep 120
 """)
     (bin_ / "orca").chmod(0o755)
@@ -59,7 +58,7 @@ exec sleep 120
     subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
     subprocess.run(["git", "-C", clone, "remote", "set-url", "origin", "git@example.invalid:orca/livre.git"], check=True)
     lock = home / "sim-lock"
-    native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macMinS": 0, "macExistsTtlS": 0,
+    native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0,
               "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)],
               "macPrepRetryS": 1, "macDeny": "deploy|release", "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-sem-cliente"}}  # o "Mac" é esta VPS: sem a CPU nem os processos dela
     (state / "config/native.json").write_text(json.dumps(native))
@@ -132,8 +131,8 @@ exec sleep 120
       lock.mkdir(exist_ok=True)
       argv = ["sh", "-c", "echo test"]
       plain = s["mac_source"](conf, argv, {"command": " ".join(argv), "cwd": str(repo), "argv": argv})
-      bad = s["mac_ready"](conf, plain["peer"]["alias"], 0)
-      ok("trava do simulador ocupada barra o envio ao Mac de job sem simulador", any("trava" in b for b in bad), bad)
+      sai = lambda sim: s["mac_ready"](conf, plain["peer"]["alias"], {"pid": 1, "command": "x", "argv": argv, "cwd": str(repo), "est": {"samples": 1, "memMB": 1, "cpu": 0, "durationS": 1}, "mac": {"sim": sim, "docker": False}})
+      ok("trava do simulador ocupada barra o job com simulador e não o outro", any("trava" in b for b in sai(True)) and sai(False) == [], (sai(True), sai(False)))
       m0 = s["mac_mirror"](conf, plain)
       ok("o espelho de job sem simulador não depende da trava", m0 is not None, s["PREP_WHY"][0])
       if m0: os.close(m0["lock"])
@@ -158,30 +157,22 @@ exec sleep 120
       ok("a cópia roda no espelho", out.splitlines()[:2] == ["s", "do-repo"], out)
       ok("x.sh original intacto", str(repo) in x.read_text())
 
-    def nova_tentativa():  # item 2 (causa confirmada)
-      # 2b. preparo falhou (trava): espera na VPS e tenta de novo; na 2ª vez roda no Mac, com o mesmo lugar na fila
+    def nova_tentativa():  # 2b. trava do simulador ocupada: espera na VPS; quando ela sai, roda no Mac
       conf_sim = {**native, "macLockRx": "test-ok"}  # este job passa a contar como de simulador
       (state / "config/native.json").write_text(json.dumps(conf_sim))
       lock.mkdir(exist_ok=True)
-      # grupo ocupado na VPS: com vaga aqui, o job comum não vai ao Mac (23/12/2026)
-      full = subprocess.Popen(["vps-heavy", "120"], executable="/bin/sleep")
-      (state / f"jobs/{full.pid}.json").write_text(json.dumps({"pid": full.pid, "status": "running", "argv": ["true"], "command": "true", "cwd": str(repo), "queuedAt": 1, "startedAt": time.time() - 60, "slot": 1, "group": "g1"}))
-      p = subprocess.Popen([SCRIPT, "--no-dedupe", "--group", "g1", "sh", "-c", 'cat a.txt; echo test-ok "$PWD"'], cwd=repo, env={**env, "VPS_HEAVY_WAIT": "40"},
+      (state / "fake-mem").write_text("100")  # a VPS não tem memória; o Mac tem
+      p = subprocess.Popen([SCRIPT, "--no-dedupe", "sh", "-c", 'cat a.txt; echo test-ok "$PWD"'], cwd=repo, env={**env, "VPS_HEAVY_WAIT": "40"},
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
       t0 = time.time()
-      while "--mac-capable" not in (t / "orca.log").read_text() if (t / "orca.log").exists() else True:
-          if time.time() - t0 > 20: break
-          time.sleep(0.2)
-      time.sleep(1.5)
+      motivo = lambda: json.loads((state / f"jobs/{p.pid}.json").read_text()).get("macWhy") or "" if (state / f"jobs/{p.pid}.json").exists() else ""
+      while time.time() - t0 < 20 and "trava" not in (visto := motivo()): time.sleep(0.2)
       lock.rmdir()  # o simulador desligou
       out, err = p.communicate(timeout=60)
-      calls = [l for l in (t / "orca.log").read_text().splitlines() if " lease " in f" {l} "]
-      ok("falha de preparo: nova tentativa no Mac depois da espera", p.returncode == 0 and "nova tentativa em" in err
-         and sum("--mac-capable" in c for c in calls) >= 2 and any("--mac-capable" not in c for c in calls), (p.returncode, err, calls))
-      ok("nova tentativa mantém o lugar (--queued-at-ms)", all("--queued-at-ms" in c for c in calls[1:]), calls)
-      ok("na nova tentativa rodou no espelho do Mac", out.splitlines()[:1] == ["do-repo"] and str(t / "mirrors") in out, out)
+      ok("simulador em uso no Mac: espera aqui com o motivo", "trava" in visto, visto)
+      ok("a trava saiu: a passada seguinte leva ao espelho do Mac", p.returncode == 0 and out.splitlines()[:1] == ["do-repo"] and str(t / "mirrors") in out, (p.returncode, out, err, visto))
       (state / "config/native.json").write_text(json.dumps(native))
-      full.kill(); full.wait(); (state / f"jobs/{full.pid}.json").unlink(missing_ok=True)
+      (state / "fake-mem").unlink()
 
     def move_host_outro_commit():  # caso do move-host
       # 6. move-host: clone do Mac em outro commit não roda direto; vai pelo espelho ou recusa

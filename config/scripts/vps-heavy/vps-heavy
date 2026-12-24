@@ -165,9 +165,9 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
                                        agentes: rode jobs longos em segundo plano e consulte ls
      vps-heavy move <pid> up|down|top|bottom   reordena quem espera
      vps-heavy run-now <pid> [--extra] põe no topo; com --extra roda já numa vaga extra
-     vps-heavy cancel <pid>            cancela um job que ainda espera
+     vps-heavy cancel <pid>            cancela um job que ainda espera; se ele foi ao outro host, para o de lá também
      vps-heavy stop <pid> [--reason "texto"]   para um job que está rodando (mata a árvore do comando); o motivo
-                                       e quem pediu ficam em "stop" no history.jsonl
+                                       e quem pediu ficam em "stop" no history.jsonl; se ele foi ao outro host, para o de lá também
      vps-heavy kill-outside <pid>      para um processo pesado fora da fila (só os listados em `ls`, "fora da fila")
      vps-heavy slots [1-999|auto]      mostra ou muda o teto de jobs pesados simultâneos (config/max-jobs);
                                        auto (padrão): calculado pelos núcleos e pela memória da máquina
@@ -336,7 +336,7 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
         group = auto_group(cwd, text)
     d = {"pid": pid, "status": "waiting", "slot": 0, "queuedAt": queued_at, "startedAt": None,
          "cwd": cwd, "command": cmd, "v": 3, "sched": SCHED, "group": group, "argv": argv, "movedFrom": moved_from, "movedTo": None, **(more or {})}
-    if moved_from and os.environ.get("VH_FROM_PID"): d["fromPid"] = os.environ["VH_FROM_PID"]  # o wrapper da VPS acha este job no ls daqui
+    if moved_from and os.environ.get("VH_FROM_PID"): d["fromPid"], d["pair"] = os.environ["VH_FROM_PID"], os.environ.get("VH_PAIR", "")  # o wrapper da VPS acha este job no ls daqui
     if not d.get("hold"):
         dexec = docker_exec_target(argv, cmd)
         if dexec: d["dockerExec"], d["dockerExecId"], d["dockerExecActive"] = dexec, f"vh-{pid}-{queued_at}", True
@@ -344,6 +344,7 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
     if d.get("loose") or strict_kind(d) == "text": d["textual"] = True
     d["est"] = estimate(d)
+    if moved_from and not d["est"]["samples"] and os.environ.get("VH_EST"): d["est"].update(json.loads(os.environ["VH_EST"]), memBy=moved_from)  # quem mandou conhece o comando
     if group_of(d) == "e2e" and not d.get("hold"): d["portKey"], d["ports"] = port_plan(d)
     if not d.get("hold"):
         mb, level = box_hist(d["family"], parts_of(d), stack := stack_of(d))
@@ -402,6 +403,47 @@ def op_runnow(pid, flag):
     if flag: open(f"{EXTRA}/{pid}", "w").close()
     else: write_order([pid] + [p for p in o if p != pid])
 
+def op_pair(pair, what=""):  # neste host, para quem enviou o job: o que é feito dele. "stop" o para e espera sumir; "out" devolve a saída guardada
+    mine = lambda: [d for f in os.listdir(JOBS) if f.endswith(".json") and (d := load(f[:-5])) and d.get("pair") == pair and alive(f[:-5]) and is_wrapper(f[:-5])]
+    for d in mine():
+        if what != "stop": save(f"{OUT}/{d['pid']}.seen", ""); continue  # a origem está viva
+        stop_note(d["pid"], "stop", "pedido no host que enviou o job")
+        if d.get("status") == "running": open(f"{OUT}/{d['pid']}.stop", "w").close()
+        kill_tree(d["pid"], d.get("status") != "running")
+    end = time.time() + 15
+    while what == "stop" and mine() and time.time() < end: time.sleep(0.1)
+    if what == "stop": [kill_tree(d["pid"], True) for d in mine()]
+    done = next((p[:-3] for p in glob.glob(f"{OUT}/*.rc") if jload(p, {}).get("pair") == pair), None)
+    if what == "out":
+        for ext, to in (("out", sys.stdout), ("err", sys.stderr)):
+            try:
+                with open(f"{done}.{ext}", "rb") as f: to.buffer.write(f.read()); to.flush()
+            except OSError as e: die(f"saída de {pair}: {e.strerror}")
+        return
+    print(json.dumps({"live": [d["pid"] for d in mine()], "rc": done and jload(f"{done}.rc", {}).get("rc")}))
+LOST = "o job que o enviou morreu"
+def pair_host(): return f"{socket.gethostname()}/{hashlib.sha256(Q.encode()).hexdigest()[:8]}"  # duas filas na mesma máquina não param o par uma da outra
+def pair_ask(alias, pair, what=""):  # op_pair no outro host; None: não respondeu. Com "--": a versão antiga recusa em vez de pôr na fila
+    out = what == "out"
+    try:
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", alias, f"~/.local/bin/heavy --pair {shlex.quote(pair)} {what}".strip()], stdin=subprocess.DEVNULL,
+                           timeout=tune("pairGraceS") if out else 40, stdout=None if out else subprocess.PIPE, stderr=None if out else subprocess.DEVNULL)
+        return r.returncode == 0 or None if out else json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError): return None
+def op_stop_moved(pid, why="", who=None):  # fora do control.lock: o wrapper precisa dele para terminar
+    d = load(pid) or {}; to = d.get("movedTo") or {}
+    if not (d.get("status") == "moved" and alive(pid) and is_wrapper(pid)): return False
+    stop_note(pid, "stop", why, who)
+    open(f"{OUT}/{pid}.stop", "w").close()  # sem a marca, SIGTERM no wrapper de um move-host do dono solta o job lá e não para
+    os.kill(int(pid), signal.SIGTERM)
+    end = time.time() + 25  # o wrapper dá 20 s ao outro lado
+    while alive(pid) and time.time() < end: time.sleep(0.1)
+    if alive(pid): kill_tree(pid, True)
+    if to.get("pair"):
+        r = pair_ask(to["alias"], to["pair"], "stop")
+        if not r or r["live"]: die(f"{pid} parou aqui, mas {to['peer']} não confirmou a parada do par ({'segue vivo: ' + str(r['live'][0]) if r else 'sem resposta'}); confira o `ls` de lá")
+    print(f"parado: {pid}" + (f" (aqui e em {to['peer']})" if to.get("pair") else f"; job enviado por uma versão antiga: confira o `ls` de {to.get('peer')}"))
+    return True
 def op_cancel(pid):
     o = clean(); d = load(pid)
     if d and alive(pid):
@@ -475,16 +517,10 @@ def stop_say(i):
 def op_stop(pid, why="", by="stop", who=None):
     d = load(pid)
     if not (d and alive(pid) and is_wrapper(pid)): die(f"{pid} não é um job vps-heavy vivo")
-    if d.get("status") in ("moved", "running"): stop_note(pid, by, why, who)
-    if d.get("status") == "moved":  # só o wrapper: ele manda "stop" pelo ssh e o outro host para o job
-        open(f"{OUT}/{pid}.stop", "w").close()  # sem a marca, SIGTERM no wrapper (Orca reiniciando) solta o job lá e não para
-        os.kill(int(pid), signal.SIGTERM)
-        for _ in range(150):
-            if not alive(pid): break
-            time.sleep(0.1)
-        if alive(pid): kill_tree(pid, True)
-    elif d.get("status") != "running": die(f"{pid} não está rodando; use cancel para quem espera")
-    elif d.get("hold"): kill_tree(pid, True)  # sem filhos: o próprio dono segura a vaga
+    if d.get("status") == "waiting" and d.get("macPrep"): return op_cancel(pid)  # preparando a ida ao outro host
+    if d.get("status") == "running": stop_note(pid, by, why, who)
+    if d.get("status") != "running": die(f"{pid} não está rodando; use cancel para quem espera")
+    if d.get("hold"): kill_tree(pid, True)  # sem filhos: o próprio dono segura a vaga
     else: open(f"{OUT}/{pid}.stop", "w").close(); kill_tree(pid)  # o líder grava ok=false: seguidores rodam por conta
     print(f"parado: {pid}")
 
@@ -631,6 +667,7 @@ TUNE_DEF.update({
     "keywordsRx": r"check:changed|xcodebuild|gradle|assemble|build|vitest|jest|pytest|test|tsc|oxlint|eslint|lint|npm ci|pnpm install|npm install|playwright|e2e|maestro|lighthouse|remotion",
     "familyFileRx": r"\S+\.(?:[cm]?[jt]sx?|py|rb|go|java|kt|spec|test)",
     "tailRx": r"playwright|e2e|maestro|lighthouse",
+    "pairGraceS": 600,  # job vindo de outro host: a conexão caiu e quem o enviou não deu sinal por este tempo (s): para sozinho
     "cutRc": [143, -15, 130, -2, 137, -9],  # sinal, Ctrl-C ou OOM: a duração é só limite inferior
     "durationFactor": 1.15,  # erro aceito vai de 0,5x a 1,5x da estimativa: o centro fica acima da mediana
     "filesExp": 0.5,  # mesma família com outra quantidade de arquivos: duração x (arquivos agora / arquivos antes) ^ filesExp
@@ -1056,7 +1093,7 @@ def program_mem(d):  # (MB, programa) do programa pesado citado no job, pelo que
     for r in hist_rows():
         if r.get("memMB") is None or not same_hw(hw_of(r), hw): continue
         names = [r["prog"]] if "prog" in r else re.findall(r"(?<=\w)(?<!/usr)/bin/([\w.+-]+)", r["k"]) + re.findall(MAC_APP, r["k"])  # linha antiga não gravava o maior processo; os do sistema (git, tar) não dizem o custo
-        for p in {x.lower() for x in names if not RUNNERS.fullmatch(x)}: by.setdefault(p, []).append(r["memMB"]); sure |= {p} if "prog" in r else set()
+        for p in {x.lower() for x in names if x and not RUNNERS.fullmatch(x)}: by.setdefault(p, []).append(r["memMB"]); sure |= {p} if "prog" in r else set()
     costs = {p: pctl(v[-int(tune("histN")):], tune("tailPct")) for p, v in by.items() if p in sure or len(v) >= brake_conf(True)["knownSamples"]}  # só o nome na linha antiga: um caso não basta
     costs = {p: mb for p, mb in costs.items() if mb > tune("unknownMB")}
     text = re.sub(r"(?m)(?:^|\s)#.*$", "", cited_text(d)).lower() if costs else ""
@@ -2046,7 +2083,7 @@ TUNE_DEF.update({
 PRIO = f"{Q}/prio.json"  # {pid: {since, t (entrada prevista), ts, off (reserva solta até)}}
 def prio_kind(d): return bool(d.get("priority") and tune("prioReserveMaxS") and not (is_fast(d) or is_strict(d) or d.get("exclusive")))
 def prio_waits(d, w, c, now):  # espera só CPU ou vaga? Grupo, e2e, trava, disco e regra não reservam; nem quem vai ao Mac
-    if not prio_kind(d) or d.get("status") != "waiting" or d.get("macGo") or (d.get("macMove") or {}).get("go") or os.path.exists(f"{MOVE}/{d['pid']}"): return False
+    if not prio_kind(d) or d.get("status") != "waiting" or (d.get("macMove") or {}).get("go") or os.path.exists(f"{MOVE}/{d['pid']}"): return False
     code, e = (w or {}).get("code"), est_of(d)
     if not (w is None or code in ("cpu", "cap", "slow", "ramp", "memory") or code == "brake" and w.get("cpuOnly") or code == "order" and d.get("lastWait") == "orca"): return False
     # memória, ou maior que a máquina: só entra com a fila vazia, então reserva depois do limite de sempre (starveS)
@@ -2698,8 +2735,8 @@ def annotate(run, wait):  # campos de admissão do ls; devolve a capacidade
         x = {"code": "dedupe", "pid": j["dedupeOf"]} if j.get("dedupeOf") else {"code": "mac-prep", "s": int(now - j["macPrep"])} if j.get("macPrep") else j["fastWait"] if j["lane"] and j.get("fastWait") else {"code": "order", "fast": True} if j["lane"] and fast_ahead else w.get(str(j["pid"]), {"code": "order"})
         if j["lane"] and x and x["code"] not in ("group", "dedupe", "mac-prep"): fast_ahead = True  # o tick só transborda a 1ª rápida
         j["wait"], j["reason"] = x, reason(x, cap)
-        mm = j.get("macMove") or {}
-        if x and can_move(j, x["code"]) and mm: j["reason"] += ("; indo ao Mac pelo espelho" + (f" ({mm['why']})" if mm.get("why") else "")) if mm.get("go") else f"; não vai ao Mac: {mm['why']}"
+        mm = j.get("macMove") or {}  # só de quem já vai
+        if x and mm.get("go"): j["reason"] += f"; indo ao Mac pelo espelho ({mm['why']})"
         elif x and x["code"] != "dedupe" and j.get("macWhy") and j["reason"]: j["reason"] += f"; não vai ao Mac: {j['macWhy']}"
         # ponytail: eta grosseira (1º que termina + duração de quem espera na frente); refinar com simulação se for usada para decidir
         j["etaS"] = 0 if x is None else None
@@ -2971,9 +3008,9 @@ def dedupe_prepare(me, argv, skip, off=False):  # fora do control.lock (git leva
     now = time.time()
     for f in os.listdir(OUT):  # limpeza oportunista: saídas de líderes mortos há mais de 10 min
         try:
-            if not alive(f.split(".")[0]) and os.path.getmtime(f"{OUT}/{f}") < now - (max(600, tune("reuseS")) if f.startswith("ok-") else 600): rm(f"{OUT}/{f}")
+            if not alive(f.split(".")[0]) and os.path.getmtime(f"{OUT}/{f}") < now - (max(600, tune("reuseS")) if f.startswith("ok-") else max(600, 3 * tune("pairGraceS"))): rm(f"{OUT}/{f}")
         except OSError: pass
-    for x in ("out", "err", "rc", "stop"): rm(f"{OUT}/{me}.{x}")  # pid reusado
+    for x in ("out", "err", "rc", "stop", "seen"): rm(f"{OUT}/{me}.{x}")  # pid reusado
     if dd["off"]:  # sem dedupe: a chave só mede repetição; o git roda em paralelo e não atrasa a entrada
         cwd = os.getcwd()
         def measure():
@@ -3063,7 +3100,10 @@ def leader_done(me, dd, rc, moved):  # rc cru do Popen; ok=false: parado, movido
     if not (dd["lead"] or dd.get("tee")): return
     for t in dd.get("tees", []): t.join(2)  # neto segurando o pipe não prende o wrapper
     stopped = os.path.exists(f"{OUT}/{me}.stop"); rm(f"{OUT}/{me}.stop")
-    save(f"{OUT}/{me}.rc", json.dumps({"sha": (load(me) or {}).get("sha"), "rc": 128 - rc if rc < 0 else rc, "ok": rc >= 0 and not moved and not stopped}))
+    # parou por falta de sinal: para a origem, não rodou
+    save(f"{OUT}/{me}.rc", json.dumps({"sha": (load(me) or {}).get("sha"), "pair": None if jload(f"{OUT}/{me}.why", {}).get("why") == LOST else (load(me) or {}).get("pair"), "rc": 128 - rc if rc < 0 else rc, "ok": rc >= 0 and not moved and not stopped}))
+    for x in ("out", "err"):  # a limpeza conta do fim do job, não da última linha
+        if os.path.exists(f"{OUT}/{me}.{x}"): os.utime(f"{OUT}/{me}.{x}")
     if rc == 0 and not moved and not stopped: reuse_store(me, dd, dd["argv"])
 
 def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código de saída quando ele termina bem
@@ -3368,14 +3408,11 @@ NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha
     "macRetryCodes": [126, 127, 255],
     "macAllow": MAC_ALLOW,
     "macDeny": MAC_DENY,
-    "macMoveRepos": [],  # regex do remote url: move-host do dono ao Mac ignora macAllow/macDeny, macMinS e macBadDays nestes repos
-    "macMoveAll": True,  # job que espera recurso na VPS (vaga, freio, medição, lentidão) vai ao Mac quando termina antes lá; False: só macMoveGroups
-    "macBack": True,  # job que foi ao Mac e ainda espera lá volta à VPS quando aqui tem vaga e termina antes
-    "macBackDwellS": 0,  # tempo esperando no Mac antes de voltar; 0 = o preparo do espelho (ao menos 60 s)
-    "macBackCheckS": 30,
-    "macProbeGapS": 5,  # intervalo mínimo entre duas sondagens do Mac para a ida  # de quanto em quanto tempo a VPS confere a fila do Mac
+    "macMoveRepos": [],  # regex do remote url: move-host do dono ao Mac ignora macAllow/macDeny e macBadDays nestes repos
+    "macMoveAll": True,  # job que não começa agora na VPS vai ao Mac com vaga; False: só macMoveGroups
+    "macBack": True,  # job que foi ao Mac e ainda espera lá volta à VPS quando aqui tem vaga
+    "macProbeGapS": 5,  # de quanto em quanto tempo a fila confere o Mac e decide, numa passada, quem vai e quem volta
     "macMoveGroups": ["e2e"],  # job destes repos que espera só a vaga de um destes grupos vai sozinho ao Mac livre (o mesmo move-host); [] desliga
-    "macMinS": 60,
     "macColdS": 240,
     "macExistsTtlS": 600,
     "macPrepTimeoutS": 900,
@@ -3420,22 +3457,20 @@ def orca_queue(conf, *args, timeout):  # chamada curta; falha nunca atrapalha o 
     except (OSError, subprocess.TimeoutExpired): return False
 
 class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do Orca) | lost (usa o script)
-    def __init__(self, me, conf, command, group, priority, immediate, mac=False, est=None, setup=None, queued_at=None):
-        self.conf, self.id, self.state, self.born, self.mac = conf, None, "waiting", time.time(), mac
-        self.host, self.short = "vps", False
+    def __init__(self, me, conf, command, group, priority, immediate, est=None, queued_at=None):
+        self.conf, self.id, self.state, self.born = conf, None, "waiting", time.time()
+        self.short = False
         self.immediate = immediate
         args = [os.path.expanduser(conf["orca"]), "queue", "lease", "--owner-pid", str(me), "--command", command[:30000],
                 "--poll-ms", str(conf["pollMs"]), "--max-jobs", str(max_jobs()), "--max-jobs-file", MAXJOBS_FILE]
         if group: args += ["--group", group]
         if priority: args += ["--priority", str(conf["priority"])]
         if immediate: args += ["--immediate"]
-        if mac: args += ["--mac-capable"]
         self.plain = args
         if est and est["samples"]:
             args = args + ["--est-samples", str(max(1, trusted(est))), "--est-duration-s", str(est["durationS"]),
                            "--est-memory-mb", str(est["memMB"]), "--est-cpu", str(est["cpu"])]
-            if mac and setup is not None: args += ["--mac-setup-s", str(setup)]
-        # pedido de novo (nova tentativa do Mac, volta do Mac): mantém o lugar de quando entrou
+        # pedido de novo (a vaga foi devolvida): mantém o lugar de quando entrou
         self.fallbacks = [a for a in (args, self.plain) if a is not args or queued_at]  # CLI antigo: sem o lugar, depois sem a estimativa
         if queued_at: args = args + ["--queued-at-ms", str(int(queued_at * 1000))]
         try: self.spawn(args)
@@ -3450,7 +3485,7 @@ class Lease:  # state: waiting | running (concedida) | cancelled (pela fila do O
             for line in self.p.stdout:
                 try: r = json.loads(line); self.id, status = r["id"], r["status"]
                 except (ValueError, KeyError, TypeError): continue
-                self.host, self.short = r.get("host") or "vps", bool(r.get("short"))
+                self.short = bool(r.get("short"))
                 if status in ("running", "cancelled"): self.state = status
             rc = self.p.wait()
             # CLI antigo recusa flags novas antes de falar com o Orca: pede de novo sem elas
@@ -3488,10 +3523,10 @@ LOCKFILES = (("pnpm-lock.yaml", "pnpm install --frozen-lockfile"), ("package-loc
              ("yarn.lock", "yarn install --frozen-lockfile"), ("bun.lock", "bun install --frozen-lockfile"),
              ("bun.lockb", "bun install --frozen-lockfile"))
 
-def install_plan(top, rel):  # [{dir, cmd, stamp}] da raiz até o cwd, onde houver lockfile
+def install_plan(top, rel):  # [{dir, cmd, stamp}] das pastas com lockfile: da raiz até o cwd, e as que têm node_modules aqui (um teste da raiz pode compilar um subprojeto que o comando não cita)
     out, parts = [], [p for p in rel.split(os.sep) if p]
-    for i in range(len(parts) + 1):
-        d = os.path.join("", *parts[:i])
+    subs = dict.fromkeys(os.path.dirname(f) for f in (git_out(top, "ls-files", "--", *(f"*/{n}" for n, _ in LOCKFILES)) or "").splitlines())
+    for d in dict.fromkeys([*(os.path.join("", *parts[:i]) for i in range(len(parts) + 1)), *(d for d in subs if os.path.isdir(os.path.join(top, d, "node_modules")))]):
         for name, cmd in LOCKFILES:
             try: data = open(os.path.join(top, d, name), "rb").read()
             except OSError: continue
@@ -3521,7 +3556,6 @@ def mac_bad(job, passed_here):  # job que falhou no Mac e passou na VPS fica na 
     else: bad.pop(job, None)
     save(f"{Q}/mac-bad.json", json.dumps(bad))
 
-MAC_MUTE = "Mac não respondeu à sonda"
 MAC_BAD = "falhou no Mac e passou na VPS há pouco"
 def mac_was_bad(conf, key): return time.time() - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400
 
@@ -3793,7 +3827,7 @@ for p in reversed(list(alive)):
     mb = own(p); mb = avg if mb is None else mb
     if p != home and (drop(p) or not os.path.exists(p)): alive.remove(p); used -= mb  # não existe: outra limpeza tirou
 fit = cap // avg if avg else slots
-print(json.dumps({"keep": max(1, min(slots or fit, fit)), "alive": [os.path.relpath(p, root) for p in alive], "installS": int(spent), **net}))
+print(json.dumps({"keep": max(1, min(2 * slots or fit, fit)), "alive": [os.path.relpath(p, root) for p in alive], "installS": int(spent), **net}))
 print(mirror, flush=True)
 def measure(p):  # sem o que tem outro hardlink fora daqui nem, no APFS, o que é clone de outro arquivo
     import ctypes, struct
@@ -3987,7 +4021,11 @@ def mac_stay(conf, argv, job):  # "motivo. Conserto: ..." do job que iria ao Mac
     else: fix = f"cp -r {path} {top}/ (fora do .gitignore) e use {top}/{os.path.basename(path.rstrip('/'))} no comando"
     return f"{why}. Conserto: {fix}"
 
-def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono; timed: quem chama já compara o término nos dois hosts (macMinS não vale)
+def mac_setup(conf, m):  # segundos de preparo, agora: um espelho quente (mesmas dependências, livre e ainda não apagado lá), ou o último criado do zero neste repositório
+    st, now = state_json("mac-setup.json"), time.time()
+    warm = [v["s"] for s, v in st.items() if s.startswith(m["key"] + "/s") and v["stamp"] == m["stamp"] and not v.get("gone") and now - v.get("at", now) < conf["macMirrorDays"] * 86400 and not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock")]
+    return m["getS"] + (min(warm) if warm else (st.get("_cold", {}).get(m["key"]) or conf["macColdS"]) if m["stamp"] else 20)
+def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
         if why is not None: why.append(reason)
     peer = next((r for r in peers() if r["name"] == conf["macPeer"]), None)
@@ -4000,8 +4038,6 @@ def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None:
     rx = conf.get("macMoveRepos")
     try: free = explicit and isinstance(rx, list) and any(re.search(r, url) for r in rx)  # string viraria regex por letra
     except re.error: return no("regex inválida em macMoveRepos")
-    est = job.get("est") or {}
-    if not free and not timed and est.get("samples") and est["durationS"] < conf["macMinS"]: return no("curto: o preparo custa mais que rodar")
     # caminho absoluto daqui (/tmp, home): arquivo pequeno de entrada vai junto, com o caminho trocado lá
     files, bad = mac_files(conf, argv, top, cwd)
     if files is None: return no(bad)
@@ -4023,9 +4059,8 @@ def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None:
     if not hit or now - hit["t"] > conf["macExistsTtlS"]:
         log = (git_out(top, "rev-list", "-n", "4000", "--date-order", head) or "").split()  # as pontas do clone de lá podem não existir aqui: pergunta por uma amostra das nossas
         result = mac_probe(conf, peer, url, ask=log[:50] + log[50::16])
-        if result is None: return no(MAC_MUTE)
-        hit = {"t": now, **result}
-        cache[k] = hit; save(f"{Q}/mac-repos.json", json.dumps(cache))
+        hit = {"t": now, **(result or {})}
+        if result is not None: cache[k] = hit; save(f"{Q}/mac-repos.json", json.dumps(cache))  # sem resposta: a passada diz se o Mac voltou
     if not hit.get("clone") and not conf.get("macNoClone", True): return no("projeto sem clone no Mac")
     rel = os.path.relpath(os.path.realpath(cwd), os.path.realpath(top))
     rel = "" if rel == "." else rel
@@ -4035,10 +4070,6 @@ def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None:
     install = install_plan(top, rel)
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
-    # quente = mesmas dependências, livre agora e ainda não apagado lá
-    seen = min((v for s, v in state_json("mac-setup.json").items() if s.startswith(mkey + "/s") and v["stamp"] == stamp and not v.get("gone") and now - v.get("at", now) < conf["macMirrorDays"] * 86400
-                and not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock")), key=lambda v: v["s"], default=None)
-    cold = state_json("mac-setup.json").get("_cold", {}).get(mkey) or conf["macColdS"]  # o último espelho criado do zero neste repositório
     try: sim = bool(re.search(conf["macLockRx"], text))
     except re.error: sim = True
     miss = mac_missing(top, head, (hit.get("have") or []) + mac_heads(mkey))
@@ -4046,7 +4077,7 @@ def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None:
     return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
             "files": files, "sim": sim, "argv": list(argv),
             "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
-            "missB": miss, "getS": get, "setupS": get + (seen["s"] if seen else cold if install else 20)}
+            "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get})}
 
 def mac_heads(key): return [v["head"] for k, v in state_json("mac-setup.json").items() if k.startswith(key + "/s") and v.get("head")]  # commits que os espelhos deste repositório já receberam
 def known_here(top, have):  # dos commits que o Mac tem, os que existem aqui
@@ -4119,64 +4150,89 @@ MIRROR_MARK = "\0mirror\0"  # mac_subs sem saber o caminho do espelho: o MAC_PRE
 MAC_SIM_RX = r"launchd_sim|Simulator\.app|qemu-system|(?:^|/)emulator(?:64-\S+)? "
 MAC_READY = r'''
 import fcntl, json, os, re, subprocess, sys
-q = json.loads(sys.stdin.read()); bad = []; go = q["going"]
+q = json.loads(sys.stdin.read()); sims = []; every = []; go = q["going"]; out = {}; rows = []
 for p in map(os.path.expanduser, q["locks"]):
-    if os.path.isdir(p): bad.append("trava " + p)
+    if os.path.isdir(p): sims.append("trava " + p)
     elif os.path.isfile(p):
         with open(p) as f:
             try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError: bad.append("trava " + p)
-rows = [l.strip().split(None, 1) for l in subprocess.run(["ps", "-Ao", "pcpu=,args="], capture_output=True, text=True).stdout.splitlines() if "q = json.loads(sys.stdin.read())" not in l and len(l.split()) > 1]
-m = re.search(q["rx"], "\n".join(a for _, a in rows), re.M)
-m = m or next((re.search(q["client"], a) for c, a in rows if q.get("client") and float(c.replace(",", ".")) >= q["clientPct"] and re.search(q["client"], a)), None)
-if m: bad.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")
+            except OSError: sims.append("trava " + p)
+ps = [l.strip().split(None, 1) for l in subprocess.run(["ps", "-Ao", "pcpu=,args="], capture_output=True, text=True).stdout.splitlines() if "q = json.loads(sys.stdin.read())" not in l and len(l.split()) > 1]
+m = re.search(q["rx"], "\n".join(a for _, a in ps), re.M)
+m = m or next((re.search(q["client"], a) for c, a in ps if q.get("client") and float(c.replace(",", ".")) >= q["clientPct"] and re.search(q["client"], a)), None)
+if m: sims.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")
 try:
     j = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout)
-    if (j.get("brake") or {}).get("over"): bad.append("freio ligado")
-    if any(x.get("exclusive") and not x.get("stuck") and x.get("status") in ("running", "waiting") for x in j.get("jobs", [])): bad.append("exclusivo no Mac")
-    cap = j.get("capacity") or {}
-    if cap.get("cpuBusy", 0) + q.get("cpu", 0) + go["cpu"] > cap.get("maxCpu", 1 << 30): bad.append("CPU ocupada")
-    g = sum(1 for x in j.get("jobs", []) if x.get("status") in ("running", "waiting") and x.get("group") == q["group"]) if q.get("group") else 0
-    g += go["group"]
-    port = next((p for x in j.get("jobs", []) if x.get("status") in ("running", "waiting") for p in q.get("ports") or [] if p in (x.get("ports") or []) + (x.get("portsSeen") or [])), None)
+    cap, rows = j.get("capacity") or {}, [x for x in j.get("jobs", []) if x.get("status") in ("running", "waiting")]
+    if (j.get("brake") or {}).get("over"): every.append("freio ligado")
+    if any(x.get("exclusive") and not x.get("stuck") for x in rows): every.append("exclusivo no Mac")
+except Exception: cap = {}; every.append("a fila do Mac não respondeu")
+heavy = sum(1 for x in rows if x["status"] == "waiting" or not x.get("light"))
+most_jobs, most_cpu, busy, free = cap.get("cap", 1 << 30), cap.get("maxCpu", 1 << 30), cap.get("cpuBusy", 0), cap.get("freeMB", 1 << 30)
+runs = [x.get("estimate") or {} for x in rows if x["status"] == "running"]
+own_cpu, own_mem = (sum(x.get(k) or 0 for x in runs) for k in ("cpu", "memMB"))
+for x in q["jobs"]:  # na ordem da fila; quem cabe toma a folga dos seguintes
+    bad, full, need, dk = every + (sims if x["sim"] else []), [], x["need"], x.get("docker")
+    if busy + x["cpu"] + go["cpu"] > most_cpu: full.append("CPU: precisa de %.1f núcleos, livres %.1f" % (x["cpu"], max(0, most_cpu - busy - go["cpu"])))
+    g = x.get("group")
+    n = sum(1 for y in rows if y.get("group") == g) + go["group"].get(g, 0) if g else 0
+    most = (cap.get("groupMax") or {}).get(g, 1)
+    if g and n >= most: bad.append(f"o Mac já tem {n} job(s) do grupo {g} (máximo agora: {most})")
+    port = next((p for y in rows for p in x.get("ports") or [] if p in (y.get("ports") or []) + (y.get("portsSeen") or [])), None)
     if port: bad.append(f"a porta {port} é de um job que já está no Mac")
-    most = (cap.get("groupMax") or {}).get(q.get("group"), 1)
-    if g >= most: bad.append(f"o Mac já tem {g} job(s) do grupo {q['group']} (máximo agora: {most})")
-    n = sum(1 for x in j.get("jobs", []) if x.get("status") == "waiting" or x.get("status") == "running" and not x.get("light")) + go["n"]
-    if q.get("queue") and n >= cap.get("cap", 1 << 30): bad.append(f"fila do Mac cheia ({n} de {cap.get('cap')})")
-except Exception: cap = {}
-need, dk = q["need"], q.get("docker")
-if dk:  # contêiner roda na VM do Docker; navegador, node e build, no macOS: cada parte com a memória dela
-    try:
-        r = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "mac-need"], input=json.dumps(dk), capture_output=True, text=True, timeout=60).stdout)
-        box, vm = r["docker"][0] if r["docker"][1] >= dk["level"] else dk["mb"], r["vm"]
-        if vm and vm["freeMB"] < box: bad.append(f"memória do Docker do Mac: o job usa {box / 1024:.1f} GB em contêineres, livre {max(0, vm['freeMB']) / 1024:.1f} GB de {vm['totMB'] / 1024:.1f} GB")
-        need = (r["host"] or max(dk["floor"], need - box)) + (min(box, max(0, vm["totMB"] - vm["vmMB"])) if vm else box)  # a VM cresce no macOS até o tamanho dela
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError): bad.append("memória do Docker do Mac: sem leitura")
-if cap.get("freeMB", 1 << 30) < need + go["mem"]: bad.append("memória baixa")
-print(json.dumps({"bad": bad}))
+    if heavy + go["n"] >= most_jobs: full.append(f"fila do Mac cheia ({heavy + go['n']} de {most_jobs})")
+    if dk:  # contêiner roda na VM do Docker; navegador, node e build, no macOS: cada parte com a memória dela
+        try:
+            r = json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "mac-need"], input=json.dumps(dk), capture_output=True, text=True, timeout=60).stdout)
+            box, vm = r["docker"][0] if r["docker"][1] >= dk["level"] else dk["mb"], r["vm"]
+            if vm and vm["freeMB"] < box: bad.append(f"memória do Docker do Mac: o job usa {box / 1024:.1f} GB em contêineres, livre {max(0, vm['freeMB']) / 1024:.1f} GB de {vm['totMB'] / 1024:.1f} GB")
+            need = (r["host"] or max(dk["floor"], need - box)) + (min(box, max(0, vm["totMB"] - vm["vmMB"])) if vm else box)  # a VM cresce no macOS até o tamanho dela
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError): bad.append("memória do Docker do Mac: sem leitura")
+    if free - go["mem"] < need: full.append(f"memória: precisa de {need / 1024:.1f} GB, livre {max(0, free - go['mem']) / 1024:.1f} GB")
+    # cheio só pelos jobs da fila de lá: prepara o sucessor de cada vaga, que espera na fila do Mac e começa quando um terminar
+    if full and not (go["all"] < most_jobs and len(rows) + go["all"] < 2 * most_jobs and max(0, busy - own_cpu) + x["cpu"] <= most_cpu and need <= free + own_mem): bad += full
+    out[x["pid"]] = bad
+    go["all"] += not bad
+    if not bad and not full: go["mem"] += need; go["cpu"] += x["cpu"]; go["n"] += not x["fast"]; go["group"][g] = go["group"].get(g, 0) + 1
+print(json.dumps({"bad": out, "cap": cap.get("cap"), "jobs": [{k: x.get(k) for k in ("fromPid", "pair", "status", "startedAt", "estimatedStartAt", "reason")} for x in rows if x.get("fromPid")]}))
 '''
-def mac_ready(conf, alias, need_mb, cpu=0, group=None, docker=None, sim=True, queue=False, going=(), job=None):  # going: jobs a caminho, que o ls de lá ainda não conta  # docker: box_need do job que usa contêiner; sim=False: travas e simulador só barram quem usa simulador  # por que o Mac não deve receber o job agora (qualquer comando); [] = livre. Sem resposta = ocupado
-    if not conf.get("macCheck", True): return []
-    arg = {"locks": conf["macLocks"] if sim else [], "rx": MAC_SIM_RX if sim else r"(?!x)x", "client": tune("simUseRx") if sim else None,
-           "clientPct": conf.get("macClientCpuPct", NATIVE_DEF["macClientCpuPct"]), "need": need_mb, "cpu": cpu, "group": group, "docker": docker or None, "queue": queue, "ports": sorted(job_ports(job or {})),
-           "going": {"n": sum(not is_fast(d) for d in going), "group": sum(group_of(d) == group for d in going) if group else 0,
-                     **{k: sum((d.get("est") or {}).get(f, 0) for d in going) for k, f in (("mem", "memMB"), ("cpu", "cpu"))}}}
-    if going and (sim or docker) and any(is_sim(d) or d.get("docker") or DOCKER_PAT.search(docker_text(d)) for d in going): return ["outro job com simulador ou contêiner está indo ao Mac agora"]
-    if job and any(port_clash(job, d) for d in going): return ["outro job com as mesmas portas está indo ao Mac agora"]
+def mac_size(d):  # (MB, núcleos) para a conta do Mac: sem histórico do comando, a mediana do mesmo programa; o Mac corrige pelo que mede
+    e, key = est_of(d), job_key(d)
+    if e.get("samples"): return e["memMB"], e["cpu"]
+    rows, rx = [r for r in hist_rows() if r.get("memMB") and r.get("cpu") is not None and not r.get("dockerMB")], tuned_rx("classRx", re.I)
+    kind = lambda k: (m := rx.search(k)) and m[0].lower()
+    same = [r for r in rows if port_kin(r["k"]) == port_kin(key)] or kind(key) and [r for r in rows if kind(r["k"]) == kind(key)] or [r for r in rows if (r.get("est") or {}).get("samples") == 0]
+    return (pctl([r["memMB"] for r in same], 0.5), pctl([r["cpu"] for r in same], 0.5)) if same else (e["memMB"], e["cpu"])
+def mac_ask(conf, alias, jobs, going=()):  # {"bad": {pid: [por que não cabe]}, "jobs": [os daqui que estão lá]}: uma conferência para todos, na ordem; going: a caminho, que o ls de lá ainda não conta. None: o Mac não respondeu
+    first, rest = [], {}
+    boxed = lambda d: is_sim(d) or bool(d.get("docker") or DOCKER_PAT.search(docker_text(d)))
+    for d in jobs:  # simulador, contêiner e a mesma porta: um por vez a caminho
+        x = next((x for x in [*going, *first] if boxed(d) and boxed(x) or port_clash(d, x)), None)
+        if x: rest[str(d["pid"])] = [f"o job {x['pid']}, com simulador, contêiner ou a mesma porta, vai ao Mac antes"]
+        else: first.append(d)
+    gs = [group_of(d) for d in going if group_of(d)]; size = [mac_size(d) for d in going]
+    arg = {"locks": conf["macLocks"], "rx": MAC_SIM_RX, "client": tune("simUseRx"), "clientPct": conf["macClientCpuPct"],
+           "going": {"all": len(going), "n": sum(not is_fast(d) for d in going), "group": {g: gs.count(g) for g in gs}, "mem": sum(m for m, _ in size), "cpu": sum(c for _, c in size)},
+           "jobs": [{"pid": str(d["pid"]), "need": (n := mac_size(d))[0], "cpu": n[1], "group": group_of(d), "fast": is_fast(d), "ports": sorted(job_ports(d)), "sim": (d.get("mac") or {}).get("sim", is_sim(d)),
+                     "docker": box_need(d) if (d.get("mac") or {}).get("docker", boxed(d)) else None} for d in first]}
     try:
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
-        return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError): return ["Mac não respondeu"]
+        got = json.loads(r.stdout.decode())
+    except (OSError, ValueError, subprocess.SubprocessError): return None
+    return {"bad": {**({p: [] for p in got["bad"]} if not conf["macCheck"] else got["bad"]), **rest}, "jobs": got["jobs"], "cap": got["cap"]}
+def mac_ready(conf, alias, d):  # por que o Mac não deve receber este job agora; [] = pode
+    got = mac_ask(conf, alias, [d]); return got["bad"][str(d["pid"])] if got else ["Mac não respondeu"]
 def mirrors_busy():  # chaves dos espelhos que um job daqui segura, do preparo ao fim
     found = (re.fullmatch(r"mirror-(\w+)-(s\d+)\.lock", f) for f in os.listdir(Q))
     return [f"{m[1]}/{m[2]}" for m in found if m and lock_busy(f"{Q}/{m[0]}")]
-def mirror_slot(conf, src):  # (trava, chave) do espelho livre do repo; primeiro o que já tem as mesmas dependências instaladas
+def mirror_slots(conf, src):  # espelhos que um job deste repositório pode usar, com os ocupados; primeiro o que já tem as mesmas dependências instaladas
     seen = state_json("mac-setup.json")
     used = sorted((k for k in seen if k.startswith(src["key"] + "/s") and not seen[k].get("gone")), key=lambda k: (seen[k]["stamp"] != src["stamp"], -seen[k].get("at", 0)))
-    keep = conf["macMirrorKeep"] or seen.get("_auto", {}).get("keep") or len(used) + 1  # 0: o que o Mac mediu no último preparo; antes disso, um a mais que os de agora
+    keep = conf["macMirrorKeep"] or seen.get("_auto", {}).get("keep") or 2 * jload(f"{Q}/mac-probe.json", {}).get("cap", 0) or len(used) + 1  # 0: o que o Mac mediu no último preparo; antes disso, as vagas dele e um sucessor de cada
     new = [k for n in range(keep + len(used)) if (k := f"{src['key']}/s{n}") not in used][:max(0, keep - len(used))]
-    for k in used[:conf["macMirrorKeep"] or None] + new:  # um livre de outro commit custa menos que um novo
+    return used[:conf["macMirrorKeep"] or None] + new  # um livre de outro commit custa menos que um novo
+def mirror_slot(conf, src):  # (trava, chave) do espelho livre do repo
+    for k in mirror_slots(conf, src):
         lock = try_lock(f"{Q}/mirror-{k.replace('/', '-')}.lock")  # um job por espelho de cada vez
         if lock is not None: return lock, k
     return None, None
@@ -4201,38 +4257,33 @@ def prep_note(src, t0, why=None):  # why None: passou
         if why:  # tentativas simultâneas contam uma vez
             fails[k] = {"n": (old["n"] + (t0 >= old["t"])) if old else 1, "since": old["since"] if old else now, "t": now, "why": why}
         if why or old: save(f"{Q}/mac-fail.json", json.dumps(fails))
-VPS_OPEN = "a VPS abriu vaga"  # o job largou o preparo para começar aqui: não é falha
-class GaveUp(Exception): pass
+NO_MIRROR, FETCHING = "vagas de espelho do repositório ocupadas", "outro job já baixa os mesmos commits no Mac"
+PREP_BUSY = (NO_MIRROR, FETCHING)  # não contam como falha do preparo
 def prep_limit(conf, src, key):  # segundos: 3 vezes a estimativa, ou o preparo mais lento já medido neste repositório; nunca passa de macPrepTimeoutS
     setup = state_json("mac-setup.json"); slot = setup.get(key, {})
     slow = max((v["s"] for k, v in setup.items() if k.startswith(src["key"] + "/s")), default=conf["macColdS"])
     if src["install"] and (slot.get("gone") or slot.get("stamp") != src["stamp"]): slow = max(slow, conf["macColdS"])  # este espelho vai instalar
     return min(conf["macPrepTimeoutS"], 3 * max(src["setupS"], slow) + (conf["macDockerWaitS"] if src["docker"] else 0))
-def prep_ssh(alias, arg, pack, end, give_up):  # (código, saída, erro); cortar o ssh encerra também o lado do Mac
+def prep_ssh(alias, arg, pack, end):  # (código, saída, erro); cortar o ssh encerra também o lado do Mac
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         p = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", alias,
                               "python3 -c " + shlex.quote(MAC_PREP) + " " + shlex.quote(json.dumps(arg))], stdin=pack, stdout=out, stderr=err)
         try:
-            ask = time.time() + 1
             while p.poll() is None:
-                now = time.time()
-                if now > end: raise subprocess.TimeoutExpired("ssh", arg["timeout"])
-                if give_up and now >= ask:
-                    if give_up(): raise GaveUp(VPS_OPEN)
-                    ask = time.time() + 2
+                if time.time() > end: raise subprocess.TimeoutExpired("ssh", arg["timeout"])
                 time.sleep(0.1)
         finally:
             if p.poll() is None: p.kill(); p.wait()
         out.seek(0); err.seek(0)
         return p.returncode, out.read(), err.read()
-def mac_mirror(conf, src, give_up=None):  # espelha e instala; None (e a VPS roda) em qualquer falha de preparo; give_up: a VPS já pode rodar este job
+def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer falha de preparo
     lock, key = mirror_slot(conf, src)
-    if lock is None: PREP_WHY[0] = "vagas de espelho do repositório ocupadas"; return None
+    if lock is None: PREP_WHY[0] = NO_MIRROR; return None
     t0, rc, get = time.time(), None, None
     # baixar custa mais que um preparo comum: um job por repositório baixa, e os outros pegam do espelho dele depois
     if src["getS"] > min((v["s"] for k, v in state_json("mac-setup.json").items() if k.startswith(src["key"] + "/s")), default=0):
         get = try_lock(f"{Q}/mirror-{src['key']}-get.lock")
-        if get is None: os.close(lock); PREP_WHY[0] = "outro job já baixa os mesmos commits no Mac"; return None
+        if get is None: os.close(lock); PREP_WHY[0] = FETCHING; return None
     limit, plain = prep_limit(conf, src, key), src["have"]
     src = {**src, "have": [*plain, *mac_heads(src["key"])]}  # os espelhos já têm o que receberam
     try:
@@ -4247,7 +4298,7 @@ def mac_mirror(conf, src, give_up=None):  # espelha e instala; None (e a VPS rod
                    "subs": [(a, b.replace(MIRROR_MARK, "")) for a, b in mac_subs(src, MIRROR_MARK)], "dockerWait": conf["macDockerWaitS"],
                    "days": conf["macMirrorDays"], "keep": conf["macMirrorKeep"], "maxGB": conf["macMirrorMaxGB"], "diskShare": conf["macMirrorDiskShare"], "using": mirrors_busy(), "sim": src["sim"], "timeout": limit}
             size = os.fstat(pack.fileno()).st_size
-            rc, out, err = prep_ssh(src["peer"]["alias"], arg, pack, t0 + limit, give_up)
+            rc, out, err = prep_ssh(src["peer"]["alias"], arg, pack, t0 + limit)
         if rc != 6: break
       lines = out.decode(errors="replace").strip().splitlines() or [""]
       path = lines[-1]
@@ -4255,7 +4306,6 @@ def mac_mirror(conf, src, give_up=None):  # espelha e instala; None (e a VPS rod
       except ValueError: auto = {}
       if rc or not path.startswith("/"):
           raise ValueError(prep_error(err.decode(errors="replace")) or f"código {rc}")
-    except GaveUp as e: PREP_WHY[0] = str(e); os.close(lock); return None
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
         PREP_WHY[0] = why = f"passou de {e.timeout:g}s (estimativa {src['setupS']}s)" if isinstance(e, subprocess.TimeoutExpired) else str(e)
         print(f"vps-heavy: preparo no Mac falhou ({why}); seguindo na VPS", file=sys.stderr, flush=True)
@@ -4297,6 +4347,7 @@ def native_job(pid):
 def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só grava o motivo certo)
     d = load(me)
     if not d or d.get("status") != "waiting": return "canceled"
+    if move_req(me): return "wait"  # outro wrapper acabou de mandar este ao Mac
     if d.get("dedupeOf"): log_decision(d, {"code": "dedupe", "leader": d["dedupeOf"]}, False); return "wait"  # seguidor: só o follow_step o solta
     fused, rj = 0, []
     for f in os.listdir(JOBS):
@@ -4914,7 +4965,7 @@ def overrun_pass(now):  # job muito acima do p90 segurando vaga com fila esperan
         conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
         sug = None
         src = d.get("argv") and not d.get("movedFrom") and not d.get("exclusive") and not d.get("lane") and mac_source(conf, d["argv"], d)
-        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0), (d.get("est") or {}).get("cpu", 0), docker=src["docker"] and box_need(d)):
+        if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], d):
             # o Mac pode rodar: sugere mover (recomeça do zero lá; só vale para verificação, que é idempotente)
             sug = f"vps-heavy move-host {p} {conf['macPeer']}"
         why = f"{r:g}x o p90 estimado ({int((now - d['startedAt']) // 60)} min), progredindo; {len(waiting)} esperando"
@@ -5431,9 +5482,8 @@ def op_move_host(pid, alias, cwd):
     if conf["macPeer"] in (peer["name"], peer["alias"]) and before.get("cwd"):
         hit = probe_cwd(conf, peer, before["cwd"], cwd) if cwd else None
         if cwd and (not hit or hit.get("cwd") != cwd): die("Mac sem clone confirmado deste projeto no caminho pedido")
-        e = before.get("est") or {}
         if DOCKER_PAT.search(script_text(before, before["cwd"])):  # o Docker do Mac tem VM própria, menor que a RAM do macOS
-            dk = [x for x in mac_ready(conf, peer["alias"], e.get("memMB", 0), docker=box_need(before)) if x.startswith("memória do Docker")]
+            dk = [x for x in mac_ready(conf, peer["alias"], before) if x.startswith("memória do Docker")]
             if dk: die(f"{dk[0]}; o job fica na VPS")
         if not cwd or not hit.get("same"):
             # clone de trabalho do Mac em outro commit ou com alterações (ou sem caminho): nunca roda nele; vai pelo espelho
@@ -5480,20 +5530,8 @@ def op_move_host(pid, alias, cwd):
 
 TMP_PATH = re.compile(r"^(?:/private)?/tmp/")
 BACK_RC, BACK = 76, [False]  # volta do Mac: o job de lá ainda não começou e sai com 76; o wrapper daqui roda de novo na VPS, no mesmo lugar
-MOVE_WAITS = ("group", "strict", "meas-load", "starve", "brake", "slow", "rule", "combo", "overload", "cpu", "cap", "memory", "order", "exclusive")  # esperas por recurso daqui, ou atrás de quem espera
-def can_move(d, code): return code in MOVE_WAITS or is_fast(d) and code == "pressure"
-def fast_start(me, now):  # início previsto na faixa rápida: as vagas dela (1 sob pressão) e os rápidos na frente
-    run, order = [j for j in running_jobs() if not is_idle(j)], fast_waiters()
-    ends, lim = sorted(pred_end(j, now) for j in run if is_fast(j)), 1 if fast_pressure() else max(1, fast_slots())
-    free = sorted([now] * (lim - len(ends)) + ends[max(0, len(ends) - lim):])
-    for p in order[:order.index(str(me))] if str(me) in order else []:
-        free[0] += fast_dur(load(p) or {}); free.sort()
-    if len(ends) >= fast_slots() and (held := starve_hold(load(me) or {}, run)): return max(free[0], vps_start(held["pid"], now))  # a reserva só solta quando o dono dela começa
-    if free[0] <= now and (load(me) or {}).get("lastWait") != "order":  # tem vaga e mesmo assim espera (freio, memória): só alivia quando alguém terminar
-        return min((pred_end(j, now) for j in run), default=now)
-    return free[0]
-def fast_dur(d):  # sem histórico, o palpite é o de um pesado; rápido passa no máximo fastMaxS
-    e = est_of(d); return e["durationS"] if e.get("samples") else min(e["durationS"], tune("fastMaxS") or e["durationS"])
+STAY_WAITS = ("ramp", "settle", "calm", "lock", "dedupe", "docker-exec")  # passam em segundos, ou o que segura não é falta de recurso daqui
+def can_move(d, gap): return bool(d.get("lastWait")) and d["lastWait"] not in STAY_WAITS and not (d["lastWait"] == "orca" and time.time() - (d.get("goAt") or 0) < gap)  # a fila do Orca costuma dar a vaga em instantes
 def ls_rows(maxage=30):  # jobs do `ls --json` daqui (o cache do ls, ou um novo)
     p = f"{Q}/ls.json"
     try:
@@ -5501,12 +5539,6 @@ def ls_rows(maxage=30):  # jobs do `ls --json` daqui (o cache do ls, ou um novo)
     except (OSError, ValueError, KeyError): pass
     try: return json.loads(subprocess.run([sys.executable, os.path.abspath(__file__), "ls", "--json"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL).stdout)["jobs"]
     except (OSError, ValueError, KeyError, subprocess.SubprocessError): return []
-def vps_start(me, now):  # início previsto aqui: o do ls; sem previsão, quando sai a vaga da minha posição na fila
-    row = next((j for j in ls_rows() if str(j.get("pid")) == str(me)), {})
-    if row.get("estimatedStartAt"): return row["estimatedStartAt"]
-    ends, order = sorted(pred_end(j, now) for j in running_jobs() if holds_slot(j)), read_order()
-    pos = order.index(str(me)) if str(me) in order else 0
-    return ends[min(pos, len(ends) - 1)] if ends else now
 def mac_dur(d, vps_s):  # duração no Mac: as idas da mesma família; sem elas, a razão real Mac ÷ VPS das parecidas; sem nada, a daqui
     k, proj, n0, runs, real = job_key(d), proj_of(d.get("cwd", "")), file_count(d.get("command", "")), [], {}
     try:
@@ -5525,134 +5557,116 @@ def mac_dur(d, vps_s):  # duração no Mac: as idas da mesma família; sem elas,
     rows = [(sort(r["k"]) == sort(k), r.get("proj") == proj, r["runS"] / base(r)) for r in runs if not r.get("rc") and base(r)]
     near = [x for c, q, x in rows if c and q] or [x for c, q, x in rows if c] or [x for *_, x in rows]
     return vps_s * (pctl(near[-20:], 0.75) if near else 1.0)  # família dos outros: o lado lento, para não prometer demais
-def vps_room(d):  # a VPS começaria este job agora: ninguém esperando vaga pesada, cabe na memória e na CPU, sem freio nem sobrecarga
-    if any(p != str(d.get("pid")) and alive(p) and not is_fast(load(p) or {}) for p in read_order()): return False
-    if brake_over() or critical_overload() or slow_state(): return False
-    c = capacity(); e = prudent(d, est_of(d), c["freeMB"])
-    return sum(1 for j in running_jobs() if holds_slot(j)) < c["cap"] and e["memMB"] <= c["freeMB"] and c["cpuBusy"] + e["cpu"] <= c["maxCpu"]
-def mac_arrived(p, conf):  # o wrapper segue vivo (e a marca em MOVE também) enquanto o job roda no Mac: já não está "indo" quando o ls de lá o mostrou, ou passadas duas conferências
+def vps_room(d, coming=()):  # a VPS começaria este job agora: a mesma conta da admissão, com os que voltam (coming) já rodando e sem os que preparam o Mac
+    p, run = str(d["pid"]), running_jobs() + [{**x, "status": "running", "startedAt": int(time.time()), "slot": 1} for x in coming]
+    if is_fast(d):
+        if critical_overload() or prio_hold(d, run) or group_blocker(run)(p) or any(strict_holds(j) and not is_idle(j) for j in run) or any(q != p and not (load(q) or {}).get("macPrep") for q in fast_waiters()): return False
+        return sum(is_fast(j) and not is_idle(j) for j in run) < (1 if fast_pressure() else fast_slots())
+    order = [q for q in read_order() if q != p and alive(q) and (load(q) or {}).get("status") == "waiting"]
+    return admit_walk([*order, p], group_blocker(run), run, probe=p)[0].get(p, 1) is None
+def mac_arrived(p, conf):  # o wrapper segue vivo (e a marca em MOVE também) enquanto o job roda no Mac: já não está "indo" quando o ls de lá o mostrou, ou passado o prazo de uma conferência
     d = load(p) or {}
-    return d.get("status") == "moved" and bool(d.get("macState") or time.time() - (d.get("movedAt") or 0) >= 2 * conf["macBackCheckS"])
-def mac_going(me, conf):  # jobs a caminho do Mac que o ls de lá ainda não mostra; quem já se marcou só conta os que se marcaram antes
-    out, mine = [], (load(me) or {}).get("macGo") or float("inf")
+    return d.get("status") == "moved" and bool(d.get("macState") or time.time() - (d.get("movedAt") or 0) >= conf["macCheckTimeoutS"])
+def mac_going(conf):  # jobs a caminho do Mac que o ls de lá ainda não mostra
+    out = []
     for f in os.listdir(JOBS):
         p, d = f[:-5], load(f[:-5]) if f.endswith(".json") else None
-        try: at = d and (d.get("macGo") or os.path.getmtime(f"{MOVE}/{p}"))
-        except OSError: continue
-        if at and p != str(me) and (at, p) < (mine, str(me)) and d.get("status") in ("waiting", "moved") and alive(p) and not mac_arrived(p, conf): out.append(d)
+        if d and os.path.exists(f"{MOVE}/{p}") and d.get("status") in ("waiting", "moved") and alive(p) and not mac_arrived(p, conf): out.append(d)
     return out
-def mac_book(me, conf, req, why):  # sob control.lock: marca a ida; outro se marcou depois da conta de folga: refaz a conta
-    if req and {d["pid"] for d in mac_going(me, conf)} - set(req.pop("seen")): req, why = None, "outro job saiu para o Mac nesta conferência"
-    if req: save(f"{MOVE}/{me}", json.dumps(req))
-    if req or why or (load(me) or {}).get("macMove"): mark_native(me, macMove={"go": True, "why": req.get("why")} if req else {"why": why} if why else None, **({"macWhy": why} if req or why else {}))  # o motivo antigo não vale mais
-    return req, why
-MAC_TURN = [False]  # perdeu a vez de sondar o Mac: tenta de novo já no próximo intervalo
-def mac_move(me, conf, script_holds=True, fresh=False):  # (pedido do move-host, motivo de ficar): vai pelo espelho o job que termina antes no Mac; fresh: acabou de entrar, mesmo com a VPS livre
-    d = load(me) or {}; MAC_TURN[0] = False
-    code, moves, fast = d.get("lastWait"), mac_moves(conf, d), is_fast(d)
-    def quiet(why):
-        if not fresh and why not in (d.get("macWhys") or []) and conf["offload"] and any(p["name"] == conf["macPeer"] for p in peers()):
-            with Control(): mark_native(me, note=why)  # só o histórico mostra
-        return None, None
-    if d.get("status") != "waiting" or not fresh and not code: return None, None
-    if not fresh and not can_move(d, code): return quiet(f"a espera daqui não é por recurso ({code})")
-    ours = fresh or code == "group"
-    if ours and not moves: return quiet("espera a vaga de um grupo fora de macMoveGroups")  # sem ser e2e: na entrada, o planejador do Orca já compara os dois
-    if not ours and not conf.get("macMoveAll"): return quiet("macMoveAll desligado")
-    if not ours and not script_holds: return quiet("a fila do Orca ainda escolhe a máquina")  # vaga do Orca ainda pedida: o planejador do Orca escolhe o host
-    stay = next((why for on, why in ((not d.get("argv") or d.get("hold"), "segura a vaga para outro comando"), (d.get("movedFrom"), "veio de outra máquina"), (d.get("macBack"), "já voltou do Mac"),
-        (d.get("exclusive"), "exclusivo: roda sozinho aqui"), (d.get("dedupeOf"), "segue outro job igual"), (fast and (fresh or d.get("priority")), "faixa rápida com prioridade"), (is_strict(d), "medição: roda sozinha aqui")) if on), None)
-    if stay: return quiet(stay)
-    url = git_out(d.get("cwd") or os.getcwd(), "remote", "get-url", "origin")
+def mac_elig(conf, argv, d):  # uma vez, na entrada: (dados da ida, None), ou (None, o motivo de nunca sair daqui)
+    moves, url = mac_moves(conf, d), git_out(d.get("cwd") or os.getcwd(), "remote", "get-url", "origin")
     try: listed = mac_listed(conf, url)
     except re.error: return None, "regex inválida em macMoveRepos"
-    if ours and not listed: return None, "repositório fora de macMoveRepos"
-    tmp = tmp_arg(d["argv"])
-    if tmp: return None, tmp_why(tmp)
-    at, err = prep_retry(conf, url)
-    if at > time.time(): return None, f"o preparo no Mac falhou ({err}); nova tentativa às {hhmm(at)}"
-    gap, probe = conf.get("macProbeGapS", 5), f"{Q}/mac-probe" + ("-fast" if fast else "")  # o curto não gasta a sondagem do pesado
-    lk = try_lock(f"{probe}.lock")  # uma sondagem do Mac por vez, com intervalo: N esperando não abrem N ssh juntos
-    try:
-        if not fresh and (lk is None or time.time() - jload(f"{probe}.json", {}).get("t", 0) < gap):  # quem acabou de entrar pergunta uma vez só
-            MAC_TURN[0] = True
-            return quiet("esperava a vez de sondar o Mac")
-        return mac_choose(me, conf, d, listed, fresh, probe)
-    finally:
-        if lk is not None: os.close(lk)
-def mac_choose(me, conf, d, listed, fresh, probe):  # a conta do mac_move; só quem chega ao ssh gasta o intervalo da sondagem
-    code, g, moves, fast = d.get("lastWait"), group_of(d), mac_moves(conf, d), is_fast(d)
-    why = []
-    src = mac_source(conf, d["argv"], d, why, explicit=listed and moves, timed=True)  # os outros: macAllow e macDeny, como a ida pela fila do Orca
-    if why[:1] == [MAC_MUTE]: save(f"{probe}.json", json.dumps({"t": time.time(), "pid": str(me)}))  # também foi um ssh
-    if not src: return None, (why or ["o espelho não serve para este job"])[0]
-    if mac_was_bad(conf, src["job"]): return None, MAC_BAD
-    e, now, run = est_of(d), time.time(), running_jobs()
-    dur = fast_dur(d) if fast else e["durationS"]
-    if code == "group" or fresh and group_full(d, run, direct_groups(run)): start = max((pred_end(j, now) for j in run if g and group_of(j) == g), default=None)
-    else: start = now if fresh and vps_room(d) else fast_start(me, now) if fast else vps_start(me, now)
-    # dono da vaga do grupo sem previsão (flock direto): o Mac. A máquina lenta agora também conta no tempo daqui
-    here, there = (start + dur * slow_factor()) if start is not None else float("inf"), now + src["setupS"] + mac_dur(d, dur)
-    if there >= here: return None, f"termina antes aqui (VPS ~{hhmm(here)}, Mac ~{hhmm(there)} com o preparo)"
-    going = mac_going(me, conf)
-    save(f"{probe}.json", json.dumps({"t": time.time(), "pid": str(me)}))
-    bad = mac_ready(conf, src["peer"]["alias"], e["memMB"], e["cpu"], (g or "e2e") if moves else None, src["docker"] and box_need(d), src["sim"], True, going, d)
-    if bad: return None, "Mac sem folga: " + "; ".join(bad)
-    p = src["peer"]
-    return {"peer": p["name"], "alias": p["alias"], "hostname": p["hostname"], "cwd": None, "mirror": True, "sha": src["head"], "auto": True, "fresh": fresh, "seen": [x["pid"] for x in going], "job": src["job"], "verify": not moves,
-            "why": f"termina antes no Mac (~{hhmm(there)} contra ~{hhmm(here)} aqui)" if here != float("inf") else f"a vaga do grupo daqui sem previsão; no Mac termina ~{hhmm(there)}"}, None
-def back_step(me, req, st):  # volta do Mac: o job ainda espera lá há macBackDwellS, aqui tem vaga e termina antes; True = mandar "back" (uma vez)
-    now = time.time()
-    if st.get("done") or now < st["next"]: return False
-    conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
-    st["next"] = now + conf["macBackCheckS"]
-    r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", req["alias"], "~/.local/bin/heavy ls --json"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
-    j = next((x for x in json.loads(r.stdout).get("jobs", []) if str(x.get("fromPid")) == str(me)), None)
-    if not j: return False
-    d = load(me) or {}
-    if j.get("status") == "running":
-        st.update(done=True, ranAt=j.get("startedAt") or now)
-        with Control(): mark_native(me, macState="rodando no Mac")
-        return False
-    if j.get("status") != "waiting": return False
-    st.setdefault("waitAt", now)
+    tmp = moves and tmp_arg(argv or [])
+    stay = next((why for on, why in ((not conf["offload"] or not any(p["name"] == conf["macPeer"] for p in peers()), "envio ao Mac desligado ou sem peer"), (d.get("hold"), "segura a vaga para outro comando"),
+        (d.get("macBack"), "já voltou do Mac"), (d.get("exclusive"), "exclusivo: roda sozinho aqui"), (is_strict(d), "medição: roda sozinha aqui"), (moves and not listed, "repositório fora de macMoveRepos"),
+        (not moves and not conf["macMoveAll"], "macMoveAll desligado"), (tmp, tmp and tmp_why(tmp))) if on), None)
+    if stay: return None, stay
+    why = []; src = mac_source(conf, argv, d, why, explicit=listed and moves)
+    if src and mac_was_bad(conf, src["job"]): return None, MAC_BAD
+    return ({**{k: src[k] for k in ("url", "key", "stamp", "getS", "sim", "docker", "job")}, "verify": not moves}, None) if src else (None, (why or ["o espelho não serve para este job"])[0])
+def home_first(conf, d, at, now):  # motivo de ficar: com previsão de verdade dos dois lados, termina antes aqui
     e = est_of(d)
-    at = j.get("estimatedStartAt")
-    here, there = now + e["durationS"], (at + mac_dur(d, e["durationS"])) if at else float("inf")
-    with Control(): mark_native(me, macState=f"esperando no Mac ({j.get('reason') or 'na fila de lá'})" + (f"; lá termina ~{hhmm(there)}" if at else "; lá sem previsão"))
-    if not conf.get("macBack") or d.get("macBack") or now - st["waitAt"] < (conf["macBackDwellS"] or max(60, 2 * conf["macBackCheckS"])): return False
-    if there <= here or not vps_room(d): return False
-    other = jload(f"{Q}/mac-back.json", {})
-    if other.get("pid") != str(me) and alive(other.get("pid", "0")) and now - other.get("t", 0) < 120: return False  # uma volta por vez: todos leriam a mesma vaga
-    save(f"{Q}/mac-back.json", json.dumps({"pid": str(me), "t": now}))
-    st.update(done=True, sent=True)
-    brake_log("mac-back", me, f"esperava no Mac há {int(now - st['waitAt'])}s; aqui tem vaga e termina ~{hhmm(here)}" + (f" (lá ~{hhmm(there)})" if at else " (lá sem previsão)"))
-    return True
+    if not e.get("samples") or not at or critical_overload() or brake_over(): return None
+    here, there = max(at, now) + e["durationS"] * slow_factor(), now + mac_setup(conf, d["mac"]) + mac_dur(d, e["durationS"])
+    return f"termina antes aqui (VPS ~{hhmm(here)}, Mac ~{hhmm(there)} com o preparo)" if there >= here else None
+def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esperam aqui e cabem lá; a VPS puxa os daqui que esperam lá. Um wrapper por vez faz por todos; fresh: o e2e que acabou de entrar escolhe onde termina antes
+    lk, end = None, time.time() + (conf["macCheckTimeoutS"] if fresh else 0)
+    while (lk := try_lock(f"{Q}/mac-probe.lock")) is None and time.time() < end: time.sleep(0.2)
+    if lk is None: return
+    try:
+        now = time.time()
+        if not fresh and now - jload(f"{Q}/mac-probe.json", {}).get("t", 0) < conf["macProbeGapS"]: return
+        save(f"{Q}/mac-probe.json", json.dumps({**jload(f"{Q}/mac-probe.json", {}), "t": now, "pid": str(me)}))
+        peer = next((r for r in peers() if r["name"] == conf["macPeer"]), None)
+        if not peer: return
+        mine = [d for f in os.listdir(JOBS) if f.endswith(".json") and (d := load(f[:-5])) and alive(f[:-5])]
+        away = {str(d["pid"]): d for d in mine if d.get("status") == "moved" and (d.get("movedTo") or {}).get("peer") == conf["macPeer"]}
+        order = [] if not conf["offload"] else [str(me)] if fresh else sorted(dict.fromkeys([*fast_waiters(), *read_order()]), key=lambda p: not is_top(load(p) or {}))
+        rows, say, todo = None, {}, []
+        for p in order:
+            d = load(p) or {}
+            m = d.get("mac")
+            if not m or m["verify"] and not conf["macMoveAll"] or d.get("status") != "waiting" or d.get("dedupeOf") or d.get("macPrep") or os.path.exists(f"{MOVE}/{p}") or d.get("macAfter", 0) > now or not (fresh or can_move(d, conf["macProbeGapS"])): continue
+            if rows is None: rows = {str(j.get("pid")): j for j in ls_rows()}
+            at, err = prep_retry(conf, m["url"])
+            free = fresh and vps_room(d)
+            if at > now: say[p] = f"o preparo no Mac falhou ({err}); nova tentativa às {hhmm(at)}"
+            elif mac_was_bad(conf, m["job"]): say[p] = MAC_BAD
+            elif d.get("lastWait") == "group" and m["verify"]: say[p] = f"espera a vez do grupo {group_of(d)}, que é daqui"
+            elif why := home_first(conf, d, now if free else d.get("lastWait") != "orca" and (rows.get(p) or {}).get("estimatedStartAt"), now): say[p] = why
+            elif not free or est_of(d).get("samples"): todo.append(d)
+        got, going, busy, room = None, mac_going(conf), mirrors_busy(), {}
+        for d in todo[:]:  # um espelho por job: sem um livre, o preparo só gastaria a folga do Mac
+            k = d["mac"]["key"]
+            if k not in room: room[k] = len(todo) if "cap" not in jload(f"{Q}/mac-probe.json", {}) else len(set(mirror_slots(conf, d["mac"])) - set(busy)) - sum((x.get("mac") or {}).get("key") == k and not x.get("macPrep") and x["status"] == "waiting" for x in going)
+            room[k] -= 1
+            if room[k] < 0: say[str(d["pid"])] = NO_MIRROR; todo.remove(d)
+        if todo or away:
+            got = mac_ask(conf, peer["alias"], todo, going) or {"bad": {str(d["pid"]): ["Mac não respondeu"] for d in todo}, "jobs": []}
+            if got.get("cap"): save(f"{Q}/mac-probe.json", json.dumps({"t": now, "pid": str(me), "cap": got["cap"]}))
+        with Control():
+            for d in todo:
+                p, bad = str(d["pid"]), got["bad"][str(d["pid"])]
+                if bad: say[p] = "Mac sem folga: " + "; ".join(bad)
+                elif (load(p) or {}).get("status") == "waiting" and not os.path.exists(f"{MOVE}/{p}"):
+                    why = "termina antes no Mac" if fresh else f"o Mac tem vaga e aqui espera ({d['lastWait']})"
+                    save(f"{MOVE}/{p}", json.dumps({"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": None, "mirror": True, "auto": True, "job": d["mac"]["job"], "verify": d["mac"]["verify"], "why": why}))
+                    mark_native(p, macMove={"go": True, "why": why}, macWhy=None); brake_log("host", p, why)
+            for p, why in say.items():
+                if (load(p) or {}).get("macWhy") != why: mark_native(p, macMove=None, macWhy=why)
+            lost, back = [], [d for p, d in away.items() if os.path.exists(f"{MOVE}/{p}.back") and not d.get("macRanAt")]  # já chamados, ainda a caminho
+            for j in (got or {}).get("jobs", []):
+                host, pid, *_, auto = (j.get("pair") or ":::").split(":")
+                if auto == "auto" and host == pair_host() and (not alive(pid) or ((load(pid) or {}).get("movedTo") or {}).get("pair") != j["pair"]): lost.append(j["pair"])  # morreu ou desistiu dele
+                p, d = str(j["fromPid"]), away.get(str(j["fromPid"]))
+                if not d: continue
+                if j["status"] == "running": mark_native(p, macState="rodando no Mac", macRanAt=j.get("startedAt") or now); continue
+                at, e = j.get("estimatedStartAt"), est_of(d)
+                there = at + mac_dur(d, e["durationS"]) if at and e.get("samples") else None
+                mark_native(p, macState=f"esperando no Mac ({j.get('reason') or 'na fila de lá'})" + (f"; lá termina ~{hhmm(there)}" if there else "; lá sem previsão"), macWaitAt=d.get("macWaitAt") or now)
+                if not conf["macBack"] or d in back or not d["movedTo"].get("back") or not d.get("macWaitAt") or there and there <= now + e["durationS"] or not vps_room(d, back): continue  # a 1ª vez que aparece esperando pode ser só a chegada
+                back.append(d); save(f"{MOVE}/{p}.back", ""); brake_log("mac-back", p, f"esperava no Mac há {int(now - d['macWaitAt'])}s; aqui tem vaga")
+        for x in lost: ok = pair_ask(peer["alias"], x, "stop"); brake_log("mac-orphan", x.split(":")[1], "o job que o enviou morreu ou voltou à fila: o par " + ("foi parado" if ok and not ok["live"] else "não confirmou a parada"))  # fora do control.lock
+    except Exception as e: brake_log("mac-err", me, f"{type(e).__name__}: {e}")  # dado de um job não derruba o wrapper que fez a passada
+    finally: os.close(lk)
 def back_here(me, start_t):  # voltou do Mac sem começar lá: roda de novo aqui, mesmo pid e mesmo lugar na fila (uma volta só)
     print("heavy: voltou do Mac (lá ainda esperava; aqui tem vaga); roda na VPS", file=sys.stderr, flush=True)
     sys.stdout.flush()
     os.environ["VH_BACK_AT"] = str(start_t)
     os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
-def vps_free(me):  # a VPS começaria este job agora: a mesma conta da admissão, sem os que preparam o Mac
-    d, run = load(me) or {}, running_jobs()
-    if d.get("status") != "waiting": return False
-    if is_fast(d):
-        if critical_overload() or prio_hold(d, run) or next((p for p in fast_waiters() if p == str(me) or not (load(p) or {}).get("macPrep")), str(me)) != str(me): return False
-        return sum(1 for j in run if is_fast(j) and not is_idle(j)) < (1 if fast_pressure() else fast_slots())
-    order = [p for p in read_order() if p == str(me) or alive(p) and (load(p) or {}).get("status") == "waiting"]
-    if str(me) not in order: order.append(str(me))
-    return admit_walk(order, group_blocker(run), run, probe=str(me))[0].get(str(me), 1) is None
-def mac_prep(me, conf, src, stay=True):  # mac_mirror com o ls mostrando desde quando; stay: larga o preparo se a VPS abrir vaga
+def mac_prep(me, conf, src):  # mac_mirror com o ls mostrando desde quando; quem saiu para o Mac não larga o preparo, mesmo que abra vaga aqui
     with Control(): mark_native(me, macPrep=int(time.time()), macPrepS=src["setupS"], macWhy=None)
-    try: return mac_mirror(conf, src, (lambda: vps_free(me)) if stay else None)
+    try: return mac_mirror(conf, src)
     finally:
         with Control(): mark_native(me, macPrep=None)
 def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho) ou (None, None): o espelho não ficou pronto
     if not req.get("mirror"): return req, None
     conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
     why = []
-    src = mac_source(conf, argv, {**(load(me) or {}), **({"sha": req["sha"]} if req.get("sha") else {})}, why, explicit=True, timed=True)
-    m = mac_prep(me, conf, src, bool(req.get("auto")) and not req.get("fresh")) if src else None  # e2e que acabou de entrar escolheu o Mac com a VPS livre; pedido do dono também não volta
+    src = mac_source(conf, argv, {**(load(me) or {}), **({"sha": req["sha"]} if req.get("sha") else {})}, why, explicit=True)
+    m = mac_prep(me, conf, src) if src else None
+    if m and req.get("auto") and src["sim"] and (bad := mac_ready(conf, src["peer"]["alias"], load(me) or {})): os.close(m["lock"]); m, PREP_WHY[0] = None, "Mac sem folga: " + "; ".join(bad)  # o preparo leva minutos, e só a passada vê a trava e o simulador
     if not m:
         why = "; ".join(why) or PREP_WHY[0]
         print(f"vps-heavy: move-host: o espelho no Mac não ficou pronto ({why}); o job segue na VPS", file=sys.stderr, flush=True)
@@ -5660,59 +5674,96 @@ def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho
         return None, None
     return m["target"], m["lock"]
 
-def proxy(me, req, notice):
+def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com este wrapper. No move-host do dono ele sobrevive
     # O wrapper continua dono do job: roda o mesmo argv no outro host e devolve saída e código.
     d = load(me) or {}
+    pair = f"{pair_host()}:{me}:{int(time.time())}:{'auto' if auto else ''}"
+    stopped, box = [], []
+    def halt():
+        try: box[0].stdin.write(b"stop\n"); box[0].stdin.close()
+        except (OSError, ValueError): pass
+        t = threading.Timer(20, box[0].terminate); t.daemon = True; t.start()  # lado mudo
+    def stop(n, _f):
+        if stopped: return
+        mark = f"{OUT}/{me}.stop"; kill = auto or n == signal.SIGINT or os.path.exists(mark)  # Ctrl-C, `vps-heavy stop` ou ida da fila: para o job lá
+        stopped.append(kill)
+        if kill: rm(mark); STOP_SIG.append(n)
+        else: print(f"heavy: wrapper parado por sinal; o job segue em {req['peer']} até o fim (saída e código em ~/.cache/vps-heavy/out de lá)", file=sys.stderr, flush=True)
+        if box: halt() if kill else box[0].terminate()
+    def halted():  # a linha do outro host fica lá; aqui fica o motivo
+        if STOP_SIG: i = stop_info(d, 143); hist_event("mac-stop", d, rc=143, stop=i); stop_say(i)
+        return 143
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)  # antes do ssh: um sinal no meio não o deixa sem dono
     with Control():
-        d.update(status="moved", movedAt=int(time.time()), slot=None, extra=False, movedTo={"peer": req["peer"], "alias": req["alias"], "hostname": req["hostname"]})
+        if (load(me) or {}).get("status") == "canceled": return 143
+        d.update(status="moved", movedAt=int(time.time()), slot=None, extra=False, movedTo={"peer": req["peer"], "alias": req["alias"], "hostname": req["hostname"], "back": True, "pair": pair})  # back: este wrapper entende o pedido de volta
         save_job(d); write_order([p for p in read_order() if p != str(me)])
     if notice: print(f"heavy: movido para {req['peer']}, reiniciado", file=sys.stderr, flush=True)
-    g = d.get("group") or ""
-    inner = f"cd {shlex.quote(req['cwd'])} && VH_FROM_PID={me} exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
+    g, est = d.get("group") or "", dict(zip(("memMB", "cpu", "durationS", "samples"), (*mac_size(d), est_of(d)["durationS"], est_of(d).get("samples", 0))))
+    inner = f"cd {shlex.quote(req['cwd'])} && VH_FROM_PID={me} VH_PAIR={shlex.quote(pair)} VH_EST={shlex.quote(json.dumps(est))} exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
         (f"--group {shlex.quote(g)} " if g else "") + ("--exclusive " if d.get("exclusive") else "") + ("--priority " if d.get("priority") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
-    # o job lá só para com "stop" pelo stdin (parada do dono); queda deste wrapper ou do ssh o deixa rodando até o fim.
-    # Sessão própria: o SIGHUP do terminal (Orca reiniciando) não derruba o ssh antes de o wrapper decidir
+    if stopped and stopped[0]: return halted()
+    # Sessão própria: o SIGHUP do terminal não derruba o ssh antes de o wrapper decidir
     sp = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
                            "-o", "ServerAliveCountMax=3", req["alias"], 'exec "$SHELL" -lc ' + shlex.quote(inner)], stdin=subprocess.PIPE,
                           start_new_session=True)
-    stopped = []
-    def stop(n, _f):
-        if stopped: return
-        stopped.append(1)
-        mark = f"{OUT}/{me}.stop"
-        if n == signal.SIGINT or os.path.exists(mark):  # Ctrl-C ou `vps-heavy stop`: para o job lá
-            rm(mark); STOP_SIG.append(n)
-            try: sp.stdin.write(b"stop\n"); sp.stdin.close()
-            except OSError: pass
-            threading.Timer(20, sp.terminate).start()  # lado antigo ou mudo: o EOF também para
-        else:
-            print(f"heavy: wrapper parado por sinal; o job segue em {req['peer']} até o fim (saída e código em ~/.cache/vps-heavy/out de lá)", file=sys.stderr, flush=True)
-            sp.terminate()
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)
-    t0 = time.time(); first = t0 + 5; back = {"next": first}
+    box.append(sp)
+    if stopped: halt() if stopped[0] else sp.terminate()
+    t0, sent = time.time(), False
     while sp.poll() is None:
         try:
-            if back_step(me, req, back): sp.stdin.write(b"back\n"); sp.stdin.flush()
+            mac_pass(me, native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})})
+            if os.path.exists(f"{MOVE}/{me}.back") and not sent: sent = True; sp.stdin.write(b"back\n"); sp.stdin.flush()
         except Exception: pass  # conferência que falha não derruba o job
         time.sleep(1)
-    rc = sp.wait()
-    if stopped:  # a linha do outro host fica lá; aqui fica o motivo
-        if STOP_SIG: i = stop_info(d, 143); hist_event("mac-stop", d, rc=143, stop=i); stop_say(i)
-        return 143
-    if rc == BACK_RC and back.get("sent"): return BACK_RC  # só se a VPS pediu: 76 do próprio comando segue sendo o código dele
-    if "waitAt" not in back and (back["next"] == first or time.time() - t0 < 2 * ((native_conf() or NATIVE_DEF)["macBackCheckS"])): back.setdefault("ranAt", t0)  # acabou antes da 1ª ou da 2ª conferência: não esperou lá
-    if 0 <= rc < 255 and rc not in tune("cutRc") and back.get("ranAt"):  # rodou lá até o fim: a duração no Mac ensina a escolha de host
+    got = None
+    rc = sp.wait(); save(f"{Q}/mac-probe.json", json.dumps({**jload(f"{Q}/mac-probe.json", {}), "t": 0}))  # abriu vaga lá: a próxima passada é já
+    if (rc == 255 or rc < 0) and not stopped:  # a conexão caiu: o job segue lá; rodar de novo aqui seria trabalho em dobro
+        print(f"heavy: conexão ssh com {req['peer']} caiu; procurando o job lá", file=sys.stderr, flush=True)
+        got = pair_wait(req["alias"], pair, stopped, time.time() - t0 <= (native_conf() or NATIVE_DEF)["connectTimeoutS"])
+        PROXY_LIVE[0] = got is None
+        if got and not stopped:
+            rc = got["rc"]
+            PROXY_LIVE[0] = True  # rodou lá: 255 é o código do comando, que o ssh também usa para queda
+            if rc == 255 and got["first"]: return rc  # já tinha terminado: não houve queda, e a saída veio
+            print(f"heavy: saída completa de {req['peer']}:", file=sys.stderr, flush=True)
+            if not pair_ask(req["alias"], pair, "out"): print(f"heavy: a saída não veio inteira; ela está em ~/.cache/vps-heavy/out de {req['peer']}", file=sys.stderr, flush=True)
+    if stopped:
+        if stopped[0] and (pair_ask(req["alias"], pair, "stop") or {"live": 1})["live"]: print(f"heavy: {req['peer']} não confirmou a parada do job", file=sys.stderr, flush=True)
+        return halted()
+    rm(f"{MOVE}/{me}.back")
+    if rc == BACK_RC and sent: return BACK_RC  # só se a VPS pediu: 76 do próprio comando segue sendo o código dele
+    seen = load(me) or {}; ran = seen.get("macRanAt") or (None if seen.get("macWaitAt") or time.time() - t0 > (native_conf() or NATIVE_DEF)["macCheckTimeoutS"] else t0)  # curto demais para uma passada o ver: rodou desde a chegada
+    if 0 <= rc < 255 and rc not in tune("cutRc") and ran:  # rodou lá até o fim: a duração no Mac ensina a escolha de host
         e = est_of(d)
-        hist_event("mac-run", d, rc=rc, files=file_count(d.get("command", "")), runS=int(time.time() - back["ranAt"]), vpsS=e["durationS"] if e.get("samples") else None)
-    if rc == 255 or rc < 0:  # ssh morto por sinal que não veio do stop também é queda
-        # caiu depois de conectar: o job segue lá (não morre no EOF); rodar de novo aqui seria trabalho em dobro
-        PROXY_LIVE[0] = time.time() - t0 > (native_conf() or NATIVE_DEF)["connectTimeoutS"]
-        print(f"heavy: conexão ssh com {req['peer']} caiu; " + ("o job segue lá até o fim (saída e código em ~/.cache/vps-heavy/out de lá)" if PROXY_LIVE[0] else "job falhou"), file=sys.stderr); return 255
+        hist_event("mac-run", d, rc=rc, files=file_count(d.get("command", "")), runS=int(time.time() - ran), vpsS=e["durationS"] if e.get("samples") else None)
+    if (rc == 255 or rc < 0) and not got:
+        print(f"heavy: {req['peer']} " + ("não voltou a responder; o job pode seguir lá (saída e código em ~/.cache/vps-heavy/out de lá)" if PROXY_LIVE[0] else "não tem o job; ele não rodou"), file=sys.stderr); return 255
     return rc
 PROXY_LIVE = [False]
+def pair_wait(alias, pair, stopped, early):  # depois da queda do ssh: {"rc", "first"} quando o par termina, {} se ele não está lá, None se o outro host ficou mudo além do prazo em que o par para sozinho. early: caiu ao conectar; host mudo, o job não foi
+    conf, heard, missing, first = native_conf() or NATIVE_DEF, time.time(), 0, True
+    while time.time() - heard < 2 * tune("pairGraceS") and not stopped:
+        if r := pair_ask(alias, pair):
+            if r["rc"] is not None: return {**r, "first": first}
+            heard, missing, early = time.time(), 0 if r["live"] else missing + 1, False
+            if missing > 1: return {}  # duas vezes: na primeira ele podia estar entrando na fila de lá
+        elif early and time.time() - heard >= conf["connectTimeoutS"]: return {}
+        first = False
+        time.sleep(conf["macProbeGapS"])
 
-def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono parou; EOF sem ele (wrapper ou ssh caiu) não para
-    tail = b""
+def orphaned(me, sshd):  # volta quando a origem morreu. Entrada fechada com a conexão de pé: o wrapper de lá morreu. Conexão caída: ele pode estar vivo e volta a perguntar (op_pair)
+    end = time.time() + NATIVE_DEF["macProbeGapS"]
+    while os.getppid() == sshd:
+        if time.time() > end: return
+        time.sleep(0.1)
+    seen = time.time()
+    while time.time() - seen < tune("pairGraceS"):
+        time.sleep(1)
+        try: seen = max(seen, os.path.getmtime(f"{OUT}/{me}.seen"))
+        except OSError: pass
+def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono parou; EOF sem ele: ver orphaned
+    tail, why, sshd = b"", "pedido no host que enviou o job", os.getppid()
     try:
         while b := os.read(0, 65536):
             tail = (tail + b)[-16:]
@@ -5726,8 +5777,10 @@ def watch_stdin(me):  # job vindo de outro host: stdin é o ssh; "stop" = o dono
                 if ok: BACK[0] = True; os.kill(me, signal.SIGTERM); return
         else: raise OSError
     except OSError:  # o ssh foi embora com a saída: aviso do próprio wrapper não pode morrer de pipe quebrado
-        n = os.open(os.devnull, os.O_WRONLY); os.dup2(n, 1); os.dup2(n, 2); return
-    stop_note(me, "stop", "pedido no host que enviou o job")
+        n = os.open(os.devnull, os.O_WRONLY); os.dup2(n, 1); os.dup2(n, 2)
+        if not os.environ.get("VH_PAIR", "").endswith(":auto"): return  # move-host do dono: roda até o fim
+        orphaned(me, sshd); why = LOST
+    stop_note(me, "stop", why)
     kill_tree(me)
     os.kill(me, signal.SIGTERM)
 
@@ -5812,19 +5865,14 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 warned = True
         warn(0)
         conf = native_conf()
-        mwhy = ["exclusivo: roda sozinho aqui"] if exclusive else ["medição: roda sozinha aqui"] if alone or strict_text(argv or []) else []
-        if back_at: mwhy = ["voltou do Mac: roda aqui"]
-        if conf and not (hold or moved_from or exclusive or alone or lane or back_at or strict_text(argv or [])):
-            src = mac_source(conf, argv, load(me) or {}, mwhy)
-            stay = None if dd["of"] else mac_stay(conf, argv, load(me) or {})
+        if conf and not (moved_from or back_at):
+            d = load(me) or {}; data, why = mac_elig(conf, argv, d)
+            with Control(): mark_native(me, mac=data, macWhy=why)  # o ls e o histórico dizem por que este job não vai ao Mac
+            stay = None if dd["of"] or data or hold or not argv else mac_stay(conf, argv, d)
             if stay: print(f"vps-heavy: este job não pode ir ao Mac: {stay}", file=sys.stderr, flush=True)
-        if conf and not src and mwhy and not (hold or moved_from or lane):
-            with Control(): mark_native(me, macWhy=mwhy[0])  # o ls diz por que este job não vai ao Mac
-        mac_tries, mac_after, relet = 0, 0.0, False  # preparo do espelho que falhou: nova tentativa com espera crescente
-        vps_asked = False  # a VPS cabia e a fila do Orca, perguntada só pela VPS, não deu a vaga: aí o Mac vale
+        relet, mac_tries, asks = False, 0, bool(conf)  # asks: a fila do Orca responde; sem ela, o script decide e o Mac segue valendo
         fresh = not (hold or moved_from or back_at)
         parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar
-        gm_after, gm_tries = 0.0, 0  # próxima conferência do envio ao Mac de quem espera só a vaga do grupo
         deadline, fd, held = start_t + tune("waitS"), None, []
         def recheck(rc, infra):  # falha no Mac pode ser do Mac (.env que não vai junto, diferença de sistema): a VPS dá o veredito
             print(f"vps-heavy: o Mac {'não rodou' if infra else 'falhou'} (código {rc}); " + ("voltando para a VPS" if infra else "conferindo na VPS"), file=sys.stderr, flush=True)
@@ -5842,80 +5890,39 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 if lease: lease.end(); lease = None
                 target, mlock = move_target(me, argv, req)
                 if target:
-                    try: rc = proxy(me, target, False)
+                    try: rc = proxy(me, target, False, bool(req.get("auto")))
                     finally:
                         if mlock is not None: os.close(mlock)
                     if rc == BACK_RC: back_here(me, start_t)
                     infra = bool(conf) and rc in conf["macRetryCodes"]
                     if not conf or not (req.get("verify") or infra and req.get("auto")) or mac_final(rc): return rc  # e2e: a falha de lá vale, menos a de infraestrutura
                     verify = None if rc == 255 else req.get("job")
-                    src = None; recheck(rc, infra); continue  # uma ida por job
-                rm(f"{MOVE}/{me}")  # espelho não ficou pronto: segue esperando aqui
-                if req.get("auto"):  # envio do grupo: o motivo vai ao ls; nova tentativa com espera dobrando
+                    recheck(rc, infra); continue  # uma ida por job
+                if not req.get("auto"): rm(f"{MOVE}/{me}")  # espelho não ficou pronto: segue esperando aqui
+                else:  # o motivo vai ao ls; nova tentativa com espera dobrando
                     try: why = open(f"{MOVE}/{me}.why").read().strip()
                     except OSError: why = "o espelho no Mac não ficou pronto"
-                    rm(f"{MOVE}/{me}.why"); gm_tries += 1
-                    gm_after = time.time() + conf["macPrepRetryS"] * 2 ** gm_tries if conf else float("inf")
-                    with Control(): mark_native(me, macMove={"why": why})
+                    rm(f"{MOVE}/{me}.why"); soon = why in PREP_BUSY or why.startswith("Mac sem folga"); mac_tries += not soon
+                    with Control(): mark_native(me, macMove=None, macWhy=why, macAfter=time.time() + (conf["macProbeGapS"] if soon else conf["macPrepRetryS"] * 2 ** mac_tries), **({"mac": None} if mac_tries > conf["macPrepRetries"] else {})); rm(f"{MOVE}/{me}")  # nesta ordem: outra passada não o marca antes da espera
             if hold and hold["watch"] and not alive(hold["watch"]):
                 print(f"vps-heavy: hold {hold['key']}: pid vigiado {hold['watch']} morreu na espera", file=sys.stderr); return 1
             brake_pass()
             started = False
-            if src and time.time() >= mac_after: mac_after = prep_retry(conf, src["url"])[0]  # o preparo deste repositório vem falhando: a espera vale para todos os jobs dele
-            if lease and src and not lease.mac and lease.state == "waiting" and time.time() >= mac_after:
-                lease.end(); lease = None  # passou a espera: pede de novo, agora podendo ir ao Mac (mesmo lugar na fila)
             if conf and fresh and not dd["of"]:  # e2e que acabou de entrar: roda onde termina antes, mesmo com a VPS livre
-                fresh = False; req, why = mac_move(me, conf, fresh=True)
-                if req or why:
-                    with Control(): req, why = mac_book(me, conf, req, why)
-                    brake_log("host", me, req["why"] if req else why)
-                if req: continue
-            if conf and not lease and not dd["of"] and not parked:  # seguidor do dedupe só pede vaga se tiver que rodar
+                fresh = False
+                if mac_moves(conf, load(me) or {}): mac_pass(me, conf, fresh=True)
+                if move_req(me): continue
+            if asks and not lease and not dd["of"] and not parked:  # seguidor do dedupe só pede vaga se tiver que rodar
                 d = load(me) or {}
                 lease = Lease(me, conf, d.get("command", ""), "" if is_top(d) else group_of(d), prio,  # entrega: o Orca não sabe que o dono do grupo está pausado; quem confere o grupo é o script
-                              bool(exclusive or lane == "fast" or is_strict(d)), bool(src) and time.time() >= mac_after,
-                              None if hold else d.get("est"), src["setupS"] if src else None, start_t if relet else None)
-                relet = True  # o próximo pedido (nova tentativa do Mac, volta do Mac) mantém o lugar
+                              bool(exclusive or lane == "fast" or is_strict(d)), None if hold else d.get("est"), start_t if relet else None)
+                relet = True  # o próximo pedido mantém o lugar
                 with Control(): mark_native(me, sched=0)
             native = lease.poll() if lease else None
             if native == "waiting" and lease.immediate: native = "running"
             if native == "cancelled": return 143
-            if native == "running" and lease.host == "mac":  # a fila do Orca escolheu o Mac
-                need_mb, need_cpu = (load(me) or {}).get("est", {}).get("memMB", 0), (load(me) or {}).get("est", {}).get("cpu", 0)
-                with Control(): mark_native(me, macGo=time.time())  # vai ao Mac: não reserva CPU aqui
-                here = bool(src) and vps_free(me)
-                vps_asked = vps_asked and here; here = here and not vps_asked
-                bad = [VPS_OPEN] if here else mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"] and box_need(load(me) or {}), going=mac_going(me, conf), job=load(me)) if src else []
-                mirror = mac_prep(me, conf, src, not vps_asked) if src and not bad else None
-                if here or src and not mirror and not bad and PREP_WHY[0] == VPS_OPEN:  # começa aqui: pede a vaga só da VPS, no mesmo lugar
-                    vps_asked, mac_after = True, time.time() + conf["macPrepRetryS"]
-                    with Control(): mark_native(me, macGo=False)
-                    brake_log("vps-open", me, "a VPS tem vaga: não vai ao Mac")
-                    lease.end(); lease = None; continue
-                vps_asked = False
-                if mirror and (bad := mac_ready(conf, src["peer"]["alias"], need_mb, need_cpu, docker=src["docker"] and box_need(load(me) or {}), going=mac_going(me, conf), job=load(me))): os.close(mirror["lock"]); mirror = None  # o preparo leva minutos: reconfere antes de iniciar
-                sent = src
-                if not mirror:
-                    bad = bad or [f"o preparo falhou: {PREP_WHY[0]}"]
-                    with Control(): mark_native(me, macGo=False, macWhy="; ".join(bad))
-                if mirror: src = None  # rodou lá: queda ou falha daqui em diante é VPS
-                else:  # preparo falhou (trava, rede): espera na VPS e tenta de novo, com espera dobrando, até macPrepRetries
-                    mac_tries += 1
-                    if mac_tries > conf["macPrepRetries"]: src = None
-                    else:
-                        mac_after = time.time() + conf["macPrepRetryS"] * 2 ** (mac_tries - 1)
-                        print(f"vps-heavy: Mac não recebe agora ({'; '.join(bad)}); esperando na VPS, nova tentativa em {int(mac_after - time.time())}s ({mac_tries}/{conf['macPrepRetries']})", file=sys.stderr, flush=True)
-                if mirror:
-                    rc = proxy(me, mirror["target"], False)
-                    os.close(mirror["lock"])
-                    if mac_final(rc): lease.end(rc); lease = None; return rc
-                    infra = rc in conf["macRetryCodes"]; verify = None if rc == 255 else sent["job"]
-                    lease.end(None if rc == 255 else rc); recheck(rc, infra)
-                else: lease.end(); hist_event("mac-prep", load(me) or {}, tries=mac_tries, retryAt=int(mac_after) if src else None, why=bad)
-                lease = None
-                continue
             if native == "lost":
-                lease.kill(); lease, conf = None, None
+                lease.kill(); lease, asks = None, False
                 print("vps-heavy: fila do Orca indisponível; seguindo pela fila do script", file=sys.stderr, flush=True)
                 with Control(): mark_native(me, note="fila do Orca indisponível", sched=SCHED, nativeId=None)
             with Control():
@@ -5953,11 +5960,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         else: os.close(f)  # outro do grupo roda
                         break
             started = started or fd is not None
-            if not started and conf and time.time() >= gm_after and gm_tries <= conf["macPrepRetries"]:
-                req, why = mac_move(me, native_conf() or conf, parked or not lease)  # a config vale na hora
-                gm_after = time.time() + (max(1, conf.get("macProbeGapS", 5)) if MAC_TURN[0] else conf["macPrepRetryS"])
-                with Control(): req, why = mac_book(me, conf, req, why)  # o próximo passo faz o move-host
-                if req: continue
+            if not started and conf:
+                mac_pass(me, native_conf() or conf)  # a config vale na hora
+                if move_req(me): continue  # o próximo passo faz o move-host
             if started and lease and native != "running": lease.end(); lease = None  # run-now --extra
             if started and hold:
                 if lease: lease.kill()  # a vaga fica com o dono; a fila do Orca a solta quando ele morrer
@@ -5996,7 +6001,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         finally:
                             if mlock is not None: os.close(mlock)
                     rm(f"{MOVE}/{me}")  # espelho falhou depois de parar o comando: recomeça aqui, no mesmo lugar
-                    with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, ex)
+                    with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "mac": d_run.get("mac")})
                     fd, held = None, []
                     continue
                 if lease: lease.end(128 - rc if rc < 0 else rc, peak, cpu_s / max(time.time() - t0, 1)); lease = None
@@ -6024,7 +6029,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         except Exception: pass
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
-        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{OUT}/{me}.why", f"{BOXES}/{me}.sock"): rm(f)
+        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{MOVE}/{me}.back", f"{OUT}/{me}.why", f"{BOXES}/{me}.sock"): rm(f)
 
 def hold_owners(key):
     out = []
@@ -6112,6 +6117,7 @@ def main(a):
         else: moved_from = a[1]
         a, flagged = a[2:], True
     FLAGS = "--group G, --exclusive, --alone, --lane fast, --priority, --no-dedupe, --"
+    if a[:1] == ["--pair"] and len(a) in (2, 3): op_pair(*a[1:]); return 0
     if a[:1] and a[0].startswith("-") and a[0] not in ("--", "-h", "--help"):  # flag desconhecida nunca vira job
         die(f"flag desconhecida: {a[0]} (flags: {FLAGS}; ajuda: vps-heavy help)")
     if flagged:
@@ -6139,7 +6145,9 @@ def main(a):
             if len(a) != n or not re.fullmatch(r"[1-9][0-9]*", a[1]):
                 print(f"vps-heavy: {c} aceita exatamente um pid numérico (sem lista, all, * ou curinga)", file=sys.stderr); return 2
             if c == "move-host": op_move_host(a[1], a[2], a[3] if len(a) > 3 else ""); return 0
-            if c == "stop": hold_cancel_run(a[1]); who = stop_who()
+            if c == "stop": hold_cancel_run(a[1])
+            who = stop_who() if c in ("stop", "cancel") else None
+            if who and op_stop_moved(a[1], why, who): return 0
             if c == "move" and a[2] == "to":
                 if not re.fullmatch(r"[1-9][0-9]*", a[3]): print("vps-heavy: move <pid> to <N> (N >= 1)", file=sys.stderr); return 2
                 a = a[:2] + ["to:" + a[3]]

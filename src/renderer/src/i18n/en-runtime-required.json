@@ -3860,10 +3860,6 @@
         "description": "A project bigger than this is not copied to the Mac.",
         "label": "Largest copy sent"
       },
-      "macMinS": {
-        "description": "A command expected to be shorter than this stays on the VPS.",
-        "label": "Shortest command worth sending"
-      },
       "macMirrorDays": {
         "description": "Older mirrors are removed.",
         "label": "Days a mirror is kept"
@@ -3873,7 +3869,7 @@
         "label": "Disk share for mirrors"
       },
       "macMirrorKeep": {
-        "description": "At most this many mirrors per repo. 0 = from the Mac: its queue slots, within the total limit.",
+        "description": "At most this many mirrors per repo. 0 = from the Mac: twice its queue slots, within the total limit.",
         "label": "Mirrors per repo"
       },
       "macMirrorMaxGB": {
@@ -4392,6 +4388,10 @@
         "simUseRx": {
           "description": "While a process matches, no emulator or simulator is turned off.",
           "label": "Processes that use an emulator (regex)"
+        },
+        "pairGraceS": {
+          "label": "Job sent by another host: time without a sign",
+          "description": "If the connection drops, the job keeps running here while the host that sent it keeps asking about it. Without a sign for this long, the job stops."
         },
         "slotPriorCpu": {
           "description": "Starting guess of the cores a heavy command uses; past runs replace it.",

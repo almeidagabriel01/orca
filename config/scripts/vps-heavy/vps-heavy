@@ -2996,11 +2996,12 @@ SESSION_ENV = re.compile(  # o que muda por sessão de agente, terminal ou job: 
     r"|_|PWD|OLDPWD|SHLVL|INVOCATION_ID|JOURNAL_STREAM|SYSTEMD_EXEC_PID|MANAGERPID"
     r"|TERM|TERM_PROGRAM|TERM_PROGRAM_VERSION|TERM_SESSION_ID|COLORTERM|COLUMNS|LINES|WINDOWID|TMUX|TMUX_PANE|STY|WINDOW"
     r"|SSH_AUTH_SOCK|SSH_AGENT_PID|SSH_CLIENT|SSH_CONNECTION|SSH_TTY|GPG_TTY|XAUTHORITY|XDG_SESSION_ID|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS")
+SESSION_PATH = re.compile(r"/\.claude/rm-guard/|/\.codex/tmp/")  # pastas do PATH de uma sessão só
 def env_digest(env):  # o ambiente muda o resultado. Valor pode ser segredo: daqui só sai o resumo irreversível
     kept = {k: v for k, v in env.items() if not SESSION_ENV.fullmatch(k)}
     if kept.get("CLAUDE_CONFIG_DIR") == env.get("ORCA_CLAUDE_INJECTED_CONFIG_DIR"): kept.pop("CLAUDE_CONFIG_DIR", None)  # a conta que o Orca deu ao agente, não o pedido
     path = (os.path.realpath(p) for p in kept.get("PATH", "").split(":"))  # link por shell (fnm) vira o destino
-    kept["PATH"] = ":".join(dict.fromkeys(p for p in path if not re.search(r"/\.claude/rm-guard/|/\.codex/tmp/", p)))  # pastas de uma sessão só
+    kept["PATH"] = ":".join(dict.fromkeys(p for p in path if not SESSION_PATH.search(p)))
     return hashlib.sha256(json.dumps(sorted(kept.items())).encode()).digest()
 ENV_KEY = env_digest(os.environ)  # uma vez, na entrada: o wrapper mexe no ambiente dele depois
 def dedupe_key(cwd, argv):  # (sha1, tem_git)
@@ -3975,12 +3976,52 @@ def script_lacks(argv, top, cwd):  # programa de uma venv, ou de fora por um lin
         if not re.search(rf"(?:[ \t]-[defrsxL][ \t]|\b(?:venv|virtualenv|install|ln|cp|mkdir|clone)[ \t])[^\n;&|]*{name}(?![\w.-])|\b(?:uv (?:sync|run|venv)|poetry install)\b", text): return f"{used[p]}: um script do job usa e não cria, e o git ignora: não vai no espelho"
 NOT_INPUT = re.compile(r"(?:^|[;&|(])\s*(?:rm|mkdir|touch)\s[^;&|]*$|--[\w.-]*(?:cache|coverage|dir)[\w.-]*(?:=|\s+)$", re.I)  # o que ele apaga, cria ou usa de cache não precisa existir lá
 LOOPBACK = re.compile(r"(?:^|://|@)(?:localhost|127(?:\.\d+){3}|\[?::1\]?)(?::\d+)?(?:[/?]|$)", re.I)
+def proc_env(pid):
+    try: return dict(x.split("=", 1) for x in open(f"/proc/{pid}/environ", errors="surrogateescape").read().split("\0") if "=" in x)
+    except OSError: return {}
+def job_env(job): return os.environ if job.get("pid") in (None, os.getpid()) else proc_env(job["pid"])
 def local_env(job):  # nome da variável exportada para o job que aponta para um serviço desta máquina (o ambiente não vai ao Mac); o valor pode ter senha e nunca sai daqui
-    env = os.environ
-    if job.get("pid") not in (None, os.getpid()):
-        try: env = dict(x.split("=", 1) for x in open(f"/proc/{job['pid']}/environ", errors="replace").read().split("\0") if "=" in x)
-        except OSError: env = {}
+    env = job_env(job)
     return next((k for k, v in sorted(env.items()) if LOOPBACK.search(v) and not k.lower().endswith("_proxy") and k not in ("HOST", "HOSTNAME")), None)  # estes dois são o endereço em que o próprio job escuta
+
+# O outro host não herda o ambiente. Do pedido (o que ele acrescentou ao de quem chamou) só viaja valor simples; na dúvida, o job fica aqui.
+OWN_ENV = re.compile(  # da fila, desta máquina e o que o shell do agente põe em todo comando: não viaja nem segura
+    r"VPS_HEAVY_.*|HEAVY_STATE_DIR|VH_.*|USER|LOGNAME|HOSTNAME|GIT_EDITOR|COREPACK_ENABLE_AUTO_PIN|NoDefaultCurrentDirectoryInExePath"
+    r"|CLAUDE_CODE_(?:EXPERIMENTAL_CODE_MODE|PERSONS_COREDUMP_FILTER|STARTER_READS_FOLDER_SETTINGS|SUBAGENT_MODEL)")
+SECRET_ENV = re.compile(r"TOKEN|SECRET|PASS|CRED|AUTH|COOKIE|PRIVATE|KEY|SALT|DSN|SIGN|SESSION|URL|URI|CONN|HOOK|MNEMONIC|PHRASE|BEARER|JWT|CERT|(?:^|_)(?:PAT|PWD|PW|PIN|OTP|MFA|SEED|PSK)(?:_|$)", re.I)
+SERVICE_ENV = re.compile(r"(?:PG|MYSQL|MARIADB|REDIS|MONGO|DATABASE|DB|DOCKER|SUPABASE|FIREBASE|FIRESTORE|KAFKA|AMQP|RABBITMQ|ELASTIC|MINIO|AWS)(?:_.*|HOST|PORT|USER)?|.*(?:HOST|ADDR|ADDRESS|ENDPOINT|SERVER)S?")
+ADDRESS = re.compile(r"(?:\d{1,3}\.){3}\d{1,3}|[A-Za-z][\w.-]*:\d{2,5}\b")
+def travels(k, v):  # modo, número, lista curta. Caminho, endereço, serviço daqui e o que parece chave não
+    if SECRET_ENV.search(k) or SERVICE_ENV.fullmatch(k) or LOOPBACK.search(v) or ADDRESS.search(v): return False
+    if not re.fullmatch(r"[\w+/-]{0,64}" if k == "TZ" else r"[\w .,:+=%-]{0,80}", v): return False
+    return not any(len(w) >= 20 and re.search(r"\d", w) and re.search(r"[A-Za-z]", w) for w in re.sub(r"[-_.:+=]", "", v).split())  # uuid e chave em pedaços também
+def request_env(env, base):  # (variáveis do pedido que viajam, nome da primeira que segura o job aqui)
+    send = {}
+    links = lambda v: {os.path.realpath(p) for p in v.split(":") if p}  # pasta por shell (fnm) vale pelo destino
+    for k, v in sorted(env.items()):
+        if k == "PATH":
+            if any("/node_modules/" not in p and not SESSION_PATH.search(p) for p in links(v) - links(base.get(k, ""))): return {}, k
+        elif base.get(k) != v and not (SESSION_ENV.fullmatch(k) or OWN_ENV.fullmatch(k)):
+            if not travels(k, v): return {}, k
+            send[k] = v
+    return send, None
+def base_env(job):  # ambiente do agente que pediu; {}: sem agente. None: esta máquina não deixa ler (macOS)
+    if SD: return jload(f"{SD}/fake-base-env.json", None) or dict(job_env(job))  # testes: sem o arquivo, nada é do pedido
+    if not LINUX: return None  # ponytail: move-host manual saindo do Mac segue como antes; a fila só envia sozinha da VPS
+    pid = (job.get("asker") or {}).get("pid")
+    return proc_env(pid) if pid else {}
+SENT = []  # do próprio wrapper: uma conta só, na entrada, com quem chamou ainda vivo; só na memória
+def env_to_send(job):  # (o que viaja, por que o job fica aqui)
+    own = job.get("pid") in (None, os.getpid())
+    if own and SENT: return SENT[0]
+    base, env = base_env(job), job_env(job)
+    if base is None: got = {}, None
+    elif not (base and env): got = {}, "sem agente acima, ou ambiente ilegível: não dá para saber o que o pedido exportou"  # o pai pode já ter as variáveis (timeout, make)
+    else:
+        send, bad = request_env(env, base)
+        got = send, bad and f"a variável {bad} é deste pedido e não pode ir a outro host"
+    if own: SENT.append(got)
+    return got
 
 def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como foi escrito: arquivo daqui}; cópias None = não pode ir
     tops = {top, os.path.realpath(top)}
@@ -4059,6 +4100,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     files, bad = mac_files(conf, argv, top, cwd)
     if files is None: return no(bad)
     if not one_proc(job.get("command", "")) and (v := local_env(job)): return no(f"a variável {v} aponta para um serviço desta VPS")  # tsc e lint não usam
+    if held := env_to_send(job)[1]: return no(held)
     text = script_text(job, cwd)
     # instalação digitada só reenche o espelho descartável; dentro de script continua barrando (costuma subir banco junto)
     cmd = job.get("command", "")
@@ -5492,6 +5534,7 @@ def op_move_host(pid, alias, cwd):
     if not peer: die(f"peer desconhecido: {alias} (veja `peers`)")
     before = load(pid) or {}
     if not before.get("cwd") or not alive(pid): die(f"{pid} não é um job vps-heavy vivo (terminou, ou o pid não é o do wrapper: veja `vps-heavy ls`)")
+    if held := env_to_send(before)[1]: die(f"{held}; o job fica aqui")
     conf = {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
     mirror = False
     sha = before.get("sha") or before.get("cwd") and git_out(before["cwd"], "rev-parse", "HEAD")  # o commit do pedido: o espelho fica nele
@@ -5668,7 +5711,7 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
     except Exception as e: brake_log("mac-err", me, f"{type(e).__name__}: {e}")  # dado de um job não derruba o wrapper que fez a passada
     finally: os.close(lk)
 def back_here(me, start_t):  # voltou do Mac sem começar lá: roda de novo aqui, mesmo pid e mesmo lugar na fila (uma volta só)
-    print("heavy: voltou do Mac (lá ainda esperava; aqui tem vaga); roda na VPS", file=sys.stderr, flush=True)
+    print("heavy: voltou do Mac sem começar lá; roda na VPS", file=sys.stderr, flush=True)
     sys.stdout.flush()
     os.environ["VH_BACK_AT"] = str(start_t)
     os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
@@ -5691,10 +5734,14 @@ def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho
         return None, None
     return m["target"], m["lock"]
 
-def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com este wrapper. No move-host do dono ele sobrevive
+def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com este wrapper. No move-host do dono ele sobrevive. None: não foi, roda aqui
     # O wrapper continua dono do job: roda o mesmo argv no outro host e devolve saída e código.
     d = load(me) or {}
     pair = f"{pair_host()}:{me}:{int(time.time())}:{'auto' if auto else ''}"
+    send, held = env_to_send(d)  # valores só pela entrada do ssh: nunca na linha de comando
+    if send and not held and subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", req["alias"], "grep -qe --env-stdin ~/.local/bin/heavy"],
+                                            stdin=subprocess.DEVNULL, capture_output=True).returncode: held = "o outro host não respondeu ou tem o script antigo, sem envio de variáveis"
+    if held: print(f"heavy: {held}", file=sys.stderr, flush=True); return None  # nunca roda lá sem elas
     stopped, box = [], []
     def halt():
         try: box[0].stdin.write(b"stop\n"); box[0].stdin.close()
@@ -5718,12 +5765,15 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
     if notice: print(f"heavy: movido para {req['peer']}, reiniciado", file=sys.stderr, flush=True)
     g, est = d.get("group") or "", dict(zip(("memMB", "cpu", "durationS", "samples"), (*mac_size(d), est_of(d)["durationS"], est_of(d).get("samples", 0))))
     inner = f"cd {shlex.quote(req['cwd'])} && VH_FROM_PID={me} VH_PAIR={shlex.quote(pair)} VH_EST={shlex.quote(json.dumps(est))} exec ~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
-        (f"--group {shlex.quote(g)} " if g else "") + ("--exclusive " if d.get("exclusive") else "") + ("--priority " if d.get("priority") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
+        (f"--group {shlex.quote(g)} " if g else "") + ("--env-stdin " if send else "") + ("--exclusive " if d.get("exclusive") else "") + ("--priority " if d.get("priority") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos de /tmp e do home trocados
     if stopped and stopped[0]: return halted()
     # Sessão própria: o SIGHUP do terminal não derruba o ssh antes de o wrapper decidir
     sp = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
                            "-o", "ServerAliveCountMax=3", req["alias"], 'exec "$SHELL" -lc ' + shlex.quote(inner)], stdin=subprocess.PIPE,
                           start_new_session=True)
+    if send:
+        try: sp.stdin.write(json.dumps(send).encode() + b"\n"); sp.stdin.flush()
+        except OSError: pass  # ssh já caiu: o código dele diz
     box.append(sp)
     if stopped: halt() if stopped[0] else sp.terminate()
     t0, sent = time.time(), False
@@ -5883,7 +5933,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         warn(0)
         conf = native_conf()
         if conf and not (moved_from or back_at):
-            d = load(me) or {}; data, why = mac_elig(conf, argv, d)
+            d = load(me) or {}; env_to_send(d); data, why = mac_elig(conf, argv, d)
             with Control(): mark_native(me, mac=data, macWhy=why)  # o ls e o histórico dizem por que este job não vai ao Mac
             stay = None if dd["of"] or data or hold or not argv else mac_stay(conf, argv, d)
             if stay: print(f"vps-heavy: este job não pode ir ao Mac: {stay}", file=sys.stderr, flush=True)
@@ -5910,7 +5960,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     try: rc = proxy(me, target, False, bool(req.get("auto")))
                     finally:
                         if mlock is not None: os.close(mlock)
-                    if rc == BACK_RC: back_here(me, start_t)
+                    if rc in (None, BACK_RC): back_here(me, start_t)
                     infra = bool(conf) and rc in conf["macRetryCodes"]
                     if not conf or not (req.get("verify") or infra and req.get("auto")) or mac_final(rc): return rc  # e2e: a falha de lá vale, menos a de infraestrutura
                     verify = None if rc == 255 else req.get("job")
@@ -6014,10 +6064,11 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     if lease: lease.end(); lease = None
                     target, mlock = move_target(me, argv, req)
                     if target:
-                        try: return proxy(me, target, True)
+                        try: moved = proxy(me, target, True)
                         finally:
                             if mlock is not None: os.close(mlock)
-                    rm(f"{MOVE}/{me}")  # espelho falhou depois de parar o comando: recomeça aqui, no mesmo lugar
+                        if moved is not None: return moved
+                    rm(f"{MOVE}/{me}")  # espelho ou envio falhou depois de parar o comando: recomeça aqui, no mesmo lugar
                     with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "mac": d_run.get("mac")})
                     fd, held = None, []
                     continue
@@ -6118,13 +6169,19 @@ def op_hold(a):
 
 def main(a):
     group, moved_from, flagged, excl, lane, prio, nodd, alone = "", None, False, False, "", False, False, False
-    while a[:1] in (["--group"], ["--moved-from"], ["--exclusive"], ["--lane"], ["--priority"], ["--no-dedupe"], ["--alone"]):
+    while a[:1] in (["--group"], ["--moved-from"], ["--exclusive"], ["--lane"], ["--priority"], ["--no-dedupe"], ["--alone"], ["--env-stdin"]):
         if a[0] in ("--exclusive", "--priority", "--no-dedupe", "--alone"):
             if len(a) < 2: usage()
             if a[0] == "--exclusive": excl = True
             elif a[0] == "--no-dedupe": nodd = True
             elif a[0] == "--alone": alone = True
             else: prio = True
+            a, flagged = a[1:], True; continue
+        if a[0] == "--env-stdin":  # só entre hosts: a 1ª linha da entrada traz as variáveis do pedido
+            line = b""
+            while not line.endswith(b"\n") and (c := os.read(0, 1)): line += c
+            if not line.endswith(b"\n"): return 127  # conexão cortada antes: não roda sem elas
+            os.environ.update(json.loads(line))
             a, flagged = a[1:], True; continue
         if a[0] == "--lane":
             if len(a) < 3 or a[1] != "fast": usage()

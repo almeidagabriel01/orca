@@ -227,6 +227,7 @@ jobs:
             mac-mao-dupla.py
             mac-curto.py
             mac-env.py
+            mac-grava.py
             mac-preparo.py
             mac-par.py
             mac-portao.py

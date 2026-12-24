@@ -4006,7 +4006,7 @@ def request_env(env, base):  # (variáveis do pedido que viajam, nome da primeir
             send[k] = v
     return send, None
 def base_env(job):  # ambiente do agente que pediu; {}: sem agente. None: esta máquina não deixa ler (macOS)
-    if SD: return jload(f"{SD}/fake-base-env.json", None) or dict(job_env(job))  # testes: sem o arquivo, nada é do pedido
+    if SD: return jload(f"{SD}/fake-base-env.json", None)  # testes (job pode ter pid falso): sem o arquivo, não compara
     if not LINUX: return None  # ponytail: move-host manual saindo do Mac segue como antes; a fila só envia sozinha da VPS
     pid = (job.get("asker") or {}).get("pid")
     return proc_env(pid) if pid else {}

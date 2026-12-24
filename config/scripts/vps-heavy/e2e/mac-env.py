@@ -72,6 +72,21 @@ exec sleep 60
         assert (rc, out) == (0, "test onde=mac modo=vazio token=\n"), (rc, out, err[-600:])
     check("sem variável do pedido vai ao Mac como antes", without_it)
 
+    def agent_settings():  # o `env` do settings.json do agente e as do Orca: de sessão, não seguram nem entram na chave
+        rc, out, err = moved(APP_MODE="quatro", CLAUDE_CODE_MAX_OUTPUT_TOKENS="64000", CLAUDE_CODE_USE_POWERSHELL_TOOL="0")
+        assert (rc, out) == (0, "test onde=mac modo=quatro token=\n"), (rc, out, err[-600:])
+        s = runpy.run_path(str(SCRIPT))
+        session = {"CLAUDE_CODE_MAX_OUTPUT_TOKENS": "64000", "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0", "ORCA_AGENT_HOOK_ENV": "/x/hook.env",
+                   "ORCA_AGENT_HOOK_TRANSPORT": "http", "ORCA_AGENT_HOOK_VERSION": "1", "ORCA_AGENT_PANE": "2"}
+        assert s["request_env"]({**base, **session}, base) == ({}, None)
+        assert s["env_digest"]({**base, **session}) == s["env_digest"](base), "entrou na chave de comando igual"
+        for name in ("ORCA_BACKGROUND_LAUNCH", "ORCA_USER_DATA_PATH", "APP_MAX_OUTPUT_TOKENS", "ANTHROPIC_API_KEY"):  # mudam o teste, ou são segredo
+            other = {**base, name: "outro" if name in base else "1"}
+            assert s["env_digest"](other) != s["env_digest"](base), name
+        assert s["request_env"]({**base, "APP_MAX_OUTPUT_TOKENS": "5"}, base)[1] == "APP_MAX_OUTPUT_TOKENS"
+        assert s["request_env"]({**base, "ANTHROPIC_API_KEY": "1"}, base)[1] == "ANTHROPIC_API_KEY"
+    check("variável do agente e do Orca não segura o job; a do teste e o segredo seguem valendo", agent_settings)
+
     def secret():
         why = stays("API_TOKEN", API_TOKEN=SECRET)
         assert SECRET not in why, why

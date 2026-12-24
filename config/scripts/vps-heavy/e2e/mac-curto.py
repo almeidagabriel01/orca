@@ -253,11 +253,11 @@ def main(t, part):
         (repo / "agente/.venv").unlink(); (repo / "agente/.venv").mkdir(); (repo / "agente/.venv/pyvenv.cfg").write_text("")
         for d in ("agente/.venv/bin", "agente/bin"): (repo / d).mkdir(); (repo / d / "python").write_text("#!/bin/sh\n"); (repo / d / "python").chmod(0o755)
         (repo / ".gitignore").write_text("agente/.venv/\nagente/bin/\nnode_modules/\n")
-        w = str(vai("bash", "raiz.sh")); ok("venv em pasta de verdade, que ninguém cria: fica", "usa e não cria" in w, w)
+        w = str(vai("bash", "raiz.sh")); ok("venv em pasta de verdade, que ninguém cria: fica", "não tem lock versionado" in w, w)
         ok("a mesma venv, criada pelo script: vai", vai("bash", "scripts/cria2.sh") is True, vai("bash", "scripts/cria2.sh"))
         (repo / "agente/.venv/bin/python").unlink(); (repo / "agente/.venv/bin/python").symlink_to("/bin/sh")
         ok("a venv comum, com o python por link do sistema, criada pelo script: vai", vai("bash", "scripts/cria2.sh") is True, vai("bash", "scripts/cria2.sh"))
-        w = str(vai("bash", "raiz.sh")); ok("a mesma, que ninguém cria: fica", "usa e não cria" in w, w)
+        w = str(vai("bash", "raiz.sh")); ok("a mesma, que ninguém cria: fica", "não tem lock versionado" in w, w)
         script("gera.sh", "make\nagente/bin/python -m pytest test\n"); ok("saída de build que já existe aqui: vai", vai("bash", "scripts/gera.sh") is True, vai("bash", "scripts/gera.sh"))
         subprocess.run(["rm", "-rf", repo / "agente", repo / "raiz.sh"])
 

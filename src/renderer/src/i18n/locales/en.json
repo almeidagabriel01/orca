@@ -37542,6 +37542,14 @@
           "label": "Idle case freshness",
           "description": "The queue listing shows idle cases only if scanned within this many seconds."
         },
+        "exclusiveFromH": {
+          "label": "Exclusive window start",
+          "description": "Hour (local time) from which --exclusive jobs may start. Outside the window they wait without holding the queue; run-now skips it. Same start and end turns the window off."
+        },
+        "exclusiveToH": {
+          "label": "Exclusive window end",
+          "description": "Hour (local time) at which the window closes. A running exclusive job is not stopped."
+        },
         "strictMaxWaitS": {
           "label": "Measurement wait warning",
           "description": "When a measurement is predicted to wait longer than this, the queue listing names the job that causes it."

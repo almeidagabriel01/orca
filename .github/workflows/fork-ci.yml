@@ -219,6 +219,7 @@ jobs:
             fake.py
             fast-lane.py
             historico-corte.py
+            janela.py
             lease-devolve.py
             lentidao-leve.py
             mac-livre.py
@@ -228,8 +229,10 @@ jobs:
             mac-curto.py
             mac-env.py
             mac-grava.py
+            mac-venv.py
             mac-preparo.py
             mac-par.py
+            mac-pasta.py
             mac-portao.py
             mac-puxa.py
             conteiner-dono.py

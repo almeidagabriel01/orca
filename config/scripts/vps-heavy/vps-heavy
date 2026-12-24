@@ -886,14 +886,26 @@ def norm(s):
     s = re.sub(r"/tmp/\S*", "<tmp>", s)
     s = re.sub(r"\b\d{5,}\b", "<n>", s)
     return re.sub(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?=[0-9a-f]*\d)[0-9a-f]{7,}\b", "<id>", s, flags=re.I)
+VALUE_OPT = re.compile(r"-[cgprtPR]|--(?:config|root|rootDir|dir|project|tsconfig|workspace|import|require|loader|experimental-loader|preload|env-file|setupFiles\w*|global(?:Setup|Teardown)|environment|testEnvironment"
+                       r"|resolver|runner|reporters?|output\w*|exclude|include|coverage\.\w+|typecheck\.\w+|grep|testNamePattern)")  # a palavra seguinte é o valor dela; --findRelatedTests, --runTestsByPath e --test vêm antes de arquivos
+SCRIPT_HOST = re.compile(r"(?:\S*/)?(?:node|bun|deno|tsx|ts-node|python[\d.]*)")
+def file_words(command):  # (palavras e espaços, posição das que são arquivos dados ao comando): fora a opção, o valor dela, `A=b` e o script que o node ou o python executa
+    ws, rx, at, prev, host = re.split(r"(\s+)", command), tuned_rx("familyFileRx"), [], "", False
+    for i in range(0, len(ws), 2):
+        w = ws[i]; value, prev = VALUE_OPT.fullmatch(prev), w
+        if w.startswith("-") or re.match(r"\w+=", w): host = host and w != "--test"
+        elif not value:
+            if not host and rx.fullmatch(w): at.append(i)
+            host = bool(SCRIPT_HOST.fullmatch(w)) or host and w == "run"
+    return ws, at
 def family_key(command):
     command = re.sub(r"^(git push(?: --?\S+)* \S+) .*$", r"\1 <ref>", command)
     command = re.sub(r"(--(?:branch|ref|sha|run-id|id)(?:=| ))\S+", r"\1<id>", command)
-    file = "(?:" + tuned_rx("familyFileRx").pattern + ")"
-    command = re.sub(r"(?<!\S)" + file + r"(?:\s+" + file + r")+(?=\s|$)", "<files>", command)
-    return norm(command.strip())
-def file_count(command):  # arquivos citados no comando (a chave da família troca a lista por <files>)
-    return len(re.findall(r"(?<!\S)(?:" + tuned_rx("familyFileRx").pattern + r")(?=\s|$)", command))
+    ws, at = file_words(command)
+    for i in reversed(at):  # lista de 2 ou mais seguidos vira <files>
+        if i + 2 in at: ws[i:i + 3] = ["<files>"]
+    return norm("".join(ws).strip())
+def file_count(command): return len(file_words(command)[1])  # arquivos dados ao comando (a chave da família troca a lista por <files>)
 
 def job_key(d, old=False):  # old: formato das linhas sem familyVersion (palavras-chave no lugar do script, sem o caminho)
     if d.get("family") and not old: return d["family"]
@@ -1330,9 +1342,10 @@ def stack_of(d):  # pilha de contêineres que o job sobe: supabase, docker, podm
     return next((n for n in ("supabase", "podman", "docker") if n in names), "")
 def parts_of(d):  # listas de arquivos no comando (`e2e "a b" "c d"`): cada uma é uma parte, com pilha própria; 0 = sem lista
     rx, n = tuned_rx("familyFileRx"), 0
-    for x in d.get("argv") or []:
+    a = d.get("argv") or []
+    for prev, x in zip(["", *a], a):
         t = x.split()
-        if t and all(rx.fullmatch(f) for f in t) and (n or len(t) > 1): n += 1
+        if t and not x.startswith("-") and not VALUE_OPT.fullmatch(prev) and all(rx.fullmatch(f) for f in t) and (n or len(t) > 1): n += 1
     return n
 def hist_rows():
     try: lines = open(HIST).readlines()
@@ -2353,6 +2366,7 @@ def renice_job(d, nice):  # erros (processo sumiu) são ignorados; usuário comu
         try: ok = subprocess.run(["sudo", "-n", "renice", "-n", str(nice), "-p", *pids], stdin=subprocess.DEVNULL, capture_output=True, timeout=5).returncode == 0
         except (OSError, subprocess.TimeoutExpired): pass
     return ok
+def weighty(run): return [d for d in run if not (is_fast(d) or is_short(d) or is_idle(d) or d.get("hold") or paused_marker(d["pid"]))]  # pesados que disputam a máquina agora
 def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: alivia (menos peso) o pesado mais novo; aliviou: devolve o peso
     f, rel = f"{Q}/relief.json", jload(f"{Q}/relief.json", {})
     base = brake_conf(True)["nice"]
@@ -2364,16 +2378,21 @@ def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: aliv
         d = load(p)
         if not alive(p) or not d or d.get("status") != "running": rel.pop(p)
         elif not active: brake_log("relief-end", p, "lentidão acabou: peso devolvido" if renice_job(d, rel.pop(p).get("nice", base)) else "lentidão acabou; sem permissão para devolver o nice: segue em 19")
-    heavy = [d for d in running_jobs() if not (is_fast(d) or is_short(d) or is_idle(d) or d.get("hold") or paused_marker(d["pid"]))]
+    heavy = weighty(running_jobs())
+    commons = [d for d in heavy if not is_top(d)]; fresh = [d for d in commons if str(d["pid"]) not in rel]
+    for d in heavy:  # prioritário aliviado e chegou um comum: o peso volta (na crítica, só até o comum ser aliviado)
+        if is_top(d) and str(d["pid"]) in rel and (fresh if crit else commons):
+            brake_log("relief-end", d["pid"], "prioritário com comum rodando: peso devolvido" if renice_job(d, rel.pop(str(d["pid"])).get("nice", base)) else "prioritário com comum rodando; sem permissão para devolver o nice: segue em 19")
+    # prioritário só depois de todos os comuns; na lentidão, só se não há comum: no mesmo peso dos já aliviados, ele perderia CPU para eles
+    cand = fresh or ([d for d in heavy if str(d["pid"]) not in rel] if crit or not commons else [])
+    cand = [d for d in cand if not is_sensitive(d)] or cand
     after_s = tune("critReliefAfterS") if crit else tune("reliefAfterS")
     gap_s = tune("critReliefGapS") if crit else tune("reliefGapS")
     since = crit_since if crit else (slow.get("since") or now) if slow else now
     max_rel = max(1, len(heavy) - 1) if crit else len(heavy) // 2
     min_heavy = 2 if crit else max(2, tune("slowKeepJobs"))
-    if active and len(heavy) >= min_heavy and len(rel) < max_rel and now - since >= after_s \
+    if active and cand and len(heavy) >= min_heavy and len(rel) < max_rel and now - since >= after_s \
             and now - max([r["at"] for r in rel.values()], default=0) >= gap_s:
-        cand = [d for d in heavy if str(d["pid"]) not in rel]
-        cand = [d for d in cand if not is_top(d) and not is_sensitive(d)] or cand
         v = max(cand, key=lambda d: (d.get("startedAt") or 0, -(est_of(d).get("p50S") or est_of(d)["durationS"])))
         rel[str(v["pid"])] = {"at": now, "nice": base}; renice_job(v, RELIEF_NICE)
         why_ = f"sobrecarga crítica ({', '.join(crit)}) há {int(now - since)}s" if crit else f"lentidão há {int(now - since)}s"
@@ -2384,7 +2403,7 @@ def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f
 CPU_WAITS = ("cpu", "cap", "slow", "overload", "pressure")  # esperas que menos CPU em outro job resolve; vaga de e2e, trava, memória e ordem não
 def cpu_waiters(d):  # quem a cota de d ajudaria; job com prioridade só cede a outro com prioridade
     ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
-    return [w for w in ws if (w.get("lastWait") in CPU_WAITS or w.get("lastWait") == "brake" and brake_state().get("cpuOnly")) and (is_top(w) or not d.get("priority"))]
+    return [w for w in ws if (w.get("lastWait") in CPU_WAITS or w.get("lastWait") == "brake" and brake_state().get("cpuOnly")) and (is_top(w) or not is_top(d))]
 def procs_per_job():  # processos (núcleos) por comando pesado: o limite que a fila injeta e a parte da cota; 0 = pela máquina (raiz dos núcleos, no mínimo 2)
     k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(hardware()[0])))
 def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por comando; a reserva dos rápidos é o que sobra (ao menos 1 núcleo)
@@ -4505,10 +4524,11 @@ def pausable(d, c, now):
 def is_top(d): return bool(d.get("priority") or prio_for(d.get("cwd", "")))  # --priority ou projeto com prioridade
 def project_rank(d):  # menor = mais importante: projeto com prioridade vem antes
     return 0 if prio_for(d.get("cwd", "")) else 1
-def pick_victim(run, c, now, why=()):
+def pick_victim(run, c, now, why=(), beside=()):  # beside: quem roda agora; com um comum entre eles, projeto prioritário não é pausado (vazio, no travamento: vai por último)
     live = [d for d in run if not paused_marker(d["pid"])]
     if len(live) - 1 < c["minRunning"]: return None
-    cand = [d for d in live if pausable(d, c, now)]
+    spare = any(not is_top(d) for d in weighty(beside))
+    cand = [d for d in live if pausable(d, c, now) and not (spare and is_top(d))]
     metric, step = ("rssMB", tune("victimMemStepMB")) if any("memória" in x or "swap" in x for x in why) else \
         ("writeBps", tune("victimWriteStepMB") * (1 << 20)) if any("disco" in x for x in why) else ("cpuNow", tune("victimCpuStep"))
     return max(cand, key=lambda d: (project_rank(d), (d.get(metric) or 0) // max(step, 1e-9), d.get("startedAt") or 0), default=None)
@@ -4630,7 +4650,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         held = not hung and (st.get("pendingPause") or st.get("noRelief"))
         if (hung or sustained) and not (outside or cpu_only or held) and now - st.get("lastPause", 0) >= gap:
             policy = {**c, "pauseTests": c["pauseTests"] or bool(hung and c["stallPauseTests"])}
-            v = pick_victim(run, policy, now, why + stall)
+            v = pick_victim(run, policy, now, why + stall, () if hung else run)
             if v:
                 pause_job(v, c, "travamento: " + ", ".join(stall) if hung else ",".join(why), sig=sig)
                 st["lastPause"] = st["pendingPause"] = now
@@ -4645,7 +4665,7 @@ def brake_pass(me=None):  # chamada pelo laço de cada wrapper; um só avalia po
         if crit and tune("critPauseAfterS") > 0 and now - st["critSince"] >= tune("critPauseAfterS") and now - st.get("lastPause", 0) >= c["stallGapS"]:
             policy = {**c, "pauseTests": True, "minRunning": 0}
             non_sens = [d for d in live if not is_sensitive(d) and not is_brief(d)] if len(live) - 1 >= c["minRunning"] else []
-            v = pick_victim(non_sens, policy, now, crit + (["disco"] if io_counts(max(sig.get("ioSome", 0), sig.get("ioSome60", 0))) >= tune("critIoPsi") else []))
+            v = pick_victim(non_sens, policy, now, crit + (["disco"] if io_counts(max(sig.get("ioSome", 0), sig.get("ioSome60", 0))) >= tune("critIoPsi") else []), live)
             if v:
                 pause_job(v, c, "sobrecarga crítica: " + ", ".join(crit), sig=sig)
                 st["lastPause"] = now

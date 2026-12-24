@@ -132,6 +132,24 @@ def main(t: Path):
         assert '"ev": "critical"' in log_text and '"ev": "pause"' in log_text, log_text
     check("sobrecarga crítica sustentada pausa o mais novo não sensível, grava brake.log e retoma ao aliviar", pausa_critica_e_retomada)
 
+    def pausa_poupa_prioritario():
+        g["prio_for"], old = (lambda cwd: "alvo" if cwd == "/tmp/alvo" else None), g["prio_for"]; pick, c = g["pick_victim"], {**g["brake_conf"](True), "minRunning": 0, "pauseTests": True}
+        live = {"lastCpuAt": int(Clock.t + 900)}; sens, plain, top = {**spawn(300, "pnpm playwright test"), **live}, {**spawn(250), **live}, {**spawn(100), **live, "cwd": "/tmp/alvo"}
+        try:
+            was = list(jobs); jobs[:] = [sens, top]; [g["save_job"](j) for j in jobs]
+            (state / "fake-brake.json").write_text(json.dumps({"cpu": 73.5, "load": 4.45, "ioSome": 20.5, "availMB": 24000}))
+            try:
+                for _ in range(8): g["brake_pass"](); Clock.t += 10
+                assert g["brake_state"]().get("critical") and not g["paused_marker"](top["pid"]), "crítica pela fila de verdade: o projeto prioritário não para com um comum rodando"
+            finally: jobs[:] = was; (state / "fake-brake.json").write_text(json.dumps({"cpu": 10, "load": 0.5, "ioSome": 1, "availMB": 24000})); Clock.t += 60; g["brake_pass"]()
+            assert pick([plain, top], c, Clock.t, (), [sens, plain, top])["pid"] == plain["pid"], "há comum que pode parar: é ele"
+            assert pick([top], c, Clock.t, (), [sens, top]) is None, "só o sensível de comum: ninguém é pausado, o projeto prioritário segue"
+            assert pick([top], c, Clock.t, (), [top])["pid"] == top["pid"], "sem comum rodando: ele pode parar"
+            assert pick([top], c, Clock.t, (), [{**plain, "lane": "fast", "startedAt": int(Clock.t)}, top])["pid"] == top["pid"], "rápido não conta como comum"
+            assert pick([sens, top], {**c, "pauseTests": False}, Clock.t)["pid"] == top["pid"], "travamento: proteger a máquina vem antes"
+        finally: g["prio_for"] = old
+    check("pausa do freio poupa o projeto prioritário enquanto há comum rodando", pausa_poupa_prioritario)
+
 with tempfile.TemporaryDirectory() as d:
     try: main(Path(d))
     finally:

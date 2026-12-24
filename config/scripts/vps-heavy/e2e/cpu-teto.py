@@ -148,6 +148,11 @@ def main(t):
             assert go(12) is None, "só quem espera vaga de e2e: não limita"
             waiter("cpu"); job(me, 11.0, priority=True)
             assert go(12) is None, "--priority não cede a job comum"
+            keep["prio_for"] = g["prio_for"]; g["prio_for"] = lambda cwd: "alvo" if cwd == "/tmp/alvo" else None
+            job(me, 11.0, cwd="/tmp/alvo"); assert go(12) is None, "projeto com prioridade também não"
+            waiter("cpu", cwd="/tmp/alvo"); assert go(12) == 3.0, "projeto com prioridade cede a outro do mesmo nível"
+            job(me, 11.0, priority=True); assert go(12) == 3.0, "e o --priority a ele"
+            job(me, 11.0, priority=True)
             waiter("cpu", priority=True); assert go(12) == 3.0, "--priority cede a outro --priority"
             waiter("cpu"); job(me, 11.0); assert go(6) is None, "6 núcleos ociosos: a cota não entra"
             job(me, 3.0, cpuCap=3.0, cpuCapAt=now - 100); assert go(12) == 3.0 and psi() == 81, "máquina cheia de verdade: a cota fica e a PSI vale"

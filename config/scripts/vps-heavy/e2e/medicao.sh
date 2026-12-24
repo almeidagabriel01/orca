@@ -30,7 +30,7 @@ clean() { for f in $S/jobs/*.json; do [ -e "$f" ] || continue; p=$(basename $f .
 cd $T/w; mkdir -p perf
 echo 'sleep 45 # lighthouse build' > build.sh
 echo 'sleep 22; (exec -a fakemeasure sleep 14); sleep 30 # lighthouse medir' > medir.sh
-echo "if [ -e $T/mede ]; then (exec -a fakemeasure sleep 9); else sleep 7; fi # lighthouse familia" > fam.sh
+echo "if [ -e $T/mede ]; then (exec -a fakemeasure sleep 9); else sleep 7; fi # lighthouse familia" > lighthouse-fam.sh
 cd - >/dev/null
 
 # 1. caso do incidente: build com "lighthouse" no texto que nunca mede não segura a fila
@@ -51,13 +51,14 @@ ok "e o que esperava entra sozinho" 'until_ "[ \"\$(st \"sleep 62\")\" = running
 clean
 
 # 3. aprendizado por família: terminou sem medir, a próxima entra como comum; se mede, desfaz
-run bash fam.sh; ok "1ª vez entra como comum (o script só cita)" 'until_ "$V ls --json | grep -q \"\\\"mention\\\": true\"" 30'
+rm -f $S/learn.json  # o caso 2 mediu e deixou a família dele gravada
+run bash lighthouse-fam.sh; ok "1ª vez roda como medição" 'until_ "$V ls --json | grep -q \"\\\"alone\\\": true\"" 30'
 ok "terminou sem evidência: família gravada" 'until_ "grep -qs lighthouse $S/learn.json" 200'
-run bash fam.sh; run sleep 71
+run bash lighthouse-fam.sh; run sleep 71
 ok "2ª vez entra como comum e não segura ninguém" 'until_ "[ \"\$(st fam.sh)\$(st \"sleep 71\")\" = runningrunning ]" 60 && ! $V ls --json | grep -q "\"alone\": true"'
 touch $T/mede; until_ '[ "$(st "fam.sh")" = none ]' 60; clean
-run bash fam.sh; run sleep 72
-ok "com evidência depois, a família passa a esperar sozinha" 'until_ "grep -qs \"\\\"real\\\": true\" $S/learn.json" 80'
+run bash lighthouse-fam.sh; run sleep 72
+ok "com evidência depois, desfaz o aprendizado" 'until_ "! grep -qs lighthouse $S/learn.json" 80'
 rm -f $T/mede; clean; rm -f $S/learn.json
 
 # 4. --alone explícito nunca é afrouxado

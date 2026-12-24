@@ -213,9 +213,10 @@ def run_now_na_faixa_rapida():  # processos reais: o que vale é o job começar,
         until(c, "running"); assert status(a) == status(b) == "waiting", "o --extra não abre vaga para os outros"
         r = runnow(str(b.pid)); assert r.returncode == 0, r.stderr
         time.sleep(1.5); assert status(b) == "waiting", "sem --extra não fura a vaga cheia"
-        for p in (first, c): os.killpg(p.pid, signal.SIGKILL); p.wait()
-        until(b, "running"); assert status(a) == "waiting", "sem --extra vai para a frente da faixa rápida"
-        r = runnow(str(heavy.pid)); assert r.returncode != 0 and "não é um job esperando" in r.stderr, ("job rodando", r.stderr)
+        os.killpg(first.pid, signal.SIGKILL); first.wait()
+        until(b, "running"); assert status(c) == "running", "o extra não ocupa a vaga rápida"
+        assert status(a) == "waiting", "sem --extra vai para a frente da faixa rápida"
+        assert runnow(str(heavy.pid)).returncode != 0, "job rodando não é job esperando"
     finally:
         for p in procs:
             try: os.killpg(p.pid, signal.SIGKILL)

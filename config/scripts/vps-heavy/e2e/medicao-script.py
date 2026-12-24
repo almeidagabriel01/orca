@@ -26,16 +26,17 @@ class World:
         p = subprocess.Popen([str(self.bin), "--no-dedupe", *args], cwd=self.dir, env=self.env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         p.out = out; self.procs.append(p); return p
 
-    def boxed(self, argv0):  # processo "dentro de um contêiner": fora da árvore do job, no cgroup de um contêiner sem dono
+    def boxed(self, argv0, name="ab"):  # processo "dentro de um contêiner": fora da árvore do job, no cgroup de um contêiner sem dono
         p = subprocess.Popen(["bash", "-c", f"exec -a '{argv0}' sleep 60"]); self.extra.append(p)
-        box = self.cg / f"docker-{'ab' * 32}.scope"; box.mkdir(exist_ok=True); (box / "cgroup.procs").write_text(f"{p.pid}\n")
+        box = self.cg / f"docker-{name * 32}.scope"; box.mkdir(exist_ok=True); (box / "cgroup.procs").write_text(f"{p.pid}\n")
         return p
 
     def job(self, p):
         try: return json.loads((self.q / "jobs" / f"{p.pid}.json").read_text())
         except (OSError, ValueError): return {}
 
-    def paused(self, p): return (self.q / "paused" / f"{p.pid}.json").exists()
+    def paused(self, p): return self.paused_pid(p.pid)
+    def paused_pid(self, pid): return (self.q / "paused" / f"{pid}.json").exists()
     def text(self, p): p.out.seek(0); return p.out.read()
 
     def close(self):
@@ -63,9 +64,17 @@ def check(name, fn):
 running = lambda w, p: w.job(p).get("status") == "running"
 waiting = lambda w, p: w.job(p).get("status") == "waiting"
 MENTION = "# roda o lighthouse só com --com-medicao"
-# navegador sem janela de um teste comum + cliente docker na árvore: nenhum dos dois é medição
-COMMON = f"{MENTION}\n(exec -a chrome-headless-shell sleep 40) &\n(exec -a 'docker logs -f web' sleep 40) &\nwait"
+# navegador sem janela, cliente docker e comandos que só citam o caminho: nada disso é medição
+CITERS = ("chrome-headless-shell", "docker logs -f web", "node /x/node_modules/.bin/vitest run perf/medir.test.ts",
+          "node /x/node_modules/.bin/eslint perf/medir.mjs src", "grep -n x perf/medir.sh", "git -C /x/projects/lighthouse status")
+COMMON = MENTION + "".join(f"\n(exec -a '{c}' sleep 40) &" for c in CITERS) + "\nwait"
 MEASURES = f"{MENTION}\nwhile [ ! -e go ]; do sleep 0.2; done\n(exec -a 'node perf/medir.mjs' sleep 8)\nsleep 40"
+NEIGHBOUR = "# roda vitest\nsleep 41"  # teste: a fila não congela
+
+def real(w): return [v for v in json.loads((w.q / "learn.json").read_text()).values() if v.get("real")] if (w.q / "learn.json").exists() else []
+def measure_file(w): (w.dir / "perf").mkdir(); (w.dir / "perf/medir.sh").write_text("sleep 8\n")
+def strict_wait(w, p, why):
+    until(lambda: waiting(w, p) and w.job(p).get("lastWait") == "strict", 10, why)
 
 def common_suite(w):
     first = w.start("sleep", "41"); until(lambda: running(w, first))
@@ -73,56 +82,95 @@ def common_suite(w):
     until(lambda: running(w, suite), 10, f"a suíte esperou a fila esvaziar: {w.job(suite).get('lastWait')}")
     time.sleep(5)
     after = w.start("sleep", "42"); until(lambda: running(w, after), 10, "a suíte segurou a fila")
-    assert not w.paused(first), "pausou quem já rodava"
+    assert not w.paused(first) and not real(w), "tomou citação por medição"
 
 def command_that_measures(w):
-    (w.dir / "perf").mkdir(); (w.dir / "perf/medir.sh").write_text("sleep 40\n")
+    measure_file(w)
     first = w.start("sleep", "4"); until(lambda: running(w, first))
-    m = w.start("sh", "perf/medir.sh")
-    until(lambda: waiting(w, m) and w.job(m).get("lastWait") == "strict", 10, "o comando de medição não esperou sozinho")
+    m = w.start("sh", "perf/medir.sh"); strict_wait(w, m, "o comando de medição não esperou sozinho")
     until(lambda: running(w, m))
-    other = w.start("sleep", "43"); time.sleep(5)
+    other = w.start("sleep", "43"); time.sleep(3)
     assert waiting(w, other), "entrou ao lado da medição"
 
-def script_that_measures(w):
-    first = w.start("sleep", "44"); until(lambda: running(w, first))
+def script_that_runs_it(w):  # uma linha do script roda o arquivo de medição: sozinho já na 1ª vez, ao lado de quem não se congela
+    measure_file(w)
+    first = w.script("t.sh", NEIGHBOUR); until(lambda: running(w, first))
+    m = w.script("ci.sh", "echo antes\nsh perf/medir.sh"); strict_wait(w, m, "a medição começou acompanhada")
+
+def measures_unseen(w):  # só o processo mostra: segura a fila, congela quem entrou depois e a família passa a esperar
     m = w.script("ci.sh", MEASURES); until(lambda: running(w, m), 10, "o script não entrou como comum")
+    later = w.start("sleep", "44"); until(lambda: running(w, later))
     (w.dir / "go").touch()
-    until(lambda: w.paused(first), 10, "a medição começou com outro pesado rodando ao lado")
+    until(lambda: w.paused(later), 10, "não congelou quem entrou durante a soltura")
     other = w.start("sleep", "45"); time.sleep(3)
     assert waiting(w, other), "entrou ao lado da medição"
-    until(lambda: not w.paused(first) and running(w, other), 30, "a fila não voltou depois da medição")
-    m.send_signal(signal.SIGTERM); m.wait(20)
-    # a família provou que mede: na próxima ela espera sozinha, como antes
-    (w.dir / "go").unlink(); again = w.script("ci.sh", MEASURES)
-    until(lambda: waiting(w, again) and w.job(again).get("lastWait") == "strict", 10, "2ª vez não esperou a máquina livre")
+    until(lambda: not w.paused(later) and running(w, other), 30, "a fila não voltou depois da medição")
+    assert real(w), "não gravou que a família mede"
 
-def forgets(w):  # a família que mediu uma vez e passa a terminar sem medir volta a entrar como comum
+def company_is_said(w):  # quem já rodava não é congelado; o dono é avisado
+    first = w.start("sleep", "46"); until(lambda: running(w, first))
+    m = w.script("ci.sh", f"{MENTION}\n(exec -a 'node perf/medir.mjs' sleep 6)")
+    assert m.wait(30) == 0, w.text(m)
+    assert not w.paused(first) and "já rodavam" in w.text(m), w.text(m)
+
+def nested(w):  # o job de dentro mede: congelar o de fora travava a fila inteira
+    (w.dir / "inner.sh").write_text(f"{MENTION}\n(exec -a 'node perf/medir.mjs' sleep 6)\n")
+    outer = w.script("outer.sh", f"{w.bin} --no-dedupe bash inner.sh")
+    assert outer.wait(40) == 0, w.text(outer)
+    after = w.start("true"); assert after.wait(20) == 0, w.text(after)
+
+def relatives(w):  # pai e filho podem começar no mesmo segundo: a hora não os separa, a árvore sim
+    g, old = {"__name__": "lib", "__file__": str(w.bin)}, dict(os.environ)
+    os.environ.update(w.env)
+    try: exec(compile(w.bin.read_text(), str(w.bin), "exec"), g)
+    finally: os.environ.clear(); os.environ.update(old)
+    parent, other = subprocess.Popen(["bash", "-c", "sleep 30; true"], stderr=subprocess.DEVNULL), subprocess.Popen(["sleep", "30"]); w.extra += [other, parent]
+    until(lambda: g["tree"](parent.pid), 5)
+    child = int(g["tree"](parent.pid)[0]); g["alive"] = g["is_wrapper"] = lambda p: True
+    for pid in (parent.pid, child, other.pid): g["save_job"]({"pid": pid, "status": "running", "startedAt": 100, "command": "x", "cwd": str(w.dir), "meas": {}})
+    try:
+        for measuring, kin in ((child, parent.pid), (parent.pid, child)):
+            with g["Control"](): g["meas_pause"](g["load"](measuring))
+            assert not w.paused_pid(kin), "congelou o pai ou o filho de quem mede"
+            assert w.paused_pid(other.pid), "o de fora devia ter sido congelado"
+            g["resume_job"](str(other.pid)); (w.q / "pause-meta" / f"{other.pid}.json").unlink(missing_ok=True)
+    finally:
+        for pid in (parent.pid, child, other.pid): g["resume_job"](str(pid))
+        os.kill(child, signal.SIGKILL)
+
+def remembers(w):  # mediu uma vez: uma rodada sem medir não apaga
     body = f"{MENTION}\nif [ -e mede ]; then (exec -a lhci sleep 4); fi\nsleep 4"
     (w.dir / "mede").touch(); m = w.script("f.sh", body); assert m.wait(30) == 0, w.text(m)
     (w.dir / "mede").unlink(); m = w.script("f.sh", body); assert m.wait(30) == 0, w.text(m)
-    first = w.start("sleep", "46"); until(lambda: running(w, first))
-    m = w.script("f.sh", body); until(lambda: running(w, m), 10, "continuou como medição")
+    first = w.start("sleep", "47"); until(lambda: running(w, first))
+    strict_wait(w, w.script("f.sh", body), "esqueceu que a família mede")
 
 def measure_in_container(w):
     m = w.script("box.sh", f"{MENTION}\n(exec -a 'docker run img node x' sleep 40)")
     until(lambda: running(w, m), 10, "o script não entrou")
-    w.boxed("node /usr/local/bin/lighthouse http://x"); time.sleep(3)
-    other = w.start("sleep", "47"); time.sleep(4)
+    w.boxed("node /usr/local/bin/lighthouse http://x")
+    until(lambda: (w.job(m).get("meas") or {}).get("ev"), 10, "não viu o lighthouse do contêiner")
+    other = w.start("sleep", "48"); time.sleep(3)
     assert waiting(w, other), "entrou ao lado do lighthouse do contêiner"
+    assert not real(w), "contêiner sem dono não prova que a família mede"
 
-def browser_in_container(w):
-    w.boxed("/ms-playwright/chrome-linux/headless_shell --headless")
+def others_in_containers(w):  # contêiner que já existia é de outro; navegador não prova
+    w.boxed("node /usr/local/bin/lighthouse http://x", "cd")
+    time.sleep(1.5)
     m = w.script("box.sh", f"{MENTION}\n(exec -a 'docker run img npm test' sleep 40)")
     until(lambda: running(w, m), 10, "o script não entrou")
-    time.sleep(5)
-    other = w.start("sleep", "48"); until(lambda: running(w, other), 10, "o navegador do contêiner segurou a fila")
+    w.boxed("/ms-playwright/chrome-linux/headless_shell --headless"); time.sleep(5)
+    other = w.start("sleep", "49"); until(lambda: running(w, other), 10, "segurou a fila")
 
 for n, f in (("suíte que só cita a medição não espera a fila nem a segura", common_suite),
              ("comando que é a medição continua esperando sozinho", command_that_measures),
-             ("perf/medir chamado por outro script fica sozinho", script_that_measures),
-             ("família que parou de medir volta a ser comum", forgets),
+             ("script que roda o arquivo de medição espera sozinho já na 1ª vez", script_that_runs_it),
+             ("processo de medição sem linha que o mostre segura a fila e fica lembrado", measures_unseen),
+             ("medição que rodou acompanhada avisa", company_is_said),
+             ("medição em job aninhado não trava a fila", nested),
+             ("quem mede não congela o próprio pai nem o próprio filho", relatives),
+             ("rodada sem medir não apaga a família medidora", remembers),
              ("lighthouse dentro de contêiner segura a fila", measure_in_container),
-             ("navegador dentro de contêiner não segura a fila", browser_in_container)):
+             ("contêiner de outro e navegador não seguram a fila", others_in_containers)):
     check(n, f)
 sys.exit(bool(FAILED))

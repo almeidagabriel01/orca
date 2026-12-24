@@ -423,9 +423,12 @@ def op_move(pid, where):  # where: up|down|top|bottom ou to:<N> (posição 1-bas
 
 def op_runnow(pid, flag):
     if flag not in ("", "--extra"): die("use run-now <pid> [--extra]")
-    o = waiter_in_order(pid)
+    fast = is_fast(load(pid) or {})  # fora da ordem pesada
+    o = fast_waiters() if fast else waiter_in_order(pid)
+    if pid not in o: die(f"{pid} não é um job esperando na fila")
     if (d := load(pid)) and d.get("exclusive"): d["now"] = True; save_job(d)  # passa por cima da janela
     if flag: open(f"{EXTRA}/{pid}", "w").close()
+    elif fast: op_move(pid, "top")
     else: write_order([pid] + [p for p in o if p != pid])
 
 def op_pair(pair, what=""):  # neste host, para quem enviou o job: o que é feito dele. "stop" o para e espera sumir; "out" devolve a saída guardada
@@ -4638,6 +4641,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     first = not tune("strictAlone")  # medição: no fim (modo sozinha, com a janela reservada) ou na frente (reserva os núcleos dela)
     keep = [p for p in keep if is_strict(load(p) or {}) == first] + [p for p in keep if is_strict(load(p) or {}) != first]
     if is_fast(d):  # faixa rápida: vagas próprias, ordem de chegada; o bloqueado por grupo não segura os de trás
+        if os.path.exists(f"{EXTRA}/{me}") and not blocked(me): log_decision(d, None, True, lane="extra"); return "extra"  # run-now --extra
         if is_sim(d) and (x := exclusive_on(rj)): log_decision(d, {"code": "exclusive", "pid": x["pid"]}, False); return "wait"
         crit = critical_overload()
         if crit and not crit_door(d, rj): log_decision(d, {"code": "overload", "why": crit}, False); return "wait"

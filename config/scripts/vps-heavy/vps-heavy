@@ -146,7 +146,7 @@ USAGE = """uso: vps-heavy <comando...>            espera a vez na fila e roda o 
                                        Com janela ligada (tune.exclusiveFromH/ToH) e pedido a mais que
                                        tune.exclusiveMaxWaitS dela: não entra na fila, sai 78 (não rodou).
      vps-heavy --exclusive --no-window <comando...>  urgente: fura a janela
-     vps-heavy --alone <comando...>    medição (perf/medir e lighthouse entram sozinhos): esperando, reserva
+     vps-heavy --alone <comando...>    medição (perf/medir e lighthouse no comando entram sozinhos): esperando, reserva
                                        os núcleos dela (tune.strictAlone true: a máquina toda, nada começa)
                                        (check:changed em orca-ref já entra no grupo orca-check)
                                        Só começa com a máquina calma (PSI de CPU e IO abaixo de slowPsiOk e
@@ -363,7 +363,9 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
         dexec = docker_exec_target(argv, cmd)
         if dexec: d["dockerExec"], d["dockerExecId"], d["dockerExecActive"] = dexec, f"vh-{pid}-{queued_at}", True
     d["family"] = job_key(d)
-    if strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
+    if d.get("mention"):  # a palavra só no script não prova medição: entra como comum, a não ser que a família já tenha medido
+        d.update({"alone": True, "aloneBy": "text"} if jload(LEARN, {}).get(d["family"], {}).get("real") else {"loose": True})
+    elif strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
     if d.get("loose") or strict_kind(d) == "text": d["textual"] = True
     d["est"] = estimate(d)
     if moved_from and not d["est"]["samples"] and os.environ.get("VH_EST"): d["est"].update(json.loads(os.environ["VH_EST"]), memBy=moved_from)  # quem mandou conhece o comando
@@ -3209,12 +3211,14 @@ def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código 
     return None
 
 # ---- excl ----------------------------------------------------------------------------------
+MEASURE_PROC = r"perf/medir|(?:^|/)(?:lighthouse|lhci)(?:\s|$)|node_modules/(?:\.bin/)?(?:lighthouse|@lhci)|\blhci\b"
+MEASURE_BROWSER = r"chrom\S*.*--headless|headless_shell|chrome-headless-shell"
 TUNE_DEF.update({
     "exclusiveFromH": 0,  # janela em que o --exclusive roda (hora local); início igual ao fim = desligada
     "exclusiveToH": 0,
     "exclusiveMaxWaitS": 3600,  # pedido a mais que isto da janela não entra na fila: sai com 78 (quem esperasse horas morria antes, sem avisar)
     "strictRx": r"perf/medir|lighthouse",
-    "measureRx": r"perf/medir|chrom\S*.*--headless|headless_shell|chrome-headless-shell|(?:^|/)(?:lighthouse|lhci)(?:\s|$)|node_modules/(?:\.bin/)?(?:lighthouse|@lhci)|\blhci\b",  # processo de medição de verdade
+    "measureRx": MEASURE_PROC + "|" + MEASURE_BROWSER,  # processo de medição de verdade
     "measureGraceS": 60,  # exclusivo só por texto, sem evidência de medição por este tempo: os outros entram
     "measureProveIdleS": 300,  # hold de medição: parado e sem evidência por este tempo, depois de ter medido, para soltar
     "measureFreshS": 20,  # amostra de evidência mais velha que isto não prova ausência: a medição segura a fila
@@ -3240,7 +3244,7 @@ TUNE_DEF.update({
 })
 INVALID_RC, INVALID = 79, f"{Q}/invalid"  # medição encerrada pela carga; hold: marca por --key, lida pelo release
 LEARN, RECENT, IDLEC, IDLELOG = f"{Q}/learn.json", f"{Q}/measure-recent.json", f"{Q}/idle-cases.json", f"{Q}/idle-cases.jsonl"
-def strict_text(argv):  # medição: no comando ou nos scripts dos primeiros argumentos
+def strict_text(argv):  # cita medição: no comando ou nos scripts dos primeiros argumentos (só no script = job "mention")
     text = " ".join(argv or [])
     for x in (argv or [])[:3]:
         try:
@@ -3260,10 +3264,25 @@ def strict_holds(d):  # job rodando: a medição segura a fila agora? Sem prova 
     if d.get("hold"): return not m.get("seen") or now - max(m.get("evAt", 0), m.get("actAt", 0)) < tune("measureProveIdleS")
     return now - max(m.get("evAt", 0), d.get("startedAt") or 0) < tune("measureGraceS")
 
+def unowned_box_pids():  # processos dos contêineres que nenhum job provou ter ligado
+    theirs, out = {c["id"] for cs in docker_owned().values() for c in cs}, []
+    for x in box_scopes():
+        if x in theirs: continue
+        try: out += open(f"{x}/cgroup.procs").read().split()
+        except OSError: pass
+    return out
 def meas_scan(snap, pids, owned, d):  # (pids com processo de medição, cego). Cego: docker na árvore, ou já visto e com contêiner de fora ocupado, e nenhum contêiner provado para olhar dentro
-    rx = tuned_rx("measureRx")  # a raiz também conta: `sh perf/medir.sh` é a própria medição; o padrão não casa --only lighthouse-1
-    ev = [p for p in list(pids) + [p for c in owned for p in c["procs"]] if p in snap and rx.search(snap[p]["args"])]
-    blind = not ev and not owned and (any(DOCKER_PAT.search(snap[p]["args"]) for p in pids if p in snap) or bool((d.get("meas") or {}).get("blindSeen")) and any(b["cpu"] >= 30 for b in outside_boxes(False)))
+    rx, mention = tuned_rx("measureRx"), d.get("mention")  # a raiz também conta: `sh perf/medir.sh` é a própria medição; o padrão não casa --only lighthouse-1
+    def measuring(p):  # job que só cita a medição: navegador sem janela é de teste comum, não prova nada
+        a = snap[p]["args"] if p in snap else ""
+        return rx.search(a) and not (mention and re.search(MEASURE_BROWSER, a) and not re.search(MEASURE_PROC, a))
+    ev = [p for p in list(pids) + [p for c in owned for p in c["procs"]] if measuring(p)]
+    docker = any(DOCKER_PAT.search(snap[p]["args"]) for p in pids if p in snap)
+    if mention:  # docker sozinho também não prova: olha dentro. cego aqui = a CPU da medição é do contêiner
+        # ponytail: sem cgroup (macOS) não se olha dentro do contêiner; quem mede lá pede --alone ou hold
+        boxed = [p for p in unowned_box_pids() if measuring(p)] if docker and not owned and not ev else []
+        return ev + boxed, bool(boxed)
+    blind = not ev and not owned and (docker or bool((d.get("meas") or {}).get("blindSeen")) and any(b["cpu"] >= 30 for b in outside_boxes(False)))
     return ev, blind
 def meas_pids(snap, d):  # árvore medida: a vigiada (hold) ou tudo sob o wrapper
     kids = {}
@@ -3292,13 +3311,15 @@ def meas_rescan(d):  # sob control.lock: lê de novo antes de soltar a fila (a a
         if blind: m["blindSeen"] = True
     save_job(d)
 def meas_rise(d):  # começou a medir: desfaz o aprendizado e congela quem entrou durante a soltura
-    if d.get("loose"): learn_set(d.get("family"), None)
+    if d.get("mention"): learn_set(d.get("family"), "o script mediu: a próxima espera sozinha", real=True)
+    elif d.get("loose"): learn_set(d.get("family"), None)
     if tune("measurePauseEntrants") and tune("strictAlone"): meas_pause(d)
 def meas_pause(d):  # congela só quem começou depois dele e passa nas exclusões do freio (pausable: deploy, grupo, trava, docker, teste...); o resto fica em meas.dirty
     c, t0, dirty, now = dict(brake_conf(True), reclaim=False), d.get("startedAt") or 0, [], time.time()
     for o in running_jobs():
         if o["pid"] == d["pid"] or paused_marker(o["pid"]): continue
-        if o.get("hold") or (o.get("startedAt") or 0) < t0 or not pausable(o, c, now): dirty.append(o["pid"]); continue
+        # quem só citava a medição não esperou a máquina livre: congela também quem já rodava
+        if o.get("hold") or (not d.get("mention") and (o.get("startedAt") or 0) < t0) or not pausable(o, c, now): dirty.append(o["pid"]); continue
         try:
             pause_job(o, c, f"medição {d['pid']} começou", by="medicao")
             m = paused_marker(o["pid"]); m["for"] = d["pid"]; m["maxS"] = tune("measurePauseMaxS"); save(f"{PAUSED}/{o['pid']}.json", json.dumps(m))
@@ -3357,10 +3378,10 @@ def meas_hold_guard(me, h, st):  # hold inválido: marca para o release e avisa 
     for p in [w] + [p for p in meas_pids(snap, load(me) or {}) if p != w and rx.search(snap[p]["args"])]:  # o --watch primeiro: o trap dele vê o motivo
         try: os.kill(int(p), signal.SIGTERM)
         except OSError: pass
-def learn_set(fam, why):  # why None: desfaz. {família: {at, why, n}}
+def learn_set(fam, why, real=False):  # why None: desfaz. {família: {at, why, n, real}}. real: mediu, espera sozinha
     if not fam: return
     L = jload(LEARN, {})
-    if why: L[fam] = {"at": int(time.time()), "why": why, "n": L.get(fam, {}).get("n", 0) + 1}
+    if why: L[fam] = {"at": int(time.time()), "why": why, "n": L.get(fam, {}).get("n", 0) + 1, **({"real": True} if real else {})}
     elif L.pop(fam, None) is None: return
     for k in sorted(L, key=lambda k: L[k]["at"])[:-tune("measureLearnKeep")]: del L[k]
     save(LEARN, json.dumps(L))
@@ -3404,7 +3425,7 @@ def idle_cases():  # para o ls: casos abertos (o estado vale se algum wrapper o 
     return list((st.get("cases") or {}).values()) if time.time() - st.get("at", 0) < tune("idleCaseFreshS") else []
 def meas_tag(j):  # ls: o que a medição por texto está fazendo com a fila
     m = j.get("meas") or {}
-    if j.get("status") != "running" or not (j.get("textual") or j.get("loose")): return " [família solta: entrou como comum]" if j.get("loose") else ""
+    if j.get("status") != "running" or not (j.get("textual") or j.get("loose")): return (" [o script cita medição: entrou como comum]" if j.get("mention") else " [família solta: entrou como comum]") if j.get("loose") else ""
     return (" [medindo: segura a fila]" if m.get("ev") else " [sem evidência de medição: solta a fila]" if not strict_holds(j) else " [medição por texto: segura a fila]") + \
         (f" [medição suja: {len(m['dirty'])} job(s) já rodavam]" if m.get("dirty") else "")
 def meas_done(me, rc):  # fim do job só por texto: acabou bem sem nunca ter medido (nem ter ficado cego) = a família entra como comum
@@ -3414,7 +3435,7 @@ def meas_done(me, rc):  # fim do job só por texto: acabou bem sem nunca ter med
     with Control():
         R = [r for r in jload(RECENT, []) if now - r["end"] < tune("measureLinkS")] + [{"family": d.get("family"), "cwd": d.get("cwd"), "end": now, "seen": bool(m.get("seen") or m.get("blindSeen"))}]
         save(RECENT, json.dumps(R[-tune("measureLearnKeep"):]))
-        if tune("measureLearn") and rc == 0 and m and not m.get("seen") and not m.get("blindSeen") and not d.get("loose"): learn_set(d.get("family"), "terminou sem evidência de medição")
+        if tune("measureLearn") and rc == 0 and m and not m.get("seen") and not m.get("blindSeen") and (d.get("mention") or not d.get("loose")): learn_set(d.get("family"), "terminou sem evidência de medição")
 def hold_link(cwd, label, me):  # sob control.lock: hold de medição aberto por um job do mesmo diretório ensina a família dele
     if not (tune("measureLearn") and tuned_rx("strictRx").search(label or "")): return
     now = time.time()
@@ -5826,7 +5847,7 @@ def mac_elig(conf, argv, d):  # uma vez, na entrada: (dados da ida, None), ou (N
     except re.error: return None, "regex inválida em macMoveRepos"
     tmp = moves and tmp_arg(argv or [])
     stay = next((why for on, why in ((not conf["offload"] or not any(p["name"] == conf["macPeer"] for p in peers()), "envio ao Mac desligado ou sem peer"), (d.get("hold"), "segura a vaga para outro comando"),
-        (d.get("macBack"), "já voltou do Mac"), (d.get("exclusive"), "exclusivo: roda sozinho aqui"), (is_strict(d), "medição: roda sozinha aqui"), (moves and not listed, "repositório fora de macMoveRepos"),
+        (d.get("macBack"), "já voltou do Mac"), (d.get("exclusive"), "exclusivo: roda sozinho aqui"), (is_strict(d), "medição: roda sozinha aqui"), (d.get("mention") and d.get("family") not in jload(LEARN, {}), "o script cita medição: roda aqui até provar que não mede"), (moves and not listed, "repositório fora de macMoveRepos"),
         (not moves and not conf["macMoveAll"], "macMoveAll desligado"), (tmp, tmp and tmp_why(tmp))) if on), None)
     if stay: return None, stay
     why = []; src = mac_source(conf, argv, d, why, explicit=listed and moves)
@@ -6107,7 +6128,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 cap = tune("sessionMaxWaiting")
                 if not (cap and sess) or session_waiting(sess) < cap:
                     ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}), **({"now": True} if urgent or moved_from and os.environ.get("VH_NOW") else {}),
-                          **({"alone": True} if alone else {"alone": True, "aloneBy": "text"} if strict_text(argv or []) else {}), **({"session": sess} if sess else {}), **({"macBack": True} if back_at else {})}
+                          **({"alone": True} if alone else {} if not strict_text(argv or []) else {"alone": True, "aloneBy": "text"} if tuned_rx("strictRx").search(" ".join(argv)) else {"mention": True}), **({"session": sess} if sess else {}), **({"macBack": True} if back_at else {})}
                     if hold:
                         enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
                                 {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})

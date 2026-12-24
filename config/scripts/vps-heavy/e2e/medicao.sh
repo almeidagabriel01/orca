@@ -51,13 +51,13 @@ ok "e o que esperava entra sozinho" 'until_ "[ \"\$(st \"sleep 62\")\" = running
 clean
 
 # 3. aprendizado por família: terminou sem medir, a próxima entra como comum; se mede, desfaz
-run bash fam.sh; ok "1ª vez roda como medição" 'until_ "$V ls --json | grep -q \"\\\"alone\\\": true\"" 30'
+run bash fam.sh; ok "1ª vez entra como comum (o script só cita)" 'until_ "$V ls --json | grep -q \"\\\"mention\\\": true\"" 30'
 ok "terminou sem evidência: família gravada" 'until_ "grep -qs lighthouse $S/learn.json" 200'
 run bash fam.sh; run sleep 71
 ok "2ª vez entra como comum e não segura ninguém" 'until_ "[ \"\$(st fam.sh)\$(st \"sleep 71\")\" = runningrunning ]" 60 && ! $V ls --json | grep -q "\"alone\": true"'
 touch $T/mede; until_ '[ "$(st "fam.sh")" = none ]' 60; clean
 run bash fam.sh; run sleep 72
-ok "com evidência depois, desfaz o aprendizado" 'until_ "! grep -qs lighthouse $S/learn.json" 80'
+ok "com evidência depois, a família passa a esperar sozinha" 'until_ "grep -qs \"\\\"real\\\": true\" $S/learn.json" 80'
 rm -f $T/mede; clean; rm -f $S/learn.json
 
 # 4. --alone explícito nunca é afrouxado
@@ -95,10 +95,12 @@ echo '# lighthouse
 run sleep 92
 ok "padrão: --only lighthouse-1,lighthouse-2 no filho não é evidência" 'until_ "[ \"\$(st \"sleep 92\")\" = running ]" 60'
 clean
-for m in "lhci autorun" "chrome --headless=new"; do
-  printf '# lighthouse\n(exec -a "%s" sleep 40)\n' "$m" > $T/w/ev.sh; run bash ev.sh; until_ '[ "$(st "ev.sh")" = running ]' 30
-  run sleep 93; sleep 9
-  ok "padrão: $m segura a fila" '[ "$(st "sleep 93")" = waiting ]'
-  clean
-done
+printf '# lighthouse\n(exec -a "lhci autorun" sleep 40)\n' > $T/w/ev.sh; run bash ev.sh; until_ '[ "$(st "ev.sh")" = running ]' 30
+sleep 6; run sleep 93; sleep 9
+ok "padrão: lhci autorun chamado pelo script segura a fila" '[ "$(st "sleep 93")" = waiting ]'
+clean
+echo '(exec -a "chrome --headless=new" sleep 40)' > $T/w/lighthouse.sh; run bash lighthouse.sh; until_ '[ "$(st "lighthouse.sh")" = running ]' 30
+run sleep 94; sleep 9
+ok "padrão: no comando que é a medição, o chrome sem janela é evidência" '[ "$(st "sleep 94")" = waiting ]'
+clean
 exit $F

@@ -37660,8 +37660,16 @@
         "description": "Older mirrors are removed."
       },
       "macMirrorKeep": {
-        "label": "Mirrors kept",
-        "description": "At most this many mirrors stay on disk."
+        "label": "Mirrors per repo",
+        "description": "At most this many mirrors per repo. 0 = from the Mac: its queue slots, within the total limit."
+      },
+      "macMirrorMaxGB": {
+        "label": "Total limit for mirrors",
+        "description": "Disk all mirrors may use together, counting only what removing them frees. Above it, the least recently used one that is idle is removed. 0 = the disk share below."
+      },
+      "macMirrorDiskShare": {
+        "label": "Disk share for mirrors",
+        "description": "Automatic total limit: this share of the Mac disk that would be free without mirrors."
       },
       "macMaxMB": {
         "label": "Largest copy sent",

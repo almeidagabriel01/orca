@@ -3343,8 +3343,9 @@ NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha
     "macLocks": ["~/.mac-sim-lock", "~/.mac-emu-lock"],
     "macMirrorRoot": "~/.cache/vps-heavy-mirrors",
     "macMirrorDays": 7,
-    "macMirrorKeep": 0,  # espelhos por repositório; 0 = pelo Mac: as vagas da fila de lá, sem passar do disco (macMirrorDiskShare do livre)
-    "macMirrorDiskShare": 0.5,  # fração do disco livre do Mac que os espelhos podem ocupar (com o número automático)
+    "macMirrorKeep": 0,  # espelhos por repositório; 0 = pelo Mac: as vagas da fila de lá, sem passar do teto total
+    "macMirrorMaxGB": 0,  # teto de todos os espelhos juntos; 0 = macMirrorDiskShare do disco que estaria livre sem eles
+    "macMirrorDiskShare": 0.5,  # a fração do teto automático
     "macNoClone": True,  # projeto sem clone no Mac também vai: o espelho sai do origin e do bundle daqui
     "macMaxMB": 200,
     "macDockerWaitS": 90,
@@ -3563,10 +3564,16 @@ def sh(cmd, cwd, timeout):
     return subprocess.run([os.environ.get("SHELL", "/bin/zsh"), "-lc", cmd], cwd=cwd, stdin=subprocess.DEVNULL,
                           stdout=2, stderr=2, timeout=timeout).returncode
 root = os.path.expanduser(q["root"])
-home = os.path.join(root, q["key"]); mirror = os.path.join(home, q["name"])
-os.makedirs(home, exist_ok=True); os.utime(home)
+home = os.path.join(root, q["key"]); mirror = os.path.join(home, q["name"]); begun = time.time()
+def flock(path):  # trava na hora ou OSError
+    fd = os.open(path, os.O_RDONLY)
+    try: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB); return fd
+    except OSError: os.close(fd); raise
+try:  # a pasta travada do começo ao fim: a limpeza de outro preparo não leva este antes de existir o vh-busy
+    os.makedirs(home, exist_ok=True); os.utime(home); mine = flock(home); os.stat(home)
+except OSError: stop(4, "espelho em uso por outro preparo ou pela limpeza")
 with open(os.path.join(root, "LEIA-ME.txt"), "w") as f:  # faxina de disco já apagou esta pasta
-    f.write("Cache da fila vps-heavy (espelhos para rodar testes aqui). Não apague à mão: cada envio remove os velhos sozinho (macMirrorDays e macMirrorKeep, no painel).\n")
+    f.write("Cache da fila vps-heavy (espelhos para rodar testes aqui). Não apague à mão: cada envio remove os velhos sozinho (macMirrorDays, macMirrorKeep e macMirrorMaxGB, no painel).\n")
 sibs = [os.path.join(root, os.path.dirname(q["key"]), x, q["name"]) for x in sorted(os.listdir(os.path.dirname(home)))]  # os outros espelhos deste repositório
 sibs = [x for x in sibs if x != mirror and os.path.isdir(os.path.join(x, ".git"))]
 tmp, net = tempfile.mkdtemp(dir=home), {}
@@ -3654,24 +3661,90 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
     if cut: os.killpg(os.getpgrp(), signal.SIGKILL)  # quem ignorou o SIGTERM
-# espelhos velhos saem; um usado há pouco pode estar rodando e nunca sai
-old = sorted((os.path.getmtime(os.path.join(root, a, b)), os.path.join(root, a, b))
-             for a in os.listdir(root) if os.path.isdir(os.path.join(root, a)) for b in os.listdir(os.path.join(root, a)))
-# número de espelhos pelo Mac: as vagas da fila de lá, sem passar da fração do disco livre (tamanho medido de cada espelho)
-size = lambda d: int(open(os.path.join(d, ".git", "vh-size")).read()) if os.path.exists(os.path.join(d, ".git", "vh-size")) else 0
-try: mb = int(subprocess.run(["du", "-sk", mirror], capture_output=True, text=True, timeout=120).stdout.split()[0]) // 1024; open(os.path.join(mirror, ".git", "vh-size"), "w").write(str(mb))
-except (OSError, ValueError, IndexError, subprocess.SubprocessError): mb = 0
-mirrors = [os.path.join(p, n) for _, p in old for n in (os.listdir(p) if os.path.isdir(p) else [])]
-avg = max(1, (sum(size(d) for d in mirrors) or mb) // max(1, sum(1 for d in mirrors if size(d)) or 1))
-disk = int((sum(size(d) for d in mirrors) + shutil.disk_usage(root).free // (1 << 20) * q.get("diskShare", 0.5)) // avg)
+# ---- limpeza: escolhe e tira de vista agora; medir e apagar ficam para um processo solto, e o job não espera ----
 try: slots = int(json.loads(subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "ls", "--json"], capture_output=True, text=True, timeout=30).stdout).get("slots") or 0)
 except (OSError, ValueError, subprocess.SubprocessError): slots = 0
-keep = q["keep"] or max(1, disk)
-for i, (t, p) in enumerate(reversed(old)):
-    age = time.time() - t
-    if p != home and age > 3 * 3600 and (age > q["days"] * 86400 or i >= keep): shutil.rmtree(p, ignore_errors=True)
-print(json.dumps({"keep": max(1, min(slots or disk, disk)), "mb": mb, "installS": int(spent), **net}))
-print(mirror)
+trash = os.path.join(root, ".lixo"); os.makedirs(trash, exist_ok=True)
+free = {home: []}  # {pasta parada: travas dela}, seguradas até o fim
+def idle(p):  # ninguém usa: sem trava daqui (preparo, job), fora da lista da VPS e sem uso desde que este preparo começou
+    if p in free: return True
+    fds = []
+    try:
+        for f in [p] + [x for x in (os.path.join(p, n, ".git", "vh-busy") for n in os.listdir(p)) if os.path.exists(x)]: fds.append(flock(f))
+        if os.path.relpath(p, root) not in q["using"] and os.path.getmtime(p) < begun: free[p] = fds; return True
+    except OSError: pass
+    for f in fds: os.close(f)
+    return False
+def drop(p):
+    if not idle(p): return False
+    try: os.rename(p, os.path.join(trash, os.path.relpath(p, root).replace("/", "-") + f"-{os.getpid()}")); return True
+    except OSError: return False
+def inner(p): return next((n for n in os.listdir(p) if os.path.isdir(os.path.join(p, n, ".git"))), None)  # a pasta do repositório
+def own(p):  # MB que apagar esta pasta libera, da última medida; None: sem medida
+    try: return int(open(os.path.join(p, inner(p), ".git", "vh-own")).read())
+    except (OSError, TypeError, ValueError): return None
+seen = []
+for a in os.listdir(root):
+    if a == ".lixo" or not os.path.isdir(os.path.join(root, a)): continue
+    for b in os.listdir(os.path.join(root, a)):
+        try: seen.append((os.path.getmtime(os.path.join(root, a, b)), os.path.join(root, a, b)))
+        except OSError: pass  # outra limpeza acabou de tirar
+alive, rank = [], {}  # do usado há menos tempo para o mais antigo
+for t, p in sorted(seen, reverse=True):
+    try:
+        n, a = inner(p), os.path.dirname(p)
+        half = not n or not os.path.exists(os.path.join(p, n, ".git", "index"))  # preparo interrompido antes do checkout
+        if p != home and (half or begun - t > q["days"] * 86400 or q["keep"] and rank.get(a, 0) >= q["keep"]) and drop(p): continue
+        left = [x for x in os.listdir(p) if x.startswith("tmp") and x != n]  # pacote de um preparo morto
+        if left and idle(p):
+            for x in left: drop(os.path.join(p, x))
+            os.utime(p, (t, t))
+    except OSError: continue
+    alive.append(p); rank[a] = rank.get(a, 0) + 1
+known = [x for x in map(own, alive) if x is not None]
+avg = sum(known) // max(1, len(known))
+used = sum(known) + avg * (len(alive) - len(known))
+going = sum(own(os.path.join(trash, x)) or 0 for x in os.listdir(trash))  # já saiu, mas ainda não voltou ao livre
+cap = int(q["maxGB"] * 1024 or (used + going + shutil.disk_usage(root).free // (1 << 20)) * q["diskShare"])  # usado + livre não muda quando os espelhos crescem
+for p in reversed(list(alive)):
+    if used <= cap: break
+    mb = own(p); mb = avg if mb is None else mb
+    if p != home and (drop(p) or not os.path.exists(p)): alive.remove(p); used -= mb  # não existe: outra limpeza tirou
+fit = cap // avg if avg else slots
+print(json.dumps({"keep": max(1, min(slots or fit, fit)), "alive": [os.path.relpath(p, root) for p in alive], "installS": int(spent), **net}))
+print(mirror, flush=True)
+def measure(p):  # sem o que tem outro hardlink fora daqui nem, no APFS, o que é clone de outro arquivo
+    import ctypes, struct
+    links, total, buf = {}, 0, ctypes.create_string_buffer(64)
+    libc, ask = ctypes.CDLL(None), struct.pack("=HHIIIII", 5, 0, 0, 0, 0, 0, 8)  # ATTR_CMNEXT_PRIVATESIZE
+    for d, _, names in os.walk(p):
+        for n in names:
+            f = os.path.join(d, n)
+            try: st = os.lstat(f)
+            except OSError: continue
+            links[st.st_ino] = links.get(st.st_ino, 0) + 1
+            if links[st.st_ino] < st.st_nlink: continue
+            mac = sys.platform == "darwin" and not libc.getattrlist(os.fsencode(f), ask, buf, 64, 0x21)
+            total += struct.unpack_from("=q", buf, 4)[0] if mac else st.st_blocks * 512
+    out = os.path.join(p, inner(p), ".git", "vh-own")
+    with open(out + ".new", "w") as f: f.write(str(total >> 20))
+    os.replace(out + ".new", out)
+def measured(p):
+    try: return os.path.getmtime(os.path.join(p, inner(p), ".git", "vh-own"))
+    except (OSError, TypeError): return 0
+try: child = os.fork()
+except OSError: child = 1  # sem processo livre: mede e apaga no próximo preparo
+if not child:
+    try:
+        os.setsid(); signal.signal(signal.SIGTERM, signal.SIG_DFL); os.nice(19)
+        for fd in [mine, busy, *(f for fds in free.values() for f in fds)]: os.close(fd)
+        null = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2): os.dup2(null, fd)
+        for x in os.listdir(trash): shutil.rmtree(os.path.join(trash, x), ignore_errors=True)
+        for p in {home, min(alive, key=measured), *(p for p in alive if own(p) is None)}:  # a medida mais velha também: o job deixa arquivo depois dela
+            try: measure(p)
+            except (OSError, TypeError): pass
+    finally: os._exit(0)
 '''
 
 def mac_probe(conf, peer, url, **options):
@@ -3838,8 +3911,9 @@ def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None:
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
     # quente = mesmas dependências, livre agora e ainda não apagado lá
-    seen = min((v for s, v in state_json("mac-setup.json").items() if s.startswith(mkey + "/s") and v["stamp"] == stamp and now - v.get("at", now) < conf["macMirrorDays"] * 86400
+    seen = min((v for s, v in state_json("mac-setup.json").items() if s.startswith(mkey + "/s") and v["stamp"] == stamp and not v.get("gone") and now - v.get("at", now) < conf["macMirrorDays"] * 86400
                 and not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock")), key=lambda v: v["s"], default=None)
+    cold = state_json("mac-setup.json").get("_cold", {}).get(mkey) or conf["macColdS"]  # o último espelho criado do zero neste repositório
     try: sim = bool(re.search(conf["macLockRx"], text))
     except re.error: sim = True
     miss = mac_missing(top, head, (hit.get("have") or []) + mac_heads(mkey))
@@ -3847,7 +3921,7 @@ def mac_source(conf, argv, job, why=None, explicit=False, timed=False):  # None:
     return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
             "files": files, "sim": sim, "argv": list(argv),
             "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
-            "missB": miss, "getS": get, "setupS": get + (seen["s"] if seen else conf["macColdS"] if install else 20)}
+            "missB": miss, "getS": get, "setupS": get + (seen["s"] if seen else cold if install else 20)}
 
 def mac_heads(key): return [v["head"] for k, v in state_json("mac-setup.json").items() if k.startswith(key + "/s") and v.get("head")]  # commits que os espelhos deste repositório já receberam
 def known_here(top, have):  # dos commits que o Mac tem, os que existem aqui
@@ -3966,11 +4040,15 @@ def mac_ready(conf, alias, need_mb, cpu=0, group=None, docker=None, sim=True, qu
         r = mac_ssh(conf, alias, MAC_READY, {}, json.dumps(arg).encode(), conf["macCheckTimeoutS"])  # pela entrada: o regex na linha de comando casaria com ele mesmo
         return json.loads(r.stdout.decode())["bad"] if r.returncode == 0 else ["Mac não respondeu"]
     except (OSError, ValueError, KeyError, subprocess.SubprocessError): return ["Mac não respondeu"]
+def mirrors_busy():  # chaves dos espelhos que um job daqui segura, do preparo ao fim
+    found = (re.fullmatch(r"mirror-(\w+)-(s\d+)\.lock", f) for f in os.listdir(Q))
+    return [f"{m[1]}/{m[2]}" for m in found if m and lock_busy(f"{Q}/{m[0]}")]
 def mirror_slot(conf, src):  # (trava, chave) do espelho livre do repo; primeiro o que já tem as mesmas dependências instaladas
     seen = state_json("mac-setup.json")
-    used = sorted((k for k in seen if k.startswith(src["key"] + "/s")), key=lambda k: (seen[k]["stamp"] != src["stamp"], -seen[k].get("at", 0)))
+    used = sorted((k for k in seen if k.startswith(src["key"] + "/s") and not seen[k].get("gone")), key=lambda k: (seen[k]["stamp"] != src["stamp"], -seen[k].get("at", 0)))
     keep = conf["macMirrorKeep"] or seen.get("_auto", {}).get("keep") or len(used) + 1  # 0: o que o Mac mediu no último preparo; antes disso, um a mais que os de agora
-    for k in used + [f"{src['key']}/s{n}" for n in range(keep) if f"{src['key']}/s{n}" not in used]:
+    new = [k for n in range(keep + len(used)) if (k := f"{src['key']}/s{n}") not in used][:max(0, keep - len(used))]
+    for k in used[:conf["macMirrorKeep"] or None] + new:  # um livre de outro commit custa menos que um novo
         lock = try_lock(f"{Q}/mirror-{k.replace('/', '-')}.lock")  # um job por espelho de cada vez
         if lock is not None: return lock, k
     return None, None
@@ -3997,8 +4075,10 @@ def prep_note(src, t0, why=None):  # why None: passou
         if why or old: save(f"{Q}/mac-fail.json", json.dumps(fails))
 VPS_OPEN = "a VPS abriu vaga"  # o job largou o preparo para começar aqui: não é falha
 class GaveUp(Exception): pass
-def prep_limit(conf, src):  # segundos: 3 vezes a estimativa, ou o preparo mais lento já medido neste repositório; nunca passa de macPrepTimeoutS
-    slow = max((v["s"] for k, v in state_json("mac-setup.json").items() if k.startswith(src["key"] + "/s")), default=conf["macColdS"])
+def prep_limit(conf, src, key):  # segundos: 3 vezes a estimativa, ou o preparo mais lento já medido neste repositório; nunca passa de macPrepTimeoutS
+    setup = state_json("mac-setup.json"); slot = setup.get(key, {})
+    slow = max((v["s"] for k, v in setup.items() if k.startswith(src["key"] + "/s")), default=conf["macColdS"])
+    if src["install"] and (slot.get("gone") or slot.get("stamp") != src["stamp"]): slow = max(slow, conf["macColdS"])  # este espelho vai instalar
     return min(conf["macPrepTimeoutS"], 3 * max(src["setupS"], slow) + (conf["macDockerWaitS"] if src["docker"] else 0))
 def prep_ssh(alias, arg, pack, end, give_up):  # (código, saída, erro); cortar o ssh encerra também o lado do Mac
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
@@ -4025,7 +4105,7 @@ def mac_mirror(conf, src, give_up=None):  # espelha e instala; None (e a VPS rod
     if src["getS"] > min((v["s"] for k, v in state_json("mac-setup.json").items() if k.startswith(src["key"] + "/s")), default=0):
         get = try_lock(f"{Q}/mirror-{src['key']}-get.lock")
         if get is None: os.close(lock); PREP_WHY[0] = "outro job já baixa os mesmos commits no Mac"; return None
-    limit, plain = prep_limit(conf, src), src["have"]
+    limit, plain = prep_limit(conf, src, key), src["have"]
     src = {**src, "have": [*plain, *mac_heads(src["key"])]}  # os espelhos já têm o que receberam
     try:
       for full in (False, True):  # o Mac não alcançou a base no origin ou um espelho sumiu (código 6): manda o bundle inteiro daqui
@@ -4037,7 +4117,7 @@ def mac_mirror(conf, src, give_up=None):  # espelha e instala; None (e a VPS rod
                    "origin": src["url"], "head": src["head"], "base": src.get("base"), "bref": src.get("bref"), "refs": refs, "deleted": deleted, "install": src["install"],
                    "locks": conf["macLocks"], "docker": src["docker"],
                    "subs": [(a, b.replace(MIRROR_MARK, "")) for a, b in mac_subs(src, MIRROR_MARK)], "dockerWait": conf["macDockerWaitS"],
-                   "days": conf["macMirrorDays"], "keep": conf["macMirrorKeep"], "diskShare": conf["macMirrorDiskShare"], "sim": src["sim"], "timeout": limit}
+                   "days": conf["macMirrorDays"], "keep": conf["macMirrorKeep"], "maxGB": conf["macMirrorMaxGB"], "diskShare": conf["macMirrorDiskShare"], "using": mirrors_busy(), "sim": src["sim"], "timeout": limit}
             size = os.fstat(pack.fileno()).st_size
             rc, out, err = prep_ssh(src["peer"]["alias"], arg, pack, t0 + limit, give_up)
         if rc != 6: break
@@ -4061,6 +4141,10 @@ def mac_mirror(conf, src, give_up=None):  # espelha e instala; None (e a VPS rod
     setup = state_json("mac-setup.json"); net = setup.setdefault("_net", {})
     if size >= 1 << 20 and auto.get("getS"): net["vps"] = int(size / max(auto["getS"], 0.1))  # envio pequeno não mede a rede
     if src.get("base") and (src.get("missB") or 0) >= 1 << 20 and auto.get("originS"): net["origin"] = int(src["missB"] / max(auto["originS"], 0.1))
+    for k, v in setup.items():  # apagado lá: não serve mais de espelho livre, mas o tempo medido fica
+        if "/" in k and "alive" in auto and k not in auto["alive"] and v.get("at", 0) < t0: v["gone"] = True; v.pop("head", None)
+    if auto.get("installS") and setup.get(key, {"gone": True}).get("gone"):  # criado do zero; o download é estimado à parte
+        setup.setdefault("_cold", {})[src["key"]] = max(1, int(time.time() - t0 - auto.get("getS", 0) - auto.get("originS", 0)))
     setup[key] = {"head": src["head"], "stamp": src["stamp"], "s": max(0, int(time.time() - t0) - int(auto.get("installS") or 0)) + 1, "at": int(time.time())}
     if auto.get("keep"): setup["_auto"] = {"keep": int(auto["keep"]), "at": int(time.time())}
     save(f"{Q}/mac-setup.json", json.dumps(setup)); prep_note(src, t0)

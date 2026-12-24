@@ -37999,8 +37999,16 @@
         "description": "Espelhos mais antigos são removidos."
       },
       "macMirrorKeep": {
-        "label": "Espelhos mantidos",
-        "description": "Quantidade máxima de espelhos no disco."
+        "label": "Espelhos por repositório",
+        "description": "Quantidade máxima de espelhos de cada repositório. 0 = pelo Mac: as vagas da fila dele, dentro do teto total."
+      },
+      "macMirrorMaxGB": {
+        "label": "Teto total dos espelhos",
+        "description": "Disco que todos os espelhos juntos podem usar, contando só o que a remoção libera. Acima dele, sai o parado que foi usado há mais tempo. 0 = a fração do disco abaixo."
+      },
+      "macMirrorDiskShare": {
+        "label": "Fração do disco para espelhos",
+        "description": "Teto automático: esta fração do disco do Mac que estaria livre sem os espelhos."
       },
       "macMaxMB": {
         "label": "Tamanho máximo da cópia",

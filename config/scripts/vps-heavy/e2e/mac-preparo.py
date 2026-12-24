@@ -1,12 +1,13 @@
 """Preparo do espelho no Mac que segurava jobs com a VPS vazia (23/12/2026): VPS com vaga fica com o job, preparo largado quando ela
 abre, prazo pela estimativa, commits no pacote daqui, um download por repositório, `ls` com o tempo e fim do processo do lado do Mac.
+Limpeza dos espelhos: teto total, limite por repositório, nunca um em uso, espelho que sumiu e sobra de preparo morto.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-preparo.py [caminho do vps-heavy [parte]]; sem parte, todas juntas."""
-import json, os, runpy, shutil, signal, subprocess, sys, tempfile, time
+import fcntl, json, os, runpy, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
 GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
-PARTS = ("pacote", "prazo", "livre", "abriu", "presa"); SLOW = 25
+PARTS = ("pacote", "prazo", "livre", "abriu", "presa", "teto", "sobra"); SLOW = 25
 FAILED = []
 def ok(name, cond, extra=""):
     print(f"{'PASS' if cond else 'FAIL'} {name}" + ("" if cond else f" {str(extra)[:700]}"), flush=True)
@@ -20,8 +21,21 @@ def until(f, s):
 FAKE_SSH = r'''#!/usr/bin/env python3
 import os, subprocess, sys
 if "mac-fake" not in sys.argv: sys.exit(255)
-env = {**os.environ, "SHELL": "/bin/bash", "VPS_HEAVY_NATIVE": "0", "HEAVY_STATE_DIR": os.environ["MAC_STATE"], "NO_MAC": "1"}
+env = {**os.environ, "SHELL": "/bin/bash", "VPS_HEAVY_NATIVE": "0", "HEAVY_STATE_DIR": os.environ["MAC_STATE"], "NO_MAC": "1", "PYTHONPATH": os.environ["T"] + "/py"}
 sys.exit(subprocess.run(["bash", "-c", sys.argv[-1]], env=env, start_new_session=True).returncode)
+'''
+# disco do Mac com tamanho fixo (arquivo `disk`, em MB): o livre cai quando os espelhos crescem
+FAKE_DISK = r'''import os, shutil, time, types
+def usage(p, real=shutil.disk_usage):
+    try: total = int(open(os.environ["T"] + "/disk").read())
+    except OSError: return real(p)
+    used = sum(int(open(os.path.join(d, "vh-own")).read()) for d, _, n in os.walk(os.environ["T"] + "/mirrors") if "vh-own" in n)
+    return types.SimpleNamespace(free=(total - used) << 20)
+shutil.disk_usage = usage
+def rmtree(p, *a, real=shutil.rmtree, **k):  # arquivo `slow-rm`: apagar demora
+    if ".lixo" in str(p) and os.path.exists(os.environ["T"] + "/slow-rm"): time.sleep(5)
+    real(p, *a, **k)
+shutil.rmtree = rmtree
 '''
 # lado do Mac: conta as buscas no origin e, com o arquivo `slow`, demora em toda busca
 FAKE_GIT = r'''#!/usr/bin/env bash
@@ -51,6 +65,7 @@ def main(t, part):
     (state / "config/peers").write_text("mac mac-fake\n")
     for name, body in (("ssh", FAKE_SSH), ("git", FAKE_GIT), ("orca", FAKE_ORCA), ("npx", '#!/usr/bin/env bash\necho "rodou $PWD"\n')):
         (bin_ / name).write_text(body); (bin_ / name).chmod(0o755)
+    (t / "py").mkdir(); (t / "py/sitecustomize.py").write_text(FAKE_DISK)
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}:{os.environ['PATH']}", "HEAVY_STATE_DIR": str(state), "MAC_STATE": str(mac), "T": str(t),
            "REAL_GIT": shutil.which("git"), "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_NATIVE": "1", "VPS_HEAVY_UNKNOWN_GAP_S": "20"}
     env.pop("NO_MAC", None); os.environ.update(env)
@@ -137,7 +152,67 @@ def main(t, part):
         for k in kids: os.kill(int(k), signal.SIGKILL)
         ok("ssh morto por fora: o git do lado do Mac também termina", kids and until(lambda: not slow_alive(), 5), (kids, slow_alive()))
 
-    try: {"pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "presa": presa}[part]()
+    root = t / "mirrors"
+    def hold(k): return s["try_lock"](f"{state}/mirror-{k.replace('/', '-')}.lock")
+    def many(n):  # n espelhos do repositório, do mais antigo (s0) ao mais novo, parados há horas
+        key, locks = src()["key"], []
+        for i in range(n):
+            d, why = mirror(); st = json.loads(setup.read_text()); st["_auto"] = {"keep": n}; setup.write_text(json.dumps(st)); locks.append(hold(f"{key}/s{i}"))
+            if not d or f"/{key}/s{i}/" not in d + "/": raise RuntimeError(f"espelho {i}: {d} {why}")
+        for l in locks: os.close(l)
+        settled(); age(key, n); return key
+    def age(key, n):
+        for i in range(n):
+            if (root / key / f"s{i}").exists(): os.utime(root / key / f"s{i}", (time.time() - (9 - i) * 3600,) * 2)
+    names = lambda key: sorted(p.name for p in (root / key).iterdir()) if (root / key).exists() else []
+    def settled(): return until(lambda: not list((root / ".lixo").glob("*")) and all((g / "vh-own").exists() for g in root.glob("*/*/*/.git") if (g / "index").exists()), 10)
+
+    def teto():
+        commit("grande.bin", os.urandom(2 << 20).hex()); git("-C", clone, "pull", "-q", repo, "main")
+        key = many(5); one = int((root / key / "s0/origin/.git/vh-own").read_text())
+        ok("o tamanho conta só o que apagar libera: os objetos ligados ao clone ficam fora", 4 <= one <= 5, one)
+        (t / "disk").write_text(str(one * 10)); conf["macMirrorDiskShare"] = 0.3  # teto: 3 espelhos
+        (t / "slow-rm").write_text("")
+        with open(root / key / "s0/origin/.git/vh-busy") as f:
+            fcntl.flock(f, fcntl.LOCK_SH); lk = hold(f"{key}/s1"); d, why = mirror(); os.close(lk)
+            ok("passou do teto: sai o usado há mais tempo, nunca o de um job no Mac nem o que um job daqui segura", d and names(key) == ["s0", "s1", "s4"], (names(key), why))
+        ok("o job não espera apagar", len(list((root / ".lixo").iterdir())) == 2, names(key))
+        mirror(); ok("o que ainda está sendo apagado não encolhe o teto", names(key) == ["s0", "s1", "s4"], names(key)); (t / "slow-rm").unlink(); settled()
+        age(key, 5); (t / "disk").write_text(str(one * 7)); mirror()
+        ok("o teto não cresce com os espelhos: disco menor, menos espelhos, e o solto sai", names(key) == ["s1", "s4"], names(key))
+        live = json.loads(setup.read_text()); ok("a VPS sabe quais sumiram", {k for k, v in live.items() if v.get("gone")} == {f"{key}/s{i}" for i in (0, 2, 3)}, live)
+        (t / "disk").unlink(); conf["macMirrorMaxGB"] = 0.001; age(key, 5); mirror(); ok("teto do painel menor que um espelho: fica só o do job", names(key) == ["s4"], names(key))
+        ok("o que saiu é apagado do disco sem segurar o job", settled(), list((root / ".lixo").glob("*")))
+
+        conf["macMirrorMaxGB"] = 0; subprocess.run(["cp", "-a", root / key, root / "outrorepo"], check=True); os.utime(root / "outrorepo/s4", (time.time() - 9 * 3600,) * 2)
+        lk = hold(f"{key}/s4"); st = json.loads(setup.read_text()); st["_auto"] = {"keep": 2}; setup.write_text(json.dumps(st)); d2, why = mirror(); os.close(lk); settled(); age(key, 5)
+        ok("os espelhos vivos ocupados: cria outro, até o limite", len(names(key)) == 2, (names(key), why)); conf["macMirrorKeep"] = 1; d, why = mirror()
+        ok("macMirrorKeep vale por repositório: sai o excedente deste e fica o do outro", len(names(key)) == 1 and names("outrorepo") == ["s4"], (names(key), names("outrorepo"), why))
+        conf["macMirrorKeep"] = 0; st = json.loads(setup.read_text()); mine = f"{key}/{names(key)[0]}"; st[mine]["stamp"] = "outras dependências"; setup.write_text(json.dumps(st)); d, why = mirror()
+        ok("um livre de outras dependências vale mais que recriar um que sumiu", d and f"/{mine}/" in d and len(names(key)) == 1, (d, why, names(key)))
+        st = json.loads(setup.read_text()); st = {**{k: v for k, v in st.items() if "/" not in k}, "_auto": {"keep": 2}, **{f"{key}/s{i}": st[mine] for i in (4, 5)}}; setup.write_text(json.dumps(st))
+        locks = [hold(f"{key}/s{i}") for i in (4, 5)]; lk, k = s["mirror_slot"](conf, src()); [os.close(x) for x in [*locks, lk] if x is not None]
+        ok("no limite do repositório com todos em uso: não cria outro", k is None, k)
+
+    def sobra():
+        d, why = mirror(); key = src()["key"]; st = json.loads(setup.read_text()); st["_auto"] = {"keep": 2}; setup.write_text(json.dumps(st)); settled()
+        lk = hold(f"{key}/s0"); commit("b"); (t / "slow").write_text(""); x = src()
+        p = subprocess.Popen([sys.executable, "-c", f"import runpy,json,sys; s=runpy.run_path({str(SCRIPT)!r})['mac_mirror'].__globals__; s['mac_mirror'](s['native_conf'](), json.loads(sys.argv[1]))", json.dumps(x)], stderr=subprocess.DEVNULL); procs.append(p)
+        started = until(lambda: (t / "slow.pid").exists(), 15); os.killpg(os.getpgid(int((t / "slow.pid").read_text().split()[0])), signal.SIGKILL); p.wait(10); (t / "slow").unlink(); os.close(lk)
+        half = root / key / "s1"; ok("preparo morto deixa a sobra (.git, tmp e vh-busy)", started and (half / "origin/.git/vh-busy").exists() and not (half / "origin/.git/index").exists() and list(half.glob("tmp*")), names(key))
+        other = root / "outrorepo/s0"; other.parent.mkdir(); subprocess.run(["cp", "-a", root / key / "s0", other], check=True); (other / "tmpvelho").mkdir(); (other / "tmpvelho/head.bundle").write_text("x"); then = time.time() - 3600; os.utime(other, (then, then))
+        lk = hold(f"{key}/s1"); d, why = mirror(); ok("sobra que um job daqui ainda segura: fica", d and "/s0/" in d and half.exists(), (d, why)); os.close(lk)
+        d, why = mirror(); ok("sobra sem dono: sai", d and not half.exists() and names(key) == ["s0"], (names(key), why))
+        ok("pacote de preparo morto num espelho bom: sai só ele, e a data do último uso fica", (other / "origin/a.test.ts").exists() and not (other / "tmpvelho").exists() and abs(other.stat().st_mtime - then) < 2, list(other.iterdir()))
+        for x in ("travado/s0", "recente/s0"): (root / x / "app/.git").mkdir(parents=True); os.utime(root / x, (then, then))
+        os.utime(root / "recente/s0", (time.time() + 60,) * 2); fd = os.open(root / "travado/s0", os.O_RDONLY); fcntl.flock(fd, fcntl.LOCK_EX); mirror()
+        ok("preparo que ainda não criou o vh-busy: a trava da pasta e a data do uso seguram", names("travado") == names("recente") == ["s0"], (names("travado"), names("recente"))); os.close(fd)
+        mirror(); ok("solta a trava, a sobra sai", names("travado") == [] and names("recente") == ["s0"], (names("travado"), names("recente")))
+        st = json.loads(setup.read_text()); x = {**src(), "install": [{"dir": "", "cmd": "true", "stamp": "novo"}], "stamp": "novo"}; st[f"{key}/s0"]["s"] = 1; setup.write_text(json.dumps({k: v for k, v in st.items() if k == f"{key}/s0"}))
+        lim = lambda k: s["prep_limit"](conf, {**x, "setupS": 1}, k); ok("espelho que vai instalar tem prazo de preparo frio, mesmo com a estimativa de um quente", lim(f"{key}/s0") == lim(f"{key}/s7") == min(conf["macPrepTimeoutS"], 3 * conf["macColdS"]), (lim(f"{key}/s0"), lim(f"{key}/s7")))
+        settled(); d, why = mirror(); ok("o espelho limpo continua servindo", d and git("-C", d, "rev-parse", "HEAD") == git("-C", repo, "rev-parse", "HEAD"), why)
+
+    try: {"teto": teto, "sobra": sobra, "pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "presa": presa}[part]()
     except Exception as e: ok(part, False, f"{type(e).__name__}: {e}")
     finally:
         for p in procs:

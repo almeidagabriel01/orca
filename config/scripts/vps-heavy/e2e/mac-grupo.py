@@ -84,6 +84,8 @@ def main(t):
         ok("aviso: job que nunca iria ao Mac não avisa", aviso(["bash", f"{fora}/p.sh"], macMoveRepos=[]) is None)
         r = subprocess.run([str(SCRIPT), "--no-dedupe", "--group", "e2e", "--", "bash", f"{fora}/p.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
         ok("aviso sai no stderr e o job roda na VPS", r.returncode == 0 and "este job não pode ir ao Mac: depende de" in r.stderr, r.stderr[-600:])
+        linha = json.loads((state / "history.jsonl").read_text().splitlines()[-1]); (state / "history.jsonl").unlink()
+        ok("a linha do histórico diz por que não foi ao Mac", any("só existe na VPS" in w for w in linha.get("macWhy") or []), linha)
     finally: shutil.rmtree(fora)
     def docker(*gb):  # VM do Docker do Mac: 8 GB, com estes contêineres
         rows = "".join(f"c{i} {g}GiB / 7.8GiB\\n" for i, g in enumerate(gb))
@@ -119,7 +121,17 @@ def main(t):
        s["docker_pending"]([young, {**young, "startedAt": time.time() - 3600}, {**young, "status": "waiting", "dockerMB": 0}]) == 2200)
     (bin_ / "docker").unlink()
     job(["bash", "-c", "scripts/e2e.sh"], lastWait="order")
-    ok("espera que não é de recurso (a vez na ordem): nada", gm() == (None, None))
+    G = s["mac_move"].__globals__; antes, G["vps_start"] = G["vps_start"], lambda *_: time.time() + 9000
+    r = gm(); ok("pesado atrás de outros na ordem, Mac livre: vai", r[0] is not None, r); G["vps_start"] = antes
+    job(["bash", "-c", "scripts/e2e.sh"], lastWait="ramp")
+    ok("espera de segundos, que não é de recurso: nada", gm() == (None, None))
+    heavy = subprocess.Popen(["vps-heavy", "60"], executable="/bin/sleep")  # o ls de lá só mostra job vivo da fila
+    porta = {"pid": heavy.pid, "status": "running", "group": "e2e", "startedAt": int(time.time()), "command": "x", "cwd": str(repo), "argv": ["x"], "ports": [4310], "queuedAt": int(time.time()), "slot": 1, "v": 3, "sched": 9, "est": {"samples": 3, "durationS": 600, "memMB": 500, "cpu": 1}}
+    (mac / "jobs").mkdir(exist_ok=True); (mac / f"jobs/{heavy.pid}.json").write_text(json.dumps(porta)); (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}, "tune": {"endToEndMax": 4}}))
+    ready = lambda ports: s["mac_ready"](s["native_conf"](), "mac-fake", 1, sim=False, job={"pid": 1, "ports": ports})
+    ok("a porta do job já é de um que roda no Mac: não vai", "a porta 4310 é de um job que já está no Mac" in ready([4310]), ready([4310]))
+    ok("outra porta: vai", ready([4791]) == [], ready([4791]))
+    heavy.kill(); heavy.wait(); (mac / f"jobs/{heavy.pid}.json").unlink(missing_ok=True); (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))
     job(["bash", "-c", "scripts/e2e.sh"], lastWait="cpu")
     ok("espera CPU, mas a vaga do Orca ainda é pedida: o planejador do Orca escolhe", s["mac_move"]("4242", s["native_conf"](), False) == (None, None))
     ok("espera CPU e macMoveAll desligado: nada", gm(macMoveAll=False) == (None, None))

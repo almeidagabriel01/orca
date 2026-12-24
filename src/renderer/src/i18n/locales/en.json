@@ -37190,6 +37190,10 @@
           "label": "Processes that use an emulator (regex)",
           "description": "While a process matches, no emulator or simulator is turned off."
         },
+        "pairGraceS": {
+          "label": "Job sent by another host: time without a sign",
+          "description": "If the connection drops, the job keeps running here while the host that sent it keeps asking about it. Without a sign for this long, the job stops."
+        },
         "costArgRx": {
           "label": "Options that change the cost (regex)",
           "description": "A command with another value for one of these options, or with other options, does not borrow the duration of a related command."

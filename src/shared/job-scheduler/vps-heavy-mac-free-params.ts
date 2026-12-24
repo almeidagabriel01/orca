@@ -189,5 +189,13 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     'E2E together: slowest accepted',
     'One at a time when the median duration together is above this times the duration alone.',
     { min: 1, step: 0.05 }
+  ),
+  num(
+    'tune.pairGraceS',
+    600,
+    'mac',
+    'Job sent by another host: time without a sign',
+    'If the connection drops, the job keeps running here while the host that sent it keeps asking about it. Without a sign for this long, the job stops.',
+    { min: 60, step: 60, unit: 's' }
   )
 ]

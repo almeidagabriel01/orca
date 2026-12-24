@@ -37977,6 +37977,10 @@
           "label": "Início da janela dos exclusivos",
           "description": "Hora (local) a partir da qual os jobs --exclusive podem começar. Fora da janela eles esperam sem segurar a fila; run-now passa por cima. Início igual ao fim desliga a janela."
         },
+        "exclusiveMaxWaitS": {
+          "label": "Espera máxima pela janela dos exclusivos",
+          "description": "Um job --exclusive pedido com mais que este tempo antes de a janela abrir não entra na fila: sai com o código 78 sem rodar. --no-window fura a janela."
+        },
         "exclusiveToH": {
           "label": "Fim da janela dos exclusivos",
           "description": "Hora (local) em que a janela fecha. Um exclusivo já rodando não é parado."

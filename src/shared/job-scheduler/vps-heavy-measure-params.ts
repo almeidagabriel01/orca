@@ -164,6 +164,14 @@ export const MEASURE_PARAMS: ParamDef[] = [
     { min: 0, max: 23, step: 1, unit: 'h' }
   ),
   num(
+    'tune.exclusiveMaxWaitS',
+    3600,
+    'admission',
+    'Exclusive window wait limit',
+    'An --exclusive job asked for more than this long before the window opens is not queued: it exits with code 78 without running. --no-window skips the window.',
+    { min: 0, step: 300, unit: 's' }
+  ),
+  num(
     'tune.strictMaxWaitS',
     3600,
     'admission',

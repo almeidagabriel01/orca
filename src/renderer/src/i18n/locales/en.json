@@ -37546,6 +37546,10 @@
           "label": "Exclusive window start",
           "description": "Hour (local time) from which --exclusive jobs may start. Outside the window they wait without holding the queue; run-now skips it. Same start and end turns the window off."
         },
+        "exclusiveMaxWaitS": {
+          "label": "Exclusive window wait limit",
+          "description": "An --exclusive job asked for more than this long before the window opens is not queued: it exits with code 78 without running. --no-window skips the window."
+        },
         "exclusiveToH": {
           "label": "Exclusive window end",
           "description": "Hour (local time) at which the window closes. A running exclusive job is not stopped."

@@ -22,7 +22,7 @@ def main(root):
     hour = time.localtime().tm_hour
     OPEN, CLOSED, OFF = (hour, (hour + 2) % 24), ((hour + 3) % 24, (hour + 5) % 24), (0, 0)
     def window(hours=None, **tune):
-        t = {"unknownGapS": 0, "sessionMaxWaiting": 0, **tune}
+        t = {"unknownGapS": 0, "sessionMaxWaiting": 0, "exclusiveMaxWaitS": 86400, **tune}
         if hours: t.update(exclusiveFromH=hours[0], exclusiveToH=hours[1])
         (state / "config/native.json").write_text(json.dumps({"offload": False, "brake": {"enabled": False}, "tune": t}))
     (state / "config/max-jobs").write_text("1")
@@ -132,6 +132,72 @@ def main(root):
         r = done(launch("--exclusive", "trata"))
         assert r[1] == "inteiro\n" and runs() == before + 2, (r, runs())
     check("parado no meio não vale para o commit", interrupted)
+
+    FAR = 3600  # o padrão: a janela CLOSED abre em mais de 2 h
+    def refused(r):
+        rc, out, err = r
+        hours = f"das {CLOSED[0]:02d}:00 às {CLOSED[1]:02d}:00"
+        assert rc == 78 and not out and "não rodou" in err and hours in err and "automação" in err and "--no-window" in err, r
+    def far_away():
+        window(CLOSED, exclusiveMaxWaitS=FAR)
+        before = runs()
+        refused(done(launch("--exclusive", "suite", "longe")))
+        assert runs() == before and not list((state / "jobs").glob("*.json")), "não pode entrar na fila"
+        rc, out, err = done(launch("--exclusive", "--no-window", "suite", "longe"))
+        assert rc == 0 and runs() == before + 1, (rc, out, err)
+        again = done(launch("--exclusive", "suite", "longe"))  # já rodou neste commit: devolve, sem recusar nem rodar
+        assert again[0] == 0 and "não roda de novo" in again[2] and runs() == before + 1, again
+    check("longe da janela sai na hora com código próprio; --no-window roda; o do commit é devolvido", far_away)
+
+    def near():  # a janela abre na próxima hora cheia: menos que o limite, espera como antes
+        t = time.localtime()
+        if t.tm_min == 59 and t.tm_sec > 45: time.sleep(61 - t.tm_sec)  # longe da virada da hora
+        h = time.localtime().tm_hour
+        window(((h + 1) % 24, (h + 2) % 24), exclusiveMaxWaitS=FAR)
+        x = launch("--exclusive", "suite", "perto"); wait_for(lambda: row(x).get("status") == "waiting")
+        time.sleep(2)
+        assert x.poll() is None, x.poll()
+        x.terminate(); done(x)
+    check("perto da janela espera", near)
+
+    def closes_while_waiting():  # pedido dentro da janela, que fecha antes de ele começar
+        window(OPEN)
+        busy = launch("--no-dedupe", "sleep", "20"); wait_for(lambda: row(busy).get("status") == "running")
+        (state / "fake-mem").write_text("200")  # sem memória para o exclusivo: fica na fila
+        x = launch("--exclusive", "suite", "fechou"); wait_for(lambda: row(x).get("status") == "waiting")
+        before = runs()
+        window(CLOSED, exclusiveMaxWaitS=FAR)
+        refused(done(x))
+        assert runs() == before
+        busy.terminate(); done(busy); (state / "fake-mem").write_text("30000")
+    check("a janela fecha na espera: sai com o mesmo código", closes_while_waiting)
+
+    def inner_refusal():  # script que chama a fila por dentro e recebe 78 não grava isso como resultado do commit
+        window(OPEN)
+        (tools / "por-dentro").write_text(f"#!/bin/sh\necho x >> {root}/runs\nexit 78\n"); (tools / "por-dentro").chmod(0o700)
+        before = runs()
+        assert done(launch("--exclusive", "por-dentro"))[0] == 78 and done(launch("--exclusive", "por-dentro"))[0] == 78 and runs() == before + 2
+    check("o código de recusa nunca vira resultado guardado", inner_refusal)
+
+    def urgent_twin():  # o urgente não fica preso atrás de um pedido igual que espera a janela
+        window(CLOSED)
+        before = runs()
+        a = launch("--exclusive", "suite", "urgente"); wait_for(lambda: row(a).get("status") == "waiting")
+        rc, out, err = done(launch("--exclusive", "--no-window", "suite", "urgente"))
+        assert rc == 0 and "igual ao job" not in err and runs() == before + 1, (rc, out, err)
+        a.terminate(); done(a)
+    check("--no-window não espera o pedido igual que está na fila", urgent_twin)
+
+    def joins_running():  # igual a um que já roda: recebe o resultado dele, mesmo com a janela já fechada
+        (tools / "lenta").write_text(f"#!/bin/sh\necho x >> {root}/runs\nsleep 6\necho lenta\n"); (tools / "lenta").chmod(0o700)
+        window(OPEN)
+        before = runs()
+        a = launch("--exclusive", "lenta"); wait_for(lambda: row(a).get("dkeyRun") and runs() == before + 1)
+        window(CLOSED, exclusiveMaxWaitS=FAR)
+        b = launch("--exclusive", "lenta")
+        rb, ra = done(b), done(a)
+        assert ra[:2] == rb[:2] == (0, "lenta\n") and runs() == before + 1, (ra, rb, runs())
+    check("igual a um que roda entra junto, sem recusa", joins_running)
 
     def night():  # janela que vira a meia-noite
         sys.argv = [str(SCRIPT)]

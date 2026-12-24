@@ -16,7 +16,7 @@ def main(t):
     (repo / "a.txt").write_text("a\n")
     subprocess.run([*GIT, "-C", repo, "add", "-A"], check=True); subprocess.run([*GIT, "-C", repo, "commit", "-qm", "base"], check=True)
     subprocess.run(["git", "-C", repo, "remote", "add", "origin", url], check=True)
-    (state / "config/native.json").write_text(json.dumps({"orca": "/bin/false", "macMinS": 0, "macExistsTtlS": 10 ** 9}))  # macAllow/macDeny padrão
+    (state / "config/native.json").write_text(json.dumps({"orca": "/bin/false", "macExistsTtlS": 10 ** 9}))  # macAllow/macDeny padrão
     os.chdir(repo)
     s = runpy.run_path(str(SCRIPT))
     (state / "mac-repos.json").write_text(json.dumps({s["repo_key"](url): {"t": time.time(), "clone": "/Users/x/repo", "have": []}}))

@@ -214,6 +214,7 @@ jobs:
             correcoes.py
             cpu-reserva.py
             cpu-teto.py
+            dedupe-env.py
             exclusivo.py
             fake.py
             fast-lane.py
@@ -225,7 +226,11 @@ jobs:
             mac-grupo.py
             mac-mao-dupla.py
             mac-curto.py
+            mac-env.py
             mac-preparo.py
+            mac-par.py
+            mac-portao.py
+            mac-puxa.py
             conteiner-dono.py
             mac-rota.py
             medicao-carga.py

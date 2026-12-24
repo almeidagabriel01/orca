@@ -76,6 +76,22 @@ esac
     check("pasta com segredo fica", lambda: stays("segredo", "--root", str(folder("seg", **{".env": "X=1\n"}))))
     check("pasta grande fica", lambda: stays("macCopyMaxKB", "--root", str(folder("grande", **{"g.bin": "x" * 100_000}))))
     check("pasta com config que cita outro caminho daqui fica", lambda: stays("cita", "--root", str(folder("cita", **{"vite.config.ts": f"const x = '{home}/outro';\n"}))))
+    def nested():
+        d = folder("fundo"); (d / "sub/.ssh").mkdir(parents=True); (d / "sub/.ssh/work_key").write_text("x\n")
+        stays("credenciais", "--root", str(d))
+        for name in ("service-account.json", "prod.env", "secrets.yaml"):
+            stays("segredo", "--root", str(folder("n-" + name.split(".")[0], **{name: "x\n"})))
+    check("credencial em subpasta ou com outro nome segura a pasta", nested)
+    check("arquivo de teste que grava fora da pasta segura a pasta", lambda: stays("cita", "--root", str(folder("escreve", **{"a.test.ts": "writeFileSync('/tmp/resultado-vh.json', '')\n"}))))
+    def odd_files():
+        d = folder("raros", **{"run.sh": f"cat {home}/outro\n", "so-leitura.json": "{}\n"}); (d / "so-leitura.json").chmod(0o444); os.symlink(repo / "libs", d / "libs")
+        rc, out, err = done(run("--root", str(d)))
+        assert (rc, out) == (0, "test onde=mac 0 raros da-worktree\n"), (rc, out, err[-700:])
+    check("arquivo só de leitura e script solto não impedem a ida", odd_files)
+    def relative_link():
+        d = folder("relativo"); os.symlink("../../repo/libs", d / "libs")
+        stays("link relativo", "--root", str(d))
+    check("link relativo para fora da pasta segura", relative_link)
     def writes_in_folder():
         d = folder("grava-pasta", grava="")
         rc, out, err = done(run("--root", str(d)))

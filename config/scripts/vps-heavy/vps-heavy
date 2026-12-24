@@ -3767,8 +3767,11 @@ try:
     def there(text): return rx.sub(lambda m: dict(pairs)[m[0]], text) if rx else text
     def put(src, dst):
         with open(src, "rb") as f: body = f.read()
-        mode, at = os.stat(src).st_mode & 0o777, os.stat(src).st_mtime
-        with open(dst, "wb") as f: f.write(there(body.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape"))
+        mode, new = os.stat(src).st_mode & 0o777, there(body.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape")
+        if src == dst:  # na pasta: só reescreve o que muda (arquivo só de leitura fica como está)
+            if new == body: return
+            os.chmod(dst, mode | 0o200)
+        with open(dst, "wb") as f: f.write(new)
         os.chmod(dst, mode)
     for n in sorted(os.listdir(os.path.join(tmp, "extra"))) if os.path.isdir(os.path.join(tmp, "extra")) else []:
         src, dst = os.path.join(tmp, "extra", n), os.path.join(extra, n)
@@ -3935,7 +3938,8 @@ OUT_OPT = re.compile(r"(?:^|[\s;|&(])(?:-o|\d?>>?|&>|tee(?:\s+-a)?|--(?:out|outp
 SECRET = re.compile(r"\.env(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$|id_(rsa|ed25519|ecdsa)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|credentials|kubeconfig")
 SECRET_DIR = re.compile(r"/\.(?:ssh|aws|gnupg|config|claude|codex|kube|docker|gcloud)(?:/|$)")  # credenciais: nada daqui vai
 ROOT_OPT = re.compile(r"(?:^|\s)--root(?:=|\s+)[\"']?$")  # só a raiz de um executor de testes: pasta que um script usa costuma receber saída
-CONFIG_FILE = re.compile(r"\.config\.(?:[cm]?[jt]s|json)$")
+CODE_FILE = re.compile(r"\.(?:[cm]?[jt]sx?|json|py|ya?ml|toml)$")  # o que o executor de testes carrega; .sh e .log soltos na pasta não
+FOLDER_SECRET = re.compile(r".*\.env$|.*(?:service[-_]?account|client[-_]?secret).*\.json$|secrets?\.\w+$|tokens?\.json$", re.I)  # numa pasta, ninguém citou o arquivo
 
 def mirror_lacks(argv, top, cwd, venvs=()):  # "motivo" se o comando cita um arquivo daqui que não chega ao espelho: ignorado pelo git, ou fora da worktree por caminho relativo
     tops, seen = {top, os.path.realpath(top)}, {}
@@ -4045,44 +4049,63 @@ def env_to_send(job):  # (o que viaja, por que o job fica aqui)
     return got
 
 # Um .venv daqui não serve no outro host: o preparo cria um de lá, do lock versionado da mesma pasta (como o node_modules)
-VENV_REF = re.compile(r"[^\s'\"`=;|&<>(){}:,]*?(?<![\w.-])\.venv(?![\w.-])")
+VENV_REF = re.compile(r"[^\s'\"`=;|&<>(){}:,]*?(?<![\w.-])\.venv(?=/bin(?![\w.-]))")  # só quem usa um programa dele; citar a pasta não conta
+VENV_MADE = re.compile(r"\b(?:uv (?:venv|sync|run)|poetry install|virtualenv|python[\d.]*\s+-m\s+venv)\b")  # o próprio comando cria o dele
 REQS = re.compile(r"requirements[\w.-]*\.(?:txt|lock|in)|uv\.lock|pyproject\.toml")
 def under(p, dirs): p = os.path.normpath(os.path.expanduser(p)); return any(p == d or p.startswith(d + "/") for d in dirs)
+def req_files(base, names):  # os arquivos e os que eles incluem (-r, -c): mudou um, o ambiente muda
+    out, todo = set(), list(names)
+    while todo:
+        f = os.path.normpath(todo.pop())
+        if f in out or len(out) > 50: continue
+        out.add(f)
+        try: body = open(os.path.join(base, f), errors="ignore").read()
+        except OSError: continue
+        todo += [os.path.join(os.path.dirname(f), x) for x in re.findall(r"(?m)^\s*(?:-r|-c|--requirement|--constraint)[ =]+(\S+)", body)]
+    return out
 def venv_plan(argv, top, cwd):  # ({.venv citado: pasta dele no repo}, passos de instalação, motivo de ficar)
-    texts = shell_scripts(argv, top, cwd)
+    texts = [(code, bases, not i) for i, (code, bases) in enumerate(shell_scripts(argv, top, cwd))]  # 3º: os caminhos dele são trocados no outro host
     for a in argv[:3]:  # script de fora da worktree (/tmp, home), que vai junto
         f = os.path.expanduser(a)
         if f.endswith((".sh", ".bash")) and os.path.isfile(f) and os.path.getsize(f) < 262144:
-            texts.append((open(f, errors="ignore").read(), [os.path.dirname(f) or cwd, cwd, top]))
+            texts.append((open(f, errors="ignore").read(), [os.path.dirname(f) or cwd, cwd, top], True))
+    if any(VENV_MADE.search(code) for code, _, _ in texts): return {}, [], ""  # valem os filtros de sempre
     found = {}
-    for code, bases in texts:
+    for code, bases, swapped in texts:
         for m in VENV_REF.finditer(code):
             w = os.path.expanduser(re.sub(r"^\$\{?HOME\}?/", HOME + "/", m[0]))
             w = re.sub(r"^\$\{?\w+\}?/", "", w)  # `$RAIZ/agent/.venv` vale como `agent/.venv`
             v = next((x for b in bases if os.path.isfile((x := os.path.normpath(os.path.join(b, w))) + "/pyvenv.cfg")), None)
-            if v: found.setdefault(v, None)
+            if v: found.setdefault(v, []).append((m[0], swapped))
     venvs, steps = {}, {}
-    for v in found:
+    for v, cited in found.items():
         d = os.path.dirname(v)
         if under(os.path.realpath(d), [os.path.realpath(top)]): rel = os.path.relpath(os.path.realpath(d), os.path.realpath(top))
         else:  # o clone principal do mesmo repositório, citado por caminho absoluto a partir de uma worktree
             common = lambda x: git_out(x, "rev-parse", "--path-format=absolute", "--git-common-dir")
             if not common(d) or common(d) != common(top): continue  # outro projeto: os filtros de sempre
             rel = os.path.relpath(d, git_out(d, "rev-parse", "--show-toplevel"))
+        outside = not under(os.path.realpath(d), [os.path.realpath(top)])
+        # caminho de fora só vale onde a fila troca: no comando e no script copiado, e escrito por inteiro
+        if any((outside or w.startswith(("/", "~", "$HOME", "${HOME"))) and not (swapped and w.startswith(("/", "~"))) and (outside or not w.startswith(".")) and w != ".venv" for w, swapped in cited):
+            return {}, [], f"o .venv de {rel if rel != '.' else 'raiz'} é citado de um jeito que não dá para trocar no outro host (script versionado, $HOME ou variável)"
         rel = "" if rel == "." else rel
         here, name = os.path.join(top, rel), rel or "raiz"
         files = sorted(f for f in (git_out(here, "ls-files", "--", "requirements*", "uv.lock", "pyproject.toml") or "").splitlines() if REQS.fullmatch(f))
         if not ("uv.lock" in files or "requirements.lock" in files): return {}, [], f"o .venv de {name} não tem lock versionado (uv.lock ou requirements.lock)"
         read = lambda base, f: open(os.path.join(base, f), "rb").read() if os.path.isfile(os.path.join(base, f)) else None
-        if os.path.realpath(d) != os.path.realpath(here) and any(read(d, f) != read(here, f) for f in {*files, *(f for f in os.listdir(d) if REQS.fullmatch(f))}):
+        twin = os.path.realpath(d) != os.path.realpath(here)
+        theirs = req_files(d, [f for f in os.listdir(d) if REQS.fullmatch(f)]) if twin else set()
+        files = sorted(req_files(here, files))
+        if twin and any(read(d, f) != read(here, f) for f in {*files, *theirs}):
             return {}, [], f"os requirements de {name} no clone principal são diferentes dos desta worktree"
         ver = re.search(r"^version(?:_info)?\s*=\s*(\d+\.\d+)", open(v + "/pyvenv.cfg", errors="ignore").read(), re.M)
         if not ver: return {}, [], f"o .venv de {name} não diz a versão do Python"
-        if "uv.lock" in files: cmd = f"rm -rf .venv && uv sync -q --frozen --python {ver[1]}"
+        if "uv.lock" in files: cmd = f"rm -rf .venv && uv sync -q --frozen --all-extras --all-groups --python {ver[1]}"
         else:
             reqs = [f for f in ("requirements.txt", "requirements-dev.txt") if f in files]
             pick = " ".join(f"-r {f}" for f in reqs) + " -c requirements.lock" if reqs else "-r requirements.lock"
-            cmd = f"rm -rf .venv && uv venv -q --python {ver[1]} .venv && uv pip install -q --python .venv/bin/python {pick}"
+            cmd = f"rm -rf .venv && uv venv -q --seed --python {ver[1]} .venv && uv pip install -q --python .venv/bin/python {pick}"
         venvs[v] = rel
         steps[rel] = {"dir": rel, "cmd": cmd, "venv": True, "stamp": hashlib.sha1(cmd.encode() + b"".join(read(here, f) or b"" for f in files)).hexdigest()}
     return venvs, list(steps.values()), ""
@@ -4093,14 +4116,18 @@ def folder_lacks(d, tops, conf):  # por que a pasta não vai; "" = vai
         links = [x for x in dirs if os.path.islink(os.path.join(base, x))]
         if ".git" in dirs or ".git" in files: return "é um repositório git"
         if "node_modules" in dirs and "node_modules" not in links: return "tem node_modules próprio"
+        if any(SECRET_DIR.search("/" + x) for x in dirs): return "tem pasta de credenciais"
         for x in files + links:
             f = os.path.join(base, x)
-            if SECRET.match(x): return "tem arquivo que parece segredo"
+            if SECRET.match(x) or FOLDER_SECRET.match(x): return "tem arquivo que parece segredo"
             if os.path.islink(f):
                 if not under(os.path.realpath(f), tops): return "tem link para fora da worktree"
+                if not os.path.isabs(os.readlink(f)) and not under(os.path.realpath(f), [d]): return "tem link relativo para fora da pasta"
             else: size += os.lstat(f).st_size
         if size > conf["macCopyMaxKB"] << 10: return "maior que macCopyMaxKB"
     return ""
+
+def code_files(d): return [f for b, _, names in os.walk(d) for x in names if CODE_FILE.search(x) and not os.path.islink(f := os.path.join(b, x))]
 
 def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como foi escrito: arquivo daqui}; cópias None = não pode ir
     tops = {top, os.path.realpath(top)}
@@ -4124,7 +4151,7 @@ def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como 
             if not os.path.isfile(f): return None, f"{p}: não é arquivo comum"
             if os.path.getsize(f) > conf["macCopyMaxKB"] << 10: return None, f"{p}: maior que macCopyMaxKB"
             out[p] = f
-    for p, f in [(p, g) for p, d in out.items() for g in ([os.path.join(d, x) for x in os.listdir(d) if CONFIG_FILE.search(x) and os.path.isfile(os.path.join(d, x))] if os.path.isdir(d) else [d])]:  # script ou configuração copiados não podem citar outro caminho daqui que não foi junto
+    for p, f in [(p, g) for p, d in out.items() for g in (code_files(d) if os.path.isdir(d) else [d])]:  # script ou código copiado não pode citar outro caminho daqui que não foi junto
         try: body = open(f, errors="ignore").read()
         except OSError: return None, f"{p}: ilegível"
         for m in VPS_PATH.finditer(body):
@@ -4153,6 +4180,7 @@ def mac_stay(conf, argv, job):  # "motivo. Conserto: ..." do job que iria ao Mac
         if not (moves and mac_listed(conf, git_out(cwd, "remote", "get-url", "origin"))) and (not re.search(conf["macAllow"], text) or re.search(conf["macDeny"], src_args_out(text))): return None
     except re.error: return None
     why = bad or tmp_why(tmp)
+    if why.startswith(("o .venv", "os requirements")): return why  # sem conserto de caminho
     path = tmp if not bad else re.split(r": | cita | usa ", bad)[0]
     if "parece segredo" in why: return f"{why}. Sem conserto: segredo não sai da VPS"
     if "escreve ali" in why: fix = f"tire {path} do comando e mande o resultado para a saída (do Mac só voltam a saída e o código)"

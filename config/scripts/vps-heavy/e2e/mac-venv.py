@@ -87,6 +87,29 @@ exit 0
         try: stays("requirements", wt, "bash", "-c", f"cd agent && {repo}/agent/.venv/bin/pytest # test")
         finally: (repo / "agent/requirements-dev.txt").write_text("pytest\n")
     check("venv do clone principal com requirements diferentes fica", other_reqs)
+    def committed(name, body):
+        (wt / name).write_text(body)
+        subprocess.run([*GIT, "-C", str(wt), "add", "-A"], check=True); subprocess.run([*GIT, "-C", str(wt), "commit", "-qm", name], check=True)
+    def in_script():  # o espelho não troca caminho dentro de arquivo versionado, e $HOME de lá é outro
+        committed("fixo.sh", f"{repo}/agent/.venv/bin/pytest -q # test\n")
+        stays("não dá para trocar", wt, "bash", "fixo.sh")
+        stays("não dá para trocar", wt, "bash", "-c", f"$HOME/repo/agent/.venv/bin/pytest -q # test")
+    check("venv do clone principal que o outro host não alcança fica", in_script)
+    def mentions():  # citar a pasta não é usar o ambiente; script que cria o próprio não precisa de lock
+        committed("lista.sh", "echo test --exclude .venv; .venv/bin/pytest\n")
+        moved(wt / "agent", "bash", "-c", "true ./.venv/x; .venv/bin/pytest # test")
+        (wt / "solto/cria.sh").write_text("[ -x .venv/bin/pytest ] || uv venv -q .venv\n.venv/bin/pytest # test\n")
+        subprocess.run([*GIT, "-C", str(wt), "add", "-A"], check=True); subprocess.run([*GIT, "-C", str(wt), "commit", "-qm", "cria"], check=True)
+        moved(wt / "solto", "bash", "cria.sh")
+    check("citar .venv sem usar, ou criar o próprio, não exige lock", mentions)
+    def included():  # -r de outro arquivo conta: nos requirements comparados e na assinatura
+        for base_dir in (repo, wt):
+            (base_dir / "agent/base").mkdir(exist_ok=True)
+        (repo / "agent/base/r.txt").write_text("respx==1\n"); (wt / "agent/base/r.txt").write_text("respx==2\n")
+        for base_dir in (repo, wt): (base_dir / "agent/requirements-dev.txt").write_text("-r base/r.txt\npytest\n")
+        subprocess.run([*GIT, "-C", str(wt), "add", "-A"], check=True); subprocess.run([*GIT, "-C", str(wt), "commit", "-qm", "base"], check=True)
+        stays("requirements", wt, "bash", "-c", f"cd agent && {repo}/agent/.venv/bin/pytest # test")
+    check("arquivo incluído por -r entra na conta dos requirements", included)
     def broken():
         (t / "uv-falha").write_text("")
         (wt / "agent/requirements.lock").write_text("pytest==9.1.1\nrespx==0.23.1\n")

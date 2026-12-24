@@ -1,7 +1,7 @@
 import { ownWorkspaceEntries } from '@/lib/workspace/ownership/own-workspace-entries'
 import type { StoreApi } from 'zustand'
-import type { AppState } from '../../types'
-import type { TabsSlice, TabsSliceGet, TabsSliceSet } from './tabs-slice-contract'
+import type { AppState, AppStoreGet, AppStoreSet } from '../../types'
+import type { TabsSlice } from './tabs-slice-contract'
 import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { dockedOnlyGroupMoves } from '../../../../../shared/workspace-layout/tab-groups/tab-dock'
 import { sendTabChangeToLayoutOwner } from '../../terminals/tabs/presentation/tab-change-through-layout-owner'
@@ -13,8 +13,8 @@ import { ownsGlobalSelection } from '../../workspaces/selection/global-selection
 import { replaceRecordEntries } from '../../record-transitions/keyed-record-transitions'
 
 export function createTabsDockActions(
-  set: TabsSliceSet,
-  get: TabsSliceGet
+  set: AppStoreSet,
+  get: AppStoreGet
 ): Pick<TabsSlice, 'setTabDock'> {
   const undockInto = (tabId: string): void => {
     const state = get()

@@ -13,19 +13,27 @@ import {
   type AccountSecretsPayload
 } from '../../../../shared/agent-accounts/account-sync-secrets'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RpcMethodName } from '../../../../shared/rpc-contract/rpc-params-catalog.generated'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import { readOwnerAccounts, subscribeOwnerAccounts } from './observations/owner-accounts-stream'
 
-export type Call = <T>(target: RuntimeClientTarget, method: string, params: unknown) => Promise<T>
+export type Call = <T>(
+  target: RuntimeClientTarget,
+  method: RpcMethodName,
+  params: unknown
+) => Promise<T>
 
 const LOCAL: RuntimeClientTarget = { kind: 'local' }
 const OPTIONS = { background: true, timeoutMs: 30_000 }
 // Keychain rotations raise no event; a slow poll (paused while hidden) catches a refreshed token.
 const POLL_MS = 5 * 60_000
 
-const defaultCall: Call = (target, method, params) =>
-  callRuntimeRpc(target, method, params, OPTIONS)
+const defaultCall: Call = <T>(
+  target: RuntimeClientTarget,
+  method: RpcMethodName,
+  params: unknown
+): Promise<T> => callRuntimeRpc<T>(target, method, params, OPTIONS)
 
 export type AccountSyncResult = 'synced' | 'unchanged' | 'unsupported' | 'failed'
 

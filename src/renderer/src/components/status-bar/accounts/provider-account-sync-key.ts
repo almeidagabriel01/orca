@@ -1,10 +1,7 @@
 import type { CodexStatusAccountSettings } from './status-bar-codex-accounts'
 import type { ClaudeAccountSettings } from './status-bar-claude-accounts'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+import { isPlainRecord } from '../../../../../shared/validation/plain-record'
 
 /** One provider's names, so a rename of another provider's login leaves these consumers untouched. */
 function providerAccountNames(
@@ -26,7 +23,7 @@ function sameProviderAccountData(left: unknown, right: unknown): boolean {
       left.every((item, index) => sameProviderAccountData(item, right[index]))
     )
   }
-  if (!record(left) || !record(right)) {
+  if (!isPlainRecord(left) || !isPlainRecord(right)) {
     return false
   }
   const keys = Object.keys(left)

@@ -7,7 +7,6 @@ type ComposerInitialTargetStateInput = Pick<
   | 'activeWorkspaceExecutionHostId'
   | 'defaultWorktreeHostId'
   | 'eligibleRepos'
-  | 'decisions'
   | 'initialProjectGroupId'
   | 'initialRepoId'
   | 'initialTaskSourceContext'
@@ -30,13 +29,13 @@ import { resolveWorkspaceCreationTarget } from '@/lib/workspace/creation/project
 import { findActionableFolderProjectGroup } from '@/lib/workspace/creation/new-workspace-project-options'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { resolveInitialWorkspaceRunSeed } from '../composer-decisions'
 
 export function useComposerInitialTargetState(input: ComposerInitialTargetStateInput) {
   const {
     actionableHostIds,
     activeWorkspaceExecutionHostId,
     defaultWorktreeHostId,
-    decisions,
     eligibleRepos,
     initialProjectGroupId,
     initialRepoId,
@@ -53,7 +52,6 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
     workspaceHostScope,
     workspaceStatuses
   } = input
-  const { resolveInitialWorkspaceRunSeed } = decisions
   const projectRunHostIds = useAppStoreKey('settings', (settings) => settings?.projectRunHostIds)
   const heavyRunHostDefault = useAppStoreKey(
     'settings',

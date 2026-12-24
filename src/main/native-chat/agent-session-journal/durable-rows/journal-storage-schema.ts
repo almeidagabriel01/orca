@@ -12,13 +12,12 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { StorageDeclaresAll, UndeclaredStorageKeys } from './journal-storage-strict'
 import {
-  messageSource,
   salvaged,
-  sender,
-  storedConnectorDelivery
-} from './journal-storage-source-schema'
+  storedMessageSender,
+  storedMessageSource
+} from './journal-storage-message-source'
+import type { StorageDeclaresAll, UndeclaredStorageKeys } from './journal-storage-strict'
 import {
   AgentJournalHarnessSwitchSchema,
   AgentSessionChangeOriginSchema
@@ -80,6 +79,21 @@ export const storedFailureFact = lazyZodSchema(() =>
     startFinal: z.literal(true).optional(),
     backgroundStop: text,
     requestTimeout: z.object({ method: z.string(), timeoutMs: z.number() }).optional()
+  })
+)
+
+const storedConnectorDelivery = lazyZodSchema(() =>
+  z.object({
+    account: z.string(),
+    conversation: z.object({ source: z.string(), externalId: z.string() }),
+    deliveryId: z.string(),
+    bindingId: text,
+    carried: z.array(z.string()).optional(),
+    directedSlack: z
+      .array(
+        z.object({ deliveryId: z.string(), messageRef: z.string().min(1).max(2048).optional() })
+      )
+      .optional()
   })
 )
 
@@ -146,7 +160,7 @@ const block = lazyZodSchema(() =>
 export const storedMessageBody = lazyZodSchema(() =>
   messageBody.extend({
     blocks: z.array(block),
-    from: messageSource.nullable().optional(),
+    from: storedMessageSource.nullable().optional(),
     typedBy: z
       .discriminatedUnion('by', [
         z.object({ by: z.literal('host') }),
@@ -209,11 +223,11 @@ export const storedItemBody = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
     storedMessageBody,
     agentStartBody.extend({
-      worker: sender.nullable().optional(),
+      worker: storedMessageSender.nullable().optional(),
       agent: text,
       followUp: z.object({ of: z.string(), reopened: z.boolean() }).optional()
     }),
-    agentHandoffBody.extend({ agent: sender.nullable().optional() }),
+    agentHandoffBody.extend({ agent: storedMessageSender.nullable().optional() }),
     toolCallBody,
     diffBody,
     approvalBody,

@@ -19,6 +19,8 @@ const continuedTo = {
   at: 5_000
 }
 
+const openedInstructionsKey = 'a'.repeat(64)
+
 function readBack(row: unknown) {
   const stored: unknown = JSON.parse(JSON.stringify(row))
   if (!isPersistedAgentSessionRecord(stored)) {
@@ -36,10 +38,15 @@ describe('a chat handed off to another host', () => {
       deathEvidence: { kind: 'exit-observed', detail: 'user-close', observedAt: 5_000 }
     })
     const { record, normalized } = readBack(
-      encodeAgentSessionRecord({ ...agentSessionRecordFixture(stopped), continuedTo })
+      encodeAgentSessionRecord({
+        ...agentSessionRecordFixture(stopped),
+        continuedTo,
+        openedInstructionsKey
+      })
     )
     expect(normalized).toBe(false)
     expect(record.continuedTo).toEqual(continuedTo)
+    expect(record.openedInstructionsKey).toBe(openedInstructionsKey)
     expect(agentSessionHandedOff(agentSessionConversationView(record))).toBe(true)
 
     // Still running: the mark alone must not free the conversation.

@@ -19,6 +19,10 @@ import {
 import { runThroughHeavyQueue } from './check-changed-heavy-queue.mjs'
 import { cmdEscapedLength, runMobileTests } from './check-changed-mobile-tests.mjs'
 import { planChangedChecks } from './check-changed-selection.mjs'
+import {
+  BUN_PREFERRED_RATCHETS,
+  MAIN_BLOCKING_RATCHETS
+} from '../../static-analysis/ratchet-runner/run-ratchets.mjs'
 import { resolveOxcCliInvocation } from '../../tool-invocation/oxc-cli-invocation.mjs'
 import { resolvePnpmCliInvocation } from '../../tool-invocation/pnpm-cli-invocation.mjs'
 
@@ -212,18 +216,7 @@ function buildWorkspacePackages(root, env) {
   }
 }
 
-const MAIN_BLOCKING_RATCHET_NAMES = new Set([
-  'main-blocking-api-ratchet',
-  'main-blocking-helper-ratchet',
-  'main-sync-fs-ratchet'
-])
-const BUN_PREFERRED_RATCHETS = new Set([
-  ...MAIN_BLOCKING_RATCHET_NAMES,
-  'mobile-react-compiler-hazard-ratchet',
-  'legacy-relay-fence-ratchet',
-  'bot-card-field-reader-ratchet',
-  'layout-writer-ratchets'
-])
+const scriptName = (check) => path.basename(check.args?.[0] ?? '')
 
 export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive }) {
   const node = process.execPath
@@ -355,10 +348,8 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
       })
     }
   }
-  const checkNames = new Set(plan.checks.map((check) => check.name))
-  const coalesceMainBlocking = [...MAIN_BLOCKING_RATCHET_NAMES].every((name) =>
-    checkNames.has(name)
-  )
+  const scripts = new Set(plan.checks.map(scriptName))
+  const coalesceMainBlocking = [...MAIN_BLOCKING_RATCHETS].every((script) => scripts.has(script))
   if (coalesceMainBlocking) {
     tasks.push({
       name: 'main-blocking ratchets (sync-fs, api, helper)',
@@ -370,10 +361,10 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
     })
   }
   for (const check of plan.checks) {
-    if (coalesceMainBlocking && MAIN_BLOCKING_RATCHET_NAMES.has(check.name)) {
+    if (coalesceMainBlocking && MAIN_BLOCKING_RATCHETS.has(scriptName(check))) {
       continue
     }
-    const useBun = check.runtime === 'bun' || BUN_PREFERRED_RATCHETS.has(check.name)
+    const useBun = check.runtime === 'bun' || BUN_PREFERRED_RATCHETS.has(scriptName(check))
     tasks.push({
       name: check.name,
       steps: [

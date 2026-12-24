@@ -5,7 +5,7 @@ import {
   AGENT_CHAT_PERMISSION_PENDING,
   isAgentChatPermissionMode
 } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { agentChatPermissionModes } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import { savableChatPermissionModes } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { cancelAgentSessionUsageLimitContinue } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
 import {
   MAX_AGENT_SESSION_RETIRED_CONVERSATIONS,
@@ -104,7 +104,7 @@ export function switchedAgentSessionRecord(
     permissionMode,
     ...fresh
   } = withoutAgentSessionInstructionsKey(moved)
-  const targetSupport = agentChatPermissionModes(change.provider)
+  const targetSupport = savableChatPermissionModes(change.provider)
   // Keep the chat's permission mode when the new agent offers it (or when delegating to the agent's own).
   const keepsMode =
     permissionMode === 'own' ||

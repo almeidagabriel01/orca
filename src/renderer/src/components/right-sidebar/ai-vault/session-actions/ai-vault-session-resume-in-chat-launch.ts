@@ -4,11 +4,13 @@ import { parseRoutableExecutionHostId } from '../../../../../../shared/execution
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
+import type { AiVaultChatReplacement } from './ai-vault-chat-replacement'
 import { aiVaultResumeSourceForWorkspace } from './ai-vault-session-other-machine'
 import { agentLabel } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-filters'
 import { CLI_CONVERSATION_ADOPTING_AGENTS } from '../../../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
 import type { CliConversationRowAgent } from '../../../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
 import { hasRuntimeRpcErrorCode } from '../../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
+import { isLegacySharedCodexHome } from '../../../../../../shared/ai-vault/resume/ai-vault-resume-preparation'
 import { prepareAiVaultSessionForResume } from '@/lib/agent-session/resume/history/ai-vault-session-resume-preparation'
 import { adoptAgentSessionLaunchVerdict } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
@@ -35,19 +37,6 @@ import { watchChatOpenIntent } from '@/lib/agent-session/open/chat-open-intent'
 import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
-import type { StructuredAgentLaunchSettlement } from '@/lib/agent-session/launch/continuation/structured-agent-launch-settlement'
-import type { NativeChatComposerFocusIntent } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
-
-/** A chat the resumed one takes the place of: it opens right after that tab. */
-export type AiVaultChatReplacement = {
-  afterTabId: string
-  /** Told the new tab's id once it opens. */
-  focusIntent: NativeChatComposerFocusIntent
-  /** Returns false once the user navigated away so delayed preparation never steals focus. */
-  current?: () => boolean
-  /** Called once; null means no launch began. Return true to suppress the already-handled failure toast. */
-  onSettled: (settlement: StructuredAgentLaunchSettlement | null) => boolean
-}
 
 export function activateAiVaultResumeWorkspace(
   workspaceId: string,
@@ -87,8 +76,9 @@ export async function resumeAiVaultSessionInNewChat(
       throw new Error('The conversation workspace is no longer on its recording host.')
     }
     const executionHostId = recordingHost.id
-    // Reuse terminal preparation to repin Codex rows from legacy shared homes before host lookup.
-    const prepared = 'prepared' in session ? session : prepareAiVaultSessionForResume(session)
+    // Only legacy shared homes need readying; the create picks the account, and its refusal names the owning chat.
+    const fromLegacyHome = !('prepared' in session) && isLegacySharedCodexHome(session.codexHome)
+    const prepared = fromLegacyHome ? prepareAiVaultSessionForResume(session) : session
     const send =
       !replacing && !('prepared' in session) && agentActionSender(worktreeId, executionHostId)
     if (send) {

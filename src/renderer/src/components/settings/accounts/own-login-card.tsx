@@ -31,7 +31,8 @@ export function OwnLoginCard({
   active: boolean
   disabled: boolean
   canRename: boolean
-  onSelect: () => void
+  /** Absent when selecting cannot help, such as a login that needs a sign-in. */
+  onSelect?: () => void
   attention?: boolean | string
   detail: React.ReactNode
   /** Upstream card extras: accessible label, switching spinner, usage and its details. */
@@ -39,7 +40,7 @@ export function OwnLoginCard({
   t: Translate
 }): React.JSX.Element {
   const editing = isEditingAccountName(model, target)
-  const reapply = active && !disabled && !editing
+  const reapply = active && !disabled && !editing ? onSelect : undefined
   return (
     <AccountCard
       {...card}
@@ -69,7 +70,7 @@ export function OwnLoginCard({
             {reapply ? (
               <AccountRowMoreMenu
                 accountLabel={card?.label ?? name ?? ''}
-                reapply={{ disabled: !!card?.selecting, onSelect }}
+                reapply={{ disabled: !!card?.selecting, onSelect: reapply }}
                 t={t}
               />
             ) : null}

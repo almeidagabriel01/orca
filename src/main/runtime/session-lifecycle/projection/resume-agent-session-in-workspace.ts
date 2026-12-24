@@ -51,8 +51,8 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
       captureHostId: ExecutionHostId
       /** Names the new pane, so a retry of one request reconciles the pane it may have started. */
       mutationId: string
-      /** The caller's complete recipe; without one, the conversation's own pane record supplies it. */
-      launchConfig?: SleepingAgentLaunchConfig
+      /** The caller's recipe, or null when it has none; omitted, the conversation's own pane record supplies it. */
+      launchConfig?: SleepingAgentLaunchConfig | null
       /** Launch as this agent, over the one the conversation's hook rows name (the 9router agents). */
       launchAgent?: TuiAgent
       /** Explicit launch model/effort to apply on resume (e.g. worker follow-up). */
@@ -105,7 +105,7 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
     request: {
       captureHostId: ExecutionHostId
       mutationId: string
-      launchConfig?: SleepingAgentLaunchConfig
+      launchConfig?: SleepingAgentLaunchConfig | null
       /** Launch as this agent, over the one the conversation's hook rows name (the 9router agents). */
       launchAgent?: TuiAgent
       launchPreferences?: AgentLaunchPreferences
@@ -164,7 +164,10 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
     try {
       resume = this.resolveMobileSessionResumeCommand(workspace, {
         ...session,
-        launchConfig: request.launchConfig ?? record?.launchConfig,
+        launchConfig:
+          request.launchConfig === undefined
+            ? record?.launchConfig
+            : (request.launchConfig ?? undefined),
         ...(request.launchPreferences ? { launchPreferences: request.launchPreferences } : {})
       })
     } catch (error) {
@@ -177,10 +180,12 @@ export abstract class OrcaRuntimeWithResumeAgentSessionInWorkspace extends OrcaR
       return refuse('no_resume_command')
     }
     // Claim pane ownership before spawn to prevent a second resume writer.
-    if (record && isUnclaimedRunningSleepRecord(record)) {
-      if (!(await this.claimSleepRecord(worktreeId, record))) {
-        return refuse('held_elsewhere')
-      }
+    if (
+      record &&
+      isUnclaimedRunningSleepRecord(record) &&
+      !(await this.claimSleepRecord(worktreeId, record))
+    ) {
+      return refuse('held_elsewhere')
     }
     if (request.signal?.aborted) {
       return refuse('aborted')

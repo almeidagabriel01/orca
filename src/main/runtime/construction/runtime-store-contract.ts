@@ -16,20 +16,20 @@ export type RuntimeStore = {
   mergeRetiredWorktreeNames?: Store['mergeRetiredWorktreeNames']
   getRetiredWorktreeNameRegistry?: Store['getRetiredWorktreeNameRegistry']
   getRetiredWorktreeNameRegistryForNamespace?: Store['getRetiredWorktreeNameRegistryForNamespace']
-  getProjects?: Store['getProjects']
-  updateProject?: Store['updateProject']
-  getProjectHostSetups?: Store['getProjectHostSetups']
-  createProjectHostSetup?: Store['createProjectHostSetup']
-  updateProjectHostSetup?: Store['updateProjectHostSetup']
-  deleteProjectHostSetup?: Store['deleteProjectHostSetup']
-  getProjectGroups?: Store['getProjectGroups']
-  createProjectGroup?: Store['createProjectGroup']
-  updateProjectGroup?: Store['updateProjectGroup']
-  updateProjectGroups?: Store['updateProjectGroups']
-  setProjectGroupParents?: Store['setProjectGroupParents']
-  deleteProjectGroup?: Store['deleteProjectGroup']
-  moveProjectToGroup?: Store['moveProjectToGroup']
-  getProjectGroup?: Store['getProjectGroup']
+  getProjects: Store['getProjects']
+  updateProject: Store['updateProject']
+  getProjectHostSetups: Store['getProjectHostSetups']
+  createProjectHostSetup: Store['createProjectHostSetup']
+  updateProjectHostSetup: Store['updateProjectHostSetup']
+  deleteProjectHostSetup: Store['deleteProjectHostSetup']
+  getProjectGroups: Store['getProjectGroups']
+  createProjectGroup: Store['createProjectGroup']
+  updateProjectGroup: Store['updateProjectGroup']
+  updateProjectGroups: Store['updateProjectGroups']
+  setProjectGroupParents: Store['setProjectGroupParents']
+  deleteProjectGroup: Store['deleteProjectGroup']
+  moveProjectToGroup: Store['moveProjectToGroup']
+  getProjectGroup: Store['getProjectGroup']
   getFolderWorkspace?: Store['getFolderWorkspace']
   getFolderWorkspaces?: Store['getFolderWorkspaces']
   createFolderWorkspace?: Store['createFolderWorkspace']
@@ -147,7 +147,7 @@ export type RuntimeStore = {
   removeSparsePreset?: Store['removeSparsePreset']
   getMobileClientTabSelections?: Store['getMobileClientTabSelections']
   setMobileClientTabSelections?: Store['setMobileClientTabSelections']
-  getSettings(): RuntimeStoreForkSettings & {
+  getSettings(): Partial<Pick<GlobalSettings, 'uiLanguage'>> & {
     agentCliUpdateMode?: GlobalSettings['agentCliUpdateMode']
     checkAgentCliUpdates?: boolean
     agentCliAutoUpdateDefault?: GlobalSettings['agentCliAutoUpdateDefault']
@@ -286,7 +286,6 @@ export type RuntimeStore = {
     nativeChatBackgroundCompaction?: GlobalSettings['nativeChatBackgroundCompaction']
     nativeChatClaudeArtifactTool?: GlobalSettings['nativeChatClaudeArtifactTool']
     nativeChatInlineVisuals?: GlobalSettings['nativeChatInlineVisuals']
-    nativeChatPromptSuggestions?: GlobalSettings['nativeChatPromptSuggestions']
     experimentalSharedCodexServers?: GlobalSettings['experimentalSharedCodexServers']
     experimentalSharedCodexServersUserSet?: GlobalSettings['experimentalSharedCodexServersUserSet']
     experimentalSlackQuestionCards?: GlobalSettings['experimentalSlackQuestionCards']
@@ -295,8 +294,7 @@ export type RuntimeStore = {
     aiVaultSearch?: GlobalSettings['aiVaultSearch']
     sourceControlAi?: GlobalSettings['sourceControlAi']
     commitMessageAi?: GlobalSettings['commitMessageAi']
-  }
-  // Unknown return lets mocks return void; runtime reads persisted settings on next access, never this return.
+  } & RuntimeStoreForkSettings
   updateSettings?: (
     updates: Partial<GlobalSettings>,
     options?: { notifyListeners?: boolean; originWebContentsId?: number }

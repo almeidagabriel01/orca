@@ -1,6 +1,7 @@
 import React from 'react'
 import { ChevronRight, RotateCcw } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { DropdownMenuLateItemsFocus } from '@/components/ui/dropdown-menu-late-items-focus'
 import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -290,6 +291,7 @@ export function UsageRosterPanel({
         {t('auto.components.status.bar.StatusBar.75ded02687', 'Manage Accounts…')}
         <ChevronRight size={14} className="text-muted-foreground" />
       </DropdownMenuItem>
+      <DropdownMenuLateItemsFocus />
     </div>
   )
 }

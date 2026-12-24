@@ -15,7 +15,6 @@ import {
   remoteDirname,
   type RemoteHostPlatform
 } from '../../ssh/remote-host/ssh-remote-platform'
-import { posixOpenFd } from './remote-install-open-fd'
 import type { RemoteInstallTransport } from './remote-install-transport'
 import type { RemoteInstallModel } from './remote-install-model'
 import { probeRemoteInstallCompleteCommands } from './remote-install-completeness-command'
@@ -24,6 +23,7 @@ import {
   lockLocalInstallDescriptor,
   lockLocalInstallGate
 } from './remote-install-local-gate'
+import { openPosixLockDescriptor } from './posix-lock-descriptor'
 
 export const ORCAD_LOCAL_UPLOAD_DIR = '.local-uploads'
 
@@ -83,7 +83,7 @@ function sweepLocalInstallStagesCommand(host: RemoteHostPlatform, slot: string):
     `[ ! -L ${uploads} ] || exit 1;`,
     `for owner in ${uploads}/.local-upload-*.owner; do`,
     '[ -f "$owner" ] && [ ! -L "$owner" ] || continue;',
-    `( ${posixOpenFd(9, '<>', '"$owner"')} || { ${lockError}; };`,
+    `( ${openPosixLockDescriptor(9, '<>', '"$owner"', false)} || { ${lockError}; };`,
     lockLocalInstallDescriptor(9, lockError, 'exit 0', false),
     'rm -rf -- "${owner%.owner}" && rm -f -- "$owner" ) || exit 1; done;'
   ].join(' ')

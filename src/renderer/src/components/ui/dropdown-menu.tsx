@@ -23,6 +23,7 @@ import {
   menuSeparatorVariants,
   menuSubTriggerVariants,
   useMenuDensity,
+  type DropdownMenuItemVariant,
   type MenuDensity
 } from './menu-item'
 import { PortalContainerContext, usePortalContainer } from './portal-container-context'
@@ -140,20 +141,11 @@ function DropdownMenuItem({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
   inset?: boolean
   /** `launch`: rows in the shared agent menu; at least 36px tall in either density.
-   *  `combobox`: 32px rows matching the Project combobox menu (e.g. cascaded Add project flyout).
+   *  `combobox`: 32px rows matching the Project combobox menu (e.g. cascaded Add project flyout). `switch`: 30px rows ending in a switch.
    *  `sortable`: compact drag-handle rows that lift while `data-dragging` is set.
    *  `icon-row`: a row of icon buttons; the active icon, not the row, carries the highlight.
    *  `account-row` / `account-row-action`: an account row and its inline action; the row's wrapper draws one fill for both. */
-  variant?:
-    | 'default'
-    | 'destructive'
-    | 'launch'
-    | 'combobox'
-    | 'sortable'
-    | 'create'
-    | 'icon-row'
-    | 'account-row'
-    | 'account-row-action'
+  variant?: DropdownMenuItemVariant
   density?: MenuDensity
 }) {
   const rowDensity = useMenuDensity(density)

@@ -2986,8 +2986,25 @@ def dedupe_argv(argv):  # quase-duplicado: `--workers=2`, `--reporter dot` fora 
         if m and rx.fullmatch(m[1]): skip = m[2] is None; continue  # `--workers 2`: o valor vem no próximo argumento
         out.append(x)
     return out
+SESSION_ENV = re.compile(  # o que muda por sessão de agente, terminal ou job: fora da chave. Nome exato: um que falte só custa uma junção
+    r"ORCA_(?:AGENT_SESSION_ID|AGENT_SESSION_SPAWN_TOKEN|AGENT_LAUNCH_TOKEN|AGENT_HOOK_(?:ENDPOINT|PORT|TOKEN)|AGENT_TEAMS_(?:TEAM_ID|TOKEN)"
+    r"|PANE_KEY|TAB_ID|WORKTREE_ID|WORKSPACE_ID|TERMINAL_HANDLE|CHAT_SCRATCH_DIR|BOT_TOOLS_TOKEN|CLAUDE_PROFILE_POINTER|CLAUDE_INJECTED_CONFIG_DIR"
+    r"|APP_VERSION|ENVIRONMENT|PAIRING_CODE|REMOTE_PAIRING|STRUCTURED_SESSION)"
+    r"|CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AGENT_SDK_VERSION|AI_AGENT|__CLAUDE_CC_COMMAND_TEXT|CODEX_THREAD_ID"
+    r"|CLAUDE_CODE_(?:SESSION_ID|MESSAGING_SOCKET|MESSAGING_TOKEN|CHILD_NOTES_DIR|CHILD_SESSION|SESSION_ATTENDED|ENTRYPOINT|EXECPATH)"
+    r"|VH_(?:BACK_AT|FROM_PID|PAIR|EST)|VPS_HEAVY_(?:CPUS|EXEC_ID|WAIT)|FNM_MULTISHELL_PATH"
+    r"|_|PWD|OLDPWD|SHLVL|INVOCATION_ID|JOURNAL_STREAM|SYSTEMD_EXEC_PID|MANAGERPID"
+    r"|TERM|TERM_PROGRAM|TERM_PROGRAM_VERSION|TERM_SESSION_ID|COLORTERM|COLUMNS|LINES|WINDOWID|TMUX|TMUX_PANE|STY|WINDOW"
+    r"|SSH_AUTH_SOCK|SSH_AGENT_PID|SSH_CLIENT|SSH_CONNECTION|SSH_TTY|GPG_TTY|XAUTHORITY|XDG_SESSION_ID|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS")
+def env_digest(env):  # o ambiente muda o resultado. Valor pode ser segredo: daqui só sai o resumo irreversível
+    kept = {k: v for k, v in env.items() if not SESSION_ENV.fullmatch(k)}
+    if kept.get("CLAUDE_CONFIG_DIR") == env.get("ORCA_CLAUDE_INJECTED_CONFIG_DIR"): kept.pop("CLAUDE_CONFIG_DIR", None)  # a conta que o Orca deu ao agente, não o pedido
+    path = (os.path.realpath(p) for p in kept.get("PATH", "").split(":"))  # link por shell (fnm) vira o destino
+    kept["PATH"] = ":".join(dict.fromkeys(p for p in path if not re.search(r"/\.claude/rm-guard/|/\.codex/tmp/", p)))  # pastas de uma sessão só
+    return hashlib.sha256(json.dumps(sorted(kept.items())).encode()).digest()
+ENV_KEY = env_digest(os.environ)  # uma vez, na entrada: o wrapper mexe no ambiente dele depois
 def dedupe_key(cwd, argv):  # (sha1, tem_git)
-    h = hashlib.sha1(json.dumps([os.path.realpath(cwd), dedupe_argv(argv)]).encode())
+    h = hashlib.sha1(json.dumps([os.path.realpath(cwd), dedupe_argv(argv)]).encode() + ENV_KEY)
     for x in argv[:3]:  # script reescrito no mesmo caminho (/tmp/...) muda a chave
         try:
             if os.path.isfile(x) and os.path.getsize(x) < 262144: h.update(b"\0" + open(x, "rb").read())
@@ -3039,7 +3056,7 @@ def dedupe_enqueue(me, dd):  # sob control.lock, logo depois do enqueue: acha o 
         if alive(p) and is_wrapper(p):
             dd["of"] = d["dedupeOf"] = int(p)
             dd["repeats"] = repeat_count(d.get("session"))
-            print(f"vps-heavy: igual ao job #{p} (mesmo comando e mesmo código); este pedido espera ele e devolve a mesma saída e o mesmo código. Não lance de novo.", file=sys.stderr, flush=True)
+            print(f"vps-heavy: igual ao job #{p} (mesmo comando, código e variáveis); este pedido espera ele e devolve a mesma saída e o mesmo código. Não lance de novo.", file=sys.stderr, flush=True)
             break
     if dd["lead"]: d["dkey"] = dd["dk"]
     d["inputKey"] = dd["dk"]
@@ -5823,7 +5840,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     dd["tee"] = bool(moved_from)  # saída em Q/out e cópia ao ssh: se o ssh cair, o job não morre de pipe quebrado e o resultado fica lá
     hit = None if hold or moved_from else reusable(argv, dd)
     if hit:  # passou há pouco no mesmo código: devolve o resultado gravado, sem fila e sem rodar
-        print(f"vps-heavy: igual ao job #{hit['pid']} (mesmo comando e mesmo código), que passou há {int(time.time() - hit['t'])}s; reaproveitando o resultado. Não lance de novo.", file=sys.stderr, flush=True)
+        print(f"vps-heavy: igual ao job #{hit['pid']} (mesmo comando, código e variáveis), que passou há {int(time.time() - hit['t'])}s; reaproveitando o resultado. Não lance de novo.", file=sys.stderr, flush=True)
         for fd, ext in ((1, "out"), (2, "err")):
             try: put(fd, open(f"{hit['base']}.{ext}", "rb").read())
             except OSError: pass

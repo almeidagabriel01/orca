@@ -152,7 +152,7 @@ def main(t, part):
     def many(n):  # n espelhos do repositório, do mais antigo (s0) ao mais novo, parados há horas
         key, locks = src()["key"], []
         for i in range(n):
-            d, why = mirror(); st = json.loads(setup.read_text()); st["_auto"] = {"keep": n}; setup.write_text(json.dumps(st)); locks.append(hold(f"{key}/s{i}"))
+            d, why = mirror(); st = json.loads(setup.read_text()); st["_auto"] = {"keep": n}; st[f"{key}/s{i}"]["at"] = int(time.time()) - n + i; setup.write_text(json.dumps(st)); locks.append(hold(f"{key}/s{i}"))
             if not d or f"/{key}/s{i}/" not in d + "/": raise RuntimeError(f"espelho {i}: {d} {why}")
         for l in locks: os.close(l)
         settled(); age(key, n); return key

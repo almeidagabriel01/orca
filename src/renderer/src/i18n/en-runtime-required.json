@@ -4247,6 +4247,10 @@
           "description": "Pattern for \"done/total\" in the job output. The first group is done, the second is total.",
           "label": "Progress pattern"
         },
+        "pairGraceS": {
+          "description": "If the connection drops, the job keeps running here while the host that sent it keeps asking about it. Without a sign for this long, the job stops.",
+          "label": "Job sent by another host: time without a sign"
+        },
         "prioPauseS": {
           "description": "Longest time a priority project may pause the others.",
           "label": "Project priority pauses others for"
@@ -4386,10 +4390,6 @@
         "simUseRx": {
           "description": "While a process matches, no emulator or simulator is turned off.",
           "label": "Processes that use an emulator (regex)"
-        },
-        "pairGraceS": {
-          "label": "Job sent by another host: time without a sign",
-          "description": "If the connection drops, the job keeps running here while the host that sent it keeps asking about it. Without a sign for this long, the job stops."
         },
         "slotPriorCpu": {
           "description": "Starting guess of the cores a heavy command uses; past runs replace it.",

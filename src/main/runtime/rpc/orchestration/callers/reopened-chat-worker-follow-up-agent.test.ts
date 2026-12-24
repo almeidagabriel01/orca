@@ -204,8 +204,11 @@ describe('follow-up to a chat worker whose last follow-up went into its open cha
       hasSession: (sessionId: string) => h.records.get(sessionId)?.lease.claimStatus !== 'released'
     })
     vi.spyOn(h.runtime, 'requireStore').mockReturnValue(
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a chat start reads only these settings.
-      { getSettings: () => ({ agentDefaultSurface: 'chat', disabledTuiAgents: [] }) } as never
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a chat start reads only these settings and the project's account.
+      {
+        getSettings: () => ({ agentDefaultSurface: 'chat', disabledTuiAgents: [] }),
+        getRepo: () => undefined
+      } as never
     )
     // Read only when a start has no agent, to list the ones the error offers.
     vi.spyOn(h.runtime, 'getClientSettings').mockReturnValue(

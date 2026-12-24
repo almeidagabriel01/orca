@@ -3576,6 +3576,7 @@ def mac_bad(job, passed_here):  # job que falhou no Mac e passou na VPS fica na 
 
 MAC_BAD = "falhou no Mac e passou na VPS há pouco"
 WRITES = "o job grava num arquivo levado daqui, e o outro host não o devolve"
+VENV_BAD = "o ambiente Python não instala no Mac"
 def mac_was_bad(conf, key): return time.time() - state_json("mac-bad.json").get(key, 0) < conf["macBadDays"] * 86400
 
 def mac_kin_bad(conf, repo, rel, cmd, cwd):  # o mesmo programa, na mesma pasta, já falhou lá e passou aqui em comandos diferentes, e nunca passou lá
@@ -3776,12 +3777,14 @@ try:
             os.replace(src, dst)
     for step in q["install"]:
         d = os.path.join(mirror, step["dir"])
-        stamp = os.path.join(mirror, ".git", "vh-deps-" + hashlib.sha1(step["dir"].encode()).hexdigest())
+        stamp = os.path.join(mirror, ".git", "vh-deps-" + hashlib.sha1((step["dir"] + (" venv" if step.get("venv") else "")).encode()).hexdigest())
         try: done = open(stamp).read() == step["stamp"]
         except OSError: done = False
         if done: continue
         t0 = time.time()
-        if sh(step["cmd"], d, q["timeout"]): stop(5, "instalação falhou: " + step["cmd"])
+        try: os.remove(stamp)  # instalação pela metade não passa por pronta
+        except OSError: pass
+        if sh(step["cmd"], d, q["timeout"]): stop(7 if step.get("venv") else 5, "instalação falhou: " + step["cmd"])
         spent += time.time() - t0
         with open(kept + ".new", "w") as f: f.write("\0".join(y for x in ignored() for y in leaves(x)))
         os.replace(kept + ".new", kept)
@@ -3918,7 +3921,7 @@ VPS_PATH = re.compile(r"(?<![\w.$}-])(?:" + re.escape(HOME) + r"|~|/tmp|/private
 OUT_OPT = re.compile(r"(?:^|[\s;|&(])(?:-o|\d?>>?|&>|tee(?:\s+-a)?|--(?:out|output|report|json-out|outfile|log-file)[\w-]*)(?:=|\s*)$", re.I)
 SECRET = re.compile(r"\.env(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$|id_(rsa|ed25519|ecdsa)")
 
-def mirror_lacks(argv, top, cwd):  # "motivo" se o comando cita um arquivo daqui que não chega ao espelho: ignorado pelo git, ou fora da worktree por caminho relativo
+def mirror_lacks(argv, top, cwd, venvs=()):  # "motivo" se o comando cita um arquivo daqui que não chega ao espelho: ignorado pelo git, ou fora da worktree por caminho relativo
     tops, seen = {top, os.path.realpath(top)}, {}
     for i, a in enumerate(argv):
         base = cwd
@@ -3928,14 +3931,14 @@ def mirror_lacks(argv, top, cwd):  # "motivo" se o comando cita um arquivo daqui
             opt = before or (argv[i - 1] + " " if i else "")
             if w[0] in "-~" or not re.search(r"[/.]", w) or OUT_OPT.search(opt) or NOT_INPUT.search(opt): continue  # palavra solta é nome de script; saída não precisa existir lá
             p = os.path.normpath(os.path.join(base, w))
-            if not os.path.exists(p): continue
+            if not os.path.exists(p) or under(p, venvs): continue
             if any((p + "/").startswith(t + "/") for t in tops):
                 if "node_modules" not in p.split("/"): seen[p] = w  # a instalação de lá cria
             elif not os.path.isabs(w): return f"{w}: fora da worktree, não vai no espelho"
     gone = not_sent(top, seen)
     w = next((w for p, w in seen.items() if p in gone), None)
     if w: return f"{w}: " + ("parece segredo" if SECRET.match(os.path.basename(w)) else "ignorado pelo git, não vai no espelho")
-    return script_lacks(argv, top, cwd)
+    return script_lacks(argv, top, cwd, venvs)
 def not_sent(top, paths):  # {caminho: a parte dele que o git ignora ou que é link para fora da worktree}
     cut, real = {}, os.path.realpath(top) + "/"
     for p in paths:
@@ -3966,12 +3969,12 @@ def cited_paths(code, bases, top):  # {arquivo da worktree: como foi escrito}; `
             p = os.path.normpath(os.path.join(b, m[1]))
             if p.startswith(top + "/") and os.path.isfile(p): out.setdefault(p, m[1]); break
     return out
-def script_lacks(argv, top, cwd):  # programa de uma venv, ou de fora por um link, que o git ignora e um script do job roda sem criar nem testar se existe
+def script_lacks(argv, top, cwd, venvs=()):  # programa de uma venv, ou de fora por um link, que o git ignora e um script do job roda sem criar nem testar se existe
     # ponytail: só lê script de shell, e saída de build (dist/, bin/) não conta: o script pode gerar; o resto aparece na falha da ida
     out = lambda p: not (os.path.realpath(p) + "/").startswith(os.path.realpath(top) + "/")
     scripts = shell_scripts(argv, top, cwd); text = "\n".join(c for c, _ in scripts)
     used = {p: w for code, bases in scripts for p, w in cited_paths(code, bases, top).items() if os.access(p, os.X_OK) and "node_modules" not in p.split("/")}
-    for p, at in not_sent(top, used).items():
+    for p, at in not_sent(top, {p: w for p, w in used.items() if not under(p, venvs)}).items():
         venv = os.path.dirname(os.path.dirname(p)); home = venv if os.path.isfile(venv + "/pyvenv.cfg") else at if os.path.islink(at) and out(at) else None
         if not home: continue
         name = re.escape(os.path.basename(home))
@@ -4025,17 +4028,62 @@ def env_to_send(job):  # (o que viaja, por que o job fica aqui)
     if own: SENT.append(got)
     return got
 
+# Um .venv daqui não serve no outro host: o preparo cria um de lá, do lock versionado da mesma pasta (como o node_modules)
+VENV_REF = re.compile(r"[^\s'\"`=;|&<>(){}:,]*?(?<![\w.-])\.venv(?![\w.-])")
+REQS = re.compile(r"requirements[\w.-]*\.(?:txt|lock|in)|uv\.lock|pyproject\.toml")
+def under(p, dirs): p = os.path.normpath(os.path.expanduser(p)); return any(p == d or p.startswith(d + "/") for d in dirs)
+def venv_plan(argv, top, cwd):  # ({.venv citado: pasta dele no repo}, passos de instalação, motivo de ficar)
+    texts = shell_scripts(argv, top, cwd)
+    for a in argv[:3]:  # script de fora da worktree (/tmp, home), que vai junto
+        f = os.path.expanduser(a)
+        if f.endswith((".sh", ".bash")) and os.path.isfile(f) and os.path.getsize(f) < 262144:
+            texts.append((open(f, errors="ignore").read(), [os.path.dirname(f) or cwd, cwd, top]))
+    found = {}
+    for code, bases in texts:
+        for m in VENV_REF.finditer(code):
+            w = os.path.expanduser(re.sub(r"^\$\{?HOME\}?/", HOME + "/", m[0]))
+            w = re.sub(r"^\$\{?\w+\}?/", "", w)  # `$RAIZ/agent/.venv` vale como `agent/.venv`
+            v = next((x for b in bases if os.path.isfile((x := os.path.normpath(os.path.join(b, w))) + "/pyvenv.cfg")), None)
+            if v: found.setdefault(v, None)
+    venvs, steps = {}, {}
+    for v in found:
+        d = os.path.dirname(v)
+        if under(os.path.realpath(d), [os.path.realpath(top)]): rel = os.path.relpath(os.path.realpath(d), os.path.realpath(top))
+        else:  # o clone principal do mesmo repositório, citado por caminho absoluto a partir de uma worktree
+            common = lambda x: git_out(x, "rev-parse", "--path-format=absolute", "--git-common-dir")
+            if not common(d) or common(d) != common(top): continue  # outro projeto: os filtros de sempre
+            rel = os.path.relpath(d, git_out(d, "rev-parse", "--show-toplevel"))
+        rel = "" if rel == "." else rel
+        here, name = os.path.join(top, rel), rel or "raiz"
+        files = sorted(f for f in (git_out(here, "ls-files", "--", "requirements*", "uv.lock", "pyproject.toml") or "").splitlines() if REQS.fullmatch(f))
+        if not ("uv.lock" in files or "requirements.lock" in files): return {}, [], f"o .venv de {name} não tem lock versionado (uv.lock ou requirements.lock)"
+        read = lambda base, f: open(os.path.join(base, f), "rb").read() if os.path.isfile(os.path.join(base, f)) else None
+        if os.path.realpath(d) != os.path.realpath(here) and any(read(d, f) != read(here, f) for f in {*files, *(f for f in os.listdir(d) if REQS.fullmatch(f))}):
+            return {}, [], f"os requirements de {name} no clone principal são diferentes dos desta worktree"
+        ver = re.search(r"^version(?:_info)?\s*=\s*(\d+\.\d+)", open(v + "/pyvenv.cfg", errors="ignore").read(), re.M)
+        if not ver: return {}, [], f"o .venv de {name} não diz a versão do Python"
+        if "uv.lock" in files: cmd = f"rm -rf .venv && uv sync -q --frozen --python {ver[1]}"
+        else:
+            reqs = [f for f in ("requirements.txt", "requirements-dev.txt") if f in files]
+            pick = " ".join(f"-r {f}" for f in reqs) + " -c requirements.lock" if reqs else "-r requirements.lock"
+            cmd = f"rm -rf .venv && uv venv -q --python {ver[1]} .venv && uv pip install -q --python .venv/bin/python {pick}"
+        venvs[v] = rel
+        steps[rel] = {"dir": rel, "cmd": cmd, "venv": True, "stamp": hashlib.sha1(cmd.encode() + b"".join(read(here, f) or b"" for f in files)).hexdigest()}
+    return venvs, list(steps.values()), ""
+
 def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como foi escrito: arquivo daqui}; cópias None = não pode ir
     tops = {top, os.path.realpath(top)}
     tops |= {"~" + t[len(HOME):] for t in tops if t.startswith(HOME + "/")}
     def inside(p): return any(p == t or p.startswith(t + "/") for t in tops)
     def real(p): return os.path.realpath(HOME + p[1:] if p.startswith("~") else p)
-    if (lack := mirror_lacks(argv, top, cwd or top)): return None, lack
+    venvs, _, why = venv_plan(argv, top, cwd or top)
+    if why: return None, why
+    if (lack := mirror_lacks(argv, top, cwd or top, venvs)): return None, lack
     out = {}
     for i, a in enumerate(argv):  # citados no comando: arquivo pequeno de entrada vai junto; o resto barra
         for m in VPS_PATH.finditer(a):
             p = m[0].rstrip(".:")
-            if inside(p) or p in out or p.rstrip("/") in ("~", "/tmp", "/private/tmp", HOME): continue
+            if inside(p) or under(p, venvs) or p in out or p.rstrip("/") in ("~", "/tmp", "/private/tmp", HOME): continue
             f = real(p)
             if OUT_OPT.search(a[:m.start()] or (argv[i - 1] if i else "")): return None, f"{p}: o job escreve ali"
             if SECRET.match(os.path.basename(f)): return None, f"{p}: parece segredo"
@@ -4047,7 +4095,7 @@ def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como 
         except OSError: return None, f"{p}: ilegível"
         for m in VPS_PATH.finditer(body):
             q = m[0].rstrip(".:")
-            if q.rstrip("/") in ("~", "/tmp", "/private/tmp", HOME) or inside(q) or q in out or real(q) in out.values(): continue
+            if q.rstrip("/") in ("~", "/tmp", "/private/tmp", HOME) or inside(q) or under(q, venvs) or q in out or real(q) in out.values(): continue
             return None, f"{p} cita {q}, que não vai ao Mac"
         if re.search(r"\$\{?HOME\b", body): return None, f"{p} usa $HOME (no Mac é outro)"
     return out, ""
@@ -4129,7 +4177,9 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     if not free and mac_was_bad(conf, key): return no(MAC_BAD)
     if mac_was_bad(conf, "grava " + key): return no(WRITES)
     if not free and mac_kin_bad(conf, k, rel, job.get("command", ""), cwd): return no("os comandos parecidos desta pasta falham no Mac e passam aqui")
-    install = install_plan(top, rel)
+    venvs, envs, _ = venv_plan(list(argv), top, cwd)  # o motivo de ficar já saiu por mac_files
+    if any(mac_was_bad(conf, "venv " + e["stamp"]) for e in envs): return no(VENV_BAD)
+    install = install_plan(top, rel) + envs
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
     try: sim = bool(re.search(conf["macLockRx"], text))
@@ -4137,7 +4187,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     miss = mac_missing(top, head, (hit.get("have") or []) + mac_heads(mkey))
     get = int(get_s(miss, "origin" if miss and by_origin(conf, miss) else "vps"))
     return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
-            "files": files, "sim": sim, "argv": list(argv),
+            "files": files, "sim": sim, "argv": list(argv), "venvs": venvs,
             "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
             "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get})}
 
@@ -4166,7 +4216,9 @@ def by_origin(conf, size):  # busca no origin, e não num pacote daqui: passa do
 def mac_subs(src, mirror):  # [(como foi escrito aqui, caminho no Mac)], o mais longo primeiro: a raiz do repo e cada cópia
     tops = {src["top"], os.path.realpath(src["top"])}
     tops |= {"~" + t[len(HOME):] for t in tops if t.startswith(HOME + "/")}
-    pairs = [(t, mirror) for t in tops] + [(p, f"{mirror}/.git/vh-extra/{i}-{os.path.basename(f)}") for i, (p, f) in enumerate(sorted(src["files"].items()))]
+    venvs = {v: os.path.join(mirror, r, ".venv") for v, r in src.get("venvs", {}).items() if not under(v, tops)}
+    venvs.update({"~" + v[len(HOME):]: m for v, m in venvs.items() if v.startswith(HOME + "/")})
+    pairs = [(t, mirror) for t in tops] + [*venvs.items()] + [(p, f"{mirror}/.git/vh-extra/{i}-{os.path.basename(f)}") for i, (p, f) in enumerate(sorted(src["files"].items()))]
     return sorted(pairs, key=lambda x: -len(x[0]))
 def subst(text, pairs): return re.sub("|".join(re.escape(a) + r"(?=[/\s'\"`;|&<>()$,]|$)" for a, _ in pairs), lambda m: dict(pairs)[m[0]], text) if pairs else text
 
@@ -4370,9 +4422,12 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
           raise ValueError(prep_error(err.decode(errors="replace")) or f"código {rc}")
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
         PREP_WHY[0] = why = f"passou de {e.timeout:g}s (estimativa {src['setupS']}s)" if isinstance(e, subprocess.TimeoutExpired) else str(e)
+        if rc == 7:  # só este ambiente: os outros jobs do repositório seguem indo
+            PREP_WHY[0] = why = f"{VENV_BAD} ({why})"
+            save(f"{Q}/mac-bad.json", json.dumps({**state_json("mac-bad.json"), **{"venv " + e["stamp"]: time.time() for e in src["install"] if e.get("venv")}}))
         print(f"vps-heavy: preparo no Mac falhou ({why}); seguindo na VPS", file=sys.stderr, flush=True)
         decision_write({"t": int(time.time()), "pid": os.getpid(), "code": "mac-prep", "repo": repo_key(src["url"]), "why": why, "cmd": " ".join(src["argv"])[:80]})
-        if rc != 4: prep_note(src, t0, why)  # 4: trava ou espelho ocupado, não é defeito do repositório
+        if rc not in (4, 7): prep_note(src, t0, why)  # 4: trava ou espelho ocupado, não é defeito do repositório
         setup = state_json("mac-setup.json")
         if setup.get(key, {}).pop("head", None): save(f"{Q}/mac-setup.json", json.dumps(setup))  # espelho sumiu: o próximo envio manda tudo
         os.close(lock); return None

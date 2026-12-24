@@ -3764,10 +3764,23 @@ try:
     extra = os.path.join(mirror, ".git", "vh-extra"); shutil.rmtree(extra, ignore_errors=True); os.makedirs(extra)
     pairs = [(a, mirror + b) for a, b in q.get("subs", [])]
     rx = re.compile("|".join(re.escape(a) + r"(?=[/\s'\"`;|&<>()$,]|$)" for a, _ in pairs)) if pairs else None
+    def there(text): return rx.sub(lambda m: dict(pairs)[m[0]], text) if rx else text
+    def put(src, dst):
+        with open(src, "rb") as f: body = f.read()
+        mode, at = os.stat(src).st_mode & 0o777, os.stat(src).st_mtime
+        with open(dst, "wb") as f: f.write(there(body.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape"))
+        os.chmod(dst, mode)
     for n in sorted(os.listdir(os.path.join(tmp, "extra"))) if os.path.isdir(os.path.join(tmp, "extra")) else []:
-        src = os.path.join(tmp, "extra", n); body = open(src, "rb").read()
-        if rx: body = rx.sub(lambda m: dict(pairs)[m[0]], body.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape")
-        open(os.path.join(extra, n), "wb").write(body); os.chmod(os.path.join(extra, n), os.stat(src).st_mode & 0o777)
+        src, dst = os.path.join(tmp, "extra", n), os.path.join(extra, n)
+        if not os.path.isdir(src): put(src, dst); continue
+        shutil.move(src, dst)  # pasta inteira, com os links
+        for d, dirs, names in os.walk(dst):
+            for x in names + dirs:
+                f = os.path.join(d, x)
+                if os.path.islink(f):
+                    to = os.readlink(f)
+                    if there(to) != to: os.remove(f); os.symlink(there(to), f)
+                elif x in names: put(f, f)
     files = os.path.join(tmp, "files")
     for d, dirs, names in os.walk(files):
         for n in names + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
@@ -3919,7 +3932,10 @@ def op_mac_probe(cwd):
 # caminho absoluto desta VPS num argumento ou num script copiado (no Mac o home é outro e o /tmp é outro)
 VPS_PATH = re.compile(r"(?<![\w.$}-])(?:" + re.escape(HOME) + r"|~|/tmp|/private/tmp)(?:/[^\s'\"`;|&<>()$,]*)?(?![^\s'\"`;|&<>()$,])")
 OUT_OPT = re.compile(r"(?:^|[\s;|&(])(?:-o|\d?>>?|&>|tee(?:\s+-a)?|--(?:out|output|report|json-out|outfile|log-file)[\w-]*)(?:=|\s*)$", re.I)
-SECRET = re.compile(r"\.env(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$|id_(rsa|ed25519|ecdsa)")
+SECRET = re.compile(r"\.env(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$|id_(rsa|ed25519|ecdsa)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|credentials|kubeconfig")
+SECRET_DIR = re.compile(r"/\.(?:ssh|aws|gnupg|config|claude|codex|kube|docker|gcloud)(?:/|$)")  # credenciais: nada daqui vai
+ROOT_OPT = re.compile(r"(?:^|\s)--root(?:=|\s+)[\"']?$")  # só a raiz de um executor de testes: pasta que um script usa costuma receber saída
+CONFIG_FILE = re.compile(r"\.config\.(?:[cm]?[jt]s|json)$")
 
 def mirror_lacks(argv, top, cwd, venvs=()):  # "motivo" se o comando cita um arquivo daqui que não chega ao espelho: ignorado pelo git, ou fora da worktree por caminho relativo
     tops, seen = {top, os.path.realpath(top)}, {}
@@ -4071,6 +4087,21 @@ def venv_plan(argv, top, cwd):  # ({.venv citado: pasta dele no repo}, passos de
         steps[rel] = {"dir": rel, "cmd": cmd, "venv": True, "stamp": hashlib.sha1(cmd.encode() + b"".join(read(here, f) or b"" for f in files)).hexdigest()}
     return venvs, list(steps.values()), ""
 
+def folder_lacks(d, tops, conf):  # por que a pasta não vai; "" = vai
+    size = 0
+    for base, dirs, files in os.walk(d):  # não segue links
+        links = [x for x in dirs if os.path.islink(os.path.join(base, x))]
+        if ".git" in dirs or ".git" in files: return "é um repositório git"
+        if "node_modules" in dirs and "node_modules" not in links: return "tem node_modules próprio"
+        for x in files + links:
+            f = os.path.join(base, x)
+            if SECRET.match(x): return "tem arquivo que parece segredo"
+            if os.path.islink(f):
+                if not under(os.path.realpath(f), tops): return "tem link para fora da worktree"
+            else: size += os.lstat(f).st_size
+        if size > conf["macCopyMaxKB"] << 10: return "maior que macCopyMaxKB"
+    return ""
+
 def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como foi escrito: arquivo daqui}; cópias None = não pode ir
     tops = {top, os.path.realpath(top)}
     tops |= {"~" + t[len(HOME):] for t in tops if t.startswith(HOME + "/")}
@@ -4086,11 +4117,14 @@ def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como 
             if inside(p) or under(p, venvs) or p in out or p.rstrip("/") in ("~", "/tmp", "/private/tmp", HOME): continue
             f = real(p)
             if OUT_OPT.search(a[:m.start()] or (argv[i - 1] if i else "")): return None, f"{p}: o job escreve ali"
-            if SECRET.match(os.path.basename(f)): return None, f"{p}: parece segredo"
+            if SECRET.match(os.path.basename(f)) or SECRET_DIR.search(f): return None, f"{p}: parece segredo"
+            if os.path.isdir(f) and ROOT_OPT.search(a[:m.start()] or (argv[i - 1] + " " if i else "")):
+                if why := folder_lacks(f, tops, conf): return None, f"{p}: {why}"
+                out[p] = f; continue
             if not os.path.isfile(f): return None, f"{p}: não é arquivo comum"
             if os.path.getsize(f) > conf["macCopyMaxKB"] << 10: return None, f"{p}: maior que macCopyMaxKB"
             out[p] = f
-    for p, f in list(out.items()):  # script copiado não pode citar outro caminho daqui que não foi junto
+    for p, f in [(p, g) for p, d in out.items() for g in ([os.path.join(d, x) for x in os.listdir(d) if CONFIG_FILE.search(x) and os.path.isfile(os.path.join(d, x))] if os.path.isdir(d) else [d])]:  # script ou configuração copiados não podem citar outro caminho daqui que não foi junto
         try: body = open(f, errors="ignore").read()
         except OSError: return None, f"{p}: ilegível"
         for m in VPS_PATH.finditer(body):
@@ -4257,7 +4291,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
                 if not same: z("update-ref", "-d", src["bref"])
             t.add(bundle, "head.bundle")
         for p in here: t.add(os.path.join(top, p), "files/" + p, recursive=False)
-        for i, (_, f) in enumerate(sorted(src["files"].items())): t.add(f, f"extra/{i}-{os.path.basename(f)}", recursive=False)
+        for i, (_, f) in enumerate(sorted(src["files"].items())): t.add(f, f"extra/{i}-{os.path.basename(f)}", recursive=os.path.isdir(f))
     return deleted, refs
 
 MIRROR_MARK = "\0mirror\0"  # mac_subs sem saber o caminho do espelho: o MAC_PREP põe o dele no lugar

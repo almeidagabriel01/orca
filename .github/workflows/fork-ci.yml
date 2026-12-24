@@ -231,6 +231,7 @@ jobs:
             mac-venv.py
             mac-preparo.py
             mac-par.py
+            mac-pasta.py
             mac-portao.py
             mac-puxa.py
             conteiner-dono.py

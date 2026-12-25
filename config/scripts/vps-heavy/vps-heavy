@@ -4576,7 +4576,8 @@ for p in map(os.path.expanduser, q["locks"]):
         with open(p) as f:
             try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError: sims.append("trava " + p)
-ps = [l.strip().split(None, 1) for l in subprocess.run(["ps", "-Ao", "pcpu=,args="], capture_output=True, text=True).stdout.splitlines() if "q = json.loads(sys.stdin.read())" not in l and len(l.split()) > 1]
+own = re.compile(r"q = json\.loads\(sys\.|^\s*\S+\s+(?:\S*/)?python[\d.]*\s+\S*/(?:vps-)?heavy\s", re.I)
+ps = [l.strip().split(None, 1) for l in subprocess.run(["ps", "-Ao", "pcpu=,args="], capture_output=True, text=True).stdout.splitlines() if len(l.split()) > 1 and not own.search(l)]  # nem a sonda, nem o preparo, nem um wrapper daqui: citam simulador no texto, sem usar
 m = re.search(q["rx"], "\n".join(a for _, a in ps), re.M)
 m = m or next((re.search(q["client"], a) for c, a in ps if q.get("client") and float(c.replace(",", ".")) >= q["clientPct"] and re.search(q["client"], a)), None)
 if m: sims.append("simulador ou emulador em uso (" + m[0].strip()[:40] + ")")

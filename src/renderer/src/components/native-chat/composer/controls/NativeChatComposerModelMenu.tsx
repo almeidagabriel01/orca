@@ -11,7 +11,7 @@ export function NativeChatComposerModelMenu({
   ...picker
 }: NativeChatSessionOptionPickersProps & { nineRouter: boolean }): React.JSX.Element {
   const t = useTranslate()
-  const { harnessSwitch, snapshot } = picker
+  const { harnessSwitch } = picker
   if (nineRouter && !harnessSwitch) {
     return <NativeChatNineRouterNotice besideMenu={false} />
   }
@@ -22,7 +22,6 @@ export function NativeChatComposerModelMenu({
         {...picker}
         {...(nineRouter && harnessSwitch
           ? {
-              snapshot: snapshot.filter(({ category }) => category === 'model'),
               harnessSwitch: {
                 ...harnessSwitch,
                 targetModelLabel: t(

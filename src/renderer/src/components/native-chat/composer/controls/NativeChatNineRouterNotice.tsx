@@ -31,7 +31,7 @@ export function NativeChatNineRouterNoticeView({
       )}
     >
       <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-      <span className="truncate">
+      <span className="truncate" data-composer-label>
         {t(
           'components.native-chat.nineRouter.unreachable',
           '9router unreachable on 127.0.0.1:20128'

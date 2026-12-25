@@ -243,14 +243,18 @@ def main(t):
         ok("o job do Mac saiu sem rodar", until(lambda: not macjob(), 10), macjob())
         ok("o job do Mac que já rodava segue lá", mhold.poll() is None)
         # chamado de volta, e a vaga daqui some no caminho: não fica preso aqui por macAgainS, vai de novo logo
-        vhold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "--", "sleep", "120"], cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        vhold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "--group", "banco", "--", "sleep", "120"], cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         ok("a VPS enche de novo", until(lambda: running(state, vhold.pid), 30)); (mark / "pwd").unlink(missing_ok=True)
         w = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "bash", "scripts/build.sh"], cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
         me = lambda: json.loads((state / f"jobs/{w.pid}.json").read_text()) if (state / f"jobs/{w.pid}.json").exists() else {}
         ok("o segundo espera na fila do Mac", until(lambda: macjob().get("status") == "waiting" or (me().get("status") == "waiting" and not (Path(s["MOVE"]) / str(w.pid)).exists() and (Path(s["MOVE"]) / str(w.pid)).write_text(json.dumps(req)) and False), 60), macjob())
+        prior = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "--group", "banco", "--", "sleep", "61"], cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        ok("outro espera aqui, na frente", until(lambda: str(prior.pid) in s["read_order"](), 20)); prior_ahead = s["read_order"]()
         time.sleep(1); (state / "config/max-jobs").write_text("2"); until(lambda: (Path(s["MOVE"]) / f"{w.pid}.back").exists(), 60); (state / "config/max-jobs").write_text("1")
-        ok("voltou e aqui já não cabe", until(lambda: me().get("status") == "waiting", 40), me())
-        ok("pode ir de novo logo, e não em macAgainS", until(lambda: me().get("macAfter"), 10) and me()["macAfter"] - time.time() <= conf["macProbeGapS"] + 6, me()); mhold.kill()
+        ok("voltou e aqui já não cabe", until(lambda: me().get("status") == "waiting", 40), me()); ok("entra na frente de quem já esperava", s["read_order"]()[:1] == [str(w.pid)], (prior_ahead, s["read_order"]())); prior.kill()
+        ok("pode ir de novo logo, e não em macAgainS", until(lambda: me().get("macAfter"), 10) and me()["macAfter"] - time.time() <= conf["macProbeGapS"] + 6, me())
+        ok("vai de novo", until(lambda: macjob().get("status") == "waiting" and me().get("macWaitAt"), 60), me()); (state / "config/max-jobs").write_text("2"); time.sleep(8)
+        ok("e não é chamado outra vez antes de macAgainS", not (Path(s["MOVE"]) / f"{w.pid}.back").exists() and me().get("status") == "moved", me()); (state / "config/max-jobs").write_text("1"); mhold.kill()
         rc = w.wait(60); ok("rodou no Mac na segunda ida, com a VPS ainda cheia", rc == 0 and (mark / "pwd").read_text().strip() != str(repo) and vhold.poll() is None, (rc, w.stderr.read().decode()[-600:]))
     finally:
         for p in (mhold, vhold):

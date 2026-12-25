@@ -151,7 +151,8 @@ exec sleep 60
     def made_from_example():  # `[ -f .env ] || cp .env.example .env`: não lê valor real, se o daqui é o próprio exemplo versionado
         git = lambda *a: subprocess.run([*GIT, "-C", str(repo), *a], check=True); (repo / ".env.example").write_text("PORTA=1\n"); git("add", "-A"); git("commit", "-qm", "exemplo")
         makes = "[ -f .env ] || cp .env.example .env\nsh check.sh\n"; real = lambda x: (repo / ".env").write_text(x)
-        real("PORTA=1\n"); goes(*sh(makes)); goes(*sh("[[ -f .env ]] || cp .env.example .env; sh check.sh")); goes(*sh("rm -f .env; sh check.sh")); stays("segredo", *sh(makes + "cat .env")); stays("segredo", *sh("cp .env copia; sh check.sh"))
+        real("PORTA=1\n"); goes(*sh(makes)); goes(*sh("[[ -f .env ]] || cp .env.example .env; sh check.sh")); stays("segredo", *sh("[ -f .env ] || exit 0; sh check.sh")); stays("segredo", *sh("[ -f .env ] && sh check.sh")); stays("segredo", *sh(makes + "cat .env")); stays("segredo", *sh("cp .env copia; sh check.sh"))
+        (repo / ".env").chmod(0); stays("segredo", *sh(makes)); (repo / ".env").chmod(0o644)
         real("PORTA=9\n"); stays("segredo", *sh(makes)); (repo / ".env").unlink(); goes(*sh(makes)); git("reset", "-q", "--hard", "HEAD~1")
     check("arquivo de segredo só testado e criado do exemplo versionado, igual a ele: vai; com valor próprio ou lido: fica", made_from_example)
     def hidden_home():
@@ -231,6 +232,14 @@ exec sleep 60
         assert bring(o / "package.json")[0][1] == s["CODE_LEFT"] and (o / "package.json").read_text() == "dele\n"
         base["roots"].append(str(home)); assert bring(home / ".bashrc") and not (home / ".bashrc").exists()
     check("volta: nada do que já existia aqui se perde", never_lose)
+    def broken_files():  # um arquivo que não grava não derruba o job nem os outros; credencial não fica nem guardada
+        base = {"top": str(repo), "roots": [str(out_dir)], "files": {}, "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}; bring = lambda **f: s["mac_bring"](base, {k.replace("__", "/"): (v, 0o644) for k, v in f.items()})
+        (out_dir / "pai").write_text("arquivo\n"); (out_dir / "fechado.json").write_text("abc"); (out_dir / "fechado.json").chmod(0)
+        left = bring(**{f"{out_dir}/pai/a.log": b"x", f"{out_dir}/fechado.json": b"xyz", f"{out_dir}/zz.log": b"ok"}); (out_dir / "fechado.json").chmod(0o644)
+        assert {Path(p).name for p, *_ in left} == {"a.log", "fechado.json"} and not [c for *_, c in left if c] and (out_dir / "zz.log").read_text() == "ok" and (out_dir / "pai").read_text() == "arquivo\n", left
+        left = bring(**{f"{home}/.ferramenta/config/default.toml": b"oauth_token = x", f"{home}/solto/cfg.ts": f"const k = '{KEY}'".encode()}); assert len(left) == 2 and not [c for *_, c in left if c], left
+        assert not [f for f in (state / "mac-back").rglob("*") if f.name in ("default.toml", "cfg.ts")]
+    check("volta: arquivo que não grava é só relatado; credencial não é guardada", broken_files)
     def append_and_new():
         a = script("ap/a.sh", f'cd {repo}\nsh check.sh\necho dois >> "$(dirname "$0")/h.jsonl"; echo dois >> saida-h.jsonl\n[ -e novo-rel.txt ] || echo novo > novo-rel.txt\n'); (out_dir / "ap/h.jsonl").write_text("um\n"); (repo / "saida-h.jsonl").write_text("um\n")
         err = far(("bash", a), "test mac \n"); assert (out_dir / "ap/h.jsonl").read_text() == (repo / "saida-h.jsonl").read_text() == "um\ndois\n" and (repo / "novo-rel.txt").read_text() == "novo\n", err
@@ -274,6 +283,23 @@ exec sleep 60
         assert "agent/a.txt" in str(json.loads((state / "mac-bad.json").read_text())), err
         (state / "mac-bad.json").unlink()
     check("verde que mudou código versionado no Mac vale, com o nome do arquivo e a cópia guardada", code_changed)
+    def no_answer():  # a conferência cai: uma vez, o verde vale; duas, repete aqui e diz por quê
+        ssh = (bin_ / "ssh").read_text(); n = t / "quedas"; a = script("queda.sh", f'cd {repo}\nsh check.sh\n')
+        try:
+            for fail in (1, 9):
+                go.unlink(missing_ok=True); n.write_text(""); redo = len(events("mac-redo"))
+                tool(bin_ / "ssh", f"""case "$*" in *vh-extra.stamp*got*|*'extra + ".stamp"'*) echo x >> {n}; touch {go}; [ $(wc -l < {n}) -gt {fail} ] || exit 1;; esac\n""" + ssh.split("\n", 1)[1])
+                code, out, err = run("bash", a); again = events("mac-redo")[redo:]
+                assert (code, out) == (0, "test mac \n" if fail == 1 else "test mac \ntest vps \n") and len(n.read_text().split()) == 2 and (not again if fail == 1 else "conferir" in again[0]["why"]), (fail, code, out, again, n.read_text(), err[-600:])
+        finally: (bin_ / "ssh").write_text(ssh)
+        redo = len(events("mac-redo")); code, out, err = twice("echo 'bash: git: command not found'; exit 0", "verde-sem.sh"); assert out.endswith("aqui\n") and "git" in events("mac-redo")[redo]["why"], (out, err[-600:]); (state / "mac-bad.json").unlink(missing_ok=True)
+    check("Mac mudo na conferência, ou falta de programa: só então o verde repete, com o motivo", no_answer)
+    def side_files():  # código grande não é o produto: não anula; segredo versionado não volta, e o comando roda aqui da próxima vez
+        (state / "config/native.json").write_text(json.dumps({**native, "macBackMaxMB": 1})); go.unlink(missing_ok=True)
+        try: code, out, err = run("bash", script("lado.sh", f"cd {repo}\nhead -c 2000000 /dev/zero > agent/a.txt\nsh check.sh\n"))
+        finally: (state / "config/native.json").write_text(json.dumps(native))
+        assert (code, out) == (0, "test mac \n") and "grande demais" in err and "agent/a.txt" in str(json.loads((state / "mac-bad.json").read_text())), (code, out, err[-900:]); (state / "mac-bad.json").unlink()
+    check("código grande mudado no Mac não anula o verde", side_files)
     def too_big():  # o produto não cabe na volta: o verde não vale o mesmo, e o registro diz por quê
         (state / "config/native.json").write_text(json.dumps({**native, "macBackMaxMB": 1}))
         try: code, out, err = twice("head -c 2000000 /dev/zero > saida-grande.bin; exit 0", "grande-volta.sh")

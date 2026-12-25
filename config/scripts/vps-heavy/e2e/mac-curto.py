@@ -103,7 +103,7 @@ def main(t, part):
     def quem_fica():
         def fica(name, want):  # want: trecho do motivo; None: nem é candidato
             req, why = move(); ok(name, req is None and (why is None if want is None else want in (why or "")), (req, why))
-        old = setup.read_text(); warm = json.loads(old); warm[f"{src()['key']}/s0"]["s"] = 60; setup.write_text(json.dumps(warm))  # folga de 40 s: máquina lenta não muda o resultado
+        old = setup.read_text(); warm = json.loads(old); warm[f"{src()['key']}/s0"]["w"] = 60; setup.write_text(json.dumps(warm))  # folga de 40 s: máquina lenta não muda o resultado
         job(); ends(20)
         req, why = move(); setup.write_text(old); ok("a vaga rápida sai antes do preparo: fica", req is None and "termina antes aqui" in (why or ""), (req, why))
         ends(300); job(lastWait=None); fica("ainda não esperou: fica", None)

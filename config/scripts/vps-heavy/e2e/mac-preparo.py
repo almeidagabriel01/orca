@@ -7,7 +7,7 @@ from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
 GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
-PARTS = ("pacote", "prazo", "livre", "abriu", "presa", "teto", "sobra"); SLOW = 25
+PARTS = ("pacote", "prazo", "livre", "abriu", "larga", "presa", "teto", "sobra"); SLOW = 25
 FAILED = []
 def ok(name, cond, extra=""):
     print(f"{'PASS' if cond else 'FAIL'} {name}" + ("" if cond else f" {str(extra)[:700]}"), flush=True)
@@ -22,7 +22,12 @@ FAKE_SSH = r'''#!/usr/bin/env python3
 import os, subprocess, sys
 if "mac-fake" not in sys.argv: sys.exit(255)
 env = {**os.environ, "SHELL": "/bin/bash", "VPS_HEAVY_NATIVE": "0", "HEAVY_STATE_DIR": os.environ["MAC_STATE"], "NO_MAC": "1", "PYTHONPATH": os.environ["T"] + "/py"}
-sys.exit(subprocess.run(["bash", "-c", sys.argv[-1]], env=env, start_new_session=True).returncode)
+slow = os.environ["T"] + "/slow-net"  # bytes por segundo do envio
+if not os.path.exists(slow) or os.fstat(0).st_size < 1 << 20: sys.exit(subprocess.run(["bash", "-c", sys.argv[-1]], env=env, start_new_session=True).returncode)
+import time
+p = subprocess.Popen(["bash", "-c", sys.argv[-1]], env=env, start_new_session=True, stdin=subprocess.PIPE)
+while (b := os.read(0, int(open(slow).read()) // 10)): p.stdin.write(b); p.stdin.flush(); time.sleep(.1)
+p.stdin.close(); sys.exit(p.wait())
 '''
 # disco do Mac com tamanho fixo (arquivo `disk`, em MB): o livre cai quando os espelhos crescem
 FAKE_DISK = r'''import os, shutil, time, types
@@ -48,6 +53,7 @@ exec "$REAL_GIT" "$@"
 # fila do Orca: com `so-mac`, não dá vaga
 FAKE_ORCA = r'''#!/usr/bin/env bash
 [ "$2" = lease ] || exit 0
+[ -e "$T/orca-lenta" ] && sleep 4
 if [ -e "$T/so-mac" ]; then echo '{"id":"j'$$'","status":"waiting"}'; else echo '{"id":"j'$$'","status":"running"}'; fi
 exec sleep 120
 '''
@@ -90,7 +96,7 @@ def main(t, part):
     def prep_took(n):  # tempo do preparo anterior, fixo: a estimativa não depende da carga da máquina
         st = json.loads(setup.read_text())
         for k in st:
-            if "/s" in k: st[k]["s"] = n
+            if "/s" in k: st[k]["s"] = st[k]["w"] = n
         setup.write_text(json.dumps(st))
     def slow_alive(): return [p for p in (t / "slow.pid").read_text().split() if os.path.exists(f"/proc/{p}")] if (t / "slow.pid").exists() else []
     procs = []
@@ -135,9 +141,21 @@ def main(t, part):
         ok("VPS cheia: prepara o Mac", until(lambda: (t / "slow.pid").exists(), 15), said(o))
         q, o2 = job("--here", "--priority", cmd=["sh", "-c", "echo aqui; exit 0"]); until(lambda: row(q).get("reason"), 8); a = row(p)
         ok("o ls diz há quanto tempo prepara", "preparando o Mac há " in (a.get("reason") or "") and a["wait"]["code"] == "mac-prep", a.get("reason"))
+        with open(s["HIST"], "a") as f: f.write(json.dumps({"t": int(time.time()), "kind": "mac-run", "k": "outro", "runS": 60, "vpsS": 600}) + "\n")
         (state / "fake-mem").write_text("200000"); t0 = time.time()
-        ok("a VPS abriu vaga no meio do preparo: não larga, termina no Mac", until(lambda: p.poll() is not None, SLOW + 40) and f"rodou {t}/mirrors" in said(o) and f"rodou {repo}" not in said(o), (time.time() - t0, said(o)))
+        ok("a VPS abriu vaga no meio do preparo, mas o Mac ainda termina antes: não larga, termina no Mac", until(lambda: p.poll() is not None, SLOW + 40) and f"rodou {t}/mirrors" in said(o) and f"rodou {repo}" not in said(o), (time.time() - t0, said(o)))
         ok("a vaga que abriu aqui é de quem está na fila", until(lambda: q.poll() is not None, 25), (row(q).get("reason"), row(q).get("wait"), row(p).get("wait"), said(o2)))
+
+    def larga():  # a rede é lenta de verdade, e a VPS abre vaga: pelo que este envio mediu, rodar aqui termina antes
+        mirror(); prep_took(15); commit("grande", os.urandom(8 << 20).hex()); (t / "slow-net").write_text("400000"); (state / "fake-est.json").write_text(json.dumps({"vitest": {"durationS": 5, "memMB": 500, "cpu": 1}}))
+        k, _ = job("--here", cmd=["sleep", "60"]); until(lambda: row(k).get("status") == "running", 10); (state / "fake-mem").write_text("100"); p, o = job()
+        going = lambda: subprocess.run(["pgrep", "-f", f"{t}/mirrors"], capture_output=True, text=True).stdout.split()
+        ok("VPS cheia: começa a enviar", until(going, 15), said(o)); time.sleep(4); ok("sem vaga aqui, o envio lento segue", going() and p.poll() is None and "larg" not in said(o), said(o))
+        (t / "orca-lenta").write_text(""); (state / "fake-mem").write_text("200000"); ok("abriu vaga aqui e o resto do envio demora mais que o job: larga e roda aqui, sem ir de novo enquanto a fila do Orca responde", until(lambda: p.poll() is not None, 25) and f"rodou {repo}" in said(o), said(o))
+        ok("largar mata o envio e limpa o parcial no Mac", until(lambda: not going() and not list((t / "mirrors").glob("*/*/*/tmp*")), 5), (going(), list((t / "mirrors").glob("*/*/*"))))
+        ok("largar não conta como falha, e o registro diz por quê", s["prep_fails"]() == {} and '"ev": "mac-drop"' in (state / "brake.log").read_text() and "falhou" not in said(o), said(o))
+        net = json.loads(setup.read_text())["_net"]["vps"]; ok("a próxima previsão usa a velocidade medida neste envio", 200000 < net < 500000, net)
+        (t / "slow-net").write_text("2000000"); d, why = mirror(); v = next(v for x, v in json.loads(setup.read_text()).items() if "/s" in x); ok("o preparo seguinte passa, e o tempo do envio não conta como custo fixo do espelho", d and v["s"] >= 5 and v["w"] <= v["s"] - 3, (d, why, v))
 
     def presa():  # sem histórico, o job que prepara o Mac parecia "subindo" e segurava o seguinte
         commit("b"); (state / "fake-est.json").write_text("{}"); (t / "so-mac").write_text(""); (t / "slow").write_text(""); p, o = job()
@@ -203,11 +221,11 @@ def main(t, part):
         os.utime(root / "recente/s0", (time.time() + 60,) * 2); fd = os.open(root / "travado/s0", os.O_RDONLY); fcntl.flock(fd, fcntl.LOCK_EX); mirror()
         ok("preparo que ainda não criou o vh-busy: a trava da pasta e a data do uso seguram", names("travado") == names("recente") == ["s0"], (names("travado"), names("recente"))); os.close(fd)
         mirror(); ok("solta a trava, a sobra sai", names("travado") == [] and names("recente") == ["s0"], (names("travado"), names("recente")))
-        st = json.loads(setup.read_text()); x = {**src(), "install": [{"dir": "", "cmd": "true", "stamp": "novo"}], "stamp": "novo"}; st[f"{key}/s0"]["s"] = 1; setup.write_text(json.dumps({k: v for k, v in st.items() if k == f"{key}/s0"}))
+        st = json.loads(setup.read_text()); x = {**src(), "install": [{"dir": "", "cmd": "true", "stamp": "novo"}], "stamp": "novo"}; st[f"{key}/s0"]["s"] = st[f"{key}/s0"]["w"] = 1; setup.write_text(json.dumps({k: v for k, v in st.items() if k == f"{key}/s0"}))
         lim = lambda k: s["prep_limit"](conf, {**x, "setupS": 1}, k); ok("espelho que vai instalar tem prazo de preparo frio, mesmo com a estimativa de um quente", lim(f"{key}/s0") == lim(f"{key}/s7") == min(conf["macPrepTimeoutS"], 3 * conf["macColdS"]), (lim(f"{key}/s0"), lim(f"{key}/s7")))
         settled(); d, why = mirror(); ok("o espelho limpo continua servindo", d and git("-C", d, "rev-parse", "HEAD") == git("-C", repo, "rev-parse", "HEAD"), why)
 
-    try: {"teto": teto, "sobra": sobra, "pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "presa": presa}[part]()
+    try: {"teto": teto, "sobra": sobra, "pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "larga": larga, "presa": presa}[part]()
     except Exception as e: ok(part, False, f"{type(e).__name__}: {e}")
     finally:
         for p in procs:

@@ -3806,13 +3806,21 @@
         "description": "Least time between two drops.",
         "label": "Seconds between decreases"
       },
-      "macAllow": {
-        "description": "Only commands that match can go to the Mac.",
-        "label": "Commands the Mac may run (regex)"
+      "macAgainS": {
+        "description": "A job that came back from the Mac without a result waits this long here before it may go again.",
+        "label": "Wait after coming back from the Mac"
       },
-      "macBadDays": {
-        "description": "After an environment failure the project is not sent for this long.",
-        "label": "Days a bad project stays on the VPS"
+      "macBack": {
+        "description": "A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. It may go again after macAgainS.",
+        "label": "Bring jobs back from the Mac"
+      },
+      "macBackMaxMB": {
+        "description": "Files the job writes on the Mac next to its script, or ignored by git, come back here up to this total. Above it the job runs here.",
+        "label": "Largest result brought back"
+      },
+      "macBadH": {
+        "description": "A command that failed on the Mac because of its environment and passed here stays here for this long. Then it may go again.",
+        "label": "Wait after a Mac environment failure"
       },
       "macCheck": {
         "description": "Before preparing and before starting a job on the Mac, check its locks, simulator or emulator, brake and free memory, whatever the command. Busy: the job stays on the VPS.",
@@ -3831,12 +3839,12 @@
         "label": "Cold start penalty"
       },
       "macCopyMaxKB": {
-        "description": "A file from /tmp or the home folder named in the command (bash /tmp/x.sh) goes with the job to the Mac, with its path changed there, up to this size. Bigger files, folders, outputs and anything the script cites that does not go keep the job on the VPS.",
+        "description": "A file from outside the worktree, or ignored by git, that the command or its scripts use goes with the job to the Mac, with the paths changed there, up to this size. A larger one keeps the job on the VPS.",
         "label": "Largest local file sent with a job"
       },
       "macDeny": {
-        "description": "Commands that match always stay on the VPS.",
-        "label": "Commands never sent to the Mac (regex)"
+        "description": "A command, or a script outside git, that matches stays on the VPS. Everything else may go to the Mac, except secrets, services that only run here, commands whose result belongs here and files that are too large.",
+        "label": "Words that count as publishing (regex)"
       },
       "macDockerWaitS": {
         "description": "How long to wait for Docker to be ready.",
@@ -3845,6 +3853,14 @@
       "macExistsTtlS": {
         "description": "How long the answer \"this project exists on the Mac\" is kept.",
         "label": "Clone check stays valid for"
+      },
+      "macFolderMaxMB": {
+        "description": "A folder the command or its scripts use goes with the job, with everything in it, up to this size.",
+        "label": "Largest folder sent with a job"
+      },
+      "macLateS": {
+        "description": "A job that may go, waits longer than this and finds room on the Mac counts as a queue failure in the list.",
+        "label": "Late to the Mac after"
       },
       "macLockRx": {
         "description": "Only a command that matches waits for the simulator and emulator locks. Others go to the Mac even with a simulator on.",
@@ -3878,13 +3894,17 @@
         "description": "Where mirrors of projects without a clone are kept.",
         "label": "Mirror folder"
       },
+      "macMoveRepos": {
+        "description": "One regex of the origin URL per line. E2E jobs only go to the Mac from these repos, and a manual move-host of them also moves commands that publish.",
+        "label": "Repos the owner may move to the Mac"
+      },
       "macPeer": {
         "description": "ssh alias of the Mac.",
         "label": "Mac peer"
       },
-      "macPrepRetries": {
-        "description": "If preparing the mirror fails (lock, network), the job keeps waiting on the VPS and tries the Mac again up to this many times. 0 tries once.",
-        "label": "Retries of the Mac mirror"
+      "macPrepRetryMaxS": {
+        "description": "The wait between retries never grows past this, and the job never gives up the Mac.",
+        "label": "Longest wait between Mac retries"
       },
       "macPrepRetryS": {
         "description": "Wait before the first retry; it doubles after each failure.",
@@ -3907,8 +3927,8 @@
         "label": "Clone search depth"
       },
       "macVerifyFailure": {
-        "description": "A command that fails on the Mac is run again on the VPS to confirm.",
-        "label": "Re-run a failure on the VPS"
+        "description": "Off: a test that fails on the Mac is the result, and only a failure that looks like the Mac environment (busy port, missing file or program) runs again here. On: every failure runs again here.",
+        "label": "Re-run every failure on the VPS"
       },
       "maxJobs": {
         "description": "The automatic maximum never goes above this or the vps-heavy slots.",

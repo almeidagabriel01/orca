@@ -35,10 +35,10 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
   ),
   num(
     'macCopyMaxKB',
-    1024,
+    20480,
     'mac',
     'Largest local file sent with a job',
-    'A file from /tmp or the home folder named in the command (bash /tmp/x.sh) goes with the job to the Mac, with its path changed there, up to this size. Bigger files, folders, outputs and anything the script cites that does not go keep the job on the VPS.',
+    'A file from outside the worktree, or ignored by git, that the command or its scripts use goes with the job to the Mac, with the paths changed there, up to this size. A larger one keeps the job on the VPS.',
     { min: 0, step: 64, unit: 'KB' }
   ),
   text(
@@ -50,12 +50,52 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     { regex: true }
   ),
   num(
-    'macPrepRetries',
+    'macFolderMaxMB',
+    20,
+    'mac',
+    'Largest folder sent with a job',
+    'A folder the command or its scripts use goes with the job, with everything in it, up to this size.',
+    { min: 1, step: 1, unit: 'MB' }
+  ),
+  num(
+    'macBackMaxMB',
+    50,
+    'mac',
+    'Largest result brought back',
+    'Files the job writes on the Mac next to its script, or ignored by git, come back here up to this total. Above it the job runs here.',
+    { min: 1, step: 5, unit: 'MB' }
+  ),
+  num(
+    'macBadH',
     6,
     'mac',
-    'Retries of the Mac mirror',
-    'If preparing the mirror fails (lock, network), the job keeps waiting on the VPS and tries the Mac again up to this many times. 0 tries once.',
-    { min: 0, step: 1 }
+    'Wait after a Mac environment failure',
+    'A command that failed on the Mac because of its environment and passed here stays here for this long. Then it may go again.',
+    { min: 0, step: 1, unit: 'h' }
+  ),
+  num(
+    'macAgainS',
+    300,
+    'mac',
+    'Wait after coming back from the Mac',
+    'A job that came back from the Mac without a result waits this long here before it may go again.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  num(
+    'macLateS',
+    120,
+    'mac',
+    'Late to the Mac after',
+    'A job that may go, waits longer than this and finds room on the Mac counts as a queue failure in the list.',
+    { min: 0, step: 30, unit: 's' }
+  ),
+  num(
+    'macPrepRetryMaxS',
+    900,
+    'mac',
+    'Longest wait between Mac retries',
+    'The wait between retries never grows past this, and the job never gives up the Mac.',
+    { min: 1, step: 60, unit: 's' }
   ),
   num(
     'macPrepRetryS',
@@ -101,7 +141,7 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     true,
     'mac',
     'Bring jobs back from the Mac',
-    'A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. At most one trip there and one back per job.'
+    'A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. It may go again after macAgainS.'
   ),
   num(
     'macProbeGapS',

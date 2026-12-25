@@ -187,11 +187,10 @@ function scriptBlocks(src: string): Map<string, Literal> {
       out.set(prefix[m[1]] + key, literal)
     }
   }
-  for (const m of src.matchAll(/^MAC_(ALLOW|DENY)\s*=\s*([^(\n][^\n]*|\([\s\S]*?\)$)/gm)) {
-    const literal = parseDictBlock(`{"rx": ${m[2]}}`, 0).get('rx')
-    const path = m[1] === 'ALLOW' ? 'macAllow' : 'macDeny'
-    if (out.get(path) === UNKNOWN && literal !== undefined) {
-      out.set(path, Array.isArray(literal) ? literal[0] : literal)
+  for (const m of src.matchAll(/^MAC_DENY\s*=\s*([^(\n][^\n]*|\([\s\S]*?\)$)/gm)) {
+    const literal = parseDictBlock(`{"rx": ${m[1]}}`, 0).get('rx')
+    if (out.get('macDeny') === UNKNOWN && literal !== undefined) {
+      out.set('macDeny', Array.isArray(literal) ? literal[0] : literal)
     }
   }
   return out
@@ -211,7 +210,7 @@ describe('leitor dos blocos do script', () => {
       '          r"|b",',
       '    "calc": 6 * 3600,',
       '    "cond": 1 if LINUX else 2,',
-      '    "nome": MAC_ALLOW,',
+      '    "nome": MAC_DENY,',
       '    "lista": [1, 2],',
       '    "classes": ((r"x", 1, 2), (r"y", 3, 4)),',
       '}',

@@ -3668,6 +3668,12 @@ def install_plan(top, rel):  # [{dir, cmd, stamp}] das pastas com lockfile: da r
             out.append({"dir": d, "cmd": cmd, "stamp": hashlib.sha1(data).hexdigest()}); break
     return out
 
+def unlocked(top, rel):  # da raiz até a pasta do job: a que tem pacote instalado aqui e nenhum lockfile nela nem acima
+    d, locked = top, False
+    for x in ("", *(p for p in rel.split(os.sep) if p)):
+        d = os.path.join(d, x) if x else d; locked = locked or any(os.path.isfile(os.path.join(d, n)) for n, _ in LOCKFILES)
+        if not locked and os.path.isdir(m := os.path.join(d, "node_modules")) and any(n[0] != "." for n in os.listdir(m)): return d.replace(HOME, "~", 1)
+
 def npm_bodies(text, cwd):  # os scripts do package.json que o texto chama
     try: scripts = json.load(open(os.path.join(cwd, "package.json"))).get("scripts", {})
     except Exception: return ""
@@ -3919,11 +3925,28 @@ try:
             if os.path.lexists(dst): os.remove(dst)
             if os.path.islink(src): os.symlink(there(os.readlink(src)), dst)
             else: put(src, dst)
+    def installed(step):  # o que a instalação deixou: nomes dos pacotes e o registro que o gerenciador grava por último. Um job pode estragar isto (npm ci parado no meio)
+        d = os.path.join(mirror, step["dir"]); names, marks = [], {}
+        if step.get("venv"):
+            for b, dirs, _ in os.walk(os.path.join(d, ".venv")):
+                if os.path.basename(b) == "site-packages": names += [x for x in dirs if x.endswith(".dist-info")]; dirs[:] = []
+            return {"names": sorted(names), "marks": marks}
+        base = os.path.join(d, "node_modules")
+        try:
+            for n in os.listdir(base):
+                if n[0] == "@": names += [n + "/" + x for x in os.listdir(os.path.join(base, n))]
+                elif n[0] != ".": names.append(n)
+        except OSError: pass
+        for m in (".package-lock.json", ".modules.yaml", ".yarn-integrity"):
+            try: marks[m] = hashlib.sha1(open(os.path.join(base, m), "rb").read()).hexdigest()
+            except OSError: pass
+        return {"names": sorted(names), "marks": marks}
+    def stamp_of(step): return os.path.join(mirror, ".git", "vh-deps-" + hashlib.sha1((step["dir"] + (" venv" if step.get("venv") else "")).encode()).hexdigest())
     for step in q["install"]:
         d = os.path.join(mirror, step["dir"])
-        stamp = os.path.join(mirror, ".git", "vh-deps-" + hashlib.sha1((step["dir"] + (" venv" if step.get("venv") else "")).encode()).hexdigest())
-        try: done = open(stamp).read() == step["stamp"]
-        except OSError: done = False
+        stamp = stamp_of(step)
+        try: was = json.load(open(stamp)); now = installed(step); done = was["stamp"] == step["stamp"] and was["marks"] == now["marks"] and set(was["names"]) <= set(now["names"])
+        except (OSError, ValueError, TypeError, KeyError): done = False
         if done: continue
         t0 = time.time()
         try: os.remove(stamp)  # instalação pela metade não passa por pronta
@@ -3932,7 +3955,7 @@ try:
         spent += time.time() - t0
         with open(kept + ".new", "w") as f: f.write("\0".join(y for x in ignored() for y in leaves(x)))
         os.replace(kept + ".new", kept)
-        open(stamp, "w").write(step["stamp"])
+        with open(stamp, "w") as f: json.dump({"stamp": step["stamp"], **installed(step)}, f)
     open(os.path.join(mirror, ".git", "vh-extra.stamp"), "w").close()  # o que ficar mais novo que isto nas cópias, o job gravou
     if q["docker"] and sh("docker info >/dev/null 2>&1", mirror, 30):
         # Docker desligado nunca trava: liga o OrbStack e espera
@@ -4264,12 +4287,12 @@ IN_BOX = re.compile(r"\bdocker\s+(?:exec|start|restart|cp|logs|inspect)\s")
 LOCAL_PORT = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\]):(\d{2,5})(?!\d)")
 SERVICE_STEP = r"(?:\S*supabase\S*|docker(?:[ -]compose)?(?:\s+-\S+(?:\s+\S+\.ya?ml)?)*|podman)\s+(?:up|down|start|stop|restart|pull|rm)\b.*"
 PRODUCT_STEP = re.compile(r"(?:(?:npm|pnpm|yarn|bun)\s+(?:ci|i|install|add|rebuild|update)\b.*|uv\s+(?:sync|venv|pip|add|lock)\b.*|pip3?\s+install\b.*|poetry\s+install\b.*|(?:npx\s+)?playwright\s+install\b.*|rm\s.*|" + SERVICE_STEP + ")", re.S)
-INSTALLS = re.compile(r"(?:^|\s)(?:(?:npm|pnpm|yarn|bun)(?:\s+(?:-C|--prefix|--dir|--cwd|--filter)[\s=]\S+|\s+-\S+)*\s+(?:ci|i|install|add|rebuild|update|link|dedupe)(?![\w:-])|yarn\s*$|uv\s+(?:sync|venv|pip|add|lock)\b|(?:pip3?|pipx|poetry|pod|bundle|composer|brew|apt|apt-get|playwright|go|cargo|gem)\s+(?:-\S+\s+)*(?:install|fetch|mod)\b|(?:cargo|go)\s+build\b"
+INSTALLS = re.compile(r"(?:^|\s)(?:(?:npm|pnpm|yarn|bun)(?:\s+(?:-C|--prefix|--dir|--cwd|--filter)\s+(?!-)\S+|\s+-\S+)*\s+(?:ci|i|install|add|rebuild|update|link|dedupe)(?![\w:-])|yarn\s*$|uv\s+(?:sync|venv|pip|add|lock)\b|(?:pip3?|pipx|poetry|pod|bundle|composer|brew|apt|apt-get|playwright|go|cargo|gem)\s+(?:-\S+\s+)*(?:install|fetch|mod)\b|(?:cargo|go)\s+build\b"
                       r"|python[\d.]*\s+-m\s+(?:venv|pip)\b|virtualenv\s|prisma\s+generate\b|patch-package\b|docker\s+(?:build|buildx|load|tag|volume|network)\b|docker\s+run\b(?=.*\s(?:-\w*d\w*|--detach)(?:\s|$))|git\s+(?:-C\s+\S+\s+)?(?:commit|add|merge|rebase|cherry-pick|reset|stash|pull|fetch|tag|worktree|switch|checkout)\b|" + SERVICE_STEP + ")", re.S)  # o efeito fica no host em que roda, e não volta
 LOOKS = re.compile(r"(?:cd|ls|test|\[\[?|echo|printf|cat|grep|rg|du|df|wc|stat|file|find|which|type|command\s+-v|pwd|mkdir|rmdir|rm|cp|mv|ln|touch|chmod|head|tail|sort|uniq|sed|awk|tee|cut|tr|jq|read|wait|trap|exit|return|set|shift|export|local|readonly|declare|source\s+\S*activate|date|sleep|kill|true|false|:"
                    r"|(?:node|npm|npx|pnpm|yarn|bun|python[\d.]*)\s+(?:-v|-V|--version|-e|-p|-c|ls|list|why|config|cache|root|prefix|view|outdated)|git|docker(?!\s+run\b)|time\s*$)(?=\s|$)")
 WORKS = re.compile(r"(?:^|[\s/])(?:vitest|jest|mocha|ava|cypress|pytest|unittest|tox|nox|(?:vue-)?tsc|eslint|oxlint|oxfmt|biome|prettier|stylelint|knip|ruff|black|mypy|pyright|shellcheck|maestro|detox|lighthouse|hyperfine|vite|next|expo|webpack|rollup|turbo|nx|playwright\s+test|(?:go|cargo)\s+(?:test|vet|run|check|clippy|bench)|(?:bun|deno)\s+(?:test|run)|docker\s+run)(?=\s|$)"
-                   r"|(?:^|\s)(?:\S*/)?(?:node|tsx|ts-node|bun|deno|python[\d.]*)\s+(?:-\S+\s+)*[\w./$@{}+-]+\.(?:[cm]?[jt]sx?|py)\b|(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:-\S+\s+)*[\w:.-]*(?:test|lint|check|type|tsc|build|e2e|spec|bench|verify|valid|cover|smoke)", re.S)
+                   r"|(?:^|\s)(?:\S*/)?(?:node|tsx|ts-node|bun|deno|python[\d.]*)\s+(?:-\S+\s+)*[\w./$@{}+-]+\.(?:[cm]?[jt]sx?|py)\b|(?:^|\s)(?:npm|pnpm|yarn|bun|make)\s+(?:run\s+|workspace\s+\S+\s+|(?:-C|--prefix|--dir|--cwd|--filter|-F|-w|--workspace)\s+(?!-)[^\s]+\s+(?=\S)|-\S+\s+)*(?:t(?=\s|$)|[\w:.-]*(?:test|lint|check|type|tsc|build|e2e|spec|bench|verify|valid|cover|smoke))", re.S)
 def shell_steps(code):  # os comandos de um texto de shell, um a um, sem o que está em echo e em <<X
     code = re.sub(r"<<-?\s*[\"']?(\w+)[\"']?([^\n]*)\n.*?\n\s*\1(?=\s|$)", r"\2", code.replace("\\\n", " "), flags=re.S)
     code = re.sub(r"\b(?:echo|printf)\s+(?:\"[^\"]*\"|'[^']*'|[^\s;&|\"')]+|[ \t]+(?![;&|]))*", "echo ", code)
@@ -4283,8 +4306,9 @@ def only_here(cmd, texts, cwd):  # o job instala, liga serviço ou mexe no git, 
         if code in seen: continue
         seen.add(code)
         for x in shell_steps(code):
-            if m := INSTALLS.search(x): hit = hit or " ".join(m[0].split())[:40]; continue
-            if LOOKS.match(x): continue
+            m = INSTALLS.match(re.sub(r"^(?:npx|bunx|pnpm\s+(?:exec|dlx)|yarn\s+dlx)\s+(?:-\S+\s+)*", "", x))
+            if not m and LOOKS.match(x): continue
+            if m := m or not WORKS.search(x) and INSTALLS.search(x): hit = hit or " ".join(m[0].split())[:40]; continue
             todo += [c for n, c in named.items() if re.search(rf"(?:^|[\s/\"'])" + re.escape(n) + r"(?=[\s\"']|$)", x)]
             if body := npm_bodies(x, cwd): todo.append(body)
             elif WORKS.search(x): return ""
@@ -4494,7 +4518,7 @@ def mac_stay(conf, argv, job, why):  # "motivo. Conserto: ..." para quem lançou
 
 def mac_setup(conf, m):  # segundos de preparo, agora: um espelho quente (mesmas dependências, livre e ainda não apagado lá), ou o último criado do zero neste repositório
     st, now = state_json("mac-setup.json"), time.time()
-    warm = [v.get("w", v["s"]) for s, v in st.items() if s.startswith(m["key"] + "/s") and v["stamp"] == m["stamp"] and not v.get("gone") and now - v.get("at", now) < conf["macMirrorDays"] * 86400 and not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock")]
+    warm = [v.get("w", v["s"]) for s, v in st.items() if (s == m["slot"] if m.get("slot") else s.startswith(m["key"] + "/s")) and v["stamp"] == m["stamp"] and not v.get("gone") and now - v.get("at", now) < conf["macMirrorDays"] * 86400 and (m.get("slot") or not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock"))]  # slot: o preparo em curso, que segura a trava dele
     return m["getS"] + int(get_s(m.get("sendB", 0))) + (min(warm) if warm else (st.get("_cold", {}).get(m["key"]) or conf["macColdS"]) if m["stamp"] else 20)
 def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
@@ -4527,6 +4551,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     rel = "" if rel == "." else rel
     key = f"{k} {rel} {job.get('command', '')}"  # o comando exato: a chave do histórico junta scripts diferentes
     install = install_plan(top, rel) + plan["steps"]
+    if bare := unlocked(top, rel): return no(f"{bare}/node_modules: sem lockfile, não dá para instalar igual no Mac")
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
     try: sim = bool(re.search(conf["macLockRx"], text))
@@ -4725,12 +4750,12 @@ PREP_BUSY = (NO_MIRROR, FETCHING, DROPPED)  # não contam como falha do preparo
 def prep_limit(conf, src, key):  # segundos: 3 vezes a estimativa, ou o preparo mais lento já medido neste repositório; nunca passa de macPrepTimeoutS
     setup = state_json("mac-setup.json"); slot = setup.get(key, {})
     slow = max((v["s"] for k, v in setup.items() if k.startswith(src["key"] + "/s")), default=conf["macColdS"])
-    if src["install"] and (slot.get("gone") or slot.get("stamp") != src["stamp"]): slow = max(slow, conf["macColdS"])  # este espelho vai instalar
+    if src["install"] and (slot.get("gone") or slot.get("stamp") != src["stamp"] or "w" not in slot): slow = max(slow, conf["macColdS"])  # este espelho vai instalar
     return min(conf["macPrepTimeoutS"], 3 * max(src["setupS"], slow) + (conf["macDockerWaitS"] if src["docker"] else 0))
 class Dropped(Exception): pass
 def prep_drop(me, conf, src, sent, size, bps, doneAt):  # abriu vaga aqui, e o job termina aqui antes do que falta do preparo mais a ida: guarda a vaga dele e larga
     now, d = time.time(), load(me) or {}
-    if critical_overload() or brake_over() or not d: return False
+    if critical_overload() or brake_over() or not d or d.get("lastWait") == "orca" or now - d.get("macDropAt", 0) < conf["macAgainS"]: return False  # quem a fila do Orca segurava não começaria aqui já
     rest = mac_setup(conf, {**src, "sendB": 0, "getS": src["getS"] if src.get("base") else 0})  # o que vem depois do envio: buscar no origin e instalar
     e = est_of(d); left = ((size - sent) / bps if bps else math.inf) + rest if sent < size else max(0, rest - (now - doneAt))
     here, there = e["durationS"] * slow_factor(), left + mac_dur(d, e["durationS"])
@@ -4790,7 +4815,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
                    "subs": [(a, b.replace(MIRROR_MARK, "")) for a, b in pairs], "rx": subs_rx(pairs), "exclude": excludes(src["top"]), "dirs": src["dirs"], "links": [x for x in src["venvs"].items() if not under(x[0], [src["top"], os.path.realpath(src["top"])])], "dockerWait": conf["macDockerWaitS"],
                    "days": conf["macMirrorDays"], "keep": conf["macMirrorKeep"], "maxGB": conf["macMirrorMaxGB"], "diskShare": conf["macMirrorDiskShare"], "using": mirrors_busy(), "sim": src["sim"], "timeout": limit}
             size = os.fstat(pack.fileno()).st_size
-            rc, out, err = prep_ssh(src["peer"]["alias"], arg, pack, t0 + limit, conf["macProbeGapS"], me and (lambda *a: prep_drop(me, conf, src, *a)))
+            rc, out, err = prep_ssh(src["peer"]["alias"], arg, pack, t0 + limit, conf["macProbeGapS"], me and (lambda *a: prep_drop(me, conf, {**src, "slot": key}, *a)))
         if rc != 6: break
       lines = out.decode(errors="replace").strip().splitlines() or [""]
       path = lines[-1]
@@ -4804,6 +4829,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
         print(f"vps-heavy: {DROPPED}; larguei o preparo no Mac, roda aqui", file=sys.stderr, flush=True)
         os.close(lock); return None
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
+        if isinstance(e, subprocess.TimeoutExpired) and src["install"]: setup = state_json("mac-setup.json"); setup.get(key, {}).pop("w", None); save(f"{Q}/mac-setup.json", json.dumps(setup))  # pode ter reinstalado lá: o próximo tem o prazo de instalação
         PREP_WHY[0] = why = f"passou de {e.timeout:g}s (estimativa {src['setupS']}s)" if isinstance(e, subprocess.TimeoutExpired) else str(e)
         if rc == 7:  # só este ambiente: os outros jobs do repositório seguem indo
             PREP_WHY[0] = why = f"{VENV_BAD} ({why})"
@@ -6065,7 +6091,8 @@ def mac_dur(d, vps_s):  # duração no Mac: as idas da mesma família; sem elas,
     near = [x for c, q, x in rows if c and q] or [x for c, q, x in rows if c] or [x for *_, x in rows]
     return vps_s * (pctl(near[-20:], 0.75) if near else 1.0)  # família dos outros: o lado lento, para não prometer demais
 def vps_room(d, coming=()):  # a VPS começaria este job agora: a mesma conta da admissão, com os que voltam (coming) já rodando e sem os que preparam o Mac
-    p, run = str(d["pid"]), running_jobs() + [{**x, "status": "running", "startedAt": int(time.time()), "slot": 1} for x in coming]
+    p = str(d["pid"]); held = {str(x["pid"]): x for x in [*(load(f[:-5]) or {} for f in os.listdir(JOBS) if f.endswith(".json") and f[:-5] != p), *coming] if x in coming or x.get("pid") and coming_back(x) and alive(x["pid"])}
+    run = running_jobs() + [{**x, "status": "running", "startedAt": int(time.time()), "slot": 1} for x in held.values()]
     if is_fast(d):
         if critical_overload() or prio_hold(d, run) or group_blocker(run)(p) or any(strict_holds(j) and not is_idle(j) for j in run) or any(q != p and not (load(q) or {}).get("macPrep") for q in fast_waiters()): return False
         return sum(is_fast(j) and not is_idle(j) and not j.get("extra") for j in run) < (1 if fast_pressure() else fast_slots())
@@ -6414,6 +6441,18 @@ NO_ENV = re.compile(r"Executable doesn't exist|Cannot connect to the Docker daem
                     r"|ModuleNotFoundError|Cannot find module '[^'\n]*(?:darwin|linux)-|for another platform|: invalid command code|: unknown primary or operator|heap out of memory|(?:Could not resolve host|ENOTFOUND|EAI_AGAIN)|: unbound variable|: illegal option|: unrecognized option|: invalid option|\bAPI[ _]key\b[^\n]{0,40}(?:missing|required|not set|not found)", re.I)
 NO_PROGRAM = re.compile(r"(?:command not found: ([\w.+-]+))|(?:(?:^|[\s:])([\w./+-]+): (?:command )?not found$)|spawn ([\w./+-]+) ENOENT", re.M)
 NO_FILE = re.compile(r"ENOENT[^\n'\"]*['\"]([^'\"\n]+)['\"]|No such file or directory: ['\"]([^'\"\n]+)['\"]|(?:^|[\s:'\"])([^\s:'\"]+)['\"]?: No such file or directory|Cannot find module ['\"]([^'\"\n]+)['\"]|can't open file ['\"]([^'\"\n]+)['\"]", re.M)
+NO_PKG = re.compile(r"Cannot find type definition file for ['\"]([^'\"\n]+)['\"]|Cannot find (?:module|package) ['\"]((?![./])[^'\"\n]+)['\"]")
+def pkg_lost(req, cwd, names):  # o 1º pacote instalado aqui que não está no mesmo lugar do espelho. O Mac mudo conta como falta: repete aqui
+    top = req.get("top") or cwd; at = {top}; d = cwd
+    while under(d, [top]) and d not in at: at.add(d); d = os.path.dirname(d)
+    if not names or not req.get("mirrorPath"): return ""
+    at |= {os.path.join(top, os.path.dirname(f)) for f in (git_out(top, "ls-files", "--", "*/package.json") or "").splitlines()}
+    want = [(n, os.path.relpath(p, top)) for n in sorted(names) for k in ("/".join(n.split("/")[:2 if n[0] == "@" else 1]),) for d in sorted(at) for p in (f"{d}/node_modules/{k}/package.json", f"{d}/node_modules/@types/{k}/package.json") if os.path.isfile(p)]
+    if not want: return ""
+    code = "import json, os, sys\nq = json.loads(sys.argv[1]); print(json.dumps([x for x in q['want'] if not os.path.isfile(os.path.join(q['mirror'], x))]))"
+    try: gone = json.loads(mac_ssh(None, req["alias"], code, {"mirror": req["mirrorPath"], "want": [p for _, p in want]}, None, native_conf_or_def()["macCheckTimeoutS"]).stdout)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError): return want[0][0]
+    return next((n for n, p in want if p in gone), "")
 def mac_env_why(rc, said, req, cwd, home=""):  # a falha é do ambiente do Mac, e não do teste: o que falta lá existe aqui. rc 0: verde que passou por cima de uma falta não vale
     said = mac_unmap(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", said).encode("utf-8", "replace"), req).decode("utf-8", "replace") if req.get("mirrorPath") else said
     if home: said = re.sub(re.escape(home) + r"(?=/)", lambda _: HOME, said)
@@ -6424,6 +6463,7 @@ def mac_env_why(rc, said, req, cwd, home=""):  # a falha é do ambiente do Mac, 
         w = next(filter(None, m.groups())); p = os.path.normpath(os.path.join(cwd, os.path.expanduser(w)))
         mod = m[4] and not w.startswith((".", "/")) and any(os.path.exists(os.path.join(d, "node_modules", w)) for d in (cwd, req.get("top") or cwd))
         if (os.path.exists(p) and not under(p, [f"{req.get('top')}/.git"]) and p not in ("/", cwd)) or mod: return f"{w}: existe aqui e falta no Mac"
+    if lost := pkg_lost(req, cwd, {m[1] or m[2] for m in NO_PKG.finditer(said)}): return f"{lost}: pacote que existe aqui e falta no Mac"
     if rc in (126, 127, 255): return f"o Mac não conseguiu rodar (código {rc})"
     if rc and (m := PORT_BUSY.search(said)): return PORT_WHY
     if rc and (m := NO_ENV.search(said)): return f"falta algo no Mac ({m[0].strip(' :')[:60]})"

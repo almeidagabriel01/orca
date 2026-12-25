@@ -153,6 +153,12 @@ def main(t):
     ok("ele já começou no Mac: não volta, e a vaga é dos outros", turn(macRanAt=now) == "first")
     os.utime(trip, (now - 999, now - 999)); ok("viagem que não terminou no prazo não segura a vaga", turn() == "first")
     ok("quem largou o preparo do Mac tem a vaga guardada até começar", turn(status="waiting", macDropAt=now) == "wait" and s["tick"](str(os.getpid())) == "first" and turn(status="waiting", macDropAt=now - 999) == "first")
+    turn(status="waiting", macDropAt=now); ok("a vaga guardada não é oferecida a outro", not s["vps_room"](job())); turn(status="waiting"); ok("sem ela, há lugar", s["vps_room"](job()))
+    # quem larga o preparo: só com vaga de verdade, e uma vez a cada macAgainS
+    key = s["mac_source"](conf, ["npx", "vitest", "run"], job())["key"]; x = {"key": key, "stamp": "p", "getS": 0, "slot": f"{key}/s0"}; (state / "mac-setup.json").write_text(json.dumps({f"{key}/s0": {"stamp": "p", "s": 4, "w": 4, "at": now}, "_cold": {key: 200}})); hist.write_text(json.dumps({"t": int(now), "kind": "mac-run", "k": "outro", "runS": 80, "vpsS": 100}) + "\n")
+    coming.unlink(); larga = lambda sent=1, bps=1.0, **kw: (job(**kw), s["prep_drop"]("4242", conf, x, sent, 1000, bps, time.time()))[1]; held = s["try_lock"](f"{state}/mirror-{key}-s0.lock")
+    ok("preparo quente quase pronto, com a trava deste job: não larga", not larga(1000)); ok("envio que ainda leva 999 s: larga", larga()); ok("sem velocidade nenhuma: larga", larga(bps=0))
+    ok("largou há pouco: não larga de novo", not larga(macDropAt=time.time())); ok("quem a fila do Orca segurava não larga", not larga(lastWait="orca")); os.close(held); hist.unlink(); coming.write_text("{}")
     trip.unlink(); ok("sem volta marcada, nada é guardado", turn() == "first"); coming.unlink(); (state / "config/max-jobs").unlink(); s["alive"], s["is_wrapper"] = live, wrap
     # quantos e2e juntos: pela máquina, não por um número fixo
     e2e = lambda pid, cmd="bash scripts/web.sh", **kw: {"pid": pid, "status": "running", "group": "e2e", "startedAt": time.time() - 900, "command": cmd, "cwd": str(repo),

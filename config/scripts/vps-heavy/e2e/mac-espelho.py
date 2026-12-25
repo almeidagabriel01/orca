@@ -1,7 +1,7 @@
 """Espelho no Mac sem depender do clone de lá (21/12/2026): trava do simulador ocupada, projeto sem clone, commit que o
 clone só tem numa ref remota (o fetch de refs/* quebrava no APFS: "migrate to reftables") e número de espelhos pelo Mac.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-espelho.py [caminho do vps-heavy]"""
-import fcntl, json, os, runpy, subprocess, sys, tempfile, time
+import fcntl, json, os, runpy, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -83,6 +83,12 @@ def main(t):
     ok("a instalação não roda de novo", vezes() == 1, vezes())
     (d / ".git/vh-kept").unlink(missing_ok=True); put(".dev.vars"); mirror()  # espelho criado por uma versão antiga
     ok("espelho sem a lista da instalação: limpa e instala uma vez", vezes() == 2 and (d / "gerado.ts").exists() and not (d / ".dev.vars").exists(), vezes())
+    marca = d / "node_modules/.package-lock.json"; cria2 = cria + "; mkdir -p node_modules/p1 node_modules/@e/p2; echo {} > node_modules/.package-lock.json"
+    s["install_plan"].__globals__["install_plan"] = lambda top, rel: [{"dir": "", "cmd": cria2, "stamp": "2"}]
+    mirror(); n = vezes(); put("node_modules/do-job/x"); mirror(); ok("dependência inteira, com sobra do job: não instala de novo", vezes() == n, (n, vezes()))
+    marca.unlink(); mirror(); ok("job parado no meio do `npm ci` do espelho: o próximo instala de novo", vezes() == n + 1 and marca.exists(), (n, vezes()))
+    shutil.rmtree(d / "node_modules/@e/p2"); mirror(); ok("pacote que sumiu do espelho: instala de novo", vezes() == n + 2 and (d / "node_modules/@e/p2").exists(), (n, vezes()))
+    marca.write_text("outro"); mirror(); ok("job que instalou outra coisa no espelho: instala de novo", vezes() == n + 3 and marca.read_text() == "{}\n", (n, vezes()))
     lixo = t / "mirrors/.lixo"; end = time.time() + 15
     while time.time() < end and list(lixo.iterdir()): time.sleep(0.2)
     ok("a sobra é apagada do disco", not list(lixo.iterdir()), list(lixo.rglob("*")))

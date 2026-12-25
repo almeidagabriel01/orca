@@ -1,7 +1,7 @@
 """Script de fora da worktree vai ao outro host só quando roda igual lá: segredo escrito no texto não sai, os caminhos de
 dentro dele são trocados, e quem fica diz ao dono como mudar. Sem rede: o `ssh` e o `uv` são falsos e o lado do Mac roda aqui.
 Uso: python3 mac-script.py [caminho do vps-heavy]"""
-import json, os, re, runpy, socket, subprocess, sys, tempfile, time
+import json, os, re, runpy, shutil, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -116,11 +116,12 @@ exec sleep 60
         ci = f"R={repo}\ncd $R && npm ci --prefer-offline --no-audit\ncd $R/agent && npm ci\n"; (repo / "scripts").mkdir(exist_ok=True); (repo / "scripts/monta.sh").write_text("set -e\nnpm ci\n(cd agent && uv sync)\n"); (repo / "scripts/testa.sh").write_text("npx vitest run\n")
         (repo / "package.json").write_text(json.dumps({"scripts": {"prepara": "npm ci && npx prisma generate", "test": "vitest run", "tudo": "npm ci && npm run test"}}))
         for c in ("npm ci --no-audit && ls -d agent/node_modules || (cd agent && npm ci --no-audit)", "npm ci; echo \"pronto; npm test\"", "npm ci && test -d node_modules/vitest && ls node_modules/.bin/jest", "for d in . agent; do (cd $d && npm ci); done", "npm --prefix agent ci && du -sh agent", "npm i -D vitest",
-                  "npx prisma generate", "npm run prepara", "bash scripts/monta.sh", "npm ci && chmod +x scripts/testa.sh", "docker build -t x . && docker images", "cargo build && ls target", "git fetch origin && git log -1", "npm ci && node -v", "scripts/supabase-local.sh run -- npm ci", "npm ci && ./nao-lido", "git fetch origin; docker run -d --name x img", "docker run --rm -d img"): stays("fica nesta máquina", *sh(c))
+                  "npx prisma generate", "npm run prepara", "bash scripts/monta.sh", "npm ci && chmod +x scripts/testa.sh", "docker build -t x . && docker images", "cargo build && ls target", "git fetch origin && git log -1", "npm ci && node -v", "scripts/supabase-local.sh run -- npm ci", "npm ci && ./nao-lido", "npx playwright install", "npm ci && git commit -m 'fix vitest'", "git fetch origin; docker run -d --name x img", "docker run --rm -d img"): stays("fica nesta máquina", *sh(c))
         for n, body in (("inst.sh", ci), ("inst-e-ve.sh", ci + "ls -d node_modules && echo 'npm test'\ncat <<X\nnpx vitest run\nX\n"), ("sobe.sh", "docker compose up -d\nsleep 3\n"), ("git.sh", "git stash\ngit checkout main\n"), ("dentro.sh", f"bash {out_dir}/inst.sh\n")): stays("fica nesta máquina", "bash", script(n, body))
-        for c in ("npm ci && npm test", "npm ci && npx tsc --noEmit", "npm ci && npm run lint", "[ -d node_modules ] || npm ci; npx vitest run", "npm ci && bash scripts/testa.sh", "npm run tudo", "uv sync && uv run pytest -q", "npm ci && node ferramenta.js", "npm ci && npm run build", "cargo build && cargo test", "ls agent", "node ferramenta.js"): goes(*sh(c))
+        for c in ("npm ci && npm test", "npm ci && npx tsc --noEmit", "npm ci && npm run lint", "[ -d node_modules ] || npm ci; npx vitest run", "npm ci && bash scripts/testa.sh", "npm run tudo", "uv sync && uv run pytest -q", "npm ci && node ferramenta.js", "npm ci && npm run build", "cargo build && cargo test", "ls agent", "node ferramenta.js", "pnpm install && pnpm --filter web test", "npm ci && npm --prefix web test", "npm ci && yarn workspace web test", "npm ci && npm t", "npx jest -t 'can npm install'", "npm ci && make test"): goes(*sh(c))
         goes("bash", script("inst-testa.sh", ci + "run() { \"$@\"; }\nrun npx vitest run\n")); goes("bash", script("sobe-testa.sh", "docker compose up -d\nnpx vitest run\n")); goes("bash", script("cont.sh", "git fetch origin\ndocker run --rm img npm test\n"))
         for f in ("scripts/monta.sh", "scripts/testa.sh", "package.json"): (repo / f).unlink()
+        t0 = time.time(); s["only_here"]("pnpm " + "--filter=x " * 40 + "zz", [], str(repo)); assert time.time() - t0 < 1
     check("só instala, liga serviço ou mexe no git, no comando ou num script: fica; se também testa: vai", only_installs)
     def old_results():  # saída de teste velha, fora do .gitignore: não viaja nem pesa na previsão, salvo se o comando a cita
         d = repo / "test-results-velho"; d.mkdir(); (d / "trace.zip").write_bytes(b"\0" * 3_000_000); (repo / "dado-novo.bin").write_bytes(b"\0" * 1_000_000)
@@ -350,6 +351,22 @@ exec sleep 60
                               (1, "expected 1 to be 2", False), (127, "", True), (1, "ModuleNotFoundError: No module named 'x'", True), (1, "Error: Cannot find module '@rollup/rollup-darwin-arm64'", True), (1, "You installed esbuild for another platform", True),
                               (1, "sed: 1: \"a.txt\": invalid command code a", True), (1, "find: -printf: unknown primary or operator", True), (134, "FATAL ERROR: JavaScript heap out of memory", True), (1, "sed is an invalid command", False)): assert bool(w(rc, said, req, str(repo))) == hit, (rc, said, w(rc, said, req, str(repo)))
     check("só parece ambiente o que falta lá e existe aqui", evidence)
+    def package_missing():  # o pacote existe aqui, em qualquer pasta acima da do job, e falta no mesmo lugar do espelho
+        m = home / "espelho-falso"; w = lambda rc, said: s["mac_env_why"](rc, said, {"mirrorPath": str(m), "top": str(repo), "alias": "mac-fake"}, str(repo / "agent"))
+        for f in ("@types/markdown-it", "vitest", "@org/pac"): (repo / "node_modules" / f).mkdir(parents=True); (repo / "node_modules" / f / "package.json").write_text("{}")
+        msgs = ("error TS2688: Cannot find type definition file for 'markdown-it'.", "Error: Cannot find module 'vitest/config'", "Cannot find package '@org/pac' imported from /x/a.mjs", "a.ts(1,1): error TS2307: Cannot find module '@org/pac/sub' or its corresponding type declarations.")
+        (m / "node_modules/@types/markdown-it").mkdir(parents=True)  # a pasta ficou, sem os arquivos
+        for x in msgs: assert "falta no Mac" in w(1, x) and "falta no Mac" in w(0, x), x
+        assert w(1, "Cannot find module 'nao-tem-aqui'") == "" and w(1, "Cannot find module './vizinho-que-nao-existe'") == ""
+        for f in ("@types/markdown-it", "vitest", "@org/pac"): (m / "node_modules" / f).mkdir(parents=True, exist_ok=True); (m / "node_modules" / f / "package.json").write_text("{}")
+        for x in msgs: assert w(1, x) == "", x  # existe nos dois: a falha é do teste
+        shutil.rmtree(repo / "node_modules"); shutil.rmtree(m)
+    check("pacote que existe aqui e falta no espelho: falha de ambiente", package_missing)
+    def unlocked_deps():
+        d = repo / "agent/node_modules/x"; d.mkdir(parents=True); c = ["sh", "../check.sh"]; w = []; src = lambda: s["mac_source"](s["native_conf"](), c, {"cwd": str(repo / "agent"), "argv": c, "command": " ".join(c)}, w)
+        assert src() is None and "sem lockfile" in w[0], w
+        (repo / "package-lock.json").write_text("{}"); w.clear(); assert src(), w; (repo / "package-lock.json").unlink(); shutil.rmtree(repo / "agent/node_modules")
+    check("pasta do job com node_modules e sem lockfile nela nem acima: fica", unlocked_deps)
 
     # ---- prazo, vigia e aviso
     def deadlines():

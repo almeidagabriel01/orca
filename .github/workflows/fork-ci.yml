@@ -197,9 +197,10 @@ jobs:
 
   vps-heavy-e2e:
     name: vps-heavy E2E & job-scheduler
+    # The queue suites run one after another; a green run takes about 20 minutes.
     if: github.repository != 'stablyai/orca'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:

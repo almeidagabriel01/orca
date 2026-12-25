@@ -239,6 +239,9 @@ exec sleep 60
         assert {Path(p).name for p, *_ in left} == {"a.log", "fechado.json"} and not [c for *_, c in left if c] and (out_dir / "zz.log").read_text() == "ok" and (out_dir / "pai").read_text() == "arquivo\n", left
         left = bring(**{f"{home}/.ferramenta/config/default.toml": b"oauth_token = x", f"{home}/solto/cfg.ts": f"const k = '{KEY}'".encode()}); assert len(left) == 2 and not [c for *_, c in left if c], left
         assert not [f for f in (state / "mac-back").rglob("*") if f.name in ("default.toml", "cfg.ts")]
+        for f in ("a.sqlite", "b.sqlite-wal", "c.db"): (out_dir / f).write_text("meu")
+        left = bring(**{f"{out_dir}/{f}": b"mac" for f in ("a.sqlite", "a.sqlite-wal", "b.sqlite", "b.sqlite-wal", "c.db-wal", "novo.sqlite", "novo.sqlite-wal")})
+        assert {Path(p).name for p, *_ in left} == {"a.sqlite", "a.sqlite-wal", "b.sqlite", "b.sqlite-wal", "c.db-wal"} and all(Path(c).read_text() == "mac" for *_, c in left) and (out_dir / "novo.sqlite-wal").read_text() == "mac" and not (out_dir / "b.sqlite").exists() and not (out_dir / "a.sqlite-wal").exists(), left
     check("volta: arquivo que não grava é só relatado; credencial não é guardada", broken_files)
     def append_and_new():
         a = script("ap/a.sh", f'cd {repo}\nsh check.sh\necho dois >> "$(dirname "$0")/h.jsonl"; echo dois >> saida-h.jsonl\n[ -e novo-rel.txt ] || echo novo > novo-rel.txt\n'); (out_dir / "ap/h.jsonl").write_text("um\n"); (repo / "saida-h.jsonl").write_text("um\n")

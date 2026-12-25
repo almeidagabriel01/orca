@@ -256,6 +256,12 @@ def main(t):
         ok("vai de novo", until(lambda: macjob().get("status") == "waiting" and me().get("macWaitAt"), 60), me()); (state / "config/max-jobs").write_text("2"); time.sleep(8)
         ok("e não é chamado outra vez antes de macAgainS", not (Path(s["MOVE"]) / f"{w.pid}.back").exists() and me().get("status") == "moved", me()); (state / "config/max-jobs").write_text("1"); mhold.kill()
         rc = w.wait(60); ok("rodou no Mac na segunda ida, com a VPS ainda cheia", rc == 0 and (mark / "pwd").read_text().strip() != str(repo) and vhold.poll() is None, (rc, w.stderr.read().decode()[-600:]))
+        # o dono manda ao Mac um job que já rodava; ele espera lá e a VPS o chama: recomeça aqui, em vez de sair com 76
+        vhold.kill(); mhold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "sleep", "120"], cwd=t, env=menv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        w = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "bash", "-c", 'echo x >> "$MARK/vezes"; sleep 5'], cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        ok("o Mac cheio, e o job roda aqui", until(lambda: running(mac, mhold.pid) and running(state, w.pid) and (mark / "vezes").exists(), 40))
+        r = subprocess.run([str(SCRIPT), "move-host", str(w.pid), "mac"], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
+        rc = w.wait(100); ok("movido pelo dono enquanto rodava e chamado de volta: roda aqui até o fim", rc == 0 and len((mark / "vezes").read_text().split()) == 2, (rc, r.stdout[-200:], r.stderr[-300:], w.stderr.read().decode()[-600:]))
     finally:
         for p in (mhold, vhold):
             if p.poll() is None: p.kill()

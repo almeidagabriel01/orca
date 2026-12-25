@@ -4117,7 +4117,7 @@ KEY_SHAPE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:[sr]k[-_](?:ant|live
                        r"|sb_secret_[\w-]{16,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}|sbp_\w{30,}|npm_\w{36}|whsec_\w{24,}|SG\.[\w-]{16,}\.[\w-]{30,}|\d{8,10}:AA[\w-]{30,})|\b[Bb]asic\s+(?=[\w+/]*[A-Z])[\w+/]{16,}=*|\bcurl\b[^\n;&|]*\s-u\s*[\"']?[\w.@-]+:(?!\$)[^\s\"']{4,}|\b[Bb]earer\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}")
 KEY_URL = re.compile(r"://[^\s/:@'\"]*:([^\s/@'\"$]+)@([\w.-]+)")  # usuário:senha@servidor de fora
 KEY_NAME = r"(?:TOKEN|SECRET|(?<!by)PASS|PWD|CREDENTIAL|API[-_]?KEY|PRIVATE[-_]?KEY|ACCESS[-_]?KEY|SENHA)[\w-]*"
-KEY_NAMED = re.compile(rf"(?:{KEY_NAME}[\"']?\s*[=:]\s*|--[\w-]*{KEY_NAME}\s+)[\"']?([\w+/=.~!@#%^*-]{{8,}})", re.I)
+KEY_NAMED = re.compile(rf"(?:{KEY_NAME}[\"']?\s*[=:]\s*|--[\w-]{{0,40}}{KEY_NAME}\s+)[\"']?([\w+/=.~!@#%^*-]{{8,}})", re.I)
 FAKE_VALUE = re.compile(r"(?<![A-Za-z0-9])(?:fake|dummy|examples?|exemplo|teste?|local(?:host)?|change-?me|placeholder|x{3,})\d*(?![A-Za-z0-9])", re.I)  # palavra inteira: `Test1234prod` pode ser de verdade
 def key_in(text):  # há uma chave de verdade escrita aqui? Quem chama diz só onde, nunca o valor
     if KEY_SHAPE.search(text) or any(not LOOPBACK.search(m[2]) and not FAKE_VALUE.search(m[1]) for m in KEY_URL.finditer(text)): return True
@@ -6289,6 +6289,7 @@ def mac_unmap(text, req):  # os caminhos do espelho de volta aos daqui
     m = req["mirrorPath"].encode()
     return text.replace(m + b"/.git/vh-extra", b"").replace(m, req["top"].encode())
 def secret_file(p): return bool(SECRET.match(os.path.basename(p)) or FOLDER_SECRET.match(os.path.basename(p)) or SECRET_DIR.search(p))
+DB_SIDE = re.compile(r"-(?:wal|shm|journal)$")
 CODE_LEFT = "é código, e código não volta"
 def mac_bring(req, files):  # grava aqui o que o job gravou lá: [(caminho, por que não voltou, cópia da versão do Mac)]. Nada disto anula o resultado: o teste rodou, só o arquivo fica
     todo, keep, left, top, old = [], [], [], req["top"], f"{Q}/mac-back"; real = os.path.realpath
@@ -6312,6 +6313,9 @@ def mac_bring(req, files):  # grava aqui o que o job gravou lá: [(caminho, por 
             else: keep.append(p)
         if why: left.append((p, why, f"{old}/{os.getpid()}-do-mac{p}"))
         todo.append((left[-1][2] if why else p, body, mode))
+    held = {DB_SIDE.sub("", p): why for p, why, _ in left} | {b: "faz parte de um banco que já existe aqui" for p, *_ in todo if (b := DB_SIDE.sub("", p)) != p and b not in files and os.path.lexists(b)}
+    for i, (p, body, mode) in enumerate(todo):  # banco e os arquivos ao lado dele (-wal, -shm) vêm todos ou nenhum: misturados, corrompem o daqui
+        if DB_SIDE.sub("", p) in held and re.search(r"\.(?:sqlite3?|db)(?:-(?:wal|shm|journal))?$", p) and p in files: left.append((p, held[DB_SIDE.sub("", p)], f"{old}/{os.getpid()}-do-mac{p}")); todo[i] = (left[-1][2], body, mode)
     for d in glob.glob(f"{old}/*"):
         try: time.time() - os.stat(d).st_mtime > 86400 and shutil.rmtree(d, ignore_errors=True)
         except OSError: pass  # outro wrapper já a tirou
@@ -6647,8 +6651,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         try: moved = proxy(me, target, True)
                         finally:
                             if mlock is not None: os.close(mlock)
-                        if moved is not None: return moved
-                    rm(f"{MOVE}/{me}")  # espelho ou envio falhou depois de parar o comando: recomeça aqui, no mesmo lugar
+                        if moved not in (None, BACK_RC): return moved
+                    rm(f"{MOVE}/{me}"); rm(f"{MOVE}/{me}.back")  # espelho ou envio falhou depois de parar o comando: recomeça aqui, no mesmo lugar
                     with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "mac": d_run.get("mac")})
                     fd, held = None, []
                     continue

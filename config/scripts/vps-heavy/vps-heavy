@@ -363,8 +363,8 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
         dexec = docker_exec_target(argv, cmd)
         if dexec: d["dockerExec"], d["dockerExecId"], d["dockerExecActive"] = dexec, f"vh-{pid}-{queued_at}", True
     d["family"] = job_key(d)
-    if d.get("mention"):  # a palavra só no script não prova medição: entra como comum, a não ser que a família já tenha medido
-        d.update({"alone": True, "aloneBy": "text"} if tune("measureLearn") and jload(LEARN, {}).get(d["family"], {}).get("real") else {"loose": True})
+    if d.get("mention"):  # palavra no script: comum, salvo se uma linha roda a medição ou a família já mediu (a prova, rodando, é o processo)
+        d.update({"alone": True, "aloneBy": "text"} if d.get("runs") or tune("measureLearn") and jload(LEARN, {}).get(d["family"], {}).get("real") else {"loose": True})
     elif strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
     if d.get("loose") or strict_kind(d) == "text": d["textual"] = True
     d["est"] = estimate(d)
@@ -3216,15 +3216,19 @@ def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código 
 # ---- excl ----------------------------------------------------------------------------------
 MEASURE_PROC = r"perf/medir|(?:^|/)(?:lighthouse|lhci)(?:\s|$)|node_modules/(?:\.bin/)?(?:lighthouse|@lhci)|\blhci\b"
 MEASURE_BROWSER = r"chrom\S*.*--headless|headless_shell|chrome-headless-shell"
-# job que só cita a medição: vale o processo que É a medição (ou o docker que a chama), não quem cita o caminho dela (lint, teste, grep)
-MEASURE_PROGRAM = (r"^(?:\S*/)?(?:(?:node|bun|sh|bash|zsh|python[\d.]*)\s+(?:(?:--import|--require|--loader|-r)\s+\S+\s+|-\S+\s+)*)?"
-                   r"(?:(?:\S*/)?perf/medir|(?:\S*/)?(?:lighthouse|lhci)(?:\s|$)|\S*node_modules/(?:\.bin/)?(?:lighthouse|@lhci))"
+# job com a palavra só no script: vale o processo que É a medição (ou o docker que a chama), não quem cita o caminho dela (lint, teste, grep)
+_RUNNER = (r"(?:node|bun|sh|bash|zsh|python[\d.]*|tsx|deno[ \t]+run|k6[ \t]+run)[ \t]+"  # opções que não rodam o arquivo ficam de fora
+           r"(?:(?!(?:--check|--test|-n)(?![\w-]))(?:(?:--import|--require|--loader|-r)[ \t]+\S+[ \t]+|-\S+[ \t]+))*")
+_MEDIR = r"perf/medir(?![\w-]*\.(?:test|spec)\.)"
+MEASURE_PROGRAM = (r"^(?:\S*/)?(?:" + _RUNNER + r")?(?:\S*/(?:tsx|ts-node)[ \t]+)?"
+                   r"(?:(?:\S*/)?" + _MEDIR + r"|(?:\S*/)?(?:lighthouse|lhci)(?:\s|$)|\S*node_modules/(?:\.bin/)?(?:lighthouse|@lhci))"
                    r"|^(?:\S*/)?(?:docker|podman)\s.*\b(?:run|exec)\s.*\s(?:lighthouse|lhci)\s")
 # linha de script que roda a medição (comentário já removido): espera sozinho desde a entrada
-MEASURE_RUN = (r"(?m)(?:^|[;&|(]|\b(?:then|do|exec|time)\s)[ \t]*(?:\w+=\S*[ \t]+)*"
-               r"(?:(?:(?:npx|bunx|pnpm exec|npm exec(?: --)?|yarn|node|bun|sh|bash|zsh|python[\d.]*)[ \t]+(?:-\S+[ \t]+)*)?"
-               r"(?:[\w./$\"'{}-]*perf/medir|(?:lighthouse|lhci)[ \t]+(?:autorun|collect|[\"']?https?:|[\"']?\$))"
-               r"|(?:docker|podman)[ \t]+(?:compose[ \t]+)?(?:run|exec)\b[^\n]*[ \t](?:lighthouse|lhci)[ \t])")
+MEASURE_RUN = (r"(?m)(?:^|[;&|()]|\b(?:then|do|else|if|exec|time)\b)[ \t]*(?:![ \t]*)?(?:(?:env|timeout|nice|nohup|\w+=\S*|-\S+|\d+\w?)[ \t]+)*"
+               r"(?:(?:(?:npx[ \t]+)?" + _RUNNER + r"[\"']?[\w./${}-]*|(?:\./)?(?:[\w-]+/)*)" + _MEDIR +
+               r"|(?:(?:npx|bunx|pnpm(?:[ \t]+exec)?|npm[ \t]+exec(?:[ \t]+--)?|yarn)[ \t]+(?:-\S+[ \t]+)*)?(?:[\w./-]*node_modules/\.bin/)?"
+               r"(?:lighthouse|lhci|@lhci/cli)(?:@[\w.]+)?[ \t]+(?:autorun|collect|(?:--\S+(?:[ \t]+[\w.]+)?[ \t]+)*[\"']?(?:https?:|\$))"
+               r"|(?:docker|podman)[ \t]+(?:compose[ \t]+)?(?:run|exec)\b[^\n]*[ \t](?:lighthouse|lhci)[ \t]+(?:autorun|collect|-|[\"']?(?:https?:|\$)))")
 TUNE_DEF.update({
     "exclusiveFromH": 0,  # janela em que o --exclusive roda (hora local); início igual ao fim = desligada
     "exclusiveToH": 0,
@@ -3256,14 +3260,14 @@ TUNE_DEF.update({
 })
 INVALID_RC, INVALID = 79, f"{Q}/invalid"  # medição encerrada pela carga; hold: marca por --key, lida pelo release
 LEARN, RECENT, IDLEC, IDLELOG = f"{Q}/learn.json", f"{Q}/measure-recent.json", f"{Q}/idle-cases.json", f"{Q}/idle-cases.jsonl"
-def strict_text(argv):  # "text": o comando casa, ou uma linha de um script dos primeiros argumentos roda a medição; "mention": o script só cita; None
+def strict_text(argv):  # "text": o comando casa; no script dos primeiros argumentos, "runs": uma linha roda a medição, "mention": só cita; None
     rx, cited = tuned_rx("strictRx"), []
     if rx.search(" ".join(argv or [])): return "text"
     for x in (argv or [])[:3]:
         try:
             if os.path.isfile(x) and os.path.getsize(x) < 262144: cited += [s for s in [open(x, errors="ignore").read()] if rx.search(s)]
         except OSError: pass
-    if any(re.search(MEASURE_RUN, re.sub(r"(?m)^[ \t]*(?:#|//|\*|/\*).*$", "", s)) for s in cited): return "text"
+    if any(re.search(MEASURE_RUN, re.sub(r"(?m)(?:(?:^|[ \t])#|^[ \t]*(?://|\*|/\*)).*$", "", s)) for s in cited): return "runs"
     return "mention" if cited else None
 def strict_kind(d):  # "explicit" (--alone) | "text" (só o texto casou) | None. Sem aloneBy o alone é explícito: job da versão antiga nunca afrouxa
     if d.get("alone") and d.get("aloneBy") != "text": return "explicit"
@@ -6149,7 +6153,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 cap = tune("sessionMaxWaiting")
                 if not (cap and sess) or session_waiting(sess) < cap:
                     ex = {**({"exclusive": True} if exclusive else {}), **({"lane": lane} if lane else {}), **({"priority": True} if prio else {}), **({"now": True} if urgent or moved_from and os.environ.get("VH_NOW") else {}),
-                          **({"alone": True} if alone else {None: {}, "text": {"alone": True, "aloneBy": "text"}, "mention": {"mention": True}}[strict_text(argv)]), **({"session": sess} if sess else {}), **({"macBack": True} if back_at else {})}
+                          **({"alone": True} if alone else {None: {}, "text": {"alone": True, "aloneBy": "text"}, "runs": {"mention": True, "runs": True}, "mention": {"mention": True}}[strict_text(argv)]), **({"session": sess} if sess else {}), **({"macBack": True} if back_at else {})}
                     if hold:
                         enqueue(me, start_t, hold["cwd"], hold["label"], group, None, None,
                                 {"hold": True, "holdKey": hold["key"], "watch": hold["watch"], "cancelRun": hold["cancelRun"], **ex})

@@ -97,6 +97,32 @@ def script_that_runs_it(w):  # uma linha do script roda o arquivo de medição: 
     first = w.script("t.sh", NEIGHBOUR); until(lambda: running(w, first))
     m = w.script("ci.sh", "echo antes\nsh perf/medir.sh"); strict_wait(w, m, "a medição começou acompanhada")
 
+def guarded_line(w):  # a linha que roda a medição está desligada: espera sozinho, mas o navegador e o docker não seguram a fila
+    m = w.script("ci.sh", '[ "${LH:-}" ] && npx lighthouse "$URL"\n(exec -a chrome-headless-shell sleep 40) &\n(exec -a "docker logs -f web" sleep 40) &\nwait')
+    until(lambda: running(w, m), 10, "o script não entrou")
+    other = w.start("sleep", "50"); until(lambda: running(w, other), 15, "segurou a fila sem medir")
+
+def sometimes(w):  # a mesma família roda a medição só às vezes: toda vez espera sozinho, e tendo medido uma vez também
+    measure_file(w)
+    body = "if [ -e mede ]; then sh perf/medir.sh; fi\nsleep 4"
+    m = w.script("ci.sh", body); assert m.wait(30) == 0, w.text(m)
+    first = w.script("t.sh", NEIGHBOUR); until(lambda: running(w, first))
+    (w.dir / "mede").touch(); strict_wait(w, w.script("ci.sh", body), "começou acompanhada depois de uma rodada sem medir")
+
+def lines(w):  # o que roda a medição e o que só parece
+    g, old = {"__name__": "lib", "__file__": str(w.bin)}, dict(os.environ)
+    os.environ.update(w.env)
+    try: exec(compile(w.bin.read_text(), str(w.bin), "exec"), g)
+    finally: os.environ.clear(); os.environ.update(old)
+    def kind(line): (w.dir / "l.sh").write_text("# lighthouse\n" + line + "\n"); return g["strict_text"](["bash", str(w.dir / "l.sh")])
+    runs = ("node perf/medir.mjs", "sh ./perf/medir.sh", "perf/medir.sh", "timeout 600 node perf/medir.mjs", "env A=1 node perf/medir.mjs", "nice -n 10 node perf/medir.mjs",
+            "if ! node perf/medir.mjs; then exit 1; fi", "x && y || node --import tsx perf/medir.ts", "npx tsx perf/medir.ts", "npx --yes lighthouse@12 https://a.example",
+            "npx lighthouse --output json https://a.example", "./node_modules/.bin/lighthouse \"$URL\"", "npx @lhci/cli autorun", "docker run --rm img lighthouse https://a.example")
+    only = ('  "perf/medir.mjs",', "await import('./perf/medir.mjs')", "node --check perf/medir.mjs", "bash -n perf/medir.sh", "node --test perf/medir.test.mjs",
+            "npm test # depois; node perf/medir.mjs", "// node perf/medir.mjs", "docker exec lighthouse npm test", "say('Lighthouse na fila do lighthouse')")
+    wrong = [l for l in runs if kind(l) != "runs"] + [l for l in only if kind(l) == "runs"]
+    assert not wrong, wrong
+
 def measures_unseen(w):  # só o processo mostra: segura a fila, congela quem entrou depois e a família passa a esperar
     m = w.script("ci.sh", MEASURES); until(lambda: running(w, m), 10, "o script não entrou como comum")
     later = w.start("sleep", "44"); until(lambda: running(w, later))
@@ -165,6 +191,9 @@ def others_in_containers(w):  # contêiner que já existia é de outro; navegado
 for n, f in (("suíte que só cita a medição não espera a fila nem a segura", common_suite),
              ("comando que é a medição continua esperando sozinho", command_that_measures),
              ("script que roda o arquivo de medição espera sozinho já na 1ª vez", script_that_runs_it),
+             ("linha de medição desligada não segura a fila", guarded_line),
+             ("script que mede só às vezes espera sozinho toda vez", sometimes),
+             ("as linhas que rodam a medição e as que só parecem", lines),
              ("processo de medição sem linha que o mostre segura a fila e fica lembrado", measures_unseen),
              ("medição que rodou acompanhada avisa", company_is_said),
              ("medição em job aninhado não trava a fila", nested),

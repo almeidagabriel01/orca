@@ -132,12 +132,12 @@ class Harness {
     this.startReconciler()
   }
 
-  /** Home was reminded of the open question, and that turn ends without answering too. */
-  async homeGivesUp(questionId: string): Promise<void> {
-    this.setRunning(HOME_SESSION, true)
-    this.db.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(HOME_SESSION))
+  /** The holder was reminded of the open question, and that turn ends without answering too. */
+  async givesUp(questionId: string, session = HOME_SESSION): Promise<void> {
+    this.setRunning(session, true)
+    this.db.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(session))
     await this.quiesce()
-    this.setRunning(HOME_SESSION, false)
+    this.setRunning(session, false)
     await this.quiesce()
   }
 
@@ -334,7 +334,7 @@ describe('question passed to another chat of the same agent', () => {
     harness.setRunning(OTHER_SESSION, false)
     await harness.quiesce()
 
-    await harness.homeGivesUp(questionId)
+    await harness.givesUp(questionId)
 
     expect(harness.db.botRequestOutcomes.getBotRequestOutcome(questionId)).toBe('unanswered')
     const inbox = harness.askerMessages()
@@ -388,12 +388,13 @@ describe('question whose taker asked another bot to answer it', () => {
     // A sender that is gone gets the outcome without mail, so nothing else wakes Home.
     harness.db.botRequestOutcomes.recordBotRequestOutcome(childId, 'unanswered')
     await harness.quiesce()
+    await harness.givesUp(questionId)
     expect(harness.db.botRequestOutcomes.getBotRequestOutcome(questionId)).toBe('unanswered')
     expect(harness.askerMessages()).toHaveLength(1)
   })
 
   it('holds the question while a handoff that already posted its answer still runs', async () => {
-    const { childId } = await askCharlieAndEndHome('handoff')
+    const { questionId, childId } = await askCharlieAndEndHome('handoff')
 
     harness.db.botRequestOutcomes.recordBotRequestOutcome(childId, 'posted')
     await harness.quiesce()
@@ -401,11 +402,12 @@ describe('question whose taker asked another bot to answer it', () => {
 
     harness.setRunning(CHARLIE_SESSION, false)
     await harness.quiesce()
+    await harness.givesUp(questionId)
     expect(harness.askerMessages()).toHaveLength(1)
   })
 
   it('stops holding once the taker heard that the other bot waits on its owner', async () => {
-    const { childId } = await askCharlieAndEndHome()
+    const { questionId, childId } = await askCharlieAndEndHome()
 
     harness.awaitingOwner.add(CHARLIE_SESSION)
     harness.setRunning(CHARLIE_SESSION, false)
@@ -421,6 +423,7 @@ describe('question whose taker asked another bot to answer it', () => {
     )
     harness.setRunning(HOME_SESSION, false)
     await harness.quiesce()
+    await harness.givesUp(questionId)
     expect(harness.askerMessages()).toHaveLength(1)
   })
 
@@ -458,6 +461,7 @@ describe('question whose taker asked another bot to answer it', () => {
 
     harness.setRunning(CHARLIE_SESSION, false)
     await harness.quiesce()
+    await harness.givesUp(childId, CHARLIE_SESSION)
 
     expect(harness.db.botRequestOutcomes.getBotRequestOutcome(childId)).toBe('unanswered')
     expect(harness.homeMessages()).toHaveLength(1)

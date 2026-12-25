@@ -26,6 +26,7 @@ vi.mock('../providers/claude/claude-oauth-usage-request', async (importOriginal)
 })
 vi.mock('../../claude-accounts/profiles/routing/claude-profile-installed-router', () => ({
   getClaudeProfileRouter: () => ({
+    userConfigDir: () => undefined,
     accountUsagePreparation: (id: string) => {
       const configDir = `/accounts/${id}`
       return { configDir, envPatch: { CLAUDE_CONFIG_DIR: configDir }, provenance: 'managed' }
@@ -110,6 +111,8 @@ it.each([
 })
 
 it('reads every saved account on a manual Refresh, however recent its last read', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(start)
   const reading = (usedPercent: number) => ({
     provider: 'claude' as const,
     status: 'ok' as const,
@@ -126,6 +129,8 @@ it('reads every saved account on a manual Refresh, however recent its last read'
   service.setInactiveClaudeAccountsResolver(() => [{ id: 'idle' }])
   await service.fetchInactiveClaudeAccountsOnOpen()
   vi.mocked(fetchClaudeOAuthUsage).mockImplementation(async () => reading(47))
+  // Past the shared request reuse, still inside the open's debounce.
+  vi.setSystemTime(start + 30_000)
   const state = await service.refresh(['claude'])
   service.stop()
   expect(state.inactiveClaudeAccounts[0]?.rateLimits?.session?.usedPercent).toBe(47)

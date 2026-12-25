@@ -158,7 +158,7 @@ export const WorkerDockRow = memo(function WorkerDockRow({
     : !row
       ? ''
       : // Finished work is done; "Idle" is for a worker that could take more.
-        row.ended && !workflow
+        (row.ended || (row.retired && row.kind !== 'worker')) && !workflow
         ? workflowStateWord(t, 'done')
         : row.state === 'unavailable'
           ? ''

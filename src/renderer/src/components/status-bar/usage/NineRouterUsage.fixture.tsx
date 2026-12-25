@@ -76,7 +76,7 @@ const ACCOUNTS = [
   {
     id: 'c',
     provider: 'claude',
-    label: 'ProOps',
+    label: 'Pallas',
     window5h: null,
     window7d: window(100, '2026-12-05T11:59:00Z'),
     activeAgents: 0,

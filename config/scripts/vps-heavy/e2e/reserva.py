@@ -118,7 +118,7 @@ def tests():
     def fast_unknown():  # 02:51 de 21/12: portão de p90 81 min rodando há 11 min; lighthouse reservou 04:00; vitest rápido sem histórico parado
         w = World(); w.add_run(4860, ago=660, cmd="bash scripts/portao.sh")
         m = w.meas(cmd="lighthouse ci-local 318ab597e80c", hold=True, holdKey="k")
-        vt = w.add(90, known=False, lane="fast", mem=800, cmd="npm exec -w proops-web -- vitest run --maxWorkers=2 src/__tests__/ci-local-jobs")
+        vt = w.add(90, known=False, lane="fast", mem=800, cmd="npm exec -w pallas-web -- vitest run --maxWorkers=2 src/__tests__/ci-local-jobs")
         heavy = w.add(90, known=False, cmd="npm run sem-historico")
         r = w.walk()
         assert r[str(vt["pid"])] is None, r

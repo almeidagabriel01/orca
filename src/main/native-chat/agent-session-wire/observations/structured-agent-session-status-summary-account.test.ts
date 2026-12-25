@@ -54,12 +54,12 @@ it('reports the Claude account a chat launched on from the folder recorded at la
   )
 })
 
-it('preserves accountChoice in saved resting status and updates it on ProOps -> Beyond switches', () => {
+it('preserves accountChoice in saved resting status and updates it on Pallas -> Beyond switches', () => {
   const saved = { ...agentSessionRecordFixture(), accountChoice: 'beyond' }
   const resting = savedStructuredAgentSessionStatus(agentSessionConversationView(saved))
   expect(resting.accountChoice).toBe('beyond')
 
-  const before = summaryOf('proops', 'proops')
+  const before = summaryOf('pallas', 'pallas')
   const switchedRecord = agentSessionConversationView({
     ...agentSessionRecordFixture(),
     accountChoice: 'beyond'

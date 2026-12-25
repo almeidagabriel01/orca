@@ -49,11 +49,11 @@ export const statusBarPopover = (() => {
     updatedAt: 1,
     lastAuthenticatedAt: 1
   })
-  const accounts = [named('proops', 'proops@example.com'), named('beyond', 'beyond@example.com')]
+  const accounts = [named('pallas', 'pallas@example.com'), named('beyond', 'beyond@example.com')]
   const state: ClaudeRateLimitAccountsState = {
     accounts,
-    activeAccountId: 'proops',
-    activeAccountIdsByRuntime: { host: 'proops', wsl: {} }
+    activeAccountId: 'pallas',
+    activeAccountIdsByRuntime: { host: 'pallas', wsl: {} }
   }
   const owner = { target: { kind: 'local' as const }, wslHostDistro: null }
   return defineFixture({
@@ -65,10 +65,10 @@ export const statusBarPopover = (() => {
           ...a,
           managedAuthPath: `/home/fixture/${a.id}`
         })),
-        activeClaudeManagedAccountId: 'proops',
+        activeClaudeManagedAccountId: 'pallas',
         activeClaudeManagedAccountIdsByRuntime: state.activeAccountIdsByRuntime!,
         accountNames: {
-          'claude:proops@example.com': { name: 'ProOps', updatedAt: 1 },
+          'claude:pallas@example.com': { name: 'Pallas', updatedAt: 1 },
           'claude:beyond@example.com': { name: 'Beyond', updatedAt: 1 }
         }
       },

@@ -6,7 +6,7 @@ import type {
 
 const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }
 
-/** The computer's own login ("ProOps") is the default; the saved account is called "Beyond". */
+/** The computer's own login ("Pallas") is the default; the saved account is called "Beyond". */
 export const namedClaudeAccounts: ClaudeRateLimitAccountsState = {
   accounts: [
     {
@@ -19,7 +19,7 @@ export const namedClaudeAccounts: ClaudeRateLimitAccountsState = {
   ],
   activeAccountId: null,
   systemDefaultEmail: 'gestao@example.com',
-  systemDefaultDisplayName: 'ProOps'
+  systemDefaultDisplayName: 'Pallas'
 }
 
 /** The computer's own login ("Pessoal") is the default; the saved account is called "Ops". */

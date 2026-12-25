@@ -11,11 +11,11 @@ import {
   type WorkspaceSeed
 } from '../../worktree-card-slot-fixture-seeds'
 
-// The ProOps project as the sidebar groups it: the Mac checkout and the vps checkout.
+// The Pallas project as the sidebar groups it: the Mac checkout and the vps checkout.
 const now = Date.now()
-const PROOPS = { ...FIXTURE_REPO, displayName: 'ProOps' }
-const MAC = 'proops-mac'
-const VPS = 'proops-vps'
+const PALLAS = { ...FIXTURE_REPO, displayName: 'Pallas' }
+const MAC = 'pallas-mac'
+const VPS = 'pallas-vps'
 
 type Case = { mac: WorkspaceSeed['agents']; vps: WorkspaceSeed['agents']; active: string }
 
@@ -39,7 +39,7 @@ function seed(value: Case): void {
     activeWorktreeId: value.active,
     worktreeCardProperties: ['status', 'host', 'inline-agents'],
     repos: state.repos.map((repo) =>
-      repo.id === FIXTURE_REPO.id ? { ...repo, displayName: 'ProOps' } : repo
+      repo.id === FIXTURE_REPO.id ? { ...repo, displayName: 'Pallas' } : repo
     )
   }))
 }
@@ -48,10 +48,10 @@ function workspace(id: string, name: string): Worktree {
   return { ...makeWorktree({ id, name, agents: [] }, now), branch: `refs/heads/${name}` }
 }
 
-function ProOps({ active }: { active: string }): React.JSX.Element {
+function Pallas({ active }: { active: string }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-0.5 bg-worktree-sidebar py-1.5 text-worktree-sidebar-foreground">
-      <div className="px-3 py-1 text-sm font-semibold">ProOps</div>
+      <div className="px-3 py-1 text-sm font-semibold">Pallas</div>
       {[
         { id: MAC, name: 'feat/mobile-app', host: 'Local Mac' },
         { id: VPS, name: 'develop', host: 'vps' }
@@ -59,7 +59,7 @@ function ProOps({ active }: { active: string }): React.JSX.Element {
         <WorktreeCard
           key={row.id}
           worktree={workspace(row.id, row.name)}
-          repo={PROOPS}
+          repo={PALLAS}
           isActive={row.id === active}
           hostContextLabel={row.host}
           contentIndent={20}
@@ -81,14 +81,14 @@ const vpsChat = {
   agentType: 'claude',
   state: 'done' as const,
   minutesAgo: 2,
-  prompt: 'Runner self-hosted GitHub Actions ProOps'
+  prompt: 'Runner self-hosted GitHub Actions Pallas'
 }
 
 function fixture(value: Case) {
   return defineFixture({
     width: 320,
     setup: () => seed(value),
-    render: () => <ProOps active={value.active} />
+    render: () => <Pallas active={value.active} />
   })
 }
 

@@ -6088,7 +6088,7 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
                 if j["status"] == "running": mark_native(p, macState="rodando no Mac", macRanAt=j.get("startedAt") or now); continue
                 at, e = j.get("estimatedStartAt"), est_of(d)
                 there = at + mac_dur(d, e["durationS"]) if at and e.get("samples") else None
-                mark_native(p, macState=f"esperando no Mac ({j.get('reason') or 'na fila de lá'})" + (f"; lá termina ~{hhmm(there)}" if there else "; lá sem previsão"), macWaitAt=d.get("macWaitAt") or now)
+                mark_native(p, macState=f"esperando no Mac ({j.get('reason') or 'na fila de lá'})" + (f"; lá termina ~{hhmm(there)}" if there else "; lá sem previsão"), macWaitAt=d.get("macWaitAt") or now, macWaitSeen=now)
                 if not conf["macBack"] or d in back or not d["movedTo"].get("back") or not d.get("macWaitAt") or there and there <= now + e["durationS"] or not vps_room(d, back): continue  # a 1ª vez que aparece esperando pode ser só a chegada
                 back.append(d); save(f"{MOVE}/{p}.back", ""); brake_log("mac-back", p, f"esperava no Mac há {int(now - d['macWaitAt'])}s; aqui tem vaga")
         for x in lost: ok = pair_ask(peer["alias"], x, "stop"); brake_log("mac-orphan", x.split(":")[1], "o job que o enviou morreu ou voltou à fila: o par " + ("foi parado" if ok and not ok["live"] else "não confirmou a parada"))  # fora do control.lock
@@ -6201,7 +6201,8 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
         if lack: print(f"heavy: {lack}; a saída acima é o resultado", file=sys.stderr, flush=True)
     elif req.get("mirrorPath") and rc in (137, -9) and not stopped: MAC_SAID[0] = "morto no Mac (sinal 9: memória ou freio)"
     elif rc in conf["macRetryCodes"]: MAC_SAID[0] = f"o Mac não conseguiu rodar (código {rc})"
-    seen = load(me) or {}; ran = seen.get("macRanAt") or (None if seen.get("macWaitAt") or time.time() - t0 > (native_conf() or NATIVE_DEF)["macCheckTimeoutS"] else t0)  # curto demais para uma passada o ver: rodou desde a chegada
+    seen = load(me) or {}; ran = seen.get("macRanAt") or seen.get("macWaitSeen") or t0
+    if not seen.get("macRanAt") and time.time() - ran > (native_conf() or NATIVE_DEF)["macCheckTimeoutS"]: ran = None  # curto demais para uma passada o ver rodando: vale desde a chegada, ou desde a última vez que esperava
     if 0 <= rc < 255 and rc not in tune("cutRc") and ran:  # rodou lá até o fim: a duração no Mac ensina a escolha de host
         e = est_of(d)
         hist_event("mac-run", d, rc=rc, files=file_count(d.get("command", "")), runS=int(time.time() - ran), vpsS=e["durationS"] if e.get("samples") else None)

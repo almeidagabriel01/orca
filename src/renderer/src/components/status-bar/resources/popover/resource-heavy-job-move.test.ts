@@ -60,10 +60,10 @@ describe('heavy job move', () => {
     const source = queue([], {
       peers: [
         { name: 'old', alias: 'old', hostname: null },
-        { name: 'mac', alias: 'mac', hostname: 'gabriel-mac' }
+        { name: 'mac', alias: 'mac', hostname: 'garrett-mac' }
       ]
     })
-    expect(findMovePeer(source, 'gabriel-mac')?.alias).toBe('mac')
+    expect(findMovePeer(source, 'garrett-mac')?.alias).toBe('mac')
     expect(findMovePeer(source, 'other')).toBeNull()
     expect(findMovePeer(source, null)).toBeNull()
   })
@@ -84,7 +84,7 @@ describe('heavy job move', () => {
       controls: true,
       canMoveHost: true,
       hostname: 'vps',
-      peers: [{ name: 'mac', alias: 'mac', hostname: 'gabriel-mac' }, { name: 'bad' }],
+      peers: [{ name: 'mac', alias: 'mac', hostname: 'garrett-mac' }, { name: 'bad' }],
       jobs: [
         {
           pid: 7,
@@ -97,7 +97,7 @@ describe('heavy job move', () => {
         }
       ]
     })
-    expect(parsed?.peers).toEqual([{ name: 'mac', alias: 'mac', hostname: 'gabriel-mac' }])
+    expect(parsed?.peers).toEqual([{ name: 'mac', alias: 'mac', hostname: 'garrett-mac' }])
     expect(parsed?.jobs[0]).toMatchObject({
       status: 'moved',
       movedTo: { peer: 'mac', alias: 'mac' }

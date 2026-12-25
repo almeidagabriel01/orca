@@ -124,7 +124,7 @@ const CHIPS = buildUsageRowChips({
         reading: null,
         name: { displayName: 'Work', email: 'me@work.dev' }
       },
-      { key: 'side', selected: false, reading: claudeSide, name: { email: 'gabriel@side.dev' } }
+      { key: 'side', selected: false, reading: claudeSide, name: { email: 'garrett@side.dev' } }
     ],
     codex: [
       { key: 'alpha', selected: true, reading: null, name: { email: 'dev@alpha.io' } },
@@ -136,13 +136,13 @@ const CHIPS = buildUsageRowChips({
         key: 'agy-work',
         selected: true,
         reading: null,
-        name: { displayName: 'Work', email: 'gabriel@work.dev' }
+        name: { displayName: 'Work', email: 'garrett@work.dev' }
       },
       {
         key: 'agy-personal',
         selected: false,
         reading: agyPersonal,
-        name: { email: 'gabriel@personal.dev' }
+        name: { email: 'garrett@personal.dev' }
       }
     ]
   }
@@ -261,7 +261,7 @@ export const vpsSingleAntigravityWorking = defineFixture({
           <UsageUnitLabel display="used" />
           <ProviderSegment
             p={claudeWork}
-            accountLabel="Beyond"
+            accountLabel="Borage"
             selected
             display="used"
             mode="verbose"
@@ -270,7 +270,7 @@ export const vpsSingleAntigravityWorking = defineFixture({
           />
           <ProviderSegment
             p={vpsAgyGrouped}
-            accountLabel="gabriel"
+            accountLabel="garrett"
             selected
             display="used"
             mode="verbose"
@@ -284,7 +284,7 @@ export const vpsSingleAntigravityWorking = defineFixture({
           <UsageUnitLabel display="used" />
           <ProviderSegment
             p={claudeWork}
-            accountLabel="Beyond"
+            accountLabel="Borage"
             selected
             display="used"
             mode="verbose"
@@ -293,7 +293,7 @@ export const vpsSingleAntigravityWorking = defineFixture({
           />
           <ProviderSegment
             p={vpsAgyGrouped}
-            accountLabel="gabriel"
+            accountLabel="garrett"
             selected
             display="used"
             mode="verbose"
@@ -314,8 +314,8 @@ export const vpsSingleAntigravityWorking = defineFixture({
               <UsageRosterPanel
                 providers={[claudeWork, vpsAgyGrouped]}
                 accountRows={[
-                  { id: 'claude', p: claudeWork, accountLabel: 'Beyond', selected: true },
-                  { id: 'antigravity', p: vpsAgyGrouped, accountLabel: 'gabriel', selected: true }
+                  { id: 'claude', p: claudeWork, accountLabel: 'Borage', selected: true },
+                  { id: 'antigravity', p: vpsAgyGrouped, accountLabel: 'garrett', selected: true }
                 ]}
                 display="used"
                 statusBarUsageMode="verbose"

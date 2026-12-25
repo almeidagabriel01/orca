@@ -3,8 +3,8 @@ import { getAccountDisplayName, getSystemDefaultDisplayName } from './managed-ac
 import { getCodexAccountDisplayLabel } from './codex-account-display-label'
 
 it('names an account by its nickname, else the email local part', () => {
-  expect(getAccountDisplayName({ displayName: ' Work ', email: 'gestao@x.com' })).toBe('Work')
-  expect(getAccountDisplayName({ displayName: '  ', email: 'gestao@x.com' })).toBe('gestao')
+  expect(getAccountDisplayName({ displayName: ' Work ', email: 'gordon@x.com' })).toBe('Work')
+  expect(getAccountDisplayName({ displayName: '  ', email: 'gordon@x.com' })).toBe('gordon')
   expect(getAccountDisplayName({ email: '' })).toBeUndefined()
 })
 

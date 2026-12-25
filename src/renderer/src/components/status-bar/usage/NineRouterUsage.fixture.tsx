@@ -58,7 +58,7 @@ const ACCOUNTS = [
   {
     id: 'a',
     provider: 'claude',
-    label: 'GapsGames',
+    label: 'GlowGrove',
     window5h: window(12, '2026-12-05T12:09:00Z'),
     window7d: window(72, '2026-12-09T02:59:00Z'),
     activeAgents: 2,
@@ -67,7 +67,7 @@ const ACCOUNTS = [
   {
     id: 'b',
     provider: 'claude',
-    label: 'Beyond',
+    label: 'Borage',
     window5h: window(2, '2026-12-05T15:09:00Z'),
     window7d: window(94, '2026-12-09T10:59:00Z'),
     activeAgents: 0,
@@ -85,7 +85,7 @@ const ACCOUNTS = [
   {
     id: 'd',
     provider: 'codex',
-    label: 'GapsGames Codex',
+    label: 'GlowGrove Codex',
     window5h: null,
     window7d: null,
     activeAgents: 0,

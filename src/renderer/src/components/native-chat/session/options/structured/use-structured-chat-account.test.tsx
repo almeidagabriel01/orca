@@ -34,7 +34,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
   it('shows the cached real account immediately on frame 0 even before fence/options hydrate', () => {
     rememberLastKnownChatSelection(VPS_TARGET, 'bot-pallas-home', {
       agent: 'claude',
-      accountChoice: 'beyond',
+      accountChoice: 'borage',
       model: 'claude-opus-4-6'
     })
 
@@ -52,7 +52,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
       })
     )
 
-    expect(result.current?.choice).toBe('beyond')
+    expect(result.current?.choice).toBe('borage')
     expect(result.current?.loading).toBeUndefined()
   })
 
@@ -94,7 +94,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
               activeAccountId: 'pallas',
               accounts: [
                 { id: 'pallas', email: 'pallas@example.com', nickname: 'Pallas' },
-                { id: 'beyond', email: 'beyond@example.com', nickname: 'Beyond' }
+                { id: 'borage', email: 'borage@example.com', nickname: 'Borage' }
               ]
             },
             codex: { activeAccountId: null, accounts: [] }
@@ -107,8 +107,8 @@ describe('useStructuredChatAccount hydration without default flash', () => {
     expect(screen.queryByText('Pallas')).toBeNull()
     expect(screen.getByRole('button', { name: /Loading/i }).getAttribute('aria-busy')).toBe('true')
 
-    rerender({ hostStatusChoice: 'beyond' })
+    rerender({ hostStatusChoice: 'borage' })
     expect(result.current?.loading).toBeUndefined()
-    expect(result.current?.choice).toBe('beyond')
+    expect(result.current?.choice).toBe('borage')
   })
 })

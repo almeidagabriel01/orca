@@ -16,30 +16,30 @@ const acc = (label: string, windowed: boolean): NineRouterAccount => ({
   status: 'ok'
 })
 const mine = [
-  { id: 'a', label: 'Beyond' },
+  { id: 'a', label: 'Borage' },
   { id: 'b', label: 'Other' }
 ]
 
 beforeEach(forgetNineRouterServed)
 
 it('serves only matched accounts that carry windows, while fresh', () => {
-  recordNineRouterServed([acc('beyond', true), acc('Other', false)], 1000, 500)
+  recordNineRouterServed([acc('borage', true), acc('Other', false)], 1000, 500)
   expect([...claudeAccountIdsServedByNineRouter(mine, 1200)]).toEqual(['a'])
 })
 
 it('stops serving once the summary is stale or forgotten', () => {
-  recordNineRouterServed([acc('Beyond', true)], 1000, 500)
+  recordNineRouterServed([acc('Borage', true)], 1000, 500)
   expect(claudeAccountIdsServedByNineRouter(mine, 1500).size).toBe(0)
-  recordNineRouterServed([acc('Beyond', true)], 1000, 500)
+  recordNineRouterServed([acc('Borage', true)], 1000, 500)
   forgetNineRouterServed()
   expect(claudeAccountIdsServedByNineRouter(mine, 1100).size).toBe(0)
 })
 
 it('uses the saved alias when the account labels differ', () => {
-  recordNineRouterServed([acc('GapsGames', true)], 1000, 500)
+  recordNineRouterServed([acc('GlowGrove', true)], 1000, 500)
   expect([
     ...claudeAccountIdsServedByNineRouter([{ id: 'a', label: 'Personal Claude' }], 1200, {
-      'claude:a': 'GapsGames'
+      'claude:a': 'GlowGrove'
     })
   ]).toEqual(['a'])
 })

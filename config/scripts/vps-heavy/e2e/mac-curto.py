@@ -53,13 +53,13 @@ def main(t, part):
            "BUN_OK": str(bun_ok), "GIT_FAIL": str(t / "git-fail"), "REAL_GIT": shutil.which("git"), "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_NATIVE": "1"}
     os.environ.update(env)
     (home / ".bash_profile").write_text(f'export PATH="{bin_}:$PATH"\n')
-    repo = home / "orca/workspaces/app/caixinha"; repo.mkdir(parents=True)
+    repo = home / "orca/workspaces/app/cestinha"; repo.mkdir(parents=True)
     (repo / "bun.lock").write_text("1\n"); (repo / "package.json").write_text("{}\n")
     subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
     subprocess.run([*GIT, "-C", repo, "add", "-A"], check=True); subprocess.run([*GIT, "-C", repo, "commit", "-qm", "base"], check=True)
-    subprocess.run(["git", "-C", repo, "remote", "add", "origin", "git@example.invalid:time/caixinha.git"], check=True)
-    subprocess.run(["git", "clone", "-q", str(repo), str(home / "roots/caixinha")], check=True)
-    subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
+    subprocess.run(["git", "-C", repo, "remote", "add", "origin", "git@example.invalid:time/cestinha.git"], check=True)
+    subprocess.run(["git", "clone", "-q", str(repo), str(home / "roots/cestinha")], check=True)
+    subprocess.run(["git", "-C", home / "roots/cestinha", "remote", "set-url", "origin", "https://example.invalid/time/cestinha.git"], check=True)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
               "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macPrepRetryS": 60, "macCheckTimeoutS": 60, "macProbeGapS": 0,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
@@ -127,7 +127,7 @@ def main(t, part):
         (state / "jobs/4242.json").unlink(missing_ok=True)
         ok("uma falha só não vira aviso no ls", "falhou" not in ls(), ls())
         s["mac_mirror"](conf, src()); (state / "jobs/4242.json").unlink(missing_ok=True)
-        line = next((l for l in ls().splitlines() if "caixinha" in l), "")
+        line = next((l for l in ls().splitlines() if "cestinha" in l), "")
         ok("falha repetida: uma linha no ls com repositório, quantas, desde quando e o erro", "falhou 2 vezes desde" in line and real in line, ls())
         at = s["prep_retry"](conf, src()["url"])[0]
         ok("a espera cresce: 60 s, depois 120 s", 110 < at - time.time() <= 120, at - time.time())
@@ -263,7 +263,7 @@ def main(t, part):
         subprocess.run(["rm", "-rf", repo / "agente", repo / "raiz.sh"])
 
     def familia():  # comandos parecidos que só falham no Mac não gastam uma ida cada um; a marca tem prazo
-        base = s["repo_key"]("git@example.invalid:time/caixinha.git"); bad, hist = state / "mac-bad.json", state / "history.jsonl"
+        base = s["repo_key"]("git@example.invalid:time/cestinha.git"); bad, hist = state / "mac-bad.json", state / "history.jsonl"
         def marca(*cmds, h=1): bad.write_text(json.dumps({f"{base}  {c}": {"until": time.time() + h * 3600, "why": s["MAC_BAD"] + " (x)"} for c in cmds}))
         preso = lambda cmd: s["mac_marked"]({"job": f"{base}  {cmd}", "proj": "app"}) or ""; v = "npx vitest run --bail "
         marca(v + "a.test.ts"); ok("um só comando falhou: o parecido ainda tenta", not preso(v + "z.test.ts") and preso(v + "a.test.ts"))

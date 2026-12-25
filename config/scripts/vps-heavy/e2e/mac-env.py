@@ -1,6 +1,6 @@
 """Job movido leva as variáveis do pedido, ou fica na VPS; segredo e valor nunca saem. Sem rede: o `ssh` falso roda o lado do
 Mac aqui mesmo, com o ambiente vazio como num ssh de verdade. Uso: python3 mac-env.py [caminho do vps-heavy]"""
-import json, os, runpy, subprocess, sys, tempfile, time
+import json, os, runpy, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -109,12 +109,40 @@ exec sleep 60
     def local_things():
         (t / "g").write_bytes(b"x" * (21 << 20)); stays("macFolderMaxMB", FIXTURES_DIR=str(t / "home/fx")) if (t / "home/fx").mkdir() is None and (t / "g").rename(t / "home/fx/g") else None
         stays("PGHOST", PGHOST="banco-interno")
-        stays("PATH", PATH=f"{t}/ferramentas:{base['PATH']}")
         stays("RUN_ID", RUN_ID="a1b2c3d4e5f6a7b8c9d0e1f2")
         stays("CONTA", CONTA="550e8400-e29b-41d4-a716-446655440000")
         stays("API_ALVO", API_ALVO="10.0.0.5:8080")
         for name in ("ADMIN_PW", "LOGIN_OTP", "SEED_PHRASE", "MNEMONIC", "BEARER", "APP_JWT"): stays(name, **{name: "abc 123"})
-    check("caminho, serviço, PATH novo e valor com cara de chave seguram aqui", local_things)
+    check("caminho, serviço e valor com cara de chave seguram aqui", local_things)
+
+    def folder_lists():  # PATH e lista de pastas nunca seguram: o que é da worktree vira o do espelho, o que cabe vai junto, o resto cai
+        far = t / "home/ferramentas"; far.mkdir(); (far / "so-daqui").write_text("#!/bin/sh\necho levada\n"); (far / "so-daqui").chmod(0o755)
+        linux = t / "home/linux"; linux.mkdir(); (linux / "so-linux").write_bytes(b"\x7fELF"); (linux / "so-linux").chmod(0o755)
+        locked = t / "home/preso"; locked.mkdir(); (locked / ".env").write_text("X=1\n"); (locked / "x").write_text("#!/bin/sh\n"); (locked / "x").chmod(0o755)
+        (repo / "bin").mkdir(); (repo / "bin/da-arvore").write_text("#!/bin/sh\necho arvore\n"); (repo / "bin/da-arvore").chmod(0o755)
+        node = t / "home/.local/share/fnm/node-versions/v24.24.0/installation/bin"; node.mkdir(parents=True); (node / "node").write_text("#!/bin/sh\necho daqui\n"); (node / "node").chmod(0o755)
+        (repo / "check.sh").write_text((old := (repo / "check.sh").read_text()) + 'da-arvore; so-daqui; echo "$NODE_PATH"; echo "$PATH"\n[ -z "$FALHA" ] || exit 3\n')
+        real = os.environ["PATH"]
+        try:
+            many = ":".join(map(str, (repo / "bin", far, linux, locked, node)))
+            rc, out, err = moved(PATH=f"{many}:{base['PATH']}", NODE_PATH=f"{repo}/bin:/nao/existe"); lines = out.split("\n")
+            assert rc == 0 and "onde=mac" in lines[0] and lines[1:3] == ["arvore", "levada"] and "/mirrors/" in lines[3] and str(repo) not in lines[3], (rc, out, err[-900:])
+            rc, out, err = moved(PATH=f"{base['PATH']}:{far}"); line = out.split("\n")[-2]; assert "levada" in out and line.startswith("/usr") and line.endswith("/ferramentas"), (rc, out, err[-900:])
+            shutil.move(node.parents[2], t / "home/.local/share/fnm/x"); wrong = t / "home/.local/share/node/v24.24.0/bin"; wrong.mkdir(parents=True); shutil.copy(t / "home/.local/share/fnm/x/v24.24.0/installation/bin/node", wrong / "node")
+            p = run(PATH=f"{wrong}:{base['PATH']}", FALHA="1"); until = time.monotonic() + 40
+            while time.monotonic() < until and "node 24" not in (state / "brake.log").read_text() and p.poll() is None: time.sleep(.2)
+            seen = json.loads((state / "jobs" / f"{p.pid}.json").read_text()) if p.poll() is None else {}; time.sleep(1); p.terminate(); err = p.communicate(timeout=20)[1].decode()
+            assert "node 24: o pedido o põe no PATH" in err and "repetindo aqui" in err, (seen, err[-900:])
+            shutil.move(t / "home/.local/share/fnm/x", node.parents[2])
+            s = runpy.run_path(str(SCRIPT)); ask = lambda **x: s["request_env"]({**base, **x}, base)
+            assert ask(PATH=f"/usr/bin:{base['PATH']}") == ({}, None) and ask(PATH=f"{far}:{base['PATH']}:{node}") == ({"PATH": f"{far}::{node}"}, None) and ask(PATH=f"{base['PATH']}:{far}") == ({"PATH": f":{far}"}, None) and ask(PATH=f"{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(NODE_PATH=f"{far}:/x/nao-existe")[1] is None
+            assert ask(APP_DIRS=f"{far}:nao-e-pasta-a1b2c3d4e5f6a7b8c9d0")[1] == "APP_DIRS" and ask(APP_TOKEN=f"{far}:/x")[1] == "APP_TOKEN"
+            real, os.environ["PATH"] = os.environ["PATH"], base["PATH"]  # o ssh falso
+            shutil.rmtree(node.parents[2]); ask_node = lambda p: s["mac_node"]("mac-fake", str(p)); assert ask_node(wrong) == ("", "node 24") and ask_node(far) == ("", "")
+            for v in ("v24.9.0", "v24.10.0"): there = t / f"home/.nvm/versions/node/{v}/bin"; there.mkdir(parents=True); shutil.copy(wrong / "node", there / "node")
+            assert ask_node(wrong) == (str(there), "")
+        finally: (repo / "check.sh").write_text(old); shutil.rmtree(repo / "bin"); os.environ["PATH"] = real
+    check("PATH e lista de pastas são traduzidos e nunca seguram o job", folder_lists)
 
     def no_leak():
         assert "heavy" in log.read_text()

@@ -243,6 +243,17 @@ exec sleep 60
         left = bring(**{f"{out_dir}/{f}": b"mac" for f in ("xa.sqlite", "xa.sqlite-wal", "xb.sqlite", "xb.sqlite-wal", "xc.db-wal", "novo.sqlite", "novo.sqlite-wal")}); base["files"] = {str(out_dir / "xd.sqlite"): True}; left += bring(**{f"{out_dir}/xd.sqlite": b"mac"})  # o -wal só daqui
         assert (out_dir / "xd.sqlite").read_text() == "meu" and {Path(p).name for p, *_ in left} == {"xa.sqlite", "xa.sqlite-wal", "xb.sqlite", "xb.sqlite-wal", "xc.db-wal", "xd.sqlite"} and all(Path(c).read_text() == "mac" for *_, c in left) and (out_dir / "novo.sqlite-wal").read_text() == "mac" and not (out_dir / "xb.sqlite").exists() and not (out_dir / "xa.sqlite-wal").exists(), [(Path(p).name, w, bool(c)) for p, w, c in left]
     check("volta: arquivo que não grava é só relatado; credencial não é guardada", broken_files)
+    def named_files():  # o que o comando cita volta ao lugar, sem abrir as pastas proibidas nem trocar o que apareceu aqui
+        far_ = home / "citado"; far_.mkdir(); hid = home / ".app"; hid.mkdir(); (repo / ".git/hooks").mkdir(exist_ok=True); os.symlink(hid, far_ / "oculta"); os.symlink(repo / ".git/hooks", far_ / "ganchos"); os.symlink(repo / ".git/hooks", out_dir / "ganchos")
+        base = {"top": str(repo), "roots": [str(repo), str(out_dir)], "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}
+        for key in ("files", "news"):
+            def bring(p, body=b"mac"): return s["mac_bring"]({**base, "files": {}, "news": [], key: {str(p): True} if key == "files" else [str(p)]}, {str(p): (body, 0o644)})
+            for p, real in ((far_ / "oculta/a.json", hid / "a.json"), (far_ / "ganchos/pre-push", repo / ".git/hooks/pre-push"), (out_dir / "ganchos/pre-push", repo / ".git/hooks/pre-push"), (hid / "sessao.json", hid / "sessao.json"), (hid / "default.toml", hid / "default.toml")):
+                left = bring(p, b"oauth=abc"); assert len(left) == 1 and not left[0][2] and not real.exists(), (key, p, left)
+            assert bring(far_ / f"{key}.txt") == [] and (far_ / f"{key}.txt").read_text() == "mac", key
+        for f in ("rel.yaml", "rel.py"): assert bring(out_dir / f) == [] and (out_dir / f).read_text() == "mac", f  # saída nova que o comando cita não é código que foi com o job
+        (far_ / "surgiu.txt").write_text("daqui"); left = bring(far_ / "surgiu.txt"); assert "mudou aqui" in left[0][1] and Path(left[0][2]).read_text() == "mac" and (far_ / "surgiu.txt").read_text() == "daqui", left
+    check("volta: o arquivo citado volta ao lugar, nunca por link, pasta oculta ou por cima do que surgiu aqui", named_files)
     def append_and_new():
         a = script("ap/a.sh", f'cd {repo}\nsh check.sh\necho dois >> "$(dirname "$0")/h.jsonl"; echo dois >> saida-h.jsonl\n[ -e novo-rel.txt ] || echo novo > novo-rel.txt\n'); (out_dir / "ap/h.jsonl").write_text("um\n"); (repo / "saida-h.jsonl").write_text("um\n")
         err = far(("bash", a), "test mac \n"); assert (out_dir / "ap/h.jsonl").read_text() == (repo / "saida-h.jsonl").read_text() == "um\ndois\n" and (repo / "novo-rel.txt").read_text() == "novo\n", err

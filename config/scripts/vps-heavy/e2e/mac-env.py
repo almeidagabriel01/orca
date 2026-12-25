@@ -35,6 +35,7 @@ exec sleep 60
     (state / "fake-base-env.json").write_text(json.dumps(base))  # o ambiente de quem chamou, sem o que o pedido exporta
     subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
     (repo / "check.sh").write_text(f'[ "$HEAVY_STATE_DIR" = {inner} ] && onde=mac || onde=vps\n[ $onde = vps ] && [ "$APP_MODE" = longo ] && sleep 15\necho "test onde=$onde modo=${{APP_MODE-vazio}} token=${{API_TOKEN+presente}}"\n')
+    (repo / "cita.sh").write_text("# o lighthouse roda em outro lugar\nsh check.sh\n")
     for cmd in (["add", "-A"], ["commit", "-qm", "base"], ["remote", "add", "origin", "https://example.invalid/orca/ambiente.git"]):
         subprocess.run([*GIT, "-C", str(repo), *cmd], check=True)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"),
@@ -71,6 +72,34 @@ exec sleep 60
         rc, out, err = moved()
         assert (rc, out) == (0, "test onde=mac modo=vazio token=\n"), (rc, out, err[-600:])
     check("sem variável do pedido vai ao Mac como antes", without_it)
+
+    def agent_settings():  # o `env` do settings.json do agente e as do Orca: de sessão, não seguram nem entram na chave
+        rc, out, err = moved(APP_MODE="quatro", CLAUDE_CODE_MAX_OUTPUT_TOKENS="64000", CLAUDE_CODE_USE_POWERSHELL_TOOL="0")
+        assert (rc, out) == (0, "test onde=mac modo=quatro token=\n"), (rc, out, err[-600:])
+        s = runpy.run_path(str(SCRIPT))
+        session = {"CLAUDE_CODE_MAX_OUTPUT_TOKENS": "64000", "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0", "ORCA_AGENT_HOOK_ENV": "/x/hook.env",
+                   "ORCA_AGENT_HOOK_TRANSPORT": "http", "ORCA_AGENT_HOOK_VERSION": "1", "ORCA_AGENT_PANE": "2"}
+        assert s["request_env"]({**base, **session}, base) == ({}, None)
+        assert s["env_digest"]({**base, **{k: v for k, v in session.items() if k.startswith("ORCA_")}}) == s["env_digest"](base), "entrou na chave de comando igual"
+        assert s["env_digest"]({**base, "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "100"}) != s["env_digest"]({**base, "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "999"}), "valor diferente, pedido diferente"
+        for name in ("ORCA_BACKGROUND_LAUNCH", "ORCA_USER_DATA_PATH", "APP_MAX_OUTPUT_TOKENS", "ANTHROPIC_API_KEY"):  # mudam o teste, ou são segredo
+            other = {**base, name: "outro" if name in base else "1"}
+            assert s["env_digest"](other) != s["env_digest"](base), name
+        assert s["request_env"]({**base, "APP_MAX_OUTPUT_TOKENS": "5"}, base)[1] == "APP_MAX_OUTPUT_TOKENS"
+        assert s["request_env"]({**base, "ANTHROPIC_API_KEY": "1"}, base)[1] == "ANTHROPIC_API_KEY"
+    check("variável do agente e do Orca não segura o job; a do teste e o segredo seguem valendo", agent_settings)
+
+    def cites_measure():  # entra como comum aqui, mas não sai daqui
+        p, row = subprocess.Popen([str(SCRIPT), "--no-dedupe", "sh", "cita.sh"], cwd=repo, env=base, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True), {}
+        CHILDREN.append(p)
+        until = time.monotonic() + 30
+        while time.monotonic() < until and not (row or {}).get("macWhy"):
+            try: row = json.loads((state / "jobs" / f"{p.pid}.json").read_text())
+            except (OSError, ValueError): pass
+            time.sleep(.2)
+        p.terminate(); out, _ = p.communicate(timeout=20)
+        assert row.get("loose") and "cita medição" in (row.get("macWhy") or "") and not out, (row.get("macWhy"), out)
+    check("script que só cita a medição não vai ao Mac", cites_measure)
 
     def secret():
         why = stays("API_TOKEN", API_TOKEN=SECRET)

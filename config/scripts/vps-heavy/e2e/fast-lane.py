@@ -1,6 +1,6 @@
 """Blindagem da faixa --lane fast: rebaixa padrões pesados, histórico longo, estouro de fastMaxS e pressão/sobrecarga.
 Uso: python3 fast-lane.py [caminho do vps-heavy]"""
-import json, os, sys, tempfile, time
+import json, os, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -187,5 +187,43 @@ def main(t: Path):
         Path(g["STARVE"]).unlink()
     check("reserva do 1º pesado não segura vaga rápida livre; decisão com o pid certo", reserva_nao_segura_vaga_livre)
 
+def run_now_na_faixa_rapida():  # processos reais: o que vale é o job começar, não a mensagem
+    t = Path(tempfile.mkdtemp()); q = t / "s"; (q / "config").mkdir(parents=True); procs = []
+    (q / "config/max-jobs").write_text("1"); (q / "config/fast-slots").write_text("1")  # 1 pesada e 1 rápida, ambas ocupadas
+    (q / "config/native.json").write_text(json.dumps({"brake": {"enabled": False, "cgroup": False}, "tune": {"sessionMaxWaiting": 0, "autoMax": False, "minRun": 1}}))
+    for k, v in (("fake-mem", 30000), ("fake-cpu", 1), ("fake-ncpu", 12), ("fake-total-mb", 48000)): (q / k).write_text(str(v))
+    env = {**os.environ, "HEAVY_STATE_DIR": str(q), "VPS_HEAVY_NATIVE": "0", "VPS_HEAVY_UNKNOWN_GAP_S": "0"}
+    def start(*args):
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", *args], cwd=t, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); procs.append(p); return p
+    def status(p):
+        try: return json.loads((q / "jobs" / f"{p.pid}.json").read_text())["status"]
+        except (OSError, ValueError, KeyError): return None
+    def until(p, want):
+        end = time.time() + 20
+        while status(p) != want:
+            assert time.time() < end, f"job {p.args[-1]}: {status(p)}, esperado {want}"
+            time.sleep(0.2)
+    def runnow(*args): return subprocess.run([str(SCRIPT), "run-now", *args], env=env, capture_output=True, text=True)
+    try:
+        heavy = start("sleep", "60"); until(heavy, "running")
+        first = start("--lane", "fast", "sleep", "61"); until(first, "running")
+        a, b, c = (start("--lane", "fast", "sleep", n) for n in ("62", "63", "64"))
+        for p in (a, b, c): until(p, "waiting")
+        r = runnow(str(c.pid), "--extra"); assert r.returncode == 0, r.stderr
+        until(c, "running"); assert status(a) == status(b) == "waiting", "o --extra não abre vaga para os outros"
+        r = runnow(str(b.pid)); assert r.returncode == 0, r.stderr
+        time.sleep(1.5); assert status(b) == "waiting", "sem --extra não fura a vaga cheia"
+        os.killpg(first.pid, signal.SIGKILL); first.wait()
+        until(b, "running"); assert status(c) == "running", "o extra não ocupa a vaga rápida"
+        assert status(a) == "waiting", "sem --extra vai para a frente da faixa rápida"
+        assert runnow(str(heavy.pid)).returncode != 0, "job rodando não é job esperando"
+    finally:
+        for p in procs:
+            try: os.killpg(p.pid, signal.SIGKILL)
+            except OSError: pass
+            p.wait()
+        shutil.rmtree(t, ignore_errors=True)
+
 with tempfile.TemporaryDirectory() as d: main(Path(d))
+check("run-now vale para job da faixa rápida, com e sem --extra", run_now_na_faixa_rapida)
 sys.exit(1 if FAILED else 0)

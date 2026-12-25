@@ -14,7 +14,7 @@ import type {
   SessionOptionDescriptor,
   SessionOptionsSurface
 } from '../../../../../../shared/native-chat/input/native-chat-session-options'
-import { isPermissionSelectionPending } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
+import { isPermissionSelectionPendingFor } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import { NativeChatComposerPlanChip, useNativeChatPlanMode } from './NativeChatComposerPlanChip'
 import {
   NativeChatComposerToolbar,
@@ -147,7 +147,8 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       onSend()
     }
   }
-  const permissionPending = isPermissionSelectionPending(sessionOptionsSnapshot)
+  const picked = harnessSwitch?.pickedTargetSelection
+  const permissionPending = isPermissionSelectionPendingFor(sessionOptionsSnapshot, picked)
   const effectiveSendDisabled = sendDisabled || (!stops && permissionPending)
   const sendReason = stops
     ? null
@@ -264,6 +265,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           snapshot={sessionOptionsSnapshot}
           {...(agent ? { agent } : {})}
           switchAgent={harnessSwitch?.pendingSwitch?.agent}
+          pending={permissionPending}
         />
       )
     },
@@ -307,19 +309,21 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
-    ...(chatAccount && chatAccount.choice !== NINE_ROUTER_ACCOUNT_CHOICE
+    ...(chatAccount || harnessSwitch?.pendingSwitch
       ? [
           {
             id: 'account',
             priority: 1,
-            content: <NativeChatComposerAccountPicker control={chatAccount} />
+            content: (
+              <NativeChatComposerAccountPicker {...{ control: chatAccount, harnessSwitch }} />
+            )
           }
         ]
       : []),
     {
       id: 'model',
       content:
-        chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE ? (
+        chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE && !harnessSwitch?.pendingSwitch ? (
           <NativeChatNineRouterNotice />
         ) : (
           <NativeChatSessionOptionPickers

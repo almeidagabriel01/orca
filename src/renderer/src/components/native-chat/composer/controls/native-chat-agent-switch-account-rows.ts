@@ -1,4 +1,4 @@
-// The Codex and Antigravity sections of "Continue with": one row per account, as Claude's.
+// Codex's and Antigravity's account rows: one per account, as Claude's.
 
 import type { Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
@@ -33,10 +33,10 @@ type RowContext = {
   usage: RateLimitState | null
   usageOf: (limits: ProviderRateLimits | null) => SwitchRowUsage | undefined
   ownLogin: string
+  /** Marks the account in use; null while the agent is only picked. */
+  inUse: string | null
   t: Translate
 }
-
-const inUseText = (t: Translate): string => t('components.native-chat.agentSwitch.inUse', 'In use')
 
 function codexReading(
   usage: RateLimitState | null,
@@ -109,10 +109,10 @@ export function codexAccountRows(
       agent: 'codex',
       group: 'agent',
       label: account.label,
-      ...(current ? { description: inUseText(context.t) } : {}),
+      ...(current && context.inUse ? { description: context.inUse } : {}),
       ...(rowUsage ? { usage: rowUsage } : {}),
       ...(isHost ? { isDefault: true } : {}),
-      disabled: rowUsage?.spentUntil !== undefined && !current,
+      disabled: rowUsage?.spentUntil !== undefined && (!current || context.inUse === null),
       destination: `${structuredAgentLabel('codex')} · ${account.label}`,
       target: {
         agent: 'codex',
@@ -147,12 +147,15 @@ export function antigravityAccountRows(
       group: 'agent',
       label: account.label,
       ...(current
-        ? { description: inUseText(context.t) }
+        ? context.inUse
+          ? { description: context.inUse }
+          : {}
         : account.selected || account.main
           ? {}
           : { description: everyChat }),
       ...(account.selected ? { isDefault: true } : account.main ? {} : { agySelect: account.id }),
-      disabled: false,
+      // agy's own login can't be selected back from here.
+      disabled: account.main === true && !account.selected,
       destination: `${structuredAgentLabel('antigravity')} · ${account.label}`,
       target: { agent: 'antigravity' }
     }

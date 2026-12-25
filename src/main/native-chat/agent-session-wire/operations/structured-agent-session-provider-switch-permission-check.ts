@@ -12,6 +12,7 @@ export type ProviderSwitchCommitTarget = {
   options?: Record<string, string>
   permissionMode: string | undefined
   pickedPermissionMode: string | undefined
+  accountChoice?: string
   clientMessageId?: string
   typedBy?: AgentJournalMessageItem['typedBy']
   source?: ProviderSwitchSource

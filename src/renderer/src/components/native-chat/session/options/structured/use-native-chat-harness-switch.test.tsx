@@ -192,3 +192,46 @@ it('does not let an earlier in-flight request publishing Codex override a newer 
   })
   expect(hook.result.current?.selectedAgent).toBe('claude')
 })
+
+it('keeps the account picked for an agent across its models and drops it with the agent', async () => {
+  const hook = renderHook(() =>
+    useNativeChatHarnessSwitch({ ...args, stagedTargetSelection: null })
+  )
+  expect(hook.result.current?.chooseAccount).toBeUndefined()
+  await act(async () => {
+    await hook.result.current?.switchTo('codex', CODEX.options)
+  })
+  await act(async () => {
+    await hook.result.current?.chooseAccount?.('side')
+  })
+  expect(hook.result.current?.targetSelection).toEqual({ ...CODEX, accountChoice: 'side' })
+  await act(async () => {
+    await hook.result.current?.switchTo('codex', { model: 'gpt-6.1-sol' })
+  })
+  expect(callSession.mock.calls.at(-1)?.[2]).toMatchObject({
+    targetSelection: {
+      agent: 'codex',
+      options: { model: 'gpt-6.1-sol' },
+      accountChoice: 'side'
+    }
+  })
+  await act(async () => {
+    await hook.result.current?.switchTo('antigravity')
+  })
+  expect(hook.result.current?.targetSelection).toEqual({ agent: 'antigravity' })
+})
+
+it('offers no account for the picked agent on a host that would ignore it', async () => {
+  remoteCapability.mockImplementation((_target, capability) =>
+    capability === 'agent-session.target-account.v1' ? 'unsupported' : 'supported'
+  )
+  const hook = renderHook(() =>
+    useNativeChatHarnessSwitch({
+      ...args,
+      target: { kind: 'environment', environmentId: 'remote' },
+      stagedTargetSelection: { agent: 'codex', accountChoice: 'side' }
+    })
+  )
+  expect(hook.result.current?.targetSelection).toEqual({ agent: 'codex' })
+  expect(hook.result.current?.chooseAccount).toBeUndefined()
+})

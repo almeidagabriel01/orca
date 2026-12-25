@@ -42,6 +42,7 @@ import {
   readMissingContinuedExcerpts,
   withContinuedTranscriptHead
 } from '../../conversation-context/agent-session-continued-transcript'
+import { providerHandoffTranscriptLines } from './structured-agent-session-provider-handoff-transcript'
 import type { AgentSessionJournal } from '../../agent-session-journal/store/journal-store'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
 
@@ -100,11 +101,8 @@ export function filterSupportedSwitchOptions(
   provider: StructuredAgentId,
   options: Readonly<Record<string, string>> | undefined
 ): Record<string, string> | undefined {
-  if (!options) {
-    return undefined
-  }
   const definition = agents.definition(provider)
-  if (!definition) {
+  if (!options || !definition) {
     return undefined
   }
   const clean: Record<string, string> = {}
@@ -255,13 +253,14 @@ export async function hasProviderHandoffBeenConsumed(
 
 /** Builds a budgeted prior-conversation excerpt for the first ordinary turn after a harness switch. */
 export async function buildStructuredAgentSessionProviderHandoffText(
-  journal: Pick<AgentSessionJournal, 'reads'>,
+  journal: Pick<AgentSessionJournal, 'reads' | 'stateDirectory'>,
   currentClientMessageId: string,
-  currentFence: number
+  currentFence: number,
+  chat: { sessionId: string; wslDistro: string | null }
 ): Promise<string | null> {
+  const scope = { beforeFence: currentFence + 1, excludeSubmission: currentClientMessageId }
   const context = await journal.reads.continuationContext({
-    beforeFence: currentFence + 1,
-    excludeSubmission: currentClientMessageId,
+    ...scope,
     maxReplyBytes: HANDOFF_CONTEXT_MAX_REPLY_BYTES,
     excludeStatus: true,
     maxScanRows: HANDOFF_CONTEXT_MAX_SCAN_ROWS
@@ -321,6 +320,7 @@ export async function buildStructuredAgentSessionProviderHandoffText(
     PROVIDER_HANDOFF_PREAMBLE,
     ...(stateHeader ? [stateHeader] : []),
     ...(excerpt ? [excerpt] : []),
+    ...(await providerHandoffTranscriptLines(journal, scope, chat)),
     PROVIDER_HANDOFF_CLOSER
   ].join('\n\n')
 }

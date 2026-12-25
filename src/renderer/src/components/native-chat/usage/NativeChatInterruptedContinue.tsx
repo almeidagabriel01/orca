@@ -165,8 +165,10 @@ export function useNativeChatInterruptedContinuation(input: {
       // Keeping the draft must not keep the previous send's error.
       publishStructuredAgentSessionSends(sessionId, { notice: null })
       const transport = latestTransport.current
+      const picked = transport.harnessSwitch?.pickedTargetSelection
       const admission = transport.send(NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE, [], {
         callerKeepsText: true,
+        ...(picked ? { targetSelection: picked } : {}),
         ...(usageCapability === 'supported'
           ? { usageLimitContinuationOfTurnItemId: turnItemId }
           : {}),

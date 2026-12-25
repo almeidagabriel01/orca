@@ -274,7 +274,10 @@ export function queueBatchCompatibility<TCard extends QueueBatchRow>(
       (!inheritsSwitchedRun && !structuralValuesEqual(last.options, cardOptions)) ||
       (picksApply &&
         target?.permissionMode !== undefined &&
-        last.targetSelection?.permissionMode !== target.permissionMode)
+        last.targetSelection?.permissionMode !== target.permissionMode) ||
+      (picksApply &&
+        target?.accountChoice !== undefined &&
+        last.targetSelection?.accountChoice !== target.accountChoice)
     ) {
       return { block: 'settings' }
     }

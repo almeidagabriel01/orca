@@ -24383,11 +24383,9 @@
       "htmlViewPreview": "预览",
       "htmlViewPreviewWaiting": "此代码块完成后即可预览",
       "agentSwitch": {
-        "title": "继续使用",
         "hostAccount": "主机账户",
         "stopAndSwitch": "停止并切换",
         "stopAndSwitchBody": "这会停止当前轮次，并在 {{target}} 上继续聊天。",
-        "switchButton": "切换账户或智能体",
         "inUse": "使用中",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "周",
@@ -24399,8 +24397,6 @@
         "continuedWith": "已使用 {{agent}} · {{account}} 继续",
         "continuedWithAgent": "已使用 {{agent}} 继续",
         "from": "来自 {{from}}",
-        "showAll": "显示所有提供方",
-        "removeAttachments": "移除附件后才能选择其他代理。",
         "busyHint": "代理仍在回复。选择账号会先停止当前轮次。",
         "refusedTurnRunning": "代理仍在回复，因此未切换对话。要停止当前轮次并在 {{target}} 上继续吗？",
         "agyEveryChat": "切换所有 Antigravity 对话"

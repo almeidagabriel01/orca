@@ -1,11 +1,15 @@
 // Saved choices describe requested policy; runtime observations never replace that intent.
 import { allowedAgentPermission } from '../../../agent-launch/permissions/agent-full-access-policy'
 import {
+  isAgentChatPermissionMode,
   isAgentChatPermissionPending,
   type AgentChatPermissionMode
 } from '../../../agent-launch/permissions/agent-chat-permission-mode'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../agent-launch/permissions/agent-chat-permission-mode-option-id'
-import { agentChatPermissionModes } from '../../../agent-launch/permissions/agent-chat-permission-support'
+import {
+  agentChatPermissionModes,
+  savableChatPermissionModes
+} from '../../../agent-launch/permissions/agent-chat-permission-support'
 import { agentPermissionSettingsSourceName } from '../../../agent-launch/permissions/agent-permission-settings-source'
 import type { StructuredAgentSessionOptionRecord } from '../reconciliation/structured-agent-session-option-state'
 import type { SessionOptionDescriptor } from '../../../native-chat/input/native-chat-session-options'
@@ -134,6 +138,20 @@ export function isPermissionSelectionPending(
   return (
     descriptor?.kind.type === 'select' && isAgentChatPermissionPending(descriptor.kind.currentValue)
   )
+}
+
+/** Also pending while the agent picked for the next message lacks the chat's permission mode. */
+export function isPermissionSelectionPendingFor(
+  snapshot: readonly SessionOptionDescriptor[],
+  picked: { agent: string; permissionMode?: string } | undefined
+): boolean {
+  if (isPermissionSelectionPending(snapshot)) {
+    return true
+  }
+  const descriptor = snapshot.find((entry) => entry.id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
+  const mode = descriptor?.kind.type === 'select' ? descriptor.kind.currentValue : undefined
+  const support = picked && !picked.permissionMode ? savableChatPermissionModes(picked.agent) : null
+  return support !== null && isAgentChatPermissionMode(mode) && !support.modes.includes(mode)
 }
 
 /** Older hosts apply their own Agent Permissions instead of per-chat modes. */

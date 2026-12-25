@@ -31,10 +31,8 @@ import { codexSteerDelivery } from '../options/structured-agent-session-message-
 import { queuedCardTurnOptions } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import { filterSupportedSwitchOptions } from '../operations/structured-agent-session-provider-handoff'
 import { sessionProviderSwitchOwedWorkBlock } from '../operations/structured-agent-session-provider-switch-commit'
-import {
-  refuseUnsupportedTargetPick,
-  resolveAdmittedTargetSelection
-} from '../operations/structured-agent-session-target-selection'
+import { resolveAdmittedTargetSelection } from '../operations/structured-agent-session-target-selection'
+import { refuseUnsupportedTargetPick } from '../operations/structured-agent-session-target-pick-refusal'
 import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import { callerReadsAgentRefusal } from './structured-agent-session-queued-send-pick'
@@ -139,7 +137,7 @@ export async function admitStructuredAgentSessionSend(
   )
   const pickRefusal =
     switchesAgent && !inheritedFromStaged && record && targetSelection
-      ? refuseUnsupportedTargetPick(context.deps, record, targetSelection.agent)
+      ? await refuseUnsupportedTargetPick(context.deps, record, targetSelection)
       : null
   if (pickRefusal) {
     return { ok: false as const, refusal: pickRefusal }

@@ -25669,14 +25669,11 @@
         "changeFailed": "Couldn't change the account."
       },
       "agentSwitch": {
-        "title": "Continue with",
-        "removeAttachments": "Remove the attachments to pick another agent.",
         "hostAccount": "Host account",
         "busyHint": "The agent is responding. Picking an account stops the turn first.",
         "refusedTurnRunning": "The agent is still responding, so the chat wasn't switched. Stop the turn and continue on {{target}}?",
         "stopAndSwitch": "Stop and switch",
         "stopAndSwitchBody": "This stops the current turn and continues the chat on {{target}}.",
-        "switchButton": "Switch account or agent",
         "inUse": "In use",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "week",
@@ -25688,7 +25685,6 @@
         "continuedWith": "Continued with {{agent}} · {{account}}",
         "continuedWithAgent": "Continued with {{agent}}",
         "from": "From {{from}}",
-        "showAll": "Show all providers",
         "agyEveryChat": "Switches all Antigravity chats"
       },
       "nineRouter": {

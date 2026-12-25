@@ -5,6 +5,7 @@ import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecy
 import { codexProviderHandle } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { isReadableAgentSessionStoreRecord } from './agent-session-store-row-rules'
 import { switchedAgentSessionRecord } from './agent-session-agent-switch-record'
+import { commitAgentSessionProviderSwitch } from './agent-session-record-provider-switch'
 
 const CODEX_HOME = { variable: 'CODEX_HOME', path: '/home/user/.codex' }
 
@@ -196,5 +197,30 @@ describe('switchedAgentSessionRecord', () => {
 
     expect(switched.stagedTargetSelection).toBeUndefined()
     expect(savesAndLoads(switched)).toBe(true)
+  })
+  it('keeps what an already switched chat owes and shows when the model menu switches it again', () => {
+    const switched = switchedAgentSessionRecord(claudeChat('ask'), {
+      switchId: 'switch-1',
+      kind: 'agent',
+      provider: 'codex',
+      accountHome: CODEX_HOME,
+      accountChoice: 'codex-side',
+      now: 5_000
+    })
+    expect(switched.accountChoice).toBe('codex-side')
+    const again = commitAgentSessionProviderSwitch(
+      { ...switched, lease: { ...switched.lease, ownerProcess: null, claimStatus: 'released' } },
+      {
+        provider: 'claude',
+        accountHome: agentSessionRecordFixture().accountHome,
+        accountChoice: 'work',
+        now: 6_000
+      }
+    )
+    expect(again).toMatchObject({ provider: 'claude', accountChoice: 'work' })
+    expect(again.providerSegments).toEqual(switched.providerSegments)
+    expect(again.retiredConversations).toEqual(switched.retiredConversations)
+    expect(again.pendingHandoff).toEqual(switched.pendingHandoff)
+    expect(savesAndLoads(again)).toBe(true)
   })
 })

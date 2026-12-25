@@ -6,7 +6,7 @@ import type {
 } from '../../../../../shared/native-chat/native-chat-types'
 import type { AgentSessionUsageLimitWindow } from '../../../../../shared/agent-session/failures/agent-session-usage-limit'
 import { ProviderAccountChatButton } from '@/components/status-bar/accounts/ProviderAccountChatButton'
-import { NativeChatAgentSwitchMenuView } from '../composer/controls/NativeChatAgentSwitchMenu'
+import { NativeChatAccountMenuView } from '../composer/controls/NativeChatAccountMenu'
 import {
   fixtureAccountUsage,
   fixtureProviderAccounts
@@ -34,8 +34,10 @@ export type UsageLimitFixtureState = {
   auto?: 'off' | 'scheduled' | 'cancelled'
   account?: 'switch' | 'loading'
   handOff?: 'ready' | 'preparing' | 'none'
-  /** The host can move this chat to another agent or account in place. */
-  agentSwitch?: true
+  /** The host can move this chat to another account in place. */
+  accountSwitch?: true
+  /** Another agent is picked for the next message. */
+  picked?: true
   frame?: boolean
   /** The account a switch moved the chat to, itself out of quota for this many minutes. */
   limitedAccount?: { email: string; resetIn: number }
@@ -156,12 +158,13 @@ export function UsageLimitFixtureProviders({
             busy={state.account === 'loading'}
           />
         ),
+      ...(state.picked ? { pickedAgent: { blocked: false } } : {}),
       disabled: state.handOff === 'preparing' || state.account === 'loading',
       preparing: state.handOff === 'preparing',
       ...(state.handOff === 'none' ? {} : { handOff: () => {} }),
-      ...(state.agentSwitch
+      ...(state.accountSwitch
         ? {
-            agentSwitch: (prominent: boolean) => (
+            accountSwitch: (prominent: boolean) => (
               <SwitchNow
                 agent={state.agent}
                 prominent={prominent}
@@ -195,16 +198,15 @@ function SwitchNow({
   now: number
   autoContinueAt: NativeChatOrcaStopView['usageLimitAutoContinue']
 }): React.JSX.Element {
-  const agentSwitch = {
+  const accountSwitch = {
     agent: agent === 'Claude' ? 'claude' : 'codex',
-    agents: ['claude', 'codex'],
     busy: false,
     switchTo: async () => 'switched' as const
   }
   return (
-    <NativeChatAgentSwitchMenuView
-      control={{ target: { kind: 'local' }, choice: undefined, agentSwitch }}
-      agentSwitch={agentSwitch}
+    <NativeChatAccountMenuView
+      control={{ target: { kind: 'local' }, choice: undefined, accountSwitch }}
+      accountSwitch={accountSwitch}
       variant="button"
       prominent={prominent}
       accounts={fixtureProviderAccounts}

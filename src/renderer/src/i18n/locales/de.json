@@ -25589,11 +25589,9 @@
         "changeFailed": "Das Konto konnte nicht geändert werden."
       },
       "agentSwitch": {
-        "title": "Fortsetzen mit",
         "hostAccount": "Host-Konto",
         "stopAndSwitch": "Stoppen und wechseln",
         "stopAndSwitchBody": "Dies stoppt den aktuellen Turn und setzt den Chat mit {{target}} fort.",
-        "switchButton": "Konto oder Agent wechseln",
         "inUse": "In Verwendung",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "Woche",
@@ -25605,8 +25603,6 @@
         "continuedWith": "Fortgesetzt mit {{agent}} · {{account}}",
         "continuedWithAgent": "Fortgesetzt mit {{agent}}",
         "from": "Von {{from}}",
-        "showAll": "Alle Anbieter anzeigen",
-        "removeAttachments": "Entferne die Anhänge, um einen anderen Agenten zu wählen.",
         "busyHint": "Der Agent antwortet gerade. Die Wahl eines Kontos beendet zuerst den Durchlauf.",
         "refusedTurnRunning": "Der Agent antwortet noch, daher wurde der Chat nicht gewechselt. Durchlauf stoppen und mit {{target}} fortfahren?",
         "agyEveryChat": "Wechselt alle Antigravity-Chats"

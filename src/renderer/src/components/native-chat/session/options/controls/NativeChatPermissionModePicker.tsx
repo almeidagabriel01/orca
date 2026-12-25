@@ -15,6 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
+  AGENT_CHAT_PERMISSION_PENDING,
   isAgentChatPermissionMode,
   isAgentChatPermissionPending,
   type AgentChatPermissionMode
@@ -316,12 +317,15 @@ export function NativeChatComposerPermissionPicker({
   surface,
   snapshot,
   agent,
-  switchAgent
+  switchAgent,
+  pending = false
 }: {
   surface: SessionOptionsSurface | null
   snapshot: readonly SessionOptionDescriptor[]
   agent?: string
   switchAgent?: string
+  /** Nothing sends until a mode is picked. */
+  pending?: boolean
 }): React.JSX.Element | null {
   const descriptor = snapshot.find((entry) => entry.id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
   const current = descriptor?.kind.type === 'select' ? descriptor.kind.currentValue : undefined
@@ -338,7 +342,7 @@ export function NativeChatComposerPermissionPicker({
   }
   return (
     <NativeChatPermissionModePicker
-      current={switchAgent ? undefined : current}
+      current={pending ? AGENT_CHAT_PERMISSION_PENDING : switchAgent ? undefined : current}
       reported={switchAgent ? undefined : descriptor.kind.reportedValue}
       appearance="icon"
       modes={modes}

@@ -17,6 +17,7 @@ import { unlistedModelLabel } from '../../options/model-catalog/model-id-label'
 import { listedModelDescribing } from '../../options/model-catalog/structured-agent-session-listed-model'
 import type { StructuredAgentSessionTargetSelection } from '../../requests/structured-agent-session-send-mutation'
 import { isRecord } from '../../../validation/record'
+import { isAgentChatAccountChoice } from '../../../agent-launch/accounts/agent-chat-account-choice'
 
 export const AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION = 'harness-switched' as const
 export const AGENT_SESSION_MODEL_SWITCHED_PRESENTATION = 'model-switched' as const
@@ -266,10 +267,13 @@ export function isStructuredAgentSessionTargetSelection(
       (typeof value.permissionMode === 'string' &&
         value.permissionMode.length > 0 &&
         value.permissionMode.length <= MAX_OPTION_KEY_OR_VALUE)) &&
+    (value.accountChoice === undefined || isAgentChatAccountChoice(value.accountChoice)) &&
     isOptModel(value.modelLabel) &&
     (value.changedBy === undefined || isAgentSessionChangeOrigin(value.changedBy))
   )
 }
+
+const SELECTION_FIELDS = ['agent', 'permissionMode', 'accountChoice'] as const
 
 export function structuredTargetSelectionsEqual(
   a: StructuredAgentSessionTargetSelection | undefined,
@@ -278,7 +282,7 @@ export function structuredTargetSelectionsEqual(
   if (a === b) {
     return true
   }
-  if (!a || !b || a.agent !== b.agent || a.permissionMode !== b.permissionMode) {
+  if (!a || !b || SELECTION_FIELDS.some((field) => a[field] !== b[field])) {
     return false
   }
   const aEntries = a.options ? Object.entries(a.options) : []

@@ -22,6 +22,7 @@ export type AgentSessionProviderSwitchCommit = {
   accountHome: AgentSessionAccountHome
   options?: Record<string, string>
   permissionMode?: string
+  accountChoice?: string
   handoff?: AgentSessionProviderHandoff
   /** The transcript divider this switch owes; absent when the chat had no history. */
   divider?: AgentSessionHarnessSwitchRow
@@ -96,10 +97,10 @@ export function commitAgentSessionProviderSwitch(
     pendingModelChange: _clearedPendingModelChange,
     ...kept
   } = withoutAgentSessionInstructionsKey(record)
-  const keptAccountChoice =
-    commit.provider === record.provider && previousAccountChoice
-      ? { accountChoice: previousAccountChoice }
-      : {}
+  const accountChoice =
+    commit.accountChoice ??
+    (commit.provider === record.provider ? previousAccountChoice : undefined)
+  const keptAccountChoice = accountChoice ? { accountChoice } : {}
   const keptStaged =
     previousStaged && previousStaged.agent !== commit.provider
       ? { stagedTargetSelection: previousStaged }

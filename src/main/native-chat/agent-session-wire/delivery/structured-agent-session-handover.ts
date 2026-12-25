@@ -109,7 +109,10 @@ export async function beginSubmissionHandover(
     }
     providerHandoffPending = needsHandoff
     providerHandoffText = needsHandoff
-      ? await buildHandoffText(ctx.journal, clientMessageId, ctx.fence)
+      ? await buildHandoffText(ctx.journal, clientMessageId, ctx.fence, {
+          sessionId: ctx.sessionId,
+          wslDistro: rec?.location.wslDistro ?? null
+        })
       : null
     noteChatSwitchHandover(ctx.sessionId, submission, needsHandoff && !providerHandoffText)
   }

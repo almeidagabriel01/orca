@@ -9,10 +9,6 @@ import { refuse } from '../../../../shared/agent-session/failures/agent-session-
 import * as recOpts from '../../../runtime/agent-session/records/agent-session-record-options'
 import { getActiveRpcCaller } from '../../../runtime/rpc/callers/active-call'
 import * as origin from '../../../runtime/rpc/callers/rpc-change-origin'
-import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
-import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
-import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
-import { agentSessionFailureSentence } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import type { AgentSessionJournal } from '../../agent-session-journal/store/journal-store'
 import type * as hostTypes from '../host/structured-agent-session-host-types'
 import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
@@ -25,15 +21,23 @@ import { setTargetSelectionPlan } from './structured-agent-session-mutation-plan
 import {
   filterSupportedSwitchOptions,
   hasConversationHistorySinceClear,
-  providerDisplayName,
-  queuedPickApprovalRefusal,
   resolveSwitchModelDisplayLabel
 } from './structured-agent-session-provider-handoff'
-import { hostSupportsTargetAgent } from './structured-agent-session-provider-switch-commit'
+import { refuseUnsupportedTargetPick } from './structured-agent-session-target-pick-refusal'
 
 type StageOpts = { now?: () => number; publish?: () => void; botSync?: true }
 
 type StagedTarget = ps.StructuredAgentSessionStagedTargetSelection
+
+/** Clients that can't show an account leave it out; that must not undo the one picked elsewhere. */
+function withStagedAccount(
+  target: StructuredAgentSessionTargetSelection,
+  staged: StagedTarget | undefined
+): StructuredAgentSessionTargetSelection {
+  return !target.accountChoice && staged?.accountChoice && staged.agent === target.agent
+    ? { ...target, accountChoice: staged.accountChoice }
+    : target
+}
 
 export function resolveAdmittedTargetSelection(
   params: {
@@ -47,10 +51,10 @@ export function resolveAdmittedTargetSelection(
   record: { provider?: string; stagedTargetSelection?: StagedTarget } | null | undefined,
   openTaskCanNeedMessage?: () => boolean
 ): { targetSelection: StagedTarget | undefined; inheritedFromStaged: boolean } {
-  const incoming = params.targetSelection
-    ? origin.stripTargetMeta(params.targetSelection)
-    : undefined
   const staged = record?.stagedTargetSelection
+  const incoming = params.targetSelection
+    ? withStagedAccount(origin.stripTargetMeta(params.targetSelection), staged)
+    : undefined
   const extStaged = staged && ps.isExternalStagedTarget(staged) ? staged : undefined
   const inheritedFromStaged =
     incoming === undefined &&
@@ -67,44 +71,6 @@ export function resolveAdmittedTargetSelection(
     incoming ?? (inheritedFromStaged && staged ? origin.stripTargetMeta(staged) : undefined)
   const targetSelection = base ? (extStaged ? { ...extStaged } : base) : undefined
   return { targetSelection, inheritedFromStaged }
-}
-
-export function refuseUnsupportedTargetPick(
-  deps: Pick<StructuredAgentSessionMutationContext['deps'], 'agents' | 'adapter'>,
-  record: NonNullable<
-    ReturnType<StructuredAgentSessionMutationContext['deps']['store']['getRecord']>
-  >,
-  targetAgentId: StructuredAgentSessionTargetSelection['agent']
-) {
-  const approvalRefusal = queuedPickApprovalRefusal(targetAgentId, record)
-  if (approvalRefusal) {
-    return refuse(
-      'agent_session_operation_invalid',
-      { reason: 'pickDropsApprovals' },
-      approvalRefusal
-    )
-  }
-  if (!hostSupportsTargetAgent(deps, record, targetAgentId)) {
-    const agent = isTuiAgent(record.provider) ? record.provider : undefined
-    const targetAgent = isTuiAgent(targetAgentId) ? targetAgentId : undefined
-    const agentName = tuiAgentDisplayName(record.provider) ?? providerDisplayName(record.provider)
-    return refuse(
-      'agent_session_operation_invalid',
-      {
-        reason: 'pickUnavailable',
-        ...(agent ? { agent } : {}),
-        ...(targetAgent ? { targetAgent } : {})
-      },
-      agentSessionFailureSentence(
-        agentSessionFailureFact('agentSwitchFailed', {
-          agentSwitch: { toAgent: targetAgentId, cause: 'unavailable' }
-        }),
-        'rejection',
-        { agentName }
-      )
-    )
-  }
-  return null
 }
 
 export async function clearMatchingStagedTargetOnSwitchFailure(
@@ -128,7 +94,7 @@ export async function clearMatchingStagedTargetOnSwitchFailure(
 export async function stageTargetOnRecord(
   ctx: StructuredAgentSessionMutationContext,
   sessionId: string,
-  target: StructuredAgentSessionTargetSelection | null,
+  requested: StructuredAgentSessionTargetSelection | null,
   changedBy?: ps.AgentSessionChangeOrigin,
   opts?: StageOpts
 ) {
@@ -165,6 +131,7 @@ export async function stageTargetOnRecord(
     return ok(ts)
   }
   const ex = rec.stagedTargetSelection
+  const target = requested && withStagedAccount(requested, ex)
   const clearDim = opts?.botSync && rec.defaultSwitchDismissedAt !== undefined
   if (opts?.botSync && ex && !ps.isExternalStagedTarget(ex)) {
     return clearDim ? commit(ex, null) : ok(ex)
@@ -174,7 +141,7 @@ export async function stageTargetOnRecord(
     const dim = opts?.botSync ? botDim : ps.isExternalStagedTarget(ex) ? now : undefined
     return !ex && dim === undefined ? ok(null) : commit(null, dim)
   }
-  const refusal = refuseUnsupportedTargetPick(deps, rec, target.agent)
+  const refusal = await refuseUnsupportedTargetPick(deps, rec, target)
   if (refusal) {
     if (opts?.botSync && (ex || clearDim)) {
       await commit(null, null)
@@ -193,6 +160,7 @@ export async function stageTargetOnRecord(
     agent: target.agent,
     ...(options && { options }),
     ...(target.permissionMode && { permissionMode: target.permissionMode }),
+    ...(target.accountChoice && { accountChoice: target.accountChoice }),
     ...(modelLabel && { modelLabel }),
     ...(changedBy && { changedBy })
   }

@@ -12,17 +12,12 @@ vi.mock('@/runtime/native-chat/host-capabilities/structured-agent-session-host-c
     target.kind === 'local' ? 'local' : (target.environmentId ?? 'remote')
 }))
 
-vi.mock('@/runtime/native-chat/agent-catalogs/chat-provider-agents', () => ({
-  chatProviderAgents: () => ['claude', 'antigravity'],
-  useHostStructuredAgentsVersion: () => 0
-}))
-
 vi.mock('@/store/use-app-store-keys', () => ({
   useAppStoreKey: () => undefined
 }))
 
 import { useStructuredChatAccount } from './use-structured-chat-account'
-import { NativeChatAgentSwitchMenuView } from '../../../composer/controls/NativeChatAgentSwitchMenu'
+import { NativeChatAccountMenuView } from '../../../composer/controls/NativeChatAccountMenu'
 
 const VPS_TARGET = { kind: 'environment' as const, environmentId: 'env-vps' }
 
@@ -78,11 +73,10 @@ describe('useStructuredChatAccount hydration without default flash', () => {
 
     // When hydrating with control.loading=true, the composer pill must not render the host default ("ProOps").
     render(
-      <NativeChatAgentSwitchMenuView
+      <NativeChatAccountMenuView
         control={result.current!}
-        agentSwitch={{
+        accountSwitch={{
           agent: 'claude',
-          agents: ['claude'],
           busy: false,
           switchTo: async () => 'switched'
         }}

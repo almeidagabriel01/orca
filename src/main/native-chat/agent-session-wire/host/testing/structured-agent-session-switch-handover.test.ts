@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
@@ -13,6 +14,7 @@ import {
   hostTestOperationId
 } from './structured-agent-session-host-test-data.test-fixture'
 import { eventually } from './structured-agent-session-queued-message-rig-provider.test-fixture'
+import { stageTarget } from './structured-agent-session-staged-target.test-fixture'
 
 const gate = vi.hoisted(() => ({ released: true }))
 vi.mock(
@@ -339,3 +341,130 @@ async function sendAllWithRun0Failing(current: QueuedMessageTestRig): Promise<vo
   })
   expect(sentAll).toMatchObject({ ok: true, value: { clientMessageId } })
 }
+
+it('points the new agent at the whole saved chat, past what the excerpt carries', async () => {
+  const current = await createRig()
+  const first = await current.workingSend()
+  await appendAssistantReply(current, 'Oldest detail.', 'turn-1')
+  for (let index = 0; index < 40; index += 1) {
+    await appendAssistantReply(
+      current,
+      `Reply ${index}. ${'filler '.repeat(600)}`,
+      `filler-${index}`
+    )
+  }
+  await current.settleAccepted(first, 'first')
+  const before = current.dispatch.mock.calls.length
+
+  await current.send('Continue on Codex', undefined, { targetSelection: { agent: 'codex' } }).result
+
+  await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(before + 1))
+  const text = dispatchedText(current.dispatch.mock.calls[before]!)
+  expect(text).not.toContain('Oldest detail.')
+  const path = /saved chat record is at this path[^\n]*\n(.+)/.exec(text)?.[1]
+  const saved = await readFile(path!, 'utf8')
+  expect(saved).toContain('Oldest detail.')
+  expect(saved).toContain('Reply 39.')
+  expect(saved).not.toContain('Continue on Codex')
+})
+
+describe('switching to an agent on a chosen account', () => {
+  const chosenHome = { variable: 'CODEX_HOME', path: '/private-fixture/codex-chosen' } as const
+  const pick = { agent: 'codex', accountChoice: 'account-b' } as const
+
+  async function createAccountRig() {
+    const saved = new Set(['account-b'])
+    const current = await createRig({
+      hostDeps: {
+        launchAccountHome: async (record) => {
+          if (record.accountChoice === undefined) {
+            return record.provider === 'codex' ? codexHome : claudeHome
+          }
+          if (!saved.has(record.accountChoice)) {
+            throw new Error('That account was removed.')
+          }
+          return chosenHome
+        }
+      }
+    })
+    return { current, saved }
+  }
+
+  it('runs the new agent on the chosen account, never the host selection', async () => {
+    const { current } = await createAccountRig()
+    const first = await current.workingSend()
+    await current.settleAccepted(first, 'first')
+
+    expect(
+      await current.send('Continue', undefined, { targetSelection: pick }).result
+    ).toMatchObject({ ok: true })
+
+    await eventually(() => expect(current.store.getRecord(SESSION)?.provider).toBe('codex'))
+    expect(current.store.getRecord(SESSION)).toMatchObject({
+      accountChoice: 'account-b',
+      accountHome: chosenHome
+    })
+  })
+
+  it('keeps the staged account for a message that did not come from the composer', async () => {
+    const { current } = await createAccountRig()
+    const first = await current.workingSend()
+    await current.settleAccepted(first, 'first')
+    expect(await stageTarget(current, pick)).toMatchObject({ ok: true })
+
+    expect(await current.send('Wake').result).toMatchObject({ ok: true })
+
+    await eventually(() => expect(current.store.getRecord(SESSION)?.provider).toBe('codex'))
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b')
+  })
+
+  it('keeps the staged account when a client that cannot show it picks a model or sends', async () => {
+    const { current } = await createAccountRig()
+    const first = await current.workingSend()
+    await current.settleAccepted(first, 'first')
+    expect(await stageTarget(current, pick)).toMatchObject({ ok: true })
+    expect(await stageTarget(current, { agent: 'codex' })).toMatchObject({ ok: true })
+    expect(current.store.getRecord(SESSION)?.stagedTargetSelection?.accountChoice).toBe('account-b')
+
+    expect(
+      await current.send('Continue', undefined, { targetSelection: { agent: 'codex' } }).result
+    ).toMatchObject({ ok: true })
+
+    await eventually(() => expect(current.store.getRecord(SESSION)?.provider).toBe('codex'))
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b')
+  })
+
+  it('refuses an account this host cannot run and leaves the chat as it was', async () => {
+    const { current } = await createAccountRig()
+    const first = await current.workingSend()
+    await current.settleAccepted(first, 'first')
+    const dispatched = current.dispatch.mock.calls.length
+    const missing = { agent: 'codex', accountChoice: 'account-x' } as const
+
+    expect(await stageTarget(current, missing)).toMatchObject({ ok: false })
+    expect(
+      await current.send('Continue', undefined, { targetSelection: missing }).result
+    ).toMatchObject({ ok: false, refusal: { message: 'That account was removed.' } })
+
+    expect(current.store.getRecord(SESSION)).toMatchObject({ provider: 'claude' })
+    expect(current.store.getRecord(SESSION)?.stagedTargetSelection).toBeUndefined()
+    expect(current.dispatch.mock.calls).toHaveLength(dispatched)
+  })
+
+  it('returns a queued message when its account is removed while the chat works', async () => {
+    const { current, saved } = await createAccountRig()
+    const running = await current.workingSend()
+    const queued = current.send('Continue', 'queue-if-active', { targetSelection: pick })
+    expect(await queued.result).toMatchObject({ ok: true })
+    const dispatched = current.dispatch.mock.calls.length
+    saved.clear()
+
+    await current.settleAccepted(running, 'first')
+
+    await eventually(async () =>
+      expect(await card(current, queued.id)).toMatchObject({ state: 'returned' })
+    )
+    expect(current.store.getRecord(SESSION)?.provider).toBe('claude')
+    expect(current.dispatch.mock.calls).toHaveLength(dispatched)
+  })
+})

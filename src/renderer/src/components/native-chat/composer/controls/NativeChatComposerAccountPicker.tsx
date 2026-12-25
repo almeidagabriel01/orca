@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { toast } from 'sonner'
 import { ChevronDown, Loader2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,6 +11,15 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
+import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { executionHostIdForStructuredTarget } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { projectAgentAccountChoice } from '../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import {
+  agentSupportsChatAccountChoice,
+  agentSwitchesChatAccount
+} from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { AccountDefaultBadge } from '@/components/status-bar/accounts/AccountSwitchRowItem'
 import {
@@ -17,16 +28,78 @@ import {
   useHostClaudeAccounts
 } from './host-claude-chat-accounts'
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
-import { NativeChatAgentSwitchMenu } from './NativeChatAgentSwitchMenu'
+import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
+import { NativeChatAccountMenu } from './NativeChatAccountMenu'
 
-/** The chat's account before it starts; once started, where it continues ("Continue with"). */
+/** The account control for the agent picked for the next message, where its account can be picked. */
+function usePickedAgentAccount(
+  harnessSwitch: NativeChatHarnessSwitchControl | null | undefined
+): NativeChatAccountControl | undefined {
+  const t = useTranslate()
+  const agent = harnessSwitch?.pendingSwitch?.agent
+  const target = harnessSwitch?.target
+  const worktreeId = harnessSwitch?.worktreeId
+  // Without a pick the chat launches on its project's account, so that one shows.
+  const projectChoice = useAppStoreKey('repos', (repos) =>
+    agent && target && worktreeId && agentSupportsChatAccountChoice(agent)
+      ? projectAgentAccountChoice(
+          findLaunchProjectRepo(
+            { repos },
+            worktreeLaunchWorkspace(worktreeId),
+            executionHostIdForStructuredTarget(target)
+          ),
+          agent
+        )
+      : undefined
+  )
+  const choice = harnessSwitch?.pickedTargetSelection?.accountChoice ?? projectChoice
+  const chooseAccount = harnessSwitch?.chooseAccount
+  return useMemo(() => {
+    if (!agent || !target || (!chooseAccount && agentSwitchesChatAccount(agent))) {
+      return undefined
+    }
+    return {
+      target,
+      choice,
+      accountSwitch: {
+        agent,
+        busy: false,
+        pending: true,
+        switchTo: async ({ accountChoice }) => {
+          if (accountChoice && (await chooseAccount?.(accountChoice))) {
+            return 'switched'
+          }
+          toast.error(
+            t('components.native-chat.account.changeFailed', "Couldn't change the account.")
+          )
+          return 'failed'
+        }
+      }
+    }
+  }, [agent, target, choice, chooseAccount, t])
+}
+
+/** The account the next message runs on: the chat's, or the picked agent's while a switch waits. */
 export function NativeChatComposerAccountPicker({
-  control
+  control: chatControl,
+  harnessSwitch
 }: {
-  control: NativeChatAccountControl
+  control: NativeChatAccountControl | undefined
+  harnessSwitch?: NativeChatHarnessSwitchControl | null
 }): React.JSX.Element | null {
-  return control.agentSwitch ? (
-    <NativeChatAgentSwitchMenu control={control} agentSwitch={control.agentSwitch} variant="pill" />
+  const pickedControl = usePickedAgentAccount(harnessSwitch)
+  const control = harnessSwitch?.pendingSwitch ? pickedControl : chatControl
+  if (!control) {
+    return null
+  }
+  return control.accountSwitch ? (
+    <NativeChatAccountMenu
+      // A menu open on one agent's accounts must not become another's.
+      key={control.accountSwitch.agent}
+      control={control}
+      accountSwitch={control.accountSwitch}
+      variant="pill"
+    />
   ) : (
     <NativeChatComposerAccountOnlyPicker control={control} />
   )

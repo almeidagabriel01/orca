@@ -2,9 +2,12 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 export type UsageLimitActions = {
   account: ReactNode
-  /** "Switch account or agent": continues this chat elsewhere; the host sends the continue.
+  /** "Switch account": continues this chat on another account; the host sends the continue.
    *  `prominent` when it is the row's main action. */
-  agentSwitch?: (prominent: boolean) => ReactNode
+  accountSwitch?: (prominent: boolean) => ReactNode
+  /** Another agent is picked for the next message, so Continue works before the reset;
+   *  `blocked` while that agent still needs a permission mode. */
+  pickedAgent?: { blocked: boolean }
   handOff?: () => void
   canAutoSwitch?: boolean
   showAutoSwitchLabel?: boolean

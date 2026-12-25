@@ -194,13 +194,15 @@ export function createHostSwitchHandoverHooks(
         }
         return failSwitch(ctx, sessionId, session, record, submission, target.agent, initialRefusal)
       }
-      const mode = queuedPickPermissionMode(
-        target.agent,
-        target.permissionMode,
-        record,
-        ctx.deps.configuredPermissionMode
-      )
-      const flightKey = `${sessionId}:${target.agent}:${mode ?? ''}`
+      const modeFor = (pick: typeof target, from: typeof record) =>
+        queuedPickPermissionMode(
+          pick.agent,
+          pick.permissionMode,
+          from,
+          ctx.deps.configuredPermissionMode
+        )
+      const mode = modeFor(target, record)
+      const flightKey = `${sessionId}:${target.agent}:${mode ?? ''}:${target.accountChoice ?? ''}`
       const existing = lookups.get(sessionId)
       if (
         existing?.session !== session ||
@@ -243,13 +245,12 @@ export function createHostSwitchHandoverHooks(
           await flushPendingModelChange(input, sessionId, session, latest)
           return 'ready'
         }
-        const recheckedMode = queuedPickPermissionMode(
-          rechecked.agent,
-          rechecked.permissionMode,
-          latest,
-          ctx.deps.configuredPermissionMode
-        )
-        if (rechecked.agent !== target.agent || recheckedMode !== mode) {
+        const recheckedMode = modeFor(rechecked, latest)
+        if (
+          rechecked.agent !== target.agent ||
+          recheckedMode !== mode ||
+          rechecked.accountChoice !== target.accountChoice
+        ) {
           return retry()
         }
         target = rechecked
@@ -264,12 +265,7 @@ export function createHostSwitchHandoverHooks(
         lookups.delete(sessionId)
         return failSwitch(ctx, sessionId, session, latest, submission, target.agent, latestRefusal)
       }
-      const permissionMode = queuedPickPermissionMode(
-        target.agent,
-        target.permissionMode,
-        latest,
-        ctx.deps.configuredPermissionMode
-      )
+      const permissionMode = modeFor(target, latest)
       if (permissionMode !== mode) {
         return retry()
       }
@@ -290,6 +286,7 @@ export function createHostSwitchHandoverHooks(
         options: opts,
         permissionMode,
         pickedPermissionMode: target.permissionMode,
+        accountChoice: target.accountChoice,
         clientMessageId: submission.clientMessageId,
         source: derived || admittedExternal ? 'default-follow' : undefined,
         ...(changedBy && { changedBy })

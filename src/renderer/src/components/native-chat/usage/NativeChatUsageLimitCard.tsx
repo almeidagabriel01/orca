@@ -160,7 +160,8 @@ export function NativeChatUsageLimitCard({
   const moreRef = useRef<HTMLButtonElement>(null)
   const slotRef = useRef<HTMLDivElement>(null)
   const pendingFocus = useRef<UsageLimitPendingFocus>(null)
-  const slotKey = phase === 'ready' ? 'continue' : 'tools'
+  const pickedAgent = actions?.pickedAgent
+  const slotKey = phase === 'ready' || pickedAgent ? 'continue' : 'tools'
   useLayoutEffect(() => {
     const pending = pendingFocus.current
     pendingFocus.current = null
@@ -169,8 +170,8 @@ export function NativeChatUsageLimitCard({
     }
   }, [slotKey, detailsShown])
 
-  // The in-place switch supersedes the host-account switcher and handing off to a new chat.
-  const switchAction = actions?.agentSwitch
+  // The in-place switch supersedes the host-account switcher.
+  const switchAction = actions?.accountSwitch
   const shownClockAuto =
     phase === 'waiting' ? clockAuto : phase === 'unknown' && scheduled ? scheduled : null
   const canAutoSwitch = Boolean(actions?.canAutoSwitch && localSetting && shownClockAuto !== null)
@@ -179,7 +180,7 @@ export function NativeChatUsageLimitCard({
   const showResumeMenu = canAutoSwitch && !autoSwitchButton
 
   const moreItems: UsageLimitMoreItem[] = [
-    ...(actions?.handOff && !switchAction
+    ...(actions?.handOff
       ? [
           {
             key: 'handOff',
@@ -227,7 +228,9 @@ export function NativeChatUsageLimitCard({
     // In waiting, the pressed clock cancels when both times agree; otherwise More names the later one.
     // When the clock opens the switch-or-reset menu, cancel lives inside that menu instead; with
     // Auto-switch in the clock's place, More always carries it.
-    ...(scheduled && phase === 'waiting' && (!sameTime || autoSwitchButton) && !showResumeMenu
+    ...(scheduled &&
+    phase === 'waiting' &&
+    (pickedAgent || ((!sameTime || autoSwitchButton) && !showResumeMenu))
       ? [
           {
             key: 'cancel',
@@ -263,11 +266,20 @@ export function NativeChatUsageLimitCard({
   const continueButton = (
     <NativeChatInterruptedContinueButton
       onContinue={view.continueUsageLimit}
-      disabled={!actionable || view.usageLimitContinueDisabled}
-      explanation={t(
-        'components.native-chat.interruptedContinue.usageLimitExplanation',
-        'Asks the agent to continue where it left off. Use it once the limit resets.'
-      )}
+      disabled={!actionable || view.usageLimitContinueDisabled || pickedAgent?.blocked}
+      explanation={
+        pickedAgent?.blocked
+          ? t(
+              'components.native-chat.composer.permissionChooseBeforeSending',
+              'Choose a permission mode before sending'
+            )
+          : pickedAgent
+            ? undefined
+            : t(
+                'components.native-chat.interruptedContinue.usageLimitExplanation',
+                'Asks the agent to continue where it left off. Use it once the limit resets.'
+              )
+      }
     />
   )
   const more = (

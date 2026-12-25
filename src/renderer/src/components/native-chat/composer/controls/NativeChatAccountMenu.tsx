@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { ArrowLeftRight, ChevronDown, Loader2 } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Loader2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,7 +12,6 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -42,30 +41,31 @@ import {
   applyOwnerAccountsSnapshot,
   currentOwnerAccountsStream
 } from '@/runtime/provider-accounts/observations/owner-accounts-stream'
-import { useAgentCliPresence } from '@/components/settings/accounts/provider-not-installed'
 import { AccountDefaultBadge } from '@/components/status-bar/accounts/AccountSwitchRowItem'
 import { useHostProviderAccounts } from './host-claude-chat-accounts'
 import { useHostAgentAccountLabels } from './host-agent-account-labels'
-import { agentSwitchMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
+import { accountMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
 import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
 import { selectChatHostAntigravityAccount, switchToRow } from './native-chat-antigravity-select'
 import { NativeChatAccountLoadingPill } from './NativeChatComposerAccountPicker'
 import type {
   NativeChatAccountControl,
-  NativeChatAgentSwitch
+  NativeChatAccountSwitch
 } from '../../session/options/structured/use-structured-chat-account'
 
-type AgentSwitchMenuProps = {
+type AccountMenuProps = {
   control: NativeChatAccountControl
-  agentSwitch: NativeChatAgentSwitch
-  /** `pill` sits in the composer, `icon` in a tool row, `button` is a labeled action on a card. */
-  variant: 'pill' | 'icon' | 'button'
+  accountSwitch: NativeChatAccountSwitch
+  /** `pill` sits in the composer, `button` is a labeled action on a card. */
+  variant: 'pill' | 'button'
   /** `button` only: the card's main action, filled. */
   prominent?: boolean
+  /** `button` only: shown when there is no other account to move to. */
+  fallback?: React.ReactNode
 }
 
-/** "Continue with": the started chat's agents and Claude accounts; a pick moves the chat in place. */
-export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JSX.Element {
+/** The accounts of the chat's agent, or of the agent picked for its next message. */
+export function NativeChatAccountMenu(props: AccountMenuProps): React.JSX.Element | null {
   const target = props.control.target
   const [accountsRevision, setAccountsRevision] = useState(0)
   const hostAccounts = useHostProviderAccounts(target, accountsRevision)
@@ -74,8 +74,9 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
   // Set only where a usage-limit row provides it; the composer has no schedule to name.
   const stop = useNativeChatOrcaStopView()
   const auto = stop.usageLimitTurnItemId === null ? null : stop.usageLimitAutoContinue
-  const presence = useAgentCliPresence(target)
-  const hostAgents = useHostAgentAccountLabels(target, props.agentSwitch.agents)
+  const agent = props.accountSwitch.agent
+  const agents = useMemo(() => [agent], [agent])
+  const hostAgents = useHostAgentAccountLabels(target, agents)
   const handleOpen = (): void => {
     if (target.kind === 'local') {
       setAccountsRevision((revision) => revision + 1)
@@ -89,14 +90,13 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
       .catch((error: unknown) => console.warn('[native-chat] Provider accounts unavailable', error))
   }
   return (
-    <NativeChatAgentSwitchMenuView
+    <NativeChatAccountMenuView
       {...props}
       accountLabels={hostAgents.labels}
       antigravityAccounts={hostAgents.antigravityAccounts}
       onSelectAntigravity={(id) =>
         selectChatHostAntigravityAccount(target, hostAgents.antigravity, id)
       }
-      installed={(agent) => (isTuiAgent(agent) ? presence.installed(agent) : null)}
       accounts={ownerUsage.accounts ?? hostAccounts}
       usage={ownerUsage.rateLimits}
       autoContinueAt={auto?.kind === 'scheduled' ? auto.resetsAt : null}
@@ -106,34 +106,32 @@ export function NativeChatAgentSwitchMenu(props: AgentSwitchMenuProps): React.JS
 }
 
 /** The menu over the host's accounts and readings as loaded; each is null until it loads. */
-export function NativeChatAgentSwitchMenuView({
+export function NativeChatAccountMenuView({
   control,
-  agentSwitch,
+  accountSwitch,
   variant,
   prominent = false,
+  fallback = null,
   accounts,
   usage,
   autoContinueAt,
   onOpen,
-  installed,
   accountLabels,
   antigravityAccounts,
   onSelectAntigravity
-}: AgentSwitchMenuProps & {
+}: AccountMenuProps & {
   accounts: ProviderAccountsSnapshot | null
   usage: RateLimitState | null
   /** When Orca continues this usage-limited chat by itself; a switch cancels it. */
   autoContinueAt: number | null
   onOpen?: () => void
-  /** The host's CLI inventory; agents it lacks stay behind "Show all providers". */
-  installed?: (agent: string) => boolean | null
   /** What other agents' host accounts are called (Antigravity, OpenCode, Devin). */
   accountLabels?: Partial<Record<string, string>>
   /** The host's saved Antigravity accounts while its chats run on agy's login. */
   antigravityAccounts?: readonly AntigravitySwitchAccount[]
   /** Selects one on the host, which every agy chat follows; false when the host refused. */
   onSelectAntigravity?: (accountId: string) => Promise<boolean>
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const locale = useIntlLocale()
   const display = normalizeUsagePercentageDisplay(useAppStoreKey('usagePercentageDisplay'))
@@ -143,11 +141,10 @@ export function NativeChatAgentSwitchMenuView({
   const [switching, setSwitching] = useState(false)
   // Read when the menu opens, so readings whose window has since reset stop counting.
   const [now, setNow] = useState(Date.now)
-  const [showAll, setShowAll] = useState(false)
-  const { agent, busy } = agentSwitch
-  const model = agentSwitchMenuModel({
+  const { agent, busy } = accountSwitch
+  const model = accountMenuModel({
     agent,
-    agents: agentSwitch.agents,
+    pending: accountSwitch.pending,
     choice: control.choice,
     accounts,
     usage,
@@ -155,29 +152,24 @@ export function NativeChatAgentSwitchMenuView({
     now,
     locale,
     t,
-    installed,
-    showAll,
     ...(accountLabels ? { accountLabels } : {}),
     ...(antigravityAccounts ? { antigravityAccounts } : {})
   })
-  const { hiddenCount, value, currentLabel } = model
+  const { value, currentLabel } = model
   // A new chat can't pin a Codex account at create; only the host's selected one opens.
-  const rows = agentSwitch.unstarted
+  const rows = accountSwitch.unstarted
     ? model.rows.map((row) =>
         row.agent === 'codex' && row.target.accountChoice && !row.isDefault
           ? { ...row, disabled: true }
           : row
       )
     : model.rows
-  const title = t('components.native-chat.agentSwitch.title', 'Continue with')
-  const actionLabel = t(
-    'components.native-chat.agentSwitch.switchButton',
-    'Switch account or agent'
-  )
+  const title = t('components.native-chat.account.title', 'Account')
+  const actionLabel = t('components.native-chat.usageLimitActions.switchAccount', 'Switch account')
 
   const run = (row: SwitchRow, stopRunning: boolean): Promise<void> => {
     setSwitching(true)
-    return switchToRow(row, stopRunning, agentSwitch, onSelectAntigravity)
+    return switchToRow(row, stopRunning, accountSwitch, onSelectAntigravity)
       .then((outcome) => {
         if (outcome === 'turnRunning') {
           setRefused(true)
@@ -187,7 +179,9 @@ export function NativeChatAgentSwitchMenuView({
       .finally(() => setSwitching(false))
   }
   const pick = (row: SwitchRow): void => {
-    if (row.value === value || row.disabled || switching) {
+    // While the agent is only picked, choosing the shown row pins it against a later default.
+    const settled = row.value === value && !(accountSwitch.pending && row.target.accountChoice)
+    if (settled || row.disabled || switching) {
       return
     }
     if (busy) {
@@ -201,7 +195,11 @@ export function NativeChatAgentSwitchMenuView({
   if (control.loading && variant === 'pill') {
     return <NativeChatAccountLoadingPill />
   }
-  const spinner = switching ? <Loader2 className="size-3.5 animate-spin" /> : null
+  // One account and nothing else to pick: the pill only names it, and an action has nothing to do.
+  if (rows.length < 2 && (variant === 'button' || currentLabel === null)) {
+    return <>{fallback}</>
+  }
+  const pillLabel = currentLabel ?? title
   const trigger =
     variant === 'pill' ? (
       <Button
@@ -216,23 +214,23 @@ export function NativeChatAgentSwitchMenuView({
           '{{value0}} {{value1}}',
           {
             value0: title,
-            value1: currentLabel
+            value1: pillLabel
           }
         )}
       >
         {value === `claude:${NINE_ROUTER_ACCOUNT_CHOICE}` ? (
           <NineRouterIcon size={14} className="shrink-0" />
         ) : (
-          <AgentIcon agent={isTuiAgent(agent) ? agent : null} size={14} className="shrink-0" />
+          <UserRound className="size-3.5 shrink-0" aria-hidden />
         )}
-        <span className="truncate">{currentLabel}</span>
+        <span className="truncate">{pillLabel}</span>
         {switching ? (
           <Loader2 className="size-3 animate-spin" />
         ) : (
           <ChevronDown className="size-3" />
         )}
       </Button>
-    ) : variant === 'button' ? (
+    ) : (
       <Button
         type="button"
         variant={prominent ? 'default' : 'outline'}
@@ -245,17 +243,6 @@ export function NativeChatAgentSwitchMenuView({
         {switching ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />}
         {actionLabel}
       </Button>
-    ) : (
-      <Button
-        type="button"
-        variant="chat-tool"
-        size="icon-xs"
-        aria-disabled={switching || undefined}
-        aria-busy={switching || undefined}
-        aria-label={actionLabel}
-      >
-        {spinner ?? <ArrowLeftRight className="size-3.5" />}
-      </Button>
     )
 
   return (
@@ -264,7 +251,6 @@ export function NativeChatAgentSwitchMenuView({
         onOpenChange={(open) => {
           if (open) {
             setNow(Date.now())
-            setShowAll(false)
             onOpen?.()
           }
         }}
@@ -277,7 +263,7 @@ export function NativeChatAgentSwitchMenuView({
               <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={4}>
-              {variant === 'pill' ? title : actionLabel}
+              {title}
             </TooltipContent>
           </Tooltip>
         )}
@@ -294,22 +280,14 @@ export function NativeChatAgentSwitchMenuView({
           <DropdownMenuRadioGroup aria-label={title} value={value}>
             {rows.map((row, index) => {
               const previous = rows[index - 1]
-              const newAgent =
-                previous?.agent !== row.agent || previous?.nineRouter !== row.nineRouter
               return (
                 <Fragment key={row.value}>
-                  {previous && (newAgent || previous.group !== row.group) ? (
-                    <DropdownMenuSeparator />
-                  ) : null}
-                  {newAgent ? (
+                  {previous && previous.group !== row.group ? <DropdownMenuSeparator /> : null}
+                  {!previous ? (
                     <DropdownMenuLabel>
                       <span className="flex items-center gap-2">
-                        {row.nineRouter ? (
-                          <NineRouterIcon size={14} />
-                        ) : (
-                          <AgentIcon agent={isTuiAgent(row.agent) ? row.agent : null} size={14} />
-                        )}
-                        {row.nineRouter ? row.label : structuredAgentLabel(row.agent)}
+                        <AgentIcon agent={isTuiAgent(row.agent) ? row.agent : null} size={14} />
+                        {structuredAgentLabel(row.agent)}
                       </span>
                     </DropdownMenuLabel>
                   ) : null}
@@ -321,6 +299,7 @@ export function NativeChatAgentSwitchMenuView({
                     <span className="min-w-0 flex-1 py-0.5">
                       <span className="flex items-baseline gap-3">
                         <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                          {row.nineRouter ? <NineRouterIcon size={14} /> : null}
                           <span className="truncate">{row.label}</span>
                           {row.isDefault ? <AccountDefaultBadge /> : null}
                         </span>
@@ -344,19 +323,6 @@ export function NativeChatAgentSwitchMenuView({
               )
             })}
           </DropdownMenuRadioGroup>
-          {hiddenCount > 0 ? (
-            <DropdownMenuItem
-              onSelect={(event) => {
-                // Why: keep the menu open so the added providers show in place.
-                event.preventDefault()
-                setShowAll(true)
-              }}
-            >
-              <span className="text-xs text-muted-foreground">
-                {t('components.native-chat.agentSwitch.showAll', 'Show all providers')}
-              </span>
-            </DropdownMenuItem>
-          ) : null}
           {autoContinueAt !== null ? (
             <>
               <DropdownMenuSeparator />

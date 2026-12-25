@@ -10,6 +10,7 @@ import type { StructuredAgentSessionHost } from '../../../../../native-chat/agen
 import type { StructuredAgentSessionCaller } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { RpcContext } from '../../../core'
 import { readLaunchProject } from '../../../../../agent-launch/agent-launch-mode-settings'
+import { denyRpcMethodForCaller } from '../../../callers/rpc-caller-scope'
 import { rpcCallerOperationKey } from '../../../callers/rpc-caller-identity'
 import { structuredAgentSessionHostRefusal } from '../../../../agent-session/installation/structured-agent-session-host-refusal'
 import {
@@ -38,6 +39,27 @@ export function requireStructuredAgentAudience(ctx: RpcContext, agent: string): 
     throw agentSessionRefusalError('structured_agent_session_unsupported', {
       reason: 'clientCapabilityMissing'
     })
+  }
+}
+
+/** Naming an account needs the same reach as `agentSession.switchAgent`: a shared agent's guests
+ *  send messages, but never choose which of the owner's accounts pays for them. */
+export function requireTargetSelectionAudience(
+  ctx: RpcContext,
+  target: { agent: string; accountChoice?: string }
+): void {
+  requireStructuredAgentAudience(ctx, target.agent)
+  const denied =
+    target.accountChoice !== undefined && ctx.callerScope
+      ? denyRpcMethodForCaller(
+          ctx.callerScope,
+          'agentSession.switchAgent',
+          'workspace',
+          'not-shared'
+        )
+      : null
+  if (denied) {
+    throw new Error(denied)
   }
 }
 

@@ -24448,11 +24448,9 @@
         "notAvailable": "このチャットでは利用できません"
       },
       "agentSwitch": {
-        "title": "続行先",
         "hostAccount": "ホストのアカウント",
         "stopAndSwitch": "停止して切り替え",
         "stopAndSwitchBody": "現在のターンを停止し、{{target}} でチャットを続行します。",
-        "switchButton": "アカウントまたは Agent を切り替え",
         "inUse": "使用中",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "週",
@@ -24464,8 +24462,6 @@
         "continuedWith": "{{agent}} · {{account}} で続行しました",
         "continuedWithAgent": "{{agent}} で続行しました",
         "from": "{{from}} から",
-        "showAll": "すべてのプロバイダーを表示",
-        "removeAttachments": "別のAgentを選ぶには添付ファイルを削除してください。",
         "busyHint": "Agentが応答中です。アカウントを選ぶと、先にターンが停止します。",
         "refusedTurnRunning": "Agentがまだ応答中のため、チャットは切り替えられていません。ターンを停止して {{target}} で続行しますか？",
         "agyEveryChat": "Antigravity のすべてのチャットを切り替え"

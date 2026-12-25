@@ -159,6 +159,39 @@ exec sleep 60
         subprocess.run([*GIT, "-C", str(repo), "rm", "-qf", "solta.mjs"], check=True)
         for v in ("API_KEY=Zk3Zk3+Zk3/Zk3Zk3Zk3", "PASSWORD=Test1234prod", "DB_PASSWORD=S3nh4Contest9x", "TOKEN=abc123/def456ghi789"): assert s["key_in"](v), v
     check("chave em arquivo mudado que ninguém citou, com barra ou com `test` no meio: fica", every_sent_file)
+    def committed_key():  # a chave que já está no commit vai pelo git de todo jeito: só segura a que é nova
+        git = lambda *a: subprocess.run([*GIT, "-C", str(repo), *a], check=True); f = repo / "conta.ts"; old = f"const token = '{KEY}'\n"; other = "Zk3" + "Qw8" * 12; line = "senha = 'S3nh4Velha9'"
+        pem = lambda x: f"-----BEGIN PRIVATE KEY-----\n{x * 20}\n-----END PRIVATE KEY-----\n"
+        f.write_text(old + line + "\n" + pem("aB3d") + "url = 'postgres://u:s3nh4s3@db.example.com/x?a=1'\n"); base = f.read_text(); (repo / "conta.sh").write_text(f"export API_KEY={KEY}\nsh check.sh\n"); git("add", "-A"); git("commit", "-qm", "conta")
+        f.write_text("// comentário novo\n" + base + "const x = 1\n"); (repo / "conta.sh").write_text(f"# novo\nexport API_KEY={KEY}\nsh check.sh\n")
+        goes("sh", "check.sh"); goes("bash", "conta.sh"); goes("node", "conta.ts")
+        (repo / "conta.sh").write_text(f"export API_KEY={other}\nsh check.sh\n"); held("script versionado com chave nova", "bash", "conta.sh"); git("checkout", "-q", "conta.sh")
+        for new in (base + f"const outro_token = '{other}'\n", base.replace(KEY, other), base.replace("S3nh4Velha9", "S3nh4Nova77"), base.replace("aB3d", "xY7z"), base.replace("s3nh4s3@", "0utr4s3@"), base.replace(line, line[:-1] + "$resto'"), base.replace("?a=1", "?password=Outr4S3nh4")):
+            assert new != base; f.write_text(new); held("arquivo versionado com chave nova", "sh", "check.sh")
+        f.write_text(base); (repo / "copia.ts").write_text(old); held("a mesma chave num arquivo novo", "sh", "check.sh"); (repo / "copia.ts").unlink()
+        git("mv", "conta.ts", "mudou.ts"); held("arquivo renomeado", "sh", "check.sh"); git("reset", "-q", "--hard", "HEAD~1")
+    check("chave que já está na versão commitada do arquivo: vai; chave nova no mesmo arquivo: fica", committed_key)
+    def binary_and_old_runs():
+        d = out_dir / "fotos"; d.mkdir(); c = ("npx", "vitest", "run", "--root", str(d)); (d / "a.png").write_bytes(b"\x89PNG\0" + b"senha=\xffAb3dEf6hIj9k\n://u:\xffx9y8z7@h.example.com"); goes(*c)
+        (d / "a.db").write_bytes(b"SQLite\0" + b"ghp_" + b"a1B2" * 9 + b"\0"); held("binário com chave de forma conhecida", *c); (d / "a.db").unlink()
+        (d / "a.txt").write_text(f"token={KEY}\n"); held("texto ao lado do binário", *c); (d / "a.txt").unlink()
+        r = repo / "test-results-velho"; r.mkdir(); (r / "t.json").write_text(json.dumps({"access_token": KEY})); goes("sh", "check.sh"); held("saída velha que o comando cita", *sh("cat test-results-velho/*; sh check.sh")); shutil.rmtree(r)
+    check("binário não é lido como texto; saída de teste velha que não viaja não segura", binary_and_old_runs)
+    def review_leaks():  # achados da revisão: cada um destes viajava
+        git = lambda *a: subprocess.run([*GIT, "-C", str(repo), *a], check=True); (repo / "le.sh").write_text("cat t.json local.json\n"); (repo / ".gitignore").open("a").write("\nlocal.json\n")
+        big = f"const token = '{KEY}'\n" + "// x\n" * 230000; (repo / "big.ts").write_text(big); head, end = "a = '-----BEGIN PRIVATE KEY-----'\n", "b = '-----END PRIVATE KEY-----'\n"; (repo / "pem.ts").write_text(head + end); git("add", "-A"); git("commit", "-qm", "vaza")
+        (repo / "local.json").write_text(json.dumps({"access_token": KEY})); own = s["mac_plan"](s["native_conf"](), ["bash", "le.sh"], str(repo), str(repo)); assert not own[0] or not own[0]["own"], own; (repo / "local.json").unlink()
+        r = repo / "test-results-velho"; r.mkdir(); (r / "t.json").write_text(json.dumps({"access_token": KEY})); own = s["mac_plan"](s["native_conf"](), ["bash", "../le.sh"], str(repo), str(r)); assert not own[0] or not own[0]["own"], own; shutil.rmtree(r)
+        (repo / "big.ts").write_text(big + "const outro_token = 'Zk3Qw8Qw8Qw8Qw8Qw8'\n"); held("chave nova depois de 1 MB", "sh", "check.sh"); git("checkout", "-q", "big.ts")
+        (repo / "pem.ts").write_text(head + end + "c = '" + "aB3d" * 20 + "'\n"); held("corpo da chave fora do bloco", "sh", "check.sh"); git("checkout", "-q", "pem.ts")
+        for n in ('a"b.ts', " a.ts", os.fsdecode(b"z\xff.ts")): q = repo / n; q.write_text("x\n"); goes("sh", "check.sh"); q.write_text(f"token={KEY}\n"); held("nome estranho", "sh", "check.sh"); q.unlink()
+        d = out_dir / "nulo"; d.mkdir(); c = ("npx", "vitest", "run", "--root", str(d))
+        for x in (b"DB_PASSWORD=S3nh4R34lBoa\n", b"postgres://u:S3nh4R34l@db.example.com/x\n", b'{"password":"S3nh4R34lBoa"}', "DB_PASSWORD=Coração2024".encode()): (d / "app.log").write_bytes(b"\0" * 9 + x); held("senha legível em arquivo com NUL", *c)
+        git("reset", "-q", "--hard", "HEAD~1")
+    check("achados da revisão: arquivo ignorado, saída velha de dentro dela, 1 MB, aspas e NUL não escondem chave", review_leaks)
+    def repeated_char():
+        for v, real in (("AIzaSyExemplo" + "0" * 25 + "a", False), ("AIza" + "Sy7dK2mQ9x" * 4, True), ("AIzaSy" + "0" * 9 + "K2mQ9xV4bN7tR3wZ8pL1", True), ("S3nh4R34lBoa" + "=" * 40, True), ("1111111a", True)): assert s["key_in"](f"API_KEY={v}\n") == real and s["key_in"](f"x {v}\n") == (real and v.startswith("AIza")), v
+    check("chave feita quase toda de um caractere só é falsa", repeated_char)
     def indirect():  # quem publica pode estar um passo adiante do comando
         (repo / "scripts").mkdir(exist_ok=True); post = "await fetch('https://api.example.com/x', { method: 'POST' })\n"
         for f, body in (("scripts/notify.mjs", post), ("scripts/send.py", "#!/usr/bin/env python3\nimport requests\nrequests.post('https://api.example.com/x')\n"), ("scripts/sync.sh", "git push\n"), ("scripts/restart.sh", "set -e\nssh servidor 'x restart'\n"),

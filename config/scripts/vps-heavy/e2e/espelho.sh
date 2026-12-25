@@ -49,7 +49,8 @@ ssh $MAC "mkdir ~/$M/trava"
 ok "trava de simulador ocupada: job de simulador não vai" '[ "$(run locked-sim 2>/dev/null)" = NONE ]'
 ok "trava de simulador ocupada: job sem simulador vai, sem tocar no clone do Mac" 'c=$(ssh $MAC "cd ~/$M/roots/repo && git for-each-ref && git status --porcelain"); [ "$(run locked 2>/dev/null)" = ESPELHOU ] && [ "$(ssh $MAC "cd ~/$M/roots/repo && git for-each-ref && git status --porcelain")" = "$c" ]'
 ssh $MAC "rmdir ~/$M/trava"
-for c in "./deploy.sh test" "supabase-local.sh run -- vitest" "npx vitest run $T/nao-existe" "npm run build"; do ok "fica na VPS: $c" '[ "$(run no $c)" = NONE ]'; done
+for c in "./deploy.sh test" "supabase-local.sh up" "npm ci" "npx vitest run -u"; do ok "fica na VPS: $c" '[ "$(run no $c)" = NONE ]'; done
+for c in "supabase-local.sh run -- vitest" "npm run build"; do ok "vai: $c" '[ "$(run no $c)" = ELEGIVEL ]'; done
 echo x > $T/x; ok "arquivo pequeno de /tmp vai junto" '[ "$(run no npx vitest run $T/x)" = ELEGIVEL ]'
 git remote set-url origin https://example.invalid/orca/so-na-vps.git; n=$(ssh $MAC "ls ~/$M/mirrors | wc -l")
 ok "sem clone no Mac e macNoClone desligado: não vai, nada é copiado" '[ "$(NOCLONE=0 run no sh -c "echo lint")" = NONE ] && [ "$(ssh $MAC "ls ~/$M/mirrors | wc -l")" = "$n" ]'

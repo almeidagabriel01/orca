@@ -51,7 +51,7 @@ def main(t):
     subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
     lock = t / "mac-sim-lock"; lock.write_text("")
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
-              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macCheckTimeoutS": 60, "macProbeGapS": 0,
+              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macCopyMaxKB": 1024, "macCheckTimeoutS": 60, "macProbeGapS": 0,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
     (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))  # a carga real daqui não é a do Mac
@@ -70,23 +70,23 @@ def main(t):
     ok("repo em macMoveRepos, Mac livre: pede o move-host pelo espelho", req and req["mirror"] and req["auto"] and why is None, (req, why))
     ok("macMoveGroups e macMoveAll desligados: fica", gm(macMoveGroups=[], macMoveAll=False) == (None, "macMoveAll desligado"))
     ok("repo fora de macMoveRepos: fica, com o motivo", gm(macMoveRepos=[]) == (None, "repositório fora de macMoveRepos"))
-    job(["bash", "/tmp/cx/p604.sh"], group="e2e")
-    ok("comando com arquivo de /tmp da VPS: fica", gm() == (None, "depende de /tmp/cx/p604.sh, que só existe na VPS"), gm())
     def aviso(argv, **kw):  # o que o stderr diz ao enfileirar, sem esperar a vez
-        return s["mac_stay"]({**s["native_conf"](), **kw}, argv, {"command": " ".join(argv), "cwd": str(repo), "argv": argv, "group": "e2e"})
+        conf, d = {**s["native_conf"](), **kw}, {"command": " ".join(argv), "cwd": str(repo), "argv": argv, "group": "e2e"}
+        data, why = s["mac_elig"](conf, argv, d); return None if data else s["mac_stay"](conf, argv, d, why)
     fora = Path(tempfile.mkdtemp(dir="/tmp", prefix="vh-grupo-fora-"))
     try:
-        (fora / "p.sh").write_text("scripts/e2e.sh\n")
-        got = aviso(["bash", f"{fora}/p.sh"]) or ""
-        ok("aviso ao enfileirar: arquivo de /tmp, com o comando do conserto", f"depende de {fora}/p.sh" in got and f"cp -r {fora}/p.sh {repo}/" in got and f"use {repo}/p.sh" in got, got)
+        (fora / "p.sh").write_text("scripts/e2e.sh\n"); (fora / "grande").write_bytes(b"x" * (2 << 20)); (fora / "q.sh").write_text(f"scripts/e2e.sh < {fora}/grande\n")
+        job(["bash", f"{fora}/p.sh"], group="e2e"); ok("script de /tmp: vai junto", gm()[0] is not None, gm())
+        got = aviso(["bash", f"{fora}/q.sh"]) or ""
+        ok("aviso ao enfileirar: arquivo grande demais, com o conserto", f"{fora}/grande: maior que macCopyMaxKB. Conserto: " in got, got)
         got = aviso(["npx", "playwright", "test", "--output", f"{fora}/r"]) or ""
-        ok("aviso ao enfileirar: saída fora da worktree", f"{fora}/r: o job escreve ali. Conserto: tire {fora}/r" in got, got)
-        ok("aviso: job dentro da worktree não avisa", aviso(["bash", "-c", "scripts/e2e.sh"]) is None)
-        ok("aviso: job que nunca iria ao Mac não avisa", aviso(["bash", f"{fora}/p.sh"], macMoveRepos=[]) is None)
-        r = subprocess.run([str(SCRIPT), "--no-dedupe", "--group", "e2e", "--", "bash", f"{fora}/p.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
-        ok("aviso sai no stderr e o job roda na VPS", r.returncode == 0 and "este job não pode ir ao Mac: depende de" in r.stderr, r.stderr[-600:])
+        ok("aviso ao enfileirar: saída fora da worktree", f"grava em {fora}/r" in got and f"Conserto: grave ao lado do script ou dentro de {repo}" in got, got)
+        ok("aviso: job que pode ir não avisa", aviso(["bash", "-c", "scripts/e2e.sh"]) is None)
+        ok("aviso: job que nunca iria ao Mac não avisa", aviso(["bash", f"{fora}/q.sh"], macMoveRepos=[]) is None)
+        r = subprocess.run([str(SCRIPT), "--no-dedupe", "--group", "e2e", "--", "bash", f"{fora}/q.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
+        ok("aviso sai no stderr e o job roda na VPS", r.returncode == 0 and "este job não pode ir ao Mac: " in r.stderr, r.stderr[-600:])
         linha = json.loads((state / "history.jsonl").read_text().splitlines()[-1]); (state / "history.jsonl").unlink()
-        ok("a linha do histórico diz por que não foi ao Mac", any("só existe na VPS" in w for w in linha.get("macWhy") or []), linha)
+        ok("a linha do histórico diz por que não foi ao Mac", any("macCopyMaxKB" in w for w in linha.get("macWhy") or []), linha)
     finally: shutil.rmtree(fora)
     def docker(*gb):  # VM do Docker do Mac: 8 GB, com estes contêineres
         rows = "".join(f"c{i} {g}GiB / 7.8GiB\\n" for i, g in enumerate(gb))
@@ -144,7 +144,7 @@ def main(t):
 
     # de ponta a ponta: um e2e roda na VPS; o segundo espera só a vaga do grupo e vai sozinho ao Mac
     conf_set(macMoveRepos=[])  # fora da lista: máquina ocupada não manda o 1º ao Mac
-    holder = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--group", "e2e", "--", "sleep", "60"], cwd=repo, env=env,
+    holder = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "--group", "e2e", "--", "sleep", "60"], cwd=repo, env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         ok("o 1º e2e roda na VPS", until(lambda: (json.loads((state / f"jobs/{holder.pid}.json").read_text()) if (state / f"jobs/{holder.pid}.json").exists() else {}).get("status") == "running", 30))

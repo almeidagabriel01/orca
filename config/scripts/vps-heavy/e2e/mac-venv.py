@@ -92,8 +92,8 @@ exit 0
         subprocess.run([*GIT, "-C", str(wt), "add", "-A"], check=True); subprocess.run([*GIT, "-C", str(wt), "commit", "-qm", name], check=True)
     def in_script():  # o espelho não troca caminho dentro de arquivo versionado, e $HOME de lá é outro
         committed("fixo.sh", f"{repo}/agent/.venv/bin/pytest -q # test\n")
-        stays("não dá para trocar", wt, "bash", "fixo.sh")
-        stays("não dá para trocar", wt, "bash", "-c", f"$HOME/repo/agent/.venv/bin/pytest -q # test")
+        stays("caminho fixo", wt, "bash", "fixo.sh")
+        moved(wt, "bash", "-c", "$HOME/repo/agent/.venv/bin/pytest -q # test")
     check("venv do clone principal que o outro host não alcança fica", in_script)
     def mentions():  # citar a pasta não é usar o ambiente; script que cria o próprio não precisa de lock
         committed("lista.sh", "echo test --exclude .venv; .venv/bin/pytest\n")

@@ -85,8 +85,8 @@ exec sleep 60
         for name in ("ORCA_BACKGROUND_LAUNCH", "ORCA_USER_DATA_PATH", "APP_MAX_OUTPUT_TOKENS", "ANTHROPIC_API_KEY"):  # mudam o teste, ou são segredo
             other = {**base, name: "outro" if name in base else "1"}
             assert s["env_digest"](other) != s["env_digest"](base), name
-        assert s["request_env"]({**base, "APP_MAX_OUTPUT_TOKENS": "5"}, base)[1] == "APP_MAX_OUTPUT_TOKENS"
-        assert s["request_env"]({**base, "ANTHROPIC_API_KEY": "1"}, base)[1] == "ANTHROPIC_API_KEY"
+        assert s["request_env"]({**base, "APP_MAX_OUTPUT_TOKENS": "5"}, base) == ({"APP_MAX_OUTPUT_TOKENS": "5"}, None)  # número curto não é segredo
+        assert s["request_env"]({**base, "ANTHROPIC_API_KEY": "abcdef"}, base)[1] == "ANTHROPIC_API_KEY"
     check("variável do agente e do Orca não segura o job; a do teste e o segredo seguem valendo", agent_settings)
 
     def cites_measure():  # entra como comum aqui, mas não sai daqui
@@ -107,7 +107,7 @@ exec sleep 60
     check("segredo segura o job aqui, com o nome da variável", secret)
 
     def local_things():
-        stays("FIXTURES_DIR", FIXTURES_DIR=str(t))
+        (t / "g").write_bytes(b"x" * (21 << 20)); stays("macFolderMaxMB", FIXTURES_DIR=str(t / "home/fx")) if (t / "home/fx").mkdir() is None and (t / "g").rename(t / "home/fx/g") else None
         stays("PGHOST", PGHOST="banco-interno")
         stays("PATH", PATH=f"{t}/ferramentas:{base['PATH']}")
         stays("RUN_ID", RUN_ID="a1b2c3d4e5f6a7b8c9d0e1f2")
@@ -139,7 +139,7 @@ exec sleep 60
         time.sleep(8)  # tempo de o Mac tentar, recusar e a fila recomeçar aqui
         p.terminate(); out, err = p.communicate(timeout=20)
         (bin_ / "heavy").unlink(); os.symlink(SCRIPT, bin_ / "heavy")
-        assert b"onde=mac" not in out and b"script antigo" in err and b"voltou do Mac" in err, (out, err.decode()[-600:])
+        assert b"onde=mac" not in out and b"script antigo" in err, (out, err.decode()[-600:])
         assert not (state / "mac-bad.json").exists(), (state / "mac-bad.json").read_text()
     check("Mac com o script antigo: o job volta sem rodar lá e sem ser marcado como ruim", old_mac)
 
@@ -163,9 +163,14 @@ exec sleep 60
         CHILDREN.append(child)
         time.sleep(.3)
         assert s["base_env"]({"asker": {"pid": child.pid}}) == {"APP_MODE": "agente"}
-        got = s["env_to_send"]({"asker": None, "pid": os.getpid()})  # o pai pode já ter as variáveis do pedido (timeout, make, pnpm)
-        assert got[0] == {} and "sem agente" in (got[1] or ""), got
-    check("a base é o ambiente do agente; sem agente, o job fica aqui", base_is_the_caller)
+        g = s["env_to_send"].__globals__; known = Path(g["Q"]) / "base-env.json"; known.unlink(missing_ok=True)
+        ask = lambda: (g["SENT"].clear(), s["env_to_send"]({"asker": None, "pid": os.getpid()}))[1]  # setsid, timer: o pai pode já ter as variáveis do pedido
+        got = ask(); assert got[0] == {} and "sem agente" in (got[1] or ""), got
+        s["known_env"](dict(os.environ)); os.environ["APP_MODE"] = "sem-pai"
+        try: got = ask()
+        finally: del os.environ["APP_MODE"]
+        assert got == ({"APP_MODE": "sem-pai"}, None) and os.environ["PATH"] not in known.read_text(), got  # compara com o último agente visto; nenhum valor gravado
+    check("a base é o ambiente do agente; sem agente, vale o último visto", base_is_the_caller)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vh-mac-env-") as directory:

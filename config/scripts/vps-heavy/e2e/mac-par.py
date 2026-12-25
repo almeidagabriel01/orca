@@ -53,7 +53,7 @@ def main(t):
     (bin_ / "ssh").write_text(FAKE_SSH); (bin_ / "ssh").chmod(0o755)
     (bin_ / "orca").write_text("#!/usr/bin/env bash\n[ \"$2\" = lease ] || exit 0\necho '{\"id\":\"j1\",\"status\":\"waiting\"}'\nexec sleep 300\n"); (bin_ / "orca").chmod(0o755)
     tune = {"unknownGapS": 0, "maxCpuPerCore": 1000}
-    (state / "config/native.json").write_text(json.dumps({"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macProbeGapS": 1, "connectTimeoutS": 10, "macMoveAll": False, "macAllow": "roda",
+    (state / "config/native.json").write_text(json.dumps({"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macProbeGapS": 1, "connectTimeoutS": 10, "macMoveAll": False,
         "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(t / "sem-trava")], "tune": tune}))
     (mac / "config/native.json").write_text(json.dumps({"tune": {**tune, "pairGraceS": 6}}))
     (repo / "roda.sh").write_text('#!/usr/bin/env bash\necho $$ > "$MARK/pid"; echo comeca\nfor i in $(seq ${GATE_S:-60}); do sleep 1; done\necho termina; touch "$MARK/done"; exit ${RC:-7}\n'); (repo / "roda.sh").chmod(0o755)

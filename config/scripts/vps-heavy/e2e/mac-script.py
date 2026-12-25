@@ -1,0 +1,296 @@
+"""Script de fora da worktree vai ao outro host só quando roda igual lá: segredo escrito no texto não sai, os caminhos de
+dentro dele são trocados, e quem fica diz ao dono como mudar. Sem rede: o `ssh` e o `uv` são falsos e o lado do Mac roda aqui.
+Uso: python3 mac-script.py [caminho do vps-heavy]"""
+import json, os, re, runpy, socket, subprocess, sys, tempfile, time
+from pathlib import Path
+
+SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
+GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
+KEY = "-".join(("sk", "ant", "api03", "Zk3" * 12))  # montada aqui: não é chave de ninguém
+FAILED, CHILDREN = [], []
+
+def check(name, fn):
+    if len(sys.argv) > 2 and sys.argv[2] not in name: return
+    try: fn(); print("PASS " + name, flush=True)
+    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:700]}", flush=True)
+
+def tool(path, body):
+    path.parent.mkdir(parents=True, exist_ok=True); path.write_text("#!/usr/bin/env bash\n" + body); path.chmod(0o755)
+
+def main(t):
+    home, state, inner, repo, out_dir = t / "home", t / "home/.cache/vps-heavy", t / "inner", t / "home/repo", t / "home/fora"
+    bin_, log = home / ".local/bin", t / "ssh.log"
+    for d in (bin_, state / "config", inner / "config", home / "roots", out_dir): d.mkdir(parents=True)
+    os.symlink(SCRIPT, bin_ / "heavy")
+    (state / "config/peers").write_text("mac mac-fake\n")
+    for k, v in (("fake-mem", 200000), ("fake-cpu", 1), ("fake-ncpu", 64), ("fake-total-mb", 256000)): (inner / k).write_text(str(v))
+    tool(bin_ / "ssh", f"""[[ " $* " == *" mac-fake "* ]] || exit 255
+echo "$*" >> {log}
+exec env -i HOME={home} PATH=/usr/local/bin:/usr/bin:/bin SHELL=/bin/bash LANG=C.UTF-8 VPS_HEAVY_NATIVE=0 ESTADO={state} HEAVY_STATE_DIR={inner} bash -c "${{!#}}" < <(exec tee -a {log} 2>/dev/null)
+""")
+    tool(bin_ / "orca", """[ "$2" = lease ] || exit 0
+echo '{"id":"j1","status":"waiting"}'
+exec sleep 60
+""")
+    env = {"HOME": str(home), "PATH": f"{bin_}:/usr/local/bin:/usr/bin:/bin", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
+           "HEAVY_STATE_DIR": str(state), "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_UNKNOWN_GAP_S": "0", "VPS_HEAVY_NATIVE": "1"}
+    (state / "fake-base-env.json").write_text(json.dumps(env))
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    (repo / "check.sh").write_text(f'[ "$HEAVY_STATE_DIR" = {inner} ] && echo "test mac $*" || echo "test vps $*"\n')
+    (repo / "agent").mkdir(); (repo / "agent/a.txt").write_text("da-worktree\n")
+    (repo / ".gitignore").write_text(".venv\n.env\n")
+    for cmd in (["add", "-A"], ["commit", "-qm", "base"], ["remote", "add", "origin", "https://example.invalid/orca/roteiro.git"]):
+        subprocess.run([*GIT, "-C", str(repo), *cmd], check=True)
+    (repo / ".git/info/exclude").write_text(".solto\nsaida*\n")  # ignorado só nesta máquina
+    native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"), "macMoveRepos": ["orca/roteiro"], "macCopyMaxKB": 1024,
+              "macLocks": [], "macProbeGapS": 1, "macPrepRetryS": 1, "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-sem-cliente"}}
+    (state / "config/native.json").write_text(json.dumps(native))
+    os.environ.clear(); os.environ.update(env); os.chdir(repo)
+    s = runpy.run_path(str(SCRIPT))
+    g = s["mac_elig"].__globals__
+
+    def why(*argv, extra={}):  # None: vai; senão o motivo de ficar
+        g["SENT"].clear(); os.environ.update(extra)
+        try: data, reason = s["mac_elig"](s["native_conf"](), list(argv), {"cwd": str(repo), "argv": list(argv), "command": " ".join(argv)})
+        finally: [os.environ.pop(k) for k in extra]
+        assert bool(data) != bool(reason), (data, reason)
+        return reason
+    def script(name, body):
+        p = out_dir / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(body)
+        return str(p)
+    def run(*argv, **extra):
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", *argv], cwd=repo, env={**env, **extra}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        CHILDREN.append(p)
+        try: out, err = p.communicate(timeout=60)
+        except subprocess.TimeoutExpired: p.terminate(); out, err = p.communicate(timeout=20); raise AssertionError(("sem fim em 60 s", out, err[-900:]))
+        return p.returncode, out, err
+
+    # ---- segredo escrito no texto
+    def held(text, *argv):
+        reason = why(*argv)
+        assert reason and "parece chave" in reason and KEY not in reason and "Zk3" not in reason, (text, reason)
+    def in_command():
+        for c in (f"API_KEY={KEY} sh check.sh", f"curl -H 'Authorization: Bearer {'a1B2' * 8}' x; sh check.sh", f"sh check.sh postgres://dono:{'s3nh4' * 2}@db.example.com/x",
+                  f"DB_PASSWORD={'Xy12' * 3} sh check.sh", f"sh check.sh --token {'q9W8' * 6}"): held(c, "bash", "-c", c)
+    check("chave no texto do comando: fica, sem repetir o valor", in_command)
+    def in_script():
+        held("cópia", "bash", script("chave.sh", f"export API_KEY='{KEY}'\nsh check.sh\n"))
+        (repo / "novo.sh").write_text(f"export API_KEY={KEY}\nsh check.sh\n")
+        try: held("script novo da worktree", "bash", "novo.sh")
+        finally: (repo / "novo.sh").unlink()
+        d = out_dir / "raiz"; d.mkdir(); (d / "dados.json").write_text(json.dumps({"apiKey": KEY}))
+        held("pasta de --root", "npx", "vitest", "run", "--root", str(d))
+    check("chave dentro do script ou da pasta que iria junto: fica", in_script)
+    def fakes():
+        for c in ("GEMINI_API_KEY=fake ANTHROPIC_API_KEY=fake sh check.sh", "DB_PASSWORD=postgres sh check.sh", "TOKEN=$OUTRO sh check.sh", "sh check.sh src/password-reset-token.test.ts",
+                  "CACHE_KEY=node-modules sh check.sh", "TOKEN_FILE=agent/arquivo-de-token-numero-1234 sh check.sh", "API_KEY=fake-key-de-teste-0001 sh check.sh"):
+            assert why("bash", "-c", c) is None, (c, why("bash", "-c", c))
+    check("valor de mentira, variável e nome de arquivo não seguram", fakes)
+    def never_sent():
+        rc, out, err = run("bash", "-c", "sh check.sh um")
+        assert (rc, out) == (0, "test mac um\n") and "check.sh um" in log.read_text(errors="ignore"), (rc, out, err[-500:])  # o registro vê o que sai
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", "-c", f"API_KEY={KEY} sh check.sh"], cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        CHILDREN.append(p)
+        try: p.wait(8)
+        except subprocess.TimeoutExpired: p.terminate(); p.wait(20)
+        assert KEY not in log.read_text(errors="ignore"), "a chave chegou ao ssh"
+    check("a chave não chega ao ssh", never_sent)
+
+    # ---- quem vai: tudo, menos a lista fechada
+    def goes(*argv, **kw): assert why(*argv, **kw) is None, (argv, why(*argv, **kw))
+    def stays(word, *argv, **kw): r = why(*argv, **kw); assert r and re.search(word, r), (argv, word, r)
+    sh = lambda c: ("bash", "-c", c)
+    def anything():
+        for c in ("npm ci && npm test", "npx playwright test e2e/x.spec.ts", "npm run build -- --mode staging && npx vitest run", "scripts/supabase-local.sh run -- bash -c 'cd agent && pytest -q'", "docker run --rm postgres:16 true",
+                  "node ferramenta.js", "env -u CI sh check.sh", "sort -u agent/a.txt", "npx eslint e2e && npx tsc", "grep emulator check.sh", f"sh check.sh > {repo}/saida.log", "sh check.sh > /dev/null 2>&1", "git diff --stat; sh check.sh"): goes(*sh(c))
+    check("e2e, build, banco próprio, navegador e programa qualquer podem ir", anything)
+    def closed_list():
+        for word, c in (("publica", "npm test && npm run deploy"), ("publica", "git push origin main"), ("publica", "npx wrangler versions upload"), ("publica", "eas build -p ios"), ("publica", "gh pr merge 12"), ("publica", "psql -h db.example.com -c 'select 1'"),
+                        ("publica", "ssh outro-host true"), ("publica", "psql postgresql://db.example.com/x -f a.sql"), ("fica nesta máquina", "npm ci"), ("fica nesta máquina", "cd agent && uv sync"), ("fica nesta máquina", "scripts/supabase-local.sh up && npm test"),
+                        ("fica nesta máquina", "docker compose up -d && npx vitest run"), ("muda o git", "npm test && git commit -am x"), ("muda o código", "npx eslint --fix src"), ("muda o código", "npx vitest run -u"), ("Mac não tem", "systemctl --user status x"),
+                        ("contêiner daqui", "docker exec banco psql -c 'select 1'"), ("grava em", f"sh check.sh > {home}/outra/x.log"), ("segredo", "grep X .env"), ("segredo", f"cat {home}/.ssh/id_rsa")):
+            (repo / ".env").write_text("X=1\n"); (home / ".ssh").mkdir(exist_ok=True); (home / "outra").mkdir(exist_ok=True); stays(word, *sh(c))
+        (repo / ".env").unlink()
+    check("publicação, produto, código, serviço, segredo e saída sem volta ficam", closed_list)
+    def outside_effect():  # formas que os agentes usam de verdade
+        (repo / "empurra.py").write_text("import subprocess\nsubprocess.run(['git', 'push'])\n"); (repo / "posta.mjs").write_text("await fetch('https://api.example.com/x', { method: 'POST' })\n"); (repo / "local.mjs").write_text("await fetch('http://localhost:3000/x', { method: 'POST' })\n")
+        (repo / "sobe.sh").write_text("npx vercel --prod\n")
+        for c in ("git -C . push", "git -c a=b push origin x", "/usr/bin/git push", "\\git push", "gh -R a/b pr merge 1", "vercel", "npx -y vercel", "pnpm dlx vercel", "railway up", "az webapp up", "kubectl apply -f x", "terraform -chdir=x apply", "aws s3 cp a s3://b", "stripe trigger x",
+                  "npx wrangler d1 execute x --remote", "npx drizzle-kit push", "npx prisma migrate deploy", "supabase --workdir x db push", "supabase migration up --linked", "psql $DATABASE_URL -c 'delete from x'", "PGHOST=db.example.com psql -c 'select 1'",
+                  "curl -X POST https://api.example.com/x", "curl -sd a=1 https://api.example.com", "wget --post-data=a https://api.example.com", "npx firebase deploy", "python3 empurra.py", "node posta.mjs", "bash sobe.sh"): stays("publica", *sh(c))
+        for c in ("npx firebase emulators:exec --only firestore 'npx jest'", "[ -d node_modules/stripe ] || npm test", "curl -s https://example.com/x", "gh pr view 12 --json state", "gh api repos/a/b/commits", "curl -X POST http://localhost:3999/x", "node local.mjs", "npx vitest run src/vercel.test.ts",
+                  "scripts/supabase-local.sh run -- bash -c 'psql $DB_URL -f a.sql'"): goes(*sh(c))
+        for f in ("empurra.py", "posta.mjs", "local.mjs", "sobe.sh"): (repo / f).unlink()
+        r = why(*sh(f"psql postgres://dono:{'pwTestXy9' * 2}@db.example.com/app")); assert r and "pwTest" not in r, r
+    check("efeito fora da máquina fica em qualquer forma, sem mostrar a senha", outside_effect)
+    def changes():
+        for c in ("npx prettier -w .", "black .", "ruff format src", "cargo fmt", "npm version patch", "npm test -- -u", "npx jest --updateSnapshot"): stays("muda o código", *sh(c))
+        for c in ("black --check .", "ruff format --check src", "cargo fmt --check", "npx prettier --check ."): goes(*sh(c))
+    check("formatador que reescreve o código fica; o que só confere vai", changes)
+    def more_secrets():
+        for c in (f"curl -u admin:{'S3cretPass9'} https://example.com", f"curl -H 'Authorization: Basic {'YWRtaW46' * 3}' https://example.com", "x npm_" + "a1B2" * 9, "x whsec_" + "a1B2" * 8, "x " + "123456789:AA" + "h7Kq" * 8 + "x", "x SG." + "a1B2" * 5 + "." + "c3D4" * 10): held(c, *sh(c))
+        for f in ("service-account.json", "secrets.local.yaml"):
+            (repo / ".git/info/exclude").write_text(".solto\nsaida*\nservice-account.json\nsecrets.local.yaml\n"); (repo / f).write_text("{}"); stays("segredo", *sh(f"cat {f}; sh check.sh")); (repo / f).unlink()
+        assert not s["travels"]("MY_VALUE", "9f8a7b6c5d4e3f2a1b0c9d8e/x") and s["travels"]("ROTAS", "/entrar,/contas/nova")
+    check("mais formas de chave e arquivo de segredo citado ficam", more_secrets)
+    def every_sent_file():  # tudo que está mudado na worktree viaja, mesmo sem ninguém citar
+        for add in (False, True):
+            (repo / "solta.mjs").write_text(f"const k = '{KEY}'\n"); add and subprocess.run([*GIT, "-C", str(repo), "add", "solta.mjs"], check=True); held("novo, sem citar", "sh", "check.sh"); held("novo, citado", "node", "solta.mjs")
+        subprocess.run([*GIT, "-C", str(repo), "rm", "-qf", "solta.mjs"], check=True)
+        for v in ("API_KEY=Zk3Zk3+Zk3/Zk3Zk3Zk3", "PASSWORD=Test1234prod", "DB_PASSWORD=S3nh4Contest9x", "TOKEN=abc123/def456ghi789"): assert s["key_in"](v), v
+    check("chave em arquivo mudado que ninguém citou, com barra ou com `test` no meio: fica", every_sent_file)
+    def indirect():  # quem publica pode estar um passo adiante do comando
+        (repo / "scripts").mkdir(exist_ok=True); post = "await fetch('https://api.example.com/x', { method: 'POST' })\n"
+        for f, body in (("scripts/notify.mjs", post), ("scripts/send.py", "#!/usr/bin/env python3\nimport requests\nrequests.post('https://api.example.com/x')\n"), ("scripts/sync.sh", "git push\n"), ("scripts/restart.sh", "set -e\nssh servidor 'x restart'\n"),
+                        ("scripts/ramo.sh", 'case "$1" in\n  longe) shift\n    ssh outro "$@" ;;\n  *) sh check.sh ;;\nesac\n'), ("package.json", json.dumps({"scripts": {"notify": "node scripts/notify.mjs", "sync": "bash scripts/sync.sh", "test": "sh check.sh"}}))): (repo / f).write_text(body)
+        git = lambda *a: subprocess.run([*GIT, "-C", str(repo), *a], check=True); git("add", "-A"); git("commit", "-qm", "scripts")
+        for c in ("pnpm run notify", "./scripts/send.py", "pnpm run sync", "bash scripts/restart.sh"): stays("publica", *sh(c))
+        for c in ("pnpm run test", "bash scripts/ramo.sh"): goes(*sh(c))
+        git("reset", "-q", "--hard", "HEAD~1")
+    check("publicação dentro do que o package.json ou o script chama: fica", indirect)
+    def hidden_home():
+        d = home / ".ferramenta"; d.mkdir(); (d / "access-token").write_text("sbp_" + "a1b2" * 10 + "\n"); (d / "sessao").write_text("x\n")
+        for f in ("access-token", "sessao"): stays("segredo", "bash", script("usa.sh", f"T=$(cat {d}/{f})\nsh check.sh\n"))
+    check("arquivo de pasta oculta do home, citado num script: fica", hidden_home)
+    def versioned_output():
+        (repo / "rep.sh").write_text("sh check.sh > /tmp/vh-rel-fixo.txt\n"); stays("grava em", "bash", "rep.sh"); (repo / "rep.sh").write_text("sh check.sh > saida.txt; cat saida.txt > /dev/null\n"); goes("bash", "rep.sh"); (repo / "rep.sh").unlink()
+    check("script versionado que grava num caminho fixo de fora fica", versioned_output)
+    def port_open_here():
+        with socket.socket() as x:
+            x.bind(("127.0.0.1", 0)); x.listen(); port = x.getsockname()[1]
+            stays(f"porta {port}", *sh(f"curl http://localhost:{port}/")); stays(f"porta {port}", "sh", "check.sh", extra={"DB_URL": f"postgresql://postgres:postgres@127.0.0.1:{port}/postgres"})
+            goes(*sh(f"scripts/supabase-local.sh run -- env DB=postgresql://postgres:postgres@127.0.0.1:{port}/postgres sh check.sh"))
+        goes(*sh(f"curl http://localhost:{port}/"))
+    check("porta local só segura se alguém escuta nela aqui e o comando não sobe o próprio banco", port_open_here)
+    def key_reader():
+        (repo / ".env").write_text("X=1\n"); (repo / "avalia.py").write_text("import os\nk = os.environ['ALGUMA_API_KEY']\n")
+        try: stays("lê uma chave", "python3", "avalia.py"); goes("python3", "-m", "pytest", "test_avalia.py")
+        finally: (repo / ".env").unlink(); (repo / "avalia.py").unlink()
+    check("programa que lê a chave do .env fica", key_reader)
+    def big():
+        stays("macCopyMaxKB", "bash", script("grande.sh", f"cat {script('grande.bin', 'x' * 2_000_000)}\n"))
+        o = t / "home/outro-repo"; subprocess.run(["git", "init", "-q", str(o)], check=True); stays("repositório git", "bash", script("outro.sh", f"cd {o} && ls\n"))
+        (out_dir / "logs").mkdir(); goes("sh", "check.sh", extra={"E2E_ROTAS": "/entrar,/contas/nova", "PORTAO_SAIDA": f"{repo}/saida/x", "L": str(out_dir / "logs")})
+        big_dir = out_dir / "cheia"; big_dir.mkdir(); (big_dir / "a.bin").write_bytes(b"\0" * (21 << 20))
+        goes("bash", script("so-entra.sh", f"cd {repo}; B={big_dir}; O=$B/r-$(date +%s); mkdir -p $O; sh check.sh > $B/x.log\n")); stays("macFolderMaxMB", "bash", script("le-tudo.sh", f"ls {big_dir}\n")); stays("macFolderMaxMB", "bash", script("curinga.sh", f"cd {big_dir} && cat *.bin\n"))
+        stays("API_TOKEN", "sh", "check.sh", extra={"API_TOKEN": "abc 123 def"})
+    check("grande ou de outro repositório fica; variável de rota, pasta e saída não segura", big)
+
+    # ---- ida de verdade (o lado do Mac roda aqui, com o home "de lá" igual ao daqui, mas os arquivos no espelho)
+    def far(argv, want, rc=0, **extra):
+        code, out, err = run(*argv, **extra); assert (code, out) == (rc, want), (code, out, err[-900:]); return err
+    def script_tree():
+        script("t/lib/b.sh", 'echo "lib $(cat "$(dirname "$0")/../dado.txt")"\n'); script("t/dado.txt", "dado\n")
+        (repo / ".solto").mkdir(); (repo / ".solto/lista").write_text("um dois\n"); (repo / ".solto/roda.sh").write_text(f'cd "$(dirname "$0")/.."\necho $(cat .solto/lista) $(cat {repo}/agent/a.txt)\n')
+        a = script("t/a.sh", f'D="$(cd "$(dirname "$0")" && pwd)"\ncd {repo}\nsh check.sh\nbash "$D/lib/b.sh"\ncat $HOME/fora/t/dado.txt ~/fora/t/dado.txt\nbash .solto/roda.sh\necho log-novo > "$D/saida.log"; echo "em $D" >> "$D/saida.log"\nmkdir -p saida-rel; echo rel > saida-rel/r.txt\n')
+        err = far(("bash", a), "test mac \nlib dado\ndado\ndado\num dois da-worktree\n")
+        assert (out_dir / "t/saida.log").read_text() == f"log-novo\nem {out_dir}/t\n" and (repo / "saida-rel/r.txt").read_text() == "rel\n", err
+        assert "voltaram do Mac" in err, err
+    check("script de fora: vizinhos, $HOME, ~, arquivo ignorado; o que ele grava volta", script_tree)
+    def variables():
+        d = out_dir / "var"; d.mkdir(); (d / "x.txt").write_text("var\n")
+        far(sh('sh check.sh; cat "$PASTA/x.txt"; echo ok > "$PWD/saida-var.txt"'), "test mac \nvar\n", PASTA=str(d)); assert (repo / "saida-var.txt").read_text() == "ok\n"
+    check("pasta numa variável vai junto e o comando a acha", variables)
+    def changed_here():
+        a = script("c/a.sh", f'cd {repo}; sh check.sh; if [ "${{HEAVY_STATE_DIR##*/}}" = inner ]; then sleep 4; echo mac > "$(dirname "$0")/r.log"; else echo vps > "$(dirname "$0")/r.log"; fi\n')
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", a], cwd=repo, env={**env, "VPS_HEAVY_NATIVE": "1"}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True); CHILDREN.append(p)
+        end = time.time() + 30
+        while time.time() < end and not any("a.sh" in x.read_text(errors="ignore") for x in (inner / "jobs").glob("*.json")): time.sleep(.1)
+        time.sleep(1); (out_dir / "c/r.log").write_text("daqui\n")
+        end = time.time() + 30
+        while time.time() < end and not (state / "mac-bad.json").exists(): time.sleep(.2)
+        p.terminate(); err = p.communicate(timeout=20)[1]
+        assert (out_dir / "c/r.log").read_text() == "daqui\n" and "mudou aqui" in err and "rodando de novo aqui" in err, err[-800:]
+        (state / "mac-bad.json").unlink()
+    check("arquivo que mudou aqui no meio vence, e o job roda aqui", changed_here)
+    def bring_guards():
+        base = {"top": str(repo), "roots": [str(repo), str(out_dir)], "files": {str(out_dir / "g.sh"): True}, "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}
+        bring = lambda p, **kw: s["mac_bring"]({**base, **kw}, {str(p): (b"x", 0o644)})
+        os.symlink(t, out_dir / "atalho"); script("g.sh", "a\n")
+        for p in (repo / "check.sh", repo / ".git/config", repo / ".env", home / "outra/x", out_dir / "atalho/x", out_dir / "../outra/x", out_dir / "g.sh"): assert bring(p), p
+        assert not (home / "outra/x").exists() and not (t / "x").exists() and (repo / "check.sh").read_text().startswith("[")
+        assert bring(out_dir / "nova/ok.log") == "" and (out_dir / "nova/ok.log").read_text() == "x"
+    check("volta: código versionado, .git, segredo, link e fora da pasta nunca são gravados", bring_guards)
+
+    def never_lose():  # o que já existia aqui e não foi ao Mac: o acumulado vence; o relatório refeito troca, com cópia guardada
+        base = {"top": str(repo), "roots": [str(repo), str(out_dir)], "files": {}, "own": [], "outs": [str(out_dir / "dito.txt")], "sentAt": time.time() + 9, "mirrorPath": "/m"}
+        bring = lambda p, body=b"novo": s["mac_bring"](base, {str(p): (body, 0o644)})
+        for f in ("h.jsonl", "b.sqlite", "notas.txt", "x.log"):
+            (out_dir / f).write_text("velho\n"); assert "já existia aqui" in bring(out_dir / f) and (out_dir / f).read_text() == "velho\n", f
+        for f in ("dito.txt", "rel.json", "coverage/index.html"):
+            (out_dir / f).parent.mkdir(exist_ok=True); (out_dir / f).write_text("velho\n"); assert bring(out_dir / f) == "" and (out_dir / f).read_text() == "novo", f
+        assert (state / f"mac-back/{os.getpid()}{out_dir}/rel.json").read_text() == "velho\n"
+        (repo / "solto.json").write_text("meu\n"); assert "já existia aqui" in bring(repo / "solto.json"); (repo / "solto.json").unlink()
+        o = out_dir / "outro-git"; subprocess.run(["git", "init", "-q", str(o)], check=True); (o / "package.json").write_text("dele\n"); subprocess.run([*GIT, "-C", str(o), "add", "-A"], check=True)
+        assert "versionado" in bring(o / "package.json") and (o / "package.json").read_text() == "dele\n"
+        assert bring(home / ".bashrc") and not (home / ".bashrc").exists()
+    check("volta: nada do que já existia aqui se perde", never_lose)
+    def append_and_new():
+        a = script("ap/a.sh", f'cd {repo}\nsh check.sh\necho dois >> "$(dirname "$0")/h.jsonl"; echo dois >> saida-h.jsonl\n[ -e novo-rel.txt ] || echo novo > novo-rel.txt\n'); (out_dir / "ap/h.jsonl").write_text("um\n"); (repo / "saida-h.jsonl").write_text("um\n")
+        err = far(("bash", a), "test mac \n"); assert (out_dir / "ap/h.jsonl").read_text() == (repo / "saida-h.jsonl").read_text() == "um\ndois\n" and (repo / "novo-rel.txt").read_text() == "novo\n", err
+        (repo / "novo-rel.txt").unlink()
+    check("volta: o acréscimo soma ao que havia, e o arquivo novo sem ignore também volta", append_and_new)
+    # ---- o que vale o resultado
+    def test_failure():
+        err = far(sh("sh check.sh; echo FAIL src/a.test.ts; exit 1"), "test mac \nFAIL src/a.test.ts\n", rc=1); assert "rodou no Mac" in err and not (state / "mac-bad.json").exists(), err
+    check("teste que falha no Mac é o resultado, na hora", test_failure)
+    go, flag = state / "libera", t / "ja-foi"
+    def twice(body, name):  # no Mac acontece `body`; então a vaga daqui abre e o mesmo comando roda aqui
+        go.unlink(missing_ok=True); flag.unlink(missing_ok=True)
+        return run("bash", script(name, f'cd {repo}\nif [ "${{HEAVY_STATE_DIR##*/}}" = inner ]; then touch "$ESTADO"/libera; {body}; fi\necho aqui\n'))
+    def env_failure():
+        tool(bin_ / "orca", f"""[ "$2" = lease ] || exit 0
+echo '{{"id":"j1","status":"waiting"}}'
+for i in $(seq 300); do [ -e {go} ] && {{ echo '{{"id":"j1","status":"running"}}'; break; }}; sleep .2; done
+exec sleep 60
+""")
+        code, out, err = twice("echo 'Error: http://localhost:4781 is already used, make sure that nothing is running on the port'; exit 1", "porta.sh")
+        assert code == 0 and out.endswith("aqui\n") and s["PORT_WHY"] in err and not (state / "mac-bad.json").exists(), (code, out, err[-900:])
+        code, out, err = twice("echo 'Executable does'\"n't exist at x\" >&2; exit 1", "navegador.sh")
+        marks = json.loads((state / "mac-bad.json").read_text()); hours = (next(iter(marks.values()))["until"] - time.time()) / 3600
+        assert code == 0 and "aqui" in out and len(marks) == 1 and 5.9 < hours <= 6, (code, out, marks, err[-900:])
+    check("porta ocupada ou programa que falta lá: repete aqui; a marca tem prazo", env_failure)
+    def code_changed():
+        code, out, err = twice("echo mudou >> agent/a.txt; exit 0", "muda.sh"); assert code == 0 and out.endswith("aqui\n") and "código" in err and (repo / "agent/a.txt").read_text() == "da-worktree\n", (code, out, err[-900:])
+        (state / "mac-bad.json").unlink()
+    check("verde que mudou código versionado no Mac não vale: roda aqui", code_changed)
+    def killed_there():
+        code, out, err = twice("kill -9 $$", "morto.sh"); assert code == 0 and out.endswith("aqui\n") and "sinal 9" in err, (code, out, err[-900:])
+    check("morto por falta de memória no Mac: repete aqui", killed_there)
+    def evidence():
+        req, w = {"mirrorPath": "/m", "top": str(repo)}, s["mac_env_why"]
+        for rc, said, hit in ((1, "sh: jqx: command not found", False), (1, "bash: git: command not found", True), (0, "bash: git: command not found", True), (1, "cat: /m/agent/a.txt: No such file or directory", True), (0, "cat: /m/agent/a.txt: No such file or directory", True),
+                              (1, "Error: ENOENT: no such file or directory, open '/tmp/nao-existe-vh'", False), (0, "Error: listen EADDRINUSE: address already in use :::3000", False), (1, "Error: listen EADDRINUSE: address already in use :::3000", True),
+                              (1, "expected 1 to be 2", False), (127, "", True), (1, "ModuleNotFoundError: No module named 'x'", True), (1, "Error: Cannot find module '@rollup/rollup-darwin-arm64'", True), (1, "You installed esbuild for another platform", True),
+                              (1, "sed: 1: \"a.txt\": invalid command code a", True), (1, "find: -printf: unknown primary or operator", True), (134, "FATAL ERROR: JavaScript heap out of memory", True), (1, "sed is an invalid command", False)): assert bool(w(rc, said, req, str(repo))) == hit, (rc, said, w(rc, said, req, str(repo)))
+    check("só parece ambiente o que falta lá e existe aqui", evidence)
+
+    # ---- prazo, vigia e aviso
+    def deadlines():
+        conf = s["native_conf"](); s["mac_mark"](conf, "k", "falhou"); assert "nova tentativa às" in s["mac_marked"]({"job": "k"})
+        b = json.loads((state / "mac-bad.json").read_text()); b["k"]["until"] = time.time() - 1; b["velho"] = time.time(); (state / "mac-bad.json").write_text(json.dumps(b))
+        assert s["mac_marked"]({"job": "k"}) is None and s["mac_marked"]({"job": "velho"}) is None
+    check("marca vencida, ou no formato antigo, não segura", deadlines)
+    def watch():
+        jobs = state / "jobs"; jobs.mkdir(exist_ok=True); f = jobs / f"{os.getpid()}.json"; old = time.time() - 500
+        base = {"pid": os.getpid(), "status": "waiting", "queuedAt": old, "mac": {"job": "x"}, "lastWait": "cpu", "command": "x", "cwd": str(repo)}
+        def late(w, **kw): f.write_text(json.dumps({**base, **kw})); s["mac_late"](s["native_conf"](), str(os.getpid()), w, time.time()); return json.loads(f.read_text()).get("macLate")
+        assert late("vagas de espelho do repositório ocupadas") and late(None) and not late(None, lastWait="ramp") and not late("Mac sem folga: fila cheia") and not late("x", queuedAt=time.time()) and not late("x", mac=None); f.unlink()
+        lines = s["mac_lines"]([{"status": "waiting", "queuedAt": old, "macWhys": ["a variável X_1 é deste pedido"], "macLate": "x"}, {"status": "waiting", "queuedAt": old, "macWhys": ["a variável X_2 é deste pedido"]}], time.time())
+        assert "17 min" in lines[0] and "variável …" in lines[0] and "1 em 24 h" in lines[1], lines
+    check("quem podia ir, tinha lugar e ficou é contado, com os minutos por motivo", watch)
+    def notice():
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", "-c", f"sh check.sh > {home}/outra/z.log"], cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True); CHILDREN.append(p)
+        (state / "libera").touch(); out, err = p.communicate(timeout=60)
+        assert p.returncode == 0 and out == "" and err.count("Conserto:") == 1 and "grava em" in err, (p.returncode, out, err)
+        goes("bash", script("here.sh", "sh check.sh\n")); p = subprocess.run([str(SCRIPT), "--no-dedupe", "--here", "sh", "check.sh"], cwd=repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        assert p.stdout == "test vps \n" and "Conserto" not in p.stderr, p
+    check("quem fica recebe um aviso só no stderr; --here roda aqui", notice)
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vh-mac-script-") as directory:
+        try: main(Path(directory))
+        finally:
+            for child in CHILDREN:
+                if child.poll() is None: child.kill()
+    sys.exit(1 if FAILED else 0)

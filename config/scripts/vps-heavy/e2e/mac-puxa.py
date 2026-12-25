@@ -20,7 +20,7 @@ TOOL = '#!/usr/bin/env bash\n[ "$1" = ci ] && { mkdir -p node_modules; exit 0; }
 VAI = [["npx", "eslint", "src/a.test.ts", "src/b"], ["npx", "vitest", "run", "src/a.test.ts", "src/b.test.ts"], ["npx", "eslint", "src/c.test.ts"], ["npx", "jest", "src/a.test.ts"],
        ["npm", "run", "test:functions"], ["npm", "run", "test:web"], ["npx", "tsc", "--noEmit"], ["env", "TEST_SHARD=1", "npx", "vitest", "run", "tests/x.spec.ts"], ["npx", "jest", "--config", "jest.config.js"],
        ["npx", "vitest", "run", "tests/y.spec.ts"]]
-FICA = {"supabase": ["bash", "-c", "supabase start && npx vitest run"], "fora": ["python3", "-u", "{t}/fora/varrer-test.py"], "deploy": ["bash", "-c", "npm run deploy"], "docker": ["bash", "-c", "docker run x npx vitest"]}
+FICA = {"supabase": ["bash", "-c", "supabase start && npx vitest run"], "fora": ["python3", "-u", "{t}/fora/varrer-test.py"], "deploy": ["bash", "-c", "npm run deploy"], "docker": ["bash", "-c", "docker exec x npx vitest"]}
 
 def main(t):
     home, state, mac = t / "home", t / "home/.cache/vps-heavy", t / "mac-state"
@@ -31,13 +31,13 @@ def main(t):
         (d / "fake-brake.json").write_text(json.dumps({"cpu": 85 if d == state else 0}))
     (mac / "config/native.json").write_text(json.dumps({"tune": {"shortExtra": 0}, "brake": {"shortBypass": False}}))  # sem a vaga extra do curto: o teto é exato
     (mac / "config/max-jobs").write_text("3"); (state / "config/peers").write_text("mac mac-fake\n")
-    (t / "fora/varrer-test.py").write_text("print(1)\n")
+    (t / "fora/varrer-test.py").write_text(f"print(open('{t}/fora/grande').read())\n"); (t / "fora/grande").write_bytes(b"x" * (2 << 20))
     os.symlink(SCRIPT, bin_ / "heavy")
     for n, x in (("ssh", SSH), ("npx", TOOL), ("npm", TOOL)): (bin_ / n).write_text(x); (bin_ / n).chmod(0o755)
     (home / ".bash_profile").write_text(f"export PATH={bin_}:$PATH\n")
     env = {**{k: v for k, v in os.environ.items() if not k.startswith(("VH_", "ORCA_", "CLAUDE"))}, "HOME": str(home), "PATH": f"{bin_}:{os.environ['PATH']}", "HEAVY_STATE_DIR": str(state), "MAC_STATE": str(mac), "MARK": str(mark),
            "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_NATIVE": "1"}
-    (state / "config/native.json").write_text(json.dumps({"orca": "/bin/false", "autoMax": False, "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"), "macLocks": [],
+    (state / "config/native.json").write_text(json.dumps({"orca": "/bin/false", "autoMax": False, "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macCopyMaxKB": 1024,
                                                          "tune": {"simUseRx": "zz-nunca-casa", "sessionMaxWaiting": 0}, "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}))
     (repo / "package.json").write_text(json.dumps({"scripts": {"test:functions": "npm --prefix apps/api test", "test:web": "vitest run"}}))
     for f in ("src/a.test.ts", "src/b.test.ts", "src/c.test.ts", "apps/api/package-lock.json", "apps/site/package-lock.json"): (repo / f).parent.mkdir(exist_ok=True); (repo / f).write_text("x\n")
@@ -80,7 +80,7 @@ def main(t):
     ok("nunca passou dos 3 comandos pesados do Mac", max(x[3] for x in seen) <= 3, max(x[3] for x in seen))
     quem = {" ".join(x.format(t=t) for x in a): k for k, a in FICA.items()}
     why = {quem[j["command"]]: j.get("macWhy") for j in safe(state) if j.get("command") in quem}
-    ok("quem fica tem motivo legítimo", len(why) == len(FICA) and "macDeny" in why["supabase"] and "macDeny" in why["docker"] and all(why.values()) and not any("sem folga" in w for w in why.values()), why)
+    ok("quem fica tem motivo legítimo", len(why) == len(FICA) and "serviço" in why["supabase"] and "contêiner" in why["docker"] and "publica" in why["deploy"] and "macCopyMaxKB" in why["fora"] and all(why.values()) and not any("sem folga" in w for w in why.values()), why)
 
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp(prefix="vh-puxa-"))

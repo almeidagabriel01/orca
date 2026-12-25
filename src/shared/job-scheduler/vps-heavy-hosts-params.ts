@@ -162,19 +162,11 @@ export const HOSTS_PARAMS: ParamDef[] = [
     { min: 0, max: 255 }
   ),
   text(
-    'macAllow',
-    'vitest|jest|pytest|\\btsc\\b|typecheck|\\blint\\b|oxlint|eslint|\\btest\\b|check',
-    'mac',
-    'Commands the Mac may run (regex)',
-    'Only commands that match can go to the Mac.',
-    { regex: true }
-  ),
-  text(
     'macDeny',
-    'deploy|release|publish|git push|supabase|docker|psql|localhost|127\\.0\\.0\\.1|playwright|maestro|\\be2e\\b|xcodebuild|gradle|emulator|simctl|lighthouse|perf/|(?<![\\w-])build(?![\\w-])|--fix|--write|--update|\\s-u(\\s|$)|(npm|pnpm|yarn|bun) (ci|install|add)\\b|systemctl|\\bgh ',
+    'deploy|release|publish|produ[cç][aã]o|--prod(?![\\w-])',
     'mac',
-    'Commands never sent to the Mac (regex)',
-    'Commands that match always stay on the VPS.',
+    'Words that count as publishing (regex)',
+    'A command, or a script outside git, that matches stays on the VPS. Everything else may go to the Mac, except secrets, services that only run here, commands whose result belongs here and files that are too large.',
     { regex: true }
   ),
   list(
@@ -182,7 +174,7 @@ export const HOSTS_PARAMS: ParamDef[] = [
     [],
     'mac',
     'Repos the owner may move to the Mac',
-    'One regex of the origin URL per line. A manual move-host of these repos skips the allow/deny lists.'
+    'One regex of the origin URL per line. E2E jobs only go to the Mac from these repos, and a manual move-host of them also moves commands that publish.'
   ),
   list(
     'macMoveGroups',
@@ -217,18 +209,10 @@ export const HOSTS_PARAMS: ParamDef[] = [
   ),
   bool(
     'macVerifyFailure',
-    true,
+    false,
     'mac',
-    'Re-run a failure on the VPS',
-    'A command that fails on the Mac is run again on the VPS to confirm.'
-  ),
-  num(
-    'macBadDays',
-    14,
-    'mac',
-    'Days a bad project stays on the VPS',
-    'After an environment failure the project is not sent for this long.',
-    { min: 0, step: 1, unit: 'days' }
+    'Re-run every failure on the VPS',
+    'Off: a test that fails on the Mac is the result, and only a failure that looks like the Mac environment (busy port, missing file or program) runs again here. On: every failure runs again here.'
   ),
   list(
     'macLocks',

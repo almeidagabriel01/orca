@@ -38218,13 +38218,9 @@
         "label": "Códigos de nova tentativa na VPS",
         "description": "Se o comando terminar no Mac com um destes códigos, a VPS tenta de novo."
       },
-      "macAllow": {
-        "label": "Comandos permitidos no Mac (regex)",
-        "description": "Só comandos que correspondem ao padrão podem ir para o Mac."
-      },
       "macDeny": {
-        "label": "Comandos proibidos no Mac (regex)",
-        "description": "Comandos que correspondem ao padrão ficam na VPS."
+        "label": "Palavras que contam como publicação (regex)",
+        "description": "O comando, ou um script de fora do git, que corresponde fica na VPS. O resto pode ir ao Mac, menos segredo, serviço ligado só aqui, comando cujo resultado fica aqui e arquivo grande demais."
       },
       "macColdS": {
         "label": "Custo de preparação",
@@ -38239,12 +38235,8 @@
         "description": "Tempo máximo para preparar o clone no Mac."
       },
       "macVerifyFailure": {
-        "label": "Confirmar falhas na VPS",
-        "description": "Se o comando falhar no Mac, a VPS repete a execução."
-      },
-      "macBadDays": {
-        "label": "Bloqueio após falha de ambiente",
-        "description": "Dias em que o projeto permanece na VPS após falha no ambiente do Mac."
+        "label": "Repetir toda falha na VPS",
+        "description": "Desligado: teste que falha no Mac é o resultado, e só a falha com cara de ambiente de lá (porta ocupada, arquivo ou programa que falta) repete aqui. Ligado: toda falha repete aqui."
       },
       "macLocks": {
         "label": "Travas que impedem envio",
@@ -38320,15 +38312,11 @@
       },
       "macCopyMaxKB": {
         "label": "Maior arquivo local enviado com o job",
-        "description": "Um arquivo de /tmp ou do home citado no comando (bash /tmp/x.sh) vai com o job ao Mac, com o caminho trocado lá, até este tamanho. Arquivo maior, pasta, saída e qualquer coisa que o script cite e não vá deixam o job na VPS."
+        "description": "Um arquivo de fora da worktree, ou ignorado pelo git, que o comando ou os scripts dele usam vai com o job ao Mac, com os caminhos trocados lá, até este tamanho. Maior que isto, o job fica na VPS."
       },
       "macLockRx": {
         "label": "Comandos que esperam as travas do Mac (regex)",
         "description": "Só o comando que casa espera as travas do simulador e do emulador. Os outros vão ao Mac mesmo com o simulador ligado."
-      },
-      "macPrepRetries": {
-        "label": "Novas tentativas do espelho no Mac",
-        "description": "Se o preparo do espelho falhar (trava, rede), o job segue esperando na VPS e tenta o Mac de novo até este número de vezes. 0 tenta uma vez só."
       },
       "macPrepRetryS": {
         "label": "Espera antes de tentar o Mac de novo",
@@ -38342,7 +38330,39 @@
         "label": "Conferir o Mac antes de enviar",
         "description": "Antes de preparar e antes de iniciar um job no Mac, confere travas, simulador ou emulador, freio e memória livre, qualquer que seja o comando. Ocupado: o job fica na VPS."
       },
-      "automatic": "Vazio = automático, calculado por esta máquina."
+      "automatic": "Vazio = automático, calculado por esta máquina.",
+      "macFolderMaxMB": {
+        "label": "Maior pasta enviada com o job",
+        "description": "Uma pasta que o comando ou os scripts dele usam vai com o job, com tudo o que tem dentro, até este tamanho."
+      },
+      "macBackMaxMB": {
+        "label": "Maior resultado trazido de volta",
+        "description": "O que o job grava no Mac ao lado do script, ou ignorado pelo git, volta para cá até este total. Acima disso, o job roda aqui."
+      },
+      "macBadH": {
+        "label": "Espera após falha do ambiente do Mac",
+        "description": "Um comando que falhou no Mac pelo ambiente de lá e passou aqui fica aqui por este tempo. Depois pode ir de novo."
+      },
+      "macAgainS": {
+        "label": "Espera após voltar do Mac",
+        "description": "Um job que voltou do Mac sem resultado espera este tempo aqui antes de poder ir de novo."
+      },
+      "macLateS": {
+        "label": "Atraso para ir ao Mac a partir de",
+        "description": "Um job que pode ir, espera mais que isto e tem lugar no Mac conta como falha da fila na lista."
+      },
+      "macPrepRetryMaxS": {
+        "label": "Maior espera entre tentativas no Mac",
+        "description": "A espera entre tentativas nunca passa disto, e o job nunca desiste do Mac."
+      },
+      "macMoveRepos": {
+        "label": "Repositórios que o dono pode mandar ao Mac",
+        "description": "Um padrão (regex) da URL do origin por linha. O e2e só vai ao Mac a partir destes repositórios, e o move-host do dono neles leva também comandos que publicam."
+      },
+      "macBack": {
+        "label": "Trazer jobs de volta do Mac",
+        "description": "O job enviado que ainda espera na fila do Mac volta quando há vaga aqui, salvo previsão real de terminar antes lá. Ele pode ir de novo depois de macAgainS."
+      }
     },
     "paramGroups": {
       "brake": "Freio de sobrecarga",

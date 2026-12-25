@@ -42,7 +42,7 @@ esac
     for cmd in (["add", "-A"], ["commit", "-qm", "base"], ["remote", "add", "origin", "https://example.invalid/orca/pasta.git"]):
         subprocess.run([*GIT, "-C", str(repo), *cmd], check=True)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macRoots": [str(home / "roots")], "macMirrorRoot": str(t / "mirrors"),
-              "macCopyMaxKB": 64, "macLocks": [], "macProbeGapS": 1, "macPrepRetryS": 1, "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-sem-cliente"}}
+              "macCopyMaxKB": 64, "macFolderMaxMB": 1, "macLocks": [], "macProbeGapS": 1, "macPrepRetryS": 1, "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-sem-cliente"}}
     (state / "config/native.json").write_text(json.dumps(native))
 
     def folder(name, **files):
@@ -74,15 +74,15 @@ esac
         assert (rc, out) == (0, "test onde=mac 0 raiz da-worktree\n"), (rc, out, err[-700:])
     check("pasta pequena de --root vai junto, com caminhos e links trocados", travels)
     check("pasta com segredo fica", lambda: stays("segredo", "--root", str(folder("seg", **{".env": "X=1\n"}))))
-    check("pasta grande fica", lambda: stays("macCopyMaxKB", "--root", str(folder("grande", **{"g.bin": "x" * 100_000}))))
-    check("pasta com config que cita outro caminho daqui fica", lambda: stays("cita", "--root", str(folder("cita", **{"vite.config.ts": f"const x = '{home}/outro';\n"}))))
+    check("pasta grande fica", lambda: stays("macFolderMaxMB", "--root", str(folder("grande", **{"g.bin": "x" * 1_100_000}))))
+    (home / "outro").write_bytes(b"x" * 100_000)
+    check("pasta com config que cita arquivo grande demais fica", lambda: stays("macCopyMaxKB", "--root", str(folder("cita", **{"vite.config.ts": f"const x = '{home}/outro';\n"}))))
     def nested():
         d = folder("fundo"); (d / "sub/.ssh").mkdir(parents=True); (d / "sub/.ssh/work_key").write_text("x\n")
         stays("credenciais", "--root", str(d))
         for name in ("service-account.json", "prod.env", "secrets.yaml"):
             stays("segredo", "--root", str(folder("n-" + name.split(".")[0], **{name: "x\n"})))
     check("credencial em subpasta ou com outro nome segura a pasta", nested)
-    check("arquivo de teste que grava fora da pasta segura a pasta", lambda: stays("cita", "--root", str(folder("escreve", **{"a.test.ts": "writeFileSync('/tmp/resultado-vh.json', '')\n"}))))
     def odd_files():
         d = folder("raros", **{"run.sh": f"cat {home}/outro\n", "so-leitura.json": "{}\n"}); (d / "so-leitura.json").chmod(0o444); os.symlink(repo / "libs", d / "libs")
         rc, out, err = done(run("--root", str(d)))
@@ -95,9 +95,8 @@ esac
     def writes_in_folder():
         d = folder("grava-pasta", grava="")
         rc, out, err = done(run("--root", str(d)))
-        assert rc == 0 and "onde=vps" in out and (d / "saida.txt").read_text() == "resultado-vps\n", (rc, out, err[-700:])
-        stays("grava", "--root", str(d))  # da próxima vez nem vai
-    check("job que grava na pasta levada roda aqui de novo, e o arquivo aparece", writes_in_folder)
+        assert rc == 0 and out.startswith("test onde=mac") and (d / "saida.txt").read_text() == "resultado-mac\n", (rc, out, err[-700:])
+    check("o que o job grava na pasta levada volta para cá", writes_in_folder)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vh-mac-pasta-") as directory:

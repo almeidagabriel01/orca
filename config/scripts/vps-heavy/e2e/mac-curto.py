@@ -109,8 +109,8 @@ def main(t, part):
         ends(300); job(lastWait=None); fica("ainda não esperou: fica", None)
         job(lastWait="ramp"); fica("espera de segundos: fica", None)
         job(exclusive=True); fica("exclusivo: fica", "exclusivo")
-        job(argv=("npx", "vitest", "run", "/tmp/x.test.ts")); fica("cita um arquivo de /tmp que não existe: fica", "/tmp/x.test.ts: não é arquivo comum")
-        job(argv=("sh", "-c", "npx vitest run a.test.ts && npm run deploy")); fica("macDeny: fica", "macDeny")
+        job(argv=("sh", "-c", "npx vitest run a.test.ts > /tmp/x.log")); fica("grava fora da worktree, onde nada volta: fica", "grava em")
+        job(argv=("sh", "-c", "npx vitest run a.test.ts && npm run deploy")); fica("publicação: fica", "publica")
         job(); (mac / "fake-mem").write_text("100"); fica("Mac sem memória: fica", "Mac sem folga"); (mac / "fake-mem").write_text("200000")
         slow = json.loads(old); slow["_cold"] = {src()["key"]: 240}; setup.write_text(json.dumps(slow))
         ends(100); lock = s["try_lock"](f"{state}/mirror-{src()['key']}-s0.lock"); job()
@@ -155,29 +155,29 @@ def main(t, part):
         ok("checkout falha duas vezes: para na 2ª, com o erro real e o disco livre", m is None and n == 2 and re.fullmatch(r"git checkout: fatal: unable to write new index file \(disco livre: \d+\.\d GB\)", why), (m, n, why))
         m, n, _ = prep(0); ok("checkout normal: uma vez só", m and n == 1, (m, n, s["PREP_WHY"]))
 
-    def ponta_a_ponta():  # o Mac reprova (NO_MAC), a VPS confere: um teste que só falha lá não volta vermelho a quem pediu
+    def ponta_a_ponta():  # o Mac reprova (NO_MAC): teste que falha lá é o resultado
         (state / "jobs/4242.json").unlink(missing_ok=True); (state / "config/fast-slots").write_text("1")
         (state / "config/native.json").write_text(json.dumps(native))
         bun_ok.write_text(""); os.close(s["mac_mirror"](conf, src())["lock"]); (state / "jobs/4242.json").unlink()
         (state / "fake-est.json").write_text(json.dumps({"sleep": {"durationS": 60, "memMB": 100, "cpu": 1}, "vitest": {"durationS": 30, "memMB": 100, "cpu": 1}}))
         for k, v in (("fake-cpu", 64), ("fake-load", 141), ("fake-brake.json", '{"cpu": 60, "load": 2.2, "availMB": 200000}')): (state / k).write_text(str(v))  # pressão: 1 rápido por vez
-        hold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--lane", "fast", "sleep", "20"], cwd=repo, env=env, stderr=subprocess.DEVNULL, start_new_session=True)
+        hold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "--lane", "fast", "sleep", "20"], cwd=repo, env=env, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
             end = time.time() + 20
             while time.time() < end and '"running"' not in ((state / f"jobs/{hold.pid}.json").read_text() if (state / f"jobs/{hold.pid}.json").exists() else ""): time.sleep(0.2)
             r = subprocess.run([str(SCRIPT), "--no-dedupe", "--lane", "fast", "npx", "vitest", "run", "a.test.ts"], cwd=repo, env=env, capture_output=True, text=True, timeout=90)
-            ok("vai sozinho ao Mac, falha lá, confere na VPS e devolve o resultado daqui", r.returncode == 0 and f"rodou {t}/mirrors" in r.stdout and f"rodou {repo}" in r.stdout and "conferindo na VPS" in r.stderr, (r.returncode, r.stdout, r.stderr))
+            ok("vai sozinho ao Mac, falha lá e devolve essa falha na hora, com aviso", r.returncode == 1 and f"rodou {t}/mirrors" in r.stdout and f"rodou {repo}" not in r.stdout and "não repete aqui" in r.stderr, (r.returncode, r.stdout, r.stderr))
             rows = [json.loads(l) for l in (state / "history.jsonl").read_text().splitlines()]
             ok("ida de segundos também ensina a duração no Mac", any(r.get("kind") == "mac-run" and r["rc"] == 1 for r in rows), [r.get("kind") for r in rows])
         finally:
             if hold.poll() is None: hold.terminate()
 
-    def pesado_que_falha():  # a falha de lá pode ser de lá: 127 não pode voltar como resultado final
+    def pesado_que_falha():  # 127 é do Mac e não pode voltar como resultado final; teste que falha pode
         (state / "jobs/4242.json").unlink(missing_ok=True); (state / "config/max-jobs").write_text("1"); bun_ok.write_text("")
         os.close(s["mac_mirror"](conf, src())["lock"]); (state / "jobs/4242.json").unlink()
         (state / "fake-est.json").write_text(json.dumps({"sleep": {"durationS": 90, "memMB": 100, "cpu": 1}, "vitest": {"durationS": 130, "memMB": 100, "cpu": 1}}))
         (state / "config/native.json").write_text(json.dumps({**native, "macMoveAll": True, "macPrepRetryS": 1, "tune": {**native["tune"], "shortExtra": 0}, "brake": {**native["brake"], "shortBypass": False}}))
-        hold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "sleep", "120"], cwd=repo, env=env, stderr=subprocess.DEVNULL, start_new_session=True)
+        hold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "sleep", "120"], cwd=repo, env=env, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
             end = time.time() + 20
             while time.time() < end and '"running"' not in ((state / f"jobs/{hold.pid}.json").read_text() if (state / f"jobs/{hold.pid}.json").exists() else ""): time.sleep(0.2)
@@ -188,15 +188,16 @@ def main(t, part):
             os.killpg(hold.pid, 15)  # os dois já foram: a vaga daqui abre para a conferência
             for x, p in zip(("falha comum", "código 127"), ps):
                 out, err = p.communicate(timeout=80)
-                ok(f"pesado que foi ao Mac, {x}: a VPS dá o veredito", p.returncode == 0 and f"rodou {t}/mirrors" in out and f"rodou {repo}" in out, (p.returncode, out, err))
+                ok(f"pesado que foi ao Mac, {x}", f"rodou {t}/mirrors" in out and ((p.returncode, f"rodou {repo}" in out) == ((1, False) if x == "falha comum" else (0, True))), (p.returncode, out, err))
             bad = json.loads((state / "mac-bad.json").read_text()) if (state / "mac-bad.json").exists() else {}
-            ok("os dois ficam marcados: não gastam outra ida", len(bad) == 2, bad)
+            ok("só o do ambiente fica marcado", len(bad) == 1 and "sem-ele" in next(iter(bad)), bad)
         finally:
             if hold.poll() is None: hold.terminate()
 
     def recusa_antes():  # o que não pode rodar lá é recusado antes, sem gastar a viagem
         pid = os.getpid()
         def vai(*argv, cwd=repo):
+            s["SENT"].clear()
             why = []; d = {**job(600, argv), "pid": pid, "cwd": str(cwd), "lane": None}
             return bool(s["mac_source"](conf, list(argv), d, why)) or (why or ["?"])[0]
         teste = ("npx", "vitest", "run", "a.test.ts")
@@ -205,21 +206,22 @@ def main(t, part):
             try: return vai(*teste)
             finally: [os.environ.pop(k) for k in kw]
         ok("sem serviço local: vai", vai(*teste) is True, vai(*teste))
+        (state / "fake-base-env.json").write_text(json.dumps(dict(os.environ))); real, s["ports_here"] = s["ports_here"], lambda: {5439, 5432, 6379}
         w = com(TEST_DATABASE_URL="postgres://eu:s3nha@127.0.0.1:5439/x")
-        ok("variável aponta para o banco daqui: fica, com o nome e sem o valor", "TEST_DATABASE_URL" in str(w) and "s3nha" not in str(w) and "5439" not in str(w), w)
-        ok("host sozinho também", "DB_HOST" in str(com(DB_HOST="localhost")))
-        ok("IPv6 também", "CACHE" in str(com(CACHE="redis://[::1]:6379")))
-        ok("banco em outra máquina: vai", com(TEST_DATABASE_URL="postgres://eu@db.example.invalid:5432/x") is True)
-        ok("proxy local e nome parecido não seguram", com(HTTPS_PROXY="http://127.0.0.1:8080", SITE="https://localhost.example.invalid/") is True)
+        ok("variável aponta para o banco ligado aqui: fica, com a porta e sem o valor", "porta 5439" in str(w) and "s3nha" not in str(w), w)
+        ok("host sozinho também", "porta" in str(com(DB_HOST="localhost")))
+        ok("IPv6 também", "porta 6379" in str(com(CACHE="redis://[::1]:6379")))
+        ok("ninguém escuta na porta: vai", com(TEST_DATABASE_URL="postgres://eu:s3nha@127.0.0.1:5440/x") is True)
+        ok("banco em outra máquina: fica", "TEST_DATABASE_URL" in str(com(TEST_DATABASE_URL="postgres://eu@db.example.invalid:5432/x")))
+        ok("proxy local sem ninguém na porta não segura", com(HTTPS_PROXY="http://127.0.0.1:8080") is True)
         os.environ["TEST_REDIS_URL"] = "redis://127.0.0.1:6399"
         ok("tsc não usa serviço: vai", vai("npx", "tsc", "--noEmit") is True, vai("npx", "tsc", "--noEmit"))
-        p = subprocess.Popen(["sleep", "30"], env={**os.environ}); del os.environ["TEST_REDIS_URL"]; time.sleep(0.5)
-        ok("lido do processo do job, não de quem pergunta", s["local_env"]({"pid": p.pid}) == "TEST_REDIS_URL" or not s["LINUX"], [s["local_env"]({"pid": p.pid}), p.poll()]); p.kill()
+        del os.environ["TEST_REDIS_URL"]; s["ports_here"] = real; (state / "fake-base-env.json").unlink()
         (repo / ".gitignore").write_text("out/\nnode_modules/\n.env\n"); (repo / "sub").mkdir()
         for f in ("out/job.test.sh", "novo.test.sh", "node_modules/x.test.js", ".env", "../vizinha/x.test.sh"): (repo / f).parent.mkdir(exist_ok=True); (repo / f).write_text("true\n")
-        ok("script ignorado pelo git: fica", "ignorado pelo git" in str(vai("bash", "out/job.test.sh")), vai("bash", "out/job.test.sh"))
-        ok("pelo caminho absoluto também", "ignorado pelo git" in str(vai("bash", f"{repo}/out/job.test.sh")))
-        ok("depois de um cd também", "ignorado pelo git" in str(vai("bash", "-c", "cd sub && bash ../out/job.test.sh")))
+        ok("script pequeno ignorado pelo git: vai junto", vai("bash", "out/job.test.sh") is True, vai("bash", "out/job.test.sh"))
+        ok("pelo caminho absoluto também", vai("bash", f"{repo}/out/job.test.sh") is True)
+        ok("depois de um cd também", vai("bash", "-c", "cd sub && bash ../out/job.test.sh") is True)
         ok("caminho relativo para fora da worktree: fica", "fora da worktree" in str(vai("bash", "../vizinha/x.test.sh")), vai("bash", "../vizinha/x.test.sh"))
         ok(".env citado: fica, como segredo", "parece segredo" in str(vai("npx", "vitest", "--env-file", "./.env")), vai("npx", "vitest", "--env-file", "./.env"))
         ok("arquivo novo, fora do .gitignore: vai", vai("bash", "novo.test.sh") is True, vai("bash", "novo.test.sh"))
@@ -239,9 +241,8 @@ def main(t, part):
         cmd = ("scripts/fora.sh", "run", "--", "bash", "-c", "true; exec scripts/tela.sh test")
         ok("o programa também não existe aqui: não é motivo", vai(*cmd) is True, vai(*cmd))
         os.symlink(fora, repo / "agente/.venv")
-        w = str(vai(*cmd)); ok("programa ignorado pelo git, chamado por um script do script: fica, com o nome", ".venv/bin/python: um script do job usa e não cria" in w, w)
-        w = str(vai("agente/.venv/bin/python", "-m", "pytest", "test")); ok("citado no comando, por dentro de um link: fica", "ignorado pelo git" in w, w)
-        ok("o aviso ao enfileirar diz o conserto", "faça o script criar .venv/bin/python" in str(s["mac_stay"](conf, list(cmd), job(600, cmd))), s["mac_stay"](conf, list(cmd), job(600, cmd)))
+        w = str(vai(*cmd)); ok("programa ignorado pelo git, chamado por um script do script: fica, com o nome", ".venv: o job usa e não cria" in w, w)
+        w = str(vai("agente/.venv/bin/python", "-m", "pytest", "test")); ok("citado no comando, por dentro de um link: fica", "usa e não cria" in w, w)
         script("cria.sh", "cd agente\n[[ -x .venv/bin/python ]] || python3 -m venv .venv\n.venv/bin/python -m pytest test\n")
         ok("o script cria a venv quando falta: vai", vai("bash", "scripts/cria.sh") is True, vai("bash", "scripts/cria.sh"))
         script("cria2.sh", "cd agente\npython3 -m venv .venv\n.venv/bin/pip install -r x.txt\n.venv/bin/python -m pytest test\n")
@@ -261,23 +262,18 @@ def main(t, part):
         script("gera.sh", "make\nagente/bin/python -m pytest test\n"); ok("saída de build que já existe aqui: vai", vai("bash", "scripts/gera.sh") is True, vai("bash", "scripts/gera.sh"))
         subprocess.run(["rm", "-rf", repo / "agente", repo / "raiz.sh"])
 
-    def familia():  # comandos parecidos que só falham no Mac não gastam uma ida cada um
-        def vai(arq):
-            why = []; a = ["npx", "vitest", "run", "--bail", arq]
-            return bool(s["mac_source"](conf, a, {**job(600, a), "lane": None}, why)) or (why or ["?"])[0]
+    def familia():  # comandos parecidos que só falham no Mac não gastam uma ida cada um; a marca tem prazo
         base = s["repo_key"]("git@example.invalid:time/caixinha.git"); bad, hist = state / "mac-bad.json", state / "history.jsonl"
-        marca = lambda *arqs: bad.write_text(json.dumps({f"{base}  npx vitest run --bail {a}": time.time() for a in arqs}))
-        marca("a.test.ts"); ok("um só comando falhou: o parecido ainda tenta", vai("z.test.ts") is True, vai("z.test.ts"))
-        marca(*(f"{x}.test.ts" for x in "ab")); ok("dois diferentes falharam e nenhum passou: fica, com o motivo", "parecidos" in str(vai("z.test.ts")), vai("z.test.ts"))
-        hist.write_text(json.dumps({"kind": "mac-run", "rc": 0, "k": "npx vitest run --bail y.test.ts", "proj": "app", "cwd": str(repo.parent / "outra-worktree")}) + "\n")
-        ok("um da família já passou lá: vai", vai("z.test.ts") is True, vai("z.test.ts")); hist.unlink()
-        fam = lambda feitos, cmd: s["mac_kin_bad"](conf, "r", "", cmd, str(repo)) if bad.write_text(json.dumps({f"r  {x}": time.time() for x in feitos})) else None
-        ok("outro script do mesmo gerenciador não é da família", not fam(("pnpm run e2e:a", "pnpm run e2e:b"), "pnpm run lint"))
-        ok("outro arquivo do mesmo interpretador não é da família", not fam((".venv/bin/python a.py", ".venv/bin/python b.py"), ".venv/bin/python c.py"))
-        ok("outro texto de `bash -c` não é da família", not fam(("bash -c a", "bash -c b"), "bash -c c"))
-        ok("o mesmo script com outros arquivos é da família", fam(("scripts/t.sh a", "scripts/t.sh b"), "scripts/t.sh c") is True)
-        hist.write_text(json.dumps({"kind": "mac-run", "rc": 0, "k": "scripts/t.sh {playwright,test} d", "proj": "app", "cwd": str(repo)}) + "\n")
-        ok("o sucesso do script no Mac conta, com a chave do histórico", not fam(("scripts/t.sh a", "scripts/t.sh b"), "scripts/t.sh c")); bad.unlink(); hist.unlink()
+        def marca(*cmds, h=1): bad.write_text(json.dumps({f"{base}  {c}": {"until": time.time() + h * 3600, "why": s["MAC_BAD"] + " (x)"} for c in cmds}))
+        preso = lambda cmd: s["mac_marked"]({"job": f"{base}  {cmd}", "proj": "app"}) or ""; v = "npx vitest run --bail "
+        marca(v + "a.test.ts"); ok("um só comando falhou: o parecido ainda tenta", not preso(v + "z.test.ts") and preso(v + "a.test.ts"))
+        marca(v + "a.test.ts", v + "b.test.ts"); ok("dois diferentes falharam e nenhum passou: fica, com o motivo e a hora", "parecidos" in preso(v + "z.test.ts") and "nova tentativa às" in preso(v + "z.test.ts"), preso(v + "z.test.ts"))
+        marca(v + "a.test.ts", v + "b.test.ts", h=-1); ok("prazo vencido: tenta de novo", not preso(v + "z.test.ts") and not preso(v + "a.test.ts"))
+        marca(v + "a.test.ts", v + "b.test.ts"); hist.write_text(json.dumps({"kind": "mac-run", "rc": 0, "t": time.time(), "k": v + "y.test.ts", "proj": "app"}) + "\n")
+        ok("um da família já passou lá: vai", not preso(v + "z.test.ts"), preso(v + "z.test.ts")); hist.unlink()
+        for name, feitos, cmd, held in (("outro script do mesmo gerenciador não é da família", ("pnpm run e2e:a", "pnpm run e2e:b"), "pnpm run lint", False), ("outro arquivo do mesmo interpretador não é da família", (".venv/bin/python a.py", ".venv/bin/python b.py"), ".venv/bin/python c.py", False),
+                                        ("outro texto de `bash -c` não é da família", ("bash -c a", "bash -c b"), "bash -c c", False), ("o mesmo script com outros arquivos é da família", ("scripts/t.sh a", "scripts/t.sh b"), "scripts/t.sh c", True)): marca(*feitos); ok(name, bool(preso(cmd)) == held, preso(cmd))
+        bad.unlink()
 
     def motivos():  # a vez de sondar e o motivo no histórico
         espera = lambda: job(600, lane=None, lastWait="cpu")

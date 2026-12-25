@@ -4148,9 +4148,35 @@ KEY_URL = re.compile(r"://[^\s/:@'\"]*:([^\s/@'\"$]+)@([\w.-]+)")  # usuário:se
 KEY_NAME = r"(?:TOKEN|SECRET|(?<!by)PASS|PWD|CREDENTIAL|API[-_]?KEY|PRIVATE[-_]?KEY|ACCESS[-_]?KEY|SENHA)[\w-]*"
 KEY_NAMED = re.compile(rf"(?:{KEY_NAME}[\"']?\s*[=:]\s*|--[\w-]{{0,40}}{KEY_NAME}\s+)[\"']?([\w+/=.~!@#%^*-]{{8,}})", re.I)
 FAKE_VALUE = re.compile(r"(?<![A-Za-z0-9])(?:fake|dummy|examples?|exemplo|teste?|local(?:host)?|change-?me|placeholder|x{3,})\d*(?![A-Za-z0-9])", re.I)  # palavra inteira: `Test1234prod` pode ser de verdade
-def key_in(text):  # há uma chave de verdade escrita aqui? Quem chama diz só onde, nunca o valor
-    if KEY_SHAPE.search(text) or any(not LOOPBACK.search(m[2]) and not FAKE_VALUE.search(m[1]) for m in KEY_URL.finditer(text)): return True
-    return any(re.search(r"\d", v) and re.search(r"[A-Za-z]", v) and not FAKE_VALUE.search(v) and not re.search(r"^[-./~]|\.\w{1,5}$", v) and ("/" not in v or any(re.fullmatch(r"[A-Za-z0-9+=]{10,}", x) and len(re.findall(r"\d", x)) > 1 and re.search(r"[A-Za-z]", x) for x in v.split("/"))) for v in (m[1] for m in KEY_NAMED.finditer(text)))
+ONE_CHAR = re.compile(r"([A-Za-z0-9])\1{19,}")
+def drop_fake(m):  # `AIza` e 25 zeros: metade ou mais do valor é um caractere só, em seguida. Nenhuma chave é assim
+    return "x" if re.fullmatch(r"[\w-]+", m[0]) and (run := ONE_CHAR.search(m[0])) and 2 * len(run[0]) >= len(m[0]) else m[0]
+def key_spots(text):  # cada chave de verdade escrita aqui
+    yield from KEY_SHAPE.finditer(text)
+    yield from (m for m in KEY_URL.finditer(text) if not LOOPBACK.search(m[2]) and not FAKE_VALUE.search(m[1]))
+    yield from (m for m in KEY_NAMED.finditer(text) for v in [m[1]] if re.search(r"\d", v) and re.search(r"[A-Za-z]", v) and not FAKE_VALUE.search(v) and not re.search(r"^[-./~]|\.\w{1,5}$", v) and ("/" not in v or any(re.fullmatch(r"[A-Za-z0-9+=]{10,}", x) and len(re.findall(r"\d", x)) > 1 and re.search(r"[A-Za-z]", x) for x in v.split("/"))))
+def key_in(text): return any(True for _ in key_spots(KEY_SHAPE.sub(drop_fake, text)))  # quem chama diz só onde, nunca o valor
+def keys_in(text):  # a linha inteira de cada chave, para que qualquer mudança nela conte como chave nova
+    text = KEY_SHAPE.sub(drop_fake, text); out = set()
+    for m in key_spots(text):
+        end = m.end()
+        if m[0].startswith("-----BEGIN"):  # o cabeçalho é igual em toda chave: conta o corpo. Sem corpo no bloco, ele está noutro lugar: conta o arquivo
+            end = text.find("-----END", m.end())
+            if end < 0 or not re.search(r"[\w+/]{40}", text[m.end():end]): return {text}
+        stop = text.find("\n", end); out.add(text[text.rfind("\n", 0, m.start()) + 1:stop if stop >= 0 else len(text)].strip())
+    return out
+def key_text(raw):  # de um binário, só os trechos legíveis: `senha=` seguido de bytes soltos casa à toa
+    return raw.decode("utf-8", "replace") if b"\0" not in raw[:8192] else b"\0\n".join(re.findall(rb"(?:[\t\r\n\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]{1,3}){8,}", raw)).decode("utf-8", "replace")
+def key_in_file(p, tops=(), raw=None):  # o mesmo num arquivo que viajaria. A chave que o commit já tem neste arquivo vai pelo git de todo jeito: só a nova conta
+    if raw is None:
+        with open(p, "rb") as f: raw = f.read(1 << 20); cut = bool(f.read(1))
+    else: cut = False
+    text, top = key_text(raw), next((t for t in tops if under(p, [t])), None)
+    if not key_in(text): return False
+    if cut or not top: return True  # o fim que ninguém leu pode ter uma nova
+    try: old = subprocess.run(["git", "--no-optional-locks", "-C", top, "cat-file", "blob", "HEAD:" + os.path.relpath(p, top)], capture_output=True, timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired): return True
+    return old.returncode != 0 or bool(keys_in(text) - keys_in(key_text(old.stdout)))
 def request_env(env, base):  # (variáveis do pedido que viajam, nome da primeira que segura o job aqui)
     send = {}
     links = lambda v: {os.path.realpath(p) for p in v.split(":") if p}  # pasta por shell (fnm) vale pelo destino
@@ -4354,17 +4380,20 @@ def read_plan(conf, argv, top, cwd, send, free):
     # ponytail: lê shell com regex, não com um parser. O que ela não vê aparece lá como "arquivo não encontrado", e mac_env_why traz o job de volta
     tops = list(dict.fromkeys([top, os.path.realpath(top)])); cap = conf["macCopyMaxKB"] << 10
     files, own, dirs, roots, outs, news, scratch, texts, seen, size = {}, {}, set(), {top}, {}, {}, set(), [], set(), [0]
-    fresh = set((git_out(top, "-c", "core.quotePath=false", "ls-files", "-m", "-o", "--exclude-standard") or "").splitlines()); new = set((git_out(top, "-c", "core.quotePath=false", "ls-files", "-o", "--exclude-standard") or "").splitlines())
+    def names(*a):  # -z: nome com aspas ou acento vem como é
+        try: return {os.fsdecode(x) for x in subprocess.run(["git", "--no-optional-locks", "-C", top, *a, "-z"], capture_output=True, timeout=10, stdin=subprocess.DEVNULL, check=True).stdout.split(b"\0") if x}
+        except (OSError, subprocess.SubprocessError): raise Stay("o git não listou o que mudou")
+    old_keys, fresh, new = {}, names("ls-files", "-m", "-o", "--exclude-standard"), names("ls-files", "-o", "--exclude-standard")
     todo = [("cmd", "", " ".join(argv), cwd), ("env", "", "\n".join(f"{k}={v}" for k, v in send.items()), cwd)]
     def tail(p): return p.replace(HOME, "~", 1)
     def read(kind, p):  # o texto de um arquivo levado entra na fila de leitura
         if p in seen: return
-        seen.add(p)
         try: raw = open(p, "rb").read()
         except OSError: raise Stay(f"{tail(p)}: ilegível")
         if b"\0" in raw[:8192]: return
         text = raw.decode("utf-8", "replace")
-        if kind != "repo" and key_in(text): raise Stay(f"{tail(p)} tem um texto que parece chave")
+        if kind != "repo" and key_in_file(p, tops, raw): raise Stay(f"{tail(p)} tem um texto que parece chave")
+        seen.add(p)
         if len(raw) < 262144 or SHELL_FILE.search(p): todo.append((kind, p, text, os.path.dirname(p)))
     def add(where, p):  # arquivo ou pasta que vai junto, com o segredo e o tamanho conferidos
         if p in where: return
@@ -4373,14 +4402,15 @@ def read_plan(conf, argv, top, cwd, send, free):
             if SECRET.match(os.path.basename(x)) or FOLDER_SECRET.match(os.path.basename(x)) or SECRET_DIR.search(x) or re.match(re.escape(HOME) + r"/\.(?!cache/|local/(?:state|bin)/|config/orca/)", x) and not under(x, tops): raise Stay(f"{tail(p)}: parece segredo")
         if os.path.isdir(f):
             if lack := folder_lacks(f, tops, conf): raise Stay(f"{tail(p)}: {lack}")
-            where[p] = f; size[0] += sum(os.lstat(os.path.join(b, x)).st_size for b, _, xs in os.walk(f) for x in xs)
+            size[0] += sum(os.lstat(os.path.join(b, x)).st_size for b, _, xs in os.walk(f) for x in xs)
             for g in (os.path.join(b, x) for b, _, xs in os.walk(f) for x in xs):
-                if os.path.isfile(g) and not os.path.islink(g) and key_in(open(g, errors="ignore").read(1 << 20)): raise Stay(f"{tail(g)} tem um texto que parece chave")
+                if os.path.isfile(g) and not os.path.islink(g) and key_in_file(g, tops): raise Stay(f"{tail(g)} tem um texto que parece chave")
             for g in code_files(f): read("copy", g)
+            where[p] = f
         elif not os.path.isfile(f): raise Stay(f"{tail(p)}: não é arquivo comum")
         else:
             if os.path.getsize(f) > cap: raise Stay(f"{tail(p)}: maior que macCopyMaxKB")
-            where[p] = f; size[0] += os.path.getsize(f); read("copy", p)
+            read("copy", p); where[p] = f; size[0] += os.path.getsize(f)  # só entra na lista depois de conferido: quem chama pode engolir o motivo
         if size[0] > conf["macMaxMB"] << 20: raise Stay("os arquivos que iriam junto passam de macMaxMB")
     def outside(kind, code, m):  # um caminho do home ou de /tmp, fora da worktree
         p, before, after = os.path.normpath(m[0].rstrip(".")), code[code.rfind("\n", 0, m.start()) + 1:m.start()], code[m.end():m.end() + 1]
@@ -4454,10 +4484,13 @@ def read_plan(conf, argv, top, cwd, send, free):
             words = set(re.findall(r"[\w-]+", code))
             for x in os.listdir(here):
                 if x.rsplit(".", 1)[0] in words and CODE_FILE.search(x) and os.path.isfile(p := os.path.join(here, x)): add(files if name in files else own, p)
-    for rel in {*(git_out(top, "-c", "core.quotePath=false", "diff", "--name-only", "HEAD") or "").splitlines(), *new}:  # o que está mudado na worktree vai inteiro, citado ou não
+    for rel in names("diff", "--name-only", "--no-renames", "--ignore-submodules", "HEAD") | new:  # o que está mudado na worktree vai inteiro, citado ou não
         p = os.path.join(top, rel)
         if rel not in new and os.path.isfile(p) and (SECRET.match(os.path.basename(p)) or FOLDER_SECRET.match(os.path.basename(p))): raise Stay(f"{tail(p)}: parece segredo")
-        if os.path.isfile(p) and not os.path.islink(p) and b"\0" not in (raw := open(p, "rb").read(1 << 20))[:8192] and key_in(raw.decode("utf-8", "replace")): raise Stay(f"{tail(p)} tem um texto que parece chave")
+        if os.path.isfile(p) and not os.path.islink(p) and key_in_file(p, tops):
+            why = f"{tail(p)} tem um texto que parece chave"
+            if rel not in new or not (m := OLD_RUN.search(rel)): raise Stay(why)
+            old_keys.setdefault(m[1], why)  # saída de teste velha só viaja se o comando a cita: quem sabe é o mac_source
     for p, f in files.items():
         if os.path.isdir(f): roots.add(p)
     lost = next((p for p in outs if not under(p, roots | scratch)), None)
@@ -4466,7 +4499,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     if why: raise Stay(why)
     if why := text_stays(conf, " ".join(argv), texts, top, cwd, free): raise Stay(why)
     return {"files": files, "own": {os.path.relpath(p, top): f for p, f in own.items()}, "dirs": sorted(dirs | {os.path.dirname(p) for p in outs if os.path.isdir(os.path.dirname(p)) and not under(p, tops)}),
-            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "venvs": venvs, "steps": steps, "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
+            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "venvs": venvs, "steps": steps, "oldKeys": old_keys, "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
 def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não onde estão os arquivos dele
     shell = [(k, c, h) for k, sh, c, h, _ in texts if sh and k != "env"]; mine = [src_args_out(c) for k, c, _ in shell if k != "repo"]
     mine.append(npm_bodies("\n".join(mine), cwd)); every = "\n".join([*mine, *(c for k, c, _ in shell if k == "repo")])
@@ -4538,6 +4571,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     plan, bad = mac_plan(conf, list(argv), top, cwd, send, free)
     if not plan: return no(bad)
     text = script_text(job, cwd) + "\n" + plan["text"]
+    if bad := next((why for d, why in plan["oldKeys"].items() if d in text), ""): return no(bad)
     # existe no Mac um clone deste remoto? Sem isso o projeto NUNCA sai da VPS (nada é copiado)
     cache, k, now = state_json("mac-repos.json"), repo_key(url), time.time()
     hit = cache.get(k)

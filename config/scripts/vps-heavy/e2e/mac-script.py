@@ -133,6 +133,12 @@ exec sleep 60
             (repo / ".git/info/exclude").write_text(".solto\nsaida*\nservice-account.json\nsecrets.local.yaml\n"); (repo / f).write_text("{}"); stays("segredo", *sh(f"cat {f}; sh check.sh")); (repo / f).unlink()
         assert not s["travels"]("MY_VALUE", "9f8a7b6c5d4e3f2a1b0c9d8e/x") and s["travels"]("ROTAS", "/entrar,/contas/nova")
     check("mais formas de chave e arquivo de segredo citado ficam", more_secrets)
+    def every_sent_file():  # tudo que está mudado na worktree viaja, mesmo sem ninguém citar
+        for add in (False, True):
+            (repo / "solta.mjs").write_text(f"const k = '{KEY}'\n"); add and subprocess.run([*GIT, "-C", str(repo), "add", "solta.mjs"], check=True); held("novo, sem citar", "sh", "check.sh"); held("novo, citado", "node", "solta.mjs")
+        subprocess.run([*GIT, "-C", str(repo), "rm", "-qf", "solta.mjs"], check=True)
+        for v in ("API_KEY=Zk3Zk3+Zk3/Zk3Zk3Zk3", "PASSWORD=Test1234prod", "DB_PASSWORD=S3nh4Contest9x", "TOKEN=abc123/def456ghi789"): assert s["key_in"](v), v
+    check("chave em arquivo mudado que ninguém citou, com barra ou com `test` no meio: fica", every_sent_file)
     def versioned_output():
         (repo / "rep.sh").write_text("sh check.sh > /tmp/vh-rel-fixo.txt\n"); stays("grava em", "bash", "rep.sh"); (repo / "rep.sh").write_text("sh check.sh > saida.txt; cat saida.txt > /dev/null\n"); goes("bash", "rep.sh"); (repo / "rep.sh").unlink()
     check("script versionado que grava num caminho fixo de fora fica", versioned_output)

@@ -4117,12 +4117,12 @@ def travels(k, v):  # vai tudo, menos segredo e endereço de fora; serviço liga
 KEY_SHAPE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:[sr]k[-_](?:ant|live|test|proj|or)[-_][\w-]{16,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|A[KS]IA[0-9A-Z]{16}\b|AIza[\w-]{30,}|xox[abeprs]-[\w-]{10,}"
                        r"|sb_secret_[\w-]{16,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}|npm_\w{36}|whsec_\w{24,}|SG\.[\w-]{16,}\.[\w-]{30,}|\d{8,10}:AA[\w-]{30,})|\b[Bb]asic\s+(?=[\w+/]*[A-Z])[\w+/]{16,}=*|\bcurl\b[^\n;&|]*\s-u\s*[\"']?[\w.@-]+:(?!\$)[^\s\"']{4,}|\b[Bb]earer\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}")
 KEY_URL = re.compile(r"://[^\s/:@'\"]*:([^\s/@'\"$]+)@([\w.-]+)")  # usuário:senha@servidor de fora
-KEY_NAME = r"(?:TOKEN|SECRET|PASS|PWD|CREDENTIAL|API[-_]?KEY|PRIVATE[-_]?KEY|ACCESS[-_]?KEY|SENHA)[\w-]*"
+KEY_NAME = r"(?:TOKEN|SECRET|(?<!by)PASS|PWD|CREDENTIAL|API[-_]?KEY|PRIVATE[-_]?KEY|ACCESS[-_]?KEY|SENHA)[\w-]*"
 KEY_NAMED = re.compile(rf"(?:{KEY_NAME}[\"']?\s*[=:]\s*|--[\w-]*{KEY_NAME}\s+)[\"']?([\w+/=.~!@#%^*-]{{8,}})", re.I)
-FAKE_VALUE = re.compile(r"fake|dummy|example|exemplo|test|local|change-?me|placeholder|xxx", re.I)
+FAKE_VALUE = re.compile(r"(?<![A-Za-z0-9])(?:fake|dummy|examples?|exemplo|teste?|local(?:host)?|change-?me|placeholder|x{3,})\d*(?![A-Za-z0-9])", re.I)  # palavra inteira: `Test1234prod` pode ser de verdade
 def key_in(text):  # há uma chave de verdade escrita aqui? Quem chama diz só onde, nunca o valor
     if KEY_SHAPE.search(text) or any(not LOOPBACK.search(m[2]) and not FAKE_VALUE.search(m[1]) for m in KEY_URL.finditer(text)): return True
-    return any(re.search(r"\d", v) and re.search(r"[A-Za-z]", v) and not FAKE_VALUE.search(v) and not re.search(r"^[-./~]|/|\.\w{1,5}$", v) for v in (m[1] for m in KEY_NAMED.finditer(text)))
+    return any(re.search(r"\d", v) and re.search(r"[A-Za-z]", v) and not FAKE_VALUE.search(v) and not re.search(r"^[-./~]|\.\w{1,5}$", v) and ("/" not in v or any(re.fullmatch(r"[A-Za-z0-9+=]{10,}", x) and len(re.findall(r"\d", x)) > 1 and re.search(r"[A-Za-z]", x) for x in v.split("/"))) for v in (m[1] for m in KEY_NAMED.finditer(text)))
 def request_env(env, base):  # (variáveis do pedido que viajam, nome da primeira que segura o job aqui)
     send = {}
     links = lambda v: {os.path.realpath(p) for p in v.split(":") if p}  # pasta por shell (fnm) vale pelo destino
@@ -4385,6 +4385,10 @@ def read_plan(conf, argv, top, cwd, send, free):
             words = set(re.findall(r"[\w-]+", code))
             for x in os.listdir(here):
                 if x.rsplit(".", 1)[0] in words and CODE_FILE.search(x) and os.path.isfile(p := os.path.join(here, x)): add(files if name in files else own, p)
+    for rel in {*(git_out(top, "-c", "core.quotePath=false", "diff", "--name-only", "HEAD") or "").splitlines(), *new}:  # o que está mudado na worktree vai inteiro, citado ou não
+        p = os.path.join(top, rel)
+        if rel not in new and os.path.isfile(p) and (SECRET.match(os.path.basename(p)) or FOLDER_SECRET.match(os.path.basename(p))): raise Stay(f"{tail(p)}: parece segredo")
+        if os.path.isfile(p) and not os.path.islink(p) and b"\0" not in (raw := open(p, "rb").read(1 << 20))[:8192] and key_in(raw.decode("utf-8", "replace")): raise Stay(f"{tail(p)} tem um texto que parece chave")
     for p, f in files.items():
         if os.path.isdir(f): roots.add(p)
     lost = next((p for p in outs if not under(p, roots | scratch)), None)
@@ -4527,7 +4531,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
     changed = z("diff", "--name-only", "--no-renames", "--ignore-submodules", "-z", "HEAD") if same else []
     # segredo não ignorado por descuido também não vai
     new = [p for p in (z("ls-files", "-o", "--exclude-standard", "-z") if same else [])
-           if not re.match(r"\.env(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$", os.path.basename(p))]
+           if not SECRET.match(os.path.basename(p)) and not FOLDER_SECRET.match(os.path.basename(p))]
     here = [p for p in changed + new if os.path.lexists(os.path.join(top, p)) and not os.path.isdir(os.path.join(top, p)) or os.path.islink(os.path.join(top, p))]
     deleted = [p for p in changed if not os.path.lexists(os.path.join(top, p))]
     if sum(os.lstat(os.path.join(top, p)).st_size for p in here) > conf["macMaxMB"] << 20: raise ValueError("árvore grande demais")

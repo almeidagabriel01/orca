@@ -6289,7 +6289,7 @@ def mac_unmap(text, req):  # os caminhos do espelho de volta aos daqui
     m = req["mirrorPath"].encode()
     return text.replace(m + b"/.git/vh-extra", b"").replace(m, req["top"].encode())
 def secret_file(p): return bool(SECRET.match(os.path.basename(p)) or FOLDER_SECRET.match(os.path.basename(p)) or SECRET_DIR.search(p))
-DB_SIDE = re.compile(r"-(?:wal|shm|journal)$")
+DB_SIDE = re.compile(r"-(?:wal|shm|journal)$"); DB_FILE = re.compile(r"\.(?:sqlite3?|db3?)(?:-(?:wal|shm|journal))?$")
 CODE_LEFT = "é código, e código não volta"
 def mac_bring(req, files):  # grava aqui o que o job gravou lá: [(caminho, por que não voltou, cópia da versão do Mac)]. Nada disto anula o resultado: o teste rodou, só o arquivo fica
     todo, keep, left, top, old = [], [], [], req["top"], f"{Q}/mac-back"; real = os.path.realpath
@@ -6313,25 +6313,33 @@ def mac_bring(req, files):  # grava aqui o que o job gravou lá: [(caminho, por 
             else: keep.append(p)
         if why: left.append((p, why, f"{old}/{os.getpid()}-do-mac{p}"))
         todo.append((left[-1][2] if why else p, body, mode))
-    held = {DB_SIDE.sub("", p): why for p, why, _ in left} | {b: "faz parte de um banco que já existe aqui" for p, *_ in todo if (b := DB_SIDE.sub("", p)) != p and b not in files and os.path.lexists(b)}
-    for i, (p, body, mode) in enumerate(todo):  # banco e os arquivos ao lado dele (-wal, -shm) vêm todos ou nenhum: misturados, corrompem o daqui
-        if DB_SIDE.sub("", p) in held and re.search(r"\.(?:sqlite3?|db)(?:-(?:wal|shm|journal))?$", p) and p in files: left.append((p, held[DB_SIDE.sub("", p)], f"{old}/{os.getpid()}-do-mac{p}")); todo[i] = (left[-1][2], body, mode)
+    base = lambda p: DB_SIDE.sub("", p) if DB_FILE.search(p) else None  # banco e os arquivos ao lado dele (-wal, -shm) vêm todos ou nenhum: misturados, corrompem o daqui
+    held = {base(p) for p, *_ in left} | {b for p, *_ in todo if (b := base(p)) and (any(os.path.lexists(b + x) for x in ("-wal", "-shm", "-journal")) or b not in files and os.path.lexists(b))}
+    for i, (p, body, mode) in enumerate(todo):
+        if p in files and base(p) and base(p) in held: left.append((p, "é de um banco que já existe aqui", f"{old}/{os.getpid()}-do-mac{p}")); todo[i] = (left[-1][2], body, mode)
     for d in glob.glob(f"{old}/*"):
         try: time.time() - os.stat(d).st_mtime > 86400 and shutil.rmtree(d, ignore_errors=True)
         except OSError: pass  # outro wrapper já a tirou
     for i, (p, why, copy) in enumerate(left):  # nem guardado: o texto tem cara de chave
         if copy and key_in(files[p][0].decode("utf-8", "replace")): left[i] = (p, f"{why}, e tem um texto que parece chave", None); todo = [x for x in todo if x[0] != copy]
-    for p, body, mode in todo:
-        tmp = None
+    ready, failed = [], set()
+    def lost(p, e):  # um arquivo que não grava não derruba o job nem os outros
+        failed.add(base(p)); k = next((k for k, x in enumerate(left) if x[2] == p), None)
+        if k is None: left.append((p, f"não deu para gravar aqui ({type(e).__name__})", None))
+        else: left[k] = (*left[k][:2], None)
+    for p, body, mode in todo:  # tudo escrito antes da primeira troca
         try:
-            if p in keep: os.makedirs(os.path.dirname(f"{old}/{os.getpid()}{p}"), exist_ok=True); shutil.copy2(p, f"{old}/{os.getpid()}{p}")
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), prefix=".vh-")
+            os.makedirs(os.path.dirname(p), exist_ok=True); fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), prefix=".vh-"); ready.append((p, tmp))
             with os.fdopen(fd, "wb") as f: f.write(body)
-            os.chmod(tmp, mode); os.replace(tmp, p)
-        except OSError as e:  # um arquivo que não grava não derruba o job nem os outros
-            if tmp: rm(tmp)
-            left = [x for x in left if x[2] != p] + [next(((x[0], x[1], None) for x in left if x[2] == p), (p, f"não deu para gravar aqui ({type(e).__name__})", None))]
+            os.chmod(tmp, mode)
+        except OSError as e: lost(p, e)
+    bad = {p for p, *_ in left}
+    for p, tmp in ready:
+        try:
+            if p in bad or base(p) and base(p) in failed: raise OSError("incompleto")
+            if p in keep: os.makedirs(os.path.dirname(f"{old}/{os.getpid()}{p}"), exist_ok=True); shutil.copy2(p, f"{old}/{os.getpid()}{p}")
+            os.replace(tmp, p)
+        except OSError as e: rm(tmp); p in bad or lost(p, e)
     return left
 def mac_left(me, left):  # o que não voltou: o dono vê, e o verde segue valendo
     if not left: return
@@ -6652,8 +6660,10 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         finally:
                             if mlock is not None: os.close(mlock)
                         if moved not in (None, BACK_RC): return moved
-                    rm(f"{MOVE}/{me}"); rm(f"{MOVE}/{me}.back")  # espelho ou envio falhou depois de parar o comando: recomeça aqui, no mesmo lugar
-                    with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "mac": d_run.get("mac")})
+                    back = moved == BACK_RC if target else False
+                    for x, h in ((signal.SIGINT, signal.SIG_DFL), (signal.SIGHUP, signal.SIG_DFL), (signal.SIGTERM, term)): signal.signal(x, h)  # o proxy os trocou
+                    rm(f"{MOVE}/{me}")  # espelho ou envio falhou depois de parar o comando: recomeça aqui, no mesmo lugar
+                    with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "mac": d_run.get("mac"), **({"macBackAt": time.time(), "macAfter": time.time() + conf["macProbeGapS"]} if back and conf else {})}); back and not is_fast(load(me) or {}) and write_order([sme] + [p for p in read_order() if p != sme]); rm(f"{MOVE}/{me}.back")
                     fd, held = None, []
                     continue
                 if lease: lease.end(128 - rc if rc < 0 else rc, peak, cpu_s / max(time.time() - t0, 1)); lease = None

@@ -239,9 +239,9 @@ exec sleep 60
         assert {Path(p).name for p, *_ in left} == {"a.log", "fechado.json"} and not [c for *_, c in left if c] and (out_dir / "zz.log").read_text() == "ok" and (out_dir / "pai").read_text() == "arquivo\n", left
         left = bring(**{f"{home}/.ferramenta/config/default.toml": b"oauth_token = x", f"{home}/solto/cfg.ts": f"const k = '{KEY}'".encode()}); assert len(left) == 2 and not [c for *_, c in left if c], left
         assert not [f for f in (state / "mac-back").rglob("*") if f.name in ("default.toml", "cfg.ts")]
-        for f in ("a.sqlite", "b.sqlite-wal", "c.db"): (out_dir / f).write_text("meu")
-        left = bring(**{f"{out_dir}/{f}": b"mac" for f in ("a.sqlite", "a.sqlite-wal", "b.sqlite", "b.sqlite-wal", "c.db-wal", "novo.sqlite", "novo.sqlite-wal")})
-        assert {Path(p).name for p, *_ in left} == {"a.sqlite", "a.sqlite-wal", "b.sqlite", "b.sqlite-wal", "c.db-wal"} and all(Path(c).read_text() == "mac" for *_, c in left) and (out_dir / "novo.sqlite-wal").read_text() == "mac" and not (out_dir / "b.sqlite").exists() and not (out_dir / "a.sqlite-wal").exists(), left
+        for f in ("xa.sqlite", "xb.sqlite-wal", "xc.db", "xd.sqlite", "xd.sqlite-wal"): (out_dir / f).write_text("meu")
+        left = bring(**{f"{out_dir}/{f}": b"mac" for f in ("xa.sqlite", "xa.sqlite-wal", "xb.sqlite", "xb.sqlite-wal", "xc.db-wal", "novo.sqlite", "novo.sqlite-wal")}); base["files"] = {str(out_dir / "xd.sqlite"): True}; left += bring(**{f"{out_dir}/xd.sqlite": b"mac"})  # o -wal só daqui
+        assert (out_dir / "xd.sqlite").read_text() == "meu" and {Path(p).name for p, *_ in left} == {"xa.sqlite", "xa.sqlite-wal", "xb.sqlite", "xb.sqlite-wal", "xc.db-wal", "xd.sqlite"} and all(Path(c).read_text() == "mac" for *_, c in left) and (out_dir / "novo.sqlite-wal").read_text() == "mac" and not (out_dir / "xb.sqlite").exists() and not (out_dir / "xa.sqlite-wal").exists(), [(Path(p).name, w, bool(c)) for p, w, c in left]
     check("volta: arquivo que não grava é só relatado; credencial não é guardada", broken_files)
     def append_and_new():
         a = script("ap/a.sh", f'cd {repo}\nsh check.sh\necho dois >> "$(dirname "$0")/h.jsonl"; echo dois >> saida-h.jsonl\n[ -e novo-rel.txt ] || echo novo > novo-rel.txt\n'); (out_dir / "ap/h.jsonl").write_text("um\n"); (repo / "saida-h.jsonl").write_text("um\n")

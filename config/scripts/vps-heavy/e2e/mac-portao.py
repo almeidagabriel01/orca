@@ -78,9 +78,9 @@ def main(t):
     why = []; src = s["mac_source"](conf, argv, job, why, explicit=True)
     ok("move-host do dono: portão do repo liberado passa (why vazio)", src and why == [], why)
     why = []; s["mac_source"](conf, argv, {**job, "est": {}}, why)
-    ok("envio automático do mesmo portão continua barrado, com o motivo exato", why == ["usa build (macDeny)"], why)
-    why = []; s["mac_source"]({**conf, "macMoveRepos": []}, argv, {**job, "est": {}}, why, explicit=True)
-    ok("macMoveRepos vazio: move-host barra como antes", why == ["usa build (macDeny)"], why)
+    ok("envio automático do mesmo portão também passa", why == [], why)
+    solta = ["bash", "-c", "npm test && npm run deploy"]; d = {**job, "argv": solta, "command": " ".join(solta), "est": {}}
+    for repos, want in ((conf["macMoveRepos"], True), ([], False)): why = []; ok(f"publicação: só o dono, em repo liberado, manda sair ({want})", bool(s["mac_source"]({**conf, "macMoveRepos": repos}, solta, d, why, explicit=True)) == want, why)
 
     # espelho no commit gravado do job, mesmo com o HEAD daqui à frente e a árvore suja
     old = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD~0"], capture_output=True, text=True).stdout.strip()

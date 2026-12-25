@@ -59,12 +59,12 @@ esac
     check("job que grava num arquivo levado não passa verde sem o resultado", writes_in_file)
     def again():  # da próxima vez nem vai
         p, row, until = run(str(out_dir / "saida-posicional.txt")), {}, time.monotonic() + 30
-        while time.monotonic() < until and "grava" not in (row.get("macWhy") or ""):
+        while time.monotonic() < until and "gravou" not in (row.get("macWhy") or ""):
             try: row = json.loads((state / "jobs" / f"{p.pid}.json").read_text())
             except (OSError, ValueError): pass
             time.sleep(.2)
         p.terminate(); done(p)
-        assert "grava" in (row.get("macWhy") or ""), row.get("macWhy")
+        assert "gravou" in (row.get("macWhy") or ""), row.get("macWhy")
     check("e não volta a ir", again)
     def old_date():  # o job grava com data antiga (cp -p)
         f = out_dir / "data-antiga.txt"; f.write_text("velho\n")

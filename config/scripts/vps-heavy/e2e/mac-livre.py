@@ -99,17 +99,18 @@ exec sleep 120
       why = []
       src = s["mac_source"](conf, ["bash", str(x)], {"command": f"bash {x}", "cwd": str(repo), "argv": ["bash", str(x)]}, why)
       ok("bash /tmp/x.sh de projeto que existe no Mac: elegível", src and src["files"] == {str(x): str(x)}, why)
+      vai = lambda body: s["mac_source"](conf, ["bash", str(x)], {"command": f"bash {x}", "cwd": str(repo), "argv": ["bash", str(x)]}) if x.write_text(body) else None
       def refused(argv, body=None, word=""):
           if body is not None: x.write_text(body)
           why = []
           got = s["mac_source"](conf, argv, {"command": " ".join(argv), "cwd": str(repo), "argv": argv}, why)
           return got is None and word in (why or [""])[0], why
-      ok("script que cita outro caminho daqui fica na VPS", *refused(["bash", str(x)], f"cat {tmp}/outro.txt\necho test\n", "cita"))
-      ok("script que usa $HOME fica na VPS", *refused(["bash", str(x)], "cat $HOME/.npmrc\necho test\n", "HOME"))
+      (tmp / "outro.txt").write_text("o\n"); ok("arquivo que o script cita vai junto", (got := vai(f"cat {tmp}/outro.txt\necho test\n")) and str(tmp / "outro.txt") in got["files"], got)
+      ok("segredo citado por $HOME fica na VPS", *refused(["bash", str(x)], "cat $HOME/.npmrc\necho test\n", "segredo"))
       x.write_text(f"cd {repo}/sub && cat s.txt\ncat {repo}/a.txt\necho test-ok \"$PWD\"\n")
-      ok("saída em /tmp (o job escreve ali) fica na VPS", *refused(["npx", "vitest", "run", f"--outputFile={tmp}/r.json"], None, "escreve"))
-      ok("caminho que não existe fica na VPS", *refused(["npx", "vitest", "run", "/tmp/nao-existe-vh"], None, "não é arquivo"))
-      ok("pasta fica na VPS", *refused(["npx", "vitest", "run", str(tmp)], None, "não é arquivo"))
+      ok("saída em /tmp (o job escreve ali) fica na VPS", *refused(["npx", "vitest", "run", f"--outputFile={tmp}/r.json"], None, "grava em"))
+      (tmp / "g").mkdir(exist_ok=True); (tmp / "g/grande").write_bytes(b"x" * (21 << 20))
+      ok("pasta grande fica na VPS", *refused(["npx", "vitest", "run", str(tmp / "g")], None, "macFolderMaxMB"))
 
     def falso_bloqueio():  # o filtro padrão não prende o job por texto de teste nem por pasta "x-build"
       (repo / "a.test.js").write_text("// release publish supabase\n")
@@ -117,11 +118,11 @@ exec sleep 120
       def vai(*argv): return bool(s["mac_source"](padrao, list(argv), {"command": " ".join(argv), "cwd": str(repo), "argv": list(argv)}))
       ok("teste que cita release vai ao Mac", vai("vitest", "a.test.js"))
       ok("pasta native-build/ vai ao Mac", vai("sh", "-c", "node native-build/build-packages.mjs && vitest"))
-      ok("comando build continua na VPS", not vai("sh", "-c", "pnpm build && vitest"))
+      ok("build antes do teste vai ao Mac", vai("sh", "-c", "pnpm build && vitest"))
       ok("npm ci antes do teste vai ao Mac", vai("sh", "-c", "npm ci && vitest"))
-      ok("npm install continua na VPS", not vai("sh", "-c", "npm install x && vitest"))
+      ok("instalação sozinha continua na VPS", not vai("sh", "-c", "npm install x"))
       (repo / "gate.sh").write_text("npm ci\nvitest\n")
-      ok("npm ci dentro de script continua na VPS", not vai("sh", "gate.sh"))
+      ok("npm ci dentro de script com teste vai ao Mac", vai("sh", "gate.sh"))
       (repo / "gate.sh").unlink()
       (repo / "a.test.js").unlink()
 
@@ -150,9 +151,9 @@ exec sleep 120
       os.close(m["lock"])
       mirror = Path(m["target"]["cwd"])
       copied = Path(m["target"]["argv"][1])
-      ok("argv aponta para a cópia no espelho", m["target"]["argv"][0] == "bash" and copied.parent == mirror / ".git/vh-extra" and copied.is_file(), m["target"])
+      ok("argv aponta para a cópia no espelho", m["target"]["argv"][0] == "bash" and str(copied) == f"{mirror}/.git/vh-extra{x}" and copied.is_file(), m["target"])
       body = copied.read_text()
-      ok("caminhos do repo dentro da cópia trocados pelo espelho", str(repo) not in body and f"cd {mirror}/sub" in body, body)
+      ok("caminhos do repo dentro da cópia trocados pelo espelho", str(repo) + "/" not in body.replace(str(mirror), "") and f"cd {mirror}/sub" in body, body)
       out = subprocess.run(m["target"]["argv"], capture_output=True, text=True, cwd=mirror).stdout
       ok("a cópia roda no espelho", out.splitlines()[:2] == ["s", "do-repo"], out)
       ok("x.sh original intacto", str(repo) in x.read_text())
@@ -180,7 +181,7 @@ exec sleep 120
       subprocess.run([*GIT, "-C", clone, "commit", "-qm", "outro"], check=True)
       (clone / "sub").mkdir(exist_ok=True)
       w = subprocess.Popen(["vps-heavy", "120"], executable="/bin/sleep")
-      (state / f"jobs/{w.pid}.json").write_text(json.dumps({"pid": w.pid, "status": "waiting", "argv": ["true"], "command": "true",
+      (state / f"jobs/{w.pid}.json").write_text(json.dumps({"pid": w.pid, "status": "waiting", "argv": ["npm", "ci"], "command": "npm ci",
                                                            "cwd": str(repo / "sub"), "queuedAt": 1}))
       r = subprocess.run([SCRIPT, "move-host", str(w.pid), "mac", str(clone / "sub")], capture_output=True, text=True, env=env)
       ok("move-host: clone em outro commit e job que o espelho não aceita: recusa", r.returncode == 1 and "outro commit" in r.stderr

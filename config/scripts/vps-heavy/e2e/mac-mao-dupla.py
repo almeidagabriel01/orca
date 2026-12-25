@@ -100,7 +100,7 @@ def main(t):
     ok("e2e que acaba de entrar com a VPS cheia, ainda sem motivo de espera: vai", r[0] and "mac-err" not in (state / "brake.log").read_text(), r); s["vps_room"] = sala; pw("a.e2e.ts")
     req, why = fresco()
     ok("VPS livre e o Mac 5x mais rápido nesta família: vai ao Mac", req and "termina antes no Mac" in req["why"], (req, why))
-    s["mac_bad"](req["job"], True); ok("e2e que não rodou no Mac e passou aqui (127): não gasta outra ida", fresco() == (None, "falhou no Mac e passou na VPS há pouco")); s["mac_bad"](req["job"], False)
+    s["mac_mark"](conf, req["job"], s["MAC_BAD"]); r = fresco(); ok("e2e que não rodou no Mac e passou aqui (127): não gasta outra ida até o prazo", r[0] is None and r[1].startswith(f"{s['MAC_BAD']}; nova tentativa às"), r); s["mac_mark"](conf, req["job"])
     ido(900); req, why = fresco()
     ok("VPS livre e o Mac mais lento: roda na VPS", req is None and (why or "").startswith("termina antes aqui"), why)
     ido(590); ok("o ganho do Mac não paga o preparo: roda na VPS", fresco()[0] is None, fresco())
@@ -131,11 +131,11 @@ def main(t):
     pr.write_text(json.dumps({"t": time.time()}))
     ok("outro wrapper sondou o Mac há pouco: espera o intervalo", move("4242", {**conf, "macProbeGapS": 60}) == (None, None))
     pr.unlink()
-    job(argv=["bash", "-c", "npx vitest run && npm run build"], command="bash -c npx vitest run && npm run build")
+    job(argv=["bash", "-c", "npx vitest run && npm run deploy"], command="bash -c npx vitest run && npm run deploy")
     req, why = move("4242", conf)
-    ok("build (macDeny) fica na VPS mesmo em repo de macMoveRepos", req is None and "macDeny" in (why or ""), why)
-    job(macBack=True)
-    ok("já voltou do Mac uma vez: não vai de novo", move("4242", conf) == (None, "já voltou do Mac"))
+    ok("publicação fica na VPS mesmo em repo de macMoveRepos", req is None and "publica" in (why or ""), why)
+    job(macBack=True); ok("já voltou do Mac uma vez, e a espera passou: vai de novo", move("4242", conf)[0], move("4242", conf))
+    job(macBack=True, macAfter=time.time() + 60); ok("voltou há pouco: espera macAgainS", move("4242", conf) == (None, None), move("4242", conf))
     job(backing=True)
     ok("voltando ao outro host: não começa", s["start"]("4242", 1) is False)
     # a volta: só quando a VPS começaria o job de verdade, e sem chamar mais do que cabe
@@ -210,7 +210,7 @@ def main(t):
     (mac / "config/max-jobs").write_text("1"); (state / "config/max-jobs").write_text("1")
     menv = {**env, "HEAVY_STATE_DIR": str(mac), "VPS_HEAVY_NATIVE": "0"}
     mhold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "sleep", "120"], cwd=t, env=menv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    vhold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "sleep", "120"], cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    vhold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "--", "sleep", "120"], cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         running = lambda st, p: (json.loads((st / f"jobs/{p}.json").read_text()) if (st / f"jobs/{p}.json").exists() else {}).get("status") == "running"
         ok("um job roda no Mac e outro na VPS", until(lambda: running(mac, mhold.pid) and running(state, vhold.pid), 30))

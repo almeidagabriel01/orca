@@ -130,10 +130,10 @@ def main(t, part):
         ok("VPS com vaga: o job comum roda aqui, sem preparar o Mac", until(lambda: p.poll() is not None, SLOW - 5) and f"rodou {repo}" in said(o) and not (t / "slow.pid").exists(), (time.time() - t0, said(o)))
 
     def abriu():
-        commit("b"); (t / "slow").write_text(""); k, _ = job(cmd=["sleep", "60"]); until(lambda: row(k).get("status") == "running", 10)
+        commit("b"); (t / "slow").write_text(""); k, _ = job("--here", cmd=["sleep", "60"]); until(lambda: row(k).get("status") == "running", 10)
         (state / "fake-mem").write_text("100"); p, o = job()
         ok("VPS cheia: prepara o Mac", until(lambda: (t / "slow.pid").exists(), 15), said(o))
-        q, o2 = job("--priority", cmd=["sh", "-c", "echo aqui; exit 0"]); until(lambda: row(q).get("reason"), 8); a = row(p)
+        q, o2 = job("--here", "--priority", cmd=["sh", "-c", "echo aqui; exit 0"]); until(lambda: row(q).get("reason"), 8); a = row(p)
         ok("o ls diz há quanto tempo prepara", "preparando o Mac há " in (a.get("reason") or "") and a["wait"]["code"] == "mac-prep", a.get("reason"))
         (state / "fake-mem").write_text("200000"); t0 = time.time()
         ok("a VPS abriu vaga no meio do preparo: não larga, termina no Mac", until(lambda: p.poll() is not None, SLOW + 40) and f"rodou {t}/mirrors" in said(o) and f"rodou {repo}" not in said(o), (time.time() - t0, said(o)))
@@ -141,7 +141,7 @@ def main(t, part):
 
     def presa():  # sem histórico, o job que prepara o Mac parecia "subindo" e segurava o seguinte
         commit("b"); (state / "fake-est.json").write_text("{}"); (t / "so-mac").write_text(""); (t / "slow").write_text(""); p, o = job()
-        until(lambda: (t / "slow.pid").exists(), 20); q, o2 = job("--priority", cmd=["sh", "-c", "echo aqui; exit 0"])
+        until(lambda: (t / "slow.pid").exists(), 20); q, o2 = job("--here", "--priority", cmd=["sh", "-c", "echo aqui; exit 0"])
         until(lambda: (row(q).get("wait") or {}).get("code") == "orca", 8); a = row(q); ok("no ls, quem prepara o Mac não aparece como job subindo que segura o próximo", (a.get("wait") or {}).get("code") == "orca", (a.get("wait"), a.get("reason"), row(p).get("wait")))
         kids = subprocess.run(["pgrep", "-P", str(p.pid), "-f", "mac-fake"], capture_output=True, text=True).stdout.split()
         for k in kids: os.kill(int(k), signal.SIGKILL)

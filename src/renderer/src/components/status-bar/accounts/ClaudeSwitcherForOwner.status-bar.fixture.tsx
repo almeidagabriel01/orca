@@ -49,7 +49,7 @@ export const statusBarPopover = (() => {
     updatedAt: 1,
     lastAuthenticatedAt: 1
   })
-  const accounts = [named('pallas', 'pallas@example.com'), named('beyond', 'beyond@example.com')]
+  const accounts = [named('pallas', 'pallas@example.com'), named('borage', 'borage@example.com')]
   const state: ClaudeRateLimitAccountsState = {
     accounts,
     activeAccountId: 'pallas',
@@ -69,7 +69,7 @@ export const statusBarPopover = (() => {
         activeClaudeManagedAccountIdsByRuntime: state.activeAccountIdsByRuntime!,
         accountNames: {
           'claude:pallas@example.com': { name: 'Pallas', updatedAt: 1 },
-          'claude:beyond@example.com': { name: 'Beyond', updatedAt: 1 }
+          'claude:borage@example.com': { name: 'Borage', updatedAt: 1 }
         }
       },
       rateLimits: createEmptyRateLimitState({
@@ -77,7 +77,7 @@ export const statusBarPopover = (() => {
         claudeTarget: { runtime: 'host', wslDistro: null },
         inactiveClaudeAccounts: [
           {
-            accountId: 'beyond',
+            accountId: 'borage',
             rateLimits: statusBarClaude,
             updatedAt: NOW,
             isFetching: false

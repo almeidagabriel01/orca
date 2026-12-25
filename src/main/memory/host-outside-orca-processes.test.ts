@@ -10,7 +10,7 @@ import {
 import { scriptLabelOf } from './process-script-label'
 
 const GB = 1024 ** 3
-const HARVEY = '07f7800b2084296c851928de35f3c2e16e4ba8934191d13201e8795546d5e670'
+const HOPPER = '07f7800b2084296c851928de35f3c2e16e4ba8934191d13201e8795546d5e670'
 const row = (pid: number, ppid: number, cpu: number, memory: number, command: string): ProcRow => ({
   pid,
   ppid,
@@ -21,7 +21,7 @@ const row = (pid: number, ppid: number, cpu: number, memory: number, command: st
 const ctx = (rows: ProcRow[], platform: NodeJS.Platform) => ({
   index: buildProcessIndex(rows, null, 'rss'),
   platform,
-  containerNames: parseDockerContainerNames(`${HARVEY} harvey-harvey-1\n`),
+  containerNames: parseDockerContainerNames(`${HOPPER} hopper-hopper-1\n`),
   workspaceOf: (cwd: string) =>
     cwd === '/repo/wt' ? { worktreeId: 'w1', worktreeName: 'wt', repoName: 'repo' } : null,
   home: '/Users/me',
@@ -92,7 +92,7 @@ describe('outside lists per host', () => {
       row(1, 0, 0, 1, `0::/init.scope${pad}systemd`),
       row(2, 0, 0, 0, `-${pad}kthreadd`),
       row(40, 2, 90, 0, `-${pad}kworker/0:1`),
-      row(200, 1, 2, GB, `0::/system.slice/docker-${HARVEY}.scope${pad}python`),
+      row(200, 1, 2, GB, `0::/system.slice/docker-${HOPPER}.scope${pad}python`),
       row(400, 1, 0, 1, `0::/user.slice/orca_pty_orca_daemon_x_2.scope${pad}bash`),
       row(401, 400, 99, 1, `0::/user.slice/app.slice/app-Chrome-401.scope${pad}chrome`),
       row(450, 1, 99, GB, `0::/user.slice/app.slice/orca-serve.service${pad}node`),
@@ -124,7 +124,7 @@ describe('outside lists per host', () => {
       new Map(),
       ctx(rows, 'linux')
     )
-    expect(names(outsideQueue)).toEqual(['harvey-harvey-1', 'postgres'])
+    expect(names(outsideQueue)).toEqual(['hopper-hopper-1', 'postgres'])
     expect(names(outsideOrca)).toEqual(['dockerd', 'kernel', 'systemd'])
   })
 

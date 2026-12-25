@@ -40,18 +40,18 @@ def main(t):
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}:{os.environ['PATH']}", "HEAVY_STATE_DIR": str(state), "MAC_STATE": str(mac),
            "MARK": str(mark), "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_NATIVE": "1"}
     os.environ.update(env)
-    repo = home / "orca/workspaces/app/caixinha"
+    repo = home / "orca/workspaces/app/cestinha"
     (repo / "scripts").mkdir(parents=True)
     (repo / "scripts/e2e.sh").write_text('#!/usr/bin/env bash\npwd > "$MARK/pwd"\n')
     (repo / "scripts/e2e.sh").chmod(0o755)
     subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
     subprocess.run([*GIT, "-C", repo, "add", "-A"], check=True); subprocess.run([*GIT, "-C", repo, "commit", "-qm", "base"], check=True)
-    subprocess.run(["git", "-C", repo, "remote", "add", "origin", "git@example.invalid:time/caixinha.git"], check=True)
-    subprocess.run(["git", "clone", "-q", str(repo), str(home / "roots/caixinha")], check=True)
-    subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
+    subprocess.run(["git", "-C", repo, "remote", "add", "origin", "git@example.invalid:time/cestinha.git"], check=True)
+    subprocess.run(["git", "clone", "-q", str(repo), str(home / "roots/cestinha")], check=True)
+    subprocess.run(["git", "-C", home / "roots/cestinha", "remote", "set-url", "origin", "https://example.invalid/time/cestinha.git"], check=True)
     lock = t / "mac-sim-lock"; lock.write_text("")
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
-              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macCopyMaxKB": 1024, "macCheckTimeoutS": 60, "macProbeGapS": 0,
+              "macMirrorRoot": str(t / "mirrors"), "macLocks": [str(lock)], "macMoveRepos": ["time/cestinha"], "macPrepRetryS": 1, "macCopyMaxKB": 1024, "macCheckTimeoutS": 60, "macProbeGapS": 0,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
     (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))  # a carga real daqui não é a do Mac

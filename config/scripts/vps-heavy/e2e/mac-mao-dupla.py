@@ -41,17 +41,17 @@ def main(t):
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}:{os.environ['PATH']}", "HEAVY_STATE_DIR": str(state), "MAC_STATE": str(mac),
            "MARK": str(mark), "ORCA_BACKGROUND_LAUNCH": "1", "VPS_HEAVY_NATIVE": "1"}
     os.environ.update(env)
-    repo = home / "orca/workspaces/app/caixinha"
+    repo = home / "orca/workspaces/app/cestinha"
     (repo / "scripts").mkdir(parents=True)
     (repo / "scripts/build.sh").write_text('#!/usr/bin/env bash\npwd > "$MARK/pwd"\n')
     (repo / "scripts/build.sh").chmod(0o755)
     subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
     subprocess.run([*GIT, "-C", repo, "add", "-A"], check=True); subprocess.run([*GIT, "-C", repo, "commit", "-qm", "base"], check=True)
-    subprocess.run(["git", "-C", repo, "remote", "add", "origin", "git@example.invalid:time/caixinha.git"], check=True)
-    subprocess.run(["git", "clone", "-q", str(repo), str(home / "roots/caixinha")], check=True)
-    subprocess.run(["git", "-C", home / "roots/caixinha", "remote", "set-url", "origin", "https://example.invalid/time/caixinha.git"], check=True)
+    subprocess.run(["git", "-C", repo, "remote", "add", "origin", "git@example.invalid:time/cestinha.git"], check=True)
+    subprocess.run(["git", "clone", "-q", str(repo), str(home / "roots/cestinha")], check=True)
+    subprocess.run(["git", "-C", home / "roots/cestinha", "remote", "set-url", "origin", "https://example.invalid/time/cestinha.git"], check=True)
     native = {"orca": str(bin_ / "orca"), "pollMs": 200, "autoMax": False, "macExistsTtlS": 0, "macRoots": [str(home / "roots")],
-              "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macMoveRepos": ["time/caixinha"], "macPrepRetryS": 1, "macCheckTimeoutS": 60,
+              "macMirrorRoot": str(t / "mirrors"), "macLocks": [], "macMoveRepos": ["time/cestinha"], "macPrepRetryS": 1, "macCheckTimeoutS": 60,
               "tune": {"unknownGapS": 0, "maxCpuPerCore": 1000, "simUseRx": "zz-nunca-casa"},
               "brake": {"cgroup": False, "countOutside": False, "diskMinGB": 0}}
     (state / "config/native.json").write_text(json.dumps(native)); (mac / "config/native.json").write_text(json.dumps({"nativeQueue": False, "brake": {"enabled": False}}))  # a carga real daqui não é a do Mac
@@ -166,7 +166,7 @@ def main(t):
     linux, room = s["LINUX"], {"maxCpu": 6.0, "cpuBusy": 2.2, "cpuDemand": 2.2, "freeMB": 9000}  # o Mac de 21/12: 2,2 núcleos usados
     tune = lambda **kw: (state / "config/native.json").write_text(json.dumps({**native, "tune": {**native["tune"], "simUseRx": "maestro", **kw}}))
     stats = Path(s["E2E_STATS"]); one = [e2e(5151)]
-    line = lambda a, dur, k="bash scripts/web.sh {playwright}", rc=0: json.dumps({"t": int(a + dur), "startedAt": int(a), "familyVersion": 1, "k": k, "proj": "caixinha", "durationS": dur,
+    line = lambda a, dur, k="bash scripts/web.sh {playwright}", rc=0: json.dumps({"t": int(a + dur), "startedAt": int(a), "familyVersion": 1, "k": k, "proj": "cestinha", "durationS": dur,
                                "rc": rc, "group": "e2e", "cpu": 1.8, "memMB": 2000, "hw": list(s["hardware"]())}) + "\n"
     def limit(hist="", d=None, run=one, c=room):
         stats.unlink(missing_ok=True); hist and Path(s["HIST"]).write_text(hist)
@@ -210,7 +210,7 @@ def main(t):
 
     # estimativa: parada não é falta de memória, e 2 partes não ensinam 1 parte
     est = lambda rows, *parts: s["family_est"]({"argv": ["bash", "p.sh", "e2e", *parts], "command": "p.sh", "cwd": str(repo)}, rows)["memMB"]
-    row = {"proj": "caixinha", "k": "p.sh", "familyVersion": 1, "durationS": 2231, "cpu": 4, "pss": True, "rc": 0, "memMB": 6898, "hw": list(s["hardware"]())}
+    row = {"proj": "cestinha", "k": "p.sh", "familyVersion": 1, "durationS": 2231, "cpu": 4, "pss": True, "rc": 0, "memMB": 6898, "hw": list(s["hardware"]())}
     kill = {**row, "rc": -9, "resourceFail": True}
     ok("morto por sinal 9 com swap em 1%: memória sem o fator de falta", est([{**kill, "swapPct": 1.1}]) == 6898)
     ok("morto por sinal 9 com o swap cheio: fator mantido", est([{**kill, "swapPct": 70}]) == 10347)

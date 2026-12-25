@@ -37,13 +37,13 @@ const neverRan: ProviderRateLimits = {
   usageMetadata: { failureKind: 'stale-token' }
 }
 
-function hostChips(gabriel: ProviderRateLimits, gestao: ProviderRateLimits) {
+function hostChips(garrett: ProviderRateLimits, gordon: ProviderRateLimits) {
   const entries: UsageAccountEntry[] = [
-    { key: 'a', selected: true, reading: null, name: { email: 'Gabriel@Example.com' } },
-    { key: 'b', selected: false, reading: gestao, name: { email: 'gestao@example.com' } }
+    { key: 'a', selected: true, reading: null, name: { email: 'Garrett@Example.com' } },
+    { key: 'b', selected: false, reading: gordon, name: { email: 'gordon@example.com' } }
   ]
   return buildUsageRowChips({
-    providers: [gabriel],
+    providers: [garrett],
     accounts: 'all',
     accountsByProvider: { claude: entries }
   })
@@ -114,7 +114,7 @@ describe('usage readings follow the account across hosts', () => {
     ).toBeUndefined()
     const allReset = { ...old, weekly: { ...old.weekly!, resetsAt: NOW } }
     const reset: AccountReadingMemory = new Map([
-      ['claude:gabriel@example.com', { p: allReset, host: 'vps' }]
+      ['claude:garrett@example.com', { p: allReset, host: 'vps' }]
     ])
     expect(remember(hostChips(neverRan, neverRan), reset, 'Mac')[0]!.p.status).toBe('error')
   })

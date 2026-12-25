@@ -32,7 +32,7 @@ describe('last-known chat selection cache', () => {
   it('returns the real agent, account and model synchronously on frame 0 when reopening a bot chat', () => {
     rememberLastKnownChatSelection(VPS_TARGET, 'bot-pallas-home', {
       agent: 'claude',
-      accountChoice: 'beyond',
+      accountChoice: 'borage',
       model: 'claude-opus-4-6'
     })
 
@@ -46,7 +46,7 @@ describe('last-known chat selection cache', () => {
       seedsModel: false,
       sessionId: 'bot-pallas-home'
     })
-    expect(frame0.accountChoice).toBe('beyond')
+    expect(frame0.accountChoice).toBe('borage')
     expect(frame0.record.values.model?.value).toBe('claude-opus-4-6')
   })
 
@@ -107,22 +107,22 @@ describe('last-known chat selection cache', () => {
   })
 
   it('drops previous provider account and model when the chat switches agents, and rejects foreign models', () => {
-    rememberLastKnownChatSelection(VPS_TARGET, 'bot-pessoal-home', {
+    rememberLastKnownChatSelection(VPS_TARGET, 'bot-pasture-home', {
       agent: 'claude',
-      accountChoice: 'beyond',
+      accountChoice: 'borage',
       model: 'claude-opus-4-6'
     })
 
-    rememberLastKnownChatSelection(VPS_TARGET, 'bot-pessoal-home', {
+    rememberLastKnownChatSelection(VPS_TARGET, 'bot-pasture-home', {
       agent: 'antigravity',
       model: 'gemini-4-neon'
     })
-    expect(readLastKnownChatSelection(VPS_TARGET, 'bot-pessoal-home')).toMatchObject({
+    expect(readLastKnownChatSelection(VPS_TARGET, 'bot-pasture-home')).toMatchObject({
       agent: 'antigravity',
       model: 'gemini-4-neon'
     })
     expect(
-      readLastKnownChatSelection(VPS_TARGET, 'bot-pessoal-home')?.accountChoice
+      readLastKnownChatSelection(VPS_TARGET, 'bot-pasture-home')?.accountChoice
     ).toBeUndefined()
 
     // Foreign Gemini model must never be stored on a Claude chat.
@@ -132,7 +132,7 @@ describe('last-known chat selection cache', () => {
     })
     expect(readLastKnownChatSelection(VPS_TARGET, 'bot-claude-only')?.model).toBeUndefined()
 
-    forgetLastKnownChatSelections(VPS_TARGET, ['bot-pessoal-home'])
-    expect(readLastKnownChatSelection(VPS_TARGET, 'bot-pessoal-home')).toBeUndefined()
+    forgetLastKnownChatSelections(VPS_TARGET, ['bot-pasture-home'])
+    expect(readLastKnownChatSelection(VPS_TARGET, 'bot-pasture-home')).toBeUndefined()
   })
 })

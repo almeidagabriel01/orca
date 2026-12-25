@@ -41,7 +41,7 @@ describe('cross-provider model and account reconciliation', () => {
     const source = {
       ...base,
       provider: 'claude',
-      accountChoice: 'beyond',
+      accountChoice: 'borage',
       lease: { ...base.lease, ownerProcess: null, claimStatus: 'released' as const }
     }
     const switched = commitAgentSessionProviderSwitch(source, {

@@ -6,23 +6,23 @@ import type {
 
 const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }
 
-/** The computer's own login ("Pallas") is the default; the saved account is called "Beyond". */
+/** The computer's own login ("Pallas") is the default; the saved account is called "Borage". */
 export const namedClaudeAccounts: ClaudeRateLimitAccountsState = {
   accounts: [
     {
-      id: 'claude-gabriel',
-      email: 'gabriel.almeida@example.com',
-      displayName: 'Beyond',
+      id: 'claude-garrett',
+      email: 'garrett.ashford@example.com',
+      displayName: 'Borage',
       authMethod: 'subscription-oauth',
       ...stamp
     }
   ],
   activeAccountId: null,
-  systemDefaultEmail: 'gestao@example.com',
+  systemDefaultEmail: 'gordon@example.com',
   systemDefaultDisplayName: 'Pallas'
 }
 
-/** The computer's own login ("Pessoal") is the default; the saved account is called "Ops". */
+/** The computer's own login ("Pasture") is the default; the saved account is called "Ops". */
 export const namedCodexAccounts: CodexRateLimitAccountsState = {
   accounts: [
     {
@@ -41,5 +41,5 @@ export const namedCodexAccounts: CodexRateLimitAccountsState = {
     providerAccountId: null,
     workspaceLabel: null
   },
-  systemDefaultDisplayName: 'Pessoal'
+  systemDefaultDisplayName: 'Pasture'
 }

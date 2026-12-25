@@ -69,9 +69,9 @@ describe('agentSwitchMenuModel Claude accounts', () => {
   const claude = (activeAccountId: string | null, systemDefaultEmail?: string) => ({
     accounts: [
       {
-        id: 'beyond',
+        id: 'borage',
         email: 'b@example.com',
-        displayName: 'Beyond',
+        displayName: 'Borage',
         authMethod: 'subscription-oauth' as const,
         ...stamp
       }
@@ -102,7 +102,7 @@ describe('agentSwitchMenuModel Claude accounts', () => {
     const m = model(claude(null, 'p@example.com'))
     expect(summary(m)).toEqual([
       ['Pallas', true, true],
-      ['Beyond', false, false],
+      ['Borage', false, false],
       ['9router', false, false]
     ])
     expect(m.currentLabel).toBe('Pallas')
@@ -113,18 +113,18 @@ describe('agentSwitchMenuModel Claude accounts', () => {
   })
 
   it("follows the host's saved selection; a pinned chat keeps the badge on the default", () => {
-    expect(summary(model(claude('beyond', 'p@example.com')))).toEqual([
+    expect(summary(model(claude('borage', 'p@example.com')))).toEqual([
       ['Pallas', false, false],
-      ['Beyond', true, true],
+      ['Borage', true, true],
       ['9router', false, false]
     ])
-    const pinned = model(claude(null, 'p@example.com'), 'beyond')
+    const pinned = model(claude(null, 'p@example.com'), 'borage')
     expect(summary(pinned)).toEqual([
       ['Pallas', false, true],
-      ['Beyond', true, false],
+      ['Borage', true, false],
       ['9router', false, false]
     ])
-    expect(pinned.currentLabel).toBe('Beyond')
+    expect(pinned.currentLabel).toBe('Borage')
   })
 
   it('names an own login with no email as this computer and never says System default', () => {

@@ -8,7 +8,7 @@ const LIVE = {
     {
       id: 'a',
       provider: 'claude',
-      label: 'Beyond',
+      label: 'Borage',
       window5h: { usedPercent: 2, resetAt: '2026-12-05T15:09:59.952Z' },
       window7d: { usedPercent: 94, resetAt: null },
       activeAgents: 2,
@@ -32,7 +32,7 @@ describe('parseNineRouterSummary', () => {
     const parsed = parseNineRouterSummary(LIVE)
     expect(parsed?.maxUtilization).toBe(75)
     expect(parsed?.accounts[0]).toMatchObject({
-      label: 'Beyond',
+      label: 'Borage',
       window5h: { usedPercent: 2, resetAt: '2026-12-05T15:09:59.952Z' },
       window7d: { usedPercent: 94, resetAt: null },
       activeAgents: 2,

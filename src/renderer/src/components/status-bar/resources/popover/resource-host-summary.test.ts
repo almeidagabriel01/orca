@@ -69,7 +69,7 @@ describe('parseHostMachineTotals', () => {
         diskUsed: 200,
         loadAverage: [2, 1.5, 1],
         outsideOrca: [
-          { name: 'harvey-harvey-1', kind: 'container', cpu: 4, memory: 90, processCount: 5 },
+          { name: 'hopper-hopper-1', kind: 'container', cpu: 4, memory: 90, processCount: 5 },
           { name: 'x', kind: 'daemon', cpu: 1, memory: 1, processCount: 1 },
           { name: 'y', kind: 'command', cpu: -1, memory: 1, processCount: 1 }
         ],
@@ -113,7 +113,7 @@ describe('parseHostMachineTotals', () => {
       disk: { used: 200, total: 500 },
       loadAverage: [2, 1.5, 1],
       outsideOrca: [
-        { name: 'harvey-harvey-1', kind: 'container', cpu: 4, memory: 90, processCount: 5 }
+        { name: 'hopper-hopper-1', kind: 'container', cpu: 4, memory: 90, processCount: 5 }
       ],
       outsideQueue: null,
       heavyQueue: {

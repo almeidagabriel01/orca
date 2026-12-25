@@ -4781,14 +4781,19 @@ def native_job(pid):
     d = load(pid) or {}
     return d.get("nativeId") if d.get("status") == "waiting" and not is_fast(d) else None  # a faixa rápida não tem lugar na fila do Orca
 
+def coming_back(d):  # chamado de volta do Mac e ainda na viagem: a vaga daqui é dele, até o prazo de uma conferência
+    if d.get("status") != "moved" or d.get("macRanAt"): return False
+    try: return time.time() - os.stat(f"{MOVE}/{d['pid']}.back").st_mtime < native_conf_or_def()["macCheckTimeoutS"]
+    except OSError: return False
 # ---- espera da vez ----------------------------------------------------------------------------
 def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só grava o motivo certo)
     d = load(me)
     if not d or d.get("status") != "waiting": return "canceled"
     if move_req(me): return "wait"  # outro wrapper acabou de mandar este ao Mac
     if d.get("dedupeOf"): log_decision(d, {"code": "dedupe", "leader": d["dedupeOf"]}, False); return "wait"  # seguidor: só o follow_step o solta
-    fused, rj = 0, []
+    fused, rj, coming = 0, [], []
     for f in os.listdir(JOBS):
+        if j and coming_back(j) and alive(f[:-5]): j = {**j, "status": "running", "startedAt": int(time.time()), "slot": 1}; coming.append(j)
         j = load(f[:-5]) if f.endswith(".json") else None
         if not j or j.get("status") != "running" or not alive(f[:-5]): continue
         rj.append(j)
@@ -4800,7 +4805,7 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
         if p.isdigit() and alive(p) and is_wrapper(p) and (load(p) or {}).get("status") == "waiting" and p not in keep: keep.append(p)
     if me not in keep and not is_fast(d): keep.append(me)
     for j in rj:
-        if j.get("textual") and not strict_holds(j) and time.time() - (j.get("meas") or {}).get("rescanAt", 0) >= 2: meas_rescan(j)  # uma leitura por 2 s para todos que esperam  # vai soltar a fila: confere a árvore agora, sob a trava
+        if j.get("textual") and j not in coming and not strict_holds(j) and time.time() - (j.get("meas") or {}).get("rescanAt", 0) >= 2: meas_rescan(j)  # uma leitura por 2 s para todos que esperam  # vai soltar a fila: confere a árvore agora, sob a trava
     if tune("strictAlone") and any(strict_holds(j) and not is_idle(j) for j in rj):
         try: idle_note(me, {p: {"code": "strict"} for p in keep}, rj)
         except Exception: pass
@@ -4835,11 +4840,11 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
             log_decision(d, {"code": "pressure", "why": fp, "running": fused, "max": fast_cap}, False); return "wait"
         if fused < fast_slots(): log_decision(d, None, True, lane="rápida"); return "first"
         # vagas rápidas cheias: entra pela admissão pesada, depois dos pesados que esperam
-        w = admit_walk(keep + [me], blocked, me_pid=me)[0]
+        w = admit_walk(keep + [me], blocked, running_jobs() + coming, me_pid=me)[0]
         go = w.get(me, 0) is None
         log_decision(d, w.get(me), go, orca, "rápida")
         return "spill" if go else "wait"
-    w, cap = admit_walk(keep, blocked, me_pid=me)
+    w, cap = admit_walk(keep, blocked, running_jobs() + coming, me_pid=me)
     try: idle_note(me, w, rj)
     except Exception: pass
     # A capacidade do momento decide quem começa, não a posição: subir "quem cabe agora" ao topo fazia a ordem
@@ -6098,14 +6103,15 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
                 at, e = j.get("estimatedStartAt"), est_of(d)
                 there = at + mac_dur(d, e["durationS"]) if at and e.get("samples") else None
                 mark_native(p, macState=f"esperando no Mac ({j.get('reason') or 'na fila de lá'})" + (f"; lá termina ~{hhmm(there)}" if there else "; lá sem previsão"), macWaitAt=d.get("macWaitAt") or now, macWaitSeen=now)
-                if not conf["macBack"] or d in back or not d["movedTo"].get("back") or not d.get("macWaitAt") or there and there <= now + e["durationS"] or not vps_room(d, back): continue  # a 1ª vez que aparece esperando pode ser só a chegada
+                if not conf["macBack"] or d in back or not d["movedTo"].get("back") or not d.get("macWaitAt") or now - d.get("macBackAt", 0) < conf["macAgainS"] or there and there <= now + e["durationS"] or not vps_room(d, back): continue  # a 1ª vez que aparece esperando pode ser só a chegada
                 back.append(d); save(f"{MOVE}/{p}.back", ""); brake_log("mac-back", p, f"esperava no Mac há {int(now - d['macWaitAt'])}s; aqui tem vaga")
         for x in lost: ok = pair_ask(peer["alias"], x, "stop"); brake_log("mac-orphan", x.split(":")[1], "o job que o enviou morreu ou voltou à fila: o par " + ("foi parado" if ok and not ok["live"] else "não confirmou a parada"))  # fora do control.lock
     except Exception as e: brake_log("mac-err", me, f"{type(e).__name__}: {e}")  # dado de um job não derruba o wrapper que fez a passada
     finally: os.close(lk)
-def back_here(me, start_t):  # voltou do Mac sem começar lá: roda de novo aqui, mesmo pid e mesmo lugar na fila (uma volta só)
+def back_here(me, start_t, called):  # called: a VPS o chamou, por ter vaga. Voltou do Mac sem começar lá: roda de novo aqui, mesmo pid e mesmo lugar na fila (uma volta só)
     print("heavy: voltou do Mac; roda na VPS", file=sys.stderr, flush=True)
     sys.stdout.flush()
+    if called: os.environ["VH_BACK_CALLED"] = "1"
     os.environ["VH_BACK_AT"] = str(start_t)
     os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
 def mac_prep(me, conf, src):  # mac_mirror com o ls mostrando desde quando; quem saiu para o Mac não larga o preparo, mesmo que abra vaga aqui
@@ -6400,7 +6406,7 @@ def hold_slot(fds, h):
     return 0
 
 def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=False, nodd=False, alone=False, urgent=False, here=False):
-    me = os.getpid(); sme = str(me); back_at = os.environ.pop("VH_BACK_AT", None); start_t = int(back_at or time.time())
+    me = os.getpid(); sme = str(me); back_at, called = os.environ.pop("VH_BACK_AT", None), os.environ.pop("VH_BACK_CALLED", None); start_t = int(back_at or time.time())
     extra_lock = f"{LOCK}.extra.{me}"; rm(f"{OUT}/{me}.why")  # pid reusado
     if (m := paused_marker(sme)): thaw_marker(m); rm(f"{PAUSED}/{sme}.json")  # pausa de um job antigo com este pid (a fila reiniciou no meio)
     def term(*_): sys.exit(BACK_RC if BACK[0] else 143)  # cancel (ou volta à VPS); só durante a espera
@@ -6450,8 +6456,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if not said: print(f"vps-heavy: esta sessão já tem {cap} jobs esperando; este espera fora da fila para não travar as outras", file=sys.stderr, flush=True); said = True
             if time.time() - start_t >= tune("waitS"): print("vps-heavy: sem vaga na fila da sessão no prazo", file=sys.stderr); return 75
             time.sleep(2)
-        def again_later(why):  # não fica preso aqui: depois de macAgainS pode ir de novo
-            at = time.time() + conf["macAgainS"]
+        def again_later(why, gap="macAgainS"):  # não fica preso aqui: depois deste prazo pode ir de novo
+            at = time.time() + conf[gap]
             with Control(): mark_native(me, macAfter=at, macWhy=f"{why}; pode ir de novo às {hhmm(at)}")
         warned = False
         estimate_s = (load(me) or {}).get("est", {}).get("durationS", 0)
@@ -6469,7 +6475,10 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             with Control(): mark_native(me, mac=data, macWhy=why)  # o ls e o histórico dizem por que este job não vai ao Mac
             stay = None if dd["of"] or data or hold or not argv else mac_stay(conf, argv, d, why)
             if stay and not back_at: print(f"vps-heavy: este job não pode ir ao Mac: {stay}", file=sys.stderr, flush=True)
-            if back_at: again_later("voltou do Mac sem resultado")
+            if called:  # na frente, para tomar a vaga que o chamou; se ela sumiu, vai de novo logo, e não é chamado outra vez antes de macAgainS
+                again_later("voltou do Mac para uma vaga daqui", "macProbeGapS")
+                with Control(): mark_native(me, macBackAt=time.time()); is_fast(load(me) or {}) or write_order([sme] + [p for p in read_order() if p != sme])
+            elif back_at: again_later("voltou do Mac sem resultado")
         relet, mac_tries, asks = False, 0, bool(conf)  # asks: a fila do Orca responde; sem ela, o script decide e o Mac segue valendo
         fresh = not (hold or moved_from or back_at)
         parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar

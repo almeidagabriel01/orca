@@ -38345,7 +38345,7 @@
       },
       "macAgainS": {
         "label": "Espera após voltar do Mac",
-        "description": "Um job que voltou do Mac sem resultado espera este tempo aqui antes de poder ir de novo."
+        "description": "Um job que voltou do Mac sem resultado espera este tempo aqui antes de poder ir de novo. O job chamado de volta por haver vaga aqui não é chamado outra vez antes disto."
       },
       "macLateS": {
         "label": "Atraso para ir ao Mac a partir de",
@@ -38361,7 +38361,7 @@
       },
       "macBack": {
         "label": "Trazer jobs de volta do Mac",
-        "description": "O job enviado que ainda espera na fila do Mac volta quando há vaga aqui, salvo previsão real de terminar antes lá. Ele pode ir de novo depois de macAgainS."
+        "description": "O job enviado que ainda espera na fila do Mac volta quando há vaga aqui, salvo previsão real de terminar antes lá. Se a vaga sumiu quando ele chega, ele pode ir de novo logo."
       }
     },
     "paramGroups": {

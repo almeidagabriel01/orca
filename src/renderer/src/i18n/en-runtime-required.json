@@ -3807,11 +3807,11 @@
         "label": "Seconds between decreases"
       },
       "macAgainS": {
-        "description": "A job that came back from the Mac without a result waits this long here before it may go again.",
+        "description": "A job that came back from the Mac without a result waits this long here before it may go again. A job called back for room here is not called back again before this.",
         "label": "Wait after coming back from the Mac"
       },
       "macBack": {
-        "description": "A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. It may go again after macAgainS.",
+        "description": "A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. If the room is gone when it arrives, it may go again at once.",
         "label": "Bring jobs back from the Mac"
       },
       "macBackMaxMB": {

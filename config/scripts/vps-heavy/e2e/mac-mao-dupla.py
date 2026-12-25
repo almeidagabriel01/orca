@@ -145,6 +145,14 @@ def main(t):
     ok("grupo ocupado aqui: não volta", not volta([{**holder(900), "group": "e2e"}], group="e2e"))
     (state / "config/max-jobs").write_text("1"); x = {**job(), "pid": 5152}; s["running_jobs"] = lambda: []
     ok("uma vaga e outro já voltando: não chama o segundo", not s["vps_room"](job(), [x])); (state / "config/max-jobs").unlink()
+    # quem volta tem a vaga guardada na viagem: outro não entra no lugar dele
+    (state / "config/max-jobs").write_text("1"); trip = Path(s["MOVE"]) / f"{os.getpid()}.back"; coming = state / f"jobs/{os.getpid()}.json"
+    def turn(**kw): coming.write_text(json.dumps({"pid": os.getpid(), "status": "moved", "cwd": str(repo), "command": "npx vitest run", "argv": ["npx", "vitest", "run"], "queuedAt": now, "est": {"samples": 3, "durationS": 600, "memMB": 500, "cpu": 1}, "movedTo": {"peer": "mac"}, **kw})); job(); s["write_order"](["4242"]); return s["tick"]("4242")
+    live, wrap = s["alive"], s["is_wrapper"]; s["alive"] = s["is_wrapper"] = lambda p: True
+    trip.touch(); ok("a vaga de quem volta do Mac fica guardada na viagem", turn() == "wait")
+    ok("ele já começou no Mac: não volta, e a vaga é dos outros", turn(macRanAt=now) == "first")
+    os.utime(trip, (now - 999, now - 999)); ok("viagem que não terminou no prazo não segura a vaga", turn() == "first")
+    trip.unlink(); ok("sem volta marcada, nada é guardado", turn() == "first"); coming.unlink(); (state / "config/max-jobs").unlink(); s["alive"], s["is_wrapper"] = live, wrap
     # quantos e2e juntos: pela máquina, não por um número fixo
     e2e = lambda pid, cmd="bash scripts/web.sh", **kw: {"pid": pid, "status": "running", "group": "e2e", "startedAt": time.time() - 900, "command": cmd, "cwd": str(repo),
                                "argv": cmd.split(), "est": {"samples": 3, "durationS": 3600, "p90S": 3600, "memMB": 2000, "cpu": 2}, "slot": 1, "lastCpuAt": now, "cpuNow": 2, "rssMB": 2000, **kw}
@@ -234,6 +242,16 @@ def main(t):
         ok("o brake.log diz por que voltou", any(e["ev"] == "mac-back" and e["pid"] == w.pid for e in log), log[-3:])
         ok("o job do Mac saiu sem rodar", until(lambda: not macjob(), 10), macjob())
         ok("o job do Mac que já rodava segue lá", mhold.poll() is None)
+        # chamado de volta, e a vaga daqui some no caminho: não fica preso aqui por macAgainS, vai de novo logo
+        vhold = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "--", "sleep", "120"], cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        ok("a VPS enche de novo", until(lambda: running(state, vhold.pid), 30)); (mark / "pwd").unlink(missing_ok=True)
+        w = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--", "bash", "scripts/build.sh"], cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        me = lambda: json.loads((state / f"jobs/{w.pid}.json").read_text()) if (state / f"jobs/{w.pid}.json").exists() else {}
+        ok("o segundo espera na fila do Mac", until(lambda: macjob().get("status") == "waiting" or (me().get("status") == "waiting" and not (Path(s["MOVE"]) / str(w.pid)).exists() and (Path(s["MOVE"]) / str(w.pid)).write_text(json.dumps(req)) and False), 60), macjob())
+        time.sleep(1); (state / "config/max-jobs").write_text("2"); until(lambda: (Path(s["MOVE"]) / f"{w.pid}.back").exists(), 60); (state / "config/max-jobs").write_text("1")
+        ok("voltou e aqui já não cabe", until(lambda: me().get("status") == "waiting", 40), me())
+        ok("pode ir de novo logo, e não em macAgainS", until(lambda: me().get("macAfter"), 10) and me()["macAfter"] - time.time() <= conf["macProbeGapS"] + 6, me()); mhold.kill()
+        rc = w.wait(60); ok("rodou no Mac na segunda ida, com a VPS ainda cheia", rc == 0 and (mark / "pwd").read_text().strip() != str(repo) and vhold.poll() is None, (rc, w.stderr.read().decode()[-600:]))
     finally:
         for p in (mhold, vhold):
             if p.poll() is None: p.kill()

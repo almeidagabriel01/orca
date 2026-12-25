@@ -99,11 +99,7 @@ export function createAgentSessionRewindHook(
     const chat = conversationOf(input)
     const inFlight = useGuardRef<string | null>('in-flight', null, chat)
     const [sending, setSending] = useGuardState<string | null>('sending', null, chat)
-    const [awaiting, setAwaiting] = useGuardState<AwaitedRewindReset | null>(
-      'awaiting',
-      null,
-      chat
-    )
+    const [awaiting, setAwaiting] = useGuardState<AwaitedRewindReset | null>('awaiting', null, chat)
     // A view that remounted before history arrived knows no epoch yet: it holds until the reset is readable.
     const awaitingReset =
       awaiting?.chat === chat &&

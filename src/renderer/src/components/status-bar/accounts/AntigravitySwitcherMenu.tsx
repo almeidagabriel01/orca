@@ -18,9 +18,7 @@ import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-hos
 import { antigravityDriftNotes } from './antigravity-drift-notes'
 import { ACCOUNTS_SECTION_IDS } from '../../settings/accounts/accounts-search'
 import { useOnLaterChange } from '../../settings/accounts/providers/use-on-later-change'
-import type {
-  AntigravityAccountTarget
-} from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountTarget } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import {
   getOptionalEmailAccountInlineLabel,
   getOptionalEmailAccountPrimaryLabel

@@ -12,8 +12,7 @@ const LOCAL: RuntimeClientTarget = { kind: 'local' }
 const SYNC_OPTIONS = { background: true, timeoutMs: 15_000 }
 
 const getNames = async (target: RuntimeClientTarget): Promise<AccountNames> =>
-  (await callRuntimeRpc(target, 'accounts.getNames', undefined, SYNC_OPTIONS))
-    .accountNames
+  (await callRuntimeRpc(target, 'accounts.getNames', undefined, SYNC_OPTIONS)).accountNames
 
 /** Gives this desktop and one host each other's newer names; writes only the side that lacks some. */
 async function syncHost(environmentId: string): Promise<void> {

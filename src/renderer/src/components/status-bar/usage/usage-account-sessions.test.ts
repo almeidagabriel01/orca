@@ -35,7 +35,7 @@ describe('usage account sessions', () => {
     ...collectChatSessions(
       [
         chat('follows-selection', {}),
-        chat('picked-gabriel', { accountChoice: 'acct-gabriel' }),
+        chat('picked-garrett', { accountChoice: 'acct-garrett' }),
         chat('picked-system', { accountChoice: 'system', status: 'attention' }),
         chat('codex-chat', { agent: 'codex' }),
         chat('finished-long-ago', { status: 'idle', updatedAt: NOW - 2 * 60 * 60_000 }),
@@ -46,20 +46,20 @@ describe('usage account sessions', () => {
     ...collectTerminalSessions(
       [
         pane('terminal-selected', {}),
-        // Launched on gestao, still waiting on its restart prompt after a switch to gabriel.
+        // Launched on gordon, still waiting on its restart prompt after a switch to garrett.
         pane('terminal-before-switch', {
           restartNotice: {
-            previousAccountLabel: 'gestao',
-            nextAccountLabel: 'gabriel',
-            previousAccountId: 'acct-gestao',
-            nextAccountId: 'acct-gabriel'
+            previousAccountLabel: 'gordon',
+            nextAccountLabel: 'garrett',
+            previousAccountId: 'acct-gordon',
+            nextAccountId: 'acct-garrett'
           }
         }),
         pane('terminal-restarted', {
           restartNotice: {
-            previousAccountLabel: 'gestao',
-            nextAccountLabel: 'gabriel',
-            previousAccountId: 'acct-gestao',
+            previousAccountLabel: 'gordon',
+            nextAccountLabel: 'garrett',
+            previousAccountId: 'acct-gordon',
             restartRequested: true
           }
         }),
@@ -73,24 +73,24 @@ describe('usage account sessions', () => {
   const keys = (list: { key: string }[]) => list.map((session) => session.key)
 
   it('gives each account the agents that bill it, the selected one those following the host', () => {
-    // gabriel is the host's selected account.
+    // garrett is the host's selected account.
     expect(
       keys(
         sessionsInScope(sessions, {
           provider: 'claude',
-          accountKey: 'acct-gabriel',
+          accountKey: 'acct-garrett',
           selected: true
         })
       )
     ).toEqual([
       'chat:follows-selection',
-      'chat:picked-gabriel',
+      'chat:picked-garrett',
       'pane:terminal-selected',
       'pane:terminal-restarted',
       'pane:terminal-done'
     ])
     expect(
-      keys(sessionsInScope(sessions, { provider: 'claude', accountKey: 'acct-gestao' }))
+      keys(sessionsInScope(sessions, { provider: 'claude', accountKey: 'acct-gordon' }))
     ).toEqual(['pane:terminal-before-switch'])
     expect(
       keys(sessionsInScope(sessions, { provider: 'claude', accountKey: 'system-default' }))
@@ -212,7 +212,7 @@ describe('a chat bills the account it launched on, not the one selected now', ()
   const launched = collectChatSessions(
     [
       chat('on-pallas', { launchedAccount: 'acct-pallas' }),
-      chat('on-beyond', { launchedAccount: 'acct-beyond' }),
+      chat('on-borage', { launchedAccount: 'acct-borage' }),
       chat('on-system', { launchedAccount: 'system' }),
       // An older host reports no launch; the chat follows the selection.
       chat('older-host', {})
@@ -224,13 +224,13 @@ describe('a chat bills the account it launched on, not the one selected now', ()
 
   it('lists a worker on the selected account and one on another account under their own', () => {
     expect(titles('acct-pallas', true)).toEqual(['on-pallas', 'older-host'])
-    expect(titles('acct-beyond', false)).toEqual(['on-beyond'])
+    expect(titles('acct-borage', false)).toEqual(['on-borage'])
     expect(titles('system-default', false)).toEqual(['on-system'])
   })
 
   it('keeps each worker on its account after the selection switches', () => {
     expect(titles('acct-pallas', false)).toEqual(['on-pallas'])
-    expect(titles('acct-beyond', true)).toEqual(['on-beyond', 'older-host'])
+    expect(titles('acct-borage', true)).toEqual(['on-borage', 'older-host'])
   })
 
   it('tracks working Antigravity sessions per account like Claude', () => {
@@ -273,7 +273,7 @@ describe('a chat bills the account it launched on, not the one selected now', ()
           {
             key: 'system-default',
             selected: true,
-            name: { email: 'gabriel@gmail.com' }
+            name: { email: 'garrett@gmail.com' }
           }
         ]
       },
@@ -284,7 +284,7 @@ describe('a chat bills the account it launched on, not the one selected now', ()
         provider: 'antigravity',
         accountKey: 'system-default',
         selected: true,
-        accountIdentity: 'antigravity:gabriel@gmail.com'
+        accountIdentity: 'antigravity:garrett@gmail.com'
       }).map((s) => [s.title, s.state, s.elsewhere?.label])
     ).toEqual([['vps-agy-worker', 'working', 'VPS']])
   })

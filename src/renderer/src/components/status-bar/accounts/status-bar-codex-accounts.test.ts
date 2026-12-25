@@ -17,12 +17,12 @@ describe('Codex status switcher rows', () => {
           }
         ],
         activeAccountId: null,
-        systemDefaultDisplayName: 'Pessoal'
+        systemDefaultDisplayName: 'Pasture'
       },
       { runtime: 'host', wslDistro: null }
     )
     expect(host.targets.map(({ name, detail, active }) => ({ name, detail, active }))).toEqual([
-      { name: 'Pessoal', detail: null, active: true },
+      { name: 'Pasture', detail: null, active: true },
       { name: 'Ops', detail: null, active: false }
     ])
     const [unnamed] = buildCodexStatusSwitchGroups(

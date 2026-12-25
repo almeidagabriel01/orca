@@ -28,7 +28,7 @@ const summaryOf = (accountChoice: string | undefined, launchAccountChoice: strin
 }
 
 it("counts a chat without a saved account against the account it launches on, the project's default", () => {
-  expect(summaryOf(undefined, 'beyond').accountChoice).toBe('beyond')
+  expect(summaryOf(undefined, 'borage').accountChoice).toBe('borage')
   expect(summaryOf('own', 'own').accountChoice).toBe('own')
   // A host without the launch read reports the record's own account.
   expect(summaryOf('own', undefined).accountChoice).toBe('own')
@@ -54,15 +54,15 @@ it('reports the Claude account a chat launched on from the folder recorded at la
   )
 })
 
-it('preserves accountChoice in saved resting status and updates it on Pallas -> Beyond switches', () => {
-  const saved = { ...agentSessionRecordFixture(), accountChoice: 'beyond' }
+it('preserves accountChoice in saved resting status and updates it on Pallas -> Borage switches', () => {
+  const saved = { ...agentSessionRecordFixture(), accountChoice: 'borage' }
   const resting = savedStructuredAgentSessionStatus(agentSessionConversationView(saved))
-  expect(resting.accountChoice).toBe('beyond')
+  expect(resting.accountChoice).toBe('borage')
 
   const before = summaryOf('pallas', 'pallas')
   const switchedRecord = agentSessionConversationView({
     ...agentSessionRecordFixture(),
-    accountChoice: 'beyond'
+    accountChoice: 'borage'
   })
   const updated = renamedStructuredStatusSummary(
     before,
@@ -72,7 +72,7 @@ it('preserves accountChoice in saved resting status and updates it on Pallas -> 
     },
     switchedRecord.sessionId
   )
-  expect(updated?.accountChoice).toBe('beyond')
+  expect(updated?.accountChoice).toBe('borage')
   expect(structuredAgentSessionOptionStamp(updated ?? undefined)).not.toBe(
     structuredAgentSessionOptionStamp(before)
   )

@@ -63,7 +63,7 @@ it('summarizes accounts on the bar and lists them with 5h, weekly, agents and st
   })
   render(
     <NineRouterAccountsCard
-      accounts={[account('a', 'Beyond', 'ok', 12), account('b', 'Codex', 'limitado', null)]}
+      accounts={[account('a', 'Borage', 'ok', 12), account('b', 'Codex', 'limitado', null)]}
       maxUtilization={75}
       now={Date.parse('2098-12-30T00:00:00Z')}
     />

@@ -22,7 +22,7 @@ const control: NativeChatAccountControl = {
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The chat follows the computer's default (badged); another account is one pick away. */
+/** The chat follows the computer's default (Pallas, badged); Borage is one pick away. */
 export const pickerOpen = defineFixture({
   width: 420,
   render: () => (

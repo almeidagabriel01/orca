@@ -47,7 +47,7 @@ it('renders Antigravity account chip with 5h/7d labels, activity ring, and per-w
   const { container } = render(
     <ProviderSegment
       p={agy}
-      accountLabel="gabriel"
+      accountLabel="garrett"
       selected
       mode="verbose"
       windows="both"
@@ -69,7 +69,7 @@ it('renders Antigravity account chip with 5h/7d labels, activity ring, and per-w
   )
   expect(container.querySelector('[data-usage-account-chip]')).not.toBeNull()
   expect(container.querySelector('[data-usage-activity="working"]')).not.toBeNull()
-  expect(container.textContent).toContain('gabriel')
+  expect(container.textContent).toContain('garrett')
   expect(container.textContent).toContain('5h')
   expect(container.textContent).toContain('32%')
   expect(container.textContent).toContain('7d')
@@ -281,7 +281,7 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
   const claudeOn = render(
     <ProviderSegment
       p={claudeWithFable}
-      accountLabel="Beyond"
+      accountLabel="Borage"
       selected
       mode="verbose"
       windows="both"
@@ -296,7 +296,7 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
   const claudeSessionOnly = render(
     <ProviderSegment
       p={claudeWithFable}
-      accountLabel="Beyond"
+      accountLabel="Borage"
       selected
       mode="verbose"
       windows="session"
@@ -310,7 +310,7 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
   const claudeOff = render(
     <ProviderSegment
       p={claudeWithFable}
-      accountLabel="Beyond"
+      accountLabel="Borage"
       selected
       mode="verbose"
       windows="both"
@@ -324,7 +324,7 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
   const agyBoth = render(
     <ProviderSegment
       p={agyWithSecondary}
-      accountLabel="gabriel"
+      accountLabel="garrett"
       selected
       mode="verbose"
       windows="both"
@@ -339,7 +339,7 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
   const agyWeekly = render(
     <ProviderSegment
       p={agyWithSecondary}
-      accountLabel="gabriel"
+      accountLabel="garrett"
       selected
       mode="verbose"
       windows="weekly"
@@ -354,7 +354,7 @@ it('toggles Claude Fable and Antigravity Claude/GPT secondary pools with window 
   const agyOff = render(
     <ProviderSegment
       p={agyWithSecondary}
-      accountLabel="gabriel"
+      accountLabel="garrett"
       selected
       mode="verbose"
       windows="both"
@@ -457,13 +457,13 @@ it('keeps Antigravity in accountRows when Local Mac currentAccount is unread and
           authMethod: '',
           identityKnown: false,
           unread: true,
-          lastKnownEmail: 'gabriel@example.com'
+          lastKnownEmail: 'garrett@example.com'
         }
       }
     }
   })
   expect(unreadWithEmail.usageChips).toHaveLength(1)
-  expect(unreadWithEmail.usageChips[0]?.accountLabel).toBe('gabriel')
+  expect(unreadWithEmail.usageChips[0]?.accountLabel).toBe('garrett')
 
   const unreadChip = render(
     <ProviderSegment
@@ -476,7 +476,7 @@ it('keeps Antigravity in accountRows when Local Mac currentAccount is unread and
       display="used"
     />
   )
-  expect(unreadChip.container.textContent).toContain('gabriel')
+  expect(unreadChip.container.textContent).toContain('garrett')
   expect(unreadChip.container.textContent).toContain('5h')
   expect(unreadChip.container.textContent).toContain('7d')
   expect(unreadChip.container.textContent).not.toContain('Claude/GPT')

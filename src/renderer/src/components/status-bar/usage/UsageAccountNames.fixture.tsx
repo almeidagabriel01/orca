@@ -39,27 +39,27 @@ function reading(
   }
 }
 
-const gestaoReading = reading('claude', 12, 40)
-const gabrielReading = reading('claude', 63, 18)
-const claudeGabriel = namedClaudeAccounts.accounts[0]!
+const gordonReading = reading('claude', 12, 40)
+const garrettReading = reading('claude', 63, 18)
+const claudeGarrett = namedClaudeAccounts.accounts[0]!
 
 /** Claude's entries in roster order (System default, then the saved one), as the status bar lists them. */
-function chips(selected: 'system-default' | 'claude-gabriel') {
+function chips(selected: 'system-default' | 'claude-garrett') {
   const claude: UsageAccountEntry[] = [
     {
       key: 'system-default',
       selected: selected === 'system-default',
-      reading: gestaoReading,
+      reading: gordonReading,
       name: {
         displayName: namedClaudeAccounts.systemDefaultDisplayName,
         email: namedClaudeAccounts.systemDefaultEmail
       }
     },
     {
-      key: claudeGabriel.id,
-      selected: selected === claudeGabriel.id,
-      reading: gabrielReading,
-      name: claudeGabriel
+      key: claudeGarrett.id,
+      selected: selected === claudeGarrett.id,
+      reading: garrettReading,
+      name: claudeGarrett
     }
   ]
   const codex: UsageAccountEntry[] = [
@@ -81,7 +81,7 @@ function chips(selected: 'system-default' | 'claude-gabriel') {
   ]
   return buildUsageRowChips({
     providers: [
-      selected === 'system-default' ? gestaoReading : gabrielReading,
+      selected === 'system-default' ? gordonReading : garrettReading,
       reading('codex', 30, 9)
     ],
     accounts: 'all',
@@ -89,7 +89,7 @@ function chips(selected: 'system-default' | 'claude-gabriel') {
   })
 }
 
-function Bar({ selected }: { selected: 'system-default' | 'claude-gabriel' }) {
+function Bar({ selected }: { selected: 'system-default' | 'claude-garrett' }) {
   return (
     <div className="flex h-[22px] items-center gap-3 whitespace-nowrap border-t border-border bg-sidebar px-2 text-xs">
       <UsageUnitLabel display="used" />
@@ -115,8 +115,8 @@ export const fixedOrder = defineFixture({
     <div className="flex flex-col gap-2 bg-background p-3 text-xs text-muted-foreground">
       <span>Selected: {getSystemDefaultDisplayName(namedClaudeAccounts)}</span>
       <Bar selected="system-default" />
-      <span>Selected: {getAccountDisplayName(claudeGabriel)}</span>
-      <Bar selected="claude-gabriel" />
+      <span>Selected: {getAccountDisplayName(claudeGarrett)}</span>
+      <Bar selected="claude-garrett" />
     </div>
   )
 })

@@ -17,7 +17,7 @@ const native = (over: Partial<ProviderRateLimits> = {}): ProviderRateLimits => (
 const account = (over: Partial<NineRouterAccount> = {}): NineRouterAccount => ({
   id: 'r1',
   provider: 'claude',
-  label: 'Beyond',
+  label: 'Borage',
   window5h: { usedPercent: 3, resetAt: '2026-12-05T15:09:59.901Z' },
   window7d: { usedPercent: 94, resetAt: null },
   activeAgents: 1,
@@ -33,7 +33,7 @@ const reading = (accounts: NineRouterAccount[], reachable = true) => ({
 const chip = (over: Partial<UsageRowChip> = {}): UsageRowChip => ({
   id: 'claude:1',
   p: native(),
-  accountLabel: 'beyond',
+  accountLabel: 'borage',
   ...over
 })
 
@@ -57,13 +57,13 @@ it('updates the matching existing chip in place and adds none', () => {
   const out = applyNineRouterReadings(chips, reading([account()]), true, describe)
   expect(out).toHaveLength(2)
   expect(out[0]?.p.weekly?.usedPercent).toBe(94)
-  expect(out[0]?.note).toBe('Beyond/75')
+  expect(out[0]?.note).toBe('Borage/75')
   expect(out[1]).toBe(chips[1])
 })
 
 it('matches a provider chip with no visible label through its match label', () => {
   const out = applyNineRouterReadings(
-    [chip({ accountLabel: undefined, matchLabel: 'Beyond' })],
+    [chip({ accountLabel: undefined, matchLabel: 'Borage' })],
     reading([account()]),
     true,
     describe
@@ -75,10 +75,10 @@ it('matches a provider chip with no visible label through its match label', () =
 it('uses a saved account alias when the chip and 9router labels differ', () => {
   const out = applyNineRouterReadings(
     [chip({ accountKey: 'personal', accountLabel: 'Personal Claude' })],
-    reading([account({ id: 'router-gaps', label: 'GapsGames' })]),
+    reading([account({ id: 'router-glow', label: 'GlowGrove' })]),
     true,
     describe,
-    { 'claude:personal': 'router-gaps' }
+    { 'claude:personal': 'router-glow' }
   )
   expect(out[0]?.p.weekly?.usedPercent).toBe(94)
 })

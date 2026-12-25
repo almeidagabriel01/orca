@@ -57,7 +57,7 @@ const vps: ResourceHostSummary = {
   machine: {
     ...vpsHost.machine!,
     outsideQueue: [
-      { name: 'harvey-harvey-1', kind: 'container', cpu: 210, memory: 2.4 * GIB, processCount: 5 },
+      { name: 'hopper-hopper-1', kind: 'container', cpu: 210, memory: 2.4 * GIB, processCount: 5 },
       {
         name: 'node vitest',
         kind: 'command',

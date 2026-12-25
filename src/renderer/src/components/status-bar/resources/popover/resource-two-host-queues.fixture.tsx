@@ -37,7 +37,7 @@ const macQueue: HeavyCommandQueue = {
   controls: true,
   canStop: true,
   canMoveHost: true,
-  hostname: 'gabriel-mac',
+  hostname: 'garrett-mac',
   peers: [{ name: 'vps', alias: 'vps', hostname: 'vps-host' }],
   jobs: [
     job(301, 'Pallas', 'main', {
@@ -62,7 +62,7 @@ const vpsQueue: HeavyCommandQueue = {
   canStop: true,
   canMoveHost: true,
   hostname: 'vps-host',
-  peers: [{ name: 'Mac', alias: 'mac', hostname: 'gabriel-mac' }],
+  peers: [{ name: 'Mac', alias: 'mac', hostname: 'garrett-mac' }],
   jobs: [
     job(401, 'Tudo-Azul', 'main', {
       status: 'running',
@@ -87,7 +87,7 @@ const vpsQueue: HeavyCommandQueue = {
       queuedAt: NOW - 2 * MIN,
       startedAt: NOW - 2 * MIN,
       command: 'npm -w web run lint',
-      movedTo: { peer: 'Mac', alias: 'mac', hostname: 'gabriel-mac' }
+      movedTo: { peer: 'Mac', alias: 'mac', hostname: 'garrett-mac' }
     })
   ]
 }

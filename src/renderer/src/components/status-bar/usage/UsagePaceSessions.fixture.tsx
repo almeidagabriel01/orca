@@ -305,15 +305,15 @@ const MAC_NEVER_RAN: ProviderRateLimits = {
   usageMetadata: { failureKind: 'stale-token' }
 }
 
-function hostChips(gabriel: ProviderRateLimits): UsageRowChip[] {
-  const gestao: ProviderRateLimits = { ...AHEAD, session: null, weekly: win(32, 10_080, 4 * DAY) }
+function hostChips(garrett: ProviderRateLimits): UsageRowChip[] {
+  const gordon: ProviderRateLimits = { ...AHEAD, session: null, weekly: win(32, 10_080, 4 * DAY) }
   return buildUsageRowChips({
-    providers: [gabriel],
+    providers: [garrett],
     accounts: 'all',
     accountsByProvider: {
       claude: [
-        { key: 'g', selected: true, reading: null, name: { email: 'gabriel@example.com' } },
-        { key: 's', selected: false, reading: gestao, name: { email: 'gestao@example.com' } }
+        { key: 'g', selected: true, reading: null, name: { email: 'garrett@example.com' } },
+        { key: 's', selected: false, reading: gordon, name: { email: 'gordon@example.com' } }
       ]
     }
   })
@@ -355,7 +355,7 @@ function restoredAfter(agoMs: number): AccountReadingMemory {
     // A 5h session read 3h ago with 1h left has reset by now; the week has not.
     session: { ...AHEAD.session!, resetsAt: read + Math.min(agoMs, 4 * HOUR) - MIN }
   }
-  return new Map([['claude:gabriel@example.com', { p, host: 'vps' }]])
+  return new Map([['claude:garrett@example.com', { p, host: 'vps' }]])
 }
 
 export const hostSwitch = defineFixture({
@@ -370,7 +370,7 @@ export const hostSwitch = defineFixture({
           hostChips(MAC_NEVER_RAN),
           new Map([
             [
-              'claude:gabriel@example.com',
+              'claude:garrett@example.com',
               { p: { ...AHEAD, updatedAt: NOW - 20 * MIN }, host: 'vps' }
             ]
           ]),

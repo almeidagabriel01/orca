@@ -17,14 +17,14 @@ const VPS = `runtime:${ENV}` as const
 const PROJECT = 'github:pingdotgg/t3code'
 const macRepo: Repo = {
   id: '9b912da6-5868-4d7e-89a7-bef173f8b93a',
-  path: '/Users/me/DEV/Pessoal/t3code',
+  path: '/Users/me/DEV/Pasture/t3code',
   displayName: 't3code',
   badgeColor: '',
   addedAt: 1
 }
 const vpsRepo: Repo = {
   id: '06f9be1b-9595-4c16-b472-418cf5ba135c',
-  path: '/home/me/projects/pessoal/t3code',
+  path: '/home/me/projects/pasture/t3code',
   displayName: 't3code',
   badgeColor: '',
   addedAt: 1,

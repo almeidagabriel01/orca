@@ -68,17 +68,17 @@ describe('usage account labels', () => {
     })
     expect(
       resolveUsageAccountLabels([
-        entry('a', { email: 'gabriel@beyond.dev' }),
-        entry('b', { email: 'gabriel@other.io' }),
+        entry('a', { email: 'garrett@borage.dev' }),
+        entry('b', { email: 'garrett@other.io' }),
         entry('c', { email: 'ops@other.io' })
       ])
-    ).toEqual(['gabriel@beyond', 'gabriel@other', 'ops'])
+    ).toEqual(['garrett@borage', 'garrett@other', 'ops'])
     expect(
       resolveUsageAccountLabels([
-        entry('a', { displayName: 'gabriel', email: 'x@beyond.dev' }),
-        entry('b', { email: 'gabriel@other.io' })
+        entry('a', { displayName: 'garrett', email: 'x@borage.dev' }),
+        entry('b', { email: 'garrett@other.io' })
       ])
-    ).toEqual(['gabriel', 'gabriel@other'])
+    ).toEqual(['garrett', 'garrett@other'])
   })
 })
 
@@ -95,7 +95,7 @@ describe('per-account usage rows', () => {
       },
       {
         id: 'side',
-        email: 'gabriel@side.dev',
+        email: 'garrett@side.dev',
         managedAuthPath: '/s',
         authMethod: 'subscription-oauth',
         ...saved
@@ -145,7 +145,7 @@ describe('per-account usage rows', () => {
       usageChips.map(({ id, accountLabel, selected }) => ({ id, accountLabel, selected }))
     ).toEqual([
       { id: 'claude', accountLabel: 'Work', selected: true },
-      { id: 'claude:side', accountLabel: 'gabriel', selected: false },
+      { id: 'claude:side', accountLabel: 'garrett', selected: false },
       { id: 'codex', accountLabel: 'dev@alpha', selected: true },
       { id: 'codex:beta', accountLabel: 'dev@beta', selected: false }
     ])
@@ -214,15 +214,15 @@ describe('per-account usage rows', () => {
       providers: [liveClaude],
       accounts: 'all',
       localRosters: {
-        claude: { accounts: [], activeAccountId: null, systemDefaultEmail: 'gabriel@home.dev' }
+        claude: { accounts: [], activeAccountId: null, systemDefaultEmail: 'garrett@home.dev' }
       }
     })
     expect(
       usageChips.map(({ id, accountLabel, selected }) => [id, accountLabel, selected])
     ).toEqual([
-      ['claude', 'gabriel@home', true],
+      ['claude', 'garrett@home', true],
       ['claude:work', 'Work', false],
-      ['claude:side', 'gabriel@side', false]
+      ['claude:side', 'garrett@side', false]
     ])
   })
 
@@ -335,7 +335,7 @@ describe('per-account usage rows', () => {
           activeAccountId: null,
           selectedAccountId: null,
           currentAccount: {
-            email: 'gabriel@gmail.com',
+            email: 'garrett@gmail.com',
             subject: 'sub-1',
             authMethod: 'oauth',
             identityKnown: true
@@ -362,10 +362,10 @@ describe('per-account usage rows', () => {
     ).toEqual([
       {
         id: 'antigravity',
-        accountLabel: 'gabriel',
+        accountLabel: 'garrett',
         selected: true,
         accountKey: 'system-default',
-        accountIdentity: 'antigravity:gabriel@gmail.com'
+        accountIdentity: 'antigravity:garrett@gmail.com'
       }
     ])
   })

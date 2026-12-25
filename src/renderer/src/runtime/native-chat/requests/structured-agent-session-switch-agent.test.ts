@@ -19,7 +19,7 @@ describe('switchStructuredAgentSessionAgent', () => {
     call.mockResolvedValueOnce(refusal('turnActive'))
     const outcome = await switchStructuredAgentSessionAgent({ kind: 'local' }, 's', 1, {
       agent: 'claude',
-      accountChoice: 'beyond'
+      accountChoice: 'borage'
     })
     expect(outcome).toMatchObject({ kind: 'failed', turnRunning: true })
   })

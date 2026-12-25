@@ -38354,6 +38354,14 @@
       "macPrepRetryMaxS": {
         "label": "Maior espera entre tentativas no Mac",
         "description": "A espera entre tentativas nunca passa disto, e o job nunca desiste do Mac."
+      },
+      "macMoveRepos": {
+        "label": "Repositórios que o dono pode mandar ao Mac",
+        "description": "Um padrão (regex) da URL do origin por linha. O e2e só vai ao Mac a partir destes repositórios, e o move-host do dono neles leva também comandos que publicam."
+      },
+      "macBack": {
+        "label": "Trazer jobs de volta do Mac",
+        "description": "O job enviado que ainda espera na fila do Mac volta quando há vaga aqui, salvo previsão real de terminar antes lá. Ele pode ir de novo depois de macAgainS."
       }
     },
     "paramGroups": {

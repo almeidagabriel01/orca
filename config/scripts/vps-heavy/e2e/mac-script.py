@@ -112,6 +112,25 @@ exec sleep 60
             (repo / ".env").write_text("X=1\n"); (home / ".ssh").mkdir(exist_ok=True); (home / "outra").mkdir(exist_ok=True); stays(word, *sh(c))
         (repo / ".env").unlink()
     check("publicação, produto, código, serviço, segredo e saída sem volta ficam", closed_list)
+    def only_installs():  # o que ele faz de útil fica no outro host: o verde não valeria aqui
+        ci = f"R={repo}\ncd $R && npm ci --prefer-offline --no-audit\ncd $R/agent && npm ci\n"; (repo / "scripts").mkdir(exist_ok=True); (repo / "scripts/monta.sh").write_text("set -e\nnpm ci\n(cd agent && uv sync)\n"); (repo / "scripts/testa.sh").write_text("npx vitest run\n")
+        (repo / "package.json").write_text(json.dumps({"scripts": {"prepara": "npm ci && npx prisma generate", "test": "vitest run", "tudo": "npm ci && npm run test"}}))
+        for c in ("npm ci --no-audit && ls -d agent/node_modules || (cd agent && npm ci --no-audit)", "npm ci; echo \"pronto; npm test\"", "npm ci && test -d node_modules/vitest && ls node_modules/.bin/jest", "for d in . agent; do (cd $d && npm ci); done", "npm --prefix agent ci && du -sh agent", "npm i -D vitest",
+                  "npx prisma generate", "npm run prepara", "bash scripts/monta.sh", "npm ci && chmod +x scripts/testa.sh", "docker build -t x . && docker images", "cargo build && ls target", "git fetch origin && git log -1", "npm ci && node -v", "scripts/supabase-local.sh run -- npm ci", "npm ci && ./nao-lido"): stays("fica nesta máquina", *sh(c))
+        for n, body in (("inst.sh", ci), ("inst-e-ve.sh", ci + "ls -d node_modules && echo 'npm test'\ncat <<X\nnpx vitest run\nX\n"), ("sobe.sh", "docker compose up -d\nsleep 3\n"), ("git.sh", "git stash\ngit checkout main\n"), ("dentro.sh", f"bash {out_dir}/inst.sh\n")): stays("fica nesta máquina", "bash", script(n, body))
+        for c in ("npm ci && npm test", "npm ci && npx tsc --noEmit", "npm ci && npm run lint", "[ -d node_modules ] || npm ci; npx vitest run", "npm ci && bash scripts/testa.sh", "npm run tudo", "uv sync && uv run pytest -q", "npm ci && node ferramenta.js", "npm ci && npm run build", "cargo build && cargo test", "ls agent", "node ferramenta.js"): goes(*sh(c))
+        goes("bash", script("inst-testa.sh", ci + "run() { \"$@\"; }\nrun npx vitest run\n")); goes("bash", script("sobe-testa.sh", "docker compose up -d\nnpx vitest run\n"))
+        for f in ("scripts/monta.sh", "scripts/testa.sh", "package.json"): (repo / f).unlink()
+    check("só instala, liga serviço ou mexe no git, no comando ou num script: fica; se também testa: vai", only_installs)
+    def old_results():  # saída de teste velha, fora do .gitignore: não viaja nem pesa na previsão, salvo se o comando a cita
+        d = repo / "test-results-velho"; d.mkdir(); (d / "trace.zip").write_bytes(b"\0" * 3_000_000); (repo / "dado-novo.bin").write_bytes(b"\0" * 1_000_000)
+        src = lambda *c: s["mac_source"](s["native_conf"](), list(c), {"cwd": str(repo), "argv": list(c), "command": " ".join(c)}); a, b = src("sh", "check.sh"), src(*sh("ls test-results-velho; sh check.sh"))
+        with tempfile.TemporaryFile() as f: s["mac_pack"](s["native_conf"](), a, f); small = f.tell()
+        with tempfile.TemporaryFile() as f: s["mac_pack"](s["native_conf"](), b, f); full = f.tell()
+        assert 1_000_000 < small < 2_000_000 and full > 4_000_000 and a["sendB"] == 1_000_000 + a["sendB"] % 1_000_000 and b["sendB"] - a["sendB"] == 3_000_000 and b["setupS"] >= a["setupS"], (small, full, a["sendB"], b["sendB"], a["setupS"], b["setupS"])
+        assert s["mac_setup"](s["native_conf"](), {**a, "sendB": 200 << 20}) - s["mac_setup"](s["native_conf"](), {**a, "sendB": 0}) > 30
+        (d / "trace.zip").unlink(); d.rmdir(); (repo / "dado-novo.bin").unlink()
+    check("saída de teste velha não viaja, e o que viaja conta na previsão", old_results)
     def outside_effect():  # formas que os agentes usam de verdade
         (repo / "empurra.py").write_text("import subprocess\nsubprocess.run(['git', 'push'])\n"); (repo / "posta.mjs").write_text("await fetch('https://api.example.com/x', { method: 'POST' })\n"); (repo / "local.mjs").write_text("await fetch('http://localhost:3000/x', { method: 'POST' })\n")
         (repo / "sobe.sh").write_text("npx vercel --prod\n")

@@ -4074,6 +4074,12 @@ ROOT_OPT = re.compile(r"(?:^|\s)--root(?:=|\s+)[\"']?$")  # só a raiz de um exe
 CODE_FILE = re.compile(r"\.(?:[cm]?[jt]sx?|json|py|ya?ml|toml)$")  # o que o executor de testes carrega; .sh e .log soltos na pasta não
 FOLDER_SECRET = re.compile(r".*\.env$|.*(?:service[-_]?account|client[-_]?secret).*\.json$|secrets?(?:\.\w+)+$|tokens?\.json$", re.I)  # numa pasta, ninguém citou o arquivo
 
+OLD_RUN = re.compile(r"(?:^|/)(test-results[\w-]*|playwright-report[\w-]*|blob-report|\.nyc_output)/")
+def tree_files(top, text=""):  # (mudados, novos) da worktree que viajam: sem segredo e sem saída de teste que o comando não cita
+    z = lambda *a: [os.fsdecode(x) for x in subprocess.run(["git", "--no-optional-locks", "-C", top, *a], capture_output=True, timeout=60, stdin=subprocess.DEVNULL, check=True).stdout.split(b"\0") if x]
+    new = [p for p in z("ls-files", "-o", "--exclude-standard", "-z") if not SECRET.match(os.path.basename(p)) and not FOLDER_SECRET.match(os.path.basename(p)) and not ((m := OLD_RUN.search(p)) and m[1] not in text)]
+    return z("diff", "--name-only", "--no-renames", "--ignore-submodules", "-z", "HEAD"), new
+def size_of(top, names): return sum(os.lstat(f).st_size for p in names if os.path.isfile(f := os.path.join(top, p)))
 def not_sent(top, paths):  # {caminho: a parte dele que o git ignora ou que é link para fora da worktree}
     cut, real = {}, os.path.realpath(top) + "/"
     for p in paths:
@@ -4258,6 +4264,31 @@ IN_BOX = re.compile(r"\bdocker\s+(?:exec|start|restart|cp|logs|inspect)\s")
 LOCAL_PORT = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\]):(\d{2,5})(?!\d)")
 SERVICE_STEP = r"(?:\S*supabase\S*|docker(?:[ -]compose)?(?:\s+-\S+(?:\s+\S+\.ya?ml)?)*|podman)\s+(?:up|down|start|stop|restart|pull|rm)\b.*"
 PRODUCT_STEP = re.compile(r"(?:(?:npm|pnpm|yarn|bun)\s+(?:ci|i|install|add|rebuild|update)\b.*|uv\s+(?:sync|venv|pip|add|lock)\b.*|pip3?\s+install\b.*|poetry\s+install\b.*|(?:npx\s+)?playwright\s+install\b.*|rm\s.*|" + SERVICE_STEP + ")", re.S)
+INSTALLS = re.compile(r"(?:^|\s)(?:(?:npm|pnpm|yarn|bun)(?:\s+(?:-C|--prefix|--dir|--cwd|--filter)[\s=]\S+|\s+-\S+)*\s+(?:ci|i|install|add|rebuild|update|link|dedupe)(?![\w:-])|yarn\s*$|uv\s+(?:sync|venv|pip|add|lock)\b|(?:pip3?|pipx|poetry|pod|bundle|composer|brew|apt|apt-get|playwright|go|cargo|gem)\s+(?:-\S+\s+)*(?:install|fetch|mod)\b|(?:cargo|go)\s+build\b"
+                      r"|python[\d.]*\s+-m\s+(?:venv|pip)\b|virtualenv\s|prisma\s+generate\b|patch-package\b|docker\s+(?:build|buildx|load|tag|volume|network)\b|git\s+(?:-C\s+\S+\s+)?(?:commit|add|merge|rebase|cherry-pick|reset|stash|pull|fetch|tag|worktree|switch|checkout)\b|" + SERVICE_STEP + ")", re.S)  # o efeito fica no host em que roda, e não volta
+LOOKS = re.compile(r"(?:cd|ls|test|\[\[?|echo|printf|cat|grep|rg|du|df|wc|stat|file|find|which|type|command\s+-v|pwd|mkdir|rmdir|rm|cp|mv|ln|touch|chmod|head|tail|sort|uniq|sed|awk|tee|cut|tr|jq|read|wait|trap|exit|return|set|shift|export|local|readonly|declare|source\s+\S*activate|date|sleep|kill|true|false|:"
+                   r"|(?:node|npm|npx|pnpm|yarn|bun|python[\d.]*)\s+(?:-v|-V|--version|-e|-p|-c|ls|list|why|config|cache|root|prefix|view|outdated)|git|docker|time\s*$)(?=\s|$)")
+WORKS = re.compile(r"(?:^|[\s/])(?:vitest|jest|mocha|ava|cypress|pytest|unittest|tox|nox|(?:vue-)?tsc|eslint|oxlint|oxfmt|biome|prettier|stylelint|knip|ruff|black|mypy|pyright|shellcheck|maestro|detox|lighthouse|hyperfine|vite|next|expo|webpack|rollup|turbo|nx|playwright\s+test|(?:go|cargo)\s+(?:test|vet|run|check|clippy|bench)|(?:bun|deno)\s+(?:test|run))(?=\s|$)"
+                   r"|(?:^|\s)(?:\S*/)?(?:node|tsx|ts-node|bun|deno|python[\d.]*)\s+(?:-\S+\s+)*[\w./$@{}+-]+\.(?:[cm]?[jt]sx?|py)\b|(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:-\S+\s+)*[\w:.-]*(?:test|lint|check|type|tsc|build|e2e|spec|bench|verify|valid|cover|smoke)", re.S)
+def shell_steps(code):  # os comandos de um texto de shell, um a um, sem o que está em echo e em <<X
+    code = re.sub(r"<<-?\s*[\"']?(\w+)[\"']?([^\n]*)\n.*?\n\s*\1(?=\s|$)", r"\2", code.replace("\\\n", " "), flags=re.S)
+    code = re.sub(r"\b(?:echo|printf)\s+(?:\"[^\"]*\"|'[^']*'|[^\s;&|\"')]+|[ \t]+(?![;&|]))*", "echo ", code)
+    for x in re.split(r"&&|\|\||[;\n|(){}]|(?<!>)&(?!>)", code):
+        x = re.sub(r"^(?:(?:if|then|else|elif|do|while|until|!|time|env|nohup|exec|sudo|nice|timeout\s+\S+|(?:\S*/)?(?:ba|z|da)?sh\s+-\w*c|\S*supabase\S*\.sh\s+run(?:\s+--)?|\w+=(?:\"[^\"]*\"|'[^']*'|\S*))(?:\s+|$)|[\"'])+", "", x.strip()).strip()
+        if x: yield x
+def only_here(cmd, texts, cwd):  # o job instala, liga serviço ou mexe no git, e nada mais que se reconheça: o passo que deixa o resultado só no outro host, ou "". Na dúvida, fica
+    named = {os.path.basename(p): c for _, sh, c, _, p in texts if sh and p and not re.search(r"supabase[^/]*\.sh$", p)}; todo, seen, hit = [cmd], set(), ""
+    while todo:
+        code = todo.pop()
+        if code in seen: continue
+        seen.add(code)
+        for x in shell_steps(code):
+            if m := INSTALLS.search(x): hit = hit or " ".join(m[0].split())[:40]; continue
+            if LOOKS.match(x): continue
+            todo += [c for n, c in named.items() if re.search(rf"(?:^|[\s/\"'])" + re.escape(n) + r"(?=[\s\"']|$)", x)]
+            if body := npm_bodies(x, cwd): todo.append(body)
+            elif WORKS.search(x): return ""
+    return hit
 QUIET_STEP = re.compile(r"(?:cd|echo|export|set|true|:|\w+=\S*|sleep|date|tail|head)\b.*|\w+=\S*", re.S)
 GIT_WRITE = re.compile(r"(?:^|[\s;&|(])git\s+(?:-C\s+\S+\s+)?(?:commit|add|merge|rebase|cherry-pick|reset|stash|pull|fetch|tag|worktree|switch)\b")
 READS_KEY = re.compile(r"dotenv|loadEnvFile|(?:environ|getenv|process\.env)\W{0,3}\w*(?:API_KEY|TOKEN|SECRET)")
@@ -4425,6 +4456,7 @@ def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não
         steps = [re.sub(r"^(?:\w+=\S*\s+)+(?=\w)", "", x.strip().strip("\"'")) for x in re.split(r"&&|\|\||[;\n|]", re.sub(r"^\s*(?:ba|z)?sh\s+-l?c\s+", "", cmd))]
         steps = [x for x in steps if x and not QUIET_STEP.fullmatch(x)]
         if steps and all(PRODUCT_STEP.fullmatch(x) for x in steps) or any(re.fullmatch(SERVICE_STEP, x, re.S) for x in steps): return "o resultado fica nesta máquina (instala, ou liga um serviço)"
+        if hit := only_here(cmd, texts, cwd): return f"o resultado fica nesta máquina (só instala, liga serviço ou muda o git: {hit})"
         if GIT_WRITE.search(cmd) or any(re.search(r"\bgit\s+(?:commit|merge|rebase|cherry-pick)\b", c) and not re.search(r"\bgit\s+(?:init|clone)\b|mktemp", c) for c in mine): return "o resultado fica nesta máquina (muda o git)"
     if hit := LOCAL_ONLY.search(every): return f"usa {hit[0].strip(' ;&|(')}, que o Mac não tem"
     if not OWN_STACK.search(every) and not one_proc(cmd):  # tsc e lint não usam serviço
@@ -4463,7 +4495,7 @@ def mac_stay(conf, argv, job, why):  # "motivo. Conserto: ..." para quem lançou
 def mac_setup(conf, m):  # segundos de preparo, agora: um espelho quente (mesmas dependências, livre e ainda não apagado lá), ou o último criado do zero neste repositório
     st, now = state_json("mac-setup.json"), time.time()
     warm = [v["s"] for s, v in st.items() if s.startswith(m["key"] + "/s") and v["stamp"] == m["stamp"] and not v.get("gone") and now - v.get("at", now) < conf["macMirrorDays"] * 86400 and not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock")]
-    return m["getS"] + (min(warm) if warm else (st.get("_cold", {}).get(m["key"]) or conf["macColdS"]) if m["stamp"] else 20)
+    return m["getS"] + int(get_s(m.get("sendB", 0))) + (min(warm) if warm else (st.get("_cold", {}).get(m["key"]) or conf["macColdS"]) if m["stamp"] else 20)
 def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
         if why is not None: why.append(reason)
@@ -4501,10 +4533,12 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     except re.error: sim = True
     miss = mac_missing(top, head, (hit.get("have") or []) + mac_heads(mkey))
     get = int(get_s(miss, "origin" if miss and by_origin(conf, miss) else "vps"))
-    return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
+    try: send_b = size_of(top, [p for x in tree_files(top, text) for p in x]) + size_of("/", [*plan["files"].values(), *plan["own"].values()]) if head == git_out(top, "rev-parse", "HEAD") else 0
+    except (OSError, subprocess.SubprocessError): send_b = 0
+    return {"peer": peer, "url": url, "top": top, "head": head, "text": text, "sendB": send_b, "rel": rel, "install": install, "key": mkey, "job": key,
             **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "venvs")}, "sim": sim, "argv": list(argv),
             "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
-            "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get})}
+            "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get, "sendB": send_b})}
 
 def mac_heads(key): return [v["head"] for k, v in state_json("mac-setup.json").items() if k.startswith(key + "/s") and v.get("head")]  # commits que os espelhos deste repositório já receberam
 def known_here(top, have):  # dos commits que o Mac tem, os que existem aqui
@@ -4542,10 +4576,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
         r = subprocess.run(["git", "--no-optional-locks", "-C", top, *a], capture_output=True, timeout=conf["macPrepTimeoutS"], stdin=subprocess.DEVNULL, check=True)
         return [os.fsdecode(x) for x in r.stdout.split(b"\0") if x]
     same = src["head"] == git_out(top, "rev-parse", "HEAD")  # a árvore daqui só vale para o commit do job
-    changed = z("diff", "--name-only", "--no-renames", "--ignore-submodules", "-z", "HEAD") if same else []
-    # segredo não ignorado por descuido também não vai
-    new = [p for p in (z("ls-files", "-o", "--exclude-standard", "-z") if same else [])
-           if not SECRET.match(os.path.basename(p)) and not FOLDER_SECRET.match(os.path.basename(p))]
+    changed, new = tree_files(top, src["text"]) if same else ([], [])
     here = [p for p in changed + new if os.path.lexists(os.path.join(top, p)) and not os.path.isdir(os.path.join(top, p)) or os.path.islink(os.path.join(top, p))]
     deleted = [p for p in changed if not os.path.lexists(os.path.join(top, p))]
     if sum(os.lstat(os.path.join(top, p)).st_size for p in here) > conf["macMaxMB"] << 20: raise ValueError("árvore grande demais")
@@ -6029,7 +6060,7 @@ def mac_elig(conf, argv, d):  # uma vez, na entrada: (dados da ida, None), ou (N
         (not moves and not conf["macMoveAll"], "macMoveAll desligado")) if on), None)
     if stay: return None, stay
     why = []; src = mac_source(conf, argv, d, why)
-    return ({**{k: src[k] for k in ("url", "key", "stamp", "getS", "sim", "docker", "job")}, "proj": proj_of(d.get("cwd") or os.getcwd()), "verify": not moves}, None) if src else (None, (why or ["o espelho não serve para este job"])[0])
+    return ({**{k: src[k] for k in ("url", "key", "stamp", "getS", "sendB", "sim", "docker", "job")}, "proj": proj_of(d.get("cwd") or os.getcwd()), "verify": not moves}, None) if src else (None, (why or ["o espelho não serve para este job"])[0])
 def home_first(conf, d, at, now):  # motivo de ficar: com previsão de verdade dos dois lados, termina antes aqui
     e = est_of(d)
     if not e.get("samples") or not at or critical_overload() or brake_over(): return None

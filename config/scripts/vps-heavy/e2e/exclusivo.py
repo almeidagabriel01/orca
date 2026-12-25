@@ -163,4 +163,18 @@ def tests():
         assert not any("exclusivo" in x for x in bad([{"status": "running", "exclusive": False}, {"status": "running", "exclusive": True, "stuck": {"since": 1}}]))
     check("a VPS não manda job para o Mac com exclusivo lá", mac)
 
+    def probe():  # a sonda lê o `ps` do Mac: o texto dos próprios scripts da fila cita simulador e não é um
+        home = Path(tempfile.mkdtemp()); g = world().g; py = "/Applications/Xcode.app/Contents/Resources/Python.app/Contents/MacOS/Python"
+        def sims(*rows):
+            (home / "ps").write_text("#!/bin/sh\ncat <<'X_X'\n" + "\n".join(rows) + "\nX_X\n"); (home / "ps").chmod(0o755)
+            q = {"locks": [], "rx": g["MAC_SIM_RX"], "client": g["TUNE_DEF"]["simUseRx"], "clientPct": 1, "going": {"all": 0, "n": 0, "group": {}, "mem": 0, "cpu": 0}, "jobs": [{"pid": "1", "need": 0, "cpu": 0, "group": "", "fast": False, "ports": [], "sim": True, "docker": None}]}
+            p = subprocess.run([sys.executable, "-c", g["MAC_READY"]], input=json.dumps(q), env={**os.environ, "HOME": str(home), "PATH": f"{home}:{os.environ['PATH']}"}, capture_output=True, text=True)
+            return [x for x in json.loads(p.stdout)["bad"]["1"] if "simulador" in x]
+        sent = {k: v for k, v in g.items() if k.startswith("MAC_") and isinstance(v, str) and "\nimport " in v}; assert len(sent) == 4, list(sent)
+        for k, v in sent.items():
+            for host in (f"{py} -c ", "zsh -c python3 -c '"): assert not sims("  7.5 " + host + v.replace("\n", "\\012") + " simctl gradle connected"), k
+        assert not sims(f"  2.0 {py} /Users/x/.local/bin/heavy --moved-from y -- npx detox test")
+        assert sims("  2.0 xcodebuild test -scheme X") and sims("  0.0 /opt/android/qemu-system-aarch64 -avd x") and sims(f"  2.0 {py} /Users/x/heavy.py flutter test")
+    check("a sonda do Mac não toma processo da própria fila por simulador", probe)
+
 if __name__ == "__main__": tests(); sys.exit(1 if reserva.FAILED else 0)

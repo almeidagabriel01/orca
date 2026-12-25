@@ -69,6 +69,10 @@ esac
         p.terminate(); done(p)
         assert "gravou" in (row.get("macWhy") or ""), row.get("macWhy")
     check("arquivo que não pode voltar: o verde vale, e o comando não volta a ir", again)
+    def by_link():  # citado, mas por um link: não volta, o verde vale, e da próxima vez roda aqui
+        os.symlink(out_dir, home / "atalho"); f = home / "atalho/z.txt"; rc, out, err = done(run(str(f))); assert rc == 0 and "onde=mac" in out and "z.txt" in err and not f.exists(), (rc, out, err[-700:])
+        bad = json.loads((state / "mac-bad.json").read_text()); assert any("z.txt" in json.dumps(v, ensure_ascii=False) for v in bad.values()), bad
+    check("arquivo citado por um link: não volta, e o comando roda aqui da próxima vez", by_link)
     def old_date():  # o job grava com data antiga (cp -p)
         f = out_dir / "data-antiga.txt"; f.write_text("velho\n")
         rc, out, err = done(run("--velho", str(f)))

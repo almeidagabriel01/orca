@@ -152,6 +152,7 @@ def main(t):
     trip.touch(); ok("a vaga de quem volta do Mac fica guardada na viagem", turn() == "wait")
     ok("ele já começou no Mac: não volta, e a vaga é dos outros", turn(macRanAt=now) == "first")
     os.utime(trip, (now - 999, now - 999)); ok("viagem que não terminou no prazo não segura a vaga", turn() == "first")
+    ok("quem largou o preparo do Mac tem a vaga guardada até começar", turn(status="waiting", macDropAt=now) == "wait" and s["tick"](str(os.getpid())) == "first" and turn(status="waiting", macDropAt=now - 999) == "first")
     trip.unlink(); ok("sem volta marcada, nada é guardado", turn() == "first"); coming.unlink(); (state / "config/max-jobs").unlink(); s["alive"], s["is_wrapper"] = live, wrap
     # quantos e2e juntos: pela máquina, não por um número fixo
     e2e = lambda pid, cmd="bash scripts/web.sh", **kw: {"pid": pid, "status": "running", "group": "e2e", "startedAt": time.time() - 900, "command": cmd, "cwd": str(repo),

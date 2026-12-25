@@ -37,7 +37,7 @@ const queue: HeavyCommandQueue = {
       slot: 1,
       queuedAt: NOW - 14 * MIN,
       startedAt: NOW - 12 * MIN,
-      cwd: '/home/dev/actions-runner-3/_work/ProOps/ProOps',
+      cwd: '/home/dev/actions-runner-3/_work/Pallas/Pallas',
       command: 'pnpm vitest run --project financial'
     }),
     job(4102, {
@@ -45,35 +45,35 @@ const queue: HeavyCommandQueue = {
       slot: 2,
       queuedAt: NOW - 9 * MIN,
       startedAt: NOW - 6 * MIN,
-      cwd: '/home/dev/actions-runner-1/_work/Personal-ProOps-app/Personal-ProOps-app',
+      cwd: '/home/dev/actions-runner-1/_work/Personal-Pallas-app/Personal-Pallas-app',
       command: 'pnpm lint && pnpm typecheck'
     }),
     waiter(
       4103,
       1,
       8,
-      '/home/dev/actions-runner-2/_work/ProOps/ProOps',
-      'GitHub Actions · ProOps Test Suite / e2e-financial: pnpm playwright test e2e/financial'
+      '/home/dev/actions-runner-2/_work/Pallas/Pallas',
+      'GitHub Actions · Pallas Test Suite / e2e-financial: pnpm playwright test e2e/financial'
     ),
     waiter(
       4104,
       2,
       6,
-      '/home/dev/projects/Personal-ProOps-app',
-      'pnpm build --filter Personal-ProOps-app'
+      '/home/dev/projects/Personal-Pallas-app',
+      'pnpm build --filter Personal-Pallas-app'
     ),
     waiter(
       4105,
       3,
       4,
-      '/home/dev/actions-runner-3/_work/ProOps/ProOps',
-      'GitHub Actions · ProOps Test Suite / unit: pnpm vitest run'
+      '/home/dev/actions-runner-3/_work/Pallas/Pallas',
+      'GitHub Actions · Pallas Test Suite / unit: pnpm vitest run'
     ),
-    waiter(4106, 4, 2, '/home/dev/projects/ProOps', 'docker compose build api worker'),
+    waiter(4106, 4, 2, '/home/dev/projects/Pallas', 'docker compose build api worker'),
     job(4107, {
       direct: true,
       queuedAt: NOW - MIN,
-      cwd: '/home/dev/projects/ProOps/infra',
+      cwd: '/home/dev/projects/Pallas/infra',
       command: 'flock ~/.cache/vps-heavy/lock terraform plan'
     })
   ]

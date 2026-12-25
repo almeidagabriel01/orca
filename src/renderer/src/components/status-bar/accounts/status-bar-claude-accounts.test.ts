@@ -40,10 +40,10 @@ describe('Claude status switcher own login', () => {
       buildClaudeStatusSwitchGroups({ accounts: [], activeAccountId: null, ...state }, HOST)[0]
         .targets[0]
     expect(
-      own({ systemDefaultEmail: 'p@example.com', systemDefaultDisplayName: 'ProOps' })
+      own({ systemDefaultEmail: 'p@example.com', systemDefaultDisplayName: 'Pallas' })
     ).toMatchObject({
       id: null,
-      label: 'ProOps',
+      label: 'Pallas',
       active: true
     })
     expect(own({}).label).toBe("This computer's login")

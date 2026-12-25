@@ -40,11 +40,11 @@ const macQueue: HeavyCommandQueue = {
   hostname: 'gabriel-mac',
   peers: [{ name: 'vps', alias: 'vps', hostname: 'vps-host' }],
   jobs: [
-    job(301, 'ProOps', 'main', {
+    job(301, 'Pallas', 'main', {
       status: 'running',
       slot: 1,
       startedAt: NOW - 8 * MIN,
-      command: 'xcodebuild -scheme ProOps build'
+      command: 'xcodebuild -scheme Pallas build'
     }),
     job(302, 't3code', 'feature-ui', { position: 1, command: 'pnpm test' }),
     job(303, 'Tudo-Azul', 'main', {
@@ -81,7 +81,7 @@ const vpsQueue: HeavyCommandQueue = {
       command: 'vps-heavy --group orca-check pnpm typecheck'
     }),
     job(404, 'Tudo-Azul', 'hotfix', { position: 2, command: 'npx playwright test' }),
-    job(405, 'ProOps', 'main', { position: 3, command: 'pnpm build' }),
+    job(405, 'Pallas', 'main', { position: 3, command: 'pnpm build' }),
     job(406, 'Tudo-Azul', 'main', {
       status: 'moved',
       queuedAt: NOW - 2 * MIN,
@@ -182,7 +182,7 @@ export const runOnMacMenuNarrow = defineFixture({ ...runOnMacMenu, width: 352 })
 export const runOnBlockedMenu = defineFixture({
   width: 512,
   render: () => <CardsWithCannedMoves />,
-  interact: openMenuOf('xcodebuild -scheme ProOps build')
+  interact: openMenuOf('xcodebuild -scheme Pallas build')
 })
 
 export const runOnBlockedMenuNarrow = defineFixture({ ...runOnBlockedMenu, width: 352 })

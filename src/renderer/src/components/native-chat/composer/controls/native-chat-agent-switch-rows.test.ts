@@ -30,7 +30,7 @@ describe('accountMenuModel Claude accounts', () => {
       }
     ],
     activeAccountId,
-    ...(systemDefaultEmail ? { systemDefaultEmail, systemDefaultDisplayName: 'ProOps' } : {})
+    ...(systemDefaultEmail ? { systemDefaultEmail, systemDefaultDisplayName: 'Pallas' } : {})
   })
   const model = (accounts: ReturnType<typeof claude>, choice?: string) =>
     accountMenuModel({
@@ -53,11 +53,11 @@ describe('accountMenuModel Claude accounts', () => {
   it('follows the host as the own login row, selected and badged', () => {
     const m = model(claude(null, 'p@example.com'))
     expect(summary(m)).toEqual([
-      ['ProOps', true, true],
+      ['Pallas', true, true],
       ['Beyond', false, false],
       ['9router', false, false]
     ])
-    expect(m.currentLabel).toBe('ProOps')
+    expect(m.currentLabel).toBe('Pallas')
     expect(m.rows[0]?.target).toEqual({
       agent: 'claude',
       accountChoice: 'system'
@@ -66,13 +66,13 @@ describe('accountMenuModel Claude accounts', () => {
 
   it("follows the host's saved selection; a pinned chat keeps the badge on the default", () => {
     expect(summary(model(claude('beyond', 'p@example.com')))).toEqual([
-      ['ProOps', false, false],
+      ['Pallas', false, false],
       ['Beyond', true, true],
       ['9router', false, false]
     ])
     const pinned = model(claude(null, 'p@example.com'), 'beyond')
     expect(summary(pinned)).toEqual([
-      ['ProOps', false, true],
+      ['Pallas', false, true],
       ['Beyond', true, false],
       ['9router', false, false]
     ])

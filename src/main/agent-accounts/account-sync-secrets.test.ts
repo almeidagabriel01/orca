@@ -103,7 +103,7 @@ describe('account secret sync', () => {
 
   it('writes access-only Claude tokens to macOS Keychain for system and managed accounts', async () => {
     const kc = new Map<string | undefined, string>([
-      [undefined, claude(500, 'stale-rt', { organizationUuid: 'org-proops' })]
+      [undefined, claude(500, 'stale-rt', { organizationUuid: 'org-pallas' })]
     ])
     const mac = setup({ keychain: kc, writableKeychain: true })
     const out = await mac.sync.apply({
@@ -113,7 +113,7 @@ describe('account secret sync', () => {
         {
           provider: 'claude',
           accountId: CLAUDE_SYSTEM_DEFAULT_SYNC_ID,
-          contents: claude(2000, 'owner-rt', { organizationUuid: 'org-proops' }),
+          contents: claude(2000, 'owner-rt', { organizationUuid: 'org-pallas' }),
           updatedAt: 2000
         },
         {
@@ -133,7 +133,7 @@ describe('account secret sync', () => {
   it('sheds follower refreshToken once owner confirms same freshness and blocks system identity mismatch', async () => {
     const { homes, sync } = setup()
     const sysFile = join(homes.sys, '.credentials.json')
-    writeFileSync(sysFile, claude(1500, 'local-rt', { organizationUuid: 'org-proops' }), {
+    writeFileSync(sysFile, claude(1500, 'local-rt', { organizationUuid: 'org-pallas' }), {
       mode: 0o600
     })
     const mismatch = await sync.apply({
@@ -158,7 +158,7 @@ describe('account secret sync', () => {
         {
           provider: 'claude',
           accountId: CLAUDE_SYSTEM_DEFAULT_SYNC_ID,
-          contents: claude(1500, 'local-rt', { organizationUuid: 'org-proops' }),
+          contents: claude(1500, 'local-rt', { organizationUuid: 'org-pallas' }),
           updatedAt: 1500
         }
       ]

@@ -35,13 +35,13 @@ it('matches a unique normalized prefix or containing label', () => {
   const m = matchNineRouterAccounts(
     [
       { key: 'gaps', provider: 'claude', label: 'GapsGames gratis' },
-      { key: 'proops', provider: 'claude', label: 'ProOps (System default)' }
+      { key: 'pallas', provider: 'claude', label: 'Pallas (System default)' }
     ],
-    [acc('g', 'claude', 'GapsGames'), acc('p', 'claude', 'ProOps')]
+    [acc('g', 'claude', 'GapsGames'), acc('p', 'claude', 'Pallas')]
   )
   expect([...m].map(([key, account]) => [key, account.id])).toEqual([
     ['gaps', 'g'],
-    ['proops', 'p']
+    ['pallas', 'p']
   ])
 })
 

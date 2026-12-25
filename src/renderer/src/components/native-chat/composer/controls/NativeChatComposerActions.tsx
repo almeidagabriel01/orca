@@ -20,11 +20,10 @@ import {
   NativeChatComposerToolbar,
   type NativeChatComposerControl
 } from './NativeChatComposerToolbar'
-import { NativeChatSessionOptionPickers } from '../../session/options/controls/NativeChatSessionOptionPickers'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerPermissionPicker } from '../../session/options/controls/NativeChatPermissionModePicker'
 import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
-import { NativeChatNineRouterNotice } from './NativeChatNineRouterNotice'
+import { NativeChatComposerModelMenu } from './NativeChatComposerModelMenu'
 import { NativeChatComposerAccountPicker } from './NativeChatComposerAccountPicker'
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
 import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
@@ -322,20 +321,20 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : []),
     {
       id: 'model',
-      content:
-        chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE && !harnessSwitch?.pendingSwitch ? (
-          <NativeChatNineRouterNotice />
-        ) : (
-          <NativeChatSessionOptionPickers
-            surface={sessionOptionsSurface}
-            snapshot={sessionOptionsSnapshot}
-            isWorking={isWorking}
-            pickerRequest={sessionOptionsPickerRequest}
-            harnessSwitch={harnessSwitch}
-            {...(agent ? { agent } : {})}
-            focusComposer={focusComposer}
-          />
-        )
+      content: (
+        <NativeChatComposerModelMenu
+          nineRouter={
+            chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE && !harnessSwitch?.pendingSwitch
+          }
+          surface={sessionOptionsSurface}
+          snapshot={sessionOptionsSnapshot}
+          isWorking={isWorking}
+          pickerRequest={sessionOptionsPickerRequest}
+          harnessSwitch={harnessSwitch}
+          {...(agent ? { agent } : {})}
+          focusComposer={focusComposer}
+        />
+      )
     },
     ...(contextUsage || room?.holdsContextUsage
       ? [

@@ -2,9 +2,17 @@ import { TriangleAlert } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useNineRouterReachable } from './use-nine-router-reachable'
 
-/** Shown in place of the model picker while the chat runs on 9router, which picks model and account. */
-export function NativeChatNineRouterNotice(): React.JSX.Element {
-  return <NativeChatNineRouterNoticeView reachable={useNineRouterReachable()} />
+/** While the chat runs on 9router, which picks model and account: beside the model menu it only warns,
+ *  and it stands in for the menu where the chat can't switch agents. */
+export function NativeChatNineRouterNotice({
+  besideMenu
+}: {
+  besideMenu: boolean
+}): React.JSX.Element | null {
+  const reachable = useNineRouterReachable()
+  return besideMenu && reachable !== false ? null : (
+    <NativeChatNineRouterNoticeView reachable={reachable} />
+  )
 }
 
 export function NativeChatNineRouterNoticeView({

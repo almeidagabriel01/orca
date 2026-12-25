@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import { computeAgentSessionPayloadFingerprint } from '../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { AgentSessionAcquisitionRefusal } from '../../providers/structured-agent-session-adapter-errors'
 import {
   createQueuedMessageTestRig,
@@ -383,7 +384,7 @@ describe('switching to an agent on a chosen account', () => {
           if (!saved.has(record.accountChoice)) {
             throw new Error('That account was removed.')
           }
-          return chosenHome
+          return record.provider === 'claude' ? claudeHome : chosenHome
         }
       }
     })
@@ -432,6 +433,43 @@ describe('switching to an agent on a chosen account', () => {
 
     await eventually(() => expect(current.store.getRecord(SESSION)?.provider).toBe('codex'))
     expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b')
+  })
+
+  it('leaves 9router for another agent in one step, on the model picked with it', async () => {
+    const { current, saved } = await createAccountRig()
+    saved.add('9router')
+    const first = await current.workingSend()
+    await current.settleAccepted(first, 'first')
+    const onNineRouter = { agent: 'claude', accountChoice: '9router' }
+    expect(
+      await current.host.conversationCommands.switchAgent(QUEUED_RIG_CALLER, {
+        envelope: {
+          sessionId: SESSION,
+          clientOperationId: hostTestOperationId(),
+          expectedRuntimeFence: current.store.getRecord(SESSION)!.lease.runtimeFence,
+          payloadFingerprint: computeAgentSessionPayloadFingerprint({
+            method: 'agentSession.switchAgent',
+            sessionId: SESSION,
+            fields: onNineRouter
+          })
+        },
+        target: onNineRouter
+      })
+    ).toMatchObject({ ok: true })
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBe('9router')
+
+    expect(
+      await current.send('Continue', undefined, {
+        targetSelection: { agent: 'codex', options: { model: 'gpt-6' } }
+      }).result
+    ).toMatchObject({ ok: true })
+
+    await eventually(() => expect(current.store.getRecord(SESSION)?.provider).toBe('codex'))
+    expect(current.store.getRecord(SESSION)).toMatchObject({
+      accountHome: codexHome,
+      options: { model: 'gpt-6' }
+    })
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBeUndefined()
   })
 
   it('refuses an account this host cannot run and leaves the chat as it was', async () => {

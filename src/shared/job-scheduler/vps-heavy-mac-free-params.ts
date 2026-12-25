@@ -78,7 +78,7 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     300,
     'mac',
     'Wait after coming back from the Mac',
-    'A job that came back from the Mac without a result waits this long here before it may go again.',
+    'A job that came back from the Mac without a result waits this long here before it may go again. A job called back for room here is not called back again before this.',
     { min: 0, step: 30, unit: 's' }
   ),
   num(
@@ -141,7 +141,7 @@ export const MAC_FREE_PARAMS: ParamDef[] = [
     true,
     'mac',
     'Bring jobs back from the Mac',
-    'A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. It may go again after macAgainS.'
+    'A job sent to the Mac that still waits in the Mac queue comes back here when this host has room, unless a real forecast says it ends earlier there. If the room is gone when it arrives, it may go again at once.'
   ),
   num(
     'macProbeGapS',

@@ -148,6 +148,12 @@ exec sleep 60
         for c in ("pnpm run test", "bash scripts/ramo.sh"): goes(*sh(c))
         git("reset", "-q", "--hard", "HEAD~1")
     check("publicação dentro do que o package.json ou o script chama: fica", indirect)
+    def made_from_example():  # `[ -f .env ] || cp .env.example .env`: não lê valor real, se o daqui é o próprio exemplo versionado
+        git = lambda *a: subprocess.run([*GIT, "-C", str(repo), *a], check=True); (repo / ".env.example").write_text("PORTA=1\n"); git("add", "-A"); git("commit", "-qm", "exemplo")
+        makes = "[ -f .env ] || cp .env.example .env\nsh check.sh\n"; real = lambda x: (repo / ".env").write_text(x)
+        real("PORTA=1\n"); goes(*sh(makes)); goes(*sh("[[ -f .env ]] || cp .env.example .env; sh check.sh")); goes(*sh("rm -f .env; sh check.sh")); stays("segredo", *sh(makes + "cat .env")); stays("segredo", *sh("cp .env copia; sh check.sh"))
+        real("PORTA=9\n"); stays("segredo", *sh(makes)); (repo / ".env").unlink(); goes(*sh(makes)); git("reset", "-q", "--hard", "HEAD~1")
+    check("arquivo de segredo só testado e criado do exemplo versionado, igual a ele: vai; com valor próprio ou lido: fica", made_from_example)
     def hidden_home():
         d = home / ".ferramenta"; d.mkdir(); (d / "access-token").write_text("sbp_" + "a1b2" * 10 + "\n"); (d / "sessao").write_text("x\n")
         for f in ("access-token", "sessao"): stays("segredo", "bash", script("usa.sh", f"T=$(cat {d}/{f})\nsh check.sh\n"))

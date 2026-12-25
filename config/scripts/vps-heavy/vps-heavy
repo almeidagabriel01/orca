@@ -4279,6 +4279,13 @@ def flat(code, here, cwd, top):  # o texto como o shell o veria, com as pastas p
             if names.count(k) == 1: code = re.sub(rf"\"?\$(?:{k}(?!\w)|\{{{k}\}})\"(?=/)|\$(?:{k}(?!\w)|\{{{k}\}})", lambda _: v, code)
     return code
 ONLY_SETS = re.compile(r"\s*(?:(?:export|local|readonly|declare)\s+)?(?:\w+=(?:\"[^\"]*\"|'[^']*'|[^\s;&|]*)[\s;]*)+")
+MAKES = re.compile(r"(?:^|[\s;&|(!])(?:test|\[\[?)\s+(?:!\s+)?-[efs]\s+[\"']?$|(?:^|[\s;&|(])rm\s+(?:-\w+\s+)*[\"']?$"); COPIES_TO = re.compile(r"(?:^|[\s;&|(])cp\s+(?:-\w+\s+)*[^\s;&|]+\s+[\"']?$")
+def shell_makes(before, after): return bool(MAKES.search(before) or COPIES_TO.search(before) and re.match(r"[\"']?\s*(?:$|[;&|)\n])", after))  # só testa se existe, apaga ou cria
+def from_example(p):  # arquivo com nome de segredo igual ao exemplo versionado: não há valor real nele
+    for x in ("example", "sample", "template"):
+        e = f"{p}.{x}"
+        if secret_file(p) and os.path.isfile(p) and os.path.isfile(e) and open(p, "rb").read() == open(e, "rb").read() and git_out(os.path.dirname(e), "diff", "--quiet", "HEAD", "--", e) is not None and git_out(os.path.dirname(e), "ls-files", "--error-unmatch", "--", e) is not None: return True
+    return False
 class Stay(Exception): pass
 def repo_of(p):  # a pasta de um repositório git em que p está, sem contar o próprio home
     while p not in ("/", HOME):
@@ -4354,6 +4361,7 @@ def read_plan(conf, argv, top, cwd, send, free):
             if OUT_OPT.search(before) and (p := p or os.path.normpath(os.path.join(bases[0], w))) and not APPENDS.search(before):
                 if not os.path.isabs(w): outs[p] = 1
                 continue
+            if shell_makes(before, code[m.end():]) and from_example(p): continue
             if not p or p in cited or NOT_INPUT.search(before): continue
             if any(under(p, [t]) for t in tops): cited[p] = w
             elif not os.path.isabs(w) and kind in ("cmd", "copy") and os.path.isfile(p):

@@ -2,6 +2,7 @@ import type { ResumeInvocation } from './resume-invocations'
 import type { StructuredAgentId } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { AgentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { agentSessionHandedOff } from '../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { isCursorAcpSessionStorePath } from '../../../shared/ai-vault/session-display/cursor-acp-session-path'
 import {
   isOrcaJournalSessionPath,
@@ -51,9 +52,12 @@ export function rowConversationOwners(
   return (rowAgent, sessionId) =>
     historyRowOwners(rowAgent).flatMap((provider) => {
       const key = ownershipKey({ provider, providerSessionId: sessionId })
-      return store
-        .conversationsKeyedBy(historyOwnershipKeys, key)
-        .flatMap((view) => activeOf(view).get(key) ?? pastOwnership(view, provider, sessionId))
+      return store.conversationsKeyedBy(historyOwnershipKeys, key).flatMap(
+        (view) =>
+          activeOf(view).get(key) ??
+          // A chat handed off to another host released its rows there.
+          (agentSessionHandedOff(view) ? [] : pastOwnership(view, provider, sessionId))
+      )
     })
 }
 

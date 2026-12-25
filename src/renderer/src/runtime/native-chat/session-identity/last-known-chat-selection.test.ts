@@ -30,21 +30,21 @@ describe('last-known chat selection cache', () => {
   })
 
   it('returns the real agent, account and model synchronously on frame 0 when reopening a bot chat', () => {
-    rememberLastKnownChatSelection(VPS_TARGET, 'bot-proops-home', {
+    rememberLastKnownChatSelection(VPS_TARGET, 'bot-pallas-home', {
       agent: 'claude',
       accountChoice: 'beyond',
       model: 'claude-opus-4-6'
     })
 
     // Remote feed has not arrived yet (hostAgent is null); tab still carries a stale/default agent.
-    expect(resolveStructuredChatActiveAgent(VPS_TARGET, 'bot-proops-home', null, 'codex')).toBe(
+    expect(resolveStructuredChatActiveAgent(VPS_TARGET, 'bot-pallas-home', null, 'codex')).toBe(
       'claude'
     )
 
     const frame0 = firstFrameOptionState('claude', VPS_TARGET, {
       newLaunch: false,
       seedsModel: false,
-      sessionId: 'bot-proops-home'
+      sessionId: 'bot-pallas-home'
     })
     expect(frame0.accountChoice).toBe('beyond')
     expect(frame0.record.values.model?.value).toBe('claude-opus-4-6')

@@ -32,7 +32,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
   })
 
   it('shows the cached real account immediately on frame 0 even before fence/options hydrate', () => {
-    rememberLastKnownChatSelection(VPS_TARGET, 'bot-proops-home', {
+    rememberLastKnownChatSelection(VPS_TARGET, 'bot-pallas-home', {
       agent: 'claude',
       accountChoice: 'beyond',
       model: 'claude-opus-4-6'
@@ -41,7 +41,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
     const { result } = renderHook(() =>
       useStructuredChatAccount({
         agent: 'claude',
-        sessionId: 'bot-proops-home',
+        sessionId: 'bot-pallas-home',
         target: VPS_TARGET,
         fence: null,
         hostChoice: undefined,
@@ -76,7 +76,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
 
     expect(result.current?.loading).toBe(true)
 
-    // When hydrating with control.loading=true, the composer pill must not render the host default ("ProOps").
+    // When hydrating with control.loading=true, the composer pill must not render the host default ("Pallas").
     render(
       <NativeChatAgentSwitchMenuView
         control={result.current!}
@@ -91,9 +91,9 @@ describe('useStructuredChatAccount hydration without default flash', () => {
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture, only these fields are read
           {
             claude: {
-              activeAccountId: 'proops',
+              activeAccountId: 'pallas',
               accounts: [
-                { id: 'proops', email: 'proops@example.com', nickname: 'ProOps' },
+                { id: 'pallas', email: 'pallas@example.com', nickname: 'Pallas' },
                 { id: 'beyond', email: 'beyond@example.com', nickname: 'Beyond' }
               ]
             },
@@ -104,7 +104,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
         autoContinueAt={null}
       />
     )
-    expect(screen.queryByText('ProOps')).toBeNull()
+    expect(screen.queryByText('Pallas')).toBeNull()
     expect(screen.getByRole('button', { name: /Loading/i }).getAttribute('aria-busy')).toBe('true')
 
     rerender({ hostStatusChoice: 'beyond' })

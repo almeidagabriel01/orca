@@ -26,7 +26,7 @@ export function scrubHostOrcaEnv(): void {
 
 // Project identity needs a network remote, ranked `upstream` first; `origin` stays the reachable bare repo
 // the hand-off fetches. The reserved .invalid TLD makes any upstream fetch fail fast.
-export const FIXTURE_REMOTE_URL = 'https://proops.e2e.invalid/orca-e2e/proops-app.git'
+export const FIXTURE_REMOTE_URL = 'https://pallas.e2e.invalid/orca-e2e/pallas-app.git'
 export const MAC_BRANCH = 'feat/mobile-app'
 export const VPS_BRANCH = 'develop'
 
@@ -49,7 +49,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 function cloneOn(root: string, origin: string, host: string, branch: string): string {
-  const checkout = path.join(root, host, 'Personal-ProOps-app')
+  const checkout = path.join(root, host, 'Personal-Pallas-app')
   mkdirSync(path.dirname(checkout), { recursive: true })
   git(root, 'clone', '--branch', branch, origin, checkout)
   git(checkout, 'config', 'user.email', 'e2e@test.local')
@@ -93,7 +93,7 @@ export function createCrossHostFixture(): CrossHostFixture {
   git(seed, 'config', 'user.email', 'e2e@test.local')
   git(seed, 'config', 'user.name', 'E2E Test')
   git(seed, 'checkout', '-b', 'main')
-  writeFileSync(path.join(seed, 'README.md'), '# Personal ProOps app (E2E fixture)\n')
+  writeFileSync(path.join(seed, 'README.md'), '# Personal Pallas app (E2E fixture)\n')
   git(seed, 'add', '-A')
   git(seed, 'commit', '-m', 'Initial commit')
   git(seed, 'branch', VPS_BRANCH)

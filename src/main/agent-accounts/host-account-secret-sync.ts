@@ -21,7 +21,7 @@ export function createHostAccountSecretSync(
   const systemClaudeHome = () =>
     resolveClaudeDefaultHome(homedir(), readUserClaudeConfigDir(process.env))
   return createAccountSecretSync({
-    // WSL accounts hold host-local paths and never sync. System default Claude (e.g. ProOps) syncs too.
+    // WSL accounts hold host-local paths and never sync. System default Claude (e.g. Pallas) syncs too.
     listAccounts: () => {
       const s = getSettings()
       return [

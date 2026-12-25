@@ -183,13 +183,13 @@ export const hostSwitch = hostSwitchFixture()
 // A Claude chat on the VPS: the footer offers to continue it on this Mac.
 export const continueOnLocalMac = hostSwitchFixture({
   chatOnVps: true,
-  name: 'Proops erp task',
+  name: 'Pallas erp task',
   branch: 'refs/heads/ci/runner-vps'
 })
 
 export const continueOnLocalMacMenu = hostSwitchFixture({
   chatOnVps: true,
   menuOnly: true,
-  name: 'Proops erp task',
+  name: 'Pallas erp task',
   branch: 'refs/heads/ci/runner-vps'
 })

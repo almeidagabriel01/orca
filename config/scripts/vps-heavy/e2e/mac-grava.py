@@ -35,6 +35,7 @@ exec sleep 60
 case "$1" in
   --le) echo "test onde=$onde $(cat "$2")" ;;
   --velho) echo "test onde=$onde"; echo "resultado-$onde" > novo.tmp; touch -t 202001010000 novo.tmp; cp -p novo.tmp "$2"; rm novo.tmp ;;
+  --lado) echo "test onde=$onde"; echo "resultado-$onde" > "$2-lado.txt" ;;
   *) echo "test onde=$onde"; echo "resultado-$onde" > "$1" ;;
 esac
 ''')
@@ -55,21 +56,23 @@ esac
     def writes_in_file():
         f = out_dir / "saida-posicional.txt"; f.write_text("velho\n")
         rc, out, err = done(run(str(f)))
-        assert rc == 0 and f.read_text() == "resultado-vps\n", (rc, out, f.read_text(), err[-700:])
-    check("job que grava num arquivo levado não passa verde sem o resultado", writes_in_file)
-    def again():  # da próxima vez nem vai
-        p, row, until = run(str(out_dir / "saida-posicional.txt")), {}, time.monotonic() + 30
+        assert rc == 0 and f.read_text() == "resultado-mac\n" and "rodando de novo" not in err, (rc, out, f.read_text(), err[-700:])
+        f = out_dir / "ainda-nao-existe.txt"; rc, out, err = done(run(str(f))); assert rc == 0 and f.read_text() == "resultado-mac\n", (rc, out, err[-700:])
+    check("o arquivo citado no comando volta com o resultado do Mac", writes_in_file)
+    def again():  # gravou num lugar que ninguém citou: o verde vale, a cópia fica, e da próxima vez nem vai
+        rc, out, err = done(run("--lado", str(out_dir / "base"))); assert rc == 0 and "onde=mac" in out and "base-lado.txt" in err and not (out_dir / "base-lado.txt").exists(), (rc, out, err[-700:])
+        p, row, until = run("--lado", str(out_dir / "base")), {}, time.monotonic() + 30
         while time.monotonic() < until and "gravou" not in (row.get("macWhy") or ""):
             try: row = json.loads((state / "jobs" / f"{p.pid}.json").read_text())
             except (OSError, ValueError): pass
             time.sleep(.2)
         p.terminate(); done(p)
         assert "gravou" in (row.get("macWhy") or ""), row.get("macWhy")
-    check("e não volta a ir", again)
+    check("arquivo que não pode voltar: o verde vale, e o comando não volta a ir", again)
     def old_date():  # o job grava com data antiga (cp -p)
         f = out_dir / "data-antiga.txt"; f.write_text("velho\n")
         rc, out, err = done(run("--velho", str(f)))
-        assert rc == 0 and f.read_text() == "resultado-vps\n", (rc, out, f.read_text(), err[-700:])
+        assert rc == 0 and f.read_text() == "resultado-mac\n", (rc, out, f.read_text(), err[-700:])
     check("gravação com data antiga também é vista", old_date)
     def reads():
         f = out_dir / "entrada.txt"; f.write_text("dado\n")

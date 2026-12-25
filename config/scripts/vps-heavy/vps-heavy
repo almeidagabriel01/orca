@@ -4298,7 +4298,7 @@ def mac_plan(conf, argv, top, cwd, send=None, free=False):  # (o que vai junto, 
 def read_plan(conf, argv, top, cwd, send, free):
     # ponytail: lê shell com regex, não com um parser. O que ela não vê aparece lá como "arquivo não encontrado", e mac_env_why traz o job de volta
     tops = list(dict.fromkeys([top, os.path.realpath(top)])); cap = conf["macCopyMaxKB"] << 10
-    files, own, dirs, roots, outs, scratch, texts, seen, size = {}, {}, set(), {top}, {}, set(), [], set(), [0]
+    files, own, dirs, roots, outs, news, scratch, texts, seen, size = {}, {}, set(), {top}, {}, {}, set(), [], set(), [0]
     fresh = set((git_out(top, "-c", "core.quotePath=false", "ls-files", "-m", "-o", "--exclude-standard") or "").splitlines()); new = set((git_out(top, "-c", "core.quotePath=false", "ls-files", "-o", "--exclude-standard") or "").splitlines())
     todo = [("cmd", "", " ".join(argv), cwd), ("env", "", "\n".join(f"{k}={v}" for k, v in send.items()), cwd)]
     def tail(p): return p.replace(HOME, "~", 1)
@@ -4350,6 +4350,7 @@ def read_plan(conf, argv, top, cwd, send, free):
             except Stay:
                 if re.search(r"(?<=\s)[\w./-]*\*(?!\))", code): raise  # entrou nela e usa curinga: precisa da pasta inteira
             dirs.add(p); return
+        if not os.path.lexists(p) and not rest: news[p] = 1  # citado e ainda não existe: se o job o criar lá, ele volta
         while not os.path.isdir(p): p = os.path.dirname(p)  # o que não existe aqui, o job cria: lá só precisa da pasta que já existe
         if p != "/": dirs.add(p)
     def inside(kind, code, here):  # arquivo da worktree que o git não leva: ignorado, ou novo e com caminho daqui escrito
@@ -4410,7 +4411,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     if why: raise Stay(why)
     if why := text_stays(conf, " ".join(argv), texts, top, cwd, free): raise Stay(why)
     return {"files": files, "own": {os.path.relpath(p, top): f for p, f in own.items()}, "dirs": sorted(dirs | {os.path.dirname(p) for p in outs if os.path.isdir(os.path.dirname(p)) and not under(p, tops)}),
-            "roots": sorted(roots), "outs": sorted(outs), "venvs": venvs, "steps": steps, "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
+            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "venvs": venvs, "steps": steps, "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
 def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não onde estão os arquivos dele
     shell = [(k, c, h) for k, sh, c, h, _ in texts if sh and k != "env"]; mine = [src_args_out(c) for k, c, _ in shell if k != "repo"]
     mine.append(npm_bodies("\n".join(mine), cwd)); every = "\n".join([*mine, *(c for k, c, _ in shell if k == "repo")])
@@ -4501,7 +4502,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     miss = mac_missing(top, head, (hit.get("have") or []) + mac_heads(mkey))
     get = int(get_s(miss, "origin" if miss and by_origin(conf, miss) else "vps"))
     return {"peer": peer, "url": url, "top": top, "head": head, "rel": rel, "install": install, "key": mkey, "job": key,
-            **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "venvs")}, "sim": sim, "argv": list(argv),
+            **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "venvs")}, "sim": sim, "argv": list(argv),
             "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
             "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get})}
 
@@ -4770,7 +4771,7 @@ def mac_mirror(conf, src):  # espelha e instala; None (e a VPS roda) em qualquer
     peer = src["peer"]
     pairs = mac_subs(src, path, auto.get("home") or "~")
     return {"lock": lock, "target": {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": os.path.join(path, src["rel"]) if src["rel"] else path,
-                                     "mirrorPath": path, "top": src["top"], "roots": src["roots"], "own": sorted(src["own"]), "outs": src["outs"], "files": {p: True for p in src["files"]}, "written": src["job"], "sentAt": t0, "subs": pairs, "argv": [subst(a, pairs) for a in src["argv"]]}}
+                                     "mirrorPath": path, "top": src["top"], "roots": src["roots"], "own": sorted(src["own"]), "outs": src["outs"], "files": {p: True for p in [*src["files"], *src["news"]]}, "written": src["job"], "sentAt": t0, "subs": pairs, "argv": [subst(a, pairs) for a in src["argv"]]}}
 
 def mark_native(me, note=None, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este
     d = load(me)
@@ -6210,7 +6211,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
         elif res is None: lack = "não deu para conferir o que o job gravou lá"
         elif res["big"]: lack = f"gravou {res['big'] >> 20} MB, mais que macBackMaxMB"
         else: lack, left = "", [(p, "segredo não volta", None) for p in res["secret"]] + [(p, "grande demais para guardar", None) for p in res["fat"]] + mac_bring(req, res["files"]); mac_left(me, left)
-        if code := next((p for p, why, _ in left if why == CODE_LEFT or p in res["code"]), None): mac_mark(conf, req["written"], f"mudou código no Mac, que não volta: {code.replace(HOME, '~', 1)}")  # o verde vale; a próxima vez roda aqui
+        if code := next((p for p, why, _ in left if why in (CODE_LEFT, OUT_LEFT) or p in res["code"]), None): mac_mark(conf, req["written"], f"gravou no Mac um arquivo que não volta para cá: {code.replace(HOME, '~', 1)}")  # o verde vale; a próxima vez roda aqui
         came = sorted(set(res["files"]) - {p for p, *_ in left}) if res and not lack and not MAC_SAID[0] else []
         if came: brake_log("mac-files", me, f"{len(came)} arquivo(s) de volta", files=came[:20]); print(f"heavy: voltaram do Mac: {', '.join(p.replace(HOME, '~', 1) for p in came[:3])}{' e mais ' + str(len(came) - 3) if len(came) > 3 else ''}", file=sys.stderr, flush=True)
         if lack and rc == 0 and not MAC_SAID[0] and auto:  # verde sem o resultado não vale
@@ -6260,7 +6261,7 @@ back.update({os.path.join(q["top"], x): os.path.join(top, x) for x in git("ls-fi
 code = [x for x in git("diff", "--name-only", "-z", "HEAD") if os.path.join(top, x) not in sent and os.path.isfile(os.path.join(top, x)) and os.stat(os.path.join(top, x)).st_ctime_ns > since]
 code = {os.path.join(q["top"], x): os.path.join(top, x) for x in code}; back.update(code)
 hidden = [re.compile(x, f) for x, f in q["secret"]]; secret = [p for p in back if any(r.match(os.path.basename(p)) for r in hidden[:2]) or hidden[2].search(p)]
-side = sorted((os.path.getsize(f), p) for p, f in back.items() if p not in secret and (p in code or not any(under(p, r) for r in q["roots"]))); room = q["max"]; fat = []
+side = sorted((os.path.getsize(f), p) for p, f in back.items() if p not in secret and (p in code or not any(under(p, r) for r in q["roots"] + q["files"]))); room = q["max"]; fat = []
 for n, p in side:  # o que só fica guardado não conta como produto do job
     room -= n
     if room < 0: fat.append(p)
@@ -6274,7 +6275,7 @@ with tarfile.open(fileobj=out, mode="w|") as t:
     for p, f in sorted(back.items()) if not big else []: t.add(f, p.lstrip("/"), recursive=False)
 '''
 def mac_result(conf, req, pair):  # o que o job deixou lá: {"secret", "fat", "code", "big", "said", "files": {caminho daqui: (conteúdo, modo)}}; None: o Mac não respondeu
-    arg = {"mirror": req["mirrorPath"], "top": req["top"], "roots": req["roots"], "secret": [[r.pattern, r.flags & re.I] for r in (SECRET, FOLDER_SECRET, SECRET_DIR)], "own": req["own"], "pair": pair, "max": conf["macBackMaxMB"] << 20, "tail": 256 << 10}
+    arg = {"mirror": req["mirrorPath"], "top": req["top"], "roots": req["roots"], "files": sorted(req["files"]), "secret": [[r.pattern, r.flags & re.I] for r in (SECRET, FOLDER_SECRET, SECRET_DIR)], "own": req["own"], "pair": pair, "max": conf["macBackMaxMB"] << 20, "tail": 256 << 10}
     try:
         r = mac_ssh(conf, req["alias"], MAC_BACK_SRC, arg, None, conf["macPrepTimeoutS"])
         head, _, pack = r.stdout.partition(b"\n")
@@ -6290,15 +6291,16 @@ def mac_unmap(text, req):  # os caminhos do espelho de volta aos daqui
     return text.replace(m + b"/.git/vh-extra", b"").replace(m, req["top"].encode())
 def secret_file(p): return bool(SECRET.match(os.path.basename(p)) or FOLDER_SECRET.match(os.path.basename(p)) or SECRET_DIR.search(p))
 DB_SIDE = re.compile(r"-(?:wal|shm|journal)$"); DB_FILE = re.compile(r"\.(?:sqlite3?|db3?)(?:-(?:wal|shm|journal))?$")
-CODE_LEFT = "é código, e código não volta"
+CODE_LEFT, OUT_LEFT = "é código, e código não volta", "fora da pasta do script e da worktree"
 def mac_bring(req, files):  # grava aqui o que o job gravou lá: [(caminho, por que não voltou, cópia da versão do Mac)]. Nada disto anula o resultado: o teste rodou, só o arquivo fica
     todo, keep, left, top, old = [], [], [], req["top"], f"{Q}/mac-back"; real = os.path.realpath
     for p, (body, mode) in sorted(files.items()):
         root = next((r for r in sorted(req["roots"], key=len, reverse=True) if under(p, [r])), None)
         body = body if b"\0" in body[:8192] else mac_unmap(body, req)
         if secret_file(p): left.append((p, "segredo não volta", None)); continue
+        if not root and p in req["files"]: root = os.path.dirname(p)  # foi com o job e ele o mudou: volta para o mesmo lugar
         if os.path.normpath(p) != p or ".git" in p.split("/") or root in (None, HOME) and under(p, [HOME]) and os.path.relpath(p, HOME).startswith("."): left.append((p, "fora do que pode voltar", None)); continue
-        if not root: left.append((p, "fora da pasta do script e da worktree", f"{old}/{os.getpid()}-do-mac{p}")); todo.append((left[-1][2], body, mode)); continue
+        if not root: left.append((p, OUT_LEFT, f"{old}/{os.getpid()}-do-mac{p}")); todo.append((left[-1][2], body, mode)); continue
         if os.path.islink(p) or not under(real(os.path.dirname(p)), [real(root)]): left.append((p, "passa por um link para fora da pasta", None)); continue
         try:
             if os.path.isfile(p) and os.path.getsize(p) == len(body) and open(p, "rb").read() == body: continue  # igual ao daqui

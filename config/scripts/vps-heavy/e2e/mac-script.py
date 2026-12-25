@@ -363,7 +363,7 @@ exec sleep 60
         shutil.rmtree(repo / "node_modules"); shutil.rmtree(m)
     check("pacote que existe aqui e falta no espelho: falha de ambiente", package_missing)
     def unlocked_deps():
-        d = repo / "agent/node_modules/x"; d.mkdir(parents=True); c = ["sh", "../check.sh"]; w = []; src = lambda: s["mac_source"](s["native_conf"](), c, {"cwd": str(repo / "agent"), "argv": c, "command": " ".join(c)}, w)
+        g["SENT"].clear(); d = repo / "agent/node_modules/x"; d.mkdir(parents=True); c = ["sh", "../check.sh"]; w = []; src = lambda: s["mac_source"](s["native_conf"](), c, {"cwd": str(repo / "agent"), "argv": c, "command": " ".join(c)}, w)
         assert src() is None and "sem lockfile" in w[0], w
         (repo / "package-lock.json").write_text("{}"); w.clear(); assert src(), w; (repo / "package-lock.json").unlink(); shutil.rmtree(repo / "agent/node_modules")
     check("pasta do job com node_modules e sem lockfile nela nem acima: fica", unlocked_deps)

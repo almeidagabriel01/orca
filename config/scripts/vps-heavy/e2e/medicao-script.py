@@ -134,7 +134,7 @@ def measures_unseen(w):  # só o processo mostra: segura a fila, congela quem en
     assert real(w), "não gravou que a família mede"
 
 def company_is_said(w):  # quem já rodava não é congelado; o dono é avisado
-    first = w.start("sleep", "46"); until(lambda: running(w, first))
+    first = w.start("sleep", "46"); until(lambda: running(w, first)); time.sleep(1.1)  # no mesmo segundo ele contaria como quem entrou depois
     m = w.script("ci.sh", f"{MENTION}\n(exec -a 'node perf/medir.mjs' sleep 6)")
     assert m.wait(30) == 0, w.text(m)
     assert not w.paused(first) and "já rodavam" in w.text(m), w.text(m)

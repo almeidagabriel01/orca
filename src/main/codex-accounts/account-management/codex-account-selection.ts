@@ -1,3 +1,4 @@
+import { bindCodexUser, codexLoginFields, savedCodexUser } from '../credentials/saved-codex-user'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   CodexManagedAccount,
@@ -12,7 +13,10 @@ import type { CodexRuntimeHomeService } from '../runtime-home-service'
 import type { CodexConfigMirror } from '../managed-homes/codex-config-mirror'
 import type { CodexAuthIdentity as ResolvedCodexIdentity } from '../credentials/codex-auth-identity'
 import { codexAuthIdentityContradictsAccount } from '../credentials/codex-auth-identity'
-import { hasStoredCodexSubscription } from '../credentials/managed-codex-auth-readiness'
+import {
+  hasStoredCodexSubscription,
+  matchesNamedCodexIdentity
+} from '../credentials/managed-codex-auth-readiness'
 import type { CodexAccountServiceLifecycle } from './codex-account-service-types'
 import { toCodexManagedAccountSummary } from './codex-account-service-types'
 import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../shared/agent-accounts/managed-account-display-names'
@@ -101,9 +105,7 @@ export class CodexAccountSelection {
   }
 
   requireAccount(accountId: string): CodexManagedAccount {
-    const account = this.dependencies.store
-      .getSettings()
-      .codexManagedAccounts.find((entry) => entry.id === accountId)
+    const account = this.findAccount(accountId)
     if (!account) {
       throw new Error('That Codex rate limit account no longer exists.')
     }
@@ -245,7 +247,8 @@ export class CodexAccountSelection {
   // A `codex login` run inside a managed home swaps its account; label the row with what actually runs (#22284).
   private adoptManagedHomeIdentities(): void {
     const settings = this.dependencies.store.getSettings()
-    let changed = false
+    let learnedUserId = false
+    let labelChanged = false
     const accounts = settings.codexManagedAccounts.map((account) => {
       // WSL homes are read over UNC, which can block when the distro is stopped.
       if (account.managedHomeRuntime === 'wsl' || parseWslUncPath(account.managedHomePath)) {
@@ -257,24 +260,36 @@ export class CodexAccountSelection {
       } catch {
         return account
       }
+      if (
+        !savedCodexUser(account) &&
+        account.signedOutAt === undefined &&
+        identity.chatgptUserId &&
+        matchesNamedCodexIdentity(identity, account)
+      ) {
+        const chatgptUser = bindCodexUser(account, identity.chatgptUserId)
+        if (chatgptUser) {
+          learnedUserId = true
+          return { ...account, chatgptUser }
+        }
+      }
       if (!identity.email || !codexAuthIdentityContradictsAccount(identity, account)) {
         return account
       }
       console.warn(
         '[codex-accounts] Managed home holds a different Codex login; updating its label'
       )
-      changed = true
+      labelChanged = true
       return {
         ...account,
-        email: identity.email,
-        providerAccountId: identity.providerAccountId,
-        workspaceLabel: identity.workspaceLabel,
-        workspaceAccountId: identity.workspaceAccountId,
+        ...codexLoginFields(identity, account.lastAuthenticatedAt),
         updatedAt: Date.now()
       }
     })
-    if (changed) {
-      this.saveSettings({ codexManagedAccounts: accounts })
+    if (labelChanged || learnedUserId) {
+      this.dependencies.store.updateSettings(
+        { codexManagedAccounts: accounts },
+        { notifyListeners: labelChanged }
+      )
     }
   }
 

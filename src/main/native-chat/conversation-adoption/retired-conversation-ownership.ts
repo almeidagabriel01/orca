@@ -1,7 +1,11 @@
 import type { AgentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
+import type { AgentSessionConversationKeys } from '../../runtime/agent-session/records/agent-session-conversation-key-index'
 import {
+  activeOwnershipKeys,
   listStructuredProviderSessionOwnership,
+  ownershipKey,
+  retiredChatConversations,
   type StructuredProviderSessionOwnership
 } from '../agent-session-wire/host/structured-provider-session-ownership'
 import { conversationFamily } from './structured-conversation-key'
@@ -22,6 +26,7 @@ export function listChatProviderSessionOwnership(
               workspaceId: record.location.workspaceId,
               ...(record.launchDirectory ? { launchDirectory: record.launchDirectory } : {}),
               provider,
+              chatAgent: record.provider,
               providerSessionId,
               conversationName: record.conversationName,
               leaseNeverAcquired: record.leaseNeverAcquired,
@@ -38,3 +43,9 @@ export function listChatProviderSessionOwnership(
     )
   ]
 }
+
+/** Terminal resume command checks cover retired conversations too, in any case. */
+export const resumeCommandKeys: AgentSessionConversationKeys = (chat) => [
+  ...activeOwnershipKeys(chat),
+  ...retiredChatConversations(chat).map((held) => ownershipKey(held).toLowerCase())
+]

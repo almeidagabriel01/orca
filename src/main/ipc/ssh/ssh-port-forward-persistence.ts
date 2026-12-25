@@ -17,6 +17,7 @@ import {
   isAdbLocalPort
 } from '../../ssh/port-forwarding/forward-local-port-choice'
 import { savedForwardLocalPorts } from '../../ports/paired-forwards/paired-port-forward-saved'
+import { errorMessage } from '../../../shared/errors/error-message'
 
 /** Retain inactive saved forwards across edits; dropped excludes the removed/replaced mapping (#32484). */
 export function persistPortForwards(
@@ -104,7 +105,7 @@ export async function restorePortForwards(targetId: string): Promise<void> {
       }
       recordForwardFailure(targetId, saved, err)
       console.warn(
-        `[ssh] Failed to restore forward :${saved.localPort} → ${saved.remoteHost}:${saved.remotePort}: ${err instanceof Error ? err.message : String(err)}`
+        `[ssh] Failed to restore forward :${saved.localPort} → ${saved.remoteHost}:${saved.remotePort}: ${errorMessage(err)}`
       )
     }
   }

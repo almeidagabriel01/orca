@@ -80,6 +80,7 @@ const AGENT_LAUNCH_ROUTE_STATE_KEYS = [
   'runtimeEnvironments',
   'runtimeEnvironmentCatalogHydrated',
   'removedRuntimeEnvironmentIds',
+  'wslMovedProjects',
   'activeRepoId',
   'projects'
 ] as const satisfies readonly (keyof AgentLaunchRouteStore & keyof AppState)[]
@@ -128,6 +129,7 @@ export function buildAgentLaunchRouteView(
     runtimeEnvironments: state.runtimeEnvironments,
     runtimeEnvironmentCatalogHydrated: state.runtimeEnvironmentCatalogHydrated,
     removedRuntimeEnvironmentIds: state.removedRuntimeEnvironmentIds,
+    wslMovedProjects: state.wslMovedProjects,
     activeRepoId: state.activeRepoId,
     projects: state.projects
   }
@@ -294,15 +296,11 @@ export function buildAgentLaunchRouteInput(
 ): AgentLaunchRoutingInput {
   const { agent, workspace, tuiCustomization } = args
   const { executionHostId, hostCapabilities } = resolveAgentLaunchHost(store, workspace)
+  const project = findLaunchProjectRepo(store, workspace, executionHostId)
   return {
     agent,
     // The project's surface on its owning host beats this app's Open agents as.
-    settings:
-      store.settings &&
-      withProjectAgentLaunchDefaults(
-        store.settings,
-        findLaunchProjectRepo(store, workspace, executionHostId)
-      ),
+    settings: store.settings && withProjectAgentLaunchDefaults(store.settings, project),
     preferredSurface: args.preferredSurface,
     executionHostId,
     hostCapabilities,

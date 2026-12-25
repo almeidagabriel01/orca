@@ -24,6 +24,7 @@ import type {
   AntigravityTargetUsageRead,
   ClaudeRateLimitResetResult,
   CodexRateLimitResetResult,
+  HeldTargetUsageLogins,
   RateLimitRuntimeTarget,
   RateLimitState,
   RuntimeTargetUsageProvider,
@@ -102,7 +103,8 @@ export type RateLimitsApi = {
   readUsageForRuntimeTarget: (
     target: RateLimitRuntimeTarget,
     providers: TargetUsageReadProvider[],
-    explicit?: boolean
+    explicit?: boolean,
+    heldLogins?: HeldTargetUsageLogins
   ) => Promise<RuntimeTargetUsageRead | null>
   /** Null when this client cannot read another runtime's Antigravity CLI (web). */
   readAntigravityUsageForTarget: (

@@ -11,6 +11,7 @@ import type {
 } from '../../../../../shared/diagnostics/process-stats-types'
 import { isPlainRecord } from '../../../../../shared/validation/plain-record'
 import { isCpuCoreShortfall } from '../../../../../shared/diagnostics/cpu-core-shortfall'
+import { hasErrorCode } from '../../../../../shared/errors/errno-code'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { parseHeavyCommandQueue } from './heavy-command-queue-parse'
 import { parseOutsideOrcaGroups } from './outside-orca-parse'
@@ -90,10 +91,6 @@ export async function readRuntimeHostResources(
       ? { status: 'update-required' }
       : { status: 'unreachable' }
   }
-}
-
-export function hasErrorCode(error: unknown, code: string): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === code
 }
 
 function usedOfTotal(used: unknown, total: unknown, allowEmpty = false): UsedOfTotal | null {

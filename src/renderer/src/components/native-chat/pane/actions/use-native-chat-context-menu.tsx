@@ -9,7 +9,7 @@ import {
 import { flushSync } from 'react-dom'
 import { formatNativeChatQuote } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from '../../selection-quotes/native-chat-transcript-selection'
-import { Clipboard, Image as ImageIcon, SquareTerminal } from 'lucide-react'
+import { Clipboard, Copy, Image as ImageIcon, SquareTerminal } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -115,9 +115,6 @@ export type NativeChatContextMenuActions = {
   canContinueAgentSessionInNewSession: boolean
   onContinueAgentSessionInNewSession: () => void
   onCopyAgentSessionContext: () => void
-  onSetTitle: () => void
-  canClearPaneTitle: boolean
-  onClearPaneTitle: () => void
   onCopyTerminalId: () => void
   onCopyPaneId: () => void
   canCopyAgentSessionId: boolean
@@ -137,9 +134,6 @@ export const emptyNativeChatContextMenuActions: Omit<NativeChatContextMenuAction
   canContinueAgentSessionInNewSession: false,
   onContinueAgentSessionInNewSession: () => {},
   onCopyAgentSessionContext: () => {},
-  onSetTitle: () => {},
-  canClearPaneTitle: false,
-  onClearPaneTitle: () => {},
   onCopyTerminalId: () => {},
   onCopyPaneId: () => {},
   canCopyAgentSessionId: false,
@@ -332,7 +326,7 @@ export function useNativeChatContextMenu({
                   <SquareTerminal />
                   {t(
                     'components.tab.bar.SortableTabContextMenu.switchToTerminalView',
-                    'Continue in terminal'
+                    'Continue in Terminal'
                   )}
                   {shortcutLabel ? (
                     <DropdownMenuShortcut>{shortcutLabel}</DropdownMenuShortcut>
@@ -360,7 +354,10 @@ export function useNativeChatContextMenu({
           ) : !chatPane && resolveOrcaSessionId ? (
             <>
               {hasEditItems || hasSessionItems ? <DropdownMenuSeparator /> : null}
-              <NativeChatCopyOrcaSessionIdMenuItem resolveOrcaSessionId={resolveOrcaSessionId} />
+              <NativeChatCopyOrcaSessionIdMenuItem
+                resolveOrcaSessionId={resolveOrcaSessionId}
+                icon={<Copy />}
+              />
             </>
           ) : null}
         </DropdownMenuContent>

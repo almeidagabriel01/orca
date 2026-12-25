@@ -5,11 +5,11 @@ import {
   notifyAiVaultSessionNoContinuationContext,
   resolveAiVaultSessionLaunchTargetOrNotify
 } from './ai-vault-session-launch-feedback'
-import { loadDatabaseAiVaultSessionContinuation } from './ai-vault-session-continuation'
+import { loadHostPreparedAiVaultContinuation } from './ai-vault-session-continuation'
 import { resolveAiVaultTargetWorkspacePath } from './ai-vault-session-launch-target'
 import { aiVaultResumeSessionForWorkspace } from './ai-vault-session-other-machine'
 import { prepareAiVaultSessionContinuation } from '../../../../../../shared/ai-vault/resume/ai-vault-session-continuation'
-import { isAiVaultDatabaseSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-session-handoff'
+import { isHostPreparedAiVaultHandoff } from '../../../../../../shared/ai-vault/contracts/ai-vault-session-handoff'
 import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { AiVaultSessionResumeTargetState } from './ai-vault-session-resume'
@@ -72,12 +72,12 @@ export function useAiVaultSessionContinuationActions({
       }
       const attempt = {}
       continuationAttempt.current = attempt
-      if (row.recordedOnOtherMachine || !isAiVaultDatabaseSession(session)) {
+      if (row.recordedOnOtherMachine || !isHostPreparedAiVaultHandoff(session)) {
         setContinuation({ request: prepareAiVaultSessionContinuation(target), environmentKey })
         return
       }
       setContinuation({ request: null, environmentKey })
-      void loadDatabaseAiVaultSessionContinuation(target).then((request) => {
+      void loadHostPreparedAiVaultContinuation(target).then((request) => {
         if (continuationAttempt.current !== attempt) {
           return
         }

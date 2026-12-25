@@ -28,7 +28,7 @@ import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership
 import { workspaceNavigationToastAction } from '@/lib/workspace/activation/workspace-navigation-toast-action'
 import { nameHandoffContinuation } from './handoff-continued-on'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
-import { botOfHomeWorkspace } from '../../../../../../shared/bots/bot-homes'
+import { botOfHomeWorkspace } from '../../../../../../shared/bots/workspaces/bot-homes'
 import { readHostBots } from '@/lib/bot-catalog-snapshot'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { readAgentLaunchPreferencesForWorktree } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'

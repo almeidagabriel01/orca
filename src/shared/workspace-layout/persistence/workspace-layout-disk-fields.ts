@@ -99,8 +99,7 @@ export type DiskFieldWritten =
   | 'container'
 
 const tab = <Field extends string>(field: Field) => ({ from: `tab.${field}` }) as const
-const own = <Prefix extends string, Field extends string>(prefix: Prefix, field: Field) =>
-  ({ from: `${prefix}.${field}` }) as const
+const own = <P extends string, F extends string>(p: P, f: F) => ({ from: `${p}.${f}` }) as const
 const WORKTREE = { from: 'workspace.worktreeId' } as const
 const TAB_ORDER = { from: 'group.tabOrder' } as const
 
@@ -199,6 +198,8 @@ const FILE = {
   externalSshTargetId: own('file', 'externalSshTargetId'),
   dirtyDraftContent: own('editorDraft', 'dirtyDraftContent'),
   lastKnownDiskSignature: own('editorDraft', 'lastKnownDiskSignature'),
+  strandedDrafts: own('editorDraft', 'strandedDrafts'),
+  fromProjectMove: own('editorDraft', 'fromProjectMove'),
   readOnly: own('file', 'readOnly'),
   liveTail: own('file', 'liveTail'),
   isUntitled: own('file', 'isUntitled'),

@@ -87,8 +87,11 @@ export function chatLaunchAccountChoice(
   store: ProjectRepoLookup | undefined,
   record: Pick<AgentSessionRecord, 'accountChoice' | 'provider' | 'location'>
 ): string | undefined {
+  const { accountChoice, provider, location } = record
   return (
-    record.accountChoice ??
-    projectClaudeAccountChoiceForWorktree(store, record.location.workspaceId, record.provider)
+    accountChoice ??
+    (agentSupportsChatAccountChoice(provider)
+      ? projectClaudeAccountChoiceForWorktree(store, location.workspaceId, provider)
+      : undefined)
   )
 }

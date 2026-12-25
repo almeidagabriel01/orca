@@ -15,6 +15,8 @@ export type AgentSessionForkedFrom = {
   parentDelivered?: AgentJournalCursor
   /** The fork runs a fresh agent session that its first message hands the inherited history. */
   portable?: true
+  /** The source had live scheduled tasks when copied; they stay with it. */
+  sourceKeepsSchedules?: true
 }
 
 /** Moves a side chat's carried-through position forward, only within an epoch; a new epoch re-anchors. */

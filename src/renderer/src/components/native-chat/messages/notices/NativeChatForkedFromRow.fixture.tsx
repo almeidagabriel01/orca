@@ -11,7 +11,7 @@ const open = (): void => {}
 
 function divider(
   sourceName: string,
-  flags: { sourceForked?: true; sourceMissing?: true } = {}
+  flags: { sourceForked?: true; sourceMissing?: true; sourceKeepsSchedules?: true } = {}
 ): NativeChatTextBlock {
   return {
     type: 'text',
@@ -86,6 +86,22 @@ export const states = defineFixture({
         label="Side chat, history shown"
         block={divider('Annotate capabilities')}
         inherited={{ count: 14, expanded: true, toggle: open }}
+      />
+    </Surface>
+  )
+})
+
+export const schedules = defineFixture({
+  width: 640,
+  render: () => (
+    <Surface>
+      <Row
+        label="Original keeps its scheduled tasks"
+        block={divider('Watch the nightly build', { sourceKeepsSchedules: true })}
+      />
+      <Row
+        label="Original deleted"
+        block={divider('another chat', { sourceMissing: true, sourceKeepsSchedules: true })}
       />
     </Surface>
   )

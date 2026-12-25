@@ -53,7 +53,6 @@ export type CodexReadBackMatch =
   | {
       kind: 'matched'
       account: CodexManagedAccount
-      managedAuthPath: string
       managedAuthContents: string
     }
   | { kind: 'none' | 'ambiguous' }

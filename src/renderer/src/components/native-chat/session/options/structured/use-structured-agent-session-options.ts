@@ -90,7 +90,9 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     interactionReadyRef.current = acceptsPicks
     lockSnapshotRef.current = lockSnapshot
   })
-  const renderedView = optionView(optionState, launchSeedOptions, launch?.explicitOptions)
+  const publishedPick = newLaunch && !args.hasTurn ? matchingLaunch.publishedPick : undefined
+  const pickerOptions = launch?.explicitOptions ?? publishedPick
+  const renderedView = optionView(optionState, launchSeedOptions, pickerOptions)
   const optionSnapshot = structuredAgentSessionOptionAvailability({
     controller,
     view: renderedView,
@@ -122,7 +124,7 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
   })
 
   const readWriteContext = () => {
-    const view = optionView(optionStateRef.current, launchSeedOptions, launch?.explicitOptions)
+    const view = optionView(optionStateRef.current, launchSeedOptions, pickerOptions)
     return {
       controller,
       record: optionStateRef.current.record,
@@ -166,12 +168,12 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
       return {
         snapshot: lockSnapshotRef.current(
           structuredAgentSessionShownSnapshot(
-            optionView(optionStateRef.current, launchSeedOptions, launch?.explicitOptions)
+            optionView(optionStateRef.current, launchSeedOptions, pickerOptions)
           )
         )
       }
     },
-    [launch?.explicitOptions, launchSeedOptions, optionStateRef, optionView, setStructuredOption]
+    [pickerOptions, launchSeedOptions, optionStateRef, optionView, setStructuredOption]
   )
   const chatAccount = useStructuredChatAccount({
     agent,
@@ -240,7 +242,7 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     optionSurface,
     chatAccount,
     setStructuredOption,
-    sendSource: { optionStateRef, optionView, takesSendOptions, takesSelection },
+    sendSource: { optionStateRef, optionView, takesSendOptions, takesSelection, publishedPick },
     unavailable: hostCatalog.unavailable
   }
 }

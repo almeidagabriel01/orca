@@ -28,13 +28,11 @@ import type { GitHubPRRefreshCandidate } from '../../../../../shared/github/pull
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 
-export type WorktreeLookupState = Pick<
-  AppState,
-  'repos' | 'worktreesByRepo' | 'activeWorktreeId' | 'activeWorkspaceExecutionHostId'
->
+export type WorktreeLookupState = Pick<AppState, 'repos' | 'worktreesByRepo'>
 
 export function findWorktreeById(
-  state: WorktreeLookupState,
+  state: WorktreeLookupState &
+    Pick<AppState, 'activeWorktreeId' | 'activeWorkspaceExecutionHostId'>,
   worktreeId: string,
   executionHostId?: string,
   lookupIndex = getWorktreeLookupIndex(state)
@@ -115,7 +113,7 @@ export function findWorktreeReviewOwner(
 }
 
 function matchesLegacyReviewRepository(
-  state: WorktreeLookupState,
+  state: Pick<AppState, 'repos'>,
   worktree: Worktree,
   hostId: ExecutionHostId
 ): boolean {
@@ -185,30 +183,6 @@ export function getWorktreeLookupIndex(state: WorktreeLookupState): WorktreeLook
   const index = buildWorktreeLookupIndex(state)
   worktreeLookupIndexes.set(worktreesByRepo, { repos, index })
   return index
-}
-
-export function findUniqueWorktreeById(
-  state: AppState,
-  worktreeId: string,
-  executionHostId?: string,
-  lookupIndex = getWorktreeLookupIndex(state)
-): Worktree | null {
-  const match = lookupIndex.byId.get(worktreeId)?.unique ?? null
-  // Why: metadata persistence is keyed only by worktree id; an id owned by two hosts is non-unique so destructive clears fail closed.
-  if (!match || executionHostId === undefined) {
-    return match
-  }
-  const expectedHostId = normalizeExecutionHostId(executionHostId) ?? LOCAL_EXECUTION_HOST_ID
-  const explicitWorktreeHostId = normalizeExecutionHostId(match.hostId)
-  if (explicitWorktreeHostId) {
-    return explicitWorktreeHostId === expectedHostId ? match : null
-  }
-  const repoHostIds = lookupIndex.repoHostIdsByRepoId.get(match.repoId)
-  // Pre-host persisted rows are safe only when their repo has one unambiguous owner.
-  if (!repoHostIds || repoHostIds.size !== 1 || !repoHostIds.has(expectedHostId)) {
-    return null
-  }
-  return match
 }
 
 export function isStaleExactLinkedPRLookup(

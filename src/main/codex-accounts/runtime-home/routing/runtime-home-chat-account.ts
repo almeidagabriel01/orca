@@ -9,14 +9,15 @@ import { ManagedCodexHomeTemporarilyUnavailableError } from '../../managed-homes
 import type { CodexHomeLaunchOptions } from '../runtime-home-service-types'
 import { isCodexHistorySharedAcrossAccounts } from './codex-history-sharing'
 import { assertStableHostLaunchHome } from './runtime-home-launch-fencing'
-import { CodexRuntimeHomeAuthSync } from '../credentials/runtime-home-service-auth-sync'
+import { getWslManagedHomePath } from '../wsl/wsl-managed-accounts'
+import { CodexRuntimeHomeLaunch } from './runtime-home-service-launch'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 
 export const CODEX_CHAT_ACCOUNT_MISSING_MESSAGE =
   "That Codex account isn't on this host anymore. Pick another account for this chat."
 
 /** Launches a chat on its own Codex account, whatever account the host selects. */
-export abstract class CodexRuntimeHomeChatAccount extends CodexRuntimeHomeAuthSync {
+export abstract class CodexRuntimeHomeChatAccount extends CodexRuntimeHomeLaunch {
   override async prepareForCodexLaunchAsync(
     target?: CodexAccountSelectionTarget,
     launchEnv?: NodeJS.ProcessEnv,
@@ -45,7 +46,7 @@ export abstract class CodexRuntimeHomeChatAccount extends CodexRuntimeHomeAuthSy
     const account = this.store
       .getSettings()
       .codexManagedAccounts.find((saved) => saved.id === accountId)
-    if (!account || this.getWslManagedHomePath(account)) {
+    if (!account || getWslManagedHomePath(account)) {
       throw new Error(CODEX_CHAT_ACCOUNT_MISSING_MESSAGE)
     }
     const resolved = await this.resolveSelfContainedManagedHomeAsync(account)

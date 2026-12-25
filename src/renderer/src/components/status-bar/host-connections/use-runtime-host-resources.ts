@@ -8,7 +8,13 @@ const RUNTIME_RESOURCE_REPLY_TIMEOUT_MS = 5_000
 /** Real attempts that must fail in a row before a server reads as unreachable. */
 export const RUNTIME_RESOURCE_UNREACHABLE_AFTER = 2
 
-function callDiagnosticsMemory(environmentId: string, reuseFailure: boolean): Promise<unknown> {
+type ResourceRead = 'opened' | 'timer' | 'manual'
+
+function callDiagnosticsMemory(
+  environmentId: string,
+  read: ResourceRead,
+  reuseFailure: boolean
+): Promise<unknown> {
   return callRuntimeRpc<unknown>(
     { kind: 'environment', environmentId },
     'diagnostics.memory',
@@ -16,7 +22,9 @@ function callDiagnosticsMemory(environmentId: string, reuseFailure: boolean): Pr
     {
       timeoutMs: RUNTIME_RESOURCE_CONNECT_TIMEOUT_MS,
       responseTimeoutMs: RUNTIME_RESOURCE_REPLY_TIMEOUT_MS,
-      reuseRecentCompatibilityFailure: reuseFailure
+      reuseRecentCompatibilityFailure: reuseFailure,
+      // A panel left open is no use of an idle WSL host.
+      background: read === 'timer'
     }
   )
 }
@@ -31,8 +39,9 @@ export function useRuntimeHostResources(
   const sessionKey = open ? environmentId : null
   // Why keyed and reset on cleanup: a reopened panel or another server never shows old samples.
   const [state, setState] = useState<State>({ key: null, result: null })
-  const pollRef = useRef<(manual: boolean) => void>(() => {})
+  const pollRef = useRef<(read: ResourceRead) => void>(() => {})
 
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- cleanup clears the one timer, and `cancelled` stops a late answer restarting it.
   useEffect(() => {
     if (sessionKey === null) {
       return
@@ -42,10 +51,10 @@ export function useRuntimeHostResources(
     let manualQueued = false
     let misses = 0
     let shownUnreachable = false
-    const poll = (manual = false): void => {
+    const poll = (read: ResourceRead): void => {
       // Why: a slow server must not stack requests; a Refresh asked meanwhile runs once it answers.
       if (inFlight) {
-        if (manual) {
+        if (read === 'manual') {
           manualQueued = true
         }
         return
@@ -55,7 +64,8 @@ export function useRuntimeHostResources(
         sessionKey,
         // Why: until this view has itself seen the server fail, a failure cached by another caller
         // (often a startup probe made before the connection was up) must not stand in for an attempt.
-        (environmentId) => callDiagnosticsMemory(environmentId, !manual && shownUnreachable),
+        (environmentId) =>
+          callDiagnosticsMemory(environmentId, read, read !== 'manual' && shownUnreachable),
         () => !cancelled
       ).then((result) => {
         inFlight = false
@@ -83,13 +93,13 @@ export function useRuntimeHostResources(
         }
         if (manualQueued) {
           manualQueued = false
-          poll(true)
+          poll('manual')
         }
       })
     }
     pollRef.current = poll
-    poll()
-    const startTimer = () => window.setInterval(() => poll(), pollMs)
+    poll('opened')
+    const startTimer = () => window.setInterval(() => poll('timer'), pollMs)
     let timer: number | undefined = startTimer()
     return () => {
       cancelled = true
@@ -101,6 +111,6 @@ export function useRuntimeHostResources(
 
   return {
     result: state.key === sessionKey && sessionKey !== null ? state.result : null,
-    refresh: () => pollRef.current(true)
+    refresh: () => pollRef.current('manual')
   }
 }

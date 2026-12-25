@@ -13,6 +13,7 @@ import {
   getProviderDisplayName,
   hasUsageData
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import { usageAfterReset } from '../../../../../shared/agent-usage/display/usage-after-reset'
 import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
 import { formatRateLimitUserFacingError } from '../../../../../shared/agent-usage/status-copy/rate-limit-user-facing-error'
 import {
@@ -34,6 +35,7 @@ import {
 } from './provider-usage-labels'
 import { formatResetsInCaption } from './usage-reset-caption'
 import { getEarlierReadingLabel } from '../../../../../shared/agent-usage/status-copy/earlier-reading-copy'
+import { STRONG_USAGE_TRACK_CLASS } from './usage-health-tone'
 import { UsageBar, UsageValue } from './usage-meter'
 import {
   getReadingPace,
@@ -45,6 +47,7 @@ import {
 import { useUsageColorRule } from './use-usage-color-rule'
 import { PaceLine } from './usage-pace-line'
 import { formatBlockedUsageReason } from './usage-blocked-reason'
+import { usageResetTimes } from '../../../../../shared/agent-usage/rate-limits/without-reset-windows'
 import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
 
 // Tooltips invert the theme; use background text tokens for legible primary and secondary content.
@@ -128,7 +131,7 @@ function ProviderRateLimitWindowSection({
 }
 
 export function ProviderPanel({
-  p,
+  p: reading,
   inverted = false,
   className,
   showResetCredits = true,
@@ -152,15 +155,20 @@ export function ProviderPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
+  const now = useResetCountdownClock(reading ? usageResetTimes(reading) : [])
+  const p = reading && usageAfterReset(reading, now)
   const signInRequired = p?.status === 'error' && isCodexUsageSignInRequired(p)
   const windowSections = p && !signInRequired ? getWindowSections(p, t) : []
   const blocked = p ? getBlockedUsageWindows(p) : null
-  const now = useResetCountdownClock(windowSections.map((section) => section.window?.resetsAt))
   const textClass = inverted ? 'text-background' : 'text-foreground'
   const mutedClass = inverted ? 'text-background/60' : 'text-muted-foreground'
   const faintClass = inverted ? 'text-background/50' : 'text-muted-foreground/80'
   const dividerClass = inverted ? 'border-background/15' : 'border-border/70'
-  const emptyBarClass = inverted ? 'bg-background/20' : embedded ? 'bg-foreground/10' : 'bg-muted'
+  const emptyBarClass = inverted
+    ? 'bg-background/20'
+    : embedded
+      ? STRONG_USAGE_TRACK_CLASS
+      : 'bg-muted'
 
   if (!p) {
     return (

@@ -1,3 +1,4 @@
+import type { AwaitedRewindReset } from './agent-session-awaited-rewind-reset'
 import type * as React from 'react'
 import {
   agentSessionRewindContextFloor,
@@ -8,6 +9,7 @@ import { nativeChatRewindOffered } from '../../../native-chat/transcript/turns/n
 import { withinAgentSessionRewindReplyDeadline } from './agent-session-rewind-reply-deadline'
 import { perChatAgentSessionRewindGuards } from './agent-session-rewind-guards'
 import type { AgentSessionRewindGuards } from './agent-session-rewind-guards'
+import type { AgentSessionRewindPartlyRestored } from './agent-session-rewind'
 import {
   agentSessionRewindFailureReason,
   agentSessionRewindReasonNotice,
@@ -72,7 +74,7 @@ export function createAgentSessionRewindHook(
     typeof React,
     'useCallback' | 'useEffect' | 'useLayoutEffect' | 'useMemo' | 'useRef' | 'useState'
   >,
-  say: (notice: AgentSessionRewindNotice) => string,
+  say: (notice: AgentSessionRewindNotice, left?: AgentSessionRewindPartlyRestored) => string,
   guards?: AgentSessionRewindGuards
 ) {
   // A client that releases hidden views keeps guards outside the view; one view moving between chats keeps one per chat.
@@ -97,14 +99,11 @@ export function createAgentSessionRewindHook(
     const chat = conversationOf(input)
     const inFlight = useGuardRef<string | null>('in-flight', null, chat)
     const [sending, setSending] = useGuardState<string | null>('sending', null, chat)
-    const [awaiting, setAwaiting] = useGuardState<{
-      chat: string
-      epoch: string
-      sequence?: number
-      /** Absolute, so a view released and shown again never restarts the wait. */
-      deadline: number
-      isCurrent: () => boolean
-    } | null>('awaiting', null, chat)
+    const [awaiting, setAwaiting] = useGuardState<AwaitedRewindReset | null>(
+      'awaiting',
+      null,
+      chat
+    )
     // A view that remounted before history arrived knows no epoch yet: it holds until the reset is readable.
     const awaitingReset =
       awaiting?.chat === chat &&
@@ -129,15 +128,13 @@ export function createAgentSessionRewindHook(
         return
       }
       hiddenWhileAwaiting.current = latest.current.isVisible === false
-      const timer = setTimeout(
-        () => {
-          setAwaiting(null)
-          if (!hiddenWhileAwaiting.current && awaiting?.isCurrent()) {
-            latest.current.notify.error(say('timeout'))
-          }
-        },
-        Math.max(0, (awaiting?.deadline ?? 0) - Date.now())
-      )
+      const wait = Math.max(0, (awaiting?.deadline ?? 0) - Date.now())
+      const timer = setTimeout(() => {
+        setAwaiting(null)
+        if (!hiddenWhileAwaiting.current && awaiting?.isCurrent()) {
+          latest.current.notify.error(say('timeout'))
+        }
+      }, wait)
       return () => clearTimeout(timer)
     }, [awaiting, awaitingReset, setAwaiting])
     const pending = sending === chat || awaitingReset
@@ -242,6 +239,13 @@ export function createAgentSessionRewindHook(
                   }
             )
           }
+          const left = outcome.kind === 'done' ? outcome.value.filesPartlyRestored : undefined
+          if (left) {
+            // The only word of where the replaced files are, so said even if this view moved on, and kept up.
+            captured.notify.error(say('files-restore-partial-after-rewind', left), {
+              duration: Infinity
+            })
+          }
           if (!active.current || !isCurrent() || conversationOf(latest.current) !== issuing) {
             return
           }
@@ -249,7 +253,7 @@ export function createAgentSessionRewindHook(
             latest.current.onMessageReturned?.()
           }
           if (outcome.kind === 'done') {
-            if (restoreFiles === true && outcome.value.filesRestored === false) {
+            if (restoreFiles === true && outcome.value.filesRestored === false && !left) {
               latest.current.notify.error(
                 say(
                   outcome.value.filesRollbackIncomplete

@@ -5,15 +5,17 @@ import {
 import type { TargetAccount } from '../runtime/agent-session/launch/structured-agent-account-route'
 import { resolveHostLaunchHomeReadOnlyAsync } from './runtime-home/routing/self-contained-managed-home-resolution'
 import type { Store } from '../persistence/loading-store/store'
+import { LegacyCodexHomeMigration } from './runtime-home/legacy-host/legacy-codex-home-migration'
 import { CodexRuntimeHomeChatAccount } from './runtime-home/routing/runtime-home-chat-account'
 
 export class CodexRuntimeHomeService extends CodexRuntimeHomeChatAccount {
   constructor(store: Store) {
     super(store)
     this.safeRecoverInterruptedRuntimeAuthOperation()
-    this.safeMigrateLegacySharedAuth()
-    this.safeMigrateLegacyManagedState()
-    this.safeMigrateLegacyActiveHomePointer()
+    const legacyMigration = new LegacyCodexHomeMigration(store, this.homeLayout)
+    legacyMigration.migrateSharedAuth()
+    legacyMigration.migrateManagedState()
+    legacyMigration.migrateActiveHomePointer()
     this.initializeLastSyncedState()
     this.safeSyncForCurrentSelection()
   }
@@ -39,9 +41,9 @@ export class CodexRuntimeHomeService extends CodexRuntimeHomeChatAccount {
     options: NamedLaunchOptions
   ): Promise<string | null> {
     return prepareNamedCodexLaunchHome(target, launchEnv, options, {
-      settings: () => this.store.getSettings(),
+      store: this.store,
       resolve: (account) => this.resolveSelfContainedManagedHomeAsync(account),
-      managedAccountsRoot: this.getManagedAccountsRoot(),
+      managedAccountsRoot: this.homeLayout.getManagedAccountsRoot(),
       prepared: (home, shared) => this.accountHistoryPasses.isPreparedForLaunch(home, shared),
       prepareHistory: (home, shared, beforePass) =>
         this.accountHistoryPasses.run(home, shared, { forLaunch: true, beforePass })

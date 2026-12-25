@@ -22,7 +22,7 @@ import {
 } from '../../../agent-session/view/agent-session-host-status-rows'
 import { AGENT_SESSION_ORCA_STOP_PRESENTATION } from '../../../agent-session/lifecycle/stopping/agent-session-orca-stop'
 import { NATIVE_CHAT_STOPPED_BEFORE_START_PRESENTATION } from '../pending-sends/native-chat-stopped-before-start'
-import { LOOK_AROUND_OFF_NOTE_PRESENTATION } from '../../../bots/bot-look-around-off-note'
+import { LOOK_AROUND_OFF_NOTE_PRESENTATION } from '../../../bots/look-around/bot-look-around-off-note'
 import { AGENT_SESSION_FORKED_FROM_PRESENTATION } from '../../../agent-session/lifecycle/records/agent-session-fork'
 import {
   AGENT_SESSION_AGENT_SWITCH_PRESENTATION,
@@ -56,6 +56,7 @@ export const NATIVE_CHAT_NOTICE_COPY = {
   contextCleared: 'Context cleared',
   forkedFrom: 'Forked from',
   forkedFromUnknown: 'Forked from another chat',
+  forkedFromSchedules: 'Scheduled tasks stayed with the original chat.',
   plan: 'Plan'
 } as const
 
@@ -75,6 +76,8 @@ export type NativeChatNoticeLook =
       sourceForked: boolean
       /** The host has no readable record of the source: nothing to open, no name to show. */
       sourceMissing: boolean
+      /** The source's scheduled tasks were left out of this copy. */
+      sourceKeepsSchedules: boolean
     }
   /** The rule where the chat moved to another agent or account, with what the new one was handed. */
   | { kind: 'agent-switch'; mark: AgentSessionAgentSwitchMark }
@@ -157,7 +160,8 @@ export function nativeChatNoticeLook(
       sourceSessionId: block.forkedFrom.sessionId,
       sourceName: forkedFromSourceName(block.text),
       sourceForked: block.forkedFrom.sourceForked === true,
-      sourceMissing: block.forkedFrom.sourceMissing === true
+      sourceMissing: block.forkedFrom.sourceMissing === true,
+      sourceKeepsSchedules: block.forkedFrom.sourceKeepsSchedules === true
     }
   }
   if (

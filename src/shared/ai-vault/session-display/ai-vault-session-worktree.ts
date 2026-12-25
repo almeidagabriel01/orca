@@ -3,31 +3,16 @@
 import { normalizeExecutionHostId } from '../../execution-host/execution-host'
 import { normalizeRuntimePathSeparators } from '../../file-access/cross-platform-path'
 import type { AiVaultSession } from '../contracts/ai-vault-types'
-import {
-  buildWorktreeCandidates,
-  compareWorktreeCandidates,
-  type WorktreeCandidate
-} from './ai-vault-session-worktree-candidates'
-import type { Worktree } from '../../worktree/types'
 import { matchAiVaultSessionCwdCandidates } from '../scanning/ai-vault-session-cwd-candidates'
-
-/** The workspace fields that decide ownership; folder workspaces pass their folder row. */
-export type AiVaultSessionOwnerWorkspace = Pick<
-  Worktree,
-  'id' | 'path' | 'repoId' | 'displayName'
-> &
-  Partial<
-    Pick<
-      Worktree,
-      'hostId' | 'isArchived' | 'priorWorktreeIds' | 'branch' | 'isMainWorktree' | 'taskFolderRoot'
-    >
-  >
-
-export type AiVaultSessionOwnerRepo = {
-  id: string
-  connectionId?: string | null
-  executionHostId?: string | null
-}
+import {
+  aiVaultHostFallbackCandidate,
+  buildAiVaultWorktreeCandidates,
+  compareAiVaultWorktreeCandidates,
+  liveTiedAiVaultWorktreeIds,
+  type AiVaultSessionOwnerRepo,
+  type AiVaultSessionOwnerWorkspace,
+  type AiVaultWorktreeCandidate
+} from './ai-vault-session-worktree-candidates'
 
 export type AiVaultSessionWorktreeStatus = 'current' | 'active' | 'archived' | 'unavailable'
 
@@ -36,6 +21,8 @@ export type AiVaultSessionWorktreeInfo = {
   label: string
   path: string
   worktreeId?: string
+  /** Live workspaces sharing `path` when nothing records which one owns the session; the active one first. */
+  tiedWorktreeIds?: readonly string[]
 }
 
 export function resolveAiVaultSessionWorktreeInfo({
@@ -54,7 +41,7 @@ export function resolveAiVaultSessionWorktreeInfo({
   return withAiVaultCurrentWorktreeStatus(
     resolveWorktreeInfoFromCandidates(
       session,
-      buildWorktreeCandidates(worktrees, repos),
+      buildAiVaultWorktreeCandidates(worktrees, repos),
       paneOwnerWorkspaceId
     ),
     activeWorktreeId
@@ -66,6 +53,15 @@ export function withAiVaultCurrentWorktreeStatus(
   worktreeInfo: AiVaultSessionWorktreeInfo | null,
   activeWorktreeId: string | null
 ): AiVaultSessionWorktreeInfo | null {
+  if (activeWorktreeId && worktreeInfo?.tiedWorktreeIds?.includes(activeWorktreeId)) {
+    return {
+      ...worktreeInfo,
+      tiedWorktreeIds: [
+        activeWorktreeId,
+        ...worktreeInfo.tiedWorktreeIds.filter((worktreeId) => worktreeId !== activeWorktreeId)
+      ]
+    }
+  }
   if (!worktreeInfo?.worktreeId || worktreeInfo.worktreeId !== activeWorktreeId) {
     return worktreeInfo
   }
@@ -74,7 +70,7 @@ export function withAiVaultCurrentWorktreeStatus(
 
 function resolveWorktreeInfoFromCandidates(
   session: AiVaultSession,
-  candidates: readonly WorktreeCandidate[],
+  candidates: readonly AiVaultWorktreeCandidate[],
   paneOwnerWorkspaceId?: string | null
 ): AiVaultSessionWorktreeInfo | null {
   const sessionHostId = normalizeExecutionHostId(session.executionHostId)
@@ -101,14 +97,15 @@ function resolveWorktreeInfoFromCandidates(
     hostCandidates,
     paneOwnerWorkspaceId
       ? (left, right) =>
-          compareWorktreeCandidates(left, right) ||
+          compareAiVaultWorktreeCandidates(left, right) ||
           // Equal roots on one host cannot tell shared-path folder workspaces apart; the session's own pane can.
           Number(right.worktree.id === paneOwnerWorkspaceId) -
             Number(left.worktree.id === paneOwnerWorkspaceId)
-      : compareWorktreeCandidates
+      : compareAiVaultWorktreeCandidates
   )
 
-  const best = matched[0] ?? (sessionHostId ? hostFallbackCandidate(session, hostCandidates) : null)
+  const best =
+    matched[0] ?? (sessionHostId ? aiVaultHostFallbackCandidate(session, hostCandidates) : null)
   if (!best) {
     return {
       status: 'unavailable',
@@ -117,49 +114,23 @@ function resolveWorktreeInfoFromCandidates(
     }
   }
 
+  const tiedWorktreeIds =
+    best.worktree.id === paneOwnerWorkspaceId ? [] : liveTiedAiVaultWorktreeIds(best, matched)
+  if (tiedWorktreeIds.length > 1) {
+    return {
+      status: 'active',
+      label: aiVaultWorktreeCompactPath(best.path),
+      path: best.path,
+      tiedWorktreeIds
+    }
+  }
+
   return worktreeInfoFromCandidate(best)
 }
 
-/** No workspace holds the cwd on its host (e.g. a hidden worktree): the project's workspace on the same branch there, else its main checkout. */
-function hostFallbackCandidate(
-  session: Pick<AiVaultSession, 'cwd' | 'branch'>,
-  hostCandidates: readonly WorktreeCandidate[]
-): WorktreeCandidate | null {
-  const cwdSegments = new Set(
-    normalizeRuntimePathSeparators(session.cwd ?? '')
-      .split('/')
-      .filter(Boolean)
-  )
-  const live = hostCandidates.filter(
-    (candidate) => candidate.status === 'active' && candidate.source === 'current-path'
-  )
-  // ponytail: the project is the repo whose main checkout's folder names a cwd segment, as Orca lays
-  // out worktrees (<root>/<Repo>/<name>); a recorded repo id would be exact.
-  const main = live.find(
-    (candidate) =>
-      candidate.worktree.isMainWorktree &&
-      cwdSegments.has(aiVaultWorktreeCompactPath(candidate.path).split('/').pop() ?? '')
-  )
-  if (!main) {
-    return null
-  }
-  const branch = session.branch ? stripBranchRef(session.branch) : ''
-  return (
-    (branch
-      ? live.find(
-          (candidate) =>
-            candidate.worktree.repoId === main.worktree.repoId &&
-            stripBranchRef(candidate.worktree.branch ?? '') === branch
-        )
-      : undefined) ?? main
-  )
-}
-
-function stripBranchRef(branch: string): string {
-  return branch.trim().replace(/^refs\/heads\//, '')
-}
-
-function worktreeInfoFromCandidate(candidate: WorktreeCandidate): AiVaultSessionWorktreeInfo {
+function worktreeInfoFromCandidate(
+  candidate: AiVaultWorktreeCandidate
+): AiVaultSessionWorktreeInfo {
   return {
     status: candidate.status,
     label: candidate.worktree.displayName || aiVaultWorktreeCompactPath(candidate.path),
@@ -192,7 +163,7 @@ export function resolveAiVaultSessionWorktreeDisplay(args: {
   return withAiVaultCurrentWorktreeStatus(
     resolveWorktreeDisplayFromCandidates(
       args.session,
-      buildWorktreeCandidates(args.worktrees, args.repos ?? [])
+      buildAiVaultWorktreeCandidates(args.worktrees, args.repos ?? [])
     ),
     args.activeWorktreeId
   )
@@ -200,7 +171,7 @@ export function resolveAiVaultSessionWorktreeDisplay(args: {
 
 function resolveWorktreeDisplayFromCandidates(
   session: AiVaultSession,
-  candidates: readonly WorktreeCandidate[],
+  candidates: readonly AiVaultWorktreeCandidate[],
   paneOwnerWorkspaceId?: string | null
 ): AiVaultSessionWorktreeInfo | null {
   const resolved = resolveWorktreeInfoFromCandidates(session, candidates, paneOwnerWorkspaceId)
@@ -238,7 +209,7 @@ export function createAiVaultSessionWorktreeResolver(args: {
   session: AiVaultSession,
   paneOwnerWorkspaceId?: string | null
 ) => AiVaultSessionWorktreeInfo | null {
-  const candidates = buildWorktreeCandidates(args.worktrees, args.repos)
+  const candidates = buildAiVaultWorktreeCandidates(args.worktrees, args.repos)
   const bySession = new WeakMap<
     AiVaultSession,
     { paneOwnerWorkspaceId: string | null; resolved: AiVaultSessionWorktreeInfo | null }
@@ -262,6 +233,16 @@ export function canJumpToAiVaultSessionWorktree(
     worktreeInfo.status !== 'archived' &&
     worktreeInfo.status !== 'unavailable'
   )
+}
+
+/** Workspaces to resume the session in, best first. */
+export function aiVaultSessionResumeWorktreeIds(
+  worktreeInfo: AiVaultSessionWorktreeInfo | null
+): readonly string[] {
+  if (worktreeInfo?.worktreeId && canJumpToAiVaultSessionWorktree(worktreeInfo)) {
+    return [worktreeInfo.worktreeId]
+  }
+  return worktreeInfo?.tiedWorktreeIds ?? []
 }
 
 export function aiVaultWorktreeCompactPath(pathValue: string): string {

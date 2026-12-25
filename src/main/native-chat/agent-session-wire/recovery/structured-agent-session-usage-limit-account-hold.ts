@@ -37,8 +37,8 @@ import {
   type UsageLimitAccountMove
 } from './structured-agent-session-usage-limit-account-cache'
 import {
+  accountHoldReadiness,
   accountHoldVerdict,
-  isAccountHoldReady,
   recordQuotaDemand,
   type UsageLimitAccountHold
 } from './structured-agent-session-usage-limit-account-verdict'
@@ -227,7 +227,8 @@ export class UsageLimitAccountHolds {
     accountSwitchRoom(id, cut, this.providers, this.scopes, this.relaunched, now, this.demands)
   verdict(
     id: string,
-    limited: { turnItemId: string; resetsAt: number; turnEndedAt?: number } & SwitchReset,
+    limited: { turnItemId: string; resetsAt: number; turnEndedAt?: number } & SwitchReset &
+      Pick<HostUsageLimitCut, 'window'>,
     now: number
   ): UsageLimitAccountVerdict {
     const { cut, movedCut, blocked, outOfQuota } = accountMoveSchedule(
@@ -286,15 +287,15 @@ export class UsageLimitAccountHolds {
     return Boolean(hold && !hold.unknownReset && !hold.awaitingRoom && hold.resetsAt <= now)
   }
 
-  ready(
+  readiness(
     id: string,
-    cut: Pick<HostUsageLimitCut, 'turnItemId' | 'turnEndedAt' | 'signedOut'> & {
+    cut: Pick<HostUsageLimitCut, 'turnItemId' | 'turnEndedAt' | 'signedOut' | 'window'> & {
       resetsAt: number
     } & SwitchReset,
     now: number,
     notBefore = 0
-  ): boolean {
-    return isAccountHoldReady({
+  ) {
+    return accountHoldReadiness({
       hold: this.verdict(id, cut, now),
       record: this.holds.get(id),
       scope: this.scopes.get(id),
@@ -306,4 +307,6 @@ export class UsageLimitAccountHolds {
       turnEndedAt: cut.turnEndedAt
     })
   }
+  ready = (...args: Parameters<UsageLimitAccountHolds['readiness']>) =>
+    this.readiness(...args) === 'ready'
 }

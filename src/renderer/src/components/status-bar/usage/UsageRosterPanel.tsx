@@ -13,6 +13,7 @@ import {
   hasUsageData
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { getUsageRosterRowState } from './usage-roster-row-state'
+import { usageAfterReset } from '../../../../../shared/agent-usage/display/usage-after-reset'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
 import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
@@ -108,10 +109,11 @@ export function UsageRosterPanel({
         : resets
     })
   )
+  const drawnRows = rows.map((row) => ({ ...row, p: usageAfterReset(row.p, now) }))
   const hasCustomOrder = Boolean(usageOrder && usageOrder.length > 0)
   const sorted = hasCustomOrder
-    ? orderUsageRowChips(rows, usageOrder!)
-    : sortUsageRosterRows(rows, providerRosterSortRank)
+    ? orderUsageRowChips(drawnRows, usageOrder!)
+    : sortUsageRosterRows(drawnRows, providerRosterSortRank)
   const visibleOrderKeys = sorted.map(getUsageChipOrderKey)
   const canReorder = Boolean(onUsageOrderChange) && sorted.length > 1
 
@@ -147,6 +149,8 @@ export function UsageRosterPanel({
   ): React.JSX.Element => {
     const p = entry.p
     const key = entry.id
+    // Why: actions follow the raw reading; a passed reset changes only the numbers drawn.
+    const raw = rows.find((row) => row.id === key) ?? entry
     // Why: with accounts, a rule between providers keeps each provider's rows together.
     const groupRule =
       accountRows && index > 0 && sorted[index - 1]!.p.provider !== p.provider ? (
@@ -161,7 +165,7 @@ export function UsageRosterPanel({
       actionsAvailable &&
       !showSignInAction &&
       Boolean(onRefreshProvider) &&
-      needsUsageRefresh(p, now)
+      needsUsageRefresh(raw.p, now)
     const buildRow = (action?: React.ReactNode): React.ReactNode => (
       <UsageRow
         noteId={noteId}
@@ -195,7 +199,7 @@ export function UsageRosterPanel({
         </React.Fragment>
       )
     }
-    const custom = actionsAvailable ? renderRow?.(p, rowNode, entry, buildRow) : null
+    const custom = actionsAvailable ? renderRow?.(raw.p, rowNode, raw, buildRow) : null
     return (
       <React.Fragment key={key}>
         {groupRule}

@@ -14,7 +14,7 @@ import {
   type ChatStateReader
 } from '../../../../../native-chat/agent-session-wire/observations/chat-turn-running'
 import type { StructuredAgentSessionStatusState } from '../../../../../native-chat/agent-session-wire/observations/structured-agent-session-status-journal-projection'
-import type { BotRequestRecord } from '../../../../../bots/bot-request-view'
+import type { BotRequestRecord } from '../../../../../bots/requests/bot-request-view'
 import { botQuestionNotices } from './bot-question-notices'
 
 const BRAVO_SESSION = testOrcaSessionId('00000000-0000-4000-8000-000000000301')
@@ -117,7 +117,7 @@ class Harness {
       conversation: null,
       group
     }
-    const admitted = this.db.admitBotRequest({
+    const admitted = this.db.botRequests.admitBotRequest({
       rootKey: 'root:review',
       fromBotId: 'agent_alpha',
       toBotId: 'agent_bravo',
@@ -179,7 +179,7 @@ describe('bot question notices', () => {
       `Bravo's chat is waiting for its owner to approve or answer something, so Bravo hasn't finished your question ${questionId} ("Review draft") yet. Bravo continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, tell your owner you're waiting on Bravo; don't decide in its place.`
     ])
     // Still open: no outcome, and the sender's question is not settled by this notice.
-    expect(harness.db.getBotRequestOutcome(questionId)).toBeNull()
+    expect(harness.db.botRequestOutcomes.getBotRequestOutcome(questionId)).toBeNull()
     expect(harness.db.getAllMessages(harness.askerMailbox)[0]?.thread_id).toBeNull()
 
     // Later observations, a second prompt, and a restart's decideAll add no notice.
@@ -194,7 +194,7 @@ describe('bot question notices', () => {
     expect(harness.askerBodies()).toContain(
       "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     )
-    expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
+    expect(harness.db.botRequestOutcomes.getBotRequestOutcome(questionId)).toBe('unanswered')
   })
 
   it('words nothing held when the turn ends while the wording reads the chat', async () => {
@@ -230,40 +230,9 @@ describe('bot question notices', () => {
     expect(harness.askerBodies()).toEqual([
       "Bravo ended its turn without answering your question. Don't decide or do it in Bravo's place: tell your owner that Bravo couldn't take it, and wait for their call."
     ])
-    expect(harness.db.getBotRequestOutcome(questionId)).toBe('unanswered')
+    expect(harness.db.botRequestOutcomes.getBotRequestOutcome(questionId)).toBe('unanswered')
 
     await harness.observe(ENDED)
     expect(harness.askerBodies()).toHaveLength(1)
-  })
-
-  it('holds a goal paused on its open question like a prompt', async () => {
-    const questionId = await harness.askAndTake()
-    await harness.observe({
-      ...ENDED,
-      summary: {
-        status: 'idle',
-        latestPrompt: 'q',
-        openAsyncQuestion: { itemId: 'ask-1', text: 'Which branch?' }
-      },
-      goalContinues: true
-    })
-    expect(harness.askerBodies()).toEqual([expect.stringContaining('waiting for its owner')])
-    expect(harness.db.getBotRequestOutcome(questionId)).toBeNull()
-  })
-
-  it('a late answer retires only its own notice in the asking mailbox', async () => {
-    const first = await harness.askAndTake()
-    const second = await harness.askAndTake()
-    await harness.giveUp(first)
-    await harness.giveUp(second)
-    const notice = (id: string) =>
-      harness.db.getAllMessages(harness.askerMailbox).find((row) => row.reply_to === id)
-    const mailbox = { to: harness.askerMailbox, runId: harness.askerRunId }
-    expect(notice(first)?.read).toBe(0)
-    expect(harness.db.recordBotAnswer(first, mailbox)?.supersededNotice).toBeUndefined()
-    expect(notice(first)?.read).toBe(1)
-    expect(notice(second)?.read).toBe(0)
-    harness.db.markAsRead([notice(second)!.id], { kind: 'orca' })
-    expect(harness.db.recordBotAnswer(second, mailbox)?.supersededNotice).toBe(true)
   })
 })

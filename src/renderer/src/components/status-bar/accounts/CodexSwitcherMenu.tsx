@@ -13,6 +13,8 @@ import {
 } from '../composition/StatusBarAccountControls'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import { canOfferReset } from '../usage/usage-row-actions'
+import { useResetExpiryClock } from '../usage/useResetCountdownClock'
+import { usageResetTimes } from '../../../../../shared/agent-usage/rate-limits/without-reset-windows'
 import { AccountManageLink } from './AccountSwitchList'
 import { useCodexSwitcherController } from './use-codex-switcher-controller'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
@@ -100,9 +102,9 @@ function CodexSwitcherForOwner({
   )
   const activeSignInRequired = signInRequired && displayedCodex === codex
   const canSignInLocally = !hasActiveRuntimeEnvironment && authFailureMatchesActive
-  const showRowReset =
-    resetCreditCount !== null &&
-    (isRedeemingReset || canOfferReset(displayedCodex, { canRedeemReset }))
+  const now = useResetExpiryClock(usageResetTimes(displayedCodex))
+  const showResetButton = isRedeemingReset || canOfferReset(displayedCodex, { canRedeemReset, now })
+  const showRowReset = resetCreditCount !== null && showResetButton
   const rowResetAction = showRowReset ? (
     <CodexResetActionButton
       resetCreditCount={resetCreditCount}
@@ -163,7 +165,7 @@ function CodexSwitcherForOwner({
             }
             resetCreditCount={resetCreditCount}
             resetCreditExpiry={resetCreditExpiry}
-            canRedeemReset={isRedeemingReset || canOfferReset(displayedCodex, { canRedeemReset })}
+            canRedeemReset={showResetButton}
             isRedeemingReset={isRedeemingReset}
             resetFailed={resetFailed}
             disabled={resetBlocked}

@@ -10,7 +10,8 @@ import { agentPermissionArgs } from './tui-agent-permission-choice'
 import { analyzeAgentChoiceWords } from './agent-permission-args'
 import { permissionEnvNameMatches } from './agent-permission-env'
 import { isAgentFullAccessBlocked } from './agent-full-access-policy'
-import { EXTRA_FULL_ACCESS_FORMS, isCodexCli, type FullAccessForm } from './agent-full-access-forms'
+import type { FullAccessForm } from './agent-full-access-flags'
+import { EXTRA_FULL_ACCESS_FORMS, isCodexCli } from './agent-full-access-forms'
 import { YOLO_TUI_AGENT_ARGS, YOLO_TUI_AGENT_ENV } from './tui-agent-permissions'
 
 const CODEX_SANDBOX_CONFIG = /^sandbox_mode\s*=\s*["']?danger-full-access["']?$/

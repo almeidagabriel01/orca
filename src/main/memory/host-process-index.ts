@@ -2,6 +2,7 @@ import { readFile, readlink } from 'node:fs/promises'
 import { performance } from 'node:perf_hooks'
 import os from 'node:os'
 import { runProcess } from '@orca/process-host'
+import { forEachWithConcurrency } from '../../shared/concurrency/map-with-concurrency'
 import { enumerateWindowsProcessResources } from './windows-process-resource-collector'
 import { getProcessMemoryMetric } from './process-memory-metric'
 import { readDarwinProcessFootprints } from './darwin-process-footprint'
@@ -92,7 +93,8 @@ async function readPs(columns: string, trailing?: 'name' | 'command'): Promise<P
   try {
     const result = await runProcess({
       program: 'ps',
-      args: ['-eo', columns],
+      // One -o per column: procps-ng 3.3.10 (CentOS 7) reads `-eo pid=,ppid=` as pid titled ",ppid=".
+      args: ['-e', ...columns.split(',').flatMap((column) => ['-o', column])],
       maxOutputBytes: PS_MAX_BUFFER,
       timeoutMs: PS_EXEC_TIMEOUT_MS,
       env: { ...process.env, LC_ALL: 'C', LANG: 'C' }
@@ -109,6 +111,7 @@ async function readPs(columns: string, trailing?: 'name' | 'command'): Promise<P
 
 // Linux USER_HZ: /proc reports CPU time in 1/100 s ticks.
 const LINUX_TICKS_PER_MS = 0.1
+const PROC_STAT_TIMEOUT_MS = 1_000
 let previousLinuxCpuSample: ProcessCpuSample | null = null
 
 /** Linux ps pcpu is a lifetime average; replace it with use since the previous sweep (0 on the first). */
@@ -122,7 +125,7 @@ async function applyLinuxCpuSample(rows: ProcRow[]): Promise<void> {
         )
       )
     ),
-    READLINK_TIMEOUT_MS
+    PROC_STAT_TIMEOUT_MS
   )
   const cpuByPid = new Map<number, ProcessCpuTimes>()
   for (const [pid, times] of stats ?? []) {
@@ -145,7 +148,9 @@ async function applyLinuxCpuSample(rows: ProcRow[]): Promise<void> {
   )
 }
 
-const READLINK_TIMEOUT_MS = 1_000
+const EXECUTABLE_NAMES_TIMEOUT_MS = 1_000
+// Fewer than libuv's four file threads, so a wedged /proc leaves one for the rest of the app.
+const MAX_CONCURRENT_READLINKS = 3
 
 // A wedged /proc read must not hold the crash sampler's single in-flight slot forever.
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
@@ -173,14 +178,18 @@ export async function readExecutableNames(
   if (platform !== 'linux') {
     return
   }
-  await Promise.all(
-    rows.map(async (row) => {
-      // Unreadable (another user's process, exited): leave the name unknown.
-      const target = await withTimeout(readlink(`/proc/${row.pid}/exe`), READLINK_TIMEOUT_MS)
-      const name = executableBasename(target?.replace(/ \(deleted\)$/, ''))
-      if (name) {
-        row.name = name
-      }
-    })
-  )
+  let expired = false
+  const reads = forEachWithConcurrency(rows, MAX_CONCURRENT_READLINKS, async (row) => {
+    if (expired) {
+      return
+    }
+    // Unreadable (another user's process, exited) or too late: leave the name unknown.
+    const target = await readlink(`/proc/${row.pid}/exe`).catch(() => undefined)
+    const name = executableBasename(target?.replace(/ \(deleted\)$/, ''))
+    if (name && !expired) {
+      row.name = name
+    }
+  })
+  await withTimeout(reads, EXECUTABLE_NAMES_TIMEOUT_MS)
+  expired = true
 }

@@ -9,6 +9,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
 import type { CursorAccountStatus } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { useUsageAfterReset } from '../../../status-bar/usage/useResetCountdownClock'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
 import { AccountProvider } from '../account-provider'
@@ -53,6 +54,9 @@ export function CursorAccountsSection({ hostLabel }: { hostLabel: string }): Rea
   const cli = useAgentCliPresence(LOCAL_OWNER)
   const refreshCursorRateLimits = appStoreActions.refreshCursorRateLimits
   const cursorUsage = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.cursor)
+  const { limits } = useUsageAfterReset(cursorUsage)
+  // "Last known usage" must sit beside a number that was really read.
+  const drawnUsage = cursorUsage?.status === 'error' ? cursorUsage : limits
   const statusRevision = useAppStoreKey('rateLimits', (state) => state.cursorStatusRevision ?? 0)
   const [status, setStatus] = useState<CursorAccountStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -105,8 +109,8 @@ export function CursorAccountsSection({ hostLabel }: { hostLabel: string }): Rea
   const signedIn = status?.signedIn === true
   const tokenFresh = status?.tokenFresh === true
   const sourceLabel = credentialSourceLabel(status?.credentialSource ?? null, t)
-  const pools = cursorUsage?.buckets ?? []
-  const monthly = cursorUsage?.monthly ?? null
+  const pools = drawnUsage?.buckets ?? []
+  const monthly = drawnUsage?.monthly ?? null
   // Explain unknown/failed usage rather than hiding the signed-in account or implying healthy allowance.
   const unavailableReason =
     signedIn && pools.length === 0 && !monthly

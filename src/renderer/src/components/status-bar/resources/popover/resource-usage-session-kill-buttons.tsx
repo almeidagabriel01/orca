@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { useLiveRuntimePaneTitles } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
 import { readLiveRuntimePaneTitles } from '@/store/keyed-subscriptions/live-tab-title-store'
 import type { UnifiedSessionRow } from '../workspace-attribution/resource-usage-merge-types'
 import { firstRuntimePaneTitle } from '../workspace-attribution/resource-session-labels'
@@ -57,6 +58,11 @@ export function SessionKillButton({
   )
 }
 
+export function useLiveSessionTitle(tabId: string, fallback: string): string {
+  const baseline = React.useContext(RuntimePaneTitlesContext)[tabId]
+  return firstRuntimePaneTitle(useLiveRuntimePaneTitles(tabId, baseline)) || fallback
+}
+
 /** Only live-titled rows read the title map, so other rows skip title churn. */
 export function LiveTitleKillButton({
   tabId,
@@ -67,6 +73,6 @@ export function LiveTitleKillButton({
   session: UnifiedSessionRow
   onKill: (session: UnifiedSessionRow) => void
 }): React.JSX.Element {
-  const liveTitle = firstRuntimePaneTitle(React.useContext(RuntimePaneTitlesContext)[tabId])
-  return <SessionKillButton name={liveTitle || session.label} session={session} onKill={onKill} />
+  const name = useLiveSessionTitle(tabId, session.label)
+  return <SessionKillButton name={name} session={session} onKill={onKill} />
 }

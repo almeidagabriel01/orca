@@ -16,10 +16,12 @@ import {
 import {
   canJumpToAiVaultSessionWorktree,
   resolveAiVaultSessionWorktreeInfo,
-  type AiVaultSessionOwnerRepo,
-  type AiVaultSessionOwnerWorkspace,
   type AiVaultSessionWorktreeInfo
 } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
+import type {
+  AiVaultSessionOwnerRepo,
+  AiVaultSessionOwnerWorkspace
+} from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree-candidates'
 
 /** The host badge of a copy synced from another computer, listed only while that computer's own row is missing. */
 export function aiVaultOtherMachineLabel(originHostLabel?: string): string {

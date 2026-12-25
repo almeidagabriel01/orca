@@ -1,8 +1,8 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_AGENTS, type Bot } from '../bot-types'
-import { BotTakeOverSchema } from '../bots/bot-take-over'
-import type { BotCancelledWait } from '../bots/bot-cancelled-waits'
+import { BotTakeOverSchema } from '../bots/work/bot-take-over'
+import type { BotCancelledWait } from '../bots/automations/bot-cancelled-waits'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
 

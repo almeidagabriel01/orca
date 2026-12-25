@@ -8,6 +8,7 @@ import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
 import type { GrokAccountStatus } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { formatRateLimitUserFacingError } from '../../../../../../shared/agent-usage/status-copy/rate-limit-user-facing-error'
+import { useUsageAfterReset } from '../../../status-bar/usage/useResetCountdownClock'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
 import { AccountProvider } from '../account-provider'
@@ -25,6 +26,7 @@ export function GrokAccountsSection({ hostLabel }: { hostLabel: string }): React
   const cli = useAgentCliPresence(LOCAL_OWNER)
   const refreshGrokRateLimits = appStoreActions.refreshGrokRateLimits
   const grokUsage = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.grok)
+  const { limits: drawnUsage } = useUsageAfterReset(grokUsage)
   const [status, setStatus] = useState<GrokAccountStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -67,8 +69,8 @@ export function GrokAccountsSection({ hostLabel }: { hostLabel: string }): React
   const usageUnsupported =
     status?.usageSupported === false || grokUsage?.usageMetadata?.unsupportedUsage === true
   // Unified billing has monthly included usage instead of weekly credits; keep its usage row visible.
-  const usageIsWeekly = Boolean(grokUsage?.weekly)
-  const usageWindow = grokUsage?.weekly ?? grokUsage?.monthly ?? null
+  const usageIsWeekly = Boolean(drawnUsage?.weekly)
+  const usageWindow = drawnUsage?.weekly ?? drawnUsage?.monthly ?? null
   // Explain unreported usage instead of hiding the row or implying healthy allowance (#15740).
   const unavailableReason =
     signedIn && !usageWindow && grokUsage?.status === 'unavailable'

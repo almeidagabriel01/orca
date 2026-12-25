@@ -20,7 +20,7 @@ import {
 import {
   firstFrameOptionState,
   rememberAnsweredChatOptionState
-} from '@/components/native-chat/session/options/structured/structured-agent-session-option-first-frame'
+} from '@/lib/agent-session/options/structured-agent-session-option-first-frame'
 
 const VPS_TARGET = { kind: 'environment' as const, environmentId: 'env-vps' }
 

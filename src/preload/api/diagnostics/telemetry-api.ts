@@ -8,6 +8,7 @@ import type {
   HeavyJobTargetRequest
 } from '../../../shared/diagnostics/heavy-job-move-types'
 import type { TelemetryConsentState } from '../../../shared/telemetry/telemetry-consent-types'
+import type { OpenPerformanceCountInput } from '../../../shared/telemetry/schemas/telemetry-open-performance-schemas'
 import type { FrameMainWindowState } from '../../../shared/diagnostics/frame-window-state'
 import type {
   HeavyQueueCounts,
@@ -96,6 +97,8 @@ export type TelemetryApi = {
   telemetryAssignBrowserExtensionsBanner: () => Promise<BrowserExtensionsBannerAssignmentReply>
   /** Banner dismissal opts in without emitting telemetry_opted_in; shares the consent rate limit. */
   telemetryAcknowledgeBanner: () => Promise<void>
+  /** Present only in sampled full windows; counts one chat or workspace open outcome. */
+  telemetryCountOpen?: (count: OpenPerformanceCountInput) => void
   stats: StatsApi
   memory: MemoryApi
 }

@@ -24,6 +24,9 @@ export function getUsageHealthTone(usedPercent: number): UsageHealthTone {
   return 'healthy'
 }
 
+/** Empty track for surfaces whose own background matches or nears `bg-muted`. */
+export const STRONG_USAGE_TRACK_CLASS = 'bg-foreground/10'
+
 /** A bar's fill under the user's limits: the same tokens as its number (see usage-pace-caption). */
 export function usageBarClass(usedPercent: number, rule: UsageColorRule): string {
   return SEVERITY_FILL_CLASS[getUsageSeverity(usedPercent, rule)]

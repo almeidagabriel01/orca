@@ -33,7 +33,7 @@ import { createStructuredAgentSessionOptionsReadOwner } from '../../../../../../
 import {
   firstFrameOptionState,
   rememberAnsweredChatOptionState
-} from './structured-agent-session-option-first-frame'
+} from '@/lib/agent-session/options/structured-agent-session-option-first-frame'
 
 /** The picker's option state for one session: seeded, kept across its fences, re-read each turn. */
 export function useStructuredAgentSessionOptionState(args: {

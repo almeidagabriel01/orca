@@ -45,7 +45,7 @@ import {
   type AgentSessionInstructionsReceipt,
   type AgentSessionLaunchedInstructions
 } from './agent-session-instructions-receipt'
-import { pinAgentSessionRecordLaunchDirectory } from './agent-session-record-launch-directory'
+import { pinAgentSessionRecordLaunchDirectory } from './agent-session-record-launch-directory-pin'
 import { withAgentSessionHandoffGiven } from './agent-session-agent-switch-record'
 import { withSideChatParentDelivered } from '../../../../shared/agent-session/lifecycle/records/agent-session-forked-from'
 import {

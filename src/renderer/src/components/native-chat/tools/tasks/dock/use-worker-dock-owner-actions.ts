@@ -8,6 +8,7 @@ import {
 } from '../../../../../../../shared/orchestration/dock/worker-dock'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { createNonSecureContextUuid } from '../../../../../../../shared/identifiers/non-secure-context-uuid'
+import { errorMessage } from '../../../../../../../shared/errors/error-message'
 import type { WorkerDockRowView } from './WorkerDockRow'
 import type { WorkerDockStopBlock } from './worker-dock-stop-check'
 import { toastWorkerDockDismissed, type WorkerDockLocalDismissal } from './worker-dock-dismissals'
@@ -27,7 +28,6 @@ export type WorkerDockFailure = {
 /** One owner request and its Retries: the function that runs it, compared only by identity. */
 export type WorkerDockAttempt = () => void
 const NO_PENDING: ReadonlySet<string> = new Set()
-const message = (value: unknown) => (value instanceof Error ? value.message : String(value))
 /** A failure no Retry can change, such as a Stop for a worker that has already settled. */
 class FinalWorkerDockError extends Error {}
 
@@ -89,7 +89,7 @@ export function useWorkerDockOwnerActions(
         setPending((current) => new Set([...current, ...ids]))
         void request()
           .catch((value) => {
-            const failed = { message: message(value) }
+            const failed = { message: errorMessage(value) }
             setKept(failed)
             setFailedAttempt({
               failure: failed,
@@ -114,7 +114,7 @@ export function useWorkerDockOwnerActions(
       await acknowledge(settlements)
       toastWorkerDockDismissed(t, settlements.length + (local?.count ?? 0), () => {
         local?.undo()
-        void acknowledge(settlements, false).catch((error) => toast.error(message(error)))
+        void acknowledge(settlements, false).catch((error) => toast.error(errorMessage(error)))
       })
     },
     [acknowledge, t]

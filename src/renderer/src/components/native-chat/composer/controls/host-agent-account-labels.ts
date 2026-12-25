@@ -92,7 +92,7 @@ export function useHostAgentAccountLabels(
     let current = true
     if (wantsAgy) {
       // Not a user action: never wake a host Orca stopped idle.
-      callRuntimeRpc<AntigravityAccountState>(
+      callRuntimeRpc(
         target,
         'accounts.antigravityList',
         { runtime: 'host' },
@@ -103,7 +103,7 @@ export function useHostAgentAccountLabels(
         .catch(() => undefined)
     }
     if (wantsData) {
-      callRuntimeRpc<DataSnapshot>(target, 'accounts.listData', undefined, {
+      callRuntimeRpc(target, 'accounts.listData', undefined, {
         background: true
       })
         .then((next) => current && setData(next))

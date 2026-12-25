@@ -395,6 +395,7 @@ function ProviderSegmentBody({
         <UsageBar
           usedPercent={clampUsedPercent(barWindow.usedPercent)}
           display={display}
+          trackClassName="bg-foreground/20"
           className="h-[6px] w-[48px] shrink-0"
           fillClassName={SEVERITY_FILL_CLASS[getWindowSeverity(barWindow, colorRule)]}
           paceTickPercent={paceTickPercent(getReadingPace(p, barWindow, now), display)}

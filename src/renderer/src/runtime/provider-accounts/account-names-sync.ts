@@ -7,14 +7,12 @@ import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host
 import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import { readOwnerAccounts, subscribeOwnerAccounts } from './observations/owner-accounts-stream'
 
-type NamesReply = { accountNames: AccountNames }
-
 const LOCAL: RuntimeClientTarget = { kind: 'local' }
 // Not a user action: never wake a host Orca stopped idle.
 const SYNC_OPTIONS = { background: true, timeoutMs: 15_000 }
 
 const getNames = async (target: RuntimeClientTarget): Promise<AccountNames> =>
-  (await callRuntimeRpc<NamesReply>(target, 'accounts.getNames', undefined, SYNC_OPTIONS))
+  (await callRuntimeRpc(target, 'accounts.getNames', undefined, SYNC_OPTIONS))
     .accountNames
 
 /** Gives this desktop and one host each other's newer names; writes only the side that lacks some. */

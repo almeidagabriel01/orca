@@ -204,7 +204,7 @@ export function SessionRowTrailingActions({
                     continueLabel ??
                     t(
                       'components.agentSessionContinuation.handOffToAnotherAgent',
-                      'Hand off to agent'
+                      'Hand Off to Agent'
                     )
                   }
                   draggable={false}
@@ -222,7 +222,7 @@ export function SessionRowTrailingActions({
                 {continueLabel ??
                   t(
                     'components.agentSessionContinuation.handOffToAnotherAgent',
-                    'Hand off to agent'
+                    'Hand Off to Agent'
                   )}
               </TooltipContent>
             </Tooltip>

@@ -6,15 +6,13 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { folderWorkspaceToWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { HeavyQueueCounts } from '../../../../../../shared/diagnostics/process-stats-types'
+import { collectRuntimeResourceEnvironmentIds } from '../../host-connections/runtime-host-resources'
+import { hasErrorCode } from '../../../../../../shared/errors/errno-code'
 import {
-  collectRuntimeResourceEnvironmentIds,
-  hasErrorCode
-} from '../../host-connections/runtime-host-resources'
-import {
-  getResourceUsageAllWorktrees,
-  getResourceUsageFolderWorkspaces,
-  getResourceUsageRepos
-} from '../resource-usage-open-slices'
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '../../../../store/workspaces/catalog/workspace-record-fields'
+import { getIndexedAllWorktrees } from '../../../../store/slices/worktrees/listing/worktree-catalog-index'
 import {
   nextHeavyQueueChipReading,
   type HeavyQueueChipHost,
@@ -51,14 +49,12 @@ async function readLocal(): Promise<HeavyQueueChipOutcome> {
 /** Polls the local and each paired server's heavy queue counts every 5s while the window is visible. */
 export function useHeavyQueueChips(): HeavyQueueChipHost[] {
   const t = useTranslate()
-  // Same host set the Resource Manager samples, read unconditionally (its slices go empty when closed).
-  const repos = useAppStoreFields(['repos'], (s) => getResourceUsageRepos(s, true))
+  // Same host set the Resource Manager samples, read unconditionally (it reads empty when closed).
+  const repos = useAppStoreKey('repos')
   const gitWorktrees = useAppStoreFields(['worktreesByRepo'], (s) =>
-    getResourceUsageAllWorktrees(s, true)
+    getIndexedAllWorktrees(selectWorktreesByRepo(s))
   )
-  const folders = useAppStoreFields(['folderWorkspaces'], (s) =>
-    getResourceUsageFolderWorkspaces(s, true)
-  )
+  const folders = useAppStoreFields(['folderWorkspaces'], (s) => selectFolderWorkspaces(s))
   const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const environmentKey = useMemo(
     () =>

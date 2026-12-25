@@ -1,14 +1,14 @@
-import { botTidyUp, patchTidyUp } from '../bots/bot-tidy-up'
+import { botTidyUp, patchTidyUp } from '../bots/soul-memory/bot-tidy-up'
 import {
   botMemberSource,
   botSlackApps,
   withoutBotMember,
   withSlackMembersTagged
 } from '../bot-types'
-import { botMembersFullError, planBotMemberAdds } from '../bots/bot-member-capacity'
-import { botLookAround, patchLookAround } from '../bots/bot-look-around'
-import { withBotCancelledWait } from '../bots/bot-cancelled-waits'
-import { withBotOfferAnswer } from '../bots/bot-offer-answers'
+import { botMembersFullError, planBotMemberAdds } from '../bots/access/bot-member-capacity'
+import { botLookAround, patchLookAround } from '../bots/look-around/bot-look-around'
+import { withBotCancelledWait } from '../bots/automations/bot-cancelled-waits'
+import { withBotOfferAnswer } from '../bots/requests/bot-offer-answers'
 import { withUnrecordedBotHomeAgents } from '../bots/bot-home-of'
 import type { Bot, BotMember } from '../bot-types'
 import type { BotHostUpdates, BotUpdateParams } from './bots-params'

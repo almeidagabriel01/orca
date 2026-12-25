@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import {
   loadAntigravityAccountSwitchSessions,
+  warnRunningAntigravityTerminalsUnchecked,
   readAntigravityRunningSessionsPolicy
 } from '@/lib/provider-accounts/antigravity-account-switch-prompt'
 import {
@@ -14,10 +15,10 @@ import { selectAntigravityAccount } from '@/runtime/provider-accounts/sign-in/ru
 import { useAgyAccountList } from '@/runtime/provider-accounts/sign-in/agy-account-list-store'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
+import { antigravityDriftNotes } from './antigravity-drift-notes'
 import { ACCOUNTS_SECTION_IDS } from '../../settings/accounts/accounts-search'
 import { useOnLaterChange } from '../../settings/accounts/providers/use-on-later-change'
 import type {
-  AntigravityAccountState,
   AntigravityAccountTarget
 } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import {
@@ -83,28 +84,6 @@ function resolveAntigravityTarget(
     return { runtime: 'wsl', wslDistro: usageTarget.wslDistro ?? null }
   }
   return { runtime: 'host' }
-}
-
-/** What saved-account rows say when agy's live login drifted from Orca's selection. */
-function antigravityDriftNotes(state: AntigravityAccountState | null): {
-  launchesUse: string | null
-  changed: boolean
-} {
-  if (!state) {
-    return { launchesUse: null, changed: false }
-  }
-  const unread = state.currentAccount?.unread === true
-  const moved =
-    !unread && state.selectedAccountId !== null && state.activeAccountId !== state.selectedAccountId
-  const launchesUse =
-    moved &&
-    state.restoresSelectionAtLaunch === true &&
-    state.activeAccountId !== null &&
-    state.accounts.some((account) => account.id === state.selectedAccountId)
-      ? state.selectedAccountId
-      : null
-  const changed = moved && (!state.currentAccount || state.activeAccountId === null)
-  return { launchesUse, changed }
 }
 
 export function AntigravitySwitcherMenu(props: AntigravitySwitcherProps): React.JSX.Element {
@@ -244,6 +223,9 @@ function AntigravitySwitcherForOwner({
             }) !== 'handled'
           ) {
             announceAntigravityAccountSwitch(next, accountId, runtimeTarget.runtime === 'host')
+          }
+          if (!sessions) {
+            warnRunningAntigravityTerminalsUnchecked(next)
           }
         } catch (cause) {
           console.error('Failed to switch Antigravity account from status bar:', cause)

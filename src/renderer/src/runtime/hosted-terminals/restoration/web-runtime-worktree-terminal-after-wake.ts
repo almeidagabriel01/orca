@@ -4,7 +4,10 @@ import { tabHasLivePty } from '../../../../../shared/workspace-layout/terminal-s
 import { createWebRuntimeSessionTerminal } from '@/runtime/hosted-terminals/creation/web-runtime-terminal-creation'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { isWebTerminalSurfaceTabId } from '../../../../../shared/workspace-layout/terminal-surface-id'
-import { getLastKnownHostTerminalTabCount } from '@/runtime/web-session-tabs-sync/tracking/tracking-lifecycle'
+import {
+  getLastKnownHostTerminalTabCount,
+  hostSaysUserEmptiedWorktree
+} from '@/runtime/web-session-tabs-sync/tracking/tracking-lifecycle'
 import {
   beginWebRuntimeWakeTerminalRespawn,
   endWebRuntimeWakeTerminalRespawn
@@ -106,7 +109,9 @@ export function ensureWebRuntimeWorktreeTerminalAfterWake(
           worktreeId,
           renderableTabCount,
           // A user open overrides a remembered last-tab close, as local activation does.
-          Object.hasOwn(state.tabsByWorktree, worktreeId) &&
+          (Object.hasOwn(state.tabsByWorktree, worktreeId) ||
+            // A startup command is a request for a terminal, not a default surface.
+            (!opts?.startup && hostSaysUserEmptiedWorktree(runtimeEnvironmentId, worktreeId))) &&
             opts?.seedUserDefaultSurface !== true &&
             opts?.reseedEmptiedWorkspace !== true
         )

@@ -24,7 +24,7 @@ vi.mock('@/lib/agent-session/tab-identity/structured-chat-tab-index', () => ({
 vi.mock('@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab', () => ({
   launchAgentInNewTabWithOutcome: launch
 }))
-vi.mock('@/components/native-chat/composer/focus/native-chat-composer-focus-intent', () => ({
+vi.mock('@/lib/text-input/focus/native-chat-composer-focus-intent', () => ({
   captureNativeChatComposerFocusIntent: () => undefined
 }))
 vi.mock('@/components/native-chat/drafts/native-chat-composer-draft-store', () => ({

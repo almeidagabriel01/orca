@@ -19,12 +19,13 @@ import {
 } from './resource-usage-metrics'
 import { isResourceSessionActivationKey } from '../session-actions/resource-session-navigation'
 import { ChatRows } from './resource-usage-chat-row'
-import { firstRuntimePaneTitle } from '../workspace-attribution/resource-session-labels'
 import { ProcessTreeToggle, SessionProcessTreeView } from './resource-usage-session-processes'
 import { ConnectorAvatar } from '@/components/ConnectorAvatar'
-import { RuntimePaneTitlesContext } from './resource-usage-runtime-pane-titles'
-import { LiveTitleKillButton, SessionKillButton } from './resource-usage-session-kill-buttons'
-import { useLiveRuntimePaneTitles } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
+import {
+  LiveTitleKillButton,
+  SessionKillButton,
+  useLiveSessionTitle
+} from './resource-usage-session-kill-buttons'
 
 type SessionRowProps = {
   session: UnifiedSessionRow
@@ -56,9 +57,7 @@ function LiveTitleLabel({
   tabId: string
   fallback: string
 }): React.JSX.Element {
-  const baseline = React.useContext(RuntimePaneTitlesContext)[tabId]
-  const liveTitles = useLiveRuntimePaneTitles(tabId, baseline)
-  const label = firstRuntimePaneTitle(liveTitles) || fallback
+  const label = useLiveSessionTitle(tabId, fallback)
   return (
     <span className={ROW_NAME_CLS} title={label}>
       {label}

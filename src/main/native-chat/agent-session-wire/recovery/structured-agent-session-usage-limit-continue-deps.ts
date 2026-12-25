@@ -17,6 +17,7 @@ export type UsageLimitContinueDeps = UsageLimitCutReads & {
     | 'launchAccountHome'
     | 'launchAccountChoice'
     | 'ephemeralSession'
+    | 'isBotHome'
   > & {
     store: Pick<
       AgentSessionRecordStore,

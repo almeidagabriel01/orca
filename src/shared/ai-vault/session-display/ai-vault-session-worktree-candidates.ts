@@ -1,6 +1,6 @@
+// Live and prior workspace roots a saved session's cwd is matched against.
+
 import { parseWslUncPath } from '../../file-access/wsl-paths'
-import { aiVaultPriorWorktreePaths } from '../scanning/ai-vault-prior-worktree-paths'
-import { aiVaultWorkspaceScopeRoot } from '../scanning/ai-vault-workspace-scope-root'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
@@ -10,31 +10,50 @@ import {
 import {
   createNormalizedPathInsideOrEqualMatcher,
   isRuntimePathAbsolute,
-  normalizeRuntimePathForComparison
+  normalizeRuntimePathForComparison,
+  normalizeRuntimePathSeparators
 } from '../../file-access/cross-platform-path'
-import type {
-  AiVaultSessionOwnerRepo,
-  AiVaultSessionOwnerWorkspace,
-  AiVaultSessionWorktreeStatus
-} from './ai-vault-session-worktree'
+import type { Worktree } from '../../worktree/types'
+import { parseWorkspaceKey } from '../../workspace/identity/workspace-scope'
+import { aiVaultPriorWorktreePaths } from '../scanning/ai-vault-prior-worktree-paths'
+import { aiVaultWorkspaceScopeRoot } from '../scanning/ai-vault-workspace-scope-root'
 
-export type WorktreeCandidate = {
+/** The workspace fields that decide ownership; folder workspaces pass their folder row. */
+export type AiVaultSessionOwnerWorkspace = Pick<
+  Worktree,
+  'id' | 'path' | 'repoId' | 'displayName'
+> &
+  Partial<
+    Pick<
+      Worktree,
+      'hostId' | 'isArchived' | 'priorWorktreeIds' | 'branch' | 'isMainWorktree' | 'taskFolderRoot'
+    >
+  >
+
+export type AiVaultSessionOwnerRepo = {
+  id: string
+  connectionId?: string | null
+  executionHostId?: string | null
+}
+
+export type AiVaultWorktreeCandidate = {
   worktree: AiVaultSessionOwnerWorkspace
   path: string
   hostId: ExecutionHostId
-  status: Exclude<AiVaultSessionWorktreeStatus, 'current'>
+  status: 'active' | 'archived'
   source: 'current-path' | 'prior-path'
   // Precomputed so a 500-session scan doesn't re-normalize ~500 roots per session.
   ownsNormalizedCwd: (normalizedCwd: string) => boolean
   normalizedPathLength: number
   normalizedPath: string
+  isFolder: boolean
 }
 
-export function buildWorktreeCandidates(
+export function buildAiVaultWorktreeCandidates(
   worktrees: readonly AiVaultSessionOwnerWorkspace[],
   repos: readonly AiVaultSessionOwnerRepo[]
-): WorktreeCandidate[] {
-  const candidates: WorktreeCandidate[] = []
+): AiVaultWorktreeCandidate[] {
+  const candidates: AiVaultWorktreeCandidate[] = []
   const repoById = new Map(repos.map((repo) => [repo.id, repo]))
   for (const worktree of worktrees) {
     const repo = repoById.get(worktree.repoId)
@@ -56,12 +75,12 @@ function makeWorktreeCandidates(
   worktree: AiVaultSessionOwnerWorkspace,
   path: string,
   hostId: ExecutionHostId,
-  source: WorktreeCandidate['source']
-): WorktreeCandidate[] {
+  source: AiVaultWorktreeCandidate['source']
+): AiVaultWorktreeCandidate[] {
   // A WSL UNC root also owns sessions recorded under its Linux-native cwd.
   const wslPath = parseWslUncPath(path)
   const cwdPaths = wslPath ? [path, wslPath.linuxPath] : [path]
-  return cwdPaths.map((cwdPath): WorktreeCandidate => ({
+  return cwdPaths.map((cwdPath): AiVaultWorktreeCandidate => ({
     worktree,
     path,
     hostId,
@@ -69,6 +88,7 @@ function makeWorktreeCandidates(
     source,
     ownsNormalizedCwd: createNormalizedPathInsideOrEqualMatcher(cwdPath),
     normalizedPath: normalizeRuntimePathForComparison(cwdPath),
+    isFolder: parseWorkspaceKey(worktree.id)?.type === 'folder',
     normalizedPathLength: normalizeRuntimePathForComparison(path).length
   }))
 }
@@ -78,9 +98,9 @@ function hasUsablePath(pathValue: string): boolean {
   return Boolean(trimmed && isRuntimePathAbsolute(trimmed))
 }
 
-export function compareWorktreeCandidates(
-  left: WorktreeCandidate,
-  right: WorktreeCandidate
+export function compareAiVaultWorktreeCandidates(
+  left: AiVaultWorktreeCandidate,
+  right: AiVaultWorktreeCandidate
 ): number {
   const lengthDifference = right.normalizedPathLength - left.normalizedPathLength
   if (lengthDifference !== 0) {
@@ -90,4 +110,58 @@ export function compareWorktreeCandidates(
     return 0
   }
   return left.source === 'current-path' ? -1 : 1
+}
+
+// Git and folder workspaces on one path are not tied: list order already gives Git precedence.
+export function liveTiedAiVaultWorktreeIds(
+  best: AiVaultWorktreeCandidate,
+  matched: readonly AiVaultWorktreeCandidate[]
+): string[] {
+  const tied = matched.filter(
+    (candidate) =>
+      !candidate.worktree.isArchived &&
+      candidate.normalizedPath === best.normalizedPath &&
+      compareAiVaultWorktreeCandidates(candidate, best) === 0 &&
+      candidate.isFolder === best.isFolder
+  )
+  return [...new Set(tied.map((candidate) => candidate.worktree.id))]
+}
+
+/** No workspace holds the cwd on its host (e.g. a hidden worktree): the project's workspace on the same branch there, else its main checkout. */
+export function aiVaultHostFallbackCandidate(
+  session: { cwd?: string | null; branch?: string | null },
+  hostCandidates: readonly AiVaultWorktreeCandidate[]
+): AiVaultWorktreeCandidate | null {
+  const cwdSegments = new Set(pathSegments(session.cwd ?? ''))
+  const live = hostCandidates.filter(
+    (candidate) => candidate.status === 'active' && candidate.source === 'current-path'
+  )
+  // ponytail: the project is the repo whose main checkout's folder names a cwd segment, as Orca lays
+  // out worktrees (<root>/<Repo>/<name>); a recorded repo id would be exact.
+  const main = live.find(
+    (candidate) =>
+      candidate.worktree.isMainWorktree &&
+      cwdSegments.has(pathSegments(candidate.path).at(-1) ?? '')
+  )
+  if (!main) {
+    return null
+  }
+  const branch = session.branch ? stripBranchRef(session.branch) : ''
+  return (
+    (branch
+      ? live.find(
+          (candidate) =>
+            candidate.worktree.repoId === main.worktree.repoId &&
+            stripBranchRef(candidate.worktree.branch ?? '') === branch
+        )
+      : undefined) ?? main
+  )
+}
+
+function pathSegments(pathValue: string): string[] {
+  return normalizeRuntimePathSeparators(pathValue).split('/').filter(Boolean)
+}
+
+function stripBranchRef(branch: string): string {
+  return branch.trim().replace(/^refs\/heads\//, '')
 }

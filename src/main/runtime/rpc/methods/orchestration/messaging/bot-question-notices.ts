@@ -11,7 +11,7 @@ import {
 import {
   BOT_REQUEST_DROP_REASONS,
   type BotRequestNoticeWhy
-} from '../../../../../bots/bot-request-view'
+} from '../../../../../bots/requests/bot-request-view'
 import { ensureSenderRecords, tellSender, tellSenderHeld } from './bot-request-sender-notice'
 import { remindQuestionHolder } from './question-reminder'
 import { botRequestRecord } from './bot-request-record'

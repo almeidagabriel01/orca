@@ -42,36 +42,14 @@ export async function createHandoffDestinationWorkspace(input: {
       upstream = await getRuntimeGitUpstreamStatus(context)
     }
     const args = handoffWorkspaceCreateArgs(input.branch, upstream.upstreamName)
-    await useAppStore
-      .getState()
-      .createWorktree(
-        input.repoId,
-        args.name,
-        args.baseBranch,
-        'inherit',
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        args.branchNameOverride,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { executionHostId: input.hostId, branchIntent: 'open-existing-v2' }
-      )
+    await useAppStore.getState().createWorktree({
+      repoId: input.repoId,
+      name: args.name,
+      baseBranch: args.baseBranch,
+      setupDecision: 'inherit',
+      branchNameOverride: args.branchNameOverride,
+      options: { executionHostId: input.hostId, branchIntent: 'open-existing-v2' }
+    })
     return { ok: true }
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)

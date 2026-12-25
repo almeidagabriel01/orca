@@ -2,7 +2,7 @@ import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import { findStructuredLaunchTab } from '@/lib/agent-session/launch/structured-agent-session-launch-surface'
 import { afterPendingTab } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
-import { requestNativeChatComposerFocus } from '../../composer/focus/native-chat-composer-focus-intent'
+import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import { useSideChatDockStore } from '../../../right-sidebar/side-chat/side-chat-dock-state'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 

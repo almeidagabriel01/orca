@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { terminalPendingLabel } from './launch-menu/new-tab-agent-menu-model'
+import { terminalPendingLabel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import { memo, useId } from 'react'
 import { Button } from '@/components/ui/button'
 import {

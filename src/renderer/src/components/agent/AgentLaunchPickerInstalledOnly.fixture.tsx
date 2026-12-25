@@ -6,7 +6,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { AgentLaunchPickerMenu } from './AgentLaunchPickerMenu'
-import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
+import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 import type { PickerAccount } from './launch-menu/new-tab-account-rows'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'

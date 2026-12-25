@@ -14,7 +14,8 @@ export function bucketElectronMetrics(
   metrics: readonly AppProcessMetric[],
   processIndex: ProcIndex,
   browserRendererPids: ReadonlySet<number>,
-  daemonPid: number | null = getLocalDaemonPid()
+  daemonPid: number | null = getLocalDaemonPid(),
+  hostPid: number = process.pid
 ): ElectronAppBuckets {
   const main = { cpu: 0, memory: 0, privateMemory: 0 }
   const renderer = { cpu: 0, memory: 0, privateMemory: 0 }
@@ -53,13 +54,13 @@ export function bucketElectronMetrics(
     target.privateMemory += privateBytes
   }
 
-  // Why: a headless Orca server has no Electron metrics, so its own Node process is the app there.
-  const self = electronPids.size === 0 ? processIndex.byPid.get(process.pid) : undefined
-  if (self) {
-    electronPids.add(self.pid)
-    main.cpu += self.cpu
-    main.memory += self.memory
-    main.privateMemory += clampMemoryMetric(self.privateMemory)
+  // A Node host (orcad) has no Electron metrics, so its own process is the app's main one.
+  const nodeHost = metrics.length === 0 ? processIndex.byPid.get(hostPid) : undefined
+  if (nodeHost) {
+    electronPids.add(nodeHost.pid)
+    main.cpu += nodeHost.cpu
+    main.memory += nodeHost.memory
+    main.privateMemory += clampMemoryMetric(nodeHost.privateMemory)
   }
 
   // The terminal daemon is detached from Electron, so getAppMetrics omits it; its PTY children stay with their worktrees.

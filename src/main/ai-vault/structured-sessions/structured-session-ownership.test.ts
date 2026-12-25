@@ -523,9 +523,24 @@ it('preserves variant TaskFolder roots and fails closed on ambiguous multi-host 
   ).toBe('/work/old-folder')
 })
 
-it('releases the conversation of a stopped chat once it was handed off to another host', () => {
+it.each([
+  ['it runs now', codexChatHolding('session-alpha', [PROVIDER_SESSION])],
+  [
+    'of an agent it switched away from',
+    {
+      ...codexChatHolding('session-alpha', ['019fd532-7c11-7a90-b6de-4e1a2c3d5f99']),
+      retiredConversations: [
+        {
+          provider: 'codex' as const,
+          accountHome: { variable: 'CODEX_HOME' as const, path: '/private-fixture/codex' },
+          providerSessionIds: [PROVIDER_SESSION]
+        }
+      ]
+    }
+  ]
+])('a stopped chat handed off to another host releases the conversation %s', (_which, chat) => {
   const stopped = {
-    ...codexChatHolding('session-alpha', [PROVIDER_SESSION]),
+    ...chat,
     lease: agentSessionLeaseFixture({
       sessionId: 'session-alpha',
       claimStatus: 'released',

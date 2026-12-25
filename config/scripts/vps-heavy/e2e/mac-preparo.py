@@ -115,7 +115,7 @@ def main(t, part):
         d, why = mirror(); lk = s["try_lock"](f"{state}/mirror-{x['key']}-s0.lock"); st = json.loads(setup.read_text()); st["_auto"] = {"keep": 3}; setup.write_text(json.dumps(st))
         d2, why = mirror(); os.close(lk)
         ok("o segundo espelho pega os commits do primeiro, sem origin", d2 and d2 != d and git("-C", d2, "rev-parse", "HEAD") == big and fetches() == 0, (d, d2, why, fetches()))
-        shutil.rmtree(Path(d).parent); shutil.rmtree(Path(d2).parent); commit("mais"); d, why = mirror()
+        shutil.rmtree(Path(d).parent); shutil.rmtree(Path(d2).parent); commit("mais"); prep_took(20); d, why = mirror()
         ok("os espelhos sumiram: a VPS manda tudo de novo", d and git("-C", d, "rev-parse", "HEAD") == git("-C", repo, "rev-parse", "HEAD"), why)
 
     def prazo():

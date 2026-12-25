@@ -211,25 +211,25 @@ exec sleep 60
         base = {"top": str(repo), "roots": [str(repo), str(out_dir)], "files": {str(out_dir / "g.sh"): True}, "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}
         bring = lambda p, **kw: s["mac_bring"]({**base, **kw}, {str(p): (b"x", 0o644)})
         os.symlink(t, out_dir / "atalho"); script("g.sh", "a\n")
-        for p in (repo / "check.sh", out_dir / "g.sh"): assert bring(p)[0], p  # o produto do job é código: sem ele, o verde não vale o mesmo
-        for p in (repo / ".git/config", repo / ".env", home / "outra/x", out_dir / "atalho/x", out_dir / "../outra/x"): bad, left = bring(p); assert not bad and left[0][0] == str(p) and not left[0][2], (p, bad, left)
-        assert not (repo / ".env").exists() and s["mac_bring"]({**base}, {str(out_dir / "g.sh"): (b"a\n", 0o644)}) == ("", [])  # regravou igual: nada mudou
+        for p in (repo / "check.sh", out_dir / "g.sh", home / "outra/x"): (_, why, copy), = bring(p); assert Path(copy).read_text() == "x" and (p.parent.name == "outra" or why == s["CODE_LEFT"]), (p, why)
+        for p in (repo / ".git/config", repo / ".env", out_dir / "atalho/x", out_dir / "../outra/x"): (name, _, copy), = bring(p); assert name == str(p) and not copy, (p, copy)
+        assert not (repo / ".env").exists() and (out_dir / "g.sh").read_text() == "a\n" and s["mac_bring"]({**base}, {str(out_dir / "g.sh"): (b"a\n", 0o644)}) == []  # regravou igual: nada mudou
         assert not (home / "outra/x").exists() and not (t / "x").exists() and (repo / "check.sh").read_text().startswith("[")
-        assert bring(out_dir / "nova/ok.log") == ("", []) and (out_dir / "nova/ok.log").read_text() == "x"
+        assert bring(out_dir / "nova/ok.log") == [] and (out_dir / "nova/ok.log").read_text() == "x"
     check("volta: código versionado, .git, segredo, link e fora da pasta nunca são gravados", bring_guards)
 
     def never_lose():  # o que já existia aqui e não foi ao Mac: o acumulado vence; o relatório refeito troca, com cópia guardada
         base = {"top": str(repo), "roots": [str(repo), str(out_dir)], "files": {}, "own": [], "outs": [str(out_dir / "dito.txt")], "sentAt": time.time() + 9, "mirrorPath": "/m"}
         bring = lambda p, body=b"novo": s["mac_bring"](base, {str(p): (body, 0o644)})
         for f in ("h.jsonl", "b.sqlite", "notas.txt", "x.log"):
-            (out_dir / f).write_text("velho\n"); bad, left = bring(out_dir / f); assert not bad and "já existia aqui" in left[0][1] and Path(left[0][2]).read_text() == "novo" and (out_dir / f).read_text() == "velho\n", f
+            (out_dir / f).write_text("velho\n"); left = bring(out_dir / f); assert "já existia aqui" in left[0][1] and Path(left[0][2]).read_text() == "novo" and (out_dir / f).read_text() == "velho\n", f
         for f in ("dito.txt", "rel.json", "coverage/index.html"):
-            (out_dir / f).parent.mkdir(exist_ok=True); (out_dir / f).write_text("velho\n"); assert bring(out_dir / f) == ("", []) and (out_dir / f).read_text() == "novo", f
+            (out_dir / f).parent.mkdir(exist_ok=True); (out_dir / f).write_text("velho\n"); assert bring(out_dir / f) == [] and (out_dir / f).read_text() == "novo", f
         assert (state / f"mac-back/{os.getpid()}{out_dir}/rel.json").read_text() == "velho\n"
-        (repo / "solto.json").write_text("meu\n"); assert "já existia aqui" in bring(repo / "solto.json")[1][0][1] and (repo / "solto.json").read_text() == "meu\n"; (repo / "solto.json").unlink()
+        (repo / "solto.json").write_text("meu\n"); assert "já existia aqui" in bring(repo / "solto.json")[0][1] and (repo / "solto.json").read_text() == "meu\n"; (repo / "solto.json").unlink()
         o = out_dir / "outro-git"; subprocess.run(["git", "init", "-q", str(o)], check=True); (o / "package.json").write_text("dele\n"); subprocess.run([*GIT, "-C", str(o), "add", "-A"], check=True)
-        assert "versionado" in bring(o / "package.json")[0] and (o / "package.json").read_text() == "dele\n"
-        base["roots"].append(str(home)); assert bring(home / ".bashrc")[1] and not (home / ".bashrc").exists()
+        assert bring(o / "package.json")[0][1] == s["CODE_LEFT"] and (o / "package.json").read_text() == "dele\n"
+        base["roots"].append(str(home)); assert bring(home / ".bashrc") and not (home / ".bashrc").exists()
     check("volta: nada do que já existia aqui se perde", never_lose)
     def append_and_new():
         a = script("ap/a.sh", f'cd {repo}\nsh check.sh\necho dois >> "$(dirname "$0")/h.jsonl"; echo dois >> saida-h.jsonl\n[ -e novo-rel.txt ] || echo novo > novo-rel.txt\n'); (out_dir / "ap/h.jsonl").write_text("um\n"); (repo / "saida-h.jsonl").write_text("um\n")
@@ -267,11 +267,20 @@ exec sleep 60
         marks = json.loads((state / "mac-bad.json").read_text()); hours = (next(iter(marks.values()))["until"] - time.time()) / 3600
         assert code == 0 and "aqui" in out and len(marks) == 1 and 5.9 < hours <= 6, (code, out, marks, err[-900:])
     check("porta ocupada ou programa que falta lá: repete aqui; a marca tem prazo", env_failure)
-    def code_changed():
-        code, out, err = twice("echo mudou >> agent/a.txt; exit 0", "muda.sh"); assert code == 0 and out.endswith("aqui\n") and "código" in err and (repo / "agent/a.txt").read_text() == "da-worktree\n", (code, out, err[-900:])
-        assert "código" in events("mac-redo")[-1]["why"], events("mac-redo")
+    def code_changed():  # o teste rodou: o resultado vale. O código fica guardado, o stderr diz qual, e a próxima vez roda aqui
+        a = script("muda.sh", f'cd {repo}\n[ "${{HEAVY_STATE_DIR##*/}}" = inner ] && echo mudou >> agent/a.txt\nsh check.sh\n'); n = len(events("mac-redo")); go.unlink(missing_ok=True)
+        code, out, err = run("bash", a); assert "agent/a.txt" in err, (code, out, err[-900:]); copy = next((state / "mac-back").glob(f"*-do-mac{repo}/agent/a.txt"))
+        assert (code, out) == (0, "test mac \n") and copy.read_text() == "da-worktree\nmudou\n" and (repo / "agent/a.txt").read_text() == "da-worktree\n" and "agent/a.txt" in err and len(events("mac-redo")) == n, (code, out, err[-900:])
+        assert "agent/a.txt" in str(json.loads((state / "mac-bad.json").read_text())), err
         (state / "mac-bad.json").unlink()
-    check("verde que mudou código versionado no Mac não vale: roda aqui", code_changed)
+    check("verde que mudou código versionado no Mac vale, com o nome do arquivo e a cópia guardada", code_changed)
+    def too_big():  # o produto não cabe na volta: o verde não vale o mesmo, e o registro diz por quê
+        (state / "config/native.json").write_text(json.dumps({**native, "macBackMaxMB": 1}))
+        try: code, out, err = twice("head -c 2000000 /dev/zero > saida-grande.bin; exit 0", "grande-volta.sh")
+        finally: (state / "config/native.json").write_text(json.dumps(native))
+        assert code == 0 and out.endswith("aqui\n") and "macBackMaxMB" in events("mac-redo")[-1]["why"], (code, out, err[-900:])
+        (state / "mac-bad.json").unlink()
+    check("verde cujo produto passa do limite da volta roda aqui, com o motivo no registro", too_big)
     def killed_there():
         code, out, err = twice("kill -9 $$", "morto.sh"); assert code == 0 and out.endswith("aqui\n") and "sinal 9" in err, (code, out, err[-900:])
     check("morto por falta de memória no Mac: repete aqui", killed_there)

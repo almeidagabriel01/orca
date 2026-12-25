@@ -3686,7 +3686,6 @@ def state_json(name):
     except Exception: return {}
 
 MAC_BAD = "falhou no Mac e passou aqui"
-WRITES = "gravou no Mac um arquivo que não volta para cá"
 VENV_BAD = "o ambiente Python não instala no Mac"
 def mac_mark(conf, key, why=None):  # o motivo segura este comando aqui por macBadH; None: solta
     now = time.time(); marks = {k: v for k, v in state_json("mac-bad.json").items() if isinstance(v, dict) and v.get("until", 0) > now and k != key}
@@ -4279,6 +4278,7 @@ def flat(code, here, cwd, top):  # o texto como o shell o veria, com as pastas p
             if names.count(k) == 1: code = re.sub(rf"\"?\$(?:{k}(?!\w)|\{{{k}\}})\"(?=/)|\$(?:{k}(?!\w)|\{{{k}\}})", lambda _: v, code)
     return code
 ONLY_SETS = re.compile(r"\s*(?:(?:export|local|readonly|declare)\s+)?(?:\w+=(?:\"[^\"]*\"|'[^']*'|[^\s;&|]*)[\s;]*)+")
+class Stay(Exception): pass
 MAKES = re.compile(r"(?:^|[\s;&|(!])(?:test|\[\[?)\s+(?:!\s+)?-[efs]\s+[\"']?$|(?:^|[\s;&|(])rm\s+(?:-\w+\s+)*[\"']?$"); COPIES_TO = re.compile(r"(?:^|[\s;&|(])cp\s+(?:-\w+\s+)*[^\s;&|]+\s+[\"']?$")
 def shell_makes(before, after): return bool(MAKES.search(before) or COPIES_TO.search(before) and re.match(r"[\"']?\s*(?:$|[;&|)\n])", after))  # só testa se existe, apaga ou cria
 def from_example(p):  # arquivo com nome de segredo igual ao exemplo versionado: não há valor real nele
@@ -4286,7 +4286,6 @@ def from_example(p):  # arquivo com nome de segredo igual ao exemplo versionado:
         e = f"{p}.{x}"
         if secret_file(p) and os.path.isfile(p) and os.path.isfile(e) and open(p, "rb").read() == open(e, "rb").read() and git_out(os.path.dirname(e), "diff", "--quiet", "HEAD", "--", e) is not None and git_out(os.path.dirname(e), "ls-files", "--error-unmatch", "--", e) is not None: return True
     return False
-class Stay(Exception): pass
 def repo_of(p):  # a pasta de um repositório git em que p está, sem contar o próprio home
     while p not in ("/", HOME):
         if os.path.lexists(p + "/.git"): return p
@@ -4361,8 +4360,8 @@ def read_plan(conf, argv, top, cwd, send, free):
             if OUT_OPT.search(before) and (p := p or os.path.normpath(os.path.join(bases[0], w))) and not APPENDS.search(before):
                 if not os.path.isabs(w): outs[p] = 1
                 continue
-            if shell_makes(before, code[m.end():]) and from_example(p): continue
             if not p or p in cited or NOT_INPUT.search(before): continue
+            if shell_makes(before, code[m.end():]) and from_example(p): continue
             if any(under(p, [t]) for t in tops): cited[p] = w
             elif not os.path.isabs(w) and kind in ("cmd", "copy") and os.path.isfile(p):
                 if kind == "cmd" or under(base, tops) or KEEP_THERE.search(p): raise Stay(f"{w}: fora da worktree, não vai no espelho")
@@ -4781,11 +4780,11 @@ def native_job(pid):
     d = load(pid) or {}
     return d.get("nativeId") if d.get("status") == "waiting" and not is_fast(d) else None  # a faixa rápida não tem lugar na fila do Orca
 
+# ---- espera da vez ----------------------------------------------------------------------------
 def coming_back(d):  # chamado de volta do Mac e ainda na viagem: a vaga daqui é dele, até o prazo de uma conferência
     if d.get("status") != "moved" or d.get("macRanAt"): return False
     try: return time.time() - os.stat(f"{MOVE}/{d['pid']}.back").st_mtime < native_conf_or_def()["macCheckTimeoutS"]
     except OSError: return False
-# ---- espera da vez ----------------------------------------------------------------------------
 def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só grava o motivo certo)
     d = load(me)
     if not d or d.get("status") != "waiting": return "canceled"
@@ -4793,8 +4792,8 @@ def tick(me, orca=False):  # orca: a fila do Orca ainda não deu a vaga (só gra
     if d.get("dedupeOf"): log_decision(d, {"code": "dedupe", "leader": d["dedupeOf"]}, False); return "wait"  # seguidor: só o follow_step o solta
     fused, rj, coming = 0, [], []
     for f in os.listdir(JOBS):
-        if j and coming_back(j) and alive(f[:-5]): j = {**j, "status": "running", "startedAt": int(time.time()), "slot": 1}; coming.append(j)
         j = load(f[:-5]) if f.endswith(".json") else None
+        if j and coming_back(j) and alive(f[:-5]): j = {**j, "status": "running", "startedAt": int(time.time()), "slot": 1}; coming.append(j)
         if not j or j.get("status") != "running" or not alive(f[:-5]): continue
         rj.append(j)
         if is_fast(j) and not is_idle(j) and not j.get("extra"): fused += 1  # vaga rápida (o ocioso a solta, como o pesado; a extra não é dela); não conta nas pesadas
@@ -6111,8 +6110,8 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
 def back_here(me, start_t, called):  # called: a VPS o chamou, por ter vaga. Voltou do Mac sem começar lá: roda de novo aqui, mesmo pid e mesmo lugar na fila (uma volta só)
     print("heavy: voltou do Mac; roda na VPS", file=sys.stderr, flush=True)
     sys.stdout.flush()
-    if called: os.environ["VH_BACK_CALLED"] = "1"
     os.environ["VH_BACK_AT"] = str(start_t)
+    if called: os.environ["VH_BACK_CALLED"] = "1"
     os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
 def mac_prep(me, conf, src):  # mac_mirror com o ls mostrando desde quando; quem saiu para o Mac não larga o preparo, mesmo que abra vaga aqui
     with Control(): mark_native(me, macPrep=int(time.time()), macPrepS=src["setupS"], macWhy=None)
@@ -6204,13 +6203,11 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
     if req.get("mirrorPath") and 0 <= rc < 255 and rc not in tune("cutRc"):
         res = mac_result(conf, req, pair) or mac_result(conf, req, pair); left = []; said = res["said"] if res else ""
         MAC_SAID[0] = mac_env_why(rc, said, req, d.get("cwd") or os.getcwd(), (res or {}).get("home", ""))
-        if res: left = [(p, "segredo não volta", None) for p in res["lost"] if secret_file(p)]; res["lost"] = [p for p in res["lost"] if not secret_file(p)]
-        gone = f"{WRITES} (código: {', '.join(res['code'][:3])})" if res and res["code"] else f"{WRITES} ({res['lost'][0]})" if res and res["lost"] else ""
-        if MAC_SAID[0] and rc or gone and rc == 0 and auto: lack = "" if rc else gone  # vai repetir aqui: não traz nada
+        if MAC_SAID[0] and (rc or auto): lack = ""  # vai repetir aqui: não traz nada
         elif res is None: lack = "não deu para conferir o que o job gravou lá"
         elif res["big"]: lack = f"gravou {res['big'] >> 20} MB, mais que macBackMaxMB"
-        else: lack, more = mac_bring(req, res["files"]); left += more; lack = lack or gone
-        mac_left(me, left)
+        else: lack, left = "", mac_bring(req, res["files"]); mac_left(me, left)
+        if code := next((p for p, why, _ in left if why == CODE_LEFT), None): mac_mark(conf, req["written"], f"mudou código no Mac, que não volta: {code.replace(HOME, '~', 1)}")  # o verde vale; a próxima vez roda aqui
         came = sorted(set(res["files"]) - {p for p, *_ in left}) if res and not lack and not MAC_SAID[0] else []
         if came: brake_log("mac-files", me, f"{len(came)} arquivo(s) de volta", files=came[:20]); print(f"heavy: voltaram do Mac: {', '.join(p.replace(HOME, '~', 1) for p in came[:3])}{' e mais ' + str(len(came) - 3) if len(came) > 3 else ''}", file=sys.stderr, flush=True)
         if lack and rc == 0 and not MAC_SAID[0] and auto:  # verde sem o resultado não vale
@@ -6244,11 +6241,10 @@ def fresh(root):  # ctime: data preservada (cp -p) também conta
                 if not os.path.islink(f) and os.path.isfile(f) and os.stat(f).st_ctime_ns > since: yield f
             except OSError: pass
 def under(p, d): return p == d or p.startswith(d.rstrip("/") + "/")
-back, lost = {}, []
+back = {}
 for f in fresh(extra):
     p = f[len(extra):]
-    if any(under(p, r) for r in q["roots"]): back[p] = f
-    else: lost.append(p)
+    back[p] = f  # fora das pastas do job: aqui só fica guardado
 ignored = set()
 for rel in git("ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z"):
     if any(skip.fullmatch(x) for x in rel.rstrip("/").split("/")): continue
@@ -6259,16 +6255,17 @@ for f in ignored | {x for x in sent if os.path.isfile(x) and os.stat(x).st_ctime
 new = lambda x: os.path.isfile(x) and not os.path.islink(x) and os.stat(x).st_ctime_ns > since
 back.update({os.path.join(q["top"], x): os.path.join(top, x) for x in git("ls-files", "-o", "--exclude-standard", "-z") if new(os.path.join(top, x))})
 code = [x for x in git("diff", "--name-only", "-z", "HEAD") if os.path.join(top, x) not in sent and os.path.isfile(os.path.join(top, x)) and os.stat(os.path.join(top, x)).st_ctime_ns > since]
+back.update({os.path.join(q["top"], x): os.path.join(top, x) for x in code})
 size = sum(os.path.getsize(f) for f in back.values()); big = size > q["max"]
 try: r = subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "--pair", q["pair"], "out"], capture_output=True, timeout=60); said = r.stdout[-q["tail"]:] + b"\n" + r.stderr[-q["tail"]:]
 except (OSError, subprocess.SubprocessError): said = b""
 out = sys.stdout.buffer
-out.write(json.dumps({"lost": lost[:20], "code": code[:20], "big": size if big else 0, "said": said.decode("utf-8", "replace"), "home": os.path.expanduser("~")}).encode() + b"\n")
+out.write(json.dumps({"big": size if big else 0, "said": said.decode("utf-8", "replace"), "home": os.path.expanduser("~")}).encode() + b"\n")
 with tarfile.open(fileobj=out, mode="w|") as t:
     for p, f in sorted(back.items()) if not big else []: t.add(f, p.lstrip("/"), recursive=False)
 '''
-def mac_result(conf, req, pair):  # o que o job deixou lá: {"lost", "code", "big", "said", "files": {caminho daqui: (conteúdo, modo)}}; None: o Mac não respondeu
-    arg = {"mirror": req["mirrorPath"], "top": req["top"], "roots": req["roots"], "own": req["own"], "pair": pair, "max": conf["macBackMaxMB"] << 20, "tail": 256 << 10}
+def mac_result(conf, req, pair):  # o que o job deixou lá: {"big", "said", "files": {caminho daqui: (conteúdo, modo)}}; None: o Mac não respondeu
+    arg = {"mirror": req["mirrorPath"], "top": req["top"], "own": req["own"], "pair": pair, "max": conf["macBackMaxMB"] << 20, "tail": 256 << 10}
     try:
         r = mac_ssh(conf, req["alias"], MAC_BACK_SRC, arg, None, conf["macPrepTimeoutS"])
         head, _, pack = r.stdout.partition(b"\n")
@@ -6283,20 +6280,22 @@ def mac_unmap(text, req):  # os caminhos do espelho de volta aos daqui
     m = req["mirrorPath"].encode()
     return text.replace(m + b"/.git/vh-extra", b"").replace(m, req["top"].encode())
 def secret_file(p): return bool(SECRET.match(os.path.basename(p)) or FOLDER_SECRET.match(os.path.basename(p)) or SECRET_DIR.search(p))
-def mac_bring(req, files):  # grava aqui o que o job gravou lá: (por que o verde não vale, ou "", e nada foi gravado; [(caminho, por que não voltou, cópia da versão do Mac)]). Só anula o que é o produto do job e não pode voltar: código
+CODE_LEFT = "é código, e código não volta"
+def mac_bring(req, files):  # grava aqui o que o job gravou lá: [(caminho, por que não voltou, cópia da versão do Mac)]. Nada disto anula o resultado: o teste rodou, só o arquivo fica
     todo, keep, left, top, old = [], [], [], req["top"], f"{Q}/mac-back"; real = os.path.realpath
     for p, (body, mode) in sorted(files.items()):
         root = next((r for r in sorted(req["roots"], key=len, reverse=True) if under(p, [r])), None)
         body = body if b"\0" in body[:8192] else mac_unmap(body, req)
         if secret_file(p): left.append((p, "segredo não volta", None)); continue
-        if not root or os.path.normpath(p) != p or ".git" in p.split("/") or root == HOME and os.path.relpath(p, HOME).startswith("."): left.append((p, "fora do que pode voltar", None)); continue
+        if os.path.normpath(p) != p or ".git" in p.split("/") or root == HOME and os.path.relpath(p, HOME).startswith("."): left.append((p, "fora do que pode voltar", None)); continue
+        if not root: left.append((p, "fora da pasta do script e da worktree", f"{old}/{os.getpid()}-do-mac{p}")); todo.append((left[-1][2], body, mode)); continue
         if os.path.islink(p) or not under(real(os.path.dirname(p)), [real(root)]): left.append((p, "passa por um link para fora da pasta", None)); continue
         if os.path.isfile(p) and os.path.getsize(p) == len(body) and open(p, "rb").read() == body: continue  # igual ao daqui
-        repo = top if under(p, [top]) else repo_of(os.path.dirname(p))
-        if repo and git_out(repo, "ls-files", "--error-unmatch", "--", p) is not None: return f"{p} é código versionado", []
-        if req["files"].get(p) and CODE_FILE.search(p) and not p.endswith(".json") or SHELL_FILE.search(p) and p in req["files"]: return f"o job mudou o próprio script {p}", []
+        repo, why = top if under(p, [top]) else repo_of(os.path.dirname(p)), ""
+        if repo and git_out(repo, "ls-files", "--error-unmatch", "--", p) is not None: why = CODE_LEFT
+        if req["files"].get(p) and CODE_FILE.search(p) and not p.endswith(".json") or SHELL_FILE.search(p) and p in req["files"]: why = CODE_LEFT
         known = p in req["files"] or any(under(p, [f]) for f in req["files"]) or under(p, [top]) and os.path.relpath(p, top) in req["own"] or any(p == o or o.endswith("/?") and under(p, [o[:-2]]) for o in req["outs"])
-        why = "mudou aqui enquanto o job rodava no Mac" if os.path.lexists(p) and (not os.path.isfile(p) or os.stat(p).st_ctime > req["sentAt"]) else ""
+        if not why and os.path.lexists(p) and (not os.path.isfile(p) or os.stat(p).st_ctime > req["sentAt"]): why = "mudou aqui enquanto o job rodava no Mac"
         if not why and os.path.exists(p) and not known:  # o Mac não o viu: só relatório que o programa refaz inteiro troca de lugar, com o antigo guardado
             if not REMADE.search(p) or under(p, [top]) and git_out(top, "check-ignore", "-q", "--", p) is None: why = "já existia aqui e não foi ao Mac"
             else: keep.append(p)
@@ -6310,7 +6309,7 @@ def mac_bring(req, files):  # grava aqui o que o job gravou lá: (por que o verd
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), prefix=".vh-")
         with os.fdopen(fd, "wb") as f: f.write(body)
         os.chmod(tmp, mode); os.replace(tmp, p)
-    return "", left
+    return left
 def mac_left(me, left):  # o que não voltou: o dono vê, e o verde segue valendo
     if not left: return
     brake_log("mac-left", me, f"{len(left)} arquivo(s) do Mac não voltaram: {left[0][1]}", files=[p for p, *_ in left[:20]])
@@ -6517,7 +6516,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     try: rc = proxy(me, target, False, bool(req.get("auto")))
                     finally:
                         if mlock is not None: os.close(mlock)
-                    if rc in (None, BACK_RC): back_here(me, start_t)
+                    if rc in (None, BACK_RC): back_here(me, start_t, rc == BACK_RC)
                     why = MAC_SAID[0] or (rc and conf and conf["macVerifyFailure"] and "macVerifyFailure está ligado") or ""
                     if not conf or not req.get("auto") or not why or rc in (130, 143) or rc == 255 and PROXY_LIVE[0]:
                         if rc and req.get("auto") and rc not in (130, 143, 255): print(f"vps-heavy: rodou no Mac; a falha (código {rc}) é o resultado e não repete aqui", file=sys.stderr, flush=True)

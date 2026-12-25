@@ -4069,7 +4069,7 @@ TOOL_DIRS = (".local/bin", ".local/share/pnpm", ".local/share/fnm", ".local/shar
 def home_forms(p): return [p, *(f + p[len(HOME):] for f in ("~", "$HOME", "${HOME}") if (p + "/").startswith(HOME + "/"))]
 APPENDS = re.compile(r"(?:>>|tee\s+-a)\s*[\"']?$")
 OUT_OPT = re.compile(r"(?:^|[\s;|&(])(?:-o|\d?>>?|&>|tee(?:\s+-a)?|--(?:out|output|report|json-out|outfile|log-file)[\w-]*)(?:=|\s*)$", re.I)
-SECRET = re.compile(r"\.(?:env|dev\.vars)(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$|id_(rsa|ed25519|ecdsa)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|credentials|kubeconfig")
+SECRET = re.compile(r"\.(?:env|dev\.vars)(?!.*(example|sample|template))|.*\.(pem|key|p12|jks|keystore)$|id_(rsa|ed25519|ecdsa)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.pgpass|auth\.json|access[-_]?token(?:\.\w+)?$|credentials|kubeconfig")
 SECRET_DIR = re.compile(r"/\.(?:ssh|aws|gnupg|config(?!/orca/(?:chat-scratch|agent-session-attachments)/)|claude|codex|kube|docker|gcloud)(?:/|$)")  # credenciais: nada daqui vai
 ROOT_OPT = re.compile(r"(?:^|\s)--root(?:=|\s+)[\"']?$")  # só a raiz de um executor de testes: pasta que um script usa costuma receber saída
 CODE_FILE = re.compile(r"\.(?:[cm]?[jt]sx?|json|py|ya?ml|toml)$")  # o que o executor de testes carrega; .sh e .log soltos na pasta não
@@ -4115,7 +4115,7 @@ def travels(k, v):  # vai tudo, menos segredo e endereço de fora; serviço liga
     return bool(here) or not any(len(w) >= 20 and re.search(r"\d", w) and re.search(r"[A-Za-z]", w) for x in re.split(r"[\s/]", v) for w in [re.sub(r"[-_.:+=]", "", x)])  # uuid e chave em pedaços também
 # Chave escrita no texto (comando, script): vale a forma do valor. `API_KEY=fake`, `TOKEN=$X` e nome de arquivo não seguram.
 KEY_SHAPE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:[sr]k[-_](?:ant|live|test|proj|or)[-_][\w-]{16,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|A[KS]IA[0-9A-Z]{16}\b|AIza[\w-]{30,}|xox[abeprs]-[\w-]{10,}"
-                       r"|sb_secret_[\w-]{16,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}|npm_\w{36}|whsec_\w{24,}|SG\.[\w-]{16,}\.[\w-]{30,}|\d{8,10}:AA[\w-]{30,})|\b[Bb]asic\s+(?=[\w+/]*[A-Z])[\w+/]{16,}=*|\bcurl\b[^\n;&|]*\s-u\s*[\"']?[\w.@-]+:(?!\$)[^\s\"']{4,}|\b[Bb]earer\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}")
+                       r"|sb_secret_[\w-]{16,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}|sbp_\w{30,}|npm_\w{36}|whsec_\w{24,}|SG\.[\w-]{16,}\.[\w-]{30,}|\d{8,10}:AA[\w-]{30,})|\b[Bb]asic\s+(?=[\w+/]*[A-Z])[\w+/]{16,}=*|\bcurl\b[^\n;&|]*\s-u\s*[\"']?[\w.@-]+:(?!\$)[^\s\"']{4,}|\b[Bb]earer\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}")
 KEY_URL = re.compile(r"://[^\s/:@'\"]*:([^\s/@'\"$]+)@([\w.-]+)")  # usuário:senha@servidor de fora
 KEY_NAME = r"(?:TOKEN|SECRET|(?<!by)PASS|PWD|CREDENTIAL|API[-_]?KEY|PRIVATE[-_]?KEY|ACCESS[-_]?KEY|SENHA)[\w-]*"
 KEY_NAMED = re.compile(rf"(?:{KEY_NAME}[\"']?\s*[=:]\s*|--[\w-]*{KEY_NAME}\s+)[\"']?([\w+/=.~!@#%^*-]{{8,}})", re.I)
@@ -4250,6 +4250,7 @@ CODE_PUBLISH = re.compile(r"[\"'`]git[\"'`]\s*,\s*\[?\s*(?:[\"'`]-[^,]*,\s*(?:[^
 CODE_POST = re.compile(r"method\s*[:=]\s*[\"'`](?:POST|PUT|PATCH|DELETE)|\b(?:requests|httpx|axios|session|client)\.(?:post|put|patch|delete)\(")
 FAR_URL = re.compile(r"https?://(?!localhost|127\.|\[::1\]|0\.0\.0\.0|\$)[\w-]+\.")
 REMOTE = re.compile(r"(?:^|[\s;&|(\"'])(?:ssh|scp|sftp|rsync)\s+[^\s#]")
+REMOTE_TOP = re.compile(r"(?m)^(?=[^\s#])[^\n#)]*?(?:^|[\s;&|(\"'])(?:ssh|scp|sftp|rsync)\s+[^\s#]")  # ponytail: num script versionado conta só fora de função e de ramo, onde roda sempre
 CHANGES = re.compile(r"(?<![\w-])--(?:fix|write|update(?:-?snapshots?)?)(?![\w-])|\b(?:vitest|jest|playwright|test)\b[^\n;&|]*\s-u(?=\s|$)|\bprettier\b[^\n;&|]*\s-w(?=\s|$)|\bgofmt\b[^\n;&|]*\s-w(?=\s|$)|\b(?:npm|pnpm|yarn)\s+(?:version|pkg\s+set)\b"
                      r"|" + AT_CMD + r"(?:black|isort|ruff\s+format|cargo\s+fmt)(?=\s|$)(?![^\n;&|]*\s--(?:check|diff))", re.I)
 LOCAL_ONLY = re.compile(r"(?:^|[\s;&|(])(?:unshare|systemctl|systemd-run|journalctl|xcodebuild|(?:\./)?gradlew?)(?=\s)")
@@ -4262,6 +4263,7 @@ QUIET_STEP = re.compile(r"(?:cd|echo|export|set|true|:|\w+=\S*|sleep|date|tail|h
 GIT_WRITE = re.compile(r"(?:^|[\s;&|(])git\s+(?:-C\s+\S+\s+)?(?:commit|add|merge|rebase|cherry-pick|reset|stash|pull|fetch|tag|worktree|switch)\b")
 READS_KEY = re.compile(r"dotenv|loadEnvFile|(?:environ|getenv|process\.env)\W{0,3}\w*(?:API_KEY|TOKEN|SECRET)")
 PROGRAM = re.compile(r"(?:^|[\s;&|(])(?:\S*/)?(?:node|tsx|ts-node|bun|deno|python[\d.]*)(?:\s+(?:-\w+|--[\w-]+(?:=\S+)?|--(?:import|require|loader)\s+\S+))*\s+([\w./@+-]+\.(?:[cm]?[jt]s|py))\b")
+DIRECT = re.compile(r"(?:^|[;&|(\n]|\b(?:c|lc|exec|time|run|--)\s)\s*[\"']?((?:\.{0,2}/)?[\w@-][\w./@+-]*/[\w.@+-]+\.(?:py|[cm]?[jt]s))(?=[\s\"']|$)")  # programa chamado pelo próprio nome
 SELF = r"[\"']?\$(?:0|\{0\}|\{?BASH_SOURCE(?:\[0\])?\}?)[\"']?"
 KEEP_THERE = re.compile(r"(?:^|/)(?:node_modules|\.venv|venv|__pycache__|\.git)(?:/|$)")  # cada host tem o seu
 def flat(code, here, cwd, top):  # o texto como o shell o veria, com as pastas por inteiro. Só para analisar: nunca é executado
@@ -4305,7 +4307,7 @@ def read_plan(conf, argv, top, cwd, send, free):
         if p in where: return
         f = os.path.realpath(p)
         for x in (p, f):
-            if SECRET.match(os.path.basename(x)) or FOLDER_SECRET.match(os.path.basename(x)) or SECRET_DIR.search(x): raise Stay(f"{tail(p)}: parece segredo")
+            if SECRET.match(os.path.basename(x)) or FOLDER_SECRET.match(os.path.basename(x)) or SECRET_DIR.search(x) or re.match(re.escape(HOME) + r"/\.(?!cache/|local/(?:state|bin)/|config/orca/)", x) and not under(x, tops): raise Stay(f"{tail(p)}: parece segredo")
         if os.path.isdir(f):
             if lack := folder_lacks(f, tops, conf): raise Stay(f"{tail(p)}: {lack}")
             where[p] = f; size[0] += sum(os.lstat(os.path.join(b, x)).st_size for b, _, xs in os.walk(f) for x in xs)
@@ -4372,6 +4374,7 @@ def read_plan(conf, argv, top, cwd, send, free):
         code = flat(raw, here, cwd, top) if shell else re.sub(r"(?<![\w.$}~/@-])~(?=/)", lambda _: HOME, raw)
         texts.append((kind, shell, code, here, name))
         if len(texts) > 200: raise Stay("cita arquivos demais")
+        if shell and (body := npm_bodies(code, cwd)) and body not in seen: seen.add(body); todo.append(("repo", "", "#!/bin/sh\n" + body, cwd))  # o que o package.json chama também é lido
         loads = shell or bool(CODE_FILE.search(name)) and not name.endswith(".json")
         if kind == "copy" and name in files and loads: roots.add(os.path.dirname(name))
         if kind == "repo" and shell:  # versionado: o caminho não é trocado, e o que ele grava fora daqui ficaria lá
@@ -4405,7 +4408,7 @@ def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não
         try: word = conf["macDeny"] and next(filter(None, (re.search(conf["macDeny"], c, re.I) for c in mine)), None)
         except re.error: return "regex inválida em macDeny"
         own = OWN_STACK.search(every)
-        hit = PUBLISH.search(every) or next(filter(None, map(REMOTE.search, mine)), None) or word or not own and DB_WRITE.search(every) or next((m for m in HTTP_WRITE.finditer(every) if FAR_URL.search(m[0]) or not own and "$" in m[0] and not LOOPBACK.search(m[0])), None)
+        hit = PUBLISH.search(every) or next(filter(None, map(REMOTE.search, mine)), None) or next(filter(None, (REMOTE_TOP.search(open(p, errors="ignore").read()) for k, sh, _, _, p in texts if sh and k == "repo" and p)), None) or word or not own and DB_WRITE.search(every) or next((m for m in HTTP_WRITE.finditer(every) if FAR_URL.search(m[0]) or not own and "$" in m[0] and not LOOPBACK.search(m[0])), None)
         if hit: return f"publica ou mexe fora daqui ({re.sub(r'://[^@]*@?.*', '://…', ' '.join(hit[0].split()))[:40]})"
         if hit := next(filter(None, map(CHANGES.search, mine)), None): return f"muda o código daqui ({hit[0].split()[-1]})"
         steps = [re.sub(r"^(?:\w+=\S*\s+)+(?=\w)", "", x.strip().strip("\"'")) for x in re.split(r"&&|\|\||[;\n|]", re.sub(r"^\s*(?:ba|z)?sh\s+-l?c\s+", "", cmd))]
@@ -4420,7 +4423,7 @@ def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não
         if said and (on := sorted(said & ports_here())): return f"usa a porta {on[0]}, de um serviço ligado aqui"
     if not free:
         for k, sh, c, h, _ in texts:
-            for m in PROGRAM.finditer(c) if sh else ():
+            for m in [*PROGRAM.finditer(c), *DIRECT.finditer(c)] if sh else ():
                 p = next((p for b in (h, cwd, top, os.path.join(cwd, "agent")) if os.path.isfile(p := os.path.join(b, m[1]))), None)
                 body = open(p, errors="ignore").read(1 << 20) if p and not re.search(r"[._](?:test|spec)\.|(?:^|/)test_", p) else ""  # ponytail: só o programa chamado, não o que ele importa
                 if CODE_PUBLISH.search(body) or CODE_POST.search(body) and FAR_URL.search(body): return f"publica ou mexe fora daqui ({os.path.basename(p)})"
@@ -6203,7 +6206,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
         e = est_of(d)
         hist_event("mac-run", d, rc=rc, files=file_count(d.get("command", "")), runS=int(time.time() - ran), vpsS=e["durationS"] if e.get("samples") else None)
     if (rc == 255 or rc < 0) and not got:
-        print(f"heavy: {req['peer']} " + ("não voltou a responder; o job pode seguir lá (saída e código em ~/.cache/vps-heavy/out de lá)" if PROXY_LIVE[0] else "não tem o job; ele não rodou"), file=sys.stderr); return 255
+        print(f"heavy: {req['peer']} " + ("não voltou a responder; o job pode seguir lá (saída e código em ~/.cache/vps-heavy/out de lá)" if PROXY_LIVE[0] else "não tem o job; ele não rodou"), file=sys.stderr); MAC_SAID[0] = "" if PROXY_LIVE[0] else "a conexão caiu antes de o job rodar"; return 255
     return rc
 # ---- depois da ida: o que volta do Mac, e se a falha é do teste ou do ambiente de lá
 MAC_BACK_SRC = r'''
@@ -6265,7 +6268,8 @@ def mac_bring(req, files):  # grava aqui o que o job gravou lá; devolve por que
         if not root or os.path.normpath(p) != p or ".git" in p.split("/") or SECRET.match(os.path.basename(p)) or FOLDER_SECRET.match(os.path.basename(p)) or SECRET_DIR.search(p): return f"{p} não pode voltar"
         if os.path.islink(p) or not under(real(os.path.dirname(p)), [real(root)]): return f"{p} passa por um link para fora da pasta"
         if os.path.lexists(p) and (not os.path.isfile(p) or os.stat(p).st_ctime > req["sentAt"]): return f"{p} mudou aqui enquanto o job rodava no Mac"
-        if under(p, [top]) and git_out(top, "ls-files", "--error-unmatch", "--", p) is not None: return f"{p} é código versionado"
+        repo = top if under(p, [top]) else repo_of(os.path.dirname(p))
+        if repo and git_out(repo, "ls-files", "--error-unmatch", "--", p) is not None: return f"{p} é código versionado"
         if root == HOME and os.path.relpath(p, HOME).startswith("."): return f"{p} não pode voltar"
         known = p in req["files"] or any(under(p, [f]) for f in req["files"]) or under(p, [top]) and os.path.relpath(p, top) in req["own"] or any(p == o or o.endswith("/?") and under(p, [o[:-2]]) for o in req["outs"])
         if os.path.exists(p) and not known:  # o Mac não o viu: só relatório que o programa refaz inteiro troca de lugar, com o antigo guardado

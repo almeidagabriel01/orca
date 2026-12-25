@@ -139,6 +139,19 @@ exec sleep 60
         subprocess.run([*GIT, "-C", str(repo), "rm", "-qf", "solta.mjs"], check=True)
         for v in ("API_KEY=Zk3Zk3+Zk3/Zk3Zk3Zk3", "PASSWORD=Test1234prod", "DB_PASSWORD=S3nh4Contest9x", "TOKEN=abc123/def456ghi789"): assert s["key_in"](v), v
     check("chave em arquivo mudado que ninguém citou, com barra ou com `test` no meio: fica", every_sent_file)
+    def indirect():  # quem publica pode estar um passo adiante do comando
+        (repo / "scripts").mkdir(exist_ok=True); post = "await fetch('https://api.example.com/x', { method: 'POST' })\n"
+        for f, body in (("scripts/notify.mjs", post), ("scripts/send.py", "#!/usr/bin/env python3\nimport requests\nrequests.post('https://api.example.com/x')\n"), ("scripts/sync.sh", "git push\n"), ("scripts/restart.sh", "set -e\nssh servidor 'x restart'\n"),
+                        ("scripts/ramo.sh", 'case "$1" in\n  longe) shift\n    ssh outro "$@" ;;\n  *) sh check.sh ;;\nesac\n'), ("package.json", json.dumps({"scripts": {"notify": "node scripts/notify.mjs", "sync": "bash scripts/sync.sh", "test": "sh check.sh"}}))): (repo / f).write_text(body)
+        git = lambda *a: subprocess.run([*GIT, "-C", str(repo), *a], check=True); git("add", "-A"); git("commit", "-qm", "scripts")
+        for c in ("pnpm run notify", "./scripts/send.py", "pnpm run sync", "bash scripts/restart.sh"): stays("publica", *sh(c))
+        for c in ("pnpm run test", "bash scripts/ramo.sh"): goes(*sh(c))
+        git("reset", "-q", "--hard", "HEAD~1")
+    check("publicação dentro do que o package.json ou o script chama: fica", indirect)
+    def hidden_home():
+        d = home / ".ferramenta"; d.mkdir(); (d / "access-token").write_text("sbp_" + "a1b2" * 10 + "\n"); (d / "sessao").write_text("x\n")
+        for f in ("access-token", "sessao"): stays("segredo", "bash", script("usa.sh", f"T=$(cat {d}/{f})\nsh check.sh\n"))
+    check("arquivo de pasta oculta do home, citado num script: fica", hidden_home)
     def versioned_output():
         (repo / "rep.sh").write_text("sh check.sh > /tmp/vh-rel-fixo.txt\n"); stays("grava em", "bash", "rep.sh"); (repo / "rep.sh").write_text("sh check.sh > saida.txt; cat saida.txt > /dev/null\n"); goes("bash", "rep.sh"); (repo / "rep.sh").unlink()
     check("script versionado que grava num caminho fixo de fora fica", versioned_output)
@@ -208,6 +221,8 @@ exec sleep 60
             (out_dir / f).parent.mkdir(exist_ok=True); (out_dir / f).write_text("velho\n"); assert bring(out_dir / f) == "" and (out_dir / f).read_text() == "novo", f
         assert (state / f"mac-back/{os.getpid()}{out_dir}/rel.json").read_text() == "velho\n"
         (repo / "solto.json").write_text("meu\n"); assert "já existia aqui" in bring(repo / "solto.json"); (repo / "solto.json").unlink()
+        o = out_dir / "outro-git"; subprocess.run(["git", "init", "-q", str(o)], check=True); (o / "package.json").write_text("dele\n"); subprocess.run([*GIT, "-C", str(o), "add", "-A"], check=True)
+        assert "versionado" in bring(o / "package.json") and (o / "package.json").read_text() == "dele\n"
         assert bring(home / ".bashrc") and not (home / ".bashrc").exists()
     check("volta: nada do que já existia aqui se perde", never_lose)
     def append_and_new():

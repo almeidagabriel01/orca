@@ -13,11 +13,13 @@ import { createScopedWorktreeReads } from '../../runtime/workspaces/catalog/scop
 import { createStoreWorkspaceDirectoryReader } from '../../runtime/workspaces/catalog/store-workspace-directory-resolution'
 import { parseResumeInvocations } from './resume-invocations'
 import {
+  assertLegacyAiVaultResumeAllowed,
   assertLegacyAiVaultResumeCommandAllowed,
   OPENS_EVERY_STRUCTURED_CHAT,
   projectStructuredAiVaultSessions
 } from './structured-session-ownership'
 import {
+  codexChatHolding,
   historySession,
   installChats,
   installOwnership,
@@ -519,4 +521,30 @@ it('preserves variant TaskFolder roots and fails closed on ambiguous multi-host 
       worktreePath: '/work/old-folder'
     })
   ).toBe('/work/old-folder')
+})
+
+it('releases the conversation of a stopped chat once it was handed off to another host', () => {
+  const stopped = {
+    ...codexChatHolding('session-alpha', [PROVIDER_SESSION]),
+    lease: agentSessionLeaseFixture({
+      sessionId: 'session-alpha',
+      claimStatus: 'released',
+      ownerProcess: null,
+      reservedSpawnToken: null,
+      deathEvidence: { kind: 'exit-observed', detail: '', observedAt: 4_000, ownerFence: 7 }
+    })
+  }
+  const owner = () =>
+    projectStructuredAiVaultSessions(listResult(), OPENS_EVERY_STRUCTURED_CHAT).sessions[0]
+      ?.structuredSession
+  const { agent, sessionId, filePath } = historySession()
+  const resume = () => assertLegacyAiVaultResumeAllowed({ agent, sessionId, filePath })
+
+  installChats([stopped])
+  expect(owner()).toMatchObject({ sessionId: 'session-alpha' })
+  expect(resume).toThrow('agent_session_ownership_unknown')
+
+  installChats([{ ...stopped, continuedTo: { hostLabel: 'other-host', at: 5_000 } }])
+  expect(owner()).toBeUndefined()
+  expect(resume).not.toThrow()
 })

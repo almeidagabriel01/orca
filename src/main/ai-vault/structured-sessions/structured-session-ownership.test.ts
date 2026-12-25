@@ -537,8 +537,7 @@ it('releases the conversation of a stopped chat once it was handed off to anothe
   const owner = () =>
     projectStructuredAiVaultSessions(listResult(), OPENS_EVERY_STRUCTURED_CHAT).sessions[0]
       ?.structuredSession
-  const { agent, sessionId, filePath } = historySession()
-  const resume = () => assertLegacyAiVaultResumeAllowed({ agent, sessionId, filePath })
+  const resume = () => assertLegacyAiVaultResumeAllowed(historySession())
 
   installChats([stopped])
   expect(owner()).toMatchObject({ sessionId: 'session-alpha' })

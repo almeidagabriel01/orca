@@ -121,7 +121,8 @@ exec sleep 60
         locked = t / "home/preso"; locked.mkdir(); (locked / ".env").write_text("X=1\n"); (locked / "x").write_text("#!/bin/sh\n"); (locked / "x").chmod(0o755)
         (repo / "bin").mkdir(); (repo / "bin/da-arvore").write_text("#!/bin/sh\necho arvore\n"); (repo / "bin/da-arvore").chmod(0o755)
         node = t / "home/.local/share/fnm/node-versions/v24.24.0/installation/bin"; node.mkdir(parents=True); (node / "node").write_text("#!/bin/sh\necho daqui\n"); (node / "node").chmod(0o755)
-        (repo / "check.sh").write_text((old := (repo / "check.sh").read_text()) + 'da-arvore; so-daqui; echo "$NODE_PATH"; echo "$PATH"\n[ -z "$FALHA" ] || exit 3\n')
+        (repo / "check.sh").write_text((repo / "check.sh").read_text() + 'da-arvore; so-daqui; echo "$NODE_PATH"; echo "$PATH"\n[ -z "$FALHA" ] || exit 3\n')
+        for cmd in (["add", "-A"], ["commit", "-qm", "pastas"]): subprocess.run([*GIT, "-C", str(repo), *cmd], check=True)  # commitado: o script cita a pasta de estado, e mudado ela iria junto
         real = os.environ["PATH"]
         try:
             many = ":".join(map(str, (repo / "bin", far, linux, locked, node)))
@@ -135,13 +136,13 @@ exec sleep 60
             assert "node 24: o pedido o põe no PATH" in err and "repetindo aqui" in err, (seen, err[-900:])
             shutil.move(t / "home/.local/share/fnm/x", node.parents[2])
             s = runpy.run_path(str(SCRIPT)); ask = lambda **x: s["request_env"]({**base, **x}, base)
-            assert ask(PATH=f"/usr/bin:{base['PATH']}") == ({}, None) and ask(PATH=f"{far}:{base['PATH']}:{node}") == ({"PATH": f"{far}::{node}"}, None) and ask(PATH=f"{base['PATH']}:{far}") == ({"PATH": f":{far}"}, None) and ask(PATH=f"{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(NODE_PATH=f"{far}:/x/nao-existe")[1] is None
+            assert ask(PATH=f"/usr/bin:{base['PATH']}") == ({}, None) and ask(PATH=f"{far}:{base['PATH']}:{node}") == ({"PATH": f"{far}::{node}"}, None) and ask(PATH=f"{bin_}:{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(PATH=f"{base['PATH']}:{far}") == ({"PATH": f":{far}"}, None) and ask(PATH=f"{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(NODE_PATH=f"{far}:/x/nao-existe")[1] is None
             assert ask(APP_DIRS=f"{far}:nao-e-pasta-a1b2c3d4e5f6a7b8c9d0")[1] == "APP_DIRS" and ask(APP_TOKEN=f"{far}:/x")[1] == "APP_TOKEN"
             real, os.environ["PATH"] = os.environ["PATH"], base["PATH"]  # o ssh falso
             shutil.rmtree(node.parents[2]); ask_node = lambda p: s["mac_node"]("mac-fake", str(p)); assert ask_node(wrong) == ("", "node 24") and ask_node(far) == ("", "")
             for v in ("v24.9.0", "v24.10.0"): there = t / f"home/.nvm/versions/node/{v}/bin"; there.mkdir(parents=True); shutil.copy(wrong / "node", there / "node")
             assert ask_node(wrong) == (str(there), "")
-        finally: (repo / "check.sh").write_text(old); shutil.rmtree(repo / "bin"); os.environ["PATH"] = real
+        finally: subprocess.run([*GIT, "-C", str(repo), "reset", "-q", "--hard", "HEAD~1"], check=True); os.environ["PATH"] = real
     check("PATH e lista de pastas são traduzidos e nunca seguram o job", folder_lists)
 
     def no_leak():

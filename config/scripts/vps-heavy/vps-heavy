@@ -4196,9 +4196,9 @@ def request_env(env, base):  # (variáveis do pedido que viajam, nome da primeir
     for k, v in sorted(env.items()):
         if k == "PATH":
             old = links(base.get(k) or "")  # só o que o pedido acrescentou: o resto é o PATH de lá. Nunca segura; programa que faltar lá repete aqui
-            dirs = [p for p in v.split(":") if p.startswith("/")]; first = next((i for i, p in enumerate(dirs) if os.path.realpath(p) in old), len(dirs))
+            dirs = [p for p in v.split(":") if p.startswith("/")]; last = max((i for i, p in enumerate(dirs) if os.path.realpath(p) in old), default=len(dirs))  # `~/.local/bin:/nova:$PATH`: a nova vem antes
             new = lambda ps: list(dict.fromkeys(p for p in ps if os.path.isdir(p) and os.path.realpath(p) not in old and not SESSION_PATH.search(p)))
-            if (head := new(dirs[:first])) + (tail := new(dirs[first:])): send[k] = ":".join([*head, *([""] + tail if tail else [])])  # o vazio marca onde entra o PATH de lá
+            if (head := new(dirs[:last])) + (tail := new(dirs[last:])): send[k] = ":".join([*head, *([""] + tail if tail else [])])  # o vazio marca onde entra o PATH de lá
         elif base.get(k) != v and not (SESSION_ENV.fullmatch(k) or OWN_ENV.fullmatch(k)):
             if not folder_list(k, v) and not travels(k, v): return {}, k
             send[k] = v
@@ -4305,6 +4305,9 @@ def folder_lacks(d, tops, conf):  # por que a pasta não vai; "" = vai
 def linux_programs(d):  # programa compilado para cá não roda lá
     try: return any(x.is_file() and open(x.path, "rb").read(4) == b"\x7fELF" for x in os.scandir(d))
     except OSError: return True
+def node_at(d):  # a versão maior do Node instalado nesta pasta, pelo caminho; "": não é uma
+    m = re.search(r"node.*/v?(\d+)\.\d+\.\d+(?:/|$)", os.path.realpath(d))
+    return m[1] if m and os.access(os.path.join(d, "node"), os.X_OK) else ""
 def tools_in(d):  # {programa: caminho} de uma pasta do PATH
     try: return {x.name: x.path for x in os.scandir(d) if x.is_file() and os.access(x.path, os.X_OK)}
     except OSError: return {}
@@ -4490,7 +4493,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     tools = {}  # {programa: (caminho, por que não vai)} das pastas que o pedido pôs no PATH
     for k, p in dict.fromkeys((k, os.path.normpath(p)) for k, v in lists.items() for p in v.split(":") if p):  # a pasta em si nunca segura: o que não vai fica de fora
         texts.append(("env", True, f"{k}={p}", cwd, ""))
-        if KEEP_THERE.search(p) and (k == "PATH" or under(p, tops) or "/node_modules" not in p) or not under(p, [*tops, HOME, "/tmp"]) or under(p, [HOME + "/" + x for x in TOOL_DIRS]) or not os.path.isdir(p) or k != "PATH" and p in (HOME, "/tmp"): continue  # cada host tem o seu
+        if KEEP_THERE.search(p) and (k == "PATH" or under(p, tops) or "/node_modules" not in p) or not under(p, [*tops, HOME, "/tmp"]) or under(p, [HOME + "/" + x for x in TOOL_DIRS]) or not os.path.isdir(p) or (node_at(p) if k == "PATH" else p in (HOME, "/tmp")): continue  # cada host tem o seu
         n, had, no = len(todo), set(seen), ""
         try:
             if under(p, tops): inside("env", f"{k}={p}", cwd)
@@ -6307,7 +6310,7 @@ def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho
     return m["target"], m["lock"]
 
 def mac_node(alias, path):  # (pasta de lá com o Node da versão maior que o pedido pôs no PATH, o que falta lá)
-    v = next((m[1] for p in path.split(":") if (m := re.search(r"node.*/v?(\d+)\.\d+\.\d+(?:/|$)", os.path.realpath(p))) and os.access(os.path.join(p, "node"), os.X_OK)), None)
+    v = next(filter(None, map(node_at, path.split(":"))), "")
     if not v: return "", ""
     look = " ".join((f"$HOME/.local/share/fnm/node-versions/v{v}.*/installation/bin", f"$HOME/Library/Application\\ Support/fnm/node-versions/v{v}.*/installation/bin", f"$HOME/.nvm/versions/node/v{v}.*/bin", f"$HOME/.volta/tools/image/node/{v}.*/bin", f"/opt/homebrew/opt/node@{v}/bin", f"/usr/local/opt/node@{v}/bin"))
     try: r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias, "exec sh -c " + shlex.quote(f'for d in {look}; do [ -x "$d/node" ] && echo "$d"; done; echo; node -v')], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)

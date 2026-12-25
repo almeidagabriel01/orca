@@ -4131,6 +4131,16 @@ def travels(k, v):  # modo, número, lista curta. Caminho, endereço, serviço d
     if SECRET_ENV.search(k) or SERVICE_ENV.fullmatch(k) or LOOPBACK.search(v) or ADDRESS.search(v): return False
     if not re.fullmatch(r"[\w+/-]{0,64}" if k == "TZ" else r"[\w .,:+=%-]{0,80}", v): return False
     return not any(len(w) >= 20 and re.search(r"\d", w) and re.search(r"[A-Za-z]", w) for w in re.sub(r"[-_.:+=]", "", v).split())  # uuid e chave em pedaços também
+# Chave escrita no texto (comando, script): vale a forma do valor. `API_KEY=fake`, `TOKEN=$X` e nome de arquivo não seguram.
+KEY_SHAPE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:[sr]k[-_](?:ant|live|test|proj|or)[-_][\w-]{16,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{18,}|A[KS]IA[0-9A-Z]{16}\b|AIza[\w-]{30,}|xox[abeprs]-[\w-]{10,}"
+                       r"|sb_secret_[\w-]{16,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})|\b[Bb]earer\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}")
+KEY_URL = re.compile(r"://[^\s/:@'\"]*:([^\s/@'\"$]+)@([\w.-]+)")  # usuário:senha@servidor de fora
+KEY_NAME = r"[\w-]*(?:TOKEN|SECRET|PASS|PWD|CREDENTIAL|API[-_]?KEY|PRIVATE[-_]?KEY|ACCESS[-_]?KEY|SENHA)[\w-]*"
+KEY_NAMED = re.compile(rf"(?:{KEY_NAME}[\"']?\s*[=:]\s*|--{KEY_NAME}\s+)[\"']?([\w+/=.~!@#%^*-]{{8,}})", re.I)
+FAKE_VALUE = re.compile(r"fake|dummy|example|exemplo|test|local|change-?me|placeholder|xxx", re.I)
+def key_in(text):  # há uma chave de verdade escrita aqui? Quem chama diz só onde, nunca o valor
+    if KEY_SHAPE.search(text) or any(not LOOPBACK.search(m[2]) and not FAKE_VALUE.search(m[1]) for m in KEY_URL.finditer(text)): return True
+    return any(re.search(r"\d", v) and re.search(r"[A-Za-z]", v) and not FAKE_VALUE.search(v) and not re.search(r"^[-./~]|/|\.\w{1,5}$", v) for v in (m[1] for m in KEY_NAMED.finditer(text)))
 def request_env(env, base):  # (variáveis do pedido que viajam, nome da primeira que segura o job aqui)
     send = {}
     links = lambda v: {os.path.realpath(p) for p in v.split(":") if p}  # pasta por shell (fnm) vale pelo destino
@@ -4156,6 +4166,7 @@ def env_to_send(job):  # (o que viaja, por que o job fica aqui)
     else:
         send, bad = request_env(env, base)
         got = send, bad and f"a variável {bad} é deste pedido e não pode ir a outro host"
+    if key_in(" ".join(job.get("argv") or [])): got = {}, "o comando tem um texto que parece chave"
     if own: SENT.append(got)
     return got
 
@@ -4240,6 +4251,11 @@ def folder_lacks(d, tops, conf):  # por que a pasta não vai; "" = vai
 
 def code_files(d): return [f for b, _, names in os.walk(d) for x in names if CODE_FILE.search(x) and not os.path.islink(f := os.path.join(b, x))]
 
+def fresh_cited(argv, top, cwd):  # [(como foi escrito, arquivo)] da worktree que o comando ou um script dele cita e que ainda não está num commit
+    cited = {p: w for code, bases in shell_scripts(argv, top, cwd) for p, w in cited_paths(code, bases, top).items() if os.path.getsize(p) < 1 << 20}
+    rel = {os.path.relpath(p, top): p for p in cited}
+    return [(cited[rel[x]], rel[x]) for x in (git_out(top, "-c", "core.quotePath=false", "ls-files", "-m", "-o", "--exclude-standard", "--", *rel) or "").splitlines() if x in rel] if rel else []
+
 def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como foi escrito: arquivo daqui}; cópias None = não pode ir
     tops = {top, os.path.realpath(top)}
     tops |= {"~" + t[len(HOME):] for t in tops if t.startswith(HOME + "/")}
@@ -4262,6 +4278,8 @@ def mac_files(conf, argv, top, cwd=None):  # (cópias, por quê): {caminho como 
             if not os.path.isfile(f): return None, f"{p}: não é arquivo comum"
             if os.path.getsize(f) > conf["macCopyMaxKB"] << 10: return None, f"{p}: maior que macCopyMaxKB"
             out[p] = f
+    for p, f in [*((p, f"{b}/{x}") for p, d in out.items() for b, _, names in (os.walk(d) if os.path.isdir(d) else [(os.path.dirname(d), [], [os.path.basename(d)])]) for x in names), *fresh_cited(argv, top, cwd or top)]:
+        if os.path.isfile(f) and key_in(open(f, errors="ignore").read()): return None, f"{p} tem um texto que parece chave"
     for p, f in [(p, g) for p, d in out.items() for g in (code_files(d) if os.path.isdir(d) else [d])]:  # script ou código copiado não pode citar outro caminho daqui que não foi junto
         try: body = open(f, errors="ignore").read()
         except OSError: return None, f"{p}: ilegível"

@@ -238,6 +238,7 @@ jobs:
             mac-puxa.py
             conteiner-dono.py
             mac-rota.py
+            mac-script.py
             medicao-carga.py
             medicao-script.py
             memoria-parecida.py

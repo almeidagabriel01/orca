@@ -53,6 +53,7 @@ exec "$REAL_GIT" "$@"
 # fila do Orca: com `so-mac`, não dá vaga
 FAKE_ORCA = r'''#!/usr/bin/env bash
 [ "$2" = lease ] || exit 0
+[ -e "$T/orca-lenta" ] && sleep 4
 if [ -e "$T/so-mac" ]; then echo '{"id":"j'$$'","status":"waiting"}'; else echo '{"id":"j'$$'","status":"running"}'; fi
 exec sleep 120
 '''
@@ -146,11 +147,11 @@ def main(t, part):
         ok("a vaga que abriu aqui é de quem está na fila", until(lambda: q.poll() is not None, 25), (row(q).get("reason"), row(q).get("wait"), row(p).get("wait"), said(o2)))
 
     def larga():  # a rede é lenta de verdade, e a VPS abre vaga: pelo que este envio mediu, rodar aqui termina antes
-        mirror(); prep_took(1); commit("grande", os.urandom(8 << 20).hex()); (t / "slow-net").write_text("400000"); (state / "fake-est.json").write_text(json.dumps({"vitest": {"durationS": 5, "memMB": 500, "cpu": 1}}))
+        mirror(); prep_took(15); commit("grande", os.urandom(8 << 20).hex()); (t / "slow-net").write_text("400000"); (state / "fake-est.json").write_text(json.dumps({"vitest": {"durationS": 5, "memMB": 500, "cpu": 1}}))
         k, _ = job("--here", cmd=["sleep", "60"]); until(lambda: row(k).get("status") == "running", 10); (state / "fake-mem").write_text("100"); p, o = job()
         going = lambda: subprocess.run(["pgrep", "-f", f"{t}/mirrors"], capture_output=True, text=True).stdout.split()
         ok("VPS cheia: começa a enviar", until(going, 15), said(o)); time.sleep(4); ok("sem vaga aqui, o envio lento segue", going() and p.poll() is None and "larg" not in said(o), said(o))
-        (state / "fake-mem").write_text("200000"); ok("abriu vaga aqui e o resto do envio demora mais que o job: larga e roda aqui", until(lambda: p.poll() is not None, 25) and f"rodou {repo}" in said(o), said(o))
+        (t / "orca-lenta").write_text(""); (state / "fake-mem").write_text("200000"); ok("abriu vaga aqui e o resto do envio demora mais que o job: larga e roda aqui, sem ir de novo enquanto a fila do Orca responde", until(lambda: p.poll() is not None, 25) and f"rodou {repo}" in said(o), said(o))
         ok("largar mata o envio e limpa o parcial no Mac", until(lambda: not going() and not list((t / "mirrors").glob("*/*/*/tmp*")), 5), (going(), list((t / "mirrors").glob("*/*/*"))))
         ok("largar não conta como falha, e o registro diz por quê", s["prep_fails"]() == {} and '"ev": "mac-drop"' in (state / "brake.log").read_text() and "falhou" not in said(o), said(o))
         net = json.loads(setup.read_text())["_net"]["vps"]; ok("a próxima previsão usa a velocidade medida neste envio", 200000 < net < 500000, net)

@@ -6660,7 +6660,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 else:  # o motivo vai ao ls; nova tentativa com espera dobrando
                     try: why = open(f"{MOVE}/{me}.why").read().strip()
                     except OSError: why = "o espelho no Mac não ficou pronto"
-                    rm(f"{MOVE}/{me}.why"); soon = why in PREP_BUSY or why.startswith("Mac sem folga"); mac_tries += not soon; at = time.time() + (conf["macProbeGapS"] if soon else min(conf["macPrepRetryMaxS"], conf["macPrepRetryS"] * 2 ** min(mac_tries, 20)))
+                    rm(f"{MOVE}/{me}.why"); soon = why in PREP_BUSY or why.startswith("Mac sem folga"); mac_tries += not soon; at = time.time() + (conf["macCheckTimeoutS"] if why == DROPPED else conf["macProbeGapS"] if soon else min(conf["macPrepRetryMaxS"], conf["macPrepRetryS"] * 2 ** min(mac_tries, 20)))
                     with Control(): mark_native(me, macMove=None, macWhy=why if soon else f"{why}; nova tentativa às {hhmm(at)}", macAfter=at); rm(f"{MOVE}/{me}")  # nesta ordem: outra passada não o marca antes da espera
             if hold and hold["watch"] and not alive(hold["watch"]):
                 print(f"vps-heavy: hold {hold['key']}: pid vigiado {hold['watch']} morreu na espera", file=sys.stderr); return 1

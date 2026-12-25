@@ -6461,8 +6461,7 @@ def mac_env_why(rc, said, req, cwd, home=""):  # a falha é do ambiente do Mac, 
         if shutil.which(w) or "/" in w and os.path.exists(os.path.join(cwd, w)): return f"{os.path.basename(w)}: programa que falta no Mac"
     for m in NO_FILE.finditer(said):
         w = next(filter(None, m.groups())); p = os.path.normpath(os.path.join(cwd, os.path.expanduser(w)))
-        mod = m[4] and not w.startswith((".", "/")) and any(os.path.exists(os.path.join(d, "node_modules", w)) for d in (cwd, req.get("top") or cwd))
-        if (os.path.exists(p) and not under(p, [f"{req.get('top')}/.git"]) and p not in ("/", cwd)) or mod: return f"{w}: existe aqui e falta no Mac"
+        if os.path.exists(p) and not under(p, [f"{req.get('top')}/.git"]) and p not in ("/", cwd): return f"{w}: existe aqui e falta no Mac"
     if lost := pkg_lost(req, cwd, {m[1] or m[2] for m in NO_PKG.finditer(said)}): return f"{lost}: pacote que existe aqui e falta no Mac"
     if rc in (126, 127, 255): return f"o Mac não conseguiu rodar (código {rc})"
     if rc and (m := PORT_BUSY.search(said)): return PORT_WHY

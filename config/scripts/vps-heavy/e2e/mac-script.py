@@ -354,7 +354,7 @@ exec sleep 60
     def package_missing():  # o pacote existe aqui, em qualquer pasta acima da do job, e falta no mesmo lugar do espelho
         m = home / "espelho-falso"; w = lambda rc, said: s["mac_env_why"](rc, said, {"mirrorPath": str(m), "top": str(repo), "alias": "mac-fake"}, str(repo / "agent"))
         for f in ("@types/markdown-it", "vitest", "@org/pac"): (repo / "node_modules" / f).mkdir(parents=True); (repo / "node_modules" / f / "package.json").write_text("{}")
-        msgs = ("error TS2688: Cannot find type definition file for 'markdown-it'.", "Error: Cannot find module 'vitest/config'", "Cannot find package '@org/pac' imported from /x/a.mjs", "a.ts(1,1): error TS2307: Cannot find module '@org/pac/sub' or its corresponding type declarations.")
+        msgs = ("error TS2688: Cannot find type definition file for 'markdown-it'.", "Error: Cannot find module 'vitest/config'", "Error: Cannot find module 'vitest'", "Cannot find package '@org/pac' imported from /x/a.mjs", "a.ts(1,1): error TS2307: Cannot find module '@org/pac/sub' or its corresponding type declarations.")
         (m / "node_modules/@types/markdown-it").mkdir(parents=True)  # a pasta ficou, sem os arquivos
         for x in msgs: assert "falta no Mac" in w(1, x) and "falta no Mac" in w(0, x), x
         assert w(1, "Cannot find module 'nao-tem-aqui'") == "" and w(1, "Cannot find module './vizinho-que-nao-existe'") == ""

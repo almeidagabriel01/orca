@@ -99,28 +99,28 @@ um com as mesmas dependências já instaladas, então o preparo frio só acontec
 preparo: espera na VPS e tenta o Mac de novo. Teste que falha no Mac é resultado: sai na hora, com uma linha no stderr. A VPS só
 repete a falha de ambiente (ver "O que vale o resultado do Mac"). Se o comando usar Docker e ele estiver parado, o OrbStack é ligado.
 
-| chave                                   | padrão                                | o que é                                                                    |
-| --------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
-| `offload`                               | `true`                                | `false` nunca manda                                                        |
-| `macPeer`                               | `mac`                                 | nome no arquivo `peers`                                                    |
-| `macRoots` / `macScanDepth`             | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                                                      |
-| `macDeny`                               | ver `MAC_DENY` no script              | palavras de publicação; em dúvida o job fica                               |
-| `macColdS`                              | `240`                                 | preparo estimado sem dependências lá, até o primeiro medido no repositório |
-| `macVerifyFailure`                      | `false`                               | `true`: repete aqui também o teste que falhou lá                           |
+| chave                                   | padrão                                | o que é                                                                                  |
+| --------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `offload`                               | `true`                                | `false` nunca manda                                                                      |
+| `macPeer`                               | `mac`                                 | nome no arquivo `peers`                                                                  |
+| `macRoots` / `macScanDepth`             | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                                                                    |
+| `macDeny`                               | ver `MAC_DENY` no script              | palavras de publicação; em dúvida o job fica                                             |
+| `macColdS`                              | `240`                                 | preparo estimado sem dependências lá, até o primeiro medido no repositório               |
+| `macVerifyFailure`                      | `false`                               | `true`: repete aqui também o teste que falhou lá                                         |
 | `macBadH` / `macAgainS`                 | `6` / `300`                           | horas em que um comando fica aqui; s até o job que voltou sem resultado poder ir de novo |
-| `macLateS`                              | `120`                                 | podia ir, havia lugar e esperou mais que isto: conta como falha da fila    |
-| `macBackMaxMB`                          | `50`                                  | arquivos novos que voltam do Mac, somados                                  |
-| `macFolderMaxMB`                        | `20`                                  | pasta de fora que vai junto                                                |
-| `macPrepRetryS` / `macPrepRetryMaxS`    | `30` / `900`                          | espera depois de um preparo que falhou: dobra até o teto                   |
-| `macLocks`                              | `~/.mac-sim-lock`, `~/.mac-emu-lock`  | ocupada: não vai                                                           |
-| `macMirrorRoot`                         | `~/.cache/vps-heavy-mirrors`          | pasta dos espelhos                                                         |
-| `macMirrorDays` / `macMirrorKeep`       | `7` / `0`                             | limpeza; espelhos por repo (0 = 2 × vagas do Mac)                          |
-| `macMirrorMaxGB` / `macMirrorDiskShare` | `0` / `0.5`                           | teto de todos juntos; 0 = essa fração do disco que estaria livre sem eles  |
-| `macMaxMB`                              | `200`                                 | máximo de arquivos alterados enviados                                      |
-| `macExistsTtlS`                         | `600`                                 | validade da resposta "há clone no Mac"                                     |
-| `macCheckTimeoutS` / `macPrepTimeoutS`  | `20` / `900`                          | prazos                                                                     |
-| `macDockerWaitS`                        | `90`                                  | espera o Docker subir                                                      |
-| `macRetryCodes`                         | `[126,127,255]`                       | códigos de falha de infraestrutura                                         |
+| `macLateS`                              | `120`                                 | podia ir, havia lugar e esperou mais que isto: conta como falha da fila                  |
+| `macBackMaxMB`                          | `50`                                  | arquivos novos que voltam do Mac, somados                                                |
+| `macFolderMaxMB`                        | `20`                                  | pasta de fora que vai junto                                                              |
+| `macPrepRetryS` / `macPrepRetryMaxS`    | `30` / `900`                          | espera depois de um preparo que falhou: dobra até o teto                                 |
+| `macLocks`                              | `~/.mac-sim-lock`, `~/.mac-emu-lock`  | ocupada: não vai                                                                         |
+| `macMirrorRoot`                         | `~/.cache/vps-heavy-mirrors`          | pasta dos espelhos                                                                       |
+| `macMirrorDays` / `macMirrorKeep`       | `7` / `0`                             | limpeza; espelhos por repo (0 = 2 × vagas do Mac)                                        |
+| `macMirrorMaxGB` / `macMirrorDiskShare` | `0` / `0.5`                           | teto de todos juntos; 0 = essa fração do disco que estaria livre sem eles                |
+| `macMaxMB`                              | `200`                                 | máximo de arquivos alterados enviados                                                    |
+| `macExistsTtlS`                         | `600`                                 | validade da resposta "há clone no Mac"                                                   |
+| `macCheckTimeoutS` / `macPrepTimeoutS`  | `20` / `900`                          | prazos                                                                                   |
+| `macDockerWaitS`                        | `90`                                  | espera o Docker subir                                                                    |
+| `macRetryCodes`                         | `[126,127,255]`                       | códigos de falha de infraestrutura                                                       |
 
 - **E2E (`macMoveRepos`, `macMoveGroups`, padrão `["e2e"]`; 21/12/2026):** o e2e de um repo de `macMoveRepos` vai pelo espelho, e a falha de lá vale. A lista do que fica é a mesma dos outros jobs. As vagas do grupo no Mac são `capacity.groupMax` do `ls --json` de lá.
 - **E2E roda onde termina antes (21/12/2026):** ao entrar na fila, o e2e de um repo de `macMoveRepos` compara os dois hosts mesmo com a VPS livre: espera + duração na VPS contra preparo do espelho + duração no Mac. A duração vem da mesma família em cada host; família nova usa a razão real Mac ÷ VPS das parecidas (mesma classe e projeto, depois mesma classe, depois todas). Nenhum número é fixo por máquina, e as proteções do Mac em uso valem. A decisão fica no `brake.log` (`ev: host`). `env A=b cmd` tem a família de `cmd`.

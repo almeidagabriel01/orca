@@ -237,6 +237,7 @@ jobs:
             mac-portao.py
             mac-puxa.py
             conteiner-dono.py
+            mac-repasse.py
             mac-rota.py
             mac-script.py
             medicao-carga.py

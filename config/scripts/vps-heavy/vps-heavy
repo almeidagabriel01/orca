@@ -521,16 +521,18 @@ def kill_tree(pid, also_root=False):
         except Exception: pass
 
 STOP_SIG = []  # sinais que este wrapper recebeu com o comando rodando
-JOB = {"seen": {}, "cgs": set()}  # do comando deste wrapper: {pid: início} e escopos já vistos. Quem trocou de sessão ou perdeu o pai segue sendo dele
+JOB = {"seen": {}, "cgs": set(), "sent": 0, "busy": False}  # do comando deste wrapper: {pid: início, entre dois instantes} e escopos já vistos. Quem trocou de sessão ou perdeu o pai segue sendo dele
 SHARED = re.compile(r"^\S*\badb\b.* fork-server |^ssh: .*\[mux\]|^\S*java .*\b(?:GradleDaemon|KotlinCompileDaemon)\b")  # serviço que o job abriu e outro job pode estar usando: fica, com os filhos dele
+def same_born(a, b): return a[0] - 5 < b[1] and b[0] - 5 < a[1]  # outro início: pid reusado
 def job_left():  # pids do job ainda vivos (zumbi não conta). Levanta se o ps falhar: "não sei" não é "nenhum"
-    ps, kids, now, me = {}, {}, time.time(), os.getpid()
-    for l in subprocess.run(["ps", "-Ao", "pid=,ppid=,stat=,etime=,args="], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=True).stdout.splitlines():
-        c, pp, st, age, *args = l.split(None, 4); ps[c] = (st, now - ps_secs(age), bool(args and SHARED.search(args[0]))); kids.setdefault(pp, []).append(c)
+    ps, kids, t0, me = {}, {}, time.time(), os.getpid()
+    said = subprocess.run(["ps", "-Ao", "pid=,ppid=,stat=,etime=,args="], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=True).stdout; t1 = time.time()
+    for l in said.splitlines():
+        c, pp, st, age, *args = l.split(None, 4); ps[c] = (st, (t0 - ps_secs(age), t1 - ps_secs(age)), bool(args and SHARED.search(args[0]))); kids.setdefault(pp, []).append(c)
     skip, more = {str(me)}, [p for p in ps if ps[p][2]]
     while more:
         if (p := more.pop()) not in skip: skip.add(p); more += kids.get(p, [])
-    todo = [p for p, at in JOB["seen"].items() if p in ps and abs(ps[p][1] - at) < 5]  # outro início: pid reusado
+    todo = [p for p, at in JOB["seen"].items() if p in ps and same_born(ps[p][1], at)]
     try: todo += open(f"{OUT}/{me}.tree").read().split()
     except OSError: pass
     def scope(cg):
@@ -550,13 +552,18 @@ def job_kill(pids, n):
         for x in (n, signal.SIGCONT):  # parado não trata o sinal
             try: os.kill(int(p), x)
             except OSError: pass
-def job_signal(p, n, first=True):  # o primeiro processo recebe o sinal como veio, e antes: se um filho morresse primeiro, o script seguiria para o próximo comando
+def job_signal(p):  # o primeiro processo recebe cada sinal como veio, e antes: se um filho morresse primeiro, o script seguiria para o próximo comando
     kids = []
-    for _ in range(5 if first else 0):  # o 2º sinal só vai ao primeiro processo: os outros já podem ser a limpeza dele
-        try: kids = [k for k in job_left() if k != str(p.pid)]; break
-        except Exception: time.sleep(0.2)  # sem a lista, o filho ficaria sem pai e sumiria de vista
-    if p.returncode is None: job_kill([p.pid], n)
-    job_kill(kids, n if n == signal.SIGINT else signal.SIGTERM)  # bash só desiste do script no Ctrl-C se o filho também morrer por SIGINT
+    if not JOB["sent"]:  # os outros só recebem o 1º: no 2º já podem ser a limpeza dele
+        JOB["busy"] = True  # um sinal agora só é anotado: passado antes da lista, ele mataria o primeiro processo e os filhos sumiriam de vista
+        for _ in range(5):
+            try: kids = [k for k in job_left() if k != str(p.pid)]; break
+            except Exception: time.sleep(0.2)
+        JOB["busy"] = False
+    while JOB["sent"] < len(STOP_SIG):
+        n = STOP_SIG[JOB["sent"]]; JOB["sent"] += 1; first = JOB["sent"] == 1
+        if p.returncode is None: job_kill([p.pid], n)
+        if first: job_kill(kids, n if n == signal.SIGINT else signal.SIGTERM)  # bash só desiste do script no Ctrl-C se o filho também morrer por SIGINT
 def job_end(me, end):  # o primeiro processo já saiu: espera o resto até `end`, força e espera sumir. A vaga só é solta depois
     asked = STOP_SIG and STOP_SIG[0] != signal.SIGINT; ask = end - tune("stopGraceS") / 2 if STOP_SIG else 0  # processo em segundo plano ignora o SIGINT: SIGTERM na metade do prazo, para não cortar a limpeza de quem o trata
     while True:
@@ -1689,7 +1696,7 @@ def stuck(me, d, st, now, spent, new, old):  # None = trabalhando (ou não dá p
 
 def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comando no job JSON; nunca levanta
     try:
-        snap = snapshot(); kids = {}
+        seen, t0 = JOB["seen"], time.time(); snap = snapshot(); t1, kids = time.time(), {}
         for p, r in snap.items(): kids.setdefault(r["ppid"], []).append(p)
         t, todo = [], [str(child)] if str(child) in snap else []
         while todo: x = todo.pop(); t.append(x); todo += kids.get(x, [])
@@ -1697,10 +1704,12 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         kb = {x: mem_kb(x, snap[x]) for x in t}
         rss, now, spent = sum(kb.values()) // 1024, time.time(), 0.0
         if rss > st["peak"]: top = max(kb, key=kb.get); RUN_LOAD["prog"] = prog_name(snap[top]["args"]) if kb[top] * 2 >= sum(kb.values()) else ""  # o processo que é a maior parte do pico ensina o custo do programa
-        mine = [x for x, at in JOB["seen"].items() if x in snap and abs(time.time() - snap[x]["etimeS"] - at) < 5] + t
-        JOB["seen"] = {}
+        born = lambda x: (t0 - snap[x]["etimeS"], t1 - snap[x]["etimeS"]); mine, now_ = [x for x, at in list(seen.items()) if x in snap and same_born(born(x), at)] + t, {}
         while mine:  # guarda quem é do job: um filho que perder o pai depois disto ainda é achado
-            if (x := mine.pop()) not in JOB["seen"]: JOB["seen"][x] = time.time() - snap[x]["etimeS"]; mine += kids.get(x, [])
+            if (x := mine.pop()) not in now_: now_[x] = born(x); mine += kids.get(x, [])
+        if not STOP_SIG:  # a lista do sinal é mais nova que esta; se ele chegar bem aqui, `seen` já não é a que vale
+            for x in seen.keys() - now_.keys(): del seen[x]
+            seen.update(now_)
         for x in t: spent += max(0.0, snap[x]["cpuS"] - st["per"].get(x, 0.0)); st["per"][x] = snap[x]["cpuS"]  # ps esquece filhos mortos
         own_s = spent  # sem os contêineres: é o que a cota do escopo alcança
         owned = docker_owned().get(str(me), [])
@@ -4561,7 +4570,8 @@ def only_here(cmd, texts, cwd):  # o job instala, liga serviço ou mexe no git, 
 QUIET_STEP = re.compile(r"(?:cd|echo|export|set|true|:|\w+=\S*|sleep|date|tail|head)\b.*|\w+=\S*", re.S)
 GIT_WRITE = re.compile(r"(?:^|[\s;&|(])git\s+(?:-C\s+\S+\s+)?(?:commit|add|merge|rebase|cherry-pick|reset|stash|pull|fetch|tag|worktree|switch)\b")
 READS_KEY = re.compile(r"dotenv|loadEnvFile|(?:environ|getenv|process\.env)\W{0,3}\w*(?:API_KEY|TOKEN|SECRET)")
-PROGRAM = re.compile(r"(?:^|[\s;&|(])(?:\S*/)?(?:node|tsx|ts-node|bun|deno|python[\d.]*)(?:\s+(?:-\w+|--[\w-]+(?:=\S+)?|--(?:import|require|loader)\s+\S+))*\s+([\w./@+-]+\.(?:[cm]?[jt]s|py))\b")
+ENTERS_REL = re.compile(r"(?:\b(?:cd|pushd)(?:\s+-[-\w]*)*|\s(?:-C|--(?:prefix|dir|cwd|root)))[\s=]+[\"']?(?!/)([\w./@+-]+)")
+PROGRAM = re.compile(r"(?:^|[\s;&|(])(?:\S*/)?(?:node|tsx|ts-node|bun|deno|uv|python[\d.]*)(?:\s+(?:run|--|-\w+|--[\w-]+(?:=\S+)?|--(?:import|require|loader|cwd|with|project|directory)\s+\S+))*\s+([\w./@+-]+\.(?:[cm]?[jt]s|py))\b")
 DIRECT = re.compile(r"(?:^|[;&|(\n]|\b(?:c|lc|exec|time|run|--)\s)\s*[\"']?((?:\.{0,2}/)?[\w@-][\w./@+-]*/[\w.@+-]+\.(?:py|[cm]?[jt]s))(?=[\s\"']|$)")  # programa chamado pelo próprio nome
 SELF = r"[\"']?\$(?:0|\{0\}|\{?BASH_SOURCE(?:\[0\])?\}?)[\"']?"
 KEEP_THERE = re.compile(r"(?:^|/)(?:node_modules|\.venv|venv|__pycache__|\.git)(?:/|$)")  # cada host tem o seu
@@ -4698,6 +4708,12 @@ def read_plan(conf, argv, top, cwd, send, free):
     def inside(kind, code, here):  # arquivo da worktree que o git não leva: ignorado, ou novo e com caminho daqui escrito
         bases = list(dict.fromkeys([cwd if kind in ("cmd", "env") else here, cwd, top])); cited, made = {}, {}
         for m in re.finditer(r"\bcd\s+[\"']?(?:\$\{?\w+\}?/)?([\w./@+-]+)", code): bases += [d for b in bases[:3] if (d := os.path.normpath(os.path.join(b, m[1]))) not in bases and os.path.isdir(d)]
+        if kind != "env":  # entrar lá falharia calado no Mac, e o resto rodaria na pasta errada
+            names = dict(re.findall(r"\b(\w+)=[\"']?(\.\.?(?:/[\w./@+-]*)?)(?![\w.])", code)); near = [*tops, here] if kind == "copy" else tops
+            for m in ENTERS_REL.finditer(re.sub(r"\$\{?(\w+)\}?", lambda m: names.get(m[1], m[0]), code)):
+                to = [d for b in bases if os.path.isdir(d := os.path.normpath(os.path.join(b, m[1])))]
+                far_ = [d for d in to if not under(d, near)]
+                if far_ and (len(far_) == len(to) or m[1].strip("./")): raise Stay(f"{m[1]}: pasta fora da worktree, não vai no espelho")
         for m in re.finditer(r"(?<![\w.@+-])(?:\$\{?\w+\}?[\"']?/)?([\w.@+/][\w.@+/-]*)", code):
             w, before = m[1].rstrip("/"), code[max(0, m.start() - 200):m.start()]
             if w in (".", "..", "") or w.startswith("//") or not re.search(r"[/.]", w) and not (kind != "repo" and os.path.isfile(os.path.join(bases[0], w))): continue
@@ -7178,17 +7194,17 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 with Control(): mark_native(me, sha=sha)
                 d_run = load(me) or {}
                 run_argv = inject_docker_exec_id(argv, d_run.get("dockerExecId")) if d_run.get("dockerExecId") else argv
-                p = None; JOB.update(seen={}, cgs=set()); rm(f"{OUT}/{me}.tree")
+                p = None; JOB.update(seen={}, cgs=set(), sent=0, busy=False); rm(f"{OUT}/{me}.tree")
                 def on_sig(n, _f):
                     STOP_SIG.append(n); resume_job(me, "sinal")
-                    if p: job_signal(p, n, len(STOP_SIG) == 1)
+                    if p and not JOB["busy"]: job_signal(p)
                 for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # antes do comando: um sinal no meio não o deixa sem dono
                     if signal.getsignal(s) != signal.SIG_IGN: signal.signal(s, on_sig)  # `nohup`: segue ignorando
                 try: p = leader_popen(me, dd, run_argv, stdin=subprocess.DEVNULL if moved_from else None)
                 except FileNotFoundError: print(f"vps-heavy: {argv[0]}: comando não encontrado", file=sys.stderr); return 127
                 except OSError as e: print(f"vps-heavy: {argv[0]}: {e.strerror}", file=sys.stderr); return 126
-                JOB["seen"][str(p.pid)] = time.time()
-                if STOP_SIG: job_signal(p, STOP_SIG[0])
+                JOB["seen"][str(p.pid)] = (time.time(),) * 2
+                if STOP_SIG: job_signal(p)
                 if move_req(me): kill_tree(me)  # pedido chegou entre o start e o Popen
                 rc, peak, cpu_s = wait_sampled(me, p)
                 req = move_req(me)
@@ -7196,6 +7212,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     try: docker_exec_cleanup(d_run["dockerExec"], d_run["dockerExecId"])
                     except Exception: pass
                 leader_done(me, dd, rc, bool(req))
+                if STOP_SIG: req = None; job_end(me, time.time() + tune("stopGraceS"))  # o sinal pode ter chegado depois de o comando sair; e quem mandou parar não quer mudar de host
                 if req:
                     for f in [fd] + held:
                         if f is not None: os.close(f)

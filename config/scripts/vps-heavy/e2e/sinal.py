@@ -1,6 +1,6 @@
 """Sinal no wrapper com o job rodando: todos os processos do job terminam, e só então a vaga é solta.
-Uso: python3 sinal.py [caminho do vps-heavy]"""
-import json, os, shlex, shutil, signal, subprocess, sys, tempfile, time
+Uso: python3 sinal.py [caminho do vps-heavy] [regex dos casos]"""
+import json, os, re, shlex, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -17,13 +17,14 @@ def until(fn, s=20):
     raise AssertionError(f"não aconteceu em {s} s")
 
 class Job:
-    def __init__(self, body, names, scope, tune=None, flags=(), extra=None, nohup=False):
+    def __init__(self, body, names, scope, tune=None, flags=(), extra=None, nohup=False, dedupe=False):
         self.t = Path(tempfile.mkdtemp(prefix="sinal-")); q = self.t / "state"; (q / "config").mkdir(parents=True); self.q = q
         (q / "config/max-jobs").write_text("6")
         (q / "config/native.json").write_text(json.dumps({"brake": {"enabled": scope, "cgroup": scope}, "tune": {"unknownGapS": 0, "autoMax": False, "reapEveryS": 0, "stopGraceS": GRACE, **(tune or {})}}))
         (self.t / "job.sh").write_text("#!/usr/bin/env bash\nexport D=" + shlex.quote(str(self.t)) + "\n" + body); self.err = open(self.t / "err", "w+")
-        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("VH_")}, "HEAVY_STATE_DIR": str(q), "VPS_HEAVY_NATIVE": "0", "HOME": str(self.t), **(extra or {})}
-        self.p = subprocess.Popen([str(SCRIPT), "--no-dedupe", *flags, "bash", str(self.t / "job.sh")], cwd=self.t, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=self.err, start_new_session=True, preexec_fn=(lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN)) if nohup else None)
+        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("VH_")}, "HEAVY_STATE_DIR": str(q), "VPS_HEAVY_NATIVE": "0", "HOME": str(self.t), "PATH": f"{self.t}/bin:{os.environ['PATH']}", **(extra or {})}
+        (self.t / "bin").mkdir(); (self.t / "bin/ps").write_text('#!/bin/sh\n[ ! -e "$HOME/lento" ] || sleep "$(cat "$HOME/lento")"\nexec /bin/ps "$@"\n'); (self.t / "bin/ps").chmod(0o755)
+        self.p = subprocess.Popen([str(SCRIPT), *([] if dedupe else ["--no-dedupe"]), *flags, "bash", str(self.t / "job.sh")], cwd=self.t, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=self.err, start_new_session=True, preexec_fn=(lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN)) if nohup else None)
         try: self.pids = {n: int(until(lambda: (self.t / n).exists() and (self.t / n).read_text().strip())) for n in names}
         except AssertionError: said = (self.t / "err").read_text()[-300:]; self.close(); raise AssertionError("o job não começou: " + said)
     def alive(self): return sorted(n for n, p in self.pids.items() if running(p))
@@ -45,6 +46,7 @@ class Job:
         self.p.wait(); self.err.close(); shutil.rmtree(self.t, ignore_errors=True)
 
 def check(name, fn):
+    if len(sys.argv) > 2 and not re.search(sys.argv[2], name): return
     try: fn(); print("PASS " + name, flush=True)
     except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:400]}", flush=True)
 def case(name, body, names, then, scopes=(True, False), **kw):
@@ -96,6 +98,24 @@ def main():
     case("nohup: o SIGHUP segue ignorado", put("lider") + sub("filho", nap) + " & wait", ["lider", "filho"], nohup, (False,), nohup=True)
     def shared(j, _s): rc = (j.p.send_signal(signal.SIGTERM), j.p.wait(15))[1]; assert rc == 143 and j.alive() == ["servico"], (rc, j.alive())
     case("serviço que outro job pode usar (adb, Gradle) fica", put("lider") + LONE + "bash -c " + shlex.quote("exec -a java bash -c " + shlex.quote(put("servico") + nap) + " GradleDaemon") + "\n" + nap, ["lider", "servico"], shared, (True,))
+    sampled = lambda j: until(lambda: "cpuS" in json.loads((j.q / f"jobs/{j.p.pid}.json").read_text()))
+    def quick(j, _s):  # o segundo sinal chega com a lista de processos ainda sendo lida
+        (j.t / "lento").write_text("0.5"); j.p.send_signal(signal.SIGTERM); time.sleep(0.1); j.p.send_signal(signal.SIGTERM); time.sleep(0.1); j.p.send_signal(signal.SIGHUP); rc, _ = j.finish(); assert rc == 143, rc
+    case("sinais colados: nenhum processo fica", put("lider") + grand + " & wait", ["lider", "filho", "neto"], quick)
+    def slow(j, _s): (j.t / "lento").write_text("7"); j.p.send_signal(signal.SIGTERM); until(lambda: not j.alive(), 45); assert j.held(), "vaga solta antes"; (j.t / "lento").unlink(); rc, _ = j.finish(60); assert rc == 143, rc
+    case("ps lento: os processos do job seguem reconhecidos", put("lider") + sub("filho", nap) + " & wait", ["lider", "filho"], slow, (False,))
+    def late(j, _s):  # a amostra seguinte ao sinal ainda usa a lista de antes de `novo` nascer
+        sampled(j); snap = next(j.q.rglob("snap.json")); os.utime(snap, (time.time() + 60,) * 2); (j.t / "vai").touch()
+        j.pids["novo"] = int(until(lambda: (j.t / "novo").exists() and (j.t / "novo").read_text().strip())); j.p.send_signal(signal.SIGTERM); rc, _ = j.finish(30); assert rc == 7, rc
+    case("processo novo que só o sinal viu não é esquecido", "trap 'sleep 7; exit 7' TERM\n" + put("lider") + "until [ -e $D/vai ]; do sleep 0.1; done\n" + sub("novo", "trap '' TERM; " + nap) + " & wait; wait", ["lider"], late, (False,), tune={"stopGraceS": 10})
+    def moving(j, _s):
+        (j.q / "move").mkdir(exist_ok=True); (j.q / f"move/{j.p.pid}").write_text(json.dumps({"peer": "nenhum", "alias": "nenhum.invalid", "hostname": "nenhum", "cwd": "/nada"})); j.p.send_signal(signal.SIGTERM); rc, _ = j.finish(); assert rc == 143, rc
+        assert (j.t / "vezes").read_text() == "x", "rodou de novo"
+    case("sinal durante a mudança de host encerra o job", "printf x >> $D/vezes\n" + put("lider") + sub("filho", nap) + " & wait", ["lider", "filho"], moving)
+    def after(j, _s):  # o líder já saiu e um filho segura a saída
+        sampled(j); until(lambda: not running(j.pids["lider"])); time.sleep(0.5); assert j.p.poll() is None, "o wrapper já saiu"
+        j.p.send_signal(signal.SIGTERM); j.finish()
+    case("sinal logo depois de o líder sair: a vaga espera o filho", put("lider") + sub("filho", "trap '' TERM; " + nap) + " &\nsleep 4", ["lider", "filho"], after, dedupe=True)
     def stopped(j, _s): os.kill(j.pids["filho"], signal.SIGSTOP); time.sleep(0.2); family(j, _s)
     case("filho parado por SIGSTOP recebe o sinal e sai", put("lider") + sub("filho", nap) + " & wait", ["lider", "filho"], stopped)
     def paused(j, _s):

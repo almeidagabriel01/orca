@@ -132,6 +132,25 @@ exec sleep 60
         assert s["mac_setup"](s["native_conf"](), {**a, "sendB": 200 << 20}) - s["mac_setup"](s["native_conf"](), {**a, "sendB": 0}) > 30
         (d / "trace.zip").unlink(); d.rmdir(); (repo / "dado-novo.bin").unlink()
     check("saída de teste velha não viaja, e o que viaja conta na previsão", old_results)
+    def linux_tests():  # no Mac ele se pula e sai verde sem testar: fica aqui sem ninguém pedir --here
+        d = repo / "src/so"; d.mkdir(parents=True); case = "('x', () => {})\n"; put = lambda n, body: (d / n).write_text(body)
+        only = {"a.test.ts": "it.skipIf(process.platform !== 'linux')" + case, "b.test.ts": "const isLinux = process.platform === 'linux'\ndescribe.skipIf(!isLinux)" + case, "c.test.ts": "it.runIf(process.platform === 'linux')" + case,
+                "duas.test.ts": "it.skipIf(\n  process.platform !== 'linux' ||\n    !tool\n)" + case, "nome.test.ts": "const linuxIt = process.platform === 'linux' ? it : it.skip\nlinuxIt" + case, "volta.test.ts": "it('x', () => {\n  if (process.platform !== 'linux') {\n    return\n  }\n})\n",
+                "test_d.py": '@pytest.mark.skipif(sys.platform != "linux", reason="x")\n', "test_f.py": '@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="x")\n', "e.py": 'OK = shutil.which("systemd-run")\n', "g.py": 'if sys.platform != "linux":\n    sys.exit(0)\n'}
+        only.update({"sist.test.ts": "export const LINUX = platform() === 'linux'\nit.skipIf(!LINUX)" + case, "test_i.py": 'LINUX = sys.platform == "linux"\n@pytest.mark.skipif(not LINUX, reason="x")\n'})
+        free = {"dois.test.ts": "const isPosix = process.platform === 'darwin' || process.platform === 'linux'\nit.skipIf(!isPosix)('x', () => {\n  if (process.platform !== 'darwin' && process.platform !== 'linux') return\n})\n", "win.test.ts": "it.skipIf(process.platform === 'win32')" + case, "posix.test.ts": "it.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')" + case, "fala.test.ts": "const plan = { platform: 'linux' }\nit.skipIf(!plan)" + case,
+                "nota.test.ts": "// it.skipIf(process.platform !== 'linux')\nit" + case, "test_h.py": '@unittest.skipUnless(sys.platform in ("linux", "darwin"), "x")\n@unittest.skipUnless(shutil.which("ffmpeg"), "linux ou mac")\n', "util.py": 'def f():\n    if sys.platform != "linux": return []\n'}
+        for n, body in {**only, **free}.items(): put(n, body)
+        (repo / "src/outro.test.ts").write_text("it" + case); (repo / "package.json").write_text(json.dumps({"scripts": {"test": "vitest run"}}))
+        run_ = lambda n: ("python3 " if n in ("e.py", "g.py", "util.py") else "pytest -q " if n.endswith(".py") else "npx vitest run ") + "src/so/" + n
+        try:
+            for c in (*map(run_, only), "npm test -- src/so/b.test.ts", "cd src && npx vitest run so/c.test.ts", "npx vitest run so/a.test", "npx vitest run src/so", "npx vitest run src", "npm test -- 'src/so/a.test.ts'", "npx vitest run 'src/so/*.test.ts'", "npx vitest run src/so/a.test.ts:12",
+                      "npx vitest run \\\n  src/so/a.test.ts", "pytest -q src/so/test_d.py::test_x", "true && cd src && python3 so/e.py", "python3 src/so/test_f.py", "python3 -m unittest src/so/test_f.py", "(cd src && npx vitest run so/a.test.ts)", "pnpm --filter x test src/so/a.test.ts"): stays("só vale no Linux", *sh(c))
+            for c in (*map(run_, free), "npx vitest run src/outro.test.ts", "npx eslint src/so/a.test.ts", "npx tsc && npx eslint src/so", "npx eslint src/so/a.test.ts && npx vitest run src/outro.test.ts", "npm test", "npx eslint tests src/so", "rg linux tests src", "test -f src/so/a.test.ts && npx eslint src",
+                      "npx vitest run src/outro.test.ts --exclude src/so/a.test.ts", "npx eslint src # antes: vitest run src/so/a.test.ts"): goes(*sh(c))
+            put("a.test.ts", "if (process.platform !== 'linux')" + "\n" * 100000 + "it.skipIf(" * 10000); t0 = time.time(); goes(*sh("npx vitest run src/so/a.test.ts")); assert time.time() - t0 < 5
+        finally: shutil.rmtree(repo / "src"); (repo / "package.json").unlink()
+    check("teste que só vale no Linux fica aqui; os outros, o lint e o tsc vão", linux_tests)
     def outside_effect():  # formas que os agentes usam de verdade
         (repo / "empurra.py").write_text("import subprocess\nsubprocess.run(['git', 'push'])\n"); (repo / "posta.mjs").write_text("await fetch('https://api.example.com/x', { method: 'POST' })\n"); (repo / "local.mjs").write_text("await fetch('http://localhost:3000/x', { method: 'POST' })\n")
         (repo / "sobe.sh").write_text("npx vercel --prod\n")

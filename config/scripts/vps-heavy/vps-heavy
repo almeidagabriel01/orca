@@ -4889,6 +4889,52 @@ def mac_setup(conf, m):  # segundos de preparo, agora: um espelho quente (mesmas
     st, now = state_json("mac-setup.json"), time.time()
     warm = [v.get("w", v["s"]) for s, v in st.items() if (s == m["slot"] if m.get("slot") else s.startswith(m["key"] + "/s")) and v["stamp"] == m["stamp"] and not v.get("gone") and now - v.get("at", now) < conf["macMirrorDays"] * 86400 and (m.get("slot") or not lock_busy(f"{Q}/mirror-{s.replace('/', '-')}.lock"))]  # slot: o preparo em curso, que segura a trava dele
     return m["getS"] + int(get_s(m.get("sendB", 0))) + (min(warm) if warm else (st.get("_cold", {}).get(m["key"]) or conf["macColdS"]) if m["stamp"] else 20)
+# teste que se pula fora do Linux: no Mac ele sairia verde sem testar nada
+SKIPS = re.compile(r"^([^\n]*?)\b(skipif|runif|skipunless)\(", re.I | re.M)
+IS_LINUX = r"""(?:platform(?:\.system)?(?:\(\))?\s*===?\s*['"][Ll]inux|(?<!not )\b[\w.]{1,40}\.startswith\(\s*['"]linux)"""
+NOT_LINUX = r"""(?:platform(?:\.system)?(?:\(\))?\s*!==?\s*['"][Ll]inux|\bnot [\w.]{1,40}\.startswith\(\s*['"]linux)"""
+LINUX_NAME = re.compile(r"^[ \t]*(?:export )?(?:const |let )?(\w+) = (?![^\n]{0,200}darwin)[^\n]{0,200}?" + IS_LINUX + r"([^\n]{0,200})", re.M)
+LEAVES = re.compile(r"\bif \(?(?![^\n]{0,200}darwin)[^\n]{0,80}?" + NOT_LINUX + r"""['"]?\){0,3}:?\s{0,99}\{?\s{0,99}(?:return[ \t]{0,9}(?:[;}\n]|$)|(?:\w+\.)?skip\()""")
+LINUX_TOOL = re.compile(r"""which\(['"]systemd-run|command -v systemd-run|""" + NOT_LINUX + r"""['"][^\n]{0,80}\n?[^\n]{0,80}\b(?:exit|skip)""")
+RUNS_TESTS = re.compile(r"(?:^|[\s/])(?:vitest|jest|playwright|pytest|--test|unittest|run-(?:vitest|tests?)(?:\.\S+)?)(?=\s|$)|\b(?:npm|pnpm|yarn|bun|make)(?:\s+(?:run|-\S+(?:\s+[\w@./-]+)?)){0,6}\s+tests?(?:[:.]\S+)?(?=\s|$)")
+RUNS_FILE = re.compile(r"(?:^|\s)(?:(?:python[\d.]*|bash|sh|node|bun)\s+(?:-\w+\s+)*|(?=\./))([\w@./+-]+\.(?:py|sh|[cm]?[jt]s))(?=\s|$)")
+TEST_FILE = re.compile(r"\.(?:test|spec)\.|(?:^|/)test_[^/]*$|_test\.")
+def skips_off_linux(body):
+    found = LINUX_NAME.findall(body); names = [n for n, _ in found]
+    if any(re.search(r"\?\s*(?:it|test|describe)\b", rest) for _, rest in found) or LEAVES.search(body): return True
+    yes = "|".join([IS_LINUX, *(rf"(?<![!\w])(?<!not ){n}\b" for n in names[:20])]); no = "|".join([NOT_LINUX, *(rf"(?:!|\bnot ){n}\b" for n in names[:20])])
+    for m in SKIPS.finditer(body):
+        if re.search(r"//|#|^\s*\*", m[1][-300:]): continue
+        cond, deep = body[m.end():m.end() + 300], 1
+        for i, c in enumerate(cond):
+            deep += (c == "(") - (c == ")")
+            if not deep: cond = cond[:i]; break
+        mac = re.search(r"""(!==?|===?)\s*['"]darwin""", cond)
+        if m[2].lower() == "skipif":
+            if mac and mac[1][0] == "=" or not mac and re.search(no, cond): return True
+        elif "darwin" not in cond and re.search(yes, cond): return True
+    return False
+def linux_test(text, cwd, top):  # o teste citado que só vale no Linux; None: nenhum. Rodada inteira não cita arquivo e não é vista aqui
+    text = re.sub(r"(?m)(?:^|(?<=\s))#.*$|--(?:exclude|ignore)[= ]\S+", " ", text.replace("\\\n", " ").translate(dict.fromkeys(map(ord, "'\"()"), " ")))
+    tests, runs, wide, here = set(), set(), set(), cwd
+    for seg in re.split(r"[;&|\n]+", text):
+        if m := re.match(r"\s*cd\s+(\S+)\s*$", seg): here = os.path.join(here, m[1]) if os.path.isdir(os.path.join(here, m[1])) else here; continue
+        def at(w): return next((os.path.realpath(x) for d in (here, cwd) if os.path.exists(x := os.path.join(d, w))), None)
+        runs.update(filter(None, map(at, RUNS_FILE.findall(seg))))
+        if not (m := RUNS_TESTS.search(seg)): continue
+        for w in seg[m.end():].split():
+            w = re.sub(r"::.*$|(?::\d+){1,2}$", "", w)
+            if not re.fullmatch(r"[\w@.*/+][\w@.*/+-]*", w): continue
+            p = at(w); rel = os.path.relpath(p, os.path.realpath(top)) if p else os.path.normpath(w)
+            if p and os.path.isfile(p): tests.add(p)
+            elif rel != "." and not rel.startswith(("..", "/")) and (p or "/" in w or re.search(r"\.(?:test|spec)\b", w)): wide.add(f"*{rel}/*" if p else f"*{rel}*")
+    found = wide and git_out(top, "grep", "--untracked", "-lIiE", r"platform|linux", "--", *sorted(wide)[:200]) or ""
+    tests.update(os.path.join(top, x) for x in found.splitlines() if TEST_FILE.search(x))
+    for f in sorted(tests | runs):
+        try: body = open(f, errors="ignore").read(262144)
+        except OSError: continue
+        if (f in tests or TEST_FILE.search(f)) and skips_off_linux(body) or f in runs and LINUX_TOOL.search(body): return f
+
 def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job não pode sair daqui; why: lista que recebe o motivo; explicit: move-host do dono
     def no(reason):
         if why is not None: why.append(reason)
@@ -4909,6 +4955,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     if not plan: return no(bad)
     text = script_text(job, cwd) + "\n" + plan["text"]
     if bad := next((why for d, why in plan["oldKeys"].items() if d in text), ""): return no(bad)
+    if (not explicit or job.get("auto")) and (bad := linux_test(text, cwd, top)): return no(f"{os.path.basename(bad)} tem teste que só vale no Linux: no Mac ele se pula e sai verde")
     # existe no Mac um clone deste remoto? Sem isso o projeto NUNCA sai da VPS (nada é copiado)
     cache, k, now = state_json("mac-repos.json"), repo_key(url), time.time()
     hit = cache.get(k)

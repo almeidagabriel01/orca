@@ -174,6 +174,7 @@ Pode ir, salvo se o comando, um script dele ou o corpo de um script do `package.
 - **usa algo daqui:** contêiner já ligado (`docker exec`), porta em que alguém escuta aqui e que o comando não sobe, `systemctl` e outros programas só desta máquina;
 - **lê um segredo que não viaja** (`agent/.env`): só se descobre lá. Uma ida basta: por `macBadH` ficam aqui o comando e todo comando que rode o programa da pilha de erro;
 - **leva segredo:** chave escrita no comando, no script ou na pasta; `.env` e pastas de credenciais; programa que lê a chave do `.env`. Não conta o arquivo que o próprio script cria do `.example` versionado, se o daqui é igual a ele. Também não conta a linha com chave que já está na versão commitada do mesmo arquivo (já vai pelo git), o valor feito quase todo de um caractere só e a saída de teste velha que o comando não cita. Em binário só vale chave de forma conhecida (`ghp_…`, `sk-ant-…`);
+- **teste que só vale no Linux:** o arquivo de teste, a pasta ou o script citado se pula fora do Linux (`skipIf`, `runIf`, `skipif` do pytest, `return` no começo, `systemd-run`); no Mac ele sairia verde sem testar. Lint e typecheck desses arquivos vão. Rodada inteira ou por partes não cita arquivo e não é vista aqui;
 - **não cabe ou não volta:** arquivo acima de `macCopyMaxKB`, pasta lida acima de `macFolderMaxMB`, pasta de outro repositório que não está liberado ou é de outro dono, saída fora da pasta do script e da worktree;
 - é exclusivo, medição, sem git ou sem origin, ou e2e de repositório fora de `macMoveRepos`.
 

@@ -170,7 +170,7 @@ def tests():
             q = {"locks": [], "rx": g["MAC_SIM_RX"], "client": g["TUNE_DEF"]["simUseRx"], "clientPct": 1, "going": {"all": 0, "n": 0, "group": {}, "mem": 0, "cpu": 0}, "jobs": [{"pid": "1", "need": 0, "cpu": 0, "group": "", "fast": False, "ports": [], "sim": True, "docker": None}]}
             p = subprocess.run([sys.executable, "-c", g["MAC_READY"]], input=json.dumps(q), env={**os.environ, "HOME": str(home), "PATH": f"{home}:{os.environ['PATH']}"}, capture_output=True, text=True)
             return [x for x in json.loads(p.stdout)["bad"]["1"] if "simulador" in x]
-        sent = {k: v for k, v in g.items() if k.startswith("MAC_") and isinstance(v, str) and "\nimport " in v}; assert len(sent) == 4, list(sent)
+        sent = {k: v for k, v in g.items() if k.startswith("MAC_") and isinstance(v, str) and "\nimport " in v}; assert len(sent) == 5, list(sent)
         for k, v in sent.items():
             for host in (f"{py} -c ", "zsh -c python3 -c '"): assert not sims("  7.5 " + host + v.replace("\n", "\\012") + " simctl gradle connected"), k
         assert not sims(f"  2.0 {py} /Users/x/.local/bin/heavy --moved-from y -- npx detox test")

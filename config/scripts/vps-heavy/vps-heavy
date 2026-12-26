@@ -4834,7 +4834,7 @@ def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não
     if not free:
         for k, sh, c, h, _ in texts:
             for m in [*PROGRAM.finditer(c), *DIRECT.finditer(c)] if sh else ():
-              for p in dict.fromkeys(p for b in (h, cwd, top, os.path.join(cwd, "agent"), *entered(c, cwd, top)) if os.path.isfile(p := os.path.normpath(os.path.join(b, m[1])))):  # qual deles roda depende da hora: vale o pior
+              for p in dict.fromkeys(p for i, b in enumerate((h, cwd, top, os.path.join(cwd, "agent"), *entered(c, cwd, top))) if os.path.isfile(p := os.path.normpath(os.path.join(b, m[1]))) and (i < 4 or m.re is PROGRAM or os.access(p, os.X_OK))):  # qual deles roda depende da hora: vale o pior
                 body = open(p, errors="ignore").read(1 << 20) if not re.search(r"[._](?:test|spec)\.|(?:^|/)test_", p) else ""  # ponytail: só o programa chamado, não o que ele importa
                 if CODE_PUBLISH.search(body) or CODE_POST.search(body) and FAR_URL.search(body): return f"publica ou mexe fora daqui ({os.path.basename(p)})"
                 if READS_KEY.search(body):

@@ -26916,7 +26916,8 @@
         "continuedWith": "Continuado com {{agent}} · {{account}}",
         "continuedWithAgent": "Continuado com {{agent}}",
         "from": "Veio de {{from}}",
-        "agyEveryChat": "Troca todos os chats do Antigravity"
+        "agyEveryChat": "Troca todos os chats do Antigravity",
+        "backAt": "volta {{time}}"
       },
       "notes": {
         "add": "Adicionar",
@@ -27129,6 +27130,12 @@
         "phaseTitle": "Fase {{index}}",
         "phasePosition": "Fase {{position}}/{{phases}}",
         "notListed": "Mais {{count}} não listados"
+      },
+      "switcherMenu": {
+        "search": "Buscar modelos, contas e agentes",
+        "noResults": "Nada corresponde à busca.",
+        "models": "Modelos",
+        "accounts": "Contas"
       }
     },
     "tab": {

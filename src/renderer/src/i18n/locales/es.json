@@ -24756,7 +24756,8 @@
         "from": "Desde {{from}}",
         "busyHint": "El agente está respondiendo. Elegir una cuenta detiene primero el turno.",
         "refusedTurnRunning": "El agente sigue respondiendo, así que el chat no se cambió. ¿Detener el turno y continuar en {{target}}?",
-        "agyEveryChat": "Cambia todos los chats de Antigravity"
+        "agyEveryChat": "Cambia todos los chats de Antigravity",
+        "backAt": "vuelve {{time}}"
       },
       "account": {
         "followHost": "Cuenta seleccionada",
@@ -24982,6 +24983,12 @@
         "phaseTitle": "Fase {{index}}",
         "phasePosition": "Fase {{position}}/{{phases}}",
         "notListed": "{{count}} más sin mostrar"
+      },
+      "switcherMenu": {
+        "search": "Buscar modelos, cuentas y agentes",
+        "noResults": "Nada coincide con la búsqueda.",
+        "models": "Modelos",
+        "accounts": "Cuentas"
       }
     },
     "tab": {

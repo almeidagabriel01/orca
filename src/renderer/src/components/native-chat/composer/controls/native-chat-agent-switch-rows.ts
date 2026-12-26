@@ -28,6 +28,11 @@ import {
 
 export type SwitchRowUsage = {
   text: string
+  /** The window `text` speaks of, and how much of it is used. */
+  window: string
+  usedPercent: number
+  /** A spent window in a few words, "back 6:20 PM"; it stands where the percent would. */
+  limit?: string
   /** Spent until this reset, which is still ahead; the row can't take the chat until then. */
   spentUntil?: number
 }
@@ -41,6 +46,8 @@ export type SwitchRow = {
   nineRouter?: true
   label: string
   description?: string
+  /** What sets the account apart from one of the same name. */
+  detail?: string
   /** The account the host uses now, badged "default". */
   isDefault?: boolean
   usage?: SwitchRowUsage
@@ -104,36 +111,48 @@ export function switchRowUsage(
   if (live.length === 0) {
     return undefined
   }
+  // Spelled out: the app's short week label reads as another word in some languages (pt "sem").
+  const windowName = ({ window }: (typeof live)[number]): string =>
+    window.windowMinutes === WEEK_MINUTES
+      ? t('components.native-chat.agentSwitch.windowWeek', 'week')
+      : formatWindowLabel(window.windowMinutes)
   const spent = live.filter((section) => clampUsedPercent(section.window.usedPercent) >= 100)
   if (spent.length > 0) {
-    const resets = spent
-      .map((section) => section.window.resetsAt)
-      .filter((reset): reset is number => reset !== null)
-    const until = resets.length === spent.length ? Math.max(...resets) : null
-    return until === null
-      ? {
-          text: t('components.native-chat.agentSwitch.limitReached', 'Limit reached')
-        }
-      : {
-          text: t('components.native-chat.agentSwitch.limitedUntil', 'Limited until {{time}}', {
-            time: formatUsageLimitResetClock(until, now, locale).replace(/\s/g, '\u00a0')
-          }),
-          spentUntil: until
-        }
+    // The one that holds the account longest; without a reset time nothing says when it ends.
+    const last = spent.reduce((current, candidate) =>
+      (candidate.window.resetsAt ?? Infinity) > (current.window.resetsAt ?? Infinity)
+        ? candidate
+        : current
+    )
+    const until = last.window.resetsAt
+    const reading = { window: windowName(last), usedPercent: 100 }
+    if (until === null) {
+      const text = t('components.native-chat.agentSwitch.limitReached', 'Limit reached')
+      return { ...reading, text, limit: text }
+    }
+    const time = formatUsageLimitResetClock(until, now, locale).replace(/\s/g, '\u00a0')
+    return {
+      ...reading,
+      text: t('components.native-chat.agentSwitch.limitedUntil', 'Limited until {{time}}', {
+        time
+      }),
+      limit: t('components.native-chat.agentSwitch.backAt', 'back {{time}}', { time }),
+      spentUntil: until
+    }
   }
   const tightest = live.reduce((current, candidate) =>
     clampUsedPercent(candidate.window.usedPercent) > clampUsedPercent(current.window.usedPercent)
       ? candidate
       : current
   )
+  const { usedPercent } = tightest.window
+  const window = windowName(tightest)
   return {
+    window,
+    usedPercent,
     text: t('components.native-chat.agentSwitch.usageWindow', '{{window}} · {{usage}}', {
-      // Spelled out: the app's short week label reads as another word in some languages (pt "sem").
-      window:
-        tightest.window.windowMinutes === WEEK_MINUTES
-          ? t('components.native-chat.agentSwitch.windowWeek', 'week')
-          : formatWindowLabel(tightest.window.windowMinutes),
-      usage: formatUsagePercentageLabel(tightest.window.usedPercent, display, t)
+      window,
+      usage: formatUsagePercentageLabel(usedPercent, display, t)
     })
   }
 }
@@ -240,6 +259,7 @@ export function accountMenuModel(input: ModelInput): AccountMenuModel {
               group: 'claude',
               label: row.label,
               ...(description ? { description } : {}),
+              ...(row.description ? { detail: row.description } : {}),
               ...(rowUsage ? { usage: rowUsage } : {}),
               ...(row.isDefault ? { isDefault: true } : {}),
               disabled: blocked(rowValue, rowUsage),

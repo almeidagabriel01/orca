@@ -25593,7 +25593,8 @@
         "from": "Kaynak: {{from}}",
         "busyHint": "Ajan yanıt veriyor. Bir hesap seçmek önce turu durdurur.",
         "refusedTurnRunning": "Ajan hâlâ yanıt veriyor, bu yüzden sohbet değiştirilmedi. Tur durdurulup {{target}} üzerinde devam edilsin mi?",
-        "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir"
+        "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir",
+        "backAt": "dönüş {{time}}"
       },
       "reply": {
         "action": "Yanıtla",
@@ -25821,6 +25822,12 @@
         "phaseTitle": "Aşama {{index}}",
         "phasePosition": "Aşama {{position}}/{{phases}}",
         "notListed": "{{count}} tanesi daha listelenmiyor"
+      },
+      "switcherMenu": {
+        "search": "Model, hesap ve ajan ara",
+        "noResults": "Aramanızla eşleşen bir şey yok.",
+        "models": "Modeller",
+        "accounts": "Hesaplar"
       }
     },
     "tab": {

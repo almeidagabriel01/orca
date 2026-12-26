@@ -25424,7 +25424,8 @@
         "from": "Depuis {{from}}",
         "busyHint": "L'agent est en train de répondre. Choisir un compte arrête d'abord le tour.",
         "refusedTurnRunning": "L'agent répond encore, donc la conversation n'a pas été changée. Arrêter le tour et continuer sur {{target}} ?",
-        "agyEveryChat": "Change toutes les conversations Antigravity"
+        "agyEveryChat": "Change toutes les conversations Antigravity",
+        "backAt": "retour {{time}}"
       },
       "reply": {
         "action": "Répondre",
@@ -25639,6 +25640,12 @@
         "phaseTitle": "Phase {{index}}",
         "phasePosition": "Phase {{position}}/{{phases}}",
         "notListed": "{{count}} de plus non répertorié(s)"
+      },
+      "switcherMenu": {
+        "search": "Rechercher modèles, comptes et agents",
+        "noResults": "Aucun résultat pour cette recherche.",
+        "models": "Modèles",
+        "accounts": "Comptes"
       }
     },
     "tab": {

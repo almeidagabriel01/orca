@@ -9,7 +9,8 @@ import { isAgentCliUpdateAgent } from '../../../../../../../shared/agent-launch/
 import { isRemoteServerOlderThanClientVersion } from '../../../../../../../shared/remote-runtime/host-updates/remote-server-version-skew'
 import {
   AgentLaunchPickerDropdown,
-  type AgentLaunchPickerDropdownPick
+  type AgentLaunchPickerDropdownPick,
+  type AgentLaunchPickerDropdownProps
 } from '../../../../agent/AgentLaunchPickerDropdown'
 import { retryAgentPickerCatalog } from '../../../../agent/agent-launch-picker-acquisition'
 import { useAgentPickerDraftScope } from '../../../../agent/agent-launch-picker-drafts'
@@ -32,6 +33,8 @@ import {
   useNativeChatCliUpdate
 } from '../../../host-access/native-chat-cli-update'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+import type { NativeChatComposerAccount } from '../../../composer/controls/use-native-chat-composer-account'
+import { ChatSwitcherMenu } from './switcher-menu/ChatSwitcherMenu'
 import { HarnessPendingSwitchNotice } from './HarnessPendingSwitchNotice'
 import {
   NativeChatModelCliUpdatePrompt,
@@ -102,8 +105,24 @@ type NativeChatHarnessSwitcherPopoverProps = {
   onSetOption: (descriptor: SessionOptionDescriptor, value: SessionOptionValue) => void
   onClose: () => void
   onNotePick: () => void
-  /** An agent's accounts, shown over its models. */
-  accountSection?: (agent: string) => React.ReactNode
+  /** The chat's account; with it the menu lists each agent's accounts beside its models. */
+  account?: NativeChatComposerAccount
+}
+
+/** The two-panel menu takes the picker's props whole, so both follow the same pick rules. */
+function HarnessPicker({
+  account,
+  onNotePick,
+  ...picker
+}: AgentLaunchPickerDropdownProps & {
+  account?: NativeChatComposerAccount
+  onNotePick: () => void
+}): React.JSX.Element {
+  return account ? (
+    <ChatSwitcherMenu {...picker} account={account} onNotePick={onNotePick} />
+  ) : (
+    <AgentLaunchPickerDropdown {...picker} />
+  )
 }
 
 function HarnessSwitcherBody({
@@ -117,7 +136,7 @@ function HarnessSwitcherBody({
   onSetOption,
   onClose,
   onNotePick,
-  accountSection,
+  account,
   paneAgent,
   onPaneChange,
   loadingAgents
@@ -316,7 +335,9 @@ function HarnessSwitcherBody({
     })
   }
   return (
-    <AgentLaunchPickerDropdown
+    <HarnessPicker
+      account={account}
+      onNotePick={onNotePick}
       entries={chatEntries}
       agent={isTuiAgent(selectedAgent) ? selectedAgent : null}
       keptAgent={isTuiAgent(activeAgent) ? activeAgent : undefined}
@@ -331,7 +352,6 @@ function HarnessSwitcherBody({
       effortDefault={false}
       agentDisabledReason={agentDisabledReason}
       loadingAgents={loadingAgents}
-      {...(accountSection ? { paneHeader: accountSection } : {})}
       onPaneChange={onPaneChange}
       onSearchQueryChange={setSearchQuery}
       suppressEmptySearch={promptMatch !== null}

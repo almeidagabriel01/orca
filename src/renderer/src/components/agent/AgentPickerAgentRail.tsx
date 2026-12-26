@@ -78,15 +78,7 @@ export function agentPickerBodyHeight(footerPx: number) {
 }
 
 /** Switcher geometry matching the approved mock: 38px search + 6x36px list + 38px footer = 292px. */
-export const SWITCHER_GEOMETRY = {
-  body: 292,
-  search: 38,
-  footer: 38,
-  row: 36,
-  list: 216,
-  // Accounts and models share one height, so changing agent never moves the search or the rail.
-  listWithHeader: 336
-} as const
+export const SWITCHER_GEOMETRY = { body: 292, search: 38, footer: 38, row: 36, list: 216 } as const
 export type { AgentPickerRailVariant }
 
 const focusOnMount = (node: HTMLElement | null) => node?.focus({ preventScroll: true })
@@ -159,7 +151,6 @@ export function AgentPickerAgentRail({
   searching,
   listPx,
   variant = 'launch',
-  header,
   ...rail
 }: AgentPickerAgentRailProps & {
   paneRef: (node: HTMLElement | null) => void
@@ -169,8 +160,6 @@ export function AgentPickerAgentRail({
   searching?: boolean
   /** The model list's exact height; the body then hugs it instead of holding one height. */
   listPx?: number
-  /** Rows over the models, taking their height from the list. */
-  header?: ReactNode
 }) {
   const isSwitcher = variant === 'switcher'
   return (
@@ -202,22 +191,19 @@ export function AgentPickerAgentRail({
         </div>
         <div
           className={cn(
-            'flex min-w-0 flex-1 flex-col overflow-hidden',
+            'relative min-w-0 flex-1 overflow-hidden',
             isSwitcher
               ? 'border-l border-border'
               : cn('rounded-lg', searching ? 'bg-transparent' : 'bg-muted/55')
           )}
         >
-          {header}
-          <div className="relative min-h-0 flex-1">
-            <div
-              ref={paneRef}
-              // The setup panel's surface marker, so portaled model rows keep its flat highlight.
-              data-agent-launch-setup=""
-              // The list fills the height below search; short lists, loading and errors sit at its top.
-              className="absolute inset-0 flex flex-col [&_[cmdk-list]]:h-auto [&_[cmdk-list]]:max-h-none [&_[cmdk-list]]:min-h-0! [&_[cmdk-list]]:flex-1 [&>[cmdk-root]]:overflow-y-auto [&>[cmdk-root]]:scrollbar-sleek"
-            />
-          </div>
+          <div
+            ref={paneRef}
+            // The setup panel's surface marker, so portaled model rows keep its flat highlight.
+            data-agent-launch-setup=""
+            // The list fills the height below search; short lists, loading and errors sit at its top.
+            className="absolute inset-0 flex flex-col [&_[cmdk-list]]:h-auto [&_[cmdk-list]]:max-h-none [&_[cmdk-list]]:min-h-0! [&_[cmdk-list]]:flex-1 [&>[cmdk-root]]:overflow-y-auto [&>[cmdk-root]]:scrollbar-sleek"
+          />
         </div>
         {sideRef ? (
           <div

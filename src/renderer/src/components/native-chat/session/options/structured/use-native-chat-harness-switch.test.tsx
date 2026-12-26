@@ -311,7 +311,9 @@ function NineRouterModelMenu(): React.JSX.Element {
 it('leaves 9router for another agent and model from the model menu', async () => {
   render(<NineRouterModelMenu />)
   await act(async () => fireEvent.click(screen.getByRole('button', { name: /Default/ })))
-  await act(async () => fireEvent.click(screen.getByRole('tab', { name: /codex/i })))
-  await act(async () => fireEvent.click(screen.getByRole('option', { name: /GPT-6.2 Sol/ })))
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: /codex/i, expanded: false }))
+  )
+  await act(async () => fireEvent.click(screen.getByRole('radio', { name: /GPT-6.2 Sol/ })))
   expect(readNativeChatComposerDraft(scope).targetSelection).toMatchObject(CODEX)
 })

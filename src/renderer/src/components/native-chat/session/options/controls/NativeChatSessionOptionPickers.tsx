@@ -36,6 +36,8 @@ import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import { NativeChatSessionOptionPickerTrigger } from './NativeChatSessionOptionPickerTrigger'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import { ChatSwitcherAgentMenu } from './switcher-menu/ChatSwitcherAgentMenu'
+import { SWITCHER_MENU_SURFACE_CLASS } from './switcher-menu/SwitcherMenuFrame'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
 import { pendingSwitchWords } from './HarnessPendingSwitchNotice'
 import {
@@ -88,8 +90,7 @@ function SessionOptionPopover(props: {
   // Until released, the pill and picker stay as they were before switching: no agent icon or tabs.
   const harnessSwitch = isAgentSessionProviderSwitchReleased() ? props.harnessSwitch : null
   const canOpen =
-    Boolean(harnessSwitch) ||
-    Boolean(account) ||
+    Boolean(harnessSwitch || account) ||
     [model, ...options].some(
       (descriptor) =>
         descriptor.settable &&
@@ -199,25 +200,13 @@ function SessionOptionPopover(props: {
     props.onAction(descriptor)
   }
 
-  const accountSection = (agent: string): React.ReactNode =>
-    account ? (
-      <>
-        {account.section(agent, { close: () => setOpen(false), notePick: focusReturn.notePick })}
-        {harnessSwitch || model !== UNREPORTED_MODEL ? (
-          <div className="shrink-0 px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground">
-            {t('components.native-chat.composer.model', 'Model')}
-          </div>
-        ) : null}
-      </>
-    ) : null
-
   return (
     <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
       <NativeChatSessionOptionPickerTrigger
-        agentIcon={shownAgent}
+        agentIcon={shownAgent ?? (account && props.agent)}
         compactAgentIcon={shownAgent ?? props.agent}
         modelLabel={modelLabel}
-        {...(account ? { accountLabel: account.label } : {})}
+        {...(account ? { account } : {})}
         optionsLabel={optionsLabel}
         tooltipLabel={tooltipLabel}
         pendingSwitchHint={pendingSwitchHint}
@@ -246,10 +235,13 @@ function SessionOptionPopover(props: {
         align="end"
         side="top"
         collisionPadding={8}
+        tone={account ? 'panel' : 'default'}
         className={
-          harnessSwitch
-            ? 'flex w-[min(26rem,var(--radix-popover-content-available-width))] max-w-(--radix-popover-content-available-width) flex-col'
-            : 'flex w-96 max-w-(--radix-popover-content-available-width) flex-col'
+          account
+            ? SWITCHER_MENU_SURFACE_CLASS
+            : harnessSwitch
+              ? 'flex w-[min(26rem,var(--radix-popover-content-available-width))] max-w-(--radix-popover-content-available-width) flex-col'
+              : 'flex w-96 max-w-(--radix-popover-content-available-width) flex-col'
         }
         onOpenAutoFocus={(event) => {
           const content = event.currentTarget
@@ -270,7 +262,7 @@ function SessionOptionPopover(props: {
               return
             }
           }
-          if (harnessSwitch) {
+          if (harnessSwitch || account) {
             const search = content.querySelector<HTMLElement>('[cmdk-input]')
             if (search) {
               event.preventDefault()
@@ -305,13 +297,20 @@ function SessionOptionPopover(props: {
               onSetOption={set}
               onClose={() => setOpen(false)}
               onNotePick={focusReturn.notePick}
-              {...(account ? { accountSection } : {})}
+              {...(account ? { account } : {})}
             />
           ) : null
+        ) : account && props.agent ? (
+          <ChatSwitcherAgentMenu
+            agent={props.agent}
+            {...{ account, model, options, pendingIds, onSet: set, onAction: act }}
+            cliUpdate={props.cliUpdate}
+            onNotePick={focusReturn.notePick}
+            onClose={() => setOpen(false)}
+          />
         ) : (
           <>
-            {props.agent ? accountSection(props.agent) : null}
-            {model === UNREPORTED_MODEL ? null : model.kind.type === 'select' && !model.action ? (
+            {model.kind.type === 'select' && !model.action ? (
               <NativeChatModelCombobox
                 choices={model.kind.choices}
                 currentValue={model.fallbackModel ?? model.kind.currentValue}

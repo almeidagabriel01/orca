@@ -25689,7 +25689,8 @@
         "continuedWith": "Continued with {{agent}} · {{account}}",
         "continuedWithAgent": "Continued with {{agent}}",
         "from": "From {{from}}",
-        "agyEveryChat": "Switches all Antigravity chats"
+        "agyEveryChat": "Switches all Antigravity chats",
+        "backAt": "back {{time}}"
       },
       "nineRouter": {
         "unreachable": "9router unreachable on 127.0.0.1:20128",
@@ -25857,6 +25858,12 @@
         "phaseTitle": "Phase {{index}}",
         "phasePosition": "Phase {{position}}/{{phases}}",
         "notListed": "{{count}} more not listed"
+      },
+      "switcherMenu": {
+        "search": "Search models, accounts and agents",
+        "noResults": "Nothing matches your search.",
+        "models": "Models",
+        "accounts": "Accounts"
       }
     },
     "tab": {

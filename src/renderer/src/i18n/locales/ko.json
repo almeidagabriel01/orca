@@ -24469,7 +24469,8 @@
         "from": "{{from}}에서",
         "busyHint": "에이전트가 응답 중입니다. 계정을 선택하면 먼저 현재 턴이 중지됩니다.",
         "refusedTurnRunning": "에이전트가 아직 응답 중이라 채팅을 전환하지 않았습니다. 턴을 중지하고 {{target}}에서 계속할까요?",
-        "agyEveryChat": "모든 Antigravity 채팅 전환"
+        "agyEveryChat": "모든 Antigravity 채팅 전환",
+        "backAt": "{{time}} 재개"
       },
       "account": {
         "followHost": "선택된 계정",
@@ -24708,6 +24709,12 @@
           "budgetLimited": "예산에 도달함",
           "complete": "달성됨"
         }
+      },
+      "switcherMenu": {
+        "search": "모델, 계정, 에이전트 검색",
+        "noResults": "검색 결과가 없습니다.",
+        "models": "모델",
+        "accounts": "계정"
       }
     },
     "tab": {

@@ -123,12 +123,14 @@ export function codexAccountRows(
           {
             choice: AGENT_CHAT_SYSTEM_ACCOUNT,
             label: getSystemDefaultDisplayName(codex) ?? context.ownLogin,
+            detail: codex.systemDefault?.email ?? undefined,
             usageId: HOST_SYSTEM_DEFAULT_USAGE_IDS.codex
           }
         ]),
     ...saved.map((account) => ({
       choice: account.id,
       label: getAccountDisplayName(account) ?? account.email,
+      detail: account.email,
       usageId: account.id
     }))
   ]
@@ -149,6 +151,7 @@ export function codexAccountRows(
       group: 'agent',
       label: account.label,
       ...(current && context.inUse ? { description: context.inUse } : {}),
+      ...(account.detail && account.detail !== account.label ? { detail: account.detail } : {}),
       ...(rowUsage ? { usage: rowUsage } : {}),
       ...(isHost ? { isDefault: true } : {}),
       disabled: rowUsage?.spentUntil !== undefined && (!current || context.inUse === null),

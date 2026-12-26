@@ -6,6 +6,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { AgentVariantIcon } from '@/components/agent/icons/AgentVariantIcon'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { cn } from '@/lib/class-names'
+import type { NativeChatComposerAccount } from '../../../composer/controls/use-native-chat-composer-account'
+import { SwitcherUsageBar } from './switcher-menu/SwitcherAccountRow'
 import { isTuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent-config'
 
 export function NativeChatSessionOptionPickerTrigger({
@@ -16,8 +18,8 @@ export function NativeChatSessionOptionPickerTrigger({
   /** The logo that stands in for the whole label in a compact toolbar. */
   compactAgentIcon?: string | null
   modelLabel: string
-  /** The account's name, null while it loads; absent where the chat has none to show. */
-  accountLabel?: string | null
+  /** The chat's account; absent where the chat has none to show. */
+  account?: Pick<NativeChatComposerAccount, 'label' | 'usage'>
   /** The options' values, shown after the model; empty when there are none to show. */
   optionsLabel: string
   accessibleName: string
@@ -32,8 +34,8 @@ export function NativeChatSessionOptionPickerTrigger({
 }): React.JSX.Element {
   const t = useTranslate()
   const accountTitle = t('components.native-chat.account.title', 'Account')
-  const hasAccount = props.accountLabel !== undefined
-  const accountName = props.accountLabel ?? t('common.loading', 'Loading…')
+  const { account } = props
+  const accountName = account?.label ?? t('common.loading', 'Loading…')
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -44,13 +46,19 @@ export function NativeChatSessionOptionPickerTrigger({
             variant="ghost"
             size="xs"
             aria-label={
-              hasAccount
+              account
                 ? `${props.accessibleName}, ${accountTitle} ${accountName}`
                 : props.accessibleName
             }
             aria-description={props.ariaDescription || undefined}
             aria-disabled={props.disabled || undefined}
-            className={hasAccount ? 'max-w-96' : props.agentIcon ? 'max-w-72' : 'max-w-64'}
+            className={
+              account
+                ? 'max-w-96 aria-expanded:bg-foreground/9'
+                : props.agentIcon
+                  ? 'max-w-72'
+                  : 'max-w-64'
+            }
             onClick={(event) => {
               if (props.disabled) {
                 event.preventDefault()
@@ -74,13 +82,18 @@ export function NativeChatSessionOptionPickerTrigger({
                   aria-hidden
                   className="inline-flex shrink-0"
                 >
-                  <AgentVariantIcon agent={props.agentIcon} size={12} />
+                  <AgentVariantIcon agent={props.agentIcon} size={account ? 14 : 12} />
                 </span>
               ) : null}
-              <span className="truncate text-chat-foreground">{props.modelLabel}</span>
+              <span className={cn('truncate text-chat-foreground', account && 'font-medium')}>
+                {props.modelLabel}
+              </span>
               {props.optionsLabel ? <span className="shrink-0">{props.optionsLabel}</span> : null}
-              {hasAccount ? (
-                <AccountName name={props.accountLabel} afterModel className="max-w-32" />
+              {account ? (
+                <>
+                  <span aria-hidden className="mx-1 h-3.5 w-px shrink-0 bg-foreground/18" />
+                  <TriggerAccount account={account} className="max-w-32" />
+                </>
               ) : null}
               <ChevronDown className="size-3 shrink-0" />
             </span>
@@ -97,11 +110,14 @@ export function NativeChatSessionOptionPickerTrigger({
                     className="size-3.5"
                   />
                 )}
-                {hasAccount ? (
-                  <AccountName
-                    name={props.accountLabel}
-                    className="max-w-20 group-data-[terminal=true]/toolbar:hidden"
-                  />
+                {account ? (
+                  <>
+                    <TriggerAccount
+                      account={account}
+                      className="max-w-20 group-data-[terminal=true]/toolbar:hidden"
+                    />
+                    <ChevronDown className="size-3 shrink-0" />
+                  </>
                 ) : null}
               </span>
             </span>
@@ -111,7 +127,7 @@ export function NativeChatSessionOptionPickerTrigger({
       <TooltipContent side="top" sideOffset={4}>
         <div className="space-y-0.5">
           <div className="line-clamp-2 max-w-64 break-words">{props.tooltipLabel}</div>
-          {hasAccount ? (
+          {account ? (
             <div className="max-w-64 break-words">
               {accountTitle}: {accountName}
             </div>
@@ -132,20 +148,21 @@ export function NativeChatSessionOptionPickerTrigger({
   )
 }
 
-function AccountName({
-  name,
-  afterModel = false,
+/** The account's name and how much of it is used. */
+function TriggerAccount({
+  account,
   className
 }: {
-  name: string | null | undefined
-  afterModel?: boolean
+  account: Pick<NativeChatComposerAccount, 'label' | 'usage'>
   className: string
 }): React.JSX.Element {
-  return name ? (
-    <span className={cn('truncate', className)}>
-      {afterModel ? <span aria-hidden>· </span> : null}
-      {name}
-    </span>
+  return account.label ? (
+    <>
+      <span className={cn('truncate text-chat-foreground', className)}>{account.label}</span>
+      {account.usage ? (
+        <SwitcherUsageBar usage={account.usage} className="ml-0.5 w-5.5 shrink-0" />
+      ) : null}
+    </>
   ) : (
     <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
   )

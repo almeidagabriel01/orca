@@ -17,8 +17,11 @@ import { projectAgentAccountChoice } from '../../../../../../shared/agent-launch
 import { normalizeUsagePercentageDisplay } from '../../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
-import { accountMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
-import { NativeChatAccountSection } from './NativeChatAccountSection'
+import {
+  accountMenuModel,
+  type SwitchRow,
+  type SwitchRowUsage
+} from './native-chat-agent-switch-rows'
 import { composerAccountView, type ComposerAccountView } from './native-chat-composer-account-view'
 import { useHostChatAccounts } from './use-host-chat-accounts'
 import { useNativeChatAccountPick } from './use-native-chat-account-pick'
@@ -29,9 +32,15 @@ const LISTED_AGENTS = ['antigravity', 'opencode', 'devin']
 export type NativeChatComposerAccount = {
   /** The account the next message runs on; null while it loads. */
   label: string | null
+  usage?: SwitchRowUsage
   onOpen: () => void
-  /** One agent's accounts, for the menu to show over its models. */
-  section: (agent: string, menu: { close: () => void; notePick: () => void }) => ReactNode
+  /** The agent the next message goes to: only its account is checked. */
+  selectedAgent: string
+  view: (agent: string) => ComposerAccountView
+  /** `close` runs when the pick asks its question outside the menu. */
+  pick: (agent: string, row: SwitchRow, close: () => void) => void
+  switching: boolean
+  retry: () => void
   /** Rendered outside the menu, which closes under it. */
   dialog: ReactNode
 }
@@ -159,28 +168,20 @@ export function useNativeChatComposerAccount({
       await host.selectAntigravity(row.agySelect)
     }
   }
+  const current = viewOf(shownAgent)
   return {
-    label: viewOf(shownAgent).label,
+    label: current.label,
+    ...(current.usage ? { usage: current.usage } : {}),
     onOpen: () => {
       setOpened(true)
       setNow(Date.now())
       host.refresh()
     },
-    section: (shown, { close, notePick }) => {
-      const view = viewOf(shown)
-      return (
-        <NativeChatAccountSection
-          view={view}
-          picked={shown === shownAgent}
-          switching={picker.switching}
-          onRetry={host.refresh}
-          onPick={(row) => {
-            notePick()
-            void pick(shown, row, view.value, close)
-          }}
-        />
-      )
-    },
+    selectedAgent: shownAgent,
+    view: viewOf,
+    pick: (shown, row, close) => void pick(shown, row, viewOf(shown).value, close),
+    switching: picker.switching,
+    retry: host.refresh,
     dialog: picker.dialog
   }
 }

@@ -24462,7 +24462,8 @@
         "from": "{{from}} から",
         "busyHint": "Agentが応答中です。アカウントを選ぶと、先にターンが停止します。",
         "refusedTurnRunning": "Agentがまだ応答中のため、チャットは切り替えられていません。ターンを停止して {{target}} で続行しますか？",
-        "agyEveryChat": "Antigravity のすべてのチャットを切り替え"
+        "agyEveryChat": "Antigravity のすべてのチャットを切り替え",
+        "backAt": "{{time}} に復帰"
       },
       "account": {
         "followHost": "選択中のアカウント",
@@ -24685,6 +24686,12 @@
         "phaseTitle": "フェーズ {{index}}",
         "phasePosition": "フェーズ {{position}}/{{phases}}",
         "notListed": "他 {{count}} 件は一覧にありません"
+      },
+      "switcherMenu": {
+        "search": "モデル、アカウント、Agent を検索",
+        "noResults": "検索に一致するものはありません。",
+        "models": "モデル",
+        "accounts": "アカウント"
       }
     },
     "tab": {

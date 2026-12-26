@@ -1,16 +1,19 @@
 import type { Translate } from '@/i18n/use-translate'
 import type { NativeChatAccountLock } from '../../session/options/structured/native-chat-account-lock'
 import type { AccountsRead } from './host-agent-account-labels'
-import type { AccountMenuModel, SwitchRow } from './native-chat-agent-switch-rows'
+import type { AccountMenuModel, SwitchRow, SwitchRowUsage } from './native-chat-agent-switch-rows'
 
 export type ComposerAccountView = {
   /** What the composer's button calls the account; null only while it loads. */
   label: string | null
+  /** That account's tightest window; absent without a reading. */
+  usage?: SwitchRowUsage
   read: AccountsRead
   rows: SwitchRow[]
   value: string
   /** False with one account, or where the choice is locked. */
   choosable: boolean
+  locked?: boolean
   /** Why the account can't be chosen, or what choosing it does. */
   notice: string | null
 }
@@ -82,12 +85,15 @@ export function composerAccountView({
                   'Switches all Antigravity chats'
                 )
               : null
+  const usage = unlisted ? undefined : rows.find((row) => row.value === model.value)?.usage
   return {
     label,
+    ...(usage ? { usage } : {}),
     read,
     rows,
     value: model.value,
     choosable: several && !lock,
+    ...(several && lock ? { locked: true } : {}),
     notice
   }
 }

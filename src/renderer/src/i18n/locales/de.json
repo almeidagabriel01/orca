@@ -25608,7 +25608,8 @@
         "from": "Von {{from}}",
         "busyHint": "Der Agent antwortet gerade. Die Wahl eines Kontos beendet zuerst den Durchlauf.",
         "refusedTurnRunning": "Der Agent antwortet noch, daher wurde der Chat nicht gewechselt. Durchlauf stoppen und mit {{target}} fortfahren?",
-        "agyEveryChat": "Wechselt alle Antigravity-Chats"
+        "agyEveryChat": "Wechselt alle Antigravity-Chats",
+        "backAt": "zurück {{time}}"
       },
       "reply": {
         "action": "Antworten",
@@ -25820,6 +25821,12 @@
         "phaseTitle": "Phase {{index}}",
         "phasePosition": "Phase {{position}}/{{phases}}",
         "notListed": "{{count}} weitere nicht aufgeführt"
+      },
+      "switcherMenu": {
+        "search": "Modelle, Konten und Agenten suchen",
+        "noResults": "Keine Treffer für deine Suche.",
+        "models": "Modelle",
+        "accounts": "Konten"
       }
     },
     "tab": {

@@ -3,7 +3,7 @@ import type { AntigravitySwitchAccount } from './native-chat-agent-switch-accoun
 import { translate } from '@/i18n/i18n'
 import { createEmptyRateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { accountMenuModel } from './native-chat-agent-switch-rows'
+import { accountMenuModel, switchRowUsage } from './native-chat-agent-switch-rows'
 import { composerAccountView } from './native-chat-composer-account-view'
 
 const reading = (
@@ -186,6 +186,26 @@ describe('accountMenuModel Codex and Antigravity accounts', () => {
     })
     expect(rows[2]?.disabled).toBe(true)
     expect(rows[2]?.usage?.spentUntil).toBe(10_000)
+  })
+
+  it('reads a window that is spent with no reset time as full, and never as back at some hour', () => {
+    const usage = switchRowUsage(
+      { ...spent(1), session: { ...spent(1).session!, resetsAt: null } },
+      'used',
+      0,
+      'en',
+      translate
+    )
+    expect(usage).toEqual({
+      window: '5h',
+      usedPercent: 100,
+      text: 'Limit reached',
+      limit: 'Limit reached'
+    })
+  })
+
+  it('has no usage to draw for an account without a reading', () => {
+    expect(switchRowUsage(null, 'used', 0, 'en', translate)).toBeUndefined()
   })
 
   it('shows a chat pinned to a login listed under another row as that row', () => {

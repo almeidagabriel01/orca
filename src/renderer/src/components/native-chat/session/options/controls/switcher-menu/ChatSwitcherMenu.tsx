@@ -1,0 +1,322 @@
+import { createContext, use, useState } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
+import {
+  agentPickerOpeningAgent,
+  listAgentPickerEntries
+} from '../../../../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
+import {
+  acceptAgentPickerArguments,
+  applyAgentPickerEdit,
+  type AgentPickerEdit
+} from '../../../../../../../../shared/agent-launch/picker/agent-launch-picker-edits'
+import type {
+  AgentPickerDraft,
+  AgentPickerEntry
+} from '../../../../../../../../shared/agent-launch/picker/agent-launch-picker'
+import { AgentLaunchInstallPrompt } from '../../../../../agent/AgentLaunchInstallPrompt'
+import type { AgentLaunchPickerDropdownProps } from '../../../../../agent/AgentLaunchPickerDropdown'
+import { useRetiredAgentPickerDrafts } from '../../../../../agent/AgentLaunchPickerMenu'
+import { AgentLaunchPickerPane } from '../../../../../agent/AgentLaunchPickerPane'
+import { optionEdit } from '../../../../../agent/AgentLaunchSetupFooter'
+import type { AgentLaunchSetupPanelProps } from '../../../../../agent/AgentLaunchSetupPanel'
+import {
+  AgentPickerCatalogStatus,
+  AgentPickerModelSkeleton
+} from '../../../../../agent/AgentPickerCatalogStatus'
+import { AgentPickerRefreshModelsButton } from '../../../../../agent/AgentPickerRefreshModelsButton'
+import { agentLaunchSetupModelRows } from '../../../../../agent/agent-launch-setup-option-rows'
+import {
+  useAgentLaunchSetupState,
+  useDemandSetupModelEfforts
+} from '../../../../../agent/agent-launch-setup-state'
+import { setupRowKey, useAgentPickerSearch } from '../../../../../agent/agent-picker-search-rows'
+import type { NativeChatComposerAccount } from '../../../../composer/controls/use-native-chat-composer-account'
+import { SwitcherAgentsPanel, type SwitcherAgent } from './SwitcherAgentsPanel'
+import { SwitcherMenuFrame } from './SwitcherMenuFrame'
+import { SwitcherModelOptions } from './SwitcherModelOptions'
+import { SwitcherModelsPanel } from './SwitcherModelsPanel'
+import { SwitcherResults } from './SwitcherResults'
+
+type Agent = AgentPickerEntry['agent']
+
+type MenuState = {
+  query: string
+  setQuery: (query: string) => void
+  account: NativeChatComposerAccount
+  agents: readonly SwitcherAgent[]
+  /** 9router picks the model until the chat does, so none of the list's is in use. */
+  routed: boolean
+  pickAccount: React.ComponentProps<typeof SwitcherResults>['onPickAccount']
+}
+const MenuContext = createContext<MenuState | null>(null)
+const NO_IDS: ReadonlySet<string> = new Set()
+
+/** The composer's agents with their accounts beside the open one's models; looking changes nothing. */
+export function ChatSwitcherMenu({
+  account,
+  onNotePick,
+  ...props
+}: AgentLaunchPickerDropdownProps & {
+  account: NativeChatComposerAccount
+  onNotePick: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const { entries, agent, onPaneChange, onSearchQueryChange } = props
+  useRetiredAgentPickerDrafts(entries, props.draftScope, 'select')
+  const [query, setQueryState] = useState('')
+  const opening = agentPickerOpeningAgent(entries, agent, props.keptAgent)
+  const [paneAgent, setPaneAgent] = useState<Agent | null>(opening)
+  // Carries a search pick into another agent's pane, so a slow save can't show a stale model.
+  const [searchPick, setSearchPick] = useState<AgentPickerDraft>()
+  const setQuery = (next: string): void => {
+    setQueryState(next)
+    onSearchQueryChange?.(next)
+  }
+  const pane =
+    entries.find((entry) => entry.agent === paneAgent) ??
+    entries.find((entry) => entry.agent === opening) ??
+    entries[0]
+  const show = (next: Agent, picked?: AgentPickerDraft): void => {
+    setSearchPick(picked)
+    setPaneAgent(next)
+    setQuery('')
+    onPaneChange(next)
+  }
+  const agents = (
+    pane ? listAgentPickerEntries(entries, '', [pane.agent, props.keptAgent, agent]) : []
+  ).map((entry) => {
+    const disabledReason = props.agentDisabledReason?.(entry)
+    return {
+      agent: entry.agent,
+      label: entry.label,
+      ...(disabledReason ? { disabledReason } : {})
+    }
+  })
+  const openAgent = (next: string): void => {
+    const entry = entries.find((candidate) => candidate.agent === next)
+    if (entry) {
+      show(entry.agent)
+    }
+  }
+  const running = pane && pane.agent === account.selectedAgent ? account.view(pane.agent) : null
+  const menu: MenuState = {
+    routed:
+      !props.value?.choices.model &&
+      Boolean(running?.rows.some((row) => row.nineRouter && row.value === running.value)),
+    query,
+    setQuery,
+    account,
+    agents: agents.filter((item) => !item.disabledReason),
+    pickAccount: (next, row) => {
+      onNotePick()
+      openAgent(next)
+      account.pick(next, row, props.onClose)
+    }
+  }
+  return (
+    <SwitcherMenuFrame
+      query={query}
+      onQueryChange={setQuery}
+      inputRef={props.searchInputRef}
+      searchTrailing={
+        pane && !query ? (
+          <AgentPickerRefreshModelsButton entry={pane} disabled={props.disabled} />
+        ) : null
+      }
+      agents={
+        <SwitcherAgentsPanel
+          agents={agents}
+          open={pane?.agent ?? ''}
+          account={account}
+          loading={props.loadingAgents}
+          onOpen={openAgent}
+          onNotePick={onNotePick}
+          onClose={props.onClose}
+        />
+      }
+      footer={props.footer}
+      onClose={props.onClose}
+    >
+      {pane ? (
+        // oxlint-disable-next-line react/jsx-no-constructed-context-values -- its one reader re-renders with the menu anyway
+        <MenuContext value={menu}>
+          <AgentLaunchPickerPane
+            // Why keyed: each agent's pane owns its own kept setup.
+            key={pane.agent}
+            {...props}
+            Panel={ChatSwitcherPane}
+            entry={pane}
+            searchPick={searchPick?.agent === pane.agent ? searchPick : undefined}
+            onShowAgent={show}
+            onSearchQueryChange={setQuery}
+            onSearchMatches={ignoreMatches}
+            frame={asIs}
+            searchSlot={null}
+            effortSlot={null}
+          />
+        </MenuContext>
+      ) : props.loadingAgents ? null : (
+        <p role="status" className="p-3 text-xs text-muted-foreground">
+          {t('auto.components.tab.bar.QuickLaunchButton.e518f544b1', 'No agents detected')}
+        </p>
+      )}
+    </SwitcherMenuFrame>
+  )
+}
+
+const ignoreMatches = (): void => {}
+const asIs = (pane: React.ReactNode): React.ReactNode => pane
+
+/** One agent's draft as the menu's right side: its models, or every agent's results. */
+function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element | null {
+  const t = useTranslate()
+  const menu = use(MenuContext)
+  const { entry, draft, getDraft, disabled, search, browsing = false } = props
+  const busy = Boolean(props.optionWriteInFlight)
+  const state = useAgentLaunchSetupState(entry, draft, disabled, props.effortDefault ?? true)
+  const currentModel = menu?.routed ? undefined : state.currentModel
+  useDemandSetupModelEfforts(entry, currentModel)
+  const { searching, results, agentResults } = useAgentPickerSearch(search, menu?.query ?? '')
+  if (!menu) {
+    return null
+  }
+  if (searching) {
+    return (
+      <SwitcherResults
+        query={menu.query}
+        disabled={disabled || busy}
+        account={menu.account}
+        accountAgents={menu.agents}
+        notice={props.modelListHeader}
+        agents={agentResults.map((found) => ({
+          key: `agent\u0000${found.agent}`,
+          agent: found.agent,
+          label: found.label,
+          disabled: !found.surfaces.length,
+          onPick: (close) => search?.onPickAgent(found, close)
+        }))}
+        models={results.map((setup) => {
+          const effort = setup.choices.options?.effort
+          const level = setup.model.efforts.find((choice) => choice.value === effort)
+          return {
+            key: setupRowKey(setup),
+            agent: setup.entry.agent,
+            label: [setup.model.label, level?.label].filter(Boolean).join(' · '),
+            ...(results.some(
+              (other) =>
+                other !== setup &&
+                other.entry === setup.entry &&
+                other.model.id !== setup.model.id &&
+                other.model.label === setup.model.label
+            )
+              ? { detail: setup.model.description?.trim() || setup.model.id }
+              : {}),
+            legacy: setup.model.isLegacy,
+            current:
+              !effort &&
+              setup.entry.agent === search?.current?.agent &&
+              setup.model.id === search.current.model,
+            onPick: (close) => {
+              menu.setQuery('')
+              search?.onPick(setup, close)
+            }
+          }
+        })}
+        onPickAccount={menu.pickAccount}
+      />
+    )
+  }
+  if (!entry.surfaces.length) {
+    return (
+      <div className="min-w-0 flex-1 p-1.5">
+        <AgentLaunchInstallPrompt entry={entry} />
+      </div>
+    )
+  }
+  const edit = (change: AgentPickerEdit): void => {
+    const kept = getDraft()
+    if (kept && !busy) {
+      props.onDraftChange(applyAgentPickerEdit(entry, kept, change), change.kind)
+    }
+  }
+  const { rows, legacyRows, details } = agentLaunchSetupModelRows(
+    entry.agent,
+    state.models,
+    currentModel,
+    '',
+    true,
+    state.modelInArguments
+  )
+  const defaultRow = `${entry.agent}-default`
+  const listsNone = !state.hasModels && !state.catalogPending && rows.length === 0
+  const pick = (id: string, close: boolean): void => {
+    const kept = getDraft()
+    if (!kept || busy) {
+      return
+    }
+    const running = !browsing && id === currentModel
+    // Enter on the model in use only confirms what the chat has.
+    if (running && close) {
+      props.onUse(acceptAgentPickerArguments(entry, kept))
+      return
+    }
+    if (running && rows.some((row) => row.id === id && row.unlisted)) {
+      return
+    }
+    const patch = id === defaultRow ? {} : { model: id }
+    props.onPickModel?.(applyAgentPickerEdit(entry, kept, { kind: 'choice', patch }), close)
+  }
+  const options = browsing ? [] : state.optionRows
+  return (
+    <SwitcherModelsPanel
+      models={
+        listsNone
+          ? [
+              {
+                id: defaultRow,
+                label: t('agentPicker.useAgentDefault', '{{agent}} default', {
+                  agent: entry.label
+                })
+              }
+            ]
+          : [...rows, ...legacyRows].map(({ id, label }) => ({
+              id,
+              label,
+              ...(details.has(id) ? { detail: details.get(id) } : {})
+            }))
+      }
+      current={browsing ? undefined : listsNone ? defaultRow : currentModel}
+      disabled={state.modelDisabled}
+      busy={busy}
+      status={
+        <>
+          {!state.catalogMessage ? null : state.catalogPending ? (
+            <AgentPickerModelSkeleton label={state.catalogMessage} />
+          ) : (
+            <AgentPickerCatalogStatus
+              entry={entry}
+              message={state.catalogMessage}
+              retryable={state.catalogRetryable}
+            />
+          )}
+          {props.modelListHeader}
+        </>
+      }
+      options={
+        options.length ? (
+          <SwitcherModelOptions
+            options={options}
+            pendingIds={busy ? new Set(options.map((row) => row.id)) : NO_IDS}
+            onSet={(row, value) => {
+              const change = optionEdit(entry, row, value, currentModel)
+              if (change) {
+                edit(change)
+              }
+            }}
+          />
+        ) : null
+      }
+      onPick={pick}
+    />
+  )
+}

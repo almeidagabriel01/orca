@@ -1,8 +1,5 @@
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import {
-  fixtureCodexAccounts,
-  fixtureCodexUsage
-} from '../../../../component-fixtures/fixture-provider-accounts'
+import { switcherAccounts, switcherUsage } from './native-chat-composer-account-fixture-data'
 import type { AgentPickerEntry } from '../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type {
   SessionOptionDescriptor,
@@ -22,23 +19,36 @@ type ComposerState = {
   lock?: NativeChatAccountLock
   busy?: boolean
   single?: boolean
+  /** The chat can't change agent. */
+  fixedAgent?: boolean
+  /** Another agent is picked for the next message. */
+  staged?: boolean
+  efforts?: string[]
+  tiers?: string[]
+  many?: boolean
+  /** The model list is still being read. */
+  modelsLoading?: boolean
 }
 
-const EFFORTS = ['low', 'medium', 'high'].map((value) => ({
-  value,
-  label: value.charAt(0).toUpperCase() + value.slice(1)
-}))
+const levels = (values: string[]) =>
+  values.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }))
+const EFFORTS = levels(['low', 'medium', 'high', 'xhigh', 'max'])
+const named = (...labels: string[]) =>
+  labels.map((label) => ({ id: label.toLowerCase().replaceAll(' ', '-'), label }))
 const MODELS = {
-  claude: [
-    { id: 'claude-opus-4-6', label: 'Opus 4.6' },
-    { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6' },
-    { id: 'claude-haiku-4-5', label: 'Haiku 4.5' }
-  ],
-  codex: [
-    { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
-    { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }
-  ],
-  antigravity: [{ id: 'gemini-4-neon', label: 'Gemini 4 Neon' }]
+  claude: named('Opus 5.6', 'Sonnet 5.6', 'Haiku 5.5', 'Fable 5.2', 'Opus 4.6', 'Sonnet 4.6'),
+  codex: named(
+    'GPT-6.3 Astra',
+    'GPT-6.2 Sol',
+    'GPT-6.1 Terra',
+    'GPT-6.1 Sol',
+    'GPT-6 Luna',
+    'GPT-6 Terra'
+  ),
+  antigravity: named('Gemini 4 Neon', 'Gemini 4 Flash'),
+  opencode: named('Nimbus 2', 'Nimbus 2 Mini'),
+  devin: named('Harbor 3'),
+  grok: named('Quartz 5')
 }
 
 const entry = (agent: keyof typeof MODELS, label: string): AgentPickerEntry => ({
@@ -65,8 +75,20 @@ const ENTRIES = [
   entry('codex', 'Codex'),
   entry('antigravity', 'Antigravity')
 ]
+const MANY_ENTRIES = [
+  ...ENTRIES,
+  entry('opencode', 'OpenCode'),
+  entry('devin', 'Devin'),
+  entry('grok', 'Grok')
+]
 
-const snapshotOf = (agent: 'claude' | 'codex'): SessionOptionDescriptor[] => {
+const snapshotOf = ({
+  agent = 'claude',
+  choice,
+  efforts,
+  tiers
+}: ComposerState): SessionOptionDescriptor[] => {
+  const shown = efforts ? levels(efforts) : EFFORTS
   const shared = {
     transport: 'agent-session' as const,
     settable: true,
@@ -75,6 +97,7 @@ const snapshotOf = (agent: 'claude' | 'codex'): SessionOptionDescriptor[] => {
   return [
     {
       ...shared,
+      ...(choice === '9router' ? { valueSource: 'default' as const } : {}),
       id: 'model',
       label: 'Model',
       category: 'model',
@@ -84,24 +107,61 @@ const snapshotOf = (agent: 'claude' | 'codex'): SessionOptionDescriptor[] => {
         choices: MODELS[agent].map((model) => ({ value: model.id, label: model.label }))
       }
     },
-    {
-      ...shared,
-      id: 'effort',
-      label: 'Effort',
-      category: 'thought_level',
-      kind: { type: 'select', currentValue: 'medium', choices: EFFORTS }
-    }
+    ...(shown.length
+      ? [
+          {
+            ...shared,
+            id: 'effort',
+            label: 'Effort',
+            category: 'thought_level' as const,
+            kind: { type: 'select' as const, currentValue: 'high', choices: shown }
+          }
+        ]
+      : []),
+    ...(tiers
+      ? [
+          {
+            ...shared,
+            id: 'serviceTier',
+            label: 'Speed',
+            category: 'model_config' as const,
+            kind: {
+              type: 'select' as const,
+              currentValue: 'default',
+              choices: levels(['default', ...tiers])
+            }
+          }
+        ]
+      : [])
   ]
 }
 
-function Composer({
-  agent = 'claude',
-  choice,
-  otherLock,
-  lock,
-  busy = false
-}: ComposerState): React.JSX.Element {
-  const snapshot = snapshotOf(agent)
+function Composer(state: ComposerState): React.JSX.Element {
+  const { agent = 'claude', choice, otherLock, lock, busy = false, staged, many } = state
+  const snapshot = snapshotOf(state)
+  const entries = (many ? MANY_ENTRIES : ENTRIES).map((item) => {
+    const id = item.agent as keyof typeof MODELS
+    const extra = Array.from({ length: many ? 14 : 0 }, (_, index) => `Preview ${index + 1}`)
+    return state.modelsLoading
+      ? { ...item, catalog: { origin: 'unknown' as const }, catalogRead: 'pending' as const }
+      : {
+          ...item,
+          catalog: {
+            origin: 'probe' as const,
+            fetchedAt: 1,
+            models: [...MODELS[id], ...named(...extra)].map((model, index) => ({
+              ...model,
+              isDefault: index === 0,
+              efforts: state.efforts ? levels(state.efforts) : EFFORTS,
+              ...(state.tiers
+                ? {
+                    serviceTiers: levels(state.tiers)
+                  }
+                : {})
+            }))
+          }
+        }
+  })
   const surface: SessionOptionsSurface = {
     getSnapshot: () => snapshot,
     subscribe: () => () => {},
@@ -111,12 +171,13 @@ function Composer({
   const target = { kind: 'local' as const }
   const harnessSwitch: NativeChatHarnessSwitchControl = {
     activeAgent: agent,
-    selectedAgent: agent,
+    selectedAgent: staged ? 'codex' : agent,
     switching: false,
     target,
-    entries: ENTRIES,
+    entries,
     switchTo: async () => true,
-    pendingSwitch: null,
+    pendingSwitch: staged ? { agent: 'codex' } : null,
+    ...(staged ? { pickedTargetSelection: { agent: 'codex', accountChoice: 'side' } } : {}),
     ...(otherLock ? {} : { chooseAccount: async () => true }),
     accountLock: () => otherLock
   }
@@ -141,7 +202,7 @@ function Composer({
           onSend={() => {}}
           sessionOptionsSurface={surface}
           sessionOptionsSnapshot={snapshot}
-          harnessSwitch={harnessSwitch}
+          harnessSwitch={state.fixedAgent ? null : harnessSwitch}
           agent={agent}
           chatAccount={{
             target,
@@ -177,14 +238,17 @@ const antigravityAccount = (id: string, displayName: string) => ({
 function composer(
   state: ComposerState,
   {
-    width = 560,
+    width = 700,
     tab,
+    available,
     after,
     lists = 'ready'
   }: {
     width?: number
     /** The agent opened in the menu; absent keeps the menu closed. */
     tab?: string
+    /** The window's room for the menu, in px. */
+    available?: { width?: number; height?: number }
     after?: () => Promise<void>
     lists?: 'ready' | 'loading' | 'failed'
   } = {}
@@ -193,19 +257,14 @@ function composer(
     lists === 'ready'
       ? async () => value
       : () =>
-          lists === 'failed' ? Promise.reject(new Error('fixture')) : wait(3000).then(() => value)
+          lists === 'failed' ? Promise.reject(new Error('fixture')) : wait(9000).then(() => value)
   return defineFixture({
     width,
-    store: { rateLimits: fixtureCodexUsage(Date.now()) },
+    store: { rateLimits: switcherUsage(Date.now()) },
     setup: () => {
-      const { claude, codex } = fixtureCodexAccounts
-      const one = {
-        ...codex,
-        accounts: codex.accounts.slice(0, 1),
-        systemDefault: codex.systemDefault && { ...codex.systemDefault, hasAuth: false }
-      }
+      const { claude, codex } = switcherAccounts(state)
       window.api.claudeAccounts.list = list(claude)
-      window.api.codexAccounts.list = list(state.single ? one : codex)
+      window.api.codexAccounts.list = list(codex)
       const call = window.api.runtime.call
       window.api.runtime.call = async (request) =>
         request.method === 'accounts.antigravityList'
@@ -213,7 +272,7 @@ function composer(
               id: 'fixture',
               ok: true,
               result: {
-                accounts: [antigravityAccount('home', 'Home'), antigravityAccount('job', 'Job')],
+                accounts: [antigravityAccount('home', 'Home'), antigravityAccount('job', 'Work')],
                 activeAccountId: 'home',
                 selectedAccountId: 'home',
                 currentAccount: null
@@ -221,6 +280,16 @@ function composer(
               _meta: { runtimeId: 'fixture' }
             }
           : call(request)
+      const style =
+        document.querySelector('style[data-menu-room]') ?? document.createElement('style')
+      style.setAttribute('data-menu-room', '')
+      style.textContent = Object.entries(available ?? {})
+        .map(
+          ([side, px]) =>
+            `[data-slot="popover-content"]{--radix-popover-content-available-${side}:${px}px!important}`
+        )
+        .join('')
+      document.head.append(style)
     },
     render: () => <Composer {...state} />,
     interact: async (frame) => {
@@ -233,41 +302,92 @@ function composer(
         // A list the loading fixture still holds back is shared with this one.
         await found(() => (frame.querySelector('.animate-spin') ? null : frame))
       }
-      const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
-      ;(await found(() => tabs().find((item) => item.ariaLabel?.includes(tab))))?.click()
+      const agents = () => [
+        ...document.querySelectorAll<HTMLElement>('[data-switcher-panel="agents"] button')
+      ]
+      ;(
+        await found(() =>
+          agents().find((item) => item.checkVisibility() && item.textContent?.startsWith(tab))
+        )
+      )?.click()
       await wait(800)
       await after?.()
     }
   })
 }
 
+const press = async (...keys: string[]): Promise<void> => {
+  for (const key of keys) {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    )
+    await wait(60)
+  }
+}
+const search = async (text: string): Promise<void> => {
+  const input = document.querySelector<HTMLInputElement>('[cmdk-input]')!
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await wait(500)
+}
 const pickAccount = async (name: string): Promise<void> => {
-  const rows = document.querySelectorAll<HTMLElement>('[data-native-chat-accounts] button')
+  const rows = document.querySelectorAll<HTMLElement>('[data-native-chat-accounts] [role="radio"]')
   ;[...rows].find((row) => row.textContent?.includes(name))?.click()
   await wait(500)
 }
 
 export const closed = composer({ choice: 'personal' })
 export const closedNarrow = composer({ choice: 'personal' }, { width: 340 })
+export const closedCodex = composer({ agent: 'codex' })
 export const claudeOpen = composer({ choice: 'personal' }, { tab: 'Claude' })
-export const codexOpen = composer({ choice: 'personal' }, { tab: 'Codex' })
+export const browsingCodex = composer({ choice: 'personal' }, { tab: 'Codex' })
+export const codexChat = composer({ agent: 'codex', tiers: ['fast'] }, { tab: 'Codex' })
+export const codexTiers = composer(
+  {
+    agent: 'codex',
+    tiers: ['fast', 'flex'],
+    efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']
+  },
+  { tab: 'Codex' }
+)
+export const noEffort = composer({ choice: 'personal', efforts: [] }, { tab: 'Claude' })
 export const antigravityOpen = composer({ choice: 'personal' }, { tab: 'Antigravity' })
-export const newCodexChat = composer({ agent: 'codex' }, { tab: 'Codex' })
 export const oldServerOtherAgent = composer(
   { choice: 'personal', otherLock: 'serverOld' },
   { tab: 'Codex' }
 )
-export const oldServerNewCodexChat = composer(
-  { agent: 'codex', lock: 'serverOld' },
-  { tab: 'Codex' }
+export const oldServerCodexChat = composer({ agent: 'codex', lock: 'serverOld' }, { tab: 'Codex' })
+export const openNarrow = composer(
+  { choice: 'personal' },
+  { width: 340, tab: 'Claude', available: { width: 340 } }
 )
-export const openNarrow = composer({ choice: 'personal' }, { width: 340, tab: 'Claude' })
+export const lowWindow = composer(
+  { choice: 'personal' },
+  { tab: 'Claude', available: { height: 260 } }
+)
+export const many = composer({ choice: 'personal', many: true }, { tab: 'Claude' })
 export const oneAccount = composer({ agent: 'codex', single: true }, { tab: 'Codex' })
-export const listLoading = composer({}, { tab: 'Claude', lists: 'loading' })
+export const fixedAgent = composer({ choice: 'personal', fixedAgent: true }, { tab: 'Claude' })
+export const staged = composer({ choice: 'personal', staged: true }, { tab: 'Codex' })
+export const listLoading = composer({ modelsLoading: true }, { tab: 'Codex', lists: 'loading' })
 export const listFailed = composer({}, { tab: 'Claude', lists: 'failed' })
 export const nineRouter = composer({ choice: '9router' }, { tab: 'Claude' })
+export const busy = composer({ choice: 'personal', busy: true }, { tab: 'Claude' })
+export const searching = composer(
+  { choice: 'personal' },
+  { tab: 'Claude', after: () => search('son') }
+)
+export const searchingNothing = composer(
+  { choice: 'personal' },
+  { tab: 'Claude', after: () => search('zzz') }
+)
+/** From the search into the accounts, down to one that isn't in use. */
+export const keyboard = composer(
+  { choice: 'personal' },
+  { tab: 'Claude', after: () => press('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown') }
+)
 /** Picking an account mid-turn asks before it stops the turn; the menu is gone by then. */
 export const stopAndSwitch = composer(
   { choice: 'personal', busy: true },
-  { tab: 'Claude', after: () => pickAccount('side') }
+  { tab: 'Claude', after: () => pickAccount('Marina') }
 )

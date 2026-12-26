@@ -52,7 +52,7 @@ exec sleep 60
     def why(*argv, extra={}):  # None: vai; senão o motivo de ficar
         g["SENT"].clear(); os.environ.update(extra)
         try: data, reason = s["mac_elig"](s["native_conf"](), list(argv), {"cwd": str(repo), "argv": list(argv), "command": " ".join(argv)})
-        finally: [os.environ.pop(k) for k in extra]
+        finally: [os.environ.pop(k) for k in extra]; os.environ.update(env)
         assert bool(data) != bool(reason), (data, reason)
         return reason
     def script(name, body):
@@ -249,6 +249,89 @@ exec sleep 60
         assert (out_dir / "t/saida.log").read_text() == f"log-novo\nem {out_dir}/t\n" and (repo / "saida-rel/r.txt").read_text() == "rel\n", err
         assert "voltaram do Mac" in err, err
     check("script de fora: vizinhos, $HOME, ~, arquivo ignorado; o que ele grava volta", script_tree)
+    def dotted():  # o que o comando cita por `..` para fora da worktree vai junto, e o caminho escrito é trocado lá
+        script("pontos/dado.txt", "dado\n"); a = script("pontos/a.sh", f"sh check.sh; cat {repo}/../fora/pontos/dado.txt $HOME/repo/../fora/pontos/dado.txt; echo novo > {repo}/../fora/pontos/saida.log\n")
+        far(("bash", a), "test mac \ndado\ndado\n"); assert (out_dir / "pontos/saida.log").read_text() == "novo\n"
+        far(sh("sh check.sh; cat ../fora/pontos/dado.txt; cd agent && cat ../../fora/pontos/dado.txt a.txt"), "test mac \ndado\ndado\nda-worktree\n")
+        (out_dir / "pontos/.env").write_text("A=1\n"); os.symlink(t, repo / ".git/fora")
+        for p in (f"{repo}/../fora/pontos/.env", "../fora/pontos/.env", "./agent/../../fora/pontos/.env"): stays("parece segredo", *sh(f"sh check.sh; cat {p}"))
+        stays("não troca", *sh("R=$HOME/repo; sh check.sh; cat $R/../fora/pontos/dado.txt")); stays("não vai no espelho", "bash", script("pontos/b.sh", "sh check.sh; cat ../fora/pontos/dado.txt\n"))
+        (repo / "fora/pontos").mkdir(parents=True); (repo / "fora/pontos/dado.txt").write_text("da-worktree\n"); stays("mais de um arquivo", *sh("sh check.sh; cat ../fora/pontos/dado.txt; cd agent && cat ../fora/pontos/dado.txt")); shutil.rmtree(repo / "fora")
+        goes(*sh("sh check.sh; cat agent/../agent/a.txt; git log HEAD..HEAD; ls ..")); (repo / ".git/fora").unlink()
+    check("arquivo de fora citado com `..` vai junto; segredo e forma que não dá para trocar ficam", dotted)
+    def other_repos():  # pasta de outro repositório: só do mesmo dono e liberado, só para leitura; a outra worktree do projeto vira o espelho
+        def new(path, url):
+            subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True); (path / "d/e").mkdir(parents=True); (path / "d/e/x.txt").write_text(f"{path.name}\n"); (path / "check.sh").write_text((repo / "check.sh").read_text())
+            (path / ".gitignore").write_text(".env\n"); (path / "package.json").write_text('{"scripts": {"sobe": "git push origin main", "ve": "sh check.sh"}}')
+            for cmd in (["add", "-A"], ["commit", "-qm", "base"], ["remote", "add", "origin", f"https://example.invalid/{url}.git"]): subprocess.run([*GIT, "-C", str(path), *cmd], check=True)
+            return path
+        a, kin, locked, far_, wt = new(home / "p/dono/a", "orca/roteiro-a"), new(home / "p/dono/b", "orca/roteiro-b"), new(home / "p/dono/c", "solto/c"), new(home / "p/outro/z", "orca/roteiro-z"), home / "p/dono/a-2"
+        subprocess.run([*GIT, "-C", str(a), "worktree", "add", "-q", "-b", "w", str(wt)], check=True); (wt / "d/e/x.txt").write_text("da-outra\n"); (home / "p/outro/nota.txt").write_text("n\n"); os.symlink(home / "p/outro/nota.txt", kin / "d/atalho.txt")
+        home2, os.environ["HOME"] = os.environ["HOME"], str(home)
+        def why_(c, cwd=a): g["SENT"].clear(); return s["mac_elig"](s["native_conf"](), ["bash", "-c", c], {"cwd": str(cwd), "argv": ["bash", "-c", c], "command": f"bash -c {c}"})[1]
+        def go_(c, want, rc=0):
+            p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", "-c", c], cwd=a, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True); CHILDREN.append(p)
+            out, err = p.communicate(timeout=60); assert (p.returncode, out.decode()) == (rc, want), (c, p.returncode, out, err.decode()[-900:]); return err.decode()
+        go_(f"sh check.sh; D={kin}/d/e; cat $D/x.txt; ls $D; echo novo > $PWD/saida; date > /dev/null", "test mac \nb\nx.txt\n")
+        for c in (f"ls {locked}/d/e", f"ls {kin}", f"cd {kin} && ls", f"cat {kin}/d/e/x.txt; ls {kin}"): assert "repositório git" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        for c in (f"ls {far_}/d/e", f"cd {far_} && sh check.sh"): assert why_("sh check.sh; " + c), c
+        for c in (f"cat {far_}/d/e/x.txt", f"cat {home}/p/outro/nota.txt", f"cat {kin}/d/atalho.txt"): assert "outro dono" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        assert "grava em" in why_(f"sh check.sh; ls {kin}/d/e; echo x > {kin}/d/e/n.txt")
+        (kin / "d/e/.env").write_text("A=1\n"); assert "segredo" in why_(f"sh check.sh; ls {kin}/d/e"); (kin / "d/e/.env").unlink(); (kin / "d/e/k.txt").write_text(KEY); r = why_(f"sh check.sh; ls {kin}/d/e"); assert "parece chave" in r and KEY not in r; (kin / "d/e/k.txt").unlink()
+        go_(f"cd {wt} && sh check.sh && cat d/e/x.txt && echo r > saida-r", "test mac \nda-outra\n"); assert (wt / "saida-r").read_text() == "r\n" and not (a / "saida-r").exists()
+        go_(f"set -e; R={wt}; cd $R/d && cat e/x.txt; sh ../check.sh", "da-outra\ntest mac \n")
+        for c in (f"ls {wt}; npm run ve", f"cat d/e/x.txt; cd {wt} && sh check.sh", f"(cd {wt} && sh check.sh); npm run ve", f"cd {wt} && sh check.sh; cd - && npm run ve", f"P=$PWD; cd {wt} && sh check.sh; cd $P && npm run ve", f"C=$(pwd)/d; cd {wt} && ls $C", f"cd {wt}; cd ../a; npm run ve", f"(cd {wt}/d && npm run ve)", f"sh check.sh; cd {kin}/d && npm run ve", f"git -C {kin}/d log -1; sh check.sh", f"sh check.sh --root {kin}/d"): assert "repositório git" in (why_(c) or ""), (c, why_(c))
+        for r, body in ((a, "1"), (wt, "require('child_process').execSync('git push origin main')")): (r / "p.mjs").write_text(body); (r / "d/package.json").write_text('{"scripts": {"um": "ssh prod uptime", "dois": "./go.sh --prod", "tres": "eslint --fix .", "nada": null}}'); (r / "d/go.sh").write_text("ssh prod uptime\n")
+        for c in ("node p.mjs", "cd d && npm run um", "cd d && npm run dois", "cd d && npm run tres", "npm --prefix d run um", "D=d; cd $D && npm run um"): assert re.search("publica|muda o código", why_(f"cd {wt} && sh check.sh; {c}") or ""), (c, why_(f"cd {wt} && sh check.sh; {c}"))
+        for r in (a, wt): (r / "p.mjs").unlink(); shutil.rmtree(r / "d/package.json", True); (r / "d/package.json").unlink(); (r / "d/go.sh").unlink()
+        (a / "go.sh").write_text("cd ../a-2 2>/dev/null\nsh check.sh\n"); subprocess.run([*GIT, "-C", str(a), "add", "go.sh"], check=True); (a / "b").mkdir(); (a / "b/.gitkeep").touch(); (out_dir / "perto/sub").mkdir(parents=True); (out_dir / "perto/sub/x.txt").write_text("x\n"); (out_dir / "perto/r.sh").write_text('cd "$(dirname "$0")"\ncd sub && cat x.txt\n')
+        for c in ("cd ../a-2 2>/dev/null; sh check.sh", "pushd ../b >/dev/null 2>&1; sh check.sh", "D=../a-2; cd $D 2>/dev/null; sh check.sh", "npm --prefix ../b run ve", "git -C ../b log -1; sh check.sh", "cd .. 2>/dev/null; sh a/check.sh", "sh go.sh", "cd -P ../a-2 2>/dev/null; sh check.sh", "D=..; cd $D/a-2 2>/dev/null; sh check.sh", "(cd d && ls > /dev/null); cd ../b 2>/dev/null; sh check.sh"): assert "fora da worktree" in (why_(c) or ""), (c, why_(c))
+        for c in ("ls .. > /dev/null; sh check.sh", "cd d && cd .. && sh check.sh", "cd d/e; cd ../..; sh check.sh", f"sh check.sh; sh {out_dir}/perto/r.sh"): assert why_(c) is None, (c, why_(c))
+        subprocess.run([*GIT, "-C", str(a), "rm", "-qf", "go.sh"], check=True); shutil.rmtree(a / "b"); shutil.rmtree(out_dir / "perto")
+        (a / "d/pub.mjs").write_text("require('child_process').execSync('git push origin main')"); shutil.copy(a / "d/pub.mjs", a / "d/e/pub.mjs"); (a / "d/e/pub.py").write_text("import os; os.system('git push origin main')")
+        for c in ("bun run e/pub.mjs", "uv run e/pub.py", "bun run ./pub.mjs", "bun run pub.mjs", "deno run -A e/pub.mjs"): assert "publica" in (why_(f"cd d && {c}") or ""), (c, why_(f"cd d && {c}"))
+        for c in ("bun --cwd=d run e/pub.mjs", "bun --cwd d run e/pub.mjs", "cd d && uv run -- e/pub.py", "cd d && uv run --with requests e/pub.py"): assert "publica" in (why_(c) or ""), (c, why_(c))
+        for f in ("d/pub.mjs", "d/e/pub.mjs", "d/e/pub.py"): (a / f).unlink()
+        (wt / ".env").write_text("A=1\n"); w = f"cd {wt} && "
+        for c, word in ((w + "cat .env", "segredo"), (w + "npm run sobe", "publica"), (w + "git push", "publica"), (w + f"ls {a}", "repositório git"), (w + f"cat {a}/check.sh; sh {a}/d/../check.sh; cat {far_}/check.sh", "outro dono|repositório git")): assert re.search(word, why_(c) or ""), (c, why_(c))
+        assert why_(w + "npm run ve") is None, why_(w + "npm run ve")
+        shutil.copy(kin / "package.json", kin / "d/e/package.json"); os.symlink(locked / "d/e", kin / "liga")
+        for c in (f"npm --prefix {kin}/d/e run sobe", f"npm --prefix {wt} run sobe", f"pnpm --dir={wt} sobe", f"pushd {wt} && npm run sobe", "npm --prefix . run -s sobe"): assert re.search("publica|repositório git", why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        assert "outro repositório git" in why_(f"sh check.sh; ls {kin}/liga")
+        x, y = new(home / ".cache/c/x", "orca/roteiro-x"), new(home / ".cache/c/y", "orca-y/roteiro-y"); native_ = json.loads((state / "config/native.json").read_text()); (state / "config/native.json").write_text(json.dumps({**native_, "macMoveRepos": ["roteiro"]}))
+        for c in (f"ls {y}/d/e", "cat ../y/d/e/x.txt", f"cat {y}/d/e/x.txt"): assert re.search("outro (dono|repositório)", why_("sh check.sh; " + c, x) or ""), (c, why_("sh check.sh; " + c, x))
+        (state / "config/native.json").write_text(json.dumps(native_))
+        deep, solo, rival = new(home / "p/dono/grupo/n", "orca/roteiro-n"), new(home / "p/solo", "orca/roteiro-s"), new(home / "p/rival/z", "orca/roteiro-r")
+        for cwd in (deep, solo, a): assert "outro dono" in (why_(f"sh check.sh; cat {rival}/d/e/x.txt", cwd) or ""), (cwd, why_(f"sh check.sh; cat {rival}/d/e/x.txt", cwd))
+        (home / "p/rival/.notas").mkdir(); (home / "p/rival/.notas/x.txt").write_text("n"); (home / "p/so").mkdir(); (home / "p/so/x.txt").write_text("n")
+        for c in (f"cat {home}/p/rival/.notas/x.txt", f"ls {home}/p/rival/.notas", f"ls {home}/p/so"): assert "outro dono" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        assert why_(f"sh check.sh; ls {a}/d/e; cat {a}/d/e/x.txt", deep) is None, why_(f"sh check.sh; ls {a}/d/e", deep)
+        (kin / "d/roda.sh").write_text("echo x > $(dirname $0)/novo.txt\n"); assert "grava em" in (why_(f"sh check.sh; sh {kin}/d/roda.sh") or ""), why_(f"sh check.sh; sh {kin}/d/roda.sh")
+        os.environ["HOME"] = home2
+    check("outro repositório: pasta do mesmo dono e liberada vai; a outra worktree do projeto vira o espelho; de outro dono, segredo e escrita ficam", other_repos)
+    def versions():  # versão pedida e que falta lá: fica antes de ir. Vale para qualquer programa
+        node, iron, cache = home / "apps/node/v24.24.0/bin", home / "apps/ferro/3.1.4/bin", state / "mac-tools.json"
+        tool(node / "node", "echo daqui\n"); tool(iron / "ferro", "echo daqui\n"); tool(bin_ / "node", "echo solto\n"); (node / "npm").write_text("#!/usr/bin/env node\n"); (node / "npm").chmod(0o755)
+        path = {"PATH": f"{node}:{iron}:{env['PATH']}"}; there = home / ".gerente/x"
+        (home / ".profile").write_text("PATH=/usr/bin:/bin\n")  # o node que a máquina do teste tem em /usr/local não pode atender o pedido
+        for c in ("node a.js", "npm test", f"{node}/node a.js", f"export PATH={node}:$PATH; node a.js"): stays("node 24: o pedido fixa", *sh(c + "; sh check.sh"), extra=path if c[0] == "n" else {})
+        stays("ferro 3: o pedido fixa", *sh("ferro; sh check.sh"), extra=path); goes("sh", "check.sh", extra=path); goes(*sh("node a.js; sh check.sh"))
+        assert not s["mac_source"](s["native_conf"](), ["sh", "check.sh"], {"cwd": str(repo), "argv": ["sh", "check.sh"], "command": "x"})["hidden"]
+        g["SENT"].clear(); os.environ.update(path); src = lambda *c, **x: s["mac_source"](s["native_conf"](), list(c), {"cwd": str(repo), "argv": list(c), "command": " ".join(c), **x}, w, explicit=True)
+        w = []; assert {"ferro", "node"} <= set(src("sh", "check.sh")["hidden"]), "chamado por dentro, o verde não vale"; assert src(*sh("ferro; sh check.sh")) and not src(*sh("ferro; sh check.sh"), auto=True) and "ferro 3" in w[-1], w
+        g["SENT"].clear(); os.environ.update(env); cache.unlink(); real = g["mac_ssh"]; asked = []
+        g["mac_ssh"] = lambda *a: asked.append(1) or subprocess.CompletedProcess(a, 255, b"", b"")
+        try: assert s["mac_fit"](s["native_conf"](), "mac-fake", [("node", "24.1.0", "", "path")]) == ([], {}, "", "", None) and asked and not cache.exists(), "sem resposta não é falta"
+        finally: g["mac_ssh"] = real
+        for v in ("23.9.0", "24.9.0", "24.10.0"): tool(there / f"v{v}/a/bin/node", f"echo la {v}\n")
+        far(sh("node a.js; sh check.sh"), "la 24.10.0\ntest mac \n", **path); far(sh(f"{node}/node a.js; sh check.sh"), "la 24.10.0\ntest mac \n")
+        (repo / "package.json").write_text('{"engines": {"node": ">=22 <24"}}'); far(sh("node a.js; sh check.sh"), "la 23.9.0\ntest mac \n"); far(sh("node a.js; sh check.sh"), "la 24.10.0\ntest mac \n", **path)
+        (repo / "package.json").write_text('{"engines": {"node": "30.x"}, "packageManager": "ferro@9.1.0"}'); goes(*sh("node a.js; sh check.sh"))
+        for want, yes, no in ((">=22 <25", "22 24.1", "21 25"), ("^22.1 || 24", "22.9 24", "23 26"), ("lts/*", "26", ""), ("v22.23.5", "22.1", "26"), ("<=24", "24.9 3", "25"), ("<25.0.0", "24", "25"), ("22 - 24", "", "25")):
+            assert all(s["fits"](want, v) for v in yes.split()) and not any(s["fits"](want, v) for v in no.split()), want
+        (repo / "package.json").unlink()
+        (home / ".profile").unlink(); (bin_ / "node").unlink(); shutil.rmtree(home / "apps"); shutil.rmtree(there); cache.unlink(missing_ok=True)
+    check("versão que o pedido fixa e falta no Mac: fica; se ele a tem, usa a de lá; a do projeto só escolhe", versions)
     def variables():
         d = out_dir / "var"; d.mkdir(); (d / "x.txt").write_text("var\n")
         far(sh('sh check.sh; cat "$PASTA/x.txt"; echo ok > "$PWD/saida-var.txt"'), "test mac \nvar\n", PASTA=str(d)); assert (repo / "saida-var.txt").read_text() == "ok\n"

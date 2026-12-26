@@ -80,6 +80,11 @@ exit 0
         moved(wt / "agent", ".venv/bin/pytest", "-x")
         assert len((t / "uv.log").read_text().splitlines()) == before, (t / "uv.log").read_text()
     check("mesmo lock: não instala de novo", cached)
+    def dotted():  # `..` que sai da worktree e entra em outra: relativo ou no meio do caminho
+        moved(wt / "agent", "../../repo/agent/.venv/bin/pytest", "-q"); moved(wt, "bash", "-c", "cd agent && ../../repo/agent/.venv/bin/pytest -q # test")
+        moved(wt, f"{wt}/../repo/agent/.venv/bin/pytest", "-q"); moved(wt, "bash", "-c", "$HOME/wt/../repo/agent/.venv/bin/pytest -q # test")
+        stays("não troca", wt, "bash", "-c", "R=$HOME/wt; $R/../repo/agent/.venv/bin/pytest -q # test")
+    check("venv do clone principal citado com `..`", dotted)
 
     check("sem lock versionado fica, com o motivo", lambda: stays("lock", wt / "solto", ".venv/bin/pytest", "-q"))
     def other_reqs():

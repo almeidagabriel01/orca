@@ -222,7 +222,7 @@ def main(t, part):
         ok("script pequeno ignorado pelo git: vai junto", vai("bash", "out/job.test.sh") is True, vai("bash", "out/job.test.sh"))
         ok("pelo caminho absoluto também", vai("bash", f"{repo}/out/job.test.sh") is True)
         ok("depois de um cd também", vai("bash", "-c", "cd sub && bash ../out/job.test.sh") is True)
-        ok("caminho relativo para fora da worktree: fica", "fora da worktree" in str(vai("bash", "../vizinha/x.test.sh")), vai("bash", "../vizinha/x.test.sh"))
+        ok("script citado por caminho relativo para fora da worktree: vai junto", vai("bash", "../vizinha/x.test.sh") is True, vai("bash", "../vizinha/x.test.sh"))
         ok(".env citado: fica, como segredo", "parece segredo" in str(vai("npx", "vitest", "--env-file", "./.env")), vai("npx", "vitest", "--env-file", "./.env"))
         ok("arquivo novo, fora do .gitignore: vai", vai("bash", "novo.test.sh") is True, vai("bash", "novo.test.sh"))
         ok("node_modules: vai, a instalação de lá cria", vai("node", "node_modules/x.test.js") is True, vai("node", "node_modules/x.test.js"))

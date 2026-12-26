@@ -377,8 +377,10 @@ describe('switching to an agent on a chosen account', () => {
 
   async function createAccountRig() {
     const saved = new Set(['account-b'])
+    const owed = { task: false }
     const current = await createRig({
       hostDeps: {
+        hasOpenDispatch: () => owed.task,
         launchAccountHome: async (record) => {
           if (record.accountChoice === undefined) {
             return record.provider === 'codex' ? codexHome : claudeHome
@@ -390,7 +392,7 @@ describe('switching to an agent on a chosen account', () => {
         }
       }
     })
-    return { current, saved }
+    return { current, saved, owed }
   }
 
   async function switchAccount(
@@ -491,8 +493,33 @@ describe('switching to an agent on a chosen account', () => {
     expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b')
   })
 
+  it('takes waiting messages for an agent to the account the person moves the chat to', async () => {
+    const { current, saved } = await createAccountRig()
+    saved.add('account-a')
+    await current.workingSend()
+    const queued = await queue(current, 'For Codex', { agent: 'codex', accountChoice: 'account-a' })
+    expect(await current.stop()).toMatchObject({ ok: true })
+
+    await switchAccount(current, { agent: 'codex', accountChoice: 'account-b' })
+
+    expect((await card(current, queued))?.targetSelection?.accountChoice).toBe('account-b')
+  })
+
+  it('leaves a message for another account waiting while a worker task is open', async () => {
+    const { current, owed, running } = await workingOnAccountA()
+    const queued = await queue(current, 'On B', { agent: 'codex', accountChoice: 'account-b' })
+    owed.task = true
+    await current.settleAccepted(running, 'on-a')
+    await eventually(() =>
+      expect(
+        current.host.collaboratorsForTests().conversationDelivery.loop.isRunning(SESSION)
+      ).toBe(false)
+    )
+    expect(await card(current, queued)).toMatchObject({ state: 'waiting' })
+  })
+
   it.each([
-    ['removed', 'noAccount'],
+    ['removed', "This Codex account isn't signed in."],
     ['at its limit', 'hit its usage limit']
   ])('returns a queued message whose account is %s', async (why, words) => {
     const { current, saved, running } = await workingOnAccountA()

@@ -6,7 +6,7 @@ import type { QueuedMessageRow } from './queued-message-table'
 export type Change = {
   prior: JournalDomainQueueRow | null
   card: QueuedMessageRow
-  /** Hold reasons are neither content nor state, so they keep edit holds. */
+  /** Hold reasons and accounts are neither content nor state, so they keep edit holds. */
   holdOnly?: boolean
 }
 
@@ -19,7 +19,13 @@ export function queuedAccountChanges(
   return readJournalDomainLiveQueueRows(db, target).flatMap((prior) => {
     const pick = prior.card.targetSelection
     return pick?.agent === agent && pick.accountChoice !== accountChoice
-      ? [{ prior, card: { ...prior.card, targetSelection: { ...pick, accountChoice } } }]
+      ? [
+          {
+            prior,
+            card: { ...prior.card, targetSelection: { ...pick, accountChoice } },
+            holdOnly: true
+          }
+        ]
       : []
   })
 }

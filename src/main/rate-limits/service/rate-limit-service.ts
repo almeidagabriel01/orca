@@ -247,9 +247,6 @@ export class RateLimitService {
     return this.parts.inactiveClaude.fetch(...args)
   }
 
-  chatAccountSpent = (agent: string, usageId: string, now = Date.now()): boolean =>
-    this.parts[agent === 'codex' ? 'inactiveCodex' : 'inactiveClaude'].isSpent(usageId, now)
-
   evictInactiveClaudeCache(accountId: string): void {
     this.parts.inactiveClaude.evict(accountId)
   }

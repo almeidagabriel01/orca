@@ -48,6 +48,17 @@ export function withoutHostAccount<T extends StructuredAgentSessionTargetSelecti
   return rest as T
 }
 
+/** Another agent or another account: the chat must come to rest before the message can leave. */
+export function targetNeedsHandover(
+  record: AccountRecord | null | undefined,
+  target: StructuredAgentSessionTargetSelection | undefined
+): boolean {
+  return (
+    Boolean(record && target && target.agent !== record.provider) ||
+    targetMovesAccount(record, target)
+  )
+}
+
 /** Whether this agent must change accounts before the message can leave. */
 export function targetMovesAccount(
   record: AccountRecord | null | undefined,

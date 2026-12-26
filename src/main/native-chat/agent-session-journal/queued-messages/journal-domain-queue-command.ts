@@ -263,7 +263,7 @@ export function applyJournalDomainQueueCommand(
     if (!prior) {
       insertJournalDomainQueueRow(db, target, card)
     } else if (holdOnly) {
-      holdJournalDomainQueueRow(db, target, prior, card.holdReason)
+      holdJournalDomainQueueRow(db, target, prior, card)
     } else {
       replaceJournalDomainQueueRow(db, target, prior, card)
     }

@@ -1,3 +1,4 @@
+import { targetNeedsHandover } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type { JournalReopenFloor } from '../queued-messages/queued-message-pause-marks'
 import { QUEUE_CARD_SENDER_KIND_SQL } from '../database/journal-submission-window-indexes'
 import type { SqliteRow } from '../../../sqlite/sqlite-statement'
@@ -53,7 +54,8 @@ type JournalDomainQueueSelection = {
   picks?: JournalQueuePicks
 }
 
-export type JournalQueuePicks = { owner: string; owes?: boolean }
+/** What the chat runs now: a card for another agent or account waits for a handover. */
+export type JournalQueuePicks = { owner: string; accountChoice?: string; owes?: boolean }
 
 // Read only while picks wait. Guarded like the journal's other payload filters, and the same terms
 // as the journal_queue_agent_cards index, so later pages visit only agent cards: a malformed
@@ -155,7 +157,11 @@ export function nextJournalDomainQueueCard(
       }
       const picks = selection.picks
       const pick =
-        picks && card.targetSelection && card.targetSelection.agent !== picks.owner
+        picks &&
+        targetNeedsHandover(
+          { provider: picks.owner, accountChoice: picks.accountChoice },
+          card.targetSelection
+        )
           ? picks
           : undefined
       // A failed turn holds only its own agent's work, and a held card keeps every pick behind it.

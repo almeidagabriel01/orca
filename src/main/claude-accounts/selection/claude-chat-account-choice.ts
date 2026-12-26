@@ -3,7 +3,6 @@ import {
   agentSupportsChatAccountChoice
 } from '../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../shared/nine-router/nine-router-contract'
-import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../shared/agent-accounts/host-system-default-usage'
 import { projectAgentAccountChoice } from '../../../shared/agent-launch/choices/project-agent-launch-defaults'
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -33,20 +32,21 @@ export function claudeChatAccountChoiceProblem(
     : CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE
 }
 
-let accountSpent: ((agent: string, usageId: string) => boolean) | undefined
+type AccountSpentReader = (agent: 'claude' | 'codex', accountId: string | null) => boolean
+
+let accountSpent: AccountSpentReader | undefined
 
 /** Installed where usage is read: whether an account's last reading hit its limit. */
-export function installChatAccountSpentReader(
-  reader: ((agent: string, usageId: string) => boolean) | undefined
-): void {
+export function installChatAccountSpentReader(reader: AccountSpentReader | undefined): void {
   accountSpent = reader
 }
 
 /** Whether the account a chat of `agent` chose is at its usage limit. */
 export function chatAccountSpent(agent: string, choice: string): boolean {
-  const systemId =
-    agent === 'codex' ? HOST_SYSTEM_DEFAULT_USAGE_IDS.codex : HOST_SYSTEM_DEFAULT_USAGE_IDS.claude
-  return accountSpent?.(agent, choice === AGENT_CHAT_SYSTEM_ACCOUNT ? systemId : choice) === true
+  return (
+    (agent === 'claude' || agent === 'codex') &&
+    accountSpent?.(agent, choice === AGENT_CHAT_SYSTEM_ACCOUNT ? null : choice) === true
+  )
 }
 
 /** A saved default `choice` a new chat of `agent` can start on here; a removed, signed-out or

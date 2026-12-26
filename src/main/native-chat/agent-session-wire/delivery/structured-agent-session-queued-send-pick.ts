@@ -7,7 +7,7 @@ import {
 } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { AGENT_SESSION_WRITE_NOTICE_COPY } from '../../../../shared/agent-session/failures/agent-session-write-notice-copy'
 import {
-  targetMovesAccount,
+  targetNeedsHandover,
   withShownAccount
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -193,8 +193,7 @@ export async function prepareQueuedSendDispatch(args: {
   const retargeted = picksApply && returned ? retargetedOnRetry(record, row) : row
   const picksOtherAgent = queuedCardPicksOtherAgent(record, retargeted, picksApply)
   // A card for another account waits for the turn to end, as one for another agent does.
-  const separate =
-    picksOtherAgent || (picksApply && targetMovesAccount(record, retargeted.targetSelection))
+  const separate = picksApply && targetNeedsHandover(record, retargeted.targetSelection)
   const refusal = separate
     ? await queuedSendPickRefusal(context, caller, sessionId, retargeted, work)
     : null

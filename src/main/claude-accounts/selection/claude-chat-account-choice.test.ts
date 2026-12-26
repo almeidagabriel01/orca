@@ -26,13 +26,13 @@ describe('project Claude default at its usage limit', () => {
   })
 
   it('gives new chats and workers to the host selection when the pinned System default is spent', () => {
-    installChatAccountSpentReader((_agent, usageId) => usageId === 'claude-system-default')
+    installChatAccountSpentReader((_agent, accountId) => accountId === null)
     expect(projectClaudeAccountChoice(pinned('system'))).toBeUndefined()
     expect(projectClaudeAccountChoice(pinned('borage'))).toBe('borage')
   })
 
   it('reads a saved account by its own id', () => {
-    installChatAccountSpentReader((_agent, usageId) => usageId === 'borage')
+    installChatAccountSpentReader((_agent, accountId) => accountId === 'borage')
     expect(projectClaudeAccountChoice(pinned('borage'))).toBeUndefined()
   })
 })

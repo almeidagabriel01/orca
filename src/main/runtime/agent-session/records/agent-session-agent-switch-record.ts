@@ -83,13 +83,14 @@ export function switchedAgentSessionRecord(
       switchOperationId: change.switchId
     }
   )
-  const { accountChoice: _account, pendingHandoff: _pending, ...rest } = withdrawn
+  const { accountChoice: _account, ...rest } = withdrawn
   const moved: AgentSessionRecord = {
     ...rest,
     ...(change.accountChoice ? { accountChoice: change.accountChoice } : {}),
     providerSegments: segments,
     updatedAt: change.now
   }
+  // An earlier agent switch's handoff stays owed until a turn takes it.
   if (change.kind === 'account') {
     return moved
   }
@@ -101,6 +102,7 @@ export function switchedAgentSessionRecord(
     acquiredAccount: _acquired,
     stagedTargetSelection: _staged,
     pendingModelChange: _pendingModel,
+    pendingHandoff: _pending,
     permissionMode,
     ...fresh
   } = withoutAgentSessionInstructionsKey(moved)

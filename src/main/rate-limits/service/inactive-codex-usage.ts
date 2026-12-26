@@ -1,7 +1,6 @@
 import { delayUnlessAborted } from '../../../shared/concurrency/abort-aware-delay'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { ClaudeUsageProxySettings } from '../providers/claude/claude-settings-proxy'
-import { isAccountReadingSpent } from './claude-account-spent'
 import { isRetryAfterActive } from './failure-backoff'
 import type { FetchCycles } from './fetch-cycles'
 import { pruneInactiveUsage } from './inactive-account-readings'
@@ -131,10 +130,6 @@ export class InactiveCodexUsage {
     if (!isCancelled()) {
       this.lastFetchAt = Date.now()
     }
-  }
-
-  isSpent(accountId: string, now: number): boolean {
-    return isAccountReadingSpent(this.cache.get(accountId), now)
   }
 
   evict(accountId: string): void {

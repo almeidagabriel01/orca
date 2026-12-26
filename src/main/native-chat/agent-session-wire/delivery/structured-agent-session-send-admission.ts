@@ -9,10 +9,7 @@ import {
 } from '../../../../shared/agent-session/journal/agent-session-message-source'
 import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import {
-  structuredAgentSessionSendDelivery,
-  structuredAgentSessionSendSwitchesAgent
-} from '../../../../shared/agent-session/requests/structured-agent-session-send-delivery'
+import { structuredAgentSessionSendSwitchesAgent } from '../../../../shared/agent-session/requests/structured-agent-session-send-delivery'
 import { copyJournalCurrentWorkAuthority } from '../../agent-session-journal/status/journal-observer-read'
 import type {
   JournalSendAdmission,
@@ -33,7 +30,7 @@ import { filterSupportedSwitchOptions } from '../operations/structured-agent-ses
 import { sessionProviderSwitchOwedWorkBlock } from '../operations/structured-agent-session-provider-switch-commit'
 import { resolveAdmittedTargetSelection } from '../operations/structured-agent-session-target-selection'
 import {
-  targetMovesAccount,
+  targetNeedsHandover,
   sentWithShownAccount
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { refuseUnsupportedTargetPick } from '../operations/structured-agent-session-target-pick-refusal'
@@ -183,20 +180,17 @@ export async function admitStructuredAgentSessionSend(
     !source &&
     isBotGroupMemberSession(ctx.sessionId) &&
     (ctx.resolvedBy.startsWith('bot-group:') || ctx.resolvedBy.startsWith('bot-chat:'))
-  const session = switchesAgent && !queueOnly ? context.sessions.get(ctx.sessionId) : undefined
+  const handsOver = targetNeedsHandover(record, targetSelection)
+  const session = handsOver && !queueOnly ? context.sessions.get(ctx.sessionId) : undefined
   // Queue a cross-agent send when persistent owed work would park handover past turn end.
   const switchOwesWork =
-    switchesAgent && !queueOnly && record
+    handsOver && !queueOnly && record
       ? session
         ? (await sessionProviderSwitchOwedWorkBlock(context, ctx.sessionId, session)) !== null
         : context.deps.hasOpenDispatch?.(record) === true
       : false
   // Never steer a message meant for a newly selected harness into the old harness's running turn.
-  const requested = structuredAgentSessionSendDelivery({
-    requested: targetMovesAccount(record, targetSelection) ? 'queue-if-active' : params.delivery,
-    targetAgent: targetSelection?.agent,
-    currentAgent: record?.provider
-  })
+  const requested = handsOver || params.delivery === 'queue-if-active' ? 'queue' : 'steer'
   const host = { store: context.deps.store, sessions: context.sessions }
   // The drain judges this card by its turn options: a same-agent pick's own win over the captured ones.
   const deliveryMode =

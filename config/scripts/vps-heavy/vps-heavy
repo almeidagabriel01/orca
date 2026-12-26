@@ -3957,7 +3957,7 @@ try:
             r = subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, bref], capture_output=True, text=True)
             if r.returncode: lack("git fetch do pacote: " + r.stderr.strip())  # commit pela metade aqui
     elif subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["head"]], capture_output=True).returncode:
-        want([q["head"]])
+        want([q["head"]], 0.3)
     git("checkout", "-qf", "--detach", q["head"], again=True)  # 22/12/2026: "unable to write new index file" uma vez, com 78 GB livres
     git("clean", "-qffd")
     # o que o git ignora e a instalação não criou é sobra do job anterior (.env, banco, saída de build); dependência e cache ficam

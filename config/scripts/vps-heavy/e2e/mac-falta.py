@@ -99,6 +99,7 @@ def main(t):
         url = f"git://127.0.0.1:{mudo.getsockname()[1]}/origin"; git(repo, "remote", "set-url", "origin", url); git(clone, "remote", "set-url", "origin", url)
         i1 = commit(repo, "i1"); commit(repo, "i2"); known(have=[base, i1]); t0 = time.time()
         arrived("origin mudo e lista velha: vai daqui, sem gastar o prazo todo", send(macExistsTtlS=600, macColdS=3)); ok("e em menos de 30 s (o prazo do primeiro envio é 60)", time.time() - t0 < 30, time.time() - t0)
+        known(have=[base, commit(repo, "i3")]); arrived("o mesmo, com o próprio commit do job na lista", send(macExistsTtlS=600))
     url = str(origin); git(repo, "remote", "set-url", "origin", url); git(clone, "remote", "set-url", "origin", url)
     s["install_plan"] = lambda top, rel: [{"dir": "", "cmd": "exit 3", "stamp": "1"}]
     d, why = send(); ok("instalação que falha segue segurando o repositório", d is None and s["prep_retry"](base_conf, url)[0] > time.time(), why)

@@ -14,7 +14,7 @@ exec python3 "$0" "$@"
 # usado por `flock $HOME/.cache/vps-heavy.lock` (só Linux), então os dois jeitos convivem.
 # Estado de cada job: ~/.cache/vps-heavy/jobs/<pid>.json (lido pelo Orca e pelo status).
 # Ordem de espera: ~/.cache/vps-heavy/order (um pid por linha), sempre sob control.lock.
-import calendar, datetime, fcntl, glob, hashlib, io, itertools, json, math, os, re, shlex, shutil, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
+import calendar, datetime, fcntl, functools, glob, hashlib, io, itertools, json, math, os, re, shlex, shutil, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
 
 HOME = os.path.expanduser("~")
 # HEAVY_STATE_DIR (testes): todo o estado e a config (config/slots, config/peers) ficam nele, longe da fila real.
@@ -4566,6 +4566,7 @@ def flat(code, here, cwd, top):  # o texto como o shell o veria, com as pastas p
     return code
 ONLY_SETS = re.compile(r"\s*(?:(?:export|local|readonly|declare)\s+)?(?:\w+=(?:\"[^\"]*\"|'[^']*'|[^\s;&|]*)[\s;]*)+")
 class Stay(Exception): pass
+class Root(str): root = ""  # motivo de ficar que traz a raiz de outra worktree do mesmo projeto
 MAKES = re.compile(r"(?:^|[\s;&|(!])(?:test|\[\[?)\s+(?:!\s+)?-[efs]\s+[\"']?$|(?:^|[\s;&|(])rm\s+(?:-\w+\s+)*[\"']?$"); COPIES_TO = re.compile(r"(?:^|[\s;&|(])cp\s+(?:-\w+\s+)*[^\s;&|]+\s+[\"']?$")
 def shell_makes(before, after): return "cp" if COPIES_TO.search(before) and re.match(r"[\"']?\s*(?:$|[;&|)\n])", after) else bool(MAKES.search(before))  # "cp": o cria; True: só testa se existe, ou apaga
 def from_example(p):  # arquivo com nome de segredo igual ao exemplo versionado: não há valor real nele
@@ -4579,9 +4580,22 @@ def repo_of(p):  # a pasta de um repositório git em que p está, sem contar o p
     while p not in ("/", HOME):
         if os.path.lexists(p + "/.git"): return p
         p = os.path.dirname(p)
+@functools.lru_cache(None)
+def main_clone(d):  # a pasta do clone principal, também a partir de uma worktree
+    c = git_out(d, "rev-parse", "--path-format=absolute", "--git-common-dir") or ""; return os.path.dirname(c) if os.path.basename(c) == ".git" else c
+def estate(top):  # a pasta que junta os projetos do mesmo dono (~/projetos/dono); "": o clone está solto, e não há como saber
+    p = os.path.dirname(main_clone(top)); return p if len(os.path.relpath(p, HOME).split("/")) > 1 and under(p, [HOME]) else ""
+def foreign(p, top):  # é de outro dono: vizinho da pasta deste, ele mesmo ou o clone principal dele
+    e = estate(top); p = os.path.realpath(p); r = repo_of(p); return bool(e) and any(under(x, [os.path.dirname(e)]) and not under(x, [e]) for x in (p, main_clone(r) if r else p))
+def lent(conf, r, top):  # o que se pode levar de outro repositório: "same" (este projeto, em outra pasta), "kin" (do mesmo dono) ou "" (nada)
+    url, mine = git_out(r, "remote", "get-url", "origin"), git_out(top, "remote", "get-url", "origin")
+    try: listed = bool(url) and mac_listed(conf, url)
+    except re.error: return ""
+    if not listed or foreign(r, top): return ""
+    return "same" if repo_key(url) == repo_key(mine or "") else "kin" if estate(r) and estate(r) == estate(top) else ""
 def mac_plan(conf, argv, top, cwd, send=None, free=False):  # (o que vai junto, ""), ou (None, motivo da lista fechada). free: o dono mandou, e o texto dele não segura
     try: return read_plan(conf, argv, top, cwd, send or {}, free), ""
-    except Stay as e: return None, str(e)
+    except Stay as e: return None, e.args[0]
 def read_plan(conf, argv, top, cwd, send, free):
     # ponytail: lê shell com regex, não com um parser. O que ela não vê aparece lá como "arquivo não encontrado", e mac_env_why traz o job de volta
     tops = list(dict.fromkeys([top, os.path.realpath(top)])); cap = conf["macCopyMaxKB"] << 10
@@ -4605,6 +4619,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     def add(where, p):  # arquivo ou pasta que vai junto, com o segredo e o tamanho conferidos
         if p in where: return
         f = os.path.realpath(p)
+        if not under(f, tops) and foreign(f, top): raise Stay(f"{tail(p)}: é da pasta de outro dono")
         for x in (p, f):
             if SECRET.match(os.path.basename(x)) or FOLDER_SECRET.match(os.path.basename(x)) or SECRET_DIR.search(x) or re.match(re.escape(HOME) + r"/\.(?!cache/|local/(?:state|bin)/|config/orca/)", x) and not under(x, tops): raise Stay(f"{tail(p)}: parece segredo")
         if os.path.isdir(f):
@@ -4633,7 +4648,13 @@ def read_plan(conf, argv, top, cwd, send, free):
         elif re.search(r"(?:^|[;&|(\"'])\s*(?:mkdir|touch)\s[^;&|]*$", before) or re.search(r"(?:^|[;&|(])\s*[!\[]*\s*(?:test|\[\[?)\s+[^;&|]*$", before) and not os.path.exists(p): pass
         elif os.path.isfile(p): return add(files, p)
         elif os.path.isdir(p):
-            if repo_of(p): raise Stay(f"{tail(p)}: fica em outro repositório git")
+            if r := repo_of(p):
+                kin = lent(conf, r, top); why = Root(f"{tail(p)}: fica em outro repositório git")
+                if kin == "same": why.root = r
+                if not kin or os.path.realpath(p) == os.path.realpath(r) or kin == "same" and re.search(r"\bcd\s+(?:--\s+)?[\"']?$", before): raise Stay(why)
+                try: add(files, p)
+                except Stay: raise Stay(why) if kin == "same" else sys.exc_info()[1]  # a pasta inteira não vai: tenta o job naquela worktree
+                guests.add(p); return
             step = re.split(r"[;\n]|&&|\|\|", before)[-1] + m[0] + re.split(r"[;\n]|&&|\|\||(?<=[\"'])\s", code[m.end():m.end() + 400])[0]
             enters = re.fullmatch(r"\s*cd\s+(?:--\s+)?[\"']?" + re.escape(m[0]) + r"[\"']?\s*", step)
             if kind != "env" and rest and re.fullmatch(r"\s*(?:(?:local|readonly)\s+)?\w+=[\"']?", re.split(r"[;\n]|&&|\|\|", before)[-1]): dirs.add(p); return  # `O=pasta/$X`: quem usa $O cita o resto
@@ -4648,6 +4669,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     def inside(kind, code, here):  # arquivo da worktree que o git não leva: ignorado, ou novo e com caminho daqui escrito
         bases = list(dict.fromkeys([cwd if kind in ("cmd", "env") else here, cwd, top])); cited, made = {}, {}
         for m in re.finditer(r"\bcd\s+[\"']?(?:\$\{?\w+\}?/)?([\w./@+-]+)", code): bases += [d for b in bases[:3] if (d := os.path.normpath(os.path.join(b, m[1]))) not in bases and os.path.isdir(d)]
+        if not under(cwd, tops): bases.sort(key=lambda b: not under(b, tops))  # o que ele citasse antes de entrar na outra worktree falta lá, e a falta aparece
         for m in re.finditer(r"(?<![\w.@+-])(?:\$\{?\w+\}?[\"']?/)?([\w.@+/][\w.@+/-]*)", code):
             w, before = m[1].rstrip("/"), code[max(0, m.start() - 200):m.start()]
             if w in (".", "..", "") or w.startswith("//") or not re.search(r"[/.]", w) and not (kind != "repo" and os.path.isfile(os.path.join(bases[0], w))): continue
@@ -4671,6 +4693,7 @@ def read_plan(conf, argv, top, cwd, send, free):
                 except Stay:
                     if kind != "repo": raise  # um script versionado costuma testar se o arquivo existe
             elif os.path.isfile(p) and (SHELL_FILE.search(p) or kind != "repo" and re.match(rb"#!.*sh\b", open(p, "rb").read(64))): read("fresh" if rel in fresh else "repo", p)
+    guests = set()  # pastas de outro repositório que vão junto
     hidden = set()  # programas do PATH que não vão, e que lá outro pode responder no lugar
     tools = {}  # {programa: (caminho, por que não vai)} das pastas que o pedido pôs no PATH
     for k, p in dict.fromkeys((k, os.path.normpath(p)) for k, v in lists.items() for p in v.split(":") if p):  # a pasta em si nunca segura: o que não vai fica de fora
@@ -4692,6 +4715,8 @@ def read_plan(conf, argv, top, cwd, send, free):
             mine = {x: f for x, f in tools_in(p).items() if p not in path or os.path.normpath(shutil.which(x) or "") == os.path.normpath(f)}  # só o que o shell acharia nela primeiro
             if no: hidden |= set(mine)
             for x, f in mine.items(): tools.setdefault(x, (f, no))
+    def away(code):  # o job é de outra worktree: o package.json que vale é o da pasta em que ele entra
+        return () if any(under(cwd, [x]) for x in tops) else sorted({top, *(d for m in re.finditer(r"(?:\bcd|-C|--prefix|--dir|--cwd)[\s=]+[\"']?([\w./@+-]+)", code) for b in (cwd, top) if under(d := os.path.normpath(os.path.join(b, m[1])), tops) and os.path.isdir(d))})
     spelled = {}  # {caminho com `..` como foi escrito: o direto}: o espelho não tem as pastas vizinhas
     def dots(kind, code, raw, here):
         def full(m):
@@ -4718,7 +4743,7 @@ def read_plan(conf, argv, top, cwd, send, free):
         if kind != "repo": code = dots(kind, code, raw, here)
         texts.append((kind, shell, code, here, name))
         if len(texts) > 200: raise Stay("cita arquivos demais")
-        if shell and (body := npm_bodies(code, cwd)) and body not in seen: seen.add(body); todo.append(("repo", "", "#!/bin/sh\n" + body, cwd))  # o que o package.json chama também é lido
+        if shell and (body := npm_bodies(code, cwd) + "".join(npm_bodies(code, d) for d in away(code))) and body not in seen: seen.add(body); todo.append(("repo", "", "#!/bin/sh\n" + body, cwd))  # o que o package.json chama também é lido
         loads = shell or bool(CODE_FILE.search(name)) and not name.endswith(".json")
         if kind == "copy" and name in files and loads: roots.add(os.path.dirname(name))
         if kind == "repo" and shell:  # versionado: o caminho não é trocado, e o que ele grava fora daqui ficaria lá
@@ -4747,16 +4772,16 @@ def read_plan(conf, argv, top, cwd, send, free):
             if rel not in new or not (m := OLD_RUN.search(rel)): raise Stay(why)
             old_keys.setdefault(m[1], why)  # saída de teste velha só viaja se o comando a cita: quem sabe é o mac_source
     for p, f in files.items():
-        if os.path.isdir(f): roots.add(p)
+        if os.path.isdir(f) and p not in guests: roots.add(p)  # a de outro repositório só é lida: nada volta para ela
     lost = next((p for p in outs if not under(p, roots | scratch)), None)
     if lost: raise Stay(f"grava em {tail(lost)}, fora da pasta do script e da worktree")
     venvs, steps, why = venv_plan([(c, list(dict.fromkeys([h, cwd, top] + [d for m in re.finditer(r"\bcd\s+[\"']?(?:\$\{?\w+\}?/)?([\w./@+-]+)", c) for b in (h, cwd, top) if os.path.isdir(d := os.path.normpath(os.path.join(b, m[1])))])), k != "repo") for k, sh, c, h, _ in texts if sh], top)
     if why: raise Stay(why)
     if hidden and any(LOGIN_SHELL.search(c) for k, _, c, *_ in texts if k != "env"): raise Stay(f"{min(hidden)}, do PATH do pedido, não pode ir, e o shell de login ou o PATH refeito no job poria outro na frente")
-    if why := text_stays(conf, " ".join(argv), texts, top, cwd, free): raise Stay(why)
+    if why := text_stays(conf, " ".join(argv), texts, top, cwd if under(cwd, tops) else top, free): raise Stay(why)
     if any(os.path.relpath(p, top).startswith("../") for p in own): raise Stay("cita um arquivo de fora da worktree por um link")  # no Mac ele sairia do espelho
     return {"files": files, "own": {os.path.relpath(p, top): f for p, f in own.items()}, "dirs": sorted(dirs | {os.path.dirname(p) for p in outs if os.path.isdir(os.path.dirname(p)) and not under(p, tops)}),
-            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "spelled": spelled, "venvs": venvs, "steps": steps, "needs": tool_needs(texts, send.get("PATH", ""), cwd, top), "oldKeys": old_keys, "hidden": sorted(hidden), "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
+            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "spelled": spelled, "venvs": venvs, "steps": steps, "needs": tool_needs(texts, send.get("PATH", ""), cwd if under(cwd, tops) else top, top), "oldKeys": old_keys, "hidden": sorted(hidden), "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
 def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não onde estão os arquivos dele
     shell = [(k, c, h) for k, sh, c, h, _ in texts if sh and k != "env"]; mine = [src_args_out(c) for k, c, _ in shell if k != "repo"]
     mine.append(npm_bodies("\n".join(mine), cwd)); every = "\n".join([*mine, *(c for k, c, _ in shell if k == "repo")])
@@ -4826,7 +4851,11 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     send, held = env_to_send(job)
     if held: return no(held)
     plan, bad = mac_plan(conf, list(argv), top, cwd, send, free)
-    if not plan: return no(bad)
+    far = ""  # o job só usa outra worktree do mesmo projeto: o espelho é o dela, e ele começa numa pasta vazia no lugar desta. O que ele usasse daqui faltaria lá
+    if not plan and (r := getattr(bad, "root", "")) and under(cwd, [HOME, "/tmp"]):
+        plan, bad = mac_plan(conf, list(argv), r, cwd, send, free)
+        if plan: far, top, head = cwd, r, git_out(r, "rev-parse", "HEAD"); plan["dirs"] = sorted({*plan["dirs"], cwd})
+    if not plan or not head or os.path.exists(os.path.join(top, ".gitmodules")): return no(bad or "sem git, sem origin ou com submódulo")
     text = script_text(job, cwd) + "\n" + plan["text"]
     if bad := next((why for d, why in plan["oldKeys"].items() if d in text), ""): return no(bad)
     # existe no Mac um clone deste remoto? Sem isso o projeto NUNCA sai da VPS (nada é copiado)
@@ -4839,7 +4868,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
         if result is not None: cache[k] = hit; save(f"{Q}/mac-repos.json", json.dumps(cache))  # sem resposta: a passada diz se o Mac voltou
     if not hit.get("clone") and not conf.get("macNoClone", True): return no("projeto sem clone no Mac")
     rel = os.path.relpath(os.path.realpath(cwd), os.path.realpath(top))
-    rel = "" if rel == "." else rel
+    rel = "" if rel == "." or far else rel
     key = f"{k} {rel} {job.get('command', '')}"  # o comando exato: a chave do histórico junta scripts diferentes
     install = install_plan(top, rel) + plan["steps"]
     if bare := unlocked(top, rel): return no(f"{bare}/node_modules: sem lockfile, não dá para instalar igual no Mac")
@@ -4856,7 +4885,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     get = int(get_s(miss, "origin" if miss and by_origin(conf, miss) else "vps"))
     try: send_b = size_of(top, [p for x in tree_files(top, text) for p in x]) + size_of("/", [*plan["files"].values(), *plan["own"].values()]) if head == git_out(top, "rev-parse", "HEAD") else 0
     except (OSError, subprocess.SubprocessError): send_b = 0
-    return {"progs": sorted(programs(text, [top, os.path.realpath(top)]))[:200], "peer": peer, "url": url, "top": top, "head": head, "text": text, "sendB": send_b, "rel": rel, "install": install, "key": mkey, "job": key,
+    return {"progs": sorted(programs(text, [top, os.path.realpath(top)]))[:200], "peer": peer, "url": url, "top": top, "head": head, "text": text, "sendB": send_b, "rel": rel, "far": far, "install": install, "key": mkey, "job": key,
             **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "spelled", "venvs", "hidden")}, "sim": sim, "argv": list(argv),
             "stamp": stamp, "tools": {"head": head_path, "swap": swap, "lacks": lacks or hint}, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
             "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get, "sendB": send_b})}
@@ -5155,7 +5184,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
     save(f"{Q}/mac-setup.json", json.dumps(setup)); prep_note(src, t0)
     peer = src["peer"]
     pairs = mac_subs(src, path, auto.get("home") or "~")
-    return {"lock": lock, "target": {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": os.path.join(path, src["rel"]) if src["rel"] else path,
+    return {"lock": lock, "target": {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": f"{path}/.git/vh-extra{src['far']}" if src["far"] else os.path.join(path, src["rel"]) if src["rel"] else path,
                                      "mirrorPath": path, "top": src["top"], "roots": src["roots"], "own": sorted(src["own"]), "outs": src["outs"], "files": {p: True for p in src["files"]}, "news": src["news"], "written": src["job"], "progs": src["progs"], "hidden": src["hidden"], "tools": src["tools"], "sentAt": t0, "subs": pairs, "argv": [subst(a, pairs) for a in src["argv"]]}}
 
 def mark_native(me, note=None, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este

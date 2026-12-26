@@ -258,6 +258,34 @@ exec sleep 60
         stays("não troca", *sh("R=$HOME/repo; sh check.sh; cat $R/../fora/pontos/dado.txt")); stays("não vai no espelho", "bash", script("pontos/b.sh", "sh check.sh; cat ../fora/pontos/dado.txt\n"))
         goes(*sh("sh check.sh; cat agent/../agent/a.txt; git log HEAD..HEAD; ls ..")); (repo / ".git/fora").unlink()
     check("arquivo de fora citado com `..` vai junto; segredo e forma que não dá para trocar ficam", dotted)
+    def other_repos():  # pasta de outro repositório: só do mesmo dono e liberado, só para leitura; a outra worktree do projeto vira o espelho
+        def new(path, url):
+            subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True); (path / "d/e").mkdir(parents=True); (path / "d/e/x.txt").write_text(f"{path.name}\n"); (path / "check.sh").write_text((repo / "check.sh").read_text())
+            (path / ".gitignore").write_text(".env\n"); (path / "package.json").write_text('{"scripts": {"sobe": "git push origin main", "ve": "sh check.sh"}}')
+            for cmd in (["add", "-A"], ["commit", "-qm", "base"], ["remote", "add", "origin", f"https://example.invalid/{url}.git"]): subprocess.run([*GIT, "-C", str(path), *cmd], check=True)
+            return path
+        a, kin, locked, far_, wt = new(home / "p/dono/a", "orca/roteiro-a"), new(home / "p/dono/b", "orca/roteiro-b"), new(home / "p/dono/c", "solto/c"), new(home / "p/outro/z", "orca/roteiro-z"), home / "wt/a2"
+        subprocess.run([*GIT, "-C", str(a), "worktree", "add", "-q", "-b", "w", str(wt)], check=True); (wt / "d/e/x.txt").write_text("da-outra\n"); (home / "p/outro/nota.txt").write_text("n\n"); os.symlink(home / "p/outro/nota.txt", kin / "d/atalho.txt")
+        home2, os.environ["HOME"] = os.environ["HOME"], str(home)
+        def why_(c, cwd=a): g["SENT"].clear(); return s["mac_elig"](s["native_conf"](), ["bash", "-c", c], {"cwd": str(cwd), "argv": ["bash", "-c", c], "command": f"bash -c {c}"})[1]
+        def go_(c, want, rc=0):
+            p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", "-c", c], cwd=a, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True); CHILDREN.append(p)
+            out, err = p.communicate(timeout=60); assert (p.returncode, out.decode()) == (rc, want), (c, p.returncode, out, err.decode()[-900:]); return err.decode()
+        go_(f"sh check.sh; D={kin}/d/e; cat $D/x.txt; ls $D; echo novo > $PWD/saida; date > /dev/null", "test mac \nb\nx.txt\n")
+        for c in (f"ls {locked}/d/e", f"ls {kin}", f"cd {kin} && ls", f"cat {kin}/d/e/x.txt; ls {kin}"): assert "outro repositório git" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        for c in (f"ls {far_}/d/e", f"cd {far_} && sh check.sh"): assert why_("sh check.sh; " + c), c
+        for c in (f"cat {far_}/d/e/x.txt", f"cat {home}/p/outro/nota.txt", f"cat {kin}/d/atalho.txt"): assert "outro dono" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        assert "grava em" in why_(f"sh check.sh; ls {kin}/d/e; echo x > {kin}/d/e/n.txt")
+        (kin / "d/e/.env").write_text("A=1\n"); assert "segredo" in why_(f"sh check.sh; ls {kin}/d/e"); (kin / "d/e/.env").unlink(); (kin / "d/e/k.txt").write_text(KEY); r = why_(f"sh check.sh; ls {kin}/d/e"); assert "parece chave" in r and KEY not in r
+        go_(f"cd {wt} && sh check.sh && cat d/e/x.txt && echo r > saida-r", "test mac \nda-outra\n"); assert (wt / "saida-r").read_text() == "r\n" and not (a / "saida-r").exists()
+        go_(f"R={wt}; git -C $R rev-parse --show-prefix; (cd $R/d && cat e/x.txt); sh $R/check.sh", "\nda-outra\ntest mac \n")
+        (wt / ".env").write_text("A=1\n"); w = f"cd {wt} && "
+        for c, word in ((w + "cat .env", "segredo"), (w + "npm run sobe", "publica"), (w + "git push", "publica"), (w + f"ls {a}", "repositório git"), (w + f"cat {a}/check.sh; sh {a}/d/../check.sh; cat {far_}/check.sh", "outro dono")): assert re.search(word, why_(c) or ""), (c, why_(c))
+        assert why_(w + "npm run ve") is None, why_(w + "npm run ve")
+        out = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", "-c", f"cat d/e/x.txt; cd {wt} && sh check.sh"], cwd=a, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True); CHILDREN.append(out); time.sleep(15); os.killpg(out.pid, 15); said = out.communicate(timeout=30)[0].decode()
+        assert "da-outra" not in said, said
+        os.environ["HOME"] = home2
+    check("outro repositório: pasta do mesmo dono e liberada vai; a outra worktree do projeto vira o espelho; de outro dono, segredo e escrita ficam", other_repos)
     def versions():  # versão pedida e que falta lá: fica antes de ir. Vale para qualquer programa
         node, iron, cache = home / "apps/node/v24.24.0/bin", home / "apps/ferro/3.1.4/bin", state / "mac-tools.json"
         tool(node / "node", "echo daqui\n"); tool(iron / "ferro", "echo daqui\n"); tool(bin_ / "node", "echo solto\n"); (node / "npm").write_text("#!/usr/bin/env node\n"); (node / "npm").chmod(0o755)

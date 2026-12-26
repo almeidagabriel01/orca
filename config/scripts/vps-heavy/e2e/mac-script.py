@@ -256,6 +256,7 @@ exec sleep 60
         (out_dir / "pontos/.env").write_text("A=1\n"); os.symlink(t, repo / ".git/fora")
         for p in (f"{repo}/../fora/pontos/.env", "../fora/pontos/.env", "./agent/../../fora/pontos/.env"): stays("parece segredo", *sh(f"sh check.sh; cat {p}"))
         stays("não troca", *sh("R=$HOME/repo; sh check.sh; cat $R/../fora/pontos/dado.txt")); stays("não vai no espelho", "bash", script("pontos/b.sh", "sh check.sh; cat ../fora/pontos/dado.txt\n"))
+        (repo / "fora/pontos").mkdir(parents=True); (repo / "fora/pontos/dado.txt").write_text("da-worktree\n"); stays("mais de um arquivo", *sh("sh check.sh; cat ../fora/pontos/dado.txt; cd agent && cat ../fora/pontos/dado.txt")); shutil.rmtree(repo / "fora")
         goes(*sh("sh check.sh; cat agent/../agent/a.txt; git log HEAD..HEAD; ls ..")); (repo / ".git/fora").unlink()
     check("arquivo de fora citado com `..` vai junto; segredo e forma que não dá para trocar ficam", dotted)
     def other_repos():  # pasta de outro repositório: só do mesmo dono e liberado, só para leitura; a outra worktree do projeto vira o espelho
@@ -272,18 +273,30 @@ exec sleep 60
             p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", "-c", c], cwd=a, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True); CHILDREN.append(p)
             out, err = p.communicate(timeout=60); assert (p.returncode, out.decode()) == (rc, want), (c, p.returncode, out, err.decode()[-900:]); return err.decode()
         go_(f"sh check.sh; D={kin}/d/e; cat $D/x.txt; ls $D; echo novo > $PWD/saida; date > /dev/null", "test mac \nb\nx.txt\n")
-        for c in (f"ls {locked}/d/e", f"ls {kin}", f"cd {kin} && ls", f"cat {kin}/d/e/x.txt; ls {kin}"): assert "outro repositório git" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        for c in (f"ls {locked}/d/e", f"ls {kin}", f"cd {kin} && ls", f"cat {kin}/d/e/x.txt; ls {kin}"): assert "repositório git" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
         for c in (f"ls {far_}/d/e", f"cd {far_} && sh check.sh"): assert why_("sh check.sh; " + c), c
         for c in (f"cat {far_}/d/e/x.txt", f"cat {home}/p/outro/nota.txt", f"cat {kin}/d/atalho.txt"): assert "outro dono" in (why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
         assert "grava em" in why_(f"sh check.sh; ls {kin}/d/e; echo x > {kin}/d/e/n.txt")
-        (kin / "d/e/.env").write_text("A=1\n"); assert "segredo" in why_(f"sh check.sh; ls {kin}/d/e"); (kin / "d/e/.env").unlink(); (kin / "d/e/k.txt").write_text(KEY); r = why_(f"sh check.sh; ls {kin}/d/e"); assert "parece chave" in r and KEY not in r
+        (kin / "d/e/.env").write_text("A=1\n"); assert "segredo" in why_(f"sh check.sh; ls {kin}/d/e"); (kin / "d/e/.env").unlink(); (kin / "d/e/k.txt").write_text(KEY); r = why_(f"sh check.sh; ls {kin}/d/e"); assert "parece chave" in r and KEY not in r; (kin / "d/e/k.txt").unlink()
         go_(f"cd {wt} && sh check.sh && cat d/e/x.txt && echo r > saida-r", "test mac \nda-outra\n"); assert (wt / "saida-r").read_text() == "r\n" and not (a / "saida-r").exists()
-        go_(f"R={wt}; git -C $R rev-parse --show-prefix; (cd $R/d && cat e/x.txt); sh $R/check.sh", "\nda-outra\ntest mac \n")
+        go_(f"set -e; R={wt}; cd $R/d && cat e/x.txt; sh ../check.sh", "da-outra\ntest mac \n")
+        for c in (f"ls {wt}; npm run ve", f"cat d/e/x.txt; cd {wt} && sh check.sh", f"(cd {wt} && sh check.sh); npm run ve", f"cd {wt} && sh check.sh; cd - && npm run ve"): assert "repositório git" in (why_(c) or ""), (c, why_(c))
+        for r, body in ((a, "1"), (wt, "require('child_process').execSync('git push origin main')")): (r / "p.mjs").write_text(body); (r / "d/package.json").write_text('{"scripts": {"um": "ssh prod uptime", "dois": "./go.sh --prod", "tres": "eslint --fix .", "nada": null}}'); (r / "d/go.sh").write_text("ssh prod uptime\n")
+        for c in ("node p.mjs", "cd d && npm run um", "cd d && npm run dois", "cd d && npm run tres", "npm --prefix d run um"): assert re.search("publica|muda o código", why_(f"cd {wt} && sh check.sh; {c}") or ""), (c, why_(f"cd {wt} && sh check.sh; {c}"))
+        for r in (a, wt): (r / "p.mjs").unlink(); shutil.rmtree(r / "d/package.json", True); (r / "d/package.json").unlink(); (r / "d/go.sh").unlink()
         (wt / ".env").write_text("A=1\n"); w = f"cd {wt} && "
         for c, word in ((w + "cat .env", "segredo"), (w + "npm run sobe", "publica"), (w + "git push", "publica"), (w + f"ls {a}", "repositório git"), (w + f"cat {a}/check.sh; sh {a}/d/../check.sh; cat {far_}/check.sh", "outro dono")): assert re.search(word, why_(c) or ""), (c, why_(c))
         assert why_(w + "npm run ve") is None, why_(w + "npm run ve")
-        out = subprocess.Popen([str(SCRIPT), "--no-dedupe", "bash", "-c", f"cat d/e/x.txt; cd {wt} && sh check.sh"], cwd=a, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True); CHILDREN.append(out); time.sleep(15); os.killpg(out.pid, 15); said = out.communicate(timeout=30)[0].decode()
-        assert "da-outra" not in said, said
+        shutil.copy(kin / "package.json", kin / "d/e/package.json"); os.symlink(locked / "d/e", kin / "liga")
+        for c in (f"cd {kin}/d/e && npm run sobe", f"npm --prefix {kin}/d/e run sobe", f"npm --prefix {wt} run sobe", f"pnpm --dir={wt} sobe", f"pushd {wt} && npm run sobe", "npm --prefix . run -s sobe"): assert re.search("publica|repositório git", why_("sh check.sh; " + c) or ""), (c, why_("sh check.sh; " + c))
+        assert "outro repositório git" in why_(f"sh check.sh; ls {kin}/liga")
+        x, y = new(home / ".cache/c/x", "orca/roteiro-x"), new(home / ".cache/c/y", "orca-y/roteiro-y"); native_ = json.loads((state / "config/native.json").read_text()); (state / "config/native.json").write_text(json.dumps({**native_, "macMoveRepos": ["roteiro"]}))
+        for c in (f"ls {y}/d/e", "cat ../y/d/e/x.txt", f"cat {y}/d/e/x.txt"): assert re.search("outro (dono|repositório)", why_("sh check.sh; " + c, x) or ""), (c, why_("sh check.sh; " + c, x))
+        (state / "config/native.json").write_text(json.dumps(native_))
+        deep, solo, rival = new(home / "p/dono/grupo/n", "orca/roteiro-n"), new(home / "p/solo", "orca/roteiro-s"), new(home / "p/rival/z", "orca/roteiro-r")
+        for cwd in (deep, solo, a): assert "outro dono" in (why_(f"sh check.sh; cat {rival}/d/e/x.txt", cwd) or ""), (cwd, why_(f"sh check.sh; cat {rival}/d/e/x.txt", cwd))
+        assert why_(f"sh check.sh; ls {a}/d/e; cat {a}/d/e/x.txt", deep) is None, why_(f"sh check.sh; ls {a}/d/e", deep)
+        (kin / "d/roda.sh").write_text("echo x > $(dirname $0)/novo.txt\n"); assert "grava em" in (why_(f"sh check.sh; sh {kin}/d/roda.sh") or ""), why_(f"sh check.sh; sh {kin}/d/roda.sh")
         os.environ["HOME"] = home2
     check("outro repositório: pasta do mesmo dono e liberada vai; a outra worktree do projeto vira o espelho; de outro dono, segredo e escrita ficam", other_repos)
     def versions():  # versão pedida e que falta lá: fica antes de ir. Vale para qualquer programa
@@ -292,9 +305,12 @@ exec sleep 60
         path = {"PATH": f"{node}:{iron}:{env['PATH']}"}; there = home / ".gerente/x"
         for c in ("node a.js", "npm test", f"{node}/node a.js", f"export PATH={node}:$PATH; node a.js"): stays("node 24: o pedido fixa", *sh(c + "; sh check.sh"), extra=path if c[0] == "n" else {})
         stays("ferro 3: o pedido fixa", *sh("ferro; sh check.sh"), extra=path); goes("sh", "check.sh", extra=path); goes(*sh("node a.js; sh check.sh"))
-        cache.unlink(); real = g["mac_ssh"]; asked = []
+        assert not s["mac_source"](s["native_conf"](), ["sh", "check.sh"], {"cwd": str(repo), "argv": ["sh", "check.sh"], "command": "x"})["hidden"]
+        g["SENT"].clear(); os.environ.update(path); src = lambda *c, **x: s["mac_source"](s["native_conf"](), list(c), {"cwd": str(repo), "argv": list(c), "command": " ".join(c), **x}, w, explicit=True)
+        w = []; assert {"ferro", "node"} <= set(src("sh", "check.sh")["hidden"]), "chamado por dentro, o verde não vale"; assert src(*sh("ferro; sh check.sh")) and not src(*sh("ferro; sh check.sh"), auto=True) and "ferro 3" in w[-1], w
+        g["SENT"].clear(); os.environ.update(env); cache.unlink(); real = g["mac_ssh"]; asked = []
         g["mac_ssh"] = lambda *a: asked.append(1) or subprocess.CompletedProcess(a, 255, b"", b"")
-        try: assert s["mac_fit"](s["native_conf"](), "mac-fake", [("node", "24.1.0", "", "path")]) == ([], {}, "", "") and asked and not cache.exists(), "sem resposta não é falta"
+        try: assert s["mac_fit"](s["native_conf"](), "mac-fake", [("node", "24.1.0", "", "path")]) == ([], {}, "", "", None) and asked and not cache.exists(), "sem resposta não é falta"
         finally: g["mac_ssh"] = real
         for v in ("23.9.0", "24.9.0", "24.10.0"): tool(there / f"v{v}/a/bin/node", f"echo la {v}\n")
         far(sh("node a.js; sh check.sh"), "la 24.10.0\ntest mac \n", **path); far(sh(f"{node}/node a.js; sh check.sh"), "la 24.10.0\ntest mac \n")

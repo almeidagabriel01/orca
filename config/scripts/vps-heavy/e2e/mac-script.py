@@ -10,9 +10,9 @@ KEY = "-".join(("sk", "ant", "api03", "Zk3" * 12))  # montada aqui: não é chav
 FAILED, CHILDREN = [], []
 
 def check(name, fn):
-    if len(sys.argv) > 2 and sys.argv[2] not in name: return
+    if len(sys.argv) > 2 and not re.search(sys.argv[2], name): return
     try: fn(); print("PASS " + name, flush=True)
-    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[:700]}", flush=True)
+    except Exception as e: FAILED.append(name); print(f"FAIL {name}: {type(e).__name__}: {str(e)[-1500:]}", flush=True)
 
 def tool(path, body):
     path.parent.mkdir(parents=True, exist_ok=True); path.write_text("#!/usr/bin/env bash\n" + body); path.chmod(0o755)
@@ -182,7 +182,9 @@ exec sleep 60
         big = f"const token = '{KEY}'\n" + "// x\n" * 230000; (repo / "big.ts").write_text(big); head, end = "a = '-----BEGIN PRIVATE KEY-----'\n", "b = '-----END PRIVATE KEY-----'\n"; (repo / "pem.ts").write_text(head + end); git("add", "-A"); git("commit", "-qm", "vaza")
         (repo / "local.json").write_text(json.dumps({"access_token": KEY})); own = s["mac_plan"](s["native_conf"](), ["bash", "le.sh"], str(repo), str(repo)); assert not own[0] or not own[0]["own"], own; (repo / "local.json").unlink()
         r = repo / "test-results-velho"; r.mkdir(); (r / "t.json").write_text(json.dumps({"access_token": KEY})); own = s["mac_plan"](s["native_conf"](), ["bash", "../le.sh"], str(repo), str(r)); assert not own[0] or not own[0]["own"], own; shutil.rmtree(r)
+        (repo / "big.ts").write_text(big + "// comentário\n"); goes("sh", "check.sh")  # passa de 1 MB, e a chave é a do commit
         (repo / "big.ts").write_text(big + "const outro_token = 'Zk3Qw8Qw8Qw8Qw8Qw8'\n"); held("chave nova depois de 1 MB", "sh", "check.sh"); git("checkout", "-q", "big.ts")
+        (repo / "duas.ts").write_text("const senha =\n  ''\nconst token = 'S3nh4Velha9'\nconst a = [\n  'S3nh4R34lBoa'\n]\n"); git("add", "-A"); git("commit", "-qm", "duas"); (repo / "duas.ts").write_text("const senha =\n  'S3nh4R34lBoa'\nconst a = [\n  ''\n]\n"); held("par novo de linhas", "sh", "check.sh"); (repo / "duas.ts").write_text("const senha =\n\n  'S3nh4R34lBoa'\nconst token = 'S3nh4Velha9'\n"); held("valor novo embaixo do nome commitado", "sh", "check.sh"); git("reset", "-q", "--hard", "HEAD~1")
         (repo / "pem.ts").write_text(head + end + "c = '" + "aB3d" * 20 + "'\n"); held("corpo da chave fora do bloco", "sh", "check.sh"); git("checkout", "-q", "pem.ts")
         for n in ('a"b.ts', " a.ts", os.fsdecode(b"z\xff.ts")): q = repo / n; q.write_text("x\n"); goes("sh", "check.sh"); q.write_text(f"token={KEY}\n"); held("nome estranho", "sh", "check.sh"); q.unlink()
         d = out_dir / "nulo"; d.mkdir(); c = ("npx", "vitest", "run", "--root", str(d))
@@ -328,9 +330,9 @@ exec sleep 60
         err = far(sh("sh check.sh; echo FAIL src/a.test.ts; exit 1"), "test mac \nFAIL src/a.test.ts\n", rc=1); assert "rodou no Mac" in err and not (state / "mac-bad.json").exists(), err
     check("teste que falha no Mac é o resultado, na hora", test_failure)
     go, flag = state / "libera", t / "ja-foi"
-    def twice(body, name):  # no Mac acontece `body`; então a vaga daqui abre e o mesmo comando roda aqui
+    def twice(body, name, after="true"):  # no Mac acontece `body`; então a vaga daqui abre e o mesmo comando roda aqui
         go.unlink(missing_ok=True); flag.unlink(missing_ok=True)
-        return run("bash", script(name, f'cd {repo}\nif [ "${{HEAVY_STATE_DIR##*/}}" = inner ]; then touch "$ESTADO"/libera; {body}; fi\necho aqui\n'))
+        return run("bash", script(name, f'cd {repo}\nif [ "${{HEAVY_STATE_DIR##*/}}" = inner ]; then touch "$ESTADO"/libera; {body}; fi\n{after}\necho aqui\n'))
     def env_failure():
         tool(bin_ / "orca", f"""[ "$2" = lease ] || exit 0
 echo '{{"id":"j1","status":"waiting"}}'
@@ -374,6 +376,82 @@ exec sleep 60
         assert code == 0 and out.endswith("aqui\n") and "macBackMaxMB" in events("mac-redo")[-1]["why"], (code, out, err[-900:])
         (state / "mac-bad.json").unlink()
     check("verde cujo produto passa do limite da volta roda aqui, com o motivo no registro", too_big)
+    def secret_reader():  # lê um segredo que não viaja: uma ida basta, para o comando e para qualquer outro que rode o mesmo programa
+        (repo / "agent/scripts").mkdir(); (repo / "agent/scripts/avalia.py").write_text("import pathlib\npathlib.Path(__file__).parent.parent.joinpath('.env').read_text()\n"); (repo / "agent/scripts/outro.py").write_text("print(1)\n"); (repo / "agent/.env").write_text("X=1\n")
+        for x in (["add", "agent/scripts"], ["commit", "-qm", "avalia"]): subprocess.run([*GIT, "-C", str(repo), *x], check=True)
+        (state / "mac-bad.json").unlink(missing_ok=True); n = len(events("mac-redo")); code, out, err = twice("python3 agent/scripts/outro.py; python3 agent/scripts/avalia.py; echo areas=$?", "le1.sh"); assert code == 0 and out.endswith("aqui\n") and len(events("mac-redo")) == n + 1, (code, out, err[-900:])
+        marks = json.loads((state / "mac-bad.json").read_text()); assert all("segredo que não vai ao Mac" in v["why"] for v in marks.values()) and len(marks) == 2, marks
+        held_by = lambda *c: (g["SENT"].clear(), s["mac_marked"](s["mac_elig"](s["native_conf"](), list(c), {"cwd": str(repo), "argv": list(c), "command": " ".join(c)})[0]))[1]
+        assert "segredo que não vai" in (held_by("bash", script("le2.sh", f"cd {repo}/agent\npython3 scripts/avalia.py --outra\n")) or "") and held_by("bash", script("le3.sh", f"cd {repo}\npython3 agent/scripts/outro.py\n")) is None
+        (state / "mac-bad.json").unlink(); (repo / "agent/.env").unlink(); subprocess.run([*GIT, "-C", str(repo), "reset", "-q", "--hard", "HEAD~1"], check=True)
+    check("programa que lê segredo daqui: uma ida só, e os comandos que o rodam ficam", secret_reader)
+    def learns():  # a mensagem de falta que o próprio teste imprime nos dois hosts deixa de repetir o verde
+        bad, normal = state / "mac-bad.json", state / "mac-normal.json"; bad.unlink(missing_ok=True); normal.unlink(missing_ok=True)
+        (repo / "agent/diz.py").write_text(f"import os, sys\nmac = os.environ['HEAVY_STATE_DIR'] == {str(inner)!r}\nfor _ in range(int(sys.argv[1 if mac else 2])): print('# bash: agent/' + 'a.txt: No such file or directory')\n")
+        for x in (["add", "agent/diz.py"], ["commit", "-qm", "diz"]): subprocess.run([*GIT, "-C", str(repo), *x], check=True)
+        def go_(name, there, here):  # (repetiu aqui?, marcas)
+            n = len(events("mac-redo")); code, out, err = twice("true", name, after=f"python3 agent/diz.py {there} {here}"); assert code == 0, (out, err[-900:])
+            return len(events("mac-redo")) - n, bad.exists() and [k for k in json.loads(bad.read_text()) if name in k]
+        assert go_("so-la.sh", 1, 0)[0] == 1 and "so-la.sh" in bad.read_text() and not normal.exists(); bad.unlink()  # a falta era real
+        n = go_("igual.sh", 1, 1); assert n[0] == 1 and not n[1], n; assert go_("igual.sh", 1, 1)[0] == 0 and go_("parecido.sh", 1, 1)[0] == 0  # o comando aprendeu, e o repositório também: o arquivo é versionado
+        assert go_("a-mais.sh", 2, 1)[0] == 1; bad.unlink(missing_ok=True); normal.unlink()  # uma vez a mais que aqui: falta de verdade no meio
+        # sem job: o que pode e o que não pode ser aprendido
+        conf, me, top = s["native_conf"](), "example.invalid/orca/roteiro  x", str(repo); other = me[:-1] + "y"; enoent = "x: %s: No such file or directory\n"
+        why = lambda rc, said, job=me, cwd=top: s["mac_env_why"](rc, said, {"mirrorPath": "/m", "top": top, "written": job}, cwd)
+        def learn(said, there="", cwd=top): normal.unlink(missing_ok=True); s["env_learn"](conf, me, s["env_notes"](said, top, cwd), s["env_notes"](there, top, cwd)); return normal.read_text()
+        line = enoent % "agent/a.txt"; learn(line); assert not why(0, line) and why(1, line) and why(0, line, other) and why(0, line * 2)  # só o histórico daqui: vale para o verde deste comando
+        learn(line, line); assert not why(1, line) and not why(0, line, other) and why(0, line, other, str(repo / "..")) == "" and why(0, line, "outro/repo  x")
+        solto = repo / "agent/solto.json"; solto.unlink(missing_ok=True); learn(enoent % "agent/solto.json"); solto.write_text("1"); assert why(0, enoent % "agent/solto.json")  # não existia aqui quando saiu: hoje a falta é real
+        learn(enoent % "agent/solto.json", enoent % "agent/solto.json"); assert not why(0, enoent % "agent/solto.json") and why(0, enoent % "agent/solto.json", other); solto.unlink()  # não versionado: só o comando
+        (repo / "ign/agent").mkdir(parents=True); (repo / "ign/agent/a.txt").write_text("1"); learn(line, line); assert not why(0, line) and why(0, line, other); shutil.rmtree(repo / "ign")  # `cd ign` no job daria a mesma mensagem
+        learn("git: command not found\n" * 2, "git: command not found\n"); assert not why(0, "git: command not found") and why(0, "git: command not found", other)
+        for f in (".ssh/config", "agent/.env"):
+            (repo / f).parent.mkdir(exist_ok=True); (repo / f).write_text("X=1\n"); learn(enoent % f, enoent % f); assert why(0, enoent % f).endswith("segredo que não vai ao Mac"), f; (repo / f).unlink()
+        shutil.rmtree(repo / ".ssh"); assert learn("API key not set", "API key not set").strip() == "{}"
+        text = learn("base S3nha9x: ENOSPC", "base S3nha9x: ENOSPC"); assert text != "{}" and "nha" not in text and not why(1, "base S3nha9x: ENOSPC") and why(1, "outra: ENOSPC")
+        learn(line, line); b = json.loads(normal.read_text()); [v.update(until=time.time() - 1) for v in b.values()]; normal.write_text(json.dumps(b)); assert why(0, line)
+        normal.unlink(); subprocess.run([*GIT, "-C", str(repo), "reset", "-q", "--hard", "HEAD~1"], check=True)
+    check("mensagem de falta que sai igual aqui, com verde, é normal: aprende e não repete mais", learns)
+    def path_folders():  # pastas do PATH e listas do pedido: nada segura pelo caminho, e o que não vai não some calado
+        def plan(*c, **x):
+            g["SENT"].clear(); os.environ.update({k: v.replace("+", env["PATH"]) for k, v in x.items()}); w = []
+            try: return s["mac_source"](s["native_conf"](), list(c), {"cwd": str(repo), "argv": list(c), "command": " ".join(c)}, w) or w[0]
+            finally: [os.environ.pop(k) for k in x if k != "PATH"]; os.environ["PATH"] = env["PATH"]
+        d = lambda n: ((out_dir / n).mkdir(), out_dir / n)[1]
+        goes_ = lambda *c, **x: isinstance(plan(*c, **x), dict); ls = sh("ls; sh check.sh")
+        closed = d("fechada"); closed.chmod(0o311); ok = goes_("sh", "check.sh", PATH=f"{closed}:+"); closed.chmod(0o755); assert ok
+        stub = d("falsos"); tool(stub / "ls", "echo falso"); r = plan(*ls, PATH=f"{stub}:+"); assert str(stub) in r["files"], r
+        (stub / "x").write_bytes(b"\x7fELF"); r = plan(*ls, PATH=f"{stub}:+"); assert isinstance(r, str) and r.startswith("ls, "), r  # lá responderia o ls de verdade
+        r = plan(*sh("echo ls --modo=ls; cd ls 2>/dev/null; sh check.sh"), PATH=f"{stub}:+"); assert isinstance(r, dict) and r["hidden"] == ["ls"], r  # não o chama: a pasta só fica de fora
+        assert goes_(*ls, PATH=f"+:{stub}")  # no fim do PATH, o ls daqui já é o do sistema
+        os.rename(stub / "ls", stub / "so-meu"); assert goes_("sh", "check.sh", PATH=f"{stub}:+"); r = plan(*sh("so-meu; sh check.sh"), PATH=f"{stub}:+"); assert isinstance(r, str) and r.startswith("so-meu, "), r
+        node = out_dir / "node/v24.24.0/bin"; node.mkdir(parents=True); tool(node / "ls", ""); (node / "node").write_bytes(b"\x7fELF"); (node / "node").chmod(0o755); assert goes_(*ls, PATH=f"{node}:+")  # Node instalado: vale o de lá
+        ign = repo / "saida-bin"; ign.mkdir(); tool(ign / "ls", "echo falso"); (ign / ".env").write_text("X=1\n"); r = plan(*ls, PATH=f"{ign}:+"); assert isinstance(r, str) and r.startswith("ls, "), r; shutil.rmtree(ign)
+        (repo / "bin").mkdir(); tool(repo / "bin/solta", "git push origin main"); r = plan("solta", PATH=f"{repo}/bin:+"); assert isinstance(r, str) and "PATH" not in r, r; assert goes_("sh", "check.sh", PATH=f"{repo}/bin:+"); shutil.rmtree(repo / "bin")
+        near = d("vizinhos"); (near / "build.py").write_text(f"open('{home}/outro-git/a')\n"); script("vizinhos/run.sh", "echo build\n"); (near / "viz.py").write_text("print(1)\n"); tool(near / "usa.py", ""); (near / "usa.py").write_text("#!/usr/bin/env python3\nimport viz\n")
+        subprocess.run(["git", "init", "-q", str(home / "outro-git")], check=True); (home / "outro-git/a").write_text("a")
+        assert goes_("bash", str(near / "run.sh")) and goes_("sh", "check.sh", PATH=f"{near}:+"); r = plan("usa.py", PATH=f"{near}:+"); assert not any(x.startswith("..") for x in r["own"]), r["own"]
+        fat = [d(f"gorda{i}") for i in range(12)]; [(f / "g").write_bytes(b"x" * (19 << 20)) for f in fat]; r = plan("sh", "check.sh", PATH=":".join(map(str, fat)) + ":+"); assert isinstance(r, dict) and len(r["files"]) * 19 <= s["native_conf"]()["macMaxMB"], r; [shutil.rmtree(f) for f in fat]
+        mods = d("libs/node_modules") if (out_dir / "libs").mkdir() is None else 0; (mods / "foo.js").write_text("1\n"); assert str(mods) in plan("sh", "check.sh", NODE_PATH=f"{mods}:/nada")["files"] and goes_("sh", "check.sh", DADOS="/tmp:/nada")
+        big = d("dados"); (big / "g").write_bytes(b"x" * (21 << 20)); assert "macFolderMaxMB" in plan("sh", "check.sh", DADOS=f"{big}:/nada"); shutil.rmtree(big)
+        assert "CONTA" in plan("sh", "check.sh", CONTA="/tmp:/a1b2c3d4e5f6a7b8c9d0e1f2") and "ALVO" in plan("sh", "check.sh", ALVO="/tmp:/10.0.0.5:80")
+        ids = s["programs"](f"cd agent; python3 scripts/avalia.py {repo}/web/src/index.ts", [str(repo)]); assert s["same_program"]("agent/scripts/avalia.py", ids) and s["same_program"]("web/src/index.ts", ids) and not s["same_program"]("api/src/index.ts", ids), ids
+    check("pasta do PATH que não vai não segura o job, só o programa dela que ele chama", path_folders)
+    def stand_in():  # chamado por dentro de um programa: só lá se vê, e o verde de outro programa não vale
+        own = out_dir / "do-pedido"; tool(own / "medidor", "echo daqui"); (own / "x").write_bytes(b"\x7fELF"); (own / "x").chmod(0o755); tool(bin_ / "medidor", "echo do sistema"); (state / "mac-bad.json").unlink(missing_ok=True)
+        (repo / "agent/usa.py").write_text("import subprocess, sys\nprint(subprocess.run([sys.argv[1]], capture_output=True, text=True).stdout)\n")
+        for x in (["add", "agent/usa.py"], ["commit", "-qm", "usa"]): subprocess.run([*GIT, "-C", str(repo), *x], check=True)
+        def go_(name, prog):
+            n = len(events("mac-redo")); go.unlink(missing_ok=True); flag.unlink(missing_ok=True); a = script(name, f'cd {repo}\nif [ "${{HEAVY_STATE_DIR##*/}}" = inner ]; then touch "$ESTADO"/libera; fi\npython3 agent/usa.py {prog}\n')
+            code, out, err = run("bash", a, PATH=f"{own}:{env['PATH']}"); assert code == 0, (code, out, err[-900:]); return len(events("mac-redo")) - n, out, err
+        n, out, err = go_("chama.sh", "medidor"); assert n == 1 and "daqui" in out and "do sistema" not in out and s["NOT_SENT"] in str(json.loads((state / "mac-bad.json").read_text())), (n, out, err[-900:])
+        tool(own / "git", f"exec {shutil.which('git')} \"$@\"\n"); n, out, err = go_("nao-chama.sh", "true"); assert n == 0, (n, out, err[-900:]); (own / "git").unlink()  # a fila de lá chama git, e o job não
+        g["SENT"].clear(); os.environ["PATH"] = f"{own}:{env['PATH']}"; w = []; c = sh('python3 -c "x=[\'bash\', \'-lc\', 1]"; sh check.sh')
+        try: assert s["mac_source"](s["native_conf"](), c, {"cwd": str(repo), "argv": c, "command": " ".join(c)}, w) is None and "shell de login" in w[0], w
+        finally: os.environ["PATH"] = env["PATH"]; g["SENT"].clear()
+        for x, hit in (("bash -euo pipefail -lc 'x'", 1), ("zsh --login x", 1), ('export PATH="/opt/homebrew/bin:$PATH"', 1), ('eval "$(brew shellenv)"', 1), ('PATH="$(brew --prefix)/bin:$PATH"', 1), ("bash scripts/x.sh -l", 0), ("bash -c 'ls -l'", 0), ('export PATH="$HOME/.local/bin:$PATH"', 0), ("bash -euo pipefail -c 'x'", 0)): assert bool(s["LOGIN_SHELL"].search(x)) == bool(hit), x
+        (bin_ / "medidor").unlink(); (state / "mac-bad.json").unlink(); subprocess.run([*GIT, "-C", str(repo), "reset", "-q", "--hard", "HEAD~1"], check=True)
+    check("programa do PATH que não foi ao Mac: outro não responde calado no lugar dele", stand_in)
     def killed_there():
         code, out, err = twice("kill -9 $$", "morto.sh"); assert code == 0 and out.endswith("aqui\n") and "sinal 9" in err, (code, out, err[-900:])
     check("morto por falta de memória no Mac: repete aqui", killed_there)

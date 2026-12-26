@@ -2,12 +2,12 @@
 abre, prazo pela estimativa, commits no pacote daqui, um download por repositório, `ls` com o tempo e fim do processo do lado do Mac.
 Limpeza dos espelhos: teto total, limite por repositório, nunca um em uso, espelho que sumiu e sobra de preparo morto.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-preparo.py [caminho do vps-heavy [parte]]; sem parte, todas juntas."""
-import fcntl, json, os, runpy, shutil, signal, subprocess, sys, tempfile, time
+import fcntl, json, os, runpy, shutil, signal, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
 GIT = ["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid"]
-PARTS = ("pacote", "prazo", "livre", "abriu", "larga", "presa", "teto", "sobra"); SLOW = 25
+PARTS = ("pacote", "prazo", "livre", "abriu", "larga", "presa", "teto", "sobra", "rota"); SLOW = 25
 FAILED = []
 def ok(name, cond, extra=""):
     print(f"{'PASS' if cond else 'FAIL'} {name}" + ("" if cond else f" {str(extra)[:700]}"), flush=True)
@@ -165,6 +165,21 @@ def main(t, part):
         for k in kids: os.kill(int(k), signal.SIGKILL)
         ok("ssh morto por fora: o git do lado do Mac também termina", kids and until(lambda: not slow_alive(), 5), (kids, slow_alive()))
 
+    def rota():  # rota longa que perde pacote: o controle comum freia a cada perda, e o envio leva vinte vezes mais
+        real = shutil.which("ssh", path=env["PATH"].split(":", 1)[1]); cfg = t / "ssh.cfg"; cfg.write_text("Host *\n")
+        free, few = t / "cc", t / "cc-sem"; free.write_text("reno cubic bbr\n"); few.write_text("reno cubic\n")
+        (bin_ / "ssh").write_text(f'#!/bin/sh\n[ "$1" = -G ] && exec {real} -F {cfg} "$@"\necho "$*" >> {t}/ssh.log\nexit 1\n')
+        opts = s["send_opts"]; got = opts("mac-fake", str(free)); ok("com bbr liberado, o envio pede bbr", "ProxyUseFdpass=yes" in got and "bbr" in " ".join(got), got)
+        ok("sem bbr nesta máquina: o ssh de sempre", opts("mac-fake", str(few)) == [] and opts("mac-fake", str(t / "nada")) == [])
+        for line in ("ProxyJump outro", "ProxyCommand nc %h %p"): cfg.write_text(f"Host *\n  {line}\n"); ok(f"{line.split()[0]} do dono fica como está", opts("mac-fake", str(free)) == [])
+        cfg.write_text("Host *\n"); s["send_opts"] = lambda alias: opts(alias, str(free))
+        with tempfile.TemporaryFile() as pack: s["prep_ssh"]("mac-fake", {"timeout": 9}, pack, time.time() + 9)
+        ok("o envio do preparo usa essa conexão", "ProxyUseFdpass=yes" in (t / "ssh.log").read_text(), (t / "ssh.log").read_text()[:300])
+        with socket.create_server(("127.0.0.1", 0)) as srv:
+            a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM); subprocess.run([sys.executable, "-c", s["SEND_BY"], "127.0.0.1", str(srv.getsockname()[1]), "reno"], stdout=b, check=True, timeout=20)
+            c = socket.socket(fileno=socket.recv_fds(a, 1, 1)[1][0]); peer, _ = srv.accept(); c.sendall(b"oi"); cc = c.getsockopt(socket.IPPROTO_TCP, socket.TCP_CONGESTION, 16).rstrip(b"\0")
+            ok("o ssh recebe a conexão pronta, com o controle pedido", peer.recv(2) == b"oi" and cc == b"reno" and c.getblocking(), cc)
+
     root = t / "mirrors"
     def hold(k): return s["try_lock"](f"{state}/mirror-{k.replace('/', '-')}.lock")
     def many(n):  # n espelhos do repositório, do mais antigo (s0) ao mais novo, parados há horas
@@ -225,7 +240,7 @@ def main(t, part):
         lim = lambda k: s["prep_limit"](conf, {**x, "setupS": 1}, k); ok("espelho que vai instalar tem prazo de preparo frio, mesmo com a estimativa de um quente", lim(f"{key}/s0") == lim(f"{key}/s7") == min(conf["macPrepTimeoutS"], 3 * conf["macColdS"]), (lim(f"{key}/s0"), lim(f"{key}/s7")))
         settled(); d, why = mirror(); ok("o espelho limpo continua servindo", d and git("-C", d, "rev-parse", "HEAD") == git("-C", repo, "rev-parse", "HEAD"), why)
 
-    try: {"teto": teto, "sobra": sobra, "pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "larga": larga, "presa": presa}[part]()
+    try: {"teto": teto, "sobra": sobra, "pacote": pacote, "prazo": prazo, "livre": livre, "abriu": abriu, "larga": larga, "presa": presa, "rota": rota}[part]()
     except Exception as e: ok(part, False, f"{type(e).__name__}: {e}")
     finally:
         for p in procs:

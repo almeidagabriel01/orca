@@ -7143,9 +7143,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         try: hold_link(hold["cwd"], hold["label"], me)
                         except Exception: pass
                     else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, {**ex, "asker": asker, **({"macBackAt": time.time()} if called else {})})
-                    if called:  # na frente, para tomar a vaga que o chamou; se foi o botão, na ordem de chegada
-                        rest = [p for p in read_order() if p != sme]; at = 0 if native_conf_or_def()["offload"] else next((i for i, p in enumerate(rest) if (load(p) or {}).get("queuedAt", 0) > start_t), len(rest))
-                        is_fast(load(me) or {}) or write_order([*rest[:at], sme, *rest[at:]]); rm(f"{MOVE}/{me}.back")
+                    if called:  # na frente, para tomar a vaga que o chamou; se foi o botão, na ordem de chegada (o prioritário o enqueue já pôs no lugar)
+                        off, rest = not native_conf_or_def()["offload"], [p for p in read_order() if p != sme]; at = 0 if not off else next((i for i, p in enumerate(rest) if (load(p) or {}).get("queuedAt", 0) > start_t), len(rest))
+                        is_fast(d := load(me) or {}) or off and is_top(d) or write_order([*rest[:at], sme, *rest[at:]]); rm(f"{MOVE}/{me}.back")
                     lane = (load(me) or {}).get("lane") or ""
                     dedupe_enqueue(me, dd)
                     break

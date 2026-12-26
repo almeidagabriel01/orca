@@ -145,8 +145,8 @@ def main(t):
 
     # de ponta a ponta: uma vaga em cada host, a daqui ocupada
     orca.button(True); procs = []
-    def run(*a, here=False):
-        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", *(["--here=teste"] if here else []), "--", "bash", "scripts/build.sh", *a], cwd=repo, env=env,
+    def run(*a, here=False, prio=False):
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", *(["--here=teste"] if here else []), *(["--priority"] if prio else []), "--", "bash", "scripts/build.sh", *a], cwd=repo, env=env,
                              stdout=subprocess.DEVNULL, stderr=open(t / f"{a[0]}.err", "wb"), start_new_session=True)
         procs.append(p); return p
     me = lambda p: s["load"](p.pid) or {}
@@ -170,6 +170,9 @@ def main(t):
         rc = b.wait(60) if not r.returncode else None; ok("desligado: o move-host do dono roda no Mac", rc == 0 and where("espera") not in ("", str(repo)), (r.stdout[-200:], r.stderr[-400:], err("espera")))
         orca.button(True); rc = c.wait(60) if until(lambda: c.poll() is not None, 60) else None
         ok("religado: quem entrou com o botão desligado vai na hora", rc == 0 and where("novo") not in ("", str(repo)), (me(c), err("novo")))
+        run("roda2", "fica"); until(lambda: where("roda2"), 60); e = run("entrega", prio=True)
+        ok("o prioritário espera no Mac", until(lambda: macjob(e).get("status") == "waiting" and me(e).get("macWaitAt"), 60), (me(e).get("macWhy"), err("entrega")))
+        orca.button(False); ok("e, desligado, volta na frente dos comuns", until(lambda: s["read_order"]() == [str(e.pid), str(x.pid)], 40), (e.pid, x.pid, s["read_order"]()))
     finally:
         for p in procs:
             if p.poll() is None: p.kill()

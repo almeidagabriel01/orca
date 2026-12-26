@@ -4372,12 +4372,126 @@ LOGIN_SHELL = re.compile(r"(?<![\w.-])(?:ba|z|k|da)?sh\b[\"',\s]+(?:-[\w-]*[oO][
 def linux_programs(d):  # programa compilado para cá não roda lá
     try: return any(x.is_file() and open(x.path, "rb").read(4) == b"\x7fELF" for x in os.scandir(d))
     except OSError: return True
-def node_at(d):  # a versão maior do Node instalado nesta pasta, pelo caminho; "": não é uma
-    m = re.search(r"node.*/v?(\d+)\.\d+\.\d+(?:/|$)", os.path.realpath(d))
-    return m[1] if m and os.access(os.path.join(d, "node"), os.X_OK) else ""
 def tools_in(d):  # {programa: caminho} de uma pasta do PATH
     try: return {x.name: x.path for x in os.scandir(d) if x.is_file() and os.access(x.path, os.X_OK)}
     except OSError: return {}
+# ---- versão de programa. A que o pedido fixa (pasta do PATH ou caminho com versão) tem de existir lá; a que o projeto declara só escolhe entre as que existem
+VER_DIR = r"(?i)(?:[a-z][\w+]*[-_@])?v?(\d+(?:\.\d+)+)(?:[-_+].*)?|[a-z][\w+-]*@(\d+)"
+def path_ver(p): return next((m[1] or m[2] for c in reversed(p.split("/")) if (m := re.fullmatch(VER_DIR, c))), "")
+def install_ver(d):  # a versão do programa instalado nesta pasta; "": não é instalação (cada host tem a sua)
+    r = os.path.realpath(d); v = path_ver(r); base = r.split(v)[0].lower() if v else ""
+    return v if v and (any(re.search(rf"(?<![a-z]){re.escape(x.lower())}(?![a-z])", base) for x in tools_in(d)) or linux_programs(d)) else ""
+def run_by(f):  # os programas que rodam quando este é chamado: o `npm` é um script do node, e um atalho de shell chama outro
+    try: raw = open(f, "rb").read(65536)
+    except OSError: return set()
+    m = re.match(rb"#!\s*(\S+)(?:[ \t]+(?:-\S+[ \t]+)*(\S+))?", raw)
+    if not m: return {os.path.basename(f)}
+    by = os.path.basename((m[2] if m[1].endswith(b"/env") and m[2] else m[1]).decode("utf-8", "replace"))
+    return {by} if not re.fullmatch(r"(?:ba|z|k|da)?sh", by) else {os.path.basename(f), *map(os.path.basename, called(raw.decode("utf-8", "replace")))}
+def called(code): return set(re.findall(CALLED + r"[\"']?([\w./@+-]+)", code))
+def same_major(want, v): return want.split(".")[0] == v.split(".")[0]
+def fits(want, v):  # `>=22 <25`, `^22.1`, `22 || 24`, `lts/*`. Só o número maior conta: é o que o outro host costuma ter diferente
+    n = int(v.split(".")[0]); ok = {">=": lambda x, _: n >= x, ">": lambda x, _: n >= x, "<=": lambda x, _: n <= x, "<": lambda x, rest: n < x or n == x and bool(rest.strip(".0"))}
+    return any(all(ok.get(o, lambda x, _: n == x)(int(x), rest) for o, x, rest in re.findall(r"(>=?|<=?)?[\s^~=v]*(?<![\d.])(\d+)((?:\.\d+)*)", part)) for part in want.split("||"))
+def declared(cwd, top):  # {programa: versão que o projeto declara}, a pasta mais perto primeiro
+    out, d = {}, cwd
+    while True:
+        for x in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+            m = re.fullmatch(r"\.(?:([a-z]+)-version|(n)vmrc|tool-versions)", x)
+            try: text = open(os.path.join(d, x), errors="ignore").read(1 << 20) if m or x == "package.json" else ""
+            except OSError: continue
+            if x == "package.json":
+                try: pack = json.loads(text)
+                except ValueError: continue
+                if not isinstance(pack, dict): continue
+                for k, v in [str(pack.get("packageManager") or "").split("+")[0].partition("@")[::2]] + [kv for y in ("volta", "engines") if isinstance(pack.get(y), dict) for kv in pack[y].items()]:
+                    if k and isinstance(v, str): out.setdefault(k, v)
+            elif m and x == ".tool-versions": [out.setdefault(w[0], w[1]) for l in text.splitlines() if len(w := l.split("#")[0].split()) > 1]
+            elif m and text.strip(): out.setdefault("node" if m[2] else m[1], text.split()[0])
+        if d == top or not under(d, [top]): return out
+        d = os.path.dirname(d)
+def tool_needs(texts, path, cwd, top):  # [(programa, versão, pasta daqui, de onde veio: "path", "cited", "hint" (no PATH, sem chamada à vista) ou "declared")]
+    needs, seen, calls = [], set(), set()
+    dirs = [d for d in path.split(":\0")[0].split(":") if d and not under(d, [top]) and install_ver(d)] if path else []
+    look = ":".join([path.replace("::", ":"), os.environ.get("PATH", "")]).strip(":")
+    for kind, _, code, here, *_ in texts:
+        if kind == "env": continue
+        for x in called(code):
+            f = next((p for b in dict.fromkeys((cwd, here)) if os.path.isfile(p := os.path.join(b, x))), None) if "/" in x else shutil.which(x, path=look) or next((p for b in dict.fromkeys((cwd, top)) if os.path.isfile(p := f"{b}/node_modules/.bin/{x}")), None)
+            if f: calls |= run_by(f)
+    for d in dirs:
+        for x, f in sorted(tools_in(d).items()):
+            if x in seen or run_by(f) & (tools_in(d).keys() - {x}): continue  # o `npm` da pasta do node não é o programa dela
+            seen.add(x); needs.append((x, install_ver(d), d, "path" if x in calls else "hint"))
+    for kind, shell, code, *_ in texts:
+        for m in ABS_PATH.finditer(code) if kind in ("cmd", "copy") and shell else ():
+            p = m[0].rstrip("/"); d = p if os.path.isdir(p) else os.path.dirname(p)
+            if under(p, [top]) or os.path.basename(d) != "bin" or not (v := install_ver(d)) or any(d == n[2] and n[3] == "cited" for n in needs): continue
+            for x in [os.path.basename(p)] if d != p else [x for x, f in tools_in(d).items() if x in calls]: needs.append((x, v, d, "cited"))
+    fixed = {n[0] for n in needs if n[3] != "hint"}
+    return needs + [(x, v, "", "declared") for x, v in (declared(cwd, top) if texts else {}).items() if x not in fixed and re.fullmatch(r"[\w.+-]+", x) and re.search(r"\d", v)]  # chamado ou não: a instalação dos pacotes usa a mesma versão em todo job do projeto
+MAC_TOOLS = r'''
+import json, os, re, shlex, subprocess, sys, time
+q = json.loads(sys.argv[1]); end = time.time() + q["s"]; progs = q["progs"]; home = os.path.expanduser("~")
+def ver(p): return next((m[1] or m[2] for c in reversed(p.split("/")) for m in [re.fullmatch(q["rx"], c)] if m), "")
+def login(c):
+    try: return subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-lc", c], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=max(1, end - time.time())).stdout
+    except (OSError, subprocess.SubprocessError): return ""
+raw = login("printf '\\001%s\\n' \"$PATH\"; for p in " + " ".join(map(shlex.quote, progs)) + "; do printf '\\001%s\\n' \"$(command -v \"$p\")\"; done")
+got = [x.split("\n")[0] for x in raw.split("\1")[1:]]
+if len(got) != len(progs) + 1: sys.exit(4)
+own, dirs = {}, {p: {} for p in progs}
+for p, f in zip(progs, got[1:]):
+    if not f.startswith("/"): own[p] = None; continue
+    v = ver(os.path.dirname(os.path.realpath(f)))
+    if not v: v = (re.search(r"\d+(?:\.\d+)+", login(shlex.quote(f) + " --version 2>&1")) or [""])[0]
+    own[p] = v
+# onde há programa instalado: o home e o prefixo de cada pasta do PATH. Sem lista de gerenciadores
+skip = {"node_modules", "site-packages", "include", "lib", ".git", ".Trash", "Containers", "Group Containers", "Mobile Documents"}
+todo = [(os.path.dirname(d), 0) for d in got[0].split(":") if d.startswith("/")]
+todo = [(d, 0) for d, _ in dict.fromkeys(todo) if d not in ("/", "/usr", home) and not d.startswith("/System")]
+try: todo += [(home + "/" + x, 1) for x in os.listdir(home) if x.startswith(".") and x not in skip and not re.search("(?i)caches?$", x)] + [(home + "/Library/Application Support", 1)]
+except OSError: pass
+seen, full = set(), True
+while todo:
+    if time.time() > end: full = False; break
+    d, n = todo.pop(0); r = os.path.realpath(d)
+    if r in seen: continue
+    seen.add(r)
+    try: subs = [x.name for x in os.scandir(d) if x.is_dir()]
+    except OSError: continue
+    v = ver(r)
+    if v and (os.path.basename(d) == "bin" or "bin" not in subs):
+        for p in progs:
+            if os.access(d + "/" + p, os.X_OK) and os.path.isfile(d + "/" + p): dirs[p][d] = v
+    if os.path.basename(d) == "bin" or n >= 7: continue
+    inside = [x for x in subs if x == "bin" or x not in skip and not re.search("(?i)caches?$", x) and not (v and n and "bin" in subs) and not os.path.isdir(d + "/" + x + "/.git")]
+    todo += [(d + "/" + x, n + 1) for x in inside]
+print(json.dumps({"own": own, "dirs": dirs, "full": full}))
+'''
+def mac_tools(conf, alias, progs):  # as versões que o Mac tem destes programas; None: não respondeu (não é o mesmo que faltar)
+    old = state_json("mac-tools.json"); hit = old if time.time() - old.get("t", 0) < conf["macExistsTtlS"] else {}
+    if not set(progs) <= set(hit.get("own") or {}):
+        ask = sorted({*progs, *(hit.get("own") or {})})
+        try: r = mac_ssh(conf, alias, MAC_TOOLS, {"progs": ask, "rx": VER_DIR, "s": conf["macCheckTimeoutS"] - 5}, None, conf["macCheckTimeoutS"]); hit = json.loads(r.stdout) if r.returncode == 0 else None
+        except (OSError, ValueError, subprocess.TimeoutExpired): hit = None
+        if not hit: return None
+        hit["t"] = time.time(); save(f"{Q}/mac-tools.json", json.dumps(hit))
+    return hit
+def mac_fit(conf, alias, needs):  # (pastas de lá para o começo do PATH, {pasta citada: a de lá}, o que falta e segura, o que falta e só anula um vermelho)
+    inv = mac_tools(conf, alias, sorted({n[0] for n in needs})) if needs else None
+    head, swap, lacks, hint = [], {}, "", ""
+    for prog, want, here, how in needs if inv else ():
+        own, ok = inv["own"].get(prog), (lambda v: fits(want, v)) if how == "declared" else (lambda v: same_major(want, v))
+        near = lambda d: (how != "declared" and inv["dirs"][prog][d].split(".")[:2] == want.split(".")[:2], [int(n) for n in inv["dirs"][prog][d].split(".")])
+        best = max((d for d, v in inv["dirs"].get(prog, {}).items() if ok(v)), key=near, default="")
+        if how == "declared" and own and ok(own): continue
+        if best: swap.setdefault(here, best) if how == "cited" else best in head or head.append(best)
+        elif how != "declared" and inv["full"] and own != "" and not (own and ok(own) and how != "cited"):
+            say = f"{prog} {want.split('.')[0]}: o pedido fixa esta versão, e ela falta no Mac" + (f" (lá é {own})" if own else "")
+            if how == "hint": hint = hint or say
+            else: lacks = lacks or say
+    return head, swap, lacks, hint
 def code_files(d): return [f for b, _, names in os.walk(d) for x in names if CODE_FILE.search(x) and not os.path.islink(f := os.path.join(b, x))]
 
 # ---- quem pode ir ao Mac: todo comando, menos o que cai num motivo da lista fechada de mac_plan ----
@@ -4561,7 +4675,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     tools = {}  # {programa: (caminho, por que não vai)} das pastas que o pedido pôs no PATH
     for k, p in dict.fromkeys((k, os.path.normpath(p)) for k, v in lists.items() for p in v.split(":") if p):  # a pasta em si nunca segura: o que não vai fica de fora
         texts.append(("env", True, f"{k}={p}", cwd, ""))
-        if KEEP_THERE.search(p) and (k == "PATH" or under(p, tops) or "/node_modules" not in p) or not under(p, [*tops, HOME, "/tmp"]) or under(p, [HOME + "/" + x for x in TOOL_DIRS]) or not os.path.isdir(p) or (node_at(p) if k == "PATH" else p in (HOME, "/tmp")): continue  # cada host tem o seu
+        if KEEP_THERE.search(p) and (k == "PATH" or under(p, tops) or "/node_modules" not in p) or not under(p, [*tops, HOME, "/tmp"]) or under(p, [HOME + "/" + x for x in TOOL_DIRS]) or not os.path.isdir(p) or (install_ver(p) if k == "PATH" else p in (HOME, "/tmp")): continue  # cada host tem o seu
         n, had, no = len(todo), set(seen), ""
         try:
             if under(p, tops): inside("env", f"{k}={p}", cwd)
@@ -4642,7 +4756,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     if why := text_stays(conf, " ".join(argv), texts, top, cwd, free): raise Stay(why)
     if any(os.path.relpath(p, top).startswith("../") for p in own): raise Stay("cita um arquivo de fora da worktree por um link")  # no Mac ele sairia do espelho
     return {"files": files, "own": {os.path.relpath(p, top): f for p, f in own.items()}, "dirs": sorted(dirs | {os.path.dirname(p) for p in outs if os.path.isdir(os.path.dirname(p)) and not under(p, tops)}),
-            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "spelled": spelled, "venvs": venvs, "steps": steps, "oldKeys": old_keys, "hidden": sorted(hidden), "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
+            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "spelled": spelled, "venvs": venvs, "steps": steps, "needs": tool_needs(texts, send.get("PATH", ""), cwd, top), "oldKeys": old_keys, "hidden": sorted(hidden), "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
 def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não onde estão os arquivos dele
     shell = [(k, c, h) for k, sh, c, h, _ in texts if sh and k != "env"]; mine = [src_args_out(c) for k, c, _ in shell if k != "repo"]
     mine.append(npm_bodies("\n".join(mine), cwd)); every = "\n".join([*mine, *(c for k, c, _ in shell if k == "repo")])
@@ -4729,6 +4843,11 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     key = f"{k} {rel} {job.get('command', '')}"  # o comando exato: a chave do histórico junta scripts diferentes
     install = install_plan(top, rel) + plan["steps"]
     if bare := unlocked(top, rel): return no(f"{bare}/node_modules: sem lockfile, não dá para instalar igual no Mac")
+    head_path, swap, lacks, hint = mac_fit(conf, peer["alias"], plan["needs"])
+    if lacks and not explicit: return no(lacks)
+    if head_path:  # pacote nativo compilado numa versão não abre em outra
+        say = "export PATH=" + ":".join(map(shlex.quote, head_path)) + ':"$PATH"; '; mark = " ".join(sorted(path_ver(d).split(".")[0] for d in head_path))
+        install = [i if i.get("venv") else {**i, "cmd": say + i["cmd"], "stamp": hashlib.sha1((i["stamp"] + mark).encode()).hexdigest()} for i in install]
     mkey = hashlib.sha1(k.encode()).hexdigest()[:12]  # espelhos do repo (vagas mkey/s0, s1...): qualquer worktree usa um livre
     stamp = " ".join(i["stamp"] for i in install)
     try: sim = bool(re.search(conf["macLockRx"], text))
@@ -4739,7 +4858,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     except (OSError, subprocess.SubprocessError): send_b = 0
     return {"progs": sorted(programs(text, [top, os.path.realpath(top)]))[:200], "peer": peer, "url": url, "top": top, "head": head, "text": text, "sendB": send_b, "rel": rel, "install": install, "key": mkey, "job": key,
             **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "spelled", "venvs", "hidden")}, "sim": sim, "argv": list(argv),
-            "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
+            "stamp": stamp, "tools": {"head": head_path, "swap": swap, "lacks": lacks or hint}, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
             "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get, "sendB": send_b})}
 
 def mac_heads(key): return [v["head"] for k, v in state_json("mac-setup.json").items() if k.startswith(key + "/s") and v.get("head")]  # commits que os espelhos deste repositório já receberam
@@ -4768,7 +4887,7 @@ def mac_subs(src, mirror, home="~"):  # [(como foi escrito aqui, caminho no Mac)
     pairs = [(t, mirror) for t in dict.fromkeys([src["top"], os.path.realpath(src["top"])])] + [(v, os.path.join(mirror, r, ".venv")) for v, r in src.get("venvs", {}).items() if not under(v, [src["top"], os.path.realpath(src["top"])])]
     pairs += [(f"{HOME}/{x}", f"{home}/{x}") for x in TOOL_DIRS] + [(p, f"{mirror}/.git/vh-extra{p}") for p in (HOME, "/private/tmp", "/tmp")]
     known = sorted(((f, b) for a, b in pairs for f in home_forms(a)), key=lambda x: -len(x[0]))
-    return sorted([*((f, subst(b, known)) for a, b in src.get("spelled", {}).items() for f in home_forms(a)), *known], key=lambda x: -len(x[0]))
+    return sorted([*((f, b) for a, b in src["tools"]["swap"].items() for f in home_forms(a)), *((f, subst(b, known)) for a, b in src.get("spelled", {}).items() for f in home_forms(a)), *known], key=lambda x: -len(x[0]))
 DOTTED = re.compile(r"(?<![\w.@+$}/~-])(?:[\w.@+-]+/)*\.\.(?:/[\w.@+-]+)+")  # relativo que sobe
 def straight(p):  # sem `..`, `.` nem `//`, se isso não muda o arquivo (um link no meio mudaria)
     n = os.path.normpath(p); return n if n != p.rstrip("/") and os.path.realpath(n) == os.path.realpath(p) else ""
@@ -5037,7 +5156,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
     peer = src["peer"]
     pairs = mac_subs(src, path, auto.get("home") or "~")
     return {"lock": lock, "target": {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": os.path.join(path, src["rel"]) if src["rel"] else path,
-                                     "mirrorPath": path, "top": src["top"], "roots": src["roots"], "own": sorted(src["own"]), "outs": src["outs"], "files": {p: True for p in src["files"]}, "news": src["news"], "written": src["job"], "progs": src["progs"], "hidden": src["hidden"], "sentAt": t0, "subs": pairs, "argv": [subst(a, pairs) for a in src["argv"]]}}
+                                     "mirrorPath": path, "top": src["top"], "roots": src["roots"], "own": sorted(src["own"]), "outs": src["outs"], "files": {p: True for p in src["files"]}, "news": src["news"], "written": src["job"], "progs": src["progs"], "hidden": src["hidden"], "tools": src["tools"], "sentAt": t0, "subs": pairs, "argv": [subst(a, pairs) for a in src["argv"]]}}
 
 def mark_native(me, note=None, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este
     d = load(me)
@@ -6404,22 +6523,15 @@ def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho
         return None, None
     return m["target"], m["lock"]
 
-def mac_node(alias, path):  # (pasta de lá com o Node da versão maior que o pedido pôs no PATH, o que falta lá)
-    v = next(filter(None, map(node_at, path.split(":"))), "")
-    if not v: return "", ""
-    look = " ".join((f"$HOME/.local/share/fnm/node-versions/v{v}.*/installation/bin", f"$HOME/Library/Application\\ Support/fnm/node-versions/v{v}.*/installation/bin", f"$HOME/.nvm/versions/node/v{v}.*/bin", f"$HOME/.volta/tools/image/node/{v}.*/bin", f"/opt/homebrew/opt/node@{v}/bin", f"/usr/local/opt/node@{v}/bin"))
-    try: r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias, "exec sh -c " + shlex.quote(f'for d in {look}; do [ -x "$d/node" ] && echo "$d"; done; echo; node -v')], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError): return "", ""
-    found, _, own = r.stdout.partition("\n\n") if not r.stdout.startswith("\n") else ("", "", r.stdout[1:])
-    if found: return max(found.split("\n"), key=lambda d: [int(n) for n in re.findall(r"\d+", d)]), ""
-    return "", "" if own.startswith(f"v{v}.") or r.returncode == 255 else f"node {v}"
 def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com este wrapper. No move-host do dono ele sobrevive. None: não foi, roda aqui
     # O wrapper continua dono do job: roda o mesmo argv no outro host e devolve saída e código.
     d = load(me) or {}
     pair = f"{pair_host()}:{me}:{int(time.time())}:{'auto' if auto else ''}"
     send, held = env_to_send(d); send = dict(send)  # valores só pela entrada do ssh: nunca na linha de comando. Só as pastas do PATH vão nela, antes do PATH de lá
-    path = send.pop("PATH", "").split(":"); at = path.index("") if "" in path else len(path); node, lacks = mac_node(req["alias"], ":".join(path[:at])) if at and not held else ("", "")
-    there = lambda ps: [shlex.quote(x) for p in ps if p and (x := subst(p, req.get("subs"))) != p]; head, tail = there(path[:at]) + [shlex.quote(node)] * bool(node), there(path[at:])  # pasta do sistema daqui não vale lá
+    path = send.pop("PATH", "").split(":"); at = path.index("") if "" in path else len(path); tools = req.get("tools") or {}
+    if not tools and at and not held: tools = dict(zip(("head", "_", "lacks", "hint"), mac_fit(native_conf_or_def(), req["alias"], tool_needs([], ":".join(path[:at]), d.get("cwd") or os.getcwd(), "/nao-e-pasta")))); tools["lacks"] = tools["hint"]
+    lacks = tools.get("lacks")
+    there = lambda ps: [shlex.quote(x) for p in ps if p and (x := subst(p, req.get("subs"))) != p]; head, tail = there(path[:at]) + [shlex.quote(x) for x in tools.get("head", [])], there(path[at:])  # pasta do sistema daqui não vale lá
     stand = f"{req['mirrorPath']}/.git/vh-hidden" if req.get("hidden") else ""
     path = ":".join([*head, '"$PATH"', *tail]) if head + tail else ""
     if req.get("subs"): send = {k: ":".join(subst(p, req["subs"]) for p in v.split(":")) if folder_list(k, v) else subst(v, req["subs"]) for k, v in send.items()}
@@ -6493,7 +6605,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
             if not MAC_SAID[0].endswith(SECRET_STAYS): MAC_SAID[0], MAC_NOTES[0] = f"{res['ran'][0]}: {NOT_SENT}", None  # nem o verde vale: aqui o job usa outro
             if not rc and not auto: rc = 127; print(f"heavy: {MAC_SAID[0]}; a saída acima não vale", file=sys.stderr, flush=True)
         if rc and res is None and req.get("hidden") and not MAC_SAID[0]: MAC_SAID[0] = "não deu para conferir no Mac se o job chamou um programa que não foi"
-        if rc and lacks and not MAC_SAID[0]: MAC_SAID[0] = f"{lacks}: o pedido o põe no PATH, e ele falta no Mac"  # vermelho com outra versão não vale
+        if rc and lacks and not MAC_SAID[0]: MAC_SAID[0] = lacks  # vermelho com outra versão não vale
         if MAC_SAID[0].endswith(SECRET_STAYS):  # nenhuma ida o resolve: marca já o comando e o programa que o leu
             for k in (req["written"], *(f"{req['written'].split(' ')[0]} segredo {x}" for x in secret_readers(said, req["mirrorPath"]) if same_program(x, req.get("progs", [])))): mac_mark(conf, k, MAC_SAID[0])
         if MAC_SAID[0] and (rc or auto): lack = ""  # vai repetir aqui: não traz nada

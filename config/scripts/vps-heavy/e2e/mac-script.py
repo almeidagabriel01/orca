@@ -52,7 +52,7 @@ exec sleep 60
     def why(*argv, extra={}):  # None: vai; senão o motivo de ficar
         g["SENT"].clear(); os.environ.update(extra)
         try: data, reason = s["mac_elig"](s["native_conf"](), list(argv), {"cwd": str(repo), "argv": list(argv), "command": " ".join(argv)})
-        finally: [os.environ.pop(k) for k in extra]
+        finally: [os.environ.pop(k) for k in extra]; os.environ.update(env)
         assert bool(data) != bool(reason), (data, reason)
         return reason
     def script(name, body):
@@ -258,6 +258,25 @@ exec sleep 60
         stays("não troca", *sh("R=$HOME/repo; sh check.sh; cat $R/../fora/pontos/dado.txt")); stays("não vai no espelho", "bash", script("pontos/b.sh", "sh check.sh; cat ../fora/pontos/dado.txt\n"))
         goes(*sh("sh check.sh; cat agent/../agent/a.txt; git log HEAD..HEAD; ls ..")); (repo / ".git/fora").unlink()
     check("arquivo de fora citado com `..` vai junto; segredo e forma que não dá para trocar ficam", dotted)
+    def versions():  # versão pedida e que falta lá: fica antes de ir. Vale para qualquer programa
+        node, iron, cache = home / "apps/node/v24.24.0/bin", home / "apps/ferro/3.1.4/bin", state / "mac-tools.json"
+        tool(node / "node", "echo daqui\n"); tool(iron / "ferro", "echo daqui\n"); tool(bin_ / "node", "echo solto\n"); (node / "npm").write_text("#!/usr/bin/env node\n"); (node / "npm").chmod(0o755)
+        path = {"PATH": f"{node}:{iron}:{env['PATH']}"}; there = home / ".gerente/x"
+        for c in ("node a.js", "npm test", f"{node}/node a.js", f"export PATH={node}:$PATH; node a.js"): stays("node 24: o pedido fixa", *sh(c + "; sh check.sh"), extra=path if c[0] == "n" else {})
+        stays("ferro 3: o pedido fixa", *sh("ferro; sh check.sh"), extra=path); goes("sh", "check.sh", extra=path); goes(*sh("node a.js; sh check.sh"))
+        cache.unlink(); real = g["mac_ssh"]; asked = []
+        g["mac_ssh"] = lambda *a: asked.append(1) or subprocess.CompletedProcess(a, 255, b"", b"")
+        try: assert s["mac_fit"](s["native_conf"](), "mac-fake", [("node", "24.1.0", "", "path")]) == ([], {}, "", "") and asked and not cache.exists(), "sem resposta não é falta"
+        finally: g["mac_ssh"] = real
+        for v in ("23.9.0", "24.9.0", "24.10.0"): tool(there / f"v{v}/a/bin/node", f"echo la {v}\n")
+        far(sh("node a.js; sh check.sh"), "la 24.10.0\ntest mac \n", **path); far(sh(f"{node}/node a.js; sh check.sh"), "la 24.10.0\ntest mac \n")
+        (repo / "package.json").write_text('{"engines": {"node": ">=22 <24"}}'); far(sh("node a.js; sh check.sh"), "la 23.9.0\ntest mac \n"); far(sh("node a.js; sh check.sh"), "la 24.10.0\ntest mac \n", **path)
+        (repo / "package.json").write_text('{"engines": {"node": "30.x"}, "packageManager": "ferro@9.1.0"}'); goes(*sh("node a.js; sh check.sh"))
+        for want, yes, no in ((">=22 <25", "22 24.1", "21 25"), ("^22.1 || 24", "22.9 24", "23 26"), ("lts/*", "26", ""), ("v22.23.5", "22.1", "26"), ("<=24", "24.9 3", "25"), ("<25.0.0", "24", "25"), ("22 - 24", "", "25")):
+            assert all(s["fits"](want, v) for v in yes.split()) and not any(s["fits"](want, v) for v in no.split()), want
+        (repo / "package.json").unlink()
+        (bin_ / "node").unlink(); shutil.rmtree(home / "apps"); shutil.rmtree(there); cache.unlink(missing_ok=True)
+    check("versão que o pedido fixa e falta no Mac: fica; se ele a tem, usa a de lá; a do projeto só escolhe", versions)
     def variables():
         d = out_dir / "var"; d.mkdir(); (d / "x.txt").write_text("var\n")
         far(sh('sh check.sh; cat "$PASTA/x.txt"; echo ok > "$PWD/saida-var.txt"'), "test mac \nvar\n", PASTA=str(d)); assert (repo / "saida-var.txt").read_text() == "ok\n"

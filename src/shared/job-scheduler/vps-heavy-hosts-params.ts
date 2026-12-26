@@ -132,7 +132,13 @@ export const HOSTS_PARAMS: ParamDef[] = [
     { min: 0, step: 60, unit: 's' }
   ),
   // ---- Mac (native_conf) ----
-  bool('offload', true, 'mac', 'Send to the Mac', 'The script may run commands on the Mac peer.'),
+  bool(
+    'offload',
+    true,
+    'mac',
+    'Send to the Mac',
+    'Used only on a host without Orca. With Orca, the Run on Mac switch decides.'
+  ),
   text('macPeer', 'mac', 'mac', 'Mac peer', 'ssh alias of the Mac.'),
   list(
     'macRoots',

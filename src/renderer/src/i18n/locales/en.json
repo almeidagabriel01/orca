@@ -38016,7 +38016,7 @@
       },
       "offload": {
         "label": "Send to the Mac",
-        "description": "The script may run commands on the Mac peer."
+        "description": "Used only on a host without Orca. With Orca, the Run on Mac switch decides."
       },
       "macPeer": {
         "label": "Mac peer",

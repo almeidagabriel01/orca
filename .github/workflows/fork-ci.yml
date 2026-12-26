@@ -231,6 +231,7 @@ jobs:
             mac-espelho.py
             mac-grupo.py
             mac-mao-dupla.py
+            mac-botao.py
             mac-curto.py
             mac-env.py
             mac-grava.py

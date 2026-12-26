@@ -171,14 +171,18 @@ def main(t, part):
         (bin_ / "ssh").write_text(f'#!/bin/sh\n[ "$1" = -G ] && exec {real} -F {cfg} "$@"\necho "$*" >> {t}/ssh.log\nexit 1\n')
         opts = s["send_opts"]; got = opts("mac-fake", str(free)); ok("com bbr liberado, o envio pede bbr", "ProxyUseFdpass=yes" in got and "bbr" in " ".join(got), got)
         ok("sem bbr nesta máquina: o ssh de sempre", opts("mac-fake", str(few)) == [] and opts("mac-fake", str(t / "nada")) == [])
-        for line in ("ProxyJump outro", "ProxyCommand nc %h %p"): cfg.write_text(f"Host *\n  {line}\n"); ok(f"{line.split()[0]} do dono fica como está", opts("mac-fake", str(free)) == [])
+        for line in ("ProxyJump outro", "ProxyCommand nc %h %p", "BindAddress 127.0.0.9", "BindInterface lo", "AddressFamily inet", "CanonicalizeHostname yes"): cfg.write_text(f"Host *\n  {line}\n"); ok(f"{line.split()[0]} do dono fica como está", opts("mac-fake", str(free)) == [])
         cfg.write_text("Host *\n"); s["send_opts"] = lambda alias: opts(alias, str(free))
         with tempfile.TemporaryFile() as pack: s["prep_ssh"]("mac-fake", {"timeout": 9}, pack, time.time() + 9)
         ok("o envio do preparo usa essa conexão", "ProxyUseFdpass=yes" in (t / "ssh.log").read_text(), (t / "ssh.log").read_text()[:300])
+        (t / "job").mkdir(); (t / "job/socket.py").write_text("raise SystemExit(9)\n")
         with socket.create_server(("127.0.0.1", 0)) as srv:
-            a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM); subprocess.run([sys.executable, "-c", s["SEND_BY"], "127.0.0.1", str(srv.getsockname()[1]), "reno"], stdout=b, check=True, timeout=20)
-            c = socket.socket(fileno=socket.recv_fds(a, 1, 1)[1][0]); peer, _ = srv.accept(); c.sendall(b"oi"); cc = c.getsockopt(socket.IPPROTO_TCP, socket.TCP_CONGESTION, 16).rstrip(b"\0")
-            ok("o ssh recebe a conexão pronta, com o controle pedido", peer.recv(2) == b"oi" and cc == b"reno" and c.getblocking(), cc)
+            line = got[-1].split("=", 1)[1].replace("%h", "127.0.0.1").replace("%p", str(srv.getsockname()[1]))  # a linha inteira, com as aspas, como o ssh a entrega ao shell
+            for cc, want in (("reno", b"reno"), ("nenhum", None)):
+                a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM); rc = subprocess.run(["sh", "-c", "exec " + line.removesuffix("bbr") + cc], stdout=b, stderr=subprocess.DEVNULL, cwd=t / "job", timeout=20).returncode; b.close()
+                fds = socket.recv_fds(a, 1, 1)[1]; has = None
+                if fds: c = socket.socket(fileno=fds[0]); peer, _ = srv.accept(); c.sendall(b"oi"); has = peer.recv(2) == b"oi" and c.getblocking() and c.getsockopt(socket.IPPROTO_TCP, socket.TCP_CONGESTION, 16).rstrip(b"\0")
+                ok(f"o ssh recebe a conexão pronta ({cc}), mesmo com um socket.py na pasta do job", rc == 0 and has and want in (None, has), (rc, has))
 
     root = t / "mirrors"
     def hold(k): return s["try_lock"](f"{state}/mirror-{k.replace('/', '-')}.lock")

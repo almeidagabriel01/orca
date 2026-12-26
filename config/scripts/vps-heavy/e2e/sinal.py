@@ -124,6 +124,11 @@ def main():
     def stop(j, _s): r = j.cli("stop", str(j.p.pid)); assert r.returncode == 0, r.stderr; rc, _ = j.finish(); assert rc == 143, rc
     case("stop: a vaga também espera o neto que ignora o SIGTERM", put("lider") + sub("filho", "trap '' TERM; " + nap) + " & wait", ["lider", "filho"], lambda j, s: stop_watch(j))
     case("stop: o órfão em outra sessão termina junto", put("lider") + LONE + sub("orfao", nap) + "\n" + nap, ["lider", "orfao"], stop, (True,))
+    def early(j, _s):  # o comando morre antes de o wrapper olhar o escopo dele
+        c = subprocess.Popen([str(SCRIPT), "stop", str(j.p.pid)], env=j.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try: until(lambda: not running(j.pids["lider"])); os.kill(j.p.pid, signal.SIGCONT); rc, _ = j.finish(); assert rc == 143, rc
+        finally: c.wait()
+    case("stop logo no começo: o órfão em outra sessão termina junto", "kill -STOP $PPID\n" + put("lider") + LONE + sub("orfao", nap) + "\n" + nap, ["lider", "orfao"], early, (True,))
     def daemon(j, _s): rc = until(lambda: j.p.poll() is not None and [j.p.returncode]); assert rc == [0] and j.alive() == ["fica"], (rc, j.alive())
     case("sem sinal, o processo que o job deixa em segundo plano segue vivo", LONE + sub("fica", nap) + " > /dev/null 2>&1\nuntil [ -e $D/fica ]; do sleep 0.1; done; sleep 0.5", ["fica"], daemon)
     case("--exclusive: o sinal encerra tudo do mesmo jeito", put("lider") + grand + " & wait", ["lider", "filho", "neto"], family, (False,), flags=("--exclusive",))

@@ -505,7 +505,7 @@ def kill_tree(pid, also_root=False):
     except Exception: pass
     d = load(pid) or {}
     t = tree(pid) + ([str(pid)] if also_root else [])
-    if d.get("status") == "running": save(f"{OUT}/{pid}.tree", " ".join(t))  # o wrapper só solta a vaga quando todos saírem
+    if d.get("status") == "running": save(f"{OUT}/{pid}.tree", " ".join([*t, *{cg for k in t if scope_unit(cg := own_cg(cg_of(k), pid))}]))  # o wrapper só solta a vaga quando todos saírem; o escopo vai junto porque ele pode ainda não o ter visto
     for k in t:
         try: os.kill(int(k), signal.SIGTERM)
         except OSError: pass
@@ -533,7 +533,8 @@ def job_left():  # pids do job ainda vivos (zumbi não conta). Levanta se o ps f
     while more:
         if (p := more.pop()) not in skip: skip.add(p); more += kids.get(p, [])
     todo = [p for p, at in JOB["seen"].items() if p in ps and same_born(ps[p][1], at)]
-    try: todo += open(f"{OUT}/{me}.tree").read().split()
+    try:
+        for x in open(f"{OUT}/{me}.tree").read().split(): JOB["cgs"].add(x) if x.startswith("/") else todo.append(x)
     except OSError: pass
     def scope(cg):
         for d, _, _ in os.walk(cg):

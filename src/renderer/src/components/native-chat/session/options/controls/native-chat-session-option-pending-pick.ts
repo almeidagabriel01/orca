@@ -9,7 +9,7 @@ export type PendingPick = { id: string; value?: SessionOptionValue }
 export const UNREPORTED_MODEL: SessionOptionDescriptor = {
   id: 'model',
   category: 'model',
-  label: 'Model',
+  label: '',
   transport: 'agent-session',
   settable: false,
   valueSource: 'unknown',

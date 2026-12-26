@@ -290,6 +290,7 @@ export function applyAgentSessionRecordCommand(
       break
     case 'commit-provider-switch':
     case 'clear-provider-handoff':
+    case 'move-queued-account':
     case 'staged-target-selection':
       next = applyAgentSessionProviderSwitchCommand(record, command)
       break

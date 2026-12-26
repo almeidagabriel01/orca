@@ -14,17 +14,16 @@ import type {
   SessionOptionDescriptor,
   SessionOptionsSurface
 } from '../../../../../../shared/native-chat/input/native-chat-session-options'
-import { isPermissionSelectionPending } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
+import { isPermissionSelectionPendingFor } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import { NativeChatComposerPlanChip, useNativeChatPlanMode } from './NativeChatComposerPlanChip'
 import {
   NativeChatComposerToolbar,
   type NativeChatComposerControl
 } from './NativeChatComposerToolbar'
-import { NativeChatSessionOptionPickers } from '../../session/options/controls/NativeChatSessionOptionPickers'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerPermissionPicker } from '../../session/options/controls/NativeChatPermissionModePicker'
 import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
-import { NativeChatNineRouterNotice } from './NativeChatNineRouterNotice'
+import { NativeChatComposerModelMenu } from './NativeChatComposerModelMenu'
 import { NativeChatComposerAccountPicker } from './NativeChatComposerAccountPicker'
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
 import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
@@ -147,7 +146,8 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       onSend()
     }
   }
-  const permissionPending = isPermissionSelectionPending(sessionOptionsSnapshot)
+  const picked = harnessSwitch?.pickedTargetSelection
+  const permissionPending = isPermissionSelectionPendingFor(sessionOptionsSnapshot, picked)
   const effectiveSendDisabled = sendDisabled || (!stops && permissionPending)
   const sendReason = stops
     ? null
@@ -264,6 +264,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           snapshot={sessionOptionsSnapshot}
           {...(agent ? { agent } : {})}
           switchAgent={harnessSwitch?.pendingSwitch?.agent}
+          pending={permissionPending}
         />
       )
     },
@@ -307,31 +308,33 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
-    ...(chatAccount && chatAccount.choice !== NINE_ROUTER_ACCOUNT_CHOICE
+    ...(chatAccount || harnessSwitch?.pendingSwitch
       ? [
           {
             id: 'account',
             priority: 1,
-            content: <NativeChatComposerAccountPicker control={chatAccount} />
+            content: (
+              <NativeChatComposerAccountPicker {...{ control: chatAccount, harnessSwitch }} />
+            )
           }
         ]
       : []),
     {
       id: 'model',
-      content:
-        chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE ? (
-          <NativeChatNineRouterNotice />
-        ) : (
-          <NativeChatSessionOptionPickers
-            surface={sessionOptionsSurface}
-            snapshot={sessionOptionsSnapshot}
-            isWorking={isWorking}
-            pickerRequest={sessionOptionsPickerRequest}
-            harnessSwitch={harnessSwitch}
-            {...(agent ? { agent } : {})}
-            focusComposer={focusComposer}
-          />
-        )
+      content: (
+        <NativeChatComposerModelMenu
+          nineRouter={
+            chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE && !harnessSwitch?.pendingSwitch
+          }
+          surface={sessionOptionsSurface}
+          snapshot={sessionOptionsSnapshot}
+          isWorking={isWorking}
+          pickerRequest={sessionOptionsPickerRequest}
+          harnessSwitch={harnessSwitch}
+          {...(agent ? { agent } : {})}
+          focusComposer={focusComposer}
+        />
+      )
     },
     ...(contextUsage || room?.holdsContextUsage
       ? [

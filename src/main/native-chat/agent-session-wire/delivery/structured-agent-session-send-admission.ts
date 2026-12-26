@@ -9,10 +9,7 @@ import {
 } from '../../../../shared/agent-session/journal/agent-session-message-source'
 import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import {
-  structuredAgentSessionSendDelivery,
-  structuredAgentSessionSendSwitchesAgent
-} from '../../../../shared/agent-session/requests/structured-agent-session-send-delivery'
+import { structuredAgentSessionSendSwitchesAgent } from '../../../../shared/agent-session/requests/structured-agent-session-send-delivery'
 import { copyJournalCurrentWorkAuthority } from '../../agent-session-journal/status/journal-observer-read'
 import type {
   JournalSendAdmission,
@@ -31,10 +28,12 @@ import { codexSteerDelivery } from '../options/structured-agent-session-message-
 import { queuedCardTurnOptions } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import { filterSupportedSwitchOptions } from '../operations/structured-agent-session-provider-handoff'
 import { sessionProviderSwitchOwedWorkBlock } from '../operations/structured-agent-session-provider-switch-commit'
+import { resolveAdmittedTargetSelection } from '../operations/structured-agent-session-target-selection'
 import {
-  refuseUnsupportedTargetPick,
-  resolveAdmittedTargetSelection
-} from '../operations/structured-agent-session-target-selection'
+  targetNeedsHandover,
+  sentWithShownAccount
+} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+import { refuseUnsupportedTargetPick } from '../operations/structured-agent-session-target-pick-refusal'
 import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import { callerReadsAgentRefusal } from './structured-agent-session-queued-send-pick'
@@ -139,7 +138,7 @@ export async function admitStructuredAgentSessionSend(
   )
   const pickRefusal =
     switchesAgent && !inheritedFromStaged && record && targetSelection
-      ? refuseUnsupportedTargetPick(context.deps, record, targetSelection.agent)
+      ? await refuseUnsupportedTargetPick(context.deps, record, targetSelection)
       : null
   if (pickRefusal) {
     return { ok: false as const, refusal: pickRefusal }
@@ -181,20 +180,17 @@ export async function admitStructuredAgentSessionSend(
     !source &&
     isBotGroupMemberSession(ctx.sessionId) &&
     (ctx.resolvedBy.startsWith('bot-group:') || ctx.resolvedBy.startsWith('bot-chat:'))
-  const session = switchesAgent && !queueOnly ? context.sessions.get(ctx.sessionId) : undefined
+  const handsOver = targetNeedsHandover(record, targetSelection)
+  const session = handsOver && !queueOnly ? context.sessions.get(ctx.sessionId) : undefined
   // Queue a cross-agent send when persistent owed work would park handover past turn end.
   const switchOwesWork =
-    switchesAgent && !queueOnly && record
+    handsOver && !queueOnly && record
       ? session
         ? (await sessionProviderSwitchOwedWorkBlock(context, ctx.sessionId, session)) !== null
         : context.deps.hasOpenDispatch?.(record) === true
       : false
   // Never steer a message meant for a newly selected harness into the old harness's running turn.
-  const requested = structuredAgentSessionSendDelivery({
-    requested: params.delivery,
-    targetAgent: targetSelection?.agent,
-    currentAgent: record?.provider
-  })
+  const requested = handsOver || params.delivery === 'queue-if-active' ? 'queue' : 'steer'
   const host = { store: context.deps.store, sessions: context.sessions }
   // The drain judges this card by its turn options: a same-agent pick's own win over the captured ones.
   const deliveryMode =
@@ -231,7 +227,7 @@ export async function admitStructuredAgentSessionSend(
             : {}),
           ...(source ? { source } : {}),
           options: captured.options,
-          ...(targetSelection ? { targetSelection } : {})
+          ...sentWithShownAccount(targetSelection, fromPerson ? record : null)
         },
         fromPerson,
         fromAgent,

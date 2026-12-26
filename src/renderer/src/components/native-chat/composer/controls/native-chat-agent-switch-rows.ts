@@ -20,7 +20,6 @@ import { getSystemDefaultDisplayName } from '../../../../../../shared/agent-acco
 import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
 import { nineRouterSwitchRow } from './native-chat-agent-switch-nine-router'
 import { claudeChoiceRows, codexHostAccountLabel } from './host-claude-chat-accounts'
-import { offeredSwitchAgents, type SwitchFilter } from './native-chat-agent-switch-offered'
 import {
   antigravityAccountRows,
   codexAccountRows,
@@ -36,9 +35,9 @@ export type SwitchRowUsage = {
 export type SwitchRow = {
   value: string
   agent: string
-  /** Claude's accounts, then the other agents. */
+  /** Claude's accounts, then everything else. */
   group: 'claude' | 'agent'
-  /** 9router is its own agent in the menu; it still runs as a Claude chat underneath. */
+  /** 9router's row, set apart from Claude's accounts. */
   nineRouter?: true
   label: string
   description?: string
@@ -53,19 +52,19 @@ export type SwitchRow = {
   agySelect?: string
 }
 
-export type AgentSwitchMenuModel = {
+export type AccountMenuModel = {
   rows: SwitchRow[]
-  /** Agents left out as not installed or signed out; "Show all providers" brings them back. */
-  hiddenCount: number
   /** The row of the chat's saved choice. */
   value: string
-  /** What the composer pill shows. */
-  currentLabel: string
+  /** The account the composer pill names; null while nothing names it. */
+  currentLabel: string | null
 }
 
-type ModelInput = SwitchFilter & {
+type ModelInput = {
+  /** The agent whose accounts are listed. */
   agent: string
-  agents: readonly string[]
+  /** The agent is only picked for the next message, so no row is in use yet. */
+  pending?: boolean
   choice: string | undefined
   accounts: ProviderAccountsSnapshot | null
   usage: RateLimitState | null
@@ -173,8 +172,8 @@ function codexLimits(usage: RateLimitState | null): ProviderRateLimits | null {
     : null
 }
 
-/** The "Continue with" rows: each Claude account once (own login included), then the other agents. */
-export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
+/** The agent's accounts, each login once; Claude also lists 9router. */
+export function accountMenuModel(input: ModelInput): AccountMenuModel {
   const { agent, choice, usage, display, now, locale, t } = input
   const usageOf = (limits: ProviderRateLimits | null): SwitchRowUsage | undefined =>
     switchRowUsage(limits, display, now, locale, t)
@@ -190,8 +189,6 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
   const resolved = claude ? claudeChoiceRows(claude, choice, ownLogin) : null
   // Only the own login: the chat has nothing to pick between, so it shows as the agent.
   const concrete = resolved && resolved.rows.some((row) => row.value !== AGENT_CHAT_SYSTEM_ACCOUNT)
-  const shown = offeredSwitchAgents(input, Boolean(concrete))
-  const offersClaude = input.agents.includes('claude') && !shown.claudeHidden
   const hostUsageId = claude?.activeAccountId ?? HOST_SYSTEM_DEFAULT_USAGE_IDS.claude
   const nineRouterValue = accountRowValue(NINE_ROUTER_ACCOUNT_CHOICE)
   const onNineRouter = agent === 'claude' && choice === NINE_ROUTER_ACCOUNT_CHOICE
@@ -203,104 +200,92 @@ export function agentSwitchMenuModel(input: ModelInput): AgentSwitchMenuModel {
         : resolved && concrete
           ? accountRowValue(resolved.value)
           : agentRowValue('claude')
-  const inUse = t('components.native-chat.agentSwitch.inUse', 'In use')
+  const ownLoginChoice = input.pending ? { accountChoice: AGENT_CHAT_SYSTEM_ACCOUNT } : {}
+  const inUse = input.pending ? null : t('components.native-chat.agentSwitch.inUse', 'In use')
   const blocked = (rowValue: string, rowUsage: SwitchRowUsage | undefined): boolean =>
-    rowUsage?.spentUntil !== undefined && rowValue !== value
+    rowUsage?.spentUntil !== undefined && (input.pending === true || rowValue !== value)
 
   const ownName = (claude && getSystemDefaultDisplayName(claude)) ?? ownLogin
-  const claudeRows: SwitchRow[] = !offersClaude
-    ? []
-    : !resolved || !concrete
-      ? [
-          {
-            value: agentRowValue('claude'),
-            agent: 'claude',
-            group: 'claude',
-            label: claude ? ownName : hostAccount,
-            ...(claude ? { isDefault: true } : {}),
-            disabled: false,
-            destination: claudeName,
-            target: { agent: 'claude' }
-          }
-        ]
-      : resolved.rows.map((row): SwitchRow => {
-          const rowValue = accountRowValue(row.value)
-          const usageId =
-            row.value === AGENT_CHAT_SYSTEM_ACCOUNT
-              ? HOST_SYSTEM_DEFAULT_USAGE_IDS.claude
-              : row.value
-          const rowUsage = usageOf(claudeLimits(usage, usageId, hostUsageId))
-          const description = joinedParts(rowValue === value ? inUse : null, row.description)
-          return {
-            value: rowValue,
-            agent: 'claude',
-            group: 'claude',
-            label: row.label,
-            ...(description ? { description } : {}),
-            ...(rowUsage ? { usage: rowUsage } : {}),
-            ...(row.isDefault ? { isDefault: true } : {}),
-            disabled: blocked(rowValue, rowUsage),
-            destination: named(claudeName, row.label),
-            target: { agent: 'claude', accountChoice: row.value }
-          }
-        })
-  const nineRouterRow = offersClaude ? [nineRouterSwitchRow(onNineRouter, inUse)] : []
+  const claudeRows: SwitchRow[] =
+    agent !== 'claude'
+      ? []
+      : !resolved || !concrete
+        ? [
+            {
+              value: agentRowValue('claude'),
+              agent: 'claude',
+              group: 'claude',
+              label: claude ? ownName : hostAccount,
+              ...(claude ? { isDefault: true } : {}),
+              disabled: input.pending === true && !claude,
+              destination: claudeName,
+              // Loaded with no saved account: its own login, said outright so it can replace 9router.
+              target: { agent: 'claude', ...(claude ? ownLoginChoice : {}) }
+            }
+          ]
+        : resolved.rows.map((row): SwitchRow => {
+            const rowValue = accountRowValue(row.value)
+            const usageId =
+              row.value === AGENT_CHAT_SYSTEM_ACCOUNT
+                ? HOST_SYSTEM_DEFAULT_USAGE_IDS.claude
+                : row.value
+            const rowUsage = usageOf(claudeLimits(usage, usageId, hostUsageId))
+            const description = joinedParts(rowValue === value ? inUse : null, row.description)
+            return {
+              value: rowValue,
+              agent: 'claude',
+              group: 'claude',
+              label: row.label,
+              ...(description ? { description } : {}),
+              ...(rowUsage ? { usage: rowUsage } : {}),
+              ...(row.isDefault ? { isDefault: true } : {}),
+              disabled: blocked(rowValue, rowUsage),
+              destination: named(claudeName, row.label),
+              target: { agent: 'claude', accountChoice: row.value }
+            }
+          })
+  const nineRouterRow = agent === 'claude' ? [nineRouterSwitchRow(onNineRouter, inUse)] : []
 
   const codexAccount = codexHostAccountLabel(input.accounts)
-  const context = { agent, choice, usage, usageOf, ownLogin, t }
-  const sections: Partial<Record<string, { rows: SwitchRow[]; value: string } | null>> = {
-    codex:
-      input.accounts && !input.accounts.failedProviders?.includes('codex')
-        ? codexAccountRows(input.accounts.codex, context)
-        : null,
-    antigravity: antigravityAccountRows(input.antigravityAccounts, context)
+  const context = { agent, choice, usage, usageOf, ownLogin, inUse, t }
+  const section =
+    agent === 'codex' && input.accounts && !input.accounts.failedProviders?.includes('codex')
+      ? codexAccountRows(input.accounts.codex, context)
+      : agent === 'antigravity'
+        ? antigravityAccountRows(input.antigravityAccounts, context)
+        : null
+  if (section) {
+    return {
+      ...section,
+      currentLabel: section.rows.find((row) => row.value === section.value)?.label ?? null
+    }
   }
-  const section = sections[agent]
-  const chatValue = section ? section.value : value
-  const agentRows: SwitchRow[] = shown.otherAgents.flatMap((other): SwitchRow[] => {
-    const accountRows = sections[other]
-    if (accountRows) {
-      return accountRows.rows
-    }
-    // Codex runs on the host's account, so its one row is the default one.
-    const account = other === 'codex' ? codexAccount : (input.accountLabels?.[other] ?? null)
-    const destination = account
-      ? named(structuredAgentLabel(other), account)
-      : structuredAgentLabel(other)
-    const rowUsage = other === 'codex' ? usageOf(codexLimits(usage)) : undefined
-    const rowValue = agentRowValue(other)
-    const row: SwitchRow = {
-      value: rowValue,
-      agent: other,
-      group: 'agent',
-      label: account ?? hostAccount,
-      ...(rowValue === value ? { description: inUse } : {}),
-      ...(rowUsage ? { usage: rowUsage } : {}),
-      ...(account ? { isDefault: true } : {}),
-      disabled: blocked(rowValue, rowUsage),
-      destination,
-      target: { agent: other }
-    }
-    return [row]
-  })
-
-  const rows = [...claudeRows, ...nineRouterRow, ...agentRows]
-  const sectionRow = section?.rows.find((row) => row.value === section.value)
-  const currentLabel = onNineRouter
-    ? '9router'
-    : sectionRow
-      ? named(structuredAgentLabel(agent), sectionRow.label)
-      : agent !== 'claude'
-        ? named(
-            structuredAgentLabel(agent),
-            (agent === 'codex' ? codexAccount : input.accountLabels?.[agent]) || hostAccount
-          )
-        : (rows.find((row) => row.agent === 'claude' && row.value === value && concrete)?.label ??
-          claudeName)
+  if (agent === 'claude') {
+    const rows = [...claudeRows, ...nineRouterRow]
+    const current = rows.find((row) => row.value === value)
+    return { rows, value, currentLabel: (claude || onNineRouter) && current ? current.label : null }
+  }
+  // Codex without saved accounts, or an agent on the host's one account.
+  const account = agent === 'codex' ? codexAccount : (input.accountLabels?.[agent] ?? null)
+  const rowUsage = agent === 'codex' ? usageOf(codexLimits(usage)) : undefined
   return {
-    rows,
-    hiddenCount: shown.hiddenCount,
-    value: chatValue,
-    currentLabel
+    rows: [
+      {
+        value,
+        agent,
+        group: 'agent',
+        label: account ?? hostAccount,
+        ...(inUse ? { description: inUse } : {}),
+        ...(rowUsage ? { usage: rowUsage } : {}),
+        ...(account ? { isDefault: true } : {}),
+        disabled: false,
+        destination: account
+          ? named(structuredAgentLabel(agent), account)
+          : structuredAgentLabel(agent),
+        target: { agent }
+      }
+    ],
+    value,
+    currentLabel: account
   }
 }

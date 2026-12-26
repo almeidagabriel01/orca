@@ -250,7 +250,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
       questionAnswerInputRef,
       focusComposer
     },
-    chatAccount: controller.chatAccount
+    chatAccount: controller.chatAccount,
+    harnessSwitch
   }
   return (
     <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>

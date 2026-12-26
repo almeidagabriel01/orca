@@ -15,6 +15,10 @@ import {
   type AgentSessionProviderHandoff,
   type StructuredAgentSessionStagedTargetSelection
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import {
+  switchedAgentSessionRecord,
+  type AgentSessionAgentSwitch
+} from './agent-session-agent-switch-record'
 import { withoutAgentSessionInstructionsKey } from './agent-session-instructions-receipt'
 
 export type AgentSessionProviderSwitchCommit = {
@@ -22,6 +26,7 @@ export type AgentSessionProviderSwitchCommit = {
   accountHome: AgentSessionAccountHome
   options?: Record<string, string>
   permissionMode?: string
+  accountChoice?: string
   handoff?: AgentSessionProviderHandoff
   /** The transcript divider this switch owes; absent when the chat had no history. */
   divider?: AgentSessionHarnessSwitchRow
@@ -71,14 +76,18 @@ export function canRestorePreviousProviderHandleChain(
   )
 }
 
+function assertNoOwner({ lease }: AgentSessionRecord): void {
+  if (lease.ownerProcess !== null || lease.claimStatus !== 'released') {
+    throw agentSessionRefusalError('agent_session_ownership_unknown', { reason: 'leaseMoved' })
+  }
+}
+
 /** Commits a harness switch once no live provider process owns the record. */
 export function commitAgentSessionProviderSwitch(
   record: AgentSessionRecord,
   commit: AgentSessionProviderSwitchCommit
 ): AgentSessionRecord {
-  if (record.lease.ownerProcess !== null || record.lease.claimStatus !== 'released') {
-    throw agentSessionRefusalError('agent_session_ownership_unknown', { reason: 'leaseMoved' })
-  }
+  assertNoOwner(record)
   const {
     providerHandoff: previousHandoff,
     providerContextBoundary: _previousBoundary,
@@ -96,10 +105,10 @@ export function commitAgentSessionProviderSwitch(
     pendingModelChange: _clearedPendingModelChange,
     ...kept
   } = withoutAgentSessionInstructionsKey(record)
-  const keptAccountChoice =
-    commit.provider === record.provider && previousAccountChoice
-      ? { accountChoice: previousAccountChoice }
-      : {}
+  const accountChoice =
+    commit.accountChoice ??
+    (commit.provider === record.provider ? previousAccountChoice : undefined)
+  const keptAccountChoice = accountChoice ? { accountChoice } : {}
   const keptStaged =
     previousStaged && previousStaged.agent !== commit.provider
       ? { stagedTargetSelection: previousStaged }
@@ -171,6 +180,11 @@ export function clearAgentSessionProviderHandoff(
 
 export type AgentSessionProviderSwitchCommand =
   | { kind: 'commit-provider-switch'; commit: AgentSessionProviderSwitchCommit }
+  /** A queued message leaves on its own account; the same agent resumes the conversation there. */
+  | {
+      kind: 'move-queued-account'
+      change: Omit<AgentSessionAgentSwitch, 'sessionId' | 'fence'>
+    }
   | { kind: 'clear-provider-handoff'; now: number; expectedSwitchFence?: number | null }
   | {
       kind: 'staged-target-selection'
@@ -186,6 +200,10 @@ export function applyAgentSessionProviderSwitchCommand(
 ): AgentSessionRecord {
   if (command.kind === 'commit-provider-switch') {
     return commitAgentSessionProviderSwitch(record, command.commit)
+  }
+  if (command.kind === 'move-queued-account') {
+    assertNoOwner(record)
+    return switchedAgentSessionRecord(record, command.change)
   }
   if (command.kind === 'clear-provider-handoff') {
     return command.expectedSwitchFence === undefined ||

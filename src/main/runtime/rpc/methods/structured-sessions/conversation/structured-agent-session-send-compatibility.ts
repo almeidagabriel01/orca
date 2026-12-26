@@ -8,8 +8,8 @@ import type { StructuredAgentSessionHost } from '../../../../../native-chat/agen
 import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../../../../native-chat/agent-session-wire/delivery/structured-agent-session-send-settlement'
 import type { RpcContext } from '../../../core'
 import {
-  requireStructuredAgentAudience,
   requireStructuredSessionHost,
+  requireTargetSelectionAudience,
   structuredSendCallerFor
 } from '../creation/structured-agent-session-gate'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
@@ -25,7 +25,7 @@ import {
  * Command-queued replies avoid request timeout; clients predating pending replies still wait for provider response. */
 export async function sendStructuredAgentSessionForClient(
   params: Parameters<StructuredAgentSessionHost['send']>[1] & {
-    targetSelection?: { agent: string }
+    targetSelection?: { agent: string; accountChoice?: string }
   },
   context: RpcContext
 ) {
@@ -35,7 +35,7 @@ export async function sendStructuredAgentSessionForClient(
   const host = requireStructuredSessionHost(context, params.envelope.sessionId)
   // A pick names the agent the chat will run next, so this client must be able to use it.
   if (params.targetSelection && isAgentSessionProviderSwitchReleased()) {
-    requireStructuredAgentAudience(context, params.targetSelection.agent)
+    requireTargetSelectionAudience(context, params.targetSelection)
   }
   // Person provenance lets undelivered text recover as an ordinary queued card.
   const typedBy = typedByOf(context)

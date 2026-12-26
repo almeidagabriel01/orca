@@ -66,6 +66,8 @@ export type JournalSqlQueueWrite =
   | { kind: 'queue-hold'; messageIds: readonly string[]; reason: QueuedMessageHoldReason }
   /** A Stop took these waiting cards back: they return, read as stopped before they were sent. */
   | { kind: 'queue-return'; messageIds: readonly string[] }
+  /** The person moved the chat to another account: this agent's unsent cards follow it. */
+  | { kind: 'queue-account'; agent: string; accountChoice: string }
   | { kind: 'queue-withdraw'; messageIds: readonly string[]; systemMail?: true }
   | { kind: 'queue-move'; input: { messageId: string } & AgentSessionQueuedMessageMoveAnchor }
   /** Sends the card into the running turn once the agent can take it. */
@@ -252,6 +254,10 @@ export class SqlJournalQueuedMessages {
 
   async returnStopped(messageIds: readonly string[]): Promise<void> {
     await this.port.write({ kind: 'queue-return', messageIds })
+  }
+
+  async moveAccount(agent: string, accountChoice: string): Promise<void> {
+    await this.port.write({ kind: 'queue-account', agent, accountChoice })
   }
 
   async withdraw(

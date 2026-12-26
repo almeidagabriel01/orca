@@ -120,16 +120,18 @@ export function replaceJournalDomainQueueRow(
   }
 }
 
-/** A hold reason is neither content nor state, so edit holds survive it. */
+/** A hold reason or an account is neither content nor state, so edit holds survive it. */
 export function holdJournalDomainQueueRow(
   db: Database.Database,
   target: Target,
   prior: JournalDomainQueueRow,
-  holdReason: string | null
+  { holdReason, targetSelection }: QueuedMessageRow
 ): void {
-  db.prepare(`UPDATE journal_queue_cards SET payload_json=json_set(payload_json,'$.holdReason',?)
+  const pick = targetSelection ? ",'$.targetSelection',json(?)" : ''
+  db.prepare(`UPDATE journal_queue_cards SET payload_json=json_set(payload_json,'$.holdReason',?${pick})
     WHERE session_id=? AND epoch=? AND message_id=? AND revision=?`).run(
     holdReason,
+    ...(targetSelection ? [JSON.stringify(targetSelection)] : []),
     target.sessionId,
     target.epoch,
     prior.card.messageId,

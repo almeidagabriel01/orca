@@ -6,13 +6,19 @@ import {
   fixtureAccountUsage,
   fixtureProviderAccounts
 } from '../../../../component-fixtures/fixture-provider-accounts'
-import { NativeChatAgentSwitchMenuView } from './NativeChatAgentSwitchMenu'
+import type {
+  SessionOptionDescriptor,
+  SessionOptionsSurface
+} from '../../../../../../shared/native-chat/input/native-chat-session-options'
+import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
+import { NativeChatComposerActions } from './NativeChatComposerActions'
+import { NativeChatAccountMenuView } from './NativeChatAccountMenu'
 import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
 import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import type { RateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type {
   NativeChatAccountControl,
-  NativeChatAgentSwitch
+  NativeChatAccountSwitch
 } from '../../session/options/structured/use-structured-chat-account'
 
 type MenuState = {
@@ -23,8 +29,6 @@ type MenuState = {
   choice?: string
   /** Minutes until Orca's automatic continue, when one is scheduled. */
   autoIn?: number
-  agents?: string[]
-  installed?: (agent: string) => boolean | null
   accountLabels?: Partial<Record<string, string>>
   /** The host refuses the switch because a turn runs that this client hasn't seen. */
   hostTurnRunning?: boolean
@@ -32,11 +36,9 @@ type MenuState = {
   usage?: (now: number) => RateLimitState
   antigravityAccounts?: AntigravitySwitchAccount[]
   tall?: boolean
-  /** A new project chat, before it starts. */
-  unstarted?: boolean
+  /** The agent is only picked for the next message. */
+  pending?: boolean
 }
-
-const BUILT_IN_AGENTS = ['claude', 'codex']
 
 function Menu({
   loading = false,
@@ -44,37 +46,33 @@ function Menu({
   busy = false,
   choice,
   autoIn,
-  agents = BUILT_IN_AGENTS,
-  installed,
   accountLabels,
   hostTurnRunning = false,
   accounts = fixtureProviderAccounts,
   usage = fixtureAccountUsage,
   antigravityAccounts,
   tall = false,
-  unstarted = false
+  pending = false
 }: MenuState): React.JSX.Element {
   const [now] = useState(Date.now)
-  const agentSwitch: NativeChatAgentSwitch = {
+  const accountSwitch: NativeChatAccountSwitch = {
     agent,
-    agents,
     busy,
-    ...(unstarted ? { unstarted: true as const } : {}),
+    ...(pending ? { pending: true as const } : {}),
     switchTo: async () => (hostTurnRunning ? 'turnRunning' : 'switched')
   }
-  const control: NativeChatAccountControl = { target: { kind: 'local' }, choice, agentSwitch }
+  const control: NativeChatAccountControl = { target: { kind: 'local' }, choice, accountSwitch }
   return (
     <div
       className={`native-chat-appearance flex ${tall ? 'h-[42rem]' : 'h-104'} items-end bg-background p-4 text-chat-foreground`}
     >
-      <NativeChatAgentSwitchMenuView
+      <NativeChatAccountMenuView
         control={control}
-        agentSwitch={agentSwitch}
+        accountSwitch={accountSwitch}
         variant="pill"
         accounts={loading ? null : accounts}
         usage={loading ? null : usage(now)}
         autoContinueAt={autoIn === undefined ? null : now + autoIn * 60_000}
-        installed={installed}
         accountLabels={accountLabels}
         antigravityAccounts={antigravityAccounts}
         onSelectAntigravity={async () => true}
@@ -165,57 +163,6 @@ export const autoContinueScheduledPtBr = defineFixture({
   }
 })
 
-// A host that registered every chat agent but has only Claude and Codex installed.
-const MANY_AGENTS = [
-  'claude',
-  'codex',
-  'pi',
-  'grok',
-  'opencode',
-  'opencode2',
-  'omp',
-  'antigravity',
-  'copilot',
-  'kimi',
-  'cursor'
-]
-const manyProviders = (
-  <Menu agent="claude" agents={MANY_AGENTS} installed={(id) => id === 'claude' || id === 'codex'} />
-)
-
-/** Only installed, signed-in providers, then a quiet way to list the rest. */
-export const installedOnly = defineFixture({
-  width: 420,
-  render: () => manyProviders,
-  interact: openMenu
-})
-
-export const showAllProviders = defineFixture({
-  width: 420,
-  render: () => manyProviders,
-  interact: async (frame) => {
-    await openMenu(frame)
-    ;[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find((item) => item.textContent?.includes('Show all providers'))
-      ?.click()
-    await wait(50)
-  }
-})
-
-/** An Antigravity chat named by its host account ("Home"), not "Host account". */
-export const antigravityNamed = defineFixture({
-  width: 420,
-  render: () => (
-    <Menu
-      agent="antigravity"
-      agents={['claude', 'codex', 'antigravity']}
-      installed={() => true}
-      accountLabels={{ antigravity: 'Home' }}
-    />
-  ),
-  interact: openMenu
-})
-
 /** Picked while idle here, but the host had a turn running: it asks to stop instead of a toast. */
 export const hostRefusedTurnRunning = defineFixture({
   width: 420,
@@ -287,18 +234,27 @@ const codexUsage = (now: number): RateLimitState => {
   }
 }
 
-/** Each provider in its own section: Claude's, Codex's and Antigravity's accounts by name. */
-export const providerSections = defineFixture({
+/** Codex's accounts by name, one of them spent. */
+export const codexAccounts = defineFixture({
+  width: 420,
+  render: () => (
+    <Menu agent="codex" choice="codex-client" accounts={codexRoster} usage={codexUsage} />
+  ),
+  interact: openMenu
+})
+
+/** Codex picked for a Claude chat's next message: nothing is in use yet. */
+export const codexPicked = defineFixture({
+  width: 420,
+  render: () => <Menu pending agent="codex" accounts={codexRoster} usage={codexUsage} />,
+  interact: openMenu
+})
+
+export const antigravityAccounts = defineFixture({
   width: 420,
   render: () => (
     <Menu
-      tall
-      agent="codex"
-      choice="codex-client"
-      agents={['claude', 'codex', 'antigravity']}
-      installed={() => true}
-      accounts={codexRoster}
-      usage={codexUsage}
+      agent="antigravity"
       antigravityAccounts={[
         { id: 'agy-home', label: 'Home', selected: true },
         { id: 'agy-job', label: 'Job', selected: false }
@@ -308,9 +264,140 @@ export const providerSections = defineFixture({
   interact: openMenu
 })
 
-/** A new project chat: the bot's full menu, every installed provider with its accounts. */
-export const newProjectChat = defineFixture({
-  width: 420,
-  render: () => <Menu unstarted tall agent="claude" agents={['claude', 'codex', 'antigravity']} />,
-  interact: openMenu
+const composerSnapshot = (permission: string): SessionOptionDescriptor[] => [
+  {
+    id: 'permissionMode',
+    label: 'Permissions',
+    category: 'mode',
+    transport: 'agent-session',
+    valueSource: 'applied',
+    settable: true,
+    kind: {
+      type: 'select',
+      currentValue: permission,
+      settingsAgent: 'claude',
+      choices: ['ask', 'accept-edits', 'auto', 'full-access'].map((value) => ({
+        value,
+        label: value
+      }))
+    }
+  },
+  {
+    id: 'model',
+    label: 'Model',
+    category: 'model',
+    transport: 'agent-session',
+    valueSource: 'applied',
+    settable: true,
+    kind: {
+      type: 'select',
+      currentValue: 'claude-opus-4-6',
+      choices: [{ value: 'claude-opus-4-6', label: 'Opus 4.6' }]
+    }
+  }
+]
+
+/** The composer's row: the account beside the model menu. */
+function Composer({
+  picked,
+  permission = 'ask',
+  choice
+}: {
+  picked?: boolean
+  permission?: string
+  choice?: string
+}): React.JSX.Element {
+  const snapshot = composerSnapshot(permission)
+  const surface: SessionOptionsSurface = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    setOption: async () => ({ snapshot }),
+    invokeAction: async () => ({ snapshot })
+  }
+  const target = { kind: 'local' as const }
+  const harnessSwitch: NativeChatHarnessSwitchControl = {
+    activeAgent: 'claude',
+    selectedAgent: picked ? 'codex' : 'claude',
+    switching: false,
+    target,
+    entries: [],
+    switchTo: async () => true,
+    pendingSwitch: picked ? { agent: 'codex', model: 'gpt-6.2-sol' } : null,
+    ...(picked
+      ? {
+          targetModelLabel: 'GPT-6.2-Sol',
+          pickedTargetSelection: { agent: 'codex', accountChoice: 'codex-client' },
+          chooseAccount: async () => true
+        }
+      : {})
+  }
+  return (
+    <div className="native-chat-appearance flex h-104 flex-col justify-end bg-chat-pane p-3">
+      <div
+        data-composer-field
+        className="rounded-xl border border-chat-composer-border bg-chat-composer-surface p-1.5"
+      >
+        <NativeChatComposerActions
+          attachDisabled={false}
+          dictationDisabled
+          sendDisabled={false}
+          hasDraft
+          isWorking={false}
+          isDictating={false}
+          isDictationHoldMode={false}
+          onAttach={() => {}}
+          onDictationToggle={() => {}}
+          onDictationHoldStart={() => {}}
+          onDictationHoldEnd={() => {}}
+          onSend={() => {}}
+          sessionOptionsSurface={surface}
+          sessionOptionsSnapshot={snapshot}
+          harnessSwitch={harnessSwitch}
+          agent="claude"
+          chatAccount={{
+            target,
+            choice,
+            accountSwitch: { agent: 'claude', busy: false, switchTo: async () => 'switched' }
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+const composer = (
+  props: Parameters<typeof Composer>[0],
+  width = 560,
+  interact?: (frame: HTMLElement) => Promise<void>
+) =>
+  defineFixture({
+    width,
+    store: { rateLimits: codexUsage(Date.now()) },
+    setup: () => {
+      window.api.claudeAccounts.list = async () => codexRoster.claude
+      window.api.codexAccounts.list = async () => codexRoster.codex
+    },
+    render: () => <Composer {...props} />,
+    interact: async (frame) => {
+      await wait(200)
+      await interact?.(frame)
+    }
+  })
+
+const openAccount = async (frame: HTMLElement): Promise<void> => {
+  const pill = frame.querySelector<HTMLElement>('[data-composer-control="account"]')
+  if (pill) {
+    await openMenu(pill)
+  }
+}
+
+export const composerAccount = composer({})
+export const composerAccountOpen = composer({}, 560, openAccount)
+export const composerPickedAgentOpen = composer({ picked: true }, 560, openAccount)
+export const composerPickedAgentNarrow = composer({ picked: true }, 330)
+export const composerPickedAgentNeedsPermission = composer({
+  picked: true,
+  permission: 'accept-edits'
 })
+/** On 9router the account stays, so the chat can leave it. */
+export const composerOnNineRouter = composer({ choice: '9router' })

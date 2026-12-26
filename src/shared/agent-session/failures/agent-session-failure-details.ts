@@ -45,7 +45,9 @@ function readAgentUpdate(value: unknown): value is string {
   )
 }
 
-export type AgentSessionAgentSwitchFailureCause = 'unavailable' | 'noAccount' | 'approvals'
+const AGENT_SWITCH_FAILURE_CAUSES = ['unavailable', 'noAccount', 'approvals', 'limited'] as const
+
+export type AgentSessionAgentSwitchFailureCause = (typeof AGENT_SWITCH_FAILURE_CAUSES)[number]
 
 export type AgentSessionAgentSwitchFailure = {
   toAgent: string
@@ -56,10 +58,8 @@ export function readAgentSwitchFailure(value: unknown): AgentSessionAgentSwitchF
   if (!isPlainRecord(value) || typeof value.toAgent !== 'string' || !value.toAgent.trim()) {
     return undefined
   }
-  if (value.cause !== 'unavailable' && value.cause !== 'noAccount' && value.cause !== 'approvals') {
-    return undefined
-  }
-  return { toAgent: value.toAgent.trim(), cause: value.cause }
+  const cause = AGENT_SWITCH_FAILURE_CAUSES.find((known) => known === value.cause)
+  return cause && { toAgent: value.toAgent.trim(), cause }
 }
 
 /** What a `modelUnavailable` fact adds to its kind. */

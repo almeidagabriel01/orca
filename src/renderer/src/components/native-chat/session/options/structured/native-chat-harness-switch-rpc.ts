@@ -102,6 +102,7 @@ export function sendableTargetSelection(
   return {
     agent: picked.agent,
     ...(picked.options ? { options: picked.options } : {}),
-    ...(picked.permissionMode ? { permissionMode: picked.permissionMode } : {})
+    ...(picked.permissionMode ? { permissionMode: picked.permissionMode } : {}),
+    ...(picked.accountChoice ? { accountChoice: picked.accountChoice } : {})
   }
 }

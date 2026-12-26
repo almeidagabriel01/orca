@@ -25597,11 +25597,9 @@
         "changeFailed": "無法變更帳戶。"
       },
       "agentSwitch": {
-        "title": "繼續使用",
         "hostAccount": "主機帳戶",
         "stopAndSwitch": "停止並切換",
         "stopAndSwitchBody": "這會停止目前回合，並在 {{target}} 上繼續聊天。",
-        "switchButton": "切換帳戶或代理程式",
         "inUse": "使用中",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "週",
@@ -25613,8 +25611,6 @@
         "continuedWith": "已使用 {{agent}} · {{account}} 繼續",
         "continuedWithAgent": "已使用 {{agent}} 繼續",
         "from": "來自 {{from}}",
-        "showAll": "顯示所有提供者",
-        "removeAttachments": "移除附件後才能選擇其他代理程式。",
         "busyHint": "代理程式仍在回應。選擇帳號會先停止這一輪。",
         "refusedTurnRunning": "代理程式仍在回應，因此未切換對話。要停止這一輪並改用 {{target}} 繼續嗎？",
         "agyEveryChat": "切換所有 Antigravity 對話"
@@ -25731,7 +25727,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "透過 9router 的模型與帳號",
         "unreachable": "無法連線到 127.0.0.1:20128 的 9router",
         "unreachableHint": "請開啟通往 VPS 的通道（連接埠 20128）；參見 docs/nine-router-tunnel.md。"
       },

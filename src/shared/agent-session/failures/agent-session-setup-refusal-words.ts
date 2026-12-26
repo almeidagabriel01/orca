@@ -35,8 +35,19 @@ export const SETUP_REFUSAL_SENTENCES = {
     if (fact.agentSwitch.cause === 'unavailable') {
       return say('agentSwitchUnavailable', values)
     }
+    // Another account of the chat's own agent: only the account is the problem.
+    if (fact.agentSwitch.cause === 'noAccount' && from.agent === targetAgent) {
+      return say(
+        fact.agentSwitch.toAgent === 'codex'
+          ? 'codexManagedNotSignedIn'
+          : 'claudeManagedNotSignedIn'
+      )
+    }
     if (fact.agentSwitch.cause === 'noAccount') {
       return say('agentSwitchNoAccount', values)
+    }
+    if (fact.agentSwitch.cause === 'limited') {
+      return say('usageLimitReached', { agent: targetAgent })
     }
     return say('agentSwitchDropsApprovals', values)
   }

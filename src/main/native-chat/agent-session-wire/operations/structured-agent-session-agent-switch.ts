@@ -244,6 +244,11 @@ export async function runStructuredAgentSessionAgentSwitch(
             if (!ctx.operationReceipt) {
               throw new Error('agent_session_agent_switch_receipt_missing')
             }
+            // Before the switch commits: a crash in between still sends them where the person chose.
+            await ctx.journal.queuedMessages.moveAccount(
+              target.agent,
+              accountChoice ?? AGENT_CHAT_HOST_ACCOUNT
+            )
             const receipt = () => ({ receipt: ctx.operationReceipt })
             if (kind === 'agent') {
               await ctx.journal.write(

@@ -26522,11 +26522,9 @@
         "changeFailed": "Не удалось сменить аккаунт."
       },
       "agentSwitch": {
-        "title": "Продолжить с",
         "hostAccount": "Аккаунт хоста",
         "stopAndSwitch": "Остановить и переключить",
         "stopAndSwitchBody": "Текущий ход будет остановлен, а чат продолжится на {{target}}.",
-        "switchButton": "Сменить аккаунт или агента",
         "inUse": "Используется",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "неделя",
@@ -26538,8 +26536,6 @@
         "continuedWith": "Продолжено с {{agent}} · {{account}}",
         "continuedWithAgent": "Продолжено с {{agent}}",
         "from": "Из {{from}}",
-        "showAll": "Показать всех провайдеров",
-        "removeAttachments": "Уберите вложения, чтобы выбрать другого агента.",
         "busyHint": "Агент отвечает. Выбор аккаунта сначала остановит ход.",
         "refusedTurnRunning": "Агент всё ещё отвечает, поэтому чат не переключён. Остановить ход и продолжить на {{target}}?",
         "agyEveryChat": "Переключает все чаты Antigravity"
@@ -26646,7 +26642,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "Модель и аккаунт через 9router",
         "unreachable": "9router недоступен на 127.0.0.1:20128",
         "unreachableHint": "Откройте туннель к VPS (порт 20128); см. docs/nine-router-tunnel.md."
       },

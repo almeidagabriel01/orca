@@ -247,9 +247,6 @@ export class RateLimitService {
     return this.parts.inactiveClaude.fetch(...args)
   }
 
-  claudeAccountSpent = (usageId: string, now = Date.now()): boolean =>
-    this.parts.inactiveClaude.isSpent(usageId, now)
-
   evictInactiveClaudeCache(accountId: string): void {
     this.parts.inactiveClaude.evict(accountId)
   }

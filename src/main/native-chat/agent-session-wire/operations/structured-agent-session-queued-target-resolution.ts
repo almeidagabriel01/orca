@@ -11,11 +11,13 @@ import type { AgentSessionAccountHome } from '../../../../shared/agent-session/l
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { chatAccountSpent } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import {
   restoreJournalSqlFailure,
   type JournalWriterSettled
 } from '../../agent-session-journal/journal-sql-failure'
 import { clearMatchingStagedTargetOnSwitchFailure } from './structured-agent-session-target-selection'
+import { agentSwitchAccountProblem } from './structured-agent-session-switch-account-problem'
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
 import {
   hostSupportsTargetAgent,
@@ -60,6 +62,28 @@ export async function resolveQueuedStructuredAgentSessionTarget(
   }
   if (!hostSupportsTargetAgent(context.deps, record, target.agent)) {
     throw new QueuedSwitchFailure('unavailable')
+  }
+  const { accountChoice } = target
+  if (accountChoice) {
+    // Checked again here: the account can be removed or signed out while the message waits.
+    const launchHome = context.deps.launchAccountHome
+    if (await agentSwitchAccountProblem(record, target.agent, accountChoice, launchHome)) {
+      throw new QueuedSwitchFailure('noAccount')
+    }
+    if (chatAccountSpent(target.agent, accountChoice)) {
+      throw new QueuedSwitchFailure('limited')
+    }
+    try {
+      const next = {
+        ...record,
+        provider: target.agent,
+        providerHandleChain: [],
+        accountChoice
+      }
+      return (await launchHome?.(next, 'switch')) ?? null
+    } catch (error) {
+      throw new QueuedSwitchFailure(switchLookupFailureCause(error) ?? 'noAccount')
+    }
   }
   const resolveHome = context.deps.resolveSwitchAccountHome
   if (!resolveHome) {

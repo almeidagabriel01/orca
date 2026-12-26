@@ -83,7 +83,9 @@ export function wireStructuredAgentSessionQueuedMessages(
         ...(ctx.deps.adapter.takesSendNow?.(sessionId) ? { takesSendNow: true as const } : {}),
         ...(queueBoundary ? { queueBoundary } : {}),
         ...(released ? { cardPicksApply: true as const } : {}),
-        ...(released && record ? { picks: { owner: record.provider } } : {})
+        ...(released && record
+          ? { picks: { owner: record.provider, accountChoice: record.accountChoice } }
+          : {})
       }
     },
     submissionReceipt: (sessionId) => context().deps.store.submissionReceipt(sessionId),

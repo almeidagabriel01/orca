@@ -25573,11 +25573,9 @@
         "changeFailed": "Hesap değiştirilemedi."
       },
       "agentSwitch": {
-        "title": "Şununla devam et",
         "hostAccount": "Sunucu hesabı",
         "stopAndSwitch": "Durdur ve geç",
         "stopAndSwitchBody": "Bu, mevcut turu durdurur ve sohbete {{target}} ile devam eder.",
-        "switchButton": "Hesap veya ajan değiştir",
         "inUse": "Kullanımda",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "hafta",
@@ -25589,8 +25587,6 @@
         "continuedWith": "{{agent}} · {{account}} ile devam edildi",
         "continuedWithAgent": "{{agent}} ile devam edildi",
         "from": "Kaynak: {{from}}",
-        "showAll": "Tüm sağlayıcıları göster",
-        "removeAttachments": "Başka bir ajan seçmek için ekleri kaldırın.",
         "busyHint": "Ajan yanıt veriyor. Bir hesap seçmek önce turu durdurur.",
         "refusedTurnRunning": "Ajan hâlâ yanıt veriyor, bu yüzden sohbet değiştirilmedi. Tur durdurulup {{target}} üzerinde devam edilsin mi?",
         "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir"
@@ -25707,7 +25703,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "9router üzerinden model ve hesap",
         "unreachable": "127.0.0.1:20128 üzerinde 9router ulaşılamıyor",
         "unreachableHint": "VPS tüneline (port 20128) bağlanın; bkz. docs/nine-router-tunnel.md."
       },

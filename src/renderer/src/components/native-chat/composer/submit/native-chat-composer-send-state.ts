@@ -3,7 +3,7 @@ import type { NativeChatComposerImageAttachment } from '../../attachments/chips/
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import { nativeChatImageSendBlock } from '../../attachments/chips/native-chat-image-reattach'
-import { isPermissionSelectionPending } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
+import { isPermissionSelectionPendingFor } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import {
   isStructuredAgentSessionHostCommand,
   structuredAgentSessionCommandChangesConversation
@@ -76,7 +76,10 @@ export function nativeChatComposerSendState(
   const imageBlock = nativeChatImageSendBlock(input.imageAttachments, t)
   const permissionPending =
     transport?.optionSnapshot !== undefined &&
-    isPermissionSelectionPending(transport.optionSnapshot)
+    isPermissionSelectionPendingFor(
+      transport.optionSnapshot,
+      transport.harnessSwitch?.pickedTargetSelection
+    )
   const permissionReason = permissionPending
     ? (t?.(
         'components.native-chat.composer.permissionChooseBeforeSending',

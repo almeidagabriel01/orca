@@ -24741,11 +24741,9 @@
         "notAvailable": "No disponible para este chat"
       },
       "agentSwitch": {
-        "title": "Continuar con",
         "hostAccount": "Cuenta del host",
         "stopAndSwitch": "Detener y cambiar",
         "stopAndSwitchBody": "Esto detiene el turno actual y continúa el chat en {{target}}.",
-        "switchButton": "Cambiar de cuenta o agente",
         "inUse": "En uso",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "semana",
@@ -24757,8 +24755,6 @@
         "continuedWith": "Continuado con {{agent}} · {{account}}",
         "continuedWithAgent": "Continuado con {{agent}}",
         "from": "Desde {{from}}",
-        "showAll": "Mostrar todos los proveedores",
-        "removeAttachments": "Quita los adjuntos para elegir otro agente.",
         "busyHint": "El agente está respondiendo. Elegir una cuenta detiene primero el turno.",
         "refusedTurnRunning": "El agente sigue respondiendo, así que el chat no se cambió. ¿Detener el turno y continuar en {{target}}?",
         "agyEveryChat": "Cambia todos los chats de Antigravity"
@@ -24884,7 +24880,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "Modelo y cuenta vía 9router",
         "unreachable": "9router no disponible en 127.0.0.1:20128",
         "unreachableHint": "Abre el túnel al VPS (puerto 20128); consulta docs/nine-router-tunnel.md."
       },

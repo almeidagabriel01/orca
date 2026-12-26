@@ -2,18 +2,14 @@ import { TriangleAlert } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useNineRouterReachable } from './use-nine-router-reachable'
 
-/** Shown in place of the model picker while the chat runs on 9router, which picks model and account. */
-export function NativeChatNineRouterNotice(): React.JSX.Element {
-  return <NativeChatNineRouterNoticeView reachable={useNineRouterReachable()} />
+/** Warns beside the model menu while the chat runs on a 9router that doesn't answer. */
+export function NativeChatNineRouterNotice(): React.JSX.Element | null {
+  return useNineRouterReachable() === false ? <NativeChatNineRouterUnreachable /> : null
 }
 
-export function NativeChatNineRouterNoticeView({
-  reachable
-}: {
-  reachable: boolean | null
-}): React.JSX.Element {
+export function NativeChatNineRouterUnreachable(): React.JSX.Element {
   const t = useTranslate()
-  return reachable === false ? (
+  return (
     <span
       role="alert"
       className="flex min-w-0 items-center gap-1 truncate text-xs text-destructive"
@@ -23,16 +19,12 @@ export function NativeChatNineRouterNoticeView({
       )}
     >
       <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-      <span className="truncate">
+      <span className="truncate" data-composer-label>
         {t(
           'components.native-chat.nineRouter.unreachable',
           '9router unreachable on 127.0.0.1:20128'
         )}
       </span>
-    </span>
-  ) : (
-    <span className="truncate px-1.5 text-xs text-muted-foreground">
-      {t('components.native-chat.nineRouter.label', 'Model and account via 9router')}
     </span>
   )
 }

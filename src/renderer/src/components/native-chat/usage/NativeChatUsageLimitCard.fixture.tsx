@@ -85,7 +85,7 @@ export const claudeSwitchNow = fixture({
   resetIn: 134,
   auto: 'scheduled',
   account: 'switch',
-  agentSwitch: true
+  accountSwitch: true
 })
 export const claudeSwitchNowAutoOff = fixture({
   agent: 'Claude',
@@ -93,14 +93,23 @@ export const claudeSwitchNowAutoOff = fixture({
   resetIn: 134,
   auto: 'cancelled',
   account: 'switch',
-  agentSwitch: true
+  accountSwitch: true
 })
 export const claudeSwitchNowReady = fixture({
   agent: 'Claude',
   window: 'session',
   resetIn: -1,
   account: 'switch',
-  agentSwitch: true
+  accountSwitch: true
+})
+export const claudeAnotherAgentPicked = fixture({
+  agent: 'Claude',
+  window: 'session',
+  resetIn: 134,
+  auto: 'scheduled',
+  account: 'switch',
+  accountSwitch: true,
+  picked: true
 })
 export const claudeAccountLoading = fixture({
   agent: 'Claude',

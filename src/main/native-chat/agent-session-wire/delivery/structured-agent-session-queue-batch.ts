@@ -1,3 +1,4 @@
+import { targetNeedsHandover } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type {
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult
@@ -115,7 +116,7 @@ export function sendAllQueuedStructuredAgentMessages(
         if (
           first &&
           (first.state === 'waiting' || first.state === 'returned') &&
-          queuedPick.queuedCardPicksOtherAgent(record, first, picksApply)
+          targetNeedsHandover(record, first.targetSelection)
         ) {
           switchesAgent = true
           const work = await contextStructuredAgentSessionCurrentWork(ctx)

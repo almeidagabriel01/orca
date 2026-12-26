@@ -28,7 +28,8 @@ import { onAntigravityChatAuthChanged } from '../../antigravity/antigravity-chat
 import { AntigravityChatAuthConfigSchema } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { inactiveClaudeUsageAccounts } from './provider-inactive-claude-accounts'
-import { installClaudeAccountSpentReader } from '../../claude-accounts/selection/claude-chat-account-choice'
+import { isAccountSpent } from '../../rate-limits/service/claude-account-spent'
+import { installChatAccountSpentReader } from '../../claude-accounts/selection/claude-chat-account-choice'
 import {
   installStatusBarUsagePolicySync,
   type ProviderAccountStatusBarVisibilitySource
@@ -63,7 +64,9 @@ export function createProviderAccountServices(
   }
   const accountSwitchingEnabled = () => true
   // A project or bot default at its usage limit gives new launches to the host's selection.
-  installClaudeAccountSpentReader((usageId) => rateLimits.claudeAccountSpent(usageId))
+  installChatAccountSpentReader((agent, accountId) =>
+    isAccountSpent(rateLimits.cachedAccountUsage(agent, true), agent, accountId, Date.now())
+  )
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)
   // Read without the being-saved guard: the change event fires once the new method is committed.

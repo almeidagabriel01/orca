@@ -24453,11 +24453,9 @@
         "notAvailable": "이 채팅에서는 사용할 수 없음"
       },
       "agentSwitch": {
-        "title": "다음으로 계속",
         "hostAccount": "호스트 계정",
         "stopAndSwitch": "중지 후 전환",
         "stopAndSwitchBody": "현재 턴을 중지하고 {{target}}에서 채팅을 계속합니다.",
-        "switchButton": "계정 또는 에이전트 전환",
         "inUse": "사용 중",
         "usageWindow": "{{window}} · {{usage}}",
         "windowWeek": "주",
@@ -24469,8 +24467,6 @@
         "continuedWith": "{{agent}} · {{account}}(으)로 계속했습니다",
         "continuedWithAgent": "{{agent}}(으)로 계속했습니다",
         "from": "{{from}}에서",
-        "showAll": "모든 제공자 보기",
-        "removeAttachments": "다른 에이전트를 선택하려면 첨부 파일을 제거하세요.",
         "busyHint": "에이전트가 응답 중입니다. 계정을 선택하면 먼저 현재 턴이 중지됩니다.",
         "refusedTurnRunning": "에이전트가 아직 응답 중이라 채팅을 전환하지 않았습니다. 턴을 중지하고 {{target}}에서 계속할까요?",
         "agyEveryChat": "모든 Antigravity 채팅 전환"
@@ -24594,7 +24590,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "9router를 통한 모델 및 계정",
         "unreachable": "127.0.0.1:20128에서 9router에 연결할 수 없음",
         "unreachableHint": "VPS 터널(포트 20128)을 여세요. docs/nine-router-tunnel.md 참고."
       },

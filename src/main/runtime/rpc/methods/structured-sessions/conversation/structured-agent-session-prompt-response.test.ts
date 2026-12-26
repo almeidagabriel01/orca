@@ -3,6 +3,7 @@ import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/a
 import { createOrcaSessionId } from '../../../../../../shared/agent-session/identity/orca-session-address'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 import type { RpcContext } from '../../../core'
+import { requireTargetSelectionAudience } from '../creation/structured-agent-session-gate'
 import { STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS } from './structured-agent-session-prompt-response'
 
 const TEST_ENVELOPE = {
@@ -157,5 +158,21 @@ describe('structured-agent-session person caller gate', () => {
         answers: buildAnswers(65)
       }).success
     ).toBe(false)
+  })
+})
+
+describe('target selection account gate', () => {
+  it("refuses an account named by a shared agent's guest, and only the account", () => {
+    const guest = makeCtx({
+      callerScope: { kind: 'bot-share', botId: 'bot-1', accountId: 'guest-1' }
+    })
+    const target = { agent: 'claude', accountChoice: 'system' }
+    expect(() => requireTargetSelectionAudience(guest, target)).toThrow(
+      "is not available to a shared agent's teammates"
+    )
+    expect(() => requireTargetSelectionAudience(guest, { agent: 'claude' })).not.toThrow()
+    expect(() =>
+      requireTargetSelectionAudience(makeCtx({ callerScope: { kind: 'owner' } }), target)
+    ).not.toThrow()
   })
 })

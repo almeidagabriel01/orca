@@ -30,6 +30,8 @@ export type StructuredAgentSessionTargetSelection = {
   agent: StructuredAgentId
   options?: Readonly<Record<string, string>>
   permissionMode?: string
+  /** The new agent's own account; absent: it follows the host's selection. */
+  accountChoice?: string
 }
 
 export type StructuredAgentSessionSendMutation = StructuredAgentSessionSendControl & {

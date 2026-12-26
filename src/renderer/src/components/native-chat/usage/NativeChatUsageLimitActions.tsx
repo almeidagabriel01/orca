@@ -28,11 +28,14 @@ import type { AgentSessionOptionsResult } from '../../../../../shared/agent-sess
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import type { SessionOptionDescriptor } from '../../../../../shared/native-chat/input/native-chat-session-options'
 import { selectedNativeChatChoice } from '../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
+import { agentSwitchesChatAccount } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { isPermissionSelectionPendingFor } from '../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import { usageLimitModelFamily } from '../../../../../shared/agent-session/failures/agent-session-usage-limit'
 import type { NativeChatStructuredViewProps } from '@/components/native-chat/native-chat-view-types'
 import type { NativeChatFileLinkContext } from '@/components/native-chat/links/actions/native-chat-file-link-context'
 import type { NativeChatAccountControl } from '@/components/native-chat/session/options/structured/use-structured-chat-account'
-import { NativeChatAgentSwitchMenu } from '@/components/native-chat/composer/controls/NativeChatAgentSwitchMenu'
+import type { NativeChatHarnessSwitchControl } from '@/components/native-chat/session/options/structured/use-native-chat-harness-switch'
+import { NativeChatAccountMenu } from '@/components/native-chat/composer/controls/NativeChatAccountMenu'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { NativeChatDock } from '@/components/native-chat/pane/dock/NativeChatDock'
 import { NativeChatUsageLimitDock } from './NativeChatUsageLimitDock'
@@ -62,12 +65,14 @@ export function NativeChatUsageLimitActionsProvider({
   view,
   recovery,
   chatAccount,
+  harnessSwitch,
   dock,
   children
 }: {
   pane: Omit<NativeChatStructuredViewProps, 'mode'>
-  /** The composer's account control, whose agent switch the row offers too. */
+  /** The composer's account control, whose account switch the row offers too. */
   chatAccount?: NativeChatAccountControl
+  harnessSwitch?: NativeChatHarnessSwitchControl | null
   directory: NativeChatFileLinkContext | null
   view: NativeChatOrcaStopView
   recovery: {
@@ -300,25 +305,34 @@ export function NativeChatUsageLimitActionsProvider({
     view.onUsageLimitHandOffStarted
   ])
   const switchControl = active && pane.isVisible ? chatAccount : undefined
-  const switchMove = switchControl?.agentSwitch
-  const agentSwitch = useMemo(
+  // Agents on the host's one account have none to pick here, so their card keeps its own actions.
+  const switchMove =
+    agentSwitchesChatAccount(pane.agent) || pane.agent === 'antigravity'
+      ? switchControl?.accountSwitch
+      : undefined
+  const picked = harnessSwitch?.pickedTargetSelection
+  const pickBlocked = picked
+    ? isPermissionSelectionPendingFor(recovery.optionSnapshot ?? [], picked)
+    : null
+  const accountSwitch = useMemo(
     () =>
       switchControl && switchMove
         ? (prominent: boolean) => (
-            <NativeChatAgentSwitchMenu
+            <NativeChatAccountMenu
               control={switchControl}
-              agentSwitch={switchMove}
+              accountSwitch={switchMove}
               variant="button"
-              prominent={prominent}
+              {...{ prominent, fallback: account }}
             />
           )
         : null,
-    [switchControl, switchMove]
+    [account, switchControl, switchMove]
   )
   const actions = useMemo<UsageLimitActions>(
     () => ({
       account,
-      ...(agentSwitch ? { agentSwitch } : {}),
+      ...(accountSwitch ? { accountSwitch } : {}),
+      ...(pickBlocked !== null ? { pickedAgent: { blocked: pickBlocked } } : {}),
       canAutoSwitch,
       showAutoSwitchLabel: pane.agent === 'codex',
       disabled,
@@ -333,11 +347,12 @@ export function NativeChatUsageLimitActionsProvider({
     }),
     [
       account,
-      agentSwitch,
+      accountSwitch,
       canAutoSwitch,
       canHandOff,
       disabled,
       handOffPreparing,
+      pickBlocked,
       loading,
       openHandOff,
       pane.agent

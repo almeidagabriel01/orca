@@ -3,39 +3,37 @@ import {
   namedClaudeAccounts,
   namedCodexAccounts
 } from '../../../../component-fixtures/fixture-account-names'
-import { NativeChatAgentSwitchMenuView } from './NativeChatAgentSwitchMenu'
+import { NativeChatAccountMenuView } from './NativeChatAccountMenu'
 import type {
   NativeChatAccountControl,
-  NativeChatAgentSwitch
+  NativeChatAccountSwitch
 } from '../../session/options/structured/use-structured-chat-account'
 
-const agentSwitch: NativeChatAgentSwitch = {
+const accountSwitch: NativeChatAccountSwitch = {
   agent: 'claude',
-  agents: ['claude', 'codex'],
   busy: false,
   switchTo: async () => 'switched'
 }
 const control: NativeChatAccountControl = {
   target: { kind: 'local' },
   choice: undefined,
-  agentSwitch
+  accountSwitch
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The chat follows the computer's default (Pallas, badged); Borage is one pick away, Codex runs on Pasture. */
+/** The chat follows the computer's default (Pallas, badged); Borage is one pick away. */
 export const pickerOpen = defineFixture({
   width: 420,
   render: () => (
     <div className="native-chat-appearance flex h-96 items-end bg-background p-4 text-chat-foreground">
-      <NativeChatAgentSwitchMenuView
+      <NativeChatAccountMenuView
         control={control}
-        agentSwitch={agentSwitch}
+        accountSwitch={accountSwitch}
         variant="pill"
         accounts={{ claude: namedClaudeAccounts, codex: namedCodexAccounts, rateLimits: null }}
         usage={null}
         autoContinueAt={null}
-        installed={() => true}
       />
     </div>
   ),

@@ -590,6 +590,7 @@ exec sleep 60
         err, why = here("--here=mede o disco daqui"); assert "podia ir" not in err and "mede o disco daqui" in why, (err, why)
         err, why = here("--here", cmd=("sh", "-c", f"sh check.sh; : > {home}/outra/z.log")); assert "não faz falta" in err and "grava em" in err and "grava em" in why, (err, why)
         for bad in ("--here=", f"--here={KEY}", f"--here={'texto grande ' * 5}{KEY}", "--here=id Zq8Lm2Xw-4Rt6Yp1N-b3Vc9Kd2", "--here=id Zq8Lm2Xw+4Rt6Yp1N/b3Vc9Kd2=="): err, why = here(bad); assert "podia ir ao Mac" in err and KEY[:12] not in err + why and "Zq8Lm" not in err + why and ("recusado" in err) == (bad != "--here="), bad
+        for ok in ("usa http://localhost:3000/api", "falhou em config/scripts/fila/e2e/mac-env.py", "usa supabase_db_projeto2 na porta 54322"): err, why = here("--here=" + ok); assert "podia ir" not in err and ok in why, (ok, err, why)
         err, why = here("--here=usa o banco em localhost:5432 (daqui)"); assert "podia ir" not in err and "localhost:5432" in why, (err, why)
         p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "sh", "-c", "sh check.sh; sleep 2"], cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True); CHILDREN.append(p); row = {}
         while p.poll() is None and row.get("status") != "running":

@@ -7356,7 +7356,7 @@ def main(a):
     while a[:1] in (["--group"], ["--moved-from"], ["--exclusive"], ["--lane"], ["--priority"], ["--no-dedupe"], ["--alone"], ["--env-stdin"], ["--no-window"], ["--here"]) or a and a[0].startswith("--here="):
         if a[0].startswith("--here="):  # com motivo; chave escrita nele não vai para o registro
             why = " ".join("".join(c if c.isprintable() else " " for c in a[0][7:]).translate({40: "[", 41: "]"}).split())
-            odd = key_in(why) or re.search(r"(?=\w*\d)(?=\w*[A-Za-z])\w{12,}", why) or any(len(w) >= 20 and re.search(r"\d", w) and re.search(r"[A-Za-z]", w) for w in re.sub(r"[-_.:+=/]", "", why).split())  # confere inteiro; o corte é só ao gravar
+            odd = key_in(why) or re.search(r"(?=[a-zA-Z]*\d)(?=\d*[a-zA-Z])[^\W_]{12,}", why) or any(len(re.sub(r"[-_.:+=/]", "", w)) >= 20 and sum(bool(re.search(r"\d", x) and re.search(r"[A-Za-z]", x)) for x in re.split(r"[-_.:+=/]", w)) > 1 for w in why.split())  # confere inteiro; o corte é só ao gravar
             if odd: print("vps-heavy: motivo do --here recusado: parece ter uma chave", file=sys.stderr)
             here = why[:80] if why and not odd else True
             if len(a) < 2: usage()

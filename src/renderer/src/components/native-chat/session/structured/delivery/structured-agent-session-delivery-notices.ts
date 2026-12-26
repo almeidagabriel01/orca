@@ -12,6 +12,7 @@ import { structuredAgentSessionRejectedShownInPlace } from '../../../../../../..
 import { agentSessionWriteNotDoneParts } from '../../../../../../../shared/agent-session/failures/agent-session-refusal-notice'
 import type { AgentType } from '../../../../../../../shared/agent-status/contracts/agent-status-types'
 import { translate } from '@/i18n/i18n'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { agentSessionWriteNoticeText } from '../../../messages/notices/agent-session-write-notice-text'
 import type { NativeChatDeliveryNotice } from '../../../messages/rows/NativeChatMessageRow'
 import { nativeChatUploadDeliveryNoticeView } from '../../../attachments/uploads/native-chat-upload-refusal-copy'
@@ -73,8 +74,10 @@ export function structuredAgentSessionDeliveryNotices(args: {
   agentName: string
   startFailures: readonly AgentSessionFailureFact[]
   commandItemIds?: ReadonlySet<string>
+  /** Agents of messages sent in a chat that switched, by row id; others are the chat's own. */
+  rowAgents?: ReadonlyMap<string, AgentType | undefined>
 }): ReadonlyMap<string, NativeChatDeliveryNotice> {
-  const { agentName, submissions } = args
+  const { submissions } = args
   const notices = new Map<string, NativeChatDeliveryNotice>()
   // A row under the id is the host's to describe, before the sender settles from it.
   const recorded = new Set(submissions.map((submission) => submission.clientMessageId))
@@ -113,6 +116,8 @@ export function structuredAgentSessionDeliveryNotices(args: {
         targetAgent ? { sending: true, targetAgent } : STRUCTURED_AGENT_SESSION_DELIVERY_SENDING
       )
     } else if (submission.dispatchState === 'rejected' && shown.has(id)) {
+      const rowAgent = args.rowAgents?.get(id)
+      const agentName = rowAgent ? structuredAgentLabel(rowAgent) : args.agentName
       // A failed start's words, unless its row carries them; other sentences quote their own.
       const fact = readWholeAgentSessionFailureFact(submission.rejection)
       const statedByRow = agentSessionFailureStatedByRow(fact, args.startFailures)

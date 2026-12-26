@@ -27,6 +27,11 @@ import {
   STALE_SESSION_ROW_PREFIX
 } from '../../../agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 import { isStructuredAgentSessionStartFailureRow } from '../../../agent-session/failures/structured-agent-session-start-failure-row-key'
+import { agentHostName } from '../../../agent-launch/catalog/agent-host-name'
+import {
+  agentSessionRowAgents,
+  withRowAgent
+} from '../../../agent-session/view/agent-session-row-agent'
 import { hostStatesTurnScopes } from './native-chat-turn-membership'
 import {
   noteStreamedTextRevision,
@@ -198,6 +203,7 @@ function cutTurnNotice(
 type PlacedNotices = {
   agentName: string | undefined
   after: ReadonlyMap<number, AgentJournalRenderItem[]>
+  agents: readonly string[] | null
 }
 const placedNotices = new WeakMap<readonly AgentJournalRenderItem[], PlacedNotices>()
 const noticedRows = new WeakMap<
@@ -207,6 +213,7 @@ const noticedRows = new WeakMap<
 
 function cutTurnNoticesAfter(
   items: readonly AgentJournalRenderItem[],
+  agents: readonly string[] | null,
   context: CutTurnNoticeContext
 ): Map<number, AgentJournalRenderItem[]> {
   const explained = explainedCutTurns(items)
@@ -215,14 +222,16 @@ function cutTurnNoticesAfter(
   items.forEach((item, index) => {
     if (isCutRootTurn(item) && !explained.has(item.itemId)) {
       const last = lastRowOfTurn(items, index, statesScopes)
-      const notice = cutTurnNotice(item, items[last]!, statesScopes, context)
+      const agentName = agents ? agentHostName(agents[index]!) : context.agentName
+      const notice = cutTurnNotice(item, items[last]!, statesScopes, { agentName })
       noticesAfter.set(last, [...(noticesAfter.get(last) ?? []), notice])
     }
   })
   return noticesAfter
 }
 
-/** Add one provider-exit-worded notice after each unexplained cut root turn’s last row. Return the same items reference when unchanged. */
+/** Add one provider-exit-worded notice after each unexplained cut root turn’s last row, and name on
+ *  each notice the agent it was written under. Return the same items reference when unchanged. */
 export function withNativeChatCutTurnNotices(
   items: readonly AgentJournalRenderItem[],
   context: CutTurnNoticeContext = {}
@@ -231,10 +240,12 @@ export function withNativeChatCutTurnNotices(
   const rows = rowsBesideStreamedText(items)
   let placed = placedNotices.get(rows)
   if (!placed || placed.agentName !== context.agentName) {
-    placed = { agentName: context.agentName, after: cutTurnNoticesAfter(rows, context) }
+    const agents = agentSessionRowAgents(rows)
+    const after = cutTurnNoticesAfter(rows, agents, context)
+    placed = { agentName: context.agentName, after, agents }
     placedNotices.set(rows, placed)
   }
-  if (placed.after.size === 0) {
+  if (placed.after.size === 0 && !placed.agents) {
     return items
   }
   const noticed = rowsWithNotices(items, placed)
@@ -259,8 +270,11 @@ function rowsWithNotices(
   const noticed =
     (revised &&
       prior?.placed === placed &&
-      reviseNoticedRows(items, revised.at, prior.rows, noticesAfter)) ||
-    items.flatMap((item, index) => [item, ...(noticesAfter.get(index) ?? [])])
+      reviseNoticedRows(items, revised.at, prior.rows, placed)) ||
+    items.flatMap((item, index) => [
+      withRowAgent(item, placed.agents?.[index]),
+      ...(noticesAfter.get(index) ?? [])
+    ])
   noticedRows.set(items, { placed, rows: noticed })
   return noticed
 }
@@ -270,7 +284,7 @@ function reviseNoticedRows(
   items: readonly AgentJournalRenderItem[],
   at: readonly number[],
   prior: readonly AgentJournalRenderItem[],
-  noticesAfter: ReadonlyMap<number, AgentJournalRenderItem[]>
+  { after: noticesAfter, agents }: PlacedNotices
 ): readonly AgentJournalRenderItem[] {
   const rows = prior.slice()
   const positions = at.map((index) => {
@@ -278,7 +292,7 @@ function reviseNoticedRows(
     for (const [after, notices] of noticesAfter) {
       position += after < index ? notices.length : 0
     }
-    rows[position] = items[index]!
+    rows[position] = withRowAgent(items[index]!, agents?.[index])
     return position
   })
   noteRevisedInPlace(rows, prior, positions)

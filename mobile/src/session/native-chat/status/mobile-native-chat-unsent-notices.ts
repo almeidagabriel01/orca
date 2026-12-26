@@ -5,6 +5,7 @@ import {
 } from '../agent-session/agent-session-write-notice-copy'
 import type { Translate } from '../../../i18n/mobile-i18n'
 import { agentSessionVisibleFailureFacts } from '../../../../../src/shared/agent-session/failures/agent-session-visible-failures'
+import { agentOfRow } from '../../../../../src/shared/agent-session/view/agent-session-row-agent'
 import type { NativeChatTurnJournal } from '../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-membership'
 import { dispatchWasWithdrawn } from '../../../../../src/shared/agent-session/requests/structured-agent-session-dispatch-rejection'
 import { structuredAgentSessionRecordedRejectionParts } from '../../../../../src/shared/agent-session/failures/structured-agent-session-rejection-words'
@@ -33,11 +34,13 @@ export function mobileNativeChatUnsentNotices(
     return NO_NOTICES
   }
   const startFailures = agentSessionVisibleFailureFacts(journal.items)
-  const agentName = agent ? (tuiAgentDisplayName(agent) ?? agent) : undefined
+  const rowAgents = new Map(journal.items.map((item) => [item.itemId, agentOfRow(item)]))
   const texts = new Map<string, string>()
   const hostUpdates = new Set<string>()
   for (const submission of rejected) {
     const key = agentJournalSubmissionKey(submission.clientMessageId)
+    const rowAgent = rowAgents.get(key) ?? agent
+    const agentName = rowAgent ? (tuiAgentDisplayName(rowAgent) ?? rowAgent) : undefined
     const parts = structuredAgentSessionRecordedRejectionParts(
       submission,
       { agentName },

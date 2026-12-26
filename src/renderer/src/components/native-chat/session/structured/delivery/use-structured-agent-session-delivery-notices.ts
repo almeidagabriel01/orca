@@ -11,6 +11,7 @@ import type { StructuredAgentSessionPendingSend } from '@/lib/agent-session/mess
 import { useStructuredAgentSessionStartFailureFacts } from '../../../messages/notices/use-structured-agent-session-start-failure-facts'
 import type { NativeChatDeliveryNotice } from '../../../messages/rows/NativeChatMessageRow'
 import type { AgentSessionFailureFact } from '../../../../../../../shared/agent-session/failures/agent-session-failure'
+import { agentOfRow } from '../../../../../../../shared/agent-session/view/agent-session-row-agent'
 import { rowsBesideStreamedText } from '../../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 
 /** The structured chat's delivery notices, by the message id each row renders under. */
@@ -35,6 +36,11 @@ export function useStructuredAgentSessionDeliveryNotices(args: {
   )
   const startFailures = args.startFailures ?? loadedFailures
   const commandItemIds = useCommandItemIds(args.journalItems, hasRejected)
+  const items = rowsBesideStreamedText(args.journalItems)
+  const rowAgents = useMemo(
+    () => (hasRejected ? new Map(items.map((row) => [row.itemId, agentOfRow(row)])) : undefined),
+    [hasRejected, items]
+  )
   const held = args.heldNotices
   const languageRevision = useUiLanguageRevision()
   const own = useMemo(
@@ -44,10 +50,11 @@ export function useStructuredAgentSessionDeliveryNotices(args: {
         submissions,
         agentName,
         startFailures,
-        commandItemIds
+        commandItemIds,
+        rowAgents
       }),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- notice text is translated.
-    [pending, submissions, agentName, startFailures, commandItemIds, languageRevision]
+    [pending, submissions, agentName, startFailures, commandItemIds, rowAgents, languageRevision]
   )
   const notices = useMemo(() => (held?.size ? new Map([...held, ...own]) : own), [own, held])
   // Reuse unchanged notices/maps across submission batches to avoid rerendering rows.

@@ -115,6 +115,7 @@ const block = lazyZodSchema(() =>
       usageLimitTurnItemId: text,
       ...botSchema.storedBotStatusNotes,
       automationResultCleared: z.literal(true).optional(),
+      chatAgent: z.string().optional(),
       forkedFrom: z
         .object({
           sessionId: z.string(),

@@ -4304,7 +4304,7 @@ def folder_lacks(d, tops, conf):  # por que a pasta não vai; "" = vai
     return ""
 
 CALLED = r"(?m)(?:(?:^|[;&|(`{]|\b(?:then|do|else|if|elif|while|until|exec|command|env|time|nohup|xargs|sudo)\s|\btimeout\s+\S+\s|!\s|\s-\w*c\s+[\"']?)\s*(?:\w+=\S*\s+)*)"  # começo de comando
-LOGIN_SHELL = re.compile(r"(?<![\w.-])(?:ba|z|k|da)?sh\b[\"',\s]+(?:-[\w-]*[oO][\"',\s]+\w+[\"',\s]+|-[\w-]+[\"',\s]+)*(?:-[a-zA-Z]*l[a-zA-Z]*|--login)\b|\b(?:path_helper|shellenv)\b|\bPATH=[^\n]*(?:/opt/homebrew|/usr/local)/|/etc/z?profile\b")  # refaz o PATH: as pastas do sistema passam à frente
+LOGIN_SHELL = re.compile(r"(?<![\w.-])(?:ba|z|k|da)?sh\b[\"',\s]+(?:-[\w-]*[oO][\"',\s]+\w+[\"',\s]+|-[\w-]+[\"',\s]+)*(?:-[a-zA-Z]*l[a-zA-Z]*|--login)\b|\b(?:path_helper|shellenv|brew\s+--prefix)\b|\bPATH=[^\n]*(?:/opt/homebrew|/usr/local)/|/etc/z?profile\b")  # refaz o PATH: as pastas do sistema passam à frente
 def linux_programs(d):  # programa compilado para cá não roda lá
     try: return any(x.is_file() and open(x.path, "rb").read(4) == b"\x7fELF" for x in os.scandir(d))
     except OSError: return True

@@ -449,7 +449,7 @@ exec sleep 60
         g["SENT"].clear(); os.environ["PATH"] = f"{own}:{env['PATH']}"; w = []; c = sh('python3 -c "x=[\'bash\', \'-lc\', 1]"; sh check.sh')
         try: assert s["mac_source"](s["native_conf"](), c, {"cwd": str(repo), "argv": c, "command": " ".join(c)}, w) is None and "shell de login" in w[0], w
         finally: os.environ["PATH"] = env["PATH"]; g["SENT"].clear()
-        for x, hit in (("bash -euo pipefail -lc 'x'", 1), ("zsh --login x", 1), ('export PATH="/opt/homebrew/bin:$PATH"', 1), ('eval "$(brew shellenv)"', 1), ("bash scripts/x.sh -l", 0), ("bash -c 'ls -l'", 0), ('export PATH="$HOME/.local/bin:$PATH"', 0), ("bash -euo pipefail -c 'x'", 0)): assert bool(s["LOGIN_SHELL"].search(x)) == bool(hit), x
+        for x, hit in (("bash -euo pipefail -lc 'x'", 1), ("zsh --login x", 1), ('export PATH="/opt/homebrew/bin:$PATH"', 1), ('eval "$(brew shellenv)"', 1), ('PATH="$(brew --prefix)/bin:$PATH"', 1), ("bash scripts/x.sh -l", 0), ("bash -c 'ls -l'", 0), ('export PATH="$HOME/.local/bin:$PATH"', 0), ("bash -euo pipefail -c 'x'", 0)): assert bool(s["LOGIN_SHELL"].search(x)) == bool(hit), x
         (bin_ / "medidor").unlink(); (state / "mac-bad.json").unlink(); subprocess.run([*GIT, "-C", str(repo), "reset", "-q", "--hard", "HEAD~1"], check=True)
     check("programa do PATH que não foi ao Mac: outro não responde calado no lugar dele", stand_in)
     def killed_there():

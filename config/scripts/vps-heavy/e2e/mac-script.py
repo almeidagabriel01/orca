@@ -132,6 +132,25 @@ exec sleep 60
         assert s["mac_setup"](s["native_conf"](), {**a, "sendB": 200 << 20}) - s["mac_setup"](s["native_conf"](), {**a, "sendB": 0}) > 30
         (d / "trace.zip").unlink(); d.rmdir(); (repo / "dado-novo.bin").unlink()
     check("saída de teste velha não viaja, e o que viaja conta na previsão", old_results)
+    def linux_tests():  # no Mac ele se pula e sai verde sem testar: fica aqui sem ninguém pedir --here
+        d = repo / "src/so"; d.mkdir(parents=True); case = "('x', () => {})\n"; put = lambda n, body: (d / n).write_text(body)
+        only = {"a.test.ts": "it.skipIf(process.platform !== 'linux')" + case, "b.test.ts": "const isLinux = process.platform === 'linux'\ndescribe.skipIf(!isLinux)" + case, "c.test.ts": "it.runIf(process.platform === 'linux')" + case,
+                "duas.test.ts": "it.skipIf(\n  process.platform !== 'linux' ||\n    !tool\n)" + case, "nome.test.ts": "const linuxIt = process.platform === 'linux' ? it : it.skip\nlinuxIt" + case, "volta.test.ts": "it('x', () => {\n  if (process.platform !== 'linux') {\n    return\n  }\n})\n",
+                "test_d.py": '@pytest.mark.skipif(sys.platform != "linux", reason="x")\n', "test_f.py": '@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="x")\n', "e.py": 'OK = shutil.which("systemd-run")\n', "g.py": 'if sys.platform != "linux":\n    sys.exit(0)\n'}
+        only.update({"sist.test.ts": "export const LINUX = platform() === 'linux'\nit.skipIf(!LINUX)" + case, "test_i.py": 'LINUX = sys.platform == "linux"\n@pytest.mark.skipif(not LINUX, reason="x")\n'})
+        free = {"dois.test.ts": "const isPosix = process.platform === 'darwin' || process.platform === 'linux'\nit.skipIf(!isPosix)('x', () => {\n  if (process.platform !== 'darwin' && process.platform !== 'linux') return\n})\n", "win.test.ts": "it.skipIf(process.platform === 'win32')" + case, "posix.test.ts": "it.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')" + case, "fala.test.ts": "const plan = { platform: 'linux' }\nit.skipIf(!plan)" + case,
+                "nota.test.ts": "// it.skipIf(process.platform !== 'linux')\nit" + case, "test_h.py": '@unittest.skipUnless(sys.platform in ("linux", "darwin"), "x")\n@unittest.skipUnless(shutil.which("ffmpeg"), "linux ou mac")\n', "util.py": 'def f():\n    if sys.platform != "linux": return []\n'}
+        for n, body in {**only, **free}.items(): put(n, body)
+        (repo / "src/outro.test.ts").write_text("it" + case); (repo / "package.json").write_text(json.dumps({"scripts": {"test": "vitest run"}}))
+        run_ = lambda n: ("python3 " if n in ("e.py", "g.py", "util.py") else "pytest -q " if n.endswith(".py") else "npx vitest run ") + "src/so/" + n
+        try:
+            for c in (*map(run_, only), "npm test -- src/so/b.test.ts", "cd src && npx vitest run so/c.test.ts", "npx vitest run so/a.test", "npx vitest run src/so", "npx vitest run src", "npm test -- 'src/so/a.test.ts'", "npx vitest run 'src/so/*.test.ts'", "npx vitest run src/so/a.test.ts:12",
+                      "npx vitest run \\\n  src/so/a.test.ts", "pytest -q src/so/test_d.py::test_x", "true && cd src && python3 so/e.py", "python3 src/so/test_f.py", "python3 -m unittest src/so/test_f.py", "(cd src && npx vitest run so/a.test.ts)", "pnpm --filter x test src/so/a.test.ts"): stays("só vale no Linux", *sh(c))
+            for c in (*map(run_, free), "npx vitest run src/outro.test.ts", "npx eslint src/so/a.test.ts", "npx tsc && npx eslint src/so", "npx eslint src/so/a.test.ts && npx vitest run src/outro.test.ts", "npm test", "npx eslint tests src/so", "rg linux tests src", "test -f src/so/a.test.ts && npx eslint src",
+                      "npx vitest run src/outro.test.ts --exclude src/so/a.test.ts", "npx eslint src # antes: vitest run src/so/a.test.ts"): goes(*sh(c))
+            put("a.test.ts", "if (process.platform !== 'linux')" + "\n" * 100000 + "it.skipIf(" * 10000); t0 = time.time(); goes(*sh("npx vitest run src/so/a.test.ts")); assert time.time() - t0 < 5
+        finally: shutil.rmtree(repo / "src"); (repo / "package.json").unlink()
+    check("teste que só vale no Linux fica aqui; os outros, o lint e o tsc vão", linux_tests)
     def outside_effect():  # formas que os agentes usam de verdade
         (repo / "empurra.py").write_text("import subprocess\nsubprocess.run(['git', 'push'])\n"); (repo / "posta.mjs").write_text("await fetch('https://api.example.com/x', { method: 'POST' })\n"); (repo / "local.mjs").write_text("await fetch('http://localhost:3000/x', { method: 'POST' })\n")
         (repo / "sobe.sh").write_text("npx vercel --prod\n")
@@ -371,7 +390,7 @@ exec sleep 60
         base["roots"].append(str(home)); assert bring(home / ".bashrc") and not (home / ".bashrc").exists()
     check("volta: nada do que já existia aqui se perde", never_lose)
     def broken_files():  # um arquivo que não grava não derruba o job nem os outros; credencial não fica nem guardada
-        base = {"top": str(repo), "roots": [str(out_dir)], "files": {}, "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}; bring = lambda **f: s["mac_bring"](base, {k.replace("__", "/"): (v, 0o644) for k, v in f.items()})
+        base = {"top": str(repo), "roots": [str(out_dir)], "files": {}, "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}; bring = lambda **f: s["mac_bring"](base, {k: (v, 0o644) for k, v in f.items()})
         (out_dir / "pai").write_text("arquivo\n"); (out_dir / "fechado.json").write_text("abc"); (out_dir / "fechado.json").chmod(0)
         left = bring(**{f"{out_dir}/pai/a.log": b"x", f"{out_dir}/fechado.json": b"xyz", f"{out_dir}/zz.log": b"ok"}); (out_dir / "fechado.json").chmod(0o644)
         assert {Path(p).name for p, *_ in left} == {"a.log", "fechado.json"} and not [c for *_, c in left if c] and (out_dir / "zz.log").read_text() == "ok" and (out_dir / "pai").read_text() == "arquivo\n", left
@@ -422,7 +441,8 @@ echo '{{"id":"j1","status":"waiting"}}'
 for i in $(seq 300); do [ -e {go} ] && {{ echo '{{"id":"j1","status":"running"}}'; break; }}; sleep .2; done
 exec sleep 60
 """)
-        code, out, err = twice("echo 'Error: http://localhost:4781 is already used, make sure that nothing is running on the port'; exit 1", "porta.sh")
+        with socket.socket() as x: x.bind(("127.0.0.1", 0)); port = x.getsockname()[1]  # livre: porta de um serviço daqui segura o job
+        code, out, err = twice(f"echo 'Error: http://localhost:{port} is already used, make sure that nothing is running on the port'; exit 1", "porta.sh")
         assert code == 0 and out.endswith("aqui\n") and s["PORT_WHY"] in err and not (state / "mac-bad.json").exists(), (code, out, err[-900:])
         code, out, err = twice("echo 'Executable does'\"n't exist at x\" >&2; exit 1", "navegador.sh")
         marks = json.loads((state / "mac-bad.json").read_text()); hours = (next(iter(marks.values()))["until"] - time.time()) / 3600
@@ -582,7 +602,26 @@ exec sleep 60
         assert p.returncode == 0 and out == "" and err.count("Conserto:") == 1 and "grava em" in err, (p.returncode, out, err)
         goes("bash", script("here.sh", "sh check.sh\n")); p = subprocess.run([str(SCRIPT), "--no-dedupe", "--here", "sh", "check.sh"], cwd=repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         assert p.stdout == "test vps \n" and "Conserto" not in p.stderr, p
-    check("quem fica recebe um aviso só no stderr; --here roda aqui", notice)
+        def here(*flags, cmd=("sh", "check.sh"), cwd=repo):
+            p = subprocess.run([str(SCRIPT), "--no-dedupe", *flags, *cmd], cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            assert p.returncode == 0 and "test vps" in p.stdout, p; row = json.loads((state / "history.jsonl").read_text().splitlines()[-1]); return p.stderr, row["macWhy"][0]
+        err, why = here("--here"); assert "podia ir ao Mac" in err and '--here="motivo"' in err and " min " in err and "sem motivo" in why, (err, why)
+        err, why = here("--here=mede o disco daqui"); assert "podia ir" not in err and "mede o disco daqui" in why, (err, why)
+        err, why = here("--here", cmd=("sh", "-c", f"sh check.sh; : > {home}/outra/z.log")); assert "não faz falta" in err and "grava em" in err and "grava em" in why, (err, why)
+        for bad in ("--here=", f"--here={KEY}", f"--here={'texto grande ' * 5}{KEY}", "--here=id Zq8Lm2Xw-4Rt6Yp1N-b3Vc9Kd2", "--here=id Zq8Lm2Xw+4Rt6Yp1N/b3Vc9Kd2=="): err, why = here(bad); assert "podia ir ao Mac" in err and KEY[:12] not in err + why and "Zq8Lm" not in err + why and ("recusado" in err) == (bad != "--here="), bad
+        for ok in ("usa http://localhost:3000/api", "falhou em config/scripts/fila/e2e/mac-env.py", "usa supabase_db_projeto2 na porta 54322"): err, why = here("--here=" + ok); assert "podia ir" not in err and ok in why, (ok, err, why)
+        err, why = here("--here=usa o banco em localhost:5432 (daqui)"); assert "podia ir" not in err and "localhost:5432" in why, (err, why)
+        p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "sh", "-c", "sh check.sh; sleep 2"], cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True); CHILDREN.append(p); row = {}
+        while p.poll() is None and row.get("status") != "running":
+            try: row = json.loads((state / f"jobs/{p.pid}.json").read_text())
+            except (OSError, ValueError): pass
+            time.sleep(.05)
+        p.communicate(timeout=30); assert row.get("status") == "running" and not row.get("mac"), row  # com esse campo, uma passada o levaria
+        ssh = (bin_ / "ssh").read_text(); (state / "mac-repos.json").unlink(missing_ok=True); tool(bin_ / "ssh", "exec sleep 60\n"); t0 = time.time()
+        try: here("--here"); assert time.time() - t0 < 16, "o aviso esperou o Mac mudo"
+        finally: (bin_ / "ssh").write_text(ssh)
+        old = (state / "history.jsonl").read_text(); line = lambda ago, w: json.dumps({"t": time.time() - ago, "k": "x", "macWhy": [s["HERE_FREE"]], "waitS": w}) + "\n"; (state / "history.jsonl").write_text(line(90000, 6000) + line(60, 1500)); err, _ = here("--here"); assert "25 min" in err, err; (state / "history.jsonl").write_text(old)
+    check("quem fica recebe um aviso só no stderr; --here roda aqui, e sem motivo diz o que custa", notice)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vh-mac-script-") as directory:

@@ -115,6 +115,19 @@ exec sleep 60
         for name in ("ADMIN_PW", "LOGIN_OTP", "SEED_PHRASE", "MNEMONIC", "BEARER", "APP_JWT"): stays(name, **{name: "abc 123"})
     check("caminho, serviço e valor com cara de chave seguram aqui", local_things)
 
+    def by_value():  # quem decide é o valor: o de mentira evidente vai, mesmo com nome de chave; pasta que existe aqui não é chave
+        s = runpy.run_path(str(SCRIPT)); held = lambda k, v: s["request_env"]({**base, k: v}, base)[1] == k
+        dated = t / "home/entrega-final-2026-12-25"; dated.mkdir()
+        for k, v in (("ANTHROPIC_API_KEY", "fake"), ("API_TOKEN", "fake-token"), ("API_KEY", "dummy_key_for_build"), ("APP_SECRET", "placeholder"), ("GH_TOKEN", "ghp_" + "0" * 36), ("L", str(dated)), ("SAIDA", f"{dated}/rodada-1.log")): assert not held(k, v), k
+        for v in ("fakeA8s9kQ2mZ7", "fake-A8s9kQ2mZ7xW4", "Test1234prod", "sk-" + "live-fake-" + "9f8E7d6C5b4A3x2W1v", "test", "teste123", "local", "changeme", "example", "xxxx", "admin", "fake-correct-horse-battery", "fake:senha", "https://fake.example/x", "fake 1", "FakeNews2026!", "0" * 12, "a" * 24 + "Zk3Lm9Qw2Xr7", "0" * 63 + "1", "a8K2" + "0" * 20 + "m9Q4z7X1c5V3b8N6k2J4w"):
+            assert held("API_KEY", v) and held("DB_PASSWORD", v), len(v)
+        for k, v in (("L", f"{dated}/a1b2c3d4e5f6a7b8c9d0e1f2"), ("RUN_ID", "a1b2c3d4e5f6a7b8c9d0e1f2"), ("API_TOKEN", str(dated)), ("L", "/nao/existe/entrega-final-2026-12-25"), ("API_HOST", "fake-api"), ("DB_HOST", "fake.local"), ("DATABASE_HOST", "dummy"), ("REDIS_URL", "dummy"), ("APP_AUTH", "minha-senha-forte-" + "0" * 20)): assert held(k, v), k
+        assert not held("DB_PASSWORD", "fake"); word, old = "a1b2c3d4e5f6a7b8c9d0e1f2", os.getcwd(); (t / "home" / word).mkdir(); os.chdir(t / "home")
+        try: assert held("RUN_ID", word), "código solto igual a uma pasta daqui"
+        finally: os.chdir(old)
+        rc, out, err = moved(API_TOKEN="fake"); assert (rc, out) == (0, "test onde=mac modo=vazio token=presente\n"), (rc, out, err[-600:])
+    check("valor de mentira e pasta que existe vão ao Mac; chave, senha fraca e valor desconhecido ficam", by_value)
+
     def folder_lists():  # PATH e lista de pastas nunca seguram: o que é da worktree vira o do espelho, o que cabe vai junto, o resto cai
         far = t / "home/ferramentas"; far.mkdir(); (far / "so-daqui").write_text("#!/bin/sh\necho levada\n"); (far / "so-daqui").chmod(0o755)
         linux = t / "home/linux"; linux.mkdir(); (linux / "so-linux").write_bytes(b"\x7fELF"); (linux / "so-linux").chmod(0o755)

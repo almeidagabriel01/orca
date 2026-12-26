@@ -139,7 +139,7 @@ function EffortSegments({
                 value={choice.value}
                 aria-label={name}
                 title={[name, choice.description].filter(Boolean).join('\n')}
-                className="grow basis-8"
+                className="min-w-fit grow basis-8"
               >
                 {nativeChatSessionChoiceShortLabel(choice, say, descriptor.id)}
               </ToggleGroupItem>

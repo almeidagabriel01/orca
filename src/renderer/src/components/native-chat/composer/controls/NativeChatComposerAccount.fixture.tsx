@@ -351,7 +351,7 @@ export const codexTiers = composer(
   {
     agent: 'codex',
     tiers: ['fast', 'flex'],
-    efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']
+    efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
   },
   { tab: 'Codex' }
 )

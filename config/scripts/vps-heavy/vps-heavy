@@ -3749,7 +3749,7 @@ def npm_bodies(text, cwd):  # os scripts do package.json que o texto chama
                 seen.add(name); out += "\n" + " ".join(str(scripts.get(k, "")) for k in (f"pre{name}", name, f"post{name}"))
     return out
 def entered(code, cwd, top):  # as outras pastas de que ele usa programa ou package.json: em que entra, ou que dá ao gerenciador
-    out = [cwd, top]
+    out = [cwd, top]; names = dict(re.findall(r"(?m)(?:^|[\s;&({])(\w+)=[\"']?([\w.+-]+)[\"']?(?=[\s;&)}]|$)", code)); code = re.sub(r"\$\{?(\w+)\}?", lambda m: names.get(m[1], m[0]), code)
     for m in re.finditer(r"(?:\b(?:cd|pushd)(?:\s+--)?|\s(?:-C|--(?:prefix|dir|cwd)))[\s=]*[\"']?([\w./@+-]+)", code): out += [d for b in out[:20] if (d := os.path.normpath(os.path.join(b, m[1]))) not in out and os.path.isdir(d)]
     return out[1 if top != cwd else 2:]
 def script_text(d, cwd):  # o comando, os scripts citados e os do package.json que ele chama
@@ -4444,16 +4444,19 @@ def ver(p): return next((m[1] or m[2] for c in reversed(p.split("/")) for m in [
 def login(c):
     try: return subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-lc", c], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=max(1, end - time.time())).stdout
     except (OSError, subprocess.SubprocessError): return ""
-def ver_of(p, d):  # a do caminho só vale para o programa que dá nome a ele; os outros dizem a deles
-    if re.search("(?<![a-z])" + re.escape(p.lower()) + "(?![a-z])", d.lower()) and ver(d): return ver(d)
-    return (re.search(r"\d+(?:\.\d+)+", login("PATH=" + shlex.quote(d) + ':"$PATH"; ' + shlex.quote(p) + " --version 2>&1")) or [""])[0]
+def asks(p, d):
+    try: return subprocess.run([d + "/" + p, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=max(1, min(5, end - time.time())), env={**os.environ, "PATH": d + ":" + got[0]}).stdout
+    except (OSError, ValueError, subprocess.SubprocessError): return ""
+def ver_of(p, d, at=None):  # a do caminho só vale para o programa que dá nome a ele; os outros dizem a deles
+    if re.search("(?<![a-z])" + re.escape(p.lower()) + "(?![a-z])", d.split(ver(d) or "\0")[0].lower()) and ver(d): return ver(d)
+    return (re.search(r"\d+(?:\.\d+)+", asks(p, at or d)) or [""])[0]
 raw = login("printf '\\001%s\\n' \"$PATH\"; for p in " + " ".join(map(shlex.quote, progs)) + "; do printf '\\001%s\\n' \"$(command -v \"$p\")\"; done")
 got = [x.split("\n")[0] for x in raw.split("\1")[1:]]
 if len(got) != len(progs) + 1: sys.exit(4)
 own, dirs = {}, {p: {} for p in progs}
 for p, f in zip(progs, got[1:]):
     if not f.startswith("/"): own[p] = None; continue
-    own[p] = ver_of(p, os.path.dirname(os.path.realpath(f)))
+    own[p] = ver_of(p, os.path.dirname(os.path.realpath(f)), os.path.dirname(f))
 # onde há programa instalado: o home e o prefixo de cada pasta do PATH. Sem lista de gerenciadores
 skip = {"node_modules", "site-packages", "include", "lib", ".git", ".Trash", "Containers", "Group Containers", "Mobile Documents"}
 todo = [(os.path.dirname(d), 0) for d in got[0].split(":") if d.startswith("/")]
@@ -4471,7 +4474,7 @@ while todo:
     v = ver(r)
     if v and (os.path.basename(d) == "bin" or "bin" not in subs):
         for p in progs:
-            if os.access(d + "/" + p, os.X_OK) and os.path.isfile(d + "/" + p) and ver_of(p, d): dirs[p][d] = ver_of(p, d)
+            if os.access(d + "/" + p, os.X_OK) and os.path.isfile(d + "/" + p) and (x := ver_of(p, d)): dirs[p][d] = x
     if os.path.basename(d) == "bin" or n >= 7: continue
     inside = [x for x in subs if x == "bin" or x not in skip and not re.search("(?i)caches?$", x) and not (v and n and "bin" in subs) and not os.path.isdir(d + "/" + x + "/.git")]
     todo += [(d + "/" + x, n + 1) for x in inside]
@@ -4484,22 +4487,24 @@ def mac_tools(conf, alias, progs):  # as versões que o Mac tem destes programas
         try: r = mac_ssh(conf, alias, MAC_TOOLS, {"progs": ask, "rx": VER_DIR, "s": conf["macCheckTimeoutS"] - 5}, None, conf["macCheckTimeoutS"]); hit = json.loads(r.stdout) if r.returncode == 0 else None
         except (OSError, ValueError, subprocess.TimeoutExpired): hit = None
         if not hit: return None
-        hit["t"] = time.time(); save(f"{Q}/mac-tools.json", json.dumps(hit))
+        hit["t"] = time.time()
+        if hit["full"]: save(f"{Q}/mac-tools.json", json.dumps(hit))
     return hit
 def mac_fit(conf, alias, needs):  # (pastas de lá para o começo do PATH, {pasta citada: a de lá}, o que falta e segura, o que falta e só anula um vermelho)
     inv = mac_tools(conf, alias, sorted({n[0] for n in needs})) if needs else None
-    head, swap, lacks, hint, off = [], {}, "", "", []
+    head, swap, lacks, hint, off, sure = [], {}, "", "", [], bool(inv)
     for prog, want, here, how in needs if inv else ():
         own, ok = inv["own"].get(prog), (lambda v: fits(want, v)) if how == "declared" else (lambda v: same_major(want, v))
         near = lambda d: (how != "declared" and inv["dirs"][prog][d].split(".")[:2] == want.split(".")[:2], [int(n) for n in inv["dirs"][prog][d].split(".")])
         best = max((d for d, v in inv["dirs"].get(prog, {}).items() if ok(v) and (how != "cited" or re.fullmatch(r"[\w./@+-]+", d))), key=near, default="")
         if how == "declared" and own and ok(own): continue
         if best: swap.setdefault(here, best) if how == "cited" else best in head or head.append(best)
-        elif how != "declared" and inv["full"] and own != "" and not (own and ok(own) and how != "cited"):
+        elif how != "declared" and not inv["full"]: sure = False  # a busca parou no prazo
+        elif how != "declared" and own != "" and not (own and ok(own) and how != "cited"):
             say = f"{prog} {want.split('.')[0]}: o pedido fixa esta versão, e ela falta no Mac" + (f" (lá é {own})" if own else "")
             if how == "hint": hint = hint or say; off.append(here)
             else: lacks = lacks or say
-    return head, swap, lacks, hint, off if inv or all(n[3] == "declared" for n in needs) else None
+    return head, swap, lacks, hint, off if sure or all(n[3] == "declared" for n in needs) else None
 def code_files(d): return [f for b, _, names in os.walk(d) for x in names if CODE_FILE.search(x) and not os.path.islink(f := os.path.join(b, x))]
 
 # ---- quem pode ir ao Mac: todo comando, menos o que cai num motivo da lista fechada de mac_plan ----
@@ -4593,7 +4598,7 @@ def repo_owner(d): return repo_key(git_out(d, "remote", "get-url", "origin") or 
 def main_clone(d):  # a pasta do clone principal, também a partir de uma worktree
     c = git_out(d, "rev-parse", "--path-format=absolute", "--git-common-dir") or ""; return os.path.dirname(c) if os.path.basename(c) == ".git" else c
 def owner_dir(p):  # ~/projetos/dono/…/x: [projetos, dono]. []: solto, de cache ou fora do home, e não há como saber
-    x = os.path.relpath(p, HOME).split("/"); return x[:2] if len(x) > 2 and x[0] != ".." and not any(y.startswith(".") for y in x) else []
+    x = os.path.relpath(p, HOME).split("/"); return x[:2] if len(x) > 1 and not x[0].startswith(".") else []
 def foreign(p, top):  # é de outro dono, pela pasta do clone principal ou pelo remoto. Repositório de dono desconhecido também conta
     p = os.path.realpath(p); r = repo_of(p); mine = owner_dir(main_clone(top)); places = [owner_dir(x) for x in ((p, main_clone(r)) if r else (p,))]
     if r and main_clone(r) == main_clone(top): return False
@@ -4613,11 +4618,12 @@ def lead_cwd(argv, cwd):  # o job começa entrando em outra worktree do mesmo pr
         try: raw = open(f, "rb").read(262144) if os.path.isabs(f) and os.path.isfile(f) else b""
         except OSError: raw = b""
         if SHELL_FILE.search(f) or re.match(rb"#!.*sh\b", raw): code, here = raw.decode("utf-8", "replace"), os.path.dirname(f)
-    if "cd" not in code or re.search(r"\bcd\s+-(?!-)|\bpopd\b|\bOLDPWD\b", code): return cwd
+    if "cd" not in code or re.search(r"\bcd\s+-(?!-)|\bpopd\b|\bOLDPWD\b|~-", code): return cwd
     code = flat(code, here, cwd, top)
     still = r"(?:set\s+[-+][^\n;&|]*|(?:export\s+)?\w+=(?:\"(?:[^\"`$]|\$(?!\())*\"|'[^']*'|(?:[^\s;&|\"'`$()]|\$(?!\())*))"
     m = re.match(rf"\s*(?:{still}\s*(?:[;\n]|&&)\s*)*cd\s+(?:--\s+)?([\"']?)(/[^\s\"'`$;&|*?()]+)\1[ \t]*(?:&&|[;\n]|\|\|\s*exit\b)", code)
     d = os.path.normpath(m[2]) if m else ""; r = os.path.isdir(d) and git_out(d, "rev-parse", "--show-toplevel")
+    if r and (top in code or cwd in code or not all(under(x, [r]) for x in entered(code, d, r))): return cwd  # guarda ou retoma a pasta de antes (o flat já trocou $PWD e pwd por ela)
     return d if r and os.path.realpath(r) != os.path.realpath(top) and main_clone(r) == main_clone(top) else cwd
 def mac_plan(conf, argv, top, cwd, send=None, free=False):  # (o que vai junto, ""), ou (None, motivo da lista fechada). free: o dono mandou, e o texto dele não segura
     try: return read_plan(conf, argv, top, cwd, send or {}, free), ""
@@ -4676,6 +4682,7 @@ def read_plan(conf, argv, top, cwd, send, free):
         elif os.path.isdir(p):
             if (r := repo_of(os.path.realpath(p))) or repo_of(p):  # um link leva o que está no destino
                 if not (r and lent(conf, r, top)): raise Stay(f"{tail(p)}: fica em outro repositório git")
+                if re.search(r"(?:\b(?:cd|pushd)(?:\s+--)?|\s(?:-C|--(?:prefix|dir|cwd)))[\s=]*[\"']?$", before): raise Stay(f"{tail(p)}: o job entra nela, e ela fica em outro repositório git")  # lá ela está dentro do espelho: git e npm achariam o dele
                 add(files, p); guests.add(p); return
             step = re.split(r"[;\n]|&&|\|\|", before)[-1] + m[0] + re.split(r"[;\n]|&&|\|\||(?<=[\"'])\s", code[m.end():m.end() + 400])[0]
             enters = re.fullmatch(r"\s*cd\s+(?:--\s+)?[\"']?" + re.escape(m[0]) + r"[\"']?\s*", step)

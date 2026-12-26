@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { NativeChatComposerModelMenu } from '../../../composer/controls/NativeChatComposerModelMenu'
 import { useNativeChatHarnessSwitch } from './use-native-chat-harness-switch'
 import {
   readNativeChatComposerDraft,
@@ -48,6 +51,10 @@ vi.mock('@/runtime/native-chat/host-capabilities/structured-agent-session-host-c
 
 vi.mock('@/runtime/native-chat/requests/structured-agent-session-call', () => ({
   callStructuredAgentSession: callSession
+}))
+
+vi.mock('../../../composer/controls/use-nine-router-reachable', () => ({
+  useNineRouterReachable: () => true
 }))
 
 vi.mock('@/store/slices/runtime-status/views/use-runtime-status-view', () => ({
@@ -234,4 +241,72 @@ it('offers no account for the picked agent on a host that would ignore it', asyn
   )
   expect(hook.result.current?.targetSelection).toEqual({ agent: 'codex' })
   expect(hook.result.current?.chooseAccount).toBeUndefined()
+})
+
+function pickerEntry(agent: 'claude' | 'codex', id: string, label: string): AgentPickerEntry {
+  return {
+    agent,
+    label: agent,
+    rows: [],
+    surfaces: ['chat'],
+    defaultSurface: 'chat',
+    terminal: {},
+    structured: { model: id },
+    catalog: {
+      origin: 'probe',
+      fetchedAt: 1,
+      models: [{ id, label, isDefault: true, efforts: [] }]
+    },
+    catalogRead: 'settled'
+  }
+}
+
+function NineRouterModelMenu(): React.JSX.Element {
+  const harnessSwitch = useNativeChatHarnessSwitch({ ...args, stagedTargetSelection: null })
+  return (
+    <TooltipProvider>
+      <NativeChatComposerModelMenu
+        nineRouter
+        isWorking={false}
+        surface={{
+          setOption: async () => ({ snapshot: [] }),
+          invokeAction: async () => ({ snapshot: [] }),
+          getSnapshot: () => [],
+          subscribe: () => () => {}
+        }}
+        snapshot={[
+          {
+            id: 'model',
+            label: 'Model',
+            category: 'model',
+            settable: true,
+            transport: 'agent-session',
+            valueSource: 'default',
+            kind: {
+              type: 'select',
+              currentValue: 'opus',
+              choices: [{ value: 'opus', label: 'Opus' }]
+            }
+          }
+        ]}
+        harnessSwitch={
+          harnessSwitch && {
+            ...harnessSwitch,
+            entries: [
+              pickerEntry('claude', 'opus', 'Opus'),
+              pickerEntry('codex', 'gpt-6.2-sol', 'GPT-6.2 Sol')
+            ]
+          }
+        }
+      />
+    </TooltipProvider>
+  )
+}
+
+it('leaves 9router for another agent and model from the model menu', async () => {
+  render(<NineRouterModelMenu />)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: /Default/ })))
+  await act(async () => fireEvent.click(screen.getByRole('tab', { name: /codex/i })))
+  await act(async () => fireEvent.click(screen.getByRole('option', { name: /GPT-6.2 Sol/ })))
+  expect(readNativeChatComposerDraft(scope).targetSelection).toMatchObject(CODEX)
 })

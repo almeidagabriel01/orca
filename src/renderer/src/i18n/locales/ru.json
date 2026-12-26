@@ -26642,7 +26642,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "Модель и аккаунт через 9router",
         "unreachable": "9router недоступен на 127.0.0.1:20128",
         "unreachableHint": "Откройте туннель к VPS (порт 20128); см. docs/nine-router-tunnel.md."
       },

@@ -24585,7 +24585,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "9router 経由のモデルとアカウント",
         "unreachable": "127.0.0.1:20128 の 9router に接続できません",
         "unreachableHint": "VPS へのトンネル（ポート 20128）を開いてください。docs/nine-router-tunnel.md を参照。"
       },

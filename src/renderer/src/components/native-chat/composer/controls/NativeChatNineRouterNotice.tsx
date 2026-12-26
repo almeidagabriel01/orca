@@ -2,26 +2,14 @@ import { TriangleAlert } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useNineRouterReachable } from './use-nine-router-reachable'
 
-/** While the chat runs on 9router, which picks model and account: beside the model menu it only warns,
- *  and it stands in for the menu where the chat can't switch agents. */
-export function NativeChatNineRouterNotice({
-  besideMenu
-}: {
-  besideMenu: boolean
-}): React.JSX.Element | null {
-  const reachable = useNineRouterReachable()
-  return besideMenu && reachable !== false ? null : (
-    <NativeChatNineRouterNoticeView reachable={reachable} />
-  )
+/** Warns beside the model menu while the chat runs on a 9router that doesn't answer. */
+export function NativeChatNineRouterNotice(): React.JSX.Element | null {
+  return useNineRouterReachable() === false ? <NativeChatNineRouterUnreachable /> : null
 }
 
-export function NativeChatNineRouterNoticeView({
-  reachable
-}: {
-  reachable: boolean | null
-}): React.JSX.Element {
+export function NativeChatNineRouterUnreachable(): React.JSX.Element {
   const t = useTranslate()
-  return reachable === false ? (
+  return (
     <span
       role="alert"
       className="flex min-w-0 items-center gap-1 truncate text-xs text-destructive"
@@ -37,10 +25,6 @@ export function NativeChatNineRouterNoticeView({
           '9router unreachable on 127.0.0.1:20128'
         )}
       </span>
-    </span>
-  ) : (
-    <span className="truncate px-1.5 text-xs text-muted-foreground">
-      {t('components.native-chat.nineRouter.label', 'Model and account via 9router')}
     </span>
   )
 }

@@ -6,6 +6,10 @@ import {
   type AgentSessionWireRefusal
 } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { AGENT_SESSION_WRITE_NOTICE_COPY } from '../../../../shared/agent-session/failures/agent-session-write-notice-copy'
+import {
+  targetMovesAccount,
+  withShownAccount
+} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { QueuedMessageRow } from '../../agent-session-journal/queued-messages/queued-message-table'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
@@ -149,6 +153,18 @@ export async function queuedSendAllPickRefusal(
   return block ? owedSwitchWorkRefusal(block) : null
 }
 
+/** Retry follows the pick staged now, or for this agent the account the chat is on now. */
+function retargetedOnRetry(record: AgentSessionRecord | null, row: QueuedMessageRow) {
+  const pick = record?.stagedTargetSelection ?? row.targetSelection
+  if (!record || !pick) {
+    return row
+  }
+  const { accountChoice, ...rest } = pick
+  return pick.agent === record.provider && accountChoice
+    ? { ...row, targetSelection: withShownAccount(rest, record) }
+    : { ...row, targetSelection: pick }
+}
+
 /** Only a returned message follows the staged switch on Retry. Commands act on the current chat. */
 export async function prepareQueuedSendDispatch(args: {
   context: StructuredAgentSessionMutationContext
@@ -174,12 +190,12 @@ export async function prepareQueuedSendDispatch(args: {
     !row.body.command &&
     (context.deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased())
   const returned = row.state === 'returned'
-  const retargeted =
-    picksApply && returned && record?.stagedTargetSelection
-      ? { ...row, targetSelection: record.stagedTargetSelection }
-      : row
+  const retargeted = picksApply && returned ? retargetedOnRetry(record, row) : row
   const picksOtherAgent = queuedCardPicksOtherAgent(record, retargeted, picksApply)
-  const refusal = picksOtherAgent
+  // A card for another account waits for the turn to end, as one for another agent does.
+  const separate =
+    picksOtherAgent || (picksApply && targetMovesAccount(record, retargeted.targetSelection))
+  const refusal = separate
     ? await queuedSendPickRefusal(context, caller, sessionId, retargeted, work)
     : null
   if (refusal) {
@@ -194,11 +210,11 @@ export async function prepareQueuedSendDispatch(args: {
     : row
   const child = context.sessions.get(sessionId)?.child
   const needsNewTurn =
-    !picksOtherAgent &&
+    !separate &&
     (await codexSteerNeedsNewTurn(record, options, child, async () => work, context.deps.adapter))
   // A card choosing other settings than an opening turn's waits for the drain; a Retry can't wait.
   const turnOpening =
-    !picksOtherAgent &&
+    !separate &&
     !returned &&
     record?.provider === 'codex' &&
     work.activeTurnId() === null &&
@@ -215,7 +231,7 @@ export async function prepareQueuedSendDispatch(args: {
   } else if (
     needsNewTurn ||
     turnOpening ||
-    (await queuedSendWaits(context, sessionId, record, work, sentRow, picksOtherAgent))
+    (await queuedSendWaits(context, sessionId, record, work, sentRow, separate))
   ) {
     assertUpdateAllowsSend(context, sessionId, picksOtherAgent)
     // queue-steer leaves a returned card as it is, so a waiting Retry would do nothing.
@@ -239,9 +255,8 @@ export async function prepareQueuedSendDispatch(args: {
         )
       }
     }
-    const card =
-      (await journal.queuedMessages.steerWhenReady(row.messageId, picksOtherAgent)) ?? row
-    const interruptTurnId = await turnToInterrupt(journal, row, picksOtherAgent, work)
+    const card = (await journal.queuedMessages.steerWhenReady(row.messageId, separate)) ?? row
+    const interruptTurnId = await turnToInterrupt(journal, row, separate, work)
     return { kind: 'wait', card, interruptTurnId }
   }
   return { kind: 'send', options, targetSelection, switchesAgent: picksOtherAgent }

@@ -26893,7 +26893,6 @@
         "changeFailed": "Não foi possível trocar a conta."
       },
       "nineRouter": {
-        "label": "Modelo e conta pelo 9router",
         "unreachable": "9router inacessível em 127.0.0.1:20128",
         "unreachableHint": "Abra o túnel para a VPS (porta 20128); veja docs/nine-router-tunnel.md."
       },

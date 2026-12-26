@@ -15,6 +15,7 @@ import {
   hostTestOperationId
 } from './structured-agent-session-host-test-data.test-fixture'
 import { eventually } from './structured-agent-session-queued-message-rig-provider.test-fixture'
+import { installChatAccountSpentReader } from '../../../../claude-accounts/selection/claude-chat-account-choice'
 import { stageTarget } from './structured-agent-session-staged-target.test-fixture'
 
 const gate = vi.hoisted(() => ({ released: true }))
@@ -30,6 +31,7 @@ const piHome = { variable: 'PI_CODING_AGENT_DIR', path: '/private-fixture/pi' } 
 let rig: QueuedMessageTestRig | undefined
 afterEach(async () => {
   gate.released = true
+  installChatAccountSpentReader(undefined)
   vi.restoreAllMocks()
   await rig?.dispose()
   rig = undefined
@@ -391,6 +393,127 @@ describe('switching to an agent on a chosen account', () => {
     return { current, saved }
   }
 
+  async function switchAccount(
+    current: QueuedMessageTestRig,
+    target: { agent: 'claude' | 'codex'; accountChoice: string }
+  ): Promise<void> {
+    expect(
+      await current.host.conversationCommands.switchAgent(QUEUED_RIG_CALLER, {
+        envelope: {
+          sessionId: SESSION,
+          clientOperationId: hostTestOperationId(),
+          expectedRuntimeFence: current.store.getRecord(SESSION)!.lease.runtimeFence,
+          payloadFingerprint: computeAgentSessionPayloadFingerprint({
+            method: 'agentSession.switchAgent',
+            sessionId: SESSION,
+            fields: target
+          })
+        },
+        target
+      })
+    ).toMatchObject({ ok: true })
+  }
+
+  type Pick = { agent: 'claude' | 'codex'; accountChoice?: string }
+
+  async function queue(current: QueuedMessageTestRig, text: string, targetSelection: Pick) {
+    const sent = current.send(text, 'queue-if-active', {
+      fence: current.store.getConversation(SESSION)!.currentFence,
+      targetSelection
+    })
+    expect(await sent.result).toMatchObject({ ok: true, value: { queued: {} } })
+    return sent.id
+  }
+
+  /** Settles the running turn and returns the text and account the next message left on. */
+  async function nextLeaves(current: QueuedMessageTestRig, running: string) {
+    const before = current.dispatch.mock.calls.length
+    await current.settleAccepted(running, `turn-${before}`)
+    await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(before + 1))
+    const call = current.dispatch.mock.calls[before]!
+    const record = current.store.getRecord(SESSION)
+    return {
+      id: call[0].clientMessageId,
+      text: dispatchedText(call),
+      runsOn: `${record?.provider}@${record?.accountChoice ?? 'host'}`
+    }
+  }
+
+  async function workingOnAccountA() {
+    const rigged = await createAccountRig()
+    const { current, saved } = rigged
+    saved.add('account-a')
+    await current.settleAccepted(await current.workingSend(), 'first')
+    const before = current.dispatch.mock.calls.length
+    const target = { agent: 'codex', accountChoice: 'account-a' } as const
+    await current.send('Start on A', undefined, { targetSelection: target }).result
+    await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(before + 1))
+    return { ...rigged, running: current.dispatch.mock.calls[before]![0].clientMessageId }
+  }
+
+  it('sends each queued message on the account shown when it was queued', async () => {
+    const { current, running } = await workingOnAccountA()
+    await queue(current, 'To Claude', { agent: 'claude' })
+    await queue(current, 'Back on A', { agent: 'codex' })
+
+    const toClaude = await nextLeaves(current, running)
+    expect(toClaude.runsOn).toBe('claude@host')
+    const back = await nextLeaves(current, toClaude.id)
+    expect(back.text).toContain('Back on A')
+    expect(back.runsOn).toBe('codex@account-a')
+  })
+
+  it('moves the same agent between the accounts its queued messages were sent with', async () => {
+    const { current, running } = await workingOnAccountA()
+    await queue(current, 'On B', { agent: 'codex', accountChoice: 'account-b' })
+    await queue(current, 'On the host', { agent: 'codex', accountChoice: 'host' })
+
+    const onB = await nextLeaves(current, running)
+    expect(onB.runsOn).toBe('codex@account-b')
+    expect(onB.text).toContain('On B')
+    expect((await nextLeaves(current, onB.id)).runsOn).toBe('codex@host')
+  })
+
+  it('takes waiting messages of this agent to an account the person switches to', async () => {
+    const { current, saved } = await workingOnAccountA()
+    saved.add('account-c')
+    const same = await queue(current, 'Waiting', { agent: 'codex' })
+    const other = await queue(current, 'For Claude', { agent: 'claude', accountChoice: 'system' })
+    expect(await current.stop()).toMatchObject({ ok: true })
+
+    await switchAccount(current, { agent: 'codex', accountChoice: 'account-b' })
+
+    expect((await card(current, same))?.targetSelection?.accountChoice).toBe('account-b')
+    expect((await card(current, other))?.targetSelection?.accountChoice).toBe('system')
+    const before = current.dispatch.mock.calls.length
+    expect(await current.sendNow(same)).toMatchObject({ ok: true })
+    await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(before + 1))
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b')
+  })
+
+  it.each([
+    ['removed', 'noAccount'],
+    ['at its limit', 'hit its usage limit']
+  ])('returns a queued message whose account is %s', async (why, words) => {
+    const { current, saved, running } = await workingOnAccountA()
+    const queued = await queue(current, 'On B', { agent: 'codex', accountChoice: 'account-b' })
+    const dispatched = current.dispatch.mock.calls.length
+    if (why === 'removed') {
+      saved.delete('account-b')
+    } else {
+      installChatAccountSpentReader((agent, id) => agent === 'codex' && id === 'account-b')
+    }
+
+    await current.settleAccepted(running, 'on-a')
+
+    await eventually(async () =>
+      expect(await card(current, queued)).toMatchObject({ state: 'returned' })
+    )
+    expect(JSON.stringify(await card(current, queued))).toContain(words)
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-a')
+    expect(current.dispatch.mock.calls).toHaveLength(dispatched)
+  })
+
   it('runs the new agent on the chosen account, never the host selection', async () => {
     const { current } = await createAccountRig()
     const first = await current.workingSend()
@@ -440,22 +563,7 @@ describe('switching to an agent on a chosen account', () => {
     saved.add('9router')
     const first = await current.workingSend()
     await current.settleAccepted(first, 'first')
-    const onNineRouter = { agent: 'claude', accountChoice: '9router' }
-    expect(
-      await current.host.conversationCommands.switchAgent(QUEUED_RIG_CALLER, {
-        envelope: {
-          sessionId: SESSION,
-          clientOperationId: hostTestOperationId(),
-          expectedRuntimeFence: current.store.getRecord(SESSION)!.lease.runtimeFence,
-          payloadFingerprint: computeAgentSessionPayloadFingerprint({
-            method: 'agentSession.switchAgent',
-            sessionId: SESSION,
-            fields: onNineRouter
-          })
-        },
-        target: onNineRouter
-      })
-    ).toMatchObject({ ok: true })
+    await switchAccount(current, { agent: 'claude', accountChoice: '9router' })
     expect(current.store.getRecord(SESSION)?.accountChoice).toBe('9router')
 
     expect(

@@ -24880,7 +24880,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "Modelo y cuenta vía 9router",
         "unreachable": "9router no disponible en 127.0.0.1:20128",
         "unreachableHint": "Abre el túnel al VPS (puerto 20128); consulta docs/nine-router-tunnel.md."
       },

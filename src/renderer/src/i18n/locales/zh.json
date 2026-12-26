@@ -24506,7 +24506,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "通过 9router 选择模型和账号",
         "unreachable": "无法连接 127.0.0.1:20128 上的 9router",
         "unreachableHint": "请打开通往 VPS 的隧道（端口 20128）；参见 docs/nine-router-tunnel.md。"
       },

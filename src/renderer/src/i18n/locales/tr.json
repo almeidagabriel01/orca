@@ -25703,7 +25703,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "9router üzerinden model ve hesap",
         "unreachable": "127.0.0.1:20128 üzerinde 9router ulaşılamıyor",
         "unreachableHint": "VPS tüneline (port 20128) bağlanın; bkz. docs/nine-router-tunnel.md."
       },

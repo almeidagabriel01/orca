@@ -6,7 +6,7 @@ import type { ActiveReadings } from './active-readings'
 import { allowsClaudeUsagePanelSupplement, type ClaudeUsageAccount } from './claude-usage-account'
 import { isRetryAfterActive } from './failure-backoff'
 import type { FetchCycles } from './fetch-cycles'
-import { isClaudeReadingSpent } from './claude-account-spent'
+import { isAccountReadingSpent } from './claude-account-spent'
 import { pruneInactiveUsage } from './inactive-account-readings'
 import type { ProviderUsageGate } from './provider-usage-gate'
 import type { InactiveClaudeCoordinatorState } from './service-inactive-claude-coordination'
@@ -92,7 +92,7 @@ export class InactiveClaudeUsage {
 
   /** Whether the account's last reading has its 5-hour or weekly window spent until a later reset. */
   isSpent(usageId: string, now: number): boolean {
-    return isClaudeReadingSpent(this.cache.get(usageId), now)
+    return isAccountReadingSpent(this.cache.get(usageId), now)
   }
 
   evict(accountId: string): void {

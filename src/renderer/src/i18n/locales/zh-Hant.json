@@ -25727,7 +25727,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "透過 9router 的模型與帳號",
         "unreachable": "無法連線到 127.0.0.1:20128 的 9router",
         "unreachableHint": "請開啟通往 VPS 的通道（連接埠 20128）；參見 docs/nine-router-tunnel.md。"
       },

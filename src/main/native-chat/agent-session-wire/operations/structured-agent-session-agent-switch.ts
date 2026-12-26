@@ -278,6 +278,10 @@ export async function runStructuredAgentSessionAgentSwitch(
                 },
                 receipt
               )
+              await ctx.journal.queuedMessages.moveAccount(
+                target.agent,
+                accountChoice ?? AGENT_CHAT_HOST_ACCOUNT
+              )
             }
             return { ok: true, value: { kind, continued: false } }
           }

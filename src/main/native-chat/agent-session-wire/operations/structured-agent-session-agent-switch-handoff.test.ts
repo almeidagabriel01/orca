@@ -70,6 +70,7 @@ it('names the login on every side of an account switch, the system one included'
   expect(mark('system', null)?.toAccountLabel).toBe('system')
   installRouter(SAVED.id)
   expect(mark('system', null)?.toAccountLabel).toBe('b')
+  expect(mark('system', '9router')?.toAccountLabel).toBe('9router')
 })
 
 it("names each login by the user's name for it over its email", () => {

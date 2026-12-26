@@ -32,6 +32,10 @@ import { queuedCardTurnOptions } from '../../../../shared/agent-session/lifecycl
 import { filterSupportedSwitchOptions } from '../operations/structured-agent-session-provider-handoff'
 import { sessionProviderSwitchOwedWorkBlock } from '../operations/structured-agent-session-provider-switch-commit'
 import { resolveAdmittedTargetSelection } from '../operations/structured-agent-session-target-selection'
+import {
+  targetMovesAccount,
+  sentWithShownAccount
+} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { refuseUnsupportedTargetPick } from '../operations/structured-agent-session-target-pick-refusal'
 import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
@@ -189,7 +193,7 @@ export async function admitStructuredAgentSessionSend(
       : false
   // Never steer a message meant for a newly selected harness into the old harness's running turn.
   const requested = structuredAgentSessionSendDelivery({
-    requested: params.delivery,
+    requested: targetMovesAccount(record, targetSelection) ? 'queue-if-active' : params.delivery,
     targetAgent: targetSelection?.agent,
     currentAgent: record?.provider
   })
@@ -229,7 +233,7 @@ export async function admitStructuredAgentSessionSend(
             : {}),
           ...(source ? { source } : {}),
           options: captured.options,
-          ...(targetSelection ? { targetSelection } : {})
+          ...sentWithShownAccount(targetSelection, fromPerson ? record : null)
         },
         fromPerson,
         fromAgent,

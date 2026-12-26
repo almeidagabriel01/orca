@@ -33,13 +33,20 @@ export function claudeChatAccountChoiceProblem(
     : CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE
 }
 
-let accountSpent: ((usageId: string) => boolean) | undefined
+let accountSpent: ((agent: string, usageId: string) => boolean) | undefined
 
-/** Installed where usage is read: whether a Claude usage key's last reading hit its limit. */
-export function installClaudeAccountSpentReader(
-  reader: ((usageId: string) => boolean) | undefined
+/** Installed where usage is read: whether an account's last reading hit its limit. */
+export function installChatAccountSpentReader(
+  reader: ((agent: string, usageId: string) => boolean) | undefined
 ): void {
   accountSpent = reader
+}
+
+/** Whether the account a chat of `agent` chose is at its usage limit. */
+export function chatAccountSpent(agent: string, choice: string): boolean {
+  const systemId =
+    agent === 'codex' ? HOST_SYSTEM_DEFAULT_USAGE_IDS.codex : HOST_SYSTEM_DEFAULT_USAGE_IDS.claude
+  return accountSpent?.(agent, choice === AGENT_CHAT_SYSTEM_ACCOUNT ? systemId : choice) === true
 }
 
 /** A saved default `choice` a new chat of `agent` can start on here; a removed, signed-out or
@@ -51,9 +58,7 @@ export function usableChatAccountChoice(
   return choice &&
     agentSupportsChatAccountChoice(agent) &&
     !claudeChatAccountChoiceProblem(getClaudeProfileRouter(), choice) &&
-    !accountSpent?.(
-      choice === AGENT_CHAT_SYSTEM_ACCOUNT ? HOST_SYSTEM_DEFAULT_USAGE_IDS.claude : choice
-    )
+    !chatAccountSpent(agent, choice)
     ? choice
     : undefined
 }

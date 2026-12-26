@@ -27,6 +27,7 @@ import { queuedMessageMovePlan } from './queued-message-move'
 import { isUnsettledQueuedMessage, type QueuedMessageRow } from './queued-message-table'
 import { queuedMessageUpdateDecision } from './queued-message-update'
 import { invalidateJournalDomainQueue } from './journal-domain-queue-revision'
+import { queuedAccountChanges, type Change } from './queued-message-account'
 import { extendDraftMailHold } from './journal-domain-queue-pauses'
 import { STOP_WITHDRAWAL } from '../writing/journal-domain-control-command'
 import {
@@ -44,12 +45,10 @@ export type JournalDomainQueueOperation =
 export type JournalDomainQueueResult =
   | { kind: 'queue-insert'; card: QueuedMessageRow }
   | { kind: 'queue-update'; update: AgentSessionQueuedMessageUpdateResult }
-  | { kind: 'queue-hold' }
-  | { kind: 'queue-return' }
+  | { kind: 'queue-hold' | 'queue-return' | 'queue-account' | 'queue-unsteer' }
   | { kind: 'queue-withdraw'; cards: QueuedMessageRow[] }
   | { kind: 'queue-move'; move: AgentSessionQueuedMessageMoveResult }
   | { kind: 'queue-steer'; card: QueuedMessageRow | null }
-  | { kind: 'queue-unsteer' }
 
 export type JournalDomainQueuePlacement = { messageId: string; position: number }
 
@@ -65,13 +64,6 @@ export type JournalDomainQueueCommit = {
   editDeadline?: number | null
   /** Uploads this card now references; the host releases their goal inverse after COMMIT. */
   referencedUploads?: string[]
-}
-
-type Change = {
-  prior: JournalDomainQueueRow | null
-  card: QueuedMessageRow
-  /** Hold reasons are neither content nor state, so they keep edit holds. */
-  holdOnly?: boolean
 }
 
 /** Runs only on the owning writer connection, inside its command transaction or SAVEPOINT. */
@@ -202,6 +194,10 @@ export function applyJournalDomainQueueCommand(
           : []
       )
       result = { kind: 'queue-return' }
+      break
+    case 'queue-account':
+      changes = queuedAccountChanges(db, target, operation)
+      result = { kind: 'queue-account' }
       break
     case 'queue-withdraw':
       changes = addressed(operation.messageIds, current).flatMap((prior) =>

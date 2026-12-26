@@ -13,6 +13,7 @@ import type { AgentJournalPlainStatusItem } from '../../../../shared/agent-sessi
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { getAccountDisplayName } from '../../../../shared/agent-accounts/managed-account-display-names'
 import { resolveAccountName } from '../../../../shared/agent-accounts/account-names'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../shared/nine-router/nine-router-contract'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { writeAgentSessionContextSnapshot } from '../../conversation-context/agent-session-context-snapshots'
 import type { AgentSessionAgentSwitch } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
@@ -30,6 +31,9 @@ export type AgentSwitchHandoff = {
 /** The login a Claude chat runs on: a saved account, the host's selection (null), or the
  *  system login, which has no saved row to name it. */
 function accountLabel(provider: string, choice: string | null): string | undefined {
+  if (choice === NINE_ROUTER_ACCOUNT_CHOICE) {
+    return '9router'
+  }
   const router = provider === 'claude' ? getClaudeProfileRouter() : undefined
   try {
     if (!router) {
@@ -99,7 +103,7 @@ export async function prepareAgentSwitchHandoff(
 
 export function agentSwitchMarker(
   from: AgentSessionRecord,
-  change: AgentSessionAgentSwitch,
+  change: Omit<AgentSessionAgentSwitch, 'sessionId' | 'fence'>,
   handoff: AgentSwitchHandoff | null,
   /** The client's name for the chosen account, where the host has none (Codex). */
   chosenLabel?: string
@@ -123,7 +127,8 @@ export function agentSwitchMarker(
         }
       : {})
   }
-  const account = toAccountLabel ?? "the host's account"
+  const account =
+    toAccountLabel ?? (change.accountChoice ? 'another account' : "the host's account")
   return {
     kind: 'status',
     text:

@@ -11,6 +11,7 @@ import type { AgentSessionAccountHome } from '../../../../shared/agent-session/l
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { chatAccountSpent } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import {
   restoreJournalSqlFailure,
   type JournalWriterSettled
@@ -68,6 +69,9 @@ export async function resolveQueuedStructuredAgentSessionTarget(
     const launchHome = context.deps.launchAccountHome
     if (await agentSwitchAccountProblem(record, target.agent, accountChoice, launchHome)) {
       throw new QueuedSwitchFailure('noAccount')
+    }
+    if (chatAccountSpent(target.agent, accountChoice)) {
+      throw new QueuedSwitchFailure('limited')
     }
     try {
       const next = {

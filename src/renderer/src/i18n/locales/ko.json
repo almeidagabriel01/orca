@@ -24590,7 +24590,6 @@
         "zoomToggleLabel": "{{current}} — {{action}}"
       },
       "nineRouter": {
-        "label": "9router를 통한 모델 및 계정",
         "unreachable": "127.0.0.1:20128에서 9router에 연결할 수 없음",
         "unreachableHint": "VPS 터널(포트 20128)을 여세요. docs/nine-router-tunnel.md 참고."
       },

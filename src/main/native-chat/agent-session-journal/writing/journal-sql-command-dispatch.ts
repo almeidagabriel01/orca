@@ -174,6 +174,7 @@ export async function runJournalSqlCommand(
     case 'queue-update':
     case 'queue-hold':
     case 'queue-return':
+    case 'queue-account':
     case 'queue-withdraw':
     case 'queue-move':
     case 'queue-steer': {

@@ -36,6 +36,19 @@ describe('cross-provider model and account reconciliation', () => {
     ).toBeNull()
   })
 
+  it('creates a Codex chat on an account of its own, and refuses one for Antigravity', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only presence is read.
+    const agents = { definition: () => ({}) } as unknown as Parameters<
+      typeof structuredAgentSessionOptionOverridesRefusal
+    >[0]
+    const refusal = (agent: string, account: string) =>
+      structuredAgentSessionOptionOverridesRefusal(agents, agent, { agentAccount: account })
+    expect(refusal('codex', 'lime')).toBeNull()
+    expect(refusal('codex', 'system')).toBeNull()
+    expect(refusal('codex', '../lime')).not.toBeNull()
+    expect(refusal('antigravity', 'lime')).not.toBeNull()
+  })
+
   it('drops Claude accountChoice when committing a provider switch to Antigravity', () => {
     const base = agentSessionRecordFixture()
     const source = {

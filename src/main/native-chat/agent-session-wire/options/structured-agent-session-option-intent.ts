@@ -12,17 +12,19 @@ import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-l
 import {
   AGENT_CHAT_ACCOUNT_OPTION_ID,
   AGENT_CHAT_HOST_ACCOUNT,
-  agentSupportsChatAccountChoice,
+  agentSwitchesChatAccount,
   isAgentChatAccountPick
 } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { claudeChatAccountChoiceProblem } from '../../../claude-accounts/selection/claude-chat-account-choice'
+import { agentSwitchAccountProblem } from '../operations/structured-agent-session-switch-account-problem'
 import {
   agentChatPermissionModes,
   savableChatPermissionModes
 } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
+import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
 import type {
   AgentSessionTurnContext,
   TurnOutcome
@@ -46,9 +48,7 @@ function acceptsOptionPick(
   const definition = agents.definition(provider)
   if (key === AGENT_CHAT_ACCOUNT_OPTION_ID) {
     return (
-      definition !== null &&
-      agentSupportsChatAccountChoice(provider) &&
-      isAgentChatAccountPick(value)
+      definition !== null && agentSwitchesChatAccount(provider) && isAgentChatAccountPick(value)
     )
   }
   return key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID
@@ -76,7 +76,8 @@ export function structuredAgentSessionOptionOverridesRefusal(
         savableChatPermissionModes(provider)
       )
   )
-  const account = options[AGENT_CHAT_ACCOUNT_OPTION_ID]
+  // Codex reads the account's home at launch, which refuses one this host can't run.
+  const account = provider === 'claude' ? options[AGENT_CHAT_ACCOUNT_OPTION_ID] : undefined
   const accountProblem =
     key === undefined && account !== undefined && account !== AGENT_CHAT_HOST_ACCOUNT
       ? claudeChatAccountChoiceProblem(getClaudeProfileRouter(), account)
@@ -99,6 +100,7 @@ export async function recordStructuredAgentSessionOptionIntent(
     store: Pick<AgentSessionRecordStore, 'getRecord' | 'replaceSessionOptions' | 'updateRecord'>
     agents: Pick<StructuredAgentRegistry, 'definition'>
     adapter?: Pick<StructuredAgentSessionAdapter, 'projectOptions' | 'permissionModePickRefused'>
+    launchAccountHome?: StructuredAgentSessionHostDeps['launchAccountHome']
   } & Parameters<typeof savedAgentSessionCatalogModels>[0],
   ctx: Pick<AgentSessionTurnContext, 'sessionId' | 'fence' | 'publish' | 'now'>,
   input: {
@@ -144,7 +146,13 @@ export async function recordStructuredAgentSessionOptionIntent(
     const problem =
       record.location.wslDistro !== null
         ? 'A chat in WSL runs on the account its distro selects.'
-        : accountChoice && claudeChatAccountChoiceProblem(getClaudeProfileRouter(), accountChoice)
+        : accountChoice &&
+          (await agentSwitchAccountProblem(
+            record,
+            record.provider,
+            accountChoice,
+            deps.launchAccountHome
+          ))
     if (problem) {
       return {
         ok: false,

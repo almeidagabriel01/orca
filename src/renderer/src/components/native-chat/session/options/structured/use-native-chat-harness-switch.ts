@@ -232,7 +232,7 @@ export function useNativeChatHarnessSwitch(args: {
   )
   const pickAccount = useCallback(
     async (accountChoice: string): Promise<boolean> =>
-      current !== null &&
+      current !== undefined &&
       stage({
         ...sendableTargetSelection(current),
         ...(current.modelLabel ? { modelLabel: current.modelLabel } : {}),

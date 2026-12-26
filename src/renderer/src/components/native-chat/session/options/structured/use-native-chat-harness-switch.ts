@@ -230,18 +230,20 @@ export function useNativeChatHarnessSwitch(args: {
     },
     [activeAgent, current, stage, unavailable]
   )
-  const chooseAccount = useMemo(
-    () =>
-      current && targetAccountSupported && agentSwitchesChatAccount(current.agent)
-        ? (accountChoice: string): Promise<boolean> =>
-            stage({
-              ...sendableTargetSelection(current),
-              ...(current.modelLabel ? { modelLabel: current.modelLabel } : {}),
-              accountChoice
-            })
-        : undefined,
-    [current, stage, targetAccountSupported]
+  const pickAccount = useCallback(
+    async (accountChoice: string): Promise<boolean> =>
+      current !== null &&
+      stage({
+        ...sendableTargetSelection(current),
+        ...(current.modelLabel ? { modelLabel: current.modelLabel } : {}),
+        accountChoice
+      }),
+    [current, stage]
   )
+  const chooseAccount =
+    current && targetAccountSupported && agentSwitchesChatAccount(current.agent)
+      ? pickAccount
+      : undefined
 
   const queuedSwitchAgent = queuedCards ? (queuedAgentSwitch(queuedCards)?.agent ?? null) : null
 
@@ -262,7 +264,6 @@ export function useNativeChatHarnessSwitch(args: {
     if (!supported) {
       return null
     }
-    const sendReleased = transportEnabled && released
     return {
       activeAgent,
       pendingSwitch: current
@@ -277,7 +278,8 @@ export function useNativeChatHarnessSwitch(args: {
       target,
       ...(worktreeId ? { worktreeId } : {}),
       switchTo,
-      ...(sendReleased
+      chooseAccount,
+      ...(transportEnabled && released
         ? {
             targetSelection: current ? sendableTargetSelection(current) : { agent: activeAgent }
           }
@@ -285,7 +287,6 @@ export function useNativeChatHarnessSwitch(args: {
       ...(current
         ? {
             pickedTargetSelection: sendableTargetSelection(current),
-            ...(chooseAccount ? { chooseAccount } : {}),
             targetModelLabel:
               current.modelLabel ??
               (current.options?.model

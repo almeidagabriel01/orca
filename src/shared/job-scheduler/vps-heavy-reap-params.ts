@@ -174,5 +174,13 @@ export const REAP_PARAMS: ParamDef[] = [
       min: 100,
       step: 500
     }
+  ),
+  num(
+    'tune.stopGraceS',
+    15,
+    'reap',
+    'Stopped command: time to exit cleanly',
+    'After a signal or a stop, every process of the command gets this long to exit. Then it is killed, and only then the slot is released.',
+    { min: 0, max: 15, step: 5, unit: 's' }
   )
 ]

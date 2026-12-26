@@ -37462,6 +37462,10 @@
           "label": "Idle after",
           "description": "A running command with no CPU for this long stops holding a heavy slot."
         },
+        "stopGraceS": {
+          "label": "Stopped command: time to exit cleanly",
+          "description": "After a signal or a stop, every process of the command gets this long to exit. Then it is killed, and only then the slot is released."
+        },
         "idleKillS": {
           "label": "Kill an idle command after",
           "description": "0 = never. Otherwise the idle tree is stopped after this long."

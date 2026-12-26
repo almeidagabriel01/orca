@@ -37785,6 +37785,10 @@
           "label": "Tempo até ficar ocioso",
           "description": "Sem uso de CPU por este tempo, o comando libera a vaga pesada."
         },
+        "stopGraceS": {
+          "label": "Comando parado: prazo para sair limpo",
+          "description": "Depois de um sinal ou de um stop, todos os processos do comando têm este prazo para sair. Depois são forçados, e só então a vaga é solta."
+        },
         "idleKillS": {
           "label": "Encerrar comando ocioso",
           "description": "Tempo para encerrar a árvore de processos ociosa. Zero desativa."

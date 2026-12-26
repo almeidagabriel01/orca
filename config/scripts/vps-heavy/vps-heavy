@@ -65,6 +65,7 @@ TUNE_DEF = {
     "waitS": 7200,  # sem vaga nesse tempo: desiste (código 75)
     "idleS": 900,  # s sem CPU na árvore: o job rodando vira ocioso e não conta como vaga pesada
     "idleKillS": 0,  # >0: o wrapper mata a árvore ociosa há mais que isso
+    "stopGraceS": 15,  # job parado: tempo (s) para os processos dele saírem limpos; depois são forçados, e só então a vaga é solta
     "unknownGapS": 20,  # job sem histórico acabou de começar: o próximo sem histórico espera ver o RSS dele
     "smallS": 300,  # job curto: passa por um exclusivo que espera se couber; pelo que roda, só com histórico e leve
     "histMaxMB": 2,  # history.jsonl: acima disso fica com as últimas histKeep linhas
@@ -504,6 +505,7 @@ def kill_tree(pid, also_root=False):
     except Exception: pass
     d = load(pid) or {}
     t = tree(pid) + ([str(pid)] if also_root else [])
+    if d.get("status") == "running": save(f"{OUT}/{pid}.tree", " ".join(t))  # o wrapper só solta a vaga quando todos saírem
     for k in t:
         try: os.kill(int(k), signal.SIGTERM)
         except OSError: pass
@@ -519,6 +521,52 @@ def kill_tree(pid, also_root=False):
         except Exception: pass
 
 STOP_SIG = []  # sinais que este wrapper recebeu com o comando rodando
+JOB = {"seen": {}, "cgs": set()}  # do comando deste wrapper: {pid: início} e escopos já vistos. Quem trocou de sessão ou perdeu o pai segue sendo dele
+SHARED = re.compile(r"^\S*\badb\b.* fork-server |^ssh: .*\[mux\]|^\S*java .*\b(?:GradleDaemon|KotlinCompileDaemon)\b")  # serviço que o job abriu e outro job pode estar usando: fica, com os filhos dele
+def job_left():  # pids do job ainda vivos (zumbi não conta). Levanta se o ps falhar: "não sei" não é "nenhum"
+    ps, kids, now, me = {}, {}, time.time(), os.getpid()
+    for l in subprocess.run(["ps", "-Ao", "pid=,ppid=,stat=,etime=,args="], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=True).stdout.splitlines():
+        c, pp, st, age, *args = l.split(None, 4); ps[c] = (st, now - ps_secs(age), bool(args and SHARED.search(args[0]))); kids.setdefault(pp, []).append(c)
+    skip, more = {str(me)}, [p for p in ps if ps[p][2]]
+    while more:
+        if (p := more.pop()) not in skip: skip.add(p); more += kids.get(p, [])
+    todo = [p for p, at in JOB["seen"].items() if p in ps and abs(ps[p][1] - at) < 5]  # outro início: pid reusado
+    try: todo += open(f"{OUT}/{me}.tree").read().split()
+    except OSError: pass
+    def scope(cg):
+        for d, _, _ in os.walk(cg):
+            try: todo.extend(open(f"{d}/cgroup.procs").read().split())
+            except OSError: pass
+    out = {}
+    for cg in list(JOB["cgs"]): scope(cg)
+    while todo:
+        if (p := todo.pop()) in out or p not in ps or p in skip: continue
+        out[p] = ps[p][1]; todo += kids.get(p, [])
+        if LINUX and (cg := own_cg(cg_of(p), me)) not in JOB["cgs"] and scope_unit(cg): JOB["cgs"].add(cg); scope(cg)  # também o de um job da fila aberto por este
+    JOB["seen"] = out
+    return [p for p in out if not ps[p][0].startswith("Z")]
+def job_kill(pids, n):
+    for p in pids:
+        for x in (n, signal.SIGCONT):  # parado não trata o sinal
+            try: os.kill(int(p), x)
+            except OSError: pass
+def job_signal(p, n, first=True):  # o primeiro processo recebe o sinal como veio, e antes: se um filho morresse primeiro, o script seguiria para o próximo comando
+    kids = []
+    for _ in range(5 if first else 0):  # o 2º sinal só vai ao primeiro processo: os outros já podem ser a limpeza dele
+        try: kids = [k for k in job_left() if k != str(p.pid)]; break
+        except Exception: time.sleep(0.2)  # sem a lista, o filho ficaria sem pai e sumiria de vista
+    if p.returncode is None: job_kill([p.pid], n)
+    job_kill(kids, n if n == signal.SIGINT else signal.SIGTERM)  # bash só desiste do script no Ctrl-C se o filho também morrer por SIGINT
+def job_end(me, end):  # o primeiro processo já saiu: espera o resto até `end`, força e espera sumir. A vaga só é solta depois
+    asked = STOP_SIG and STOP_SIG[0] != signal.SIGINT; ask = end - tune("stopGraceS") / 2 if STOP_SIG else 0  # processo em segundo plano ignora o SIGINT: SIGTERM na metade do prazo, para não cortar a limpeza de quem o trata
+    while True:
+        try: left = job_left()
+        except Exception: left = None  # o ps falhou: pergunta de novo
+        if left == []: return
+        if time.time() > end + 10: brake_log("stop-left", me, f"não saíram nem com SIGKILL: {' '.join(left[:10])}" if left else "não deu para conferir o que ficou"); return
+        if left and time.time() > end: job_kill(left, signal.SIGKILL)
+        elif left and not asked and time.time() > ask: asked = True; job_kill(left, signal.SIGTERM)
+        time.sleep(0.2)
 def stop_who():  # quem pediu: o agente mais próximo; sem agente, o programa que chamou. Falha não impede a parada
     try: ps = reap_ps(); a = asker_of(os.getpid(), ps)
     except Exception: ps, a = {}, None
@@ -1649,6 +1697,10 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         kb = {x: mem_kb(x, snap[x]) for x in t}
         rss, now, spent = sum(kb.values()) // 1024, time.time(), 0.0
         if rss > st["peak"]: top = max(kb, key=kb.get); RUN_LOAD["prog"] = prog_name(snap[top]["args"]) if kb[top] * 2 >= sum(kb.values()) else ""  # o processo que é a maior parte do pico ensina o custo do programa
+        mine = [x for x, at in JOB["seen"].items() if x in snap and abs(time.time() - snap[x]["etimeS"] - at) < 5] + t
+        JOB["seen"] = {}
+        while mine:  # guarda quem é do job: um filho que perder o pai depois disto ainda é achado
+            if (x := mine.pop()) not in JOB["seen"]: JOB["seen"][x] = time.time() - snap[x]["etimeS"]; mine += kids.get(x, [])
         for x in t: spent += max(0.0, snap[x]["cpuS"] - st["per"].get(x, 0.0)); st["per"][x] = snap[x]["cpuS"]  # ps esquece filhos mortos
         own_s = spent  # sem os contêineres: é o que a cota do escopo alcança
         owned = docker_owned().get(str(me), [])
@@ -1720,10 +1772,19 @@ def announce_pause(me, st):  # avisa no stderr do job quando ele é pausado e re
         print(f"vps-heavy: job {what}", file=sys.stderr, flush=True)
 def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s); wait4 dá o rusage só da árvore do comando
     st, nxt = {"per": {}, "cpuS": 0.0, "peak": 0, "t": time.time(), "last": time.time()}, time.time() + 2  # st["fast"]: job de medição por texto amostra a cada 2 s
+    end = None
     while True:
         try: pid, status, ru = os.wait4(p.pid, os.WNOHANG)
         except ChildProcessError: return p.wait(), st["peak"], st["cpuS"]
         if pid: break
+        if LINUX and not JOB["cgs"] and scope_unit(cg := own_cg(cg_of(p.pid), me)): JOB["cgs"].add(cg)  # já: um stop antes da 1ª amostra também acha o órfão
+        if STOP_SIG:
+            end = end or time.time() + tune("stopGraceS")
+            if time.time() > end:
+                st["forced"] = True
+                try: left = job_left()
+                except Exception: left = [p.pid]
+                job_kill(left, signal.SIGKILL)
         if time.time() >= nxt:
             sample(me, p.pid, st); idle_check(me, p); nxt = time.time() + (tune("measureSampleS") if st.get("fast") else 5)
             try:
@@ -1740,6 +1801,9 @@ def wait_sampled(me, p):  # p.wait() amostrando a cada ~5 s: (rc, pico MB, CPU s
             except Exception: pass
         time.sleep(0.2)
     p.returncode = INVALID_RC if st.get("invalid") else os.waitstatus_to_exitcode(status)
+    if st.get("forced") and p.returncode == -signal.SIGKILL: p.returncode = -STOP_SIG[0]  # quem pediu foi o sinal; 137 diria falta de memória
+    if STOP_SIG or os.path.exists(f"{OUT}/{me}.tree"):  # parado por sinal ou por kill_tree: nada dele fica
+        job_end(me, end or time.time() + tune("stopGraceS"))
     return p.returncode, max(st["peak"], ru.ru_maxrss // (1024 if LINUX else 1048576)), max(st["cpuS"], ru.ru_utime + ru.ru_stime)
 
 def ext_lock(d):  # `lockf [-t N] <arquivo> ...` / `flock [opções] <arquivo> ...` no início do comando: o arquivo da trava
@@ -3187,14 +3251,14 @@ def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados
 def leader_done(me, dd, rc, moved):  # rc cru do Popen; ok=false: parado, movido ou morto por sinal
     if not (dd["lead"] or dd.get("tee")): return
     for t in dd.get("tees", []): t.join(2)  # neto segurando o pipe não prende o wrapper
-    stopped = os.path.exists(f"{OUT}/{me}.stop"); rm(f"{OUT}/{me}.stop")
+    stopped = bool(STOP_SIG) or os.path.exists(f"{OUT}/{me}.stop"); rm(f"{OUT}/{me}.stop")
     # parou por falta de sinal: para a origem, não rodou
     save(f"{OUT}/{me}.rc", json.dumps({"sha": (load(me) or {}).get("sha"), "pair": None if jload(f"{OUT}/{me}.why", {}).get("why") == LOST else (load(me) or {}).get("pair"), "rc": 128 - rc if rc < 0 else rc, "ok": rc >= 0 and not moved and not stopped}))
     for x in ("out", "err"):  # a limpeza conta do fim do job, não da última linha
         if os.path.exists(f"{OUT}/{me}.{x}"): os.utime(f"{OUT}/{me}.{x}")
     if rc == 0 and not moved and not stopped: reuse_store(me, dd, dd["argv"])
     # terminou por conta própria (passou ou falhou): vale para o commit. Sinal, falha de partida e medição inválida não
-    if dd.get("xk") and 0 <= rc < 126 and rc not in (INVALID_RC, WINDOW_RC) and not moved and not stopped and not STOP_SIG: excl_store(me, dd, rc)
+    if dd.get("xk") and 0 <= rc < 126 and rc not in (INVALID_RC, WINDOW_RC) and not moved and not stopped: excl_store(me, dd, rc)
 
 def follow_step(me, dd):  # seguidor: repassa os bytes novos do líder; código de saída quando ele termina bem
     of = dd["of"]
@@ -6920,14 +6984,21 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 with Control(): mark_native(me, sha=sha)
                 d_run = load(me) or {}
                 run_argv = inject_docker_exec_id(argv, d_run.get("dockerExecId")) if d_run.get("dockerExecId") else argv
+                p = None; JOB.update(seen={}, cgs=set()); rm(f"{OUT}/{me}.tree")
+                def on_sig(n, _f):
+                    STOP_SIG.append(n); resume_job(me, "sinal")
+                    if p: job_signal(p, n, len(STOP_SIG) == 1)
+                for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # antes do comando: um sinal no meio não o deixa sem dono
+                    if signal.getsignal(s) != signal.SIG_IGN: signal.signal(s, on_sig)  # `nohup`: segue ignorando
                 try: p = leader_popen(me, dd, run_argv, stdin=subprocess.DEVNULL if moved_from else None)
                 except FileNotFoundError: print(f"vps-heavy: {argv[0]}: comando não encontrado", file=sys.stderr); return 127
                 except OSError as e: print(f"vps-heavy: {argv[0]}: {e.strerror}", file=sys.stderr); return 126
-                for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, lambda n, _f: (STOP_SIG.append(n), resume_job(me, "sinal"), p.send_signal(n)))
+                JOB["seen"][str(p.pid)] = time.time()
+                if STOP_SIG: job_signal(p, STOP_SIG[0])
                 if move_req(me): kill_tree(me)  # pedido chegou entre o start e o Popen
                 rc, peak, cpu_s = wait_sampled(me, p)
                 req = move_req(me)
-                if d_run.get("dockerExec") and d_run.get("dockerExecId") and (rc != 0 or req or os.path.exists(f"{OUT}/{me}.stop")):
+                if d_run.get("dockerExec") and d_run.get("dockerExecId") and (rc != 0 or req or STOP_SIG or os.path.exists(f"{OUT}/{me}.stop")):
                     try: docker_exec_cleanup(d_run["dockerExec"], d_run["dockerExecId"])
                     except Exception: pass
                 leader_done(me, dd, rc, bool(req))
@@ -6979,7 +7050,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         except Exception: pass
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
-        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{MOVE}/{me}.back", f"{OUT}/{me}.why", f"{BOXES}/{me}.sock"): rm(f)
+        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{MOVE}/{me}.back", f"{OUT}/{me}.why", f"{OUT}/{me}.tree", f"{BOXES}/{me}.sock"): rm(f)
 
 def hold_owners(key):
     out = []

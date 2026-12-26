@@ -249,6 +249,7 @@ jobs:
             prioridade.py
             regras.py
             reserva.py
+            sinal.py
             sobrecarga-io.py
           )
           for suite in "${suites[@]}"; do

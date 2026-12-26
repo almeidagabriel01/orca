@@ -26892,7 +26892,8 @@
         "serverOld": "Este servidor está em uma versão antiga, então o {{agent}} roda na conta {{account}}. Atualize-o para escolher outra conta.",
         "notReady": "Você pode escolher a conta quando o chat estiver pronto.",
         "loading": "Carregando contas…",
-        "loadFailed": "Não foi possível carregar as contas."
+        "loadFailed": "Não foi possível carregar as contas.",
+        "unavailable": "Conta indisponível"
       },
       "nineRouter": {
         "unreachable": "9router inacessível em 127.0.0.1:20128",

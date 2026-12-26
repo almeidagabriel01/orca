@@ -63,8 +63,11 @@ export function useBotChatHarnessSwitch(
       },
       ...(chooseAccount
         ? {
-            chooseAccount: async (agent: string, accountChoice: string): Promise<boolean> =>
-              (await allowed(agent)) ? chooseAccount(agent, accountChoice) : false
+            chooseAccount: async (
+              agent: string,
+              accountChoice: string
+            ): Promise<boolean | 'declined'> =>
+              (await allowed(agent)) ? chooseAccount(agent, accountChoice) : 'declined'
           }
         : {})
     }

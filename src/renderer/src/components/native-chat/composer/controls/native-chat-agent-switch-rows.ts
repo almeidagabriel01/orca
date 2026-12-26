@@ -189,6 +189,9 @@ export function accountMenuModel(input: ModelInput): AccountMenuModel {
   const resolved = claude ? claudeChoiceRows(claude, choice, ownLogin) : null
   // Only the own login: the chat has nothing to pick between, so it shows as the agent.
   const concrete = resolved && resolved.rows.some((row) => row.value !== AGENT_CHAT_SYSTEM_ACCOUNT)
+  // A chat pinned to a removed account must not read as running on the own login.
+  const strayPin =
+    resolved && !resolved.rows.some((row) => row.value === resolved.value) && !concrete
   const hostUsageId = claude?.activeAccountId ?? HOST_SYSTEM_DEFAULT_USAGE_IDS.claude
   const nineRouterValue = accountRowValue(NINE_ROUTER_ACCOUNT_CHOICE)
   const onNineRouter = agent === 'claude' && choice === NINE_ROUTER_ACCOUNT_CHOICE
@@ -197,7 +200,7 @@ export function accountMenuModel(input: ModelInput): AccountMenuModel {
       ? agentRowValue(agent)
       : onNineRouter
         ? nineRouterValue
-        : resolved && concrete
+        : resolved && (concrete || strayPin)
           ? accountRowValue(resolved.value)
           : agentRowValue('claude')
   const ownLoginChoice = input.pending ? { accountChoice: AGENT_CHAT_SYSTEM_ACCOUNT } : {}

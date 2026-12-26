@@ -111,7 +111,7 @@ export function NativeChatAccountMenuView({
   const picker = useNativeChatAccountPick(onSelectAntigravity)
 
   // One account and nothing else to pick: the action has nothing to do.
-  if (rows.length < 2) {
+  if (rows.length < 2 || control.lock) {
     return <>{fallback}</>
   }
   const trigger = (

@@ -16,7 +16,8 @@ import { selectChatHostAntigravityAccount } from './native-chat-antigravity-sele
 /** The accounts and usage of a chat's host, as its account menus list them. */
 export function useHostChatAccounts(target: RuntimeClientTarget, agents: readonly string[]) {
   const [revision, setRevision] = useState(0)
-  const read = useHostProviderAccountsRead(target, revision)
+  // A remote host's list is read again through its accounts stream in `refresh`.
+  const read = useHostProviderAccountsRead(target, target.kind === 'local' ? revision : 0)
   const owner = useMemo<AccountOwner>(() => ({ target, wslHostDistro: null }), [target])
   const ownerUsage = useAccountOwnerUsage(owner, useAppStoreKey('rateLimits'))
   const host = useHostAgentAccountLabels(target, agents, revision)

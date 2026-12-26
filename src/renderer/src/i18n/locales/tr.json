@@ -25573,7 +25573,8 @@
         "serverOld": "Bu sunucu eski bir sürümde olduğundan {{agent}}, {{account}} hesabıyla çalışır. Başka bir hesap seçmek için sunucuyu güncelleyin.",
         "notReady": "Sohbet hazır olduğunda hesabı seçebilirsiniz.",
         "loading": "Hesaplar yükleniyor…",
-        "loadFailed": "Hesaplar yüklenemedi."
+        "loadFailed": "Hesaplar yüklenemedi.",
+        "unavailable": "Hesap kullanılamıyor"
       },
       "agentSwitch": {
         "hostAccount": "Sunucu hesabı",

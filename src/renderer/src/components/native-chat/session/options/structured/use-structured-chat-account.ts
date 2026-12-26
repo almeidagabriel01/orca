@@ -268,9 +268,10 @@ export function useStructuredChatAccount(args: {
   const switchUnstarted = async (
     next: AgentSessionAgentSwitchTarget
   ): Promise<NativeChatSwitchOutcome> => {
-    if (ownsAccount) {
-      await choose(next.accountChoice ?? AGENT_CHAT_HOST_ACCOUNT)
+    if (!ownsAccount) {
+      return picksAccount ? 'failed' : 'switched'
     }
+    await choose(next.accountChoice ?? AGENT_CHAT_HOST_ACCOUNT)
     return 'switched'
   }
   const switchTo = async (
@@ -306,7 +307,7 @@ export function useStructuredChatAccount(args: {
   return {
     target,
     choice: fromLaunch ? (held ?? projectChoice) : activeHostChoice,
-    ...(!accountResolved && !fromLaunch ? { loading: true as const } : {}),
+    ...(picksAccount && !accountResolved && !fromLaunch ? { loading: true as const } : {}),
     ...(lock ? { lock } : {}),
     ...(switchFence !== null || unstarted
       ? {

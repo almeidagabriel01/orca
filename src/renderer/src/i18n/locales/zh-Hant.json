@@ -25597,7 +25597,8 @@
         "serverOld": "此伺服器版本較舊，因此 {{agent}} 使用 {{account}} 執行。請更新伺服器以選擇其他帳戶。",
         "notReady": "聊天準備就緒後即可選擇帳戶。",
         "loading": "正在載入帳戶…",
-        "loadFailed": "無法載入帳戶。"
+        "loadFailed": "無法載入帳戶。",
+        "unavailable": "帳戶無法使用"
       },
       "agentSwitch": {
         "hostAccount": "主機帳戶",

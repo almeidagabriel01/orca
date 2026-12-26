@@ -24409,7 +24409,8 @@
         "serverOld": "此服务器版本较旧，因此 {{agent}} 使用 {{account}} 运行。请更新服务器以选择其他账户。",
         "notReady": "聊天准备就绪后即可选择账户。",
         "loading": "正在加载账户…",
-        "loadFailed": "无法加载账户。"
+        "loadFailed": "无法加载账户。",
+        "unavailable": "账户不可用"
       },
       "notes": {
         "add": "添加",

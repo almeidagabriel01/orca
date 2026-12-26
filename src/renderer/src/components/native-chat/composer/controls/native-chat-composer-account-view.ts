@@ -19,6 +19,7 @@ export type ComposerAccountView = {
 export function composerAccountView({
   model,
   read,
+  pinned,
   choiceLoading = false,
   lock,
   busy = false,
@@ -27,6 +28,8 @@ export function composerAccountView({
 }: {
   model: AccountMenuModel
   read: AccountsRead
+  /** The account the chat is pinned to, where it has one. */
+  pinned?: { name: string | null }
   /** The chat's own account isn't known yet, so the host's default must not stand in for it. */
   choiceLoading?: boolean
   lock?: NativeChatAccountLock
@@ -34,8 +37,9 @@ export function composerAccountView({
   agentName: string
   t: Translate
 }): ComposerAccountView {
-  const loading = choiceLoading || (read === 'loading' && model.currentLabel === null)
-  if (loading) {
+  const failed = read === 'failed'
+  // A read that failed ends the wait: the menu then says so and offers Retry.
+  if (!failed && (choiceLoading || (read === 'loading' && model.currentLabel === null))) {
     return {
       label: null,
       read: 'loading',
@@ -45,9 +49,13 @@ export function composerAccountView({
       notice: null
     }
   }
-  const label =
-    model.currentLabel ?? t('components.native-chat.agentSwitch.hostAccount', 'Host account')
-  const several = model.rows.length > 1
+  // The host's default must not stand in for a pinned account that isn't listed.
+  const unlisted = choiceLoading || (pinned !== undefined && model.currentLabel === null)
+  const label = unlisted
+    ? (pinned?.name ?? t('components.native-chat.account.unavailable', 'Account unavailable'))
+    : (model.currentLabel ?? t('components.native-chat.agentSwitch.hostAccount', 'Host account'))
+  const rows = unlisted && failed ? model.rows.filter((row) => row.nineRouter) : model.rows
+  const several = rows.length > (unlisted ? 0 : 1)
   const notice = !several
     ? null
     : lock === 'serverOld'
@@ -68,7 +76,7 @@ export function composerAccountView({
                 'components.native-chat.agentSwitch.busyHint',
                 'The agent is responding. Picking an account stops the turn first.'
               )
-            : model.rows.some((row) => row.agySelect)
+            : rows.some((row) => row.agySelect)
               ? t(
                   'components.native-chat.agentSwitch.agyEveryChat',
                   'Switches all Antigravity chats'
@@ -77,7 +85,7 @@ export function composerAccountView({
   return {
     label,
     read,
-    rows: model.rows,
+    rows,
     value: model.value,
     choosable: several && !lock,
     notice

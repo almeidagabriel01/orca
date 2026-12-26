@@ -25588,7 +25588,8 @@
         "serverOld": "Dieser Server hat eine ältere Version, daher läuft {{agent}} mit {{account}}. Aktualisiere ihn, um ein anderes Konto zu wählen.",
         "notReady": "Du kannst das Konto wählen, sobald der Chat bereit ist.",
         "loading": "Konten werden geladen…",
-        "loadFailed": "Die Konten konnten nicht geladen werden."
+        "loadFailed": "Die Konten konnten nicht geladen werden.",
+        "unavailable": "Konto nicht verfügbar"
       },
       "agentSwitch": {
         "hostAccount": "Host-Konto",

@@ -25404,7 +25404,8 @@
         "serverOld": "Ce serveur utilise une ancienne version, donc {{agent}} s’exécute sur {{account}}. Mettez-le à jour pour choisir un autre compte.",
         "notReady": "Vous pourrez choisir le compte une fois la discussion prête.",
         "loading": "Chargement des comptes…",
-        "loadFailed": "Impossible de charger les comptes."
+        "loadFailed": "Impossible de charger les comptes.",
+        "unavailable": "Compte indisponible"
       },
       "agentSwitch": {
         "hostAccount": "Compte de l’hôte",

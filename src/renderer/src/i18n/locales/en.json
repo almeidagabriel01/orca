@@ -25669,7 +25669,8 @@
         "serverOld": "This server is on an older version, so {{agent}} runs on {{account}}. Update it to choose another account.",
         "notReady": "You can choose the account once the chat is ready.",
         "loading": "Loading accounts…",
-        "loadFailed": "Couldn't load the accounts."
+        "loadFailed": "Couldn't load the accounts.",
+        "unavailable": "Account unavailable"
       },
       "agentSwitch": {
         "hostAccount": "Host account",

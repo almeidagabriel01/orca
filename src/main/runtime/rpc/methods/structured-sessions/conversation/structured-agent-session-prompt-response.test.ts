@@ -175,4 +175,23 @@ describe('target selection account gate', () => {
       requireTargetSelectionAudience(makeCtx({ callerScope: { kind: 'owner' } }), target)
     ).not.toThrow()
   })
+
+  it("refuses a guest's account pick made as a chat option too", async () => {
+    const guest = makeCtx({
+      callerScope: { kind: 'bot-share', botId: 'bot-1', accountId: 'guest-1' }
+    })
+    const params = {
+      envelope: {
+        sessionId: 'session-1',
+        clientOperationId: 'op-1',
+        expectedRuntimeFence: 1,
+        payloadFingerprint: '0'.repeat(64)
+      },
+      key: 'agentAccount',
+      value: 'system'
+    }
+    await expect(findMethod('agentSession.setOption').handler(params, guest)).rejects.toThrow(
+      "is not available to a shared agent's teammates"
+    )
+  })
 })

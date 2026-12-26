@@ -188,6 +188,25 @@ describe('accountMenuModel Codex and Antigravity accounts', () => {
     expect(rows[2]?.usage?.spentUntil).toBe(10_000)
   })
 
+  it('shows a chat pinned to a login listed under another row as that row', () => {
+    const accounts = {
+      claude: { accounts: [], activeAccountId: null },
+      codex: { ...codex, systemDefault: { ...codex.systemDefault, email: 'w@example.com' } },
+      rateLimits: null
+    }
+    const m = accountMenuModel({
+      agent: 'codex',
+      choice: 'system',
+      accounts,
+      usage: null,
+      display: 'used',
+      now: 0,
+      locale: 'en',
+      t: translate
+    })
+    expect(m.currentLabel).toBe('Work')
+  })
+
   it('leaves the signed-out system login out of the Codex accounts', () => {
     const result = accountMenuModel({
       agent: 'codex',
@@ -350,6 +369,14 @@ describe('composerAccountView', () => {
 
   it('still names an account when the list could not be read', () => {
     expect(view(null, { read: 'failed' })).toMatchObject({ label: 'Host account', read: 'failed' })
+  })
+
+  it('never names the host account for a chat pinned to an account that is not listed', () => {
+    expect(view(null, { read: 'failed', pinned: { name: null } })).toMatchObject({
+      label: 'Account unavailable',
+      rows: []
+    })
+    expect(view(null, { read: 'failed', choiceLoading: true }).label).toBe('Account unavailable')
   })
 
   it('names the account an older server uses and why it is fixed', () => {

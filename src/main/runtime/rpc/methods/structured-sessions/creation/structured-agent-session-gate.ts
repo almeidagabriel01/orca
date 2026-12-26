@@ -49,15 +49,15 @@ export function requireTargetSelectionAudience(
   target: { agent: string; accountChoice?: string }
 ): void {
   requireStructuredAgentAudience(ctx, target.agent)
-  const denied =
-    target.accountChoice !== undefined && ctx.callerScope
-      ? denyRpcMethodForCaller(
-          ctx.callerScope,
-          'agentSession.switchAgent',
-          'workspace',
-          'not-shared'
-        )
-      : null
+  if (target.accountChoice !== undefined) {
+    requireAccountChoiceCaller(ctx)
+  }
+}
+
+export function requireAccountChoiceCaller(ctx: RpcContext): void {
+  const denied = ctx.callerScope
+    ? denyRpcMethodForCaller(ctx.callerScope, 'agentSession.switchAgent', 'workspace', 'not-shared')
+    : null
   if (denied) {
     throw new Error(denied)
   }

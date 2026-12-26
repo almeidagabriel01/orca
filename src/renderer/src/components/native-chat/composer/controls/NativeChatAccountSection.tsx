@@ -44,7 +44,8 @@ export function NativeChatAccountSection({
             key={row.value}
             row={row}
             current={picked && row.value === view.value}
-            choosable={view.choosable && !switching}
+            choosable={view.choosable}
+            switching={switching}
             onPick={() => onPick(row)}
           />
         ))}
@@ -71,11 +72,13 @@ function AccountRow({
   row,
   current,
   choosable,
+  switching,
   onPick
 }: {
   row: SwitchRow
   current: boolean
   choosable: boolean
+  switching: boolean
   onPick: () => void
 }): React.JSX.Element {
   // The section says it once for every Antigravity row.
@@ -117,11 +120,12 @@ function AccountRow({
       type="button"
       variant="ghost-inset"
       aria-current={current || undefined}
-      aria-disabled={row.disabled || undefined}
+      // Not `disabled`: the row keeps keyboard focus while it switches.
+      aria-disabled={row.disabled || switching || undefined}
       className={cn(className, 'justify-start font-normal')}
       // Keep focus in search, as a model row does.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={() => !row.disabled && onPick()}
+      onClick={() => !row.disabled && !switching && onPick()}
     >
       {content}
     </Button>

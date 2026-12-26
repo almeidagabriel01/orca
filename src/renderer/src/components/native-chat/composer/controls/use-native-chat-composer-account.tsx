@@ -1,12 +1,18 @@
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { executionHostIdForStructuredTarget } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { agentSwitchesChatAccount } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import {
+  AGENT_CHAT_HOST_ACCOUNT,
+  AGENT_CHAT_SYSTEM_ACCOUNT,
+  agentSwitchesChatAccount
+} from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { projectAgentAccountChoice } from '../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
 import { normalizeUsagePercentageDisplay } from '../../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
@@ -28,6 +34,24 @@ export type NativeChatComposerAccount = {
   section: (agent: string, menu: { close: () => void; notePick: () => void }) => ReactNode
   /** Rendered outside the menu, which closes under it. */
   dialog: ReactNode
+}
+
+/** The account a choice names, for one whose row isn't listed. */
+function pinnedAccount(
+  agent: string,
+  choice: string | undefined,
+  accounts: ProviderAccountsSnapshot | null,
+  t: Translate
+): { name: string | null } | undefined {
+  if (!choice || choice === AGENT_CHAT_HOST_ACCOUNT || !agentSwitchesChatAccount(agent)) {
+    return undefined
+  }
+  if (choice === AGENT_CHAT_SYSTEM_ACCOUNT) {
+    return { name: t('accounts.ownLogin', "This computer's login") }
+  }
+  const saved = accounts?.[agent === 'codex' ? 'codex' : 'claude'].accounts
+  const account = saved?.find(({ id }) => id === choice)
+  return { name: account ? (getAccountDisplayName(account) ?? account.email) : null }
 }
 
 /** The accounts of the chat's agent, and of every agent its next message can go to. */
@@ -73,14 +97,16 @@ export function useNativeChatComposerAccount({
       : agentSwitchesChatAccount(shown)
         ? harnessSwitch?.accountLock?.(shown)
         : undefined
+    const choice = active
+      ? control.choice
+      : ((picked?.agent === shown ? picked.accountChoice : undefined) ??
+        (shown === 'claude' ? projectChoice : undefined))
+    const pinned = pinnedAccount(shown, choice, host.accounts, t)
     return composerAccountView({
       model: accountMenuModel({
         agent: shown,
         pending: !active,
-        choice: active
-          ? control.choice
-          : ((picked?.agent === shown ? picked.accountChoice : undefined) ??
-            (shown === 'claude' ? projectChoice : undefined)),
+        choice,
         accounts: host.accounts,
         usage: host.usage,
         display,
@@ -91,6 +117,7 @@ export function useNativeChatComposerAccount({
         ...(host.antigravityAccounts ? { antigravityAccounts: host.antigravityAccounts } : {})
       }),
       read: host.readOf(shown),
+      ...(pinned ? { pinned } : {}),
       ...(active && control.loading ? { choiceLoading: true } : {}),
       ...(lock ? { lock } : {}),
       ...(active && control.accountSwitch?.busy ? { busy: true } : {}),
@@ -110,7 +137,10 @@ export function useNativeChatComposerAccount({
         return
       }
       const { accountSwitch } = control
-      if (accountSwitch && picker.pick({ row, value, accountSwitch })) {
+      if (!accountSwitch && row.agySelect && !row.disabled) {
+        // agy's login is the host's, so choosing it needs nothing of this chat.
+        await host.selectAntigravity(row.agySelect)
+      } else if (accountSwitch && picker.pick({ row, value, accountSwitch })) {
         close()
       }
       return
@@ -118,8 +148,7 @@ export function useNativeChatComposerAccount({
     const { accountChoice } = row.target
     if (accountChoice) {
       const saved = await harnessSwitch?.chooseAccount?.(shown, accountChoice)
-      // Another agent can also be turned down by the person, who needs no error for it.
-      if (!saved && shown === shownAgent) {
+      if (!saved) {
         toast.error(
           t('components.native-chat.account.changeFailed', "Couldn't change the account.")
         )

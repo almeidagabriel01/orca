@@ -24766,7 +24766,8 @@
         "serverOld": "Este servidor tiene una versión antigua, así que {{agent}} se ejecuta en {{account}}. Actualízalo para elegir otra cuenta.",
         "notReady": "Podrás elegir la cuenta cuando el chat esté listo.",
         "loading": "Cargando cuentas…",
-        "loadFailed": "No se pudieron cargar las cuentas."
+        "loadFailed": "No se pudieron cargar las cuentas.",
+        "unavailable": "Cuenta no disponible"
       },
       "reply": {
         "action": "Responder",

@@ -6,6 +6,7 @@ import type { NativeChatComposerAccount } from '../../../../composer/controls/us
 import { SWITCHER_ROW_CLASS, SwitcherAccountRow } from './SwitcherAccountRow'
 import { SwitcherAgentIcon } from './SwitcherAgentIcon'
 import { repeatedAccountNames } from './switcher-account-search'
+import { useRevealCurrent } from './use-reveal-current'
 
 export type SwitcherAgent = { agent: string; label: string; disabledReason?: string }
 
@@ -30,6 +31,7 @@ export function SwitcherAgentsPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const hostAccount = t('components.native-chat.agentSwitch.hostAccount', 'Host account')
+  const strip = useRevealCurrent(open, agents.length)
   const agentButton = (item: SwitcherAgent) => ({
     type: 'button' as const,
     'aria-disabled': item.disabledReason ? true : undefined,
@@ -48,6 +50,7 @@ export function SwitcherAgentsPanel({
       className="scrollbar-sleek shrink-0 border-border bg-foreground/[0.035] p-1.5 @max-lg:border-b @lg:w-72 @lg:overflow-y-auto @lg:border-r"
     >
       <div
+        ref={strip}
         data-switcher-line=""
         className="-mx-1.5 -mt-1.5 flex scrollbar-none gap-0.5 overflow-x-auto p-1.5 @lg:hidden"
       >
@@ -56,6 +59,7 @@ export function SwitcherAgentsPanel({
             key={item.agent}
             {...agentButton(item)}
             aria-pressed={item.agent === open}
+            data-switcher-current={item.agent === open || undefined}
             className={cn(
               SWITCHER_ROW_CLASS,
               'flex h-7 shrink-0 items-center gap-1.5 px-2',

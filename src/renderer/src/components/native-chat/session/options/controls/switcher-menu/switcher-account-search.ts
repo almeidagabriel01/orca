@@ -19,9 +19,12 @@ export function searchSwitcherAccounts<Agent extends { label: string }>(
   if (!matches) {
     return []
   }
-  return accounts.filter(
-    ({ agent, row }) =>
-      matches(nativeChatModelSearchText([agent.label, row.label, row.detail ?? ''])) &&
-      !matches(nativeChatModelSearchText([agent.label]))
-  )
+  return accounts.filter(({ agent, row }) => {
+    const own = [row.label, row.detail ?? '']
+    return (
+      matches(nativeChatModelSearchText(own)) ||
+      (matches(nativeChatModelSearchText([agent.label, ...own])) &&
+        !matches(nativeChatModelSearchText([agent.label])))
+    )
+  })
 }

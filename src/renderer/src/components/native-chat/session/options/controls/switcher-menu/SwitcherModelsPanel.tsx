@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { NativeChatSessionOptionWriteGroup } from '../NativeChatSessionOptionWriteGroup'
 import { SWITCHER_ROW_CLASS } from './SwitcherAccountRow'
+import { useRevealCurrent } from './use-reveal-current'
 
 export type SwitcherModel = { id: string; label: string; detail?: string }
 
@@ -30,8 +31,10 @@ export function SwitcherModelsPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const listed = models.some((model) => model.id === current)
+  const panel = useRevealCurrent(current, models.length)
   return (
     <div
+      ref={panel}
       data-switcher-panel="models"
       className="scrollbar-sleek min-w-0 flex-1 shrink-0 p-1.5 @lg:overflow-y-auto"
     >
@@ -53,7 +56,11 @@ export function SwitcherModelsPanel({
           {models.map((model, index) => {
             const checked = model.id === current
             return (
-              <div key={model.id} className={checked ? CARD_CLASS : undefined}>
+              <div
+                key={model.id}
+                data-switcher-current={checked || undefined}
+                className={checked ? CARD_CLASS : undefined}
+              >
                 <button
                   type="button"
                   role="radio"

@@ -16,6 +16,7 @@ import {
   nativeChatSessionOptionActionLabel,
   nativeChatSessionOptionDisabledReason
 } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
+import { modelPickerSections } from '../../../../../../../../shared/agent-session/options/model-catalog/legacy-agent-models'
 import type { NativeChatComposerAccount } from '../../../../composer/controls/use-native-chat-composer-account'
 import {
   NativeChatModelCliUpdatePrompt,
@@ -54,10 +55,18 @@ export function ChatSwitcherAgentMenu({
 }): React.JSX.Element {
   const [query, setQuery] = useState('')
   const { kind } = model
-  const choices = useMemo(
-    () => (kind.type === 'select' && !model.action ? kind.choices : []),
-    [kind, model.action]
-  )
+  const current =
+    model.fallbackModel ??
+    (kind.type === 'select' && model.valueSource !== 'unknown' ? kind.currentValue : undefined)
+  const choices = useMemo(() => {
+    const { rows, legacy } = modelPickerSections({
+      models: kind.type === 'select' && !model.action ? kind.choices : [],
+      current,
+      query,
+      expanded: true
+    })
+    return [...rows, ...(legacy?.rows ?? [])]
+  }, [kind, model.action, current, query])
   const label = (choice: (typeof choices)[number]): string =>
     nativeChatSessionChoiceLabel(choice, say)
   const details = nativeChatModelDuplicateNameDetails(choices, label)
@@ -69,15 +78,12 @@ export function ChatSwitcherAgentMenu({
     text: nativeChatModelSearchText([choice.value, label(choice), choice.description ?? ''])
   }))
   const matches = nativeChatModelSearchMatcher(query)
-  const current =
-    model.fallbackModel ??
-    (kind.type === 'select' && model.valueSource !== 'unknown' ? kind.currentValue : undefined)
   const reason = model.settable
     ? null
     : nativeChatSessionOptionDisabledReason(model.disabledReason, say)
   const update = resolveModelCliUpdatePrompt(
     cliUpdate,
-    new Set(choices.map((choice) => choice.value)),
+    new Set(kind.type === 'select' ? kind.choices.map((choice) => choice.value) : []),
     query
   )
   const updatePrompt =
@@ -95,6 +101,7 @@ export function ChatSwitcherAgentMenu({
   return (
     <SwitcherMenuFrame
       query={query}
+      searching={matches !== null}
       onQueryChange={setQuery}
       onClose={onClose}
       agents={

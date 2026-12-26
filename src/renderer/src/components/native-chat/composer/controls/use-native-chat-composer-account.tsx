@@ -63,6 +63,9 @@ function pinnedAccount(
   return { name: account ? (getAccountDisplayName(account) ?? account.email) : null }
 }
 
+const isLoneAccount = ({ rows, value }: ComposerAccountView): boolean =>
+  rows.length === 1 && rows[0].value === value
+
 /** The accounts of the chat's agent, and of every agent its next message can go to. */
 export function useNativeChatComposerAccount({
   agent,
@@ -98,7 +101,7 @@ export function useNativeChatComposerAccount({
         )
       : undefined
   )
-  const viewOf = (shown: string): ComposerAccountView => {
+  const agentView = (shown: string): ComposerAccountView => {
     const active = shown === activeAgent
     const picked = harnessSwitch?.pickedTargetSelection
     const lock = active
@@ -134,10 +137,15 @@ export function useNativeChatComposerAccount({
       t
     })
   }
+  // Another agent's lone account is still a way to that agent.
+  const viewOf = (shown: string): ComposerAccountView => {
+    const view = agentView(shown)
+    return shown !== shownAgent && isLoneAccount(view) ? { ...view, choosable: true } : view
+  }
   const pick = async (
     shown: string,
     row: SwitchRow,
-    value: string,
+    { value, alone }: { value: string; alone: boolean },
     close: () => void
   ): Promise<void> => {
     if (shown === activeAgent) {
@@ -155,7 +163,7 @@ export function useNativeChatComposerAccount({
       return
     }
     const { accountChoice } = row.target
-    if (accountChoice) {
+    if (accountChoice && !alone) {
       const saved = await harnessSwitch?.chooseAccount?.(shown, accountChoice)
       if (!saved) {
         toast.error(
@@ -179,7 +187,10 @@ export function useNativeChatComposerAccount({
     },
     selectedAgent: shownAgent,
     view: viewOf,
-    pick: (shown, row, close) => void pick(shown, row, viewOf(shown).value, close),
+    pick: (shown, row, close) => {
+      const view = viewOf(shown)
+      void pick(shown, row, { value: view.value, alone: isLoneAccount(view) }, close)
+    },
     switching: picker.switching,
     retry: host.refresh,
     dialog: picker.dialog

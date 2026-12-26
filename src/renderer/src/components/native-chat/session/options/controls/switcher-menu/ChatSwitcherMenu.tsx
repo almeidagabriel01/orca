@@ -23,13 +23,18 @@ import {
   AgentPickerCatalogStatus,
   AgentPickerModelSkeleton
 } from '../../../../../agent/AgentPickerCatalogStatus'
+import { chatUnavailableLabel } from '../../../../../agent/launch-menu/agent-menu-row-presentation'
 import { AgentPickerRefreshModelsButton } from '../../../../../agent/AgentPickerRefreshModelsButton'
 import { agentLaunchSetupModelRows } from '../../../../../agent/agent-launch-setup-option-rows'
 import {
   useAgentLaunchSetupState,
   useDemandSetupModelEfforts
 } from '../../../../../agent/agent-launch-setup-state'
-import { setupRowKey, useAgentPickerSearch } from '../../../../../agent/agent-picker-search-rows'
+import {
+  duplicateResultDetails,
+  setupRowKey,
+  useAgentPickerSearch
+} from '../../../../../agent/agent-picker-search-rows'
 import type { NativeChatComposerAccount } from '../../../../composer/controls/use-native-chat-composer-account'
 import { SwitcherAgentsPanel, type SwitcherAgent } from './SwitcherAgentsPanel'
 import { SwitcherMenuFrame } from './SwitcherMenuFrame'
@@ -116,12 +121,11 @@ export function ChatSwitcherMenu({
   return (
     <SwitcherMenuFrame
       query={query}
+      searching={query.trim().length > 0}
       onQueryChange={setQuery}
       inputRef={props.searchInputRef}
       searchTrailing={
-        pane && !query ? (
-          <AgentPickerRefreshModelsButton entry={pane} disabled={props.disabled} />
-        ) : null
+        pane ? <AgentPickerRefreshModelsButton entry={pane} disabled={props.disabled} /> : null
       }
       agents={
         <SwitcherAgentsPanel
@@ -181,6 +185,7 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
     return null
   }
   if (searching) {
+    const details = duplicateResultDetails(results, t)
     return (
       <SwitcherResults
         query={menu.query}
@@ -192,7 +197,10 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
           key: `agent\u0000${found.agent}`,
           agent: found.agent,
           label: found.label,
-          disabled: !found.surfaces.length,
+          // Listed without a surface only when its version is too old to chat.
+          ...(found.surfaces.length
+            ? {}
+            : { disabled: true, detail: chatUnavailableLabel('too-old', t) }),
           onPick: (close) => search?.onPickAgent(found, close)
         }))}
         models={results.map((setup) => {
@@ -202,15 +210,7 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
             key: setupRowKey(setup),
             agent: setup.entry.agent,
             label: [setup.model.label, level?.label].filter(Boolean).join(' · '),
-            ...(results.some(
-              (other) =>
-                other !== setup &&
-                other.entry === setup.entry &&
-                other.model.id !== setup.model.id &&
-                other.model.label === setup.model.label
-            )
-              ? { detail: setup.model.description?.trim() || setup.model.id }
-              : {}),
+            detail: details.get(setup),
             legacy: setup.model.isLegacy,
             current:
               !effort &&
@@ -306,7 +306,8 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
         options.length ? (
           <SwitcherModelOptions
             options={options}
-            pendingIds={busy ? new Set(options.map((row) => row.id)) : NO_IDS}
+            // The panel shows the save, and `edit` waits for it.
+            pendingIds={NO_IDS}
             onSet={(row, value) => {
               const change = optionEdit(entry, row, value, currentModel)
               if (change) {

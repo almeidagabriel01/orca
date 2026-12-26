@@ -1,18 +1,17 @@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { nativeChatSessionOptionDisabledReason } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
 import {
   nativeChatSessionChoiceLabel,
   nativeChatSessionChoiceShortLabel,
+  nativeChatSessionOptionDisabledReason,
   nativeChatSessionOptionLabel
 } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
-import { speedButtonTiers } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-speed-tiers'
 import {
   isReadOnlySessionOptionValue,
   type SessionOptionDescriptor,
   type SessionOptionValue
 } from '../../../../../../../../shared/native-chat/input/native-chat-session-options'
 import { NativeChatEffortControl } from '../NativeChatEffortControl'
-import { isEffortLevels, OptionRow } from '../NativeChatSessionOptionRows'
+import { isEffortLevels, isSpeedChip, OptionRow } from '../NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from '../NativeChatSessionOptionWriteGroup'
 import { effortSliderLevels, ULTRACODE_EFFORT } from '../native-chat-effort-levels'
 import { sayNativeChatSessionOptionTranslated as say } from '../native-chat-session-option-labels-text'
@@ -23,10 +22,6 @@ type SwitcherModelOptionsProps = {
   onSet: (descriptor: SessionOptionDescriptor, value: SessionOptionValue) => void
   onAction?: (descriptor: SessionOptionDescriptor) => void
 }
-
-const isChip = (row: SessionOptionDescriptor): boolean =>
-  !row.action &&
-  ((row.kind.type === 'boolean' && row.id === 'fastMode') || speedButtonTiers(row) !== null)
 
 const hasUltracode = (row: SessionOptionDescriptor): boolean =>
   row.kind.type === 'select' && row.kind.choices.some(({ value }) => value === ULTRACODE_EFFORT)
@@ -39,8 +34,8 @@ export function SwitcherModelOptions({
   onAction
 }: SwitcherModelOptionsProps): React.JSX.Element | null {
   const efforts = options.filter(isEffortLevels)
-  const chips = options.filter(isChip)
-  const rest = options.filter((row) => !isEffortLevels(row) && !isChip(row))
+  const chips = options.filter(isSpeedChip)
+  const rest = options.filter((row) => !isEffortLevels(row) && !isSpeedChip(row))
   const ultracode = efforts.filter(hasUltracode)
   const reasons = new Set(
     options.map((row) =>
@@ -52,7 +47,7 @@ export function SwitcherModelOptions({
       <div data-option-id={row.id}>
         <OptionRow
           descriptor={row}
-          layout={isChip(row) ? 'inline' : 'settings'}
+          layout={isSpeedChip(row) ? 'inline' : 'settings'}
           gone={false}
           onSet={(value) => onSet(row, value)}
           onAction={() => onAction?.(row)}
@@ -130,8 +125,6 @@ function EffortSegments({
           size="xs"
           spacing={0.5}
           role="radiogroup"
-          // Up and Down leave the levels for the models around them.
-          orientation="horizontal"
           aria-label={nativeChatSessionOptionLabel(descriptor, say)}
           value={current ?? ''}
           disabled={!descriptor.settable || isReadOnlySessionOptionValue(descriptor)}

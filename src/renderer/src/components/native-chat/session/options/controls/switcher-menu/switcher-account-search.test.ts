@@ -30,6 +30,11 @@ it("picks the named agent's account when two agents have one of the same name", 
   expect(found('me@ex')).toEqual([['Claude', 'Personal']])
 })
 
+it("finds an account whose own name is part of its agent's", () => {
+  const dev = [{ agent: { label: 'Devin' }, row: row('devin', 'Dev') }]
+  expect(searchSwitcherAccounts(dev, 'dev')).toEqual(dev)
+})
+
 it('lists no account for an agent name alone, a state word or an empty search', () => {
   expect([found('codex'), found('in use'), found(' ')]).toEqual([[], [], []])
 })

@@ -1,8 +1,9 @@
 import type { ReactNode, Ref } from 'react'
+import { X } from 'lucide-react'
 import { Command, CommandInput } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { handleSwitcherMenuKey } from './switcher-menu-keys'
+import { handleSwitcherLineKey, handleSwitcherMenuKey } from './switcher-menu-keys'
 
 /** The popover's surface under the menu; the dark lift keeps it off the composer. */
 export const SWITCHER_MENU_SURFACE_CLASS =
@@ -15,6 +16,7 @@ const PANELS_WIDTH =
 /** The search over agents and accounts on the left, and models on the right. */
 export function SwitcherMenuFrame({
   query,
+  searching,
   onQueryChange,
   inputRef,
   searchTrailing,
@@ -24,6 +26,8 @@ export function SwitcherMenuFrame({
   onClose
 }: {
   query: string
+  /** The results stand in for both panels. */
+  searching: boolean
   onQueryChange: (query: string) => void
   inputRef?: Ref<HTMLInputElement>
   searchTrailing?: ReactNode
@@ -34,7 +38,6 @@ export function SwitcherMenuFrame({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const searching = query.trim().length > 0
   const label = t(
     'components.native-chat.switcherMenu.search',
     'Search models, accounts and agents'
@@ -49,6 +52,7 @@ export function SwitcherMenuFrame({
         '@container h-auto max-h-[min(32rem,var(--radix-popover-content-available-height))] max-w-full rounded-none [--text-sm--line-height:calc(20/13)] [--text-sm:0.8125rem]',
         searching ? 'w-[25rem]' : children ? PANELS_WIDTH : 'w-[20.375rem]'
       )}
+      onKeyDownCapture={(event) => handleSwitcherLineKey(event, { searching, onClose })}
       onKeyDown={(event) => handleSwitcherMenuKey(event, { searching, onClose })}
     >
       <CommandInput
@@ -59,7 +63,23 @@ export function SwitcherMenuFrame({
         value={query}
         onValueChange={onQueryChange}
         wrapperClassName="h-10 px-3.5"
-        trailing={searchTrailing}
+        trailing={
+          query ? (
+            <button
+              type="button"
+              aria-label={t('agentPicker.clearSearch', 'Clear search')}
+              tabIndex={-1}
+              // Keep focus, and typing, in the search.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onQueryChange('')}
+              className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
+            >
+              <X className="size-3" aria-hidden />
+            </button>
+          ) : (
+            searchTrailing
+          )
+        }
       />
       <div
         className={cn(

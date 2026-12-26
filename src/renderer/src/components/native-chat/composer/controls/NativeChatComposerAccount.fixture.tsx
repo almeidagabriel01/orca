@@ -143,7 +143,12 @@ function Composer(state: ComposerState): React.JSX.Element {
     const id = item.agent as keyof typeof MODELS
     const extra = Array.from({ length: many ? 14 : 0 }, (_, index) => `Preview ${index + 1}`)
     return state.modelsLoading
-      ? { ...item, catalog: { origin: 'unknown' as const }, catalogRead: 'pending' as const }
+      ? {
+          ...item,
+          structured: {},
+          catalog: { origin: 'unknown' as const },
+          catalogRead: 'pending' as const
+        }
       : {
           ...item,
           catalog: {

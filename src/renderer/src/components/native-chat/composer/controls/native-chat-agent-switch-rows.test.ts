@@ -204,10 +204,6 @@ describe('accountMenuModel Codex and Antigravity accounts', () => {
     })
   })
 
-  it('has no usage to draw for an account without a reading', () => {
-    expect(switchRowUsage(null, 'used', 0, 'en', translate)).toBeUndefined()
-  })
-
   it('shows a chat pinned to a login listed under another row as that row', () => {
     const accounts = {
       claude: { accounts: [], activeAccountId: null },

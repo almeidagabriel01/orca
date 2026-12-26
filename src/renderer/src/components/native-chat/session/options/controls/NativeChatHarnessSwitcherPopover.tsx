@@ -216,7 +216,17 @@ function HarnessSwitcherBody({
   )
   // The picker closes only once the pick it took is saved, so a refused one stays in view.
   const lastSwitch = useRef(Promise.resolve(true))
-  const close = () => void lastSwitch.current.then((saved) => saved && onClose())
+  const close = () => {
+    const last = lastSwitch.current
+    void last.then((saved) => {
+      if (saved) {
+        onClose()
+      } else if (lastSwitch.current === last) {
+        // A refused pick keeps the picker open once, not for good.
+        lastSwitch.current = Promise.resolve(true)
+      }
+    })
+  }
   const openingAgent = agentPickerOpeningAgent(
     chatEntries,
     isTuiAgent(selectedAgent) ? selectedAgent : null,

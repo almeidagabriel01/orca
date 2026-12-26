@@ -9,10 +9,17 @@ const visible = (element: Element): boolean => element.getClientRects().length >
 const all = (root: Element, selector: string): HTMLElement[] =>
   [...root.querySelectorAll<HTMLElement>(selector)].filter(visible)
 
+/** Stops the arrows can land on: a line whose every control is off is passed over. */
+const stopsIn = (panel: Element): HTMLElement[] =>
+  all(panel, STOP).filter(
+    (stop) => stop.matches('button') || stop.querySelector('button:not(:disabled)')
+  )
+
 function focusStop(stop: HTMLElement | undefined): void {
   const target = stop?.matches('[data-switcher-line]')
-    ? (stop.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"]') ??
-      stop.querySelector<HTMLElement>('button:not(:disabled)'))
+    ? (stop.querySelector<HTMLElement>(
+        '[aria-checked="true"]:not(:disabled), [aria-pressed="true"]:not(:disabled)'
+      ) ?? stop.querySelector<HTMLElement>('button:not(:disabled)'))
     : stop
   target?.focus()
 }
@@ -20,12 +27,27 @@ function focusStop(stop: HTMLElement | undefined): void {
 /** Enters a panel on what it has selected. */
 function focusPanel(panel: HTMLElement | undefined): void {
   if (panel) {
-    const rows = all(panel, STOP)
+    const rows = stopsIn(panel)
     focusStop(
       rows.find((row) => row.matches('[aria-checked="true"]')) ??
         rows.find((row) => row.matches('[aria-expanded="true"]')) ??
         rows[0]
     )
+  }
+}
+
+/** Takes the arrows on a line before its controls do: they would open a list or loop in the levels. */
+export function handleSwitcherLineKey(
+  event: KeyboardEvent<HTMLElement>,
+  menu: { searching: boolean; onClose: () => void }
+): void {
+  const { target, key } = event
+  if (
+    key.startsWith('Arrow') &&
+    target instanceof HTMLElement &&
+    target.matches('[data-switcher-line] button')
+  ) {
+    handleSwitcherMenuKey(event, menu)
   }
 }
 
@@ -81,7 +103,7 @@ export function handleSwitcherMenuKey(
     return
   }
   const at = panels.indexOf(panel)
-  const stops = all(panel, STOP)
+  const stops = stopsIn(panel)
   const index = stops.findIndex((stop) => stop.contains(target))
   const other = panels[at === 0 ? 1 : 0]
   const stacked = Boolean(
@@ -90,12 +112,12 @@ export function handleSwitcherMenuKey(
   switch (key) {
     case 'ArrowDown':
       return take(() =>
-        focusStop(stops[index + 1] ?? (stacked && at === 0 ? all(other, STOP)[0] : undefined))
+        focusStop(stops[index + 1] ?? (stacked && at === 0 ? stopsIn(other)[0] : undefined))
       )
     case 'ArrowUp':
       return take(() => {
         const previous =
-          stops[index - 1] ?? (stacked && at === 1 ? all(other, STOP).at(-1) : undefined)
+          stops[index - 1] ?? (stacked && at === 1 ? stopsIn(other).at(-1) : undefined)
         if (previous) {
           focusStop(previous)
         } else {

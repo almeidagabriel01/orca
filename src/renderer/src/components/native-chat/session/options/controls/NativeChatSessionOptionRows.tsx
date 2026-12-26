@@ -62,7 +62,7 @@ export const isEffortLevels = (descriptor: SessionOptionDescriptor): boolean =>
   descriptor.category === 'thought_level' && descriptor.kind.type === 'select' && !descriptor.action
 
 /** Speed renders as one chip (Fast on/off, or a tier list), so it shares the effort row. */
-const isSpeedChip = (descriptor: SessionOptionDescriptor): boolean =>
+export const isSpeedChip = (descriptor: SessionOptionDescriptor): boolean =>
   !descriptor.action &&
   ((descriptor.kind.type === 'boolean' && descriptor.id === 'fastMode') ||
     speedButtonTiers(descriptor) !== null)

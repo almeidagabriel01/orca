@@ -54,6 +54,7 @@ async function runWaitingBurst(
   })
   const setValuesSpy = vi.spyOn(Set.prototype, 'values')
   const setIterSpy = vi.spyOn(Set.prototype, Symbol.iterator)
+  const iterated = (): unknown[] => [...setValuesSpy.mock.contexts, ...setIterSpy.mock.contexts]
   try {
     const before = io.read()
     let highestWaiting = 0
@@ -62,13 +63,15 @@ async function runWaitingBurst(
       highestWaiting = Math.max(highestWaiting, client.waitingCount)
       return promise
     })
+    // Test files share this process: a leftover timer elsewhere may iterate its own Set while we wait.
+    const queue = iterated().find((set) => set instanceof Set && set.size === highestWaiting)
     await heldReady
     releases.forEach((release) => release())
     const results = await Promise.all(calls)
     return {
       results,
       ioDelta: io.delta(before),
-      iteratorsCreated: setValuesSpy.mock.calls.length + setIterSpy.mock.calls.length,
+      iteratorsCreated: iterated().filter((set) => set === queue).length,
       highestWaiting,
       waitingLeft: client.waitingCount,
       pendingLeft: client.pendingCount

@@ -92,24 +92,24 @@ settings() { "${E[@]}" $(command -v node) -e 'const {RuntimeClient}=require(proc
 bash $T/serve.sh; settings on
 # ocupa a única vaga até `free`
 busy() { rm -f $W/solta $Q/history.jsonl;  # sem histórico: a faixa curta não entra no meio do teste
-  v --no-dedupe sh -c "while [ ! -e $W/solta ]; do sleep 1; done" ocupa & BUSY=$!; nap 6; }
+  v --no-dedupe --here sh -c "while [ ! -e $W/solta ]; do sleep 1; done" ocupa & BUSY=$!; nap 6; }
 free() { touch $W/solta; wait $BUSY; }
 show() { echo "--- out"; tail -5 $W/out; echo "--- err"; tail -5 $W/err 2>/dev/null; }
 job() { v --no-dedupe sh ./test.sh "$@" > $W/out 2>$W/err; rc=$?; }
 busy; rm -f host.out; job 0
-ok "VPS cheia: roda no Mac, saída e código" '[ $rc = 0 ] && grep -q Darwin $W/out && [ ! -e host.out ]'
+ok "VPS cheia: roda no Mac, saída e código" '[ $rc = 0 ] && grep -q Darwin $W/out && grep -q Darwin host.out'
 v --no-dedupe sh ./test.sh 5 > $W/out 2>$W/err & p=$!; nap 40; free; wait $p; rc=$?
-ok "erro no Mac: a VPS repete e o código volta igual" '[ $rc = 5 ] && grep -q Darwin $W/out && grep -q Linux $W/out'; show; rm -f host.out
+ok "teste que falha no Mac: vale, e a VPS não repete" '[ $rc = 5 ] && grep -q Darwin $W/out && ! grep -q Linux $W/out'; show; rm -f host.out
 busy; echo sujo-sem-commit > novo; job 0; ok "árvore suja: vai ao Mac sozinho" '[ $rc = 0 ] && grep -q Darwin $W/out' || show; free; rm -f novo
-printf 'uname -s\n[ "$(uname -s)" = Linux ]\n' > test-so-linux.sh
+printf 'uname -s\ngetent passwd root > /dev/null\n' > test-so-linux.sh
 busy; v --no-dedupe sh ./test-so-linux.sh > $W/out 2>$W/err & p=$!; nap 30; free; wait $p; rc=$?
-ok "falhou só no Mac: a VPS dá o veredito" '[ $rc = 0 ] && grep -q Darwin $W/out && grep -q Linux $W/out && grep -q "conferindo na VPS" $W/err'; show
+ok "programa que só existe aqui: a VPS dá o veredito" '[ $rc = 0 ] && grep -q Darwin $W/out && grep -q Linux $W/out'; show
 busy; ssh $MAC "mv ~/$MROOT/roots/repo ~/$MROOT-fora"
-v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 25; free; wait $p; ok "projeto sem clone no Mac: roda na VPS" 'grep -q Linux $W/out'; show
+v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 25; free; wait $p; ok "projeto sem clone no Mac: roda lá, no espelho" 'grep -q Darwin $W/out'; show
 ssh $MAC "mv ~/$MROOT-fora ~/$MROOT/roots/repo"; rm -f host.out
 busy
 printf '#!/bin/sh\ncase "$*" in *--moved-from*) echo caiu >&2; exit 255;; esac\nexec /usr/bin/ssh "$@"\n' > $H/.local/bin/ssh; chmod +x $H/.local/bin/ssh
 v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 30; free; wait $p; rc=$?
-ok "Mac caiu: volta à VPS e roda uma vez" '[ $rc = 0 ] && [ $(grep -c Linux $W/out) = 1 ] && grep -q "voltando para a VPS" $W/err'; show
+ok "Mac caiu: volta à VPS e roda uma vez" '[ $rc = 0 ] && [ $(grep -c Linux $W/out) = 1 ] && grep -q "repetindo aqui" $W/err'; show
 rm $H/.local/bin/ssh
 settings off; busy; rm -f host.out; v --no-dedupe sh ./test.sh > $W/out 2>$W/err & p=$!; nap 20; ok "botão desligado: espera a VPS" '[ ! -e host.out ]'; free; wait $p; ok "e roda na VPS" 'grep -q Linux $W/out'

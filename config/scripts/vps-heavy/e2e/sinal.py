@@ -24,7 +24,7 @@ class Job:
         (self.t / "job.sh").write_text("#!/usr/bin/env bash\nexport D=" + shlex.quote(str(self.t)) + "\n" + body); self.err = open(self.t / "err", "w+")
         self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("VH_")}, "HEAVY_STATE_DIR": str(q), "VPS_HEAVY_NATIVE": "0", "HOME": str(self.t), "PATH": f"{self.t}/bin:{os.environ['PATH']}", **(extra or {})}
         (self.t / "bin").mkdir(); (self.t / "bin/ps").write_text('#!/bin/sh\n[ ! -e "$HOME/lento" ] || sleep "$(cat "$HOME/lento")"\nexec /bin/ps "$@"\n'); (self.t / "bin/ps").chmod(0o755)
-        self.p = subprocess.Popen([str(SCRIPT), *([] if dedupe else ["--no-dedupe"]), *flags, "bash", str(self.t / "job.sh")], cwd=self.t, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=self.err, start_new_session=True, preexec_fn=(lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN)) if nohup else None)
+        self.p = subprocess.Popen([str(SCRIPT), *([] if dedupe else ["--no-dedupe"]), *flags, "bash", str(self.t / "job.sh")], cwd=self.t, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=self.err, start_new_session=True, preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN if nohup else signal.SIG_DFL))
         try: self.pids = {n: int(until(lambda: (self.t / n).exists() and (self.t / n).read_text().strip())) for n in names}
         except AssertionError: said = (self.t / "err").read_text()[-300:]; self.close(); raise AssertionError("o job não começou: " + said)
     def alive(self): return sorted(n for n, p in self.pids.items() if running(p))

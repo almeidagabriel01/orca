@@ -25593,8 +25593,12 @@
         "followHost": "所選帳戶",
         "title": "帳戶",
         "locked": "此聊天會保留其開始時使用的帳戶。",
-        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
-        "changeFailed": "無法變更帳戶。"
+        "changeFailed": "無法變更帳戶。",
+        "serverOld": "此伺服器版本較舊，因此 {{agent}} 使用 {{account}} 執行。請更新伺服器以選擇其他帳戶。",
+        "notReady": "聊天準備就緒後即可選擇帳戶。",
+        "loading": "正在載入帳戶…",
+        "loadFailed": "無法載入帳戶。",
+        "unavailable": "帳戶無法使用"
       },
       "agentSwitch": {
         "hostAccount": "主機帳戶",
@@ -25613,7 +25617,8 @@
         "from": "來自 {{from}}",
         "busyHint": "代理程式仍在回應。選擇帳號會先停止這一輪。",
         "refusedTurnRunning": "代理程式仍在回應，因此未切換對話。要停止這一輪並改用 {{target}} 繼續嗎？",
-        "agyEveryChat": "切換所有 Antigravity 對話"
+        "agyEveryChat": "切換所有 Antigravity 對話",
+        "backAt": "{{time}} 恢復"
       },
       "reply": {
         "action": "回覆",
@@ -25825,6 +25830,12 @@
       },
       "groupMember": {
         "sendInRoom": "請在群組聊天中傳送訊息。"
+      },
+      "switcherMenu": {
+        "search": "搜尋模型、帳戶和代理程式",
+        "noResults": "沒有符合的結果。",
+        "models": "模型",
+        "accounts": "帳戶"
       }
     },
     "tab": {
@@ -28887,7 +28898,6 @@
       "nextLaunch": "{{value0}} → {{value1}}。你下次啟動的 Claude 終端機將使用它。正在執行的 Claude 終端機會保留其帳戶。",
       "systemDefault": "系統預設",
       "unnamedAccount": "Claude 帳戶",
-      "systemDefaultNamed": "系統預設：{{value0}}",
       "systemDefaultMissingSignIn": "未找到 {{value0}} 的 Claude 登入資訊。",
       "systemDefaultExpiredSignIn": "{{value0}} 的 Claude 登入需要重新登入。",
       "systemDefaultSignInHelp": "請在 {{value0}} 的新終端機中執行 claude auth login，然後重新整理用量。",
@@ -28897,7 +28907,6 @@
         "off": "關閉",
         "every": "每 {{minutes}} 分鐘"
       },
-      "systemDefaultIsSaved": "系統預設已登入為 {{value0}}，它同時也是一個已儲存的帳戶。較早版本的 Orca 可能已將那個登入資訊複製到那裡。如果它不是你自己的登入資訊，請選擇系統預設並執行 claude /login。",
       "systemDefaultIsSavedDismiss": "關閉",
       "signInRequired": "請重新登入以使用此帳戶",
       "signInAgain": "重新登入",

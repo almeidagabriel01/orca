@@ -321,7 +321,6 @@ export function NativeChatUsageLimitActionsProvider({
             <NativeChatAccountMenu
               control={switchControl}
               accountSwitch={switchMove}
-              variant="button"
               {...{ prominent, fallback: account }}
             />
           )

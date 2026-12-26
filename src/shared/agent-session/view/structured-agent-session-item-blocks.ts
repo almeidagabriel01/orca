@@ -11,6 +11,7 @@ import { antigravityUserDisplayText } from './messages/antigravity-orca-context-
 import { claudeSavedPromptBlocks } from './messages/claude-saved-prompt'
 import { withoutCodexAutomationCardBlocks } from './messages/codex-automation-cards'
 import { codexHeartbeatDisplayText } from './messages/codex-heartbeat-display-text'
+import { agentOfRow } from './agent-session-row-agent'
 import { structuredAgentSessionStatusBlock } from './structured-agent-session-status-block'
 import {
   isStructuredAgentSessionToolAction,
@@ -129,8 +130,14 @@ export function itemBlocks(source: AgentJournalRenderItem): {
   ) {
     return null
   }
+  const chatAgent = agentOfRow(item)
   return {
     role: 'system',
-    blocks: [structuredAgentSessionStatusBlock(body, item.turnScope, item.itemId)]
+    blocks: [
+      {
+        ...structuredAgentSessionStatusBlock(body, item.turnScope, item.itemId),
+        ...(chatAgent ? { chatAgent } : {})
+      }
+    ]
   }
 }

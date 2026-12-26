@@ -3,7 +3,8 @@ import type { AntigravitySwitchAccount } from './native-chat-agent-switch-accoun
 import { translate } from '@/i18n/i18n'
 import { createEmptyRateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { accountMenuModel } from './native-chat-agent-switch-rows'
+import { accountMenuModel, switchRowUsage } from './native-chat-agent-switch-rows'
+import { composerAccountView } from './native-chat-composer-account-view'
 
 const reading = (
   provider: ProviderRateLimits['provider'],
@@ -187,6 +188,41 @@ describe('accountMenuModel Codex and Antigravity accounts', () => {
     expect(rows[2]?.usage?.spentUntil).toBe(10_000)
   })
 
+  it('reads a window that is spent with no reset time as full, and never as back at some hour', () => {
+    const usage = switchRowUsage(
+      { ...spent(1), session: { ...spent(1).session!, resetsAt: null } },
+      'used',
+      0,
+      'en',
+      translate
+    )
+    expect(usage).toEqual({
+      window: '5h',
+      usedPercent: 100,
+      text: 'Limit reached',
+      limit: 'Limit reached'
+    })
+  })
+
+  it('shows a chat pinned to a login listed under another row as that row', () => {
+    const accounts = {
+      claude: { accounts: [], activeAccountId: null },
+      codex: { ...codex, systemDefault: { ...codex.systemDefault, email: 'w@example.com' } },
+      rateLimits: null
+    }
+    const m = accountMenuModel({
+      agent: 'codex',
+      choice: 'system',
+      accounts,
+      usage: null,
+      display: 'used',
+      now: 0,
+      locale: 'en',
+      t: translate
+    })
+    expect(m.currentLabel).toBe('Work')
+  })
+
   it('leaves the signed-out system login out of the Codex accounts', () => {
     const result = accountMenuModel({
       agent: 'codex',
@@ -289,5 +325,79 @@ describe('accountMenuModel 9router', () => {
         rateLimits: null
       })
     ).toMatchObject({ disabled: false, target: { agent: 'claude', accountChoice: 'system' } })
+  })
+})
+
+describe('composerAccountView', () => {
+  const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }
+  const codexModel = (names: string[] | null, loggedIn = true) =>
+    accountMenuModel({
+      agent: 'codex',
+      choice: undefined,
+      accounts: names && {
+        claude: { accounts: [], activeAccountId: null },
+        codex: {
+          accounts: names.map((id) => ({ id, email: `${id}@example.com`, ...stamp })),
+          activeAccountId: names[0] ?? null,
+          systemDefault: {
+            hasAuth: loggedIn,
+            authKind: 'oauth',
+            email: 'me@example.com',
+            providerAccountId: null,
+            workspaceLabel: null
+          }
+        },
+        rateLimits: null
+      },
+      usage: null,
+      display: 'used',
+      now: 0,
+      locale: 'en',
+      t: translate
+    })
+  const view = (
+    names: string[] | null,
+    rest: Partial<Parameters<typeof composerAccountView>[0]> = {}
+  ) =>
+    composerAccountView({
+      model: codexModel(names),
+      read: 'ready',
+      agentName: 'Codex',
+      t: translate,
+      ...rest
+    })
+
+  it('names a single account without offering a choice', () => {
+    expect(view(null, { model: codexModel(['work'], false) })).toMatchObject({
+      label: 'work',
+      choosable: false,
+      notice: null
+    })
+  })
+
+  it('says the list is loading instead of showing nothing', () => {
+    expect(view(null, { read: 'loading' })).toMatchObject({ label: null, read: 'loading' })
+  })
+
+  it("never shows the host's default while the chat's own account is unknown", () => {
+    expect(view(['work', 'side'], { choiceLoading: true })).toMatchObject({ label: null, rows: [] })
+  })
+
+  it('still names an account when the list could not be read', () => {
+    expect(view(null, { read: 'failed' })).toMatchObject({ label: 'Host account', read: 'failed' })
+  })
+
+  it('never names the host account for a chat pinned to an account that is not listed', () => {
+    expect(view(null, { read: 'failed', pinned: { name: null } })).toMatchObject({
+      label: 'Account unavailable',
+      rows: []
+    })
+    expect(view(null, { read: 'failed', choiceLoading: true }).label).toBe('Account unavailable')
+  })
+
+  it('names the account an older server uses and why it is fixed', () => {
+    const old = view(['work', 'side'], { lock: 'serverOld' })
+    expect(old.choosable).toBe(false)
+    expect(old.notice).toContain('Codex runs on work')
   })
 })

@@ -30,7 +30,6 @@ export const pickerOpen = defineFixture({
       <NativeChatAccountMenuView
         control={control}
         accountSwitch={accountSwitch}
-        variant="pill"
         accounts={{ claude: namedClaudeAccounts, codex: namedCodexAccounts, rateLimits: null }}
         usage={null}
         autoContinueAt={null}

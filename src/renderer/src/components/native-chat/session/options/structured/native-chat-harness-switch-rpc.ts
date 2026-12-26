@@ -1,5 +1,6 @@
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../../shared/identifiers/non-secure-context-uuid'
+import type { NativeChatAccountLock } from './native-chat-account-lock'
 import type {
   AgentSessionMutationResult,
   AgentSessionTargetSelectionResult
@@ -63,13 +64,25 @@ export type OptimisticHarnessSwitchState = {
   settledHostBaseline?: StructuredAgentSessionTargetSelection | null
 }
 
-export function resolveHarnessSwitchCurrent(args: {
+type HarnessSwitchPick = NativeChatComposerTargetSelection &
+  StructuredAgentSessionStagedTargetSelection
+type HarnessSwitchPickSources = {
   activeAgent: string
   picked: NativeChatComposerTargetSelection | undefined
   activeOptimistic: OptimisticHarnessSwitchState | null
   stagedTargetSelection: StructuredAgentSessionStagedTargetSelection | null | undefined
   stagedTargetSupported: boolean
-}): (NativeChatComposerTargetSelection & StructuredAgentSessionStagedTargetSelection) | undefined {
+}
+
+export function resolveHarnessSwitchCurrent(
+  args: HarnessSwitchPickSources & { accountLock: NativeChatAccountLock | undefined }
+): HarnessSwitchPick | undefined {
+  const pick = harnessSwitchPick(args)
+  // A host gone back to an older build refuses every send that names an account.
+  return pick && args.accountLock === 'serverOld' ? { ...pick, accountChoice: undefined } : pick
+}
+
+function harnessSwitchPick(args: HarnessSwitchPickSources): HarnessSwitchPick | undefined {
   const { activeAgent, picked, activeOptimistic, stagedTargetSelection, stagedTargetSupported } =
     args
   if (activeOptimistic) {

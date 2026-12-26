@@ -25569,8 +25569,12 @@
         "followHost": "Seçili hesap",
         "title": "Hesap",
         "locked": "Bu sohbet başladığı hesabı korur.",
-        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
-        "changeFailed": "Hesap değiştirilemedi."
+        "changeFailed": "Hesap değiştirilemedi.",
+        "serverOld": "Bu sunucu eski bir sürümde olduğundan {{agent}}, {{account}} hesabıyla çalışır. Başka bir hesap seçmek için sunucuyu güncelleyin.",
+        "notReady": "Sohbet hazır olduğunda hesabı seçebilirsiniz.",
+        "loading": "Hesaplar yükleniyor…",
+        "loadFailed": "Hesaplar yüklenemedi.",
+        "unavailable": "Hesap kullanılamıyor"
       },
       "agentSwitch": {
         "hostAccount": "Sunucu hesabı",
@@ -25589,7 +25593,8 @@
         "from": "Kaynak: {{from}}",
         "busyHint": "Ajan yanıt veriyor. Bir hesap seçmek önce turu durdurur.",
         "refusedTurnRunning": "Ajan hâlâ yanıt veriyor, bu yüzden sohbet değiştirilmedi. Tur durdurulup {{target}} üzerinde devam edilsin mi?",
-        "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir"
+        "agyEveryChat": "Tüm Antigravity sohbetlerini değiştirir",
+        "backAt": "dönüş {{time}}"
       },
       "reply": {
         "action": "Yanıtla",
@@ -25817,6 +25822,12 @@
         "phaseTitle": "Aşama {{index}}",
         "phasePosition": "Aşama {{position}}/{{phases}}",
         "notListed": "{{count}} tanesi daha listelenmiyor"
+      },
+      "switcherMenu": {
+        "search": "Model, hesap ve ajan ara",
+        "noResults": "Aramanızla eşleşen bir şey yok.",
+        "models": "Modeller",
+        "accounts": "Hesaplar"
       }
     },
     "tab": {

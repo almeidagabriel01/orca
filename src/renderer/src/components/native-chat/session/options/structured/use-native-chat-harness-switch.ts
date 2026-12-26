@@ -6,11 +6,8 @@ import {
   structuredTargetSelectionsEqual,
   type StructuredAgentSessionStagedTargetSelection
 } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
-import {
-  AGENT_SESSION_STAGED_TARGET_SELECTION_CAPABILITY,
-  AGENT_SESSION_TARGET_ACCOUNT_CAPABILITY
-} from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
-import { agentSwitchesChatAccount } from '../../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_SESSION_STAGED_TARGET_SELECTION_CAPABILITY } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { useTargetAccountLock } from './native-chat-account-lock'
 import type { NativeChatComposerTargetSelection } from '../../../drafts/native-chat-composer-draft-storage'
 import { useHarnessSwitchAvailability } from './use-harness-switch-availability'
 import type { NativeChatHarnessSwitchControl } from './native-chat-harness-switch-control'
@@ -66,11 +63,7 @@ export function useNativeChatHarnessSwitch(args: {
   )
   const stagedTargetSupported =
     supported && (target.kind === 'local' || stagedTargetCapability === 'supported')
-  const targetAccountCapability = useStructuredAgentSessionHostCapabilityState(
-    target.kind === 'local' ? null : target,
-    AGENT_SESSION_TARGET_ACCOUNT_CAPABILITY
-  )
-  const targetAccountSupported = target.kind === 'local' || targetAccountCapability === 'supported'
+  const accountLock = useTargetAccountLock(target)
   // Why the draft: the pick must outlive remounts and restarts until a send carries it.
   const scopeKey = structuredAgentSessionDraftScopeKey(sessionId)
   // Unreleased or unsupported, nothing reads a pick, so typing never wakes this hook.
@@ -132,25 +125,25 @@ export function useNativeChatHarnessSwitch(args: {
     watchesPick
   ])
 
-  // A host gone back to an older build refuses every send that names an account.
-  const dropsAccount = target.kind !== 'local' && targetAccountCapability === 'unsupported'
-  const current = useMemo(() => {
-    const resolved = resolveHarnessSwitchCurrent({
+  const current = useMemo(
+    () =>
+      resolveHarnessSwitchCurrent({
+        activeAgent,
+        picked,
+        activeOptimistic,
+        stagedTargetSelection,
+        stagedTargetSupported,
+        accountLock: accountLock()
+      }),
+    [
       activeAgent,
       picked,
       activeOptimistic,
       stagedTargetSelection,
-      stagedTargetSupported
-    })
-    return resolved && dropsAccount ? { ...resolved, accountChoice: undefined } : resolved
-  }, [
-    activeAgent,
-    picked,
-    activeOptimistic,
-    stagedTargetSelection,
-    stagedTargetSupported,
-    dropsAccount
-  ])
+      stagedTargetSupported,
+      accountLock
+    ]
+  )
 
   const stage = useCallback(
     async (pick: NativeChatComposerTargetSelection | undefined): Promise<boolean> => {
@@ -230,20 +223,17 @@ export function useNativeChatHarnessSwitch(args: {
     },
     [activeAgent, current, stage, unavailable]
   )
-  const pickAccount = useCallback(
-    async (accountChoice: string): Promise<boolean> =>
-      current !== undefined &&
-      stage({
-        ...sendableTargetSelection(current),
-        ...(current.modelLabel ? { modelLabel: current.modelLabel } : {}),
+  const chooseAccount = useCallback(
+    async (agent: string, accountChoice: string): Promise<boolean> => {
+      const kept = current?.agent === agent ? current : undefined
+      return stage({
+        ...(kept ? sendableTargetSelection(kept) : { agent }),
+        ...(kept?.modelLabel ? { modelLabel: kept.modelLabel } : {}),
         accountChoice
-      }),
+      })
+    },
     [current, stage]
   )
-  const chooseAccount =
-    current && targetAccountSupported && agentSwitchesChatAccount(current.agent)
-      ? pickAccount
-      : undefined
 
   const queuedSwitchAgent = queuedCards ? (queuedAgentSwitch(queuedCards)?.agent ?? null) : null
 
@@ -278,7 +268,8 @@ export function useNativeChatHarnessSwitch(args: {
       target,
       ...(worktreeId ? { worktreeId } : {}),
       switchTo,
-      chooseAccount,
+      chooseAccount: accountLock() ? undefined : chooseAccount,
+      accountLock,
       ...(transportEnabled && released
         ? {
             targetSelection: current ? sendableTargetSelection(current) : { agent: activeAgent }
@@ -307,6 +298,7 @@ export function useNativeChatHarnessSwitch(args: {
     worktreeId,
     switchTo,
     chooseAccount,
+    accountLock,
     transportEnabled,
     hidePendingSwitchNotice
   ])

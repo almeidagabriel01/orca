@@ -204,12 +204,11 @@ it('keeps the account picked for an agent across its models and drops it with th
   const hook = renderHook(() =>
     useNativeChatHarnessSwitch({ ...args, stagedTargetSelection: null })
   )
-  expect(hook.result.current?.chooseAccount).toBeUndefined()
   await act(async () => {
     await hook.result.current?.switchTo('codex', CODEX.options)
   })
   await act(async () => {
-    await hook.result.current?.chooseAccount?.('side')
+    await hook.result.current?.chooseAccount?.('codex', 'side')
   })
   expect(hook.result.current?.targetSelection).toEqual({ ...CODEX, accountChoice: 'side' })
   await act(async () => {
@@ -226,6 +225,10 @@ it('keeps the account picked for an agent across its models and drops it with th
     await hook.result.current?.switchTo('antigravity')
   })
   expect(hook.result.current?.targetSelection).toEqual({ agent: 'antigravity' })
+  await act(async () => {
+    await hook.result.current?.chooseAccount?.('codex', 'side')
+  })
+  expect(hook.result.current?.targetSelection).toEqual({ agent: 'codex', accountChoice: 'side' })
 })
 
 it('offers no account for the picked agent on a host that would ignore it', async () => {
@@ -241,6 +244,7 @@ it('offers no account for the picked agent on a host that would ignore it', asyn
   )
   expect(hook.result.current?.targetSelection).toEqual({ agent: 'codex' })
   expect(hook.result.current?.chooseAccount).toBeUndefined()
+  expect(hook.result.current?.accountLock?.('codex')).toBe('serverOld')
 })
 
 function pickerEntry(agent: 'claude' | 'codex', id: string, label: string): AgentPickerEntry {
@@ -266,7 +270,8 @@ function NineRouterModelMenu(): React.JSX.Element {
   return (
     <TooltipProvider>
       <NativeChatComposerModelMenu
-        nineRouter
+        agent="claude"
+        chatAccount={{ target: args.target, choice: '9router' }}
         isWorking={false}
         surface={{
           setOption: async () => ({ snapshot: [] }),
@@ -306,7 +311,9 @@ function NineRouterModelMenu(): React.JSX.Element {
 it('leaves 9router for another agent and model from the model menu', async () => {
   render(<NineRouterModelMenu />)
   await act(async () => fireEvent.click(screen.getByRole('button', { name: /Default/ })))
-  await act(async () => fireEvent.click(screen.getByRole('tab', { name: /codex/i })))
-  await act(async () => fireEvent.click(screen.getByRole('option', { name: /GPT-6.2 Sol/ })))
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: /codex/i, expanded: false }))
+  )
+  await act(async () => fireEvent.click(screen.getByRole('radio', { name: /GPT-6.2 Sol/ })))
   expect(readNativeChatComposerDraft(scope).targetSelection).toMatchObject(CODEX)
 })

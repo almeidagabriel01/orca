@@ -1,9 +1,11 @@
 import { SHARE_BY_ENVELOPE_SESSION } from '../../../../../../shared/bots/sharing/bot-share-rpc-methods'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../../../core'
 import { isPersonRpcCaller } from '../../../callers/rpc-caller-identity'
 import { clientReadsOptionsWithoutModel } from '../structured-agent-session-policy'
 import {
+  requireAccountChoiceCaller,
   requireTargetSelectionAudience,
   requireStructuredSessionHost as requireSessionHost,
   structuredCallerFor as callerFor
@@ -57,6 +59,9 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     handler: async (params, ctx) => {
       if (params.key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID) {
         requirePersonInteractionCaller(ctx, 'change agent session permission mode')
+      }
+      if (params.key === AGENT_CHAT_ACCOUNT_OPTION_ID) {
+        requireAccountChoiceCaller(ctx)
       }
       return requireSessionHost(ctx, params.envelope.sessionId).setOption(
         { ...callerFor(ctx), readsOptionsWithoutModel: clientReadsOptionsWithoutModel(ctx) },

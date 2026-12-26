@@ -5361,7 +5361,6 @@
         "unreadableSkillSource": "Uma pasta de skill não respondeu, então este status pode estar incompleto."
       },
       "useMacosTccPromptNotice": {
-        "titleOne": "O macOS acabou de mostrar um aviso de arquivo",
         "dismiss": "Não mostrar novamente",
         "fileAccessTitle": "O macOS solicitou acesso a arquivos",
         "titleMany": "O macOS mostrou {{count}} avisos de arquivo",
@@ -26889,8 +26888,12 @@
         "followHost": "Conta selecionada",
         "title": "Conta",
         "locked": "Este chat mantém a conta com que começou.",
-        "hint": "A conta em que este chat roda. Os outros chats usam a padrão.",
-        "changeFailed": "Não foi possível trocar a conta."
+        "changeFailed": "Não foi possível trocar a conta.",
+        "serverOld": "Este servidor está em uma versão antiga, então o {{agent}} roda na conta {{account}}. Atualize-o para escolher outra conta.",
+        "notReady": "Você pode escolher a conta quando o chat estiver pronto.",
+        "loading": "Carregando contas…",
+        "loadFailed": "Não foi possível carregar as contas.",
+        "unavailable": "Conta indisponível"
       },
       "nineRouter": {
         "unreachable": "9router inacessível em 127.0.0.1:20128",
@@ -26913,7 +26916,8 @@
         "continuedWith": "Continuado com {{agent}} · {{account}}",
         "continuedWithAgent": "Continuado com {{agent}}",
         "from": "Veio de {{from}}",
-        "agyEveryChat": "Troca todos os chats do Antigravity"
+        "agyEveryChat": "Troca todos os chats do Antigravity",
+        "backAt": "volta {{time}}"
       },
       "notes": {
         "add": "Adicionar",
@@ -27126,6 +27130,12 @@
         "phaseTitle": "Fase {{index}}",
         "phasePosition": "Fase {{position}}/{{phases}}",
         "notListed": "Mais {{count}} não listados"
+      },
+      "switcherMenu": {
+        "search": "Buscar modelos, contas e agentes",
+        "noResults": "Nada corresponde à busca.",
+        "models": "Modelos",
+        "accounts": "Contas"
       }
     },
     "tab": {

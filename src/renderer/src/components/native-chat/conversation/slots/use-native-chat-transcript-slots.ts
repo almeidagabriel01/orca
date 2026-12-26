@@ -91,7 +91,7 @@ export function useNativeChatTranscriptSlots(
               ? (block) =>
                   antigravityNoticeOffersAuthRecovery(
                     { detection: authDetection, keyAndAdc: authKeyAndAdc },
-                    agentName,
+                    block.chatAgent ?? agentName,
                     block,
                     hasStopView
                       ? {

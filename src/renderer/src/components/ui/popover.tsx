@@ -19,10 +19,13 @@ import { PopoverLayerContext } from './popover-layer-context'
 // React delegates wheel passively, so native defaultPrevented may not reflect synthetic cancellation.
 const consumerPreventedWheelEvents = new WeakSet<WheelEvent>()
 
-type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu' | 'security' | 'panel'
+type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu' | 'security' | 'panel' | 'panel-raised'
 
 const FLOATING_SHADOW =
   'shadow-[0_16px_36px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] dark:shadow-[0_20px_44px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)]'
+
+const PANEL_SURFACE =
+  'overflow-hidden rounded-[10px] border border-panel-border bg-panel-surface p-0 text-popover-foreground [--foreground:var(--popover-foreground)] shadow-[0_22px_52px_rgba(0,0,0,0.16),0_5px_14px_rgba(0,0,0,0.08)] dark:shadow-[0_22px_52px_rgba(0,0,0,0.62),0_5px_14px_rgba(0,0,0,0.38)]'
 
 const popoverToneVariants = cva('', {
   variants: {
@@ -48,8 +51,12 @@ const popoverToneVariants = cva('', {
       ),
       // Opaque floating panel with solid lift and no inner padding, for rich content with sticky headers and scroll fades.
       // Why --foreground: the fill follows a theme's --popover, so text-foreground labels inside must follow its pair.
-      panel:
-        'overflow-hidden rounded-[10px] border border-panel-border bg-panel-surface p-0 text-popover-foreground [--foreground:var(--popover-foreground)] shadow-[0_22px_52px_rgba(0,0,0,0.16),0_5px_14px_rgba(0,0,0,0.08)] dark:shadow-[0_22px_52px_rgba(0,0,0,0.62),0_5px_14px_rgba(0,0,0,0.38)]'
+      panel: PANEL_SURFACE,
+      // `panel` with a rounder edge, lifted off a dark surface it opens over, such as the composer.
+      'panel-raised': cn(
+        PANEL_SURFACE,
+        'rounded-xl dark:bg-[color-mix(in_srgb,var(--foreground)_6%,var(--popover))]'
+      )
     }
   }
 })

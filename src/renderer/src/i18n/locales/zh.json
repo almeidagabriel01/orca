@@ -24399,14 +24399,19 @@
         "from": "来自 {{from}}",
         "busyHint": "代理仍在回复。选择账号会先停止当前轮次。",
         "refusedTurnRunning": "代理仍在回复，因此未切换对话。要停止当前轮次并在 {{target}} 上继续吗？",
-        "agyEveryChat": "切换所有 Antigravity 对话"
+        "agyEveryChat": "切换所有 Antigravity 对话",
+        "backAt": "{{time}} 恢复"
       },
       "account": {
         "followHost": "所选账户",
         "title": "账户",
         "locked": "此聊天会保留其开始时使用的账户。",
-        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
-        "changeFailed": "无法更改账户。"
+        "changeFailed": "无法更改账户。",
+        "serverOld": "此服务器版本较旧，因此 {{agent}} 使用 {{account}} 运行。请更新服务器以选择其他账户。",
+        "notReady": "聊天准备就绪后即可选择账户。",
+        "loading": "正在加载账户…",
+        "loadFailed": "无法加载账户。",
+        "unavailable": "账户不可用"
       },
       "notes": {
         "add": "添加",
@@ -24588,6 +24593,12 @@
         "phaseTitle": "阶段 {{index}}",
         "phasePosition": "阶段 {{position}}/{{phases}}",
         "notListed": "另有 {{count}} 个未列出"
+      },
+      "switcherMenu": {
+        "search": "搜索模型、账户和智能体",
+        "noResults": "没有匹配的结果。",
+        "models": "模型",
+        "accounts": "账户"
       }
     },
     "tab": {
@@ -28661,7 +28672,6 @@
       "nextLaunch": "{{value0}} → {{value1}}。你下次启动的 Claude 终端将使用此账户。正在运行的 Claude 终端会保留其账户",
       "systemDefault": "系统默认",
       "unnamedAccount": "Claude 账户",
-      "systemDefaultNamed": "系统默认：{{value0}}",
       "systemDefaultMissingSignIn": "未找到 {{value0}} 的 Claude 登录信息。",
       "systemDefaultExpiredSignIn": "{{value0}} 的 Claude 登录需要重新登录。",
       "systemDefaultSignInHelp": "请在 {{value0}} 上打开新终端运行 claude auth login，然后刷新用量",
@@ -28671,7 +28681,6 @@
         "off": "关闭",
         "every": "每 {{minutes}} 分钟"
       },
-      "systemDefaultIsSaved": "系统默认已登录为 {{value0}}，它同时也是一个已保存的账户，较早版本的 Orca 可能已将那个登录信息复制到那里，如果它不是你自己的登录信息，请选择系统默认并运行 claude /login",
       "systemDefaultIsSavedDismiss": "关闭",
       "signInRequired": "请重新登录以使用此账户",
       "signInAgain": "重新登录",

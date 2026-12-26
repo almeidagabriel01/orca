@@ -22,6 +22,7 @@ import * as PlanChecklist from '../../../../../../shared/native-chat/input/task-
 import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { translate } from '@/i18n/i18n'
+import { nativeChatNoticeAgentNames } from './native-chat-notice-agent-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
@@ -90,9 +91,8 @@ export function NativeChatNoticeRow({
   block,
   messageId,
   timestamp = null,
-  agentName,
-  hostAgentName,
-  suppressUsageLimitRow = true
+  suppressUsageLimitRow = true,
+  ...chatNames
 }: {
   block: NativeChatTextBlock
   /** The transcript row's message, so a plan's code blocks keep their wrap past the row's mount. */
@@ -105,6 +105,7 @@ export function NativeChatNoticeRow({
   suppressUsageLimitRow?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const { agentName, hostAgentName } = nativeChatNoticeAgentNames(block, chatNames)
   const inSubagentSheet = useContext(NativeChatInSubagentSheet)
   const orcaStopView = useNativeChatOrcaStopView()
 
@@ -227,15 +228,11 @@ export function NativeChatNoticeRow({
   }
   if (look.kind === 'auto-review-denied') {
     return (
-      <NativeChatAutoReviewDenialRow
-        denial={look.denial}
-        agent={agentName ?? look.agent}
-        itemId={messageId}
-      />
+      <NativeChatAutoReviewDenialRow denial={look.denial} agent={look.agent} itemId={messageId} />
     )
   }
   if (look.kind === 'settled-permission' || look.kind === 'codex-notice') {
-    const agent = agentName ?? look.agent
+    const { agent } = look
     const summary =
       look.kind === 'codex-notice'
         ? look.label === 'configuration'

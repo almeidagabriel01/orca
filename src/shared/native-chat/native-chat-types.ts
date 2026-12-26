@@ -69,6 +69,8 @@ export type NativeChatTextBlock = AgentSwitchBlockFields & {
     kind: string
     payload: AgentJournalBoundedPayload
   }
+  /** Client projection: the agent this line was written under, in a chat that switched agents. */
+  chatAgent?: string
   /** On a status line that reports a failure: what failed, typed. */
   failure?: AgentSessionFailureFact
   /** Host also published live retry activity for this root retry row; transcript hides it. */

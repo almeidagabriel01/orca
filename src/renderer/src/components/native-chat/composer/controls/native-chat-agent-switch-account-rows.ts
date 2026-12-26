@@ -7,7 +7,10 @@ import type {
   RateLimitState
 } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
-import { collapseAccountLogins } from '../../../../../../shared/agent-accounts/account-aliases'
+import {
+  accountAliasGroups,
+  collapseAccountLogins
+} from '../../../../../../shared/agent-accounts/account-aliases'
 import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../../../shared/agent-accounts/host-system-default-usage'
 import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
 import {
@@ -59,6 +62,37 @@ function codexReading(
   )
 }
 
+/** A choice hidden behind another row of the same login shows as that row. */
+function codexShownAs(
+  shown: readonly string[],
+  codex: CodexRateLimitAccountsState,
+  wanted: string
+): string {
+  if (shown.includes(wanted)) {
+    return wanted
+  }
+  const system = codex.systemDefault?.email?.toLowerCase()
+  const isSystemLogin = (id: string): boolean =>
+    system !== undefined &&
+    codex.accounts.find((account) => account.id === id)?.email.toLowerCase() === system
+  if (wanted === AGENT_CHAT_SYSTEM_ACCOUNT) {
+    return shown.find(isSystemLogin) ?? wanted
+  }
+  const group = accountAliasGroups(
+    codex.accounts.map(({ id, email, workspaceAccountId }) => ({
+      id,
+      email,
+      organization: workspaceAccountId
+    }))
+  ).find((aliases) => aliases.some((alias) => alias.id === wanted))
+  return (
+    group?.find((alias) => shown.includes(alias.id))?.id ??
+    (isSystemLogin(wanted) && shown.includes(AGENT_CHAT_SYSTEM_ACCOUNT)
+      ? AGENT_CHAT_SYSTEM_ACCOUNT
+      : wanted)
+  )
+}
+
 /** Every Codex account a chat can run on (own login included), or null with nothing to pick between. */
 export function codexAccountRows(
   codex: CodexRateLimitAccountsState,
@@ -82,7 +116,6 @@ export function codexAccountRows(
     selected && saved.some((account) => account.id === selected)
       ? selected
       : AGENT_CHAT_SYSTEM_ACCOUNT
-  const value = `codex:${context.agent === 'codex' ? (context.choice ?? hostChoice) : hostChoice}`
   const accounts = [
     ...(hideSystemDefault || codex.systemDefault?.hasAuth === false
       ? []
@@ -90,15 +123,23 @@ export function codexAccountRows(
           {
             choice: AGENT_CHAT_SYSTEM_ACCOUNT,
             label: getSystemDefaultDisplayName(codex) ?? context.ownLogin,
+            detail: codex.systemDefault?.email ?? undefined,
             usageId: HOST_SYSTEM_DEFAULT_USAGE_IDS.codex
           }
         ]),
     ...saved.map((account) => ({
       choice: account.id,
       label: getAccountDisplayName(account) ?? account.email,
+      detail: account.email,
       usageId: account.id
     }))
   ]
+  const wanted = context.agent === 'codex' ? (context.choice ?? hostChoice) : hostChoice
+  const value = `codex:${codexShownAs(
+    accounts.map((account) => account.choice),
+    codex,
+    wanted
+  )}`
   const rows = accounts.map((account): SwitchRow => {
     const rowValue = `codex:${account.choice}`
     const isHost = account.choice === hostChoice
@@ -110,6 +151,7 @@ export function codexAccountRows(
       group: 'agent',
       label: account.label,
       ...(current && context.inUse ? { description: context.inUse } : {}),
+      ...(account.detail && account.detail !== account.label ? { detail: account.detail } : {}),
       ...(rowUsage ? { usage: rowUsage } : {}),
       ...(isHost ? { isDefault: true } : {}),
       disabled: rowUsage?.spentUntil !== undefined && (!current || context.inUse === null),

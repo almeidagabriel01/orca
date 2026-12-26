@@ -58,11 +58,11 @@ function withEarlierRows(
   return gone.length === 0 ? current : sortNativeChatSessionOptions([...current, ...gone])
 }
 
-const isEffortLevels = (descriptor: SessionOptionDescriptor): boolean =>
+export const isEffortLevels = (descriptor: SessionOptionDescriptor): boolean =>
   descriptor.category === 'thought_level' && descriptor.kind.type === 'select' && !descriptor.action
 
 /** Speed renders as one chip (Fast on/off, or a tier list), so it shares the effort row. */
-const isSpeedChip = (descriptor: SessionOptionDescriptor): boolean =>
+export const isSpeedChip = (descriptor: SessionOptionDescriptor): boolean =>
   !descriptor.action &&
   ((descriptor.kind.type === 'boolean' && descriptor.id === 'fastMode') ||
     speedButtonTiers(descriptor) !== null)
@@ -113,7 +113,7 @@ function LevelSegment(props: {
   )
 }
 
-function OptionRow(props: {
+export function OptionRow(props: {
   descriptor: SessionOptionDescriptor
   layout: 'menu' | 'settings' | 'inline'
   /** Kept from an earlier model in this visit; the current one does not offer it. */

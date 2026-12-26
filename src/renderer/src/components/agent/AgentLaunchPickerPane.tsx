@@ -1,6 +1,6 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef, type ComponentType, type ReactNode } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { AgentLaunchSetupPanel } from './AgentLaunchSetupPanel'
+import { AgentLaunchSetupPanel, type AgentLaunchSetupPanelProps } from './AgentLaunchSetupPanel'
 import { AgentLaunchOpenIn, offeredSurface } from './AgentLaunchOpenIn'
 import type { AgentPickerChoice } from './agent-picker-search-rows'
 import { useAgentPickerSetup } from './agent-launch-picker-drafts'
@@ -32,10 +32,13 @@ export function AgentLaunchPickerPane(
     frame: (search: ReactNode) => ReactNode
     searchSlot: HTMLElement | null
     effortSlot: HTMLElement | null
+    /** Draws the pane another way, on the same draft and picks. */
+    Panel?: ComponentType<AgentLaunchSetupPanelProps>
   }
 ) {
   const { entry, entries, agent, value, draftForEntry, onPick, onClose, onShowAgent } = props
   const t = useTranslate()
+  const Panel = props.Panel ?? AgentLaunchSetupPanel
   const selected = value?.agent === entry.agent ? value : undefined
   const source = draftForEntry?.(entry)
   const current = agent === entry.agent
@@ -149,7 +152,7 @@ export function AgentLaunchPickerPane(
     ? t('components.native-chat.composer.searchModels', 'Search models…')
     : undefined
   return (
-    <AgentLaunchSetupPanel
+    <Panel
       {...{ entry, browseOnTab: props.browseOnTab, browsing }}
       draft={settled ?? setup.draft}
       getDraft={getEditDraft}
@@ -204,6 +207,6 @@ export function AgentLaunchPickerPane(
           onChoose={(surface) => commit(true, surface)}
         />
       )}
-    </AgentLaunchSetupPanel>
+    </Panel>
   )
 }

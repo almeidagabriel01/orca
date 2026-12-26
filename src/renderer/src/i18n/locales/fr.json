@@ -25400,8 +25400,12 @@
         "followHost": "Compte sélectionné",
         "title": "Compte",
         "locked": "Ce chat garde le compte sur lequel il a démarré.",
-        "hint": "Le compte sur lequel tourne ce chat. Les autres chats utilisent celui par défaut.",
-        "changeFailed": "Impossible de changer de compte."
+        "changeFailed": "Impossible de changer de compte.",
+        "serverOld": "Ce serveur utilise une ancienne version, donc {{agent}} s’exécute sur {{account}}. Mettez-le à jour pour choisir un autre compte.",
+        "notReady": "Vous pourrez choisir le compte une fois la discussion prête.",
+        "loading": "Chargement des comptes…",
+        "loadFailed": "Impossible de charger les comptes.",
+        "unavailable": "Compte indisponible"
       },
       "agentSwitch": {
         "hostAccount": "Compte de l’hôte",
@@ -25420,7 +25424,8 @@
         "from": "Depuis {{from}}",
         "busyHint": "L'agent est en train de répondre. Choisir un compte arrête d'abord le tour.",
         "refusedTurnRunning": "L'agent répond encore, donc la conversation n'a pas été changée. Arrêter le tour et continuer sur {{target}} ?",
-        "agyEveryChat": "Change toutes les conversations Antigravity"
+        "agyEveryChat": "Change toutes les conversations Antigravity",
+        "backAt": "retour {{time}}"
       },
       "reply": {
         "action": "Répondre",
@@ -25635,6 +25640,12 @@
         "phaseTitle": "Phase {{index}}",
         "phasePosition": "Phase {{position}}/{{phases}}",
         "notListed": "{{count}} de plus non répertorié(s)"
+      },
+      "switcherMenu": {
+        "search": "Rechercher modèles, comptes et agents",
+        "noResults": "Aucun résultat pour cette recherche.",
+        "models": "Modèles",
+        "accounts": "Comptes"
       }
     },
     "tab": {
@@ -29168,10 +29179,8 @@
       },
       "systemDefaultSignInHelp": "Exécutez claude auth login dans un nouveau terminal sur {{value0}}, puis actualisez l’utilisation.",
       "unnamedAccount": "Compte Claude",
-      "systemDefaultNamed": "Système par défaut : {{value0}}",
       "systemDefaultMissingSignIn": "Aucune connexion Claude trouvée pour {{value0}}.",
       "systemDefaultExpiredSignIn": "La connexion Claude pour {{value0}} nécessite une nouvelle connexion.",
-      "systemDefaultIsSaved": "Système par défaut est connecté en tant que {{value0}}, qui est aussi un compte enregistré. Une version antérieure d'Orca a peut-être copié cette connexion à cet endroit. S'il ne s'agit pas de votre propre connexion, sélectionnez Système par défaut et exécutez claude /login.",
       "systemDefaultIsSavedDismiss": "Ignorer",
       "signInRequired": "Reconnectez-vous pour utiliser ce compte",
       "signInAgain": "Se reconnecter",

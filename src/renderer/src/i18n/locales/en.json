@@ -25665,8 +25665,12 @@
         "followHost": "Selected account",
         "title": "Account",
         "locked": "This chat keeps the account it started on.",
-        "hint": "The account this chat runs on. Other chats use the default.",
-        "changeFailed": "Couldn't change the account."
+        "changeFailed": "Couldn't change the account.",
+        "serverOld": "This server is on an older version, so {{agent}} runs on {{account}}. Update it to choose another account.",
+        "notReady": "You can choose the account once the chat is ready.",
+        "loading": "Loading accounts…",
+        "loadFailed": "Couldn't load the accounts.",
+        "unavailable": "Account unavailable"
       },
       "agentSwitch": {
         "hostAccount": "Host account",
@@ -25685,7 +25689,8 @@
         "continuedWith": "Continued with {{agent}} · {{account}}",
         "continuedWithAgent": "Continued with {{agent}}",
         "from": "From {{from}}",
-        "agyEveryChat": "Switches all Antigravity chats"
+        "agyEveryChat": "Switches all Antigravity chats",
+        "backAt": "back {{time}}"
       },
       "nineRouter": {
         "unreachable": "9router unreachable on 127.0.0.1:20128",
@@ -25853,6 +25858,12 @@
         "phaseTitle": "Phase {{index}}",
         "phasePosition": "Phase {{position}}/{{phases}}",
         "notListed": "{{count}} more not listed"
+      },
+      "switcherMenu": {
+        "search": "Search models, accounts and agents",
+        "noResults": "Nothing matches your search.",
+        "models": "Models",
+        "accounts": "Accounts"
       }
     },
     "tab": {

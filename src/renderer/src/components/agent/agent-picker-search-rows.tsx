@@ -224,7 +224,7 @@ const matchRanges = (text: string, pattern: RegExp | null): MatchRange[] =>
     : []
 
 /** One agent's results that share a visible name (one model from two providers) show their source. */
-function duplicateResultDetails(
+export function duplicateResultDetails(
   results: readonly AgentPickerSetup[],
   t: Translate
 ): ReadonlyMap<AgentPickerSetup, string> {

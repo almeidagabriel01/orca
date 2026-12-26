@@ -92,3 +92,62 @@ export function fixtureAccountUsage(now: number): RateLimitState {
     ]
   })
 }
+
+/** Two saved Codex accounts and the system login; Dev is the host's pick. */
+export const fixtureCodexAccounts: ProviderAccountsSnapshot = {
+  ...fixtureProviderAccounts,
+  codex: {
+    accounts: [
+      {
+        id: 'codex-main',
+        email: 'dev@example.com',
+        displayName: 'Dev',
+        ...stamp
+      },
+      {
+        id: 'codex-client',
+        email: 'client@example.com',
+        displayName: 'Client',
+        ...stamp
+      }
+    ],
+    activeAccountId: 'codex-main',
+    systemDefault: {
+      hasAuth: true,
+      authKind: 'oauth',
+      email: 'me@example.com',
+      providerAccountId: null,
+      workspaceLabel: null
+    }
+  }
+}
+
+/** Dev at 12%, Client at 3%, the system login at 57%. */
+export const fixtureCodexUsage = (now: number): RateLimitState => {
+  const base = fixtureAccountUsage(now)
+  const other = (used: number) =>
+    base.codex && {
+      ...base.codex,
+      session: base.codex.session && {
+        ...base.codex.session,
+        usedPercent: used
+      }
+    }
+  return {
+    ...base,
+    inactiveCodexAccounts: [
+      {
+        accountId: 'codex-system-default',
+        rateLimits: other(57),
+        updatedAt: now,
+        isFetching: false
+      },
+      {
+        accountId: 'codex-client',
+        rateLimits: other(3),
+        updatedAt: now,
+        isFetching: false
+      }
+    ]
+  }
+}

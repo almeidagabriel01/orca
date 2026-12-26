@@ -1,14 +1,6 @@
-import { Fragment, useMemo, useState } from 'react'
-import { ArrowLeftRight, ChevronDown, Loader2, UserRound } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { ArrowLeftRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,36 +10,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { appStoreActions } from '@/store/actions'
-import { useAccountOwnerUsage } from '@/components/status-bar/usage/use-owner-usage-rate-limits'
 import { useNativeChatOrcaStopView } from '../../messages/notices/native-chat-orca-stop-context'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { normalizeUsagePercentageDisplay } from '../../../../../../shared/agent-usage/display/usage-percentage-display'
 import { formatUsageLimitResetClock } from '../../../../../../shared/agent-session/failures/agent-session-usage-limit'
 import type { RateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
-import {
-  fetchProviderAccountsSnapshot,
-  type ProviderAccountsSnapshot
-} from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import {
-  applyOwnerAccountsSnapshot,
-  currentOwnerAccountsStream
-} from '@/runtime/provider-accounts/observations/owner-accounts-stream'
+import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { AccountDefaultBadge } from '@/components/status-bar/accounts/AccountSwitchRowItem'
-import { useHostProviderAccounts } from './host-claude-chat-accounts'
-import { useHostAgentAccountLabels } from './host-agent-account-labels'
-import { accountMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
+import { accountMenuModel } from './native-chat-agent-switch-rows'
 import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
-import { selectChatHostAntigravityAccount, switchToRow } from './native-chat-antigravity-select'
-import { NativeChatAccountLoadingPill } from './NativeChatComposerAccountPicker'
+import { useHostChatAccounts } from './use-host-chat-accounts'
+import { useNativeChatAccountPick } from './use-native-chat-account-pick'
 import type {
   NativeChatAccountControl,
   NativeChatAccountSwitch
@@ -56,51 +34,30 @@ import type {
 type AccountMenuProps = {
   control: NativeChatAccountControl
   accountSwitch: NativeChatAccountSwitch
-  /** `pill` sits in the composer, `button` is a labeled action on a card. */
-  variant: 'pill' | 'button'
-  /** `button` only: the card's main action, filled. */
+  /** The card's main action, filled. */
   prominent?: boolean
-  /** `button` only: shown when there is no other account to move to. */
+  /** Shown when there is no other account to move to. */
   fallback?: React.ReactNode
 }
 
-/** The accounts of the chat's agent, or of the agent picked for its next message. */
+/** A usage-limit card's action: moves the chat to another account of its agent. */
 export function NativeChatAccountMenu(props: AccountMenuProps): React.JSX.Element | null {
   const target = props.control.target
-  const [accountsRevision, setAccountsRevision] = useState(0)
-  const hostAccounts = useHostProviderAccounts(target, accountsRevision)
-  const owner = useMemo<AccountOwner>(() => ({ target, wslHostDistro: null }), [target])
-  const ownerUsage = useAccountOwnerUsage(owner, useAppStoreKey('rateLimits'))
-  // Set only where a usage-limit row provides it; the composer has no schedule to name.
+  const agent = props.accountSwitch.agent
+  const host = useHostChatAccounts(target, [agent])
+  // Set only where a usage-limit row provides it.
   const stop = useNativeChatOrcaStopView()
   const auto = stop.usageLimitTurnItemId === null ? null : stop.usageLimitAutoContinue
-  const agent = props.accountSwitch.agent
-  const agents = useMemo(() => [agent], [agent])
-  const hostAgents = useHostAgentAccountLabels(target, agents)
-  const handleOpen = (): void => {
-    if (target.kind === 'local') {
-      setAccountsRevision((revision) => revision + 1)
-      void appStoreActions.fetchInactiveClaudeAccountUsage()
-      void appStoreActions.fetchInactiveCodexAccountUsage()
-      return
-    }
-    const stream = currentOwnerAccountsStream(target.environmentId)
-    void fetchProviderAccountsSnapshot(target)
-      .then((snapshot) => applyOwnerAccountsSnapshot(target.environmentId, snapshot, stream))
-      .catch((error: unknown) => console.warn('[native-chat] Provider accounts unavailable', error))
-  }
   return (
     <NativeChatAccountMenuView
       {...props}
-      accountLabels={hostAgents.labels}
-      antigravityAccounts={hostAgents.antigravityAccounts}
-      onSelectAntigravity={(id) =>
-        selectChatHostAntigravityAccount(target, hostAgents.antigravity, id)
-      }
-      accounts={ownerUsage.accounts ?? hostAccounts}
-      usage={ownerUsage.rateLimits}
+      accountLabels={host.accountLabels}
+      antigravityAccounts={host.antigravityAccounts}
+      onSelectAntigravity={host.selectAntigravity}
+      accounts={host.accounts}
+      usage={host.usage}
       autoContinueAt={auto?.kind === 'scheduled' ? auto.resetsAt : null}
-      onOpen={handleOpen}
+      onOpen={host.refresh}
     />
   )
 }
@@ -109,7 +66,6 @@ export function NativeChatAccountMenu(props: AccountMenuProps): React.JSX.Elemen
 export function NativeChatAccountMenuView({
   control,
   accountSwitch,
-  variant,
   prominent = false,
   fallback = null,
   accounts,
@@ -135,16 +91,11 @@ export function NativeChatAccountMenuView({
   const t = useTranslate()
   const locale = useIntlLocale()
   const display = normalizeUsagePercentageDisplay(useAppStoreKey('usagePercentageDisplay'))
-  const [confirming, setConfirming] = useState<SwitchRow | null>(null)
-  // The host refused because a turn is running, which this client hadn't seen yet.
-  const [refused, setRefused] = useState(false)
-  const [switching, setSwitching] = useState(false)
   // Read when the menu opens, so readings whose window has since reset stop counting.
   const [now, setNow] = useState(Date.now)
   const { agent, busy } = accountSwitch
   const model = accountMenuModel({
     agent,
-    pending: accountSwitch.pending,
     choice: control.choice,
     accounts,
     usage,
@@ -155,95 +106,28 @@ export function NativeChatAccountMenuView({
     ...(accountLabels ? { accountLabels } : {}),
     ...(antigravityAccounts ? { antigravityAccounts } : {})
   })
-  const { value, currentLabel } = model
-  // A new chat can't pin a Codex account at create; only the host's selected one opens.
-  const rows = accountSwitch.unstarted
-    ? model.rows.map((row) =>
-        row.agent === 'codex' && row.target.accountChoice && !row.isDefault
-          ? { ...row, disabled: true }
-          : row
-      )
-    : model.rows
+  const { rows, value } = model
   const title = t('components.native-chat.account.title', 'Account')
-  const actionLabel = t('components.native-chat.usageLimitActions.switchAccount', 'Switch account')
+  const picker = useNativeChatAccountPick(onSelectAntigravity)
 
-  const run = (row: SwitchRow, stopRunning: boolean): Promise<void> => {
-    setSwitching(true)
-    return switchToRow(row, stopRunning, accountSwitch, onSelectAntigravity)
-      .then((outcome) => {
-        if (outcome === 'turnRunning') {
-          setRefused(true)
-          setConfirming(row)
-        }
-      })
-      .finally(() => setSwitching(false))
-  }
-  const pick = (row: SwitchRow): void => {
-    // While the agent is only picked, choosing the shown row pins it against a later default.
-    const settled = row.value === value && !(accountSwitch.pending && row.target.accountChoice)
-    if (settled || row.disabled || switching) {
-      return
-    }
-    if (busy) {
-      setRefused(false)
-      setConfirming(row)
-      return
-    }
-    void run(row, false)
-  }
-
-  if (control.loading && variant === 'pill') {
-    return <NativeChatAccountLoadingPill />
-  }
-  // One account and nothing else to pick: the pill only names it, and an action has nothing to do.
-  if (rows.length < 2 && (variant === 'button' || currentLabel === null)) {
+  // One account and nothing else to pick: the action has nothing to do.
+  if (rows.length < 2 || control.lock) {
     return <>{fallback}</>
   }
-  const pillLabel = currentLabel ?? title
-  const trigger =
-    variant === 'pill' ? (
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        className="min-w-0 max-w-48 shrink"
-        aria-disabled={switching || undefined}
-        aria-busy={switching || undefined}
-        aria-label={t(
-          'components.native-chat.composer.pillAccessibleName',
-          '{{value0}} {{value1}}',
-          {
-            value0: title,
-            value1: pillLabel
-          }
-        )}
-      >
-        {value === `claude:${NINE_ROUTER_ACCOUNT_CHOICE}` ? (
-          <NineRouterIcon size={14} className="shrink-0" />
-        ) : (
-          <UserRound className="size-3.5 shrink-0" aria-hidden />
-        )}
-        <span className="truncate">{pillLabel}</span>
-        {switching ? (
-          <Loader2 className="size-3 animate-spin" />
-        ) : (
-          <ChevronDown className="size-3" />
-        )}
-      </Button>
-    ) : (
-      <Button
-        type="button"
-        variant={prominent ? 'default' : 'outline'}
-        size="xs"
-        // A label that doesn't fit a narrow card wraps rather than truncating.
-        className="h-auto min-h-6 whitespace-normal text-left"
-        aria-disabled={switching || undefined}
-        aria-busy={switching || undefined}
-      >
-        {switching ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />}
-        {actionLabel}
-      </Button>
-    )
+  const trigger = (
+    <Button
+      type="button"
+      variant={prominent ? 'default' : 'outline'}
+      size="xs"
+      // A label that doesn't fit a narrow card wraps rather than truncating.
+      className="h-auto min-h-6 whitespace-normal text-left"
+      aria-disabled={picker.switching || undefined}
+      aria-busy={picker.switching || undefined}
+    >
+      {picker.switching ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />}
+      {t('components.native-chat.usageLimitActions.switchAccount', 'Switch account')}
+    </Button>
+  )
 
   return (
     <>
@@ -255,18 +139,7 @@ export function NativeChatAccountMenuView({
           }
         }}
       >
-        {variant === 'button' ? (
-          <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {title}
-            </TooltipContent>
-          </Tooltip>
-        )}
+        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" collisionPadding={8} className="w-80">
           <DropdownMenuLabel>{title}</DropdownMenuLabel>
           {busy ? (
@@ -294,7 +167,7 @@ export function NativeChatAccountMenuView({
                   <DropdownMenuRadioItem
                     value={row.value}
                     disabled={row.disabled}
-                    onSelect={() => pick(row)}
+                    onSelect={() => picker.pick({ row, value, accountSwitch })}
                   >
                     <span className="min-w-0 flex-1 py-0.5">
                       <span className="flex items-baseline gap-3">
@@ -343,46 +216,7 @@ export function NativeChatAccountMenuView({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
-        <DialogContent className="sm:max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle>
-              {t('components.native-chat.agentSwitch.stopAndSwitch', 'Stop and switch')}
-            </DialogTitle>
-            <DialogDescription>
-              {refused
-                ? t(
-                    'components.native-chat.agentSwitch.refusedTurnRunning',
-                    "The agent is still responding, so the chat wasn't switched. Stop the turn and continue on {{target}}?",
-                    { target: confirming?.destination ?? '' }
-                  )
-                : t(
-                    'components.native-chat.agentSwitch.stopAndSwitchBody',
-                    'This stops the current turn and continues the chat on {{target}}.',
-                    { target: confirming?.destination ?? '' }
-                  )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              size="sm"
-              disabled={switching}
-              onClick={() => {
-                const row = confirming
-                setConfirming(null)
-                if (row) {
-                  void run(row, true)
-                }
-              }}
-            >
-              {t('components.native-chat.agentSwitch.stopAndSwitch', 'Stop and switch')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {picker.dialog}
     </>
   )
 }

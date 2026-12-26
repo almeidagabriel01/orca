@@ -3,6 +3,7 @@ import type { NativeChatComposerPickedSwitch } from '../controls/native-chat-har
 import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type { StructuredAgentSessionTargetSelection } from '../../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { NativeChatAccountLock } from './native-chat-account-lock'
 import type { NativeChatHarnessSwitchUnavailable } from './use-harness-switch-availability'
 
 export type NativeChatHarnessSwitchControl = {
@@ -35,8 +36,11 @@ export type NativeChatHarnessSwitchControl = {
   /** Set only while the pick names another agent than the chat runs. */
   pickedTargetSelection?: StructuredAgentSessionTargetSelection
   targetModelLabel?: string
-  /** Picks the account the pending agent starts on; absent without a pending pick or host support. */
-  chooseAccount?: (accountChoice: string) => Promise<boolean>
+  /** Picks another agent on this account, keeping the model already picked for it. `declined`: the
+   *  person was asked first and said no. */
+  chooseAccount?: (agent: string, accountChoice: string) => Promise<boolean | 'declined'>
+  /** Why another agent's account can't be chosen; undefined for one that can. */
+  accountLock?: (agent: string) => NativeChatAccountLock | undefined
   /** Why another agent can't be picked here; absent when it can. */
   unavailable?: NativeChatHarnessSwitchUnavailable
   /** Suppress pre-work switch banners/tooltips when no turn has started yet. */

@@ -15,6 +15,9 @@ import {
   type AntigravitySwitchAccount
 } from './native-chat-agent-switch-account-rows'
 
+/** How a host's account list stands. */
+export type AccountsRead = 'loading' | 'failed' | 'ready'
+
 type DataSnapshot = {
   opencode?: ManagedDataAccountsState
   devin?: ManagedDataAccountsState
@@ -77,17 +80,21 @@ export function antigravitySwitchAccounts(
  *  Reads only lists (never agy's keychain); a host that can't answer keeps "Host account". */
 export function useHostAgentAccountLabels(
   target: RuntimeClientTarget,
-  agents: readonly string[]
+  agents: readonly string[],
+  revision = 0
 ): {
   labels: Partial<Record<string, string>>
   antigravity: AntigravityAccountState | null
   antigravityAccounts?: AntigravitySwitchAccount[]
+  /** How each asked list stands: absent for an agent whose host account has no list. */
+  reads: Partial<Record<string, AccountsRead>>
 } {
   const names = useAppStoreKey('settings', (settings) => settings?.accountNames)
   const wantsAgy = agents.includes('antigravity')
   const wantsData = agents.includes('opencode') || agents.includes('devin')
   const [agy, setAgy] = useState<AntigravityAccountState | null>(null)
   const [data, setData] = useState<DataSnapshot | null>(null)
+  const [failed, setFailed] = useState<{ agy?: boolean; data?: boolean }>({})
   useEffect(() => {
     let current = true
     if (wantsAgy) {
@@ -99,20 +106,31 @@ export function useHostAgentAccountLabels(
         { background: true, timeoutMs: 20_000 }
       )
         // Why: a host without this method (older build, test double) answers without an account list.
-        .then((next) => current && setAgy(Array.isArray(next?.accounts) ? next : null))
-        .catch(() => undefined)
+        .then((next) => {
+          if (current) {
+            const listed = Array.isArray(next?.accounts)
+            setAgy(listed ? next : null)
+            setFailed((previous) => ({ ...previous, agy: !listed }))
+          }
+        })
+        .catch(() => current && setFailed((previous) => ({ ...previous, agy: true })))
     }
     if (wantsData) {
       callRuntimeRpc(target, 'accounts.listData', undefined, {
         background: true
       })
-        .then((next) => current && setData(next))
-        .catch(() => undefined)
+        .then((next) => {
+          if (current) {
+            setData(next)
+            setFailed((previous) => ({ ...previous, data: false }))
+          }
+        })
+        .catch(() => current && setFailed((previous) => ({ ...previous, data: true })))
     }
     return () => {
       current = false
     }
-  }, [target, wantsAgy, wantsData])
+  }, [target, wantsAgy, wantsData, revision])
   const labels: Partial<Record<string, string>> = {}
   const agyLabel = antigravityChatAccountLabel(agy, names)
   if (agyLabel) {
@@ -125,9 +143,14 @@ export function useHostAgentAccountLabels(
     }
   }
   const antigravityAccounts = antigravitySwitchAccounts(agy, names)
+  const dataRead = data ? 'ready' : failed.data ? 'failed' : 'loading'
   return {
     labels,
     antigravity: agy,
+    reads: {
+      ...(wantsAgy ? { antigravity: agy ? 'ready' : failed.agy ? 'failed' : 'loading' } : {}),
+      ...(wantsData ? { opencode: dataRead, devin: dataRead } : {})
+    },
     ...(antigravityAccounts ? { antigravityAccounts } : {})
   }
 }

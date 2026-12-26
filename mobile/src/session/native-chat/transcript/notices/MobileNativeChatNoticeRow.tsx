@@ -60,6 +60,7 @@ import { MobileNativeChatBotNotice, mobileNativeChatIsBotNotice } from './Mobile
 import { MobileNativeChatNoticeDisclosure } from './MobileNativeChatNoticeDisclosure'
 import { MobileNativeChatSessionDivider } from './MobileNativeChatSessionDivider'
 import { mobileNativeChatSessionContinuation } from './mobile-native-chat-boundary-notice'
+import { agentHostName } from '../../../../../../src/shared/agent-launch/catalog/agent-host-name'
 import { NATIVE_CHAT_GOAL_CHECK_SUMMARY } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-thread-goal-rows'
 
 function toneColor(colors: MobilePalette, tone: NativeChatNoticeTone): string {
@@ -89,9 +90,11 @@ export function MobileNativeChatNoticeRow({
   const [expanded, setExpanded] = useState(false)
   const detailId = useId()
   const copy = nativeChatNoticeCopy(t)
-  const names = useContext(MobileNativeChatNoticeContext)
+  const view = useContext(MobileNativeChatNoticeContext)
   const openForkSource = useContext(MobileNativeChatForkedFromContext)
   const notice = nativeChatNoticeBlock(blocks)
+  // A switched chat's old notice belongs to the agent that ran then.
+  const names = notice?.chatAgent ? { ...view, agentName: agentHostName(notice.chatAgent) } : view
   const quiet = { fontScale, onLongPress, disclosureKey: cardId && `notice:${cardId}` }
   if (notice?.presentation === NATIVE_CHAT_GOAL_CHECK_SUMMARY) {
     return (
@@ -185,7 +188,7 @@ export function MobileNativeChatNoticeRow({
     case 'auto-review-denied':
     case 'codex-notice':
     case 'settled-permission': {
-      const summary = nativeChatReviewNoticeSummary(look, names.agentName ?? look.agent, t)
+      const summary = nativeChatReviewNoticeSummary(look, look.agent, t)
       return (
         <View style={styles.onTextColumn}>
           <MobileNativeChatNoticeDisclosure

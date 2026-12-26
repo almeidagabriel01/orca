@@ -9,7 +9,8 @@ import { isAgentCliUpdateAgent } from '../../../../../../../shared/agent-launch/
 import { isRemoteServerOlderThanClientVersion } from '../../../../../../../shared/remote-runtime/host-updates/remote-server-version-skew'
 import {
   AgentLaunchPickerDropdown,
-  type AgentLaunchPickerDropdownPick
+  type AgentLaunchPickerDropdownPick,
+  type AgentLaunchPickerDropdownProps
 } from '../../../../agent/AgentLaunchPickerDropdown'
 import { retryAgentPickerCatalog } from '../../../../agent/agent-launch-picker-acquisition'
 import { useAgentPickerDraftScope } from '../../../../agent/agent-launch-picker-drafts'
@@ -32,6 +33,8 @@ import {
   useNativeChatCliUpdate
 } from '../../../host-access/native-chat-cli-update'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+import type { NativeChatComposerAccount } from '../../../composer/controls/use-native-chat-composer-account'
+import { ChatSwitcherMenu } from './switcher-menu/ChatSwitcherMenu'
 import { HarnessPendingSwitchNotice } from './HarnessPendingSwitchNotice'
 import {
   NativeChatModelCliUpdatePrompt,
@@ -102,6 +105,24 @@ type NativeChatHarnessSwitcherPopoverProps = {
   onSetOption: (descriptor: SessionOptionDescriptor, value: SessionOptionValue) => void
   onClose: () => void
   onNotePick: () => void
+  /** The chat's account; with it the menu lists each agent's accounts beside its models. */
+  account?: NativeChatComposerAccount
+}
+
+/** The two-panel menu takes the picker's props whole, so both follow the same pick rules. */
+function HarnessPicker({
+  account,
+  onNotePick,
+  ...picker
+}: AgentLaunchPickerDropdownProps & {
+  account?: NativeChatComposerAccount
+  onNotePick: () => void
+}): React.JSX.Element {
+  return account ? (
+    <ChatSwitcherMenu {...picker} account={account} onNotePick={onNotePick} />
+  ) : (
+    <AgentLaunchPickerDropdown {...picker} />
+  )
 }
 
 function HarnessSwitcherBody({
@@ -115,6 +136,7 @@ function HarnessSwitcherBody({
   onSetOption,
   onClose,
   onNotePick,
+  account,
   paneAgent,
   onPaneChange,
   loadingAgents
@@ -194,7 +216,17 @@ function HarnessSwitcherBody({
   )
   // The picker closes only once the pick it took is saved, so a refused one stays in view.
   const lastSwitch = useRef(Promise.resolve(true))
-  const close = () => void lastSwitch.current.then((saved) => saved && onClose())
+  const close = () => {
+    const last = lastSwitch.current
+    void last.then((saved) => {
+      if (saved) {
+        onClose()
+      } else if (lastSwitch.current === last) {
+        // A refused pick keeps the picker open once, not for good.
+        lastSwitch.current = Promise.resolve(true)
+      }
+    })
+  }
   const openingAgent = agentPickerOpeningAgent(
     chatEntries,
     isTuiAgent(selectedAgent) ? selectedAgent : null,
@@ -313,7 +345,9 @@ function HarnessSwitcherBody({
     })
   }
   return (
-    <AgentLaunchPickerDropdown
+    <HarnessPicker
+      account={account}
+      onNotePick={onNotePick}
       entries={chatEntries}
       agent={isTuiAgent(selectedAgent) ? selectedAgent : null}
       keptAgent={isTuiAgent(activeAgent) ? activeAgent : undefined}

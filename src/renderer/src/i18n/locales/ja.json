@@ -6571,8 +6571,6 @@
             "a95969101f_other": "{{value0}} クレジット",
             "codexSignInSuccess": "Codex にサインインしました",
             "codexSignInError": "Codex のサインインに失敗しました。もう一度お試しください。",
-            "codexSignInSuccessOnRuntime": "{{runtime}} で Codex にサインインしました",
-            "codexSignInFailedOnRuntime": "{{runtime}} で Codex のサインインに失敗しました。",
             "cursorUsageMenu": "Cursor 使用量",
             "hiddenUsageProviders": "ほかに: {{value0}}",
             "zcodeUsageMenu": "ZCode 使用量",
@@ -24464,14 +24462,19 @@
         "from": "{{from}} から",
         "busyHint": "Agentが応答中です。アカウントを選ぶと、先にターンが停止します。",
         "refusedTurnRunning": "Agentがまだ応答中のため、チャットは切り替えられていません。ターンを停止して {{target}} で続行しますか？",
-        "agyEveryChat": "Antigravity のすべてのチャットを切り替え"
+        "agyEveryChat": "Antigravity のすべてのチャットを切り替え",
+        "backAt": "{{time}} に復帰"
       },
       "account": {
         "followHost": "選択中のアカウント",
         "title": "アカウント",
         "locked": "このチャットは開始時のアカウントを使い続けます。",
-        "hint": "このチャットが実行されるアカウントです。他のチャットは既定のアカウントを使用します。",
-        "changeFailed": "アカウントを変更できませんでした。"
+        "changeFailed": "アカウントを変更できませんでした。",
+        "serverOld": "このサーバーは古いバージョンのため、{{agent}} は {{account}} で実行されます。別のアカウントを選ぶにはサーバーを更新してください。",
+        "notReady": "チャットの準備ができるとアカウントを選択できます。",
+        "loading": "アカウントを読み込み中…",
+        "loadFailed": "アカウントを読み込めませんでした。",
+        "unavailable": "アカウントを利用できません"
       },
       "reply": {
         "action": "返信",
@@ -24683,6 +24686,12 @@
         "phaseTitle": "フェーズ {{index}}",
         "phasePosition": "フェーズ {{position}}/{{phases}}",
         "notListed": "他 {{count}} 件は一覧にありません"
+      },
+      "switcherMenu": {
+        "search": "モデル、アカウント、Agent を検索",
+        "noResults": "検索に一致するものはありません。",
+        "models": "モデル",
+        "accounts": "アカウント"
       }
     },
     "tab": {
@@ -28336,7 +28345,6 @@
       "runningElsewhere": "この {{agent}} の会話は {{host}} の別のチャットまたはターミナルで実行中です。そこで停止してから再開してください。"
     },
     "recordedOnOtherMachineCopy": "別のコンピューターで記録 · そちらで開いてください",
-    "sessionAccountUnknown": "不明",
     "errors": {
       "runtimeHostsUnavailable": "ランタイムホストが利用できません。"
     }
@@ -28627,10 +28635,8 @@
       "nextLaunch": "{{value0}} → {{value1}}。次に起動する Claude ターミナルはこのアカウントを使用します。実行中の Claude ターミナルはそれぞれのアカウントを維持します。",
       "systemDefault": "システムのデフォルト",
       "unnamedAccount": "Claude アカウント",
-      "systemDefaultNamed": "システムのデフォルト: {{value0}}",
       "systemDefaultMissingSignIn": "{{value0}} の Claude サインインが見つかりません。",
       "systemDefaultExpiredSignIn": "{{value0}} の Claude ログインは再サインインが必要です。",
-      "systemDefaultIsSaved": "システムのデフォルトは {{value0}} としてサインインしており、これは保存済みのアカウントでもあります。以前のバージョンの Orca が、そのログイン情報をシステムのデフォルトにコピーした可能性があります。自分のログインでない場合は、システムのデフォルトを選択して claude /login を実行してください。",
       "systemDefaultIsSavedDismiss": "閉じる",
       "signInRequired": "このアカウントを使用するにはもう一度サインインしてください",
       "signInAgain": "もう一度サインイン",

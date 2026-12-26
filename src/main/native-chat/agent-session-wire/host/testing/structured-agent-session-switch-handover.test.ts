@@ -505,17 +505,25 @@ describe('switching to an agent on a chosen account', () => {
     expect((await card(current, queued))?.targetSelection?.accountChoice).toBe('account-b')
   })
 
-  it('leaves a message for another account waiting while a worker task is open', async () => {
+  it('lets mail past a message for another account while a worker task is open', async () => {
     const { current, owed, running } = await workingOnAccountA()
     const queued = await queue(current, 'On B', { agent: 'codex', accountChoice: 'account-b' })
+    const mail = await current.send('The build passed', 'queue-if-active', {
+      internal: true,
+      from: { kind: 'agent', senders: [], orchestration: null }
+    }).result
+    if (!mail.ok || !('queued' in mail.value)) {
+      throw new Error('expected the mail to queue behind the card')
+    }
+    const mailId = mail.value.queued.messageId
     owed.task = true
     await current.settleAccepted(running, 'on-a')
-    await eventually(() =>
-      expect(
-        current.host.collaboratorsForTests().conversationDelivery.loop.isRunning(SESSION)
-      ).toBe(false)
+    // The open task may need this mail, so it goes past the card on the account the chat is on.
+    await eventually(async () =>
+      expect((await current.handoff(mailId))?.handedOverAt).toBeDefined()
     )
     expect(await card(current, queued)).toMatchObject({ state: 'waiting' })
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-a')
   })
 
   it.each([

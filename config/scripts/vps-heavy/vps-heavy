@@ -5196,9 +5196,23 @@ def prep_drop(me, conf, src, sent, size, bps, doneAt):  # abriu vaga aqui, e o j
         mark_native(me, macDropAt=now)
     brake_log("mac-drop", me, f"{DROPPED}: aqui {here:.0f}s, no Mac {there:.0f}s", sent=sent, size=size, bps=int(bps))
     return True
+SEND_BY = r'''
+import socket, sys
+s = socket.create_connection((sys.argv[1], int(sys.argv[2])), 8); s.settimeout(None)
+try: s.setsockopt(socket.IPPROTO_TCP, socket.TCP_CONGESTION, sys.argv[3].encode())
+except OSError: pass
+socket.send_fds(socket.socket(fileno=1), [b"\0"], [s.fileno()])
+'''
+def send_opts(alias, allowed="/proc/sys/net/ipv4/tcp_allowed_congestion_control"):  # opções do ssh para mandar com bbr: numa rota longa que perde pacote, o cubic freia a cada perda (26/12/2026: 8 MB em 88 s, com bbr em 4 s)
+    try:
+        if "bbr" not in open(allowed).read().split(): return []  # macOS, ou Linux sem o módulo
+        r = subprocess.run(["ssh", "-G", alias], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError): return []
+    if r.returncode or not re.search(r"(?m)^hostname ", r.stdout) or re.search(r"(?m)^(?:proxy(?:command|jump) (?!none$)|bind(?:address|interface) |addressfamily (?!any$)|canonicalizehostname (?!false$|no$))", r.stdout): return []  # o dono já escolheu por onde passar
+    return ["-o", "ProxyUseFdpass=yes", "-o", f"ProxyCommand={shlex.quote(sys.executable)} -I -c {shlex.quote(SEND_BY)} %h %p bbr"]
 def prep_ssh(alias, arg, pack, end, gap=0, drop=None):  # (código, saída, erro); cortar o ssh encerra também o lado do Mac. drop(enviado, tamanho, bytes por segundo, fim do envio): larga se der True
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        p = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", alias,
+        p = subprocess.Popen(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", *send_opts(alias), alias,
                               "python3 -c " + shlex.quote(MAC_PREP) + " " + shlex.quote(json.dumps(arg))], stdin=pack, stdout=out, stderr=err)
         try:
             size, first, warm, done, at = os.fstat(pack.fileno()).st_size, None, False, None, 0

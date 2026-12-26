@@ -249,6 +249,15 @@ exec sleep 60
         assert (out_dir / "t/saida.log").read_text() == f"log-novo\nem {out_dir}/t\n" and (repo / "saida-rel/r.txt").read_text() == "rel\n", err
         assert "voltaram do Mac" in err, err
     check("script de fora: vizinhos, $HOME, ~, arquivo ignorado; o que ele grava volta", script_tree)
+    def dotted():  # o que o comando cita por `..` para fora da worktree vai junto, e o caminho escrito é trocado lá
+        script("pontos/dado.txt", "dado\n"); a = script("pontos/a.sh", f"sh check.sh; cat {repo}/../fora/pontos/dado.txt $HOME/repo/../fora/pontos/dado.txt; echo novo > {repo}/../fora/pontos/saida.log\n")
+        far(("bash", a), "test mac \ndado\ndado\n"); assert (out_dir / "pontos/saida.log").read_text() == "novo\n"
+        far(sh("sh check.sh; cat ../fora/pontos/dado.txt; cd agent && cat ../../fora/pontos/dado.txt a.txt"), "test mac \ndado\ndado\nda-worktree\n")
+        (out_dir / "pontos/.env").write_text("A=1\n"); os.symlink(t, repo / ".git/fora")
+        for p in (f"{repo}/../fora/pontos/.env", "../fora/pontos/.env", "./agent/../../fora/pontos/.env"): stays("parece segredo", *sh(f"sh check.sh; cat {p}"))
+        stays("não troca", *sh("R=$HOME/repo; sh check.sh; cat $R/../fora/pontos/dado.txt")); stays("não vai no espelho", "bash", script("pontos/b.sh", "sh check.sh; cat ../fora/pontos/dado.txt\n"))
+        goes(*sh("sh check.sh; cat agent/../agent/a.txt; git log HEAD..HEAD; ls ..")); (repo / ".git/fora").unlink()
+    check("arquivo de fora citado com `..` vai junto; segredo e forma que não dá para trocar ficam", dotted)
     def variables():
         d = out_dir / "var"; d.mkdir(); (d / "x.txt").write_text("var\n")
         far(sh('sh check.sh; cat "$PASTA/x.txt"; echo ok > "$PWD/saida-var.txt"'), "test mac \nvar\n", PASTA=str(d)); assert (repo / "saida-var.txt").read_text() == "ok\n"

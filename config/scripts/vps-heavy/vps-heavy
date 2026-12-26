@@ -4578,10 +4578,30 @@ def read_plan(conf, argv, top, cwd, send, free):
             mine = {x: f for x, f in tools_in(p).items() if p not in path or os.path.normpath(shutil.which(x) or "") == os.path.normpath(f)}  # só o que o shell acharia nela primeiro
             if no: hidden |= set(mine)
             for x, f in mine.items(): tools.setdefault(x, (f, no))
+    spelled = {}  # {caminho com `..` como foi escrito: o direto}: o espelho não tem as pastas vizinhas
+    def dots(kind, code, raw, here):
+        def full(m):
+            p = straight(m[0])
+            if not p or under(p, tops): return m[0]
+            if any(under(m[0].split("/..")[0], [x]) for x in tops):  # sai da worktree: no espelho cairia fora dele
+                if not any(f in raw for f in home_forms(m[0])): raise Stay(f"{tail(p)}: o caminho com `..` não troca no espelho")
+                spelled[m[0].rstrip("/")] = p
+            return p + "/" * m[0].endswith("/")
+        def climb(m):
+            for b in dict.fromkeys(bases):
+                if os.path.exists(f := os.path.join(b, m[0])):
+                    if under(f, tops) or not (p := straight(f)) or not os.path.isfile(p): return m[0]
+                    spelled[m[0]] = p; return p
+            return m[0]
+        code = ABS_PATH.sub(full, code)
+        if kind != "cmd": return code
+        bases = [cwd, *(os.path.normpath(os.path.join(cwd, m[1])) for m in re.finditer(r"\bcd\s+[\"']?([\w./@+-]+)", code))]
+        return DOTTED.sub(climb, code)
     while todo:
         kind, name, raw, here = todo.pop(0)
         shell = kind in ("cmd", "env") or bool(SHELL_FILE.search(name) or re.match(r"#!.*sh\b", raw))
         code = flat(raw, here, cwd, top) if shell else re.sub(r"(?<![\w.$}~/@-])~(?=/)", lambda _: HOME, raw)
+        if kind != "repo": code = dots(kind, code, raw, here)
         texts.append((kind, shell, code, here, name))
         if len(texts) > 200: raise Stay("cita arquivos demais")
         if shell and (body := npm_bodies(code, cwd)) and body not in seen: seen.add(body); todo.append(("repo", "", "#!/bin/sh\n" + body, cwd))  # o que o package.json chama também é lido
@@ -4622,7 +4642,7 @@ def read_plan(conf, argv, top, cwd, send, free):
     if why := text_stays(conf, " ".join(argv), texts, top, cwd, free): raise Stay(why)
     if any(os.path.relpath(p, top).startswith("../") for p in own): raise Stay("cita um arquivo de fora da worktree por um link")  # no Mac ele sairia do espelho
     return {"files": files, "own": {os.path.relpath(p, top): f for p, f in own.items()}, "dirs": sorted(dirs | {os.path.dirname(p) for p in outs if os.path.isdir(os.path.dirname(p)) and not under(p, tops)}),
-            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "venvs": venvs, "steps": steps, "oldKeys": old_keys, "hidden": sorted(hidden), "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
+            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "spelled": spelled, "venvs": venvs, "steps": steps, "oldKeys": old_keys, "hidden": sorted(hidden), "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
 def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não onde estão os arquivos dele
     shell = [(k, c, h) for k, sh, c, h, _ in texts if sh and k != "env"]; mine = [src_args_out(c) for k, c, _ in shell if k != "repo"]
     mine.append(npm_bodies("\n".join(mine), cwd)); every = "\n".join([*mine, *(c for k, c, _ in shell if k == "repo")])
@@ -4718,7 +4738,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     try: send_b = size_of(top, [p for x in tree_files(top, text) for p in x]) + size_of("/", [*plan["files"].values(), *plan["own"].values()]) if head == git_out(top, "rev-parse", "HEAD") else 0
     except (OSError, subprocess.SubprocessError): send_b = 0
     return {"progs": sorted(programs(text, [top, os.path.realpath(top)]))[:200], "peer": peer, "url": url, "top": top, "head": head, "text": text, "sendB": send_b, "rel": rel, "install": install, "key": mkey, "job": key,
-            **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "venvs", "hidden")}, "sim": sim, "argv": list(argv),
+            **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "spelled", "venvs", "hidden")}, "sim": sim, "argv": list(argv),
             "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
             "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get, "sendB": send_b})}
 
@@ -4747,7 +4767,11 @@ def by_origin(conf, size):  # busca no origin, e não num pacote daqui: passa do
 def mac_subs(src, mirror, home="~"):  # [(como foi escrito aqui, caminho no Mac)], o mais longo primeiro. Programa instalado vale o de lá; o resto do home e o /tmp ficam dentro do espelho
     pairs = [(t, mirror) for t in dict.fromkeys([src["top"], os.path.realpath(src["top"])])] + [(v, os.path.join(mirror, r, ".venv")) for v, r in src.get("venvs", {}).items() if not under(v, [src["top"], os.path.realpath(src["top"])])]
     pairs += [(f"{HOME}/{x}", f"{home}/{x}") for x in TOOL_DIRS] + [(p, f"{mirror}/.git/vh-extra{p}") for p in (HOME, "/private/tmp", "/tmp")]
-    return sorted(((f, b) for a, b in pairs for f in home_forms(a)), key=lambda x: -len(x[0]))
+    known = sorted(((f, b) for a, b in pairs for f in home_forms(a)), key=lambda x: -len(x[0]))
+    return sorted([*((f, subst(b, known)) for a, b in src.get("spelled", {}).items() for f in home_forms(a)), *known], key=lambda x: -len(x[0]))
+DOTTED = re.compile(r"(?<![\w.@+$}/~-])(?:[\w.@+-]+/)*\.\.(?:/[\w.@+-]+)+")  # relativo que sobe
+def straight(p):  # sem `..`, `.` nem `//`, se isso não muda o arquivo (um link no meio mudaria)
+    n = os.path.normpath(p); return n if n != p.rstrip("/") and os.path.realpath(n) == os.path.realpath(p) else ""
 def subs_rx(pairs): return "(?:" + "|".join((r"(?<![\\\w])" if a[0] == "$" else NOT_JOINED if a[0] == "/" else r"(?<![\w.$}~/@-])") + re.escape(a) + (r"(?=/)" if a == "~" else r"(?![\w.@+-])") for a, _ in pairs) + ")"
 def subst(text, pairs): return re.sub(subs_rx(pairs), lambda m: dict(pairs)[m[0]], text) if pairs else text
 

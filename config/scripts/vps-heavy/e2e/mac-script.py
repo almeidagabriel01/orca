@@ -313,6 +313,7 @@ exec sleep 60
         node, iron, cache = home / "apps/node/v24.24.0/bin", home / "apps/ferro/3.1.4/bin", state / "mac-tools.json"
         tool(node / "node", "echo daqui\n"); tool(iron / "ferro", "echo daqui\n"); tool(bin_ / "node", "echo solto\n"); (node / "npm").write_text("#!/usr/bin/env node\n"); (node / "npm").chmod(0o755)
         path = {"PATH": f"{node}:{iron}:{env['PATH']}"}; there = home / ".gerente/x"
+        (home / ".profile").write_text("PATH=/usr/bin:/bin\n")  # o node que a máquina do teste tem em /usr/local não pode atender o pedido
         for c in ("node a.js", "npm test", f"{node}/node a.js", f"export PATH={node}:$PATH; node a.js"): stays("node 24: o pedido fixa", *sh(c + "; sh check.sh"), extra=path if c[0] == "n" else {})
         stays("ferro 3: o pedido fixa", *sh("ferro; sh check.sh"), extra=path); goes("sh", "check.sh", extra=path); goes(*sh("node a.js; sh check.sh"))
         assert not s["mac_source"](s["native_conf"](), ["sh", "check.sh"], {"cwd": str(repo), "argv": ["sh", "check.sh"], "command": "x"})["hidden"]
@@ -329,7 +330,7 @@ exec sleep 60
         for want, yes, no in ((">=22 <25", "22 24.1", "21 25"), ("^22.1 || 24", "22.9 24", "23 26"), ("lts/*", "26", ""), ("v22.23.5", "22.1", "26"), ("<=24", "24.9 3", "25"), ("<25.0.0", "24", "25"), ("22 - 24", "", "25")):
             assert all(s["fits"](want, v) for v in yes.split()) and not any(s["fits"](want, v) for v in no.split()), want
         (repo / "package.json").unlink()
-        (bin_ / "node").unlink(); shutil.rmtree(home / "apps"); shutil.rmtree(there); cache.unlink(missing_ok=True)
+        (home / ".profile").unlink(); (bin_ / "node").unlink(); shutil.rmtree(home / "apps"); shutil.rmtree(there); cache.unlink(missing_ok=True)
     check("versão que o pedido fixa e falta no Mac: fica; se ele a tem, usa a de lá; a do projeto só escolhe", versions)
     def variables():
         d = out_dir / "var"; d.mkdir(); (d / "x.txt").write_text("var\n")

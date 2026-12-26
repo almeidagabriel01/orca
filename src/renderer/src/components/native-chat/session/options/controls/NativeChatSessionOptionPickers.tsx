@@ -37,7 +37,6 @@ import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWrit
 import { NativeChatSessionOptionPickerTrigger } from './NativeChatSessionOptionPickerTrigger'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { ChatSwitcherAgentMenu } from './switcher-menu/ChatSwitcherAgentMenu'
-import { SWITCHER_MENU_SURFACE_CLASS } from './switcher-menu/SwitcherMenuFrame'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
 import { pendingSwitchWords } from './HarnessPendingSwitchNotice'
 import {
@@ -235,10 +234,10 @@ function SessionOptionPopover(props: {
         align="end"
         side="top"
         collisionPadding={8}
-        tone={account ? 'panel' : 'default'}
+        tone={account ? 'panel-raised' : 'default'}
         className={
           account
-            ? SWITCHER_MENU_SURFACE_CLASS
+            ? 'w-auto max-w-(--radix-popover-content-available-width)'
             : harnessSwitch
               ? 'flex w-[min(26rem,var(--radix-popover-content-available-width))] max-w-(--radix-popover-content-available-width) flex-col'
               : 'flex w-96 max-w-(--radix-popover-content-available-width) flex-col'

@@ -43,7 +43,7 @@ export function NativeChatSessionOptionPickerTrigger({
           <Button
             ref={triggerRef}
             type="button"
-            variant="ghost"
+            variant={account ? 'ghost-disclosure' : 'ghost'}
             size="xs"
             aria-label={
               account
@@ -52,13 +52,7 @@ export function NativeChatSessionOptionPickerTrigger({
             }
             aria-description={props.ariaDescription || undefined}
             aria-disabled={props.disabled || undefined}
-            className={
-              account
-                ? 'max-w-96 aria-expanded:bg-foreground/9'
-                : props.agentIcon
-                  ? 'max-w-72'
-                  : 'max-w-64'
-            }
+            className={account ? 'max-w-96' : props.agentIcon ? 'max-w-72' : 'max-w-64'}
             onClick={(event) => {
               if (props.disabled) {
                 event.preventDefault()

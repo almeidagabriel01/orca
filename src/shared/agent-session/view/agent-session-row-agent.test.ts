@@ -32,7 +32,7 @@ const cutTurn = (sequence: number) =>
       startedAt: 1,
       completedAt: 2
     }
-  } as AgentJournalRenderItem['body'])
+  })
 
 /** Claude, then Codex, then back on Claude, which is the chat's agent now. */
 const items = [

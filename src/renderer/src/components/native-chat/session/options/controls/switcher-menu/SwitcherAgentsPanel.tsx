@@ -191,15 +191,17 @@ function SwitcherAccounts({
         <SwitcherNote icon={CircleAlert}>
           <span className="flex items-start justify-between gap-2">
             {t('components.native-chat.account.loadFailed', "Couldn't load the accounts.")}
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="-my-1 text-foreground"
-              onClick={account.retry}
-            >
-              {t('common.retry', 'Retry')}
-            </Button>
+            <span className="text-foreground">
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="-my-1"
+                onClick={account.retry}
+              >
+                {t('common.retry', 'Retry')}
+              </Button>
+            </span>
           </span>
         </SwitcherNote>
       ) : null}

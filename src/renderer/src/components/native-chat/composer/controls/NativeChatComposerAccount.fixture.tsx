@@ -75,6 +75,7 @@ const ENTRIES = [
   entry('codex', 'Codex'),
   entry('antigravity', 'Antigravity')
 ]
+const modelsOf = (agent: string) => Object.entries(MODELS).find(([id]) => id === agent)?.[1] ?? []
 const MANY_ENTRIES = [
   ...ENTRIES,
   entry('opencode', 'OpenCode'),
@@ -140,7 +141,6 @@ function Composer(state: ComposerState): React.JSX.Element {
   const { agent = 'claude', choice, otherLock, lock, busy = false, staged, many } = state
   const snapshot = snapshotOf(state)
   const entries = (many ? MANY_ENTRIES : ENTRIES).map((item) => {
-    const id = item.agent as keyof typeof MODELS
     const extra = Array.from({ length: many ? 14 : 0 }, (_, index) => `Preview ${index + 1}`)
     return state.modelsLoading
       ? {
@@ -154,7 +154,7 @@ function Composer(state: ComposerState): React.JSX.Element {
           catalog: {
             origin: 'probe' as const,
             fetchedAt: 1,
-            models: [...MODELS[id], ...named(...extra)].map((model, index) => ({
+            models: [...modelsOf(item.agent), ...named(...extra)].map((model, index) => ({
               ...model,
               isDefault: index === 0,
               efforts: state.efforts ? levels(state.efforts) : EFFORTS,

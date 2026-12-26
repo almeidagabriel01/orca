@@ -57,7 +57,7 @@ export function SwitcherResults({
       value={result.key}
       aria-current={result.current || undefined}
       disabled={disabled || result.disabled}
-      className="group/result h-8 gap-2 rounded-lg px-2.5 py-0 data-[selected=true]:bg-foreground/9 data-[selected=true]:text-foreground"
+      className="group/result"
       // Keep focus, and typing, in the search.
       onMouseDown={(event) => event.preventDefault()}
       onClickCapture={() => {
@@ -93,16 +93,9 @@ export function SwitcherResults({
     </CommandItem>
   )
   const group = (heading: string, rows: ReactNode[]) =>
-    rows.length ? (
-      <CommandGroup
-        heading={heading}
-        className="p-0 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:font-normal"
-      >
-        {rows}
-      </CommandGroup>
-    ) : null
+    rows.length ? <CommandGroup heading={heading}>{rows}</CommandGroup> : null
   return (
-    <CommandList className="max-h-none min-h-0 flex-1 p-1.5" aria-busy={account.switching}>
+    <CommandList className="max-h-none min-h-0 flex-1" aria-busy={account.switching}>
       {notice}
       {!notice && agents.length + models.length + accounts.length === 0 ? (
         <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">

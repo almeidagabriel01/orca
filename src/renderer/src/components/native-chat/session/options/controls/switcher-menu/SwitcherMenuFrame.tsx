@@ -5,10 +5,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { handleSwitcherLineKey, handleSwitcherMenuKey } from './switcher-menu-keys'
 
-/** The popover's surface under the menu; the dark lift keeps it off the composer. */
-export const SWITCHER_MENU_SURFACE_CLASS =
-  'w-auto max-w-(--radix-popover-content-available-width) rounded-xl dark:bg-[color-mix(in_srgb,var(--foreground)_6%,var(--popover))]'
-
 // Two panels where they fit, else one column: nothing in between lines up.
 const PANELS_WIDTH =
   'w-[clamp(20.375rem,calc((var(--radix-popover-content-available-width)-36.25rem)*999),36.25rem)]'
@@ -45,11 +41,12 @@ export function SwitcherMenuFrame({
   return (
     <Command
       surface="inline"
+      density="panels"
       shouldFilter={false}
       label={label}
       data-chat-switcher-menu=""
       className={cn(
-        '@container h-auto max-h-[min(32rem,var(--radix-popover-content-available-height))] max-w-full rounded-none [--text-sm--line-height:calc(20/13)] [--text-sm:0.8125rem]',
+        '@container h-auto max-h-[min(32rem,var(--radix-popover-content-available-height))] max-w-full [--text-sm--line-height:calc(20/13)] [--text-sm:0.8125rem]',
         searching ? 'w-[25rem]' : children ? PANELS_WIDTH : 'w-[20.375rem]'
       )}
       onKeyDownCapture={(event) => handleSwitcherLineKey(event, { searching, onClose })}
@@ -62,7 +59,6 @@ export function SwitcherMenuFrame({
         placeholder={label}
         value={query}
         onValueChange={onQueryChange}
-        wrapperClassName="h-10 px-3.5"
         trailing={
           query ? (
             <button

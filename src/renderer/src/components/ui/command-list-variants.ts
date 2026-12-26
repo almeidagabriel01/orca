@@ -105,6 +105,12 @@ export const commandVariants = cva(
         // Why: the in-chat switcher's full-bleed 36px square rows matching the approved mock.
         switcher:
           'rounded-none [&_[cmdk-group]]:p-0 [&_[cmdk-item]]:h-9 [&_[cmdk-item]]:cursor-pointer [&_[cmdk-item]]:gap-2 [&_[cmdk-item]]:rounded-none [&_[cmdk-item]]:px-2.5 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px] [&_[cmdk-item]]:leading-[18.57px]',
+        // The chat switcher's search over two panels, and its rounded 32px result rows.
+        panels: [
+          'rounded-none [&_[data-cmdk-input-wrapper]]:h-10 [&_[data-cmdk-input-wrapper]]:px-3.5 [&_[cmdk-list]]:p-1.5',
+          '[&_[cmdk-group]]:p-0 [&_[cmdk-group]_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group]_[cmdk-group-heading]]:pt-2 [&_[cmdk-group]_[cmdk-group-heading]]:font-normal',
+          '[&_[cmdk-item]]:h-8 [&_[cmdk-item]]:rounded-lg [&_[cmdk-item]]:px-2.5 [&_[cmdk-item]]:py-0 [&_[cmdk-item][data-selected=true]]:bg-foreground/9 [&_[cmdk-item][data-selected=true]]:text-foreground'
+        ],
         // Why: a flat launcher card (split-pane landing): field on a divider over a fixed-height list of 36px rows.
         card: [
           'rounded-[12px] border border-border',

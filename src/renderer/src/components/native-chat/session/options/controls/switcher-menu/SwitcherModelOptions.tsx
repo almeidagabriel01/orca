@@ -121,7 +121,7 @@ function EffortSegments({
       <div data-option-id={descriptor.id} data-switcher-line="">
         <ToggleGroup
           type="single"
-          variant="segmented"
+          variant="segmented-track"
           size="xs"
           spacing={0.5}
           role="radiogroup"
@@ -129,7 +129,7 @@ function EffortSegments({
           value={current ?? ''}
           disabled={!descriptor.settable || isReadOnlySessionOptionValue(descriptor)}
           onValueChange={(value) => !busy && value && onSet(value)}
-          className="w-full flex-wrap bg-foreground/7 p-0.5"
+          className="w-full flex-wrap"
         >
           {stops.map((choice) => {
             const name = nativeChatSessionChoiceLabel(choice, say, descriptor.id)
@@ -139,7 +139,7 @@ function EffortSegments({
                 value={choice.value}
                 aria-label={name}
                 title={[name, choice.description].filter(Boolean).join('\n')}
-                className="h-5 grow basis-8 rounded-sm font-normal data-[size=xs]:px-0.5 data-[state=on]:bg-panel-surface data-[state=on]:font-medium data-[state=on]:shadow-sm dark:data-[state=on]:bg-foreground/20"
+                className="grow basis-8"
               >
                 {nativeChatSessionChoiceShortLabel(choice, say, descriptor.id)}
               </ToggleGroupItem>

@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import { AccountDefaultBadge } from '@/components/status-bar/accounts/AccountSwitchRowItem'
 import { STRONG_USAGE_TRACK_CLASS } from '@/components/status-bar/usage/usage-health-tone'
 import { UsageBar, UsageValue } from '@/components/status-bar/usage/usage-meter'
+import { TONE } from '@/components/status-bar/usage/usage-pace-caption'
 import { useUsageColorRule } from '@/components/status-bar/usage/use-usage-color-rule'
 import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
 import { cn } from '@/lib/class-names'
@@ -41,9 +42,7 @@ export function SwitcherUsageBar({
 export function SwitcherUsageValue({ usage }: { usage: SwitchRowUsage }): React.JSX.Element {
   const display = normalizeUsagePercentageDisplay(useAppStoreKey('usagePercentageDisplay'))
   return usage.limit ? (
-    <span className="shrink-0 text-xs whitespace-nowrap text-red-700 dark:text-red-400">
-      {usage.limit}
-    </span>
+    <span className={cn('shrink-0 text-xs whitespace-nowrap', TONE.red)}>{usage.limit}</span>
   ) : (
     <UsageValue
       usedPercent={usage.usedPercent}

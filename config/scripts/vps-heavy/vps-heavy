@@ -4623,7 +4623,7 @@ def lead_cwd(argv, cwd):  # o job começa entrando em outra worktree do mesmo pr
     still = r"(?:set\s+[-+][^\n;&|]*|(?:export\s+)?\w+=(?:\"(?:[^\"`$]|\$(?!\())*\"|'[^']*'|(?:[^\s;&|\"'`$()]|\$(?!\())*))"
     m = re.match(rf"\s*(?:{still}\s*(?:[;\n]|&&)\s*)*cd\s+(?:--\s+)?([\"']?)(/[^\s\"'`$;&|*?()]+)\1[ \t]*(?:&&|[;\n]|\|\|\s*exit\b)", code)
     d = os.path.normpath(m[2]) if m else ""; r = os.path.isdir(d) and git_out(d, "rev-parse", "--show-toplevel")
-    if r and (top in code or cwd in code or not all(under(x, [r]) for x in entered(code, d, r))): return cwd  # guarda ou retoma a pasta de antes (o flat já trocou $PWD e pwd por ela)
+    if r and (re.search(re.escape(top) + r"(?![\w.@+-])", code) or not all(under(x, [r]) for x in entered(code, d, r))): return cwd  # guarda ou retoma a pasta de antes (o flat já trocou $PWD e pwd por ela)
     return d if r and os.path.realpath(r) != os.path.realpath(top) and main_clone(r) == main_clone(top) else cwd
 def mac_plan(conf, argv, top, cwd, send=None, free=False):  # (o que vai junto, ""), ou (None, motivo da lista fechada). free: o dono mandou, e o texto dele não segura
     try: return read_plan(conf, argv, top, cwd, send or {}, free), ""
@@ -4682,7 +4682,7 @@ def read_plan(conf, argv, top, cwd, send, free):
         elif os.path.isdir(p):
             if (r := repo_of(os.path.realpath(p))) or repo_of(p):  # um link leva o que está no destino
                 if not (r and lent(conf, r, top)): raise Stay(f"{tail(p)}: fica em outro repositório git")
-                if re.search(r"(?:\b(?:cd|pushd)(?:\s+--)?|\s(?:-C|--(?:prefix|dir|cwd)))[\s=]*[\"']?$", before): raise Stay(f"{tail(p)}: o job entra nela, e ela fica em outro repositório git")  # lá ela está dentro do espelho: git e npm achariam o dele
+                if re.search(r"(?:\b(?:cd|pushd)(?:\s+--)?|\s(?:-C|--(?:prefix|dir|cwd|root)))[\s=]*[\"']?$", before): raise Stay(f"{tail(p)}: o job entra nela, e ela fica em outro repositório git")  # lá ela está dentro do espelho: git e npm achariam o dele
                 add(files, p); guests.add(p); return
             step = re.split(r"[;\n]|&&|\|\|", before)[-1] + m[0] + re.split(r"[;\n]|&&|\|\||(?<=[\"'])\s", code[m.end():m.end() + 400])[0]
             enters = re.fullmatch(r"\s*cd\s+(?:--\s+)?[\"']?" + re.escape(m[0]) + r"[\"']?\s*", step)

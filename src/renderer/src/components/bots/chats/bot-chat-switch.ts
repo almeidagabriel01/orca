@@ -48,7 +48,10 @@ export function useBotChatHarnessSwitch(
     if (!control || control.unavailable || place !== 'home' || !botName) {
       return control
     }
-    const { switchTo, activeAgent, selectedAgent } = control
+    const { switchTo, chooseAccount, activeAgent, selectedAgent } = control
+    // A model, effort or account change within the chosen agent, or going back, applies quietly.
+    const allowed = async (agent: string): Promise<boolean> =>
+      agent === activeAgent || agent === selectedAgent || (await confirmHomeSwitch(botName, agent))
     return {
       ...control,
       switchTo: async (
@@ -56,14 +59,14 @@ export function useBotChatHarnessSwitch(
         options?: Readonly<Record<string, string>>,
         modelLabel?: string
       ): Promise<boolean> => {
-        // A model or effort change within the chosen agent, or going back, applies quietly.
-        if (agent === activeAgent || agent === selectedAgent) {
-          return switchTo(agent, options, modelLabel)
-        }
-        return (await confirmHomeSwitch(botName, agent))
-          ? switchTo(agent, options, modelLabel)
-          : false
-      }
+        return (await allowed(agent)) ? switchTo(agent, options, modelLabel) : false
+      },
+      ...(chooseAccount
+        ? {
+            chooseAccount: async (agent: string, accountChoice: string): Promise<boolean> =>
+              (await allowed(agent)) ? chooseAccount(agent, accountChoice) : false
+          }
+        : {})
     }
   }, [control, place, botName, confirmHomeSwitch])
   return { harnessSwitch, switchScope }

@@ -26888,8 +26888,11 @@
         "followHost": "Conta selecionada",
         "title": "Conta",
         "locked": "Este chat mantém a conta com que começou.",
-        "hint": "A conta em que este chat roda. Os outros chats usam a padrão.",
-        "changeFailed": "Não foi possível trocar a conta."
+        "changeFailed": "Não foi possível trocar a conta.",
+        "serverOld": "Este servidor está em uma versão antiga, então o {{agent}} roda na conta {{account}}. Atualize-o para escolher outra conta.",
+        "notReady": "Você pode escolher a conta quando o chat estiver pronto.",
+        "loading": "Carregando contas…",
+        "loadFailed": "Não foi possível carregar as contas."
       },
       "nineRouter": {
         "unreachable": "9router inacessível em 127.0.0.1:20128",

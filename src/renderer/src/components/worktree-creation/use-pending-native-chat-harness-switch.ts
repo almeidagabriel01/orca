@@ -7,13 +7,16 @@ import {
   pendingCreationOpensNativeChat,
   type PendingWorktreeCreation
 } from '@/lib/workspace/creation/pending-worktree-creation'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import type { NativeChatAccountLock } from '@/components/native-chat/session/options/structured/native-chat-account-lock'
 import { useHarnessSwitchAvailability } from '@/components/native-chat/session/options/structured/use-harness-switch-availability'
 import type { NativeChatHarnessSwitchControl } from '@/components/native-chat/session/options/structured/use-native-chat-harness-switch'
 
 export function usePendingNativeChatHarnessSwitch(
   entry: PendingWorktreeCreation | undefined,
   target: RuntimeClientTarget | null,
-  worktreeId: string | undefined
+  worktreeId: string | undefined,
+  accountLock: (agent: string) => NativeChatAccountLock | undefined
 ): NativeChatHarnessSwitchControl | null {
   const agent = pendingCreationChatAgent(entry)
   const creationId = entry?.creationId
@@ -52,6 +55,11 @@ export function usePendingNativeChatHarnessSwitch(
     },
     [creationId, released, supported, unavailable]
   )
+  const chooseAccount = useCallback(
+    (nextAgent: string, accountChoice: string) =>
+      switchTo(nextAgent, { [AGENT_CHAT_ACCOUNT_OPTION_ID]: accountChoice }),
+    [switchTo]
+  )
   const canSwitch =
     entry !== undefined &&
     agent !== null &&
@@ -86,7 +94,19 @@ export function usePendingNativeChatHarnessSwitch(
       switching: false,
       target,
       ...(worktreeId ? { worktreeId } : {}),
-      switchTo
+      switchTo,
+      chooseAccount,
+      accountLock
     }
-  }, [agent, canSwitch, supported, switchTo, target, unavailable, worktreeId])
+  }, [
+    accountLock,
+    agent,
+    canSwitch,
+    chooseAccount,
+    supported,
+    switchTo,
+    target,
+    unavailable,
+    worktreeId
+  ])
 }

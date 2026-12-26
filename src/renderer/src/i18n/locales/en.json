@@ -25665,8 +25665,11 @@
         "followHost": "Selected account",
         "title": "Account",
         "locked": "This chat keeps the account it started on.",
-        "hint": "The account this chat runs on. Other chats use the default.",
-        "changeFailed": "Couldn't change the account."
+        "changeFailed": "Couldn't change the account.",
+        "serverOld": "This server is on an older version, so {{agent}} runs on {{account}}. Update it to choose another account.",
+        "notReady": "You can choose the account once the chat is ready.",
+        "loading": "Loading accounts…",
+        "loadFailed": "Couldn't load the accounts."
       },
       "agentSwitch": {
         "hostAccount": "Host account",

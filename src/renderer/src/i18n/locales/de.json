@@ -25584,8 +25584,11 @@
         "followHost": "Ausgewähltes Konto",
         "title": "Konto",
         "locked": "Dieser Chat behält das Konto, mit dem er gestartet wurde.",
-        "hint": "Das Konto, mit dem dieser Chat läuft. Andere Chats verwenden den Standard.",
-        "changeFailed": "Das Konto konnte nicht geändert werden."
+        "changeFailed": "Das Konto konnte nicht geändert werden.",
+        "serverOld": "Dieser Server hat eine ältere Version, daher läuft {{agent}} mit {{account}}. Aktualisiere ihn, um ein anderes Konto zu wählen.",
+        "notReady": "Du kannst das Konto wählen, sobald der Chat bereit ist.",
+        "loading": "Konten werden geladen…",
+        "loadFailed": "Die Konten konnten nicht geladen werden."
       },
       "agentSwitch": {
         "hostAccount": "Host-Konto",

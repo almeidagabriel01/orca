@@ -4,6 +4,7 @@ import { translate } from '@/i18n/i18n'
 import { createEmptyRateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { accountMenuModel } from './native-chat-agent-switch-rows'
+import { composerAccountView } from './native-chat-composer-account-view'
 
 const reading = (
   provider: ProviderRateLimits['provider'],
@@ -289,5 +290,71 @@ describe('accountMenuModel 9router', () => {
         rateLimits: null
       })
     ).toMatchObject({ disabled: false, target: { agent: 'claude', accountChoice: 'system' } })
+  })
+})
+
+describe('composerAccountView', () => {
+  const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }
+  const codexModel = (names: string[] | null, loggedIn = true) =>
+    accountMenuModel({
+      agent: 'codex',
+      choice: undefined,
+      accounts: names && {
+        claude: { accounts: [], activeAccountId: null },
+        codex: {
+          accounts: names.map((id) => ({ id, email: `${id}@example.com`, ...stamp })),
+          activeAccountId: names[0] ?? null,
+          systemDefault: {
+            hasAuth: loggedIn,
+            authKind: 'oauth',
+            email: 'me@example.com',
+            providerAccountId: null,
+            workspaceLabel: null
+          }
+        },
+        rateLimits: null
+      },
+      usage: null,
+      display: 'used',
+      now: 0,
+      locale: 'en',
+      t: translate
+    })
+  const view = (
+    names: string[] | null,
+    rest: Partial<Parameters<typeof composerAccountView>[0]> = {}
+  ) =>
+    composerAccountView({
+      model: codexModel(names),
+      read: 'ready',
+      agentName: 'Codex',
+      t: translate,
+      ...rest
+    })
+
+  it('names a single account without offering a choice', () => {
+    expect(view(null, { model: codexModel(['work'], false) })).toMatchObject({
+      label: 'work',
+      choosable: false,
+      notice: null
+    })
+  })
+
+  it('says the list is loading instead of showing nothing', () => {
+    expect(view(null, { read: 'loading' })).toMatchObject({ label: null, read: 'loading' })
+  })
+
+  it("never shows the host's default while the chat's own account is unknown", () => {
+    expect(view(['work', 'side'], { choiceLoading: true })).toMatchObject({ label: null, rows: [] })
+  })
+
+  it('still names an account when the list could not be read', () => {
+    expect(view(null, { read: 'failed' })).toMatchObject({ label: 'Host account', read: 'failed' })
+  })
+
+  it('names the account an older server uses and why it is fixed', () => {
+    const old = view(['work', 'side'], { lock: 'serverOld' })
+    expect(old.choosable).toBe(false)
+    expect(old.notice).toContain('Codex runs on work')
   })
 })

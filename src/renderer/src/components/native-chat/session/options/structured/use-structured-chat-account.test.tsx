@@ -1,13 +1,17 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, renderHook, screen } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import {
   rememberLastKnownChatSelection,
   resetLastKnownChatSelectionsForTests
 } from '@/runtime/native-chat/session-identity/last-known-chat-selection'
 
+const { capabilityOf } = vi.hoisted(() => ({
+  capabilityOf: vi.fn((_capability: string): string => 'supported')
+}))
 vi.mock('@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability', () => ({
-  useStructuredAgentSessionHostCapabilityState: () => 'supported',
+  useStructuredAgentSessionHostCapabilityState: (_target: unknown, capability: string) =>
+    capabilityOf(capability),
   structuredAgentSessionHostKey: (target: { kind: string; environmentId?: string }) =>
     target.kind === 'local' ? 'local' : (target.environmentId ?? 'remote')
 }))
@@ -17,17 +21,17 @@ vi.mock('@/store/use-app-store-keys', () => ({
 }))
 
 import { useStructuredChatAccount } from './use-structured-chat-account'
-import { NativeChatAccountMenuView } from '../../../composer/controls/NativeChatAccountMenu'
 
-const VPS_TARGET = { kind: 'environment' as const, environmentId: 'env-vps' }
+const REMOTE_TARGET = { kind: 'environment' as const, environmentId: 'env-remote' }
 
 describe('useStructuredChatAccount hydration without default flash', () => {
   beforeEach(() => {
     resetLastKnownChatSelectionsForTests()
+    capabilityOf.mockImplementation(() => 'supported')
   })
 
   it('shows the cached real account immediately on frame 0 even before fence/options hydrate', () => {
-    rememberLastKnownChatSelection(VPS_TARGET, 'bot-pallas-home', {
+    rememberLastKnownChatSelection(REMOTE_TARGET, 'bot-pallas-home', {
       agent: 'claude',
       accountChoice: 'borage',
       model: 'claude-opus-4-6'
@@ -37,7 +41,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
       useStructuredChatAccount({
         agent: 'claude',
         sessionId: 'bot-pallas-home',
-        target: VPS_TARGET,
+        target: REMOTE_TARGET,
         fence: null,
         hostChoice: undefined,
         hostStatusChoice: undefined,
@@ -57,7 +61,7 @@ describe('useStructuredChatAccount hydration without default flash', () => {
         useStructuredChatAccount({
           agent: 'claude',
           sessionId: 'bot-brand-new-uncached',
-          target: VPS_TARGET,
+          target: REMOTE_TARGET,
           fence: null,
           hostChoice: undefined,
           hostStatusChoice: props.hostStatusChoice,
@@ -71,38 +75,35 @@ describe('useStructuredChatAccount hydration without default flash', () => {
 
     expect(result.current?.loading).toBe(true)
 
-    // When hydrating with control.loading=true, the composer pill must not render the host default ("Pallas").
-    render(
-      <NativeChatAccountMenuView
-        control={result.current!}
-        accountSwitch={{
-          agent: 'claude',
-          busy: false,
-          switchTo: async () => 'switched'
-        }}
-        variant="pill"
-        accounts={
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture, only these fields are read
-          {
-            claude: {
-              activeAccountId: 'pallas',
-              accounts: [
-                { id: 'pallas', email: 'pallas@example.com', nickname: 'Pallas' },
-                { id: 'borage', email: 'borage@example.com', nickname: 'Borage' }
-              ]
-            },
-            codex: { activeAccountId: null, accounts: [] }
-          } as never
-        }
-        usage={null}
-        autoContinueAt={null}
-      />
-    )
-    expect(screen.queryByText('Pallas')).toBeNull()
-    expect(screen.getByRole('button', { name: /Loading/i }).getAttribute('aria-busy')).toBe('true')
-
     rerender({ hostStatusChoice: 'borage' })
     expect(result.current?.loading).toBeUndefined()
     expect(result.current?.choice).toBe('borage')
+  })
+
+  const codexChat = (fence: number | null, sessionNeverStarted: boolean | undefined) =>
+    renderHook(() =>
+      useStructuredChatAccount({
+        agent: 'codex',
+        sessionId: 'codex-chat',
+        target: REMOTE_TARGET,
+        fence,
+        hostChoice: undefined,
+        sessionNeverStarted,
+        reread: () => {}
+      })
+    ).result.current
+
+  it('keeps the account of a Codex chat whose create has not answered yet', () => {
+    expect(codexChat(null, undefined)).toMatchObject({ target: REMOTE_TARGET, lock: 'notReady' })
+  })
+
+  it('lets a Codex chat that never ran pick its account only on a server that takes one', () => {
+    expect(codexChat(1, true).lock).toBeUndefined()
+    capabilityOf.mockImplementation((capability) =>
+      capability === 'agentSession.codex-chat-account.v1' ? 'unsupported' : 'supported'
+    )
+    expect(codexChat(1, true).lock).toBe('serverOld')
+    // Once it ran, the move to another account is an older ability.
+    expect(codexChat(1, false).lock).toBeUndefined()
   })
 })

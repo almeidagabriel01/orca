@@ -84,6 +84,8 @@ export type AgentLaunchPickerDropdownProps = {
   effortDefault?: boolean
   /** Returns why a rail agent is locked out, or null when selectable. */
   agentDisabledReason?: (entry: AgentPickerEntry) => string | null
+  /** What an agent's pane shows over its models; hidden while searching every agent. */
+  paneHeader?: (agent: Agent) => ReactNode
   /** A row under the setup. */
   footer?: ReactNode
   /** Placeholder rail tiles while the agent list loads. */
@@ -257,7 +259,14 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
         searchRef={terminalPane && blankTerminal ? undefined : railPane.searchRef}
         sideRef={isSwitcher || (terminalPane && blankTerminal) ? undefined : railPane.sideRef}
         searching={searching}
-        listPx={isSwitcher ? SWITCHER_GEOMETRY.list : undefined}
+        listPx={
+          isSwitcher
+            ? props.paneHeader
+              ? SWITCHER_GEOMETRY.listWithHeader
+              : SWITCHER_GEOMETRY.list
+            : undefined
+        }
+        header={searching || terminalPane ? undefined : props.paneHeader?.(pane.agent)}
       />
       {terminalPane && blankTerminal ? (
         railPane.frame(

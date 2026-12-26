@@ -102,6 +102,8 @@ type NativeChatHarnessSwitcherPopoverProps = {
   onSetOption: (descriptor: SessionOptionDescriptor, value: SessionOptionValue) => void
   onClose: () => void
   onNotePick: () => void
+  /** An agent's accounts, shown over its models. */
+  accountSection?: (agent: string) => React.ReactNode
 }
 
 function HarnessSwitcherBody({
@@ -115,6 +117,7 @@ function HarnessSwitcherBody({
   onSetOption,
   onClose,
   onNotePick,
+  accountSection,
   paneAgent,
   onPaneChange,
   loadingAgents
@@ -328,6 +331,7 @@ function HarnessSwitcherBody({
       effortDefault={false}
       agentDisabledReason={agentDisabledReason}
       loadingAgents={loadingAgents}
+      {...(accountSection ? { paneHeader: accountSection } : {})}
       onPaneChange={onPaneChange}
       onSearchQueryChange={setSearchQuery}
       suppressEmptySearch={promptMatch !== null}

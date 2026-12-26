@@ -25569,8 +25569,11 @@
         "followHost": "Seçili hesap",
         "title": "Hesap",
         "locked": "Bu sohbet başladığı hesabı korur.",
-        "hint": "Bu sohbetin çalıştığı hesap. Diğer sohbetler varsayılanı kullanır.",
-        "changeFailed": "Hesap değiştirilemedi."
+        "changeFailed": "Hesap değiştirilemedi.",
+        "serverOld": "Bu sunucu eski bir sürümde olduğundan {{agent}}, {{account}} hesabıyla çalışır. Başka bir hesap seçmek için sunucuyu güncelleyin.",
+        "notReady": "Sohbet hazır olduğunda hesabı seçebilirsiniz.",
+        "loading": "Hesaplar yükleniyor…",
+        "loadFailed": "Hesaplar yüklenemedi."
       },
       "agentSwitch": {
         "hostAccount": "Sunucu hesabı",

@@ -24762,8 +24762,11 @@
         "followHost": "Cuenta seleccionada",
         "title": "Cuenta",
         "locked": "Este chat mantiene la cuenta con la que empezó.",
-        "hint": "La cuenta con la que se ejecuta este chat. Los demás chats usan la predeterminada.",
-        "changeFailed": "No se pudo cambiar la cuenta."
+        "changeFailed": "No se pudo cambiar la cuenta.",
+        "serverOld": "Este servidor tiene una versión antigua, así que {{agent}} se ejecuta en {{account}}. Actualízalo para elegir otra cuenta.",
+        "notReady": "Podrás elegir la cuenta cuando el chat esté listo.",
+        "loading": "Cargando cuentas…",
+        "loadFailed": "No se pudieron cargar las cuentas."
       },
       "reply": {
         "action": "Responder",

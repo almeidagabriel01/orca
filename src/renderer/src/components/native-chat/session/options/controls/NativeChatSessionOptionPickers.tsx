@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
@@ -23,6 +23,12 @@ import {
 } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
 import type { NativeChatOptionPickerRequest } from './native-chat-option-picker-request'
+import {
+  NO_PENDING_PICKS,
+  UNREPORTED_MODEL,
+  withPendingValue,
+  type PendingPick
+} from './native-chat-session-option-pending-pick'
 import { runSessionOptionSurfaceCall } from './native-chat-session-option-surface-call'
 import { NativeChatModelCombobox } from './NativeChatModelCombobox'
 import { useNativeChatPickerFocusReturn } from '../../../composer/focus/native-chat-picker-focus-return'
@@ -36,6 +42,7 @@ import {
   harnessSwitchOptionsLabel,
   sessionOptionTriggerCopy
 } from './native-chat-harness-switcher-options'
+import type { NativeChatComposerAccount } from '../../../composer/controls/use-native-chat-composer-account'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { useNativeChatViewGuard } from '../../../pane/ownership/native-chat-view-memory'
@@ -52,38 +59,10 @@ export type NativeChatSessionOptionPickersProps = {
   harnessSwitch?: NativeChatHarnessSwitchControl | null
   /** The chat's agent, whose logo the compact pill shows when no switch picks another. */
   agent?: string
+  /** The account the chat runs on: named on the button and listed over the models. */
+  account?: NativeChatComposerAccount
   /** Fixtures only: open the popover on initial mount. */
   defaultOpen?: boolean
-}
-
-/** A descriptor write in flight; its value shows until it settles. */
-type PendingPick = { id: string; value?: SessionOptionValue }
-const NO_PENDING_PICKS: ReadonlyMap<string, PendingPick> = new Map()
-
-// Show pending picks in place while open; refusal restores the host snapshot.
-function withPendingValue(
-  descriptor: SessionOptionDescriptor,
-  pending: PendingPick | null
-): SessionOptionDescriptor {
-  if (pending?.id !== descriptor.id) {
-    return descriptor
-  }
-  const { kind } = descriptor
-  if (kind.type === 'select' && typeof pending.value === 'string') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  if (kind.type === 'boolean' && typeof pending.value === 'boolean') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  return descriptor
 }
 
 function SessionOptionPopover(props: {
@@ -101,14 +80,16 @@ function SessionOptionPopover(props: {
   focusComposer?: () => void
   harnessSwitch?: NativeChatHarnessSwitchControl | null
   agent?: string
+  account?: NativeChatComposerAccount
   defaultOpen?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const { model, options, pendingIds, demandModelCatalog, checkCliUpdate } = props
+  const { model, options, pendingIds, demandModelCatalog, checkCliUpdate, account } = props
   // Until released, the pill and picker stay as they were before switching: no agent icon or tabs.
   const harnessSwitch = isAgentSessionProviderSwitchReleased() ? props.harnessSwitch : null
   const canOpen =
     Boolean(harnessSwitch) ||
+    Boolean(account) ||
     [model, ...options].some(
       (descriptor) =>
         descriptor.settable &&
@@ -128,9 +109,11 @@ function SessionOptionPopover(props: {
     }
   }
   const wasOpen = useRef(false)
+  const readAccounts = useEffectEvent(() => account?.onOpen())
   useEffect(() => {
     if (open && !wasOpen.current) {
       demandModelCatalog?.()
+      readAccounts()
       // The agent switcher asks for the agent it shows, which a kept pick makes another one.
       if (!harnessSwitch) {
         checkCliUpdate?.()
@@ -216,12 +199,16 @@ function SessionOptionPopover(props: {
     props.onAction(descriptor)
   }
 
+  const accountSection = (agent: string): React.ReactNode =>
+    account?.section(agent, { close: () => setOpen(false), notePick: focusReturn.notePick })
+
   return (
     <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
       <NativeChatSessionOptionPickerTrigger
         agentIcon={shownAgent}
         compactAgentIcon={shownAgent ?? props.agent}
         modelLabel={modelLabel}
+        {...(account ? { accountLabel: account.label } : {})}
         optionsLabel={optionsLabel}
         tooltipLabel={tooltipLabel}
         pendingSwitchHint={pendingSwitchHint}
@@ -309,11 +296,13 @@ function SessionOptionPopover(props: {
               onSetOption={set}
               onClose={() => setOpen(false)}
               onNotePick={focusReturn.notePick}
+              {...(account ? { accountSection } : {})}
             />
           ) : null
         ) : (
           <>
-            {model.kind.type === 'select' && !model.action ? (
+            {props.agent ? accountSection(props.agent) : null}
+            {model === UNREPORTED_MODEL ? null : model.kind.type === 'select' && !model.action ? (
               <NativeChatModelCombobox
                 choices={model.kind.choices}
                 currentValue={model.fallbackModel ?? model.kind.currentValue}
@@ -371,7 +360,9 @@ function NativeChatSessionOptionPickersInner({
   const shownChat = useNativeChatShownChat()
   // Consume requests even without a usable picker so composer remounts cannot reopen them.
   useEffect(() => pickerRequest?.consume(), [pickerRequest])
-  const reportedModel = snapshot.find((descriptor) => descriptor.category === 'model')
+  const reportedModel =
+    snapshot.find((descriptor) => descriptor.category === 'model') ??
+    (popover.account ? UNREPORTED_MODEL : undefined)
   if (!surface || !reportedModel) {
     return null
   }

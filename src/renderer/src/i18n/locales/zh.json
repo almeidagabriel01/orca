@@ -24405,8 +24405,11 @@
         "followHost": "所选账户",
         "title": "账户",
         "locked": "此聊天会保留其开始时使用的账户。",
-        "hint": "此聊天运行所用的账户。其他聊天使用默认账户。",
-        "changeFailed": "无法更改账户。"
+        "changeFailed": "无法更改账户。",
+        "serverOld": "此服务器版本较旧，因此 {{agent}} 使用 {{account}} 运行。请更新服务器以选择其他账户。",
+        "notReady": "聊天准备就绪后即可选择账户。",
+        "loading": "正在加载账户…",
+        "loadFailed": "无法加载账户。"
       },
       "notes": {
         "add": "添加",

@@ -207,7 +207,6 @@ function SwitchNow({
     <NativeChatAccountMenuView
       control={{ target: { kind: 'local' }, choice: undefined, accountSwitch }}
       accountSwitch={accountSwitch}
-      variant="button"
       prominent={prominent}
       accounts={fixtureProviderAccounts}
       usage={fixtureAccountUsage(now)}

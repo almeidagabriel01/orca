@@ -156,6 +156,7 @@ export default function PendingNativeChatCreation({
       optionsSurface: options.surface,
       optionSnapshot: options.snapshot,
       harnessSwitch: options.harnessSwitch,
+      chatAccount: options.chatAccount,
       pendingCreationId: creationId,
       worktreeId: sourceWorktreeId,
       attachmentStagingScope: pendingCreationChatDraftScopeKey(creationId),
@@ -167,6 +168,7 @@ export default function PendingNativeChatCreation({
   }, [
     creationId,
     handedOff,
+    options.chatAccount,
     options.harnessSwitch,
     options.snapshot,
     options.surface,

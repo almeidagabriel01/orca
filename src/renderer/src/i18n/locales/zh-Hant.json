@@ -25593,8 +25593,11 @@
         "followHost": "所選帳戶",
         "title": "帳戶",
         "locked": "此聊天會保留其開始時使用的帳戶。",
-        "hint": "此聊天執行所用的帳戶。其他聊天使用預設帳戶。",
-        "changeFailed": "無法變更帳戶。"
+        "changeFailed": "無法變更帳戶。",
+        "serverOld": "此伺服器版本較舊，因此 {{agent}} 使用 {{account}} 執行。請更新伺服器以選擇其他帳戶。",
+        "notReady": "聊天準備就緒後即可選擇帳戶。",
+        "loading": "正在載入帳戶…",
+        "loadFailed": "無法載入帳戶。"
       },
       "agentSwitch": {
         "hostAccount": "主機帳戶",

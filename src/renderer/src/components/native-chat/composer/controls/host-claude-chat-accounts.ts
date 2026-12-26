@@ -114,10 +114,19 @@ export function useHostProviderAccounts(
   target: RuntimeClientTarget,
   revision = 0
 ): ProviderAccountsSnapshot | null {
+  return useHostProviderAccountsRead(target, revision).snapshot
+}
+
+/** `useHostProviderAccounts`, telling a list that failed from one still loading. */
+export function useHostProviderAccountsRead(
+  target: RuntimeClientTarget,
+  revision: number
+): { snapshot: ProviderAccountsSnapshot | null; failed: boolean } {
   const targetKey = target.kind === 'local' ? 'local' : target.environmentId
   const [loaded, setLoaded] = useState<{
     targetKey: string
     snapshot: ProviderAccountsSnapshot | null
+    failed?: true
   }>({ targetKey, snapshot: null })
   useEffect(() => {
     let current = true
@@ -127,12 +136,24 @@ export function useHostProviderAccounts(
           setLoaded({ targetKey, snapshot: next })
         }
       })
-      .catch((error: unknown) => console.warn('[native-chat] Provider accounts unavailable', error))
+      .catch((error: unknown) => {
+        console.warn('[native-chat] Provider accounts unavailable', error)
+        if (current) {
+          // A failed re-read keeps the list an earlier read brought.
+          setLoaded((previous) =>
+            previous.targetKey === targetKey && previous.snapshot
+              ? previous
+              : { targetKey, snapshot: null, failed: true }
+          )
+        }
+      })
     return () => {
       current = false
     }
   }, [target, targetKey, revision])
-  return loaded.targetKey === targetKey ? loaded.snapshot : null
+  return loaded.targetKey === targetKey
+    ? { snapshot: loaded.snapshot, failed: loaded.failed === true }
+    : { snapshot: null, failed: false }
 }
 
 /** The host's Claude accounts, or null until they load or when the host can't list them. */

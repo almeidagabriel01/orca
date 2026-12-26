@@ -1,0 +1,157 @@
+import { useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
+import { executionHostIdForStructuredTarget } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { agentSwitchesChatAccount } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { projectAgentAccountChoice } from '../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { normalizeUsagePercentageDisplay } from '../../../../../../shared/agent-usage/display/usage-percentage-display'
+import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
+import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
+import { accountMenuModel, type SwitchRow } from './native-chat-agent-switch-rows'
+import { NativeChatAccountSection } from './NativeChatAccountSection'
+import { composerAccountView, type ComposerAccountView } from './native-chat-composer-account-view'
+import { useHostChatAccounts } from './use-host-chat-accounts'
+import { useNativeChatAccountPick } from './use-native-chat-account-pick'
+
+const LISTED_AGENTS = ['antigravity', 'opencode', 'devin']
+
+/** The account half of the composer's one agent, account and model button. */
+export type NativeChatComposerAccount = {
+  /** The account the next message runs on; null while it loads. */
+  label: string | null
+  onOpen: () => void
+  /** One agent's accounts, for the menu to show over its models. */
+  section: (agent: string, menu: { close: () => void; notePick: () => void }) => ReactNode
+  /** Rendered outside the menu, which closes under it. */
+  dialog: ReactNode
+}
+
+/** The accounts of the chat's agent, and of every agent its next message can go to. */
+export function useNativeChatComposerAccount({
+  agent,
+  control,
+  harnessSwitch
+}: {
+  agent: string
+  control: NativeChatAccountControl
+  harnessSwitch: NativeChatHarnessSwitchControl | null | undefined
+}): NativeChatComposerAccount {
+  const t = useTranslate()
+  const locale = useIntlLocale()
+  const display = normalizeUsagePercentageDisplay(useAppStoreKey('usagePercentageDisplay'))
+  const { target } = control
+  const activeAgent = harnessSwitch?.activeAgent ?? agent
+  const shownAgent = harnessSwitch?.selectedAgent ?? activeAgent
+  const [opened, setOpened] = useState(false)
+  // Read when the menu opens, so readings whose window has since reset stop counting.
+  const [now, setNow] = useState(Date.now)
+  const host = useHostChatAccounts(target, opened ? LISTED_AGENTS : [shownAgent])
+  const picker = useNativeChatAccountPick(host.selectAntigravity)
+  const worktreeId = harnessSwitch?.worktreeId
+  // Without a pick an agent starts on its project's account, so that one shows.
+  const projectChoice = useAppStoreKey('repos', (repos) =>
+    worktreeId
+      ? projectAgentAccountChoice(
+          findLaunchProjectRepo(
+            { repos },
+            worktreeLaunchWorkspace(worktreeId),
+            executionHostIdForStructuredTarget(target)
+          ),
+          'claude'
+        )
+      : undefined
+  )
+  const viewOf = (shown: string): ComposerAccountView => {
+    const active = shown === activeAgent
+    const picked = harnessSwitch?.pickedTargetSelection
+    const lock = active
+      ? control.lock
+      : agentSwitchesChatAccount(shown)
+        ? harnessSwitch?.accountLock?.(shown)
+        : undefined
+    return composerAccountView({
+      model: accountMenuModel({
+        agent: shown,
+        pending: !active,
+        choice: active
+          ? control.choice
+          : ((picked?.agent === shown ? picked.accountChoice : undefined) ??
+            (shown === 'claude' ? projectChoice : undefined)),
+        accounts: host.accounts,
+        usage: host.usage,
+        display,
+        now,
+        locale,
+        t,
+        accountLabels: host.accountLabels,
+        ...(host.antigravityAccounts ? { antigravityAccounts: host.antigravityAccounts } : {})
+      }),
+      read: host.readOf(shown),
+      ...(active && control.loading ? { choiceLoading: true } : {}),
+      ...(lock ? { lock } : {}),
+      ...(active && control.accountSwitch?.busy ? { busy: true } : {}),
+      agentName: structuredAgentLabel(shown),
+      t
+    })
+  }
+  const pick = async (
+    shown: string,
+    row: SwitchRow,
+    value: string,
+    close: () => void
+  ): Promise<void> => {
+    if (shown === activeAgent) {
+      // Back to the chat's own agent first: the account then moves the chat itself.
+      if (harnessSwitch?.pendingSwitch && !(await harnessSwitch.switchTo(shown))) {
+        return
+      }
+      const { accountSwitch } = control
+      if (accountSwitch && picker.pick({ row, value, accountSwitch })) {
+        close()
+      }
+      return
+    }
+    const { accountChoice } = row.target
+    if (accountChoice) {
+      const saved = await harnessSwitch?.chooseAccount?.(shown, accountChoice)
+      // Another agent can also be turned down by the person, who needs no error for it.
+      if (!saved && shown === shownAgent) {
+        toast.error(
+          t('components.native-chat.account.changeFailed', "Couldn't change the account.")
+        )
+      }
+      return
+    }
+    if ((shown === shownAgent || (await harnessSwitch?.switchTo(shown))) && row.agySelect) {
+      await host.selectAntigravity(row.agySelect)
+    }
+  }
+  return {
+    label: viewOf(shownAgent).label,
+    onOpen: () => {
+      setOpened(true)
+      setNow(Date.now())
+      host.refresh()
+    },
+    section: (shown, { close, notePick }) => {
+      const view = viewOf(shown)
+      return (
+        <NativeChatAccountSection
+          view={view}
+          picked={shown === shownAgent}
+          switching={picker.switching}
+          onRetry={host.refresh}
+          onPick={(row) => {
+            notePick()
+            void pick(shown, row, view.value, close)
+          }}
+        />
+      )
+    },
+    dialog: picker.dialog
+  }
+}

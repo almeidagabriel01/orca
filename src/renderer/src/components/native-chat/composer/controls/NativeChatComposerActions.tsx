@@ -22,9 +22,7 @@ import {
 } from './NativeChatComposerToolbar'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerPermissionPicker } from '../../session/options/controls/NativeChatPermissionModePicker'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
 import { NativeChatComposerModelMenu } from './NativeChatComposerModelMenu'
-import { NativeChatComposerAccountPicker } from './NativeChatComposerAccountPicker'
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
 import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
 import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButton'
@@ -79,7 +77,7 @@ export type NativeChatComposerActionsProps = {
   contextUsage?: NativeChatContextUsageSummary | null
   /** The chat's agent, whose permission modes the picker describes. */
   agent?: string
-  /** Present where the chat can run on an account of its own. */
+  /** The account the chat runs on; absent for a composer with no chat of its own. */
   chatAccount?: NativeChatAccountControl
   /** A launch prompt: dictation is its only control; launching is the panel's. */
   launchPrompt?: boolean
@@ -308,24 +306,11 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
-    ...(chatAccount || harnessSwitch?.pendingSwitch
-      ? [
-          {
-            id: 'account',
-            priority: 1,
-            content: (
-              <NativeChatComposerAccountPicker {...{ control: chatAccount, harnessSwitch }} />
-            )
-          }
-        ]
-      : []),
     {
       id: 'model',
       content: (
         <NativeChatComposerModelMenu
-          nineRouter={
-            chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE && !harnessSwitch?.pendingSwitch
-          }
+          chatAccount={chatAccount}
           surface={sessionOptionsSurface}
           snapshot={sessionOptionsSnapshot}
           isWorking={isWorking}

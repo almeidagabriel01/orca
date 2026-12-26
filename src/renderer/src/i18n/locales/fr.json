@@ -25400,8 +25400,11 @@
         "followHost": "Compte sélectionné",
         "title": "Compte",
         "locked": "Ce chat garde le compte sur lequel il a démarré.",
-        "hint": "Le compte sur lequel tourne ce chat. Les autres chats utilisent celui par défaut.",
-        "changeFailed": "Impossible de changer de compte."
+        "changeFailed": "Impossible de changer de compte.",
+        "serverOld": "Ce serveur utilise une ancienne version, donc {{agent}} s’exécute sur {{account}}. Mettez-le à jour pour choisir un autre compte.",
+        "notReady": "Vous pourrez choisir le compte une fois la discussion prête.",
+        "loading": "Chargement des comptes…",
+        "loadFailed": "Impossible de charger les comptes."
       },
       "agentSwitch": {
         "hostAccount": "Compte de l’hôte",

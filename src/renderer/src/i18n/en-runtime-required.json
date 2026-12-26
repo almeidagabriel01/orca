@@ -3935,7 +3935,7 @@
         "label": "Use the Orca queue on this host"
       },
       "offload": {
-        "description": "The script may run commands on the Mac peer.",
+        "description": "Used only on a host without Orca. With Orca, the Run on Mac switch decides.",
         "label": "Send to the Mac"
       },
       "orca": {

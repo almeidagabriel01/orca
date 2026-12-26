@@ -15,7 +15,7 @@ lugar (`--queued-at-ms`). O `brake.log` grava `orca-back` (incidente de 21/12/20
 2. Depois, para o envio ao Mac, a faixa curta e as estimativas: `install -m 755 config/scripts/vps-heavy/vps-heavy ~/.local/bin/vps-heavy`.
    Antes, guarde a cópia: `cp ~/.local/bin/vps-heavy ~/.local/bin/vps-heavy.antes-mac`.
 
-Voltar: `cp ~/.local/bin/vps-heavy.antes-mac ~/.local/bin/vps-heavy` ou `"offload": false`.
+Voltar: `cp ~/.local/bin/vps-heavy.antes-mac ~/.local/bin/vps-heavy` ou desligue o botão "Run on Mac" no Orca.
 
 ## Ativar do zero (só depois do `orca-serve` na versão com `queue.lease`)
 
@@ -101,7 +101,7 @@ repete a falha de ambiente (ver "O que vale o resultado do Mac"). Se o comando u
 
 | chave                                   | padrão                                | o que é                                                                                  |
 | --------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `offload`                               | `true`                                | `false` nunca manda                                                                      |
+| `offload`                               | `true`                                | só sem Orca neste host; com ele, vale o botão "Run on Mac"                               |
 | `macPeer`                               | `mac`                                 | nome no arquivo `peers`                                                                  |
 | `macRoots` / `macScanDepth`             | `["~/orca/workspaces","~/DEV"]` / `5` | onde procurar o clone                                                                    |
 | `macDeny`                               | ver `MAC_DENY` no script              | palavras de publicação; em dúvida o job fica                                             |
@@ -125,7 +125,8 @@ repete a falha de ambiente (ver "O que vale o resultado do Mac"). Se o comando u
 - **E2E (`macMoveRepos`, `macMoveGroups`, padrão `["e2e"]`; 21/12/2026):** o e2e de um repo de `macMoveRepos` vai pelo espelho, e a falha de lá vale. A lista do que fica é a mesma dos outros jobs. As vagas do grupo no Mac são `capacity.groupMax` do `ls --json` de lá.
 - **E2E roda onde termina antes (21/12/2026):** ao entrar na fila, o e2e de um repo de `macMoveRepos` compara os dois hosts mesmo com a VPS livre: espera + duração na VPS contra preparo do espelho + duração no Mac. A duração vem da mesma família em cada host; família nova usa a razão real Mac ÷ VPS das parecidas (mesma classe e projeto, depois mesma classe, depois todas). Nenhum número é fixo por máquina, e as proteções do Mac em uso valem. A decisão fica no `brake.log` (`ev: host`). `env A=b cmd` tem a família de `cmd`.
 - **Ida e volta numa passada (`macMoveAll`, `macBack`, `macProbeGapS`; 24/12/2026):**
-  - **Quem pode ir:** a fila calcula uma vez, na entrada (`mac_elig`), e grava os dados da ida (`mac`) ou o motivo de nunca sair (`macWhy`). Mudou `macMoveRepos` ou o filtro: vale para quem entra depois. `offload` e `macMoveAll` valem na hora.
+  - **Quem pode ir:** a fila calcula uma vez, na entrada (`mac_elig`), e grava os dados da ida (`mac`) ou o motivo de nunca sair (`macWhy`). Mudou `macMoveRepos` ou o filtro: vale para quem entra depois. O botão "Run on Mac" e `macMoveAll` valem na hora.
+  - **Botão "Run on Mac" (26/12/2026):** é o único estado do envio. O script lê o que o Orca deste host grava no perfil (`jobScheduler.offloadEnabled`), então vale com o Orca fechado e depois de reiniciar. Desligado: nada novo sai, o preparo em andamento larga, o que espera no Mac volta e o que já roda lá termina. O `move-host` do dono e o job iniciado no próprio Mac seguem valendo. Chave ausente: desligado, como o app mostra. Perfil ilegível: o último estado lido (`run-on-mac.json`); nunca lido, desligado.
   - **A ida:** a cada `macProbeGapS`, e logo que um job volta do Mac, um wrapper pergunta ao Mac uma vez por todos (`mac_pass`). Vão, na ordem da fila, todos os que esperam aqui e cabem lá. Exclusivo, sobrecarga, freio e ordem daqui não seguram a ida. Só não contam as esperas de segundos (`STAY_WAITS`), a vaga do Orca pedida há menos de `macProbeGapS` e a vez de um `--group` fora de `macMoveGroups` (é uma trava do dono: os dois rodariam juntos).
   - **Comparar o término:** só com previsão dos dois lados: histórico do comando e início previsto aqui, contra preparo + duração no Mac. Sem isso, ou com a VPS sobrecarregada, quem cabe no Mac vai.
   - **Sem histórico:** a conta usa a mediana do mesmo programa (ou da mesma classe), e o Mac desconta o que mede ao vivo. A estimativa vai junto com o job (`VH_EST`).

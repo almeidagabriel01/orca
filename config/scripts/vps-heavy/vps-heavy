@@ -3604,7 +3604,7 @@ NATIVE_DEF = {  # chaves de topo do native.json lidas pelo script; uma por linha
     "releaseTimeoutS": 5,
     "moveTimeoutS": 60,
     "userDataPath": "",
-    "offload": True,
+    "offload": True,  # só vale onde não há Orca: com ele, quem manda é o botão "Run on Mac" (run_on_mac)
     "macPeer": "mac",
     "macRoots": ["~/orca/workspaces", "~/DEV"],
     "macScanDepth": 5,
@@ -3651,7 +3651,29 @@ def native_conf():
     except Exception as e:
         print(f"vps-heavy: {NATIVE_FILE} inválido ({e}); sem a fila do Orca", file=sys.stderr); return None
     if conf.get("nativeQueue") is False and env != "1": return None
-    return conf
+    return with_button(conf)
+MAC_OFF, BUTTON = "Run on Mac desligado", {}  # BUTTON: a última leitura vale 1 s (as passadas perguntam muitas vezes)
+def run_on_mac(conf):  # o botão "Run on Mac", direto do que o Orca deste host grava: vale com ele fechado. None: não há Orca aqui
+    base, seen = os.path.expanduser(conf["userDataPath"] or "~/.config/orca"), f"{Q}/run-on-mac.json"
+    if not LINUX or not os.path.lexists(f"{base}/orca-profile-index.json"): return None
+    if BUTTON.get("base") == base and 0 <= time.time() - BUTTON["t"] < 1: return BUTTON["on"]
+    last = jload(seen, None)
+    try:
+        import sqlite3, urllib.parse
+        name = json.load(open(f"{base}/orca-profile-index.json"))["activeProfileId"]
+        if not re.fullmatch(r"\w[\w.-]*", name): raise ValueError("perfil")
+        db = f"{base}/profiles/{name}/profile-state.db"
+        con = sqlite3.connect(f"file:{urllib.parse.quote(db)}?mode=ro" + ("" if os.path.exists(f"{db}-wal") else "&immutable=1"), uri=True, timeout=0.5)  # sem -wal ninguém o tem aberto: lê sem criar arquivo no perfil
+        try: row = con.execute("select json_extract(payload, '$.jobScheduler.offloadEnabled') from profile_state_documents where domain = 'settings'").fetchone()
+        finally: con.close()
+        on = bool(row and row[0])  # ausente: desligado, como o app mostra
+        if on is not last: save(seen, json.dumps(on))
+    except Exception: on = last is True  # ilegível: o último estado lido; nunca lido: nada sai
+    BUTTON.update(base=base, t=time.time(), on=on)
+    return on
+def with_button(conf):
+    on = run_on_mac(conf)
+    return conf if on is None else {**conf, "offload": on}
 
 def orca_env(conf):  # sempre o Orca deste host: um pid só vale aqui
     env = {k: v for k, v in os.environ.items() if k not in ("ORCA_ENVIRONMENT", "ORCA_PAIRING_CODE", "ORCA_REMOTE_PAIRING")}
@@ -4939,7 +4961,8 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     def no(reason):
         if why is not None: why.append(reason)
     peer = next((r for r in peers() if r["name"] == conf["macPeer"]), None)
-    if not conf["offload"] or not peer: return no("envio ao Mac desligado ou sem peer")
+    if not peer: return no("sem peer do Mac")
+    if not conf["offload"] and (job.get("auto") or not explicit): return no(MAC_OFF)  # o botão não barra o pedido direto do dono
     was = job.get("cwd") or os.getcwd(); cwd = lead_cwd(argv, was)
     if cwd != was: job = {**job, "sha": None}  # o commit gravado é o da pasta em que ele foi chamado
     top, url = git_out(cwd, "rev-parse", "--show-toplevel"), git_out(cwd, "remote", "get-url", "origin")
@@ -5177,7 +5200,7 @@ def prep_note(src, t0, why=None):  # why None: passou
         if why or old: save(f"{Q}/mac-fail.json", json.dumps(fails))
 NO_MIRROR, FETCHING = "vagas de espelho do repositório ocupadas", "outro job já baixa os mesmos commits no Mac"
 DROPPED = "a VPS abriu vaga e termina antes do resto do envio"
-PREP_BUSY = (NO_MIRROR, FETCHING, DROPPED)  # não contam como falha do preparo
+PREP_BUSY = (NO_MIRROR, FETCHING, DROPPED, MAC_OFF)  # não contam como falha do preparo
 def prep_limit(conf, src, key):  # segundos: 3 vezes a estimativa, ou o preparo mais lento já medido neste repositório; nunca passa de macPrepTimeoutS
     setup = state_json("mac-setup.json"); slot = setup.get(key, {})
     slow = max((v["s"] for k, v in setup.items() if k.startswith(src["key"] + "/s")), default=conf["macColdS"])
@@ -5185,6 +5208,7 @@ def prep_limit(conf, src, key):  # segundos: 3 vezes a estimativa, ou o preparo 
     return min(conf["macPrepTimeoutS"], 3 * max(src["setupS"], slow) + (conf["macDockerWaitS"] if src["docker"] else 0))
 class Dropped(Exception): pass
 def prep_drop(me, conf, src, sent, size, bps, doneAt):  # abriu vaga aqui, e o job termina aqui antes do que falta do preparo mais a ida: guarda a vaga dele e larga
+    if not native_conf_or_def()["offload"]: return True
     now, d = time.time(), load(me) or {}
     if critical_overload() or brake_over() or not d or d.get("lastWait") == "orca" or now - d.get("macDropAt", 0) < conf["macAgainS"]: return False  # quem a fila do Orca segurava não começaria aqui já
     rest = mac_setup(conf, {**src, "sendB": 0, "getS": src["getS"] if src.get("base") else 0})  # o que vem depois do envio: buscar no origin e instalar
@@ -5269,9 +5293,9 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
       if rc or not path.startswith("/"):
           raise ValueError(prep_error(err.decode(errors="replace")) or f"código {rc}")
     except Dropped as e:
-        PREP_WHY[0] = DROPPED; sent, bps = e.args; setup = state_json("mac-setup.json")
+        PREP_WHY[0] = DROPPED if native_conf_or_def()["offload"] else MAC_OFF; sent, bps = e.args; setup = state_json("mac-setup.json")
         if sent < size and bps >= 1: setup.setdefault("_net", {})["vps"] = int(bps); save(f"{Q}/mac-setup.json", json.dumps(setup))
-        print(f"vps-heavy: {DROPPED}; larguei o preparo no Mac, roda aqui", file=sys.stderr, flush=True)
+        print(f"vps-heavy: {PREP_WHY[0]}; larguei o preparo no Mac, roda aqui", file=sys.stderr, flush=True)
         os.close(lock); return None
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as e:
         if isinstance(e, subprocess.TimeoutExpired) and src["install"]: setup = state_json("mac-setup.json"); setup.get(key, {}).pop("w", None); save(f"{Q}/mac-setup.json", json.dumps(setup))  # pode ter reinstalado lá: o próximo tem o prazo de instalação
@@ -5940,7 +5964,7 @@ def overrun_pass(now):  # job muito acima do p90 segurando vaga com fila esperan
         if not r or not waiting or not holds_slot(d): continue  # só quem segura vaga do teto; ocioso fica com a faxina (reap)
         e = seen.get(p) or {}
         if now - e.get("t", 0) < tune("overrunLogS"): keep[p] = e; continue
-        conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
+        conf = native_conf_or_def()
         sug = None
         src = d.get("argv") and not d.get("movedFrom") and not d.get("exclusive") and not d.get("lane") and mac_source(conf, d["argv"], d)
         if src and mac_free(src["peer"]["alias"], (d.get("est") or {}).get("memMB", 0)) and not mac_ready(conf, src["peer"]["alias"], d):
@@ -6556,9 +6580,9 @@ def mac_elig(conf, argv, d):  # uma vez, na entrada: (dados da ida, None), ou (N
     moves, url = mac_moves(conf, d), git_out(d.get("cwd") or os.getcwd(), "remote", "get-url", "origin")
     try: listed = mac_listed(conf, url)
     except re.error: return None, "regex inválida em macMoveRepos"
-    stay = next((why for on, why in ((not conf["offload"] or not any(p["name"] == conf["macPeer"] for p in peers()), "envio ao Mac desligado ou sem peer"), (d.get("hold"), "segura a vaga para outro comando"), (d.get("here"), f"o pedido manda rodar aqui ({d.get('here')})"),
+    stay = next((why for on, why in ((not any(p["name"] == conf["macPeer"] for p in peers()), "sem peer do Mac"), (d.get("hold"), "segura a vaga para outro comando"), (d.get("here"), f"o pedido manda rodar aqui ({d.get('here')})"),
         (d.get("exclusive"), "exclusivo: roda sozinho aqui"), (is_strict(d), "medição: roda sozinha aqui"), (d.get("mention"), "o script cita medição: roda aqui"), (moves and not listed, "repositório fora de macMoveRepos"),
-        (not moves and not conf["macMoveAll"], "macMoveAll desligado")) if on), None)
+        (not moves and not conf["macMoveAll"], "macMoveAll desligado"), (not conf["offload"], MAC_OFF)) if on), None)  # o botão por último: o motivo que não passa vem antes
     if stay: return None, stay
     why = []; src = mac_source(conf, argv, d, why)
     return ({**{k: src[k] for k in ("url", "key", "stamp", "getS", "sendB", "sim", "docker", "job", "progs")}, "proj": proj_of(d.get("cwd") or os.getcwd()), "verify": not moves}, None) if src else (None, (why or ["o espelho não serve para este job"])[0])
@@ -6566,6 +6590,7 @@ HERE_FREE = "--here sem motivo, e podia ir ao Mac"
 def here_free(conf, argv, d):  # `--here` sem motivo: (por que fica, o aviso a quem lançou). Só avisa: a fila não vê todo uso legítimo (teste que pula calado o que só existe no Linux dá verde falso lá)
     try: data, why = mac_elig({**conf, "macCheckTimeoutS": min(6, conf["macCheckTimeoutS"])}, argv, {**d, "here": None})  # Mac mudo: um aviso não segura o job por 20 s
     except Exception: return "o pedido manda rodar aqui (--here)", ""
+    if why == MAC_OFF: return "o pedido manda rodar aqui (--here)", ""
     if not data: return why, f"--here não faz falta: a fila já mantém este job aqui ({why})"
     mins = sum(r.get("waitS") or 0 for r in hist_rows(True) if time.time() - r.get("t", 0) < 86400 and (r.get("macWhy") or [""])[0] == HERE_FREE) / 60
     return HERE_FREE, f"este job podia ir ao Mac, e o --here o prende aqui. Jobs assim esperaram {mins:.0f} min em 24 h. Tire o --here, ou diga por quê: --here=\"motivo\""
@@ -6578,7 +6603,7 @@ def mac_late(conf, p, why, now):  # a fila confere a própria promessa: pode ir,
     d = load(p) or {}
     if not d.get("mac") or d.get("status") != "waiting" or d.get("dedupeOf") or d.get("macPrep") or d.get("macLate") or not can_move(d, conf["macProbeGapS"]) or os.path.exists(f"{MOVE}/{p}") or now - d["queuedAt"] < conf["macLateS"]: return
     why = why or d.get("macWhy") or f"espera aqui por outro motivo ({d.get('lastWait') or 'sem registro'})"
-    if re.match(r"Mac sem folga|termina antes aqui|espera a vez do grupo", why): return  # não havia lugar, ou ficar é mais rápido
+    if re.match(rf"Mac sem folga|termina antes aqui|espera a vez do grupo|{MAC_OFF}", why): return  # não havia lugar, ou ficar é mais rápido
     mark_native(p, macLate=why); brake_log("mac-late", p, why)
 def why_kind(why): return re.sub(r"\s+", " ", re.sub(r"\([^()]*\)|\S*[/~$]\S*|[\w-]+\.(?:sh|py|[cm]?[jt]s)\b|\d[\d:.]*", "…", re.sub(r"(variável) \S+", r"\1 …", why))).strip()[:70]
 def mac_lines(jobs, now):  # no ls: 24 h de espera por motivo de não ir, e quantos podiam ir e não foram
@@ -6588,7 +6613,7 @@ def mac_lines(jobs, now):  # no ls: 24 h de espera por motivo de não ir, e quan
         if r.get("macWhy") and r.get("waitS") and not str(r["macWhy"][0]).startswith(("Mac sem folga", "termina antes aqui")): k = why_kind(str(r["macWhy"][0])); mins[k] = mins.get(k, 0) + r["waitS"] / 60
     out = [f"não foram ao Mac em 24 h: {sum(mins.values()):.0f} min de espera; " + "; ".join(f"{k}: {v:.0f} min" for k, v in sorted(mins.items(), key=lambda x: -x[1])[:6])] if mins else []
     return out + ([f"podiam ir ao Mac, havia lugar e ficaram mais de {native_conf_or_def()['macLateS']} s: {late} em 24 h (brake.log, mac-late)"] if late else [])
-def native_conf_or_def(): return native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
+def native_conf_or_def(): return native_conf() or with_button({**NATIVE_DEF, **jload(NATIVE_FILE, {})})
 def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esperam aqui e cabem lá; a VPS puxa os daqui que esperam lá. Um wrapper por vez faz por todos; fresh: o e2e que acabou de entrar escolhe onde termina antes
     lk, end = None, time.time() + (conf["macCheckTimeoutS"] if fresh else 0)
     while (lk := try_lock(f"{Q}/mac-probe.lock")) is None and time.time() < end: time.sleep(0.2)
@@ -6601,12 +6626,13 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
         if not peer: return
         mine = [d for f in os.listdir(JOBS) if f.endswith(".json") and (d := load(f[:-5])) and alive(f[:-5])]
         away = {str(d["pid"]): d for d in mine if d.get("status") == "moved" and (d.get("movedTo") or {}).get("peer") == conf["macPeer"]}
-        order = [] if not conf["offload"] else [str(me)] if fresh else sorted(dict.fromkeys([*fast_waiters(), *read_order()]), key=lambda p: not is_top(load(p) or {}))
+        order = [str(me)] if fresh else sorted(dict.fromkeys([*fast_waiters(), *read_order()]), key=lambda p: not is_top(load(p) or {}))
         rows, say, todo = None, {}, []
         for p in order:
             d = load(p) or {}
             m = d.get("mac")
             if not m or m["verify"] and not conf["macMoveAll"] or d.get("status") != "waiting" or d.get("dedupeOf") or d.get("macPrep") or os.path.exists(f"{MOVE}/{p}") or d.get("macAfter", 0) > now or not (fresh or can_move(d, conf["macProbeGapS"])): continue
+            if not conf["offload"]: say[p] = MAC_OFF; continue
             if rows is None: rows = {str(j.get("pid")): j for j in ls_rows()}
             at, err = prep_retry(conf, m["url"])
             free = fresh and vps_room(d)
@@ -6634,7 +6660,9 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
                     mark_native(p, macMove={"go": True, "why": why}, macWhy=None); brake_log("host", p, why)
             for p, why in say.items():
                 if (load(p) or {}).get("macWhy") != why: mark_native(p, macMove=None, macWhy=why)
-            for p in order: mac_late(conf, p, say.get(p), now)
+            for p in order:
+                if conf["offload"] and p not in say and (load(p) or {}).get("macWhy") == MAC_OFF: mark_native(p, macWhy=None)
+                mac_late(conf, p, say.get(p), now)
             lost, back = [], [d for p, d in away.items() if os.path.exists(f"{MOVE}/{p}.back") and not d.get("macRanAt")]  # já chamados, ainda a caminho
             for j in (got or {}).get("jobs", []):
                 host, pid, *_, auto = (j.get("pair") or ":::").split(":")
@@ -6645,6 +6673,7 @@ def mac_pass(me, conf, fresh=False):  # o Mac puxa numa passada todos os que esp
                 at, e = j.get("estimatedStartAt"), est_of(d)
                 there = at + mac_dur(d, e["durationS"]) if at and e.get("samples") else None
                 mark_native(p, macState=f"esperando no Mac ({j.get('reason') or 'na fila de lá'})" + (f"; lá termina ~{hhmm(there)}" if there else "; lá sem previsão"), macWaitAt=d.get("macWaitAt") or now, macWaitSeen=now)
+                if not conf["offload"] and auto == "auto" and d not in back and d["movedTo"].get("back"): back.append(d); save(f"{MOVE}/{p}.back", ""); brake_log("mac-back", p, MAC_OFF); continue
                 if not conf["macBack"] or d in back or not d["movedTo"].get("back") or not d.get("macWaitAt") or now - d.get("macBackAt", 0) < conf["macAgainS"] or there and there <= now + e["durationS"] or not vps_room(d, back): continue  # a 1ª vez que aparece esperando pode ser só a chegada
                 back.append(d); save(f"{MOVE}/{p}.back", ""); brake_log("mac-back", p, f"esperava no Mac há {int(now - d['macWaitAt'])}s; aqui tem vaga")
         for x in lost: ok = pair_ask(peer["alias"], x, "stop"); brake_log("mac-orphan", x.split(":")[1], "o job que o enviou morreu ou voltou à fila: o par " + ("foi parado" if ok and not ok["live"] else "não confirmou a parada"))  # fora do control.lock
@@ -6663,11 +6692,12 @@ def mac_prep(me, conf, src, auto=False):  # mac_mirror com o ls mostrando desde 
         with Control(): mark_native(me, macPrep=None)
 def move_target(me, argv, req):  # (pedido pronto para o proxy, trava do espelho) ou (None, None): o espelho não ficou pronto
     if not req.get("mirror"): return req, None
-    conf = native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})}
+    conf = native_conf_or_def()
     why = []
     src = mac_source(conf, argv, {**(load(me) or {}), "auto": req.get("auto"), **({"sha": req["sha"]} if req.get("sha") else {})}, why, explicit=True)
     m = mac_prep(me, conf, src, bool(req.get("auto"))) if src else None
     if m and req.get("auto") and src["sim"] and (bad := mac_ready(conf, src["peer"]["alias"], load(me) or {})): os.close(m["lock"]); m, PREP_WHY[0] = None, "Mac sem folga: " + "; ".join(bad)  # o preparo leva minutos, e só a passada vê a trava e o simulador
+    if m and req.get("auto") and not native_conf_or_def()["offload"]: os.close(m["lock"]); m, PREP_WHY[0] = None, MAC_OFF  # desligado durante o preparo
     if not m:
         why = "; ".join(why) or PREP_WHY[0]
         print(f"vps-heavy: move-host: o espelho no Mac não ficou pronto ({why}); o job segue na VPS", file=sys.stderr, flush=True)
@@ -6727,7 +6757,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
     t0, sent = time.time(), False
     while sp.poll() is None:
         try:
-            mac_pass(me, native_conf() or {**NATIVE_DEF, **jload(NATIVE_FILE, {})})
+            mac_pass(me, native_conf_or_def())
             if os.path.exists(f"{MOVE}/{me}.back") and not sent: sent = True; sp.stdin.write(b"back\n"); sp.stdin.flush()
         except Exception: pass  # conferência que falha não derruba o job
         time.sleep(1)
@@ -7130,7 +7160,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                 print(f"vps-heavy: espera + execução: {eta_min(wait + faixa[0], wait + faixa[2])}. Rode em segundo plano para evitar o prazo do agente.", file=sys.stderr, flush=True)
                 warned = True
         warn(0)
-        conf = native_conf()
+        conf, mac_off = native_conf(), False  # mac_off: entrou com o botão desligado; a conta de quem pode ir fica para quando ele religar
         if conf and not moved_from:
             d = load(me) or {}; env_to_send(d); data, why = mac_elig(conf, argv, d)
             if d.get("here") is True and not hold:
@@ -7138,9 +7168,10 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             with Control(): mark_native(me, mac=data, macWhy=why)  # o ls e o histórico dizem por que este job não vai ao Mac
             stay = None if dd["of"] or data or hold or not argv or d.get("here") else mac_stay(conf, argv, d, why)
             if stay and not back_at: print(f"vps-heavy: este job não pode ir ao Mac: {stay}", file=sys.stderr, flush=True)
-            if called:  # se a vaga que o chamou sumiu, vai de novo logo, e não é chamado outra vez antes de macAgainS
+            mac_off = why == MAC_OFF
+            if called and not mac_off:  # se a vaga que o chamou sumiu, vai de novo logo, e não é chamado outra vez antes de macAgainS
                 again_later("voltou do Mac para uma vaga daqui", called)
-            elif back_at: again_later("voltou do Mac sem resultado")
+            elif back_at and not mac_off: again_later("voltou do Mac sem resultado")
         relet, mac_tries, asks = False, 0, bool(conf)  # asks: a fila do Orca responde; sem ela, o script decide e o Mac segue valendo
         fresh = not (hold or moved_from or back_at)
         parked = False  # devolveu a vaga do Orca porque o script barrava: pede de novo só quando o script deixar
@@ -7252,6 +7283,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         break
             started = started or fd is not None
             if not started and conf:
+                if mac_off and (c := native_conf()) and c["offload"]:
+                    mac_off, conf = False, c; data, why = mac_elig(conf, argv, load(me) or {})
+                    with Control(): mark_native(me, mac=data, macWhy=why)
                 mac_pass(me, native_conf() or conf)  # a config vale na hora
                 if move_req(me): continue  # o próximo passo faz o move-host
             if started and lease and native != "running": lease.end(); lease = None  # run-now --extra

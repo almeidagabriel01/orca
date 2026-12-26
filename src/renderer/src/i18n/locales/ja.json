@@ -6571,8 +6571,6 @@
             "a95969101f_other": "{{value0}} クレジット",
             "codexSignInSuccess": "Codex にサインインしました",
             "codexSignInError": "Codex のサインインに失敗しました。もう一度お試しください。",
-            "codexSignInSuccessOnRuntime": "{{runtime}} で Codex にサインインしました",
-            "codexSignInFailedOnRuntime": "{{runtime}} で Codex のサインインに失敗しました。",
             "cursorUsageMenu": "Cursor 使用量",
             "hiddenUsageProviders": "ほかに: {{value0}}",
             "zcodeUsageMenu": "ZCode 使用量",
@@ -28336,7 +28334,6 @@
       "runningElsewhere": "この {{agent}} の会話は {{host}} の別のチャットまたはターミナルで実行中です。そこで停止してから再開してください。"
     },
     "recordedOnOtherMachineCopy": "別のコンピューターで記録 · そちらで開いてください",
-    "sessionAccountUnknown": "不明",
     "errors": {
       "runtimeHostsUnavailable": "ランタイムホストが利用できません。"
     }
@@ -28627,10 +28624,8 @@
       "nextLaunch": "{{value0}} → {{value1}}。次に起動する Claude ターミナルはこのアカウントを使用します。実行中の Claude ターミナルはそれぞれのアカウントを維持します。",
       "systemDefault": "システムのデフォルト",
       "unnamedAccount": "Claude アカウント",
-      "systemDefaultNamed": "システムのデフォルト: {{value0}}",
       "systemDefaultMissingSignIn": "{{value0}} の Claude サインインが見つかりません。",
       "systemDefaultExpiredSignIn": "{{value0}} の Claude ログインは再サインインが必要です。",
-      "systemDefaultIsSaved": "システムのデフォルトは {{value0}} としてサインインしており、これは保存済みのアカウントでもあります。以前のバージョンの Orca が、そのログイン情報をシステムのデフォルトにコピーした可能性があります。自分のログインでない場合は、システムのデフォルトを選択して claude /login を実行してください。",
       "systemDefaultIsSavedDismiss": "閉じる",
       "signInRequired": "このアカウントを使用するにはもう一度サインインしてください",
       "signInAgain": "もう一度サインイン",

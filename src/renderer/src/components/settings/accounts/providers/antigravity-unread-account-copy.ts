@@ -18,7 +18,7 @@ export function antigravityUnreadAccountCopy(
     }
   }
   return {
-    title: t('accounts.antigravity.signedInUnread', 'agy is signed in'),
+    title: t('accounts.antigravity.signedInUnread', 'Signed in'),
     detail: t(
       'accounts.antigravity.unreadDetail',
       'Show the account to see which one. macOS may ask you to allow keychain access.'

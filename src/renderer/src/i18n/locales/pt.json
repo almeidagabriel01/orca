@@ -5361,7 +5361,6 @@
         "unreadableSkillSource": "Uma pasta de skill não respondeu, então este status pode estar incompleto."
       },
       "useMacosTccPromptNotice": {
-        "titleOne": "O macOS acabou de mostrar um aviso de arquivo",
         "dismiss": "Não mostrar novamente",
         "fileAccessTitle": "O macOS solicitou acesso a arquivos",
         "titleMany": "O macOS mostrou {{count}} avisos de arquivo",

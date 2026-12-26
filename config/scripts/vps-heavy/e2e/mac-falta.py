@@ -1,7 +1,7 @@
 """Commit que só existe na VPS chega ao espelho do Mac (26/12/2026): também com o clone de lá fora de uso (trava ocupada),
 com a lista do que o Mac tem velha ou errada, com espelho sumido e com clone atrasado.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-falta.py [caminho do vps-heavy]"""
-import fcntl, json, os, runpy, shutil, subprocess, sys, tempfile, time
+import fcntl, json, os, runpy, shutil, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -88,6 +88,18 @@ def main(t):
     ok("pacote maior que macMaxMB: não sai, com o motivo de cada fonte", d is None and all(x in why for x in ("clone do Mac: trava ocupada", "origin: ", "not our ref", "macMaxMB")), why)
     ok("e os outros jobs do repositório seguem indo", s["prep_retry"](base_conf, url)[0] == 0, s["prep_retry"](base_conf, url))
     arrived("sem o limite, o mesmo job vai", send())
+    # o espelho não grava: mandar tudo também falha, e isso é defeito de lá, não do commit
+    commit(repo, "h1"); objs = [x for m in mirrors.glob("*/s*/*/.git/objects") for x in (m, *m.iterdir()) if x.is_dir()]
+    for x in objs: x.chmod(0o555)
+    d, why = send()
+    for x in objs: x.chmod(0o755)
+    ok("espelho que não grava segura o repositório", d is None and s["prep_retry"](base_conf, url)[0] > time.time(), (d, why)); s["prep_note"]({"url": url}, time.time())
+    # origin que aceita a conexão e não responde: a segunda ida tem prazo próprio
+    with socket.create_server(("127.0.0.1", 0)) as mudo:
+        url = f"git://127.0.0.1:{mudo.getsockname()[1]}/origin"; git(repo, "remote", "set-url", "origin", url); git(clone, "remote", "set-url", "origin", url)
+        i1 = commit(repo, "i1"); commit(repo, "i2"); known(have=[base, i1]); t0 = time.time()
+        arrived("origin mudo e lista velha: vai daqui, sem gastar o prazo todo", send(macExistsTtlS=600, macColdS=3)); ok("e em menos de 30 s (o prazo do primeiro envio é 60)", time.time() - t0 < 30, time.time() - t0)
+    url = str(origin); git(repo, "remote", "set-url", "origin", url); git(clone, "remote", "set-url", "origin", url)
     s["install_plan"] = lambda top, rel: [{"dir": "", "cmd": "exit 3", "stamp": "1"}]
     d, why = send(); ok("instalação que falha segue segurando o repositório", d is None and s["prep_retry"](base_conf, url)[0] > time.time(), why)
 

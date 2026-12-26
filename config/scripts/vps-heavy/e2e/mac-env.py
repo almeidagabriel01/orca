@@ -121,7 +121,7 @@ exec sleep 60
         for k, v in (("ANTHROPIC_API_KEY", "fake"), ("API_TOKEN", "fake-token"), ("API_KEY", "dummy_key_for_build"), ("APP_SECRET", "placeholder"), ("GH_TOKEN", "ghp_" + "0" * 36), ("L", str(dated)), ("SAIDA", f"{dated}/rodada-1.log")): assert not held(k, v), k
         for v in ("fakeA8s9kQ2mZ7", "fake-A8s9kQ2mZ7xW4", "Test1234prod", "sk-" + "live-fake-" + "9f8E7d6C5b4A3x2W1v", "test", "teste123", "local", "changeme", "example", "xxxx", "admin", "fake-correct-horse-battery", "fake:senha", "https://fake.example/x", "fake 1", "FakeNews2026!", "0" * 12, "a" * 24 + "Zk3Lm9Qw2Xr7", "0" * 63 + "1", "a8K2" + "0" * 20 + "m9Q4z7X1c5V3b8N6k2J4w"):
             assert held("API_KEY", v) and held("DB_PASSWORD", v), len(v)
-        for k, v in (("L", f"{dated}/a1b2c3d4e5f6a7b8c9d0e1f2"), ("RUN_ID", "a1b2c3d4e5f6a7b8c9d0e1f2"), ("API_TOKEN", str(dated)), ("L", "/nao/existe/entrega-final-2026-12-25"), ("API_HOST", "fake-api"), ("DB_HOST", "fake.local"), ("DATABASE_HOST", "dummy")): assert held(k, v), k
+        for k, v in (("L", f"{dated}/a1b2c3d4e5f6a7b8c9d0e1f2"), ("RUN_ID", "a1b2c3d4e5f6a7b8c9d0e1f2"), ("API_TOKEN", str(dated)), ("L", "/nao/existe/entrega-final-2026-12-25"), ("API_HOST", "fake-api"), ("DB_HOST", "fake.local"), ("DATABASE_HOST", "dummy"), ("REDIS_URL", "dummy"), ("APP_AUTH", "minha-senha-forte-" + "0" * 20)): assert held(k, v), k
         assert not held("DB_PASSWORD", "fake"); word, old = "a1b2c3d4e5f6a7b8c9d0e1f2", os.getcwd(); (t / "home" / word).mkdir(); os.chdir(t / "home")
         try: assert held("RUN_ID", word), "código solto igual a uma pasta daqui"
         finally: os.chdir(old)

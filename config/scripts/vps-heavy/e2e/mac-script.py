@@ -371,7 +371,7 @@ exec sleep 60
         base["roots"].append(str(home)); assert bring(home / ".bashrc") and not (home / ".bashrc").exists()
     check("volta: nada do que já existia aqui se perde", never_lose)
     def broken_files():  # um arquivo que não grava não derruba o job nem os outros; credencial não fica nem guardada
-        base = {"top": str(repo), "roots": [str(out_dir)], "files": {}, "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}; bring = lambda **f: s["mac_bring"](base, {k.replace("__", "/"): (v, 0o644) for k, v in f.items()})
+        base = {"top": str(repo), "roots": [str(out_dir)], "files": {}, "own": [], "outs": [], "sentAt": time.time() + 9, "mirrorPath": "/m"}; bring = lambda **f: s["mac_bring"](base, {k: (v, 0o644) for k, v in f.items()})
         (out_dir / "pai").write_text("arquivo\n"); (out_dir / "fechado.json").write_text("abc"); (out_dir / "fechado.json").chmod(0)
         left = bring(**{f"{out_dir}/pai/a.log": b"x", f"{out_dir}/fechado.json": b"xyz", f"{out_dir}/zz.log": b"ok"}); (out_dir / "fechado.json").chmod(0o644)
         assert {Path(p).name for p, *_ in left} == {"a.log", "fechado.json"} and not [c for *_, c in left if c] and (out_dir / "zz.log").read_text() == "ok" and (out_dir / "pai").read_text() == "arquivo\n", left
@@ -589,7 +589,7 @@ exec sleep 60
         err, why = here("--here"); assert "podia ir ao Mac" in err and '--here="motivo"' in err and " min " in err and "sem motivo" in why, (err, why)
         err, why = here("--here=mede o disco daqui"); assert "podia ir" not in err and "mede o disco daqui" in why, (err, why)
         err, why = here("--here", cmd=("sh", "-c", f"sh check.sh; : > {home}/outra/z.log")); assert "não faz falta" in err and "grava em" in err and "grava em" in why, (err, why)
-        for bad in ("--here=", f"--here={KEY}", f"--here={'texto grande ' * 5}{KEY}"): err, why = here(bad); assert "podia ir ao Mac" in err and KEY[:12] not in err + why and ("recusado" in err) == (bad != "--here="), bad
+        for bad in ("--here=", f"--here={KEY}", f"--here={'texto grande ' * 5}{KEY}", "--here=id Zq8Lm2Xw-4Rt6Yp1N-b3Vc9Kd2", "--here=id Zq8Lm2Xw+4Rt6Yp1N/b3Vc9Kd2=="): err, why = here(bad); assert "podia ir ao Mac" in err and KEY[:12] not in err + why and "Zq8Lm" not in err + why and ("recusado" in err) == (bad != "--here="), bad
         err, why = here("--here=usa o banco em localhost:5432 (daqui)"); assert "podia ir" not in err and "localhost:5432" in why, (err, why)
         p = subprocess.Popen([str(SCRIPT), "--no-dedupe", "--here", "sh", "-c", "sh check.sh; sleep 2"], cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True); CHILDREN.append(p); row = {}
         while p.poll() is None and row.get("status") != "running":

@@ -4216,7 +4216,7 @@ PLAIN = re.compile(r"(?:true|false|yes|no|on|off|\d{0,5})", re.I)
 MADE_UP, NEUTRAL = {"fake", "dummy", "placeholder"}, set("key api token secret value test build ci local for only not real chave valor para sk pk".split())
 def made_up(v):  # valor de mentira evidente: diz que é, e nada sobra além de palavras neutras; ou um caractere só, com no máximo um prefixo. `test`, `changeme` e afins podem ser senha de verdade
     words, run = set(re.split(r"[-_.]", v.lower())), ONE_CHAR.search(v)
-    return bool(words & MADE_UP) and words <= MADE_UP | NEUTRAL or bool(run) and v.endswith(run[0]) and bool(re.fullmatch(r"(?:[A-Za-z]{1,6}[-_])*", v[:-len(run[0])]))
+    return bool(words & MADE_UP) and words <= MADE_UP | NEUTRAL or bool(run) and v.endswith(run[0]) and bool(re.fullmatch(r"(?:[A-Za-z]{1,6}[-_])?", v[:-len(run[0])]))
 def new_part(v):  # o que sobra de um caminho depois da parte que existe aqui: nome de pasta longo e com data não é chave
     if "/" not in v: return v
     p = full = os.path.join(os.getcwd(), v)
@@ -4224,7 +4224,7 @@ def new_part(v):  # o que sobra de um caminho depois da parte que existe aqui: n
     return full[len(p):]
 def travels(k, v):  # vai tudo, menos segredo e endereço de fora; serviço ligado só aqui quem confere é o mac_plan
     if key_in(f"{k}={v}"): return False
-    if PLAIN.fullmatch(v) or made_up(v) and (SECRET_ENV.search(k) or not SERVICE_ENV.fullmatch(k)): return True  # `API_HOST=fake-api` pode ser um serviço daqui
+    if PLAIN.fullmatch(v) or made_up(v) and (re.search(r"TOKEN|SECRET|PASS|KEY", k, re.I) or not SERVICE_ENV.fullmatch(k) and not re.search("UR[LI]", k, re.I)): return True  # `API_HOST=fake-api` pode ser um serviço daqui
     here = LOOPBACK.search(v)
     if SECRET_ENV.search(k) and not (here and re.search(r"UR[LI]|HOST", k, re.I) and not re.search(r"TOKEN|SECRET|PASS|KEY", k, re.I)): return False
     if not here and (SERVICE_ENV.fullmatch(k) or ADDRESS.search(v) or re.search(r"\w://", v)): return False
@@ -7356,7 +7356,7 @@ def main(a):
     while a[:1] in (["--group"], ["--moved-from"], ["--exclusive"], ["--lane"], ["--priority"], ["--no-dedupe"], ["--alone"], ["--env-stdin"], ["--no-window"], ["--here"]) or a and a[0].startswith("--here="):
         if a[0].startswith("--here="):  # com motivo; chave escrita nele não vai para o registro
             why = " ".join("".join(c if c.isprintable() else " " for c in a[0][7:]).translate({40: "[", 41: "]"}).split())
-            odd = key_in(why) or re.search(r"(?=\w*\d)(?=\w*[A-Za-z])\w{12,}", why)  # confere inteiro; o corte é só ao gravar
+            odd = key_in(why) or re.search(r"(?=\w*\d)(?=\w*[A-Za-z])\w{12,}", why) or any(len(w) >= 20 and re.search(r"\d", w) and re.search(r"[A-Za-z]", w) for w in re.sub(r"[-_.:+=/]", "", why).split())  # confere inteiro; o corte é só ao gravar
             if odd: print("vps-heavy: motivo do --here recusado: parece ter uma chave", file=sys.stderr)
             here = why[:80] if why and not odd else True
             if len(a) < 2: usage()

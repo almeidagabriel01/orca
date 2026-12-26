@@ -107,7 +107,7 @@ A suíte completa de testes e checagens pesadas roda nos runners públicos gratu
   - `lint` (`oxlint` e `oxfmt --check`)
   - `unit-tests` (suíte unitária completa em 8 shards paralelos; ou `unit-tests-affected` quando
     disparado com `mode=affected`)
-  - `vps-heavy-e2e` (suítes Python em `config/scripts/vps-heavy/e2e/` e testes Vitest de
+  - `vps-heavy-e2e` (em 2 partes paralelas; suítes Python em `config/scripts/vps-heavy/e2e/` e testes Vitest de
     `job-scheduler`)
 
 Todos os jobs usam `if: github.repository != 'stablyai/orca'` para nunca rodarem no upstream.

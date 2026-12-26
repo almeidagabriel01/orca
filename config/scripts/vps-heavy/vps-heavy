@@ -3164,6 +3164,7 @@ def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados
     if tune("spreadLimit") and "env" not in kw:
         try: env = dict(os.environ); argv = spread_limit(argv, cpu_share(load(me) or {"pid": me}), env); kw["env"] = env
         except Exception: pass
+    if stand := os.environ.pop("VH_STAND", ""): kw["env"] = dict(kw.get("env") or os.environ, PATH=f"{stand}:{os.environ.get('PATH', '')}"); kw["env"].pop("VH_STAND", None)  # só o job: a fila daqui usa o git e o ps de verdade
     try: sock = box_serve(me)
     except Exception: sock = ""  # sem o socket o job roda igual, só não tem contêiner provado
     if sock: kw["env"] = dict(kw.get("env") or os.environ, DOCKER_HOST=f"unix://{sock}")
@@ -4302,6 +4303,8 @@ def folder_lacks(d, tops, conf):  # por que a pasta não vai; "" = vai
         if size > conf["macFolderMaxMB"] << 20: return "maior que macFolderMaxMB"
     return ""
 
+CALLED = r"(?m)(?:(?:^|[;&|(`{]|\b(?:then|do|else|if|elif|while|until|exec|command|env|time|nohup|xargs|sudo)\s|\btimeout\s+\S+\s|!\s|\s-\w*c\s+[\"']?)\s*(?:\w+=\S*\s+)*)"  # começo de comando
+LOGIN_SHELL = re.compile(r"(?<![\w.-])(?:ba|z|k|da)?sh\b[\"',\s]+(?:-[\w-]*[oO][\"',\s]+\w+[\"',\s]+|-[\w-]+[\"',\s]+)*(?:-[a-zA-Z]*l[a-zA-Z]*|--login)\b|\b(?:path_helper|shellenv)\b|\bPATH=[^\n]*(?:/opt/homebrew|/usr/local)/|/etc/z?profile\b")  # refaz o PATH: as pastas do sistema passam à frente
 def linux_programs(d):  # programa compilado para cá não roda lá
     try: return any(x.is_file() and open(x.path, "rb").read(4) == b"\x7fELF" for x in os.scandir(d))
     except OSError: return True
@@ -4490,6 +4493,7 @@ def read_plan(conf, argv, top, cwd, send, free):
                 except Stay:
                     if kind != "repo": raise  # um script versionado costuma testar se o arquivo existe
             elif os.path.isfile(p) and (SHELL_FILE.search(p) or kind != "repo" and re.match(rb"#!.*sh\b", open(p, "rb").read(64))): read("fresh" if rel in fresh else "repo", p)
+    hidden = set()  # programas do PATH que não vão, e que lá outro pode responder no lugar
     tools = {}  # {programa: (caminho, por que não vai)} das pastas que o pedido pôs no PATH
     for k, p in dict.fromkeys((k, os.path.normpath(p)) for k, v in lists.items() for p in v.split(":") if p):  # a pasta em si nunca segura: o que não vai fica de fora
         texts.append(("env", True, f"{k}={p}", cwd, ""))
@@ -4506,9 +4510,9 @@ def read_plan(conf, argv, top, cwd, send, free):
             no = str(e)
         if k == "PATH":
             del todo[n:]; seen.intersection_update(had)  # dela só conta o programa que o job chama
-            path = [os.path.normpath(d) for d in os.environ.get("PATH", "").split(":") if d]; rest = ":".join(d for d in path if d != p)
+            path = [os.path.normpath(d) for d in os.environ.get("PATH", "").split(":") if d]
             mine = {x: f for x, f in tools_in(p).items() if p not in path or os.path.normpath(shutil.which(x) or "") == os.path.normpath(f)}  # só o que o shell acharia nela primeiro
-            if no and (x := next((x for x in sorted(mine) if shutil.which(x, path=rest)), None)): raise Stay(f"{x}, do PATH do pedido, não pode ir, e lá responderia outro: {no}")
+            if no: hidden |= set(mine)
             for x, f in mine.items(): tools.setdefault(x, (f, no))
     while todo:
         kind, name, raw, here = todo.pop(0)
@@ -4529,7 +4533,9 @@ def read_plan(conf, argv, top, cwd, send, free):
             inside(kind, code, here)
             for x in sorted(tools.keys() & set(re.findall(r"(?<![\w./$-])[\w.+-]+(?![\w/-])", code))) if kind != "env" else ():  # lido como se o caminho estivesse escrito
                 f, no = tools[x]; rel = os.path.relpath(f, top)
-                if no: raise Stay(f"{x}, que o job acha pelo PATH, não pode ir: {no}")
+                if no:
+                    if re.search(CALLED + re.escape(x) + r"(?=[\s;&|)`\"']|$)", code): raise Stay(f"{x}, que o job acha pelo PATH, não pode ir: {no}")
+                    continue  # só a palavra, sem ser chamado
                 read(("fresh" if rel in fresh else "repo") if under(f, tops) else "copy", f)
         elif kind == "copy" and loads:  # `import vizinho`, `require("./vizinho")`
             words = set(re.findall(r"[\w-]+", code))
@@ -4548,10 +4554,11 @@ def read_plan(conf, argv, top, cwd, send, free):
     if lost: raise Stay(f"grava em {tail(lost)}, fora da pasta do script e da worktree")
     venvs, steps, why = venv_plan([(c, list(dict.fromkeys([h, cwd, top] + [d for m in re.finditer(r"\bcd\s+[\"']?(?:\$\{?\w+\}?/)?([\w./@+-]+)", c) for b in (h, cwd, top) if os.path.isdir(d := os.path.normpath(os.path.join(b, m[1])))])), k != "repo") for k, sh, c, h, _ in texts if sh], top)
     if why: raise Stay(why)
+    if hidden and any(LOGIN_SHELL.search(c) for k, _, c, *_ in texts if k != "env"): raise Stay(f"{min(hidden)}, do PATH do pedido, não pode ir, e o shell de login ou o PATH refeito no job poria outro na frente")
     if why := text_stays(conf, " ".join(argv), texts, top, cwd, free): raise Stay(why)
     if any(os.path.relpath(p, top).startswith("../") for p in own): raise Stay("cita um arquivo de fora da worktree por um link")  # no Mac ele sairia do espelho
     return {"files": files, "own": {os.path.relpath(p, top): f for p, f in own.items()}, "dirs": sorted(dirs | {os.path.dirname(p) for p in outs if os.path.isdir(os.path.dirname(p)) and not under(p, tops)}),
-            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "venvs": venvs, "steps": steps, "oldKeys": old_keys, "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
+            "roots": sorted(roots), "outs": sorted(outs), "news": sorted(news), "venvs": venvs, "steps": steps, "oldKeys": old_keys, "hidden": sorted(hidden), "text": "\n".join(c for k, sh, c, *_ in texts if sh or k != "repo")}
 def text_stays(conf, cmd, texts, top, cwd, free):  # o que o comando faz, e não onde estão os arquivos dele
     shell = [(k, c, h) for k, sh, c, h, _ in texts if sh and k != "env"]; mine = [src_args_out(c) for k, c, _ in shell if k != "repo"]
     mine.append(npm_bodies("\n".join(mine), cwd)); every = "\n".join([*mine, *(c for k, c, _ in shell if k == "repo")])
@@ -4647,7 +4654,7 @@ def mac_source(conf, argv, job, why=None, explicit=False):  # None: este job nã
     try: send_b = size_of(top, [p for x in tree_files(top, text) for p in x]) + size_of("/", [*plan["files"].values(), *plan["own"].values()]) if head == git_out(top, "rev-parse", "HEAD") else 0
     except (OSError, subprocess.SubprocessError): send_b = 0
     return {"progs": sorted(programs(text, [top, os.path.realpath(top)]))[:200], "peer": peer, "url": url, "top": top, "head": head, "text": text, "sendB": send_b, "rel": rel, "install": install, "key": mkey, "job": key,
-            **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "venvs")}, "sim": sim, "argv": list(argv),
+            **{x: plan[x] for x in ("files", "own", "dirs", "roots", "outs", "news", "venvs", "hidden")}, "sim": sim, "argv": list(argv),
             "stamp": stamp, "clone": hit.get("clone"), "have": hit.get("have") or [], "docker": bool(DOCKER_PAT.search(text)),
             "missB": miss, "getS": get, "setupS": mac_setup(conf, {"key": mkey, "stamp": stamp, "getS": get, "sendB": send_b})}
 
@@ -4942,7 +4949,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
     peer = src["peer"]
     pairs = mac_subs(src, path, auto.get("home") or "~")
     return {"lock": lock, "target": {"peer": peer["name"], "alias": peer["alias"], "hostname": peer["hostname"], "cwd": os.path.join(path, src["rel"]) if src["rel"] else path,
-                                     "mirrorPath": path, "top": src["top"], "roots": src["roots"], "own": sorted(src["own"]), "outs": src["outs"], "files": {p: True for p in src["files"]}, "news": src["news"], "written": src["job"], "progs": src["progs"], "sentAt": t0, "subs": pairs, "argv": [subst(a, pairs) for a in src["argv"]]}}
+                                     "mirrorPath": path, "top": src["top"], "roots": src["roots"], "own": sorted(src["own"]), "outs": src["outs"], "files": {p: True for p in src["files"]}, "news": src["news"], "written": src["job"], "progs": src["progs"], "hidden": src["hidden"], "sentAt": t0, "subs": pairs, "argv": [subst(a, pairs) for a in src["argv"]]}}
 
 def mark_native(me, note=None, **kw):  # sob control.lock. sched=0 enquanto o Orca decide: os wrappers antigos não esperam por este
     d = load(me)
@@ -6325,6 +6332,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
     send, held = env_to_send(d); send = dict(send)  # valores só pela entrada do ssh: nunca na linha de comando. Só as pastas do PATH vão nela, antes do PATH de lá
     path = send.pop("PATH", "").split(":"); at = path.index("") if "" in path else len(path); node, lacks = mac_node(req["alias"], ":".join(path[:at])) if at and not held else ("", "")
     there = lambda ps: [shlex.quote(x) for p in ps if p and (x := subst(p, req.get("subs"))) != p]; head, tail = there(path[:at]) + [shlex.quote(node)] * bool(node), there(path[at:])  # pasta do sistema daqui não vale lá
+    stand = f"{req['mirrorPath']}/.git/vh-hidden" if req.get("hidden") else ""
     path = ":".join([*head, '"$PATH"', *tail]) if head + tail else ""
     if req.get("subs"): send = {k: ":".join(subst(p, req["subs"]) for p in v.split(":")) if folder_list(k, v) else subst(v, req["subs"]) for k, v in send.items()}
     if send and not held and subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", req["alias"], "grep -qe --env-stdin ~/.local/bin/heavy"],
@@ -6352,7 +6360,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
         save_job(d); write_order([p for p in read_order() if p != str(me)])
     if notice: print(f"heavy: movido para {req['peer']}, reiniciado", file=sys.stderr, flush=True)
     g, est = d.get("group") or "", dict(zip(("memMB", "cpu", "durationS", "samples"), (*mac_size(d), est_of(d)["durationS"], est_of(d).get("samples", 0))))
-    inner = f"cd {shlex.quote(req['cwd'])} && " + (f'vh=$(command -v python3); PATH={path} ' if path else "") + f"VH_FROM_PID={me} VH_PAIR={shlex.quote(pair)} VH_EST={shlex.quote(json.dumps(est))} " + ("VH_NOW=1 " if d.get("now") else "") + ("exec " + '"$vh" ' * bool(path)) + f"~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
+    inner = f"cd {shlex.quote(req['cwd'])} && " + (STAND_IN.format(d=shlex.quote(stand), names=" ".join(map(shlex.quote, req["hidden"]))) + f"export VH_STAND={shlex.quote(stand)} && " if stand else "") + (f'vh=$(command -v python3); PATH={path} ' if path else "") + f"VH_FROM_PID={me} VH_PAIR={shlex.quote(pair)} VH_EST={shlex.quote(json.dumps(est))} " + ("VH_NOW=1 " if d.get("now") else "") + ("exec " + '"$vh" ' * bool(path)) + f"~/.local/bin/heavy --moved-from {shlex.quote(socket.gethostname())} " + \
         (f"--group {shlex.quote(g)} " if g else "") + ("--env-stdin " if send else "") + ("--exclusive " if d.get("exclusive") else "") + ("--priority " if d.get("priority") else "") + "-- " + " ".join(shlex.quote(x) for x in req.get("argv") or d["argv"])  # argv do espelho: caminhos daqui trocados
     if stopped and stopped[0]: return halted()
     # Sessão própria: o SIGHUP do terminal não derruba o ssh antes de o wrapper decidir
@@ -6387,11 +6395,16 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
         if stopped[0] and (pair_ask(req["alias"], pair, "stop") or {"live": 1})["live"]: print(f"heavy: {req['peer']} não confirmou a parada do job", file=sys.stderr, flush=True)
         return halted()
     if rc == BACK_RC and sent: return BACK_RC  # a marca .back fica até ele estar na frente da fila daqui: guarda a vaga. Só se a VPS pediu: 76 do próprio comando segue sendo o código dele
-    rm(f"{MOVE}/{me}.back"); conf, MAC_SAID[0] = native_conf_or_def(), ""
+    rm(f"{MOVE}/{me}.back"); conf, MAC_SAID[0], MAC_NOTES[0] = native_conf_or_def(), "", None
     if req.get("mirrorPath") and 0 <= rc < 255 and rc not in tune("cutRc"):
         if (res := mac_result(conf, req, pair)) is None: time.sleep(conf["macProbeGapS"]); res = mac_result(conf, req, pair)  # uma queda curta não repete um verde
         left = []; said = res["said"] if res else ""
-        MAC_SAID[0] = mac_env_why(rc, said, req, d.get("cwd") or os.getcwd(), (res or {}).get("home", ""))
+        cwd = d.get("cwd") or os.getcwd(); seen_there = (said, req, cwd, (res or {}).get("home", ""))
+        MAC_SAID[0] = mac_env_why(rc, *seen_there); MAC_NOTES[0] = seen_there if MAC_SAID[0] and not rc else None
+        if res and res["ran"]:
+            if not MAC_SAID[0].endswith(SECRET_STAYS): MAC_SAID[0], MAC_NOTES[0] = f"{res['ran'][0]}: {NOT_SENT}", None  # nem o verde vale: aqui o job usa outro
+            if not rc and not auto: rc = 127; print(f"heavy: {MAC_SAID[0]}; a saída acima não vale", file=sys.stderr, flush=True)
+        if rc and res is None and req.get("hidden") and not MAC_SAID[0]: MAC_SAID[0] = "não deu para conferir no Mac se o job chamou um programa que não foi"
         if rc and lacks and not MAC_SAID[0]: MAC_SAID[0] = f"{lacks}: o pedido o põe no PATH, e ele falta no Mac"  # vermelho com outra versão não vale
         if MAC_SAID[0].endswith(SECRET_STAYS):  # nenhuma ida o resolve: marca já o comando e o programa que o leu
             for k in (req["written"], *(f"{req['written'].split(' ')[0]} segredo {x}" for x in secret_readers(said, req["mirrorPath"]) if same_program(x, req.get("progs", [])))): mac_mark(conf, k, MAC_SAID[0])
@@ -6458,12 +6471,12 @@ size = sum(os.path.getsize(f) for p, f in back.items() if p not in [x for _, x i
 try: r = subprocess.run([os.path.expanduser("~/.local/bin/heavy"), "--pair", q["pair"], "out"], capture_output=True, timeout=60); said = r.stdout[-q["tail"]:] + b"\n" + r.stderr[-q["tail"]:]
 except (OSError, subprocess.SubprocessError): said = b""
 out = sys.stdout.buffer
-out.write(json.dumps({"secret": sorted(secret), "fat": fat, "code": sorted(code), "big": size if big else 0, "said": said.decode("utf-8", "replace"), "home": os.path.expanduser("~")}).encode() + b"\n")
+out.write(json.dumps({"ran": [x for x in q["hidden"] if os.path.exists(os.path.join(top, ".git/vh-hidden", x + ".ran"))], "secret": sorted(secret), "fat": fat, "code": sorted(code), "big": size if big else 0, "said": said.decode("utf-8", "replace"), "home": os.path.expanduser("~")}).encode() + b"\n")
 with tarfile.open(fileobj=out, mode="w|") as t:
     for p, f in sorted(back.items()) if not big else []: t.add(f, p.lstrip("/"), recursive=False)
 '''
 def mac_result(conf, req, pair):  # o que o job deixou lá: {"secret", "fat", "code", "big", "said", "files": {caminho daqui: (conteúdo, modo)}}; None: o Mac não respondeu
-    arg = {"mirror": req["mirrorPath"], "top": req["top"], "roots": req["roots"], "files": sorted([*req["files"], *req.get("news", [])]), "secret": [[r.pattern, r.flags & re.I] for r in (SECRET, FOLDER_SECRET, SECRET_DIR)], "own": req["own"], "pair": pair, "max": conf["macBackMaxMB"] << 20, "tail": 256 << 10}
+    arg = {"mirror": req["mirrorPath"], "top": req["top"], "roots": req["roots"], "files": sorted([*req["files"], *req.get("news", [])]), "secret": [[r.pattern, r.flags & re.I] for r in (SECRET, FOLDER_SECRET, SECRET_DIR)], "own": req["own"], "pair": pair, "hidden": req.get("hidden") or [], "max": conf["macBackMaxMB"] << 20, "tail": SAID_TAIL}
     try:
         r = mac_ssh(conf, req["alias"], MAC_BACK_SRC, arg, None, conf["macPrepTimeoutS"])
         head, _, pack = r.stdout.partition(b"\n")
@@ -6543,18 +6556,21 @@ NO_ENV = re.compile(r"Executable doesn't exist|Cannot connect to the Docker daem
 NO_PROGRAM = re.compile(r"(?:command not found: ([\w.+-]+))|(?:(?:^|[\s:])([\w./+-]+): (?:command )?not found$)|spawn ([\w./+-]+) ENOENT", re.M)
 NO_FILE = re.compile(r"ENOENT[^\n'\"]*['\"]([^'\"\n]+)['\"]|No such file or directory: ['\"]([^'\"\n]+)['\"]|(?:^|[\s:'\"])([^\s:'\"]+)['\"]?: No such file or directory|Cannot find module ['\"]([^'\"\n]+)['\"]|can't open file ['\"]([^'\"\n]+)['\"]", re.M)
 NO_PKG = re.compile(r"Cannot find type definition file for ['\"]([^'\"\n]+)['\"]|Cannot find (?:module|package) ['\"]((?![./])[^'\"\n]+)['\"]")
-def pkg_lost(req, cwd, names):  # o 1º pacote instalado aqui que não está no mesmo lugar do espelho. O Mac mudo conta como falta: repete aqui
-    top = req.get("top") or cwd; at = {top}; d = cwd
+def pkg_here(top, cwd, names):  # [(pacote, onde está instalado aqui)]
+    at = {top}; d = cwd
     while under(d, [top]) and d not in at: at.add(d); d = os.path.dirname(d)
-    if not names or not req.get("mirrorPath"): return ""
     at |= {os.path.join(top, os.path.dirname(f)) for f in (git_out(top, "ls-files", "--", "*/package.json") or "").splitlines()}
-    want = [(n, os.path.relpath(p, top)) for n in sorted(names) for k in ("/".join(n.split("/")[:2 if n[0] == "@" else 1]),) for d in sorted(at) for p in (f"{d}/node_modules/{k}/package.json", f"{d}/node_modules/@types/{k}/package.json") if os.path.isfile(p)]
+    return [(n, os.path.relpath(p, top)) for n in sorted(names) for k in ("/".join(n.split("/")[:2 if n[0] == "@" else 1]),) for d in sorted(at) for p in (f"{d}/node_modules/{k}/package.json", f"{d}/node_modules/@types/{k}/package.json") if os.path.isfile(p)]
+def pkg_lost(req, cwd, names):  # o 1º pacote instalado aqui que não está no mesmo lugar do espelho. O Mac mudo conta como falta: repete aqui
+    want = pkg_here(req.get("top") or cwd, cwd, names) if names and req.get("mirrorPath") else []
     if not want: return ""
     code = "import json, os, sys\nq = json.loads(sys.argv[1]); print(json.dumps([x for x in q['want'] if not os.path.isfile(os.path.join(q['mirror'], x))]))"
     try: gone = json.loads(mac_ssh(None, req["alias"], code, {"mirror": req["mirrorPath"], "want": [p for _, p in want]}, None, native_conf_or_def()["macCheckTimeoutS"]).stdout)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError): return want[0][0]
     return next((n for n, p in want if p in gone), "")
 SECRET_STAYS = "segredo que não vai ao Mac"
+NOT_SENT = "o job chama este programa do PATH do pedido, que não vai ao Mac"
+STAND_IN = '{{ grep -q VH_STAND ~/.local/bin/heavy || exit 127; }} && rm -rf {d} && mkdir -p {d} && for x in {names}; do printf \'#!/bin/sh\\n: > "$0.ran"\\necho "${{0##*/}}: não veio com o job" >&2\\nexit 127\\n\' > {d}/"$x" && chmod +x {d}/"$x" || exit 127; done && '  # no lugar do programa que não foi: outro não responde calado
 CODE_PATH = re.compile(r"(?<![\w.@+/-])[\w.@+/-]+\.(?:py|[cm]?[jt]sx?|rb|php)\b")
 def programs(text, tops): return {os.path.normpath(next((p[len(t) + 1:] for t in tops if p.startswith(t + "/")), p)).lstrip("./") for p in CODE_PATH.findall(text) if not re.search(r"/(?:node_modules|site-packages|\.venv)/", p)}
 def same_program(path, cited): return any(path == c or path.endswith("/" + c) for c in cited)  # citado inteiro, ou só o fim depois de um `cd`
@@ -6565,19 +6581,67 @@ def secret_readers(said, top):  # os programas da pilha de erro em que faltou um
         stack = said[max(said.rfind("Traceback (most", 0, m.start()), m.start() - 8000, 0):m.end()] + said[m.end():][:4000].split("\n\n")[0]
         out |= programs("\n".join(l for l in stack.split("\n") if re.search(r'^\s*(?:File "|at )', l)), [top])
     return out
+# A mensagem de falta pode ser do próprio teste e sair igual nos dois hosts. A fila aprende: verde lá, repetido aqui, verde também e com a mesma mensagem
+def env_clean(said): return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", said)
+def env_line(said, m): return re.sub(r"\d+", "N", re.sub(r"/(?:private/)?(?:tmp|var/folders)/[^\s'\":]+", "<tmp>", said[said.rfind("\n", 0, m.start()) + 1:(said.find("\n", m.end()) + 1 or len(said) + 1) - 1].strip()))[:300]
+def env_file(w, cwd): return os.path.normpath(os.path.join(cwd, os.path.expanduser(w)))
+def env_note(kind, w, top, cwd):  # o nome da mensagem; "": não é falta, ou é de segredo, que nunca é normal. Só conta o que existe aqui
+    if kind == "aviso": return "" if re.search(r"key|token|secret|passw|senha|credential", w, re.I) else f"{kind} {w}"
+    p = env_file(w, cwd)
+    if secret_file(p) or secret_file(w): return ""
+    if kind == "programa": return f"{kind} {w}" if shutil.which(w) or "/" in w and os.path.exists(p) else ""
+    if kind == "pacote": return f"{kind} {w}" if pkg_here(top, cwd, {w}) else ""
+    if not os.path.exists(p): return ""
+    rel = os.path.relpath(p, top) if under(p, [top]) else p; end = os.path.normpath(w)
+    alone = "/" in end and rel != p and not re.search(r"^\.\.|[*?\[\\]", end) and git_out(top, "ls-files", "--", rel) and git_out(top, "ls-files", "-c", "-o", "--", f":(top,glob)**/{end.lstrip('/')}" if not os.path.isabs(end) else rel) == rel  # outro com o mesmo fim: um `cd` no job trocaria um pelo outro
+    return f"{'versionado' if alone else kind} {rel}"
+def env_notes(said, top, cwd):  # {mensagem: quantas vezes saiu}
+    raw, out = {}, {}
+    for kind, rx in (("programa", NO_PROGRAM), ("arquivo", NO_FILE), ("pacote", NO_PKG), ("aviso", NO_ENV)):
+        for m in rx.finditer(said): k = kind, env_line(said, m) if kind == "aviso" else next(filter(None, m.groups())); raw[k] = raw.get(k, 0) + 1
+    for k, n in raw.items():
+        if note := env_note(*k, top, cwd): out[note] = out.get(note, 0) + n
+    return out
+def env_id(who, note): return f"{who}\n{note.split(' ')[0]} {hashlib.sha256(note.encode()).hexdigest()[:16]}"  # o texto não é gravado: pode ter um valor
+def env_normal(job, rc, notes):  # as que já se sabe normais: deste comando, ou do repositório se o arquivo é versionado, e então está no espelho
+    old, now, out = state_json("mac-normal.json"), time.time(), set()
+    for k, n in notes.items():
+        v = next((v for who in (job, job.split(" ")[0]) if (v := old.get(env_id(who, k), {})).get("until", 0) > now), {})
+        if n <= v.get("n", 0) and (v["both"] or not rc): out.add(k)  # um vermelho só vale se o Mac já deu verde com a mensagem
+    return out
+def env_learn(conf, job, here, there):  # verde aqui com estas mensagens. there: as do verde de lá, que este repetiu
+    with Control():
+        now = time.time(); old = {k: v for k, v in state_json("mac-normal.json").items() if v.get("until", 0) > now}
+        for k, n in here.items():
+            both = there.get(k, n + 1) <= n
+            for who in (job, *([job.split(" ")[0]] if both and k.startswith("versionado ") else [])):
+                was = old.get(i := env_id(who, k), {}); old[i] = {"n": n if who == job else min(n, was.get("n", n)), "until": now + conf["macBadH"] * 3600, "both": both or bool(was.get("both")) and was["n"] >= n}
+        save(f"{Q}/mac-normal.json", json.dumps(dict(sorted(old.items(), key=lambda x: -x[1]["until"])[:500])))
+def out_said(me):  # o fim da saída daqui, do mesmo tamanho que o Mac manda
+    text = ""
+    for ext in ("out", "err"):
+        try:
+            with open(f"{OUT}/{me}.{ext}", "rb") as f: f.seek(max(0, os.fstat(f.fileno()).st_size - SAID_TAIL)); text += f.read().decode("utf-8", "replace") + "\n"
+        except OSError: pass
+    return env_clean(text)
+SAID_TAIL = 256 << 10
+MAC_NOTES = [None]  # do último verde de lá que não valeu: (saída, pedido, pasta, home)
+def said_here(said, req, home):  # a saída de lá com os caminhos daqui
+    said = mac_unmap(env_clean(said).encode("utf-8", "replace"), req).decode("utf-8", "replace") if req.get("mirrorPath") else env_clean(said)
+    return re.sub(re.escape(home) + r"(?=/)", lambda _: HOME, said) if home else said
 def mac_env_why(rc, said, req, cwd, home=""):  # a falha é do ambiente do Mac, e não do teste: o que falta lá existe aqui. rc 0: verde que passou por cima de uma falta não vale
-    said = mac_unmap(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", said).encode("utf-8", "replace"), req).decode("utf-8", "replace") if req.get("mirrorPath") else said
-    if home: said = re.sub(re.escape(home) + r"(?=/)", lambda _: HOME, said)
+    said = said_here(said, req, home); top = req.get("top") or cwd
+    usual = env_normal(req["written"], rc, env_notes(said, top, cwd)) if req.get("written") else set(); known = lambda kind, w: bool(usual) and env_note(kind, w, top, cwd) in usual
     for m in NO_PROGRAM.finditer(said):
         w = next(filter(None, m.groups()))
-        if shutil.which(w) or "/" in w and os.path.exists(os.path.join(cwd, w)): return f"{os.path.basename(w)}: programa que falta no Mac"
+        if (shutil.which(w) or "/" in w and os.path.exists(os.path.join(cwd, w))) and not known("programa", w): return f"{os.path.basename(w)}: programa que falta no Mac"
     for m in NO_FILE.finditer(said):
-        w = next(filter(None, m.groups())); p = os.path.normpath(os.path.join(cwd, os.path.expanduser(w)))
-        if os.path.exists(p) and not under(p, [f"{req.get('top')}/.git"]) and p not in ("/", cwd): return f"{w.replace(HOME, '~', 1)}: {SECRET_STAYS}" if secret_file(p) else f"{w}: existe aqui e falta no Mac"
-    if lost := pkg_lost(req, cwd, {m[1] or m[2] for m in NO_PKG.finditer(said)}): return f"{lost}: pacote que existe aqui e falta no Mac"
+        w = next(filter(None, m.groups())); p = env_file(w, cwd)
+        if os.path.exists(p) and not under(p, [f"{req.get('top')}/.git"]) and p not in ("/", cwd) and not known("arquivo", w): return f"{w.replace(HOME, '~', 1)}: {SECRET_STAYS}" if secret_file(p) else f"{w}: existe aqui e falta no Mac"
+    if lost := pkg_lost(req, cwd, {w for m in NO_PKG.finditer(said) if not known("pacote", w := m[1] or m[2])}): return f"{lost}: pacote que existe aqui e falta no Mac"
     if rc in (126, 127, 255): return f"o Mac não conseguiu rodar (código {rc})"
     if rc and (m := PORT_BUSY.search(said)): return PORT_WHY
-    if rc and (m := NO_ENV.search(said)): return f"falta algo no Mac ({m[0].strip(' :')[:60]})"
+    if rc and (m := next((m for m in NO_ENV.finditer(said) if not known("aviso", env_line(said, m))), None)): return f"falta algo no Mac ({m[0].strip(' :')[:60]})"
     return ""
 PORT_WHY = "a porta estava ocupada no Mac"
 MAC_SAID = [""]  # por que a ida não valeu; "": valeu
@@ -6736,7 +6800,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             data = (load(me) or {}).get("mac")
             with Control(): enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, None, {**ex, "macBack": True, "mac": data}); write_order([str(me)] + [p for p in read_order() if p != str(me)])
             env_fails += 1
-            if why.endswith(SECRET_STAYS):
+            if MAC_NOTES[0]: dd["tee"] = True  # guarda a saída daqui mesmo sem dedupe: ela diz se a mensagem é normal
+            if why.endswith((SECRET_STAYS, NOT_SENT)) or MAC_NOTES[0]:  # outra ida daria a mesma mensagem: quem diz se ela é normal é a execução daqui
                 with Control(): mark_native(me, mac=None, macWhy=why)
             elif env_fails < 2: again_later(why)
             else:  # falhou lá duas vezes por ambiente: este job termina aqui
@@ -6883,6 +6948,13 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     fd, held = None, []
                     continue
                 if lease: lease.end(128 - rc if rc < 0 else rc, peak, cpu_s / max(time.time() - t0, 1)); lease = None
+                job = verify[0] if verify else ((d_run.get("mac") or {}).get("job") if conf else None)
+                if job and rc == 0:
+                    try:
+                        cwd = d_run.get("cwd") or os.getcwd(); top = git_out(cwd, "rev-parse", "--show-toplevel") or cwd; n_ = verify and MAC_NOTES[0]
+                        if here := env_notes(out_said(me), top, cwd): env_learn(conf, job, here, env_notes(said_here(n_[0], n_[1], n_[3]), top, cwd) if n_ else {})
+                        if verify and MAC_NOTES[0] and not mac_env_why(0, *MAC_NOTES[0]): brake_log("mac-normal", me, f"a mensagem também sai aqui, com verde: {verify[1]}"); mac_mark(conf, job); verify = None
+                    except Exception: pass  # aprender é extra: a marca de sempre vale
                 if verify: mac_mark(conf, verify[0], verify[1] if rc == 0 else None)  # passou aqui e falhou lá: espera macBadH para tentar o Mac de novo
                 if dd.get("measure"): dd["measure"].join(5)
                 if not (load(me) or {}).get("invalid"): record(load(me) or {}, peak, cpu_s, int(time.time() - t0), rc)  # medida inválida não ensina

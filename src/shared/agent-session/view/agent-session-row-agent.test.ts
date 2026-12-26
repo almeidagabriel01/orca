@@ -65,8 +65,14 @@ describe('rows of a chat that switched agents', () => {
     expect(texts[0]).toContain('Codex')
   })
 
+  it('reads the agent of an older page without its switch from its provider rows', () => {
+    const page = [warning(1), { ...sent(2), itemId: 'codex:thread:turn:0' }]
+    const rows = withNativeChatCutTurnNotices(page, { agentName: 'Claude' })
+    expect(rows.map(agentOfRow)).toEqual(['codex', 'codex'])
+  })
+
   it('leaves a chat that never switched untouched', () => {
-    const rows = [warning(1), sent(2)]
+    const rows = [warning(1), { ...sent(2), itemId: 'claude:session:uuid' }]
     expect(withNativeChatCutTurnNotices(rows, { agentName: 'Claude' })).toBe(rows)
   })
 })

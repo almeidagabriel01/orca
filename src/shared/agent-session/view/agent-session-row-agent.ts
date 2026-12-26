@@ -1,3 +1,5 @@
+import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
+import { agentHostName } from '../../agent-launch/catalog/agent-host-name'
 import type { AgentJournalRenderItem } from '../journal/agent-session-journal-types'
 import { readAgentJournalTurn } from '../lifecycle/records/agent-session-turn-record'
 
@@ -7,13 +9,23 @@ function agentSwitch({ body }: AgentJournalRenderItem): AgentSwitch | undefined 
   return body.kind === 'status' ? (body.harnessSwitch ?? body.agentSwitch) : undefined
 }
 
-/** The agent the chat ran at each row, by index; null for a chat that never switched. */
+function agentOfKey({ itemId }: AgentJournalRenderItem): string | undefined {
+  const [provider, agent] = itemId.split(':', 2)
+  return provider === 'legacy' ? agent : provider === 'orca' ? undefined : provider
+}
+
+/** The agent the chat ran at each row, by index; null when every row is the current agent's. */
 export function agentSessionRowAgents(
-  items: readonly AgentJournalRenderItem[]
+  items: readonly AgentJournalRenderItem[],
+  currentAgentName: string | undefined
 ): readonly string[] | null {
   let agent = items.map(agentSwitch).find((row) => row !== undefined)?.fromAgent
   if (agent === undefined) {
-    return null
+    // An older page can hold no switch; its provider rows still name the agent.
+    agent = items.map(agentOfKey).find((known) => known !== undefined)
+    if (agent === undefined || !isTuiAgent(agent) || agentHostName(agent) === currentAgentName) {
+      return null
+    }
   }
   return items.map((item) => (agent = agentSwitch(item)?.toAgent ?? agent!))
 }

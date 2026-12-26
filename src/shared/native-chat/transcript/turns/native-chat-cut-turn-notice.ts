@@ -240,7 +240,7 @@ export function withNativeChatCutTurnNotices(
   const rows = rowsBesideStreamedText(items)
   let placed = placedNotices.get(rows)
   if (!placed || placed.agentName !== context.agentName) {
-    const agents = agentSessionRowAgents(rows)
+    const agents = agentSessionRowAgents(rows, context.agentName)
     const after = cutTurnNoticesAfter(rows, agents, context)
     placed = { agentName: context.agentName, after, agents }
     placedNotices.set(rows, placed)

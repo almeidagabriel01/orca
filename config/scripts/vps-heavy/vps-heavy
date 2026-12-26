@@ -3667,8 +3667,10 @@ def run_on_mac(conf):  # o botão "Run on Mac", direto do que o Orca deste host 
         try: row = con.execute("select json_extract(payload, '$.jobScheduler.offloadEnabled') from profile_state_documents where domain = 'settings'").fetchone()
         finally: con.close()
         on = bool(row and row[0])  # ausente: desligado, como o app mostra
-        if on is not last: save(seen, json.dumps(on))
     except Exception: on = last is True  # ilegível: o último estado lido; nunca lido: nada sai
+    else:
+        try: on is last or save(seen, json.dumps(on))
+        except OSError: pass  # disco cheio: vale o que acabou de ler
     BUTTON.update(base=base, t=time.time(), on=on)
     return on
 def with_button(conf):
@@ -6738,6 +6740,7 @@ def proxy(me, req, notice, auto=False):  # auto: ida da fila; o par morre com es
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)  # antes do ssh: um sinal no meio não o deixa sem dono
     with Control():
         if (load(me) or {}).get("status") == "canceled": return 143
+        if auto and not native_conf_or_def()["offload"]: return None  # desligado depois do preparo
         d.update(status="moved", movedAt=int(time.time()), slot=None, extra=False, movedTo={"peer": req["peer"], "alias": req["alias"], "hostname": req["hostname"], "back": True, "pair": pair})  # back: este wrapper entende o pedido de volta
         save_job(d); write_order([p for p in read_order() if p != str(me)])
     if notice: print(f"heavy: movido para {req['peer']}, reiniciado", file=sys.stderr, flush=True)
@@ -7140,7 +7143,9 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                         try: hold_link(hold["cwd"], hold["label"], me)
                         except Exception: pass
                     else: enqueue(me, start_t, os.getcwd(), " ".join(argv), group, argv, moved_from, {**ex, "asker": asker, **({"macBackAt": time.time()} if called else {})})
-                    if called: is_fast(load(me) or {}) or write_order([sme] + [p for p in read_order() if p != sme]); rm(f"{MOVE}/{me}.back")  # na frente, para tomar a vaga que o chamou
+                    if called:  # na frente, para tomar a vaga que o chamou; se foi o botão, na ordem de chegada
+                        rest = [p for p in read_order() if p != sme]; at = 0 if native_conf_or_def()["offload"] else next((i for i, p in enumerate(rest) if (load(p) or {}).get("queuedAt", 0) > start_t), len(rest))
+                        is_fast(load(me) or {}) or write_order([*rest[:at], sme, *rest[at:]]); rm(f"{MOVE}/{me}.back")
                     lane = (load(me) or {}).get("lane") or ""
                     dedupe_enqueue(me, dd)
                     break

@@ -2,7 +2,7 @@
 o que espera no Mac volta, o que já roda lá termina, e o pedido direto do dono (move-host) segue valendo. Religar vale na hora.
 Sem rede e sem Orca: o `ssh` falso roda o lado do Mac aqui, e o banco do perfil do Orca é de mentira.
 Uso: python3 mac-botao.py [caminho do vps-heavy]"""
-import json, os, runpy, shutil, sqlite3, subprocess, sys, tempfile, time
+import json, os, runpy, shutil, signal, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
 from mac_passada import passada
 
@@ -85,6 +85,9 @@ def main(t):
     orca.button(True); ok("com Orca, o botão ligado vale acima do native.json", offload() is True); conf_file.write_text(json.dumps(native))
     orca.button(False); ok("botão desligado", offload() is False)
     ok("e no caminho de quem não usa a fila do Orca também", s["native_conf_or_def"]()["offload"] is False)
+    orca.button(True); offload(); orca.button(False); grava = s["save"]
+    def cheio(p, x): raise OSError(28, "disco cheio")
+    s["save"] = cheio; ok("disco cheio: vale o botão lido agora, não a cópia velha", offload() is False); s["save"] = grava
     orca.button(True); orca.close(); wal = Path(f"{orca.db}-wal")
     ok("Orca fechado: vale o último estado gravado", not wal.exists() and offload() is True)
     ok("e a leitura não deixa arquivo no perfil dele", not wal.exists())
@@ -133,7 +136,12 @@ def main(t):
     prep, s["mac_prep"] = s["mac_prep"], lambda *a: (conf(False), {"target": {"x": 1}, "lock": lock})[1]
     conf(True); r = s["move_target"]("4242", d["argv"], {"mirror": True, "auto": True}); ok("desligado no fim do preparo: não sai", r == (None, None) and s["PREP_WHY"][0] == OFF, (r, s["PREP_WHY"]))
     lock = os.open(t / "trava", os.O_CREAT | os.O_RDWR); conf(True); r = s["move_target"]("4242", d["argv"], {"mirror": True}); ok("e o do dono sai", r[0] == {"x": 1}, r)
-    s["mac_prep"], s["save"] = prep, salvo; (state / "jobs/4242.json").unlink()
+    s["mac_prep"], s["save"] = prep, salvo
+    job(argv=["true"], command="true"); sinais = {n: signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}; conf(False)
+    r = s["proxy"]("4242", {"peer": "mac", "alias": "mac-fake", "hostname": "mac-fake", "cwd": str(repo)}, False, True)
+    for n, f in sinais.items(): signal.signal(n, f)
+    ok("desligado entre o preparo e o lançamento: não sai", r is None and json.loads((state / "jobs/4242.json").read_text())["status"] == "waiting", r)
+    (state / "jobs/4242.json").unlink()
 
     # de ponta a ponta: uma vaga em cada host, a daqui ocupada
     orca.button(True); procs = []
@@ -148,10 +156,12 @@ def main(t):
     free = lambda n: (mark / f"solta-{n}").touch()
     try:
         run("vaga", "fica", here=True); ok("a VPS está cheia", until(lambda: where("vaga") == str(repo), 30), err("vaga"))
+        x = run("antes", here=True); ok("outro já espera aqui", until(lambda: str(x.pid) in s["read_order"](), 30), err("antes"))
         a = run("roda", "fica"); ok("ligado: vai sozinho e roda no Mac", until(lambda: where("roda") and where("roda") != str(repo), 60), (me(a), err("roda")))
         b = run("espera"); ok("o seguinte espera na fila do Mac", until(lambda: macjob(b).get("status") == "waiting" and me(b).get("macWaitAt"), 60), (me(b).get("macWhy"), me(b).get("lastWait"), err("espera")))
         orca.button(False)
         ok("desligado: ele volta, com a VPS ainda cheia", until(lambda: me(b).get("status") == "waiting" and not macjob(b), 40), (me(b), macjob(b), err("espera")))
+        ok("e entra atrás de quem já esperava", until(lambda: s["read_order"]() == [str(x.pid), str(b.pid)], 10), (x.pid, b.pid, s["read_order"]()))
         c = run("novo"); ok("desligado: o que entra agora espera aqui, com o motivo", until(lambda: me(c).get("macWhy") == OFF, 30), (me(c), err("novo")))
         time.sleep(6); ok("e nenhum dos dois foi", not macjob(b) and not macjob(c) and me(b).get("status") == me(c).get("status") == "waiting" and not where("espera") and not where("novo"), (me(b), me(c)))
         ok("o que já rodava no Mac segue lá", a.poll() is None and macjob(a).get("status") == "running", macjob(a))

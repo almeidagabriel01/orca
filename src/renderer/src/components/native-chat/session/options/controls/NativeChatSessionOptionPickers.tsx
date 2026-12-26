@@ -200,7 +200,16 @@ function SessionOptionPopover(props: {
   }
 
   const accountSection = (agent: string): React.ReactNode =>
-    account?.section(agent, { close: () => setOpen(false), notePick: focusReturn.notePick })
+    account ? (
+      <>
+        {account.section(agent, { close: () => setOpen(false), notePick: focusReturn.notePick })}
+        {harnessSwitch || model !== UNREPORTED_MODEL ? (
+          <div className="shrink-0 px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground">
+            {t('components.native-chat.composer.model', 'Model')}
+          </div>
+        ) : null}
+      </>
+    ) : null
 
   return (
     <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>

@@ -30,23 +30,25 @@ export function NativeChatAccountSection({
       aria-label={title}
       aria-busy={view.read === 'loading' || switching || undefined}
       data-native-chat-accounts=""
-      className="scrollbar-sleek max-h-44 shrink-0 overflow-y-auto border-b border-border p-1"
+      className="shrink-0 border-b border-border p-1"
     >
-      <div className="px-1.5 pt-0.5 pb-1 text-xs text-muted-foreground">{title}</div>
-      {view.read === 'loading' ? (
-        <div role="status" className="px-1.5 py-1 text-xs text-muted-foreground">
-          {t('components.native-chat.account.loading', 'Loading accounts…')}
-        </div>
-      ) : null}
-      {view.rows.map((row) => (
-        <AccountRow
-          key={row.value}
-          row={row}
-          current={picked && row.value === view.value}
-          choosable={view.choosable && !switching}
-          onPick={() => onPick(row)}
-        />
-      ))}
+      <div className="scrollbar-sleek max-h-50 overflow-y-auto">
+        <div className="px-1.5 pt-0.5 pb-1 text-xs text-muted-foreground">{title}</div>
+        {view.read === 'loading' ? (
+          <div role="status" className="px-1.5 py-1 text-xs text-muted-foreground">
+            {t('components.native-chat.account.loading', 'Loading accounts…')}
+          </div>
+        ) : null}
+        {view.rows.map((row) => (
+          <AccountRow
+            key={row.value}
+            row={row}
+            current={picked && row.value === view.value}
+            choosable={view.choosable && !switching}
+            onPick={() => onPick(row)}
+          />
+        ))}
+      </div>
       {view.read === 'failed' ? (
         <div
           role="status"
@@ -80,7 +82,12 @@ function AccountRow({
   const description = row.agySelect ? undefined : row.description
   const content = (
     <>
-      {row.nineRouter ? <NineRouterIcon size={14} className="shrink-0" /> : null}
+      {/* Wrapped: a button pads itself for an icon that is its direct child. */}
+      {row.nineRouter ? (
+        <span className="flex shrink-0">
+          <NineRouterIcon size={14} />
+        </span>
+      ) : null}
       <span className="max-w-[60%] shrink-0 truncate">{row.label}</span>
       {row.isDefault ? <AccountDefaultBadge /> : null}
       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={description}>
@@ -97,7 +104,7 @@ function AccountRow({
       </span>
     </>
   )
-  const className = 'flex h-8 w-full items-center gap-1.5 rounded-md px-1.5 text-sm'
+  const className = 'flex h-8 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-sm'
   if (!choosable) {
     return (
       <div aria-current={current || undefined} className={className}>

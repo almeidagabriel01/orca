@@ -79,7 +79,9 @@ export function NativeChatSessionOptionPickerTrigger({
               ) : null}
               <span className="truncate text-chat-foreground">{props.modelLabel}</span>
               {props.optionsLabel ? <span className="shrink-0">{props.optionsLabel}</span> : null}
-              {hasAccount ? <AccountName name={props.accountLabel} className="max-w-32" /> : null}
+              {hasAccount ? (
+                <AccountName name={props.accountLabel} afterModel className="max-w-32" />
+              ) : null}
               <ChevronDown className="size-3 shrink-0" />
             </span>
             <span data-composer-compact-icon aria-hidden className="-mx-0.5 hidden shrink-0">
@@ -132,14 +134,16 @@ export function NativeChatSessionOptionPickerTrigger({
 
 function AccountName({
   name,
+  afterModel = false,
   className
 }: {
   name: string | null | undefined
+  afterModel?: boolean
   className: string
 }): React.JSX.Element {
   return name ? (
     <span className={cn('truncate', className)}>
-      <span aria-hidden>· </span>
+      {afterModel ? <span aria-hidden>· </span> : null}
       {name}
     </span>
   ) : (

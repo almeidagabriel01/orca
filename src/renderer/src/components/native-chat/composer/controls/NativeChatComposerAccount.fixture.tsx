@@ -156,6 +156,14 @@ function Composer({
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const found = async (
+  read: () => HTMLElement | null | undefined
+): Promise<HTMLElement | null | undefined> => {
+  for (let tries = 0; tries < 80 && !read(); tries += 1) {
+    await wait(50)
+  }
+  return read()
+}
 const antigravityAccount = (id: string, displayName: string) => ({
   id,
   displayName,
@@ -184,13 +192,18 @@ function composer(
   const list = <T,>(value: T) =>
     lists === 'ready'
       ? async () => value
-      : () => (lists === 'failed' ? Promise.reject(new Error('fixture')) : new Promise<T>(() => {}))
+      : () =>
+          lists === 'failed' ? Promise.reject(new Error('fixture')) : wait(3000).then(() => value)
   return defineFixture({
     width,
     store: { rateLimits: fixtureCodexUsage(Date.now()) },
     setup: () => {
       const { claude, codex } = fixtureCodexAccounts
-      const one = { ...codex, accounts: codex.accounts.slice(0, 1), systemDefault: undefined }
+      const one = {
+        ...codex,
+        accounts: codex.accounts.slice(0, 1),
+        systemDefault: codex.systemDefault && { ...codex.systemDefault, hasAuth: false }
+      }
       window.api.claudeAccounts.list = list(claude)
       window.api.codexAccounts.list = list(state.single ? one : codex)
       const call = window.api.runtime.call
@@ -211,15 +224,18 @@ function composer(
     },
     render: () => <Composer {...state} />,
     interact: async (frame) => {
-      await wait(200)
+      await wait(400)
       if (!tab) {
         return
       }
-      frame.querySelector<HTMLElement>('[aria-haspopup="dialog"]')?.click()
-      await wait(150)
-      const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
-      tabs.find((item) => item.getAttribute('aria-label')?.includes(tab))?.click()
-      await wait(300)
+      ;(await found(() => frame.querySelector('[data-composer-control="model"] button')))?.click()
+      if (lists !== 'loading') {
+        // A list the loading fixture still holds back is shared with this one.
+        await found(() => (frame.querySelector('.animate-spin') ? null : frame))
+      }
+      const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
+      ;(await found(() => tabs().find((item) => item.ariaLabel?.includes(tab))))?.click()
+      await wait(800)
       await after?.()
     }
   })
@@ -228,7 +244,7 @@ function composer(
 const pickAccount = async (name: string): Promise<void> => {
   const rows = document.querySelectorAll<HTMLElement>('[data-native-chat-accounts] button')
   ;[...rows].find((row) => row.textContent?.includes(name))?.click()
-  await wait(300)
+  await wait(500)
 }
 
 export const closed = composer({ choice: 'personal' })
@@ -253,5 +269,5 @@ export const nineRouter = composer({ choice: '9router' }, { tab: 'Claude' })
 /** Picking an account mid-turn asks before it stops the turn; the menu is gone by then. */
 export const stopAndSwitch = composer(
   { choice: 'personal', busy: true },
-  { tab: 'Claude', after: () => pickAccount('me@example.com') }
+  { tab: 'Claude', after: () => pickAccount('side') }
 )

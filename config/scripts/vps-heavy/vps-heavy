@@ -3909,9 +3909,8 @@ try:
     net["getS"] = round(time.time() - t0, 2)
     if not os.path.isdir(os.path.join(mirror, ".git")):
         shutil.rmtree(mirror, ignore_errors=True)
-        if clone: r = subprocess.run(["git", "clone", "-q", "--no-checkout", clone, mirror], capture_output=True, text=True)
-        else: r = subprocess.run(["git", "init", "-q", mirror], capture_output=True, text=True); git("remote", "add", "origin", q["origin"])
-        if r.returncode: stop(5, "clone: " + r.stderr.strip())
+        if clone and subprocess.run(["git", "clone", "-q", "--no-checkout", clone, mirror], stdout=2).returncode: shutil.rmtree(mirror, ignore_errors=True); clone = None  # sumiu ou está quebrado
+        if not clone: os.makedirs(mirror, exist_ok=True); git("init", "-q"); git("remote", "add", "origin", q["origin"])
     busy = os.open(os.path.join(mirror, ".git", "vh-busy"), os.O_CREAT | os.O_RDWR, 0o644)
     try: fcntl.flock(busy, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError: stop(4, "espelho em uso por um job que segue rodando")
@@ -3920,19 +3919,27 @@ try:
     git("remote", "set-url", "origin", q["origin"])
     with open(os.path.join(mirror, ".git", "info", "exclude"), "w") as f: f.write(q.get("exclude", ""))
     bundle = os.path.join(tmp, "head.bundle")
-    def want(shas, code=5):  # só os commits que faltam, pelo sha: buscar refs/* do clone quebra no APFS (refs que diferem só na caixa)
-        err = ""
-        for src in ([clone] if clone else []) + sibs + ["origin"]:
+    def fetch(shas):  # None: vieram; senão, o que cada fonte respondeu. Só pelo sha: buscar refs/* do clone quebra no APFS (refs que diferem só na caixa)
+        said = [] if clone else ["clone do Mac: " + ("trava ocupada" if busy_lock and q["clone"] else "não há")]
+        for name, src in ([("clone do Mac", clone)] if clone else []) + [("espelho " + x.split(os.sep)[-2], x) for x in sibs] + [("origin", "origin")]:
             up = ["--upload-pack", "git -c uploadpack.allowAnySHA1InWant=true upload-pack"] if src != "origin" else []
             t0 = time.time()
             r = subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", *up, src, *shas], capture_output=True, text=True)
             if not r.returncode:
                 if src == "origin": net["originS"] = round(time.time() - t0, 2)
-                return
-            err = r.stderr.strip()
-        stop(code, "git fetch: commits que faltam (" + " ".join(x[:10] for x in shas[:3]) + ") nem no clone do Mac nem no origin: " + err)
+                return None
+            said.append(name + ": " + (r.stderr.strip().splitlines() or ["código " + str(r.returncode)])[0])
+        return "; ".join(said)
+    def want(shas):
+        said = fetch(shas)
+        if said: lack("git fetch: faltam commits (" + " ".join(x[:10] for x in shas[:3]) + ") no espelho: " + said, shas)
+    def lack(why, tried=()):  # 6: a VPS manda de novo, e só deixa de fora o que este espelho prova agora que tem, com a história inteira
+        if q.get("full"): stop(6, why)
+        out = [subprocess.run(["git", "-C", mirror, *a], capture_output=True, text=True) for a in (["for-each-ref", "--count=300", "--sort=-committerdate", "--format=%(objectname)"], ["rev-parse", "--verify", "-q", "HEAD"])]
+        print(json.dumps({"have": [x for r in out if not r.returncode for x in r.stdout.split()] + [x for x in set(q["refs"].values()) if x not in tried and not fetch([x])]}))
+        stop(6, why)
     if q.get("base") and subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["base"]], capture_output=True).returncode:
-        want([q["base"]], 6)  # 6: a VPS manda o bundle inteiro (o Mac não alcança o origin)
+        want([q["base"]])
     if os.path.exists(bundle):
         bref = q.get("bref") or "HEAD"
         if subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, bref], capture_output=True).returncode:
@@ -3942,8 +3949,9 @@ try:
                     if not l.strip(): break
                     if l.startswith(b"-"): pre.append(l[1:41].decode())
             pre = [x for x in pre if subprocess.run(["git", "-C", mirror, "cat-file", "-e", x + "^{commit}"], capture_output=True).returncode]
-            if pre: want(pre, 6)  # 6: o espelho que tinha estes commits sumiu; a VPS manda sem contar com ele
-            git("fetch", "-q", "--no-tags", bundle, bref)
+            if pre: want(pre)
+            r = subprocess.run(["git", "-C", mirror, "fetch", "-q", "--no-tags", bundle, bref], capture_output=True, text=True)
+            if r.returncode: lack("git fetch do pacote: " + r.stderr.strip())  # commit pela metade aqui
     elif subprocess.run(["git", "-C", mirror, "cat-file", "-e", q["head"]], capture_output=True).returncode:
         want([q["head"]])
     git("checkout", "-qf", "--detach", q["head"], again=True)  # 22/12/2026: "unable to write new index file" uma vez, com 78 GB livres
@@ -5081,6 +5089,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
             try: z("bundle", "create", "-q", bundle, src["bref"], *(["--not", *known] if known else []))
             finally:
                 if not same: z("update-ref", "-d", src["bref"])
+            if src.get("full") and (n := os.path.getsize(bundle)) > conf["macMaxMB"] << 20: raise ValueError(f"{src['full']}; mandar daqui tudo que falta dá {n >> 20} MB, mais que macMaxMB")
             t.add(bundle, "head.bundle")
         for p in here: t.add(os.path.join(top, p), "files/" + p, recursive=False)
         for p, f in sorted(src["files"].items()): t.add(f, "extra" + p, filter=no_cache)
@@ -5271,17 +5280,22 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
     if src["getS"] > min((v["s"] for k, v in state_json("mac-setup.json").items() if k.startswith(src["key"] + "/s")), default=0):
         get = try_lock(f"{Q}/mirror-{src['key']}-get.lock")
         if get is None: os.close(lock); PREP_WHY[0] = FETCHING; return None
-    limit, plain = prep_limit(conf, src, key), src["have"]
-    src = {**src, "have": [*plain, *mac_heads(src["key"])]}  # os espelhos já têm o que receberam
+    limit = prep_limit(conf, src, key)
+    src = {**src, "have": [*src["have"], *mac_heads(src["key"])]}  # os espelhos já têm o que receberam
     try:
       pairs = mac_subs(src, MIRROR_MARK)
-      for full in (False, True):  # o Mac não alcançou a base no origin ou um espelho sumiu (código 6): manda o bundle inteiro daqui
-        if full: src = {**src, "full": True, "base": None, "have": plain}
+      for full in (False, True):  # código 6: faltou lá um commit com que o pacote contava (lista velha, clone travado, espelho sumido, sem origin)
+        if full:  # nenhuma lista guardada: só fica fora o que o espelho provou ter agora
+            try: sure = json.loads(out.decode(errors="replace").strip().splitlines()[-1])["have"]
+            except (ValueError, IndexError, KeyError): sure = []
+            repos = state_json("mac-repos.json")
+            if repos.pop(repo_key(src["url"]), None): save(f"{Q}/mac-repos.json", json.dumps(repos))
+            src = {**src, "full": prep_error(err.decode(errors="replace")) or "faltam commits no Mac", "base": None, "have": sure}
         with tempfile.TemporaryFile() as pack:
             deleted, refs = mac_pack(conf, src, pack)
             pack.seek(0)
             arg = {"root": conf["macMirrorRoot"], "key": key, "name": os.path.basename(repo_key(src["url"])), "clone": src["clone"],
-                   "origin": src["url"], "head": src["head"], "base": src.get("base"), "bref": src.get("bref"), "refs": refs, "deleted": deleted, "install": src["install"],
+                   "origin": src["url"], "head": src["head"], "base": src.get("base"), "full": bool(src.get("full")), "bref": src.get("bref"), "refs": refs, "deleted": deleted, "install": src["install"],
                    "locks": conf["macLocks"], "docker": src["docker"],
                    "subs": [(a, b.replace(MIRROR_MARK, "")) for a, b in pairs], "rx": subs_rx(pairs), "exclude": excludes(src["top"]), "dirs": src["dirs"], "links": [x for x in src["venvs"].items() if not under(x[0], [src["top"], os.path.realpath(src["top"])])], "dockerWait": conf["macDockerWaitS"],
                    "days": conf["macMirrorDays"], "keep": conf["macMirrorKeep"], "maxGB": conf["macMirrorMaxGB"], "diskShare": conf["macMirrorDiskShare"], "using": mirrors_busy(), "sim": src["sim"], "timeout": limit}
@@ -5308,7 +5322,7 @@ def mac_mirror(conf, src, me=None):  # me: a fila mandou este job, e o preparo p
                 if e.get("venv"): mac_mark(conf, "venv " + e["stamp"], VENV_BAD)
         print(f"vps-heavy: preparo no Mac falhou ({why}); seguindo na VPS", file=sys.stderr, flush=True)
         decision_write({"t": int(time.time()), "pid": os.getpid(), "code": "mac-prep", "repo": repo_key(src["url"]), "why": why, "cmd": " ".join(src["argv"])[:80]})
-        if rc not in (4, 7): prep_note(src, t0, why)  # 4: trava ou espelho ocupado, não é defeito do repositório
+        if rc not in (4, 6, 7) and (rc is not None or not isinstance(e, (ValueError, subprocess.CalledProcessError))): prep_note(src, t0, why)  # não é defeito do repositório, e os outros jobs dele seguem indo: 4, trava ou espelho ocupado; 6, commits deste job; sem código, pacote que não saiu daqui
         setup = state_json("mac-setup.json")
         if setup.get(key, {}).pop("head", None): save(f"{Q}/mac-setup.json", json.dumps(setup))  # espelho sumiu: o próximo envio manda tudo
         os.close(lock); return None

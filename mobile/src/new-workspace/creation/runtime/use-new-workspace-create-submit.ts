@@ -1,3 +1,4 @@
+import { chatPaneKey } from '../../../../../src/shared/agent-session/view/chat-pane-address'
 import type { RepoChoices } from '../workspace-create-params'
 import { settingsRead } from '../../../settings/mobile-settings-read-operations'
 import {
@@ -118,6 +119,7 @@ export function useNewWorkspaceCreateSubmit(args: {
 
   /** Opens the created workspace; in the cloud, only once its chat exists. */
   async function open(created: CreatedWorkspace, notice?: CreatedWorkspaceWarning): Promise<void> {
+    let paneKey: string | undefined
     if (args.cloud?.on) {
       setCreating(true)
       const started = await args.cloud.startChat(created)
@@ -126,12 +128,15 @@ export function useNewWorkspaceCreateSubmit(args: {
         args.transitionDrawer('form')
         return
       }
+      paneKey = chatPaneKey(started.sessionId)
     }
     args.onClose()
     args.onCreated(
       created.worktreeId,
       created.name,
-      createdWorkspaceWarning(created.warning, notice)
+      createdWorkspaceWarning(created.warning, notice),
+      undefined,
+      paneKey
     )
   }
 

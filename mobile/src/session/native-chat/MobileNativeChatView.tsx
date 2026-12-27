@@ -7,7 +7,7 @@ import { MobileBotCardContexts } from './transcript/bot-cards/MobileBotCardConte
 import type { MobileNativeChatViewProps } from './mobile-native-chat-view-props'
 import { useMobileNativeChatItemNavigation } from './transcript/viewport/use-mobile-native-chat-item-navigation'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
-import { useCallback, useContext, useMemo } from 'react'
+import { useCallback, useContext, useEffect, useMemo } from 'react'
 import { MobileNativeChatBotIdentityContext } from './mobile-native-chat-bot-identity'
 import { nativeChatTaskListPredecessors } from '../../../../src/shared/native-chat/input/task-lists/native-chat-task-list-history'
 import {
@@ -171,6 +171,12 @@ export function MobileNativeChatView({
     turnLive: agentWorking === true
   })
   const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier } = tail
+  const bringing = cloudChat?.bringing === true
+  useEffect(() => {
+    if (bringing) {
+      jumpToTail()
+    }
+  }, [bringing, jumpToTail])
 
   const hasAttachments = Boolean(attachments?.length || structured?.files.length || isAttaching)
   const {

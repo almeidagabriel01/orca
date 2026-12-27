@@ -58,9 +58,14 @@ export function hostNewWorktreeSessionRoute(
   hostId: string,
   worktreeId: string,
   worktreeName: string,
-  warning?: CreatedWorkspaceWarning
+  warning?: CreatedWorkspaceWarning,
+  /** The chat to open on, where the workspace also has a terminal. */
+  paneKey?: string
 ): `/h/${string}/session/${string}?${string}` {
   const params = new URLSearchParams({ name: worktreeName, created: '1' })
+  if (paneKey) {
+    params.set('paneKey', paneKey)
+  }
   const hostText = warning?.text?.trim() ?? ''
   const said = [hostText, warning?.setupNeedsNewerHost ? createdSetupNeedsNewerHostLine() : '']
     .filter(Boolean)

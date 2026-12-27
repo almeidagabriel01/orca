@@ -27,6 +27,8 @@ const SESSIONS_PAGE = 'https://claude.ai/code'
 export type MobileCloudChat = {
   bar: ReactElement | null
   notice: ReactElement | null
+  /** Someone asked for the result, whose card sits at the chat's end. */
+  bringing: boolean
   /** A session that isn't there takes no message. */
   sendDisabled: boolean
 }
@@ -327,6 +329,7 @@ export function useMobileCloudChat({
         />
       ) : null,
     notice,
+    bringing: held !== null,
     sendDisabled: lost && cloud?.sessionMissing === true
   }
 }

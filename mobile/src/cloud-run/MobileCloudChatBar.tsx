@@ -55,7 +55,7 @@ export function MobileCloudChatBar({
 const stylesSheet = themedStyleSheet((colors) => ({
   bar: {
     ...chatCardSurface(colors),
-    marginHorizontal: spacing.md,
+    marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,

@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement } from 'react'
 import { View } from 'react-native'
+import { spacing } from '../../../../theme/mobile-theme'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { tuiAgentDisplayName } from '../../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import type { MobileNativeChatLiveLine as LiveLine } from '../turn-state/use-mobile-native-chat-turn-disclosure'
@@ -44,7 +45,9 @@ export function mobileNativeChatListFooter(args: {
       {args.waitingRows.map((row) => (
         <Fragment key={row.item.id}>{args.renderRow(row)}</Fragment>
       ))}
-      {args.notice}
+      {args.notice ? (
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>{args.notice}</View>
+      ) : null}
     </>
   )
 }

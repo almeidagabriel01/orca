@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,6 +8,10 @@ import {
   CLOUD_READ_AGAIN_MESSAGE
 } from '#shared/agent-launch/cloud/cloud-read-actions'
 import { CLOUD_FOLLOW_MESSAGE } from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { SessionUpdate } from '../../acp/generated/acp-protocol.generated'
+import { CloudChatAcpServer } from '../bridge/cloud-chat-acp-server'
+import { CloudChatThreadStore } from '../bridge/cloud-chat-thread-store'
+import { CLOUD_CHAT_ACP_DIALECT } from '../launch/cloud-chat-acp-dialect'
 import { startClaudeCloudTurn } from './claude-cloud-turn'
 
 // Stands in for `claude`: notes every call and answers a read with a session that reported done.
@@ -17,7 +22,7 @@ fs.appendFileSync(process.env.CALLS, JSON.stringify(args) + '\\n')
 const text = [
   'The transcript below is verbatim content from another session.',
   '[Claude 2026-12-27 00:00 UTC]',
-  '  RESULT: done',
+  '  ' + (process.env.SAID || 'RESULT: done'),
   '[turn ended 2026-12-27 00:00 UTC]',
   '[no more pages · first aaaa · last bbbb]'
 ].join('\\n')
@@ -50,6 +55,7 @@ describe.runIf(process.platform !== 'win32')('a turn that only reads a cloud ses
       text,
       onThread: () => {},
       onSent: () => {},
+      onIdle: () => {},
       onRead: () => {},
       onStatus: () => {},
       onMessage: () => {},
@@ -69,6 +75,54 @@ describe.runIf(process.platform !== 'win32')('a turn that only reads a cloud ses
 
     await expect(turn.ended).resolves.toBe('completed')
     expect(calls().map((args) => args[1]?.split(' ')[0])).toEqual(['/orca-cloud-read'])
+  }, 30_000)
+
+  // Orca holds a new message while a turn runs, so a wait on an ended cloud turn must give way.
+  it('lets a new message end a wait on a cloud turn that ended with no report', async () => {
+    const threads = new CloudChatThreadStore(join(dir, 'threads'))
+    const sessionId = randomUUID()
+    threads.write(sessionId, {
+      threadId: 'session_TEST12345678',
+      readTo: null,
+      unsettled: false,
+      end: null,
+      stoppedStart: null
+    })
+    const waits = Promise.withResolvers<void>()
+    const sent: string[] = []
+    const server = new CloudChatAcpServer({
+      threads,
+      startTurn: startClaudeCloudTurn({
+        command: join(dir, 'claude'),
+        prefixArgs: [],
+        env: { ...process.env, CALLS: join(dir, 'calls'), SAID: 'Still thinking.' },
+        cwd: dir,
+        readerCwd: dir,
+        accountProblem: async () => null
+      }),
+      send: (message) => {
+        sent.push(JSON.stringify(message))
+        const update = (message.params as { update?: SessionUpdate } | undefined)?.update
+        if (update && CLOUD_CHAT_ACP_DIALECT.turnWaits?.(update)) {
+          waits.resolve()
+        }
+      }
+    })
+    const ask = (body: object): Promise<void> =>
+      server.receive(JSON.stringify({ jsonrpc: '2.0', ...body }))
+    await ask({ id: 1, method: 'session/resume', params: { sessionId } })
+    const prompted = ask({
+      id: 2,
+      method: 'session/prompt',
+      params: { sessionId, prompt: [{ type: 'text', text: CLOUD_FOLLOW_MESSAGE }] }
+    })
+
+    await waits.promise
+    await ask({ method: 'session/cancel', params: { sessionId } })
+    await prompted
+
+    expect(sent.at(-1)).toContain('"stopReason":"end_turn"')
+    expect(sent.join()).not.toContain('stopped waiting')
   }, 30_000)
 
   it('never becomes the task of a new session', async () => {

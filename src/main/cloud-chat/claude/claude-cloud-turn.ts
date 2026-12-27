@@ -117,6 +117,8 @@ class ClaudeCloudTurn {
   /** This message's row was read before the turn it waits behind had ended. */
   private queued = false
   private reported = ''
+  /** The cloud's turn ended with no report: Orca only waits in case it goes on by itself. */
+  private idle = false
 
   constructor(
     private readonly program: ClaudeCloudChatProgram,
@@ -258,6 +260,10 @@ class ClaudeCloudTurn {
       }
       if (this.signal.aborted) {
         this.report({})
+        // Nothing runs in the cloud, so ending the wait, as a new message does, needs no word.
+        if (this.idle) {
+          return 'completed'
+        }
         // Claude Code has no command that stops a cloud session.
         this.say(`Orca stopped waiting for this reply. Claude may still be working: ${url}`)
         return 'stopped'
@@ -300,6 +306,11 @@ class ClaudeCloudTurn {
         ? this.newsAt
         : null
     this.report({ readState: this.readState(), ...(quiet ? { quietSince: quiet } : {}) })
+    const idle = this.over === 'ended' && !this.result && this.answered()
+    if (idle !== this.idle) {
+      this.idle = idle
+      this.input.onIdle(idle)
+    }
   }
 
   private report(facts: CloudReadFacts): void {

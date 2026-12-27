@@ -83,7 +83,9 @@ export function wireStructuredAgentSessionQueuedMessages(
         ...live,
         // A provider that takes input mid-turn only by cancelling its prompt gets mail after the turn.
         // One writing its answer gets it at the turn's next step, unless it is urgent.
+        // A turn that only waits (`drain`) is one any message may end.
         mailJoinsTurn:
+          queueBoundary === 'drain' ||
           !record ||
           ((ctx.deps.adapter.steeringMode?.(sessionId) ??
             ctx.deps.agents.capabilities(record.provider)?.steering) !== 'queue' &&

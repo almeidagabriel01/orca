@@ -37,7 +37,7 @@ import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { EMPTY_WORKSPACE_SURFACE_SECTION_ID } from './empty-workspace-surface-search'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { readHostOwnedSetting } from '../../../../../../shared/settings/host-owned-settings'
-import type { SettingsHostScope } from '../../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,

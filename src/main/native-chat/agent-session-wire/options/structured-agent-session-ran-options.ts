@@ -198,7 +198,11 @@ export function createStructuredAgentSessionRanRecorder(
               error
             })
           }),
-      instructions: (key, instructionsContext, botContextKeys) =>
+      instructions: (
+        key: string | undefined,
+        instructionsContext: string,
+        botContextKeys?: AgentSessionBotContextKeys
+      ) =>
         context.deps.store
           .updateRecord(sessionId, {
             kind: 'instructions-key',

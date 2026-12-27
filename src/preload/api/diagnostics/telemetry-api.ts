@@ -14,13 +14,8 @@ import type {
   HeavyQueueCounts,
   MemorySnapshot,
   SessionProcessTree,
-  HeavyCommandQueue,
-  StatsSummary
+  HeavyCommandQueue
 } from '../../../shared/diagnostics/process-stats-types'
-
-export type StatsApi = {
-  getSummary: () => Promise<StatsSummary>
-}
 
 // Diagnostics IPC payloads; mirror the runtime types in `src/main/observability/{index,bundle}.ts`.
 export type DiagnosticsStatusPayload = {
@@ -99,6 +94,5 @@ export type TelemetryApi = {
   telemetryAcknowledgeBanner: () => Promise<void>
   /** Present only in sampled full windows; counts one chat or workspace open outcome. */
   telemetryCountOpen?: (count: OpenPerformanceCountInput) => void
-  stats: StatsApi
   memory: MemoryApi
 }

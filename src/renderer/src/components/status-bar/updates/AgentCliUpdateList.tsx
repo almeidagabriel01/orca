@@ -12,6 +12,7 @@ import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/ag
 import type { AgentCliHostStatus } from '@/store/slices/runtime-host-updates/agent-cli-host-status'
 import { agentCliManualUpdate } from '../../../../../shared/agent-launch/installation/agent-cli-update'
 import {
+  agentCliUpdateBusy,
   agentCliUpdateHostRows,
   agentCliUpdateStartable,
   type AgentCliUpdateHost,
@@ -343,6 +344,14 @@ export function AgentCliUpdateList({
   // One CLI on several hosts has its own Update both/hosts, so Update all needs two CLIs.
   const showUpdateAll = new Set(startable.map((row) => row.agent)).size > 1
   const showFooter = showUpdateAll || retryable.length > 1
+  // Once per CLI, since the list is grouped by CLI rather than by computer.
+  const awaitingChoice = [
+    ...new Set(
+      rows
+        .filter((row) => row.update?.automaticOnceChosen && !agentCliUpdateBusy(row))
+        .map((row) => row.agent)
+    )
+  ]
 
   return (
     <div className="flex flex-col">
@@ -385,6 +394,20 @@ export function AgentCliUpdateList({
               onUpdate={onUpdate}
               Row={AgentCliUpdateListRow}
             />
+            {awaitingChoice.length > 0 ? (
+              <p className="px-2 pt-1 text-xs text-muted-foreground">
+                {t(
+                  'agentCliUpdate.automaticOnceChosen',
+                  'Select {{mode}} again in Settings to update automatically: {{clis}}',
+                  {
+                    mode: t('agentCliUpdate.auto', 'Auto-update'),
+                    clis: awaitingChoice
+                      .map((agent) => agentCliProductName(agent, t, 'short'))
+                      .join(', ')
+                  }
+                )}
+              </p>
+            ) : null}
           </div>
 
           {showFooter ? (

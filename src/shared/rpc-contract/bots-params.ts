@@ -176,12 +176,13 @@ export type BotHostUpdates = Omit<BotUpdateParams['updates'], 'setupEdit'> &
     | 'itemActivityMarks'
     | 'shares'
     | 'slackPending'
+    | 'teamsCompanies'
   > & {
     /** Host-only: a wait of this bot's was cancelled. */
     cancelledWait?: BotCancelledWait
   }
 export type BotDeleteParams = z.infer<typeof BotDelete>
-export { BotAvatarRead, BotAvatarUpload, type BotAvatarUploadParams } from './bot-avatar-params'
+export { BotAvatarRead, BotAvatarUpload } from './bot-avatar-params'
 export type BotSessionStartParams = z.infer<typeof BotSessionStart>
 /** A run that couldn't start, sent again from its card in that chat. */
 export const BotRunSendAgainParams = lazyZodSchema(() =>

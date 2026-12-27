@@ -38,13 +38,17 @@ export function useAgentCliUpdateGroups(): AgentCliUpdateGroup[] {
   const statuses = useAppStoreKey('hostStatus')
   const names = useAppStoreKey('runtimeEnvironments', hostNames)
   const pairedClient = isPairedWebClientWindow()
+  // A browser has no CLIs of its own; its server's are the only ones it lists.
+  const webServerName = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) =>
+    isPairedWebClientWindow() ? runtimeEnvironments[0]?.name : undefined
+  )
   return useMemo((): AgentCliUpdateGroup[] => {
     const keys = new Set([...hosts.keys(), ...Object.keys(statuses)])
     if (!pairedClient) {
       keys.add('')
       Object.keys(names).forEach((key) => keys.add(key))
     }
-    const showHostHeadings = [...keys].some((key) => key !== '')
+    const showHostHeadings = webServerName !== undefined || [...keys].some((key) => key !== '')
     return [...keys]
       .sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0))
       .map((hostKey) => {
@@ -58,9 +62,9 @@ export function useAgentCliUpdateGroups(): AgentCliUpdateGroup[] {
           label: !showHostHeadings
             ? null
             : hostKey === ''
-              ? t('agentCliUpdate.thisComputer', 'This computer')
+              ? (webServerName ?? t('agentCliUpdate.thisComputer', 'This computer'))
               : (names[hostKey] ?? hostKey)
         }
       })
-  }, [hosts, statuses, names, pairedClient, t])
+  }, [hosts, statuses, names, pairedClient, webServerName, t])
 }

@@ -21,8 +21,8 @@ export function remindQuestionHolder(
 ): boolean {
   const db = runtime.getOrchestrationDb()
   const id = questionReminderId(questionId)
-  const asked = db.getMessageById(questionId)
-  if (!asked || db.getMessageById(id)) {
+  const asked = db.inbox.getMessageById(questionId)
+  if (!asked || db.inbox.getMessageById(id)) {
     return false
   }
   const cli = holder.startsWith('terminal:')
@@ -31,7 +31,7 @@ export function remindQuestionHolder(
   const note = askerDispatchId
     ? ` and keep the asker waiting with: ${cli} orchestration send --to dispatch:${askerDispatchId} --thread-id ${questionId} --subject 'Asking the user' --body 'Wait for the answer.'`
     : ''
-  const reminder = db.insertMessage({
+  const reminder = db.messages.insertMessage({
     id,
     from: asked.from_handle,
     to: asked.to_handle,

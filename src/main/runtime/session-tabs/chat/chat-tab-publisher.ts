@@ -2,7 +2,7 @@ import { isReopenedChatTabId } from '#shared/agent-session/view/structured-agent
 import type { RuntimeMobileSessionTabsSnapshot } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { MainSessionTabRows } from '../layout/main-session-tab-rows'
-import type { PersonChatTabPublication } from '../person/person-session-tab-writes'
+import type { PersonChatTabPublication } from './person-chat-tab-publication'
 import {
   admitStructuredSessionTabPublication,
   projectStructuredSessionTab,

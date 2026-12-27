@@ -123,10 +123,8 @@ export class CodexAccountRegistration {
     const managedHomePath =
       await this.dependencies.managedHomePaths.ensureForReauthentication(account)
     const accountTarget = getCodexSelectionTargetForAccount(account)
-    const selectedAccountId = getSelectedCodexAccountIdForTarget(
-      this.dependencies.store.getSettings(),
-      accountTarget
-    )
+    const initialSettings = this.dependencies.store.getSettings()
+    const selectedAccountId = getSelectedCodexAccountIdForTarget(initialSettings, accountTarget)
     // Capture activation intent before login; background polling can clear selection while OAuth is open.
     const activateAfterLogin =
       options?.activateIfSelectionWasEmpty === true && selectedAccountId === null
@@ -147,10 +145,17 @@ export class CodexAccountRegistration {
         ? { ...entry, ...loginFields, updatedAt: now, awaitingCredential: undefined }
         : entry
     )
+    const currentSelection = normalizeCodexRuntimeSelection(settings)
     const activeSelection = setSelectedCodexAccountIdForTarget(
-      normalizeCodexRuntimeSelection(settings),
+      !activateAfterLogin && !currentSelection.hostPick
+        ? {
+            ...currentSelection,
+            hostPick: normalizeCodexRuntimeSelection(initialSettings).hostPick
+          }
+        : currentSelection,
       activateAfterLogin ? accountId : selectedAccountId,
-      accountTarget
+      accountTarget,
+      activateAfterLogin ? 'person' : undefined
     )
 
     // Restore this runtime's selection while retaining current validation of other runtimes.
@@ -255,7 +260,8 @@ export class CodexAccountRegistration {
       activeCodexManagedAccountIdsByRuntime: setSelectedCodexAccountIdForTarget(
         selection,
         account.id,
-        targetSelection
+        targetSelection,
+        'person'
       )
     })
     try {

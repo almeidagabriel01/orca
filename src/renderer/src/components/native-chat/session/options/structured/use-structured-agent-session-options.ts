@@ -27,7 +27,7 @@ import {
 } from '../../../host-access/native-chat-cli-update'
 import { useStructuredAgentSessionOptionState } from './use-structured-agent-session-option-state'
 import { useStructuredChatAccount } from './use-structured-chat-account'
-import { agentSessionWriteFailureText } from '../../../messages/notices/agent-session-write-notice-text'
+import { agentSessionWriteFailureText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
 import {
   flushStructuredSessionSelectionOptions,
   holdStructuredAgentSessionLaunchOption
@@ -109,6 +109,7 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     target,
     optionCatalog,
     enabled: args.isVisible,
+    transportEnabled,
     // A resumed conversation may keep its own model, so only a new one runs the listed default.
     newLaunch,
     ...(launch?.worktree ? { worktree: launch.worktree } : {}),

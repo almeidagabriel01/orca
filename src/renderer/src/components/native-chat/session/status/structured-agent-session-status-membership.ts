@@ -250,6 +250,55 @@ export function createStructuredSessionMembership() {
     }
     return candidates.filter((member) => !listed.has(member.paneKey))
   }
+  const companionWrites = (
+    removed: readonly Member[],
+    inputs: readonly ProjectionInput[],
+    isCurrent: (input: ProjectionInput) => boolean
+  ): StructuredChatCompanionWrite[] => {
+    const writes: StructuredChatCompanionWrite[] = []
+    for (const old of removed) {
+      if (!members.has(old.paneKey)) {
+        writes.push({ kind: 'slept-at', paneKey: old.paneKey, sleptAt: undefined })
+      }
+      if (
+        ![...(membersByTabId.get(old.tab.id) ?? [])].some(
+          (m) => m.tab.entityId === old.tab.entityId
+        )
+      ) {
+        writes.push({
+          kind: 'clear-launch-directory',
+          tabId: old.tab.id,
+          sessionId: old.tab.entityId
+        })
+      }
+    }
+    for (const input of inputs) {
+      const { member, tab, sleptAt, directory } = input
+      if (!isCurrent(input)) {
+        continue
+      }
+      if (
+        (member.group ? member.group.feed.getSessionSleepState(tab.entityId) : null) === sleptAt
+      ) {
+        writes.push({ kind: 'slept-at', paneKey: member.paneKey, sleptAt })
+      }
+      writes.push(...agentCompanionWrites(input))
+      if (member.group?.feed.getSnapshot().get(tab.entityId)?.launchDirectory !== directory) {
+        continue
+      }
+      writes.push(
+        directory
+          ? {
+              kind: 'launch-directory',
+              tabId: tab.id,
+              sessionId: tab.entityId,
+              launchDirectory: directory
+            }
+          : { kind: 'clear-launch-directory', tabId: tab.id, sessionId: tab.entityId }
+      )
+    }
+    return writes
+  }
   const clear = (): void => {
     members.clear()
     membersByTabId.clear()
@@ -267,6 +316,7 @@ export function createStructuredSessionMembership() {
     place,
     detach,
     reconcileTabs,
+    companionWrites,
     clear
   }
 }

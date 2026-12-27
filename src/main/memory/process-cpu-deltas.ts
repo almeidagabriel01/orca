@@ -15,12 +15,12 @@ const CPU_MIN_SAMPLE_MS = 250
 const CPU_STALE_AFTER_MS = 10_000
 
 /** Sets each row's CPU (percent of one core) from the time it used since the previous sample and returns the next baseline; rows without one keep their CPU. */
-export function applyCpuTimeDeltas(
+export function applyCpuTimeDeltas<Sample extends ProcessCpuSample>(
   rows: readonly { pid: number; cpu: number }[],
-  sample: ProcessCpuSample,
-  previous: ProcessCpuSample | null,
+  sample: Sample,
+  previous: Sample | null,
   ticksPerMs: number
-): ProcessCpuSample {
+): Sample {
   if (!previous) {
     return sample
   }

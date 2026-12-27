@@ -4,8 +4,8 @@ import type { AgentSessionMutationResult } from '../../../../../shared/agent-ses
 import type { AgentSessionAgentSwitchResult } from '../../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
 import { refuse } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
-import { agyCredentialPresence } from '../../../../antigravity/agy-credential-presence'
-import { antigravityChatRunsOnAgyHome } from '../../../../antigravity/antigravity-chat-route'
+import { agyCredentialPresence } from '../../../../antigravity/login/agy-credential-presence'
+import { antigravityChatRunsOnAgyHome } from '../../../../antigravity/chat/antigravity-chat-route'
 import type { AgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSwitchParams } from '../../../../native-chat/agent-session-wire/operations/structured-agent-session-agent-switch'
 import { isAgentSessionPreSpawnError } from '../../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
@@ -17,7 +17,11 @@ import {
 
 type SwitchReadinessRuntime = {
   requireStore(): { getSettings(): LaunchEnvironmentSettings }
-  resolveRuntimeFileTarget(worktree: string): Promise<{ worktree: { path: string } }>
+  parts: {
+    commands: {
+      resolveRuntimeFileTarget(worktree: string): Promise<{ worktree: { path: string } }>
+    }
+  }
 }
 
 type SwitchReadinessHost = {
@@ -41,7 +45,7 @@ export async function checkSwitchAgentReadiness(
     return null
   }
   const cwd = async () =>
-    runtime
+    runtime.parts.commands
       .resolveRuntimeFileTarget(record.location.workspaceId)
       .then((target) => target.worktree.path, homedir)
   try {

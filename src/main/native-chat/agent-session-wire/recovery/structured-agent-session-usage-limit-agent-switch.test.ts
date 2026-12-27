@@ -221,7 +221,7 @@ async function cutChat(start: 'codex' | 'claude', resetsAt: number | null) {
         record.provider === 'claude'
           ? { provider: 'claude' as const, sessionId: thread, uuid: name }
           : { provider: 'codex' as const, threadId: thread, turnId: name, ordinal: 0 }
-      await current.host.settleLateDispatch({
+      await current.host.mutations.settleLateDispatch({
         sessionId: SESSION,
         clientMessageId: id,
         providerIdentity: identity('accepted-continue')

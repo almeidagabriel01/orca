@@ -8,7 +8,7 @@ vi.mock('../../../agent-session/launch/structured-agent-launch-support', () => (
   observeStructuredAgentLaunch: observeLaunch,
   resolveHostStructuredAgentLaunchEnvironment: resolveEnv
 }))
-vi.mock('../../../../antigravity/agy-credential-presence', () => ({
+vi.mock('../../../../antigravity/login/agy-credential-presence', () => ({
   agyCredentialPresence: credentialPresence
 }))
 
@@ -25,7 +25,9 @@ const runtime: Parameters<typeof checkSwitchAgentReadiness>[0] = {
       agentLaunchDefaults: {}
     })
   }),
-  resolveRuntimeFileTarget: async () => ({ worktree: { path: '/tmp/ws' } })
+  parts: {
+    commands: { resolveRuntimeFileTarget: async () => ({ worktree: { path: '/tmp/ws' } }) }
+  }
 }
 
 const hostWithProvider = (provider: string): Parameters<typeof checkSwitchAgentReadiness>[1] => ({

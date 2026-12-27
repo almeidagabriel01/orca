@@ -13,6 +13,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
+import { UsagePreviewDescription } from './usage/usage-preview-description'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
 import { isUsageDialogTarget, isUsageOptionsMenuTarget } from './usage/status-bar-menu-handoff'
 import {
@@ -42,6 +43,7 @@ import { sessionsInScope } from './usage/usage-account-sessions'
 import type { UsageRowChip } from './composition/status-bar-usage-chips'
 import { getUsageChipOrderKey } from './composition/status-bar-usage-order'
 import { SortableUsageChipStrip, useUsageChipStripReorder } from './usage/UsageOrderSortable'
+import type { StatusBarUsageView } from './usage/status-bar-usage-view'
 
 type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>
 
@@ -54,19 +56,33 @@ const StatusBarUsageMenuPanel = lazyWithPreload(
   { reloadKey: 'status-bar-usage-menu', canRecover: () => false }
 )
 
+function UsageNotices(p: {
+  off: boolean
+  hasMeters: boolean
+  children: React.ReactNode
+}): React.ReactNode {
+  return p.off ? (
+    p.children
+  ) : (
+    <StatusBarUsageChangeNotices hasVisibleUsageMeters={p.hasMeters}>
+      {p.children}
+    </StatusBarUsageChangeNotices>
+  )
+}
+
 /** The status bar's usage chips, their roster popover and the refresh button. */
 export function StatusBarUsageArea({
-  controller
+  view,
+  menu
 }: {
-  controller: StatusBarController
+  view: StatusBarUsageView
+  menu?: StatusBarController
 }): React.JSX.Element {
   const t = useTranslate()
   const [usageAreaRef, usageWidths] = useUsageRowWidths()
   const {
     anyFetching,
     anyVisible,
-    handleRefresh,
-    handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
     isEmptyUsageState,
     isRefreshing,
@@ -81,10 +97,9 @@ export function StatusBarUsageArea({
     showEmptyUsageCta,
     statusBarUsageMode,
     usageSurface,
-    usageMenuFocusHandoff,
-    usageMenuOpen,
     usagePercentageDisplay
-  } = controller
+  } = view
+  const usageMenuOpen = menu?.usageMenuOpen ?? false
   const now = useResetExpiryClock(
     [...readings, ...chipReadings.map((chip) => chip.p)].flatMap(usageResetTimes)
   )
@@ -126,7 +141,7 @@ export function StatusBarUsageArea({
     savedOrder: statusBarUsageOrder,
     onOrderChange: setStatusBarUsageOrder,
     menuOpen: usageMenuOpen,
-    onMenuOpenChange: handleUsageMenuOpenChange
+    onMenuOpenChange: (open) => menu?.handleUsageMenuOpenChange(open)
   })
   const showUnitLabel = shownChips.some(({ p }) => usageChipShowsPercentage(p, usageMode, t))
   // Why: chips show errors as bare alerts, so the menu button carries their messages for keyboard users.
@@ -160,16 +175,21 @@ export function StatusBarUsageArea({
         hasVisibleUsageMeters ? 'min-w-16' : 'min-w-0'
       )}
     >
-      <div data-usage-row="" className="flex shrink-0 items-center gap-3">
+      <div
+        data-usage-row=""
+        aria-hidden={!menu || undefined}
+        inert={!menu}
+        className="flex shrink-0 items-center gap-3"
+      >
         {isEmptyUsageState ? (
           showEmptyUsageCta ? (
             <StatusBarUsageEmptyCta remoteOwner={remoteOwner} />
           ) : null
         ) : usageSurface === 'menu' ? (
-          <StatusBarUsageChangeNotices hasVisibleUsageMeters={hasVisibleUsageMeters}>
+          <UsageNotices off={!menu} hasMeters={hasVisibleUsageMeters}>
             <DropdownMenu
               open={usageMenuOpen}
-              onOpenChange={handleUsageMenuOpenChange}
+              onOpenChange={menu?.handleUsageMenuOpenChange}
               modal={false}
             >
               <DropdownMenuTrigger asChild>
@@ -254,7 +274,7 @@ export function StatusBarUsageArea({
                     event.preventDefault()
                     return
                   }
-                  usageMenuFocusHandoff.onPointerDownOutside()
+                  menu?.usageMenuFocusHandoff.onPointerDownOutside()
                 }}
                 onPointerDown={() => {
                   lastMenuInputWasPointerRef.current = true
@@ -263,7 +283,7 @@ export function StatusBarUsageArea({
                   lastMenuInputWasPointerRef.current = false
                 }}
                 onCloseAutoFocus={(event) => {
-                  usageMenuFocusHandoff.onCloseAutoFocus(event)
+                  menu?.usageMenuFocusHandoff.onCloseAutoFocus(event)
                   const closedByPointer = lastMenuInputWasPointerRef.current
                   lastMenuInputWasPointerRef.current = false
                   if (event.defaultPrevented || !closedByPointer) {
@@ -279,28 +299,30 @@ export function StatusBarUsageArea({
                   surface="overlay"
                   compact
                 >
-                  <StatusBarUsageMenuPanel.WithFallback
-                    recoveryEnabled={false}
-                    fallback={
-                      <div className="flex h-9 items-center justify-center text-muted-foreground">
-                        <Loader2 className="size-4 animate-spin" />
-                      </div>
-                    }
-                    controller={controller}
-                    sessionOwner={sessionOwner}
-                    chipSessions={chipSessions}
-                  />
+                  {menu ? (
+                    <StatusBarUsageMenuPanel.WithFallback
+                      recoveryEnabled={false}
+                      fallback={
+                        <div className="flex h-9 items-center justify-center text-muted-foreground">
+                          <Loader2 className="size-4 animate-spin" />
+                        </div>
+                      }
+                      controller={menu}
+                      sessionOwner={sessionOwner}
+                      chipSessions={chipSessions}
+                    />
+                  ) : null}
                 </RecoverableRenderErrorBoundary>
               </DropdownMenuContent>
             </DropdownMenu>
-          </StatusBarUsageChangeNotices>
+          </UsageNotices>
         ) : null}
         {anyVisible && !isEmptyUsageState && (
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 data-usage-refresh=""
-                onClick={handleRefresh}
+                onClick={menu?.handleRefresh}
                 disabled={isRefreshing}
                 className="p-0.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
                 aria-label={t(
@@ -321,6 +343,9 @@ export function StatusBarUsageArea({
         )}
         <NineRouterUsageChip sessions={sessions} reading={nineRouter} />
       </div>
+      {!menu ? (
+        <UsagePreviewDescription view={view} items={rosterProviders} mode={usageMode} now={now} />
+      ) : null}
       {hasVisibleUsageMeters ? (
         // Why: every chip in every form, never shown and never changed by the layout choice.
         <div

@@ -31,6 +31,7 @@ import {
   pendingCreationChatOptions,
   type PendingWorktreeCreation
 } from '@/lib/workspace/creation/pending-worktree-creation'
+import { rememberChosenModel } from '@/lib/agent-session/options/native-chat-session-option-settings-write'
 import {
   setPendingChatOption,
   useCreateAccountLock,
@@ -238,21 +239,37 @@ export function usePendingNativeChatOptions(
       ),
     [agent, creationId]
   )
+  const creating = entry?.status === 'creating'
   const surface = useMemo<SessionOptionsSurface>(
     () => ({
       getSnapshot: () => snapshot,
+      admits: (id) => creating && snapshot.some((option) => option.id === id && option.settable),
       demandModelCatalog: () => setDemand((count) => count + 1),
       setOption: async (id, value) => {
         const encoded = encodeStructuredAgentSessionOptionValue(id, value)
-        if (encoded !== null && snapshot.some((option) => option.id === id && option.settable)) {
-          keepOption(id, encoded)
+        if (
+          encoded !== null &&
+          snapshot.some((option) => option.id === id && option.settable) &&
+          keepOption(id, encoded) &&
+          creationId &&
+          agent &&
+          target &&
+          (id === 'model' || id === 'effort')
+        ) {
+          const model = picks?.model ?? launchSeed?.model
+          rememberChosenModel(
+            target,
+            agent,
+            { ...(model ? { model } : {}), [id]: encoded },
+            creationId
+          )
         }
         return { snapshot }
       },
       invokeAction: async () => ({ snapshot }),
       subscribe: () => () => {}
     }),
-    [keepOption, snapshot]
+    [agent, creating, creationId, keepOption, launchSeed, picks, snapshot, target]
   )
   const accountLock = useCreateAccountLock(target)
   const harnessSwitch = usePendingNativeChatHarnessSwitch(entry, target, worktreeId, accountLock)

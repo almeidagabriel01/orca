@@ -36,7 +36,7 @@ import type { ClaudeEnvPatch } from '../../runtime-auth/environment'
 import type { ClaudeRuntimeAuthPreparation } from '../../runtime-auth/runtime-auth-types'
 import {
   findClaudeAccount,
-  getSelectedClaudeAccountIdForTarget,
+  findSelectedClaudeAccount,
   type ClaudeAccountSelectionTarget
 } from '../../selection/runtime-selection'
 import { wslClaudeProfilePointer } from '../wsl/claude-profile-wsl-paths'
@@ -53,13 +53,14 @@ import {
   isSameClaudeLogin,
   type ClaudeFolderLogin
 } from '../../sign-in/claude-account-folder'
-import { resolveLoginShellEnvironment } from '../../../startup/shell-environment/login-shell-environment'
+import { resolveLoginShellEnvironment } from '../../../shell-environment/login-shell-environment'
 
 export type { ClaudeProfileRouterSettings } from './claude-profile-router-types'
 
 /** Mirror the settings selection to a pointer file for Claude in existing terminals. */
 export class ClaudeProfileRouter {
   readonly pointerPath: string
+  readonly saveAccounts = (rows: ClaudeManagedAccount[]) => this.args.saveAccounts?.(rows)
   private readonly setup: profileLifecycle.ClaudeProfileSetup
   private readonly homesCache: ClaudeProfileHomesCache
   private env: NodeJS.ProcessEnv
@@ -116,8 +117,8 @@ export class ClaudeProfileRouter {
   }
 
   selectedProfile(): ClaudeProfileDescriptor | null {
-    const id = getSelectedClaudeAccountIdForTarget(this.args.getSettings(), { runtime: 'host' })
-    return id ? this.describe(id) : null
+    const account = findSelectedClaudeAccount(this.args.getSettings(), { runtime: 'host' })
+    return account ? this.describe(account.id) : null
   }
 
   /** The account a chat's `accountChoice` names (see `claudeChatAccountId`), else the selection. */

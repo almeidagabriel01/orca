@@ -52,7 +52,7 @@ class Harness {
   chat: StructuredAgentSessionStatusState | null = null
   /** Runs once a chat read has taken its state. */
   afterRead?: () => void
-  askerRunId = this.db.createRun({
+  askerRunId = this.db.runs.createRun({
     objective: 'ask',
     coordinatorHandle: null,
     coordinatorPaneKey: null,
@@ -137,7 +137,7 @@ class Harness {
       throw new Error(`question not admitted: ${admitted.kind}`)
     }
     await this.observe(running())
-    this.db.markAsRead([admitted.message.id], sessionMailTaker(BRAVO_SESSION))
+    this.db.inbox.markAsRead([admitted.message.id], sessionMailTaker(BRAVO_SESSION))
     await this.observe(running())
     return admitted.message.id
   }
@@ -145,13 +145,13 @@ class Harness {
   /** Bravo ends its turn, is reminded, and ends the reminder's turn without answering too. */
   async giveUp(questionId: string): Promise<void> {
     await this.observe(ENDED)
-    this.db.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(BRAVO_SESSION))
+    this.db.inbox.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(BRAVO_SESSION))
     await this.observe(running())
     await this.observe(ENDED)
   }
 
   askerBodies(): string[] {
-    return this.db.getAllMessages(this.askerMailbox).map((message) => message.body)
+    return this.db.inbox.getAllMessages(this.askerMailbox).map((message) => message.body)
   }
 
   dispose(): void {
@@ -180,7 +180,7 @@ describe('bot question notices', () => {
     ])
     // Still open: no outcome, and the sender's question is not settled by this notice.
     expect(harness.db.botRequestOutcomes.getBotRequestOutcome(questionId)).toBeNull()
-    expect(harness.db.getAllMessages(harness.askerMailbox)[0]?.thread_id).toBeNull()
+    expect(harness.db.inbox.getAllMessages(harness.askerMailbox)[0]?.thread_id).toBeNull()
 
     // Later observations, a second prompt, and a restart's decideAll add no notice.
     await harness.observe(running(['approval-1', 'approval-2']))
@@ -207,10 +207,10 @@ describe('bot question notices', () => {
     await harness.observe(running(['approval-1']))
     // The turn's end asks Bravo again before the sender hears anything.
     expect(harness.askerBodies()).toEqual([])
-    expect(harness.db.getUnreadMessages(BRAVO_MAILBOX).map((m) => m.id)).toContain(
+    expect(harness.db.inbox.getUnreadMessages(BRAVO_MAILBOX).map((m) => m.id)).toContain(
       `msg_reminder_${questionId}`
     )
-    harness.db.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(BRAVO_SESSION))
+    harness.db.inbox.markAsRead([`msg_reminder_${questionId}`], sessionMailTaker(BRAVO_SESSION))
     await harness.observe(running())
     await harness.observe(ENDED)
     expect(harness.askerBodies()).toEqual([

@@ -59,6 +59,7 @@ export const QUEUE_METHODS = [
     name: 'queue.submit',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueSubmitParams,
     handler: async (params, ctx) => ({ job: serviceFrom(ctx).submit(params) })
   }),
@@ -66,6 +67,7 @@ export const QUEUE_METHODS = [
     name: 'queue.lease',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueLeaseParams,
     handler: async (params, ctx) => ({ job: serviceFrom(ctx).submit(params) })
   }),
@@ -73,6 +75,7 @@ export const QUEUE_METHODS = [
     name: 'queue.list',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueListParams,
     handler: async (_params, ctx) => {
       const service = serviceFrom(ctx)
@@ -84,6 +87,7 @@ export const QUEUE_METHODS = [
     name: 'queue.plan',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueuePlanParams,
     handler: async (_params, ctx) => ({ plan: await serviceFrom(ctx).plan() })
   }),
@@ -91,6 +95,7 @@ export const QUEUE_METHODS = [
     name: 'queue.getOffload',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueGetOffloadParams,
     handler: async (_params, ctx) => {
       const store = storeFrom(ctx)
@@ -101,6 +106,7 @@ export const QUEUE_METHODS = [
     name: 'queue.setOffload',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueSetOffloadParams,
     handler: async ({ enabled }, ctx) => {
       const store = storeFrom(ctx)
@@ -112,6 +118,7 @@ export const QUEUE_METHODS = [
     name: 'queue.getParams',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueGetParamsParams,
     handler: async () => ({ values: await readParams(vpsHeavyConfigDir()) })
   }),
@@ -119,6 +126,7 @@ export const QUEUE_METHODS = [
     name: 'queue.setParams',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueSetParamsParams,
     handler: async ({ patch }) => {
       const dir = vpsHeavyConfigDir()
@@ -130,6 +138,7 @@ export const QUEUE_METHODS = [
     name: 'queue.listRules',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueListRulesParams,
     handler: async () => ({ rules: await readLearnedRules(vpsHeavyConfigDir()) })
   }),
@@ -137,6 +146,7 @@ export const QUEUE_METHODS = [
     name: 'queue.deleteRule',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueDeleteRuleParams,
     handler: async ({ id }) => ({ rules: await deleteLearnedRule(vpsHeavyConfigDir(), id) })
   }),
@@ -144,6 +154,7 @@ export const QUEUE_METHODS = [
     name: 'queue.listPinned',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueListPinnedParams,
     handler: async (_params, ctx) => ({ pinned: await serviceFrom(ctx).listPinned() })
   }),
@@ -151,6 +162,7 @@ export const QUEUE_METHODS = [
     name: 'queue.releasePinned',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueReleasePinnedParams,
     handler: async ({ signature }, ctx) => ({
       ok: await serviceFrom(ctx).releasePinned(signature)
@@ -160,6 +172,7 @@ export const QUEUE_METHODS = [
     name: 'queue.get',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueJobParams,
     handler: async ({ jobId }, ctx) => ({ job: requireJob(serviceFrom(ctx), jobId) })
   }),
@@ -167,6 +180,7 @@ export const QUEUE_METHODS = [
     name: 'queue.wait',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueWaitParams,
     handler: async ({ jobId, timeoutMs }, ctx) => {
       const service = serviceFrom(ctx)
@@ -182,6 +196,7 @@ export const QUEUE_METHODS = [
     name: 'queue.cancel',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueJobParams,
     handler: async ({ jobId }, ctx) => ({ ok: serviceFrom(ctx).cancel(jobId) })
   }),
@@ -189,6 +204,7 @@ export const QUEUE_METHODS = [
     name: 'queue.release',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueReleaseParams,
     handler: async ({ jobId, exitCode, ...usage }, ctx) => ({
       ok: serviceFrom(ctx).release(jobId, exitCode === undefined ? null : { exitCode, ...usage })
@@ -198,6 +214,7 @@ export const QUEUE_METHODS = [
     name: 'queue.move',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: QueueMoveParams,
     handler: async ({ jobId, to }, ctx) => ({ ok: serviceFrom(ctx).move(jobId, to) })
   })

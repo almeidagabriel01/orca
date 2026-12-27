@@ -89,6 +89,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     hostExecution.agent,
     props.agent
   )
+  const { stagedTargetSelection: staged } = hostExecution
   const activeProps = activeAgent === props.agent ? props : { ...props, agent: activeAgent }
   useRecheckNativeChatFileLinksWhenTurnEnds(controller.isWorking)
   const { optionPickerRequest, setOptionPickerRequest, transcriptResetCount } =
@@ -258,12 +259,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
       <NativeChatSlackMirrorContext.Provider value={slackMirror}>
         <NativeChatSurface surface={surface} working={controller.isWorking} className="relative">
           <NativeChatSubagentSheetLayer {...subagents.layer}>
-            {nativeChatPaneHeader(
-              activeProps,
-              ownerWorktreeId,
-              surface.appearance.colorScheme,
-              handOff
-            )}
+            {nativeChatPaneHeader(activeProps, ownerWorktreeId, surface.appearance.colorScheme)}
             <NativeChatWorkerAutoCloseBanner pane={activeProps} />
             <NativeChatDockTranscript>
               <NativeChatWorkerChipHost chip={subagents.chip}>
@@ -344,7 +340,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   key={prompt ? `${prompt.itemId}:${prompt.revision}` : undefined}
                   {...{ prompt, promptResponse }}
                   awaitingAuthority={controller.awaitingPromptAuthority}
-                  declineReply={{ send: transport.send, sessionId: props.sessionId, agentLabel }}
+                  declineReply={{ ...transport, agentLabel }}
                   onCancel={() => cancelStructuredPrompt(controller, prompt)}
                   shouldFocus={!promptsUnanswerable && props.isVisible && props.isFocusedGroup}
                   answerInputRef={questionAnswerInputRef}
@@ -376,6 +372,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   statedFailures: startFailures,
                   steerHeld: bot.stopControls.stopping || hostHeld,
                   hideSwitchBadge: hidePreWorkSwitchUi,
+                  retrySwitches: staged ? staged.agent !== activeAgent : undefined,
                   focusComposer,
                   editAttachTo: { terminalTabId: props.tabId, agent: activeAgent, transport }
                 }}

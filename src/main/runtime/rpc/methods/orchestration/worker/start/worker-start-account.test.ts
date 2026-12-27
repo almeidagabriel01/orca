@@ -114,7 +114,8 @@ async function start(scenario: Start) {
       receipt,
       chatAccount: create.mock.lastCall?.[1].options?.agentAccount,
       chats: create.mock.calls.length,
-      terminalAgent: vi.mocked(runtime.createTerminal).mock.lastCall?.[1]?.startupAgent
+      terminalAgent: vi.mocked(runtime.parts.launches.createTerminal).mock.lastCall?.[1]
+        ?.startupAgent
     }
   } finally {
     setStructuredAgentSessionHost(null)

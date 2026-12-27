@@ -154,6 +154,7 @@ export function AgentLaunchPickerPane(
   return (
     <Panel
       {...{ entry, browseOnTab: props.browseOnTab, browsing }}
+      flatModelList={props.flatModelList}
       draft={settled ?? setup.draft}
       getDraft={getEditDraft}
       disabled={props.disabled}

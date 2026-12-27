@@ -1,12 +1,15 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { fixtureScreenshotPath } from './fixture-paths.mjs'
 
 const FIXTURE_TIMEOUT_MS = 60_000
+// Chromium drops in-flight requests, loopback too, whenever a network interface changes (Docker, VPN).
+const NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED'
+const NETWORK_SETTLE_MS = 300
 
 // Reuse a page per device scale, reloading after source changes so shots reflect disk.
 export function createFixturePageRunner(baseUrl, browserPromise) {
   const workers = new Map()
   let sourceRevision = 0
-  let cachedList = null
   let queue = Promise.resolve()
 
   function serialize(task) {
@@ -22,7 +25,13 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
       deviceScaleFactor: scale
     })
     const page = await context.newPage()
-    const worker = { page, revision: -1, pageErrors: [] }
+    const worker = { page, revision: -1, pageErrors: [], dropped: false, onDropped: () => {} }
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText === NETWORK_CHANGED) {
+        worker.dropped = true
+        worker.onDropped()
+      }
+    })
     page.on('pageerror', (error) => worker.pageErrors.push(error.message))
     page.on('console', (message) => {
       if (message.type() === 'error') {
@@ -34,7 +43,8 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
 
   // Why: a cold load serves ~2.6k unbundled modules and can take over a minute on a busy machine,
   // so the page fails on a stall (no response for FIXTURE_TIMEOUT_MS), not on its total time.
-  async function loadFixtureHost(page) {
+  async function waitForFixtureHost(worker) {
+    const { page } = worker
     let lastResponseAt = Date.now()
     const onResponse = () => {
       lastResponseAt = Date.now()
@@ -47,16 +57,36 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
       })
       onResponse()
       while (
+        !worker.dropped &&
         !(await page.evaluate(() => Boolean(window.__orcaComponentFixtureHost)).catch(() => false))
       ) {
         if (Date.now() - lastResponseAt > FIXTURE_TIMEOUT_MS) {
           throw new Error(`fixtures.html stalled: no response for ${FIXTURE_TIMEOUT_MS / 1000}s`)
         }
-        await new Promise((resolve) => setTimeout(resolve, 250))
+        await delay(250)
       }
     } finally {
       page.off('response', onResponse)
     }
+  }
+
+  // A dropped module never loads, so waiting for the host would only time out.
+  async function loadHostPage(worker) {
+    const deadline = Date.now() + FIXTURE_TIMEOUT_MS
+    while (Date.now() < deadline) {
+      worker.dropped = false
+      worker.pageErrors = []
+      const dropped = new Promise((resolve) => {
+        worker.onDropped = () => resolve(false)
+      })
+      const ready = waitForFixtureHost(worker).then(() => !worker.dropped)
+      ready.catch(() => {})
+      if (await Promise.race([ready, dropped])) {
+        return
+      }
+      await delay(NETWORK_SETTLE_MS)
+    }
+    throw new Error(`The network kept changing while the fixture page loaded (${NETWORK_CHANGED}).`)
   }
 
   async function readyWorker(scale) {
@@ -67,7 +97,7 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
     worker.pageErrors = []
     if (worker.revision !== sourceRevision) {
       const revision = sourceRevision
-      await loadFixtureHost(worker.page)
+      await loadHostPage(worker)
       worker.revision = revision
     }
     return worker
@@ -86,18 +116,6 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
     )
   }
 
-  function listFixtures() {
-    return serialize(async () => {
-      if (cachedList?.revision !== sourceRevision) {
-        const revision = sourceRevision
-        const { page } = await readyWorker(1)
-        const fixtures = await page.evaluate(() => window.__orcaComponentFixtureHost.list())
-        cachedList = { revision, fixtures }
-      }
-      return cachedList.fixtures
-    })
-  }
-
   async function renderInWorker(id, theme, scale) {
     const worker = await readyWorker(scale)
     await worker.page.evaluate(
@@ -112,6 +130,10 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
     return serialize(async () => {
       const startedAt = performance.now()
       let { worker, failure } = await renderInWorker(id, theme, scale)
+      while (worker.dropped && performance.now() - startedAt < FIXTURE_TIMEOUT_MS) {
+        worker.revision = -1
+        ;({ worker, failure } = await renderInWorker(id, theme, scale))
+      }
       if (failure) {
         // Retry on a clean load to distinguish stale Vite dependencies from fixture failures.
         worker.revision = -1
@@ -138,5 +160,5 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
     sourceRevision += 1
   }
 
-  return { listFixtures, screenshotFixture, markSourceChanged }
+  return { screenshotFixture, markSourceChanged }
 }

@@ -114,7 +114,7 @@ function workspaceFixture({
       }
       if (folder) {
         const folderButton = frame.querySelector<HTMLButtonElement>(
-          `[aria-label="Copy ${folderName}"]`
+          `[aria-label="Copy ${repo.path}"]`
         )
         if (!folderButton) {
           throw new Error('The folder chip must be present')
@@ -179,7 +179,7 @@ function workspaceFixture({
           throw new Error('The branch control must have room for its icon')
         }
         const checkoutButton = frame.querySelector<HTMLButtonElement>(
-          `[aria-label="Copy ${expectedCheckout}"]`
+          `[aria-label="Copy ${repo.path}"]`
         )
         if (expectedCheckout !== checkout) {
           const checkoutLabel = checkoutButton?.querySelector('span')

@@ -6,6 +6,7 @@ import type {
   CodexSystemDefaultIdentity
 } from '../../../shared/agent-accounts/managed-account-types'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import { defaultProviderAccountOrder } from '#shared/agent-accounts/provider-account-order'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
@@ -87,13 +88,16 @@ export class CodexAccountSelection {
     }
     const settings = this.dependencies.store.getSettings()
     const systemDefaultDisplayName = resolveAccountName(settings.accountNames, 'codex', system)
+    const selection = normalizeCodexRuntimeSelection(settings)
     return {
       ...(systemDefaultDisplayName ? { systemDefaultDisplayName } : {}),
-      accounts: settings.codexManagedAccounts
-        .map((account) => toCodexManagedAccountSummary(account, settings.accountNames))
-        .sort((a, b) => b.updatedAt - a.updatedAt),
-      activeAccountId: normalizeCodexRuntimeSelection(settings).host,
-      activeAccountIdsByRuntime: normalizeCodexRuntimeSelection(settings),
+      accounts: defaultProviderAccountOrder(
+        settings.codexManagedAccounts.map((account) =>
+          toCodexManagedAccountSummary(account, settings.accountNames)
+        )
+      ),
+      activeAccountId: selection.host,
+      activeAccountIdsByRuntime: { host: selection.host, wsl: selection.wsl },
       systemDefault
     }
   }
@@ -210,7 +214,8 @@ export class CodexAccountSelection {
     const nextSelection = setSelectedCodexAccountIdForTarget(
       normalizeCodexRuntimeSelection(previousSettings),
       accountId,
-      effectiveTarget
+      effectiveTarget,
+      beforeCommit ? 'automatic' : 'person'
     )
     const patch = {
       activeCodexManagedAccountId:

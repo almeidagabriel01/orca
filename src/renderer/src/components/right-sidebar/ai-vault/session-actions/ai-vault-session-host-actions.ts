@@ -20,7 +20,7 @@ import {
 import type {
   AiVaultSessionResumeActions,
   AiVaultSessionResumeState
-} from './ai-vault-session-resume'
+} from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 
 /** The host that recorded the conversation and its workspace there; a synced copy's is never the copy's host. */
 export type AiVaultSessionHostOrigin = {

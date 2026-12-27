@@ -23,7 +23,7 @@ import {
 const PS_EXEC_TIMEOUT_MS = 5_000
 const PS_MAX_BUFFER = 10 * 1024 * 1024
 
-/** One whole-host sweep with per-process memory; spawns ps or PowerShell, so callers bound the rate. */
+/** One whole-host sweep with per-process memory; may spawn ps or PowerShell, so callers bound the rate. */
 export async function enumerateHostProcesses(
   options: {
     trackCpu?: boolean

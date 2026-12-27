@@ -230,7 +230,7 @@ export function sendLayoutApply(
   const tabHold = tabHolds.length > 0 ? holdDrawnTabs(tabHolds) : null
   const { replied, release } = releaseLayoutApplyHolds(command.type, [hold, tabHold])
   const target: RuntimeClientTarget =
-    server && !server.viaDesktopMain
+    server && !server.desktopMainWorkspace
       ? { kind: 'environment', environmentId: server.route.environmentId }
       : { kind: 'local' }
   const { framed } = handlers
@@ -261,7 +261,7 @@ export function sendLayoutApply(
   }
   callLayoutApply(
     target,
-    worktreeId,
+    server?.desktopMainWorkspace ?? worktreeId,
     server?.command ?? translateLocalGroupRatios(worktreeId, command),
     answer,
     () => {
@@ -324,10 +324,11 @@ const keepWindowCopy = (): void => {}
 export function recordLayoutApply(
   state: Parameters<typeof sendLayoutApply>[0],
   worktreeId: string,
-  command: WindowLayoutCommand
+  command: WindowLayoutCommand,
+  apply: LayoutApplyHandlers['apply'] = keepWindowCopy
 ): void {
   sendLayoutApply(state, worktreeId, command, {
-    apply: keepWindowCopy,
+    apply,
     asToday: keepWindowCopy,
     drawn: true
   })

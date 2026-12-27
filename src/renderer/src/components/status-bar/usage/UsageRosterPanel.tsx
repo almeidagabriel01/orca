@@ -107,7 +107,9 @@ export function UsageRosterPanel({
       return typeof retryAtMs === 'number' && Number.isFinite(retryAtMs)
         ? [...resets, retryAtMs]
         : resets
-    })
+    }),
+    true,
+    true // Submenus also show ages, such as "Last read 5m ago".
   )
   const drawnRows = rows.map((row) => ({ ...row, p: usageAfterReset(row.p, now) }))
   const hasCustomOrder = Boolean(usageOrder && usageOrder.length > 0)

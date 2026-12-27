@@ -1,4 +1,4 @@
-import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
+import { isBotGroupMemberSession } from '../../../../shared/bots/groups/bot-group'
 import { assertUpdateAllowsSend } from '../termination/structured-agent-session-update-admission'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionSendResult } from '../../../../shared/agent-session/agent-session-wire'
@@ -9,7 +9,10 @@ import {
 } from '../../../../shared/agent-session/journal/agent-session-message-source'
 import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { structuredAgentSessionSendSwitchesAgent } from '../../../../shared/agent-session/requests/structured-agent-session-send-delivery'
+import {
+  structuredAgentSessionSendDelivery,
+  structuredAgentSessionSendSwitchesAgent
+} from '../../../../shared/agent-session/requests/structured-agent-session-send-delivery'
 import { copyJournalCurrentWorkAuthority } from '../../agent-session-journal/status/journal-observer-read'
 import type {
   JournalSendAdmission,
@@ -30,7 +33,7 @@ import { filterSupportedSwitchOptions } from '../operations/structured-agent-ses
 import { sessionProviderSwitchOwedWorkBlock } from '../operations/structured-agent-session-provider-switch-commit'
 import { resolveAdmittedTargetSelection } from '../operations/structured-agent-session-target-selection'
 import {
-  targetNeedsHandover,
+  targetMovesAccount,
   sentWithShownAccount
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { refuseUnsupportedTargetPick } from '../operations/structured-agent-session-target-pick-refusal'
@@ -129,13 +132,24 @@ export async function admitStructuredAgentSessionSend(
   if (deviceRefusal) {
     return { ok: false as const, refusal: deviceRefusal }
   }
+  const source = fromPerson
+    ? USER_MESSAGE_SOURCE
+    : params.body.from
+      ? AGENT_MESSAGE_SOURCE
+      : undefined
+  // A senderless host opener means Continue in a room. A room post or Send again starts new work.
+  const inRoom = isBotGroupMemberSession(ctx.sessionId)
+  const roomOpener = !source && inRoom && /^bot-(group|chat):/.test(ctx.resolvedBy)
+  // A room post has no pick of its own: it follows the saved agent, and handover words a refusal.
+  const savedAgent =
+    inRoom && (fromPerson || roomOpener) && !params.body.command && record
+      ? context.deps.resolveDefaultTargetSelection?.(record)?.agent
+      : undefined
   // Refused now, with a reason the composer words, rather than as a card that can never send.
   // Staged targets inherited by non-composer wakes defer refusal to handover so failSwitch
   // records the typed agentSwitchFailed card and clears the stale staged pick.
-  const switchesAgent = structuredAgentSessionSendSwitchesAgent(
-    targetSelection?.agent,
-    record?.provider
-  )
+  const targetAgent = targetSelection?.agent ?? savedAgent
+  const switchesAgent = structuredAgentSessionSendSwitchesAgent(targetAgent, record?.provider)
   const pickRefusal =
     switchesAgent && !inheritedFromStaged && record && targetSelection
       ? await refuseUnsupportedTargetPick(context.deps, record, targetSelection)
@@ -170,17 +184,7 @@ export async function admitStructuredAgentSessionSend(
   if ('refusal' in captured) {
     return { ok: false as const, refusal: captured.refusal }
   }
-  const source = fromPerson
-    ? USER_MESSAGE_SOURCE
-    : params.body.from
-      ? AGENT_MESSAGE_SOURCE
-      : undefined
-  // A senderless host opener means Continue in a room. A room post or Send again starts new work.
-  const roomOpener =
-    !source &&
-    isBotGroupMemberSession(ctx.sessionId) &&
-    (ctx.resolvedBy.startsWith('bot-group:') || ctx.resolvedBy.startsWith('bot-chat:'))
-  const handsOver = targetNeedsHandover(record, targetSelection)
+  const handsOver = switchesAgent || targetMovesAccount(record, targetSelection)
   const session = handsOver && !queueOnly ? context.sessions.get(ctx.sessionId) : undefined
   // Queue a cross-agent send when persistent owed work would park handover past turn end.
   const switchOwesWork =
@@ -190,7 +194,13 @@ export async function admitStructuredAgentSessionSend(
         : context.deps.hasOpenDispatch?.(record) === true
       : false
   // Never steer a message meant for a newly selected harness into the old harness's running turn.
-  const requested = handsOver || params.delivery === 'queue-if-active' ? 'queue' : 'steer'
+  const requested = handsOver
+    ? 'queue'
+    : structuredAgentSessionSendDelivery({
+        requested: params.delivery,
+        targetAgent,
+        currentAgent: record?.provider
+      })
   const host = { store: context.deps.store, sessions: context.sessions }
   // The drain judges this card by its turn options: a same-agent pick's own win over the captured ones.
   const deliveryMode =
@@ -236,6 +246,7 @@ export async function admitStructuredAgentSessionSend(
         ...(params.steerWithRunningTurnOptions ? { steerWithRunningTurnOptions: true } : {}),
         ...(switchOwesWork ? { owesWork: true as const } : {}),
         ...(queueOnly ? { queueOnly: true } : {}),
+        ...(!fromPerson && !params.options && !params.selection ? { followsChatModel: true } : {}),
         ...(params.usageLimitContinuationOfTurnItemId !== undefined
           ? { continuationOfTurnItemId: params.usageLimitContinuationOfTurnItemId }
           : params.failedTurnContinuationOfTurnItemId !== undefined

@@ -34,6 +34,7 @@ export function aiVaultSearchHitToSession(
     subagentTranscriptCount: 0,
     resumeCommand: hit.resumeCommand ?? '',
     subagent: null,
+    subagentSource: hit.subagentSource,
     ...(hit.recordedOnOtherMachine ? { recordedOnOtherMachine: true as const } : {}),
     ...(hit.accountHome !== undefined
       ? { accountHome: hit.accountHome, accountWslDistro: hit.accountWslDistro }
@@ -65,6 +66,7 @@ export function withAiVaultHistoryPreviews(
     const hydrated = sameFile
       ? {
           ...withAiVaultSessionCwdAliases(hitSession, row),
+          subagentSource: row.subagentSource ?? hitSession.subagentSource,
           ...(row.antigravityArtifactPath
             ? { antigravityArtifactPath: row.antigravityArtifactPath }
             : {})

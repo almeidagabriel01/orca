@@ -6,7 +6,9 @@ import { startRestingQuestionReconciler } from '../../../../orchestration/mailbo
 import { createOrchestrationRpcHarness } from '../rpc-test-harness'
 import { caller, DOCS_CHAT, RANGER_CHAT, WORKER } from './bot-recipient.test-fixture'
 import { workerAskNotices } from './worker-ask-notices'
+import { importFederatedControlMessage } from '../../../../orchestration/legacy-remote/federation-control-message'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
+import type { QuestionPartyReads } from '../../../../orchestration/mailbox/questions/question-party-facts'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -19,17 +21,17 @@ function setupCoordinator(reads: { chatReceiving?: () => string } = {}) {
   const { db, runtime } = harness.setup(false)
   const coordinator = caller(DOCS_CHAT)
   const chat = { runtime, orchestrationCaller: coordinator }
-  const run = db.createRun({
+  const run = db.runs.createRun({
     objective: 'Review',
     coordinatorHandle: null,
     coordinatorPaneKey: null,
     coordinatorOrcaSessionId: coordinator.orcaSessionId
   })
-  let running = true
+  let turn: boolean | 'awaits-person' = true
   const { reconciler, stop } = startRestingQuestionReconciler(
     db,
     async (taker) => workerAskNotices(runtime, taker),
-    { chatRunning: async () => running, ...reads }
+    { chatRunning: async () => turn, ...reads }
   )
   onTestFinished(() => {
     stop()
@@ -37,7 +39,8 @@ function setupCoordinator(reads: { chatReceiving?: () => string } = {}) {
   })
 
   const from = coordinator.address
-  const reply = (id: string) => harness.call('orchestration.reply', { from, id, body: 'Yes' }, chat)
+  const reply = (id: string, body = 'Yes') =>
+    harness.call('orchestration.reply', { from, id, body }, chat)
   const send = (dispatchId: string, type: 'handoff' | 'status' | 'question', threadId?: string) =>
     harness.call(
       'orchestration.send',
@@ -45,13 +48,13 @@ function setupCoordinator(reads: { chatReceiving?: () => string } = {}) {
       chat
     )
   async function take(id: string) {
-    running = true
-    db.markAsRead([id], { kind: 'session', sessionId: DOCS_CHAT })
+    turn = true
+    db.inbox.markAsRead([id], { kind: 'session', sessionId: DOCS_CHAT })
     await Promise.resolve()
     await reconciler.settled()
   }
-  async function endTurn() {
-    running = false
+  async function endTurn(awaitsPerson = false) {
+    turn = awaitsPerson && 'awaits-person'
     reconciler.chatObserved(DOCS_CHAT, false)
     await reconciler.settled()
   }
@@ -67,6 +70,7 @@ function setupTerminalCoordinator() {
     ptyId: 'pty-c',
     paneKeys: [paneKey],
     asking: false,
+    awaitsPerson: false,
     takesInput: true,
     working: false,
     closed: false
@@ -81,23 +85,23 @@ function setupTerminalCoordinator() {
     harness.cleanup()
   })
   function createRun() {
-    return db.createRun({
+    return db.runs.createRun({
       objective: 'Review',
       coordinatorHandle: handle,
       coordinatorPaneKey: paneKey
     })
   }
   async function takeAsk(run: ReturnType<typeof createRun>) {
-    const task = db.createTask({ spec: 'Ship', runId: run.id })
+    const task = db.tasks.createTask({ spec: 'Ship', runId: run.id })
     const askerHandle = `term_worker_${task.id}`
     const dispatch = createRootDispatch(db, task.id, askerHandle)
-    const { message } = db.createQuestion({
+    const { message } = db.questions.createQuestion({
       runId: run.id,
       dispatchId: dispatch.id,
       askerHandle,
       question: 'Ship?'
     })
-    db.markAsRead([message.id], { kind: 'terminal', handle })
+    db.inbox.markAsRead([message.id], { kind: 'terminal', handle })
     await Promise.resolve()
     await reconciler.settled()
     return message.id
@@ -115,39 +119,39 @@ it('waits for the terminal turn that read the ask before reporting an unanswered
   const run = createRun()
   const answered = await takeAsk(run)
   await observe(false)
-  expect(db.getQuestion(answered)?.told).toBeNull()
+  expect(db.questions.getQuestion(answered)?.told).toBeNull()
   await observe(true)
-  db.answerQuestion({
+  db.questions.answerQuestion({
     messageId: answered,
     runId: run.id,
     consumerGeneration: run.consumer_generation,
     body: 'Yes'
   })
   await observe(false)
-  expect(db.getQuestion(answered)).toMatchObject({ status: 'answered', told: null })
+  expect(db.questions.getQuestion(answered)).toMatchObject({ status: 'answered', told: null })
 
   const unanswered = await takeAsk(run)
-  expect(db.getQuestion(unanswered)?.told).toBeNull()
+  expect(db.questions.getQuestion(unanswered)?.told).toBeNull()
   await observe(true)
   await observe(false)
   // First the coordinator is asked again; only the turn after that tells the worker.
-  expect(db.getMessageById(`msg_reminder_${unanswered}`)).toBeDefined()
-  expect(db.getQuestion(unanswered)?.told).toBeNull()
-  db.markAsRead([`msg_reminder_${unanswered}`], {
+  expect(db.inbox.getMessageById(`msg_reminder_${unanswered}`)).toBeDefined()
+  expect(db.questions.getQuestion(unanswered)?.told).toBeNull()
+  db.inbox.markAsRead([`msg_reminder_${unanswered}`], {
     kind: 'terminal',
     handle: 'term_coordinator'
   })
   await observe(true)
   await observe(false)
-  expect(db.getQuestion(unanswered)?.told).toBe('unanswered')
+  expect(db.questions.getQuestion(unanswered)?.told).toBe('unanswered')
 })
 
-type Hold = 'threaded' | 'unthreaded' | 'question' | 'none'
+type Hold = 'threaded' | 'unthreaded' | 'question' | 'prompt' | 'none'
 
 function setup() {
   const { db, runtime, run, harness, reconciler, send, take, endTurn, reply } = setupCoordinator()
   const worker = caller(WORKER)
-  const task = db.createTask({ spec: 'Ship', runId: run.id })
+  const task = db.tasks.createTask({ spec: 'Ship', runId: run.id })
   const dispatch = createRootDispatch(db, task.id, worker.address)
   async function ask(hold: Hold, wait = true) {
     const answer = harness.call(
@@ -155,16 +159,22 @@ function setup() {
       { from: worker.address, question: 'Ship?', wait, timeoutMs: 1000 },
       { runtime, orchestrationCaller: worker }
     )
-    const id = db.getUnreadRunMailbox(run.id)[0]!.id
+    const id = db.runDeliveries.getUnreadRunMailbox(run.id)[0]!.id
     await take(id)
-    if (hold !== 'none') {
+    if (hold !== 'none' && hold !== 'prompt') {
       const type = hold === 'question' ? 'question' : 'handoff'
       await send(dispatch.id, type, hold === 'unthreaded' ? undefined : id)
     }
-    await endTurn()
+    await endTurn(hold === 'prompt')
     return { id, answer }
   }
-  return { db, run, reconciler, ask, reply }
+  const workerReply = (id: string) =>
+    harness.call(
+      'orchestration.reply',
+      { from: worker.address, id, body: 'I lean to A' },
+      { runtime, orchestrationCaller: worker }
+    )
+  return { db, run, reconciler, ask, reply, send, dispatch, workerReply }
 }
 
 it('keeps ask --wait open for a threaded hold until the reply, but not for the next ask', async () => {
@@ -177,10 +187,19 @@ it('keeps ask --wait open for a threaded hold until the reply, but not for the n
   await expect(next.answer).resolves.toMatchObject({ told: 'unanswered', timedOut: false })
 })
 
+it('keeps a worker question open after a blank reply and delivers the first real answer intact', async () => {
+  const { ask, reply, db } = setup()
+  const { id, answer } = await ask('threaded')
+  await expect(reply(id, ' \t\n')).rejects.toThrow('Missing --body')
+  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', answer_message_id: null })
+  await reply(id, '  Yes  ')
+  await expect(answer).resolves.toMatchObject({ answer: '  Yes  ', timedOut: false })
+})
+
 it('releases a held wait when the coordinator is retired', async () => {
   const { db, reconciler, ask } = setup()
   const held = await ask('threaded')
-  expect(db.getQuestion(held.id)?.told).toBeNull()
+  expect(db.questions.getQuestion(held.id)?.told).toBeNull()
   retireCoordinatorChatRuns(db, DOCS_CHAT)
   await Promise.resolve()
   await reconciler.settled()
@@ -189,7 +208,7 @@ it('releases a held wait when the coordinator is retired', async () => {
 
 const NEXT_CHAT = caller(RANGER_CHAT).orcaSessionId
 
-it.each([
+const REBINDS: [string, (db: OrchestrationDb, runId: string) => void][] = [
   [
     'handed over to another chat',
     (db: OrchestrationDb) =>
@@ -198,27 +217,43 @@ it.each([
   [
     'rebound by run-use',
     (db: OrchestrationDb, runId: string) =>
-      db.bindRun({
+      db.runBindings.bindRun({
         runId,
         coordinatorHandle: null,
         coordinatorPaneKey: null,
         coordinatorOrcaSessionId: NEXT_CHAT
       })
   ]
-])('releases a held wait when its Run is %s', async (_, rebind) => {
-  const { db, run, reconciler, ask } = setup()
-  const held = await ask('threaded')
-  expect(db.getQuestion(held.id)?.told).toBeNull()
-  rebind(db, run.id)
-  await Promise.resolve()
-  await reconciler.settled()
-  await expect(held.answer).resolves.toMatchObject({ told: 'unanswered', timedOut: false })
+]
+
+const HOLDS: Hold[] = ['threaded', 'prompt']
+
+it.each(HOLDS.flatMap((hold) => REBINDS.map(([how, rebind]) => ({ hold, how, rebind }))))(
+  'releases a $hold hold when its Run is $how',
+  async ({ hold, rebind }) => {
+    const { db, run, reconciler, ask } = setup()
+    const held = await ask(hold)
+    expect(db.questions.getQuestion(held.id)?.told).toBeNull()
+    rebind(db, run.id)
+    await Promise.resolve()
+    await reconciler.settled()
+    await expect(held.answer).resolves.toMatchObject({ told: 'unanswered', timedOut: false })
+  }
+)
+
+it("rests a worker on its ask through its coordinator's hold, until other mail reaches it", async () => {
+  const { db, ask, send, dispatch } = setup()
+  const { id } = await ask('threaded', false)
+  expect(db.inbox.getAllMessages(`dispatch:${dispatch.id}`)).toHaveLength(1)
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatch.id)).toBe(true)
+  await send(dispatch.id, 'question', id)
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatch.id)).toBe(false)
 })
 
 function askFrom(db: OrchestrationDb, runId: string) {
-  const task = db.createTask({ spec: 'Ship', runId })
+  const task = db.tasks.createTask({ spec: 'Ship', runId })
   const dispatch = createRootDispatch(db, task.id, WORKER)
-  const { message } = db.createQuestion({
+  const { message } = db.questions.createQuestion({
     runId,
     dispatchId: dispatch.id,
     askerHandle: WORKER,
@@ -236,21 +271,23 @@ it('asks the coordinator again before telling the worker, which is never told to
   await take(id)
   await endTurn()
 
-  expect(db.getUnreadRunMailbox(run.id).map((m) => m.id)).toContain(`msg_reminder_${id}`)
-  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: null })
-  expect(db.getAllMessagesForHandle(mailbox)).toEqual([])
+  expect(db.runDeliveries.getUnreadRunMailbox(run.id).map((m) => m.id)).toContain(
+    `msg_reminder_${id}`
+  )
+  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: null })
+  expect(db.inbox.getAllMessagesForHandle(mailbox)).toEqual([])
 
-  db.markAsRead([`msg_reminder_${id}`], readByCoordinator)
+  db.inbox.markAsRead([`msg_reminder_${id}`], readByCoordinator)
   await endTurn()
 
-  expect(db.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
+  expect(db.inbox.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
     expect.stringContaining('Do not decide it yourself')
   ])
   // The notice doesn't turn the worker's waiting turn end into a stop report.
-  expect(db.awaitsAnswerToLatestQuestion(dispatchId)).toBe(true)
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatchId)).toBe(true)
 
   await reply(id)
-  expect(db.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
+  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
 })
 
 it('does not ask the coordinator twice across a restart', async () => {
@@ -258,7 +295,7 @@ it('does not ask the coordinator twice across a restart', async () => {
   const { id } = askFrom(db, run.id)
   await take(id)
   await endTurn()
-  db.markAsRead([`msg_reminder_${id}`], readByCoordinator)
+  db.inbox.markAsRead([`msg_reminder_${id}`], readByCoordinator)
 
   const restarted = startRestingQuestionReconciler(
     db,
@@ -268,7 +305,7 @@ it('does not ask the coordinator twice across a restart', async () => {
   onTestFinished(restarted.stop)
   await restarted.reconciler.settled()
 
-  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
 })
 
 it('tells the worker at once, without a reminder, when the coordinator cannot be woken', async () => {
@@ -277,9 +314,9 @@ it('tells the worker at once, without a reminder, when the coordinator cannot be
   await take(id)
   await endTurn()
 
-  expect(db.getMessageById(`msg_reminder_${id}`)).toBeUndefined()
-  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
-  expect(db.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
+  expect(db.inbox.getMessageById(`msg_reminder_${id}`)).toBeUndefined()
+  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+  expect(db.inbox.getAllMessagesForHandle(mailbox).map((m) => m.body)).toEqual([
     expect.stringContaining('Tell your owner')
   ])
 })
@@ -289,8 +326,8 @@ it('ends a wait note only when the coordinator terminal closes', async () => {
   const run = createRun()
   await observe(true)
   const id = await takeAsk(run)
-  const dispatchId = db.getQuestion(id)!.dispatch_id
-  db.insertMessage({
+  const dispatchId = db.questions.getQuestion(id)!.dispatch_id
+  db.messages.insertMessage({
     from: `run:${run.id}`,
     to: `dispatch:${dispatchId}`,
     subject: 'Asking the user',
@@ -299,12 +336,12 @@ it('ends a wait note only when the coordinator terminal closes', async () => {
     runId: run.id
   })
   await observe(false)
-  expect(db.getQuestion(id)?.told).toBeNull()
+  expect(db.questions.getQuestion(id)?.told).toBeNull()
 
   terminal.closed = true
   await observe(false)
 
-  expect(db.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
+  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'pending', told: 'unanswered' })
 })
 
 it('answers the question when the coordinator replies to the reminder itself', async () => {
@@ -315,7 +352,7 @@ it('answers the question when the coordinator replies to the reminder itself', a
 
   await reply(`msg_reminder_${id}`)
 
-  expect(db.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
+  expect(db.questions.getQuestion(id)).toMatchObject({ status: 'answered', answer_body: 'Yes' })
 })
 
 it.each(['orca', 'orca-ide'] as const)(
@@ -331,8 +368,131 @@ it.each(['orca', 'orca-ide'] as const)(
     const id = await takeAsk(run)
     await observe(false)
 
-    const body = db.getMessageById(`msg_reminder_${id}`)?.body
+    const body = db.inbox.getMessageById(`msg_reminder_${id}`)?.body
     expect(body).toContain(`Answer with: ${cliCommand} orchestration reply --id ${id}`)
     expect(body).toContain(`waiting with: ${cliCommand} orchestration send --to dispatch:`)
+  }
+)
+
+it("ends a worker's rest on its ask once its coordinator replies further down the thread", async () => {
+  const { db, run, ask, reply, dispatch, workerReply } = setup()
+  await ask('threaded', false)
+  await workerReply(db.inbox.getAllMessages(`dispatch:${dispatch.id}`)[0]!.id)
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatch.id)).toBe(true)
+  await reply(db.runDeliveries.getUnreadRunMailbox(run.id)[0]!.id, 'Go with A')
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatch.id)).toBe(false)
+})
+
+it("keeps a worker resting on its ask after Orca's notice", async () => {
+  const { db, ask, dispatch } = setup()
+  await ask('none', false)
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatch.id)).toBe(true)
+})
+
+it("rests a paired worker on its ask through its coordinator's hold, but not Orca's notice", () => {
+  const harness = createOrchestrationRpcHarness()
+  const { db } = harness.setup(false)
+  onTestFinished(() => harness.cleanup())
+  const dispatchId = 'ctx_paired'
+  db.remoteAttachments.createRemoteDispatchAttachment({
+    runId: 'run_home',
+    dispatchId,
+    taskId: 'task_paired',
+    homePeerFingerprint: 'home',
+    protocolVersion: 5,
+    runtimeEpoch: 'epoch',
+    mutationReceipt: {
+      callerFingerprint: 'home',
+      requestId: 'attach',
+      method: 'orchestration.federationAttachStart',
+      payloadHash: 'hash'
+    }
+  })
+  db.relayQueue.enqueueFederationRelay({
+    dispatchId,
+    direction: 'to_home',
+    kind: 'question',
+    payload: '{}',
+    messageId: 'msg_asked',
+    remoteQuestion: true
+  })
+  db.db.prepare("UPDATE remote_questions SET created_at = '2020-01-01 00:00:00'").run()
+  const receive = (from: string) =>
+    importFederatedControlMessage(db, {
+      dispatchId,
+      messageId: `msg_${from}`,
+      payload: JSON.stringify({
+        from,
+        subject: 'Re: Question',
+        body: '',
+        type: 'status',
+        threadId: 'msg_asked'
+      })
+    })
+  receive('term_coord')
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatchId)).toBe(true)
+  receive('run:run_home')
+  expect(db.questions.awaitsAnswerToLatestQuestion(dispatchId)).toBe(false)
+})
+
+it.each([
+  { prompted: false, end: 'exits' },
+  { prompted: true, end: 'exits' },
+  { prompted: true, end: 'loses its Run' }
+])(
+  'holds an ask while its terminal coordinator asks a person (prompt first: $prompted), until it $end',
+  async ({ prompted, end }) => {
+    const harness = createOrchestrationRpcHarness()
+    const { db, runtime, activeRunId: runId = '' } = harness.setup()
+    const working = {
+      ptyId: 'pty_coord',
+      paneKeys: [harness.coordinatorPaneKey],
+      asking: false,
+      awaitsPerson: false,
+      takesInput: true,
+      working: true
+    }
+    const prompt = { ...working, awaitsPerson: true, takesInput: false, working: false }
+    let terminal: ReturnType<QuestionPartyReads['terminal']> = prompted ? prompt : working
+    const { reconciler, stop } = startRestingQuestionReconciler(
+      db,
+      async (taker) => workerAskNotices(runtime, taker),
+      { terminal: () => terminal }
+    )
+    onTestFinished(() => {
+      stop()
+      harness.cleanup()
+    })
+    const task = db.tasks.createTask({ spec: 'Ship', runId })
+    const { message } = db.questions.createQuestion({
+      runId,
+      dispatchId: createRootDispatch(db, task.id, 'term_worker').id,
+      askerHandle: 'term_worker',
+      question: 'Ship?'
+    })
+    db.inbox.markAsRead([message.id], { kind: 'terminal', handle: 'term_coord' })
+    await Promise.resolve()
+    await reconciler.settled()
+
+    terminal = prompt
+    reconciler.terminalChanged('terminal:term_coord', false)
+    await reconciler.settled()
+    expect(db.questions.getQuestion(message.id)?.told).toBeNull()
+
+    if (end === 'exits') {
+      // Its exit names only the pty: the handle no longer resolves.
+      terminal = null
+      reconciler.ptyChanged('pty_coord')
+    } else {
+      db.runBindings.bindRun({
+        runId,
+        coordinatorHandle: null,
+        coordinatorPaneKey: null,
+        coordinatorOrcaSessionId: NEXT_CHAT
+      })
+      await Promise.resolve()
+    }
+    await reconciler.settled()
+    expect(db.questions.getQuestion(message.id)?.told).toBe('unanswered')
   }
 )

@@ -130,7 +130,7 @@ export function useMobileCloudRunForm(args: {
       held?.params ??
       prepareMobileCloudChat(created.worktreeId, 'claude-cloud', {
         ...(choices?.modelId ? { model: choices.modelId } : {}),
-        ...(choices?.effort ? { effort: choices.effort.value } : {})
+        ...(choices?.effort?.value ? { effort: choices.effort.value } : {})
       })
     const result = await sendStructuredAgentSessionCreate(client, 'claude-cloud', params)
     if (result.kind !== 'created') {

@@ -31,7 +31,9 @@ export type AgentSessionAccountHome =
 export type SwitchAccountHomeResolver = (
   agent: StructuredAgentId,
   record: AgentSessionRecord,
-  permissionMode?: string
+  permissionMode?: string,
+  /** The account a move to the cloud was checked for; absent resolves as every local chat does. */
+  accountChoice?: string
 ) => Promise<AgentSessionAccountHome>
 
 export function isLegacyAgentSessionAccountHome(

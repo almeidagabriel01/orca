@@ -209,6 +209,7 @@ export class StructuredAgentAccountHomes {
       launchDirectory?: string
       /** ACP agents pick their backend by it, as chat creation does. */
       permissionMode?: string
+      accountChoice?: string
     }
   ): Promise<AgentSessionAccountHome> {
     const resolveAccountHome = this.resolverFor(
@@ -227,7 +228,8 @@ export class StructuredAgentAccountHomes {
     const launchEnv = this.host.launchEnv(agent, this.host.requireStore().getSettings())
     return resolveAccountHome(
       { launchEnv, location: scope?.location ?? null },
-      scope?.permissionMode
+      scope?.permissionMode,
+      scope?.accountChoice
     )
   }
 }

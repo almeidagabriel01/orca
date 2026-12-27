@@ -1,5 +1,6 @@
 import type { GlobalSettings } from '../../settings/global-settings-types'
 import { isTuiAgent } from '../catalog/tui-agent-config'
+import { launchSettingsAgent } from '../cloud/cloud-chat-agent'
 import { normalizeAgentLaunchChoices, type AgentLaunchChoices } from './agent-launch-choices'
 import { resolveAgentChoiceLayers } from './agent-choice-layers'
 import type { TuiAgent } from '../catalog/tui-agent'
@@ -102,5 +103,7 @@ export function projectAgentAccountChoice(
   repo: { agentLaunchDefaults?: ProjectAgentLaunchDefaults } | null | undefined,
   agent: string
 ): string | undefined {
-  return isTuiAgent(agent) ? repo?.agentLaunchDefaults?.agentAccounts?.[agent] : undefined
+  // A cloud chat runs on the account of the agent it belongs to.
+  const local = launchSettingsAgent(agent)
+  return isTuiAgent(local) ? repo?.agentLaunchDefaults?.agentAccounts?.[local] : undefined
 }

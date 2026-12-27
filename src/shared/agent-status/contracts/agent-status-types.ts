@@ -241,6 +241,7 @@ export function pickParsedAgentStatusPayload(
       ? { lastAssistantMessageIsToolOutput: row.lastAssistantMessageIsToolOutput }
       : {}),
     ...(row.interrupted !== undefined ? { interrupted: row.interrupted } : {}),
+    ...(row.cloudUnreadable ? { cloudUnreadable: row.cloudUnreadable } : {}),
     ...(row.sessionBoundary !== undefined ? { sessionBoundary: row.sessionBoundary } : {}),
     ...(row.hasEarlierTurns ? { hasEarlierTurns: row.hasEarlierTurns } : {}),
     ...(row.turnCompletedAt !== undefined ? { turnCompletedAt: row.turnCompletedAt } : {}),

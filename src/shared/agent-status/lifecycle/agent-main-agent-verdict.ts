@@ -12,16 +12,19 @@ export type AgentMainAgentVerdictSource = {
 /** Copy both verdict forms through agentVerdictFields so history, sleep and worktree ps records cannot lose one. */
 export type AgentVerdictFields = {
   interrupted?: true
+  cloudUnreadable?: true
   mainAgent?: AgentMainAgentStatus
 }
 
 /** The verdict-bearing fields to copy from a row onto another record. */
 export function agentVerdictFields(row: {
   interrupted?: boolean
+  cloudUnreadable?: true
   mainAgent?: AgentMainAgentStatus
 }): AgentVerdictFields {
   return {
     ...(row.interrupted === true ? { interrupted: true } : {}),
+    ...(row.cloudUnreadable ? { cloudUnreadable: true } : {}),
     ...(row.mainAgent ? { mainAgent: row.mainAgent } : {})
   }
 }

@@ -1,6 +1,6 @@
 import type { AgentJournalRenderItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { findFoldedText } from '../../../../shared/locale-lowercase-index'
-import { projectStructuredItemToNativeChat } from '../../../../shared/agent-session/view/structured-agent-session-projection'
+import { projectStructuredAgentStartItem } from '../../../../shared/native-chat/transcript/messages/structured-agent-start-projection'
 import {
   nativeChatFindSource,
   nativeChatFindText
@@ -103,7 +103,7 @@ function foldFindText(
 ): string {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the admitted payload holds the stored render item.
   const item = JSON.parse(String(payload)) as AgentJournalRenderItem
-  const message = projectStructuredItemToNativeChat(hydrateJournalTextTail(db, prefix, item))
+  const message = projectStructuredAgentStartItem(hydrateJournalTextTail(db, prefix, item))
   const source = message && nativeChatFindSource(message)
   return source
     ? findFoldedText(

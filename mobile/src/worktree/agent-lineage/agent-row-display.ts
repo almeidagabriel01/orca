@@ -10,7 +10,10 @@ import type { Translate } from '../../i18n/mobile-i18n'
 export type AgentDotState = AgentListStatus
 
 // A session tab's AgentStatusEntry leaves `interrupted` optional; worktree rows always send it.
-type AgentRowVerdictSource = Pick<RuntimeWorktreeAgentRow, 'state' | 'mainAgent'> & {
+type AgentRowVerdictSource = Pick<
+  RuntimeWorktreeAgentRow,
+  'state' | 'mainAgent' | 'cloudUnreadable'
+> & {
   interrupted?: boolean
 }
 

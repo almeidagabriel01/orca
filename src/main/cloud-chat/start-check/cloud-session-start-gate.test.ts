@@ -139,6 +139,9 @@ describe('the cloud start gate on a chat already in the cloud', () => {
     expect(JSON.stringify(await send('allowed', fresh, guest))).toContain('Only the owner')
     expect(dispatched).not.toHaveBeenCalled()
     expect(ticket()).toBeNull()
+    // The bridge finds the request inside a message too.
+    await send('allowed', `Please.\n\n${fresh}`, guest)
+    expect(dispatched).not.toHaveBeenCalled()
     await send('allowed', 'the first one', guest)
     expect(dispatched).toHaveBeenCalledTimes(1)
     // Their chat's first message, once nothing runs there yet.

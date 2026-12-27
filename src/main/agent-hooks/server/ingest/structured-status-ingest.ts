@@ -105,6 +105,7 @@ export class StructuredStatusIngest {
       mainAgent,
       // Older readers use interrupted instead of mainAgent.
       interrupted: mainAgentTurnInterrupted(mainAgent),
+      ...(summary.cloud?.readState === 'unreadable' ? { cloudUnreadable: true as const } : {}),
       prompt: summary.latestPrompt,
       agentType: summary.agent,
       ...(summary.model ? { model: summary.model } : {}),

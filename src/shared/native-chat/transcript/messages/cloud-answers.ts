@@ -23,8 +23,9 @@ export function openCloudAnswers(
     if (message.role === 'user' && !saysNothingToTheSession(message)) {
       return null
     }
-    if (message.cloudAnswers) {
-      return { messageId: message.id, answers: message.cloudAnswers }
+    // Only the newest words can still wait: an older question was left behind.
+    if (message.role === 'assistant' && message.blocks.some((block) => block.type === 'text')) {
+      return message.cloudAnswers ? { messageId: message.id, answers: message.cloudAnswers } : null
     }
   }
   return null

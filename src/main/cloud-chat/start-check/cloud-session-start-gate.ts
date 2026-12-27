@@ -49,6 +49,9 @@ function asksForNewSession({ body }: Pick<Message, 'body'>): boolean {
   )
 }
 
+const textOf = ({ body }: Pick<Message, 'body'>): string =>
+  body.blocks.map((block) => (block.type === 'text' ? block.text : '')).join('\n\n')
+
 /** Why `message` may not start a cloud session now; null when it may, or starts none. */
 export async function cloudSessionStartRefusal(
   runtime: Pick<OrcaRuntimeService, 'showRepo' | 'showManagedWorktree'>,
@@ -59,6 +62,10 @@ export async function cloudSessionStartRefusal(
   const record = host?.deps.store.getRecord(sessionId)
   if (!host || record?.provider !== 'claude-cloud') {
     return null
+  }
+  // The bridge reads the request anywhere in the text.
+  if (typedByGuest(message.body) && textOf(message).includes(CLOUD_NEW_SESSION_PREFIX)) {
+    return CLOUD_START_NEEDS_OWNER
   }
   const fresh = asksForNewSession(message)
   if (!fresh && (await readCloudChatThread(host, sessionId)).url) {

@@ -53,7 +53,7 @@ export const readCloudOptions = (text: string): string[] => listedOptions(text, 
 
 /** A row a cloud session wrote, which stays one after its chat moves back to a computer. */
 export const isCloudSessionRow = (item: { itemId: string }): boolean =>
-  item.itemId.startsWith('claude-cloud:')
+  item.itemId.startsWith('legacy:claude-cloud:')
 
 /** A message as a person reads it: the lines Orca acted on are gone, and any other text stays. */
 export function cloudWordsForPeople(text: string): { text: string; options: string[] } {

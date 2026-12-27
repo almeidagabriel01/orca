@@ -32,6 +32,8 @@ export async function guestAskedBlock(sessionId: string): Promise<CloudWorkerBlo
       body.kind === 'message' &&
       body.role === 'user' &&
       body.typedBy &&
+      // Another agent's note doesn't make the task the owner's.
+      (body.typedBy.by !== 'agent' || typedByGuest(body)) &&
       sequence > last.sequence
     ) {
       last = { sequence, guest: typedByGuest(body) }

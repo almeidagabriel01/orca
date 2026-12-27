@@ -90,7 +90,9 @@ export function useMobileStructuredNativeChatSendBridge(args: {
             const queued = intent?.queued
             const skills = queued
               ? [...queued.skills]
-              : readMobileNativeChatPickedSkills(origin.draftKey)
+              : intent?.message
+                ? []
+                : readMobileNativeChatPickedSkills(origin.draftKey)
             if (!queued) {
               clearDraftForSend(origin, text)
             }
@@ -162,13 +164,17 @@ export function useMobileStructuredNativeChatSendBridge(args: {
       sessionCommands
     ]
   )
+  /** Words Orca offers, not the composer's: they take nothing picked there, and are never a command. */
   const send = useCallback(
     async (
       text: string,
       images?: string[],
       deadline?: number,
       attachments?: readonly StructuredMobileSendAttachment[]
-    ) => (await sendWithOutcome(text, images, deadline, attachments)) !== 'rejected',
+    ) =>
+      (await sendWithOutcome(text, images, deadline, attachments, undefined, {
+        message: true
+      })) !== 'rejected',
     [sendWithOutcome]
   )
   return { send, sendWithOutcome }

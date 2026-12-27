@@ -1,10 +1,15 @@
 // What a person reads of a cloud session: never the lines it writes for Orca, nor "failed" for a
 // session Orca lost sight of.
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+
+vi.mock('../telemetry/client', () => ({ track: vi.fn() }))
+vi.mock('../telemetry/cohort-classifier', () => ({ getCohortAtEmit: () => ({}) }))
+
 import { cloudResultCanCome } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { CLOUD_READ_AGAIN_MESSAGE } from '#shared/agent-launch/cloud/cloud-read-actions'
 import { agentSessionFailureFact } from '#shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '#shared/agent-session/failures/agent-session-failure-words'
+import { agentJournalItemKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
 import type {
   AgentJournalItemBody,
   AgentJournalRenderItem
@@ -13,6 +18,10 @@ import { latestStructuredAgentSessionAssistantMessage } from '#shared/agent-sess
 import { selectStructuredAgentTurnBars } from '#shared/agent-session/view/structured-agent-session-turn-timing'
 import { openCloudAnswers } from '#shared/native-chat/transcript/messages/cloud-answers'
 import { projectStructuredAgentStartItem } from '#shared/native-chat/transcript/messages/structured-agent-start-projection'
+import { agentVerdictDisplayMark } from '#shared/agent-status/lifecycle/agent-main-agent-verdict'
+import { chatPaneKey } from '#shared/agent-session/view/structured-agent-session-projection'
+import { AgentHookServer } from '../agent-hooks/server/agent-hook-server'
+import { withStructuredChatStatus } from '../runtime/session-lifecycle/projection/runtime-mobile-structured-tab-status'
 import { buildNotificationOptions } from '../notifications/notification-options'
 
 let sequence = 0
@@ -31,7 +40,15 @@ const row = (
     ...(turnItemId ? { turnScope: { kind: 'turn', turnItemId } } : {})
   }) as unknown as AgentJournalRenderItem
 
-const said = (role: 'user' | 'assistant', text: string, itemId = `claude-cloud:s:${sequence}`) =>
+const wrote = (agent: 'claude' | 'claude-cloud') =>
+  agentJournalItemKey({
+    provider: 'legacy',
+    agent,
+    sessionId: 's',
+    recordId: String(sequence)
+  })
+
+const said = (role: 'user' | 'assistant', text: string, itemId = wrote('claude-cloud')) =>
   row(itemId, { kind: 'message', role, blocks: [{ type: 'text', text }] })
 
 const shown = (...items: AgentJournalRenderItem[]) =>
@@ -57,7 +74,7 @@ it('hides only the lines Orca acted on, in the chat and in previews', () => {
   for (const text of ['I end with RESULT: done later', 'OPTIONS: a | b', 'RESULT: maybe']) {
     expect(texts(said('assistant', text))).toEqual([text])
   }
-  expect(texts(said('assistant', QUESTION, 'claude:s:1'))).toEqual([QUESTION])
+  expect(texts(said('assistant', QUESTION, wrote('claude')))).toEqual([QUESTION])
   expect(texts(said('user', QUESTION))).toEqual([QUESTION])
 })
 
@@ -70,6 +87,8 @@ it('offers the answers of the last question until something answers it', () => {
   // Orca's own "read it again" was never sent to the session.
   expect(open(said('user', CLOUD_READ_AGAIN_MESSAGE))).toEqual(answers)
   expect(open(said('user', 'keep it'))).toBeUndefined()
+  // Later words left the question behind.
+  expect(open(said('assistant', 'Going on.'))).toBeUndefined()
   for (const state of ['working', 'done', 'unreadable', undefined] as const) {
     expect(openCloudAnswers(shown(question), state)).toBeNull()
   }
@@ -136,4 +155,36 @@ it('never calls a session Orca can’t read failed', () => {
   expect(notice(lost)).not.toMatch(/fail|couldn/i)
   expect(notice(lost)).toContain('Orca doesn’t know if Claude is working')
   expect(notice(failed)).toContain('failed')
+})
+
+it('tells the phone Orca can’t read the session, not that it failed', () => {
+  const sessionId = '22222222-2222-4222-8222-222222222222'
+  const server = new AgentHookServer()
+  const mark = (readState: 'unreadable' | 'failed') => {
+    server.ingestStructuredStatus(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fields a settled cloud chat publishes.
+      {
+        sessionId,
+        workspaceId: 'w',
+        agent: 'claude-cloud',
+        status: 'idle',
+        turnOutcome: 'failure',
+        latestPrompt: 'task',
+        updatedAt: Date.now(),
+        cloud: { readState }
+      } as Parameters<AgentHookServer['ingestStructuredStatus']>[0],
+      { kind: 'structured-session', sessionId, workspaceId: 'w', executionHostId: 'local' }
+    )
+    const tab = withStructuredChatStatus(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the session is read.
+      { type: 'agent-session', sessionId } as Parameters<typeof withStructuredChatStatus>[0],
+      'w',
+      (paneKey) => server.getStatusSnapshotForPane(paneKey)
+    )
+    expect(server.getStatusSnapshotForPane(chatPaneKey(sessionId))).toHaveLength(1)
+    return tab.chatStatus && agentVerdictDisplayMark(tab.chatStatus)
+  }
+  expect(mark('failed')).toBe('failed')
+  expect(mark('unreadable')).toBe('unconfirmed')
+  expect(mark('failed')).toBe('failed')
 })

@@ -1,6 +1,7 @@
 // Listing reserves nothing; actions reserve offers and settle them as completed or failed.
 
 import { randomUUID } from 'node:crypto'
+import { isCloudChatAgent } from '../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import { createRestartResumeProgress } from './structured-agent-session-restart-resume-progress'
 import {
   AgentSessionRefusalError,
@@ -135,6 +136,10 @@ export function createStructuredAgentSessionRestartResume(
       deps.store.getRecord(sessionId)
         ? structuredAgentSessionConversationFence(deps.store, sessionId)
         : null,
+    followsCloud: (sessionId) => {
+      const record = deps.store.getRecord(sessionId)
+      return record !== null && isCloudChatAgent(record.provider)
+    },
     stillResumable: async (marker) =>
       (await deriveAtSend([marker], 'may-be-held')).candidates.length === 1
   }

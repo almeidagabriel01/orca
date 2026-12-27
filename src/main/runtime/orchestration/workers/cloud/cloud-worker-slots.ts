@@ -3,8 +3,6 @@ import type { OrchestrationDb } from '../../db/orchestration-db'
 import { epoch } from '../../dock/worker-dock-row-values'
 import { readCloudWorker } from './cloud-worker'
 
-export const CLOUD_WORKERS_PER_CHAT = 2
-
 /** How long a worker Orca could not prove stopped may still be running in the cloud. */
 export const UNPROVEN_STOP_HOLDS_SLOT_MS = 30 * 60_000
 

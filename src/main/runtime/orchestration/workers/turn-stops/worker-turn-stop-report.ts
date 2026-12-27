@@ -47,6 +47,8 @@ export type WorkerTurnStop = {
   lastOutput: string | undefined
   /** For `needs-input`: the turn ended asking for a reply, which a message answers; else a prompt does. */
   awaitsReply?: boolean
+  /** For `errored`: a cloud worker said itself that it failed. */
+  reportedFailure?: true
   /** A permission prompt Orca can answer; its id keys the report. */
   approval?: WorkerApprovalPayload
   /** When the stopping turn began, on this host's clock; absent when unknown, which mutes nothing. */
@@ -86,6 +88,7 @@ export type WorkerRestFact =
   | 'from'
   | 'lastOutput'
   | 'awaitsReply'
+  | 'reportedFailure'
   | 'approval'
   | 'turnStartedAt'
   | 'turnStartedAfterSequence'

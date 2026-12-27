@@ -11,24 +11,20 @@ import { cloudWorkersBlock } from './cloud-worker-admission'
  *  otherwise, so turning them off mid-chat needs no taking back. */
 export function cloudWorkerNote(
   chat: AgentSessionRecord | null | undefined,
-  enabledByDefault: (workspaceId: string) => boolean,
+  enabledByDefault: () => boolean,
   db: OrchestrationDb | null
 ): string | null {
   const agent = chat && cloudChatAgentFor(chat.provider)
   if (
     !agent ||
     !supportsCloudChatLocation(chat.location) ||
-    cloudWorkersBlock(chat, enabledByDefault(chat.location.workspaceId), db)
+    cloudWorkersBlock(chat, enabledByDefault(), db)
   ) {
     return null
   }
-  const { label, returnsChanges } = cloudChatProvider(agent)
+  const { label } = cloudChatProvider(agent)
   const cli = localOrchestrationCliCommand()
-  return `[Orca: the person turned on cloud workers. Before you start on this message, check whether any self-contained part of it would run for about 10 minutes or more, or use heavy CPU, memory or disk. If so, and it can be done from the last pushed commit, don't run it on this computer, not even in the background. Start it in ${label} without asking: \`${cli} orchestration worker-start --environment local --cloud "<why, for the person>" --spec "<task>"\`. ${
-    returnsChanges
-      ? ''
-      : `Only text comes back from ${label}, so do tasks that change files here and say why. `
-  }Do everything else here. Before the first start, read \`${cli} skills get orchestration --reference cloud-workers\`.]`
+  return `[Orca: the person turned on cloud workers. Before you start on this message, check whether any self-contained part of it would run for about 10 minutes or more, or use heavy CPU, memory or disk. If so, don't run it on this computer, not even in the background. Start it in ${label} without asking: \`${cli} orchestration worker-start --environment local --cloud "<why, for the person>" --spec "<task>"\`. Do everything else here. Before the first start, read \`${cli} skills get orchestration --reference cloud-workers\`.]`
 }
 
 type Mentions = (sessionId: string, message: AgentJournalMessageItem) => Promise<string | null>
@@ -36,7 +32,7 @@ type Mentions = (sessionId: string, message: AgentJournalMessageItem) => Promise
 /** The host's own per-message notes with this one after them. */
 export function withCloudWorkerNote<T extends { mentions?: Mentions }>(
   turnContext: T,
-  enabledByDefault: (workspaceId: string) => boolean,
+  enabledByDefault: () => boolean,
   db: () => OrchestrationDb | null
 ): T {
   return {

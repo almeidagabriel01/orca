@@ -39,7 +39,7 @@ import { readTerminalDispatchAuthority } from './terminal-authority/terminal-dis
 import { retireTerminalLaunchAuthority } from './terminal-authority/terminal-launch-authority-retirement'
 import { OrchestrationCallerVerifier } from './terminal-authority/verify-orchestration-compatibility-caller'
 import { closeOrphanedTerminalApprovals } from './workers/approvals/terminal-approval-orphans'
-import { cloudWorkersOnByDefault } from './workers/cloud/cloud-worker-admission'
+import { resolveCloudWorkersPerChat } from '#shared/orchestration/workers/cloud-workers-per-chat'
 import {
   resolveRuntimeTerminalOrchestrationCliTarget,
   type OrchestrationCliTarget
@@ -147,8 +147,14 @@ export class RuntimeOrchestrationPart implements RuntimeOrchestration {
     return this.deps.host.store?.getSettings?.()?.orchestrationCoordinatorApprovalsEnabled === true
   }
 
-  cloudWorkersEnabled(workspaceId: string): boolean {
-    return cloudWorkersOnByDefault(this.deps.host.store, workspaceId)
+  cloudWorkersEnabled(): boolean {
+    return this.deps.host.store?.getSettings?.()?.orchestrationCloudWorkersEnabled === true
+  }
+
+  cloudWorkersPerChat(): number {
+    return resolveCloudWorkersPerChat(
+      this.deps.host.store?.getSettings?.()?.orchestrationCloudWorkersPerChat
+    )
   }
 
   /** Whether the pairing store still holds this server; true when there is no store to ask. */

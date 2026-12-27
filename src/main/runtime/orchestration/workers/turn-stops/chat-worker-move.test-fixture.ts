@@ -44,9 +44,12 @@ export async function worker({
   prompt = false,
   durable = false,
   waiting = false,
-  paired = false
+  paired = false,
+  restartOffers = false
 } = {}) {
-  const snapshot = resting ? await setup() : await busy(waiting)
+  const snapshot = resting
+    ? await setup()
+    : await busy(waiting, restartOffers ? { recoveryCapsule: true } : {})
   if (prompt) {
     await ask('question', (await snapshot()).turn!.itemId)
   }

@@ -10627,7 +10627,7 @@
           "coordinatorApprovalsKeywordApprove": "批准",
           "coordinatorApprovalsKeywordPermission": "权限",
           "cloudWorkersTitle": "允许智能体启动云端 worker",
-          "cloudWorkersDescription": "Claude 和 Codex 对话可以把耗时或占用资源较多的任务交给提供商的云端执行，每个对话最多同时两个。这会计入你的套餐用量，而 Claude 的云端可能会自行推送分支并创建 pull request。每个对话的“本地/云端”菜单里都有单独的开关。",
+          "cloudWorkersDescription": "Claude 对话（包括机器人的对话）可以把耗时或占用资源较多的任务交给 Claude 的云端执行。这会计入你的套餐用量。非机器人的对话在“本地/云端”菜单里有单独的开关。",
           "cloudWorkersKeywordCloud": "云端",
           "cloudWorkersKeywordDelegate": "委派"
         },
@@ -37581,6 +37581,11 @@
   "resetUndo": {
     "message": "{{setting}} 已重置为默认值",
     "undo": "撤销"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "每个对话的云端 worker 数",
+    "perChatDescription": "设置一个对话可以同时运行多少个云端 worker。",
+    "followedAfterRestart": "Orca 已重启。它正在重新读取此云端会话，没有向其发送任何内容。"
   },
   "cloudRunStart": {
     "mismatchTitle": "此项目使用 {{account}} 运行",

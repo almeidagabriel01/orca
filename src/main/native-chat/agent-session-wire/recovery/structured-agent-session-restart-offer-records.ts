@@ -50,10 +50,9 @@ export function createStructuredAgentSessionRestartOfferRecords(deps: {
         return pending
       }
       const named = new Set(sessionIds)
-      const retried = (await deps.readFailedMarkers()).filter((marker) =>
+      return [...pending, ...(await deps.readFailedMarkers())].filter((marker) =>
         named.has(marker.sessionId)
       )
-      return [...pending, ...retried]
     },
     revealMarkers,
     revealEvery: async () =>

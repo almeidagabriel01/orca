@@ -51,6 +51,8 @@ export type StructuredAgentSessionContinuationHost = Pick<
   sessions: ReadonlyMap<string, { journal: AgentSessionJournal }>
   /** Record fence, even for closed conversations; null means no record. */
   conversationFence: (sessionId: string) => number | null
+  /** A chat whose agent runs in its vendor's cloud, which kept running: it is read again, never sent to. */
+  followsCloud?: (sessionId: string) => boolean
   send: StructuredAgentSessionRestartResumeSurfaces['send']
   logger: StructuredAgentSessionLogger
   now: () => number
@@ -67,6 +69,7 @@ export function continuationDeps(
   return {
     deferRefusedNote: options?.deferRefusedNote,
     currentFence: host.conversationFence,
+    followsCloud: host.followsCloud,
     send: (input) =>
       host.send({
         ...input,
@@ -141,6 +144,7 @@ export class RestartContinuationSupersededError extends AgentSessionPreDispatchE
 export type StructuredAgentSessionContinuationDeps = {
   deferRefusedNote?: () => boolean
   currentFence: (sessionId: string) => number | null
+  followsCloud?: (sessionId: string) => boolean
   send: (input: {
     envelope: AgentSessionMutationEnvelope
     body: AgentJournalMessageItem
@@ -272,7 +276,13 @@ async function sendContinuation(
   if (fence === null) {
     return { done: { sessionId, outcome: 'refused', reason: 'agent_session_not_attached' } }
   }
-  const { envelope, body } = await continuationEnvelopeOf(sessionId, fence, marker, continuationId)
+  const { envelope, body } = await continuationEnvelopeOf(
+    sessionId,
+    fence,
+    marker,
+    continuationId,
+    deps.followsCloud?.(sessionId)
+  )
   const sent = await deps.send({ envelope, body }).catch((error: unknown) => {
     if (error instanceof AgentSessionPreDispatchError) {
       throw error

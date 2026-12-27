@@ -1,23 +1,16 @@
 import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { CloudWorkerErrorCode } from '#shared/orchestration/workers/cloud-worker-error-codes'
-import { botOfHomeWorkspace } from '#shared/bots/workspaces/bot-homes'
 import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { RuntimeStore } from '../../../construction/runtime-store-contract'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import { chatWorkerDispatches } from '../turn-stops/chat-worker-error-escalation'
-import { CLOUD_WORKERS_PER_CHAT, cloudWorkerSlotsUsed } from './cloud-worker-slots'
+import { cloudWorkerSlotsUsed } from './cloud-worker-slots'
 
-/** The host's setting, for chats whose own switch nobody has touched. A bot's own chats have no
- *  switch and can answer people who can't see this computer, so it never covers them. */
-export function cloudWorkersOnByDefault(
-  store: Partial<Pick<RuntimeStore, 'getSettings' | 'getBots'>> | null | undefined,
-  workspaceId: string
-): boolean {
-  return (
-    store?.getSettings?.()?.orchestrationCloudWorkersEnabled === true &&
-    !botOfHomeWorkspace(store.getBots?.() ?? [], workspaceId)
-  )
+/** This host's own settings: whether its chats may start cloud workers, and how many each. */
+export type CloudWorkerSettings = {
+  /** For chats whose own switch nobody has touched, a bot's included. */
+  cloudWorkersEnabled(): boolean
+  cloudWorkersPerChat(): number
 }
 
 export type CloudWorkerBlock = { code: CloudWorkerErrorCode; message: string }
@@ -55,7 +48,7 @@ export function cloudWorkersBlock(
 /** The whole gate for one start. Synchronous, so the caller can insert the Dispatch with nothing in
  *  between: a switch turned off or a slot taken meanwhile is always seen. */
 export function cloudWorkerStartBlock(
-  setting: { cloudWorkersEnabled(workspaceId: string): boolean },
+  settings: CloudWorkerSettings,
   db: OrchestrationDb,
   caller: { sessionId: string; orcaSessionId: string } | null | undefined
 ): CloudWorkerBlock | null {
@@ -67,15 +60,16 @@ export function cloudWorkerStartBlock(
         '--cloud works only from an agent in an Orca chat on this computer. Run the task here without --cloud.'
     }
   }
-  const block = cloudWorkersBlock(chat, setting.cloudWorkersEnabled(chat.location.workspaceId), db)
+  const block = cloudWorkersBlock(chat, settings.cloudWorkersEnabled(), db)
   if (block) {
     return block
   }
   const used = cloudWorkerSlotsUsed(db, caller.orcaSessionId)
-  return used < CLOUD_WORKERS_PER_CHAT
+  const limit = settings.cloudWorkersPerChat()
+  return used < limit
     ? null
     : {
         code: 'cloud_worker_limit',
-        message: `This chat already has ${used} cloud workers that run or may still run, and the limit is ${CLOUD_WORKERS_PER_CHAT}. A Claude worker counts for 30 minutes after Stop, because its cloud can't be told to stop. Wait for one to finish, or run the task here without --cloud.`
+        message: `This chat already has ${used} cloud workers that run or may still run, and the limit is ${limit}. A cloud worker counts for 30 minutes after Stop, because the cloud can't be told to stop. Wait for one to finish, or run the task here without --cloud. Only the person can raise the limit, in Settings > Orchestration.`
       }
 }

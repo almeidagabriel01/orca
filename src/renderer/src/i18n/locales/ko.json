@@ -10611,7 +10611,7 @@
           "coordinatorApprovalsKeywordPermission": "권한",
           "8a94078d05": "에이전트 오케스트레이션",
           "cloudWorkersTitle": "에이전트가 클라우드 워커를 시작하도록 허용",
-          "cloudWorkersDescription": "Claude와 Codex 채팅은 오래 걸리거나 무거운 작업을 제공업체의 클라우드로 보낼 수 있으며, 채팅당 동시에 두 개까지 실행됩니다. 요금제 한도를 사용하며, Claude의 클라우드는 스스로 브랜치를 푸시하고 풀 리퀘스트를 열 수 있습니다. 각 채팅의 로컬/클라우드 메뉴에 별도의 스위치가 있습니다.",
+          "cloudWorkersDescription": "봇의 채팅을 포함한 Claude 채팅은 오래 걸리거나 무거운 작업을 Claude의 클라우드로 보낼 수 있습니다. 요금제 한도를 사용합니다. 봇이 아닌 채팅은 로컬/클라우드 메뉴에 별도의 스위치가 있습니다.",
           "cloudWorkersKeywordCloud": "클라우드",
           "cloudWorkersKeywordDelegate": "위임"
         },
@@ -37514,6 +37514,11 @@
   "resetUndo": {
     "message": "{{setting}}이(가) 기본값으로 재설정됨",
     "undo": "실행 취소"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "채팅당 클라우드 워커 수",
+    "perChatDescription": "한 채팅이 동시에 실행할 수 있는 클라우드 워커 수를 설정합니다.",
+    "followedAfterRestart": "Orca가 다시 시작되었습니다. 이 클라우드 세션을 다시 읽고 있으며 아무것도 보내지 않았습니다."
   },
   "cloudRunStart": {
     "mismatchTitle": "이 프로젝트는 {{account}}(으)로 실행됩니다",

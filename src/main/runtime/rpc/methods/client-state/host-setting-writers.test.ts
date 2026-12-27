@@ -46,7 +46,8 @@ const before = {
   nestedWorkerMaxDepth: 4,
   orchestrationWorkerAutoReleaseEnabled: true,
   orchestrationCoordinatorApprovalsEnabled: false,
-  orchestrationCloudWorkersEnabled: false
+  orchestrationCloudWorkersEnabled: false,
+  orchestrationCloudWorkersPerChat: 2
 }
 const after = {
   codexTerminalServerIsolation: false,
@@ -56,7 +57,8 @@ const after = {
   nestedWorkerMaxDepth: 9,
   orchestrationWorkerAutoReleaseEnabled: false,
   orchestrationCoordinatorApprovalsEnabled: true,
-  orchestrationCloudWorkersEnabled: true
+  orchestrationCloudWorkersEnabled: true,
+  orchestrationCloudWorkersPerChat: 5
 }
 const paired = { kind: 'runtime-paired', grants: [] } as const
 const person = [ORCHESTRATION_PERSON_APPROVALS_CLIENT_CAPABILITY]

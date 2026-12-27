@@ -103,7 +103,13 @@ export async function deliverWorkerDispatchPreamble(args: {
       args.db.directMail.getLatestUnreadMessageSequence(`dispatch:${args.dispatchId}`) !== undefined
   })
   // A cloud worker has no Orca CLI, so none of the commands the local preamble teaches.
-  const preamble = cloud ? buildCloudWorkerBrief(cloud, args.taskSpec) : localPreamble
+  // The chat's own record says what its session starts from; the start's check came before a new workspace.
+  const cloudRun =
+    cloud &&
+    structuredSession?.host.deps.store.getRecord(structuredSession.identity.sessionId)?.cloudRun
+  const preamble = cloud
+    ? buildCloudWorkerBrief({ ...cloud, ...cloudRun }, args.taskSpec)
+    : localPreamble
   if (chat) {
     const dispatch = args.db.dispatches.getDispatchContextById(args.dispatchId)
     if (!dispatch) {

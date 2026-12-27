@@ -9,8 +9,6 @@ export const CLOUD_WORKER_ERROR_CODES = [
   'cloud_worker_limit',
   'cloud_worker_other_vendor',
   'cloud_worker_unsupported',
-  'cloud_worker_no_repository',
-  'cloud_worker_commit_not_pushed',
   'cloud_chat_not_a_worker',
   ...CLOUD_START_ERROR_CODES
 ] as const

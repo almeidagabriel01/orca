@@ -10648,7 +10648,7 @@
           "coordinatorApprovalsKeywordPermission": "許可",
           "8a94078d05": "Agent オーケストレーション",
           "cloudWorkersTitle": "Agent によるクラウドワーカーの起動を許可",
-          "cloudWorkersDescription": "Claude と Codex のチャットは、時間のかかるタスクや負荷の高いタスクをプロバイダーのクラウドに送れます。同時に実行できるのはチャットごとに 2 つまでです。プランの利用上限を消費します。また、Claude のクラウドは自動でブランチをプッシュし、プルリクエストを作成することがあります。チャットごとの切り替えは「ローカル/クラウド」メニューにあります。",
+          "cloudWorkersDescription": "Claude のチャット（ボットのチャットを含む）は、時間のかかるタスクや負荷の高いタスクを Claude のクラウドに送れます。プランの利用上限を消費します。ボット以外のチャットは「ローカル/クラウド」メニューで個別に切り替えられます。",
           "cloudWorkersKeywordCloud": "クラウド",
           "cloudWorkersKeywordDelegate": "委任"
         },
@@ -37494,6 +37494,11 @@
   "resetUndo": {
     "message": "「{{setting}}」を既定値に戻しました",
     "undo": "元に戻す"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "チャットごとのクラウドワーカー数",
+    "perChatDescription": "1 つのチャットが同時に実行できるクラウドワーカーの数を設定します。",
+    "followedAfterRestart": "Orca が再起動しました。このクラウドセッションの読み取りを再開しましたが、何も送信していません。"
   },
   "cloudRunStart": {
     "mismatchTitle": "このプロジェクトは {{account}} で実行します",

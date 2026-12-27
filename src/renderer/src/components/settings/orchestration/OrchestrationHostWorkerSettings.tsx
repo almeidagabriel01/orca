@@ -20,7 +20,12 @@ import {
   getCoordinatorApprovalsDescription,
   getCoordinatorApprovalsTitle
 } from './coordinator-approvals-copy'
-import { getCloudWorkersDescription, getCloudWorkersTitle } from './cloud-workers-copy'
+import {
+  getCloudWorkersDescription,
+  getCloudWorkersPerChatDescription,
+  getCloudWorkersPerChatTitle,
+  getCloudWorkersTitle
+} from './cloud-workers-copy'
 import { useTranslate } from '../../../i18n/use-translate'
 
 type OrchestrationHostWorkerSettingsProps = {
@@ -57,6 +62,10 @@ export function OrchestrationHostWorkerSettings({
     ...host,
     settingKey: 'orchestrationCloudWorkersEnabled'
   })
+  const cloudLimit = useHostSetting({
+    ...host,
+    settingKey: 'orchestrationCloudWorkersPerChat'
+  })
   const updateNote = getHostSettingUnsupportedNote(hostLabel, t)
   const loadFailedNote = t(
     'components.settings.hostScope.loadFailed',
@@ -72,6 +81,7 @@ export function OrchestrationHostWorkerSettings({
   const autoReleaseState = autoRelease.readOnly ? 'read-only' : autoRelease.setting.state
   const approvalsState = approvals.readOnly ? 'read-only' : approvals.setting.state
   const cloudWorkersState = cloudWorkers.readOnly ? 'read-only' : cloudWorkers.setting.state
+  const cloudLimitState = cloudLimit.readOnly ? 'read-only' : cloudLimit.setting.state
   return (
     <>
       <NumberField
@@ -118,6 +128,15 @@ export function OrchestrationHostWorkerSettings({
             void cloudWorkers.update(!cloudWorkers.setting.value)
           }
         }}
+      />
+      <NumberField
+        label={getCloudWorkersPerChatTitle(t)}
+        description={note(cloudLimitState) ?? getCloudWorkersPerChatDescription(t)}
+        value={'value' in cloudLimit.setting ? cloudLimit.setting.value : undefined}
+        min={1}
+        integer
+        disabled={cloudLimitState !== 'ready' || !hostScope.available}
+        onChange={(perChat) => void cloudLimit.update(perChat)}
       />
     </>
   )

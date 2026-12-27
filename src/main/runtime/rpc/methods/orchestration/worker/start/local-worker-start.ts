@@ -11,7 +11,8 @@ import { EXISTING_WORKTREE_SETUP, placeWorkerAgent } from './placement/worker-st
 import { resolveExistingWorkerWorkspace } from './placement/folder-worktree-placement'
 import { resolveWorkerWorktreeCreationTarget } from './placement/worker-worktree-creation'
 import { cloudWorkerAgent } from './cloud/cloud-worker-start'
-import { prepareCloudWorker } from './cloud/cloud-worker-source'
+import { prepareCloudWorker, requireCloudWorkerLogin } from './cloud/cloud-worker-source'
+import { cloudWorkerOf } from '../../../../../orchestration/workers/cloud/cloud-worker'
 import type { LocalWorkerStartRequest } from './worker-start-input'
 import {
   persistGatedSetupSpawnFailure,
@@ -117,10 +118,15 @@ export async function startLocalWorker(
     agent: cloudWorkerAgent(params),
     why: params.cloud,
     mode,
-    worktreeId: resolvedWorktree?.id,
+    worktree: resolvedWorktree,
+    creationTarget,
+    baseBranch: params.baseBranch,
+    account: args.accountChoice,
+    acceptUnpushed: params.acceptUnpushed,
+    retried: params.retryOf ? cloudWorkerOf(db, params.retryOf) : null,
     caller: callerSession
   })
-  const retryLaunchWarning = joinWorkerStartWarnings(preflight.warning, cloud?.warning)
+  const retryLaunchWarning = preflight.warning
   if (followUp?.retainedChat) {
     await runtime.ensureStructuredAgentSessionHost()
   }
@@ -138,7 +144,7 @@ export async function startLocalWorker(
     resolvedWorktreeId: resolvedWorktree?.id,
     repoSelector: creationTarget?.repoSelector,
     agent,
-    cloud: cloud?.worker,
+    cloud,
     launchReceipt: launch.receipt
   })
   releaseRetriedWorkerTerminal(runtime, db, params)
@@ -177,8 +183,8 @@ export async function startLocalWorker(
       taskId: task.id,
       workerAddress: terminalHandle,
       task: task.spec,
-      agent: cloud?.worker.agent ?? agent ?? null,
-      ...(cloud ? { cloud: { why: cloud.worker.why } } : {}),
+      agent: cloud?.agent ?? agent ?? null,
+      ...(cloud ? { cloud: { why: cloud.why } } : {}),
       followUp: args.followUp && { of: args.followUp.of, reopened: Boolean(placed?.reopened) }
     })
   }
@@ -196,7 +202,8 @@ export async function startLocalWorker(
       resolvedWorktree,
       mode,
       parentPermission: args.parentPermission,
-      accountChoice: args.accountChoice,
+      // The checked account, so a switch made meanwhile can't move the start to another.
+      accountChoice: cloud?.accountChoice ?? args.accountChoice,
       agent,
       launch,
       effects,
@@ -208,6 +215,9 @@ export async function startLocalWorker(
     mode = placed.mode
     terminalHandle = placed.terminalHandle
     const { structuredSession, setupReceipt, worktree } = placed
+    if (cloud) {
+      requireCloudWorkerLogin(cloud, structuredSession?.identity.sessionId)
+    }
     const { workerChat, external, created, authority } = placedWorkerParty(placed, chat, terminal)
     const setupStage = {
       db,

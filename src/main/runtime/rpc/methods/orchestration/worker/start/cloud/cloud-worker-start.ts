@@ -14,7 +14,10 @@ import {
 } from '../../../../../../orchestration/addressing/orchestration-caller-identity'
 import type { OrchestrationDb } from '../../../../../../orchestration/db/orchestration-db'
 import { cloudWorkerOf } from '../../../../../../orchestration/workers/cloud/cloud-worker'
-import { cloudWorkerStartBlock } from '../../../../../../orchestration/workers/cloud/cloud-worker-admission'
+import {
+  cloudWorkerStartBlock,
+  type CloudWorkerSettings
+} from '../../../../../../orchestration/workers/cloud/cloud-worker-admission'
 import { otherVendorBlock } from '../../../../../../orchestration/workers/cloud/cloud-worker-vendor-consent'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 
@@ -36,11 +39,11 @@ function callerChatAgent(caller: OrchestrationEntryCaller | undefined): string |
 /** Checked first so a refusal costs nothing, and again in the same turn of the event loop that saves
  *  the Dispatch. */
 export function requireCloudWorkerAdmission(
-  setting: { cloudWorkersEnabled(workspaceId: string): boolean },
+  settings: CloudWorkerSettings,
   db: OrchestrationDb,
   caller: OrchestrationEntryCaller | undefined
 ): void {
-  const block = cloudWorkerStartBlock(setting, db, sessionCallerOf(caller))
+  const block = cloudWorkerStartBlock(settings, db, sessionCallerOf(caller))
   if (block) {
     refuseCloudWorker(block.code, block.message)
   }
@@ -61,10 +64,16 @@ export async function requireCloudWorkerVendor(
 /** The start with the agent whose cloud runs it named: its own chat's, unless `--agent` names
  *  another. A start without `--cloud` is returned as it came. */
 export function withCloudWorkerAgent<
-  P extends { cloud?: string; agent?: string; retryOf?: string }
+  P extends {
+    cloud?: string
+    agent?: string
+    retryOf?: string
+    worktree?: string
+    setup?: 'run' | 'skip' | 'inherit'
+  }
 >(
   params: P,
-  setting: { cloudWorkersEnabled(workspaceId: string): boolean },
+  settings: CloudWorkerSettings,
   db: OrchestrationDb,
   caller: OrchestrationEntryCaller | undefined
 ): P {
@@ -77,7 +86,7 @@ export function withCloudWorkerAgent<
     }
     return params
   }
-  requireCloudWorkerAdmission(setting, db, caller)
+  requireCloudWorkerAdmission(settings, db, caller)
   const agent = params.agent ?? callerChatAgent(caller) ?? 'this agent'
   if (!hostRunsCloudChats() || !cloudChatAgentFor(agent)) {
     refuseCloudWorker(
@@ -85,7 +94,12 @@ export function withCloudWorkerAgent<
       `Orca can't start ${agent} in the cloud from this computer. Run the task here without --cloud.`
     )
   }
-  return { ...params, agent }
+  // The work happens on the cloud's own copy, so a new workspace here needs no setup.
+  const setup =
+    params.worktree === 'new-child' || params.worktree === 'new-top-level'
+      ? { setup: params.setup ?? ('skip' as const) }
+      : {}
+  return { ...params, agent, ...setup }
 }
 
 /** Where a `--cloud` start runs; null for any other start. */

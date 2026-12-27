@@ -18,6 +18,8 @@ import {
 } from './coordinator-approvals-copy'
 import {
   getCloudWorkersDescription,
+  getCloudWorkersPerChatDescription,
+  getCloudWorkersPerChatTitle,
   getCloudWorkersSearchKeywords,
   getCloudWorkersTitle
 } from './cloud-workers-copy'
@@ -30,11 +32,13 @@ const NESTED_WORKER_DEPTH_SEARCH_ENTRY_ID = 'nested-worker-depth'
 const WORKER_AUTO_RELEASE_SEARCH_ENTRY_ID = 'worker-auto-release'
 const COORDINATOR_APPROVALS_SEARCH_ENTRY_ID = 'coordinator-approvals'
 const CLOUD_WORKERS_SEARCH_ENTRY_ID = 'cloud-workers'
+const CLOUD_WORKERS_PER_CHAT_SEARCH_ENTRY_ID = 'cloud-workers-per-chat'
 const LOCAL_RUNTIME_SEARCH_ENTRY_IDS: ReadonlySet<string | undefined> = new Set([
   NESTED_WORKER_DEPTH_SEARCH_ENTRY_ID,
   WORKER_AUTO_RELEASE_SEARCH_ENTRY_ID,
   COORDINATOR_APPROVALS_SEARCH_ENTRY_ID,
-  CLOUD_WORKERS_SEARCH_ENTRY_ID
+  CLOUD_WORKERS_SEARCH_ENTRY_ID,
+  CLOUD_WORKERS_PER_CHAT_SEARCH_ENTRY_ID
 ])
 
 const getAllOrchestrationPaneSearchEntries = createLocalizedCatalog(() => [
@@ -87,6 +91,12 @@ const getAllOrchestrationPaneSearchEntries = createLocalizedCatalog(() => [
     id: CLOUD_WORKERS_SEARCH_ENTRY_ID,
     title: getCloudWorkersTitle(),
     description: getCloudWorkersDescription(),
+    keywords: getCloudWorkersSearchKeywords()
+  },
+  {
+    id: CLOUD_WORKERS_PER_CHAT_SEARCH_ENTRY_ID,
+    title: getCloudWorkersPerChatTitle(),
+    description: getCloudWorkersPerChatDescription(),
     keywords: getCloudWorkersSearchKeywords()
   }
 ])

@@ -93,8 +93,7 @@ export async function withRetryWorkerLaunchDefaults<T extends Partial<WorkerStar
   }
   const agent = params.agent ?? prior.agent
   const sameAgent = matchesRetriedAgent(runtime.parts.workers, Boolean(params.on), agent, prior)
-  // A cloud worker takes neither, so it inherits none.
-  const callerSpecifiedPreferences = (params.cloud ?? params.model ?? params.effort) !== undefined
+  const callerSpecifiedPreferences = (params.model ?? params.effort) !== undefined
   const { model, effort } = prior
   const inheritPreferences = !callerSpecifiedPreferences && sameAgent && Boolean(model || effort)
   if (agent === params.agent && !inheritPreferences && inherited.worktree === undefined) {

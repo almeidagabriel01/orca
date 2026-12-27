@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "mismatchTitle": "Dieses Projekt läuft mit {{account}}",
+    "mismatchBody": "Du hast {{requested}} gewählt. Verwende das Konto des Projekts oder ändere es in den Projekteinstellungen. Nichts wurde erstellt.",
+    "accountChangedBody": "Dieses Projekt läuft mit {{account}}, und dort ist jetzt eine andere Anmeldung. Melde dich wieder damit an. Nichts wurde erstellt, und Orca verwendet kein anderes Konto.",
     "unavailable": "Claude Cloud ist auf {{computer}} gerade nicht verfügbar.",
     "baseChanged": "Die Cloud kann nicht vom endgültigen Basis-Branch starten. Wähle ihn unter Start from, lies den Hinweis und erstelle erneut.",
     "claudeOff": "Aktiviere Claude in den Agent-Einstellungen, um dies in der Cloud auszuführen.",

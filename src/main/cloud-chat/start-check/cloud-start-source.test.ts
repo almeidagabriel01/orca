@@ -130,6 +130,7 @@ describe.skipIf(process.platform === 'win32')('cloudStartSource', () => {
       problem: { code: 'cloud_origin_mismatch', remote: 'fork' }
     })
 
+    git(repoPath, 'remote', 'remove', 'fork')
     rmSync(join(root, 'origin.git'), { recursive: true, force: true })
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(root, 'origin.git')])
     await expect(check({ baseBranch: 'main' })).rejects.toThrow('Push it first')

@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "mismatchTitle": "此專案使用 {{account}} 執行",
+    "mismatchBody": "你選擇了 {{requested}}。請使用專案帳戶，或在專案設定中變更。未建立任何內容。",
+    "accountChangedBody": "此專案使用 {{account}} 執行，但該位置現在是另一個登入。請重新登入它。未建立任何內容，Orca 不會改用其他帳戶。",
     "unavailable": "{{computer}} 上目前無法使用 Claude Cloud。",
     "baseChanged": "雲端無法從最終的基底分支啟動。請在 Start from 中選擇它，閱讀提示後重新建立。",
     "claudeOff": "若要在雲端執行，請在代理設定中啟用 Claude。",

@@ -37,7 +37,7 @@ beforeEach(() => {
   mkdirSync(join(root, 'cloud-chats'))
   writeFileSync(
     join(root, 'cloud-chats', `${NATIVE_ID}.json`),
-    JSON.stringify({ threadId: 'session_01abc' })
+    JSON.stringify({ threadId: 'session_01DxgbHRit6xKVgn4bwd4xfy' })
   )
   const key = cloudAccountKey({ email: 'a@example.test', organizationUuid: 'org' })!
   const record = {

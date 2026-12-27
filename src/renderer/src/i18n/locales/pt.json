@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "mismatchTitle": "Este projeto roda em {{account}}",
+    "mismatchBody": "Você escolheu {{requested}}. Use a conta do projeto ou troque-a nas configurações do projeto. Nada foi criado.",
+    "accountChangedBody": "Este projeto roda em {{account}}, e agora há outro login ali. Entre nela de novo. Nada foi criado, e o Orca não vai usar outra conta.",
     "unavailable": "O Claude Cloud não está disponível em {{computer}} agora.",
     "baseChanged": "A nuvem não pode partir da branch de base final. Escolha-a em Start from, leia o aviso e crie de novo.",
     "claudeOff": "Ative o Claude nas configurações de agentes para rodar isto na nuvem.",

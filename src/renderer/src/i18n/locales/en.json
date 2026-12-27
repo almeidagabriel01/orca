@@ -14,6 +14,9 @@
     "incomplete": "The full queue must be loaded to send all messages."
   },
   "cloudRunStart": {
+    "mismatchTitle": "This project runs on {{account}}",
+    "mismatchBody": "You chose {{requested}}. Use the project’s account, or change it in the project’s settings. Nothing was created.",
+    "accountChangedBody": "This project runs on {{account}}, and another login is there now. Sign in to it again. Nothing was created, and Orca won’t use another account.",
     "unavailable": "Claude Cloud isn’t available on {{computer}} now.",
     "baseChanged": "The cloud can’t start from the final base branch. Pick it under Start from, read the notice and create again.",
     "claudeOff": "Turn Claude on in agent settings to run this in the cloud.",

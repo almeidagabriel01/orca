@@ -7,6 +7,16 @@ import { cn } from '@/lib/class-names'
 import { cloudStartBlocks } from './cloud-start-reading'
 import type { CloudStartProblem } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
 
+function openClaudeAccounts(): void {
+  appStoreActions.openSettingsTarget({
+    pane: 'accounts',
+    repoId: null,
+    sectionId: 'accounts-claude'
+  })
+  appStoreActions.openSettingsPage()
+  appStoreActions.closeModal()
+}
+
 /** What stands between a person and a cloud start, as the create screen says it. The copy question
  *  has a dialog of its own. */
 export function CloudStartNotice({
@@ -56,42 +66,51 @@ export function CloudStartNotice({
     )
   } else {
     const account = { account: problem.account, computer }
-    title =
-      problem.code === 'cloud_account_changed'
+    const projectSettings = (
+      <Button type="button" variant="outline" size="sm" onClick={onProjectSettings}>
+        {t('cloudRunStart.projectSettings', 'Project settings')}
+      </Button>
+    )
+    const signIn = (
+      <Button type="button" variant="outline" size="sm" onClick={openClaudeAccounts}>
+        {t('cloudRunStart.signIn', 'Sign in')}
+      </Button>
+    )
+    if (problem.code === 'cloud_account_mismatch') {
+      title = t('cloudRunStart.mismatchTitle', 'This project runs on {{account}}', account)
+      body = t(
+        'cloudRunStart.mismatchBody',
+        'You chose {{requested}}. Use the project’s account, or change it in the project’s settings. Nothing was created.',
+        { requested: problem.requested }
+      )
+      actions = projectSettings
+    } else {
+      const changed = problem.code === 'cloud_account_changed'
+      title = changed
         ? t('cloudRunStart.accountChangedTitle', '{{account}} changed on {{computer}}', account)
         : t(
             'cloudRunStart.notConnectedTitle',
             '{{account}} isn’t connected on {{computer}}',
             account
           )
-    body = t(
-      'cloudRunStart.notConnectedBody',
-      'This project runs on {{account}}. Nothing was created, and Orca won’t use another account.',
-      account
-    )
-    actions = (
-      <>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            appStoreActions.openSettingsTarget({
-              pane: 'accounts',
-              repoId: null,
-              sectionId: 'accounts-claude'
-            })
-            appStoreActions.openSettingsPage()
-            appStoreActions.closeModal()
-          }}
-        >
-          {t('cloudRunStart.signIn', 'Sign in')}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onProjectSettings}>
-          {t('cloudRunStart.projectSettings', 'Project settings')}
-        </Button>
-      </>
-    )
+      body = changed
+        ? t(
+            'cloudRunStart.accountChangedBody',
+            'This project runs on {{account}}, and another login is there now. Sign in to it again. Nothing was created, and Orca won’t use another account.',
+            account
+          )
+        : t(
+            'cloudRunStart.notConnectedBody',
+            'This project runs on {{account}}. Nothing was created, and Orca won’t use another account.',
+            account
+          )
+      actions = (
+        <>
+          {signIn}
+          {projectSettings}
+        </>
+      )
+    }
   }
   return (
     <div role="status" className="flex gap-2 rounded-md border border-border/70 px-3 py-2.5">

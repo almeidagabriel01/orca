@@ -6,7 +6,7 @@ import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-c
 import { useCloudStartCheck } from '@/components/new-workspace/cloud-run/use-cloud-start-check'
 import { useCloudCopyQuestion } from '@/components/new-workspace/cloud-run/use-cloud-copy-question'
 import { confirmCloudStart } from '@/components/new-workspace/cloud-run/confirm-cloud-start'
-import { cloudStartBlocks } from '@/components/new-workspace/cloud-run/CloudStartNotice'
+import { cloudStartBlocks } from '@/components/new-workspace/cloud-run/cloud-start-reading'
 import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 
 const LOCAL_TARGET = { kind: 'local' } as const

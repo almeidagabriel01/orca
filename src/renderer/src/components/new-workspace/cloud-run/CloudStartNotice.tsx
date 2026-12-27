@@ -4,12 +4,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 import { cn } from '@/lib/class-names'
+import { cloudStartBlocks } from './cloud-start-reading'
 import type { CloudStartProblem } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
-
-/** Problems that stop the start; the others let the person go on. */
-export function cloudStartBlocks(problem: CloudStartProblem): boolean {
-  return problem.code !== 'cloud_commits_not_pushed' && problem.code !== 'cloud_copy_needs_owner'
-}
 
 /** What stands between a person and a cloud start, as the create screen says it. The copy question
  *  has a dialog of its own. */

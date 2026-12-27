@@ -13,10 +13,8 @@ import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getExecutionHostLabel } from '../../../../../../../shared/execution-host/execution-host'
 import { CloudCopyQuestionDialog } from '@/components/new-workspace/cloud-run/CloudCopyQuestionDialog'
-import {
-  cloudStartBlocks,
-  CloudStartNotice
-} from '@/components/new-workspace/cloud-run/CloudStartNotice'
+import { CloudStartNotice } from '@/components/new-workspace/cloud-run/CloudStartNotice'
+import { cloudStartBlocks } from '@/components/new-workspace/cloud-run/cloud-start-reading'
 import { useCloudCopyQuestion } from '@/components/new-workspace/cloud-run/use-cloud-copy-question'
 import { openManageProjectsSettings } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import { requestCloudStartCheck } from '@/runtime/native-chat/requests/cloud-run-requests'

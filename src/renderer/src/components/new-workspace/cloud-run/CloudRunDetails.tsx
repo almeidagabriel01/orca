@@ -1,22 +1,7 @@
 import React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { CloudRunAccount } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
 import { CloudStartNotice } from './CloudStartNotice'
 import type { CloudStartCheckState } from './use-cloud-start-check'
-
-/** The account the run would use, from whichever way the check answered. */
-export function cloudCheckAccount(check: CloudStartCheckState): CloudRunAccount | undefined {
-  return check.result?.account
-}
-
-/** The account's name for the agent field, which a refusal may only carry in its problem. */
-export function cloudCheckAccountName(check: CloudStartCheckState): string | undefined {
-  const { result } = check
-  if (result?.ok === false && 'account' in result.problem) {
-    return result.problem.account
-  }
-  return result?.account?.label
-}
 
 /** Under the agent field of a cloud run: what stops it, whose account it runs on, and how. */
 export function CloudRunDetails({
@@ -29,7 +14,7 @@ export function CloudRunDetails({
   onProjectSettings: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const account = cloudCheckAccount(check)
+  const account = check.result?.account
   const names = { account: account?.label, computer }
   return (
     <div className="space-y-2">

@@ -2,6 +2,7 @@
 (estimativa da família e teto automático). Estado temporário, sem carga real.
 Uso: python3 historico-corte.py [caminho do vps-heavy]"""
 import json, os, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 sys.dont_write_bytecode = True

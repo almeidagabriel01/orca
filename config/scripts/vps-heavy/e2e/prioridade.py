@@ -1,6 +1,7 @@
 """Reserva de CPU do 1º --priority da fila e mínimo garantido da lentidão em núcleos (caso real de 22/12/2026, job 1922800).
 Uso: python3 prioridade.py [caminho do vps-heavy]   (o script do PR 108 falha). Sem carga, sem rede, sem tocar a fila real."""
 import importlib.util, json, sys, tempfile
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("cpu_reserva", Path(__file__).with_name("cpu-reserva.py"))

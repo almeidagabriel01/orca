@@ -3,6 +3,7 @@ abre, prazo pela estimativa, commits no pacote daqui, um download por repositór
 Limpeza dos espelhos: teto total, limite por repositório, nunca um em uso, espelho que sumiu e sobra de preparo morto.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-preparo.py [caminho do vps-heavy [parte]]; sem parte, todas juntas."""
 import fcntl, json, os, runpy, shutil, signal, socket, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

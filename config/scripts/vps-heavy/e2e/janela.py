@@ -1,6 +1,7 @@
 """Janela dos exclusivos: desligada por padrão; ligada, o exclusivo espera fora dela sem segurar ninguém, `run-now` passa e o
 mesmo exclusivo no mesmo commit não roda duas vezes. Sem rede, cgroup ou carga real. Uso: python3 janela.py [vps-heavy]"""
 import json, os, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

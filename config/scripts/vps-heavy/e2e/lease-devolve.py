@@ -2,6 +2,7 @@
 # 03:11 de 21/12: job barrado pelo script depois da vaga do Orca (strict) ficava "running" lá e segurava vaga e grupo.
 # Com o Orca dando a vaga na hora, o wrapper devolve a vaga enquanto a medição roda e pede de novo, no mesmo lugar, quando pode.
 import json, os, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy"

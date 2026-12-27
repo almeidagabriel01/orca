@@ -1,6 +1,7 @@
 """Caso de lentidão: fator provável e linha em slow-cases.jsonl, sem carga e sem tocar a fila real.
 Uso: python3 caso-lento.py [caminho do vps-heavy]"""
 import json, os, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

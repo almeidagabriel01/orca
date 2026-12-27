@@ -4,9 +4,9 @@
 # $HEAVY_STATE_DIR/reap-scope (a pasta do teste); sem esse arquivo, nenhum processo de fora da fila.
 # Uso: bash faxina.sh [caminho do vps-heavy]   (o arquivo precisa se chamar vps-heavy)
 set -u
-SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
+SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d) || exit 1; mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; cd $T/w; echo 6 > $C/max-jobs
-trap 'pkill -f "$T" 2>/dev/null; rm -rf $T' EXIT
+trap 'pkill -f "$T" 2>/dev/null; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 nap() { read -t $1 <> <(:) 2>/dev/null || sleep $1; }  # macOS: sem /dev/fd, cai no sleep
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; nap 0.2; done; return 1; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }; F=0

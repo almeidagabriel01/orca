@@ -1,7 +1,8 @@
 """Portão final movido ao Mac pelo dono (18/12/2026), sem rede: o `ssh` falso roda o lado do Mac aqui, numa sessão própria,
 repassando entrada e saída (cair o ssh = EOF e pipe quebrado lá, como no ssh de verdade).
 Uso: python3 mac-portao.py [caminho do vps-heavy]"""
-import json, os, runpy, signal, subprocess, sys, tempfile, time
+import json, os, runpy, shutil, signal, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -140,6 +141,6 @@ if __name__ == "__main__":
     try: main(t)
     finally:
         subprocess.run(["pkill", "-f", f"{t}"], capture_output=True)
-        subprocess.run(["rm", "-rf", str(t)])
+        shutil.rmtree(t, ignore_errors=True)
     print("FALHAS: " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     sys.exit(1 if FAILED else 0)

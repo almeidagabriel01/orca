@@ -1,6 +1,7 @@
 """Pasta citada em `--root` vai junto ao outro host; o que o job grava na pasta levada daqui não se perde em
 silêncio. Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-pasta.py [caminho do vps-heavy]"""
 import json, os, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

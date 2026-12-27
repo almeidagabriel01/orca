@@ -1,6 +1,7 @@
 """Dois e2e que abrem a mesma porta não rodam juntos na mesma máquina; com portas diferentes, rodam.
 Uso: python3 portas.py [caminho do vps-heavy]"""
 import json, os, runpy, shutil, socket, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -89,6 +90,6 @@ def main(t):
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp(prefix="vh-portas-"))
     try: main(t)
-    finally: subprocess.run(["rm", "-rf", str(t)])
+    finally: shutil.rmtree(t, ignore_errors=True)
     print("FALHAS: " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     sys.exit(1 if FAILED else 0)

@@ -8,6 +8,7 @@ import runpy
 import statistics
 import sys
 import tempfile
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 
 def replay(script, path, since):
     history = collections.defaultdict(list)

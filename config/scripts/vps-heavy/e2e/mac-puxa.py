@@ -1,7 +1,8 @@
 """A cena que motivou a passada única (24/12/2026): um exclusivo rodando na VPS, sobrecarga crítica, 14 esperando e o Mac vazio.
 O Mac puxa da fila até o limite dele e continua cheio enquanto houver quem possa ir; quem fica tem motivo.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-puxa.py [caminho do vps-heavy]"""
-import json, os, subprocess, sys, tempfile, time
+import json, os, shutil, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -87,7 +88,6 @@ if __name__ == "__main__":
     try: main(t)
     finally:
         subprocess.run(["pkill", "-f", str(t)], capture_output=True)
-        if "KEEP" not in os.environ: subprocess.run(["rm", "-rf", str(t)])
-        else: print(t)
+        shutil.rmtree(t, ignore_errors=True)
     print("FALHAS: " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     sys.exit(1 if FAILED else 0)

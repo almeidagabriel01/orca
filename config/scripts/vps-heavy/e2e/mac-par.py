@@ -1,7 +1,8 @@
 """O par no outro host acompanha o job que o enviou, sem rede (24/12/2026): cancel e stop param os dois; origem morta para o par;
 queda da conexão não para nenhum. O `ssh` falso roda o lado do Mac aqui, com estado próprio.
 Uso: python3 mac-par.py [caminho do vps-heavy]"""
-import json, os, signal, subprocess, sys, tempfile, time
+import json, os, shutil, signal, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -139,6 +140,6 @@ if __name__ == "__main__":
     try: main(t)
     finally:
         subprocess.run(["pkill", "-f", f"{t}"], capture_output=True)
-        subprocess.run(["rm", "-rf", str(t)])
+        shutil.rmtree(t, ignore_errors=True)
     print("FALHAS: " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     sys.exit(1 if FAILED else 0)

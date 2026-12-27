@@ -145,6 +145,7 @@ export function projectStructuredSessionSummaryFields(
     state: agentStatus.state,
     ...(agentStatus.workingMode ? { workingMode: agentStatus.workingMode } : {}),
     ...(summary.commandOnly ? { commandOnly: true as const } : {}),
+    ...(summary.cloud?.readState === 'unreadable' ? { cloudUnreadable: true as const } : {}),
     mainAgent,
     // Derived from `mainAgent`, so the equality below needs no second check of it.
     interrupted: mainAgentTurnInterrupted(mainAgent),
@@ -193,6 +194,7 @@ export function projectStatus(
     current?.state === desired.state &&
     current.workingMode === desired.workingMode &&
     current.commandOnly === desired.commandOnly &&
+    current.cloudUnreadable === desired.cloudUnreadable &&
     mainAgentStatusEqual(current.mainAgent, desired.mainAgent) &&
     current.prompt === desired.prompt &&
     current.agentType === desired.agentType &&

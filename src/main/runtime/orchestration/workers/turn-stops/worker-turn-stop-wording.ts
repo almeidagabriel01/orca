@@ -2,6 +2,7 @@ import { redactString } from '../../../../../shared/observability/redactor'
 import { sliceTailAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import { replaceWrappedDispatchCapabilities } from '../../terminal-authority/views/worker-terminal-redaction'
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session/identity/orca-session-address-prefix'
+import { frameCloudText } from '../cloud/cloud-text-frame'
 import { modelUnavailableCliWarningLines, stopWarningLines } from './chat-worker-error-words'
 import { describeApprovalNextStep } from './worker-approval-text'
 import type { WorkerTurnStop, WorkerTurnStopReason } from './worker-turn-stop-report'
@@ -39,7 +40,9 @@ export function describeStopSubject(stop: WorkerTurnStop): string {
               ? "Worker's continue prompt may not have been submitted"
               : stop.closedBy
                 ? 'Worker closed by the user'
-                : WORKER_STOP_SUBJECTS[stop.reason]
+                : stop.reportedFailure
+                  ? 'Cloud worker reported a failure'
+                  : WORKER_STOP_SUBJECTS[stop.reason]
 }
 
 const AUTO_CONTINUED_NOTE =
@@ -72,6 +75,8 @@ export type StopContext = {
   dispatchId: string
   chatCoordinator?: boolean
   taskReady?: boolean
+  /** It runs in a vendor's cloud, where a retry on another agent is refused. */
+  cloud?: boolean
   /** The user lets the coordinator allow this machine's workers' prompts. */
   coordinatorApprovals?: boolean
 }
@@ -87,7 +92,10 @@ function describeUsageLimitNextStep(
   context: StopContext
 ): string[] {
   const at = (ms: number) => new Date(ms).toISOString()
-  const move = `stop the worker with your Orca CLI's \`orchestration worker-stop --dispatch ${context.dispatchId}\` and retry the task on another agent with \`orchestration worker-start --task ${context.taskId} --retry-of ${context.dispatchId} --agent <other>\``
+  const retry = context.cloud
+    ? `do the task yourself here`
+    : `retry the task on another agent with \`orchestration worker-start --task ${context.taskId} --retry-of ${context.dispatchId} --agent <other>\``
+  const move = `stop the worker with your Orca CLI's \`orchestration worker-stop --dispatch ${context.dispatchId}\` and ${retry}`
   if (limit?.stalledSince !== undefined) {
     const expected =
       limit.promisedAt !== undefined
@@ -195,8 +203,14 @@ export function describeStop(stop: WorkerTurnStop, context: StopContext): string
                 ? `Worker ${stop.from} couldn't start task ${task}: ${cause ?? 'its start failed'}`
                 : stop.reason === 'lost'
                   ? `Worker ${stop.from} is gone (${cause ?? 'cause unknown'}) without sending worker_done for task ${task}.`
-                  : `Worker ${stop.from} ended its turn ${stop.reason === 'errored' ? 'on an error ' : ''}without sending worker_done for task ${task}.`
+                  : stop.reportedFailure
+                    ? `Worker ${stop.from} reported that it failed task ${task}.`
+                    : `Worker ${stop.from} ended its turn ${stop.reason === 'errored' ? 'on an error ' : ''}without sending worker_done for task ${task}.`
   const output = redact(stop.lastOutput)?.trim()
+  const shownOutput =
+    output && output.length > LAST_OUTPUT_MAX_CHARS
+      ? `…${sliceTailAtCodeUnitLimit(output, LAST_OUTPUT_MAX_CHARS)}`
+      : (output ?? '')
   return [
     what,
     ...stopWarningLines(stop.warning && redactFailure(stop.warning)),
@@ -213,9 +227,7 @@ export function describeStop(stop: WorkerTurnStop, context: StopContext): string
           stop.approval || isWorkerStartRest(stop.reason) || stop.reason === 'never-ready'
             ? "Worker's screen:"
             : 'Last output:',
-          output.length > LAST_OUTPUT_MAX_CHARS
-            ? `…${sliceTailAtCodeUnitLimit(output, LAST_OUTPUT_MAX_CHARS)}`
-            : output
+          context.cloud ? frameCloudText(shownOutput) : shownOutput
         ]
       : []),
     ...(stop.neverStarted

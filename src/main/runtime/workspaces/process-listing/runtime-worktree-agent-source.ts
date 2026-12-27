@@ -30,6 +30,7 @@ export type RuntimeWorktreeAgentSource = Pick<AgentStatusIpcPayload, 'subagents'
   toolName: string | null
   toolInput: string | null
   interrupted: boolean
+  cloudUnreadable?: true
   mainAgent?: AgentMainAgentStatus
   stateStartedAt: number
   /** A session-boundary idle's turn time (`agentAttentionTurnAt`); absent when it is `stateStartedAt`. */

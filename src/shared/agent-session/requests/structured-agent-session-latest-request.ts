@@ -27,6 +27,7 @@ import {
   structuredAgentSessionCommandTurnItemIds,
   type AgentJournalBodyLookup
 } from './structured-agent-session-command-entry'
+import { cloudWordsForPeople, isCloudSessionRow } from '../../agent-launch/cloud/cloud-result-lines'
 import type { NativeChatBlock } from '../../native-chat/native-chat-types'
 import { isQuietAssistantRow, rootAssistantProse } from './structured-agent-session-assistant-prose'
 import { tookOverPrompt } from '../../native-chat/took-over-notice'
@@ -267,6 +268,12 @@ export function latestStructuredAgentSessionFailure(
   return undefined
 }
 
+/** A preview is read by people, so it leaves out the lines a cloud session writes for Orca. */
+function assistantProseForPeople(item: AgentJournalRenderItem): string {
+  const prose = rootAssistantProse(item)
+  return isCloudSessionRow(item) ? cloudWordsForPeople(prose).text : prose
+}
+
 function latestRootAssistantRow(
   items: readonly AgentJournalRenderItem[],
   commandTurns: Pick<ReadonlySet<string>, 'has'>
@@ -280,7 +287,7 @@ function latestRootAssistantRow(
     if (body?.kind === 'message' && body.role === 'user') {
       return null
     }
-    const prose = rootAssistantProse(item)
+    const prose = assistantProseForPeople(item)
     if (prose.trim()) {
       return { item, prose }
     }
@@ -316,7 +323,7 @@ export function latestStructuredAgentSessionReportedMessage(
     if (!item || isStructuredAgentSessionCommandRow(item, commandTurns)) {
       continue
     }
-    const prose = rootAssistantProse(item)
+    const prose = assistantProseForPeople(item)
     if (prose.trim() && !isQuietAssistantRow(item, prose)) {
       return stripQuietBotMarker(prose)
     }

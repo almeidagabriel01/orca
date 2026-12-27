@@ -61,6 +61,14 @@ export const BOT_ITEM_WRITE_METHOD_NAMES = [
 /** Item reads see only what the calling chat or worker may reach, so the CLI names its caller too. */
 export const BOT_ITEM_READ_METHOD_NAMES = ['bots.items.list', 'bots.items.show'] as const
 
+export const BOT_ITEM_ASK_LIMITS = {
+  questions: 5,
+  options: 8,
+  prompt: 500,
+  label: 150,
+  detail: 500
+} as const
+
 /** Longer text is refused, so details go in a file the item links. */
 export const BOT_ITEM_LIMITS = {
   title: 200,

@@ -1,11 +1,13 @@
 import React from 'react'
+import { Cloud } from 'lucide-react'
 import { HostRowIcon } from '../../host-picker/host-row-icon'
 import { RunTargetRow } from './RunTargetComboboxRow'
 import { RecipesSubmenuRow } from './RunTargetSubmenus'
-import type {
-  EphemeralVmRecipeOption,
-  RunTargetHostOption,
-  RunTargetRowModel
+import {
+  CLOUD_RUN_TARGET_LABEL,
+  type EphemeralVmRecipeOption,
+  type RunTargetHostOption,
+  type RunTargetRowModel
 } from './run-target-options'
 
 /** The scrolling rows of the run-target picker; Add host is pinned below them. */
@@ -20,7 +22,9 @@ export default function RunTargetRowList({
   onArm,
   onRecipesOpenChange,
   onSelectHost,
-  onSelectRecipe
+  onSelectRecipe,
+  cloudSelected,
+  onSelectCloud
 }: {
   rows: readonly RunTargetRowModel[]
   armedKey: string | null
@@ -33,6 +37,8 @@ export default function RunTargetRowList({
   onRecipesOpenChange: (open: boolean) => void
   onSelectHost: (option: RunTargetHostOption) => void
   onSelectRecipe: (recipeId: string) => void
+  cloudSelected: boolean
+  onSelectCloud: () => void
 }): React.JSX.Element {
   const labelCounts = new Map<string, number>()
   for (const row of rows) {
@@ -68,6 +74,21 @@ export default function RunTargetRowList({
               onArm={() => onArm(row.key, null)}
               onCommit={select}
               trailing={option.trailing?.(select)}
+            />
+          )
+        }
+        if (row.kind === 'cloud') {
+          return (
+            <RunTargetRow
+              key={row.key}
+              icon={<Cloud className="size-3.5 text-muted-foreground" />}
+              label={CLOUD_RUN_TARGET_LABEL}
+              detail=""
+              armed={armed}
+              current={cloudSelected}
+              optionId={optionId}
+              onArm={() => onArm(row.key, null)}
+              onCommit={onSelectCloud}
             />
           )
         }

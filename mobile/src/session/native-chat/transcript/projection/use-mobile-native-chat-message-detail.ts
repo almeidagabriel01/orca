@@ -4,7 +4,7 @@ import {
   isTextBlock,
   type NativeChatMessage
 } from '../../../../../../src/shared/native-chat/native-chat-types'
-import { projectStructuredItemToNativeChat } from '../../../../../../src/shared/agent-session/view/structured-agent-session-projection'
+import { projectStructuredAgentStartItem } from '../../../../../../src/shared/native-chat/transcript/messages/structured-agent-start-projection'
 import { readMobileNativeChatItem } from './mobile-native-chat-item-read'
 import type { MobileNativeChatVisualSource } from '../../visual/mobile-native-chat-visual-read'
 
@@ -98,7 +98,7 @@ export function useMobileNativeChatMessageDetail(
               const item = await readMobileNativeChatItem(source, id)
               const projected =
                 item?.itemId === id && item.body.kind === 'message'
-                  ? projectStructuredItemToNativeChat(item)
+                  ? projectStructuredAgentStartItem(item)
                   : null
               if (!projected?.blocks.some(isTextBlock)) {
                 throw new Error('Message unavailable')

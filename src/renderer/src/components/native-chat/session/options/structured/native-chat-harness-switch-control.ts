@@ -23,6 +23,7 @@ export type NativeChatHarnessSwitchControl = {
   worktreeId?: string
   /** Execution target owning this chat; used for remote detection when no worktreeId exists. */
   target?: RuntimeClientTarget
+  sessionId?: string
   /** Supplied entries for fixtures/tests; production loads lazily on popover open. */
   entries?: AgentPickerEntry[]
   /** Picks the composer's agent; every later send targets it until the next pick. */
@@ -43,6 +44,8 @@ export type NativeChatHarnessSwitchControl = {
   accountLock?: (agent: string) => NativeChatAccountLock | undefined
   /** Why another agent can't be picked here; absent when it can. */
   unavailable?: NativeChatHarnessSwitchUnavailable
+  /** Set in a bot's own chats, which need the tools and memory on the bot's host. */
+  localOnly?: true
   /** Suppress pre-work switch banners/tooltips when no turn has started yet. */
   hidePendingSwitchNotice?: boolean
 }

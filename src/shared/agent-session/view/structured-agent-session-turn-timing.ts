@@ -73,6 +73,15 @@ function readTiming(
   }
 }
 
+/** Turns Orca lost sight of: when they really ended, or that they failed, is unknown. */
+function cloudUnreadableTurnItemIds(items: readonly AgentJournalRenderItem[]): string[] {
+  return items.flatMap(({ body, turnScope }) =>
+    body.kind === 'status' && body.failure?.cloudUnreadable && turnScope?.kind === 'turn'
+      ? [turnScope.turnItemId]
+      : []
+  )
+}
+
 /** One root-turn scan, indexed by provider ID and opener/self anchor (structuredAgentTurnAnchors).
  * Omit untimed anchor rows unless explicitly unverifiable (null). */
 type StructuredAgentJournalTurns = {
@@ -87,7 +96,10 @@ function readStructuredAgentJournalTurns(
   const anchors = structuredAgentTurnAnchors(items, submissions)
   const byAnchor = new Map<string, StructuredAgentTurnTiming | null>()
   const byTurnId = new Map<string, StructuredAgentTurnTiming | null>()
-  const movedTurns = automaticSwitchMovedTurnItemIds(items)
+  const untoldTurns = new Set([
+    ...automaticSwitchMovedTurnItemIds(items),
+    ...cloudUnreadableTurnItemIds(items)
+  ])
   for (const item of items) {
     const anchor = anchors.get(item.itemId)
     const turn = anchor === undefined ? null : readAgentJournalTurn(item.body)
@@ -96,7 +108,7 @@ function readStructuredAgentJournalTurns(
     }
     const timing = readTiming(item, turn)
     byTurnId.set(turn.turnId, timing)
-    if (timing?.verdict === 'failure' && movedTurns.has(item.itemId)) {
+    if (timing?.verdict === 'failure' && untoldTurns.has(item.itemId)) {
       byAnchor.set(anchor, null)
     } else if (timing || turn.state === 'unverifiable') {
       byAnchor.set(anchor, timing)

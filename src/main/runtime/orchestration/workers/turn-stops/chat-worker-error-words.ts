@@ -1,6 +1,8 @@
 // Read saved journal failures, not notification events, so every host supplies the same display sentence and provider detail.
 
 import { createHash } from 'node:crypto'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import { frameCloudText } from '../cloud/cloud-text-frame'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { stripAnsiEscapeSequences } from '../../../../../shared/terminal/protocol/escape/ansi-escape-sequences'
 import { toSafeDisplayLine } from '../../../../../shared/text/display-text-safety'
@@ -127,7 +129,13 @@ export function buildChatWorkerRequestError(
   error: { text: string; detail?: string; kind?: string; agentUpdate?: string },
   limit: WorkerRequestError['usageLimit'] | null
 ): WorkerRequestError {
-  const { text, detail, kind, agentUpdate } = error
+  const { kind, agentUpdate } = error
+  const cloud = isCloudChatAgent(request.agent)
+  // What failed in the cloud is told in the session's own words.
+  const text = cloud
+    ? frameCloudText([error.text, error.detail].filter(Boolean).join('\n'))
+    : error.text
+  const detail = cloud ? undefined : error.detail
   return {
     text,
     ...(detail ? { detail } : {}),
@@ -140,7 +148,7 @@ export function buildChatWorkerRequestError(
       turnOutcome: request.outcome,
       requestId: request.id,
       ...(kind ? { failureKind: kind } : {}),
-      error: text,
+      ...(cloud ? {} : { error: text }),
       ...(detail ? { detail } : {}),
       ...(limit?.resetsAt !== undefined
         ? { resetsAt: new Date(limit.resetsAt).toISOString() }

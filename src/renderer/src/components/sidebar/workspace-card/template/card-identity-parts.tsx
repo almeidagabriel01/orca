@@ -1,4 +1,5 @@
 import React from 'react'
+import { Cloud } from 'lucide-react'
 import CacheTimer from '../activity/CacheTimer'
 import { TruncatedSidebarLabel } from '../../../ui/truncated-sidebar-label'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
@@ -83,28 +84,38 @@ function CardTitle({
   // Bold and the unread dot are one signal: any unread the card speaks for, its own or a hidden one.
   const rolledUpUnread = useWorktreeCardRolledUpUnread()
   const unread = card.showUnreadEmphasis || rolledUpUnread
-  const quietLine = worktreeLineMark(useWorktreeCardTitleStatus()) === null && card.compactLine
+  const status = useWorktreeCardTitleStatus()
+  const quietLine = worktreeLineMark(status) === null && card.compactLine
   return (
-    <WorktreeTitleInlineRename
-      displayName={card.visibleCardTitle}
-      renameFrom={card.lineTask ? card.worktree.displayName : undefined}
-      disabled={card.isDeleting || affiliateListMode}
-      showUnreadEmphasis={unread}
-      dimReadTitle={!isWindowMarker && props.dimWhenRead === true && !card.isActiveSurface}
-      className={cn(
-        card.compactLine ? 'text-xs leading-5' : 'text-[13px] leading-5',
-        quietLine && !unread && !card.isActiveSurface && 'text-muted-foreground'
-      )}
-      editingClassName="flex-1"
-      tooltipSide={props.tooltip === 'top' ? 'top' : 'right'}
-      titleWrapper={props.tooltip === false ? withoutTitleTooltip : undefined}
-      onEditingChange={affiliateListMode ? undefined : card.setTitleRenaming}
-      onRename={card.handleRenameTitle}
-      beginEditing={!affiliateListMode && card.shouldBeginRename}
-      onBeginEditingConsumed={
-        affiliateListMode ? undefined : () => card.setRenamingWorktreeId(null)
-      }
-    />
+    <>
+      <WorktreeTitleInlineRename
+        displayName={card.visibleCardTitle}
+        renameFrom={card.lineTask ? card.worktree.displayName : undefined}
+        disabled={card.isDeleting || affiliateListMode}
+        showUnreadEmphasis={unread}
+        dimReadTitle={!isWindowMarker && props.dimWhenRead === true && !card.isActiveSurface}
+        className={cn(
+          card.compactLine ? 'text-xs leading-5' : 'text-[13px] leading-5',
+          quietLine && !unread && !card.isActiveSurface && 'text-muted-foreground'
+        )}
+        editingClassName="flex-1"
+        tooltipSide={props.tooltip === 'top' ? 'top' : 'right'}
+        titleWrapper={props.tooltip === false ? withoutTitleTooltip : undefined}
+        onEditingChange={affiliateListMode ? undefined : card.setTitleRenaming}
+        onRename={card.handleRenameTitle}
+        beginEditing={!affiliateListMode && card.shouldBeginRename}
+        onBeginEditingConsumed={
+          affiliateListMode ? undefined : () => card.setRenamingWorktreeId(null)
+        }
+      />
+      {status?.cloudLabel ? (
+        <Cloud
+          role="img"
+          aria-label={status.cloudLabel}
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+      ) : null}
+    </>
   )
 }
 

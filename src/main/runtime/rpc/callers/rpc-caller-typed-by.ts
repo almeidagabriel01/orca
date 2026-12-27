@@ -4,7 +4,11 @@ import type { ConnectorCloud } from '../../../connector-cloud/connector-cloud'
 import type { DeviceSelfRpcContext, RpcContext } from '../core'
 import { isAgentRpcCaller, type RpcCallerIdentity } from './rpc-caller-identity'
 import type { RpcCallerScope } from './rpc-caller-scope'
-import { isOwnersView, viewerDeviceOfView } from '../../../bots/team-share/teammate-view-caller'
+import {
+  actingShareScopeOf,
+  isOwnersView,
+  viewerDeviceOfView
+} from '../../../bots/team-share/teammate-view-caller'
 
 /** Where a message was typed, from the transport alone; unknown callers stamp nothing. A paired
  *  device keeps the account it claims as of now (a desktop's from its own connection; a phone's from
@@ -42,8 +46,10 @@ export function typedByOf(context: {
   const hostAccountId = claim
     ? (context.runtime.getConnectorCloud?.()?.signedInAccount() ?? null)
     : null
-  const own =
-    claim && hostAccountId ? { own: claim.id === hostAccountId } : viewer ? { own: true } : {}
+  const own = {
+    ...(claim && hostAccountId ? { own: claim.id === hostAccountId } : viewer ? { own: true } : {}),
+    ...(actingShareScopeOf(context.callerScope) ? { guest: true as const } : {})
+  }
   // An agent's CLI over a device's pairing is still that device's: whom it acts for reads it.
   if (isAgentRpcCaller(caller)) {
     return { by: 'agent', deviceId, ...own }

@@ -19,6 +19,7 @@ import {
 } from '../sidebar-list/appearance/left-sidebar-appearance'
 import { DEFAULT_SOURCE_CONTROL_GROUP_ORDER } from '../source-control/listing/source-control-group-order'
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../terminal/replay/terminal-scrollback-policy'
+import { CLOUD_WORKERS_PER_CHAT_DEFAULT } from '../orchestration/workers/cloud-workers-per-chat'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import { getDefaultWorkspaceCleanupRules } from '../workspace-cleanup/workspace-cleanup-policy'
 
@@ -174,6 +175,8 @@ export function buildDefaultSettings(args: {
     nestedWorkerMaxDepthDefaultedToFour: true,
     orchestrationWorkerAutoReleaseEnabled: true,
     orchestrationCoordinatorApprovalsEnabled: false,
+    orchestrationCloudWorkersEnabled: false,
+    orchestrationCloudWorkersPerChat: CLOUD_WORKERS_PER_CHAT_DEFAULT,
     showArtifactsButton: false,
     showSkillsButton: false,
     showPluginsButton: true,

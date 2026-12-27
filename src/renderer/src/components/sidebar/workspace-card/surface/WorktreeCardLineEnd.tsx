@@ -1,5 +1,5 @@
 import React, { useId } from 'react'
-import { Activity } from 'lucide-react'
+import { Activity, CloudOff } from 'lucide-react'
 import {
   BotRowChevron,
   BotRowMarkGlyph,
@@ -16,7 +16,7 @@ import type { TitleStatus } from './worktree-card-title-status'
 import { LiveTitleTime, OFFLINE_SLOT_SIGNAL } from './worktree-card-title-time'
 import { WorktreeCardVmStateBadge } from './WorktreeCardVmStateBadge'
 
-type LineMark = BotRowMark | 'monitoring' | 'page-prompt'
+type LineMark = BotRowMark | 'monitoring' | 'page-prompt' | 'cloud-unreadable'
 
 /** The most urgent state a one-line card speaks for, hidden agents and folded workers included. */
 export function worktreeLineMark(status: TitleStatus | null): LineMark | null {
@@ -31,7 +31,10 @@ export function worktreeLineMark(status: TitleStatus | null): LineMark | null {
   if (claims('failed')) {
     return 'failed'
   }
-  return status.pendingBrowserPrompt ? 'page-prompt' : status.liveWork
+  if (status.pendingBrowserPrompt) {
+    return 'page-prompt'
+  }
+  return status.liveWork ?? (status.cloudUnreadable ? 'cloud-unreadable' : null)
 }
 
 /** The end of a one-line card: its state, else its time; a card with children folds with the chevron over it. */
@@ -53,7 +56,9 @@ export function WorktreeCardLineEnd({
   const label =
     mark === 'page-prompt'
       ? t('browserTab.pendingPrompt', 'Page is waiting for a response')
-      : mark && getWorktreeStatusLabel(mark)
+      : mark === 'cloud-unreadable'
+        ? t('cloudRunRead.cantRead', 'Can’t read the session')
+        : mark && getWorktreeStatusLabel(mark)
   const foldDescribedBy = [showCount && countId, mark && markId].filter(Boolean).join(' ')
   const display = useAppStoreKey('botSidebarView', (view) => view.workerDisplay)
   // Open in another window: only its state shows, before the window icon.
@@ -100,6 +105,8 @@ export function WorktreeCardLineEnd({
                 strokeWidth={2.4}
                 aria-hidden="true"
               />
+            ) : mark === 'cloud-unreadable' ? (
+              <CloudOff className="size-3 text-muted-foreground" aria-hidden="true" />
             ) : (
               <BotRowMarkGlyph mark={mark === 'page-prompt' ? 'permission' : mark} />
             )}

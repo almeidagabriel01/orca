@@ -215,6 +215,9 @@ export type AgentSessionFailureFact = AgentSessionWslOfflineField & {
   agentSwitch?: AgentSessionAgentSwitchFailure
   /** On `providerRejected`: classified before truncation as Google's exact 403 prediction denial. */
   predictionPermissionDenied?: true
+  /** On `providerResponseFailed`: Orca can't read a cloud session, which may still run. The chat's
+   *  own card says so, so no surface may call the turn failed. */
+  cloudUnreadable?: true
 }
 
 type AgentSessionBackgroundStop = 'task' | 'all'
@@ -269,6 +272,9 @@ export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
     ...(extra.agentSwitch ? { agentSwitch: extra.agentSwitch } : {}),
     ...(kind === 'providerRejected' && extra.predictionPermissionDenied === true
       ? { predictionPermissionDenied: true as const }
+      : {}),
+    ...(kind === 'providerResponseFailed' && extra.cloudUnreadable === true
+      ? { cloudUnreadable: true as const }
       : {})
   }
 }
@@ -343,7 +349,8 @@ export function readAgentSessionFailureFact(value: unknown): AgentSessionFailure
     ...(agentSwitch ? { agentSwitch } : {}),
     ...(value.kind === 'providerRejected' && value.predictionPermissionDenied === true
       ? { predictionPermissionDenied: true as const }
-      : {})
+      : {}),
+    ...(value.cloudUnreadable === true ? { cloudUnreadable: true as const } : {})
   })
 }
 

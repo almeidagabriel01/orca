@@ -9,6 +9,8 @@ import {
   isRemoteServerBatchUpdatable,
   type RemoteServerUpdateEntry
 } from '../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
+import { getRemoteServerUpdateEntryLabel } from '../runtime-environments/updates/RemoteServerUpdateStatus'
+import { getRemoteServerVersionDescription } from '../runtime-environments/updates/remote-server-update-entry-copy'
 import { UPDATING_PHASES, getSessionsMayDropLabel } from './server-restart-copy'
 
 type SummaryPart = { id: string; text: string; count: number; destructive?: boolean }
@@ -187,13 +189,32 @@ function UpdatingSummary({
   )
 }
 
+/** The server Settings is showing; `entry` is missing until something is known about it. */
+type PickedServer = { name: string; entry: RemoteServerUpdateEntry | undefined }
+
+/** "build-box v1.4.270", or why its version isn't known. Never this app's own version. */
+function pickedServerText({ name, entry }: PickedServer, t: Translate): string {
+  if (
+    entry &&
+    (entry.phase === 'offline' || (entry.phase === 'checking' && !entry.currentVersion))
+  ) {
+    return `${name} · ${getRemoteServerUpdateEntryLabel(entry, t)}`
+  }
+  const version = entry && getRemoteServerVersionDescription(entry, t)
+  return entry?.currentVersion
+    ? `${name} ${version}`
+    : `${name} · ${version ?? t('auto.components.settings.RemoteServerUpdateDialog.versionUnavailable', 'Version unavailable')}`
+}
+
 /** The Servers subtitle: the restart warning while Update all is armed, progress while updates run, else counts. */
 export function ServerUpdateSummary({
   entries,
-  armed
+  armed,
+  picked = null
 }: {
   entries: RemoteServerUpdateEntry[]
   armed: boolean
+  picked?: PickedServer | null
 }): React.JSX.Element {
   const t = useTranslate()
   if (armed) {
@@ -213,5 +234,21 @@ export function ServerUpdateSummary({
       />
     )
   }
-  return <ServerSummary parts={serverSummaryParts(entries, t)} />
+  if (!picked) {
+    return <ServerSummary parts={serverSummaryParts(entries, t)} />
+  }
+  // Its own "Offline" already says it, so the counts cover the others.
+  const counted =
+    picked.entry?.phase === 'offline' ? entries.filter((entry) => entry !== picked.entry) : entries
+  return (
+    <>
+      {pickedServerText(picked, t)}
+      {counted.length > 0 ? (
+        <>
+          {' · '}
+          <ServerSummary parts={serverSummaryParts(counted, t)} />
+        </>
+      ) : null}
+    </>
+  )
 }

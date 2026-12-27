@@ -12,6 +12,7 @@ export class AcpQueueBoundary {
   private immediate: ReturnType<typeof setImmediate> | null = null
   private settledFlag = false
   private holdingWork = false
+  private turnWaits = false
 
   constructor(
     private readonly ctx: AcpTurnFlightContext,
@@ -42,8 +43,20 @@ export class AcpQueueBoundary {
     )
   }
 
+  /** The agent says its running turn only waits: a queued message goes out now, ending it. */
+  setTurnWaits(waits: boolean): void {
+    this.turnWaits = waits
+    if (waits) {
+      this.ctx.deps.onQueueBoundary?.()
+    }
+  }
+
   /** Current queue-boundary state for automatic queue selection. */
   get state(): 'drain' | 'hold' | undefined {
+    // A message already on its way ends the wait; a second one would cancel that one's turn.
+    if (this.turnWaits && this.flight.active !== null && !this.ctx.holdsSteers()) {
+      return 'drain'
+    }
     const holdsWork = this.hasWork
     return this.settledFlag && this.candidate(holdsWork) ? 'drain' : holdsWork ? 'hold' : undefined
   }
@@ -102,6 +115,7 @@ export class AcpQueueBoundary {
   reset(): void {
     this.clear()
     this.holdingWork = false
+    this.turnWaits = false
   }
 
   private candidate(holdsWork: boolean): boolean {

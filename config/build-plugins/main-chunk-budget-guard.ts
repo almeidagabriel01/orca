@@ -116,6 +116,7 @@ const SESSION_SCANNER_CLOSURE_BUDGETS: Readonly<
   'codex-project-trust-worker-entry': 1032 * 1024,
   'codex-history-disk-usage-worker-entry': 1024 * 1024,
   'codex-rollout-history-references-worker-entry': 1024 * 1024,
+  'cloud-chat-bridge-entry': 1024 * 1024,
   'computer-sidecar': 1024 * 1024,
   'github-cache-writer-worker-entry': 1024 * 1024,
   'parcel-watcher-process-entry': 1024 * 1024,
@@ -135,7 +136,8 @@ const ZOD_ISOLATED_CLOSURE_BUDGETS: Readonly<
   >
 > = {
   'runtime-environment-store-worker-entry': 1650 * 1024,
-  'bots-db-worker-entry': 1700 * 1024,
+  // The worker chunk it shares with the cloud chat's bridge grew by ~9 KB with cloud runs.
+  'bots-db-worker-entry': 1716 * 1024,
   'foreign-sqlite-reader-entry': 1900 * 1024,
   'journal-sql-worker-entry': 2850 * 1024,
   'journal-sql-reader-entry': 2700 * 1024,

@@ -1,3 +1,5 @@
+import { STRUCTURED_AGENT_SESSION_CLOUD_RUNS_METHODS } from './conversation/structured-agent-session-cloud-runs'
+import { STRUCTURED_AGENT_SESSION_CLOUD_WORKERS_METHODS } from './conversation/structured-agent-session-cloud-workers'
 import {
   SHARE_BY_ENVELOPE_SESSION,
   SHARE_BY_SESSION
@@ -26,6 +28,7 @@ import { defineMethod } from '../../core'
 import { defineLayoutWriteMethod } from '../../layout-write-method'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
+  refuseAgentCloudChat,
   requireInstalledStructuredHost as requireInstalledHost,
   requireStructuredCapability,
   requireStructuredCleanupHost,
@@ -101,6 +104,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     params: SwitchAgentParams,
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)
+      refuseAgentCloudChat(ctx, params.target.agent)
       await ensureHostInstalled(ctx)
       const host = requireSessionHost(ctx, params.envelope.sessionId)
       const refusal = await checkSwitchAgentReadiness(ctx.runtime, host, params)
@@ -251,6 +255,8 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
   ...STRUCTURED_AGENT_SESSION_USAGE_LIMIT_CONTINUE_METHODS,
   ...STRUCTURED_AGENT_SESSION_SKIP_ASYNC_QUESTIONS_METHODS,
   ...STRUCTURED_AGENT_SESSION_CONTINUED_TO_METHODS,
+  ...STRUCTURED_AGENT_SESSION_CLOUD_RUNS_METHODS,
+  ...STRUCTURED_AGENT_SESSION_CLOUD_WORKERS_METHODS,
   ...STRUCTURED_AGENT_SESSION_STATUS_METHODS,
   ...STRUCTURED_AGENT_SESSION_TURN_COMPLETION_METHODS,
   ...STRUCTURED_AGENT_SESSION_THREAD_GOAL_METHODS,

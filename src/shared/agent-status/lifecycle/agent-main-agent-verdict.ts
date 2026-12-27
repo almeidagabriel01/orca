@@ -5,22 +5,26 @@ import type { AgentMainAgentStatus } from './main-agent-status'
 export type AgentMainAgentVerdictSource = {
   state: AgentStatusState
   interrupted?: boolean
+  cloudUnreadable?: true
   mainAgent?: { state: AgentStatusState; outcome?: AgentTurnOutcome }
 }
 
 /** Copy both verdict forms through agentVerdictFields so history, sleep and worktree ps records cannot lose one. */
 export type AgentVerdictFields = {
   interrupted?: true
+  cloudUnreadable?: true
   mainAgent?: AgentMainAgentStatus
 }
 
 /** The verdict-bearing fields to copy from a row onto another record. */
 export function agentVerdictFields(row: {
   interrupted?: boolean
+  cloudUnreadable?: true
   mainAgent?: AgentMainAgentStatus
 }): AgentVerdictFields {
   return {
     ...(row.interrupted === true ? { interrupted: true } : {}),
+    ...(row.cloudUnreadable ? { cloudUnreadable: true } : {}),
     ...(row.mainAgent ? { mainAgent: row.mainAgent } : {})
   }
 }
@@ -44,7 +48,8 @@ export function agentVerdictDisplayMark(
   switch (agentMainAgentVerdict(row)) {
     case 'failure':
     case 'interruption':
-      return 'failed'
+      // Orca failed to read it; the cloud session itself may be fine.
+      return row.cloudUnreadable ? 'unconfirmed' : 'failed'
     case 'cancellation':
     case 'superseded':
       return row.state === 'done' ? 'interrupted' : null

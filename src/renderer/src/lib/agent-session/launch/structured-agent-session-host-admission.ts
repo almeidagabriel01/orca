@@ -1,3 +1,4 @@
+import type { CloudChatAgent } from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import {
   isAgentSessionCreateAdmissionRefusal,
@@ -74,7 +75,7 @@ export type HostCreateSupport =
 export async function askHostCreateSupport(
   target: RuntimeClientTarget,
   worktree: string,
-  agent: TuiAgent,
+  agent: TuiAgent | CloudChatAgent,
   resumeFrom?: StructuredLaunchResumeAdmission,
   options?: { signal?: AbortSignal }
 ): Promise<HostCreateSupport> {

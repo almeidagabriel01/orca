@@ -8,6 +8,7 @@ import {
   type ReleaseChannel
 } from '../../../../../shared/updater/release-channel'
 import { SettingsSegmentedControl } from '../form-controls/SettingsFormControls'
+import { ThisComputerScopeLabel } from '../host-scope/setting-scope-label'
 
 export function ReleaseChannelRow({
   activeChannel,
@@ -34,8 +35,11 @@ export function ReleaseChannelRow({
   return (
     <div data-settings-row="" className="@container/channel-row">
       <div className="flex items-center justify-between gap-3 @max-[360px]/channel-row:flex-col @max-[360px]/channel-row:items-stretch @max-[360px]/channel-row:gap-2">
-        <span id={channelLabelId} className="text-sm font-medium">
-          {title}
+        <span className="flex items-center gap-1.5">
+          <span id={channelLabelId} className="text-sm font-medium">
+            {title}
+          </span>
+          <ThisComputerScopeLabel />
         </span>
         <div className="shrink-0 @max-[360px]/channel-row:w-full @max-[360px]/channel-row:[&_[role=radiogroup]]:flex @max-[360px]/channel-row:[&_[role=radiogroup]]:w-full @max-[360px]/channel-row:[&_[role=radio]]:flex-1">
           <SettingsSegmentedControl

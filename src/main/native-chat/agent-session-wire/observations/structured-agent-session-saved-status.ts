@@ -1,3 +1,4 @@
+import { cloudStatusOf } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { isAgentSessionInteractionMode } from '../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 import type {
   StructuredAgentSessionStatusPublisher,
@@ -66,6 +67,8 @@ export function savedStructuredAgentSessionStatus(
       ? { permissionMode: record.permissionMode }
       : {}),
     ...(launchDirectory ? { launchDirectory } : {}),
+    ...(record.cloudWorkers ? { cloudWorkers: record.cloudWorkers } : {}),
+    ...cloudStatusOf(record),
     ...structuredSummaryHostProgram(record),
     ...structuredSummaryConversationNaming(record, undefined),
     ...(typeof record.sleptAt === 'number' ? { sleptAt: record.sleptAt } : {}),

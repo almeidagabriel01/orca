@@ -8,6 +8,7 @@ import type { AgentResumePart } from '../../../../agent-session/lifecycle/agent-
 import type { QuestionNoticeWriter } from '../../../../orchestration/mailbox/questions/question-reconcile'
 import { encodeFederatedControlMessage } from '../../../../orchestration/legacy-remote/federation-control-message'
 import { deliverQuestionAnswer } from '../../../../orchestration/mailbox/questions/question-answer-delivery'
+import { isCloudWorkerDispatch } from '../../../../orchestration/workers/cloud/cloud-worker'
 import { armStrandedDispatchMailCheck } from './send-delivery-hold'
 import { remindQuestionHolder } from './question-reminder'
 import { currentRunCoordinatorAddressesSql } from '../../../../orchestration/db/runs/run-coordinator-orca-session'
@@ -65,18 +66,26 @@ export function workerAskNotices(
     if (question?.status !== 'pending' || question.told !== null) {
       return 'told'
     }
+    const cloud = isCloudWorkerDispatch(db, question.dispatch_id)
     // A wait note holds even a coordinator that can't be read right now; only a closed one ends it.
     if (dropped === null && !gone) {
       if (db.db.prepare(COORDINATOR_HOLDS).get(messageId)) {
         return 'held'
       }
-      if (reachable && remindQuestionHolder(runtime, taker, messageId, question.dispatch_id)) {
+      if (
+        reachable &&
+        remindQuestionHolder(runtime, taker, messageId, cloud ? undefined : question.dispatch_id)
+      ) {
         return 'reminded'
       }
     }
     db.db
       .prepare('UPDATE question_threads SET told = ? WHERE message_id = ?')
       .run(dropped === null ? 'unanswered' : 'dropped', messageId)
+    // It has no owner to tell, and any message would set its session working again.
+    if (cloud) {
+      return 'told'
+    }
     const body = workerAskNoticeText(question.run_id, dropped ?? 'unanswered')
     const notice = {
       from: `run:${question.run_id}`,

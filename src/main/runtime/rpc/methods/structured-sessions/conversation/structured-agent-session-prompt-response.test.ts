@@ -3,7 +3,12 @@ import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/a
 import { createOrcaSessionId } from '../../../../../../shared/agent-session/identity/orca-session-address'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 import type { RpcContext } from '../../../core'
-import { requireTargetSelectionAudience } from '../creation/structured-agent-session-gate'
+import {
+  refuseAgentCloudChat,
+  repliesWithoutPick,
+  requireTargetSelectionAudience
+} from '../creation/structured-agent-session-gate'
+import { STRUCTURED_AGENT_SESSION_METHODS } from '../structured-agent-session'
 import { STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS } from './structured-agent-session-prompt-response'
 
 const TEST_ENVELOPE = {
@@ -193,5 +198,46 @@ describe('target selection account gate', () => {
     await expect(findMethod('agentSession.setOption').handler(params, guest)).rejects.toThrow(
       "is not available to a shared agent's teammates"
     )
+  })
+})
+
+describe('cloud chat start gate', () => {
+  it('refuses an agent that moves a chat into the cloud by switching its agent', async () => {
+    const switchAgent = STRUCTURED_AGENT_SESSION_METHODS.find(
+      (method) => method.name === 'agentSession.switchAgent'
+    )
+    const params = { envelope: TEST_ENVELOPE, target: { agent: 'claude-cloud' } }
+    for (const caller of [
+      { kind: 'local-cli' },
+      { kind: 'paired-device', deviceId: 'd1', agent: true }
+    ] as const) {
+      const context = makeCtx({ caller, runtime: undefined })
+      await expect(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method is found by its name.
+        Promise.resolve(switchAgent?.handler(params as never, context))
+      ).rejects.toThrow('Only a person can start a cloud chat')
+    }
+  })
+
+  it("keeps a shared agent's guest from starting a cloud chat on the owner's account", () => {
+    const share = { kind: 'bot-share', botId: 'bot-1', accountId: 'guest-1' } as const
+    for (const callerScope of [
+      share,
+      { ...share, workspaceTier: true },
+      { ...share, workspaceTier: true, viewedBy: { accountId: 'guest-2' } }
+    ] as const) {
+      const guest = makeCtx({ callerScope })
+      expect(() => refuseAgentCloudChat(guest, 'claude-cloud', 'claude')).toThrow(
+        'Only the owner of the account can start a cloud session'
+      )
+      // A reply in a chat that already runs there names its agent too, and picks nothing.
+      expect(() => refuseAgentCloudChat(guest, 'claude-cloud', 'claude-cloud')).not.toThrow()
+      expect(repliesWithoutPick(guest, 'claude-cloud')).toBe(true)
+    }
+    const ownersView = makeCtx({ callerScope: { ...share, viewedBy: 'owner' } })
+    expect(() => refuseAgentCloudChat(ownersView, 'claude-cloud', 'claude')).not.toThrow()
+    expect(() =>
+      refuseAgentCloudChat(makeCtx({ callerScope: { kind: 'owner' } }), 'claude-cloud', 'claude')
+    ).not.toThrow()
   })
 })

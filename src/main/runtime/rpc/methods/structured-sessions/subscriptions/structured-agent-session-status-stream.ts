@@ -59,6 +59,15 @@ export function projectMobileStatusSummary(
   return { ...rest, latestPrompt: '' }
 }
 
+/** The account a cloud chat runs on may be the owner's email, so a guest never gets it. */
+export function withoutCloudAccount(session: AgentSessionStatusSummary): AgentSessionStatusSummary {
+  if (!session.cloud?.account) {
+    return session
+  }
+  const { account: _account, ...cloud } = session.cloud
+  return { ...session, cloud }
+}
+
 /** A scoped stream hears of a removal only for chats it was sent, its scope lists, or that no longer
  *  exist: a closed chat outside the scope stays hidden, while a deleted chat, which the scope can no
  *  longer resolve, still leaves, even when its tombstone replays before the snapshot. */
@@ -109,8 +118,10 @@ export const STRUCTURED_AGENT_SESSION_STATUS_METHODS = [
         ? scopedRemovals(scoped, (sessionId) => Boolean(host.deps.store.getConversation(sessionId)))
         : null
       const mobile = ctx.clientKind === 'mobile'
+      const guest = ctx.callerScope?.kind === 'bot-share'
       const project = (session: AgentSessionStatusSummary): AgentSessionStatusSummary => {
-        const base = mobile ? projectMobileStatusSummary(session) : session
+        const shown = guest ? withoutCloudAccount(session) : session
+        const base = mobile ? projectMobileStatusSummary(shown) : shown
         return ctx.runtime.bots !== undefined &&
           runsForBot(ctx.runtime.bots, session.sessionId, host)
           ? { ...base, keepRunningOnClose: true }

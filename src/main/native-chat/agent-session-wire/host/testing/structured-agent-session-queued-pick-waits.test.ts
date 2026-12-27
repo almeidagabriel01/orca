@@ -49,3 +49,25 @@ it('keeps a claimed pick on the card a restart returns its send to', async () =>
     })
   })
 })
+
+it('queues a guest’s reply without the cloud agent it names, so it never takes the chat back there', async () => {
+  rig = await createQueuedMessageTestRig({
+    agent: 'claude',
+    hostDeps: { isProviderSwitchReleased: () => true }
+  })
+  const current = rig
+  await current.workingSend()
+  const reply = await current.send('Use the second option', 'queue-if-active', {
+    targetSelection: { agent: 'claude-cloud' },
+    withoutPick: true
+  }).result
+  expect(reply).toMatchObject({ ok: true })
+  const page = await current.host.history({ sessionId: SESSION, direction: 'tail' })
+  const id = page.ok ? page.page.queuedMessages![0]!.messageId : ''
+  const card = await current.host
+    .collaboratorsForTests()
+    .sessions.get(SESSION)!
+    .journal.queuedMessages.get(id)
+  expect(card).toMatchObject({ state: 'waiting' })
+  expect(card?.targetSelection).toBeUndefined()
+})

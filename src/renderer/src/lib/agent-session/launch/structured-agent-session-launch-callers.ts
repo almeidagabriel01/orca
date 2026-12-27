@@ -1,3 +1,4 @@
+import type { CloudChatAgent } from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import type { StructuredAgentLaunchReceipt } from './structured-agent-session-launch-recovery'
 import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-launch-record'
 import { settleStructuredAgentLaunchPrompt } from './structured-agent-session-launch-prompt'
@@ -27,6 +28,8 @@ export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   // Conversation adoption is launch identity, not a preference; see launchIdentity.
   resumeFrom?: StructuredAgentSessionResumeSource
   forkFrom?: StructuredAgentSessionForkSource
+  /** The chat runs in the agent's cloud: the host creates it as this agent. */
+  cloudAgent?: CloudChatAgent
   /** Client-only admission requirement; reacquired from the child after reload. */
   forkRequiresInheritedOriginal?: boolean
   /** With `forkFrom`: ask for a side chat; a host without the capability makes a plain fork. */

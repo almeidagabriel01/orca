@@ -1,6 +1,7 @@
 import { typedOnAnotherDevice } from '../../../bots/turns/bot-typed-in-orca'
 import {
   personTypistOf,
+  typedByGuest,
   typistOtherThanViewer
 } from '../../../../shared/agent-session/journal/agent-journal-typed-by'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -94,11 +95,17 @@ export function combinedQueueBody(
     refuseBatch('limits')
   }
   const typedBy =
+    cards.find(({ body }) => typedByGuest(body))?.body.typedBy ??
     cards.find(typedOnAnotherDevice)?.body.typedBy ??
     cards.find(({ body }) => body.typedBy?.by === 'agent')?.body.typedBy
   const normalizedTypedBy =
     typedBy?.by === 'device'
-      ? { by: 'device' as const, deviceId: typedBy.deviceId, own: typedBy.own }
+      ? {
+          by: 'device' as const,
+          deviceId: typedBy.deviceId,
+          own: typedBy.own,
+          ...(typedBy.guest ? { guest: typedBy.guest } : {})
+        }
       : typedBy
   return { ...parsed.data, ...(normalizedTypedBy ? { typedBy: normalizedTypedBy } : {}) }
 }

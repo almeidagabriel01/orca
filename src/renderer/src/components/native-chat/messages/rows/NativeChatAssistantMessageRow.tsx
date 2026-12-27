@@ -20,6 +20,7 @@ import {
 import { NATIVE_CHAT_ROW_LANDING_RING } from './native-chat-row-landing-ring'
 import { NativeChatAgentControls } from '../actions/NativeChatAgentControls'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
+import { NativeChatCloudAnswerButtons } from '../notices/NativeChatCloudAnswers'
 import { NativeChatForkAction } from '../actions/NativeChatForkAction'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
@@ -154,6 +155,7 @@ export function NativeChatAssistantMessageRow({
           )}
         />
       ) : null}
+      {message.cloudAnswers ? <NativeChatCloudAnswerButtons messageId={message.id} /> : null}
     </div>
   )
 }

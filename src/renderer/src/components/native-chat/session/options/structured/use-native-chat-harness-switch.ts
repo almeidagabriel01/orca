@@ -246,14 +246,14 @@ export function useNativeChatHarnessSwitch(args: {
   const queuedSwitchAgent = queuedCards ? (queuedAgentSwitch(queuedCards)?.agent ?? null) : null
 
   return useMemo(() => {
+    const chat = { target, sessionId, ...(worktreeId ? { worktreeId } : {}) }
     if (unavailable) {
       return {
         activeAgent,
         pendingSwitch: null,
         selectedAgent: activeAgent,
         switching: false,
-        target,
-        ...(worktreeId ? { worktreeId } : {}),
+        ...chat,
         unavailable,
         switchTo,
         ...(hidePendingSwitchNotice ? { hidePendingSwitchNotice: true } : {})
@@ -273,8 +273,7 @@ export function useNativeChatHarnessSwitch(args: {
       queuedSwitch: queuedSwitchAgent ? { agent: queuedSwitchAgent } : null,
       selectedAgent: current?.agent ?? activeAgent,
       switching: false,
-      target,
-      ...(worktreeId ? { worktreeId } : {}),
+      ...chat,
       switchTo,
       chooseAccount: accountLock() ? undefined : chooseAccount,
       accountLock,
@@ -303,6 +302,7 @@ export function useNativeChatHarnessSwitch(args: {
     current,
     queuedSwitchAgent,
     target,
+    sessionId,
     worktreeId,
     switchTo,
     chooseAccount,

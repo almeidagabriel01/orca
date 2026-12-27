@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} n’est pas connecté",
+    "changedTitle": "{{account}} a maintenant une autre connexion",
+    "openBody": "La session est toujours dans le cloud. Orca ne la lira pas et n’y répondra pas avec un autre compte. Reconnectez-vous au même compte sur l’ordinateur qui exécute ce chat.",
+    "signIn": "Se connecter",
+    "unnamed": "Le compte de cette session"
+  },
   "agentLaunch": {
     "connectSsh": "Connectez-vous à l’hôte SSH de cet espace de travail, puis réessayez.",
     "sshUnavailable": "Le lancement dans un terminal est indisponible sur cet hôte SSH. Ouvrez un terminal dans l’espace de travail et démarrez-y l’agent.",
@@ -16,6 +23,25 @@
     "terminalPreparationFailed": "Impossible d’ouvrir un terminal pour {{value0}}. Vérifiez la connexion de l’espace de travail et les paramètres de l’agent, puis réessayez.",
     "terminalPromptFailed": "Orca a ouvert un terminal pour {{value0}}, mais n’a pas pu lui transmettre votre prompt. Envoyez le prompt dans ce terminal.",
     "wakeHost": "Réveillez cet hôte WSL, puis réessayez."
+  },
+  "cloudRunRead": {
+    "cantRead": "Impossible de lire la session",
+    "cantReadTitle": "Impossible de lire cette session",
+    "cantReadBody": "Orca ne sait pas si Claude travaille, attend ou a terminé.",
+    "lastRead_one": "Dernière lecture il y a {{count}} minute.",
+    "lastRead_other": "Dernière lecture il y a {{count}} minutes.",
+    "lastRead_many": "Dernière lecture il y a {{count}} minutes.",
+    "mayStillRun": "La session est peut-être toujours en cours.",
+    "notFoundTitle": "Session introuvable",
+    "notFoundBody": "Claude a répondu que cette session n’existe pas. Orca ne peut pas savoir si elle a vraiment disparu. Ce qu’Orca a déjà lu reste ici.",
+    "newSession": "Démarrer une nouvelle session",
+    "tryAgain": "Réessayer",
+    "open": "Ouvrir sur claude.ai/code",
+    "quietTitle": "Aucune nouvelle depuis 30 minutes",
+    "quietBody": "Claude n’a pas annoncé avoir terminé et rien n’a changé. Une commande longue est peut-être en cours, ou la session s’est arrêtée. Demander un point d’avancement interrompt la commande en cours.",
+    "keepWaiting": "Continuer d’attendre",
+    "askUpdate": "Demander un point",
+    "updateRequest": "Fais-moi un bref point d’avancement."
   },
   "app": {
     "saving": {
@@ -11514,7 +11540,11 @@
           "coordinatorApprovalsDescriptionOnHost": "Les coordinateurs peuvent approuver les demandes des workers sur {{host}} en donnant un motif. Vous pouvez toujours les autoriser ou les refuser. La première réponse prévaut.",
           "coordinatorApprovalsKeywordApprove": "approuver",
           "coordinatorApprovalsKeywordPermission": "autorisation",
-          "8a94078d05": "Orchestration d'agents"
+          "8a94078d05": "Orchestration d'agents",
+          "cloudWorkersTitle": "Autoriser les agents à démarrer des workers cloud",
+          "cloudWorkersDescription": "Les chats Claude, y compris ceux des bots, peuvent envoyer les tâches longues ou lourdes au cloud de Claude. Cela compte dans les limites de votre forfait. Les chats hors bot ont leur propre réglage dans le menu Local/Cloud.",
+          "cloudWorkersKeywordCloud": "cloud",
+          "cloudWorkersKeywordDelegate": "déléguer"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "Permet aux agents de transmettre le contexte et de coordonner le travail via Orca.",
@@ -23764,7 +23794,8 @@
         },
         "empty": {
           "title": "Démarrer un chat avec {{value0}}",
-          "subtitle": "Demandez à {{value0}} d'inspecter du code, d'expliquer une sortie ou de faire une modification."
+          "subtitle": "Demandez à {{value0}} d'inspecter du code, d'expliquer une sortie ou de faire une modification.",
+          "readOnlySubtitle": "Demandez à {{value0}} d'inspecter du code ou d'expliquer une sortie."
         }
       },
       "stop": "Arrêter l'agent",
@@ -24155,7 +24186,8 @@
           "reopened": "Rouvert",
           "followedUp": "Suivi",
           "handedOff": "Transféré",
-          "task": "Tâche"
+          "task": "Tâche",
+          "startedInCloud": "Démarré dans {{cloud}}"
         },
         "unnamedRecipient": "un agent",
         "recipientName": "{{name}}",
@@ -24621,6 +24653,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca n’a pas pu confirmer l’arrêt du worker.",
+        "stillRunningInCloud": "La tâche est peut-être encore en cours dans {{cloud}}. Orca ne peut pas l’y arrêter.",
+        "openCloudSession": "Ouvrir la session",
         "stopHelperUnconfirmed": "Orca n’a pas pu confirmer l’arrêt d’un assistant rattaché à {{agent}}."
       },
       "connectorAsker": {
@@ -25667,6 +25701,20 @@
         "phaseTitle": "Phase {{index}}",
         "phasePosition": "Phase {{position}}/{{phases}}",
         "notListed": "{{count}} de plus non répertorié(s)"
+      },
+      "runLocation": {
+        "title": "Où s’exécute ce chat",
+        "local": "Local",
+        "cloud": "Cloud",
+        "localDescription": "Travaille sur les fichiers de cet espace de travail",
+        "cloudPushesDescription": "S’exécute dans le cloud de {{agent}} sur une copie de votre dépôt GitHub. Il peut pousser une branche et ouvrir une pull request sans demander.",
+        "cloudChangesStayDescription": "S’exécute dans le cloud de {{agent}} sur une copie de votre dépôt GitHub. Les fichiers qu’il modifie y restent.",
+        "moveFailed": "Impossible de changer l’endroit où s’exécute ce chat. Réessayez."
+      },
+      "cloudWorkers": {
+        "updateFailed": "Impossible de modifier les workers cloud de ce chat. Réessayez.",
+        "title": "Workers cloud",
+        "description": "Cet agent peut envoyer les tâches longues ou lourdes au cloud de {{agent}} et continuer à travailler ici."
       },
       "switcherMenu": {
         "search": "Rechercher modèles, comptes et agents",
@@ -27875,6 +27923,7 @@
       "needsInput": "attend une réponse",
       "working": "en cours",
       "stopped": "arrêté",
+      "unreadable": "est illisible",
       "failed": "échoué",
       "finished": "terminé"
     },
@@ -38152,5 +38201,79 @@
   "resetUndo": {
     "message": "{{setting}} : valeur par défaut rétablie",
     "undo": "Annuler"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "Workers cloud par chat",
+    "perChatDescription": "Définissez combien de workers cloud un chat peut exécuter à la fois.",
+    "followedAfterRestart": "Orca a redémarré. Il relit cette session cloud et ne lui a rien envoyé."
+  },
+  "cloudRunStart": {
+    "mismatchTitle": "Ce projet s’exécute avec {{account}}",
+    "mismatchBody": "Vous avez choisi {{requested}}. Utilisez le compte du projet ou changez-le dans les réglages du projet. Rien n’a été créé.",
+    "accountChangedBody": "Ce projet s’exécute avec {{account}}, et une autre connexion s’y trouve maintenant. Reconnectez-vous à ce compte. Rien n’a été créé, et Orca n’utilisera pas un autre compte.",
+    "unavailable": "Claude Cloud n’est pas disponible sur {{computer}} pour le moment.",
+    "baseChanged": "Le cloud ne peut pas partir de la branche de base finale. Choisissez-la dans Start from, lisez l’avis et recréez.",
+    "claudeOff": "Activez Claude dans les réglages des agents pour l’exécuter dans le cloud.",
+    "copyTitle": "Envoyer une copie de {{project}} à Anthropic ?",
+    "copyBody": "Ce projet ne peut pas partir de GitHub dans le cloud, Claude Code l’envoie donc depuis {{computer}}.",
+    "copySent": "Envoyé : l’historique de toutes les branches, les commits non poussés et les modifications non commitées des fichiers suivis. Jusqu’à 100 Mo.",
+    "copySecrets": "Les secrets déjà commités partent aussi. Les fichiers modifiés au nom évoquant un secret restent ici.",
+    "copyRemembered": "Orca mémorise ce choix pour {{project}}, pour vous et vos bots. Modifiez-le dans les réglages du projet.",
+    "dontSend": "Ne pas envoyer",
+    "sendCopy": "Envoyer une copie",
+    "originTitle": "Le cloud ne peut pas partir de ce dépôt",
+    "originBody": "Claude Cloud ne lit que le remote nommé origin. Cette branche vient de {{remote}}, le cloud partirait donc d’un autre dépôt. Utilisez un clone dont origin est votre dépôt.",
+    "uncommittedTitle": "Les modifications non commitées ne sont pas sur GitHub",
+    "unpushedTitleOne": "1 commit n’est pas sur GitHub",
+    "unpushedTitle": "{{count}} commits ne sont pas sur GitHub",
+    "unpushedBody": "Le cloud part de {{commit}}, le dernier commit sur GitHub. Il ne verra ni ces commits ni les modifications non commitées. Pour les inclure, poussez d’abord la branche.",
+    "checkAgain": "Vérifier à nouveau",
+    "accountChangedTitle": "{{account}} a changé sur {{computer}}",
+    "notConnectedTitle": "{{account}} n’est pas connecté sur {{computer}}",
+    "notConnectedBody": "Ce projet s’exécute avec {{account}}. Rien n’a été créé, et Orca n’utilisera pas un autre compte.",
+    "signIn": "Se connecter",
+    "projectSettings": "Réglages du projet",
+    "accountProject": "S’exécute avec {{account}}, le compte par défaut de ce projet. La tâche y reste jusqu’à la fin.",
+    "accountActive": "S’exécute avec {{account}}, le compte actif sur {{computer}}. La tâche y reste jusqu’à la fin.",
+    "accountChosen": "S’exécute avec {{account}}, choisi pour cette tâche. La tâche y reste jusqu’à la fin.",
+    "permissions": "Le cloud s’exécute sans demander d’autorisation. Ce qu’il n’a pas le droit de faire est refusé.",
+    "thisComputer": "Cet ordinateur",
+    "where": "Claude travaille sur les serveurs d’Anthropic. {{computer}} garde la copie locale pour que les résultats puissent revenir.",
+    "cancel": "Annuler",
+    "continue": "Continuer",
+    "settingTitle": "Copie cloud",
+    "settingDescription": "Ces comptes peuvent envoyer une copie de ce projet à Anthropic pour les exécutions cloud. En désactiver un bloque les nouveaux lancements qui demandent une copie. Une copie déjà envoyée reste chez Anthropic.",
+    "settingAccount": "Compte Claude",
+    "turnOff": "Désactiver",
+    "noFiles": "Les chats dans le cloud ne peuvent pas encore ouvrir les fichiers ou images de cet ordinateur. Retirez-les, puis renvoyez."
+  },
+  "cloudRunResult": {
+    "bring": "Récupérer le résultat",
+    "apply": "Appliquer les modifications",
+    "viewDiff": "Voir le diff",
+    "openSession": "Ouvrir sur claude.ai/code",
+    "cantRead": "Lecture impossible",
+    "failed": "Impossible de récupérer le résultat.",
+    "ready": "Résultat vérifié, prêt à être récupéré sur {{computer}}",
+    "readyBody_one": "{{count}} fichier, +{{added}} −{{removed}}. Il s’applique sans conflit à {{workspace}}.",
+    "readyBody_other": "{{count}} fichiers, +{{added}} −{{removed}}. Il s’applique sans conflit à {{workspace}}.",
+    "readyBody_many": "{{count}} fichiers, +{{added}} −{{removed}}. Il s’applique sans conflit à {{workspace}}.",
+    "applied": "Modifications appliquées à {{workspace}}",
+    "appliedBody_one": "{{count}} fichier, +{{added}} −{{removed}}.",
+    "appliedBody_other": "{{count}} fichiers, +{{added}} −{{removed}}.",
+    "appliedBody_many": "{{count}} fichiers, +{{added}} −{{removed}}.",
+    "notBrought": "Résultat non récupéré sur {{computer}}",
+    "notCloudChat": "Ce chat ne s’exécute pas dans le cloud.",
+    "stillWorking": "Claude travaille encore. Récupérez le résultat quand il aura terminé.",
+    "noChanges": "Il n’y a rien de nouveau à récupérer.",
+    "unreadable": "Orca n’a pas pu lire le résultat. Vérifiez la session et votre connexion, ou demandez à Claude de le signaler à nouveau.",
+    "accountChanged": "Cet ordinateur n’est pas connecté au compte qui a lancé cette session. Reconnectez-vous à ce compte.",
+    "tooLarge": "Le correctif fait {{size}} octets, plus qu’Orca ne peut lire en entier. Récupérez les modifications depuis la session.",
+    "unsafe": "Le résultat contient un lien, un sous-module ou un chemin dans .git ou hors de l’espace de travail : {{paths}}",
+    "doesNotApply": "Les modifications ne s’appliquent pas à cet espace de travail. Il a peut-être évolué depuis le début de la session.",
+    "resultChanged": "Ce n’est pas le résultat signalé par Claude ni celui que vous avez vu. Récupérez-le à nouveau ou vérifiez la session.",
+    "patchInTheWay": "Ces fichiers ont ici des modifications non validées, et le résultat les modifie aussi : {{paths}}. Si vous les avez envoyées avec la copie, le résultat les contient déjà : mettez-les de côté avec stash, puis récupérez-le à nouveau.",
+    "branchUncommitted": "Cet espace de travail a des modifications non validées : {{paths}}. La branche est téléchargée sous {{branch}}. Validez-les ou mettez-les de côté, ou fusionnez la branche vous-même.",
+    "branchOwnWork": "Cet espace de travail a des commits ou des fichiers propres que la branche n’a pas. La branche est téléchargée sous {{branch}} pour que vous la fusionniez."
   }
 }

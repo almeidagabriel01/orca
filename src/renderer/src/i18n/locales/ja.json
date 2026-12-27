@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} は接続されていません",
+    "changedTitle": "{{account}} は別のログインになっています",
+    "openBody": "セッションはまだクラウドにあります。Orca が別のアカウントで読み取ったり返信したりすることはありません。このチャットを実行しているコンピューターで、同じアカウントにもう一度サインインしてください。",
+    "signIn": "サインイン",
+    "unnamed": "このセッションのアカウント"
+  },
   "agentLaunch": {
     "connectSsh": "このワークスペースのSSHホストに接続してから、もう一度お試しください。",
     "sshUnavailable": "この SSH ホストではターミナル起動を利用できません。ワークスペースでターミナルを開き、そこで Agent を起動してください。",
@@ -16,6 +23,24 @@
     "terminalPreparationFailed": "{{value0}} のターミナルを開けませんでした。ワークスペースの接続と Agent の設定を確認して、もう一度お試しください。",
     "terminalPromptFailed": "Orca は {{value0}} のターミナルを開きましたが、プロンプトを渡せませんでした。そのターミナルでプロンプトを送信してください。",
     "wakeHost": "この WSL ホストを起動してから、もう一度お試しください。"
+  },
+  "cloudRunRead": {
+    "cantRead": "セッションを読み取れません",
+    "cantReadTitle": "このセッションを読み取れません",
+    "cantReadBody": "Claude が作業中、待機中、完了のどれなのか Orca にはわかりません。",
+    "lastRead_one": "最後の読み取りは {{count}} 分前です。",
+    "lastRead_other": "最後の読み取りは {{count}} 分前です。",
+    "mayStillRun": "セッションはまだ実行中かもしれません。",
+    "notFoundTitle": "セッションが見つかりません",
+    "notFoundBody": "Claude はこのセッションが存在しないと応答しました。本当になくなったのか Orca には判断できません。読み取り済みの内容はここに残ります。",
+    "newSession": "新しいセッションを開始",
+    "tryAgain": "再試行",
+    "open": "claude.ai/code で開く",
+    "quietTitle": "30 分間更新がありません",
+    "quietBody": "Claude は完了を報告しておらず、変化もありません。長いコマンドが実行中か、セッションが停止した可能性があります。状況を尋ねると実行中のコマンドが中断されます。",
+    "keepWaiting": "待ち続ける",
+    "askUpdate": "状況を尋ねる",
+    "updateRequest": "現在の状況を短く教えてください。"
   },
   "app": {
     "saving": {
@@ -10621,7 +10646,11 @@
           "coordinatorApprovalsDescriptionOnHost": "コーディネーターは {{host}} のワーカーからの要求を、理由を添えて承認できます。自分で許可・拒否することもできます。最初の回答が優先されます。",
           "coordinatorApprovalsKeywordApprove": "承認",
           "coordinatorApprovalsKeywordPermission": "許可",
-          "8a94078d05": "Agent オーケストレーション"
+          "8a94078d05": "Agent オーケストレーション",
+          "cloudWorkersTitle": "Agent によるクラウドワーカーの起動を許可",
+          "cloudWorkersDescription": "Claude のチャット（ボットのチャットを含む）は、時間のかかるタスクや負荷の高いタスクを Claude のクラウドに送れます。プランの利用上限を消費します。ボット以外のチャットは「ローカル/クラウド」メニューで個別に切り替えられます。",
+          "cloudWorkersKeywordCloud": "クラウド",
+          "cloudWorkersKeywordDelegate": "委任"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "Agent がコンテキストを引き継ぎ、Orca を通じて作業を調整できるようにします。",
@@ -22837,7 +22866,8 @@
         },
         "empty": {
           "title": "{{value0}} とチャットを開始する",
-          "subtitle": "{{value0}} にコードの検査、出力の説明、または変更を依頼してください。"
+          "subtitle": "{{value0}} にコードの検査、出力の説明、または変更を依頼してください。",
+          "readOnlySubtitle": "{{value0}} にコードの検査または出力の説明を依頼してください。"
         }
       },
       "stop": "Agent を停止",
@@ -23217,7 +23247,8 @@
           "reopened": "再開",
           "followedUp": "フォローアップ",
           "handedOff": "引き継ぎ",
-          "task": "タスク"
+          "task": "タスク",
+          "startedInCloud": "{{cloud}} で開始"
         },
         "unnamedRecipient": "Agent",
         "recipientName": "{{name}}",
@@ -23695,6 +23726,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca はワーカーの停止を確認できませんでした。",
+        "stillRunningInCloud": "タスクは {{cloud}} でまだ実行中の可能性があります。Orca からは停止できません。",
+        "openCloudSession": "セッションを開く",
         "stopHelperUnconfirmed": "Orca は {{agent}} のヘルパーの停止を確認できませんでした。"
       },
       "connectorAsker": {
@@ -24717,6 +24750,20 @@
         "phaseTitle": "フェーズ {{index}}",
         "phasePosition": "フェーズ {{position}}/{{phases}}",
         "notListed": "他 {{count}} 件は一覧にありません"
+      },
+      "runLocation": {
+        "title": "このチャットの実行場所",
+        "local": "ローカル",
+        "cloud": "クラウド",
+        "localDescription": "このワークスペースのファイルで作業します",
+        "cloudPushesDescription": "{{agent}} のクラウドで、GitHub リポジトリのコピーを使って実行します。確認なしでブランチをプッシュし、プルリクエストを作成することがあります。",
+        "cloudChangesStayDescription": "{{agent}} のクラウドで、GitHub リポジトリのコピーを使って実行します。ファイルの変更はクラウドに残り、ここには反映されません。",
+        "moveFailed": "チャットの実行場所を変更できませんでした。もう一度お試しください。"
+      },
+      "cloudWorkers": {
+        "updateFailed": "このチャットのクラウドワーカーの設定を変更できませんでした。もう一度お試しください。",
+        "title": "クラウドワーカー",
+        "description": "この Agent は、時間のかかるタスクや負荷の高いタスクを {{agent}} のクラウドに送り、ここでの作業を続けられます。"
       },
       "switcherMenu": {
         "search": "モデル、アカウント、Agent を検索",
@@ -27194,6 +27241,7 @@
       "needsInput": "入力待ち",
       "working": "処理中",
       "stopped": "停止",
+      "unreadable": "読み取れません",
       "failed": "失敗",
       "finished": "完了"
     },
@@ -37447,5 +37495,77 @@
   "resetUndo": {
     "message": "「{{setting}}」を既定値に戻しました",
     "undo": "元に戻す"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "チャットごとのクラウドワーカー数",
+    "perChatDescription": "1 つのチャットが同時に実行できるクラウドワーカーの数を設定します。",
+    "followedAfterRestart": "Orca が再起動しました。このクラウドセッションの読み取りを再開しましたが、何も送信していません。"
+  },
+  "cloudRunStart": {
+    "mismatchTitle": "このプロジェクトは {{account}} で実行します",
+    "mismatchBody": "{{requested}} が選ばれました。プロジェクトのアカウントを使うか、プロジェクト設定で変更してください。何も作成されていません。",
+    "accountChangedBody": "このプロジェクトは {{account}} で実行しますが、現在そこには別のログインがあります。もう一度そのアカウントでサインインしてください。何も作成されておらず、Orca は別のアカウントを使いません。",
+    "unavailable": "現在 {{computer}} では Claude Cloud を使えません。",
+    "baseChanged": "最終的なベースブランチからはクラウドを開始できません。Start from で選び、通知を読んでから作成し直してください。",
+    "claudeOff": "クラウドで実行するには、Agent 設定で Claude を有効にしてください。",
+    "copyTitle": "{{project}} のコピーを Anthropic に送信しますか？",
+    "copyBody": "このプロジェクトはクラウドで GitHub から開始できないため、Claude Code が {{computer}} からアップロードします。",
+    "copySent": "送信内容: すべてのブランチの履歴、未プッシュのコミット、追跡ファイルの未コミットの変更。最大 100 MB。",
+    "copySecrets": "コミット済みのシークレットも送信されます。シークレットのような名前の変更ファイルはここに残ります。",
+    "copyRemembered": "Orca はこの回答を {{project}} に対して、あなたとボット用に記憶します。プロジェクト設定で変更できます。",
+    "dontSend": "送信しない",
+    "sendCopy": "コピーを送信",
+    "originTitle": "このリポジトリからはクラウドを開始できません",
+    "originBody": "Claude Cloud は origin という名前のリモートしか読みません。このブランチは {{remote}} のものなので、クラウドは別のリポジトリから開始してしまいます。origin があなたのリポジトリであるクローンを使ってください。",
+    "uncommittedTitle": "未コミットの変更は GitHub にありません",
+    "unpushedTitleOne": "1 件のコミットが GitHub にありません",
+    "unpushedTitle": "{{count}} 件のコミットが GitHub にありません",
+    "unpushedBody": "クラウドは GitHub の最新コミット {{commit}} から開始します。これらのコミットや未コミットの変更は見えません。含めるには先にブランチをプッシュしてください。",
+    "checkAgain": "再確認",
+    "accountChangedTitle": "{{computer}} で {{account}} が変わりました",
+    "notConnectedTitle": "{{account}} は {{computer}} に接続されていません",
+    "notConnectedBody": "このプロジェクトは {{account}} で実行します。何も作成されておらず、Orca は別のアカウントを使いません。",
+    "signIn": "サインイン",
+    "projectSettings": "プロジェクト設定",
+    "accountProject": "このプロジェクトの既定である {{account}} で実行します。タスクは最後までこのアカウントです。",
+    "accountActive": "{{computer}} の現在のアカウント {{account}} で実行します。タスクは最後までこのアカウントです。",
+    "accountChosen": "このタスク用に選んだ {{account}} で実行します。タスクは最後までこのアカウントです。",
+    "permissions": "クラウドは許可を求めずに実行します。許可されていない操作は拒否されます。",
+    "thisComputer": "このコンピューター",
+    "where": "Claude は Anthropic のサーバーで作業します。結果を戻せるように、{{computer}} がローカルコピーを保持します。",
+    "cancel": "キャンセル",
+    "continue": "続行",
+    "settingTitle": "クラウドへのコピー",
+    "settingDescription": "これらのアカウントは、クラウド実行のためにこのプロジェクトのコピーを Anthropic に送信できます。オフにすると、コピーが必要な新しい実行はできなくなります。送信済みのコピーは Anthropic に残ります。",
+    "settingAccount": "Claude アカウント",
+    "turnOff": "オフにする",
+    "noFiles": "クラウドのチャットは、このコンピューターのファイルや画像をまだ開けません。削除してから、もう一度送信してください。"
+  },
+  "cloudRunResult": {
+    "bring": "結果を取り込む",
+    "apply": "変更を適用",
+    "viewDiff": "差分を表示",
+    "openSession": "claude.ai/code で開く",
+    "cantRead": "読み取れません",
+    "failed": "結果を取り込めませんでした。",
+    "ready": "結果を確認しました。{{computer}} に取り込めます",
+    "readyBody_one": "{{count}} ファイル、+{{added}} −{{removed}}。{{workspace}} に問題なく適用できます。",
+    "readyBody_other": "{{count}} ファイル、+{{added}} −{{removed}}。{{workspace}} に問題なく適用できます。",
+    "applied": "{{workspace}} に変更を適用しました",
+    "appliedBody_one": "{{count}} ファイル、+{{added}} −{{removed}}。",
+    "appliedBody_other": "{{count}} ファイル、+{{added}} −{{removed}}。",
+    "notBrought": "結果は {{computer}} に取り込まれませんでした",
+    "notCloudChat": "このチャットはクラウドで実行されていません。",
+    "stillWorking": "Claude はまだ作業中です。完了してから結果を取り込んでください。",
+    "noChanges": "取り込む新しい変更はありません。",
+    "unreadable": "Orca は結果を読み取れませんでした。セッションと接続を確認するか、Claude にもう一度報告するよう依頼してください。",
+    "accountChanged": "このコンピューターは、このセッションを開始したアカウントにサインインしていません。もう一度サインインしてください。",
+    "tooLarge": "パッチは {{size}} バイトあり、Orca が全体を読み取れる上限を超えています。セッションから変更を取得してください。",
+    "unsafe": "結果にリンク、サブモジュール、または .git 内かワークスペース外のパスが含まれています: {{paths}}",
+    "doesNotApply": "変更をこのワークスペースに適用できません。セッション開始後にワークスペースが進んだ可能性があります。",
+    "resultChanged": "これは Claude が報告した結果でも、確認した結果でもありません。もう一度取り込むか、セッションを確認してください。",
+    "patchInTheWay": "次のファイルにはここで未コミットの変更があり、結果もそれらを変更します: {{paths}}。コピーと一緒に送った場合、その編集は結果に含まれています。stash してからもう一度取り込んでください。",
+    "branchUncommitted": "このワークスペースには未コミットの変更があります: {{paths}}。ブランチは {{branch}} として取得しました。コミットか stash をするか、自分でマージしてください。",
+    "branchOwnWork": "このワークスペースには、ブランチにない独自のコミットまたはファイルがあります。ブランチは {{branch}} として取得したので、マージしてください。"
   }
 }

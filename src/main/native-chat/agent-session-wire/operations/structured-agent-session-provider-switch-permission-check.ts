@@ -13,6 +13,7 @@ export type ProviderSwitchCommitTarget = {
   permissionMode: string | undefined
   pickedPermissionMode: string | undefined
   accountChoice?: string
+  cloudRun?: AgentSessionRecord['cloudRun']
   clientMessageId?: string
   typedBy?: AgentJournalMessageItem['typedBy']
   source?: ProviderSwitchSource

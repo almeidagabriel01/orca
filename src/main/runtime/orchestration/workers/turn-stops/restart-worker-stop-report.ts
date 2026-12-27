@@ -3,6 +3,7 @@
 // as its live stop, so a rest already reported is not reported again, and a chat as the restart left it.
 // Other chats are not opened.
 
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { StructuredAgentSessionLaunchContinuation } from '../../../agent-session/lifecycle/structured-agent-session-launch-continuation'
 import { sameJournalCursor } from '../../../../native-chat/agent-session-journal/replay/journal-cursor'
 import type { AgentSessionJournal } from '../../../../native-chat/agent-session-journal/store/journal-store'
@@ -129,7 +130,17 @@ export async function reportKeptWorkerExit(
     return
   }
   const seen = new Set(chatWorkerDispatches(sessionId, db).map(({ dispatch }) => dispatch.id))
-  if (!seen.size || !(await launch).automatic || journal.isClosed) {
+  if (!seen.size) {
+    return
+  }
+  const { automatic, goneCut } = await launch
+  if (isCloudChatAgent(record.provider)) {
+    // This start reads a cloud session again whatever the setting; only one it could not is news.
+    await goneCut
+  } else if (!automatic) {
+    return
+  }
+  if (journal.isClosed) {
     return
   }
   const cut = await journal.reads.restartCut()

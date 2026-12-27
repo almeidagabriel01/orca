@@ -1,3 +1,4 @@
+import { readWholeAgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
 import {
   fillNotificationPlaceholders,
@@ -130,6 +131,9 @@ function formatAgentNotificationStatusText(
   }
   if (args.agentState !== 'done') {
     return translate('notifications.agentStatus.finished', 'finished')
+  }
+  if (readWholeAgentSessionFailureFact(args.agentFailure)?.cloudUnreadable) {
+    return translate('notifications.agentStatus.unreadable', 'can’t be read')
   }
   switch (args.agentTurnOutcome) {
     // A turn cut short by anything but the user is a fault, as a failure is.

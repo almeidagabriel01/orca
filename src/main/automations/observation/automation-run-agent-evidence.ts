@@ -28,7 +28,11 @@ type AutomationRunStatusRow = AgentTurnStatusRow &
   Partial<
     Pick<
       ParsedAgentStatusPayload,
-      'agentType' | 'mainAgent' | 'lastAssistantMessage' | 'lastAssistantMessageIsToolOutput'
+      | 'agentType'
+      | 'cloudUnreadable'
+      | 'mainAgent'
+      | 'lastAssistantMessage'
+      | 'lastAssistantMessageIsToolOutput'
     >
   >
 
@@ -165,7 +169,11 @@ export function runAgentTurn(
     CLAUDE_LOGIN_ERROR.test(row.mainAgent.failure.message?.trim() ?? '')
   ) {
     turn.needsSignIn = true
-  } else if (!turn.interrupted && agentVerdictDisplayMark(row) === 'failed') {
+  } else if (
+    !turn.interrupted &&
+    // A run nobody can read never counts as a good one.
+    (row.cloudUnreadable || agentVerdictDisplayMark(row) === 'failed')
+  ) {
     turn.failure = turnFailure(row)
   }
   const leadTurnKey = mainAgentDoneAt(row)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { AgentSessionCloudStatus } from '../../../../../../shared/agent-launch/cloud/cloud-run-contract'
 import type { AgentSessionStatusSummary } from '../../../../../../shared/agent-session/agent-session-wire'
 import type { StructuredAgentSessionTargetSelection } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -218,4 +219,19 @@ export function useStructuredAgentSessionRewindBlockedReason(
     () => feed.getSnapshot().get(sessionId)?.rewindBlockedReason ?? null,
     () => null
   )
+}
+
+/** The cloud part of a chat's status; absent for a chat on this computer. */
+export function useStructuredAgentSessionCloudStatus(
+  sessionId: string,
+  target: RuntimeClientTarget
+): AgentSessionCloudStatus | undefined {
+  const { feed, subscribe } = useSessionFeed(sessionId, target)
+  // A string keeps the snapshot stable between unrelated updates.
+  const key = useSyncExternalStore(
+    subscribe,
+    () => JSON.stringify(feed.getSnapshot().get(sessionId)?.cloud ?? null),
+    () => 'null'
+  )
+  return useMemo(() => JSON.parse(key) ?? undefined, [key])
 }

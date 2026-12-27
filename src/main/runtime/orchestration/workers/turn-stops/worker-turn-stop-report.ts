@@ -1,3 +1,4 @@
+import { isCloudWorkerDispatch } from '../cloud/cloud-worker'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import { dispatchReportMailbox } from '../reports/dispatch-report-mailbox'
 import { hasOutboundCoordinatorReport } from '../../db/messages/dispatch-outbound-coordinator-report'
@@ -46,6 +47,8 @@ export type WorkerTurnStop = {
   lastOutput: string | undefined
   /** For `needs-input`: the turn ended asking for a reply, which a message answers; else a prompt does. */
   awaitsReply?: boolean
+  /** For `errored`: a cloud worker said itself that it failed. */
+  reportedFailure?: true
   /** A permission prompt Orca can answer; its id keys the report. */
   approval?: WorkerApprovalPayload
   /** When the stopping turn began, on this host's clock; absent when unknown, which mutes nothing. */
@@ -85,6 +88,7 @@ export type WorkerRestFact =
   | 'from'
   | 'lastOutput'
   | 'awaitsReply'
+  | 'reportedFailure'
   | 'approval'
   | 'turnStartedAt'
   | 'turnStartedAfterSequence'
@@ -287,6 +291,7 @@ function mailWorkerReport(
           dispatchId: dispatch.id,
           chatCoordinator: deps.isChatMailbox?.(dispatchReportMailbox(db, dispatch)) === true,
           taskReady: db.tasks.getTask(dispatch.task_id)?.status === 'ready',
+          cloud: isCloudWorkerDispatch(db, dispatch.id),
           coordinatorApprovals: deps.coordinatorApprovals?.() === true
         })
       }),

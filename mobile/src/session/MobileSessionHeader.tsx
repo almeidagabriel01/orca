@@ -32,6 +32,9 @@ import { mobileForkAccessibleName } from './fork/mobile-fork-marked-name'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { useHostProfile } from '../host-catalog/use-host-profile'
+import { useHostDisplay } from '../host-descriptors/use-host-display'
+import { isCloudChatAgent } from '../../../src/shared/agent-launch/cloud/cloud-chat-agent'
 import { useHostSidebarReveal } from '../layout/host-sidebar-reveal'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
@@ -135,7 +138,15 @@ export function MobileSessionHeader({
     : worktreeName || t('session.header.terminalTitle', 'Terminal')
   // A bot's place line says how it's doing (Paused, Working…), as its header always has.
   const place = routeBot && botStatus ? `${routeBot.bot.name} · ${botStatus.line}` : workspace
-  const tabStatus = connectionIssue ? terminalSummary : place
+  // A cloud chat says where it runs and where its copy is.
+  const inCloud =
+    activeSessionTab?.type === 'agent-session' && isCloudChatAgent(activeSessionTab.agent)
+  const hostTitle = useHostDisplay(useHostProfile(hostId)).title
+  const tabStatus = connectionIssue
+    ? terminalSummary
+    : inCloud
+      ? t('cloudRun.chat.subtitle', 'Claude Cloud, copy on {{computer}}', { computer: hostTitle })
+      : place
   const tabSubtitle =
     workerLabel === 'header'
       ? `${t('session.workerAutoClose.badge', 'Worker')} · ${tabStatus}`

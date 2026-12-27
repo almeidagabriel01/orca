@@ -1,6 +1,7 @@
 import { restartConnectorClaim } from './structured-agent-session-connector-claims'
 import { agentSessionMessagePayload } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { AgentJournalConnectorClaim } from '../../../../shared/agent-session/journal/agent-journal-bot-message-fields'
+import { CLOUD_FOLLOW_MESSAGE } from '../../../../shared/agent-launch/cloud/cloud-run-contract'
 import { createHash } from 'node:crypto'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { computeAgentSessionPayloadFingerprint } from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
@@ -13,10 +14,14 @@ const ACCOUNT_MOVE_CONTINUATION =
 
 export function restartContinuationBody(
   marker: Pick<AgentSessionResumeMarker, 'activity'>,
-  claim?: AgentJournalConnectorClaim
+  claim?: AgentJournalConnectorClaim,
+  followsCloud = false
 ): AgentJournalMessageItem {
-  const text =
-    'accountMove' in marker ? ACCOUNT_MOVE_CONTINUATION : restartContinuationMessage(marker)
+  const text = followsCloud
+    ? CLOUD_FOLLOW_MESSAGE
+    : 'accountMove' in marker
+      ? ACCOUNT_MOVE_CONTINUATION
+      : restartContinuationMessage(marker)
   return {
     kind: 'message',
     role: 'user',
@@ -65,9 +70,10 @@ export function restartContinuationEnvelope(
   fence: number,
   marker: Pick<AgentSessionResumeMarker, 'activity'>,
   continuationId: string,
-  claim?: AgentJournalConnectorClaim
+  claim?: AgentJournalConnectorClaim,
+  followsCloud = false
 ): { envelope: AgentSessionMutationEnvelope; body: AgentJournalMessageItem } {
-  const body = restartContinuationBody(marker, claim)
+  const body = restartContinuationBody(marker, claim, followsCloud)
   return {
     body,
     envelope: {
@@ -90,8 +96,9 @@ export async function continuationEnvelopeOf(
   sessionId: string,
   fence: number,
   marker: Pick<AgentSessionResumeMarker, 'activity'> & { work?: { id: string } },
-  continuationId: string
+  continuationId: string,
+  followsCloud = false
 ): Promise<{ envelope: AgentSessionMutationEnvelope; body: AgentJournalMessageItem }> {
   const claim = await restartConnectorClaim(sessionId, marker)
-  return restartContinuationEnvelope(sessionId, fence, marker, continuationId, claim)
+  return restartContinuationEnvelope(sessionId, fence, marker, continuationId, claim, followsCloud)
 }

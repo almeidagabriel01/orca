@@ -45,7 +45,9 @@ const before = {
   agentSkillSharingEnabled: false,
   nestedWorkerMaxDepth: 4,
   orchestrationWorkerAutoReleaseEnabled: true,
-  orchestrationCoordinatorApprovalsEnabled: false
+  orchestrationCoordinatorApprovalsEnabled: false,
+  orchestrationCloudWorkersEnabled: false,
+  orchestrationCloudWorkersPerChat: 2
 }
 const after = {
   codexTerminalServerIsolation: false,
@@ -54,7 +56,9 @@ const after = {
   agentSkillSharingEnabled: true,
   nestedWorkerMaxDepth: 9,
   orchestrationWorkerAutoReleaseEnabled: false,
-  orchestrationCoordinatorApprovalsEnabled: true
+  orchestrationCoordinatorApprovalsEnabled: true,
+  orchestrationCloudWorkersEnabled: true,
+  orchestrationCloudWorkersPerChat: 5
 }
 const paired = { kind: 'runtime-paired', grants: [] } as const
 const person = [ORCHESTRATION_PERSON_APPROVALS_CLIENT_CAPABILITY]

@@ -174,6 +174,7 @@ export type RuntimeMobileSessionAgentTabStatus = Pick<
   | 'state'
   | 'workingMode'
   | 'interrupted'
+  | 'cloudUnreadable'
   | 'mainAgent'
   | 'updatedAt'
   | 'evidenceObservedAt'

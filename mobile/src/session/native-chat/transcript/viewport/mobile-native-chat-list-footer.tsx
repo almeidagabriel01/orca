@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement } from 'react'
 import { View } from 'react-native'
+import { spacing } from '../../../../theme/mobile-theme'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { tuiAgentDisplayName } from '../../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import type { MobileNativeChatLiveLine as LiveLine } from '../turn-state/use-mobile-native-chat-turn-disclosure'
@@ -18,6 +19,8 @@ export function mobileNativeChatListFooter(args: {
   fontScale: number
   waitingRows: readonly MobileNativeChatListRow[]
   renderRow: (row: MobileNativeChatListRow) => ReactElement
+  /** Under the last row: what a cloud chat says about its session. */
+  notice?: ReactElement | null
 }): ReactElement | null {
   const liveStatus =
     args.awaitingInput === 'unshown' ? (
@@ -33,7 +36,7 @@ export function mobileNativeChatListFooter(args: {
         gapAbove={args.gapAbove}
       />
     ) : null
-  if (args.waitingRows.length === 0) {
+  if (args.waitingRows.length === 0 && !args.notice) {
     return liveStatus
   }
   return (
@@ -42,6 +45,9 @@ export function mobileNativeChatListFooter(args: {
       {args.waitingRows.map((row) => (
         <Fragment key={row.item.id}>{args.renderRow(row)}</Fragment>
       ))}
+      {args.notice ? (
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>{args.notice}</View>
+      ) : null}
     </>
   )
 }

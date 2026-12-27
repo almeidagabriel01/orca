@@ -1,3 +1,4 @@
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import { useAppStore } from '@/store/index'
 import { reserveStructuredLaunchSlot } from './structured-agent-session-launch-surface'
 import {
@@ -188,11 +189,18 @@ function structuredAgentLaunchState(
     options.resumeFrom,
     options.hostSeedOptions,
     options.activate,
-    options.forkFrom
+    options.forkFrom,
+    options.cloudAgent
   )
   // A fork inherits its source's options.
   intent.explicitLaunchOptions =
     !options.forkFrom && options.launchOptions ? { ...options.launchOptions } : undefined
+  if (options.cloudAgent) {
+    // A mode picked before the cloud was: its control is hidden, so it must not travel.
+    delete (intent.explicitLaunchOptions as Record<string, string> | undefined)?.[
+      AGENT_CHAT_PERMISSION_MODE_OPTION_ID
+    ]
+  }
   intent.forkRequiresInheritedOriginal = options.forkRequiresInheritedOriginal
   if (options.forkFrom && options.sideChat) {
     intent.sideChat = true

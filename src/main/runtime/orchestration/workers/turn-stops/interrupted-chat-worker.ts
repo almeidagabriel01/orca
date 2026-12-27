@@ -1,3 +1,4 @@
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { StructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { createChatOrcaSessionIdResolver } from '../../addressing/session-lineage/canonical-orca-session-id'
 import { resolveLineageRunningSession } from '../../addressing/session-lineage/structured-session-lineage'
@@ -48,8 +49,13 @@ export function workerRestartChats(
       ? live.record.currentFence
       : undefined
   }
+  // A cut waits for a person's decision, except a cloud session's: reading it again needed none, and failed.
+  const readFailed = (id: string): boolean => {
+    const record = store.getRecord(id)
+    return record !== null && isCloudChatAgent(record.provider)
+  }
   return {
-    cutByLastRun: automatic ? cutByLastRun : new Set<string>(),
+    cutByLastRun: automatic ? cutByLastRun : new Set([...cutByLastRun].filter(readFailed)),
     lineageRoot,
     open: (id: string) => host.reads.revealSession(id).catch(() => null),
     lastOutput: (id: string) => host.readStatusSummary(id)?.lastAssistantMessage,

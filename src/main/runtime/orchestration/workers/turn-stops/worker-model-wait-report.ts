@@ -2,6 +2,7 @@ import { relayWorkerMail } from './worker-stop-report-relay'
 import { boundProgressNote } from '../../../rpc/methods/orchestration/messaging/worker-status-note'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import { readWorkerPresence } from '../../db/worker-presence/worker-presence-store'
+import { isCloudWorkerDispatch } from '../cloud/cloud-worker'
 import { dispatchReportMailbox } from '../reports/dispatch-report-mailbox'
 import { escalateWorkerFailure } from '../reports/worker-failure-escalation'
 import {
@@ -37,6 +38,7 @@ export type WorkerModelWaitNotice = {
 export const WORKER_MODEL_WAIT_MS = 10 * 60_000
 export const WORKER_MODEL_WAIT_FOLLOWUP_MS = 2 * 60 * 60_000
 export const WORKER_QUIET_TOOL_WAIT_MS = 15 * 60_000
+const CLOUD_QUIET_MS = 30 * 60_000
 
 const LAST_SEEN_MAX_CHARS = 300
 
@@ -66,6 +68,12 @@ export function reportWorkerModelWait(
   ) {
     return false
   }
+  // A cloud's replies come in batches, often far apart, so a short silence is no news.
+  const cloud = isCloudWorkerDispatch(db, dispatchId)
+  const cloudQuiet = cloud && notice.kind === 'waiting'
+  if (cloudQuiet && (notice.waitedMs ?? 0) < CLOUD_QUIET_MS) {
+    return false
+  }
   const toolName = notice.toolName ? modelWaitLastSeenLine(notice.toolName) : undefined
   const since = notice.toolReturnedAt ?? Date.now() - (notice.waitedMs ?? WORKER_MODEL_WAIT_MS)
   if ((notice.kind === 'waiting' || followup) && notice.onStallRecorded) {
@@ -88,12 +96,15 @@ export function reportWorkerModelWait(
         ? 'Worker is retrying the model API'
         : followup
           ? 'Worker has shown no new activity for 2 hours'
-          : 'Worker has made no progress'
+          : cloudQuiet
+            ? 'No news for 30 minutes'
+            : 'Worker has made no progress'
   const payload = {
     dispatchId,
     handle: notice.from,
     modelWait: notice.kind,
-    ...(notice.lastSeen ? { lastSeen: modelWaitLastSeenLine(notice.lastSeen) } : {}),
+    // A cloud's own words never travel outside their frame.
+    ...(notice.lastSeen && !cloud ? { lastSeen: modelWaitLastSeenLine(notice.lastSeen) } : {}),
     ...(notice.toolReturnedAt !== undefined
       ? { toolReturnedAt: new Date(notice.toolReturnedAt).toISOString() }
       : {})
@@ -121,7 +132,7 @@ export function reportWorkerModelWait(
       }
       const recorded = db.workerProgress.recordWorkerProgress({
         dispatchId,
-        note: modelWaitRetryProgressNote(notice.lastSeen)
+        note: modelWaitRetryProgressNote(cloud ? undefined : notice.lastSeen)
       })
       notice.onRetryRecorded?.(() => {
         db.workerProgress.recordWorkerProgress({
@@ -142,7 +153,9 @@ export function reportWorkerModelWait(
         mailbox: () => dispatchReportMailbox(db, dispatch),
         describe: (task) => ({
           subject,
-          body: describeModelWait(notice, task, dispatchId, toolName)
+          body: cloudQuiet
+            ? describeCloudQuiet(notice, task, dispatchId)
+            : describeModelWait(notice, task, dispatchId, toolName)
         }),
         payload: { taskId: dispatch.task_id, ...payload }
       },
@@ -158,6 +171,14 @@ export function reportWorkerModelWait(
     )
     return false
   }
+}
+
+function describeCloudQuiet(
+  { from, waitedMs = CLOUD_QUIET_MS }: WorkerModelWaitNotice,
+  task: string,
+  dispatchId: string
+): string {
+  return `Cloud worker ${from} has said nothing on task ${task} for ${Math.round(waitedMs / 60_000)} min. A long command can do that, and so can a session that died. Orca keeps reading it; nothing was stopped. A message to it interrupts what it is doing, so keep waiting unless you have a reason not to. To give up, run orca orchestration worker-stop --dispatch ${dispatchId}.`
 }
 
 function describeModelWait(

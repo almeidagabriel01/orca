@@ -1,3 +1,5 @@
+import { cloudStatusOf } from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudChatStatusFacts } from '../../../cloud-chat/launch/cloud-chat-status-watch'
 import { isAgentSessionInteractionMode } from '../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 import {
   structuredAgentSessionRuntimeFallbackModel,
@@ -44,6 +46,7 @@ export function structuredAgentSessionStatusSummary({
   runningPermissionMode,
   childWork,
   namingFailure,
+  cloudRead,
   now
 }: {
   sessionId: string
@@ -68,6 +71,8 @@ export function structuredAgentSessionStatusSummary({
   replyItemEvents?: readonly string[]
   childWork: Pick<AgentSessionStatusSummary, 'children' | 'backgroundTasks'>
   namingFailure: StructuredChatNamingFailure | undefined
+  /** What a cloud chat's bridge last said about reading its session. */
+  cloudRead?: CloudChatStatusFacts
   now: () => number
 }): AgentSessionStatusSummary {
   const { openAsyncQuestion, ...projected } = state.summary
@@ -88,6 +93,7 @@ export function structuredAgentSessionStatusSummary({
     : undefined
   const steering = session.child ? structuredAgentSessionRuntimeSteering(session.child) : undefined
   const launchDirectory = record ? agentSessionPinnedLaunchDirectory(record) : undefined
+  const cloud = record ? cloudStatusOf(record).cloud : undefined
   return {
     sessionId,
     ...(usageLimitContinue ? { usageLimitContinue } : {}),
@@ -108,6 +114,8 @@ export function structuredAgentSessionStatusSummary({
       ? { awaitsAnswer: true as const, awaitsQuestion: openAsyncQuestion }
       : {}),
     ...(skippedThrough ? { asyncQuestionsSkippedThrough: skippedThrough } : {}),
+    ...(record?.cloudWorkers ? { cloudWorkers: record.cloudWorkers } : {}),
+    ...(cloud ? { cloud: { ...cloud, ...cloudRead } } : {}),
     runtimePermission: structuredAgentSessionRuntimePermission(session.child ?? undefined),
     // Only a working session is still being stopped; any other status already ended that work.
     ...(stopping && projected.status === 'working' ? { stopping: true as const } : {}),

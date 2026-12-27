@@ -265,11 +265,11 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
         existingWorktrees={state.worktrees}
         // Use the platform opener: React Native Linking.openURL resolves without opening anything inside the shell’s WebView.
         openExternalUrl={openExternalLink}
-        onCreated={(worktreeId, worktreeName, warning, executionHost) => {
+        onCreated={(worktreeId, worktreeName, warning, executionHost, paneKey) => {
           void catalog.fetchWorktrees({ allowDuringModal: true })
           actions.navigateFromHostList(
             workspaceRouteHref(
-              hostNewWorktreeSessionRoute(hostId, worktreeId, worktreeName, warning),
+              hostNewWorktreeSessionRoute(hostId, worktreeId, worktreeName, warning, paneKey),
               executionHost
             )
           )

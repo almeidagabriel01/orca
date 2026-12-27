@@ -3,6 +3,7 @@
 // First of all, once, the chat so far when the chat just moved to another agent.
 // A side chat's turn also carries its parent's newer messages, once each.
 
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { readFile } from 'node:fs/promises'
 import { isBotGroupMemberSession } from '../../../shared/bots/groups/bot-group'
 import {
@@ -87,7 +88,13 @@ export function structuredAgentSessionRideAlong(
   let parent: SideChatParentRead | null = null
   let compactionGen = 0
   let replacementTarget:
-    | { linkId: string; beforeFence: number; wslDistro: string | null; announce?: string }
+    | {
+        linkId: string
+        beforeFence: number
+        wslDistro: string | null
+        announce?: string
+        inCloud: boolean
+      }
     | undefined
   let replacementPreparedLinkId: string | undefined
   let catchUp: Awaited<ReturnType<typeof readReplacementCatchUp>> = null
@@ -105,7 +112,8 @@ export function structuredAgentSessionRideAlong(
           linkId: link.linkId,
           beforeFence: link.beforeFence ?? fence + 1,
           announce: link.announce,
-          wslDistro: record.location.wslDistro
+          wslDistro: record.location.wslDistro,
+          inCloud: isCloudChatAgent(record.provider)
         }
       } else {
         replacementTarget = undefined
@@ -150,6 +158,7 @@ export function structuredAgentSessionRideAlong(
           wslDistro: target.wslDistro,
           linkId: target.linkId,
           beforeFence: target.beforeFence,
+          inCloud: target.inCloud,
           submissionId: submission.clientMessageId,
           announce: target.announce,
           signal

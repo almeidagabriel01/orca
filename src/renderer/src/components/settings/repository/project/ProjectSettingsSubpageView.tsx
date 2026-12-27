@@ -26,6 +26,7 @@ import { RepositoryFormatterSection } from '../RepositoryFormatterSection'
 import { RepositoryWindowsRuntimeSection } from '../runtime/RepositoryWindowsRuntimeSection'
 import { RepositoryAgentDefaultsSection } from '../RepositoryAgentDefaultsSection'
 import { RepositoryAgentTrustSection } from '../RepositoryAgentTrustSection'
+import { RepositoryCloudCopySection } from '../RepositoryCloudCopySection'
 import { RepositoryBrowserProfileSection } from '../RepositoryBrowserProfileSection'
 import { RepositoryMcpSection } from '../mcp/RepositoryMcpSection'
 import { RepositoryForkSyncSection } from '../source-control/RepositoryForkSyncSection'
@@ -235,6 +236,7 @@ export function ProjectSettingsSubpageView(
               updateRepo={updateSelectedRepo}
               forceVisible
             />
+            <RepositoryCloudCopySection repo={repo} forceVisible />
           </SettingsGroup>
         </>
       )

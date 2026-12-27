@@ -39,6 +39,9 @@ export default function WorkspaceRunTargetCombobox({
   onAddSshHost?: () => void
   onAddWslDistro?: (distro: WslHostDistro) => void
   onManageHosts?: () => void
+  onCloudChange?: (selected: boolean) => void
+  cloudSelected?: boolean
+  cloudDetail?: string
 }): React.JSX.Element {
   const [connectingHosts, setConnectingHosts] = useState<ReadonlySet<ExecutionHostId>>(
     () => new Set()

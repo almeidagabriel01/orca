@@ -13,6 +13,80 @@
     "limits": "The queued messages exceed the limits for one message.",
     "incomplete": "The full queue must be loaded to send all messages."
   },
+  "cloudRunResult": {
+    "bring": "Bring result",
+    "apply": "Apply changes",
+    "viewDiff": "View diff",
+    "openSession": "Open on claude.ai/code",
+    "cantRead": "Can’t read",
+    "failed": "Couldn’t bring the result.",
+    "ready": "Result checked, ready to bring to {{computer}}",
+    "readyBody_one": "{{count}} file, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",
+    "readyBody_other": "{{count}} files, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",
+    "applied": "Changes applied to {{workspace}}",
+    "appliedBody_one": "{{count}} file, +{{added}} −{{removed}}.",
+    "appliedBody_other": "{{count}} files, +{{added}} −{{removed}}.",
+    "notBrought": "Result not brought to {{computer}}",
+    "notCloudChat": "This chat doesn’t run in the cloud.",
+    "stillWorking": "Claude is still working. Bring the result when it’s done.",
+    "noChanges": "There’s nothing new to bring.",
+    "unreadable": "Orca couldn’t read the result. Check the session and your connection, or ask Claude to report it again.",
+    "accountChanged": "This computer isn’t signed in to the account that started this session. Sign in to it again.",
+    "tooLarge": "The patch is {{size}} bytes, more than Orca can read whole. Get the changes from the session.",
+    "unsafe": "The result has a link, a submodule, or a path in .git or outside the workspace: {{paths}}",
+    "doesNotApply": "The changes don’t apply to this workspace. It may have moved on since the session started.",
+    "resultChanged": "This isn’t the result Claude reported or the one you saw. Bring it again, or check the session.",
+    "patchInTheWay": "These files have uncommitted changes here, and the result changes them too: {{paths}}. If you sent them with the copy, the result already has those edits: stash them, then bring it again.",
+    "branchUncommitted": "This workspace has uncommitted changes: {{paths}}. The branch is downloaded as {{branch}}. Commit or stash them, or merge it yourself.",
+    "branchOwnWork": "This workspace has commits or files of its own that the branch doesn’t have. The branch is downloaded as {{branch}} for you to merge."
+  },
+  "cloudRunStart": {
+    "mismatchTitle": "This project runs on {{account}}",
+    "mismatchBody": "You chose {{requested}}. Use the project’s account, or change it in the project’s settings. Nothing was created.",
+    "accountChangedBody": "This project runs on {{account}}, and another login is there now. Sign in to it again. Nothing was created, and Orca won’t use another account.",
+    "unavailable": "Claude Cloud isn’t available on {{computer}} now.",
+    "baseChanged": "The cloud can’t start from the final base branch. Pick it under Start from, read the notice and create again.",
+    "claudeOff": "Turn Claude on in agent settings to run this in the cloud.",
+    "copyTitle": "Send a copy of {{project}} to Anthropic?",
+    "copyBody": "This project can’t start from GitHub in the cloud, so Claude Code uploads it from {{computer}}.",
+    "copySent": "Sent: the history of every branch, unpushed commits, and uncommitted changes to tracked files. Up to 100 MB.",
+    "copySecrets": "Secrets already committed go too. Changed files with secret-like names stay here.",
+    "copyRemembered": "Orca remembers this for {{project}}, for you and your bots. Change it in the project’s settings.",
+    "dontSend": "Don’t send",
+    "sendCopy": "Send a copy",
+    "originTitle": "Cloud can’t start from this repository",
+    "originBody": "Claude Cloud only reads the remote named origin. This branch comes from {{remote}}, so Cloud would start from another repository. Use a clone whose origin is your repository.",
+    "uncommittedTitle": "Uncommitted changes aren’t on GitHub",
+    "unpushedTitleOne": "1 commit isn’t on GitHub",
+    "unpushedTitle": "{{count}} commits aren’t on GitHub",
+    "unpushedBody": "Cloud starts from {{commit}}, the last commit on GitHub. It won’t see these commits or uncommitted changes. To include them, push the branch first.",
+    "checkAgain": "Check again",
+    "accountChangedTitle": "{{account}} changed on {{computer}}",
+    "notConnectedTitle": "{{account}} isn’t connected on {{computer}}",
+    "notConnectedBody": "This project runs on {{account}}. Nothing was created, and Orca won’t use another account.",
+    "signIn": "Sign in",
+    "projectSettings": "Project settings",
+    "accountProject": "Runs on {{account}}, the default of this project. The task stays on it until the end.",
+    "accountActive": "Runs on {{account}}, the active account on {{computer}}. The task stays on it until the end.",
+    "accountChosen": "Runs on {{account}}, chosen for this task. The task stays on it until the end.",
+    "permissions": "Cloud runs without asking for permission. What it isn’t allowed to do is denied.",
+    "thisComputer": "This computer",
+    "where": "Claude works on Anthropic’s servers. {{computer}} keeps the local copy, so results can come back.",
+    "cancel": "Cancel",
+    "continue": "Continue",
+    "settingTitle": "Cloud copy",
+    "settingDescription": "These accounts may send a copy of this project to Anthropic for cloud runs. Turning one off blocks new runs that need a copy. A copy already sent stays with Anthropic.",
+    "settingAccount": "Claude account",
+    "turnOff": "Turn off",
+    "noFiles": "Cloud chats can’t open files or images from this computer yet. Remove them, then send again."
+  },
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} isn’t connected",
+    "changedTitle": "{{account}} now has another login",
+    "openBody": "The session is still in the cloud. Orca won’t read or answer it with another account. Sign in to the same account again on the computer that runs this chat.",
+    "signIn": "Sign in",
+    "unnamed": "This session’s account"
+  },
   "agentLaunch": {
     "connectSsh": "Connect to this workspace’s SSH host, then try again.",
     "sshUnavailable": "Terminal launch is unavailable on this SSH host. Open a terminal in the workspace and start the agent there.",
@@ -30,6 +104,24 @@
       "unsupportedLaunch": "OpenCode cannot apply this model choice to this launch. Start a fresh local terminal with supported launch arguments, or omit the model choice.",
       "notFound": "OpenCode could not be found. Install OpenCode or set the OpenCode command in Settings to its full path, or omit the model choice."
     }
+  },
+  "cloudRunRead": {
+    "cantRead": "Can’t read the session",
+    "cantReadTitle": "Can’t read this session",
+    "cantReadBody": "Orca doesn’t know if Claude is working, waiting or done.",
+    "lastRead_one": "The last read was {{count}} minute ago.",
+    "lastRead_other": "The last read was {{count}} minutes ago.",
+    "mayStillRun": "The session may still be running.",
+    "notFoundTitle": "Session not found",
+    "notFoundBody": "Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.",
+    "newSession": "Start a new session",
+    "tryAgain": "Try again",
+    "open": "Open on claude.ai/code",
+    "quietTitle": "No news for 30 minutes",
+    "quietBody": "Claude has not said it finished, and nothing changed. A long command may be running, or the session may have stopped. Asking for an update interrupts a running command.",
+    "keepWaiting": "Keep waiting",
+    "askUpdate": "Ask for an update",
+    "updateRequest": "Give me a short status update."
   },
   "csv": {
     "detectingDelimiter": "Detecting delimiter…",
@@ -11813,7 +11905,11 @@
           "coordinatorApprovalsKeywordApprove": "approve",
           "coordinatorApprovalsKeywordPermission": "permission",
           "7bc082f4de": "Copy install command",
-          "8a94078d05": "Agent orchestration"
+          "8a94078d05": "Agent orchestration",
+          "cloudWorkersTitle": "Let agents start cloud workers",
+          "cloudWorkersDescription": "Claude chats, bots included, can send long or heavy tasks to Claude's cloud. This uses your plan's limits. Chats outside a bot have their own switch in the Local/Cloud menu.",
+          "cloudWorkersKeywordCloud": "cloud",
+          "cloudWorkersKeywordDelegate": "delegate"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "Enables agents to hand off context and coordinate work through Orca.",
@@ -24158,7 +24254,8 @@
         },
         "empty": {
           "title": "Start a chat with {{value0}}",
-          "subtitle": "Ask {{value0}} to inspect code, explain output, or make a change."
+          "subtitle": "Ask {{value0}} to inspect code, explain output, or make a change.",
+          "readOnlySubtitle": "Ask {{value0}} to inspect code or explain output."
         }
       },
       "stop": "Stop the agent",
@@ -24445,7 +24542,8 @@
           "reopened": "Reopened",
           "followedUp": "Follow-up",
           "handedOff": "Handed off",
-          "task": "Task"
+          "task": "Task",
+          "startedInCloud": "Started in {{cloud}}"
         },
         "unnamedRecipient": "an agent",
         "recipientName": "{{name}}",
@@ -24890,6 +24988,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca couldn’t confirm the worker stopped.",
+        "stillRunningInCloud": "The task may still be running in {{cloud}}. Orca can’t stop it there.",
+        "openCloudSession": "Open session",
         "stopHelperUnconfirmed": "Orca couldn’t confirm a helper of {{agent}} stopped."
       },
       "connectorAsker": {
@@ -25912,6 +26012,20 @@
         "phaseTitle": "Phase {{index}}",
         "phasePosition": "Phase {{position}}/{{phases}}",
         "notListed": "{{count}} more not listed"
+      },
+      "runLocation": {
+        "title": "Where this chat runs",
+        "local": "Local",
+        "cloud": "Cloud",
+        "localDescription": "Works on the files in this workspace",
+        "cloudPushesDescription": "Runs in {{agent}}'s cloud on a copy of your GitHub repo. It can push a branch and open a pull request without asking.",
+        "cloudChangesStayDescription": "Runs in {{agent}}'s cloud on a copy of your GitHub repo. File changes it makes stay there.",
+        "moveFailed": "Couldn't change where this chat runs. Try again."
+      },
+      "cloudWorkers": {
+        "updateFailed": "Couldn't change cloud workers for this chat. Try again.",
+        "title": "Cloud workers",
+        "description": "This agent can send long or heavy tasks to {{agent}}'s cloud and keep working here."
       },
       "switcherMenu": {
         "search": "Search models, accounts and agents",
@@ -28360,6 +28474,7 @@
       "needsInput": "needs input",
       "working": "working",
       "stopped": "stopped",
+      "unreadable": "can’t be read",
       "failed": "failed",
       "finished": "finished"
     },
@@ -38720,5 +38835,10 @@
       "newFolderGone": "No new folder is left at {{path}}.",
       "switchBack": "To go on with {{branch}} in the old folder, run “git switch {{branch}}” there once no other folder uses it."
     }
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "Cloud workers per chat",
+    "perChatDescription": "Set how many cloud workers one chat can run at once.",
+    "followedAfterRestart": "Orca restarted. It is reading this cloud session again and sent it nothing."
   }
 }

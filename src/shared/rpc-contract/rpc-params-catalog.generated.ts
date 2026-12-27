@@ -1141,7 +1141,13 @@ import {
   ReadVisualImageParams,
   ReadVisualParams
 } from './structured-agent-session/agent-session-visual-params'
+import {
+  BringBackParams,
+  CloudStartCheckParams,
+  SetCloudCopyConsentParams
+} from './structured-agent-session/cloud-run-params'
 import { MarkContinuedToParams } from './structured-agent-session/mark-continued-to-params'
+import { SetCloudWorkersParams } from './structured-agent-session/set-cloud-workers-params'
 import { SkipAsyncQuestionsParams } from './structured-agent-session/skip-async-questions-params'
 import { AutoReviewApprovalParams } from './structured-agent-session/structured-agent-session-auto-review-params'
 import { ContinueInterruptedParams } from './structured-agent-session/structured-agent-session-continue-params'
@@ -1467,9 +1473,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.agents': AgentsParams,
   'agentSession.approveAutoReviewDenial': AutoReviewApprovalParams,
   'agentSession.backgroundCommand': BackgroundCommandParams,
+  'agentSession.bringBack': BringBackParams,
   'agentSession.cancel': CancelParams,
   'agentSession.cancelUsageLimitContinue': CancelUsageLimitContinueParams,
   'agentSession.close': OptionsParams,
+  'agentSession.cloudStartCheck': CloudStartCheckParams,
   'agentSession.commands': CommandsParams,
   'agentSession.continuationContext': ContinuationContextParams,
   'agentSession.continueInterrupted': ContinueInterruptedParams,
@@ -1520,6 +1528,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.rewindCheckpoint': RewindCheckpointParams,
   'agentSession.send': SendParams,
   'agentSession.sendRecorded': SendRecordedParams,
+  'agentSession.setCloudCopyConsent': SetCloudCopyConsentParams,
+  'agentSession.setCloudWorkers': SetCloudWorkersParams,
   'agentSession.setOption': SetOptionParams,
   'agentSession.setTargetSelection': SetTargetSelectionParams,
   'agentSession.signInEnv': OptionsParams,

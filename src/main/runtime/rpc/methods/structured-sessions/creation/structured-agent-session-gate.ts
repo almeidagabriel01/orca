@@ -10,8 +10,11 @@ import type { StructuredAgentSessionHost } from '../../../../../native-chat/agen
 import type { StructuredAgentSessionCaller } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { RpcContext } from '../../../core'
 import { readLaunchProject } from '../../../../../agent-launch/agent-launch-mode-settings'
+import { actingShareScopeOf } from '../../../../../bots/team-share/teammate-view-caller'
 import { denyRpcMethodForCaller } from '../../../callers/rpc-caller-scope'
-import { rpcCallerOperationKey } from '../../../callers/rpc-caller-identity'
+import { isAgentRpcCaller, rpcCallerOperationKey } from '../../../callers/rpc-caller-identity'
+import { CLOUD_START_NEEDS_OWNER } from '#shared/agent-launch/cloud/cloud-run-contract'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { structuredAgentSessionHostRefusal } from '../../../../agent-session/installation/structured-agent-session-host-refusal'
 import {
   createSupportFollowsHostSetting,
@@ -54,12 +57,40 @@ export function requireTargetSelectionAudience(
   }
 }
 
+/** A guest's reply to a cloud chat names its agent, but the owner may bring the chat back while the
+ *  reply waits: it then goes to the agent the chat has, never to the cloud again. */
+export function repliesWithoutPick(ctx: RpcContext, agent: string): boolean {
+  return isCloudChatAgent(agent) && actingShareScopeOf(ctx.callerScope) !== null
+}
+
 export function requireAccountChoiceCaller(ctx: RpcContext): void {
   const denied = ctx.callerScope
     ? denyRpcMethodForCaller(ctx.callerScope, 'agentSession.switchAgent', 'workspace', 'not-shared')
     : null
   if (denied) {
     throw new Error(denied)
+  }
+}
+
+/** An agent's orca CLI starts cloud work only through `worker-start --cloud`, where the person's
+ *  switch and the limit apply; opening or moving a chat there would go around both. A
+ *  shared agent's guest never starts one: it runs on the owner's account. */
+export function refuseAgentCloudChat(
+  ctx: RpcContext,
+  agent: string,
+  /** The chat's agent now: a guest's reply names it too, and moves nothing. */
+  current?: string | null
+): void {
+  if (!isCloudChatAgent(agent)) {
+    return
+  }
+  if (isAgentRpcCaller(ctx.caller)) {
+    throw new Error(
+      'Only a person can start a cloud chat, in Orca. An agent can use `orchestration worker-start --cloud` where cloud workers are on.'
+    )
+  }
+  if (agent !== current && actingShareScopeOf(ctx.callerScope)) {
+    throw new Error(CLOUD_START_NEEDS_OWNER)
   }
 }
 

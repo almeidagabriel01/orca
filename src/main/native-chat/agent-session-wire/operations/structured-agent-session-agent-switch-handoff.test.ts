@@ -1,9 +1,15 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { ClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-router'
 import { installClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import type { AgentSessionAgentSwitch } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
-import { agentSwitchMarker } from './structured-agent-session-agent-switch-handoff'
+import {
+  agentSwitchMarker,
+  prepareAgentSwitchHandoff
+} from './structured-agent-session-agent-switch-handoff'
 import type { AccountNames } from '../../../../shared/agent-accounts/account-names'
 import {
   agentSessionHasOlderTranscript,
@@ -140,4 +146,38 @@ it.each(PAIRS)('a %s chat continued on %s keeps the earlier chat on screen', (fr
   expect(agentSessionHasOlderTranscript(items, true)).toBe(true)
   // The new agent's context still starts at the switch.
   expect(latestAgentSessionContextClearSequence(items)).toBe(3)
+})
+
+it('names a file on this computer to a local agent only, never to a cloud one', async () => {
+  const stateDirectory = await mkdtemp(join(tmpdir(), 'switch-handoff-'))
+  const transcriptPath = '/home/someone/private/chat.md'
+  const promptFor = async (agent: string): Promise<string> => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handoff reads only these members
+    const context = {
+      deps: {
+        store: { getConversation: () => ({ provider: 'claude', location: { workspaceId: 'w' } }) },
+        journalDatabase: { stateDirectory }
+      },
+      conversation: async () => ({ journal: { cursor: () => undefined } })
+    } as unknown as Parameters<typeof prepareAgentSwitchHandoff>[0]
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the read below is called
+    const host = {
+      continuationContext: async () => ({
+        status: 'current',
+        capturedText: 'User: keep the blue one',
+        transcriptPath
+      })
+    } as unknown as Parameters<typeof prepareAgentSwitchHandoff>[1]
+    const handoff = await prepareAgentSwitchHandoff(context, host, 'chat', { agent })
+    return readFile(handoff!.promptPath, 'utf8')
+  }
+  try {
+    const cloud = await promptFor('claude-cloud')
+    expect(cloud).toContain('keep the blue one')
+    expect(cloud).toContain('You work in the cloud')
+    expect(cloud).not.toContain(transcriptPath)
+    expect(await promptFor('codex')).toContain(transcriptPath)
+  } finally {
+    await rm(stateDirectory, { recursive: true, force: true })
+  }
 })

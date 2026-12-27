@@ -82,7 +82,10 @@ export function reportsAcpOptions(update: SessionUpdate): boolean {
 /** Update options before journaling so synchronous reads see the latest frame. Returns true when live steering changed. */
 export function routeAcpSessionEvent(
   session: Pick<AcpStructuredSession, 'lane' | 'options'> & {
-    turns?: Pick<AcpStructuredSession['turns'], 'typed' | 'syncQueueBoundary'> | null
+    turns?: Pick<
+      AcpStructuredSession['turns'],
+      'typed' | 'syncQueueBoundary' | 'setTurnWaits'
+    > | null
   },
   event: AcpSessionEvent,
   at: number,
@@ -148,6 +151,13 @@ function deliverAcpSessionEvent(
     const kind = event.kind === 'known' ? event.notification.update.sessionUpdate : undefined
     if (kind === 'usage_update' && session.options.dialect.usageEndsAgentTurn) {
       session.lane.agentTurn.finish()
+    }
+    const waits =
+      event.kind === 'known'
+        ? session.options.dialect.turnWaits?.(event.notification.update)
+        : undefined
+    if (waits !== undefined) {
+      session.turns?.setTurnWaits(waits)
     }
     // Text/thought chunks never alter background-work trackers, and beforeUpdate already cleared any boundary.
     if (kind !== 'agent_message_chunk' && kind !== 'agent_thought_chunk') {

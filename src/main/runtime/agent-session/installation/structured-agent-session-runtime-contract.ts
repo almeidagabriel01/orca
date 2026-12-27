@@ -1,3 +1,4 @@
+import type { CloudSessionStartRefusal } from '../../../cloud-chat/start-check/cloud-session-start-gate'
 import type { ApprovalCoordinator } from '../../../native-chat/agent-session-wire/observations/structured-agent-session-coordinator-approval-hold'
 import type { TargetAccount } from '../launch/structured-agent-account-route'
 import type { StructuredAgentLaunchSources } from '../launch/structured-agent-launch-composition'
@@ -67,6 +68,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   }
   /** This host's opt-in to Claude's Artifact tool in Claude chats, read at each Claude process start. */
   nativeChatClaudeArtifactTool?: () => boolean
+  /** Why a chat may not start its cloud session now, asked before each message that would. */
+  cloudSessionStartRefusal?: CloudSessionStartRefusal
   /** This host's opt-in to background compaction while an agent works where supported. */
   nativeChatBackgroundCompaction?: () => boolean
   /** How this host delivers Pi Chat subagent status. */
@@ -191,6 +194,7 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
    *  reads with no session record. Absent disables the catalog surface. */
   resolveAgentAccountHome?: RuntimeAgentAccountHomeResolver
   resolveSwitchAccountHome?: StructuredAgentSessionHostDeps['resolveSwitchAccountHome']
+  startCloudRun?: StructuredAgentSessionHostDeps['startCloudRun']
   canSwitchAntigravityAccount?: StructuredAgentSessionHostDeps['canSwitchAntigravityAccount']
   /** See `StructuredAgentSessionHostDeps.launchAccountHome`. */
   launchAccountHome?: StructuredAgentSessionHostDeps['launchAccountHome']

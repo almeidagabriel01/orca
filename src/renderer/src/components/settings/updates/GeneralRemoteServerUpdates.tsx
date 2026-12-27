@@ -24,6 +24,8 @@ import { ServerUpdateSummary } from './ServerUpdateSummary'
 import { ServerRestartButton } from './ServerRestartButton'
 import { getServerRestartQuestion } from './server-restart-copy'
 import { getRemoteServerUpdatesSearchEntry } from './updates-search'
+import { usePickedSettingsHostName } from '../host-scope/setting-scope-label'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { appStoreActions } from '@/store/actions'
 import { cn } from '@/lib/class-names'
 import { SETTINGS_GROUP_SCROLL_ROW_LIMIT } from '../section-layout/SettingsGroup'
@@ -66,11 +68,21 @@ type Armed = {
 }
 
 export function GeneralRemoteServerUpdates({
-  forceVisible = false
-}: { forceVisible?: boolean } = {}): React.JSX.Element | null {
+  forceVisible = false,
+  hostTarget
+}: {
+  forceVisible?: boolean
+  /** The host Settings is showing; its version is said without opening the list. */
+  hostTarget?: RuntimeClientTarget
+} = {}): React.JSX.Element | null {
   const t = useTranslate()
+  const pickedHostName = usePickedSettingsHostName()
   const entryMap = useRemoteServerUpdates()
   const entries = [...entryMap.values()]
+  const picked =
+    pickedHostName !== null && hostTarget?.kind === 'environment'
+      ? { name: pickedHostName, entry: entryMap.get(hostTarget.environmentId) }
+      : null
   const checking = useAppStoreKey('remoteServerUpdatesChecking')
   const running = useAppStoreKey('remoteServerUpdatesRunning')
   const revision = useAppStoreKey('remoteServerUpdatesCheckRevision')
@@ -374,7 +386,7 @@ export function GeneralRemoteServerUpdates({
       <AboutDisclosureRow
         label={t('settings.about.servers.title', 'Servers')}
         toggleRef={toggleRef}
-        summary={<ServerUpdateSummary entries={entries} armed={allArmed} />}
+        summary={<ServerUpdateSummary entries={entries} armed={allArmed} picked={picked} />}
         open={open}
         onOpenChange={setOpenAndRefresh}
         control={

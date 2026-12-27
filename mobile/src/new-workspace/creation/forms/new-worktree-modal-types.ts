@@ -63,7 +63,9 @@ export type NewWorktreeModalProps = {
     worktreeId: string,
     name: string,
     warning?: CreatedWorkspaceWarning,
-    executionHost?: ExecutionHostId
+    executionHost?: ExecutionHostId,
+    /** The chat the workspace opens on. */
+    paneKey?: string
   ) => void
   onClose: () => void
   folderLaunch?: NewWorktreeFolderLaunch

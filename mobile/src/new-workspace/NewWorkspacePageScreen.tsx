@@ -30,10 +30,10 @@ export function NewWorkspacePageScreen() {
       hostLabelById={hostLabelById}
       existingWorktrees={worktrees}
       openExternalUrl={openExternalLink}
-      onCreated={(worktreeId, name, warning, executionHost) =>
+      onCreated={(worktreeId, name, warning, executionHost, paneKey) =>
         router.replace(
           workspaceRouteHref(
-            hostNewWorktreeSessionRoute(hostId, worktreeId, name, warning),
+            hostNewWorktreeSessionRoute(hostId, worktreeId, name, warning, paneKey),
             executionHost
           )
         )

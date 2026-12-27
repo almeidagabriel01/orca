@@ -16,6 +16,9 @@ export const OptionalWorkerLaunchPreference = lazyZodSchema(() =>
     .optional()
 )
 
+/** A cloud worker is a new chat in the vendor's cloud, started from this computer. */
+const NOT_WITH_CLOUD = ['on', 'terminal'] as const
+
 export const WorkerStartParams = lazyZodSchema(() =>
   z
     .object({
@@ -40,6 +43,10 @@ export const WorkerStartParams = lazyZodSchema(() =>
       agent: OptionalString,
       /** `--account`: system, 9router or a saved account id, over what the starter would hand on. */
       account: OptionalString,
+      /** Runs the worker in the agent's own cloud; the value says why, for the person watching. */
+      cloud: z.string().trim().min(1, 'Say why this runs in the cloud').max(300).optional(),
+      /** With `--cloud`: the caller saw `cloud_commits_not_pushed` and starts anyway. */
+      acceptUnpushed: z.literal(true).optional(),
       model: OptionalWorkerLaunchPreference,
       effort: OptionalWorkerLaunchPreference,
       /** `--surface`: chat or terminal for this start, over the host's default for new agent tabs. */
@@ -85,6 +92,30 @@ export const WorkerStartParams = lazyZodSchema(() =>
           path: ['retryOf'],
           message:
             '--retry-of needs --task <task_id> naming the failed Task; --spec creates a new one'
+        })
+      }
+      if (params.cloud) {
+        for (const key of NOT_WITH_CLOUD) {
+          if (params[key] !== undefined) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: [key],
+              message: `--cloud can't be combined with --${key}`
+            })
+          }
+        }
+        if (params.surface === 'terminal') {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['surface'],
+            message: "--cloud can't be combined with --surface terminal: a cloud worker is a chat"
+          })
+        }
+      } else if (params.acceptUnpushed) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['acceptUnpushed'],
+          message: '--accept-unpushed needs --cloud'
         })
       }
     })

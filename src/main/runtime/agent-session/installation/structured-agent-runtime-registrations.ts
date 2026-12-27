@@ -4,6 +4,9 @@ import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cl
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
 import { withClaudeWorkspaceTrust } from '../../../claude/structured/launch/claude-structured-workspace-trust'
+import { withCloudChatBridge } from '../../../cloud-chat/launch/cloud-chat-bridge-launch'
+import { withCloudStartGate } from '../../../cloud-chat/start-check/cloud-session-start-gate'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { withCursorAcpWorkspaceTrust } from '../../../cursor/cursor-acp-workspace-trust'
 import { claudeNamingInvocation } from '../../../claude/conversation-naming/claude-naming-invocation'
 import { createClaudeCommandCatalogProbe } from '../../../claude/command-catalog/claude-command-catalog-probe'
@@ -213,8 +216,12 @@ function createAcpAdapter(
       logger: deps.logger
     })
     const part =
-      spec.agent === 'cursor' ? withCursorAcpWorkspaceTrust(rawPart, deps.workspaceTrust) : rawPart
-    return new AcpStructuredSessionAdapter({
+      spec.agent === 'cursor'
+        ? withCursorAcpWorkspaceTrust(rawPart, deps.workspaceTrust)
+        : isCloudChatAgent(spec.agent)
+          ? withCloudChatBridge(rawPart, spec.agent, deps.stateDirectory)
+          : rawPart
+    const adapter = new AcpStructuredSessionAdapter({
       spec,
       textTaskLaunch: {
         resolveEnvironment: sources.resolveBaseEnvironment,
@@ -277,6 +284,9 @@ function createAcpAdapter(
       }),
       onEvent: context.deliverLifecycle
     })
+    return isCloudChatAgent(spec.agent) && deps.cloudSessionStartRefusal
+      ? withCloudStartGate(adapter, deps.cloudSessionStartRefusal)
+      : adapter
   }
 }
 

@@ -678,7 +678,8 @@
       "continued": "重启后 Orca 已让智能体继续",
       "refused": "重启后 Orca 无法继续此聊天，请发送一条消息来继续",
       "unconfirmed": "重启后 Orca 已让此智能体继续，但无法确认它是否已继续，请先查看它的最新回复，再发送下一条消息",
-      "notConnected": "重启后 Orca 无法重新连接此聊天，因此没有让智能体继续"
+      "notConnected": "重启后 Orca 无法重新连接此聊天，因此没有让智能体继续",
+      "followedCloud": "Orca 已重启。它正在重新读取此云端会话，没有向其发送任何内容。"
     },
     "sendError": {
       "dismiss": "关闭",
@@ -10704,6 +10705,103 @@
       "resolved": "{{author}} 的评论已被标记为已解决",
       "spam": "{{author}} 的评论已被标记为垃圾内容",
       "hidden": "{{author}} 的已隐藏评论"
+    }
+  },
+  "cloudRun": {
+    "result": {
+      "bring": "取回结果",
+      "notCloud": "此聊天未在 Claude Cloud 中运行",
+      "stillWorking": "Claude 仍在工作。请等它完成后重试",
+      "noChanges": "该会话未更改任何文件",
+      "unreadable": "Orca 无法读取此会话的结果",
+      "accountChanged": "运行此会话的账户现在使用了另一个登录。请重新登录该账户",
+      "tooLarge": "更改过大，无法完整传回（{{size}} KB）。请在 claude.ai/code 上获取",
+      "unsafe": "这些更改添加了链接或子模块，或指向工作区之外的文件。Orca 不会应用它们",
+      "doesNotApply": "这些更改无法应用到此工作区",
+      "workspaceChanged": "此工作区有自己的提交或更改，因此未应用任何内容",
+      "changed": "结果在你查看后已发生变化。请重新取回",
+      "files": "文件：{{files}}",
+      "branch": "分支 {{branch}} 已在此处，可以合并",
+      "reading": "正在读取结果…",
+      "failed": "无法取回结果",
+      "applied": "更改已应用",
+      "appliedBody": "文件：{{files}}，+{{added}} −{{removed}}，现已在 {{workspace}} 中",
+      "ready": "结果已检查，可以取回到 {{computer}}",
+      "readyBody": "文件：{{files}}，+{{added}} −{{removed}}。可无冲突应用到 {{workspace}}",
+      "apply": "应用更改",
+      "viewDiff": "查看差异"
+    },
+    "form": {
+      "model": "模型",
+      "agent": "智能体",
+      "account": "账户",
+      "chatNotStarted": "已创建工作区 {{name}}，但 Claude Cloud 聊天未启动",
+      "openWorkspace": "打开工作区",
+      "accountChosen": "在 {{account}} 上运行（为此任务选择）",
+      "accountOfProject": "在 {{account}}（此项目的默认账户）上运行。任务结束前一直使用该账户",
+      "accountActive": "在 {{account}}（{{computer}} 上的当前账户）上运行。任务结束前一直使用该账户",
+      "localCopy": "{{computer}} 上的本地副本。Cloud 运行时不会请求权限",
+      "checkAgain": "重新检查",
+      "checkFailed": "Orca 无法检查 Claude Cloud",
+      "signIn": "登录",
+      "notConnected": "{{account}} 未在 {{computer}} 上连接",
+      "notConnectedBody": "此项目在 {{account}} 上运行。未创建任何内容，Orca 不会使用其他账户项目的账号需在电脑上的 Orca 中更改。",
+      "accountChanged": "{{account}} 在 {{computer}} 上使用了另一个登录",
+      "accountChangedBody": "请重新登录 {{account}}。未创建任何内容，Orca 不会使用其他账户",
+      "otherRemote": "无法从此仓库启动 Cloud",
+      "otherRemoteBody": "Claude Cloud 只读取名为 origin 的远程仓库。此分支来自 {{remote}}，因此 Cloud 会从另一个仓库启动。请使用 origin 指向你自己仓库的克隆",
+      "notPushedChanges": "未提交的更改不在 GitHub 上",
+      "notPushed_one": "{{count}} 个提交不在 GitHub 上",
+      "notPushed_other": "{{count}} 个提交不在 GitHub 上",
+      "notPushedBody": "Cloud 从 GitHub 上的最后一个提交 {{commit}} 开始。它看不到这些提交或未提交的更改。要包含它们，请先推送分支",
+      "startChat": "开始聊天",
+      "create": "创建工作区",
+      "localCopyOn": "{{computer}} 上的本地副本",
+      "runOnFootnote": "Claude 在 Anthropic 的服务器上工作，不会请求权限"
+    },
+    "copy": {
+      "title": "要将 {{project}} 的副本发送给 Anthropic 吗？",
+      "lead": "此项目无法在云端从 GitHub 启动，因此 Claude Code 会从 {{computer}} 上传它",
+      "sent": "发送内容：所有分支的历史记录、未推送的提交，以及已跟踪文件中未提交的更改。最多 100 MB",
+      "secrets": "已提交的密钥也会一并发送。名称类似密钥的已更改文件会保留在本地",
+      "remembered": "Orca 会为你和你的 Bots 记住对 {{project}} 的这一选择。可在项目设置中更改",
+      "send": "发送副本",
+      "dontSend": "不发送"
+    },
+    "chat": {
+      "quietShort": "{{count}} 分钟无消息",
+      "working": "工作中",
+      "waiting": "等待输入",
+      "failed": "失败",
+      "done": "已完成",
+      "notFound": "找不到会话",
+      "notFoundBody": "Claude 回复称此会话不存在。Orca 无法判断它是否真的已消失。Orca 已读取的内容仍保留在此处",
+      "unreadableBody": "Orca 不知道 Claude 是在工作、在等待还是已完成",
+      "unreadable": "无法读取此会话",
+      "quiet": "30 分钟没有新消息",
+      "quietBody": "Claude 没有表示已完成，也没有任何变化。可能有耗时较长的命令正在运行，或会话已停止。请求进展会中断正在运行的命令",
+      "keepWaiting": "继续等待",
+      "askUpdate": "请求进展",
+      "updateRequest": "请简要说一下当前进展。",
+      "subtitle": "Claude Cloud，副本位于 {{computer}}",
+      "thisComputer": "此电脑",
+      "thisWorkspace": "此工作区",
+      "tryAgain": "重试",
+      "newSession": "开始新会话",
+      "lastRead_one": "上次读取是 {{count}} 分钟前。",
+      "lastRead_other": "上次读取是 {{count}} 分钟前。",
+      "mayStillRun": "会话可能仍在运行。",
+      "noFiles": "云端聊天暂时无法打开此设备或电脑上的文件或图片。请移除后重新发送。"
+    },
+    "list": {
+      "unreadable": "无法读取会话"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} 未连接",
+      "changedTitle": "{{account}} 现在是另一个登录",
+      "openBody": "会话仍在云端。Orca 不会用其他账户读取或回复它。请在运行此聊天的电脑上重新登录同一账户。",
+      "signIn": "登录",
+      "unnamed": "此会话的账户"
     }
   }
 }

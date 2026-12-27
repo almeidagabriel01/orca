@@ -129,6 +129,7 @@ export function useSimpleWorkspaceList(props: {
             view={view}
             status={hasWorktreeAgentState(row) ? getWorktreeDotStatus(row) : null}
             computer={computerTitle(row)}
+            hostId={computerOf(row)}
             hideProject={groupByRepo && !view.showProjectName}
             childrenNeedingYou={childrenNeedingYou.get(attentionKeyOf(row)) ?? 0}
             lastChild={isLastLineageChild(info.section.data, info.index)}

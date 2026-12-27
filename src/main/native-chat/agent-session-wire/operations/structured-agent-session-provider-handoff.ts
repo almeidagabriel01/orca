@@ -256,7 +256,7 @@ export async function buildStructuredAgentSessionProviderHandoffText(
   journal: Pick<AgentSessionJournal, 'reads' | 'stateDirectory'>,
   currentClientMessageId: string,
   currentFence: number,
-  chat: { sessionId: string; wslDistro: string | null }
+  chat: { sessionId: string; wslDistro: string | null } | null
 ): Promise<string | null> {
   const scope = { beforeFence: currentFence + 1, excludeSubmission: currentClientMessageId }
   const context = await journal.reads.continuationContext({

@@ -14,6 +14,9 @@ export type EphemeralVmRecipeOption = NonNullable<OrcaHooks['environmentRecipes'
 export const RUN_TARGET_ADD_HOST_KEY = 'add-host'
 export const RUN_TARGET_MANAGE_HOSTS_KEY = 'manage-hosts'
 export const RUN_TARGET_RECIPES_KEY = 'per-workspace-env'
+export const RUN_TARGET_CLOUD_KEY = 'claude-cloud'
+/** A product name, the same in every language. */
+export const CLOUD_RUN_TARGET_LABEL = 'Claude Cloud'
 
 export type RunTargetHostOption = {
   id: string
@@ -34,6 +37,7 @@ export type RunTargetHostOption = {
 /** A row in the run-target list. Hosts commit; the last two open a submenu or settings. */
 export type RunTargetRowModel =
   | { key: string; kind: 'host'; option: RunTargetHostOption }
+  | { key: typeof RUN_TARGET_CLOUD_KEY; kind: 'cloud' }
   | { key: typeof RUN_TARGET_RECIPES_KEY; kind: 'recipes' }
   | { key: typeof RUN_TARGET_ADD_HOST_KEY; kind: 'add-host' }
   | { key: typeof RUN_TARGET_MANAGE_HOSTS_KEY; kind: 'manage-hosts' }
@@ -142,13 +146,15 @@ export function buildRunTargetRows(
     recipes,
     query,
     hasAddHost,
-    hasManageHosts = false
+    hasManageHosts = false,
+    hasCloud = false
   }: {
     hostOptions: readonly RunTargetHostOption[]
     recipes: readonly EphemeralVmRecipeOption[]
     query: string
     hasAddHost: boolean
     hasManageHosts?: boolean
+    hasCloud?: boolean
   },
   t?: Translate
 ): {
@@ -162,6 +168,9 @@ export function buildRunTargetRows(
   const hostRows = buildHostRows(hostOptions, trimmed)
   const rows: RunTargetRowModel[] = [
     ...hostRows.rows,
+    ...(hasCloud && matches(CLOUD_RUN_TARGET_LABEL, toComposedSearchQuery(trimmed))
+      ? [{ key: RUN_TARGET_CLOUD_KEY, kind: 'cloud' } as const]
+      : []),
     ...buildSubmenuRows(matchedRecipes.length > 0, hasAddHost, hasManageHosts)
   ]
   return { rows, matchedRecipes, hiddenHostCount: hostRows.hiddenHostCount }

@@ -14,7 +14,7 @@ import type {
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { agentChoicePending } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
-import React, { Suspense, useCallback, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import {
   useManageHostsSettingsAction,
   useManageProjectsSettingsAction
@@ -148,6 +148,7 @@ function QuickTabBody({
     initialParentWorktreeId: modalData.initialParentWorktreeId,
     ...(modalData.initialBaseBranch ? { initialBaseBranch: modalData.initialBaseBranch } : {}),
     initialBaseBranchStartPoint: modalData.initialBaseBranchStartPoint,
+    initialRunInCloud: modalData.initialRunInCloud,
     persistDraft: false,
     onCreated: onClose,
     isSubmissionCancelled,
@@ -193,7 +194,9 @@ function QuickTabBody({
     quickAgentPick.agent === quickAgentOverride &&
     quickAgentPick.contextKey === observation.contextKey
   // Derived, never stored: a fallback must not erase the pick.
-  const { quickAgent } = resolveQuickWorkspaceAgentSelection({
+  const { cloudRun } = cardProps
+  const runsInCloud = cloudRun?.selected === true
+  const { quickAgent: localQuickAgent } = resolveQuickWorkspaceAgentSelection({
     quickAgentOverride,
     preferredQuickAgent,
     detectedAgentIds: cardProps.detectedAgentIds,
@@ -202,16 +205,27 @@ function QuickTabBody({
       pickedForTarget || Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
     disabledTuiAgents: hostDisabled
   })
+  // Only Claude has a cloud here.
+  const quickAgent = runsInCloud ? 'claude' : localQuickAgent
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
-  const pickerDraft =
+  const keptDraft =
     quickAgentPick.agent === quickAgent && quickAgentPick.contextKey === observation.contextKey
       ? quickAgentPick.draft
       : undefined
-  const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
+  const pickerDraft = useMemo(
+    () => (runsInCloud && keptDraft ? { ...keptDraft, surface: 'chat' as const } : keptDraft),
+    [keptDraft, runsInCloud]
+  )
+  const quickAgentSurface = runsInCloud
+    ? 'chat'
+    : quickAgentPick.agent === quickAgent
+      ? quickAgentPick.surface
+      : undefined
   const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
-  const createDisabled = formDisabled || !launchSelection.ready
+  // A cloud chat doesn't wait on what this computer's own agent offers.
+  const createDisabled = formDisabled || (runsInCloud ? cloudRun.blocked : !launchSelection.ready)
 
   const handleQuickAgentChange = useCallback(
     (
@@ -231,7 +245,12 @@ function QuickTabBody({
     if (createDisabled || composerRef.current?.hasAttribute('data-sparse-preset-editing')) {
       return
     }
+    // Nothing is created before the cloud start is checked.
+    if (runsInCloud && !(await cloudRun.confirm())) {
+      return
+    }
     await submitQuick(quickAgent, {
+      ...(runsInCloud ? { runInCloud: true as const } : {}),
       // Blank Terminal is the setup-only create: no agent, and no extra shell beside setup.
       setupOnly: quickAgent === null,
       launchChoice: launchSelection.choice,
@@ -244,6 +263,7 @@ function QuickTabBody({
           prefilledName: cardProps.name,
           initialRepoId: cardProps.repoId,
           ...reopenedBaseBranch(modalData, parentBranchPrefill, cardProps),
+          ...(runsInCloud ? { initialRunInCloud: true as const } : {}),
           initialWorkspaceTarget:
             cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
               ? {
@@ -283,7 +303,9 @@ function QuickTabBody({
     isSubmissionCancelled,
     modalData,
     cardProps,
-    parentBranchPrefill
+    parentBranchPrefill,
+    runsInCloud,
+    cloudRun
   ])
   const { createBlocked, handleCreate, pendingEmojiShortcodes } = useCreateAfterEmojiShortcodes(
     cardProps,

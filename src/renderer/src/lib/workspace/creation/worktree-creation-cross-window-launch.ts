@@ -227,6 +227,7 @@ export async function dispatchWorktreeCreationInOwnerWindow(args: {
         ? { requestedSurface: effectiveRequest.requestedSurface }
         : {}),
       structuredLaunch,
+      ...(effectiveRequest.runInCloud ? { runInCloud: true } : {}),
       ...(result.setup ? { setup: result.setup } : {}),
       ...(effectiveRequest.issueCommand ? { issueCommand: effectiveRequest.issueCommand } : {}),
       ...(defaultTabs ? { defaultTabs } : {}),

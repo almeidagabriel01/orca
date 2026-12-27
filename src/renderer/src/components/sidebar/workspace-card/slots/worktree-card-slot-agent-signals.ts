@@ -33,14 +33,12 @@ function projectSlotAgentLine(
 ) {
   const { presentation, dotStateOverride } = resolveRowProgramStatus(agent)
   const dotState = dotStateOverride ?? agentRowDisplayDotState(agent)
-  return {
+  const kind = classifySlotLine({
     dotState,
-    kind: classifySlotLine({
-      dotState,
-      needsAttention: Boolean(presentation.attention),
-      unreadCompletion
-    })
-  }
+    needsAttention: Boolean(presentation.attention),
+    unreadCompletion
+  })
+  return { dotState, kind }
 }
 
 /** `unread[i]` is the acknowledgement-based unread flag for `agents[i]` (`selectAgentRowsUnread`). */

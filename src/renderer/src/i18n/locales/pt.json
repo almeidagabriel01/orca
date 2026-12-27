@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} não está conectada",
+    "changedTitle": "{{account}} agora tem outro login",
+    "openBody": "A sessão continua na nuvem. O Orca não vai ler nem responder com outra conta. Entre de novo na mesma conta, no computador que roda esta conversa.",
+    "signIn": "Entrar",
+    "unnamed": "A conta desta sessão"
+  },
   "agentLaunch": {
     "connectSsh": "Conecte-se ao host SSH deste espaço de trabalho e tente novamente.",
     "sshUnavailable": "A inicialização no terminal não está disponível neste host SSH. Abra um terminal no espaço de trabalho e inicie o agente nele.",
@@ -16,6 +23,25 @@
     "terminalPreparationFailed": "Não foi possível abrir um terminal para {{value0}}. Verifique a conexão do espaço de trabalho e as configurações do agente e tente novamente.",
     "terminalPromptFailed": "O Orca abriu um terminal para {{value0}}, mas não conseguiu passar seu prompt. Envie o prompt nesse terminal.",
     "wakeHost": "Desperte este host WSL e tente novamente."
+  },
+  "cloudRunRead": {
+    "cantRead": "Não dá para ler a sessão",
+    "cantReadTitle": "Não dá para ler esta sessão",
+    "cantReadBody": "O Orca não sabe se o Claude está trabalhando, esperando ou se terminou.",
+    "lastRead_one": "A última leitura foi há {{count}} minuto.",
+    "lastRead_other": "A última leitura foi há {{count}} minutos.",
+    "lastRead_many": "A última leitura foi há {{count}} minutos.",
+    "mayStillRun": "A sessão pode continuar rodando.",
+    "notFoundTitle": "Sessão não encontrada",
+    "notFoundBody": "O Claude respondeu que esta sessão não existe. O Orca não sabe se ela sumiu mesmo. O que o Orca já leu continua aqui.",
+    "newSession": "Começar uma nova sessão",
+    "tryAgain": "Tentar de novo",
+    "open": "Abrir no claude.ai/code",
+    "quietTitle": "Sem novidade há 30 minutos",
+    "quietBody": "O Claude não disse que terminou e nada mudou. Pode haver um comando longo rodando, ou a sessão pode ter parado. Pedir uma atualização interrompe o comando em execução.",
+    "keepWaiting": "Continuar esperando",
+    "askUpdate": "Pedir uma atualização",
+    "updateRequest": "Me dê um resumo curto do andamento."
   },
   "common": {
     "new": "Criar",
@@ -555,6 +581,7 @@
       "working": "em execução",
       "stopped": "parado",
       "finished": "concluído",
+      "unreadable": "não pode ser lido",
       "failed": "falhou"
     },
     "bell": {
@@ -11665,7 +11692,11 @@
           "coordinatorApprovalsDescriptionOnHost": "Coordenadores podem aprovar solicitações de workers em {{host}} com um motivo. Você ainda pode permitir ou negar. A primeira resposta vale.",
           "coordinatorApprovalsKeywordApprove": "aprovar",
           "coordinatorApprovalsKeywordPermission": "permissão",
-          "8a94078d05": "Orquestração de Agentes"
+          "8a94078d05": "Orquestração de Agentes",
+          "cloudWorkersTitle": "Permitir que agentes iniciem workers na nuvem",
+          "cloudWorkersDescription": "Os chats do Claude, inclusive os dos bots, podem enviar tarefas longas ou pesadas para a nuvem do Claude. Isso consome os limites do seu plano. Os chats fora de um bot têm um controle próprio no menu Local/Nuvem.",
+          "cloudWorkersKeywordCloud": "nuvem",
+          "cloudWorkersKeywordDelegate": "delegar"
         },
         "RuntimeAccessGrantList": {
           "6f6d5188ed": "Revogar {{value0}}",
@@ -25104,7 +25135,8 @@
         },
         "empty": {
           "title": "Inicie um chat com {{value0}}",
-          "subtitle": "Peça a {{value0}} para inspecionar código, explicar a saída ou fazer uma alteração."
+          "subtitle": "Peça a {{value0}} para inspecionar código, explicar a saída ou fazer uma alteração.",
+          "readOnlySubtitle": "Peça a {{value0}} para inspecionar código ou explicar a saída."
         }
       },
       "stop": "Parar o agente",
@@ -25658,7 +25690,8 @@
           "reopened": "Reaberto",
           "followedUp": "Acompanhamento",
           "handedOff": "Repassado",
-          "task": "Tarefa"
+          "task": "Tarefa",
+          "startedInCloud": "Iniciado no {{cloud}}"
         },
         "goToAgent": "Vá para o agente",
         "unnamedRecipient": "um agente",
@@ -26529,6 +26562,8 @@
       },
       "workers": {
         "stopUnconfirmed": "O Orca não conseguiu confirmar se o worker parou.",
+        "stillRunningInCloud": "A tarefa ainda pode estar em execução no {{cloud}}. O Orca não consegue pará-la lá.",
+        "openCloudSession": "Abrir sessão",
         "stopHelperUnconfirmed": "O Orca não conseguiu confirmar se um auxiliar que {{agent}} usava parou."
       },
       "connectorAsker": {
@@ -27142,6 +27177,20 @@
         "phaseTitle": "Fase {{index}}",
         "phasePosition": "Fase {{position}}/{{phases}}",
         "notListed": "Mais {{count}} não listados"
+      },
+      "runLocation": {
+        "title": "Onde este chat é executado",
+        "local": "Local",
+        "cloud": "Nuvem",
+        "localDescription": "Trabalha com os arquivos deste workspace",
+        "cloudPushesDescription": "É executado na nuvem do {{agent}} com uma cópia do seu repositório do GitHub. Ele pode enviar um branch e abrir um pull request sem perguntar.",
+        "cloudChangesStayDescription": "É executado na nuvem do {{agent}} com uma cópia do seu repositório do GitHub. As alterações que ele faz nos arquivos ficam lá.",
+        "moveFailed": "Não foi possível mudar onde este chat é executado. Tente novamente."
+      },
+      "cloudWorkers": {
+        "updateFailed": "Não foi possível alterar os workers na nuvem deste chat. Tente novamente.",
+        "title": "Workers na nuvem",
+        "description": "Este agente pode enviar tarefas longas ou pesadas para a nuvem do {{agent}} e continuar trabalhando aqui."
       },
       "switcherMenu": {
         "search": "Buscar modelos, contas e agentes",
@@ -39170,5 +39219,79 @@
   "resetUndo": {
     "message": "{{setting}}: valor padrão restaurado",
     "undo": "Desfazer"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "Workers na nuvem por chat",
+    "perChatDescription": "Defina quantos workers na nuvem um chat pode executar ao mesmo tempo.",
+    "followedAfterRestart": "O Orca reiniciou. Ele voltou a ler esta sessão da nuvem e não enviou nada a ela."
+  },
+  "cloudRunStart": {
+    "mismatchTitle": "Este projeto roda em {{account}}",
+    "mismatchBody": "Você escolheu {{requested}}. Use a conta do projeto ou troque-a nas configurações do projeto. Nada foi criado.",
+    "accountChangedBody": "Este projeto roda em {{account}}, e agora há outro login ali. Entre nela de novo. Nada foi criado, e o Orca não vai usar outra conta.",
+    "unavailable": "O Claude Cloud não está disponível em {{computer}} agora.",
+    "baseChanged": "A nuvem não pode partir da branch de base final. Escolha-a em Start from, leia o aviso e crie de novo.",
+    "claudeOff": "Ative o Claude nas configurações de agentes para rodar isto na nuvem.",
+    "copyTitle": "Enviar uma cópia de {{project}} para a Anthropic?",
+    "copyBody": "Este projeto não pode partir do GitHub na nuvem, então o Claude Code o envia a partir de {{computer}}.",
+    "copySent": "Vai: o histórico de todas as branches, os commits não enviados e as mudanças não commitadas em arquivos rastreados. Até 100 MB.",
+    "copySecrets": "Segredos já commitados também vão. Arquivos alterados com nome de segredo ficam aqui.",
+    "copyRemembered": "O Orca guarda esta resposta para {{project}}, para você e seus bots. Mude nas configurações do projeto.",
+    "dontSend": "Não enviar",
+    "sendCopy": "Enviar uma cópia",
+    "originTitle": "A nuvem não pode partir deste repositório",
+    "originBody": "O Claude Cloud só lê o remote chamado origin. Esta branch vem de {{remote}}, então a nuvem partiria de outro repositório. Use um clone cujo origin seja o seu repositório.",
+    "uncommittedTitle": "Mudanças não commitadas não estão no GitHub",
+    "unpushedTitleOne": "1 commit não está no GitHub",
+    "unpushedTitle": "{{count}} commits não estão no GitHub",
+    "unpushedBody": "A nuvem parte de {{commit}}, o último commit no GitHub. Ela não vê esses commits nem as mudanças não commitadas. Para incluí-los, envie a branch antes.",
+    "checkAgain": "Verificar de novo",
+    "accountChangedTitle": "{{account}} mudou em {{computer}}",
+    "notConnectedTitle": "{{account}} não está conectada em {{computer}}",
+    "notConnectedBody": "Este projeto roda em {{account}}. Nada foi criado, e o Orca não vai usar outra conta.",
+    "signIn": "Entrar",
+    "projectSettings": "Configurações do projeto",
+    "accountProject": "Roda em {{account}}, o padrão deste projeto. A tarefa fica nela até o fim.",
+    "accountActive": "Roda em {{account}}, a conta ativa em {{computer}}. A tarefa fica nela até o fim.",
+    "accountChosen": "Roda em {{account}}, escolhida para esta tarefa. A tarefa fica nela até o fim.",
+    "permissions": "A nuvem roda sem pedir permissão. O que ela não pode fazer é negado.",
+    "thisComputer": "Este computador",
+    "where": "O Claude trabalha nos servidores da Anthropic. {{computer}} guarda a cópia local, para o resultado poder voltar.",
+    "cancel": "Cancelar",
+    "continue": "Continuar",
+    "settingTitle": "Cópia na nuvem",
+    "settingDescription": "Estas contas podem enviar uma cópia deste projeto para a Anthropic nas execuções na nuvem. Desativar uma impede novos inícios que precisem de cópia. Uma cópia já enviada continua na Anthropic.",
+    "settingAccount": "Conta do Claude",
+    "turnOff": "Desativar",
+    "noFiles": "Os chats na nuvem ainda não abrem arquivos nem imagens deste computador. Remova-os e envie de novo."
+  },
+  "cloudRunResult": {
+    "bring": "Trazer resultado",
+    "apply": "Aplicar mudanças",
+    "viewDiff": "Ver diff",
+    "openSession": "Abrir no claude.ai/code",
+    "cantRead": "Não é possível ler",
+    "failed": "Não foi possível trazer o resultado.",
+    "ready": "Resultado conferido, pronto para trazer para {{computer}}",
+    "readyBody_one": "{{count}} arquivo, +{{added}} −{{removed}}. Aplica sem conflito em {{workspace}}.",
+    "readyBody_other": "{{count}} arquivos, +{{added}} −{{removed}}. Aplica sem conflito em {{workspace}}.",
+    "readyBody_many": "{{count}} arquivos, +{{added}} −{{removed}}. Aplica sem conflito em {{workspace}}.",
+    "applied": "Mudanças aplicadas em {{workspace}}",
+    "appliedBody_one": "{{count}} arquivo, +{{added}} −{{removed}}.",
+    "appliedBody_other": "{{count}} arquivos, +{{added}} −{{removed}}.",
+    "appliedBody_many": "{{count}} arquivos, +{{added}} −{{removed}}.",
+    "notBrought": "O resultado não foi trazido para {{computer}}",
+    "notCloudChat": "Este chat não roda na nuvem.",
+    "stillWorking": "O Claude ainda está trabalhando. Traga o resultado quando ele terminar.",
+    "noChanges": "Não há nada novo para trazer.",
+    "unreadable": "O Orca não conseguiu ler o resultado. Confira a sessão e sua conexão, ou peça ao Claude para informar de novo.",
+    "accountChanged": "Este computador não está conectado à conta que iniciou esta sessão. Entre nela de novo.",
+    "tooLarge": "O patch tem {{size}} bytes, mais do que o Orca consegue ler inteiro. Pegue as mudanças pela sessão.",
+    "unsafe": "O resultado tem um link, um submódulo ou um caminho dentro de .git ou fora do workspace: {{paths}}",
+    "doesNotApply": "As mudanças não se aplicam a este workspace. Ele pode ter mudado desde o início da sessão.",
+    "resultChanged": "Este não é o resultado que o Claude informou nem o que você viu. Traga de novo ou confira a sessão.",
+    "patchInTheWay": "Estes arquivos têm mudanças não commitadas aqui, e o resultado também os altera: {{paths}}. Se você as enviou na cópia, o resultado já traz essas edições: guarde-as com stash e traga de novo.",
+    "branchUncommitted": "Este workspace tem mudanças não commitadas: {{paths}}. A branch foi baixada como {{branch}}. Faça commit ou stash delas, ou junte a branch você mesmo.",
+    "branchOwnWork": "Este workspace tem commits ou arquivos próprios que a branch não tem. A branch foi baixada como {{branch}} para você juntar."
   }
 }

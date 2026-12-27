@@ -1,3 +1,4 @@
+import type { AgentSessionCloudWorkers } from '#shared/agent-session/lifecycle/records/agent-session-person-choices'
 import {
   applyAccountMove,
   reconcileAccountMove,
@@ -69,6 +70,10 @@ import {
 
 type WithoutRecord<F extends (...args: never[]) => unknown> = Omit<Parameters<F>[0], 'record'>
 
+export type AgentSessionPersonChoiceCommand =
+  | { kind: 'skip-async-questions'; itemId: string }
+  | { kind: 'cloud-workers'; value: AgentSessionCloudWorkers }
+
 export type AgentSessionRecordCommand =
   | { kind: 'name'; name: string | null; now: number }
   | {
@@ -121,8 +126,8 @@ export type AgentSessionRecordCommand =
   | { kind: 'clear-cancel-continue'; cut: UsageLimitContinueIdentity }
   | { kind: 'handoff-given'; switchId: string }
   | { kind: 'side-chat-delivered'; through: AgentJournalCursor }
-  | { kind: 'skip-async-questions'; itemId: string }
   | { kind: 'continued-to'; continuedTo: AgentSessionContinuedTo }
+  | AgentSessionPersonChoiceCommand
   | { kind: 'last-turn'; lastTurn?: AgentSessionLastTurn }
   | { kind: 'rewind'; fence: number; rewind: AgentSessionRewindRecord }
   | { kind: 'sleep'; now: number; fence: number }
@@ -258,6 +263,9 @@ export function applyAgentSessionRecordCommand(
         continuedTo: command.continuedTo,
         updatedAt: Math.max(record.updatedAt, command.continuedTo.at)
       }
+      break
+    case 'cloud-workers':
+      next = { ...record, cloudWorkers: command.value }
       break
     case 'last-turn': {
       const { lastTurn: previous, ...rest } = record

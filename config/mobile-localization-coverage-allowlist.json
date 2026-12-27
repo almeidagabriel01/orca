@@ -819,5 +819,47 @@
     "text": "title3",
     "dynamic": false,
     "count": 1
+  },
+  {
+    "filePath": "mobile/src/cloud-run/MobileCloudChatBar.tsx",
+    "kind": "jsx-text",
+    "text": "Claude Cloud",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/cloud-run/use-mobile-cloud-chat.tsx",
+    "kind": "object-property:label",
+    "text": "claude.ai/code",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/home/list-style/SimpleWorkspaceRow.tsx",
+    "kind": "jsx-attribute:accessibilityLabel",
+    "text": "Claude Cloud",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/new-workspace/creation/modal/NewWorktreeModal.tsx",
+    "kind": "object-property:label",
+    "text": "Claude Cloud",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/new-workspace/creation/modal/NewWorktreeModalDrawers.tsx",
+    "kind": "object-property:label",
+    "text": "Claude Cloud",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/worktree/row-presentation/WorktreeListRow.tsx",
+    "kind": "jsx-attribute:accessibilityLabel",
+    "text": "Claude Cloud",
+    "dynamic": false,
+    "count": 1
   }
 ]

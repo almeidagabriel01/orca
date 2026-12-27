@@ -87,6 +87,8 @@ export class QuestionStore extends OrchestrationStore {
   }
 
   createQuestion(params: {
+    /** Set by an asker that may ask the same thing twice. */
+    id?: string
     runId: string
     dispatchId: string
     askerHandle: string
@@ -108,7 +110,7 @@ export class QuestionStore extends OrchestrationStore {
         }
         this.orchestration.workerDockSources.changedDispatchProgress(params.dispatchId)
         // A question is its own thread, set at insert so mail queued for a paired coordinator carries it.
-        const id = generateId('msg')
+        const id = params.id ?? generateId('msg')
         const message = this.orchestration.messages.insertMessage({
           id,
           threadId: id,

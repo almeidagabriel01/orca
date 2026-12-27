@@ -218,7 +218,10 @@ export function exposeWorker(worker: WorkerDispatchRow) {
     setupState: worker.setup_state,
     effects: JSON.parse(worker.effects) as unknown[],
     residualResources: JSON.parse(worker.residual_resources) as unknown[],
-    startOptions: JSON.parse(worker.start_options) as unknown,
+    // A cloud worker's login stays in Orca.
+    startOptions: JSON.parse(worker.start_options, (key, value: unknown) =>
+      key === 'accountKey' ? undefined : value
+    ) as unknown,
     lastError: worker.last_error,
     createdAt: worker.created_at,
     updatedAt: worker.updated_at

@@ -1,3 +1,4 @@
+import { CLOUD_FOLLOW_MESSAGE } from '../../../../shared/agent-launch/cloud/cloud-run-contract'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { RESTART_CONTINUATION_ROW_PREFIX } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 import { retryableStart } from './structured-agent-session-restart-retry-wave'
@@ -281,7 +282,12 @@ export async function noteContinuationOutcome(
   if (result.outcome === 'continued') {
     // Attribute only accepted dispatch; note failure must not turn delivered work into failure.
     try {
-      await deps.note(sessionId, AGENT_SESSION_RESTART_CONTINUATION_NOTE)
+      await deps.note(
+        sessionId,
+        deps.followsCloud?.(sessionId)
+          ? CLOUD_FOLLOW_MESSAGE
+          : AGENT_SESSION_RESTART_CONTINUATION_NOTE
+      )
     } catch {
       reportNoteFailed(deps, sessionId)
     }

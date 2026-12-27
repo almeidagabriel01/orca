@@ -161,12 +161,14 @@ export const storedMessageBody = lazyZodSchema(() =>
           accountId: z.string().optional(),
           own: z.boolean().optional(),
           computer: z.string().optional(),
-          phone: z.string().optional()
+          phone: z.string().optional(),
+          guest: z.literal(true).optional()
         }),
         z.object({
           by: z.literal('agent'),
           deviceId: z.string().optional(),
-          own: z.boolean().optional()
+          own: z.boolean().optional(),
+          guest: z.literal(true).optional()
         })
       ])
       .optional(),
@@ -215,7 +217,8 @@ export const storedItemBody = lazyZodSchema(() =>
     agentStartBody.extend({
       worker: storedMessageSender.nullable().optional(),
       agent: text,
-      followUp: z.object({ of: z.string(), reopened: z.boolean() }).optional()
+      followUp: z.object({ of: z.string(), reopened: z.boolean() }).optional(),
+      cloud: z.object({ why: z.string() }).optional()
     }),
     agentHandoffBody.extend({ agent: storedMessageSender.nullable().optional() }),
     toolCallBody,

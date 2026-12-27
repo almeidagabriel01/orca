@@ -18,6 +18,7 @@ import {
   promptSkillRefs
 } from '../editor/native-chat-prompt-document'
 import { useCallback, useRef } from 'react'
+import { cloudMissesFiles } from '../../../../../../shared/agent-launch/cloud/cloud-local-files'
 import { completeNativeChatStructuredUserAction } from './native-chat-structured-user-action'
 import { parseAgentSessionInteractionCommand } from '../../../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 import {
@@ -116,6 +117,17 @@ export function useNativeChatStructuredComposerSend({
       const attachAgain = nativeChatAttachImagesAgainReason(attachments)
       if (attachAgain) {
         structuredTransport.onError(attachAgain)
+        return false
+      }
+      const next = structuredTransport.harnessSwitch?.targetSelection?.agent ?? agent
+      const hasFiles = attachments.length > 0 || hasNativeChatStagedFiles(draftScopeKey)
+      if (cloudMissesFiles(next, text, hasFiles)) {
+        structuredTransport.onError(
+          translate(
+            'cloudRunStart.noFiles',
+            'Cloud chats can’t open files or images from this computer yet. Remove them, then send again.'
+          )
+        )
         return false
       }
       if (attachments.length > 0 && hostCommand) {

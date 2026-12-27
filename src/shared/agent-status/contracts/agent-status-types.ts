@@ -70,6 +70,8 @@ export type AgentStatusEntry = {
   workingMode?: AgentWorkingMode
   /** Working only for a conversation command (e.g. /compact), never a user request turn. */
   commandOnly?: true
+  /** A cloud chat whose session Orca can't read: whatever the turn says, its state is unknown. */
+  cloudUnreadable?: true
   /** Cache the latest prompt across tool events until a new prompt/reset; empty means unknown. */
   prompt: string
   /** Timestamp (ms) of the last status update. */
@@ -174,6 +176,8 @@ export type AgentStatusPayload = {
   workingMode?: AgentWorkingMode
   /** Working only for a conversation command (e.g. /compact), never a user request turn. Set only from a chat's session summary. */
   commandOnly?: true
+  /** As on the entry; set only from a chat's session summary. */
+  cloudUnreadable?: true
   prompt?: string
   agentType?: AgentType
   model?: string
@@ -237,6 +241,7 @@ export function pickParsedAgentStatusPayload(
       ? { lastAssistantMessageIsToolOutput: row.lastAssistantMessageIsToolOutput }
       : {}),
     ...(row.interrupted !== undefined ? { interrupted: row.interrupted } : {}),
+    ...(row.cloudUnreadable ? { cloudUnreadable: row.cloudUnreadable } : {}),
     ...(row.sessionBoundary !== undefined ? { sessionBoundary: row.sessionBoundary } : {}),
     ...(row.hasEarlierTurns ? { hasEarlierTurns: row.hasEarlierTurns } : {}),
     ...(row.turnCompletedAt !== undefined ? { turnCompletedAt: row.turnCompletedAt } : {}),
@@ -377,6 +382,7 @@ function normalizeAgentStatusObject(parsed: unknown): ParsedAgentStatusPayload |
       obj.lastAssistantMessageIsToolOutput === true ? true : undefined,
     // Why: only meaningful on `done`; coerce to undefined elsewhere so it can't leak stale truth across transitions.
     interrupted: obj.interrupted === true && state === 'done' ? true : undefined,
+    ...(obj.cloudUnreadable === true ? { cloudUnreadable: true as const } : {}),
     sessionBoundary: obj.sessionBoundary === true && state === 'done' ? true : undefined,
     ...(obj.hasEarlierTurns === true && obj.sessionBoundary === true && state === 'done'
       ? { hasEarlierTurns: true as const }

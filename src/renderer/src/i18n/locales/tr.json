@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} bağlı değil",
+    "changedTitle": "{{account}} artık başka bir oturum kullanıyor",
+    "openBody": "Oturum hâlâ bulutta. Orca onu başka bir hesapla okumaz veya yanıtlamaz. Bu sohbeti çalıştıran bilgisayarda aynı hesaba yeniden giriş yapın.",
+    "signIn": "Oturum aç",
+    "unnamed": "Bu oturumun hesabı"
+  },
   "agentLaunch": {
     "connectSsh": "Bu çalışma alanının SSH ana bilgisayarına bağlanıp tekrar deneyin.",
     "sshUnavailable": "Bu SSH ana bilgisayarında aracıyı terminalde başlatma seçeneği kullanılamıyor. Çalışma alanında bir terminal açıp aracıyı orada başlatın.",
@@ -16,6 +23,24 @@
     "terminalPreparationFailed": "{{value0}} için terminal açılamadı. Çalışma alanı bağlantısını ve aracı ayarlarını kontrol edip yeniden deneyin.",
     "terminalPromptFailed": "Orca {{value0}} için bir terminal açtı ancak isteminizi iletemedi. İstemi bu terminalde gönderin.",
     "wakeHost": "Bu WSL ana bilgisayarını uyandırıp tekrar deneyin."
+  },
+  "cloudRunRead": {
+    "cantRead": "Oturum okunamıyor",
+    "cantReadTitle": "Bu oturum okunamıyor",
+    "cantReadBody": "Orca, Claude’un çalışıp çalışmadığını, beklediğini veya bitirdiğini bilmiyor.",
+    "lastRead_one": "Son okuma {{count}} dakika önceydi.",
+    "lastRead_other": "Son okuma {{count}} dakika önceydi.",
+    "mayStillRun": "Oturum hâlâ çalışıyor olabilir.",
+    "notFoundTitle": "Oturum bulunamadı",
+    "notFoundBody": "Claude bu oturumun var olmadığını bildirdi. Orca gerçekten silinip silinmediğini bilemiyor. Orca’nın okudukları burada kalır.",
+    "newSession": "Yeni oturum başlat",
+    "tryAgain": "Tekrar dene",
+    "open": "claude.ai/code üzerinde aç",
+    "quietTitle": "30 dakikadır haber yok",
+    "quietBody": "Claude bitirdiğini söylemedi ve hiçbir şey değişmedi. Uzun bir komut çalışıyor olabilir veya oturum durmuş olabilir. Güncelleme istemek çalışan komutu keser.",
+    "keepWaiting": "Beklemeye devam et",
+    "askUpdate": "Güncelleme iste",
+    "updateRequest": "Kısa bir durum özeti ver."
   },
   "csv": {
     "detectingDelimiter": "Ayırıcı algılanıyor…",
@@ -11774,7 +11799,11 @@
           "coordinatorApprovalsDescriptionOnHost": "Koordinatörler {{host}} üzerindeki işçilerin isteklerini gerekçe sunarak onaylayabilir. Siz de izin verebilir veya reddedebilirsiniz. İlk yanıt geçerlidir.",
           "coordinatorApprovalsKeywordApprove": "onayla",
           "coordinatorApprovalsKeywordPermission": "izin",
-          "8a94078d05": "Ajan Orkestrasyonu"
+          "8a94078d05": "Ajan Orkestrasyonu",
+          "cloudWorkersTitle": "Ajanların bulut worker'ları başlatmasına izin ver",
+          "cloudWorkersDescription": "Bot sohbetleri dahil Claude sohbetleri, uzun veya ağır görevleri Claude'un bulutuna gönderebilir. Bu, planınızın limitlerinden kullanır. Bot dışındaki sohbetlerin Yerel/Bulut menüsünde kendi anahtarı vardır.",
+          "cloudWorkersKeywordCloud": "bulut",
+          "cloudWorkersKeywordDelegate": "devret"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "Ajanların Orca üzerinden bağlamı devretmesini ve işi koordine etmesini sağlar.",
@@ -24101,7 +24130,8 @@
         },
         "empty": {
           "title": "{{value0}} ile bir sohbet başlatın",
-          "subtitle": "{{value0}} ajanından kodu incelemesini, çıktıyı açıklamasını veya bir değişiklik yapmasını isteyin."
+          "subtitle": "{{value0}} ajanından kodu incelemesini, çıktıyı açıklamasını veya bir değişiklik yapmasını isteyin.",
+          "readOnlySubtitle": "{{value0}} ajanından kodu incelemesini veya çıktıyı açıklamasını isteyin."
         }
       },
       "stop": "Ajanı durdur",
@@ -24372,7 +24402,8 @@
           "reopened": "Yeniden açıldı",
           "followedUp": "Takip",
           "handedOff": "Devredildi",
-          "task": "Görev"
+          "task": "Görev",
+          "startedInCloud": "{{cloud}} içinde başlatıldı"
         },
         "unnamedRecipient": "bir ajan",
         "recipientName": "{{name}}",
@@ -24601,6 +24632,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca, çalışanın durduğunu doğrulayamadı.",
+        "stillRunningInCloud": "Görev {{cloud}} içinde hâlâ çalışıyor olabilir. Orca onu orada durduramaz.",
+        "openCloudSession": "Oturumu aç",
         "stopHelperUnconfirmed": "Orca, {{agent}} yardımcılarından birinin durduğunu doğrulayamadı."
       },
       "connectorAsker": {
@@ -25830,6 +25863,20 @@
         "phaseTitle": "Aşama {{index}}",
         "phasePosition": "Aşama {{position}}/{{phases}}",
         "notListed": "{{count}} tanesi daha listelenmiyor"
+      },
+      "runLocation": {
+        "title": "Bu sohbetin çalıştığı yer",
+        "local": "Yerel",
+        "cloud": "Bulut",
+        "localDescription": "Bu çalışma alanındaki dosyalarla çalışır",
+        "cloudPushesDescription": "{{agent}} bulutunda, GitHub deponuzun bir kopyasıyla çalışır. Sormadan bir dal gönderip pull request açabilir.",
+        "cloudChangesStayDescription": "{{agent}} bulutunda, GitHub deponuzun bir kopyasıyla çalışır. Yaptığı dosya değişiklikleri orada kalır.",
+        "moveFailed": "Bu sohbetin çalıştığı yer değiştirilemedi. Tekrar deneyin."
+      },
+      "cloudWorkers": {
+        "updateFailed": "Bu sohbetin bulut worker ayarı değiştirilemedi. Tekrar deneyin.",
+        "title": "Bulut worker'ları",
+        "description": "Bu ajan uzun veya ağır görevleri {{agent}} bulutuna gönderip burada çalışmaya devam edebilir."
       },
       "switcherMenu": {
         "search": "Model, hesap ve ajan ara",
@@ -28240,6 +28287,7 @@
       "needsInput": "girdi gerekiyor",
       "working": "çalışıyor",
       "stopped": "durduruldu",
+      "unreadable": "okunamıyor",
       "failed": "başarısız",
       "finished": "tamamlandı"
     },
@@ -37350,5 +37398,77 @@
       "destinationNotEmptyAtPath": "Hedef zaten var ve boş değil: {{path}}. Farklı bir klasör adıyla klonlayın, mevcut klasörü silin veya bunun yerine mevcut depoyu ekleyin.",
       "httpsSignIn": "Bu klonlama işlemi oturum açmanızı isteyemez. Bu nedenle Git, klonlamayı yapan makinede bu sunucu için kayıtlı kimlik bilgilerine ihtiyaç duyar (GitHub için gh auth login ile oturum açın, ardından gh auth setup-git komutunu çalıştırın). Birden fazla hesap kayıtlıysa kullanılacak hesabı URL'de belirtin: https://<username>@<host>/<owner>/<repo>.git"
     }
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "Sohbet başına bulut worker'ı",
+    "perChatDescription": "Bir sohbetin aynı anda kaç bulut worker'ı çalıştırabileceğini belirleyin.",
+    "followedAfterRestart": "Orca yeniden başlatıldı. Bu bulut oturumunu yeniden okuyor ve ona hiçbir şey göndermedi."
+  },
+  "cloudRunStart": {
+    "mismatchTitle": "Bu proje {{account}} ile çalışır",
+    "mismatchBody": "{{requested}} seçtiniz. Projenin hesabını kullanın veya proje ayarlarından değiştirin. Hiçbir şey oluşturulmadı.",
+    "accountChangedBody": "Bu proje {{account}} ile çalışır, ancak orada şu anda başka bir oturum var. O hesapla yeniden oturum açın. Hiçbir şey oluşturulmadı ve Orca başka bir hesap kullanmaz.",
+    "unavailable": "Claude Cloud şu anda {{computer}} üzerinde kullanılamıyor.",
+    "baseChanged": "Bulut, son temel daldan başlayamaz. Start from altında seçin, uyarıyı okuyun ve yeniden oluşturun.",
+    "claudeOff": "Bunu bulutta çalıştırmak için ajan ayarlarından Claude’u açın.",
+    "copyTitle": "{{project}} projesinin bir kopyası Anthropic’e gönderilsin mi?",
+    "copyBody": "Bu proje bulutta GitHub’dan başlayamıyor, bu yüzden Claude Code onu {{computer}} üzerinden yüklüyor.",
+    "copySent": "Gönderilenler: tüm dalların geçmişi, gönderilmemiş commit’ler ve izlenen dosyalardaki commit edilmemiş değişiklikler. En fazla 100 MB.",
+    "copySecrets": "Commit edilmiş gizli bilgiler de gider. Gizli bilgiye benzer adlı değiştirilmiş dosyalar burada kalır.",
+    "copyRemembered": "Orca bunu {{project}} için, sizin ve botlarınız adına hatırlar. Proje ayarlarından değiştirebilirsiniz.",
+    "dontSend": "Gönderme",
+    "sendCopy": "Kopya gönder",
+    "originTitle": "Bulut bu depodan başlayamaz",
+    "originBody": "Claude Cloud yalnızca origin adlı remote’u okur. Bu dal {{remote}} kaynaklı olduğundan bulut başka bir depodan başlardı. origin’i sizin deponuz olan bir klon kullanın.",
+    "uncommittedTitle": "Commit edilmemiş değişiklikler GitHub’da değil",
+    "unpushedTitleOne": "1 commit GitHub’da değil",
+    "unpushedTitle": "{{count}} commit GitHub’da değil",
+    "unpushedBody": "Bulut, GitHub’daki son commit olan {{commit}} üzerinden başlar. Bu commit’leri ve commit edilmemiş değişiklikleri görmez. Dahil etmek için önce dalı gönderin.",
+    "checkAgain": "Yeniden denetle",
+    "accountChangedTitle": "{{computer}} üzerinde {{account}} değişti",
+    "notConnectedTitle": "{{account}}, {{computer}} üzerinde bağlı değil",
+    "notConnectedBody": "Bu proje {{account}} ile çalışır. Hiçbir şey oluşturulmadı ve Orca başka bir hesap kullanmaz.",
+    "signIn": "Oturum aç",
+    "projectSettings": "Proje ayarları",
+    "accountProject": "Bu projenin varsayılanı olan {{account}} ile çalışır. Görev sonuna kadar bu hesapta kalır.",
+    "accountActive": "{{computer}} üzerindeki etkin hesap {{account}} ile çalışır. Görev sonuna kadar bu hesapta kalır.",
+    "accountChosen": "Bu görev için seçilen {{account}} ile çalışır. Görev sonuna kadar bu hesapta kalır.",
+    "permissions": "Bulut izin sormadan çalışır. Yapmasına izin verilmeyen şeyler reddedilir.",
+    "thisComputer": "Bu bilgisayar",
+    "where": "Claude, Anthropic sunucularında çalışır. Sonuçların geri gelebilmesi için yerel kopyayı {{computer}} tutar.",
+    "cancel": "İptal",
+    "continue": "Devam",
+    "settingTitle": "Bulut kopyası",
+    "settingDescription": "Bu hesaplar bulut çalıştırmaları için bu projenin bir kopyasını Anthropic’e gönderebilir. Birini kapatmak, kopya gerektiren yeni başlatmaları engeller. Gönderilmiş kopya Anthropic’te kalır.",
+    "settingAccount": "Claude hesabı",
+    "turnOff": "Kapat",
+    "noFiles": "Bulut sohbetleri bu bilgisayardaki dosya ve görselleri henüz açamıyor. Bunları kaldırıp yeniden gönderin."
+  },
+  "cloudRunResult": {
+    "bring": "Sonucu getir",
+    "apply": "Değişiklikleri uygula",
+    "viewDiff": "Diff’i görüntüle",
+    "openSession": "claude.ai/code’da aç",
+    "cantRead": "Okunamıyor",
+    "failed": "Sonuç getirilemedi.",
+    "ready": "Sonuç denetlendi, {{computer}} üzerine getirilmeye hazır",
+    "readyBody_one": "{{count}} dosya, +{{added}} −{{removed}}. {{workspace}} üzerine sorunsuz uygulanır.",
+    "readyBody_other": "{{count}} dosya, +{{added}} −{{removed}}. {{workspace}} üzerine sorunsuz uygulanır.",
+    "applied": "Değişiklikler {{workspace}} üzerine uygulandı",
+    "appliedBody_one": "{{count}} dosya, +{{added}} −{{removed}}.",
+    "appliedBody_other": "{{count}} dosya, +{{added}} −{{removed}}.",
+    "notBrought": "Sonuç {{computer}} üzerine getirilmedi",
+    "notCloudChat": "Bu sohbet bulutta çalışmıyor.",
+    "stillWorking": "Claude hâlâ çalışıyor. İşi bitince sonucu getirin.",
+    "noChanges": "Getirilecek yeni bir şey yok.",
+    "unreadable": "Orca sonucu okuyamadı. Oturumu ve bağlantınızı kontrol edin veya Claude’dan yeniden bildirmesini isteyin.",
+    "accountChanged": "Bu bilgisayar, oturumu başlatan hesapta oturum açmamış. O hesapta yeniden oturum açın.",
+    "tooLarge": "Yama {{size}} bayt; Orca’nın bütün olarak okuyabileceğinden büyük. Değişiklikleri oturumdan alın.",
+    "unsafe": "Sonuçta bir bağlantı, alt modül ya da .git içinde veya çalışma alanı dışında bir yol var: {{paths}}",
+    "doesNotApply": "Değişiklikler bu çalışma alanına uygulanamıyor. Oturum başladıktan sonra çalışma alanı ilerlemiş olabilir.",
+    "resultChanged": "Bu, Claude’un bildirdiği ya da sizin gördüğünüz sonuç değil. Yeniden getirin veya oturumu kontrol edin.",
+    "patchInTheWay": "Bu dosyalarda burada commit edilmemiş değişiklikler var ve sonuç da onları değiştiriyor: {{paths}}. Bunları kopyayla gönderdiyseniz sonuç bu düzenlemeleri zaten içeriyor: stash’leyip yeniden getirin.",
+    "branchUncommitted": "Bu çalışma alanında commit edilmemiş değişiklikler var: {{paths}}. Dal {{branch}} olarak indirildi. Commit veya stash yapın ya da dalı kendiniz birleştirin.",
+    "branchOwnWork": "Bu çalışma alanında dalda olmayan kendi commit’leri veya dosyaları var. Birleştirmeniz için dal {{branch}} olarak indirildi."
   }
 }

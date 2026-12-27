@@ -80,13 +80,23 @@ export function getUsageActivity(sessions: readonly UsageAgentSession[]): UsageA
 }
 
 /** Half a ring turning on a faint track, in Orca's working yellow: an agent is working. */
-function WorkingArc({ size, className }: { size: number; className?: string }): React.JSX.Element {
+function WorkingArc({
+  size,
+  className,
+  strokeClassName
+}: {
+  size: number
+  /** Positions the ring. */
+  className?: string
+  strokeClassName: string
+}): React.JSX.Element {
   return (
     <AgentWorkingSpinner
       size={size}
-      className={cn(
+      className={className}
+      ringClassName={cn(
         'border-agent-working-ring/20 border-t-agent-working-ring border-r-agent-working-ring motion-reduce:border-t-agent-working-ring',
-        className
+        strokeClassName
       )}
     />
   )
@@ -96,7 +106,7 @@ function WorkingArc({ size, className }: { size: number; className?: string }): 
 function SessionStateMark({ state }: { state: UsageSessionState }): React.JSX.Element {
   return state === 'working' ? (
     <span className="inline-flex size-3 shrink-0 items-center justify-center">
-      <WorkingArc size={12} className="border-[1.5px]" />
+      <WorkingArc size={12} strokeClassName="border-[1.5px]" />
     </span>
   ) : (
     <AgentStateDot state={DOT_STATE[state]} title={null} />
@@ -146,7 +156,11 @@ export function UsageActivityRing({
     >
       <ProviderIcon provider={provider} size={RING_ICON_SIZE[provider] ?? 9} />
       {activity === 'working' ? (
-        <WorkingArc size={18} className="pointer-events-none absolute inset-0 border-2" />
+        <WorkingArc
+          size={18}
+          className="pointer-events-none absolute inset-0"
+          strokeClassName="border-2"
+        />
       ) : activity === 'waiting' ? (
         // Why a closed ring: still and whole reads apart from the turning arc, even frozen.
         <span

@@ -24,11 +24,17 @@ import { UpdateStatusRow } from './UpdateStatusRow'
 import { getUpdateStatusRowModel } from './update-status-row-model'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { getGeneralUpdatesTitleSearchEntries } from '../general/general-search'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { getCheckForUpdatesSearchEntry } from './updates-search'
 
 export function GeneralUpdateSettingsSection({
-  headerAction
-}: { headerAction?: React.ReactNode } = {}): React.JSX.Element {
+  headerAction,
+  hostTarget
+}: {
+  headerAction?: React.ReactNode
+  /** The host Settings is showing. */
+  hostTarget?: RuntimeClientTarget
+} = {}): React.JSX.Element {
   const t = useTranslate()
   const updateStatus = useAppStoreKey('updateStatus')
   // Why: searching the card's name (or its old About name) means the whole card, not rows that also match.
@@ -183,7 +189,7 @@ export function GeneralUpdateSettingsSection({
       )}
       {showUpdateDelay ? <UpdateDelaySetting forceVisible={showAllRows} /> : null}
       {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
-      <GeneralRemoteServerUpdates forceVisible={showAllRows} />
+      <GeneralRemoteServerUpdates forceVisible={showAllRows} hostTarget={hostTarget} />
     </SettingsGroup>
   )
 }

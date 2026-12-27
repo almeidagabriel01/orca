@@ -173,7 +173,7 @@ export function withReplyFollowUps<T>(
 
 type ReportReceipt = MailboxMessageReceipt & { follow_up?: ReportFollowUpAction }
 
-/** Names the open item each finished worker's report was started for, read now. A failed read leaves
+/** Names the open item each finished worker's report, or cloud worker's question, was started for, read now. A failed read leaves
  *  that report as it was. */
 export async function withReportItems<T>(
   runtime: OrcaRuntimeService,
@@ -187,7 +187,9 @@ export async function withReportItems<T>(
   if (!Array.isArray(messages)) {
     return result
   }
-  const reports = messages.filter((message: ReportReceipt) => message.type === 'worker_done')
+  const reports = messages.filter(
+    (message: ReportReceipt) => message.type === 'worker_done' || message.type === 'question'
+  )
   if (reports.length === 0) {
     return result
   }

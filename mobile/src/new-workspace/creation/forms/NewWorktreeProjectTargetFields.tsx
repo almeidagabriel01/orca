@@ -1,5 +1,7 @@
 import { WorkspaceRepoPicker, type useWorkspaceRepos } from './WorkspaceRepoPicker'
 import { View } from 'react-native'
+import { Cloud } from 'lucide-react-native'
+import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { HostKindIcon } from '../../../components/icons/HostKindIcon'
 import {
@@ -26,13 +28,14 @@ export function NewWorktreeProjectTargetFields({
   creating: boolean
   repoSelection: ReturnType<typeof useWorkspaceRepos>
   project: Selection | null
-  runTarget: (Selection & { hostId: string }) | null
+  runTarget: (Selection & { hostId: string; cloud?: boolean }) | null
   projectBadgeColor: string | null
   onOpenProject: () => void
   onOpenRunTarget: (() => void) | undefined
 }) {
   const styles = useThemedStyles(newWorktreeFormStylesSheet)
   const t = useMobileTranslation()
+  const colors = useMobileColors()
   const projectTitle = t('components.newWorktreeProjectTargetFields.project', 'Project')
   const runOnTitle = t('components.newWorktreeProjectTargetFields.runOn', 'Run on')
   const projectValue =
@@ -61,7 +64,13 @@ export function NewWorktreeProjectTargetFields({
         <ListRow
           key="runTarget"
           title={runOnTitle}
-          leading={<HostKindIcon hostId={runTarget?.hostId} size={18} />}
+          leading={
+            runTarget?.cloud ? (
+              <Cloud size={18} color={colors.textMuted} />
+            ) : (
+              <HostKindIcon hostId={runTarget?.hostId} size={18} />
+            )
+          }
           value={runTargetValue}
           picker={onOpenRunTarget !== undefined}
           // A run target belongs to a project; until one is picked there is nothing to choose.

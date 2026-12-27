@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} 未连接",
+    "changedTitle": "{{account}} 现在是另一个登录",
+    "openBody": "会话仍在云端。Orca 不会用其他账户读取或回复它。请在运行此聊天的电脑上重新登录同一账户。",
+    "signIn": "登录",
+    "unnamed": "此会话的账户"
+  },
   "agentLaunch": {
     "connectSsh": "连接到此工作区的 SSH 主机，然后重试",
     "sshUnavailable": "此 SSH 主机无法启动终端会话。请在工作区中打开终端，并在那里启动智能体",
@@ -16,6 +23,24 @@
     "terminalPreparationFailed": "无法为 {{value0}} 打开终端。请检查工作区连接和智能体设置，然后重试",
     "terminalPromptFailed": "Orca 已为 {{value0}} 打开终端，但无法传递你的提示。请在该终端中发送提示",
     "wakeHost": "唤醒此 WSL 主机，然后重试。"
+  },
+  "cloudRunRead": {
+    "cantRead": "无法读取会话",
+    "cantReadTitle": "无法读取此会话",
+    "cantReadBody": "Orca 不知道 Claude 是在工作、等待还是已经完成。",
+    "lastRead_one": "上次读取是 {{count}} 分钟前。",
+    "lastRead_other": "上次读取是 {{count}} 分钟前。",
+    "mayStillRun": "会话可能仍在运行。",
+    "notFoundTitle": "未找到会话",
+    "notFoundBody": "Claude 回复称此会话不存在。Orca 无法确定它是否真的消失了。Orca 已读取的内容会保留在这里。",
+    "newSession": "开始新会话",
+    "tryAgain": "重试",
+    "open": "在 claude.ai/code 上打开",
+    "quietTitle": "30 分钟没有新消息",
+    "quietBody": "Claude 没有说已完成，也没有任何变化。可能正在运行耗时较长的命令，或者会话已经停止。询问进展会中断正在运行的命令。",
+    "keepWaiting": "继续等待",
+    "askUpdate": "询问进展",
+    "updateRequest": "请简要说明当前进展。"
   },
   "app": {
     "saving": {
@@ -10600,7 +10625,11 @@
           "coordinatorApprovalsDescription": "协调者可以批准请求并说明原因。你仍可允许或拒绝，以最先给出的回答为准。",
           "coordinatorApprovalsDescriptionOnHost": "协调者可以批准 {{host}} 上工作者的请求并说明原因。你仍可允许或拒绝，以最先给出的回答为准。",
           "coordinatorApprovalsKeywordApprove": "批准",
-          "coordinatorApprovalsKeywordPermission": "权限"
+          "coordinatorApprovalsKeywordPermission": "权限",
+          "cloudWorkersTitle": "允许智能体启动云端 worker",
+          "cloudWorkersDescription": "Claude 对话（包括机器人的对话）可以把耗时或占用资源较多的任务交给 Claude 的云端执行。这会计入你的套餐用量。非机器人的对话在“本地/云端”菜单里有单独的开关。",
+          "cloudWorkersKeywordCloud": "云端",
+          "cloudWorkersKeywordDelegate": "委派"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "使智能体能够通过 Orca 传递上下文并协调工作",
@@ -22748,7 +22777,8 @@
         },
         "empty": {
           "title": "开始与 {{value0}} 聊天",
-          "subtitle": "让 {{value0}} 检查代码、解释输出或进行修改"
+          "subtitle": "让 {{value0}} 检查代码、解释输出或进行修改",
+          "readOnlySubtitle": "让 {{value0}} 检查代码或解释输出"
         }
       },
       "stop": "停止智能体",
@@ -23138,7 +23168,8 @@
           "reopened": "已重新打开",
           "followedUp": "跟进",
           "handedOff": "已移交",
-          "task": "任务"
+          "task": "任务",
+          "startedInCloud": "已在 {{cloud}} 启动"
         },
         "goToAgent": "转到智能体",
         "unnamedRecipient": "一个智能体",
@@ -23919,6 +23950,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca 无法确认工作者已停止",
+        "stillRunningInCloud": "任务可能仍在 {{cloud}} 中运行，Orca 无法在那里停止它。",
+        "openCloudSession": "打开会话",
         "stopHelperUnconfirmed": "Orca 无法确认 {{agent}} 的一个辅助程序已停止。"
       },
       "connectorAsker": {
@@ -24636,6 +24669,20 @@
         "phaseTitle": "阶段 {{index}}",
         "phasePosition": "阶段 {{position}}/{{phases}}",
         "notListed": "另有 {{count}} 个未列出"
+      },
+      "runLocation": {
+        "title": "此聊天的运行位置",
+        "local": "本地",
+        "cloud": "云端",
+        "localDescription": "处理此工作区中的文件",
+        "cloudPushesDescription": "在 {{agent}} 的云端运行，使用 GitHub 仓库的副本。它可以不经询问就推送分支并创建 pull request。",
+        "cloudChangesStayDescription": "在 {{agent}} 的云端运行，使用 GitHub 仓库的副本。它修改的文件只会留在云端。",
+        "moveFailed": "无法更改此聊天的运行位置，请重试。"
+      },
+      "cloudWorkers": {
+        "updateFailed": "无法更改此对话的云端 worker 设置，请重试。",
+        "title": "云端 worker",
+        "description": "此智能体可以把耗时或占用资源较多的任务交给 {{agent}} 的云端，同时继续在这里工作。"
       },
       "switcherMenu": {
         "search": "搜索模型、账户和智能体",
@@ -27255,6 +27302,7 @@
       "needsInput": "需要输入",
       "working": "处理中",
       "stopped": "已停止",
+      "unreadable": "无法读取",
       "failed": "已失败",
       "finished": "已完成"
     },
@@ -37534,5 +37582,77 @@
   "resetUndo": {
     "message": "{{setting}} 已重置为默认值",
     "undo": "撤销"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "每个对话的云端 worker 数",
+    "perChatDescription": "设置一个对话可以同时运行多少个云端 worker。",
+    "followedAfterRestart": "Orca 已重启。它正在重新读取此云端会话，没有向其发送任何内容。"
+  },
+  "cloudRunStart": {
+    "mismatchTitle": "此项目使用 {{account}} 运行",
+    "mismatchBody": "你选择了 {{requested}}。请使用项目账户，或在项目设置中更改。未创建任何内容。",
+    "accountChangedBody": "此项目使用 {{account}} 运行，但该位置现在是另一个登录。请重新登录它。未创建任何内容，Orca 不会改用其他账户。",
+    "unavailable": "{{computer}} 上目前无法使用 Claude Cloud。",
+    "baseChanged": "云端无法从最终的基础分支启动。请在 Start from 中选择它，阅读提示后重新创建。",
+    "claudeOff": "要在云端运行，请在代理设置中启用 Claude。",
+    "copyTitle": "将 {{project}} 的副本发送给 Anthropic？",
+    "copyBody": "该项目在云端无法从 GitHub 启动，因此 Claude Code 会从 {{computer}} 上传。",
+    "copySent": "发送内容：所有分支的历史、未推送的提交，以及已跟踪文件的未提交更改。最大 100 MB。",
+    "copySecrets": "已提交的密钥也会一并发送。名称类似密钥的已修改文件会留在本机。",
+    "copyRemembered": "Orca 会为 {{project}} 记住此选择，适用于你和你的机器人。可在项目设置中更改。",
+    "dontSend": "不发送",
+    "sendCopy": "发送副本",
+    "originTitle": "云端无法从此仓库启动",
+    "originBody": "Claude Cloud 只读取名为 origin 的远程仓库。该分支来自 {{remote}}，云端会从另一个仓库启动。请使用 origin 指向你自己仓库的克隆。",
+    "uncommittedTitle": "未提交的更改不在 GitHub 上",
+    "unpushedTitleOne": "有 1 个提交不在 GitHub 上",
+    "unpushedTitle": "有 {{count}} 个提交不在 GitHub 上",
+    "unpushedBody": "云端从 GitHub 上的最后一个提交 {{commit}} 启动，看不到这些提交或未提交的更改。如需包含它们，请先推送分支。",
+    "checkAgain": "重新检查",
+    "accountChangedTitle": "{{computer}} 上的 {{account}} 已更改",
+    "notConnectedTitle": "{{account}} 未在 {{computer}} 上连接",
+    "notConnectedBody": "此项目使用 {{account}} 运行。未创建任何内容，Orca 不会改用其他账户。",
+    "signIn": "登录",
+    "projectSettings": "项目设置",
+    "accountProject": "使用本项目的默认账户 {{account}} 运行。任务会一直使用它直到结束。",
+    "accountActive": "使用 {{computer}} 上的当前账户 {{account}} 运行。任务会一直使用它直到结束。",
+    "accountChosen": "使用为此任务选择的 {{account}} 运行。任务会一直使用它直到结束。",
+    "permissions": "云端运行时不会请求权限。不允许的操作会被拒绝。",
+    "thisComputer": "这台电脑",
+    "where": "Claude 在 Anthropic 的服务器上工作。{{computer}} 保留本地副本，以便结果传回。",
+    "cancel": "取消",
+    "continue": "继续",
+    "settingTitle": "云端副本",
+    "settingDescription": "这些账户可以为云端运行将本项目的副本发送给 Anthropic。关闭后，需要副本的新任务将无法启动。已发送的副本仍保留在 Anthropic。",
+    "settingAccount": "Claude 账户",
+    "turnOff": "关闭",
+    "noFiles": "云端聊天暂时无法打开此电脑上的文件或图片。请移除后重新发送。"
+  },
+  "cloudRunResult": {
+    "bring": "取回结果",
+    "apply": "应用更改",
+    "viewDiff": "查看差异",
+    "openSession": "在 claude.ai/code 打开",
+    "cantRead": "无法读取",
+    "failed": "无法取回结果。",
+    "ready": "结果已检查，可取回到 {{computer}}",
+    "readyBody_one": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",
+    "readyBody_other": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",
+    "applied": "更改已应用到 {{workspace}}",
+    "appliedBody_one": "{{count}} 个文件，+{{added}} −{{removed}}。",
+    "appliedBody_other": "{{count}} 个文件，+{{added}} −{{removed}}。",
+    "notBrought": "结果未取回到 {{computer}}",
+    "notCloudChat": "此聊天不在云端运行。",
+    "stillWorking": "Claude 仍在工作。请在完成后取回结果。",
+    "noChanges": "没有可取回的新内容。",
+    "unreadable": "Orca 无法读取结果。请检查会话和网络连接，或让 Claude 重新报告。",
+    "accountChanged": "此电脑未登录启动该会话的账户。请重新登录该账户。",
+    "tooLarge": "补丁大小为 {{size}} 字节，超过 Orca 能完整读取的上限。请从会话中获取更改。",
+    "unsafe": "结果包含链接、子模块，或位于 .git 内或工作区外的路径：{{paths}}",
+    "doesNotApply": "更改无法应用到此工作区。会话开始后工作区可能已有变动。",
+    "resultChanged": "这与 Claude 报告的结果或你看到的结果不一致。请重新取回，或检查会话。",
+    "patchInTheWay": "这些文件在此处有未提交的更改，结果也会修改它们：{{paths}}。如果你随副本发送了这些更改，结果中已包含它们：请先 stash，再重新取回。",
+    "branchUncommitted": "此工作区有未提交的更改：{{paths}}。分支已下载为 {{branch}}。请提交或 stash 这些更改，或自行合并该分支。",
+    "branchOwnWork": "此工作区有分支中没有的提交或文件。分支已下载为 {{branch}}，请自行合并。"
   }
 }

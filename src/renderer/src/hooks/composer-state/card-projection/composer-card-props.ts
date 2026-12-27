@@ -189,6 +189,7 @@ export function buildComposerCardProps(groups: ComposerGroups) {
     linkedWorkItem,
     detectedAgentIds: isProjectGroupTarget ? folderDetectedAgentIds : detectedAgentIds,
     agentRows: resolveComposerAgentRows(groups),
+    cloudRun: groups.cloudRunState,
     advancedOpen,
     setupChoiceRevealRequest,
     onSetupChoiceRevealed: clearSetupChoiceReveal,

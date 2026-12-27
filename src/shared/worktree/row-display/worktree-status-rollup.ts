@@ -36,7 +36,10 @@ export function createAgentPaneActivityFlags(): AgentPaneActivityFlags {
 
 export function applyAgentPaneActivityFlags(
   flags: AgentPaneActivityFlags,
-  entry: Pick<AgentStatusEntry, 'state' | 'workingMode' | 'interrupted' | 'mainAgent'>
+  entry: Pick<
+    AgentStatusEntry,
+    'state' | 'workingMode' | 'interrupted' | 'mainAgent' | 'cloudUnreadable'
+  >
 ): void {
   const mark = agentVerdictDisplayMark(entry)
   if (entry.state === 'blocked' || entry.state === 'waiting') {
@@ -51,7 +54,8 @@ export function applyAgentPaneActivityFlags(
       flags.hasInterrupted = true
       return
     case 'unconfirmed':
-      flags.hasUnconfirmed = true
+      // The card draws its own mark for a session Orca can't read.
+      flags.hasUnconfirmed ||= !entry.cloudUnreadable
       return
     case null:
       break

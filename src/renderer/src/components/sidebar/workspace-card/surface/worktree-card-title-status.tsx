@@ -59,6 +59,10 @@ import {
 import type { EphemeralVmFailure } from '../../../../../../shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-failure-copy'
 import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { LineageChildRef } from '../../../../../../shared/sidebar-list/row-types'
+import {
+  cloudChatProvider,
+  isCloudChatAgent
+} from '../../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import { subscribeToNothing } from '#shared/collections/subscribe-to-nothing'
 
 const NO_DESCENDANTS: readonly HostScopedWorktreeKey[] = []
@@ -110,6 +114,10 @@ export type TitleStatus = {
   /** Live working / monitoring activity across the workspace or collapsed descendants. */
   liveWork: 'working' | 'monitoring' | null
   ownAttention: 'needs' | 'failed' | null
+  /** The cloud service one of its chats runs in; null when none does. */
+  cloudLabel: string | null
+  /** One of its cloud sessions can't be read. */
+  cloudUnreadable: boolean
   at: number | null
   resolveTargets: (kind: SlotException['kind']) => SlotTarget[]
   agentRows: readonly DashboardAgentRow[]
@@ -345,6 +353,9 @@ export function WorktreeCardTitleStatusProvider({
         : null
   // Why: v2 has no status lane, so a needs/failed status only the terminal title reports
   // (no agent row says it) must still reach the title.
+  const cloudAgent = agents.map((agent) => agent.agentType).find(isCloudChatAgent)
+  const cloudLabel = cloudAgent ? cloudChatProvider(cloudAgent).label : null
+  const cloudUnreadable = agents.some((agent) => agent.entry.cloudUnreadable)
   const ownAttention: TitleStatus['ownAttention'] = !trackOwnWorktreeStatus
     ? null
     : ownWorktreeStatus === 'permission' && !signals.allSignals.some((s) => s.kind === 'needs')
@@ -366,6 +377,8 @@ export function WorktreeCardTitleStatusProvider({
       lineageStatus,
       liveWork,
       ownAttention,
+      cloudLabel,
+      cloudUnreadable,
       at,
       resolveTargets,
       agentRows: agents,
@@ -374,6 +387,8 @@ export function WorktreeCardTitleStatusProvider({
     [
       agents,
       at,
+      cloudLabel,
+      cloudUnreadable,
       exceptions,
       lineageStatus,
       liveWork,

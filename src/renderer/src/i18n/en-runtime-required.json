@@ -2285,6 +2285,19 @@
       "manyOtherSites_other": "Read and change your data on {{hosts}} and {{count}} other sites"
     }
   },
+  "cloudRunRead": {
+    "lastRead_one": "The last read was {{count}} minute ago.",
+    "lastRead_other": "The last read was {{count}} minutes ago."
+  },
+  "cloudRunResult": {
+    "appliedBody_one": "{{count}} file, +{{added}} −{{removed}}.",
+    "appliedBody_other": "{{count}} files, +{{added}} −{{removed}}.",
+    "readyBody_one": "{{count}} file, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",
+    "readyBody_other": "{{count}} files, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}."
+  },
+  "cloudRunWorker": {
+    "followedAfterRestart": "Orca restarted. It is reading this cloud session again and sent it nothing."
+  },
   "codeHost": {
     "bitbucketConnect": {
       "accessTokenRequired": "Enter an access token.",
@@ -2983,6 +2996,7 @@
       },
       "state": {
         "empty": {
+          "readOnlySubtitle": "Ask {{value0}} to inspect code or explain output.",
           "subtitle": "Ask {{value0}} to inspect code, explain output, or make a change.",
           "title": "Start a chat with {{value0}}"
         },

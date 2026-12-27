@@ -278,7 +278,7 @@ export const ringCentering = defineFixture({
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
         misses.add(`${name} off center dx=${dx.toFixed(2)} dy=${dy.toFixed(2)}`)
       }
-      const stroke = box.querySelector<HTMLElement>('.absolute')
+      const stroke = box.querySelector<HTMLElement>('[data-agent-spinner], .absolute:not(:has(*))')
       if (!stroke) {
         continue
       }

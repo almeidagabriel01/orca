@@ -4,6 +4,7 @@ import {
   readAutomaticSwitchMove,
   type AutomaticSwitchMove
 } from '../../../agent-session/journal/automatic-switch-note'
+import { CLOUD_FOLLOW_MESSAGE } from '../../../agent-launch/cloud/cloud-run-contract'
 import { AGENT_SESSION_RESTART_CONTINUATION_NOTE } from '../../../agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import { readClaudeModelFallbackFrame } from './claude-model-fallback'
 import { readCodexModelRerouteFrame } from './codex-model-reroute'
@@ -120,6 +121,8 @@ export type NativeChatNoticeLook =
   /** A boxed line with its icon when it has a tone; plain text when it has none. */
   | { kind: 'line'; tone: NativeChatNoticeTone | null }
 
+const RESTART_NOTES = new Set([AGENT_SESSION_RESTART_CONTINUATION_NOTE, CLOUD_FOLLOW_MESSAGE])
+
 /** An agent's advisor card (OMP): an aside about the work that ends the reply it directly follows. */
 export const NATIVE_CHAT_ADVISOR_PRESENTATION = 'advisor'
 
@@ -133,8 +136,7 @@ export function nativeChatNoticeBlock(
       ((block.presentation !== undefined &&
         block.presentation !== NATIVE_CHAT_ADVISOR_PRESENTATION) ||
         block.tone !== undefined ||
-        (block.presentation === undefined &&
-          block.text === AGENT_SESSION_RESTART_CONTINUATION_NOTE))
+        (block.presentation === undefined && RESTART_NOTES.has(block.text)))
   )
 }
 
@@ -210,7 +212,7 @@ export function nativeChatNoticeLook(
     (presentation === undefined || presentation === AGENT_SESSION_TURN_NOTICE_PRESENTATION) &&
     (block.tone === undefined || block.tone === 'notice')
   ) {
-    if (block.text === AGENT_SESSION_RESTART_CONTINUATION_NOTE) {
+    if (RESTART_NOTES.has(block.text)) {
       return { kind: 'line', tone: 'notice' }
     }
     const modelFallback = readClaudeModelFallbackFrame(block.providerFrame)

@@ -17,6 +17,7 @@ import {
   getAutomaticUpdatesSettingCopy
 } from './automatic-updates-copy'
 import { resolveAutomaticUpdatesSettingState } from './automatic-updates-setting-state'
+import { ThisComputerScopeLabel } from '../host-scope/setting-scope-label'
 import { getAutomaticUpdatesSearchEntry } from './updates-search'
 import { appStoreActions } from '@/store/actions'
 
@@ -65,6 +66,7 @@ export function AutomaticUpdatesSetting({
       {/* A team-locked row's control already says why, so it drops the mode description. */}
       <SettingsRow
         label={<span id={labelId}>{title}</span>}
+        labelAccessory={<ThisComputerScopeLabel />}
         description={locked ? undefined : modeDescription}
         descriptionId={descriptionId}
         control={

@@ -89,6 +89,7 @@ export type QuickCreationRequestInput = {
   linkedPR: number | null
   pushTarget: GitPushTarget | undefined
   agent: TuiAgent | null
+  runInCloud?: true
   agentLaunchRoute?: WorktreeCreationRequest['agentLaunchRoute']
   requestedSurface?: WorktreeCreationRequest['requestedSurface']
   canSwitchToChat?: boolean
@@ -121,6 +122,8 @@ export type QuickCreationRequestInput = {
 }
 
 export type QuickSubmitOptions = {
+  /** The chat starts in the agent's cloud; its start was already checked. */
+  runInCloud?: true
   onLegacyPreparationFailure?: (error: unknown) => void
   setupOnly?: boolean
   launchChoice?: AgentLaunchChoice
@@ -172,6 +175,7 @@ export function buildQuickCreationRequest(
     ...(input.linkedPR != null ? { linkedPR: input.linkedPR } : {}),
     ...(input.pushTarget ? { pushTarget: input.pushTarget } : {}),
     agent: input.agent,
+    ...(input.runInCloud ? { runInCloud: true } : {}),
     ...(input.agentLaunchRoute ? { agentLaunchRoute: input.agentLaunchRoute } : {}),
     ...(input.requestedSurface ? { requestedSurface: input.requestedSurface } : {}),
     ...(input.canSwitchToChat && !input.ephemeralVmRecipe ? { canSwitchToChat: true } : {}),

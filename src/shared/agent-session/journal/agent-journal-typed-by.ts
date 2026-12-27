@@ -5,6 +5,7 @@
  *  id; `own` compares it with the host's account at send (absent when either side had none, but true
  *  for a paired device on the owner's view of a teammate's workspace);
  *  `computer` names the computer the claim came from, and `phone` the relayed phone it was typed on.
+ *  `guest`: a teammate's share admitted the call, whatever account the device claims.
  *  An agent's orca CLI on a paired device keeps that device and its `own` the same way. */
 export type AgentJournalTypedBy =
   | { by: 'host' }
@@ -16,8 +17,12 @@ export type AgentJournalTypedBy =
       own?: boolean
       computer?: string
       phone?: string
+      guest?: true
     }
-  | { by: 'agent'; deviceId?: string; own?: boolean }
+  | { by: 'agent'; deviceId?: string; own?: boolean; guest?: true }
+
+export const typedByGuest = (body: { typedBy?: AgentJournalTypedBy }): boolean =>
+  body.typedBy !== undefined && body.typedBy.by !== 'host' && body.typedBy.guest === true
 
 /** A person's message typed on a paired computer, as its sender line draws it: `accountId` is whose,
  *  `own` the host's comparison of it with the host's account (see `AgentJournalTypedBy`). */

@@ -199,7 +199,8 @@ export class AcpTurnFailures {
       written.usageLimited === usageLimited &&
       written.usageLimit?.resetsAt === limit?.resetsAt &&
       written.usageLimit?.window === limit?.window &&
-      written.predictionPermissionDenied === evidence.predictionPermissionDenied
+      written.predictionPermissionDenied === evidence.predictionPermissionDenied &&
+      written.cloudUnreadable === evidence.cloudUnreadable
     ) {
       return []
     }
@@ -216,7 +217,12 @@ export class AcpTurnFailures {
               detail: diagnostic,
               usageLimit: limit
             })
-          : null
+          : evidence.cloudUnreadable
+            ? agentSessionFailureFact('providerResponseFailed', {
+                detail: diagnostic,
+                cloudUnreadable: true
+              })
+            : null
     return [
       {
         type: 'item.update',

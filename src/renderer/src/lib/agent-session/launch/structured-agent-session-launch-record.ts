@@ -1,3 +1,7 @@
+import {
+  isCloudChatAgent,
+  type CloudChatAgent
+} from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { isAgentSessionOptions } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
 import { SendBodyStructure } from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
@@ -51,6 +55,8 @@ export type StructuredAgentLaunchPersistedRecord = {
   // Older records lack host because chats could only launch locally then; restore them as local.
   executionHostId: ExecutionHostId
   agent: TuiAgent
+  /** Set when the chat runs in that agent's cloud. */
+  cloudAgent?: CloudChatAgent
   lifecycle: StructuredAgentLaunchPersistedLifecycle
   clientOperationId: string
   payloadFingerprint: string
@@ -83,6 +89,7 @@ export function structuredAgentLaunchRecordFor(
     sessionId: intent.sessionId,
     executionHostId: intent.executionHostId,
     agent: intent.agent,
+    ...(isCloudChatAgent(intent.params.agent) ? { cloudAgent: intent.params.agent } : {}),
     lifecycle,
     clientOperationId: envelope.clientOperationId,
     payloadFingerprint: envelope.payloadFingerprint,

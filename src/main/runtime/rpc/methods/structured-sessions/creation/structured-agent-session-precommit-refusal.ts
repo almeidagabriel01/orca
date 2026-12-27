@@ -12,6 +12,7 @@ import {
   type AgentSessionWireRefusalCode
 } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { isAgentSessionCreateAdmissionRefusal } from '../../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
+import { CloudStartError } from '../../../../../cloud-chat/start-check/cloud-start-error'
 import { AgentConversationCopyError } from '../../../../../native-chat/conversation-adoption/agent-conversation-copy-error'
 import { wslOfflineOf } from '../../../../../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
@@ -71,6 +72,9 @@ function precommitRefusal(error: unknown, agent?: string): AgentSessionWireRefus
       error.refusal.createAttemptRefusedBeforeCommit
       ? { ...refusal, createAttemptRefusedBeforeCommit: true }
       : refusal
+  }
+  if (error instanceof CloudStartError) {
+    return refuseUnclassified('structured_agent_session_unsupported', error.message)
   }
   const offline = wslOfflineDetails(error)
   if (offline) {

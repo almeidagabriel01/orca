@@ -24,7 +24,7 @@ afterEach(async () => {
 export async function setup(
   options: Pick<
     NonNullable<Parameters<typeof createQueuedMessageTestRig>[0]>,
-    'now' | 'usageLimitAutoContinue' | 'beforeAttach' | 'agent'
+    'now' | 'usageLimitAutoContinue' | 'beforeAttach' | 'agent' | 'recoveryCapsule'
   > & { selected?: () => string } = {}
 ) {
   let root = ''
@@ -114,8 +114,8 @@ export async function startCodexTurn(work: string) {
   )
 }
 
-export async function busy(waiting = true) {
-  const snapshot = await setup()
+export async function busy(waiting = true, options: Parameters<typeof setup>[0] = {}) {
+  const snapshot = await setup(options)
   await startCodexTurn(await rig.workingSend())
   if (!waiting) {
     return snapshot

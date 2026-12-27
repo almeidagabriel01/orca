@@ -22,11 +22,14 @@ export function AgentLaunchPickerTriggerLabel({
   label,
   detail,
   muted,
-  surface
+  surface,
+  account
 }: {
   icon: ReactNode
   label: string
   detail?: string
+  /** The account a cloud run would use, set apart at the end. */
+  account?: string
   muted?: boolean
   /** Shown right-aligned and muted: where the agent opens. */
   surface?: AgentPickerSurface
@@ -37,6 +40,12 @@ export function AgentLaunchPickerTriggerLabel({
       <span className={cn('min-w-0 flex-1 truncate text-left', muted && 'text-muted-foreground')}>
         {label}
         {detail ? <span className="text-muted-foreground"> · {detail}</span> : null}
+        {account ? (
+          <>
+            <span aria-hidden className="mx-2 inline-block h-3.5 w-px bg-border align-middle" />
+            {account}
+          </>
+        ) : null}
       </span>
       {surface ? (
         <span className="flex shrink-0 items-center text-muted-foreground" aria-hidden="true">
@@ -64,6 +73,7 @@ export function AgentLaunchPickerTrigger({
   muted,
   surface,
   isDefault = false,
+  account,
   onSetDefault,
   onTriggerEnter,
   onTypeahead
@@ -80,6 +90,7 @@ export function AgentLaunchPickerTrigger({
   muted?: boolean
   surface?: AgentPickerSurface
   isDefault?: boolean
+  account?: string
   onSetDefault?: () => void
   onTriggerEnter?: () => void
   onTypeahead: (key: string) => void
@@ -119,6 +130,7 @@ export function AgentLaunchPickerTrigger({
             detail={detail}
             muted={muted}
             surface={surface}
+            account={account}
           />
           <ChevronDown
             className={inline ? 'size-3 opacity-60' : 'size-3.5 text-muted-foreground'}

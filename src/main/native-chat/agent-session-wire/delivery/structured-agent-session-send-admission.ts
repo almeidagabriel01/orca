@@ -62,6 +62,8 @@ export type StructuredSendAdmissionParams = {
   selection?: Readonly<Record<string, string>>
   optionsAgent?: StructuredAgentId
   targetSelection?: StructuredAgentSessionTargetSelection
+  /** The sender may name an agent, but not move the chat to it: `targetSelection` is dropped. */
+  withoutPick?: true
   userSend?: true
   personsMessage?: true
   continuation?: true
@@ -74,7 +76,10 @@ export type StructuredSendAdmissionParams = {
   JournalSendParams
 
 export type StructuredSendHostParams = JournalSendParams &
-  Pick<StructuredSendAdmissionParams, 'admitting' | 'failedTurnContinuationOfTurnItemId'>
+  Pick<
+    StructuredSendAdmissionParams,
+    'admitting' | 'failedTurnContinuationOfTurnItemId' | 'withoutPick'
+  >
 
 type SendContext = Pick<
   AgentSessionTurnContext,
@@ -126,6 +131,9 @@ export async function admitStructuredAgentSessionSend(
       sessionId: ctx.sessionId,
       agent: targetSelection.agent
     })
+    targetSelection = undefined
+  }
+  if (params.withoutPick) {
     targetSelection = undefined
   }
   const deviceRefusal = callerReadsAgentRefusal(params, { targetSelection })

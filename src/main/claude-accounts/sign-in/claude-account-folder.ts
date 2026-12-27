@@ -4,26 +4,18 @@ import { readdirSync, statSync } from 'node:fs'
 import { lstat, readdir, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
-import { asPlainRecord } from '../../../shared/validation/plain-record'
 import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude-folder-trust-file'
 import { resolveClaudeGlobalConfigFileAsync } from '../../claude/configuration/claude-folder-trust-file-async'
 import { describeClaudeProfile, readClaudeProfileObject } from '../profiles/claude-profile-paths'
 import { deleteClaudeKeychainCredentials } from '../runtime-auth/keychain'
-import { readClaudeStateObjectAsync } from './claude-state-login'
+import {
+  claudeStateLogin,
+  readClaudeStateObjectAsync,
+  type ClaudeFolderLogin
+} from './claude-state-login'
 
-export { isSameClaudeLogin } from './claude-state-login'
-
-export type ClaudeFolderLogin = {
-  email: string
-  organizationUuid: string | null
-  organizationName: string | null
-  claudeUser?: ClaudeManagedAccount['claudeUser']
-}
-
-// No schema library: the cloud chat's bridge reads logins too, and stays small without one.
-const text = (value: unknown): string | null => (typeof value === 'string' && value.trim()) || null
+export { claudeStateLogin, isSameClaudeLogin, type ClaudeFolderLogin } from './claude-state-login'
 
 const IO_FAILURE_COOLDOWN_MS = 2_000
 
@@ -88,23 +80,6 @@ function isCacheFresh(entry: CachedLoginEntry, now: number, maxAgeMs: number): b
 
 function isSignatureReusable(entry: CachedLoginEntry, signature: string, now: number): boolean {
   return entry.signature === signature && (entry.retryAfter === undefined || now < entry.retryAfter)
-}
-
-export function claudeStateLogin(state: Record<string, unknown>): ClaudeFolderLogin | null {
-  const account = asPlainRecord(state.oauthAccount)
-  const email = text(account?.emailAddress)
-  if (!account || !email) {
-    return null
-  }
-  const id = text(account.accountUuid)
-  const organizationUuid = text(account.organizationUuid)
-  const organizationName = text(account.organizationName)
-  return {
-    email,
-    organizationUuid,
-    organizationName,
-    ...(id && organizationUuid && { claudeUser: { id, organizationUuid } })
-  }
 }
 
 /** `maxAgeMs` also skips stat calls while the cached login is fresh. */

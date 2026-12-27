@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import { parseJsonWithoutByteOrderMark } from '../../../shared/text/byte-order-mark'
+import { asPlainRecord } from '../../../shared/validation/plain-record'
 
 const WINDOWS_READ_RETRY_DELAYS_MS = [25, 50] as const
 
@@ -72,4 +73,31 @@ export function isSameClaudeLogin(left: ClaudeLoginIdentity, right: ClaudeLoginI
       !right.organizationUuid ||
       left.organizationUuid === right.organizationUuid)
   )
+}
+
+// No schema library and no other account code: the cloud chat's bridge reads logins with this file.
+export type ClaudeFolderLogin = {
+  email: string
+  organizationUuid: string | null
+  organizationName: string | null
+  claudeUser?: ClaudeManagedAccount['claudeUser']
+}
+
+const text = (value: unknown): string | null => (typeof value === 'string' && value.trim()) || null
+
+export function claudeStateLogin(state: Record<string, unknown>): ClaudeFolderLogin | null {
+  const account = asPlainRecord(state.oauthAccount)
+  const email = text(account?.emailAddress)
+  if (!account || !email) {
+    return null
+  }
+  const id = text(account.accountUuid)
+  const organizationUuid = text(account.organizationUuid)
+  const organizationName = text(account.organizationName)
+  return {
+    email,
+    organizationUuid,
+    organizationName,
+    ...(id && organizationUuid && { claudeUser: { id, organizationUuid } })
+  }
 }

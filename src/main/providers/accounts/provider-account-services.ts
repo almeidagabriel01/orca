@@ -1,6 +1,6 @@
 // Keep Electron imports out: both desktop and orcad bundle these account services.
 import { startClaudeIdleRenewal } from '../../claude-accounts/idle-renewal/claude-idle-renewal-host'
-import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-account-host'
+import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/accounts/native-account-host'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import {
   ensureAgentHookBirthProof,
@@ -23,8 +23,8 @@ import { createAccountRuntimeTargetSettingsSync } from '../../rate-limits/servic
 import { resolveInactiveCodexAccounts } from '../../rate-limits/inactive-codex-accounts'
 import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
-import { onAntigravityChatAuthChanged } from '../../antigravity/antigravity-chat-route'
+import { AGY_HOST_SELECTION } from '../../antigravity/accounts/agy-account-selection'
+import { onAntigravityChatAuthChanged } from '../../antigravity/chat/antigravity-chat-route'
 import { AntigravityChatAuthConfigSchema } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { inactiveClaudeUsageAccounts } from './provider-inactive-claude-accounts'
@@ -36,9 +36,9 @@ import {
 } from './status-bar-usage-policy-sync'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 
-export { installStatusBarUsagePolicySync, type ProviderAccountStatusBarVisibilitySource }
+export type { ProviderAccountStatusBarVisibilitySource }
 
-export type ProviderAccountServices = {
+type ProviderAccountServices = {
   rateLimits: RateLimitService
   codexRuntimeHome: CodexRuntimeHomeService
   codexAccounts: CodexAccountService

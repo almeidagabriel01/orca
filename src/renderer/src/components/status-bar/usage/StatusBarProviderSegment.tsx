@@ -422,9 +422,11 @@ function ProviderSegmentBody({
             section={section}
             divider={index > 0}
             label={
-              mode === 'compact' || isAccountChip
-                ? section.label
-                : formatStatusBarSectionLabel(p, section, activeNow, t, sectionPoolLabels)
+              mode === 'compact'
+                ? (section.windowLabel ?? section.label)
+                : isAccountChip
+                  ? section.label
+                  : formatStatusBarSectionLabel(p, section, activeNow, t, sectionPoolLabels)
             }
             display={display}
             now={now}

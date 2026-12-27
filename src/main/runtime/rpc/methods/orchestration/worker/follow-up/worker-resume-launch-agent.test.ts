@@ -22,7 +22,7 @@ const exact = (agent: 'claude' | 'codex') => ({
 })
 
 function resourceOf(fx: ReturnType<typeof createWorkerReleaseFixture>, dispatchId: string) {
-  const resource = fx.db.getWorkerTerminalResourceByOwner(dispatchId)
+  const resource = fx.db.workerTerminals.getWorkerTerminalResourceByOwner(dispatchId)
   if (!resource) {
     throw new Error('no worker resource')
   }
@@ -34,18 +34,22 @@ it('keeps the 9router agent a worker terminal launched as, across later captures
   const { dispatchId } = await fx.startWorker()
   const { id } = resourceOf(fx, dispatchId)
   recordWorkerResumeSession(fx.db, id, exact('claude'), 'nine-router')
-  expect(readWorkerResumeSession(fx.db.getWorkerTerminalResource(id))).toMatchObject({
+  expect(
+    readWorkerResumeSession(fx.db.workerTerminals.getWorkerTerminalResource(id))
+  ).toMatchObject({
     agent: 'claude',
     launchAgent: 'nine-router'
   })
   // The pane is gone by the next capture: it names no launch, and the stored one stands.
   recordWorkerResumeSession(fx.db, id, exact('claude'))
-  expect(readWorkerResumeSession(fx.db.getWorkerTerminalResource(id))?.launchAgent).toBe(
-    'nine-router'
-  )
+  expect(
+    readWorkerResumeSession(fx.db.workerTerminals.getWorkerTerminalResource(id))?.launchAgent
+  ).toBe('nine-router')
   // Another conversation is not the router's.
   recordWorkerResumeSession(fx.db, id, exact('codex'))
-  expect(readWorkerResumeSession(fx.db.getWorkerTerminalResource(id))?.launchAgent).toBeUndefined()
+  expect(
+    readWorkerResumeSession(fx.db.workerTerminals.getWorkerTerminalResource(id))?.launchAgent
+  ).toBeUndefined()
   fx.db.close()
 })
 
@@ -54,7 +58,9 @@ it('records no launch agent for a stock CLI pane, and ignores a forged one', asy
   const { dispatchId } = await fx.startWorker()
   const { id } = resourceOf(fx, dispatchId)
   recordWorkerResumeSession(fx.db, id, exact('claude'))
-  expect(readWorkerResumeSession(fx.db.getWorkerTerminalResource(id))?.launchAgent).toBeUndefined()
+  expect(
+    readWorkerResumeSession(fx.db.workerTerminals.getWorkerTerminalResource(id))?.launchAgent
+  ).toBeUndefined()
   fx.db.db.prepare('UPDATE worker_terminal_resources SET resume_session = ? WHERE id = ?').run(
     JSON.stringify({
       agent: 'claude',
@@ -64,7 +70,9 @@ it('records no launch agent for a stock CLI pane, and ignores a forged one', asy
     }),
     id
   )
-  expect(readWorkerResumeSession(fx.db.getWorkerTerminalResource(id))?.launchAgent).toBeUndefined()
+  expect(
+    readWorkerResumeSession(fx.db.workerTerminals.getWorkerTerminalResource(id))?.launchAgent
+  ).toBeUndefined()
   fx.db.close()
 })
 
@@ -79,7 +87,7 @@ it('reopens the terminal as the 9router agent, and a stock one as itself', async
       .prepare('UPDATE worker_terminal_resources SET resume_session = NULL WHERE id = ?')
       .run(id)
     recordWorkerResumeSession(fx.db, id, exact('claude'), launchAgent)
-    const session = readWorkerResumeSession(fx.db.getWorkerTerminalResource(id))
+    const session = readWorkerResumeSession(fx.db.workerTerminals.getWorkerTerminalResource(id))
     if (!session) {
       throw new Error('no session')
     }

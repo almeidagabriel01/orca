@@ -29,6 +29,7 @@ export const ACCOUNT_RENAME_METHODS = [
     name: 'accounts.renameData',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: RenameDataAccountParams,
     handler: async (params, { runtime }) =>
       runtime.renameDataAccount(params.provider, params.accountId, params.label)
@@ -37,6 +38,7 @@ export const ACCOUNT_RENAME_METHODS = [
     name: 'accounts.renameClaude',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: RenameAccountParams,
     handler: async (params, { runtime }) =>
       runtime.renameManagedAccount('claude', params.accountId, params.displayName)
@@ -45,6 +47,7 @@ export const ACCOUNT_RENAME_METHODS = [
     name: 'accounts.renameCodex',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: RenameAccountParams,
     handler: async (params, { runtime }) =>
       runtime.renameManagedAccount('codex', params.accountId, params.displayName)
@@ -54,6 +57,7 @@ export const ACCOUNT_RENAME_METHODS = [
     name: 'accounts.setName',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SetAccountNameParams,
     handler: async (params, ctx): Promise<{ accountNames: AccountNames }> => {
       const store = namesStore(ctx)
@@ -69,6 +73,7 @@ export const ACCOUNT_RENAME_METHODS = [
     name: 'accounts.getNames',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async (_, { runtime }): Promise<{ accountNames: AccountNames }> => ({
       accountNames: runtime.requireStore().getSettings().accountNames ?? {}
@@ -78,6 +83,7 @@ export const ACCOUNT_RENAME_METHODS = [
     name: 'accounts.mergeNames',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: MergeAccountNamesParams,
     handler: async (params, ctx): Promise<{ accountNames: AccountNames }> => {
       const store = namesStore(ctx)

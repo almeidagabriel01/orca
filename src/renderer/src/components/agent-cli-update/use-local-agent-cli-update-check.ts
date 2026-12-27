@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { StoreApi } from 'zustand'
 import type { AppState } from '@/store/types'
 import { selectAgentCliMode } from '@/store/slices/runtime-host-updates/select-agent-cli-mode'
+import { agentCliUpdateHostKey } from '@/store/slices/runtime-host-updates/agent-cli-update-check-scope'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useAppStore } from '@/store/index'
 import { runtimeStatusSubscriptionsFor } from '@/store/slices/runtime-status/views/runtime-status-subscriptions'
@@ -20,9 +21,10 @@ export function installRemoteAgentCliUpdateChecks(store: StoreApi<AppState>): ()
   const statuses = runtimeStatusSubscriptionsFor(store)
   const sync = (ids: Iterable<string>) => {
     for (const id of ids) {
+      const key = agentCliUpdateHostKey({ kind: 'environment', environmentId: id })
       const entry = statuses.readStatuses().get(id)
       if (!entry) {
-        store.getState().setAgentCliHostStatus(id, { state: 'unknown' })
+        store.getState().setAgentCliHostStatus(key, { state: 'unknown' })
         continue
       }
       const state = runtimeHostConnectionStateForEntry(entry)
@@ -30,7 +32,7 @@ export function installRemoteAgentCliUpdateChecks(store: StoreApi<AppState>): ()
       if (online) {
         void store.getState().checkAgentCliUpdates({ kind: 'environment', environmentId: id })
       } else {
-        store.getState().setAgentCliHostStatus(id, {
+        store.getState().setAgentCliHostStatus(key, {
           state: state === 'disconnected' || state === 'reconnecting' ? 'offline' : 'unknown'
         })
       }

@@ -10,7 +10,7 @@ import {
 import {
   resolveAiVaultHistorySessionResumeState,
   resolveAiVaultSessionResumeActions
-} from './ai-vault-session-resume'
+} from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture; only the fields under test are read
 const repos = [

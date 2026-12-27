@@ -76,6 +76,7 @@ export function renderCodexAccountRow(
     }),
     lastAuthenticatedAt: account.lastAuthenticatedAt
   })
+  const signedOutLabel = signedOut ? t('accounts.codex.usageSignInLabel', 'Signed out') : undefined
   const plan = getObservedCodexAccountPlan(codexAccountUsage, account, accountRuntimeView)
   // An unnamed row falls back to the email's local part; blank clears back to it.
   const emailName = getAccountDisplayName({ email: account.email }) ?? account.email
@@ -158,13 +159,12 @@ export function renderCodexAccountRow(
           {accountRuntimeView.runtime === 'wsl' ? (
             <AccountCardTag tone="runtime">{copy.runtimeLabel}</AccountCardTag>
           ) : null}
-          {signedOut ? (
-            <AccountCardTag tone="attention">
-              {t('accounts.codex.usageSignInLabel', 'Signed out')}
-            </AccountCardTag>
+          {signedOutLabel ? (
+            <AccountCardTag tone="attention">{signedOutLabel}</AccountCardTag>
           ) : null}
         </>
       }
+      stateLabel={signedOutLabel}
       active={isActive}
       paused={isPaused}
       editing={isEditing}

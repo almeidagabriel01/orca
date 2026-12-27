@@ -18,6 +18,7 @@ export const JOB_SCHEDULER_METHODS = [
     name: 'jobScheduler.plan',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: JobSchedulerPlanParams,
     handler: async ({ jobs, capacities }, ctx) => scheduler(ctx).plan(jobs, capacities)
   }),
@@ -25,6 +26,7 @@ export const JOB_SCHEDULER_METHODS = [
     name: 'jobScheduler.recordRun',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: JobSchedulerRecordRunParams,
     handler: async (run, ctx) => {
       await scheduler(ctx).history.record(run)
@@ -35,6 +37,7 @@ export const JOB_SCHEDULER_METHODS = [
     name: 'jobScheduler.feedback',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: JobSchedulerFeedbackParams,
     handler: async ({ command, cwd, action }, ctx) => {
       await scheduler(ctx).history.feedback(command, cwd, action)

@@ -20,7 +20,7 @@ import {
 import { getProjectIdentityKey } from '../../shared/project/host-setup/project-host-setup-projection'
 import type { Repo } from '../../shared/repository/repo-types'
 import { DiagnosticsHeavyJobTargetParams } from '../../shared/rpc-contract/diagnostics-params'
-import { resolveLoginShellEnvironment } from '../startup/shell-environment/login-shell-environment'
+import { resolveLoginShellEnvironment } from '../shell-environment/login-shell-environment'
 import { findCommandBlockers, type CommandCheckEnv } from './heavy-command-executable-check'
 import { sampleHeavyCommandQueue } from './host-heavy-command-queue'
 

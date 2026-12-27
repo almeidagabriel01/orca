@@ -11,7 +11,7 @@ import { textActionArgumentsOwnEffort } from '../../../../shared/agent-launch/pi
 import { argumentsOwnedRow, textEffortDefaultChoice } from './agent-launch-setup-row-parts'
 import { withLaunchEffortDefault } from './agent-launch-setup-default-effort'
 import { translate } from '@/i18n/i18n'
-import { sayAgentSessionFailureTranslated } from '../native-chat/messages/notices/agent-session-failure-words-text'
+import { sayAgentSessionFailureTranslated } from '@/lib/agent-session/failure-text/agent-session-failure-words-text'
 import type { Translate } from '@/i18n/use-translate'
 import type { SessionOptionDescriptor } from '../../../../shared/native-chat/input/native-chat-session-options'
 import type {

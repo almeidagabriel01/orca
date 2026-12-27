@@ -11,6 +11,8 @@ import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-ag
 import type { LaunchSource } from '../../../../../shared/telemetry/schemas/telemetry-property-schemas'
 import type { NewTabAgentMenuRow } from '../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { rememberChosenModel } from '@/lib/agent-session/options/native-chat-session-option-settings-write'
+import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { captureNativeChatComposerFocusIntent } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import {
@@ -20,11 +22,14 @@ import {
 import { activeAgentNotesSendFailureMessage } from '@/lib/agent-session/messaging/terminal/active-agent-note-send-result'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { translate } from '@/i18n/i18n'
-import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
+import { readAgentMenuTerminalPending } from '@/lib/agent-session/launch/routing/agent-menu-launch-facts'
 import { nineRouterTerminalAgent, type PickerAccount } from './new-tab-account-rows'
 import { selectChatHostAntigravityAccount } from '@/components/native-chat/composer/controls/native-chat-antigravity-select'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import { botChatDefaults } from '../../terminal/keyboard-shortcuts/agent-tab-shortcut-launch'
+import {
+  botChatDefaults,
+  botOfHome
+} from '../../terminal/keyboard-shortcuts/agent-tab-shortcut-launch'
 
 export type QuickLaunchAgentMenuItemsProps = {
   worktreeId: string
@@ -95,9 +100,8 @@ export function useTabAgentMenuLaunch({
       const agent = nineRouterAgent ?? row.agent
       const entry = getCatalogEntry(agent)
       const label = entry?.label ?? agent
-      const draftInputs = nineRouterAgent
-        ? {}
-        : draft
+      const chosen =
+        !nineRouterAgent && draft
           ? agentPickerFreshLaunchInputs(
               draft,
               {
@@ -106,10 +110,21 @@ export function useTabAgentMenuLaunch({
               },
               pickerEntry
             )
-          : // Like the New Agent shortcut, a bot home's chat starts on the bot's saved choices.
-            { chatSessionOptions: botChatDefaults(worktreeId, agent) }
+          : undefined
+      const requestId = createNonSecureContextUuid()
+      const chatTarget =
+        row.kind === 'chat' ? structuredAgentSessionTargetForHost(row.executionHostId) : null
+      if (chosen && chatTarget && !botOfHome(worktreeId)) {
+        // Saved before the chat opens, so a model picked inside it is always the later write.
+        const options = chosen.chatSessionOptions ?? chosen.sessionOptions
+        rememberChosenModel(chatTarget, agent, options, requestId)
+      }
+      const draftInputs = nineRouterAgent
+        ? {}
+        : // Like the New Agent shortcut, a bot home's chat starts on the bot's saved choices.
+          (chosen ?? { chatSessionOptions: botChatDefaults(worktreeId, agent) })
       const result = launchAgentInNewTabWithOutcome({
-        requestId: createNonSecureContextUuid(),
+        requestId,
         focusIntent: captureNativeChatComposerFocusIntent(),
         ...(row.kind === 'chat' || row.kind === 'cli'
           ? {

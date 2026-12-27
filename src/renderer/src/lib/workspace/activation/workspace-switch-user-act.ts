@@ -37,19 +37,14 @@ export function noteUserWorkspaceSwitch(workspaceKey: string | null | undefined)
   }
 }
 
-/** Wall-clock time of the user's last switch to the workspace, if any. */
-export function lastUserWorkspaceSwitchAt(workspaceKey: string): number | undefined {
-  return switchesByWorkspace.get(workspaceKey)?.at
-}
-
 /** How recent a switch must be for the mounts it causes to count as that switch (`withinMs`). */
-export const WORKSPACE_SWITCH_MOUNT_WINDOW_MS = 10_000
+const WORKSPACE_SWITCH_MOUNT_WINDOW_MS = 10_000
 
 /**
  * True once per noted switch for each consumer; a remount or re-render with no new switch is false.
  * `withinMs` also requires the switch to be that recent (the mounts a switch itself causes).
  */
-export function takeWorkspaceSwitchWake(
+function takeWorkspaceSwitchWake(
   workspaceKey: string,
   consumer: string,
   options: { withinMs?: number } = {}
@@ -74,7 +69,7 @@ export function takeWorkspaceSwitchWake(
 /** Whether the user switched to the workspace within the mount window, without consuming the switch. */
 // ponytail: fixed window; a host answer slower than it falls back to passive seeding rules.
 export function userOpenedWorkspaceRecently(workspaceKey: string): boolean {
-  const switchedAt = lastUserWorkspaceSwitchAt(workspaceKey)
+  const switchedAt = switchesByWorkspace.get(workspaceKey)?.at
   return switchedAt !== undefined && Date.now() - switchedAt <= WORKSPACE_SWITCH_MOUNT_WINDOW_MS
 }
 

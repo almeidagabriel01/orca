@@ -4,7 +4,7 @@
 // A side chat's turn also carries its parent's newer messages, once each.
 
 import { readFile } from 'node:fs/promises'
-import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
+import { isBotGroupMemberSession } from '../../../shared/bots/groups/bot-group'
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
   type AgentJournalMessageItem,

@@ -27,8 +27,12 @@ import {
   closeFailedSetupOnceRetryReady,
   releaseRetriedWorkerTerminal
 } from '../release/retried-worker-terminal-release'
+import { getWorkerTerminalAutoReleaseScheduler } from '../../../../../orchestration/terminal-authority/release/worker-terminal-auto-release-scheduler'
 import { createWorkerTerminalBinder } from './placement/worker-placement-topology'
-import { joinWorkerStartWarnings } from './launch/worker-launch-preferences'
+import {
+  joinWorkerStartWarnings,
+  reusedWorkerLaunchReceipt
+} from './launch/worker-launch-preferences'
 import { buildWorkerReadinessState } from './readiness/carried-worker-readiness'
 import { deliverAndSettleWorkerStartReadiness } from './readiness/worker-start-readiness-settlement'
 import { handOverWhenReady, wakeReusedSleptAgent } from './readiness/placed-worker-readiness'
@@ -107,10 +111,16 @@ export async function startLocalWorker(
     resolvedLaunch
   })
   let { mode } = preflight
-  const { launch, warning: retryLaunchWarning } = preflight
+  const { warning: retryLaunchWarning } = preflight
   if (followUp?.retainedChat) {
     await runtime.ensureStructuredAgentSessionHost()
   }
+  const launch = terminal
+    ? {
+        ...preflight.launch,
+        receipt: reusedWorkerLaunchReceipt(runtime, preflight.launch.receipt, terminal)
+      }
+    : preflight.launch
   const { run, started, retained, effects } = createLocalWorkerStartDispatch(args, {
     params,
     requestedWorktree,
@@ -122,6 +132,12 @@ export async function startLocalWorker(
     launchReceipt: launch.receipt
   })
   releaseRetriedWorkerTerminal(runtime, db, params)
+  if (params.terminal) {
+    getWorkerTerminalAutoReleaseScheduler(runtime).holdForStart(
+      started.dispatch.id,
+      runtime.getTerminalPaneKey(params.terminal)
+    )
+  }
   const task = started.task
   let terminalHandle = params.terminal
   let placed: Awaited<ReturnType<typeof placeWorkerAgent>> | undefined
@@ -212,9 +228,13 @@ export async function startLocalWorker(
       placed,
       requestId: orchestrationMutation?.requestId ?? started.dispatch.id
     })
-    const sleptIncarnation = await wakeReusedSleptAgent(runtime, placed, workerChat, timeoutMs)
+    const slept = await wakeReusedSleptAgent(runtime, placed, workerChat, timeoutMs)
     // Fixed now: the hand-over may run later, from the background wait.
     const [placement, handle] = [placed, terminalHandle]
+    const reusedProcess =
+      readiness.reusesTerminal && !workerChat
+        ? runtime.getTerminalPromptRequestBinding(handle)
+        : undefined
     const warning = joinWorkerStartWarnings(retryLaunchWarning, placement.warning)
     const awaitingReceipt = { runId: run.id, taskId: task.id, launch: placed.launch, mode, warning }
     const bindTerminal = createWorkerTerminalBinder({
@@ -222,14 +242,17 @@ export async function startLocalWorker(
       setupStage,
       authority,
       external,
-      sleptProcessIncarnation: sleptIncarnation,
-      retained
+      sleptProcessIncarnation: slept?.processIncarnation,
+      retained,
+      reusedProcess
     })
     if (placement.startupPromptCarried) {
       bindTerminal()
     }
     const handOver = async (deliveryDeadline = readinessDeadline): Promise<unknown> => {
-      bindTerminal()
+      if (!reusedProcess) {
+        bindTerminal()
+      }
       if (workerChat) {
         rebindReusedStructuredWorker(handle, db)
       }
@@ -249,6 +272,9 @@ export async function startLocalWorker(
         requestId,
         agent: agent ?? null,
         launchedAgent: external || workerChat ? null : (agent ?? null),
+        reusedProcess,
+        bindReusedTerminal: reusedProcess && bindTerminal,
+        wokenAgent: slept?.agent,
         ...carriedDelivery(),
         setupReceipt,
         launchReceipt: placement.launch,
@@ -264,8 +290,10 @@ export async function startLocalWorker(
       runtime,
       structuredSession,
       workerChat: Boolean(workerChat),
+      inStartupTerminal: Boolean(placement.inStartupTerminal),
       setupStage,
       readiness,
+      reusedProcess,
       timeoutMs,
       readinessDeadline,
       launchedAt,

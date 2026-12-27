@@ -11,7 +11,7 @@ import {
 import {
   aiVaultSessionResumeLabel,
   resolveAiVaultHistorySessionResumeState
-} from './ai-vault-session-resume'
+} from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 
 // The VPS holds a copy synced from the Mac; the Mac (this client) has the recorded folder as a workspace.
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test fixture; only the fields under test are read

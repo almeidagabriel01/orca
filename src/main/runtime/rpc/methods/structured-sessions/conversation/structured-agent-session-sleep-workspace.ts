@@ -13,6 +13,7 @@ export const STRUCTURED_AGENT_SESSION_SLEEP_WORKSPACE_METHODS = [
     name: 'agentSession.sleepWorkspace',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: { class: 'scoped', hostWindow: 'none' } },
     params: SleepWorkspaceParams,
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)

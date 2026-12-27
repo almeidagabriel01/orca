@@ -23,7 +23,7 @@ import {
   subscribeStructuredAgentLaunchStatus
 } from '@/lib/agent-session/launch/structured-agent-session-launch-state-store'
 import { accountLockFor, type NativeChatAccountLock } from './native-chat-account-lock'
-import { agentSessionWriteFailureText } from '../../../messages/notices/agent-session-write-notice-text'
+import { agentSessionWriteFailureText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { projectAgentAccountChoice } from '../../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'

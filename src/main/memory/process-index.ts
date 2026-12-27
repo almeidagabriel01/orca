@@ -17,7 +17,7 @@ export type ProcRow = {
   name?: string
   /** Raw trailing ps columns (macOS comm path; Linux cgroup and comm); main process only, never sent as is. */
   command?: string
-  /** Creation time in 100 ns ticks (Windows CIM only); orders a parent before its children. */
+  /** Creation time in 100 ns ticks (Windows only, origin varies by source); orders a parent before its children. */
   startTicks?: bigint
 }
 

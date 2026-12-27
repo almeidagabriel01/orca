@@ -7,7 +7,7 @@ import { isSpendWithoutLimit } from '../../../../../shared/agent-usage/display/u
 import { formatCompactExtraUsage } from './format-compact-extra-usage'
 import { UsageRefreshButton } from './UsageRefreshButton'
 import { getUsageRowProviderName } from './usage-chip-title'
-import { formatPlanLabel } from './usage-roster-formatting'
+import { formatPlanLabel } from '@/lib/provider-accounts/usage-roster-formatting'
 import { StaleUsageNote } from './StaleUsageNote'
 import type { UsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
@@ -178,7 +178,8 @@ export function UsageRow({
             {action ? <span className="ml-auto shrink-0">{action}</span> : null}
           </>
         ) : (
-          <span className="ml-auto flex shrink-0 items-center gap-2">
+          // Why the huge shrink: the window name gives way before the provider name truncates.
+          <span className="ml-auto flex shrink-9999 items-center gap-2 whitespace-nowrap">
             {action}
             <span className={pulseClass}>
               <UsageRosterRowSummary p={p} display={display} now={now} />

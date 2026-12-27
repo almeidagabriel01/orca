@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
+import { rememberChosenModel } from '@/lib/agent-session/options/native-chat-session-option-settings-write'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import {
   harnessSwitchModelLabel,
@@ -8,7 +9,7 @@ import {
 } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import { AGENT_SESSION_STAGED_TARGET_SELECTION_CAPABILITY } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useTargetAccountLock } from './native-chat-account-lock'
-import type { NativeChatComposerTargetSelection } from '../../../drafts/native-chat-composer-draft-storage'
+import type { NativeChatComposerTargetSelection } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
 import { useHarnessSwitchAvailability } from './use-harness-switch-availability'
 import type { NativeChatHarnessSwitchControl } from './native-chat-harness-switch-control'
 import {
@@ -23,8 +24,8 @@ import {
   readNativeChatComposerDraft,
   setNativeChatComposerTargetSelection,
   subscribeToNativeChatComposerDraft
-} from '../../../drafts/native-chat-composer-draft-store'
-import { structuredAgentSessionDraftScopeKey } from '../../../drafts/native-chat-draft-scope'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import {
   queuedAgentSwitch,
   type QueuedMessageCard
@@ -155,7 +156,13 @@ export function useNativeChatHarnessSwitch(args: {
       if (!setNativeChatComposerTargetSelection(scopeKey, nextDraft)) {
         return false
       }
+      const remember = () => {
+        if (pick && pick.agent !== activeAgent) {
+          rememberChosenModel(target, pick.agent, pick.options, sessionId)
+        }
+      }
       if (!stagedTargetSupported) {
+        remember()
         return true
       }
       const seq = ++requestSeqRef.current
@@ -181,6 +188,7 @@ export function useNativeChatHarnessSwitch(args: {
         setNativeChatComposerTargetSelection(callScope, previousPicked)
         return false
       }
+      remember()
       const hostNow = latestHostStagedRef.current
       setOptimistic(
         hostNow !== undefined &&

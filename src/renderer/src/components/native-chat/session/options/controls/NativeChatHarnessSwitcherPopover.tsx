@@ -90,11 +90,6 @@ function useClientAppVersion(enabled: boolean): string | null {
   return cachedClientAppVersion ?? version
 }
 
-export function resetClientAppVersionForTests(): void {
-  cachedClientAppVersion = null
-  clientAppVersionPromise = null
-}
-
 type NativeChatHarnessSwitcherPopoverProps = {
   harnessSwitch: NativeChatHarnessSwitchControl
   model: SessionOptionDescriptor
@@ -357,6 +352,7 @@ function HarnessSwitcherBody({
       optionWriteInFlight={writing}
       selectAgentOnTab
       browseOnTab
+      flatModelList
       variant="switcher"
       inPopover
       effortDefault={false}

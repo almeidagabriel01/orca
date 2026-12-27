@@ -21,6 +21,7 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { RuntimeConstructionDependencies } from '../../construction/runtime-construction-dependencies'
 import type { RuntimeAccountController } from '../../agent-session/environment/runtime-account-controller'
 import type { StructuredAgentLaunchEnvSettings } from '../../agent-session/environment/structured-agent-launch-env'
+import type { StructuredAgentAccountHomeRequest } from '../../agent-session/installation/structured-agent-runtime-registration-types'
 
 export type StructuredAgentAccountHomesHost = {
   getAccounts(): Pick<
@@ -58,7 +59,15 @@ export class StructuredAgentAccountHomes {
     if (!registration) {
       return null
     }
-    return async ({ launchEnv, location }, permissionMode?: string, accountChoice?: string) =>
+    return async (
+      {
+        launchEnv,
+        location
+      }: Pick<StructuredAgentAccountHomeRequest, 'launchEnv'> &
+        Partial<Pick<StructuredAgentAccountHomeRequest, 'location'>>,
+      permissionMode?: string,
+      accountChoice?: string
+    ) =>
       registration.resolveAccountHome(
         {
           launchEnv,
@@ -106,16 +115,17 @@ export class StructuredAgentAccountHomes {
     purpose: 'read' | 'identity' | 'switch' = 'read'
   ): Promise<AgentSessionAccountHome | null> {
     const { provider, location } = record
-    const readPurpose = launchAccountHomeReadPurpose(
+    const launchEnv = this.host.launchEnv(provider, this.host.requireStore().getSettings())
+    const readPurpose = await launchAccountHomeReadPurpose(
       structuredAgentRuntimeMetadata(provider),
       record.providerHandleChain.length,
-      purpose
+      purpose,
+      launchEnv
     )
     if (!readPurpose) {
       return null
     }
     const read = this.resolverFor(provider, '', readPurpose)
-    const launchEnv = this.host.launchEnv(provider, this.host.requireStore().getSettings())
     const account = chatLaunchAccountChoice(this.host.requireStore(), record)
     return (await read?.({ launchEnv, location }, undefined, account)) ?? null
   }
@@ -161,7 +171,9 @@ export class StructuredAgentAccountHomes {
     targetAccount?: TargetAccount
   ): Promise<AgentSessionAccountHome | codexAccount.CodexPreparedLaunchAccount | null> {
     const { provider, location } = record
-    if (!structuredAgentRuntimeMetadata(provider)?.launchFollowsSelection?.()) {
+    const metadata = structuredAgentRuntimeMetadata(provider)
+    const overlay = this.host.launchEnv(provider, this.host.requireStore().getSettings())
+    if (!(await metadata?.launchFollowsSelection?.(overlay))) {
       return null
     }
     const named = codexLaunch.namedPreparation(record, targetAccount)

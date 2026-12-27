@@ -85,6 +85,14 @@ export function parseArgs(
     if (token === '--' && specForPathPrefix(specs, commandPath)?.argumentMode === 'passthrough') {
       break
     }
+    if (token === '--') {
+      commandPath.push(...argv.slice(i + 1))
+      break
+    }
+    if (token === '-h' || token === '--h') {
+      flagEntries.push(['help', true])
+      continue
+    }
     if (!token.startsWith('--')) {
       commandPath.push(token)
       continue

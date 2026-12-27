@@ -24,6 +24,7 @@ export const DIAGNOSTICS_METHODS = [
     name: 'diagnostics.memory',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: DiagnosticsMemoryParams,
     handler: async (params, { runtime, caller }) => {
       const snapshot = await runtime.getMemorySnapshot()
@@ -38,6 +39,7 @@ export const DIAGNOSTICS_METHODS = [
     name: 'diagnostics.processTree',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: DiagnosticsProcessTreeParams,
     handler: async ({ sessionId }, { runtime }) =>
       collectSessionProcessTree(sessionId, () => runtime.getMemorySnapshot())
@@ -46,6 +48,7 @@ export const DIAGNOSTICS_METHODS = [
     name: 'diagnostics.heavyQueueCounts',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: DiagnosticsHeavyQueueCountsParams,
     handler: async () => ({ counts: await readHeavyQueueCounts() })
   }),
@@ -53,6 +56,7 @@ export const DIAGNOSTICS_METHODS = [
     name: 'diagnostics.heavyQueueAction',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: DiagnosticsHeavyQueueActionParams,
     handler: async (action) => {
       await runHeavyQueueAction(action)
@@ -63,6 +67,7 @@ export const DIAGNOSTICS_METHODS = [
     name: 'diagnostics.heavyQueue',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async (_params, { runtime }) => collectHeavyCommandQueue(runtime.requireStore())
   }),
@@ -70,6 +75,7 @@ export const DIAGNOSTICS_METHODS = [
     name: 'diagnostics.heavyJobMoveSource',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: DiagnosticsHeavyJobMoveSourceParams,
     handler: async ({ pid }, { runtime }) =>
       describeHeavyJobForMove(
@@ -81,6 +87,7 @@ export const DIAGNOSTICS_METHODS = [
     name: 'diagnostics.heavyJobTargetCheck',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: DiagnosticsHeavyJobTargetParams,
     handler: async (request, { runtime }) =>
       checkHeavyJobTarget(

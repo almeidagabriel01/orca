@@ -6,15 +6,15 @@ import type { AgentProviderSessionMetadata } from '../../../../shared/agent-sess
 import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { claudeLaunchAccountId } from '../../../../shared/agent-accounts/claude/claude-pane-account-folder'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import { AGY_HOST_SELECTION } from '../../../antigravity/agy-account-selection'
-import { isAgyAccountCoolingDown } from '../../../antigravity/agy-quota-group'
-import { agyTerminalIsForeign } from '../../../antigravity/agy-terminal-authority'
+import { AGY_HOST_SELECTION } from '../../../antigravity/accounts/agy-account-selection'
+import { isAgyAccountCoolingDown } from '../../../antigravity/accounts/agy-quota-group'
+import { agyTerminalIsForeign } from '../../../antigravity/credentials/agy-terminal-authority'
 import { normalizeClaudeRuntimeSelection } from '../../../claude-accounts/selection/runtime-selection'
 import {
   detectAntigravityTerminalUsageLimit,
   detectClaudeTerminalUsageLimit
 } from '../../terminal/recovery/terminal-usage-limit-detect'
-import { warmTerminalPaneAccounts } from '../../terminal/identity/terminal-pane-account-registry'
+import { warmTerminalPaneAccounts } from '../../../pty/pane/terminal-pane-account-registry'
 import * as paneAccounts from '../../terminal/identity/terminal-pane-account-match'
 import type {
   AutomaticSwitchTerminalAdapter,
@@ -26,7 +26,11 @@ import { claudeTerminalPaneAccount } from './claude-terminal-pane-account'
 import { readAgentPaneForeground } from './agent-pane-foreground-read'
 import type { ClaudeRateLimitAccountsState } from '../../../../shared/agent-accounts/managed-account-types'
 
-type PaneRecord = { pty: RuntimePtyWorktreeRecord; session: AgentProviderSessionMetadata | null }
+type PaneRecord = {
+  pty: RuntimePtyWorktreeRecord
+  session: AgentProviderSessionMetadata | null
+  cannotFollow?: true
+}
 type RestartedClaudeEntry = {
   session: AgentProviderSessionMetadata
   accountId: string | null | undefined
@@ -119,7 +123,7 @@ export function createClaudeAutomaticTerminalAdapter(
     pty: pane.pty,
     paneKey,
     session: pane.session,
-    ...(!pane.session || isTeam(pane.pty.ptyId) ? { cannotFollow: true } : {})
+    ...(!pane.session || pane.cannotFollow || isTeam(pane.pty.ptyId) ? { cannotFollow: true } : {})
   })
   return {
     agents: ['claude'],

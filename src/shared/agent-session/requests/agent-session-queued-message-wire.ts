@@ -89,6 +89,8 @@ export type AgentSessionQueuedMessage = {
   paused?: true
   /** Whether a queue pause blocks automatic delivery of this card. Older hosts omit it. */
   queuePaused?: boolean
+  /** A usage limit, which `queuePause` leaves out, holds the queue. Older hosts omit it. */
+  limitHeld?: true
   /** The host admitted this card as background work. */
   unattended?: true
   /** send_failed needs explicit Send; unknown markers remain held. queuePause is separate and published with the list. */
@@ -102,6 +104,9 @@ export type AgentSessionQueuedMessage = {
   itemOwner?: BotItemOwner
   /** The agent this card was sent to, when its sender picked one. The pick's options stay host-only. */
   targetAgent?: StructuredAgentId
+  /** Waits to leave on another account of the chat's agent, so this account's usage limit does not
+   *  hold it. Older hosts omit it. */
+  leavesAccount?: true
 }
 
 /** Removal from the published list is the outcome; no reply body/text or re-ask after a lost answer. */

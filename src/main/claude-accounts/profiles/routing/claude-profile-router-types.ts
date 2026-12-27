@@ -1,4 +1,5 @@
 import type { ClaudeSetupRunner } from './claude-profile-launch-preparation'
+import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 
 export type ClaudeProfileRouterSettings = Pick<
@@ -16,6 +17,7 @@ export type ClaudeProfileRouterSettings = Pick<
 
 export type ClaudeProfileRouterArgs = {
   getSettings: () => ClaudeProfileRouterSettings
+  saveAccounts?: (rows: ClaudeManagedAccount[]) => void
   dataRoot: string
   userHome?: string
   env?: NodeJS.ProcessEnv

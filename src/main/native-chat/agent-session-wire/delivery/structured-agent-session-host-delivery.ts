@@ -69,6 +69,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
   /** Stops a chat's child as its lifetime does, for one the chat outgrew (a new login, account or
    *  permission mode) or one a permission change replaces. */
   stopAgent: (sessionId: string, ending: StructuredAgentSessionStopEnding) => Promise<void>
+  reattachKept: ConstructorParameters<typeof StructuredAgentSessionKeptOpens>[0]['reattachKept']
   clientDelivery: Pick<
     StructuredAgentSessionClientDelivery,
     | 'publishRestored'
@@ -215,9 +216,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
       )
   })
   const keptOpens = new StructuredAgentSessionKeptOpens({
-    sessions,
-    serialize: input.serialize,
-    trackStart: input.trackStart,
+    ...input,
     record: (id) => deps.store.getConversation(id) ?? null,
     fence: (id) => deps.store.getConversation(id)?.currentFence,
     settle: async (id, open, fence, openedSince) => {
@@ -296,6 +295,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
       offAccount.retryIfPending(sessionId)
     },
     adoptOpened,
+    keptOpens,
     offAccount: offAccount.attempt,
     hasPendingOffAccount: offAccount.hasPending,
     retryOffAccount: offAccount.retryIfPending,

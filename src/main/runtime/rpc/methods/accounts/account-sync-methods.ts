@@ -69,13 +69,17 @@ const ACCOUNT_SYNC_METHOD_DEFINITIONS = [
     name: 'accounts.syncApply',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AccountSyncApplyParams,
     handler: async (params, ctx): Promise<AccountSyncApplyResult> => {
       const { runtime } = ctx
-      const ui = mergeUiBlocks(buildSyncedUiBlock(runtime.getUIState()), params.manifest.ui)
-      const uiUpdates = syncedUiUpdatesFromBlock(ui, runtime.getUIState())
+      const ui = mergeUiBlocks(
+        buildSyncedUiBlock(runtime.parts.commands.getUIState()),
+        params.manifest.ui
+      )
+      const uiUpdates = syncedUiUpdatesFromBlock(ui, runtime.parts.commands.getUIState())
       if (uiUpdates) {
-        runtime.updateUIState(uiUpdates)
+        runtime.parts.commands.updateUIState(uiUpdates)
       }
       let manifest = await applyRemoteManifest(ports(ctx), metaStore(ctx), params.manifest)
       let secretOutcomes: AccountSyncApplyResult['secretOutcomes']
@@ -102,11 +106,12 @@ const ACCOUNT_SYNC_METHOD_DEFINITIONS = [
     name: 'accounts.syncPull',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AccountSyncPullParams,
     handler: async (params, ctx): Promise<AccountSyncPullResult> => {
       const manifest = {
         ...buildLocalManifest(ports(ctx), metaStore(ctx)),
-        ui: buildSyncedUiBlock(ctx.runtime.getUIState())
+        ui: buildSyncedUiBlock(ctx.runtime.parts.commands.getUIState())
       }
       return params.includeSecrets
         ? {

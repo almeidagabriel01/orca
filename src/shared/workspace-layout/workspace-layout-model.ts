@@ -69,6 +69,7 @@ export type LayoutEditorFile = Omit<
   | 'lastKnownDiskSignature'
   | 'strandedDrafts'
   | 'fromProjectMove'
+  | 'workspaceMissing'
   | 'isPreview'
   | 'worktreeId'
 >

@@ -6,17 +6,18 @@ import {
 import { performance } from 'node:perf_hooks'
 import { launchProcessSpecOnWindowsWorker } from '../git/command-runner/process-capture/process-spec-worker-launch'
 import { POWERSHELL_UTF8_OUTPUT_PREAMBLE } from '../../shared/shell/launch/powershell-command-encoding'
+import { loadWindowsSecurityAsync } from '#shared/secure-storage/windows-security-addon'
+import { executableBasename } from './process-index'
 import {
   parseTypeperfProcessOutput,
   parseWindowsProcessSample,
   TYPEPERF_COUNTERS,
   TYPEPERF_START_COUNTER,
   type ParsedWindowsProcessSample,
+  type WindowsCpuTimes,
   type WindowsProcessResourceRow
 } from './windows-process-sample-parsing'
-import { applyCpuTimeDeltas, type ProcessCpuSample } from './process-cpu-deltas'
-
-export type { WindowsProcessResourceRow } from './windows-process-sample-parsing'
+import { applyCpuTimeDeltas } from './process-cpu-deltas'
 
 const PROCESS_QUERY_TIMEOUT_MS = 5_000
 const PROCESS_QUERY_MAX_BUFFER = 10 * 1024 * 1024
@@ -28,7 +29,7 @@ type WindowsProcessSample = ParsedWindowsProcessSample & {
 }
 
 let processBackend: 'cim' | 'typeperf' = 'cim'
-let previousCpuSample: ProcessCpuSample | null = null
+let previousCpuSample: WindowsProcessSample | null = null
 let retryCimAtMs = 0
 
 /** `trackCpu: false` leaves the resource view's CPU baseline untouched and reports no CPU. */
@@ -41,6 +42,10 @@ export async function enumerateWindowsProcessResources({
   withNames?: boolean
   withStartTimes?: boolean
 } = {}): Promise<WindowsProcessResourceRow[]> {
+  const native = await readNativeSample(withNames)
+  if (native) {
+    return trackCpu ? applyWindowsCpuSample(native) : native.rows
+  }
   // Reuse one CIM sweep for resources and identity instead of spawning PowerShell twice per poll.
   if (processBackend === 'typeperf') {
     if (performance.now() < retryCimAtMs) {
@@ -63,13 +68,43 @@ export async function enumerateWindowsProcessResources({
 }
 
 function applyWindowsCpuSample(sample: WindowsProcessSample): WindowsProcessResourceRow[] {
-  previousCpuSample = applyCpuTimeDeltas(
-    sample.rows,
-    sample,
-    previousCpuSample,
-    HUNDRED_NS_TICKS_PER_MS
-  )
-  return sample.rows
+  const next = applyCpuTimeDeltas(sample.rows, sample, previousCpuSample, HUNDRED_NS_TICKS_PER_MS)
+  previousCpuSample = next
+  // Too close for stable CPU rates, `next` is the previous sample: a second viewer gets its rows.
+  return next.rows
+}
+
+/** Null when the addon is missing, stale or fails, so the PowerShell sweep takes over. */
+async function readNativeSample(withNames: boolean): Promise<WindowsProcessSample | null> {
+  const security = await loadWindowsSecurityAsync()
+  if ('error' in security || !security.addon.hasNativeExport('processResourcesAsync')) {
+    return null
+  }
+  try {
+    const processes = await security.addon.processResourcesAsync()
+    const sampledAtMs = performance.now()
+    const cpuByPid = new Map<number, WindowsCpuTimes>()
+    const rows = processes.map((entry): WindowsProcessResourceRow => {
+      const { pid, ppid, startTicks, cpuTicks } = entry
+      const name = withNames ? executableBasename(entry.name) : undefined
+      if (startTicks > 0n) {
+        cpuByPid.set(pid, { cpuTicks, startTimeId: String(startTicks) })
+      }
+      return {
+        pid,
+        ppid,
+        cpu: 0,
+        memory: entry.workingSetBytes,
+        privateMemory: entry.pagefileBytes,
+        ...(name ? { name } : {}),
+        ...(startTicks > 0n ? { startTicks } : {})
+      }
+    })
+    return rows.length > 0 ? { rows, cpuByPid, sampledAtMs } : null
+  } catch (err) {
+    console.warn('[memory] native process enumeration failed; falling back to PowerShell', err)
+    return null
+  }
 }
 
 async function enumerateWindowsWithCim(withNames: boolean): Promise<WindowsProcessSample | null> {

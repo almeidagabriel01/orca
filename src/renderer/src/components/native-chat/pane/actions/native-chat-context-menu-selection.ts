@@ -2,7 +2,7 @@ import {
   nativeChatSelectionText,
   shadowTreeSelection
 } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
-import { isMacPlatform } from '../routing/native-chat-shortcut'
+import { isMacPlatform } from '@/lib/keyboard/native-chat-shortcut'
 import { findEditablePrimarySelectionPasteTarget } from '@/lib/clipboard/primary-selection/primary-selection-paste'
 
 export function keepSelectionThroughMenuPress(event: React.PointerEvent<HTMLElement>): void {

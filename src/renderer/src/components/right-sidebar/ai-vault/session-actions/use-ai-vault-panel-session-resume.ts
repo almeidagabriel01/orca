@@ -13,7 +13,7 @@ import {
   resolveAiVaultHistorySessionResumeState,
   resolveAiVaultSessionResumeActions,
   type AiVaultSessionResumeTargetState
-} from './ai-vault-session-resume'
+} from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 import type { AiVaultResumeInChatEligibility } from './ai-vault-session-resume-in-chat'
 import {
   resolveAiVaultHistoryRowResume,

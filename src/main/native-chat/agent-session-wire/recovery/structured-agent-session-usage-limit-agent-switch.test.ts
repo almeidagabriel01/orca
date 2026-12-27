@@ -221,7 +221,7 @@ async function cutChat(start: 'codex' | 'claude', resetsAt: number | null) {
         record.provider === 'claude'
           ? { provider: 'claude' as const, sessionId: thread, uuid: name }
           : { provider: 'codex' as const, threadId: thread, turnId: name, ordinal: 0 }
-      await current.host.settleLateDispatch({
+      await current.host.mutations.settleLateDispatch({
         sessionId: SESSION,
         clientMessageId: id,
         providerIdentity: identity('accepted-continue')
@@ -336,7 +336,7 @@ it.each(cases)(
       throw new Error('Expected mail to queue behind the failed turn')
     }
     const card = mail.value.queued.messageId
-    expect(await chat.current.queuePause()).toEqual({ reason: 'failed' })
+    expect(await chat.current.queuePause()).toBeNull()
     chat.at(1_000)
     expect(await chat.switchTo(to, choice)).toMatchObject({
       ok: true,
@@ -353,6 +353,28 @@ it.each(cases)(
       expect((await chat.current.handoff(card))?.handedOverAt).toBeDefined()
     )
     expect(await chat.sweep(PASSES)).toEqual(PASSES.map(() => 0))
+  }
+)
+
+// The old agent's limit says nothing about the one the chat moved to.
+it.each(cases)(
+  'a held message sends before the reset once a $kind switch from $start to $to lost its continue',
+  async ({ start, to, choice }) => {
+    const chat = await cutChat(start, RESET)
+    const mail = await chat.current.send('check the build', 'queue-if-active', {
+      internal: true,
+      from: { kind: 'agent', senders: [], orchestration: null }
+    }).result
+    if (!mail.ok || !('queued' in mail.value)) {
+      throw new Error('Expected mail to queue behind the failed turn')
+    }
+    const card = mail.value.queued.messageId
+    chat.at(1_000)
+    expect(await chat.switchTo(to, choice, true)).toMatchObject({ value: { continued: false } })
+    expect(await chat.current.sendNow(card)).toMatchObject({ ok: true })
+    await eventually(async () =>
+      expect((await chat.current.handoff(card))?.handedOverAt).toBeDefined()
+    )
   }
 )
 

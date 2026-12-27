@@ -20,7 +20,7 @@ import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agen
 import {
   agentSessionWriteFailureText,
   agentSessionWriteNoticeText
-} from '@/components/native-chat/messages/notices/agent-session-write-notice-text'
+} from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
 import { callStructuredAgentSession } from './structured-agent-session-call'
 
 export type StructuredAgentSessionAgentSwitchOutcome =

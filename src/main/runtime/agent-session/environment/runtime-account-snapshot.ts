@@ -1,5 +1,5 @@
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
-import { getAntigravityAccountService } from '../../../antigravity/native-account-host'
+import { getAntigravityAccountService } from '../../../antigravity/accounts/native-account-host'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
 import type { AccountsSnapshot, RuntimeAccountServices } from './runtime-account-services'
 

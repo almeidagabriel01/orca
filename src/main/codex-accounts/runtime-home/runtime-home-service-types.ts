@@ -10,6 +10,8 @@ export type CodexHomeLaunchOptions = {
   deferConfigSync?: (homes: CodexSettingsPromotionHomes) => void
   /** A chat's own account (a saved id or `system`): its home, whatever the host selects. */
   chatAccountId?: string
+  /** Background work in a distro: throws once it stopped, before a step would start it again. */
+  requireRunning?: () => Promise<void>
 }
 
 export type CodexSystemDefaultSnapshot = {

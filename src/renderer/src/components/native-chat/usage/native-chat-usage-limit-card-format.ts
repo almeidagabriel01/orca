@@ -1,4 +1,4 @@
-import { toast } from 'sonner'
+import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import type { Translate } from '@/i18n/use-translate'
 import { getIntlLocaleForCopy } from '@/i18n/i18n'
 import type { NativeChatTextBlock } from '../../../../../shared/native-chat/native-chat-types'
@@ -12,13 +12,13 @@ export async function copyUsageLimitError(
   t: Translate
 ): Promise<void> {
   const text = usageLimitNoticeCopyText(block, summary, detail, t)
-  try {
-    await window.api.ui.writeClipboardText(text)
-  } catch {
-    toast.error(
-      t('components.native-chat.usageLimitActions.copyFailed', "Couldn't copy the error.")
+  await copyClipboardText({
+    text,
+    failureMessage: t(
+      'components.native-chat.usageLimitActions.copyFailed',
+      "Couldn't copy the error."
     )
-  }
+  })
 }
 
 export function formatCardClock(at: number, copyKey: string, short = false): string {

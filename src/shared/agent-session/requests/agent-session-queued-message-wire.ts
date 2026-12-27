@@ -104,8 +104,9 @@ export type AgentSessionQueuedMessage = {
   itemOwner?: BotItemOwner
   /** The agent this card was sent to, when its sender picked one. The pick's options stay host-only. */
   targetAgent?: StructuredAgentId
-  /** The account choice that pick named. Older hosts omit it. */
-  targetAccount?: string
+  /** Waits to leave on another account of the chat's agent, so this account's usage limit does not
+   *  hold it. Older hosts omit it. */
+  leavesAccount?: true
 }
 
 /** Removal from the published list is the outcome; no reply body/text or re-ask after a lost answer. */

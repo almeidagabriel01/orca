@@ -1,4 +1,3 @@
-import { AGENT_CHAT_HOST_ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { useQueuedMessageEditTransport } from '../../queue/editing/use-queued-message-edit-transport'
 import { useNativeChatViewGuardRef } from '../../pane/ownership/native-chat-view-memory'
 import type { StructuredAgentSessionViewArgs } from './structured-agent-session-view-contract'
@@ -205,7 +204,6 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     hasPendingPrompt: prompts.length > 0,
     isWorking,
     chatAgent: agent,
-    chatAccount: args.hostAccountChoice ?? AGENT_CHAT_HOST_ACCOUNT,
     steerInterrupts: options.sessionSupport.steerInterrupts,
     stopping: stopControl.stopping,
     transcriptShown: messages.length > 0,

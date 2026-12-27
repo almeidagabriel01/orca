@@ -52,6 +52,16 @@ export function structuredQueueHold(
   return input.work.working() ? 'working' : null
 }
 
+/** The person moved the chat to another agent or account after this cut, so it limits neither. */
+function switchedSinceCut(record: AgentSessionRecord | null, cut: HostUsageLimitCut): boolean {
+  const last = record?.providerSegments?.at(-1)
+  return (
+    last?.switchOperationId !== undefined &&
+    cut.turnEndedAt !== undefined &&
+    cut.turnEndedAt <= last.startedAt
+  )
+}
+
 /** Send, Send all and Resume would only fail into a usage limit until its card offers Continue: at
  *  the reset, later while the account still shows spent, or when a switched account frees the chat.
  *  An unknown reset refuses nothing, and neither does the limit of a provider the chat has left.
@@ -69,7 +79,7 @@ export async function usageLimitRefusal(
   const limited = activeUsageLimitCut(record, cut)
   const published = context.readStatusSummary(ctx.sessionId)?.usageLimitContinue
   const resetsAt = usageLimitContinueResetForCut(published, limited)
-  if (!limited || resetsAt === undefined) {
+  if (!limited || resetsAt === undefined || switchedSinceCut(record, limited)) {
     return null
   }
   const until =

@@ -1,3 +1,4 @@
+import { AGENT_SESSION_AGENT_SWITCH_PRESENTATION } from '#shared/agent-session/conversation-context/agent-session-agent-switch'
 import type { AgentSessionLatestTurn } from '#shared/agent-session/agent-session-wire'
 import type {
   AgentJournalRenderItem,
@@ -57,6 +58,15 @@ export function queueUsageLimitApplies(
   latestTurn: AgentSessionLatestTurn | null | undefined,
   agent: AgentType
 ): boolean {
+  const cutId = (strict ?? unresolved)?.turnItemId
+  // A switch of agent or account after the cut leaves that limit behind, as the host decides too.
+  const switchedAt = rows.findLastIndex(
+    ({ body }) =>
+      body.kind === 'status' && body.presentation === AGENT_SESSION_AGENT_SWITCH_PRESENTATION
+  )
+  if (switchedAt > rows.findLastIndex(({ itemId }) => itemId === cutId)) {
+    return false
+  }
   if (strict) {
     return true
   }

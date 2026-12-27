@@ -172,7 +172,7 @@ it('lets a card for another account of the limited agent go before the reset', a
   chat.setEnabled(false)
   const mine = await actions.queue('on this account', { agent: 'codex', accountChoice: 'host' })
   const pick = await actions.queue('on B', { agent: 'codex', accountChoice: 'account-b' })
-  const { cards } = await publishedQueue(host, SESSION, { chatAgent: 'codex', chatAccount: 'host' })
+  const { cards } = await publishedQueue(host)
   expect(cards.map(({ leavesAccount }) => leavesAccount)).toEqual([undefined, true])
   expect(await actions.send(mine)).toBe(LIMITED)
   expect(await actions.send(pick)).toBe('done')

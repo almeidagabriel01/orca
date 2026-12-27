@@ -193,8 +193,7 @@ export async function completeContinue(
 /** The queue the host publishes and the cards both clients draw from it. */
 export async function publishedQueue(
   host: QueuedMessageTestRig['host'],
-  sessionId: string = SESSION,
-  chat: { chatAgent?: string; chatAccount?: string } = {}
+  sessionId: string = SESSION
 ) {
   const reply = await host.history({ sessionId, direction: 'tail' })
   if (!reply.ok) {
@@ -205,8 +204,7 @@ export async function publishedQueue(
   const draw = (seen: readonly AgentSessionQueuedMessage[]) =>
     projectQueuedMessageCards(seen, submissions, {
       agentWorking: working === true,
-      queuePaused: queuePause != null,
-      ...chat
+      queuePaused: queuePause != null
     })
   const cards = draw(messages)
   // An older app ignores the limit's mark.

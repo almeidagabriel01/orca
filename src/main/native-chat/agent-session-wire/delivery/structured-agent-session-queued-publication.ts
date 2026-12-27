@@ -1,3 +1,4 @@
+import { targetMovesAccount } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { restoreJournalSqlFailure } from '../../agent-session-journal/journal-sql-failure'
 import {
   QUEUED_MESSAGE_PAUSED_SEND_FAILED,
@@ -131,12 +132,7 @@ function computePublishedQueuedMessages(
       ...(returnedRejection ? { returnedRejection } : {}),
       ...(steers ? { steers: true as const } : {}),
       ...(publishTargetAgent && row.targetSelection
-        ? {
-            targetAgent: row.targetSelection.agent,
-            ...(row.targetSelection.accountChoice
-              ? { targetAccount: row.targetSelection.accountChoice }
-              : {})
-          }
+        ? { targetAgent: row.targetSelection.agent }
         : {})
     })
   }
@@ -246,6 +242,40 @@ async function publishedQueueRows(journal: AgentSessionJournal): Promise<ListMem
   return next
 }
 
+const accountMemos = new WeakMap<
+  AgentSessionQueuedMessage[],
+  { account: string; list: AgentSessionQueuedMessage[] }
+>()
+
+/** Marks the waiting cards for another account of the chat's agent; the same answer keeps one list. */
+function markLeavingAccount(memo: ListMemo, record: AgentSessionRecord | null): ListMemo {
+  if (!record || !isAgentSessionProviderSwitchReleased()) {
+    return memo
+  }
+  const account = `${record.provider}:${record.accountChoice ?? ''}`
+  let marked = accountMemos.get(memo.list)
+  if (marked?.account !== account) {
+    const leaving = new Set(
+      memo.rows
+        .filter(
+          (row) =>
+            row.state === 'waiting' &&
+            row.body.command === undefined &&
+            targetMovesAccount(record, row.targetSelection)
+        )
+        .map((row) => row.messageId)
+    )
+    const list = leaving.size
+      ? memo.list.map((card) =>
+          leaving.has(card.messageId) ? { ...card, leavesAccount: true as const } : card
+        )
+      : memo.list
+    marked = { account, list }
+    accountMemos.set(memo.list, marked)
+  }
+  return marked.list === memo.list ? memo : { ...memo, list: marked.list }
+}
+
 /** Compare presence first, including unknown reasons. */
 function sameQueuePause(
   previous: { reason?: string } | null,
@@ -262,8 +292,8 @@ export async function readQueuePublication(
   inLane = false
 ): Promise<QueuePublication | null> {
   const read = async () => {
-    const memo = await publishedQueueRows(journal)
-    const { rows: cardRows, pauses } = memo
+    const published = await publishedQueueRows(journal)
+    const { rows: cardRows, pauses } = published
     const personal = { queue: { cards: new Map(cardRows.map((row) => [row.messageId, row])) } }
     const limitCut = await queuePauseUsageLimitCut(journal, pauses, cardRows)
     // The input order indexes pending sends, so a held queue never rescans history.
@@ -299,6 +329,7 @@ export async function readQueuePublication(
         : journal.queuedMessages.editLeases.hasActiveLease()
           ? 'editing'
           : undefined
+    const memo = markLeavingAccount(published, record)
     const list = publishBatchBlock(memo, resumable !== null && !limitOnly, record, batchBlock)
     const queuedMessages = limitOnly && shown ? markLimitHeld(list, batchSourceLists) : list
     const previous = publications.get(journal)

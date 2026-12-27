@@ -321,12 +321,6 @@ it.each(withResets)(
       PASSES.map(() => 0)
     )
     expect(await chat.hostSubmissions()).toEqual([])
-    chat.at(2_000)
-    const queued = await chat.current.send('go on', 'queue-if-active').result
-    expect(queued).toMatchObject({ ok: true })
-    if (queued.ok && 'queued' in queued.value) {
-      expect(await chat.current.sendNow(queued.value.queued.messageId)).toMatchObject({ ok: true })
-    }
   }
 )
 
@@ -359,6 +353,28 @@ it.each(cases)(
       expect((await chat.current.handoff(card))?.handedOverAt).toBeDefined()
     )
     expect(await chat.sweep(PASSES)).toEqual(PASSES.map(() => 0))
+  }
+)
+
+// The old agent's limit says nothing about the one the chat moved to.
+it.each(cases)(
+  'a held message sends before the reset once a $kind switch from $start to $to lost its continue',
+  async ({ start, to, choice }) => {
+    const chat = await cutChat(start, RESET)
+    const mail = await chat.current.send('check the build', 'queue-if-active', {
+      internal: true,
+      from: { kind: 'agent', senders: [], orchestration: null }
+    }).result
+    if (!mail.ok || !('queued' in mail.value)) {
+      throw new Error('Expected mail to queue behind the failed turn')
+    }
+    const card = mail.value.queued.messageId
+    chat.at(1_000)
+    expect(await chat.switchTo(to, choice, true)).toMatchObject({ value: { continued: false } })
+    expect(await chat.current.sendNow(card)).toMatchObject({ ok: true })
+    await eventually(async () =>
+      expect((await chat.current.handoff(card))?.handedOverAt).toBeDefined()
+    )
   }
 )
 

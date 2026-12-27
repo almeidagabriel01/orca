@@ -205,6 +205,15 @@ export default function NewWorkspaceComposerCard(
     },
     [onNestedDialogOpenChange]
   )
+  // Counted as a nested dialog, so the composer's submit shortcut and Escape wait under it.
+  const copyQuestionOpen = props.cloudRun?.question.open === true
+  React.useEffect(() => {
+    if (!copyQuestionOpen) {
+      return
+    }
+    onNestedDialogOpenChange?.(true)
+    return () => onNestedDialogOpenChange?.(false)
+  }, [copyQuestionOpen, onNestedDialogOpenChange])
   const handleSetLocationClose = React.useCallback((): void => {
     setSetLocationOption(null)
     onNestedDialogOpenChange?.(false)

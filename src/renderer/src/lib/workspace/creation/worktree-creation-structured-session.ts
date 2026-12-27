@@ -127,8 +127,12 @@ export async function launchStructuredWorktreeSession(
     })
     return { ...settled, retainedInput: true, activation, primaryTabId }
   }
-  // Reuse composer-fixed route/delivery through retries; later host changes must not re-resolve this create.
   const cloudAgent = request.runInCloud ? cloudChatAgentFor(agent) : null
+  // An agent with no cloud must never run here instead.
+  if (request.runInCloud && !cloudAgent) {
+    return retainInput()
+  }
+  // Reuse composer-fixed route/delivery through retries; later host changes must not re-resolve this create.
   const plan = adoptAgentSessionLaunchVerdict({
     ...(cloudAgent ? { cloudAgent } : {}),
     route: args.agentLaunchRoute,

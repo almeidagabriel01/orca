@@ -14,7 +14,7 @@ import type {
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { agentChoicePending } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
-import React, { Suspense, useCallback, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import {
   useManageHostsSettingsAction,
   useManageProjectsSettingsAction
@@ -210,11 +210,19 @@ function QuickTabBody({
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
-  const pickerDraft =
+  const keptDraft =
     quickAgentPick.agent === quickAgent && quickAgentPick.contextKey === observation.contextKey
       ? quickAgentPick.draft
       : undefined
-  const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
+  const pickerDraft = useMemo(
+    () => (runsInCloud && keptDraft ? { ...keptDraft, surface: 'chat' as const } : keptDraft),
+    [keptDraft, runsInCloud]
+  )
+  const quickAgentSurface = runsInCloud
+    ? 'chat'
+    : quickAgentPick.agent === quickAgent
+      ? quickAgentPick.surface
+      : undefined
   const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
   // A cloud chat doesn't wait on what this computer's own agent offers.
   const createDisabled = formDisabled || (runsInCloud ? cloudRun.blocked : !launchSelection.ready)

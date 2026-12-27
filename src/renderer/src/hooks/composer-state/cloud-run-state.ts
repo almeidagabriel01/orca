@@ -95,7 +95,9 @@ export function useComposerCloudRun(
         repo: subject.repo,
         ...(finalBase ? { baseBranch: finalBase } : {})
       })
-      if (!result.ok) {
+      const shown = check.result?.ok === false ? check.result.problem : null
+      // The same notice the person already accepted stands for this base too.
+      if (!result.ok && JSON.stringify(result.problem) !== JSON.stringify(shown)) {
         throw new Error(
           translate(
             'cloudRunStart.baseChanged',
@@ -104,7 +106,7 @@ export function useComposerCloudRun(
         )
       }
     },
-    [subject]
+    [check.result, subject]
   )
   const blocked =
     selected &&

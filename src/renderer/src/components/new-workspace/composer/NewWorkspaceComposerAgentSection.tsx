@@ -1,7 +1,11 @@
 import React from 'react'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { listedAgentIds } from '../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
-import { agentPickerEntriesFromRows } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
+import {
+  agentPickerDraft as newAgentPickerDraft,
+  agentPickerEntriesFromRows,
+  type AgentPickerEntry
+} from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { ChevronDown, Settings2 } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
 import { CloudRunDetails } from '../cloud-run/CloudRunDetails'
@@ -11,6 +15,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
+
+const chatDraft = (entry: AgentPickerEntry) => newAgentPickerDraft(entry, 'chat')
 
 type NewWorkspaceComposerAgentSectionProps = Pick<
   NewWorkspaceComposerCardProps,
@@ -90,6 +96,14 @@ export function NewWorkspaceComposerAgentSection({
         : null,
     [cloud, model]
   )
+  // Cloud chats are chats, whatever surface this computer's Claude opens in.
+  const value = React.useMemo(
+    () =>
+      cloud && agentPickerDraft
+        ? { ...agentPickerDraft, surface: 'chat' as const }
+        : agentPickerDraft,
+    [agentPickerDraft, cloud]
+  )
   return (
     <>
       <div className="min-w-0 space-y-1" data-contextual-tour-target="workspace-creation-agent">
@@ -124,8 +138,9 @@ export function NewWorkspaceComposerAgentSection({
           selectAgentOnTab={cloud || undefined}
           triggerAccount={cloud && cloudRun ? cloudCheckAccountName(cloudRun.check) : undefined}
           agent={quickAgent}
-          value={agentPickerDraft}
-          cli={agentSurfaceRows?.selection.cli === true}
+          value={value}
+          draftForEntry={cloud ? chatDraft : undefined}
+          cli={!cloud && agentSurfaceRows?.selection.cli === true}
           getPendingEntries={pending ? getPendingEntries : undefined}
           setupDisabled={agentSetupDisabled}
           onTriggerEnter={createDisabled ? undefined : onCreate}

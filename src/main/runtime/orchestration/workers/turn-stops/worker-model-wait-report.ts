@@ -132,7 +132,7 @@ export function reportWorkerModelWait(
       }
       const recorded = db.workerProgress.recordWorkerProgress({
         dispatchId,
-        note: modelWaitRetryProgressNote(notice.lastSeen)
+        note: modelWaitRetryProgressNote(cloud ? undefined : notice.lastSeen)
       })
       notice.onRetryRecorded?.(() => {
         db.workerProgress.recordWorkerProgress({

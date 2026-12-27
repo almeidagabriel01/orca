@@ -116,7 +116,7 @@ export async function continueStructuredAgentSessionsAtLaunch(
       const cut = new Set(cuts.map(({ sessionId }) => sessionId))
       if (cuts.length > 0) {
         const followed = await followCloudChats(deps, deps.startedAt)
-        followed.forEach((sessionId) => cut.delete(sessionId))
+        handedOff(followed).forEach((sessionId) => cut.delete(sessionId))
       }
       return cut
     })
@@ -132,20 +132,32 @@ function handedOff({ continued }: RestartContinuationAnswer): Set<string> {
   return new Set(continued.flatMap((row) => (row.outcome === 'refused' ? [] : [row.sessionId])))
 }
 
+function continuedChats({ continued }: RestartContinuationAnswer): Set<string> {
+  return new Set(continued.flatMap((row) => (row.outcome === 'continued' ? [row.sessionId] : [])))
+}
+
 /** Reads the cloud sessions whose reader died again. It sends them nothing, so it needs nobody's
  *  leave. A reader that outlived Orca has no offer here, so no session ever gets two. */
 async function followCloudChats(
-  deps: StructuredAgentSessionLaunchContinuationDeps,
+  { restartResume }: Pick<StructuredAgentSessionLaunchContinuationDeps, 'restartResume'>,
   recordedSince: number
-): Promise<Set<string>> {
-  return handedOff(
-    await deps.restartResume.continueAfterRestart(
-      undefined,
-      STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
-      isCloudChatAgent,
-      { automatic: true, recordedSince }
-    )
-  )
+): Promise<RestartContinuationAnswer> {
+  const none = { resumed: [], continued: [] }
+  try {
+    // Named, so no other chat is opened for it.
+    const offered = await restartResume.list(isCloudChatAgent)
+    return offered.length === 0
+      ? none
+      : await restartResume.continueAfterRestart(
+          offered.map(({ sessionId }) => sessionId),
+          STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
+          isCloudChatAgent,
+          { automatic: true, recordedSince }
+        )
+  } catch (error) {
+    console.warn('[agent-session] reading cloud sessions again after a restart failed', error)
+    return none
+  }
 }
 
 async function continueColdChats(
@@ -203,8 +215,14 @@ async function continueColdChats(
   const unknownCut = () => (cutUnknown ? { cutUnknown: true as const } : {})
   try {
     if (!deps.resumeWorkOnRestart()) {
-      const cut = await cutByLastRun(await followCloudChats(deps, since ?? deps.startedAt))
-      return { continued: new Set(), automatic: false, cutByLastRun: cut, ...unknownCut() }
+      const followed = await followCloudChats(deps, since ?? deps.startedAt)
+      const cut = await cutByLastRun(handedOff(followed))
+      return {
+        continued: continuedChats(followed),
+        automatic: false,
+        cutByLastRun: cut,
+        ...unknownCut()
+      }
     }
     const answer = await deps.restartResume.continueAfterRestart(
       undefined,
@@ -214,11 +232,7 @@ async function continueColdChats(
       // unknown, only what this start itself recorded from a crash.
       { automatic: true, onReserved, recordedSince: since ?? deps.startedAt }
     )
-    const continued = new Set(
-      answer.continued.flatMap((outcome) =>
-        outcome.outcome === 'continued' ? [outcome.sessionId] : []
-      )
-    )
+    const continued = continuedChats(answer)
     const cut = await cutByLastRun(handedOff(answer))
     return { continued, answer, automatic: true, cutByLastRun: cut, ...unknownCut() }
   } finally {

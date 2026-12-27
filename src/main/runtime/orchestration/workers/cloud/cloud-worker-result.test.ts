@@ -58,17 +58,19 @@ it.skipIf(process.platform === 'win32')(
   'keeps every option of a cloud question one word of the item command',
   () => {
     const options = readCloudOptions(
-      "OPTIONS: old\nOPTIONS: it's fine'; touch pwned; ' | $(touch pwned) | `touch pwned` | a\u202eb | a\u202eb"
+      "OPTIONS: old\nOPTIONS: it's ’fine\"; touch pwned & ' | --force | $(touch pwned) | `touch pwned` | a\u202eb | a\u202eb"
     )
-    expect(options).toHaveLength(4)
+    expect(options).toHaveLength(5)
     const hint = formatBotItemReportHint(
       { number: 7, title: 'Ship it', status: 'working', doneMeans: null, asksWith: options },
       'orca'
     )
     const words = /--ask '<the question>'(.*?)\. The options are/s.exec(hint)?.[1] ?? ''
     const parsed = execFileSync('sh', ['-c', `printf '%s\\n' ${words}`], { encoding: 'utf8' })
-    expect(parsed.trimEnd().split('\n')).toEqual(options.flatMap((option) => ['--option', option]))
+    expect(parsed.trimEnd().split('\n')).toEqual(options.map((option) => `--option=${option}`))
     expect(parsed).not.toContain('\u202e')
+    // PowerShell also ends a word on typographic quotes, and has no `'\\''`.
+    expect(options.join('')).not.toMatch(/['"‘’‚‛&<>^]/)
   }
 )
 

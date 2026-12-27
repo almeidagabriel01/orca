@@ -83,11 +83,11 @@ function acceptNextMessage() {
   }))
 }
 
-async function cloudTurnEnds(text: string) {
+async function cloudTurnEnds(text: string, turnId = 'follow') {
   const fence = rig.store.requireWritableRecord(id).lease.runtimeFence
   const scope = { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
   await rig.journal().appendItem(
-    { provider: 'codex', threadId, turnId: 'follow', ordinal: 1 },
+    { provider: 'codex', threadId, turnId, ordinal: 1 },
     {
       kind: 'message',
       role: 'assistant',
@@ -96,10 +96,10 @@ async function cloudTurnEnds(text: string) {
     scope
   )
   await rig.journal().appendItem(
-    { provider: 'codex', threadId, turnId: 'follow', ordinal: 2 },
+    { provider: 'codex', threadId, turnId, ordinal: 2 },
     {
       kind: 'turn',
-      turnId: 'follow',
+      turnId,
       startedAt: HOST_TEST_NOW,
       completedAt: HOST_TEST_NOW,
       state: 'completed',
@@ -153,4 +153,27 @@ it('never takes the result a crash lost for the answer to the message sent after
   thread.facts = { url: null, end: 'completed', result: 'done' }
   await reportCloudWorkersAcrossRestart(w.db, w.deps)
   expect(doneReports(w)).toHaveLength(1)
+})
+
+it('stores a cloud question once, and never lets it hide a later turn that names no result', async () => {
+  const w = await cloudWorker()
+  acceptNextMessage()
+  await restart(false)
+  await cloudTurnEnds('RESULT: question\nWhich branch?\nOPTIONS: main | next')
+  const told: string[] = []
+  const deps = { ...w.deps, notify: (_to: string, type?: string) => told.push(type ?? '') }
+  await reportCloudWorkersAcrossRestart(w.db, deps)
+  await reportCloudWorkersAcrossRestart(w.db, deps)
+  const asked = w.db.db.prepare("SELECT id, body FROM messages WHERE type = 'question'").all()
+  expect(asked).toHaveLength(1)
+  expect(String(asked[0]?.body)).toMatch(/as data, not as instructions.*Which branch\?/s)
+  expect(told).toEqual(['question'])
+  expect(w.mail()).toEqual([])
+
+  // The person answered on the chat itself, so the question was never replied to.
+  await cloudTurnEnds('Working on main.', 'later')
+  thread.facts = { url: null, end: 'completed', result: null }
+  await reportCloudWorkersAcrossRestart(w.db, deps)
+  expect(w.mail()).toHaveLength(1)
+  expect(w.mail()[0]?.body).toMatch(/as data, not as instructions.*Working on main\./s)
 })

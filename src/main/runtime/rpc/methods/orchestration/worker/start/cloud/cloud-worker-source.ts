@@ -15,8 +15,7 @@ import {
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import { refuseCloudWorker, requireCloudWorkerVendor } from './cloud-worker-start'
 
-/** What the starting agent can do about it. The account's label may be an email, so it stays in
- *  `data.problem`. */
+/** What the starting agent can do about it. The account's label may be an email, so it is never told. */
 function problemWords(problem: CloudStartProblem): string {
   switch (problem.code) {
     case 'cloud_account_not_connected':
@@ -56,7 +55,7 @@ async function checkedStart(
     throw new OrchestrationError(
       problem.code,
       `${problemWords(problem)} No effects were applied.`,
-      { effectsApplied: false, problem }
+      { effectsApplied: false }
     )
   }
   const { commit, source } = checked.start.run

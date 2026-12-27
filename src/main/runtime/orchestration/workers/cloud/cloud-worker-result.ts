@@ -38,6 +38,13 @@ export function cloudWordsSinceLastMessage(): {
   }
 }
 
+/** No shell a bot uses may end a quoted word on these, or read them as an operator. */
+const inertInShells = (text: string): string =>
+  text
+    .replace(/['‘’‚‛]/g, 'ʼ')
+    .replace(/"/g, '”')
+    .replace(/[\s&<>^]+/g, ' ')
+
 /** The last `RESULT:` line, with the whole message it is in. No line is no result: cloud text is not
  *  guessed at. */
 export function readCloudWorkerResult(words: readonly string[]): CloudWorkerResult | null {
@@ -59,7 +66,7 @@ export function readCloudOptions(text: string): string[] {
   const listed = (OPTIONS_LINE.exec(line ?? '')?.[1] ?? '')
     .split('|')
     .map((option) =>
-      toSafeDisplayLine(option)
+      inertInShells(toSafeDisplayLine(option))
         .replace(/^[*_`\s]+|[*_`\s]+$/g, '')
         .slice(0, BOT_ITEM_ASK_LIMITS.label)
         .trim()

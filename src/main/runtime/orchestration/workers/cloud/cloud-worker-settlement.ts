@@ -35,12 +35,16 @@ type EndedCloudTurn = {
 /** What a cloud worker's ended turn means. `rest` says how the usual stop report should read. */
 type CloudWorkerTurn =
   | { kind: 'done' | 'question'; report: string; url: string | null }
-  | { kind: 'rest'; rest: Partial<Pick<WorkerRest, 'reason' | 'reportedFailure' | 'lastOutput'>> }
+  | {
+      kind: 'rest'
+      rest: Partial<Pick<WorkerRest, 'reason' | 'reportedFailure' | 'lastOutput'>>
+      unread?: true
+    }
 
 async function readCloudWorkerTurn(sessionId: string): Promise<CloudWorkerTurn> {
   const host = getStructuredAgentSessionHost()
   if (!host) {
-    return { kind: 'rest', rest: {} }
+    return { kind: 'rest', rest: {}, unread: true }
   }
   const reads = await host.journalReads(sessionId)
   const said = cloudWordsSinceLastMessage()
@@ -162,7 +166,7 @@ export async function reportCloudWorkerTurn(
   try {
     const turn = await readCloudWorkerTurn(sessionId).catch((error: unknown) => {
       console.warn('[orchestration] could not read a cloud worker turn', error)
-      return { kind: 'rest', rest: {} } satisfies CloudWorkerTurn
+      return { kind: 'rest', rest: {}, unread: true } satisfies CloudWorkerTurn
     })
     const open = chatWorkerDispatches(sessionId, db).some((row) => row.dispatch.id === dispatch.id)
     if (!open || !current()) {
@@ -174,6 +178,9 @@ export async function reportCloudWorkerTurn(
     }
     if (turn.kind === 'question') {
       askForCloudWorker(db, ended, turn, deps)
+    } else if (!turn.unread) {
+      // It went on without the answer; a question left open would hold back what this turn says.
+      db.questions.closeQuestionsForDispatch(dispatch.id)
     }
     const key = `turn:${turnId}`
     const rest: WorkerRest = {

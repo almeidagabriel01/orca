@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isCloudChatAgent, type CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import type { CloudRunSource } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import { workerStartOptions } from '../launch/worker-launch-observation'
@@ -12,9 +13,9 @@ export type CloudWorker = {
   startedBy: string
   /** The starting agent's own words, shown to the person. */
   why: string
-  repo: string
-  branch: string
+  /** The commit checked before the start. */
   commit: string
+  source: CloudRunSource
 }
 
 const Saved = lazyZodSchema(() =>
@@ -22,9 +23,9 @@ const Saved = lazyZodSchema(() =>
     agent: z.string().refine(isCloudChatAgent),
     startedBy: z.string(),
     why: z.string(),
-    repo: z.string(),
-    branch: z.string(),
-    commit: z.string()
+    commit: z.string(),
+    // Saved before copies existed: every run came from GitHub.
+    source: z.enum(['github', 'copy']).default('github')
   })
 )
 

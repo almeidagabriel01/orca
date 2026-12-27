@@ -4,16 +4,29 @@ import { isOpenBotItemStatus } from '../../../shared/bots/items/bot-items'
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import type { StructuredMailReportItem } from '../../runtime/orchestration/mailbox/structured-pointer/structured-mailbox-pointer-host-contract'
 import { currentCompletionReportDispatchId } from '../../runtime/orchestration/workers/reports/report-follow-up-action'
+import type { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
+import type { MessageRow } from '../../runtime/orchestration/db/orchestration-records'
+import { isCloudWorkerDispatch } from '../../runtime/orchestration/workers/cloud/cloud-worker'
+import { readCloudOptions } from '../../runtime/orchestration/workers/cloud/cloud-worker-result'
 import { dispatchItemUid } from './bot-item-dispatch-facts'
 import type { BotItemsRemote } from './bot-items-ops'
 
 const REPORT_ITEM_READ_TIMEOUT_MS = 2_000
 
+/** A cloud worker can't write its own item command, so its question carries one. */
+function cloudQuestionDispatchId(db: OrchestrationDb, message: MessageRow): string | undefined {
+  const asked = message.type === 'question' ? db.questions.getQuestionRaw(message.id) : undefined
+  return asked?.status === 'pending' && isCloudWorkerDispatch(db, asked.dispatch_id)
+    ? asked.dispatch_id
+    : undefined
+}
+
 /** Reads, from `items`' store, the open item a finished worker's report was started for, and where
  *  that item's work started. */
 export function botItemOfReport(items: { store(): BotItemsRemote }): StructuredMailReportItem {
   return async (db, message) => {
-    const dispatchId = currentCompletionReportDispatchId(db, message)
+    const asking = cloudQuestionDispatchId(db, message)
+    const dispatchId = asking ?? currentCompletionReportDispatchId(db, message)
     const uid = dispatchId ? dispatchItemUid(db, dispatchId) : null
     if (!uid) {
       return null
@@ -33,7 +46,8 @@ export function botItemOfReport(items: { store(): BotItemsRemote }): StructuredM
       title: item.title,
       status: item.status,
       doneMeans: item.doneMeans,
-      ...(startedIn ? { startedIn } : {})
+      ...(startedIn ? { startedIn } : {}),
+      ...(asking ? { asksWith: readCloudOptions(message.body) } : {})
     }
   }
 }

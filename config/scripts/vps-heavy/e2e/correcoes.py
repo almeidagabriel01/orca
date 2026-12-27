@@ -1,6 +1,7 @@
 """Congelamento de escopo herdado, move na faixa rápida e vaga rápida ociosa. Relógio falso, script real, estado em pasta temporária.
 Uso: python3 correcoes.py [caminho do vps-heavy]"""
 import json, os, signal, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from reserva import World, Clock, check, FAILED, SCRIPT  # noqa: E402

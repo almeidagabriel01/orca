@@ -2,12 +2,12 @@
 # Exclusividade por evidência, aprendizado por família e detector de ociosidade. Estado em pasta temporária, nunca a fila real.
 # Uso: bash medicao.sh [caminho do vps-heavy]   (bash 3.2: só sleep inteiro ou decimal, sem read -t fracionário)
 set -u
-SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/s/config $T/w; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
+SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d) || exit 1; mkdir -p $T/bin $T/s/config $T/w; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; S=$T/s; echo 4 > $C/max-jobs
 echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"strictAlone":true,"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3,"idleCaseS":4,"idleCaseFreeMB":100,"measureRx":"fakemeasure","strictRx":"lighthouse"}}' > $C/native.json
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $S/fake-brake.json
 echo 30000 > $S/fake-mem; echo 0.5 > $S/fake-cpu
-trap 'pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
+trap 'pkill -f "$T/" 2>/dev/null; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 F=0; ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; sleep 0.3; done; return 1; }
 J() { python3 - "$@" <<'PY'

@@ -1,6 +1,7 @@
 """Job movido leva as variáveis do pedido, ou fica na VPS; segredo e valor nunca saem. Sem rede: o `ssh` falso roda o lado do
 Mac aqui mesmo, com o ambiente vazio como num ssh de verdade. Uso: python3 mac-env.py [caminho do vps-heavy]"""
 import json, os, runpy, shutil, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

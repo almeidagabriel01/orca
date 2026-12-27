@@ -2,6 +2,7 @@
 Uso: python3 reserva.py [caminho do vps-heavy]            testes
      python3 reserva.py --sim <script antigo>             compara espera da medição e vazão com a regra antiga"""
 import contextlib, io, json, os, random, statistics, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

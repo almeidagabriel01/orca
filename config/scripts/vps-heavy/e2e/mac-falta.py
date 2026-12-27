@@ -2,6 +2,7 @@
 com a lista do que o Mac tem velha ou errada, com espelho sumido e com clone atrasado.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-falta.py [caminho do vps-heavy]"""
 import fcntl, json, os, runpy, shutil, socket, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

@@ -1,6 +1,7 @@
 """Rota ao Mac (20/12/2026): quem vai e quem fica pela lista fechada. Sem rede: o clone do Mac vem do cache da sonda.
 Uso: python3 mac-rota.py [caminho do vps-heavy]"""
 import json, os, runpy, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

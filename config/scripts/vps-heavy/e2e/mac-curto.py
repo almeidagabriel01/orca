@@ -2,6 +2,7 @@
 Sem rede: o `ssh` falso roda o lado do Mac aqui, com o estado do "Mac" em outra pasta.
 Uso: python3 mac-curto.py [caminho do vps-heavy]"""
 import json, os, re, runpy, shutil, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 from mac_passada import passada
 
@@ -328,6 +329,6 @@ if __name__ == "__main__":
     try: main(t, sys.argv[2])
     finally:
         subprocess.run(["pkill", "-f", f"{t}"], capture_output=True)
-        subprocess.run(["rm", "-rf", str(t)])
+        shutil.rmtree(t, ignore_errors=True)
     print("FALHAS: " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     sys.exit(1 if FAILED else 0)

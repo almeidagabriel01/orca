@@ -1,6 +1,7 @@
 """Sinal no wrapper com o job rodando: todos os processos do job terminam, e só então a vaga é solta.
 Uso: python3 sinal.py [caminho do vps-heavy] [regex dos casos]"""
 import json, os, re, shlex, shutil, signal, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

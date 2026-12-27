@@ -2,6 +2,7 @@
 com alguém esperando, põe CPUQuota no job culpado em vez de só barrar os outros. Estado temporário, relógio real.
 Uso: python3 cpu-teto.py [caminho do vps-heavy]   (as partes com systemd rodam só se `systemd-run --user` funcionar)"""
 import json, os, re, shutil, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 sys.dont_write_bytecode = True

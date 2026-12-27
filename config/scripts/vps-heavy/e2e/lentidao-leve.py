@@ -1,6 +1,7 @@
 """Lentidão medida, calma do freio, previsão, aviso de espera e Mac: sem carga, sem rede, sem tocar a fila real.
 Uso: python3 lentidao-leve.py [caminho do vps-heavy]   (um teste por item; o script antigo falha em todos)"""
 import contextlib, io, json, os, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

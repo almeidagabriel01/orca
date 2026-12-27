@@ -1,6 +1,7 @@
 """Controle e limpeza de docker exec: detecção, nunca ocioso, teto por contêiner, limpeza no stop/saída e no reap.
 Uso: python3 docker-exec.py [caminho do vps-heavy]"""
 import json, os, stat, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

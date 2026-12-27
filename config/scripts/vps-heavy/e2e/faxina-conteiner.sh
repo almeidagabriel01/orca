@@ -1,7 +1,7 @@
 #!/bin/bash
 # Faxina de contêiner de teste órfão, com docker e ss de mentira (nada real é tocado). Uso: bash faxina-conteiner.sh [caminho do vps-heavy]
 set -u
-SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/w $T/s/config $T/fake; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
+SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d) || exit 1; mkdir -p $T/bin $T/w $T/s/config $T/fake; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0; C=$T/s/config; cd $T/w; trap '[ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }; F=0
 echo '{"brake":{"enabled":false},"tune":{"reapEnabled":false,"boxProof":true}}' > $C/native.json; echo $T > $T/s/reap-scope; touch $T/s/reap-docker

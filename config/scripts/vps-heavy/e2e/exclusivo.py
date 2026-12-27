@@ -1,6 +1,7 @@
 """Exclusivo rodando: nada pesado nem simulador entra, por nenhum caminho. Exclusivo esperando: não fica atrás de jobs novos para sempre.
 Uso: python3 exclusivo.py [caminho do vps-heavy]"""
 import contextlib, io, json, os, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 import reserva
 from reserva import Clock, World, check

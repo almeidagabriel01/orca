@@ -17,7 +17,7 @@ export const OptionalWorkerLaunchPreference = lazyZodSchema(() =>
 )
 
 /** A cloud worker runs in the vendor's cloud on a copy of an existing workspace's pushed commit. */
-const NOT_WITH_CLOUD = ['on', 'terminal', 'account', 'model', 'effort'] as const
+const NOT_WITH_CLOUD = ['on', 'terminal', 'model', 'effort'] as const
 
 export const WorkerStartParams = lazyZodSchema(() =>
   z

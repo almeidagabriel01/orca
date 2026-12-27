@@ -80,7 +80,7 @@ export async function startWorker(
   const { params: startParams, accountChoice } =
     cloudParams.cloud === undefined
       ? resolveWorkerStartAccount(ctx, cloudParams)
-      : { params: cloudParams, accountChoice: undefined }
+      : { params: cloudParams, accountChoice: cloudParams.account }
   if (startParams.origin !== undefined && startParams.on) {
     throw new OrchestrationError(
       'invalid_argument',

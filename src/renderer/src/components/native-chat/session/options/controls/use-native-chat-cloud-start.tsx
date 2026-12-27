@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,7 +33,7 @@ import { errorMessage } from '../../../../../../../shared/errors/error-message'
 /** What a person must see before this chat starts a cloud session: asked when they move it there,
  *  and while a cloud chat that Claude has not answered still waits for their copy answer. */
 export function useNativeChatCloudStart({
-  target,
+  target: passedTarget,
   sessionId,
   worktreeId,
   inCloud
@@ -42,6 +49,12 @@ export function useNativeChatCloudStart({
 } {
   const t = useTranslate()
   const question = useCloudCopyQuestion()
+  // A new object for the same host would ask the host again on every render.
+  const environmentId = passedTarget.kind === 'environment' ? passedTarget.environmentId : null
+  const target = useMemo<RuntimeClientTarget>(
+    () => (environmentId === null ? { kind: 'local' } : { kind: 'environment', environmentId }),
+    [environmentId]
+  )
   const repoId = useAppStore((state) =>
     worktreeId ? state.getKnownWorktreeById(worktreeId)?.repoId : undefined
   )

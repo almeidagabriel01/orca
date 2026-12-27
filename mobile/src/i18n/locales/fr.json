@@ -11003,7 +11003,8 @@
       "lastRead_one": "La dernière lecture date d’il y a {{count}} minute.",
       "lastRead_other": "La dernière lecture date d’il y a {{count}} minutes.",
       "lastRead_many": "La dernière lecture date d’il y a {{count}} minutes.",
-      "mayStillRun": "La session tourne peut-être encore."
+      "mayStillRun": "La session tourne peut-être encore.",
+      "noFiles": "Les chats dans le cloud ne peuvent pas encore ouvrir les fichiers ou images de cet appareil ou de l’ordinateur. Retirez-les, puis renvoyez."
     },
     "list": {
       "unreadable": "Impossible de lire la session"

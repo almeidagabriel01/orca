@@ -37624,7 +37624,8 @@
     "settingTitle": "云端副本",
     "settingDescription": "这些账户可以为云端运行将本项目的副本发送给 Anthropic。关闭后，需要副本的新任务将无法启动。已发送的副本仍保留在 Anthropic。",
     "settingAccount": "Claude 账户",
-    "turnOff": "关闭"
+    "turnOff": "关闭",
+    "noFiles": "云端聊天暂时无法打开此电脑上的文件或图片。请移除后重新发送。"
   },
   "cloudRunResult": {
     "bring": "取回结果",

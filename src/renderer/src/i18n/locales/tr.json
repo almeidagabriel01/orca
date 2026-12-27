@@ -37440,7 +37440,8 @@
     "settingTitle": "Bulut kopyası",
     "settingDescription": "Bu hesaplar bulut çalıştırmaları için bu projenin bir kopyasını Anthropic’e gönderebilir. Birini kapatmak, kopya gerektiren yeni başlatmaları engeller. Gönderilmiş kopya Anthropic’te kalır.",
     "settingAccount": "Claude hesabı",
-    "turnOff": "Kapat"
+    "turnOff": "Kapat",
+    "noFiles": "Bulut sohbetleri bu bilgisayardaki dosya ve görselleri henüz açamıyor. Bunları kaldırıp yeniden gönderin."
   },
   "cloudRunResult": {
     "bring": "Sonucu getir",

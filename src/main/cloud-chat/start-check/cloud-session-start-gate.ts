@@ -11,7 +11,11 @@ import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-w
 import type { StructuredAgentSessionAdapter } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
-import { cloudStartSourcePath, saveCloudStartSource } from '../bridge/cloud-chat-start-source'
+import {
+  cloudCopyNeededPath,
+  cloudStartSourcePath,
+  saveCloudStartSource
+} from '../bridge/cloud-chat-start-source'
 import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
 import { readCloudChatThread } from '../launch/cloud-chat-thread-lookup'
 import { cloudRunAccountProblem } from './cloud-run-account-problem'
@@ -20,7 +24,7 @@ import { cloudStartSource } from './cloud-start-source'
 // ponytail: a sent message's rejection is plain English, like the bridge's own errors.
 function sentence(problem: CloudStartProblem): string {
   if (problem.code === 'cloud_copy_needs_owner') {
-    return 'Orca needs your OK before it sends a copy of this project to Anthropic from this account'
+    return 'Orca needs your OK before it sends a copy of this project to Anthropic from this account. Answer in this chat on the computer, then send again'
   }
   if (problem.code === 'cloud_origin_mismatch') {
     return `The base branch is on the remote \`${problem.remote}\`, and the cloud only uses \`origin\``
@@ -34,10 +38,10 @@ export type CloudSessionStartRefusal = (
   message: Pick<Message, 'body'>
 ) => Promise<string | null>
 
-/** Anywhere in the message: Orca may put its own context ahead of the person's words. */
+/** At the start of a block: Orca may put its own context, in blocks, ahead of the person's words. */
 function asksForNewSession({ body }: Pick<Message, 'body'>): boolean {
   return body.blocks.some(
-    (block) => block.type === 'text' && block.text.includes(CLOUD_NEW_SESSION_PREFIX)
+    (block) => block.type === 'text' && block.text.startsWith(CLOUD_NEW_SESSION_PREFIX)
   )
 }
 
@@ -52,7 +56,8 @@ export async function cloudSessionStartRefusal(
   if (!host || record?.provider !== 'claude-cloud') {
     return null
   }
-  if (!asksForNewSession(message) && (await readCloudChatThread(host, sessionId)).url) {
+  const fresh = asksForNewSession(message)
+  if (!fresh && (await readCloudChatThread(host, sessionId)).url) {
     return null
   }
   const { cloudRun: run, accountChoice, accountHome, location } = record
@@ -89,7 +94,10 @@ export async function cloudSessionStartRefusal(
     const threads = cloudChatThreadsDirectory(host.deps.journalDatabase.stateDirectory)
     await saveCloudStartSource(cloudStartSourcePath(threads, sessionId), {
       ...checked.source,
-      ...(checked.copy ? { copy: checked.copy } : {})
+      ...(checked.copy ? { copy: checked.copy } : {}),
+      ...(fresh ? { fresh } : {}),
+      briefCommit: run.commit,
+      copyNeededPath: cloudCopyNeededPath(threads, run.accountKey, worktree.path)
     })
     return null
   } catch (error) {

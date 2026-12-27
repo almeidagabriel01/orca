@@ -114,7 +114,10 @@ export function agentSwitchMarker(
   const toAccountLabel =
     accountLabel(change.provider, change.accountChoice) ??
     (change.accountChoice ? chosenLabel : undefined)
-  const fromAccountLabel = accountLabel(from.provider, from.accountChoice ?? null)
+  // Guests read this row, and the cloud's login is often the one the chat leaves.
+  const fromAccountLabel = isCloudChatAgent(change.provider)
+    ? undefined
+    : accountLabel(from.provider, from.accountChoice ?? null)
   const agentSwitch: AgentSessionAgentSwitchMark = {
     kind: change.kind,
     fromAgent: from.provider,

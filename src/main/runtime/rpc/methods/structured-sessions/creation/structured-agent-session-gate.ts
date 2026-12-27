@@ -80,7 +80,7 @@ export function requireAccountChoiceCaller(ctx: RpcContext): void {
 export function refuseAgentCloudChat(
   ctx: RpcContext,
   agent: string,
-  /** The chat's agent now: a guest's reply names it too, and starts nothing. */
+  /** The chat's agent now: a guest's reply names it too, and moves nothing. */
   current?: string | null
 ): void {
   if (!isCloudChatAgent(agent)) {

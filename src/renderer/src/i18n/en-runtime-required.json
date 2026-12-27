@@ -2295,6 +2295,9 @@
     "readyBody_one": "{{count}} file, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",
     "readyBody_other": "{{count}} files, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}."
   },
+  "cloudRunWorker": {
+    "followedAfterRestart": "Orca restarted. It is reading this cloud session again and sent it nothing."
+  },
   "codeHost": {
     "bitbucketConnect": {
       "accessTokenRequired": "Enter an access token.",
@@ -2993,9 +2996,9 @@
       },
       "state": {
         "empty": {
+          "readOnlySubtitle": "Ask {{value0}} to inspect code or explain output.",
           "subtitle": "Ask {{value0}} to inspect code, explain output, or make a change.",
-          "title": "Start a chat with {{value0}}",
-          "readOnlySubtitle": "Ask {{value0}} to inspect code or explain output."
+          "title": "Start a chat with {{value0}}"
         },
         "error": {
           "subtitle": "The transcript could not be read. Toggle back to the terminal to keep working.",

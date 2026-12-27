@@ -13,10 +13,14 @@ import {
   type StartCloudChatTurn
 } from '../bridge/cloud-chat-turn'
 import { asksToReadOnly } from '../bridge/cloud-chat-read-only'
-import type { CloudStartSource, CloudStartTicket } from '../bridge/cloud-chat-start-source'
+import {
+  noteCopyNeeded,
+  type CloudStartSource,
+  type CloudStartTicket
+} from '../bridge/cloud-chat-start-source'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { claudeCloudEventsReader, claudeCloudTool, readClaudeCloudNews } from './claude-cloud-reply'
-import { claudeCloudResult, withClaudeCloudCopyRules, withClaudeCloudRules } from './claude-cloud-rules'
+import { claudeCloudGoal, claudeCloudResult } from './claude-cloud-rules'
 import { claudeCloudFailure, saysNoSession, sendToClaudeCloudSession } from './claude-cloud-send'
 import { claudeCloudSessionUrl, namesClaudeCloudSession } from './claude-cloud-session-id'
 import { startClaudeCloudSession } from './claude-cloud-start'
@@ -82,25 +86,21 @@ export type ClaudeCloudChatProgram = ClaudeCloudProgram & {
   effort?: string
   /** What the host checked for this start; null when it checked none. */
   takeStartSource(): CloudStartTicket | null
-  /** Tells the host that only a copy of the code can start this chat. */
-  noteCopyNeeded(): void
   /** Asked before each message and each read. */
   accountProblem(): Promise<ClaudeCloudAccountProblem>
 }
 
-/** A new session leaves the old one and its place in it behind. Only the start of the message counts,
- *  so words quoted further in can't open one. */
+/** A new session leaves the old one and its place in it behind. The host decides, so words quoted in
+ *  the message can't open one. */
 function freshSession(input: CloudChatTurnInput): CloudChatTurnInput {
-  return input.text.startsWith(CLOUD_NEW_SESSION_PREFIX)
-    ? {
-        ...input,
-        threadId: null,
-        readTo: null,
-        unsettled: false,
-        seen: undefined,
-        text: input.text.slice(CLOUD_NEW_SESSION_PREFIX.length)
-      }
-    : input
+  return {
+    ...input,
+    threadId: null,
+    readTo: null,
+    unsettled: false,
+    seen: undefined,
+    text: input.text.replace(CLOUD_NEW_SESSION_PREFIX, '')
+  }
 }
 
 class ClaudeCloudTurn {
@@ -123,7 +123,8 @@ class ClaudeCloudTurn {
   constructor(
     private readonly program: ClaudeCloudChatProgram,
     private readonly input: CloudChatTurnInput,
-    private readonly signal: AbortSignal
+    private readonly signal: AbortSignal,
+    private readonly ticket: CloudStartTicket | null
   ) {
     this.readTo = input.readTo
   }
@@ -199,16 +200,18 @@ class ClaudeCloudTurn {
       this.input.onSent()
       return threadId
     }
-    const ticket = this.program.takeStartSource()
+    const ticket = this.ticket ?? this.program.takeStartSource()
     if (!ticket) {
       throw new CloudChatTurnError(
         'failed',
         'Orca didn’t check what this session would start from, so it sent nothing. Send the message again.'
       )
     }
-    const { copy, ...run } = ticket
+    const { copy, briefCommit } = ticket
+    const start = (run: CloudStartSource): Promise<string> =>
+      this.start(claudeCloudGoal(text, run, briefCommit), run.source === 'copy', cutOff.signal)
     try {
-      return await this.start(run, withClaudeCloudRules(text, run), cutOff.signal)
+      return await start({ source: ticket.source, commit: ticket.commit })
     } catch (error) {
       const needsCopy =
         error instanceof CloudChatTurnError && error.code === 'cloud_copy_needs_owner'
@@ -216,23 +219,22 @@ class ClaudeCloudTurn {
         throw error
       }
       if (!copy || cutOff.signal.aborted) {
-        this.program.noteCopyNeeded()
+        noteCopyNeeded(ticket.copyNeededPath)
         throw error
       }
       // Claude Code asked before it started anything. The owner allowed the copy, so the session is
       // told from its first words to hand its work back as a patch.
-      const next = withClaudeCloudCopyRules(text, { run, copy })
-      return this.start(next.run, next.goal, cutOff.signal)
+      return start({ source: 'copy', commit: copy })
     }
   }
 
-  private async start(run: CloudStartSource, goal: string, signal: AbortSignal): Promise<string> {
+  private async start(
+    { run, goal }: { run: CloudStartSource; goal: string },
+    copyAllowed: boolean,
+    signal: AbortSignal
+  ): Promise<string> {
     checkGoal(this.input.text, goal)
-    const sessionId = await startClaudeCloudSession(
-      { ...this.program, copyAllowed: run.source === 'copy' },
-      goal,
-      signal
-    )
+    const sessionId = await startClaudeCloudSession({ ...this.program, copyAllowed }, goal, signal)
     this.input.onThread(sessionId, run)
     this.input.onSent()
     return sessionId
@@ -448,8 +450,15 @@ class ClaudeCloudTurn {
 export function startClaudeCloudTurn(program: ClaudeCloudChatProgram): StartCloudChatTurn {
   return (input) => {
     const stopping = new AbortController()
+    const run = async (): Promise<CloudChatTurnEnd> => {
+      const ticket = input.text.includes(CLOUD_NEW_SESSION_PREFIX)
+        ? program.takeStartSource()
+        : null
+      const own = ticket?.fresh ? freshSession(input) : input
+      return new ClaudeCloudTurn(program, own, stopping.signal, ticket).run()
+    }
     return {
-      ended: new ClaudeCloudTurn(program, freshSession(input), stopping.signal).run(),
+      ended: run(),
       stop: () => stopping.abort()
     }
   }

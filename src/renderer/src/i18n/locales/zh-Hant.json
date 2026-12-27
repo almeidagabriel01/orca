@@ -37640,7 +37640,8 @@
     "settingTitle": "雲端副本",
     "settingDescription": "這些帳戶可以為雲端執行將本專案的副本傳送給 Anthropic。關閉後，需要副本的新工作將無法啟動。已傳送的副本仍保留在 Anthropic。",
     "settingAccount": "Claude 帳戶",
-    "turnOff": "關閉"
+    "turnOff": "關閉",
+    "noFiles": "雲端聊天目前無法開啟這部電腦上的檔案或圖片。請移除後重新傳送。"
   },
   "cloudRunResult": {
     "bring": "取回結果",

@@ -2,6 +2,7 @@ import { parseAgentSessionInteractionCommand } from '../../../../../../src/share
 import type { StructuredAgentSessionHostSupport } from '../../agent-session/mobile-structured-agent-session-host-support'
 import { useHostUpdateToast } from '../../../../host-update-notice/HostUpdateNotice'
 import { useCallback, useLayoutEffect, useRef } from 'react'
+import { cloudMissesFiles } from '../../../../../../src/shared/agent-launch/cloud/cloud-local-files'
 import { mobileStructuredAgentSessionWorking } from '../../agent-session/mobile-structured-agent-session-working'
 import { agentSessionVisibleFailureFacts } from '../../../../../../src/shared/agent-session/failures/agent-session-visible-failures'
 import { tuiAgentDisplayName } from '../../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
@@ -152,6 +153,16 @@ export function useMobileStructuredSendWithOutcome(args: {
       }
       const sendAttachments = attachments ?? []
       const hasAttachments = Boolean(sendAttachments.length || images?.length)
+      const next = (explicitTarget ?? a.targetSelection)?.agent ?? agent ?? ''
+      if (cloudMissesFiles(next, text, hasAttachments)) {
+        onSendError(
+          translate(
+            'cloudRun.chat.noFiles',
+            'Cloud chats can’t open files or images from this device or the computer yet. Remove them, then send again.'
+          )
+        )
+        return 'rejected'
+      }
       // Goal mode: the host sets the objective, or an agent-owned goal takes it as its own /goal.
       const objective = intent?.goal ? structuredAgentSessionGoalObjective(text) : null
       if (objective === '') {

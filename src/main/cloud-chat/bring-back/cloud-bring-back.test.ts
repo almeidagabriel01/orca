@@ -92,7 +92,6 @@ function chat(first: string, run: { source: string; commit: string } | undefined
     provider: 'claude-cloud',
     providerHandleChain: [{ handle: { nativeId: NATIVE_ID } }],
     location: { workspaceId: 'workspace' },
-    launchDirectory: null,
     accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: join(root, 'account') },
     cloudRun: {
       account: { label: 'me', source: 'active' },

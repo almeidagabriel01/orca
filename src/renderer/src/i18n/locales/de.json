@@ -37577,7 +37577,8 @@
     "settingTitle": "Cloud-Kopie",
     "settingDescription": "Diese Konten dürfen für Cloud-Läufe eine Kopie dieses Projekts an Anthropic senden. Das Deaktivieren blockiert neue Starts, die eine Kopie brauchen. Eine bereits gesendete Kopie bleibt bei Anthropic.",
     "settingAccount": "Claude-Konto",
-    "turnOff": "Deaktivieren"
+    "turnOff": "Deaktivieren",
+    "noFiles": "Cloud-Chats können noch keine Dateien oder Bilder von diesem Computer öffnen. Entferne sie und sende erneut."
   },
   "cloudRunResult": {
     "bring": "Ergebnis holen",

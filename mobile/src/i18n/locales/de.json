@@ -10790,7 +10790,8 @@
       "newSession": "Neue Sitzung starten",
       "lastRead_one": "Zuletzt gelesen vor {{count}} Minute.",
       "lastRead_other": "Zuletzt gelesen vor {{count}} Minuten.",
-      "mayStillRun": "Die Sitzung läuft möglicherweise noch."
+      "mayStillRun": "Die Sitzung läuft möglicherweise noch.",
+      "noFiles": "Cloud-Chats können noch keine Dateien oder Bilder von diesem Gerät oder dem Computer öffnen. Entferne sie und sende erneut."
     },
     "list": {
       "unreadable": "Sitzung kann nicht gelesen werden"

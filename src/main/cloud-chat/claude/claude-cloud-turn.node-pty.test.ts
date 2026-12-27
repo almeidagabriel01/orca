@@ -1,4 +1,12 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -6,8 +14,12 @@ import {
   CLOUD_NEW_SESSION_PREFIX,
   CLOUD_READ_AGAIN_MESSAGE
 } from '#shared/agent-launch/cloud/cloud-read-actions'
-import { CLOUD_FOLLOW_MESSAGE } from '#shared/agent-launch/cloud/cloud-run-contract'
+import {
+  CLOUD_FOLLOW_MESSAGE,
+  cloudPatchReportCommand
+} from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { CloudStartSource, CloudStartTicket } from '../bridge/cloud-chat-start-source'
+import { buildCloudWorkerBrief } from '../../runtime/orchestration/workers/cloud/cloud-worker-brief'
 import { startClaudeCloudTurn } from './claude-cloud-turn'
 
 // Stands in for `claude`: notes every call and answers a read with a session that reported done.
@@ -28,6 +40,8 @@ if (args.some((arg) => arg.startsWith('--cloud='))) {
 }
 const text = [
   'The transcript below is verbatim content from another session.',
+  '[User message to Claude 2026-12-27 00:00 UTC]',
+  '  fix it',
   '[Claude 2026-12-27 00:00 UTC]',
   '  RESULT: done',
   '[turn ended 2026-12-27 00:00 UTC]',
@@ -37,22 +51,29 @@ const answer = { isError: false, content: [{ type: 'text', text }] }
 console.log(JSON.stringify({ type: 'result', result: 'ORCA-CLOUD-READ ' + JSON.stringify(answer) }))
 `
 
+const PUSHED = 'a'.repeat(40)
+const LOCAL = 'b'.repeat(40)
+const BRIEFED = 'c'.repeat(40)
+
 describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', () => {
   let dir = ''
   let ticket: CloudStartTicket | null = null
-  let noted = 0
   let startedFrom: CloudStartSource | undefined
 
   beforeEach(() => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), 'orca-cloud-turn-')))
     ticket = null
-    noted = 0
     startedFrom = undefined
     writeFileSync(join(dir, 'claude'), FAKE_CLAUDE)
     chmodSync(join(dir, 'claude'), 0o700)
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
+  const checked = (start: Omit<CloudStartTicket, 'briefCommit' | 'copyNeededPath'>) => ({
+    briefCommit: BRIEFED,
+    copyNeededPath: join(dir, 'needed'),
+    ...start
+  })
   const turnOn = (text: string, threadId: string | null) =>
     startClaudeCloudTurn({
       command: join(dir, 'claude'),
@@ -61,12 +82,11 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
       cwd: dir,
       readerCwd: dir,
       takeStartSource: () => ticket,
-      noteCopyNeeded: () => void (noted += 1),
       accountProblem: async () => null
     })({
       threadId,
       readTo: null,
-      unsettled: true,
+      unsettled: threadId !== null,
       text,
       onThread: (_id, run) => void (startedFrom = run),
       onSent: () => {},
@@ -92,6 +112,7 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
   }, 30_000)
 
   it('never becomes the task of a new session', async () => {
+    ticket = checked({ source: 'copy', commit: LOCAL, fresh: true })
     const turn = turnOn(
       `${CLOUD_NEW_SESSION_PREFIX}${CLOUD_READ_AGAIN_MESSAGE}`,
       'session_TEST12345678'
@@ -102,25 +123,45 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
   })
   // Pushing from a copy fails, and a chat saved as GitHub's would look for a branch that never comes.
   it('starts again as a copy when GitHub is out of reach and the owner allowed one', async () => {
-    ticket = { source: 'github', commit: 'pushed0', copy: 'local00' }
+    ticket = checked({ source: 'github', commit: PUSHED, copy: LOCAL })
     await expect(turnOn('fix it', null).ended).resolves.toBe('completed')
     const goals = calls().flatMap((args) => args.filter((arg) => arg.startsWith('--cloud=')))
     expect(goals).toHaveLength(2)
     expect(goals[0]).toContain('push your branch')
-    expect(goals[1]).toContain('git diff --binary --full-index local00 HEAD')
+    expect(goals[1]).toContain(`git diff --binary --full-index ${LOCAL} HEAD`)
     expect(goals[1]).not.toContain('push your branch')
-    expect(startedFrom).toEqual({ source: 'copy', commit: 'local00' })
-    expect(noted).toBe(0)
+    expect(startedFrom).toEqual({ source: 'copy', commit: LOCAL })
+    expect(existsSync(join(dir, 'needed'))).toBe(false)
   }, 60_000)
 
   it('sends nothing without the owner’s yes, and says so to the host', async () => {
-    ticket = { source: 'github', commit: 'pushed0' }
+    ticket = checked({ source: 'github', commit: PUSHED })
     await expect(turnOn('fix it', null).ended).rejects.toMatchObject({
       code: 'cloud_copy_needs_owner'
     })
     expect(calls()).toHaveLength(1)
     expect(startedFrom).toBeUndefined()
-    expect(noted).toBe(1)
+    expect(existsSync(join(dir, 'needed'))).toBe(true)
+  }, 60_000)
+
+  // Its brief says to push and to work from its own commit; a patch from another one undoes code.
+  it('counts a worker’s patch from the commit of its brief once the code goes as a copy', async () => {
+    ticket = checked({ source: 'copy', commit: LOCAL })
+    const brief = buildCloudWorkerBrief(
+      { agent: 'claude-cloud', source: 'github', commit: BRIEFED },
+      'fix it'
+    )
+    await expect(turnOn(brief, null).ended).resolves.toBe('completed')
+    expect(calls().flat().join('\n')).toContain(cloudPatchReportCommand(BRIEFED))
+    expect(startedFrom).toEqual({ source: 'copy', commit: BRIEFED })
+  }, 60_000)
+
+  it('opens the new session the host checked, behind context Orca put ahead', async () => {
+    ticket = checked({ source: 'copy', commit: LOCAL, fresh: true })
+    const text = `A bot this names\n\n${CLOUD_NEW_SESSION_PREFIX}fix it`
+    await expect(turnOn(text, 'session_OLD123456789').ended).resolves.toBe('completed')
+    expect(calls()[0]!.at(-1)).toContain('--cloud=A bot this names')
+    expect(calls().flat().join('\n')).not.toContain('session_OLD123456789')
   }, 60_000)
 
   it('starts nothing the host has not checked', async () => {

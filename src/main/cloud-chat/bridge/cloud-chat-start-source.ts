@@ -17,22 +17,28 @@ export function parseCloudStartSource(saved: unknown): CloudStartSource | null {
     : null
 }
 
-/** What the host checked for one start. `copy` is the commit a copy would start from, only when the
- *  owner allowed one: Claude Code may need it although the code is on GitHub. */
-export type CloudStartTicket = CloudStartSource & { copy?: string }
+/** What the host checked for one start. */
+export type CloudStartTicket = CloudStartSource & {
+  /** The commit a copy would start from, only when the owner allowed one: Claude Code may need it
+   *  although the code is on GitHub. */
+  copy?: string
+  /** The commit the chat was made on, which a worker's brief names. */
+  briefCommit: string
+  /** The person asked to leave the chat's session for a new one. */
+  fresh?: true
+  /** Where the bridge notes that only a copy can start this chat. */
+  copyNeededPath: string
+}
 
 /** Where the host leaves what it checked for the next session of the chat `sessionId`. */
 export function cloudStartSourcePath(directory: string, sessionId: string): string {
   return join(directory, `${encodeURIComponent(sessionId)}.start`)
 }
 
-export async function saveCloudStartSource(
-  path: string,
-  { source, commit, copy }: CloudStartTicket
-): Promise<void> {
+export async function saveCloudStartSource(path: string, ticket: CloudStartTicket): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 })
   const next = `${path}.${process.pid}.tmp`
-  await writeFile(next, JSON.stringify({ source, commit, copy }), { mode: 0o600 })
+  await writeFile(next, JSON.stringify(ticket), { mode: 0o600 })
   await rename(next, path)
 }
 
@@ -51,7 +57,18 @@ export function takeCloudStartSource(path: string): CloudStartTicket | null {
     const saved: unknown = JSON.parse(readFileSync(taken, 'utf8'))
     const start = parseCloudStartSource(saved)
     const copy = jsonField(saved, 'copy')
-    return start && { ...start, ...(typeof copy === 'string' ? { copy } : {}) }
+    const briefCommit = jsonField(saved, 'briefCommit')
+    const copyNeededPath = jsonField(saved, 'copyNeededPath')
+    if (!start || typeof briefCommit !== 'string' || typeof copyNeededPath !== 'string') {
+      return null
+    }
+    return {
+      ...start,
+      briefCommit,
+      copyNeededPath,
+      ...(typeof copy === 'string' ? { copy } : {}),
+      ...(jsonField(saved, 'fresh') === true ? { fresh: true as const } : {})
+    }
   } finally {
     rmSync(taken, { force: true })
   }
@@ -60,16 +77,16 @@ export function takeCloudStartSource(path: string): CloudStartTicket | null {
 /** How long Orca asks about a copy after Claude Code did. The account may get access meanwhile. */
 const COPY_NEEDED_MS = 15 * 60_000
 
-function copyNeededPath(directory: string, accountKey: string, folder: string): string {
+export function cloudCopyNeededPath(directory: string, accountKey: string, folder: string): string {
   const name = createHash('sha256').update(`${accountKey}\0${folder}`).digest('hex')
   return join(directory, `${name}.copy-needed`)
 }
 
-/** Claude Code couldn't get `folder` from GitHub on this login. Only it can tell, so the host's next
+/** Claude Code couldn't get the code from GitHub on this login. Only it can tell, so the host's next
  *  check asks the owner about a copy. */
-export function noteCopyNeeded(directory: string, accountKey: string, folder: string): void {
-  mkdirSync(directory, { recursive: true, mode: 0o700 })
-  writeFileSync(copyNeededPath(directory, accountKey, folder), '', { mode: 0o600 })
+export function noteCopyNeeded(path: string): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  writeFileSync(path, '', { mode: 0o600 })
 }
 
 export async function copyWasNeeded(
@@ -77,6 +94,6 @@ export async function copyWasNeeded(
   accountKey: string,
   folder: string
 ): Promise<boolean> {
-  const noted = await stat(copyNeededPath(directory, accountKey, folder)).catch(() => null)
+  const noted = await stat(cloudCopyNeededPath(directory, accountKey, folder)).catch(() => null)
   return noted !== null && Date.now() - noted.mtimeMs < COPY_NEEDED_MS
 }

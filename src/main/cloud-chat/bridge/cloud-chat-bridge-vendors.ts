@@ -3,7 +3,7 @@ import { applyClaudeEnvPatch } from '../../claude-accounts/runtime-auth/environm
 import { startClaudeCloudTurn } from '../claude/claude-cloud-turn'
 import { startCodexCloudTurn } from '../codex/codex-cloud-turn'
 import { cloudRunAccountProblem } from '../start-check/cloud-run-account-problem'
-import { noteCopyNeeded, takeCloudStartSource } from './cloud-chat-start-source'
+import { takeCloudStartSource } from './cloud-chat-start-source'
 import type { CloudChatBridgeChat } from './cloud-chat-bridge-args'
 import type { StartCloudChatTurn } from './cloud-chat-turn'
 
@@ -29,8 +29,6 @@ export const CLOUD_CHAT_VENDORS: Record<CloudChatAgent, CloudChatVendor> = {
       env,
       readerCwd: stateDirectory,
       takeStartSource: () => takeCloudStartSource(program.startSourcePath),
-      noteCopyNeeded: () =>
-        noteCopyNeeded(stateDirectory, env.ORCA_CLOUD_ACCOUNT_KEY ?? '', program.cwd),
       // Without a key no login matches, so a chat that never started in the cloud touches nothing.
       accountProblem: () =>
         cloudRunAccountProblem(env.CLAUDE_CONFIG_DIR, env.ORCA_CLOUD_ACCOUNT_KEY ?? '')

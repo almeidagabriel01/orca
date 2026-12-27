@@ -39261,7 +39261,8 @@
     "settingTitle": "Cópia na nuvem",
     "settingDescription": "Estas contas podem enviar uma cópia deste projeto para a Anthropic nas execuções na nuvem. Desativar uma impede novos inícios que precisem de cópia. Uma cópia já enviada continua na Anthropic.",
     "settingAccount": "Conta do Claude",
-    "turnOff": "Desativar"
+    "turnOff": "Desativar",
+    "noFiles": "Os chats na nuvem ainda não abrem arquivos nem imagens deste computador. Remova-os e envie de novo."
   },
   "cloudRunResult": {
     "bring": "Trazer resultado",

@@ -144,7 +144,8 @@ export async function createQueuedMessageTestRig(
       ...fields,
       body,
       ...(options?.internal ? {} : { userSend: true as const }),
-      ...(options?.personsMessage ? { personsMessage: true as const } : {})
+      ...(options?.personsMessage ? { personsMessage: true as const } : {}),
+      ...(options?.withoutPick ? { withoutPick: true as const } : {})
     })
     return { id: clientOperationId, result }
   }

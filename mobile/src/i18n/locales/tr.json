@@ -10558,7 +10558,8 @@
       "newSession": "Yeni oturum başlat",
       "lastRead_one": "Son okuma {{count}} dakika önceydi.",
       "lastRead_other": "Son okuma {{count}} dakika önceydi.",
-      "mayStillRun": "Oturum hâlâ çalışıyor olabilir."
+      "mayStillRun": "Oturum hâlâ çalışıyor olabilir.",
+      "noFiles": "Bulut sohbetleri bu cihazdaki veya bilgisayardaki dosya ve görselleri henüz açamıyor. Bunları kaldırıp yeniden gönderin."
     },
     "list": {
       "unreadable": "Oturum okunamıyor"

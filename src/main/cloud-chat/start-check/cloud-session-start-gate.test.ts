@@ -55,7 +55,10 @@ beforeEach(() => {
     }
   }
   host.current = {
-    deps: { journalDatabase: { stateDirectory: root }, store: { getRecord: () => record } }
+    deps: {
+      journalDatabase: { stateDirectory: root },
+      store: { getRecord: () => record, getConversation: () => record }
+    }
   }
 })
 
@@ -90,8 +93,7 @@ describe('the cloud start gate on a chat already in the cloud', () => {
   }
 
   /** What the bridge finds when it goes to start the session. */
-  const ticket = () =>
-    takeCloudStartSource(cloudStartSourcePath(join(root, 'cloud-chats'), 'chat'))
+  const ticket = () => takeCloudStartSource(cloudStartSourcePath(join(root, 'cloud-chats'), 'chat'))
 
   it('starts no new session once the copy is not allowed', async () => {
     const result = await send('denied', `${CLOUD_NEW_SESSION_PREFIX}fix it`)
@@ -115,7 +117,13 @@ describe('the cloud start gate on a chat already in the cloud', () => {
     expect(dispatched).toHaveBeenCalledTimes(1)
     // The commit of now, not the `abc` its chat was created with, and good for one start.
     const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: join(root, 'repo') })
-    expect(ticket()).toEqual({ source: 'copy', commit: commit.toString().trim() })
+    expect(ticket()).toEqual({
+      source: 'copy',
+      commit: commit.toString().trim(),
+      fresh: true,
+      briefCommit: 'abc',
+      copyNeededPath: expect.stringContaining(join(root, 'cloud-chats'))
+    })
     expect(ticket()).toBeNull()
   })
 })

@@ -37557,7 +37557,8 @@
     "settingTitle": "클라우드 사본",
     "settingDescription": "이 계정들은 클라우드 실행을 위해 이 프로젝트의 사본을 Anthropic에 보낼 수 있습니다. 끄면 사본이 필요한 새 실행이 차단됩니다. 이미 보낸 사본은 Anthropic에 남습니다.",
     "settingAccount": "Claude 계정",
-    "turnOff": "끄기"
+    "turnOff": "끄기",
+    "noFiles": "클라우드 채팅은 아직 이 컴퓨터의 파일이나 이미지를 열 수 없습니다. 제거한 후 다시 보내세요."
   },
   "cloudRunResult": {
     "bring": "결과 가져오기",

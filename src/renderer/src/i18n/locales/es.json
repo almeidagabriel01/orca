@@ -38243,7 +38243,8 @@
     "settingTitle": "Copia en la nube",
     "settingDescription": "Estas cuentas pueden enviar una copia de este proyecto a Anthropic para ejecuciones en la nube. Desactivar una bloquea los nuevos inicios que necesiten copia. Una copia ya enviada permanece en Anthropic.",
     "settingAccount": "Cuenta de Claude",
-    "turnOff": "Desactivar"
+    "turnOff": "Desactivar",
+    "noFiles": "Los chats en la nube aún no pueden abrir archivos ni imágenes de este equipo. Quítalos y vuelve a enviar."
   },
   "cloudRunResult": {
     "bring": "Traer resultado",

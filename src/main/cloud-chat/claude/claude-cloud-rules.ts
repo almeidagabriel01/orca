@@ -21,14 +21,8 @@ const OUTCOME_LINES = CLOUD_RESULT_OUTCOMES.map(
   (outcome) => `${CLOUD_RESULT_LABEL} ${outcome}`
 ).join('\n')
 
-/** A chat a person opened gets the rules a worker's brief carries; a brief already has them. */
-export function withClaudeCloudRules(
-  task: string,
-  run: CloudStartSource
-): string {
-  if (task.includes(OUTCOME_LINES)) {
-    return task
-  }
+/** A chat a person opened gets the rules a worker's brief carries. */
+function withRules(task: string, run: CloudStartSource): string {
   return `${task}
 
 Rules for this cloud session:
@@ -44,20 +38,26 @@ For ${CLOUD_RESULT_LABEL} question, also add one line with the choices, exactly 
 ${CLOUD_OPTIONS_LABEL} first choice | second choice`
 }
 
-/** The start whose code turned out to go as a copy. A worker's brief already told it to push and which
- *  commit to work from, so its patch counts from that commit and the push is taken back. */
-export function withClaudeCloudCopyRules(
+/** What a session is told and how its result comes back. A worker's brief already says how, and
+ *  counts from `briefCommit`; the code may since go another way than it did when it was written. */
+export function claudeCloudGoal(
   task: string,
-  { run, copy }: { run: CloudStartSource; copy: string }
+  run: CloudStartSource,
+  briefCommit: string
 ): { run: CloudStartSource; goal: string } {
-  const brief = task.includes(OUTCOME_LINES)
-  const copied: CloudStartSource = { source: 'copy', commit: brief ? run.commit : copy }
-  return {
-    run: copied,
-    goal: brief
-      ? `${task}\n\nThis session runs on a copy of the code, not on GitHub. Whatever is said above about pushing doesn't count:\n${handBack(copied)}`
-      : withClaudeCloudRules(task, copied)
+  if (!task.includes(OUTCOME_LINES)) {
+    return { run, goal: withRules(task, run) }
   }
+  const patch: CloudStartSource = { source: 'copy', commit: briefCommit }
+  if (task.includes(cloudPatchReportCommand(briefCommit))) {
+    return { run: patch, goal: task }
+  }
+  return run.source === 'github'
+    ? { run, goal: task }
+    : {
+        run: patch,
+        goal: `${task}\n\nThis session runs on a copy of the code, not on GitHub. Whatever is said above about pushing doesn't count:\n${handBack(patch)}`
+      }
 }
 
 const RESULT_LINE = new RegExp(

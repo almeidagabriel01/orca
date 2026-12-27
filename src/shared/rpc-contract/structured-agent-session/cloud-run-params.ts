@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
-const Name = z.string().trim().min(1).max(512)
+const Name = lazyZodSchema(() => z.string().trim().min(1).max(512))
 
 /** Where the run would start: a workspace that exists, or a base branch for a new one. */
 export const CloudStartCheckParams = lazyZodSchema(() =>

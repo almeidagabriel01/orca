@@ -10780,7 +10780,8 @@
       "newSession": "새 세션 시작",
       "lastRead_one": "마지막으로 읽은 것은 {{count}}분 전입니다.",
       "lastRead_other": "마지막으로 읽은 것은 {{count}}분 전입니다.",
-      "mayStillRun": "세션이 아직 실행 중일 수 있습니다."
+      "mayStillRun": "세션이 아직 실행 중일 수 있습니다.",
+      "noFiles": "클라우드 채팅은 아직 이 기기나 컴퓨터의 파일이나 이미지를 열 수 없습니다. 제거한 후 다시 보내세요."
     },
     "list": {
       "unreadable": "세션을 읽을 수 없음"

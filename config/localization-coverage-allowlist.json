@@ -483,5 +483,19 @@
     "dynamic": false,
     "count": 1,
     "reason": "Shape of a deep link, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/native-chat/session/options/controls/use-native-chat-cloud-start.tsx",
+    "kind": "jsx-text",
+    "text": "Claude Cloud",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/repository/RepositoryCloudCopySection.tsx",
+    "kind": "jsx-attribute:keywords",
+    "text": "Claude Cloud",
+    "dynamic": false,
+    "count": 1
   }
 ]

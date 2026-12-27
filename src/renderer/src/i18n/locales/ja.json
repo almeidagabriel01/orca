@@ -37537,7 +37537,8 @@
     "settingTitle": "クラウドへのコピー",
     "settingDescription": "これらのアカウントは、クラウド実行のためにこのプロジェクトのコピーを Anthropic に送信できます。オフにすると、コピーが必要な新しい実行はできなくなります。送信済みのコピーは Anthropic に残ります。",
     "settingAccount": "Claude アカウント",
-    "turnOff": "オフにする"
+    "turnOff": "オフにする",
+    "noFiles": "クラウドのチャットは、このコンピューターのファイルや画像をまだ開けません。削除してから、もう一度送信してください。"
   },
   "cloudRunResult": {
     "bring": "結果を取り込む",

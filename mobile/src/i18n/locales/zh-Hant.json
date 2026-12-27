@@ -10797,7 +10797,8 @@
       "newSession": "開始新工作階段",
       "lastRead_one": "上次讀取是 {{count}} 分鐘前。",
       "lastRead_other": "上次讀取是 {{count}} 分鐘前。",
-      "mayStillRun": "工作階段可能仍在執行。"
+      "mayStillRun": "工作階段可能仍在執行。",
+      "noFiles": "雲端聊天目前無法開啟這部裝置或電腦上的檔案或圖片。請移除後重新傳送。"
     },
     "list": {
       "unreadable": "無法讀取工作階段"

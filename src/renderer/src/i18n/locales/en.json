@@ -77,7 +77,8 @@
     "settingTitle": "Cloud copy",
     "settingDescription": "These accounts may send a copy of this project to Anthropic for cloud runs. Turning one off blocks new runs that need a copy. A copy already sent stays with Anthropic.",
     "settingAccount": "Claude account",
-    "turnOff": "Turn off"
+    "turnOff": "Turn off",
+    "noFiles": "Cloud chats can’t open files or images from this computer yet. Remove them, then send again."
   },
   "cloudRunAccount": {
     "notConnectedTitle": "{{account}} isn’t connected",

@@ -31,7 +31,7 @@ import type { RuntimeClientTarget } from '../../../../../../../shared/remote-run
 import { errorMessage } from '../../../../../../../shared/errors/error-message'
 
 /** What a person must see before this chat starts a cloud session: asked when they move it there,
- *  and while a cloud chat that Claude has not answered still waits for their copy answer. */
+ *  and after a send that started no session because their copy answer is missing. */
 export function useNativeChatCloudStart({
   target: passedTarget,
   sessionId,
@@ -114,13 +114,25 @@ export function useNativeChatCloudStart({
   const latestPrompt = useSyncExternalStore(subscribe, () =>
     sessionId ? feed.getSnapshot().get(sessionId)?.latestPrompt : undefined
   )
-  const answered = useSyncExternalStore(subscribe, () =>
-    Boolean(sessionId && feed.getSnapshot().get(sessionId)?.lastAssistantMessage)
+  // Only a turn that is over tells that Claude Code, not the host, found out it needs a copy.
+  const status = useSyncExternalStore(subscribe, () =>
+    sessionId ? feed.getSnapshot().get(sessionId)?.status : undefined
   )
+  const hasSession = useSyncExternalStore(subscribe, () => {
+    const cloud = sessionId ? feed.getSnapshot().get(sessionId)?.cloud : undefined
+    return Boolean(cloud?.url && !cloud.sessionMissing)
+  })
   const asking = useRef(false)
   useEffect(() => {
     // The host refuses the message itself; this puts Orca's own question where the person is.
-    if (!inCloud || answered || !repoId || !worktreeId || asking.current) {
+    if (
+      !inCloud ||
+      hasSession ||
+      status === 'working' ||
+      !repoId ||
+      !worktreeId ||
+      asking.current
+    ) {
       return
     }
     const subject = { target, repo: `id:${repoId}`, worktree: `id:${worktreeId}` }
@@ -140,7 +152,7 @@ export function useNativeChatCloudStart({
       .finally(() => {
         asking.current = false
       })
-  }, [answered, ask, inCloud, latestPrompt, repoId, target, worktreeId])
+  }, [ask, hasSession, inCloud, latestPrompt, repoId, status, target, worktreeId])
 
   const dialogs = (
     <>

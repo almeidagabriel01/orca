@@ -10790,7 +10790,8 @@
       "newSession": "开始新会话",
       "lastRead_one": "上次读取是 {{count}} 分钟前。",
       "lastRead_other": "上次读取是 {{count}} 分钟前。",
-      "mayStillRun": "会话可能仍在运行。"
+      "mayStillRun": "会话可能仍在运行。",
+      "noFiles": "云端聊天暂时无法打开此设备或电脑上的文件或图片。请移除后重新发送。"
     },
     "list": {
       "unreadable": "无法读取会话"

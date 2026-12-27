@@ -2,10 +2,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { spawn as spawnTerminal } from 'node-pty'
 import { CLOUD_CHAT_PERMISSION_MODE } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { CloudChatTurnError, saysUsageLimit } from '../bridge/cloud-chat-turn'
-import {
-  CLOUD_COPY_KEY_PAUSE_MS,
-  cloudCopyQuestionKeys
-} from '../start-check/cloud-copy-question'
+import { CLOUD_COPY_KEY_PAUSE_MS, cloudCopyQuestionKeys } from '../start-check/cloud-copy-question'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { isClaudeCloudSessionId } from './claude-cloud-session-id'
 
@@ -130,7 +127,7 @@ export async function startClaudeCloudSession(
     const giveUp = (): void =>
       COPY_QUESTION.test(squeeze(plain(output)))
         ? fail(
-            'Nothing was sent. Claude can’t get this project from GitHub with this account, and nobody allowed sending a copy. Send the message again and Orca asks about the copy, or give Claude access to the repository on GitHub.',
+            'Nothing was sent. Claude can’t get this project from GitHub with this account, and nobody allowed sending a copy. Answer Orca’s question about the copy in this chat on the computer and send the message again, or give Claude access to the repository on GitHub.',
             'cloud_copy_needs_owner'
           )
         : fail(

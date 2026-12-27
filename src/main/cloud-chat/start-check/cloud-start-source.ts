@@ -1,6 +1,4 @@
-import type {
-  CloudStartProblem
-} from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
@@ -16,7 +14,6 @@ import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-w
 import { claudeMayUploadUnasked } from './cloud-cli-upload-yes'
 import type { CloudStartAccount } from './cloud-start-account'
 import type { CloudStartRequest } from './cloud-start-check'
-
 
 const FETCH_TIMEOUT_MS = 60_000
 
@@ -63,7 +60,9 @@ export async function cloudStartSource(
   runtime: Pick<OrcaRuntimeService, 'showRepo' | 'showManagedWorktree'>,
   request: CloudStartRequest,
   account: CloudStartAccount
-): Promise<{ ok: true; source: CloudStartSource; copy?: string } | { ok: false; problem: CloudStartProblem }> {
+): Promise<
+  { ok: true; source: CloudStartSource; copy?: string } | { ok: false; problem: CloudStartProblem }
+> {
   const repo = await runtime.showRepo(request.repo)
   if (repo.connectionId || getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID) {
     throw new Error('A cloud run needs the project on a computer that runs Orca.')

@@ -10799,7 +10799,8 @@
       "newSession": "Start a new session",
       "lastRead_one": "The last read was {{count}} minute ago.",
       "lastRead_other": "The last read was {{count}} minutes ago.",
-      "mayStillRun": "The session may still be running."
+      "mayStillRun": "The session may still be running.",
+      "noFiles": "Cloud chats can’t open files or images from this device or the computer yet. Remove them, then send again."
     },
     "list": {
       "unreadable": "Can’t read the session"

@@ -11004,7 +11004,8 @@
       "lastRead_one": "A última leitura foi há {{count}} minuto.",
       "lastRead_other": "A última leitura foi há {{count}} minutos.",
       "lastRead_many": "A última leitura foi há {{count}} minutos.",
-      "mayStillRun": "A sessão pode ainda estar em execução."
+      "mayStillRun": "A sessão pode ainda estar em execução.",
+      "noFiles": "Os chats na nuvem ainda não abrem arquivos nem imagens deste aparelho ou do computador. Remova-os e envie de novo."
     },
     "list": {
       "unreadable": "Não é possível ler a sessão"

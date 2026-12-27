@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { refreshGitBashBeforeCreate } from '@/lib/workspace/creation/setup/refresh-git-bash-before-create'
 import { preloadWorktreeCreationExecute } from '@/lib/workspace/creation/worktree-creation-flow'
 import { useComposerAsyncState } from './async-composer-state'
+import { useComposerCloudRun } from './cloud-run-state'
 import { useComposerNavigationActions } from './card-projection/composer-navigation-actions'
 import { useDerivedComposerState } from './derived-composer-state'
 import { useGitHubProviderSelection } from './linked-work-items/github-provider-selection'
@@ -68,6 +69,7 @@ export function useComposerGroups(options: ComposerStateInput): ComposerGroups {
     runtimeTargetSelection,
     sourceContextState
   })
+  const cloudRunState = useComposerCloudRun({ runtimeTargetSelection, workspaceIdentityState })
   const providerRuntimeSync = useComposerProviderRuntimeSync({
     composerTargetStore,
     runtimeTargetSelection,
@@ -100,7 +102,8 @@ export function useComposerGroups(options: ComposerStateInput): ComposerGroups {
     runtimeTargetSelection,
     workspaceIdentityState,
     asyncComposerState,
-    derivedComposerState
+    derivedComposerState,
+    cloudRunState
   })
   const githubSourceApplication = useGitHubSourceApplication({
     sourceContextState,
@@ -248,6 +251,7 @@ export function useComposerGroups(options: ComposerStateInput): ComposerGroups {
     sourceContextState,
     workspaceIdentityState,
     asyncComposerState,
+    cloudRunState,
     providerRuntimeSync,
     derivedComposerState,
     hostRuntimeEffects,

@@ -15,7 +15,7 @@ import { cloudStartSource } from './cloud-start-source'
 // ponytail: a sent message's rejection is plain English, like the bridge's own errors.
 function sentence(problem: CloudStartProblem): string {
   if (problem.code === 'cloud_copy_needs_owner') {
-    return 'Nobody allowed Orca to send a copy of this project to Anthropic from this account'
+    return 'Orca needs your OK before it sends a copy of this project to Anthropic from this account'
   }
   if (problem.code === 'cloud_origin_mismatch') {
     return `The base branch is on the remote \`${problem.remote}\`, and the cloud only uses \`origin\``

@@ -82,6 +82,7 @@ export type OwnershipWorktreeCreationLaunchPayload = {
   readonly agentLaunchRoute?: OwnershipAgentLaunchRoute
   readonly requestedSurface?: 'chat' | 'terminal'
   readonly structuredLaunch: boolean
+  readonly runInCloud?: true
   readonly setup?: WorktreeSetupLaunch
   readonly issueCommand?: { readonly command: string; readonly env?: Record<string, string> }
   readonly defaultTabs?: WorktreeDefaultTabsLaunch

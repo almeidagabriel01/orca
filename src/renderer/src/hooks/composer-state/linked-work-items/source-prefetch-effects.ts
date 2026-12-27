@@ -12,6 +12,7 @@ export function useSourcePrefetchEffects(
     | 'workspaceIdentityState'
     | 'asyncComposerState'
     | 'derivedComposerState'
+    | 'cloudRunState'
   >
 ) {
   const { prefetchWorkItems, prefetchWorktreeCreateBase, sshConnectedGeneration } =
@@ -26,6 +27,7 @@ export function useSourcePrefetchEffects(
   const { baseBranch, parentBranchPrefill } = groups.workspaceIdentityState
   const { setSetupDecision } = groups.asyncComposerState
   const { setupConfig, setupPolicy, shouldWaitForSetupCheck } = groups.derivedComposerState
+  const { selected: runsInCloud } = groups.cloudRunState
 
   // Warm PR cache before Start-from opens to avoid its initial loading frame.
   const canPrefetchSelectedRepoWorkItems = canUseRepoBackedComposerSources({
@@ -69,8 +71,13 @@ export function useSourcePrefetchEffects(
   ])
 
   useEffect(() => {
+    // Setup readies this computer, not the cloud, so a cloud run starts with it off.
     setSetupDecision(
-      shouldWaitForSetupCheck ? null : getDefaultSetupDecision(Boolean(setupConfig), setupPolicy)
+      runsInCloud
+        ? 'skip'
+        : shouldWaitForSetupCheck
+          ? null
+          : getDefaultSetupDecision(Boolean(setupConfig), setupPolicy)
     )
-  }, [setupConfig, setupPolicy, shouldWaitForSetupCheck, setSetupDecision])
+  }, [runsInCloud, setupConfig, setupPolicy, shouldWaitForSetupCheck, setSetupDecision])
 }

@@ -193,7 +193,9 @@ function QuickTabBody({
     quickAgentPick.agent === quickAgentOverride &&
     quickAgentPick.contextKey === observation.contextKey
   // Derived, never stored: a fallback must not erase the pick.
-  const { quickAgent } = resolveQuickWorkspaceAgentSelection({
+  const { cloudRun } = cardProps
+  const runsInCloud = cloudRun?.selected === true
+  const { quickAgent: localQuickAgent } = resolveQuickWorkspaceAgentSelection({
     quickAgentOverride,
     preferredQuickAgent,
     detectedAgentIds: cardProps.detectedAgentIds,
@@ -202,6 +204,8 @@ function QuickTabBody({
       pickedForTarget || Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
     disabledTuiAgents: hostDisabled
   })
+  // Only Claude has a cloud here.
+  const quickAgent = runsInCloud ? 'claude' : localQuickAgent
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
@@ -211,7 +215,8 @@ function QuickTabBody({
       : undefined
   const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
   const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
-  const createDisabled = formDisabled || !launchSelection.ready
+  // A cloud chat doesn't wait on what this computer's own agent offers.
+  const createDisabled = formDisabled || (runsInCloud ? cloudRun.blocked : !launchSelection.ready)
 
   const handleQuickAgentChange = useCallback(
     (
@@ -231,7 +236,12 @@ function QuickTabBody({
     if (createDisabled || composerRef.current?.hasAttribute('data-sparse-preset-editing')) {
       return
     }
+    // Nothing is created before the cloud start is checked.
+    if (runsInCloud && !(await cloudRun.confirm())) {
+      return
+    }
     await submitQuick(quickAgent, {
+      ...(runsInCloud ? { runInCloud: true as const } : {}),
       // Blank Terminal is the setup-only create: no agent, and no extra shell beside setup.
       setupOnly: quickAgent === null,
       launchChoice: launchSelection.choice,
@@ -283,7 +293,9 @@ function QuickTabBody({
     isSubmissionCancelled,
     modalData,
     cardProps,
-    parentBranchPrefill
+    parentBranchPrefill,
+    runsInCloud,
+    cloudRun
   ])
   const { createBlocked, handleCreate, pendingEmojiShortcodes } = useCreateAfterEmojiShortcodes(
     cardProps,

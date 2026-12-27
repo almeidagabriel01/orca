@@ -10,6 +10,7 @@ import {
 } from '../type-ahead/type-ahead-combobox-styles'
 import {
   buildRunTargetRows,
+  CLOUD_RUN_TARGET_LABEL,
   getEphemeralVmLabel,
   getRecipeDetail,
   RUN_TARGET_ADD_HOST_KEY,
@@ -41,6 +42,11 @@ type RunTargetComboboxProps = {
   /** The chosen host's name loses its middle rather than its end when it doesn't fit. */
   truncateMiddle?: boolean
   disabled?: boolean
+  /** Offers the Claude Cloud row; picking a host or a recipe turns it off. */
+  onCloudChange?: (selected: boolean) => void
+  cloudSelected?: boolean
+  /** The field's tooltip while the cloud is picked. */
+  cloudDetail?: string
 }
 
 const ROOT_ATTRIBUTE = 'data-run-target-combobox-root'
@@ -64,7 +70,10 @@ export default function RunTargetCombobox({
   errorId,
   emptyMessage,
   truncateMiddle,
-  disabled = false
+  disabled = false,
+  onCloudChange,
+  cloudSelected = false,
+  cloudDetail = ''
 }: RunTargetComboboxProps): React.JSX.Element {
   const t = useTranslate()
   const [submenu, setSubmenu] = useState<'recipes' | 'add-host' | 'add-host-keyboard' | null>(null)
@@ -72,12 +81,18 @@ export default function RunTargetCombobox({
 
   const hasAddHost = Boolean(onAddSshHost || onAddRemoteServer || onAddWslDistro)
   const hasManageHosts = Boolean(onManageHosts)
+  const hasCloud = Boolean(onCloudChange)
   const deriveRowKeys = useCallback(
     (query: string): string[] =>
-      buildRunTargetRows({ hostOptions, recipes, query, hasAddHost, hasManageHosts }).rows.map(
-        (row) => row.key
-      ),
-    [hasAddHost, hasManageHosts, hostOptions, recipes]
+      buildRunTargetRows({
+        hostOptions,
+        recipes,
+        query,
+        hasAddHost,
+        hasManageHosts,
+        hasCloud
+      }).rows.map((row) => row.key),
+    [hasAddHost, hasCloud, hasManageHosts, hostOptions, recipes]
   )
   const combobox = useTypeAheadCombobox(deriveRowKeys, {
     nonDefaultKeys: NON_DEFAULT_RUN_TARGET_KEYS
@@ -86,8 +101,8 @@ export default function RunTargetCombobox({
     combobox
 
   const { rows, matchedRecipes, hiddenHostCount } = useMemo(
-    () => buildRunTargetRows({ hostOptions, recipes, query, hasAddHost, hasManageHosts }),
-    [hasAddHost, hasManageHosts, hostOptions, query, recipes]
+    () => buildRunTargetRows({ hostOptions, recipes, query, hasAddHost, hasManageHosts, hasCloud }),
+    [hasAddHost, hasCloud, hasManageHosts, hostOptions, query, recipes]
   )
   const selectedHost = hostOptions.find((option) => option.id === selectedHostId) ?? null
   const selectedRecipe = recipes.find((recipe) => recipe.id === recipeValue) ?? null
@@ -121,18 +136,26 @@ export default function RunTargetCombobox({
       option.onSelect()
       if (option.available) {
         onRecipeChange?.(null)
+        onCloudChange?.(false)
       }
     },
-    [close, onRecipeChange]
+    [close, onCloudChange, onRecipeChange]
   )
 
   const selectRecipe = useCallback(
     (recipeId: string): void => {
       onRecipeChange?.(recipeId)
+      onCloudChange?.(false)
       close()
     },
-    [close, onRecipeChange]
+    [close, onCloudChange, onRecipeChange]
   )
+
+  const selectCloud = useCallback((): void => {
+    onRecipeChange?.(null)
+    onCloudChange?.(true)
+    close()
+  }, [close, onCloudChange, onRecipeChange])
 
   const activate = useCallback(
     (key: string | null): void => {
@@ -144,6 +167,10 @@ export default function RunTargetCombobox({
         selectHost(row.option)
         return
       }
+      if (row.kind === 'cloud') {
+        selectCloud()
+        return
+      }
       if (row.kind === 'manage-hosts') {
         close()
         onManageHosts?.()
@@ -151,7 +178,7 @@ export default function RunTargetCombobox({
       }
       setSubmenu(row.kind === 'recipes' ? 'recipes' : 'add-host-keyboard')
     },
-    [close, onManageHosts, rows, selectHost]
+    [close, onManageHosts, rows, selectCloud, selectHost]
   )
 
   const handleKeyDown = useCallback(
@@ -201,12 +228,16 @@ export default function RunTargetCombobox({
     [close, openPicker]
   )
 
-  const fieldLabel = selectedRecipe
-    ? `${getEphemeralVmLabel(t)} / ${selectedRecipe.name}`
-    : (selectedHost?.label ?? '')
-  const fieldDetail = selectedRecipe
-    ? getRecipeDetail(selectedRecipe, t)
-    : (selectedHost?.detail ?? '')
+  const fieldLabel = cloudSelected
+    ? CLOUD_RUN_TARGET_LABEL
+    : selectedRecipe
+      ? `${getEphemeralVmLabel(t)} / ${selectedRecipe.name}`
+      : (selectedHost?.label ?? '')
+  const fieldDetail = cloudSelected
+    ? cloudDetail
+    : selectedRecipe
+      ? getRecipeDetail(selectedRecipe, t)
+      : (selectedHost?.detail ?? '')
 
   return (
     <Popover open={open && !disabled} onOpenChange={handleOpenChange}>
@@ -226,9 +257,9 @@ export default function RunTargetCombobox({
         onOpenRequest={openPicker}
         onToggle={() => handleOpenChange(!open)}
         committed={committed}
-        isRecipe={selectedRecipe !== null}
+        isRecipe={cloudSelected || selectedRecipe !== null}
         hostId={selectedHost?.hostId ?? null}
-        icon={selectedRecipe ? undefined : selectedHost?.icon}
+        icon={selectedRecipe || cloudSelected ? undefined : selectedHost?.icon}
         label={fieldLabel}
         detail={fieldDetail}
         listId={listId}
@@ -285,7 +316,9 @@ export default function RunTargetCombobox({
               rows={rows}
               armedKey={armedRow?.key ?? null}
               listId={listId}
-              selectedHostId={selectedRecipe === null ? selectedHostId : null}
+              selectedHostId={selectedRecipe === null && !cloudSelected ? selectedHostId : null}
+              cloudSelected={cloudSelected}
+              onSelectCloud={selectCloud}
               selectedRecipeId={selectedRecipe?.id ?? null}
               matchedRecipes={matchedRecipes}
               recipesOpen={submenu === 'recipes'}

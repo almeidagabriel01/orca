@@ -1,3 +1,4 @@
+import { cloudChatAgentFor } from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
@@ -127,7 +128,9 @@ export async function launchStructuredWorktreeSession(
     return { ...settled, retainedInput: true, activation, primaryTabId }
   }
   // Reuse composer-fixed route/delivery through retries; later host changes must not re-resolve this create.
+  const cloudAgent = request.runInCloud ? cloudChatAgentFor(agent) : null
   const plan = adoptAgentSessionLaunchVerdict({
+    ...(cloudAgent ? { cloudAgent } : {}),
     route: args.agentLaunchRoute,
     requestedSurface: request.requestedSurface ?? (needsChat() ? 'chat' : undefined),
     requestId: args.creationId,
@@ -265,6 +268,7 @@ export async function launchStructuredWorktreeSession(
       !reached &&
       plan.prompt &&
       layoutRefused &&
+      !cloudAgent &&
       !needsChat()
     ) {
       if (abandoned.signal.aborted || isCancelled()) {

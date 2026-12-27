@@ -1,3 +1,4 @@
+import type { CloudChatAgent } from '../../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import {
   notifyAgentLaunchFailure,
   agentLaunchRecoveryMessage
@@ -63,6 +64,8 @@ export type AgentSessionLaunchVerdict = Pick<
   requestedSurface?: AgentLaunchSurface
   requestId: string
   agent: TuiAgent
+  /** The chat runs in `agent`'s cloud. */
+  cloudAgent?: CloudChatAgent
   worktreeId?: string
   executionHostId?: ExecutionHostId
   prompt?: string
@@ -112,6 +115,7 @@ function structuredLaunchOptions(verdict: AgentSessionLaunchVerdict): Structured
     ...(verdict.promptDelivery ? { promptDelivery: verdict.promptDelivery } : {}),
     ...(verdict.resumeFrom ? { resumeFrom: verdict.resumeFrom } : {}),
     ...(verdict.forkFrom ? { forkFrom: verdict.forkFrom } : {}),
+    ...(verdict.cloudAgent ? { cloudAgent: verdict.cloudAgent } : {}),
     ...(verdict.onPromptDelivered ? { onPromptDelivered: verdict.onPromptDelivered } : {}),
     ...(verdict.promptKeptByCaller ? { promptKeptByCaller: true as const } : {}),
     ...(verdict.draftFromScope ? { draftFromScope: verdict.draftFromScope } : {}),

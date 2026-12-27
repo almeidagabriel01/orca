@@ -20,6 +20,7 @@ import {
 } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { NativeChatCloudWorkersItem } from './NativeChatCloudWorkersItem'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+import { useNativeChatCloudStart } from './use-native-chat-cloud-start'
 
 const LOCAL_TARGET = { kind: 'local' } as const
 
@@ -36,6 +37,12 @@ export function NativeChatRunLocationPicker({
   const localAgent = launchSettingsAgent(selectedAgent)
   const cloudAgent = cloudChatAgentFor(localAgent)
   const offered = useHostStructuredAgent(harnessSwitch.target ?? LOCAL_TARGET, cloudAgent ?? '')
+  const cloudStart = useNativeChatCloudStart({
+    target: harnessSwitch.target ?? LOCAL_TARGET,
+    sessionId: harnessSwitch.sessionId,
+    worktreeId: harnessSwitch.worktreeId,
+    inCloud
+  })
   if (
     !cloudAgent ||
     harnessSwitch.unavailable ||
@@ -75,6 +82,19 @@ export function NativeChatRunLocationPicker({
           )
     }
   ]
+  const move = async (agent: string): Promise<void> => {
+    if (isCloudChatAgent(agent) && !(await cloudStart.confirmMove())) {
+      return
+    }
+    if (!(await harnessSwitch.switchTo(agent))) {
+      toast.error(
+        t(
+          'components.native-chat.runLocation.moveFailed',
+          "Couldn't change where this chat runs. Try again."
+        )
+      )
+    }
+  }
   return (
     <DropdownMenu>
       <Tooltip>
@@ -116,16 +136,7 @@ export function NativeChatRunLocationPicker({
               value={choice.agent}
               onSelect={() => {
                 if (choice.agent !== selectedAgent) {
-                  void harnessSwitch.switchTo(choice.agent).then((moved) => {
-                    if (!moved) {
-                      toast.error(
-                        t(
-                          'components.native-chat.runLocation.moveFailed',
-                          "Couldn't change where this chat runs. Try again."
-                        )
-                      )
-                    }
-                  })
+                  void move(choice.agent)
                 }
               }}
             >
@@ -149,6 +160,7 @@ export function NativeChatRunLocationPicker({
           />
         ) : null}
       </DropdownMenuContent>
+      {cloudStart.dialogs}
     </DropdownMenu>
   )
 }

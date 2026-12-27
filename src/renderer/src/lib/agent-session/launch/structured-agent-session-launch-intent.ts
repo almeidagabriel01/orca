@@ -1,3 +1,8 @@
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
+import {
+  isCloudChatAgent,
+  type CloudChatAgent
+} from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import { structuredAgentSessionCreateParams } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import { createOrcaSessionId } from '../../../../../shared/agent-session/identity/orca-session-address'
 import type {
@@ -101,6 +106,17 @@ function structuredAgentSessionOwnerTarget(
   return { executionHostId, target }
 }
 
+function withoutPermissionMode(seed: {
+  seedOptions?: Readonly<Record<string, string>>
+}): typeof seed {
+  if (!seed.seedOptions) {
+    return seed
+  }
+  const { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: _permissionMode, ...seedOptions } =
+    seed.seedOptions
+  return { seedOptions }
+}
+
 /** Use routed executionHostId or require exactly one catalog owner; never choose a launch host by fallback. */
 export function createStructuredAgentSessionLaunchIntent(
   worktreeId: string,
@@ -109,7 +125,8 @@ export function createStructuredAgentSessionLaunchIntent(
   resumeFrom?: StructuredAgentSessionResumeSource,
   hostSeedOptions?: LaunchSeed,
   activate = true,
-  forkFrom?: StructuredAgentSessionForkSource
+  forkFrom?: StructuredAgentSessionForkSource,
+  cloudAgent?: CloudChatAgent
 ): StructuredAgentSessionLaunchIntent {
   const owner = structuredAgentSessionOwnerTarget(
     worktreeId,
@@ -134,7 +151,8 @@ export function createStructuredAgentSessionLaunchIntent(
     hostSeedOptions,
     forkFrom,
     // New chats keep the legacy id until pane keys address the tab by its own id.
-    undefined
+    undefined,
+    cloudAgent
   )
 }
 
@@ -146,7 +164,8 @@ function buildStructuredAgentSessionLaunchIntent(
   resumeFrom: StructuredAgentSessionResumeSource | undefined,
   hostSeedOptions: LaunchSeed,
   forkFrom: StructuredAgentSessionForkSource | undefined,
-  tabId: string | undefined
+  tabId: string | undefined,
+  cloudAgent?: CloudChatAgent
 ): StructuredAgentSessionLaunchIntent {
   const state = useAppStore.getState()
   return {
@@ -158,15 +177,20 @@ function buildStructuredAgentSessionLaunchIntent(
     params: structuredAgentSessionCreateParams({
       sessionId,
       worktree: toRuntimeWorktreeSelector(worktreeId),
-      agent,
+      agent: cloudAgent ?? agent,
       ...(resumeFrom ? { resumeFrom } : {}),
       ...(forkFrom ? { forkFrom } : {}),
       ...(tabId ? { tabId } : {}),
       randomUuid: createNonSecureContextUuid
     }),
+    // The cloud has no permission modes, so the local agent's saved one stays out.
     ...(forkFrom
       ? {}
-      : launchSeedOptions(state, { ...owner, worktreeId }, agent, hostSeedOptions, resumeFrom))
+      : cloudAgent
+        ? withoutPermissionMode(
+            launchSeedOptions(state, { ...owner, worktreeId }, agent, hostSeedOptions)
+          )
+        : launchSeedOptions(state, { ...owner, worktreeId }, agent, hostSeedOptions, resumeFrom))
   }
 }
 
@@ -199,7 +223,8 @@ export function retryStructuredAgentSessionLaunchIntent(
       fresh ? undefined : intent.params.resumeFrom,
       intent.seedOptions,
       intent.params.forkFrom,
-      intent.params.tabId
+      intent.params.tabId,
+      isCloudChatAgent(intent.params.agent) ? intent.params.agent : undefined
     ),
     forkRequiresInheritedOriginal: intent.forkRequiresInheritedOriginal,
     ...(intent.sideChat ? { sideChat: intent.sideChat } : {}),
@@ -213,6 +238,7 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
   executionHostId: ExecutionHostId
   sessionId: string
   agent: TuiAgent
+  cloudAgent?: CloudChatAgent
   clientOperationId: string
   payloadFingerprint: string
   expectedRuntimeFence: number | null
@@ -245,7 +271,7 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
         payloadFingerprint: args.payloadFingerprint
       },
       worktree: toRuntimeWorktreeSelector(args.worktreeId),
-      agent: args.agent,
+      agent: args.cloudAgent ?? args.agent,
       ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
       ...(args.forkFrom ? { forkFrom: args.forkFrom } : {}),
       ...(args.tabId ? { tabId: args.tabId } : {}),

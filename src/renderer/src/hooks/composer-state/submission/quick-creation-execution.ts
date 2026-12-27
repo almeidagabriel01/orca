@@ -150,19 +150,23 @@ export function useQuickCreationExecution(
       )
 
       const promptDelivery = quickDraftPrompt ? 'draft' : 'auto-submit'
-      const launch = quickLaunchRoutesWithNotice(useAppStore.getState(), {
-        agent,
-        choice: options?.launchChoice,
-        workspace: {
-          kind: selectedRepoIsGit ? 'git-worktree' : 'folder',
-          repoId,
-          executionHostId: ephemeralVmRecipe
-            ? 'runtime:pending-ephemeral-vm'
-            : (workspaceRunContext?.hostId ?? selectedRepoExecutionHostId ?? undefined)
-        },
-        prompt: quickDraftPrompt ?? quickPrompt,
-        promptDelivery
-      })
+      const runInCloud = Boolean(options?.runInCloud && agent)
+      // A cloud chat has no terminal to fall back to, whatever the local agent's settings say.
+      const launch = runInCloud
+        ? { agentLaunchRoute: 'structured-native-chat' as const }
+        : quickLaunchRoutesWithNotice(useAppStore.getState(), {
+            agent,
+            choice: options?.launchChoice,
+            workspace: {
+              kind: selectedRepoIsGit ? 'git-worktree' : 'folder',
+              repoId,
+              executionHostId: ephemeralVmRecipe
+                ? 'runtime:pending-ephemeral-vm'
+                : (workspaceRunContext?.hostId ?? selectedRepoExecutionHostId ?? undefined)
+            },
+            prompt: quickDraftPrompt ?? quickPrompt,
+            promptDelivery
+          })
 
       const { prepareQuickComposerStartup } = await loadQuickStartupPlan()
       const quickStartup = await prepareQuickComposerStartup({
@@ -213,6 +217,7 @@ export function useQuickCreationExecution(
         linkedPR: submitLinkedPR,
         pushTarget: submitPushTarget,
         agent,
+        ...(runInCloud ? { runInCloud: true as const } : {}),
         ...launch,
         launchInputs: options?.launchInputs,
         legacyLaunchInputs: options?.legacyLaunchInputs,

@@ -4,6 +4,7 @@ import { listedAgentIds } from '../../../../../shared/agent-launch/picker/agent-
 import { agentPickerEntriesFromRows } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { ChevronDown, Settings2 } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
+import { cloudCheckAccountName, CloudRunDetails } from '../cloud-run/CloudRunDetails'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
@@ -26,8 +27,12 @@ type NewWorkspaceComposerAgentSectionProps = Pick<
   | 'onToggleAdvanced'
   | 'defaultTuiAgent'
   | 'onSetDefaultAgent'
+  | 'cloudRun'
 > & {
   setupFailed?: boolean
+  /** The host that talks to the cloud. */
+  computer: string
+  onProjectSettings: () => void
 }
 
 export function NewWorkspaceComposerAgentSection({
@@ -45,7 +50,10 @@ export function NewWorkspaceComposerAgentSection({
   setupFailed = false,
   onToggleAdvanced,
   defaultTuiAgent,
-  onSetDefaultAgent
+  onSetDefaultAgent,
+  cloudRun,
+  computer,
+  onProjectSettings
 }: NewWorkspaceComposerAgentSectionProps): React.JSX.Element {
   const t = useTranslate()
   const pendingAgents = React.useMemo(
@@ -70,6 +78,16 @@ export function NewWorkspaceComposerAgentSection({
         defaultTuiAgent
       ),
     [pendingAgents, defaultTuiAgent]
+  )
+  const cloud = cloudRun?.selected === true
+  const model = agentSurfaceRows?.model
+  // Only Claude has a cloud here.
+  const cloudModel = React.useMemo(
+    () =>
+      cloud && model?.state === 'settled'
+        ? { ...model, rows: model.rows.filter((row) => row.agent === 'claude') }
+        : null,
+    [cloud, model]
   )
   return (
     <>
@@ -101,7 +119,9 @@ export function NewWorkspaceComposerAgentSection({
           </Tooltip>
         </div>
         <AgentLaunchPicker
-          model={agentSurfaceRows?.model ?? { state: 'loading', placeholderCount: 2 }}
+          model={cloudModel ?? model ?? { state: 'loading', placeholderCount: 2 }}
+          selectAgentOnTab={cloud || undefined}
+          triggerAccount={cloud && cloudRun ? cloudCheckAccountName(cloudRun.check) : undefined}
           agent={quickAgent}
           value={agentPickerDraft}
           cli={agentSurfaceRows?.selection.cli === true}
@@ -111,10 +131,18 @@ export function NewWorkspaceComposerAgentSection({
           emptyLabel={t('auto.components.agent.AgentCombobox.986f946354', 'Blank Terminal')}
           defaultAgent={defaultTuiAgent}
           onSetDefault={onSetDefaultAgent}
-          onSelectBlankTerminal={() => onQuickAgentChange(null)}
+          onSelectBlankTerminal={cloud ? undefined : () => onQuickAgentChange(null)}
           onPick={(agent, draft, entry) => onQuickAgentChange(agent, draft?.surface, draft, entry)}
         />
       </div>
+
+      {cloud && cloudRun ? (
+        <CloudRunDetails
+          check={cloudRun.check}
+          computer={computer}
+          onProjectSettings={onProjectSettings}
+        />
+      ) : null}
 
       <div className="!mb-2 flex items-center gap-2">
         <Button

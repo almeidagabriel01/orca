@@ -1,3 +1,4 @@
+import { isCloudChatAgent } from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import { structuredAgentSessionSettledSends } from '../../../../../shared/agent-session/requests/structured-agent-session-send-settlement'
 import {
   AGENT_SESSION_CREATE_SIDE_CHAT_RUNTIME_CAPABILITY,
@@ -75,7 +76,11 @@ function definitiveStructuredAgentSessionCreateErrorCode(error: unknown): string
 async function requireHostCreateSupport(
   intent: StructuredAgentSessionLaunchIntent
 ): Promise<LaunchSeed> {
-  const support = await askHostCreateSupport(intent.target, intent.params.worktree, intent.agent)
+  const support = await askHostCreateSupport(
+    intent.target,
+    intent.params.worktree,
+    isCloudChatAgent(intent.params.agent) ? intent.params.agent : intent.agent
+  )
   if (support.kind === 'unreachable') {
     throw new StructuredAgentSessionCreateUnknownOutcomeError(
       support.message,
@@ -105,7 +110,7 @@ const STRUCTURED_LAUNCH_HOST_PERMISSION_REFUSAL = 'structured_agent_session_host
 
 async function requireHostPermission(intent: StructuredAgentSessionLaunchIntent): Promise<void> {
   const permission =
-    intent.target.kind === 'local'
+    intent.target.kind === 'local' || isCloudChatAgent(intent.params.agent)
       ? { kind: 'allowed' as const }
       : await readStructuredChatHostPermissionVerdict(intent.target, intent.agent)
   if (permission.kind === 'allowed') {

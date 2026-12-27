@@ -38,6 +38,7 @@ export function restorePersistedStructuredLaunchState(
       executionHostId: record.executionHostId,
       sessionId: record.sessionId,
       agent: record.agent,
+      ...(record.cloudAgent ? { cloudAgent: record.cloudAgent } : {}),
       clientOperationId: record.clientOperationId,
       payloadFingerprint: record.payloadFingerprint,
       expectedRuntimeFence: record.expectedRuntimeFence,

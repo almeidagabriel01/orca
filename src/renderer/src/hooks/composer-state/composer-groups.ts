@@ -1,4 +1,5 @@
 import type { useComposerAsyncState } from './async-composer-state'
+import type { useComposerCloudRun } from './cloud-run-state'
 import type { useComposerNavigationActions } from './card-projection/composer-navigation-actions'
 import type { useDerivedComposerState } from './derived-composer-state'
 import type { useGitHubProviderSelection } from './linked-work-items/github-provider-selection'
@@ -33,6 +34,7 @@ export type ComposerGroups = {
   sourceContextState: ReturnType<typeof useComposerSourceContextState>
   workspaceIdentityState: ReturnType<typeof useWorkspaceIdentityState>
   asyncComposerState: ReturnType<typeof useComposerAsyncState>
+  cloudRunState: ReturnType<typeof useComposerCloudRun>
   providerRuntimeSync: ReturnType<typeof useComposerProviderRuntimeSync>
   derivedComposerState: ReturnType<typeof useDerivedComposerState>
   hostRuntimeEffects: ReturnType<typeof useHostRuntimeEffects>

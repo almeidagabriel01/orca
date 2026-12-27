@@ -6,7 +6,7 @@ import { CloudChatThreadStore } from './cloud-chat-thread-store'
 import { cloudChatBridgeArgs } from './cloud-chat-bridge-args'
 import { CLOUD_CHAT_VENDORS } from './cloud-chat-bridge-vendors'
 
-const { agent, stateDirectory, command, prefixArgs } = cloudChatBridgeArgs.read(
+const { agent, stateDirectory, model, effort, command, prefixArgs } = cloudChatBridgeArgs.read(
   process.argv.slice(2)
 )
 const env = { ...process.env }
@@ -16,7 +16,7 @@ mkdirSync(stateDirectory, { recursive: true, mode: 0o700 })
 
 const server = new CloudChatAcpServer({
   startTurn: CLOUD_CHAT_VENDORS[agent](
-    { command, prefixArgs, cwd: process.cwd(), env },
+    { command, prefixArgs, cwd: process.cwd(), env, model, effort },
     stateDirectory
   ),
   threads: new CloudChatThreadStore(stateDirectory),

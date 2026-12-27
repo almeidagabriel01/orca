@@ -52,6 +52,19 @@ function lastWords(output: string): string {
     .slice(-MAX_SAYS_CHARS)
 }
 
+function claudeCloudStartArgs(
+  { prefixArgs, model, effort }: { prefixArgs: readonly string[]; model?: string; effort?: string },
+  goal: string
+): string[] {
+  return [
+    ...prefixArgs,
+    // `default` is Orca's name for no pick.
+    ...(model && model !== 'default' ? ['--model', model] : []),
+    ...(effort ? ['--effort', effort] : []),
+    `--cloud=${goal}`
+  ]
+}
+
 /**
  * Starts a session on `goal` and resolves with its id. Claude Code only does this in a terminal, so
  * it gets one that nobody sees. It also only takes the goal as an argument, so until the command
@@ -62,13 +75,13 @@ function lastWords(output: string): string {
  * not read.
  */
 export async function startClaudeCloudSession(
-  program: ClaudeCloudProgram & { cwd: string },
+  program: ClaudeCloudProgram & { cwd: string; model?: string; effort?: string },
   goal: string,
   signal: AbortSignal
 ): Promise<string> {
   const terminal = spawnTerminal(
     program.command,
-    [...program.prefixArgs, `--cloud=${goal}`],
+    claudeCloudStartArgs(program, goal),
     // Wide enough that the address is never cut in two.
     { cwd: program.cwd, env: { ...program.env, TERM: 'xterm-256color' }, cols: 400, rows: 50 }
   )

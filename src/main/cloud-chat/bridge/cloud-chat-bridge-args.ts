@@ -3,29 +3,36 @@ import { isCloudChatAgent, type CloudChatAgent } from '#shared/agent-launch/clou
 export type CloudChatBridgeProgram = {
   agent: CloudChatAgent
   stateDirectory: string
+  /** What the chat picked; empty leaves the vendor's own default. */
+  model: string
+  effort: string
   /** The vendor's CLI as Orca resolved it. */
   command: string
   prefixArgs: readonly string[]
 }
 
 export const cloudChatBridgeArgs = {
-  write: ({ agent, stateDirectory, command, prefixArgs }: CloudChatBridgeProgram): string[] => [
-    agent,
-    stateDirectory,
-    command,
-    ...prefixArgs
+  write: (program: CloudChatBridgeProgram): string[] => [
+    program.agent,
+    program.stateDirectory,
+    program.model,
+    program.effort,
+    program.command,
+    ...program.prefixArgs
   ],
   read: ([
     agent = '',
     stateDirectory,
+    model = '',
+    effort = '',
     command,
     ...prefixArgs
   ]: readonly string[]): CloudChatBridgeProgram => {
     if (!isCloudChatAgent(agent) || !stateDirectory || !command) {
       throw new Error(
-        'usage: cloud-chat-bridge-entry <cloud agent> <state directory> <command> [...arguments]'
+        'usage: cloud-chat-bridge-entry <cloud agent> <state directory> <model> <effort> <command> [...arguments]'
       )
     }
-    return { agent, stateDirectory, command, prefixArgs }
+    return { agent, stateDirectory, model, effort, command, prefixArgs }
   }
 }

@@ -144,7 +144,16 @@ function setup(projectAccount: string | undefined, activeAccount: string | null)
     requireStore,
     showRepo: async () => repo,
     structuredSessionLocations: { repoOf: async () => repo },
-    parts: { chatHost: { structuredAccountHomes, structuredAgentLaunchEnv: () => ({}) } },
+    parts: {
+      chatHost: {
+        env: {},
+        structuredAccountHomes,
+        // Reads its owner, as the real one does: called loose, it throws.
+        structuredAgentLaunchEnv() {
+          return this.env
+        }
+      }
+    },
     resolveStructuredAgentSessionCreateIntent: async (input: { accountChoice?: string }) => ({
       location,
       provider: 'claude-cloud',

@@ -36,7 +36,8 @@ export async function cloudStartAccount(
   const router = getClaudeProfileRouter()
   await router?.envReady
   const settings = runtime.requireStore().getSettings()
-  const { structuredAccountHomes, structuredAgentLaunchEnv } = runtime.parts.chatHost
+  const { chatHost } = runtime.parts
+  const launchEnv = chatHost.structuredAgentLaunchEnv('claude-cloud', settings)
 
   /** Null when it is signed out, removed, or a route with no cloud of its own. */
   const signedIn = async (choice: string) => {
@@ -44,11 +45,11 @@ export async function cloudStartAccount(
       return null
     }
     try {
-      const home = await structuredAccountHomes.resolverFor('claude-cloud', '', 'identity')?.(
-        { launchEnv: structuredAgentLaunchEnv('claude-cloud', settings) },
-        undefined,
-        choice
-      )
+      const home = await chatHost.structuredAccountHomes.resolverFor(
+        'claude-cloud',
+        '',
+        'identity'
+      )?.({ launchEnv }, undefined, choice)
       if (!home || !isLegacyAgentSessionAccountHome(home)) {
         return null
       }

@@ -39,6 +39,26 @@ function expand(frame: HTMLElement, label: string): void {
 
 export const upToDate = about({ state: 'not-available' })
 export const upToDateNarrow = narrow(upToDate)
+const onHost = (name: string, environmentId: string): ComponentFixture =>
+  about({ state: 'not-available' }, {}, { name, environmentId })
+/** Settings shows a server: this computer's rows say so, and Servers gives the server's version. */
+export const otherHost = onHost('studio-mini', 'env-3')
+export const otherHostNarrow = narrow(otherHost)
+/** A dev build's long version still shortens beside the mark. */
+export const otherHostDevNarrow = defineFixture({
+  ...otherHostNarrow,
+  setup: () => stubApi(DEV_VERSION)
+})
+export const otherHostOffline = onHost('lab-runner', 'env-4')
+export const otherHostUnknownVersion = defineFixture({
+  ...otherHost,
+  store: {
+    ...otherHost.store,
+    remoteServerUpdates: new Map([
+      ['env-3', { ...server('env-3', 'studio-mini', 'manual', ''), currentVersion: null }]
+    ])
+  }
+})
 export const noServers = defineFixture({
   ...upToDate,
   store: {

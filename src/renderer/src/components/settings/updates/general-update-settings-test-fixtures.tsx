@@ -4,6 +4,7 @@ import type { UpdateStatus } from '../../../../../shared/updater/update-status-t
 import type { ReleaseBuild } from '../../../../../shared/updater/release-channel'
 import type { RemoteServerUpdateEntry } from '../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
 import { GeneralSupportStarAction } from '../general/GeneralSupportSection'
+import { PickedSettingsHostProvider } from '../host-scope/setting-scope-label'
 import { GeneralUpdateSettingsSection } from './GeneralUpdateSettingsSection'
 
 /** Shared setup for the About card fixtures: made-up versions, builds and servers. */
@@ -110,7 +111,8 @@ export function stubApi(
 
 export function about(
   updateStatus: UpdateStatus,
-  options: Partial<ComponentFixture> = {}
+  options: Partial<ComponentFixture> = {},
+  picked: { name: string; environmentId: string } | null = null
 ): ComponentFixture {
   return defineFixture({
     width: WIDE,
@@ -124,7 +126,14 @@ export function about(
     },
     render: () => (
       <div className="settings-view-shell bg-background p-8 text-foreground">
-        <GeneralUpdateSettingsSection headerAction={<GeneralSupportStarAction />} />
+        <PickedSettingsHostProvider value={picked?.name ?? null}>
+          <GeneralUpdateSettingsSection
+            headerAction={<GeneralSupportStarAction />}
+            hostTarget={
+              picked ? { kind: 'environment', environmentId: picked.environmentId } : undefined
+            }
+          />
+        </PickedSettingsHostProvider>
       </div>
     ),
     ...options

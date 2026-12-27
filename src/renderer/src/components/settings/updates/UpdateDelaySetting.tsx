@@ -14,6 +14,7 @@ import {
   UPDATE_DELAY_DAY_OPTIONS
 } from '../../../../../shared/updater/update-delay'
 import { getUpdateDelayDescription, getUpdateDelayTitle } from './update-delay-copy'
+import { ThisComputerScopeLabel } from '../host-scope/setting-scope-label'
 import { getUpdateDelaySearchEntry } from './updates-search'
 import { appStoreActions } from '@/store/actions'
 
@@ -89,6 +90,7 @@ export function UpdateDelaySetting({
       <SettingsRow
         label={title}
         labelId={labelId}
+        labelAccessory={<ThisComputerScopeLabel />}
         description={description}
         descriptionId={descriptionId}
         control={

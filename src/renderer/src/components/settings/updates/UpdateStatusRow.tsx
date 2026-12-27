@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
+import { ThisComputerScopeLabel } from '../host-scope/setting-scope-label'
 import { Button } from '../../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
@@ -163,14 +164,17 @@ export function UpdateStatusRow({
         <div
           title={version.suffix ? (appVersion ?? undefined) : undefined}
           className={cn(
-            'col-start-2 row-start-1 flex min-w-0 text-sm font-medium',
+            'col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-medium',
             !hasAction && 'col-end-4'
           )}
         >
-          <span className="shrink-0">
-            {t('settings.general.about.version', 'Orca {{version}}', { version: version.semver })}
+          <span className="flex min-w-0 max-w-full">
+            <span className="shrink-0">
+              {t('settings.general.about.version', 'Orca {{version}}', { version: version.semver })}
+            </span>
+            {version.suffix ? <span className="min-w-0 truncate">{version.suffix}</span> : null}
           </span>
-          {version.suffix ? <span className="min-w-0 truncate">{version.suffix}</span> : null}
+          <ThisComputerScopeLabel />
         </div>
         <div
           className={cn(

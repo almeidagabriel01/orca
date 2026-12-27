@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { NativeChatComposer } from '../../composer/NativeChatComposer'
+import { NativeChatCloudRunDock } from '../../messages/notices/NativeChatCloudRunDock'
 import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import { NativeChatInstallSlot } from '../../host-access/NativeChatInstallSlot'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
@@ -47,6 +48,14 @@ export function NativeChatStructuredDockFooter({
     <>
       <NativeChatDockStandaloneJoinedCardSlot />
       {composerShown && <NativeChatInstallSlot install={install} inCard={setupFailedInCard} />}
+      {pane.agent === 'claude-cloud' && (
+        <NativeChatCloudRunDock
+          key={pane.sessionId}
+          target={pane.target}
+          sessionId={pane.sessionId}
+          tabId={pane.tabId}
+        />
+      )}
       {composerShown ? (
         <NativeChatComposerSlot footer={handOff} pane={pane}>
           <NativeChatComposer

@@ -10623,7 +10623,7 @@
           "coordinatorApprovalsKeywordPermission": "許可",
           "8a94078d05": "Agent オーケストレーション",
           "cloudWorkersTitle": "Agent によるクラウドワーカーの起動を許可",
-          "cloudWorkersDescription": "Claude のチャット（ボットのチャットを含む）は、時間のかかるタスクや負荷の高いタスクを Claude のクラウドに送れます。プランの利用上限を消費します。チャットごとの切り替えは「ローカル/クラウド」メニューにあります。",
+          "cloudWorkersDescription": "Claude のチャット（ボットのチャットを含む）は、時間のかかるタスクや負荷の高いタスクを Claude のクラウドに送れます。プランの利用上限を消費します。ボット以外のチャットは「ローカル/クラウド」メニューで個別に切り替えられます。",
           "cloudWorkersKeywordCloud": "クラウド",
           "cloudWorkersKeywordDelegate": "委任"
         },

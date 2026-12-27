@@ -11793,7 +11793,7 @@
           "coordinatorApprovalsKeywordPermission": "權限",
           "8a94078d05": "代理程式編排",
           "cloudWorkersTitle": "允許代理程式啟動雲端 worker",
-          "cloudWorkersDescription": "Claude 對話（包括機器人的對話）可以把耗時或吃資源的工作交給 Claude 的雲端執行。這會計入你的方案用量。每個對話的「本機/雲端」選單都有獨立開關。",
+          "cloudWorkersDescription": "Claude 對話（包括機器人的對話）可以把耗時或吃資源的工作交給 Claude 的雲端執行。這會計入你的方案用量。非機器人的對話在「本機/雲端」選單有獨立開關。",
           "cloudWorkersKeywordCloud": "雲端",
           "cloudWorkersKeywordDelegate": "委派"
         },

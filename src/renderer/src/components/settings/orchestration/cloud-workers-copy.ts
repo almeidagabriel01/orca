@@ -12,7 +12,7 @@ export function getCloudWorkersTitle(t: Translate = translate): string {
 export function getCloudWorkersDescription(t: Translate = translate): string {
   return t(
     'auto.components.settings.OrchestrationPane.cloudWorkersDescription',
-    "Claude chats, bots included, can send long or heavy tasks to Claude's cloud. This uses your plan's limits. Each chat has its own switch in its Local/Cloud menu."
+    "Claude chats, bots included, can send long or heavy tasks to Claude's cloud. This uses your plan's limits. Chats outside a bot have their own switch in the Local/Cloud menu."
   )
 }
 

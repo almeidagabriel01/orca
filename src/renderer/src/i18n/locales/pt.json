@@ -11667,7 +11667,7 @@
           "coordinatorApprovalsKeywordPermission": "permissão",
           "8a94078d05": "Orquestração de Agentes",
           "cloudWorkersTitle": "Permitir que agentes iniciem workers na nuvem",
-          "cloudWorkersDescription": "Os chats do Claude, inclusive os dos bots, podem enviar tarefas longas ou pesadas para a nuvem do Claude. Isso consome os limites do seu plano. Cada chat tem seu próprio controle no menu Local/Nuvem.",
+          "cloudWorkersDescription": "Os chats do Claude, inclusive os dos bots, podem enviar tarefas longas ou pesadas para a nuvem do Claude. Isso consome os limites do seu plano. Os chats fora de um bot têm um controle próprio no menu Local/Nuvem.",
           "cloudWorkersKeywordCloud": "nuvem",
           "cloudWorkersKeywordDelegate": "delegar"
         },

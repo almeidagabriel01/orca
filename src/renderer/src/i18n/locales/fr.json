@@ -11516,7 +11516,7 @@
           "coordinatorApprovalsKeywordPermission": "autorisation",
           "8a94078d05": "Orchestration d'agents",
           "cloudWorkersTitle": "Autoriser les agents à démarrer des workers cloud",
-          "cloudWorkersDescription": "Les chats Claude, y compris ceux des bots, peuvent envoyer les tâches longues ou lourdes au cloud de Claude. Cela compte dans les limites de votre forfait. Chaque chat a son propre réglage dans son menu Local/Cloud.",
+          "cloudWorkersDescription": "Les chats Claude, y compris ceux des bots, peuvent envoyer les tâches longues ou lourdes au cloud de Claude. Cela compte dans les limites de votre forfait. Les chats hors bot ont leur propre réglage dans le menu Local/Cloud.",
           "cloudWorkersKeywordCloud": "cloud",
           "cloudWorkersKeywordDelegate": "déléguer"
         },

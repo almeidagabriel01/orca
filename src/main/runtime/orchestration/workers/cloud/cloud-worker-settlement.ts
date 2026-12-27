@@ -164,9 +164,9 @@ export async function reportCloudWorkerTurn(
 ): Promise<void> {
   const { dispatch, from, sessionId, turnId, facts } = ended
   try {
-    const turn = await readCloudWorkerTurn(sessionId).catch((error: unknown) => {
+    const turn = await readCloudWorkerTurn(sessionId).catch((error: unknown): CloudWorkerTurn => {
       console.warn('[orchestration] could not read a cloud worker turn', error)
-      return { kind: 'rest', rest: {}, unread: true } satisfies CloudWorkerTurn
+      return { kind: 'rest', rest: {}, unread: true }
     })
     const open = chatWorkerDispatches(sessionId, db).some((row) => row.dispatch.id === dispatch.id)
     if (!open || !current()) {
@@ -178,7 +178,7 @@ export async function reportCloudWorkerTurn(
     }
     if (turn.kind === 'question') {
       askForCloudWorker(db, ended, turn, deps)
-    } else if (!turn.unread) {
+    } else if (turn.kind === 'rest' && !turn.unread) {
       // It went on without the answer; a question left open would hold back what this turn says.
       db.questions.closeQuestionsForDispatch(dispatch.id)
     }

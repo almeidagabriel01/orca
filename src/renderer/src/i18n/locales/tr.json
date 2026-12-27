@@ -11776,7 +11776,7 @@
           "coordinatorApprovalsKeywordPermission": "izin",
           "8a94078d05": "Ajan Orkestrasyonu",
           "cloudWorkersTitle": "Ajanların bulut worker'ları başlatmasına izin ver",
-          "cloudWorkersDescription": "Bot sohbetleri dahil Claude sohbetleri, uzun veya ağır görevleri Claude'un bulutuna gönderebilir. Bu, planınızın limitlerinden kullanır. Her sohbetin Yerel/Bulut menüsünde kendi anahtarı vardır.",
+          "cloudWorkersDescription": "Bot sohbetleri dahil Claude sohbetleri, uzun veya ağır görevleri Claude'un bulutuna gönderebilir. Bu, planınızın limitlerinden kullanır. Bot dışındaki sohbetlerin Yerel/Bulut menüsünde kendi anahtarı vardır.",
           "cloudWorkersKeywordCloud": "bulut",
           "cloudWorkersKeywordDelegate": "devret"
         },

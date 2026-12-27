@@ -1,6 +1,6 @@
 # Cloud workers
 
-Use `--cloud` only while the person has cloud workers turned on: a message then carries Orca's note
+Use `--cloud` only while the person has cloud workers turned on: their messages then carry Orca's note
 about them. Only the person can turn them on, and Orca refuses the start otherwise.
 
 ## What to send

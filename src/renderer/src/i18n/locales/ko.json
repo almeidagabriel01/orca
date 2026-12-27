@@ -10586,7 +10586,7 @@
           "coordinatorApprovalsKeywordPermission": "권한",
           "8a94078d05": "에이전트 오케스트레이션",
           "cloudWorkersTitle": "에이전트가 클라우드 워커를 시작하도록 허용",
-          "cloudWorkersDescription": "봇의 채팅을 포함한 Claude 채팅은 오래 걸리거나 무거운 작업을 Claude의 클라우드로 보낼 수 있습니다. 요금제 한도를 사용합니다. 각 채팅의 로컬/클라우드 메뉴에 별도의 스위치가 있습니다.",
+          "cloudWorkersDescription": "봇의 채팅을 포함한 Claude 채팅은 오래 걸리거나 무거운 작업을 Claude의 클라우드로 보낼 수 있습니다. 요금제 한도를 사용합니다. 봇이 아닌 채팅은 로컬/클라우드 메뉴에 별도의 스위치가 있습니다.",
           "cloudWorkersKeywordCloud": "클라우드",
           "cloudWorkersKeywordDelegate": "위임"
         },

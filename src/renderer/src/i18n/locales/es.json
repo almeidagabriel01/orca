@@ -10821,7 +10821,7 @@
           "coordinatorApprovalsKeywordPermission": "permiso",
           "8a94078d05": "Orquestación de agentes",
           "cloudWorkersTitle": "Permitir que los agentes inicien workers en la nube",
-          "cloudWorkersDescription": "Los chats de Claude y Codex pueden enviar tareas largas o pesadas a la nube de su proveedor, dos a la vez por chat. Esto consume los límites de tu plan, y la nube de Claude puede subir una rama y abrir un pull request por su cuenta. Cada chat tiene su propio interruptor en el menú Local/Nube.",
+          "cloudWorkersDescription": "Los chats de Claude, incluidos los de los bots, pueden enviar tareas largas o pesadas a la nube de Claude. Esto consume los límites de tu plan. Cada chat tiene su propio interruptor en el menú Local/Nube.",
           "cloudWorkersKeywordCloud": "nube",
           "cloudWorkersKeywordDelegate": "delegar"
         },
@@ -38174,5 +38174,10 @@
   "resetUndo": {
     "message": "{{setting}}: valor predeterminado restablecido",
     "undo": "Deshacer"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "Workers en la nube por chat",
+    "perChatDescription": "Define cuántos workers en la nube puede ejecutar un chat a la vez.",
+    "followedAfterRestart": "Orca se reinició. Está leyendo de nuevo esta sesión en la nube y no le envió nada."
   }
 }

@@ -255,6 +255,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   orchestrationCoordinatorApprovalsEnabled?: boolean
   /** Agents in chats on this machine may start workers in their provider's cloud; absent means off. Not in any agent-writable settings RPC. */
   orchestrationCloudWorkersEnabled?: boolean
+  /** How many cloud workers one chat may have running; absent means 2. Not in any agent-writable settings RPC. */
+  orchestrationCloudWorkersPerChat?: number
   /** Only toggles the sidebar shortcut; Artifacts stay reachable from Settings. */
   showArtifactsButton?: boolean
   /** Controls the shortcut when the Skills page is available. */

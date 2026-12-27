@@ -12,7 +12,18 @@ export function getCloudWorkersTitle(t: Translate = translate): string {
 export function getCloudWorkersDescription(t: Translate = translate): string {
   return t(
     'auto.components.settings.OrchestrationPane.cloudWorkersDescription',
-    "Claude and Codex chats can send long or heavy tasks to their provider's cloud, two at a time per chat. This uses your plan's limits, and Claude's cloud can push a branch and open a pull request by itself. Each chat has its own switch in its Local/Cloud menu."
+    "Claude chats, bots included, can send long or heavy tasks to Claude's cloud. This uses your plan's limits. Each chat has its own switch in its Local/Cloud menu."
+  )
+}
+
+export function getCloudWorkersPerChatTitle(t: Translate = translate): string {
+  return t('cloudRunWorker.perChatTitle', 'Cloud workers per chat')
+}
+
+export function getCloudWorkersPerChatDescription(t: Translate = translate): string {
+  return t(
+    'cloudRunWorker.perChatDescription',
+    'Set how many cloud workers one chat can run at once.'
   )
 }
 

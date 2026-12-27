@@ -11776,7 +11776,7 @@
           "coordinatorApprovalsKeywordPermission": "izin",
           "8a94078d05": "Ajan Orkestrasyonu",
           "cloudWorkersTitle": "Ajanların bulut worker'ları başlatmasına izin ver",
-          "cloudWorkersDescription": "Claude ve Codex sohbetleri uzun veya ağır görevleri sağlayıcılarının bulutuna gönderebilir; sohbet başına aynı anda en fazla iki görev çalışır. Bu, planınızın limitlerinden kullanır ve Claude'un bulutu kendiliğinden bir dal gönderip pull request açabilir. Her sohbetin Yerel/Bulut menüsünde kendi anahtarı vardır.",
+          "cloudWorkersDescription": "Bot sohbetleri dahil Claude sohbetleri, uzun veya ağır görevleri Claude'un bulutuna gönderebilir. Bu, planınızın limitlerinden kullanır. Her sohbetin Yerel/Bulut menüsünde kendi anahtarı vardır.",
           "cloudWorkersKeywordCloud": "bulut",
           "cloudWorkersKeywordDelegate": "devret"
         },
@@ -37372,5 +37372,10 @@
       "destinationNotEmptyAtPath": "Hedef zaten var ve boş değil: {{path}}. Farklı bir klasör adıyla klonlayın, mevcut klasörü silin veya bunun yerine mevcut depoyu ekleyin.",
       "httpsSignIn": "Bu klonlama işlemi oturum açmanızı isteyemez. Bu nedenle Git, klonlamayı yapan makinede bu sunucu için kayıtlı kimlik bilgilerine ihtiyaç duyar (GitHub için gh auth login ile oturum açın, ardından gh auth setup-git komutunu çalıştırın). Birden fazla hesap kayıtlıysa kullanılacak hesabı URL'de belirtin: https://<username>@<host>/<owner>/<repo>.git"
     }
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "Sohbet başına bulut worker'ı",
+    "perChatDescription": "Bir sohbetin aynı anda kaç bulut worker'ı çalıştırabileceğini belirleyin.",
+    "followedAfterRestart": "Orca yeniden başlatıldı. Bu bulut oturumunu yeniden okuyor ve ona hiçbir şey göndermedi."
   }
 }

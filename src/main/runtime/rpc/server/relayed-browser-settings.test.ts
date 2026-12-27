@@ -49,7 +49,8 @@ const written = {
   nestedWorkerMaxDepth: 9,
   orchestrationWorkerAutoReleaseEnabled: false,
   orchestrationCoordinatorApprovalsEnabled: true,
-  orchestrationCloudWorkersEnabled: true
+  orchestrationCloudWorkersEnabled: true,
+  orchestrationCloudWorkersPerChat: 5
 }
 
 /** The Windows desktop's sync list for one laptop, seen from a browser tab and from its app. */

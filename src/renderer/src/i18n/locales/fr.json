@@ -11516,7 +11516,7 @@
           "coordinatorApprovalsKeywordPermission": "autorisation",
           "8a94078d05": "Orchestration d'agents",
           "cloudWorkersTitle": "Autoriser les agents à démarrer des workers cloud",
-          "cloudWorkersDescription": "Les chats Claude et Codex peuvent envoyer les tâches longues ou lourdes au cloud de leur fournisseur, deux à la fois par chat. Cela compte dans les limites de votre forfait, et le cloud de Claude peut pousser une branche et ouvrir une pull request de lui-même. Chaque chat a son propre réglage dans son menu Local/Cloud.",
+          "cloudWorkersDescription": "Les chats Claude, y compris ceux des bots, peuvent envoyer les tâches longues ou lourdes au cloud de Claude. Cela compte dans les limites de votre forfait. Chaque chat a son propre réglage dans son menu Local/Cloud.",
           "cloudWorkersKeywordCloud": "cloud",
           "cloudWorkersKeywordDelegate": "déléguer"
         },
@@ -38174,5 +38174,10 @@
   "resetUndo": {
     "message": "{{setting}} : valeur par défaut rétablie",
     "undo": "Annuler"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "Workers cloud par chat",
+    "perChatDescription": "Définissez combien de workers cloud un chat peut exécuter à la fois.",
+    "followedAfterRestart": "Orca a redémarré. Il relit cette session cloud et ne lui a rien envoyé."
   }
 }

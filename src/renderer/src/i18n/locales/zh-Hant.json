@@ -11793,7 +11793,7 @@
           "coordinatorApprovalsKeywordPermission": "權限",
           "8a94078d05": "代理程式編排",
           "cloudWorkersTitle": "允許代理程式啟動雲端 worker",
-          "cloudWorkersDescription": "Claude 和 Codex 對話可以把耗時或吃資源的工作交給供應商的雲端執行，每個對話最多同時兩個。這會計入你的方案用量，而 Claude 的雲端可能會自行推送分支並開啟 pull request。每個對話的「本機/雲端」選單都有獨立開關。",
+          "cloudWorkersDescription": "Claude 對話（包括機器人的對話）可以把耗時或吃資源的工作交給 Claude 的雲端執行。這會計入你的方案用量。每個對話的「本機/雲端」選單都有獨立開關。",
           "cloudWorkersKeywordCloud": "雲端",
           "cloudWorkersKeywordDelegate": "委派"
         },
@@ -37572,5 +37572,10 @@
   "resetUndo": {
     "message": "{{setting}} 已重設為預設值",
     "undo": "復原"
+  },
+  "cloudRunWorker": {
+    "perChatTitle": "每個對話的雲端 worker 數",
+    "perChatDescription": "設定一個對話可以同時執行多少個雲端 worker。",
+    "followedAfterRestart": "Orca 已重新啟動。它正在重新讀取這個雲端工作階段，沒有向它傳送任何內容。"
   }
 }

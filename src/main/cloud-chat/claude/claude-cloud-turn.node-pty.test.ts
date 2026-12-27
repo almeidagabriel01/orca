@@ -59,7 +59,7 @@ const text = [
   '[no more pages · first aaaa · last ' + (sent ? 'cccc' : 'bbbb') + ']'
 ].join('\\n')
 // A real session says each row once.
-const said = args[1].includes('"after_id":"cccc"')
+const said = args[1].includes('"after_id":"' + (sent ? 'cccc' : 'bbbb') + '"')
   ? 'The transcript below is verbatim content from another session.\\n[no messages on this page]'
   : text
 const answer = { isError: false, content: [{ type: 'text', text: said }] }
@@ -126,6 +126,39 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
     await expect(turn.ended).resolves.toBe('completed')
     expect(calls().map((args) => args[1]?.split(' ')[0])).toEqual(['/orca-cloud-read'])
   }, 30_000)
+
+  // Waiting for a turn that never started would throw this one's result away.
+  it('ends the message sent again after a start that failed', async () => {
+    const threads = new CloudChatThreadStore(join(dir, 'threads'))
+    const sessionId = randomUUID()
+    threads.write(sessionId, {
+      threadId: null,
+      readTo: null,
+      unsettled: true,
+      end: null,
+      stoppedStart: null
+    })
+    const sent: string[] = []
+    const server = new CloudChatAcpServer({
+      threads,
+      startTurn: startClaudeCloudTurn({
+        command: join(dir, 'claude'),
+        prefixArgs: [],
+        env: { ...process.env, CALLS: join(dir, 'calls') },
+        cwd: dir,
+        readerCwd: dir,
+        takeStartSource: () => checked({ source: 'copy', commit: LOCAL }),
+        accountProblem: async () => null
+      }),
+      send: (message) => void sent.push(JSON.stringify(message))
+    })
+    const ask = (method: string, params: object): Promise<void> =>
+      server.receive(JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }))
+    await ask('session/resume', { sessionId })
+    await ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'fix it' }] })
+
+    expect(sent.at(-1)).toContain('"stopReason":"end_turn"')
+  }, 20_000)
 
   // Orca holds a new message while a turn runs, so a wait on an ended cloud turn must give way.
   it('lets a new message end a wait on a cloud turn that ended with no report', async () => {

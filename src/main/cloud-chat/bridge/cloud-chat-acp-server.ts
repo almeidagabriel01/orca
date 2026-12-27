@@ -210,7 +210,8 @@ export class CloudChatAcpServer {
     const turn = this.deps.startTurn({
       threadId,
       readTo,
-      unsettled,
+      // A start that failed left no turn behind it in the cloud.
+      unsettled: unsettled && threadId !== null,
       text: stoppedStart && !follows ? withStoppedStart(stoppedStart, message) : message,
       seen,
       onThread: (started, run) =>

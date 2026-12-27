@@ -202,8 +202,8 @@ export class CloudChatAcpServer {
       unsettled: true,
       end: null,
       read: {},
-      // The last message's result is not this one's.
-      ...(follows ? {} : { seen: undefined }),
+      // Until it is confirmed, the last message's result is not this one's, and it still stands.
+      sending: follows ? undefined : true,
       stoppedStart: threadId ? null : [stoppedStart, message].filter(Boolean).join('\n\n')
     })
     const turn = this.deps.startTurn({
@@ -213,6 +213,7 @@ export class CloudChatAcpServer {
       text: stoppedStart && !follows ? withStoppedStart(stoppedStart, message) : message,
       seen,
       onThread: (started) => save({ threadId: started, readTo: null, stoppedStart: null }),
+      onSent: () => save({ sending: undefined, seen: { over: null, result: null } }),
       onRead: (reached, stood) => save({ readTo: reached, seen: stood }),
       onStatus: (facts) => save({ read: facts }),
       // The vendor numbers messages and tools per turn.
@@ -252,6 +253,10 @@ export class CloudChatAcpServer {
       )
     } finally {
       this.turn = null
+      // No turn runs here any more, however this one ended.
+      if (thread.read?.readState === 'working') {
+        save({ read: {} })
+      }
     }
   }
 }

@@ -1,7 +1,11 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  CLOUD_NEW_SESSION_PREFIX,
+  CLOUD_READ_AGAIN_MESSAGE
+} from '#shared/agent-launch/cloud/cloud-read-actions'
 import { CLOUD_FOLLOW_MESSAGE } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { startClaudeCloudTurn } from './claude-cloud-turn'
 
@@ -31,33 +35,49 @@ describe.runIf(process.platform !== 'win32')('a turn that only reads a cloud ses
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-  // A restart must neither spend the plan on a message nor start a second session.
-  it('sends the session nothing and starts none', async () => {
-    const calls = join(dir, 'calls')
-    const turn = startClaudeCloudTurn({
+  const turnOn = (text: string, threadId: string | null) =>
+    startClaudeCloudTurn({
       command: join(dir, 'claude'),
       prefixArgs: [],
-      env: { ...process.env, CALLS: calls },
+      env: { ...process.env, CALLS: join(dir, 'calls') },
       cwd: dir,
       readerCwd: dir,
       accountProblem: async () => null
     })({
-      threadId: 'session_TEST12345678',
+      threadId,
       readTo: null,
       unsettled: true,
-      text: `Earlier context\n\n${CLOUD_FOLLOW_MESSAGE}`,
+      text,
       onThread: () => {},
+      onSent: () => {},
       onRead: () => {},
       onStatus: () => {},
       onMessage: () => {},
       onTool: () => {}
     })
+  const calls = (): string[][] =>
+    existsSync(join(dir, 'calls'))
+      ? readFileSync(join(dir, 'calls'), 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line))
+      : []
+
+  // A restart must neither spend the plan on a message nor start a second session.
+  it('sends the session nothing and starts none', async () => {
+    const turn = turnOn(`Earlier context\n\n${CLOUD_FOLLOW_MESSAGE}`, 'session_TEST12345678')
 
     await expect(turn.ended).resolves.toBe('completed')
-    const made: string[][] = readFileSync(calls, 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line))
-    expect(made.map((args) => args[1]?.split(' ')[0])).toEqual(['/orca-cloud-read'])
+    expect(calls().map((args) => args[1]?.split(' ')[0])).toEqual(['/orca-cloud-read'])
   }, 30_000)
+
+  it('never becomes the task of a new session', async () => {
+    const turn = turnOn(
+      `${CLOUD_NEW_SESSION_PREFIX}${CLOUD_READ_AGAIN_MESSAGE}`,
+      'session_TEST12345678'
+    )
+
+    await expect(turn.ended).rejects.toThrow('before Claude named a cloud session')
+    expect(calls()).toEqual([])
+  })
 })

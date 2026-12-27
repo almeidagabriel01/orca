@@ -51,9 +51,11 @@ export async function readCloudChatThread(
     if (!path) {
       return none
     }
-    const { threadId, end, read, seen } = parseCloudChatThread(await readFile(path, 'utf8'))
+    const { threadId, end, read, seen, sending } = parseCloudChatThread(
+      await readFile(path, 'utf8')
+    )
     return {
-      result: seen?.result ?? null,
+      result: sending ? null : (seen?.result ?? null),
       url: threadId && (THREAD_URL[record.provider]?.(threadId) ?? null),
       end,
       ...(read ? { read } : {})

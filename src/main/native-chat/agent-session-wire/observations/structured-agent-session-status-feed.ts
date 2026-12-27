@@ -229,7 +229,7 @@ export class StructuredAgentSessionStatusFeed {
       now: this.deps.now
     })
     if (rawSummary.cloud) {
-      this.cloudReads.refresh(sessionId)
+      this.cloudReads.refresh(sessionId, rawSummary.status === 'working')
     }
     const cut = switchCut
     const { held, summary } = heldStatusSummaries(rawSummary, switchHeld, switchHold, cut)

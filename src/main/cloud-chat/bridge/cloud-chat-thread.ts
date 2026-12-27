@@ -18,6 +18,8 @@ export type CloudChatThread = {
   read?: CloudReadFacts
   /** How the session stood at `readTo`. */
   seen?: CloudSessionSeen
+  /** A message is on its way that the vendor hasn't confirmed. */
+  sending?: true
 }
 
 const ENDS: readonly unknown[] = [
@@ -70,7 +72,8 @@ export function parseCloudChatThread(text: string): CloudChatThread {
     end,
     stoppedStart,
     read,
-    seen
+    seen,
+    sending
   }: { [Key in keyof CloudChatThread]?: unknown } = Object(saved)
   return {
     threadId: typeof threadId === 'string' ? threadId : null,
@@ -79,6 +82,7 @@ export function parseCloudChatThread(text: string): CloudChatThread {
     end: isEnd(end) ? end : null,
     stoppedStart: typeof stoppedStart === 'string' ? stoppedStart : null,
     ...(read ? { read: parseReadFacts(read) } : {}),
-    ...(seen ? { seen: parseSeen(seen) } : {})
+    ...(seen ? { seen: parseSeen(seen) } : {}),
+    ...(sending === true ? { sending: true } : {})
   }
 }

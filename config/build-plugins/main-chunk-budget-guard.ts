@@ -116,7 +116,8 @@ const SESSION_SCANNER_CLOSURE_BUDGETS: Readonly<
   'codex-project-trust-worker-entry': 1032 * 1024,
   'codex-history-disk-usage-worker-entry': 1024 * 1024,
   'codex-rollout-history-references-worker-entry': 1024 * 1024,
-  'cloud-chat-bridge-entry': 1024 * 1024,
+  // Zod, for the login check, is most of it.
+  'cloud-chat-bridge-entry': 2 * 1024 * 1024,
   'computer-sidecar': 1024 * 1024,
   'github-cache-writer-worker-entry': 1024 * 1024,
   'parcel-watcher-process-entry': 1024 * 1024,

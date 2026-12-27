@@ -16,12 +16,17 @@ function handBack({ source, commit }: Pick<AgentSessionCloudRun, 'source' | 'com
   return `- Don't push. If you changed files, commit everything, then run this command alone, as your last command: ${cloudPatchReportCommand(commit)}`
 }
 
-/** A chat a person opened gets the rules a worker's brief carries; a brief already names them. */
+/** The lines a session is told to end with; a worker's brief already lists them. */
+const OUTCOME_LINES = CLOUD_RESULT_OUTCOMES.map(
+  (outcome) => `${CLOUD_RESULT_LABEL} ${outcome}`
+).join('\n')
+
+/** A chat a person opened gets the rules a worker's brief carries; a brief already has them. */
 export function withClaudeCloudRules(
   task: string,
   run: Pick<AgentSessionCloudRun, 'source' | 'commit'>
 ): string {
-  if (task.includes(CLOUD_RESULT_LABEL)) {
+  if (task.includes(OUTCOME_LINES)) {
     return task
   }
   return `${task}
@@ -34,7 +39,7 @@ Rules for this cloud session:
 ${handBack(run)}
 
 Every time you stop, end with one message whose first line is exactly one of these:
-${CLOUD_RESULT_OUTCOMES.map((outcome) => `${CLOUD_RESULT_LABEL} ${outcome}`).join('\n')}
+${OUTCOME_LINES}
 For ${CLOUD_RESULT_LABEL} question, also add one line with the choices, exactly in this form:
 ${CLOUD_OPTIONS_LABEL} first choice | second choice`
 }

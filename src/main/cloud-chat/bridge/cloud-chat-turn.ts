@@ -27,6 +27,8 @@ export type CloudChatTurnInput = {
   seen?: CloudSessionSeen
   /** The cloud conversation exists from here on, even if this turn fails later. */
   onThread(threadId: string): void
+  /** The vendor confirmed the message: what was seen before it is no longer this message's. */
+  onSent(): void
   onRead(readTo: string, seen?: CloudSessionSeen): void
   /** Replaces what the chat's status says about the reading. */
   onStatus(facts: CloudReadFacts): void

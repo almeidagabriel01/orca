@@ -95,7 +95,6 @@ export const ZOD_FREE_WORKER_ENTRY_NAMES = [
   'codex-project-trust-worker-entry',
   'codex-history-disk-usage-worker-entry',
   'codex-rollout-history-references-worker-entry',
-  'cloud-chat-bridge-entry',
   'computer-sidecar',
   'github-cache-writer-worker-entry',
   'parcel-watcher-process-entry',
@@ -108,7 +107,9 @@ export const ZOD_FREE_WORKER_ENTRY_NAMES = [
 export const ZOD_LIGHT_WORKER_ENTRY_NAMES = [
   'runtime-environment-store-worker-entry',
   'bots-db-worker-entry',
-  'foreign-sqlite-reader-entry'
+  'foreign-sqlite-reader-entry',
+  // Its login check reads Claude's own state file through a Zod schema.
+  'cloud-chat-bridge-entry'
 ] as const
 
 export const UNPACKED_CHUNK_PREFIX = 'node-'

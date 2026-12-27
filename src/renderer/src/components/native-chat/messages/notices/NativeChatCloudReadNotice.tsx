@@ -26,12 +26,15 @@ export function NativeChatCloudReadNotice({
   sessionId,
   target,
   messages,
+  partial,
   send,
   stop
 }: {
   sessionId: string
   target: RuntimeClientTarget
   messages: readonly NativeChatMessage[]
+  /** Older messages aren't loaded, so the first one here may not be the task. */
+  partial: boolean
   send: (text: string) => void
   /** Stops the running turn, so the next message goes out now; absent when none can stop. */
   stop: (() => unknown) | undefined
@@ -47,7 +50,7 @@ export function NativeChatCloudReadNotice({
     return null
   }
   const missing = unreadable && cloud?.sessionMissing === true
-  const task = missing ? firstAsk(messages) : ''
+  const task = missing && !partial ? firstAsk(messages) : ''
   const tryAgain = (
     <Button variant="outline" size="sm" onClick={() => send(CLOUD_READ_AGAIN_MESSAGE)}>
       <RefreshCw />

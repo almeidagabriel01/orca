@@ -366,6 +366,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 sessionId={props.sessionId}
                 target={props.target}
                 messages={session.messages}
+                partial={controller.hasOlder}
                 send={(text) => void transport.send(text, [])}
                 stop={controller.canStop ? controller.stop : undefined}
               />

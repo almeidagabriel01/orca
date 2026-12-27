@@ -113,13 +113,18 @@ class ClaudeCloudTurn {
   private readonly sentAt = Date.now()
   private newsAt: number | null = null
   private readAt: number | null = null
+  private readTo: string | null
+  /** This message's row was read before the turn it waits behind had ended. */
+  private queued = false
   private reported = ''
 
   constructor(
     private readonly program: ClaudeCloudChatProgram,
     private readonly input: CloudChatTurnInput,
     private readonly signal: AbortSignal
-  ) {}
+  ) {
+    this.readTo = input.readTo
+  }
 
   /** Takes up a session where it was left: there is no message of this turn's to wait for. */
   private takeUp(): void {
@@ -133,10 +138,13 @@ class ClaudeCloudTurn {
     let sessionId = this.input.threadId
     this.report({ readState: 'working' })
     try {
-      if (sessionId && asksToReadOnly(this.input.text)) {
+      // A message that only reads never starts a session, not even as the task of a new one.
+      if (!asksToReadOnly(this.input.text)) {
+        sessionId = await this.deliver(sessionId)
+      } else if (sessionId) {
         this.takeUp()
       } else {
-        sessionId = await this.deliver(sessionId)
+        throw new CloudChatTurnError('failed', 'Orca stopped before Claude named a cloud session.')
       }
     } catch (error) {
       if (!this.signal.aborted) {
@@ -180,12 +188,14 @@ class ClaudeCloudTurn {
         }
         throw error
       }
+      this.input.onSent()
       return threadId
     }
     const goal = this.program.run ? withClaudeCloudRules(text, this.program.run) : text
     checkGoal(text, goal)
     const sessionId = await startClaudeCloudSession(this.program, goal, cutOff.signal)
     this.input.onThread(sessionId)
+    this.input.onSent()
     return sessionId
   }
 
@@ -199,7 +209,6 @@ class ClaudeCloudTurn {
       await this.requireAccount()
       return reader(query)
     }
-    let { readTo } = this.input
     let misses = 0
     for (let reads = 0; ; reads += 1) {
       // Only an idle session tells that an unsettled turn is done, so it is read often then.
@@ -210,7 +219,7 @@ class ClaudeCloudTurn {
       await wait(pause, undefined, { signal: this.signal }).catch(() => undefined)
       let more = true
       while (more && !this.signal.aborted) {
-        const news = await readClaudeCloudNews(read, sessionId, readTo)
+        const news = await readClaudeCloudNews(read, sessionId, this.readTo)
         if (this.signal.aborted) {
           break
         }
@@ -235,9 +244,9 @@ class ClaudeCloudTurn {
           this.newsAt = Date.now()
           news.rows.forEach((row) => this.show(row, url))
         }
-        if (news.readTo && news.readTo !== readTo) {
-          readTo = news.readTo
-          this.input.onRead(readTo, { over: this.over, result: this.result })
+        if (news.readTo && news.readTo !== this.readTo) {
+          this.readTo = news.readTo
+          this.saveRead()
         }
         more = news.more
       }
@@ -258,11 +267,22 @@ class ClaudeCloudTurn {
     }
   }
 
+  /** A `RESULT:` read before this message counts as answered is an earlier message's. */
+  private saveRead(): void {
+    if (this.readTo) {
+      const result = this.answered() ? this.result : null
+      this.input.onRead(this.readTo, { over: this.over, result })
+    }
+  }
+
   private readState(): NonNullable<CloudReadFacts['readState']> {
+    if (!this.over || !this.answered()) {
+      return 'working'
+    }
     if (this.over === 'stopped') {
       return 'failed'
     }
-    if (!this.over || !this.result) {
+    if (!this.result) {
       return 'working'
     }
     return this.result === 'question' ? 'waiting' : this.result
@@ -296,6 +316,7 @@ class ClaudeCloudTurn {
         )
       }
       if (this.over && this.result) {
+        this.saveRead()
         this.report({ readState: this.readState() })
         return 'completed'
       }
@@ -338,13 +359,22 @@ class ClaudeCloudTurn {
     if (row.kind === 'ended' || row.kind === 'stopped') {
       this.over = row.kind
       this.reason = row.kind === 'stopped' ? row.text : ''
+      if (this.queued) {
+        // What just ended was the turn this message waited behind.
+        this.queued = false
+        this.result = null
+      }
       return
     }
     if (row.kind === 'person') {
-      // After an end, Claude was free to take it.
-      if (!this.taken && this.isOurs(row.text) && (!this.input.unsettled || this.over !== null)) {
-        this.taken = true
-        this.result = null
+      if (!this.taken && this.isOurs(row.text)) {
+        // After an end, Claude was free to take it.
+        if (!this.input.unsettled || this.over !== null) {
+          this.taken = true
+          this.result = null
+        } else {
+          this.queued = true
+        }
       }
     } else if (row.kind === 'claude') {
       this.result = claudeCloudResult(row.text) ?? this.result

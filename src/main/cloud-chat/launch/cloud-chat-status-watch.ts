@@ -22,15 +22,19 @@ export class CloudChatStatusWatch {
     return this.facts.get(sessionId)
   }
 
-  refresh(sessionId: string): void {
+  /** `busy`: the chat's turn runs, so its file may be about to change. */
+  refresh(sessionId: string, busy: boolean): void {
     void this.read?.(sessionId).then(
       (next) => {
         clearTimeout(this.timers.get(sessionId))
         if (JSON.stringify(next) !== JSON.stringify(this.facts.get(sessionId) ?? {})) {
           this.facts.set(sessionId, next)
           this.changed(sessionId)
-        } else if (next.readState === 'working') {
-          this.timers.set(sessionId, setTimeout(() => this.refresh(sessionId), RECHECK_MS).unref())
+        } else if (busy || next.readState === 'working') {
+          this.timers.set(
+            sessionId,
+            setTimeout(() => this.refresh(sessionId, busy), RECHECK_MS).unref()
+          )
         }
       },
       (error: unknown) => console.warn('[cloud-chat] could not refresh a chat status', error)

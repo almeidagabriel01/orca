@@ -66,6 +66,7 @@ exec sleep 60
         return p.returncode, out, err
 
     # ---- segredo escrito no texto
+    def goes(*argv, **kw): assert why(*argv, **kw) is None, (argv, why(*argv, **kw))
     def held(text, *argv):
         reason = why(*argv)
         assert reason and "parece chave" in reason and KEY not in reason and "Zk3" not in reason, (text, reason)
@@ -81,6 +82,39 @@ exec sleep 60
         d = out_dir / "raiz"; d.mkdir(); (d / "dados.json").write_text(json.dumps({"apiKey": KEY}))
         held("pasta de --root", "npx", "vitest", "run", "--root", str(d))
     check("chave dentro do script ou da pasta que iria junto: fica", in_script)
+    # ---- o mesmo conteúdo já está no remoto do repositório: não é segredo novo
+    def published():
+        git = lambda *a: subprocess.run([*GIT, "-C", str(repo), *a], check=True, capture_output=True, text=True).stdout.strip()
+        base, other, cmd = git("rev-parse", "HEAD"), t / "publicado.git", ("sh", "check.sh"); text = f"export API_KEY='{KEY}'\n"; late = f"API_KEY='{KEY[:-3]}Qw7'\n"
+        def commit(files, parent=base):  # um commit fora da branch do job
+            git("read-tree", parent)
+            for name, body in files.items():
+                blob = subprocess.run([*GIT, "-C", str(repo), "hash-object", "-w", "--stdin"], input=body, check=True, capture_output=True, text=True).stdout.strip(); git("update-index", "--add", "--cacheinfo", f"100644,{blob},{name}")
+            sha = git("commit-tree", git("write-tree"), "-p", parent, "-m", "x"); git("read-tree", "HEAD"); return sha
+        def copy(name, body):
+            p = repo / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(body); s["is_published"].cache_clear() if "is_published" in s else None; return p
+        big = text + "x = 1\n" * 200_000
+        old = commit({"src/teste.sh": text, "src/grande.txt": big, "src/dados.json": json.dumps({"apiKey": KEY}), ".dev.vars": text + "A=1\n", "a.env": text + "B=1\n"}); tip = commit({"src/teste.sh": "echo\n"}, commit({"src/teste.sh": text + "\n"}, old))
+        mine = commit({"src/so-daqui.sh": text + "# local\n"})
+        try:
+            git("update-ref", "refs/heads/local", mine); subprocess.run(["git", "init", "-q", "--bare", str(other)], check=True); git("push", "-q", str(other), f"{tip}:refs/heads/main")
+            f = copy("copia/a.sh", text); held("só no banco de objetos", *cmd)
+            git("fetch", "-q", str(other), "+main:refs/remotes/origin/main")
+            f = copy("copia/a.sh", text); goes(*cmd); goes("bash", script("publicado.sh", text)); d = out_dir / "pasta-publicada"; d.mkdir(); (d / "dados.json").write_text(json.dumps({"apiKey": KEY})); goes("npx", "vitest", "run", "--root", str(d))
+            f = copy("copia/a.sh", text.replace("Zk3'", "Zk4'")); held("uma letra diferente", *cmd)
+            f = copy("copia/a.sh", text + "# local\n"); held("só em commit local", *cmd); f.unlink()
+            f = copy("copia/grande.txt", big); goes(*cmd); f = copy("copia/grande.txt", big + late); held("fim diferente num arquivo grande", *cmd); f.unlink()
+            f = copy("check.sh", text); goes(*cmd); git("checkout", "-q", "--", "check.sh")
+            for name, body in ((".dev.vars", text + "A=1\n"), ("copia/.dev.vars", text + "A=1\n"), ("copia/a.env", text + "B=1\n")): f = copy(name, body); held(name, *cmd); f.unlink()
+            f = copy("copia/a.sh", text + "# local\n"); git("remote", "add", "vizinho", str(other)); git("update-ref", "refs/remotes/vizinho/x", mine); held("remoto que é uma pasta daqui", *cmd)
+            git("remote", "set-url", "vizinho", "git@example.invalid:orca/vizinho.git"); copy("copia/a.sh", text + "# local\n"); goes(*cmd); git("remote", "remove", "vizinho")
+            copy("copia/a.sh", text); real = shutil.which("git"); tool(t / "ruim/git", f"case \" $* \" in *\" $RUIM \"*) exit 128;; esac\nexec {real} \"$@\"\n")
+            for bad in ("hash-object", "remote -v", "ls-tree", "log"):
+                copy("copia/a.sh", text); os.environ.update(PATH=f"{t}/ruim:{env['PATH']}", RUIM=bad); held(f"git {bad} com erro", *cmd)
+        finally:
+            os.environ.update(env); os.environ.pop("RUIM", None); shutil.rmtree(repo / "copia", ignore_errors=True); (repo / ".dev.vars").unlink(missing_ok=True); git("checkout", "-q", "--", "check.sh")
+            for r in ("refs/remotes/origin/main", "refs/heads/local"): git("update-ref", "-d", r)
+    check("texto com cara de chave já publicado no remoto vai; outro conteúdo, só local, nome de segredo e erro do git ficam", published)
     def fakes():
         for c in ("GEMINI_API_KEY=fake ANTHROPIC_API_KEY=fake sh check.sh", "DB_PASSWORD=postgres sh check.sh", "TOKEN=$OUTRO sh check.sh", "sh check.sh src/password-reset-token.test.ts",
                   "CACHE_KEY=node-modules sh check.sh", "TOKEN_FILE=agent/arquivo-de-token-numero-1234 sh check.sh", "API_KEY=fake-key-de-teste-0001 sh check.sh"):
@@ -97,7 +131,6 @@ exec sleep 60
     check("a chave não chega ao ssh", never_sent)
 
     # ---- quem vai: tudo, menos a lista fechada
-    def goes(*argv, **kw): assert why(*argv, **kw) is None, (argv, why(*argv, **kw))
     def stays(word, *argv, **kw): r = why(*argv, **kw); assert r and re.search(word, r), (argv, word, r)
     sh = lambda c: ("bash", "-c", c)
     def anything():

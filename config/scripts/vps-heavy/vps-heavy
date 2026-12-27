@@ -4291,7 +4291,24 @@ def keys_in(text):  # a linha inteira de cada chave, para que qualquer mudança 
     return out
 def key_text(raw):  # de um binário, só os trechos legíveis: `senha=` seguido de bytes soltos casa à toa
     return raw.decode("utf-8", "replace") if b"\0" not in raw[:8192] else b"\0\n".join(re.findall(rb"(?:[\t\r\n\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]{1,3}){8,}", raw)).decode("utf-8", "replace")
-def key_in_file(p, tops=(), raw=None):  # o mesmo num arquivo que viajaria. A chave que o commit já tem neste arquivo vai pelo git de todo jeito: só a nova conta
+NET_REMOTE = re.compile(r"(?:https?|ssh|git)://\S+|[\w.@-]+:(?!//)\S+")  # remoto que é uma pasta daqui não publica nada
+@functools.lru_cache(None)
+def is_published(top, sha):  # este conteúdo está num commit que um remoto deste repositório já tem? Erro ou demora do git: não
+    git = lambda *a: subprocess.run(["git", "--no-optional-locks", "-C", top, *a], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL, check=True).stdout
+    try:
+        git("cat-file", "-e", sha)  # o que nunca entrou no git sai aqui, em milissegundos
+        names = sorted({n for n, _, u in (l.partition("\t") for l in git("remote", "-v").splitlines()) if u.endswith(" (fetch)") and NET_REMOTE.fullmatch(u[:-8])})
+        if not names: return False
+        tips = git("for-each-ref", "--format=%(objectname)", *(f"refs/remotes/{n}/{b}" for n in names for b in ("HEAD", "main", "master"))).split()
+        if any(f" {sha}\t" in git("ls-tree", "-r", "--full-tree", t) for t in dict.fromkeys(tips)): return True
+        return bool(git("log", "-1", "--format=%H", f"--find-object={sha}", *(f"--remotes={n}" for n in names)).strip())  # ponytail: conteúdo antigo num histórico enorme estoura o prazo e fica aqui
+    except (OSError, ValueError, subprocess.SubprocessError): return False
+def published(p, tops):  # vale o conteúdo inteiro, nunca o nome ou a pasta; mas arquivo com nome de segredo não passa nem publicado
+    if not tops or secret_file(p) or secret_file(os.path.realpath(p)): return False
+    sha = git_out(tops[0], "hash-object", "--no-filters", "--", os.path.abspath(p))
+    return bool(sha) and is_published(tops[0], sha)
+def key_in_file(p, tops=(), raw=None): return new_key_in(p, tops, raw) and not published(p, tops)  # o que o repositório já publicou, o Mac recebe pelo clone
+def new_key_in(p, tops, raw):  # key_in num arquivo que viajaria. A chave que o commit já tem neste arquivo vai pelo git de todo jeito: só a nova conta
     if raw is None:
         with open(p, "rb") as f: raw = f.read(1 << 20)
     top, big = next((t for t in tops if under(p, [t])), None), len(raw) >= 1 << 20 and b"\0" not in raw[:8192]

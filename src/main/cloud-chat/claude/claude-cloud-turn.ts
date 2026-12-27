@@ -228,6 +228,8 @@ class ClaudeCloudTurn {
       }
       // Claude Code asked before it started anything. The owner allowed the copy, so the session is
       // told from its first words to hand its work back as a patch.
+      // The yes was for one login, and the first start may have taken a while.
+      await this.requireAccount()
       return start({ source: 'copy', commit: copy })
     }
   }

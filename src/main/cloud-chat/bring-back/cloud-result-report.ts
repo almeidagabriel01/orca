@@ -63,7 +63,7 @@ export async function readCloudReport(
   let rows: ClaudeCloudRow[] = []
   let before: string | undefined
   let limit = PAGE_EVENTS
-  for (let pages = 0; pages < MAX_PAGES; pages += 1) {
+  for (let pages = 0; pages < MAX_PAGES * (PAGE_EVENTS / limit); pages += 1) {
     const answer = await read({
       session_id: sessionId,
       limit,
@@ -72,8 +72,7 @@ export async function readCloudReport(
     if (answer.kind !== 'page') {
       return refused('unreadable')
     }
-    const newer = rows
-    rows = [...answer.page.rows, ...newer]
+    rows = [...answer.page.rows, ...rows]
     if (pages === 0 && !isIdle(rows)) {
       return refused('still_working')
     }
@@ -82,7 +81,9 @@ export async function readCloudReport(
       const next = rows[at + 1]
       if (next?.kind === 'output' && next.cut && limit === PAGE_EVENTS) {
         limit = SMALL_PAGE_EVENTS
-        rows = newer
+        rows = []
+        before = undefined
+        pages = -1
         continue
       }
       return next?.kind === 'output' ? next : refused('unreadable')

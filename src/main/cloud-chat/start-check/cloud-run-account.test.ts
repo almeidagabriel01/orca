@@ -1,5 +1,12 @@
-import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +24,7 @@ import { resolveProviderChildEnv } from '../../provider-process/provider-process
 import { foundAgentSessionRecord } from '../../runtime/agent-session/records/agent-session-record-founding'
 import { prepareStructuredAgentSessionCreateForWorktree } from '../../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
 import { StructuredAgentAccountHomes } from '../../runtime/session-tabs/chat/structured-session-account-home'
+import { CLOUD_CHAT_VENDORS } from '../bridge/cloud-chat-bridge-vendors'
 import { withCloudChatBridge } from '../launch/cloud-chat-bridge-launch'
 import { CLOUD_CHAT_LAUNCH_SPECS } from '../launch/cloud-chat-launch-specs'
 import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
@@ -200,7 +208,7 @@ function restarted(record: AgentSessionRecord): AgentSessionRecord {
   return decodePersistedAgentSessionRecord(stored).record
 }
 
-/** Opens the chat's bridge and runs a fake `claude` in it: the login that CLI would use. */
+/** Sends a message as the chat's bridge does, to a fake `claude`: the login that CLI ran on. */
 async function runClaude(
   record: AgentSessionRecord,
   projectEnv: Record<string, string> = {}
@@ -208,7 +216,10 @@ async function runClaude(
   const bin = join(home, 'bin')
   mkdirSync(bin, { recursive: true })
   const claude = join(bin, 'claude')
-  writeFileSync(claude, '#!/bin/sh\ncat "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"\n')
+  writeFileSync(
+    claude,
+    `#!/bin/sh\ncp "\${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" '${join(home, 'login')}'\necho '{"ok":true,"session_id":"session_TEST12345678"}'\n`
+  )
   chmodSync(claude, 0o755)
   const spec = CLOUD_CHAT_LAUNCH_SPECS.find(({ agent }) => agent === 'claude-cloud')!
   const open = withCloudChatBridge(
@@ -240,16 +251,31 @@ async function runClaude(
   const childEnv = resolveProviderChildEnv({ env, envToDelete }, process.env)
   expect(childEnv).not.toHaveProperty('CLAUDE_SECURESTORAGE_CONFIG_DIR')
   expect(childEnv.ORCA_CLOUD_ACCOUNT_KEY).toBe(record.cloudRun?.accountKey)
-  // As the bridge asks before each message and each read.
-  const problem = await cloudRunAccountProblem(
-    childEnv.CLAUDE_CONFIG_DIR,
-    childEnv.ORCA_CLOUD_ACCOUNT_KEY ?? ''
-  )
-  if (problem) {
-    throw new Error(problem)
-  }
-  const state = JSON.parse(execFileSync(claude, { env: childEnv, encoding: 'utf8' }))
-  return state.oauthAccount.emailAddress
+  rmSync(join(home, 'login'), { force: true })
+  let problem: string | undefined
+  const turn = CLOUD_CHAT_VENDORS['claude-cloud'](
+    { command: claude, prefixArgs: [], env: childEnv, cwd: home, startSourcePath: join(home, 's') },
+    home
+  )({
+    threadId: 'session_TEST12345678',
+    readTo: null,
+    unsettled: false,
+    text: 'go on',
+    onThread: () => {},
+    // Sending is enough: a read asks the same way, and waits first.
+    onSent: () => turn.stop(),
+    onIdle: () => {},
+    onRead: () => {},
+    onStatus: (facts) => (problem = facts.accountProblem ?? problem),
+    onMessage: () => {},
+    onTool: () => {}
+  })
+  await turn.ended.catch((error) => {
+    // The CLI must not even run on another login.
+    expect(existsSync(join(home, 'login'))).toBe(false)
+    throw problem ? new Error(problem) : error
+  })
+  return JSON.parse(readFileSync(join(home, 'login'), 'utf8')).oauthAccount.emailAddress
 }
 
 /** What bringing the result back asks, outside the bridge. */

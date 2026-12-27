@@ -39,6 +39,8 @@ export type ComposerModalData = {
   initialBaseBranch?: string
   /** The base is only the checkout start point, never a branch picked to name the workspace. */
   initialBaseBranchStartPoint?: BaseBranchStartPoint
+  /** A form reopened after a failed cloud create keeps Claude Cloud picked. */
+  initialRunInCloud?: true
   initialParentWorktreeId?: string
   initialWorkspaceStatus?: WorkspaceStatus
   enableIssueAutomation?: boolean

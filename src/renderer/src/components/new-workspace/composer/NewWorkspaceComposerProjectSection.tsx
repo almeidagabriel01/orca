@@ -45,6 +45,7 @@ type NewWorkspaceComposerProjectSectionProps = Pick<
   | 'ephemeralVmRecipeError'
   | 'onManageProjects'
   | 'onManageHosts'
+  | 'cloudRun'
 > & {
   disabled?: boolean
   projectDescriptionId: string
@@ -105,7 +106,8 @@ export function NewWorkspaceComposerProjectSection({
   connectButtonLabel,
   selectedProjectName,
   onManageProjects = openManageProjectsSettings,
-  onManageHosts = openManageHostsSettings
+  onManageHosts = openManageHostsSettings,
+  cloudRun
 }: NewWorkspaceComposerProjectSectionProps): React.JSX.Element {
   const t = useTranslate()
   const addProjectLabel = t('auto.components.NewWorkspaceComposerCard.d6b0a96f32', 'Add project')
@@ -143,6 +145,16 @@ export function NewWorkspaceComposerProjectSection({
     selectedProjectHostSetupId,
     selectedRepoExecutionHostId
   )
+  const computer =
+    projectHostSetupOptions?.find((option) => option.hostId === selectedRepoExecutionHostId)
+      ?.label ?? t('cloudRunStart.thisComputer', 'This computer')
+  const cloudDetail = cloudRun?.selected
+    ? t(
+        'cloudRunStart.where',
+        'Claude works on Anthropic’s servers. {{computer}} keeps the local copy, so results can come back.',
+        { computer }
+      )
+    : ''
   const selectedProjectOption = useMemo(
     () => projectOptions.find((option) => option.id === selectedProjectOptionId) ?? null,
     [projectOptions, selectedProjectOptionId]
@@ -278,6 +290,11 @@ export function NewWorkspaceComposerProjectSection({
               onManageHosts={onManageHosts}
               onConnectHost={handleConnectRunTargetHost}
               onSetLocation={handleSetLocation}
+              onCloudChange={
+                cloudRun?.offered || cloudRun?.selected ? cloudRun.setSelected : undefined
+              }
+              cloudSelected={cloudRun?.selected}
+              cloudDetail={cloudDetail}
             />
             {ephemeralVmRecipeError ? (
               <p className="whitespace-pre-line text-[11px] text-destructive">
@@ -287,6 +304,9 @@ export function NewWorkspaceComposerProjectSection({
           </div>
         ) : null}
       </div>
+      {cloudDetail && shouldShowRunTargetPicker ? (
+        <p className="text-xs text-muted-foreground">{cloudDetail}</p>
+      ) : null}
       {!shouldShowRunTargetPicker && ephemeralVmRecipeError ? (
         <p className="whitespace-pre-line text-2xs text-destructive">{ephemeralVmRecipeError}</p>
       ) : null}

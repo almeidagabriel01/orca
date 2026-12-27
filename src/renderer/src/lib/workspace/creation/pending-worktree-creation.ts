@@ -95,6 +95,8 @@ export type WorktreeCreationRequest = {
   linkedPR?: number
   pushTarget?: GitPushTarget
   agent: TuiAgent | null
+  /** The chat runs in `agent`'s cloud; the workspace here receives the result. */
+  runInCloud?: true
   /** The staging row can disappear before launch, so it cannot own chat input. */
   showChatWhilePreparing?: boolean
   /** Renderer-owned route decision captured at submit time and reused on retry. */

@@ -33,6 +33,10 @@ export async function startStructuredChatHost(
       startCloudRun: ({ location }, account) =>
         requireCloudStart(deps.host.service, `id:${location.workspaceId}`, account),
       ...sessionEventDeps(deps, owner),
+      cloudSessionStartRefusal: async (sessionId, message) =>
+        (
+          await import('../../../cloud-chat/start-check/cloud-session-start-gate')
+        ).cloudSessionStartRefusal(deps.host.service, sessionId, message),
       structuredAgentCatalogDependencies: () => agentModelCatalogDeps(deps, owner),
       botStructuredSessionHostDeps: (requireStore, wire) =>
         botChatHostDeps(deps, requireStore, wire),

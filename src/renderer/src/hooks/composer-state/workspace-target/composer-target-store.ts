@@ -42,6 +42,7 @@ export type ComposerStateInput = {
   initialWorkspaceStatus?: WorkspaceStatus
   initialBaseBranch?: string
   initialBaseBranchStartPoint?: BaseBranchStartPoint
+  initialRunInCloud?: true
   initialParentWorktreeId?: string
   persistDraft: boolean
   onCreated?: () => void
@@ -82,6 +83,7 @@ export function useComposerTargetStore(options: ComposerStateInput) {
     initialWorkspaceStatus,
     initialBaseBranch,
     initialBaseBranchStartPoint,
+    initialRunInCloud,
     initialParentWorktreeId,
     persistDraft,
     onCreated,
@@ -201,6 +203,7 @@ export function useComposerTargetStore(options: ComposerStateInput) {
     initialWorkspaceStatus,
     initialBaseBranch,
     initialBaseBranchStartPoint,
+    initialRunInCloud,
     initialParentWorktreeId,
     persistDraft,
     onCreated,

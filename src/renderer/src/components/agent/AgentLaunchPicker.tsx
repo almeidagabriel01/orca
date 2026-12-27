@@ -61,6 +61,7 @@ export const AgentLaunchPicker = memo(
     getPendingEntries,
     triggerLabel,
     triggerDetail,
+    triggerAccount,
     triggerIcon,
     defaultModelLabel,
     inline,
@@ -95,6 +96,8 @@ export const AgentLaunchPicker = memo(
     triggerLabel?: string
     /** Muted after triggerLabel, as the launch summary follows an agent's name. */
     triggerDetail?: string
+    /** The account named after the summary. */
+    triggerAccount?: string
     /** In place of the agent's icon, with triggerLabel, for a choice that names no agent: the
      *  label reads muted, as a placeholder. */
     triggerIcon?: ReactNode
@@ -283,7 +286,7 @@ export const AgentLaunchPicker = memo(
     const triggerName =
       shownLabel === selectLabel
         ? selectLabel
-        : `${selectLabel}, ${shownLabel}${surfaceAside ? `, ${agentSurfaceName(surfaceAside, t)}` : ''}`
+        : `${selectLabel}, ${shownLabel}${surfaceAside ? `, ${agentSurfaceName(surfaceAside, t)}` : ''}${triggerAccount ? `, ${triggerAccount}` : ''}`
     const close = useCallback(() => setOpen(false), [setOpen])
     useEffect(() => AgentLaunchPickerPopupBody.preload(), [])
     // Why: with no entries the setup dropdown has nothing to search and renders blank.
@@ -318,6 +321,7 @@ export const AgentLaunchPicker = memo(
             icon={triggerIcon ?? (agent ? <AgentVariantIcon agent={agent} size={14} /> : null)}
             label={shownLabel}
             detail={triggerLabel ? triggerDetail : agent ? summary : undefined}
+            account={triggerAccount}
             muted={Boolean(triggerIcon)}
             surface={surfaceAside}
             isDefault={defaultChoice !== null && defaultAgent === defaultChoice}

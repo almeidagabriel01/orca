@@ -56,6 +56,7 @@ export type ComposerCardSourceProps = Pick<ComposerGroups['composerTargetStore']
   Pick<ComposerGroups['issueSourceActions'], 'smartNameSelection'>
 
 export type ComposerCardActionProps = {
+  cloudRun?: ComposerGroups['cloudRunState']
   agentRows?: ComposerAgentRows | null
   selectedRepo?: ComposerGroups['runtimeTargetSelection']['selectedRepo'] | null
   onRepoChange: ComposerGroups['targetChangeActions']['handleRepoChange']

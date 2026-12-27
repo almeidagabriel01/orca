@@ -1,3 +1,4 @@
+import type { ComposerCloudRun } from '@/hooks/composer-state/cloud-run-state'
 import type { PendingWorkspaceEmojiShortcodes } from '@/lib/workspace/display/pending-workspace-emoji-shortcodes'
 import type {
   AgentPickerDraft,
@@ -63,6 +64,7 @@ export type NewWorkspaceComposerCardProps = {
   ) => void
   /** Where the quick agent would start; null keeps the picker's plain agent list. */
   agentRows?: ComposerAgentRows | null
+  cloudRun?: ComposerCloudRun
   eligibleRepos: readonly RepoOption[]
   selectedRepo?: RepoOption | null
   repoId: string

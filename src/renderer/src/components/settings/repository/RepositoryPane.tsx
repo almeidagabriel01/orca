@@ -35,6 +35,7 @@ import { ProjectSettingsHub, type ProjectSettingsSubpage } from './project/Proje
 import { ProjectSettingsSubpageView } from './project/ProjectSettingsSubpageView'
 import { RepositoryIdentitySearchRows } from './RepositoryIdentitySearchRows'
 import { useCopiedOrcaYamlTemplate } from './use-copied-orca-yaml-template'
+import { RepositoryCloudCopySection } from './RepositoryCloudCopySection'
 import { RepositoryAgentDefaultsSection } from './RepositoryAgentDefaultsSection'
 import { RepositoryWorkspaceCleanupSection } from './workspace-cleanup/RepositoryWorkspaceCleanupSection'
 import { getProjectRuntimeSessionSummary } from './runtime/repository-runtime-session-summary'
@@ -254,6 +255,11 @@ export function RepositoryPane({
       key={`workspace-cleanup:${selectedHostId}:${repo.id}`}
       repo={repo}
       updateRepo={updateSelectedRepo}
+      forceVisible={forceFullPaneForRepoMatch}
+    />,
+    <RepositoryCloudCopySection
+      key={`${selectedHostId}:${repo.id}:cloud-copy`}
+      repo={repo}
       forceVisible={forceFullPaneForRepoMatch}
     />,
     <RepositoryAgentDefaultsSection

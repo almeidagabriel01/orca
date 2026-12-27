@@ -131,6 +131,16 @@ export function beginStructuredAgentSessionProvisionalLaunch(
     if (!owner || !worktreeId) {
       return open(beginLocalProvisionalLaunch(args))
     }
+    // No terminal stands in for a cloud chat: it opens, and its own create says why it can't start.
+    if (args.plan.cloudAgent) {
+      return open(
+        beginLocalProvisionalLaunch({
+          ...args,
+          target: { ...args.target, worktreeId, executionHostId: owner.executionHostId },
+          beforeOpen: undefined
+        })
+      )
+    }
     if (opensAtAction(args)) {
       const launch = open(
         beginLocalProvisionalLaunch({

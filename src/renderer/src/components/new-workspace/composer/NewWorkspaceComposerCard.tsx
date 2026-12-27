@@ -21,6 +21,8 @@ import type { SparsePresetDraftState } from '@/components/sparse/SparseCheckoutP
 import { NewWorkspaceComposerAdvancedSection } from './NewWorkspaceComposerAdvancedSection'
 import { NewWorkspaceComposerAgentSection } from './NewWorkspaceComposerAgentSection'
 import { NewWorkspaceComposerFooter } from './NewWorkspaceComposerFooter'
+import { CloudCopyQuestionDialog } from '../cloud-run/CloudCopyQuestionDialog'
+import { openManageProjectsSettings } from '../type-ahead/manage-settings-navigation'
 import { NewWorkspaceComposerNameSection } from './NewWorkspaceComposerNameSection'
 import { ComposerMemberBaseBranchesSection } from '../branch-selection/ComposerMemberBaseBranchesSection'
 import { NewWorkspaceComposerProjectSection } from './NewWorkspaceComposerProjectSection'
@@ -134,9 +136,15 @@ export default function NewWorkspaceComposerCard(
     }
   }, [hasSetLocationOption])
   const shouldShowRunTargetPicker =
+    props.cloudRun?.offered ||
+    props.cloudRun?.selected ||
     readyProjectHostSetupOptions.length > 0 ||
     ephemeralVmRecipes.length > 0 ||
     needsSetupProjectHostSetupOptions.length > 0
+  // The host that talks to the cloud, as the run-target list names it.
+  const cloudComputer =
+    readyProjectHostSetupOptions.find((option) => option.hostId === selectedRepoExecutionHostId)
+      ?.label ?? t('cloudRunStart.thisComputer', 'This computer')
   const sshStatusLabel = selectedRepoSshStatus
     ? getSshStatusLabel(selectedRepoSshStatus)
     : t('auto.components.NewWorkspaceComposerCard.notConnected', 'Not connected')
@@ -197,6 +205,15 @@ export default function NewWorkspaceComposerCard(
     },
     [onNestedDialogOpenChange]
   )
+  // Counted as a nested dialog, so the composer's submit shortcut and Escape wait under it.
+  const copyQuestionOpen = props.cloudRun?.question.open === true
+  React.useEffect(() => {
+    if (!copyQuestionOpen) {
+      return
+    }
+    onNestedDialogOpenChange?.(true)
+    return () => onNestedDialogOpenChange?.(false)
+  }, [copyQuestionOpen, onNestedDialogOpenChange])
   const handleSetLocationClose = React.useCallback((): void => {
     setSetLocationOption(null)
     onNestedDialogOpenChange?.(false)
@@ -312,6 +329,8 @@ export default function NewWorkspaceComposerCard(
         />
         <NewWorkspaceComposerAgentSection
           {...props}
+          computer={cloudComputer}
+          onProjectSettings={() => (props.onManageProjects ?? openManageProjectsSettings)(repoId)}
           createDisabled={props.createDisabled || sparseHasUnsavedChanges}
           setupFailed={Boolean(
             import.meta.env.DEV && setupControlsEnabled && setupConfig && props.setupFailure
@@ -345,6 +364,15 @@ export default function NewWorkspaceComposerCard(
           submitShortcutModifierLabel={getScreenSubmitModifierLabel()}
         />
       </div>
+      {props.cloudRun ? (
+        <CloudCopyQuestionDialog
+          open={props.cloudRun.question.open}
+          project={selectedProjectName}
+          computer={cloudComputer}
+          onAnswer={props.cloudRun.question.answer}
+          onDismiss={() => props.cloudRun?.question.answer(null)}
+        />
+      ) : null}
       <AddRemoteHostDialog
         mode={addRemoteHostMode}
         onOpenChange={handleRemoteHostModeChange}

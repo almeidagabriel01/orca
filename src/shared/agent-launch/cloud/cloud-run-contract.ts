@@ -86,6 +86,12 @@ export type AgentSessionCloudStatus = {
   readState?: CloudReadState
   /** When the session last said something, once it has been quiet for long. A notice, not a state. */
   quietSince?: number
+  /** The session's page. */
+  url?: string
+  /** The last read that worked; only with `unreadable`. */
+  readAt?: number
+  /** The vendor answered that this session doesn't exist; only with `unreadable`. */
+  sessionMissing?: true
 }
 
 export const CLOUD_START_ERROR_CODES = [

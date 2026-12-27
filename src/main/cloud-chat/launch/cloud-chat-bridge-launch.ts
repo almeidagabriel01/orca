@@ -1,4 +1,7 @@
-import type { AgentSessionExecutionLocation } from '#shared/agent-session/lifecycle/agent-session-record'
+import type {
+  AgentSessionExecutionLocation,
+  AgentSessionRecord
+} from '#shared/agent-session/lifecycle/agent-session-record'
 import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { isNativeLocalLocation } from '#shared/execution-host/execution-host'
 import { isBunStandaloneRuntime } from '#shared/runtime/bun-compiled-executable'
@@ -38,8 +41,11 @@ const READY_HOST: Record<CloudChatAgent, (() => Promise<void>) | null> = {
 
 /** Starts Orca's bridge in place of the vendor's CLI, which has no chat server for its cloud. */
 export function withCloudChatBridge<
-  Request extends unknown[],
-  Part extends { launch: Pick<AcpStructuredLaunch, 'command' | 'prefixArgs' | 'args'> }
+  Request extends [{ record: Pick<AgentSessionRecord, 'cloudRun'> }, ...unknown[]],
+  Part extends {
+    env: Record<string, string>
+    launch: Pick<AcpStructuredLaunch, 'command' | 'prefixArgs' | 'args'>
+  }
 >(
   part: (...request: Request) => Promise<Part>,
   agent: CloudChatAgent,
@@ -51,6 +57,11 @@ export function withCloudChatBridge<
     await READY_HOST[agent]?.()
     return {
       ...resolved,
+      // The bridge asks `cloudRunAccountProblem` before each send and read, and says why it won't.
+      env: {
+        ...resolved.env,
+        ORCA_CLOUD_ACCOUNT_KEY: request[0].record.cloudRun?.accountKey ?? ''
+      },
       launch: {
         ...resolved.launch,
         // Set through `env`: the process supervisor drops this variable from a chat's environment.

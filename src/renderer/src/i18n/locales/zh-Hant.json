@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} 未連線",
+    "changedTitle": "{{account}} 現在是另一個登入",
+    "openBody": "工作階段仍在雲端。Orca 不會用其他帳戶讀取或回覆它。請在執行此聊天的電腦上重新登入同一帳戶。",
+    "signIn": "登入",
+    "unnamed": "此工作階段的帳戶"
+  },
   "agentLaunch": {
     "connectSsh": "連線至此工作區的 SSH 主機，然後再試一次。",
     "sshUnavailable": "此 SSH 主機無法啟動終端機。請在工作區中開啟終端機，並在該處啟動代理程式。",

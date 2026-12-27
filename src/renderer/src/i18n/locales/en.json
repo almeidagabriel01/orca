@@ -13,6 +13,13 @@
     "limits": "The queued messages exceed the limits for one message.",
     "incomplete": "The full queue must be loaded to send all messages."
   },
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} isn’t connected",
+    "changedTitle": "{{account}} now has another login",
+    "openBody": "The session is still in the cloud. Orca won’t read or answer it with another account. Sign in to the same account again on the computer that runs this chat.",
+    "signIn": "Sign in",
+    "unnamed": "This session’s account"
+  },
   "agentLaunch": {
     "connectSsh": "Connect to this workspace’s SSH host, then try again.",
     "sshUnavailable": "Terminal launch is unavailable on this SSH host. Open a terminal in the workspace and start the agent there.",

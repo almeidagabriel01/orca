@@ -10,6 +10,7 @@ import { withAttachPerson } from './structured-agent-session-create-tab-person'
 import { chatAuthorOf } from '../../../../../bots/team-share/bot-share-chats'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import type { z } from 'zod'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { hasRuntimeRpcErrorCode } from '../../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
 import { agentSessionRefusalError } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { agentSessionFingerprintConflict } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
@@ -50,7 +51,10 @@ import {
 async function resolveClientSuppliedAttach(params: z.infer<typeof AttachParams>, ctx: RpcContext) {
   await ensureHostInstalled(ctx, params.agent)
   const host = requireHost(ctx, params.agent)
-  if (!host.reads.supportsCreate(params.location, params.agent)) {
+  // Only a create checks the account of a cloud run, so this path founds none.
+  const unchecked =
+    isCloudChatAgent(params.agent) && !host.deps.store.getRecord(params.envelope.sessionId)
+  if (unchecked || !host.reads.supportsCreate(params.location, params.agent)) {
     throw agentSessionRefusalError('structured_agent_session_unsupported', {
       reason: 'hostUnsupported'
     })

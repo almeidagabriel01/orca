@@ -12,6 +12,8 @@ import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecy
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { isBotGroupMemberSession } from '#shared/bots/groups/bot-group'
 import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import type { CloudStart } from '../../../cloud-chat/start-check/cloud-start-check'
+import { CloudStartError } from '../../../cloud-chat/start-check/cloud-start-error'
 import { chatAccountSpent } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import {
   restoreJournalSqlFailure,
@@ -45,6 +47,9 @@ export function switchLookupFailureCause(
   if (error instanceof QueuedSwitchFailure) {
     return error.causeCode
   }
+  if (error instanceof CloudStartError) {
+    return error.code.startsWith('cloud_account_') ? 'noAccount' : undefined
+  }
   const r = isAgentSessionRefusalError(error) ? error.refusal : undefined
   if (r?.code === 'structured_agent_session_unsupported') {
     return 'unavailable'
@@ -54,11 +59,17 @@ export function switchLookupFailureCause(
     : undefined
 }
 
+type QueuedTarget = {
+  accountHome: AgentSessionAccountHome | null
+  /** A move to the cloud: its checked account and what the record saves with it. */
+  cloudStart?: CloudStart
+}
+
 export async function resolveQueuedStructuredAgentSessionTarget(
   context: ProviderSwitchHostContext,
   sessionId: string,
   target: StructuredAgentSessionTargetSelection
-): Promise<AgentSessionAccountHome | null> {
+): Promise<QueuedTarget | null> {
   const record = context.deps.store.getRecord(sessionId)
   if (!record || target.agent === record.provider) {
     return null
@@ -66,8 +77,9 @@ export async function resolveQueuedStructuredAgentSessionTarget(
   if (!hostSupportsTargetAgent(context.deps, record, target.agent)) {
     throw new QueuedSwitchFailure('unavailable')
   }
+  const toCloud = target.agent === 'claude-cloud'
   const { accountChoice } = target
-  if (accountChoice) {
+  if (accountChoice && !toCloud) {
     // Checked again here: the account can be removed or signed out while the message waits.
     const launchHome = context.deps.launchAccountHome
     if (await agentSwitchAccountProblem(record, target.agent, accountChoice, launchHome)) {
@@ -83,13 +95,13 @@ export async function resolveQueuedStructuredAgentSessionTarget(
         providerHandleChain: [],
         accountChoice
       }
-      return (await launchHome?.(next, 'switch')) ?? null
+      return { accountHome: (await launchHome?.(next, 'switch')) ?? null }
     } catch (error) {
       throw new QueuedSwitchFailure(switchLookupFailureCause(error) ?? 'noAccount')
     }
   }
   const resolveHome = context.deps.resolveSwitchAccountHome
-  if (!resolveHome) {
+  if (!resolveHome || (toCloud && !context.deps.startCloudRun)) {
     throw new QueuedSwitchFailure('noAccount')
   }
   try {
@@ -99,7 +111,12 @@ export async function resolveQueuedStructuredAgentSessionTarget(
       record,
       context.deps.configuredPermissionMode
     )
-    return await resolveHome(target.agent, record, mode)
+    if (toCloud) {
+      const cloudStart = await context.deps.startCloudRun!(record, accountChoice)
+      const { accountChoice: checked } = cloudStart
+      return { accountHome: await resolveHome(target.agent, record, mode, checked), cloudStart }
+    }
+    return { accountHome: await resolveHome(target.agent, record, mode) }
   } catch (error) {
     throw new QueuedSwitchFailure(switchLookupFailureCause(error))
   }

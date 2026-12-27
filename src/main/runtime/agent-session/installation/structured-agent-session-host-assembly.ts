@@ -123,6 +123,7 @@ export async function installOnJournal(
     ...(deps.resolveSwitchAccountHome
       ? { resolveSwitchAccountHome: deps.resolveSwitchAccountHome }
       : {}),
+    ...(deps.startCloudRun ? { startCloudRun: deps.startCloudRun } : {}),
     ...(deps.canSwitchAntigravityAccount
       ? { canSwitchAntigravityAccount: deps.canSwitchAntigravityAccount }
       : {}),

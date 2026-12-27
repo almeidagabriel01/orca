@@ -16,6 +16,7 @@ import {
   agentSessionProviderHandleFromWire,
   type AgentSessionWireProviderHandle
 } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import type { AgentSessionCloudRun } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
   AgentSessionExecutionLocation,
@@ -67,6 +68,8 @@ export type AgentSessionAttachParams = {
     conversationName?: string
   }
   options?: Readonly<Record<string, string>>
+  /** Host-only: a new cloud chat is saved with the login it may run on. */
+  cloudRun?: AgentSessionCloudRun
   /** Exclude tab placement from conversation identity/fingerprints. */
   surfaceTabId?: string
   /** False: the new chat's tab is a teammate's own, so it founds no host tab row. */
@@ -244,6 +247,7 @@ export function reserveRequestFor(input: {
     provider: params.provider,
     accountHome: params.accountHome,
     ...(params.options ? { options: params.options, models: input.models } : {}),
+    ...(params.cloudRun ? { cloudRun: params.cloudRun } : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.surfaceTabId
       ? { surfaceTabId: params.surfaceTabId }
       : {}),

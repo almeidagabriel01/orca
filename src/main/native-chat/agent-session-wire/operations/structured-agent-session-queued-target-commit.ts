@@ -6,6 +6,7 @@ import type { AgentJournalSubmission } from '../../../../shared/agent-session/jo
 import type { AgentSessionAgentSwitchFailureCause } from '../../../../shared/agent-session/failures/agent-session-failure'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import type { CloudStart } from '../../../cloud-chat/start-check/cloud-start-check'
 import { resettleOpenStructuredAgentSessionConversation } from '../host/structured-agent-session-conversation-open'
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
 import {
@@ -29,7 +30,7 @@ import {
 } from './structured-agent-session-queued-target-resolution'
 
 type SettledLookup =
-  | { state: 'resolved'; accountHome: AgentSessionAccountHome | null }
+  | { state: 'resolved'; accountHome: AgentSessionAccountHome | null; cloudStart?: CloudStart }
   | { state: 'failed'; cause?: AgentSessionAgentSwitchFailureCause }
 
 type SwitchLookup = {
@@ -89,7 +90,7 @@ export function createHostSwitchHandoverHooks(
       }
       const flight = resolveQueuedStructuredAgentSessionTarget(ctx, sessionId, target)
         .then(
-          (accountHome) => settle({ state: 'resolved', accountHome }),
+          (found) => settle({ state: 'resolved', accountHome: null, ...found }),
           (err: unknown) => settle({ state: 'failed', cause: switchLookupFailureCause(err) })
         )
         .finally(() => {
@@ -284,7 +285,8 @@ export function createHostSwitchHandoverHooks(
         options: opts,
         permissionMode,
         pickedPermissionMode: target.permissionMode,
-        accountChoice: target.accountChoice,
+        accountChoice: existing.cloudStart?.accountChoice ?? target.accountChoice,
+        cloudRun: existing.cloudStart?.run,
         clientMessageId: submission.clientMessageId,
         source: derived || admittedExternal ? 'default-follow' : undefined,
         ...(changedBy && { changedBy })

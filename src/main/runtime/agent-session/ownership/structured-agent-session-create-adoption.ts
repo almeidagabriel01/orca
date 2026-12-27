@@ -40,6 +40,8 @@ export type StructuredAgentSessionCreateIntentInput = {
   forkFrom?: { sessionId: string; throughItemId: string }
   resumeFrom?: StructuredAgentSessionResumeSource
   structuredAgentCliSourceEvidence?: StructuredAgentCliSourceEvidence
+  /** The account its cloud start was checked for; absent resolves as every local chat does. */
+  accountChoice?: string
 }
 
 export function resolveCommittedStructuredAgentSessionAdoptionIntent(input: {

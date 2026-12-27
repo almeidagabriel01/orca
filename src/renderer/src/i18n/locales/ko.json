@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}}이(가) 연결되어 있지 않습니다",
+    "changedTitle": "{{account}}에 이제 다른 로그인이 있습니다",
+    "openBody": "세션은 아직 클라우드에 있습니다. Orca는 다른 계정으로 세션을 읽거나 답하지 않습니다. 이 채팅을 실행하는 컴퓨터에서 같은 계정에 다시 로그인하세요.",
+    "signIn": "로그인",
+    "unnamed": "이 세션의 계정"
+  },
   "agentLaunch": {
     "connectSsh": "이 워크스페이스의 SSH 호스트에 연결한 후 다시 시도하세요.",
     "sshUnavailable": "이 SSH 호스트에서는 터미널 실행을 사용할 수 없습니다. 워크스페이스에서 터미널을 열고 에이전트를 시작하세요.",

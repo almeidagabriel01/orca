@@ -1,3 +1,4 @@
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { nextAgentSessionFence } from '../../../../shared/agent-session/lifecycle/leases/agent-session-next-fence'
 import {
@@ -27,6 +28,8 @@ export type AgentSessionProviderSwitchCommit = {
   options?: Record<string, string>
   permissionMode?: string
   accountChoice?: string
+  /** Moving to the cloud: the login it may run on from now on. */
+  cloudRun?: AgentSessionRecord['cloudRun']
   handoff?: AgentSessionProviderHandoff
   /** The transcript divider this switch owes; absent when the chat had no history. */
   divider?: AgentSessionHarnessSwitchRow
@@ -62,6 +65,8 @@ export function canRestorePreviousProviderHandleChain(
 ): boolean {
   const handoff = record.providerHandoff
   if (
+    // Each move to the cloud is a new run; an old session may belong to another login.
+    isCloudChatAgent(targetProvider) ||
     !handoff ||
     handoff.fromProvider !== targetProvider ||
     handoff.previousHandleChain === undefined ||
@@ -95,6 +100,7 @@ export function commitAgentSessionProviderSwitch(
     pendingAccountMove: _pendingAccountMove,
     acquiredAccount: _acquiredAccount,
     accountChoice: previousAccountChoice,
+    cloudRun: previousCloudRun,
     launchArgs: _launchArgs,
     options: _previousOptions,
     permissionMode: _previousPermissionMode,
@@ -108,7 +114,12 @@ export function commitAgentSessionProviderSwitch(
   const accountChoice =
     commit.accountChoice ??
     (commit.provider === record.provider ? previousAccountChoice : undefined)
-  const keptAccountChoice = accountChoice ? { accountChoice } : {}
+  const cloudRun =
+    commit.cloudRun ?? (commit.provider === record.provider ? previousCloudRun : undefined)
+  const keptAccount = {
+    ...(accountChoice ? { accountChoice } : {}),
+    ...(cloudRun ? { cloudRun } : {})
+  }
   const keptStaged =
     previousStaged && previousStaged.agent !== commit.provider
       ? { stagedTargetSelection: previousStaged }
@@ -137,7 +148,7 @@ export function commitAgentSessionProviderSwitch(
       lease: nextLease,
       ...(cleanOptions ? { options: cleanOptions } : {}),
       ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
-      ...keptAccountChoice,
+      ...keptAccount,
       ...keptStaged,
       ...divider,
       updatedAt: commit.now
@@ -160,7 +171,7 @@ export function commitAgentSessionProviderSwitch(
     ...(cleanOptions ? { options: cleanOptions } : {}),
     ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
     ...(commit.handoff ? { providerHandoff: commit.handoff } : {}),
-    ...keptAccountChoice,
+    ...keptAccount,
     ...keptStaged,
     ...divider,
     updatedAt: commit.now

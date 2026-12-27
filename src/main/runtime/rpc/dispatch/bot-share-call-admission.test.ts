@@ -196,7 +196,11 @@ beforeEach(() => {
       },
       // Every chat on the host, as the owner's own stream carries them.
       subscribeStatus: ({ emit }: { emit: (event: unknown) => void }) => {
-        const summary = (sessionId: string) => ({ sessionId, agent: 'claude' })
+        const summary = (sessionId: string) => ({
+          sessionId,
+          agent: 'claude',
+          cloud: { state: 'working', account: { label: 'owner@example.com', source: 'project' } }
+        })
         // Removal tombstones replay ahead of a reconnecting reader's snapshot: closed chats still on
         // record, and one deleted while the reader was away.
         emit({ type: 'removed', sessionIds: [ids.deletedChat, ...SESSIONS.map(({ id }) => id)] })
@@ -370,6 +374,8 @@ async function streamStatus(): Promise<string[]> {
     { id: 'r1', authToken: '', method: 'agentSession.subscribeStatus', params: undefined },
     (response) => {
       if (response.ok && response.streaming) {
+        // The account a cloud chat runs on is the owner's, and its name may be their email.
+        expect(JSON.stringify(response.result)).not.toContain('owner@example.com')
         const event = StatusEvent.parse(response.result)
         streamed.push(
           ...(event.type === 'snapshot'

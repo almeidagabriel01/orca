@@ -1,3 +1,4 @@
+import type { CloudStart } from '../../../cloud-chat/start-check/cloud-start-check'
 import type { ReplayProgress } from '../startup/structured-agent-session-replay-progress'
 import type { ConfiguredPermissionModeReader } from '../operations/structured-agent-session-provider-handoff'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -211,6 +212,8 @@ export type StructuredAgentSessionHostDeps = {
   ) => Promise<Record<string, string> | undefined> | Record<string, string> | undefined
   /** The account `agent` launches under in this chat's location, for a queued cross-agent send. */
   resolveSwitchAccountHome?: accounts.SwitchAccountHomeResolver
+  /** Checks a chat's move to its vendor's cloud and names the login it stays on; throws why not. */
+  startCloudRun?: (record: AgentSessionRecord, account: string | undefined) => Promise<CloudStart>
   /** Release gate for send-bound agent selections; production uses the shared gate. */
   isProviderSwitchReleased?: () => boolean
   /** Execution-host path for a new floating session. */

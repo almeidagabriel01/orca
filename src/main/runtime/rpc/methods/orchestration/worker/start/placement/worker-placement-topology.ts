@@ -175,7 +175,7 @@ export async function createStructuredWorkerSessionForWorktree(args: {
         }
       : selection
   const options = args.cloudAgent ? undefined : localOptions
-  const seeded = account && !args.cloudAgent ? { ...options, ...account } : options
+  const seeded = account ? { ...options, ...account } : options
   const created = await createStructuredWorkerSession({
     runtime: args.runtime,
     worktreeId: args.worktreeId,

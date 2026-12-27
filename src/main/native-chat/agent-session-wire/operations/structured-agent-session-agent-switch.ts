@@ -11,6 +11,9 @@ import type {
   AgentSessionAgentSwitchTarget
 } from '../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
 import { AGENT_CHAT_HOST_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import { errorMessage } from '#shared/errors/error-message'
+import type { CloudStart } from '../../../cloud-chat/start-check/cloud-start-check'
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -135,7 +138,7 @@ export async function runStructuredAgentSessionAgentSwitch(
           run: async (ctx) => {
             const record = store.requireWritableRecord(sessionId)
             const kind = record.provider === target.agent ? 'account' : 'agent'
-            const accountChoice =
+            let accountChoice =
               target.accountChoice === undefined || target.accountChoice === AGENT_CHAT_HOST_ACCOUNT
                 ? null
                 : target.accountChoice
@@ -152,10 +155,14 @@ export async function runStructuredAgentSessionAgentSwitch(
                 `This chat can't continue with ${formatAgentTypeLabel(target.agent)} here.`
               )
             }
+            if (kind === 'account' && isCloudChatAgent(record.provider)) {
+              return invalid('A chat in the cloud stays on the account it started on.')
+            }
             if (kind === 'account' && accountChoice === (record.accountChoice ?? null)) {
               return invalid('This chat already runs on that account.')
             }
-            if (accountChoice !== null) {
+            const toCloud = kind === 'agent' && target.agent === 'claude-cloud'
+            if (accountChoice !== null && !toCloud) {
               const problem = await agentSwitchAccountProblem(
                 record,
                 target.agent,
@@ -178,6 +185,18 @@ export async function runStructuredAgentSessionAgentSwitch(
             )
             if (blocked) {
               return { ok: false, refusal: blocked }
+            }
+            let cloudStart: CloudStart | undefined
+            if (toCloud) {
+              try {
+                cloudStart = await context.deps.startCloudRun?.(record, accountChoice ?? undefined)
+              } catch (error) {
+                return invalid(errorMessage(error))
+              }
+              if (!cloudStart) {
+                return invalid("This chat can't move to the cloud here.")
+              }
+              accountChoice = cloudStart.accountChoice
             }
             // Read before the divider: a cut is only the latest one in its own context.
             done.cut = await ctx.journal.reads.usageLimitCut()
@@ -230,6 +249,7 @@ export async function runStructuredAgentSessionAgentSwitch(
               provider: target.agent,
               ...(accountHome ? { accountHome } : {}),
               accountChoice,
+              ...(cloudStart ? { cloudRun: cloudStart.run } : {}),
               ...(shownHandoff
                 ? { pendingHandoff: { operationId: switchId, promptPath: shownHandoff.promptPath } }
                 : {}),
@@ -240,7 +260,9 @@ export async function runStructuredAgentSessionAgentSwitch(
               now
             }
             done.change = change
-            const marker = agentSwitchMarker(stopped, change, shownHandoff, target.accountLabel)
+            // A cloud run's account may be named by an email, and guests read this line.
+            const label = cloudStart ? undefined : target.accountLabel
+            const marker = agentSwitchMarker(stopped, change, shownHandoff, label)
             if (!ctx.operationReceipt) {
               throw new Error('agent_session_agent_switch_receipt_missing')
             }

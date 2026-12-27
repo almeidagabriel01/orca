@@ -1,4 +1,6 @@
 import type { AgentChildWorkEvidence } from '#shared/agent-status/child-work/agent-status-child-work-evidence'
+import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
+import { readCloudChatThread } from '../../../cloud-chat/launch/cloud-chat-thread-lookup'
 import {
   LiveBackgroundWorkSignal,
   type BackgroundTaskAnswers
@@ -56,6 +58,7 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
       AgentSessionRecordStore,
       'getConversation' | 'replacedRuntime' | 'listConversations' | 'isSessionTabRetired'
     >
+    journalDatabase?: Pick<StructuredAgentSessionHostDeps['journalDatabase'], 'stateDirectory'>
     logger: StructuredAgentSessionLogger
     adapter?: Pick<StructuredAgentSessionAdapter, 'runningPermissionMode'>
     onSessionStatusChanged?: StructuredAgentSessionStatusFeedDeps['onStatusChanged']
@@ -190,6 +193,15 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
     switchHoldsEnd: args.switchHoldsEnd,
     runningPermissionMode: (sessionId) => args.deps().adapter?.runningPermissionMode?.(sessionId),
     onPublished: args.onPublished,
+    readCloudChat: async (sessionId) => {
+      const { journalDatabase, store } = args.deps()
+      if (!journalDatabase) {
+        return {}
+      }
+      const deps = { journalDatabase, store }
+      const { url, read } = await readCloudChatThread({ deps }, sessionId)
+      return { ...(url ? { url } : {}), ...read }
+    },
     getConversation: (sessionId) => args.deps().store.getConversation(sessionId),
     listConversations: () => args.deps().store.listConversations(),
     replacedRuntime: (sessionId) => args.deps().store.replacedRuntime(sessionId),

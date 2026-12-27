@@ -220,8 +220,9 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
     presentation.progress,
     noUpdateLabel ?? stateDotTooltipLabel(agent, dotState, t)
   )
-  const dotTooltipLabel =
-    isUnvisited && dotState === 'done'
+  const dotTooltipLabel = agent.entry.cloudUnreadable
+    ? t('cloudRunRead.cantRead', 'Can’t read the session')
+    : isUnvisited && dotState === 'done'
       ? t('workspace.activity.unreadLabel', '{{status}} · Unread', { status: dotStatusLabel })
       : dotStatusLabel
   const locale = timeAgoLocale(startedAt, doneAt, now, t, revision)
@@ -342,6 +343,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
             >
               <AgentStateDot
                 state={dotState}
+                cloudUnreadable={agent.entry.cloudUnreadable}
                 size={stateDotSize}
                 title={null}
                 progress={presentation.progress}

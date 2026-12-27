@@ -1,3 +1,4 @@
+import type { CloudChatStatusFacts } from '../../../cloud-chat/launch/cloud-chat-status-watch'
 import type { HostUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-chain'
 import type { AccountSwitchHold } from '../recovery/structured-agent-session-switch-verdicts'
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
@@ -73,6 +74,8 @@ export type StructuredAgentSessionStatusFeedDeps = {
     options: StructuredAgentSessionStatusObserverOptions
   ) => void
   onPublished?: (summary: AgentSessionStatusSummary) => void
+  /** What a cloud chat's bridge last wrote down about reading its session. */
+  readCloudChat?: (sessionId: string) => Promise<CloudChatStatusFacts>
   /** Resolve after host field initialization; read child records from the sink holding their parent row. */
   statusSink?: () => StructuredAgentSessionStatusSink | undefined
   /** Republish changed child records; producer identifies their write path. */

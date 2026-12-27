@@ -1,3 +1,20 @@
+import type {
+  AgentSessionCloudStatus,
+  CloudResultOutcome
+} from '#shared/agent-launch/cloud/cloud-run-contract'
+
+/** What the last read of the session said, for the chat's status. */
+export type CloudReadFacts = Pick<
+  AgentSessionCloudStatus,
+  'readState' | 'quietSince' | 'readAt' | 'sessionMissing' | 'accountProblem'
+>
+
+/** How the session stood at `readTo`, so a later read of it starts from there. */
+export type CloudSessionSeen = {
+  over: 'ended' | 'stopped' | null
+  result: CloudResultOutcome | null
+}
+
 /** One message sent to a vendor's cloud, and how its CLI reports back. */
 export type CloudChatTurnInput = {
   /** The cloud conversation to continue; null starts one. */
@@ -7,9 +24,14 @@ export type CloudChatTurnInput = {
   /** The cloud may still work on an earlier message, whose turn was not seen to its end. */
   unsettled: boolean
   text: string
+  seen?: CloudSessionSeen
   /** The cloud conversation exists from here on, even if this turn fails later. */
   onThread(threadId: string): void
-  onRead(readTo: string): void
+  /** The vendor confirmed the message: what was seen before it is no longer this message's. */
+  onSent(): void
+  onRead(readTo: string, seen?: CloudSessionSeen): void
+  /** Replaces what the chat's status says about the reading. */
+  onStatus(facts: CloudReadFacts): void
   onMessage(message: { id: string; text: string }): void
   onTool(tool: CloudChatTool & { id: string }): void
 }
@@ -44,7 +66,9 @@ export function saysUsageLimit(text: string): boolean {
 export class CloudChatTurnError extends Error {
   constructor(
     readonly kind: CloudChatTurnErrorKind,
-    message: string
+    message: string,
+    /** The contract's code for a problem that has one. */
+    readonly code?: string
   ) {
     super(message)
     this.name = 'CloudChatTurnError'

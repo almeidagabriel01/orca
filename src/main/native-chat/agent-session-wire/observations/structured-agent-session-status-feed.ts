@@ -1,4 +1,5 @@
 import { StructuredAgentSessionAcceptedSends } from './structured-agent-session-accepted-sends'
+import { CloudChatStatusWatch } from '../../../cloud-chat/launch/cloud-chat-status-watch'
 import type { AgentSessionStatusSummary } from '../../../../shared/agent-session/agent-session-wire'
 import { createSavedStructuredStatusGroup } from './structured-agent-session-saved-status'
 import type { AgentChildWorkEvidence } from '../../../../shared/agent-status/child-work/agent-status-child-work-evidence'
@@ -48,10 +49,14 @@ export class StructuredAgentSessionStatusFeed {
   private readonly published = new Map<string, StatusPublication>()
   private readonly acceptedSends = new StructuredAgentSessionAcceptedSends()
   private readonly publishQueue: StructuredAgentSessionStatusPublishQueue
+  private readonly cloudReads: CloudChatStatusWatch
   readonly journalProjection
 
   constructor(private readonly deps: StructuredAgentSessionStatusFeedDeps) {
     this.journalProjection = createStructuredAgentSessionStatusReader(deps, this.publish.bind(this))
+    this.cloudReads = new CloudChatStatusWatch(deps.readCloudChat, (sessionId) => {
+      void this.publish(sessionId)
+    })
     this.publishQueue = new StructuredAgentSessionStatusPublishQueue({
       getSession: (sessionId) => this.deps.sessions.get(sessionId),
       readProjection: (sessionId, journal, observed, invalidated) =>
@@ -106,6 +111,7 @@ export class StructuredAgentSessionStatusFeed {
     }
     if (!this.deps.sessions.has(sessionId)) {
       this.published.delete(sessionId)
+      this.cloudReads.forget(sessionId)
       return
     }
     const publication = this.published.get(sessionId)
@@ -219,8 +225,12 @@ export class StructuredAgentSessionStatusFeed {
       runningPermissionMode: this.deps.runningPermissionMode?.(sessionId),
       childWork: this.childWorkFields(sessionId, session.params.provider),
       namingFailure: this.deps.namingFailure?.(sessionId),
+      cloudRead: this.cloudReads.of(sessionId),
       now: this.deps.now
     })
+    if (rawSummary.cloud) {
+      this.cloudReads.refresh(sessionId, rawSummary.status === 'working')
+    }
     const cut = switchCut
     const { held, summary } = heldStatusSummaries(rawSummary, switchHeld, switchHold, cut)
     notifyStructuredStatusPublication(this.deps, held)

@@ -104,6 +104,24 @@
       "notFound": "OpenCode could not be found. Install OpenCode or set the OpenCode command in Settings to its full path, or omit the model choice."
     }
   },
+  "cloudRunRead": {
+    "cantRead": "Can’t read the session",
+    "cantReadTitle": "Can’t read this session",
+    "cantReadBody": "Orca doesn’t know if Claude is working, waiting or done.",
+    "lastRead_one": "The last read was {{count}} minute ago.",
+    "lastRead_other": "The last read was {{count}} minutes ago.",
+    "mayStillRun": "The session may still be running.",
+    "notFoundTitle": "Session not found",
+    "notFoundBody": "Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.",
+    "newSession": "Start a new session",
+    "tryAgain": "Try again",
+    "open": "Open on claude.ai/code",
+    "quietTitle": "No news for 30 minutes",
+    "quietBody": "Claude has not said it finished, and nothing changed. A long command may be running, or the session may have stopped. Asking for an update interrupts a running command.",
+    "keepWaiting": "Keep waiting",
+    "askUpdate": "Ask for an update",
+    "updateRequest": "Give me a short status update."
+  },
   "csv": {
     "detectingDelimiter": "Detecting delimiter…",
     "indexProgress": "Indexing CSV… {{percent}}%",

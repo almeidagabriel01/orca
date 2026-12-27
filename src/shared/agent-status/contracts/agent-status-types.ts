@@ -70,6 +70,8 @@ export type AgentStatusEntry = {
   workingMode?: AgentWorkingMode
   /** Working only for a conversation command (e.g. /compact), never a user request turn. */
   commandOnly?: true
+  /** A cloud chat whose session Orca can't read: whatever the turn says, its state is unknown. */
+  cloudUnreadable?: true
   /** Cache the latest prompt across tool events until a new prompt/reset; empty means unknown. */
   prompt: string
   /** Timestamp (ms) of the last status update. */
@@ -174,6 +176,8 @@ export type AgentStatusPayload = {
   workingMode?: AgentWorkingMode
   /** Working only for a conversation command (e.g. /compact), never a user request turn. Set only from a chat's session summary. */
   commandOnly?: true
+  /** As on the entry; set only from a chat's session summary. */
+  cloudUnreadable?: true
   prompt?: string
   agentType?: AgentType
   model?: string

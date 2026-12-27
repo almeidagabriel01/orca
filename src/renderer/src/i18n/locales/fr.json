@@ -24,6 +24,25 @@
     "terminalPromptFailed": "Orca a ouvert un terminal pour {{value0}}, mais n’a pas pu lui transmettre votre prompt. Envoyez le prompt dans ce terminal.",
     "wakeHost": "Réveillez cet hôte WSL, puis réessayez."
   },
+  "cloudRunRead": {
+    "cantRead": "Impossible de lire la session",
+    "cantReadTitle": "Impossible de lire cette session",
+    "cantReadBody": "Orca ne sait pas si Claude travaille, attend ou a terminé.",
+    "lastRead_one": "Dernière lecture il y a {{count}} minute.",
+    "lastRead_other": "Dernière lecture il y a {{count}} minutes.",
+    "lastRead_many": "Dernière lecture il y a {{count}} minutes.",
+    "mayStillRun": "La session est peut-être toujours en cours.",
+    "notFoundTitle": "Session introuvable",
+    "notFoundBody": "Claude a répondu que cette session n’existe pas. Orca ne peut pas savoir si elle a vraiment disparu. Ce qu’Orca a déjà lu reste ici.",
+    "newSession": "Démarrer une nouvelle session",
+    "tryAgain": "Réessayer",
+    "open": "Ouvrir sur claude.ai/code",
+    "quietTitle": "Aucune nouvelle depuis 30 minutes",
+    "quietBody": "Claude n’a pas annoncé avoir terminé et rien n’a changé. Une commande longue est peut-être en cours, ou la session s’est arrêtée. Demander un point d’avancement interrompt la commande en cours.",
+    "keepWaiting": "Continuer d’attendre",
+    "askUpdate": "Demander un point",
+    "updateRequest": "Fais-moi un bref point d’avancement."
+  },
   "app": {
     "saving": {
       "delayedTitle": "Le stockage du profil prend plus de temps que d’habitude",

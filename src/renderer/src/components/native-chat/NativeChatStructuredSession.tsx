@@ -4,6 +4,7 @@ import { resolveStructuredChatActiveAgent } from '@/runtime/native-chat/session-
 import { useNativeChatStructuredFailureNotices } from './use-native-chat-structured-failure-notices'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
+import { NativeChatCloudReadNotice } from './messages/notices/NativeChatCloudReadNotice'
 import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimitActions'
 import { NativeChatStructuredDockFooter } from './pane/dock/NativeChatStructuredDockFooter'
 import { NativeChatOrcaStopContext } from './messages/notices/native-chat-orca-stop-context'
@@ -361,6 +362,14 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 transport,
                 submits
               )}
+              <NativeChatCloudReadNotice
+                sessionId={props.sessionId}
+                target={props.target}
+                messages={session.messages}
+                partial={controller.hasOlder}
+                send={(text) => void transport.send(text, [])}
+                stop={controller.canStop ? controller.stop : undefined}
+              />
               <NativeChatStructuredComposerTrayStack
                 hideTabStrips={prompt !== null}
                 runtimeContext={imageRuntimeContext}

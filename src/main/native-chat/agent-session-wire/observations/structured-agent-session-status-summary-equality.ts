@@ -72,7 +72,14 @@ export function structuredStatusSummariesEqual(
     fieldsEqual(a.usageLimitSwitch, b.usageLimitSwitch, ['turnItemId']) &&
     fieldsEqual(a.restartResume, b.restartResume, ['phase']) &&
     runtimePermissionsEqual(a.runtimePermission, b.runtimePermission) &&
-    fieldsEqual(a.cloud, b.cloud, ['readState', 'quietSince', 'url', 'readAt', 'sessionMissing']) &&
+    fieldsEqual(a.cloud, b.cloud, [
+      'readState',
+      'quietSince',
+      'url',
+      'readAt',
+      'sessionMissing',
+      'accountProblem'
+    ]) &&
     fieldsEqual(a.cloud?.account, b.cloud?.account, ['label', 'source']) &&
     fieldsEqual(a.namingError, b.namingError, ['message', 'failedAt']) &&
     fieldsEqual(a.awaitsQuestion, b.awaitsQuestion, ['itemId', 'text']) &&

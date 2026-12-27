@@ -1,5 +1,5 @@
 import React from 'react'
-import { Activity, Check, CircleCheck, CircleDashed, CircleStop } from 'lucide-react'
+import { Activity, Check, CircleCheck, CircleDashed, CircleStop, CloudOff } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { agentStateLabel } from '@/lib/agent-status/presentation/agent-state-label'
 import { useTranslate } from '@/i18n/use-translate'
@@ -31,6 +31,8 @@ type Props = {
   progress?: number
   /** Unread completion uses an emerald CircleCheck and announces unread; read completions settle to a neutral Check. */
   unread?: boolean
+  /** A cloud session Orca can't read: that replaces whatever `state` last said. */
+  cloudUnreadable?: boolean
 }
 
 type ProgressRing = { tone: AgentProgressRingTone; percent: number }
@@ -69,7 +71,8 @@ export const AgentStateDot = React.memo(function AgentStateDot({
   title,
   tooltipSide,
   progress,
-  unread = false
+  unread = false,
+  cloudUnreadable = false
 }: Props): React.JSX.Element {
   const t = useTranslate()
   const box = size === 'md' ? 'h-3 w-3' : 'h-2.5 w-2.5'
@@ -77,20 +80,31 @@ export const AgentStateDot = React.memo(function AgentStateDot({
   // The ring fills the box like the check and question glyphs; smaller it read as a blob.
   const spinnerPx = size === 'md' ? 12 : 10
   const icon = size === 'md' ? 'size-3' : 'size-2.5'
-  const ring = progressRing(state, progress)
+  const ring = cloudUnreadable ? null : progressRing(state, progress)
   const announceUnread = unread && state === 'done'
   // Pass t: React Compiler caches these on their inputs, so module translate() would keep the old language.
   const stateLabel = agentStateLabel(state, t)
-  const label = announceUnread
-    ? t('workspace.activity.unreadLabel', '{{status}} · Unread', {
-        status: stateLabel
-      })
-    : withRingPercent(stateLabel, ring)
+  const label = cloudUnreadable
+    ? t('cloudRunRead.cantRead', 'Can’t read the session')
+    : announceUnread
+      ? t('workspace.activity.unreadLabel', '{{status}} · Unread', {
+          status: stateLabel
+        })
+      : withRingPercent(stateLabel, ring)
   const tooltipLabel = title === null ? null : (title ?? label)
 
   let indicator: React.JSX.Element
 
-  if (ring) {
+  if (cloudUnreadable) {
+    indicator = (
+      <span
+        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
+        aria-label={label}
+      >
+        <CloudOff className={cn('text-muted-foreground', icon)} aria-hidden="true" />
+      </span>
+    )
+  } else if (ring) {
     // Announce the label once on the progressbar itself.
     indicator = (
       <span className={cn('inline-flex shrink-0 items-center justify-center', box, className)}>

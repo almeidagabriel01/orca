@@ -31,6 +31,11 @@ export function cloudPatchReportCommand(commit: string): string {
   return `git diff --binary --full-index ${commit} HEAD > ${file} && { echo "${CLOUD_PATCH_LABEL} $(wc -c < ${file}) $(sha256sum < ${file})"; head -c ${CLOUD_PATCH_MAX_BYTES} ${file}; echo ${CLOUD_PATCH_END_LINE}; }`
 }
 
+/** Ends the prompt of a turn that only reads a session again after a restart. Matched with `endsWith`,
+ *  since Orca may put context ahead of it. It must never be sent, nor start a session. */
+export const CLOUD_FOLLOW_MESSAGE =
+  'Orca restarted. It is reading this cloud session again and sent it nothing.'
+
 /** What the last read of the session said. */
 export type CloudReadState = 'working' | 'waiting' | 'done' | 'failed' | 'unreadable'
 
@@ -95,6 +100,8 @@ export type AgentSessionCloudStatus = {
   readAt?: number
   /** The vendor answered that this session doesn't exist; only with `unreadable`. */
   sessionMissing?: true
+  /** The run's login is the reason; only with `unreadable`. */
+  accountProblem?: 'cloud_account_not_connected' | 'cloud_account_changed'
 }
 
 export const CLOUD_START_ERROR_CODES = [

@@ -142,6 +142,7 @@ export function buildAgentStatusLiveEntry(
     state: payload.state,
     workingMode: payload.workingMode,
     ...(payload.commandOnly ? { commandOnly: true as const } : {}),
+    ...(payload.cloudUnreadable ? { cloudUnreadable: true as const } : {}),
     prompt: payload.prompt,
     updatedAt,
     // Clockless OSC/launch writes are fresh evidence; never inherit prior observation time.

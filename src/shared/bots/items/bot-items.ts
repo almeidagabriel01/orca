@@ -62,6 +62,14 @@ export const BOT_ITEM_WRITE_METHOD_NAMES = [
 export const BOT_ITEM_READ_METHOD_NAMES = ['bots.items.list', 'bots.items.show'] as const
 
 /** Longer text is refused, so details go in a file the item links. */
+export const BOT_ITEM_ASK_LIMITS = {
+  questions: 5,
+  options: 8,
+  prompt: 500,
+  label: 150,
+  detail: 500
+} as const
+
 export const BOT_ITEM_LIMITS = {
   title: 200,
   description: 20_000,

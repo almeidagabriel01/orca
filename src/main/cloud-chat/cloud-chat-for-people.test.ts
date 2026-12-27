@@ -173,7 +173,14 @@ it('tells the phone Orca can’t read the session, not that it failed', () => {
         updatedAt: Date.now(),
         cloud: { readState }
       } as Parameters<AgentHookServer['ingestStructuredStatus']>[0],
-      { kind: 'structured-session', sessionId, workspaceId: 'w', executionHostId: 'local' }
+      {
+        kind: 'structured-session',
+        sessionId,
+        workspaceId: 'w',
+        workspaceKind: 'git-worktree',
+        executionHostId: 'local',
+        wslDistro: null
+      }
     )
     const tab = withStructuredChatStatus(
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the session is read.

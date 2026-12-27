@@ -21,6 +21,7 @@ export function normalizeAgentStatusEvent(
     lastAssistantMessage: data.lastAssistantMessage,
     lastAssistantMessageIsToolOutput: data.lastAssistantMessageIsToolOutput,
     interrupted: data.interrupted,
+    cloudUnreadable: data.cloudUnreadable,
     sessionBoundary: data.sessionBoundary,
     hasEarlierTurns: data.hasEarlierTurns,
     turnCompletedAt: data.turnCompletedAt,

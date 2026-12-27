@@ -6,15 +6,7 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { firstMarkdownPlainLine } from '../../markdown/markdown-plain-line'
-import { BOT_ITEM_LIMITS } from './bot-items'
-
-export const BOT_ITEM_ASK_LIMITS = {
-  questions: 5,
-  options: 8,
-  prompt: 500,
-  label: 150,
-  detail: 500
-} as const
+import { BOT_ITEM_ASK_LIMITS, BOT_ITEM_LIMITS } from './bot-items'
 
 const L = BOT_ITEM_ASK_LIMITS
 

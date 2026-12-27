@@ -382,6 +382,7 @@ function normalizeAgentStatusObject(parsed: unknown): ParsedAgentStatusPayload |
       obj.lastAssistantMessageIsToolOutput === true ? true : undefined,
     // Why: only meaningful on `done`; coerce to undefined elsewhere so it can't leak stale truth across transitions.
     interrupted: obj.interrupted === true && state === 'done' ? true : undefined,
+    ...(obj.cloudUnreadable === true ? { cloudUnreadable: true as const } : {}),
     sessionBoundary: obj.sessionBoundary === true && state === 'done' ? true : undefined,
     ...(obj.hasEarlierTurns === true && obj.sessionBoundary === true && state === 'done'
       ? { hasEarlierTurns: true as const }

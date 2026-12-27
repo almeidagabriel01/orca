@@ -28,7 +28,11 @@ type AutomationRunStatusRow = AgentTurnStatusRow &
   Partial<
     Pick<
       ParsedAgentStatusPayload,
-      'agentType' | 'mainAgent' | 'lastAssistantMessage' | 'lastAssistantMessageIsToolOutput'
+      | 'agentType'
+      | 'cloudUnreadable'
+      | 'mainAgent'
+      | 'lastAssistantMessage'
+      | 'lastAssistantMessageIsToolOutput'
     >
   >
 

@@ -1,6 +1,6 @@
 // The lines a cloud session ends its message with, for Orca: read by bots, drawn as buttons for people.
 
-import { BOT_ITEM_ASK_LIMITS } from '../../bots/items/bot-item-ask'
+import { BOT_ITEM_ASK_LIMITS } from '../../bots/items/bot-items'
 import { toSafeDisplayLine } from '../../text/display-text-safety'
 import {
   CLOUD_OPTIONS_LABEL,

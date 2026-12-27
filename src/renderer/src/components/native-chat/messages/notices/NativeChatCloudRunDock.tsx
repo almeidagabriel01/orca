@@ -63,7 +63,12 @@ export function NativeChatCloudRunDock({
     return null
   }
   const { readState, url } = cloud
-  const failed = t('cloudRunResult.failed', 'Couldn’t bring the result. Try again.')
+  const failed = t('cloudRunResult.failed', 'Couldn’t bring the result.')
+  // The host's own words say what state the workspace is in.
+  const reportFailure = (what: string, error: unknown): void => {
+    console.warn(`[cloud-chat] ${what}`, error)
+    toast.error(failed, { description: error instanceof Error ? error.message : undefined })
+  }
 
   const bringBack = async (apply?: string): Promise<void> => {
     setBusy(true)
@@ -75,8 +80,7 @@ export function NativeChatCloudRunDock({
         })
       )
     } catch (error) {
-      console.warn('[cloud-chat] could not bring a result back', error)
-      toast.error(failed)
+      reportFailure('could not bring a result back', error)
     } finally {
       setBusy(false)
     }
@@ -95,8 +99,7 @@ export function NativeChatCloudRunDock({
         .getState()
         .openCommitAllDiffs(worktreeId, worktree.path, compare.summary, compare.entries)
     } catch (error) {
-      console.warn('[cloud-chat] could not open a cloud result’s diff', error)
-      toast.error(failed)
+      reportFailure('could not open a cloud result’s diff', error)
     }
   }
 
@@ -116,42 +119,44 @@ export function NativeChatCloudRunDock({
   const openSession = url ? () => void openHttpLink(url, { forceSystemBrowser: true }) : undefined
 
   return (
-    <>
-      {result ? (
-        <NativeChatCloudResultCard
-          result={result}
-          computer={computer}
-          workspace={worktree?.displayName ?? ''}
-          busy={busy}
-          onApply={(shown) => void bringBack(shown)}
-          onViewDiff={(preview) => void viewDiff(preview)}
-          {...(openSession ? { onOpenSession: openSession } : {})}
-        />
-      ) : null}
-      <div className="mx-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs">
-        <Cloud aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="font-medium" title={cloud.account?.label}>
-          {cloudChatProvider('claude-cloud').label}
-        </span>
-        <span className="text-muted-foreground">{facts.filter(Boolean).join(' · ')}</span>
-        <span className="ml-auto flex items-center gap-1">
-          {openSession ? (
-            <Button variant="ghost" size="xs" onClick={openSession}>
-              <ExternalLink aria-hidden />
-              {t('cloudRunResult.openSession', 'Open on claude.ai/code')}
+    <div className="native-chat-composer-gutter pt-2">
+      <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-3">
+        {result ? (
+          <NativeChatCloudResultCard
+            result={result}
+            computer={computer}
+            workspace={worktree?.displayName ?? ''}
+            busy={busy}
+            onApply={(shown) => void bringBack(shown)}
+            onViewDiff={(preview) => void viewDiff(preview)}
+            {...(openSession ? { onOpenSession: openSession } : {})}
+          />
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+          <Cloud aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="font-medium" title={cloud.account?.label}>
+            {cloudChatProvider('claude-cloud').label}
+          </span>
+          <span className="text-muted-foreground">{facts.filter(Boolean).join(' · ')}</span>
+          <span className="ml-auto flex items-center gap-1">
+            {openSession ? (
+              <Button variant="ghost" size="xs" onClick={openSession}>
+                <ExternalLink aria-hidden />
+                {t('cloudRunResult.openSession', 'Open on claude.ai/code')}
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={busy || readState === 'working' || readState === 'unreadable'}
+              onClick={() => void bringBack()}
+            >
+              <Download aria-hidden />
+              {t('cloudRunResult.bring', 'Bring result')}
             </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={busy || readState === 'working' || readState === 'unreadable'}
-            onClick={() => void bringBack()}
-          >
-            <Download aria-hidden />
-            {t('cloudRunResult.bring', 'Bring result')}
-          </Button>
-        </span>
+          </span>
+        </div>
       </div>
-    </>
+    </div>
   )
 }

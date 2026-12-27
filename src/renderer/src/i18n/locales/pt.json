@@ -5,7 +5,7 @@
     "viewDiff": "Ver diff",
     "openSession": "Abrir no claude.ai/code",
     "cantRead": "Não é possível ler",
-    "failed": "Não foi possível trazer o resultado. Tente de novo.",
+    "failed": "Não foi possível trazer o resultado.",
     "ready": "Resultado conferido, pronto para trazer para {{computer}}",
     "readyBody_one": "{{count}} arquivo, +{{added}} −{{removed}}. Aplica sem conflito em {{workspace}}.",
     "readyBody_other": "{{count}} arquivos, +{{added}} −{{removed}}. Aplica sem conflito em {{workspace}}.",

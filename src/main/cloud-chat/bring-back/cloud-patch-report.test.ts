@@ -9,6 +9,7 @@ import {
   CLOUD_PATCH_MAX_BYTES,
   cloudPatchReportCommand
 } from '#shared/agent-launch/cloud/cloud-run-contract'
+import { moveHeadBack, type GitRun } from './cloud-result-git'
 
 const posix = process.platform !== 'win32'
 
@@ -54,5 +55,27 @@ describe.runIf(posix)('the command a copied session runs last', () => {
     for (const commit of ['HEAD', '--output=/tmp/x', 'abc; rm -rf ~', `${'a'.repeat(40)}\nrm`]) {
       expect(() => cloudPatchReportCommand(commit)).toThrow('Not a commit id.')
     }
+  })
+})
+
+describe('giving HEAD back after a patch is applied', () => {
+  const refusing =
+    (head: string): GitRun =>
+    async (args) => {
+      if (args.includes('update-ref')) {
+        throw new Error('cannot lock ref')
+      }
+      return `${head}\n`
+    }
+
+  // Calling this applied would leave a commit on the person's branch that nobody was told about.
+  it('says so when the result stayed committed', async () => {
+    await expect(moveHeadBack(refusing('preview'), 'base', 'preview')).rejects.toThrow(
+      'git reset --soft HEAD~1'
+    )
+  })
+
+  it('leaves a commit made on top of it alone', async () => {
+    await expect(moveHeadBack(refusing('theirs'), 'base', 'preview')).resolves.toBeUndefined()
   })
 })

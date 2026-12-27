@@ -5,7 +5,7 @@
     "viewDiff": "Посмотреть diff",
     "openSession": "Открыть на claude.ai/code",
     "cantRead": "Не удаётся прочитать",
-    "failed": "Не удалось забрать результат. Повторите попытку.",
+    "failed": "Не удалось забрать результат.",
     "ready": "Результат проверен и готов к переносу на {{computer}}",
     "readyBody_one": "Файлов: {{count}}, +{{added}} −{{removed}}. Применяется к {{workspace}} без конфликтов.",
     "readyBody_other": "Файлов: {{count}}, +{{added}} −{{removed}}. Применяется к {{workspace}} без конфликтов.",

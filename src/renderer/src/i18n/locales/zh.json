@@ -5,7 +5,7 @@
     "viewDiff": "查看差异",
     "openSession": "在 claude.ai/code 打开",
     "cantRead": "无法读取",
-    "failed": "无法取回结果。请重试。",
+    "failed": "无法取回结果。",
     "ready": "结果已检查，可取回到 {{computer}}",
     "readyBody_one": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",
     "readyBody_other": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",

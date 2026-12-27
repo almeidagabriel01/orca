@@ -5,7 +5,7 @@
     "viewDiff": "Diff’i görüntüle",
     "openSession": "claude.ai/code’da aç",
     "cantRead": "Okunamıyor",
-    "failed": "Sonuç getirilemedi. Yeniden deneyin.",
+    "failed": "Sonuç getirilemedi.",
     "ready": "Sonuç denetlendi, {{computer}} üzerine getirilmeye hazır",
     "readyBody_one": "{{count}} dosya, +{{added}} −{{removed}}. {{workspace}} üzerine sorunsuz uygulanır.",
     "readyBody_other": "{{count}} dosya, +{{added}} −{{removed}}. {{workspace}} üzerine sorunsuz uygulanır.",

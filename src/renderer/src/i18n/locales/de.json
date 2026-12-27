@@ -5,7 +5,7 @@
     "viewDiff": "Diff ansehen",
     "openSession": "Auf claude.ai/code öffnen",
     "cantRead": "Nicht lesbar",
-    "failed": "Das Ergebnis konnte nicht geholt werden. Versuche es erneut.",
+    "failed": "Das Ergebnis konnte nicht geholt werden.",
     "ready": "Ergebnis geprüft, bereit für {{computer}}",
     "readyBody_one": "{{count}} Datei, +{{added}} −{{removed}}. Lässt sich sauber auf {{workspace}} anwenden.",
     "readyBody_other": "{{count}} Dateien, +{{added}} −{{removed}}. Lässt sich sauber auf {{workspace}} anwenden.",

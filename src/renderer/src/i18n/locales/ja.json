@@ -5,7 +5,7 @@
     "viewDiff": "差分を表示",
     "openSession": "claude.ai/code で開く",
     "cantRead": "読み取れません",
-    "failed": "結果を取り込めませんでした。もう一度お試しください。",
+    "failed": "結果を取り込めませんでした。",
     "ready": "結果を確認しました。{{computer}} に取り込めます",
     "readyBody_one": "{{count}} ファイル、+{{added}} −{{removed}}。{{workspace}} に問題なく適用できます。",
     "readyBody_other": "{{count}} ファイル、+{{added}} −{{removed}}。{{workspace}} に問題なく適用できます。",

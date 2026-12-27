@@ -20,7 +20,7 @@ import {
   changesBetween,
   fastForward,
   gitIn,
-  NO_HOOKS,
+  moveHeadBack,
   pathsUnlike,
   previewCommit,
   succeeds,
@@ -168,9 +168,7 @@ async function bringPatch(
       ? refused('workspace_changed', { paths: blocked.slice(0, MAX_PATHS) })
       : refused('does_not_apply')
   }
-  // HEAD goes back, so the changes stay uncommitted. Had someone committed on top meanwhile, git
-  // refuses this and their commit stays.
-  await succeeds(git([...NO_HOOKS, 'update-ref', 'HEAD', base, preview]))
+  await moveHeadBack(git, base, preview)
   return { ...result, applied: true }
 }
 

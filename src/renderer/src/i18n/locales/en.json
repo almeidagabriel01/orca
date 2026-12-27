@@ -19,7 +19,7 @@
     "viewDiff": "View diff",
     "openSession": "Open on claude.ai/code",
     "cantRead": "Can’t read",
-    "failed": "Couldn’t bring the result. Try again.",
+    "failed": "Couldn’t bring the result.",
     "ready": "Result checked, ready to bring to {{computer}}",
     "readyBody_one": "{{count}} file, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",
     "readyBody_other": "{{count}} files, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",

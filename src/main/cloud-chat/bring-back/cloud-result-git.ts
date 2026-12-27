@@ -83,6 +83,19 @@ export async function fastForward(
   }
 }
 
+/** After `fastForward` to `from`, so the changes stay uncommitted. */
+export async function moveHeadBack(git: GitRun, base: string, from: string): Promise<void> {
+  if (await succeeds(git([...NO_HOOKS, 'update-ref', 'HEAD', base, from]))) {
+    return
+  }
+  // Git refuses once someone committed on top, and their commit then stays.
+  if ((await git(['rev-parse', 'HEAD'])).trim() === from) {
+    throw new Error(
+      'The changes were applied but stayed committed as “Cloud result”. To uncommit them: git reset --soft HEAD~1'
+    )
+  }
+}
+
 /** Files whose content or mode in the workspace isn't what `tree` holds. */
 export async function pathsUnlike(git: GitRun, tree: string): Promise<Set<string>> {
   await git(['update-index', '-q', '--refresh'])

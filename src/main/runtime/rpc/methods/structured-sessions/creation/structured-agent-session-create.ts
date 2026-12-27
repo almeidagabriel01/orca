@@ -14,7 +14,10 @@ import {
 } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { agentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { CLAUDE_STRUCTURED_AGENT } from '../../../../../claude/structured/claude-structured-agent-definition'
-import { requireCloudStart } from '../../../../../cloud-chat/start-check/cloud-start-error'
+import {
+  CloudStartError,
+  requireCloudStart
+} from '../../../../../cloud-chat/start-check/cloud-start-error'
 import {
   refuse,
   agentSessionRefusalError,
@@ -106,14 +109,23 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   const { [AGENT_CHAT_ACCOUNT_OPTION_ID]: account, ...otherOptions } = args.options ?? {}
   // A replayed create founds nothing, so it keeps the account its chat was saved with.
   const saved = toCloud ? host?.deps.store.getRecord(args.envelope.sessionId) : null
+  const source =
+    toCloud && args.forkFrom ? host?.deps.store.getRecord(args.forkFrom.sessionId) : null
   const cloudStart =
     toCloud && !saved
       ? await requireCloudStart(
           args.runtime,
           args.worktree,
-          account === AGENT_CHAT_HOST_ACCOUNT ? undefined : account
+          source?.accountChoice ?? (account === AGENT_CHAT_HOST_ACCOUNT ? undefined : account)
         )
       : null
+  // A fork takes its source's conversation along, so it may only go to the login that has it.
+  if (source && cloudStart && cloudStart.run.accountKey !== source.cloudRun?.accountKey) {
+    throw new CloudStartError({
+      code: 'cloud_account_changed',
+      account: cloudStart.run.account.label
+    })
+  }
   const accountChoice = cloudStart?.accountChoice ?? saved?.accountChoice
   // The check answered for the account, which no cloud chat takes as an option of its own.
   const explicit = toCloud && args.options ? otherOptions : args.options

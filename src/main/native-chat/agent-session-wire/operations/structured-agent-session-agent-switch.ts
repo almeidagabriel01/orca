@@ -260,7 +260,9 @@ export async function runStructuredAgentSessionAgentSwitch(
               now
             }
             done.change = change
-            const marker = agentSwitchMarker(stopped, change, shownHandoff, target.accountLabel)
+            // A cloud run's account may be named by an email, and guests read this line.
+            const label = cloudStart ? undefined : target.accountLabel
+            const marker = agentSwitchMarker(stopped, change, shownHandoff, label)
             if (!ctx.operationReceipt) {
               throw new Error('agent_session_agent_switch_receipt_missing')
             }

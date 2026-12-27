@@ -149,15 +149,23 @@ function setup(projectAccount: string | undefined, activeAccount: string | null)
       )
     })
   }
+  let forked: AgentSessionRecord | undefined
   const host = {
     deps: {
-      store: { getRecord: () => null, getOperationRow: () => null },
+      store: {
+        getRecord: (id: string) => (id === 'source' ? forked : null),
+        getOperationRow: () => null
+      },
       agents: { definition: () => null }
     }
   }
 
   /** Creates a cloud chat as a person or a worker does, up to the record it is first saved with. */
-  const create = async (account?: string): Promise<AgentSessionRecord> => {
+  const create = async (
+    account?: string,
+    source?: AgentSessionRecord
+  ): Promise<AgentSessionRecord> => {
+    forked = source
     const prepared = await prepareStructuredAgentSessionCreateForWorktree({
       runtime: runtime as never,
       ensureHost: async () => host as never,
@@ -171,6 +179,7 @@ function setup(projectAccount: string | undefined, activeAccount: string | null)
       agent: 'claude-cloud',
       caller: { callerKey: 'person' } as never,
       atRest: true,
+      ...(source ? { forkFrom: { sessionId: 'source', throughItemId: 'item' } } : {}),
       ...(account ? { options: { agentAccount: account } } : {})
     })
     const request = reserveRequestFor({
@@ -192,7 +201,10 @@ function restarted(record: AgentSessionRecord): AgentSessionRecord {
 }
 
 /** Opens the chat's bridge and runs a fake `claude` in it: the login that CLI would use. */
-async function runClaude(record: AgentSessionRecord): Promise<string> {
+async function runClaude(
+  record: AgentSessionRecord,
+  projectEnv: Record<string, string> = {}
+): Promise<string> {
   const bin = join(home, 'bin')
   mkdirSync(bin, { recursive: true })
   const claude = join(bin, 'claude')
@@ -210,7 +222,8 @@ async function runClaude(record: AgentSessionRecord): Promise<string> {
             PATH: [bin, process.env.PATH].join(delimiter),
             ...(process.env.CLAUDE_CONFIG_DIR
               ? { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR }
-              : {})
+              : {}),
+            ...projectEnv
           }),
           resolveWorkingDirectory: async () => home,
           homePath: home,
@@ -223,8 +236,10 @@ async function runClaude(record: AgentSessionRecord): Promise<string> {
     home
   )
   const { env, envToDelete, launch } = await open({ record })
-  expect(launch.args).toContain(`ORCA_CLOUD_ACCOUNT_KEY=${record.cloudRun?.accountKey}`)
+  expect(launch.args.join(' ')).not.toContain(record.cloudRun?.accountKey)
   const childEnv = resolveProviderChildEnv({ env, envToDelete }, process.env)
+  expect(childEnv).not.toHaveProperty('CLAUDE_SECURESTORAGE_CONFIG_DIR')
+  expect(childEnv.ORCA_CLOUD_ACCOUNT_KEY).toBe(record.cloudRun?.accountKey)
   const state = JSON.parse(execFileSync(claude, { env: childEnv, encoding: 'utf8' }))
   return state.oauthAccount.emailAddress
 }
@@ -303,6 +318,9 @@ describe.skipIf(process.platform === 'win32')('the account of a cloud chat', () 
     expect(record.accountHome).toMatchObject({ path: join(home, '.claude') })
     expect(record.cloudRun?.accountKey).toBe(keyOf('default@example.test'))
     expect(await runClaude(record)).toBe('default@example.test')
+    // A project's environment can point Claude at another sign-in too.
+    const elsewhere = { HOME: other, CLAUDE_SECURESTORAGE_CONFIG_DIR: '' }
+    expect(await runClaude(record, elsewhere)).toBe('default@example.test')
     // Naming even the default folder makes Claude look for another sign-in.
     vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, '.claude'))
     signIn(join(home, '.claude'), 'other@example.test')
@@ -321,6 +339,25 @@ describe.skipIf(process.platform === 'win32')('the account of a cloud chat', () 
     orca.start()
     expect(await runClaude(restarted(record))).toBe('default@example.test')
     expect((await orca.create()).cloudRun?.account).toEqual({ label: 'b', source: 'active' })
+  })
+
+  it('forks a cloud chat only to the login that has its conversation', async () => {
+    const orca = setup(undefined, 'a')
+    const source = await orca.create()
+    orca.settings.activeClaudeManagedAccountId = 'b'
+    const fork = await orca.create(undefined, source)
+    expect(fork.accountChoice).toBe('a')
+    expect(await runClaude(fork)).toBe('a@example.test')
+    await expect(setup('b', 'b').create(undefined, source)).rejects.toMatchObject({
+      code: 'cloud_account_mismatch'
+    })
+
+    const onDefault = setup(undefined, null)
+    const old = await onDefault.create()
+    signIn(home, 'other@example.test')
+    await expect(onDefault.create(undefined, old)).rejects.toMatchObject({
+      code: 'cloud_account_changed'
+    })
   })
 
   it('takes --account only where the project names no other', async () => {

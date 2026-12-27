@@ -8,6 +8,16 @@ const LEFT_CLOUD_NOTE =
 const ENTERED_CLOUD_NOTE =
   "[The earlier agent worked on the user's computer. You work in the cloud, on a copy of the GitHub repository, which may lack changes that were not pushed.]"
 
+/** What to tell an agent that takes over a chat across the cloud's edge; null when it stays put. */
+export function cloudMoveNote(fromAgent: string, toAgent: string): string | null {
+  const toCloud = isCloudChatAgent(toAgent)
+  return isCloudChatAgent(fromAgent) === toCloud
+    ? null
+    : toCloud
+      ? ENTERED_CLOUD_NOTE
+      : LEFT_CLOUD_NOTE
+}
+
 /** The conversation an agent gets when it takes over a chat. When the chat moved into or out of the
  *  cloud, it also says that the earlier agent's edits did not come along. */
 export async function buildHandoffText(
@@ -24,13 +34,6 @@ export async function buildHandoffText(
     // A cloud agent can't open a file on this computer.
     handoff && isCloudChatAgent(handoff.toProvider) ? null : chat
   )
-  if (
-    !text ||
-    !handoff ||
-    isCloudChatAgent(handoff.fromProvider) === isCloudChatAgent(handoff.toProvider)
-  ) {
-    return text
-  }
-  const note = isCloudChatAgent(handoff.toProvider) ? ENTERED_CLOUD_NOTE : LEFT_CLOUD_NOTE
-  return `${note}\n\n${text}`
+  const note = handoff && cloudMoveNote(handoff.fromProvider, handoff.toProvider)
+  return text && note ? `${note}\n\n${text}` : text
 }

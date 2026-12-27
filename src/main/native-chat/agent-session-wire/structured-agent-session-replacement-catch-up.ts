@@ -115,6 +115,8 @@ export async function readReplacementCatchUp(
     beforeFence: number
     submissionId: string
     announce?: string
+    /** A cloud agent can't open a file on this computer. */
+    inCloud?: boolean
     signal?: AbortSignal
   },
   failedAttempts: BoundedMap<string, number> = inMemoryFailedAttempts
@@ -181,7 +183,7 @@ export async function readReplacementCatchUp(
       text: buildAgentSessionContinuationPrompt(
         {
           capturedText: snapshot.capturedText ?? '',
-          transcriptPath: snapshot.transcriptPath,
+          transcriptPath: input.inCloud ? null : snapshot.transcriptPath,
           ...(snapshot.truncated ? { transcriptTruncated: true } : {}),
           sourceAgent: null,
           sourceKind: 'chat'

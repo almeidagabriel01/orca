@@ -19,6 +19,8 @@ import { writeAgentSessionContextSnapshot } from '../../conversation-context/age
 import type { AgentSessionAgentSwitch } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
 import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
+import { cloudMoveNote } from './structured-agent-session-handoff-text'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
 
 /** What another agent is handed: the prompt it reads first, and what the marker shows of it. */
@@ -82,7 +84,8 @@ export async function prepareAgentSwitchHandoff(
       sourceAgent: isTuiAgent(record.provider) ? record.provider : null,
       sourceKind: 'chat',
       capturedText,
-      transcriptPath: read.transcriptPath ?? null
+      // A cloud agent can't open a file on this computer.
+      transcriptPath: isCloudChatAgent(target.agent) ? null : (read.transcriptPath ?? null)
     },
     'focused'
   )
@@ -92,7 +95,7 @@ export async function prepareAgentSwitchHandoff(
   const promptPath = await writeAgentSessionContextSnapshot(
     context.deps.journalDatabase.stateDirectory,
     `${sessionId}:agent-switch`,
-    prompt
+    [cloudMoveNote(record.provider, target.agent), prompt].filter(Boolean).join('\n\n')
   )
   return {
     promptPath,

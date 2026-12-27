@@ -3,7 +3,11 @@ import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/a
 import { createOrcaSessionId } from '../../../../../../shared/agent-session/identity/orca-session-address'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 import type { RpcContext } from '../../../core'
-import { requireTargetSelectionAudience } from '../creation/structured-agent-session-gate'
+import {
+  refuseAgentCloudChat,
+  requireTargetSelectionAudience
+} from '../creation/structured-agent-session-gate'
+import { STRUCTURED_AGENT_SESSION_METHODS } from '../structured-agent-session'
 import { STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS } from './structured-agent-session-prompt-response'
 
 const TEST_ENVELOPE = {
@@ -193,5 +197,38 @@ describe('target selection account gate', () => {
     await expect(findMethod('agentSession.setOption').handler(params, guest)).rejects.toThrow(
       "is not available to a shared agent's teammates"
     )
+  })
+})
+
+describe('cloud chat start gate', () => {
+  it('refuses an agent that moves a chat into the cloud by switching its agent', async () => {
+    const switchAgent = STRUCTURED_AGENT_SESSION_METHODS.find(
+      (method) => method.name === 'agentSession.switchAgent'
+    )
+    const params = { envelope: TEST_ENVELOPE, target: { agent: 'claude-cloud' } }
+    for (const caller of [
+      { kind: 'local-cli' },
+      { kind: 'paired-device', deviceId: 'd1', agent: true }
+    ] as const) {
+      const context = makeCtx({ caller, runtime: undefined })
+      await expect(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method is found by its name.
+        Promise.resolve(switchAgent?.handler(params as never, context))
+      ).rejects.toThrow('Only a person can start a cloud chat')
+    }
+  })
+
+  it("keeps a shared agent's guest from starting a cloud chat on the owner's account", () => {
+    const guest = makeCtx({
+      callerScope: { kind: 'bot-share', botId: 'bot-1', accountId: 'guest-1' }
+    })
+    expect(() => refuseAgentCloudChat(guest, 'claude-cloud', 'claude')).toThrow(
+      "is not available to a shared agent's teammates"
+    )
+    // A reply in a chat that already runs there names its agent too.
+    expect(() => refuseAgentCloudChat(guest, 'claude-cloud', 'claude-cloud')).not.toThrow()
+    expect(() =>
+      refuseAgentCloudChat(makeCtx({ callerScope: { kind: 'owner' } }), 'claude-cloud', 'claude')
+    ).not.toThrow()
   })
 })

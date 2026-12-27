@@ -1,20 +1,28 @@
 // What a cloud chat adds to the chat screen: the bar over the composer, and under the transcript the
 // notice about a session Orca can't follow, or the result being brought back.
 import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { View } from 'react-native'
 import { AlertCircle } from 'lucide-react-native'
 import { isCloudChatAgent } from '../../../src/shared/agent-launch/cloud/cloud-chat-agent'
 import {
   CLOUD_NEW_SESSION_PREFIX,
   CLOUD_READ_AGAIN_MESSAGE
 } from '../../../src/shared/agent-launch/cloud/cloud-read-actions'
-import type { CloudBringBackResult } from '../../../src/shared/agent-launch/cloud/cloud-run-contract'
+import {
+  cloudResultCanCome,
+  type CloudBringBackResult
+} from '../../../src/shared/agent-launch/cloud/cloud-run-contract'
+import type { NativeChatMessage } from '../../../src/shared/native-chat/native-chat-types'
+import { openCloudAnswers } from '../../../src/shared/native-chat/transcript/messages/cloud-answers'
 import { modelChoicesOf, useHostTargetModelChoices } from '../bots/settings/use-bot-model-choices'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { openExternalLink } from '../platform/external-links/external-link'
 import { MobileNativeChatCard } from '../session/native-chat/transcript/kit/MobileNativeChatCard'
+import { MobileNativeChatCardButton } from '../session/native-chat/transcript/kit/MobileNativeChatCardButton'
 import type { MobileNativeChatCardAction } from '../session/native-chat/transcript/kit/MobileNativeChatCardButton'
 import { CHAT_CARD_ICON } from '../session/native-chat/transcript/kit/mobile-native-chat-card-layout'
 import { useNow } from '../hooks/use-now'
+import { spacing } from '../theme/mobile-theme'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { MobileCloudChatBar } from './MobileCloudChatBar'
@@ -47,6 +55,7 @@ export function useMobileCloudChat({
   send,
   stop,
   viewDiff,
+  messages,
   firstAsk,
   onSignIn
 }: {
@@ -60,6 +69,7 @@ export function useMobileCloudChat({
   stop: (() => void) | undefined
   /** Opens the review of one commit of the workspace. */
   viewDiff: (commit: string, workspaceId: string) => void
+  messages: readonly NativeChatMessage[]
   /** The task a new session starts on: what the person first asked. */
   firstAsk: string
   /** Opens the accounts of the computer that runs the chat; absent when the phone can't reach them. */
@@ -95,6 +105,7 @@ export function useMobileCloudChat({
       send(updateText)
     }
   }, [updateDue, send, updateText])
+  const answers = openCloudAnswers(messages, cloud?.readState)
   if (!inCloud) {
     return undefined
   }
@@ -311,6 +322,20 @@ export function useMobileCloudChat({
     })
   }
 
+  if (answers && !notice) {
+    notice = (
+      <View style={{ gap: spacing.sm }}>
+        {answers.answers.map((answer) => (
+          <MobileNativeChatCardButton
+            key={answer}
+            action={{ label: answer, onPress: () => send(answer) }}
+            shares={false}
+          />
+        ))}
+      </View>
+    )
+  }
+
   const choices = modelChoicesOf(host, 'claude', {
     model: summary?.model,
     options: summary?.effort ? { effort: summary.effort } : {}
@@ -332,7 +357,7 @@ export function useMobileCloudChat({
             .join(' · ')}
           onOpen={open}
           onBring={() => void bring()}
-          bringDisabled={summary.status === 'working' || held?.kind === 'busy'}
+          bringDisabled={!cloudResultCanCome(summary) || held?.kind === 'busy'}
         />
       ) : null,
     notice,

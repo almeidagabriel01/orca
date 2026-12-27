@@ -18,6 +18,7 @@ export type AcpTurnFailureReport = Pick<
   | 'usageLimit'
   | 'providerFailure'
   | 'predictionPermissionDenied'
+  | 'cloudUnreadable'
 >
 
 export type AcpTurnFailureEvidence = {
@@ -29,6 +30,7 @@ export type AcpTurnFailureEvidence = {
   usageLimited: boolean
   providerFailure: boolean
   predictionPermissionDenied?: true
+  cloudUnreadable?: true
   usageLimit?: AgentSessionUsageLimit
 }
 
@@ -43,7 +45,8 @@ export function mergeAcpTurnFailureEvidence(
     modelNotSelected,
     usageLimit,
     providerFailure,
-    predictionPermissionDenied
+    predictionPermissionDenied,
+    cloudUnreadable
   }: AcpTurnFailureReport
 ): AcpTurnFailureEvidence {
   const authenticationRequired = notSignedIn === true || previous?.notSignedIn === true
@@ -70,6 +73,7 @@ export function mergeAcpTurnFailureEvidence(
     usageLimited,
     providerFailure: providerFailure === true || previous?.providerFailure === true,
     ...(denied ? { predictionPermissionDenied: true as const } : {}),
+    ...(cloudUnreadable || previous?.cloudUnreadable ? { cloudUnreadable: true as const } : {}),
     usageLimit: usageLimit ?? previous?.usageLimit
   }
 }

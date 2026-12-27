@@ -28287,6 +28287,7 @@
       "needsInput": "girdi gerekiyor",
       "working": "çalışıyor",
       "stopped": "durduruldu",
+      "unreadable": "okunamıyor",
       "failed": "başarısız",
       "finished": "tamamlandı"
     },

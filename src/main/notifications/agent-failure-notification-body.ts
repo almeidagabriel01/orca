@@ -53,6 +53,12 @@ export function buildAgentFailureNotificationText(
   if (!fact || args.agentState !== 'done' || args.agentTurnOutcome !== 'failure') {
     return null
   }
+  if (fact.cloudUnreadable) {
+    return translate(
+      'cloudRunRead.cantReadBody',
+      'Orca doesn’t know if Claude is working, waiting or done.'
+    )
+  }
   const agentName =
     args.agentType && args.agentType !== 'unknown'
       ? formatAgentTypeLabel(args.agentType)

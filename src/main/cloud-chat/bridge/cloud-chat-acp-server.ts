@@ -6,6 +6,7 @@ import type { CloudChatThreadStore } from './cloud-chat-thread-store'
 import {
   CLOUD_CHAT_BUSY_ERROR_NAME,
   CLOUD_CHAT_IDLE_META,
+  CLOUD_CHAT_UNREADABLE_ERROR_NAME,
   CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME
 } from './cloud-chat-error-names'
 import {
@@ -31,6 +32,7 @@ const NEW_THREAD: Readonly<CloudChatThread> = {
 
 const ERROR_NAME: Partial<Record<CloudChatTurnErrorKind, string>> = {
   busy: CLOUD_CHAT_BUSY_ERROR_NAME,
+  unreadable: CLOUD_CHAT_UNREADABLE_ERROR_NAME,
   'usage-limit': CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME
 }
 

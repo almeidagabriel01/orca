@@ -28369,6 +28369,7 @@
       "needsInput": "需要輸入",
       "working": "工作中",
       "stopped": "已停止",
+      "unreadable": "無法讀取",
       "failed": "已失敗",
       "finished": "已完成"
     },

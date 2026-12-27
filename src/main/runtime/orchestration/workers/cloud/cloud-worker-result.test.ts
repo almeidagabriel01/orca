@@ -2,12 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { expect, it } from 'vitest'
 import type { AgentJournalItemBody } from '#shared/agent-session/journal/agent-session-journal-types'
 import { formatBotItemReportHint } from '#shared/bots/items/bot-item-report-hint'
+import { readCloudOptions } from '#shared/agent-launch/cloud/cloud-result-lines'
 import { frameCloudText } from './cloud-text-frame'
-import {
-  cloudWordsSinceLastMessage,
-  readCloudOptions,
-  readCloudWorkerResult
-} from './cloud-worker-result'
+import { cloudWordsSinceLastMessage, readCloudWorkerResult } from './cloud-worker-result'
 
 const said = (
   role: 'user' | 'assistant',

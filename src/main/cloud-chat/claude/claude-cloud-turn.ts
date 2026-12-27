@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
+import { readCloudResultLine } from '#shared/agent-launch/cloud/cloud-result-lines'
 import type {
   CloudResultOutcome,
   CloudStartProblem
@@ -20,7 +21,7 @@ import {
 } from '../bridge/cloud-chat-start-source'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { claudeCloudEventsReader, claudeCloudTool, readClaudeCloudNews } from './claude-cloud-reply'
-import { claudeCloudGoal, claudeCloudResult } from './claude-cloud-rules'
+import { claudeCloudGoal } from './claude-cloud-rules'
 import { claudeCloudFailure, saysNoSession, sendToClaudeCloudSession } from './claude-cloud-send'
 import { claudeCloudSessionUrl, namesClaudeCloudSession } from './claude-cloud-session-id'
 import { startClaudeCloudSession } from './claude-cloud-start'
@@ -178,7 +179,7 @@ class ClaudeCloudTurn {
     // Never `signed-out`: that card signs in the computer's default account, not the run's. No
     // account is named either, since a guest reads this chat.
     throw new CloudChatTurnError(
-      'failed',
+      'unreadable',
       'Orca didn’t read or answer this cloud session: the Claude account it runs on isn’t the one connected now. The session is still in the cloud.'
     )
   }
@@ -196,6 +197,7 @@ class ClaudeCloudTurn {
       } catch (error) {
         if (error instanceof Error && saysNoSession(error.message)) {
           this.report({ readState: 'unreadable', sessionMissing: true })
+          throw new CloudChatTurnError('unreadable', error.message)
         }
         throw error
       }
@@ -278,9 +280,12 @@ class ClaudeCloudTurn {
               ...(this.readAt ? { readAt: this.readAt } : {}),
               ...(news.missing ? { sessionMissing: true } : {})
             })
-            throw claudeCloudFailure(
-              `Orca can’t read this cloud session right now. Claude may still be working: ${url}`,
-              news.why
+            throw new CloudChatTurnError(
+              'unreadable',
+              claudeCloudFailure(
+                `Orca can’t read this cloud session right now. Claude may still be working: ${url}`,
+                news.why
+              ).message
             )
           }
           break
@@ -435,7 +440,7 @@ class ClaudeCloudTurn {
         }
       }
     } else if (row.kind === 'claude') {
-      this.result = claudeCloudResult(row.text) ?? this.result
+      this.result = readCloudResultLine(row.text)?.outcome ?? this.result
       this.say(row.cut ? `${row.text}\n\nThe rest of this reply is on ${url}` : row.text)
     } else if (row.kind === 'call') {
       this.input.onTool({ id: this.nextId(), ...claudeCloudTool(row) })

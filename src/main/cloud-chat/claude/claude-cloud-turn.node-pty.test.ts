@@ -20,6 +20,7 @@ import {
   cloudPatchReportCommand
 } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { SessionUpdate } from '../../acp/generated/acp-protocol.generated'
+import { AcpAgentError } from '../../acp/transport/acp-errors'
 import { CloudChatAcpServer } from '../bridge/cloud-chat-acp-server'
 import { CloudChatThreadStore } from '../bridge/cloud-chat-thread-store'
 import { CLOUD_CHAT_ACP_DIALECT } from '../launch/cloud-chat-acp-dialect'
@@ -270,6 +271,48 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
     expect(calls()[0]!.at(-1)).toContain('--cloud=A bot this names')
     expect(calls().flat().join('\n')).not.toContain('session_OLD123456789')
   }, 60_000)
+
+  it('ends as a session Orca can’t read, never as a failed one, on another login', async () => {
+    const threads = new CloudChatThreadStore(join(dir, 'threads'))
+    const sessionId = randomUUID()
+    threads.write(sessionId, {
+      threadId: 'session_TEST12345678',
+      readTo: null,
+      unsettled: false,
+      end: null,
+      stoppedStart: null
+    })
+    const sent: { id?: number; error?: { code: number; message: string; data?: unknown } }[] = []
+    const server = new CloudChatAcpServer({
+      threads,
+      startTurn: startClaudeCloudTurn({
+        command: join(dir, 'claude'),
+        prefixArgs: [],
+        env: { ...process.env, CALLS: join(dir, 'calls') },
+        cwd: dir,
+        readerCwd: dir,
+        takeStartSource: () => null,
+        accountProblem: async () => 'cloud_account_changed'
+      }),
+      send: (message) => void sent.push(message)
+    })
+    await server.receive(
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'session/resume', params: { sessionId } })
+    )
+    await server.receive(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'session/prompt',
+        params: { sessionId, prompt: [{ type: 'text', text: 'one more thing' }] }
+      })
+    )
+    const { code, message, data } = sent.find(({ id }) => id === 2)!.error!
+    expect(
+      CLOUD_CHAT_ACP_DIALECT.promptFailure?.(new AcpAgentError(code, message, data), 0)
+    ).toMatchObject({ stopReason: 'error', cloudUnreadable: true })
+    expect(calls()).toEqual([])
+  })
 
   it('starts nothing the host has not checked', async () => {
     await expect(turnOn('fix it', null).ended).rejects.toThrow('sent nothing')

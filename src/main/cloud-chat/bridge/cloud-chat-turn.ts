@@ -59,7 +59,13 @@ export type CloudChatTurn = {
 
 export type StartCloudChatTurn = (input: CloudChatTurnInput) => CloudChatTurn
 
-export type CloudChatTurnErrorKind = 'failed' | 'busy' | 'signed-out' | 'usage-limit'
+export type CloudChatTurnErrorKind =
+  | 'failed'
+  | 'busy'
+  | 'signed-out'
+  | 'usage-limit'
+  /** Orca can't read the session, which may still run. */
+  | 'unreadable'
 
 /** How the vendors' CLIs word a spent plan; spaces may be missing from text drawn in a terminal. */
 export function saysUsageLimit(text: string): boolean {

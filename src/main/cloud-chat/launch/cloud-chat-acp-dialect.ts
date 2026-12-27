@@ -5,6 +5,7 @@ import type { AcpDialect } from '../../acp/acp-dialects/acp-dialect'
 import {
   CLOUD_CHAT_BUSY_ERROR_NAME,
   CLOUD_CHAT_IDLE_META,
+  CLOUD_CHAT_UNREADABLE_ERROR_NAME,
   CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME
 } from '../bridge/cloud-chat-error-names'
 
@@ -26,8 +27,14 @@ export const CLOUD_CHAT_ACP_DIALECT: AcpDialect = {
   },
   // An earlier turn can outlive the process that started it; the cloud takes one at a time.
   promptBusy: (error) => errorName(error) === CLOUD_CHAT_BUSY_ERROR_NAME,
-  promptFailure: (error) =>
-    errorName(error) === CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME
-      ? { stopReason: 'rate_limit', failureDetail: error.message }
-      : undefined
+  promptFailure: (error) => {
+    switch (errorName(error)) {
+      case CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME:
+        return { stopReason: 'rate_limit', failureDetail: error.message }
+      case CLOUD_CHAT_UNREADABLE_ERROR_NAME:
+        return { stopReason: 'error', failureDetail: error.message, cloudUnreadable: true }
+      default:
+        return undefined
+    }
+  }
 }

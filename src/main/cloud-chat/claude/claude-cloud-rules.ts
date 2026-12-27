@@ -4,8 +4,7 @@ import {
   CLOUD_OPTIONS_LABEL,
   CLOUD_RESULT_LABEL,
   CLOUD_RESULT_OUTCOMES,
-  cloudPatchReportCommand,
-  type CloudResultOutcome
+  cloudPatchReportCommand
 } from '#shared/agent-launch/cloud/cloud-run-contract'
 
 /** How the result of a person's chat comes back: the way its code went. */
@@ -58,15 +57,4 @@ export function claudeCloudGoal(
         run: patch,
         goal: `${task}\n\nThis session runs on a copy of the code, not on GitHub. Whatever is said above about pushing doesn't count:\n${handBack(patch)}`
       }
-}
-
-const RESULT_LINE = new RegExp(
-  `^[\\s*_\`#>]*${CLOUD_RESULT_LABEL}\\s*(${CLOUD_RESULT_OUTCOMES.join('|')})[\\s*_\`.]*$`,
-  'gim'
-)
-
-/** The outcome of the last `RESULT:` line in what Claude said; null without one. */
-export function claudeCloudResult(text: string): CloudResultOutcome | null {
-  const named = [...text.matchAll(RESULT_LINE)].at(-1)?.[1]?.toLowerCase()
-  return CLOUD_RESULT_OUTCOMES.find((outcome) => outcome === named) ?? null
 }

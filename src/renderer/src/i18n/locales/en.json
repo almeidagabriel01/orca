@@ -28474,6 +28474,7 @@
       "needsInput": "needs input",
       "working": "working",
       "stopped": "stopped",
+      "unreadable": "can’t be read",
       "failed": "failed",
       "finished": "finished"
     },

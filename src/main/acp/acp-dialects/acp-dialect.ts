@@ -207,6 +207,8 @@ export type AcpTurnEnding = {
   providerFailure?: boolean
   /** Exact 403 PERMISSION_DENIED on aiplatform.endpoints.predict, marked before frame truncation. */
   predictionPermissionDenied?: true
+  /** Orca lost sight of a cloud session, which may still run: the turn's own end is unknown. */
+  cloudUnreadable?: true
   hookBlock?: AcpHookBlock
   /** Orca asked the agent to stop this prompt, whatever reason it then gave, and why. */
   cancel?: AcpPromptCancel

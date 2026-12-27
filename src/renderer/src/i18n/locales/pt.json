@@ -581,6 +581,7 @@
       "working": "em execução",
       "stopped": "parado",
       "finished": "concluído",
+      "unreadable": "não pode ser lido",
       "failed": "falhou"
     },
     "bell": {

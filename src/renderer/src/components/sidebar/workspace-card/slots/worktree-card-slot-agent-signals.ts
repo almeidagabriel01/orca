@@ -38,8 +38,7 @@ function projectSlotAgentLine(
     needsAttention: Boolean(presentation.attention),
     unreadCompletion
   })
-  // Orca failed to read it; the cloud session itself may be fine.
-  return { dotState, kind: kind === 'failed' && agent.entry.cloudUnreadable ? 'idle' : kind }
+  return { dotState, kind }
 }
 
 /** `unread[i]` is the acknowledgement-based unread flag for `agents[i]` (`selectAgentRowsUnread`). */

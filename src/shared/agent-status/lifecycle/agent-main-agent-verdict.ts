@@ -5,6 +5,7 @@ import type { AgentMainAgentStatus } from './main-agent-status'
 export type AgentMainAgentVerdictSource = {
   state: AgentStatusState
   interrupted?: boolean
+  cloudUnreadable?: true
   mainAgent?: { state: AgentStatusState; outcome?: AgentTurnOutcome }
 }
 
@@ -44,7 +45,8 @@ export function agentVerdictDisplayMark(
   switch (agentMainAgentVerdict(row)) {
     case 'failure':
     case 'interruption':
-      return 'failed'
+      // Orca failed to read it; the cloud session itself may be fine.
+      return row.cloudUnreadable ? 'unconfirmed' : 'failed'
     case 'cancellation':
     case 'superseded':
       return row.state === 'done' ? 'interrupted' : null

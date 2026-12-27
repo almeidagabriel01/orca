@@ -77,7 +77,9 @@ export function useMobileCloudChat({
     scopeKey: 'claude-cloud',
     pickedModel: summary?.model
   })
-  const [brought, setBrought] = useState<({ sessionId: string } & Brought) | null>(null)
+  const [brought, setBrought] = useState<({ sessionId: string; turn: string } & Brought) | null>(
+    null
+  )
   const [waitedFor, setWaitedFor] = useState<number | null>(null)
   // A second tap while applying would answer "workspace changed" over the first one's success.
   const inFlight = useRef(false)
@@ -100,7 +102,12 @@ export function useMobileCloudChat({
   const open = () => void openExternalLink(cloud?.url ?? SESSIONS_PAGE)
   const lost = cloud?.readState === 'unreadable'
   const quietSince = cloud?.readState === 'working' ? cloud.quietSince : undefined
-  const held = brought?.sessionId === sessionId ? brought : null
+  // A new turn outdates what was brought: its counts, its diff and its button go.
+  const turn = JSON.stringify([summary?.latestPrompt, summary?.lastAssistantMessage])
+  const held =
+    brought?.sessionId === sessionId && brought.turn === turn && cloud?.readState !== 'working'
+      ? brought
+      : null
 
   async function bring(apply?: string): Promise<void> {
     if (!client || !sessionId || inFlight.current) {
@@ -110,14 +117,14 @@ export function useMobileCloudChat({
     setApplying(apply !== undefined)
     // Kept while applying, so the card doesn't vanish under the finger.
     if (!apply) {
-      setBrought({ sessionId, kind: 'busy' })
+      setBrought({ sessionId, turn, kind: 'busy' })
     }
     try {
       const result = await bringMobileCloudResult(client, sessionId, apply)
-      setBrought({ sessionId, kind: 'result', result })
+      setBrought({ sessionId, turn, kind: 'result', result })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      setBrought({ sessionId, kind: 'error', message })
+      setBrought({ sessionId, turn, kind: 'error', message })
     } finally {
       inFlight.current = false
       setApplying(false)
@@ -329,7 +336,7 @@ export function useMobileCloudChat({
         />
       ) : null,
     notice,
-    bringing: held !== null,
+    bringing: held?.kind === 'busy',
     sendDisabled: lost && cloud?.sessionMissing === true
   }
 }

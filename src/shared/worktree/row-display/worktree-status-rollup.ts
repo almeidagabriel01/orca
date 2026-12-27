@@ -48,14 +48,14 @@ export function applyAgentPaneActivityFlags(
   // Keep main-agent failure alongside a subagent’s question so it remains visible after the question clears.
   switch (mark) {
     case 'failed':
-      // Orca failed to read it; the cloud session itself may be fine.
-      flags.hasFailed ||= !entry.cloudUnreadable
+      flags.hasFailed = true
       return
     case 'interrupted':
       flags.hasInterrupted = true
       return
     case 'unconfirmed':
-      flags.hasUnconfirmed = true
+      // The card draws its own mark for a session Orca can't read.
+      flags.hasUnconfirmed ||= !entry.cloudUnreadable
       return
     case null:
       break

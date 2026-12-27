@@ -66,6 +66,7 @@ export function NativeChatCloudRunDock({
   const cloud = summary?.cloud
   // A new turn outdates what was shown: its counts, its diff and its button go.
   if (brought && cloud && (cloud.readState === 'working' || brought.turn !== turnOf(summary))) {
+    resultsBeingViewed.delete(sessionId)
     setBrought(null)
   }
   if (!supported || !cloud) {

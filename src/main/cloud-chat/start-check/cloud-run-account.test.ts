@@ -95,12 +95,12 @@ function setup(projectAccount: string | undefined, activeAccount: string | null)
     agentWorkspaceTrustEnabled: false
   }
   /** What a new run of Orca builds again from the saved settings. */
-  const start = () => {
+  const start = (env: NodeJS.ProcessEnv = {}) => {
     const router = new ClaudeProfileRouter({
       getSettings: () => settings,
       dataRoot: join(home, 'orca'),
       userHome: home,
-      env: {}
+      env
     })
     installClaudeProfileRouter(router)
     return router
@@ -240,6 +240,14 @@ async function runClaude(
   const childEnv = resolveProviderChildEnv({ env, envToDelete }, process.env)
   expect(childEnv).not.toHaveProperty('CLAUDE_SECURESTORAGE_CONFIG_DIR')
   expect(childEnv.ORCA_CLOUD_ACCOUNT_KEY).toBe(record.cloudRun?.accountKey)
+  // As the bridge asks before each message and each read.
+  const problem = await cloudRunAccountProblem(
+    childEnv.CLAUDE_CONFIG_DIR,
+    childEnv.ORCA_CLOUD_ACCOUNT_KEY ?? ''
+  )
+  if (problem) {
+    throw new Error(problem)
+  }
   const state = JSON.parse(execFileSync(claude, { env: childEnv, encoding: 'utf8' }))
   return state.oauthAccount.emailAddress
 }
@@ -290,7 +298,7 @@ describe.skipIf(process.platform === 'win32')('the account of a cloud chat', () 
       code: 'cloud_account_not_connected',
       data: { problem: { code: 'cloud_account_not_connected', account: 'a' } }
     })
-    await expect(runClaude(record)).rejects.toThrow(/isn’t connected/)
+    await expect(runClaude(record)).rejects.toThrow('cloud_account_not_connected')
     expect(await bringBackProblem(record)).toBe('cloud_account_not_connected')
 
     orca.settings.claudeManagedAccounts = [saved('b')]
@@ -304,7 +312,7 @@ describe.skipIf(process.platform === 'win32')('the account of a cloud chat', () 
     const orca = setup('a', 'b')
     const record = await orca.create()
     signIn(orca.router.accountHome('a'), 'b@example.test')
-    await expect(runClaude(record)).rejects.toThrow(/another login/)
+    await expect(runClaude(record)).rejects.toThrow('cloud_account_changed')
     expect(await bringBackProblem(record)).toBe('cloud_account_changed')
     await expect(orca.create()).rejects.toMatchObject({ code: 'cloud_account_changed' })
   })
@@ -321,6 +329,8 @@ describe.skipIf(process.platform === 'win32')('the account of a cloud chat', () 
     // A project's environment can point Claude at another sign-in too.
     const elsewhere = { HOME: other, CLAUDE_SECURESTORAGE_CONFIG_DIR: '' }
     expect(await runClaude(record, elsewhere)).toBe('default@example.test')
+    orca.start({ CLAUDE_CONFIG_DIR: other })
+    expect(await runClaude(restarted(record))).toBe('default@example.test')
     // Naming even the default folder makes Claude look for another sign-in.
     vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, '.claude'))
     signIn(join(home, '.claude'), 'other@example.test')

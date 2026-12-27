@@ -6,14 +6,11 @@ import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent
 import { isNativeLocalLocation } from '#shared/execution-host/execution-host'
 import { isBunStandaloneRuntime } from '#shared/runtime/bun-compiled-executable'
 import type { AcpStructuredLaunch } from '../../acp/launch/acp-structured-launch-resolution'
-import { AgentSessionPreSpawnError } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { ensureNodePtySpawnHelperExecutableAsync } from '../../pty/rust-pty-host/node-pty-fallback'
 import {
   currentWorkerEntryLayout,
   resolveWorkerThreadEntryPath
 } from '../../worker-threads/worker-thread-entry-path'
-import { cloudRunAccountProblem } from '../start-check/cloud-run-account-problem'
-import { cloudStartWords } from '../start-check/cloud-start-error'
 import { cloudChatBridgeArgs } from '../bridge/cloud-chat-bridge-args'
 import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
 
@@ -57,22 +54,13 @@ export function withCloudChatBridge<
   return async (...request) => {
     const resolved = await part(...request)
     const { command, prefixArgs } = resolved.launch
-    // Only Claude's runs are bound to a login; Orca starts no other cloud yet.
-    const accountKey =
-      agent === 'claude-cloud' ? (request[0].record.cloudRun?.accountKey ?? '') : null
-    const problem =
-      accountKey !== null &&
-      (await cloudRunAccountProblem(resolved.env.CLAUDE_CONFIG_DIR, accountKey))
-    if (problem) {
-      throw new AgentSessionPreSpawnError(problem, { message: cloudStartWords(problem) })
-    }
     await READY_HOST[agent]?.()
     return {
       ...resolved,
-      // The bridge asks the same again before each send and read.
+      // The bridge asks `cloudRunAccountProblem` before each send and read, and says why it won't.
       env: {
         ...resolved.env,
-        ...(accountKey === null ? {} : { ORCA_CLOUD_ACCOUNT_KEY: accountKey })
+        ORCA_CLOUD_ACCOUNT_KEY: request[0].record.cloudRun?.accountKey ?? ''
       },
       launch: {
         ...resolved.launch,

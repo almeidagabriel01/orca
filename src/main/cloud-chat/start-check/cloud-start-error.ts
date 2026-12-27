@@ -15,14 +15,12 @@ const WORDS: Record<CloudStartProblem['code'], string> = {
     'The cloud would get a copy of this project, and nobody allowed that for this account.'
 }
 
-export const cloudStartWords = (code: CloudStartProblem['code']): string => WORDS[code]
-
 export class CloudStartError extends Error {
   readonly code: CloudStartProblem['code']
   readonly data: { problem: CloudStartProblem }
 
   constructor(problem: CloudStartProblem) {
-    super(cloudStartWords(problem.code))
+    super(WORDS[problem.code])
     this.name = 'CloudStartError'
     this.code = problem.code
     this.data = { problem }

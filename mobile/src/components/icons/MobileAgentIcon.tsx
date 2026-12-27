@@ -6,6 +6,7 @@ import Svg, { Defs, G, LinearGradient, Path, Stop } from 'react-native-svg'
 import { radii } from '../../theme/mobile-theme'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MOBILE_AGENT_CATALOG } from '../../agents/mobile-agent-catalog'
+import { launchSettingsAgent } from '../../../../src/shared/agent-launch/cloud/cloud-chat-agent'
 import { MOBILE_AGENT_ICON_ASSETS } from './mobile-agent-icon-assets'
 import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from './AgentIcons'
 
@@ -98,10 +99,12 @@ function AgentLetterIcon({ letter, size = 16 }: { letter: string; size?: number 
 
 export function MobileAgentIcon({ agentId, size = 16 }: { agentId: string; size?: number }) {
   const colors = useMobileColors()
-  if (agentId === 'claude' || agentId === 'claude-agent-teams') {
+  // A cloud chat wears its agent's mark; the cloud is said beside it.
+  const mark = launchSettingsAgent(agentId)
+  if (mark === 'claude' || mark === 'claude-agent-teams') {
     return <ClaudeIcon size={size} />
   }
-  if (agentId === 'codex') {
+  if (mark === 'codex') {
     return <OpenAIIcon size={size} />
   }
   if (agentId === 'pi') {

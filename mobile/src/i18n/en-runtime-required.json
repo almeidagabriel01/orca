@@ -843,6 +843,12 @@
       "seconds_other": "{{count}}s"
     }
   },
+  "cloudRun": {
+    "form": {
+      "notPushed_one": "{{count}} commit isn’t on GitHub",
+      "notPushed_other": "{{count}} commits aren’t on GitHub"
+    }
+  },
   "components": {
     "codexResetCredit": {
       "available_one": "{{count}} reset available",

@@ -8,6 +8,10 @@ export type NewWorktreeDrawerView =
   | 'runTarget'
   | 'agent'
   | 'trust'
+  // A cloud run's sheets.
+  | 'cloudModel'
+  | 'cloudEffort'
+  | 'cloudCopy'
   // Add project's views: the form's own drawer shows them in place of the form.
   | 'addChoose'
   | 'addFolder'

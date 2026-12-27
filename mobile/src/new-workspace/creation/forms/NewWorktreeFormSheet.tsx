@@ -28,6 +28,10 @@ import { NewWorktreeFormOptions } from './NewWorktreeFormOptions'
 import { NewWorktreeProjectTargetFields } from './NewWorktreeProjectTargetFields'
 import { NewWorkspaceSshConnectionField } from './NewWorkspaceSshConnectionField'
 import { SheetPrimaryButton } from '../../../components/sheets/SheetPrimaryButton'
+import {
+  MobileCloudRunFields,
+  type MobileCloudRunFieldsProps
+} from '../../../cloud-run/MobileCloudRunFields'
 import { SmartWorkspaceSourceField } from '../../source-selection/presentation/SmartWorkspaceSourceField'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { HostUpdateNotice } from '../../../host-update-notice/HostUpdateNotice'
@@ -51,7 +55,9 @@ export function NewWorktreeFormSheet(props: {
   onAddProject: ((way: AddProjectWay) => void) | null
   repoSelection: ReturnType<typeof useWorkspaceRepos>
   project: Selection | null
-  runTarget: (Selection & { hostId: string }) | null
+  runTarget: (Selection & { hostId: string; cloud?: boolean }) | null
+  /** Set while "Claude Cloud" is picked: its rows take the Agent group's place. */
+  cloud?: MobileCloudRunFieldsProps
   projectBadgeColor: string | null
   selectedRepoIsGit: boolean
   selectedRepoConnectionId: string | null
@@ -195,22 +201,28 @@ function NewWorktreeFormContent(props: Parameters<typeof NewWorktreeFormSheet>[0
             <Text style={styles.notice}>{props.composer.forkPushWarning}</Text>
           ) : null}
 
-          <SectionHeader title={t('components.newWorktreeFormSheet.agent', 'Agent')} />
-          <ListGroup separatorInset={LIST_LEADING_INSET}>
-            <ListRow
-              key="agent"
-              title={agentLabel}
-              leading={
-                props.agentDetectionNotice ? undefined : (
-                  <MobileAgentIcon agentId={props.selectedAgent.id} size={20} />
-                )
-              }
-              picker
-              disabled={gated}
-              onPress={props.onOpenAgent}
-              accessibilityLabel={`${t('components.newWorktreeFormSheet.agent', 'Agent')}, ${agentLabel}`}
-            />
-          </ListGroup>
+          {props.cloud ? (
+            <MobileCloudRunFields {...props.cloud} />
+          ) : (
+            <>
+              <SectionHeader title={t('components.newWorktreeFormSheet.agent', 'Agent')} />
+              <ListGroup separatorInset={LIST_LEADING_INSET}>
+                <ListRow
+                  key="agent"
+                  title={agentLabel}
+                  leading={
+                    props.agentDetectionNotice ? undefined : (
+                      <MobileAgentIcon agentId={props.selectedAgent.id} size={20} />
+                    )
+                  }
+                  picker
+                  disabled={gated}
+                  onPress={props.onOpenAgent}
+                  accessibilityLabel={`${t('components.newWorktreeFormSheet.agent', 'Agent')}, ${agentLabel}`}
+                />
+              </ListGroup>
+            </>
+          )}
 
           {props.optionsAvailable ? (
             <NewWorktreeFormOptions
@@ -254,7 +266,11 @@ function NewWorktreeFormContent(props: Parameters<typeof NewWorktreeFormSheet>[0
               label={
                 gated
                   ? t('components.newWorktreeFormSheet.connectTarget', 'Connect target')
-                  : t('components.newWorktreeFormSheet.create', 'Create')
+                  : props.cloud?.cloud.pending
+                    ? t('cloudRun.form.startChat', 'Start the chat')
+                    : props.cloud
+                      ? t('cloudRun.form.create', 'Create workspace')
+                      : t('components.newWorktreeFormSheet.create', 'Create')
               }
               busy={props.creating}
               disabled={!props.canCreate}

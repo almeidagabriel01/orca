@@ -1,0 +1,202 @@
+// The New workspace form's "Claude Cloud": whether it may start, which model runs, and the second
+// step of a create, the chat on the workspace that was just made.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type {
+  CloudRunAccount,
+  CloudRunSource,
+  CloudStartProblem
+} from '../../../src/shared/agent-launch/cloud/cloud-run-contract'
+import type { StructuredAgentSessionCreateParams } from '../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-create'
+import { modelChoicesOf, useHostTargetModelChoices } from '../bots/settings/use-bot-model-choices'
+import type { CreatedWorkspace } from '../new-workspace/creation/runtime/use-new-workspace-setup-trust'
+import { seedMobileCreatedChatDraft } from '../session/native-chat/composer/drafts/mobile-created-chat-draft'
+import {
+  prepareMobileCloudChat,
+  sendStructuredAgentSessionCreate
+} from '../session/native-chat/agent-session/mobile-structured-agent-session-launch'
+import { agentSessionRowId } from '../../../src/shared/agent-session/view/structured-agent-session-host-tab-id'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import { checkMobileCloudStart, setMobileCloudCopyConsent } from './mobile-cloud-run-requests'
+
+export type CloudStartTarget = { repoId: string; baseBranch?: string }
+
+export type CloudStartState =
+  | { kind: 'checking' }
+  | { kind: 'ok'; account: CloudRunAccount; source: CloudRunSource }
+  /** `account` is absent where the host's answer names none. */
+  | { kind: 'problem'; problem: CloudStartProblem; account?: CloudRunAccount }
+  | { kind: 'failed'; message: string }
+
+/** A workspace that exists while its cloud chat doesn't yet. */
+export type CloudPendingChat = {
+  created: CreatedWorkspace
+  draft?: string
+  /** Kept while the reply was lost, so the retry is the same create. */
+  params?: StructuredAgentSessionCreateParams
+  error: string
+}
+
+async function readStart(client: RpcClient, target: CloudStartTarget): Promise<CloudStartState> {
+  try {
+    const checked = await checkMobileCloudStart(client, target)
+    return checked.ok
+      ? { kind: 'ok', account: checked.account, source: checked.source }
+      : { kind: 'problem', problem: checked.problem, account: checked.account }
+  } catch (error) {
+    return { kind: 'failed', message: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+export function useMobileCloudRunForm(args: {
+  client: RpcClient | null
+  hostId: string | undefined
+  /** False where the form can't offer it: an older host, a folder's or a group's form. */
+  available: boolean
+  target: CloudStartTarget | null
+}) {
+  const { client, available, target } = args
+  const [picked, setPicked] = useState(false)
+  const on = picked && available
+  const [launch, setLaunch] = useState<{ model?: string; effort?: string }>({})
+  const [runSetup, setRunSetup] = useState(false)
+  const [tick, setTick] = useState(0)
+  const [answer, setAnswer] = useState<{ key: string; state: CloudStartState } | null>(null)
+  const [pending, setPending] = useState<CloudPendingChat | null>(null)
+  const repoId = target?.repoId
+  const baseBranch = target?.baseBranch
+  const key = `${repoId ?? ''}\n${baseBranch ?? ''}\n${tick}`
+  const keyRef = useRef(key)
+  keyRef.current = key
+
+  useEffect(() => {
+    if (!on || !client || !repoId) {
+      return
+    }
+    let stale = false
+    void readStart(client, { repoId, baseBranch }).then((state) => {
+      if (!stale) {
+        setAnswer({ key, state })
+      }
+    })
+    return () => {
+      stale = true
+    }
+  }, [on, client, repoId, baseBranch, key])
+
+  const state: CloudStartState = answer?.key === key ? answer.state : { kind: 'checking' }
+
+  const host = useHostTargetModelChoices(client, true, {
+    agent: on ? 'claude' : null,
+    worktree: undefined,
+    scopeKey: 'claude-cloud',
+    pickedModel: launch.model
+  })
+  const choices = modelChoicesOf(host, 'claude', {
+    model: launch.model,
+    options: launch.effort ? { effort: launch.effort } : {}
+  })
+
+  /** Asked again right before anything is made. A commit warning passes once it has been shown. */
+  async function confirm(at: CloudStartTarget): Promise<'start' | 'ask-copy' | 'stop'> {
+    if (!client) {
+      return 'stop'
+    }
+    const warned =
+      state.kind === 'problem' && state.problem.code === 'cloud_commits_not_pushed'
+        ? state.problem.startCommit
+        : null
+    const next = await readStart(client, at)
+    setAnswer({ key: keyRef.current, state: next })
+    if (next.kind === 'ok') {
+      return 'start'
+    }
+    if (next.kind === 'problem' && next.problem.code === 'cloud_copy_needs_owner') {
+      return 'ask-copy'
+    }
+    const shown =
+      next.kind === 'problem' &&
+      next.problem.code === 'cloud_commits_not_pushed' &&
+      next.problem.startCommit === warned
+    return shown ? 'start' : 'stop'
+  }
+
+  /** The second step. True once the chat is made; else `pending` says what exists and why. */
+  async function startChat(
+    created: CreatedWorkspace,
+    draft?: string
+  ): Promise<{ sessionId: string } | null> {
+    if (!client) {
+      return null
+    }
+    const held = pending?.created.worktreeId === created.worktreeId ? pending : null
+    const params =
+      held?.params ??
+      prepareMobileCloudChat(created.worktreeId, 'claude-cloud', {
+        ...(choices?.modelId ? { model: choices.modelId } : {}),
+        ...(choices?.effort ? { effort: choices.effort.value } : {})
+      })
+    const result = await sendStructuredAgentSessionCreate(client, 'claude-cloud', params)
+    if (result.kind !== 'created') {
+      setPending({
+        created,
+        draft,
+        ...(result.kind === 'unknown' ? { params } : {}),
+        error: result.message
+      })
+      return null
+    }
+    setPending(null)
+    if (draft) {
+      await seedMobileCreatedChatDraft(
+        args.hostId,
+        created.worktreeId,
+        agentSessionRowId(result.sessionId),
+        draft
+      )
+    }
+    return { sessionId: result.sessionId }
+  }
+
+  const answerCopy = useCallback(
+    async (value: 'allowed' | 'denied', accountKey: string): Promise<void> => {
+      if (!client || !repoId) {
+        return
+      }
+      await setMobileCloudCopyConsent(client, { repoId, accountKey, value })
+      setTick((current) => current + 1)
+    },
+    [client, repoId]
+  )
+
+  return {
+    offered: available,
+    on,
+    setOn: (next: boolean) => {
+      setPicked(next)
+      setPending(null)
+    },
+    state,
+    recheck: () => setTick((current) => current + 1),
+    answerCopy,
+    choices,
+    pickModel: (model: string) => setLaunch({ model }),
+    pickEffort: (effort: string) => setLaunch((current) => ({ ...current, effort })),
+    runSetup,
+    setRunSetup,
+    confirm,
+    startChat,
+    pending,
+    clearPending: () => setPending(null),
+    /** The problems that no press of Create can get past. */
+    blocked:
+      on &&
+      !pending &&
+      (state.kind === 'checking' ||
+        state.kind === 'failed' ||
+        (state.kind === 'problem' &&
+          state.problem.code !== 'cloud_commits_not_pushed' &&
+          state.problem.code !== 'cloud_copy_needs_owner'))
+  }
+}
+
+export type MobileCloudRunForm = ReturnType<typeof useMobileCloudRunForm>

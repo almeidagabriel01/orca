@@ -38,6 +38,7 @@ import type { MobileNativeChatHostOutage } from './status/mobile-native-chat-hos
 import { MobileMarkdownLinksContext } from '../../components/markdown/links/mobile-markdown-links-context'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useMobileCloudChat } from '../../cloud-run/use-mobile-cloud-chat'
 
 export type MobileNativeChatOverlayProps = {
   controller: MobileNativeChatController
@@ -247,6 +248,15 @@ export function MobileNativeChatOverlayContent({
     ]
   )
   const continueFailed = sendErrorMessage === null && continuation?.failed === true
+  const cloudChat = useMobileCloudChat({
+    client: imageSource?.client ?? null,
+    sessionId,
+    agent,
+    computer: hostName ?? t('cloudRun.chat.thisComputer', 'this computer'),
+    workspace:
+      worktreePath?.split(/[\\/]/).pop() ?? t('cloudRun.chat.thisWorkspace', 'this workspace'),
+    send: (text) => void images.sendNativeChat(text)
+  })
   const chat = (
     <MobileNativeChatRowOverlaysHost
       conversation={{ surfaceId: sendSurfaceId, sessionId }}
@@ -323,6 +333,7 @@ export function MobileNativeChatOverlayContent({
                       onSend={images.sendNativeChat}
                       sendSurfaceId={sendSurfaceId}
                       sessionId={sessionId}
+                      cloudChat={cloudChat}
                       pickedTargetSelection={controller.nativeChatPickedTargetSelection}
                       getSendCompletionGeneration={getSendCompletionGeneration}
                       getComposerEditGeneration={controller.getChatComposerEditGeneration}

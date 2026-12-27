@@ -7,8 +7,11 @@ import {
   EyeOff,
   GitBranch,
   Pin,
-  PinOff
+  PinOff,
+  Cloud,
+  CloudOff
 } from 'lucide-react-native'
+import { useMobileCloudRowState } from '../../cloud-run/use-mobile-cloud-row-state'
 import { Pressable, Text, View } from 'react-native'
 import type { MobileRenderableRepoIcon } from '../../host-screen/host-screen-reply-schema'
 import { triggerMediumImpact } from '../../platform/haptics/haptics'
@@ -69,6 +72,8 @@ type Props = {
   unsavedName?: string
   /** The paired computer, for a bot row's usage-limit stops. */
   pairedHostId?: string | null
+  /** The computer to ask about its cloud sessions, where `pairedHostId` isn't set. */
+  cloudHostId?: string
   /** Swipe right marks it read or unread; absent where that can't be written. */
   onToggleRead?: (item: Worktree) => void
   /** Swipe left pins or unpins it. */
@@ -93,6 +98,7 @@ function WorktreeListRowComponent({
   onToggleLineage,
   unsavedName,
   pairedHostId = null,
+  cloudHostId,
   onToggleRead,
   pinned = false,
   onTogglePin
@@ -100,6 +106,7 @@ function WorktreeListRowComponent({
   const colors = useMobileColors()
   const styles = useThemedStyles(worktreeListRowStylesSheet)
   const t = useMobileTranslation()
+  const { inCloud, unreadable } = useMobileCloudRowState(pairedHostId ?? cloudHostId, item.agents)
   // A bot worker line shows its own agents' state.
   const status = view.botFacts?.status ?? rowStatus
   const isSleeping = status !== null && !isWorktreeActive(item)
@@ -289,6 +296,9 @@ function WorktreeListRowComponent({
               >
                 {item.displayName || item.repo}
               </Text>
+              {inCloud ? (
+                <Cloud size={11} color={colors.textMuted} accessibilityLabel="Claude Cloud" />
+              ) : null}
               {/* A bot's worker line has no room for PR marks; the desktop drops them there too. */}
               {!view.botWorkspace && cardDetails.pr && item.linkedPR && (
                 <View style={styles.prBadge}>
@@ -348,6 +358,14 @@ function WorktreeListRowComponent({
                 )}
               </View>
             )}
+            {unreadable ? (
+              <View style={styles.worktreeMetaRow}>
+                <CloudOff size={11} color={colors.textMuted} />
+                <Text style={styles.branchName} numberOfLines={1}>
+                  {t('cloudRun.list.unreadable', 'Can’t read the session')}
+                </Text>
+              </View>
+            ) : null}
             {unsavedName ? <WorktreeUnsavedName name={unsavedName} /> : null}
             {/* Match desktop agent activity only; plain terminal shell-output tails stay hidden. */}
             {!view.botWorkspace &&

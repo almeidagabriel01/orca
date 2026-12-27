@@ -86,6 +86,7 @@ export function MobileHomeWorkspaceList(props: {
         onPress={openRow}
         onAgentPress={onOpen}
         statusLive
+        cloudHostId={computerOf(row)}
         onToggleLineage={searching ? ignoreToggle : onToggleLineage}
       />
     ),

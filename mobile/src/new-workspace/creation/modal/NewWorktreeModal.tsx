@@ -24,11 +24,18 @@ import {
 import {
   buildNewWorkspaceProjectOptions,
   buildNewWorkspaceRunTargetOptions,
+  cloudRunBridge,
   getNewWorkspaceRunTarget,
   getSelectedNewWorkspaceProjectOption
 } from '../../source-selection/presentation/new-workspace-project-targets'
 import { useWorkspaceRepos } from '../forms/WorkspaceRepoPicker'
+import { createdWorkspaceWarning } from '../../../host-new-worktree-session-route'
 import { NewWorktreeFormSheet } from '../forms/NewWorktreeFormSheet'
+import { useMobileCloudRunForm } from '../../../cloud-run/use-mobile-cloud-run-form'
+import { MobileCloudRunDrawers } from '../../../cloud-run/MobileCloudRunDrawers'
+import { useOpenMobileAccounts } from '../../../accounts/use-open-mobile-accounts'
+import { isMobileTuiAgentEnabled } from '../../../agents/mobile-tui-agents'
+import { composerCreateRepoId, composerSetupHooksCreateSource } from '../source-workspace-create'
 import { NewWorktreeModalDrawers } from './NewWorktreeModalDrawers'
 import { useNewWorkspaceAgentSelection } from '../runtime/use-new-workspace-agent-selection'
 import { useNewWorkspaceCreateSubmit } from '../runtime/use-new-workspace-create-submit'
@@ -52,6 +59,7 @@ export function NewWorktreeModal(props: NewWorktreeModalProps) {
 
 function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   const t = useMobileTranslation()
+  const openAccounts = useOpenMobileAccounts()
   const {
     visible,
     client: desktopClient,
@@ -187,7 +195,36 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     composer.createSelection,
     lockAutoSelection
   )
+  const runTargetPickerItems = useMemo(
+    () => buildNewWorkspaceRunTargetOptions(repos, selectedRepo, t, hostPlatform, hostLabelById),
+    [hostLabelById, hostPlatform, repos, selectedRepo, t]
+  )
+  // Offered for a project on a computer that runs Orca and knows cloud runs; never in a folder or group.
+  const bridge = cloudRunBridge(runTargetPickerItems, selectedRepo)
+  const createSource = composer.createSelection
+  const cloud = useMobileCloudRunForm({
+    client,
+    hostId,
+    available:
+      repoRuntime.cloudRunsSupported &&
+      !group &&
+      !folderLaunch &&
+      groupPick.pickedName == null &&
+      bridge != null &&
+      isMobileTuiAgentEnabled('claude', runtime.runtimeSettings?.disabledTuiAgents),
+    target:
+      selectedRepo && !selectedRepo.connectionId
+        ? {
+            repoId: composerCreateRepoId(createSource, selectedRepo.id),
+            baseBranch: createSource
+              ? composerSetupHooksCreateSource(createSource).baseBranch
+              : undefined
+          }
+        : null
+  })
   const createSubmit = useNewWorkspaceCreateSubmit({
+    cloud,
+    onAskCopy: () => navigation.transitionDrawer('cloudCopy'),
     repoChoices: selection.params,
     client,
     hostId,
@@ -262,16 +299,15 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   )
   const selectedProject = getSelectedNewWorkspaceProjectOption(projectPickerItems, selectedRepo)
   const selectedProjectId = selectedProject?.id ?? null
-  const runTargetPickerItems = useMemo(
-    () => buildNewWorkspaceRunTargetOptions(repos, selectedRepo, t, hostPlatform, hostLabelById),
-    [hostLabelById, hostPlatform, repos, selectedRepo, t]
-  )
   const selectedRunTarget = selectedRepo
     ? getNewWorkspaceRunTarget(selectedRepo, t, hostPlatform, hostLabelById)
     : null
-  const needsSetupChoice = Boolean(setupScript.setupCommand) && setupScript.setupRunPolicy === 'ask'
+  // Setup readies this computer, not the cloud: off there until switched on.
+  const setupRunPolicy = cloud.on ? 'skip-by-default' : setupScript.setupRunPolicy
+  const runSetup = cloud.on ? cloud.runSetup : setupScript.runSetup
+  const needsSetupChoice = Boolean(setupScript.setupCommand) && setupRunPolicy === 'ask'
   const canCreate =
-    agentSelection.canCreateWithAgent &&
+    (cloud.on ? !cloud.blocked : agentSelection.canCreateWithAgent) &&
     (group
       ? !groupCreate.creating
       : selectedRepo != null &&
@@ -280,7 +316,9 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         (!needsSetupChoice || setupScript.setupDecisionChoice != null) &&
         !groupPick.missingName)
 
-  function openPicker(view: 'project' | 'runTarget' | 'agent'): void {
+  function openPicker(
+    view: 'project' | 'runTarget' | 'agent' | 'cloudModel' | 'cloudEffort'
+  ): void {
     Keyboard.dismiss()
     navigation.transitionDrawer(view)
   }
@@ -289,6 +327,9 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     groupPick.clear()
     const repoChanged = !selectedRepo || !isSameMobileWorkspaceRepo(repo, selectedRepo)
     repoCatalog.setSelectedRepo(repo)
+    if (repoChanged) {
+      cloud.clearPending()
+    }
     if (
       clearRepoScopedSource &&
       repoChanged &&
@@ -324,7 +365,41 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         onAddProject={addProject.available ? (way) => addProject.open(way, 'form') : null}
         project={groupPick.pickedName ? { label: groupPick.pickedName } : selectedProject}
         runTarget={
-          group ? groupRunTarget(group, t, hostPlatform, hostLabelById) : selectedRunTarget
+          group
+            ? groupRunTarget(group, t, hostPlatform, hostLabelById)
+            : cloud.on && selectedRunTarget
+              ? { ...selectedRunTarget, label: 'Claude Cloud', cloud: true }
+              : selectedRunTarget
+        }
+        cloud={
+          cloud.on && bridge
+            ? {
+                cloud,
+                computer: bridge.label,
+                onOpenModel: () => openPicker('cloudModel'),
+                onOpenEffort: () => openPicker('cloudEffort'),
+                // Accounts on a paired server aren't reachable from here.
+                onSignIn:
+                  repoServer || !hostId
+                    ? undefined
+                    : () => {
+                        onClose()
+                        openAccounts(hostId)
+                      },
+                onOpenWorkspace: () => {
+                  const created = cloud.pending?.created
+                  if (created) {
+                    onClose()
+                    onCreated(
+                      created.worktreeId,
+                      created.name,
+                      createdWorkspaceWarning(created.warning),
+                      repoServer
+                    )
+                  }
+                }
+              }
+            : undefined
         }
         repoSelection={selection}
         projectBadgeColor={selectedRepo ? getMobileWorkspaceRepoBadgeColor(selectedRepo) : null}
@@ -342,9 +417,9 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         note={note}
         setupCommand={setupScript.setupCommand}
         setupSource={setupScript.setupSource}
-        setupRunPolicy={setupScript.setupRunPolicy}
+        setupRunPolicy={setupRunPolicy}
         setupDecisionChoice={setupScript.setupDecisionChoice}
-        runSetup={setupScript.runSetup}
+        runSetup={runSetup}
         waitForSetup={setupScript.waitForSetup}
         error={error}
         creating={createSubmit.creating || groupCreate.creating}
@@ -366,9 +441,18 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         })}
         onNoteChange={setNote}
         onSetupDecisionChange={lockWith(setupScript.setSetupDecisionChoice)}
-        onRunSetupChange={lockWith(setupScript.setRunSetup)}
+        onRunSetupChange={lockWith(cloud.on ? cloud.setRunSetup : setupScript.setRunSetup)}
         onWaitForSetupChange={lockWith(setupScript.setWaitForSetup)}
         onCreate={lockWith(() => void (group ? groupCreate.create() : createSubmit.create()))}
+      />
+
+      <MobileCloudRunDrawers
+        visible={visible}
+        view={navigation.drawerView}
+        cloud={cloud}
+        project={selectedRepo?.displayName ?? ''}
+        computer={bridge?.label ?? ''}
+        onDone={() => navigation.transitionDrawer('form')}
       />
 
       <NewWorktreeModalDrawers
@@ -387,12 +471,27 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         groupPickerItems={groupPick.options}
         selectedProjectId={groupPick.pickedName ? groupPick.selectedOptionId : selectedProjectId}
         runTargetPickerItems={runTargetPickerItems}
+        cloudRunTarget={
+          cloud.offered && bridge
+            ? {
+                selected: cloud.on,
+                computer: bridge.label,
+                onSelect: () => {
+                  if (selectedRepo && !isSameMobileWorkspaceRepo(bridge.repo, selectedRepo)) {
+                    selectRepo(bridge.repo, true)
+                  }
+                  cloud.setOn(true)
+                }
+              }
+            : null
+        }
         agentPicker={agentSelection.picker}
         setupTrustPrompt={createSubmit.setupTrustPrompt}
         creating={createSubmit.creating}
         onSourceRepoChange={(repo) => selectRepo(repo, false)}
         onRepoChange={(repo) => selectRepo(repo, true)}
         onRunTargetChange={(repo) => {
+          cloud.setOn(false)
           desktopDefaultHost.recordPickedRepo(repo)
           selectRepo(repo, true)
         }}

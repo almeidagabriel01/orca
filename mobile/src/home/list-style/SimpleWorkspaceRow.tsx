@@ -1,4 +1,14 @@
-import { ChevronDown, ChevronRight, Eye, EyeOff, Pin, PinOff } from 'lucide-react-native'
+import {
+  ChevronDown,
+  ChevronRight,
+  Cloud,
+  CloudOff,
+  Eye,
+  EyeOff,
+  Pin,
+  PinOff
+} from 'lucide-react-native'
+import { useMobileCloudRowState } from '../../cloud-run/use-mobile-cloud-row-state'
 import { memo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { PRState } from '../../../../src/shared/github/pull-requests/pull-request-types'
@@ -46,6 +56,8 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
   view: WorktreeRowView
   /** Null until a live read says (rows from the phone's store carry no agent state). */
   status: WorktreeStatus | null
+  /** The paired computer the row came from, asked about its cloud sessions. */
+  hostId?: string
   /** The computer, named only when the list spans more than one. */
   computer: string | null
   /** Its project heading already names the project. */
@@ -98,7 +110,15 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
   // A row on another host names it, unless that is the computer already named.
   const host = view.hostContextLabel === props.computer ? null : view.hostContextLabel
   const project = props.hideProject ? null : item.repo
-  const where = [project, props.computer, host].filter(Boolean).join(' · ')
+  const { inCloud, unreadable } = useMobileCloudRowState(props.hostId, item.agents)
+  const where = [
+    unreadable ? t('cloudRun.list.unreadable', 'Can’t read the session') : null,
+    project,
+    props.computer,
+    host
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const health = view.hostContextHealthLabel
   const depth = Math.min(Math.max(0, view.lineageDepth ?? 0), MAX_LINEAGE_STEPS)
   const childCount = view.lineageChildCount ?? 0
@@ -202,12 +222,16 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
             ]}
           >
             <View style={styles.lane}>
-              <AgentSpinner
-                status={status}
-                workingMode={item.workingMode}
-                sleeping={sleeping}
-                largeQuestion
-              />
+              {unreadable ? (
+                <CloudOff size={16} color={colors.textMuted} />
+              ) : (
+                <AgentSpinner
+                  status={status}
+                  workingMode={item.workingMode}
+                  sleeping={sleeping}
+                  largeQuestion
+                />
+              )}
             </View>
             <View style={styles.text}>
               <View style={styles.titleLine}>
@@ -221,6 +245,9 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
                 >
                   {name}
                 </Text>
+                {inCloud ? (
+                  <Cloud size={14} color={colors.textMuted} accessibilityLabel="Claude Cloud" />
+                ) : null}
                 {item.linkedPR ? (
                   <View style={styles.pr}>
                     <PrStateIcon state={prState} size={14} color={prStateColor(prState, colors)} />

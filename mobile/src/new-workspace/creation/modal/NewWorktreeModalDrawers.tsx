@@ -25,10 +25,16 @@ import type { JiraSite, JiraSiteSelection } from '../../../../../src/shared/jira
 import type { NewWorktreeDrawerView } from './use-new-worktree-drawer-navigation'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
-import { Folders } from 'lucide-react-native'
+import { Cloud, Folders } from 'lucide-react-native'
+import { CLOUD_RUN_TARGET_ID } from '../../source-selection/presentation/new-workspace-project-targets'
 import type { NewWorkspaceGroupOption } from './use-new-workspace-group-target'
 
 type Composer = ReturnType<typeof useMobileComposerSource>
+
+/** A host's row, or the cloud's, which names no repo of its own. */
+type RunTargetRow = { id: string; label: string; detail?: string } & Partial<
+  Pick<NewWorkspaceRunTargetOption<MobileWorkspaceRepo>, 'hostId' | 'repo'>
+>
 
 export function NewWorktreeModalDrawers(props: {
   visible: boolean
@@ -48,6 +54,8 @@ export function NewWorktreeModalDrawers(props: {
   groupPickerItems: NewWorkspaceGroupOption[]
   selectedProjectId: string | null
   runTargetPickerItems: NewWorkspaceRunTargetOption<MobileWorkspaceRepo>[]
+  /** "Claude Cloud" under the hosts; absent where it can't be offered. */
+  cloudRunTarget: { selected: boolean; computer: string; onSelect: () => void } | null
   agentPicker: WorkspaceAgentPicker
   setupTrustPrompt: OrcaHookTrustPrompt | null
   creating: boolean
@@ -66,6 +74,17 @@ export function NewWorktreeModalDrawers(props: {
   const styles = useThemedStyles(newWorktreeFormStylesSheet)
   const t = useMobileTranslation()
   const colors = useMobileColors()
+  const cloudItems: RunTargetRow[] = props.cloudRunTarget
+    ? [
+        {
+          id: CLOUD_RUN_TARGET_ID,
+          label: 'Claude Cloud',
+          detail: t('cloudRun.form.localCopyOn', 'Local copy on {{computer}}', {
+            computer: props.cloudRunTarget.computer
+          })
+        }
+      ]
+    : []
   return (
     <>
       <SmartWorkspaceSourceDrawer
@@ -125,11 +144,35 @@ export function NewWorktreeModalDrawers(props: {
       <PickerListDrawer
         visible={props.visible && props.drawerView === 'runTarget'}
         title={t('components.newWorktreeModalDrawers.runOn', 'Run on')}
-        items={props.runTargetPickerItems}
-        selectedId={props.selectedRepo ? getRepoExecutionHostId(props.selectedRepo) : ''}
-        onSelect={(item) => (props.onRunTargetChange ?? props.onRepoChange)(item.repo)}
+        items={[...props.runTargetPickerItems, ...cloudItems] satisfies RunTargetRow[]}
+        selectedId={
+          props.cloudRunTarget?.selected
+            ? CLOUD_RUN_TARGET_ID
+            : props.selectedRepo
+              ? getRepoExecutionHostId(props.selectedRepo)
+              : ''
+        }
+        onSelect={(item) =>
+          item.repo
+            ? (props.onRunTargetChange ?? props.onRepoChange)(item.repo)
+            : props.cloudRunTarget?.onSelect()
+        }
         onClose={props.onTransitionToForm}
-        renderIcon={(item) => <HostKindIcon hostId={item.hostId} size={18} />}
+        renderIcon={(item) =>
+          item.hostId ? (
+            <HostKindIcon hostId={item.hostId} size={18} />
+          ) : (
+            <Cloud size={18} color={colors.textMuted} />
+          )
+        }
+        footnote={
+          cloudItems.length > 0
+            ? t(
+                'cloudRun.form.runOnFootnote',
+                'Claude works on Anthropic’s servers, without asking for permission.'
+              )
+            : undefined
+        }
       />
 
       <PickerListDrawer

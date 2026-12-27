@@ -97,6 +97,8 @@ export type AgentSessionCloudStatus = {
   readAt?: number
   /** The vendor answered that this session doesn't exist; only with `unreadable`. */
   sessionMissing?: true
+  /** The run's login is the reason; only with `unreadable`. */
+  accountProblem?: 'cloud_account_not_connected' | 'cloud_account_changed'
 }
 
 export const CLOUD_START_ERROR_CODES = [

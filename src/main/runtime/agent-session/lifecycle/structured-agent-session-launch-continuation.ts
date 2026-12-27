@@ -12,6 +12,7 @@ import {
   providerRelayChatsIdleStoppedThisRun,
   providerRelayRunLiveness
 } from '../../../provider-relay/app-provider-relays'
+import { isCloudChatAgent } from '../../../../shared/agent-launch/cloud/cloud-chat-agent'
 import { mapWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import { isUnplannedAgentSessionOrcaStop } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-orca-stop'
 import type { KeptAgentRebind } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-kept-agent'
@@ -112,13 +113,39 @@ export async function continueStructuredAgentSessionsAtLaunch(
       if (cuts.length > 0) {
         await deps.restartResume.adoptCrashCuts(cuts, deps.startedAt)
       }
-      return new Set(cuts.map(({ sessionId }) => sessionId))
+      const cut = new Set(cuts.map(({ sessionId }) => sessionId))
+      if (cuts.length > 0) {
+        const followed = await followCloudChats(deps, deps.startedAt)
+        followed.forEach((sessionId) => cut.delete(sessionId))
+      }
+      return cut
     })
     .catch((error: unknown) => {
       console.warn('[agent-session] cutting kept chats whose agent ended failed', error)
       return new Set<string>()
     })
   return continued.then((result) => ({ ...result, goneCut }))
+}
+
+/** A handoff its provider has not confirmed may already be running: not known to be cut. */
+function handedOff({ continued }: RestartContinuationAnswer): Set<string> {
+  return new Set(continued.flatMap((row) => (row.outcome === 'refused' ? [] : [row.sessionId])))
+}
+
+/** Reads the cloud sessions whose reader died again. It sends them nothing, so it needs nobody's
+ *  leave. A reader that outlived Orca has no offer here, so no session ever gets two. */
+async function followCloudChats(
+  deps: StructuredAgentSessionLaunchContinuationDeps,
+  recordedSince: number
+): Promise<Set<string>> {
+  return handedOff(
+    await deps.restartResume.continueAfterRestart(
+      undefined,
+      STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
+      isCloudChatAgent,
+      { automatic: true, recordedSince }
+    )
+  )
 }
 
 async function continueColdChats(
@@ -176,7 +203,7 @@ async function continueColdChats(
   const unknownCut = () => (cutUnknown ? { cutUnknown: true as const } : {})
   try {
     if (!deps.resumeWorkOnRestart()) {
-      const cut = await cutByLastRun()
+      const cut = await cutByLastRun(await followCloudChats(deps, since ?? deps.startedAt))
       return { continued: new Set(), automatic: false, cutByLastRun: cut, ...unknownCut() }
     }
     const answer = await deps.restartResume.continueAfterRestart(
@@ -192,13 +219,7 @@ async function continueColdChats(
         outcome.outcome === 'continued' ? [outcome.sessionId] : []
       )
     )
-    // A handoff its provider has not confirmed may already be running: not known to be cut.
-    const handedOff = new Set(
-      answer.continued.flatMap((outcome) =>
-        outcome.outcome === 'refused' ? [] : [outcome.sessionId]
-      )
-    )
-    const cut = await cutByLastRun(handedOff)
+    const cut = await cutByLastRun(handedOff(answer))
     return { continued, answer, automatic: true, cutByLastRun: cut, ...unknownCut() }
   } finally {
     // Only this launch continues on its own what the last run cut; later launches leave it to a

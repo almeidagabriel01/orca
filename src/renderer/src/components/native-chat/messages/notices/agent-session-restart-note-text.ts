@@ -1,5 +1,6 @@
 // The host journals restart notes in English, so chats saved earlier and older servers carry the same text.
 
+import { CLOUD_FOLLOW_MESSAGE } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { Translate } from '@/i18n/use-translate'
 import {
   AGENT_SESSION_RESTART_CONTINUATION_ASKED_NOTE as ASKED,
@@ -11,6 +12,7 @@ import {
 
 const WORDS = new Map<string, (t: Translate) => string>([
   [CONTINUED, (t) => t('components.native-chat.notices.restartContinued', ASKED)],
+  [CLOUD_FOLLOW_MESSAGE, (t) => t('cloudRunWorker.followedAfterRestart', CLOUD_FOLLOW_MESSAGE)],
   [REFUSED, (t) => t('components.native-chat.notices.restartContinueRefused', REFUSED)],
   [UNCONFIRMED, (t) => t('components.native-chat.notices.restartContinueUnconfirmed', UNCONFIRMED)],
   [NOT_CONNECTED, (t) => t('components.native-chat.notices.restartNotConnected', NOT_CONNECTED)]

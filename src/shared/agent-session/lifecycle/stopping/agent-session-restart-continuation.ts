@@ -1,6 +1,7 @@
 // Use one explicit prompt for both providers: Claude lacks promptless resume, and the wording requires verifying the last action before repeating it.
 // Send only after opt-in through Resume or resume-automatically, with a chat attribution note. Reattach without sending remains separate.
 
+import { CLOUD_FOLLOW_MESSAGE } from '../../../agent-launch/cloud/cloud-run-contract'
 import type { AgentSessionResumeMarker } from '../resume/agent-session-resume-marker'
 
 export const AGENT_SESSION_RESTART_CONTINUATION_MESSAGE =
@@ -30,7 +31,8 @@ export function restartContinuationMessage(
 export function isRestartContinuationMessage(prompt: string): boolean {
   return [
     AGENT_SESSION_RESTART_CONTINUATION_MESSAGE,
-    AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE
+    AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE,
+    CLOUD_FOLLOW_MESSAGE
   ].some((message) => prompt.startsWith(message.slice(0, 30)))
 }
 

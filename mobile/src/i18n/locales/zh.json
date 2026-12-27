@@ -10793,6 +10793,13 @@
     },
     "list": {
       "unreadable": "无法读取会话"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} 未连接",
+      "changedTitle": "{{account}} 现在是另一个登录",
+      "openBody": "会话仍在云端。Orca 不会用其他账户读取或回复它。请在运行此聊天的电脑上重新登录同一账户。",
+      "signIn": "登录",
+      "unnamed": "此会话的账户"
     }
   }
 }

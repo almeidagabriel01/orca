@@ -45,7 +45,8 @@ export function useMobileCloudChat({
   send,
   stop,
   viewDiff,
-  firstAsk
+  firstAsk,
+  onSignIn
 }: {
   client: RpcClient | null
   sessionId: string | null
@@ -59,6 +60,8 @@ export function useMobileCloudChat({
   viewDiff: (commit: string, workspaceId: string) => void
   /** The task a new session starts on: what the person first asked. */
   firstAsk: string
+  /** Opens the accounts of the computer that runs the chat; absent when the phone can't reach them. */
+  onSignIn: (() => void) | undefined
 }): MobileCloudChat | undefined {
   const inCloud = isCloudChatAgent(agent)
   const t = useMobileTranslation()
@@ -198,6 +201,25 @@ export function useMobileCloudChat({
             onClose: close
           })
     }
+  } else if (lost && cloud?.accountProblem) {
+    // A guest's status names no account: nothing to show, and nothing they may sign in to.
+    const account = cloud.account?.label
+    const named = { account: account ?? t('cloudRun.account.unnamed', 'This session’s account') }
+    notice = card({
+      title:
+        cloud.accountProblem === 'cloud_account_changed'
+          ? t('cloudRun.account.changedTitle', '{{account}} now has another login', named)
+          : t('cloudRun.account.notConnectedTitle', '{{account}} isn’t connected', named),
+      text: t(
+        'cloudRun.account.openBody',
+        'The session is still in the cloud. Orca won’t read or answer it with another account. Sign in to the same account again on the computer that runs this chat.'
+      ),
+      red: true,
+      actions:
+        account && onSignIn
+          ? [{ label: t('cloudRun.account.signIn', 'Sign in'), onPress: onSignIn }]
+          : []
+    })
   } else if (lost) {
     const missing = cloud?.sessionMissing === true
     // The computer's own link; an older answer without one offers no button that guesses the page.

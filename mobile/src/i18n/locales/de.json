@@ -10793,6 +10793,13 @@
     },
     "list": {
       "unreadable": "Sitzung kann nicht gelesen werden"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} ist nicht verbunden",
+      "changedTitle": "{{account}} hat jetzt eine andere Anmeldung",
+      "openBody": "Die Sitzung ist weiterhin in der Cloud. Orca liest und beantwortet sie nicht mit einem anderen Konto. Melde dich auf dem Computer, auf dem dieser Chat läuft, wieder beim selben Konto an.",
+      "signIn": "Anmelden",
+      "unnamed": "Das Konto dieser Sitzung"
     }
   }
 }

@@ -11006,6 +11006,13 @@
     },
     "list": {
       "unreadable": "Impossible de lire la session"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} n’est pas connecté",
+      "changedTitle": "{{account}} a maintenant une autre connexion",
+      "openBody": "La session est toujours dans le cloud. Orca ne la lira pas et n’y répondra pas avec un autre compte. Reconnectez-vous au même compte sur l’ordinateur qui exécute ce chat.",
+      "signIn": "Se connecter",
+      "unnamed": "Le compte de cette session"
     }
   }
 }

@@ -10561,6 +10561,13 @@
     },
     "list": {
       "unreadable": "Oturum okunamıyor"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} bağlı değil",
+      "changedTitle": "{{account}} artık başka bir oturum kullanıyor",
+      "openBody": "Oturum hâlâ bulutta. Orca onu başka bir hesapla okumaz veya yanıtlamaz. Bu sohbeti çalıştıran bilgisayarda aynı hesaba yeniden giriş yapın.",
+      "signIn": "Oturum aç",
+      "unnamed": "Bu oturumun hesabı"
     }
   }
 }

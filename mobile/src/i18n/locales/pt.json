@@ -11007,6 +11007,13 @@
     },
     "list": {
       "unreadable": "Não é possível ler a sessão"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} não está conectada",
+      "changedTitle": "{{account}} agora tem outro login",
+      "openBody": "A sessão continua na nuvem. O Orca não vai ler nem responder com outra conta. Entre de novo na mesma conta, no computador que roda esta conversa.",
+      "signIn": "Entrar",
+      "unnamed": "A conta desta sessão"
     }
   }
 }

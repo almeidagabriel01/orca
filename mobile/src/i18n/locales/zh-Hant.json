@@ -10800,6 +10800,13 @@
     },
     "list": {
       "unreadable": "無法讀取工作階段"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} 未連線",
+      "changedTitle": "{{account}} 現在是另一個登入",
+      "openBody": "工作階段仍在雲端。Orca 不會用其他帳戶讀取或回覆它。請在執行此聊天的電腦上重新登入同一帳戶。",
+      "signIn": "登入",
+      "unnamed": "此工作階段的帳戶"
     }
   }
 }

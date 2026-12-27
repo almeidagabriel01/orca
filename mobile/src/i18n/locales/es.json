@@ -1689,7 +1689,8 @@
       "continued": "Orca pidió al agente que continuara tras el reinicio.",
       "refused": "Orca no pudo continuar este chat después del reinicio. Envía un mensaje para continuarlo.",
       "unconfirmed": "Orca pidió a este agente que continuara tras el reinicio, pero no pudo confirmar que lo hiciera. Revisa su última respuesta antes de enviar otro mensaje.",
-      "notConnected": "Orca no pudo volver a conectar este chat tras el reinicio, así que no pidió al agente que continuara."
+      "notConnected": "Orca no pudo volver a conectar este chat tras el reinicio, así que no pidió al agente que continuara.",
+      "followedCloud": "Orca se reinició. Está leyendo de nuevo esta sesión en la nube y no le envió nada."
     },
     "approvalRecord": {
       "cancelled": "Solicitud de <tool>{{tool}}</tool> cancelada",

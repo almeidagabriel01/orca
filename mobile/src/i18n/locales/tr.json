@@ -1186,7 +1186,8 @@
       "continued": "Orca, yeniden başlatmanın ardından ajandan devam etmesini istedi.",
       "refused": "Orca yeniden başlatmanın ardından bu sohbeti sürdüremedi. Devam etmek için bir mesaj gönderin.",
       "unconfirmed": "Orca yeniden başlatmanın ardından ajandan devam etmesini istedi ancak devam ettiğini doğrulayamadı. Yeni bir mesaj göndermeden önce son yanıtını kontrol edin.",
-      "notConnected": "Orca yeniden başlatmanın ardından bu sohbete yeniden bağlanamadığı için ajandan devam etmesini istemedi."
+      "notConnected": "Orca yeniden başlatmanın ardından bu sohbete yeniden bağlanamadığı için ajandan devam etmesini istemedi.",
+      "followedCloud": "Orca yeniden başlatıldı. Bu bulut oturumunu yeniden okuyor ve ona hiçbir şey göndermedi."
     },
     "agentMessage": {
       "open": "{{name}} öğesini aç",

@@ -735,7 +735,8 @@
       "continued": "Orca hat den Agenten nach dem Neustart gebeten fortzufahren.",
       "refused": "Orca konnte diesen Chat nach dem Neustart nicht fortsetzen. Eine Nachricht senden, um ihn fortzusetzen.",
       "unconfirmed": "Orca hat diesen Agenten nach dem Neustart zum Fortfahren aufgefordert, konnte aber nicht bestätigen, dass er es getan hat. Vor einer weiteren Nachricht seine letzte Antwort prüfen.",
-      "notConnected": "Orca konnte diesen Chat nach dem Neustart nicht wiederverbinden und hat den Agenten daher nicht zum Fortfahren aufgefordert."
+      "notConnected": "Orca konnte diesen Chat nach dem Neustart nicht wiederverbinden und hat den Agenten daher nicht zum Fortfahren aufgefordert.",
+      "followedCloud": "Orca wurde neu gestartet. Es liest diese Cloud-Sitzung wieder und hat ihr nichts gesendet."
     },
     "sendError": {
       "dismiss": "Ausblenden",

@@ -678,7 +678,8 @@
       "continued": "重启后 Orca 已让智能体继续",
       "refused": "重启后 Orca 无法继续此聊天，请发送一条消息来继续",
       "unconfirmed": "重启后 Orca 已让此智能体继续，但无法确认它是否已继续，请先查看它的最新回复，再发送下一条消息",
-      "notConnected": "重启后 Orca 无法重新连接此聊天，因此没有让智能体继续"
+      "notConnected": "重启后 Orca 无法重新连接此聊天，因此没有让智能体继续",
+      "followedCloud": "Orca 已重启。它正在重新读取此云端会话，没有向其发送任何内容。"
     },
     "sendError": {
       "dismiss": "关闭",

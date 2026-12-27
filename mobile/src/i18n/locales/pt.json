@@ -737,7 +737,8 @@
       "continued": "O Orca pediu ao agente que continuasse após a reinicialização.",
       "refused": "O Orca não conseguiu continuar este chat após a reinicialização. Envie uma mensagem para continuar.",
       "unconfirmed": "O Orca pediu a este agente que continuasse após a reinicialização, mas não conseguiu confirmar que ele continuou. Confira a última resposta dele antes de enviar outra mensagem.",
-      "notConnected": "O Orca não conseguiu reconectar este chat após a reinicialização, por isso não pediu ao agente que continuasse."
+      "notConnected": "O Orca não conseguiu reconectar este chat após a reinicialização, por isso não pediu ao agente que continuasse.",
+      "followedCloud": "O Orca reiniciou. Ele voltou a ler esta sessão da nuvem e não enviou nada a ela."
     },
     "sendError": {
       "dismiss": "Descartar",

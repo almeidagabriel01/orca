@@ -685,7 +685,8 @@
       "continued": "Orca 在重新啟動後已請代理程式繼續。",
       "refused": "Orca 在重新啟動後無法繼續此聊天。請傳送訊息以繼續。",
       "unconfirmed": "Orca 在重新啟動後已請此代理程式繼續，但無法確認它是否照做。傳送其他訊息前，請先查看它的最新回覆。",
-      "notConnected": "Orca 在重新啟動後無法重新連線到此聊天，因此未請代理程式繼續。"
+      "notConnected": "Orca 在重新啟動後無法重新連線到此聊天，因此未請代理程式繼續。",
+      "followedCloud": "Orca 已重新啟動。它正在重新讀取這個雲端工作階段，沒有向它傳送任何內容。"
     },
     "sendError": {
       "dismiss": "關閉",

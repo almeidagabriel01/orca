@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { spawn as spawnTerminal } from 'node-pty'
-import { CloudChatTurnError } from '../bridge/cloud-chat-turn'
+import { CloudChatTurnError, saysUsageLimit } from '../bridge/cloud-chat-turn'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { isClaudeCloudSessionId } from './claude-cloud-session-id'
 
@@ -15,8 +15,9 @@ const MAX_SAYS_CHARS = 600
 const SESSION = /\bView:\s*https:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+)\?/
 // Without spaces: the CLI draws its prompts word by word.
 const PROMPT =
-  /trustth(?:is|e)(?:folder|project|workspace|files)|doyoutrust|uploadthisrepository|entertoconfirm|(?:log|sign)in(?:to|with)|selectloginmethod/i
-const SIGN_IN = /(?:log|sign)in(?:to|with)|selectloginmethod|notloggedin|pleaserun\/login/i
+  /trustth(?:is|e)(?:folder|project|workspace|files)|doyoutrust|uploadthisrepository|enterto(?:confirm|continue)|(?:log|sign)in(?:to|with)|selectloginmethod/i
+const SIGN_IN =
+  /(?:log|sign)in(?:to|with)|selectloginmethod|notloggedin|pleaserun\/login|claude\.aisign-in|claudeauthlogin/i
 
 // Keyboard-mode switches, which stripVTControlCharacters leaves half of behind.
 // eslint-disable-next-line no-control-regex
@@ -87,7 +88,11 @@ export async function startClaudeCloudSession(
     const fail = (message: string): void =>
       settle(() => {
         const says = lastWords(output)
-        const kind = SIGN_IN.test(squeeze(says)) ? 'signed-out' : 'failed'
+        const kind = SIGN_IN.test(squeeze(says))
+          ? 'signed-out'
+          : saysUsageLimit(says)
+            ? 'usage-limit'
+            : 'failed'
         reject(new CloudChatTurnError(kind, [message, says].filter(Boolean).join('\n\n')))
         terminal.kill()
       })

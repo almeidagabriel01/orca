@@ -14,9 +14,11 @@ import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agen
 import { useHostStructuredAgent } from '@/runtime/native-chat/agent-catalogs/use-host-structured-agent'
 import {
   cloudChatAgentFor,
+  cloudChatProvider,
   isCloudChatAgent,
   launchSettingsAgent
 } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import { NativeChatCloudWorkersItem } from './NativeChatCloudWorkersItem'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 
 const LOCAL_TARGET = { kind: 'local' } as const
@@ -60,18 +62,17 @@ export function NativeChatRunLocationPicker({
       agent: cloudAgent,
       icon: Cloud,
       label: cloud,
-      description:
-        cloudAgent === 'claude-cloud'
-          ? t(
-              'components.native-chat.runLocation.cloudPushesDescription',
-              "Runs in {{agent}}'s cloud on a copy of your GitHub repo. It can push a branch and open a pull request without asking.",
-              { agent: structuredAgentLabel(localAgent) }
-            )
-          : t(
-              'components.native-chat.runLocation.cloudChangesStayDescription',
-              "Runs in {{agent}}'s cloud on a copy of your GitHub repo. File changes it makes stay there.",
-              { agent: structuredAgentLabel(localAgent) }
-            )
+      description: cloudChatProvider(cloudAgent).returnsChanges
+        ? t(
+            'components.native-chat.runLocation.cloudPushesDescription',
+            "Runs in {{agent}}'s cloud on a copy of your GitHub repo. It can push a branch and open a pull request without asking.",
+            { agent: structuredAgentLabel(localAgent) }
+          )
+        : t(
+            'components.native-chat.runLocation.cloudChangesStayDescription',
+            "Runs in {{agent}}'s cloud on a copy of your GitHub repo. File changes it makes stay there.",
+            { agent: structuredAgentLabel(localAgent) }
+          )
     }
   ]
   return (
@@ -140,6 +141,13 @@ export function NativeChatRunLocationPicker({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {!inCloud && harnessSwitch.sessionId ? (
+          <NativeChatCloudWorkersItem
+            target={harnessSwitch.target ?? LOCAL_TARGET}
+            sessionId={harnessSwitch.sessionId}
+            agentLabel={structuredAgentLabel(localAgent)}
+          />
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

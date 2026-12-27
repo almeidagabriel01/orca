@@ -1,8 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { errorMessage } from '#shared/errors/error-message'
-import type { CloudChatThread, CloudChatThreadStore } from './cloud-chat-thread-store'
-import { CLOUD_CHAT_BUSY_ERROR_NAME } from './cloud-chat-busy-error'
-import { CloudChatTurnError, type CloudChatTurn, type StartCloudChatTurn } from './cloud-chat-turn'
+import type { CloudChatThread } from './cloud-chat-thread'
+import type { CloudChatThreadStore } from './cloud-chat-thread-store'
+import {
+  CLOUD_CHAT_BUSY_ERROR_NAME,
+  CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME
+} from './cloud-chat-error-names'
+import {
+  CloudChatTurnError,
+  type CloudChatTurnErrorKind,
+  type CloudChatTurn,
+  type StartCloudChatTurn
+} from './cloud-chat-turn'
 
 const ACP_PROTOCOL_VERSION = 1
 const INVALID_PARAMS = -32602
@@ -14,7 +23,13 @@ const NEW_THREAD: Readonly<CloudChatThread> = {
   threadId: null,
   readTo: null,
   unsettled: false,
+  end: null,
   stoppedStart: null
+}
+
+const ERROR_NAME: Partial<Record<CloudChatTurnErrorKind, string>> = {
+  busy: CLOUD_CHAT_BUSY_ERROR_NAME,
+  'usage-limit': CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME
 }
 
 class RequestError extends Error {
@@ -179,6 +194,7 @@ export class CloudChatAcpServer {
     // Saved before Stop can be pressed, so that stopping never waits for the disk.
     save({
       unsettled: true,
+      end: null,
       stoppedStart: threadId ? null : [stoppedStart, message].filter(Boolean).join('\n\n')
     })
     const turn = this.deps.startTurn({
@@ -208,9 +224,7 @@ export class CloudChatAcpServer {
     this.turn = turn
     try {
       const end = await turn.ended
-      if (end === 'completed') {
-        save({ unsettled: false })
-      }
+      save({ end, ...(end === 'completed' || end === 'question' ? { unsettled: false } : {}) })
       return { stopReason: end === 'stopped' ? 'cancelled' : 'end_turn' }
     } catch (error) {
       if (!thread.threadId) {
@@ -223,7 +237,7 @@ export class CloudChatAcpServer {
       throw new RequestError(
         error.kind === 'signed-out' ? AUTH_REQUIRED : INTERNAL_ERROR,
         error.message,
-        error.kind === 'busy' ? { errorName: CLOUD_CHAT_BUSY_ERROR_NAME } : undefined
+        ERROR_NAME[error.kind] && { errorName: ERROR_NAME[error.kind] }
       )
     } finally {
       this.turn = null

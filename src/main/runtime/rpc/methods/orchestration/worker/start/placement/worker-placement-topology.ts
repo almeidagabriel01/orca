@@ -13,6 +13,7 @@ import {
   narrowStructuredLaunchSeedOptions,
   structuredLaunchModelSeedOptions
 } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
 import { workerChatPermissionMode, type CoordinatorChatPermission } from '../worker-chat-permission'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
@@ -137,6 +138,8 @@ export async function createStructuredWorkerSessionForWorktree(args: {
   runtime: OrcaRuntimeService
   worktreeId: string
   agent: TuiAgent
+  /** Runs the chat in this agent's cloud, which takes none of the options below. */
+  cloudAgent?: CloudChatAgent
   dispatchId: string
   parentPermission: CoordinatorChatPermission | undefined
   accountChoice?: string
@@ -164,18 +167,20 @@ export async function createStructuredWorkerSessionForWorktree(args: {
       ? { [AGENT_CHAT_ACCOUNT_OPTION_ID]: args.accountChoice }
       : undefined
   // Auto its agent turns out not to offer on this account becomes Ask at first start.
-  const options =
+  const localOptions =
     support && inheritedMode !== undefined
       ? {
           ...selection,
           [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: savedChatPermissionMode(support, inheritedMode)
         }
       : selection
-  const seeded = account ? { ...options, ...account } : options
+  const options = args.cloudAgent ? undefined : localOptions
+  const seeded = account && !args.cloudAgent ? { ...options, ...account } : options
   const created = await createStructuredWorkerSession({
     runtime: args.runtime,
     worktreeId: args.worktreeId,
     agent: args.agent,
+    cloudAgent: args.cloudAgent,
     dispatchId: args.dispatchId,
     person: args.person,
     ...(seeded ? { options: seeded } : {})

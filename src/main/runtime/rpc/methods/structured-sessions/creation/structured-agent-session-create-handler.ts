@@ -19,6 +19,7 @@ import { isPersonRpcCaller } from '../../../callers/rpc-caller-identity'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
   requireStructuredHost as requireHost,
+  refuseAgentCloudChat,
   requireStructuredAgentAudience,
   requireStructuredCreateSupportAdmission,
   structuredCallerFor as callerFor
@@ -71,6 +72,7 @@ export async function attachClientSuppliedLocation(
   params: z.infer<typeof AttachParams>,
   ctx: RpcContext
 ): Promise<unknown> {
+  refuseAgentCloudChat(ctx, params.agent)
   const { host, attachParams } = await resolveClientSuppliedAttach(params, ctx)
   const workspaceId = attachParams.location.workspaceId
   const person = callerTabPerson(ctx.callerScope)
@@ -91,6 +93,7 @@ export async function handleStructuredAgentSessionCreate(
   capture?: (surface: StructuredSessionSurface) => void
 ) {
   requireStructuredAgentAudience(ctx, params.agent)
+  refuseAgentCloudChat(ctx, params.agent)
   if (params.envelope.expectedRuntimeFence !== null) {
     throw agentSessionRefusalError('agent_session_operation_invalid', {
       reason: 'requestMalformed'

@@ -10,6 +10,8 @@ import { workerStartProject } from './worker-chat-lineage'
 import { EXISTING_WORKTREE_SETUP, placeWorkerAgent } from './placement/worker-start-agent-placement'
 import { resolveExistingWorkerWorkspace } from './placement/folder-worktree-placement'
 import { resolveWorkerWorktreeCreationTarget } from './placement/worker-worktree-creation'
+import { cloudWorkerAgent } from './cloud/cloud-worker-start'
+import { prepareCloudWorker } from './cloud/cloud-worker-source'
 import type { LocalWorkerStartRequest } from './worker-start-input'
 import {
   persistGatedSetupSpawnFailure,
@@ -111,7 +113,14 @@ export async function startLocalWorker(
     resolvedLaunch
   })
   let { mode } = preflight
-  const { warning: retryLaunchWarning } = preflight
+  const cloud = await prepareCloudWorker(runtime, {
+    agent: cloudWorkerAgent(params),
+    why: params.cloud,
+    mode,
+    worktreeId: resolvedWorktree?.id,
+    caller: callerSession
+  })
+  const retryLaunchWarning = joinWorkerStartWarnings(preflight.warning, cloud?.warning)
   if (followUp?.retainedChat) {
     await runtime.ensureStructuredAgentSessionHost()
   }
@@ -129,6 +138,7 @@ export async function startLocalWorker(
     resolvedWorktreeId: resolvedWorktree?.id,
     repoSelector: creationTarget?.repoSelector,
     agent,
+    cloud: cloud?.worker,
     launchReceipt: launch.receipt
   })
   releaseRetriedWorkerTerminal(runtime, db, params)
@@ -167,7 +177,8 @@ export async function startLocalWorker(
       taskId: task.id,
       workerAddress: terminalHandle,
       task: task.spec,
-      agent: agent ?? null,
+      agent: cloud?.worker.agent ?? agent ?? null,
+      ...(cloud ? { cloud: { why: cloud.worker.why } } : {}),
       followUp: args.followUp && { of: args.followUp.of, reopened: Boolean(placed?.reopened) }
     })
   }

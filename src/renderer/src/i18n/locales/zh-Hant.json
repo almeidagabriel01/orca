@@ -11791,7 +11791,11 @@
           "coordinatorApprovalsDescriptionOnHost": "協調者可提供理由並核准 {{host}} 上工作者的請求。你仍可允許或拒絕，以第一個答覆為準。",
           "coordinatorApprovalsKeywordApprove": "核准",
           "coordinatorApprovalsKeywordPermission": "權限",
-          "8a94078d05": "代理程式編排"
+          "8a94078d05": "代理程式編排",
+          "cloudWorkersTitle": "允許代理程式啟動雲端 worker",
+          "cloudWorkersDescription": "Claude 和 Codex 對話可以把耗時或吃資源的工作交給供應商的雲端執行，每個對話最多同時兩個。這會計入你的方案用量，而 Claude 的雲端可能會自行推送分支並開啟 pull request。每個對話的「本機/雲端」選單都有獨立開關。",
+          "cloudWorkersKeywordCloud": "雲端",
+          "cloudWorkersKeywordDelegate": "委派"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "使代理程式能夠透過 Orca 交接上下文並協調工作。",
@@ -24420,7 +24424,8 @@
           "reopened": "已重新開啟",
           "followedUp": "後續訊息",
           "handedOff": "已交接",
-          "task": "任務"
+          "task": "任務",
+          "startedInCloud": "已在 {{cloud}} 啟動"
         },
         "unnamedRecipient": "一個代理程式",
         "recipientName": "{{name}}",
@@ -24869,6 +24874,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca 無法確認工作者已停止。",
+        "stillRunningInCloud": "工作可能仍在 {{cloud}} 執行，Orca 無法在那裡停止它。",
+        "openCloudSession": "開啟工作階段",
         "stopHelperUnconfirmed": "Orca 無法確認 {{agent}} 的一個助手已停止。"
       },
       "connectorAsker": {
@@ -25904,6 +25911,11 @@
         "cloudPushesDescription": "在 {{agent}} 的雲端執行，使用你 GitHub 儲存庫的副本。它可以不先詢問就推送分支並開啟 pull request。",
         "cloudChangesStayDescription": "在 {{agent}} 的雲端執行，使用你 GitHub 存放庫的副本。它修改的檔案只會留在雲端。",
         "moveFailed": "無法更改這個對話的執行位置，請再試一次。"
+      },
+      "cloudWorkers": {
+        "updateFailed": "無法更改這個對話的雲端 worker 設定，請再試一次。",
+        "title": "雲端 worker",
+        "description": "這個代理程式可以把耗時或吃資源的工作交給 {{agent}} 的雲端，同時繼續在這裏工作。"
       },
       "switcherMenu": {
         "search": "搜尋模型、帳戶和代理程式",

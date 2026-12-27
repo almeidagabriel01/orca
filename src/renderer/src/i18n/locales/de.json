@@ -11772,7 +11772,11 @@
           "coordinatorApprovalsDescriptionOnHost": "Koordinatoren können Anfragen von Workern auf {{host}} mit Begründung genehmigen. Du kannst sie weiterhin zulassen oder ablehnen. Die erste Antwort gilt.",
           "coordinatorApprovalsKeywordApprove": "Genehmigen",
           "coordinatorApprovalsKeywordPermission": "Berechtigung",
-          "8a94078d05": "Agenten-Orchestrierung"
+          "8a94078d05": "Agenten-Orchestrierung",
+          "cloudWorkersTitle": "Agents dürfen Cloud-Worker starten",
+          "cloudWorkersDescription": "Claude- und Codex-Chats können lange oder rechenintensive Aufgaben an die Cloud ihres Anbieters schicken, höchstens zwei gleichzeitig pro Chat. Das zählt zu den Limits deines Abos, und Claudes Cloud kann von sich aus einen Branch pushen und einen Pull Request öffnen. Jeder Chat hat im Menü „Lokal/Cloud“ einen eigenen Schalter.",
+          "cloudWorkersKeywordCloud": "Cloud",
+          "cloudWorkersKeywordDelegate": "delegieren"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "Ermöglicht Agenten, Kontext zu übergeben und die Arbeit über Orca zu koordinieren.",
@@ -24388,7 +24392,8 @@
           "reopened": "Erneut geöffnet",
           "followedUp": "Folgenachricht an",
           "handedOff": "Übergeben an",
-          "task": "Aufgabe"
+          "task": "Aufgabe",
+          "startedInCloud": "In {{cloud}} gestartet"
         },
         "unnamedRecipient": "einen Agenten",
         "recipientName": "an {{name}}",
@@ -24831,6 +24836,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca konnte nicht bestätigen, dass der Worker gestoppt wurde.",
+        "stillRunningInCloud": "Die Aufgabe läuft möglicherweise noch in {{cloud}}. Orca kann sie dort nicht stoppen.",
+        "openCloudSession": "Sitzung öffnen",
         "stopHelperUnconfirmed": "Orca konnte nicht bestätigen, dass ein Helfer für {{agent}} gestoppt wurde."
       },
       "connectorAsker": {
@@ -25862,6 +25869,11 @@
         "cloudPushesDescription": "Läuft in der Cloud von {{agent}} mit einer Kopie deines GitHub-Repos. Ohne Rückfrage kann dort ein Branch gepusht und ein Pull Request geöffnet werden.",
         "cloudChangesStayDescription": "Läuft in der Cloud von {{agent}} mit einer Kopie deines GitHub-Repos. Dort geänderte Dateien bleiben in der Cloud.",
         "moveFailed": "Der Ort für diesen Chat konnte nicht geändert werden. Versuch es noch einmal."
+      },
+      "cloudWorkers": {
+        "updateFailed": "Die Cloud-Worker für diesen Chat konnten nicht geändert werden. Versuch es noch einmal.",
+        "title": "Cloud-Worker",
+        "description": "Dieser Agent kann lange oder rechenintensive Aufgaben an die Cloud von {{agent}} schicken und hier weiterarbeiten."
       },
       "switcherMenu": {
         "search": "Modelle, Konten und Agenten suchen",

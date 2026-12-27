@@ -11813,7 +11813,11 @@
           "coordinatorApprovalsKeywordApprove": "approve",
           "coordinatorApprovalsKeywordPermission": "permission",
           "7bc082f4de": "Copy install command",
-          "8a94078d05": "Agent orchestration"
+          "8a94078d05": "Agent orchestration",
+          "cloudWorkersTitle": "Let agents start cloud workers",
+          "cloudWorkersDescription": "Claude and Codex chats can send long or heavy tasks to their provider's cloud, two at a time per chat. This uses your plan's limits, and Claude's cloud can push a branch and open a pull request by itself. Each chat has its own switch in its Local/Cloud menu.",
+          "cloudWorkersKeywordCloud": "cloud",
+          "cloudWorkersKeywordDelegate": "delegate"
         },
         "OrchestrationSetupCard": {
           "e7d2a5146c": "Enables agents to hand off context and coordinate work through Orca.",
@@ -24446,7 +24450,8 @@
           "reopened": "Reopened",
           "followedUp": "Follow-up",
           "handedOff": "Handed off",
-          "task": "Task"
+          "task": "Task",
+          "startedInCloud": "Started in {{cloud}}"
         },
         "unnamedRecipient": "an agent",
         "recipientName": "{{name}}",
@@ -24891,6 +24896,8 @@
       },
       "workers": {
         "stopUnconfirmed": "Orca couldn’t confirm the worker stopped.",
+        "stillRunningInCloud": "The task may still be running in {{cloud}}. Orca can’t stop it there.",
+        "openCloudSession": "Open session",
         "stopHelperUnconfirmed": "Orca couldn’t confirm a helper of {{agent}} stopped."
       },
       "connectorAsker": {
@@ -25922,6 +25929,11 @@
         "cloudPushesDescription": "Runs in {{agent}}'s cloud on a copy of your GitHub repo. It can push a branch and open a pull request without asking.",
         "cloudChangesStayDescription": "Runs in {{agent}}'s cloud on a copy of your GitHub repo. File changes it makes stay there.",
         "moveFailed": "Couldn't change where this chat runs. Try again."
+      },
+      "cloudWorkers": {
+        "updateFailed": "Couldn't change cloud workers for this chat. Try again.",
+        "title": "Cloud workers",
+        "description": "This agent can send long or heavy tasks to {{agent}}'s cloud and keep working here."
       },
       "switcherMenu": {
         "search": "Search models, accounts and agents",

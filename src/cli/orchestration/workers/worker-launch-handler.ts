@@ -107,6 +107,7 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
       setup: getOptionalStringFlag(flags, 'setup'),
       agent: getOptionalStringFlag(flags, 'agent'),
       account: getOptionalStringFlag(flags, 'account'),
+      cloud: getPresentNonBlankStringFlag(flags, 'cloud'),
       model,
       effort,
       ...(surface ? { surface } : {}),

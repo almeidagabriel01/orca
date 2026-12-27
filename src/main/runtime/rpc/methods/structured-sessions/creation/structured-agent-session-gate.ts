@@ -11,7 +11,8 @@ import type { StructuredAgentSessionCaller } from '../../../../../native-chat/ag
 import type { RpcContext } from '../../../core'
 import { readLaunchProject } from '../../../../../agent-launch/agent-launch-mode-settings'
 import { denyRpcMethodForCaller } from '../../../callers/rpc-caller-scope'
-import { rpcCallerOperationKey } from '../../../callers/rpc-caller-identity'
+import { isAgentRpcCaller, rpcCallerOperationKey } from '../../../callers/rpc-caller-identity'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { structuredAgentSessionHostRefusal } from '../../../../agent-session/installation/structured-agent-session-host-refusal'
 import {
   createSupportFollowsHostSetting,
@@ -60,6 +61,16 @@ export function requireAccountChoiceCaller(ctx: RpcContext): void {
     : null
   if (denied) {
     throw new Error(denied)
+  }
+}
+
+/** An agent's orca CLI starts cloud work only through `worker-start --cloud`, where the person's
+ *  switch and the limit apply; opening or moving a chat there would go around both. */
+export function refuseAgentCloudChat(ctx: RpcContext, agent: string): void {
+  if (isCloudChatAgent(agent) && isAgentRpcCaller(ctx.caller)) {
+    throw new Error(
+      'Only a person can start a cloud chat, in Orca. An agent can use `orchestration worker-start --cloud` where cloud workers are on.'
+    )
   }
 }
 

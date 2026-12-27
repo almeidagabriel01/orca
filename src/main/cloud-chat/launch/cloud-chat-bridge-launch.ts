@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import type { AgentSessionExecutionLocation } from '#shared/agent-session/lifecycle/agent-session-record'
 import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { isNativeLocalLocation } from '#shared/execution-host/execution-host'
@@ -10,6 +9,7 @@ import {
   resolveWorkerThreadEntryPath
 } from '../../worker-threads/worker-thread-entry-path'
 import { cloudChatBridgeArgs } from '../bridge/cloud-chat-bridge-args'
+import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
 
 /** The bridge runs under Orca's own Node. On Windows an ended Codex leaves its cloud turn running,
  *  so Stop could not stop it. */
@@ -29,6 +29,13 @@ function bridgeEntryPath(): string {
   ).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked')
 }
 
+/** What the host readies before the bridge starts. */
+const READY_HOST: Record<CloudChatAgent, (() => Promise<void>) | null> = {
+  // The bridge starts Claude's cloud sessions in a terminal of its own.
+  'claude-cloud': ensureNodePtySpawnHelperExecutableAsync,
+  'codex-cloud': null
+}
+
 /** Starts Orca's bridge in place of the vendor's CLI, which has no chat server for its cloud. */
 export function withCloudChatBridge<
   Request extends unknown[],
@@ -41,10 +48,7 @@ export function withCloudChatBridge<
   return async (...request) => {
     const resolved = await part(...request)
     const { command, prefixArgs } = resolved.launch
-    if (agent === 'claude-cloud') {
-      // The bridge starts Claude's cloud sessions in a terminal of its own.
-      await ensureNodePtySpawnHelperExecutableAsync()
-    }
+    await READY_HOST[agent]?.()
     return {
       ...resolved,
       launch: {
@@ -58,7 +62,7 @@ export function withCloudChatBridge<
           bridgeEntryPath(),
           ...cloudChatBridgeArgs.write({
             agent,
-            stateDirectory: join(stateDirectory, 'cloud-chats'),
+            stateDirectory: cloudChatThreadsDirectory(stateDirectory),
             command,
             prefixArgs
           })

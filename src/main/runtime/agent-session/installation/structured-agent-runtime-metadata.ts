@@ -31,7 +31,7 @@ import {
   supportsCloudChatLocation
 } from '../../../cloud-chat/launch/cloud-chat-bridge-launch'
 import { resolveClaudeCloudAccountHome } from './claude-cloud-account-home'
-import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import { isCloudChatAgent, type CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { supportsAcpStructuredLocation } from '../../../acp/session/acp-structured-location-support'
 import { PI_RPC_RUNTIME_METADATA } from '../../../pi/rpc-runtime-metadata'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
@@ -206,12 +206,22 @@ async function resolveCodexAccountHome(
 }
 
 /** A cloud chat belongs to the account that started it: the one its agent's local chats would use. */
-function cloudChatMetadata(spec: AcpLaunchSpec): StructuredAgentRuntimeMetadata {
+const CLOUD_CHAT_ACCOUNT_HOMES: Record<
+  CloudChatAgent,
+  StructuredAgentRuntimeMetadata['resolveAccountHome']
+> = {
+  'claude-cloud': resolveClaudeCloudAccountHome,
+  'codex-cloud': resolveCodexAccountHome
+}
+
+function cloudChatMetadata(
+  spec: AcpLaunchSpec,
+  agent: CloudChatAgent
+): StructuredAgentRuntimeMetadata {
   return {
     ...acpMetadata(spec),
     supportsLocation: supportsCloudChatLocation,
-    resolveAccountHome:
-      spec.agent === 'claude-cloud' ? resolveClaudeCloudAccountHome : resolveCodexAccountHome
+    resolveAccountHome: CLOUD_CHAT_ACCOUNT_HOMES[agent]
   }
 }
 
@@ -257,7 +267,9 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
   ...ACP_LAUNCH_SPECS.filter((spec) => !isCloudChatAgent(spec.agent) || hostRunsCloudChats()).map(
     (spec): StructuredAgentRuntimeCatalogEntry => ({
       kind: 'acp',
-      metadata: isCloudChatAgent(spec.agent) ? cloudChatMetadata(spec) : acpMetadata(spec),
+      metadata: isCloudChatAgent(spec.agent)
+        ? cloudChatMetadata(spec, spec.agent)
+        : acpMetadata(spec),
       spec
     })
   )

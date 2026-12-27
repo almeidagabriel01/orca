@@ -227,7 +227,7 @@ jobs:
       - name: Load packaged node-pty on the Linux floor
         uses: nick-fields/retry@v4
         with:
-          timeout_minutes: 10
+          timeout_minutes: 15 # per attempt; the phases add up to about 12
           max_attempts: 3
           retry_wait_seconds: 30
           command: >-

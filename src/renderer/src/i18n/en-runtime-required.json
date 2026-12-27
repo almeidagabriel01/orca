@@ -2984,7 +2984,8 @@
       "state": {
         "empty": {
           "subtitle": "Ask {{value0}} to inspect code, explain output, or make a change.",
-          "title": "Start a chat with {{value0}}"
+          "title": "Start a chat with {{value0}}",
+          "readOnlySubtitle": "Ask {{value0}} to inspect code or explain output."
         },
         "error": {
           "subtitle": "The transcript could not be read. Toggle back to the terminal to keep working.",

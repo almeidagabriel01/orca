@@ -8,6 +8,7 @@ import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { cn } from '@/lib/class-names'
 import type { NativeChatComposerAccount } from '../../../composer/controls/use-native-chat-composer-account'
 import { SwitcherUsageBar } from './switcher-menu/SwitcherAccountRow'
+import { launchSettingsAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { isTuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent-config'
 
 export function NativeChatSessionOptionPickerTrigger({
@@ -36,6 +37,7 @@ export function NativeChatSessionOptionPickerTrigger({
   const accountTitle = t('components.native-chat.account.title', 'Account')
   const { account } = props
   const accountName = account?.label ?? t('common.loading', 'Loading…')
+  const agentIcon = props.agentIcon ? launchSettingsAgent(props.agentIcon) : null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -70,13 +72,13 @@ export function NativeChatSessionOptionPickerTrigger({
           >
             {/* Why: -mx-0.5 keeps the px-1.5 inset a direct svg child used to give xs buttons. */}
             <span data-composer-label className="-mx-0.5 flex min-w-0 items-center gap-1">
-              {props.agentIcon && isTuiAgent(props.agentIcon) ? (
+              {agentIcon && isTuiAgent(agentIcon) ? (
                 <span
                   data-agent-icon={props.agentIcon}
                   aria-hidden
                   className="inline-flex shrink-0"
                 >
-                  <AgentVariantIcon agent={props.agentIcon} size={account ? 14 : 12} />
+                  <AgentVariantIcon agent={agentIcon} size={account ? 14 : 12} />
                 </span>
               ) : null}
               <span className={cn('truncate text-chat-foreground', account && 'font-medium')}>

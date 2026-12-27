@@ -45,8 +45,11 @@ export function useBotChatHarnessSwitch(
     [place, botName, defaultAgent]
   )
   const harnessSwitch = useMemo(() => {
-    if (!control || control.unavailable || place !== 'home' || !botName) {
+    if (!control || control.unavailable || place === null || !botName) {
       return control
+    }
+    if (place === 'other') {
+      return { ...control, localOnly: true as const }
     }
     const { switchTo, chooseAccount, activeAgent, selectedAgent } = control
     // A model, effort or account change within the chosen agent, or going back, applies quietly.
@@ -54,6 +57,7 @@ export function useBotChatHarnessSwitch(
       agent === activeAgent || agent === selectedAgent || (await confirmHomeSwitch(botName, agent))
     return {
       ...control,
+      localOnly: true as const,
       switchTo: async (
         agent: string,
         options?: Readonly<Record<string, string>>,

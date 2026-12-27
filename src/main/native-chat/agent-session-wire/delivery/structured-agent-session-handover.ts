@@ -1,5 +1,6 @@
 // Commit pending/settlement around an external provider call so concurrent sends remain acceptable.
 
+import { buildHandoffText } from '../operations/structured-agent-session-handoff-text'
 import {
   abortedDispatch,
   dispatchSafely,
@@ -33,10 +34,7 @@ import {
 } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import { noteChatSwitchHandover } from '../../../telemetry/native-chat-switch-outcome'
 import { errorMessage } from '../../../../shared/errors/error-message'
-import {
-  buildStructuredAgentSessionProviderHandoffText as buildHandoffText,
-  hasProviderHandoffBeenConsumed
-} from '../operations/structured-agent-session-provider-handoff'
+import { hasProviderHandoffBeenConsumed } from '../operations/structured-agent-session-provider-handoff'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
   markStructuredAgentSessionInputUnadmitted,
@@ -113,10 +111,13 @@ export async function beginSubmissionHandover(
     }
     providerHandoffPending = needsHandoff
     providerHandoffText = needsHandoff
-      ? await buildHandoffText(ctx.journal, clientMessageId, ctx.fence, {
-          sessionId: ctx.sessionId,
-          wslDistro: rec?.location.wslDistro ?? null
-        })
+      ? await buildHandoffText(
+          ctx.journal,
+          clientMessageId,
+          ctx.fence,
+          { sessionId: ctx.sessionId, wslDistro: rec?.location.wslDistro ?? null },
+          rec?.providerHandoff
+        )
       : null
     noteChatSwitchHandover(ctx.sessionId, submission, needsHandoff && !providerHandoffText)
   }

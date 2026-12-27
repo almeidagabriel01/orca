@@ -14,6 +14,23 @@ export const CLOUD_OPTIONS_LABEL = 'OPTIONS:'
 /** A session that pushed runs this last: Orca reads the branch and commit from its output. */
 export const CLOUD_BRANCH_REPORT_COMMAND = 'git branch --show-current; git rev-parse HEAD'
 
+/** Starts the line above a copied session's patch: its size in bytes and its SHA-256. */
+export const CLOUD_PATCH_LABEL = 'ORCA_PATCH'
+/** Ends it, so no tool or reader trims the patch's last lines. */
+export const CLOUD_PATCH_END_LINE = 'ORCA_END'
+/** 25,000 characters of output were measured to arrive whole; the other lines need the rest. */
+export const CLOUD_PATCH_MAX_BYTES = 24_000
+
+/** A session that got a copy commits everything, then runs this alone and last: Orca reads the
+ *  result from its output. `commit` is `cloudRun.commit`. */
+export function cloudPatchReportCommand(commit: string): string {
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(commit)) {
+    throw new Error('Not a commit id.')
+  }
+  const file = '/tmp/orca.patch'
+  return `git diff --binary --full-index ${commit} HEAD > ${file} && { echo "${CLOUD_PATCH_LABEL} $(wc -c < ${file}) $(sha256sum < ${file})"; head -c ${CLOUD_PATCH_MAX_BYTES} ${file}; echo ${CLOUD_PATCH_END_LINE}; }`
+}
+
 /** What the last read of the session said. */
 export type CloudReadState = 'working' | 'waiting' | 'done' | 'failed' | 'unreadable'
 
@@ -72,6 +89,12 @@ export type AgentSessionCloudStatus = {
   readState?: CloudReadState
   /** When the session last said something, once it has been quiet for long. A notice, not a state. */
   quietSince?: number
+  /** The session's page. */
+  url?: string
+  /** The last read that worked; only with `unreadable`. */
+  readAt?: number
+  /** The vendor answered that this session doesn't exist; only with `unreadable`. */
+  sessionMissing?: true
 }
 
 export const CLOUD_START_ERROR_CODES = [
@@ -130,17 +153,37 @@ export type CloudBringBackRefusal =
   | 'account_changed'
   /** Larger than what was measured to arrive whole. */
   | 'too_large'
+  /** It adds a link or a submodule, or names a path in `.git` or outside the workspace. */
+  | 'unsafe'
   | 'does_not_apply'
   /** The workspace has commits or changes of its own; a branch is fetched but not merged. */
   | 'workspace_changed'
   /** The result is no longer the one the person looked at. */
   | 'result_changed'
 
-type CloudChangeCounts = { files: number; added: number; removed: number; applied: boolean }
+/** `base` is the workspace's commit the result was checked against. `preview` is a commit on no
+ *  branch, holding the whole result with `base` as its parent, for a diff viewer. */
+type CloudChanges = {
+  files: number
+  added: number
+  removed: number
+  applied: boolean
+  base: string
+  preview: string
+}
 
 /** `agentSession.bringBack`. It only shows the result, unless `apply` names the one shown: the
  *  branch's `commit` or the patch's `sha256`. */
 export type CloudBringBackResult =
-  | ({ kind: 'patch'; sha256: string } & CloudChangeCounts)
-  | ({ kind: 'branch'; name: string; commit: string } & CloudChangeCounts)
-  | { kind: 'refused'; reason: CloudBringBackRefusal; branch?: string }
+  | ({ kind: 'patch'; sha256: string } & CloudChanges)
+  | ({ kind: 'branch'; name: string; commit: string } & CloudChanges)
+  | {
+      kind: 'refused'
+      reason: CloudBringBackRefusal
+      /** Where the branch was fetched to. */
+      branch?: string
+      /** The patch's bytes, when `too_large`. */
+      size?: number
+      /** The files that are in the way. */
+      paths?: string[]
+    }

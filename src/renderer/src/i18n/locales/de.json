@@ -37555,5 +37555,32 @@
     "settingDescription": "Diese Konten dürfen für Cloud-Läufe eine Kopie dieses Projekts an Anthropic senden. Das Deaktivieren blockiert neue Starts, die eine Kopie brauchen. Eine bereits gesendete Kopie bleibt bei Anthropic.",
     "settingAccount": "Claude-Konto",
     "turnOff": "Deaktivieren"
+  },
+  "cloudRunResult": {
+    "bring": "Ergebnis holen",
+    "apply": "Änderungen anwenden",
+    "viewDiff": "Diff ansehen",
+    "openSession": "Auf claude.ai/code öffnen",
+    "cantRead": "Nicht lesbar",
+    "failed": "Das Ergebnis konnte nicht geholt werden.",
+    "ready": "Ergebnis geprüft, bereit für {{computer}}",
+    "readyBody_one": "{{count}} Datei, +{{added}} −{{removed}}. Lässt sich sauber auf {{workspace}} anwenden.",
+    "readyBody_other": "{{count}} Dateien, +{{added}} −{{removed}}. Lässt sich sauber auf {{workspace}} anwenden.",
+    "applied": "Änderungen auf {{workspace}} angewendet",
+    "appliedBody_one": "{{count}} Datei, +{{added}} −{{removed}}.",
+    "appliedBody_other": "{{count}} Dateien, +{{added}} −{{removed}}.",
+    "notBrought": "Ergebnis nicht auf {{computer}} geholt",
+    "notCloudChat": "Dieser Chat läuft nicht in der Cloud.",
+    "stillWorking": "Claude arbeitet noch. Hole das Ergebnis, wenn es fertig ist.",
+    "noChanges": "Es gibt nichts Neues zu holen.",
+    "unreadable": "Orca konnte das Ergebnis nicht lesen. Prüfe die Sitzung und deine Verbindung oder bitte Claude, es erneut zu melden.",
+    "accountChanged": "Dieser Computer ist nicht bei dem Konto angemeldet, das diese Sitzung gestartet hat. Melde dich dort erneut an.",
+    "tooLarge": "Der Patch hat {{size}} Byte, mehr als Orca vollständig lesen kann. Hole die Änderungen aus der Sitzung.",
+    "unsafe": "Das Ergebnis enthält einen Link, ein Submodul oder einen Pfad in .git oder außerhalb des Arbeitsbereichs: {{paths}}",
+    "doesNotApply": "Die Änderungen lassen sich nicht auf diesen Arbeitsbereich anwenden. Er hat sich vielleicht seit Sitzungsbeginn weiterentwickelt.",
+    "resultChanged": "Das ist weder das von Claude gemeldete noch das von dir gesehene Ergebnis. Hole es erneut oder prüfe die Sitzung.",
+    "patchInTheWay": "Diese Dateien haben hier nicht committete Änderungen, und das Ergebnis ändert sie auch: {{paths}}. Wenn du sie mit der Kopie gesendet hast, enthält das Ergebnis diese Änderungen bereits: lege sie mit Stash beiseite und hole es erneut.",
+    "branchUncommitted": "Dieser Arbeitsbereich hat nicht committete Änderungen: {{paths}}. Der Branch wurde als {{branch}} geladen. Committe oder stashe sie, oder merge ihn selbst.",
+    "branchOwnWork": "Dieser Arbeitsbereich hat eigene Commits oder Dateien, die der Branch nicht hat. Der Branch wurde als {{branch}} geladen, damit du ihn mergen kannst."
   }
 }

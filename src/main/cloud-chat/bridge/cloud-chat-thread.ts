@@ -45,11 +45,15 @@ function parseReadFacts(saved: unknown): CloudReadFacts {
   const readState = READ_STATES.find((state) => state === jsonField(saved, 'readState'))
   const quietSince = jsonField(saved, 'quietSince')
   const readAt = jsonField(saved, 'readAt')
+  const problem = jsonField(saved, 'accountProblem')
   return {
     ...(readState ? { readState } : {}),
     ...(typeof quietSince === 'number' ? { quietSince } : {}),
     ...(typeof readAt === 'number' ? { readAt } : {}),
-    ...(jsonField(saved, 'sessionMissing') === true ? { sessionMissing: true } : {})
+    ...(jsonField(saved, 'sessionMissing') === true ? { sessionMissing: true } : {}),
+    ...(problem === 'cloud_account_not_connected' || problem === 'cloud_account_changed'
+      ? { accountProblem: problem }
+      : {})
   }
 }
 

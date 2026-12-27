@@ -6,7 +6,7 @@ import type {
 /** What the last read of the session said, for the chat's status. */
 export type CloudReadFacts = Pick<
   AgentSessionCloudStatus,
-  'readState' | 'quietSince' | 'readAt' | 'sessionMissing'
+  'readState' | 'quietSince' | 'readAt' | 'sessionMissing' | 'accountProblem'
 >
 
 /** How the session stood at `readTo`, so a later read of it starts from there. */
@@ -66,7 +66,9 @@ export function saysUsageLimit(text: string): boolean {
 export class CloudChatTurnError extends Error {
   constructor(
     readonly kind: CloudChatTurnErrorKind,
-    message: string
+    message: string,
+    /** The contract's code for a problem that has one. */
+    readonly code?: string
   ) {
     super(message)
     this.name = 'CloudChatTurnError'

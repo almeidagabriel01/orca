@@ -2,6 +2,7 @@ import { CircleAlert, ExternalLink, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { cloudAccountNoticeParts } from './cloud-account-notice-parts'
 import { openHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { cn } from '@/lib/class-names'
 import { useNow } from '@/lib/window-activity/use-now'
@@ -63,73 +64,85 @@ export function NativeChatCloudReadNotice({
         defaultValue_one: 'The last read was {{count}} minute ago.'
       })
     : null
-  const [title, body, actions] = missing
+  const account = cloud?.accountProblem
+    ? cloudAccountNoticeParts(t, cloud.accountProblem, cloud.account?.label)
+    : null
+  const [title, body, actions] = account
     ? [
-        t('cloudRunRead.notFoundTitle', 'Session not found'),
-        t(
-          'cloudRunRead.notFoundBody',
-          'Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.'
-        ),
+        account[0],
+        account[1],
         <>
-          <Button
-            size="sm"
-            disabled={!task}
-            onClick={() => send(`${CLOUD_NEW_SESSION_PREFIX}${task}`)}
-          >
-            {t('cloudRunRead.newSession', 'Start a new session')}
-          </Button>
+          {account[2]}
           {tryAgain}
         </>
       ]
-    : unreadable
+    : missing
       ? [
-          t('cloudRunRead.cantReadTitle', 'Can’t read this session'),
-          [
-            t(
-              'cloudRunRead.cantReadBody',
-              'Orca doesn’t know if Claude is working, waiting or done.'
-            ),
-            lastRead,
-            t('cloudRunRead.mayStillRun', 'The session may still be running.')
-          ]
-            .filter(Boolean)
-            .join(' '),
+          t('cloudRunRead.notFoundTitle', 'Session not found'),
+          t(
+            'cloudRunRead.notFoundBody',
+            'Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.'
+          ),
           <>
-            {cloud?.url ? (
-              <Button
-                size="sm"
-                onClick={() => openHttpLink(cloud.url!, { forceSystemBrowser: true })}
-              >
-                <ExternalLink />
-                {t('cloudRunRead.open', 'Open on claude.ai/code')}
-              </Button>
-            ) : null}
+            <Button
+              size="sm"
+              disabled={!task}
+              onClick={() => send(`${CLOUD_NEW_SESSION_PREFIX}${task}`)}
+            >
+              {t('cloudRunRead.newSession', 'Start a new session')}
+            </Button>
             {tryAgain}
           </>
         ]
-      : [
-          t('cloudRunRead.quietTitle', 'No news for 30 minutes'),
-          t(
-            'cloudRunRead.quietBody',
-            'Claude has not said it finished, and nothing changed. A long command may be running, or the session may have stopped. Asking for an update interrupts a running command.'
-          ),
-          <>
-            <Button size="sm" onClick={() => setKeptWaiting(quietSince ?? null)}>
-              {t('cloudRunRead.keepWaiting', 'Keep waiting')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                void Promise.resolve(stop?.()).then(() =>
-                  send(t('cloudRunRead.updateRequest', 'Give me a short status update.'))
-                )
-              }}
-            >
-              {t('cloudRunRead.askUpdate', 'Ask for an update')}
-            </Button>
-          </>
-        ]
+      : unreadable
+        ? [
+            t('cloudRunRead.cantReadTitle', 'Can’t read this session'),
+            [
+              t(
+                'cloudRunRead.cantReadBody',
+                'Orca doesn’t know if Claude is working, waiting or done.'
+              ),
+              lastRead,
+              t('cloudRunRead.mayStillRun', 'The session may still be running.')
+            ]
+              .filter(Boolean)
+              .join(' '),
+            <>
+              {cloud?.url ? (
+                <Button
+                  size="sm"
+                  onClick={() => openHttpLink(cloud.url!, { forceSystemBrowser: true })}
+                >
+                  <ExternalLink />
+                  {t('cloudRunRead.open', 'Open on claude.ai/code')}
+                </Button>
+              ) : null}
+              {tryAgain}
+            </>
+          ]
+        : [
+            t('cloudRunRead.quietTitle', 'No news for 30 minutes'),
+            t(
+              'cloudRunRead.quietBody',
+              'Claude has not said it finished, and nothing changed. A long command may be running, or the session may have stopped. Asking for an update interrupts a running command.'
+            ),
+            <>
+              <Button size="sm" onClick={() => setKeptWaiting(quietSince ?? null)}>
+                {t('cloudRunRead.keepWaiting', 'Keep waiting')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void Promise.resolve(stop?.()).then(() =>
+                    send(t('cloudRunRead.updateRequest', 'Give me a short status update.'))
+                  )
+                }}
+              >
+                {t('cloudRunRead.askUpdate', 'Ask for an update')}
+              </Button>
+            </>
+          ]
   return (
     <div className="mx-auto w-full max-w-(--chat-content-max-width) px-3 pt-2 sm:px-4">
       <div

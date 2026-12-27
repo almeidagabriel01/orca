@@ -165,10 +165,16 @@ class ClaudeCloudTurn {
     if (!problem) {
       return
     }
-    this.report({ readState: 'unreadable', ...(this.readAt ? { readAt: this.readAt } : {}) })
+    this.report({
+      readState: 'unreadable',
+      accountProblem: problem,
+      ...(this.readAt ? { readAt: this.readAt } : {})
+    })
+    // Never `signed-out`: that card signs in the computer's default account, not the run's. No
+    // account is named either, since a guest reads this chat.
     throw new CloudChatTurnError(
-      problem === 'cloud_account_not_connected' ? 'signed-out' : 'failed',
-      `Orca didn’t touch this cloud session: the Claude account it started on isn’t the one connected now (${problem}).`
+      'failed',
+      'Orca didn’t read or answer this cloud session: the Claude account it runs on isn’t the one connected now. The session is still in the cloud.'
     )
   }
 

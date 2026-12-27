@@ -2,6 +2,11 @@ import { stripVTControlCharacters } from 'node:util'
 import { spawn as spawnTerminal } from 'node-pty'
 import { CLOUD_CHAT_PERMISSION_MODE } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { CloudChatTurnError, saysUsageLimit } from '../bridge/cloud-chat-turn'
+import {
+  CLOUD_COPY_ALLOWED_ENV,
+  CLOUD_COPY_KEY_PAUSE_MS,
+  cloudCopyQuestionKeys
+} from '../start-check/cloud-copy-question'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { isClaudeCloudSessionId } from './claude-cloud-session-id'
 
@@ -12,16 +17,13 @@ const PROMPT_GRACE_MS = 3_000
 const LEAVE_GRACE_MS = 2_000
 const OUTPUT_TAIL_CHARS = 20_000
 const MAX_SAYS_CHARS = 600
-const KEY_PAUSE_MS = 500
-
-/** The one point for part 2's `start-check/cloud-copy-question.ts`: the keys that answer Claude
- *  Code's upload question, or null. Until it is linked the question fails the start. */
-const copyAnswerKeys = (_screen: string, _allowed: boolean): readonly string[] | null => null
 
 const SESSION = /\bView:\s*https:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+)\?/
 // Without spaces: the CLI draws its prompts word by word.
 const PROMPT =
   /trustth(?:is|e)(?:folder|project|workspace|files)|doyoutrust|uploadthisrepository|enterto(?:confirm|continue)|(?:log|sign)in(?:to|with)|selectloginmethod/i
+/** Claude Code asks before it sends a copy of the repository. */
+const COPY_QUESTION = /uploadthisrepository/i
 const SIGN_IN =
   /(?:log|sign)in(?:to|with)|selectloginmethod|notloggedin|pleaserun\/login|claude\.aisign-in|claudeauthlogin/i
 
@@ -108,7 +110,7 @@ export async function startClaudeCloudSession(
         finish()
       }
     }
-    const fail = (message: string): void =>
+    const fail = (message: string, code?: string): void =>
       settle(() => {
         const says = lastWords(output)
         const kind = SIGN_IN.test(squeeze(says))
@@ -116,9 +118,19 @@ export async function startClaudeCloudSession(
           : saysUsageLimit(says)
             ? 'usage-limit'
             : 'failed'
-        reject(new CloudChatTurnError(kind, [message, says].filter(Boolean).join('\n\n')))
+        reject(new CloudChatTurnError(kind, [message, says].filter(Boolean).join('\n\n'), code))
         terminal.kill()
       })
+    /** A screen only a person can answer: the copy nobody allowed, or anything else. */
+    const giveUp = (): void =>
+      COPY_QUESTION.test(squeeze(plain(output)))
+        ? fail(
+            'Nothing was sent: the owner hasn’t allowed a copy of this repository to go to the cloud.',
+            'cloud_copy_needs_owner'
+          )
+        : fail(
+            'Claude has a question before it can start in the cloud. Run `claude` in a terminal in this folder, answer it, then send this again.'
+          )
     const timer = setTimeout(
       () =>
         fail(
@@ -130,30 +142,24 @@ export async function startClaudeCloudSession(
     terminal.onData((chunk) => {
       output = (output + chunk).slice(-OUTPUT_TAIL_CHARS)
       const screen = readClaudeCloudStartScreen(output)
-      const keys =
-        !answeredCopy && screen.kind === 'prompt'
-          ? copyAnswerKeys(plain(output), program.env.ORCA_CLOUD_COPY_ALLOWED === '1')
-          : null
-      if (keys) {
-        answeredCopy = true
-        clearTimeout(promptTimer)
-        keys.forEach((key, at) =>
-          setTimeout(() => !settled && terminal.write(key), at * KEY_PAUSE_MS)
-        )
-      }
       if (screen.kind === 'started') {
         settle(() => {
           resolve(screen.sessionId)
           leaveTimer = setTimeout(() => terminal.kill(), LEAVE_GRACE_MS)
         })
       } else if (screen.kind === 'prompt' && !answeredCopy) {
-        promptTimer ??= setTimeout(
-          () =>
-            fail(
-              'Claude has a question before it can start in the cloud. Run `claude` in a terminal in this folder, answer it, then send this again.'
-            ),
-          PROMPT_GRACE_MS
-        )
+        const allowed = program.env[CLOUD_COPY_ALLOWED_ENV] === '1'
+        const keys = cloudCopyQuestionKeys(output, allowed, program.cwd)
+        if (keys) {
+          // Answered once: the question stays in the output afterwards.
+          answeredCopy = true
+          clearTimeout(promptTimer)
+          keys.forEach((key, at) =>
+            setTimeout(() => !settled && terminal.write(key), at * CLOUD_COPY_KEY_PAUSE_MS)
+          )
+        } else {
+          promptTimer ??= setTimeout(giveUp, PROMPT_GRACE_MS)
+        }
       }
     })
     terminal.onExit(({ exitCode }) => {

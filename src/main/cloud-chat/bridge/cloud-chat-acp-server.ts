@@ -246,10 +246,11 @@ export class CloudChatAcpServer {
       if (!(error instanceof CloudChatTurnError)) {
         throw error
       }
+      const errorName = error.code ?? ERROR_NAME[error.kind]
       throw new RequestError(
         error.kind === 'signed-out' ? AUTH_REQUIRED : INTERNAL_ERROR,
         error.message,
-        ERROR_NAME[error.kind] && { errorName: ERROR_NAME[error.kind] }
+        errorName && { errorName }
       )
     } finally {
       this.turn = null

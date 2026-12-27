@@ -35,11 +35,14 @@ function projectSlotAgentLine(
   const dotState = dotStateOverride ?? agentRowDisplayDotState(agent)
   return {
     dotState,
-    kind: classifySlotLine({
-      dotState,
-      needsAttention: Boolean(presentation.attention),
-      unreadCompletion
-    })
+    // An unreadable cloud session's last state proves nothing, so it never says Failed.
+    kind: agent.entry.cloudUnreadable
+      ? ('idle' as const)
+      : classifySlotLine({
+          dotState,
+          needsAttention: Boolean(presentation.attention),
+          unreadCompletion
+        })
   }
 }
 

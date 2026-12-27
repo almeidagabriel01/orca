@@ -1,5 +1,5 @@
 import React from 'react'
-import { Activity, Moon } from 'lucide-react'
+import { Activity, CloudOff, Moon } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
 import { useTranslate } from '@/i18n/use-translate'
@@ -15,6 +15,16 @@ import { useWorktreeCardTitleStatus } from './worktree-card-title-status'
 
 const OWN_NEEDS_PILL = { kind: 'needs', count: 1 } as const
 const OWN_FAILED_PILL = { kind: 'failed' } as const
+
+function UnreadableCloudMark(): React.JSX.Element {
+  const t = useTranslate()
+  const label = t('cloudRunRead.cantRead', 'Can’t read the session')
+  return (
+    <span role="img" aria-label={label} title={label} className="inline-flex shrink-0">
+      <CloudOff className="size-3 text-muted-foreground" aria-hidden="true" />
+    </span>
+  )
+}
 
 /** The title row's right edge: status (Needs you / Failed / VM state / working / offline) + time. */
 export function WorktreeCardTitleStatus({
@@ -37,7 +47,11 @@ export function WorktreeCardTitleStatus({
           exceptions={status.exceptions}
           resolveTargets={status.resolveTargets}
         />
-        <LiveTitleTime exceptions={status.exceptions} at={status.at} />
+        {status.cloudUnreadable ? (
+          <UnreadableCloudMark />
+        ) : (
+          <LiveTitleTime exceptions={status.exceptions} at={status.at} />
+        )}
       </>
     )
   }
@@ -129,6 +143,8 @@ export function WorktreeCardTitleStatus({
             />
           )}
         </span>
+      ) : !moved && !status.offline && status.cloudUnreadable ? (
+        <UnreadableCloudMark />
       ) : !moved && (!status.offline || (status.showStatus && status.vmState)) ? (
         <LiveTitleTime exceptions={status.exceptions} at={status.at} />
       ) : null}

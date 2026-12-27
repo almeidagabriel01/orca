@@ -274,7 +274,8 @@ export function MobileNativeChatOverlayContent({
           commitOid
         })
       ),
-    firstAsk: nativeChatFirstAsk(session.messages)
+    // With older pages unread, the first loaded message isn't the task.
+    firstAsk: session.hasMore ? '' : nativeChatFirstAsk(session.messages)
   })
   const chat = (
     <MobileNativeChatRowOverlaysHost

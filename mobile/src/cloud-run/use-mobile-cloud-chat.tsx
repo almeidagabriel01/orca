@@ -79,7 +79,8 @@ export function useMobileCloudChat({
   const [applying, setApplying] = useState(false)
   // Sent once the stopped turn is over; sooner, it would wait behind that turn.
   const [updateAskedFor, setUpdateAskedFor] = useState<string | null>(null)
-  const updateDue = updateAskedFor === sessionId && summary?.status !== 'working'
+  const updateDue =
+    updateAskedFor !== null && updateAskedFor === sessionId && summary?.status !== 'working'
   const updateText = t('cloudRun.chat.updateRequest', 'Give me a short status update.')
   useEffect(() => {
     if (updateDue) {

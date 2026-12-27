@@ -75,6 +75,7 @@ export function useStructuredAgentSessionQueuedMessages(args: {
   queueSendsNext?: boolean
   /** The chat's current agent, used to tag cards that switch to another agent. */
   chatAgent?: string
+  chatAccount?: string
   nextWhileMonitoring?: string | null
   steerInterrupts: boolean
   stopping: boolean
@@ -89,7 +90,15 @@ export function useStructuredAgentSessionQueuedMessages(args: {
   editTransport: QueuedEditTransport
 }) {
   const { admit, capturePresentation, isWorking, queuePause, steerInterrupts } = args
-  const { chatAgent, enabled, mutate, nextWhileMonitoring, sending = NO_SENDS, submissions } = args
+  const {
+    chatAccount,
+    chatAgent,
+    enabled,
+    mutate,
+    nextWhileMonitoring,
+    sending = NO_SENDS,
+    submissions
+  } = args
   const { sessionId, sendFingerprintCapable = false } = args.editTransport
   const queueSource = useMemo(() => createQueueBatchCardSource(), [])
   const queuedMessages = queueSource(args.queuedMessages)
@@ -102,6 +111,7 @@ export function useStructuredAgentSessionQueuedMessages(args: {
         // A command or cross-agent card offers no send while the agent works.
         agentWorking: isWorking,
         chatAgent,
+        chatAccount,
         nextWhileMonitoring,
         queuePaused,
         steersInTranscript: true
@@ -115,7 +125,16 @@ export function useStructuredAgentSessionQueuedMessages(args: {
         chatAgent
       )
     ],
-    [chatAgent, nextWhileMonitoring, isWorking, cardSends, queuePaused, queuedMessages, submissions]
+    [
+      chatAccount,
+      chatAgent,
+      nextWhileMonitoring,
+      isWorking,
+      cardSends,
+      queuePaused,
+      queuedMessages,
+      submissions
+    ]
   )
   const editing = useStructuredAgentSessionQueuedEdit({
     transport: args.editTransport,

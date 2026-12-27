@@ -11,15 +11,21 @@ export function useUsageLimitHoldsQueue(): boolean {
   return usageLimitContinueAt !== undefined && !passed
 }
 
-/** The limit holds only what would go to the limited agent; a card for another agent still goes.
+/** The limit holds only what would go to the limited agent; a card for another agent or account
+ *  still goes.
  *  A returned card's Retry follows the agent picked since, so its caller passes `retrySwitches`. */
 export const usageLimitHoldsCard = (
   limitHeld: boolean,
-  card: Pick<QueuedMessageCard, 'state' | 'targetsOtherAgent' | 'command'> | undefined,
+  card:
+    | Pick<QueuedMessageCard, 'state' | 'targetsOtherAgent' | 'leavesAccount' | 'command'>
+    | undefined,
   retrySwitches?: boolean
 ): boolean => {
   const picked = card?.state === 'returned' ? retrySwitches : undefined
-  return limitHeld && (!(picked ?? card?.targetsOtherAgent) || card?.command === true)
+  return (
+    limitHeld &&
+    (!(picked ?? (card?.targetsOtherAgent || card?.leavesAccount)) || card?.command === true)
+  )
 }
 
 /** What the bar says the queue waits for while the limit card shows. The host already drops the

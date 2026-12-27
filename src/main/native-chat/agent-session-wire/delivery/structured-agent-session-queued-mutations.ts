@@ -29,6 +29,7 @@ import type { CommandReceiptResult } from '../../agent-session-journal/writing/c
 import { structuredQueueHold, usageLimitRefusal } from './structured-agent-session-queued-gate'
 import * as queuedPick from './structured-agent-session-queued-send-pick'
 import { isAgentSessionProviderSwitchReleased } from '#shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
+import { targetNeedsHandover } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { admitQueuedMessage } from './structured-agent-session-queued-mail'
 import {
@@ -89,14 +90,16 @@ export function mutateQueued<TValue>(
   )
 }
 
-/** A usage limit blocks only what would go to the limited provider, so a pick for another passes. */
+/** A usage limit blocks only what would go to the limited account, so a pick for another agent or
+ *  account passes. A returned card's Retry goes where its dispatch below would send it. */
 function queuedCardLeavesProvider(
   { deps }: Pick<StructuredAgentSessionMutationContext, 'deps'>,
   record: AgentSessionRecord | null,
   card: QueuedMessageRow
 ): boolean {
   const released = deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased()
-  return queuedPick.queuedCardPicksOtherAgent(record, card, released && !card.body.command)
+  const sent = card.state === 'returned' ? queuedPick.retargetedOnRetry(record, card) : card
+  return released && !card.body.command && targetNeedsHandover(record, sent.targetSelection)
 }
 
 type QueuedAction = { envelope: AgentSessionMutationEnvelope; messageId: string }
@@ -151,10 +154,7 @@ export async function sendQueuedStructuredAgentMessage(
       if (expectedBodyFingerprint !== undefined && row.fingerprint !== expectedBodyFingerprint) {
         return invalid(QUEUE_BATCH_BLOCK_COPY.changed)
       }
-      // A returned card's Retry follows the staged switch, as its dispatch below does.
-      const staged = row.state === 'returned' && record?.stagedTargetSelection
-      const sent = staged ? { ...row, targetSelection: staged } : row
-      const limited = queuedCardLeavesProvider(context, record, sent)
+      const limited = queuedCardLeavesProvider(context, record, row)
         ? null
         : await usageLimitRefusal(context, ctx, record)
       if (limited) {

@@ -228,7 +228,6 @@ export const TERMINAL_RECORDS_API = [
   'getLiveTerminalPaneKey',
   'getSpawnHostTerminalUsage',
   'getTerminalHandleForPaneKey',
-  'getTerminalLaunch',
   'getTerminalPaneKey',
   'getTerminalProcessIncarnation',
   'getTerminalPtyIdForHandle',

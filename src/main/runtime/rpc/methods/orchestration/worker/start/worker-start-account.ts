@@ -41,7 +41,7 @@ function starterRunsOnNineRouter(
   if (record && chatLaunchAccountChoice(store, record) === NINE_ROUTER_ACCOUNT_CHOICE) {
     return true
   }
-  const terminal = from ? runtime.getTerminalLaunch?.(from) : null
+  const terminal = from ? runtime.parts.workers.getTerminalLaunch(from) : null
   if (!terminal) {
     return false
   }

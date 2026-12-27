@@ -280,7 +280,7 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
         keys.forEach((key) => next.delete(key))
         return next.size === state.agentCliUpdates.size ? state : { agentCliUpdates: next }
       })
-      status.forget(environmentIds)
+      status.forget(keys)
     },
 
     clearAgentCliUpdates: () => get().forgetAgentCliUpdateHosts(['']),

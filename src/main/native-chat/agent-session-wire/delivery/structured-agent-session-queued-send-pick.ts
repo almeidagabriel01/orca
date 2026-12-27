@@ -161,7 +161,7 @@ export async function queuedSendAllPickRefusal(
 }
 
 /** Retry follows the pick staged now, or for this agent the account the chat is on now. */
-function retargetedOnRetry(record: AgentSessionRecord | null, row: QueuedMessageRow) {
+export function retargetedOnRetry(record: AgentSessionRecord | null, row: QueuedMessageRow) {
   const pick = record?.stagedTargetSelection ?? row.targetSelection
   if (!record || !pick) {
     return row

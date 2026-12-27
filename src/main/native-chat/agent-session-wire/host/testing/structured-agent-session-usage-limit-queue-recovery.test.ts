@@ -165,6 +165,20 @@ it.each(['send', 'sendAll'] as const)(
   }
 )
 
+it('lets a card for another account of the limited agent go before the reset', async () => {
+  const chat = await relaunchedChat()
+  const { current, host } = chat
+  const actions = queueActions(chat)
+  chat.setEnabled(false)
+  const mine = await actions.queue('on this account', { agent: 'codex', accountChoice: 'host' })
+  const pick = await actions.queue('on B', { agent: 'codex', accountChoice: 'account-b' })
+  const { cards } = await publishedQueue(host, SESSION, { chatAgent: 'codex', chatAccount: 'host' })
+  expect(cards.map(({ leavesAccount }) => leavesAccount)).toEqual([undefined, true])
+  expect(await actions.send(mine)).toBe(LIMITED)
+  expect(await actions.send(pick)).toBe('done')
+  await eventually(() => expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b'))
+})
+
 it('refuses Resume until the reset, even with only a card for another provider waiting', async () => {
   const chat = await relaunchedChat()
   const actions = queueActions(chat)

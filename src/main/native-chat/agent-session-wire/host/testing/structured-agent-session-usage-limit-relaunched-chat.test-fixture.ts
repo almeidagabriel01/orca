@@ -193,7 +193,8 @@ export async function completeContinue(
 /** The queue the host publishes and the cards both clients draw from it. */
 export async function publishedQueue(
   host: QueuedMessageTestRig['host'],
-  sessionId: string = SESSION
+  sessionId: string = SESSION,
+  chat: { chatAgent?: string; chatAccount?: string } = {}
 ) {
   const reply = await host.history({ sessionId, direction: 'tail' })
   if (!reply.ok) {
@@ -204,7 +205,8 @@ export async function publishedQueue(
   const draw = (seen: readonly AgentSessionQueuedMessage[]) =>
     projectQueuedMessageCards(seen, submissions, {
       agentWorking: working === true,
-      queuePaused: queuePause != null
+      queuePaused: queuePause != null,
+      ...chat
     })
   const cards = draw(messages)
   // An older app ignores the limit's mark.
@@ -236,8 +238,14 @@ export function queueActions({
       {
         mail = false,
         origin,
-        agent
-      }: { mail?: boolean; origin?: AgentJournalMessageItem['origin']; agent?: 'claude' } = {}
+        agent,
+        accountChoice
+      }: {
+        mail?: boolean
+        origin?: AgentJournalMessageItem['origin']
+        agent?: 'claude' | 'codex'
+        accountChoice?: string
+      } = {}
     ) => {
       const messageId = hostTestOperationId()
       const from = { kind: 'agent' as const, senders: [], orchestration: null }
@@ -250,7 +258,9 @@ export function queueActions({
         },
         unattended: mail || origin !== undefined,
         deliveryMode: 'queue',
-        ...(agent ? { targetSelection: { agent } } : {})
+        ...(agent
+          ? { targetSelection: { agent, ...(accountChoice ? { accountChoice } : {}) } }
+          : {})
       })
       return messageId
     },

@@ -321,6 +321,12 @@ it.each(withResets)(
       PASSES.map(() => 0)
     )
     expect(await chat.hostSubmissions()).toEqual([])
+    chat.at(2_000)
+    const queued = await chat.current.send('go on', 'queue-if-active').result
+    expect(queued).toMatchObject({ ok: true })
+    if (queued.ok && 'queued' in queued.value) {
+      expect(await chat.current.sendNow(queued.value.queued.messageId)).toMatchObject({ ok: true })
+    }
   }
 )
 
@@ -336,7 +342,7 @@ it.each(cases)(
       throw new Error('Expected mail to queue behind the failed turn')
     }
     const card = mail.value.queued.messageId
-    expect(await chat.current.queuePause()).toEqual({ reason: 'failed' })
+    expect(await chat.current.queuePause()).toBeNull()
     chat.at(1_000)
     expect(await chat.switchTo(to, choice)).toMatchObject({
       ok: true,

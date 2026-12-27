@@ -81,6 +81,8 @@ export type QueuedMessageCard = Pick<
   waitsForBackgroundTasks?: true
   /** Targets another agent than the chat currently runs; it never steers into a running turn. */
   targetsOtherAgent?: true
+  /** Waits to leave on another account of the chat's agent, so this account's limit does not hold it. */
+  leavesAccount?: true
   /** This message cannot use the running agent's non-interrupting steering command. */
   interruptsTurn?: true
 }
@@ -107,6 +109,8 @@ type QueuedMessageCardSession = {
   nextWhileMonitoring?: string | null
   /** The chat's current agent, used to tag cards that will switch to another agent. */
   chatAgent?: string
+  /** The account choice the chat runs on, `host` when it follows the host's. */
+  chatAccount?: string
   /** Draw a steer on its way into the running turn as the person's message, not as a card. */
   steersInTranscript?: true
 }
@@ -209,6 +213,13 @@ export function projectQueuedMessageCards(
       ...(switchesTo !== undefined ? { switchesTo } : {}),
       ...(taskWait ? { waitsForBackgroundTasks: true as const } : {}),
       ...(switching ? { targetsOtherAgent: true as const } : {}),
+      ...(!switching &&
+      message.state === 'waiting' &&
+      session.chatAccount !== undefined &&
+      message.targetAccount !== undefined &&
+      message.targetAccount !== session.chatAccount
+        ? { leavesAccount: true as const }
+        : {}),
       ...(message.pausedReason !== undefined ? { pausedReason: message.pausedReason } : {}),
       ...(message.returnedReason !== undefined ? { returnedReason: message.returnedReason } : {}),
       ...(message.returnedRejection !== undefined

@@ -131,7 +131,12 @@ function computePublishedQueuedMessages(
       ...(returnedRejection ? { returnedRejection } : {}),
       ...(steers ? { steers: true as const } : {}),
       ...(publishTargetAgent && row.targetSelection
-        ? { targetAgent: row.targetSelection.agent }
+        ? {
+            targetAgent: row.targetSelection.agent,
+            ...(row.targetSelection.accountChoice
+              ? { targetAccount: row.targetSelection.accountChoice }
+              : {})
+          }
         : {})
     })
   }

@@ -9,8 +9,7 @@ import {
   type AcpAccountBinding
 } from '../../acp/launch/acp-account-binding'
 import type { AcpLaunchSpec } from '../../acp/launch/acp-launch-contract'
-import { withoutInheritedClaudeConfigDir } from '../../claude/structured/launch/claude-config-dir-pin'
-import { claudeCloudConfigDir } from './claude-cloud-config-dir'
+import { claudeCloudEnv } from './claude-cloud-config-dir'
 import { CLOUD_CHAT_ACP_DIALECT } from './cloud-chat-acp-dialect'
 
 /** Resolves the user's own CLI; `withCloudChatBridge` then runs it for every message. */
@@ -65,16 +64,15 @@ export const CLOUD_CHAT_LAUNCH_SPECS: readonly AcpLaunchSpec[] = [
       ...claudeHome,
       environment: (home, env) => {
         const { CLAUDE_CONFIG_DIR: accountHome = '' } = claudeHome.environment(home, {})
-        const configDir = claudeCloudConfigDir(accountHome)
-        return {
-          ...withoutInheritedClaudeConfigDir(env),
-          ...(configDir ? { CLAUDE_CONFIG_DIR: configDir } : {})
-        }
+        return claudeCloudEnv(accountHome, env)
       }
     },
     minimumVersion: '2.1.358',
     // Without a folder of its own the chat is on the computer's default, whatever Orca inherited.
-    scrubEnvironment: (env) => (env.CLAUDE_CONFIG_DIR ? [] : ['CLAUDE_CONFIG_DIR'])
+    scrubEnvironment: (env) => [
+      'CLAUDE_SECURESTORAGE_CONFIG_DIR',
+      ...(env.CLAUDE_CONFIG_DIR ? [] : ['CLAUDE_CONFIG_DIR'])
+    ]
   }),
   cloudChatLaunchSpec({
     agent: 'codex-cloud',

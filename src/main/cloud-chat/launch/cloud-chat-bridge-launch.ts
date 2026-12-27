@@ -69,6 +69,11 @@ export function withCloudChatBridge<
     await READY_HOST[agent]?.()
     return {
       ...resolved,
+      // The bridge asks the same again before each send and read.
+      env: {
+        ...resolved.env,
+        ...(accountKey === null ? {} : { ORCA_CLOUD_ACCOUNT_KEY: accountKey })
+      },
       launch: {
         ...resolved.launch,
         // Set through `env`: the process supervisor drops this variable from a chat's environment.
@@ -76,8 +81,6 @@ export function withCloudChatBridge<
         prefixArgs: [],
         args: [
           'ELECTRON_RUN_AS_NODE=1',
-          // The bridge asks the same again before each send and read.
-          ...(accountKey === null ? [] : [`ORCA_CLOUD_ACCOUNT_KEY=${accountKey}`]),
           process.execPath,
           bridgeEntryPath(),
           ...cloudChatBridgeArgs.write({

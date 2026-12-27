@@ -6,8 +6,7 @@ import {
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { applyStructuredChatWorkspaceTrust } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
-import { withoutInheritedClaudeConfigDir } from '../../../claude/structured/launch/claude-config-dir-pin'
-import { claudeCloudConfigDir } from '../../../cloud-chat/launch/claude-cloud-config-dir'
+import { claudeCloudEnv } from '../../../cloud-chat/launch/claude-cloud-config-dir'
 import { resolveStructuredClaudeAccountHomePath } from '../environment/structured-agent-account-home'
 import type {
   StructuredAgentAccountHomeRequest,
@@ -38,13 +37,9 @@ export async function resolveClaudeCloudAccountHome(
   if (purpose === 'launch' && workspacePath) {
     // Claude asks about an untrusted folder before it starts a cloud session, in a terminal nobody
     // sees.
-    const configDir = claudeCloudConfigDir(home)
     await applyStructuredChatWorkspaceTrust('claude', {
       workspacePath: await workspacePath(),
-      launchEnv: {
-        ...withoutInheritedClaudeConfigDir({ ...process.env, ...launchEnv }),
-        ...(configDir ? { CLAUDE_CONFIG_DIR: configDir } : {})
-      },
+      launchEnv: claudeCloudEnv(home, { ...process.env, ...launchEnv }),
       envIsComplete: true,
       wslDistro: null,
       settings: services.workspaceTrustSettings(),

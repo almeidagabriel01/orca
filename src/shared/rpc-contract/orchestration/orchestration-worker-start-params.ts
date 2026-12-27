@@ -17,7 +17,7 @@ export const OptionalWorkerLaunchPreference = lazyZodSchema(() =>
 )
 
 /** A cloud worker is a new chat in the vendor's cloud, started from this computer. */
-const NOT_WITH_CLOUD = ['on', 'terminal', 'account'] as const
+const NOT_WITH_CLOUD = ['on', 'terminal'] as const
 
 export const WorkerStartParams = lazyZodSchema(() =>
   z

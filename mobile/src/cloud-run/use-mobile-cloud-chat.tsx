@@ -1,8 +1,12 @@
 // What a cloud chat adds to the chat screen: the bar over the composer, and under the transcript the
 // notice about a session Orca can't follow, or the result being brought back.
-import { useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { AlertCircle } from 'lucide-react-native'
 import { isCloudChatAgent } from '../../../src/shared/agent-launch/cloud/cloud-chat-agent'
+import {
+  CLOUD_NEW_SESSION_PREFIX,
+  CLOUD_READ_AGAIN_MESSAGE
+} from '../../../src/shared/agent-launch/cloud/cloud-read-actions'
 import type { CloudBringBackResult } from '../../../src/shared/agent-launch/cloud/cloud-run-contract'
 import { modelChoicesOf, useHostTargetModelChoices } from '../bots/settings/use-bot-model-choices'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -38,7 +42,10 @@ export function useMobileCloudChat({
   agent,
   computer,
   workspace,
-  send
+  send,
+  stop,
+  viewDiff,
+  firstAsk
 }: {
   client: RpcClient | null
   sessionId: string | null
@@ -46,6 +53,12 @@ export function useMobileCloudChat({
   computer: string
   workspace: string
   send: (text: string) => void
+  /** Stops the running turn; absent when none can stop. */
+  stop: (() => void) | undefined
+  /** Opens the review of one commit of the workspace. */
+  viewDiff: (commit: string, workspaceId: string) => void
+  /** The task a new session starts on: what the person first asked. */
+  firstAsk: string
 }): MobileCloudChat | undefined {
   const inCloud = isCloudChatAgent(agent)
   const t = useMobileTranslation()
@@ -64,12 +77,23 @@ export function useMobileCloudChat({
   // A second tap while applying would answer "workspace changed" over the first one's success.
   const inFlight = useRef(false)
   const [applying, setApplying] = useState(false)
+  // Sent once the stopped turn is over; sooner, it would wait behind that turn.
+  const [updateAskedFor, setUpdateAskedFor] = useState<string | null>(null)
+  const updateDue = updateAskedFor === sessionId && summary?.status !== 'working'
+  const updateText = t('cloudRun.chat.updateRequest', 'Give me a short status update.')
+  useEffect(() => {
+    if (updateDue) {
+      setUpdateAskedFor(null)
+      send(updateText)
+    }
+  }, [updateDue, send, updateText])
   if (!inCloud) {
     return undefined
   }
 
   const open = () => void openExternalLink(cloud?.url ?? SESSIONS_PAGE)
-  const lost = cloud?.sessionMissing === true || cloud?.readState === 'unreadable'
+  const lost = cloud?.readState === 'unreadable'
+  const quietSince = cloud?.readState === 'working' ? cloud.quietSince : undefined
   const held = brought?.sessionId === sessionId ? brought : null
 
   async function bring(apply?: string): Promise<void> {
@@ -164,43 +188,71 @@ export function useMobileCloudChat({
                 label: t('cloudRun.result.apply', 'Apply changes'),
                 pending: applying,
                 onPress: () => void bring(shown)
+              },
+              {
+                label: t('cloudRun.result.viewDiff', 'View diff'),
+                onPress: () => viewDiff(result.preview, summary?.workspaceId ?? '')
               }
             ],
             onClose: close
           })
     }
-  } else if (cloud?.sessionMissing) {
-    notice = card({
-      title: t('cloudRun.chat.notFound', 'Session not found'),
-      text: t(
-        'cloudRun.chat.notFoundBody',
-        'Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.'
-      ),
-      red: true,
-      actions: [{ label: 'claude.ai/code', onPress: open }]
-    })
-  } else if (cloud?.readState === 'unreadable') {
-    const unknown = t(
-      'cloudRun.chat.unreadableBody',
-      'Orca doesn’t know if Claude is working, waiting or done.'
-    )
-    const lastRead =
-      cloud.readAt === undefined
+  } else if (lost) {
+    const missing = cloud?.sessionMissing === true
+    // The computer's own link; an older answer without one offers no button that guesses the page.
+    const actions: MobileNativeChatCardAction[] = [
+      ...(cloud?.url ? [{ label: 'claude.ai/code', onPress: open }] : []),
+      {
+        label: t('cloudRun.chat.tryAgain', 'Try again'),
+        onPress: () => send(CLOUD_READ_AGAIN_MESSAGE)
+      }
+    ]
+    if (missing) {
+      actions.push({
+        label: t('cloudRun.chat.newSession', 'Start a new session'),
+        disabled: !firstAsk,
+        onPress: () => send(`${CLOUD_NEW_SESSION_PREFIX}${firstAsk}`)
+      })
+    }
+    const minutes =
+      cloud?.readAt === undefined
         ? null
-        : t('cloudRun.chat.lastRead', 'Minutes since the last read: {{count}}.', {
-            count: Math.max(0, Math.floor((now - cloud.readAt) / 60_000))
-          })
+        : Math.max(1, Math.round((Math.max(now, cloud.readAt) - cloud.readAt) / 60_000))
+    notice = missing
+      ? card({
+          title: t('cloudRun.chat.notFound', 'Session not found'),
+          text: t(
+            'cloudRun.chat.notFoundBody',
+            'Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.'
+          ),
+          red: true,
+          actions
+        })
+      : card({
+          title: t('cloudRun.chat.unreadable', 'Can’t read this session'),
+          text: [
+            t(
+              'cloudRun.chat.unreadableBody',
+              'Orca doesn’t know if Claude is working, waiting or done.'
+            ),
+            minutes === null
+              ? null
+              : minutes === 1
+                ? t('cloudRun.chat.lastRead_one', 'The last read was {{count}} minute ago.', {
+                    count: minutes
+                  })
+                : t('cloudRun.chat.lastRead_other', 'The last read was {{count}} minutes ago.', {
+                    count: minutes
+                  }),
+            t('cloudRun.chat.mayStillRun', 'The session may still be running.')
+          ]
+            .filter(Boolean)
+            .join(' '),
+          actions
+        })
+  } else if (quietSince !== undefined && waitedFor !== quietSince) {
     notice = card({
-      title: t('cloudRun.chat.unreadable', 'Can’t read this session'),
-      text: [unknown, lastRead].filter(Boolean).join(' '),
-      actions: [{ label: 'claude.ai/code', onPress: open }]
-    })
-  } else if (cloud?.quietSince !== undefined && waitedFor !== cloud.quietSince) {
-    const since = cloud.quietSince
-    notice = card({
-      title: t('cloudRun.chat.quiet', 'No news for {{count}} minutes', {
-        count: Math.max(0, Math.floor((now - since) / 60_000))
-      }),
+      title: t('cloudRun.chat.quiet', 'No news for 30 minutes'),
       text: t(
         'cloudRun.chat.quietBody',
         'Claude has not said it finished, and nothing changed. A long command may be running, or the session may have stopped. Asking for an update interrupts a running command.'
@@ -208,14 +260,19 @@ export function useMobileCloudChat({
       actions: [
         {
           label: t('cloudRun.chat.keepWaiting', 'Keep waiting'),
-          onPress: () => setWaitedFor(since)
+          onPress: () => setWaitedFor(quietSince)
         },
         {
           label: t('cloudRun.chat.askUpdate', 'Ask for an update'),
           // Once: each message interrupts what is running.
           onPress: () => {
-            setWaitedFor(since)
-            send(t('cloudRun.chat.updateRequest', 'Give me a short update on where you are.'))
+            setWaitedFor(quietSince)
+            if (stop) {
+              stop()
+              setUpdateAskedFor(sessionId)
+            } else {
+              send(updateText)
+            }
           }
         }
       ]
@@ -247,6 +304,6 @@ export function useMobileCloudChat({
         />
       ) : null,
     notice,
-    sendDisabled: cloud?.sessionMissing === true
+    sendDisabled: lost && cloud?.sessionMissing === true
   }
 }

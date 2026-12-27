@@ -10495,7 +10495,8 @@
       "appliedBody": "Dosyalar: {{files}}, +{{added}} −{{removed}}, artık {{workspace}} içinde.",
       "ready": "Sonuç denetlendi, {{computer}} üzerine getirilmeye hazır",
       "readyBody": "Dosyalar: {{files}}, +{{added}} −{{removed}}. {{workspace}} alanına sorunsuz uygulanıyor.",
-      "apply": "Değişiklikleri uygula"
+      "apply": "Değişiklikleri uygula",
+      "viewDiff": "Farkı görüntüle"
     },
     "form": {
       "model": "Model",
@@ -10511,7 +10512,7 @@
       "checkFailed": "Orca Claude Cloud'u denetleyemedi",
       "signIn": "Oturum aç",
       "notConnected": "{{account}}, {{computer}} üzerinde bağlı değil",
-      "notConnectedBody": "Bu proje {{account}} hesabında çalışır. Hiçbir şey oluşturulmadı ve Orca başka bir hesap kullanmayacak.",
+      "notConnectedBody": "Bu proje {{account}} hesabında çalışır. Hiçbir şey oluşturulmadı ve Orca başka bir hesap kullanmayacak. Projenin hesabı bilgisayarınızdaki Orca’dan değiştirilir.",
       "accountChanged": "{{account}} hesabının {{computer}} üzerinde başka bir girişi var",
       "accountChangedBody": "{{account}} hesabında yeniden oturum açın. Hiçbir şey oluşturulmadı ve Orca başka bir hesap kullanmayacak.",
       "otherRemote": "Cloud bu repository'den başlatılamaz",
@@ -10543,16 +10544,20 @@
       "notFound": "Oturum bulunamadı",
       "notFoundBody": "Claude bu oturumun var olmadığını yanıtladı. Orca oturumun gerçekten yok olup olmadığını bilemiyor. Orca'nın daha önce okuduğu bilgiler burada kalır.",
       "unreadableBody": "Orca, Claude'un çalışıyor mu, bekliyor mu yoksa işini bitirmiş mi olduğunu bilmiyor.",
-      "lastRead": "Son okumadan bu yana geçen dakika: {{count}}.",
       "unreadable": "Bu oturum okunamıyor",
-      "quiet": "{{count}} dakikadır haber yok",
+      "quiet": "30 dakikadır haber yok",
       "quietBody": "Claude bitirdiğini söylemedi ve hiçbir şey değişmedi. Uzun bir komut çalışıyor olabilir ya da oturum durmuş olabilir. Güncelleme istemek, çalışan komutu keser.",
       "keepWaiting": "Beklemeye devam et",
       "askUpdate": "Güncelleme iste",
-      "updateRequest": "Hangi aşamada olduğunla ilgili kısa bir güncelleme ver.",
+      "updateRequest": "Bana kısa bir durum özeti ver.",
       "subtitle": "Claude Cloud, {{computer}} üzerinde kopya",
       "thisComputer": "bu bilgisayar",
-      "thisWorkspace": "bu çalışma alanı"
+      "thisWorkspace": "bu çalışma alanı",
+      "tryAgain": "Tekrar dene",
+      "newSession": "Yeni oturum başlat",
+      "lastRead_one": "Son okuma {{count}} dakika önceydi.",
+      "lastRead_other": "Son okuma {{count}} dakika önceydi.",
+      "mayStillRun": "Oturum hâlâ çalışıyor olabilir."
     },
     "list": {
       "unreadable": "Oturum okunamıyor"

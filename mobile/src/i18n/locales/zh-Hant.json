@@ -10734,7 +10734,8 @@
       "appliedBody": "檔案：{{files}}，+{{added}} −{{removed}}，現已在 {{workspace}} 中。",
       "ready": "結果已檢查，可以取回到 {{computer}}",
       "readyBody": "檔案：{{files}}，+{{added}} −{{removed}}。可順利套用到 {{workspace}}。",
-      "apply": "套用變更"
+      "apply": "套用變更",
+      "viewDiff": "檢視差異"
     },
     "form": {
       "model": "模型",
@@ -10750,7 +10751,7 @@
       "checkFailed": "Orca 無法檢查 Claude Cloud",
       "signIn": "登入",
       "notConnected": "{{account}} 未在 {{computer}} 上連線",
-      "notConnectedBody": "此專案在 {{account}} 上執行。未建立任何內容，Orca 不會使用其他帳戶。",
+      "notConnectedBody": "此專案在 {{account}} 上執行。未建立任何內容，Orca 不會使用其他帳戶。專案的帳號需在電腦上的 Orca 中變更。",
       "accountChanged": "{{account}} 在 {{computer}} 上使用了另一個登入",
       "accountChangedBody": "請重新登入 {{account}}。未建立任何內容，Orca 不會使用其他帳戶。",
       "otherRemote": "無法從此存放庫啟動 Cloud",
@@ -10782,16 +10783,20 @@
       "notFound": "找不到工作階段",
       "notFoundBody": "Claude 回覆表示此工作階段不存在。Orca 無法判斷它是否真的已消失。Orca 已讀取的內容仍保留在此。",
       "unreadableBody": "Orca 不知道 Claude 是在工作、在等待還是已完成。",
-      "lastRead": "距上次讀取的分鐘數：{{count}}。",
       "unreadable": "無法讀取此工作階段",
-      "quiet": "已 {{count}} 分鐘沒有消息",
+      "quiet": "30 分鐘沒有新消息",
       "quietBody": "Claude 沒有表示已完成，也沒有任何變化。可能有耗時較長的指令正在執行，或工作階段已停止。要求進度更新會中斷正在執行的指令。",
       "keepWaiting": "繼續等待",
       "askUpdate": "要求更新",
-      "updateRequest": "簡單告訴我你目前進行到哪裡。",
+      "updateRequest": "請簡要說明目前進度。",
       "subtitle": "Claude Cloud，副本位於 {{computer}}",
       "thisComputer": "這台電腦",
-      "thisWorkspace": "此工作區"
+      "thisWorkspace": "此工作區",
+      "tryAgain": "重試",
+      "newSession": "開始新工作階段",
+      "lastRead_one": "上次讀取是 {{count}} 分鐘前。",
+      "lastRead_other": "上次讀取是 {{count}} 分鐘前。",
+      "mayStillRun": "工作階段可能仍在執行。"
     },
     "list": {
       "unreadable": "無法讀取工作階段"

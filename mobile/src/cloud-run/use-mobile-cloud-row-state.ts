@@ -1,10 +1,10 @@
+import type { AgentSessionStatusSummary } from '../../../src/shared/agent-session/agent-session-wire'
 import { useCallback, useSyncExternalStore } from 'react'
 import { isCloudChatAgent } from '../../../src/shared/agent-launch/cloud/cloud-chat-agent'
 import { chatPaneKeySessionId } from '../../../src/shared/agent-session/view/chat-pane-address'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { mobileStructuredSessionStatusFeed } from '../session/native-chat/agent-session/mobile-structured-session-status-feed'
 import { useHostClient } from '../transport/connection/host-client-hooks'
-import type { MobileCloudSummary } from './use-mobile-cloud-status'
 
 const noop = (): void => {}
 
@@ -22,7 +22,7 @@ export function useMobileCloudRowState(
   const read = (): boolean =>
     cloud?.some((agent) => {
       const sessionId = chatPaneKeySessionId(agent.paneKey)
-      const summary: MobileCloudSummary | undefined = sessionId
+      const summary: AgentSessionStatusSummary | undefined = sessionId
         ? feed?.getSnapshot().get(sessionId)
         : undefined
       return summary?.cloud?.readState === 'unreadable' || summary?.cloud?.sessionMissing === true

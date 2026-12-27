@@ -1,11 +1,11 @@
+import type { AgentSessionStatusSummary } from '../../../src/shared/agent-session/agent-session-wire'
 import type { CloudBringBackResult } from '../../../src/shared/agent-launch/cloud/cloud-run-contract'
 import type { Translate } from '../i18n/mobile-i18n'
-import type { MobileCloudSummary } from './use-mobile-cloud-status'
 
 /** The bar's last word, from what the last read said over what the chat shows. */
 export function cloudChatStateLabel(
   t: Translate,
-  summary: MobileCloudSummary,
+  summary: AgentSessionStatusSummary,
   now: number
 ): string | undefined {
   const { cloud, status, turnOutcome } = summary

@@ -10717,7 +10717,8 @@
       "appliedBody": "ファイル: {{files}}、+{{added}} −{{removed}}。{{workspace}} に反映されました。",
       "ready": "結果を確認しました。{{computer}} に取り込めます",
       "readyBody": "ファイル: {{files}}、+{{added}} −{{removed}}。{{workspace}} に問題なく適用できます。",
-      "apply": "変更を適用"
+      "apply": "変更を適用",
+      "viewDiff": "差分を表示"
     },
     "form": {
       "model": "モデル",
@@ -10733,7 +10734,7 @@
       "checkFailed": "Orca は Claude Cloud を確認できませんでした",
       "signIn": "サインイン",
       "notConnected": "{{account}} は {{computer}} で接続されていません",
-      "notConnectedBody": "このプロジェクトは {{account}} で実行されます。何も作成されておらず、Orca は別のアカウントを使いません。",
+      "notConnectedBody": "このプロジェクトは {{account}} で実行されます。何も作成されておらず、Orca は別のアカウントを使いません。プロジェクトのアカウントはコンピュータの Orca で変更します。",
       "accountChanged": "{{computer}} の {{account}} のログインが変わりました",
       "accountChangedBody": "{{account}} にもう一度サインインしてください。何も作成されておらず、Orca は別のアカウントを使いません。",
       "otherRemote": "このリポジトリからは Cloud を開始できません",
@@ -10765,16 +10766,20 @@
       "notFound": "セッションが見つかりません",
       "notFoundBody": "Claude はこのセッションが存在しないと応答しました。本当に消えたかどうか Orca には判断できません。Orca が読み取り済みの内容はここに残ります。",
       "unreadableBody": "Claude が作業中か、待機中か、完了したのか、Orca にはわかりません。",
-      "lastRead": "最後の読み取りからの経過分数: {{count}}。",
       "unreadable": "このセッションを読み取れません",
-      "quiet": "{{count}}分間更新がありません",
+      "quiet": "30分間更新がありません",
       "quietBody": "Claude から完了の報告はなく、何も変化していません。長いコマンドが実行中か、セッションが停止した可能性があります。状況を尋ねると実行中のコマンドは中断されます。",
       "keepWaiting": "待ち続ける",
       "askUpdate": "状況を尋ねる",
-      "updateRequest": "今の進捗を簡単に教えてください。",
+      "updateRequest": "現在の状況を手短に教えてください。",
       "subtitle": "Claude Cloud、{{computer}} のコピー",
       "thisComputer": "このコンピュータ",
-      "thisWorkspace": "このワークスペース"
+      "thisWorkspace": "このワークスペース",
+      "tryAgain": "再試行",
+      "newSession": "新しいセッションを開始",
+      "lastRead_one": "最後の読み取りは{{count}}分前です。",
+      "lastRead_other": "最後の読み取りは{{count}}分前です。",
+      "mayStillRun": "セッションはまだ実行中の可能性があります。"
     },
     "list": {
       "unreadable": "セッションを読み取れません"

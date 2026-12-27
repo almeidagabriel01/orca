@@ -10727,7 +10727,8 @@
       "appliedBody": "Dateien: {{files}}, +{{added}} −{{removed}}, jetzt in {{workspace}}.",
       "ready": "Ergebnis geprüft, bereit zur Übernahme auf {{computer}}",
       "readyBody": "Dateien: {{files}}, +{{added}} −{{removed}}. Es lässt sich sauber auf {{workspace}} anwenden.",
-      "apply": "Änderungen anwenden"
+      "apply": "Änderungen anwenden",
+      "viewDiff": "Diff ansehen"
     },
     "form": {
       "model": "Modell",
@@ -10743,7 +10744,7 @@
       "checkFailed": "Orca konnte Claude Cloud nicht prüfen",
       "signIn": "Anmelden",
       "notConnected": "{{account}} ist auf {{computer}} nicht verbunden",
-      "notConnectedBody": "Dieses Projekt läuft über {{account}}. Es wurde nichts erstellt, und Orca verwendet kein anderes Konto.",
+      "notConnectedBody": "Dieses Projekt läuft über {{account}}. Es wurde nichts erstellt, und Orca verwendet kein anderes Konto. Das Konto des Projekts änderst du in Orca auf deinem Computer.",
       "accountChanged": "{{account}} hat auf {{computer}} eine andere Anmeldung",
       "accountChangedBody": "Melde dich erneut bei {{account}} an. Es wurde nichts erstellt, und Orca verwendet kein anderes Konto.",
       "otherRemote": "Cloud kann nicht aus diesem Repository starten",
@@ -10775,16 +10776,20 @@
       "notFound": "Sitzung nicht gefunden",
       "notFoundBody": "Claude hat geantwortet, dass diese Sitzung nicht existiert. Orca kann nicht feststellen, ob sie wirklich weg ist. Was Orca bereits gelesen hat, bleibt hier.",
       "unreadableBody": "Orca weiß nicht, ob Claude arbeitet, wartet oder fertig ist.",
-      "lastRead": "Minuten seit dem letzten Lesen: {{count}}.",
       "unreadable": "Diese Sitzung kann nicht gelesen werden",
-      "quiet": "Seit {{count}} Minuten nichts Neues",
+      "quiet": "Seit 30 Minuten nichts Neues",
       "quietBody": "Claude hat nicht gemeldet, fertig zu sein, und nichts hat sich geändert. Vielleicht läuft ein langer Befehl, oder die Sitzung wurde angehalten. Eine Bitte um ein Update unterbricht einen laufenden Befehl.",
       "keepWaiting": "Weiter warten",
       "askUpdate": "Um Update bitten",
-      "updateRequest": "Gib mir ein kurzes Update, wo du gerade stehst.",
+      "updateRequest": "Gib mir einen kurzen Zwischenstand.",
       "subtitle": "Claude Cloud, Kopie auf {{computer}}",
       "thisComputer": "diesem Computer",
-      "thisWorkspace": "diesem Arbeitsbereich"
+      "thisWorkspace": "diesem Arbeitsbereich",
+      "tryAgain": "Erneut versuchen",
+      "newSession": "Neue Sitzung starten",
+      "lastRead_one": "Zuletzt gelesen vor {{count}} Minute.",
+      "lastRead_other": "Zuletzt gelesen vor {{count}} Minuten.",
+      "mayStillRun": "Die Sitzung läuft möglicherweise noch."
     },
     "list": {
       "unreadable": "Sitzung kann nicht gelesen werden"

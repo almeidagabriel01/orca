@@ -10727,7 +10727,8 @@
       "appliedBody": "文件：{{files}}，+{{added}} −{{removed}}，现已在 {{workspace}} 中",
       "ready": "结果已检查，可以取回到 {{computer}}",
       "readyBody": "文件：{{files}}，+{{added}} −{{removed}}。可无冲突应用到 {{workspace}}",
-      "apply": "应用更改"
+      "apply": "应用更改",
+      "viewDiff": "查看差异"
     },
     "form": {
       "model": "模型",
@@ -10743,7 +10744,7 @@
       "checkFailed": "Orca 无法检查 Claude Cloud",
       "signIn": "登录",
       "notConnected": "{{account}} 未在 {{computer}} 上连接",
-      "notConnectedBody": "此项目在 {{account}} 上运行。未创建任何内容，Orca 不会使用其他账户",
+      "notConnectedBody": "此项目在 {{account}} 上运行。未创建任何内容，Orca 不会使用其他账户项目的账号需在电脑上的 Orca 中更改。",
       "accountChanged": "{{account}} 在 {{computer}} 上使用了另一个登录",
       "accountChangedBody": "请重新登录 {{account}}。未创建任何内容，Orca 不会使用其他账户",
       "otherRemote": "无法从此仓库启动 Cloud",
@@ -10775,16 +10776,20 @@
       "notFound": "找不到会话",
       "notFoundBody": "Claude 回复称此会话不存在。Orca 无法判断它是否真的已消失。Orca 已读取的内容仍保留在此处",
       "unreadableBody": "Orca 不知道 Claude 是在工作、在等待还是已完成",
-      "lastRead": "距上次读取的分钟数：{{count}}",
       "unreadable": "无法读取此会话",
-      "quiet": "已 {{count}} 分钟无消息",
+      "quiet": "30 分钟没有新消息",
       "quietBody": "Claude 没有表示已完成，也没有任何变化。可能有耗时较长的命令正在运行，或会话已停止。请求进展会中断正在运行的命令",
       "keepWaiting": "继续等待",
       "askUpdate": "请求进展",
-      "updateRequest": "简单告诉我你现在进行到哪里了",
+      "updateRequest": "请简要说一下当前进展。",
       "subtitle": "Claude Cloud，副本位于 {{computer}}",
       "thisComputer": "此电脑",
-      "thisWorkspace": "此工作区"
+      "thisWorkspace": "此工作区",
+      "tryAgain": "重试",
+      "newSession": "开始新会话",
+      "lastRead_one": "上次读取是 {{count}} 分钟前。",
+      "lastRead_other": "上次读取是 {{count}} 分钟前。",
+      "mayStillRun": "会话可能仍在运行。"
     },
     "list": {
       "unreadable": "无法读取会话"

@@ -1,17 +1,9 @@
 import type {
-  AgentSessionCloudStatus,
   CloudBringBackResult,
   CloudStartCheck
 } from '../../../src/shared/agent-launch/cloud/cloud-run-contract'
 import { callAgentSession } from '../session/native-chat/agent-session/mobile-structured-agent-session-rpc'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-
-/** The host fills these in as its reads learn to; an older one leaves them out. */
-export type MobileCloudStatus = AgentSessionCloudStatus & {
-  url?: string
-  readAt?: number
-  sessionMissing?: true
-}
 
 // Past a `git fetch` on a slow link, which both calls can run.
 const CHECK_TIMEOUT_MS = 90_000

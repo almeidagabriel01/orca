@@ -844,6 +844,10 @@
     }
   },
   "cloudRun": {
+    "chat": {
+      "lastRead_one": "The last read was {{count}} minute ago.",
+      "lastRead_other": "The last read was {{count}} minutes ago."
+    },
     "form": {
       "notPushed_one": "{{count}} commit isn’t on GitHub",
       "notPushed_other": "{{count}} commits aren’t on GitHub"

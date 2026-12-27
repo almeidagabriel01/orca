@@ -45,7 +45,7 @@ export function cloudStartNoticeCopy(
         }),
         text: t(
           'cloudRun.form.notConnectedBody',
-          'This project runs on {{account}}. Nothing was created, and Orca won’t use another account.',
+          'This project runs on {{account}}. Nothing was created, and Orca won’t use another account. You change the project’s account in Orca on your computer.',
           { account: problem.account }
         ),
         red: true,

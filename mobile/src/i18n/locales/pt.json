@@ -10939,7 +10939,8 @@
       "appliedBody": "Arquivos: {{files}}, +{{added}} −{{removed}}, agora em {{workspace}}.",
       "ready": "Resultado verificado, pronto para trazer para {{computer}}",
       "readyBody": "Arquivos: {{files}}, +{{added}} −{{removed}}. Ele se aplica sem conflitos a {{workspace}}.",
-      "apply": "Aplicar alterações"
+      "apply": "Aplicar alterações",
+      "viewDiff": "Ver diff"
     },
     "form": {
       "model": "Modelo",
@@ -10955,7 +10956,7 @@
       "checkFailed": "O Orca não conseguiu verificar o Claude Cloud",
       "signIn": "Entrar",
       "notConnected": "{{account}} não está conectada em {{computer}}",
-      "notConnectedBody": "Este projeto roda em {{account}}. Nada foi criado, e o Orca não usará outra conta.",
+      "notConnectedBody": "Este projeto roda em {{account}}. Nada foi criado, e o Orca não usará outra conta. A conta do projeto é alterada no Orca do seu computador.",
       "accountChanged": "{{account}} tem outro login em {{computer}}",
       "accountChangedBody": "Entre em {{account}} novamente. Nada foi criado, e o Orca não usará outra conta.",
       "otherRemote": "O Cloud não pode iniciar a partir deste repositório",
@@ -10988,16 +10989,21 @@
       "notFound": "Sessão não encontrada",
       "notFoundBody": "O Claude respondeu que esta sessão não existe. O Orca não sabe dizer se ela realmente sumiu. O que o Orca já leu continua aqui.",
       "unreadableBody": "O Orca não sabe se o Claude está trabalhando, aguardando ou se terminou.",
-      "lastRead": "Minutos desde a última leitura: {{count}}.",
       "unreadable": "Não é possível ler esta sessão",
-      "quiet": "Sem novidades há {{count}} minutos",
+      "quiet": "Sem novidades há 30 minutos",
       "quietBody": "O Claude não disse que terminou e nada mudou. Um comando longo pode estar rodando, ou a sessão pode ter parado. Pedir uma atualização interrompe o comando em execução.",
       "keepWaiting": "Continuar aguardando",
       "askUpdate": "Pedir atualização",
-      "updateRequest": "Me dê uma atualização curta de onde você está.",
+      "updateRequest": "Me dê um resumo curto do andamento.",
       "subtitle": "Claude Cloud, cópia em {{computer}}",
       "thisComputer": "este computador",
-      "thisWorkspace": "este espaço de trabalho"
+      "thisWorkspace": "este espaço de trabalho",
+      "tryAgain": "Tentar de novo",
+      "newSession": "Iniciar uma nova sessão",
+      "lastRead_one": "A última leitura foi há {{count}} minuto.",
+      "lastRead_other": "A última leitura foi há {{count}} minutos.",
+      "lastRead_many": "A última leitura foi há {{count}} minutos.",
+      "mayStillRun": "A sessão pode ainda estar em execução."
     },
     "list": {
       "unreadable": "Não é possível ler a sessão"

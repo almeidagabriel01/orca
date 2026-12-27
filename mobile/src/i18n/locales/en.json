@@ -10736,7 +10736,8 @@
       "appliedBody": "Files: {{files}}, +{{added}} −{{removed}}, now on {{workspace}}.",
       "ready": "Result checked, ready to bring to {{computer}}",
       "readyBody": "Files: {{files}}, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",
-      "apply": "Apply changes"
+      "apply": "Apply changes",
+      "viewDiff": "View diff"
     },
     "form": {
       "model": "Model",
@@ -10752,7 +10753,7 @@
       "checkFailed": "Orca couldn’t check Claude Cloud",
       "signIn": "Sign in",
       "notConnected": "{{account}} isn’t connected on {{computer}}",
-      "notConnectedBody": "This project runs on {{account}}. Nothing was created, and Orca won’t use another account.",
+      "notConnectedBody": "This project runs on {{account}}. Nothing was created, and Orca won’t use another account. You change the project’s account in Orca on your computer.",
       "accountChanged": "{{account}} has another login on {{computer}}",
       "accountChangedBody": "Sign in to {{account}} again. Nothing was created, and Orca won’t use another account.",
       "otherRemote": "Cloud can’t start from this repository",
@@ -10784,16 +10785,20 @@
       "notFound": "Session not found",
       "notFoundBody": "Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.",
       "unreadableBody": "Orca doesn’t know if Claude is working, waiting or done.",
-      "lastRead": "Minutes since the last read: {{count}}.",
       "unreadable": "Can’t read this session",
-      "quiet": "No news for {{count}} minutes",
+      "quiet": "No news for 30 minutes",
       "quietBody": "Claude has not said it finished, and nothing changed. A long command may be running, or the session may have stopped. Asking for an update interrupts a running command.",
       "keepWaiting": "Keep waiting",
       "askUpdate": "Ask for an update",
-      "updateRequest": "Give me a short update on where you are.",
+      "updateRequest": "Give me a short status update.",
       "subtitle": "Claude Cloud, copy on {{computer}}",
       "thisComputer": "this computer",
-      "thisWorkspace": "this workspace"
+      "thisWorkspace": "this workspace",
+      "tryAgain": "Try again",
+      "newSession": "Start a new session",
+      "lastRead_one": "The last read was {{count}} minute ago.",
+      "lastRead_other": "The last read was {{count}} minutes ago.",
+      "mayStillRun": "The session may still be running."
     },
     "list": {
       "unreadable": "Can’t read the session"

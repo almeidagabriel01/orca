@@ -10938,7 +10938,8 @@
       "appliedBody": "Fichiers : {{files}}, +{{added}} −{{removed}}, maintenant dans {{workspace}}.",
       "ready": "Résultat vérifié, prêt à être rapatrié sur {{computer}}",
       "readyBody": "Fichiers : {{files}}, +{{added}} −{{removed}}. Il s’applique proprement à {{workspace}}.",
-      "apply": "Appliquer les modifications"
+      "apply": "Appliquer les modifications",
+      "viewDiff": "Voir le diff"
     },
     "form": {
       "model": "Modèle",
@@ -10954,7 +10955,7 @@
       "checkFailed": "Orca n’a pas pu vérifier Claude Cloud",
       "signIn": "Se connecter",
       "notConnected": "{{account}} n’est pas connecté sur {{computer}}",
-      "notConnectedBody": "Ce projet s’exécute sur {{account}}. Rien n’a été créé, et Orca n’utilisera pas un autre compte.",
+      "notConnectedBody": "Ce projet s’exécute sur {{account}}. Rien n’a été créé, et Orca n’utilisera pas un autre compte. Le compte du projet se change dans Orca sur votre ordinateur.",
       "accountChanged": "{{account}} a une autre connexion sur {{computer}}",
       "accountChangedBody": "Reconnectez-vous à {{account}}. Rien n’a été créé, et Orca n’utilisera pas un autre compte.",
       "otherRemote": "Cloud ne peut pas démarrer depuis ce dépôt",
@@ -10987,16 +10988,21 @@
       "notFound": "Session introuvable",
       "notFoundBody": "Claude a répondu que cette session n’existe pas. Orca ne peut pas savoir si elle a vraiment disparu. Ce qu’Orca a déjà lu reste ici.",
       "unreadableBody": "Orca ne sait pas si Claude travaille, attend ou a terminé.",
-      "lastRead": "Minutes depuis la dernière lecture : {{count}}.",
       "unreadable": "Impossible de lire cette session",
-      "quiet": "Aucune nouvelle depuis {{count}} minutes",
+      "quiet": "Aucune nouvelle depuis 30 minutes",
       "quietBody": "Claude n’a pas indiqué avoir terminé, et rien n’a changé. Une longue commande est peut-être en cours, ou la session s’est arrêtée. Demander des nouvelles interrompt la commande en cours.",
       "keepWaiting": "Continuer à attendre",
       "askUpdate": "Demander des nouvelles",
-      "updateRequest": "Fais-moi un court point sur où tu en es.",
+      "updateRequest": "Donne-moi un bref point sur l’avancement.",
       "subtitle": "Claude Cloud, copie sur {{computer}}",
       "thisComputer": "cet ordinateur",
-      "thisWorkspace": "cet espace de travail"
+      "thisWorkspace": "cet espace de travail",
+      "tryAgain": "Réessayer",
+      "newSession": "Démarrer une nouvelle session",
+      "lastRead_one": "La dernière lecture date d’il y a {{count}} minute.",
+      "lastRead_other": "La dernière lecture date d’il y a {{count}} minutes.",
+      "lastRead_many": "La dernière lecture date d’il y a {{count}} minutes.",
+      "mayStillRun": "La session tourne peut-être encore."
     },
     "list": {
       "unreadable": "Impossible de lire la session"

@@ -24,6 +24,8 @@ export const refused = (
 
 /** A command's output of 25,000 characters was measured to arrive whole with pages this small. */
 const PAGE_EVENTS = 8
+/** The tool cuts long events to fit a page, so a report cut in a full one may be whole in a small one. */
+const SMALL_PAGE_EVENTS = 2
 // ponytail: a report further back than this reads as none. A session runs it as it stops.
 const MAX_PAGES = 8
 
@@ -45,7 +47,10 @@ function reports(source: CloudRunSource, commit: string, row: ClaudeCloudRow): b
 }
 
 const isIdle = (rows: ClaudeCloudRow[]): boolean => {
-  const newest = rows.findLast((row) => row.kind !== 'other')
+  // The cloud closes a turn with this call; it may come after the turn's own end.
+  const newest = rows.findLast(
+    (row) => row.kind !== 'other' && !(row.kind === 'call' && row.tool === 'WrapUp')
+  )
   return !newest || newest.kind === 'ended' || newest.kind === 'stopped'
 }
 
@@ -57,22 +62,29 @@ export async function readCloudReport(
 ): Promise<Output | CloudResultRefused> {
   let rows: ClaudeCloudRow[] = []
   let before: string | undefined
+  let limit = PAGE_EVENTS
   for (let pages = 0; pages < MAX_PAGES; pages += 1) {
     const answer = await read({
       session_id: sessionId,
-      limit: PAGE_EVENTS,
+      limit,
       ...(before ? { before_id: before } : {})
     })
     if (answer.kind !== 'page') {
       return refused('unreadable')
     }
-    rows = [...answer.page.rows, ...rows]
+    const newer = rows
+    rows = [...answer.page.rows, ...newer]
     if (pages === 0 && !isIdle(rows)) {
       return refused('still_working')
     }
     const at = rows.findLastIndex((row) => reports(run.source, run.commit, row))
     if (at !== -1) {
       const next = rows[at + 1]
+      if (next?.kind === 'output' && next.cut && limit === PAGE_EVENTS) {
+        limit = SMALL_PAGE_EVENTS
+        rows = newer
+        continue
+      }
       return next?.kind === 'output' ? next : refused('unreadable')
     }
     if (!answer.page.more || !answer.page.ids) {

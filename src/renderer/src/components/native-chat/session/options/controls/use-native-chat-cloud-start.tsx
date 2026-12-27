@@ -123,8 +123,16 @@ export function useNativeChatCloudStart({
     return Boolean(cloud?.url && !cloud.sessionMissing)
   })
   const asking = useRef(false)
+  const settledAt = useRef<string | null>(null)
   useEffect(() => {
-    // The host refuses the message itself; this puts Orca's own question where the person is.
+    // The host refuses the message itself; this puts Orca's own question where the person is, after
+    // a message and not each time they open a chat they already said no in.
+    const at = status === undefined ? null : JSON.stringify([status, latestPrompt])
+    const opened = settledAt.current === null
+    settledAt.current = at ?? settledAt.current
+    if (opened) {
+      return
+    }
     if (
       !inCloud ||
       hasSession ||

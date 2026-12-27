@@ -95,9 +95,12 @@ export function NativeChatCloudRunDock({
         { target, worktreeId, worktreePath: worktree.path },
         preview
       )
-      useAppStore
-        .getState()
-        .openCommitAllDiffs(worktreeId, worktree.path, compare.summary, compare.entries)
+      appStoreActions.openCommitAllDiffs(
+        worktreeId,
+        worktree.path,
+        compare.summary,
+        compare.entries
+      )
     } catch (error) {
       reportFailure('could not open a cloud result’s diff', error)
     }

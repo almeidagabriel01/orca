@@ -143,12 +143,13 @@ export async function cloudStartSource(
       }
     }
   }
-  const lines = (await git('rev-list', '--boundary', head, '--not', '--remotes=origin'))
-    .split('\n')
-    .filter(Boolean)
-  // Boundary lines, marked `-`, are commits `origin` has; the rest it lacks.
-  const commits = lines.filter((line) => !line.startsWith('-')).length
-  const commit = commits === 0 ? head : lines.find((line) => line.startsWith('-'))?.slice(1)
+  const missing = new Set(
+    (await git('rev-list', head, '--not', '--remotes=origin')).split('\n').filter(Boolean)
+  )
+  const commits = missing.size
+  // Along first parents only: past a merge, the other side is not this branch's own work.
+  const own = await git('rev-list', '--first-parent', `--max-count=${commits + 1}`, head)
+  const commit = own.split('\n').find((line) => line && !missing.has(line))
   if (!commit) {
     throw new Error(
       '`origin` has none of this branch’s commits yet. Push it first, then check again.'

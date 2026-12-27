@@ -110,6 +110,22 @@ describe.skipIf(process.platform === 'win32')('cloudStartSource', () => {
     expect(git(join(root, 'origin.git'), 'rev-parse', 'main')).not.toBe(local)
   })
 
+  // Starting from the merged side would drop the branch's own pushed work.
+  it('starts from the branch’s own pushed commit past a merge nobody pushed', async () => {
+    git(repoPath, 'checkout', '-qb', 'side')
+    commit(repoPath, 'side')
+    git(repoPath, 'push', '-q', 'origin', 'side')
+    git(repoPath, 'checkout', '-q', 'main')
+    const pushed = commit(repoPath, 'own')
+    git(repoPath, 'push', '-q', 'origin', 'main')
+    git(repoPath, 'merge', '-q', '--no-ff', '-m', 'merge', 'side')
+
+    await expect(check({ worktree: 'id:workspace', acceptUnpushed: true })).resolves.toEqual({
+      ok: true,
+      source: { source: 'github', commit: pushed }
+    })
+  })
+
   it('refuses a base branch from another repository than `origin`', async () => {
     git(repoPath, 'remote', 'add', 'fork', 'git@github.com:someone/app.git')
     git(repoPath, 'update-ref', 'refs/remotes/fork/main', commit(repoPath, 'ours'))

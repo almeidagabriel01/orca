@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Espelho no Mac de verdade (`ssh mac`), sem Orca: repositório descartável nos dois lados.
 set -u
-D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); MAC=${MAC:-mac}; M=.cache/orca-offload-e2e
+D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d) || exit 1; MAC=${MAC:-mac}; M=.cache/orca-offload-e2e
 mkdir -p $T/state/config; echo "mac $MAC" > $T/state/config/peers
 trap 'ssh $MAC "rm -rf ~/$M"; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 g() { git -c user.name=e2e -c user.email=e2e@example.invalid "$@"; }

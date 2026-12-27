@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fila parada com muitos esperando: com memória real livre, os que cabem rodam até o mínimo garantido. Uso: bash fome.sh [vps-heavy]
 set -u
-SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
+SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d) || exit 1; mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=20; cd $T/w; echo 9 > $T/s/config/max-jobs
 trap 'pkill -f "$T/" 2>/dev/null; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 nap() { read -t $1 <> <(:); }

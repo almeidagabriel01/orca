@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fila isolada: `ls` responde com o control.lock preso, e `move` vale para cada tipo de job que espera.
-D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); mkdir -p $T/config $T/home; trap 'pkill -P $$; sleep 1; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
+D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d) || exit 1; mkdir -p $T/config $T/home; trap 'pkill -P $$; kill -9 $(grep -lsF "HEAVY_STATE_DIR=$T" /proc/[0-9]*/environ | cut -d/ -f3) 2>/dev/null; sleep 0.2; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 echo 30000 > $T/fake-mem; echo 1 > $T/fake-cpu; echo 1 > $T/config/max-jobs
 v() { env HOME=$T/home HEAVY_STATE_DIR=$T VPS_HEAVY_NATIVE=0 python3 $D/../vps-heavy "$@"; }
 nap() { read -t $1 <> <(:); }

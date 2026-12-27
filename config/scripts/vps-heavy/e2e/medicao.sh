@@ -2,7 +2,7 @@
 # Exclusividade por evidência, aprendizado por família e detector de ociosidade. Estado em pasta temporária, nunca a fila real.
 # Uso: bash medicao.sh [caminho do vps-heavy]   (bash 3.2: só sleep inteiro ou decimal, sem read -t fracionário)
 set -u
-SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/s/config $T/w; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
+SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d) || exit 1; mkdir -p $T/bin $T/s/config $T/w; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; S=$T/s; echo 4 > $C/max-jobs
 echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"strictAlone":true,"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3,"idleCaseS":4,"idleCaseFreeMB":100,"measureRx":"fakemeasure","strictRx":"lighthouse"}}' > $C/native.json
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $S/fake-brake.json

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # E2E com o Mac de verdade: runtime de teste na VPS, `ssh mac` real, repositório descartável nos dois lados.
 set -u
-D=$(cd "$(dirname "$0")" && pwd); export R=$(cd "$D/../../../.." && pwd) T=$(mktemp -d)
+D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d) || exit 1; export T R=$(cd "$D/../../../.." && pwd)
 # --fake exercita o script e o executor da fila sem runtime, rede ou Mac real.
 if [[ ${1:-} == --fake ]]; then
   set -e

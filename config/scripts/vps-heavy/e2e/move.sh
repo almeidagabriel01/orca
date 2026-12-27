@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # `move top` e `run-now` com a fila do Orca sem responder: precisam avisar, nunca falhar calados. Sem Orca de verdade.
-D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); mkdir -p $T/config; trap 'pkill -P $$; sleep 1; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
+D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d) || exit 1; mkdir -p $T/config; trap 'pkill -P $$; kill -9 $(grep -lsF "HEAVY_STATE_DIR=$T" /proc/[0-9]*/environ | cut -d/ -f3) 2>/dev/null; sleep 0.2; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 printf '#!/bin/sh\n[ "$2" = lease ] && { echo "{\\"id\\":\\"x\\",\\"status\\":\\"waiting\\"}"; exec sleep 60; }\n[ "$2" = move ] && exit 1\nexit 0\n' > $T/orca; chmod +x $T/orca
 echo "{\"orca\":\"$T/orca\"}" > $T/config/native.json
 v() { env HEAVY_STATE_DIR=$T python3 $D/../vps-heavy "$@"; }

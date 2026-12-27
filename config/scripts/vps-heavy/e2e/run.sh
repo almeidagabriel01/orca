@@ -2,7 +2,7 @@
 # E2E isolado: runtime de teste (HOME e perfil próprios) + cópia do script. Não toca a fila nem o Orca em uso.
 # Antes: pnpm build:cli && node config/scripts/desktop-build/execution/run-electron-vite-build.mjs
 set -u
-D=$(cd "$(dirname "$0")" && pwd); export R=$(cd "$D/../../../.." && pwd) T=$(mktemp -d)
+D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d) || exit 1; export T R=$(cd "$D/../../../.." && pwd)
 mkdir -p $T/home/.local/bin $T/home/.cache/vps-heavy $T/work $T/old-bin
 cp $D/../vps-heavy $T/home/.local/bin/
 # "esquema antigo": o script de antes desta mudança

@@ -95,6 +95,7 @@ export const ZOD_FREE_WORKER_ENTRY_NAMES = [
   'codex-project-trust-worker-entry',
   'codex-history-disk-usage-worker-entry',
   'codex-rollout-history-references-worker-entry',
+  'cloud-chat-bridge-entry',
   'computer-sidecar',
   'github-cache-writer-worker-entry',
   'parcel-watcher-process-entry',
@@ -210,9 +211,7 @@ export const MAIN_CHUNK_TIERS: readonly { name: string; priority: number }[] = [
 // Larger Zod-using SQLite workers isolated from CLI/daemon startup bundles while sharing `node-zod`.
 export const ZOD_ISOLATED_WORKER_ENTRY_NAMES = [
   'journal-sql-worker-entry',
-  'journal-sql-reader-entry',
-  // Its login check reads Claude's own state file through a Zod schema.
-  'cloud-chat-bridge-entry'
+  'journal-sql-reader-entry'
 ] as const
 
 export type ModuleInfoLookup = (id: string) => Rollup.ModuleInfo | null

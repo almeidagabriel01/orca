@@ -4,10 +4,9 @@ import { readdirSync, statSync } from 'node:fs'
 import { lstat, readdir, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { z } from 'zod'
 import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { asPlainRecord } from '../../../shared/validation/plain-record'
 import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude-folder-trust-file'
 import { resolveClaudeGlobalConfigFileAsync } from '../../claude/configuration/claude-folder-trust-file-async'
 import { describeClaudeProfile, readClaudeProfileObject } from '../profiles/claude-profile-paths'
@@ -23,21 +22,8 @@ export type ClaudeFolderLogin = {
   claudeUser?: ClaudeManagedAccount['claudeUser']
 }
 
-const text = lazyZodSchema(() =>
-  z
-    .string()
-    .transform((value) => value.trim() || null)
-    .nullish()
-    .catch(null)
-)
-const oauthAccount = lazyZodSchema(() =>
-  z.object({
-    accountUuid: text,
-    emailAddress: text,
-    organizationUuid: text,
-    organizationName: text
-  })
-)
+// No schema library: the cloud chat's bridge reads logins too, and stays small without one.
+const text = (value: unknown): string | null => (typeof value === 'string' && value.trim()) || null
 
 const IO_FAILURE_COOLDOWN_MS = 2_000
 
@@ -105,12 +91,14 @@ function isSignatureReusable(entry: CachedLoginEntry, signature: string, now: nu
 }
 
 export function claudeStateLogin(state: Record<string, unknown>): ClaudeFolderLogin | null {
-  const parsed = oauthAccount.safeParse(state.oauthAccount)
-  const email = parsed.success ? parsed.data.emailAddress : null
-  if (!parsed.success || !email) {
+  const account = asPlainRecord(state.oauthAccount)
+  const email = text(account?.emailAddress)
+  if (!account || !email) {
     return null
   }
-  const { accountUuid: id, organizationUuid = null, organizationName = null } = parsed.data
+  const id = text(account.accountUuid)
+  const organizationUuid = text(account.organizationUuid)
+  const organizationName = text(account.organizationName)
   return {
     email,
     organizationUuid,

@@ -8,7 +8,7 @@ echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"sess
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $S/fake-brake.json
 echo 30000 > $S/fake-mem; echo 0.5 > $S/fake-cpu
 OUT=$(grep -m1 vpsheavy.slice /proc/self/cgroup | cut -d: -f3); OUT=${OUT:+/sys/fs/cgroup$OUT/cgroup.freeze}
-trap '[ -n "$OUT" ] && echo 0 > $OUT 2>/dev/null; pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
+trap '[ -n "$OUT" ] && echo 0 > $OUT 2>/dev/null; pkill -f "$T/" 2>/dev/null; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 F=0; ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; sleep 0.3; done; return 1; }
 pid() { $V ls --json | python3 -c 'import json,sys

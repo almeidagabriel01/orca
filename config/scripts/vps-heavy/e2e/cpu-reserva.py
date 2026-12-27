@@ -1,6 +1,7 @@
 """CPU na subida de job sem histórico: reserva, palpite do histórico e teto do mínimo garantido (só para quem não tem histórico).
 Uso: python3 cpu-reserva.py [caminho do vps-heavy]   (o script antigo falha no caso real). Sem carga, sem rede, sem tocar a fila real."""
 import json, os, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

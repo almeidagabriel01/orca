@@ -2,6 +2,7 @@
 os minutos que esperou. Falha se um que pode ir passar a ficar (a parcela cai) ou se um que tem de ficar passar a ir. Sem rede.
 Uso: python3 mac-repasse.py [caminho do vps-heavy]"""
 import json, os, runpy, subprocess, sys, tempfile
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

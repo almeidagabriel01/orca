@@ -7,7 +7,7 @@ export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s
 echo '{"brake":{"cgroup":false,"countOutside":false,"diskMinGB":0},"tune":{"strictAlone":true,"sessionMaxWaiting":0,"measureGraceS":3,"measureProveIdleS":3,"idleCaseS":4,"idleCaseFreeMB":100,"measureRx":"fakemeasure","strictRx":"lighthouse"}}' > $C/native.json
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $S/fake-brake.json
 echo 30000 > $S/fake-mem; echo 0.5 > $S/fake-cpu
-trap 'pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
+trap 'pkill -f "$T/" 2>/dev/null; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 F=0; ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; sleep 0.3; done; return 1; }
 J() { python3 - "$@" <<'PY'

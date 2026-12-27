@@ -2,6 +2,7 @@
 Processos reais, padrões de fábrica, contêiner de mentira (cgroup em pasta). Estado em pasta temporária, nunca a fila real.
 Uso: python3 medicao-script.py [caminho do vps-heavy]"""
 import json, os, shutil, signal, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "vps-heavy").resolve()

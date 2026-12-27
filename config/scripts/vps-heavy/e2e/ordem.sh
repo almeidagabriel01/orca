@@ -6,7 +6,7 @@ SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/s/con
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=0; C=$T/s/config; echo 1 > $C/max-jobs
 echo '{"tune":{"sessionMaxWaiting":0}}' > $C/native.json  # teto por sessão tem teste próprio; aqui todos vêm da mesma sessão
 echo '{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}' > $T/s/fake-brake.json
-trap 'pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
+trap 'pkill -f "$T/" 2>/dev/null; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 nap() { read -t $1 <> <(:); }
 until_() { for i in $(seq ${2:-100}); do eval "$1" && return 0; nap 0.2; done; return 1; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fi; }

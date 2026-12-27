@@ -1,5 +1,6 @@
 """Dono de contêiner só por prova, com o socket por job ligado (dono, retomada, faxina, queda) e desligado, o padrão (desligado, conta, troca). Docker de mentira (socket e CLI) e cgroup em pasta: nada real é tocado. Uso: python3 conteiner-dono.py [vps-heavy [parte]]; sem parte, roda todas, três por vez"""
 import http.server, json, os, pathlib, re, shutil, signal, socket, socketserver, subprocess, sys, tempfile, threading, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 SRC = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).parent.parent / "vps-heavy").resolve()
 PARTS = ("dono", "retomada", "faxina", "queda", "desligado", "conta", "troca"); PART = sys.argv[2] if len(sys.argv) > 2 else ""
 if not PART:
@@ -273,5 +274,5 @@ finally:
     for p in procs:
         if p.poll() is None: subprocess.run([str(V), "stop", str(p.pid)], env=ENV, capture_output=True, timeout=30)
     subprocess.run(["pkill", "-9", "-f", str(V)])
-    if not os.environ.get("KEEP"): shutil.rmtree(T, ignore_errors=True)
+    shutil.rmtree(T, ignore_errors=True)
     print(f"{PART}: falhas:", bad, flush=True); sys.exit(bool(bad))

@@ -77,7 +77,7 @@ mkdir -p $T/home/.local/bin $T/home/.cache/vps-heavy/config $T/home/.config/orca
 cp $D/../vps-heavy $T/home/.local/bin/
 printf '#!/bin/sh\nexec %s %s/out/cli/index.js "$@"\n' "$(command -v node)" "$R" > $T/orca-test; chmod +x $T/orca-test
 cp $D/lib.sh $D/serve.sh $T/; . $T/lib.sh
-trap 'stopserve TERM >/dev/null 2>&1; ssh $MAC "rm -rf ~/$MROOT ~/$MROOT-fora"' EXIT
+trap 'stopserve TERM >/dev/null 2>&1; ssh $MAC "rm -rf ~/$MROOT ~/$MROOT-fora"; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 git init -q -b main $T/work/repo; cd $T/work/repo; W=$T/work
 printf 'uname -s > host.out; uname -s\nexit ${1:-0}\n' > test.sh; echo host.out > .gitignore
 git add -A; git -c user.name=e2e -c user.email=e2e@example.invalid commit -qm e2e

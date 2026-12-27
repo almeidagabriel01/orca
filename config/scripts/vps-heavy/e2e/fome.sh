@@ -3,7 +3,7 @@
 set -u
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/bin $T/w $T/s/config; cp "$SRC" $T/bin/vps-heavy; V=$T/bin/vps-heavy
 export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0 VPS_HEAVY_UNKNOWN_GAP_S=20; cd $T/w; echo 9 > $T/s/config/max-jobs
-trap 'pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
+trap 'pkill -f "$T/" 2>/dev/null; [ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 nap() { read -t $1 <> <(:); }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1 ($($V ls | head -12 | cut -c1-200))"; fi; }
 echo '{"brake":{"enabled":false}}' > $T/s/config/native.json

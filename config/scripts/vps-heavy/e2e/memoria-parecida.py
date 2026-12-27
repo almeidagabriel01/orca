@@ -2,6 +2,7 @@
 Sem isso, um render novo entra com o palpite pequeno, usa muito mais e o swap para a fila.
 Uso: python3 memoria-parecida.py [caminho do vps-heavy]"""
 import importlib.util, json, os, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("cpu_reserva", Path(__file__).with_name("cpu-reserva.py"))

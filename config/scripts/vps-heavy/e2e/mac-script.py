@@ -2,6 +2,7 @@
 dentro dele são trocados, e quem fica diz ao dono como mudar. Sem rede: o `ssh` e o `uv` são falsos e o lado do Mac roda aqui.
 Uso: python3 mac-script.py [caminho do vps-heavy]"""
 import json, os, re, runpy, shutil, socket, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

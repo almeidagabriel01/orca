@@ -7,6 +7,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 import time
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()
@@ -206,6 +207,4 @@ exec sleep 120
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
-        try: main(Path(d))
-        finally:
-            for x in Path("/tmp").glob("vh-mac-livre-*"): subprocess.run(["rm", "-rf", str(x)])
+        main(Path(d))

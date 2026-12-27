@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import tempfile
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 import time
 
 SCRIPT = Path(__file__).resolve().parents[1] / "vps-heavy"

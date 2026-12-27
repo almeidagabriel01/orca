@@ -3,6 +3,7 @@ o que espera no Mac volta, o que já roda lá termina, e o pedido direto do dono
 Sem rede e sem Orca: o `ssh` falso roda o lado do Mac aqui, e o banco do perfil do Orca é de mentira.
 Uso: python3 mac-botao.py [caminho do vps-heavy]"""
 import json, os, runpy, shutil, signal, sqlite3, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 from mac_passada import passada
 
@@ -182,6 +183,6 @@ if __name__ == "__main__":
     try: main(t)
     finally:
         subprocess.run(["pkill", "-f", f"{t}"], capture_output=True)
-        subprocess.run(["rm", "-rf", str(t)])
+        shutil.rmtree(t, ignore_errors=True)
     print("FALHAS: " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     sys.exit(1 if FAILED else 0)

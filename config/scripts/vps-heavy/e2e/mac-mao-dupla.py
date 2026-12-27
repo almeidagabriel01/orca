@@ -2,7 +2,8 @@
 espera na fila do Mac volta à VPS quando ela tem vaga. No máximo uma ida e uma volta por job.
 Sem rede: o `ssh` falso roda o lado do Mac aqui, com o estado do "Mac" em outra pasta.
 Uso: python3 mac-mao-dupla.py [caminho do vps-heavy]"""
-import json, os, runpy, subprocess, sys, tempfile, time
+import json, os, runpy, shutil, subprocess, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 from mac_passada import passada
 
@@ -278,6 +279,6 @@ if __name__ == "__main__":
     try: main(t)
     finally:
         subprocess.run(["pkill", "-f", f"{t}"], capture_output=True)
-        subprocess.run(["rm", "-rf", str(t)])
+        shutil.rmtree(t, ignore_errors=True)
     print("FALHAS: " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     sys.exit(1 if FAILED else 0)

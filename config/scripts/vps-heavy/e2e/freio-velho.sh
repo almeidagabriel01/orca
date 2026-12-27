@@ -3,7 +3,7 @@
 # Uso: bash freio-velho.sh [caminho do vps-heavy]
 set -u
 SRC=${1:-$(dirname "$0")/../vps-heavy}; T=$(mktemp -d); mkdir -p $T/s/config; cp "$SRC" $T/vps-heavy; V=$T/vps-heavy
-export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0; trap 'rm -rf $T' EXIT
+export HEAVY_STATE_DIR=$T/s VPS_HEAVY_NATIVE=0; trap '[ -n "${KEEP:-}" ] || rm -rf $T' EXIT
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; F=1; fi; }; F=0
 state() { echo "{\"ts\":$(($(date +%s) - $1)),\"enabled\":true,\"over\":true,\"since\":1,\"why\":[\"CPU\"],\"paused\":[{\"pid\":999999999,\"at\":1}]}" > $T/s/config/brake-state.json; }
 state 1500

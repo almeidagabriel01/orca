@@ -4,7 +4,7 @@
 set -u
 D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); X=$(mktemp -d /tmp/vh-mac-tmp-XXXX); MAC=${MAC:-mac}; M=.cache/orca-offload-e2e-tmp
 V=${1:-$D/../vps-heavy}
-trap 'ssh $MAC "rm -rf ~/$M"; rm -rf $T $X' EXIT
+trap 'ssh $MAC "rm -rf ~/$M"; [ -n "${KEEP:-}" ] || rm -rf $T $X' EXIT
 g() { git -c user.name=e2e -c user.email=e2e@example.invalid "$@"; }
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FAILED=1; fi; }
 FAILED=0

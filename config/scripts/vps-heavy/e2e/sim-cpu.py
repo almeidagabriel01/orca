@@ -12,6 +12,7 @@ Trabalho sem disputa = mediana de cpu×durationS das execuções rc 0 anteriores
 Job sensível a tempo (--sensitive-rx, ou tune sensitiveRx do script) perde mais trabalho útil com a demanda acima dos núcleos (--thrash-sensitive).
 Grava fake-cpu, fake-load (carga de 1 min ≈ demanda total; --no-fake-load desliga) e fake-brake.json. overrun_pass roda de verdade; brake_pass não (pausaria pids reais)."""
 import argparse, collections, json, math, os, random, statistics, sys, tempfile, types
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 ap = argparse.ArgumentParser()

@@ -1,6 +1,7 @@
 """Regras aprendidas por condição: caso -> regra, minHits, espera na admissão. Sem carga, sem tocar a fila real.
 Uso: python3 regras.py [caminho do vps-heavy]"""
 import json, os, sys, tempfile, time
+import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
 SCRIPT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "vps-heavy").resolve()

@@ -18,7 +18,10 @@ import {
   cloudWorkerStartBlock,
   type CloudWorkerSettings
 } from '../../../../../../orchestration/workers/cloud/cloud-worker-admission'
-import { otherVendorBlock } from '../../../../../../orchestration/workers/cloud/cloud-worker-vendor-consent'
+import {
+  guestAskedBlock,
+  otherVendorBlock
+} from '../../../../../../orchestration/workers/cloud/cloud-worker-vendor-consent'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 
 export function refuseCloudWorker(
@@ -55,7 +58,10 @@ export async function requireCloudWorkerVendor(
 ): Promise<void> {
   const sessionId = sessionCallerOf(caller)?.sessionId
   const own = callerChatAgent(caller)
-  const block = sessionId && own ? await otherVendorBlock(sessionId, own, agent) : null
+  const block = sessionId
+    ? ((await guestAskedBlock(sessionId)) ??
+      (own ? await otherVendorBlock(sessionId, own, agent) : null))
+    : null
   if (block) {
     refuseCloudWorker(block.code, block.message)
   }

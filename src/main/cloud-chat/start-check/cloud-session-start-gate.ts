@@ -1,10 +1,14 @@
-import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
+import {
+  CLOUD_START_NEEDS_OWNER,
+  type CloudStartProblem
+} from '#shared/agent-launch/cloud/cloud-run-contract'
 import {
   agentSessionFailureFact,
   providerDiagnostic
 } from '#shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '#shared/agent-session/failures/agent-session-failure-words'
 import { isLegacyAgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { typedByGuest } from '#shared/agent-session/journal/agent-journal-typed-by'
 import { errorMessage } from '#shared/errors/error-message'
 import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -59,6 +63,9 @@ export async function cloudSessionStartRefusal(
   const fresh = asksForNewSession(message)
   if (!fresh && (await readCloudChatThread(host, sessionId)).url) {
     return null
+  }
+  if (typedByGuest(message.body)) {
+    return CLOUD_START_NEEDS_OWNER
   }
   const { cloudRun: run, accountChoice, accountHome, location } = record
   if (!run || !isLegacyAgentSessionAccountHome(accountHome)) {

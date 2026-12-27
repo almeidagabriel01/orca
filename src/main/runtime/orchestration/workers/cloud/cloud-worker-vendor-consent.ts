@@ -1,4 +1,5 @@
 import { cloudChatProvider, type CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import { typedByGuest } from '#shared/agent-session/journal/agent-journal-typed-by'
 import type { AgentJournalMessageItem } from '#shared/agent-session/journal/agent-session-journal-types'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { CloudWorkerBlock } from './cloud-worker-admission'
@@ -17,8 +18,32 @@ function typedByPerson(message: AgentJournalMessageItem): boolean {
     message.role === 'user' &&
     !message.from &&
     !message.origin &&
-    (typedBy?.by === 'host' || (typedBy?.by === 'device' && typedBy.own !== false))
+    (typedBy?.by === 'host' ||
+      (typedBy?.by === 'device' && typedBy.own !== false && !typedBy.guest))
   )
+}
+
+/** The last message of a teammate the agent is shared with starts nothing on the owner's account. */
+export async function guestAskedBlock(sessionId: string): Promise<CloudWorkerBlock | null> {
+  const reads = await getStructuredAgentSessionHost()?.journalReads(sessionId)
+  let last = { sequence: -1, guest: false }
+  await reads?.visitItems({ kinds: ['message'] }, (_id, sequence, body) => {
+    if (
+      body.kind === 'message' &&
+      body.role === 'user' &&
+      body.typedBy &&
+      sequence > last.sequence
+    ) {
+      last = { sequence, guest: typedByGuest(body) }
+    }
+  })
+  return last.guest
+    ? {
+        code: 'cloud_worker_needs_owner',
+        message:
+          'The last message came from a teammate, and only the owner of the account can start a cloud session. Do the task here without --cloud, or ask the owner.'
+      }
+    : null
 }
 
 /** An agent stays with its own vendor's cloud until the person names another one in the chat. The

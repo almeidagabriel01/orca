@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
+import type { AgentJournalTypedBy } from '#shared/agent-session/journal/agent-journal-typed-by'
+import { combinedQueueBody } from '../../native-chat/agent-session-journal/queued-messages/journal-domain-queue-batch-body'
 import { cloudStartSourcePath, takeCloudStartSource } from '../bridge/cloud-chat-start-source'
 import { cloudAccountKey } from './cloud-account-key'
 import { cloudSessionStartRefusal, withCloudStartGate } from './cloud-session-start-gate'
@@ -66,7 +68,11 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('the cloud start gate on a chat already in the cloud', () => {
   const dispatched = vi.fn(async (_input: unknown) => ({ state: 'admitted' as const }))
-  const send = async (consent: 'allowed' | 'denied', text: string) => {
+  const send = async (
+    consent: 'allowed' | 'denied',
+    text: string,
+    typedBy?: AgentJournalTypedBy
+  ) => {
     const runtime = {
       showRepo: async () => ({
         id: 'repo',
@@ -88,7 +94,7 @@ describe('the cloud start gate on a chat already in the cloud', () => {
     dispatched.mockClear()
     return adapter.dispatch({
       sessionId: 'chat',
-      body: { blocks: [{ type: 'text', text }] }
+      body: { blocks: [{ type: 'text', text }], typedBy }
     } as unknown as Parameters<typeof adapter.dispatch>[0])
   }
 
@@ -125,5 +131,34 @@ describe('the cloud start gate on a chat already in the cloud', () => {
       copyNeededPath: expect.stringContaining(join(root, 'cloud-chats'))
     })
     expect(ticket()).toBeNull()
+  })
+
+  it('starts no session for a teammate, who may still answer the running one', async () => {
+    const guest = { by: 'device', deviceId: 'theirs', own: true, guest: true } as const
+    const fresh = `${CLOUD_NEW_SESSION_PREFIX}fix it`
+    expect(JSON.stringify(await send('allowed', fresh, guest))).toContain('Only the owner')
+    expect(dispatched).not.toHaveBeenCalled()
+    expect(ticket()).toBeNull()
+    await send('allowed', 'the first one', guest)
+    expect(dispatched).toHaveBeenCalledTimes(1)
+    // Their chat's first message, once nothing runs there yet.
+    rmSync(join(root, 'cloud-chats', `${NATIVE_ID}.json`))
+    await send('allowed', 'fix it', guest)
+    expect(dispatched).not.toHaveBeenCalled()
+    // Sent together with the owner's own queued message, theirs still starts nothing.
+    const queued = (typedBy: AgentJournalTypedBy) => ({
+      body: {
+        kind: 'message' as const,
+        role: 'user' as const,
+        blocks: [{ type: 'text' as const, text: 'x' }],
+        typedBy
+      }
+    })
+    const both = combinedQueueBody([queued({ by: 'device', deviceId: 'phone' }), queued(guest)])
+    await send('allowed', 'fix it', both.typedBy)
+    expect(dispatched).not.toHaveBeenCalled()
+    // The owner's phone, signed in to another account of theirs, is no teammate.
+    await send('allowed', 'fix it', { by: 'device', deviceId: 'phone', own: false })
+    expect(dispatched).toHaveBeenCalledTimes(1)
   })
 })

@@ -6,6 +6,7 @@ import {
   homeTabListOf,
   selectsInList
 } from '../../../../../bots/team-share/teammate-rules'
+import { getStructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { withAttachPerson } from './structured-agent-session-create-tab-person'
 import { chatAuthorOf } from '../../../../../bots/team-share/bot-share-chats'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
@@ -76,7 +77,8 @@ export async function attachClientSuppliedLocation(
   params: z.infer<typeof AttachParams>,
   ctx: RpcContext
 ): Promise<unknown> {
-  refuseAgentCloudChat(ctx, params.agent)
+  const current = getStructuredAgentSessionHost()?.reads.sessionAgent(params.envelope.sessionId)
+  refuseAgentCloudChat(ctx, params.agent, current)
   const { host, attachParams } = await resolveClientSuppliedAttach(params, ctx)
   const workspaceId = attachParams.location.workspaceId
   const person = callerTabPerson(ctx.callerScope)

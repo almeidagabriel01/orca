@@ -104,6 +104,10 @@ export type AgentSessionCloudStatus = {
   accountProblem?: 'cloud_account_not_connected' | 'cloud_account_changed'
 }
 
+/** Shown to a teammate on a shared agent, whose message would start a session. */
+export const CLOUD_START_NEEDS_OWNER =
+  'Only the owner of the account can start a cloud session. Ask them to send the first message'
+
 export const CLOUD_START_ERROR_CODES = [
   'cloud_account_not_connected',
   'cloud_account_changed',
@@ -194,3 +198,17 @@ export type CloudBringBackResult =
       /** The files that are in the way. */
       paths?: string[]
     }
+
+/** Whether a session has a result to bring: it exists, Orca can read it, and it isn't at work or
+ *  waiting for an answer. */
+export function cloudResultCanCome(summary: {
+  status: string | null
+  cloud?: AgentSessionCloudStatus
+}): boolean {
+  const { status, cloud } = summary
+  return (
+    status === 'idle' &&
+    cloud?.url !== undefined &&
+    (cloud.readState === undefined || cloud.readState === 'done' || cloud.readState === 'failed')
+  )
+}

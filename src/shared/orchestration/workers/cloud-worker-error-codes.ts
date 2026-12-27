@@ -8,6 +8,7 @@ export const CLOUD_WORKER_ERROR_CODES = [
   'cloud_worker_needs_chat',
   'cloud_worker_limit',
   'cloud_worker_other_vendor',
+  'cloud_worker_needs_owner',
   'cloud_worker_unsupported',
   'cloud_chat_not_a_worker',
   ...CLOUD_START_ERROR_CODES

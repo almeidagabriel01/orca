@@ -255,7 +255,8 @@ export function MobileNativeChatOverlayContent({
     computer: hostName ?? t('cloudRun.chat.thisComputer', 'this computer'),
     workspace:
       worktreePath?.split(/[\\/]/).pop() ?? t('cloudRun.chat.thisWorkspace', 'this workspace'),
-    send: (text) => void images.sendNativeChat(text)
+    // Words only: what is attached in the composer is for the person's next message.
+    send: (text) => void controller.handleNativeChatSend(text)
   })
   const chat = (
     <MobileNativeChatRowOverlaysHost

@@ -137,6 +137,7 @@ export const SimpleWorkspaceRow = memo(function SimpleWorkspaceRow(props: {
         : t('agents.sections.needYouCount_other', '{{count}} need you', { count: needing })
   const spokenBase = [
     name,
+    inCloud ? 'Claude Cloud' : null,
     item.unread ? t('agents.list.unread', 'Unread') : null,
     item.linkedPR
       ? t('homeWorkspaces.simple.pullRequest', 'Pull request {{state}}', {

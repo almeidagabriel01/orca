@@ -209,6 +209,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
       repoRuntime.cloudRunsSupported &&
       !group &&
       !folderLaunch &&
+      selectedRepoIsGit &&
       groupPick.pickedName == null &&
       bridge != null &&
       isMobileTuiAgentEnabled('claude', runtime.runtimeSettings?.disabledTuiAgents),
@@ -389,6 +390,8 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
                 onOpenWorkspace: () => {
                   const created = cloud.pending?.created
                   if (created) {
+                    // The note went with this workspace, so the next form starts without it.
+                    setNote('')
                     onClose()
                     onCreated(
                       created.worktreeId,

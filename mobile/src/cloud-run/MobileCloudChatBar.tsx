@@ -28,6 +28,7 @@ export function MobileCloudChatBar({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={{ top: 2, bottom: 2 }}
       style={({ pressed }) => [styles.button, disabled && styles.disabled, pressed && pressedStyle]}
     >
       <Icon size={16} strokeWidth={2} color={colors.textPrimary} />

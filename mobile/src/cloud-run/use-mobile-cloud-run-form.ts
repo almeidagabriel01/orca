@@ -30,7 +30,6 @@ export type CloudStartState =
 /** A workspace that exists while its cloud chat doesn't yet. */
 export type CloudPendingChat = {
   created: CreatedWorkspace
-  draft?: string
   /** Kept while the reply was lost, so the retry is the same create. */
   params?: StructuredAgentSessionCreateParams
   error: string
@@ -56,7 +55,8 @@ export function useMobileCloudRunForm(args: {
 }) {
   const { client, available, target } = args
   const [picked, setPicked] = useState(false)
-  const on = picked && available
+  // No target is an SSH checkout or none yet: the row stays offered, and picking it moves to a usable one.
+  const on = picked && available && target !== null
   const [launch, setLaunch] = useState<{ model?: string; effort?: string }>({})
   const [runSetup, setRunSetup] = useState(false)
   const [tick, setTick] = useState(0)
@@ -121,10 +121,7 @@ export function useMobileCloudRunForm(args: {
   }
 
   /** The second step. True once the chat is made; else `pending` says what exists and why. */
-  async function startChat(
-    created: CreatedWorkspace,
-    draft?: string
-  ): Promise<{ sessionId: string } | null> {
+  async function startChat(created: CreatedWorkspace): Promise<{ sessionId: string } | null> {
     if (!client) {
       return null
     }
@@ -139,19 +136,19 @@ export function useMobileCloudRunForm(args: {
     if (result.kind !== 'created') {
       setPending({
         created,
-        draft,
-        ...(result.kind === 'unknown' ? { params } : {}),
+        // After one lost reply the chat may exist, so even a refusal keeps the same create.
+        ...(result.kind === 'unknown' || held?.params ? { params } : {}),
         error: result.message
       })
       return null
     }
     setPending(null)
-    if (draft) {
+    if (created.draft) {
       await seedMobileCreatedChatDraft(
         args.hostId,
         created.worktreeId,
         agentSessionRowId(result.sessionId),
-        draft
+        created.draft
       )
     }
     return { sessionId: result.sessionId }
@@ -173,7 +170,9 @@ export function useMobileCloudRunForm(args: {
     on,
     setOn: (next: boolean) => {
       setPicked(next)
-      setPending(null)
+      if (!next) {
+        setPending(null)
+      }
     },
     state,
     recheck: () => setTick((current) => current + 1),

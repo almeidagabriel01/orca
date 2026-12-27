@@ -117,14 +117,10 @@ export function useNewWorkspaceCreateSubmit(args: {
   })
 
   /** Opens the created workspace; in the cloud, only once its chat exists. */
-  async function open(
-    created: CreatedWorkspace,
-    notice?: CreatedWorkspaceWarning,
-    draft?: string
-  ): Promise<void> {
+  async function open(created: CreatedWorkspace, notice?: CreatedWorkspaceWarning): Promise<void> {
     if (args.cloud?.on) {
       setCreating(true)
-      const started = await args.cloud.startChat(created, draft)
+      const started = await args.cloud.startChat(created)
       setCreating(false)
       if (!started) {
         args.transitionDrawer('form')
@@ -173,7 +169,7 @@ export function useNewWorkspaceCreateSubmit(args: {
       const cloud = args.cloud?.on ? args.cloud : undefined
       if (cloud?.pending) {
         // The workspace is there: only its chat is asked for again.
-        await open(cloud.pending.created, undefined, cloud.pending.draft)
+        await open(cloud.pending.created)
         return
       }
       if (args.sshGate.requiresConnection) {
@@ -324,7 +320,13 @@ export function useNewWorkspaceCreateSubmit(args: {
       if (presenting()) {
         triggerSuccess()
       }
-      const { setupTrustMismatch: mismatch, ...created } = result
+      const { setupTrustMismatch: mismatch, ...made } = result
+      // A linked task's link waits in the chat's composer, as an agent's own launch drafts it.
+      const draft =
+        selection?.kind === 'work-item'
+          ? toTaskItem(selection.item, createRepoId).source.url?.trim()
+          : undefined
+      const created = { ...made, ...(cloud && draft ? { draft } : {}) }
       if (mismatch) {
         // The host skipped setup because the created branch's differs from what was approved.
         setupTrust.ask({
@@ -338,12 +340,7 @@ export function useNewWorkspaceCreateSubmit(args: {
         })
         return
       }
-      // A linked task's link waits in the chat's composer, as an agent's own launch drafts it.
-      const draft =
-        selection?.kind === 'work-item'
-          ? toTaskItem(selection.item, createRepoId).source.url?.trim()
-          : undefined
-      await open(created, undefined, draft || undefined)
+      await open(created)
     } catch (error) {
       // A lost create reply may still have created it; an earlier read's can't have.
       showCreateError(

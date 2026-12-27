@@ -1,6 +1,6 @@
 // What a cloud chat adds to the chat screen: the bar over the composer, and under the transcript the
 // notice about a session Orca can't follow, or the result being brought back.
-import { useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 import { AlertCircle } from 'lucide-react-native'
 import { isCloudChatAgent } from '../../../src/shared/agent-launch/cloud/cloud-chat-agent'
 import type { CloudBringBackResult } from '../../../src/shared/agent-launch/cloud/cloud-run-contract'
@@ -61,6 +61,9 @@ export function useMobileCloudChat({
   })
   const [brought, setBrought] = useState<({ sessionId: string } & Brought) | null>(null)
   const [waitedFor, setWaitedFor] = useState<number | null>(null)
+  // A second tap while applying would answer "workspace changed" over the first one's success.
+  const inFlight = useRef(false)
+  const [applying, setApplying] = useState(false)
   if (!inCloud) {
     return undefined
   }
@@ -70,9 +73,11 @@ export function useMobileCloudChat({
   const held = brought?.sessionId === sessionId ? brought : null
 
   async function bring(apply?: string): Promise<void> {
-    if (!client || !sessionId || held?.kind === 'busy') {
+    if (!client || !sessionId || inFlight.current) {
       return
     }
+    inFlight.current = true
+    setApplying(apply !== undefined)
     // Kept while applying, so the card doesn't vanish under the finger.
     if (!apply) {
       setBrought({ sessionId, kind: 'busy' })
@@ -83,6 +88,9 @@ export function useMobileCloudChat({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       setBrought({ sessionId, kind: 'error', message })
+    } finally {
+      inFlight.current = false
+      setApplying(false)
     }
   }
 
@@ -154,6 +162,7 @@ export function useMobileCloudChat({
             actions: [
               {
                 label: t('cloudRun.result.apply', 'Apply changes'),
+                pending: applying,
                 onPress: () => void bring(shown)
               }
             ],
@@ -203,8 +212,11 @@ export function useMobileCloudChat({
         },
         {
           label: t('cloudRun.chat.askUpdate', 'Ask for an update'),
-          onPress: () =>
+          // Once: each message interrupts what is running.
+          onPress: () => {
+            setWaitedFor(since)
             send(t('cloudRun.chat.updateRequest', 'Give me a short update on where you are.'))
+          }
         }
       ]
     })

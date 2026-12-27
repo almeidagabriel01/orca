@@ -31,7 +31,11 @@ import {
   supportsCloudChatLocation
 } from '../../../cloud-chat/launch/cloud-chat-bridge-launch'
 import { resolveClaudeCloudAccountHome } from './claude-cloud-account-home'
-import { isCloudChatAgent, type CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import {
+  cloudChatProvider,
+  isCloudChatAgent,
+  type CloudChatAgent
+} from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { supportsAcpStructuredLocation } from '../../../acp/session/acp-structured-location-support'
 import { PI_RPC_RUNTIME_METADATA } from '../../../pi/rpc-runtime-metadata'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
@@ -264,15 +268,17 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
         )
     }
   },
-  ...ACP_LAUNCH_SPECS.filter((spec) => !isCloudChatAgent(spec.agent) || hostRunsCloudChats()).map(
-    (spec): StructuredAgentRuntimeCatalogEntry => ({
-      kind: 'acp',
-      metadata: isCloudChatAgent(spec.agent)
-        ? cloudChatMetadata(spec, spec.agent)
-        : acpMetadata(spec),
-      spec
-    })
-  )
+  ...ACP_LAUNCH_SPECS.filter(
+    (spec) =>
+      !isCloudChatAgent(spec.agent) ||
+      (hostRunsCloudChats() && cloudChatProvider(spec.agent).offered)
+  ).map((spec): StructuredAgentRuntimeCatalogEntry => ({
+    kind: 'acp',
+    metadata: isCloudChatAgent(spec.agent)
+      ? cloudChatMetadata(spec, spec.agent)
+      : acpMetadata(spec),
+    spec
+  }))
 ]
 
 export const STRUCTURED_AGENT_RUNTIME_METADATA: readonly StructuredAgentRuntimeMetadata[] =

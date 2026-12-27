@@ -1,3 +1,5 @@
+import { CLOUD_START_ERROR_CODES } from '#shared/agent-launch/cloud/cloud-run-contract'
+
 /** Why a cloud worker was not started. Each reaches the CLI as its own code. */
 export const CLOUD_WORKER_ERROR_CODES = [
   'cloud_worker_nested',
@@ -9,7 +11,8 @@ export const CLOUD_WORKER_ERROR_CODES = [
   'cloud_worker_unsupported',
   'cloud_worker_no_repository',
   'cloud_worker_commit_not_pushed',
-  'cloud_chat_not_a_worker'
+  'cloud_chat_not_a_worker',
+  ...CLOUD_START_ERROR_CODES
 ] as const
 
 export type CloudWorkerErrorCode = (typeof CLOUD_WORKER_ERROR_CODES)[number]

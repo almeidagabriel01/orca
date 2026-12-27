@@ -32,13 +32,6 @@ export const claudeInCloud = defineFixture({
   render: () => <ComposerFrame agent="claude-cloud" />
 })
 
-/** Codex can't send file changes back from its cloud, so its text differs. */
-export const codexInCloud = defineFixture({
-  width: 420,
-  interact: openMenu,
-  render: () => <ComposerFrame agent="codex-cloud" />
-})
-
 /** An agent whose vendor runs no chats for Orca offers no choice. */
 export const noCloud = defineFixture({
   width: 420,

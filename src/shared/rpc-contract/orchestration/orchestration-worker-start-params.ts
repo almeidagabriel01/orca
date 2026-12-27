@@ -45,6 +45,8 @@ export const WorkerStartParams = lazyZodSchema(() =>
       account: OptionalString,
       /** Runs the worker in the agent's own cloud; the value says why, for the person watching. */
       cloud: z.string().trim().min(1, 'Say why this runs in the cloud').max(300).optional(),
+      /** With `--cloud`: the caller saw `cloud_commits_not_pushed` and starts anyway. */
+      acceptUnpushed: z.literal(true).optional(),
       model: OptionalWorkerLaunchPreference,
       effort: OptionalWorkerLaunchPreference,
       /** `--surface`: chat or terminal for this start, over the host's default for new agent tabs. */

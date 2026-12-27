@@ -1,6 +1,8 @@
 export type ClaudeCloudRow =
   | { kind: 'person' | 'claude'; text: string; cut: boolean }
   | { kind: 'call'; tool: string; text: string }
+  /** What a tool answered. Only bringing a result back reads it. */
+  | { kind: 'output'; text: string; cut: boolean }
   | { kind: 'ended' | 'stopped' | 'other' }
 
 export type ClaudeCloudPage = {

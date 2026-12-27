@@ -1,3 +1,4 @@
+import { isAgentSessionCloudRun } from '../../../agent-launch/cloud/cloud-run-contract'
 /** Decode stored Claude/Codex typed handles and legacy leases without changing what older builds can read. */
 
 import { isAgentSessionCloudWorkers } from './agent-session-person-choices'
@@ -108,6 +109,7 @@ export function decodePersistedAgentSessionRecord<L extends PersistedAgentSessio
     asyncQuestionsSkippedThrough: skipped,
     continuedTo: storedContinuedTo,
     cloudWorkers,
+    cloudRun,
     pendingProviderSwitch: _retiredPendingProviderSwitch,
     ...rest
   }: typeof record & { pendingProviderSwitch?: unknown } = record
@@ -131,6 +133,7 @@ export function decodePersistedAgentSessionRecord<L extends PersistedAgentSessio
       ...(continuedTo ? { continuedTo } : {}),
       ...(typeof skipped === 'string' && skipped ? { asyncQuestionsSkippedThrough: skipped } : {}),
       ...(isAgentSessionCloudWorkers(cloudWorkers) ? { cloudWorkers } : {}),
+      ...(isAgentSessionCloudRun(cloudRun) ? { cloudRun } : {}),
       providerHandleChain,
       lease: { ...lease, deathEvidence: decodeDeathEvidence(lease.deathEvidence) }
     },

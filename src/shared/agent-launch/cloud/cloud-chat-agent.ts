@@ -10,6 +10,8 @@ export type CloudChatProvider = {
   returnsChanges: boolean
   /** Its CLI can stop a running turn. */
   stopsTurns: boolean
+  /** Orca starts chats there. */
+  offered: boolean
 }
 
 /** Agents whose chats run in the vendor's own cloud. Each is its own chat provider, since a chat's
@@ -19,14 +21,16 @@ const CLOUD_CHAT_PROVIDERS = {
     localAgent: 'claude',
     label: 'Claude Cloud',
     returnsChanges: true,
-    stopsTurns: false
+    stopsTurns: false,
+    offered: true
   },
   // It edits its own copy, but its pushes are refused and the CLI can't fetch the diff.
   'codex-cloud': {
     localAgent: 'codex',
     label: 'Codex Cloud',
     returnsChanges: false,
-    stopsTurns: true
+    stopsTurns: true,
+    offered: false
   }
 } as const satisfies Record<string, CloudChatProvider>
 
@@ -45,7 +49,12 @@ export function cloudChatProvider(agent: CloudChatAgent): CloudChatProvider {
 
 /** The agent that runs the same chats in its vendor's cloud, if Orca can start them there. */
 export function cloudChatAgentFor(agent: string): CloudChatAgent | null {
-  return CLOUD_CHAT_AGENTS.find((id) => CLOUD_CHAT_PROVIDERS[id].localAgent === agent) ?? null
+  return (
+    CLOUD_CHAT_AGENTS.find((id) => {
+      const { localAgent, offered } = CLOUD_CHAT_PROVIDERS[id]
+      return offered && localAgent === agent
+    }) ?? null
+  )
 }
 
 /** The agent whose Command, environment, account and name a chat uses: a cloud chat's are those of

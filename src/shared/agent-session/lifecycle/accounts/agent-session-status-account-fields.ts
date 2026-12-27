@@ -1,3 +1,4 @@
+import type { AgentSessionCloudStatus } from '../../../agent-launch/cloud/cloud-run-contract'
 import type { AgentSessionStatusPermissionFields } from '../../options/permissions/agent-session-status-permission-fields'
 
 /** Account fields of an agent session status summary. */
@@ -14,6 +15,8 @@ export type AgentSessionStatusAccountFields = {
   /** The chat runs on the host program's own login, which the sign-in method saved in Orca
    *  doesn't change (an Antigravity chat on agy's own home). Absent from older hosts. */
   ownLogin?: true
+  /** Only a cloud chat has one. Absent from older hosts. */
+  cloud?: AgentSessionCloudStatus
 }
 
 /** Permission and account fields a status summary carries. */

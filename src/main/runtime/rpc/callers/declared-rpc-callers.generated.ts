@@ -129,6 +129,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
     phone: 'refused',
     teammate: { class: 'scoped', hostWindow: 'none' }
   },
+  'agentSession.bringBack': { phone: 'execution-host', teammate: 'refused' },
   'agentSession.cancel': {
     phone: 'execution-host',
     teammate: { class: 'scoped', hostWindow: 'none' }
@@ -141,6 +142,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
     phone: 'execution-host',
     teammate: { class: 'scoped', hostWindow: 'none' }
   },
+  'agentSession.cloudStartCheck': { phone: 'execution-host', teammate: 'refused' },
   'agentSession.commands': {
     phone: 'execution-host',
     teammate: { class: 'scoped', hostWindow: 'none' }
@@ -323,6 +325,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
     phone: 'execution-host',
     teammate: { class: 'scoped', hostWindow: 'none' }
   },
+  'agentSession.setCloudCopyConsent': { phone: 'execution-host', teammate: 'refused' },
   'agentSession.setCloudWorkers': { phone: 'refused', teammate: 'refused' },
   'agentSession.setOption': {
     phone: 'execution-host',

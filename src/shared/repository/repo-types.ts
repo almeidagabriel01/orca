@@ -1,3 +1,4 @@
+import type { CloudCopyConsent } from '../agent-launch/cloud/cloud-run-contract'
 import type { ProjectAgentLaunchDefaults } from '../agent-launch/choices/project-agent-launch-defaults'
 import type { DictationTerm } from '../speech/dictation/dictation-dictionary'
 import type { RepoIcon } from './appearance/repo-icon'
@@ -79,6 +80,8 @@ export type Repo = {
   forkSyncMode?: ForkSyncMode
   /** Whether Orca pre-trusts this repo's worktrees for agents. Absent means undecided: desktop launches ask once. */
   agentWorkspaceTrust?: AgentWorkspaceTrustDecision
+  /** Set only by a person's answer, never by a project update. */
+  cloudCopyConsent?: CloudCopyConsent
   /** Canonical identity for the repo remote Orca should use for provider-level grouping. */
   gitRemoteIdentity?: GitRemoteIdentity | null
   /** Controls whether worktrees Orca did not create appear in the sidebar. */

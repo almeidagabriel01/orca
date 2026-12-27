@@ -178,6 +178,11 @@ describe.runIf(process.platform !== 'win32')('a result on a branch', () => {
     expect(result).toMatchObject({ kind: 'branch', name: 'claude/task', applied: false })
     expect(result).toMatchObject({ files: 2, added: 2, removed: 1, base: start })
     unchanged()
+    // The diff viewer shows one commit against its parent: it must hold the whole branch.
+    if (result.kind === 'branch') {
+      expect(git(work, 'rev-parse', `${result.preview}^`)).toBe(start)
+      expect(git(work, 'diff', '--name-only', start, result.preview)).toBe('a.txt\nnew.txt')
+    }
 
     const tip = git(cloud, 'rev-parse', 'HEAD')
     await expect(bring('github', rows, tip)).resolves.toMatchObject({ applied: true })

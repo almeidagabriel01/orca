@@ -157,21 +157,21 @@ export type CloudBringBackRefusal =
   /** The result is no longer the one the person looked at. */
   | 'result_changed'
 
-/** `base` is the workspace's commit the result was checked against: a diff viewer compares it with
- *  the branch's `commit` or the patch's `preview`. */
+/** `base` is the workspace's commit the result was checked against. `preview` is a commit on no
+ *  branch, holding the whole result with `base` as its parent, for a diff viewer. */
 type CloudChanges = {
   files: number
   added: number
   removed: number
   applied: boolean
   base: string
+  preview: string
 }
 
 /** `agentSession.bringBack`. It only shows the result, unless `apply` names the one shown: the
  *  branch's `commit` or the patch's `sha256`. */
 export type CloudBringBackResult =
-  /** `preview` is a commit on no branch, holding the workspace with the patch applied. */
-  | ({ kind: 'patch'; sha256: string; preview: string } & CloudChanges)
+  | ({ kind: 'patch'; sha256: string } & CloudChanges)
   | ({ kind: 'branch'; name: string; commit: string } & CloudChanges)
   | {
       kind: 'refused'

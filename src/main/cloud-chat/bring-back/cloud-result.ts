@@ -19,6 +19,7 @@ import {
 import {
   changesBetween,
   gitIn,
+  previewCommit,
   succeeds,
   uncommittedPaths,
   unsafePath,
@@ -72,7 +73,8 @@ async function bringBranch(
   if (changes.unsafe.length > 0) {
     return refused('unsafe', { branch, paths: changes.unsafe.slice(0, MAX_PATHS) })
   }
-  const result = { kind: 'branch' as const, name, commit, base, ...counts(changes) }
+  const preview = await previewCommit(git, `${commit}^{tree}`, base)
+  const result = { kind: 'branch' as const, name, commit, preview, base, ...counts(changes) }
   if (apply === undefined) {
     return { ...result, applied: false }
   }
@@ -146,19 +148,7 @@ async function bringPatch(
   if (!(await onWorkspace('--index', '--check'))) {
     return refused('does_not_apply')
   }
-  // Only the diff viewer reads this commit; git drops it in time.
-  const author = { NAME: 'Orca', EMAIL: 'orca@localhost' }
-  const preview = (
-    await git(['commit-tree', tree, '-p', base, '-m', 'Cloud result'], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: author.NAME,
-        GIT_AUTHOR_EMAIL: author.EMAIL,
-        GIT_COMMITTER_NAME: author.NAME,
-        GIT_COMMITTER_EMAIL: author.EMAIL
-      }
-    })
-  ).trim()
+  const preview = await previewCommit(git, tree, base)
   const result = { kind: 'patch' as const, sha256, preview, base, ...counts(changes) }
   if (apply === undefined) {
     return { ...result, applied: false }

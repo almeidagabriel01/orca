@@ -66,3 +66,18 @@ export async function uncommittedPaths(git: GitRun): Promise<string[]> {
   const status = await git(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'])
   return fields(status).map((entry) => entry.slice(3))
 }
+
+const PREVIEW_AUTHOR = {
+  GIT_AUTHOR_NAME: 'Orca',
+  GIT_AUTHOR_EMAIL: 'orca@localhost',
+  GIT_COMMITTER_NAME: 'Orca',
+  GIT_COMMITTER_EMAIL: 'orca@localhost'
+}
+
+/** A commit no branch holds, `tree` on `base`: the diff viewer reads it, and git drops it in time. */
+export async function previewCommit(git: GitRun, tree: string, base: string): Promise<string> {
+  const commit = await git(['commit-tree', tree, '-p', base, '-m', 'Cloud result'], {
+    env: { ...process.env, ...PREVIEW_AUTHOR }
+  })
+  return commit.trim()
+}

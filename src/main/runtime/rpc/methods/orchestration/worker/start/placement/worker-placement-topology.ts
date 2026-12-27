@@ -138,7 +138,7 @@ export async function createStructuredWorkerSessionForWorktree(args: {
   runtime: OrcaRuntimeService
   worktreeId: string
   agent: TuiAgent
-  /** Runs the chat in this agent's cloud, which takes none of the options below. */
+  /** Runs the chat in this agent's cloud, which takes only the model and effort below. */
   cloudAgent?: CloudChatAgent
   dispatchId: string
   parentPermission: CoordinatorChatPermission | undefined
@@ -174,7 +174,9 @@ export async function createStructuredWorkerSessionForWorktree(args: {
           [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: savedChatPermissionMode(support, inheritedMode)
         }
       : selection
-  const options = args.cloudAgent ? undefined : localOptions
+  const options = args.cloudAgent
+    ? selection && supportedStructuredSeedOptions(args.cloudAgent, selection)
+    : localOptions
   const seeded = account && !args.cloudAgent ? { ...options, ...account } : options
   const created = await createStructuredWorkerSession({
     runtime: args.runtime,

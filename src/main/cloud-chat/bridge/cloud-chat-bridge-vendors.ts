@@ -10,6 +10,9 @@ export type CloudChatProgram = {
   prefixArgs: readonly string[]
   cwd: string
   env: NodeJS.ProcessEnv
+  /** For a new conversation; empty or absent leaves the vendor's own default. */
+  model?: string
+  effort?: string
 }
 
 type CloudChatVendor = (program: CloudChatProgram, stateDirectory: string) => StartCloudChatTurn

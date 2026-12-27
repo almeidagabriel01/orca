@@ -69,7 +69,7 @@ class ClaudeCloudTurn {
   private newsAt: number | null = null
 
   constructor(
-    private readonly program: ClaudeCloudProgram & { cwd: string; readerCwd: string },
+    private readonly program: Parameters<typeof startClaudeCloudTurn>[0],
     private readonly input: CloudChatTurnInput,
     private readonly signal: AbortSignal
   ) {}
@@ -240,7 +240,12 @@ class ClaudeCloudTurn {
 }
 
 export function startClaudeCloudTurn(
-  program: ClaudeCloudProgram & { cwd: string; readerCwd: string }
+  program: ClaudeCloudProgram & {
+    cwd: string
+    readerCwd: string
+    model?: string
+    effort?: string
+  }
 ): StartCloudChatTurn {
   return (input) => {
     const stopping = new AbortController()

@@ -143,7 +143,7 @@ export function WorktreeCardTitleStatus({
             />
           )}
         </span>
-      ) : !moved && !status.offline && status.cloudUnreadable ? (
+      ) : !status.offline && status.cloudUnreadable ? (
         <UnreadableCloudMark />
       ) : !moved && (!status.offline || (status.showStatus && status.vmState)) ? (
         <LiveTitleTime exceptions={status.exceptions} at={status.at} />

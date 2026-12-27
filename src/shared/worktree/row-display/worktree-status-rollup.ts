@@ -36,7 +36,10 @@ export function createAgentPaneActivityFlags(): AgentPaneActivityFlags {
 
 export function applyAgentPaneActivityFlags(
   flags: AgentPaneActivityFlags,
-  entry: Pick<AgentStatusEntry, 'state' | 'workingMode' | 'interrupted' | 'mainAgent'>
+  entry: Pick<
+    AgentStatusEntry,
+    'state' | 'workingMode' | 'interrupted' | 'mainAgent' | 'cloudUnreadable'
+  >
 ): void {
   const mark = agentVerdictDisplayMark(entry)
   if (entry.state === 'blocked' || entry.state === 'waiting') {
@@ -45,7 +48,8 @@ export function applyAgentPaneActivityFlags(
   // Keep main-agent failure alongside a subagent’s question so it remains visible after the question clears.
   switch (mark) {
     case 'failed':
-      flags.hasFailed = true
+      // Orca failed to read it; the cloud session itself may be fine.
+      flags.hasFailed ||= !entry.cloudUnreadable
       return
     case 'interrupted':
       flags.hasInterrupted = true

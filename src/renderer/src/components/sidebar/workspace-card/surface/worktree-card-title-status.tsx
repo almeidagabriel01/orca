@@ -360,9 +360,7 @@ export function WorktreeCardTitleStatusProvider({
     ? null
     : ownWorktreeStatus === 'permission' && !signals.allSignals.some((s) => s.kind === 'needs')
       ? 'needs'
-      : ownWorktreeStatus === 'failed' &&
-          !cloudUnreadable &&
-          !signals.allSignals.some((s) => s.kind === 'failed')
+      : ownWorktreeStatus === 'failed' && !signals.allSignals.some((s) => s.kind === 'failed')
         ? 'failed'
         : childAttention
   const value = useMemo<TitleStatus>(

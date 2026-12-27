@@ -22,6 +22,7 @@ import type {
   CloudBringBackResult,
   CloudReadState
 } from '../../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import type { AgentSessionStatusSummary } from '../../../../../../shared/agent-session/agent-session-wire'
 import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { savedModelLabel } from '../../../../../../shared/agent-session/options/model-catalog/model-id-label'
 import { nativeChatSessionChoiceLabel } from '../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
@@ -29,7 +30,11 @@ import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtim
 import { NativeChatCloudResultCard } from './NativeChatCloudResultCard'
 
 /** View diff leaves this tab, and the result must still be here to apply on the way back. */
-const resultsBeingViewed = new Map<string, CloudBringBackResult>()
+const resultsBeingViewed = new Map<string, { result: CloudBringBackResult; turn: string }>()
+
+/** Tells one turn's answer from the next, also when the next one ran while the chat was closed. */
+const turnOf = (summary: AgentSessionStatusSummary | undefined): string =>
+  JSON.stringify([summary?.latestPrompt, summary?.lastAssistantMessage])
 
 export function NativeChatCloudRunDock({
   target,
@@ -56,12 +61,12 @@ export function NativeChatCloudRunDock({
   const summary = useSyncExternalStore(subscribe, () => feed.getSnapshot().get(sessionId))
   const worktree = useWorktreeById(worktreeId)
   const computer = useAppStore((state) => structuredAgentSessionTargetPlace(state, target, t))
-  const [result, setResult] = useState(() => resultsBeingViewed.get(sessionId) ?? null)
+  const [brought, setBrought] = useState(() => resultsBeingViewed.get(sessionId) ?? null)
   const [busy, setBusy] = useState(false)
   const cloud = summary?.cloud
   // A new turn outdates what was shown: its counts, its diff and its button go.
-  if (result && cloud?.readState === 'working') {
-    setResult(null)
+  if (brought && cloud && (cloud.readState === 'working' || brought.turn !== turnOf(summary))) {
+    setBrought(null)
   }
   if (!supported || !cloud) {
     return null
@@ -78,12 +83,12 @@ export function NativeChatCloudRunDock({
     setBusy(true)
     resultsBeingViewed.delete(sessionId)
     try {
-      setResult(
-        await callStructuredAgentSession<CloudBringBackResult>(target, 'agentSession.bringBack', {
-          sessionId,
-          ...(apply ? { apply } : {})
-        })
+      const result = await callStructuredAgentSession<CloudBringBackResult>(
+        target,
+        'agentSession.bringBack',
+        { sessionId, ...(apply ? { apply } : {}) }
       )
+      setBrought({ result, turn: turnOf(feed.getSnapshot().get(sessionId)) })
     } catch (error) {
       reportFailure('could not bring a result back', error)
     } finally {
@@ -100,8 +105,8 @@ export function NativeChatCloudRunDock({
         { target, worktreeId, worktreePath: worktree.path },
         preview
       )
-      if (result) {
-        resultsBeingViewed.set(sessionId, result)
+      if (brought) {
+        resultsBeingViewed.set(sessionId, brought)
       }
       appStoreActions.openCommitAllDiffs(
         worktreeId,
@@ -132,9 +137,9 @@ export function NativeChatCloudRunDock({
   return (
     <div className="native-chat-composer-gutter pt-2">
       <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-3">
-        {result ? (
+        {brought ? (
           <NativeChatCloudResultCard
-            result={result}
+            result={brought.result}
             computer={computer}
             workspace={worktree?.displayName ?? ''}
             busy={busy}

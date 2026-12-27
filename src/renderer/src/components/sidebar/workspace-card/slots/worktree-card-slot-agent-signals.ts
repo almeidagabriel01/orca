@@ -33,17 +33,13 @@ function projectSlotAgentLine(
 ) {
   const { presentation, dotStateOverride } = resolveRowProgramStatus(agent)
   const dotState = dotStateOverride ?? agentRowDisplayDotState(agent)
-  return {
+  const kind = classifySlotLine({
     dotState,
-    // An unreadable cloud session's last state proves nothing, so it never says Failed.
-    kind: agent.entry.cloudUnreadable
-      ? ('idle' as const)
-      : classifySlotLine({
-          dotState,
-          needsAttention: Boolean(presentation.attention),
-          unreadCompletion
-        })
-  }
+    needsAttention: Boolean(presentation.attention),
+    unreadCompletion
+  })
+  // Orca failed to read it; the cloud session itself may be fine.
+  return { dotState, kind: kind === 'failed' && agent.entry.cloudUnreadable ? 'idle' : kind }
 }
 
 /** `unread[i]` is the acknowledgement-based unread flag for `agents[i]` (`selectAgentRowsUnread`). */

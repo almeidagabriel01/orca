@@ -229,6 +229,7 @@ jobs:
             lentidao-leve.py
             mac-livre.py
             mac-espelho.py
+            mac-falta.py
             mac-grupo.py
             mac-mao-dupla.py
             mac-botao.py

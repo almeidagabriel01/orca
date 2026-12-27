@@ -28,6 +28,9 @@ import { nativeChatSessionChoiceLabel } from '../../../../../../shared/native-ch
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { NativeChatCloudResultCard } from './NativeChatCloudResultCard'
 
+/** View diff leaves this tab, and the result must still be here to apply on the way back. */
+const resultsBeingViewed = new Map<string, CloudBringBackResult>()
+
 export function NativeChatCloudRunDock({
   target,
   sessionId,
@@ -53,7 +56,7 @@ export function NativeChatCloudRunDock({
   const summary = useSyncExternalStore(subscribe, () => feed.getSnapshot().get(sessionId))
   const worktree = useWorktreeById(worktreeId)
   const computer = useAppStore((state) => structuredAgentSessionTargetPlace(state, target, t))
-  const [result, setResult] = useState<CloudBringBackResult | null>(null)
+  const [result, setResult] = useState(() => resultsBeingViewed.get(sessionId) ?? null)
   const [busy, setBusy] = useState(false)
   const cloud = summary?.cloud
   // A new turn outdates what was shown: its counts, its diff and its button go.
@@ -73,6 +76,7 @@ export function NativeChatCloudRunDock({
 
   const bringBack = async (apply?: string): Promise<void> => {
     setBusy(true)
+    resultsBeingViewed.delete(sessionId)
     try {
       setResult(
         await callStructuredAgentSession<CloudBringBackResult>(target, 'agentSession.bringBack', {
@@ -96,6 +100,9 @@ export function NativeChatCloudRunDock({
         { target, worktreeId, worktreePath: worktree.path },
         preview
       )
+      if (result) {
+        resultsBeingViewed.set(sessionId, result)
+      }
       appStoreActions.openCommitAllDiffs(
         worktreeId,
         worktree.path,

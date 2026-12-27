@@ -47,7 +47,8 @@ export function readClaudeCloudAnswer(stdout: string): ClaudeCloudEventsAnswer {
   const text = jsonList(answer, 'content')
     .map((part) => jsonField(part, 'text'))
     .join('')
-  if (jsonField(answer, 'isError') !== false) {
+  // Only a true one: a page the reader can't parse is refused below anyway.
+  if (jsonField(answer, 'isError') === true) {
     return refused(text || 'Claude Code couldn’t read the session.')
   }
   const page = readClaudeCloudPage(text)

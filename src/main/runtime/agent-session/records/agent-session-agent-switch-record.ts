@@ -32,6 +32,8 @@ export type AgentSessionAgentSwitch = {
   accountHome?: AgentSessionAccountHome
   /** Null: follow the host's selection. */
   accountChoice: string | null
+  /** Moving to the cloud: the login it may run on from now on. */
+  cloudRun?: AgentSessionRecord['cloudRun']
   pendingHandoff?: AgentSessionPendingHandoff
   /** Agent switches only: the old chain's Session History row ids, read on main because the agent
    *  metadata must stay out of the journal worker. Absent: the links' native ids. */
@@ -103,6 +105,7 @@ export function switchedAgentSessionRecord(
     stagedTargetSelection: _staged,
     pendingModelChange: _pendingModel,
     pendingHandoff: _pending,
+    cloudRun: _cloudRun,
     permissionMode,
     ...fresh
   } = withoutAgentSessionInstructionsKey(moved)
@@ -118,6 +121,7 @@ export function switchedAgentSessionRecord(
     ...fresh,
     provider: change.provider,
     ...(change.accountHome ? { accountHome: change.accountHome } : {}),
+    ...(change.cloudRun ? { cloudRun: change.cloudRun } : {}),
     ...(keepsMode
       ? { permissionMode }
       : needsChoice

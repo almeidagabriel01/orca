@@ -17,6 +17,7 @@ export type AgentSessionRecordIdentity = Pick<
   | 'provider'
   | 'accountHome'
   | 'options'
+  | 'cloudRun'
   | 'launchArgs'
   | 'launchDirectory'
   | 'forkedFrom'
@@ -45,6 +46,7 @@ export function agentSessionRecordIdentityFields(
     ...(Object.keys(options).length > 0 ? { options } : {}),
     ...(permissionMode ? { permissionMode } : {}),
     ...(isAgentChatAccountChoice(accountChoice) ? { accountChoice } : {}),
+    ...(identity.cloudRun ? { cloudRun: identity.cloudRun } : {}),
     ...(identity.launchArgs ? { launchArgs: [...identity.launchArgs] } : {}),
     // /clear retains its tab and launch directory.
     ...(identity.launchDirectory ? { launchDirectory: identity.launchDirectory } : {}),

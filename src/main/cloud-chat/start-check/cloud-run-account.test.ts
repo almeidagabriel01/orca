@@ -1,9 +1,32 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { delimiter, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import { decodePersistedAgentSessionRecord } from '#shared/agent-session/lifecycle/records/agent-session-record-stored-form'
+import { resolveAcpLaunchInvocation } from '../../acp/launch/acp-structured-launch-resolution'
+import { installClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import {
+  ClaudeProfileRouter,
+  type ClaudeProfileRouterSettings
+} from '../../claude-accounts/profiles/routing/claude-profile-router'
+import { installChatAccountSpentReader } from '../../claude-accounts/selection/claude-chat-account-choice'
+import { reserveRequestFor } from '../../native-chat/agent-session-wire/acquisition/structured-agent-session-attach'
+import { resolveProviderChildEnv } from '../../provider-process/provider-process-launch'
+import { foundAgentSessionRecord } from '../../runtime/agent-session/records/agent-session-record-founding'
+import { prepareStructuredAgentSessionCreateForWorktree } from '../../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
+import { StructuredAgentAccountHomes } from '../../runtime/session-tabs/chat/structured-session-account-home'
+import { withCloudChatBridge } from '../launch/cloud-chat-bridge-launch'
+import { CLOUD_CHAT_LAUNCH_SPECS } from '../launch/cloud-chat-launch-specs'
+import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
 import { cloudAccountKey } from './cloud-account-key'
 import { cloudRunAccountProblem } from './cloud-run-account-problem'
+
+// The code of a run is another check's business.
+vi.mock('./cloud-start-source', () => ({
+  cloudStartSource: async () => ({ ok: true, source: { source: 'github', commit: 'c0ffee' } })
+}))
 
 let home: string
 
@@ -15,6 +38,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  installClaudeProfileRouter(undefined)
+  installChatAccountSpentReader(undefined)
   vi.unstubAllEnvs()
   rmSync(home, { recursive: true, force: true })
 })
@@ -45,4 +70,267 @@ it('lets only the login a run started on touch it', async () => {
   expect(await check(work, 'a@example.test')).toBe('cloud_account_not_connected')
   rmSync(work, { recursive: true })
   expect(await check(work, 'a@example.test')).toBe('cloud_account_not_connected')
+})
+
+const saved = (id: string) => ({
+  id,
+  email: `${id}@example.test`,
+  organizationUuid: 'org',
+  authMethod: 'subscription-oauth' as const,
+  managedAuthPath: '/unused',
+  managedAuthRuntime: 'host' as const,
+  createdAt: 0,
+  updatedAt: 0,
+  lastAuthenticatedAt: 0
+})
+
+/** Accounts `a` and `b` and the computer's own login; the project defaults to `projectAccount`. */
+function setup(projectAccount: string | undefined, activeAccount: string | null) {
+  const settings: ClaudeProfileRouterSettings & { agentWorkspaceTrustEnabled: boolean } = {
+    claudeManagedAccounts: [saved('a'), saved('b')],
+    activeClaudeManagedAccountId: activeAccount,
+    activeClaudeManagedAccountIdsByRuntime: undefined,
+    agentStatusHooksEnabled: false,
+    disabledTuiAgents: [],
+    agentWorkspaceTrustEnabled: false
+  }
+  /** What a new run of Orca builds again from the saved settings. */
+  const start = () => {
+    const router = new ClaudeProfileRouter({
+      getSettings: () => settings,
+      dataRoot: join(home, 'orca'),
+      userHome: home,
+      env: {}
+    })
+    installClaudeProfileRouter(router)
+    return router
+  }
+  const router = start()
+  signIn(home, 'default@example.test')
+  signIn(router.accountHome('a'), 'a@example.test')
+  signIn(router.accountHome('b'), 'b@example.test')
+
+  const requireStore = () => ({ getSettings: () => settings })
+  const structuredAccountHomes = new StructuredAgentAccountHomes({
+    getAccounts: () => ({
+      getClaudeConfigDirectory: () => null,
+      prepareHostAgentLaunch: async () => undefined
+    }),
+    getCodexLaunchPreparer: () => null,
+    getCodexLaunchHomeReader: () => null,
+    requireStore,
+    launchEnv: () => ({}),
+    resolveWorktreePath: async () => home
+  } as never)
+  const location = {
+    executionHostId: 'local',
+    wslDistro: null,
+    workspaceId: 'p::/work/p',
+    workspaceKind: 'git-worktree'
+  } as const
+  const repo = {
+    id: 'p',
+    agentLaunchDefaults: projectAccount ? { agentAccounts: { claude: projectAccount } } : undefined
+  }
+  const runtime = {
+    requireStore,
+    showRepo: async () => repo,
+    structuredSessionLocations: { repoOf: async () => repo },
+    parts: { chatHost: { structuredAccountHomes, structuredAgentLaunchEnv: () => ({}) } },
+    resolveStructuredAgentSessionCreateIntent: async (input: { accountChoice?: string }) => ({
+      location,
+      provider: 'claude-cloud',
+      agent: 'claude-cloud',
+      runtimeKind: 'native',
+      accountHome: await structuredAccountHomes.resolverFor('claude-cloud', 'p', 'launch', home)!(
+        { launchEnv: {}, location },
+        undefined,
+        input.accountChoice
+      )
+    })
+  }
+  const host = {
+    deps: {
+      store: { getRecord: () => null, getOperationRow: () => null },
+      agents: { definition: () => null }
+    }
+  }
+
+  /** Creates a cloud chat as a person or a worker does, up to the record it is first saved with. */
+  const create = async (account?: string): Promise<AgentSessionRecord> => {
+    const prepared = await prepareStructuredAgentSessionCreateForWorktree({
+      runtime: runtime as never,
+      ensureHost: async () => host as never,
+      envelope: {
+        sessionId: 's1',
+        clientOperationId: 'op',
+        expectedRuntimeFence: null,
+        payloadFingerprint: 'print'
+      },
+      worktree: 'id:p::/work/p',
+      agent: 'claude-cloud',
+      caller: { callerKey: 'person' } as never,
+      atRest: true,
+      ...(account ? { options: { agentAccount: account } } : {})
+    })
+    const request = reserveRequestFor({
+      sessionId: 's1',
+      params: prepared.attachParams,
+      authority: { spawnToken: '', claimKeyId: 'k', handoffOperationId: null, probe: {} as never },
+      callerKey: 'person',
+      fingerprint: 'print',
+      now: 1
+    })
+    return foundAgentSessionRecord(request, { claimKeyId: 'k', now: 1 })
+  }
+  return { settings, router, start, create }
+}
+
+function restarted(record: AgentSessionRecord): AgentSessionRecord {
+  const stored: AgentSessionRecord = JSON.parse(JSON.stringify(record))
+  return decodePersistedAgentSessionRecord(stored).record
+}
+
+/** Opens the chat's bridge and runs a fake `claude` in it: the login that CLI would use. */
+async function runClaude(record: AgentSessionRecord): Promise<string> {
+  const bin = join(home, 'bin')
+  mkdirSync(bin, { recursive: true })
+  const claude = join(bin, 'claude')
+  writeFileSync(claude, '#!/bin/sh\ncat "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"\n')
+  chmodSync(claude, 0o755)
+  const spec = CLOUD_CHAT_LAUNCH_SPECS.find(({ agent }) => agent === 'claude-cloud')!
+  const open = withCloudChatBridge(
+    async (basis: { record: AgentSessionRecord }) => {
+      const { env, envToDelete } = await resolveAcpLaunchInvocation(
+        spec,
+        basis.record.accountHome,
+        {
+          resolveEnvironment: async () => ({
+            HOME: home,
+            PATH: [bin, process.env.PATH].join(delimiter),
+            ...(process.env.CLAUDE_CONFIG_DIR
+              ? { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR }
+              : {})
+          }),
+          resolveWorkingDirectory: async () => home,
+          homePath: home,
+          dataDirectory: ''
+        }
+      )
+      return { env, envToDelete, launch: { command: claude, prefixArgs: [], args: [] } }
+    },
+    'claude-cloud',
+    home
+  )
+  const { env, envToDelete, launch } = await open({ record })
+  expect(launch.args).toContain(`ORCA_CLOUD_ACCOUNT_KEY=${record.cloudRun?.accountKey}`)
+  const childEnv = resolveProviderChildEnv({ env, envToDelete }, process.env)
+  const state = JSON.parse(execFileSync(claude, { env: childEnv, encoding: 'utf8' }))
+  return state.oauthAccount.emailAddress
+}
+
+/** What bringing the result back asks, outside the bridge. */
+const bringBackProblem = (record: AgentSessionRecord) =>
+  cloudRunAccountProblem(
+    claudeCloudConfigDir((record.accountHome as { path: string }).path),
+    record.cloudRun!.accountKey
+  )
+
+// The fake CLI is a shell script, and cloud chats do not run on Windows.
+describe.skipIf(process.platform === 'win32')('the account of a cloud chat', () => {
+  it('stays the project’s through account switches and restarts', async () => {
+    const orca = setup('a', 'b')
+    const record = await orca.create()
+    expect(record).toMatchObject({
+      accountChoice: 'a',
+      accountHome: { path: orca.router.accountHome('a') },
+      cloudRun: {
+        account: { label: 'a', source: 'project' },
+        accountKey: keyOf('a@example.test'),
+        source: 'github',
+        commit: 'c0ffee'
+      }
+    })
+    expect(await runClaude(record)).toBe('a@example.test')
+
+    for (const active of ['a', null, 'b']) {
+      orca.settings.activeClaudeManagedAccountId = active
+      orca.start()
+      const again = restarted(record)
+      expect(again.cloudRun).toEqual(record.cloudRun)
+      expect(await runClaude(again)).toBe('a@example.test')
+      expect(await bringBackProblem(again)).toBeNull()
+    }
+  })
+
+  it('never falls to another account when the project’s can’t run', async () => {
+    const orca = setup('a', 'b')
+    const record = await orca.create()
+    // At its limit it still is the project's account: the vendor says so there.
+    installChatAccountSpentReader(() => true)
+    expect((await orca.create()).accountChoice).toBe('a')
+
+    rmSync(join(orca.router.accountHome('a'), '.claude.json'))
+    await expect(orca.create()).rejects.toMatchObject({
+      code: 'cloud_account_not_connected',
+      data: { problem: { code: 'cloud_account_not_connected', account: 'a' } }
+    })
+    await expect(runClaude(record)).rejects.toThrow(/isn’t connected/)
+    expect(await bringBackProblem(record)).toBe('cloud_account_not_connected')
+
+    orca.settings.claudeManagedAccounts = [saved('b')]
+    await expect(orca.create()).rejects.toMatchObject({ code: 'cloud_account_not_connected' })
+    await expect(setup('9router', 'b').create()).rejects.toMatchObject({
+      code: 'cloud_account_not_connected'
+    })
+  })
+
+  it('neither starts, reads nor answers once the account’s folder holds another login', async () => {
+    const orca = setup('a', 'b')
+    const record = await orca.create()
+    signIn(orca.router.accountHome('a'), 'b@example.test')
+    await expect(runClaude(record)).rejects.toThrow(/another login/)
+    expect(await bringBackProblem(record)).toBe('cloud_account_changed')
+    await expect(orca.create()).rejects.toMatchObject({ code: 'cloud_account_changed' })
+  })
+
+  it('stays on the computer’s default when Orca opens with another CLAUDE_CONFIG_DIR', async () => {
+    const orca = setup('system', 'b')
+    const other = join(home, 'other')
+    signIn(other, 'other@example.test')
+    vi.stubEnv('CLAUDE_CONFIG_DIR', other)
+    const record = await orca.create()
+    expect(record.accountHome).toMatchObject({ path: join(home, '.claude') })
+    expect(record.cloudRun?.accountKey).toBe(keyOf('default@example.test'))
+    expect(await runClaude(record)).toBe('default@example.test')
+    // Naming even the default folder makes Claude look for another sign-in.
+    vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, '.claude'))
+    signIn(join(home, '.claude'), 'other@example.test')
+    expect(await runClaude(restarted(record))).toBe('default@example.test')
+    expect(await bringBackProblem(record)).toBeNull()
+  })
+
+  it('stays on the computer’s default when a saved account becomes the active one', async () => {
+    const orca = setup(undefined, null)
+    const record = await orca.create()
+    expect(record).toMatchObject({
+      accountChoice: 'system',
+      cloudRun: { account: { label: 'default', source: 'active' } }
+    })
+    orca.settings.activeClaudeManagedAccountId = 'b'
+    orca.start()
+    expect(await runClaude(restarted(record))).toBe('default@example.test')
+    expect((await orca.create()).cloudRun?.account).toEqual({ label: 'b', source: 'active' })
+  })
+
+  it('takes --account only where the project names no other', async () => {
+    await expect(setup('a', 'b').create('b')).rejects.toMatchObject({
+      code: 'cloud_account_mismatch',
+      data: { problem: { account: 'a', requested: 'b' } }
+    })
+    expect((await setup('a', 'b').create('a')).cloudRun?.account.source).toBe('project')
+    const free = await setup(undefined, 'b').create('a')
+    expect(free).toMatchObject({ accountChoice: 'a', cloudRun: { account: { source: 'chosen' } } })
+    expect(await runClaude(free)).toBe('a@example.test')
+  })
 })

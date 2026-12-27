@@ -1,5 +1,6 @@
 // Moves a chat to the account a queued message was sent with, before the message is handed over.
 
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import {
   targetMovesAccount,
   withoutHostAccount
@@ -63,6 +64,9 @@ async function moveToQueuedAccount(
     return 'stop'
   }
   const accountChoice = withoutHostAccount(target).accountChoice ?? null
+  if (isCloudChatAgent(before.provider)) {
+    return failSwitch(ctx, sessionId, session, before, submission, before.provider, 'noAccount')
+  }
   if (accountChoice) {
     const launchHome = ctx.deps.launchAccountHome
     const cause = (await agentSwitchAccountProblem(before, target.agent, accountChoice, launchHome))

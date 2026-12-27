@@ -216,6 +216,7 @@ async function commitProviderSwitchRecord(
           options: target.options,
           permissionMode: target.permissionMode,
           accountChoice: target.accountChoice,
+          cloudRun: target.cloudRun,
           handoff,
           ...(hasHistory
             ? {

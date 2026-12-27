@@ -9,6 +9,13 @@ import { structuredCreateOptions } from '../../../../../../shared/native-chat/in
 import { assertAgentPromptRequestActive } from '../../../../terminal/input/agent-prompt-signals'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
+  AGENT_CHAT_ACCOUNT_OPTION_ID,
+  AGENT_CHAT_HOST_ACCOUNT
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import { agentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { CLAUDE_STRUCTURED_AGENT } from '../../../../../claude/structured/claude-structured-agent-definition'
+import { requireCloudStart } from '../../../../../cloud-chat/start-check/cloud-start-error'
+import {
   refuse,
   agentSessionRefusalError,
   AgentSessionRefusalError
@@ -93,8 +100,23 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
           (source) => args.runtime.getStructuredAgentCliSourceRoute(source)
         )
       : undefined)
+  const toCloud = args.agent === 'claude-cloud'
   // Adoption replay may need the record loaded from disk before source discovery can be skipped.
-  let host = args.resumeFrom || args.forkFrom ? await args.ensureHost() : null
+  let host = args.resumeFrom || args.forkFrom || toCloud ? await args.ensureHost() : null
+  const { [AGENT_CHAT_ACCOUNT_OPTION_ID]: account, ...otherOptions } = args.options ?? {}
+  // A replayed create founds nothing, so it keeps the account its chat was saved with.
+  const saved = toCloud ? host?.deps.store.getRecord(args.envelope.sessionId) : null
+  const cloudStart =
+    toCloud && !saved
+      ? await requireCloudStart(
+          args.runtime,
+          args.worktree,
+          account === AGENT_CHAT_HOST_ACCOUNT ? undefined : account
+        )
+      : null
+  const accountChoice = cloudStart?.accountChoice ?? saved?.accountChoice
+  // The check answered for the account, which no cloud chat takes as an option of its own.
+  const explicit = toCloud && args.options ? otherOptions : args.options
   const resolved = await args.runtime.resolveStructuredAgentSessionCreateIntent({
     seedSource: args.seedSource,
     envelope: args.envelope,
@@ -102,6 +124,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     agent: args.agent,
     callerKey: args.caller.callerKey,
     structuredAgentCliSourceEvidence,
+    ...(accountChoice ? { accountChoice } : {}),
     ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
     ...(args.forkFrom ? { forkFrom: args.forkFrom } : {})
   })
@@ -125,11 +148,11 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     (priorOperation?.fingerprint === args.envelope.payloadFingerprint ||
       (args.atRest === true && !legacyReplay))
   const hostFingerprint = atRest ? args.envelope.payloadFingerprint : attachFingerprint
-  if (atRest && args.options) {
+  if (atRest && explicit) {
     const refusal = structuredAgentSessionOptionOverridesRefusal(
       host.deps.agents,
       args.agent,
-      args.options
+      explicit
     )
     if (refusal) {
       throw new AgentSessionRefusalError(refusal)
@@ -139,14 +162,24 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   // Fingerprint explicit picks, never replay-varying defaults; explicit options replace saved seeds, while permission default stays chat-owned.
   const overlays = atRest
     ? args.optionsMode !== 'replace-model-selection'
-    : Object.keys(args.options ?? {}).every((id) => id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
-  const picked = structuredCreateOptions(resolved.options, args.options, overlays)
+    : Object.keys(explicit ?? {}).every((id) => id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
+  const options = structuredCreateOptions(resolved.options, explicit, overlays)
+  const picked = cloudStart
+    ? { ...options, [AGENT_CHAT_ACCOUNT_OPTION_ID]: cloudStart.accountChoice }
+    : options
   return {
     host,
     ...(hostLaunchDirectory ? { hostLaunchDirectory } : {}),
     attachParams: {
       ...resolvedAttach,
       ...(picked ? { options: picked } : {}),
+      ...(cloudStart
+        ? {
+            // A fork comes with its source's home.
+            accountHome: agentSessionAccountHome(CLAUDE_STRUCTURED_AGENT, cloudStart.accountHome),
+            cloudRun: cloudStart.run
+          }
+        : {}),
       ...(args.tabId ? { surfaceTabId: args.tabId } : {}),
       provider: resolved.provider,
       agent: resolved.agent,

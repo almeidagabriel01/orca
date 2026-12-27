@@ -87,6 +87,7 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   resolveStructuredAgentSwitchAccountHome: NonNullable<
     StructuredHostDeps['resolveSwitchAccountHome']
   >
+  startCloudRun: NonNullable<StructuredHostDeps['startCloudRun']>
   prepareSelectedCodexHomeForChat: NonNullable<
     StructuredHostDeps['prepareSelectedCodexHomeForChat']
   >
@@ -200,8 +201,9 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         workspaceTrustRepoDecision: (location) =>
           structuredChatWorkspaceTrustDecision(location, context.requireStore())
       },
-      resolveSwitchAccountHome: (agent, record, permissionMode) =>
-        context.resolveStructuredAgentSwitchAccountHome(agent, record, permissionMode),
+      resolveSwitchAccountHome: (...args) =>
+        context.resolveStructuredAgentSwitchAccountHome(...args),
+      startCloudRun: (record, account) => context.startCloudRun(record, account),
       canSwitchAntigravityAccount: (record) =>
         hostAntigravityChatCanSwitchAccount(
           record,

@@ -1,3 +1,4 @@
+import { requireCloudStart } from '../../../cloud-chat/start-check/cloud-start-error'
 import { backfillInstalledBotBackgroundChats } from '../../../bots/runs/bot-background-chat-backfill'
 import type { RuntimeStructuredAgentSessionHostBootstrapContext as ChatHostBootstrap } from '../../agent-session/installation/runtime-structured-agent-session-bootstrap'
 import type { StructuredAgentSessionHostRequest } from '../../agent-session/installation/structured-agent-session-runtime'
@@ -29,6 +30,8 @@ export async function startStructuredChatHost(
     {
       ...storageDeps(deps),
       ...accountDeps(owner),
+      startCloudRun: ({ location }, account) =>
+        requireCloudStart(deps.host.service, `id:${location.workspaceId}`, account),
       ...sessionEventDeps(deps, owner),
       structuredAgentCatalogDependencies: () => agentModelCatalogDeps(deps, owner),
       botStructuredSessionHostDeps: (requireStore, wire) =>
@@ -68,12 +71,13 @@ function accountDeps({
   return {
     structuredAgentLaunchAccountDeps: () => structuredAccountHomes.launchAccountDeps(),
     // Codex's launch prepares its selected account again, so here it's only read: prepared once.
-    resolveStructuredAgentSwitchAccountHome: (agent, record, permissionMode) =>
+    resolveStructuredAgentSwitchAccountHome: (agent, record, permissionMode, accountChoice) =>
       structuredAccountHomes.resolve(agent, agent === 'codex' ? 'read' : 'launch', {
         worktree: `id:${record.location.workspaceId}`,
         location: record.location,
         launchDirectory: record.launchDirectory,
-        ...(permissionMode ? { permissionMode } : {})
+        ...(permissionMode ? { permissionMode } : {}),
+        ...(accountChoice ? { accountChoice } : {})
       }),
     prepareSelectedCodexHomeForChat: () => selectedCodexHomeForChat.prepare(),
     codexSystemDefaultHomeSelected: () => structuredAccountHomes.codexSystemDefaultSelected(),

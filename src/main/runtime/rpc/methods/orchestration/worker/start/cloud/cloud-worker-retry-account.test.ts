@@ -30,6 +30,7 @@ vi.mock(
   '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry',
   () => ({
     getStructuredAgentSessionHost: () => ({
+      journalReads: async () => null,
       deps: { store: { getRecord: (id: string) => chats.get(id) ?? null } }
     })
   })

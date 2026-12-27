@@ -49,10 +49,13 @@ async function readCloudWorkerTurn(sessionId: string): Promise<CloudWorkerTurn> 
   const reads = await host.journalReads(sessionId)
   const said = cloudWordsSinceLastMessage()
   await reads.visitItems({ kinds: ['message'] }, (_id, _sequence, body) => said.add(body))
-  return cloudWorkerTurn(
+  const turn = cloudWorkerTurn(
     readCloudWorkerResult(said.words),
     await readCloudChatThread(host, sessionId)
   )
+  // The chat's status summary can lag behind its journal.
+  const lastOutput = said.words.at(-1)
+  return turn.kind === 'rest' && lastOutput ? { ...turn, rest: { lastOutput, ...turn.rest } } : turn
 }
 
 function cloudWorkerTurn(

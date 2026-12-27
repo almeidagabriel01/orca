@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { CloudWorker } from '../../../../../../orchestration/workers/cloud/cloud-worker'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
-import { prepareCloudWorker } from './cloud-worker-source'
+import { prepareCloudWorker, requireCloudWorkerLogin } from './cloud-worker-source'
 
 const login = vi.hoisted(() => ({ active: 'account-b', keys: {} as Record<string, string> }))
 vi.mock('../../../../../../../cloud-chat/start-check/cloud-start-check', () => ({
@@ -24,6 +24,16 @@ vi.mock('../../../../../../../cloud-chat/start-check/cloud-start-check', () => (
       : { ok: false, problem: { code: 'cloud_account_not_connected', account: 'someone' } }
   }
 }))
+
+const chats = vi.hoisted(() => new Map<string, object>())
+vi.mock(
+  '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry',
+  () => ({
+    getStructuredAgentSessionHost: () => ({
+      deps: { store: { getRecord: (id: string) => chats.get(id) ?? null } }
+    })
+  })
+)
 
 const first: CloudWorker = {
   agent: 'claude-cloud',
@@ -73,4 +83,11 @@ it('refuses a retry that would run on another login', async () => {
   expect(refused).toMatchObject({ code: 'cloud_account_not_connected' })
   // The account's label may be an email.
   expect(JSON.stringify(refused)).not.toContain('someone')
+})
+
+it('sends nothing to a chat another login took while it was made', () => {
+  chats.set('same', { cloudRun: { accountKey: 'login-a' } })
+  chats.set('taken', { cloudRun: { accountKey: 'login-c' } })
+  expect(() => requireCloudWorkerLogin(first, 'same')).not.toThrow()
+  expect(() => requireCloudWorkerLogin(first, 'taken')).toThrow('Another login')
 })

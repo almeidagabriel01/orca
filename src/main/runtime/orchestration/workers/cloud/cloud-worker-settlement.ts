@@ -65,7 +65,8 @@ function cloudWorkerTurn(
   }
   // Null: what this turn read holds only the `RESULT:` of an earlier message, lost to a crash.
   if (!result || thread.result === null) {
-    return { kind: 'rest', rest: {} }
+    // A session that has not got to the message yet may still wait on its question.
+    return { kind: 'rest', rest: {}, ...(thread.end === 'unread' ? { unread: true } : {}) }
   }
   const { outcome, report } = result
   // Only `done` ends the work: after a failure the coordinator may still tell it how to go on.

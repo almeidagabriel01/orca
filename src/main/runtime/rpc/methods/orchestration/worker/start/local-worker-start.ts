@@ -11,7 +11,7 @@ import { EXISTING_WORKTREE_SETUP, placeWorkerAgent } from './placement/worker-st
 import { resolveExistingWorkerWorkspace } from './placement/folder-worktree-placement'
 import { resolveWorkerWorktreeCreationTarget } from './placement/worker-worktree-creation'
 import { cloudWorkerAgent } from './cloud/cloud-worker-start'
-import { prepareCloudWorker } from './cloud/cloud-worker-source'
+import { prepareCloudWorker, requireCloudWorkerLogin } from './cloud/cloud-worker-source'
 import { cloudWorkerOf } from '../../../../../orchestration/workers/cloud/cloud-worker'
 import type { LocalWorkerStartRequest } from './worker-start-input'
 import {
@@ -215,6 +215,9 @@ export async function startLocalWorker(
     mode = placed.mode
     terminalHandle = placed.terminalHandle
     const { structuredSession, setupReceipt, worktree } = placed
+    if (cloud) {
+      requireCloudWorkerLogin(cloud, structuredSession?.identity.sessionId)
+    }
     const { workerChat, external, created, authority } = placedWorkerParty(placed, chat, terminal)
     const setupStage = {
       db,

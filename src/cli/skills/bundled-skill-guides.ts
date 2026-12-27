@@ -5206,7 +5206,7 @@ const ORCHESTRATION_CLOUD_WORKERS_REFERENCE_MARKDOWN = [
   "- `<why>` is shown to the person.",
   "- `--model` and `--effort` choose what it runs on, as for any Claude worker.",
   "- It runs on the project's Claude account. `--account <id>` picks one only for a project without its",
-  "  own. A retry (`--retry-of <dispatch>`, with `--cloud`) stays on the account of the first attempt.",
+  "  own. A retry of a cloud worker (`--retry-of <dispatch>`, with `--cloud`) stays on the account of the first attempt.",
   "- `--item <n>`, from a bot's own chat, links the worker to that item.",
   "- `--worktree new-child` or `new-top-level` gives it its own workspace here. Orca checks the start",
   "  first, so a refused start creates nothing.",

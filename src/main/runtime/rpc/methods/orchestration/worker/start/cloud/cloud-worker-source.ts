@@ -6,6 +6,7 @@ import {
   checkCloudStart,
   type CloudStartRequest
 } from '../../../../../../../cloud-chat/start-check/cloud-start-check'
+import { getStructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { CloudWorker } from '../../../../../../orchestration/workers/cloud/cloud-worker'
 import {
@@ -73,6 +74,21 @@ async function checkedStart(
     return refuseCloudWorker('cloud_account_changed', RETRY_KEEPS_ACCOUNT)
   }
   return { commit, source, accountChoice, accountKey }
+}
+
+/** Throws before the brief is sent when another login took the account while the workspace and the
+ *  chat were made. */
+export function requireCloudWorkerLogin(
+  { accountKey }: CloudWorker,
+  sessionId: string | undefined
+): void {
+  const chat = sessionId ? getStructuredAgentSessionHost()?.deps.store.getRecord(sessionId) : null
+  if (chat?.cloudRun && chat.cloudRun.accountKey !== accountKey) {
+    throw new OrchestrationError(
+      'cloud_account_changed',
+      'Another login took the Claude account while this worker started, so it was sent nothing. Start it again.'
+    )
+  }
 }
 
 /** Everything a `--cloud` start needs before its Dispatch or its workspace exists; undefined for any

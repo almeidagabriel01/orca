@@ -34,12 +34,15 @@ export function cloudPatchReportCommand(commit: string): string {
 /** What the last read of the session said. */
 export type CloudReadState = 'working' | 'waiting' | 'done' | 'failed' | 'unreadable'
 
+const CLOUD_ACCOUNT_SOURCES = ['project', 'active', 'chosen'] as const
+
 /** The account a run is bound to, as people see it. */
 export type CloudRunAccount = {
   /** May be an email: never in a log, and never sent to a guest. */
   label: string
-  /** The project's default, or the account active on the computer when the run started. */
-  source: 'project' | 'active'
+  /** The project's default, the account active on the computer when the run started, or, in a
+   *  project without a default, another one picked for the task. */
+  source: (typeof CLOUD_ACCOUNT_SOURCES)[number]
 }
 
 /** How the session got the code. The result comes back the same way: a branch or a patch. */
@@ -72,7 +75,7 @@ export function isAgentSessionCloudRun(value: unknown): value is AgentSessionClo
   const { label, source: from } = (account ?? {}) as Record<string, unknown>
   return (
     typeof label === 'string' &&
-    (from === 'project' || from === 'active') &&
+    CLOUD_ACCOUNT_SOURCES.some((known) => known === from) &&
     typeof accountKey === 'string' &&
     accountKey !== '' &&
     (source === 'github' || source === 'copy') &&

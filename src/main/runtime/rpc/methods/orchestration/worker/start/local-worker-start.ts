@@ -117,10 +117,14 @@ export async function startLocalWorker(
     agent: cloudWorkerAgent(params),
     why: params.cloud,
     mode,
-    worktreeId: resolvedWorktree?.id,
+    worktree: resolvedWorktree,
+    creationTarget,
+    baseBranch: params.baseBranch,
+    account: args.accountChoice,
+    acceptUnpushed: params.acceptUnpushed,
     caller: callerSession
   })
-  const retryLaunchWarning = joinWorkerStartWarnings(preflight.warning, cloud?.warning)
+  const retryLaunchWarning = preflight.warning
   if (followUp?.retainedChat) {
     await runtime.ensureStructuredAgentSessionHost()
   }
@@ -138,7 +142,7 @@ export async function startLocalWorker(
     resolvedWorktreeId: resolvedWorktree?.id,
     repoSelector: creationTarget?.repoSelector,
     agent,
-    cloud: cloud?.worker,
+    cloud,
     launchReceipt: launch.receipt
   })
   releaseRetriedWorkerTerminal(runtime, db, params)
@@ -177,8 +181,8 @@ export async function startLocalWorker(
       taskId: task.id,
       workerAddress: terminalHandle,
       task: task.spec,
-      agent: cloud?.worker.agent ?? agent ?? null,
-      ...(cloud ? { cloud: { why: cloud.worker.why } } : {}),
+      agent: cloud?.agent ?? agent ?? null,
+      ...(cloud ? { cloud: { why: cloud.why } } : {}),
       followUp: args.followUp && { of: args.followUp.of, reopened: Boolean(placed?.reopened) }
     })
   }

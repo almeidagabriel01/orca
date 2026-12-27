@@ -17,6 +17,7 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'compact',
   'connect',
   'current',
+  'accept-unpushed',
   'current-json',
   'current-sqlite',
   'debug',

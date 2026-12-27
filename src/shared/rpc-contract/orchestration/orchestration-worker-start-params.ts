@@ -16,7 +16,7 @@ export const OptionalWorkerLaunchPreference = lazyZodSchema(() =>
     .optional()
 )
 
-/** A cloud worker runs in the vendor's cloud on a copy of an existing workspace's pushed commit. */
+/** A cloud worker is a new chat in the vendor's cloud, started from this computer. */
 const NOT_WITH_CLOUD = ['on', 'terminal', 'account'] as const
 
 export const WorkerStartParams = lazyZodSchema(() =>
@@ -104,14 +104,19 @@ export const WorkerStartParams = lazyZodSchema(() =>
             })
           }
         }
-        if (params.worktree === 'new-child' || params.worktree === 'new-top-level') {
+        if (params.surface === 'terminal') {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            path: ['worktree'],
-            message:
-              '--cloud needs an existing workspace: the cloud works on its own copy of the pushed commit'
+            path: ['surface'],
+            message: "--cloud can't be combined with --surface terminal: a cloud worker is a chat"
           })
         }
+      } else if (params.acceptUnpushed) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['acceptUnpushed'],
+          message: '--accept-unpushed needs --cloud'
+        })
       }
     })
 )

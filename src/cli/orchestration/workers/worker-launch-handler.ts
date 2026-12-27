@@ -108,6 +108,7 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
       agent: getOptionalStringFlag(flags, 'agent'),
       account: getOptionalStringFlag(flags, 'account'),
       cloud: getPresentNonBlankStringFlag(flags, 'cloud'),
+      ...(flags.has('accept-unpushed') ? { acceptUnpushed: true as const } : {}),
       model,
       effort,
       ...(surface ? { surface } : {}),

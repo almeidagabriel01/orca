@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type {
   AgentSessionCloudRun,
+  CloudRunAccount,
   CloudStartProblem
 } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { CloudStartCheckParams } from '#shared/rpc-contract/structured-agent-session/cloud-run-params'
@@ -17,14 +18,17 @@ export type CloudStart = { accountChoice: string; run: AgentSessionCloudRun }
 export async function checkCloudStart(
   runtime: OrcaRuntimeService,
   request: CloudStartRequest
-): Promise<{ ok: true; start: CloudStart } | { ok: false; problem: CloudStartProblem }> {
+): Promise<
+  | { ok: true; start: CloudStart }
+  | { ok: false; problem: CloudStartProblem; account?: CloudRunAccount }
+> {
   const found = await cloudStartAccount(runtime, request)
   if (!found.ok) {
     return found
   }
   const from = await cloudStartSource(runtime, request, found.account)
   if (!from.ok) {
-    return from
+    return { ...from, account: found.account.account }
   }
   const { accountChoice, account, accountKey } = found.account
   return { ok: true, start: { accountChoice, run: { account, accountKey, ...from.source } } }

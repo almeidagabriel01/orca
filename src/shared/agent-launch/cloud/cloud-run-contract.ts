@@ -123,7 +123,8 @@ export type CloudStartProblem =
 /** Asked before anything is created, by people and bots alike. */
 export type CloudStartCheck =
   | { ok: true; account: CloudRunAccount; source: CloudRunSource; commit: string }
-  | { ok: false; problem: CloudStartProblem }
+  /** `account`: the one the run would use, when only its code stops it. */
+  | { ok: false; problem: CloudStartProblem; account?: CloudRunAccount }
 
 /** The owner's answer about sending a copy, by `cloudAccountKey`; an account not here was not asked. */
 export type CloudCopyConsent = Record<string, 'allowed' | 'denied'>

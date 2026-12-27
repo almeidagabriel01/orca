@@ -1,13 +1,12 @@
 import { isCloudChatAgent, type CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
-import type { AgentSessionCloudRun } from '#shared/agent-launch/cloud/cloud-run-contract'
 
 /** What the bridge needs from the chat's record. It shows in the process list: never an account. */
 export type CloudChatBridgeChat = {
   /** What the chat picked for a new conversation; absent leaves the vendor's own default. */
   model?: string
   effort?: string
-  /** How the chat's code got there; absent for a chat that never started in the cloud. */
-  run?: Pick<AgentSessionCloudRun, 'source' | 'commit'>
+  /** The file with what the host checked for the next session; see `cloud-chat-start-source`. */
+  startSourcePath: string
 }
 
 export type CloudChatBridgeProgram = {

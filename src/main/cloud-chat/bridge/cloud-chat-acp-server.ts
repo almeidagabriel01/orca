@@ -212,7 +212,7 @@ export class CloudChatAcpServer {
       unsettled,
       text: stoppedStart && !follows ? withStoppedStart(stoppedStart, message) : message,
       seen,
-      onThread: (started) => save({ threadId: started, readTo: null, stoppedStart: null }),
+      onThread: (started, run) => save({ threadId: started, run, readTo: null, stoppedStart: null }),
       onSent: () => save({ sending: undefined, seen: { over: null, result: null } }),
       onRead: (reached, stood) => save({ readTo: reached, seen: stood }),
       onStatus: (facts) => save({ read: facts }),

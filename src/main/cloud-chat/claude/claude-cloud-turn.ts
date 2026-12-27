@@ -1,7 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
 import type {
-  AgentSessionCloudRun,
   CloudResultOutcome,
   CloudStartProblem
 } from '#shared/agent-launch/cloud/cloud-run-contract'
@@ -14,9 +13,10 @@ import {
   type StartCloudChatTurn
 } from '../bridge/cloud-chat-turn'
 import { asksToReadOnly } from '../bridge/cloud-chat-read-only'
+import type { CloudStartSource, CloudStartTicket } from '../bridge/cloud-chat-start-source'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { claudeCloudEventsReader, claudeCloudTool, readClaudeCloudNews } from './claude-cloud-reply'
-import { claudeCloudResult, withClaudeCloudRules } from './claude-cloud-rules'
+import { claudeCloudResult, withClaudeCloudCopyRules, withClaudeCloudRules } from './claude-cloud-rules'
 import { claudeCloudFailure, saysNoSession, sendToClaudeCloudSession } from './claude-cloud-send'
 import { claudeCloudSessionUrl, namesClaudeCloudSession } from './claude-cloud-session-id'
 import { startClaudeCloudSession } from './claude-cloud-start'
@@ -80,8 +80,10 @@ export type ClaudeCloudChatProgram = ClaudeCloudProgram & {
   readerCwd: string
   model?: string
   effort?: string
-  /** How the chat's code got there; absent for a chat that never started in the cloud. */
-  run?: Pick<AgentSessionCloudRun, 'source' | 'commit'>
+  /** What the host checked for this start; null when it checked none. */
+  takeStartSource(): CloudStartTicket | null
+  /** Tells the host that only a copy of the code can start this chat. */
+  noteCopyNeeded(): void
   /** Asked before each message and each read. */
   accountProblem(): Promise<ClaudeCloudAccountProblem>
 }
@@ -197,10 +199,41 @@ class ClaudeCloudTurn {
       this.input.onSent()
       return threadId
     }
-    const goal = this.program.run ? withClaudeCloudRules(text, this.program.run) : text
-    checkGoal(text, goal)
-    const sessionId = await startClaudeCloudSession(this.program, goal, cutOff.signal)
-    this.input.onThread(sessionId)
+    const ticket = this.program.takeStartSource()
+    if (!ticket) {
+      throw new CloudChatTurnError(
+        'failed',
+        'Orca didn’t check what this session would start from, so it sent nothing. Send the message again.'
+      )
+    }
+    const { copy, ...run } = ticket
+    try {
+      return await this.start(run, withClaudeCloudRules(text, run), cutOff.signal)
+    } catch (error) {
+      const needsCopy =
+        error instanceof CloudChatTurnError && error.code === 'cloud_copy_needs_owner'
+      if (!needsCopy) {
+        throw error
+      }
+      if (!copy || cutOff.signal.aborted) {
+        this.program.noteCopyNeeded()
+        throw error
+      }
+      // Claude Code asked before it started anything. The owner allowed the copy, so the session is
+      // told from its first words to hand its work back as a patch.
+      const next = withClaudeCloudCopyRules(text, { run, copy })
+      return this.start(next.run, next.goal, cutOff.signal)
+    }
+  }
+
+  private async start(run: CloudStartSource, goal: string, signal: AbortSignal): Promise<string> {
+    checkGoal(this.input.text, goal)
+    const sessionId = await startClaudeCloudSession(
+      { ...this.program, copyAllowed: run.source === 'copy' },
+      goal,
+      signal
+    )
+    this.input.onThread(sessionId, run)
     this.input.onSent()
     return sessionId
   }

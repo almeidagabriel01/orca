@@ -1,5 +1,4 @@
 import type {
-  AgentSessionCloudRun,
   CloudStartProblem
 } from '#shared/agent-launch/cloud/cloud-run-contract'
 import {
@@ -11,11 +10,13 @@ import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import { getDefaultBaseRefAsync } from '../../git/refs/resolution/repo-default-base-ref'
 import { parseGitHubRemoteIdentity } from '../../github/repositories/github-remote-identity-parsing'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { copyWasNeeded, type CloudStartSource } from '../bridge/cloud-chat-start-source'
+import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
+import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { claudeMayUploadUnasked } from './cloud-cli-upload-yes'
 import type { CloudStartAccount } from './cloud-start-account'
 import type { CloudStartRequest } from './cloud-start-check'
 
-export type CloudStartSource = Pick<AgentSessionCloudRun, 'source' | 'commit'>
 
 const FETCH_TIMEOUT_MS = 60_000
 
@@ -62,7 +63,7 @@ export async function cloudStartSource(
   runtime: Pick<OrcaRuntimeService, 'showRepo' | 'showManagedWorktree'>,
   request: CloudStartRequest,
   account: CloudStartAccount
-): Promise<{ ok: true; source: CloudStartSource } | { ok: false; problem: CloudStartProblem }> {
+): Promise<{ ok: true; source: CloudStartSource; copy?: string } | { ok: false; problem: CloudStartProblem }> {
   const repo = await runtime.showRepo(request.repo)
   if (repo.connectionId || getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID) {
     throw new Error('A cloud run needs the project on a computer that runs Orca.')
@@ -109,13 +110,16 @@ export async function cloudStartSource(
     return { ok: false, problem: { code: 'cloud_origin_mismatch', remote } }
   }
   // An account that can't reach `origin` gets a copy, and after an old "yes" without asking.
-  if (consent !== 'allowed') {
-    const clone = (await git('worktree', 'list', '--porcelain'))
-      .split('\n')
-      .flatMap((line) => (line.startsWith('worktree ') ? [line.slice('worktree '.length)] : []))
-    if (await claudeMayUploadUnasked(account.accountHome, [repo.path, cwd, ...clone])) {
-      return needsOwner
-    }
+  const clone = (await git('worktree', 'list', '--porcelain'))
+    .split('\n')
+    .flatMap((line) => (line.startsWith('worktree ') ? [line.slice('worktree '.length)] : []))
+  const mayCopy = await claudeMayUploadUnasked(account.accountHome, [repo.path, cwd, ...clone])
+  const state = getStructuredAgentSessionHost()?.deps.journalDatabase.stateDirectory
+  const asked =
+    state !== undefined &&
+    (await copyWasNeeded(cloudChatThreadsDirectory(state), account.accountKey, cwd))
+  if (consent !== 'allowed' && (mayCopy || asked)) {
+    return needsOwner
   }
 
   // A stale list of `origin`'s branches could call commits pushed that are gone from there.
@@ -163,5 +167,13 @@ export async function cloudStartSource(
       }
     }
   }
-  return { ok: true, source: { source: 'github', commit } }
+  // Claude Code would copy without a word, or not: a patch comes back right from either.
+  if (consent === 'allowed' && mayCopy) {
+    return { ok: true, source: { source: 'copy', commit: head } }
+  }
+  return {
+    ok: true,
+    source: { source: 'github', commit },
+    ...(consent === 'allowed' ? { copy: head } : {})
+  }
 }

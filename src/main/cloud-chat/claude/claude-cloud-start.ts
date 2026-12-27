@@ -3,7 +3,6 @@ import { spawn as spawnTerminal } from 'node-pty'
 import { CLOUD_CHAT_PERMISSION_MODE } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { CloudChatTurnError, saysUsageLimit } from '../bridge/cloud-chat-turn'
 import {
-  CLOUD_COPY_ALLOWED_ENV,
   CLOUD_COPY_KEY_PAUSE_MS,
   cloudCopyQuestionKeys
 } from '../start-check/cloud-copy-question'
@@ -86,7 +85,13 @@ function claudeCloudStartArgs(
  * not read.
  */
 export async function startClaudeCloudSession(
-  program: ClaudeCloudProgram & { cwd: string; model?: string; effort?: string },
+  program: ClaudeCloudProgram & {
+    cwd: string
+    model?: string
+    effort?: string
+    /** The owner's answer, for a start whose code goes as a copy. */
+    copyAllowed: boolean
+  },
   goal: string,
   signal: AbortSignal
 ): Promise<string> {
@@ -125,7 +130,7 @@ export async function startClaudeCloudSession(
     const giveUp = (): void =>
       COPY_QUESTION.test(squeeze(plain(output)))
         ? fail(
-            'Nothing was sent: the owner hasn’t allowed a copy of this repository to go to the cloud.',
+            'Nothing was sent. Claude can’t get this project from GitHub with this account, and nobody allowed sending a copy. Send the message again and Orca asks about the copy, or give Claude access to the repository on GitHub.',
             'cloud_copy_needs_owner'
           )
         : fail(
@@ -148,8 +153,7 @@ export async function startClaudeCloudSession(
           leaveTimer = setTimeout(() => terminal.kill(), LEAVE_GRACE_MS)
         })
       } else if (screen.kind === 'prompt' && !answeredCopy) {
-        const allowed = program.env[CLOUD_COPY_ALLOWED_ENV] === '1'
-        const keys = cloudCopyQuestionKeys(output, allowed, program.cwd)
+        const keys = cloudCopyQuestionKeys(output, program.copyAllowed, program.cwd)
         if (keys) {
           // Answered once: the question stays in the output afterwards.
           answeredCopy = true

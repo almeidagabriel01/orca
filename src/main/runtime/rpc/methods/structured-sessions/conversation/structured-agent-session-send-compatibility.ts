@@ -9,6 +9,7 @@ import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../../../../native-ch
 import type { RpcContext } from '../../../core'
 import {
   refuseAgentCloudChat,
+  repliesWithoutPick,
   requireStructuredSessionHost,
   requireTargetSelectionAudience,
   structuredSendCallerFor
@@ -49,6 +50,9 @@ export async function sendStructuredAgentSessionForClient(
     ...params,
     body: { ...params.body, ...(typedBy ? { typedBy } : {}) },
     userSend: true,
+    ...(params.targetSelection && repliesWithoutPick(context, params.targetSelection.agent)
+      ? { withoutPick: true as const }
+      : {}),
     queuedImageCards: readsQueuedImageCards(context)
   })
   recordMobileChatSend(

@@ -1,3 +1,4 @@
+import type { CloudStartSource } from './cloud-chat-start-source'
 import type {
   AgentSessionCloudStatus,
   CloudResultOutcome
@@ -26,7 +27,7 @@ export type CloudChatTurnInput = {
   text: string
   seen?: CloudSessionSeen
   /** The cloud conversation exists from here on, even if this turn fails later. */
-  onThread(threadId: string): void
+  onThread(threadId: string, run?: CloudStartSource): void
   /** The vendor confirmed the message: what was seen before it is no longer this message's. */
   onSent(): void
   onRead(readTo: string, seen?: CloudSessionSeen): void

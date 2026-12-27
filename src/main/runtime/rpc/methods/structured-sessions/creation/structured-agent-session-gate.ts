@@ -55,10 +55,20 @@ export function requireTargetSelectionAudience(
   }
 }
 
-export function requireAccountChoiceCaller(ctx: RpcContext): void {
-  const denied = ctx.callerScope
+function accountChoiceDenial(ctx: RpcContext): string | null {
+  return ctx.callerScope
     ? denyRpcMethodForCaller(ctx.callerScope, 'agentSession.switchAgent', 'workspace', 'not-shared')
     : null
+}
+
+/** A guest's reply to a cloud chat names its agent, but the owner may bring the chat back while the
+ *  reply waits: it then goes to the agent the chat has, never to the cloud again. */
+export function repliesWithoutPick(ctx: RpcContext, agent: string): boolean {
+  return isCloudChatAgent(agent) && accountChoiceDenial(ctx) !== null
+}
+
+export function requireAccountChoiceCaller(ctx: RpcContext): void {
+  const denied = accountChoiceDenial(ctx)
   if (denied) {
     throw new Error(denied)
   }

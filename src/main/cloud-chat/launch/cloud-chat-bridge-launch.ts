@@ -13,7 +13,7 @@ import {
 } from '../../worker-threads/worker-thread-entry-path'
 import { cloudChatBridgeArgs } from '../bridge/cloud-chat-bridge-args'
 import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
-import { CLOUD_COPY_ALLOWED_ENV } from '../start-check/cloud-copy-question'
+import { cloudStartSourcePath } from '../bridge/cloud-chat-start-source'
 
 /** The bridge runs under Orca's own Node. On Windows an ended Codex leaves its cloud turn running,
  *  so Stop could not stop it. */
@@ -42,7 +42,7 @@ const READY_HOST: Record<CloudChatAgent, (() => Promise<void>) | null> = {
 
 /** Starts Orca's bridge in place of the vendor's CLI, which has no chat server for its cloud. */
 export function withCloudChatBridge<
-  Request extends [{ record: Pick<AgentSessionRecord, 'cloudRun'> }, ...unknown[]],
+  Request extends [{ record: Pick<AgentSessionRecord, 'sessionId' | 'cloudRun'> }, ...unknown[]],
   Part extends {
     env: Record<string, string>
     launch: Pick<AcpStructuredLaunch, 'command' | 'prefixArgs' | 'args' | 'intendedOptions'>
@@ -55,16 +55,15 @@ export function withCloudChatBridge<
   return async (...request) => {
     const resolved = await part(...request)
     const { command, prefixArgs, intendedOptions } = resolved.launch
-    const { cloudRun } = request[0].record
+    const { sessionId, cloudRun } = request[0].record
+    const threads = cloudChatThreadsDirectory(stateDirectory)
     await READY_HOST[agent]?.()
     return {
       ...resolved,
       // The bridge asks `cloudRunAccountProblem` before each send and read, and says why it won't.
       env: {
         ...resolved.env,
-        ORCA_CLOUD_ACCOUNT_KEY: cloudRun?.accountKey ?? '',
-        // A run is only saved as a copy after the owner's "yes", which each start checks again.
-        [CLOUD_COPY_ALLOWED_ENV]: cloudRun?.source === 'copy' ? '1' : ''
+        ORCA_CLOUD_ACCOUNT_KEY: cloudRun?.accountKey ?? ''
       },
       launch: {
         ...resolved.launch,
@@ -77,11 +76,11 @@ export function withCloudChatBridge<
           bridgeEntryPath(),
           ...cloudChatBridgeArgs.write({
             agent,
-            stateDirectory: cloudChatThreadsDirectory(stateDirectory),
+            stateDirectory: threads,
             chat: {
               model: intendedOptions?.model,
               effort: intendedOptions?.effort,
-              ...(cloudRun ? { run: { source: cloudRun.source, commit: cloudRun.commit } } : {})
+              startSourcePath: cloudStartSourcePath(threads, sessionId)
             },
             command,
             prefixArgs

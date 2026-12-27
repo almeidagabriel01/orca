@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { CLOUD_RESULT_OUTCOMES } from '#shared/agent-launch/cloud/cloud-run-contract'
+import { parseCloudStartSource, type CloudStartSource } from './cloud-chat-start-source'
 import { jsonField } from './cloud-cli-json'
 import type { CloudChatTurnEnd, CloudReadFacts, CloudSessionSeen } from './cloud-chat-turn'
 
@@ -7,6 +8,8 @@ const SESSION_ID = /^[0-9a-f-]{36}$/
 
 export type CloudChatThread = {
   threadId: string | null
+  /** What the conversation started from; absent when the vendor has no such check. */
+  run?: CloudStartSource
   readTo: string | null
   /** Set from each message until its turn is seen to end. */
   unsettled: boolean
@@ -71,6 +74,7 @@ export function parseCloudChatThread(text: string): CloudChatThread {
   const saved: unknown = JSON.parse(text)
   const {
     threadId,
+    run,
     readTo,
     unsettled,
     end,
@@ -79,8 +83,10 @@ export function parseCloudChatThread(text: string): CloudChatThread {
     seen,
     sending
   }: { [Key in keyof CloudChatThread]?: unknown } = Object(saved)
+  const started = parseCloudStartSource(run)
   return {
     threadId: typeof threadId === 'string' ? threadId : null,
+    ...(started ? { run: started } : {}),
     readTo: typeof readTo === 'string' ? readTo : null,
     unsettled: unsettled === true,
     end: isEnd(end) ? end : null,

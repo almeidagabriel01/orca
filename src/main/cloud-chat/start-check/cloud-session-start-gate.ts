@@ -10,6 +10,8 @@ import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionAdapter } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
+import { cloudStartSourcePath, saveCloudStartSource } from '../bridge/cloud-chat-start-source'
 import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
 import { readCloudChatThread } from '../launch/cloud-chat-thread-lookup'
 import { cloudRunAccountProblem } from './cloud-run-account-problem'
@@ -80,7 +82,16 @@ export async function cloudSessionStartRefusal(
         accountHome: accountHome.path
       }
     )
-    return checked.ok ? null : sentence(checked.problem)
+    if (!checked.ok) {
+      return sentence(checked.problem)
+    }
+    // The bridge starts from this check, not from the one its chat was created with.
+    const threads = cloudChatThreadsDirectory(host.deps.journalDatabase.stateDirectory)
+    await saveCloudStartSource(cloudStartSourcePath(threads, sessionId), {
+      ...checked.source,
+      ...(checked.copy ? { copy: checked.copy } : {})
+    })
+    return null
   } catch (error) {
     return errorMessage(error)
   }

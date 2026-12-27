@@ -163,9 +163,22 @@ describe.skipIf(process.platform === 'win32')('cloudStartSource', () => {
       state({ [folder]: { hasAgreedToCloudUpload: true } })
       consent = undefined
       await expect(check({ baseBranch: 'origin/main' })).resolves.toMatchObject(needsOwner)
+      // Which way the CLI goes can't be told then, so the result comes back as a patch.
       consent = { key: 'allowed' }
-      await expect(check({ baseBranch: 'origin/main' })).resolves.toMatchObject({ ok: true })
+      await expect(check({ baseBranch: 'origin/main' })).resolves.toEqual({
+        ok: true,
+        source: { source: 'copy', commit: git(repoPath, 'rev-parse', 'HEAD') }
+      })
     }
+  })
+
+  it('names the commit of a copy only when the owner allowed one', async () => {
+    const head = git(repoPath, 'rev-parse', 'HEAD')
+    const github = { ok: true, source: { source: 'github', commit: head } }
+    consent = { key: 'denied' }
+    await expect(check({ baseBranch: 'origin/main' })).resolves.toEqual(github)
+    consent = { key: 'allowed' }
+    await expect(check({ baseBranch: 'origin/main' })).resolves.toEqual({ ...github, copy: head })
   })
 
   it('counts a state file it cannot read as a "yes"', async () => {

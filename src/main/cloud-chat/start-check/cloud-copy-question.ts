@@ -1,7 +1,5 @@
 import { stripVTControlCharacters } from 'node:util'
 
-/** Set by the host on every start: `1` when the owner allowed the copy, removed otherwise. */
-export const CLOUD_COPY_ALLOWED_ENV = 'ORCA_CLOUD_COPY_ALLOWED'
 /** How long to wait between the two keys, or the CLI reads them as one. */
 export const CLOUD_COPY_KEY_PAUSE_MS = 500
 

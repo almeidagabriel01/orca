@@ -1,15 +1,15 @@
+import type { CloudStartSource } from '../bridge/cloud-chat-start-source'
 import {
   CLOUD_BRANCH_REPORT_COMMAND,
   CLOUD_OPTIONS_LABEL,
   CLOUD_RESULT_LABEL,
   CLOUD_RESULT_OUTCOMES,
   cloudPatchReportCommand,
-  type AgentSessionCloudRun,
   type CloudResultOutcome
 } from '#shared/agent-launch/cloud/cloud-run-contract'
 
 /** How the result of a person's chat comes back: the way its code went. */
-function handBack({ source, commit }: Pick<AgentSessionCloudRun, 'source' | 'commit'>): string {
+function handBack({ source, commit }: CloudStartSource): string {
   if (source === 'github') {
     return `- If you changed files, commit them and push your branch. Then run this as your last command: ${CLOUD_BRANCH_REPORT_COMMAND}`
   }
@@ -24,7 +24,7 @@ const OUTCOME_LINES = CLOUD_RESULT_OUTCOMES.map(
 /** A chat a person opened gets the rules a worker's brief carries; a brief already has them. */
 export function withClaudeCloudRules(
   task: string,
-  run: Pick<AgentSessionCloudRun, 'source' | 'commit'>
+  run: CloudStartSource
 ): string {
   if (task.includes(OUTCOME_LINES)) {
     return task
@@ -42,6 +42,22 @@ Every time you stop, end with one message whose first line is exactly one of the
 ${OUTCOME_LINES}
 For ${CLOUD_RESULT_LABEL} question, also add one line with the choices, exactly in this form:
 ${CLOUD_OPTIONS_LABEL} first choice | second choice`
+}
+
+/** The start whose code turned out to go as a copy. A worker's brief already told it to push and which
+ *  commit to work from, so its patch counts from that commit and the push is taken back. */
+export function withClaudeCloudCopyRules(
+  task: string,
+  { run, copy }: { run: CloudStartSource; copy: string }
+): { run: CloudStartSource; goal: string } {
+  const brief = task.includes(OUTCOME_LINES)
+  const copied: CloudStartSource = { source: 'copy', commit: brief ? run.commit : copy }
+  return {
+    run: copied,
+    goal: brief
+      ? `${task}\n\nThis session runs on a copy of the code, not on GitHub. Whatever is said above about pushing doesn't count:\n${handBack(copied)}`
+      : withClaudeCloudRules(task, copied)
+  }
 }
 
 const RESULT_LINE = new RegExp(

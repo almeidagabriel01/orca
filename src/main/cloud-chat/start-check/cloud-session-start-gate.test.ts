@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
+import { cloudStartSourcePath, takeCloudStartSource } from '../bridge/cloud-chat-start-source'
 import { cloudAccountKey } from './cloud-account-key'
 import { cloudSessionStartRefusal, withCloudStartGate } from './cloud-session-start-gate'
 
@@ -88,10 +89,15 @@ describe('the cloud start gate on a chat already in the cloud', () => {
     } as unknown as Parameters<typeof adapter.dispatch>[0])
   }
 
+  /** What the bridge finds when it goes to start the session. */
+  const ticket = () =>
+    takeCloudStartSource(cloudStartSourcePath(join(root, 'cloud-chats'), 'chat'))
+
   it('starts no new session once the copy is not allowed', async () => {
     const result = await send('denied', `${CLOUD_NEW_SESSION_PREFIX}fix it`)
     expect(result).toMatchObject({ state: 'rejected' })
     expect(dispatched).not.toHaveBeenCalled()
+    expect(ticket()).toBeNull()
   })
 
   it('starts no new session on another login in the same folder', async () => {
@@ -104,7 +110,12 @@ describe('the cloud start gate on a chat already in the cloud', () => {
   it('lets an answer to the running session through, and a new one with permission', async () => {
     await send('denied', 'the first one')
     expect(dispatched).toHaveBeenCalledTimes(1)
+    expect(ticket()).toBeNull()
     await send('allowed', `${CLOUD_NEW_SESSION_PREFIX}fix it`)
     expect(dispatched).toHaveBeenCalledTimes(1)
+    // The commit of now, not the `abc` its chat was created with, and good for one start.
+    const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: join(root, 'repo') })
+    expect(ticket()).toEqual({ source: 'copy', commit: commit.toString().trim() })
+    expect(ticket()).toBeNull()
   })
 })

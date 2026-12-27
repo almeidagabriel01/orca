@@ -92,7 +92,7 @@ exec sleep 60
                 blob = subprocess.run([*GIT, "-C", str(repo), "hash-object", "-w", "--stdin"], input=body, check=True, capture_output=True, text=True).stdout.strip(); git("update-index", "--add", "--cacheinfo", f"100644,{blob},{name}")
             sha = git("commit-tree", git("write-tree"), "-p", parent, "-m", "x"); git("read-tree", "HEAD"); return sha
         def copy(name, body):
-            p = repo / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(body); s["is_published"].cache_clear() if "is_published" in s else None; return p
+            p = repo / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(body); [s[f].cache_clear() for f in ("is_published", "remote_tips") if f in s]; return p
         big = text + "x = 1\n" * 200_000
         old = commit({"src/teste.sh": text, "src/grande.txt": big, "src/dados.json": json.dumps({"apiKey": KEY}), ".dev.vars": text + "A=1\n", "a.env": text + "B=1\n"}); tip = commit({"src/teste.sh": "echo\n"}, commit({"src/teste.sh": text + "\n"}, old))
         mine = commit({"src/so-daqui.sh": text + "# local\n"})
@@ -103,16 +103,20 @@ exec sleep 60
             f = copy("copia/a.sh", text); goes(*cmd); goes("bash", script("publicado.sh", text)); d = out_dir / "pasta-publicada"; d.mkdir(); (d / "dados.json").write_text(json.dumps({"apiKey": KEY})); goes("npx", "vitest", "run", "--root", str(d))
             f = copy("copia/a.sh", text.replace("Zk3'", "Zk4'")); held("uma letra diferente", *cmd)
             f = copy("copia/a.sh", text + "# local\n"); held("só em commit local", *cmd); f.unlink()
+            git("update-ref", "HEAD", mine); f = copy("copia/a.sh", text + "# local\n"); held("só no commit local desta branch", *cmd); f = copy("copia/a.sh", text); goes(*cmd); git("update-ref", "HEAD", base); f.unlink()
             f = copy("copia/grande.txt", big); goes(*cmd); f = copy("copia/grande.txt", big + late); held("fim diferente num arquivo grande", *cmd); f.unlink()
             f = copy("check.sh", text); goes(*cmd); git("checkout", "-q", "--", "check.sh")
             for name, body in ((".dev.vars", text + "A=1\n"), ("copia/.dev.vars", text + "A=1\n"), ("copia/a.env", text + "B=1\n")): f = copy(name, body); held(name, *cmd); f.unlink()
             f = copy("copia/a.sh", text + "# local\n"); git("remote", "add", "vizinho", str(other)); git("update-ref", "refs/remotes/vizinho/x", mine); held("remoto que é uma pasta daqui", *cmd)
-            git("remote", "set-url", "vizinho", "git@example.invalid:orca/vizinho.git"); copy("copia/a.sh", text + "# local\n"); goes(*cmd); git("remote", "remove", "vizinho")
+            git("remote", "set-url", "vizinho", "git@example.invalid:orca/vizinho.git"); copy("copia/a.sh", text + "# local\n"); goes(*cmd)
+            git("remote", "set-url", "--push", "vizinho", str(other)); copy("copia/a.sh", text + "# local\n"); held("push para uma pasta daqui", *cmd); git("remote", "remove", "vizinho")
+            git("config", "remote.origin/x.url", str(other)); git("update-ref", "refs/remotes/origin/x/y", mine); copy("copia/a.sh", text + "# local\n"); held("remoto daqui com o nome dentro do outro", *cmd); git("config", "--remove-section", "remote.origin/x"); git("update-ref", "-d", "refs/remotes/origin/x/y")
             copy("copia/a.sh", text); real = shutil.which("git"); tool(t / "ruim/git", f"case \" $* \" in *\" $RUIM \"*) exit 128;; esac\nexec {real} \"$@\"\n")
-            for bad in ("hash-object", "remote -v", "ls-tree", "log"):
+            for bad in ("hash-object", "cat-file -e", "remote -v", "for-each-ref", "rev-list --first-parent", "ls-tree", "log"):
                 copy("copia/a.sh", text); os.environ.update(PATH=f"{t}/ruim:{env['PATH']}", RUIM=bad); held(f"git {bad} com erro", *cmd)
         finally:
             os.environ.update(env); os.environ.pop("RUIM", None); shutil.rmtree(repo / "copia", ignore_errors=True); (repo / ".dev.vars").unlink(missing_ok=True); git("checkout", "-q", "--", "check.sh")
+            subprocess.run(["git", "-C", str(repo), "remote", "remove", "vizinho"], capture_output=True); git("update-ref", "HEAD", base)
             for r in ("refs/remotes/origin/main", "refs/heads/local"): git("update-ref", "-d", r)
     check("texto com cara de chave já publicado no remoto vai; outro conteúdo, só local, nome de segredo e erro do git ficam", published)
     def fakes():

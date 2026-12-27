@@ -49,7 +49,7 @@ export function NativeChatCloudAnswerButtons({
           key={answer}
           variant="outline"
           size="sm"
-          className="h-auto min-h-7 max-w-full py-1 text-left whitespace-normal"
+          className="h-auto min-h-7 max-w-full text-left whitespace-normal"
           onClick={() => send(answer)}
         >
           {answer}

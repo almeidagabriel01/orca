@@ -80,7 +80,8 @@ export async function readCloudReport(
     }
     before = answer.page.ids.first
   }
-  return refused('no_changes')
+  // Not "no changes": that would tell the person they may drop the session's work.
+  return refused('unreadable')
 }
 
 /** The branch and commit on two lines of their own; git still has to accept both. */

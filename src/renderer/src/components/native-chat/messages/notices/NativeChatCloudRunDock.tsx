@@ -55,6 +55,10 @@ export function NativeChatCloudRunDock({
   const [result, setResult] = useState<CloudBringBackResult | null>(null)
   const [busy, setBusy] = useState(false)
   const cloud = summary?.cloud
+  // A new turn outdates what was shown: its counts, its diff and its button go.
+  if (result && cloud?.readState === 'working') {
+    setResult(null)
+  }
   if (!supported || !cloud) {
     return null
   }
@@ -113,7 +117,7 @@ export function NativeChatCloudRunDock({
 
   return (
     <>
-      {result && readState !== 'working' ? (
+      {result ? (
         <NativeChatCloudResultCard
           result={result}
           computer={computer}

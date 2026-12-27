@@ -18,7 +18,10 @@ import {
 } from './cloud-result-report'
 import {
   changesBetween,
+  fastForward,
   gitIn,
+  NO_HOOKS,
+  pathsUnlike,
   previewCommit,
   succeeds,
   uncommittedPaths,
@@ -81,10 +84,10 @@ async function bringBranch(
   if (apply !== commit) {
     return refused('result_changed', { branch })
   }
-  const merge = ['merge', '--ff-only', '--no-overwrite-ignore', '--no-autostash', '--no-stat']
-  return (await succeeds(git([...merge, commit])))
-    ? { ...result, applied: true }
-    : refused('workspace_changed', { branch })
+  const inTheWay = await fastForward(git, commit)
+  return inTheWay
+    ? refused('workspace_changed', { branch, paths: inTheWay.slice(0, MAX_PATHS) })
+    : { ...result, applied: true }
 }
 
 /** The tree the patch makes of HEAD, built in an index of its own; null when it doesn't apply. */
@@ -119,12 +122,6 @@ async function bringPatch(
   { patch, sha256 }: { patch: string; sha256: string },
   apply: string | undefined
 ): Promise<CloudBringBackResult> {
-  const onWorkspace = (...flags: string[]): Promise<boolean> =>
-    succeeds(git(['apply', ...flags, '--whitespace=nowarn', '-'], withInput(patch)))
-  // What the workspace can give back unchanged, it already holds.
-  if (await onWorkspace('--reverse', '--check')) {
-    return refused('no_changes')
-  }
   // Parsed only: no path is used before git has listed it.
   const listed = await git(['apply', '--numstat', '-z', '-'], withInput(patch)).catch(() => null)
   const named = listed?.split('\0').flatMap((line) => line.split('\t')[2] || []) ?? []
@@ -134,18 +131,27 @@ async function bringPatch(
   const base = (await git(['rev-parse', 'HEAD'])).trim()
   const tree = await patchedTree(git, patch)
   if (!tree) {
-    return refused('does_not_apply')
+    // Only to say why: this check guesses at line offsets, so it never stops a patch that applies.
+    const reverse = ['apply', '--reverse', '--check', '--whitespace=nowarn', '-']
+    return (await succeeds(git(reverse, withInput(patch))))
+      ? refused('no_changes')
+      : refused('does_not_apply')
   }
   const changes = await changesBetween(git, base, tree)
   if (changes.unsafe.length > 0) {
     return refused('unsafe', { paths: changes.unsafe.slice(0, MAX_PATHS) })
+  }
+  const unlike = await pathsUnlike(git, tree)
+  if (!changes.paths.some((path) => unlike.has(path))) {
+    return refused('no_changes')
   }
   const touched = new Set(changes.paths)
   const inTheWay = (await uncommittedPaths(git)).filter((path) => touched.has(path))
   if (inTheWay.length > 0) {
     return refused('workspace_changed', { paths: inTheWay.slice(0, MAX_PATHS) })
   }
-  if (!(await onWorkspace('--index', '--check'))) {
+  const check = ['apply', '--index', '--check', '--whitespace=nowarn', '-']
+  if (!(await succeeds(git(check, withInput(patch))))) {
     return refused('does_not_apply')
   }
   const preview = await previewCommit(git, tree, base)
@@ -156,7 +162,16 @@ async function bringPatch(
   if (apply !== sha256) {
     return refused('result_changed')
   }
-  return (await onWorkspace('--index')) ? { ...result, applied: true } : refused('does_not_apply')
+  const blocked = await fastForward(git, preview, ['--no-verify-signatures'])
+  if (blocked) {
+    return blocked.length > 0
+      ? refused('workspace_changed', { paths: blocked.slice(0, MAX_PATHS) })
+      : refused('does_not_apply')
+  }
+  // HEAD goes back, so the changes stay uncommitted. Had someone committed on top meanwhile, git
+  // refuses this and their commit stays.
+  await succeeds(git([...NO_HOOKS, 'update-ref', 'HEAD', base, preview]))
+  return { ...result, applied: true }
 }
 
 export type CloudResultRequest = {

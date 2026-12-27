@@ -43,7 +43,8 @@ describe.runIf(posix)('the command a copied session runs last', () => {
     })
     const sha256 = createHash('sha256').update(patch).digest('hex')
     const [header, ...rest] = output.trimEnd().split('\n')
-    expect(header).toBe(`ORCA_PATCH ${patch.length} ${sha256}  -`)
+    // macOS `wc` pads its number with spaces; a real session is Linux, and the reader takes both.
+    expect(header).toMatch(new RegExp(`^ORCA_PATCH +${patch.length} ${sha256}  -$`))
     expect(rest.at(-1)).toMatch(new RegExp(`${CLOUD_PATCH_END_LINE}$`))
     expect(Buffer.byteLength(output)).toBeGreaterThan(CLOUD_PATCH_MAX_BYTES)
     expect(Buffer.byteLength(output)).toBeLessThan(25_000)

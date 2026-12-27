@@ -61,6 +61,34 @@ export async function changesBetween(
   return { paths, unsafe, added, removed }
 }
 
+/** A result can bring its own hooks, where a repository runs them from a tracked folder. */
+export const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
+
+/**
+ * Moves the workspace to `commit`, all or nothing: git looks at every file it would write before it
+ * writes any, ignored files and linked folders too. Null when done, else the files it named.
+ */
+export async function fastForward(
+  git: GitRun,
+  commit: string,
+  flags: string[] = []
+): Promise<string[] | null> {
+  const merge = ['merge', '--ff-only', '--no-overwrite-ignore', '--no-autostash', '--no-stat']
+  try {
+    await git([...NO_HOOKS, ...merge, ...flags, commit])
+    return null
+  } catch (error) {
+    const said = String((error as { stderr?: unknown }).stderr ?? '')
+    return said.split('\n').flatMap((line) => (line.startsWith('\t') ? [line.trim()] : []))
+  }
+}
+
+/** Files whose content or mode in the workspace isn't what `tree` holds. */
+export async function pathsUnlike(git: GitRun, tree: string): Promise<Set<string>> {
+  await git(['update-index', '-q', '--refresh'])
+  return new Set(fields(await git(['diff', '--name-only', '-z', '--no-renames', tree])))
+}
+
 /** Every file with a change nobody committed, new ones included; ignored files aren't listed. */
 export async function uncommittedPaths(git: GitRun): Promise<string[]> {
   const status = await git(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'])

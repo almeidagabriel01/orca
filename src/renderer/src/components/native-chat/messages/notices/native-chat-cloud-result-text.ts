@@ -27,7 +27,7 @@ export function cloudResultRefusalText(refused: Refused, t: Translate): string {
     case 'unreadable':
       return t(
         'cloudRunResult.unreadable',
-        'Orca couldn’t read the whole result. Check the session, or ask Claude to report it again.'
+        'Orca couldn’t read the result. Check the session and your connection, or ask Claude to report it again.'
       )
     case 'account_changed':
       return t(
@@ -54,7 +54,7 @@ export function cloudResultRefusalText(refused: Refused, t: Translate): string {
     case 'result_changed':
       return t(
         'cloudRunResult.resultChanged',
-        'The result changed. Bring it again to see what it holds now.'
+        'This isn’t the result Claude reported or the one you saw. Bring it again, or check the session.'
       )
     case 'workspace_changed':
       if (!branch) {

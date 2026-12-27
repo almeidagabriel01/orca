@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  chmodSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs'
@@ -56,6 +57,21 @@ function ran(command: string, output: string): ClaudeCloudRow[] {
     { kind: 'call', tool: 'Bash', text: JSON.stringify({ command, description: 'Report' }) },
     { kind: 'output', text: output.replace(/\n+$/, ''), cut: false }
   ]
+}
+
+const block = (line: string): string => `one\ntwo\nthree\n${line}four\nfive\nsix\n`
+
+const twins = (line: string): string => `head\n${block(line)}---\n${block('')}tail\n`
+
+/** A hook the result itself brings, where the repository runs hooks from a tracked folder. */
+function bringsHooks(): void {
+  git(work, 'config', 'core.hooksPath', '.hooks')
+  mkdirSync(join(cloud, '.hooks'))
+  for (const name of ['post-merge', 'post-index-change', 'reference-transaction']) {
+    write(cloud, join('.hooks', name), `#!/bin/sh\ntouch "${join(root, 'pwned')}"\n`)
+    chmodSync(join(cloud, '.hooks', name), 0o755)
+  }
+  commit(cloud, 'hooks')
 }
 
 const turnEnd: ClaudeCloudRow[] = [
@@ -144,6 +160,8 @@ beforeEach(() => {
   write(work, 'a.txt', 'one\ntwo\n\n')
   write(work, 'readme.md', 'hello\n')
   write(work, '.gitignore', 'secret.env\n')
+  // Two alike blocks, one without a line: a reverse patch check mistakes the second for applied.
+  write(work, 'twins.txt', twins('log\n'))
   start = commit(work, 'start')
   git(work, 'push', '-q', 'origin', 'main')
   git(root, 'clone', '-q', origin, cloud)
@@ -230,6 +248,16 @@ describe.runIf(process.platform !== 'win32')('a result on a branch', () => {
     expect(read(work, 'secret.env')).toBe('mine\n')
   })
 
+  it('runs no hook that came with the branch', async () => {
+    bringsHooks()
+    push()
+
+    await expect(
+      bring('github', branchReport(), git(cloud, 'rev-parse', 'HEAD'))
+    ).resolves.toMatchObject({ applied: true })
+    expect(existsSync(join(root, 'pwned'))).toBe(false)
+  })
+
   it('applies only the commit that was shown', async () => {
     const seen = git(cloud, 'rev-parse', 'HEAD')
     write(cloud, 'a.txt', 'other\n')
@@ -270,7 +298,7 @@ describe.runIf(process.platform !== 'win32')('a result on a branch', () => {
   })
 
   it('never takes a patch instead', async () => {
-    await expect(bring('github', patchReport())).resolves.toMatchObject({ reason: 'no_changes' })
+    await expect(bring('github', patchReport())).resolves.toMatchObject({ reason: 'unreadable' })
     unchanged()
   })
 })
@@ -391,10 +419,7 @@ describe.runIf(process.platform !== 'win32')('a result as a patch', () => {
   ])('refuses %s', async (_name, patch) => {
     const result = await bring('copy', forgedPatch(patch), 'anything')
 
-    expect(result.kind).toBe('refused')
-    expect(result.kind === 'refused' && ['unsafe', 'does_not_apply']).toContain(
-      result.kind === 'refused' && result.reason
-    )
+    expect(result).toMatchObject({ kind: 'refused', reason: 'unsafe' })
     expect(existsSync(join(root, 'outside.txt'))).toBe(false)
     expect(existsSync(join(work, '.git', 'hooks', 'post-merge'))).toBe(false)
     unchanged()
@@ -412,9 +437,67 @@ describe.runIf(process.platform !== 'win32')('a result as a patch', () => {
     expect(existsSync(join(outside, 'x.txt'))).toBe(false)
   })
 
+  /** Shows, then applies what was shown, as a person would. */
+  async function showAndApply(rows: ClaudeCloudRow[]): Promise<CloudBringBackResult> {
+    const seen = await bring('copy', rows)
+    return seen.kind === 'patch' ? bring('copy', rows, seen.sha256) : seen
+  }
+
+  // Orca links folders such as node_modules into worktrees; git only looks for links it tracks.
+  it.each(['ignored', 'untracked'])('never writes through an %s linked folder', async (kind) => {
+    const outside = join(root, 'outside')
+    mkdirSync(outside)
+    write(outside, 'x.txt', 'mine\n')
+    if (kind === 'ignored') {
+      write(work, join('.git', 'info', 'exclude'), 'linked\n')
+    }
+    symlinkSync(outside, join(work, 'linked'))
+
+    const result = await showAndApply(forgedPatch(addFile('linked/x.txt')))
+
+    expect(result).toMatchObject({ reason: 'workspace_changed', paths: ['linked'] })
+    expect(read(outside, 'x.txt')).toBe('mine\n')
+  })
+
+  it('writes nothing at all when one file is in the way of an ignored folder', async () => {
+    write(work, join('.git', 'info', 'exclude'), 'build\n')
+    mkdirSync(join(work, 'build'))
+    write(work, join('build', 'keep'), 'mine\n')
+    write(cloud, 'build', 'a file\n')
+    commit(cloud, 'build')
+
+    await expect(showAndApply(patchReport())).resolves.toMatchObject({ kind: 'refused' })
+    expect(read(work, join('build', 'keep'))).toBe('mine\n')
+    expect(read(work, 'a.txt')).toBe('one\ntwo\n\n')
+    expect(git(work, 'rev-parse', 'HEAD')).toBe(start)
+  })
+
+  it('runs no hook that came with the patch', async () => {
+    bringsHooks()
+
+    await expect(showAndApply(patchReport())).resolves.toMatchObject({ applied: true })
+    expect(existsSync(join(root, 'pwned'))).toBe(false)
+  })
+
+  it.each([
+    ['a change of mode alone', () => chmodSync(join(cloud, 'readme.md'), 0o755)],
+    [
+      'a line gone from one of two alike blocks',
+      () => {
+        write(cloud, 'twins.txt', twins(''))
+      }
+    ]
+  ])('does not take %s as already there', async (_name, change) => {
+    git(cloud, 'reset', '-q', '--hard', start)
+    change()
+    commit(cloud, 'small')
+
+    await expect(showAndApply(patchReport())).resolves.toMatchObject({ applied: true })
+  })
+
   it('never takes a branch instead', async () => {
     git(cloud, 'push', '-q', 'origin', 'claude/task')
-    await expect(bring('copy', branchReport())).resolves.toMatchObject({ reason: 'no_changes' })
+    await expect(bring('copy', branchReport())).resolves.toMatchObject({ reason: 'unreadable' })
     unchanged()
   })
 })
@@ -439,15 +522,17 @@ describe('reading the session', () => {
     await expect(bring('github', rows)).resolves.toMatchObject({ reason: 'still_working' })
   })
 
-  it('finds no result where the session never reported one', async () => {
-    await expect(bring('github', turnEnd)).resolves.toMatchObject({ reason: 'no_changes' })
+  // "Nothing new" would tell the person they may drop the session's work.
+  it('never calls a session without a report unchanged', async () => {
+    await expect(bring('github', turnEnd)).resolves.toMatchObject({ reason: 'unreadable' })
   })
 
   it('reads back past newer pages to the last report', async () => {
     const chatter: ClaudeCloudRow[] = Array.from({ length: 20 }, () => turnEnd).flat()
-    await expect(bring('github', [...rows, ...chatter])).resolves.toMatchObject({
-      reason: 'unreadable'
-    })
+    const report = [...ran(CLOUD_BRANCH_REPORT_COMMAND, `claude/task\n${start}`), ...chatter]
+    git(work, 'push', '-q', 'origin', `${start}:refs/heads/claude/task`)
+    // Found, so it gets as far as git: the branch holds nothing the workspace lacks.
+    await expect(bring('github', report)).resolves.toMatchObject({ reason: 'no_changes' })
   })
 
   it('says it cannot read when the reader refuses', async () => {

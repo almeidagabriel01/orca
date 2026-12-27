@@ -17,6 +17,24 @@
     "terminalPromptFailed": "Orca は {{value0}} のターミナルを開きましたが、プロンプトを渡せませんでした。そのターミナルでプロンプトを送信してください。",
     "wakeHost": "この WSL ホストを起動してから、もう一度お試しください。"
   },
+  "cloudRunRead": {
+    "cantRead": "セッションを読み取れません",
+    "cantReadTitle": "このセッションを読み取れません",
+    "cantReadBody": "Claude が作業中、待機中、完了のどれなのか Orca にはわかりません。",
+    "lastRead_one": "最後の読み取りは {{count}} 分前です。",
+    "lastRead_other": "最後の読み取りは {{count}} 分前です。",
+    "mayStillRun": "セッションはまだ実行中かもしれません。",
+    "notFoundTitle": "セッションが見つかりません",
+    "notFoundBody": "Claude はこのセッションが存在しないと応答しました。本当になくなったのか Orca には判断できません。読み取り済みの内容はここに残ります。",
+    "newSession": "新しいセッションを開始",
+    "tryAgain": "再試行",
+    "open": "claude.ai/code で開く",
+    "quietTitle": "30 分間更新がありません",
+    "quietBody": "Claude は完了を報告しておらず、変化もありません。長いコマンドが実行中か、セッションが停止した可能性があります。状況を尋ねると実行中のコマンドが中断されます。",
+    "keepWaiting": "待ち続ける",
+    "askUpdate": "状況を尋ねる",
+    "updateRequest": "現在の状況を短く教えてください。"
+  },
   "app": {
     "saving": {
       "delayedTitle": "プロファイルのストレージ処理に通常より時間がかかっています",

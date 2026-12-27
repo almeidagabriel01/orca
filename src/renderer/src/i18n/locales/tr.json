@@ -17,6 +17,24 @@
     "terminalPromptFailed": "Orca {{value0}} için bir terminal açtı ancak isteminizi iletemedi. İstemi bu terminalde gönderin.",
     "wakeHost": "Bu WSL ana bilgisayarını uyandırıp tekrar deneyin."
   },
+  "cloudRunRead": {
+    "cantRead": "Oturum okunamıyor",
+    "cantReadTitle": "Bu oturum okunamıyor",
+    "cantReadBody": "Orca, Claude’un çalışıp çalışmadığını, beklediğini veya bitirdiğini bilmiyor.",
+    "lastRead_one": "Son okuma {{count}} dakika önceydi.",
+    "lastRead_other": "Son okuma {{count}} dakika önceydi.",
+    "mayStillRun": "Oturum hâlâ çalışıyor olabilir.",
+    "notFoundTitle": "Oturum bulunamadı",
+    "notFoundBody": "Claude bu oturumun var olmadığını bildirdi. Orca gerçekten silinip silinmediğini bilemiyor. Orca’nın okudukları burada kalır.",
+    "newSession": "Yeni oturum başlat",
+    "tryAgain": "Tekrar dene",
+    "open": "claude.ai/code üzerinde aç",
+    "quietTitle": "30 dakikadır haber yok",
+    "quietBody": "Claude bitirdiğini söylemedi ve hiçbir şey değişmedi. Uzun bir komut çalışıyor olabilir veya oturum durmuş olabilir. Güncelleme istemek çalışan komutu keser.",
+    "keepWaiting": "Beklemeye devam et",
+    "askUpdate": "Güncelleme iste",
+    "updateRequest": "Kısa bir durum özeti ver."
+  },
   "csv": {
     "detectingDelimiter": "Ayırıcı algılanıyor…",
     "indexProgress": "CSV dizine ekleniyor… {{percent}}%",

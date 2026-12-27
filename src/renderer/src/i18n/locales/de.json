@@ -17,6 +17,24 @@
     "terminalPromptFailed": "Orca hat ein Terminal für {{value0}} geöffnet, konnte aber deinen Prompt nicht übergeben. Sende den Prompt in diesem Terminal.",
     "wakeHost": "Wecke diesen WSL-Host auf und versuche es erneut."
   },
+  "cloudRunRead": {
+    "cantRead": "Sitzung nicht lesbar",
+    "cantReadTitle": "Diese Sitzung kann nicht gelesen werden",
+    "cantReadBody": "Orca weiß nicht, ob Claude arbeitet, wartet oder fertig ist.",
+    "lastRead_one": "Zuletzt gelesen vor {{count}} Minute.",
+    "lastRead_other": "Zuletzt gelesen vor {{count}} Minuten.",
+    "mayStillRun": "Die Sitzung läuft möglicherweise noch.",
+    "notFoundTitle": "Sitzung nicht gefunden",
+    "notFoundBody": "Claude antwortet, dass diese Sitzung nicht existiert. Orca kann nicht feststellen, ob sie wirklich weg ist. Was Orca bereits gelesen hat, bleibt hier.",
+    "newSession": "Neue Sitzung starten",
+    "tryAgain": "Erneut versuchen",
+    "open": "Auf claude.ai/code öffnen",
+    "quietTitle": "Seit 30 Minuten nichts Neues",
+    "quietBody": "Claude hat nicht gemeldet, fertig zu sein, und nichts hat sich geändert. Vielleicht läuft ein langer Befehl, oder die Sitzung wurde beendet. Eine Statusanfrage unterbricht einen laufenden Befehl.",
+    "keepWaiting": "Weiter warten",
+    "askUpdate": "Nach dem Stand fragen",
+    "updateRequest": "Gib mir einen kurzen Zwischenstand."
+  },
   "csv": {
     "detectingDelimiter": "Trennzeichen wird erkannt…",
     "indexProgress": "CSV wird indexiert… {{percent}}%",

@@ -349,6 +349,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           {/* Show the actionable disabled reason over every hit area. */}
           <AgentStateDot
             state={dotState}
+            cloudUnreadable={agent.entry.cloudUnreadable}
             size="sm"
             title={sendTargetDisabledReason ? null : undefined}
             tooltipSide="right"

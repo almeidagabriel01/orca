@@ -17,6 +17,24 @@
     "terminalPromptFailed": "Orca 已为 {{value0}} 打开终端，但无法传递你的提示。请在该终端中发送提示",
     "wakeHost": "唤醒此 WSL 主机，然后重试。"
   },
+  "cloudRunRead": {
+    "cantRead": "无法读取会话",
+    "cantReadTitle": "无法读取此会话",
+    "cantReadBody": "Orca 不知道 Claude 是在工作、等待还是已经完成。",
+    "lastRead_one": "上次读取是 {{count}} 分钟前。",
+    "lastRead_other": "上次读取是 {{count}} 分钟前。",
+    "mayStillRun": "会话可能仍在运行。",
+    "notFoundTitle": "未找到会话",
+    "notFoundBody": "Claude 回复称此会话不存在。Orca 无法确定它是否真的消失了。Orca 已读取的内容会保留在这里。",
+    "newSession": "开始新会话",
+    "tryAgain": "重试",
+    "open": "在 claude.ai/code 上打开",
+    "quietTitle": "30 分钟没有新消息",
+    "quietBody": "Claude 没有说已完成，也没有任何变化。可能正在运行耗时较长的命令，或者会话已经停止。询问进展会中断正在运行的命令。",
+    "keepWaiting": "继续等待",
+    "askUpdate": "询问进展",
+    "updateRequest": "请简要说明当前进展。"
+  },
   "app": {
     "saving": {
       "delayedTitle": "配置存储操作耗时比平时更长",

@@ -17,6 +17,25 @@
     "terminalPromptFailed": "O Orca abriu um terminal para {{value0}}, mas não conseguiu passar seu prompt. Envie o prompt nesse terminal.",
     "wakeHost": "Desperte este host WSL e tente novamente."
   },
+  "cloudRunRead": {
+    "cantRead": "Não dá para ler a sessão",
+    "cantReadTitle": "Não dá para ler esta sessão",
+    "cantReadBody": "O Orca não sabe se o Claude está trabalhando, esperando ou se terminou.",
+    "lastRead_one": "A última leitura foi há {{count}} minuto.",
+    "lastRead_other": "A última leitura foi há {{count}} minutos.",
+    "lastRead_many": "A última leitura foi há {{count}} minutos.",
+    "mayStillRun": "A sessão pode continuar rodando.",
+    "notFoundTitle": "Sessão não encontrada",
+    "notFoundBody": "O Claude respondeu que esta sessão não existe. O Orca não sabe se ela sumiu mesmo. O que o Orca já leu continua aqui.",
+    "newSession": "Começar uma nova sessão",
+    "tryAgain": "Tentar de novo",
+    "open": "Abrir no claude.ai/code",
+    "quietTitle": "Sem novidade há 30 minutos",
+    "quietBody": "O Claude não disse que terminou e nada mudou. Pode haver um comando longo rodando, ou a sessão pode ter parado. Pedir uma atualização interrompe o comando em execução.",
+    "keepWaiting": "Continuar esperando",
+    "askUpdate": "Pedir uma atualização",
+    "updateRequest": "Me dê um resumo curto do andamento."
+  },
   "common": {
     "new": "Criar",
     "search": "Buscar",

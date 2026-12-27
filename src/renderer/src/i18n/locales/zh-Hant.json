@@ -17,6 +17,24 @@
     "terminalPromptFailed": "Orca 已為 {{value0}} 開啟終端機，但無法傳遞你的提示詞。請在該終端機中傳送提示詞。",
     "wakeHost": "喚醒此 WSL 主機，然後再試一次。"
   },
+  "cloudRunRead": {
+    "cantRead": "無法讀取工作階段",
+    "cantReadTitle": "無法讀取此工作階段",
+    "cantReadBody": "Orca 不知道 Claude 是在工作、等待還是已經完成。",
+    "lastRead_one": "上次讀取是 {{count}} 分鐘前。",
+    "lastRead_other": "上次讀取是 {{count}} 分鐘前。",
+    "mayStillRun": "工作階段可能仍在執行。",
+    "notFoundTitle": "找不到工作階段",
+    "notFoundBody": "Claude 回覆此工作階段不存在。Orca 無法確定它是否真的消失了。Orca 已讀取的內容會保留在這裡。",
+    "newSession": "開始新的工作階段",
+    "tryAgain": "重試",
+    "open": "在 claude.ai/code 上開啟",
+    "quietTitle": "30 分鐘沒有新消息",
+    "quietBody": "Claude 沒有表示已完成，也沒有任何變化。可能正在執行耗時較長的指令，或工作階段已停止。詢問進度會中斷正在執行的指令。",
+    "keepWaiting": "繼續等待",
+    "askUpdate": "詢問進度",
+    "updateRequest": "請簡要說明目前進度。"
+  },
   "csv": {
     "detectingDelimiter": "正在偵測分隔符號…",
     "indexProgress": "正在為 CSV 建立索引… {{percent}}%",

@@ -2285,6 +2285,10 @@
       "manyOtherSites_other": "Read and change your data on {{hosts}} and {{count}} other sites"
     }
   },
+  "cloudRunRead": {
+    "lastRead_one": "The last read was {{count}} minute ago.",
+    "lastRead_other": "The last read was {{count}} minutes ago."
+  },
   "codeHost": {
     "bitbucketConnect": {
       "accessTokenRequired": "Enter an access token.",
@@ -2983,9 +2987,9 @@
       },
       "state": {
         "empty": {
+          "readOnlySubtitle": "Ask {{value0}} to inspect code or explain output.",
           "subtitle": "Ask {{value0}} to inspect code, explain output, or make a change.",
-          "title": "Start a chat with {{value0}}",
-          "readOnlySubtitle": "Ask {{value0}} to inspect code or explain output."
+          "title": "Start a chat with {{value0}}"
         },
         "error": {
           "subtitle": "The transcript could not be read. Toggle back to the terminal to keep working.",

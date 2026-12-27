@@ -17,6 +17,25 @@
     "terminalPromptFailed": "Orca abrió un terminal para {{value0}}, pero no pudo pasarle tu instrucción. Envíala en ese terminal.",
     "wakeHost": "Activa este host WSL e inténtalo de nuevo."
   },
+  "cloudRunRead": {
+    "cantRead": "No se puede leer la sesión",
+    "cantReadTitle": "No se puede leer esta sesión",
+    "cantReadBody": "Orca no sabe si Claude está trabajando, esperando o ha terminado.",
+    "lastRead_one": "La última lectura fue hace {{count}} minuto.",
+    "lastRead_other": "La última lectura fue hace {{count}} minutos.",
+    "lastRead_many": "La última lectura fue hace {{count}} minutos.",
+    "mayStillRun": "Puede que la sesión siga en marcha.",
+    "notFoundTitle": "Sesión no encontrada",
+    "notFoundBody": "Claude respondió que esta sesión no existe. Orca no puede saber si de verdad desapareció. Lo que Orca ya leyó se conserva aquí.",
+    "newSession": "Iniciar una sesión nueva",
+    "tryAgain": "Reintentar",
+    "open": "Abrir en claude.ai/code",
+    "quietTitle": "Sin novedades desde hace 30 minutos",
+    "quietBody": "Claude no ha dicho que terminó y nada ha cambiado. Puede que haya un comando largo en marcha o que la sesión se haya detenido. Pedir una actualización interrumpe el comando en marcha.",
+    "keepWaiting": "Seguir esperando",
+    "askUpdate": "Pedir una actualización",
+    "updateRequest": "Dame un resumen breve del estado."
+  },
   "app": {
     "saving": {
       "delayedTitle": "El almacenamiento del perfil está tardando más de lo habitual",

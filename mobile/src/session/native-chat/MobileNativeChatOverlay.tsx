@@ -38,6 +38,10 @@ import type { MobileNativeChatHostOutage } from './status/mobile-native-chat-hos
 import { MobileMarkdownLinksContext } from '../../components/markdown/links/mobile-markdown-links-context'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useMobileCloudChat } from '../../cloud-run/use-mobile-cloud-chat'
+import { nativeChatFirstAsk } from '../../cloud-run/native-chat-first-ask'
+import { useWorkspaceRouteHandoff } from '../../navigation/workspace-route-handoff'
+import { buildMobileReviewFileRoute } from '../../source-control/review/diff-state/mobile-review-route'
 
 export type MobileNativeChatOverlayProps = {
   controller: MobileNativeChatController
@@ -247,6 +251,33 @@ export function MobileNativeChatOverlayContent({
     ]
   )
   const continueFailed = sendErrorMessage === null && continuation?.failed === true
+  const router = useWorkspaceRouteHandoff()
+  const workspaceName =
+    worktreePath?.split(/[\\/]/).pop() ?? t('cloudRun.chat.thisWorkspace', 'this workspace')
+  const cloudChat = useMobileCloudChat({
+    client: imageSource?.client ?? null,
+    sessionId,
+    agent,
+    computer: hostName ?? t('cloudRun.chat.thisComputer', 'this computer'),
+    workspace: workspaceName,
+    // Words only: what is attached in the composer is for the person's next message.
+    send: (text) => void controller.handleNativeChatSend(text),
+    stop: controller.nativeChatCanStop ? controller.handleNativeChatStop : undefined,
+    viewDiff: (commitOid, worktreeId) =>
+      router.push(
+        buildMobileReviewFileRoute({
+          hostId: hostId ?? '',
+          worktreeId,
+          worktreeName: workspaceName,
+          filePath: '',
+          area: 'commit',
+          commitOid
+        })
+      ),
+    // With older pages unread, the first loaded message isn't the task.
+    firstAsk: session.hasMore ? '' : nativeChatFirstAsk(session.messages),
+    onSignIn: onOpenAccounts
+  })
   const chat = (
     <MobileNativeChatRowOverlaysHost
       conversation={{ surfaceId: sendSurfaceId, sessionId }}
@@ -323,6 +354,7 @@ export function MobileNativeChatOverlayContent({
                       onSend={images.sendNativeChat}
                       sendSurfaceId={sendSurfaceId}
                       sessionId={sessionId}
+                      cloudChat={cloudChat}
                       pickedTargetSelection={controller.nativeChatPickedTargetSelection}
                       getSendCompletionGeneration={getSendCompletionGeneration}
                       getComposerEditGeneration={controller.getChatComposerEditGeneration}

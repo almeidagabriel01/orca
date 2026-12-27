@@ -4495,7 +4495,8 @@
       "continued": "Orca asked the agent to continue after the restart.",
       "refused": "Orca couldn't continue this chat after the restart. Send a message to continue it.",
       "unconfirmed": "Orca asked this agent to continue after the restart but couldn't confirm it did. Check its latest reply before sending another message.",
-      "notConnected": "Orca couldn't reconnect this chat after the restart, so it didn't ask the agent to continue."
+      "notConnected": "Orca couldn't reconnect this chat after the restart, so it didn't ask the agent to continue.",
+      "followedCloud": "Orca restarted. It is reading this cloud session again and sent it nothing."
     },
     "sendError": {
       "dismiss": "Dismiss",
@@ -10713,6 +10714,102 @@
       "resolved": "Comment by {{author}} marked as resolved",
       "spam": "Comment by {{author}} marked as spam",
       "hidden": "Hidden comment by {{author}}"
+    }
+  },
+  "cloudRun": {
+    "result": {
+      "bring": "Bring result",
+      "notCloud": "This chat doesn’t run in Claude Cloud.",
+      "stillWorking": "Claude is still working. Try again when it finishes.",
+      "noChanges": "The session changed no files.",
+      "unreadable": "Orca couldn’t read the result from this session.",
+      "accountChanged": "The account this session runs on has another login now. Sign in to it again.",
+      "tooLarge": "The changes are too large to arrive whole ({{size}} KB). Get them on claude.ai/code.",
+      "unsafe": "The changes add a link or a submodule, or name a file outside the workspace. Orca won’t apply them.",
+      "doesNotApply": "The changes don’t apply to this workspace.",
+      "workspaceChanged": "This workspace has commits or changes of its own, so nothing was applied.",
+      "changed": "The result changed since you looked at it. Bring it again.",
+      "files": "Files: {{files}}",
+      "branch": "The branch {{branch}} is here to merge.",
+      "reading": "Reading the result…",
+      "failed": "Couldn’t bring the result",
+      "applied": "Changes applied",
+      "appliedBody": "Files: {{files}}, +{{added}} −{{removed}}, now on {{workspace}}.",
+      "ready": "Result checked, ready to bring to {{computer}}",
+      "readyBody": "Files: {{files}}, +{{added}} −{{removed}}. It applies cleanly to {{workspace}}.",
+      "apply": "Apply changes",
+      "viewDiff": "View diff"
+    },
+    "form": {
+      "model": "Model",
+      "agent": "Agent",
+      "account": "Account",
+      "chatNotStarted": "Workspace {{name}} was created, but the Claude Cloud chat didn’t start",
+      "openWorkspace": "Open workspace",
+      "accountChosen": "Runs on {{account}}, chosen for this task",
+      "accountOfProject": "Runs on {{account}}, the default of this project. The task stays on it until the end.",
+      "accountActive": "Runs on {{account}}, the active account on {{computer}}. The task stays on it until the end.",
+      "localCopy": "Local copy on {{computer}}. Cloud runs without asking for permission.",
+      "checkAgain": "Check again",
+      "checkFailed": "Orca couldn’t check Claude Cloud",
+      "signIn": "Sign in",
+      "notConnected": "{{account}} isn’t connected on {{computer}}",
+      "notConnectedBody": "This project runs on {{account}}. Nothing was created, and Orca won’t use another account. You change the project’s account in Orca on your computer.",
+      "accountChanged": "{{account}} has another login on {{computer}}",
+      "accountChangedBody": "Sign in to {{account}} again. Nothing was created, and Orca won’t use another account.",
+      "otherRemote": "Cloud can’t start from this repository",
+      "otherRemoteBody": "Claude Cloud only reads the remote named origin. This branch comes from {{remote}}, so Cloud would start from another repository. Use a clone whose origin is your repository.",
+      "notPushedChanges": "Uncommitted changes aren’t on GitHub",
+      "notPushed_one": "{{count}} commit isn’t on GitHub",
+      "notPushed_other": "{{count}} commits aren’t on GitHub",
+      "notPushedBody": "Cloud starts from {{commit}}, the last commit on GitHub. It won’t see these commits or uncommitted changes. To include them, push the branch first.",
+      "startChat": "Start the chat",
+      "create": "Create workspace",
+      "localCopyOn": "Local copy on {{computer}}",
+      "runOnFootnote": "Claude works on Anthropic’s servers, without asking for permission."
+    },
+    "copy": {
+      "title": "Send a copy of {{project}} to Anthropic?",
+      "lead": "This project can’t start from GitHub in the cloud, so Claude Code uploads it from {{computer}}.",
+      "sent": "Sent: the history of every branch, unpushed commits, and uncommitted changes to tracked files. Up to 100 MB.",
+      "secrets": "Secrets already committed go too. Changed files with secret-like names stay here.",
+      "remembered": "Orca remembers this for {{project}}, for you and your bots. Change it in the project’s settings.",
+      "send": "Send a copy",
+      "dontSend": "Don’t send"
+    },
+    "chat": {
+      "quietShort": "No news for {{count}}m",
+      "working": "Working",
+      "waiting": "Waiting for input",
+      "failed": "Failed",
+      "done": "Done",
+      "notFound": "Session not found",
+      "notFoundBody": "Claude answered that this session does not exist. Orca can’t tell if it is really gone. What Orca already read stays here.",
+      "unreadableBody": "Orca doesn’t know if Claude is working, waiting or done.",
+      "unreadable": "Can’t read this session",
+      "quiet": "No news for 30 minutes",
+      "quietBody": "Claude has not said it finished, and nothing changed. A long command may be running, or the session may have stopped. Asking for an update interrupts a running command.",
+      "keepWaiting": "Keep waiting",
+      "askUpdate": "Ask for an update",
+      "updateRequest": "Give me a short status update.",
+      "subtitle": "Claude Cloud, copy on {{computer}}",
+      "thisComputer": "this computer",
+      "thisWorkspace": "this workspace",
+      "tryAgain": "Try again",
+      "newSession": "Start a new session",
+      "lastRead_one": "The last read was {{count}} minute ago.",
+      "lastRead_other": "The last read was {{count}} minutes ago.",
+      "mayStillRun": "The session may still be running."
+    },
+    "list": {
+      "unreadable": "Can’t read the session"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} isn’t connected",
+      "changedTitle": "{{account}} now has another login",
+      "openBody": "The session is still in the cloud. Orca won’t read or answer it with another account. Sign in to the same account again on the computer that runs this chat.",
+      "signIn": "Sign in",
+      "unnamed": "This session’s account"
     }
   }
 }

@@ -18,6 +18,7 @@ import {
   resolveWorktreeCreateIdempotencySupport,
   type WorktreeCreateIdempotencySupport
 } from './worktree-create-idempotency-policy'
+import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '../../../../src/shared/agent-session/capabilities/agent-session-runtime-capabilities'
 
 // Older hosts strip clientMutationId; never replay ambiguous creates without advertised idempotency.
 export const MOBILE_WORKTREE_CREATE_IDEMPOTENCY_CAPABILITY = 'worktree.create-idempotency.v1'
@@ -31,6 +32,7 @@ export type NewWorktreeRuntimeCapabilities = {
   agentLaunch: AgentLaunchSupport | false
   branchIntentV2: boolean
   branchIntentV2Request: boolean
+  cloudRuns: boolean
   hostPlatform: NodeJS.Platform | null
 }
 
@@ -70,6 +72,7 @@ export async function readNewWorktreeRuntimeCapabilities(
       return {
         taskFoldersSupported: capabilities.includes('mobile.task-folders.v1'),
         tasksSupported: capabilities.includes(MOBILE_TASKS_CAPABILITY),
+        cloudRuns: capabilities.includes(AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY),
         agentLaunch: readAgentLaunchSupport(capabilities),
         branchIntentV2: capabilities.includes(WORKTREE_OPEN_EXISTING_BRANCH_V2_RUNTIME_CAPABILITY),
         branchIntentV2Request: capabilities.includes(
@@ -96,6 +99,7 @@ export function useNewWorktreeRuntimeCapabilities(
 ): {
   taskFoldersSupported: boolean | undefined
   tasksSupported: boolean
+  cloudRunsSupported: boolean
   hostPlatform: NodeJS.Platform | null
   getWorktreeCreateCutoverSupport: () => Promise<WorktreeCreateIdempotencySupport | false>
   getAgentLaunchSupport: () => Promise<AgentLaunchSupport | false>
@@ -107,6 +111,8 @@ export function useNewWorktreeRuntimeCapabilities(
     connectedAt: number | null | undefined
     capabilities: NewWorktreeRuntimeCapabilities
   } | null>(null)
+  // Kept across a reconnect: dropping it would swap a picked cloud run for a local agent under the finger.
+  const [cloudRuns, setCloudRuns] = useState<{ client: RpcClient; supported: boolean } | null>(null)
   const capabilityProbeRef = useRef<{
     client: RpcClient | null
     generation: number | undefined
@@ -185,6 +191,7 @@ export function useNewWorktreeRuntimeCapabilities(
           connectedAt: client.getLastConnectedAt(),
           capabilities
         })
+        setCloudRuns({ client, supported: capabilities.cloudRuns })
         retryDelay = 1_000
       }
       if (!capabilityProbeRef.current && client.getState() === 'connected') {
@@ -234,6 +241,7 @@ export function useNewWorktreeRuntimeCapabilities(
   return {
     taskFoldersSupported: capabilities?.taskFoldersSupported,
     tasksSupported: capabilities?.tasksSupported ?? false,
+    cloudRunsSupported: cloudRuns?.client === client && cloudRuns?.supported === true,
     hostPlatform: capabilities?.hostPlatform ?? null,
     getWorktreeCreateCutoverSupport,
     getAgentLaunchSupport,

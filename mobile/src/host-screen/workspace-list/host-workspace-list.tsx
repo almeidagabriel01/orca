@@ -216,6 +216,7 @@ export function HostWorkspaceList({
                   view={view}
                   status={hasWorktreeAgentState(item) ? getWorktreeDotStatus(item) : null}
                   computer={null}
+                  hostId={hostId}
                   hideProject={groupBy === 'repo' && !view.showProjectName}
                   onBase
                   showChat

@@ -4,6 +4,7 @@ import { translate } from '../../../i18n/mobile-i18n'
 import {
   buildNewWorkspaceProjectOptions,
   buildNewWorkspaceRunTargetOptions,
+  cloudRunBridge,
   getSelectedNewWorkspaceProjectOption
 } from './new-workspace-project-targets'
 
@@ -38,4 +39,17 @@ it('offers and keeps the picked clone, whichever other clones its repository has
     ['docs', ['docs', 'docs-server']],
     ['docs', ['docs', 'docs-server']]
   ])
+})
+
+// The cloud reads the local copy with the computer's own CLI: an SSH checkout has none.
+it('keeps a cloud run off SSH hosts, moving to another checkout of the project', () => {
+  const repos = [
+    clone('web-ssh', 'web', '/srv/web', 'ssh:box'),
+    clone('web', 'web', '/code/web'),
+    clone('api-ssh', 'api', '/srv/api', 'ssh:box')
+  ]
+  const bridge = (repo: (typeof repos)[number]) =>
+    cloudRunBridge(buildNewWorkspaceRunTargetOptions(repos, repo, translate), repo)?.repo.id ?? null
+
+  expect(repos.map(bridge)).toEqual(['web', 'web', null])
 })

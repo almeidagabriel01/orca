@@ -3,6 +3,7 @@ import {
   canonicalExecutionHostId,
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../src/shared/execution-host/execution-host'
 import {
@@ -140,6 +141,22 @@ export function getNewWorkspaceRunTarget(
     label: getTranslatedHostContextLabel(hostId, { hostLabelById, hostPlatform: localPlatform }, t),
     detail: repo.path
   }
+}
+
+export const CLOUD_RUN_TARGET_ID = 'claude-cloud'
+
+/** Where the local copy of a cloud run can live: the picked repo, else a checkout of the same project
+ *  on another computer that runs Orca. Null for a project that is only on SSH hosts. */
+export function cloudRunBridge<TRepo extends WorkspaceRepo>(
+  options: readonly NewWorkspaceRunTargetOption<TRepo>[],
+  selectedRepo: TRepo | null
+): { repo: TRepo; label: string } | null {
+  const usable = options.filter((option) => parseExecutionHostId(option.hostId)?.kind !== 'ssh')
+  const picked = usable.find(
+    (option) => selectedRepo && option.hostId === getRepoExecutionHostId(selectedRepo)
+  )
+  const bridge = picked ?? usable[0]
+  return bridge ? { repo: bridge.repo, label: bridge.label } : null
 }
 
 export function buildNewWorkspaceRunTargetOptions<TRepo extends WorkspaceRepo>(

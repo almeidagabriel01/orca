@@ -758,6 +758,7 @@
     },
     "restartNote": {
       "continued": "Orca asked the agent to continue after the restart.",
+      "followedCloud": "Orca restarted. It is reading this cloud session again and sent it nothing.",
       "notConnected": "Orca couldn't reconnect this chat after the restart, so it didn't ask the agent to continue.",
       "refused": "Orca couldn't continue this chat after the restart. Send a message to continue it.",
       "unconfirmed": "Orca asked this agent to continue after the restart but couldn't confirm it did. Check its latest reply before sending another message."
@@ -841,6 +842,16 @@
     "turnStatus": {
       "seconds_one": "{{count}}s",
       "seconds_other": "{{count}}s"
+    }
+  },
+  "cloudRun": {
+    "chat": {
+      "lastRead_one": "The last read was {{count}} minute ago.",
+      "lastRead_other": "The last read was {{count}} minutes ago."
+    },
+    "form": {
+      "notPushed_one": "{{count}} commit isn’t on GitHub",
+      "notPushed_other": "{{count}} commits aren’t on GitHub"
     }
   },
   "components": {

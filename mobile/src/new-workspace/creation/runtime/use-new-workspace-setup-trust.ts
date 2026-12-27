@@ -24,7 +24,13 @@ export type CreateOptions = {
   selection?: MobileComposerCreateSelection
 }
 
-export type CreatedWorkspace = { worktreeId: string; name: string; warning?: string }
+export type CreatedWorkspace = {
+  worktreeId: string
+  name: string
+  warning?: string
+  /** A linked task's link, for the composer of a chat made after the workspace. */
+  draft?: string
+}
 
 export type SheetSetupTrustPrompt = OrcaHookTrustPrompt & {
   selection?: MobileComposerCreateSelection

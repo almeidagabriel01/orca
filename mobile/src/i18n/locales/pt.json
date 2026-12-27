@@ -737,7 +737,8 @@
       "continued": "O Orca pediu ao agente que continuasse após a reinicialização.",
       "refused": "O Orca não conseguiu continuar este chat após a reinicialização. Envie uma mensagem para continuar.",
       "unconfirmed": "O Orca pediu a este agente que continuasse após a reinicialização, mas não conseguiu confirmar que ele continuou. Confira a última resposta dele antes de enviar outra mensagem.",
-      "notConnected": "O Orca não conseguiu reconectar este chat após a reinicialização, por isso não pediu ao agente que continuasse."
+      "notConnected": "O Orca não conseguiu reconectar este chat após a reinicialização, por isso não pediu ao agente que continuasse.",
+      "followedCloud": "O Orca reiniciou. Ele voltou a ler esta sessão da nuvem e não enviou nada a ela."
     },
     "sendError": {
       "dismiss": "Descartar",
@@ -10916,6 +10917,104 @@
       "resolved": "Comentário de {{author}} marcado como resolvido",
       "spam": "Comentário de {{author}} marcado como spam",
       "hidden": "Comentário oculto de {{author}}"
+    }
+  },
+  "cloudRun": {
+    "result": {
+      "bring": "Trazer resultado",
+      "notCloud": "Este chat não roda no Claude Cloud.",
+      "stillWorking": "O Claude ainda está trabalhando. Tente novamente quando terminar.",
+      "noChanges": "A sessão não alterou nenhum arquivo.",
+      "unreadable": "O Orca não conseguiu ler o resultado desta sessão.",
+      "accountChanged": "A conta em que esta sessão roda agora tem outro login. Entre nela novamente.",
+      "tooLarge": "As alterações são grandes demais para chegarem inteiras ({{size}} KB). Obtenha-as em claude.ai/code.",
+      "unsafe": "As alterações adicionam um link ou um submódulo, ou citam um arquivo fora do espaço de trabalho. O Orca não vai aplicá-las.",
+      "doesNotApply": "As alterações não se aplicam a este espaço de trabalho.",
+      "workspaceChanged": "Este espaço de trabalho tem commits ou alterações próprias, então nada foi aplicado.",
+      "changed": "O resultado mudou desde que você o viu. Traga-o novamente.",
+      "files": "Arquivos: {{files}}",
+      "branch": "A branch {{branch}} está aqui para o merge.",
+      "reading": "Lendo o resultado…",
+      "failed": "Não foi possível trazer o resultado",
+      "applied": "Alterações aplicadas",
+      "appliedBody": "Arquivos: {{files}}, +{{added}} −{{removed}}, agora em {{workspace}}.",
+      "ready": "Resultado verificado, pronto para trazer para {{computer}}",
+      "readyBody": "Arquivos: {{files}}, +{{added}} −{{removed}}. Ele se aplica sem conflitos a {{workspace}}.",
+      "apply": "Aplicar alterações",
+      "viewDiff": "Ver diff"
+    },
+    "form": {
+      "model": "Modelo",
+      "agent": "Agente",
+      "account": "Conta",
+      "chatNotStarted": "O espaço de trabalho {{name}} foi criado, mas o chat do Claude Cloud não iniciou",
+      "openWorkspace": "Abrir espaço de trabalho",
+      "accountChosen": "Roda em {{account}}, escolhida para esta tarefa",
+      "accountOfProject": "Roda em {{account}}, o padrão deste projeto. A tarefa fica nela até o fim.",
+      "accountActive": "Roda em {{account}}, a conta ativa em {{computer}}. A tarefa fica nela até o fim.",
+      "localCopy": "Cópia local em {{computer}}. O Cloud roda sem pedir permissão.",
+      "checkAgain": "Verificar novamente",
+      "checkFailed": "O Orca não conseguiu verificar o Claude Cloud",
+      "signIn": "Entrar",
+      "notConnected": "{{account}} não está conectada em {{computer}}",
+      "notConnectedBody": "Este projeto roda em {{account}}. Nada foi criado, e o Orca não usará outra conta. A conta do projeto é alterada no Orca do seu computador.",
+      "accountChanged": "{{account}} tem outro login em {{computer}}",
+      "accountChangedBody": "Entre em {{account}} novamente. Nada foi criado, e o Orca não usará outra conta.",
+      "otherRemote": "O Cloud não pode iniciar a partir deste repositório",
+      "otherRemoteBody": "O Claude Cloud só lê o remote chamado origin. Esta branch vem de {{remote}}, então o Cloud iniciaria a partir de outro repositório. Use um clone cujo origin seja o seu repositório.",
+      "notPushedChanges": "Alterações não commitadas não estão no GitHub",
+      "notPushed_one": "{{count}} commit não está no GitHub",
+      "notPushed_many": "{{count}} commits não estão no GitHub",
+      "notPushed_other": "{{count}} commits não estão no GitHub",
+      "notPushedBody": "O Cloud começa de {{commit}}, o último commit no GitHub. Ele não verá estes commits nem as alterações não commitadas. Para incluí-los, faça push da branch antes.",
+      "startChat": "Iniciar o chat",
+      "create": "Criar espaço de trabalho",
+      "localCopyOn": "Cópia local em {{computer}}",
+      "runOnFootnote": "O Claude trabalha nos servidores da Anthropic, sem pedir permissão."
+    },
+    "copy": {
+      "title": "Enviar uma cópia de {{project}} para a Anthropic?",
+      "lead": "Este projeto não pode iniciar a partir do GitHub na nuvem, então o Claude Code o envia de {{computer}}.",
+      "sent": "Enviado: o histórico de todas as branches, commits sem push e alterações não commitadas em arquivos rastreados. Até 100 MB.",
+      "secrets": "Segredos já commitados também vão. Arquivos alterados com nomes que parecem segredos ficam aqui.",
+      "remembered": "O Orca lembra disso para {{project}}, para você e seus bots. Altere nas configurações do projeto.",
+      "send": "Enviar uma cópia",
+      "dontSend": "Não enviar"
+    },
+    "chat": {
+      "quietShort": "Sem novidades há {{count}} min",
+      "working": "Trabalhando",
+      "waiting": "Aguardando resposta",
+      "failed": "Falhou",
+      "done": "Concluído",
+      "notFound": "Sessão não encontrada",
+      "notFoundBody": "O Claude respondeu que esta sessão não existe. O Orca não sabe dizer se ela realmente sumiu. O que o Orca já leu continua aqui.",
+      "unreadableBody": "O Orca não sabe se o Claude está trabalhando, aguardando ou se terminou.",
+      "unreadable": "Não é possível ler esta sessão",
+      "quiet": "Sem novidades há 30 minutos",
+      "quietBody": "O Claude não disse que terminou e nada mudou. Um comando longo pode estar rodando, ou a sessão pode ter parado. Pedir uma atualização interrompe o comando em execução.",
+      "keepWaiting": "Continuar aguardando",
+      "askUpdate": "Pedir atualização",
+      "updateRequest": "Me dê um resumo curto do andamento.",
+      "subtitle": "Claude Cloud, cópia em {{computer}}",
+      "thisComputer": "este computador",
+      "thisWorkspace": "este espaço de trabalho",
+      "tryAgain": "Tentar de novo",
+      "newSession": "Iniciar uma nova sessão",
+      "lastRead_one": "A última leitura foi há {{count}} minuto.",
+      "lastRead_other": "A última leitura foi há {{count}} minutos.",
+      "lastRead_many": "A última leitura foi há {{count}} minutos.",
+      "mayStillRun": "A sessão pode ainda estar em execução."
+    },
+    "list": {
+      "unreadable": "Não é possível ler a sessão"
+    },
+    "account": {
+      "notConnectedTitle": "{{account}} não está conectada",
+      "changedTitle": "{{account}} agora tem outro login",
+      "openBody": "A sessão continua na nuvem. O Orca não vai ler nem responder com outra conta. Entre de novo na mesma conta, no computador que roda esta conversa.",
+      "signIn": "Entrar",
+      "unnamed": "A conta desta sessão"
     }
   }
 }

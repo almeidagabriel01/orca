@@ -22,7 +22,8 @@ import {
   type AgentSessionRefusalReference
 } from '../../../../../src/shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentCreateSupportReply } from '../../../../../src/shared/agent-session/lifecycle/operations/structured-agent-create-support-reply'
-import { TUI_AGENT_DISPLAY_NAMES } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import { formatAgentTypeLabel } from '../../../../../src/shared/agent-status/presentation/agent-type-label'
+import type { CloudChatAgent } from '../../../../../src/shared/agent-launch/cloud/cloud-chat-agent'
 import { hasRuntimeRpcErrorCode } from '../../../../../src/shared/remote-runtime/rpc/runtime-rpc-error-code'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import {
@@ -90,14 +91,17 @@ function createParamsFor(
   })
 }
 
-function unknownCreateResult(agent: TuiAgent, error: unknown): MobileStructuredAgentCreateResult {
+function unknownCreateResult(
+  agent: TuiAgent | CloudChatAgent,
+  error: unknown
+): MobileStructuredAgentCreateResult {
   const message = error instanceof Error ? error.message.trim() : ''
   return { kind: 'unknown', message: message || unconfirmedMessage(agent) }
 }
 
 // Only definitive refusal permits failure/fallback; uncertain creates may already own a session and must not create a sibling.
 function classifyCreateRefusal(
-  agent: TuiAgent,
+  agent: TuiAgent | CloudChatAgent,
   code: string,
   message: string,
   refusal?: AgentSessionRefusalReference,
@@ -225,16 +229,39 @@ export function forkMobileStructuredAgentSession(
   )
 }
 
-async function requestStructuredAgentSessionCreate(
+function requestStructuredAgentSessionCreate(
   client: RpcClient,
   worktree: string,
   agent: TuiAgent,
   source: CreateSource = {},
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
 ): Promise<MobileStructuredAgentCreateResult> {
-  const { forkFrom, resumeFrom } = source
   const params = createParamsFor(agent, worktree, source, tabPlacement)
-  rememberMobileCreatedStructuredSession(params.envelope.sessionId, worktree)
+  return sendStructuredAgentSessionCreate(client, agent, params, source)
+}
+
+/** The create of a cloud chat, built once so a retry after a lost reply can't make a second one. */
+export function prepareMobileCloudChat(
+  worktreeId: string,
+  agent: CloudChatAgent,
+  options: Readonly<Record<string, string>>
+): StructuredAgentSessionCreateParams {
+  return structuredAgentSessionCreateParams({
+    sessionId: createOrcaSessionId(randomV4Uuid),
+    worktree: `id:${worktreeId}`,
+    agent,
+    ...(Object.keys(options).length > 0 ? { options } : {}),
+    randomUuid: randomV4Uuid
+  })
+}
+
+export async function sendStructuredAgentSessionCreate(
+  client: RpcClient,
+  agent: TuiAgent | CloudChatAgent,
+  params: StructuredAgentSessionCreateParams,
+  { forkFrom, resumeFrom }: CreateSource = {}
+): Promise<MobileStructuredAgentCreateResult> {
+  rememberMobileCreatedStructuredSession(params.envelope.sessionId, params.worktree)
   let response
   let priorCreateOutcomeUnknown = false
   try {
@@ -298,7 +325,7 @@ async function requestStructuredAgentSessionCreate(
         message:
           agentSessionForkSourceFailureWords(
             result.refusal.message,
-            TUI_AGENT_DISPLAY_NAMES[agent],
+            formatAgentTypeLabel(agent),
             sayMobileAgentSessionFailure
           ) ?? result.refusal.message
       }

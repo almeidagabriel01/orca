@@ -27,6 +27,8 @@ import type { MobileWorkerApprovals } from './input/prompts/use-mobile-worker-ap
 // unreachable: the host is out and nothing can wait for it, so the composer gives way to why.
 export type MobileNativeChatInputLockReason = 'disconnected' | 'unreachable' | 'waiting'
 
+import type { MobileCloudChat } from '../../cloud-run/use-mobile-cloud-chat'
+
 export type MobileNativeChatViewProps = MobileNativeChatSendProps &
   Omit<ComponentProps<typeof MobileNativeChatPromptCard>, 'answering' | 'requiresTerminal'> & {
     // Keep raw messages to distinguish loading from a loaded transcript filtered to empty.
@@ -85,6 +87,8 @@ export type MobileNativeChatViewProps = MobileNativeChatSendProps &
     inputLockReason?: MobileNativeChatInputLockReason | null
     /** Why a `disconnected` lock holds: which host is out, and Reconnect when it can help. */
     hostOutage?: ComponentProps<typeof MobileNativeChatInputLockStatus>['hostOutage']
+    /** What a chat that runs in the cloud adds; absent for every other chat. */
+    cloudChat?: MobileCloudChat
     // Report send failures here only while mounted; the route uses a toast otherwise.
     sendErrorMessage?: string | null
     onClearSendError?: () => void

@@ -18,6 +18,8 @@ export function mobileNativeChatListFooter(args: {
   fontScale: number
   waitingRows: readonly MobileNativeChatListRow[]
   renderRow: (row: MobileNativeChatListRow) => ReactElement
+  /** Under the last row: what a cloud chat says about its session. */
+  notice?: ReactElement | null
 }): ReactElement | null {
   const liveStatus =
     args.awaitingInput === 'unshown' ? (
@@ -33,7 +35,7 @@ export function mobileNativeChatListFooter(args: {
         gapAbove={args.gapAbove}
       />
     ) : null
-  if (args.waitingRows.length === 0) {
+  if (args.waitingRows.length === 0 && !args.notice) {
     return liveStatus
   }
   return (
@@ -42,6 +44,7 @@ export function mobileNativeChatListFooter(args: {
       {args.waitingRows.map((row) => (
         <Fragment key={row.item.id}>{args.renderRow(row)}</Fragment>
       ))}
+      {args.notice}
     </>
   )
 }

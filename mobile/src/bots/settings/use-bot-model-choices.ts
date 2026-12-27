@@ -208,6 +208,15 @@ export function useBotModelChoices(
     pickedModel: bot.launch?.model,
     supportsEffortDiscovery: canDiscoverEfforts
   })
+  return modelChoicesOf(host, agent, bot.launch)
+}
+
+/** `launch` holds the picks made so far; what it lacks comes from the computer's chat defaults. */
+export function modelChoicesOf(
+  host: HostModelChoices | null,
+  agent: string,
+  launch: Pick<BotLaunch, 'model' | 'options'> | undefined
+): BotModelChoices | null {
   if (!host || !isTuiAgent(agent)) {
     return null
   }
@@ -218,18 +227,17 @@ export function useBotModelChoices(
     coherentCatalog: true,
     terminal: {}
   }
-  // The bot's own picks over the chat defaults, as a new chat of the bot seeds them.
+  // The made picks over the chat defaults, as a new chat of the bot seeds them.
   const models = agentPickerModels(entry, 'chat')
-  const modelId =
-    bot.launch?.model ?? host.seed?.model ?? models.find((model) => model.isDefault)?.id
+  const modelId = launch?.model ?? host.seed?.model ?? models.find((model) => model.isDefault)?.id
   const model = modelId ? listedModelDescribing(models, undefined, modelId) : undefined
   const option = agentPickerEntryOptions(entry, modelId, 'chat').find(
     (candidate): candidate is EffortOption =>
       candidate.id === 'effort' && candidate.kind.type === 'select'
   )
-  const effort = bot.launch?.model
-    ? bot.launch.options?.effort
-    : (bot.launch?.options?.effort ?? host.seed?.effort)
+  const effort = launch?.model
+    ? launch.options?.effort
+    : (launch?.options?.effort ?? host.seed?.effort)
   return {
     models,
     modelId,

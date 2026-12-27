@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} no está conectada",
+    "changedTitle": "{{account}} ahora tiene otro inicio de sesión",
+    "openBody": "La sesión sigue en la nube. Orca no la leerá ni responderá con otra cuenta. Vuelve a iniciar sesión en la misma cuenta en el equipo que ejecuta este chat.",
+    "signIn": "Iniciar sesión",
+    "unnamed": "La cuenta de esta sesión"
+  },
   "agentLaunch": {
     "connectSsh": "Conéctate al host SSH de este espacio de trabajo e inténtalo de nuevo.",
     "sshUnavailable": "El inicio en terminal no está disponible en este host SSH. Abre un terminal en el espacio de trabajo e inicia el agente allí.",

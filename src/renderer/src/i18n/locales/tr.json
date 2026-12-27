@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} bağlı değil",
+    "changedTitle": "{{account}} artık başka bir oturum kullanıyor",
+    "openBody": "Oturum hâlâ bulutta. Orca onu başka bir hesapla okumaz veya yanıtlamaz. Bu sohbeti çalıştıran bilgisayarda aynı hesaba yeniden giriş yapın.",
+    "signIn": "Oturum aç",
+    "unnamed": "Bu oturumun hesabı"
+  },
   "agentLaunch": {
     "connectSsh": "Bu çalışma alanının SSH ana bilgisayarına bağlanıp tekrar deneyin.",
     "sshUnavailable": "Bu SSH ana bilgisayarında aracıyı terminalde başlatma seçeneği kullanılamıyor. Çalışma alanında bir terminal açıp aracıyı orada başlatın.",

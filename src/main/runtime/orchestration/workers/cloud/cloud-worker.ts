@@ -16,6 +16,9 @@ export type CloudWorker = {
   /** The commit checked before the start. */
   commit: string
   source: CloudRunSource
+  /** The account it was started on, and its login (`cloudAccountKey`): a retry stays on both. */
+  accountChoice?: string
+  accountKey?: string
 }
 
 const Saved = lazyZodSchema(() =>
@@ -25,7 +28,9 @@ const Saved = lazyZodSchema(() =>
     why: z.string(),
     commit: z.string(),
     // Saved before copies existed: every run came from GitHub.
-    source: z.enum(['github', 'copy']).default('github')
+    source: z.enum(['github', 'copy']).default('github'),
+    accountChoice: z.string().optional(),
+    accountKey: z.string().optional()
   })
 )
 

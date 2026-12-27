@@ -41,10 +41,14 @@ function problemWords(problem: CloudStartProblem): string {
   }
 }
 
+const RETRY_KEEPS_ACCOUNT =
+  'A retry stays on the account its first attempt ran on, and this start would use another. Tell the person, or start the task without --retry-of.'
+
 async function checkedStart(
   runtime: OrcaRuntimeService,
-  request: CloudStartRequest
-): Promise<Pick<CloudWorker, 'commit' | 'source'>> {
+  request: CloudStartRequest,
+  retried: CloudWorker | null
+): Promise<Omit<CloudWorker, 'agent' | 'startedBy' | 'why'>> {
   const checked = await checkCloudStart(runtime, request).catch((error: unknown) =>
     refuseCloudWorker(
       'cloud_worker_unsupported',
@@ -53,17 +57,22 @@ async function checkedStart(
   )
   if (!checked.ok) {
     const { problem } = checked
-    throw new OrchestrationError(
-      problem.code,
-      `${problemWords(problem)} No effects were applied.`,
-      {
-        effectsApplied: false,
-        problem: { ...problem, account: undefined, requested: undefined, accountKey: undefined }
-      }
-    )
+    const words =
+      retried && problem.code === 'cloud_account_mismatch'
+        ? RETRY_KEEPS_ACCOUNT
+        : problemWords(problem)
+    throw new OrchestrationError(problem.code, `${words} No effects were applied.`, {
+      effectsApplied: false,
+      problem: { ...problem, account: undefined, requested: undefined, accountKey: undefined }
+    })
   }
-  const { commit, source } = checked.start.run
-  return { commit, source }
+  const { accountChoice, run } = checked.start
+  const { accountKey, commit, source } = run
+  // The same choice can hold another login by now, above all the computer's own account.
+  if (retried && retried.accountKey !== accountKey) {
+    return refuseCloudWorker('cloud_account_changed', RETRY_KEEPS_ACCOUNT)
+  }
+  return { commit, source, accountChoice, accountKey }
 }
 
 /** Everything a `--cloud` start needs before its Dispatch or its workspace exists; undefined for any
@@ -80,6 +89,8 @@ export async function prepareCloudWorker(
     baseBranch: string | undefined
     account: string | undefined
     acceptUnpushed: true | undefined
+    /** What the Dispatch this start retries ran in the cloud. */
+    retried: CloudWorker | null
     caller: OrchestrationEntryCaller | undefined
   }
 ): Promise<CloudWorker | undefined> {
@@ -106,7 +117,19 @@ export async function prepareCloudWorker(
     )
   }
   await requireCloudWorkerVendor(start.agent, start.caller)
-  const { account, acceptUnpushed } = start
-  const from = await checkedStart(runtime, { ...place, account, acceptUnpushed })
+  const { acceptUnpushed } = start
+  // Another vendor's cloud has accounts of its own.
+  const retried = start.retried?.agent === start.agent ? start.retried : null
+  if (retried && !retried.accountChoice) {
+    return refuseCloudWorker(
+      'cloud_account_not_connected',
+      "Orca doesn't know which account the first attempt ran on. Start the task without --retry-of."
+    )
+  }
+  if (retried && start.account && start.account !== retried.accountChoice) {
+    return refuseCloudWorker('cloud_account_mismatch', RETRY_KEEPS_ACCOUNT)
+  }
+  const account = retried?.accountChoice ?? start.account
+  const from = await checkedStart(runtime, { ...place, account, acceptUnpushed }, retried)
   return { agent: start.agent, startedBy, why: start.why, ...from }
 }

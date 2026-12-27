@@ -12,6 +12,7 @@ import { resolveExistingWorkerWorkspace } from './placement/folder-worktree-plac
 import { resolveWorkerWorktreeCreationTarget } from './placement/worker-worktree-creation'
 import { cloudWorkerAgent } from './cloud/cloud-worker-start'
 import { prepareCloudWorker } from './cloud/cloud-worker-source'
+import { cloudWorkerOf } from '../../../../../orchestration/workers/cloud/cloud-worker'
 import type { LocalWorkerStartRequest } from './worker-start-input'
 import {
   persistGatedSetupSpawnFailure,
@@ -122,6 +123,7 @@ export async function startLocalWorker(
     baseBranch: params.baseBranch,
     account: args.accountChoice,
     acceptUnpushed: params.acceptUnpushed,
+    retried: params.retryOf ? cloudWorkerOf(db, params.retryOf) : null,
     caller: callerSession
   })
   const retryLaunchWarning = preflight.warning
@@ -200,7 +202,8 @@ export async function startLocalWorker(
       resolvedWorktree,
       mode,
       parentPermission: args.parentPermission,
-      accountChoice: args.accountChoice,
+      // The checked account, so a switch made meanwhile can't move the start to another.
+      accountChoice: cloud?.accountChoice ?? args.accountChoice,
       agent,
       launch,
       effects,

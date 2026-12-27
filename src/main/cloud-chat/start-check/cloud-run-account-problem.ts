@@ -1,15 +1,26 @@
+import { homedir } from 'node:os'
 import { cloudAccountKey } from './cloud-account-key'
+// Only these two: the rest of the account code would load into every cloud chat's bridge.
 import {
-  claudeStateFileAsync,
-  readClaudeFolderLoginAsync,
+  claudeStateLogin,
+  readClaudeStateObjectAsync,
   type ClaudeFolderLogin
-} from '../../claude-accounts/sign-in/claude-account-folder'
+} from '../../claude-accounts/sign-in/claude-state-login'
+import { resolveClaudeGlobalConfigFileAsync } from '../../claude/configuration/claude-folder-trust-file-async'
 
 /** The login `claude` uses with this CLAUDE_CONFIG_DIR; without one, the computer's default. */
 export async function claudeLoginAt(
   configDir: string | undefined
 ): Promise<ClaudeFolderLogin | null> {
-  const read = async () => readClaudeFolderLoginAsync(await claudeStateFileAsync(configDir))
+  const stateFile = await resolveClaudeGlobalConfigFileAsync({
+    env: { CLAUDE_CONFIG_DIR: configDir },
+    homeDir: homedir(),
+    style: process.platform === 'win32' ? 'win32' : 'posix'
+  })
+  const read = async () => {
+    const state = await readClaudeStateObjectAsync(stateFile)
+    return state.kind === 'parsed' && state.value ? claudeStateLogin(state.value) : null
+  }
   // A file replaced during the first read shows up in the second.
   return (await read()) && read()
 }

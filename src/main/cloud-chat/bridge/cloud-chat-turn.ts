@@ -33,6 +33,8 @@ export type CloudChatTurnInput = {
   onRead(readTo: string, seen?: CloudSessionSeen): void
   /** Replaces what the chat's status says about the reading. */
   onStatus(facts: CloudReadFacts): void
+  /** The vendor's turn ended with no report, so this one only waits: a new message may end it. */
+  onIdle(idle: boolean): void
   onMessage(message: { id: string; text: string }): void
   onTool(tool: CloudChatTool & { id: string }): void
 }

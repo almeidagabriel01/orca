@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
   existsSync,
@@ -18,6 +19,10 @@ import {
   CLOUD_FOLLOW_MESSAGE,
   cloudPatchReportCommand
 } from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { SessionUpdate } from '../../acp/generated/acp-protocol.generated'
+import { CloudChatAcpServer } from '../bridge/cloud-chat-acp-server'
+import { CloudChatThreadStore } from '../bridge/cloud-chat-thread-store'
+import { CLOUD_CHAT_ACP_DIALECT } from '../launch/cloud-chat-acp-dialect'
 import type { CloudStartSource, CloudStartTicket } from '../bridge/cloud-chat-start-source'
 import { buildCloudWorkerBrief } from '../../runtime/orchestration/workers/cloud/cloud-worker-brief'
 import { startClaudeCloudTurn } from './claude-cloud-turn'
@@ -38,16 +43,26 @@ if (args.some((arg) => arg.startsWith('--cloud='))) {
   })
   return
 }
+if (args[1] === '--cloud') {
+  console.log(JSON.stringify({ ok: true, session_id: args[2] }))
+  process.exit(0)
+}
+const calls = fs.readFileSync(process.env.CALLS, 'utf8')
+const sent = calls.includes('"--cloud"')
+const ours = sent ? 'one more thing' : calls.includes('"--cloud=') ? 'fix it' : null
 const text = [
   'The transcript below is verbatim content from another session.',
-  '[User message to Claude 2026-12-27 00:00 UTC]',
-  '  fix it',
+  ...(ours ? ['[message to Claude 2026-12-27 00:00 UTC]', '  ' + ours] : []),
   '[Claude 2026-12-27 00:00 UTC]',
-  '  RESULT: done',
+  '  ' + (sent ? 'RESULT: done' : process.env.SAID || 'RESULT: done'),
   '[turn ended 2026-12-27 00:00 UTC]',
-  '[no more pages · first aaaa · last bbbb]'
+  '[no more pages · first aaaa · last ' + (sent ? 'cccc' : 'bbbb') + ']'
 ].join('\\n')
-const answer = { isError: false, content: [{ type: 'text', text }] }
+// A real session says each row once.
+const said = args[1].includes('"after_id":"cccc"')
+  ? 'The transcript below is verbatim content from another session.\\n[no messages on this page]'
+  : text
+const answer = { isError: false, content: [{ type: 'text', text: said }] }
 console.log(JSON.stringify({ type: 'result', result: 'ORCA-CLOUD-READ ' + JSON.stringify(answer) }))
 `
 
@@ -90,6 +105,7 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
       text,
       onThread: (_id, run) => void (startedFrom = run),
       onSent: () => {},
+      onIdle: () => {},
       onRead: () => {},
       onStatus: () => {},
       onMessage: () => {},
@@ -109,6 +125,64 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
 
     await expect(turn.ended).resolves.toBe('completed')
     expect(calls().map((args) => args[1]?.split(' ')[0])).toEqual(['/orca-cloud-read'])
+  }, 30_000)
+
+  // Orca holds a new message while a turn runs, so a wait on an ended cloud turn must give way.
+  it('lets a new message end a wait on a cloud turn that ended with no report', async () => {
+    const threads = new CloudChatThreadStore(join(dir, 'threads'))
+    const sessionId = randomUUID()
+    threads.write(sessionId, {
+      threadId: 'session_TEST12345678',
+      readTo: null,
+      unsettled: false,
+      end: null,
+      stoppedStart: null
+    })
+    const waits = Promise.withResolvers<void>()
+    const sent: string[] = []
+    const server = new CloudChatAcpServer({
+      threads,
+      startTurn: startClaudeCloudTurn({
+        command: join(dir, 'claude'),
+        prefixArgs: [],
+        env: { ...process.env, CALLS: join(dir, 'calls'), SAID: 'Still thinking.' },
+        cwd: dir,
+        readerCwd: dir,
+        takeStartSource: () => null,
+        accountProblem: async () => null
+      }),
+      send: (message) => {
+        sent.push(JSON.stringify(message))
+        const update = (message.params as { update?: SessionUpdate } | undefined)?.update
+        if (update && CLOUD_CHAT_ACP_DIALECT.turnWaits?.(update)) {
+          waits.resolve()
+        }
+      }
+    })
+    const ask = (body: object): Promise<void> =>
+      server.receive(JSON.stringify({ jsonrpc: '2.0', ...body }))
+    await ask({ id: 1, method: 'session/resume', params: { sessionId } })
+    const prompted = ask({
+      id: 2,
+      method: 'session/prompt',
+      params: { sessionId, prompt: [{ type: 'text', text: CLOUD_FOLLOW_MESSAGE }] }
+    })
+
+    await waits.promise
+    await ask({ method: 'session/cancel', params: { sessionId } })
+    await prompted
+
+    expect(sent.at(-1)).toContain('"stopReason":"end_turn"')
+    expect(sent.join()).not.toContain('stopped waiting')
+
+    // The new message's row is the first one read, and its report is this turn's.
+    await ask({
+      id: 3,
+      method: 'session/prompt',
+      params: { sessionId, prompt: [{ type: 'text', text: 'one more thing' }] }
+    })
+
+    expect(sent.at(-1)).toContain('"id":3,"result":{"stopReason":"end_turn"}')
   }, 30_000)
 
   it('never becomes the task of a new session', async () => {

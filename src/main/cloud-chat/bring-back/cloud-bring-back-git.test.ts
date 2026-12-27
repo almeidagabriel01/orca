@@ -331,6 +331,35 @@ describe.runIf(process.platform !== 'win32')('a result as a patch', () => {
     await expect(bring('copy', rows)).resolves.toMatchObject({ reason: 'no_changes' })
   })
 
+  // As measured: the tool cuts what doesn't fit its page, so a long report needs a page of its own.
+  it('reads a report again that a full page cut, past the call that closes the turn', async () => {
+    const rows = patchReport()
+    const whole = session([...rows, { kind: 'call', tool: 'WrapUp', text: '{}' }])
+    const cutting: CloudEventsReader = async (query) => {
+      const answer = await whole(query)
+      return answer.kind === 'page' && query.limit > 2
+        ? {
+            ...answer,
+            page: {
+              ...answer.page,
+              rows: answer.page.rows.map((row) =>
+                row.kind === 'output' ? { ...row, text: row.text.slice(0, 40), cut: true } : row
+              )
+            }
+          }
+        : answer
+    }
+    await expect(
+      bringBackCloudResult({
+        run: { source: 'copy', commit: start },
+        sessionId: 'session_test',
+        workspace: work,
+        read: cutting,
+        accountProblem: async () => null
+      })
+    ).resolves.toMatchObject({ kind: 'patch', files: 2 })
+  })
+
   it('names the files it would take over when they were uncommitted as the copy was sent', async () => {
     // The copy carried this edit along, so the session committed it with its own work.
     write(work, 'readme.md', 'hello\nmine\n')

@@ -406,6 +406,8 @@ export type AcpDialect = AcpDialectBase & {
   compactionUsageIsStale?: true
   /** The agent's own compaction report, read as the standard `compaction_update`. */
   compactionUpdate?(update: SessionUpdate): CompactionUpdate | undefined
+  /** An update that says whether the running turn only waits, so that a queued message may end it. */
+  turnWaits?(update: SessionUpdate): boolean | undefined
   /** An agent may lack /compact and pass it to the model: a reported command list must name it, and
    *  a text reply without a completion report leaves the compaction unconfirmed. */
   compactCommandIsOptional?: true

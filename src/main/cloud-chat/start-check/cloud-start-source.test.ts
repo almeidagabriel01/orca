@@ -112,12 +112,13 @@ describe.skipIf(process.platform === 'win32')('cloudStartSource', () => {
 
   // Starting from the merged side would drop the branch's own pushed work.
   it('starts from the branch’s own pushed commit past a merge nobody pushed', async () => {
+    const bare = join(root, 'origin.git')
     git(repoPath, 'checkout', '-qb', 'side')
     commit(repoPath, 'side')
-    git(repoPath, 'push', '-q', 'origin', 'side')
+    git(repoPath, 'push', '-q', bare, 'side')
     git(repoPath, 'checkout', '-q', 'main')
     const pushed = commit(repoPath, 'own')
-    git(repoPath, 'push', '-q', 'origin', 'main')
+    git(repoPath, 'push', '-q', bare, 'main')
     git(repoPath, 'merge', '-q', '--no-ff', '-m', 'merge', 'side')
 
     await expect(check({ worktree: 'id:workspace', acceptUnpushed: true })).resolves.toEqual({

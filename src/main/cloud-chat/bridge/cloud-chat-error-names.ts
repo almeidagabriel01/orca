@@ -3,3 +3,6 @@ export const CLOUD_CHAT_BUSY_ERROR_NAME = 'CloudTurnRunning'
 
 /** `data.errorName` of a message the vendor refused because the plan's usage is spent. */
 export const CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME = 'CloudUsageLimit'
+
+/** `_meta` key of a `session_info_update`: whether the running turn only waits. */
+export const CLOUD_CHAT_IDLE_META = 'orcaCloudIdle'

@@ -180,6 +180,9 @@ export class AcpStructuredTurns {
   syncQueueBoundary(): void {
     this.flight.queueBoundary.sync()
   }
+  setTurnWaits(waits: boolean): void {
+    this.flight.queueBoundary.setTurnWaits(waits)
+  }
   /** Whether steers beyond the caller's own `ownHolds` preparing holds are held. */
   holdsSteers(ownHolds = 0): boolean {
     return this.flight.steering.length > 0 || this.steers.held || this.preparingSteers > ownHolds

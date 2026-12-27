@@ -12,6 +12,7 @@ import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-c
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { getRuntimeGitCommitCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
+import { appStoreActions } from '@/store/actions'
 import { useAppStore } from '@/store'
 import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
 import { structuredAgentSessionTargetPlace } from '../../pane/ownership/use-structured-agent-session-host-label'

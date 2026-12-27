@@ -5,6 +5,7 @@ import type { CloudChatThread } from './cloud-chat-thread'
 import type { CloudChatThreadStore } from './cloud-chat-thread-store'
 import {
   CLOUD_CHAT_BUSY_ERROR_NAME,
+  CLOUD_CHAT_IDLE_META,
   CLOUD_CHAT_USAGE_LIMIT_ERROR_NAME
 } from './cloud-chat-error-names'
 import {
@@ -217,6 +218,8 @@ export class CloudChatAcpServer {
       onSent: () => save({ sending: undefined, seen: { over: null, result: null } }),
       onRead: (reached, stood) => save({ readTo: reached, seen: stood }),
       onStatus: (facts) => save({ read: facts }),
+      onIdle: (idle) =>
+        update({ sessionUpdate: 'session_info_update', _meta: { [CLOUD_CHAT_IDLE_META]: idle } }),
       // The vendor numbers messages and tools per turn.
       onMessage: (reply) =>
         update({

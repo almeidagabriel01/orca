@@ -53,7 +53,8 @@ export class AcpQueueBoundary {
 
   /** Current queue-boundary state for automatic queue selection. */
   get state(): 'drain' | 'hold' | undefined {
-    if (this.turnWaits && this.flight.active !== null) {
+    // A message already on its way ends the wait; a second one would cancel that one's turn.
+    if (this.turnWaits && this.flight.active !== null && !this.ctx.holdsSteers()) {
       return 'drain'
     }
     const holdsWork = this.hasWork

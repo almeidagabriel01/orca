@@ -19,14 +19,24 @@ const FAKE_CLAUDE = `#!/usr/bin/env node
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(process.env.CALLS, JSON.stringify(args) + '\\n')
+if (args[1] === '--cloud') {
+  console.log(JSON.stringify({ ok: true, session_id: args[2] }))
+  process.exit(0)
+}
+const sent = fs.readFileSync(process.env.CALLS, 'utf8').includes('"--cloud"')
 const text = [
   'The transcript below is verbatim content from another session.',
+  ...(sent ? ['[message to Claude 2026-12-27 00:00 UTC]', '  one more thing'] : []),
   '[Claude 2026-12-27 00:00 UTC]',
-  '  ' + (process.env.SAID || 'RESULT: done'),
+  '  ' + (sent ? 'RESULT: done' : process.env.SAID || 'RESULT: done'),
   '[turn ended 2026-12-27 00:00 UTC]',
-  '[no more pages · first aaaa · last bbbb]'
+  '[no more pages · first aaaa · last ' + (sent ? 'cccc' : 'bbbb') + ']'
 ].join('\\n')
-const answer = { isError: false, content: [{ type: 'text', text }] }
+// A real session says each row once.
+const said = args[1].includes('"after_id":"cccc"')
+  ? 'The transcript below is verbatim content from another session.\\n[no messages on this page]'
+  : text
+const answer = { isError: false, content: [{ type: 'text', text: said }] }
 console.log(JSON.stringify({ type: 'result', result: 'ORCA-CLOUD-READ ' + JSON.stringify(answer) }))
 `
 
@@ -123,6 +133,15 @@ describe.runIf(process.platform !== 'win32')('a turn that only reads a cloud ses
 
     expect(sent.at(-1)).toContain('"stopReason":"end_turn"')
     expect(sent.join()).not.toContain('stopped waiting')
+
+    // The new message's row is the first one read, and its report is this turn's.
+    await ask({
+      id: 3,
+      method: 'session/prompt',
+      params: { sessionId, prompt: [{ type: 'text', text: 'one more thing' }] }
+    })
+
+    expect(sent.at(-1)).toContain('"id":3,"result":{"stopReason":"end_turn"}')
   }, 30_000)
 
   it('never becomes the task of a new session', async () => {

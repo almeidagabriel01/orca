@@ -197,6 +197,8 @@ class ClaudeCloudTurn {
         throw error
       }
       this.input.onSent()
+      // Where the session stood before this message: its row may be the first one read.
+      this.over = this.input.seen?.over ?? null
       return threadId
     }
     const goal = this.program.run ? withClaudeCloudRules(text, this.program.run) : text
@@ -260,9 +262,10 @@ class ClaudeCloudTurn {
       }
       if (this.signal.aborted) {
         this.report({})
-        // Nothing runs in the cloud, so ending the wait, as a new message does, needs no word.
+        // Nothing ran at the last read, so ending the wait, as a new message does, needs no word.
+        // The cloud may have gone on since, so the turn stays unsettled.
         if (this.idle) {
-          return 'completed'
+          return 'unread'
         }
         // Claude Code has no command that stops a cloud session.
         this.say(`Orca stopped waiting for this reply. Claude may still be working: ${url}`)
@@ -307,7 +310,8 @@ class ClaudeCloudTurn {
         : null
     this.report({ readState: this.readState(), ...(quiet ? { quietSince: quiet } : {}) })
     const idle = this.over === 'ended' && !this.result && this.answered()
-    if (idle !== this.idle) {
+    // Said again while it lasts: an Orca that restarted missed the first time.
+    if (idle || this.idle) {
       this.idle = idle
       this.input.onIdle(idle)
     }

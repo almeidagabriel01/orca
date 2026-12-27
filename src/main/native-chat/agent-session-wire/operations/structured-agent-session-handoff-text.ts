@@ -21,7 +21,8 @@ export async function buildHandoffText(
     journal,
     clientMessageId,
     fence,
-    chat
+    // A cloud agent can't open a file on this computer.
+    handoff && isCloudChatAgent(handoff.toProvider) ? null : chat
   )
   if (
     !text ||

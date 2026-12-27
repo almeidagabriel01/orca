@@ -5,8 +5,11 @@ import { writeContinuationContext } from '../recovery/structured-agent-session-c
 export async function providerHandoffTranscriptLines(
   journal: Pick<AgentSessionJournal, 'reads' | 'stateDirectory'>,
   boundary: { beforeFence: number; excludeSubmission: string },
-  chat: { sessionId: string; wslDistro: string | null }
+  chat: { sessionId: string; wslDistro: string | null } | null
 ): Promise<string[]> {
+  if (!chat) {
+    return []
+  }
   try {
     const context = await journal.reads.continuationContext({ ...boundary, excludeStatus: true })
     const saved = await writeContinuationContext({ ...chat, context, journal })

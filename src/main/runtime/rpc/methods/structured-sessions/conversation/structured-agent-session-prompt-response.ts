@@ -89,7 +89,11 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
       const host = requireSessionHost(ctx, params.envelope.sessionId)
       if (params.targetSelection !== null && isAgentSessionProviderSwitchReleased()) {
         requireTargetSelectionAudience(ctx, params.targetSelection)
-        refuseAgentCloudChat(ctx, params.targetSelection.agent)
+        refuseAgentCloudChat(
+          ctx,
+          params.targetSelection.agent,
+          host.reads.sessionAgent(params.envelope.sessionId)
+        )
       }
       return host.mutations.setTargetSelection(callerFor(ctx), params)
     }

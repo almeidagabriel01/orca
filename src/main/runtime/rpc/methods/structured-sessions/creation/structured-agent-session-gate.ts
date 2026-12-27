@@ -65,12 +65,24 @@ export function requireAccountChoiceCaller(ctx: RpcContext): void {
 }
 
 /** An agent's orca CLI starts cloud work only through `worker-start --cloud`, where the person's
- *  switch and the limit apply; opening or moving a chat there would go around both. */
-export function refuseAgentCloudChat(ctx: RpcContext, agent: string): void {
-  if (isCloudChatAgent(agent) && isAgentRpcCaller(ctx.caller)) {
+ *  switch and the limit apply; opening or moving a chat there would go around both. A guest who
+ *  can't choose the owner's account can't spend it in the cloud either. */
+export function refuseAgentCloudChat(
+  ctx: RpcContext,
+  agent: string,
+  /** The chat's agent now: a guest's reply names it too, and starts nothing. */
+  current?: string | null
+): void {
+  if (!isCloudChatAgent(agent)) {
+    return
+  }
+  if (isAgentRpcCaller(ctx.caller)) {
     throw new Error(
       'Only a person can start a cloud chat, in Orca. An agent can use `orchestration worker-start --cloud` where cloud workers are on.'
     )
+  }
+  if (agent !== current) {
+    requireAccountChoiceCaller(ctx)
   }
 }
 

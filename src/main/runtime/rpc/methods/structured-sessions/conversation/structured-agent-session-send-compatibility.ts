@@ -37,7 +37,11 @@ export async function sendStructuredAgentSessionForClient(
   // A pick names the agent the chat will run next, so this client must be able to use it.
   if (params.targetSelection && isAgentSessionProviderSwitchReleased()) {
     requireTargetSelectionAudience(context, params.targetSelection)
-    refuseAgentCloudChat(context, params.targetSelection.agent)
+    refuseAgentCloudChat(
+      context,
+      params.targetSelection.agent,
+      host.reads.sessionAgent(params.envelope.sessionId)
+    )
   }
   // Person provenance lets undelivered text recover as an ordinary queued card.
   const typedBy = typedByOf(context)

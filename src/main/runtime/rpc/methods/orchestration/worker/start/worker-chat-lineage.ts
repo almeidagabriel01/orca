@@ -74,6 +74,9 @@ export function lineageModeForResolvedAgent(
   }
 ): ReturnType<typeof decideWorkerStartMode> {
   const aliasedLineage = start.chatLineage && start.agent && start.agent !== start.params.agent
+  if (cloudWorkerMode(start.params)) {
+    return decided
+  }
   if (!aliasedLineage && !start.project?.agentLaunchDefaults?.defaultSurface) {
     return decided
   }

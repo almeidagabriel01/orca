@@ -27,6 +27,7 @@ import { defineMethod } from '../../core'
 import { defineLayoutWriteMethod } from '../../layout-write-method'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
+  refuseAgentCloudChat,
   requireInstalledStructuredHost as requireInstalledHost,
   requireStructuredCapability,
   requireStructuredCleanupHost,
@@ -102,6 +103,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     params: SwitchAgentParams,
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)
+      refuseAgentCloudChat(ctx, params.target.agent)
       await ensureHostInstalled(ctx)
       const host = requireSessionHost(ctx, params.envelope.sessionId)
       const refusal = await checkSwitchAgentReadiness(ctx.runtime, host, params)

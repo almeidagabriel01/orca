@@ -54,6 +54,7 @@ type RepositoryUpdates = Partial<
     | 'customWorktreeVisibilitySources'
     | 'worktreeVisibilitySourcePreferences'
     | 'projectGroupId'
+    | 'cloudCopyConsent'
   >
 > & {
   projectGroupOrder?: number | null

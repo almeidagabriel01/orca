@@ -108,6 +108,7 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   onStructuredSessionTabHidden: NonNullable<StructuredHostDeps['onSessionTabHidden']>
   structuredChatMessageOwed: NonNullable<StructuredHostDeps['queuedAgentMessageOwed']>
   assertStructuredChatAcquireAdmissible: NonNullable<StructuredHostDeps['assertNoTerminalWriter']>
+  cloudSessionStartRefusal: (sessionId: string) => Promise<string | null>
   botAttentionDeliveryDeps: () => ReturnType<RuntimeBots['botAttentionDeliveryDeps']>
   readOrchestrationForPaneKey: NonNullable<StructuredAttentionDeps['readOrchestration']>
   dispatchMobileNotification: StructuredAttentionDeps['dispatch']
@@ -176,6 +177,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         () => context.openedDb()
       ),
       claudeCliFlags: claudeCliFlagSupport,
+      cloudSessionStartRefusal: context.cloudSessionStartRefusal,
       usageLimitAutoContinue: context.usageLimitAutoContinueHostDeps(),
       isWorkspaceGone: (workspaceId, hostId) =>
         workspaceRecordGone(context.requireStore(), workspaceId, hostId),

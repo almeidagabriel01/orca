@@ -4,8 +4,11 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
 /** Saves the owner's answer in the project's `cloudCopyConsent`. */
 export async function saveCloudCopyConsent(
-  _runtime: OrcaRuntimeService,
-  _answer: z.infer<typeof SetCloudCopyConsentParams>
+  runtime: Pick<OrcaRuntimeService, 'showRepo' | 'updateRepo'>,
+  { repo: selector, accountKey, value }: z.infer<typeof SetCloudCopyConsentParams>
 ): Promise<void> {
-  throw new Error('Orca can’t save this answer yet.')
+  const repo = await runtime.showRepo(selector)
+  await runtime.updateRepo(selector, {
+    cloudCopyConsent: { ...repo.cloudCopyConsent, [accountKey]: value }
+  })
 }

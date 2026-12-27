@@ -1,0 +1,85 @@
+import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
+import {
+  agentSessionFailureFact,
+  providerDiagnostic
+} from '#shared/agent-session/failures/agent-session-failure'
+import { agentSessionFailureWords } from '#shared/agent-session/failures/agent-session-failure-words'
+import { isLegacyAgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { errorMessage } from '#shared/errors/error-message'
+import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { StructuredAgentSessionAdapter } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { readCloudChatThread } from '../launch/cloud-chat-thread-lookup'
+import { cloudStartSource } from './cloud-start-source'
+
+// ponytail: a sent message's rejection is plain English, like the bridge's own errors.
+function sentence(problem: CloudStartProblem): string {
+  if (problem.code === 'cloud_copy_needs_owner') {
+    return 'Nobody allowed Orca to send a copy of this project to Anthropic from this account'
+  }
+  if (problem.code === 'cloud_origin_mismatch') {
+    return `The base branch is on the remote \`${problem.remote}\`, and the cloud only uses \`origin\``
+  }
+  return `Orca can’t start this cloud session (${problem.code})`
+}
+
+/** Why this chat may not start its cloud session now; null when it may, or has one already. */
+export async function cloudSessionStartRefusal(
+  runtime: Pick<OrcaRuntimeService, 'showRepo' | 'showManagedWorktree'>,
+  sessionId: string
+): Promise<string | null> {
+  const host = getStructuredAgentSessionHost()
+  const record = host?.deps.store.getRecord(sessionId)
+  if (!host || record?.provider !== 'claude-cloud') {
+    return null
+  }
+  if ((await readCloudChatThread(host, sessionId)).url) {
+    return null
+  }
+  const { cloudRun: run, accountChoice, accountHome, location } = record
+  if (!run || !isLegacyAgentSessionAccountHome(accountHome)) {
+    return 'Orca doesn’t know which account this cloud chat belongs to. Start a new chat in the cloud'
+  }
+  try {
+    const worktree = await runtime.showManagedWorktree(`id:${location.workspaceId}`)
+    // The person saw the unpushed commits when they started the chat.
+    const checked = await cloudStartSource(
+      runtime,
+      { repo: `id:${worktree.repoId}`, worktree: `id:${worktree.id}`, acceptUnpushed: true },
+      {
+        accountChoice: accountChoice ?? '',
+        account: run.account,
+        accountKey: run.accountKey,
+        accountHome: accountHome.path
+      }
+    )
+    return checked.ok ? null : sentence(checked.problem)
+  } catch (error) {
+    return errorMessage(error)
+  }
+}
+
+/** Checks on the host before every message that would start a cloud session: from the screen, a
+ *  chat made earlier, a bot's mail or a resume. */
+export function withCloudStartGate<Adapter extends Pick<StructuredAgentSessionAdapter, 'dispatch'>>(
+  adapter: Adapter,
+  refusal: (sessionId: string) => Promise<string | null>
+): Adapter {
+  const dispatch = adapter.dispatch.bind(adapter)
+  adapter.dispatch = async (input) => {
+    const why = await refusal(input.sessionId)
+    return why === null
+      ? dispatch(input)
+      : {
+          state: 'rejected',
+          ...agentSessionFailureWords(
+            agentSessionFailureFact('providerRejected', {
+              detail: providerDiagnostic(why, 'person'),
+              neverReachedAgent: true
+            }),
+            { surface: 'rejection', agentName: 'Claude' }
+          )
+        }
+  }
+  return adapter
+}

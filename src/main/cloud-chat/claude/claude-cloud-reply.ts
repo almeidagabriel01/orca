@@ -1,5 +1,5 @@
 import type { CloudChatTool } from '../bridge/cloud-chat-turn'
-import { jsonField, jsonList, parseCliJson } from '../bridge/cloud-cli-json'
+import { parseCliJson } from '../bridge/cloud-cli-json'
 import {
   readClaudeCloudEvents,
   type ClaudeCloudEventsAnswer,
@@ -8,11 +8,8 @@ import {
 } from './claude-cloud-events'
 import type { ClaudeCloudPage, ClaudeCloudRow } from './claude-cloud-transcript'
 
-/** A page has one size budget: fewer events cut a long reply less. */
-const PAGE_LIMITS = [50, 8, 2] as const
-
-/** Tools with which Claude waits for the person. */
-const QUESTION_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode'])
+/** A page has one size budget: more than 8 events cut long output, and fewer cut it less. */
+const PAGE_LIMITS = [8, 2] as const
 
 const TOOL_KINDS: Record<string, CloudChatTool['kind']> = {
   Bash: 'execute',
@@ -33,7 +30,7 @@ export type ClaudeCloudNews =
   | Extract<ClaudeCloudEventsAnswer, { kind: 'refused' }>
 
 const cutsReply = ({ rows }: ClaudeCloudPage): boolean =>
-  rows.some((row) => row.kind === 'claude' && row.cut)
+  rows.some((row) => (row.kind === 'claude' || row.kind === 'output') && row.cut)
 
 async function readPage(
   read: EventsReader,
@@ -101,17 +98,4 @@ export function claudeCloudTool(row: Extract<ClaudeCloudRow, { kind: 'call' }>):
     kind: TOOL_KINDS[row.tool] ?? 'other',
     input
   }
-}
-
-/** What Claude waits for, when `row` is a question it left open; null for any other row. */
-export function claudeCloudQuestion(row: ClaudeCloudRow): string | null {
-  if (row.kind !== 'call' || !QUESTION_TOOLS.has(row.tool)) {
-    return null
-  }
-  const input = parseInput(row.text)
-  const { plan } = input
-  const asked = jsonList(input, 'questions')
-    .map((item) => jsonField(item, 'question'))
-    .filter((question) => typeof question === 'string')
-  return asked.join('\n') || (typeof plan === 'string' ? plan : '')
 }

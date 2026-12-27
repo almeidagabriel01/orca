@@ -1,4 +1,7 @@
-import type { AgentSessionExecutionLocation } from '#shared/agent-session/lifecycle/agent-session-record'
+import type {
+  AgentSessionExecutionLocation,
+  AgentSessionRecord
+} from '#shared/agent-session/lifecycle/agent-session-record'
 import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { isNativeLocalLocation } from '#shared/execution-host/execution-host'
 import { isBunStandaloneRuntime } from '#shared/runtime/bun-compiled-executable'
@@ -38,7 +41,7 @@ const READY_HOST: Record<CloudChatAgent, (() => Promise<void>) | null> = {
 
 /** Starts Orca's bridge in place of the vendor's CLI, which has no chat server for its cloud. */
 export function withCloudChatBridge<
-  Request extends unknown[],
+  Request extends [{ record: Pick<AgentSessionRecord, 'cloudRun'> }, ...unknown[]],
   Part extends {
     launch: Pick<AcpStructuredLaunch, 'command' | 'prefixArgs' | 'args' | 'intendedOptions'>
   }
@@ -50,6 +53,7 @@ export function withCloudChatBridge<
   return async (...request) => {
     const resolved = await part(...request)
     const { command, prefixArgs, intendedOptions } = resolved.launch
+    const { cloudRun } = request[0].record
     await READY_HOST[agent]?.()
     return {
       ...resolved,
@@ -65,8 +69,11 @@ export function withCloudChatBridge<
           ...cloudChatBridgeArgs.write({
             agent,
             stateDirectory: cloudChatThreadsDirectory(stateDirectory),
-            model: intendedOptions?.model ?? '',
-            effort: intendedOptions?.effort ?? '',
+            chat: {
+              model: intendedOptions?.model,
+              effort: intendedOptions?.effort,
+              ...(cloudRun ? { run: { source: cloudRun.source, commit: cloudRun.commit } } : {})
+            },
             command,
             prefixArgs
           })

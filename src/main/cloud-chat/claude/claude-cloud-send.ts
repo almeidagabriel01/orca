@@ -5,7 +5,9 @@ import type { ClaudeCloudProgram } from './claude-cloud-events'
 
 const SEND_TIMEOUT_MS = 60_000
 const MAX_SAYS_CHARS = 600
-const SIGNED_OUT = /\bnot logged in\b|\/login\b|\bsign in\b|\b401\b/i
+const SIGNED_OUT = /\bnot logged in\b|\/login\b|\bsign[ -]in\b|\b401\b/i
+/** What the CLI answers for an id the vendor doesn't know. */
+export const saysNoSession = (text: string): boolean => /\bsession not found\b/i.test(text)
 
 export function claudeCloudFailure(message: string, says: string): CloudChatTurnError {
   return new CloudChatTurnError(

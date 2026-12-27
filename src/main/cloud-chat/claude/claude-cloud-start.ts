@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
 import { spawn as spawnTerminal } from 'node-pty'
+import { CLOUD_CHAT_PERMISSION_MODE } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { CloudChatTurnError, saysUsageLimit } from '../bridge/cloud-chat-turn'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { isClaudeCloudSessionId } from './claude-cloud-session-id'
@@ -11,6 +12,11 @@ const PROMPT_GRACE_MS = 3_000
 const LEAVE_GRACE_MS = 2_000
 const OUTPUT_TAIL_CHARS = 20_000
 const MAX_SAYS_CHARS = 600
+const KEY_PAUSE_MS = 500
+
+/** The one point for part 2's `start-check/cloud-copy-question.ts`: the keys that answer Claude
+ *  Code's upload question, or null. Until it is linked the question fails the start. */
+const copyAnswerKeys = (_screen: string, _allowed: boolean): readonly string[] | null => null
 
 const SESSION = /\bView:\s*https:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+)\?/
 // Without spaces: the CLI draws its prompts word by word.
@@ -61,6 +67,9 @@ function claudeCloudStartArgs(
     // `default` is Orca's name for no pick.
     ...(model && model !== 'default' ? ['--model', model] : []),
     ...(effort ? ['--effort', effort] : []),
+    // The only mode in which the session never waits for an answer Orca can't give it.
+    '--permission-mode',
+    CLOUD_CHAT_PERMISSION_MODE,
     `--cloud=${goal}`
   ]
 }
@@ -90,6 +99,7 @@ export async function startClaudeCloudSession(
     let settled = false
     let promptTimer: NodeJS.Timeout | undefined
     let leaveTimer: NodeJS.Timeout | undefined
+    let answeredCopy = false
     const settle = (finish: () => void): void => {
       if (!settled) {
         settled = true
@@ -120,12 +130,23 @@ export async function startClaudeCloudSession(
     terminal.onData((chunk) => {
       output = (output + chunk).slice(-OUTPUT_TAIL_CHARS)
       const screen = readClaudeCloudStartScreen(output)
+      const keys =
+        !answeredCopy && screen.kind === 'prompt'
+          ? copyAnswerKeys(plain(output), program.env.ORCA_CLOUD_COPY_ALLOWED === '1')
+          : null
+      if (keys) {
+        answeredCopy = true
+        clearTimeout(promptTimer)
+        keys.forEach((key, at) =>
+          setTimeout(() => !settled && terminal.write(key), at * KEY_PAUSE_MS)
+        )
+      }
       if (screen.kind === 'started') {
         settle(() => {
           resolve(screen.sessionId)
           leaveTimer = setTimeout(() => terminal.kill(), LEAVE_GRACE_MS)
         })
-      } else if (screen.kind === 'prompt') {
+      } else if (screen.kind === 'prompt' && !answeredCopy) {
         promptTimer ??= setTimeout(
           () =>
             fail(

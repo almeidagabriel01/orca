@@ -3,7 +3,9 @@ export type ClaudeCloudRow =
   | { kind: 'call'; tool: string; text: string }
   /** What a tool answered. Only bringing a result back reads it. */
   | { kind: 'output'; text: string; cut: boolean }
-  | { kind: 'ended' | 'stopped' | 'other' }
+  /** The turn failed or was stopped; `text` is the reason the session gave, if any. */
+  | { kind: 'stopped'; text: string }
+  | { kind: 'ended' | 'other' }
 
 export type ClaudeCloudPage = {
   rows: ClaudeCloudRow[]
@@ -17,6 +19,7 @@ const PREAMBLE = 'The transcript below is verbatim content from another session'
 const HEADER = /^\[(.+) \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC(, start only)?\]$/
 const FOOTER = /^\[(no )?more pages · first ([\w-]+) · last ([\w-]+)\]$/
 const STOPPED = '[the turn was stopped or failed]'
+const STOPPED_LABEL = 'turn stopped or failed'
 const NO_MESSAGES = '[no messages on this page]'
 const CALL = /^Claude calls (\S.*)$/
 
@@ -24,11 +27,15 @@ type OpenRow = { label: string; cut: boolean; body: string[] }
 
 function closeRow({ label, cut, body }: OpenRow): ClaudeCloudRow {
   const text = body.join('\n').trim()
-  if (label === STOPPED) {
-    return { kind: 'stopped' }
+  if (label === 'tool output') {
+    // Exactly what the tool said, so a result can be read back; a blank line parts it from the next row.
+    return { kind: 'output', text: (body.at(-1) === '' ? body.slice(0, -1) : body).join('\n'), cut }
+  }
+  if (label === STOPPED || label === STOPPED_LABEL) {
+    return { kind: 'stopped', text }
   }
   if (label === 'turn ended') {
-    return { kind: text === STOPPED ? 'stopped' : 'ended' }
+    return text === STOPPED ? { kind: 'stopped', text: '' } : { kind: 'ended' }
   }
   const tool = CALL.exec(label)?.[1]
   if (tool) {
@@ -68,7 +75,10 @@ export function readClaudeCloudPage(text: string): ClaudeCloudPage | null {
       continue
     }
     const [, label, cut] = line === STOPPED ? [line, line] : (HEADER.exec(line) ?? [])
-    if (!label || (label.startsWith('turn ') && label !== 'turn ended')) {
+    if (
+      !label ||
+      (label.startsWith('turn ') && label !== 'turn ended' && label !== STOPPED_LABEL)
+    ) {
       return null
     }
     open.push({ label, cut: cut !== undefined, body: [] })

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { asksToReadOnly } from './cloud-chat-read-only'
 import { errorMessage } from '#shared/errors/error-message'
 import type { CloudChatThread } from './cloud-chat-thread'
 import type { CloudChatThreadStore } from './cloud-chat-thread-store'
@@ -190,20 +191,30 @@ export class CloudChatAcpServer {
       Object.assign(thread, change)
       this.deps.threads.write(sessionId, thread)
     }
-    const { threadId, readTo, unsettled, stoppedStart } = thread
+    const { threadId, readTo, unsettled, stoppedStart, seen } = thread
+    // A restart only reads the session again: its words are never sent, saved or started on.
+    const follows = asksToReadOnly(message)
+    if (follows && !threadId) {
+      throw new RequestError(INTERNAL_ERROR, 'Orca stopped before Claude named a cloud session.')
+    }
     // Saved before Stop can be pressed, so that stopping never waits for the disk.
     save({
       unsettled: true,
       end: null,
+      read: {},
+      // The last message's result is not this one's.
+      ...(follows ? {} : { seen: undefined }),
       stoppedStart: threadId ? null : [stoppedStart, message].filter(Boolean).join('\n\n')
     })
     const turn = this.deps.startTurn({
       threadId,
       readTo,
       unsettled,
-      text: stoppedStart ? withStoppedStart(stoppedStart, message) : message,
-      onThread: (started) => save({ threadId: started, stoppedStart: null }),
-      onRead: (reached) => save({ readTo: reached }),
+      text: stoppedStart && !follows ? withStoppedStart(stoppedStart, message) : message,
+      seen,
+      onThread: (started) => save({ threadId: started, readTo: null, stoppedStart: null }),
+      onRead: (reached, stood) => save({ readTo: reached, seen: stood }),
+      onStatus: (facts) => save({ read: facts }),
       // The vendor numbers messages and tools per turn.
       onMessage: (reply) =>
         update({

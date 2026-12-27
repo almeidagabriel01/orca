@@ -1,18 +1,23 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
+import type {
+  AgentSessionCloudRun,
+  CloudResultOutcome,
+  CloudStartProblem
+} from '#shared/agent-launch/cloud/cloud-run-contract'
 import {
   CloudChatTurnError,
+  saysUsageLimit,
   type CloudChatTurnEnd,
   type CloudChatTurnInput,
+  type CloudReadFacts,
   type StartCloudChatTurn
 } from '../bridge/cloud-chat-turn'
+import { asksToReadOnly } from '../bridge/cloud-chat-read-only'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
-import {
-  claudeCloudEventsReader,
-  claudeCloudQuestion,
-  claudeCloudTool,
-  readClaudeCloudNews
-} from './claude-cloud-reply'
-import { claudeCloudFailure, sendToClaudeCloudSession } from './claude-cloud-send'
+import { claudeCloudEventsReader, claudeCloudTool, readClaudeCloudNews } from './claude-cloud-reply'
+import { claudeCloudResult, withClaudeCloudRules } from './claude-cloud-rules'
+import { claudeCloudFailure, saysNoSession, sendToClaudeCloudSession } from './claude-cloud-send'
 import { claudeCloudSessionUrl, namesClaudeCloudSession } from './claude-cloud-session-id'
 import { startClaudeCloudSession } from './claude-cloud-start'
 import type { ClaudeCloudRow } from './claude-cloud-transcript'
@@ -28,6 +33,10 @@ const UNREAD_AFTER_MS = 90_000
 const UNSTARTED_AFTER_MS = 15 * 60_000
 /** How long a session must stay idle to be done with a message it got while it was still busy. */
 const IDLE_MS = 20_000
+/** A turn that ends without a `RESULT:` line may go on by itself; Orca keeps reading this long. */
+const RESULT_WAIT_MS = 10 * 60_000
+/** A working session that says nothing this long gets a notice; reading goes on. */
+const QUIET_MS = 30 * 60_000
 /**
  * How long Stop lets a running start or send finish. A start that is cut off loses the session's id,
  * and the next message would then begin a second session that knows nothing of the first.
@@ -44,14 +53,14 @@ function pauseBefore(reads: number): number {
   return Math.min(FIRST_READ_MS + reads * READ_STEP_MS, LONGEST_WAIT_MS)
 }
 
-function checkGoal(text: string): void {
-  if (namesClaudeCloudSession(text)) {
+function checkGoal(task: string, goal: string): void {
+  if (namesClaudeCloudSession(task)) {
     throw new CloudChatTurnError(
       'failed',
       'This message is only a link to a cloud session. Add what Claude should do with it.'
     )
   }
-  if (Buffer.byteLength(text) > MAX_GOAL_BYTES) {
+  if (Buffer.byteLength(goal) > MAX_GOAL_BYTES) {
     throw new CloudChatTurnError(
       'failed',
       'This conversation is too long to start a cloud session with. Start a new chat in the cloud instead.'
@@ -59,25 +68,76 @@ function checkGoal(text: string): void {
   }
 }
 
+/** Why the chat's login may no longer read or answer its session; null when it may. */
+export type ClaudeCloudAccountProblem = Extract<
+  CloudStartProblem['code'],
+  'cloud_account_not_connected' | 'cloud_account_changed'
+> | null
+
+export type ClaudeCloudChatProgram = ClaudeCloudProgram & {
+  cwd: string
+  /** A folder Orca owns, where reads run. */
+  readerCwd: string
+  model?: string
+  effort?: string
+  /** How the chat's code got there; absent for a chat that never started in the cloud. */
+  run?: Pick<AgentSessionCloudRun, 'source' | 'commit'>
+  /** Asked before each message and each read. */
+  accountProblem(): Promise<ClaudeCloudAccountProblem>
+}
+
+/** A new session leaves the old one and its place in it behind. Only the start of the message counts,
+ *  so words quoted further in can't open one. */
+function freshSession(input: CloudChatTurnInput): CloudChatTurnInput {
+  return input.text.startsWith(CLOUD_NEW_SESSION_PREFIX)
+    ? {
+        ...input,
+        threadId: null,
+        readTo: null,
+        unsettled: false,
+        seen: undefined,
+        text: input.text.slice(CLOUD_NEW_SESSION_PREFIX.length)
+      }
+    : input
+}
+
 class ClaudeCloudTurn {
   private shown = 0
   private taken = false
   /** How the newest row ended a turn; null while Claude works. */
   private over: 'ended' | 'stopped' | null = null
-  private question: string | null = null
+  /** The last `RESULT:` since this message. */
+  private result: CloudResultOutcome | null = null
+  /** Why the session says it stopped. */
+  private reason = ''
   private readonly sentAt = Date.now()
   private newsAt: number | null = null
+  private readAt: number | null = null
+  private reported = ''
 
   constructor(
-    private readonly program: Parameters<typeof startClaudeCloudTurn>[0],
+    private readonly program: ClaudeCloudChatProgram,
     private readonly input: CloudChatTurnInput,
     private readonly signal: AbortSignal
   ) {}
 
+  /** Takes up a session where it was left: there is no message of this turn's to wait for. */
+  private takeUp(): void {
+    this.taken = true
+    this.newsAt = this.sentAt
+    this.over = this.input.seen?.over ?? null
+    this.result = this.input.seen?.result ?? null
+  }
+
   async run(): Promise<CloudChatTurnEnd> {
     let sessionId = this.input.threadId
+    this.report({ readState: 'working' })
     try {
-      sessionId = await this.deliver(sessionId)
+      if (sessionId && asksToReadOnly(this.input.text)) {
+        this.takeUp()
+      } else {
+        sessionId = await this.deliver(sessionId)
+      }
     } catch (error) {
       if (!this.signal.aborted) {
         throw error
@@ -89,7 +149,19 @@ class ClaudeCloudTurn {
         return 'stopped'
       }
     }
-    return this.follow(sessionId)
+    return this.follow(sessionId!)
+  }
+
+  private async requireAccount(): Promise<void> {
+    const problem = await this.program.accountProblem()
+    if (!problem) {
+      return
+    }
+    this.report({ readState: 'unreadable', ...(this.readAt ? { readAt: this.readAt } : {}) })
+    throw new CloudChatTurnError(
+      problem === 'cloud_account_not_connected' ? 'signed-out' : 'failed',
+      `Orca didn’t touch this cloud session: the Claude account it started on isn’t the one connected now (${problem}).`
+    )
   }
 
   private async deliver(threadId: string | null): Promise<string> {
@@ -98,26 +170,43 @@ class ClaudeCloudTurn {
     this.signal.addEventListener('abort', () => setTimeout(() => cutOff.abort(), STOP_GRACE_MS), {
       once: true
     })
+    await this.requireAccount()
     if (threadId) {
-      await sendToClaudeCloudSession(this.program, threadId, text, cutOff.signal)
+      try {
+        await sendToClaudeCloudSession(this.program, threadId, text, cutOff.signal)
+      } catch (error) {
+        if (error instanceof Error && saysNoSession(error.message)) {
+          this.report({ readState: 'unreadable', sessionMissing: true })
+        }
+        throw error
+      }
       return threadId
     }
-    checkGoal(text)
-    const sessionId = await startClaudeCloudSession(this.program, text, cutOff.signal)
+    const goal = this.program.run ? withClaudeCloudRules(text, this.program.run) : text
+    checkGoal(text, goal)
+    const sessionId = await startClaudeCloudSession(this.program, goal, cutOff.signal)
     this.input.onThread(sessionId)
     return sessionId
   }
 
   private async follow(sessionId: string): Promise<CloudChatTurnEnd> {
     const url = claudeCloudSessionUrl(sessionId)
-    const read = claudeCloudEventsReader(
+    const reader = claudeCloudEventsReader(
       { ...this.program, cwd: this.program.readerCwd },
       this.signal
     )
+    const read: typeof reader = async (query) => {
+      await this.requireAccount()
+      return reader(query)
+    }
     let { readTo } = this.input
     let misses = 0
     for (let reads = 0; ; reads += 1) {
-      const pause = this.over ? Math.min(pauseBefore(reads), IDLE_MS / 2) : pauseBefore(reads)
+      // Only an idle session tells that an unsettled turn is done, so it is read often then.
+      const pause =
+        this.over && this.input.unsettled && !this.taken
+          ? Math.min(pauseBefore(reads), IDLE_MS / 2)
+          : pauseBefore(reads)
       await wait(pause, undefined, { signal: this.signal }).catch(() => undefined)
       let more = true
       while (more && !this.signal.aborted) {
@@ -127,7 +216,12 @@ class ClaudeCloudTurn {
         }
         if (news.kind === 'refused') {
           misses += 1
-          if (misses >= MAX_MISSES || news.lasting) {
+          if (misses >= MAX_MISSES) {
+            this.report({
+              readState: 'unreadable',
+              ...(this.readAt ? { readAt: this.readAt } : {}),
+              ...(news.missing ? { sessionMissing: true } : {})
+            })
             throw claudeCloudFailure(
               `Orca can’t read this cloud session right now. Claude may still be working: ${url}`,
               news.why
@@ -136,49 +230,84 @@ class ClaudeCloudTurn {
           break
         }
         misses = 0
+        this.readAt = Date.now()
         if (news.rows.length > 0) {
           this.newsAt = Date.now()
           news.rows.forEach((row) => this.show(row, url))
         }
         if (news.readTo && news.readTo !== readTo) {
           readTo = news.readTo
-          this.input.onRead(readTo)
+          this.input.onRead(readTo, { over: this.over, result: this.result })
         }
         more = news.more
       }
       if (this.signal.aborted) {
+        this.report({})
         // Claude Code has no command that stops a cloud session.
         this.say(`Orca stopped waiting for this reply. Claude may still be working: ${url}`)
         return 'stopped'
       }
-      const end = this.end(url)
-      if (end) {
-        return end
+      // Only a read that worked says where the session stands.
+      if (misses === 0) {
+        const end = this.end(url)
+        if (end) {
+          return end
+        }
+        this.reportRead()
       }
+    }
+  }
+
+  private readState(): NonNullable<CloudReadFacts['readState']> {
+    if (this.over === 'stopped') {
+      return 'failed'
+    }
+    if (!this.over || !this.result) {
+      return 'working'
+    }
+    return this.result === 'question' ? 'waiting' : this.result
+  }
+
+  private reportRead(): void {
+    const quiet =
+      !this.over && this.newsAt !== null && Date.now() - this.newsAt >= QUIET_MS
+        ? this.newsAt
+        : null
+    this.report({ readState: this.readState(), ...(quiet ? { quietSince: quiet } : {}) })
+  }
+
+  private report(facts: CloudReadFacts): void {
+    const said = JSON.stringify(facts)
+    if (said !== this.reported) {
+      this.reported = said
+      this.input.onStatus(facts)
     }
   }
 
   private end(url: string): CloudChatTurnEnd | null {
     if (this.answered()) {
       if (this.over === 'stopped') {
+        this.report({ readState: 'failed' })
         throw new CloudChatTurnError(
-          'failed',
-          `This turn was stopped or failed in the cloud: ${url}`
+          saysUsageLimit(this.reason) ? 'usage-limit' : 'failed',
+          [`This turn was stopped or failed in the cloud: ${url}`, this.reason]
+            .filter(Boolean)
+            .join('\n\n')
         )
       }
-      if (this.over) {
+      if (this.over && this.result) {
+        this.report({ readState: this.readState() })
         return 'completed'
       }
-      if (this.question !== null) {
-        this.say(
-          [this.question, `Claude waits for your answer on ${url}`].filter(Boolean).join('\n\n')
-        )
-        return 'question'
+      if (this.over && Date.now() - (this.newsAt ?? this.sentAt) >= RESULT_WAIT_MS) {
+        this.report({ readState: 'waiting' })
+        return 'completed'
       }
     }
     const silent = this.input.unsettled ? this.newsAt === null : !this.taken
     const isNew = this.input.threadId === null
     if (silent && Date.now() - this.sentAt > (isNew ? UNSTARTED_AFTER_MS : UNREAD_AFTER_MS)) {
+      this.report({})
       this.say(
         isNew
           ? `The cloud session exists, but Claude hasn’t started on your message yet: ${url}`
@@ -202,15 +331,23 @@ class ClaudeCloudTurn {
   }
 
   private show(row: ClaudeCloudRow, url: string): void {
-    this.question = claudeCloudQuestion(row)
+    // The cloud closes a turn with this undocumented call: no news for the chat, and no state.
+    if (row.kind === 'call' && row.tool === 'WrapUp') {
+      return
+    }
     if (row.kind === 'ended' || row.kind === 'stopped') {
       this.over = row.kind
+      this.reason = row.kind === 'stopped' ? row.text : ''
       return
     }
     if (row.kind === 'person') {
       // After an end, Claude was free to take it.
-      this.taken ||= this.isOurs(row.text) && (!this.input.unsettled || this.over !== null)
+      if (!this.taken && this.isOurs(row.text) && (!this.input.unsettled || this.over !== null)) {
+        this.taken = true
+        this.result = null
+      }
     } else if (row.kind === 'claude') {
+      this.result = claudeCloudResult(row.text) ?? this.result
       this.say(row.cut ? `${row.text}\n\nThe rest of this reply is on ${url}` : row.text)
     } else if (row.kind === 'call') {
       this.input.onTool({ id: this.nextId(), ...claudeCloudTool(row) })
@@ -239,18 +376,11 @@ class ClaudeCloudTurn {
   }
 }
 
-export function startClaudeCloudTurn(
-  program: ClaudeCloudProgram & {
-    cwd: string
-    readerCwd: string
-    model?: string
-    effort?: string
-  }
-): StartCloudChatTurn {
+export function startClaudeCloudTurn(program: ClaudeCloudChatProgram): StartCloudChatTurn {
   return (input) => {
     const stopping = new AbortController()
     return {
-      ended: new ClaudeCloudTurn(program, input, stopping.signal).run(),
+      ended: new ClaudeCloudTurn(program, freshSession(input), stopping.signal).run(),
       stop: () => stopping.abort()
     }
   }

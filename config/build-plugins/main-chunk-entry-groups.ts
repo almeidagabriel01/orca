@@ -107,9 +107,7 @@ export const ZOD_FREE_WORKER_ENTRY_NAMES = [
 export const ZOD_LIGHT_WORKER_ENTRY_NAMES = [
   'runtime-environment-store-worker-entry',
   'bots-db-worker-entry',
-  'foreign-sqlite-reader-entry',
-  // Its login check reads Claude's own state file through a Zod schema.
-  'cloud-chat-bridge-entry'
+  'foreign-sqlite-reader-entry'
 ] as const
 
 export const UNPACKED_CHUNK_PREFIX = 'node-'
@@ -212,7 +210,9 @@ export const MAIN_CHUNK_TIERS: readonly { name: string; priority: number }[] = [
 // Larger Zod-using SQLite workers isolated from CLI/daemon startup bundles while sharing `node-zod`.
 export const ZOD_ISOLATED_WORKER_ENTRY_NAMES = [
   'journal-sql-worker-entry',
-  'journal-sql-reader-entry'
+  'journal-sql-reader-entry',
+  // Its login check reads Claude's own state file through a Zod schema.
+  'cloud-chat-bridge-entry'
 ] as const
 
 export type ModuleInfoLookup = (id: string) => Rollup.ModuleInfo | null

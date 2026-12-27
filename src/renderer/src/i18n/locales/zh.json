@@ -1,4 +1,11 @@
 {
+  "cloudRunAccount": {
+    "notConnectedTitle": "{{account}} 未连接",
+    "changedTitle": "{{account}} 现在是另一个登录",
+    "openBody": "会话仍在云端。Orca 不会用其他账户读取或回复它。请在运行此聊天的电脑上重新登录同一账户。",
+    "signIn": "登录",
+    "unnamed": "此会话的账户"
+  },
   "agentLaunch": {
     "connectSsh": "连接到此工作区的 SSH 主机，然后重试",
     "sshUnavailable": "此 SSH 主机无法启动终端会话。请在工作区中打开终端，并在那里启动智能体",

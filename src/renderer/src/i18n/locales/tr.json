@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "unavailable": "Claude Cloud şu anda {{computer}} üzerinde kullanılamıyor.",
+    "baseChanged": "Bulut, son temel daldan başlayamaz. Start from altında seçin, uyarıyı okuyun ve yeniden oluşturun.",
+    "claudeOff": "Bunu bulutta çalıştırmak için ajan ayarlarından Claude’u açın.",
     "copyTitle": "{{project}} projesinin bir kopyası Anthropic’e gönderilsin mi?",
     "copyBody": "Bu proje bulutta GitHub’dan başlayamıyor, bu yüzden Claude Code onu {{computer}} üzerinden yüklüyor.",
     "copySent": "Gönderilenler: tüm dalların geçmişi, gönderilmemiş commit’ler ve izlenen dosyalardaki commit edilmemiş değişiklikler. En fazla 100 MB.",

@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "unavailable": "現在 {{computer}} では Claude Cloud を使えません。",
+    "baseChanged": "最終的なベースブランチからはクラウドを開始できません。Start from で選び、通知を読んでから作成し直してください。",
+    "claudeOff": "クラウドで実行するには、エージェント設定で Claude を有効にしてください。",
     "copyTitle": "{{project}} のコピーを Anthropic に送信しますか？",
     "copyBody": "このプロジェクトはクラウドで GitHub から開始できないため、Claude Code が {{computer}} からアップロードします。",
     "copySent": "送信内容: すべてのブランチの履歴、未プッシュのコミット、追跡ファイルの未コミットの変更。最大 100 MB。",

@@ -69,7 +69,11 @@ export function useComposerGroups(options: ComposerStateInput): ComposerGroups {
     runtimeTargetSelection,
     sourceContextState
   })
-  const cloudRunState = useComposerCloudRun({ runtimeTargetSelection, workspaceIdentityState })
+  const cloudRunState = useComposerCloudRun({
+    composerTargetStore,
+    runtimeTargetSelection,
+    workspaceIdentityState
+  })
   const providerRuntimeSync = useComposerProviderRuntimeSync({
     composerTargetStore,
     runtimeTargetSelection,
@@ -230,7 +234,8 @@ export function useComposerGroups(options: ComposerStateInput): ComposerGroups {
     providerRuntimeSync,
     derivedComposerState,
     multipleCreateReset,
-    quickSubmitPreparation
+    quickSubmitPreparation,
+    cloudRunState
   })
   const quickSubmitAction = useQuickSubmitAction({
     composerTargetStore,

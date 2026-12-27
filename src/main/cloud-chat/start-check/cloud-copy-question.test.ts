@@ -12,6 +12,7 @@ const QUESTION = [
   "  Yes, upload it and don't ask again for this repository",
   'enter to confirm · esc to cancel'
 ]
+const FOLDER = '/home/someone/project'
 const TRUST = [
   'Trust this folder?',
   '/home/someone/project',
@@ -22,11 +23,13 @@ const TRUST = [
 
 describe('cloudCopyQuestionKeys', () => {
   it('answers that question only, and only with the owner’s permission', () => {
-    expect(cloudCopyQuestionKeys(screen(QUESTION), true)).toEqual(['\u001b[B', '\r'])
-    expect(cloudCopyQuestionKeys(screen(QUESTION), false)).toBeNull()
-    expect(cloudCopyQuestionKeys(screen(TRUST), true)).toBeNull()
+    expect(cloudCopyQuestionKeys(screen(QUESTION), true, FOLDER)).toEqual(['\u001b[B', '\r'])
+    expect(cloudCopyQuestionKeys(screen(QUESTION), false, FOLDER)).toBeNull()
+    expect(cloudCopyQuestionKeys(screen(TRUST), true, FOLDER)).toBeNull()
     // Other words mean a question nobody allowed yet.
     const reworded = QUESTION.map((line) => line.replace('tracked files', 'all files'))
-    expect(cloudCopyQuestionKeys(screen(reworded), true)).toBeNull()
+    expect(cloudCopyQuestionKeys(screen(reworded), true, FOLDER)).toBeNull()
+    const added = [...QUESTION.slice(0, 2), 'Your secrets go too.', ...QUESTION.slice(2)]
+    expect(cloudCopyQuestionKeys(screen(added), true, FOLDER)).toBeNull()
   })
 })

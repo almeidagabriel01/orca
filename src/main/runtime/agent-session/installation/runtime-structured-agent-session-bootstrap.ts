@@ -108,7 +108,7 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
   onStructuredSessionTabHidden: NonNullable<StructuredHostDeps['onSessionTabHidden']>
   structuredChatMessageOwed: NonNullable<StructuredHostDeps['queuedAgentMessageOwed']>
   assertStructuredChatAcquireAdmissible: NonNullable<StructuredHostDeps['assertNoTerminalWriter']>
-  cloudSessionStartRefusal: (sessionId: string) => Promise<string | null>
+  cloudSessionStartRefusal: NonNullable<StructuredHostDeps['cloudSessionStartRefusal']>
   botAttentionDeliveryDeps: () => ReturnType<RuntimeBots['botAttentionDeliveryDeps']>
   readOrchestrationForPaneKey: NonNullable<StructuredAttentionDeps['readOrchestration']>
   dispatchMobileNotification: StructuredAttentionDeps['dispatch']

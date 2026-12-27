@@ -137,6 +137,7 @@ export default function NewWorkspaceComposerCard(
   }, [hasSetLocationOption])
   const shouldShowRunTargetPicker =
     props.cloudRun?.offered ||
+    props.cloudRun?.selected ||
     readyProjectHostSetupOptions.length > 0 ||
     ephemeralVmRecipes.length > 0 ||
     needsSetupProjectHostSetupOptions.length > 0

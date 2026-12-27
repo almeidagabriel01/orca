@@ -208,7 +208,8 @@ export function useQuickSubmitAction(
               : {}),
             linkedWorkItem,
             taskSourceContext,
-            telemetrySource
+            telemetrySource,
+            ...(options?.runInCloud ? { initialRunInCloud: true as const } : {})
           })
         }
       })

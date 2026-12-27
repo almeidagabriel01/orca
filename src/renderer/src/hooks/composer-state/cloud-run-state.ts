@@ -6,6 +6,8 @@ import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-c
 import { useCloudStartCheck } from '@/components/new-workspace/cloud-run/use-cloud-start-check'
 import { useCloudCopyQuestion } from '@/components/new-workspace/cloud-run/use-cloud-copy-question'
 import { confirmCloudStart } from '@/components/new-workspace/cloud-run/confirm-cloud-start'
+import { requestCloudStartCheck } from '@/runtime/native-chat/requests/cloud-run-requests'
+import { translate } from '@/i18n/i18n'
 import { cloudStartBlocks } from '@/components/new-workspace/cloud-run/cloud-start-reading'
 import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 
@@ -14,7 +16,10 @@ const LOCAL_TARGET = { kind: 'local' } as const
 /** "Claude Cloud" in Run on: a choice on top of the host that stays selected, which talks to the
  *  cloud and receives the result. */
 export function useComposerCloudRun(
-  groups: Pick<ComposerGroups, 'runtimeTargetSelection' | 'workspaceIdentityState'>
+  groups: Pick<
+    ComposerGroups,
+    'composerTargetStore' | 'runtimeTargetSelection' | 'workspaceIdentityState'
+  >
 ) {
   const {
     repoId,
@@ -25,7 +30,15 @@ export function useComposerCloudRun(
     isProjectGroupTarget
   } = groups.runtimeTargetSelection
   const { baseBranch } = groups.workspaceIdentityState
-  const [picked, setPicked] = useState(false)
+  // The pick is for one project on one host; `any` is a form reopened after a failed create.
+  const place = `${selectedRepoExecutionHostId}\n${repoId}`
+  const [pickedFor, setPickedFor] = useState<string | null>(
+    groups.composerTargetStore.initialRunInCloud ? 'any' : null
+  )
+  const setSelected = useCallback(
+    (selected: boolean) => setPickedFor(selected ? place : null),
+    [place]
+  )
   const target = useMemo(
     () => structuredAgentSessionTargetForHost(selectedRepoExecutionHostId),
     [selectedRepoExecutionHostId]
@@ -45,13 +58,17 @@ export function useComposerCloudRun(
     !selectedRepoConnectionId &&
     !isProjectGroupTarget
   )
-  const selected = picked && offered && !selectedEphemeralVmRecipeId
+  // Stays picked while a host stops offering it, or Create would run it here instead.
+  const selected =
+    (pickedFor === place || pickedFor === 'any') &&
+    !selectedEphemeralVmRecipeId &&
+    !isProjectGroupTarget
   const subject = useMemo(
     () =>
-      selected && target
+      selected && offered && target
         ? { target, repo: `id:${repoId}`, ...(baseBranch ? { baseBranch } : {}) }
         : null,
-    [baseBranch, repoId, selected, target]
+    [baseBranch, offered, repoId, selected, target]
   )
   const check = useCloudStartCheck(subject)
   const question = useCloudCopyQuestion()
@@ -68,12 +85,43 @@ export function useComposerCloudRun(
       confirming.current = false
     }
   }, [check, question, subject])
+  /** The base can still change after the check, as a pasted pull request resolves. */
+  const assertStartsFrom = useCallback(
+    async (finalBase: string | undefined): Promise<void> => {
+      if (!subject || finalBase === subject.baseBranch) {
+        return
+      }
+      const result = await requestCloudStartCheck(subject.target, {
+        repo: subject.repo,
+        ...(finalBase ? { baseBranch: finalBase } : {})
+      })
+      if (!result.ok) {
+        throw new Error(
+          translate(
+            'cloudRunStart.baseChanged',
+            'The cloud can’t start from the final base branch. Pick it under Start from, read the notice and create again.'
+          )
+        )
+      }
+    },
+    [subject]
+  )
   const blocked =
     selected &&
-    (check.checking ||
+    (!offered ||
+      check.checking ||
       check.error !== null ||
       (check.result?.ok === false && cloudStartBlocks(check.result.problem)))
-  return { offered, selected, setSelected: setPicked, check, question, confirm, blocked }
+  return {
+    offered,
+    selected,
+    setSelected,
+    check,
+    question,
+    confirm,
+    assertStartsFrom,
+    blocked
+  }
 }
 
 export type ComposerCloudRun = ReturnType<typeof useComposerCloudRun>

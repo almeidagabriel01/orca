@@ -290,7 +290,9 @@ export function NewWorkspaceComposerProjectSection({
               onManageHosts={onManageHosts}
               onConnectHost={handleConnectRunTargetHost}
               onSetLocation={handleSetLocation}
-              onCloudChange={cloudRun?.offered ? cloudRun.setSelected : undefined}
+              onCloudChange={
+                cloudRun?.offered || cloudRun?.selected ? cloudRun.setSelected : undefined
+              }
               cloudSelected={cloudRun?.selected}
               cloudDetail={cloudDetail}
             />

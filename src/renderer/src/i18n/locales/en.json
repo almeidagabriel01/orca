@@ -14,6 +14,9 @@
     "incomplete": "The full queue must be loaded to send all messages."
   },
   "cloudRunStart": {
+    "unavailable": "Claude Cloud isn’t available on {{computer}} now.",
+    "baseChanged": "The cloud can’t start from the final base branch. Pick it under Start from, read the notice and create again.",
+    "claudeOff": "Turn Claude on in agent settings to run this in the cloud.",
     "copyTitle": "Send a copy of {{project}} to Anthropic?",
     "copyBody": "This project can’t start from GitHub in the cloud, so Claude Code uploads it from {{computer}}.",
     "copySent": "Sent: the history of every branch, unpushed commits, and uncommitted changes to tracked files. Up to 100 MB.",

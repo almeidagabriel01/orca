@@ -35,6 +35,7 @@ export function useQuickCreationExecution(
     | 'derivedComposerState'
     | 'multipleCreateReset'
     | 'quickSubmitPreparation'
+    | 'cloudRunState'
   >
 ) {
   const {
@@ -64,6 +65,7 @@ export function useQuickCreationExecution(
   const { effectivePresetId, normalizedSparseDirectories } = groups.derivedComposerState
   const { resetForNextCreate } = groups.multipleCreateReset
   const { prepareQuickSubmit } = groups.quickSubmitPreparation
+  const { assertStartsFrom } = groups.cloudRunState
 
   const executeQuickCreation = useCallback(
     async (
@@ -150,7 +152,19 @@ export function useQuickCreationExecution(
       )
 
       const promptDelivery = quickDraftPrompt ? 'draft' : 'auto-submit'
-      const runInCloud = Boolean(options?.runInCloud && agent)
+      const runInCloud = options?.runInCloud === true
+      if (runInCloud) {
+        // An agent turned off is dropped above: never create an empty terminal instead.
+        if (!agent) {
+          throw new Error(
+            translate(
+              'cloudRunStart.claudeOff',
+              'Turn Claude on in agent settings to run this in the cloud.'
+            )
+          )
+        }
+        await assertStartsFrom(submitBaseBranch)
+      }
       // A cloud chat has no terminal to fall back to, whatever the local agent's settings say.
       const launch = runInCloud
         ? { agentLaunchRoute: 'structured-native-chat' as const }
@@ -293,6 +307,7 @@ export function useQuickCreationExecution(
       }
     },
     [
+      assertStartsFrom,
       clearNewWorkspaceDraft,
       createMultiple,
       effectivePresetId,

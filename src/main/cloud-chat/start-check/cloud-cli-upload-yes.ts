@@ -6,7 +6,7 @@ import { parseJsonWithoutByteOrderMark } from '#shared/text/byte-order-mark'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { resolveClaudeGlobalConfigFileAsync } from '../../claude/configuration/claude-folder-trust-file-async'
 import { toClaudeTrustKey } from '../../claude/configuration/claude-folder-trust-file'
-import { claudeConfigDirEnvPatch } from '../../claude/structured/launch/claude-config-dir-pin'
+import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
 
 /**
  * Whether the account's Claude Code may already upload one of `folders` without asking: someone once
@@ -18,8 +18,9 @@ export async function claudeMayUploadUnasked(
   folders: readonly string[]
 ): Promise<boolean> {
   // The machine's own account keeps the file beside `~/.claude`, every other one inside its folder.
+  const configDir = claudeCloudConfigDir(accountHome)
   const file = await resolveClaudeGlobalConfigFileAsync({
-    env: claudeConfigDirEnvPatch(accountHome, { env: {} }),
+    env: configDir ? { CLAUDE_CONFIG_DIR: configDir } : {},
     homeDir: homedir(),
     style: process.platform === 'win32' ? 'win32' : 'posix'
   })

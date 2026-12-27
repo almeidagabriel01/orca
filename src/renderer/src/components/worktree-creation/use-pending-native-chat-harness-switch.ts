@@ -66,6 +66,8 @@ export function usePendingNativeChatHarnessSwitch(
   )
   const canSwitch =
     entry !== undefined &&
+    // A cloud creation keeps its agent: another one would run on this computer.
+    !entry.request.runInCloud &&
     agent !== null &&
     target !== null &&
     released &&

@@ -126,12 +126,31 @@ export async function cloudStartSource(
     throw new Error('Orca couldn’t reach `origin` to check which commits are on GitHub.')
   })
   const head = await tip()
+  // A commit git ties to no branch, as a fork's pull request gives, may live only on its remote.
+  if (!remote) {
+    const holders = (
+      await git('for-each-ref', `--contains=${head}`, '--format=%(refname)', 'refs/remotes')
+    )
+      .split('\n')
+      .filter(Boolean)
+    if (holders.length > 0 && !holders.some((ref) => ref.startsWith('refs/remotes/origin/'))) {
+      const other = holders[0].slice('refs/remotes/'.length).split('/')[0]
+      if (await isOtherRepository(git, other, origin)) {
+        return { ok: false, problem: { code: 'cloud_origin_mismatch', remote: other } }
+      }
+    }
+  }
   const lines = (await git('rev-list', '--boundary', head, '--not', '--remotes=origin'))
     .split('\n')
     .filter(Boolean)
   // Boundary lines, marked `-`, are commits `origin` has; the rest it lacks.
   const commits = lines.filter((line) => !line.startsWith('-')).length
-  const commit = commits === 0 ? head : (lines.find((line) => line.startsWith('-'))?.slice(1) ?? '')
+  const commit = commits === 0 ? head : lines.find((line) => line.startsWith('-'))?.slice(1)
+  if (!commit) {
+    throw new Error(
+      '`origin` has none of this branch’s commits yet. Push it first, then check again.'
+    )
+  }
   const uncommittedChanges = Boolean(workspace && (await git('status', '--porcelain')))
   if ((commits > 0 || uncommittedChanges) && !request.acceptUnpushed) {
     return {

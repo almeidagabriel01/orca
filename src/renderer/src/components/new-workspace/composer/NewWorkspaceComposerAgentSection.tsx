@@ -141,6 +141,7 @@ export function NewWorkspaceComposerAgentSection({
         <CloudRunDetails
           check={cloudRun.check}
           computer={computer}
+          unavailable={!cloudRun.offered}
           onProjectSettings={onProjectSettings}
         />
       ) : null}

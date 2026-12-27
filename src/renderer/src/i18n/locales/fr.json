@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "unavailable": "Claude Cloud n’est pas disponible sur {{computer}} pour le moment.",
+    "baseChanged": "Le cloud ne peut pas partir de la branche de base finale. Choisissez-la dans Start from, lisez l’avis et recréez.",
+    "claudeOff": "Activez Claude dans les réglages des agents pour l’exécuter dans le cloud.",
     "copyTitle": "Envoyer une copie de {{project}} à Anthropic ?",
     "copyBody": "Ce projet ne peut pas partir de GitHub dans le cloud, Claude Code l’envoie donc depuis {{computer}}.",
     "copySent": "Envoyé : l’historique de toutes les branches, les commits non poussés et les modifications non commitées des fichiers suivis. Jusqu’à 100 Mo.",

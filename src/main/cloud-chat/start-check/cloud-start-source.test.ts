@@ -121,6 +121,20 @@ describe.skipIf(process.platform === 'win32')('cloudStartSource', () => {
     await expect(check({ worktree: 'id:workspace' })).resolves.toEqual(mismatch)
   })
 
+  it('refuses a commit that only another repository holds, and an empty `origin`', async () => {
+    git(repoPath, 'remote', 'add', 'fork', 'git@github.com:someone/app.git')
+    const theirs = commit(repoPath, 'theirs')
+    git(repoPath, 'update-ref', 'refs/remotes/fork/pr', theirs)
+    await expect(check({ baseBranch: theirs })).resolves.toEqual({
+      ok: false,
+      problem: { code: 'cloud_origin_mismatch', remote: 'fork' }
+    })
+
+    rmSync(join(root, 'origin.git'), { recursive: true, force: true })
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(root, 'origin.git')])
+    await expect(check({ baseBranch: 'main' })).rejects.toThrow('Push it first')
+  })
+
   it('sends a copy only after the owner allowed it', async () => {
     git(repoPath, 'remote', 'remove', 'origin')
     await expect(check({ baseBranch: 'main' })).resolves.toMatchObject(needsOwner)

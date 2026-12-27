@@ -40,7 +40,7 @@ export const STRUCTURED_AGENT_SESSION_CLOUD_RUNS_METHODS = [
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)
       // An agent must never be able to allow itself this.
-      if (!isPersonRpcCaller(ctx)) {
+      if (!isPersonRpcCaller(ctx) || ctx.orchestrationCaller !== undefined) {
         throw new Error('Only a person can answer this, in Orca.')
       }
       await saveCloudCopyConsent(ctx.runtime, params)

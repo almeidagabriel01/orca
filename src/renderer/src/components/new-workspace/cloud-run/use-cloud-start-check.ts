@@ -45,7 +45,8 @@ export function useCloudStartCheck(subject: CloudStartSubject | null): CloudStar
           ...(acceptUnpushed ? { acceptUnpushed: true as const } : {})
         })
         // An accepted answer only lets Create go on; the notice keeps saying what stays behind.
-        if (ticket === latest.current && !acceptUnpushed) {
+        // A refusal is always shown, or Create would seem to do nothing.
+        if (ticket === latest.current && (!acceptUnpushed || !result.ok)) {
           setAnswer({ key, result, error: null })
         }
         return result

@@ -1,4 +1,5 @@
 import React from 'react'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { CloudStartNotice } from './CloudStartNotice'
 import type { CloudStartCheckState } from './use-cloud-start-check'
@@ -7,10 +8,13 @@ import type { CloudStartCheckState } from './use-cloud-start-check'
 export function CloudRunDetails({
   check,
   computer,
+  unavailable,
   onProjectSettings
 }: {
   check: CloudStartCheckState
   computer: string
+  /** The host stopped offering the cloud after it was picked. */
+  unavailable: boolean
   onProjectSettings: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -26,10 +30,20 @@ export function CloudRunDetails({
           onProjectSettings={onProjectSettings}
         />
       ) : null}
-      {check.error ? (
-        <p role="alert" className="wrap-anywhere text-xs text-destructive">
-          {check.error}
+      {unavailable ? (
+        <p role="alert" className="text-xs text-destructive">
+          {t('cloudRunStart.unavailable', 'Claude Cloud isn’t available on {{computer}} now.', {
+            computer
+          })}
         </p>
+      ) : null}
+      {check.error ? (
+        <div role="alert" className="space-y-1.5">
+          <p className="wrap-anywhere text-xs text-destructive">{check.error}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void check.check()}>
+            {t('cloudRunStart.checkAgain', 'Check again')}
+          </Button>
+        </div>
       ) : null}
       {account ? (
         <p className="text-xs text-muted-foreground">

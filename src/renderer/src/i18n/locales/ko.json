@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "unavailable": "지금은 {{computer}}에서 Claude Cloud를 사용할 수 없습니다.",
+    "baseChanged": "최종 기준 브랜치에서는 클라우드를 시작할 수 없습니다. Start from에서 선택하고 안내를 읽은 뒤 다시 만드세요.",
+    "claudeOff": "클라우드에서 실행하려면 에이전트 설정에서 Claude를 켜세요.",
     "copyTitle": "{{project}}의 사본을 Anthropic에 보낼까요?",
     "copyBody": "이 프로젝트는 클라우드에서 GitHub로 시작할 수 없어 Claude Code가 {{computer}}에서 업로드합니다.",
     "copySent": "전송 항목: 모든 브랜치의 기록, 푸시하지 않은 커밋, 추적 파일의 커밋하지 않은 변경 사항. 최대 100MB.",

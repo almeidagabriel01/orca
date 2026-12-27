@@ -148,6 +148,7 @@ function QuickTabBody({
     initialParentWorktreeId: modalData.initialParentWorktreeId,
     ...(modalData.initialBaseBranch ? { initialBaseBranch: modalData.initialBaseBranch } : {}),
     initialBaseBranchStartPoint: modalData.initialBaseBranchStartPoint,
+    initialRunInCloud: modalData.initialRunInCloud,
     persistDraft: false,
     onCreated: onClose,
     isSubmissionCancelled,
@@ -254,6 +255,7 @@ function QuickTabBody({
           prefilledName: cardProps.name,
           initialRepoId: cardProps.repoId,
           ...reopenedBaseBranch(modalData, parentBranchPrefill, cardProps),
+          ...(runsInCloud ? { initialRunInCloud: true as const } : {}),
           initialWorkspaceTarget:
             cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
               ? {

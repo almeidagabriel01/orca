@@ -1,5 +1,8 @@
 {
   "cloudRunStart": {
+    "unavailable": "{{computer}} 上目前無法使用 Claude Cloud。",
+    "baseChanged": "雲端無法從最終的基底分支啟動。請在 Start from 中選擇它，閱讀提示後重新建立。",
+    "claudeOff": "若要在雲端執行，請在代理設定中啟用 Claude。",
     "copyTitle": "要將 {{project}} 的副本傳送給 Anthropic 嗎？",
     "copyBody": "此專案在雲端無法從 GitHub 啟動，因此 Claude Code 會從 {{computer}} 上傳。",
     "copySent": "傳送內容：所有分支的歷史、未推送的提交，以及已追蹤檔案的未提交變更。最多 100 MB。",

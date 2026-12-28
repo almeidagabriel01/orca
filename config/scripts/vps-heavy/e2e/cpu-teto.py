@@ -166,6 +166,13 @@ def main(t):
             job(me, up, cpuCap=up, cpuCapAt=now - 10); waiter("cpu", queuedAt=now); assert go(10) == 3.0, "chegou quem precisa de CPU: cede já"
             job(me, 1.0, cpuCap=3.0, cpuCapAt=now - 100); assert go(4) is None, "não usa a cota: sai"
             job(me, 11.0, cpuCapAt=now - 10); assert go(12) is None and go(12, 61) == 3.0, "a cota que acabou de sair não volta antes de capHoldS"
+            for code in ("orca", "memory", "cpu", "brake", "rule", "ramp", "settle", "starve", "order"):  # 27/12: a publicação passou um segundo em "orca" e o render voltou a tomar tudo
+                job(me, 3.0, cpuCap=3.0, cpuCapAt=now - 100); waiter(code, priority=True); assert go(10) == 3.0, f"--priority espera recurso ({code}): a cota fica"
+                job(me, 1.0, cpuCap=3.0, cpuCapAt=now - 100); assert (go(9.5) or 0) >= 3, f"nem quando o job não a usa toda ({code})"
+            for code, kw in (("orca", {}), ("group", {"priority": True}), ("lock", {"priority": True})):
+                job(me, 3.0, cpuCap=3.0, cpuCapAt=now - 100); waiter(code, **kw); assert go(10) is None, f"job comum na fila do Orca, ou espera que não é recurso ({code}): sai"
+            job(me, 11.0); waiter("orca", priority=True); assert go(12) is None, "só mantém a cota: quem ainda não a tem não ganha uma"
+            job(me, 3.0, cpuCap=3.0, cpuCapAt=now - 100, priority=True); waiter("memory"); assert go(10) is None, "e --priority limitado não cede a comum"
         finally:
             g.update(keep); (JOBS / "9001.json").unlink(); (Path(g["Q"]) / "order").write_text("")
             for f in ("fake-load", "fake-brake.json"): (state / f).unlink()

@@ -1,7 +1,7 @@
 """Janela reservada da medição (EASY backfill): relógio falso, script real, estado em pasta temporária.
 Uso: python3 reserva.py [caminho do vps-heavy]            testes
      python3 reserva.py --sim <script antigo>             compara espera da medição e vazão com a regra antiga"""
-import contextlib, io, json, os, random, statistics, sys, tempfile, time
+import contextlib, io, json, os, random, statistics, sys, tempfile, time, types
 import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
@@ -183,6 +183,55 @@ def tests():
         med = w.add_run(600, cmd="node perf/medir.mjs"); t2 = w.add(600, priority=True, lastWait="cap", queuedAt=Clock.t - 100); g["write_order"]([str(t2["pid"])])
         (Path(g["META"]) / f"{render['pid']}.json").unlink(); g["delivery_pass"](run(), Clock.t); assert not paused(render), "medição rodando: pausar não ajuda"
     check("render pausa para a entrega, solta vaga e grupo, e volta com limite", delivery)
+
+    def deliveries(tune=None, brake=None, typical=1200):  # pausa e volta reais, sem processo: só o relógio é falso
+        w = World(cap=2, tune=tune, brake=brake); g = w.g; Path(g["Q"]).mkdir(exist_ok=True)
+        g.update(tree=lambda p: [], own_cg=lambda *a: "", docker_owned=lambda: {}, subprocess=types.SimpleNamespace(Popen=lambda *a, **k: None, DEVNULL=None), slow_state=lambda: None)
+        render = w.add_run(typical, cmd="npx remotion render src/index.ts X", ago=300, cpu=0.1)
+        def wait(**kw): t = w.add(600, priority=True, lastWait="cpu", queuedAt=Clock.t - 100, **kw); g["write_order"]([str(t["pid"])]); return t
+        def leave(t): w.wait.pop(str(t["pid"])); (Path(g["JOBS"]) / f"{t['pid']}.json").unlink(); g["write_order"]([])
+        go = lambda: g["delivery_pass"](list(w.run.values()), Clock.t); meta = lambda: g["jload"](f"{g['META']}/{render['pid']}.json", {})
+        return w, g, render, wait, leave, go, meta, lambda: g["paused_marker"](render["pid"])
+    def immune():  # 27/12: solto por uma entrega, o render ficou 10 min sem poder parar para a seguinte
+        w, g, render, wait, leave, go, meta, paused = deliveries()
+        a = wait(); go(); assert paused()["delivery"] == a["pid"]
+        Clock.t += 18; leave(a); go(); assert not paused() and meta()["until"] == int(Clock.t) + 600, meta()
+        Clock.t += 35; b = wait(); c = g["brake_conf"](True)
+        assert not g["pausable"](render, c, Clock.t), "contra job comum a imunidade não muda"
+        go(); assert paused() and paused()["delivery"] == b["pid"], "a segunda entrega espera a imunidade da primeira"
+        leave(b); g["resume_job"](render["pid"], "sobrecarga passou"); Clock.t += 35; wait(); go(); assert paused(), "solto pelo freio: a entrega também pode"
+        for back in (lambda p: g["op_resume"](p), lambda p: g["op_brake"](["resume", p]), lambda p: g["op_brake"](["resume"])):
+            w, g, render, wait, leave, go, meta, paused = deliveries(); g["alive"] = g["is_wrapper"] = lambda p: True
+            wait(); go(); assert paused()
+            with contextlib.redirect_stdout(io.StringIO()): back(str(render["pid"]))
+            Clock.t += 35; go(); assert not paused(), "o dono retomou à mão: a entrega respeita"
+            Clock.t += 600; go(); assert paused(), "e só pela imunidade"
+    check("a imunidade de quem acabou de voltar não segura outra entrega; a do dono, sim", immune)
+
+    def swing():  # a pausa abre a vaga, mas a memória do render segue ocupada: o motivo vai e volta, e a mesma entrega não gasta as pausas dele
+        w, g, render, wait, leave, go, meta, paused = deliveries(); a, b = wait(), wait(); g["write_order"]([str(a["pid"]), str(b["pid"])]); t0, when = Clock.t, []
+        while Clock.t - t0 < 560:
+            for t in (a, b): t["lastWait"] = "memory" if paused() else "cap"; w.put(t)
+            was = paused(); go(); m = paused()
+            if m and not was: when.append((m["delivery"], Clock.t - t0))
+            Clock.t += 5
+        assert [p for p, _ in when] == [a["pid"], b["pid"]] and meta()["pauses"] == 2, when
+        while Clock.t - t0 < 700 and not paused(): Clock.t += 5; a["lastWait"] = "cap"; w.put(a); go()
+        assert paused() and paused()["delivery"] == a["pid"], "passada a imunidade, a mesma entrega pode de novo"
+    check("motivo que vai e volta: cada entrega pausa o mesmo render uma vez por immuneS", swing)
+
+    def many_deliveries():  # entregas sem parar: o render nunca fica parado além de deliveryPauseS nem mais vezes que maxPausesPerJob
+        for tune, brake, limit, times in (({}, {}, 1200, 3), ({"deliveryPauseS": 300}, {}, 300, 3), ({"deliveryPauseS": 300}, {"maxPausesPerJob": 99}, 300, 99), ({}, {"maxPausesPerJob": 1}, 1200, 1)):
+            for each in (20, 90, 5000):
+                w, g, render, wait, leave, go, meta, paused = deliveries(tune, brake); t0, stopped, count, was = Clock.t, 0, 0, None
+                t = wait(); since = Clock.t
+                while Clock.t - t0 < 4 * 3600:
+                    left, was_ = g["delivery_left"](render), paused(); go(); m = paused(); assert not m or was_ or left >= g["brake_conf"](True)["pauseGapS"], left; count += bool(m) and m != was and not was; was = m
+                    if m and Clock.t - m["at"] >= m["maxS"]: g["resume_job"](render["pid"], "tempo máximo pausado"); was = None  # o que o brake_pass faz
+                    if Clock.t - since >= each: leave(t); go(); was = paused(); t = wait(); since = Clock.t  # outra entrega
+                    Clock.t += 5; stopped += 5 if paused() else 0
+                assert not paused() and 0 < stopped <= limit + 5 * count and count == meta()["pauses"] <= times, (tune, brake, each, stopped, count, meta())
+    check("entregas seguidas: o render para no máximo deliveryPauseS ao todo e maxPausesPerJob vezes", many_deliveries)
 
     def fixed_t():
         w = World(); a = w.add_run(1000); m = w.meas(); w.walk(); t = Clock.t + 1000

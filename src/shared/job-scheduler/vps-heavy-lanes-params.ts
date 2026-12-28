@@ -259,10 +259,10 @@ export const LANES_PARAMS: ParamDef[] = [
   ),
   text(
     'tune.deliveryPauseRx',
-    String.raw`\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b`,
+    String.raw`\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b|\b(?:(?:ba|z)?sh|python[\d.]*)\s+[^\s;&|]*(?:voice|tts)[^\s;&|]*\.(?:sh|py)\b|\b(?:_?pytest|unittest|cargo test|node\b[^\n;&|]*\s--test)(?!-)\b[^\n;&|]*`,
     'admission',
     'Pause for a priority job (regex)',
-    'Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off.',
+    'Renders, voice jobs, rehearsals and tests with no deadline that match are paused while a --priority job waits for room. Empty turns it off.',
     { regex: true }
   ),
   num(

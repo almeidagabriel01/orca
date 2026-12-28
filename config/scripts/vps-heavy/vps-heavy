@@ -6089,7 +6089,7 @@ def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d)))
 def test_conf(d, cmd):  # configuração do pytest nas pastas do job, nas dadas no comando e nas de cima: o prazo por teste pode estar só nela
     text, words = "", [w.split("::")[0] for w in re.split(r"[\s;&|()'\"=]+", cmd)]
     bases = [Path(d.get("cwd", ""), os.path.expanduser(x)) for x in ["", *re.findall(r"\bcd\s+['\"]?([^\s;&|)'\"]+)", cmd)]]
-    for up in dict.fromkeys(p for b in bases for w in ("", *words) for f in (b / os.path.expanduser(w),) if f.exists() for p in (f, *f.parents)):
+    for up in dict.fromkeys(p for b in bases for w in ("", *words) for f in (b / os.path.expanduser(w),) if os.path.exists(f) for p in (f, *f.parents)):
         for f in ("pytest.ini", ".pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"):
             try: text += "\n" + open(up / f, errors="ignore").read(262144)
             except OSError: pass

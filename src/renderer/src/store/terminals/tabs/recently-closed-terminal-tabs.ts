@@ -5,7 +5,8 @@ import { rebasePathInsideRoot } from '../../../../../shared/file-access/cross-pl
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import {
   admitFloatingWorkspaceHost,
-  floatingWorkspaceHostExecutionFacts
+  floatingWorkspaceHostExecutionFacts,
+  resolveFloatingWorkspaceHost
 } from '../../workspaces/floating/floating-workspace-host'
 import { readRuntimeStatuses } from '../../slices/runtime-status/views/runtime-status-owner'
 import {
@@ -60,7 +61,11 @@ export type RecentlyClosedTerminalTabsSlice = {
 /** False, with a notice, while the newest closed terminal's server is unreachable: it stays closed, never local. */
 export function closedTerminalHostAdmits(state: AppState, worktreeId: string): boolean {
   const hostId = state.recentlyClosedTerminalTabsByWorktree[worktreeId]?.[0]?.hostId
-  return !hostId || admitFloatingWorkspaceHost(state, hostId) !== null
+  return (
+    !hostId ||
+    resolveFloatingWorkspaceHost(state, hostId) !== hostId ||
+    admitFloatingWorkspaceHost(state, hostId) !== null
+  )
 }
 
 export const createRecentlyClosedTerminalTabsSlice: StateCreator<
@@ -93,7 +98,11 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
         }
       }
     })
-    if (!snapshot) {
+    // An unpaired server's terminal can never reopen; the next closed tab gets its turn.
+    if (
+      !snapshot ||
+      (snapshot.hostId && resolveFloatingWorkspaceHost(get(), snapshot.hostId) !== snapshot.hostId)
+    ) {
       return false
     }
 

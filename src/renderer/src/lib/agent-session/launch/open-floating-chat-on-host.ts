@@ -1,4 +1,7 @@
 import { useAppStore } from '@/store/index'
+import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
+import { readNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import {
   admitFloatingWorkspaceHost,
   chooseFloatingWorkspaceHost
@@ -20,6 +23,16 @@ export type FloatingChatSource = {
   empty: boolean
   /** `empty` read now: a message can be sent while the new chat starts. */
   isEmpty: () => boolean
+}
+
+function draftHoldsServerFiles({ tabId, sessionId }: FloatingChatSource): boolean {
+  if (!floatingTabHostId(useAppStore.getState(), FLOATING_TERMINAL_WORKTREE_ID, tabId)) {
+    return false
+  }
+  const { images, pastedTextFiles } = readNativeChatComposerDraft(
+    structuredAgentSessionDraftScopeKey(sessionId)
+  )
+  return images.length > 0 || Object.keys(pastedTextFiles ?? {}).length > 0
 }
 
 const opening = new Set<string>()
@@ -51,6 +64,10 @@ export async function openFloatingChatOnHost(
     const settled =
       launch && 'structuredSettlement' in launch ? await launch.structuredSettlement : null
     if (settled?.kind !== 'structured') {
+      return
+    }
+    // Files attached on a server are only on it, so that draft stays in the old chat.
+    if (draftHoldsServerFiles(source)) {
       return
     }
     const moved = await moveChatDraftToHost(sessionId, {

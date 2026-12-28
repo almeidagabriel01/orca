@@ -3,7 +3,11 @@ import type { CloudWorker } from '../../../../../../orchestration/workers/cloud/
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { prepareCloudWorker, requireCloudWorkerLogin } from './cloud-worker-source'
 
-const login = vi.hoisted(() => ({ active: 'account-b', keys: {} as Record<string, string> }))
+const login = vi.hoisted(() => ({
+  active: 'account-b',
+  keys: {} as Record<string, string>,
+  named: {}
+}))
 vi.mock('../../../../../../../cloud-chat/start-check/cloud-start-check', () => ({
   checkCloudStart: async (_runtime: unknown, request: { account?: string }) => {
     const accountChoice = request.account ?? login.active
@@ -21,7 +25,10 @@ vi.mock('../../../../../../../cloud-chat/start-check/cloud-start-check', () => (
             }
           }
         }
-      : { ok: false, problem: { code: 'cloud_account_not_connected', account: 'someone' } }
+      : {
+          ok: false,
+          problem: { code: 'cloud_account_not_connected', account: 'someone', ...login.named }
+        }
   }
 }))
 
@@ -83,7 +90,10 @@ it('refuses a retry that would run on another login', async () => {
   const refused = await start(first).catch((error: unknown) => error)
   expect(refused).toMatchObject({ code: 'cloud_account_not_connected' })
   // The account's label may be an email.
-  expect(JSON.stringify(refused)).not.toContain('someone')
+  expect(String(refused)).toContain('Claude account used: one with no name.')
+  expect(String(refused) + JSON.stringify(refused)).not.toContain('someone')
+  login.named = { named: true }
+  await expect(start(first)).rejects.toThrow('Claude account used: "someone".')
 })
 
 it('sends nothing to a chat another login took while it was made', () => {

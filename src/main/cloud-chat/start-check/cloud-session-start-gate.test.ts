@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
 import type { AgentJournalTypedBy } from '#shared/agent-session/journal/agent-journal-typed-by'
 import { combinedQueueBody } from '../../native-chat/agent-session-journal/queued-messages/journal-domain-queue-batch-body'
-import { cloudStartSourcePath, takeCloudStartSource } from '../bridge/cloud-chat-start-source'
+import {
+  cloudCopyNeededPath,
+  cloudStartSourcePath,
+  takeCloudStartSource
+} from '../bridge/cloud-chat-start-source'
 import { cloudAccountKey } from './cloud-account-key'
 import { cloudSessionStartRefusal, withCloudStartGate } from './cloud-session-start-gate'
 
@@ -50,7 +54,7 @@ beforeEach(() => {
     accountChoice: 'system',
     accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: join(root, 'account') },
     cloudRun: {
-      account: { label: 'me', source: 'active' },
+      account: { label: 'jane.doe', source: 'project' },
       accountKey: key,
       source: 'copy',
       commit: 'abc'
@@ -76,7 +80,7 @@ describe('the cloud start gate on a chat already in the cloud', () => {
     const runtime = {
       showRepo: async () => ({
         id: 'repo',
-        path: join(root, 'repo'),
+        path: join(root, 'project'),
         kind: 'git',
         cloudCopyConsent: {
           [cloudAccountKey({ email: 'a@example.test', organizationUuid: 'org' })!]: consent
@@ -104,6 +108,9 @@ describe('the cloud start gate on a chat already in the cloud', () => {
   it('starts no new session once the copy is not allowed', async () => {
     const result = await send('denied', `${CLOUD_NEW_SESSION_PREFIX}fix it`)
     expect(result).toMatchObject({ state: 'rejected' })
+    // Guests read this chat, and the label is a part of the email.
+    expect(JSON.stringify(result)).toContain('(one with no name)')
+    expect(JSON.stringify(result)).not.toContain('jane.doe')
     expect(dispatched).not.toHaveBeenCalled()
     expect(ticket()).toBeNull()
   })
@@ -128,7 +135,12 @@ describe('the cloud start gate on a chat already in the cloud', () => {
       commit: commit.toString().trim(),
       fresh: true,
       briefCommit: 'abc',
-      copyNeededPath: expect.stringContaining(join(root, 'cloud-chats'))
+      copyNeededPath: cloudCopyNeededPath(
+        join(root, 'cloud-chats'),
+        cloudAccountKey({ email: 'a@example.test', organizationUuid: 'org' })!,
+        join(root, 'project')
+      ),
+      accountName: 'one with no name'
     })
     expect(ticket()).toBeNull()
   })

@@ -1,5 +1,6 @@
 import { cloudChatProvider } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import {
+  CLOUD_BACKGROUND_RULE,
   CLOUD_BRANCH_REPORT_COMMAND,
   CLOUD_OPTIONS_LABEL,
   CLOUD_RESULT_LABEL,
@@ -15,6 +16,13 @@ function handBack({ source, commit }: Pick<CloudWorker, 'source' | 'commit'>): s
 ${CLOUD_BRANCH_REPORT_COMMAND}`
     : `Never push. If the task changes files, commit all of them. Then run this command alone, as your last one:
 ${cloudPatchReportCommand(commit)}`
+}
+
+/** Only Claude's cloud goes on by itself once a task it waits for has ended. */
+function backgroundRule(agent: CloudWorker['agent']): string {
+  return agent === 'claude-cloud'
+    ? CLOUD_BACKGROUND_RULE
+    : 'Before you stop, wait for everything you run in the background to end, or end it yourself.'
 }
 
 /** A cloud worker's task. It has no Orca commands: the host reads its report from its messages. */
@@ -39,6 +47,7 @@ Rules:
 Every time you stop, end with one message whose first line is exactly one of these:
 ${CLOUD_RESULT_OUTCOMES.map((outcome) => `${CLOUD_RESULT_LABEL} ${outcome}`).join('\n')}
 Write your report under that line. Only this message reaches the other agent, so include what it needs: what you found or changed, the commands you ran, and the numbers.
+${backgroundRule(worker.agent)}
 For ${CLOUD_RESULT_LABEL} question, ask one question and add one line with short answers to pick from, exactly in this form:
 ${CLOUD_OPTIONS_LABEL} first answer | second answer
 

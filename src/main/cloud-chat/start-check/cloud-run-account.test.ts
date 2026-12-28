@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accountIdentityKey, type AccountNames } from '#shared/agent-accounts/account-names'
 import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { decodePersistedAgentSessionRecord } from '#shared/agent-session/lifecycle/records/agent-session-record-stored-form'
 import { resolveAcpLaunchInvocation } from '../../acp/launch/acp-structured-launch-resolution'
@@ -28,6 +29,7 @@ import { CLOUD_CHAT_VENDORS } from '../bridge/cloud-chat-bridge-vendors'
 import { withCloudChatBridge } from '../launch/cloud-chat-bridge-launch'
 import { CLOUD_CHAT_LAUNCH_SPECS } from '../launch/cloud-chat-launch-specs'
 import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
+import { cloudAccountWords } from './cloud-account-words'
 import { cloudAccountKey } from './cloud-account-key'
 import { cloudRunAccountProblem } from './cloud-run-account-problem'
 
@@ -94,7 +96,10 @@ const saved = (id: string) => ({
 
 /** Accounts `a` and `b` and the computer's own login; the project defaults to `projectAccount`. */
 function setup(projectAccount: string | undefined, activeAccount: string | null) {
-  const settings: ClaudeProfileRouterSettings & { agentWorkspaceTrustEnabled: boolean } = {
+  const settings: ClaudeProfileRouterSettings & {
+    agentWorkspaceTrustEnabled: boolean
+    accountNames?: AccountNames
+  } = {
     claudeManagedAccounts: [saved('a'), saved('b')],
     activeClaudeManagedAccountId: activeAccount,
     activeClaudeManagedAccountIdsByRuntime: undefined,
@@ -384,6 +389,17 @@ describe.skipIf(process.platform === 'win32')('the account of a cloud chat', () 
     orca.start()
     expect(await runClaude(restarted(record))).toBe('default@example.test')
     expect((await orca.create()).cloudRun?.account).toEqual({ label: 'b', source: 'active' })
+  })
+
+  it('is told by the name the person gave it, and never by a part of its email', async () => {
+    const orca = setup('a', 'b')
+    const words = async () => cloudAccountWords((await orca.create()).cloudRun!.account)
+    expect(await words()).toContain("used: one with no name, this project's default.")
+    const key = accountIdentityKey('claude', { email: 'a@example.test', organization: 'org' })!
+    orca.settings.accountNames = { [key]: { name: 'Team', updatedAt: 1 } }
+    expect(await words()).toContain('used: "Team", this project\'s default.')
+    // One saved before Orca noted where the label came from.
+    expect(cloudAccountWords({ label: 'a', source: 'active' })).not.toContain('"a"')
   })
 
   it('forks a cloud chat only to the login that has its conversation', async () => {

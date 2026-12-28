@@ -218,7 +218,15 @@ export class CloudChatAcpServer {
       seen,
       onThread: (started, run) =>
         save({ threadId: started, run, readTo: null, stoppedStart: null }),
-      onSent: () => save({ sending: undefined, seen: { over: null, result: null } }),
+      onSent: () =>
+        save({
+          sending: undefined,
+          seen: {
+            over: null,
+            result: null,
+            ...(threadId && thread.seen?.background ? { background: thread.seen.background } : {})
+          }
+        }),
       onRead: (reached, stood) => save({ readTo: reached, seen: stood }),
       onStatus: (facts) => save({ read: facts }),
       onIdle: (idle) =>

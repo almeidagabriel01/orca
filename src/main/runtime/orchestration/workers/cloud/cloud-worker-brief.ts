@@ -1,5 +1,6 @@
 import { cloudChatProvider } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import {
+  CLOUD_BACKGROUND_RULE,
   CLOUD_BRANCH_REPORT_COMMAND,
   CLOUD_OPTIONS_LABEL,
   CLOUD_RESULT_LABEL,
@@ -39,6 +40,7 @@ Rules:
 Every time you stop, end with one message whose first line is exactly one of these:
 ${CLOUD_RESULT_OUTCOMES.map((outcome) => `${CLOUD_RESULT_LABEL} ${outcome}`).join('\n')}
 Write your report under that line. Only this message reaches the other agent, so include what it needs: what you found or changed, the commands you ran, and the numbers.
+${CLOUD_BACKGROUND_RULE}
 For ${CLOUD_RESULT_LABEL} question, ask one question and add one line with short answers to pick from, exactly in this form:
 ${CLOUD_OPTIONS_LABEL} first answer | second answer
 

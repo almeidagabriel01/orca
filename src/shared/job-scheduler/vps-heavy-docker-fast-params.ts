@@ -161,6 +161,13 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     'The quota stays at least this long; after it, with idle cores, it rises even with jobs waiting.',
     { min: 0, step: 10, unit: 's' }
   ),
+  bool(
+    'tune.screenCap',
+    false,
+    'brake',
+    'CPU quota: also on screen tests',
+    'A wide screen test gives up only the cores the next heavy job needs, never below its share. It runs slower and may hit browser timeouts.'
+  ),
   num(
     'tune.cpuFreeCores',
     0,
@@ -182,7 +189,7 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     String.raw`^\S*(?:node|bun|deno)(?:\s+\S+){0,6}?\s+\S*node_modules/\S*(?:playwright|cypress|detox|webdriverio|wdio)\b|^\S*/playwright/driver/|^(?:\S*/)?(?:[Cc]ypress|chromedriver|geckodriver|Xvfb|qemu-system-\S+|emulator(?:64-\S+)?)(?:\s|$)|maestro\.cli|/\.?maestro/(?:bin|lib)/`,
     'brake',
     'CPU quota: screen test processes (regex)',
-    'A live process of the job whose command line matches is a real screen test (Playwright, Cypress, emulator): the job gets no CPU quota.',
+    'A live process of the job whose command line matches is a real screen test (Playwright, Cypress, emulator): the job gets no CPU quota unless tune.screenCap is on.',
     { regex: true }
   ),
   num(

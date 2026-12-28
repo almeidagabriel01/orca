@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store/index'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { openNewTerminalTabInWorkspace } from '@/store/terminals/tabs/creation/terminal-active-workspace-creation'
 import { revealFloatingWorkspacePanel } from '@/store/workspaces/floating/floating-workspace-panel-reveal'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
@@ -19,7 +20,9 @@ export function openTerminalBesideTab(terminalTabId: string): boolean {
     if (!revealFloatingWorkspacePanel(state)) {
       return false
     }
-    void openNewTerminalTabInWorkspace(useAppStore.getState, tab.worktreeId, tab.groupId)
+    void openNewTerminalTabInWorkspace(useAppStore.getState, tab.worktreeId, tab.groupId, {
+      floatingHostId: tab.executionHostId ?? LOCAL_EXECUTION_HOST_ID
+    })
     return true
   }
   // Why always: Activity can show this pane behind its own view even when its workspace is active.

@@ -7,6 +7,7 @@ import type { LayoutClientVisibility } from './client-views/workspace-layout-cli
 import type { LiveTerminalAdoption } from './commands/workspace-layout-terminal-adoption'
 import type { SleepingAgentSessionRecord } from '../agent-session/lifecycle/agent-session-resume'
 import type { AgentType } from '../agent-status/contracts/agent-status-types'
+import type { ExecutionHostId } from '../execution-host/execution-host'
 import type { AiVaultSessionTitle } from '../ai-vault/contracts/ai-vault-session-title'
 import type { TabContentType, TabDock, TabGroupLayoutNode } from './tab-groups/tab-types'
 import type {
@@ -215,6 +216,8 @@ export type LayoutCommand =
       tabId?: string
       sessionId: string
       agent: AgentType
+      /** Only a floating chat that a paired server runs. */
+      executionHostId?: ExecutionHostId
       groupId?: string
       /** Placement in the group: after this tab, else at this index, else at its end. */
       afterTabId?: string

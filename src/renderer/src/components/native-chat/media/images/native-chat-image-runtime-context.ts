@@ -10,7 +10,10 @@ import {
   toRuntimeExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { isFloatingWorkspaceId } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
-import { resolveNativeChatTabDirectory } from '../../pane/routing/native-chat-tab-directory'
+import {
+  floatingChatRuntimeEnvironmentId,
+  resolveNativeChatTabDirectory
+} from '../../pane/routing/native-chat-tab-directory'
 import { resolveOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { useMemo } from 'react'
 import { shallow } from '@/store/shallow'
@@ -58,10 +61,17 @@ function selectNativeChatImageRouteState(state: OwnerState) {
   }
 }
 
-// Why: floating has no catalog row for the route resolver to find, and it always runs locally.
-const FLOATING_WORKSPACE_ROUTE: WorktreeOperationRouteResolution = {
-  kind: 'resolved',
-  route: { executionHostId: 'local', runtimeEnvironmentId: null }
+// Why: floating has no catalog row for the route resolver to find; its chat's tab names the host.
+function floatingChatRoute(
+  state: Pick<OwnerState, 'unifiedTabsByWorktree'>,
+  tabId: string,
+  owner: string
+): WorktreeOperationRouteResolution {
+  const runtimeEnvironmentId = floatingChatRuntimeEnvironmentId(state, tabId, owner)
+  const executionHostId = runtimeEnvironmentId
+    ? toRuntimeExecutionHostId(runtimeEnvironmentId)
+    : 'local'
+  return { kind: 'resolved', route: { executionHostId, runtimeEnvironmentId } }
 }
 
 // Keep target identity stable so unrelated store changes cannot look like an image-owner change.
@@ -90,7 +100,7 @@ function resolveNativeChatImageRouteContext(
     return null
   }
   const routeResolution = isFloatingWorkspaceId(owner)
-    ? FLOATING_WORKSPACE_ROUTE
+    ? floatingChatRoute(state, tabId, owner)
     : resolveWorktreeOperationRouteResult(state, owner)
   if (routeResolution.kind !== 'resolved') {
     return null

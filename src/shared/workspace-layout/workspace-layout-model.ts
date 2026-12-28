@@ -52,7 +52,11 @@ export type LayoutTerminalTab = LayoutTabFields & {
   panes: LayoutTerminalPanes
 }
 
-export type LayoutContentTab = LayoutTabFields & { kind: Exclude<TabContentType, 'terminal'> }
+export type LayoutContentTab = LayoutTabFields & {
+  kind: Exclude<TabContentType, 'terminal'>
+  /** Only a chat that another host than its partition's runs. */
+  agentSessionHostId?: ExecutionHostId
+}
 
 export type LayoutTab = LayoutTerminalTab | LayoutContentTab
 

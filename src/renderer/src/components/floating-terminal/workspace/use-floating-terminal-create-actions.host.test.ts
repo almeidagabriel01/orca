@@ -2,7 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
+import type { PublicKnownRuntimeEnvironment } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import type { RuntimeEnvironmentStatus } from '#shared/remote-runtime/host-status/runtime-host-status'
+import {
+  MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION,
+  RUNTIME_PROTOCOL_VERSION
+} from '#shared/remote-runtime/protocol/protocol-version'
 import { createTestStore, seedStore } from '@/store/testing/app-store-test-fixture'
 
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) =>
@@ -38,6 +43,15 @@ function serverStatus(hostPlatform: NodeJS.Platform): Map<string, RuntimeEnviron
       'env-1',
       {
         checkedAt: 1,
+        snapshot: {
+          environmentId: 'env-1',
+          pairingRevision: 1,
+          sequence: 1,
+          checkedAt: 1,
+          status: null,
+          verification: 'verified',
+          transport: 'ready'
+        },
         status: {
           runtimeId: 'rt',
           rendererGraphEpoch: 0,
@@ -45,6 +59,8 @@ function serverStatus(hostPlatform: NodeJS.Platform): Map<string, RuntimeEnviron
           authoritativeWindowId: null,
           liveTabCount: 0,
           liveLeafCount: 0,
+          runtimeProtocolVersion: RUNTIME_PROTOCOL_VERSION,
+          minCompatibleRuntimeClientVersion: MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION,
           hostPlatform
         }
       }
@@ -52,12 +68,45 @@ function serverStatus(hostPlatform: NodeJS.Platform): Map<string, RuntimeEnviron
   ])
 }
 
+const SERVER_ENVIRONMENT: PublicKnownRuntimeEnvironment = {
+  id: 'env-1',
+  name: 'Dev box',
+  createdAt: 1,
+  updatedAt: 1,
+  lastUsedAt: null,
+  runtimeId: null,
+  endpoints: [{ id: 'ws', kind: 'websocket', label: 'WebSocket', endpoint: 'ws://host' }],
+  preferredEndpointId: 'ws'
+}
+
+function pairedServer(hostPlatform: NodeJS.Platform): Parameters<typeof seedStore>[1] {
+  return {
+    runtimeEnvironments: [SERVER_ENVIRONMENT],
+    runtimeStatusByEnvironmentId: serverStatus(hostPlatform)
+  }
+}
+
+async function launchCodexOnServer(): Promise<void> {
+  const { launchAgentInNewTabWithOutcome } =
+    await import('@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab')
+  launchAgentInNewTabWithOutcome({
+    requestId: 'request-1',
+    agent: 'codex',
+    worktreeId: FLOATING_TERMINAL_WORKTREE_ID,
+    workspaceExecutionHostId: SERVER,
+    requestedSurface: 'terminal'
+  })
+}
+
 async function floatingCreateActions(seed: Parameters<typeof seedStore>[1] = {}) {
   const store = createTestStore()
   storeBox.store = store
   seedStore(store, { settings: getDefaultSettings('/tmp'), ...seed })
   const { floatingTerminalCreateActions } = await import('./use-floating-terminal-create-actions')
-  return { store, actions: floatingTerminalCreateActions }
+  const { chooseFloatingWorkspaceHost } =
+    await import('@/store/workspaces/floating/floating-workspace-host')
+  chooseFloatingWorkspaceHost('local')
+  return { store, actions: floatingTerminalCreateActions, choose: chooseFloatingWorkspaceHost }
 }
 
 /** The paired server the tab's pane would start its terminal on; null is this computer. */
@@ -89,23 +138,33 @@ describe('floating workspace tabs on a paired server', () => {
     vi.restoreAllMocks()
   })
 
-  it('starts a terminal on the chosen server and keeps the default one on this computer', async () => {
-    const { store, actions } = await floatingCreateActions()
+  it('starts a terminal on the picked server and keeps the default one on this computer', async () => {
+    const { store, actions, choose } = await floatingCreateActions(pairedServer('linux'))
 
     actions.createFloatingTerminalTab()
-    actions.createFloatingTerminalTabOnHost(SERVER)
+    choose(SERVER)
+    actions.createFloatingTerminalTab()
 
     const [local, remote] = floatingTabs(store)
     expect(await paneServer(store, local.id)).toBeNull()
     expect(await paneServer(store, remote.id)).toBe('env-1')
   })
 
-  it('launches an agent in a terminal on the chosen server', async () => {
-    const { store, actions } = await floatingCreateActions({
-      runtimeStatusByEnvironmentId: serverStatus('linux')
+  it('opens nothing, instead of a local terminal, while the picked server is unreachable', async () => {
+    const { store, actions, choose } = await floatingCreateActions({
+      runtimeEnvironments: [SERVER_ENVIRONMENT]
     })
 
-    actions.launchFloatingAgentOnHost('codex', SERVER)
+    choose(SERVER)
+    actions.createFloatingTerminalTab()
+
+    expect(floatingTabs(store)).toHaveLength(0)
+  })
+
+  it('launches an agent in a terminal on the named server', async () => {
+    const { store } = await floatingCreateActions(pairedServer('linux'))
+
+    await launchCodexOnServer()
 
     const [tab] = floatingTabs(store)
     expect(tab.launchAgent).toBe('codex')
@@ -114,9 +173,9 @@ describe('floating workspace tabs on a paired server', () => {
   })
 
   it('opens no agent tab while the server has not reported its operating system', async () => {
-    const { store, actions } = await floatingCreateActions()
+    const { store } = await floatingCreateActions({ runtimeEnvironments: [SERVER_ENVIRONMENT] })
 
-    actions.launchFloatingAgentOnHost('codex', SERVER)
+    await launchCodexOnServer()
 
     expect(floatingTabs(store)).toHaveLength(0)
   })

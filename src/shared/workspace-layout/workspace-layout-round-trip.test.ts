@@ -82,16 +82,24 @@ describe('workspace layout Loader and Serializer', () => {
         workspace: FLOATING_TERMINAL_WORKTREE_ID,
         creation: { executionHostId: 'runtime:env-1' }
       },
-      { type: 'createTerminalTab', workspace: FLOATING_TERMINAL_WORKTREE_ID }
+      { type: 'createTerminalTab', workspace: FLOATING_TERMINAL_WORKTREE_ID },
+      {
+        type: 'openAgentSessionTab',
+        workspace: FLOATING_TERMINAL_WORKTREE_ID,
+        tabId: 'chat-1',
+        sessionId: 'session-1',
+        agent: 'claude',
+        executionHostId: 'runtime:env-1'
+      }
     ])
     const framedHosts = (layout: WorkspaceLayoutModel) =>
       publishWorkspaceLayout(
         layout.workspaces[FLOATING_TERMINAL_WORKTREE_ID]!,
         LOCAL_EXECUTION_HOST_ID
       ).tabs.map((tab) => tab.executionHostId)
-    expect(framedHosts(model)).toEqual(['runtime:env-1', 'local'])
+    expect(framedHosts(model)).toEqual(['runtime:env-1', 'local', 'runtime:env-1'])
     const { loaded } = roundTrip(LOCAL_EXECUTION_HOST_ID, saveWorkspaceLayout(asLoaded(model)))
-    expect(framedHosts(loaded.layout)).toEqual(['runtime:env-1', 'local'])
+    expect(framedHosts(loaded.layout)).toEqual(['runtime:env-1', 'local', 'runtime:env-1'])
     // Loading keeps a tab's own host in the floating workspace only, so main refuses it anywhere else.
     expect(() =>
       build(testContext(), [

@@ -1,52 +1,34 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Server, TerminalSquare } from 'lucide-react'
-import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { useEffect, useState } from 'react'
+import { TerminalSquare } from 'lucide-react'
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger
+  DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
-import {
-  useDetectedAgents,
-  type AgentDetectionTarget
-} from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
-import { getExecutionHostHealthLabel } from '@/runtime/hosts/display/runtime-host-copy'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
-import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
-import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
-import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import type { AppState } from '@/store/types'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { chooseFloatingWorkspaceHost } from '@/store/workspaces/floating/floating-workspace-host'
+import {
+  useFloatingWorkspaceHost,
+  useFloatingWorkspaceHostChoices
+} from '@/store/workspaces/floating/use-floating-workspace-host'
+import { FloatingWorkspaceHostRows } from './FloatingWorkspaceHostRows'
 import { canOpenHostTerminal } from './workspace/floating-workspace-host-terminal'
-import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
-import { orderAgentLaunchPickerAgents } from '#shared/agent-launch/picker/agent-launch-picker-rows'
 import { parseExecutionHostId, type ExecutionHostId } from '#shared/execution-host/execution-host'
-import { buildExecutionHostRegistry } from '#shared/execution-host/execution-host-registry'
-import type { ExecutionHostRegistryEntry } from '#shared/execution-host/execution-host-registry-entry'
-import { getHostDisplayLabelOverrides } from '#shared/execution-host/host-setting-overrides'
 import type { RuntimeTerminalSummaryWithoutPreview } from '#shared/terminal/runtime/runtime-terminal-contracts'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
-
-type FloatingWorkspaceHostMenuActions = {
-  onNewTerminal: (hostId: ExecutionHostId) => void
-  onLaunchAgent: (agent: TuiAgent, hostId: ExecutionHostId) => void
-  onOpenRunningTerminal: (
-    hostId: ExecutionHostId,
-    terminal: RuntimeTerminalSummaryWithoutPreview
-  ) => void
-}
 
 /** The terminals running in a server's own floating workspace that this window does not show yet. */
 function useHostFloatingTerminals(
   environmentId: string | null
 ): RuntimeTerminalSummaryWithoutPreview[] {
-  const [terminals, setTerminals] = useState<RuntimeTerminalSummaryWithoutPreview[]>([])
+  const [listing, setListing] = useState<{
+    environmentId: string
+    terminals: RuntimeTerminalSummaryWithoutPreview[]
+  } | null>(null)
+  const terminals = listing && listing.environmentId === environmentId ? listing.terminals : []
   useEffect(() => {
     if (!environmentId) {
       return
@@ -64,7 +46,10 @@ function useHostFloatingTerminals(
     )
       .then((result) => {
         if (current) {
-          setTerminals(result.terminals.filter((terminal) => terminal.connected))
+          setListing({
+            environmentId,
+            terminals: result.terminals.filter((terminal) => terminal.connected)
+          })
         }
       })
       // The rows that start something new do not depend on this listing.
@@ -85,39 +70,41 @@ function useHostFloatingTerminals(
   return terminals.filter((terminal) => handles.has(terminal.handle))
 }
 
-/**
- * The paired Orca servers a floating tab can open on, whichever server the app is focused on. A
- * directly dialed SSH host is left out: it has no floating directory of its own to start in.
- */
-export function floatingWorkspaceRemoteHosts(
-  state: Pick<AppState, 'runtimeEnvironments' | 'settings'> & {
-    runtimeStatusByEnvironmentId: RuntimeStatuses
+/** Opens the floating "+" menu: which computer its terminals and agents start on. */
+export function FloatingWorkspaceHostChoice(): React.JSX.Element | null {
+  const t = useTranslate()
+  const hosts = useFloatingWorkspaceHostChoices()
+  const hostId = useFloatingWorkspaceHost()
+  if (hosts.length === 0) {
+    return null
   }
-): ExecutionHostRegistryEntry[] {
-  return buildExecutionHostRegistry({
-    repos: [],
-    settings: null,
-    hostSource: 'configured-only',
-    runtimeEnvironments: state.runtimeEnvironments,
-    runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
-    hostLabelOverrides: getHostDisplayLabelOverrides(state.settings)
-  }).filter((host) => host.kind === 'runtime')
+  return (
+    <>
+      <DropdownMenuLabel>
+        {t('floatingWorkspace.host.heading', 'Open terminals and agents on')}
+      </DropdownMenuLabel>
+      <FloatingWorkspaceHostRows
+        hosts={hosts}
+        value={hostId}
+        onPick={chooseFloatingWorkspaceHost}
+        keepMenuOpen
+      />
+      <DropdownMenuSeparator />
+    </>
+  )
 }
 
-/** Rows closing the floating "+" menu: one submenu per paired server. Mounted only while it is open. */
-export function FloatingWorkspaceHostMenu(
-  actions: FloatingWorkspaceHostMenuActions
-): React.JSX.Element | null {
+/** Closes the floating "+" menu: what already runs in the chosen server's own floating workspace. */
+export function FloatingWorkspaceRunningTerminals({
+  onOpen
+}: {
+  onOpen: (hostId: ExecutionHostId, terminal: RuntimeTerminalSummaryWithoutPreview) => void
+}): React.JSX.Element | null {
   const t = useTranslate()
-  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
-  const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
-  const settings = useAppStoreKey('settings')
-  const hosts = useMemo(
-    () =>
-      floatingWorkspaceRemoteHosts({ runtimeEnvironments, runtimeStatusByEnvironmentId, settings }),
-    [runtimeEnvironments, runtimeStatusByEnvironmentId, settings]
-  )
-  if (hosts.length === 0) {
+  const hostId = useFloatingWorkspaceHost()
+  const host = parseExecutionHostId(hostId)
+  const running = useHostFloatingTerminals(host?.kind === 'runtime' ? host.environmentId : null)
+  if (running.length === 0) {
     return null
   }
   return (
@@ -125,88 +112,12 @@ export function FloatingWorkspaceHostMenu(
       <DropdownMenuSeparator />
       <DropdownMenuLabel>
         {t(
-          'auto.components.floating.terminal.FloatingWorkspaceHostMenu.heading',
-          'Open on another host'
+          'auto.components.floating.terminal.FloatingWorkspaceHostMenu.running',
+          'Running on this server'
         )}
       </DropdownMenuLabel>
-      {hosts.map((host) => {
-        const available = host.health === 'available'
-        return (
-          <DropdownMenuSub key={host.id}>
-            <DropdownMenuSubTrigger disabled={!available} title={host.label}>
-              <Server />
-              <span className="min-w-0 flex-1 truncate">{host.label}</span>
-              {available ? null : (
-                <DropdownMenuShortcut>
-                  {getExecutionHostHealthLabel(host.health, host.blockedReason, t, host.vmState)}
-                </DropdownMenuShortcut>
-              )}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent scrollable className="w-56">
-              <FloatingWorkspaceHostItems hostId={host.id} {...actions} />
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )
-      })}
-    </>
-  )
-}
-
-/** Mounted on hover, so a server's agents are only listed once its submenu opens. */
-function FloatingWorkspaceHostItems({
-  hostId,
-  onNewTerminal,
-  onLaunchAgent,
-  onOpenRunningTerminal
-}: FloatingWorkspaceHostMenuActions & { hostId: ExecutionHostId }): React.JSX.Element {
-  const t = useTranslate()
-  const host = parseExecutionHostId(hostId)
-  const environmentId = host?.kind === 'runtime' ? host.environmentId : null
-  const target = useMemo<AgentDetectionTarget | undefined>(
-    () => (environmentId ? { kind: 'runtime', environmentId } : undefined),
-    [environmentId]
-  )
-  const { detectedIds, isLoading } = useDetectedAgents(target)
-  const defaultAgent = useAppStoreKey('settings', (settings) => settings?.defaultTuiAgent)
-  const disabledAgents = useAppStoreKey('settings', (settings) => settings?.disabledTuiAgents)
-  const agents = orderAgentLaunchPickerAgents(defaultAgent, detectedIds ?? [], disabledAgents)
-  const running = useHostFloatingTerminals(environmentId)
-  return (
-    <>
-      <DropdownMenuItem onSelect={() => onNewTerminal(hostId)}>
-        <TerminalSquare />
-        {t('auto.components.tab.bar.TabBar.d364f3c8d4', 'New Terminal')}
-      </DropdownMenuItem>
-      {agents.length > 0 ? <DropdownMenuSeparator /> : null}
-      {agents.map((agent) => (
-        <DropdownMenuItem key={agent} onSelect={() => onLaunchAgent(agent, hostId)}>
-          <AgentIcon agent={agent} size={14} />
-          <span className="min-w-0 flex-1 truncate">
-            {getAgentCatalog().find((entry) => entry.id === agent)?.label ?? agent}
-          </span>
-        </DropdownMenuItem>
-      ))}
-      {detectedIds === null && isLoading ? (
-        <DropdownMenuItem disabled>
-          {t('auto.components.tab.bar.QuickLaunchButton.agentsLoading', 'Loading agents')}
-        </DropdownMenuItem>
-      ) : null}
-      {running.length > 0 ? (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>
-            {t(
-              'auto.components.floating.terminal.FloatingWorkspaceHostMenu.running',
-              'Running on this server'
-            )}
-          </DropdownMenuLabel>
-        </>
-      ) : null}
       {running.map((terminal) => (
-        <DropdownMenuItem
-          key={terminal.handle}
-          onSelect={() => onOpenRunningTerminal(hostId, terminal)}
-        >
+        <DropdownMenuItem key={terminal.handle} onSelect={() => onOpen(hostId, terminal)}>
           <TerminalSquare />
           <span className="min-w-0 flex-1 truncate">
             {terminal.paneTitle || terminal.title || t('tabHoverCard.terminal', 'Terminal')}

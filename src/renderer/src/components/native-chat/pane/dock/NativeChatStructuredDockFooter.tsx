@@ -1,6 +1,8 @@
-import type { RefObject } from 'react'
+import { useMemo, type RefObject } from 'react'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { NativeChatComposer } from '../../composer/NativeChatComposer'
+import { FloatingChatSourceContext } from '../../composer/controls/FloatingChatHostPicker'
+import { isFloatingWorkspaceId } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { NativeChatCloudRunDock } from '../../messages/notices/NativeChatCloudRunDock'
 import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import { NativeChatInstallSlot } from '../../host-access/NativeChatInstallSlot'
@@ -26,7 +28,8 @@ export function NativeChatStructuredDockFooter({
   transport,
   notices,
   messages,
-  handOff
+  handOff,
+  preWork
 }: {
   pane: Omit<NativeChatStructuredViewProps, 'mode'>
   paneKey: string
@@ -42,8 +45,16 @@ export function NativeChatStructuredDockFooter({
   notices: ComposerProps['notices']
   messages: NonNullable<ComposerProps['recallSource']>['messages']
   handOff: NativeChatHandOffTarget | null
+  /** The chat exists and nothing was said in it yet. */
+  preWork: boolean
 }): React.JSX.Element {
   const limitHeld = useUsageLimitHoldsQueue()
+  const floating = isFloatingWorkspaceId(transport?.worktreeId ?? '')
+  const { tabId, groupId, sessionId, agent } = pane
+  const floatingChat = useMemo(
+    () => (floating && groupId ? { tabId, groupId, sessionId, agent, empty: preWork } : null),
+    [floating, tabId, groupId, sessionId, agent, preWork]
+  )
   return (
     <>
       <NativeChatDockStandaloneJoinedCardSlot />
@@ -58,20 +69,22 @@ export function NativeChatStructuredDockFooter({
       )}
       {composerShown ? (
         <NativeChatComposerSlot footer={handOff} pane={pane}>
-          <NativeChatComposer
-            ref={composerRef}
-            terminalTabId={pane.tabId}
-            paneKey={paneKey}
-            draftScopeKey={structuredAgentSessionDraftScopeKey(pane.sessionId)}
-            targetPtyId={null}
-            agent={pane.agent}
-            {...composerStopControls}
-            unavailableHint={install.unavailableHint}
-            steerHead={limitHeld ? undefined : steerHead}
-            structuredTransport={transport}
-            notices={notices}
-            recallSource={{ messages, withoutImageMarkers: true }}
-          />
+          <FloatingChatSourceContext.Provider value={floatingChat}>
+            <NativeChatComposer
+              ref={composerRef}
+              terminalTabId={pane.tabId}
+              paneKey={paneKey}
+              draftScopeKey={structuredAgentSessionDraftScopeKey(pane.sessionId)}
+              targetPtyId={null}
+              agent={pane.agent}
+              {...composerStopControls}
+              unavailableHint={install.unavailableHint}
+              steerHead={limitHeld ? undefined : steerHead}
+              structuredTransport={transport}
+              notices={notices}
+              recallSource={{ messages, withoutImageMarkers: true }}
+            />
+          </FloatingChatSourceContext.Provider>
         </NativeChatComposerSlot>
       ) : null}
     </>

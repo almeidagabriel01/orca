@@ -6,6 +6,12 @@ import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership
 import { resolveWorktreeOperationRouteResult } from '@/lib/workspace/ownership/worktree-operation-route'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { workspaceEditorFiles } from '../../../slices/editor/tabs/workspace-editor-files'
+import {
+  admitFloatingWorkspaceHost,
+  floatingWorkspaceHostExecutionFacts
+} from '@/store/workspaces/floating/floating-workspace-host'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { TerminalSlice } from '../../terminal-state'
 import type { TerminalCreationExecutionFacts } from '../../terminal-contracts'
 import type { AppStoreGet, AppStoreSet } from '../../../types'
@@ -32,12 +38,23 @@ export async function openNewTerminalTabInWorkspace(
     split?: TabSplitTarget
     shell?: string
     executionFacts?: TerminalCreationExecutionFacts
+    /** Floating only: the host to open on, such as a split's source tab's; else the picked one. */
+    floatingHostId?: ExecutionHostId
     /** A terminal already running on the tab's host: the tab attaches to it instead of starting one. */
     live?: { initialPtyId: string; id?: string; initialLeafId?: string }
   } = {}
 ): Promise<void> {
-  const { split, shell, executionFacts, live } = options
+  const { split, shell, live } = options
+  let { executionFacts } = options
   const state = get()
+  // A named shell comes from this computer's list, so it stays here.
+  if (worktreeId === FLOATING_TERMINAL_WORKTREE_ID && !executionFacts && !shell && !live) {
+    const hostId = admitFloatingWorkspaceHost(state, options.floatingHostId)
+    if (!hostId) {
+      return
+    }
+    executionFacts = floatingWorkspaceHostExecutionFacts(readRuntimeStatuses(), hostId) ?? undefined
+  }
   const workspaceScope = parseWorkspaceKey(worktreeId)
   const worktreeRoute =
     worktreeId === FLOATING_TERMINAL_WORKTREE_ID || workspaceScope?.type === 'folder'

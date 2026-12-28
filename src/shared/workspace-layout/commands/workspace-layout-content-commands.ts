@@ -1,6 +1,7 @@
 import { applied, refuse, workspaceOrEmpty, type Applied } from './workspace-layout-command-steps'
 import type { CommandOf, LayoutContext } from '../workspace-layout-command-types'
 import { editorOpenFileId } from '../editor-tabs/workspace-layout-editor-open-file-id'
+import { namesUnkeptTabHost } from '../editor-tabs/workspace-layout-tab-host'
 import { sameEditorFile } from '../editor-tabs/workspace-layout-editor-tab-file'
 import { admitsInitialSurface } from './workspace-layout-initial-surface'
 import type { LayoutEditorView } from '../editor-tabs/layout-editor-view'
@@ -224,6 +225,14 @@ export function openAgentSessionTab(
   ) {
     return applied(model)
   }
+  if (
+    namesUnkeptTabHost(
+      model.workspaces[command.workspace]?.worktreeId ?? command.workspace,
+      command.executionHostId
+    )
+  ) {
+    return refuse('invalid_params')
+  }
   // The chat switched agents: its own tab, opened again by id, takes the new agent.
   const workspace = model.workspaces[command.workspace]
   const held = workspace?.tabs.find((tab) => tab.id === command.tabId)
@@ -261,7 +270,8 @@ export function openAgentSessionTab(
     ...(command.createdAt !== undefined ? { createdAt: command.createdAt } : {}),
     kind: 'agent-session',
     entityId: command.sessionId,
-    agentSessionAgent: command.agent
+    agentSessionAgent: command.agent,
+    ...(command.executionHostId ? { agentSessionHostId: command.executionHostId } : {})
   })
   const target = withSendersGroup(model, command.workspace, command.groupId)
   return applied(placeContentTab(target, command.workspace, tab, command, context).model, {

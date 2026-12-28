@@ -1,6 +1,9 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
+import { admitFloatingWorkspaceHost } from '@/store/workspaces/floating/floating-workspace-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import {
   agentPickerFreshLaunchInputs,
@@ -95,6 +98,13 @@ export function useTabAgentMenuLaunch({
       if (canSendPrompt && !canSendPrompt()) {
         return false
       }
+      const floatingHostId =
+        worktreeId === FLOATING_TERMINAL_WORKTREE_ID
+          ? admitFloatingWorkspaceHost(useAppStore.getState(), row.executionHostId)
+          : undefined
+      if (floatingHostId === null) {
+        return false
+      }
       // 9router rows start the router agent in a terminal; only Claude's also has a chat route.
       const nineRouterAgent = nineRouterTerminalAgent(account, row.kind)
       const agent = nineRouterAgent ?? row.agent
@@ -145,6 +155,9 @@ export function useTabAgentMenuLaunch({
             }
           : {}),
         worktreeId,
+        ...(floatingHostId && floatingHostId !== LOCAL_EXECUTION_HOST_ID
+          ? { workspaceExecutionHostId: floatingHostId }
+          : {}),
         groupId,
         // A caller's prompt (notes) owns the launch; otherwise the picker panel's typed one.
         ...(prompt !== undefined ? { prompt } : draft?.prompt ? { prompt: draft.prompt } : {}),

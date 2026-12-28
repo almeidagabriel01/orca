@@ -22967,6 +22967,9 @@
             "648352c51f": "Abrir {{value0}} no espaço de trabalho flutuante",
             "109870e023": "Maximizar",
             "b5686fee1e": "Restaurar"
+          },
+          "FloatingWorkspaceHostMenu": {
+            "running": "Em execução neste servidor"
           }
         }
       },
@@ -39293,5 +39296,14 @@
     "patchInTheWay": "Estes arquivos têm mudanças não commitadas aqui, e o resultado também os altera: {{paths}}. Se você as enviou na cópia, o resultado já traz essas edições: guarde-as com stash e traga de novo.",
     "branchUncommitted": "Este workspace tem mudanças não commitadas: {{paths}}. A branch foi baixada como {{branch}}. Faça commit ou stash delas, ou junte a branch você mesmo.",
     "branchOwnWork": "Este workspace tem commits ou arquivos próprios que a branch não tem. A branch foi baixada como {{branch}} para você juntar."
+  },
+  "floatingWorkspace": {
+    "host": {
+      "heading": "Abrir terminais e agentes em",
+      "runChatOn": "Rodar este chat em",
+      "newChatOn": "Iniciar um novo chat em",
+      "unreachable": "Não foi possível abrir uma aba em {{host}}",
+      "unreachableDetail": "{{status}}. Reconecte o servidor ou escolha outro computador no menu +."
+    }
   }
 }

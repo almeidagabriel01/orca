@@ -19521,7 +19521,6 @@
             "b5686fee1e": "Restore"
           },
           "FloatingWorkspaceHostMenu": {
-            "heading": "Open on another host",
             "running": "Running on this server"
           }
         }
@@ -38844,5 +38843,14 @@
     "perChatTitle": "Cloud workers per chat",
     "perChatDescription": "Set how many cloud workers one chat can run at once.",
     "followedAfterRestart": "Orca restarted. It is reading this cloud session again and sent it nothing."
+  },
+  "floatingWorkspace": {
+    "host": {
+      "heading": "Open terminals and agents on",
+      "runChatOn": "Run this chat on",
+      "newChatOn": "Start a new chat on",
+      "unreachable": "Could not open a tab on {{host}}",
+      "unreachableDetail": "{{status}}. Reconnect it, or pick another computer in the + menu."
+    }
   }
 }

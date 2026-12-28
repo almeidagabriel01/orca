@@ -40,7 +40,15 @@ function contentFields(entry: Tab) {
 export function loadContentTab(
   entry: Tab & { contentType: LayoutContentTab['kind'] }
 ): LayoutContentTab {
-  return { ...contentFields(entry), kind: entry.contentType }
+  const ownHostId =
+    entry.contentType === 'agent-session'
+      ? terminalTabOwnHostId(entry.worktreeId, entry.executionHostId)
+      : undefined
+  return {
+    ...contentFields(entry),
+    kind: entry.contentType,
+    ...(ownHostId ? { agentSessionHostId: ownHostId } : {})
+  }
 }
 
 /** Where both records name a field, the row wins: every runtime writer updates the row. */

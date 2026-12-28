@@ -161,7 +161,7 @@ const CONTENT_ENTRY = {
   ...ENTRY_FIELDS,
   executionHostId: {
     from: 'model.hostId',
-    via: ['file.externalSshTargetId', 'file.runtimeEnvironmentId']
+    via: ['file.externalSshTargetId', 'file.runtimeEnvironmentId', 'tab.agentSessionHostId']
   },
   label: own('facts', 'tabLabels')
 } as const satisfies Record<keyof Tab, DiskFieldWritten>

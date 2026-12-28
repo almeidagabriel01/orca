@@ -9,6 +9,7 @@ import {
   type WorktreeRuntimeOwnerState
 } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import {
+  floatingChatRuntimeEnvironmentId,
   resolveNativeChatSessionFolder,
   resolveNativeChatTabDirectoryResolution,
   type NativeChatTabDirectoryState
@@ -112,7 +113,9 @@ export function resolveNativeChatFileLinkContextForOwner(
   return {
     worktreeId,
     worktreePath,
-    runtimeEnvironmentId: runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId),
+    runtimeEnvironmentId:
+      floatingChatRuntimeEnvironmentId(state, terminalTabId, worktreeId) ??
+      runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId),
     sourceTabId: terminalTabId,
     ...(pathBase ? { pathBase } : {})
   }

@@ -1,6 +1,7 @@
 // Send open with the chat’s slot ID, select only after main draws it, and use afterPendingTab before reading the returned tab from store.
 
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { terminalTabOwnHostId } from '../../../../../../shared/workspace-layout/editor-tabs/workspace-layout-tab-host'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import { defaultAgentChatLabel } from '../../../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
@@ -42,6 +43,7 @@ export function openAgentSessionTabThroughLayoutOwner(
     return null
   }
   const tab = { id: tabId, entityId: sessionId }
+  const ownHostId = terminalTabOwnHostId(worktreeId, open.executionHostId)
   // A second launch of the same chat waits for the first open.
   if (hasPendingEntityTab(worktreeId, sessionId)) {
     return tab
@@ -49,7 +51,14 @@ export function openAgentSessionTabThroughLayoutOwner(
   const sent = openContentTabThroughLayoutOwner(state, {
     worktreeId,
     entityId: sessionId,
-    command: { type: 'openAgentSessionTab', tabId, sessionId, agent: open.agent, ...placement },
+    command: {
+      type: 'openAgentSessionTab',
+      tabId,
+      sessionId,
+      agent: open.agent,
+      ...(ownHostId ? { executionHostId: ownHostId } : {}),
+      ...placement
+    },
     facts: { label },
     shown: (shownId) => {
       if (!open.activate) {

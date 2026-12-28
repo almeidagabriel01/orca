@@ -14,7 +14,7 @@ type FileOwner = Pick<
   'filePath' | 'externalSshTargetId' | 'runtimeEnvironmentId'
 >
 
-/** A terminal tab's own host: no host places the floating workspace, so only its tabs may name a paired server. */
+/** A terminal or chat tab's own host: no host places the floating workspace, so only its tabs may name a paired server. */
 export function terminalTabOwnHostId(
   worktreeId: string,
   hostId: ExecutionHostId | undefined
@@ -29,9 +29,14 @@ export function terminalTabOwnHostId(
 export const namesUnkeptTabHost = (worktreeId: string, hostId: ExecutionHostId | undefined) =>
   Boolean(hostId) && !terminalTabOwnHostId(worktreeId, hostId)
 
-/** Editor tabs follow file ownership, a terminal tab its own host when it names one; all others follow their partition. */
+/** Editor tabs follow file ownership, a terminal or chat tab its own host when it names one; all others follow their partition. */
 export function tabExecutionHostId(
-  tab: { kind: TabContentType; entityId: string; terminal?: { executionHostId?: ExecutionHostId } },
+  tab: {
+    kind: TabContentType
+    entityId: string
+    terminal?: { executionHostId?: ExecutionHostId }
+    agentSessionHostId?: ExecutionHostId
+  },
   workspace: {
     worktreeId: string
     tabs: readonly { entityId: string }[]
@@ -46,5 +51,5 @@ export function tabExecutionHostId(
   if (file?.runtimeEnvironmentId) {
     return toRuntimeExecutionHostId(file.runtimeEnvironmentId)
   }
-  return tab.terminal?.executionHostId ?? hostId
+  return tab.terminal?.executionHostId ?? tab.agentSessionHostId ?? hostId
 }

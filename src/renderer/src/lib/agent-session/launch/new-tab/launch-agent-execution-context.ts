@@ -5,6 +5,10 @@ import {
   getConnectionIdFromState,
   getConnectionIdForWorktreeCopy
 } from '@/lib/workspace/ownership/connection-owner-resolution'
+import {
+  worktreeLaunchWorkspace,
+  type ProspectiveWorkspace
+} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import type { LaunchAgentInNewTabArgs } from './launch-agent-in-new-tab-args'
 import {
   refineLocalLaunchPlatform,
@@ -109,6 +113,16 @@ export function agentTabLaunchStore(
         activeWorkspaceExecutionHostId: hostId
       })
     : store
+}
+
+/** Where the launch is routed. No row places the floating workspace, so the launch names its host. */
+export function agentTabLaunchWorkspace(
+  args: Pick<LaunchAgentInNewTabArgs, 'worktreeId' | 'workspaceExecutionHostId'>
+): ProspectiveWorkspace {
+  const ownHostId = terminalTabOwnHostId(args.worktreeId, args.workspaceExecutionHostId)
+  return ownHostId
+    ? { kind: 'floating', executionHostId: ownHostId }
+    : worktreeLaunchWorkspace(args.worktreeId)
 }
 
 /** Creation facts for a tab that runs on another host than its workspace's; undefined for all others. */

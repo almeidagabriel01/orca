@@ -18,6 +18,8 @@ import {
 } from './native-chat-composer-workspace'
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
 import { NativeChatComposerHostPicker } from './NativeChatComposerHostPicker'
+import { FloatingChatHostPicker } from './FloatingChatHostPicker'
+import { isFloatingWorkspaceId } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { useNativeChatHandOffContext } from '../../pane/actions/use-native-chat-hand-off'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
@@ -140,7 +142,9 @@ export function NativeChatComposerWorkspace({
   return (
     <div className="@container mt-1 flex h-5.5 shrink-0 min-w-0 items-center gap-1.5 px-3 text-2xs text-chat-foreground-faint">
       {hostId &&
-        (handOff && rowWorktreeId ? (
+        (worktreeId && isFloatingWorkspaceId(worktreeId) ? (
+          <FloatingChatHostPicker hostId={hostId}>{machineName}</FloatingChatHostPicker>
+        ) : handOff && rowWorktreeId ? (
           <NativeChatComposerHostPicker
             worktreeId={rowWorktreeId}
             hostId={hostId}

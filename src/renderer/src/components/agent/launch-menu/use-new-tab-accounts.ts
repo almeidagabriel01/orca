@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
+import { useFloatingNewTabEnvironmentId } from '@/store/workspaces/floating/use-floating-workspace-host'
 import { useHostProviderAccounts } from '../../native-chat/composer/controls/host-claude-chat-accounts'
 import { useHostAgentAccountLabels } from '../../native-chat/composer/controls/host-agent-account-labels'
 import {
@@ -23,7 +24,14 @@ const AGY_ONLY = ['antigravity']
 export function useNewTabAccounts(worktreeId: string | null): PickerAccount[] {
   const t = useTranslate()
   const detection = useAgentDetectionTargetForWorktree(worktreeId)
-  const owner = useMemo(() => accountOwnerForDetectionTarget(detection), [detection])
+  const floatingEnvironmentId = useFloatingNewTabEnvironmentId(worktreeId)
+  const owner = useMemo(
+    () =>
+      floatingEnvironmentId
+        ? { kind: 'environment' as const, environmentId: floatingEnvironmentId }
+        : accountOwnerForDetectionTarget(detection),
+    [detection, floatingEnvironmentId]
+  )
   const target = owner ?? LOCAL
   const snapshot = useHostProviderAccounts(target)
   const { antigravity } = useHostAgentAccountLabels(target, AGY_ONLY)

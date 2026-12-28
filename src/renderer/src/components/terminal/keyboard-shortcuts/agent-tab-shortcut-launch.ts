@@ -17,6 +17,12 @@ import { createNonSecureContextUuid } from '../../../../../shared/identifiers/no
 import { translate } from '@/i18n/i18n'
 import { selectFloatingWorkspacePanelVisible } from '@/store/workspaces/floating/floating-workspace-panel-selector'
 import { useAppStore } from '../../../store/index'
+import { admitFloatingWorkspaceHost } from '@/store/workspaces/floating/floating-workspace-host'
+import { resolveNewTabDefaultAgent } from '@/lib/agent-session/launch/shortcuts/agent-tab-shortcuts'
+import {
+  parseExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import {
@@ -49,13 +55,15 @@ export function botChatDefaults(worktreeId: string, agent: TuiAgent) {
 function launchAgentTab(
   worktreeId: string,
   agent: TuiAgent,
-  { groupId, focusIntent }: AgentTabLaunchContext
+  { groupId, focusIntent }: AgentTabLaunchContext,
+  executionHostId?: ExecutionHostId
 ): void {
   launchAgentInNewTabWithOutcome({
     requestId: createNonSecureContextUuid(),
     focusIntent,
     agent,
     worktreeId,
+    ...(executionHostId ? { workspaceExecutionHostId: executionHostId } : {}),
     groupId,
     chatSessionOptions: botChatDefaults(worktreeId, agent),
     launchSource: 'shortcut'
@@ -72,18 +80,19 @@ export function launchAgentTabShortcut(
   }: Pick<TerminalAgentTabShortcut, 'agent' | 'pendingAgent'> & {
     groupId?: string
   },
-  isTargetCurrent: () => boolean
+  isTargetCurrent: () => boolean,
+  executionHostId?: ExecutionHostId
 ): void {
   const context = captureAgentTabLaunchContext(worktreeId, groupId)
   if (agent) {
-    launchAgentTab(worktreeId, agent, context)
+    launchAgentTab(worktreeId, agent, context, executionHostId)
     return
   }
   void pendingAgent?.then((settledAgent) => {
     // Why: a slow host probe must not open a tab in a pane (or on a host) the user has since left.
     const targetCurrent = isTargetCurrent()
     if (settledAgent && targetCurrent) {
-      launchAgentTab(worktreeId, settledAgent, context)
+      launchAgentTab(worktreeId, settledAgent, context, executionHostId)
       return
     }
     context.focusIntent.cancel()
@@ -98,10 +107,36 @@ export function launchAgentTabShortcut(
   })
 }
 
+/** Opens on the computer picked for the floating workspace, with an agent that computer has. */
 export function launchFloatingWorkspaceAgentShortcut(
-  shortcut: Pick<TerminalAgentTabShortcut, 'agent' | 'pendingAgent'>
+  shortcut: Pick<TerminalAgentTabShortcut, 'actionId' | 'agent' | 'pendingAgent'>
 ): void {
-  launchAgentTabShortcut(FLOATING_TERMINAL_WORKTREE_ID, shortcut, () =>
-    selectFloatingWorkspacePanelVisible(useAppStore.getState())
+  const state = useAppStore.getState()
+  const hostId = admitFloatingWorkspaceHost(state)
+  if (!hostId) {
+    return
+  }
+  const panelVisible = (): boolean => selectFloatingWorkspacePanelVisible(useAppStore.getState())
+  const host = parseExecutionHostId(hostId)
+  if (host?.kind !== 'runtime') {
+    launchAgentTabShortcut(FLOATING_TERMINAL_WORKTREE_ID, shortcut, panelVisible)
+    return
+  }
+  const { environmentId } = host
+  launchAgentTabShortcut(
+    FLOATING_TERMINAL_WORKTREE_ID,
+    shortcut.actionId === 'tab.newAgent'
+      ? {
+          // The shortcut was resolved against this computer's agents.
+          agent: null,
+          pendingAgent: resolveNewTabDefaultAgent(
+            useAppStore.getState,
+            { kind: 'floating', executionHostId: hostId },
+            () => state.ensureRuntimeDetectedAgents(environmentId)
+          )
+        }
+      : shortcut,
+    panelVisible,
+    hostId
   )
 }

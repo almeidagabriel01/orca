@@ -20,7 +20,7 @@ import {
 import { agentChoiceMayOpenAsChat } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import {
   ensureAgentLaunchPreferences,
-  readAgentLaunchPreferencesForWorktree
+  readAgentLaunchPreferencesForWorkspace
 } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 
 export type BoundAgentTabAction = {
@@ -84,30 +84,36 @@ export function resolveDefaultAgentForWorkspace(args: {
   )
 }
 
-export async function resolveDefaultAgentForWorktreeNewTab(
+export function resolveDefaultAgentForWorktreeNewTab(
   getState: () => AppState,
   worktreeId: string
 ): Promise<TuiAgent | null> {
-  const workspace = worktreeLaunchWorkspace(worktreeId)
+  return resolveNewTabDefaultAgent(getState, worktreeLaunchWorkspace(worktreeId), () =>
+    loadDetectedAgentsForWorktree(getState(), worktreeId)
+  )
+}
+
+/** The agent New Agent opens in `workspace`, asking its host what it has and prefers. */
+export async function resolveNewTabDefaultAgent(
+  getState: () => AppState,
+  workspace: ProspectiveWorkspace,
+  loadDetected: Parameters<typeof acquireAgentLaunchChoices>[1]
+): Promise<TuiAgent | null> {
   const [{ detected: detectedAgentIds }, preferences] = await Promise.all([
-    acquireAgentLaunchChoices(
-      workspace,
-      () => loadDetectedAgentsForWorktree(getState(), worktreeId),
-      undefined,
-      false,
-      getState
-    ),
+    acquireAgentLaunchChoices(workspace, loadDetected, undefined, false, getState),
     ensureAgentLaunchPreferences(getState(), workspace).catch((error: unknown) => {
       if (error instanceof DOMException && error.name === 'AbortError') {
-        return readAgentLaunchPreferencesForWorktree(getState(), worktreeId)
+        return readAgentLaunchPreferencesForWorkspace(getState(), workspace)
       }
       throw error
     })
   ])
-  return resolveDefaultAgentForNewTab({
+  const { defaultTuiAgent } = preferences
+  return resolveDefaultAgentForWorkspace({
     ...preferences,
+    defaultTuiAgent: defaultTuiAgent === 'blank' ? null : defaultTuiAgent,
     detectedAgentIds,
-    chatIn: { store: getState(), worktreeId }
+    chatIn: { store: getState(), workspace }
   })
 }
 

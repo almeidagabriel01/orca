@@ -407,6 +407,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 notices={notices}
                 messages={session.messages}
                 handOff={handOff.footer}
+                preWork={hidePreWorkSwitchUi}
               />
             </NativeChatUsageLimitActionsProvider>
           </NativeChatSubagentSheetLayer>

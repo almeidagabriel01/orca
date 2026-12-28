@@ -1,9 +1,13 @@
-import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  parseExecutionHostId,
+  toRuntimeExecutionHostId
+} from '../../../../../../shared/execution-host/execution-host'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { resolveWorkspaceDirectory } from '@/lib/workspace/paths/workspace-directory'
 import {
+  floatingChatRuntimeEnvironmentId,
   resolveNativeChatTabDirectory,
   resolveNativeChatTabDirectoryResolution
 } from '../../pane/routing/native-chat-tab-directory'
@@ -112,7 +116,10 @@ export function resolveNativeChatSkillDiscoveryContext(
   if (!worktreeId) {
     return null
   }
-  const hostId = getExecutionHostIdForWorktree(state, worktreeId)
+  const floatingEnvironmentId = floatingChatRuntimeEnvironmentId(state, terminalTabId, worktreeId)
+  const hostId = floatingEnvironmentId
+    ? toRuntimeExecutionHostId(floatingEnvironmentId)
+    : getExecutionHostIdForWorktree(state, worktreeId)
   const cwd = launchWorktreeId
     ? resolveWorkspaceDirectory(state, launchWorktreeId, hostId)
     : resolveNativeChatSkillDiscoveryCwd(state, terminalTabId)
@@ -136,7 +143,7 @@ export function resolveNativeChatSkillDiscoveryContext(
   if (owner.kind === 'ambiguous') {
     return null
   }
-  const runtimeEnvironmentId = owner.environmentId
+  const runtimeEnvironmentId = floatingEnvironmentId ?? owner.environmentId
   // Global runtime selection cannot prove pane ownership; ambiguous legacy panes remain not-ready.
   if (parsedHost?.kind === 'runtime' && !runtimeEnvironmentId) {
     return null

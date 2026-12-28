@@ -2663,13 +2663,12 @@ def is_brief(d):  # curto: faixa rápida, ou histórico confiável até shortMax
     return d.get("lane") == "fast" or trusted(e) >= c["shortMinSamples"] and e["durationS"] <= c["shortMaxS"]
 def crit_door(d, run, used=()):  # sobrecarga crítica causada por 1 ou 2 jobs da fila: "short" ou "priority" se este pode entrar, um de cada por vez; "" = barrado
     kinds = [k for k, ok in (("short", is_brief(d)), ("priority", d.get("priority"))) if ok and k not in used]
-    if not kinds or d.get("exclusive") or is_strict(d): return ""
+    if not kinds or d.get("exclusive") or is_strict(d) or (x := exclusive_on(run)) and not beside_exclusive(d, est_of(d), x): return ""
     if load_per_core() >= tune("critDoorLoadPerCore") or io_counts(io_psi()) >= tune("critIoPsi"): return ""  # carga extrema ou disco cheio: ninguém
     b = brake_state()
     if not b.get("signals") or stall_verdict(b["signals"], brake_conf(True)) or b.get("over") and not b.get("cpuOnly"): return ""  # memória, swap, latência; sem medida fresca, fechado
     live = [j for j in run if not is_idle(j) and not j.get("hold") and not paused_marker(j["pid"])]
-    try: hogs = [j for j in live if j.get("cpuCap") or not is_fast(j) and over_share(j) and not screen_job(j)]
-    except Exception: return ""  # regex inválida no native.json: fechado, sem derrubar a fila
+    hogs = [j for j in live if j.get("cpuCap") or not is_fast(j) and over_share(j)]  # teste de tela também: 1 curto por vez não pesa nele
     if not 1 <= len(hogs) <= 2: return ""
     busy = {"short": any(is_short(j) or j.get("lane") == "fast" or is_brief(j) for j in live if j not in hogs), "priority": any(j.get("priority") for j in live)}
     return next((k for k in kinds if not busy[k]), "")

@@ -144,13 +144,20 @@ def main(t: Path):
         Path(g["SLOW"]).unlink()
         sinais(); Path(g["BRAKE_STATE"]).unlink(); assert walk([leque]) == [], "sem medida fresca: fechado"
         sinais(); (state / "config" / "native.json").write_text(json.dumps({"tune": {"screenRx": "("}}))
-        try: assert walk([leque]) == [], "regex inválida: fechado, sem erro na fila"
+        try: assert walk([leque]) == ["7302", "7304"], "a porta não depende do screenRx"
         finally: (state / "config" / "native.json").unlink()
+        tela, g["screen_job"] = g["screen_job"], lambda d: True  # 28/12/2026, 07:49 a 08:17: o culpado era teste de tela com 10 processos, e um git log de 5 s esperou 1188 s
+        try: sinais(load=4.3, cpu=81); assert walk([{**leque, "group": "e2e", "cpuNow": 7.8}]) == ["7302", "7304"], "culpado que é teste de tela: a porta é a mesma"
+        finally: g["screen_job"] = tela
+        solo = {**leque, "exclusive": True}; sinais(); assert g["crit_door"]({**w(7305, 40), "lane": "fast", "est": {"cpu": 1.0, "memMB": 300, "durationS": 40, "samples": 0}}, [solo]) == "", "ao lado do exclusivo, só o que comprovadamente não pesa"
         sinais(); g["save_job"](w(7302, 40, est={"memMB": 90000, "cpu": 1.0, "durationS": 40, "samples": 3})); assert "7302" not in walk([leque]), "não cabe na memória: espera"
         for f in Path(g["JOBS"]).glob("*.json"): f.unlink()
         me = str(os.getpid()); g["alive"] = g["is_wrapper"] = lambda p: str(p) in (me, "7201")
         g["save_job"]({**leque, "pid": 7201}); g["save_job"]({**w(int(me), 12), "lane": "fast"})
         assert g["tick"](me) == "first", "faixa rápida: um curto entra"
+        tela, g["screen_job"] = g["screen_job"], lambda d: True
+        try: g["save_job"]({**g["load"](me), "status": "waiting"}); assert g["tick"](me) == "first", "e ao lado de teste de tela também"
+        finally: g["screen_job"] = tela
         (state / "config" / "native.json").write_text(json.dumps({"tune": {"critDoorLoadPerCore": 0}}))
         try: g["save_job"]({**g["load"](me), "status": "waiting"}); assert g["tick"](me) == "wait", "0 desliga"
         finally: (state / "config" / "native.json").unlink()

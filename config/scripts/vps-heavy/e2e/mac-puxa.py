@@ -77,13 +77,16 @@ def main(t):
     done = lambda: sum(p.poll() is not None for p in ps)
     settled = lambda: len(there := safe(mac)) >= held() and all(j["status"] == "running" or j.get("lastWait") not in (None, "ramp", "settle") for j in there)  # tudo o que chegou lá roda ou já foi barrado
     seen, peak, freed = [], [0], []
+    def pick():  # solta um rápido antes de um pesado: os pesados se acumulam no Mac e um teto acima de 3 aparece
+        started = [(" ".join(r[2:]), r[1]) for r in marks() if r[1] not in freed]
+        return next((pid for j in sorted(on_mac(), key=lambda j: j.get("lane") != "fast") for c, pid in started if j["command"].endswith(c)), None)
     heavy = lambda: peak.append(sum(j.get("lane") != "fast" for j in on_mac()))
     for k in range(len(VAI)):  # antes de cada vaga se abrir: os 3 do limite e um sucessor, enquanto houver quem possa ir
         want = min(len(VAI) - k, 4)
-        full = until(lambda: heavy() or done() == k and held() >= want and len(marks()) > k and settled())
+        full = until(lambda: heavy() or done() == k and held() >= want and settled() and pick())
         seen.append((held(), want)); heavy()
         if not full: break
-        freed.append(marks()[k][1]); Path(f"{mark}.solta.{freed[-1]}").touch()
+        freed.append(full); Path(f"{mark}.solta.{full}").touch()
     until(lambda: done() == len(VAI), 30)
     rows = marks()
     ok("todos os que podem ir começaram no Mac, com o exclusivo e a sobrecarga daqui", len(rows) == len(VAI) and all(r[0] == str(mac) for r in rows), rows)

@@ -2,28 +2,32 @@
 import { act, renderHook } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { useComposerAsyncState } from './async-composer-state'
+import { composerSnapshotSource, type ComposerChoices } from './composer-choices'
 import type { ComposerGroups } from './composer-groups'
 import { useSourcePrefetchEffects } from './linked-work-items/source-prefetch-effects'
 
-function renderSetupChoice(initial: { inCloud: boolean; reopenedWith?: 'run' | 'skip' }) {
+function renderSetupChoice(initial: { inCloud: boolean; reopenedWith?: ComposerChoices }) {
   return renderHook(
     ({ inCloud }) => {
       const given = {
         composerTargetStore: {
           keepsSetupChoice: true,
           initialRepoId: 'r',
-          initialRunInCloud: initial.inCloud || undefined,
-          initialChoices: initial.reopenedWith ? { setupDecision: initial.reopenedWith } : undefined
+          initialChoices: initial.reopenedWith
         },
         runtimeTargetSelection: { repoId: 'r' },
         sourceContextState: { name: '', note: '' },
         workspaceIdentityState: {},
+        sparseCheckout: {},
         cloudRunState: { selected: inCloud },
         derivedComposerState: { setupConfig: { command: 'x' }, setupPolicy: 'run-by-default' }
       } as unknown as ComposerGroups
       const asyncComposerState = useComposerAsyncState(given)
       useSourcePrefetchEffects({ ...given, asyncComposerState })
-      return asyncComposerState
+      return {
+        ...asyncComposerState,
+        choices: composerSnapshotSource({ ...given, asyncComposerState }).choices
+      }
     },
     { initialProps: { inCloud: initial.inCloud } }
   )
@@ -55,7 +59,17 @@ it('starts a cloud run with setup off when it was turned on for this computer', 
   expect(result.current.setupDecision).toBe('skip')
 })
 
-it('reopens a cloud run with the setup choice it had', () => {
-  const { result } = renderSetupChoice({ inCloud: true, reopenedWith: 'run' })
+it('reopens a saved form with the choice made for each place', () => {
+  const saved = renderSetupChoice({ inCloud: false })
+  act(() => saved.result.current.chooseSetupDecision('skip'))
+  saved.rerender({ inCloud: true })
+  act(() => saved.result.current.chooseSetupDecision('run'))
+
+  const { result, rerender } = renderSetupChoice({
+    inCloud: true,
+    reopenedWith: saved.result.current.choices
+  })
   expect(result.current.setupDecision).toBe('run')
+  rerender({ inCloud: false })
+  expect(result.current.setupDecision).toBe('skip')
 })

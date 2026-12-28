@@ -25,7 +25,6 @@ export function useComposerAsyncState(
     initialNote,
     initialProjectGroupId,
     initialRepoId,
-    initialRunInCloud,
     keepsSetupChoice
   } = groups.composerTargetStore
   const { selectedRepo, selectedRepoConnectionId } = groups.runtimeTargetSelection
@@ -42,10 +41,11 @@ export function useComposerAsyncState(
     cloud?: 'run' | 'skip'
   } | null>(
     // A project group keeps its own answer.
-    initialRepoId && !initialProjectGroupId && initialChoices?.setupDecision
+    initialRepoId && !initialProjectGroupId && initialChoices
       ? {
           repoId: initialRepoId,
-          [initialRunInCloud ? 'cloud' : 'here']: initialChoices.setupDecision
+          here: initialChoices.setupDecision,
+          cloud: initialChoices.cloudSetupDecision
         }
       : null
   )
@@ -153,6 +153,7 @@ export function useComposerAsyncState(
   return {
     setupDecision,
     setSetupDecision,
+    keptSetupChoice,
     keptSetupDecision,
     chooseSetupDecision,
     creating,

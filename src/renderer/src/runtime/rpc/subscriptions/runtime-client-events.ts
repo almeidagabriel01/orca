@@ -110,6 +110,7 @@ function handleRuntimeClientEventResponse(
     onReady?.()
     const hostId = toRuntimeExecutionHostId(environmentId)
     automaticAccountSwitchChanged.emit(hostId)
+    cloudWorkersSettingChanged.emit(hostId)
     emitMcpServersChangedWindowEvent(hostId)
     for (const sshState of message.snapshot?.sshStates ?? []) {
       const state = admitSshConnectionState(sshState.state, sshState.targetId)

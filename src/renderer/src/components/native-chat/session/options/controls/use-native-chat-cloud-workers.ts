@@ -18,7 +18,7 @@ const NOT_WRITTEN_HERE = (): void => undefined
 export function useNativeChatCloudWorkers(
   target: RuntimeClientTarget,
   sessionId: string | undefined
-): { supported: boolean; on: boolean | undefined } {
+): { supported: boolean; on: boolean | undefined; retry: () => void } {
   const supported =
     useStructuredAgentSessionHostCapabilityState(
       sessionId ? target : null,
@@ -58,5 +58,5 @@ export function useNativeChatCloudWorkers(
     [environmentId, retry]
   )
   const byDefault = setting.state === 'ready' ? setting.value : undefined
-  return { supported, on: nativeChatCloudWorkersOn(supported, chosen, byDefault) }
+  return { supported, on: nativeChatCloudWorkersOn(supported, chosen, byDefault), retry }
 }

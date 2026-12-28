@@ -109,8 +109,11 @@ export function NativeChatRunLocationPicker({
       )
     }
   }
+  // A server's setting that failed to read is asked again, so the switch is not left disabled.
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => open && cloudWorkers.on === undefined && cloudWorkers.retry()}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>

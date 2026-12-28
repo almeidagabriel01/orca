@@ -18,7 +18,7 @@ export function createTerminalPaneMenuQuickCommand({
 > & { resolveMenuPane: () => ManagedPane | null }) {
   const onQuickCommand = (command: TerminalQuickCommand, historyId: string): void => {
     if (isTerminalAgentQuickCommand(command)) {
-      runQuickCommandInNewTab({ command, worktreeId, groupId, historyId })
+      runQuickCommandInNewTab({ command, worktreeId, groupId, historyId, sourceTabId: tabId })
       return
     }
 

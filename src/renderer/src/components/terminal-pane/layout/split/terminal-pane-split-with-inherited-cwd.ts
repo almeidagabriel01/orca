@@ -7,6 +7,9 @@ import {
   notifyHostTabSplitRefused,
   readHostPublishedSplitSourcePtyId
 } from '@/runtime/hosted-terminals/actions/web-runtime-split-source-pty'
+import { sendLayoutCommandToOwner } from '@/runtime/workspace-layout/commands/layout-owner-command'
+import { useAppStore } from '@/store/index'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import type { PtyTransport } from '../../pty-transport/pty-transport-types'
 import { resolveSplitCwd, type PaneCwdMap } from './resolve-split-cwd'
 import { recordCreatedTerminalPaneSplit } from './terminal-pane-split-completion'
@@ -31,6 +34,10 @@ type SplitArgs = {
 }
 
 export function splitTerminalPaneWithInheritedCwd(args: SplitArgs): void {
+  if (floatingTabHostId(useAppStore.getState(), args.worktreeId, args.tabId)) {
+    splitOnTabServer(args)
+    return
+  }
   const sourcePane = { worktreeId: args.worktreeId, tabId: args.tabId, leafId: args.pane.leafId }
   // Why the host's binding: a pane whose attach is still in flight has no transport id yet.
   const ptyId =
@@ -64,6 +71,30 @@ export function splitTerminalPaneWithInheritedCwd(args: SplitArgs): void {
     return
   }
   splitLocally(args, () => splitCwd(args, ptyId))
+}
+
+/** Local main holds this tab but its server runs it, so neither can split it alone: the window's pane
+ *  starts there, in the server's floating folder, and main records the pane. */
+function splitOnTabServer({
+  worktreeId,
+  tabId,
+  manager,
+  getManager,
+  pane,
+  ...split
+}: SplitArgs): void {
+  const { source, direction } = split
+  const created = (getManager ? getManager() : manager)?.splitPane(pane.id, direction)
+  recordCreatedTerminalPaneSplit(created, { source, direction })
+  if (!created) {
+    return
+  }
+  const notRecorded = (): void => console.warn('[layout-owner] server pane split not recorded')
+  sendLayoutCommandToOwner(
+    worktreeId,
+    { type: 'splitPane', tabId, leafId: pane.leafId, direction, newLeafId: created.leafId },
+    { apply: () => {}, asToday: notRecorded, refused: notRecorded }
+  )
 }
 
 /** The new pane's cwd: the source pane's when known, else resolved from its terminal. */

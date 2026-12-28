@@ -1,4 +1,4 @@
-import { useMemo, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { NativeChatComposer } from '../../composer/NativeChatComposer'
 import { FloatingChatSourceContext } from '../../composer/controls/FloatingChatHostPicker'
@@ -51,8 +51,22 @@ export function NativeChatStructuredDockFooter({
   const limitHeld = useUsageLimitHoldsQueue()
   const floating = isFloatingWorkspaceId(transport?.worktreeId ?? '')
   const { tabId, groupId, sessionId, agent } = pane
+  const preWorkRef = useRef(preWork)
+  useLayoutEffect(() => {
+    preWorkRef.current = preWork
+  }, [preWork])
   const floatingChat = useMemo(
-    () => (floating && groupId ? { tabId, groupId, sessionId, agent, empty: preWork } : null),
+    () =>
+      floating && groupId
+        ? {
+            tabId,
+            groupId,
+            sessionId,
+            agent,
+            empty: preWork,
+            isEmpty: () => preWorkRef.current
+          }
+        : null,
     [floating, tabId, groupId, sessionId, agent, preWork]
   )
   return (

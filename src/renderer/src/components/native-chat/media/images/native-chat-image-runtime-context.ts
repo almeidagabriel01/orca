@@ -1,3 +1,4 @@
+import { floatingTabEnvironmentId } from '@/store/workspaces/floating/floating-tab-host'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
@@ -10,10 +11,7 @@ import {
   toRuntimeExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { isFloatingWorkspaceId } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
-import {
-  floatingChatRuntimeEnvironmentId,
-  resolveNativeChatTabDirectory
-} from '../../pane/routing/native-chat-tab-directory'
+import { resolveNativeChatTabDirectory } from '../../pane/routing/native-chat-tab-directory'
 import { resolveOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { useMemo } from 'react'
 import { shallow } from '@/store/shallow'
@@ -67,7 +65,7 @@ function floatingChatRoute(
   tabId: string,
   owner: string
 ): WorktreeOperationRouteResolution {
-  const runtimeEnvironmentId = floatingChatRuntimeEnvironmentId(state, tabId, owner)
+  const runtimeEnvironmentId = floatingTabEnvironmentId(state, owner, tabId)
   const executionHostId = runtimeEnvironmentId
     ? toRuntimeExecutionHostId(runtimeEnvironmentId)
     : 'local'

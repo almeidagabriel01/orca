@@ -2,6 +2,12 @@ import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { rebasePathInsideRoot } from '../../../../../shared/file-access/cross-platform-path'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  admitFloatingWorkspaceHost,
+  floatingWorkspaceHostExecutionFacts
+} from '../../workspaces/floating/floating-workspace-host'
+import { readRuntimeStatuses } from '../../slices/runtime-status/views/runtime-status-owner'
 import {
   restoreRecentlyClosedTabPosition,
   type RecentlyClosedTabPosition
@@ -14,6 +20,8 @@ export type ClosedTerminalTabSnapshot = {
   customTitle?: string
   color?: string
   position?: RecentlyClosedTabPosition
+  /** The paired server a floating terminal ran on. */
+  hostId?: ExecutionHostId
 }
 
 const MAX_RECENT_CLOSED_TERMINAL_TABS = 10
@@ -47,6 +55,12 @@ export type RecentlyClosedTerminalTabsSlice = {
   /** Newest-first snapshots of user-closed terminal tabs, per worktree. */
   recentlyClosedTerminalTabsByWorktree: Record<string, ClosedTerminalTabSnapshot[]>
   reopenClosedTerminalTab: (worktreeId: string) => boolean
+}
+
+/** False, with a notice, while the newest closed terminal's server is unreachable: it stays closed, never local. */
+export function closedTerminalHostAdmits(state: AppState, worktreeId: string): boolean {
+  const hostId = state.recentlyClosedTerminalTabsByWorktree[worktreeId]?.[0]?.hostId
+  return !hostId || admitFloatingWorkspaceHost(state, hostId) !== null
 }
 
 export const createRecentlyClosedTerminalTabsSlice: StateCreator<
@@ -86,9 +100,14 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
     const needsImmediateMutation = Boolean(
       snapshot.customTitle || snapshot.color || snapshot.position
     )
+    const executionFacts = floatingWorkspaceHostExecutionFacts(
+      readRuntimeStatuses(),
+      snapshot.hostId
+    )
     const tab = get().createTab(worktreeId, snapshot.position?.groupId, snapshot.shellOverride, {
       ...(snapshot.startupCwd ? { startupCwd: snapshot.startupCwd } : {}),
       ...(needsImmediateMutation ? { drawLocally: true } : {}),
+      ...(executionFacts ? { executionFacts } : {}),
       activate: true
     })
     if (snapshot.customTitle) {

@@ -179,4 +179,22 @@ describe('floating workspace tabs on a paired server', () => {
 
     expect(floatingTabs(store)).toHaveLength(0)
   })
+
+  it('reopens a closed server terminal on its server, and keeps it closed while that is unreachable', async () => {
+    const { store, actions, choose } = await floatingCreateActions(pairedServer('linux'))
+    choose(SERVER)
+    actions.createFloatingTerminalTab()
+    store.getState().closeTab(floatingTabs(store)[0].id, { reason: 'user' })
+    choose('local')
+    expect(floatingTabs(store)).toHaveLength(0)
+
+    seedStore(store, { runtimeStatusByEnvironmentId: new Map() })
+    store.getState().reopenClosedTab(FLOATING_TERMINAL_WORKTREE_ID)
+    expect(floatingTabs(store)).toHaveLength(0)
+
+    seedStore(store, pairedServer('linux'))
+    store.getState().reopenClosedTab(FLOATING_TERMINAL_WORKTREE_ID)
+    const [reopened] = floatingTabs(store)
+    expect(await paneServer(store, reopened.id)).toBe('env-1')
+  })
 })

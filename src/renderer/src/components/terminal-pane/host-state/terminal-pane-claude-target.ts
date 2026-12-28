@@ -2,6 +2,7 @@ import { useAppStore } from '@/store/index'
 import { resolveLocalPaneShellTarget } from '@/lib/agent-session/accounts/local-pane-shell-target'
 import { resolveWorktreeOperationRoute } from '@/lib/workspace/ownership/worktree-operation-route'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { terminalTabOwnHostId } from '../../../../../shared/workspace-layout/editor-tabs/workspace-layout-tab-host'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { resolveTerminalStartupCwd } from '../../../../../shared/shell/launch/terminal-startup-cwd'
 import { resolvePaneProjectRuntime } from '../pty-connection/host-ownership/pane-project-runtime'
@@ -19,7 +20,7 @@ export function paneClaudeTarget(tabId: string): PaneClaudeTarget | null {
     return null
   }
   if (tab.worktreeId === FLOATING_TERMINAL_WORKTREE_ID) {
-    return { runtime: 'host' }
+    return terminalTabOwnHostId(tab.worktreeId, tab.executionHostId) ? null : { runtime: 'host' }
   }
   // The workspace's own host, as the PTY spawn resolves it; never the focused server.
   const owner = resolveTerminalPaneOwnerContext(

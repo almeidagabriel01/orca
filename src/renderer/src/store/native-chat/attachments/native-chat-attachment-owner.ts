@@ -25,6 +25,7 @@ import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisio
 import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import type { AppState } from '@/store/types'
 import { useAppStore } from '@/store/index'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { captureDirectSshMutationExpectation } from '@/runtime/hosts/ssh/ssh-mutation-expectation'
 import {
@@ -85,7 +86,7 @@ export function resolveNativeChatAttachmentOwner(
   if (!worktreeId) {
     return { kind: 'not-ready' }
   }
-  return resolveNativeChatAttachmentOwnerForWorktree(state, worktreeId)
+  return resolveNativeChatAttachmentOwnerForWorktree(state, worktreeId, terminalTabId)
 }
 
 /** A pending paste can follow the same live terminal through several tab changes. */
@@ -112,15 +113,20 @@ export function capturePaneAttachmentDestination(
     ) {
       return
     }
-    return resolveNativeChatAttachmentOwnerForWorktree(current, worktreeId)
+    return resolveNativeChatAttachmentOwnerForWorktree(current, worktreeId, target.tabId)
   }
 }
 
 export function resolveNativeChatAttachmentHost(
   state: NativeChatAttachmentOwnerState,
-  worktreeId: string
+  worktreeId: string,
+  tabId?: string
 ): ExecutionHostId | null {
   if (worktreeId === FLOATING_TERMINAL_WORKTREE_ID) {
+    const tabHostId = tabId && floatingTabHostId(state, worktreeId, tabId)
+    if (tabHostId) {
+      return tabHostId
+    }
     return getKnownExecutionHostIdForWorktree(state, worktreeId)
   }
   const owner = runtimeEnvironmentIdForWorkspaceOwner(state, { workspaceId: worktreeId })
@@ -153,9 +159,10 @@ export function structuredChatTabRunsLocally(
 
 export function resolveNativeChatAttachmentOwnerForWorktree(
   state: NativeChatAttachmentOwnerState,
-  worktreeId: string
+  worktreeId: string,
+  tabId?: string
 ): NativeChatAttachmentOwner {
-  const hostId = resolveNativeChatAttachmentHost(state, worktreeId)
+  const hostId = resolveNativeChatAttachmentHost(state, worktreeId, tabId)
   if (!hostId) {
     return { kind: 'not-ready' }
   }
@@ -169,8 +176,9 @@ export function resolveNativeChatAttachmentOwnerForWorktree(
   }
   // Why null only: the server saves clipboard images on itself, not on its nested SSH host.
   const clipboard = connectionId === null ? { clipboardImageEnvironmentId: host.environmentId } : {}
-  // The browser client holds dropped files without client paths, which staging cannot read.
-  if (isWebClientLocation()) {
+  // The browser client holds dropped files without client paths, which staging cannot read; no path
+  // here names the server's floating folder.
+  if (isWebClientLocation() || worktreeId === FLOATING_TERMINAL_WORKTREE_ID) {
     return { kind: 'remote', ...clipboard }
   }
   // A nested SSH worktree stages on that SSH host, as its terminal drops do.

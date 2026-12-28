@@ -1,3 +1,4 @@
+import { floatingTabEnvironmentId } from '@/store/workspaces/floating/floating-tab-host'
 import {
   parseExecutionHostId,
   toRuntimeExecutionHostId
@@ -7,7 +8,6 @@ import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership
 import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { resolveWorkspaceDirectory } from '@/lib/workspace/paths/workspace-directory'
 import {
-  floatingChatRuntimeEnvironmentId,
   resolveNativeChatTabDirectory,
   resolveNativeChatTabDirectoryResolution
 } from '../../pane/routing/native-chat-tab-directory'
@@ -116,7 +116,7 @@ export function resolveNativeChatSkillDiscoveryContext(
   if (!worktreeId) {
     return null
   }
-  const floatingEnvironmentId = floatingChatRuntimeEnvironmentId(state, terminalTabId, worktreeId)
+  const floatingEnvironmentId = floatingTabEnvironmentId(state, worktreeId, terminalTabId)
   const hostId = floatingEnvironmentId
     ? toRuntimeExecutionHostId(floatingEnvironmentId)
     : getExecutionHostIdForWorktree(state, worktreeId)

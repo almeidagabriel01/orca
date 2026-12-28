@@ -18,6 +18,8 @@ export type FloatingChatSource = {
   agent: string
   /** Nothing was said in it yet, so the new chat takes its place. */
   empty: boolean
+  /** `empty` read now: a message can be sent while the new chat starts. */
+  isEmpty: () => boolean
 }
 
 const opening = new Set<string>()
@@ -62,7 +64,7 @@ export async function openFloatingChatOnHost(
       FLOATING_TERMINAL_WORKTREE_ID,
       source.tabId
     )
-    if (moved && source.empty && oldTab) {
+    if (moved && source.isEmpty() && oldTab) {
       closeUnifiedTab(oldTab.id)
     }
   } finally {

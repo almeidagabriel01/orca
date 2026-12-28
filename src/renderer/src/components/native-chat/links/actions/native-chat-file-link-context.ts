@@ -1,3 +1,4 @@
+import { floatingTabEnvironmentId } from '@/store/workspaces/floating/floating-tab-host'
 import type { TerminalFileOpenDeps } from '@/components/terminal-pane/links/files/terminal-file-open-deps'
 import { nativeChatPathBase } from '../../../../../../shared/native-chat/file-access/native-chat-path-base'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '../../../../lib/workspace/ownership/worktree-runtime-owner'
@@ -9,7 +10,6 @@ import {
   type WorktreeRuntimeOwnerState
 } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import {
-  floatingChatRuntimeEnvironmentId,
   resolveNativeChatSessionFolder,
   resolveNativeChatTabDirectoryResolution,
   type NativeChatTabDirectoryState
@@ -114,7 +114,7 @@ export function resolveNativeChatFileLinkContextForOwner(
     worktreeId,
     worktreePath,
     runtimeEnvironmentId:
-      floatingChatRuntimeEnvironmentId(state, terminalTabId, worktreeId) ??
+      floatingTabEnvironmentId(state, worktreeId, terminalTabId) ??
       runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId),
     sourceTabId: terminalTabId,
     ...(pathBase ? { pathBase } : {})

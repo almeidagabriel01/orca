@@ -1,10 +1,10 @@
 import { isFloatingWorkspaceId } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { resolveWorkspaceDirectories } from '@/lib/workspace/paths/workspace-directory'
 import type { WorkspaceDirectoryState } from '@/lib/workspace/paths/workspace-directory'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { firstRegisteredStructuredChatTab } from '@/lib/agent-session/tab-identity/structured-chat-tab-index'
 import {
   LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import type { StructuredSessionLaunchDirectory } from '@/store/slices/agent-status/structured-sessions/structured-session-launch-directories'
@@ -28,19 +28,6 @@ export type NativeChatTabDirectoryResolution =
   | { status: 'awaiting-pin' }
   | { status: 'unavailable' }
 
-/** The paired server that runs a floating chat, which only its tab names; null is this computer. */
-export function floatingChatRuntimeEnvironmentId(
-  state: Pick<NativeChatTabDirectoryState, 'unifiedTabsByWorktree'>,
-  tabId: string,
-  worktreeId: string
-): string | null {
-  const tab = isFloatingWorkspaceId(worktreeId)
-    ? firstRegisteredStructuredChatTab(state.unifiedTabsByWorktree?.[worktreeId], tabId)
-    : undefined
-  const host = parseExecutionHostId(tab?.executionHostId)
-  return host?.kind === 'runtime' ? host.environmentId : null
-}
-
 /** Use the host-pinned directory for floating structured chats; settings can move after launch. Other tabs resolve by workspace id. */
 export function resolveNativeChatTabDirectoryResolution(
   state: NativeChatTabDirectoryState,
@@ -53,6 +40,10 @@ export function resolveNativeChatTabDirectoryResolution(
       firstRegisteredStructuredChatTab(state.unifiedTabsByWorktree?.[worktreeId], tabId)
     : undefined
   if (!structuredTab) {
+    // This computer's floating folder is not the folder of a terminal on a server.
+    if (floatingTabHostId(state, worktreeId, tabId)) {
+      return { status: 'unavailable' }
+    }
     const resolved = resolveWorkspaceDirectories(state, worktreeId, executionHostId)
     return resolved
       ? {

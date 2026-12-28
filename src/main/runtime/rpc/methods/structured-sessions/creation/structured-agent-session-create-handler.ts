@@ -61,7 +61,7 @@ async function resolveClientSuppliedAttach(params: z.infer<typeof AttachParams>,
   }
   // Reservation applies options only to a record it creates, so an existing chat is never reseeded.
   const permissionMode = (
-    await ctx.runtime.structuredAgentSessionLaunchSeedOptions(params.agent)
+    await ctx.runtime.parts.chatHost.structuredAgentSessionLaunchSeedOptions(params.agent)
   )?.[AGENT_CHAT_PERMISSION_MODE_OPTION_ID]
   const attachParams: AgentSessionAttachParams = {
     ...params,
@@ -227,7 +227,7 @@ async function pickForCaller(
 function resolveCreateSupport(params: z.infer<typeof CreateSupportParams>, ctx: RpcContext) {
   const options = { resumesConversation: params.resumeFrom !== undefined }
   const createSupportAt = (place: string | { repo: string }) =>
-    ctx.runtime.getStructuredAgentSessionCreateSupport(place, params.agent, options)
+    ctx.runtime.parts.chatHost.getStructuredAgentSessionCreateSupport(place, params.agent, options)
   return createSupportAt(params.worktree).catch((error: unknown) => {
     // New-workspace pickers send path:<repo.path>, which is ambiguous across folder-project sessions.
     if (
@@ -272,13 +272,13 @@ export async function handleStructuredAgentSessionCreateSupport(
       params.resumeFrom.closingPaneKeys
     )
     await Promise.all([
-      ctx.runtime.structuredResumeCheck.assertFolder(
+      ctx.runtime.parts.chatHost.structuredResumeCheck.assertFolder(
         params.worktree,
         params.agent,
         params.resumeFrom.providerSessionId
       ),
       params.agent === 'antigravity' && params.resumeFrom.closingPaneKeys?.length
-        ? ctx.runtime.structuredResumeCheck.assertAntigravityTranscript(
+        ? ctx.runtime.parts.chatHost.structuredResumeCheck.assertAntigravityTranscript(
             params.worktree,
             params.resumeFrom.providerSessionId,
             ctx.signal
@@ -296,7 +296,7 @@ export async function handleStructuredAgentSessionCreateSupport(
     void ctx.runtime.openAgentSessionRecordStore().catch(() => {})
   }
   const seedOptions = support.supported
-    ? await ctx.runtime.structuredAgentSessionLaunchSeedOptions(
+    ? await ctx.runtime.parts.chatHost.structuredAgentSessionLaunchSeedOptions(
         params.agent,
         params.worktree,
         params.resumeFrom ? 'configured' : 'chat'

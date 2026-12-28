@@ -1,5 +1,4 @@
 import React from 'react'
-import { Collapse } from '@/components/ui/collapse'
 import {
   CodexResetActionButton,
   CodexResetCredits,
@@ -122,9 +121,6 @@ function CodexSwitcherForOwner({
       ? activeTarget?.label
       : undefined
 
-  const showResetCreditsFooter =
-    !signInRequired && resetCreditCount !== null && resetCreditCount > 0
-
   return (
     <ProviderDetailsMenu
       provider={displayedCodex}
@@ -160,35 +156,33 @@ function CodexSwitcherForOwner({
           : undefined
       }
       panelFooter={
-        <Collapse open={showResetCreditsFooter} className="!mt-0">
-          <div className="pt-3">
-            <CodexResetCredits
-              unsupportedRuntime={
-                owner.wslHostDistro !== null || selectedGroup?.runtimeTarget.runtime === 'wsl'
-                  ? 'wsl'
-                  : undefined
-              }
-              resetCreditCount={resetCreditCount ?? 0}
-              resetCreditExpiry={resetCreditExpiry}
-              canRedeemReset={showResetButton}
-              isRedeemingReset={isRedeemingReset}
-              resetFailed={resetFailed}
-              disabled={resetBlocked}
-              onReset={handleResetMenuSelect}
-              renderAction={(action) => (
-                <DropdownMenuItem
-                  asChild
-                  disabled={isRedeemingReset}
-                  onSelect={(event) => {
-                    event.preventDefault()
-                  }}
-                >
-                  {action}
-                </DropdownMenuItem>
-              )}
-            />
-          </div>
-        </Collapse>
+        !signInRequired && resetCreditCount !== null && resetCreditCount > 0 ? (
+          <CodexResetCredits
+            unsupportedRuntime={
+              owner.wslHostDistro !== null || selectedGroup?.runtimeTarget.runtime === 'wsl'
+                ? 'wsl'
+                : undefined
+            }
+            resetCreditCount={resetCreditCount}
+            resetCreditExpiry={resetCreditExpiry}
+            canRedeemReset={showResetButton}
+            isRedeemingReset={isRedeemingReset}
+            resetFailed={resetFailed}
+            disabled={resetBlocked}
+            onReset={handleResetMenuSelect}
+            renderAction={(action) => (
+              <DropdownMenuItem
+                asChild
+                disabled={isRedeemingReset}
+                onSelect={(event) => {
+                  event.preventDefault()
+                }}
+              >
+                {action}
+              </DropdownMenuItem>
+            )}
+          />
+        ) : undefined
       }
       topContent={
         !hasActiveRuntimeEnvironment && owner.wslHostDistro === null ? (
@@ -204,11 +198,11 @@ function CodexSwitcherForOwner({
       onOpenChange={handleOpenChange}
     >
       {/* Why: restarting sessions onto a login that needs signing in again would break them. */}
-      <CodexRestartStatusPrompt
-        open={open && !signInRequired && displayedCodex.status !== 'fetching'}
-      />
+      {open && !signInRequired && displayedCodex.status !== 'fetching' ? (
+        <CodexRestartStatusPrompt />
+      ) : null}
       {/* Why: until the host lists its accounts, the empty roster's only row would claim "System default". */}
-      <Collapse open={rosterKnown}>
+      {rosterKnown ? (
         <AccountManageLink
           onOpenSettings={() => {
             openSettingsTarget({
@@ -220,7 +214,7 @@ function CodexSwitcherForOwner({
             openSettingsPage()
           }}
         />
-      </Collapse>
+      ) : null}
     </ProviderDetailsMenu>
   )
 }

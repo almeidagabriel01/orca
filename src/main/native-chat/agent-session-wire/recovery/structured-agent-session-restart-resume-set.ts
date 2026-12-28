@@ -63,6 +63,7 @@ export function restartActionRows(
   deps: {
     store: { getRecord: (sessionId: string) => AgentSessionRecord | null }
     workerDispatchesSettled?: (record: AgentSessionRecord) => boolean
+    ephemeralSession?: (sessionId: string) => boolean
   },
   audience: StructuredAgentSessionRestartAudience | undefined,
   sessionIds: readonly string[] | undefined,
@@ -77,7 +78,8 @@ export function restartActionRows(
     (row) =>
       (sessionIds === undefined || sessionIds.includes(row.sessionId)) &&
       row.recordedAt >= recordedSince &&
-      !(automatic && finishedWorker(row.sessionId))
+      // Look around and Tidy-up are background runs, not interrupted user requests.
+      !(automatic && (finishedWorker(row.sessionId) || deps.ephemeralSession?.(row.sessionId)))
   )
 }
 

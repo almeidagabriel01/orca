@@ -20,6 +20,7 @@ import {
 } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { NativeChatCloudWorkersItem } from './NativeChatCloudWorkersItem'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+import { useNativeChatPickerFocusReturn } from '@/components/native-chat/composer/focus/native-chat-picker-focus-return'
 import { useNativeChatCloudStart } from './use-native-chat-cloud-start'
 import { useNativeChatCloudWorkers } from './use-native-chat-cloud-workers'
 
@@ -28,11 +29,15 @@ const LOCAL_TARGET = { kind: 'local' } as const
 /** Where the next message runs: with the local agent, or in its vendor's cloud. Each side is its own
  *  agent of the chat, so a pick is an agent switch and the conversation goes along. */
 export function NativeChatRunLocationPicker({
-  harnessSwitch
+  harnessSwitch,
+  focusComposer
 }: {
   harnessSwitch: NativeChatHarnessSwitchControl
+  focusComposer?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const { triggerRef, notePick, onInteractOutside, onCloseAutoFocus } =
+    useNativeChatPickerFocusReturn(focusComposer)
   const { selectedAgent } = harnessSwitch
   const inCloud = isCloudChatAgent(selectedAgent)
   const localAgent = launchSettingsAgent(selectedAgent)
@@ -118,6 +123,7 @@ export function NativeChatRunLocationPicker({
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <Button
+              ref={triggerRef}
               type="button"
               variant="ghost"
               size="xs"
@@ -145,6 +151,8 @@ export function NativeChatRunLocationPicker({
         side="top"
         collisionPadding={8}
         className="w-72 max-w-(--radix-dropdown-menu-content-available-width)"
+        onInteractOutside={onInteractOutside}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         <DropdownMenuRadioGroup aria-label={title} value={selectedAgent}>
           {choices.map((choice) => (
@@ -152,6 +160,7 @@ export function NativeChatRunLocationPicker({
               key={choice.agent}
               value={choice.agent}
               onSelect={() => {
+                notePick()
                 if (choice.agent !== selectedAgent) {
                   void move(choice.agent)
                 }

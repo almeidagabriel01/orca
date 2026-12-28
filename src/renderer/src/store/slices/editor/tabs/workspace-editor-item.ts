@@ -1,5 +1,5 @@
 import { isShownInAnotherWindow } from '@/runtime/workspace-layout/frames/layout-frame-source-holds'
-import { windowHostId } from './editor-window-host-id'
+import { windowHostId } from '@/lib/workspace/ownership/window-ownership-host'
 import { noteUserFilePick } from '@/lib/workspace/activation/workspace-switch-user-act'
 import { editorContentIsReferenced } from './workspace-editor-files'
 import type { AppState } from '../../../types'

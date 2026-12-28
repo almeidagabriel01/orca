@@ -100,7 +100,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       ? captureStructuredAgentCliSource(
           () => args.runtime.parts.agents.getAgentProviderSessionRows(),
           args.resumeFrom.cliSource,
-          (source) => args.runtime.getStructuredAgentCliSourceRoute(source)
+          (source) => args.runtime.parts.chatHost.getStructuredAgentCliSourceRoute(source)
         )
       : undefined)
   const toCloud = args.agent === 'claude-cloud'
@@ -129,7 +129,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   const accountChoice = cloudStart?.accountChoice ?? saved?.accountChoice
   // The check answered for the account, which no cloud chat takes as an option of its own.
   const explicit = toCloud && args.options ? otherOptions : args.options
-  const resolved = await args.runtime.resolveStructuredAgentSessionCreateIntent({
+  const resolved = await args.runtime.parts.chatHost.resolveStructuredAgentSessionCreateIntent({
     seedSource: args.seedSource,
     envelope: args.envelope,
     worktree: args.worktree,

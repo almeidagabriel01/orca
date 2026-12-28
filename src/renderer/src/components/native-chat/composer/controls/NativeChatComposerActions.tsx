@@ -275,26 +275,55 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   }
 
   const shownAgent = harnessSwitch?.selectedAgent ?? agent ?? ''
-  const runLocation = harnessSwitch ? (
-    <NativeChatRunLocationPicker harnessSwitch={harnessSwitch} />
-  ) : null
+  // A pick puts the caret back in the box, so Enter sends instead of opening the list again.
+  const permissions = (afterPick?: () => void) => (
+    <NativeChatComposerPermissionPicker
+      surface={sessionOptionsSurface}
+      snapshot={sessionOptionsSnapshot}
+      {...(agent ? { agent } : {})}
+      switchAgent={harnessSwitch?.pendingSwitch?.agent}
+      pending={permissionPending}
+      focusComposer={afterPick}
+    />
+  )
   const left: NativeChatComposerControl[] = [
     { id: 'attach', priority: 6, content: attach },
-    ...(roomReplies ? [{ id: 'room-replies', priority: 6, content: roomReplies }] : []),
-    { id: 'run-location', priority: 5, content: runLocation },
-    {
-      id: 'permissions',
-      priority: 5,
-      content: isCloudChatAgent(shownAgent) ? null : (
-        <NativeChatComposerPermissionPicker
-          surface={sessionOptionsSurface}
-          snapshot={sessionOptionsSnapshot}
-          {...(agent ? { agent } : {})}
-          switchAgent={harnessSwitch?.pendingSwitch?.agent}
-          pending={permissionPending}
-        />
-      )
-    },
+    ...(roomReplies
+      ? [
+          {
+            id: 'room-replies',
+            priority: 6,
+            content: roomReplies(focusComposer),
+            overflow: roomReplies
+          }
+        ]
+      : []),
+    ...(harnessSwitch
+      ? [
+          {
+            id: 'run-location',
+            priority: 5,
+            content: (
+              <NativeChatRunLocationPicker
+                harnessSwitch={harnessSwitch}
+                focusComposer={focusComposer}
+              />
+            ),
+            // Leaving More would unmount the question a move to the cloud can ask.
+            overflow: () => <NativeChatRunLocationPicker harnessSwitch={harnessSwitch} />
+          }
+        ]
+      : []),
+    ...(isCloudChatAgent(shownAgent)
+      ? []
+      : [
+          {
+            id: 'permissions',
+            priority: 5,
+            content: permissions(focusComposer),
+            overflow: permissions
+          }
+        ]),
     ...(mode
       ? [
           {

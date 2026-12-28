@@ -1370,6 +1370,12 @@
       }
     },
     "bots": {
+      "useWorkers": "使用工作者智能体",
+      "useWorkersDescription": "Bots 会将与代码相关的工作交给其他智能体处理，以便同时执行多个任务。关闭后，Bots 会自行处理这些工作。",
+      "trackTasks": "跟踪任务和问题",
+      "defaultSaveFailed": "无法为你的 bots 保存此设置",
+      "trackTasksDescription": "Bots 会将任务和问题列在“需要你”和“进行中”下。关闭后，它们只会出现在聊天中。",
+      "onlyForBot": "仅适用于 {{name}}",
       "permissionDefaultTooltipTeamDisabled": "你的团队已关闭“{{configured}}”，因此 bot 会以“{{mode}}”模式启动",
       "tidyUp": {
         "readChats_other": "读取了 {{count}} 个聊天",
@@ -2068,6 +2074,19 @@
         "unvetted": "未经验证的版本可能无法运行；允许降级到旧版。"
       }
     },
+    "projectRunHost": {
+      "useGlobal": "使用全局默认值（{{value0}}）",
+      "label": "运行于",
+      "description": "创建并运行此项目新工作区的主机。创建时仍可选择其他主机。"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} 不再运行重任务，因此改用 {{value1}}。"
+    },
+    "heavyRunHostDefault": {
+      "label": "重任务运行于",
+      "description": "当项目没有自己的“运行于”主机时，新工作区和重命令发往的主机。“自动”会继续按项目选择。",
+      "automatic": "自动"
+    },
     "projectAgentDefaults": {
       "title": "智能体默认设置",
       "description": "此项目中新工作的默认智能体、以聊天还是终端打开、模型和账户。未设置的选项沿用此主机的默认值。",
@@ -2086,19 +2105,6 @@
       "reset": "重置为主机默认值",
       "saveFailed": "无法保存项目默认设置。请检查连接，并在需要时更新项目的运行时。",
       "keywords": "智能体 模型 推理 力度 账户 默认 打开方式 聊天 终端 界面"
-    },
-    "heavyRunHostDefault": {
-      "label": "重任务运行于",
-      "description": "当项目没有自己的“运行于”主机时，新工作区和重命令发往的主机。“自动”会继续按项目选择。",
-      "automatic": "自动"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} 不再运行重任务，因此改用 {{value1}}。"
-    },
-    "projectRunHost": {
-      "useGlobal": "使用全局默认值（{{value0}}）",
-      "label": "运行于",
-      "description": "创建并运行此项目新工作区的主机。创建时仍可选择其他主机。"
     },
     "integrations": {
       "gitea": {
@@ -24093,13 +24099,14 @@
         "questionNotSentDetail": "你的问题仍在此聊天中，请再次发送 /btw 重试",
         "questionUnconfirmed": "{{agent}} 无法确认支线聊天是否已收到你的问题",
         "questionUnconfirmedDetail": "请先查看支线聊天再重新提问，你的问题仍在此聊天中",
-        "hideEarlier": "隐藏来自 {{name}} 的较早消息",
-        "showEarlier": "显示来自 {{name}} 的较早消息",
-        "showEarlierCount": "显示来自 {{name}} 的较早消息（{{total}}）",
-        "moveToCenter": "移到中间",
-        "moveToRightPanel": "移到右侧面板",
+        "titleUnnamed": "侧边聊天",
         "title": "侧边聊天 · {{name}}",
-        "titleUnnamed": "侧边聊天"
+        "moveToRightPanel": "移到右侧面板",
+        "moveToCenter": "移到中间",
+        "showEarlierCount": "显示来自 {{name}} 的较早消息（{{total}}）",
+        "showEarlier": "显示来自 {{name}} 的较早消息",
+        "hideEarlier": "隐藏来自 {{name}} 的较早消息",
+        "pendingSwitch": "支线聊天会使用 {{target}}。请切回该智能体，或先发送一条普通消息完成切换。"
       },
       "urlRequest": {
         "title": "请求登录",
@@ -24460,6 +24467,17 @@
       "htmlViewCode": "代码",
       "htmlViewPreview": "预览",
       "htmlViewPreviewWaiting": "此代码块完成后即可预览",
+      "account": {
+        "followHost": "所选账户",
+        "title": "账户",
+        "locked": "此聊天会保留其开始时使用的账户。",
+        "changeFailed": "无法更改账户。",
+        "serverOld": "此服务器版本较旧，因此 {{agent}} 使用 {{account}} 运行。请更新服务器以选择其他账户。",
+        "notReady": "聊天准备就绪后即可选择账户。",
+        "loading": "正在加载账户…",
+        "loadFailed": "无法加载账户。",
+        "unavailable": "账户不可用"
+      },
       "agentSwitch": {
         "hostAccount": "主机账户",
         "stopAndSwitch": "停止并切换",
@@ -24479,17 +24497,6 @@
         "refusedTurnRunning": "代理仍在回复，因此未切换对话。要停止当前轮次并在 {{target}} 上继续吗？",
         "agyEveryChat": "切换所有 Antigravity 对话",
         "backAt": "{{time}} 恢复"
-      },
-      "account": {
-        "followHost": "所选账户",
-        "title": "账户",
-        "locked": "此聊天会保留其开始时使用的账户。",
-        "changeFailed": "无法更改账户。",
-        "serverOld": "此服务器版本较旧，因此 {{agent}} 使用 {{account}} 运行。请更新服务器以选择其他账户。",
-        "notReady": "聊天准备就绪后即可选择账户。",
-        "loading": "正在加载账户…",
-        "loadFailed": "无法加载账户。",
-        "unavailable": "账户不可用"
       },
       "notes": {
         "saveNote": "保存备注",
@@ -24664,17 +24671,6 @@
         "phasePosition": "阶段 {{position}}/{{phases}}",
         "notListed": "另有 {{count}} 个未列出"
       },
-      "switcherMenu": {
-        "search": "搜索模型、账户和智能体",
-        "noResults": "没有匹配的结果。",
-        "models": "模型",
-        "accounts": "账户"
-      },
-      "cloudWorkers": {
-        "updateFailed": "无法更改此对话的云端 worker 设置，请重试。",
-        "title": "云端 worker",
-        "description": "此智能体可以把耗时或占用资源较多的任务交给 {{agent}} 的云端，同时继续在这里工作。"
-      },
       "runLocation": {
         "title": "此聊天的运行位置",
         "local": "本地",
@@ -24685,6 +24681,17 @@
         "moveFailed": "无法更改此聊天的运行位置，请重试。",
         "localWithCloudWorkers": "本地 + 云端",
         "cloudWorkersOnHint": "此聊天的运行位置。云端 worker 已开启。"
+      },
+      "cloudWorkers": {
+        "updateFailed": "无法更改此对话的云端 worker 设置，请重试。",
+        "title": "云端 worker",
+        "description": "此智能体可以把耗时或占用资源较多的任务交给 {{agent}} 的云端，同时继续在这里工作。"
+      },
+      "switcherMenu": {
+        "search": "搜索模型、账户和智能体",
+        "noResults": "没有匹配的结果。",
+        "models": "模型",
+        "accounts": "账户"
       },
       "movedProjectChat": {
         "text": "此项目已移到 {{distro}} 主机，因此新聊天会在那里开始",
@@ -26436,24 +26443,6 @@
         "sendComments_one": "发送 {{count}} 条评论"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "侧边聊天",
-        "close": "关闭 {{name}}",
-        "new": "新建侧边聊天",
-        "newShort": "新建",
-        "starting": "正在启动…",
-        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
-        "slashHint": "你也可以在聊天中输入 /side。",
-        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
-        "cannotFork": "此聊天无法启动侧边聊天。",
-        "startFailed": "侧边聊天未能启动。请重试。"
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
-      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -26515,6 +26504,24 @@
           "reorderRowHint": "拖动以重新排序，或按 Alt+Up / Alt+Down",
           "reorderChipHint": "拖动以重新排序，或按 Alt+Left / Alt+Right"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "无法从 GitHub 获取 {{value0}}。请检查连接后重试。",
+      "createWorkspaceFailed": "无法在此主机上创建 {{value0}} 工作区。请重试。"
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "侧边聊天",
+        "close": "关闭 {{name}}",
+        "new": "新建侧边聊天",
+        "newShort": "新建",
+        "starting": "正在启动…",
+        "prompt": "在“{{name}}”的副本中提一个旁支问题。原聊天会继续进行。",
+        "slashHint": "你也可以在聊天中输入 /side。",
+        "noSource": "在此工作区中打开一个聊天，以向它提旁支问题。",
+        "cannotFork": "此聊天无法启动侧边聊天。",
+        "startFailed": "侧边聊天未能启动。请重试。"
       }
     },
     "paneResize": {
@@ -36104,6 +36111,8 @@
         "groupsHeading": "{{service}} 群组",
         "addPeopleOrGroups": "添加人员或群组",
         "noMatchWithGroups": "没有与“{{query}}”匹配的群组或人员",
+        "noMatchColleaguesDetail": "这里会显示 {{name}} 所在的群组，以及它可以在 {{org}} 中搜索到的人员。",
+        "findColleagues": "要按姓名查找任何同事，请<permissions>允许此应用搜索人员</permissions>",
         "noMatchWithGroupsDetail": "这里会显示 {{name}} 所在的群组，以及它在 {{org}} 中见过的人员。",
         "outsidersWithGroups": "{{org}} 中不属于 {{groups}} 的其他人会收到提示，告知只有所有者或受邀者可以提问。",
         "groupNoteOne": "{{groups}} 的所有成员都可以在该群组中 @{{name}} 提问，但不能给它发私信或批准操作。",
@@ -37757,32 +37766,10 @@
     "message": "{{setting}} 已重置为默认值",
     "undo": "撤销"
   },
-  "cloudRunResult": {
-    "bring": "取回结果",
-    "apply": "应用更改",
-    "viewDiff": "查看差异",
-    "openSession": "在 claude.ai/code 打开",
-    "cantRead": "无法读取",
-    "failed": "无法取回结果。",
-    "ready": "结果已检查，可取回到 {{computer}}",
-    "readyBody_one": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",
-    "readyBody_other": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",
-    "applied": "更改已应用到 {{workspace}}",
-    "appliedBody_one": "{{count}} 个文件，+{{added}} −{{removed}}。",
-    "appliedBody_other": "{{count}} 个文件，+{{added}} −{{removed}}。",
-    "notBrought": "结果未取回到 {{computer}}",
-    "notCloudChat": "此聊天不在云端运行。",
-    "stillWorking": "Claude 仍在工作。请在完成后取回结果。",
-    "noChanges": "没有可取回的新内容。",
-    "unreadable": "Orca 无法读取结果。请检查会话和网络连接，或让 Claude 重新报告。",
-    "accountChanged": "此电脑未登录启动该会话的账户。请重新登录该账户。",
-    "tooLarge": "补丁大小为 {{size}} 字节，超过 Orca 能完整读取的上限。请从会话中获取更改。",
-    "unsafe": "结果包含链接、子模块，或位于 .git 内或工作区外的路径：{{paths}}",
-    "doesNotApply": "更改无法应用到此工作区。会话开始后工作区可能已有变动。",
-    "resultChanged": "这与 Claude 报告的结果或你看到的结果不一致。请重新取回，或检查会话。",
-    "patchInTheWay": "这些文件在此处有未提交的更改，结果也会修改它们：{{paths}}。如果你随副本发送了这些更改，结果中已包含它们：请先 stash，再重新取回。",
-    "branchUncommitted": "此工作区有未提交的更改：{{paths}}。分支已下载为 {{branch}}。请提交或 stash 这些更改，或自行合并该分支。",
-    "branchOwnWork": "此工作区有分支中没有的提交或文件。分支已下载为 {{branch}}，请自行合并。"
+  "cloudRunWorker": {
+    "perChatTitle": "每个对话的云端 worker 数",
+    "perChatDescription": "设置一个对话可以同时运行多少个云端 worker。",
+    "followedAfterRestart": "Orca 已重启。它正在重新读取此云端会话，没有向其发送任何内容。"
   },
   "cloudRunStart": {
     "mismatchTitle": "此项目使用 {{account}} 运行",
@@ -37824,10 +37811,32 @@
     "turnOff": "关闭",
     "noFiles": "云端聊天暂时无法打开此电脑上的文件或图片。请移除后重新发送。"
   },
-  "cloudRunWorker": {
-    "perChatTitle": "每个对话的云端 worker 数",
-    "perChatDescription": "设置一个对话可以同时运行多少个云端 worker。",
-    "followedAfterRestart": "Orca 已重启。它正在重新读取此云端会话，没有向其发送任何内容。"
+  "cloudRunResult": {
+    "bring": "取回结果",
+    "apply": "应用更改",
+    "viewDiff": "查看差异",
+    "openSession": "在 claude.ai/code 打开",
+    "cantRead": "无法读取",
+    "failed": "无法取回结果。",
+    "ready": "结果已检查，可取回到 {{computer}}",
+    "readyBody_one": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",
+    "readyBody_other": "{{count}} 个文件，+{{added}} −{{removed}}。可直接应用到 {{workspace}}。",
+    "applied": "更改已应用到 {{workspace}}",
+    "appliedBody_one": "{{count}} 个文件，+{{added}} −{{removed}}。",
+    "appliedBody_other": "{{count}} 个文件，+{{added}} −{{removed}}。",
+    "notBrought": "结果未取回到 {{computer}}",
+    "notCloudChat": "此聊天不在云端运行。",
+    "stillWorking": "Claude 仍在工作。请在完成后取回结果。",
+    "noChanges": "没有可取回的新内容。",
+    "unreadable": "Orca 无法读取结果。请检查会话和网络连接，或让 Claude 重新报告。",
+    "accountChanged": "此电脑未登录启动该会话的账户。请重新登录该账户。",
+    "tooLarge": "补丁大小为 {{size}} 字节，超过 Orca 能完整读取的上限。请从会话中获取更改。",
+    "unsafe": "结果包含链接、子模块，或位于 .git 内或工作区外的路径：{{paths}}",
+    "doesNotApply": "更改无法应用到此工作区。会话开始后工作区可能已有变动。",
+    "resultChanged": "这与 Claude 报告的结果或你看到的结果不一致。请重新取回，或检查会话。",
+    "patchInTheWay": "这些文件在此处有未提交的更改，结果也会修改它们：{{paths}}。如果你随副本发送了这些更改，结果中已包含它们：请先 stash，再重新取回。",
+    "branchUncommitted": "此工作区有未提交的更改：{{paths}}。分支已下载为 {{branch}}。请提交或 stash 这些更改，或自行合并该分支。",
+    "branchOwnWork": "此工作区有分支中没有的提交或文件。分支已下载为 {{branch}}，请自行合并。"
   },
   "wslDriveWorktreeMove": {
     "filesAndMore": "{{names}} 及另外 {{more}} 个",

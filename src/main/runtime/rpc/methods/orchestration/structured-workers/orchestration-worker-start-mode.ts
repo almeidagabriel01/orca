@@ -13,7 +13,7 @@ import { readAgentLaunchModeSettings } from '../../../../../agent-launch/agent-l
 import type { AgentLaunchModeReceipt } from '../../../../../../shared/agent-launch/contracts/agent-launch-intent'
 import type { AgentLaunchSurface } from '#shared/agent-launch/contracts/agent-launch-surface'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
-import type { OrcaRuntimeService } from '../../../../orca-runtime'
+import type { CreateSupportRuntime } from '../../../../../agent-launch/agent-launch-support-place'
 
 type WorkerStartModeReceipt = AgentLaunchModeReceipt
 
@@ -53,7 +53,7 @@ export function decideWorkerStartMode(args: {
 }
 
 export async function resolveWorkerStartModeOnHost(
-  runtime: Pick<OrcaRuntimeService, 'getStructuredAgentSessionCreateSupport'>,
+  runtime: CreateSupportRuntime,
   mode: WorkerStartModeReceipt,
   place: AgentLaunchSupportPlace | undefined,
   agent: TuiAgent | undefined

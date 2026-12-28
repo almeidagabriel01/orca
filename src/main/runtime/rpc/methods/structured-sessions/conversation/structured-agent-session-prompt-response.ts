@@ -69,6 +69,9 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     handler: async (params, ctx) => {
       if (params.key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID) {
         requirePersonInteractionCaller(ctx, 'change agent session permission mode')
+        if (ctx.callerScope?.kind === 'bot-share') {
+          throw new InvalidArgumentError('Only the owner can change agent session permission mode.')
+        }
       }
       if (params.key === AGENT_CHAT_ACCOUNT_OPTION_ID) {
         requireAccountChoiceCaller(ctx)

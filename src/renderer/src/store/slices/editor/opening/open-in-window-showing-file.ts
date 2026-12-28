@@ -1,6 +1,6 @@
 // A file is open in one window per workspace, so an open or a jump made in another window ends there.
 
-import { windowHostId } from '../tabs/editor-window-host-id'
+import { windowHostId } from '@/lib/workspace/ownership/window-ownership-host'
 import { isShownInAnotherWindow } from '@/runtime/workspace-layout/frames/layout-frame-source-holds'
 import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { lineRevealNeedsSourceView } from '@/lib/editor/view-state/markdown-view-modes'

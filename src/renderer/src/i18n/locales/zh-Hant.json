@@ -2148,6 +2148,12 @@
       "710343e374": "格式化工具指令"
     },
     "bots": {
+      "useWorkers": "使用工作者代理程式",
+      "useWorkersDescription": "bots 會將程式碼工作交給其他代理程式，因此可同時執行多項任務。關閉時，bots 會自行處理。",
+      "trackTasks": "追蹤任務與問題",
+      "defaultSaveFailed": "無法為你的 bots 儲存此設定。",
+      "trackTasksDescription": "bots 會將任務與問題列在「需要你」和「進行中」下。關閉時，只會出現在聊天中。",
+      "onlyForBot": "僅適用於 {{name}}",
       "permissionDefaultTooltipTeamDisabled": "你的團隊已關閉「{{configured}}」，因此 bot 會以「{{mode}}」模式啟動。",
       "fileChangedOnDisk": "{{file}} 已在磁碟上變更。",
       "pictureCurrent": "目前的圖片",
@@ -3238,6 +3244,19 @@
         "unvetted": "未經驗證的版本可能無法正常運作；可降級至舊版。"
       }
     },
+    "projectRunHost": {
+      "useGlobal": "使用全域預設值（{{value0}}）",
+      "label": "執行於",
+      "description": "建立並執行此專案新工作區的主機。建立時仍可選擇其他主機。"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} 不再執行重型工作，因此改用 {{value1}}。"
+    },
+    "heavyRunHostDefault": {
+      "label": "重型工作執行於",
+      "description": "當專案沒有自己的「執行於」主機時，新工作區和重型命令送往的主機。「自動」會繼續依專案選擇。",
+      "automatic": "自動"
+    },
     "projectAgentDefaults": {
       "title": "代理程式預設值",
       "description": "此專案中新工作的預設代理程式、以聊天或終端機開啟、模型和帳戶。未設定的選項沿用此主機的預設值。",
@@ -3256,19 +3275,6 @@
       "reset": "重設為主機預設值",
       "saveFailed": "無法儲存專案預設值。請檢查連線，並在需要時更新專案的執行環境。",
       "keywords": "代理程式 模型 推理 強度 帳戶 預設 開啟方式 聊天 終端機 介面"
-    },
-    "heavyRunHostDefault": {
-      "label": "重型工作執行於",
-      "description": "當專案沒有自己的「執行於」主機時，新工作區和重型命令送往的主機。「自動」會繼續依專案選擇。",
-      "automatic": "自動"
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} 不再執行重型工作，因此改用 {{value1}}。"
-    },
-    "projectRunHost": {
-      "useGlobal": "使用全域預設值（{{value0}}）",
-      "label": "執行於",
-      "description": "建立並執行此專案新工作區的主機。建立時仍可選擇其他主機。"
     },
     "integrations": {
       "gitea": {
@@ -25132,13 +25138,14 @@
         "questionNotSentDetail": "你的問題仍在此聊天中。請再次傳送 /btw 以重試。",
         "questionUnconfirmed": "{{agent}} 無法確認側邊聊天已收到你的問題",
         "questionUnconfirmedDetail": "再次提問前，請先檢查側邊聊天。你的問題仍在此聊天中。",
-        "hideEarlier": "隱藏來自 {{name}} 的較早訊息",
-        "showEarlier": "顯示來自 {{name}} 的較早訊息",
-        "showEarlierCount": "顯示來自 {{name}} 的較早訊息（{{total}}）",
-        "moveToCenter": "移到中間",
-        "moveToRightPanel": "移到右側面板",
+        "titleUnnamed": "側邊聊天",
         "title": "側邊聊天 · {{name}}",
-        "titleUnnamed": "側邊聊天"
+        "moveToRightPanel": "移到右側面板",
+        "moveToCenter": "移到中間",
+        "showEarlierCount": "顯示來自 {{name}} 的較早訊息（{{total}}）",
+        "showEarlier": "顯示來自 {{name}} 的較早訊息",
+        "hideEarlier": "隱藏來自 {{name}} 的較早訊息",
+        "pendingSwitch": "側邊聊天會使用 {{target}}。請切換回原本的代理程式，或先傳送一則一般訊息，讓切換生效。"
       },
       "urlRequest": {
         "title": "已要求登入",
@@ -25719,6 +25726,17 @@
         "checking": "正在檢查…",
         "notAvailable": "無法在此聊天中使用"
       },
+      "account": {
+        "followHost": "所選帳戶",
+        "title": "帳戶",
+        "locked": "此聊天會保留其開始時使用的帳戶。",
+        "changeFailed": "無法變更帳戶。",
+        "serverOld": "此伺服器版本較舊，因此 {{agent}} 使用 {{account}} 執行。請更新伺服器以選擇其他帳戶。",
+        "notReady": "聊天準備就緒後即可選擇帳戶。",
+        "loading": "正在載入帳戶…",
+        "loadFailed": "無法載入帳戶。",
+        "unavailable": "帳戶無法使用"
+      },
       "agentSwitch": {
         "hostAccount": "主機帳戶",
         "stopAndSwitch": "停止並切換",
@@ -25738,17 +25756,6 @@
         "refusedTurnRunning": "代理程式仍在回應，因此未切換對話。要停止這一輪並改用 {{target}} 繼續嗎？",
         "agyEveryChat": "切換所有 Antigravity 對話",
         "backAt": "{{time}} 恢復"
-      },
-      "account": {
-        "followHost": "所選帳戶",
-        "title": "帳戶",
-        "locked": "此聊天會保留其開始時使用的帳戶。",
-        "changeFailed": "無法變更帳戶。",
-        "serverOld": "此伺服器版本較舊，因此 {{agent}} 使用 {{account}} 執行。請更新伺服器以選擇其他帳戶。",
-        "notReady": "聊天準備就緒後即可選擇帳戶。",
-        "loading": "正在載入帳戶…",
-        "loadFailed": "無法載入帳戶。",
-        "unavailable": "帳戶無法使用"
       },
       "reply": {
         "action": "回覆",
@@ -25957,17 +25964,6 @@
       "groupMember": {
         "sendInRoom": "請在群組聊天中傳送訊息。"
       },
-      "switcherMenu": {
-        "search": "搜尋模型、帳戶和代理程式",
-        "noResults": "沒有符合的結果。",
-        "models": "模型",
-        "accounts": "帳戶"
-      },
-      "cloudWorkers": {
-        "updateFailed": "無法更改這個對話的雲端 worker 設定，請再試一次。",
-        "title": "雲端 worker",
-        "description": "這個代理程式可以把耗時或吃資源的工作交給 {{agent}} 的雲端，同時繼續在這裏工作。"
-      },
       "runLocation": {
         "title": "這個對話在哪裏執行",
         "local": "本機",
@@ -25978,6 +25974,17 @@
         "moveFailed": "無法更改這個對話的執行位置，請再試一次。",
         "localWithCloudWorkers": "本機 + 雲端",
         "cloudWorkersOnHint": "這個對話在哪裏執行。雲端 worker 已開啟。"
+      },
+      "cloudWorkers": {
+        "updateFailed": "無法更改這個對話的雲端 worker 設定，請再試一次。",
+        "title": "雲端 worker",
+        "description": "這個代理程式可以把耗時或吃資源的工作交給 {{agent}} 的雲端，同時繼續在這裏工作。"
+      },
+      "switcherMenu": {
+        "search": "搜尋模型、帳戶和代理程式",
+        "noResults": "沒有符合的結果。",
+        "models": "模型",
+        "accounts": "帳戶"
       }
     },
     "tab": {
@@ -27594,24 +27601,6 @@
         "sendComments_one": "傳送 {{count}} 則留言"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "側邊聊天",
-        "close": "關閉 {{name}}",
-        "new": "新增側邊聊天",
-        "newShort": "新增",
-        "starting": "正在啟動…",
-        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
-        "slashHint": "你也可以在聊天中輸入 /side。",
-        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
-        "cannotFork": "此聊天無法啟動側邊聊天。",
-        "startFailed": "側邊聊天未能啟動。請再試一次。"
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
-      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -27673,6 +27662,24 @@
           "reorderRowHint": "拖曳以重新排序，或按 Alt+Up / Alt+Down",
           "reorderChipHint": "拖曳以重新排序，或按 Alt+Left / Alt+Right"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "無法從 GitHub 取得 {{value0}}。請檢查連線後再試一次。",
+      "createWorkspaceFailed": "無法在此主機上建立 {{value0}} 工作區。請再試一次。"
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "側邊聊天",
+        "close": "關閉 {{name}}",
+        "new": "新增側邊聊天",
+        "newShort": "新增",
+        "starting": "正在啟動…",
+        "prompt": "在「{{name}}」的副本中提出旁支問題。原聊天會繼續進行。",
+        "slashHint": "你也可以在聊天中輸入 /side。",
+        "noSource": "在此工作區中開啟一個聊天，以向它提出旁支問題。",
+        "cannotFork": "此聊天無法啟動側邊聊天。",
+        "startFailed": "側邊聊天未能啟動。請再試一次。"
       }
     },
     "paneResize": {
@@ -36097,6 +36104,8 @@
         "groupsHeading": "{{service}} 群組",
         "addPeopleOrGroups": "新增人員或群組",
         "noMatchWithGroups": "找不到符合「{{query}}」的群組或人員",
+        "noMatchColleaguesDetail": "這裡會顯示 {{name}} 所在的群組，以及它可以在 {{org}} 中搜尋到的人員。",
+        "findColleagues": "要依姓名尋找任何同事，請<permissions>允許此應用程式搜尋人員</permissions>",
         "noMatchWithGroupsDetail": "這裡會顯示 {{name}} 所在的群組，以及它曾在 {{org}} 中見過的人員。",
         "outsidersWithGroups": "{{org}} 中不屬於 {{groups}} 的其他人會收到提示，說明只有擁有者或受邀人員可以提問。",
         "groupNoteOne": "{{groups}} 中的所有人都可以在該群組中 @ 提及 {{name}} 來提問，但無法私訊它或核准操作。",
@@ -37757,32 +37766,10 @@
     "message": "{{setting}} 已重設為預設值",
     "undo": "復原"
   },
-  "cloudRunResult": {
-    "bring": "取回結果",
-    "apply": "套用變更",
-    "viewDiff": "檢視差異",
-    "openSession": "在 claude.ai/code 開啟",
-    "cantRead": "無法讀取",
-    "failed": "無法取回結果。",
-    "ready": "結果已檢查，可取回到 {{computer}}",
-    "readyBody_one": "{{count}} 個檔案，+{{added}} −{{removed}}。可直接套用到 {{workspace}}。",
-    "readyBody_other": "{{count}} 個檔案，+{{added}} −{{removed}}。可直接套用到 {{workspace}}。",
-    "applied": "變更已套用到 {{workspace}}",
-    "appliedBody_one": "{{count}} 個檔案，+{{added}} −{{removed}}。",
-    "appliedBody_other": "{{count}} 個檔案，+{{added}} −{{removed}}。",
-    "notBrought": "結果未取回到 {{computer}}",
-    "notCloudChat": "此聊天不在雲端執行。",
-    "stillWorking": "Claude 仍在處理中。請在完成後取回結果。",
-    "noChanges": "沒有可取回的新內容。",
-    "unreadable": "Orca 無法讀取結果。請檢查工作階段和網路連線，或請 Claude 重新回報。",
-    "accountChanged": "此電腦未登入啟動該工作階段的帳戶。請重新登入該帳戶。",
-    "tooLarge": "修補檔大小為 {{size}} 位元組，超過 Orca 能完整讀取的上限。請從工作階段取得變更。",
-    "unsafe": "結果包含連結、子模組，或位於 .git 內或工作區外的路徑：{{paths}}",
-    "doesNotApply": "變更無法套用到此工作區。工作階段開始後工作區可能已有變動。",
-    "resultChanged": "這與 Claude 回報的結果或你看到的結果不一致。請重新取回，或檢查工作階段。",
-    "patchInTheWay": "這些檔案在此處有未提交的變更，結果也會修改它們：{{paths}}。如果你隨副本送出了這些變更，結果中已包含它們：請先 stash，再重新取回。",
-    "branchUncommitted": "此工作區有未提交的變更：{{paths}}。分支已下載為 {{branch}}。請提交或 stash 這些變更，或自行合併該分支。",
-    "branchOwnWork": "此工作區有分支中沒有的提交或檔案。分支已下載為 {{branch}}，請自行合併。"
+  "cloudRunWorker": {
+    "perChatTitle": "每個對話的雲端 worker 數",
+    "perChatDescription": "設定一個對話可以同時執行多少個雲端 worker。",
+    "followedAfterRestart": "Orca 已重新啟動。它正在重新讀取這個雲端工作階段，沒有向它傳送任何內容。"
   },
   "cloudRunStart": {
     "mismatchTitle": "此專案使用 {{account}} 執行",
@@ -37824,10 +37811,32 @@
     "turnOff": "關閉",
     "noFiles": "雲端聊天目前無法開啟這部電腦上的檔案或圖片。請移除後重新傳送。"
   },
-  "cloudRunWorker": {
-    "perChatTitle": "每個對話的雲端 worker 數",
-    "perChatDescription": "設定一個對話可以同時執行多少個雲端 worker。",
-    "followedAfterRestart": "Orca 已重新啟動。它正在重新讀取這個雲端工作階段，沒有向它傳送任何內容。"
+  "cloudRunResult": {
+    "bring": "取回結果",
+    "apply": "套用變更",
+    "viewDiff": "檢視差異",
+    "openSession": "在 claude.ai/code 開啟",
+    "cantRead": "無法讀取",
+    "failed": "無法取回結果。",
+    "ready": "結果已檢查，可取回到 {{computer}}",
+    "readyBody_one": "{{count}} 個檔案，+{{added}} −{{removed}}。可直接套用到 {{workspace}}。",
+    "readyBody_other": "{{count}} 個檔案，+{{added}} −{{removed}}。可直接套用到 {{workspace}}。",
+    "applied": "變更已套用到 {{workspace}}",
+    "appliedBody_one": "{{count}} 個檔案，+{{added}} −{{removed}}。",
+    "appliedBody_other": "{{count}} 個檔案，+{{added}} −{{removed}}。",
+    "notBrought": "結果未取回到 {{computer}}",
+    "notCloudChat": "此聊天不在雲端執行。",
+    "stillWorking": "Claude 仍在處理中。請在完成後取回結果。",
+    "noChanges": "沒有可取回的新內容。",
+    "unreadable": "Orca 無法讀取結果。請檢查工作階段和網路連線，或請 Claude 重新回報。",
+    "accountChanged": "此電腦未登入啟動該工作階段的帳戶。請重新登入該帳戶。",
+    "tooLarge": "修補檔大小為 {{size}} 位元組，超過 Orca 能完整讀取的上限。請從工作階段取得變更。",
+    "unsafe": "結果包含連結、子模組，或位於 .git 內或工作區外的路徑：{{paths}}",
+    "doesNotApply": "變更無法套用到此工作區。工作階段開始後工作區可能已有變動。",
+    "resultChanged": "這與 Claude 回報的結果或你看到的結果不一致。請重新取回，或檢查工作階段。",
+    "patchInTheWay": "這些檔案在此處有未提交的變更，結果也會修改它們：{{paths}}。如果你隨副本送出了這些變更，結果中已包含它們：請先 stash，再重新取回。",
+    "branchUncommitted": "此工作區有未提交的變更：{{paths}}。分支已下載為 {{branch}}。請提交或 stash 這些變更，或自行合併該分支。",
+    "branchOwnWork": "此工作區有分支中沒有的提交或檔案。分支已下載為 {{branch}}，請自行合併。"
   },
   "wslDriveWorktreeMove": {
     "filesAndMore": "{{names}} 以及另外 {{more}} 個",

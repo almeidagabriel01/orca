@@ -1,32 +1,44 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { useComposerAsyncState } from './async-composer-state'
+import type { Repo } from '#shared/repository/repo-types'
 import { composerSnapshotSource, type ComposerChoices } from './composer-choices'
 import type { ComposerGroups } from './composer-groups'
-import { useSourcePrefetchEffects } from './linked-work-items/source-prefetch-effects'
+import { useSetupScript } from './workspace-setup/use-setup-script'
+
+const repo = {
+  id: 'r',
+  hookSettings: { setupRunPolicy: 'run-by-default', scripts: { setup: 'x' } }
+} as unknown as Repo
 
 function renderSetupChoice(initial: { inCloud: boolean; reopenedWith?: ComposerChoices }) {
+  const reopened = initial.reopenedWith
   return renderHook(
     ({ inCloud }) => {
-      const given = {
-        composerTargetStore: {
-          keepsSetupChoice: true,
-          initialRepoId: 'r',
-          initialChoices: initial.reopenedWith
-        },
+      const setupScript = useSetupScript({
+        repoId: 'r',
+        selectedRepo: repo,
+        executionHostId: null,
+        runtimeEnvironmentId: null,
+        support: 'supported',
+        enabled: false,
+        initialChoice: reopened
+          ? { repoId: 'r', here: reopened.setupDecision, cloud: reopened.cloudSetupDecision }
+          : null,
+        runsInCloud: inCloud,
+        keepsChoice: true
+      })
+      const groups = {
         runtimeTargetSelection: { repoId: 'r' },
         sourceContextState: { name: '', note: '' },
         workspaceIdentityState: {},
         sparseCheckout: {},
-        cloudRunState: { selected: inCloud },
-        derivedComposerState: { setupConfig: { command: 'x' }, setupPolicy: 'run-by-default' }
+        setupScript
       } as unknown as ComposerGroups
-      const asyncComposerState = useComposerAsyncState(given)
-      useSourcePrefetchEffects({ ...given, asyncComposerState })
       return {
-        ...asyncComposerState,
-        choices: composerSnapshotSource({ ...given, asyncComposerState }).choices
+        setupDecision: setupScript.decision,
+        chooseSetupDecision: setupScript.setDecision,
+        choices: composerSnapshotSource(groups).choices
       }
     },
     { initialProps: { inCloud: initial.inCloud } }

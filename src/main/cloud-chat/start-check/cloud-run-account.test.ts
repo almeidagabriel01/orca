@@ -148,7 +148,6 @@ function setup(projectAccount: string | undefined, activeAccount: string | null)
   const runtime = {
     requireStore,
     showRepo: async () => repo,
-    structuredSessionLocations: { repoOf: async () => repo },
     parts: {
       chatHost: {
         env: {},
@@ -156,20 +155,22 @@ function setup(projectAccount: string | undefined, activeAccount: string | null)
         // Reads its owner, as the real one does: called loose, it throws.
         structuredAgentLaunchEnv() {
           return this.env
-        }
+        },
+        structuredSessionLocations: { repoOf: async () => repo },
+        resolveStructuredAgentSessionCreateIntent: async (input: { accountChoice?: string }) => ({
+          location,
+          provider: 'claude-cloud',
+          agent: 'claude-cloud',
+          runtimeKind: 'native',
+          accountHome: await structuredAccountHomes.resolverFor(
+            'claude-cloud',
+            'p',
+            'launch',
+            home
+          )!({ launchEnv: {}, location }, undefined, input.accountChoice)
+        })
       }
-    },
-    resolveStructuredAgentSessionCreateIntent: async (input: { accountChoice?: string }) => ({
-      location,
-      provider: 'claude-cloud',
-      agent: 'claude-cloud',
-      runtimeKind: 'native',
-      accountHome: await structuredAccountHomes.resolverFor('claude-cloud', 'p', 'launch', home)!(
-        { launchEnv: {}, location },
-        undefined,
-        input.accountChoice
-      )
-    })
+    }
   }
   let forked: AgentSessionRecord | undefined
   const host = {

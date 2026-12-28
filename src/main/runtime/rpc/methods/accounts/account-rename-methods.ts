@@ -4,13 +4,13 @@ import {
   RenameDataAccountParams,
   SetAccountNameParams
 } from '#shared/rpc-contract/accounts/accounts-params'
-import type { AccountNames } from '#shared/agent-accounts/account-names'
 import {
   mergeStoredAccountNames,
   setStoredAccountName,
   type AccountNamesStore
 } from '../../../../account-names/stored-account-names'
 import { defineMethod, type RpcContext } from '../../core'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 
 function namesStore({ runtime }: RpcContext): AccountNamesStore {
   const store = runtime.requireStore()
@@ -31,7 +31,7 @@ export const ACCOUNT_RENAME_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: RenameDataAccountParams,
-    handler: async (params, { runtime }) =>
+    handler: async (params, { runtime }): Promise<RpcResultByMethod['accounts.renameData']> =>
       runtime.renameDataAccount(params.provider, params.accountId, params.label)
   }),
   defineMethod({
@@ -40,7 +40,7 @@ export const ACCOUNT_RENAME_METHODS = [
     share: 'not-shared',
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: RenameAccountParams,
-    handler: async (params, { runtime }) =>
+    handler: async (params, { runtime }): Promise<RpcResultByMethod['accounts.renameClaude']> =>
       runtime.renameManagedAccount('claude', params.accountId, params.displayName)
   }),
   defineMethod({
@@ -49,7 +49,7 @@ export const ACCOUNT_RENAME_METHODS = [
     share: 'not-shared',
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: RenameAccountParams,
-    handler: async (params, { runtime }) =>
+    handler: async (params, { runtime }): Promise<RpcResultByMethod['accounts.renameCodex']> =>
       runtime.renameManagedAccount('codex', params.accountId, params.displayName)
   }),
   // Any provider whose login has an email (Antigravity and others without saved-account names).
@@ -59,7 +59,7 @@ export const ACCOUNT_RENAME_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: SetAccountNameParams,
-    handler: async (params, ctx): Promise<{ accountNames: AccountNames }> => {
+    handler: async (params, ctx): Promise<RpcResultByMethod['accounts.setName']> => {
       const store = namesStore(ctx)
       const identity = { email: params.email, organization: params.organization }
       if (setStoredAccountName(store, params.provider, identity, params.name)) {
@@ -75,7 +75,7 @@ export const ACCOUNT_RENAME_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: null,
-    handler: async (_, { runtime }): Promise<{ accountNames: AccountNames }> => ({
+    handler: async (_, { runtime }): Promise<RpcResultByMethod['accounts.getNames']> => ({
       accountNames: runtime.requireStore().getSettings().accountNames ?? {}
     })
   }),
@@ -85,7 +85,7 @@ export const ACCOUNT_RENAME_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: MergeAccountNamesParams,
-    handler: async (params, ctx): Promise<{ accountNames: AccountNames }> => {
+    handler: async (params, ctx): Promise<RpcResultByMethod['accounts.mergeNames']> => {
       const store = namesStore(ctx)
       if (mergeStoredAccountNames(store, params.names)) {
         ctx.runtime.notifyAccountNamesChanged()

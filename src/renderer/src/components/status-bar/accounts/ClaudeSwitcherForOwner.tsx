@@ -6,7 +6,6 @@ import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { useProviderAccountList } from '@/runtime/provider-accounts/observations/use-provider-account-list'
 import { providerChatAccountControl } from './ProviderAccountChatButton'
 import React, { useCallback, useState } from 'react'
-import { Collapse } from '@/components/ui/collapse'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { emptyClaudeAccountsState } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
@@ -377,26 +376,25 @@ export function ClaudeSwitcherForOwner({
       open={open}
       onOpenChange={handleOpenChange}
     >
-      {/* Why: the status bar shows each account's usage on the bar; only a chat's picker lists them. */}
+      {/* Why: only a chat's picker lists accounts, once known: an empty roster claims "System default". */}
       {!chatAction ? (
         <AccountManageLink onOpenSettings={openAccountSettings} />
-      ) : (
-        // Until the host lists its accounts, the empty roster's only row would claim "System default".
-        <Collapse open={rosterKnown}>
-          <AccountSwitchSection
-            heading={t('auto.components.status.bar.AccountSwitchList.accounts', 'Accounts')}
-            targets={selectedGroup?.targets ?? []}
-            panelShowsActiveAccount={panelShowsActiveAccount}
-            onOpenSettings={openAccountSettings}
-          >
-            {rows.filter((row) => !signedOutRowSet.has(row)).map(renderRow)}
-            <Collapse open={signedOutRows.length > 0}>
+      ) : rosterKnown ? (
+        <AccountSwitchSection
+          heading={t('auto.components.status.bar.AccountSwitchList.accounts', 'Accounts')}
+          targets={selectedGroup?.targets ?? []}
+          panelShowsActiveAccount={panelShowsActiveAccount}
+          onOpenSettings={openAccountSettings}
+        >
+          {rows.filter((row) => !signedOutRowSet.has(row)).map(renderRow)}
+          {signedOutRows.length > 0 ? (
+            <>
               <AccountSwitchSignedOutHeading />
               {signedOutRows.map(renderRow)}
-            </Collapse>
-          </AccountSwitchSection>
-        </Collapse>
-      )}
+            </>
+          ) : null}
+        </AccountSwitchSection>
+      ) : null}
     </ProviderDetailsMenu>
   )
 }

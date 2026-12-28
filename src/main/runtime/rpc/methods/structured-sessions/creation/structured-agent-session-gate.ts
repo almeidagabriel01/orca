@@ -185,7 +185,7 @@ export async function ensureStructuredHostInstalled(
   if (getStructuredAgentSessionHost()) {
     return
   }
-  await ctx.runtime.ensureStructuredAgentSessionHost()
+  await ctx.runtime.parts.chatHost.ensureStructuredAgentSessionHost()
 }
 
 /** The host for a read, built first when this process has none: the read RPCs share this one. */
@@ -214,7 +214,7 @@ export async function requireRenameStructuredHost(
   }
   assertBotGroupSessionAccess(ctx.runtime, sessionId)
   if (!getStructuredAgentSessionHost()) {
-    await ctx.runtime.ensureStructuredAgentSessionHost()
+    await ctx.runtime.parts.chatHost.ensureStructuredAgentSessionHost()
   }
   return requireHostOrRefusal()
 }

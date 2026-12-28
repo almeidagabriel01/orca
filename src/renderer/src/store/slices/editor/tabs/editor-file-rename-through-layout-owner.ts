@@ -4,13 +4,13 @@ import {
   isTwinWorkspace,
   runtimeEnvironmentIdUnlessTwin
 } from '@/lib/workspace/ownership/resolve-owner'
+import { windowHostId } from '@/lib/workspace/ownership/window-ownership-host'
 import {
   currentWindowKey,
   getWindowOwnershipSnapshot,
   isWorkspaceOwnedByThisWindow,
   workspaceIdentityForRenderer
 } from '@/lib/workspace/ownership/window-ownership-client'
-import { windowHostId } from './editor-window-host-id'
 import { sendLayoutApply } from '@/runtime/workspace-layout/commands/layout-apply-send'
 import { isShownInAnotherWindow } from '@/runtime/workspace-layout/frames/layout-frame-source-holds'
 import { isRemoteClientLayoutWorkspace } from '@/runtime/workspace-layout/server/server-layout-apply-routes'

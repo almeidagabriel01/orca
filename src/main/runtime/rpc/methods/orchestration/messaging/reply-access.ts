@@ -9,7 +9,7 @@ import { ORCHESTRATION_LEGACY_RUN_ID } from '#shared/orchestration/orchestration
 import type { ReplyParams } from '#shared/rpc-contract/orchestration/orchestration-params'
 import { resolveRunScope } from '../runs/run-scope'
 import type { OrchestrationAccessRuleInput } from '../access/orchestration-method-access'
-import { helperQuestionAnswerer } from './helper-question-answerer'
+import { helperQuestionAnswerer, questionAddressee } from './helper-question-answerer'
 import { questionReminderId } from './question-reminder'
 import { getRemoteOwnedQuestion } from '../../../../orchestration/db/remote-owned/remote-dispatch-records'
 
@@ -21,6 +21,8 @@ export type ReplyAccess =
       question: QuestionRow
       answerer: { dispatchId: string; consumerGeneration: number }
     }
+  /** A finished worker's question sent to the chat that gave it new work, not to its Run. */
+  | { kind: 'addressee'; original: MessageRow; question: QuestionRow; addressee: string }
   | { kind: 'run'; original: MessageRow; question: QuestionRow; run: RunRow }
   | { kind: 'message'; original: MessageRow }
   /** A question a worker on a paired server asked; the reply goes to that server. */
@@ -32,7 +34,7 @@ export function replyAccess({
   caller
 }: OrchestrationAccessRuleInput<z.infer<typeof ReplyParams>>): ReplyAccess {
   const { runtime, legacyCoordinatorRunId } = ctx
-  const db = runtime.getOrchestrationDb()
+  const db = runtime.parts.orchestration.getOrchestrationDb()
   const addressed = db.inbox.getMessageById(params.id)
   // A reply to Orca's reminder answers the question it is about.
   const original =
@@ -84,17 +86,20 @@ export function replyAccess({
   if (!question) {
     return { kind: 'message', original }
   }
-  const answerer =
-    params.run === undefined || params.run === question.run_id
-      ? helperQuestionAnswerer(runtime, {
-          question: original,
-          from: caller,
-          session: ctx.orchestrationCaller,
-          evidence: ctx.orchestrationCompatibilityEvidence
-        })
-      : undefined
-  if (answerer) {
-    return { kind: 'helper', original, question, answerer }
+  if (params.run === undefined || params.run === question.run_id) {
+    const answerer = helperQuestionAnswerer(runtime, {
+      question: original,
+      from: caller,
+      session: ctx.orchestrationCaller,
+      evidence: ctx.orchestrationCompatibilityEvidence
+    })
+    if (answerer) {
+      return { kind: 'helper', original, question, answerer }
+    }
+    const addressee = questionAddressee(original, ctx.orchestrationCaller)
+    if (addressee) {
+      return { kind: 'addressee', original, question, addressee }
+    }
   }
   const run = resolveRunScope(runtime, {
     runId: params.run ?? question.run_id,

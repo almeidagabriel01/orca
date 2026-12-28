@@ -61,15 +61,17 @@ async function start(scenario: Start) {
     getSettings: () => ({ nativeChatProviders: { claude: true, antigravity: true } }),
     getRepo: () => undefined
   } as never)
-  vi.spyOn(runtime, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({ supported: true })
-  vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue()
+  vi.spyOn(runtime.parts.chatHost, 'getStructuredAgentSessionCreateSupport').mockResolvedValue({
+    supported: true
+  })
+  vi.spyOn(runtime.parts.chatHost, 'ensureStructuredAgentSessionHost').mockResolvedValue()
   vi.spyOn(runtime.parts.workers, 'getTerminalLaunch').mockReturnValue(
     scenario.terminalAgent
       ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double, only the fields read here are set.
         { agent: scenario.terminalAgent as never, worktreeId: WORKSPACE }
       : null
   )
-  vi.spyOn(runtime, 'resolveStructuredAgentSessionCreateIntent').mockImplementation(
+  vi.spyOn(runtime.parts.chatHost, 'resolveStructuredAgentSessionCreateIntent').mockImplementation(
     async ({ envelope, agent: provider }) => ({
       envelope: { ...envelope, expectedRuntimeFence: null, payloadFingerprint: '' },
       provider,

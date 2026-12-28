@@ -15,54 +15,13 @@ import {
 export function useComposerAsyncState(
   groups: Pick<
     ComposerGroups,
-    'composerTargetStore' | 'runtimeTargetSelection' | 'sourceContextState' | 'cloudRunState'
+    'composerTargetStore' | 'runtimeTargetSelection' | 'sourceContextState'
   >
 ) {
-  const {
-    initialChoices,
-    initialGitHubWorkItem,
-    initialName,
-    initialNote,
-    initialProjectGroupId,
-    initialRepoId,
-    keepsSetupChoice
-  } = groups.composerTargetStore
-  const { selectedRepo, selectedRepoConnectionId } = groups.runtimeTargetSelection
+  const { initialChoices, initialGitHubWorkItem, initialName, initialNote, initialRepoId } =
+    groups.composerTargetStore
+  const { selectedRepo } = groups.runtimeTargetSelection
   const { initialLinkedWorkItemSeed, name, note, setName } = groups.sourceContextState
-
-  const [setupDecision, setSetupDecision] = useState<'run' | 'skip' | null>(null)
-  const { repoId } = groups.runtimeTargetSelection
-  const { selected: inCloud } = groups.cloudRunState
-  // One answer per place: a choice made for this computer says nothing about the cloud.
-  const place = inCloud ? 'cloud' : 'here'
-  const [keptSetupChoice, setKeptSetupChoice] = useState<{
-    repoId: string
-    here?: 'run' | 'skip'
-    cloud?: 'run' | 'skip'
-  } | null>(
-    // A project group keeps its own answer.
-    initialRepoId && !initialProjectGroupId && initialChoices
-      ? {
-          repoId: initialRepoId,
-          here: initialChoices.setupDecision,
-          cloud: initialChoices.cloudSetupDecision
-        }
-      : null
-  )
-  const chooseSetupDecision = useCallback(
-    (decision: 'run' | 'skip'): void => {
-      setSetupDecision(decision)
-      if (keepsSetupChoice) {
-        setKeptSetupChoice((kept) => ({
-          ...(kept?.repoId === repoId ? kept : null),
-          repoId,
-          [place]: decision
-        }))
-      }
-    },
-    [keepsSetupChoice, place, repoId]
-  )
-  const keptSetupDecision = keptSetupChoice?.repoId === repoId ? keptSetupChoice[place] : undefined
 
   const [creating, setCreating] = useState(false)
 
@@ -144,18 +103,7 @@ export function useComposerAsyncState(
 
   const nameInputRef = useRef<HTMLInputElement | null>(null)
 
-  const selectedRepoConnectionIdRef = useRef(selectedRepoConnectionId)
-
-  useEffect(() => {
-    selectedRepoConnectionIdRef.current = selectedRepoConnectionId
-  }, [selectedRepoConnectionId])
-
   return {
-    setupDecision,
-    setSetupDecision,
-    keptSetupChoice,
-    keptSetupDecision,
-    chooseSetupDecision,
     creating,
     setCreating,
     createError,
@@ -173,7 +121,6 @@ export function useComposerAsyncState(
     noteRef,
     smartSourceSelectionRef,
     composerRef,
-    nameInputRef,
-    selectedRepoConnectionIdRef
+    nameInputRef
   }
 }

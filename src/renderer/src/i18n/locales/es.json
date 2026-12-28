@@ -1176,6 +1176,12 @@
       }
     },
     "bots": {
+      "useWorkers": "Usar agentes trabajadores",
+      "useWorkersDescription": "Los bots delegan el trabajo de código a otros agentes, para que se puedan ejecutar varias tareas a la vez. Cuando está desactivado, lo hacen ellos mismos.",
+      "trackTasks": "Seguir tareas y preguntas",
+      "defaultSaveFailed": "No se pudo guardar esta configuración para tus bots.",
+      "trackTasksDescription": "Los bots las muestran en «Te necesita» y «En curso». Cuando está desactivado, solo aparecen en el chat.",
+      "onlyForBot": "Solo para {{name}}",
       "permissionDefaultTooltipTeamDisabled": "Tu equipo desactivó «{{configured}}», así que el bot se inicia en el modo «{{mode}}».",
       "fileChangedOnDisk": "{{file}} cambió en el disco.",
       "pictureCurrent": "Imagen actual",
@@ -2129,19 +2135,6 @@
         "unvetted": "Las versiones sin verificar pueden fallar; puedes volver a una versión anterior."
       }
     },
-    "projectRunHost": {
-      "useGlobal": "Usar el valor global ({{value0}})",
-      "label": "Ejecutar en",
-      "description": "Host donde se crean y ejecutan los nuevos espacios de trabajo de este proyecto. Aún puedes elegir otro host al crear uno."
-    },
-    "runHost": {
-      "staleSaved": "{{value0}} ya no ejecuta trabajo pesado, así que se usa {{value1}}."
-    },
-    "heavyRunHostDefault": {
-      "label": "Ejecutar trabajo pesado en",
-      "description": "Host al que van los nuevos espacios de trabajo y los comandos pesados cuando un proyecto no tiene su propio host en «Ejecutar en». «Automático» sigue eligiendo por proyecto.",
-      "automatic": "Automático"
-    },
     "projectAgentDefaults": {
       "title": "Valores predeterminados del agente",
       "description": "Agente predeterminado, si se abre como chat o terminal, modelo y cuenta para el trabajo nuevo en este proyecto. Las opciones sin definir heredan los valores predeterminados de este host.",
@@ -2160,6 +2153,19 @@
       "reset": "Restablecer los valores del host",
       "saveFailed": "No se pudieron guardar los valores del proyecto. Comprueba la conexión y actualiza el runtime del proyecto si hace falta.",
       "keywords": "agente modelo razonamiento esfuerzo cuenta predeterminado abrir como chat terminal superficie"
+    },
+    "heavyRunHostDefault": {
+      "label": "Ejecutar trabajo pesado en",
+      "description": "Host al que van los nuevos espacios de trabajo y los comandos pesados cuando un proyecto no tiene su propio host en «Ejecutar en». «Automático» sigue eligiendo por proyecto.",
+      "automatic": "Automático"
+    },
+    "runHost": {
+      "staleSaved": "{{value0}} ya no ejecuta trabajo pesado, así que se usa {{value1}}."
+    },
+    "projectRunHost": {
+      "useGlobal": "Usar el valor global ({{value0}})",
+      "label": "Ejecutar en",
+      "description": "Host donde se crean y ejecutan los nuevos espacios de trabajo de este proyecto. Aún puedes elegir otro host al crear uno."
     },
     "integrations": {
       "gitea": {
@@ -24289,13 +24295,14 @@
         "questionNotSentDetail": "Tu pregunta sigue en este chat. Vuelve a enviar /btw para reintentarlo.",
         "questionUnconfirmed": "{{agent}} no pudo confirmar que el chat lateral recibiera tu pregunta",
         "questionUnconfirmedDetail": "Revisa el chat lateral antes de volver a preguntar. Tu pregunta sigue en este chat.",
-        "hideEarlier": "Ocultar mensajes anteriores de {{name}}",
-        "showEarlier": "Mostrar mensajes anteriores de {{name}}",
-        "showEarlierCount": "Mostrar mensajes anteriores de {{name}} ({{total}})",
-        "moveToCenter": "Mover al centro",
-        "moveToRightPanel": "Mover al panel derecho",
+        "titleUnnamed": "Chat lateral",
         "title": "Chat lateral · {{name}}",
-        "titleUnnamed": "Chat lateral"
+        "moveToRightPanel": "Mover al panel derecho",
+        "moveToCenter": "Mover al centro",
+        "showEarlierCount": "Mostrar mensajes anteriores de {{name}} ({{total}})",
+        "showEarlier": "Mostrar mensajes anteriores de {{name}}",
+        "hideEarlier": "Ocultar mensajes anteriores de {{name}}",
+        "pendingSwitch": "Los chats laterales usan {{target}}. Vuelve a ese agente o envía primero un mensaje normal para cambiar de agente."
       },
       "urlRequest": {
         "title": "Inicio de sesión solicitado",
@@ -24828,6 +24835,17 @@
         "checking": "Comprobando…",
         "notAvailable": "No disponible para este chat"
       },
+      "account": {
+        "followHost": "Cuenta seleccionada",
+        "title": "Cuenta",
+        "locked": "Este chat mantiene la cuenta con la que empezó.",
+        "changeFailed": "No se pudo cambiar la cuenta.",
+        "serverOld": "Este servidor tiene una versión antigua, así que {{agent}} se ejecuta en {{account}}. Actualízalo para elegir otra cuenta.",
+        "notReady": "Podrás elegir la cuenta cuando el chat esté listo.",
+        "loading": "Cargando cuentas…",
+        "loadFailed": "No se pudieron cargar las cuentas.",
+        "unavailable": "Cuenta no disponible"
+      },
       "agentSwitch": {
         "hostAccount": "Cuenta del host",
         "stopAndSwitch": "Detener y cambiar",
@@ -24847,17 +24865,6 @@
         "refusedTurnRunning": "El agente sigue respondiendo, así que el chat no se cambió. ¿Detener el turno y continuar en {{target}}?",
         "agyEveryChat": "Cambia todos los chats de Antigravity",
         "backAt": "vuelve {{time}}"
-      },
-      "account": {
-        "followHost": "Cuenta seleccionada",
-        "title": "Cuenta",
-        "locked": "Este chat mantiene la cuenta con la que empezó.",
-        "changeFailed": "No se pudo cambiar la cuenta.",
-        "serverOld": "Este servidor tiene una versión antigua, así que {{agent}} se ejecuta en {{account}}. Actualízalo para elegir otra cuenta.",
-        "notReady": "Podrás elegir la cuenta cuando el chat esté listo.",
-        "loading": "Cargando cuentas…",
-        "loadFailed": "No se pudieron cargar las cuentas.",
-        "unavailable": "Cuenta no disponible"
       },
       "reply": {
         "action": "Responder",
@@ -25065,17 +25072,6 @@
         "phasePosition": "Fase {{position}}/{{phases}}",
         "notListed": "{{count}} más sin mostrar"
       },
-      "switcherMenu": {
-        "search": "Buscar modelos, cuentas y agentes",
-        "noResults": "Nada coincide con la búsqueda.",
-        "models": "Modelos",
-        "accounts": "Cuentas"
-      },
-      "cloudWorkers": {
-        "updateFailed": "No se pudieron cambiar los workers en la nube de este chat. Inténtalo de nuevo.",
-        "title": "Workers en la nube",
-        "description": "Este agente puede enviar tareas largas o pesadas a la nube de {{agent}} y seguir trabajando aquí."
-      },
       "runLocation": {
         "title": "Dónde se ejecuta este chat",
         "local": "Local",
@@ -25086,6 +25082,17 @@
         "moveFailed": "No se pudo cambiar dónde se ejecuta este chat. Inténtalo de nuevo.",
         "localWithCloudWorkers": "Local + nube",
         "cloudWorkersOnHint": "Dónde se ejecuta este chat. Los workers en la nube están activados."
+      },
+      "cloudWorkers": {
+        "updateFailed": "No se pudieron cambiar los workers en la nube de este chat. Inténtalo de nuevo.",
+        "title": "Workers en la nube",
+        "description": "Este agente puede enviar tareas largas o pesadas a la nube de {{agent}} y seguir trabajando aquí."
+      },
+      "switcherMenu": {
+        "search": "Buscar modelos, cuentas y agentes",
+        "noResults": "Nada coincide con la búsqueda.",
+        "models": "Modelos",
+        "accounts": "Cuentas"
       },
       "movedProjectChat": {
         "text": "Este proyecto se movió al host {{distro}}, así que los chats nuevos empiezan allí.",
@@ -26882,24 +26889,6 @@
         "removeSentNotes": "Quitar"
       }
     },
-    "rightSidebar": {
-      "sideChat": {
-        "tab": "Chat lateral",
-        "close": "Cerrar {{name}}",
-        "new": "Nuevo chat lateral",
-        "newShort": "Nuevo",
-        "starting": "Iniciando…",
-        "prompt": "Haz una pregunta aparte en una copia de «{{name}}». El chat sigue su curso.",
-        "slashHint": "También puedes escribir /side en el chat.",
-        "noSource": "Abre un chat en este espacio de trabajo para hacerle una pregunta aparte.",
-        "cannotFork": "Este chat no puede iniciar chats laterales.",
-        "startFailed": "El chat lateral no se inició. Inténtalo de nuevo."
-      }
-    },
-    "agent-session-continuation": {
-      "createWorkspaceFetchFailed": "No se pudo obtener {{value0}} de GitHub. Comprueba la conexión e inténtalo de nuevo.",
-      "createWorkspaceFailed": "No se pudo crear el espacio de trabajo {{value0}} en este host. Inténtalo de nuevo."
-    },
     "status-bar": {
       "usage": {
         "accounts": {
@@ -26961,6 +26950,24 @@
           "reorderRowHint": "Arrastra para reordenar o pulsa Alt+Arriba / Alt+Abajo",
           "reorderChipHint": "Arrastra para reordenar o pulsa Alt+Izquierda / Alt+Derecha"
         }
+      }
+    },
+    "agent-session-continuation": {
+      "createWorkspaceFetchFailed": "No se pudo obtener {{value0}} de GitHub. Comprueba la conexión e inténtalo de nuevo.",
+      "createWorkspaceFailed": "No se pudo crear el espacio de trabajo {{value0}} en este host. Inténtalo de nuevo."
+    },
+    "rightSidebar": {
+      "sideChat": {
+        "tab": "Chat lateral",
+        "close": "Cerrar {{name}}",
+        "new": "Nuevo chat lateral",
+        "newShort": "Nuevo",
+        "starting": "Iniciando…",
+        "prompt": "Haz una pregunta aparte en una copia de «{{name}}». El chat sigue su curso.",
+        "slashHint": "También puedes escribir /side en el chat.",
+        "noSource": "Abre un chat en este espacio de trabajo para hacerle una pregunta aparte.",
+        "cannotFork": "Este chat no puede iniciar chats laterales.",
+        "startFailed": "El chat lateral no se inició. Inténtalo de nuevo."
       }
     },
     "paneResize": {
@@ -36848,6 +36855,8 @@
         "groupsHeading": "Grupos de {{service}}",
         "addPeopleOrGroups": "Agregar personas o grupos",
         "noMatchWithGroups": "Ningún grupo ni persona coincide con «{{query}}»",
+        "noMatchColleaguesDetail": "Aquí aparecen los grupos a los que pertenece {{name}} y las personas que puede buscar en {{org}}.",
+        "findColleagues": "Para encontrar a cualquier colega por su nombre, <permissions>permite que esta aplicación busque personas</permissions>",
         "noMatchWithGroupsDetail": "Aquí aparecen los grupos a los que pertenece {{name}} y las personas que ha visto en {{org}}.",
         "outsidersWithGroups": "A las demás personas de {{org}} que no pertenecen a {{groups}} se les indica que solo el propietario y las personas invitadas pueden preguntar.",
         "groupNoteOne": "Los miembros de {{groups}} pueden preguntar a {{name}} mencionándolo con @ en ese grupo. No pueden enviarle mensajes directos ni aprobar acciones.",
@@ -38428,34 +38437,10 @@
     "message": "{{setting}}: valor predeterminado restablecido",
     "undo": "Deshacer"
   },
-  "cloudRunResult": {
-    "bring": "Traer resultado",
-    "apply": "Aplicar cambios",
-    "viewDiff": "Ver diff",
-    "openSession": "Abrir en claude.ai/code",
-    "cantRead": "No se puede leer",
-    "failed": "No se pudo traer el resultado.",
-    "ready": "Resultado comprobado, listo para traerlo a {{computer}}",
-    "readyBody_one": "{{count}} archivo, +{{added}} −{{removed}}. Se aplica sin conflictos en {{workspace}}.",
-    "readyBody_other": "{{count}} archivos, +{{added}} −{{removed}}. Se aplica sin conflictos en {{workspace}}.",
-    "readyBody_many": "{{count}} archivos, +{{added}} −{{removed}}. Se aplica sin conflictos en {{workspace}}.",
-    "applied": "Cambios aplicados en {{workspace}}",
-    "appliedBody_one": "{{count}} archivo, +{{added}} −{{removed}}.",
-    "appliedBody_other": "{{count}} archivos, +{{added}} −{{removed}}.",
-    "appliedBody_many": "{{count}} archivos, +{{added}} −{{removed}}.",
-    "notBrought": "El resultado no se trajo a {{computer}}",
-    "notCloudChat": "Este chat no se ejecuta en la nube.",
-    "stillWorking": "Claude sigue trabajando. Trae el resultado cuando termine.",
-    "noChanges": "No hay nada nuevo que traer.",
-    "unreadable": "Orca no pudo leer el resultado. Revisa la sesión y tu conexión, o pide a Claude que lo vuelva a informar.",
-    "accountChanged": "Este equipo no ha iniciado sesión en la cuenta que comenzó esta sesión. Vuelve a iniciar sesión en ella.",
-    "tooLarge": "El parche tiene {{size}} bytes, más de lo que Orca puede leer completo. Obtén los cambios desde la sesión.",
-    "unsafe": "El resultado tiene un enlace, un submódulo o una ruta dentro de .git o fuera del espacio de trabajo: {{paths}}",
-    "doesNotApply": "Los cambios no se aplican a este espacio de trabajo. Puede haber avanzado desde que comenzó la sesión.",
-    "resultChanged": "Este no es el resultado que informó Claude ni el que viste. Tráelo de nuevo o revisa la sesión.",
-    "patchInTheWay": "Estos archivos tienen cambios sin confirmar aquí y el resultado también los modifica: {{paths}}. Si los enviaste con la copia, el resultado ya incluye esas ediciones: guárdalas con stash y tráelo de nuevo.",
-    "branchUncommitted": "Este espacio de trabajo tiene cambios sin confirmar: {{paths}}. La rama se descargó como {{branch}}. Confírmalos o guárdalos con stash, o fusiona la rama tú.",
-    "branchOwnWork": "Este espacio de trabajo tiene commits o archivos propios que la rama no tiene. La rama se descargó como {{branch}} para que la fusiones."
+  "cloudRunWorker": {
+    "perChatTitle": "Workers en la nube por chat",
+    "perChatDescription": "Define cuántos workers en la nube puede ejecutar un chat a la vez.",
+    "followedAfterRestart": "Orca se reinició. Está leyendo de nuevo esta sesión en la nube y no le envió nada."
   },
   "cloudRunStart": {
     "mismatchTitle": "Este proyecto se ejecuta con {{account}}",
@@ -38497,10 +38482,34 @@
     "turnOff": "Desactivar",
     "noFiles": "Los chats en la nube aún no pueden abrir archivos ni imágenes de este equipo. Quítalos y vuelve a enviar."
   },
-  "cloudRunWorker": {
-    "perChatTitle": "Workers en la nube por chat",
-    "perChatDescription": "Define cuántos workers en la nube puede ejecutar un chat a la vez.",
-    "followedAfterRestart": "Orca se reinició. Está leyendo de nuevo esta sesión en la nube y no le envió nada."
+  "cloudRunResult": {
+    "bring": "Traer resultado",
+    "apply": "Aplicar cambios",
+    "viewDiff": "Ver diff",
+    "openSession": "Abrir en claude.ai/code",
+    "cantRead": "No se puede leer",
+    "failed": "No se pudo traer el resultado.",
+    "ready": "Resultado comprobado, listo para traerlo a {{computer}}",
+    "readyBody_one": "{{count}} archivo, +{{added}} −{{removed}}. Se aplica sin conflictos en {{workspace}}.",
+    "readyBody_other": "{{count}} archivos, +{{added}} −{{removed}}. Se aplica sin conflictos en {{workspace}}.",
+    "readyBody_many": "{{count}} archivos, +{{added}} −{{removed}}. Se aplica sin conflictos en {{workspace}}.",
+    "applied": "Cambios aplicados en {{workspace}}",
+    "appliedBody_one": "{{count}} archivo, +{{added}} −{{removed}}.",
+    "appliedBody_other": "{{count}} archivos, +{{added}} −{{removed}}.",
+    "appliedBody_many": "{{count}} archivos, +{{added}} −{{removed}}.",
+    "notBrought": "El resultado no se trajo a {{computer}}",
+    "notCloudChat": "Este chat no se ejecuta en la nube.",
+    "stillWorking": "Claude sigue trabajando. Trae el resultado cuando termine.",
+    "noChanges": "No hay nada nuevo que traer.",
+    "unreadable": "Orca no pudo leer el resultado. Revisa la sesión y tu conexión, o pide a Claude que lo vuelva a informar.",
+    "accountChanged": "Este equipo no ha iniciado sesión en la cuenta que comenzó esta sesión. Vuelve a iniciar sesión en ella.",
+    "tooLarge": "El parche tiene {{size}} bytes, más de lo que Orca puede leer completo. Obtén los cambios desde la sesión.",
+    "unsafe": "El resultado tiene un enlace, un submódulo o una ruta dentro de .git o fuera del espacio de trabajo: {{paths}}",
+    "doesNotApply": "Los cambios no se aplican a este espacio de trabajo. Puede haber avanzado desde que comenzó la sesión.",
+    "resultChanged": "Este no es el resultado que informó Claude ni el que viste. Tráelo de nuevo o revisa la sesión.",
+    "patchInTheWay": "Estos archivos tienen cambios sin confirmar aquí y el resultado también los modifica: {{paths}}. Si los enviaste con la copia, el resultado ya incluye esas ediciones: guárdalas con stash y tráelo de nuevo.",
+    "branchUncommitted": "Este espacio de trabajo tiene cambios sin confirmar: {{paths}}. La rama se descargó como {{branch}}. Confírmalos o guárdalos con stash, o fusiona la rama tú.",
+    "branchOwnWork": "Este espacio de trabajo tiene commits o archivos propios que la rama no tiene. La rama se descargó como {{branch}} para que la fusiones."
   },
   "wslDriveWorktreeMove": {
     "filesAndMore": "{{names}} y {{more}} más",

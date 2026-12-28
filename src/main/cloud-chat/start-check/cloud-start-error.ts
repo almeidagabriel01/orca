@@ -34,7 +34,7 @@ export async function requireCloudStart(
   worktree: string,
   account: string | undefined
 ): Promise<CloudStart> {
-  const repo = await runtime.structuredSessionLocations.repoOf(worktree)
+  const repo = await runtime.parts.chatHost.structuredSessionLocations.repoOf(worktree)
   if (!repo) {
     throw new Error('A cloud chat needs a project with a Git repository.')
   }

@@ -1,15 +1,9 @@
 import type { HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
-import type {
-  ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState,
-  ManagedDataAccountsState
-} from '#shared/agent-accounts/managed-account-types'
 import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '#shared/agent-accounts/managed-account-display-names'
 import { formatAccountsBlock, formatDataAccounts } from './account-list-format'
 import { getWslAccountTarget } from './account-wsl-location'
-import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import {
   providerAccounts,
   readAccountFlag,
@@ -25,12 +19,10 @@ async function renameAntigravityAccount(
 ): Promise<void> {
   const { client, cwd, json } = ctx
   const target = getWslAccountTarget(cwd) ?? { runtime: 'host' as const }
-  let state = (await client.call<AntigravityAccountState>('accounts.antigravityList', target))
-    .result
+  let state = (await client.call('accounts.antigravityList', target)).result
   // `system` is agy's own login; an unread one is read first (macOS may ask for keychain access).
   if (query === 'system' && state.currentAccount?.unread) {
-    state = (await client.call<AntigravityAccountState>('accounts.antigravityReadCurrent', target))
-      .result
+    state = (await client.call('accounts.antigravityReadCurrent', target)).result
   }
   const email =
     query === 'system'
@@ -54,7 +46,7 @@ async function renameAntigravityAccount(
     )
   }
   printResult(
-    await client.call<{ accountNames: unknown }>('accounts.setName', {
+    await client.call('accounts.setName', {
       provider: 'antigravity',
       email,
       name
@@ -90,10 +82,10 @@ export async function renameAgentAccount(ctx: HandlerContext): Promise<void> {
   const { client, json } = ctx
   if (agent === 'claude' || agent === 'codex') {
     const method = agent === 'claude' ? 'accounts.renameClaude' : 'accounts.renameCodex'
-    const response = await client.call<ClaudeRateLimitAccountsState | CodexRateLimitAccountsState>(
-      method,
-      { accountId: accountId ?? SYSTEM_DEFAULT_ACCOUNT_NAME_KEY, displayName: name }
-    )
+    const response = await client.call(method, {
+      accountId: accountId ?? SYSTEM_DEFAULT_ACCOUNT_NAME_KEY,
+      displayName: name
+    })
     printResult(response, json, (state) => formatAccountsBlock(provider.label, state))
     return
   }
@@ -105,7 +97,7 @@ export async function renameAgentAccount(ctx: HandlerContext): Promise<void> {
     )
   }
   printResult(
-    await client.call<ManagedDataAccountsState>('accounts.renameData', {
+    await client.call('accounts.renameData', {
       provider: agent,
       accountId,
       label: name

@@ -2587,12 +2587,18 @@ def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: aliv
     save(f, json.dumps(rel))
 def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else "") + (f" [CPU limitada a {j['cpuCap']:g}]" if j.get("cpuCap") else "")
 CPU_WAITS = ("cpu", "cap", "slow", "overload", "pressure")  # esperas que menos CPU em outro job resolve; vaga de e2e, trava, memória e ordem não
-def cpu_waiters(d):  # quem a cota de d ajudaria; job com prioridade só cede a outro com prioridade
-    ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
-    return [w for w in ws if (w.get("lastWait") in CPU_WAITS or w.get("lastWait") == "brake" and brake_state().get("cpuOnly")) and (is_top(w) or not is_top(d))]
 CAP_KEEPS = {*CPU_WAITS, *STARVE_CODES, "brake", "orca", "rule", "combo", "ramp", "settle", "starve", "order"}  # recurso, ou um instante entre duas esperas por ele; grupo, trava, contêiner, disco e medição não
-def cap_kept():  # um --priority espera recurso: a cota de quem já a tem fica
-    return any(w and w.get("status") == "waiting" and w.get("priority") and w.get("lastWait") in CAP_KEEPS for p in read_order() + fast_waiters() if alive(p) for w in [load(p)])
+def cap_waiters(d):  # quem espera recurso, na ordem da fila; job com prioridade só cede a outro com prioridade
+    ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
+    return [w for w in ws if w.get("lastWait") in CAP_KEEPS and (is_top(w) or not is_top(d))]
+def cpu_waiters(d):  # destes, quem a cota de d ajudaria
+    return [w for w in cap_waiters(d) if w["lastWait"] in CPU_WAITS or w["lastWait"] == "brake" and brake_state().get("cpuOnly")]
+def cpu_gap(w, run, c):  # núcleos que faltam para w entrar, pela conta da admissão; 0 ou menos: cabe
+    cpu, e = max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], est_of(w)
+    gaps = [cpu + e["cpu"] - c["maxCpu"]]
+    if is_sensitive(w) or any(is_sensitive(d) for d in run if holds_slot(d)): gaps.append(c["cpuDemand"] + e["cpu"] - c["ncpu"])
+    if w.get("lastWait") == "cap": gaps.append(cpu + job_procs(w, e["cpu"]) - slow_cpu_max())
+    return max(gaps)
 def procs_per_job():  # processos (núcleos) por comando pesado: o limite que a fila injeta e a parte da cota; 0 = pela máquina (raiz dos núcleos, no mínimo 2)
     k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(hardware()[0])))
 def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por comando; a reserva dos rápidos é o que sobra (ao menos 1 núcleo)
@@ -2666,7 +2672,7 @@ def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que 
     if not LINUX and not SD: return
     run, on, k, (least, most) = running_jobs(), tune("cpuCap"), cpu_slack(), cpu_free()
     queued = cpu_queued() or bool(critical_overload())
-    press, keep = on and queued and most < k, any(d.get("cpuCap") for d in run) and cap_kept()
+    press, c = on and queued and most < k, None
     def put(d, cores, ev, why):
         if not set_quota(d, cores): return
         with Control():
@@ -2675,9 +2681,12 @@ def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que 
         brake_log(ev, d["pid"], why, got=round(own_cpu(d), 2), **({"share": cores} if cores else {}))
     for d in run:
         cap, p, share = d.get("cpuCap"), d["pid"], cpu_share(d)
-        if not cap and not (press and not is_fast(d) and over_share(d)): continue
-        waiting = cpu_waiters(d)
+        if not cap and not (on and not is_fast(d) and over_share(d)): continue
+        keep, waiting = cap_waiters(d), cpu_waiters(d)
         if not cap and not waiting: continue
+        c = c or capacity(run)
+        lack = press or bool(on and waiting) and cpu_gap(waiting[0], run, c) > 0  # o próximo não cabe, mesmo sem fila de CPU no kernel: o vão entre as duas regras prendeu a fila por 23 min
+        if not cap and not lack: continue
         try: exempt = screen_job(d)
         except re.error: exempt = True
         if exempt:
@@ -2687,10 +2696,9 @@ def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que 
         exempt = exempt or now - (d.get("screenAt") or 0) < tune("capHoldS")  # navegador fecha e abre entre dois testes: a cota não oscila
         at = d.get("cpuCapAt") or 0; held = now - at >= tune("capHoldS")  # última mudança da cota, a saída também
         if cap:
-            if not on or exempt or not (waiting or keep): put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando CPU")
-            elif cap > share and (press and held or any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}")
-            elif held and not keep and own_cpu(d) < 0.9 * cap and (least >= 2 * k or not queued): put(d, None, "cap-end", "não usa a cota toda e sobra CPU")
-            elif held and least >= 2 * k and (new := min(cap + math.floor(least - k), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}")  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria
+            if not on or exempt or not keep: put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando CPU")
+            elif cap > share and (lack and held or any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}")
+            elif held and least >= 2 * k and (new := min(cap + math.floor(least - max([k] + [est_of(w)["cpu"] for w in keep[:1] if w["lastWait"] not in ("memory", "rule", "combo")])), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}")  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria; os núcleos do próximo da fila ficam
         elif not (exempt or not held or d.get("hold") or paused_marker(p)):
             put(d, share, "cap", f"job usa {own_cpu(d):g} núcleos, a parte dele é {share:g} ({len(waiting)} esperando CPU): CPU limitada a {share:g}")
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele

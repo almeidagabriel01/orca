@@ -44,7 +44,12 @@ export function FloatingTerminalEmptyState({
       // The panel's only pane: no card border, like one group with one pane.
       data-hide-single-pane-border=""
       data-floating-terminal-shortcut-surface=""
-      onPointerDown={onFocusPanel}
+      onPointerDown={(event) => {
+        // A press in the host picker's portaled menu also arrives here; taking focus then closes it.
+        if (event.target instanceof Node && event.currentTarget.contains(event.target)) {
+          onFocusPanel()
+        }
+      }}
     >
       <div className="flex w-[360px] flex-col items-center gap-1.5" data-floating-terminal-no-drag>
         <FloatingEmptyStateHostPicker />

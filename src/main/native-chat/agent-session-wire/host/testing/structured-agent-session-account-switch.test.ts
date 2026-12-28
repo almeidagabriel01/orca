@@ -349,13 +349,34 @@ it("moves a chat to the host's account at its next send once its project's defau
 })
 
 it.each([
-  { chat: 'whose chosen account was cleared', switching: true, first: 'a', later: undefined },
-  { chat: 'with its own account', switching: true, first: 'a', later: 'a' },
-  { chat: 'with its own account', switching: false, first: 'a', later: 'a' },
-  { chat: 'without one', switching: false, first: undefined, later: undefined }
+  {
+    chat: 'whose chosen account was cleared',
+    switching: true,
+    first: 'a',
+    hostPick: 'b',
+    ends: 'b'
+  },
+  {
+    chat: 'with its own account',
+    switching: true,
+    first: 'a',
+    later: 'a',
+    hostPick: 'b',
+    ends: 'a'
+  },
+  {
+    chat: 'with its own account',
+    switching: false,
+    first: 'a',
+    later: 'a',
+    hostPick: 'b',
+    ends: 'a'
+  },
+  { chat: 'without one, the host unchanged', switching: false, hostPick: 'a', ends: 'a' },
+  { chat: 'without one, the host moved by hand', switching: false, hostPick: 'b', ends: 'b' }
 ])(
   'after Orca restarts, settles the account of a chat $chat (automatic switching: $switching)',
-  async ({ switching, first, later }) => {
+  async ({ switching, first, later, hostPick, ends }) => {
     const { settings } = trackedSwitch()
     settings.automaticAccountSwitching = switching
     let chosen: string | undefined = first
@@ -368,8 +389,7 @@ it.each([
     })
     const conversation = chat.conversation()
     chosen = later
-    const hostMoved = first !== undefined
-    if (hostMoved) {
+    if (hostPick === 'b') {
       settings.activeClaudeManagedAccountIdsByRuntime = {
         host: 'b',
         wsl: {},
@@ -397,9 +417,8 @@ it.each([
     restarted = false
     await chat.sendOnCurrentFence()
 
-    const moves = hostMoved && later === undefined
-    expect(chat.child() === reattached).toBe(!moves)
-    expect(chat.child()?.accountHome).toEqual(home(moves ? '/homes/b' : '/homes/a'))
+    expect(chat.child() === reattached).toBe(ends === 'a')
+    expect(chat.child()?.accountHome).toEqual(home(`/homes/${ends}`))
     expect(chat.conversation()).toEqual(conversation)
     expect(store.getRecord(SESSION)).toMatchObject({
       provider: 'claude',

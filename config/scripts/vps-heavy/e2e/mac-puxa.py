@@ -72,7 +72,7 @@ def main(t):
     queued = until(lambda: sum(j["status"] == "waiting" and bool(j.get("lastWait")) for j in safe(state)) == len(ps))
     gate.close()
     ok("os 14 esperam na fila, com o Mac vazio", queued and not marks(), safe(state))
-    ok("o Mac chegou ao limite dele", until(lambda: len(on_mac()) >= 3), [(j["command"], j.get("lane")) for j in on_mac()])  # com os rápidos: nem sempre 3 pesados cabem antes de um sair
+    ok("em 1 minuto o Mac estava no limite dele", until(lambda: len(on_mac()) >= 3, 60), [(j["command"], j.get("lane")) for j in on_mac()])  # com os rápidos: nem sempre 3 pesados cabem antes de um sair
     held = lambda: sum(j["status"] == "moved" or bool((j.get("macMove") or {}).get("go")) for j in safe(state))  # no Mac, rodando ou na fila de lá, e em preparo
     done = lambda: sum(p.poll() is not None for p in ps)
     settled = lambda: len(there := safe(mac)) >= held() and all(j["status"] == "running" or j.get("lastWait") for j in there)  # tudo o que chegou lá roda ou já foi barrado

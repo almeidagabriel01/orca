@@ -3,6 +3,7 @@ import {
   isOrcaSessionId
 } from '../../../../../shared/agent-session/identity/orca-session-address'
 import type { StructuredAgentSessionRequestFailure } from '../../../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
+import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { AgentSessionJournalError } from '../../../../native-chat/agent-session-journal/writing/journal-write-guards'
 import { resolveStructuredWorkerIdentityForSession } from '../../terminal-authority/structured-sessions/structured-worker-authority'
 import { canonicalOrcaSessionId } from '../../addressing/session-lineage/canonical-orca-session-id'
@@ -146,7 +147,12 @@ export async function escalateChatWorkerError(
     if (resetsAt && resetsAt <= 8.64e15 && limit?.resetsAt === undefined) {
       limit = { continues: false, ...limit, resetsAt }
     }
-    const baseRequestError = buildChatWorkerRequestError(request, { ...error, text, detail }, limit)
+    const baseRequestError = buildChatWorkerRequestError(
+      request,
+      { ...error, text, detail },
+      limit,
+      getStructuredAgentSessionHost()?.deps.store.getRecord(request.sessionId)?.cloudRun?.account
+    )
     const retries = failure?.quotaStop?.retries
     const retry =
       quotaTurn && limit?.continues && retries?.length

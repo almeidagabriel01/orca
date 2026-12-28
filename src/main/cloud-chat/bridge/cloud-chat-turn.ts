@@ -14,6 +14,8 @@ export type CloudReadFacts = Pick<
 export type CloudSessionSeen = {
   over: 'ended' | 'stopped' | null
   result: CloudResultOutcome | null
+  /** Tasks that may still wake it. */
+  background?: number
 }
 
 /** One message sent to a vendor's cloud, and how its CLI reports back. */

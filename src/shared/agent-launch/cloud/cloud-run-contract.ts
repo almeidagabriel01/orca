@@ -9,6 +9,8 @@ export const CLOUD_CHAT_PERMISSION_MODE = 'dontAsk'
 export const CLOUD_RESULT_LABEL = 'RESULT:'
 export const CLOUD_RESULT_OUTCOMES = ['done', 'failed', 'question'] as const
 export type CloudResultOutcome = (typeof CLOUD_RESULT_OUTCOMES)[number]
+/** A session told to name an outcome at every stop names one before its background task has ended. */
+export const CLOUD_BACKGROUND_RULE = `If you stop only to wait for something you run in the background, the work isn't over: leave out the ${CLOUD_RESULT_LABEL} line, and only say what you wait for. Once it has ended and you have finished, send one new message with the line and everything you have to report under it.`
 /** The answers it offers with `RESULT: question`, as `OPTIONS: a | b`. */
 export const CLOUD_OPTIONS_LABEL = 'OPTIONS:'
 /** A session that pushed runs this last: Orca reads the branch and commit from its output. */
@@ -45,6 +47,8 @@ const CLOUD_ACCOUNT_SOURCES = ['project', 'active', 'chosen'] as const
 export type CloudRunAccount = {
   /** May be an email: never in a log, and never sent to a guest. */
   label: string
+  /** The label is no part of the email: the person's own name for it, or one of Orca's. */
+  named?: true
   /** The project's default, the account active on the computer when the run started, or, in a
    *  project without a default, another one picked for the task. */
   source: (typeof CLOUD_ACCOUNT_SOURCES)[number]
@@ -121,10 +125,10 @@ export const CLOUD_START_ERROR_CODES = [
  *  `code` as its error code and carries this as `data.problem`. */
 export type CloudStartProblem =
   /** Signed out, removed, or a route with no cloud of its own. */
-  | { code: 'cloud_account_not_connected'; account: string }
+  | { code: 'cloud_account_not_connected'; account: string; named?: true }
   /** The same folder holds another login now. */
-  | { code: 'cloud_account_changed'; account: string }
-  | { code: 'cloud_account_mismatch'; account: string; requested: string }
+  | { code: 'cloud_account_changed'; account: string; named?: true }
+  | { code: 'cloud_account_mismatch'; account: string; named?: true; requested: string }
   /** The base branch lives on another remote than `origin`, the only one the cloud uses. */
   | { code: 'cloud_origin_mismatch'; remote: string }
   /** `commits` are not on `origin`; the cloud would start from `startCommit`. */

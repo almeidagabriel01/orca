@@ -38,9 +38,11 @@ const READ_STATES = ['working', 'waiting', 'done', 'failed', 'unreadable'] as co
 function parseSeen(saved: unknown): CloudSessionSeen {
   const over = jsonField(saved, 'over')
   const result = jsonField(saved, 'result')
+  const background = jsonField(saved, 'background')
   return {
     over: over === 'ended' || over === 'stopped' ? over : null,
-    result: CLOUD_RESULT_OUTCOMES.find((outcome) => outcome === result) ?? null
+    result: CLOUD_RESULT_OUTCOMES.find((outcome) => outcome === result) ?? null,
+    ...(typeof background === 'number' ? { background } : {})
   }
 }
 

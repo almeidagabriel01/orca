@@ -1,5 +1,6 @@
 import type { CloudStartSource } from '../bridge/cloud-chat-start-source'
 import {
+  CLOUD_BACKGROUND_RULE,
   CLOUD_BRANCH_REPORT_COMMAND,
   CLOUD_OPTIONS_LABEL,
   CLOUD_RESULT_LABEL,
@@ -33,6 +34,7 @@ ${handBack(run)}
 
 Every time you stop, end with one message whose first line is exactly one of these:
 ${OUTCOME_LINES}
+${CLOUD_BACKGROUND_RULE}
 For ${CLOUD_RESULT_LABEL} question, also add one line with the choices, exactly in this form:
 ${CLOUD_OPTIONS_LABEL} first choice | second choice`
 }

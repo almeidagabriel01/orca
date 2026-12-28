@@ -243,9 +243,10 @@ describe.runIf(process.platform !== 'win32')('a turn of a Claude cloud chat', ()
   }, 60_000)
 
   it('sends nothing without the owner’s yes, and says so to the host', async () => {
-    ticket = checked({ source: 'github', commit: PUSHED })
+    ticket = checked({ source: 'github', commit: PUSHED, accountName: '"Team"' })
     await expect(turnOn('fix it', null).ended).rejects.toMatchObject({
-      code: 'cloud_copy_needs_owner'
+      code: 'cloud_copy_needs_owner',
+      message: expect.stringContaining('with this account ("Team")')
     })
     expect(calls()).toHaveLength(1)
     expect(startedFrom).toBeUndefined()

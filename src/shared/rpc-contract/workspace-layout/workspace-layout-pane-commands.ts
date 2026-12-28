@@ -17,6 +17,7 @@ export function buildWorkspaceLayoutPaneCommands() {
     type: z.literal('splitPane'),
     ...onPane,
     direction: z.enum(['horizontal', 'vertical']),
+    equalize: z.boolean().optional(),
     newLeafId: z.string().refine(isTerminalLeafId).optional()
   })
 

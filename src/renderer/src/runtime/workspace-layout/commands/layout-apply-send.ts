@@ -48,6 +48,7 @@ export type WindowLayoutCommand =
       tabId: string
       leafId: string
       direction: 'vertical' | 'horizontal'
+      equalize?: boolean
       /** A pane the window already split under its own id. */
       newLeafId?: string
     }

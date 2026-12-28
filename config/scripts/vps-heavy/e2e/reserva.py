@@ -208,15 +208,27 @@ def tests():
             Clock.t += 600; go(); assert paused(), "e só pela imunidade"
     check("a imunidade de quem acabou de voltar não segura outra entrega; a do dono, sim", immune)
 
+    def swing():  # a pausa abre a vaga, mas a memória do render segue ocupada: o motivo vai e volta, e a mesma entrega não gasta as pausas dele
+        w, g, render, wait, leave, go, meta, paused = deliveries(); a, b = wait(), wait(); g["write_order"]([str(a["pid"]), str(b["pid"])]); t0, when = Clock.t, []
+        while Clock.t - t0 < 560:
+            for t in (a, b): t["lastWait"] = "memory" if paused() else "cap"; w.put(t)
+            was = paused(); go(); m = paused()
+            if m and not was: when.append((m["delivery"], Clock.t - t0))
+            Clock.t += 5
+        assert [p for p, _ in when] == [a["pid"], b["pid"]] and meta()["pauses"] == 2, when
+        while Clock.t - t0 < 700 and not paused(): Clock.t += 5; a["lastWait"] = "cap"; w.put(a); go()
+        assert paused() and paused()["delivery"] == a["pid"], "passada a imunidade, a mesma entrega pode de novo"
+    check("motivo que vai e volta: cada entrega pausa o mesmo render uma vez por immuneS", swing)
+
     def many_deliveries():  # entregas sem parar: o render nunca fica parado além de deliveryPauseS nem mais vezes que maxPausesPerJob
         for tune, brake, limit, times in (({}, {}, 1200, 3), ({"deliveryPauseS": 300}, {}, 300, 3), ({"deliveryPauseS": 300}, {"maxPausesPerJob": 99}, 300, 99), ({}, {"maxPausesPerJob": 1}, 1200, 1)):
             for each in (20, 90, 5000):
                 w, g, render, wait, leave, go, meta, paused = deliveries(tune, brake); t0, stopped, count, was = Clock.t, 0, 0, None
                 t = wait(); since = Clock.t
                 while Clock.t - t0 < 4 * 3600:
-                    go(); m = paused(); count += bool(m) and m != was and not was; was = m
+                    left, was_ = g["delivery_left"](render), paused(); go(); m = paused(); assert not m or was_ or left >= g["brake_conf"](True)["pauseGapS"], left; count += bool(m) and m != was and not was; was = m
                     if m and Clock.t - m["at"] >= m["maxS"]: g["resume_job"](render["pid"], "tempo máximo pausado"); was = None  # o que o brake_pass faz
-                    if Clock.t - since >= each: leave(t); go(); was = paused(); t = wait(); since = Clock.t
+                    if Clock.t - since >= each: leave(t); go(); was = paused(); t = wait(); since = Clock.t  # outra entrega
                     Clock.t += 5; stopped += 5 if paused() else 0
                 assert not paused() and 0 < stopped <= limit + 5 * count and count == meta()["pauses"] <= times, (tune, brake, each, stopped, count, meta())
     check("entregas seguidas: o render para no máximo deliveryPauseS ao todo e maxPausesPerJob vezes", many_deliveries)

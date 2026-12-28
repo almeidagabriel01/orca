@@ -2590,8 +2590,9 @@ CPU_WAITS = ("cpu", "cap", "slow", "overload", "pressure")  # esperas que menos 
 def cpu_waiters(d):  # quem a cota de d ajudaria; job com prioridade só cede a outro com prioridade
     ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
     return [w for w in ws if (w.get("lastWait") in CPU_WAITS or w.get("lastWait") == "brake" and brake_state().get("cpuOnly")) and (is_top(w) or not is_top(d))]
-def cap_kept():  # um --priority espera recurso, ou só a vaga do Orca (dura um instante entre duas esperas): a cota de quem o atrasa fica
-    return any(w and w.get("status") == "waiting" and w.get("priority") and w.get("lastWait") in {*CPU_WAITS, *STARVE_CODES, "brake", "orca"} for p in read_order() + fast_waiters() if alive(p) for w in [load(p)])
+CAP_KEEPS = {*CPU_WAITS, *STARVE_CODES, "brake", "orca", "rule", "combo", "ramp", "settle", "starve", "order"}  # recurso, ou um instante entre duas esperas por ele; grupo, trava, contêiner, disco e medição não
+def cap_kept():  # um --priority espera recurso: a cota de quem já a tem fica
+    return any(w and w.get("status") == "waiting" and w.get("priority") and w.get("lastWait") in CAP_KEEPS for p in read_order() + fast_waiters() if alive(p) for w in [load(p)])
 def procs_per_job():  # processos (núcleos) por comando pesado: o limite que a fila injeta e a parte da cota; 0 = pela máquina (raiz dos núcleos, no mínimo 2)
     k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(hardware()[0])))
 def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por comando; a reserva dos rápidos é o que sobra (ao menos 1 núcleo)
@@ -2665,7 +2666,7 @@ def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que 
     if not LINUX and not SD: return
     run, on, k, (least, most) = running_jobs(), tune("cpuCap"), cpu_slack(), cpu_free()
     queued = cpu_queued() or bool(critical_overload())
-    press = on and queued and most < k
+    press, keep = on and queued and most < k, any(d.get("cpuCap") for d in run) and cap_kept()
     def put(d, cores, ev, why):
         if not set_quota(d, cores): return
         with Control():
@@ -2686,7 +2687,6 @@ def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que 
         exempt = exempt or now - (d.get("screenAt") or 0) < tune("capHoldS")  # navegador fecha e abre entre dois testes: a cota não oscila
         at = d.get("cpuCapAt") or 0; held = now - at >= tune("capHoldS")  # última mudança da cota, a saída também
         if cap:
-            keep = cap_kept()
             if not on or exempt or not (waiting or keep): put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando CPU")
             elif cap > share and (press and held or any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}")
             elif held and not keep and own_cpu(d) < 0.9 * cap and (least >= 2 * k or not queued): put(d, None, "cap-end", "não usa a cota toda e sobra CPU")
@@ -5783,14 +5783,15 @@ def frozen_usage(m):  # o que o congelado ainda ocupa: {"memMB", "swapMB", "cont
     except (OSError, ValueError): pass
     return out
 def paused_marker(pid): return jload(f"{PAUSED}/{pid}.json", None)
-def immune(meta, owner=False):  # por immuneS ninguém o pausa de novo; a entrega --priority só respeita a volta pedida pelo dono
+def immune(meta, owner=False, delivery=None):  # por immuneS ninguém o pausa de novo, salvo outra entrega --priority; a volta pedida pelo dono vale para todas
     meta["until"] = int(time.time() + brake_conf(True)["immuneS"])
     if owner: meta["ownerUntil"] = meta["until"]
+    if delivery: meta.setdefault("deliveries", {})[str(delivery)] = meta["until"]
 def resume_job(pid, why="", owner=False):  # idempotente; chamada também por kill_tree e pela saída do wrapper
     m = paused_marker(pid)
     if not m: return False
     thaw_marker(m); rm(f"{PAUSED}/{pid}.json")  # sem Control: roda em handler de sinal e dentro de `stop`, que já o seguram
-    meta = jload(f"{META}/{pid}.json", {}); meta["pausedS"] = meta.get("pausedS", 0) + int(time.time() - m["at"]); immune(meta, owner); save(f"{META}/{pid}.json", json.dumps(meta))
+    meta = jload(f"{META}/{pid}.json", {}); meta["pausedS"] = meta.get("pausedS", 0) + int(time.time() - m["at"]); immune(meta, owner, m.get("delivery")); save(f"{META}/{pid}.json", json.dumps(meta))
     brake_log("resume", pid, why)
     return True
 def brake_log(kind, pid, why, sig=None, **facts):  # sig: os sinais do freio no momento (over, calm, pause, stall)
@@ -5828,10 +5829,11 @@ def op_guard(pid, tok):  # processo solto: descongela se o wrapper morreu ou o t
         if not alive(pid) or not is_wrapper(pid) or time.time() - m["at"] >= m["maxS"] + 30 or (m.get("for") and not alive(m["for"])):
             thaw_marker(m); rm(f"{PAUSED}/{pid}.json"); brake_log("guard-resume", pid, "wrapper morto ou tempo máximo"); continue
         time.sleep(2)
-def pausable(d, c, now, delivery=False):  # delivery: quem pede é uma entrega --priority
+def pausable(d, c, now, delivery=None):  # delivery: o pid da entrega --priority que pede
     if d.get("hold") or d.get("exclusive") or is_short(d) or is_fast(d) or d.get("priority") or is_strict(d) or strict_holds(d): return False
     meta = jload(f"{META}/{d['pid']}.json", {})
-    if paused_marker(d["pid"]) or meta.get("ownerUntil" if delivery else "until", 0) > now or meta.get("pauses", 0) >= c["maxPausesPerJob"]: return False
+    until = meta.get("until", 0) if delivery is None else max(meta.get("ownerUntil", 0), meta.get("deliveries", {}).get(str(delivery), 0))  # a mesma entrega, com o motivo indo e voltando, gastaria as pausas dele
+    if paused_marker(d["pid"]) or until > now or meta.get("pauses", 0) >= c["maxPausesPerJob"]: return False
     if group_of(d) or ext_lock(d) or d.get("docker") or d.get("dockerExec") or d.get("dedupeOf"): return False  # trava compartilhada, contêiner (banco/exec) ou seguidores
     text = job_text(d)
     if re.search(c["neverPause"], text, re.I) or (not c["pauseTests"] and tuned_rx("testRx").search(text)): return False
@@ -6051,7 +6053,7 @@ def op_prio(a):
             elif rest: die("uso: vps-heavy priority set <projeto> [--for 2h] [--pause-others]")
             pr[a[1]] = {"until": until, "pauseOthers": pause}
             for f in glob.glob(f"{META}/*.json") if pause else ():  # ordem nova do dono: vale também para quem ele retomou à mão antes
-                m = jload(f, {}); m.pop("until", None); m.pop("ownerUntil", None); save(f, json.dumps(m))
+                m = jload(f, {}); m.pop("until", None); m.pop("ownerUntil", None); m.pop("deliveries", None); save(f, json.dumps(m))
         elif a[0] == "clear" and len(a) == 2: pr.pop(a[1], None)
         elif a[0] == "clear" and len(a) == 1: pr.clear()
         else: die("uso: vps-heavy priority [ls] | set <projeto> [--for 30m|2h|1d] [--pause-others] | clear [<projeto>]")
@@ -6068,10 +6070,10 @@ TUNE_DEF.update({
 })
 DELIVERY_WAITS = ("cap", "cpu", "group", "slow", "rule", "combo", "overload", "orca")  # esperas que parar um render resolve (memória não: ela segue ocupada)
 def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - jload(f"{META}/{d['pid']}.json", {}).get("pausedS", 0)  # quanto este job ainda pode ficar parado
-def delivery_victim(d, c, now):
+def delivery_victim(d, c, now, by=0):
     text = job_text(d)  # pausable: nunca deploy, migração, teste, medição, contêiner, trava, hold, exclusivo, prioridade nem quem tem seguidor
     return bool(tune("deliveryPauseRx")) and not is_top(d) and tuned_rx("deliveryPauseRx", re.I).search(text) and not DOCKER_PAT.search(text) and not re.search(r"\b(?:psql|pg_\w+)\b", text) \
-        and delivery_left(d) >= c["pauseGapS"] and pausable(dict(d, group=""), dict(c, pauseTests=False), now, delivery=True)
+        and delivery_left(d) >= c["pauseGapS"] and pausable(dict(d, group=""), dict(c, pauseTests=False), now, by)
 def delivery_pass(run, now):  # job --priority parado por falta de máquina: pausa um render por vez; devolve quando a entrega não precisa mais
     c, mine = brake_conf(True), [(d, m) for d in run if (m := paused_marker(d["pid"]) or {}).get("delivery")]
     if any(strict_holds(d) and not is_idle(d) for d in run): return  # medição rodando: a entrega espera por ela, e soltar um render agora a estragaria
@@ -6079,7 +6081,7 @@ def delivery_pass(run, now):  # job --priority parado por falta de máquina: pau
     if tops:
         if any(now - m["at"] < c["pauseGapS"] for _, m in mine): return  # a máquina ainda não mostrou o efeito da última pausa
         for t in tops:
-            v = max((d for d in run if (t["lastWait"] != "group" or group_of(d) == group_of(t)) and delivery_victim(d, c, now)), key=lambda d: d.get("cpuNow") or 0, default=None)
+            v = max((d for d in run if (t["lastWait"] != "group" or group_of(d) == group_of(t)) and delivery_victim(d, c, now, t["pid"])), key=lambda d: d.get("cpuNow") or 0, default=None)
             if not v: continue
             most = int(delivery_left(v))
             pause_job(v, dict(c, reclaim=False), f"entrega {t['pid']} espera", "prioridade")

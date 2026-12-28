@@ -208,6 +208,14 @@ def main(t):
             queue(("cpu", 3.01)); job(me, 7.0, cpuCap=7.0, cpuCapAt=now - 100); assert go(8.9) == 7.0, "e ele cabe com a cota nova: não oscila"
             job(me, 7.0, cpuCap=7.0, cpuCapAt=now - 100); assert go(9.9) == 3.0, "deixou de caber: volta à parte"
             queue(("memory", 3.01)); limited(); assert go(8.0) == 5.0, "quem espera memória não guarda núcleo ocioso"
+            queue(("memory", 3.01), ("cpu", 5.0)); limited(); assert go(6) == 4.0 and go(7.5, 61) == 3.0 and go(6.5, 122) == 3.0, "memória na frente: os núcleos são do 1º que espera CPU, atrás dela"
+            tight = {"est": {"cpu": 4.0, "memMB": 800, "durationS": 69, "samples": 0, "sensitive": True}}
+            queue(("cpu", 4.0, tight)); limited(); d = g["capacity"]; g["capacity"] = lambda run=None: {**d(run), "cpuDemand": 9.0}
+            try: assert go(4) == 3.0, "sensível que não cabe na soma das necessidades: a cota não sobe para descer depois"
+            finally: g["capacity"] = d
+            queue(("cpu", 2.01)); job(me, 7.8); (state / "fake-load").write_text("13"); g["cpu_psi_raw"] = lambda: 50.0
+            assert go(9.9) == 3.0, "fila de CPU: a admissão arredonda os núcleos do próximo para cima, e a cota também"
+            (state / "fake-load").write_text("10"); g["cpu_psi_raw"] = lambda: 20.0
             queue(); limited(); assert go(10) is None, "a espera acabou: sai"
         finally:
             g.update(keep); (Path(g["Q"]) / "order").write_text("")
@@ -215,6 +223,24 @@ def main(t):
             for i in range(3): (JOBS / f"{9001 + i}.json").unlink(missing_ok=True)
             (state / "fake-cpu").write_text("12"); LOG.unlink(missing_ok=True)
     check("render acima da parte e o próximo sem caber: a cota entra, fica até a espera acabar e só sobe pelo que sobra", stuck)
+
+    def own_psi():  # 27/12/2026, job real: PSI da máquina 49 a 55%, a do render com cota 45 a 48%; com menos de 1,5 núcleo ocioso ela valia inteira e segurava a fila como lentidão
+        keep = {k: g[k] for k in ("running_jobs", "cpu_psi_raw")}; a, b = t / "a.scope", t / "b.scope"
+        def psi(raw, busy, **some):
+            for d, v in ((a, some.get("capped")), (b, some.get("other"))):
+                d.mkdir(exist_ok=True); f = d / "cpu.pressure"
+                if v is None: f.unlink(missing_ok=True)
+                else: f.write_text(f"some avg10={v:.2f} avg60=0.00 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+            g["cpu_psi_raw"] = lambda: raw; (state / "fake-cpu").write_text(str(busy)); return round(g["cpu_psi"](), 2)
+        one = {"status": "running", "command": "x", "startedAt": time.time() - 300, "cpuNow": 3.0}
+        g["running_jobs"] = lambda: [{**one, "pid": me, "cpuCap": 3.0, "cg": str(a)}, {**one, "pid": me + 1, "cg": str(b)}]
+        try:
+            assert psi(54.85, 11.3, capped=47.76, other=5.0) == 7.09, "a espera do job com cota não é da máquina"
+            assert psi(80.0, 11.9, capped=60.0, other=70.0) == 70.0, "disputa de verdade: vale a do job sem cota"
+            assert psi(54.85, 9.0, capped=47.76, other=30.0) == 0, "núcleos ociosos: como antes"
+            assert psi(54.85, 11.3) == 54.85, "sem a medida do escopo: vale a da máquina"
+        finally: g.update(keep); (state / "fake-cpu").write_text("12")
+    check("PSI: a espera que a cota cria é descontada também com a máquina quase cheia", own_psi)
 
     WAIT = {"lastWait": "cpu", "est": {"cpu": 3.01, "memMB": 800, "durationS": 69, "samples": 0, "sensitive": False}}
     def cap():

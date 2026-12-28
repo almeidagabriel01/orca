@@ -11,7 +11,8 @@ Estado em pasta temporária; nunca toca a fila real.
 Trabalho sem disputa = mediana de cpu×durationS das execuções rc 0 anteriores da família (senão projeto+prefixo; senão a própria linha; falha ou corte usa o menor dos dois).
 Job sensível a tempo (--sensitive-rx, ou tune sensitiveRx do script) perde mais trabalho útil com a demanda acima dos núcleos (--thrash-sensitive).
 Grava fake-cpu, fake-load (carga de 1 min ≈ demanda total; --no-fake-load desliga) e fake-brake.json. overrun_pass roda de verdade; brake_pass não (pausaria pids reais).
---quota: roda também o cpu_cap_pass; o job com cota não toma mais que ela, e quem é liberado passa um passo em "orca" (a espera da vaga do Orca) antes de começar.
+--quota: roda também o cpu_cap_pass; o job com cota não toma mais que ela, e quem é liberado passa um passo em "orca" (a espera da vaga do Orca) antes de começar. A média móvel da CPU (cpuAvgS) vale na admissão e na cota.
+Não modela: a PSI que a própria cota cria, a faixa rápida, cota que falha. Mudança em cpuFreeCores, admitPsi ou slow* não se prova aqui.
 --base N|arquivo: núcleos ocupados por quem é de fora da fila, constantes ou [[epoch, núcleos], ...] em JSON. Linha do histórico com "startedAt" antes de FROM e "simRunning": true já começa rodando."""
 import argparse, collections, json, math, os, random, statistics, sys, tempfile, types
 import pasta  # noqa: F401  apaga as pastas temporárias deste teste
@@ -102,8 +103,9 @@ def run_once(seed):
             "est": r["est"], "cpuNow": r["cpu"], "cpuS": r["cpu"] * (T0 - r["startedAt"]), "_cpu": r["cpu"], "_work": r["cpu"] * r["durationS"], "_work0": r["cpu"] * r["durationS"], "_src": ("propria", 0), "_sens": False, "_mem": r["memMB"], "_row": r}
     g["load"] = lambda p: jobs.get(str(p))
     waiting, run, ai, psi, done, waits, win = [], [j for j in jobs.values() if j["status"] == "running"], 0, 0.0, 0, [], 0
+    busy = ew = 0.0
     if A.quota:
-        g.update(alive=lambda p: True, is_wrapper=lambda p: True, set_quota=lambda d, cores: True, save_job=lambda d: None, fast_waiters=lambda: [], screen_job=lambda d: "playwright" in d["command"], prio_for=lambda cwd: None)
+        g.update(alive=lambda p: True, is_wrapper=lambda p: True, set_quota=lambda d, cores: True, save_job=lambda d: None, cpu_real=lambda: max(busy, ew), cpu_free=lambda: (A.ncpu - max(busy, ew), A.ncpu - min(busy, ew)), fast_waiters=lambda: [], screen_job=lambda d: "playwright" in d["command"], prio_for=lambda cwd: None)
     tend = T0 + A.hours * 3600 / A.compress  # fim das chegadas: vazão sem a cauda final
     over = {1.0: 0, 1.25: 0}; peak = ticks = 0; util = utilT = 0; dt = A.dt; pidx = {}
     lvl = lambda spec: rnd.uniform(*map(float, spec.split(",")))
@@ -132,6 +134,7 @@ def run_once(seed):
             tot = dem + next((c for t, c in reversed(BASE) if t <= clock[0]), BASE[0][1])
             frac, eff = (min(1.0, A.ncpu / tot) if tot else 1.0), 1 / (1 + A.thrash * max(0.0, tot / A.ncpu - 1))
             busy = min(A.ncpu, tot); psi_now = min(100, max(0, 100 * (tot / A.ncpu - 0.7) / 0.4))
+        ew = busy if clock[0] == T0 else ew + (busy - ew) * (1 - math.exp(-dt / g["tune"]("cpuAvgS")))
         sens = 1 / (1 + A.thrash_sensitive * max(0.0, tot / A.ncpu - 1))
         for j in run:  # modo noite: cpuNow é a CPU recebida; o trabalho útil desce recebido × eficiência
             got = ask(j) * frac; e_ = eff * (sens if j["_sens"] else 1.0)

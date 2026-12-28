@@ -26,7 +26,7 @@ import { composerAccountView, type ComposerAccountView } from './native-chat-com
 import { useHostChatAccounts } from './use-host-chat-accounts'
 import { useNativeChatAccountPick } from './use-native-chat-account-pick'
 
-const LISTED_AGENTS = ['antigravity', 'opencode', 'devin']
+const LISTED_AGENTS = ['antigravity', 'opencode', 'devin', 'muse']
 
 /** The account half of the composer's one agent, account and model button. */
 export type NativeChatComposerAccount = {

@@ -31,10 +31,12 @@ import { UsageHeaderRefreshButton, UsageOptionsMenu } from './UsageOptionsMenu'
 import type { UsageMachineView } from './use-usage-host-options'
 import { UsageMachineSwitcher } from './UsageMachineSwitcher'
 import type { UsageAgentSession } from './usage-account-sessions'
-
 import { UsageRow } from './UsageRosterRow'
+import { UsageRosterRest } from './UsageRosterSkeleton'
+import { useUsageRosterSwitch, type UsageRosterLoading } from './use-usage-roster-switch'
 
 type ProviderId = ProviderRateLimits['provider']
+const NOT_LOADING: UsageRosterLoading = { isLoading: false, waiting: [] }
 
 /** Render one usage row per provider; hosts can wrap rows with account controls or detail menus. */
 export function UsageRosterPanel({
@@ -59,6 +61,7 @@ export function UsageRosterPanel({
   onUsageDetails,
   actionsAvailable = true,
   machine,
+  loading = NOT_LOADING,
   renderRow,
   sessionsForRow
 }: {
@@ -67,6 +70,7 @@ export function UsageRosterPanel({
   accountRows?: readonly UsageRowChip[]
   display: UsagePercentageDisplay
   machine?: UsageMachineView
+  loading?: UsageRosterLoading
   statusBarUsageMode: StatusBarUsageMode
   /** Present where saved accounts could add chips to the row. */
   usageAccounts?: StatusBarUsageAccounts
@@ -190,7 +194,7 @@ export function UsageRosterPanel({
     const rowNode = buildRow()
     if (showSignInAction) {
       return (
-        <React.Fragment key={key}>
+        <div key={key} data-usage-roster-row={key}>
           {groupRule}
           <DropdownMenuItem
             onSelect={() => onSignIn(p.provider)}
@@ -198,12 +202,12 @@ export function UsageRosterPanel({
           >
             {rowNode}
           </DropdownMenuItem>
-        </React.Fragment>
+        </div>
       )
     }
     const custom = actionsAvailable ? renderRow?.(raw.p, rowNode, raw, buildRow) : null
     return (
-      <React.Fragment key={key}>
+      <div key={key} data-usage-roster-row={key}>
         {groupRule}
         {custom ? (
           <UsageProviderRefreshContext.Provider value={refreshContext}>
@@ -219,9 +223,16 @@ export function UsageRosterPanel({
             {rowNode}
           </DropdownMenuItem>
         )}
-      </React.Fragment>
+      </div>
     )
   }
+
+  const { bodyRef, beforeChange, waitingRows } = useUsageRosterSwitch({
+    loading,
+    rowCount: sorted.length,
+    mode: statusBarUsageMode,
+    machineKey: `${machine?.pickedHostId}|${machine?.shownHostId}`
+  })
 
   const showMachineSwitcher =
     machine !== undefined && (machine.hasOtherMachines || machine.pickedHostId !== null)
@@ -234,7 +245,7 @@ export function UsageRosterPanel({
             {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
           </span>
           {showMachineSwitcher && machine ? (
-            <UsageMachineSwitcher machine={machine} />
+            <UsageMachineSwitcher machine={machine} onBeforeChange={beforeChange} />
           ) : (
             <span className="truncate text-[11px]">
               · {t('auto.components.status.bar.UsageRosterPanel.allAgents', 'all agents')}
@@ -268,18 +279,37 @@ export function UsageRosterPanel({
         {...(usageWindows && onUsageWindowsChange ? { usageWindows, onUsageWindowsChange } : {})}
       />
       <div className="border-t border-border/70" />
-      {canReorder ? (
-        <SortableUsageRosterList
-          keys={visibleOrderKeys}
-          onReorder={handleReorder}
-          onMoveByOffset={handleMoveByOffset}
-          renderItem={(_key, index, control) =>
-            renderRosterEntry(sorted[index]!, index, control?.grip)
-          }
+      {/* Outside the busy body, which may hold back what it contains. */}
+      <span role="status" className="sr-only">
+        {loading.isLoading
+          ? t('auto.components.status.bar.UsageRosterPanel.loadingUsage', 'Loading usage…')
+          : null}
+      </span>
+      <div
+        ref={bodyRef}
+        data-usage-roster-body=""
+        aria-busy={loading.isLoading}
+        className="overflow-hidden [interpolate-size:allow-keywords]"
+      >
+        {canReorder ? (
+          <SortableUsageRosterList
+            keys={visibleOrderKeys}
+            onReorder={handleReorder}
+            onMoveByOffset={handleMoveByOffset}
+            renderItem={(_key, index, control) =>
+              renderRosterEntry(sorted[index]!, index, control?.grip)
+            }
+          />
+        ) : (
+          sorted.map((entry, index) => renderRosterEntry(entry, index))
+        )}
+        <UsageRosterRest
+          isLoading={loading.isLoading}
+          isEmpty={sorted.length === 0}
+          rows={waitingRows}
+          mode={statusBarUsageMode}
         />
-      ) : (
-        sorted.map((entry, index) => renderRosterEntry(entry, index))
-      )}
+      </div>
       <div className="border-t border-border/70" />
       <DropdownMenuItem
         disabled={!actionsAvailable}

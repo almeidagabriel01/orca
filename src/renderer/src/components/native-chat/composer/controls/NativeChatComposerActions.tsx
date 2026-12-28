@@ -1,3 +1,4 @@
+import type { NativeChatLaunchToolbar } from '../native-chat-composer-types'
 import { NativeChatComposerDraftNotSavedIcon } from '../../drafts/NativeChatComposerDraftNotSavedIcon'
 import { NativeChatRoomContext } from '../../native-chat-room-context'
 import { memo, useContext } from 'react'
@@ -20,6 +21,7 @@ import {
   NativeChatComposerToolbar,
   type NativeChatComposerControl
 } from './NativeChatComposerToolbar'
+import type { NativeChatSessionOptionPickersProps } from '@/components/native-chat/session/options/controls/NativeChatSessionOptionPickers'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerPermissionPicker } from '../../session/options/controls/NativeChatPermissionModePicker'
 import { NativeChatComposerModelMenu } from './NativeChatComposerModelMenu'
@@ -68,6 +70,7 @@ export type NativeChatComposerActionsProps = {
   steerInterrupts?: boolean
   onSteerPreview?: () => void
   onStop?: () => void
+  stepEffortRef?: NativeChatSessionOptionPickersProps['stepEffortRef']
   sessionOptionsSurface: SessionOptionsSurface | null
   sessionOptionsSnapshot: SessionOptionDescriptor[]
   sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
@@ -81,8 +84,8 @@ export type NativeChatComposerActionsProps = {
   agent?: string
   /** The account the chat runs on; absent for a composer with no chat of its own. */
   chatAccount?: NativeChatAccountControl
-  /** A launch prompt: dictation is its only control; launching is the panel's. */
-  launchPrompt?: boolean
+  /** A launch prompt: dictation is its only control, or the page's own row; launching is the panel's. */
+  launchPrompt?: boolean | NativeChatLaunchToolbar
 }
 
 // Memoized: typing re-renders the composer per keystroke, and these controls rarely change with it.
@@ -110,6 +113,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   steerInterrupts = false,
   onSteerPreview,
   onStop,
+  stepEffortRef,
   sessionOptionsSurface,
   sessionOptionsSnapshot,
   sessionOptionsPickerRequest,
@@ -248,6 +252,24 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       onHoldEnd={onDictationHoldEnd}
     />
   )
+  if (typeof launchPrompt === 'object') {
+    return (
+      <NativeChatComposerToolbar
+        left={[
+          {
+            id: 'attach',
+            content: launchPrompt.attach?.({ disabled: attachDisabled, onAttach }) ?? attach
+          }
+        ]}
+        focusComposer={focusComposer}
+        right={[
+          { id: 'agent', content: launchPrompt.agent },
+          { id: 'dictation', priority: 2, content: dictation }
+        ]}
+        primary={launchPrompt.primary}
+      />
+    )
+  }
   if (launchPrompt) {
     return <div className="flex items-center text-muted-foreground">{dictation}</div>
   }
@@ -318,6 +340,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       content: (
         <NativeChatComposerModelMenu
           chatAccount={chatAccount}
+          stepEffortRef={stepEffortRef}
           surface={sessionOptionsSurface}
           snapshot={sessionOptionsSnapshot}
           isWorking={isWorking}

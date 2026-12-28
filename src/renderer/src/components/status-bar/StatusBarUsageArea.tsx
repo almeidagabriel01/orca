@@ -1,7 +1,7 @@
 import { USAGE_POPOVER_COLLISION_PADDING } from './usage/usage-popover-collision-padding'
 import React, { useId, useMemo, useRef } from 'react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -35,6 +35,8 @@ import { UsageUnitLabel, usageChipShowsPercentage } from './usage/usage-unit-lab
 import { sortUsageRosterProviders } from './usage/usage-headline-sections'
 import { useResetExpiryClock } from './usage/useResetCountdownClock'
 import { usageResetTimes } from '../../../../shared/agent-usage/rate-limits/without-reset-windows'
+import { useWaitingUsageRows, withUnreadChipWidths } from './usage/usage-row-shape'
+import { UsageWaitingChip } from './usage/UsageRosterSkeleton'
 import { usageAfterReset } from '../../../../shared/agent-usage/display/usage-after-reset'
 import type { useStatusBarController } from './composition/use-status-bar-controller'
 import { getUsageOwnerHostScope } from './usage/use-owner-usage-rate-limits'
@@ -55,6 +57,70 @@ const StatusBarUsageMenuPanel = lazyWithPreload(
     })),
   { reloadKey: 'status-bar-usage-menu', canRecover: () => false }
 )
+
+function UsageRosterChunkFallback({
+  rowCount,
+  compact
+}: {
+  rowCount: number
+  compact: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div aria-busy="true" className="w-full text-xs">
+      <span role="status" className="sr-only">
+        {t('auto.components.status.bar.UsageRosterPanel.loadingUsage', 'Loading usage…')}
+      </span>
+      <div aria-hidden="true" className="animate-pulse motion-reduce:animate-none">
+        <div className="flex items-center justify-between gap-2 px-3.5 pb-2 pt-3">
+          <div className="flex items-center gap-1.5">
+            <div className="h-4 w-12 rounded bg-muted-foreground/15" />
+            <div className="h-3 w-16 rounded bg-muted-foreground/15" />
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="size-5 rounded bg-muted-foreground/15" />
+            <div className="size-5 rounded bg-muted-foreground/15" />
+          </div>
+        </div>
+        <div className="border-t border-border/70" />
+        <div>
+          {Array.from({ length: rowCount }, (_, index) => (
+            <div key={index} className="flex flex-col gap-1 px-3.5 py-2.5">
+              <div className="flex items-center gap-2.5">
+                <span className="size-5 shrink-0 rounded-md bg-muted-foreground/15" />
+                <span className="h-3 w-20 rounded bg-muted-foreground/15" />
+                {compact ? (
+                  <span className="ml-auto flex items-center gap-2">
+                    <span className="h-2 w-7 rounded bg-muted-foreground/15" />
+                    <span className="h-[5px] w-[30px] rounded-full bg-muted-foreground/15" />
+                    <span className="h-2.5 w-7 rounded bg-muted-foreground/15" />
+                  </span>
+                ) : (
+                  <span className="h-2.5 w-16 rounded bg-muted-foreground/15" />
+                )}
+              </div>
+              {compact ? null : (
+                <div className="flex h-4 items-center gap-2.5 pl-[30px]">
+                  <span className="h-2 w-16 rounded bg-muted-foreground/15" />
+                  <span className="h-2 w-16 rounded bg-muted-foreground/15" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-border/70" />
+        <div className="flex items-center justify-between px-3.5 py-2.5">
+          <div className="h-3.5 w-32 rounded bg-muted-foreground/15" />
+          <div className="size-3.5 rounded bg-muted-foreground/15" />
+        </div>
+        <div className="flex items-center justify-between px-3.5 py-2.5">
+          <div className="h-3.5 w-28 rounded bg-muted-foreground/15" />
+          <div className="size-3.5 rounded bg-muted-foreground/15" />
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function UsageNotices(p: {
   off: boolean
@@ -79,8 +145,9 @@ export function StatusBarUsageArea({
   menu?: StatusBarController
 }): React.JSX.Element {
   const t = useTranslate()
-  const [usageAreaRef, usageWidths] = useUsageRowWidths()
+  const [usageAreaRef, measuredWidths] = useUsageRowWidths()
   const {
+    answeredUsageProviders: readings,
     anyFetching,
     anyVisible,
     hasVisibleUsageMeters,
@@ -89,13 +156,13 @@ export function StatusBarUsageArea({
     nineRouter,
     localRosters,
     remoteOwner,
-    rosterProviders: readings,
     usageChips: chipReadings,
     statusBarUsageWindows,
     statusBarUsageOrder,
     setStatusBarUsageOrder,
     showEmptyUsageCta,
     statusBarUsageMode,
+    usageLoading,
     usageSurface,
     usagePercentageDisplay
   } = view
@@ -114,12 +181,7 @@ export function StatusBarUsageArea({
   )
   const levelMode = (level: number) =>
     USAGE_ROW_LEVELS[level]?.tightestOnly ? 'compact' : statusBarUsageMode
-  // Why this order: chips fold from the end, so other accounts give way before any provider's selected one.
-  const foldOrder = [
-    ...usageChips.filter((chip) => chip.accountLabel === undefined || chip.selected),
-    ...usageChips.filter((chip) => chip.accountLabel !== undefined && !chip.selected)
-  ]
-  const chipFacts: UsageChipFacts[] = foldOrder.map(({ id, p }) => ({
+  const chipFacts: UsageChipFacts[] = usageChips.map(({ id, p }) => ({
     id,
     urgent: isUsageUrgent(p),
     percentage: [
@@ -128,13 +190,26 @@ export function StatusBarUsageArea({
       usageChipShowsPercentage(p, levelMode(2), t)
     ]
   }))
+  const waiting = useWaitingUsageRows(usageChips, chipFacts, view)
+  const otherAccountIds = usageChips
+    .filter((chip) => chip.accountLabel !== undefined && !chip.selected)
+    .map((chip) => chip.id)
+  // Why this order: chips fold from the end, so other accounts give way before any provider's selected one.
+  const allChips = [
+    ...chipFacts.filter((chip) => !otherAccountIds.includes(chip.id)),
+    ...chipFacts.filter((chip) => otherAccountIds.includes(chip.id)),
+    ...waiting.map((row) => row.chip)
+  ]
+  const usageWidths = measuredWidths && withUnreadChipWidths(measuredWidths, waiting)
   const usageLayout: UsageRowLayout = usageWidths
-    ? chooseUsageRowLayout(usageWidths, chipFacts)
+    ? chooseUsageRowLayout(usageWidths, allChips)
     : { level: 0, collapsed: [] }
   const usageMode = levelMode(usageLayout.level)
   const usageCompact = USAGE_ROW_LEVELS[usageLayout.level]?.compact ?? false
   const shownChips = usageChips.filter((chip) => !usageLayout.collapsed.includes(chip.id))
   const hiddenChips = usageChips.filter((chip) => usageLayout.collapsed.includes(chip.id))
+  const shownWaiting = waiting.filter((row) => !usageLayout.collapsed.includes(row.chip.id))
+  const hiddenWaiting = waiting.filter((row) => usageLayout.collapsed.includes(row.chip.id))
   const shownChipOrderKeys = shownChips.map(getUsageChipOrderKey)
   const chipReorder = useUsageChipStripReorder({
     allKeys: usageChips.map(getUsageChipOrderKey),
@@ -143,7 +218,9 @@ export function StatusBarUsageArea({
     menuOpen: usageMenuOpen,
     onMenuOpenChange: (open) => menu?.handleUsageMenuOpenChange(open)
   })
-  const showUnitLabel = shownChips.some(({ p }) => usageChipShowsPercentage(p, usageMode, t))
+  const showUnitLabel =
+    shownChips.some(({ p }) => usageChipShowsPercentage(p, usageMode, t)) ||
+    shownWaiting.some((row) => row.chip.percentage[usageLayout.level])
   // Why: chips show errors as bare alerts, so the menu button carries their messages for keyboard users.
   const alertDescriptionId = useId()
   const alertDescription = rosterProviders
@@ -172,7 +249,7 @@ export function StatusBarUsageArea({
       data-usage-area=""
       className={cn(
         'relative flex flex-1 items-center overflow-clip [overflow-clip-margin:3px] text-[11px]',
-        hasVisibleUsageMeters ? 'min-w-16' : 'min-w-0'
+        usageSurface === 'menu' ? 'min-w-16' : 'min-w-0'
       )}
     >
       <div
@@ -216,7 +293,7 @@ export function StatusBarUsageArea({
                   ) : null}
                   {showUnitLabel ? <UsageUnitLabel display={usagePercentageDisplay} /> : null}
                   {/* A picked machine with no usage still needs something to click. */}
-                  {rosterProviders.length === 0 ? (
+                  {allChips.length === 0 ? (
                     <span className="text-muted-foreground">
                       {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
                     </span>
@@ -246,10 +323,19 @@ export function StatusBarUsageArea({
                       )
                     }}
                   />
-                  {hiddenChips.length > 0 ? (
+                  {shownWaiting.map((row) => (
+                    <UsageWaitingChip
+                      key={row.chip.id}
+                      shape={row}
+                      width={usageWidths?.chips[row.chip.id]?.[usageLayout.level]}
+                      compactBar={compactBar}
+                    />
+                  ))}
+                  {usageLayout.collapsed.length > 0 ? (
                     <UsageOverflowChip
                       hidden={hiddenChips}
-                      chipCount={usageChips.length}
+                      waitingNames={hiddenWaiting.map((row) => row.name)}
+                      chipCount={allChips.length}
                       display={usagePercentageDisplay}
                       hostLabel={remoteOwner?.label}
                     />
@@ -303,13 +389,15 @@ export function StatusBarUsageArea({
                     <StatusBarUsageMenuPanel.WithFallback
                       recoveryEnabled={false}
                       fallback={
-                        <div className="flex h-9 items-center justify-center text-muted-foreground">
-                          <Loader2 className="size-4 animate-spin" />
-                        </div>
+                        <UsageRosterChunkFallback
+                          rowCount={Math.max(1, allChips.length)}
+                          compact={compactBar}
+                        />
                       }
                       controller={menu}
                       sessionOwner={sessionOwner}
                       chipSessions={chipSessions}
+                      loading={{ isLoading: usageLoading, waiting }}
                     />
                   ) : null}
                 </RecoverableRenderErrorBoundary>
@@ -346,7 +434,7 @@ export function StatusBarUsageArea({
       {!menu ? (
         <UsagePreviewDescription view={view} items={rosterProviders} mode={usageMode} now={now} />
       ) : null}
-      {hasVisibleUsageMeters ? (
+      {allChips.length > 0 ? (
         // Why: every chip in every form, never shown and never changed by the layout choice.
         <div
           aria-hidden="true"
@@ -382,7 +470,7 @@ export function StatusBarUsageArea({
           <span data-measure-more="" className="inline-flex">
             <UsageOverflowChip
               hidden={[]}
-              chipCount={usageChips.length}
+              chipCount={allChips.length}
               display={usagePercentageDisplay}
             />
           </span>

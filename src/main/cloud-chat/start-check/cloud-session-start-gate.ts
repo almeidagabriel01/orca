@@ -13,7 +13,6 @@ import { errorMessage } from '#shared/errors/error-message'
 import { CLOUD_NEW_SESSION_PREFIX } from '#shared/agent-launch/cloud/cloud-read-actions'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionAdapter } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
 import {
   cloudCopyNeededPath,
@@ -24,7 +23,7 @@ import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
 import { readCloudChatThread } from '../launch/cloud-chat-thread-lookup'
 import { cloudAccountName } from './cloud-account-words'
 import { cloudRunAccountProblem } from './cloud-run-account-problem'
-import { cloudStartSource } from './cloud-start-source'
+import { cloudStartSource, type CloudStartRuntime } from './cloud-start-source'
 
 const OTHER_ACCOUNT =
   'To use another account, pick it in Settings > Projects > Agent defaults and start a new chat'
@@ -58,7 +57,7 @@ const textOf = ({ body }: Pick<Message, 'body'>): string =>
 
 /** Why `message` may not start a cloud session now; null when it may, or starts none. */
 export async function cloudSessionStartRefusal(
-  runtime: Pick<OrcaRuntimeService, 'showRepo' | 'showManagedWorktree'>,
+  runtime: CloudStartRuntime,
   sessionId: string,
   message: Pick<Message, 'body'>
 ): Promise<string | null> {
@@ -94,7 +93,7 @@ export async function cloudSessionStartRefusal(
         ? `Another account is signed in where this chat’s account was. Sign in to the account it started on (${account})`
         : `The account this chat started on (${account}) isn’t connected. ${OTHER_ACCOUNT}`
     }
-    const worktree = await runtime.showManagedWorktree(`id:${location.workspaceId}`)
+    const worktree = await runtime.parts.catalog.showManagedWorktree(`id:${location.workspaceId}`)
     // The person saw the unpushed commits when they started the chat.
     const repo = await runtime.showRepo(`id:${worktree.repoId}`)
     const checked = await cloudStartSource(

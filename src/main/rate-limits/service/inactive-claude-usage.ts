@@ -1,5 +1,5 @@
-import { isSameUsageSlot } from '../../../shared/agent-usage/rate-limits/account-usage-observations'
-import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { isSameUsageSlot } from '#shared/agent-usage/rate-limits/account-usage-observations'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
 import type { ClaudeUsageProxySettings } from '../providers/claude/claude-settings-proxy'
 import type { ActiveReadings } from './active-readings'
@@ -50,7 +50,12 @@ export class InactiveClaudeUsage {
     this.generation += 1
   }
 
-  async fetch(nativeChatPreview = false, force = false, notWithinMs?: number): Promise<void> {
+  async fetch(
+    nativeChatPreview = false,
+    force = false,
+    only?: ReadonlySet<string>,
+    notWithinMs?: number
+  ): Promise<void> {
     const { claude, gate, cycles, history, push } = this.deps
     await runInactiveClaudeAccountsCoordinator(
       {
@@ -85,6 +90,7 @@ export class InactiveClaudeUsage {
       },
       nativeChatPreview,
       force,
+      only,
       notWithinMs
     )
   }

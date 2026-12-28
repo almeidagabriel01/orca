@@ -19,6 +19,7 @@ import {
   exposeWorker,
   inspectWorkerTerminal,
   projectFleetWorker,
+  readShownWorkerStatuses,
   showContextOnlyWorker
 } from './observation/worker-observation'
 import { resolvePinnedFederatedServer } from '../../../../orchestration/legacy-remote-home/pinned-federated-server'
@@ -110,6 +111,7 @@ export const ORCHESTRATION_WORKER_CONTROL_METHODS = [
       }
       const successor = await readDispatchSuccessor(db, params.dispatch)
       const observation = await inspectWorkerTerminal(runtime, db, params.dispatch)
+      const statuses = await readShownWorkerStatuses(runtime, db, params.dispatch)
       // Both rows after the waits, so their states match.
       const shownDispatch = db.dispatches.getDispatchContextById(params.dispatch) ?? dispatch
       worker = db.workerDispatches.getWorkerDispatch(params.dispatch) ?? worker
@@ -117,7 +119,7 @@ export const ORCHESTRATION_WORKER_CONTROL_METHODS = [
       return {
         dispatch: { ...exposeDispatchContext(shownDispatch), ...successor },
         worker: exposeWorker(worker),
-        ...projectWorkerShowCustody(runtime, db, params.dispatch, resource),
+        ...projectWorkerShowCustody(runtime, db, params.dispatch, resource, statuses),
         terminal: observation.exact ? observation.terminal : null,
         observation: exposeObservation(observation),
         autoReleaseAt: liveWorkerTerminalAutoReleaseAt(resource),
@@ -165,7 +167,11 @@ export const ORCHESTRATION_WORKER_CONTROL_METHODS = [
       // Two verdicts: status.liveness is the output source's, the projection is the agent's.
       const output = await readLocalWorkerOutput(runtime, params, dispatch, worker)
       const shown = isCloudWorkerDispatch(db, dispatch.id) ? asCloudOutput(output) : output
-      return { ...shown, projection: projectFleetWorker(runtime, db, params.dispatch) }
+      const statuses = await readShownWorkerStatuses(runtime, db, params.dispatch)
+      return {
+        ...shown,
+        projection: projectFleetWorker(runtime, db, params.dispatch, { statuses })
+      }
     }
   }),
   defineOrchestrationMethod({

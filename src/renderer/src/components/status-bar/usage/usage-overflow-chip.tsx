@@ -8,18 +8,21 @@ import { formatUsageChipTitle } from './usage-chip-title'
 /** Stands in for the chips a narrow bar leaves out; its tooltip names them and the popover lists them. */
 export function UsageOverflowChip({
   hidden,
+  waitingNames,
   chipCount,
   display,
   hostLabel
 }: {
   hidden: readonly { p: ProviderRateLimits; accountLabel?: string }[]
+  /** Left-out agents whose machine has not answered. */
+  waitingNames?: readonly string[]
   chipCount: number
   display: UsagePercentageDisplay
   hostLabel?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const names = hidden
-    .map(({ p, accountLabel }) => {
+  const names = [
+    ...hidden.map(({ p, accountLabel }) => {
       const title = formatUsageChipTitle(
         p,
         getStatusBarUsageSections(p, 'compact', t)[0],
@@ -27,8 +30,9 @@ export function UsageOverflowChip({
         t
       )
       return accountLabel ? `${title} (${accountLabel})` : title
-    })
-    .join(', ')
+    }),
+    ...(waitingNames ?? [])
+  ].join(', ')
   return (
     <span
       title={[
@@ -45,7 +49,9 @@ export function UsageOverflowChip({
       <span aria-hidden="true" className="invisible col-start-1 row-start-1">
         +{chipCount}
       </span>
-      <span className="col-start-1 row-start-1">+{Math.max(1, hidden.length)}</span>
+      <span className="col-start-1 row-start-1">
+        +{Math.max(1, hidden.length + (waitingNames?.length ?? 0))}
+      </span>
     </span>
   )
 }

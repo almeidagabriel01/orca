@@ -1,14 +1,14 @@
 import { join } from 'node:path'
-import { readFetchResponseTextWithinLimit } from '../../shared/network/fetch-response-body'
+import { readFetchResponseTextWithinLimit } from '#shared/network/fetch-response-body'
 import {
   readNodeFileSyncWithinLimit,
   readNodeFileWithinLimit
-} from '../../shared/file-content/node-bounded-file-reader'
-import { getVersionChannel } from '../../shared/updater/release-channel'
+} from '#shared/file-content/node-bounded-file-reader'
+import { getVersionChannel } from '#shared/updater/release-channel'
 import { UPSTREAM_RELEASE_REPO } from '#shared/updater/fork-release-repo'
-import { errorMessage } from '../../shared/errors/error-message'
+import { errorMessage } from '#shared/errors/error-message'
 import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
-import { isFileMissing } from '../../shared/errors/errno-code'
+import { isFileMissing } from '#shared/errors/errno-code'
 
 const REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000
 const FETCH_TIMEOUT_MS = 30_000

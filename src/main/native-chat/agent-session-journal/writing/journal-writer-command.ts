@@ -42,7 +42,8 @@ import type {
 } from '../journal-store-contracts'
 import type {
   AgentJournalCursor,
-  AgentJournalItemIdentity
+  AgentJournalItemIdentity,
+  AgentSessionJournalIdentity
 } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { JournalWriterEffect } from '../journal-writer-effects'
 import type { JournalWriterHostFacts } from './journal-writer-host-facts'
@@ -198,7 +199,7 @@ export type JournalWriterInputOperation =
       body: AgentJournalMessageItem
       options: JournalItemAppendOptions
     }
-  | { kind: 'open'; recover?: JournalOpenRecovery }
+  | { kind: 'open'; recover?: JournalOpenRecovery; agent?: AgentSessionJournalIdentity['agent'] }
   | JournalWriterContextOperation
   | JournalWriterSettlementOperation
 

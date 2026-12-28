@@ -2,7 +2,7 @@ import type {
   MemorySnapshot,
   ProcessCommitMetric,
   UsageValues
-} from '../../shared/diagnostics/process-stats-types'
+} from '#shared/diagnostics/process-stats-types'
 import type { ProcRow } from './process-index'
 
 const PROCESS_COMMIT_METRIC: ProcessCommitMetric = 'private-bytes'

@@ -34,6 +34,7 @@ import {
   readReplacementCatchUp,
   owedHistoryCatchUp
 } from './structured-agent-session-replacement-catch-up'
+import { usageLimitedWorkflowNotes } from './recovery/structured-agent-session-usage-limit-workflows'
 
 export type StructuredAgentSessionRideAlong = {
   /** Claims what rides, after the pending write. A fresh agent started for this send reads the host's
@@ -81,6 +82,7 @@ export function structuredAgentSessionRideAlong(
   let plan: Awaited<ReturnType<typeof readPlan>> = null
   let results: AutomationResultNote[] = []
   let mentions: string | null = null
+  let limitedWorkflows: string[] = []
   /** The provider context the plan was read against; its receipt lands only in that one. */
   let context: string | null = null
   let held: string | null | undefined
@@ -125,7 +127,7 @@ export function structuredAgentSessionRideAlong(
       compactionGen = ctx.turnContext?.compactionGeneration?.(ctx.sessionId) ?? 0
       const pending =
         scope.kind === 'thread' && !isPromptCommand(body) ? record?.pendingHandoff : undefined
-      const [read, named, handedOff, parentRead] = await Promise.all([
+      const [read, named, handedOff, parentRead, limited] = await Promise.all([
         readPlan(scope, personal),
         agentSessionSendDeliversStoppedHistory(personal, body)
           ? ctx.turnContext?.mentions?.(ctx.sessionId, body).catch(() => null)
@@ -134,12 +136,17 @@ export function structuredAgentSessionRideAlong(
         pending ? readFile(pending.promptPath, 'utf8').catch(() => null) : null,
         record && scope.kind === 'thread' && !isPromptCommand(body)
           ? (ctx.sideChatParent?.read(record) ?? null)
-          : null
+          : null,
+        // Only a note: a failed read never holds the continue back.
+        record?.provider === 'claude'
+          ? usageLimitedWorkflowNotes(ctx.journal.reads, body).catch(() => [])
+          : []
       ])
       parent = parentRead
       handoff = pending && handedOff ? { switchId: pending.operationId, text: handedOff } : null
       plan = read
       mentions = named ?? null
+      limitedWorkflows = limited
       results = await carriedAutomationResults(ctx.journal, scope, submission, personal, body)
       await markAutomationResultsRead(ctx.journal, results, submission.clientMessageId, fence)
     },
@@ -187,6 +194,7 @@ export function structuredAgentSessionRideAlong(
         catchUp?.text,
         mentions,
         parent?.text,
+        ...limitedWorkflows,
         source && !isPromptCommand(body) ? source : null
       ].filter((part): part is string => !!part)
       if (!carried && text) {
@@ -243,7 +251,7 @@ export function structuredAgentSessionRideAlong(
       await ctx.journal.appendItem(
         {
           provider: 'orca',
-          clientMessageId: `turn-context:${submission.clientMessageId}`
+          clientMessageId: plan.noteId ?? `turn-context:${submission.clientMessageId}`
         },
         plan.note,
         { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }

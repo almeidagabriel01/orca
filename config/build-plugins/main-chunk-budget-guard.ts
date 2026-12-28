@@ -140,7 +140,8 @@ const ZOD_ISOLATED_CLOSURE_BUDGETS: Readonly<
   'bots-db-worker-entry': 1716 * 1024,
   'foreign-sqlite-reader-entry': 1900 * 1024,
   'journal-sql-worker-entry': 2850 * 1024,
-  'journal-sql-reader-entry': 2700 * 1024,
+  // Main was 350 bytes under the limit; profile reopen and ZCode history import add shared code.
+  'journal-sql-reader-entry': 2750 * 1024,
   // Own node-cli-profile-startup chunk keeps unrelated CLI startup code out (~2,170 KiB closure).
   // Fork: account and per-project settings fields add ~5 KB to this closure.
   'orca-profiles/profile-index-store': 2420 * 1024

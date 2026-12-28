@@ -27,6 +27,7 @@ type AccountsSnapshot = {
   codex: CodexRateLimitAccountsState
   opencode?: ManagedDataAccountsState
   devin?: ManagedDataAccountsState
+  muse?: ManagedDataAccountsState
   rateLimits: RateLimitState
 }
 
@@ -48,7 +49,7 @@ export type AccountRpcResults = {
   }
   'accounts.getNames': { accountNames: AccountNames }
   'accounts.list': AccountsSnapshot
-  'accounts.listData': Pick<AccountsSnapshot, 'opencode' | 'devin'>
+  'accounts.listData': Pick<AccountsSnapshot, 'opencode' | 'devin' | 'muse'>
   'accounts.removeClaude': ClaudeRateLimitAccountsState
   'accounts.removeCodex': CodexRateLimitAccountsState
   'accounts.removeData': ManagedDataAccountsState

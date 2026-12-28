@@ -14,7 +14,7 @@ function hostWith(global: ProjectAgentSurface, project: ProjectAgentSurface) {
       }
       return repo
     },
-    showTerminalWorkspaceLaunchScope: async () => ({ repo })
+    parts: { catalog: { showTerminalWorkspaceLaunchScope: async () => ({ repo }) } }
   }
 }
 

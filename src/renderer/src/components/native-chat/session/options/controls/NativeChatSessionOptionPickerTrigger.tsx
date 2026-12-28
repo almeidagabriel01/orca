@@ -10,6 +10,7 @@ import type { NativeChatComposerAccount } from '../../../composer/controls/use-n
 import { SwitcherUsageBar } from './switcher-menu/SwitcherAccountRow'
 import { launchSettingsAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { isTuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent-config'
+import { NativeChatEffortLabel } from './NativeChatEffortLabel'
 
 export function NativeChatSessionOptionPickerTrigger({
   triggerRef,
@@ -23,6 +24,7 @@ export function NativeChatSessionOptionPickerTrigger({
   account?: Pick<NativeChatComposerAccount, 'label' | 'usage'>
   /** The options' values, shown after the model; empty when there are none to show. */
   optionsLabel: string
+  effort?: React.ComponentProps<typeof NativeChatEffortLabel>
   accessibleName: string
   ariaDescription?: string | null
   tooltipLabel: string
@@ -35,7 +37,7 @@ export function NativeChatSessionOptionPickerTrigger({
 }): React.JSX.Element {
   const t = useTranslate()
   const accountTitle = t('components.native-chat.account.title', 'Account')
-  const { account } = props
+  const { account, optionsLabel, effort } = props
   const accountName = account?.label ?? t('common.loading', 'Loading…')
   const agentIcon = props.agentIcon ? launchSettingsAgent(props.agentIcon) : null
   return (
@@ -84,7 +86,18 @@ export function NativeChatSessionOptionPickerTrigger({
               <span className={cn('truncate text-chat-foreground', account && 'font-medium')}>
                 {props.modelLabel}
               </span>
-              {props.optionsLabel ? <span className="shrink-0">{props.optionsLabel}</span> : null}
+              {optionsLabel ? (
+                <span className="shrink-0">
+                  {effort ? (
+                    <>
+                      <NativeChatEffortLabel {...effort} />
+                      {optionsLabel.slice(effort.label.length)}
+                    </>
+                  ) : (
+                    optionsLabel
+                  )}
+                </span>
+              ) : null}
               {account ? (
                 <>
                   <span aria-hidden className="mx-1 h-3.5 w-px shrink-0 bg-foreground/18" />
@@ -94,7 +107,11 @@ export function NativeChatSessionOptionPickerTrigger({
               <ChevronDown className="size-3 shrink-0" />
             </span>
             <span data-composer-compact-icon aria-hidden className="-mx-0.5 hidden shrink-0">
-              <span className="flex items-center gap-1">
+              <span
+                key={effort?.step?.value}
+                data-effort-nudge={effort?.step?.direction}
+                className="flex items-center gap-1"
+              >
                 {!props.compactAgentIcon ? (
                   <SlidersHorizontal className="size-3.5" />
                 ) : isTuiAgent(props.compactAgentIcon) ? (

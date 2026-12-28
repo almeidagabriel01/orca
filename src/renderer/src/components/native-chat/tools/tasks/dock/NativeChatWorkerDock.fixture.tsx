@@ -73,6 +73,7 @@ function dock(
     onClearAll?: () => void
     onWorkerAction?: (row: WorkerDockRowView, action: 'stop' | 'clear') => void
     sessionId?: string
+    footer?: ReactNode
   } = {}
 ) {
   const workerRows = new Map(list.map((row) => [row.id, row]))
@@ -105,6 +106,7 @@ function dock(
         onWorkerAction={extra.onWorkerAction ?? noop}
         onClearAll={extra.onClearAll}
       />
+      {extra.footer}
     </NativeChatWorkerDockFrame>
   )
 }
@@ -127,13 +129,8 @@ function composerChat(expanded: boolean, footer?: ReactNode) {
           Both fix workers are running in parallel; ORCA-20 needs your approval.
         </p>
       </div>
+      {dock(expanded, rows, { footer })}
       <NativeChatComposerField
-        dock={
-          <>
-            {dock(expanded, rows)}
-            {footer}
-          </>
-        }
         draftScopeKey="fixture:worker-dock-composer"
         textareaRef={{ current: null }}
         draft="Ship both fixes once ORCA-20 is approved"

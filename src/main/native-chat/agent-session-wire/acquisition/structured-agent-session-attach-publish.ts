@@ -33,6 +33,7 @@ export type BoundAttach = {
   accountKey?: string
   /** The selection it was prepared for, when a failed restore leaves `accountKey` elsewhere. */
   accountTarget?: string
+  reattached?: true
   owner: AttachedOwner
   fence: number
   journal: AgentSessionJournal
@@ -91,8 +92,10 @@ export async function publishAttachedChild(
   const accountKey = owner === 'acquired' ? bound.accountKey : current?.accountKey
   const accountTarget = owner === 'acquired' ? bound.accountTarget : current?.accountTarget
   const record = owner === 'acquired' ? context.deps.store.getRecord(sessionId) : null
+  // Nothing recorded whether a reattached agent's account was chosen, and the choice may be gone.
   const accountChosen =
-    record && (context.deps.launchAccountChoice?.(record) ?? record.accountChoice)
+    bound.reattached ||
+    (record && (context.deps.launchAccountChoice?.(record) ?? record.accountChoice))
   const startedFor = owner === 'acquired' ? input.startedFor : current?.startedFor
   const child =
     owner === 'acquired'

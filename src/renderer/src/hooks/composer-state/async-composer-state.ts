@@ -15,7 +15,7 @@ import {
 export function useComposerAsyncState(
   groups: Pick<
     ComposerGroups,
-    'composerTargetStore' | 'runtimeTargetSelection' | 'sourceContextState'
+    'composerTargetStore' | 'runtimeTargetSelection' | 'sourceContextState' | 'cloudRunState'
   >
 ) {
   const {
@@ -32,21 +32,37 @@ export function useComposerAsyncState(
 
   const [setupDecision, setSetupDecision] = useState<'run' | 'skip' | null>(null)
   const { repoId } = groups.runtimeTargetSelection
-  const [keptSetupChoice, setKeptSetupChoice] = useState(
+  const { selected: inCloud } = groups.cloudRunState
+  // One answer per place: a choice made for this computer says nothing about the cloud.
+  const place = inCloud ? 'cloud' : 'here'
+  const [keptSetupChoice, setKeptSetupChoice] = useState<{
+    repoId: string
+    here?: 'run' | 'skip'
+    cloud?: 'run' | 'skip'
+  } | null>(
     // A project group keeps its own answer.
-    initialRepoId && !initialProjectGroupId && initialChoices?.setupDecision
-      ? { repoId: initialRepoId, decision: initialChoices.setupDecision }
+    initialRepoId && !initialProjectGroupId && initialChoices
+      ? {
+          repoId: initialRepoId,
+          here: initialChoices.setupDecision,
+          cloud: initialChoices.cloudSetupDecision
+        }
       : null
   )
   const chooseSetupDecision = useCallback(
     (decision: 'run' | 'skip'): void => {
       setSetupDecision(decision)
       if (keepsSetupChoice) {
-        setKeptSetupChoice({ repoId, decision })
+        setKeptSetupChoice((kept) => ({
+          ...(kept?.repoId === repoId ? kept : null),
+          repoId,
+          [place]: decision
+        }))
       }
     },
-    [keepsSetupChoice, repoId]
+    [keepsSetupChoice, place, repoId]
   )
+  const keptSetupDecision = keptSetupChoice?.repoId === repoId ? keptSetupChoice[place] : undefined
 
   const [creating, setCreating] = useState(false)
 
@@ -138,6 +154,7 @@ export function useComposerAsyncState(
     setupDecision,
     setSetupDecision,
     keptSetupChoice,
+    keptSetupDecision,
     chooseSetupDecision,
     creating,
     setCreating,

@@ -17,6 +17,8 @@ import type { BaseBranchStartPoint } from './workspace-target/composer-target-st
 export type ComposerChoices = {
   note?: string
   setupDecision?: 'run' | 'skip'
+  /** The answer for a cloud run, kept apart from the one for this computer. */
+  cloudSetupDecision?: 'run' | 'skip'
   sparse?: { presetId: string; directories: string }
   compareBaseRef?: string
   branchNameOverride?: string
@@ -67,18 +69,18 @@ export function composerSnapshotSource(
   const { isProjectGroupTarget, repoId, unlistedEphemeralVmRecipeId, selectedEphemeralVmRecipeId } =
     groups.runtimeTargetSelection
   const { note, taskSourceContext } = groups.sourceContextState
-  const { keptSetupChoice } = groups.asyncComposerState
+  const { keptSetupChoice: kept } = groups.asyncComposerState
+  const keptSetupChoice = kept?.repoId === repoId ? kept : null
   const { selectedPresetId, request } = groups.sparseCheckout
   const identity = groups.workspaceIdentityState
   const decision = isProjectGroupTarget
     ? groups.derivedComposerState.groupSetup.decision
-    : keptSetupChoice?.repoId === repoId
-      ? keptSetupChoice.decision
-      : null
+    : keptSetupChoice?.here
   return {
     choices: {
       note: note || undefined,
       setupDecision: decision ?? undefined,
+      cloudSetupDecision: isProjectGroupTarget ? undefined : keptSetupChoice?.cloud,
       sparse:
         selectedPresetId && request
           ? { presetId: selectedPresetId, directories: request.directories.join('\n') }

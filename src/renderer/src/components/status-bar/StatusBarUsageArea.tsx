@@ -28,7 +28,8 @@ import {
   USAGE_ROW_LEVELS,
   chooseUsageRowLayout,
   type UsageChipFacts,
-  type UsageRowLayout
+  type UsageRowLayout,
+  usageChipsInFoldOrder
 } from './composition/status-bar-usage-collapse'
 import { useUsageRowWidths } from './composition/use-usage-row-widths'
 import { UsageUnitLabel, usageChipShowsPercentage } from './usage/usage-unit-label'
@@ -191,15 +192,7 @@ export function StatusBarUsageArea({
     ]
   }))
   const waiting = useWaitingUsageRows(usageChips, chipFacts, view)
-  const otherAccountIds = usageChips
-    .filter((chip) => chip.accountLabel !== undefined && !chip.selected)
-    .map((chip) => chip.id)
-  // Why this order: chips fold from the end, so other accounts give way before any provider's selected one.
-  const allChips = [
-    ...chipFacts.filter((chip) => !otherAccountIds.includes(chip.id)),
-    ...chipFacts.filter((chip) => otherAccountIds.includes(chip.id)),
-    ...waiting.map((row) => row.chip)
-  ]
+  const allChips = usageChipsInFoldOrder(usageChips, chipFacts, waiting)
   const usageWidths = measuredWidths && withUnreadChipWidths(measuredWidths, waiting)
   const usageLayout: UsageRowLayout = usageWidths
     ? chooseUsageRowLayout(usageWidths, allChips)

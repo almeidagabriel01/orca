@@ -51,6 +51,15 @@ function sameOwnerProcess(
   return isDeepStrictEqual(storedProcess, acquiredProcess)
 }
 
+/** The account the child launched under, as far as its adapter reports one. */
+export type AcquiredLaunch = {
+  accountHome?: AgentSessionAccountHome
+  accountKey?: string
+  accountTarget?: string
+  /** An agent that outlived the previous Orca, taken back rather than started. */
+  reattached?: true
+}
+
 /** Spawn makes a reservation real; the store grants write authority afterward. */
 export async function acquireOwner(
   input: AttachFlowInput,
@@ -58,7 +67,7 @@ export async function acquireOwner(
 ): Promise<{
   record: AgentSessionRecord
   acquisitionGeneration: string
-  launched: { accountHome?: AgentSessionAccountHome; accountKey?: string; accountTarget?: string }
+  launched: AcquiredLaunch
   checkSuccessor?: () => void
 }> {
   const fence = record.lease.runtimeFence
@@ -245,7 +254,8 @@ export async function acquireOwner(
       launched: {
         ...(accountHome ? { accountHome } : {}),
         ...(accountKey !== undefined ? { accountKey } : {}),
-        ...(accountTarget !== undefined ? { accountTarget } : {})
+        ...(accountTarget !== undefined ? { accountTarget } : {}),
+        ...(acquired.launchAccount.kind === 'kept' ? { reattached: true as const } : {})
       }
     }
   } catch (error) {

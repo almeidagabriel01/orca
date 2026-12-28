@@ -1,4 +1,7 @@
 import { useCallback, useMemo } from 'react'
+import { floatingWorkspaceHostExecutionFacts } from '@/store/workspaces/floating/floating-workspace-host'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
+import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 import { useNativeChatViewGuard } from '../pane/ownership/native-chat-view-memory'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
@@ -125,7 +128,8 @@ export function useNativeChatHostCommandTerminal(input: {
           }
           openCommandTabs.delete(key)
         }
-        if (environmentId) {
+        // Floating tabs are never mirrored from their server, so this window opens the tab itself.
+        if (environmentId && !isFloatingWorkspaceId(worktreeId)) {
           const outcome = await createWebRuntimeSessionTerminalOnHost(
             {
               worktreeId,
@@ -147,9 +151,16 @@ export function useNativeChatHostCommandTerminal(input: {
           }
         } else {
           const store = useAppStore.getState()
+          const executionFacts = environmentId
+            ? floatingWorkspaceHostExecutionFacts(
+                store.runtimeStatusByEnvironmentId,
+                toRuntimeExecutionHostId(environmentId)
+              )
+            : null
           const tab = store.createTab(worktreeId, groupId, undefined, {
             pendingStartup: { command, ...(env && { env }) },
-            viewMode: 'terminal'
+            viewMode: 'terminal',
+            ...(executionFacts && { executionFacts })
           })
           openCommandTabs.set(key, { tabId: tab.id, createdAt: Date.now() })
           store.setActiveTabType('terminal', worktreeId)

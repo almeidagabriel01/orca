@@ -9,6 +9,7 @@ import {
 } from './agent-session-continuation-source-title'
 import type { LaunchSource } from '../../telemetry/schemas/telemetry-property-schemas'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
+import type { ExecutionHostId } from '../../execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../remote-runtime/host-catalog/runtime-client-target'
 
 export type AgentSessionContinuationContextMode = 'focused' | 'full'
@@ -29,6 +30,8 @@ export type AgentSessionContinuationSource = {
 export type AgentSessionContinuationRequest = {
   source: AgentSessionContinuationSource
   worktreeId: string
+  /** The paired server a floating chat or terminal runs on; its workspace names none. */
+  executionHostId?: ExecutionHostId
   groupId?: string | null
   workspacePath: string
   initialCwd?: string | null

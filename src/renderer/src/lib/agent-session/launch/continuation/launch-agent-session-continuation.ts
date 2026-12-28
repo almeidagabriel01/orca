@@ -1,7 +1,12 @@
 import { toast } from 'sonner'
 import { copyAgentLaunchPrompt } from '../prompt/copy-agent-launch-prompt'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
-import { ensureDetectedAgentsForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
+import {
+  ensureDetectedAgentsForTarget,
+  ensureDetectedAgentsForWorktree
+} from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
+import { agentDetectionTargetForHost } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
+import { agentTabLaunchWorkspace } from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
@@ -11,7 +16,6 @@ import {
   AgentLaunchChoiceCancelled
 } from '../inventory/host-chat-program-acquisition'
 import { agentChoicePending } from '../inventory/host-chat-program'
-import { worktreeLaunchWorkspace } from '../routing/agent-launch-route-input'
 import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { LaunchSource } from '../../../../../../shared/telemetry/schemas/telemetry-property-schemas'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
@@ -27,11 +31,14 @@ import { resolveWorktreeDisplayName } from '@/lib/workspace/display/worktree-def
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import { workspaceNavigationToastAction } from '@/lib/workspace/activation/workspace-navigation-toast-action'
 import { nameHandoffContinuation } from './handoff-continued-on'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../../../shared/execution-host/execution-host'
 import { botOfHomeWorkspace } from '../../../../../../shared/bots/workspaces/bot-homes'
 import { readHostBots } from '@/lib/bot-catalog-snapshot'
 import { callBotRpc } from '@/lib/bot-hosts'
-import { readAgentLaunchPreferencesForWorktree } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
+import { readAgentLaunchPreferencesForWorkspace } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { isInheritedAgentLaunchPreferences } from '@/runtime/agent-launch-settings/host-agent-launch-preferences-resource'
 import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
@@ -41,6 +48,8 @@ type LaunchAgentSessionContinuationArgs = {
   agent: TuiAgent
   prompt: string
   worktreeId: string
+  /** The paired server a floating session opens on. */
+  workspaceExecutionHostId?: ExecutionHostId
   groupId?: string | null
   initialCwd?: string | null
   launchChoice?: AgentLaunchChoice
@@ -56,11 +65,19 @@ type LaunchAgentSessionContinuationArgs = {
 }
 
 /** Detected agents, then those that open as a chat on the workspace's host without their CLI. */
-export function detectAgentSessionContinuationAgents(worktreeId: string, signal?: AbortSignal) {
+export function detectAgentSessionContinuationAgents(
+  worktreeId: string,
+  signal?: AbortSignal,
+  workspaceExecutionHostId?: ExecutionHostId
+) {
+  const target = agentDetectionTargetForHost(workspaceExecutionHostId, worktreeId)
+  const wake = { wakeWslDistro: true }
   return acquireAgentLaunchChoices(
-    worktreeLaunchWorkspace(worktreeId),
+    agentTabLaunchWorkspace({ worktreeId, workspaceExecutionHostId }),
     () =>
-      ensureDetectedAgentsForWorktree(useAppStore.getState(), worktreeId, { wakeWslDistro: true }),
+      target
+        ? ensureDetectedAgentsForTarget(useAppStore.getState(), target, wake)
+        : ensureDetectedAgentsForWorktree(useAppStore.getState(), worktreeId, wake),
     signal
   )
 }
@@ -69,12 +86,14 @@ async function ensureAgentAvailable(
   agent: TuiAgent,
   worktreeId: string,
   route: AgentLaunchRoute,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  workspaceExecutionHostId?: ExecutionHostId
 ): Promise<boolean> {
   const state = useAppStore.getState()
+  const workspace = agentTabLaunchWorkspace({ worktreeId, workspaceExecutionHostId })
   const label = getAgentLabel(agent)
   // The dialog's rule: a paired server's own disabled list, this computer's until it states one.
-  const host = readAgentLaunchPreferencesForWorktree(state, worktreeId)
+  const host = readAgentLaunchPreferencesForWorkspace(state, workspace)
   const prefs = isInheritedAgentLaunchPreferences(host) ? state.settings : host
   if (!isTuiAgentEnabled(agent, prefs?.disabledTuiAgents)) {
     toast.error(
@@ -89,7 +108,11 @@ async function ensureAgentAvailable(
 
   let choices: { detected: readonly TuiAgent[] | null; offered: readonly TuiAgent[] }
   try {
-    choices = await detectAgentSessionContinuationAgents(worktreeId, signal)
+    choices = await detectAgentSessionContinuationAgents(
+      worktreeId,
+      signal,
+      workspaceExecutionHostId
+    )
   } catch (error) {
     if (error instanceof AgentLaunchChoiceCancelled) {
       return false
@@ -102,7 +125,7 @@ async function ensureAgentAvailable(
     route === 'terminal-tui'
       ? choices.detected?.includes(agent)
       : choices.offered.includes(agent) ||
-        agentChoicePending(useAppStore.getState(), agent, worktreeLaunchWorkspace(worktreeId), null)
+        agentChoicePending(useAppStore.getState(), agent, workspace, null)
   ) {
     return true
   }
@@ -129,6 +152,7 @@ export async function launchAgentSessionContinuation({
   agent,
   prompt,
   worktreeId,
+  workspaceExecutionHostId,
   groupId,
   initialCwd,
   launchChoice,
@@ -147,6 +171,7 @@ export async function launchAgentSessionContinuation({
   const delivery = {
     agent,
     worktreeId,
+    ...(workspaceExecutionHostId ? { workspaceExecutionHostId } : {}),
     ...(sessionOptions ? { sessionOptions: { ...sessionOptions } } : {}),
     ...(chatSessionOptions !== undefined ? { chatSessionOptions: { ...chatSessionOptions } } : {}),
     ...(agentArgs !== undefined ? { agentArgs } : {}),
@@ -189,7 +214,7 @@ export async function launchAgentSessionContinuation({
       ? { chatLaunchOptions: delivery.chatSessionOptions }
       : {}),
     requestId: createNonSecureContextUuid(),
-    workspace: worktreeLaunchWorkspace(worktreeId),
+    workspace: agentTabLaunchWorkspace({ worktreeId, workspaceExecutionHostId }),
     tuiCustomization: { cwd: initialCwd }
   }
   // Capture preference routes before detection awaits; only deliberate picks demand a surface.
@@ -201,15 +226,30 @@ export async function launchAgentSessionContinuation({
     promptDelivery: resolveContinuationPromptDelivery(agent, planned.route)
   })
   // A dialog closed while detection ran must not start the session the user just left.
-  if (!(await ensureAgentAvailable(agent, worktreeId, plan.route, signal)) || signal?.aborted) {
+  if (
+    !(await ensureAgentAvailable(
+      agent,
+      worktreeId,
+      plan.route,
+      signal,
+      workspaceExecutionHostId
+    )) ||
+    signal?.aborted
+  ) {
     return false
   }
   const state = useAppStore.getState()
   const executionHostId =
-    plan.executionHostId ?? getResolvedExecutionHostIdForWorktree(state, worktreeId) ?? undefined
+    workspaceExecutionHostId ??
+    plan.executionHostId ??
+    getResolvedExecutionHostIdForWorktree(state, worktreeId) ??
+    undefined
   const workspace = state.getKnownWorktreeById(worktreeId, executionHostId)
   const workspaceName =
-    (workspace && resolveWorktreeDisplayName(workspace)) || initialCwd || worktreeId
+    (workspace && resolveWorktreeDisplayName(workspace)) ||
+    initialCwd ||
+    // The floating workspace has no name of its own to show, only an internal id.
+    (workspaceExecutionHostId ? undefined : worktreeId)
   const result = launchAgentInNewTabWithOutcome({ ...delivery, agentSessionLaunchPlan: plan })
   if (!result || 'refused' in result) {
     return false

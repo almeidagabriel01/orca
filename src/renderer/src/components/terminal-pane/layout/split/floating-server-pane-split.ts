@@ -53,11 +53,16 @@ export async function splitFloatingServerPane(args: {
     )
     const manager = args.getManager ? args.getManager() : args.manager
     const equalize = shouldEqualizeTerminalSplits()
-    const created = manager?.splitPane(pane.id, direction, {
-      leafId: split.leafId,
-      ptyId: toRemoteRuntimePtyId(split.handle, environmentId),
-      equalize
-    })
+    // The pane can be renumbered while the server answers.
+    const paneId = manager?.getNumericIdForLeaf(pane.leafId) ?? null
+    const created =
+      paneId === null
+        ? null
+        : manager?.splitPane(paneId, direction, {
+            leafId: split.leafId,
+            ptyId: toRemoteRuntimePtyId(split.handle, environmentId),
+            equalize
+          })
     if (!manager || !created) {
       // The source closed meanwhile; nothing here would ever show or stop the new terminal.
       await callRuntimeRpc(target, 'terminal.close', { terminal: split.handle })

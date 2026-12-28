@@ -1,7 +1,7 @@
 import { useAgentPickerDraftScope } from '../agent/AgentLaunchSetupButton'
 import { agentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program'
-import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { agentTabLaunchWorkspace } from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
 import { useComposerAgentPreferences } from '@/components/new-workspace/composer/use-composer-agent-preferences'
@@ -11,7 +11,10 @@ import {
   type AgentPickerEntry
 } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
-import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
+import {
+  agentDetectionTargetForHost,
+  useAgentDetectionTargetForWorktree
+} from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import { Button } from '@/components/ui/button'
 import {
@@ -69,7 +72,12 @@ export function AgentSessionContinuationDialog({
   const env = useHandoffEnvironment(open, request, initialEnvironmentKey)
   // The destination's request: agents are detected and launched where the session will run.
   const target = env.effectiveRequest
-  const workspace = target ? worktreeLaunchWorkspace(target.worktreeId) : null
+  const workspace = target
+    ? agentTabLaunchWorkspace({
+        worktreeId: target.worktreeId,
+        workspaceExecutionHostId: target.executionHostId
+      })
+    : null
   const abortRef = useRef<AbortController | null>(null)
   const agentFieldRef = useRef<HTMLDivElement>(null)
   const settings = useAppStoreKey('settings')
@@ -80,7 +88,12 @@ export function AgentSessionContinuationDialog({
     draft?: AgentPickerDraft
     entry?: AgentPickerEntry
   } | null>(null)
-  const detectionTarget = useAgentDetectionTargetForWorktree(target?.worktreeId ?? null)
+  const worktreeDetectionTarget = useAgentDetectionTargetForWorktree(target?.worktreeId ?? null)
+  const hostDetectionTarget = useMemo(
+    () => agentDetectionTargetForHost(target?.executionHostId, target?.worktreeId),
+    [target?.executionHostId, target?.worktreeId]
+  )
+  const detectionTarget = hostDetectionTarget ?? worktreeDetectionTarget
   const [contextPick, setContextPick] = useState<{
     request: AgentSessionContinuationRequest | null
     mode: AgentSessionContinuationContextMode
@@ -216,6 +229,7 @@ export function AgentSessionContinuationDialog({
       agent: selectedAgent,
       prompt,
       worktreeId: target.worktreeId,
+      workspaceExecutionHostId: target.executionHostId,
       groupId: target.groupId,
       initialCwd: target.initialCwd,
       launchChoice: selection.choice,

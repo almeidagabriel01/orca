@@ -1,3 +1,4 @@
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { toast } from 'sonner'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import {
@@ -120,12 +121,15 @@ export async function prepareAgentSessionContinuationFromPane({
     return null
   }
 
+  const executionHostId = floatingTabHostId(useAppStore.getState(), worktreeId, tabId)
   return {
     source,
     worktreeId,
+    ...(executionHostId ? { executionHostId } : {}),
     groupId,
     workspacePath,
-    initialCwd: initialCwd || workspacePath,
+    // A floating server tab starts in that server's own directory; these name paths on this computer.
+    initialCwd: executionHostId ? null : initialCwd || workspacePath,
     launchSource: 'terminal_context_menu'
   }
 }

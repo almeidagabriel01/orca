@@ -11,6 +11,7 @@ export function retargetContinuationRequest(
   return {
     ...request,
     worktreeId: destination.worktreeId,
+    executionHostId: undefined,
     workspacePath: destination.worktreePath,
     initialCwd: destination.worktreePath,
     groupId: null,

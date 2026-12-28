@@ -6,6 +6,7 @@ import type {
   LayoutTerminalTab
 } from '../workspace-layout-model'
 import { pickStoredFields } from './stored-record-fields'
+import { terminalTabOwnHostId } from '../editor-tabs/workspace-layout-tab-host'
 
 const TERMINAL_CREATION_FIELDS = [
   'defaultTitle',
@@ -39,7 +40,15 @@ function contentFields(entry: Tab) {
 export function loadContentTab(
   entry: Tab & { contentType: LayoutContentTab['kind'] }
 ): LayoutContentTab {
-  return { ...contentFields(entry), kind: entry.contentType }
+  const ownHostId =
+    entry.contentType === 'agent-session'
+      ? terminalTabOwnHostId(entry.worktreeId, entry.executionHostId)
+      : undefined
+  return {
+    ...contentFields(entry),
+    kind: entry.contentType,
+    ...(ownHostId ? { agentSessionHostId: ownHostId } : {})
+  }
 }
 
 /** Where both records name a field, the row wins: every runtime writer updates the row. */
@@ -50,6 +59,7 @@ export function loadTerminalTab(
   const base = entry
     ? contentFields(entry)
     : { id: row.id, entityId: row.id, customTitle: null, color: null }
+  const ownHostId = terminalTabOwnHostId(row.worktreeId, entry?.executionHostId)
   return {
     ...base,
     ...pickStoredFields(row, [
@@ -63,7 +73,10 @@ export function loadTerminalTab(
     customTitle: row.customTitle,
     color: row.color,
     kind: 'terminal',
-    terminal: pickStoredFields(row, TERMINAL_CREATION_FIELDS)
+    terminal: {
+      ...pickStoredFields(row, TERMINAL_CREATION_FIELDS),
+      ...(ownHostId ? { executionHostId: ownHostId } : {})
+    }
   }
 }
 

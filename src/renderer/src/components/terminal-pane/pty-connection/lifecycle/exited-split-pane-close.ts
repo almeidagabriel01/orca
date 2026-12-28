@@ -1,7 +1,10 @@
 import { runtimeEnvironmentIdUnlessTwin } from '@/lib/workspace/ownership/resolve-owner'
+import { shouldEqualizeTerminalSplits } from '@/lib/terminal/layout/terminal-split-preference'
 import { captureWorkspaceEmptiedReaction } from '@/lib/workspace/tabs/close/workspace-emptied-reaction'
 import { expectPaneToClose } from '@/runtime/workspace-layout/intents/layout-owner-pane-intents'
+import { sendLayoutCommandToOwner } from '@/runtime/workspace-layout/commands/layout-owner-command'
 import { useAppStore } from '@/store/index'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { runAsAutomaticDeselection } from '@/store/workspaces/selection/active-worktree-deselection-intent'
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
@@ -33,6 +36,22 @@ export function expectExitedSplitPaneClose(
   const paneKey = makePaneKey(pane.tabId, pane.leafId)
   if (keptOrRestartedByMain(state.terminalPaneStartsByPaneKey?.[paneKey]?.status)) {
     return true
+  }
+  // Main never sees a paired server's terminal exit, so a floating pane there tells it.
+  if (
+    floatingTabHostId(state, pane.worktreeId, pane.tabId) &&
+    !sendLayoutCommandToOwner(
+      pane.worktreeId,
+      {
+        type: 'closePane',
+        tabId: pane.tabId,
+        leafId: pane.leafId,
+        equalize: shouldEqualizeTerminalSplits()
+      },
+      { apply: () => {}, asToday: () => {}, refused: () => {} }
+    )
+  ) {
+    return false
   }
   const forgetClose = expectPaneToClose(pane.tabId, pane.leafId, 'exit')
   // Forget the pending close intent if main instead retains the pane (e.g. status: 'exited').
@@ -84,6 +103,7 @@ export function expectExitedSolePaneClose(
   if (
     !pane.leafId ||
     runtimeEnvironmentIdUnlessTwin(state, pane.worktreeId) !== null ||
+    floatingTabHostId(state, pane.worktreeId, pane.tabId) !== undefined ||
     !state.tabsByWorktree?.[pane.worktreeId]?.some((tab) => tab.id === pane.tabId) ||
     !collectLeafIds(state.terminalLayoutsByTabId?.[pane.tabId]?.root).includes(pane.leafId)
   ) {

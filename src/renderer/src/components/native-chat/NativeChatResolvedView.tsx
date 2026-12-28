@@ -75,7 +75,7 @@ export function NativeChatResolvedView({
   // Route reads/subscriptions through the pane’s runtime owner; null retains local routing.
   const selectOwner = useMemo(() => createNativeChatRuntimeSelector(terminalTabId), [terminalTabId])
   const runtimeEnvironmentId = useAppStoreFields(
-    ['tabsByWorktree', ...workspaceOwnerKeys],
+    ['tabsByWorktree', 'unifiedTabsByWorktree', ...workspaceOwnerKeys],
     selectOwner
   )
   const imageOwner = useContext(NativeChatMarkdownImageOwnerContext)

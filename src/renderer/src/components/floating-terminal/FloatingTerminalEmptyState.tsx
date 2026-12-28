@@ -3,6 +3,7 @@ import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { Button } from '@/components/ui/button'
 import type { ShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
 import { useTranslate } from '@/i18n/use-translate'
+import { FloatingEmptyStateHostPicker } from './FloatingEmptyStateHostPicker'
 import { PaneCard } from '@/components/tab-group/panel/PaneCard'
 
 type FloatingTerminalEmptyStateProps = {
@@ -46,6 +47,7 @@ export function FloatingTerminalEmptyState({
       onPointerDown={onFocusPanel}
     >
       <div className="flex w-[360px] flex-col items-center gap-1.5" data-floating-terminal-no-drag>
+        <FloatingEmptyStateHostPicker />
         <Button
           type="button"
           variant="ghost"

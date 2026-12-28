@@ -19,7 +19,7 @@ import { createTerminalQuickCommandDraft } from '../../../terminal-quick-command
 import { useQuickCommandEditorPresence } from '../../../tab-bar/quick-commands/quick-command-editor-presence'
 
 type QuickCommandEditor = { hostId: ExecutionHostId; command: TerminalQuickCommand }
-type QuickCommandPane = { worktreeId: string; groupId: string }
+type QuickCommandPane = { tabId?: string; worktreeId: string; groupId: string }
 type QuickCommandMenuMode = 'submenu' | 'add-only'
 
 // Why: every retained chat mounts this hook, so it holds only the inert editor
@@ -64,7 +64,7 @@ function NativeChatQuickCommandsMenuItems({
   onClose: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const { worktreeId, groupId } = pane
+  const { tabId, worktreeId, groupId } = pane
   const candidate =
     worktreeId === FLOATING_TERMINAL_WORKTREE_ID ? null : getRepoIdFromWorktreeId(worktreeId)
   const repo = useAppStoreKey('repos', (repos) =>
@@ -117,7 +117,7 @@ function NativeChatQuickCommandsMenuItems({
       }
       onClose={onClose}
       onRun={(command, historyId) =>
-        runQuickCommandInNewTab({ command, historyId, worktreeId, groupId })
+        runQuickCommandInNewTab({ command, historyId, worktreeId, groupId, sourceTabId: tabId })
       }
     />
   )

@@ -1,3 +1,4 @@
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import {
   getTerminalNoticeLifetime,
   retireTerminalNoticeLifetime
@@ -130,6 +131,10 @@ export function createTerminalTabCloseActions(
             closedWorktreeId && closedTab
               ? getRecentlyClosedTabPosition(s, closedWorktreeId, closedTab.id)
               : undefined
+          const closedHostId =
+            closedWorktreeId && closedTab
+              ? floatingTabHostId(s, closedWorktreeId, closedTab.id)
+              : undefined
           const capturedSnapshot =
             closeReason === 'user' &&
             opts?.captureRecentlyClosed !== false &&
@@ -140,7 +145,8 @@ export function createTerminalTabCloseActions(
                   ...(closedTab.shellOverride ? { shellOverride: closedTab.shellOverride } : {}),
                   ...(closedTab.customTitle ? { customTitle: closedTab.customTitle } : {}),
                   ...(closedTab.color ? { color: closedTab.color } : {}),
-                  ...(closedPosition ? { position: closedPosition } : {})
+                  ...(closedPosition ? { position: closedPosition } : {}),
+                  ...(closedHostId ? { hostId: closedHostId } : {})
                 }
               : null
           const nextExpanded = omitByTabId(s.expandedPaneByTabId)

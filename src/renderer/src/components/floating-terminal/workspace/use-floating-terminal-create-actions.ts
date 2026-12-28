@@ -6,6 +6,12 @@ import { openNewTerminalTabInWorkspace } from '@/store/terminals/tabs/creation/t
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { errorMessage } from '../../../../../shared/errors/error-message'
 import { openDocumentInFloatingWorkspace } from './open-document-in-floating-workspace'
+import { canOpenHostTerminal } from './floating-workspace-host-terminal'
+import { floatingWorkspaceHostExecutionFacts } from '@/store/workspaces/floating/floating-workspace-host'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import { parseExecutionHostId, type ExecutionHostId } from '#shared/execution-host/execution-host'
+import { toRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
+import type { RuntimeTerminalSummaryWithoutPreview } from '#shared/terminal/runtime/runtime-terminal-contracts'
 
 const focusedFloatingGroupId = (): string | undefined =>
   useAppStore.getState().activeGroupIdByWorktree[FLOATING_TERMINAL_WORKTREE_ID]
@@ -18,6 +24,35 @@ export const floatingTerminalCreateActions = {
       useAppStore.getState,
       FLOATING_TERMINAL_WORKTREE_ID,
       focusedFloatingGroupId()
+    )
+  },
+  /** Opens a tab on a terminal already running in a paired server's floating workspace. */
+  openFloatingTerminalRunningOnHost: (
+    hostId: ExecutionHostId,
+    terminal: Pick<RuntimeTerminalSummaryWithoutPreview, 'handle' | 'tabId' | 'leafId'>,
+    groupId?: string
+  ): void => {
+    const host = parseExecutionHostId(hostId)
+    const executionFacts = floatingWorkspaceHostExecutionFacts(readRuntimeStatuses(), hostId)
+    if (
+      host?.kind !== 'runtime' ||
+      !executionFacts ||
+      !canOpenHostTerminal(useAppStore.getState(), terminal)
+    ) {
+      return
+    }
+    void openNewTerminalTabInWorkspace(
+      useAppStore.getState,
+      FLOATING_TERMINAL_WORKTREE_ID,
+      groupId ?? focusedFloatingGroupId(),
+      {
+        executionFacts,
+        live: {
+          initialPtyId: toRemoteRuntimePtyId(terminal.handle, host.environmentId),
+          initialLeafId: terminal.leafId,
+          id: terminal.tabId
+        }
+      }
     )
   },
   createFloatingBrowserTab: (): void => {

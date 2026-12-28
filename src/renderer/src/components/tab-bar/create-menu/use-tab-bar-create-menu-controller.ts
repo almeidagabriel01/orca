@@ -6,6 +6,7 @@ import { useTabAgentMenuLaunch } from '../../agent/launch-menu/use-tab-agent-men
 import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import { useNewTabAgentMenuRows } from '../../agent/launch-menu/use-new-tab-agent-menu-rows'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
+import { useFloatingNewTabEnvironmentId } from '@/store/workspaces/floating/use-floating-workspace-host'
 import type { TabAgentLaunchOption } from '../create-entry/tab-agent-launch-options'
 import { buildTabCreateMenuOptions, type TabCreateMenuOption } from './tab-create-menu-options'
 import { resolveWindowsShellLaunchTarget } from './windows-shell-launch'
@@ -94,9 +95,23 @@ export function useTabBarCreateMenuController({
       setCreateMenuHasQuery(false)
     }
   }
-  const agentDetectionTarget = useAgentDetectionTargetForWorktree(worktreeId)
+  const ownerDetectionTarget = useAgentDetectionTargetForWorktree(worktreeId)
+  const floatingEnvironmentId = useFloatingNewTabEnvironmentId(worktreeId)
+  const floatingServer = useMemo(
+    () =>
+      floatingEnvironmentId
+        ? {
+            rows: {
+              workspace: { kind: 'floating' as const, runtimeEnvironmentId: floatingEnvironmentId }
+            },
+            detection: { kind: 'runtime' as const, environmentId: floatingEnvironmentId }
+          }
+        : null,
+    [floatingEnvironmentId]
+  )
+  const agentDetectionTarget = floatingServer?.detection ?? ownerDetectionTarget
   const agentMenu = useNewTabAgentMenuRows(
-    worktreeId,
+    floatingServer?.rows ?? worktreeId,
     newTabMenuOpen && showAgentLaunchItems,
     agentDetectionTarget,
     { observationGroup: { worktreeId, groupId: resolvedGroupId }, includeChatOnlyInstalled }
@@ -111,6 +126,10 @@ export function useTabBarCreateMenuController({
     'chat'
   )
   const windowsShellEntries = useMemo(() => {
+    // This computer's shells say nothing about the server's, which starts its own default.
+    if (floatingEnvironmentId) {
+      return undefined
+    }
     if (hostShells) {
       return onNewTerminalWithShell ? windowsShellMenuEntriesFor(hostShells) : undefined
     }
@@ -124,6 +143,7 @@ export function useTabBarCreateMenuController({
     })
   }, [
     defaultWindowsShell,
+    floatingEnvironmentId,
     hostShells,
     onNewTerminalWithShell,
     projectRuntimeShellMenuMode,

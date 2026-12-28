@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { browserTabClientHostSchema } from '../../browser/client-hosting/browser-tab-client-host'
+import { parseExecutionHostId, type ExecutionHostId } from '../../execution-host/execution-host'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   RestartPaneCommand,
@@ -120,6 +121,11 @@ function buildWorkspaceLayoutApplySchema() {
     ...onTab,
     sessionId: z.string().min(1),
     agent: z.string().min(1),
+    executionHostId: z
+      .custom<ExecutionHostId>(
+        (value) => typeof value === 'string' && parseExecutionHostId(value) !== null
+      )
+      .optional(),
     groupId: z.string().min(1).optional(),
     afterTabId: z.string().min(1).optional(),
     index: z.number().int().nonnegative().optional(),

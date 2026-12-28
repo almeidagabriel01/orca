@@ -1,4 +1,10 @@
 import { useCallback, useMemo } from 'react'
+import {
+  admitFloatingWorkspaceHost,
+  floatingWorkspaceHostExecutionFacts
+} from '@/store/workspaces/floating/floating-workspace-host'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
+import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 import { useNativeChatViewGuard } from '../pane/ownership/native-chat-view-memory'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
@@ -19,6 +25,8 @@ import {
 const COMMAND_RUNNING_PROBE_TIMEOUT_MS = 1_500
 const STARTUP_DELIVERY_GRACE_MS = 1_500
 const UNBOUND_TAB_GRACE_MS = 3_000
+// A server tab opens here before its server has started the terminal.
+const UNBOUND_SERVER_TAB_GRACE_MS = 30_000
 
 // Tracks open setup/login terminals per host, workspace, command, and account env so repeat presses
 // while that command is still running focus it instead of spawning a duplicate listener
@@ -43,7 +51,8 @@ function hostCommandKey(
 async function isCommandTabStillRunning(
   worktreeId: string,
   command: string,
-  entry: { tabId: string; createdAt: number }
+  entry: { tabId: string; createdAt: number },
+  unboundGraceMs: number
 ): Promise<boolean> {
   const store = useAppStore.getState()
   const tab = store.tabsByWorktree[worktreeId]?.find((t) => t.id === entry.tabId)
@@ -62,7 +71,7 @@ async function isCommandTabStillRunning(
   }
   const ptyId = tab.ptyId ?? store.ptyIdsByTabId[tab.id]?.[0] ?? null
   if (!ptyId) {
-    return Date.now() - entry.createdAt < UNBOUND_TAB_GRACE_MS
+    return Date.now() - entry.createdAt < unboundGraceMs
   }
   const inspection = await withTimeout(
     inspectRuntimeTerminalProcess(ptyId, {
@@ -106,6 +115,13 @@ export function useNativeChatHostCommandTerminal(input: {
         if (environmentId && !(await startStoppedWslHostForUserAct(environmentId))) {
           return false
         }
+        const floatingHostId =
+          environmentId && isFloatingWorkspaceId(worktreeId)
+            ? toRuntimeExecutionHostId(environmentId)
+            : null
+        if (floatingHostId && !admitFloatingWorkspaceHost(useAppStore.getState(), floatingHostId)) {
+          return false
+        }
         const env = await readEnv?.()
         const key = hostCommandKey(environmentId, worktreeId, command, env)
         if (inFlightCommandKeys.has(key)) {
@@ -115,7 +131,8 @@ export function useNativeChatHostCommandTerminal(input: {
         inFlightCommandKeys.add(key)
         const existing = openCommandTabs.get(key)
         if (existing) {
-          if (await isCommandTabStillRunning(worktreeId, command, existing)) {
+          const graceMs = floatingHostId ? UNBOUND_SERVER_TAB_GRACE_MS : UNBOUND_TAB_GRACE_MS
+          if (await isCommandTabStillRunning(worktreeId, command, existing, graceMs)) {
             const store = useAppStore.getState()
             if (store.tabsByWorktree[worktreeId]?.some((t) => t.id === existing.tabId)) {
               store.setActiveTab(existing.tabId)
@@ -125,7 +142,8 @@ export function useNativeChatHostCommandTerminal(input: {
           }
           openCommandTabs.delete(key)
         }
-        if (environmentId) {
+        // Floating tabs are never mirrored from their server, so this window opens the tab itself.
+        if (environmentId && !floatingHostId) {
           const outcome = await createWebRuntimeSessionTerminalOnHost(
             {
               worktreeId,
@@ -147,9 +165,14 @@ export function useNativeChatHostCommandTerminal(input: {
           }
         } else {
           const store = useAppStore.getState()
+          const executionFacts = floatingWorkspaceHostExecutionFacts(
+            store.runtimeStatusByEnvironmentId,
+            floatingHostId
+          )
           const tab = store.createTab(worktreeId, groupId, undefined, {
             pendingStartup: { command, ...(env && { env }) },
-            viewMode: 'terminal'
+            viewMode: 'terminal',
+            ...(executionFacts && { executionFacts })
           })
           openCommandTabs.set(key, { tabId: tab.id, createdAt: Date.now() })
           store.setActiveTabType('terminal', worktreeId)

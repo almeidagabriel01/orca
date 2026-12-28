@@ -1,3 +1,5 @@
+import { useAppStore } from '@/store'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { withTimeout } from '../../../../../../shared/concurrency/promise-timeout-fallback'
@@ -172,6 +174,11 @@ export function useNativeChatHandOff(
           ? (context.capturedText ?? '')
           : buildAgentSessionHandoffContext(messages)
       }
+      const executionHostId = floatingTabHostId(
+        useAppStore.getState(),
+        directory.worktreeId,
+        pane.tabId
+      )
       if (buildAgentSessionContinuationPrompt(source, 'focused')) {
         const prepared: Attempt = {
           ...current,
@@ -179,8 +186,9 @@ export function useNativeChatHandOff(
           request: {
             source,
             worktreeId: directory.worktreeId,
+            ...(executionHostId ? { executionHostId } : {}),
             workspacePath: directory.worktreePath,
-            initialCwd: directory.worktreePath,
+            initialCwd: executionHostId ? null : directory.worktreePath,
             groupId: pane.groupId,
             launchSource: 'native_chat'
           }
@@ -208,6 +216,7 @@ export function useNativeChatHandOff(
       pane.agent,
       pane.groupId,
       pane.sessionId,
+      pane.tabId,
       pane.target,
       chatTab,
       chatNaming,

@@ -22,6 +22,7 @@ import {
   LOCAL_LAYOUT_APPLY_ORIGIN,
   type LayoutApplyOrigin
 } from '@/runtime/workspace-layout/server/server-layout-apply-routes'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
@@ -47,6 +48,7 @@ export type WindowLayoutCommand =
       tabId: string
       leafId: string
       direction: 'vertical' | 'horizontal'
+      equalize?: boolean
       /** A pane the window already split under its own id. */
       newLeafId?: string
     }
@@ -131,6 +133,7 @@ export type WindowLayoutCommand =
       tabId: string
       sessionId: string
       agent: string
+      executionHostId?: ExecutionHostId
       groupId: string
       afterTabId?: string
       index?: number

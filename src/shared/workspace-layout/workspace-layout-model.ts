@@ -41,7 +41,10 @@ export type LayoutLaunchAgent = NonNullable<TerminalTab['launchAgent']>
 export type LayoutTerminalCreation = Pick<
   TerminalTab,
   'defaultTitle' | 'shellOverride' | 'forceHostRuntime' | 'startupCwd' | 'launchAgent'
->
+> & {
+  /** Only a tab that runs on another host than its partition's: its terminal is that host's to start. */
+  executionHostId?: ExecutionHostId
+}
 
 export type LayoutTerminalTab = LayoutTabFields & {
   kind: 'terminal'
@@ -49,7 +52,11 @@ export type LayoutTerminalTab = LayoutTabFields & {
   panes: LayoutTerminalPanes
 }
 
-export type LayoutContentTab = LayoutTabFields & { kind: Exclude<TabContentType, 'terminal'> }
+export type LayoutContentTab = LayoutTabFields & {
+  kind: Exclude<TabContentType, 'terminal'>
+  /** Only a chat that another host than its partition's runs. */
+  agentSessionHostId?: ExecutionHostId
+}
 
 export type LayoutTab = LayoutTerminalTab | LayoutContentTab
 

@@ -1,5 +1,11 @@
 import { useAppStore } from '@/store/index'
 import { persistAgentLaunchTabOrder } from '@/lib/agent-session/launch/pane/launch-agent-tab-order'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
+import {
+  admitFloatingWorkspaceHost,
+  floatingWorkspaceHostExecutionFacts
+} from '@/store/workspaces/floating/floating-workspace-host'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
@@ -19,6 +25,8 @@ export type RunQuickCommandInNewTabArgs = {
   /** Tab group the user clicked from. Keeps the spawned terminal in the
    *  pane the user initiated from when available. */
   groupId?: string | null
+  /** The terminal or chat it was run from; a floating one names the computer it runs on. */
+  sourceTabId?: string
 }
 
 function resolveQuickCommandGroupId(
@@ -49,9 +57,16 @@ export function runQuickCommandInNewTab({
   command,
   worktreeId,
   groupId,
+  sourceTabId,
   historyId = command.id
 }: RunQuickCommandInNewTabArgs): boolean {
   const targetGroupId = groupId ?? undefined
+  const hostId = sourceTabId
+    ? floatingTabHostId(useAppStore.getState(), worktreeId, sourceTabId)
+    : undefined
+  if (hostId && !admitFloatingWorkspaceHost(useAppStore.getState(), hostId)) {
+    return false
+  }
   if (isTerminalAgentQuickCommand(command)) {
     if (!command.prompt.trim() || !supportsTerminalAgentQuickCommand(command.agent)) {
       return false
@@ -62,6 +77,7 @@ export function runQuickCommandInNewTab({
       prompt: command.prompt,
       worktreeId,
       groupId: targetGroupId,
+      ...(hostId ? { workspaceExecutionHostId: hostId } : {}),
       ...(command.agent === 'opencode' || command.agent === 'opencode2'
         ? { promptDelivery: 'submit-after-ready' as const }
         : {}),
@@ -90,12 +106,14 @@ export function runQuickCommandInNewTab({
     return false
   }
   const store = useAppStore.getState()
-  const hostTarget = quickCommandHostTarget(worktreeId)
+  const hostTarget = quickCommandHostTarget(worktreeId, hostId ? { tabId: sourceTabId } : undefined)
+  const executionFacts = floatingWorkspaceHostExecutionFacts(readRuntimeStatuses(), hostId)
   const flattenCommand = hostTarget.isReportedDefaultShell
     ? flattenTerminalQuickCommandForReportedShell
     : flattenTerminalQuickCommand
   const tab = store.createTab(worktreeId, targetGroupId, undefined, {
     quickCommandLabel: command.label,
+    ...(executionFacts ? { executionFacts } : {}),
     pendingStartup: {
       // The new tab always runs the command, so comment lines must stay out of it.
       command: flattenCommand(

@@ -6,7 +6,13 @@ import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership
 import { resolveWorktreeOperationRouteResult } from '@/lib/workspace/ownership/worktree-operation-route'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { workspaceEditorFiles } from '../../../slices/editor/tabs/workspace-editor-files'
+import {
+  admitFloatingWorkspaceHost,
+  floatingWorkspaceHostExecutionFacts
+} from '@/store/workspaces/floating/floating-workspace-host'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { TerminalSlice } from '../../terminal-state'
+import type { TerminalCreationExecutionFacts } from '../../terminal-contracts'
 import type { AppStoreGet, AppStoreSet } from '../../../types'
 
 export function createActiveWorkspaceTerminalActions(
@@ -30,13 +36,28 @@ export async function openNewTerminalTabInWorkspace(
   options: {
     split?: TabSplitTarget
     shell?: string
+    executionFacts?: TerminalCreationExecutionFacts
+    /** Floating only: the host to open on, such as a split's source tab's; else the picked one. */
+    floatingHostId?: ExecutionHostId
+    /** A terminal already running on the tab's host: the tab attaches to it instead of starting one. */
+    live?: { initialPtyId: string; id?: string; initialLeafId?: string }
     command?: string
     /** Told once a terminal opened, so a refused one leaves the caller its command. */
     onOpened?: () => void
   } = {}
 ): Promise<void> {
-  const { split, shell, command, onOpened } = options
+  const { split, shell, live, command, onOpened } = options
+  let { executionFacts } = options
   const state = get()
+  // A named shell comes from this computer's list, so it stays here.
+  if (worktreeId === FLOATING_TERMINAL_WORKTREE_ID && !executionFacts && !shell && !live) {
+    const hostId = admitFloatingWorkspaceHost(state, options.floatingHostId)
+    if (!hostId) {
+      return
+    }
+    executionFacts =
+      floatingWorkspaceHostExecutionFacts(state.runtimeStatusByEnvironmentId, hostId) ?? undefined
+  }
   const workspaceScope = parseWorkspaceKey(worktreeId)
   const worktreeRoute =
     worktreeId === FLOATING_TERMINAL_WORKTREE_ID || workspaceScope?.type === 'folder'
@@ -94,8 +115,13 @@ export async function openNewTerminalTabInWorkspace(
     worktreeId,
     groupId,
     shell,
-    split || command
-      ? { ...(split ? { split } : {}), ...(command ? { pendingStartup: { command } } : {}) }
+    split || executionFacts || live || command
+      ? {
+          ...(split ? { split } : {}),
+          ...(executionFacts ? { executionFacts } : {}),
+          ...(command ? { pendingStartup: { command } } : {}),
+          ...live
+        }
       : undefined
   )
   onOpened?.()

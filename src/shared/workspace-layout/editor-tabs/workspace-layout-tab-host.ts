@@ -1,8 +1,10 @@
 import {
+  parseExecutionHostId,
   toRuntimeExecutionHostId,
   toSshExecutionHostId,
   type ExecutionHostId
 } from '../../execution-host/execution-host'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../workspace/identity/floating-workspace-id'
 import type { TabContentType } from '../tab-groups/tab-types'
 import type { PersistedOpenFile } from '../../workspace-session/workspace-session-state-types'
 import { editorTabFile } from './workspace-layout-editor-tab-file'
@@ -27,9 +29,29 @@ export function shownFileExecutionHostId(
   return (file.worktreeId ?? worktreeId) === worktreeId ? hostId : undefined
 }
 
-/** Editor tabs follow file ownership; all other tabs follow their partition. */
+/** A terminal or chat tab's own host: no host places the floating workspace, so only its tabs may name a paired server. */
+export function terminalTabOwnHostId(
+  worktreeId: string,
+  hostId: ExecutionHostId | undefined
+): ExecutionHostId | undefined {
+  return worktreeId === FLOATING_TERMINAL_WORKTREE_ID &&
+    parseExecutionHostId(hostId)?.kind === 'runtime'
+    ? hostId
+    : undefined
+}
+
+/** Loading drops a host a workspace's tabs cannot name, so a tab created with one would change host on restart. */
+export const namesUnkeptTabHost = (worktreeId: string, hostId: ExecutionHostId | undefined) =>
+  Boolean(hostId) && !terminalTabOwnHostId(worktreeId, hostId)
+
+/** Editor tabs follow file ownership, a terminal or chat tab its own host when it names one; all others follow their partition. */
 export function tabExecutionHostId(
-  tab: { kind: TabContentType; entityId: string },
+  tab: {
+    kind: TabContentType
+    entityId: string
+    terminal?: { executionHostId?: ExecutionHostId }
+    agentSessionHostId?: ExecutionHostId
+  },
   workspace: {
     worktreeId: string
     tabs: readonly { entityId: string }[]
@@ -38,5 +60,10 @@ export function tabExecutionHostId(
   hostId: ExecutionHostId
 ): ExecutionHostId {
   const file = tab.kind === 'editor' ? editorTabFile(workspace, tab.entityId) : undefined
-  return (file && shownFileExecutionHostId(file, workspace.worktreeId, hostId)) ?? hostId
+  return (
+    (file && shownFileExecutionHostId(file, workspace.worktreeId, hostId)) ??
+    tab.terminal?.executionHostId ??
+    tab.agentSessionHostId ??
+    hostId
+  )
 }

@@ -1,3 +1,5 @@
+import { useAppStore } from '@/store'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import {
   useCallback,
   useLayoutEffect,
@@ -280,14 +282,20 @@ export function NativeChatUsageLimitActionsProvider({
       sourceWorkingDirectory: directory.pathBase ?? directory.worktreePath,
       ...context
     }
+    const executionHostId = floatingTabHostId(
+      useAppStore.getState(),
+      directory.worktreeId,
+      pane.tabId
+    )
     if (buildAgentSessionContinuationPrompt(source, 'focused')) {
       setPrepared({
         key: current.key,
         request: {
           source,
           worktreeId: directory.worktreeId,
+          ...(executionHostId ? { executionHostId } : {}),
           workspacePath: directory.worktreePath,
-          initialCwd: directory.worktreePath,
+          initialCwd: executionHostId ? null : directory.worktreePath,
           groupId: pane.groupId,
           launchSource: 'native_chat',
           avoidSourceAgent: true,
@@ -309,6 +317,7 @@ export function NativeChatUsageLimitActionsProvider({
     pane.agent,
     pane.groupId,
     pane.sessionId,
+    pane.tabId,
     pane.target,
     recovery.epoch,
     chatTab,

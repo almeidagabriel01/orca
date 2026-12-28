@@ -160,6 +160,31 @@ async function filesNamedInText(text: string): Promise<string[]> {
   return files.flat()
 }
 
+/** Moves a chat's unsent text and files into a new chat on another host; false once that one is closed. */
+export async function moveChatDraftToHost(
+  sessionId: string,
+  destination: { sessionId: string; worktreeId: string; executionHostId: ExecutionHostId }
+): Promise<boolean> {
+  const oldScope = structuredAgentSessionDraftScopeKey(sessionId)
+  const files = await filesNamedInText(readNativeChatComposerDraft(oldScope).text)
+  // Closed while it started: the draft would land where nobody sees it.
+  if (!findStructuredLaunchTab(destination)) {
+    return false
+  }
+  const { images, pastedTextFiles = {} } = readNativeChatComposerDraft(oldScope)
+  moveStructuredAgentLaunchDraft(destination, oldScope)
+  // The old chat read these in place; the host can only read them once sending uploads them.
+  const newScope = structuredAgentSessionDraftScopeKey(destination.sessionId)
+  for (const path of [
+    ...images.flatMap((image) => (image.path && !image.connectionId ? [image.path] : [])),
+    ...Object.values(pastedTextFiles),
+    ...files
+  ]) {
+    stageNativeChatDraftFile(newScope, path)
+  }
+  return true
+}
+
 /** The old chat keeps its draft until the host has started the new one; the user still sends it. */
 export async function openMovedProjectChat({
   workspaceKey,
@@ -203,23 +228,7 @@ export async function openMovedProjectChat({
       worktreeId: workspaceKey,
       executionHostId: hostId
     }
-    const oldScope = structuredAgentSessionDraftScopeKey(sessionId)
-    const files = await filesNamedInText(readNativeChatComposerDraft(oldScope).text)
-    // Closed while it started: the draft would land where nobody sees it.
-    if (!findStructuredLaunchTab(destination)) {
-      return
-    }
-    const { images, pastedTextFiles = {} } = readNativeChatComposerDraft(oldScope)
-    moveStructuredAgentLaunchDraft(destination, oldScope)
-    // The old chat read these in place; the host can only read them once sending uploads them.
-    const newScope = structuredAgentSessionDraftScopeKey(destination.sessionId)
-    for (const path of [
-      ...images.flatMap((image) => (image.path && !image.connectionId ? [image.path] : [])),
-      ...Object.values(pastedTextFiles),
-      ...files
-    ]) {
-      stageNativeChatDraftFile(newScope, path)
-    }
+    await moveChatDraftToHost(sessionId, destination)
   } finally {
     opening.delete(sessionId)
   }

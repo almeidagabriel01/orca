@@ -1,3 +1,4 @@
+import { closedTerminalHostAdmits } from '../../terminals/tabs/recently-closed-terminal-tabs'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import type { ClosedChatTabSnapshot } from './recently-closed-chat-tabs'
@@ -113,6 +114,12 @@ export const createRecentlyClosedTabsSlice: StateCreator<
       const chat = get().takeClosedChatTab(worktreeId)
       if (chat) {
         return chat
+      }
+      if (
+        get().recentlyClosedTabKindsByWorktree[worktreeId]?.[0] === 'terminal' &&
+        !closedTerminalHostAdmits(get(), worktreeId)
+      ) {
+        return false
       }
       let kind: RecentlyClosedTabKind | undefined
       set((s) => {

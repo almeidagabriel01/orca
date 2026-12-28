@@ -2,6 +2,12 @@ import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { rebasePathInsideRoot } from '../../../../../shared/file-access/cross-platform-path'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  admitFloatingWorkspaceHost,
+  floatingWorkspaceHostExecutionFacts,
+  resolveFloatingWorkspaceHost
+} from '../../workspaces/floating/floating-workspace-host'
 import {
   restoreRecentlyClosedTabPosition,
   type RecentlyClosedTabPosition
@@ -14,6 +20,8 @@ export type ClosedTerminalTabSnapshot = {
   customTitle?: string
   color?: string
   position?: RecentlyClosedTabPosition
+  /** The paired server a floating terminal ran on. */
+  hostId?: ExecutionHostId
 }
 
 const MAX_RECENT_CLOSED_TERMINAL_TABS = 10
@@ -49,6 +57,16 @@ export type RecentlyClosedTerminalTabsSlice = {
   reopenClosedTerminalTab: (worktreeId: string) => boolean
 }
 
+/** False, with a notice, while the newest closed terminal's server is unreachable: it stays closed, never local. */
+export function closedTerminalHostAdmits(state: AppState, worktreeId: string): boolean {
+  const hostId = state.recentlyClosedTerminalTabsByWorktree[worktreeId]?.[0]?.hostId
+  return (
+    !hostId ||
+    resolveFloatingWorkspaceHost(state, hostId) !== hostId ||
+    admitFloatingWorkspaceHost(state, hostId) !== null
+  )
+}
+
 export const createRecentlyClosedTerminalTabsSlice: StateCreator<
   AppState,
   [],
@@ -79,16 +97,25 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
         }
       }
     })
-    if (!snapshot) {
+    // An unpaired server's terminal can never reopen; the next closed tab gets its turn.
+    if (
+      !snapshot ||
+      (snapshot.hostId && resolveFloatingWorkspaceHost(get(), snapshot.hostId) !== snapshot.hostId)
+    ) {
       return false
     }
 
     const needsImmediateMutation = Boolean(
       snapshot.customTitle || snapshot.color || snapshot.position
     )
+    const executionFacts = floatingWorkspaceHostExecutionFacts(
+      get().runtimeStatusByEnvironmentId,
+      snapshot.hostId
+    )
     const tab = get().createTab(worktreeId, snapshot.position?.groupId, snapshot.shellOverride, {
       ...(snapshot.startupCwd ? { startupCwd: snapshot.startupCwd } : {}),
       ...(needsImmediateMutation ? { drawLocally: true } : {}),
+      ...(executionFacts ? { executionFacts } : {}),
       activate: true
     })
     if (snapshot.customTitle) {

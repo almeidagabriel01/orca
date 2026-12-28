@@ -1,3 +1,4 @@
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { toast } from 'sonner'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import {
@@ -98,13 +99,16 @@ export async function prepareAgentSessionContinuationFromPane({
       status?.providerSession?.transcriptPath ||
       (await findLocalGrokTranscriptPath({ status, worktreeId, workspacePath, cwd: initialCwd }))
   })
+  // Until a server pane reports its folder, the known one is this computer's.
+  const executionHostId = floatingTabHostId(useAppStore.getState(), worktreeId, tabId)
+  const cwdIsHere = executionHostId && (!initialCwd || initialCwd === workspacePath)
   const capturedText = transcriptPath ? '' : readTerminalContextText(pane.terminal)
   const source = {
     // Why: prefer the same-host transcript so opening the dialog does not read large scrollback.
     capturedText,
     sourceAgent,
     sourceLabel: paneKey,
-    sourceWorkingDirectory: initialCwd || workspacePath,
+    sourceWorkingDirectory: cwdIsHere ? null : initialCwd || workspacePath,
     transcriptPath,
     lastPrompt: status?.prompt,
     lastAssistantMessage: status?.lastAssistantMessage
@@ -123,9 +127,11 @@ export async function prepareAgentSessionContinuationFromPane({
   return {
     source,
     worktreeId,
+    ...(executionHostId ? { executionHostId } : {}),
     groupId,
     workspacePath,
-    initialCwd: initialCwd || workspacePath,
+    // A floating server tab starts in that server's own directory; these name paths on this computer.
+    initialCwd: executionHostId ? null : initialCwd || workspacePath,
     launchSource: 'terminal_context_menu'
   }
 }

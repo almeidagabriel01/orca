@@ -19544,6 +19544,9 @@
             "648352c51f": "Open {{value0}} in floating workspace",
             "109870e023": "Maximize",
             "b5686fee1e": "Restore"
+          },
+          "FloatingWorkspaceHostMenu": {
+            "running": "Running on this server"
           }
         }
       },
@@ -39092,5 +39095,14 @@
     "showClosedIssues": "Show closed issues",
     "showClosedPullRequests": "Show merged and closed",
     "noTypedSources": "No issues or pull requests yet"
+  },
+  "floatingWorkspace": {
+    "host": {
+      "heading": "Open terminals and agents on",
+      "runChatOn": "Run this chat on",
+      "newChatOn": "Start a new chat on",
+      "unreachable": "Could not open a tab on {{host}}",
+      "unreachableDetail": "{{status}}. Reconnect it, or pick another computer in the + menu."
+    }
   }
 }

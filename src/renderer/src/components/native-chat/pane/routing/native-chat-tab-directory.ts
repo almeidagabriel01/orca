@@ -1,8 +1,12 @@
 import { isFloatingWorkspaceId } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { resolveWorkspaceDirectories } from '@/lib/workspace/paths/workspace-directory'
 import type { WorkspaceDirectoryState } from '@/lib/workspace/paths/workspace-directory'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { firstRegisteredStructuredChatTab } from '@/lib/agent-session/tab-identity/structured-chat-tab-index'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../../../shared/execution-host/execution-host'
 import type { StructuredSessionLaunchDirectory } from '@/store/slices/agent-status/structured-sessions/structured-session-launch-directories'
 
 type NativeChatDirectoryTab = {
@@ -10,6 +14,7 @@ type NativeChatDirectoryTab = {
   entityId?: string
   contentType?: string
   agentSessionAgent?: unknown
+  executionHostId?: ExecutionHostId
 }
 
 export type NativeChatTabDirectoryState = WorkspaceDirectoryState & {
@@ -35,6 +40,10 @@ export function resolveNativeChatTabDirectoryResolution(
       firstRegisteredStructuredChatTab(state.unifiedTabsByWorktree?.[worktreeId], tabId)
     : undefined
   if (!structuredTab) {
+    // This computer's floating folder is not the folder of a terminal on a server.
+    if (floatingTabHostId(state, worktreeId, tabId)) {
+      return { status: 'unavailable' }
+    }
     const resolved = resolveWorkspaceDirectories(state, worktreeId, executionHostId)
     return resolved
       ? {
@@ -44,8 +53,11 @@ export function resolveNativeChatTabDirectoryResolution(
         }
       : { status: 'unavailable' }
   }
-  // Why: a floating chat only runs on the local host, so no other host holds its folder.
-  if (executionHostId && executionHostId !== 'local') {
+  // Only the host that runs a floating chat holds its folder.
+  if (
+    executionHostId &&
+    executionHostId !== (structuredTab.executionHostId ?? LOCAL_EXECUTION_HOST_ID)
+  ) {
     return { status: 'unavailable' }
   }
   const pinned = state.structuredSessionLaunchDirectoryByTabId?.[tabId]

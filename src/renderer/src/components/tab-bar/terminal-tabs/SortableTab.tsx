@@ -13,6 +13,8 @@ import type { SortableTabProps } from './sortable-tab-props'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { getDropIndicatorClasses, getTabRootStateClasses } from '../strip/drop-indicator'
 import { preventMiddleButtonDefault } from '../strip/middle-button-default-guard'
+import { isFloatingWorkspaceId } from '../../../../../shared/workspace/identity/floating-workspace-worktree'
+import { FloatingTabHostMark } from './FloatingTabHostMark'
 import { useSortableTabRename } from './use-sortable-tab-rename'
 import { useTabRenameReturnFocus } from './use-tab-rename-return-focus'
 import { SortableTabCloseButton } from './SortableTabCloseButton'
@@ -274,6 +276,9 @@ export default function SortableTab({
         <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome ? 'font-semibold' : ''}`}>
           {titleNode}
         </span>
+      )}
+      {isFloatingWorkspaceId(tab.worktreeId) && !isEditing && (
+        <FloatingTabHostMark unifiedTabId={unifiedTabId} />
       )}
       {tab.color && !isEditing && (
         <span

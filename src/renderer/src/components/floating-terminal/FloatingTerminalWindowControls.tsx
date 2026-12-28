@@ -9,6 +9,7 @@ import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-t
 
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import {
   DEFAULT_DISABLED_TUI_AGENTS,
@@ -20,6 +21,8 @@ import {
   withShortcutHint
 } from '@/lib/keyboard/with-shortcut-hint'
 import { appStoreActions } from '@/store/actions'
+import { useAppStore } from '@/store/index'
+import { admitFloatingWorkspaceHost } from '@/store/workspaces/floating/floating-workspace-host'
 
 type FloatingTerminalWindowControlsProps = {
   maximized: boolean
@@ -67,10 +70,15 @@ export function FloatingTerminalWindowControls({
     if (!defaultAgent) {
       return
     }
+    const hostId = admitFloatingWorkspaceHost(useAppStore.getState())
+    if (!hostId) {
+      return
+    }
     const result = launchAgentInNewTabWithOutcome({
       requestId: createNonSecureContextUuid(),
       agent: defaultAgent,
       worktreeId: FLOATING_TERMINAL_WORKTREE_ID,
+      ...(hostId === LOCAL_EXECUTION_HOST_ID ? {} : { workspaceExecutionHostId: hostId }),
       launchSource: 'shortcut',
       // Do not change global activeTabId or dismiss the main editor; select within the floating group below.
       activate: false

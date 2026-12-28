@@ -6,7 +6,9 @@ import { getAiVaultResumeWorkspacePath } from '@/lib/agent-session/resume/histor
 import { readLocalGitBashAvailability } from '@/runtime/hosts/capabilities/local-git-bash-availability'
 import { resolveWorktreeExecutionHostPlatform } from '@/runtime/hosts/platform/execution-host-facts'
 import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
+import { runtimeHostPlatform } from '@/runtime/hosted-terminals/identity/pty-owner-machine-platform'
 import { useAppStore } from '@/store/index'
+import { floatingTabEnvironmentId } from '@/store/workspaces/floating/floating-tab-host'
 import {
   readRuntimeStatuses,
   type RuntimeStatuses
@@ -129,9 +131,20 @@ export function quickCommandHostTarget(
   worktreeId: string,
   options?: QuickCommandHostTargetOptions
 ): QuickCommandHostTarget {
+  const state = useAppStore.getState()
+  const statuses = readRuntimeStatuses()
+  const environmentId = options?.tabId
+    ? floatingTabEnvironmentId(state, worktreeId, options.tabId)
+    : null
+  if (environmentId) {
+    return {
+      hostPlatform: runtimeHostPlatform(statuses, environmentId) ?? undefined,
+      shellFamily: undefined
+    }
+  }
   return resolveQuickCommandHostTarget({
-    state: useAppStore.getState(),
-    statuses: readRuntimeStatuses(),
+    state,
+    statuses,
     worktreeId,
     ...options
   })

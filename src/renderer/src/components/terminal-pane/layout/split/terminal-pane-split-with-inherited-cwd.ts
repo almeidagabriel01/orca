@@ -8,7 +8,10 @@ import {
   notifyHostTabSplitRefused,
   readHostPublishedSplitSourcePtyId
 } from '@/runtime/hosted-terminals/actions/web-runtime-split-source-pty'
+import { useAppStore } from '@/store/index'
+import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import type { PtyTransport } from '../../pty-transport/pty-transport-types'
+import { splitFloatingServerPane } from './floating-server-pane-split'
 import { resolveSplitCwd, type PaneCwdMap } from './resolve-split-cwd'
 import { recordCreatedTerminalPaneSplit } from './terminal-pane-split-completion'
 import {
@@ -32,6 +35,10 @@ type SplitArgs = {
 }
 
 export function splitTerminalPaneWithInheritedCwd(args: SplitArgs): void {
+  if (floatingTabHostId(useAppStore.getState(), args.worktreeId, args.tabId)) {
+    void splitFloatingServerPane(args)
+    return
+  }
   const sourcePane = { worktreeId: args.worktreeId, tabId: args.tabId, leafId: args.pane.leafId }
   // Why the host's binding: a pane whose attach is still in flight has no transport id yet.
   const ptyId =

@@ -24,6 +24,10 @@ import type { BotGroup } from '../../../../../shared/bots/groups/bot-group'
 import { BotGroupNewThreadMenuItems } from '../../bots/groups/BotGroupNewThreadMenuItems'
 import { advanceAgentSessionsTourPastNewTab } from '@/components/contextual-tours/agent-sessions-tour-new-tab'
 import { floatingTerminalCreateActions } from '@/components/floating-terminal/workspace/use-floating-terminal-create-actions'
+import {
+  FloatingWorkspaceHostChoice,
+  FloatingWorkspaceRunningTerminals
+} from '@/components/floating-terminal/FloatingWorkspaceHostMenu'
 import { isFloatingWorkspaceId } from '../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 
@@ -169,6 +173,7 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
 
   return (
     <>
+      {newTabMenuSurface === 'floating-panel' ? <FloatingWorkspaceHostChoice /> : null}
       {!terminalOnly && onOpenEntry ? (
         <>
           <TabBarAgentPickerEntry
@@ -251,6 +256,18 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
             />
           )}
         </>
+      ) : null}
+      {showStaticCreateMenuItems && newTabMenuSurface === 'floating-panel' ? (
+        <FloatingWorkspaceRunningTerminals
+          onOpen={(hostId, terminal) => {
+            queueNewActiveTerminalFocusAfterNewTabMenuClose()
+            floatingTerminalCreateActions.openFloatingTerminalRunningOnHost(
+              hostId,
+              terminal,
+              resolvedGroupId
+            )
+          }}
+        />
       ) : null}
     </>
   )

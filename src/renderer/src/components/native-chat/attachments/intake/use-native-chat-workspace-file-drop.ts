@@ -119,12 +119,16 @@ export function useNativeChatWorkspaceFileDrop({
         setNotice(nativeChatWorkspaceAttachmentMismatchNotice())
         return
       }
-      const owner = resolveNativeChatAttachmentOwnerForWorktree(state, workspaceId)
+      const owner = resolveNativeChatAttachmentOwnerForWorktree(state, workspaceId, terminalTabId)
       if (owner.kind === 'not-ready') {
         setNotice(nativeChatWorktreeNotReadyNotice())
         return
       }
-      const targetExecutionHostId = resolveNativeChatAttachmentHost(state, workspaceId)
+      const targetExecutionHostId = resolveNativeChatAttachmentHost(
+        state,
+        workspaceId,
+        terminalTabId
+      )
       if (
         !targetExecutionHostId ||
         !isResolvedWorkspaceFileDragExecutionHost(targetExecutionHostId) ||
@@ -142,10 +146,15 @@ export function useNativeChatWorkspaceFileDrop({
         if (currentWorkspaceId !== source.workspaceId) {
           return false
         }
-        const currentHostId = resolveNativeChatAttachmentHost(currentState, currentWorkspaceId)
+        const currentHostId = resolveNativeChatAttachmentHost(
+          currentState,
+          currentWorkspaceId,
+          terminalTabId
+        )
         const currentOwner = resolveNativeChatAttachmentOwnerForWorktree(
           currentState,
-          currentWorkspaceId
+          currentWorkspaceId,
+          terminalTabId
         )
         return (
           currentHostId !== null &&

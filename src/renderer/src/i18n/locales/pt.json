@@ -23045,6 +23045,9 @@
             "648352c51f": "Abrir {{value0}} no espaço de trabalho flutuante",
             "109870e023": "Maximizar",
             "b5686fee1e": "Restaurar"
+          },
+          "FloatingWorkspaceHostMenu": {
+            "running": "Em execução neste servidor"
           }
         }
       },
@@ -39782,5 +39785,14 @@
     "showClosedIssues": "Mostrar issues fechadas",
     "showClosedPullRequests": "Mostrar mesclados e fechados",
     "noTypedSources": "Nenhuma issue ou pull request ainda"
+  },
+  "floatingWorkspace": {
+    "host": {
+      "heading": "Abrir terminais e agentes em",
+      "runChatOn": "Rodar este chat em",
+      "newChatOn": "Iniciar um novo chat em",
+      "unreachable": "Não foi possível abrir uma aba em {{host}}",
+      "unreachableDetail": "{{status}}. Reconecte o servidor ou escolha outro computador no menu +."
+    }
   }
 }

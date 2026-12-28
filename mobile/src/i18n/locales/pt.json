@@ -4921,7 +4921,8 @@
       "closeFailedPinned": "Desafixe esta aba no computador antes de fechá-la aqui.",
       "chatNameEmpty": "O nome do chat não pode ficar vazio",
       "chatRenameChangedElsewhere": "O chat foi renomeado em outro lugar.",
-      "chatRenameNotConfirmed": "Tente novamente."
+      "chatRenameNotConfirmed": "Tente novamente.",
+      "terminalRenameNotConfirmed": "Confira o nome atual do terminal antes de tentar de novo."
     },
     "useContentCreateActions": {
       "browserCommandFailed": "Falha no comando do navegador",
@@ -7838,6 +7839,11 @@
       "deleteTitle": "Excluir {{name}}?",
       "deleteDetail": "A pasta dele continua em {{path}}, com a alma e a memória.",
       "deleteConfirm": "Excluir bot",
+      "useWorkers": "Usar workers",
+      "trackTasks": "Acompanhar tarefas e perguntas",
+      "onlyForBot": "Só para {{name}}",
+      "resetToDefault": "Restaurar o padrão",
+      "default": "Padrão",
       "staleTitle": "Marcar itens como parados após",
       "staleDetail": "Sem atividade por esse tempo. Itens planejados têm o triplo do tempo.",
       "staleNever": "Nunca",
@@ -10536,6 +10542,15 @@
         "peopleIn": "Pessoas em {{org}}",
         "noMatchWithGroups": "Nenhum grupo ou pessoa corresponde a “{{query}}”"
       }
+    },
+    "sendTask": {
+      "menu": "Enviar ao bot…",
+      "title": "Enviar ao bot em um novo chat",
+      "note": "O que ele deve fazer?",
+      "send": "Enviar",
+      "moreWorkspaceActions": "Mais ações do workspace",
+      "notSent": "Não foi possível enviar para {{bot}}. Tente de novo.",
+      "unavailable": "{{bot}} não pode receber isto agora. Escolha outro bot."
     }
   },
   "hostMutation": {

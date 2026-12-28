@@ -35,9 +35,11 @@ export function remindQuestionHolder(
         holder.slice('terminal:'.length)
       ).cliCommand
     : localOrchestrationCliCommand()
-  const note = askerDispatchId
-    ? ` and keep the asker waiting with: ${cli} orchestration send --to dispatch:${askerDispatchId} --thread-id ${questionId} --subject 'Asking the user' --body 'Wait for the answer.'`
-    : ''
+  // Only the Run's coordinator can hold its asker; a chat asked by name can't.
+  const note =
+    askerDispatchId && asked.to_handle.startsWith('run:')
+      ? ` and keep the asker waiting with: ${cli} orchestration send --to dispatch:${askerDispatchId} --thread-id ${questionId} --subject 'Asking the user' --body 'Wait for the answer.'`
+      : ''
   const reminder = db.messages.insertMessage({
     id,
     from: asked.from_handle,

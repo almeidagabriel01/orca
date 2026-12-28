@@ -3953,6 +3953,12 @@
       "noLarkBots": "Ainda não há bots no Feishu / Lark",
       "queueFollowUps": "Enfileirar mensagens enquanto o bot trabalha",
       "queueFollowUpsDescription": "Aguarda o bot terminar. Quando desativado, ele lê as mensagens seguintes na próxima etapa. Não afeta o Slack.",
+      "useWorkers": "Usar workers",
+      "useWorkersDescription": "Os bots passam o trabalho de código a outros agentes, para várias tarefas andarem ao mesmo tempo. Quando desativado, eles mesmos fazem.",
+      "trackTasks": "Acompanhar tarefas e perguntas",
+      "defaultSaveFailed": "Não foi possível salvar esta configuração para seus bots.",
+      "trackTasksDescription": "Os bots as listam em Precisa de você e Em andamento. Quando desativado, elas ficam só no chat.",
+      "onlyForBot": "Só para {{name}}",
       "askAgentSwitch": "Perguntar antes de trocar o agente de um bot",
       "askAgentSwitchDescription": "Trocar de agente no Home Chat também muda o agente padrão do bot."
     },
@@ -26385,7 +26391,8 @@
         "moveToCenter": "Mover para o centro",
         "showEarlierCount": "Mostrar mensagens anteriores de {{name}} ({{total}})",
         "showEarlier": "Mostrar mensagens anteriores de {{name}}",
-        "hideEarlier": "Ocultar mensagens anteriores de {{name}}"
+        "hideEarlier": "Ocultar mensagens anteriores de {{name}}",
+        "pendingSwitch": "Os chats laterais usam {{target}}. Volte ao agente anterior ou envie uma mensagem normal para trocar de agente primeiro."
       },
       "urlRequest": {
         "title": "Login solicitado",
@@ -37007,6 +37014,16 @@
     "chatAgentSwitch": {
       "thisChatOnly": "Somente este chat",
       "defaultStays": "O padrão de {{name}} continua sendo {{agent}}. Troque no Home Chat para alterá-lo."
+    },
+    "workIntro": {
+      "title": "Workers e acompanhamento de tarefas agora são opcionais",
+      "body": "Seus bots também podem fazer o trabalho eles mesmos e manter tarefas e perguntas só no chat.",
+      "openSettings": "Abrir configurações",
+      "keep": "Manter como está",
+      "exampleRequest": "Corrija o bug do login",
+      "exampleTask": "Encontrar e corrigir a causa",
+      "exampleWorker": "Correção do login",
+      "exampleQuestion": "Remover o Node 18?"
     }
   },
   "speechModelUpdate": {

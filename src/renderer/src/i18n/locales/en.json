@@ -26056,7 +26056,9 @@
         "localDescription": "Works on the files in this workspace",
         "cloudPushesDescription": "Runs in {{agent}}'s cloud on a copy of your GitHub repo. It can push a branch and open a pull request without asking.",
         "cloudChangesStayDescription": "Runs in {{agent}}'s cloud on a copy of your GitHub repo. File changes it makes stay there.",
-        "moveFailed": "Couldn't change where this chat runs. Try again."
+        "moveFailed": "Couldn't change where this chat runs. Try again.",
+        "localWithCloudWorkers": "Local + cloud",
+        "cloudWorkersOnHint": "Where this chat runs. Cloud workers are on."
       },
       "movedProjectChat": {
         "text": "This project moved to the {{distro}} host, so new chats start there.",

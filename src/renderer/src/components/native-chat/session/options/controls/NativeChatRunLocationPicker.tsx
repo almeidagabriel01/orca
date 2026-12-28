@@ -21,6 +21,7 @@ import {
 import { NativeChatCloudWorkersItem } from './NativeChatCloudWorkersItem'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { useNativeChatCloudStart } from './use-native-chat-cloud-start'
+import { useNativeChatCloudWorkers } from './use-native-chat-cloud-workers'
 
 const LOCAL_TARGET = { kind: 'local' } as const
 
@@ -43,17 +44,30 @@ export function NativeChatRunLocationPicker({
     worktreeId: harnessSwitch.worktreeId,
     inCloud
   })
-  if (
-    !cloudAgent ||
-    harnessSwitch.unavailable ||
-    (!inCloud && (!offered || harnessSwitch.localOnly))
-  ) {
+  const hidden =
+    !cloudAgent || harnessSwitch.unavailable || (!inCloud && (!offered || harnessSwitch.localOnly))
+  const cloudWorkers = useNativeChatCloudWorkers(
+    harnessSwitch.target ?? LOCAL_TARGET,
+    hidden || inCloud ? undefined : harnessSwitch.sessionId
+  )
+  if (!cloudAgent || hidden) {
     return null
   }
   const title = t('components.native-chat.runLocation.title', 'Where this chat runs')
   const local = t('components.native-chat.runLocation.local', 'Local')
   const cloud = t('components.native-chat.runLocation.cloud', 'Cloud')
-  const current = inCloud ? cloud : local
+  const withCloudWorkers = cloudWorkers.on === true
+  const current = inCloud
+    ? cloud
+    : withCloudWorkers
+      ? t('components.native-chat.runLocation.localWithCloudWorkers', 'Local + cloud')
+      : local
+  const hint = withCloudWorkers
+    ? t(
+        'components.native-chat.runLocation.cloudWorkersOnHint',
+        'Where this chat runs. Cloud workers are on.'
+      )
+    : title
   const Icon = inCloud ? Cloud : Laptop
   const choices = [
     {
@@ -107,7 +121,7 @@ export function NativeChatRunLocationPicker({
               aria-label={t(
                 'components.native-chat.composer.pillAccessibleName',
                 '{{value0}} {{value1}}',
-                { value0: title, value1: current }
+                { value0: hint, value1: current }
               )}
               className="min-w-0 shrink"
             >
@@ -120,7 +134,7 @@ export function NativeChatRunLocationPicker({
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={4} collisionPadding={8}>
-          {title}
+          {hint}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent
@@ -152,11 +166,12 @@ export function NativeChatRunLocationPicker({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {!inCloud && harnessSwitch.sessionId ? (
+        {harnessSwitch.sessionId && cloudWorkers.supported ? (
           <NativeChatCloudWorkersItem
             target={harnessSwitch.target ?? LOCAL_TARGET}
             sessionId={harnessSwitch.sessionId}
             agentLabel={structuredAgentLabel(localAgent)}
+            on={cloudWorkers.on}
           />
         ) : null}
       </DropdownMenuContent>

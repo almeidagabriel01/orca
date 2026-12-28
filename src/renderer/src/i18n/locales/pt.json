@@ -27305,7 +27305,9 @@
         "localDescription": "Trabalha com os arquivos deste workspace",
         "cloudPushesDescription": "É executado na nuvem do {{agent}} com uma cópia do seu repositório do GitHub. Ele pode enviar um branch e abrir um pull request sem perguntar.",
         "cloudChangesStayDescription": "É executado na nuvem do {{agent}} com uma cópia do seu repositório do GitHub. As alterações que ele faz nos arquivos ficam lá.",
-        "moveFailed": "Não foi possível mudar onde este chat é executado. Tente novamente."
+        "moveFailed": "Não foi possível mudar onde este chat é executado. Tente novamente.",
+        "localWithCloudWorkers": "Local + nuvem",
+        "cloudWorkersOnHint": "Onde este chat é executado. Os workers na nuvem estão ativados."
       },
       "movedProjectChat": {
         "text": "Este projeto foi movido para o host {{distro}}, então novos chats começam lá.",

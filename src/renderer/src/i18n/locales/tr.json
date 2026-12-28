@@ -25972,7 +25972,9 @@
         "localDescription": "Bu çalışma alanındaki dosyalarla çalışır",
         "cloudPushesDescription": "{{agent}} bulutunda, GitHub deponuzun bir kopyasıyla çalışır. Sormadan bir dal gönderip pull request açabilir.",
         "cloudChangesStayDescription": "{{agent}} bulutunda, GitHub deponuzun bir kopyasıyla çalışır. Yaptığı dosya değişiklikleri orada kalır.",
-        "moveFailed": "Bu sohbetin çalıştığı yer değiştirilemedi. Tekrar deneyin."
+        "moveFailed": "Bu sohbetin çalıştığı yer değiştirilemedi. Tekrar deneyin.",
+        "localWithCloudWorkers": "Yerel + bulut",
+        "cloudWorkersOnHint": "Bu sohbetin çalıştığı yer. Bulut worker'ları açık."
       },
       "movedProjectChat": {
         "text": "Bu proje {{distro}} ana makinesine taşındı, bu nedenle yeni sohbetler orada başlar.",

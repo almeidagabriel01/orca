@@ -2,6 +2,8 @@
 
 import { createHash } from 'node:crypto'
 import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import type { CloudRunAccount } from '#shared/agent-launch/cloud/cloud-run-contract'
+import { cloudAccountWords } from '../cloud/cloud-account-words'
 import { frameCloudText } from '../cloud/cloud-text-frame'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { stripAnsiEscapeSequences } from '../../../../../shared/terminal/protocol/escape/ansi-escape-sequences'
@@ -127,13 +129,17 @@ export function failureRequestError(
 export function buildChatWorkerRequestError(
   request: Pick<StructuredAgentSessionRequestFailure, 'sessionId' | 'agent' | 'outcome' | 'id'>,
   error: { text: string; detail?: string; kind?: string; agentUpdate?: string },
-  limit: WorkerRequestError['usageLimit'] | null
+  limit: WorkerRequestError['usageLimit'] | null,
+  cloudAccount?: CloudRunAccount
 ): WorkerRequestError {
   const { kind, agentUpdate } = error
   const cloud = isCloudChatAgent(request.agent)
   // What failed in the cloud is told in the session's own words.
   const text = cloud
-    ? frameCloudText([error.text, error.detail].filter(Boolean).join('\n'))
+    ? [
+        ...(cloudAccount ? [cloudAccountWords(cloudAccount)] : []),
+        frameCloudText([error.text, error.detail].filter(Boolean).join('\n'))
+      ].join('\n')
     : error.text
   const detail = cloud ? undefined : error.detail
   return {

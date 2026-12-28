@@ -91,9 +91,10 @@ export async function cloudSessionStartRefusal(
     }
     const worktree = await runtime.showManagedWorktree(`id:${location.workspaceId}`)
     // The person saw the unpushed commits when they started the chat.
+    const repo = await runtime.showRepo(`id:${worktree.repoId}`)
     const checked = await cloudStartSource(
       runtime,
-      { repo: `id:${worktree.repoId}`, worktree: `id:${worktree.id}`, acceptUnpushed: true },
+      { repo: `id:${repo.id}`, worktree: `id:${worktree.id}`, acceptUnpushed: true },
       {
         accountChoice: accountChoice ?? '',
         account: run.account,
@@ -111,7 +112,7 @@ export async function cloudSessionStartRefusal(
       ...(checked.copy ? { copy: checked.copy } : {}),
       ...(fresh ? { fresh } : {}),
       briefCommit: run.commit,
-      copyNeededPath: cloudCopyNeededPath(threads, run.accountKey, worktree.path)
+      copyNeededPath: cloudCopyNeededPath(threads, run.accountKey, repo.path)
     })
     return null
   } catch (error) {

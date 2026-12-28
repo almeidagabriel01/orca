@@ -116,7 +116,7 @@ export async function cloudStartSource(
   const state = getStructuredAgentSessionHost()?.deps.journalDatabase.stateDirectory
   const asked =
     state !== undefined &&
-    (await copyWasNeeded(cloudChatThreadsDirectory(state), account.accountKey, cwd))
+    (await copyWasNeeded(cloudChatThreadsDirectory(state), account.accountKey, repo.path))
   if (consent !== 'allowed' && (mayCopy || asked)) {
     return needsOwner
   }

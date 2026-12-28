@@ -9,6 +9,7 @@ import {
 import { getStructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { CloudWorker } from '../../../../../../orchestration/workers/cloud/cloud-worker'
+import { cloudAccountWords } from '../../../../../../orchestration/workers/cloud/cloud-account-words'
 import {
   sessionCallerOf,
   type OrchestrationEntryCaller
@@ -16,8 +17,7 @@ import {
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import { refuseCloudWorker, requireCloudWorkerVendor } from './cloud-worker-start'
 
-/** What the starting agent can do about it. The account's label may be an email, so it is never told: the
- *  agent's output may be logged. */
+/** What the starting agent can do about it. */
 function problemWords(problem: CloudStartProblem): string {
   switch (problem.code) {
     case 'cloud_account_not_connected':
@@ -62,7 +62,10 @@ async function checkedStart(
       retried && problem.code === 'cloud_account_mismatch'
         ? RETRY_KEEPS_ACCOUNT
         : problemWords(problem)
-    throw new OrchestrationError(problem.code, `${words} No effects were applied.`, {
+    const account = 'account' in problem ? problem.account : undefined
+    const used = checked.account ?? (account === undefined ? undefined : { label: account })
+    const told = [words, used && cloudAccountWords(used), 'No effects were applied.']
+    throw new OrchestrationError(problem.code, told.filter(Boolean).join(' '), {
       effectsApplied: false,
       problem: { ...problem, account: undefined, requested: undefined, accountKey: undefined }
     })

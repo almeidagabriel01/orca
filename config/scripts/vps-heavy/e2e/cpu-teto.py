@@ -225,7 +225,7 @@ def main(t):
     check("render acima da parte e o próximo sem caber: a cota entra, fica até a espera acabar e só sobe pelo que sobra", stuck)
 
     def own_psi():  # 27/12/2026, job real: PSI da máquina 49 a 55%, a do render com cota 45 a 48%; com menos de 1,5 núcleo ocioso ela valia inteira e segurava a fila como lentidão
-        keep = {k: g[k] for k in ("running_jobs", "cpu_psi_raw")}; a, b = t / "a.scope", t / "b.scope"
+        keep = {k: g[k] for k in ("running_jobs", "cpu_psi_raw")}; a, b = t / "a.scope", t / "b.scope"; load0 = (state / "fake-load").read_text() if (state / "fake-load").exists() else None
         def psi(raw, busy, **some):
             for d, v in ((a, some.get("capped")), (b, some.get("other"))):
                 d.mkdir(exist_ok=True); f = d / "cpu.pressure"
@@ -239,7 +239,10 @@ def main(t):
             assert psi(80.0, 11.9, capped=60.0, other=70.0) == 70.0, "disputa de verdade: vale a do job sem cota"
             assert psi(54.85, 9.0, capped=47.76, other=30.0) == 0, "núcleos ociosos: como antes"
             assert psi(54.85, 11.3) == 54.85, "sem a medida do escopo: vale a da máquina"
-        finally: g.update(keep); (state / "fake-cpu").write_text("12")
+            assert psi(85.0, 12, capped=60.0, other=70.0) == 70.0 and psi(85.0, 12, capped=70.0) == 15.0, "carga normal: só a espera da cota sai"
+            (state / "fake-load").write_text(str(3.3 * g["hardware"]()[0]))  # a tarefa parada pela cota não entra na carga: carga assim é disputa de verdade, também a de fora da fila
+            assert psi(85.0, 12, capped=70.0) == 85.0 and g["critical_overload"](), "a cota de um não esconde a sobrecarga crítica"
+        finally: g.update(keep); (state / "fake-cpu").write_text("12"); (state / "fake-load").unlink(missing_ok=True) if load0 is None else (state / "fake-load").write_text(load0)
     check("PSI: a espera que a cota cria é descontada também com a máquina quase cheia", own_psi)
 
     WAIT = {"lastWait": "cpu", "est": {"cpu": 3.01, "memMB": 800, "durationS": 69, "samples": 0, "sensitive": False}}

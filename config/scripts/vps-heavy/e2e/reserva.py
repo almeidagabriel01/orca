@@ -226,12 +226,18 @@ def tests():
         for _ in range(2): g["pause_job"](render, c, "memória"); g["resume_job"](render["pid"]); Clock.t += 700
         g["pause_job"](render, c, "pedido do dono", "dono"); g["resume_job"](render["pid"], "pedido manual", True); Clock.t += 700
         assert meta()["pauses"] == 2, "a pausa do dono não gasta as que a fila pode fazer"
+        left = g["delivery_left"](render); g["pause_job"](render, c, "pedido do dono", "dono"); Clock.t += 1300; g["resume_job"](render["pid"], "pedido manual", True); Clock.t += 700
+        assert g["delivery_left"](render) == left and meta()["pausedS"] >= 1300, "nem o tempo que a entrega pode deixá-lo parado; a duração segue descontando"
         t = wait(); t["lastWait"] = "cap"; w.put(t); go(); assert paused() and paused()["delivery"] == t["pid"], "teto cheio: a entrega abre lugar"
         leave(t); go(); Clock.t += 700; wait(); go(); assert not paused() and meta()["pauses"] == 3, "e maxPausesPerJob segue valendo"
-        d = Path(tempfile.mkdtemp()); (d / "t.sh").write_text("cd api\npytest -q tests\n"); (d / "p.sh").write_text("timeout 400 pytest -q tests\n"); (d / "v.sh").write_text("npx vitest run\n"); (d / "dois.sh").write_text("bash v.sh\nnode --test a.mjs\n")
+        d = Path(tempfile.mkdtemp()); (d / "t.sh").write_text("cd api\npytest -q tests\n"); (d / "p.sh").write_text("timeout 400 pytest -q tests\n"); (d / "v.sh").write_text("npx vitest run\n"); (d / "dois.sh").write_text("bash v.sh\nnode --test a.mjs\n"); (d / "api").mkdir(); (d / "bin").mkdir()
+        for f, text in {"ut.sh": "timeout 400 python3 -m unittest", "m1.sh": "bash m2.sh\npytest -q", "m2.sh": "npx prisma migrate deploy", "ci.sh": "pytest -q\nnpm run unit", "prazo.py": "@pytest.mark.timeout(5)", "test_a.py": "# npm test\ndef test_a(): pass", "bin/pytest": "from _pytest.config import main"}.items(): (d / f).write_text(text + "\n")
         can = lambda cmd: bool(g["delivery_victim"](w.add_run(1200, cmd=cmd, ago=300, cpu=0.1, cwd=str(d), argv=cmd.split(), est={"cpu": 3, "memMB": 800, "durationS": 1200, "samples": 5, "sensitive": False}), c, Clock.t))
-        for cmd in ("bash /x/voicestudio/gerar.sh", "pytest -q", "bash t.sh", "node --test a.mjs", "python3 -m unittest"): assert can(cmd), ("render ou teste sem prazo", cmd)
-        for cmd in ("npx vitest run", "npm test", "bash p.sh", "bash v.sh", "bash dois.sh", "pytest --timeout=60", "node --test --test-timeout=900 a.mjs", "npx playwright test", "pytest && ./deploy.sh", "docker exec x pytest", "npm run build"): assert not can(cmd), ("tem prazo, ou não é teste", cmd)
+        for cmd in ("bash /x/voicestudio/gerar.sh", "pytest -q", "pytest -q test_a.py", "bin/pytest -q", "node --test a.mjs", "python3 -m unittest", "cd api && pytest -q"): assert can(cmd), ("render ou teste sem prazo", cmd)
+        for cmd in ("npx vitest run", "npm test", "bash p.sh", "bash v.sh", "bash dois.sh", "pytest --timeout=60", "node --test --test-timeout=900 a.mjs", "npx playwright test", "pytest && ./deploy.sh", "docker exec x pytest", "npm run build", "timeout 400 python3 -m unittest", "bash ut.sh", "bash t.sh", "bash m1.sh", "bash ci.sh", "pytest -q && npm run unit", "pytest -q prazo.py", "pytest -q; bash m2.sh",
+                    "npx eslint src/voice", "npm --prefix voice-app run build", "curl -m 60 https://x/voice"): assert not can(cmd), ("tem prazo, não chama o executor direto, ou não é teste", cmd)
+        for f in ("pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"):
+            (d / f).write_text("timeout = 60\n"); assert not can("pytest -q") and not can("cd api && pytest -q"), ("prazo na configuração, também na pasta de cima", f); (d / f).unlink()
     check("teto cheio: a entrega pausa render ou teste sem prazo; a pausa do dono não gasta o limite", ceiling)
 
     def many_deliveries():  # entregas sem parar: o render nunca fica parado além de deliveryPauseS nem mais vezes que maxPausesPerJob

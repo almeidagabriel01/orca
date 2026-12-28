@@ -15,6 +15,7 @@ exec python3 "$0" "$@"
 # Estado de cada job: ~/.cache/vps-heavy/jobs/<pid>.json (lido pelo Orca e pelo status).
 # Ordem de espera: ~/.cache/vps-heavy/order (um pid por linha), sempre sob control.lock.
 import calendar, datetime, fcntl, functools, glob, hashlib, io, itertools, json, math, os, re, shlex, shutil, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
+from pathlib import Path
 
 HOME = os.path.expanduser("~")
 # HEAVY_STATE_DIR (testes): todo o estado e a config (config/slots, config/peers) ficam nele, longe da fila real.
@@ -2341,6 +2342,7 @@ def cpu_psi():  # a PSI sem a espera que a própria cota cria: tarefa parada pel
     p, run = cpu_psi_raw(), [d for d in running_jobs() if not is_idle(d)]
     if not p or not any(d.get("cpuCap") for d in run): return p
     if cpu_free()[0] >= cpu_slack(): return 0.0
+    if load_per_core() >= tune("critLoadPerCore"): return p  # tarefa parada pela cota não entra na carga: esta é disputa de verdade
     own = [(bool(d.get("cpuCap")), psi(f"{d.get('cg')}/cpu.pressure")["some"]) for d in run if d.get("cg")]
     return max([p - sum(v for cap, v in own if cap), 0.0] + [v for cap, v in own if not cap])  # quase cheia: o que passa da espera dos limitados, ou a do job sem cota que mais espera
 def cpu_psi_raw():  # PSI de CPU (some, avg10, %); no Mac, sem PSI, o equivalente pela carga por núcleo
@@ -5581,7 +5583,7 @@ TUNE_DEF.update({
     "victimCpuStep": 0.5,
 })
 TUNE_DEF.update({
-    "testRx": r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b"
+    "testRx": r"vitest|jest|playwright|pytest|mocha|e2e|maestro|unittest|\btest\b"
 })
 TUNE_DEF.update({
     "classRx": r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java"
@@ -5803,7 +5805,9 @@ def resume_job(pid, why="", owner=False):  # idempotente; chamada também por ki
     m = paused_marker(pid)
     if not m: return False
     thaw_marker(m); rm(f"{PAUSED}/{pid}.json")  # sem Control: roda em handler de sinal e dentro de `stop`, que já o seguram
-    meta = jload(f"{META}/{pid}.json", {}); meta["pausedS"] = meta.get("pausedS", 0) + int(time.time() - m["at"]); immune(meta, owner, m.get("delivery")); save(f"{META}/{pid}.json", json.dumps(meta))
+    meta = jload(f"{META}/{pid}.json", {})
+    for k in ("pausedS", "ownerS")[:1 + (m.get("by") == "dono")]: meta[k] = meta.get(k, 0) + int(time.time() - m["at"])
+    immune(meta, owner, m.get("delivery")); save(f"{META}/{pid}.json", json.dumps(meta))
     brake_log("resume", pid, why)
     return True
 def brake_log(kind, pid, why, sig=None, **facts):  # sig: os sinais do freio no momento (over, calm, pause, stall)
@@ -6077,16 +6081,24 @@ PRIO_LOCK = f"{Q}/prio.lock"
 def prio_pause_projects(): return {k for k, v in prio_projects().items() if (v or {}).get("pauseOthers")}
 def prio_paused(d): m = paused_marker(d["pid"]) or {}; return m.get("by") == "prioridade" and not m.get("delivery")
 TUNE_DEF.update({
-    "deliveryPauseRx": r"\b(?:remotion|blender|ffmpeg|ensaio|rehearsal|voice\w*|tts)\b|\b(?:pytest|unittest|cargo test|node\b[^\n;&|]*\s--test)(?!-)\b[^\n;&|]*",  # o que a fila pausa sozinha para um job --priority entrar (render, voz, ensaio, teste de executor sem prazo por teste); vazio desliga
+    "deliveryPauseRx": r"\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b|\b(?:(?:ba|z)?sh|python[\d.]*)\s+[^\s;&|]*(?:voice|tts)[^\s;&|]*\.(?:sh|py)\b|\b(?:_?pytest|unittest|cargo test|node\b[^\n;&|]*\s--test)(?!-)\b[^\n;&|]*",  # o que a fila pausa sozinha para um job --priority entrar (render, voz, ensaio, teste de executor sem prazo por teste); vazio desliga
     "deliveryPauseS": 0,  # total que uma entrega pode deixar cada um desses parado (s); 0 = a duração típica dele
 })
 DELIVERY_WAITS = ("cap", "cpu", "group", "slow", "rule", "combo", "overload", "orca")  # esperas que parar um render resolve (memória não: ela segue ocupada)
-def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - jload(f"{META}/{d['pid']}.json", {}).get("pausedS", 0)  # quanto este job ainda pode ficar parado
+def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - (m := jload(f"{META}/{d['pid']}.json", {})).get("pausedS", 0) + m.get("ownerS", 0)  # quanto este job ainda pode ficar parado; a pausa do dono não conta
+def test_conf(d, cmd):  # configuração do pytest nas pastas do job e nas de cima: o prazo por teste pode estar só nela
+    text, bases = "", [os.path.join(d.get("cwd", ""), os.path.expanduser(x)) for x in ["", *re.findall(r"\bcd\s+['\"]?([^\s;&|)'\"]+)", cmd)]]
+    for up in dict.fromkeys(p for b in bases for p in (Path(b), *Path(b).parents)):
+        for f in ("pytest.ini", ".pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"):
+            try: text += "\n" + open(up / f, errors="ignore").read(262144)
+            except OSError: pass
+    return text
 def delivery_victim(d, c, now, by=0):
     text, rx, test = job_text(d), tuned_rx("deliveryPauseRx", re.I), tuned_rx("testRx")  # pausable: nunca deploy, migração, medição, contêiner, trava, hold, exclusivo, prioridade nem quem tem seguidor
-    if is_test := bool(test.search(text)):  # teste: só se nada nele, nem nos scripts que chama, tem prazo; parado, o relógio do prazo segue
-        text = cited_text(d)
-        if is_sensitive(d) or re.search("timeout", text, re.I) or test.search(rx.sub("", text)): return False
+    if is_test := bool(test.search(text)):  # teste: só o que chama o executor direto e não mostra prazo; parado, o relógio do prazo segue
+        cmd, text = d.get("command", ""), re.sub(r"(?m)^\s*(?:#|//).*$", "", cited_text(d))
+        if is_sensitive(d) or not rx.search(cmd) or re.search("timeout", text + test_conf(d, cmd), re.I) or test.search(rx.sub("", text)) \
+            or re.search(r"\b(?:npm|pnpm|yarn|bun|npx|make|just|tox|nox)\b|" + c["neverPause"], text, re.I): return False
     return bool(tune("deliveryPauseRx")) and not is_top(d) and rx.search(text) and not DOCKER_PAT.search(text) and not re.search(r"\b(?:psql|pg_\w+)\b", text) \
         and delivery_left(d) >= c["pauseGapS"] and pausable(dict(d, group=""), dict(c, pauseTests=is_test), now, by)
 def delivery_pass(run, now):  # job --priority parado por falta de máquina: pausa um render por vez; devolve quando a entrega não precisa mais

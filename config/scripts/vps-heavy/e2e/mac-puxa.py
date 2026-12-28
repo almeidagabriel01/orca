@@ -75,10 +75,11 @@ def main(t):
     ok("o Mac chegou ao limite dele", until(lambda: sum(j.get("lane") != "fast" for j in on_mac()) >= 3), on_mac())
     held = lambda: sum(j["status"] == "moved" or bool((j.get("macMove") or {}).get("go")) for j in safe(state))  # no Mac, rodando ou na fila de lá, e em preparo
     done = lambda: sum(p.poll() is not None for p in ps)
+    settled = lambda: len(there := safe(mac)) >= held() and all(j["status"] == "running" or j.get("lastWait") for j in there)  # tudo o que chegou lá roda ou já foi barrado
     seen, peak, freed = [], 0, []
     for k in range(len(VAI)):  # antes de cada vaga se abrir: os 3 do limite e um sucessor, enquanto houver quem possa ir
         want = min(len(VAI) - k, 4)
-        full = until(lambda: done() == k and held() >= want and len(marks()) > k)
+        full = until(lambda: done() == k and held() >= want and len(marks()) > k and settled())
         seen.append((held(), want)); peak = max(peak, sum(j.get("lane") != "fast" for j in on_mac()))
         if not full: break
         freed.append(marks()[k][1]); Path(f"{mark}.solta.{freed[-1]}").touch()
@@ -87,7 +88,7 @@ def main(t):
     ok("todos os que podem ir começaram no Mac, com o exclusivo e a sobrecarga daqui", len(rows) == len(VAI) and all(r[0] == str(mac) for r in rows), rows)
     if len(rows) < len(VAI): print("ERRO " + (t / "err").read_text()[-1500:], flush=True)
     ok("e continuou cheio, com sucessor, enquanto havia quem pudesse ir", len(freed) == len(VAI), seen)
-    keep = json.loads((state / "mac-setup.json").read_text()).get("_auto", {}).get("keep")
+    setup = state / "mac-setup.json"; keep = json.loads(setup.read_text()).get("_auto", {}).get("keep") if setup.exists() else None
     ok("o Mac aceita um espelho por vaga e um para o sucessor de cada", keep == 6, keep)
     idas = [r["t"] for l in (state / "brake.log").read_text().splitlines() if (r := json.loads(l)).get("ev") == "host"]
     ok("a primeira passada leva mais de um", len(idas) == len(VAI) and sum(x - idas[0] < 4 for x in idas) >= 3, idas)  # passadas ficam 5 s (macProbeGapS) uma da outra

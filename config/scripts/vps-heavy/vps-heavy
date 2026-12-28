@@ -2307,6 +2307,7 @@ TUNE_DEF.update({
     "cpuCap": True,  # Linux: com alguém esperando CPU que não cabe, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
     "capHoldS": 60,
+    "screenCap": False,  # teste de tela largo também recebe cota: cede só os núcleos que faltam ao próximo pesado; desligado, nunca recebe (cpuCap segue nos outros)
     "cpuFreeCores": 0,  # núcleos ociosos (/proc/stat, instante e média cpuAvgS) a partir dos quais a CPU não falta: a cota não entra e a PSI criada por ela não conta; com o dobro, a cota sobe; 0 = 1/8 dos núcleos, ao menos 1
     "capBuildRx": r"^(?:\S*/)?(?:gradlew?|clang(?:\+\+)?(?:-\d+)?|cmake|ninja|ndk-build|g?make|cargo|xcodebuild)(?:\s|$)|org\.gradle\.(?:wrapper|launcher)|\bexpo export\b",  # executável de build na árvore: recebe a cota mesmo em job sensível ou com contêiner
     "screenRx": r"^\S*(?:node|bun|deno)(?:\s+\S+){0,6}?\s+\S*node_modules/\S*(?:playwright|cypress|detox|webdriverio|wdio)\b|^\S*/playwright/driver/|^(?:\S*/)?(?:[Cc]ypress|chromedriver|geckodriver|Xvfb|qemu-system-\S+|emulator(?:64-\S+)?)(?:\s|$)|maestro\.cli|/\.?maestro/(?:bin|lib)/",  # processo vivo que prova teste de tela: job sem cota de CPU; navegador sozinho (render, print) só conta com contêiner ou palavra do sensitiveRx
@@ -2594,7 +2595,8 @@ def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f
 CPU_WAITS = ("cpu", "cap", "slow", "overload", "pressure")  # esperas que menos CPU em outro job resolve; vaga de e2e, trava, memória e ordem não
 CAP_KEEPS = {*CPU_WAITS, *STARVE_CODES, "brake", "orca", "rule", "combo", "ramp", "settle", "starve", "order"}  # recurso, ou um instante entre duas esperas por ele; grupo, trava, contêiner, disco e medição não
 def cap_waiters(d):  # quem espera recurso, na ordem da fila; job com prioridade só cede a outro com prioridade
-    ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
+    full = group_blocker(running_jobs())  # a sobrecarga esconde o motivo grupo: menos CPU em quem o ocupa só atrasaria os dois
+    ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting" and not full(p)]
     return [w for w in ws if w.get("lastWait") in CAP_KEEPS and (is_top(w) or not is_top(d))]
 def cpu_waiters(d):  # destes, quem a cota de d ajudaria
     return [w for w in cap_waiters(d) if w["lastWait"] in CPU_WAITS or w["lastWait"] == "brake" and brake_state().get("cpuOnly")]
@@ -2675,37 +2677,55 @@ def crit_door(d, run, used=()):  # sobrecarga crítica causada por 1 ou 2 jobs d
 def cpu_cap_pass(now):  # o próximo não cabe por CPU: o job que passa da parte dele recebe cota; com folga além do próximo a cota sobe; sem ninguém esperando recurso, sai
     if not LINUX and not SD: return
     run, on, k, (least, most) = running_jobs(), tune("cpuCap"), cpu_slack(), cpu_free()
+    soft_on = tune("screenCap")
     queued = cpu_queued() or bool(critical_overload())
     press, c = on and queued and most < k, None
-    def put(d, cores, ev, why):
+    def put(d, cores, ev, why, soft=False):
         if not set_quota(d, cores): return
         with Control():
             x = load(d["pid"])
-            if x: x.pop("cpuCap", None); x["cpuCapAt"] = int(now); x.update({"cpuCap": cores} if cores else {}); save_job(x)
+            if x: x.pop("cpuCap", None); since = x.pop("cpuCapSoft", None); x["cpuCapAt"] = int(now); x.update({"cpuCap": cores, **({"cpuCapSoft": since or int(now)} if soft else {})} if cores else {}); save_job(x)
+        d["cpuCap"] = cores  # o próximo desta volta já conta o que este cedeu
         brake_log(ev, d["pid"], why, got=round(own_cpu(d), 2), **({"share": cores} if cores else {}))
-    for d in run:
+    def screen(d):
+        try: return screen_job(d)
+        except re.error: return True
+    wide = [d for d in run if d.get("cpuCap") or on and not is_fast(d) and over_share(d)]
+    recent = lambda d: now - (d.get("screenAt") or 0) < tune("capHoldS")  # navegador fecha e abre entre dois testes: a cota não oscila
+    if len(wide) > 1: wide.sort(key=lambda d: recent(d) or screen(d))  # o job comum cede antes do teste de tela
+    def short(w, d, cap):  # núcleos que faltariam a w com d nesta cota, descontado o que os já limitados cederam e a medida ainda não mostra
+        at = [{**j, "cpuCap": cap} if j is d and cap else j for j in run]; x = capacity(at)
+        real = hardware()[0] - most if d.get("cpuCap") else x["cpuBusy"]  # a 1ª cota, pelo instante; para baixar, o menor entre ele e a média: nem pico de 2 s nem a média de antes da cota pesam
+        busy = real - sum(max(0.0, own_cpu(j) - j["cpuCap"]) for j in at if j.get("cpuCap"))
+        return cpu_gap(w, at, {**x, "cpuBusy": busy, "cpuReal": busy, "cpuDemand": x["cpuDemand"] - x["cpuBusy"] + real})
+    for d in wide:
         cap, p, share = d.get("cpuCap"), d["pid"], cpu_share(d)
-        if not cap and not (on and not is_fast(d) and over_share(d)): continue
         keep, waiting = cap_waiters(d), cpu_waiters(d)
         if not cap and not waiting: continue
         c = c or capacity(run)
         lack = press or bool(on and waiting) and cpu_gap(waiting[0], run, c) > 0  # o próximo não cabe, mesmo sem fila de CPU no kernel: o vão entre as duas regras prendeu a fila por 23 min
         if not cap and not lack: continue
         nxt = next((w for w in keep if w["lastWait"] not in ("memory", "rule", "combo")), None)  # o próximo a entrar por CPU: a cota não sobe sobre os núcleos dele
-        try: exempt = screen_job(d)
-        except re.error: exempt = True
+        exempt = screen(d)
         if exempt:
             with Control():
                 x = load(p)
                 if x: x["screenAt"] = int(now); save_job(x)
-        exempt = exempt or now - (d.get("screenAt") or 0) < tune("capHoldS")  # navegador fecha e abre entre dois testes: a cota não oscila
+        exempt = exempt or recent(d)
         at = d.get("cpuCapAt") or 0; held = now - at >= tune("capHoldS")  # última mudança da cota, a saída também
+        if exempt:  # teste de tela tem prazo: não cai para a parte, cede só os núcleos do próximo pesado, e só se isso o deixa entrar
+            guest = cap and any(j["pid"] != p and not is_fast(j) and (j.get("startedAt") or 0) >= (d.get("cpuCapSoft") or at) for j in run)  # um já entrou no lugar cedido: não cede de novo
+            heavy = next((w for w in waiting if not (is_brief(w) or is_strict(w) or w.get("exclusive")) and est_of(w)["memMB"] <= c["freeMB"]), None)  # o curto entra pela porta da sobrecarga; medição e exclusivo não esperam só núcleos
+            top = cap or max(own_cpu(d), run_need(d, tune("cpuRampS")))
+            share = next((float(n) for n in range(math.ceil(top) - 1, math.ceil(cpu_share(d)) - 1, -1) if short(heavy, d, n) <= 0), None) if soft_on and heavy and not guest and short(heavy, d, cap) > 0 else None  # a maior cota em que ele cabe
+            if share is None: share, lack = cap or 0, False
         if cap:
-            if not on or exempt or not keep: put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando recurso")
-            elif cap > share and (lack and held or any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}")
-            elif held and least >= 2 * k and (new := min(cap + math.floor(min(least - k, -cpu_gap(nxt, run, c) if nxt else least)), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}")  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria; os núcleos do próximo da fila ficam
-        elif not (exempt or not held or d.get("hold") or paused_marker(p)):
-            put(d, share, "cap", f"job usa {own_cpu(d):g} núcleos, a parte dele é {share:g} ({len(waiting)} esperando CPU): CPU limitada a {share:g}")
+            tight = exempt and not (soft_on and d.get("cpuCapSoft"))  # a cota comum pega o teste de tela que começa depois dela
+            if not on or tight or not keep: put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if tight else "ninguém esperando recurso")
+            elif cap > share and (lack and held or not exempt and any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}", exempt)
+            elif held and least >= 2 * k and (new := min(cap + math.floor(min(least - k, -cpu_gap(nxt, run, c) if nxt else least)), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}", exempt)  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria; os núcleos do próximo da fila ficam
+        elif share and held and not (d.get("hold") or d.get("exclusive") or strict_holds(d) or paused_marker(p)):
+            put(d, share, "cap", f"job usa {own_cpu(d):g} núcleos, " + ("é teste de tela e cede os do próximo" if exempt else f"a parte dele é {share:g}") + f" ({len(waiting)} esperando CPU): CPU limitada a {share:g}", exempt)
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
     st = jload(SLOW, {}); r = st.get("ratio")
     return round(min(10.0, 1 / r), 2) if r and r < 1 and slow_state() else 1.0

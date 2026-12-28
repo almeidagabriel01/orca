@@ -41,7 +41,12 @@ const settledTask = () =>
 async function idleClaudeChat(
   autoContinueClock?: () => number,
   hasOpenDispatch?: () => boolean,
-  automatic?: { settings: ReturnType<typeof getDefaultSettings>; model: string; unknown?: boolean }
+  automatic?: {
+    settings: ReturnType<typeof getDefaultSettings>
+    model: string
+    unknown?: boolean
+    accountChoice?: () => string | undefined
+  }
 ) {
   await rig?.dispose()
   let selected = '/homes/a'
@@ -108,7 +113,8 @@ async function idleClaudeChat(
     acquiredAccountHome: () => home(selected),
     hostDeps: {
       statusSink: { publish: () => {}, forget: () => {}, readChildWork: () => childWork },
-      ...(hasOpenDispatch ? { hasOpenDispatch } : {})
+      ...(hasOpenDispatch ? { hasOpenDispatch } : {}),
+      ...(automatic?.accountChoice ? { launchAccountChoice: automatic.accountChoice } : {})
     }
   })
   rig = current
@@ -306,6 +312,25 @@ it.each(accountChanges)(
     }
   }
 )
+
+it("moves a chat to the host's account at its next send once its project's default account is cleared", async () => {
+  const { settings } = trackedSwitch()
+  let projectAccount: string | undefined = 'a'
+  const chat = await idleClaudeChat(undefined, undefined, {
+    settings,
+    model: 'claude-opus-4-8',
+    accountChoice: () => projectAccount
+  })
+  settings.activeClaudeManagedAccountIdsByRuntime = {
+    host: 'b',
+    wsl: {},
+    hostPick: { id: 'b', by: 'automatic' }
+  }
+  projectAccount = undefined
+  chat.select('/homes/b')
+  await chat.sendOnCurrentFence()
+  expect(chat.child()?.accountHome).toEqual(home('/homes/b'))
+})
 
 it('stops an idle chat agent on the outgoing account at the switch, then resumes its conversation on the new one', async () => {
   const chat = await idleClaudeChat()

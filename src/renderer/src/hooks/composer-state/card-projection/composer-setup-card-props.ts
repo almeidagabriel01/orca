@@ -8,6 +8,7 @@ export function composerSetupCardProps(
     | 'asyncComposerState'
     | 'setupAgentStartupPolicy'
     | 'derivedComposerState'
+    | 'cloudRunState'
   >
 ) {
   const { isProjectGroupTarget } = groups.runtimeTargetSelection
@@ -30,9 +31,11 @@ export function composerSetupCardProps(
     setupDecision: isProjectGroupTarget ? groupSetup.decision : setupDecision,
     defaultSetupDecision: isProjectGroupTarget
       ? null
-      : shouldWaitForSetupCheck
-        ? null
-        : getDefaultSetupDecision(Boolean(setupConfig), setupPolicy),
+      : groups.cloudRunState.selected
+        ? 'skip'
+        : shouldWaitForSetupCheck
+          ? null
+          : getDefaultSetupDecision(Boolean(setupConfig), setupPolicy),
     onSetupDecisionChange: isProjectGroupTarget ? groupSetup.setDecision : chooseSetupDecision,
     setupAgentStartupPolicy: isProjectGroupTarget ? groupSetup.startupPolicy : policy,
     onSetupAgentStartupPolicyChange: isProjectGroupTarget

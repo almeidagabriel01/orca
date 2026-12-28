@@ -81,7 +81,8 @@ export function liveAccountPolicy(
   next?: AgentJournalSubmission
 ) {
   const adapters = deps.usageLimitAutoContinue?.automaticSwitchAdapters
-  if (!child || !adapters) {
+  // Started on a chosen account that was since cleared: nothing keeps it off the host's pick.
+  if (!child || child.accountChosen || !adapters) {
     return
   }
   const record = deps.store.getRecord(sessionId)

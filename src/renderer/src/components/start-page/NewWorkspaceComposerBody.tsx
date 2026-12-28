@@ -11,6 +11,7 @@ import { composerSnapshot } from '../new-workspace/composer/composer-snapshot'
 import { useComposerSubmitShortcut } from '../new-workspace/composer/use-composer-submit-shortcut'
 import { useCreateAfterEmojiShortcodes } from '../new-workspace/composer/use-create-after-emoji-shortcodes'
 import { toast } from 'sonner'
+import { cloudMissesFiles } from '#shared/agent-launch/cloud/cloud-local-files'
 import {
   formatWorkspaceCreateError,
   getWorkspaceCreateErrorToastMessage
@@ -167,6 +168,18 @@ function useComposerLaunch(
       return
     }
     const createOptions = readCreateOptions()
+    if (
+      runsInCloud &&
+      cloudMissesFiles('claude-cloud', prompt.value, Boolean(createOptions?.promptImages?.length))
+    ) {
+      toast.error(
+        translate(
+          'cloudRunStart.noFiles',
+          'Cloud chats can’t open files or images from this computer yet. Remove them, then send again.'
+        )
+      )
+      return
+    }
     // Nothing is created before the cloud start is checked.
     if (runsInCloud) {
       setConfirmingCloud(true)

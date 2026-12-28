@@ -79,14 +79,10 @@ export function reorderUsageKeys(
   const next = [...visibleKeys]
   const [moved] = next.splice(fromIndex, 1)
   next.splice(toIndex, 0, moved!)
-  const seen = new Set(next)
-  for (const key of savedOrder) {
-    if (!seen.has(key)) {
-      seen.add(key)
-      next.push(key)
-    }
-  }
-  return next
+  // An off-screen key, such as a provider still loading, keeps its saved slot.
+  const visible = new Set(visibleKeys)
+  const kept = [...new Set(savedOrder)].map((key) => (visible.has(key) ? next.shift()! : key))
+  return [...kept, ...next]
 }
 
 /** Moves `key` one step earlier (-1) or later (+1) in `visibleKeys`. */

@@ -123,6 +123,8 @@ export type StructuredAgentSessionProviderChild = StructuredAgentSessionProvider
   readonly accountKey?: string
   /** Selection it was prepared for, when a failed restore leaves `accountKey` elsewhere (memory only). */
   readonly accountTarget?: string
+  /** Launched on the chat's own or its project's account, not the host's pick (memory only). */
+  readonly accountChosen?: true
   /** The launch source that may publish observations for this child. */
   readonly catalogSource?: modelCatalogs.AgentModelCatalogSource
   /** Read adapter-held sends at each decision. */

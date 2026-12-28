@@ -34,13 +34,18 @@ export function useComposerAsyncState(
   const [setupDecision, setSetupDecision] = useState<'run' | 'skip' | null>(null)
   const { repoId } = groups.runtimeTargetSelection
   const { selected: inCloud } = groups.cloudRunState
-  const [keptSetupChoice, setKeptSetupChoice] = useState(
+  // One answer per place: a choice made for this computer says nothing about the cloud.
+  const place = inCloud ? 'cloud' : 'here'
+  const [keptSetupChoice, setKeptSetupChoice] = useState<{
+    repoId: string
+    here?: 'run' | 'skip'
+    cloud?: 'run' | 'skip'
+  } | null>(
     // A project group keeps its own answer.
     initialRepoId && !initialProjectGroupId && initialChoices?.setupDecision
       ? {
           repoId: initialRepoId,
-          inCloud: initialRunInCloud === true,
-          decision: initialChoices.setupDecision
+          [initialRunInCloud ? 'cloud' : 'here']: initialChoices.setupDecision
         }
       : null
   )
@@ -48,16 +53,16 @@ export function useComposerAsyncState(
     (decision: 'run' | 'skip'): void => {
       setSetupDecision(decision)
       if (keepsSetupChoice) {
-        setKeptSetupChoice({ repoId, inCloud, decision })
+        setKeptSetupChoice((kept) => ({
+          ...(kept?.repoId === repoId ? kept : null),
+          repoId,
+          [place]: decision
+        }))
       }
     },
-    [inCloud, keepsSetupChoice, repoId]
+    [keepsSetupChoice, place, repoId]
   )
-  // A choice made for this computer says nothing about the cloud, nor the other way round.
-  const keptSetupDecision =
-    keptSetupChoice?.repoId === repoId && keptSetupChoice.inCloud === inCloud
-      ? keptSetupChoice.decision
-      : undefined
+  const keptSetupDecision = keptSetupChoice?.repoId === repoId ? keptSetupChoice[place] : undefined
 
   const [creating, setCreating] = useState(false)
 

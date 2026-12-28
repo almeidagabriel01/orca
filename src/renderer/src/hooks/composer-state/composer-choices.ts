@@ -64,17 +64,15 @@ export function composerSnapshotSource(
     | 'derivedComposerState'
   >
 ): ComposerSnapshotSource {
-  const { isProjectGroupTarget, repoId, unlistedEphemeralVmRecipeId, selectedEphemeralVmRecipeId } =
+  const { isProjectGroupTarget, unlistedEphemeralVmRecipeId, selectedEphemeralVmRecipeId } =
     groups.runtimeTargetSelection
   const { note, taskSourceContext } = groups.sourceContextState
-  const { keptSetupChoice } = groups.asyncComposerState
+  const { keptSetupDecision } = groups.asyncComposerState
   const { selectedPresetId, request } = groups.sparseCheckout
   const identity = groups.workspaceIdentityState
   const decision = isProjectGroupTarget
     ? groups.derivedComposerState.groupSetup.decision
-    : keptSetupChoice?.repoId === repoId
-      ? keptSetupChoice.decision
-      : null
+    : keptSetupDecision
   return {
     choices: {
       note: note || undefined,

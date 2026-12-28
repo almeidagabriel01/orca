@@ -25,7 +25,7 @@ export function useSourcePrefetchEffects(
     selectedRepoSshStatus
   } = groups.runtimeTargetSelection
   const { baseBranch, parentBranchPrefill } = groups.workspaceIdentityState
-  const { keptSetupChoice, setSetupDecision } = groups.asyncComposerState
+  const { keptSetupDecision, setSetupDecision } = groups.asyncComposerState
   const { setupConfig, setupPolicy, shouldWaitForSetupCheck } = groups.derivedComposerState
   const { selected: runsInCloud } = groups.cloudRunState
 
@@ -72,19 +72,18 @@ export function useSourcePrefetchEffects(
     selectedRepoIsGit
   ])
 
-  const keptDecision = keptSetupChoice?.repoId === repoId ? keptSetupChoice.decision : undefined
   useEffect(() => {
     // Setup readies this computer, not the cloud, so a cloud run starts with it off.
     setSetupDecision(
-      runsInCloud
-        ? 'skip'
-        : (keptDecision ??
-            (shouldWaitForSetupCheck
-              ? null
-              : getDefaultSetupDecision(Boolean(setupConfig), setupPolicy)))
+      keptSetupDecision ??
+        (runsInCloud
+          ? 'skip'
+          : shouldWaitForSetupCheck
+            ? null
+            : getDefaultSetupDecision(Boolean(setupConfig), setupPolicy))
     )
   }, [
-    keptDecision,
+    keptSetupDecision,
     runsInCloud,
     setupConfig,
     setupPolicy,

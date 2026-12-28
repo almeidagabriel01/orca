@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { normalizeStatusBarUsageOrder } from '#shared/status-bar/status-bar-usage-order'
 import type { UsageRowChip } from './status-bar-usage-chips'
+import { usageChipsInFoldOrder } from './status-bar-usage-collapse'
 import {
   getUsageChipOrderKey,
   moveUsageKeyByOffset,
@@ -44,6 +45,20 @@ describe('status-bar usage order', () => {
     expect(getUsageChipOrderKey(selected)).toBe('claude:work')
     expect(getUsageChipOrderKey(unselected)).toBe('claude:work')
     expect(getUsageChipOrderKey(chip('grok'))).toBe('grok')
+  })
+
+  it('folds another account before a selected one that is still loading', () => {
+    const facts = (id: string) => ({ id, urgent: false, percentage: [true, true, true] as const })
+    const answered = [
+      chip('claude', { accountKey: 'work', accountLabel: 'Work', selected: true }),
+      chip('claude', { accountKey: 'side', accountLabel: 'Side', selected: false })
+    ]
+    const waiting = [
+      { provider: 'codex', chip: facts('codex:old') },
+      { provider: 'codex', chip: facts('codex') }
+    ]
+    const order = usageChipsInFoldOrder(answered, [facts('claude'), facts('claude:side')], waiting)
+    expect(order.map(({ id }) => id)).toEqual(['claude', 'codex', 'claude:side', 'codex:old'])
   })
 
   it('orders chips by saved order and appends newly added accounts at the end', () => {

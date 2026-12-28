@@ -76,15 +76,16 @@ export function useComposerGroups(options: ComposerStateInput): ComposerGroups {
     agentRows?.target.workspace ?? { kind: 'floating' },
     composerTargetStore.settings
   )
-  const asyncComposerState = useComposerAsyncState({
-    composerTargetStore,
-    runtimeTargetSelection,
-    sourceContextState
-  })
   const cloudRunState = useComposerCloudRun({
     composerTargetStore,
     runtimeTargetSelection,
     workspaceIdentityState
+  })
+  const asyncComposerState = useComposerAsyncState({
+    composerTargetStore,
+    runtimeTargetSelection,
+    sourceContextState,
+    cloudRunState
   })
   const setupAgentStartupPolicy = useSetupAgentStartupPolicy({
     repoId: runtimeTargetSelection.repoId,

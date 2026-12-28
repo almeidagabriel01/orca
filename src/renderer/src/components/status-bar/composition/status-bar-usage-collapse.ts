@@ -26,6 +26,24 @@ export type UsageChipFacts = {
   percentage: readonly [boolean, boolean, boolean]
 }
 
+/** Chips fold from the end, so other accounts give way before any provider's selected one, read or
+ *  still awaited. */
+export function usageChipsInFoldOrder(
+  answered: readonly { id: string; accountLabel?: string; selected?: boolean }[],
+  facts: readonly UsageChipFacts[],
+  waiting: readonly { provider: string; chip: UsageChipFacts }[]
+): UsageChipFacts[] {
+  const otherAccounts = new Set([
+    ...answered.filter((c) => c.accountLabel !== undefined && !c.selected).map((c) => c.id),
+    ...waiting.filter((row) => row.chip.id !== row.provider).map((row) => row.chip.id)
+  ])
+  const chips = [...facts, ...waiting.map((row) => row.chip)]
+  return [
+    ...chips.filter((chip) => !otherAccounts.has(chip.id)),
+    ...chips.filter((chip) => otherAccounts.has(chip.id))
+  ]
+}
+
 export type UsageRowLayout = { level: UsageRowLevel; collapsed: string[] }
 
 // Why: hidden measuring chips don't tick their countdowns, so a live label can run a character wider.

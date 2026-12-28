@@ -148,7 +148,8 @@ describe('watched worktree reconcile ceiling performance contract', () => {
   })
 
   it('skips 5-min forced rescans over 17 min when watch is live and restores 5-min ceiling when coverage drops', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
+    // Timers are faked too: on a loaded runner a slow disk read must not expire the probe's real timeout.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(1_000_000)
 
     const { repoDir, worktreeDir } = makeGitRepoFixture('steady')

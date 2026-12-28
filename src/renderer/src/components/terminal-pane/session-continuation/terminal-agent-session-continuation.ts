@@ -99,13 +99,16 @@ export async function prepareAgentSessionContinuationFromPane({
       status?.providerSession?.transcriptPath ||
       (await findLocalGrokTranscriptPath({ status, worktreeId, workspacePath, cwd: initialCwd }))
   })
+  // Until a server pane reports its folder, the known one is this computer's.
+  const executionHostId = floatingTabHostId(useAppStore.getState(), worktreeId, tabId)
+  const cwdIsHere = executionHostId && (!initialCwd || initialCwd === workspacePath)
   const capturedText = transcriptPath ? '' : readTerminalContextText(pane.terminal)
   const source = {
     // Why: prefer the same-host transcript so opening the dialog does not read large scrollback.
     capturedText,
     sourceAgent,
     sourceLabel: paneKey,
-    sourceWorkingDirectory: initialCwd || workspacePath,
+    sourceWorkingDirectory: cwdIsHere ? null : initialCwd || workspacePath,
     transcriptPath,
     lastPrompt: status?.prompt,
     lastAssistantMessage: status?.lastAssistantMessage
@@ -121,7 +124,6 @@ export async function prepareAgentSessionContinuationFromPane({
     return null
   }
 
-  const executionHostId = floatingTabHostId(useAppStore.getState(), worktreeId, tabId)
   return {
     source,
     worktreeId,

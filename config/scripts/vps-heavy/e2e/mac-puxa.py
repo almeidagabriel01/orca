@@ -1,7 +1,8 @@
 """A cena que motivou a passada única (24/12/2026): um exclusivo rodando na VPS, sobrecarga crítica, 14 esperando e o Mac vazio.
 O Mac puxa da fila até o limite dele e continua cheio enquanto houver quem possa ir; quem fica tem motivo.
+Nada depende de quanto a máquina demora: a 1ª passada só sai com todos na fila, e cada comando do Mac só termina quando o teste solta.
 Sem rede: o `ssh` falso roda o lado do Mac aqui. Uso: python3 mac-puxa.py [caminho do vps-heavy]"""
-import json, os, shutil, subprocess, sys, tempfile, time
+import fcntl, json, os, shutil, subprocess, sys, tempfile, time
 import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
 
@@ -17,7 +18,7 @@ if "mac-fake" not in sys.argv: sys.exit(255)
 env = {k: v for k, v in os.environ.items() if not k.startswith("VH_")}
 sys.exit(subprocess.run(["bash", "-c", sys.argv[-1]], env={**env, "SHELL": "/bin/bash", "VPS_HEAVY_NATIVE": "0", "HEAVY_STATE_DIR": env["MAC_STATE"]}).returncode)
 '''
-TOOL = '#!/usr/bin/env bash\n[ "$1" = ci ] && { mkdir -p node_modules; exit 0; }\n[ "$2" != test:functions ] || [ -d apps/api/node_modules ] || echo "$PWD" >> "$MARK.falta"\necho "$HEAVY_STATE_DIR $(date +%s.%N) $(basename "$0") $*" >> "$MARK"\nsleep 15\n'  # npx e npm falsos
+TOOL = '#!/usr/bin/env bash\n[ "$1" = ci ] && { mkdir -p node_modules; exit 0; }\n[ "$2" != test:functions ] || [ -d apps/api/node_modules ] || echo "$PWD" >> "$MARK.falta"\necho "$HEAVY_STATE_DIR $$ $(basename "$0") $*" >> "$MARK"\nwhile [ ! -e "$MARK.solta.$$" ] && [ $SECONDS -lt 600 ]; do sleep 0.1; done\n'  # npx e npm falsos: rodam até o teste soltar
 VAI = [["npx", "eslint", "src/a.test.ts", "src/b"], ["npx", "vitest", "run", "src/a.test.ts", "src/b.test.ts"], ["npx", "eslint", "src/c.test.ts"], ["npx", "jest", "src/a.test.ts"],
        ["npm", "run", "test:functions"], ["npm", "run", "test:web"], ["npx", "tsc", "--noEmit"], ["env", "TEST_SHARD=1", "npx", "vitest", "run", "tests/x.spec.ts"], ["npx", "jest", "--config", "jest.config.js"],
        ["npx", "vitest", "run", "tests/y.spec.ts"]]
@@ -56,29 +57,43 @@ def main(t):
         except (OSError, ValueError): return safe(d)
     run = lambda *a: subprocess.Popen([str(SCRIPT), "--no-dedupe", *a], cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=open(t / "err", "a"), start_new_session=True)
     calm = lambda on: ((state / "fake-load").write_text("48" if on else "1"), (state / "fake-brake.json").write_text(json.dumps({"cpu": 85 if on else 0})))
+    def until(cond, s=90):  # o prazo só estoura com a fila quebrada
+        end = time.time() + s
+        while not (got := cond()) and time.time() < end: time.sleep(0.2)
+        return got
+    marks = lambda: [l.split() for l in mark.read_text().splitlines()] if mark.exists() else []
+    on_mac = lambda: [j for j in safe(mac) if j["status"] == "running"]
     calm(False); (state / "fake-cpu").write_text("1")
     excl = run("--exclusive", "--", "sleep", "900")
-    end = time.time() + 30
-    while time.time() < end and not any(j["status"] == "running" for j in safe(state)): time.sleep(0.2)
+    until(lambda: any(j["status"] == "running" for j in safe(state)), 30)
     calm(True); (state / "fake-cpu").write_text("11.6")
-    t0 = time.time(); ps = {}
-    for a in [*VAI[:5], *FICA.values(), *VAI[5:]]: ps[run("--", *(x.format(t=t) for x in a)).pid] = a
-    seen, full, done = [], None, lambda: mark.exists() and len(mark.read_text().splitlines()) or 0
-    while time.time() - t0 < 105 and done() < len(VAI):  # quantos o Mac tem, contando o preparo dos que já saíram daqui
-        here = safe(state); there = [j for j in safe(mac) if j["status"] == "running"]; n = len(there); going = sum(bool((j.get("macMove") or {}).get("go")) and not j.get("macRanAt") for j in here if j["status"] in ("waiting", "moved"))
-        seen.append((time.time() - t0, n, n + going, sum(j.get("lane") != "fast" for j in there))); full = full or (n >= 3 or None) and time.time() - t0; time.sleep(0.5)
-    rows = [l.split() for l in mark.read_text().splitlines()] if mark.exists() else []
-    print(f"INFO cheio em {full and round(full)} s; {len(rows)} de {len(VAI)} começaram em {round(time.time() - t0)} s; no Mac por amostra: {[x[2] for x in seen][::6]}", flush=True)
+    gate = open(state / "mac-probe.lock", "a"); fcntl.flock(gate, fcntl.LOCK_EX)  # sem passada até todos estarem na fila
+    ps = [run("--", *(x.format(t=t) for x in a)) for a in [*VAI[:5], *FICA.values(), *VAI[5:]]]
+    queued = until(lambda: sum(j["status"] == "waiting" and bool(j.get("lastWait")) for j in safe(state)) == len(ps))
+    gate.close()
+    ok("os 14 esperam na fila, com o Mac vazio", queued and not marks(), safe(state))
+    ok("o Mac chegou ao limite dele", until(lambda: sum(j.get("lane") != "fast" for j in on_mac()) >= 3), on_mac())
+    held = lambda: sum(j["status"] == "moved" or bool((j.get("macMove") or {}).get("go")) for j in safe(state))  # no Mac, rodando ou na fila de lá, e em preparo
+    done = lambda: sum(p.poll() is not None for p in ps)
+    seen, peak, freed = [], 0, []
+    for k in range(len(VAI)):  # antes de cada vaga se abrir: os 3 do limite e um sucessor, enquanto houver quem possa ir
+        want = min(len(VAI) - k, 4)
+        full = until(lambda: done() == k and held() >= want and len(marks()) > k)
+        seen.append((held(), want)); peak = max(peak, sum(j.get("lane") != "fast" for j in on_mac()))
+        if not full: break
+        freed.append(marks()[k][1]); Path(f"{mark}.solta.{freed[-1]}").touch()
+    until(lambda: done() == len(VAI), 30)
+    rows = marks()
     ok("todos os que podem ir começaram no Mac, com o exclusivo e a sobrecarga daqui", len(rows) == len(VAI) and all(r[0] == str(mac) for r in rows), rows)
-    ok("em 1 minuto o Mac estava no limite dele", full and full <= 60, seen[::6])
     if len(rows) < len(VAI): print("ERRO " + (t / "err").read_text()[-1500:], flush=True)
-    left = [x for x in seen if full and x[0] > full]
-    ok("e continuou cheio, contando quem prepara, enquanto havia quem pudesse ir", left and sum(x[2] >= 2 for x in left) >= 0.9 * len(left), [x[2] for x in left])
+    ok("e continuou cheio, com sucessor, enquanto havia quem pudesse ir", len(freed) == len(VAI), seen)
+    keep = json.loads((state / "mac-setup.json").read_text()).get("_auto", {}).get("keep")
+    ok("o Mac aceita um espelho por vaga e um para o sucessor de cada", keep == 6, keep)
     idas = [r["t"] for l in (state / "brake.log").read_text().splitlines() if (r := json.loads(l)).get("ev") == "host"]
-    ok("a primeira passada leva mais de um", len(idas) == len(VAI) and idas.count(idas[0]) + idas.count(idas[0] + 1) >= 3, idas)
+    ok("a primeira passada leva mais de um", len(idas) == len(VAI) and sum(x - idas[0] < 4 for x in idas) >= 3, idas)  # passadas ficam 5 s (macProbeGapS) uma da outra
     dirs = lambda x: {(m / x).exists() for m in (t / "mirrors").glob("*/s*/*/apps")}
     ok("o espelho instala as dependências do subprojeto que as tem aqui, e só dele", dirs("api/node_modules") == {True} and dirs("site/node_modules") == {False} and not Path(f"{mark}.falta").exists(), (dirs("api/node_modules"), dirs("site/node_modules")))
-    ok("nunca passou dos 3 comandos pesados do Mac", max(x[3] for x in seen) <= 3, max(x[3] for x in seen))
+    ok("nunca passou dos 3 comandos pesados do Mac", peak <= 3, peak)
     quem = {" ".join(x.format(t=t) for x in a): k for k, a in FICA.items()}
     why = {quem[j["command"]]: j.get("macWhy") for j in safe(state) if j.get("command") in quem}
     ok("quem fica tem motivo legítimo", len(why) == len(FICA) and "serviço" in why["supabase"] and "contêiner" in why["docker"] and "publica" in why["deploy"] and "macCopyMaxKB" in why["fora"] and all(why.values()) and not any("sem folga" in w for w in why.values()), why)

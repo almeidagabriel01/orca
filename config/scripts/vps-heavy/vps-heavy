@@ -4148,7 +4148,7 @@ for p in reversed(list(alive)):
     if used <= cap: break
     mb = own(p); mb = avg if mb is None else mb
     if p != home and (drop(p) or not os.path.exists(p)): alive.remove(p); used -= mb  # não existe: outra limpeza tirou
-fit = cap // avg if avg else slots
+fit = cap // avg if avg else 2 * slots  # sem tamanho medido (ou 0 MB): um rodando e o sucessor por vaga
 print(json.dumps({"keep": max(1, min(2 * slots or fit, fit)), "alive": [os.path.relpath(p, root) for p in alive], "installS": int(spent), "home": os.path.expanduser("~"), **net}))
 print(mirror, flush=True)
 def measure(p):  # sem o que tem outro hardlink fora daqui nem, no APFS, o que é clone de outro arquivo

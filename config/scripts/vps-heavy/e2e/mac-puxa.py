@@ -75,12 +75,13 @@ def main(t):
     ok("em 1 minuto o Mac estava no limite dele", until(lambda: len(on_mac()) >= 3, 60), [(j["command"], j.get("lane")) for j in on_mac()])  # com os rápidos: nem sempre 3 pesados cabem antes de um sair
     held = lambda: sum(j["status"] == "moved" or bool((j.get("macMove") or {}).get("go")) for j in safe(state))  # no Mac, rodando ou na fila de lá, e em preparo
     done = lambda: sum(p.poll() is not None for p in ps)
-    settled = lambda: len(there := safe(mac)) >= held() and all(j["status"] == "running" or j.get("lastWait") for j in there)  # tudo o que chegou lá roda ou já foi barrado
-    seen, peak, freed = [], 0, []
+    settled = lambda: len(there := safe(mac)) >= held() and all(j["status"] == "running" or j.get("lastWait") not in (None, "ramp", "settle") for j in there)  # tudo o que chegou lá roda ou já foi barrado
+    seen, peak, freed = [], [0], []
+    heavy = lambda: peak.append(sum(j.get("lane") != "fast" for j in on_mac()))
     for k in range(len(VAI)):  # antes de cada vaga se abrir: os 3 do limite e um sucessor, enquanto houver quem possa ir
         want = min(len(VAI) - k, 4)
-        full = until(lambda: done() == k and held() >= want and len(marks()) > k and settled())
-        seen.append((held(), want)); peak = max(peak, sum(j.get("lane") != "fast" for j in on_mac()))
+        full = until(lambda: heavy() or done() == k and held() >= want and len(marks()) > k and settled())
+        seen.append((held(), want)); heavy()
         if not full: break
         freed.append(marks()[k][1]); Path(f"{mark}.solta.{freed[-1]}").touch()
     until(lambda: done() == len(VAI), 30)
@@ -94,7 +95,7 @@ def main(t):
     ok("a primeira passada leva mais de um", len(idas) == len(VAI) and sum(x - idas[0] < 4 for x in idas) >= 3, idas)  # passadas ficam 5 s (macProbeGapS) uma da outra
     dirs = lambda x: {(m / x).exists() for m in (t / "mirrors").glob("*/s*/*/apps")}
     ok("o espelho instala as dependências do subprojeto que as tem aqui, e só dele", dirs("api/node_modules") == {True} and dirs("site/node_modules") == {False} and not Path(f"{mark}.falta").exists(), (dirs("api/node_modules"), dirs("site/node_modules")))
-    ok("nunca passou dos 3 comandos pesados do Mac", peak <= 3, peak)
+    ok("nunca passou dos 3 comandos pesados do Mac", max(peak) <= 3, max(peak))
     quem = {" ".join(x.format(t=t) for x in a): k for k, a in FICA.items()}
     why = {quem[j["command"]]: j.get("macWhy") for j in safe(state) if j.get("command") in quem}
     ok("quem fica tem motivo legítimo", len(why) == len(FICA) and "serviço" in why["supabase"] and "contêiner" in why["docker"] and "publica" in why["deploy"] and "macCopyMaxKB" in why["fora"] and all(why.values()) and not any("sem folga" in w for w in why.values()), why)

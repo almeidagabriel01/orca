@@ -81,10 +81,11 @@ export function wireStructuredAgentSessionQueuedMessages(
       const record = ctx.deps.store.getRecord(sessionId)
       const live = captureQueuedLiveSelection(ctx, sessionId, journal, stopping, record)
       // Handing a card over after an approval mode pick would cancel the running turn.
-      const queueBoundary =
+      const approvalModeDiffers =
         live.steering.kind === 'codex' && live.steering.approvalModeDiffers
-          ? undefined
-          : ctx.deps.adapter.queueBoundaryState?.(sessionId)
+      const queueBoundary = approvalModeDiffers
+        ? undefined
+        : ctx.deps.adapter.queueBoundaryState?.(sessionId)
       const saved =
         record && isBotGroupMemberSession(sessionId)
           ? ctx.deps.resolveDefaultTargetSelection?.(record)?.agent
@@ -97,8 +98,9 @@ export function wireStructuredAgentSessionQueuedMessages(
         mailJoinsTurn:
           queueBoundary === 'drain' ||
           !record ||
-          ((ctx.deps.adapter.steeringMode?.(sessionId) ??
-            ctx.deps.agents.capabilities(record.provider)?.steering) !== 'queue' &&
+          (!approvalModeDiffers &&
+            (ctx.deps.adapter.steeringMode?.(sessionId) ??
+              ctx.deps.agents.capabilities(record.provider)?.steering) !== 'queue' &&
             (live.steering.kind === 'codex' && live.steering.writingAnswer ? 'urgent' : true)),
         ...(ctx.deps.adapter.takesSendNow?.(sessionId) ? { takesSendNow: true as const } : {}),
         ...(queueBoundary ? { queueBoundary } : {}),
@@ -164,6 +166,18 @@ export function wireStructuredAgentSessionQueuedMessages(
   return {
     drain,
     refresh,
+    /** An open task holds a queued agent switch; its end writes nothing here, so the queue looks again. */
+    onWorkerTaskChanged: (sessionId: string) => {
+      const journal = sessions.get(sessionId)?.journal
+      if (!journal || journal.queuedMessages.waitingCount() === 0) {
+        return
+      }
+      const { store, hasOpenDispatch } = context().deps
+      const record = store.getRecord(sessionId)
+      if (record && hasOpenDispatch?.(record) !== true) {
+        refresh(sessionId)
+      }
+    },
     onOpened: (sessionId: string) => {
       const journal = sessions.get(sessionId)?.journal
       if (journal) {

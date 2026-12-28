@@ -7,6 +7,7 @@ import {
 } from '#shared/remote-runtime/remote-runtime-pty-id'
 import type { RuntimeTerminalSplit } from '#shared/terminal/runtime/runtime-terminal-contracts'
 import { translate } from '@/i18n/i18n'
+import { shouldEqualizeTerminalSplits } from '@/lib/terminal/layout/terminal-split-preference'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -51,21 +52,30 @@ export async function splitFloatingServerPane(args: {
       { terminal: remote.handle, direction }
     )
     const manager = args.getManager ? args.getManager() : args.manager
+    const equalize = shouldEqualizeTerminalSplits()
     const created = manager?.splitPane(pane.id, direction, {
       leafId: split.leafId,
-      ptyId: toRemoteRuntimePtyId(split.handle, environmentId)
+      ptyId: toRemoteRuntimePtyId(split.handle, environmentId),
+      equalize
     })
     if (!manager || !created) {
       // The source closed meanwhile; nothing here would ever show or stop the new terminal.
       await callRuntimeRpc(target, 'terminal.close', { terminal: split.handle })
       return
     }
-    recordCreatedTerminalPaneSplit(created, { source, direction })
+    recordCreatedTerminalPaneSplit(created, { source, direction, equalize })
     // An unrecorded pane would vanish on reload and leave its terminal running.
     const notRecorded = (): void => manager.closePane(created.id)
     sendLayoutCommandToOwner(
       worktreeId,
-      { type: 'splitPane', tabId, leafId: pane.leafId, direction, newLeafId: created.leafId },
+      {
+        type: 'splitPane',
+        tabId,
+        leafId: pane.leafId,
+        direction,
+        equalize,
+        newLeafId: created.leafId
+      },
       { apply: () => {}, asToday: notRecorded, refused: notRecorded }
     )
   } catch (error) {

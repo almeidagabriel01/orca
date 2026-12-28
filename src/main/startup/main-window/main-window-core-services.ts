@@ -13,6 +13,7 @@ import {
 } from '../pty-startup/main-process-pty-startup'
 import { prepareCodexRuntimeHomeForLaunch } from '../agent-accounts/codex-launch-preparation'
 import { resolveHostAgentBaseEnvironment } from '../../runtime/agent-session/environment/structured-agent-shell-environment'
+import type { ClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import { isRecoveryReloadInFlight } from './main-window-lifecycle-flags'
 import { quitFromUserCommand } from './main-window-actions'
 
@@ -123,6 +124,7 @@ async function installMainWindowCoreServices(
       orcaAccount,
       rendererCheckpoint: state.core.rendererCheckpoint ?? undefined,
       getPairedDevices: () => state.core.runtimeRpc?.getDeviceRegistry() ?? null,
+      pairedDevicesSettled: () => state.core.runtimeRpc?.pairedDevicesSettled() ?? false,
       getPluginService: () => state.core.pluginService,
       isPluginInitializationInFlight: () => Boolean(state.core.pendingPluginInitialization),
       ensurePluginsInitialized: state.core.ensurePluginsInitialized ?? undefined,
@@ -165,7 +167,8 @@ async function installMainWindowCoreServices(
     nativeSettings,
     runtime,
     prepareCodexRuntimeHomeForLaunch,
-    (...args) => claudeRuntimeAuth.prepareForClaudeLaunch(...args),
+    (target?: ClaudeAccountSelectionTarget, accountChoice?: string) =>
+      claudeRuntimeAuth.prepareForClaudeLaunch(target, undefined, accountChoice),
     {
       prepareCodexSessionResume: async (...args) => {
         const { prepareCodexSessionResumeForLaunch } =

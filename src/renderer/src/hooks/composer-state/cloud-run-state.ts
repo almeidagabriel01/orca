@@ -30,11 +30,14 @@ export function useComposerCloudRun(
     isProjectGroupTarget
   } = groups.runtimeTargetSelection
   const { baseBranch } = groups.workspaceIdentityState
-  // The pick is for one project on one host; `any` is a form reopened after a failed create.
+  // The pick is for one project on one host; `any` is a reopened form, until its project is known.
   const place = `${selectedRepoExecutionHostId}\n${repoId}`
   const [pickedFor, setPickedFor] = useState<string | null>(
     groups.composerTargetStore.initialRunInCloud ? 'any' : null
   )
+  if (pickedFor === 'any' && repoId && selectedRepoExecutionHostId) {
+    setPickedFor(place)
+  }
   const setSelected = useCallback(
     (selected: boolean) => setPickedFor(selected ? place : null),
     [place]

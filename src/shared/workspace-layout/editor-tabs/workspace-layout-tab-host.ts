@@ -14,6 +14,21 @@ type FileOwner = Pick<
   'filePath' | 'externalSshTargetId' | 'runtimeEnvironmentId'
 >
 
+/** The host a tab's file is on; undefined when the file belongs to another workspace, whose owner decides it. */
+export function shownFileExecutionHostId(
+  file: Omit<FileOwner, 'filePath'> & { worktreeId?: string },
+  worktreeId: string,
+  hostId: ExecutionHostId
+): ExecutionHostId | undefined {
+  if (file.externalSshTargetId) {
+    return toSshExecutionHostId(file.externalSshTargetId)
+  }
+  if (file.runtimeEnvironmentId) {
+    return toRuntimeExecutionHostId(file.runtimeEnvironmentId)
+  }
+  return (file.worktreeId ?? worktreeId) === worktreeId ? hostId : undefined
+}
+
 /** A terminal or chat tab's own host: no host places the floating workspace, so only its tabs may name a paired server. */
 export function terminalTabOwnHostId(
   worktreeId: string,
@@ -45,11 +60,10 @@ export function tabExecutionHostId(
   hostId: ExecutionHostId
 ): ExecutionHostId {
   const file = tab.kind === 'editor' ? editorTabFile(workspace, tab.entityId) : undefined
-  if (file?.externalSshTargetId) {
-    return toSshExecutionHostId(file.externalSshTargetId)
-  }
-  if (file?.runtimeEnvironmentId) {
-    return toRuntimeExecutionHostId(file.runtimeEnvironmentId)
-  }
-  return tab.terminal?.executionHostId ?? tab.agentSessionHostId ?? hostId
+  return (
+    (file && shownFileExecutionHostId(file, workspace.worktreeId, hostId)) ??
+    tab.terminal?.executionHostId ??
+    tab.agentSessionHostId ??
+    hostId
+  )
 }

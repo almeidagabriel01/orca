@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { isOrcaSessionId } from '../../../../../../shared/agent-session/identity/orca-session-address'
 import { resolveStructuredSessionOrcaSessionId } from '../../../../runtime/native-chat/orchestration/structured-session-orca-session-id'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
-import type { NativeChatHandOff } from './use-native-chat-hand-off'
+import type { NativeChatHandOffTarget } from './use-native-chat-hand-off'
 import {
   runNativeChatTerminalPaneShortcut,
   type NativeChatPaneShortcut
@@ -15,14 +15,14 @@ import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-compo
 /** A structured chat's own menu rows and split target, for its chat surface. */
 export function useStructuredNativeChatPaneCommands({
   pane,
-  handOff,
+  handOffTo,
   ownerWorktreeId,
   composerRef,
   sessionContext,
   rewind
 }: {
   pane: Omit<NativeChatStructuredViewProps, 'mode'>
-  handOff: NativeChatHandOff
+  handOffTo: NativeChatHandOffTarget | null
   sessionContext: { messages: readonly NativeChatMessage[]; epoch: string | null }
   ownerWorktreeId: string | null
   composerRef: React.RefObject<NativeChatComposerHandle | null>
@@ -55,10 +55,7 @@ export function useStructuredNativeChatPaneCommands({
   )
   const menu: NativeChatSurfaceMenu = {
     rewind,
-    // A chat in a terminal pane already hands off through that pane's own menu row.
-    handOffDisabled: handOff.preparing || handOff.dialog !== null,
-    onHandOff: terminalPaneActions === undefined && handOff.available ? handOff.open : undefined,
-    handOffTo: terminalPaneActions === undefined ? handOff.footer : null,
+    handOffTo: terminalPaneActions === undefined ? handOffTo : null,
     actions: terminalPaneActions,
     resolveOrcaSessionId,
     showTerminalPaneActions: terminalPaneActions !== undefined,

@@ -41,9 +41,12 @@ export async function openNewTerminalTabInWorkspace(
     floatingHostId?: ExecutionHostId
     /** A terminal already running on the tab's host: the tab attaches to it instead of starting one. */
     live?: { initialPtyId: string; id?: string; initialLeafId?: string }
+    command?: string
+    /** Told once a terminal opened, so a refused one leaves the caller its command. */
+    onOpened?: () => void
   } = {}
 ): Promise<void> {
-  const { split, shell, live } = options
+  const { split, shell, live, command, onOpened } = options
   let { executionFacts } = options
   const state = get()
   // A named shell comes from this computer's list, so it stays here.
@@ -84,17 +87,21 @@ export async function openNewTerminalTabInWorkspace(
     try {
       const { createWebRuntimeSessionTerminal } =
         await import('@/runtime/hosted-terminals/creation/web-runtime-terminal-creation')
-      await createWebRuntimeSessionTerminal(
+      const outcome = await createWebRuntimeSessionTerminal(
         {
           worktreeId,
           environmentId: runtimeEnvironmentId,
           targetGroupId: splitGroupId ?? groupId,
           shell,
+          ...(command ? { command } : {}),
           activate: true,
           selectWorktree: !split
         },
         { userAct: true }
       )
+      if (outcome.status === 'created') {
+        onOpened?.()
+      }
     } finally {
       // Host acceptance can settle before its tab is mirrored; keep only a populated split.
       closeEmptySplit()
@@ -108,10 +115,16 @@ export async function openNewTerminalTabInWorkspace(
     worktreeId,
     groupId,
     shell,
-    split || executionFacts || live
-      ? { ...(split ? { split } : {}), ...(executionFacts ? { executionFacts } : {}), ...live }
+    split || executionFacts || live || command
+      ? {
+          ...(split ? { split } : {}),
+          ...(executionFacts ? { executionFacts } : {}),
+          ...(command ? { pendingStartup: { command } } : {}),
+          ...live
+        }
       : undefined
   )
+  onOpened?.()
   // Main-first creation selects and focuses once main's frame draws the tab.
   if (!(get().tabsByWorktree[worktreeId] ?? []).some((tab) => tab.id === terminal.id)) {
     return

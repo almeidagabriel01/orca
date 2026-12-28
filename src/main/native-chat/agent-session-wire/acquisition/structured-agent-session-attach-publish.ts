@@ -90,6 +90,9 @@ export async function publishAttachedChild(
   const accountHome = owner === 'acquired' ? bound.accountHome : current?.accountHome
   const accountKey = owner === 'acquired' ? bound.accountKey : current?.accountKey
   const accountTarget = owner === 'acquired' ? bound.accountTarget : current?.accountTarget
+  const record = owner === 'acquired' ? context.deps.store.getRecord(sessionId) : null
+  const accountChosen =
+    record && (context.deps.launchAccountChoice?.(record) ?? record.accountChoice)
   const startedFor = owner === 'acquired' ? input.startedFor : current?.startedFor
   const child =
     owner === 'acquired'
@@ -104,7 +107,8 @@ export async function publishAttachedChild(
           ...(permissionMode === undefined ? {} : { permissionMode }),
           ...(accountHome === undefined ? {} : { accountHome }),
           ...(accountKey === undefined ? {} : { accountKey }),
-          ...(accountTarget === undefined ? {} : { accountTarget })
+          ...(accountTarget === undefined ? {} : { accountTarget }),
+          ...(accountChosen ? { accountChosen: true as const } : {})
         }
       : owner === 'kept' && current
         ? current

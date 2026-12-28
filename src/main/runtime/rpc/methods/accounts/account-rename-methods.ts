@@ -3,7 +3,7 @@ import {
   RenameAccountParams,
   RenameDataAccountParams,
   SetAccountNameParams
-} from '../../../../../shared/rpc-contract/accounts/accounts-params'
+} from '#shared/rpc-contract/accounts/accounts-params'
 import type { AccountNames } from '#shared/agent-accounts/account-names'
 import {
   mergeStoredAccountNames,

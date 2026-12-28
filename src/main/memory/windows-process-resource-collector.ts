@@ -8,6 +8,7 @@ import { launchProcessSpecOnWindowsWorker } from '../git/command-runner/process-
 import { POWERSHELL_UTF8_OUTPUT_PREAMBLE } from '../../shared/shell/launch/powershell-command-encoding'
 import { loadWindowsSecurityAsync } from '#shared/secure-storage/windows-security-addon'
 import { executableBasename } from './process-index'
+import { applyProcessCpuRates, CPU_MIN_SAMPLE_MS, CPU_STALE_AFTER_MS } from './process-cpu-rate'
 import {
   parseTypeperfProcessOutput,
   parseWindowsProcessSample,
@@ -17,7 +18,6 @@ import {
   type WindowsCpuTimes,
   type WindowsProcessResourceRow
 } from './windows-process-sample-parsing'
-import { applyCpuTimeDeltas } from './process-cpu-deltas'
 
 const PROCESS_QUERY_TIMEOUT_MS = 5_000
 const PROCESS_QUERY_MAX_BUFFER = 10 * 1024 * 1024
@@ -68,10 +68,30 @@ export async function enumerateWindowsProcessResources({
 }
 
 function applyWindowsCpuSample(sample: WindowsProcessSample): WindowsProcessResourceRow[] {
-  const next = applyCpuTimeDeltas(sample.rows, sample, previousCpuSample, HUNDRED_NS_TICKS_PER_MS)
-  previousCpuSample = next
-  // Too close for stable CPU rates, `next` is the previous sample: a second viewer gets its rows.
-  return next.rows
+  const previous = previousCpuSample
+  if (!previous) {
+    previousCpuSample = sample
+    return sample.rows
+  }
+  const elapsedMs = sample.sampledAtMs - previous.sampledAtMs
+  if (elapsedMs < CPU_MIN_SAMPLE_MS) {
+    // Too close for stable CPU rates, so a second viewer gets the sample the first one just took.
+    return previous.rows
+  }
+  previousCpuSample = sample
+  if (elapsedMs > CPU_STALE_AFTER_MS) {
+    // Long gaps after sleep/closed dashboards produce stale averages; discard them.
+    return sample.rows
+  }
+
+  applyProcessCpuRates(
+    sample.rows,
+    sample.cpuByPid,
+    previous.cpuByPid,
+    elapsedMs,
+    HUNDRED_NS_TICKS_PER_MS
+  )
+  return sample.rows
 }
 
 /** Null when the addon is missing, stale or fails, so the PowerShell sweep takes over. */

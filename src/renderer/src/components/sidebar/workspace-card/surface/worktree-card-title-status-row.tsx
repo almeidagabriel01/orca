@@ -26,7 +26,7 @@ function UnreadableCloudMark(): React.JSX.Element {
   )
 }
 
-/** The title row's right edge: status (Needs you / Failed / VM state / working / offline) + time. */
+/** The title row's right edge: loud status pill / working / offline (covering time), else time. */
 export function WorktreeCardTitleStatus({
   moved = false
 }: {
@@ -38,21 +38,19 @@ export function WorktreeCardTitleStatus({
   if (!status || (moved && (status.offline || status.vmState))) {
     return null
   }
+  const hasExceptionPill = status.exceptions.some((e) => e.kind === 'needs' || e.kind === 'failed')
   if (!status.v2 && !moved) {
     return status.offline ? (
       <WorktreeCardSlot signal={OFFLINE_SLOT_SIGNAL} now={0} />
+    ) : hasExceptionPill ? (
+      <WorktreeCardTitlePills
+        exceptions={status.exceptions}
+        resolveTargets={status.resolveTargets}
+      />
+    ) : status.cloudUnreadable ? (
+      <UnreadableCloudMark />
     ) : (
-      <>
-        <WorktreeCardTitlePills
-          exceptions={status.exceptions}
-          resolveTargets={status.resolveTargets}
-        />
-        {status.cloudUnreadable ? (
-          <UnreadableCloudMark />
-        ) : (
-          <LiveTitleTime exceptions={status.exceptions} at={status.at} />
-        )}
-      </>
+      <LiveTitleTime exceptions={status.exceptions} at={status.at} />
     )
   }
   // Not a jump trigger: with no agent row to open, a click falls through to the card.
@@ -62,9 +60,8 @@ export function WorktreeCardTitleStatus({
       : status.ownAttention === 'needs'
         ? OWN_NEEDS_PILL
         : OWN_FAILED_PILL
-  const hasLoudPill =
-    status.ownAttention !== null ||
-    status.exceptions.some((e) => e.kind === 'needs' || e.kind === 'failed')
+  const hasLoudPill = status.ownAttention !== null || hasExceptionPill
+  const showLoudPills = status.showStatus && !status.vmState && !status.offline && hasLoudPill
   const showLiveWorkInTimeSlot =
     status.showStatus &&
     !status.vmState &&
@@ -143,9 +140,9 @@ export function WorktreeCardTitleStatus({
             />
           )}
         </span>
-      ) : !status.offline && status.cloudUnreadable ? (
+      ) : !status.offline && !showLoudPills && status.cloudUnreadable ? (
         <UnreadableCloudMark />
-      ) : !moved && (!status.offline || (status.showStatus && status.vmState)) ? (
+      ) : !moved && !showLoudPills && (!status.offline || (status.showStatus && status.vmState)) ? (
         <LiveTitleTime exceptions={status.exceptions} at={status.at} />
       ) : null}
     </>

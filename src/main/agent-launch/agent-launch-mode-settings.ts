@@ -1,5 +1,6 @@
 import { withProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { WorkspaceLookupsPart } from '../runtime/workspaces/catalog/workspace-lookups-part'
 import type { RuntimeRepoSelector } from '../runtime/workspaces/catalog/runtime-repo-selector'
 import type { AgentLaunchModeSettings } from './agent-launch-mode'
 
@@ -32,14 +33,19 @@ function readCallerOrHostSettings(
   }
 }
 
+/** The host reads a launch needs of the service and its catalog. */
+export type LaunchProjectRuntime = Pick<OrcaRuntimeService, 'showRepo'> & {
+  parts: { catalog: Pick<WorkspaceLookupsPart, 'showTerminalWorkspaceLaunchScope'> }
+}
+
 /** The project a launch's workspace belongs to; null when it has none or this host cannot read it. */
 export async function readLaunchProject(
-  runtime: Pick<OrcaRuntimeService, 'showTerminalWorkspaceLaunchScope' | 'showRepo'>,
+  runtime: LaunchProjectRuntime,
   place: { worktree: string } | { repo: RuntimeRepoSelector }
 ): Promise<LaunchProject> {
   try {
     return 'worktree' in place
-      ? (await runtime.showTerminalWorkspaceLaunchScope(place.worktree)).repo
+      ? (await runtime.parts.catalog.showTerminalWorkspaceLaunchScope(place.worktree)).repo
       : await runtime.showRepo(place.repo)
   } catch {
     return null

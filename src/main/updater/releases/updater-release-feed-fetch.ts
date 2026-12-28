@@ -1,5 +1,5 @@
 import { getMainHttpClient } from '../../network/http-client'
-import { MAIN_RELEASE_REPO, normalizeTagToVersion } from '../../../shared/updater/release-channel'
+import { MAIN_RELEASE_REPO, normalizeTagToVersion } from '#shared/updater/release-channel'
 import { FORK_RELEASE_REPO } from '#shared/updater/fork-release-repo'
 import { isForkAppVersion } from '#shared/app-lifecycle/identity/app-version'
 import { compareVersions, isValidVersion } from './updater-fallback'

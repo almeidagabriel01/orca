@@ -3,7 +3,7 @@ import type {
   DelayedUpdate,
   ForkBuildPending,
   UpdateCheckOptions
-} from '../../../shared/updater/update-status-types'
+} from '#shared/updater/update-status-types'
 import { prepareElectronUpdaterProxySession } from '../lifecycle/electron-updater-proxy-session'
 import { PrereleaseFallback } from '../releases/prerelease-fallback'
 import type { UpdateFeed } from '../releases/update-feed'

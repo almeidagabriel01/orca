@@ -1,4 +1,5 @@
 import { runtimeEnvironmentIdUnlessTwin } from '@/lib/workspace/ownership/resolve-owner'
+import { shouldEqualizeTerminalSplits } from '@/lib/terminal/layout/terminal-split-preference'
 import { captureWorkspaceEmptiedReaction } from '@/lib/workspace/tabs/close/workspace-emptied-reaction'
 import { expectPaneToClose } from '@/runtime/workspace-layout/intents/layout-owner-pane-intents'
 import { sendLayoutCommandToOwner } from '@/runtime/workspace-layout/commands/layout-owner-command'
@@ -41,7 +42,12 @@ export function expectExitedSplitPaneClose(
     floatingTabHostId(state, pane.worktreeId, pane.tabId) &&
     !sendLayoutCommandToOwner(
       pane.worktreeId,
-      { type: 'closePane', tabId: pane.tabId, leafId: pane.leafId },
+      {
+        type: 'closePane',
+        tabId: pane.tabId,
+        leafId: pane.leafId,
+        equalize: shouldEqualizeTerminalSplits()
+      },
       { apply: () => {}, asToday: () => {}, refused: () => {} }
     )
   ) {

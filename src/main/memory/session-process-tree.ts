@@ -3,7 +3,7 @@ import os from 'node:os'
 import { runProcess } from '@orca/process-host'
 import type { SessionProcess, SessionProcessTree } from '#shared/diagnostics/process-stats-types'
 import { readLibprocProcessFilePath } from '#shared/process-observation/darwin/libproc-addon'
-import { parseLinuxProcStat } from './process-cpu-deltas'
+import { parseLinuxProcStatStartTime } from '#shared/process-observation/tables/process-table-snapshot-reader'
 import type { ProcRow } from './process-index'
 import type { PtyRegistration } from './pty-registry'
 
@@ -114,7 +114,7 @@ async function readLinuxDetails(pids: number[]): Promise<Map<number, ProcessDeta
       readlink(`/proc/${pid}/cwd`).catch(() => null),
       readFile(`/proc/${pid}/stat`, 'utf8').catch(() => '')
     ])
-    const startTicks = Number(parseLinuxProcStat(stat)?.startTimeId)
+    const startTicks = Number(parseLinuxProcStatStartTime(stat) ?? Number.NaN)
     return [
       pid,
       {

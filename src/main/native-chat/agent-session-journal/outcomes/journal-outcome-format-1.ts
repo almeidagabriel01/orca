@@ -280,6 +280,7 @@ type StoredIn<F> = F extends 'items'
           | 'steerIntoTurnItemId'
           | 'steerWithRunningTurnOptions'
           | 'followsChatModel'
+          | 'sentAt'
         >
       ]
     : F extends keyof State

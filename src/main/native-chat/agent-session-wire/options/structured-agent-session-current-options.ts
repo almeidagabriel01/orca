@@ -6,6 +6,7 @@ import {
   firstCompatibleAgentModel,
   withoutForeignAgentModel
 } from '#shared/agent-session/options/model-catalog/agent-model-compatibility'
+import { listedModelDescribing } from '#shared/agent-session/options/model-catalog/structured-agent-session-listed-model'
 import { savedEffectiveEffort } from '../../../../shared/agent-session/options/reconciliation/structured-agent-session-effective-effort'
 import type { StructuredAgentDefinition } from '../providers/structured-agent-definition'
 import {
@@ -37,8 +38,8 @@ export function structuredAgentSessionCurrentOptions({
   displayDefault: string | undefined
   projectCurrent: StructuredAgentSessionLiveOptions['projectCurrent']
 }) {
-  const { effort: storedEffort, ...rawChoices } =
-    restingRules?.listedSelection?.(stored, reported.models) ?? stored
+  const listed = restingRules?.listedSelection?.(stored, reported.models)
+  const { effort: storedEffort, ...rawChoices } = listed ?? stored
   const choices = withoutForeignAgentModel(agent, rawChoices)
   const model = firstCompatibleAgentModel(
     agent,
@@ -47,13 +48,24 @@ export function structuredAgentSessionCurrentOptions({
     selected.current.model,
     displayDefault
   )
-  // A saved effort the saved model's listing lacks is no input; that model's own default runs.
-  const effort = savedEffectiveEffort({ model, effort: storedEffort }, agent, restingOptions)
+  const split = restingRules?.chatModelSplitsVariant && listed
+  const override = model === reported.current.model ? undefined : stored.effort
+  const effort = currentEffort(
+    agent,
+    model,
+    storedEffort,
+    restingOptions,
+    split ? { models: reported.models, override } : undefined
+  )
   const saved: Readonly<Record<string, string>> = effort ? { ...choices, effort } : choices
   const projected = projectCurrent?.({ ...saved, ...(model ? { model } : {}) })
   const current = {
     ...selected.current,
     ...reported.current,
+    // Only the catalog can distinguish a split selector from a literal model ID containing '#'.
+    ...(split && listed.model && effort && stored.model?.startsWith(`${listed.model}#`)
+      ? { savedModelSelector: stored.model }
+      : {}),
     ...(model !== undefined ? { model } : {}),
     // Another running model's reported effort counts only if the selected model's listing offers it.
     effort:
@@ -102,4 +114,33 @@ export function structuredAgentSessionCurrentOptions({
     confirmed: confirmedCurrentOptions(current, projected ?? reported.current),
     reportedEffort: projected?.confirmed?.includes('effort') ? projected.effort : undefined
   }
+}
+
+// A live menu and the saved catalog can disagree while a model is changing.
+function currentEffort(
+  agent: string,
+  model: string | undefined,
+  effort: string | undefined,
+  resting: StructuredAgentSessionRestingOptions,
+  variant: { models: AgentSessionOptionsResult['models']; override: string | undefined } | undefined
+): string | undefined {
+  const override = variant?.override
+  if (
+    override &&
+    override !== effort &&
+    model &&
+    resting.listedModelIds &&
+    resting.inventory.origin !== 'unknown'
+  ) {
+    const row = listedModelDescribing(resting.inventory.models, resting.listedModelIds, model)
+    if (row?.efforts.some((level) => level.value === override)) {
+      return override
+    }
+  }
+  const saved = savedEffectiveEffort({ model, effort }, agent, resting)
+  if (saved || !variant || !effort) {
+    return saved
+  }
+  const live = variant.models.find((row) => row.id === model)
+  return live?.efforts.some((level) => level.value === effort) ? effort : undefined
 }

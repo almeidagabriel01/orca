@@ -86,11 +86,15 @@ describe('the cloud start gate on a chat already in the cloud', () => {
           [cloudAccountKey({ email: 'a@example.test', organizationUuid: 'org' })!]: consent
         }
       }),
-      showManagedWorktree: async () => ({
-        id: 'workspace',
-        repoId: 'repo',
-        path: join(root, 'repo')
-      })
+      parts: {
+        catalog: {
+          showManagedWorktree: async () => ({
+            id: 'workspace',
+            repoId: 'repo',
+            path: join(root, 'repo')
+          })
+        }
+      }
     } as unknown as Parameters<typeof cloudSessionStartRefusal>[0]
     const adapter = withCloudStartGate({ dispatch: dispatched }, (sessionId, message) =>
       cloudSessionStartRefusal(runtime, sessionId, message)

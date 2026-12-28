@@ -18,6 +18,7 @@ export type RuntimeAccountServices = {
 export type AccountsSnapshot = {
   opencode?: ManagedDataAccountsState
   devin?: ManagedDataAccountsState
+  muse?: ManagedDataAccountsState
   claude: ClaudeRateLimitAccountsState
   codex: CodexRateLimitAccountsState
   antigravity?: AntigravityAccountState

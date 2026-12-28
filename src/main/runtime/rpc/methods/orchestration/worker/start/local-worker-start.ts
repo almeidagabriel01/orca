@@ -62,7 +62,12 @@ export async function startLocalWorker(
     params.worktree ?? (await explicitWorkerWorkspace(runtime, db, terminal, params.origin))
   const createsWorktree = requestedWorktree === 'new-child' || requestedWorktree === 'new-top-level'
   const creationTargetFor = (callerWorktreeId: string) =>
-    resolveWorkerWorktreeCreationTarget({ runtime, requestedWorktree, callerWorktreeId, ...params })
+    resolveWorkerWorktreeCreationTarget({
+      catalog: runtime.parts.catalog,
+      requestedWorktree,
+      callerWorktreeId,
+      ...params
+    })
   const coordinatorWorktreeId = await refuseUnmatchedWorkerSelector(
     { flag: '--from', value: params.from },
     () => resolveDispatchCallerWorktreeId(runtime, params.from, callerSession)
@@ -242,7 +247,7 @@ export async function startLocalWorker(
     const timeoutMs = params.timeoutMs ?? 60_000
     const readinessDeadline = Date.now() + timeoutMs
     const { requestId, readiness, carriedDelivery } = buildWorkerReadinessState({
-      runtime,
+      input: runtime.parts.input,
       setupStage,
       agent,
       reusesTerminal: Boolean(params.terminal),
@@ -254,7 +259,7 @@ export async function startLocalWorker(
     const [placement, handle] = [placed, terminalHandle]
     const reusedProcess =
       readiness.reusesTerminal && !workerChat
-        ? runtime.getTerminalPromptRequestBinding(handle)
+        ? runtime.parts.input.getTerminalPromptRequestBinding(handle)
         : undefined
     const warning = joinWorkerStartWarnings(retryLaunchWarning, placement.warning)
     const awaitingReceipt = { runId: run.id, taskId: task.id, launch: placed.launch, mode, warning }

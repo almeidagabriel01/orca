@@ -6,6 +6,7 @@ import { UsageRowSessionsScope } from './usage-agent-sessions-view'
 import type { UsageAgentSession } from './usage-account-sessions'
 import type { UsageRowChip } from '../composition/status-bar-usage-chips'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import type { UsageRosterLoading } from './use-usage-roster-switch'
 import type { useStatusBarController } from '../composition/use-status-bar-controller'
 
 type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>
@@ -14,14 +15,17 @@ type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>
 export function StatusBarUsageMenuPanel({
   controller,
   sessionOwner,
-  chipSessions
+  chipSessions,
+  loading
 }: {
   controller: StatusBarController
   sessionOwner: RuntimeClientTarget | null
   chipSessions: (chip: UsageRowChip) => UsageAgentSession[]
+  loading: UsageRosterLoading
 }): React.JSX.Element {
   const t = useTranslate()
   const {
+    answeredUsageProviders,
     anyFetching,
     canSignInFromUsageRow,
     handleManageAccounts,
@@ -33,7 +37,6 @@ export function StatusBarUsageMenuPanel({
     isRefreshing,
     ownerUsage,
     remoteOwner,
-    rosterProviders,
     usageChips,
     hasSavedAccounts,
     statusBarUsageAccounts,
@@ -54,14 +57,16 @@ export function StatusBarUsageMenuPanel({
         remoteOwner.environmentId !== null ||
         remoteOwner.wslDistro !== undefined
       }
-      providers={rosterProviders}
+      providers={answeredUsageProviders}
       {...(usageChips.some((chip) => chip.accountLabel !== undefined)
         ? { accountRows: usageChips }
         : {})}
+      loading={loading}
       display={usagePercentageDisplay}
       machine={usageMachine}
       statusBarUsageMode={statusBarUsageMode}
-      {...(hasSavedAccounts
+      // Why while loading: the picker must not leave and return as the machine answers.
+      {...(hasSavedAccounts || (loading.isLoading && statusBarUsageAccounts === 'all')
         ? {
             usageAccounts: statusBarUsageAccounts,
             onUsageAccountsChange: setStatusBarUsageAccounts

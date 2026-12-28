@@ -28,7 +28,10 @@ import {
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { isAgentSessionLaunchArgs } from '../../../../shared/agent-session/lifecycle/records/agent-session-launch-args'
 import { agentSessionHandedOff } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
-import { agentSessionProviderHandleRoot } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import {
+  agentSessionProviderHandleRoot,
+  isCompatibleProviderHandleTransportMigration
+} from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import type {
   StructuredAgentId,
   AgentSessionProviderHandleLink
@@ -250,6 +253,8 @@ export function assertAdoptedConversationUnowned(
     const holdsSameConversation =
       !!head &&
       (agentSessionProviderHandleRoot(head.handle) === root ||
+        (isCompatibleProviderHandleTransportMigration(head.handle, adopted.handle) &&
+          head.handle.nativeId === adopted.handle.nativeId) ||
         // One id from two chat agents that open the same conversations (`opencode`, `opencode2`).
         (head.handle.transport === adopted.handle.transport &&
           head.handle.nativeId === adopted.handle.nativeId &&

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { Portal } from 'radix-ui/portal'
 import * as PopoverPrimitive from 'radix-ui/popover'
 import { useComposedRefs } from 'radix-ui/internal'
 import { cva } from 'class-variance-authority'
@@ -13,14 +14,28 @@ import { OverlayFocusScope, useOverlayFocusScope } from './use-overlay-focus-sco
 import { useSuppressInitialFocusRing } from './use-suppress-initial-focus-ring'
 import { handleImeOverlayEscape } from '@/lib/text-input/ime/ime-overlay-escape'
 import { PortalContainerContext, usePortalContainer } from './portal-container-context'
-import { MENU_SURFACE_CLASS } from './menu-surface'
+import {
+  MENU_SURFACE_CLASS,
+  TRANSLUCENT_MENU_SURFACE,
+  TRANSLUCENT_MENU_MOTION
+} from './menu-surface'
 import { SECURITY_SURFACE_CLASS } from './security-surface'
 import { PopoverLayerContext } from './popover-layer-context'
 
 // React delegates wheel passively, so native defaultPrevented may not reflect synthetic cancellation.
 const consumerPreventedWheelEvents = new WeakSet<WheelEvent>()
 
-type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu' | 'security' | 'panel' | 'panel-raised'
+type PopoverTone =
+  | 'translucent'
+  | 'default'
+  | 'solid'
+  | 'inverted'
+  | 'menu'
+  | 'security'
+  | 'panel'
+  | 'panel-raised'
+  | 'search'
+  | 'bare'
 
 const FLOATING_SHADOW =
   'shadow-[0_16px_36px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] dark:shadow-[0_20px_44px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)]'
@@ -28,18 +43,28 @@ const FLOATING_SHADOW =
 const PANEL_SURFACE =
   'overflow-hidden rounded-[10px] border border-panel-border bg-panel-surface p-0 text-popover-foreground [--foreground:var(--popover-foreground)] shadow-[0_22px_52px_rgba(0,0,0,0.16),0_5px_14px_rgba(0,0,0,0.08)] dark:shadow-[0_22px_52px_rgba(0,0,0,0.62),0_5px_14px_rgba(0,0,0,0.38)]'
 
+const FLOATING_SURFACE = cn(
+  'overflow-hidden rounded-md border border-floating-border bg-floating-surface text-popover-foreground backdrop-blur-2xl',
+  FLOATING_SHADOW
+)
+
 const popoverToneVariants = cva('', {
   variants: {
     tone: {
-      default: cn(
-        'overflow-hidden rounded-md border border-floating-border bg-floating-surface text-popover-foreground backdrop-blur-2xl',
-        FLOATING_SHADOW
+      default: FLOATING_SURFACE,
+      translucent: cn(FLOATING_SURFACE, TRANSLUCENT_MENU_SURFACE),
+      search: cn(
+        'overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground backdrop-blur-none',
+        FLOATING_SHADOW,
+        'shadow-floating'
       ),
       // Dense panels: glass lets text behind bleed through.
       solid: cn(
         'overflow-hidden rounded-md border border-floating-border bg-popover text-popover-foreground',
         FLOATING_SHADOW
       ),
+      // A still, unpainted layer for content that draws its own card.
+      bare: 'pointer-events-none animate-none overflow-visible data-[state=closed]:animate-none data-[state=open]:animate-none',
       // The callout arrow sits outside the box.
       inverted:
         'overflow-visible rounded-lg bg-foreground p-2.5 text-xs text-background shadow-floating',
@@ -53,10 +78,11 @@ const popoverToneVariants = cva('', {
       // Opaque floating panel with solid lift and no inner padding, for rich content with sticky headers and scroll fades.
       // Why --foreground: the fill follows a theme's --popover, so text-foreground labels inside must follow its pair.
       panel: PANEL_SURFACE,
-      // `panel` with a rounder edge, lifted off a dark surface it opens over, such as the composer.
+      // `panel` with a rounder edge and the `translucent` tint and fade, lifted off a dark surface such as the composer.
       'panel-raised': cn(
         PANEL_SURFACE,
-        'rounded-xl dark:bg-[color-mix(in_srgb,var(--foreground)_6%,var(--popover))]'
+        TRANSLUCENT_MENU_SURFACE,
+        'rounded-xl dark:bg-[color-mix(in_srgb,color-mix(in_srgb,var(--foreground)_6%,var(--popover))_95%,transparent)] dark:reduce-effects:bg-[color-mix(in_srgb,var(--foreground)_6%,var(--popover))] dark:forced-colors:bg-popover'
       )
     }
   }
@@ -218,9 +244,15 @@ function PopoverContent({
   })
   const contentRef = useComposedRefs(focusScopeRef, initialFocusRingRef)
 
+  // Context providers hide the exit animation from the outer Radix portal. Let Content own it.
+  const fadesInPlace = tone === 'translucent' || tone === 'panel-raised'
+  const ContentPortal = fadesInPlace ? Portal : PopoverPrimitive.Portal
   return (
     <PortalContainerContext value={container}>
-      <PopoverPrimitive.Portal container={container ?? undefined}>
+      <ContentPortal
+        container={container ?? undefined}
+        {...(fadesInPlace ? { asChild: true } : {})}
+      >
         <OverlayFocusScope value={scope}>
           <PopoverLayerContext value>
             <PopoverPrimitive.Content
@@ -229,7 +261,10 @@ function PopoverContent({
               sideOffset={sideOffset}
               // Match dropdown surface/border/shadow tokens so popovers remain distinct from the dark canvas.
               className={cn(
-                'z-[60] outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+                'z-[60] outline-none',
+                fadesInPlace
+                  ? TRANSLUCENT_MENU_MOTION
+                  : 'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
                 popoverToneVariants({ tone }),
                 scrollable && 'popover-scroll-content',
                 wheelScroll && 'popover-wheel-scroll',
@@ -256,7 +291,7 @@ function PopoverContent({
             />
           </PopoverLayerContext>
         </OverlayFocusScope>
-      </PopoverPrimitive.Portal>
+      </ContentPortal>
     </PortalContainerContext>
   )
 }

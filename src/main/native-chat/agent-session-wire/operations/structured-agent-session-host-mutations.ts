@@ -256,6 +256,7 @@ export async function setStructuredAgentSessionOption(
         if (picked.ok && params.key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID) {
           applyStructuredAgentSessionPermissionPick(context, ctx)
           context.deps.onPermissionPicked?.(ctx.sessionId, caller.callerKey)
+          context.wakeDelivery(ctx.sessionId)
         } else if (picked.ok) {
           confirmIdleStructuredAgentSessionOptionInBackground(context, ctx, params)
         }

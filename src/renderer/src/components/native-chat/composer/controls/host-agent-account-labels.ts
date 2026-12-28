@@ -21,9 +21,10 @@ export type AccountsRead = 'loading' | 'failed' | 'ready'
 type DataSnapshot = {
   opencode?: ManagedDataAccountsState
   devin?: ManagedDataAccountsState
+  muse?: ManagedDataAccountsState
 }
 
-/** The selected OpenCode/Devin profile's label, else the own login's name; undefined when unnamed. */
+/** The selected OpenCode/Devin/Muse profile's label, else the own login's name, if any. */
 export function managedDataAccountLabel(
   state: ManagedDataAccountsState | undefined
 ): string | undefined {
@@ -76,8 +77,8 @@ export function antigravitySwitchAccounts(
   ]
 }
 
-/** What the host's Antigravity, OpenCode and Devin accounts are called, for the agents offered.
- *  Reads only lists (never agy's keychain); a host that can't answer keeps "Host account". */
+/** What the host's Antigravity, OpenCode, Devin and Muse accounts are called, for the agents
+ *  offered. Reads only lists (never agy's keychain); a silent host keeps "Host account". */
 export function useHostAgentAccountLabels(
   target: RuntimeClientTarget,
   agents: readonly string[],
@@ -91,7 +92,7 @@ export function useHostAgentAccountLabels(
 } {
   const names = useAppStoreKey('settings', (settings) => settings?.accountNames)
   const wantsAgy = agents.includes('antigravity')
-  const wantsData = agents.includes('opencode') || agents.includes('devin')
+  const wantsData = ['opencode', 'devin', 'muse'].some((agent) => agents.includes(agent))
   const [agy, setAgy] = useState<AntigravityAccountState | null>(null)
   const [data, setData] = useState<DataSnapshot | null>(null)
   const [failed, setFailed] = useState<{ agy?: boolean; data?: boolean }>({})
@@ -136,7 +137,7 @@ export function useHostAgentAccountLabels(
   if (agyLabel) {
     labels.antigravity = agyLabel
   }
-  for (const provider of ['opencode', 'devin'] as const) {
+  for (const provider of ['opencode', 'devin', 'muse'] as const) {
     const label = managedDataAccountLabel(data?.[provider])
     if (label) {
       labels[provider] = label
@@ -149,7 +150,7 @@ export function useHostAgentAccountLabels(
     antigravity: agy,
     reads: {
       ...(wantsAgy ? { antigravity: agy ? 'ready' : failed.agy ? 'failed' : 'loading' } : {}),
-      ...(wantsData ? { opencode: dataRead, devin: dataRead } : {})
+      ...(wantsData ? { opencode: dataRead, devin: dataRead, muse: dataRead } : {})
     },
     ...(antigravityAccounts ? { antigravityAccounts } : {})
   }

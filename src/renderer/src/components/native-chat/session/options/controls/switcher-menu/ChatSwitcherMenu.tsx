@@ -25,6 +25,7 @@ import {
 } from '../../../../../agent/AgentPickerCatalogStatus'
 import { chatUnavailableLabel } from '../../../../../agent/launch-menu/agent-menu-row-presentation'
 import { AgentPickerRefreshModelsButton } from '../../../../../agent/AgentPickerRefreshModelsButton'
+import { piModelProviderDetail } from '../../../../../agent/agent-launch-model-label'
 import { agentLaunchSetupModelRows } from '../../../../../agent/agent-launch-setup-option-rows'
 import {
   useAgentLaunchSetupState,
@@ -210,7 +211,7 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
             key: setupRowKey(setup),
             agent: setup.entry.agent,
             label: [setup.model.label, level?.label].filter(Boolean).join(' · '),
-            detail: details.get(setup),
+            detail: piModelProviderDetail(setup.entry, setup.model) ?? details.get(setup),
             legacy: setup.model.isLegacy,
             current:
               !effort &&
@@ -279,11 +280,10 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
                 })
               }
             ]
-          : [...rows, ...legacyRows].map(({ id, label }) => ({
-              id,
-              label,
-              ...(details.has(id) ? { detail: details.get(id) } : {})
-            }))
+          : [...rows, ...legacyRows].map(({ id, label }) => {
+              const detail = piModelProviderDetail(entry, { id, label }) ?? details.get(id)
+              return { id, label, ...(detail ? { detail } : {}) }
+            })
       }
       current={browsing ? undefined : listsNone ? defaultRow : currentModel}
       disabled={state.modelDisabled}

@@ -299,8 +299,8 @@ export function AccountsPane({
   const managedData = { target: accountOwner, pausedAccounts: model.pausedAccounts }
   // A desktop reads Grok/Cursor/Copilot from its own files; the web client gets its server's meter.
   const readsOwnerLocalAccounts = !isRemoteAccountScope || isWebClientLocation()
-  const managedDataSection = (provider: 'opencode' | 'devin') =>
-    !searchQuery || /opencode|devin|account/i.test(searchQuery) ? (
+  const managedDataSection = (provider: 'opencode' | 'devin' | 'muse') =>
+    !searchQuery || /opencode|devin|muse|account/i.test(searchQuery) ? (
       <ManagedDataAccountsSection
         key={provider}
         provider={provider}
@@ -367,6 +367,7 @@ export function AccountsPane({
     managedDataSection('opencode'),
     matches(getAccountsOpencodeSearchEntries()) ? renderOpenCodeAccountsSection(model, t) : null,
     managedDataSection('devin'),
+    managedDataSection('muse'),
     ...renderAccountsUsageSections({
       searchQuery,
       accountOwnerKey,

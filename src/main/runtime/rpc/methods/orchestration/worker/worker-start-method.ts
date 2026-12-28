@@ -146,6 +146,7 @@ export async function startWorker(
     parentPermission,
     chatLineage,
     helperCreator,
+    itemWaitEvent: checked?.itemWaitEvent,
     followUp,
     accountChoice
   })

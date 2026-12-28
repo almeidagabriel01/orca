@@ -10,7 +10,7 @@ import {
 import { forwardKey, nextSavedPortForwards, type ForwardMapping } from './saved-port-forward-list'
 import { addForwardOnFreeLocalPort, isAdbLocalPort } from './forward-local-port-choice'
 import { savedForwardLocalPorts } from '../../ports/paired-forwards/paired-port-forward-saved'
-import { errorMessage } from '../../../shared/errors/error-message'
+import { errorMessage } from '#shared/errors/error-message'
 
 /** Retain inactive saved forwards across edits; dropped excludes the removed/replaced mapping (#32484). */
 export function persistPortForwards(

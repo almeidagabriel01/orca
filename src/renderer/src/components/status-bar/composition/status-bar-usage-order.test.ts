@@ -83,15 +83,15 @@ describe('status-bar usage order', () => {
     const saved = ['claude:work', 'other-host:acc', 'claude:side']
     expect(reorderUsageKeys(visible, 'antigravity:agy1', 'claude:work', saved)).toEqual([
       'antigravity:agy1',
+      'other-host:acc',
       'claude:work',
-      'claude:side',
-      'other-host:acc'
+      'claude:side'
     ])
     expect(moveUsageKeyByOffset(visible, 'claude:side', -1, saved)).toEqual([
       'claude:side',
+      'other-host:acc',
       'claude:work',
-      'antigravity:agy1',
-      'other-host:acc'
+      'antigravity:agy1'
     ])
     expect(moveUsageKeyByOffset(visible, 'claude:work', -1, saved)).toBeNull()
     expect(moveUsageKeyByOffset(visible, 'antigravity:agy1', 1, saved)).toBeNull()

@@ -151,10 +151,23 @@ export async function reportKeptWorkerExit(
     settledSince: Math.trunc(performance.timeOrigin),
     cut
   })
+  if (!marker || marker.exitUnproven || marker.activity?.state === 'done') {
+    return
+  }
+  const restartCut = restartCutOfMarker(marker)
+  let offered = false
+  if (restartCut.waitingOnPerson) {
+    await goneCut
+    offered = await host.restartResume.offeredCuts().then(
+      (cuts) => cuts.has(sessionId),
+      () => false
+    )
+  }
+  // A coordinator that knows of the prompt hears nothing while an offer is open; dismissing it reports.
+  const cancelledPrompts = new Set(
+    offered ? [] : cut.recovered.map(({ itemId }) => `prompt:${itemId}`)
+  )
   if (
-    !marker ||
-    marker.exitUnproven ||
-    marker.activity?.state === 'done' ||
     journal.isClosed ||
     !sameJournalCursor(journal.cursor(), cut.cursor) ||
     getStructuredAgentSessionHost() !== host ||
@@ -174,17 +187,18 @@ export async function reportKeptWorkerExit(
       continue
     }
     reportWorkerCut(
-      { db, reportDeps, onlyIfWorking: true },
+      { db, reportDeps, onlyIfWorkingOr: cancelledPrompts },
       worker,
       sessionId,
-      restartCutOfMarker(marker),
+      // Without the agent or an offer, nothing is left to answer.
+      offered ? restartCut : { ...restartCut, waitingOnPerson: undefined },
       host.readStatusSummary(sessionId)?.lastAssistantMessage
     )
   }
 }
 
 type CutReportDeps = Pick<RestartWorkerStopReportDeps, 'db' | 'reportDeps'> & {
-  onlyIfWorking?: true
+  onlyIfWorkingOr?: ReadonlySet<string>
 }
 
 function reportWorkerCut(
@@ -208,7 +222,7 @@ function reportWorkerCut(
         rest: { from: worker.from, reason: 'needs-input', lastOutput }
       },
       deps.reportDeps,
-      deps.onlyIfWorking
+      deps.onlyIfWorkingOr
     )
     return
   }
@@ -246,7 +260,7 @@ function observeCutWorkerGone(
             : { ...gone, reason: 'exited', restartsOnMail: true }
       },
       deps.reportDeps,
-      deps.onlyIfWorking
+      deps.onlyIfWorkingOr
     )
   } finally {
     if (!sent) {

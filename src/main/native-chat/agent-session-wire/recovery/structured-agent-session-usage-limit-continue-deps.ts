@@ -33,6 +33,7 @@ export type UsageLimitContinueDeps = UsageLimitCutReads & {
     | 'ephemeralSession'
     | 'isBotHome'
   > & {
+    adapter?: Pick<HostDeps['adapter'], 'usageLimitResetRead'>
     store: Pick<
       AgentSessionRecordStore,
       | 'listVisibleSessionIds'

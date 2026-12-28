@@ -63,12 +63,16 @@ function check(
   const repo = { id: 'repo', path: repoPath, kind: 'git', cloudCopyConsent: consent }
   const runtime = {
     showRepo: async () => repo,
-    showManagedWorktree: async () => ({
-      id: 'workspace',
-      repoId: options.repoId ?? 'repo',
-      path: options.worktreePath ?? repoPath,
-      baseRef: options.baseRef
-    })
+    parts: {
+      catalog: {
+        showManagedWorktree: async () => ({
+          id: 'workspace',
+          repoId: options.repoId ?? 'repo',
+          path: options.worktreePath ?? repoPath,
+          baseRef: options.baseRef
+        })
+      }
+    }
   }
   return cloudStartSource(
     runtime as unknown as Parameters<typeof cloudStartSource>[0],

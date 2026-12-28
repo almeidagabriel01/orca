@@ -89,7 +89,7 @@ export function resolveDefaultAgentForWorktreeNewTab(
   worktreeId: string
 ): Promise<TuiAgent | null> {
   return resolveNewTabDefaultAgent(getState, worktreeLaunchWorkspace(worktreeId), () =>
-    loadDetectedAgentsForWorktree(getState(), worktreeId)
+    loadDetectedAgentsForWorktree(getState(), worktreeId, { wakeWslDistro: true })
   )
 }
 

@@ -8,6 +8,7 @@ import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import { getDefaultBaseRefAsync } from '../../git/refs/resolution/repo-default-base-ref'
 import { parseGitHubRemoteIdentity } from '../../github/repositories/github-remote-identity-parsing'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { WorkspaceLookupsPart } from '../../runtime/workspaces/catalog/workspace-lookups-part'
 import { copyWasNeeded, type CloudStartSource } from '../bridge/cloud-chat-start-source'
 import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -16,6 +17,10 @@ import type { CloudStartAccount } from './cloud-start-account'
 import type { CloudStartRequest } from './cloud-start-check'
 
 const FETCH_TIMEOUT_MS = 60_000
+
+export type CloudStartRuntime = Pick<OrcaRuntimeService, 'showRepo'> & {
+  parts: { catalog: Pick<WorkspaceLookupsPart, 'showManagedWorktree'> }
+}
 
 type Git = (...args: string[]) => Promise<string>
 
@@ -57,7 +62,7 @@ async function isOtherRepository(git: Git, remote: string, originUrl: string): P
 
 /** Checks `origin`, the pushed commits and the owner's answer about a copy; it never pushes. */
 export async function cloudStartSource(
-  runtime: Pick<OrcaRuntimeService, 'showRepo' | 'showManagedWorktree'>,
+  runtime: CloudStartRuntime,
   request: CloudStartRequest,
   account: CloudStartAccount
 ): Promise<
@@ -71,7 +76,7 @@ export async function cloudStartSource(
     throw new Error('A cloud run needs a Git repository.')
   }
   const workspace = request.worktree
-    ? await runtime.showManagedWorktree(request.worktree)
+    ? await runtime.parts.catalog.showManagedWorktree(request.worktree)
     : undefined
   // The answer about a copy is the project's, so the code must be too.
   if (workspace && workspace.repoId !== repo.id) {

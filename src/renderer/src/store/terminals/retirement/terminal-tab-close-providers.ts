@@ -42,15 +42,20 @@ export function startTerminalTabProviderRetirement({
   const localOrSshTaskCount = retirementTasks.length
   let unroutableRuntimeTerminalCount = 0
   if (!remoteCloseOwnedByHost) {
+    const lastCloseByHost = new Map<string | null, Promise<unknown>>()
     for (const terminal of retirementPlan.runtimeTerminals) {
       if (!terminal.environmentId && !fallbackWorktreeRoute) {
         unroutableRuntimeTerminalCount += 1
         continue
       }
       const environmentId = terminal.environmentId ?? fallbackWorktreeRoute?.runtimeEnvironmentId
-      retirementTasks.push(
+      const retire = (): Promise<unknown> =>
         retireRuntimeTerminal(environmentId, terminal.handle, canRetireRuntimeTerminal)
-      )
+      // A host can refuse one of two overlapping closes in a split tab, leaving that terminal running.
+      const previous = lastCloseByHost.get(environmentId ?? null)
+      const task = previous ? previous.then(retire, retire) : retire()
+      lastCloseByHost.set(environmentId ?? null, task)
+      retirementTasks.push(task)
     }
   }
   const unroutableCount = retirementPlan.unroutablePtyIds.length + unroutableRuntimeTerminalCount

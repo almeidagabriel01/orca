@@ -53,9 +53,12 @@ const CAPABILITIES = [
 ] as const
 
 /** A local Claude chat on a host that also runs Claude's cloud chats. */
-function localChat(chosen: AgentSessionCloudWorkers) {
-  const sessionId = `fixture-run-location-${chosen}`
-  stubCloudWorkers(sessionId, chosen)
+function sessionIdFor(chosen: AgentSessionCloudWorkers): string {
+  return `fixture-run-location-${chosen}`
+}
+
+function stubLocalChat(chosen: AgentSessionCloudWorkers): void {
+  stubCloudWorkers(sessionIdFor(chosen), chosen)
   setLocalRuntimeCapabilitiesForTests(CAPABILITIES)
   const runtime = window.api.runtime
   Reflect.set(window.api, 'runtime', {
@@ -71,15 +74,6 @@ function localChat(chosen: AgentSessionCloudWorkers) {
         : runtime.call(request)
   })
   void loadHostStructuredAgents(LOCAL_EXECUTION_HOST_ID, CAPABILITIES, null)
-  return {
-    sessionId,
-    activeAgent: 'claude',
-    pendingSwitch: null,
-    selectedAgent: 'claude',
-    switching: false,
-    entries: [],
-    switchTo: async () => true
-  }
 }
 
 function LocalComposer({ chosen }: { chosen: AgentSessionCloudWorkers }): React.JSX.Element {
@@ -103,7 +97,15 @@ function LocalComposer({ chosen }: { chosen: AgentSessionCloudWorkers }): React.
           onSend={() => {}}
           sessionOptionsSurface={null}
           sessionOptionsSnapshot={[]}
-          harnessSwitch={localChat(chosen)}
+          harnessSwitch={{
+            sessionId: sessionIdFor(chosen),
+            activeAgent: 'claude',
+            pendingSwitch: null,
+            selectedAgent: 'claude',
+            switching: false,
+            entries: [],
+            switchTo: async () => true
+          }}
         />
       </div>
     </div>
@@ -111,14 +113,17 @@ function LocalComposer({ chosen }: { chosen: AgentSessionCloudWorkers }): React.
 }
 
 export const localCloudOn = defineFixture({
+  setup: () => stubLocalChat('on'),
   width: 420,
   render: () => <LocalComposer chosen="on" />
 })
 export const localCloudOff = defineFixture({
+  setup: () => stubLocalChat('off'),
   width: 420,
   render: () => <LocalComposer chosen="off" />
 })
 export const localCloudOnMenu = defineFixture({
+  setup: () => stubLocalChat('on'),
   width: 420,
   interact: openMenu,
   render: () => (
@@ -128,6 +133,7 @@ export const localCloudOnMenu = defineFixture({
   )
 })
 export const localCloudOnNarrow = defineFixture({
+  setup: () => stubLocalChat('on'),
   width: 250,
   render: () => <LocalComposer chosen="on" />
 })

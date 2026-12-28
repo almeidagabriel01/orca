@@ -3,7 +3,7 @@ import { useHostSetting } from '@/components/settings/host-scope/use-host-settin
 import { onCloudWorkersSettingChanged } from '@/runtime/rpc/subscriptions/runtime-client-events'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreKeyWhen } from '@/store/use-app-store-keys'
 import { AGENT_SESSION_CLOUD_WORKERS_RUNTIME_CAPABILITY } from '#shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { subscribeToNothing } from '#shared/collections/subscribe-to-nothing'
@@ -34,11 +34,17 @@ export function useNativeChatCloudWorkers(
   const chosen = useSyncExternalStore(subscribe, () =>
     sessionId ? feed.getSnapshot().get(sessionId)?.cloudWorkers : undefined
   )
+  const localDefault = useAppStoreKeyWhen(
+    Boolean(sessionId),
+    'settings',
+    (settings) => settings?.orchestrationCloudWorkersEnabled,
+    undefined
+  )
   const { setting, retry } = useHostSetting({
     owner: target,
     available: supported && chosen === undefined,
     settingKey: 'orchestrationCloudWorkersEnabled',
-    localSettings: useAppStoreKey('settings') ?? {},
+    localSettings: { orchestrationCloudWorkersEnabled: localDefault },
     updateLocalSettings: NOT_WRITTEN_HERE,
     // Only read here, so no write can fail.
     updateFailedMessage: ''

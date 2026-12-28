@@ -22,13 +22,17 @@ import {
 } from '../bridge/cloud-chat-start-source'
 import { claudeCloudConfigDir } from '../launch/claude-cloud-config-dir'
 import { readCloudChatThread } from '../launch/cloud-chat-thread-lookup'
+import { cloudAccountName } from './cloud-account-words'
 import { cloudRunAccountProblem } from './cloud-run-account-problem'
 import { cloudStartSource } from './cloud-start-source'
 
+const OTHER_ACCOUNT =
+  'To use another account, pick it in Settings > Projects > Agent defaults and start a new chat'
+
 // ponytail: a sent message's rejection is plain English, like the bridge's own errors.
-function sentence(problem: CloudStartProblem): string {
+function sentence(problem: CloudStartProblem, account: string): string {
   if (problem.code === 'cloud_copy_needs_owner') {
-    return 'Orca needs your OK before it sends a copy of this project to Anthropic from this account. Answer in this chat on the computer, then send again'
+    return `Orca needs your OK before it sends a copy of this project to Anthropic from this account (${account}). Answer in this chat on the computer, then send again. ${OTHER_ACCOUNT}`
   }
   if (problem.code === 'cloud_origin_mismatch') {
     return `The base branch is on the remote \`${problem.remote}\`, and the cloud only uses \`origin\``
@@ -78,6 +82,7 @@ export async function cloudSessionStartRefusal(
   if (!run || !isLegacyAgentSessionAccountHome(accountHome)) {
     return 'Orca doesn’t know which account this cloud chat belongs to. Start a new chat in the cloud'
   }
+  const account = cloudAccountName({ ...run.account, source: undefined })
   try {
     // The answer about a copy is for one login, and the CLI runs on whoever is in the folder now.
     const login = await cloudRunAccountProblem(
@@ -86,8 +91,8 @@ export async function cloudSessionStartRefusal(
     )
     if (login) {
       return login === 'cloud_account_changed'
-        ? 'Another account is signed in where this chat’s account was. Sign in to the account it started on'
-        : 'The account this chat started on isn’t connected'
+        ? `Another account is signed in where this chat’s account was. Sign in to the account it started on (${account})`
+        : `The account this chat started on (${account}) isn’t connected. ${OTHER_ACCOUNT}`
     }
     const worktree = await runtime.showManagedWorktree(`id:${location.workspaceId}`)
     // The person saw the unpushed commits when they started the chat.
@@ -103,7 +108,7 @@ export async function cloudSessionStartRefusal(
       }
     )
     if (!checked.ok) {
-      return sentence(checked.problem)
+      return sentence(checked.problem, account)
     }
     // The bridge starts from this check, not from the one its chat was created with.
     const threads = cloudChatThreadsDirectory(host.deps.journalDatabase.stateDirectory)
@@ -112,7 +117,8 @@ export async function cloudSessionStartRefusal(
       ...(checked.copy ? { copy: checked.copy } : {}),
       ...(fresh ? { fresh } : {}),
       briefCommit: run.commit,
-      copyNeededPath: cloudCopyNeededPath(threads, run.accountKey, repo.path)
+      copyNeededPath: cloudCopyNeededPath(threads, run.accountKey, repo.path),
+      accountName: account
     })
     return null
   } catch (error) {

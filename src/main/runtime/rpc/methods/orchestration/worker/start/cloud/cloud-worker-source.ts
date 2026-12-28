@@ -2,6 +2,7 @@ import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent
 import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { AgentLaunchModeReceipt } from '#shared/agent-launch/contracts/agent-launch-intent'
 import { errorMessage } from '#shared/errors/error-message'
+import { cloudAccountWords } from '../../../../../../../cloud-chat/start-check/cloud-account-words'
 import {
   checkCloudStart,
   type CloudStartRequest
@@ -9,7 +10,6 @@ import {
 import { getStructuredAgentSessionHost } from '../../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { CloudWorker } from '../../../../../../orchestration/workers/cloud/cloud-worker'
-import { cloudAccountWords } from '../../../../../../orchestration/workers/cloud/cloud-account-words'
 import {
   sessionCallerOf,
   type OrchestrationEntryCaller
@@ -62,8 +62,11 @@ async function checkedStart(
       retried && problem.code === 'cloud_account_mismatch'
         ? RETRY_KEEPS_ACCOUNT
         : problemWords(problem)
-    const account = 'account' in problem ? problem.account : undefined
-    const used = checked.account ?? (account === undefined ? undefined : { label: account })
+    const used =
+      checked.account ??
+      ('account' in problem
+        ? { label: problem.account, ...('named' in problem ? { named: problem.named } : {}) }
+        : undefined)
     const told = [words, used && cloudAccountWords(used), 'No effects were applied.']
     throw new OrchestrationError(problem.code, told.filter(Boolean).join(' '), {
       effectsApplied: false,

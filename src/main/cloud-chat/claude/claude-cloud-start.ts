@@ -88,6 +88,7 @@ export async function startClaudeCloudSession(
     effort?: string
     /** The owner's answer, for a start whose code goes as a copy. */
     copyAllowed: boolean
+    accountName?: string
   },
   goal: string,
   signal: AbortSignal
@@ -127,7 +128,7 @@ export async function startClaudeCloudSession(
     const giveUp = (): void =>
       COPY_QUESTION.test(squeeze(plain(output)))
         ? fail(
-            'Nothing was sent. Claude can’t get this project from GitHub with this account, and nobody allowed sending a copy. Answer Orca’s question about the copy in this chat on the computer and send the message again, or give Claude access to the repository on GitHub.',
+            `Nothing was sent. Claude can’t get this project from GitHub with this account${program.accountName ? ` (${program.accountName})` : ''}, and nobody allowed sending a copy. Answer Orca’s question about the copy in this chat on the computer and send the message again, or give Claude access to the repository on GitHub. To use another account, pick it in Settings > Projects > Agent defaults and start a new chat.`,
             'cloud_copy_needs_owner'
           )
         : fail(

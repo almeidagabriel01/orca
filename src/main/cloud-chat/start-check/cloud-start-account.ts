@@ -59,37 +59,45 @@ export async function cloudStartAccount(
       return null
     }
   }
-  const labelOf = (choice: string, found: Awaited<ReturnType<typeof signedIn>>): string => {
+  const labelOf = (
+    choice: string,
+    found: Awaited<ReturnType<typeof signedIn>>
+  ): { label: string; named?: true } => {
     if (choice === NINE_ROUTER_ACCOUNT_CHOICE) {
-      return NINE_ROUTER_LABEL
+      return { label: NINE_ROUTER_LABEL, named: true }
     }
     const known = router?.savedAccount(choice) ?? found?.login
     const displayName = resolveAccountName(settings.accountNames, 'claude', {
       email: known?.email,
       organization: known?.organizationUuid
     })
-    return (
-      getAccountDisplayName({ displayName, email: known?.email }) ??
-      (choice === AGENT_CHAT_SYSTEM_ACCOUNT ? 'System default' : 'Removed account')
-    )
+    const label = getAccountDisplayName({ displayName, email: known?.email })
+    if (label) {
+      return { label, ...(displayName ? { named: true } : {}) }
+    }
+    const missing = choice === AGENT_CHAT_SYSTEM_ACCOUNT ? 'System default' : 'Removed account'
+    return { label: missing, named: true }
   }
 
   const ofProject = projectAgentAccountChoice(repo, 'claude-cloud')
   const active = router?.selectedProfile()?.accountId ?? AGENT_CHAT_SYSTEM_ACCOUNT
   const accountChoice = ofProject ?? request.account ?? active
   const found = await signedIn(accountChoice)
-  const label = labelOf(accountChoice, found)
+  const { label, ...named } = labelOf(accountChoice, found)
   if (request.account && request.account !== accountChoice) {
-    const requested = labelOf(request.account, await signedIn(request.account))
-    return { ok: false, problem: { code: 'cloud_account_mismatch', account: label, requested } }
+    const requested = labelOf(request.account, await signedIn(request.account)).label
+    return {
+      ok: false,
+      problem: { code: 'cloud_account_mismatch', account: label, ...named, requested }
+    }
   }
   const accountKey = found && cloudAccountKey(found.login)
   if (!found || !accountKey) {
-    return { ok: false, problem: { code: 'cloud_account_not_connected', account: label } }
+    return { ok: false, problem: { code: 'cloud_account_not_connected', account: label, ...named } }
   }
   const saved = router?.savedAccount(accountChoice)
   if (saved && !isSameClaudeLogin(saved, found.login)) {
-    return { ok: false, problem: { code: 'cloud_account_changed', account: label } }
+    return { ok: false, problem: { code: 'cloud_account_changed', account: label, ...named } }
   }
   const source = ofProject ? 'project' : accountChoice === active ? 'active' : 'chosen'
   return {
@@ -97,7 +105,7 @@ export async function cloudStartAccount(
     account: {
       accountChoice,
       accountHome: found.accountHome,
-      account: { label, source },
+      account: { label, ...named, source },
       accountKey
     }
   }

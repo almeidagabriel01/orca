@@ -22,7 +22,7 @@ ${cloudPatchReportCommand(commit)}`
 function backgroundRule(agent: CloudWorker['agent']): string {
   return agent === 'claude-cloud'
     ? CLOUD_BACKGROUND_RULE
-    : 'Before you stop, wait for everything you run in the background to end.'
+    : 'Before you stop, wait for everything you run in the background to end, or end it yourself.'
 }
 
 /** A cloud worker's task. It has no Orca commands: the host reads its report from its messages. */

@@ -28,6 +28,8 @@ export type CloudStartTicket = CloudStartSource & {
   fresh?: true
   /** Where the bridge notes that only a copy can start this chat. */
   copyNeededPath: string
+  /** The account as the chat may name it. */
+  accountName?: string
 }
 
 /** Where the host leaves what it checked for the next session of the chat `sessionId`. */
@@ -59,6 +61,7 @@ export function takeCloudStartSource(path: string): CloudStartTicket | null {
     const copy = jsonField(saved, 'copy')
     const briefCommit = jsonField(saved, 'briefCommit')
     const copyNeededPath = jsonField(saved, 'copyNeededPath')
+    const accountName = jsonField(saved, 'accountName')
     if (!start || typeof briefCommit !== 'string' || typeof copyNeededPath !== 'string') {
       return null
     }
@@ -67,6 +70,7 @@ export function takeCloudStartSource(path: string): CloudStartTicket | null {
       briefCommit,
       copyNeededPath,
       ...(typeof copy === 'string' ? { copy } : {}),
+      ...(typeof accountName === 'string' ? { accountName } : {}),
       ...(jsonField(saved, 'fresh') === true ? { fresh: true as const } : {})
     }
   } finally {

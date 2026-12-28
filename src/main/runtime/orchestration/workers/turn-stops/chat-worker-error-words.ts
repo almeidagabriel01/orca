@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { CloudRunAccount } from '#shared/agent-launch/cloud/cloud-run-contract'
-import { cloudAccountWords } from '../cloud/cloud-account-words'
+import { cloudAccountWords } from '../../../../cloud-chat/start-check/cloud-account-words'
 import { frameCloudText } from '../cloud/cloud-text-frame'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { stripAnsiEscapeSequences } from '../../../../../shared/terminal/protocol/escape/ansi-escape-sequences'
@@ -137,7 +137,7 @@ export function buildChatWorkerRequestError(
   // What failed in the cloud is told in the session's own words.
   const text = cloud
     ? [
-        ...(cloudAccount ? [cloudAccountWords(cloudAccount)] : []),
+        ...(cloudAccount ? [cloudAccountWords({ ...cloudAccount, source: undefined })] : []),
         frameCloudText([error.text, error.detail].filter(Boolean).join('\n'))
       ].join('\n')
     : error.text

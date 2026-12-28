@@ -221,7 +221,11 @@ class ClaudeCloudTurn {
     }
     const { copy, briefCommit } = ticket
     const start = (run: CloudStartSource): Promise<string> =>
-      this.start(claudeCloudGoal(text, run, briefCommit), run.source === 'copy', cutOff.signal)
+      this.start(
+        claudeCloudGoal(text, run, briefCommit),
+        { copyAllowed: run.source === 'copy', accountName: ticket.accountName },
+        cutOff.signal
+      )
     try {
       return await start({ source: ticket.source, commit: ticket.commit })
     } catch (error) {
@@ -244,11 +248,11 @@ class ClaudeCloudTurn {
 
   private async start(
     { run, goal }: { run: CloudStartSource; goal: string },
-    copyAllowed: boolean,
+    told: { copyAllowed: boolean; accountName?: string },
     signal: AbortSignal
   ): Promise<string> {
     checkGoal(this.input.text, goal)
-    const sessionId = await startClaudeCloudSession({ ...this.program, copyAllowed }, goal, signal)
+    const sessionId = await startClaudeCloudSession({ ...this.program, ...told }, goal, signal)
     this.input.onThread(sessionId, run)
     this.input.onSent()
     return sessionId

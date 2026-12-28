@@ -238,6 +238,9 @@ def tests():
                     "npx eslint src/voice", "npm --prefix voice-app run build", "curl -m 60 https://x/voice"): assert not can(cmd), ("tem prazo, não chama o executor direto, ou não é teste", cmd)
         for f in ("pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"):
             (d / f).write_text("timeout = 60\n"); assert not can("pytest -q") and not can("cd api && pytest -q"), ("prazo na configuração, também na pasta de cima", f); (d / f).unlink()
+        (d / "api/tests").mkdir(); (d / "api/tests/test_b.py").write_text("def test_b(): pass\n"); assert can("pytest -q api/tests")
+        for f in ("api/pytest.ini", "api/tests/conftest.py"):
+            (d / f).write_text("timeout = 60\n"); assert not any(map(can, ("pytest -q api/tests", "pytest -q api/tests/test_b.py::test_b", "cd api && pytest -q tests"))), ("prazo na configuração da pasta dada ao pytest", f); (d / f).unlink()
     check("teto cheio: a entrega pausa render ou teste sem prazo; a pausa do dono não gasta o limite", ceiling)
 
     def many_deliveries():  # entregas sem parar: o render nunca fica parado além de deliveryPauseS nem mais vezes que maxPausesPerJob

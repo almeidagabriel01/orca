@@ -6086,9 +6086,10 @@ TUNE_DEF.update({
 })
 DELIVERY_WAITS = ("cap", "cpu", "group", "slow", "rule", "combo", "overload", "orca")  # esperas que parar um render resolve (memória não: ela segue ocupada)
 def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - (m := jload(f"{META}/{d['pid']}.json", {})).get("pausedS", 0) + m.get("ownerS", 0)  # quanto este job ainda pode ficar parado; a pausa do dono não conta
-def test_conf(d, cmd):  # configuração do pytest nas pastas do job e nas de cima: o prazo por teste pode estar só nela
-    text, bases = "", [os.path.join(d.get("cwd", ""), os.path.expanduser(x)) for x in ["", *re.findall(r"\bcd\s+['\"]?([^\s;&|)'\"]+)", cmd)]]
-    for up in dict.fromkeys(p for b in bases for p in (Path(b), *Path(b).parents)):
+def test_conf(d, cmd):  # configuração do pytest nas pastas do job, nas dadas no comando e nas de cima: o prazo por teste pode estar só nela
+    text, words = "", [w.split("::")[0] for w in re.split(r"[\s;&|()'\"=]+", cmd)]
+    bases = [Path(d.get("cwd", ""), os.path.expanduser(x)) for x in ["", *re.findall(r"\bcd\s+['\"]?([^\s;&|)'\"]+)", cmd)]]
+    for up in dict.fromkeys(p for b in bases for w in ("", *words) for f in (b / os.path.expanduser(w),) if f.exists() for p in (f, *f.parents)):
         for f in ("pytest.ini", ".pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"):
             try: text += "\n" + open(up / f, errors="ignore").read(262144)
             except OSError: pass

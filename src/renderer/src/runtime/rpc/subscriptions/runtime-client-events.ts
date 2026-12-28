@@ -21,6 +21,8 @@ import {
 
 const automaticAccountSwitchChanged = hostWindowEvent('orca:automatic-account-switch-changed')
 export const onAutomaticAccountSwitchChanged = automaticAccountSwitchChanged.on
+const cloudWorkersSettingChanged = hostWindowEvent('orca:cloud-workers-setting-changed')
+export const onCloudWorkersSettingChanged = cloudWorkersSettingChanged.on
 export type RuntimeClientEventSubscription = {
   unsubscribe: () => void
 }
@@ -108,6 +110,7 @@ function handleRuntimeClientEventResponse(
     onReady?.()
     const hostId = toRuntimeExecutionHostId(environmentId)
     automaticAccountSwitchChanged.emit(hostId)
+    cloudWorkersSettingChanged.emit(hostId)
     emitMcpServersChangedWindowEvent(hostId)
     for (const sshState of message.snapshot?.sshStates ?? []) {
       const state = admitSshConnectionState(sshState.state, sshState.targetId)
@@ -145,6 +148,9 @@ function handleRuntimeClientEventResponse(
         message.keys.includes('pausedAccounts'))
     ) {
       automaticAccountSwitchChanged.emit(toRuntimeExecutionHostId(environmentId))
+    }
+    if (Array.isArray(message.keys) && message.keys.includes('orchestrationCloudWorkersEnabled')) {
+      cloudWorkersSettingChanged.emit(toRuntimeExecutionHostId(environmentId))
     }
     return
   }

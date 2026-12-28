@@ -24797,7 +24797,9 @@
         "localDescription": "このワークスペースのファイルで作業します",
         "cloudPushesDescription": "{{agent}} のクラウドで、GitHub リポジトリのコピーを使って実行します。確認なしでブランチをプッシュし、プルリクエストを作成することがあります。",
         "cloudChangesStayDescription": "{{agent}} のクラウドで、GitHub リポジトリのコピーを使って実行します。ファイルの変更はクラウドに残り、ここには反映されません。",
-        "moveFailed": "チャットの実行場所を変更できませんでした。もう一度お試しください。"
+        "moveFailed": "チャットの実行場所を変更できませんでした。もう一度お試しください。",
+        "localWithCloudWorkers": "ローカル + クラウド",
+        "cloudWorkersOnHint": "このチャットの実行場所。クラウドワーカーはオンです。"
       },
       "movedProjectChat": {
         "text": "このプロジェクトは {{distro}} ホストに移動したため、新規チャットはそこで開始されます。",

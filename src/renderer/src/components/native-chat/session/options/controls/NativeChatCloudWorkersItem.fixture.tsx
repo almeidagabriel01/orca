@@ -3,13 +3,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { stubCloudWorkers } from '../../../../../component-fixtures/cloud-workers-stub'
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
 import { NativeChatCloudWorkersItem } from './NativeChatCloudWorkersItem'
 
 function OpenMenu({ chosen }: { chosen: 'on' | 'off' }): React.JSX.Element {
-  const sessionId = `fixture-cloud-workers-${chosen}`
-  stubCloudWorkers(sessionId, chosen)
   return (
     <div className="min-h-[150px] bg-chat-pane p-4">
       <DropdownMenu open>
@@ -17,8 +14,9 @@ function OpenMenu({ chosen }: { chosen: 'on' | 'off' }): React.JSX.Element {
         <DropdownMenuContent align="start" className="w-72">
           <NativeChatCloudWorkersItem
             target={{ kind: 'local' }}
-            sessionId={sessionId}
+            sessionId="fixture-cloud-workers"
             agentLabel="Claude"
+            on={chosen === 'on'}
           />
         </DropdownMenuContent>
       </DropdownMenu>

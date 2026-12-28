@@ -25975,7 +25975,9 @@
         "localDescription": "處理這個工作區的檔案",
         "cloudPushesDescription": "在 {{agent}} 的雲端執行，使用你 GitHub 儲存庫的副本。它可以不先詢問就推送分支並開啟 pull request。",
         "cloudChangesStayDescription": "在 {{agent}} 的雲端執行，使用你 GitHub 存放庫的副本。它修改的檔案只會留在雲端。",
-        "moveFailed": "無法更改這個對話的執行位置，請再試一次。"
+        "moveFailed": "無法更改這個對話的執行位置，請再試一次。",
+        "localWithCloudWorkers": "本機 + 雲端",
+        "cloudWorkersOnHint": "這個對話在哪裏執行。雲端 worker 已開啟。"
       }
     },
     "tab": {

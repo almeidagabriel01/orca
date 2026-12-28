@@ -24682,7 +24682,9 @@
         "localDescription": "处理此工作区中的文件",
         "cloudPushesDescription": "在 {{agent}} 的云端运行，使用 GitHub 仓库的副本。它可以不经询问就推送分支并创建 pull request。",
         "cloudChangesStayDescription": "在 {{agent}} 的云端运行，使用 GitHub 仓库的副本。它修改的文件只会留在云端。",
-        "moveFailed": "无法更改此聊天的运行位置，请重试。"
+        "moveFailed": "无法更改此聊天的运行位置，请重试。",
+        "localWithCloudWorkers": "本地 + 云端",
+        "cloudWorkersOnHint": "此聊天的运行位置。云端 worker 已开启。"
       },
       "movedProjectChat": {
         "text": "此项目已移到 {{distro}} 主机，因此新聊天会在那里开始",

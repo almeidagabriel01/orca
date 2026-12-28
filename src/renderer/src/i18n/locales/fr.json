@@ -25743,7 +25743,9 @@
         "localDescription": "Travaille sur les fichiers de cet espace de travail",
         "cloudPushesDescription": "S’exécute dans le cloud de {{agent}} sur une copie de votre dépôt GitHub. Il peut pousser une branche et ouvrir une pull request sans demander.",
         "cloudChangesStayDescription": "S’exécute dans le cloud de {{agent}} sur une copie de votre dépôt GitHub. Les fichiers qu’il modifie y restent.",
-        "moveFailed": "Impossible de changer l’endroit où s’exécute ce chat. Réessayez."
+        "moveFailed": "Impossible de changer l’endroit où s’exécute ce chat. Réessayez.",
+        "localWithCloudWorkers": "Local + cloud",
+        "cloudWorkersOnHint": "Où s’exécute ce chat. Les workers cloud sont activés."
       },
       "movedProjectChat": {
         "text": "Ce projet a été déplacé vers l’hôte {{distro}}, les nouveaux chats y démarrent donc.",

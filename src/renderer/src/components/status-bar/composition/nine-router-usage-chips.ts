@@ -1,13 +1,13 @@
 import type {
   ProviderRateLimits,
   RateLimitWindow
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { matchNineRouterAccounts } from '../../../../../shared/nine-router/nine-router-account-match'
-import { nineRouterAccountAliasKey } from '../../../../../shared/nine-router/nine-router-settings'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { matchNineRouterAccounts } from '#shared/nine-router/nine-router-account-match'
+import { nineRouterAccountAliasKey } from '#shared/nine-router/nine-router-settings'
 import type {
   NineRouterAccount,
   NineRouterAccountWindow
-} from '../../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import type { Translate } from '@/i18n/use-translate'
 import type { NineRouterReading } from '../usage/use-nine-router-usage'
 import type { UsageRowChip } from './status-bar-usage-chips'

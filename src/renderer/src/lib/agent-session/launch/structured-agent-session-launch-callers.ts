@@ -1,4 +1,4 @@
-import type { CloudChatAgent } from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { StructuredAgentLaunchReceipt } from './structured-agent-session-launch-recovery'
 import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-launch-record'
 import { settleStructuredAgentLaunchPrompt } from './structured-agent-session-launch-prompt'

@@ -4,12 +4,12 @@ import {
   RenameDataAccountParams,
   SetAccountNameParams
 } from '../../../../../shared/rpc-contract/accounts/accounts-params'
-import type { AccountNames } from '../../../../../shared/agent-accounts/account-names'
+import type { AccountNames } from '#shared/agent-accounts/account-names'
 import {
   mergeStoredAccountNames,
   setStoredAccountName,
   type AccountNamesStore
-} from '../../../../agent-accounts/stored-account-names'
+} from '../../../../account-names/stored-account-names'
 import { defineMethod, type RpcContext } from '../../core'
 
 function namesStore({ runtime }: RpcContext): AccountNamesStore {

@@ -4,7 +4,7 @@ import {
   claudeSecretNeedsRefresh,
   hasClaudeRefreshToken,
   isValidSecretContents
-} from '../../../shared/agent-accounts/account-sync-secrets'
+} from '#shared/account-sync/account-sync-secrets'
 
 export type ClaudeRenewalFailure = 'network' | 'refused' | 'other'
 export type ClaudeRenewalOutcome =

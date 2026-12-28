@@ -1,16 +1,16 @@
 import {
   AGENT_CHAT_SYSTEM_ACCOUNT,
   agentSupportsChatAccountChoice
-} from '../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../shared/nine-router/nine-router-contract'
-import { projectAgentAccountChoice } from '../../../shared/agent-launch/choices/project-agent-launch-defaults'
-import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
-import type { Repo } from '../../../shared/repository/repo-types'
-import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '#shared/nine-router/nine-router-contract'
+import { projectAgentAccountChoice } from '#shared/agent-launch/choices/project-agent-launch-defaults'
+import { getRepoIdFromWorktreeId } from '#shared/worktree/id'
+import type { Repo } from '#shared/repository/repo-types'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import type { ClaudeProfileRouter } from '../profiles/routing/claude-profile-router'
 import { getClaudeProfileRouter } from '../profiles/routing/claude-profile-installed-router'
 import { CLAUDE_CHAT_ACCOUNT_MISSING_MESSAGE } from '../profiles/routing/claude-profile-launch-errors'
-import { CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE } from '../../../shared/agent-accounts/claude/claude-sign-in-link'
+import { CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE } from '#shared/agent-accounts/claude/claude-sign-in-link'
 
 /** Why a chat can't run on `choice` on this host, or null when it can. A chat only chooses among
  *  this host's own accounts: a WSL account can't run a native chat. */

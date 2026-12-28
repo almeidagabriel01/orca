@@ -2,7 +2,7 @@ import type {
   Estimate,
   HostCapacity,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 
 export type Interval = {
   start: number

@@ -1,7 +1,7 @@
 // Decides, from real checks only (PATH, package.json, Makefile, files), whether a heavy command can run on
 // a host. No list of commands, platforms or projects: a missing tool is rejected because it is missing.
 import { join, resolve } from 'node:path'
-import type { HeavyJobMoveBlocker } from '../../shared/diagnostics/heavy-job-move-types'
+import type { HeavyJobMoveBlocker } from '#shared/diagnostics/heavy-job-move-types'
 
 export type CommandCheckEnv = {
   cwd: string

@@ -1,14 +1,14 @@
-import type { HeavyQueuePeer } from '../../../../../shared/diagnostics/heavy-job-move-types'
+import type { HeavyQueuePeer } from '#shared/diagnostics/heavy-job-move-types'
 import type {
   HeavyCommandJob,
   HeavyJobMovedTo,
   HeavyCommandQueue,
   HeavyCommandWorkspace
-} from '../../../../../shared/diagnostics/process-stats-types'
+} from '#shared/diagnostics/process-stats-types'
 import {
   parseHeavyJobPlanFields,
   parseHeavyQueueCapacity
-} from '../../../../../shared/diagnostics/heavy-queue-plan-fields'
+} from '#shared/diagnostics/heavy-queue-plan-fields'
 import { finiteNumber, isRecord } from './host-snapshot-value-guards'
 
 const MAX_JOBS = 200

@@ -1,8 +1,5 @@
 import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import {
-  getUsageSeverity,
-  type UsageColorRule
-} from '../../../../../shared/agent-usage/pace/usage-pace'
+import { getUsageSeverity, type UsageColorRule } from '#shared/agent-usage/pace/usage-pace'
 import { SEVERITY_FILL_CLASS } from './usage-pace-caption'
 
 /** Used % at which usage turns yellow (20% or less left). */

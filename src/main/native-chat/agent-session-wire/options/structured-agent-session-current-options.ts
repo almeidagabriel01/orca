@@ -5,7 +5,7 @@ import type {
 import {
   firstCompatibleAgentModel,
   withoutForeignAgentModel
-} from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
+} from '#shared/agent-session/options/model-catalog/agent-model-compatibility'
 import { savedEffectiveEffort } from '../../../../shared/agent-session/options/reconciliation/structured-agent-session-effective-effort'
 import type { StructuredAgentDefinition } from '../providers/structured-agent-definition'
 import {

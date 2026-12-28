@@ -1,4 +1,4 @@
-import { isCloudChatAgent } from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { structuredAgentSessionSettledSends } from '../../../../../shared/agent-session/requests/structured-agent-session-send-settlement'
 import {
   AGENT_SESSION_CREATE_SIDE_CHAT_RUNTIME_CAPABILITY,

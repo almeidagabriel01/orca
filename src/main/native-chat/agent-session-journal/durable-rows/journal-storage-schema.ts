@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AgentSessionAgentSwitchMarkSchema } from '../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
+import { AgentSessionAgentSwitchMarkSchema } from '#shared/agent-session/conversation-context/agent-session-agent-switch'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import {
   AgentJournalKnownSchemas,

@@ -7,17 +7,17 @@ import {
   DiagnosticsHeavyQueueActionParams,
   DiagnosticsHeavyQueueCountsParams,
   DiagnosticsProcessTreeParams
-} from '../../../../../shared/rpc-contract/diagnostics-params'
+} from '#shared/rpc-contract/diagnostics-params'
 import { collectSessionProcessTree } from '../../../../memory/session-process-tree'
-import { readHeavyQueueCounts } from '../../../../memory/host-heavy-queue-counts'
-import { runHeavyQueueAction } from '../../../../memory/host-heavy-command-queue-actions'
+import { readHeavyQueueCounts } from '../../../../job-scheduler/host-heavy-queue-counts'
+import { runHeavyQueueAction } from '../../../../job-scheduler/host-heavy-command-queue-actions'
 import { collectHeavyCommandQueue } from '../../../../job-scheduler/native-queue-rows'
 import {
   checkHeavyJobTarget,
   createHeavyJobMoveDeps,
   describeHeavyJobForMove,
   localRepos
-} from '../../../../memory/host-heavy-job-move'
+} from '../../../../job-scheduler/host-heavy-job-move'
 
 export const DIAGNOSTICS_METHODS = [
   defineMethod({

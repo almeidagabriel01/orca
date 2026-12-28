@@ -1,10 +1,7 @@
 import type React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import {
-  normalizeUsageColorRule,
-  type UsageColorRule
-} from '../../../../../shared/agent-usage/pace/usage-pace'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { normalizeUsageColorRule, type UsageColorRule } from '#shared/agent-usage/pace/usage-pace'
 import { NumberField, SettingsRow } from '../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { getUsageColorRuleEntry } from './appearance-usage-percentage-search'

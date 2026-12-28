@@ -19,7 +19,7 @@ import {
   getStructuredAgentSessionStatusFeed,
   type StructuredAgentSessionStatusFeedOwner
 } from '../status/structured-agent-session-status-feed'
-import type { AgentSessionContinuedTo } from '../../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import type { AgentSessionContinuedTo } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import {
   structuredChatForkSourceId,
   structuredChatForkSourceSavedName,
@@ -27,7 +27,7 @@ import {
   structuredChatTitled
 } from './structured-chat-shown-name'
 import { isNativeChatSideChat } from './native-chat-side-chat-marker'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { resolvePreWorkChatTabPresentation } from '../../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
 import {
   readNativeChatComposerDraft,

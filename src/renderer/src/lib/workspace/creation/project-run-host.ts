@@ -1,9 +1,6 @@
-import {
-  parseExecutionHostId,
-  type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import { parseExecutionHostId, type ExecutionHostId } from '#shared/execution-host/execution-host'
+import type { ProjectHostSetup } from '#shared/project/project-types'
+import type { Repo } from '#shared/repository/repo-types'
 import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-host-label'
 import { useMemo } from 'react'
 import type { Translate } from '@/i18n/use-translate'
@@ -12,9 +9,9 @@ import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getRepoWorkspaceCreationTargetHint } from './project-host-workspace-target'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { buildHeavyRunHostRegistry } from '../../../../../shared/execution-host/heavy-run-hosts'
-import type { ExecutionHostRegistryEntry } from '../../../../../shared/execution-host/execution-host-registry-entry'
-import { getHostDisplayLabelOverrides } from '../../../../../shared/execution-host/host-setting-overrides'
+import { buildHeavyRunHostRegistry } from '#shared/execution-host/heavy-run-hosts'
+import type { ExecutionHostRegistryEntry } from '#shared/execution-host/execution-host-registry-entry'
+import { getHostDisplayLabelOverrides } from '#shared/execution-host/host-setting-overrides'
 
 /** Choice value meaning "no host saved" (global default / Automatic); never a host id. */
 export const RUN_HOST_DEFAULT_VALUE = '__default__'

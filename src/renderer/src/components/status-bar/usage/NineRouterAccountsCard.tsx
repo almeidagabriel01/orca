@@ -3,13 +3,10 @@ import type {
   NineRouterAccount,
   NineRouterAccountStatus,
   NineRouterAccountWindow
-} from '../../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import {
-  getUsageSeverity,
-  type UsageColorRule
-} from '../../../../../shared/agent-usage/pace/usage-pace'
+import { getUsageSeverity, type UsageColorRule } from '#shared/agent-usage/pace/usage-pace'
 import { SEVERITY_TEXT_CLASS, TONE } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
 

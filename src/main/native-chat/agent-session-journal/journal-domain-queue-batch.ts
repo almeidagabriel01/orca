@@ -3,7 +3,7 @@ import { structuredMessageSteeringOptionsDiffer } from '../../../shared/agent-se
 import type Database from '../../sqlite/sync-database'
 import { isBotGroupMemberSession } from '../../../shared/bots/groups/bot-group'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { targetMovesAccount } from '../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+import { targetMovesAccount } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { queueBatchCompatibility } from '../../../shared/agent-session/view/structured-agent-session-queue-batch'
 import { queuedMessageShowsAsCard as showsCard } from '../../../shared/agent-session/view/structured-agent-session-queued-cards'
 import { queuedMessageIsWaitingAgentMail } from '../../../shared/agent-session/view/structured-agent-session-waiting-agent-mail'

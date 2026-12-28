@@ -1,7 +1,7 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
-import { CLAUDE_IDLE_RENEWAL_MINUTES_OPTIONS } from '../../../../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
+import { CLAUDE_IDLE_RENEWAL_MINUTES_OPTIONS } from '#shared/agent-accounts/claude/claude-idle-renewal-interval'
 import { Label } from '../../../ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'

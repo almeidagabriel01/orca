@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import {
   classesToText,
   coerceParamValue,
@@ -20,12 +20,12 @@ import {
   type ParamClass,
   type ParamDef,
   type ParamValue
-} from '../../shared/job-scheduler/vps-heavy-params'
+} from '#shared/job-scheduler/vps-heavy-params'
 import {
   AUTO_MAX_PATHS,
   autoMaxPatchToParams,
   overlayAutoMax
-} from '../../shared/job-scheduler/vps-heavy-auto-max'
+} from '#shared/job-scheduler/vps-heavy-auto-max'
 import { DEFAULT_LEASE_TUNING } from './lease-tuning'
 import { mirrorBrakeSettings, patchNative, planInputs, readParams } from './vps-heavy-config'
 

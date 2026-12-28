@@ -16,7 +16,7 @@ import {
 } from '@/runtime/provider-accounts/observations/owner-accounts-stream'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
-import { antigravityAccountName } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
+import { antigravityAccountName } from '#shared/agent-accounts/antigravity/antigravity-account-label'
 import { selectAntigravityAccount } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import { useAgyAccountList } from '@/runtime/provider-accounts/sign-in/agy-account-list-store'
 import {

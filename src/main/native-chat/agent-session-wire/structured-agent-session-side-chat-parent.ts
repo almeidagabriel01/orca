@@ -1,10 +1,10 @@
 // A side chat's turns carry the parent chat's newer messages, once each, ahead of the person's words.
 
-import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
-import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
-import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/agent-session-journal-producer'
-import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+import type { AgentJournalCursor } from '#shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentJournalRenderItem } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import { isRootAgentJournalItem } from '#shared/agent-session/journal/agent-session-journal-producer'
+import { readAgentJournalTurn } from '#shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type {
   StructuredAgentSessionHostDeps,
   StructuredAgentSessionHostSession

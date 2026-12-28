@@ -2,14 +2,14 @@ import { translate } from '@/i18n/i18n'
 import { compactIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { getTranslatedExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
-import { aiVaultAgentLabel } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { aiVaultAgentLabel } from '#shared/ai-vault/contracts/ai-vault-types'
+import { parseExecutionHostId } from '#shared/execution-host/execution-host'
 import type {
   AiVaultListArgs,
   AiVaultListResult,
   AiVaultSession
-} from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/ai-vault/contracts/ai-vault-types'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 type OwnerChatDeps = {
   list: (args: AiVaultListArgs) => Promise<AiVaultListResult>

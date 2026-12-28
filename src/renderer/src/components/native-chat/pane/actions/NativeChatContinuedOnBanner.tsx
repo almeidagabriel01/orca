@@ -10,7 +10,7 @@ import {
 import { useStructuredConversationContinuedTo } from '@/runtime/native-chat/naming/structured-conversation-name'
 import { executionHostIdForStructuredTarget } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
-import type { AgentSessionContinuedTo } from '../../../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import type { AgentSessionContinuedTo } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { PaneTopBanner } from '../../../terminal-pane/appearance/pane-top-banner/PaneTopWarningBanner'
 import { NativeChatHandOffContext, type NativeChatHandOffTarget } from './use-native-chat-hand-off'
 

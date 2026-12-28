@@ -11,7 +11,7 @@ import {
 import { NativeChatAccountMenuView } from './NativeChatAccountMenu'
 import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
 import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import type { RateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { RateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type {
   NativeChatAccountControl,
   NativeChatAccountSwitch

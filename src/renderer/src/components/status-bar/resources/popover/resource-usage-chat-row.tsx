@@ -9,7 +9,7 @@ import type { ChatAgentMemory } from '../../../../../../shared/diagnostics/proce
 import { resourceChatName } from './resource-chat-name'
 import { MetricPair, RESOURCE_ROW_CLS, ResourceRowLead } from './resource-usage-metrics'
 import { isResourceSessionActivationKey } from '../session-actions/resource-session-navigation'
-import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { parseExecutionHostId } from '#shared/execution-host/execution-host'
 import { ProcessTreeToggle, SessionProcessTreeView } from './resource-usage-session-processes'
 
 /** A workspace's chat rows; samples share each workspace's chat array, so unrelated updates skip them. */

@@ -1,11 +1,11 @@
-import type { HeavyCommandQueue } from '../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import {
   hasRunHostPreference,
   isHeavyAutoOverflowOn,
   type ProjectRunHostSettings
-} from '../../../../../shared/execution-host/project-run-host-preference'
+} from '#shared/execution-host/project-run-host-preference'
 import { parseHeavyCommandQueue } from '../host-connections/heavy-command-queue-parse'
-import { hasErrorCode } from '../../../../../shared/errors/errno-code'
+import { hasErrorCode } from '#shared/errors/errno-code'
 
 /** Host card id ('local' or a paired environment id) with its latest queue. */
 export type PolledHeavyQueue = { id: string; queue: HeavyCommandQueue }

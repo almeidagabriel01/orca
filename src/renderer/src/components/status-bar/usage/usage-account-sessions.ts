@@ -1,13 +1,13 @@
-import type { AgentSessionStatusSummary } from '../../../../../shared/agent-session/agent-session-wire'
-import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import type { AgentRowState } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
+import type { AgentSessionStatusSummary } from '#shared/agent-session/agent-session-wire'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import type { AgentRowState } from '#shared/agent-status/presentation/agent-row-decay-state'
 import type { CodexRestartNotice } from '@/store/terminals/terminal-contracts'
 import {
   NINE_ROUTER_ACCOUNT_CHOICE,
   NINE_ROUTER_CLAUDE_AGENT,
   NINE_ROUTER_CODEX_AGENT
-} from '../../../../../shared/nine-router/nine-router-contract'
-import { agentChildWorkLiveness } from '../../../../../shared/agent-status/child-work/agent-status-child-work-liveness'
+} from '#shared/nine-router/nine-router-contract'
+import { agentChildWorkLiveness } from '#shared/agent-status/child-work/agent-status-child-work-liveness'
 import { usageAccountIdentity } from '../composition/usage-account-memory'
 
 /** The chip key a System default login carries (see getOwnerUsageAccounts). */

@@ -1,7 +1,7 @@
 import { runProcess } from '@orca/process-host'
 import { statfs } from 'node:fs/promises'
 import os from 'node:os'
-import type { HostMemory } from '../../shared/diagnostics/process-stats-types'
+import type { HostMemory } from '#shared/diagnostics/process-stats-types'
 import { sampleCpuDelivery } from './host-cpu-delivery'
 
 type CpuTimes = { idle: number; total: number }

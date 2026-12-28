@@ -4,7 +4,7 @@ import type {
   HostId,
   JobRecord,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { estimateJob } from './job-estimator'
 import type { JobHistory } from './job-history'
 

@@ -1,6 +1,6 @@
-import type { SchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-types'
+import type { SchedulerSettings } from '#shared/job-scheduler/job-scheduler-types'
 import { useTranslate } from '@/i18n/use-translate'
-import { overlayPanelSettings } from '../../../../../shared/job-scheduler/vps-heavy-params'
+import { overlayPanelSettings } from '#shared/job-scheduler/vps-heavy-params'
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { LinesRow } from './JobQueueSettingsFields'

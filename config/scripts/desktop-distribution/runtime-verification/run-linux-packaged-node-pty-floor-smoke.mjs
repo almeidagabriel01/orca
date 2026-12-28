@@ -27,11 +27,11 @@ function workspaceRelativePath(workspaceDirectory, inputPath) {
   return relativePath.split(sep).join('/')
 }
 
-// Why: a stalled phase must fail in about a minute and name itself, not burn the 10-minute step timeout.
+// Why: a stalled phase must fail and name itself before the step timeout; a slow mirror needs minutes.
 const PHASE_TIMEOUT_SECONDS = {
   'docker-pull': 120,
-  'apt-update': 90,
-  'apt-install': 150,
+  'apt-update': 240,
+  'apt-install': 300,
   'node-pty-load': 30
 }
 const PHASE_KILL_GRACE_SECONDS = 5

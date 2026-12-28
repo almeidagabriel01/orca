@@ -4,7 +4,7 @@ import type {
   HeavyCommandJob,
   HeavyJobWait,
   HeavyQueueCapacity
-} from '../../../../../../shared/diagnostics/process-stats-types'
+} from '#shared/diagnostics/process-stats-types'
 import type { HostCpuCores } from '../../host-connections/runtime-host-resources'
 import { formatCores } from './resource-host-cpu-cores'
 import { formatElapsed } from './resource-session-processes'

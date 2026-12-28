@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
-import type { ForkBuildPending } from '../../../../../shared/updater/update-status-types'
+import type { ForkBuildPending } from '#shared/updater/update-status-types'
 
 /** Never "up to date" while upstream has a release the fork has not built. */
 export function forkBuildPendingCopy(pending: ForkBuildPending, t: Translate = translate): string {

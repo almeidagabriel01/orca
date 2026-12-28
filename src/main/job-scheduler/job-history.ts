@@ -1,5 +1,5 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
-import { HOST_ENV_FAILURE_CAUSES } from '../../shared/job-scheduler/job-failure-cause'
+import { HOST_ENV_FAILURE_CAUSES } from '#shared/job-scheduler/job-failure-cause'
 import type {
   DurationStats,
   FailureCause,
@@ -7,7 +7,7 @@ import type {
   HostId,
   HostStats,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 
 export type JobHistory = Record<string, HistoryEntry>
 

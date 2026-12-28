@@ -5,11 +5,11 @@ import {
   NINE_ROUTER_ACCOUNT_CHOICE,
   NINE_ROUTER_BASE_URL,
   NINE_ROUTER_KEY_FILE
-} from '../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import {
   resolveNineRouterBaseUrl,
   type NineRouterSettings
-} from '../../shared/nine-router/nine-router-settings'
+} from '#shared/nine-router/nine-router-settings'
 
 export const NINE_ROUTER_KEY_MISSING_MESSAGE = `9router API key not found. Create ~/${NINE_ROUTER_KEY_FILE} (chmod 600) on this machine.`
 export const nineRouterUnreachableMessage = (baseUrl: string): string =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ProjectAgentSurface } from '../../shared/agent-launch/choices/project-agent-launch-defaults'
-import type { AgentLaunchIntent } from '../../shared/agent-launch/contracts/agent-launch-intent'
+import type { ProjectAgentSurface } from '#shared/agent-launch/choices/project-agent-launch-defaults'
+import type { AgentLaunchIntent } from '#shared/agent-launch/contracts/agent-launch-intent'
 import { decideAgentLaunchIntentMode } from './agent-launch-intent-mode'
 import { readLaunchProject } from './agent-launch-mode-settings'
 

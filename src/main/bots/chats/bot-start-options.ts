@@ -7,7 +7,7 @@ import {
   type NewChatPermissionSettings
 } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { botLaunchSeedOptions } from '../../../shared/bots/chats/bot-launch'
-import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { usableChatAccountChoice } from '../../claude-accounts/selection/claude-chat-account-choice'
 import {
   explicitStructuredLaunchSeedOptions,

@@ -1,4 +1,4 @@
-import { cloudChatAgentFor } from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import { cloudChatAgentFor } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'

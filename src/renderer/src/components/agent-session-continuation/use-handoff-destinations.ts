@@ -10,11 +10,11 @@ import {
   buildHandoffDestinations,
   type HandoffDestination
 } from '@/lib/agent-session/launch/continuation/handoff-destinations'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { getNewWorkspaceDialogEligibleRepos } from '../../../../shared/new-workspace/new-workspace-dialog-repo'
-import { buildExecutionHostRegistry } from '../../../../shared/execution-host/execution-host-registry'
-import { getHostDisplayLabelOverrides } from '../../../../shared/execution-host/host-setting-overrides'
-import { isFolderRepo } from '../../../../shared/repository/repo-kind'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
+import { getNewWorkspaceDialogEligibleRepos } from '#shared/new-workspace/new-workspace-dialog-repo'
+import { buildExecutionHostRegistry } from '#shared/execution-host/execution-host-registry'
+import { getHostDisplayLabelOverrides } from '#shared/execution-host/host-setting-overrides'
+import { isFolderRepo } from '#shared/repository/repo-kind'
 
 /** Where a chat in this workspace can be handed off: here, or the project's workspaces on other hosts. */
 export function useHandoffDestinations(

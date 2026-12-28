@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { SessionOptionDescriptor } from '../../../../../../shared/native-chat/input/native-chat-session-options'
+import type { SessionOptionDescriptor } from '#shared/native-chat/input/native-chat-session-options'
 import {
   NativeChatSessionOptionPickers,
   type NativeChatSessionOptionPickersProps
 } from '../../session/options/controls/NativeChatSessionOptionPickers'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '#shared/nine-router/nine-router-contract'
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
 import { NativeChatNineRouterNotice } from './NativeChatNineRouterNotice'
 import { useNativeChatComposerAccount } from './use-native-chat-composer-account'

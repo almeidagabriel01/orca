@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-scheduler-types'
+import { DEFAULT_SCHEDULER_SETTINGS } from '#shared/job-scheduler/job-scheduler-types'
 import { createLocalExecutor } from './local-executor'
 
 const settings = () => ({

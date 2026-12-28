@@ -2,7 +2,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type SchedulerSettings
-} from '../../../../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'

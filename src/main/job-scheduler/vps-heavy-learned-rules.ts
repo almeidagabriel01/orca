@@ -1,6 +1,6 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { LearnedRule } from '../../shared/job-scheduler/vps-heavy-learned-rules'
+import type { LearnedRule } from '#shared/job-scheduler/vps-heavy-learned-rules'
 
 const FILE = 'learned-rules.json'
 

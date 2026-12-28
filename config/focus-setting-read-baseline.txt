@@ -113,7 +113,6 @@
 1 src/renderer/src/components/source-control/BaseRefPicker.tsx
 1 src/renderer/src/components/status-bar/StatusBarSurface.tsx
 1 src/renderer/src/components/status-bar/accounts/CodexSwitcherMenu.tsx
-2 src/renderer/src/components/status-bar/accounts/provider-account-sync-key.ts
 1 src/renderer/src/components/status-bar/accounts/use-claude-switcher-state.ts
 1 src/renderer/src/components/status-bar/accounts/use-codex-switcher-controller.ts
 1 src/renderer/src/components/status-bar/composition/use-status-bar-controller.ts
@@ -216,6 +215,7 @@
 8 src/renderer/src/runtime/linear/runtime-linear-client.ts
 6 src/renderer/src/runtime/linear/runtime-linear-issue-client.ts
 12 src/renderer/src/runtime/linear/runtime-linear-project-client.ts
+2 src/renderer/src/runtime/provider-accounts/observations/provider-account-sync-key.ts
 1 src/renderer/src/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle.ts
 1 src/renderer/src/runtime/web-session-tabs-sync/actions/web-runtime-worktree-activation.ts
 1 src/renderer/src/runtime/web-session-tabs-sync/initial-terminal/web-runtime-initial-terminal-bootstrap-dispatch.ts

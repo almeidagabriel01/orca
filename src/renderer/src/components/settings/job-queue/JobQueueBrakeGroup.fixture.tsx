@@ -1,7 +1,7 @@
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { DEFAULT_SCHEDULER_SETTINGS } from '../../../../../shared/job-scheduler/job-scheduler-types'
-import { effectiveParams } from '../../../../../shared/job-scheduler/vps-heavy-params'
+import { DEFAULT_SCHEDULER_SETTINGS } from '#shared/job-scheduler/job-scheduler-types'
+import { effectiveParams } from '#shared/job-scheduler/vps-heavy-params'
 import { JobQueueBrakeGroup } from './JobQueueBrakeGroup'
 import { useQueueParams } from './use-queue-params'
 

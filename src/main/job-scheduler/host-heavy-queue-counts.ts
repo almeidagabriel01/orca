@@ -1,7 +1,4 @@
-import type {
-  HeavyCommandQueue,
-  HeavyQueueCounts
-} from '../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandQueue, HeavyQueueCounts } from '#shared/diagnostics/process-stats-types'
 import { sampleHeavyCommandQueue } from './host-heavy-command-queue'
 
 export function toHeavyQueueCounts(queue: HeavyCommandQueue | null): HeavyQueueCounts | null {

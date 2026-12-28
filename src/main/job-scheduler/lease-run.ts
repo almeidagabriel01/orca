@@ -1,7 +1,7 @@
 // Vaga concedida: quem roda o comando é o próprio chamador (o script da fila), fora do Orca.
 // Reiniciar o Orca não mata o job; a vaga some quando o dono solta ou morre.
-import type { JobRecord } from '../../shared/job-scheduler/job-scheduler-types'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type { JobRecord } from '#shared/job-scheduler/job-scheduler-types'
+import type { QueueJob } from '#shared/job-scheduler/queue-job-types'
 import type { ExecOutcome } from './executor-types'
 
 export type LeaseProcess = {

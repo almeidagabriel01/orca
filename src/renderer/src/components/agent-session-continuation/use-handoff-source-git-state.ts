@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
 import { branchName } from '@/lib/source-control/branches/branch-name'
 import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
 import { getRuntimeGitUpstreamStatus } from '@/runtime/source-control/git/runtime-git-sync-client'
-import { useWorktreeGitOwnerTarget } from '../right-sidebar/source-control/sync/worktree-git-owner-target'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { runtimeTargetForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
+import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 
 export type HandoffSourceGitState =
   | { kind: 'checking' }
@@ -34,7 +35,19 @@ export function useHandoffSourceGitState(input: {
     'repos',
     (repos) => repos.find((repo) => repo.id === worktree?.repoId)?.connectionId
   )
-  const target = useWorktreeGitOwnerTarget(worktreeId, executionHostId)
+  // By key: the resolver returns a new object per read, which would restart the check.
+  const ownerKey = useAppStoreFields(workspaceOwnerKeys, (state) => {
+    const owner = runtimeTargetForWorkspaceOwner(state, {
+      workspaceId: worktreeId,
+      ...(executionHostId ? { hostId: executionHostId } : {})
+    })
+    return owner && (owner.kind === 'environment' ? `env:${owner.environmentId}` : 'local')
+  })
+  const target = useMemo(
+    () =>
+      ownerKey && runtimeTargetForOwnerEnvironment(ownerKey === 'local' ? null : ownerKey.slice(4)),
+    [ownerKey]
+  )
   const worktreePath = worktree?.path
   const fallbackBranch = worktree?.branch ? branchName(worktree.branch) : ''
   const [state, setState] = useState<HandoffSourceGitState>({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { pickQuickWorkspaceAgent } from '../../../../../../shared/agent-launch/catalog/quick-workspace-agent-selection'
-import { withProjectAgentLaunchDefaults } from '../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { pickQuickWorkspaceAgent } from '#shared/agent-launch/catalog/quick-workspace-agent-selection'
+import { withProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import {
   buildAgentLaunchRouteInput,
   findLaunchProjectRepo,

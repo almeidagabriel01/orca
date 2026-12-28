@@ -8,7 +8,7 @@ import type {
   JobRecord,
   PinnedSignature,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import {
   isPinnedByEnvFailure,
   loadHistory,

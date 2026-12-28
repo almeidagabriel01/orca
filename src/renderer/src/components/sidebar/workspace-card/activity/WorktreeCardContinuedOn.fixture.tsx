@@ -1,7 +1,7 @@
 import React from 'react'
 import { useAppStore } from '@/store'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import type { Worktree } from '../../../../../../shared/worktree/types'
+import type { Worktree } from '#shared/worktree/types'
 import WorktreeCard from '../surface/WorktreeCard'
 import * as agentExpansion from './worktree-card-agents-expansion-state'
 import {

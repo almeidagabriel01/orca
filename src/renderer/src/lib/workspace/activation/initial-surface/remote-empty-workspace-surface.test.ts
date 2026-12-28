@@ -39,7 +39,7 @@ vi.mock('./host-empty-workspace-settings', () => ({
   emptyWorkspaceSettingsFor: () => mocks.settings,
   refreshHostEmptyWorkspaceSettings: () => mocks.refresh()
 }))
-vi.mock('./empty-workspace-menu-surface', () => ({
+vi.mock('@/lib/empty-workspace/empty-workspace-menu-surface', () => ({
   openEmptyWorkspaceMenuSurface: (_id: string, surface: string | undefined) =>
     mocks.openMenu(surface)
 }))

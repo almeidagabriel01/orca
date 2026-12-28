@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import { pickOverflowRoutes, pickOverflowSuggestion } from './heavy-job-overflow-route'
 import type { HeavyMoveHost } from './resource-heavy-job-move'
 

@@ -3,8 +3,8 @@ import type { StructuredAgentRuntimeMetadata } from '../../agent-session/install
 import {
   isLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
-} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+} from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import {
   classifyPreparedCodexLaunchAccount,
   type CodexPreparedLaunchAccount

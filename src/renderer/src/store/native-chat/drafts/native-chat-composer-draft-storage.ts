@@ -9,7 +9,7 @@ import {
 } from './native-chat-draft-scope'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { createIndexedDbNativeChatComposerDraftStorage } from './native-chat-composer-draft-indexeddb'
-import { isAgentChatAccountChoice } from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { isAgentChatAccountChoice } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import type { StructuredAgentSessionTargetSelection } from '../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { isStructuredAgentId } from '../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'

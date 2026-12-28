@@ -1,4 +1,4 @@
-import type { HeavyCommandQueue } from '../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 
 const CONTROLLED_QUEUE_KEEP_MS = 120_000
 

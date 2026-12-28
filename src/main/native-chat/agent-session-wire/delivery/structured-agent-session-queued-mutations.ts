@@ -28,6 +28,7 @@ import {
 import type { CommandReceiptResult } from '../../agent-session-journal/writing/command-receipt-schema'
 import { structuredQueueHold, usageLimitRefusal } from './structured-agent-session-queued-gate'
 import * as queuedPick from './structured-agent-session-queued-send-pick'
+import { limitedAccountPicks } from './structured-agent-session-limited-account'
 import { isAgentSessionProviderSwitchReleased } from '#shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { targetNeedsHandover } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
@@ -92,14 +93,22 @@ export function mutateQueued<TValue>(
 
 /** A usage limit blocks only what would go to the limited account, so a pick for another agent or
  *  account passes. A returned card's Retry goes where its dispatch below would send it. */
-function queuedCardLeavesProvider(
-  { deps }: Pick<StructuredAgentSessionMutationContext, 'deps'>,
+async function queuedCardLeavesProvider(
+  context: Pick<StructuredAgentSessionMutationContext, 'deps' | 'now'>,
   record: AgentSessionRecord | null,
+  journal: AgentSessionTurnContext['journal'],
   card: QueuedMessageRow
-): boolean {
+): Promise<boolean> {
+  const { deps } = context
   const released = deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased()
   const sent = card.state === 'returned' ? queuedPick.retargetedOnRetry(record, card) : card
-  return released && !card.body.command && targetNeedsHandover(record, sent.targetSelection)
+  const target = sent.targetSelection
+  return (
+    released &&
+    !card.body.command &&
+    targetNeedsHandover(record, target) &&
+    (await limitedAccountPicks(context, record, journal, [target])).size === 0
+  )
 }
 
 type QueuedAction = { envelope: AgentSessionMutationEnvelope; messageId: string }
@@ -154,7 +163,7 @@ export async function sendQueuedStructuredAgentMessage(
       if (expectedBodyFingerprint !== undefined && row.fingerprint !== expectedBodyFingerprint) {
         return invalid(QUEUE_BATCH_BLOCK_COPY.changed)
       }
-      const limited = queuedCardLeavesProvider(context, record, row)
+      const limited = (await queuedCardLeavesProvider(context, record, ctx.journal, row))
         ? null
         : await usageLimitRefusal(context, ctx, record)
       if (limited) {

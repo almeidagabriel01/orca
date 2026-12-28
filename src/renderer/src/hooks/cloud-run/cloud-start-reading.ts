@@ -1,4 +1,4 @@
-import type { CloudStartProblem } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { CloudStartCheckState } from './use-cloud-start-check'
 
 /** Problems that stop the start; the others let the person go on. */

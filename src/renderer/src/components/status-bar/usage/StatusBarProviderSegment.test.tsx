@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { getOwnerUsageRowChips } from '../composition/status-bar-usage-chips'
 import { ProviderSegment } from './StatusBarProviderSegment'
 import { usedSections, windowWordLabel } from './usage-headline-sections'

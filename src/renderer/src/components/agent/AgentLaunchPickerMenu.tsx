@@ -24,7 +24,7 @@ import { isNineRouterAccount, type PickerAccount } from './launch-menu/new-tab-a
 import {
   NINE_ROUTER_CLAUDE_AGENT,
   NINE_ROUTER_CODEX_AGENT
-} from '../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import {
   useAgentPickerInventoryEntries,

@@ -1,8 +1,8 @@
 import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import type { Translate } from '@/i18n/use-translate'
 import { getIntlLocaleForCopy } from '@/i18n/i18n'
-import type { NativeChatTextBlock } from '../../../../../shared/native-chat/native-chat-types'
-import { formatUsageLimitResetClock } from '../../../../../shared/agent-session/failures/agent-session-usage-limit'
+import type { NativeChatTextBlock } from '#shared/native-chat/native-chat-types'
+import { formatUsageLimitResetClock } from '#shared/agent-session/failures/agent-session-usage-limit'
 import { usageLimitNoticeCopyText } from './native-chat-usage-limit-copy-text'
 
 export async function copyUsageLimitError(

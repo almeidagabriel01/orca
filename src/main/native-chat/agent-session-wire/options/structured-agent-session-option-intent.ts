@@ -14,7 +14,7 @@ import {
   AGENT_CHAT_HOST_ACCOUNT,
   agentSwitchesChatAccount,
   isAgentChatAccountPick
-} from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { claudeChatAccountChoiceProblem } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import { agentSwitchAccountProblem } from '../operations/structured-agent-session-switch-account-problem'
@@ -36,7 +36,7 @@ import {
 } from './structured-agent-session-pick-reply'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
 import { queuedPickApprovalRefusal } from '../operations/structured-agent-session-provider-handoff'
-import { isModelCompatibleWithAgent } from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
+import { isModelCompatibleWithAgent } from '#shared/agent-session/options/model-catalog/agent-model-compatibility'
 
 function acceptsOptionPick(
   agents: Pick<StructuredAgentRegistry, 'definition'>,

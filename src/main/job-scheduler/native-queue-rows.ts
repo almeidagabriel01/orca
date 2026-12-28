@@ -2,13 +2,10 @@ import type {
   HeavyCommandJob,
   HeavyCommandQueue,
   HeavyJobScheduling
-} from '../../shared/diagnostics/process-stats-types'
-import type { JobRecord, PlanEntry } from '../../shared/job-scheduler/job-scheduler-types'
-import { nativeQueuePid, type QueueJob } from '../../shared/job-scheduler/queue-job-types'
-import {
-  attributeHeavyQueueWorkspaces,
-  sampleHeavyCommandQueue
-} from '../memory/host-heavy-command-queue'
+} from '#shared/diagnostics/process-stats-types'
+import type { JobRecord, PlanEntry } from '#shared/job-scheduler/job-scheduler-types'
+import { nativeQueuePid, type QueueJob } from '#shared/job-scheduler/queue-job-types'
+import { attributeHeavyQueueWorkspaces, sampleHeavyCommandQueue } from './host-heavy-command-queue'
 import type { MemorySnapshotStore } from '../memory/memory-snapshot-buckets'
 import { estimateJob } from './job-estimator'
 import { getJobScheduler } from './job-scheduler-service'

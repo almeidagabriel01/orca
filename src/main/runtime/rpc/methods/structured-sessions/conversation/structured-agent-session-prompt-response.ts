@@ -1,5 +1,5 @@
 import { SHARE_BY_ENVELOPE_SESSION } from '../../../../../../shared/bots/sharing/bot-share-rpc-methods'
-import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../../../core'
 import { isPersonRpcCaller } from '../../../callers/rpc-caller-identity'

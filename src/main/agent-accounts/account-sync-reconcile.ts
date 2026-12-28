@@ -3,8 +3,8 @@ import {
   type AccountSyncManifest,
   type SyncedAccount,
   type SyncedAccountProvider
-} from '../../shared/agent-accounts/account-sync-manifest'
-import type { AccountSyncMeta } from '../../shared/agent-accounts/account-sync-meta'
+} from '#shared/account-sync/account-sync-manifest'
+import type { AccountSyncMeta } from '#shared/account-sync/account-sync-meta'
 
 // Metadata only: identity, name, order, active selection. Credentials travel separately.
 

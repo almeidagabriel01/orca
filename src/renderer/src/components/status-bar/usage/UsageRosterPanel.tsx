@@ -15,8 +15,8 @@ import {
 import { getUsageRosterRowState } from './usage-roster-row-state'
 import { usageAfterReset } from '../../../../../shared/agent-usage/display/usage-after-reset'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
-import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
+import type { StatusBarUsageAccounts } from '#shared/status-bar/status-bar-usage-accounts'
+import type { StatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
 import { UsageRowPreferencePickers } from './UsageRowPreferencePickers'
 import { sortUsageRosterRows, type UsageRowChip } from '../composition/status-bar-usage-chips'
 import {

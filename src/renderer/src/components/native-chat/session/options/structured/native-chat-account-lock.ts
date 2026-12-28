@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
-import { AGENT_SESSION_TARGET_ACCOUNT_CAPABILITY } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
-import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { AGENT_SESSION_TARGET_ACCOUNT_CAPABILITY } from '#shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 /** Why a chat's account can't be chosen now. `notReady`: the chat is being created or its host is out
  *  of reach. `serverOld`: its host can't take a choice. `started`: its host takes one only before

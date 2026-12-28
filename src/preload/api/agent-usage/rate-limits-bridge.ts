@@ -13,7 +13,7 @@ import type {
   RuntimeTargetUsageRead,
   UseClaudeResetGrantRequest
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { NineRouterUsage } from '../../../shared/nine-router/nine-router-contract'
+import type { NineRouterUsage } from '#shared/nine-router/nine-router-contract'
 import type { UsageReadingsSnapshot } from '../../../shared/agent-usage/rate-limits/usage-readings-types'
 import type { PreloadApi } from '../../api-types'
 

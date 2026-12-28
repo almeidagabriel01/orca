@@ -1,5 +1,5 @@
-import { resolveAccountName, type AccountNames } from '../../../shared/agent-accounts/account-names'
-import { managedAccountIdentity } from '../../../shared/agent-accounts/account-name-identity'
+import { resolveAccountName, type AccountNames } from '#shared/agent-accounts/account-names'
+import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
 import type {
   CodexManagedAccount,
   CodexRateLimitAccountsState,

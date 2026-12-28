@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writeSecureFile } from '../../shared/secure-storage/secure-file'
+import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import { ManagedDataAccountService } from './service'
 
 let root: string

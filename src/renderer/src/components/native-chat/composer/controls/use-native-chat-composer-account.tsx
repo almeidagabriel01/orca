@@ -10,11 +10,11 @@ import {
   AGENT_CHAT_HOST_ACCOUNT,
   AGENT_CHAT_SYSTEM_ACCOUNT,
   agentSwitchesChatAccount
-} from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import { getAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import { projectAgentAccountChoice } from '../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
-import { normalizeUsagePercentageDisplay } from '../../../../../../shared/agent-usage/display/usage-percentage-display'
+import { projectAgentAccountChoice } from '#shared/agent-launch/choices/project-agent-launch-defaults'
+import { normalizeUsagePercentageDisplay } from '#shared/agent-usage/display/usage-percentage-display'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
 import {

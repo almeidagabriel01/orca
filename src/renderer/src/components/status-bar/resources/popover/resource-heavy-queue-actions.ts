@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
-import type { HeavyQueueAction } from '../../../../../../shared/rpc-contract/diagnostics-params'
+import type { HeavyQueueAction } from '#shared/rpc-contract/diagnostics-params'
 
 const ACTION_TIMEOUT_MS = 80_000
 

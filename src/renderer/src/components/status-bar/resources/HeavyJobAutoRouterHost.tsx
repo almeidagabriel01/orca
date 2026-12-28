@@ -4,7 +4,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   hasRunHostPreference,
   isHeavyAutoOverflowOn
-} from '../../../../../shared/execution-host/project-run-host-preference'
+} from '#shared/execution-host/project-run-host-preference'
 
 const HeavyJobAutoRouter = lazyWithRetry(() =>
   import('./HeavyJobAutoRouter').then((module) => ({ default: module.HeavyJobAutoRouter }))

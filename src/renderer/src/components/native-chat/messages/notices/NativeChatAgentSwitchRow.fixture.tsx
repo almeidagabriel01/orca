@@ -2,13 +2,10 @@ import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { i18n, loadRendererUiLanguage } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import { NativeChatNoticeRow } from './NativeChatNoticeRow'
-import type {
-  NativeChatMessage,
-  NativeChatTextBlock
-} from '../../../../../../shared/native-chat/native-chat-types'
+import type { NativeChatMessage, NativeChatTextBlock } from '#shared/native-chat/native-chat-types'
 import { NativeChatMessageList } from '../../NativeChatMessageList'
 import type { NativeChatLiveSession } from '../../session/terminal/read/native-chat-live-session-contract'
-import type { AgentSessionAgentSwitchMark } from '../../../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
+import type { AgentSessionAgentSwitchMark } from '#shared/agent-session/conversation-context/agent-session-agent-switch'
 
 const agentMark: AgentSessionAgentSwitchMark = {
   kind: 'agent',

@@ -1,6 +1,6 @@
 import { buildAiVaultListRows, pickAiVaultSessionAlongside } from './ai-vault-session-list-rows'
 import { SubagentExpansionProvider } from './ai-vault-subagent-expansion'
-import { aiVaultOtherMachineLabel } from '../session-actions/ai-vault-session-other-machine'
+import { aiVaultOtherMachineLabel } from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import type { AgentDotState } from '@/components/agent/status/AgentStateDot'

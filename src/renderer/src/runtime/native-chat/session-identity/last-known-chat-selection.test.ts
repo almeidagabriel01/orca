@@ -6,12 +6,12 @@ import {
   resetLastKnownChatSelectionsForTests,
   resolveStructuredChatActiveAgent
 } from './last-known-chat-selection'
-import { structuredAgentSessionSeedCatalog } from '../../../../../shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
-import { applyStructuredAgentSessionOptions } from '../../../../../shared/agent-session/options/structured-agent-session-options'
+import { structuredAgentSessionSeedCatalog } from '#shared/agent-session/options/model-catalog/structured-agent-session-seed-catalog'
+import { applyStructuredAgentSessionOptions } from '#shared/agent-session/options/structured-agent-session-options'
 import {
   structuredAgentSessionShownSnapshot,
   structuredAgentSessionMessageSendControl
-} from '../../../../../shared/agent-session/options/view/structured-agent-session-option-view'
+} from '#shared/agent-session/options/view/structured-agent-session-option-view'
 import { harnessSwitcherValue } from '@/components/native-chat/session/options/controls/native-chat-harness-switcher-options'
 import {
   recordHostModelCatalogSnapshot,

@@ -1,5 +1,5 @@
-import { normalizeCloudCopyConsent } from '../../../shared/agent-launch/cloud/cloud-run-contract'
-import { normalizeProjectAgentLaunchDefaults } from '../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { normalizeCloudCopyConsent } from '#shared/agent-launch/cloud/cloud-run-contract'
+import { normalizeProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { getDefaultRepoHookSettings } from '../../../shared/workspace-setup/repo-hook-settings-defaults'

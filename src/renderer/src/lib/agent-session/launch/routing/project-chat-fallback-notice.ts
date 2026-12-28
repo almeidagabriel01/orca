@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import { chatUnavailableLabel } from '@/components/agent/launch-menu/agent-menu-row-presentation'
+import { chatUnavailableLabel } from './chat-unavailable-label'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { hostChatAnswer } from './new-tab-agent-menu-rows'
 import {

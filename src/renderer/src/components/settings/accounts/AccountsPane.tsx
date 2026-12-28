@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { withAccountNames } from '../../../../../shared/agent-accounts/account-name-identity'
+import { withAccountNames } from '#shared/agent-accounts/account-name-identity'
 import { useObservedAccountUsage } from './use-observed-account-usage'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'

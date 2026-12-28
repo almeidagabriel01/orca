@@ -18,8 +18,8 @@ import {
 import type { AgentSessionRewindRecord } from '../../../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
 import { withEndedPooledRunPart } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
 import type { AgentSessionLastTurn } from '../../../../shared/agent-session/lifecycle/records/agent-session-last-turn'
-import type { AgentJournalCursor } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
-import type { AgentSessionContinuedTo } from '../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import type { AgentJournalCursor } from '#shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentSessionContinuedTo } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import {
   applyAgentSessionOwnerProof,
   type createAgentSessionOwnerProof
@@ -48,7 +48,7 @@ import {
 } from './agent-session-instructions-receipt'
 import { pinAgentSessionRecordLaunchDirectory } from './agent-session-record-launch-directory-pin'
 import { withAgentSessionHandoffGiven } from './agent-session-agent-switch-record'
-import { withSideChatParentDelivered } from '../../../../shared/agent-session/lifecycle/records/agent-session-forked-from'
+import { withSideChatParentDelivered } from '#shared/agent-session/lifecycle/records/agent-session-forked-from'
 import {
   pickAgentSessionOption,
   recordAgentSessionRanOptions,

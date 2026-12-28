@@ -2,7 +2,7 @@
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { JobRecord, SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
+import type { JobRecord, SchedulerSettings } from '#shared/job-scheduler/job-scheduler-types'
 import {
   coerceParamValue,
   effectiveParams,
@@ -11,8 +11,8 @@ import {
   VPS_HEAVY_PARAMS,
   type ParamHost,
   type ParamValue
-} from '../../shared/job-scheduler/vps-heavy-params'
-import { overlayAutoMax } from '../../shared/job-scheduler/vps-heavy-auto-max'
+} from '#shared/job-scheduler/vps-heavy-params'
+import { overlayAutoMax } from '#shared/job-scheduler/vps-heavy-auto-max'
 import { numberAt, readBrakeFloor } from './vps-heavy-brake-state'
 import { readHostNative, readSlotCeiling } from './vps-heavy-computed'
 

@@ -1,6 +1,6 @@
 import type { AgentJournalRenderItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { findFoldedText } from '../../../../shared/locale-lowercase-index'
-import { projectStructuredAgentStartItem } from '../../../../shared/native-chat/transcript/messages/structured-agent-start-projection'
+import { projectStructuredAgentStartItem } from '#shared/native-chat/transcript/messages/structured-agent-start-projection'
 import {
   nativeChatFindSource,
   nativeChatFindText

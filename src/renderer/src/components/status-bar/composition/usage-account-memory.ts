@@ -2,7 +2,7 @@ import type { Translate } from '@/i18n/use-translate'
 import type {
   ProviderRateLimits,
   RateLimitWindow
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsageRowChip } from './status-bar-usage-chips'
 
 /** An account's last reading with numbers and the host that read it. */

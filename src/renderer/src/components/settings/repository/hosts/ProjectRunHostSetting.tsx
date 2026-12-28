@@ -5,9 +5,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
+import type { Repo } from '#shared/repository/repo-types'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import {
   RUN_HOST_DEFAULT_VALUE,

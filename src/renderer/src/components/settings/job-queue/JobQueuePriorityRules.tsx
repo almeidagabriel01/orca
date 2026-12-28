@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type SchedulerSettings
-} from '../../../../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { NumberField } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'

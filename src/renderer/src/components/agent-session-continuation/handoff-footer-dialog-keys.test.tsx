@@ -2,13 +2,13 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store/index'
-import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/runtime-compatibility-test-fixture'
 import { resolveHandoffDestination } from '@/lib/agent-session/launch/continuation/handoff-destinations'
 import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
-import type { ProjectHostSetup } from '../../../../shared/project/project-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import type { Worktree } from '../../../../shared/worktree/types'
+import type { ProjectHostSetup } from '#shared/project/project-types'
+import type { Repo } from '#shared/repository/repo-types'
+import type { Worktree } from '#shared/worktree/types'
 import { useHandoffDestinations } from './use-handoff-destinations'
 
 // Ids as `orca worktree list` / `environment list` report them on the paired Mac and VPS.

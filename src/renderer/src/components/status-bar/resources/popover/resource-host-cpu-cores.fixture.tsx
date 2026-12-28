@@ -1,6 +1,6 @@
 import { i18n, loadRendererUiLanguage } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import type { HeavyCommandQueue } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { parseHostMachineTotals } from '../../host-connections/runtime-host-resources'
 import { ResourceHostCards } from './resource-usage-hosts-summary'

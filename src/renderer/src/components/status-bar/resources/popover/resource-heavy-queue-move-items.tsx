@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { HeavyCommandJob } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob } from '#shared/diagnostics/process-stats-types'
 import {
   checkHeavyJobMove,
   heavyJobBlockersText,

@@ -1,4 +1,4 @@
-import type { ManagedDataAccountsState } from '../../shared/agent-accounts/managed-account-types'
+import type { ManagedDataAccountsState } from '#shared/agent-accounts/managed-account-types'
 
 /** A saved account's label is its only name, so it cannot be cleared; the own login's
  *  (`id` null) can, back to the default. */

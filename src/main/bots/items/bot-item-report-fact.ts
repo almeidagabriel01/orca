@@ -7,7 +7,7 @@ import { currentCompletionReportDispatchId } from '../../runtime/orchestration/w
 import type { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
 import type { MessageRow } from '../../runtime/orchestration/db/orchestration-records'
 import { isCloudWorkerDispatch } from '../../runtime/orchestration/workers/cloud/cloud-worker'
-import { readCloudOptions } from '../../../shared/agent-launch/cloud/cloud-result-lines'
+import { readCloudOptions } from '#shared/agent-launch/cloud/cloud-result-lines'
 import { dispatchItemUid } from './bot-item-dispatch-facts'
 import type { BotItemsRemote } from './bot-items-ops'
 

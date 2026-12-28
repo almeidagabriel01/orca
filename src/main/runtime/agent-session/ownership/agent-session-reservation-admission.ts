@@ -27,7 +27,7 @@ import {
   type AgentSessionRecord
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { isAgentSessionLaunchArgs } from '../../../../shared/agent-session/lifecycle/records/agent-session-launch-args'
-import { agentSessionHandedOff } from '../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import { agentSessionHandedOff } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { agentSessionProviderHandleRoot } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import type {
   StructuredAgentId,

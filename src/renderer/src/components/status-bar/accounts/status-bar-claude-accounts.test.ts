@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   ClaudeManagedAccountSummary,
   ClaudeRateLimitAccountsState
-} from '../../../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-types'
 import {
   buildClaudeStatusSwitchGroups,
   signedInClaudeAccountCount

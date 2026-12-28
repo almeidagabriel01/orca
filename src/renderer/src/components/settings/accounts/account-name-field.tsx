@@ -3,7 +3,7 @@ import { Pencil } from 'lucide-react'
 import {
   getAccountDisplayName,
   MANAGED_ACCOUNT_DISPLAY_NAME_MAX_LENGTH
-} from '../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { AccountRowActionButton } from './provider-account-list'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-scheduler-types'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import { DEFAULT_SCHEDULER_SETTINGS } from '#shared/job-scheduler/job-scheduler-types'
+import type { QueueJob } from '#shared/job-scheduler/queue-job-types'
 import { estimateJob } from './job-estimator'
 import { toJobRecord } from './queue-planning'
 import type { JobHistory } from './job-history'

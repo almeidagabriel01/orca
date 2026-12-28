@@ -1,4 +1,4 @@
-import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 
 /** What saved-account rows say when agy's live login drifted from Orca's selection. */
 export function antigravityDriftNotes(state: AntigravityAccountState | null): {

@@ -5,8 +5,8 @@ import type {
   JobRecord,
   PinnedSignature,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
-import type { ExecMetrics, QueueJob } from '../../shared/job-scheduler/queue-job-types'
+} from '#shared/job-scheduler/job-scheduler-types'
+import type { ExecMetrics, QueueJob } from '#shared/job-scheduler/queue-job-types'
 import type { JobHistoryStore } from './job-history-store'
 import { lightLeases, lightRow, withoutLeased } from './lease-run'
 import type { MoveTo, QueueServiceDeps } from './queue-service-types'

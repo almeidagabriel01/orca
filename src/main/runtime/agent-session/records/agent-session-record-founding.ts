@@ -3,7 +3,7 @@ import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-l
 import {
   AGENT_CHAT_ACCOUNT_OPTION_ID,
   isAgentChatAccountChoice
-} from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import {
   AGENT_SESSION_RECORD_SCHEMA_VERSION,
   type AgentSessionRecord

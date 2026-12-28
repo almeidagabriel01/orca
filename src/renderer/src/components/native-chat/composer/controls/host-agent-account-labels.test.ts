@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { antigravitySwitchAccounts } from './host-agent-account-labels'
-import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 
 const state = (over: Partial<AntigravityAccountState>): AntigravityAccountState => ({
   accounts: [],

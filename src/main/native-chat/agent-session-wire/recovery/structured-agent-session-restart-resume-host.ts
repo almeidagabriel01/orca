@@ -1,7 +1,7 @@
 // Listing reserves nothing; actions reserve offers and settle them as completed or failed.
 
 import { randomUUID } from 'node:crypto'
-import { isCloudChatAgent } from '../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { createRestartResumeProgress } from './structured-agent-session-restart-resume-progress'
 import {
   AgentSessionRefusalError,

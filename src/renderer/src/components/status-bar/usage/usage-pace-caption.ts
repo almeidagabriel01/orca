@@ -3,11 +3,11 @@ import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import type {
   ProviderRateLimits,
   RateLimitWindow
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import {
   getDisplayedUsagePercentage,
   type UsagePercentageDisplay
-} from '../../../../../shared/agent-usage/display/usage-percentage-display'
+} from '#shared/agent-usage/display/usage-percentage-display'
 import {
   formatPacePoints,
   getPaceVerdict,
@@ -17,7 +17,7 @@ import {
   type UsageColorRule,
   type UsageSeverity,
   type UsagePace
-} from '../../../../../shared/agent-usage/pace/usage-pace'
+} from '#shared/agent-usage/pace/usage-pace'
 
 /** Pace of a window as `p` last read it; null for readings that never succeeded. */
 export function getReadingPace(

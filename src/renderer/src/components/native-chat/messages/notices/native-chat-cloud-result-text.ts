@@ -1,5 +1,6 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
-import type { CloudBringBackResult } from '../../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudBringBackResult } from '#shared/agent-launch/cloud/cloud-run-contract'
 
 type Refused = Extract<CloudBringBackResult, { kind: 'refused' }>
 
@@ -38,7 +39,7 @@ export function cloudResultRefusalText(refused: Refused, t: Translate): string {
       return t(
         'cloudRunResult.tooLarge',
         'The patch is {{size}} bytes, more than Orca can read whole. Get the changes from the session.',
-        { size: (size ?? 0).toLocaleString() }
+        { size: (size ?? 0).toLocaleString(getIntlLocale()) }
       )
     case 'unsafe':
       return t(

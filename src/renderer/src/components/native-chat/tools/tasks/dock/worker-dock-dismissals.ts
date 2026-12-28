@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import type { Translate } from '@/i18n/use-translate'
-import { workerDockClearable } from '../../../../../../../shared/orchestration/dock/worker-dock'
+import { workerDockClearable } from '#shared/orchestration/dock/worker-dock'
 import type { WorkerDockRowView } from './WorkerDockRow'
 
 // Rows hidden from this machine's dock. Only the dock forgets them: transcripts, results and worktrees stay.

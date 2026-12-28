@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import type { MemorySnapshot } from '../../../../../shared/diagnostics/process-stats-types'
-import type { PtyListedSession } from '../../../../../shared/terminal/pty/lifecycle/pty-listed-session'
+import type { MemorySnapshot } from '#shared/diagnostics/process-stats-types'
+import type { PtyListedSession } from '#shared/terminal/pty/lifecycle/pty-listed-session'
 import { useTranslate } from '@/i18n/use-translate'
 import { buildResourceHostSummary, type ResourceHostSummary } from './popover/resource-host-summary'
 import { readAgentPaneKeys } from './popover/resource-owner-split'

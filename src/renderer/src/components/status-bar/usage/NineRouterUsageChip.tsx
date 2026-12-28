@@ -3,7 +3,7 @@ import {
   NINE_ROUTER_ACCOUNT_CHOICE,
   NINE_ROUTER_LABEL,
   type NineRouterUsage
-} from '../../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'

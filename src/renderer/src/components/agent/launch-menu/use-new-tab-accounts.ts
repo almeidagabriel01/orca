@@ -8,8 +8,8 @@ import {
   NINE_ROUTER_ACCOUNT_CHOICE,
   NINE_ROUTER_CODEX_LABEL,
   NINE_ROUTER_LABEL
-} from '../../../../../shared/nine-router/nine-router-contract'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/nine-router/nine-router-contract'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   accountOwnerForDetectionTarget,
   newTabAccountRows,

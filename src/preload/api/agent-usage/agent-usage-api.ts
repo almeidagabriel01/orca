@@ -33,7 +33,7 @@ import type {
   UseClaudeResetGrantRequest
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
-import type { NineRouterUsage } from '../../../shared/nine-router/nine-router-contract'
+import type { NineRouterUsage } from '#shared/nine-router/nine-router-contract'
 
 export type UsageProviderSnapshot = {
   scanState: unknown

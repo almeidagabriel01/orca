@@ -19,7 +19,7 @@ import {
 import { formatResetsInCaption } from '../usage/usage-reset-caption'
 import { useResetCountdownClock, useUsageAfterReset } from '../usage/useResetCountdownClock'
 import { getUsageRosterRowState } from '../usage/usage-roster-row-state'
-import { isUsageWaitingForCli } from '../../../../../shared/agent-usage/status-copy/usage-waiting-for-cli'
+import { isUsageWaitingForCli } from '#shared/agent-usage/status-copy/usage-waiting-for-cli'
 import {
   formatBareUsagePercentage,
   formatScopedUsageTitle,

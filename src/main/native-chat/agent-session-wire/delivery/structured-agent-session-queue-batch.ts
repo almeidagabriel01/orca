@@ -1,4 +1,4 @@
-import { targetNeedsHandover } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+import { targetNeedsHandover } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type {
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult
@@ -36,6 +36,7 @@ import {
 import { captureCodexSteeringInputs } from '../options/structured-agent-session-message-options'
 import { structuredQueueHold, usageLimitRefusal } from './structured-agent-session-queued-gate'
 import * as queuedPick from './structured-agent-session-queued-send-pick'
+import { limitedAccountPicks } from './structured-agent-session-limited-account'
 import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 
 export function captureQueuedLiveSelection(
@@ -110,6 +111,7 @@ export function sendAllQueuedStructuredAgentMessages(
       const picksApply =
         context.deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased()
       let switchesAgent = false
+      let leavesLimit = false
       if (batch.liveTurnId === undefined && picksApply && batch.messageIds.length > 0) {
         const record = context.deps.store.getRecord(ctx.sessionId)
         const first = await Promise.resolve(ctx.journal.queuedMessages.get(batch.messageIds[0]!))
@@ -119,6 +121,10 @@ export function sendAllQueuedStructuredAgentMessages(
           targetNeedsHandover(record, first.targetSelection)
         ) {
           switchesAgent = true
+          const picks = await limitedAccountPicks(context, record, ctx.journal, [
+            first.targetSelection
+          ])
+          leavesLimit = picks.size === 0
           const work = await contextStructuredAgentSessionCurrentWork(ctx)
           if (structuredQueueHold({ record, work }) === null) {
             const refusal = await queuedPick.queuedSendAllPickRefusal(
@@ -133,7 +139,7 @@ export function sendAllQueuedStructuredAgentMessages(
           }
         }
       }
-      const limited = switchesAgent
+      const limited = leavesLimit
         ? null
         : await usageLimitRefusal(context, ctx, context.deps.store.getRecord(ctx.sessionId))
       if (limited) {

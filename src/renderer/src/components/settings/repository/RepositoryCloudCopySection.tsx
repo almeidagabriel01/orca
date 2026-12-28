@@ -6,8 +6,8 @@ import {
   requestCloudCopyConsent
 } from '@/runtime/native-chat/requests/cloud-run-requests'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
-import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
+import type { Repo } from '#shared/repository/repo-types'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 
 /** The accounts allowed to send this project to the cloud as a copy, one row each. */

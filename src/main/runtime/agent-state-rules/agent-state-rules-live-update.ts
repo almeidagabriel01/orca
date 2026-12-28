@@ -4,7 +4,7 @@ import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import { readFetchResponseTextWithinLimit } from '../../../shared/network/fetch-response-body'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { getVersionChannel } from '../../../shared/updater/release-channel'
-import { UPSTREAM_RELEASE_REPO } from '../../../shared/updater/fork-release-repo'
+import { UPSTREAM_RELEASE_REPO } from '#shared/updater/fork-release-repo'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { getMainHttpClient } from '../../network/http-client'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'

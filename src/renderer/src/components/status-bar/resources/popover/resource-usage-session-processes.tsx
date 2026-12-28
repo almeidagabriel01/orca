@@ -4,8 +4,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
-import type { SessionProcessTree } from '../../../../../../shared/diagnostics/process-stats-types'
-import { hasErrorCode } from '../../../../../../shared/errors/errno-code'
+import type { SessionProcessTree } from '#shared/diagnostics/process-stats-types'
+import { hasErrorCode } from '#shared/errors/errno-code'
 import { RESOURCE_POLL_MS } from '../use-resource-memory-snapshot'
 import { MetricPair } from './resource-usage-metrics'
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { agentSwitchAccountProblem } from './structured-agent-session-switch-account-problem'
 
 const record = (wslDistro: string | null = null) =>

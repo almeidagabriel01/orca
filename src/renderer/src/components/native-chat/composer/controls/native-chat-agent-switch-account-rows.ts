@@ -5,18 +5,15 @@ import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agen
 import type {
   ProviderRateLimits,
   RateLimitState
-} from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
-import {
-  accountAliasGroups,
-  collapseAccountLogins
-} from '../../../../../../shared/agent-accounts/account-aliases'
-import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../../../shared/agent-accounts/host-system-default-usage'
-import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
+import type { CodexRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
+import { accountAliasGroups, collapseAccountLogins } from '#shared/agent-accounts/account-aliases'
+import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '#shared/agent-accounts/host-system-default-usage'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
-} from '../../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
 import type { SwitchRow, SwitchRowUsage } from './native-chat-agent-switch-rows'
 
 /** A saved Antigravity account as the menu names it; `selected` is the host's selection. */

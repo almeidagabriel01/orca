@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { runProcess } from '@orca/process-host'
-import { findHeavyQueueScript } from '../memory/host-heavy-command-queue'
+import { findHeavyQueueScript } from './host-heavy-command-queue'
 import { vpsHeavyConfigDir } from './vps-heavy-config'
 
 const DEFAULT_CHECK_S = 20

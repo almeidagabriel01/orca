@@ -4,8 +4,8 @@ import type {
   ProviderRateLimits,
   RateLimitState,
   UsageReadingAccount
-} from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { createEmptyRateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { createEmptyRateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-state-factory'
 
 const HOUR = 3_600_000
 const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }

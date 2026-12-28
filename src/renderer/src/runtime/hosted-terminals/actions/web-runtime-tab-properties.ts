@@ -7,7 +7,7 @@ import {
   isWebTerminalSurfaceTabId,
   toHostSessionTabId
 } from '../../../../../shared/workspace-layout/terminal-surface-id'
-import type { TabDock } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { TabDock } from '#shared/workspace-layout/tab-groups/tab-types'
 import { errorMessage } from '../../../../../shared/errors/error-message'
 import {
   captureRuntimeEnvironmentCall,

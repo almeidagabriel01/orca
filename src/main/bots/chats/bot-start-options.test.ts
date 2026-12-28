@@ -6,9 +6,9 @@ import {
   findReusableEmptyBotChat
 } from './bot-start-options'
 import { makeTestBot } from '../core/bot.test-fixture'
-import { BotSchema } from '../../../shared/bot-types'
-import { applyBotUpdates } from '../../../shared/rpc-contract/bots-params'
-import { AGENT_CHAT_ACCOUNT_OPTION_ID as ACCOUNT } from '../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { BotSchema } from '#shared/bot-types'
+import { applyBotUpdates } from '#shared/rpc-contract/bots-params'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID as ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 
 describe('findReusableEmptyBotChat permissionMode matching', () => {
   it('never reuses a broader-access empty chat, only the expected mode or Ask after the Auto fallback', () => {

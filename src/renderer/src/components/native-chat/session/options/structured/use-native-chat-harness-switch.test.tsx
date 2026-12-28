@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
+import type { AgentPickerEntry } from '#shared/agent-launch/picker/agent-launch-picker'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { NativeChatComposerModelMenu } from '../../../composer/controls/NativeChatComposerModelMenu'
 import { useNativeChatHarnessSwitch } from './use-native-chat-harness-switch'

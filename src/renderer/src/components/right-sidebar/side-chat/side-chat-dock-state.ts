@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { Tab } from '#shared/workspace-layout/tab-groups/tab-types'
 
 /** Anchor key of the side chat panel body; not a group id, so it never collides with one. */
 export const SIDE_CHAT_DOCK_ANCHOR_KEY = 'right-panel:side-chat'

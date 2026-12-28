@@ -5,7 +5,7 @@ import {
   readNodeFileWithinLimit
 } from '../../shared/file-content/node-bounded-file-reader'
 import { getVersionChannel } from '../../shared/updater/release-channel'
-import { UPSTREAM_RELEASE_REPO } from '../../shared/updater/fork-release-repo'
+import { UPSTREAM_RELEASE_REPO } from '#shared/updater/fork-release-repo'
 import { errorMessage } from '../../shared/errors/error-message'
 import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
 import { isFileMissing } from '../../shared/errors/errno-code'

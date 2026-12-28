@@ -1,11 +1,11 @@
-import { managedAccountIdentity } from '../../shared/agent-accounts/account-name-identity'
+import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
 import {
   accountIdentityKey,
   resolveAccountName,
   type AccountNames
-} from '../../shared/agent-accounts/account-names'
-import type { GlobalSettings } from '../../shared/settings/global-settings-types'
-import type { AccountSecretOutcome } from '../../shared/agent-accounts/account-sync-secrets'
+} from '#shared/agent-accounts/account-names'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import type { AccountSecretOutcome } from '#shared/account-sync/account-sync-secrets'
 import type { AccountSyncPort } from './account-sync-reconcile'
 
 type SyncAccountRecord = {

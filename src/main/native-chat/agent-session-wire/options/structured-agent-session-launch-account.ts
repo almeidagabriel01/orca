@@ -1,5 +1,5 @@
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { structuredAgentSessionImmediatePermission } from './structured-agent-session-launch-permission'
 
 /** What a chat's next launch runs with: its immediate permission mode and the account it runs on,

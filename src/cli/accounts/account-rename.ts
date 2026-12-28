@@ -5,11 +5,11 @@ import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState,
   ManagedDataAccountsState
-} from '../../shared/agent-accounts/managed-account-types'
-import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-types'
+import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '#shared/agent-accounts/managed-account-display-names'
 import { formatAccountsBlock, formatDataAccounts } from './account-list-format'
 import { getWslAccountTarget } from './account-wsl-location'
-import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import {
   providerAccounts,
   readAccountFlag,

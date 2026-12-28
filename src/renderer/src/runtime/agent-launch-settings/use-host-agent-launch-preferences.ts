@@ -1,4 +1,4 @@
-import { withProjectAgentLaunchDefaults } from '../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { withProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import { useAppViewExternalStore } from '@/store/retained-views/app-state-view'
 import { useAppStoreKey, useAppStoreKeyWhen } from '@/store/use-app-store-keys'
 import { useCallback, useMemo } from 'react'

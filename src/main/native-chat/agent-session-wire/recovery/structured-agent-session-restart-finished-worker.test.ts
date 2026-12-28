@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { codexProviderHandle } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import { codexProviderHandle } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { createStructuredAgentSessionRestartResume } from './structured-agent-session-restart-resume-host'
 import {
   marker,

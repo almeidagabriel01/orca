@@ -6,11 +6,11 @@ import {
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
-} from '../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
 import type {
   ProviderRateLimits,
   RateLimitWindow
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { buildUsageRowChips, type UsageAccountEntry } from '../composition/status-bar-usage-chips'
 import { ProviderSegment } from './StatusBarProviderSegment'
 import { UsageUnitLabel } from './usage-unit-label'

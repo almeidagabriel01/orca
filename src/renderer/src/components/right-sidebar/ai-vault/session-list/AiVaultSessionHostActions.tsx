@@ -4,18 +4,18 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHandoffDestinations } from '@/components/agent-session-continuation/use-handoff-destinations'
-import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 import {
   resolveAiVaultSessionHostActions,
   type AiVaultSessionHostAction,
   type AiVaultSessionHostOrigin
 } from '../session-actions/ai-vault-session-host-actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { nativeChatPreferenceFor } from '../../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
+import { nativeChatPreferenceFor } from '#shared/agent-launch/choices/structured-native-chat-launch-route'
 import {
   adoptsCliConversations,
   CLI_CONVERSATION_ADOPTING_AGENTS
-} from '../../../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
+} from '#shared/agent-session/view/structured-agent-cli-conversation-adoption'
 
 export type AiVaultSessionHostActionsProps = {
   origin: AiVaultSessionHostOrigin

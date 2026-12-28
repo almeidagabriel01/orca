@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { translate } from '@/i18n/i18n'
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import { parseHeavyCommandQueue } from '../../host-connections/heavy-command-queue-parse'
 import {
   findMovePeer,

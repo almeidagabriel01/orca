@@ -18,17 +18,17 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { getExecutionHostLabel } from '../../../../../../../shared/execution-host/execution-host'
+import { getExecutionHostLabel } from '#shared/execution-host/execution-host'
 import { CloudCopyQuestionDialog } from '@/components/new-workspace/cloud-run/CloudCopyQuestionDialog'
 import { CloudStartNotice } from '@/components/new-workspace/cloud-run/CloudStartNotice'
-import { cloudStartBlocks } from '@/components/new-workspace/cloud-run/cloud-start-reading'
-import { useCloudCopyQuestion } from '@/components/new-workspace/cloud-run/use-cloud-copy-question'
+import { cloudStartBlocks } from '@/hooks/cloud-run/cloud-start-reading'
+import { useCloudCopyQuestion } from '@/hooks/cloud-run/use-cloud-copy-question'
 import { openManageProjectsSettings } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import { requestCloudStartCheck } from '@/runtime/native-chat/requests/cloud-run-requests'
 import { useSessionFeed } from '../../status/structured-agent-session-status-hooks'
-import type { CloudStartProblem } from '../../../../../../../shared/agent-launch/cloud/cloud-run-contract'
-import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { errorMessage } from '../../../../../../../shared/errors/error-message'
+import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { errorMessage } from '#shared/errors/error-message'
 
 /** What a person must see before this chat starts a cloud session: asked when they move it there,
  *  and after a send that started no session because their copy answer is missing. */

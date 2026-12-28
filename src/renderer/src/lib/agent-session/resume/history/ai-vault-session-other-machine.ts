@@ -3,25 +3,25 @@ import {
   isPickableHandoffDestination,
   type HandoffDestination
 } from '@/lib/agent-session/launch/continuation/handoff-destinations'
-import { isCursorAcpSessionRow } from '../../../../../../shared/ai-vault/session-display/cursor-acp-session-path'
+import { isCursorAcpSessionRow } from '#shared/ai-vault/session-display/cursor-acp-session-path'
 import { getAiVaultResumeWorkspaceExecutionHostId } from '@/lib/agent-session/resume/history/ai-vault-resume-target'
 import type { AppState } from '@/store/types'
-import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import {
   canJumpToAiVaultSessionWorktree,
   resolveAiVaultSessionWorktreeInfo,
   type AiVaultSessionWorktreeInfo
-} from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
+} from '#shared/ai-vault/session-display/ai-vault-session-worktree'
 import type {
   AiVaultSessionOwnerRepo,
   AiVaultSessionOwnerWorkspace
-} from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree-candidates'
+} from '#shared/ai-vault/session-display/ai-vault-session-worktree-candidates'
 
 /** The host badge of a copy synced from another computer, listed only while that computer's own row is missing. */
 export function aiVaultOtherMachineLabel(originHostLabel?: string): string {

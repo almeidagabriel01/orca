@@ -179,6 +179,93 @@ it('lets a card for another account of the limited agent go before the reset', a
   await eventually(() => expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b'))
 })
 
+it('holds a card for the limited account when it names that account another way', async () => {
+  const chat = await relaunchedChat(RESET, { selectedAccount: 'account-b' })
+  const { current, host } = chat
+  const actions = queueActions(chat)
+  chat.setEnabled(false)
+  const pick = await actions.queue('on B', { agent: 'codex', accountChoice: 'account-b' })
+  const { cards } = await publishedQueue(host)
+  expect(cards.map(({ leavesAccount }) => leavesAccount)).toEqual([undefined])
+  expect(await actions.send(pick)).toBe(LIMITED)
+  await actions.queue('on B too', { agent: 'codex', accountChoice: 'account-b' })
+  expect(await actions.sendAll()).toBe(LIMITED)
+  await host.serialize(SESSION, async () => {})
+  expect(await chat.journal.queuedMessages.get(pick)).toMatchObject({ state: 'waiting' })
+  expect(current.dispatch).not.toHaveBeenCalled()
+
+  await chat.pass(20_000, reading(0, NOW + 20_000))
+  expect(await actions.send(pick)).toBe('done')
+  await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(1))
+})
+
+it('resumes a card for the limited account once its quota is back before the reset', async () => {
+  const chat = await relaunchedChat(RESET, { selectedAccount: 'account-b' })
+  const actions = queueActions(chat)
+  chat.setEnabled(false)
+  const pick = await actions.queue('on B', { agent: 'codex', accountChoice: 'account-b' })
+  await publishedQueue(chat.host)
+  await chat.pass(20_000, reading(0, NOW + 20_000))
+  expect(await actions.resume()).toBe('done')
+  await eventually(() => expect(chat.current.dispatch).toHaveBeenCalledTimes(1))
+  expect(await chat.journal.queuedMessages.get(pick)).toMatchObject({ state: 'dispatched' })
+})
+
+it('lets a card for 9router leave the login it shares a folder with', async () => {
+  const chat = await relaunchedChat(RESET, { selectedAccount: '9router' })
+  const actions = queueActions(chat)
+  chat.setEnabled(false)
+  const pick = await actions.queue('on 9router', { agent: 'codex', accountChoice: '9router' })
+  expect(await actions.send(pick)).toBe('done')
+  await eventually(() => expect(chat.current.dispatch).toHaveBeenCalledTimes(1))
+})
+
+it('sends back to the limited account once a reading shows its quota is back', async () => {
+  const chat = await relaunchedChat(RESET, { selectedAccount: 'account-a' })
+  const { current } = chat
+  const actions = queueActions(chat)
+  chat.setEnabled(false)
+  const away = await actions.queue('on B', { agent: 'codex', accountChoice: 'account-b' })
+  const back = await actions.queue('back', { agent: 'codex', accountChoice: 'account-a' })
+  expect(await actions.send(away)).toBe('done')
+  expect(await actions.send(back)).toBe('done')
+  await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(1))
+  chat.at(20_000, reading(0, NOW + 20_000))
+  await current.settleAccepted(await current.handoffId(away), 'on-b')
+  await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(2))
+  expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-a')
+})
+
+it.each([
+  { accountChoice: 'account-a', monthlySpent: false },
+  { accountChoice: 'host', monthlySpent: false },
+  { accountChoice: 'account-a', monthlySpent: true }
+])(
+  'returns a card for the limited account, picked as $accountChoice, sent while the chat moves off it (another window spent: $monthlySpent)',
+  async ({ accountChoice, monthlySpent }) => {
+    const chat = await relaunchedChat(RESET, { selectedAccount: 'account-a' })
+    const { current, journal } = chat
+    const actions = queueActions(chat)
+    chat.setEnabled(false)
+    const away = await actions.queue('on B', { agent: 'codex', accountChoice: 'account-b' })
+    const back = await actions.queue('back', { agent: 'codex', accountChoice })
+    expect(await actions.send(away)).toBe('done')
+    expect(await actions.send(back)).toBe('done')
+    await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(1))
+    if (monthlySpent) {
+      const newer = reading(0, NOW + 20_000)
+      chat.at(20_000, { ...newer, monthly: reading(100, NOW).weekly })
+    }
+    await current.settleAccepted(await current.handoffId(away), 'on-b')
+
+    await eventually(async () =>
+      expect(await journal.queuedMessages.get(back)).toMatchObject({ state: 'returned' })
+    )
+    expect(current.dispatch).toHaveBeenCalledTimes(1)
+    expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-b')
+  }
+)
+
 it('refuses Resume until the reset, even with only a card for another provider waiting', async () => {
   const chat = await relaunchedChat()
   const actions = queueActions(chat)

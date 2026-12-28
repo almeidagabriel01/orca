@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { AppWindow, Box, ChevronDown, ChevronRight, Cpu, SquareTerminal } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { OutsideOrcaProcessGroup } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { OutsideOrcaProcessGroup } from '#shared/diagnostics/process-stats-types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { MetricPair, SECTION_TITLE_CLS } from './resource-usage-metrics'
 import { useHostSectionCollapsed } from './resource-host-section'

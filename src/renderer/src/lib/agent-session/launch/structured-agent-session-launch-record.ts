@@ -1,7 +1,4 @@
-import {
-  isCloudChatAgent,
-  type CloudChatAgent
-} from '../../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import { isCloudChatAgent, type CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { isAgentSessionOptions } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
 import { SendBodyStructure } from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'

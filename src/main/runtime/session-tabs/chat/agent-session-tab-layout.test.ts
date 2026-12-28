@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { openAgentSessionTab } from '../../../../shared/workspace-layout/commands/workspace-layout-content-commands'
-import type { LayoutContext } from '../../../../shared/workspace-layout/workspace-layout-command-types'
+import { openAgentSessionTab } from '#shared/workspace-layout/commands/workspace-layout-content-commands'
+import type { LayoutContext } from '#shared/workspace-layout/workspace-layout-command-types'
 import type {
   LayoutTab,
   WorkspaceLayout,
   WorkspaceLayoutModel
-} from '../../../../shared/workspace-layout/workspace-layout-model'
+} from '#shared/workspace-layout/workspace-layout-model'
 import { chatTabLayoutCommand } from './agent-session-tab-layout'
 
 const chat = (id: string, sessionId: string, agent: string): LayoutTab => ({

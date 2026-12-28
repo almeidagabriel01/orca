@@ -1,5 +1,5 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { AccountsPane } from './AccountsPane'
 
 // A host with Claude and Gemini only: no Codex, no agy, no Grok, Cursor, OpenCode or Devin.

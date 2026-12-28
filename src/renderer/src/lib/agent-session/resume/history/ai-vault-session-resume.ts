@@ -14,12 +14,12 @@ import type { AppState } from '@/store/types'
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { translate } from '@/i18n/i18n'
 import { getTranslatedExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import {
   aiVaultOtherMachineOfflineReason,
   aiVaultOtherMachineUnknownReason,
   resolveAiVaultOtherMachineOrigin
-} from '@/components/right-sidebar/ai-vault/session-actions/ai-vault-session-other-machine'
+} from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import type { Translate } from '@/i18n/use-translate'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { aiVaultResumeInSessionWorkspaceLabel } from './ai-vault-session-worktree-affordances'

@@ -7,7 +7,7 @@ import {
   handoffRowDetail
 } from '@/components/agent-session-continuation/HandoffEnvironmentField'
 import { isPickableHandoffDestination } from '@/lib/agent-session/launch/continuation/handoff-destinations'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { NativeChatHandOffTarget } from './use-native-chat-hand-off'
 
 /** "Continue on <host>" for each other host: opens the hand-off with that Environment preselected. */

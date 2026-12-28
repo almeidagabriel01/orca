@@ -1,8 +1,5 @@
-import type { HeavyQueuePeer } from '../../shared/diagnostics/heavy-job-move-types'
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../shared/diagnostics/process-stats-types'
+import type { HeavyQueuePeer } from '#shared/diagnostics/heavy-job-move-types'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 
 // Bounds for fields read from a script that may run on another machine.
 const MAX_ARGV = 256

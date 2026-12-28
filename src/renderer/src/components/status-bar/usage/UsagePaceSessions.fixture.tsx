@@ -1,11 +1,11 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
-import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
+import type { StatusBarUsageMode } from '#shared/status-bar/status-bar-usage-mode'
 import { NotificationsPane } from '../../settings/notifications/NotificationsPane'
 import type {
   ProviderRateLimits,
   RateLimitWindow
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { ProviderSegment } from './StatusBarProviderSegment'
 import { buildUsageRowChips, type UsageRowChip } from '../composition/status-bar-usage-chips'
 import {

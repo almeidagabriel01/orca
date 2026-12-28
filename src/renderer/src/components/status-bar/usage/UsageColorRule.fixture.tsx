@@ -1,6 +1,6 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { UsageColorRuleSetting } from '../../settings/appearance/UsageColorRuleSetting'
 import { ProviderSegment } from './StatusBarProviderSegment'
 import { ProviderPanel } from './provider-usage-panel'

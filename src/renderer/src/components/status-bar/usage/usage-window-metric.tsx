@@ -3,9 +3,9 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type {
   ProviderRateLimits,
   RateLimitWindow
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import { isGroupedUsagePool } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
+import type { UsagePercentageDisplay } from '#shared/agent-usage/display/usage-percentage-display'
+import { isGroupedUsagePool } from '#shared/agent-usage/display/grouped-usage-pool'
 import type { UsageSection } from './usage-headline-sections'
 import { formatLocalizedResetDuration } from './usage-reset-caption'
 import { formatScopedUsageTitle } from './usage-percentage-label'

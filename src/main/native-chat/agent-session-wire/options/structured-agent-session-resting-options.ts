@@ -15,7 +15,7 @@ import {
   structuredAgentSessionOptionModels,
   type StructuredAgentSessionRestingOptions as RestingOptions
 } from './structured-agent-session-option-models'
-import { compatibleAgentModel } from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
+import { compatibleAgentModel } from '#shared/agent-session/options/model-catalog/agent-model-compatibility'
 
 /** What the asking client takes: whether it reads an answer that names no model. */
 export type StructuredAgentSessionOptionsReader = { readsWithoutModel: boolean; deadline?: number }

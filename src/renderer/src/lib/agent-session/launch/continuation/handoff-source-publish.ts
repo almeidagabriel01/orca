@@ -1,6 +1,6 @@
 import { runtimeTargetForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
-import { requireGitOwnerTarget } from '@/components/right-sidebar/source-control/sync/worktree-git-owner-target'
+import { UNRESOLVED_GIT_HOST_ERROR } from '@/store/slices/editor/git/git-operation-target'
 import type { RuntimeGitContext } from '@/runtime/source-control/git/runtime-git-client-context'
 import {
   commitRuntimeGit,
@@ -9,7 +9,7 @@ import {
 } from '@/runtime/source-control/git/runtime-git-sync-client'
 import { stageRuntimeGitWorktreeScope } from '@/runtime/source-control/git/runtime-git-working-tree-client'
 import { useAppStore } from '@/store/index'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 
 export type HandoffGitResult = { ok: true } | { ok: false; reason: string }
 
@@ -27,8 +27,11 @@ export function handoffGitContext(
     workspaceId: worktreeId,
     ...(executionHostId ? { hostId: executionHostId } : {})
   })
+  if (!target) {
+    throw new Error(UNRESOLVED_GIT_HOST_ERROR)
+  }
   return {
-    target: requireGitOwnerTarget(target),
+    target,
     worktreeId,
     worktreePath: worktree.path,
     connectionId: getConnectionId(worktreeId) ?? undefined

@@ -3,8 +3,8 @@ import {
   namedClaudeAccounts,
   namedCodexAccounts
 } from '../../../component-fixtures/fixture-account-names'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
-import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
+import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '#shared/agent-accounts/managed-account-display-names'
 import type { AccountsPaneSectionModel } from './accounts-pane-types'
 import { renamingAccountKey } from './account-rename-runner'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'

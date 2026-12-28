@@ -1,13 +1,13 @@
 import type { AppState } from '@/store/types'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
-import { getProjectIdentityKey } from '../../../../../../shared/project/host-setup/project-host-setup-projection'
+import type { Repo } from '#shared/repository/repo-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { getProjectIdentityKey } from '#shared/project/host-setup/project-host-setup-projection'
 import { useAppStore } from '@/store'
 import {
   DUPLICATE_PAIRED_SERVER_ENVIRONMENTS,
   DUPLICATE_PAIRED_SERVER_STATUS,
   FULL_SSH_CONFIG_TARGET_LABELS
-} from '../../../../../../shared/execution-host/__fixtures__/full-ssh-config-hosts'
+} from '#shared/execution-host/__fixtures__/full-ssh-config-hosts'
 
 const remote = {
   canonicalKey: 'github.com/example/app',

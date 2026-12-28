@@ -3,7 +3,7 @@ import type { NewChatTabPerson } from '../../../../../bots/team-share/teammate-r
 import { withCreateTabPerson, type ChatAuthor } from './structured-agent-session-create-tab-person'
 import type { StructuredSessionSurface } from '../../../../agent-session/lifecycle/structured-agent-session-close'
 import { structuredAgentSessionTabId } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
-import { structuredCreateOptions } from '../../../../../../shared/native-chat/input/session-options/native-chat-structured-create-options'
+import { structuredCreateOptions } from '#shared/native-chat/input/session-options/native-chat-structured-create-options'
 // Resolve the host launch identity, then commit an at-rest create or the compatible acquired path.
 
 import { assertAgentPromptRequestActive } from '../../../../terminal/input/agent-prompt-signals'

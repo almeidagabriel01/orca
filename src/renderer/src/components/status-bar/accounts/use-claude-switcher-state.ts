@@ -4,7 +4,7 @@ import {
   getClaudeAccountSettings,
   getClaudeAccountRosterSyncKey,
   getClaudeAccountSyncKey
-} from './provider-account-sync-key'
+} from '@/runtime/provider-accounts/observations/provider-account-sync-key'
 
 export function useClaudeSwitcherState(
   chatAction: ChatAccountAction | undefined,

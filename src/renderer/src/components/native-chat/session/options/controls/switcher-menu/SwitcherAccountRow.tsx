@@ -7,8 +7,8 @@ import { useUsageColorRule } from '@/components/status-bar/usage/use-usage-color
 import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { getUsageSeverity } from '../../../../../../../../shared/agent-usage/pace/usage-pace'
-import { normalizeUsagePercentageDisplay } from '../../../../../../../../shared/agent-usage/display/usage-percentage-display'
+import { getUsageSeverity } from '#shared/agent-usage/pace/usage-pace'
+import { normalizeUsagePercentageDisplay } from '#shared/agent-usage/display/usage-percentage-display'
 import type {
   SwitchRow,
   SwitchRowUsage

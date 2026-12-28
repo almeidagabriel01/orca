@@ -1,7 +1,7 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { buildHandoffDestinations } from '@/lib/agent-session/launch/continuation/handoff-destinations'
 import type { ProjectHostSetupOption } from '@/lib/workspace/creation/project-host-setup-options'
-import type { Worktree } from '../../../../shared/worktree/types'
+import type { Worktree } from '#shared/worktree/types'
 import { HandoffEnvironmentField } from './HandoffEnvironmentField'
 import type { HandoffDestinationCreation } from './use-handoff-environment'
 

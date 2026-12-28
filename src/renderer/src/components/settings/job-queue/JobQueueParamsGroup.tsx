@@ -11,7 +11,7 @@ import {
   type ParamDef,
   type ParamGroupId,
   type ParamValue
-} from '../../../../../shared/job-scheduler/vps-heavy-params'
+} from '#shared/job-scheduler/vps-heavy-params'
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { LinesRow, TextRow } from './JobQueueSettingsFields'

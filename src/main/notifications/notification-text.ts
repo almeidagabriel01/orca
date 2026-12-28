@@ -1,5 +1,5 @@
-import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
-import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
+import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
+import { sliceAtCodeUnitLimit } from '#shared/text/surrogate-safe-text-slice'
 
 // Fill after translating: headless, pre-init and wrapped translators only map keys to templates.
 export function fillNotificationPlaceholders(

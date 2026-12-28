@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SCHEDULER_SETTINGS } from '../../shared/job-scheduler/job-scheduler-types'
+import { DEFAULT_SCHEDULER_SETTINGS } from '#shared/job-scheduler/job-scheduler-types'
 import {
   mirrorBrakeSettings,
   patchNative,

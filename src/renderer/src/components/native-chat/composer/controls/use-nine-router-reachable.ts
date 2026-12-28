@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
-import { NINE_ROUTER_BASE_URL } from '../../../../../../shared/nine-router/nine-router-contract'
+import { NINE_ROUTER_BASE_URL } from '#shared/nine-router/nine-router-contract'
 
 /** True/false once 127.0.0.1:20128 answers (or not); null while the first probe runs. Never sends the key. */
 export function useNineRouterReachable(): boolean | null {

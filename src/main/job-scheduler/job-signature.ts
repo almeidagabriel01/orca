@@ -1,4 +1,4 @@
-import type { JobSignature } from '../../shared/job-scheduler/job-scheduler-types'
+import type { JobSignature } from '#shared/job-scheduler/job-scheduler-types'
 
 const SHELL_WRAPPERS = new Set(['sh', 'bash', 'zsh', 'env', 'nice', 'time', 'nohup', 'timeout'])
 // Flags voláteis: valem só para uma execução (porta, pid, arquivo temporário, semente).

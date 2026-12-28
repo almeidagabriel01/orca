@@ -5,14 +5,17 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { emptyCodexAccountsState } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import { useProviderAccountList } from './use-provider-account-list'
+import { useProviderAccountList } from '@/runtime/provider-accounts/observations/use-provider-account-list'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   getWindowsTerminalCapabilityOwnerKey,
   useWindowsTerminalCapabilities
 } from '@/runtime/hosts/capabilities/windows-terminal-capabilities'
 import { getOwnerAccountRows } from './owner-account-rows'
-import { getCodexAccountSyncKey, getCodexSwitcherSettings } from './provider-account-sync-key'
+import {
+  getCodexAccountSyncKey,
+  getCodexSwitcherSettings
+} from '@/runtime/provider-accounts/observations/provider-account-sync-key'
 import {
   getCodexStatusRuntimeKey,
   getStatusBarPreferredWslDistro,

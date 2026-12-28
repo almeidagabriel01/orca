@@ -1,17 +1,17 @@
+import type { ClaudeAccountSettings } from '@/runtime/provider-accounts/observations/provider-account-sync-key'
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
-import { resolveAccountName } from '../../../../../shared/agent-accounts/account-names'
-import { managedAccountIdentity } from '../../../../../shared/agent-accounts/account-name-identity'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { resolveAccountName } from '#shared/agent-accounts/account-names'
+import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
 import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
   claudeAccountIdentityKey,
   claudeAccountDistroKey
 } from '../../../../../shared/claude-account-identity'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
-import { accountAliasGroups } from '../../../../../shared/agent-accounts/account-aliases'
+import { accountAliasGroups } from '#shared/agent-accounts/account-aliases'
 import { translate } from '@/i18n/i18n'
 import {
   getClaudeAccountOrganizationLabel,
@@ -224,14 +224,6 @@ export function buildClaudeStatusSwitchGroups(
 
   return groups
 }
-
-export type ClaudeAccountSettings = Pick<
-  GlobalSettings,
-  | 'claudeManagedAccounts'
-  | 'activeClaudeManagedAccountIdsByRuntime'
-  | 'activeClaudeManagedAccountId'
-  | 'accountNames'
->
 
 function getClaudeStatusAccountsFromSettings(
   settings: ClaudeAccountSettings | null | undefined,

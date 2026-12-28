@@ -11,7 +11,7 @@ import {
   readAccountsRosterRevision
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-usage-updates'
 import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import { NINE_ROUTER_UNREACHABLE } from '../../../../../shared/nine-router/nine-router-contract'
+import { NINE_ROUTER_UNREACHABLE } from '#shared/nine-router/nine-router-contract'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { RuntimeRpcCallError } from '../../../runtime/rpc/calls/runtime-rpc-result'
 import {

@@ -14,7 +14,7 @@ import { formatBareUsagePercentage } from './usage-percentage-label'
 import { usageBarClass } from './usage-health-tone'
 import { SEVERITY_TEXT_CLASS } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
-import { getUsageSeverity } from '../../../../../shared/agent-usage/pace/usage-pace'
+import { getUsageSeverity } from '#shared/agent-usage/pace/usage-pace'
 import { appStoreActions } from '@/store/actions'
 
 /**

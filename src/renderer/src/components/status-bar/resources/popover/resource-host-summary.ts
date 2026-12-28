@@ -1,8 +1,5 @@
-import type {
-  UsageValues,
-  WorktreeMemory
-} from '../../../../../../shared/diagnostics/process-stats-types'
-import type { PtyListedSession } from '../../../../../../shared/terminal/pty/lifecycle/pty-listed-session'
+import type { UsageValues, WorktreeMemory } from '#shared/diagnostics/process-stats-types'
+import type { PtyListedSession } from '#shared/terminal/pty/lifecycle/pty-listed-session'
 import {
   parseHostMachineTotals,
   type HostMachineTotals

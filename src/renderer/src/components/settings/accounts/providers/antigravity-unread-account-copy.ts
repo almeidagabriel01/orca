@@ -1,5 +1,5 @@
 import type { Translate } from '@/i18n/use-translate'
-import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 
 /** Title and detail for a signed-in agy whose keychain can't be read: the last verified login
  *  stands in when one is known. */

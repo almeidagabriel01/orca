@@ -11,7 +11,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { GripVertical } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
+import { isNativeQueuePid } from '#shared/job-scheduler/queue-job-types'
 import type { HeavyQueueRow } from './resource-heavy-queue-view'
 import type { QueueRowDrag } from './resource-heavy-queue-row'
 

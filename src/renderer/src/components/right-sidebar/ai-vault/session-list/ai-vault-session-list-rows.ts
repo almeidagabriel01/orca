@@ -1,4 +1,4 @@
-import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 import type { AiVaultSessionRowChatActions } from '../session-actions/ai-vault-session-chat-action'
 import type { AiVaultResumeHere } from '../session-actions/ai-vault-session-resume-here'
 import type { AiVaultListRow } from './AiVaultVirtualRow'

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import type { ClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-router'
 import { installClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import type { AgentSessionAgentSwitch } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
@@ -10,12 +10,12 @@ import {
   agentSwitchMarker,
   prepareAgentSwitchHandoff
 } from './structured-agent-session-agent-switch-handoff'
-import type { AccountNames } from '../../../../shared/agent-accounts/account-names'
+import type { AccountNames } from '#shared/agent-accounts/account-names'
 import {
   agentSessionHasOlderTranscript,
   agentSessionTranscriptRows,
   latestAgentSessionContextClearSequence
-} from '../../../../shared/agent-session/conversation-context/agent-session-context-clear'
+} from '#shared/agent-session/conversation-context/agent-session-context-clear'
 
 const SAVED = { id: 'saved-b', email: 'b@example.com' }
 const SYSTEM_EMAIL = 'system@example.com'

@@ -2,8 +2,8 @@ import {
   agentLaunchQuotingShell,
   remoteExecutionPlatform,
   type AgentLaunchRuntime
-} from '../../../../shared/agent-launch/startup/agent-launch-runtime'
-import { resolveStartupShell } from '../../../../shared/agent-launch/startup/tui-agent-startup-shell'
+} from '#shared/agent-launch/startup/agent-launch-runtime'
+import { resolveStartupShell } from '#shared/agent-launch/startup/tui-agent-startup-shell'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import { resolveLocalLaunchRuntime } from './agent-launch-scope-runtime'

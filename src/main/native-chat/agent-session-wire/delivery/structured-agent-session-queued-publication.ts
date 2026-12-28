@@ -18,6 +18,10 @@ import {
   type DerivedQueuePause
 } from '../../agent-session-journal/queued-messages/queued-message-pause'
 import { queueBatchRevision } from '../../agent-session-journal/queued-messages/queue-batch-revision'
+import {
+  limitedAccountPicks,
+  type LimitedAccountHost
+} from './structured-agent-session-limited-account'
 import type { StructuredQueueGateInput } from './structured-agent-session-queued-gate'
 import {
   markLimitHeld,
@@ -44,10 +48,15 @@ export type QueuePublication = {
 }
 
 /** Null: live authority no longer matches the work the gate was asked to read at. */
-type QueueSendGate = (journal: AgentSessionJournal) => Promise<
+type QueueSendGate = (
+  journal: AgentSessionJournal,
+  cards?: readonly QueuedMessageRow[]
+) => Promise<
   | (StructuredQueueGateInput & {
       state: ReturnType<StructuredAgentSessionObservedWork['queueState']>
       selected: QueuedMessageRow | null
+      /** Account choices that name the account a usage limit stopped. */
+      limitedAccounts?: ReadonlySet<string>
     })
   | null
 >
@@ -55,13 +64,22 @@ type QueueSendGate = (journal: AgentSessionJournal) => Promise<
 export function structuredQueueSendGate(
   host: StructuredAgentSessionCurrentWorkHost & {
     store: Pick<AgentSessionRecordStore, 'getRecord'>
+    accounts?: LimitedAccountHost['deps']
   },
   sessionId: string,
   now: () => number,
   resolved?: StructuredAgentSessionObservedWork
 ): QueueSendGate {
-  return async (journal) => {
+  return async (journal, cards = []) => {
     const at = now()
+    const limitedAccounts = host.accounts
+      ? await limitedAccountPicks(
+          { deps: host.accounts, now },
+          host.store.getRecord(sessionId),
+          journal,
+          cards.map(({ targetSelection }) => targetSelection)
+        )
+      : undefined
     // One attempt, at the resolved frame's own authority when there is one.
     const answer = await journal.queuedMessages.pickWithCustody(
       (facts) =>
@@ -85,7 +103,8 @@ export function structuredQueueSendGate(
       authority: captureHostStructuredAgentSessionWork(host, sessionId, journal),
       work,
       state: work.queueState(),
-      selected: answer.queue.card
+      selected: answer.queue.card,
+      limitedAccounts
     }
   }
 }
@@ -248,11 +267,15 @@ const accountMemos = new WeakMap<
 >()
 
 /** Marks the waiting cards for another account of the chat's agent; the same answer keeps one list. */
-function markLeavingAccount(memo: ListMemo, record: AgentSessionRecord | null): ListMemo {
+function markLeavingAccount(
+  memo: ListMemo,
+  record: AgentSessionRecord | null,
+  limitedAccounts: ReadonlySet<string> = new Set()
+): ListMemo {
   if (!record || !isAgentSessionProviderSwitchReleased()) {
     return memo
   }
-  const account = `${record.provider}:${record.accountChoice ?? ''}`
+  const account = [record.provider, record.accountChoice, ...limitedAccounts].join(':')
   let marked = accountMemos.get(memo.list)
   if (marked?.account !== account) {
     const leaving = new Set(
@@ -261,7 +284,8 @@ function markLeavingAccount(memo: ListMemo, record: AgentSessionRecord | null): 
           (row) =>
             row.state === 'waiting' &&
             row.body.command === undefined &&
-            targetMovesAccount(record, row.targetSelection)
+            targetMovesAccount(record, row.targetSelection) &&
+            !limitedAccounts.has(row.targetSelection?.accountChoice ?? '')
         )
         .map((row) => row.messageId)
     )
@@ -297,7 +321,7 @@ export async function readQueuePublication(
     const personal = { queue: { cards: new Map(cardRows.map((row) => [row.messageId, row])) } }
     const limitCut = await queuePauseUsageLimitCut(journal, pauses, cardRows)
     // The input order indexes pending sends, so a held queue never rescans history.
-    const input = await gate(journal)
+    const input = await gate(journal, cardRows)
     if (!input) {
       return null
     }
@@ -329,7 +353,7 @@ export async function readQueuePublication(
         : journal.queuedMessages.editLeases.hasActiveLease()
           ? 'editing'
           : undefined
-    const memo = markLeavingAccount(published, record)
+    const memo = markLeavingAccount(published, record, input.limitedAccounts)
     const list = publishBatchBlock(memo, resumable !== null && !limitOnly, record, batchBlock)
     const queuedMessages = limitOnly && shown ? markLimitHeld(list, batchSourceLists) : list
     const previous = publications.get(journal)

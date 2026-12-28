@@ -1,5 +1,6 @@
 // Bot items: what a bot is doing for its owner and what it needs from them. One list per host; each
 // item belongs to one bot and one of its chats. The host's store is the truth; this is the wire shape.
+import { CLOUD_OPTION_LIMITS } from '../../agent-launch/cloud/cloud-run-contract'
 import type { BotItemCommentMail } from './bot-item-comment-wait'
 import type { AutomationLabelTrigger } from '../../automations/automation-wait-label'
 import type { BotItemDescriptionFields } from './bot-item-description-snippet'
@@ -62,10 +63,9 @@ export const BOT_ITEM_WRITE_METHOD_NAMES = [
 export const BOT_ITEM_READ_METHOD_NAMES = ['bots.items.list', 'bots.items.show'] as const
 
 export const BOT_ITEM_ASK_LIMITS = {
+  ...CLOUD_OPTION_LIMITS,
   questions: 5,
-  options: 8,
   prompt: 500,
-  label: 150,
   detail: 500
 } as const
 

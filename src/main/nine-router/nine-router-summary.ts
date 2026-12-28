@@ -2,7 +2,7 @@ import type {
   NineRouterAccount,
   NineRouterAccountStatus,
   NineRouterAccountWindow
-} from '../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 
 export type NineRouterSummary = {
   accounts: NineRouterAccount[]

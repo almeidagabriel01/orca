@@ -8,12 +8,9 @@ import type {
   HeavyJobTargetCheck,
   HeavyJobTargetRequest,
   HeavyQueuePeer
-} from '../../../../../../shared/diagnostics/heavy-job-move-types'
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../../../../../shared/diagnostics/process-stats-types'
-import { hasErrorCode } from '../../../../../../shared/errors/errno-code'
+} from '#shared/diagnostics/heavy-job-move-types'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
+import { hasErrorCode } from '#shared/errors/errno-code'
 import { callHeavyQueueAction } from './resource-heavy-queue-actions'
 
 const SOURCE_TIMEOUT_MS = 15_000

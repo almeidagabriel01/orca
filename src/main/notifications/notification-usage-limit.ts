@@ -1,5 +1,5 @@
-import { formatUsageLimitResetClock } from '../../shared/agent-session/failures/agent-session-usage-limit'
-import type { NotificationDispatchRequest } from '../../shared/notifications/notification-settings-types'
+import { formatUsageLimitResetClock } from '#shared/agent-session/failures/agent-session-usage-limit'
+import type { NotificationDispatchRequest } from '#shared/notifications/notification-settings-types'
 import {
   fillNotificationPlaceholders,
   formatNotificationAgentLabel,

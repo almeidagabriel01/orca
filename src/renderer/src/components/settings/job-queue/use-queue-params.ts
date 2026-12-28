@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { queueTargetFor } from '@/components/status-bar/resources/popover/queue-offload-state'
-import type { ParamValue } from '../../../../../shared/job-scheduler/vps-heavy-params'
+import type { ParamValue } from '#shared/job-scheduler/vps-heavy-params'
 
 const RPC_TIMEOUT_MS = 8_000
 

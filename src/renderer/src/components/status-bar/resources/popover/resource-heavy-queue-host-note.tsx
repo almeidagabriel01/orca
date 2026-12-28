@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { HeavyCommandJob } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob } from '#shared/diagnostics/process-stats-types'
 import { heavyJobBlockersText } from './resource-heavy-job-move'
 import { useHeavyJobRouteNote } from './resource-heavy-job-route'
 

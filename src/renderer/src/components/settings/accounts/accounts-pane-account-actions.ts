@@ -8,7 +8,7 @@ import type {
 } from '../../../../../shared/agent-accounts/managed-account-types'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { toast } from 'sonner'
-import { getSystemDefaultDisplayName } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { getSystemDefaultDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import { translate } from '@/i18n/i18n'
 import * as signInRetry from '@/lib/provider-accounts/sign-in-retry-toast'
 import {

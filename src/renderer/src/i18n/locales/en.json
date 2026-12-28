@@ -38201,7 +38201,7 @@
         },
         "deliveryPauseRx": {
           "label": "Pause for a priority job (regex)",
-          "description": "Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off."
+          "description": "Renders, voice jobs, rehearsals and tests with no deadline that match are paused while a --priority job waits for room. Empty turns it off."
         },
         "deliveryPauseS": {
           "label": "Longest pause for priority jobs",

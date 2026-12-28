@@ -10,7 +10,10 @@ Estado em pasta temporária; nunca toca a fila real.
 --night FROM,TO (epoch): repete a janela inteira, sem descarte nem jitter, chegada = queuedAt real. Estimativa pelo estimate() do script sobre o histórico com t < chegada.
 Trabalho sem disputa = mediana de cpu×durationS das execuções rc 0 anteriores da família (senão projeto+prefixo; senão a própria linha; falha ou corte usa o menor dos dois).
 Job sensível a tempo (--sensitive-rx, ou tune sensitiveRx do script) perde mais trabalho útil com a demanda acima dos núcleos (--thrash-sensitive).
-Grava fake-cpu, fake-load (carga de 1 min ≈ demanda total; --no-fake-load desliga) e fake-brake.json. overrun_pass roda de verdade; brake_pass não (pausaria pids reais)."""
+Grava fake-cpu, fake-load (carga de 1 min ≈ demanda total; --no-fake-load desliga) e fake-brake.json. overrun_pass roda de verdade; brake_pass não (pausaria pids reais).
+--quota: roda também o cpu_cap_pass; o job com cota não toma mais que ela, e quem é liberado passa um passo em "orca" (a espera da vaga do Orca) antes de começar. A média móvel da CPU (cpuAvgS) vale na admissão e na cota.
+Não modela: a PSI que a própria cota cria, a faixa rápida, cota que falha. Mudança em cpuFreeCores, admitPsi ou slow* não se prova aqui.
+--base N|arquivo: núcleos ocupados por quem é de fora da fila, constantes ou [[epoch, núcleos], ...] em JSON. Linha do histórico com "startedAt" antes de FROM e "simRunning": true já começa rodando."""
 import argparse, collections, json, math, os, random, statistics, sys, tempfile, types
 import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 from pathlib import Path
@@ -34,9 +37,11 @@ ap.add_argument("--sensitive-rx", default=r"e2e|playwright|emulat|maestro|fuma[c
 ap.add_argument("--thrash-sensitive", type=float, default=0.0, help="perda extra do job sensível: eficiência ×1/(1+x×(demanda total/núcleos−1))")
 ap.add_argument("--no-fake-load", action="store_true", help="não grava fake-load (o script antigo troca a PSI de fake-brake.json pela carga)")
 ap.add_argument("--table", action="store_true", help="tabela por job da 1ª semente no stderr")
+ap.add_argument("--quota", action="store_true"); ap.add_argument("--base", default="0")
 A = ap.parse_args()
 NIGHT = tuple(map(int, A.night.split(","))) if A.night else None
 RAMP, ROWS = 45.0, []
+BASE = json.loads(Path(A.base).read_text()) if os.path.exists(A.base) else [[0, float(A.base)]]
 for l in open(A.history):
     try: r = json.loads(l)
     except ValueError: continue
@@ -65,7 +70,8 @@ def run_once(seed):
     hist = collections.defaultdict(list)  # chave da família -> linhas anteriores (estimativa como no replay.py)
     for r in ROWS:
         if r["queuedAt"] < T0: hist[g["family_key"](r["k"])].append(r)
-    pend = [r for r in ROWS if T0 <= r["queuedAt"] < T1 and (NIGHT or rnd.random() < 0.9)]
+    ROWS_ON = [r for r in ROWS if NIGHT and r.get("simRunning")]
+    pend = [r for r in ROWS if not r.get("simRunning") and T0 <= r["queuedAt"] < T1 and (NIGHT or rnd.random() < 0.9)]
     fkey = __import__("functools").lru_cache(None)(g["family_key"]); fpre = __import__("functools").lru_cache(None)(lambda k: g["family_prefix"](fkey(k)))
     def night_work(r):  # trabalho sem disputa (núcleo-s) e de onde veio
         fk, pre = fkey(r["k"]), (r.get("proj"), fpre(r["k"]))
@@ -92,8 +98,14 @@ def run_once(seed):
         jobs[pid] = {"pid": int(pid), "status": "waiting", "sched": g["SCHED"], "command": r["k"], "cwd": "/" + (r.get("proj") or ""), "argv": [], "queuedAt": at,
                      "_cpu": max(0.05, want(r) * mult), "_work": work, "_work0": work, "_src": (src, nsrc), "_sens": bool(srx.search(r["k"])), "_mem": min(r["memMB"], int(A.gb * 600)), "_row": r}
     arrive.sort(key=lambda x: x[0])
+    for i, r in enumerate(ROWS_ON):
+        pid = str(900001 + i); jobs[pid] = {"pid": int(pid), "status": "running", "sched": g["SCHED"], "command": r["k"], "cwd": "/" + (r.get("proj") or ""), "argv": [], "queuedAt": r["queuedAt"], "startedAt": r["startedAt"], "rssMB": r["memMB"],
+            "est": r["est"], "cpuNow": r["cpu"], "cpuS": r["cpu"] * (T0 - r["startedAt"]), "_cpu": r["cpu"], "_work": r["cpu"] * r["durationS"], "_work0": r["cpu"] * r["durationS"], "_src": ("propria", 0), "_sens": False, "_mem": r["memMB"], "_row": r}
     g["load"] = lambda p: jobs.get(str(p))
-    waiting, run, ai, psi, done, waits, win = [], [], 0, 0.0, 0, [], 0
+    waiting, run, ai, psi, done, waits, win = [], [j for j in jobs.values() if j["status"] == "running"], 0, 0.0, 0, [], 0
+    busy = ew = 0.0
+    if A.quota:
+        g.update(alive=lambda p: True, is_wrapper=lambda p: True, set_quota=lambda d, cores: True, save_job=lambda d: None, cpu_real=lambda: max(busy, ew), cpu_free=lambda: (A.ncpu - max(busy, ew), A.ncpu - min(busy, ew)), fast_waiters=lambda: [], screen_job=lambda d: "playwright" in d["command"], prio_for=lambda cwd: None)
     tend = T0 + A.hours * 3600 / A.compress  # fim das chegadas: vazão sem a cauda final
     over = {1.0: 0, 1.25: 0}; peak = ticks = 0; util = utilT = 0; dt = A.dt; pidx = {}
     lvl = lambda spec: rnd.uniform(*map(float, spec.split(",")))
@@ -106,7 +118,8 @@ def run_once(seed):
                 d["_fcpu"] = float((state / "fake-cpu").read_text()) if (state / "fake-cpu").exists() else 0.0
             else: d["est"] = g["estimate_family"]({"command": r["k"], "cwd": d["cwd"]}, list(hist[g["family_key"](r["k"])]), [])
             waiting.insert(g["cost_slot"](waiting, d["est"]["durationS"]), pid)
-        dem = sum(j["_cpu"] * min(1.0, (clock[0] - j["startedAt"]) / RAMP) for j in run)
+        ask = lambda j: min(j["_cpu"] * min(1.0, (clock[0] - j["startedAt"]) / RAMP), j.get("cpuCap") or 1e9)
+        dem = sum(map(ask, run))
         if A.outside:
             if int(clock[0] - T0) % 600 < dt: ci, ag = (1.0 if rnd.random() < A.ci_off else lvl(A.ci)), lvl(A.agents)
             u0 = ag + A.app
@@ -118,11 +131,13 @@ def run_once(seed):
             tot = ci + u0 + dem; psi_now = 100 * max(0.0, 1 - A.ncpu / tot)
             qover += dt * (dem > 1.25 * q_got) if run or waiting else 0
         else:
-            frac, eff = (min(1.0, A.ncpu / dem) if dem else 1.0), 1 / (1 + A.thrash * max(0.0, dem / A.ncpu - 1))
-            busy = min(A.ncpu, dem); psi_now = min(100, max(0, 100 * (dem / A.ncpu - 0.7) / 0.4)); tot = dem
+            tot = dem + next((c for t, c in reversed(BASE) if t <= clock[0]), BASE[0][1])
+            frac, eff = (min(1.0, A.ncpu / tot) if tot else 1.0), 1 / (1 + A.thrash * max(0.0, tot / A.ncpu - 1))
+            busy = min(A.ncpu, tot); psi_now = min(100, max(0, 100 * (tot / A.ncpu - 0.7) / 0.4))
+        ew = busy if clock[0] == T0 else ew + (busy - ew) * (1 - math.exp(-dt / g["tune"]("cpuAvgS")))
         sens = 1 / (1 + A.thrash_sensitive * max(0.0, tot / A.ncpu - 1))
         for j in run:  # modo noite: cpuNow é a CPU recebida; o trabalho útil desce recebido × eficiência
-            got = j["_cpu"] * min(1.0, (clock[0] - j["startedAt"]) / RAMP) * frac; e_ = eff * (sens if j["_sens"] else 1.0)
+            got = ask(j) * frac; e_ = eff * (sens if j["_sens"] else 1.0)
             j["cpuNow"] = round(got if NIGHT else got * eff, 2); j["_work"] -= got * e_ * dt; j["cpuS"] = j.get("cpuS", 0) + j["cpuNow"] * dt
         qcpu += sum(j["cpuNow"] for j in run) * dt
         psi += (psi_now - psi) * (1 - math.exp(-dt / 10)); psisum += psi * dt
@@ -137,9 +152,13 @@ def run_once(seed):
         g["running_jobs"] = lambda: run
         g["slow_pass"](clock[0])
         if NIGHT: g["read_order"] = lambda: list(waiting); g["overrun_pass"](clock[0])
+        if A.quota: g["read_order"] = lambda: list(waiting); g["cpu_cap_pass"](clock[0])
         out = g["admit_walk"](list(waiting), lambda p: False, run=list(run))[0]
-        for p in [p for p in waiting if out.get(p, 0) is None]:
-            d = jobs[p]; d.update(status="running", startedAt=clock[0], rssMB=d["_mem"], cpuNow=0.0, cpuS=0.0, _fcpuStart=float((state / "fake-cpu").read_text())); waiting.remove(p); run.append(d); waits.append(clock[0] - d["queuedAt"])
+        for p in list(waiting):
+            d, was, free = jobs[p], jobs[p].get("lastWait"), out.get(p, 0) is None
+            if A.quota: d["lastWait"] = "orca" if free else (out.get(p) or {}).get("code", "order")
+            if not free or A.quota and was != "orca": continue
+            d.update(status="running", startedAt=clock[0], rssMB=d["_mem"], cpuNow=0.0, cpuS=0.0, _fcpuStart=float((state / "fake-cpu").read_text())); waiting.remove(p); run.append(d); waits.append(clock[0] - d["queuedAt"])
         clock[0] += dt
         for j in [j for j in run if j["_work"] <= 0]:
             run.remove(j); j["endAt"] = clock[0]; turn.append(clock[0] - j["queuedAt"]); done += 1; win += clock[0] <= tend; r = dict(j["_row"]); hist[g["family_key"](r["k"])].append(r)
@@ -153,7 +172,8 @@ def run_once(seed):
         for j in sorted(jobs.values(), key=lambda j: j["queuedAt"]):
             r = j["_row"]; end = j.get("endAt")
             rows.append({"pid": j["pid"], "origPid": r.get("pid"), "sens": j["_sens"], "arrive": hm(j["queuedAt"]), "start": hm(j.get("startedAt")), "end": hm(end),
-                         "turnMin": round((end - j["queuedAt"]) / 60, 1) if end else None, "coreMin": round(j.get("cpuS", 0) / 60, 1), "workMin": round(j["_work0"] / 60, 1), "workSrc": j["_src"],
+                         "turnMin": round((end - j["queuedAt"]) / 60, 1) if end else None,
+                         "waitMin": round((j["startedAt"] - j["queuedAt"]) / 60, 1) if j.get("startedAt") else None, "coreMin": round(j.get("cpuS", 0) / 60, 1), "workMin": round(j["_work0"] / 60, 1), "workSrc": j["_src"],
                          "est": {k: j["est"].get(k) for k in ("cpu", "durationS", "samples")}, "realEst": {k: (r.get("est") or {}).get(k) for k in ("cpu", "durationS", "samples")},
                          "fakeCpuAtArrive": j.get("_fcpu"), "fakeCpuAtStart": j.get("_fcpuStart"), "realTurnMin": round((r["t"] - r["queuedAt"]) / 60, 1), "realCoreMin": round(r["cpu"] * r["durationS"] / 60, 1), "rc": r.get("rc"),
                          "key": r["k"].replace("\n", " ")[:60]})

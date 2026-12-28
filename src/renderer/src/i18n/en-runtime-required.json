@@ -4083,7 +4083,7 @@
           "label": "Dedupe commands run from a terminal"
         },
         "deliveryPauseRx": {
-          "description": "Renders and rehearsals that match are paused while a --priority job waits for room. Empty turns it off.",
+          "description": "Renders, voice jobs, rehearsals and tests with no deadline that match are paused while a --priority job waits for room. Empty turns it off.",
           "label": "Pause for a priority job (regex)"
         },
         "deliveryPauseS": {

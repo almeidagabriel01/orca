@@ -15,6 +15,7 @@ exec python3 "$0" "$@"
 # Estado de cada job: ~/.cache/vps-heavy/jobs/<pid>.json (lido pelo Orca e pelo status).
 # Ordem de espera: ~/.cache/vps-heavy/order (um pid por linha), sempre sob control.lock.
 import calendar, datetime, fcntl, functools, glob, hashlib, io, itertools, json, math, os, re, shlex, shutil, signal, socket, subprocess, sys, tarfile, tempfile, threading, time
+from pathlib import Path
 
 HOME = os.path.expanduser("~")
 # HEAVY_STATE_DIR (testes): todo o estado e a config (config/slots, config/peers) ficam nele, longe da fila real.
@@ -2303,7 +2304,7 @@ TUNE_DEF.update({
     "critReliefGapS": 15,  # intervalo (s) entre alívios extras durante sobrecarga crítica
     "critPauseAfterS": 30,  # segundos em sobrecarga crítica sustentada antes de pausar job de baixa prioridade não sensível (0 desliga)
     "spreadLimit": True,  # job em leque (node --test, vitest) abre só os processos da parte de CPU que a fila dá a ele (cpu_share); false desliga
-    "cpuCap": True,  # Linux: com fila de CPU real e alguém esperando, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
+    "cpuCap": True,  # Linux: com alguém esperando CPU que não cabe, o job que usa mais que capTol × a parte dele recebe CPUQuota = a parte; sem espera, solta
     "capTol": 1.25,
     "capHoldS": 60,
     "cpuFreeCores": 0,  # núcleos ociosos (/proc/stat, instante e média cpuAvgS) a partir dos quais a CPU não falta: a cota não entra e a PSI criada por ela não conta; com o dobro, a cota sobe; 0 = 1/8 dos núcleos, ao menos 1
@@ -2338,8 +2339,12 @@ def cpu_free():  # núcleos ociosos: (o menor, o maior) entre o instante e a mé
     return hardware()[0] - max(b, e), hardware()[0] - min(b, e)
 def cpu_slack(): return tune("cpuFreeCores") or max(1.0, hardware()[0] / 8)
 def cpu_psi():  # a PSI sem a espera que a própria cota cria: tarefa parada pelo CPUQuota conta como esperando CPU mesmo com núcleos ociosos
-    p = cpu_psi_raw()
-    return 0.0 if p and any(d.get("cpuCap") and not is_idle(d) for d in running_jobs()) and cpu_free()[0] >= cpu_slack() else p
+    p, run = cpu_psi_raw(), [d for d in running_jobs() if not is_idle(d)]
+    if not p or not any(d.get("cpuCap") for d in run): return p
+    if cpu_free()[0] >= cpu_slack(): return 0.0
+    if load_per_core() >= tune("critLoadPerCore"): return p  # tarefa parada pela cota não entra na carga: esta é disputa de verdade
+    own = [(bool(d.get("cpuCap")), psi(f"{d.get('cg')}/cpu.pressure")["some"]) for d in run if d.get("cg")]
+    return max([p - sum(v for cap, v in own if cap), 0.0] + [v for cap, v in own if not cap])  # quase cheia: o que passa da espera dos limitados, ou a do job sem cota que mais espera
 def cpu_psi_raw():  # PSI de CPU (some, avg10, %); no Mac, sem PSI, o equivalente pela carga por núcleo
     if SD and fake("fake-load") is None: return float(jload(f"{SD}/fake-brake.json", {}).get("cpu", 0))  # estado de teste: nunca a PSI da máquina que roda o teste
     if LINUX and not SD: return psi("cpu")["some"]
@@ -2587,12 +2592,18 @@ def slow_relief(now, slow):  # lentidão sustentada ou sobrecarga crítica: aliv
     save(f, json.dumps(rel))
 def relief_tag(j): return (" [aliviado (menos CPU)]" if str(j["pid"]) in jload(f"{Q}/relief.json", {}) else "") + (f" [CPU limitada a {j['cpuCap']:g}]" if j.get("cpuCap") else "")
 CPU_WAITS = ("cpu", "cap", "slow", "overload", "pressure")  # esperas que menos CPU em outro job resolve; vaga de e2e, trava, memória e ordem não
-def cpu_waiters(d):  # quem a cota de d ajudaria; job com prioridade só cede a outro com prioridade
-    ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
-    return [w for w in ws if (w.get("lastWait") in CPU_WAITS or w.get("lastWait") == "brake" and brake_state().get("cpuOnly")) and (is_top(w) or not is_top(d))]
 CAP_KEEPS = {*CPU_WAITS, *STARVE_CODES, "brake", "orca", "rule", "combo", "ramp", "settle", "starve", "order"}  # recurso, ou um instante entre duas esperas por ele; grupo, trava, contêiner, disco e medição não
-def cap_kept():  # um --priority espera recurso: a cota de quem já a tem fica
-    return any(w and w.get("status") == "waiting" and w.get("priority") and w.get("lastWait") in CAP_KEEPS for p in read_order() + fast_waiters() if alive(p) for w in [load(p)])
+def cap_waiters(d):  # quem espera recurso, na ordem da fila; job com prioridade só cede a outro com prioridade
+    ws = [w for p in read_order() + fast_waiters() if alive(p) and (w := load(p)) and w.get("status") == "waiting"]
+    return [w for w in ws if w.get("lastWait") in CAP_KEEPS and (is_top(w) or not is_top(d))]
+def cpu_waiters(d):  # destes, quem a cota de d ajudaria
+    return [w for w in cap_waiters(d) if w["lastWait"] in CPU_WAITS or w["lastWait"] == "brake" and brake_state().get("cpuOnly")]
+def cpu_gap(w, run, c):  # núcleos que faltam para w entrar, pela conta da admissão; 0 ou menos: cabe
+    cpu, e = max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], est_of(w)
+    gaps = [cpu + e["cpu"] - c["maxCpu"]]
+    if is_sensitive(w) or any(is_sensitive(d) for d in run if holds_slot(d)): gaps.append(c["cpuDemand"] + e["cpu"] - c["ncpu"])
+    if c["cpuQueued"] or w.get("lastWait") in ("cap", "slow", "brake"): gaps.append(cpu + job_procs(w, e["cpu"]) - slow_cpu_max())
+    return max(gaps)
 def procs_per_job():  # processos (núcleos) por comando pesado: o limite que a fila injeta e a parte da cota; 0 = pela máquina (raiz dos núcleos, no mínimo 2)
     k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(hardware()[0])))
 def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por comando; a reserva dos rápidos é o que sobra (ao menos 1 núcleo)
@@ -2662,11 +2673,11 @@ def crit_door(d, run, used=()):  # sobrecarga crítica causada por 1 ou 2 jobs d
     if not 1 <= len(hogs) <= 2: return ""
     busy = {"short": any(is_short(j) or j.get("lane") == "fast" or is_brief(j) for j in live if j not in hogs), "priority": any(j.get("priority") for j in live)}
     return next((k for k in kinds if not busy[k]), "")
-def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que passa da parte dele recebe cota; com folga a cota sobe; sem ninguém esperando, sai
+def cpu_cap_pass(now):  # o próximo não cabe por CPU: o job que passa da parte dele recebe cota; com folga além do próximo a cota sobe; sem ninguém esperando recurso, sai
     if not LINUX and not SD: return
     run, on, k, (least, most) = running_jobs(), tune("cpuCap"), cpu_slack(), cpu_free()
     queued = cpu_queued() or bool(critical_overload())
-    press, keep = on and queued and most < k, any(d.get("cpuCap") for d in run) and cap_kept()
+    press, c = on and queued and most < k, None
     def put(d, cores, ev, why):
         if not set_quota(d, cores): return
         with Control():
@@ -2675,9 +2686,13 @@ def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que 
         brake_log(ev, d["pid"], why, got=round(own_cpu(d), 2), **({"share": cores} if cores else {}))
     for d in run:
         cap, p, share = d.get("cpuCap"), d["pid"], cpu_share(d)
-        if not cap and not (press and not is_fast(d) and over_share(d)): continue
-        waiting = cpu_waiters(d)
+        if not cap and not (on and not is_fast(d) and over_share(d)): continue
+        keep, waiting = cap_waiters(d), cpu_waiters(d)
         if not cap and not waiting: continue
+        c = c or capacity(run)
+        lack = press or bool(on and waiting) and cpu_gap(waiting[0], run, c) > 0  # o próximo não cabe, mesmo sem fila de CPU no kernel: o vão entre as duas regras prendeu a fila por 23 min
+        if not cap and not lack: continue
+        nxt = next((w for w in keep if w["lastWait"] not in ("memory", "rule", "combo")), None)  # o próximo a entrar por CPU: a cota não sobe sobre os núcleos dele
         try: exempt = screen_job(d)
         except re.error: exempt = True
         if exempt:
@@ -2687,10 +2702,9 @@ def cpu_cap_pass(now):  # sem CPU ociosa e com alguém esperando CPU, o job que 
         exempt = exempt or now - (d.get("screenAt") or 0) < tune("capHoldS")  # navegador fecha e abre entre dois testes: a cota não oscila
         at = d.get("cpuCapAt") or 0; held = now - at >= tune("capHoldS")  # última mudança da cota, a saída também
         if cap:
-            if not on or exempt or not (waiting or keep): put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando CPU")
-            elif cap > share and (press and held or any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}")
-            elif held and not keep and own_cpu(d) < 0.9 * cap and (least >= 2 * k or not queued): put(d, None, "cap-end", "não usa a cota toda e sobra CPU")
-            elif held and least >= 2 * k and (new := min(cap + math.floor(least - k), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}")  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria
+            if not on or exempt or not keep: put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if exempt else "ninguém esperando recurso")
+            elif cap > share and (lack and held or any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}")
+            elif held and least >= 2 * k and (new := min(cap + math.floor(min(least - k, -cpu_gap(nxt, run, c) if nxt else least)), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}")  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria; os núcleos do próximo da fila ficam
         elif not (exempt or not held or d.get("hold") or paused_marker(p)):
             put(d, share, "cap", f"job usa {own_cpu(d):g} núcleos, a parte dele é {share:g} ({len(waiting)} esperando CPU): CPU limitada a {share:g}")
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele
@@ -5569,7 +5583,7 @@ TUNE_DEF.update({
     "victimCpuStep": 0.5,
 })
 TUNE_DEF.update({
-    "testRx": r"vitest|jest|playwright|pytest|mocha|e2e|maestro|\btest\b"
+    "testRx": r"vitest|jest|playwright|pytest|mocha|e2e|maestro|unittest|\btest\b"
 })
 TUNE_DEF.update({
     "classRx": r"gradle|xcodebuild|playwright|vitest|jest|tsc|eslint|oxlint|bun|maestro|lighthouse|remotion|chrom|qemu|emulator|docker|java"
@@ -5589,10 +5603,10 @@ def brake_conf(force=False):  # None: freio desligado (force: devolve a config m
 def jload(path, dflt):
     try: return json.load(open(path))
     except Exception: return dflt
-def psi(kind):  # {"some": avg10, "full": avg10, "some60": avg60, "full60": avg60}
+def psi(kind):  # da máquina, ou o caminho do cpu.pressure de um escopo: {"some": avg10, "full": avg10, "some60": avg60, "full60": avg60}
     out = {"some": 0.0, "full": 0.0, "some60": 0.0, "full60": 0.0}
     try:
-        for l in open(f"/proc/pressure/{kind}"):
+        for l in open(kind if "/" in kind else f"/proc/pressure/{kind}"):
             m = re.match(r"(some|full) avg10=([\d.]+) avg60=([\d.]+)", l)
             if m: out[m[1]] = float(m[2]); out[m[1] + "60"] = float(m[3])
             else:
@@ -5791,7 +5805,9 @@ def resume_job(pid, why="", owner=False):  # idempotente; chamada também por ki
     m = paused_marker(pid)
     if not m: return False
     thaw_marker(m); rm(f"{PAUSED}/{pid}.json")  # sem Control: roda em handler de sinal e dentro de `stop`, que já o seguram
-    meta = jload(f"{META}/{pid}.json", {}); meta["pausedS"] = meta.get("pausedS", 0) + int(time.time() - m["at"]); immune(meta, owner, m.get("delivery")); save(f"{META}/{pid}.json", json.dumps(meta))
+    meta = jload(f"{META}/{pid}.json", {})
+    for k in ("pausedS", "ownerS")[:1 + (m.get("by") == "dono")]: meta[k] = meta.get(k, 0) + int(time.time() - m["at"])
+    immune(meta, owner, m.get("delivery")); save(f"{META}/{pid}.json", json.dumps(meta))
     brake_log("resume", pid, why)
     return True
 def brake_log(kind, pid, why, sig=None, **facts):  # sig: os sinais do freio no momento (over, calm, pause, stall)
@@ -5817,7 +5833,7 @@ def pause_job(d, c, why, by="freio", sig=None):
     if how == "cgroup" and c["reclaim"]:  # a memória não sai ao congelar: empurra o escopo para o swap (o `memory.high` baixo reclama na hora)
         subprocess.Popen(["sh", "-c", f"echo {int(c['reclaimMB'])}M > {cg}/memory.high"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     mark(how, pids, boxes)
-    meta = jload(f"{META}/{pid}.json", {}); meta["pauses"] = meta.get("pauses", 0) + 1; save(f"{META}/{pid}.json", json.dumps(meta))
+    meta = jload(f"{META}/{pid}.json", {}); meta["pauses"] = meta.get("pauses", 0) + (by != "dono"); save(f"{META}/{pid}.json", json.dumps(meta))
     subprocess.Popen([os.path.realpath(__file__), "_guard", pid, tok], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     brake_log("pause", pid, why, sig)
 def op_guard(pid, tok):  # processo solto: descongela se o wrapper morreu ou o tempo máximo passou, mesmo sem ninguém mais vivo
@@ -6065,15 +6081,27 @@ PRIO_LOCK = f"{Q}/prio.lock"
 def prio_pause_projects(): return {k for k, v in prio_projects().items() if (v or {}).get("pauseOthers")}
 def prio_paused(d): m = paused_marker(d["pid"]) or {}; return m.get("by") == "prioridade" and not m.get("delivery")
 TUNE_DEF.update({
-    "deliveryPauseRx": r"\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b",  # o que a fila pausa sozinha para um job --priority entrar (render, ensaio); vazio desliga
+    "deliveryPauseRx": r"\b(?:remotion|blender|ffmpeg|ensaio|rehearsal)\b|\b(?:(?:ba|z)?sh|python[\d.]*)\s+[^\s;&|]*(?:voice|tts)[^\s;&|]*\.(?:sh|py)\b|\b(?:_?pytest|unittest|cargo test|node\b[^\n;&|]*\s--test)(?!-)\b[^\n;&|]*",  # o que a fila pausa sozinha para um job --priority entrar (render, voz, ensaio, teste de executor sem prazo por teste); vazio desliga
     "deliveryPauseS": 0,  # total que uma entrega pode deixar cada um desses parado (s); 0 = a duração típica dele
 })
 DELIVERY_WAITS = ("cap", "cpu", "group", "slow", "rule", "combo", "overload", "orca")  # esperas que parar um render resolve (memória não: ela segue ocupada)
-def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - jload(f"{META}/{d['pid']}.json", {}).get("pausedS", 0)  # quanto este job ainda pode ficar parado
+def delivery_left(d): return (tune("deliveryPauseS") or starve_limit(est_of(d))) - (m := jload(f"{META}/{d['pid']}.json", {})).get("pausedS", 0) + m.get("ownerS", 0)  # quanto este job ainda pode ficar parado; a pausa do dono não conta
+def test_conf(d, cmd):  # configuração do pytest nas pastas do job, nas dadas no comando e nas de cima: o prazo por teste pode estar só nela
+    text, words = "", [w.split("::")[0] for w in re.split(r"[\s;&|()'\"=]+", cmd)]
+    bases = [Path(d.get("cwd", ""), os.path.expanduser(x)) for x in ["", *re.findall(r"\bcd\s+['\"]?([^\s;&|)'\"]+)", cmd)]]
+    for up in dict.fromkeys(p for b in bases for w in ("", *words) for f in (b / os.path.expanduser(w),) if os.path.exists(f) for p in (f, *f.parents)):
+        for f in ("pytest.ini", ".pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"):
+            try: text += "\n" + open(up / f, errors="ignore").read(262144)
+            except OSError: pass
+    return text
 def delivery_victim(d, c, now, by=0):
-    text = job_text(d)  # pausable: nunca deploy, migração, teste, medição, contêiner, trava, hold, exclusivo, prioridade nem quem tem seguidor
-    return bool(tune("deliveryPauseRx")) and not is_top(d) and tuned_rx("deliveryPauseRx", re.I).search(text) and not DOCKER_PAT.search(text) and not re.search(r"\b(?:psql|pg_\w+)\b", text) \
-        and delivery_left(d) >= c["pauseGapS"] and pausable(dict(d, group=""), dict(c, pauseTests=False), now, by)
+    text, rx, test = job_text(d), tuned_rx("deliveryPauseRx", re.I), tuned_rx("testRx")  # pausable: nunca deploy, migração, medição, contêiner, trava, hold, exclusivo, prioridade nem quem tem seguidor
+    if is_test := bool(test.search(text)):  # teste: só o que chama o executor direto e não mostra prazo; parado, o relógio do prazo segue
+        cmd, text = d.get("command", ""), re.sub(r"(?m)^\s*(?:#|//).*$", "", cited_text(d))
+        if is_sensitive(d) or not rx.search(cmd) or re.search("timeout", text + test_conf(d, cmd), re.I) or test.search(rx.sub("", text)) \
+            or re.search(r"\b(?:npm|pnpm|yarn|bun|npx|make|just|tox|nox)\b|" + c["neverPause"], text, re.I): return False
+    return bool(tune("deliveryPauseRx")) and not is_top(d) and rx.search(text) and not DOCKER_PAT.search(text) and not re.search(r"\b(?:psql|pg_\w+)\b", text) \
+        and delivery_left(d) >= c["pauseGapS"] and pausable(dict(d, group=""), dict(c, pauseTests=is_test), now, by)
 def delivery_pass(run, now):  # job --priority parado por falta de máquina: pausa um render por vez; devolve quando a entrega não precisa mais
     c, mine = brake_conf(True), [(d, m) for d in run if (m := paused_marker(d["pid"]) or {}).get("delivery")]
     if any(strict_holds(d) and not is_idle(d) for d in run): return  # medição rodando: a entrega espera por ela, e soltar um render agora a estragaria

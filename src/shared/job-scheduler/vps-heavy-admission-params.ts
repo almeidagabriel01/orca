@@ -107,7 +107,7 @@ export const ADMISSION_PARAMS: ParamDef[] = [
   ),
   text(
     'tune.testRx',
-    'vitest|jest|playwright|pytest|mocha|e2e|maestro|\\btest\\b',
+    'vitest|jest|playwright|pytest|mocha|e2e|maestro|unittest|\\btest\\b',
     'estimate',
     'Test commands (regex)',
     'Commands that match count as tests.',

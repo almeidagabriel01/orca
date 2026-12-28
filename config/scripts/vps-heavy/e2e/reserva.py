@@ -220,6 +220,29 @@ def tests():
         assert paused() and paused()["delivery"] == a["pid"], "passada a imunidade, a mesma entrega pode de novo"
     check("motivo que vai e volta: cada entrega pausa o mesmo render uma vez por immuneS", swing)
 
+    def ceiling():  # 27/12, 23:57: teto de processos cheio, e a entrega não parava ninguém: a pausa do dono gastou a última do render, e a geração de voz e o teste sem prazo não eram candidatos
+        w, g, render, wait, leave, go, meta, paused = deliveries(); g["alive"] = g["is_wrapper"] = lambda p: True
+        c = g["brake_conf"](True)
+        for _ in range(2): g["pause_job"](render, c, "memória"); g["resume_job"](render["pid"]); Clock.t += 700
+        g["pause_job"](render, c, "pedido do dono", "dono"); g["resume_job"](render["pid"], "pedido manual", True); Clock.t += 700
+        assert meta()["pauses"] == 2, "a pausa do dono não gasta as que a fila pode fazer"
+        left = g["delivery_left"](render); g["pause_job"](render, c, "pedido do dono", "dono"); Clock.t += 1300; g["resume_job"](render["pid"], "pedido manual", True); Clock.t += 700
+        assert g["delivery_left"](render) == left and meta()["pausedS"] >= 1300, "nem o tempo que a entrega pode deixá-lo parado; a duração segue descontando"
+        t = wait(); t["lastWait"] = "cap"; w.put(t); go(); assert paused() and paused()["delivery"] == t["pid"], "teto cheio: a entrega abre lugar"
+        leave(t); go(); Clock.t += 700; wait(); go(); assert not paused() and meta()["pauses"] == 3, "e maxPausesPerJob segue valendo"
+        d = Path(tempfile.mkdtemp()); (d / "t.sh").write_text("cd api\npytest -q tests\n"); (d / "p.sh").write_text("timeout 400 pytest -q tests\n"); (d / "v.sh").write_text("npx vitest run\n"); (d / "dois.sh").write_text("bash v.sh\nnode --test a.mjs\n"); (d / "api").mkdir(); (d / "bin").mkdir()
+        for f, text in {"ut.sh": "timeout 400 python3 -m unittest", "m1.sh": "bash m2.sh\npytest -q", "m2.sh": "npx prisma migrate deploy", "ci.sh": "pytest -q\nnpm run unit", "prazo.py": "@pytest.mark.timeout(5)", "test_a.py": "# npm test\ndef test_a(): pass", "bin/pytest": "from _pytest.config import main"}.items(): (d / f).write_text(text + "\n")
+        can = lambda cmd: bool(g["delivery_victim"](w.add_run(1200, cmd=cmd, ago=300, cpu=0.1, cwd=str(d), argv=cmd.split(), est={"cpu": 3, "memMB": 800, "durationS": 1200, "samples": 5, "sensitive": False}), c, Clock.t))
+        for cmd in ("bash /x/voicestudio/gerar.sh", "pytest -q", "pytest -q test_a.py", "bin/pytest -q", "node --test a.mjs", "python3 -m unittest", "cd api && pytest -q"): assert can(cmd), ("render ou teste sem prazo", cmd)
+        for cmd in ("npx vitest run", "npm test", "bash p.sh", "bash v.sh", "bash dois.sh", "pytest --timeout=60", "node --test --test-timeout=900 a.mjs", "npx playwright test", "pytest && ./deploy.sh", "docker exec x pytest", "npm run build", "timeout 400 python3 -m unittest", "bash ut.sh", "bash t.sh", "bash m1.sh", "bash ci.sh", "pytest -q && npm run unit", "pytest -q prazo.py", "pytest -q; bash m2.sh",
+                    "npx eslint src/voice", "npm --prefix voice-app run build", "curl -m 60 https://x/voice"): assert not can(cmd), ("tem prazo, não chama o executor direto, ou não é teste", cmd)
+        for f in ("pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"):
+            (d / f).write_text("timeout = 60\n"); assert not can("pytest -q") and not can("cd api && pytest -q"), ("prazo na configuração, também na pasta de cima", f); (d / f).unlink()
+        (d / "api/tests").mkdir(); (d / "api/tests/test_b.py").write_text("def test_b(): pass\n"); assert can("pytest -q api/tests")
+        for f in ("api/pytest.ini", "api/tests/conftest.py"):
+            (d / f).write_text("timeout = 60\n"); assert not any(map(can, ("pytest -q api/tests", "pytest -q api/tests/test_b.py::test_b", "cd api && pytest -q tests"))), ("prazo na configuração da pasta dada ao pytest", f); (d / f).unlink()
+    check("teto cheio: a entrega pausa render ou teste sem prazo; a pausa do dono não gasta o limite", ceiling)
+
     def many_deliveries():  # entregas sem parar: o render nunca fica parado além de deliveryPauseS nem mais vezes que maxPausesPerJob
         for tune, brake, limit, times in (({}, {}, 1200, 3), ({"deliveryPauseS": 300}, {}, 300, 3), ({"deliveryPauseS": 300}, {"maxPausesPerJob": 99}, 300, 99), ({}, {"maxPausesPerJob": 1}, 1200, 1)):
             for each in (20, 90, 5000):

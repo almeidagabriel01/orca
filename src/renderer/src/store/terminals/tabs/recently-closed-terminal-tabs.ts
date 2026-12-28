@@ -8,7 +8,6 @@ import {
   floatingWorkspaceHostExecutionFacts,
   resolveFloatingWorkspaceHost
 } from '../../workspaces/floating/floating-workspace-host'
-import { readRuntimeStatuses } from '../../slices/runtime-status/views/runtime-status-owner'
 import {
   restoreRecentlyClosedTabPosition,
   type RecentlyClosedTabPosition
@@ -110,7 +109,7 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
       snapshot.customTitle || snapshot.color || snapshot.position
     )
     const executionFacts = floatingWorkspaceHostExecutionFacts(
-      readRuntimeStatuses(),
+      get().runtimeStatusByEnvironmentId,
       snapshot.hostId
     )
     const tab = get().createTab(worktreeId, snapshot.position?.groupId, snapshot.shellOverride, {

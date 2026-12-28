@@ -10,7 +10,7 @@ import type { AppState } from '@/store/types'
 import {
   runtimeHostStatusEntry,
   type RuntimeStatuses
-} from '@/store/slices/runtime-status/views/runtime-status-owner'
+} from '@/store/slices/runtime-status/views/runtime-host-status-entry'
 
 export type PtyOwnerMachineState = Pick<AppState, 'sshConnectionStates' | 'sshStateByEnvironment'>
 

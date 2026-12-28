@@ -2,10 +2,7 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { runtimeHostPlatform } from '@/runtime/hosted-terminals/identity/pty-owner-machine-platform'
 import { getExecutionHostHealthLabel } from '@/runtime/hosts/display/runtime-host-copy'
-import {
-  readRuntimeStatuses,
-  type RuntimeStatuses
-} from '@/store/slices/runtime-status/views/runtime-status-owner'
+import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-host-status-entry'
 import type { TerminalCreationExecutionFacts } from '@/store/terminals/terminal-contracts'
 import type { AppState } from '@/store/types'
 import {
@@ -92,13 +89,15 @@ export function resolveFloatingWorkspaceHost(
 
 /** The host a new floating tab may open on now; null, with a notice, while that server is unreachable. */
 export function admitFloatingWorkspaceHost(
-  state: HostCatalogState,
+  state: HostCatalogState & Pick<AppState, 'runtimeStatusByEnvironmentId'>,
   hostId: ExecutionHostId = resolveFloatingWorkspaceHost(state)
 ): ExecutionHostId | null {
   if (parseExecutionHostId(hostId)?.kind !== 'runtime') {
     return LOCAL_EXECUTION_HOST_ID
   }
-  const host = floatingWorkspaceHosts(state, readRuntimeStatuses()).find(({ id }) => id === hostId)
+  const host = floatingWorkspaceHosts(state, state.runtimeStatusByEnvironmentId).find(
+    ({ id }) => id === hostId
+  )
   if (host?.health === 'available') {
     return hostId
   }

@@ -10,7 +10,6 @@ import {
   admitFloatingWorkspaceHost,
   floatingWorkspaceHostExecutionFacts
 } from '@/store/workspaces/floating/floating-workspace-host'
-import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { TerminalSlice } from '../../terminal-state'
 import type { TerminalCreationExecutionFacts } from '../../terminal-contracts'
@@ -53,7 +52,8 @@ export async function openNewTerminalTabInWorkspace(
     if (!hostId) {
       return
     }
-    executionFacts = floatingWorkspaceHostExecutionFacts(readRuntimeStatuses(), hostId) ?? undefined
+    executionFacts =
+      floatingWorkspaceHostExecutionFacts(state.runtimeStatusByEnvironmentId, hostId) ?? undefined
   }
   const workspaceScope = parseWorkspaceKey(worktreeId)
   const worktreeRoute =

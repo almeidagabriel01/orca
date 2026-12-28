@@ -1,9 +1,9 @@
 // The lines a cloud session ends its message with, for Orca: read by bots, drawn as buttons for people.
 
-import { BOT_ITEM_ASK_LIMITS } from '../../bots/items/bot-items'
 import { toSafeDisplayLine } from '../../text/display-text-safety'
 import {
   CLOUD_OPTIONS_LABEL,
+  CLOUD_OPTION_LIMITS,
   CLOUD_RESULT_LABEL,
   CLOUD_RESULT_OUTCOMES,
   type CloudResultOutcome
@@ -41,11 +41,11 @@ function listedOptions(text: string, clean: (option: string) => string): string[
     .map((option) =>
       clean(toSafeDisplayLine(option))
         .replace(/^[*_`\s]+|[*_`\s]+$/g, '')
-        .slice(0, BOT_ITEM_ASK_LIMITS.label)
+        .slice(0, CLOUD_OPTION_LIMITS.label)
         .trim()
     )
     .filter(Boolean)
-  return [...new Set(listed)].slice(0, BOT_ITEM_ASK_LIMITS.options)
+  return [...new Set(listed)].slice(0, CLOUD_OPTION_LIMITS.options)
 }
 
 /** The same answers, each one safe to give an item from a shell too. */

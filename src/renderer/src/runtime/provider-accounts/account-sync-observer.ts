@@ -5,13 +5,13 @@ import {
   mergeAccountSyncManifests,
   type AccountSyncApplyResult,
   type AccountSyncPullResult
-} from '#shared/agent-accounts/account-sync-manifest'
+} from '#shared/account-sync/account-sync-manifest'
 import {
   hasClaudeRefreshToken,
   stripClaudeRefreshToken,
   type AccountSecret,
   type AccountSecretsPayload
-} from '#shared/agent-accounts/account-sync-secrets'
+} from '#shared/account-sync/account-sync-secrets'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import type { RpcMethodName } from '#shared/rpc-contract/rpc-params-catalog.generated'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'

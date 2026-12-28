@@ -7,7 +7,7 @@ import {
   normalizeEmptyWorkspaceAgentSurface,
   normalizeEmptyWorkspaceSurface,
   type EmptyWorkspaceAgentSurface
-} from '#shared/workspace/activation/empty-workspace-surface'
+} from '#shared/agent-launch/choices/empty-workspace-surface'
 import { pickTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { newAgentLaunchesMayOpenChats } from '@/runtime/native-chat/local-sessions/local-structured-chats'
 import { acquireAgentLaunchChoices } from '../../../agent-session/launch/inventory/host-chat-program-acquisition'

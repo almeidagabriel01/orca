@@ -1,4 +1,3 @@
-import { branchName } from '@/lib/source-control/branches/branch-name'
 import {
   fastForwardRuntimeGit,
   fetchRuntimeGit,
@@ -17,7 +16,7 @@ export async function syncHandoffDestination(input: {
   const hostId = input.executionHostId
   try {
     const worktree = useAppStore.getState().getKnownWorktreeById(input.worktreeId, hostId)
-    const current = worktree?.branch ? branchName(worktree.branch) : null
+    const current = worktree?.branch ? worktree.branch.replace(/^refs\/heads\//, '') : null
     if (current !== input.expectedBranch) {
       return {
         ok: false,

@@ -7,7 +7,7 @@ import {
 } from '@/lib/agent-session/resume/history/ai-vault-session-launch-feedback'
 import { loadHostPreparedAiVaultContinuation } from './ai-vault-session-continuation'
 import { resolveAiVaultTargetWorkspacePath } from '@/lib/agent-session/resume/history/ai-vault-session-launch-target'
-import { aiVaultResumeSessionForWorkspace } from './ai-vault-session-other-machine'
+import { aiVaultResumeSessionForWorkspace } from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import { prepareAiVaultSessionContinuation } from '#shared/ai-vault/resume/ai-vault-session-continuation'
 import { isHostPreparedAiVaultHandoff } from '#shared/ai-vault/contracts/ai-vault-session-handoff'
 import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'

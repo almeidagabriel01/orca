@@ -19,7 +19,7 @@ import {
   aiVaultOtherMachineOfflineReason,
   aiVaultOtherMachineUnknownReason,
   resolveAiVaultOtherMachineOrigin
-} from '@/components/right-sidebar/ai-vault/session-actions/ai-vault-session-other-machine'
+} from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import type { Translate } from '@/i18n/use-translate'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { aiVaultResumeInSessionWorkspaceLabel } from './ai-vault-session-worktree-affordances'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildProcessIndex, type ProcRow } from './process-index'
-import { parseHeavyQueueJob } from './host-heavy-command-queue'
+import { parseHeavyQueueJob } from '../job-scheduler/host-heavy-command-queue'
 import {
   groupOutsideRows,
   partitionHostRows,

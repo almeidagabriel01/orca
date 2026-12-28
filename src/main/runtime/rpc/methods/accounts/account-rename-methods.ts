@@ -9,7 +9,7 @@ import {
   mergeStoredAccountNames,
   setStoredAccountName,
   type AccountNamesStore
-} from '../../../../agent-accounts/stored-account-names'
+} from '../../../../account-names/stored-account-names'
 import { defineMethod, type RpcContext } from '../../core'
 
 function namesStore({ runtime }: RpcContext): AccountNamesStore {

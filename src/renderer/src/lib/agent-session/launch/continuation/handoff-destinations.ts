@@ -5,7 +5,6 @@ import {
 } from '#shared/execution-host/execution-host'
 import type { ExecutionHostRegistryEntry } from '#shared/execution-host/execution-host-registry-entry'
 import type { Worktree } from '#shared/worktree/types'
-import { branchName } from '@/lib/source-control/branches/branch-name'
 import type { ProjectHostSetupOption } from '@/lib/workspace/creation/project-host-setup-options'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
@@ -45,7 +44,9 @@ export type HandoffDestinationInput = {
 
 /** Rows in display order: the current workspace first, then one row per other local/paired host. */
 export function buildHandoffDestinations(input: HandoffDestinationInput): HandoffDestination[] {
-  const sourceBranch = input.source.branch ? branchName(input.source.branch) : null
+  const sourceBranch = input.source.branch
+    ? input.source.branch.replace(/^refs\/heads\//, '')
+    : null
   const hostById = new Map(input.hosts.map((host) => [host.id, host]))
   const rows: HandoffDestination[] = [
     {
@@ -96,7 +97,7 @@ export function buildHandoffDestinations(input: HandoffDestinationInput): Handof
             !worktree.isArchived &&
             worktreeOwnerHostId(worktree, option.hostId) === option.hostId &&
             worktree.branch !== '' &&
-            branchName(worktree.branch) === sourceBranch
+            worktree.branch.replace(/^refs\/heads\//, '') === sourceBranch
         )
       : undefined
     const unavailable = host ? input.hostUnavailableDetail(host) : null

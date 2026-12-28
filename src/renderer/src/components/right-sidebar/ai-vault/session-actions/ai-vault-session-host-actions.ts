@@ -16,7 +16,7 @@ import { canContinueAiVaultSessionInNewSession } from '#shared/ai-vault/resume/a
 import {
   aiVaultCopyHandoffSourceWorktreeId,
   aiVaultOtherMachineOfflineReason
-} from './ai-vault-session-other-machine'
+} from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import type {
   AiVaultSessionResumeActions,
   AiVaultSessionResumeState

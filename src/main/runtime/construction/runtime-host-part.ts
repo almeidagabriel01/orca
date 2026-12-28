@@ -10,6 +10,7 @@ import {
   isTeammateViewDevice,
   viewerDeviceOfView
 } from '../../bots/team-share/teammate-view-caller'
+import { collectHeavyCommandQueue } from '../../job-scheduler/native-queue-rows'
 import { collectMemorySnapshot } from '../../memory/collector'
 import type { IPtyProvider } from '../../providers/pty/provider-contract'
 import { RuntimeAccountController } from '../agent-session/environment/runtime-account-controller'
@@ -180,7 +181,7 @@ export class RuntimeHostPart implements RuntimeHost {
   }
 
   getMemorySnapshot(): Promise<MemorySnapshot> {
-    return collectMemorySnapshot(this.requireStore())
+    return collectMemorySnapshot(this.requireStore(), collectHeavyCommandQueue)
   }
 
   recordStoreLocation(): AgentSessionRecordStoreLocation {

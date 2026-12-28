@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AccountSyncManifest } from '#shared/agent-accounts/account-sync-manifest'
-import type { AccountSyncMeta } from '#shared/agent-accounts/account-sync-meta'
+import type { AccountSyncManifest } from '#shared/account-sync/account-sync-manifest'
+import type { AccountSyncMeta } from '#shared/account-sync/account-sync-meta'
 import {
   applyRemoteManifest,
   buildLocalManifest,

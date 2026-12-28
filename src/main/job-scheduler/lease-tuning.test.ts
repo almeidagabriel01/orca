@@ -7,7 +7,7 @@ import {
   type HostCapacity,
   type JobRecord
 } from '#shared/job-scheduler/job-scheduler-types'
-import { parseHeavyQueueJob } from '../memory/host-heavy-command-queue'
+import { parseHeavyQueueJob } from './host-heavy-command-queue'
 import { stepConcurrency } from './job-concurrency'
 import { seedFromVpsHeavy } from './job-history-seed'
 import { createJobHistoryStore } from './job-history-store'

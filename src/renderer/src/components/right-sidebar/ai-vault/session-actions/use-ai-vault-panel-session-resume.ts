@@ -22,7 +22,7 @@ import {
 import {
   aiVaultResumeSessionForWorkspace,
   resolveAiVaultOtherMachineOrigin
-} from './ai-vault-session-other-machine'
+} from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import {
   useAiVaultSessionOwnerWorkspaces,
   useAiVaultSessionWorktreeResolver

@@ -5,11 +5,11 @@ import type {
   SessionProcessTree
 } from '../../shared/diagnostics/process-stats-types'
 import type { Store } from '../persistence/loading-store/store'
+import { collectHeavyCommandQueue } from '../job-scheduler/native-queue-rows'
 import { collectMemorySnapshot } from '../memory/collector'
 import { collectSessionProcessTree } from '../memory/session-process-tree'
-import { readHeavyQueueCounts } from '../memory/host-heavy-queue-counts'
-import { runHeavyQueueAction } from '../memory/host-heavy-command-queue-actions'
-import { collectHeavyCommandQueue } from '../job-scheduler/native-queue-rows'
+import { readHeavyQueueCounts } from '../job-scheduler/host-heavy-queue-counts'
+import { runHeavyQueueAction } from '../job-scheduler/host-heavy-command-queue-actions'
 import {
   DiagnosticsHeavyJobMoveSourceParams,
   DiagnosticsHeavyJobTargetParams,
@@ -24,7 +24,7 @@ import {
   createHeavyJobMoveDeps,
   describeHeavyJobForMove,
   localRepos
-} from '../memory/host-heavy-job-move'
+} from '../job-scheduler/host-heavy-job-move'
 import { countHiddenBrowserPages, readPerfNoticeSignals } from '../perf-notices/perf-notice-signals'
 
 import {
@@ -39,8 +39,8 @@ export function registerMemoryHandlers(store: Store, ipc: IpcHandleRegistrar = i
     (event, admission?: ResourceViewAdmission): Promise<MemorySnapshot | null> => {
       assertResourceViewVisible(event, admission)
       return admission?.resourceManagerView
-        ? collectMemorySnapshot(store).catch(() => null)
-        : collectMemorySnapshot(store)
+        ? collectMemorySnapshot(store, collectHeavyCommandQueue).catch(() => null)
+        : collectMemorySnapshot(store, collectHeavyCommandQueue)
     }
   )
   ipc.handle(
@@ -54,7 +54,9 @@ export function registerMemoryHandlers(store: Store, ipc: IpcHandleRegistrar = i
       if (typeof sessionId !== 'string' || !sessionId) {
         return Promise.resolve(null)
       }
-      return collectSessionProcessTree(sessionId, () => collectMemorySnapshot(store))
+      return collectSessionProcessTree(sessionId, () =>
+        collectMemorySnapshot(store, collectHeavyCommandQueue)
+      )
     }
   )
   ipc.handle(

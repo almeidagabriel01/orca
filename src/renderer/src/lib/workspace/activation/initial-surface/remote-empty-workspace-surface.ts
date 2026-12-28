@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store/index'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
-import { normalizeEmptyWorkspaceSurface } from '#shared/workspace/activation/empty-workspace-surface'
-import { openEmptyWorkspaceMenuSurface } from './empty-workspace-menu-surface'
+import { normalizeEmptyWorkspaceSurface } from '#shared/agent-launch/choices/empty-workspace-surface'
+import { openEmptyWorkspaceMenuSurface } from '@/lib/empty-workspace/empty-workspace-menu-surface'
 import {
   emptyWorkspaceOpensDefaultChat,
   loadEmptyWorkspaceDefaultChatDetection,

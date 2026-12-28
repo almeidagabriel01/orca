@@ -1,5 +1,6 @@
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type {
+  HeavyCommandQueue,
   MemorySnapshot,
   SessionMemory,
   WorktreeMemory
@@ -12,7 +13,6 @@ import { readElectronAppMetrics } from './electron-app-metrics'
 import { enumerateHostProcesses } from './host-process-index'
 import { claimProcessTree, claimPtyProcessTrees } from './pty-process-trees'
 import type { ProcRow } from './process-index'
-import { collectHeavyCommandQueue } from '../job-scheduler/native-queue-rows'
 import { collectHostOutsideProcesses } from './host-outside-orca-sweep'
 import {
   agentRegistrationMark,
@@ -49,25 +49,34 @@ import {
 
 let inflight: Promise<MemorySnapshot> | null = null
 
-export async function collectMemorySnapshot(store: MemorySnapshotStore): Promise<MemorySnapshot> {
+/** Reads this host's job queue, whose module already uses this folder. */
+type CollectQueue = (store: MemorySnapshotStore) => Promise<HeavyCommandQueue | null>
+
+export async function collectMemorySnapshot(
+  store: MemorySnapshotStore,
+  collectQueue: CollectQueue
+): Promise<MemorySnapshot> {
   // Runtime callers share one process-wide store, so coalesced sweeps use the same data source.
   if (inflight) {
     return inflight
   }
   // A failed sweep rejects: an all-zero snapshot would read as measured idle usage.
-  inflight = runSnapshot(store).finally(() => {
+  inflight = runSnapshot(store, collectQueue).finally(() => {
     inflight = null
   })
   return inflight
 }
 
-async function runSnapshot(store: MemorySnapshotStore): Promise<MemorySnapshot> {
+async function runSnapshot(
+  store: MemorySnapshotStore,
+  collectQueue: CollectQueue
+): Promise<MemorySnapshot> {
   const projectGroupName = createProjectGroupNameLookup(store)
   const agentMark = agentRegistrationMark()
   const [processIndex, host, heavyQueue] = await Promise.all([
     enumerateHostProcesses({ withCommands: true, withStartTimes: hasAgentProcessRegistrations() }),
     collectHostMemory(),
-    collectHeavyCommandQueue(store)
+    collectQueue(store)
   ])
   // Orca itself is always running, so an empty process table means the ps/CIM sweep failed.
   if (processIndex.byPid.size === 0) {

@@ -1,3 +1,4 @@
+import type { CodexStatusAccountSettings } from '@/runtime/provider-accounts/observations/provider-account-sync-key'
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
@@ -8,7 +9,6 @@ import {
   managedAccountIdentity,
   systemDefaultIdentity
 } from '#shared/agent-accounts/account-name-identity'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
@@ -190,14 +190,6 @@ export function buildCodexStatusSwitchGroups(
 
   return groups
 }
-
-export type CodexStatusAccountSettings = Pick<
-  GlobalSettings,
-  | 'codexManagedAccounts'
-  | 'activeCodexManagedAccountId'
-  | 'activeCodexManagedAccountIdsByRuntime'
-  | 'accountNames'
->
 
 function withCodexDisplayName(
   settings: CodexStatusAccountSettings,

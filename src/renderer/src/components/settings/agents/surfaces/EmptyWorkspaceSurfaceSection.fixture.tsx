@@ -3,7 +3,7 @@ import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import type {
   EmptyWorkspaceAgentSurface,
   EmptyWorkspaceSurface
-} from '#shared/workspace/activation/empty-workspace-surface'
+} from '#shared/agent-launch/choices/empty-workspace-surface'
 import { EmptyWorkspaceSurfaceView } from './EmptyWorkspaceSurfaceSection'
 
 function Section({

@@ -2,7 +2,7 @@ import React from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { CloudStartNotice } from './CloudStartNotice'
-import type { CloudStartCheckState } from './use-cloud-start-check'
+import type { CloudStartCheckState } from '@/hooks/cloud-run/use-cloud-start-check'
 
 /** Under the agent field of a cloud run: what stops it, whose account it runs on, and how. */
 export function CloudRunDetails({

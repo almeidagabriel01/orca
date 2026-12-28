@@ -6,8 +6,8 @@ import {
   emptyCodexAccountsState
 } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { callAntigravityAccounts } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
-import { useProviderAccountList } from '../accounts/use-provider-account-list'
-import { getClaudeAccountRosterSyncKey } from '../accounts/provider-account-sync-key'
+import { useProviderAccountList } from './use-provider-account-list'
+import { getClaudeAccountRosterSyncKey } from './provider-account-sync-key'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 const LOCAL: RuntimeClientTarget = { kind: 'local' }

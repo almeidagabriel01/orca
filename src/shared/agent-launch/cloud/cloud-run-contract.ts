@@ -11,6 +11,8 @@ export const CLOUD_RESULT_OUTCOMES = ['done', 'failed', 'question'] as const
 export type CloudResultOutcome = (typeof CLOUD_RESULT_OUTCOMES)[number]
 /** The answers it offers with `RESULT: question`, as `OPTIONS: a | b`. */
 export const CLOUD_OPTIONS_LABEL = 'OPTIONS:'
+/** A bot item asks with these answers, so it shares their limits. */
+export const CLOUD_OPTION_LIMITS = { options: 8, label: 150 } as const
 /** A session that pushed runs this last: Orca reads the branch and commit from its output. */
 export const CLOUD_BRANCH_REPORT_COMMAND = 'git branch --show-current; git rev-parse HEAD'
 

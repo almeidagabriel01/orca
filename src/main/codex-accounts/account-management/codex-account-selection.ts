@@ -27,7 +27,7 @@ import {
   migrateLegacyAccountNames,
   systemDefaultIdentity
 } from '#shared/agent-accounts/account-name-identity'
-import { setStoredAccountName } from '../../agent-accounts/stored-account-names'
+import { setStoredAccountName } from '../../account-names/stored-account-names'
 import {
   getCodexSelectionTargetForAccount,
   getSelectedCodexAccountIdForTarget,

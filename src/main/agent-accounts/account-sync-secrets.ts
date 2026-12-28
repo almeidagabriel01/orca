@@ -1,6 +1,6 @@
 import { chmod, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { SyncedAccountProvider } from '#shared/agent-accounts/account-sync-manifest'
+import type { SyncedAccountProvider } from '#shared/account-sync/account-sync-manifest'
 import {
   CLAUDE_SYSTEM_DEFAULT_SYNC_ID,
   claudeSecretIdentity,
@@ -12,7 +12,7 @@ import {
   type AccountSecret,
   type AccountSecretOutcome,
   type AccountSecretsPayload
-} from '#shared/agent-accounts/account-sync-secrets'
+} from '#shared/account-sync/account-sync-secrets'
 
 export type AccountSecretSyncDeps = {
   /** Managed accounts (plus optional Claude system default); homes come from settings, never the payload. */

@@ -10,8 +10,8 @@ import {
   parseHeavyQueueListing,
   readHeavyCommandQueue
 } from './host-heavy-command-queue'
-import { preferControlledQueue } from './heavy-queue-keep-controlled'
-import type { MemorySnapshotStore } from './memory-snapshot-buckets'
+import { preferControlledQueue } from '../memory/heavy-queue-keep-controlled'
+import type { MemorySnapshotStore } from '../memory/memory-snapshot-buckets'
 
 let home: string
 

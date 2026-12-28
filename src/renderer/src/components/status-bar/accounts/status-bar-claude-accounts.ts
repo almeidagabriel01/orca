@@ -1,10 +1,10 @@
+import type { ClaudeAccountSettings } from '@/runtime/provider-accounts/observations/provider-account-sync-key'
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import { resolveAccountName } from '#shared/agent-accounts/account-names'
 import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
   claudeAccountIdentityKey,
@@ -224,14 +224,6 @@ export function buildClaudeStatusSwitchGroups(
 
   return groups
 }
-
-export type ClaudeAccountSettings = Pick<
-  GlobalSettings,
-  | 'claudeManagedAccounts'
-  | 'activeClaudeManagedAccountIdsByRuntime'
-  | 'activeClaudeManagedAccountId'
-  | 'accountNames'
->
 
 function getClaudeStatusAccountsFromSettings(
   settings: ClaudeAccountSettings | null | undefined,

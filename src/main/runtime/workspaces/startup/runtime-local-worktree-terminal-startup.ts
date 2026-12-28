@@ -19,7 +19,7 @@ import type { RuntimeManagedWorktreeCreateArgs } from '../creation/runtime-manag
 import {
   emptyWorkspaceSkipsHostShell,
   type EmptyWorkspaceSurfaceSettings
-} from '#shared/workspace/activation/empty-workspace-surface'
+} from '#shared/agent-launch/choices/empty-workspace-surface'
 import type {
   WorktreeStartupDraftPaste,
   WorktreeStartupFollowup

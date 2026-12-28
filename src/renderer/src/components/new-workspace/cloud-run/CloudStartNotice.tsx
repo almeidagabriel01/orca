@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 import { cn } from '@/lib/class-names'
-import { cloudStartBlocks } from './cloud-start-reading'
+import { cloudStartBlocks } from '@/hooks/cloud-run/cloud-start-reading'
 import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
 
 function openClaudeAccounts(): void {

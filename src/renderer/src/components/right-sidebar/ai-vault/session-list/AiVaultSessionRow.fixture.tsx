@@ -16,7 +16,7 @@ import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { useAiVaultPanelHostScope } from '../scope/ai-vault-host-scope'
 import { aiVaultHostLabel } from '../search/ai-vault-search-hit-hosts'
 import { useAiVaultPanelSessionResume } from '../session-actions/use-ai-vault-panel-session-resume'
-import { aiVaultOtherMachineLabel } from '../session-actions/ai-vault-session-other-machine'
+import { aiVaultOtherMachineLabel } from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import { AiVaultVirtualRow } from './AiVaultVirtualRow'
 
 const VPS = 'runtime:vps' as const

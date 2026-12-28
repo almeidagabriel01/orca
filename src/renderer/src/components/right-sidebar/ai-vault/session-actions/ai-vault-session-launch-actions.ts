@@ -25,7 +25,7 @@ import { adoptsCliConversations } from '../../../../../../shared/agent-session/v
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import { describeAiVaultResumeFailure } from '@/lib/agent-session/resume/history/ai-vault-resume-refusal'
 import { resumeAiVaultSessionInNewChat } from '@/lib/agent-session/resume/history/ai-vault-session-resume-in-chat-launch'
-import { aiVaultResumeSessionForWorkspace } from './ai-vault-session-other-machine'
+import { aiVaultResumeSessionForWorkspace } from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import { useAiVaultSessionContinuationActions } from './use-ai-vault-session-continuation-actions'
 import {
   resolveAiVaultOwnershipRefusal,

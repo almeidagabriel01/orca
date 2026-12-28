@@ -4,7 +4,7 @@ import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-li
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { useNineRouterUsage } from '../usage/use-nine-router-usage'
 import { buildStatusBarUsageChips } from './status-bar-controller-chips'
-import { useLocalUsageAccountRosters } from './use-local-usage-account-rosters'
+import { useLocalUsageAccountRosters } from '@/runtime/provider-accounts/observations/use-local-usage-account-rosters'
 import { useStatusBarUsagePreferences } from './use-status-bar-usage-preferences'
 import { useUsageLimitAlerts } from './use-usage-limit-alerts'
 

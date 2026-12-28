@@ -38,7 +38,11 @@ import type { StructuredAgentRegistry } from '../providers/structured-agent-regi
 import type { StructuredAgentSessionEventSink } from '../journal-ingress/structured-agent-session-event-sink'
 import { resolveAgentSessionReplayOutcome } from '../operations/structured-agent-session-replay-outcome'
 import { captureAttachedHydration } from './structured-agent-session-attach-hydration'
-import { acquireOwner, unsupportedAgentSessionAttach } from './structured-agent-session-acquisition'
+import {
+  acquireOwner,
+  unsupportedAgentSessionAttach,
+  type AcquiredLaunch
+} from './structured-agent-session-acquisition'
 import {
   importAdoptedTranscript,
   prepareAdoptedTranscript
@@ -93,8 +97,7 @@ export type AttachFlowInput = {
     attached: AttachedJournal,
     acquisitionGeneration: string | null,
     owner: AttachedOwner,
-    /** The account the spawned child launched under, as far as its adapter reports one. */
-    launched: { accountHome?: AgentSessionAccountHome; accountKey?: string; accountTarget?: string }
+    launched: AcquiredLaunch
   ) => Promise<void> | void
   /** Wait outside commits for sink drains/provider reads. */
   beforePublish?: (owner: AttachedOwner) => Promise<void>

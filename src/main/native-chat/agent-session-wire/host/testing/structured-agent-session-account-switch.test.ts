@@ -7,18 +7,21 @@ import type { AgentChildWorkView } from '../../../../../shared/agent-status/chil
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
   createQueuedMessageTestRig,
+  QUEUED_RIG_CALLER,
   type QueuedMessageTestRig
 } from './structured-agent-session-queued-message-rig.test-fixture'
 import {
   HOST_TEST_NOW as NOW,
   HOST_TEST_SESSION as SESSION,
-  HOST_TEST_THREAD as THREAD
+  HOST_TEST_THREAD as THREAD,
+  hostTestAttachParams
 } from './structured-agent-session-host-test-data.test-fixture'
 import { eventually } from './structured-agent-session-queued-message-rig-provider.test-fixture'
 import { appendUsageLimitedTurn } from './structured-agent-session-usage-limited-turn.test-fixture'
 import { childRecord } from '../../recovery/testing/structured-agent-session-restart-resume.test-fixture'
 import { releaseIdleChatsOnOtherAccount } from '../structured-agent-session-account-switch'
 import { StructuredAgentAccountHomes } from '../../../../runtime/session-tabs/chat/structured-session-account-home'
+import { setProviderRelayRunPlacement } from '../../../../provider-relay/app-provider-relays'
 import { partialRuntimeStore } from '../../../../runtime/construction/test-context/runtime-store-partial-fixture'
 import { agentSessionFailureFact } from '../../../../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../../../../shared/agent-session/failures/agent-session-failure-words'
@@ -45,6 +48,7 @@ async function idleClaudeChat(
     settings: ReturnType<typeof getDefaultSettings>
     model: string
     unknown?: boolean
+    reattaches?: () => boolean
     accountChoice?: () => string | undefined
   }
 ) {
@@ -74,17 +78,28 @@ async function idleClaudeChat(
       attach: { options: { model: automatic.model } },
       wrapAdapter: (adapter) => ({
         ...adapter,
-        acquire: async (input) => ({
-          ...(await adapter.acquire(input)),
-          launchAccount: automatic.unknown
-            ? { kind: 'fresh' as const, route: 'unknown' as const, accountHome: home(selected) }
-            : {
-                kind: 'fresh' as const,
-                route: 'managed' as const,
-                accountId: selected.slice(-1),
-                accountHome: home(selected)
-              }
-        })
+        acquire: async (input) => {
+          if (automatic.reattaches) {
+            setProviderRelayRunPlacement(SESSION, {
+              kind: 'relayed',
+              relayId: 'relay',
+              daemon: { instance: 'daemon', pid: 500, startedAtMs: 1000 }
+            })
+          }
+          return {
+            ...(await adapter.acquire(input)),
+            launchAccount: automatic.reattaches?.()
+              ? { kind: 'kept' as const }
+              : automatic.unknown
+                ? { kind: 'fresh' as const, route: 'unknown' as const, accountHome: home(selected) }
+                : {
+                    kind: 'fresh' as const,
+                    route: 'managed' as const,
+                    accountId: selected.slice(-1),
+                    accountHome: home(selected)
+                  }
+          }
+        }
       }),
       usageLimitAutoContinue: {
         ...usageLimitAutoContinueSwitchDeps(
@@ -119,7 +134,8 @@ async function idleClaudeChat(
   })
   rig = current
   current.host.deps.launchAccountHome = async () => {
-    const captured = home(selected)
+    const choice = automatic?.accountChoice?.()
+    const captured = home(choice ? `/homes/${choice}` : selected)
     if (held) {
       held.reached()
       await held.gate
@@ -331,6 +347,66 @@ it("moves a chat to the host's account at its next send once its project's defau
   await chat.sendOnCurrentFence()
   expect(chat.child()?.accountHome).toEqual(home('/homes/b'))
 })
+
+it.each([
+  { chat: 'whose chosen account was cleared', switching: true, first: 'a', later: undefined },
+  { chat: 'with its own account', switching: true, first: 'a', later: 'a' },
+  { chat: 'with its own account', switching: false, first: 'a', later: 'a' },
+  { chat: 'without one', switching: false, first: undefined, later: undefined }
+])(
+  'after Orca restarts, settles the account of a chat $chat (automatic switching: $switching)',
+  async ({ switching, first, later }) => {
+    const { settings } = trackedSwitch()
+    settings.automaticAccountSwitching = switching
+    let chosen: string | undefined = first
+    let restarted = false
+    const chat = await idleClaudeChat(undefined, undefined, {
+      settings,
+      model: 'claude-opus-4-8',
+      accountChoice: () => chosen,
+      reattaches: () => restarted
+    })
+    const conversation = chat.conversation()
+    chosen = later
+    const hostMoved = first !== undefined
+    if (hostMoved) {
+      settings.activeClaudeManagedAccountIdsByRuntime = {
+        host: 'b',
+        wsl: {},
+        hostPick: { id: 'b', by: switching ? 'automatic' : 'person' }
+      }
+      chat.select('/homes/b')
+    }
+    const { host, store } = chat.rig
+    const { lifetime } = host.collaboratorsForTests()
+    await host.serialize(SESSION, () =>
+      lifetime.stopAgent(SESSION, { cause: 'evict', resting: true })
+    )
+    // The agent outlived the restart: Orca takes the same process back, still on account A.
+    restarted = true
+    const params = hostTestAttachParams(store.getRecord(SESSION)!.lease.runtimeFence, {
+      provider: 'claude',
+      agent: 'claude',
+      providerHandle: { kind: 'claude', sessionId: THREAD, leafUuid: null },
+      accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/private-fixture/claude' }
+    })
+    expect(await host.attach(QUEUED_RIG_CALLER, params)).toMatchObject({ ok: true })
+    await eventually(() => expect(chat.child()?.phase).toBe('ready'))
+    const reattached = chat.child()
+    expect(reattached?.accountHome).toEqual(home('/homes/a'))
+    restarted = false
+    await chat.sendOnCurrentFence()
+
+    const moves = hostMoved && later === undefined
+    expect(chat.child() === reattached).toBe(!moves)
+    expect(chat.child()?.accountHome).toEqual(home(moves ? '/homes/b' : '/homes/a'))
+    expect(chat.conversation()).toEqual(conversation)
+    expect(store.getRecord(SESSION)).toMatchObject({
+      provider: 'claude',
+      options: { model: 'claude-opus-4-8' }
+    })
+  }
+)
 
 it('stops an idle chat agent on the outgoing account at the switch, then resumes its conversation on the new one', async () => {
   const chat = await idleClaudeChat()

@@ -105,6 +105,7 @@ A suíte completa de testes e checagens pesadas roda nos runners públicos gratu
   `workflow_dispatch` (`mode: full | affected`, padrão `full`). Executa em paralelo em `ubuntu-24.04-arm`:
   - `typecheck` (`pnpm run tc`)
   - `lint` (`oxlint` e `oxfmt --check`)
+  - `build` (`pnpm run build:electron-vite`, com os limites de tamanho dos chunks)
   - `unit-tests` (suíte unitária completa em 8 shards paralelos; ou `unit-tests-affected` quando
     disparado com `mode=affected`)
   - `vps-heavy-e2e` (em 2 partes paralelas; suítes Python em `config/scripts/vps-heavy/e2e/` e testes Vitest de

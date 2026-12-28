@@ -24,6 +24,7 @@ def main(t):
     g = {"__name__": "lib", "__file__": str(SCRIPT)}
     exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), g)
     g["hardware"], g["max_jobs"] = (lambda: (12, 48000)), (lambda: 8)
+    (state / "fake-mem").write_text("40000")  # a memória real da máquina não decide o teste
     JOBS, LOG = Path(g["JOBS"]), Path(g["Q"]) / "brake.log"
     def job(pid, got, est=2.75, **kw):
         d = {"pid": pid, "status": "running", "command": f"bash -c node --test {pid}", "cwd": "/tmp/x", "startedAt": time.time() - 300,
@@ -223,6 +224,71 @@ def main(t):
             for i in range(3): (JOBS / f"{9001 + i}.json").unlink(missing_ok=True)
             (state / "fake-cpu").write_text("12"); LOG.unlink(missing_ok=True)
     check("render acima da parte e o próximo sem caber: a cota entra, fica até a espera acabar e só sobe pelo que sobra", stuck)
+
+    def screen():  # 27/12/2026, 06:07 a 06:37: teste de tela com 8 núcleos, sem cota nenhuma, e pesados esperando até 30 min; 28/12: o único que esperava era do mesmo grupo
+        keep = {k: g[k] for k in ("running_jobs", "alive", "screen_job", "cpu_psi_raw")}; now = time.time(); others = []
+        get = lambda: json.loads((JOBS / f"{me}.json").read_text())
+        g["running_jobs"], g["alive"], g["screen_job"], g["cpu_psi_raw"] = (lambda: [get(), *others]), (lambda p: True), (lambda d: d["pid"] == me), (lambda: 75.0)
+        def queue(*ws):
+            for i, (code, cpu, *kw) in enumerate(ws):
+                (JOBS / f"{9001 + i}.json").write_text(json.dumps({"pid": 9001 + i, "status": "waiting", "command": "x", "cwd": "/tmp/x", "lastWait": code, "queuedAt": now - 500,
+                                                                   "est": {"cpu": cpu, "memMB": 800, "durationS": 900, "samples": 0, "sensitive": False}, **(kw[0] if kw else {})}))
+            (Path(g["Q"]) / "order").write_text("".join(f"{9001 + i}\n" for i in range(len(ws))))
+        def go(busy, dt=0): (state / "fake-cpu").write_text(str(busy)); g["cpu_cap_pass"](now + dt); return get().get("cpuCap")
+        conf = state / "config" / "native.json"; on = lambda v=True: conf.write_text(json.dumps({"tune": {"screenCap": v}}))
+        tela = lambda got=8.5, **kw: job(me, got, group="e2e", **kw); limited = lambda cap=5.0, got=5.0, **kw: tela(got, **{"cpuCap": cap, "cpuCapAt": now - 100, "cpuCapSoft": int(now - 100), "screenAt": now, **kw})
+        (state / "fake-load").write_text("48")
+        try:
+            conf.unlink(missing_ok=True); queue(("overload", 3.01)); tela(); assert go(11.6) is None, "screenCap desligado, o padrão: teste de tela sem cota"
+            g["screen_job"] = lambda d: False; job(me, 8.5); assert go(11.6) == 3.0, "e o job comum segue com a dele"
+            g["screen_job"] = lambda d: d["pid"] == me; on(); tela(); assert go(11.6) == 5.0, "ligado com a fila rodando: vale na volta seguinte"
+            on(False); assert go(11.6, 5) is None and logs("cap-end")[-1]["pid"] == me, "desligado no meio: a cota da tela sai na hora"; on()
+            queue(("overload", 3.01)); tela(); assert go(11.6) == 5.0, "o pesado que espera precisa de 2,6: o teste de tela cede só isso, não cai para a parte de 3"
+            queue(("overload", 2.08, {"group": "e2e"})); tela(); assert go(11.6) is None, "quem espera é do grupo que ele ocupa: menos CPU só atrasaria os dois"
+            tela(3.0); others.append({**get(), "pid": 9100}); job(me, 8.5); g["screen_job"] = lambda d: False; assert go(11.6) is None, "vale para job comum, com o grupo preso por outro"
+            others.clear(); g["screen_job"] = lambda d: d["pid"] == me
+            queue(("overload", 3.01)); tela(4.6); assert go(11.6) is None, "sem descer da parte não abriria lugar: não limita à toa"
+            queue(("overload", 3.01, {"lane": "fast"})); tela(); assert go(11.6) is None, "o rápido entra pela porta da sobrecarga"
+            queue(("overload", 3.01)); tela(exclusive=True); assert go(11.6) is None, "exclusivo segue sozinho e sem cota"
+            queue(("cpu", 3.01)); limited(); assert go(8.5) == 5.0, "cabe: a cota fica como está até ele entrar"
+            queue(("cpu", 2.01)); limited(); assert go(10.5) == 4.0, "ainda falta: cede mais, nunca abaixo da parte"
+            queue(("cpu", 3.01)); limited(); assert go(11.6) == 5.0, "não alcança nem na parte: não desce à toa"
+            others.append({"pid": 9100, "status": "running", "command": "y", "cwd": "/tmp/x", "startedAt": now - 50, "cpuNow": 3.0, "est": {"cpu": 3, "memMB": 800, "durationS": 900, "samples": 0}})
+            queue(("cpu", 1.01)); limited(); assert go(11.6) == 5.0, "um já entrou no lugar cedido: o teste de tela não cede de novo para o próximo"
+            others[0]["startedAt"] = now - 150; queue(("cpu", 3.01)); limited(7.0, 7.0, cpuCapSoft=int(now - 200)); assert go(11.6) == 7.0, "a cota subiu depois que ele entrou: ele ainda conta"
+            others.clear(); queue(("cpu", 3.01)); limited(); real, free = g["cpu_real"], g["cpu_free"]; g["cpu_real"] = lambda: 10.2
+            try:
+                g["cpu_free"] = lambda: (0.4, 4.0); tela(); assert go(11.6) == 5.0, "a carga acabou de subir e a média está em 8: a 1ª cota vale pelo instante, senão sai tímida e não abre lugar"
+                g["cpu_free"] = lambda: (1.8, 3.9); limited(); assert go(8.1) == 5.0, "o uso já caiu e só a média de cpuAvgS está alta: não desce de novo"
+                limited(7.0, 7.0); g["cpu_real"], g["cpu_free"] = (lambda: 12), (lambda: (0, 4.0)); assert go(12) == 7.0, "pico de 2 s com a média em 8: não desce"
+                (JOBS / f"{me}.json").write_text(json.dumps({**limited(7.0, 7.0), "est": {"cpu": 7.0, "memMB": 800, "durationS": 900, "samples": 5, "sensitive": True}})); assert go(12) == 7.0, "o mesmo pico com job sensível"
+            finally: g["cpu_real"], g["cpu_free"] = real, free
+            queue(("overload", 3.01)); (JOBS / f"{me}.json").write_text(json.dumps({**tela(5.0), "est": {"cpu": 8.0, "memMB": 800, "durationS": 900, "samples": 5, "sensitive": True}})); assert go(8) == 5.0, "sensível num vale: falta pela necessidade de 8, não pelo uso; 5 basta, não a parte"
+            queue(("cpu", 2.01)); limited(7.0, 4.0); assert go(11.6) == 7.0, "usa menos que a cota: baixá-la não abre lugar"
+            two = {"status": "running", "command": "y", "cwd": "/tmp/x", "startedAt": now - 900, "cpuS": 0, "est": {"cpu": 3, "memMB": 800, "durationS": 900, "samples": 0}}
+            def pair(a, b, screens, **kw):
+                job(me, a); (JOBS / "9100.json").write_text(json.dumps({**two, "pid": 9100, "cpuNow": b, **kw})); old = g["running_jobs"], g["screen_job"]
+                g["running_jobs"], g["screen_job"] = (lambda: [get(), json.loads((JOBS / "9100.json").read_text())]), (lambda d: d["pid"] in screens)
+                try: return go(11.0), json.loads((JOBS / "9100.json").read_text()).get("cpuCap")
+                finally: g["running_jobs"], g["screen_job"] = old; (JOBS / "9100.json").unlink()
+            queue(("overload", 2.51)); got = pair(5.0, 5.0, (me, 9100)); assert got == (3.0, None), ("duas telas: só uma cede", got)
+            got = pair(6.0, 5.5, (me,)); assert got == (None, 3.0), ("o job comum cede antes e basta", got)
+            got = pair(6.0, 6.0, (me,), cpuCap=6.0, cpuCapAt=now - 100); assert got == (None, 3.0), ("o comum já limitado desce e basta", got)
+            quota = g["set_quota"]; g["set_quota"] = lambda d, c: d["pid"] == me
+            try: got = pair(6.0, 5.5, (me,)); assert got == (4.0, None), ("a cota do comum falhou: a tela cede a falta", got)
+            finally: g["set_quota"] = quota
+            queue(("overload", 3.01, {"est": {"cpu": 3.01, "memMB": 4e5, "durationS": 900, "samples": 0, "sensitive": False}}), ("overload", 3.01)); tela(); assert go(11.6) == 5.0, "o 1º não cabe na memória: vale o próximo que cabe"
+            for kw, why in (({"est": {"cpu": 3.01, "memMB": 4e5, "durationS": 900, "samples": 0, "sensitive": False}}, "não cabe na memória"), ({"alone": True}, "medição"), ({"exclusive": True}, "exclusivo")):
+                queue(("overload", 3.01, kw)); tela(); assert go(11.6) is None, ("menos CPU não abre lugar para ele", why)
+            queue(("overload", 3.01)); tela(alone=True); assert go(11.6) is None, "medição --alone não recebe cota, nem de tela"
+            g["screen_job"] = lambda d: False
+            for kw in ({"exclusive": True}, {"alone": True}): job(me, 8.5, **kw); assert go(11.6) is None, ("job comum que roda sozinho", kw)
+            g["screen_job"] = lambda d: d["pid"] == me
+            others.clear(); queue(); limited(); assert go(10) is None, "ninguém esperando: sai"
+            queue(("cpu", 3.01)); job(me, 3.0, cpuCap=3.0, cpuCapAt=now - 100); assert go(10) is None, "a tela começou com a cota comum: ela sai na hora"
+        finally:
+            g.update(keep); (Path(g["Q"]) / "order").write_text(""); (JOBS / "9001.json").unlink(missing_ok=True); (state / "fake-load").unlink(); conf.unlink(missing_ok=True); (state / "fake-cpu").write_text("12"); LOG.unlink(missing_ok=True)
+    check("screenCap ligado: teste de tela em leque cede só os núcleos do próximo pesado, uma vez; nada por quem espera o grupo dele", screen)
 
     def own_psi():  # 27/12/2026, job real: PSI da máquina 49 a 55%, a do render com cota 45 a 48%; com menos de 1,5 núcleo ocioso ela valia inteira e segurava a fila como lentidão
         keep = {k: g[k] for k in ("running_jobs", "cpu_psi_raw")}; a, b = t / "a.scope", t / "b.scope"; load0 = (state / "fake-load").read_text() if (state / "fake-load").exists() else None

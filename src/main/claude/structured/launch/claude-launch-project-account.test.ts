@@ -9,8 +9,8 @@ import {
 import { installClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { claudeProfileMarkerPath } from '../../../claude-accounts/profiles/claude-profile-paths'
 import { chatLaunchAccountChoice } from '../../../claude-accounts/selection/claude-chat-account-choice'
-import { agentSessionRecordFixture } from '../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { agentSessionRecordFixture } from '#shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { createClaudeStructuredLaunchResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 
 const saved = (id: string) => ({

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   CLAUDE_SYSTEM_DEFAULT_SYNC_ID,
   hasClaudeRefreshToken
-} from '../../shared/agent-accounts/account-sync-secrets'
+} from '#shared/account-sync/account-sync-secrets'
 import { createAccountSecretSync } from './account-sync-secrets'
 
 const claude = (

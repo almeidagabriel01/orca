@@ -2,7 +2,7 @@ import type { ResumeInvocation } from './resume-invocations'
 import type { StructuredAgentId } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { AgentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
-import { agentSessionHandedOff } from '../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import { agentSessionHandedOff } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { isCursorAcpSessionStorePath } from '../../../shared/ai-vault/session-display/cursor-acp-session-path'
 import {
   isOrcaJournalSessionPath,

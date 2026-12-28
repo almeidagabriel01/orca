@@ -10,7 +10,7 @@ import { AgentConversationCopyError } from '../../conversation-adoption/agent-co
 import { AgentCliInstallationError } from '../../agent-launch/agent-cli-installation-error'
 import { acpAgentName } from '../../../acp/session/acp-structured-agent-definitions'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { isAgentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { requireUnownedStructuredAgentSessionAdoption } from '../../../runtime/agent-session/ownership/structured-agent-session-create-adoption'
 import type { AgentSessionAttachParams } from './structured-agent-session-attach'

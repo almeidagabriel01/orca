@@ -23,9 +23,9 @@ import {
   canJumpToAiVaultSessionWorktree,
   type AiVaultSessionWorktreeInfo
 } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
-import { aiVaultCopyHandoffSourceWorktreeId } from '../session-actions/ai-vault-session-other-machine'
+import { aiVaultCopyHandoffSourceWorktreeId } from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import { resolveAiVaultSessionHostOrigin } from '../session-actions/ai-vault-session-host-actions'
-import { worktreeIdsShareCheckout } from '../../../../../../shared/worktree/id'
+import { worktreeIdsShareCheckout } from '#shared/worktree/id'
 import {
   canOpenAiVaultSessionLogInOrca,
   canUseLocalAiVaultSessionPathActions

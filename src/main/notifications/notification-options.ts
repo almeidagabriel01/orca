@@ -1,4 +1,4 @@
-import { readWholeAgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
+import { readWholeAgentSessionFailureFact } from '#shared/agent-session/failures/agent-session-failure'
 import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
 import {
   fillNotificationPlaceholders,

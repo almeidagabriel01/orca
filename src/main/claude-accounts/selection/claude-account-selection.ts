@@ -6,7 +6,7 @@ import type {
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { defaultProviderAccountOrder } from '#shared/agent-accounts/provider-account-order'
 import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../shared/agent-accounts/managed-account-display-names'
-import { setStoredAccountName } from '../../agent-accounts/stored-account-names'
+import { setStoredAccountName } from '../../account-names/stored-account-names'
 import { withClaudeAccountNames } from './claude-account-names'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { clearUnsharedClaudeHomeHolds } from '../../rate-limits/providers/claude/claude-usage-holds'

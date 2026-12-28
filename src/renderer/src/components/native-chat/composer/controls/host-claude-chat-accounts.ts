@@ -6,17 +6,14 @@ import {
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
-} from '../../../../../../shared/agent-accounts/managed-account-display-names'
-import {
-  accountAliasGroups,
-  collapseAccountLogins
-} from '../../../../../../shared/agent-accounts/account-aliases'
-import type { ClaudeRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-display-names'
+import { accountAliasGroups, collapseAccountLogins } from '#shared/agent-accounts/account-aliases'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
 import {
   AGENT_CHAT_HOST_ACCOUNT,
   AGENT_CHAT_SYSTEM_ACCOUNT
-} from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type ClaudeChatAccountRow = {
   value: string

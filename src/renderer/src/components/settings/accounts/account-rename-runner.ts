@@ -15,7 +15,7 @@ import {
   getCodexAccountErrorDescription
 } from '../../../lib/provider-accounts/provider-account-action-errors'
 import type { RenameAccountTarget } from './accounts-pane-types'
-import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '#shared/agent-accounts/managed-account-display-names'
 
 export function renamingAccountKey(target: Pick<RenameAccountTarget, 'provider' | 'id'>): string {
   return `${target.provider}:${target.id}`

@@ -5,11 +5,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
-import { resolveSchedulerSettings } from '../../../../../../shared/job-scheduler/job-scheduler-settings'
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../../../../../shared/diagnostics/process-stats-types'
+import { resolveSchedulerSettings } from '#shared/job-scheduler/job-scheduler-settings'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import { callHeavyQueueAction, type useHeavyQueueActions } from './resource-heavy-queue-actions'
 
 /** What a row's menu needs to turn its project's priority on or off. */

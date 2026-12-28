@@ -1,4 +1,4 @@
-import type { AiVaultSearchHit } from '../../../shared/ai-vault/search/ai-vault-search-types'
+import type { AiVaultSearchHit } from '#shared/ai-vault/search/ai-vault-search-types'
 
 export function byRecencyDescending(left: AiVaultSearchHit, right: AiVaultSearchHit): number {
   const leftMs = updatedAtMs(left)

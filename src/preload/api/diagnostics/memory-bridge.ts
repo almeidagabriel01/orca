@@ -10,12 +10,12 @@ import type { PreloadApi } from '../../api-types'
 import type { PerfNoticeSignals } from '../../../shared/diagnostics/perf-notice-signals'
 
 import type { ResourceViewAdmission } from '../../../shared/diagnostics/resource-view-admission'
-import type { HeavyQueueAction } from '../../../shared/rpc-contract/diagnostics-params'
+import type { HeavyQueueAction } from '#shared/rpc-contract/diagnostics-params'
 import type {
   HeavyJobMoveSource,
   HeavyJobTargetCheck,
   HeavyJobTargetRequest
-} from '../../../shared/diagnostics/heavy-job-move-types'
+} from '#shared/diagnostics/heavy-job-move-types'
 
 export const memoryApi = {
   getSnapshot: (admission?: ResourceViewAdmission): Promise<MemorySnapshot | null> =>

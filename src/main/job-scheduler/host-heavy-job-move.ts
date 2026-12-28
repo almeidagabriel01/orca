@@ -7,21 +7,21 @@ import type {
   HeavyJobMoveSource,
   HeavyJobTargetCheck,
   HeavyJobTargetRequest
-} from '../../shared/diagnostics/heavy-job-move-types'
-import type { HeavyCommandQueue } from '../../shared/diagnostics/process-stats-types'
+} from '#shared/diagnostics/heavy-job-move-types'
+import type { HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
-} from '../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import {
   deriveGitRemoteIdentity,
   type GitRemoteIdentity
-} from '../../shared/git/remotes/git-remote-identity'
-import { getProjectIdentityKey } from '../../shared/project/host-setup/project-host-setup-projection'
-import type { Repo } from '../../shared/repository/repo-types'
-import { DiagnosticsHeavyJobTargetParams } from '../../shared/rpc-contract/diagnostics-params'
+} from '#shared/git/remotes/git-remote-identity'
+import { getProjectIdentityKey } from '#shared/project/host-setup/project-host-setup-projection'
+import type { Repo } from '#shared/repository/repo-types'
+import { DiagnosticsHeavyJobTargetParams } from '#shared/rpc-contract/diagnostics-params'
 import { resolveLoginShellEnvironment } from '../shell-environment/login-shell-environment'
-import { findCommandBlockers, type CommandCheckEnv } from './heavy-command-executable-check'
+import { findCommandBlockers, type CommandCheckEnv } from '../memory/heavy-command-executable-check'
 import { sampleHeavyCommandQueue } from './host-heavy-command-queue'
 
 const GIT_TIMEOUT_MS = 10_000

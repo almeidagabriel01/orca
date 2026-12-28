@@ -1,4 +1,4 @@
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import type { UsageProviderKey } from './owner-usage-rate-limits'
 
 // The CLI whose presence on a host makes a missing sign-in worth a chip; null for key-only providers.

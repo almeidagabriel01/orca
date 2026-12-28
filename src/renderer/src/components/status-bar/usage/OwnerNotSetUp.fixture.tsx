@@ -1,9 +1,9 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { createEmptyRateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
+import { createEmptyRateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type {
   ProviderRateLimits,
   RateLimitState
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { isProviderConfigured } from '../composition/status-bar-provider-visibility'
 import { resolveOwnerUsageRateLimits } from './owner-usage-rate-limits'
 import { ProviderSegment } from './StatusBarProviderSegment'

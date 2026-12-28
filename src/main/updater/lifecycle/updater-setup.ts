@@ -41,7 +41,7 @@ import type {
   UpdateInstallMode,
   UpdateInstallTrigger
 } from './updater-state'
-import { MAIN_RELEASE_REPO } from '../../../shared/updater/release-channel'
+import { MAIN_RELEASE_REPO } from '#shared/updater/release-channel'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
 
 export type UpdaterSetupOptions = UpdateNudgeStore &

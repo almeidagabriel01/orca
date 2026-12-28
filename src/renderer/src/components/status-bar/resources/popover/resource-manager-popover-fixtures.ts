@@ -1,7 +1,4 @@
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import type {
   UnifiedProjectGroup,
   UnifiedSessionRow,

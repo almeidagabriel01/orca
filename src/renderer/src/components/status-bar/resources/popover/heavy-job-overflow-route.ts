@@ -1,7 +1,4 @@
-import type {
-  HeavyCommandJob,
-  HeavyQueueCapacity
-} from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob, HeavyQueueCapacity } from '#shared/diagnostics/process-stats-types'
 import { heavyMoveTargets, type HeavyMoveHost } from './resource-heavy-job-move'
 import { heavyJobRouteKey, type HeavyJobRoute } from './resource-heavy-job-route'
 

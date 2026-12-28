@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '../../../store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import {
   USAGE_LIMIT_ALERT_RULES,
   decideUsageLimitAlert,
@@ -12,10 +12,10 @@ import {
   usageLimitLeftPercent,
   type UsageLimitAlertSlot,
   type UsageLimitAlertWindow
-} from '../../../../../shared/agent-usage/alerts/usage-limit-alert'
-import { formatUsageLimitResetClock } from '../../../../../shared/agent-session/failures/agent-session-usage-limit'
-import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
-import { isNotificationSourceEnabled } from '../../../../../shared/notifications/notification-source-gate'
+} from '#shared/agent-usage/alerts/usage-limit-alert'
+import { formatUsageLimitResetClock } from '#shared/agent-session/failures/agent-session-usage-limit'
+import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
+import { isNotificationSourceEnabled } from '#shared/notifications/notification-source-gate'
 import {
   buildUsageRowChips,
   getOwnerUsageAccounts,

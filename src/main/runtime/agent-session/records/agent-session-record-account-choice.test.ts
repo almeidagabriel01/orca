@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { foundAgentSessionRecord } from './agent-session-record-founding'
 import { replaceAgentSessionRecordOptions } from './agent-session-record-options'
-import { isPersistedAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { isPersistedAgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 
 function found(options: Record<string, string>) {
   return foundAgentSessionRecord(

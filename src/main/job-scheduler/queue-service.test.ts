@@ -8,7 +8,7 @@ import {
   type HostId,
   type JobRecord,
   type SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { createJobHistoryStore } from './job-history-store'
 import type { ExecOutcome, Executor } from './executor-types'
 import { createQueueService, type HistoryStore } from './queue-service'

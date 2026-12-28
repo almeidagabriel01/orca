@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 const h = vi.hoisted((): { view: Record<string, unknown>; start: ReturnType<typeof vi.fn> } => ({
   view: { status: 'known', flow: null, auth: 'signedOut', error: null },

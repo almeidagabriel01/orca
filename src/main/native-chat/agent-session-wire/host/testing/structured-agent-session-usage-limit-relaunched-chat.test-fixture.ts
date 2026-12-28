@@ -50,8 +50,11 @@ export async function relaunchedChat(
   reset: number | null = RESET,
   rigOptions: Pick<RigOptions, 'probeOwner'> & {
     hostDeps?: Required<Pick<NonNullable<RigOptions['hostDeps']>, 'resolveSwitchAccountHome'>>
+    /** The saved account the host selects, so picking it by id names the host's own account. */
+    selectedAccount?: string
   } = {}
 ) {
+  const { selectedAccount, ...rig } = rigOptions
   let clock = NOW
   let enabled = true
   let homePath = join(tmpdir(), 'orca-usage-fixture', 'a')
@@ -60,7 +63,13 @@ export async function relaunchedChat(
   const settings = {}
   let limits: ProviderRateLimits | null = null
   const requested: unknown[] = []
-  const accountHome = () => ({ variable: 'CODEX_HOME' as const, path: homePath })
+  const accountHome = (choice?: string) => ({
+    variable: 'CODEX_HOME' as const,
+    path:
+      choice === undefined || choice === selectedAccount
+        ? homePath
+        : join(tmpdir(), 'orca-usage-fixture', choice)
+  })
   const sources = usageLimitAccountSources({
     rateLimits: () => ({
       usageReadingAccount: () => (limits ? readingSource : null),
@@ -76,10 +85,11 @@ export async function relaunchedChat(
     claudeLaunchEnv: () => ({}),
     processEnvironment: {}
   })
-  const current = await createQueuedMessageTestRig({
+  let current: QueuedMessageTestRig | undefined
+  current = await createQueuedMessageTestRig({
     now: () => clock,
     restartable: true,
-    acquiredAccountHome: accountHome,
+    acquiredAccountHome: () => accountHome(current?.store.getRecord(SESSION)?.accountChoice),
     usageLimitAutoContinue: {
       isEnabled: () => enabled,
       isWorkspaceAsleep: () => false,
@@ -92,11 +102,11 @@ export async function relaunchedChat(
         path: '/private-fixture/claude'
       })
     },
-    ...rigOptions
+    ...rig
   })
   onTestFinished(() => current.dispose())
   const { host, store } = current
-  host.deps.launchAccountHome = async () => accountHome()
+  host.deps.launchAccountHome = async ({ accountChoice }) => accountHome(accountChoice)
   const fence = () => store.getRecord(SESSION)!.lease.runtimeFence
   const attach = (expectedFence: number) =>
     host.attach(QUEUED_RIG_CALLER, hostTestAttachParams(expectedFence))

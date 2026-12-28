@@ -1,4 +1,4 @@
-import { IDLE_PASSIVE_CLIENT_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/orcad-runtime-capabilities'
+import { IDLE_PASSIVE_CLIENT_CAPABILITY } from '#shared/remote-runtime/protocol/orcad-runtime-capabilities'
 import type { RuntimeMobileSessionTabsResult } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { projectAgentSessionTabsSnapshot } from '../../../../../shared/remote-runtime/session-graph/agent-session-tabs-projection'
 import type { MobileSessionTabSubscription } from '../../../construction/mobile-session-tab-subscription'

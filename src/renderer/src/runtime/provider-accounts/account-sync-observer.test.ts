@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { EMPTY_ACCOUNT_SYNC_MANIFEST } from '../../../../shared/agent-accounts/account-sync-manifest'
+import { EMPTY_ACCOUNT_SYNC_MANIFEST } from '#shared/account-sync/account-sync-manifest'
 import {
   hasClaudeRefreshToken,
   type AccountSecretsPayload
-} from '../../../../shared/agent-accounts/account-sync-secrets'
+} from '#shared/account-sync/account-sync-secrets'
 import { syncAccountsWithHost, type Call } from './account-sync-observer'
 
 vi.mock('@/store/index', () => ({ useAppStore: vi.fn() }))

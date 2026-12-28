@@ -1,6 +1,6 @@
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import { isSpendWithoutLimit } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { clampUsedPercent } from '#shared/agent-usage/display/usage-percentage-display'
+import { isSpendWithoutLimit } from '#shared/agent-usage/display/usage-provider-windows'
 
 const CAP_THRESHOLD_PERCENT = 99.5
 

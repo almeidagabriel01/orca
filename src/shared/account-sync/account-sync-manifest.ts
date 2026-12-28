@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { PersistedUIState } from '../orca-profiles/persisted-ui-state-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import { accountAliasGroups } from './account-aliases'
+import { accountAliasGroups } from '../agent-accounts/account-aliases'
 import {
   AccountSecretsPayloadSchema,
   type AccountSecretOutcome,

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { NineRouterAccount } from '../../../../../shared/nine-router/nine-router-contract'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import type { NineRouterAccount } from '#shared/nine-router/nine-router-contract'
 import { applyNineRouterReadings, withNineRouterWindows } from './nine-router-usage-chips'
 import type { UsageRowChip } from './status-bar-usage-chips'
 

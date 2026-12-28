@@ -2,11 +2,8 @@ import { net } from 'electron'
 import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-fallback'
 import { FETCH_TIMEOUT_MS, requestReleaseHead } from './updater-release-readiness'
 import { resolveReleaseApiToken } from './updater-release-api-token'
-import { FORK_RELEASE_REPO, UPSTREAM_RELEASE_REPO } from '../../../shared/updater/fork-release-repo'
-import type {
-  ForkBuildFailure,
-  ForkBuildPending
-} from '../../../shared/updater/update-status-types'
+import { FORK_RELEASE_REPO, UPSTREAM_RELEASE_REPO } from '#shared/updater/fork-release-repo'
+import type { ForkBuildFailure, ForkBuildPending } from '#shared/updater/update-status-types'
 
 export { FORK_RELEASE_REPO }
 

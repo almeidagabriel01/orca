@@ -1,9 +1,5 @@
-import type { HeavyCommandQueue } from '../../shared/diagnostics/process-stats-types'
-import type {
-  HostId,
-  JobRecord,
-  JobSignature
-} from '../../shared/job-scheduler/job-scheduler-types'
+import type { HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
+import type { HostId, JobRecord, JobSignature } from '#shared/job-scheduler/job-scheduler-types'
 import { computeSignature } from './job-signature'
 
 /** Jobs do script vps-heavy (fora da fila nativa) como JobRecord, para entrar na estimativa. */

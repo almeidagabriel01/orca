@@ -16,7 +16,7 @@ import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested
 import {
   normalizeEmptyWorkspaceSurface,
   type EmptyWorkspaceSurface
-} from '../workspace/activation/empty-workspace-surface'
+} from '../agent-launch/choices/empty-workspace-surface'
 import {
   DEFAULT_TERMINAL_THEME_DARK,
   DEFAULT_TERMINAL_THEME_LIGHT,

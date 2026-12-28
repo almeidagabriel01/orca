@@ -1,4 +1,4 @@
-import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import {
   getSystemCodexHomePath,
   syncSystemCodexResourcesIntoManagedHome

@@ -3,7 +3,7 @@
 // cached before the connection was up is no attempt, and one miss is not proof.
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { RUNTIME_PROTOCOL_VERSION } from '../../../../../shared/remote-runtime/protocol/protocol-version'
+import { RUNTIME_PROTOCOL_VERSION } from '#shared/remote-runtime/protocol/protocol-version'
 import {
   clearRuntimeCompatibilityCache,
   runtimeCompatibilityChecks

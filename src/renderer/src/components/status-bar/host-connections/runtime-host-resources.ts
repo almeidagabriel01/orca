@@ -10,9 +10,9 @@ import type {
   WorktreeMemory
 } from '../../../../../shared/diagnostics/process-stats-types'
 import { isPlainRecord } from '../../../../../shared/validation/plain-record'
-import { isCpuCoreShortfall } from '../../../../../shared/diagnostics/cpu-core-shortfall'
+import { isCpuCoreShortfall } from '#shared/diagnostics/cpu-core-shortfall'
 import { hasErrorCode } from '../../../../../shared/errors/errno-code'
-import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { parseExecutionHostId } from '#shared/execution-host/execution-host'
 import { parseHeavyCommandQueue } from './heavy-command-queue-parse'
 import { parseOutsideOrcaGroups } from './outside-orca-parse'
 import { finiteNumber, isRecord } from './host-snapshot-value-guards'

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import type { HeavyJobMoveBlocker } from '../../../../../../shared/diagnostics/heavy-job-move-types'
-import type { HeavyCommandJob } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyJobMoveBlocker } from '#shared/diagnostics/heavy-job-move-types'
+import type { HeavyCommandJob } from '#shared/diagnostics/process-stats-types'
 import type {
   HeavyJobMoveCheckResult,
   HeavyJobMovePlan,

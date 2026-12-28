@@ -1,5 +1,5 @@
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { TabDock } from '../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { TabDock } from '#shared/workspace-layout/tab-groups/tab-types'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 
 export type SessionTabProps = {

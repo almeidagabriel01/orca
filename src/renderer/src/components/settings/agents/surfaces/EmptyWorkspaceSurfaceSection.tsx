@@ -12,17 +12,15 @@ import {
 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { newAgentLaunchesMayOpenChats } from '@/runtime/native-chat/local-sessions/local-structured-chats'
-import { buildTabCreateMenuOptions } from '@/components/tab-bar/create-menu/tab-create-menu-options'
-import { NewTabMenuContent } from '@/components/tab-bar/menu-fit/NewTabMenuContent'
-import { isMacOs } from '@/components/tab-bar/model/use-tab-bar-runtime-model'
 import { Button } from '../../../ui/button'
 import {
   DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '../../../ui/dropdown-menu'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import {
   emptyWorkspaceSurfaceOpensAgent,
   normalizeEmptyWorkspaceAgentSurface,
@@ -30,13 +28,13 @@ import {
   type EmptyWorkspaceAgentSurface,
   type EmptyWorkspaceMenuSurface,
   type EmptyWorkspaceSurface
-} from '../../../../../../shared/workspace/activation/empty-workspace-surface'
-import { nativeChatPreferenceFor } from '../../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
+} from '#shared/agent-launch/choices/empty-workspace-surface'
+import { nativeChatPreferenceFor } from '#shared/agent-launch/choices/structured-native-chat-launch-route'
 import { SettingsRow, SettingsSegmentedControl } from '../../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { EMPTY_WORKSPACE_SURFACE_SECTION_ID } from './empty-workspace-surface-search'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { readHostOwnedSetting } from '../../../../../../shared/settings/host-owned-settings'
+import { readHostOwnedSetting } from '#shared/settings/host-owned-settings'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
@@ -46,7 +44,6 @@ import {
   type HostSettingsReply
 } from '../../host-scope/use-host-setting'
 import { rememberHostEmptyWorkspaceSettings } from '@/lib/workspace/activation/initial-surface/host-empty-workspace-settings'
-import { emptyWorkspaceSurfaceOptions } from './empty-workspace-surface-options'
 
 const MENU_ICONS: Record<EmptyWorkspaceMenuSurface, LucideIcon> = {
   'new-terminal': TerminalSquare,
@@ -98,7 +95,8 @@ export function EmptyWorkspaceSurfaceSection({
     read: readHostChoice,
     updateFailedMessage: getHostSettingUpdateFailedMessage(host, t)
   })
-  const simulatorAvailable = isMacOs && props.settings.mobileEmulatorEnabled !== false
+  const simulatorAvailable =
+    navigator.userAgent.includes('Mac') && props.settings.mobileEmulatorEnabled !== false
   if (!environmentId) {
     return <EmptyWorkspaceSurfaceView {...props} simulatorAvailable={simulatorAvailable} />
   }
@@ -141,18 +139,24 @@ export function EmptyWorkspaceSurfaceView({
   simulatorAvailable: boolean
 }): JSX.Element {
   const t = useTranslate()
-  const menuOptions = buildTabCreateMenuOptions(
+  // The + menu's own items and names.
+  const options: { value: EmptyWorkspaceMenuSurface; label: string }[] = [
     {
-      hasNewBrowser: true,
-      hasNewMarkdown: true,
-      hasOpenMarkdown: false,
-      hasSimulator: simulatorAvailable,
-      simulatorIsGoTo: false,
-      terminalOnly: false
+      value: 'new-terminal',
+      label: t('auto.components.tab.bar.TabBar.d364f3c8d4', 'New Terminal')
     },
-    t
-  )
-  const options = emptyWorkspaceSurfaceOptions(menuOptions)
+    {
+      value: 'new-browser',
+      label: t('auto.components.tab.bar.TabBar.4833fb2cbe', 'New Browser Tab')
+    },
+    { value: 'new-markdown', label: t('auto.components.tab.bar.TabBar.3d5d6c960d', 'New Markdown') }
+  ]
+  if (simulatorAvailable) {
+    options.push({
+      value: 'new-simulator',
+      label: t('auto.components.tab.bar.TabBar.fd2b42aaa3', 'New Mobile Emulator')
+    })
+  }
   const saved = settings.defaultTuiAgent === 'blank' ? null : settings.defaultTuiAgent
   // Unset follows the original rule, so show what it does today. An older `agent:<id>` reads as
   // the default agent: the project's default, else the global one, picks which agent opens.
@@ -218,9 +222,10 @@ export function EmptyWorkspaceSurfaceView({
                   <ChevronDown className="size-4 opacity-50" />
                 </Button>
               </DropdownMenuTrigger>
-              <NewTabMenuContent
+              <DropdownMenuContent
                 align="end"
                 sideOffset={6}
+                collisionPadding={8}
                 className="w-72 max-w-[calc(100vw-1rem)]"
               >
                 {/* Named rows, not an icon strip: every choice says what it opens. */}
@@ -242,7 +247,7 @@ export function EmptyWorkspaceSurfaceView({
                   <span className="flex-1">{nothing}</span>
                   {value === 'nothing' ? <Check className="size-3.5" aria-hidden="true" /> : null}
                 </DropdownMenuItem>
-              </NewTabMenuContent>
+              </DropdownMenuContent>
             </DropdownMenu>
           }
         />

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { withRelayedRunRootExited } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
+import { withRelayedRunRootExited } from '#shared/agent-session/lifecycle/agent-session-run-placement'
 import {
   agentSessionExecutionLocationsEqual,
   type AgentSessionRecord

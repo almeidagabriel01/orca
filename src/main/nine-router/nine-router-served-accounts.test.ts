@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
-import type { NineRouterAccount } from '../../shared/nine-router/nine-router-contract'
+import type { NineRouterAccount } from '#shared/nine-router/nine-router-contract'
 import {
   claudeAccountIdsServedByNineRouter,
   forgetNineRouterServed,

@@ -1,7 +1,7 @@
 import type { SupersededRunCheck } from '../recovery/superseded-scheduled-automation-sessions'
-import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { AgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { UsageLimitAccountScope } from '../recovery/structured-agent-session-usage-limit-account-scope'
 import type {
   UsageLimitAccountLabel,

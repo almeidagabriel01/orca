@@ -1,5 +1,5 @@
-import type { AgentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
-import { agentSessionHandedOff } from '../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import type { AgentSessionConversationView } from '#shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { agentSessionHandedOff } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import type { AgentSessionConversationKeys } from '../../runtime/agent-session/records/agent-session-conversation-key-index'
 import {

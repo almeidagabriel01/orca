@@ -5,8 +5,8 @@ import { durationOn, estimateJob } from './job-estimator'
 import type { JobHistory } from './job-history'
 import { exclusiveGroupOf, macEligibility } from './job-planner'
 import { toJobRecord } from './queue-planning'
-import type { JobRecord, SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type { JobRecord, SchedulerSettings } from '#shared/job-scheduler/job-scheduler-types'
+import type { QueueJob } from '#shared/job-scheduler/queue-job-types'
 
 export function pickShortJobs(
   jobs: QueueJob[],

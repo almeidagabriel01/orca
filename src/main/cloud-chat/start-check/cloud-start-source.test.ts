@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CloudCopyConsent } from '#shared/agent-launch/cloud/cloud-run-contract'
+import { cloudCopyNeededPath, noteCopyNeeded } from '../bridge/cloud-chat-start-source'
+import { cloudChatThreadsDirectory } from '../bridge/cloud-chat-thread'
 import { cloudStartSource } from './cloud-start-source'
+
+vi.mock('../../native-chat/agent-session-wire/host/structured-agent-session-registry', () => ({
+  getStructuredAgentSessionHost: () => ({ deps: { journalDatabase: { stateDirectory: root } } })
+}))
 
 let root: string
 let repoPath: string
@@ -52,7 +58,7 @@ afterEach(() => {
 
 function check(
   request: { worktree?: string; baseBranch?: string; acceptUnpushed?: true },
-  options: { worktreePath?: string; baseRef?: string; repoId?: string } = {}
+  options: { worktreePath?: string; baseRef?: string; repoId?: string; accountKey?: string } = {}
 ) {
   const repo = { id: 'repo', path: repoPath, kind: 'git', cloudCopyConsent: consent }
   const runtime = {
@@ -70,7 +76,7 @@ function check(
     {
       accountChoice: 'system',
       account: { label: 'me', source: 'active' },
-      accountKey: 'key',
+      accountKey: options.accountKey ?? 'key',
       accountHome
     }
   )
@@ -171,6 +177,20 @@ describe.skipIf(process.platform === 'win32')('cloudStartSource', () => {
     consent = { key: 'denied' }
     state({ [repoPath]: { hasTrustDialogAccepted: true } })
     await expect(check({ baseBranch: 'origin/main' })).resolves.toMatchObject({ ok: true })
+  })
+
+  it('remembers a refused account for the project, and lets another account start at once', async () => {
+    noteCopyNeeded(cloudCopyNeededPath(cloudChatThreadsDirectory(root), 'key', repoPath))
+    const worktreePath = join(root, 'worktree')
+    git(repoPath, 'worktree', 'add', '-q', '-b', 'side', worktreePath)
+    const started = { worktree: 'id:workspace' }
+    await expect(check(started, { worktreePath })).resolves.toMatchObject(needsOwner)
+    await expect(check({})).resolves.toMatchObject(needsOwner)
+    await expect(check({}, { accountKey: 'other' })).resolves.toMatchObject({
+      source: { source: 'github' }
+    })
+    noteCopyNeeded(cloudCopyNeededPath(cloudChatThreadsDirectory(root), 'third', root))
+    await expect(check({}, { accountKey: 'third' })).resolves.toMatchObject({ ok: true })
   })
 
   it('asks when an old "yes" would let the CLI upload this clone unasked', async () => {

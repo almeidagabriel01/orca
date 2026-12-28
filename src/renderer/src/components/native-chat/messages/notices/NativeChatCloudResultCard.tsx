@@ -1,7 +1,7 @@
 import { CircleAlert, ExternalLink, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import type { CloudBringBackResult } from '../../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudBringBackResult } from '#shared/agent-launch/cloud/cloud-run-contract'
 import { cloudResultRefusalText } from './native-chat-cloud-result-text'
 
 /** What bringing a cloud result found: ready to apply, applied, or why nothing changed. */

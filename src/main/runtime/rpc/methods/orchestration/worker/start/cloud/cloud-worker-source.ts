@@ -2,6 +2,7 @@ import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent
 import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { AgentLaunchModeReceipt } from '#shared/agent-launch/contracts/agent-launch-intent'
 import { errorMessage } from '#shared/errors/error-message'
+import { cloudAccountWords } from '../../../../../../../cloud-chat/start-check/cloud-account-words'
 import {
   checkCloudStart,
   type CloudStartRequest
@@ -16,8 +17,7 @@ import {
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import { refuseCloudWorker, requireCloudWorkerVendor } from './cloud-worker-start'
 
-/** What the starting agent can do about it. The account's label may be an email, so it is never told: the
- *  agent's output may be logged. */
+/** What the starting agent can do about it. */
 function problemWords(problem: CloudStartProblem): string {
   switch (problem.code) {
     case 'cloud_account_not_connected':
@@ -62,7 +62,13 @@ async function checkedStart(
       retried && problem.code === 'cloud_account_mismatch'
         ? RETRY_KEEPS_ACCOUNT
         : problemWords(problem)
-    throw new OrchestrationError(problem.code, `${words} No effects were applied.`, {
+    const used =
+      checked.account ??
+      ('account' in problem
+        ? { label: problem.account, ...('named' in problem ? { named: problem.named } : {}) }
+        : undefined)
+    const told = [words, used && cloudAccountWords(used), 'No effects were applied.']
+    throw new OrchestrationError(problem.code, told.filter(Boolean).join(' '), {
       effectsApplied: false,
       problem: { ...problem, account: undefined, requested: undefined, accountKey: undefined }
     })

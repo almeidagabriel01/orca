@@ -1,4 +1,4 @@
-import { normalizeClaudeIdleRenewalMinutes } from '../../../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
+import { normalizeClaudeIdleRenewalMinutes } from '#shared/agent-accounts/claude/claude-idle-renewal-interval'
 import {
   DEFAULT_AGENTS_READ_FILTER,
   normalizeThreadReadFilter
@@ -24,14 +24,14 @@ import type {
 } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { normalizeStatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import { normalizeStatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
-import { normalizeStatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
+import { normalizeStatusBarUsageAccounts } from '#shared/status-bar/status-bar-usage-accounts'
+import { normalizeStatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
 import {
   normalizeStatusBarShowAntigravityClaudeGpt,
   normalizeStatusBarShowFable
-} from '../../../../../shared/status-bar/status-bar-secondary-pools'
+} from '#shared/status-bar/status-bar-secondary-pools'
 import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
-import { normalizeStatusBarUsageOrder } from '../../../../../shared/status-bar/status-bar-usage-order'
+import { normalizeStatusBarUsageOrder } from '#shared/status-bar/status-bar-usage-order'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { mergeWorkspaceCleanupUIState } from '../../../../../shared/workspace-cleanup/workspace-cleanup-ui-state'
 import { getDefaultUIState } from '../../../../../shared/orca-profiles/constants'

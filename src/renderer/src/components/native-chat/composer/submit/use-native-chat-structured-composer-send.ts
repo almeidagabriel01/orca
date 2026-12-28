@@ -18,7 +18,7 @@ import {
   promptSkillRefs
 } from '../editor/native-chat-prompt-document'
 import { useCallback, useRef } from 'react'
-import { cloudMissesFiles } from '../../../../../../shared/agent-launch/cloud/cloud-local-files'
+import { cloudMissesFiles } from '#shared/agent-launch/cloud/cloud-local-files'
 import { completeNativeChatStructuredUserAction } from './native-chat-structured-user-action'
 import { parseAgentSessionInteractionCommand } from '../../../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 import {

@@ -6,7 +6,7 @@ import {
   DEFAULT_SCHEDULER_SETTINGS as S,
   type HostCapacity,
   type JobRecord
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { noteFinishedRun, stepConcurrency } from './job-concurrency'
 import { createJobHistoryStore } from './job-history-store'
 import { planJobs } from './job-planner'

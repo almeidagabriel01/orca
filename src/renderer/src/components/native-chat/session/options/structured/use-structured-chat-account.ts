@@ -4,17 +4,17 @@ import {
   AGENT_CHAT_ACCOUNT_OPTION_ID,
   AGENT_CHAT_HOST_ACCOUNT,
   agentSwitchesChatAccount
-} from '../../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import {
   AGENT_SESSION_CHAT_ACCOUNT_RUNTIME_CAPABILITY,
   AGENT_SESSION_CODEX_CHAT_ACCOUNT_RUNTIME_CAPABILITY
-} from '../../../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
+} from '#shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import {
   AGENT_SESSION_AGENT_SWITCH_RUNTIME_CAPABILITY,
   type AgentSessionAgentSwitchTarget
-} from '../../../../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
+} from '#shared/agent-session/conversation-context/agent-session-agent-switch'
 import { switchStructuredAgentSessionAgent } from '@/runtime/native-chat/requests/structured-agent-session-switch-agent'
-import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { setStructuredSessionSelectionOption } from '@/lib/agent-session/launch/structured-agent-session-launch-options'
 import { holdStructuredLaunchAccount } from '@/lib/agent-session/launch/structured-agent-session-launch-account'
@@ -26,7 +26,7 @@ import { accountLockFor, type NativeChatAccountLock } from './native-chat-accoun
 import { agentSessionWriteFailureText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { projectAgentAccountChoice } from '../../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { projectAgentAccountChoice } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import { findLaunchProjectRepo } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import {

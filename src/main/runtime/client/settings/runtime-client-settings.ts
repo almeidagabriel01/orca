@@ -43,7 +43,7 @@ import {
 } from './runtime-client-settings-shape'
 import { projectClientReadableSettings } from './client-readable-settings'
 import { projectSourceControlLaunchRecipes } from './runtime-client-source-control-ai-projection'
-import * as awake from '../../../../shared/app-lifecycle/computer-awake-mode'
+import * as awake from '#shared/app-lifecycle/computer-awake-mode'
 import * as hookReconcile from './runtime-client-settings-hook-reconcile'
 import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
 import { trackAutomaticAccountSwitchingSettingUpdate } from '../../../telemetry/automatic-account-switch-limit-telemetry'

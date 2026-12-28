@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
-import type { ManagedDataAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
+import type { ManagedDataAccountsState } from '#shared/agent-accounts/managed-account-types'
 import {
   antigravityAccountName,
   antigravityChatAccountLabel
-} from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
-import type { AccountNames } from '../../../../../../shared/agent-accounts/account-names'
-import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/antigravity/antigravity-account-label'
+import type { AccountNames } from '#shared/agent-accounts/account-names'
+import { getAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import {
   MAIN_AGY_LOGIN_ID,
   type AntigravitySwitchAccount

@@ -1,8 +1,8 @@
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
-import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import type { AgentSessionAgentSwitchMark } from '../../../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import type { AgentSessionAgentSwitchMark } from '#shared/agent-session/conversation-context/agent-session-agent-switch'
 
 /** The rule where a chat moved to another agent or account; its source in the tooltip. */
 export function NativeChatAgentSwitchRow({

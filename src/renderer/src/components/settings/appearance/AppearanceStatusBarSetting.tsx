@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { getProviderDisplayName } from '#shared/agent-usage/display/usage-provider-windows'
 import type { StatusBarItem } from '#shared/ui-chrome/ui-chrome-types'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'

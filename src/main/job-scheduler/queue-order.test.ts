@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SCHEDULER_SETTINGS as S,
   type JobRecord
-} from '../../shared/job-scheduler/job-scheduler-types'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+} from '#shared/job-scheduler/job-scheduler-types'
+import type { QueueJob } from '#shared/job-scheduler/queue-job-types'
 import { planJobs } from './job-planner'
 import { computeSignature } from './job-signature'
 import { reorderWaiting } from './queue-planning'

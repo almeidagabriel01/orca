@@ -2,7 +2,7 @@
 import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
-} from '../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-types'
 
 const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }
 

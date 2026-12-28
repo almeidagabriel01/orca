@@ -23,6 +23,7 @@ import {
   republish,
   updateQueuedStructuredAgentMessage
 } from './structured-agent-session-queued-edit'
+import { limitedAccountPicks } from './structured-agent-session-limited-account'
 import { moveQueuedStructuredAgentMessage } from './structured-agent-session-queued-move'
 import {
   providerRelayMayKeepChat,
@@ -65,10 +66,19 @@ export function wireStructuredAgentSessionQueuedMessages(
     },
     captureSelection: async (sessionId, journal) => {
       const ctx = context()
-      const stopping = await ctx.readStopping(sessionId)
-      const record = ctx.deps.store.getRecord(sessionId)
       const released =
         ctx.deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased()
+      // Read before the live capture below, which nothing may be awaited after.
+      const limitedAccounts = released
+        ? await limitedAccountPicks(
+            ctx,
+            ctx.deps.store.getRecord(sessionId),
+            journal,
+            (await journal.queuedMessages.list()).map(({ targetSelection }) => targetSelection)
+          )
+        : []
+      const stopping = await ctx.readStopping(sessionId)
+      const record = ctx.deps.store.getRecord(sessionId)
       const live = captureQueuedLiveSelection(ctx, sessionId, journal, stopping, record)
       // Handing a card over after an approval mode pick would cancel the running turn.
       const queueBoundary =
@@ -94,7 +104,14 @@ export function wireStructuredAgentSessionQueuedMessages(
         ...(queueBoundary ? { queueBoundary } : {}),
         ...(released ? { cardPicksApply: true as const } : {}),
         ...(released && record
-          ? { picks: { owner: record.provider, saved, accountChoice: record.accountChoice } }
+          ? {
+              picks: {
+                owner: record.provider,
+                saved,
+                accountChoice: record.accountChoice,
+                limitedAccounts: [...limitedAccounts]
+              }
+            }
           : {})
       }
     },

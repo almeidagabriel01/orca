@@ -1,7 +1,4 @@
-import type {
-  HostId,
-  SchedulerSettings
-} from '../../../../../shared/job-scheduler/job-scheduler-types'
+import type { HostId, SchedulerSettings } from '#shared/job-scheduler/job-scheduler-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'

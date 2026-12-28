@@ -8,7 +8,7 @@ import {
   normalizeEmptyWorkspaceAgentSurface,
   normalizeEmptyWorkspaceSurface,
   type EmptyWorkspaceSurfaceSettings
-} from '../../../../../../shared/workspace/activation/empty-workspace-surface'
+} from '#shared/agent-launch/choices/empty-workspace-surface'
 
 // Each paired host's own choice, as its settings last reported it.
 const byEnvironment = new Map<string, EmptyWorkspaceSurfaceSettings>()

@@ -1,5 +1,5 @@
-import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
-import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
+import type { TuiAgent } from '../catalog/tui-agent'
+import { isTuiAgent } from '../catalog/tui-agent-config'
 
 /** The + menu items a workspace with no tabs can open by itself (TabCreateMenuOption ids). */
 export const EMPTY_WORKSPACE_MENU_SURFACES = [

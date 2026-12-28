@@ -8,7 +8,7 @@ import {
   useAntigravityChatSignInControls,
   type AntigravityChatSignInControls
 } from '../../provider-accounts/use-antigravity-chat-sign-in'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 /** Guided one-time Antigravity login for a machine that has none (the sync never sends this token).
  *  Renders nothing once the host is signed in, so the machine is independent afterwards. */

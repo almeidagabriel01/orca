@@ -6,7 +6,7 @@ import { ClaudeProfileRouter, type ClaudeProfileRouterSettings } from './claude-
 import { installClaudeProfileRouter } from './claude-profile-installed-router'
 import { withClaudeProfileProjectTerminalEnv } from './claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../selection/claude-chat-account-choice'
-import { CLAUDE_PROFILE_POINTER_ENV } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
+import { CLAUDE_PROFILE_POINTER_ENV } from '#shared/agent-accounts/claude/claude-profile-routing'
 
 const saved = (id: string) => ({
   id,

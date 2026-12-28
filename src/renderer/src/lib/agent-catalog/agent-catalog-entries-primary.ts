@@ -7,7 +7,7 @@ import {
 import {
   NINE_ROUTER_CODEX_LABEL,
   NINE_ROUTER_LABEL
-} from '../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import { translate } from '@/i18n/i18n'
 import type { AgentCatalogEntry } from './agent-catalog'
 

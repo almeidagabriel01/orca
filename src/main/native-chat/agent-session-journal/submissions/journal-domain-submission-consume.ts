@@ -1,4 +1,4 @@
-import { targetMovesAccount } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+import { targetMovesAccount } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type { JournalReopenFloor } from '../queued-messages/queued-message-pause-marks'
 import { QUEUE_CARD_SENDER_KIND_SQL } from '../database/journal-submission-window-indexes'
 import type { SqliteRow } from '../../../sqlite/sqlite-statement'
@@ -65,6 +65,8 @@ export type JournalQueuePicks = {
   /** A room seat's saved agent while it differs: its cards without a pick go there. */
   saved?: string
   accountChoice?: string
+  /** Choices that name the account a usage limit stopped, so that failure holds their cards too. */
+  limitedAccounts?: readonly string[]
   owes?: boolean
 }
 
@@ -219,7 +221,12 @@ export function nextJournalDomainQueueCard(
           ? picks
           : undefined
       // A failed turn holds only its own agent's work, and a held card keeps every pick behind it.
-      const pause = cardPauseDisposition(context, card, picks, pick, pastHeldCard, mail !== null)
+      const leaves =
+        card.targetSelection?.agent === picks?.owner &&
+        picks?.limitedAccounts?.includes(card.targetSelection?.accountChoice ?? '')
+          ? undefined
+          : pick
+      const pause = cardPauseDisposition(context, card, picks, leaves, pastHeldCard, mail !== null)
       if (pause === 'needs-owed-work') {
         return { kind: 'needs-owed-work' }
       }

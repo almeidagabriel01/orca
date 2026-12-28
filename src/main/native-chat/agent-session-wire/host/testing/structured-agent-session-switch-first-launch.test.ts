@@ -4,7 +4,7 @@ import { CLAUDE_STRUCTURED_AGENT } from '../../../../claude/structured/claude-st
 import { CLOUD_CHAT_LAUNCH_SPECS } from '../../../../cloud-chat/launch/cloud-chat-launch-specs'
 import { CloudStartError } from '../../../../cloud-chat/start-check/cloud-start-error'
 import { structuredAgentsDeclaringNothing } from '../../providers/testing/structured-agent-session-adapter-router.test-fixture'
-import { computeAgentSessionPayloadFingerprint } from '../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import { computeAgentSessionPayloadFingerprint } from '#shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { StructuredAgentSessionHostDeps } from '../structured-agent-session-host-types'
 import {
   createQueuedMessageTestRig,

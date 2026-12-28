@@ -1,4 +1,4 @@
-import { agentSessionContinuedToEqual } from '../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import { agentSessionContinuedToEqual } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 import type { AgentSessionStatusSummary } from '../../../../shared/agent-session/agent-session-wire'
 import { agentSessionBackgroundTasksEqual } from '../../../../shared/agent-session/background-tasks/agent-session-background-task-wire'

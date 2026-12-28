@@ -9,9 +9,9 @@ import { useNow } from '@/lib/window-activity/use-now'
 import {
   CLOUD_NEW_SESSION_PREFIX,
   CLOUD_READ_AGAIN_MESSAGE
-} from '../../../../../../shared/agent-launch/cloud/cloud-read-actions'
-import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-launch/cloud/cloud-read-actions'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useStructuredAgentSessionCloudStatus } from '../../session/status/structured-agent-session-status-hooks'
 
 /** What the person first asked for: the task a new session starts on. */

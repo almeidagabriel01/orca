@@ -12,7 +12,7 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import type { ExactWorkerProviderSession } from '../../../../../shared/orchestration/workers/orchestration-worker-output'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
-import { isNineRouterAgent } from '../../../../../shared/nine-router/nine-router-contract'
+import { isNineRouterAgent } from '#shared/nine-router/nine-router-contract'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { agentProviderSessionsEqual } from '../../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 import { isLocalHookConnectionId } from '../../../../../shared/agent-hook-listener/transport/wsl-hook-relay-contract'

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { AGENT_SESSION_FORKED_FROM_PRESENTATION } from '../../../../../../shared/agent-session/lifecycle/records/agent-session-fork'
-import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
+import { AGENT_SESSION_FORKED_FROM_PRESENTATION } from '#shared/agent-session/lifecycle/records/agent-session-fork'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
 import type { NativeChatInheritedHistory } from '../../messages/actions/native-chat-fork-context'
 
 const isForkedFromRule = (message: NativeChatMessage): boolean =>

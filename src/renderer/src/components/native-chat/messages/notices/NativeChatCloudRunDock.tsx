@@ -17,17 +17,17 @@ import { useAppStore } from '@/store'
 import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
 import { structuredAgentSessionTargetPlace } from '../../pane/ownership/use-structured-agent-session-host-label'
 import { sayNativeChatSessionOptionTranslated } from '../../session/options/controls/native-chat-session-option-labels-text'
-import { cloudChatProvider } from '../../../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import { cloudChatProvider } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import {
   cloudResultCanCome,
   type CloudBringBackResult,
   type CloudReadState
-} from '../../../../../../shared/agent-launch/cloud/cloud-run-contract'
-import type { AgentSessionStatusSummary } from '../../../../../../shared/agent-session/agent-session-wire'
-import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
-import { savedModelLabel } from '../../../../../../shared/agent-session/options/model-catalog/model-id-label'
-import { nativeChatSessionChoiceLabel } from '../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { AgentSessionStatusSummary } from '#shared/agent-session/agent-session-wire'
+import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '#shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { savedModelLabel } from '#shared/agent-session/options/model-catalog/model-id-label'
+import { nativeChatSessionChoiceLabel } from '#shared/native-chat/input/session-options/native-chat-session-option-labels'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { NativeChatCloudResultCard } from './NativeChatCloudResultCard'
 
 /** View diff leaves this tab, and the result must still be here to apply on the way back. */

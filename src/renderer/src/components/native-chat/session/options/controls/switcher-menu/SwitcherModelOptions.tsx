@@ -4,12 +4,12 @@ import {
   nativeChatSessionChoiceShortLabel,
   nativeChatSessionOptionDisabledReason,
   nativeChatSessionOptionLabel
-} from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
+} from '#shared/native-chat/input/session-options/native-chat-session-option-labels'
 import {
   isReadOnlySessionOptionValue,
   type SessionOptionDescriptor,
   type SessionOptionValue
-} from '../../../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/native-chat/input/native-chat-session-options'
 import { NativeChatEffortControl } from '../NativeChatEffortControl'
 import { isEffortLevels, isSpeedChip, OptionRow } from '../NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from '../NativeChatSessionOptionWriteGroup'

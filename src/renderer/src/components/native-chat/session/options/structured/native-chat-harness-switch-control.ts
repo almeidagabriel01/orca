@@ -1,8 +1,8 @@
-import type { AgentSessionChangeSurface } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import type { AgentSessionChangeSurface } from '#shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { NativeChatComposerPickedSwitch } from '../controls/native-chat-harness-switcher-options'
-import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
-import type { StructuredAgentSessionTargetSelection } from '../../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { AgentPickerEntry } from '#shared/agent-launch/picker/agent-launch-picker'
+import type { StructuredAgentSessionTargetSelection } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import type { NativeChatAccountLock } from './native-chat-account-lock'
 import type { NativeChatHarnessSwitchUnavailable } from './use-harness-switch-availability'
 

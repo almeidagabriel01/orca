@@ -9,7 +9,7 @@ import { AGENT_SESSION_WRITE_NOTICE_COPY } from '../../../../shared/agent-sessio
 import {
   targetNeedsHandover,
   withShownAccount
-} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+} from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { QueuedMessageRow } from '../../agent-session-journal/queued-messages/queued-message-table'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'

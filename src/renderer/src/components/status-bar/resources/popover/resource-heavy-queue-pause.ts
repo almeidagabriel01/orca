@@ -1,6 +1,6 @@
 import type { Translate } from '@/i18n/use-translate'
-import type { HeavyQueueAction } from '../../../../../../shared/rpc-contract/diagnostics-params'
-import type { HeavyCommandJob } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyQueueAction } from '#shared/rpc-contract/diagnostics-params'
+import type { HeavyCommandJob } from '#shared/diagnostics/process-stats-types'
 
 /** Who paused a running job, and what it still holds. */
 export function pausedText(job: HeavyCommandJob, t: Translate): string {

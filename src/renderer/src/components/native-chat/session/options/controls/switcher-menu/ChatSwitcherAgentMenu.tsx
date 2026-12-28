@@ -5,18 +5,18 @@ import type {
   SessionOptionDescriptor,
   SessionOptionsCliUpdate,
   SessionOptionValue
-} from '../../../../../../../../shared/native-chat/input/native-chat-session-options'
-import { nativeChatModelDuplicateNameDetails } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-model-duplicate-names'
+} from '#shared/native-chat/input/native-chat-session-options'
+import { nativeChatModelDuplicateNameDetails } from '#shared/native-chat/input/session-options/native-chat-model-duplicate-names'
 import {
   nativeChatModelSearchMatcher,
   nativeChatModelSearchText
-} from '../../../../../../../../shared/native-chat/input/session-options/native-chat-model-search'
+} from '#shared/native-chat/input/session-options/native-chat-model-search'
 import {
   nativeChatSessionChoiceLabel,
   nativeChatSessionOptionActionLabel,
   nativeChatSessionOptionDisabledReason
-} from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
-import { modelPickerSections } from '../../../../../../../../shared/agent-session/options/model-catalog/legacy-agent-models'
+} from '#shared/native-chat/input/session-options/native-chat-session-option-labels'
+import { modelPickerSections } from '#shared/agent-session/options/model-catalog/legacy-agent-models'
 import type { NativeChatComposerAccount } from '../../../../composer/controls/use-native-chat-composer-account'
 import {
   NativeChatModelCliUpdatePrompt,

@@ -1,7 +1,7 @@
 import {
   nativeChatModelSearchMatcher,
   nativeChatModelSearchText
-} from '../../../../../../../../shared/native-chat/input/session-options/native-chat-model-search'
+} from '#shared/native-chat/input/session-options/native-chat-model-search'
 import type { SwitchRow } from '../../../../composer/controls/native-chat-agent-switch-rows'
 
 /** Names more than one account goes by, which need their detail to be told apart. */

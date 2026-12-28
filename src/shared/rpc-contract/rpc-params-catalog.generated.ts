@@ -4,7 +4,7 @@ import type { z } from 'zod'
 import {
   AccountSyncApplyParams,
   AccountSyncPullParams
-} from '../agent-accounts/account-sync-manifest'
+} from '../account-sync/account-sync-manifest'
 import { AntigravityChatAuthConfigSchema } from '../agent-accounts/antigravity/antigravity-chat-auth-config'
 import { HostAccountLaunchEnvParams } from '../agent-launch/startup/host-account-launch-env'
 import {

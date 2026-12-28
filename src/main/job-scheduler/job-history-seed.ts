@@ -1,5 +1,5 @@
 // Carga inicial: importa uma vez o history.jsonl do vps-heavy (segundos e MB; comandos já redigidos pela assinatura).
-import type { SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
+import type { SchedulerSettings } from '#shared/job-scheduler/job-scheduler-types'
 import { pruneHistory, recordRun, type JobHistory } from './job-history'
 import { normalizeCommand } from './job-signature'
 

@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { isCpuCoreShortfall } from '../../shared/diagnostics/cpu-core-shortfall'
-import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
-import type { CpuCoreDelivery } from '../../shared/diagnostics/process-stats-types'
+import { isCpuCoreShortfall } from '#shared/diagnostics/cpu-core-shortfall'
+import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
+import type { CpuCoreDelivery } from '#shared/diagnostics/process-stats-types'
 
 // ponytail: /proc/stat counts in USER_HZ, 100 on the architectures we ship; no getconf per sample.
 const TICKS_PER_SECOND = 100

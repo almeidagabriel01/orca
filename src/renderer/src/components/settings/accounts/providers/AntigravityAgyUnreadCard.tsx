@@ -1,6 +1,6 @@
 import { Eye } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import { Button } from '../../../ui/button'
 import { AccountCard } from '../account-card'
 import { antigravityUnreadAccountCopy } from './antigravity-unread-account-copy'

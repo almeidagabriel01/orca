@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import {
   NINE_ROUTER_UNREACHABLE,
   type NineRouterUsage
-} from '../../../../../shared/nine-router/nine-router-contract'
-import { resolveNineRouterRefreshMs } from '../../../../../shared/nine-router/nine-router-settings'
+} from '#shared/nine-router/nine-router-contract'
+import { resolveNineRouterRefreshMs } from '#shared/nine-router/nine-router-settings'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 

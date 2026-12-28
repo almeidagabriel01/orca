@@ -8,7 +8,7 @@ import { ProviderDetailsMenu } from './ProviderDetailsMenu'
 import { isOwnerNotSetUpPlaceholder } from './owner-usage-rate-limits'
 import type { OwnerUsageRateLimits } from './use-owner-usage-rate-limits'
 import type { UsageRowChip } from '../composition/status-bar-usage-chips'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type UsageRowMenuContext = {
   ownerUsage: OwnerUsageRateLimits

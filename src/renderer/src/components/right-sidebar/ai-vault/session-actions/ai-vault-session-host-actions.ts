@@ -10,13 +10,13 @@ import {
   aiVaultAgentLabel,
   isAiVaultSessionResumableContent,
   type AiVaultSession
-} from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { canContinueAiVaultSessionInNewSession } from '../../../../../../shared/ai-vault/resume/ai-vault-session-continuation'
+} from '#shared/ai-vault/contracts/ai-vault-types'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
+import { canContinueAiVaultSessionInNewSession } from '#shared/ai-vault/resume/ai-vault-session-continuation'
 import {
   aiVaultCopyHandoffSourceWorktreeId,
   aiVaultOtherMachineOfflineReason
-} from './ai-vault-session-other-machine'
+} from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import type {
   AiVaultSessionResumeActions,
   AiVaultSessionResumeState

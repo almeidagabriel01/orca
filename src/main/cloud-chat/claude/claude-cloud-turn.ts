@@ -19,6 +19,7 @@ import {
   type CloudStartSource,
   type CloudStartTicket
 } from '../bridge/cloud-chat-start-source'
+import { backgroundTaskChange } from './claude-cloud-background'
 import type { ClaudeCloudProgram } from './claude-cloud-events'
 import { claudeCloudEventsReader, claudeCloudTool, readClaudeCloudNews } from './claude-cloud-reply'
 import { claudeCloudGoal } from './claude-cloud-rules'
@@ -40,6 +41,8 @@ const UNSTARTED_AFTER_MS = 15 * 60_000
 const IDLE_MS = 20_000
 /** A turn that ends without a `RESULT:` line may go on by itself; Orca keeps reading this long. */
 const RESULT_WAIT_MS = 10 * 60_000
+/** The same while a background task may still wake it: the longest one Claude Code lets a command run. */
+const BACKGROUND_WAIT_MS = 2 * 60 * 60_000
 /** A working session that says nothing this long gets a notice; reading goes on. */
 const QUIET_MS = 30 * 60_000
 /**
@@ -122,6 +125,8 @@ class ClaudeCloudTurn {
   private reported = ''
   /** The cloud's turn ended with no report: Orca only waits in case it goes on by itself. */
   private idle = false
+  /** Tasks that run on after a turn. Each one wakes the session as it ends, with no row of its own. */
+  private background: number
 
   constructor(
     private readonly program: ClaudeCloudChatProgram,
@@ -130,6 +135,7 @@ class ClaudeCloudTurn {
     private readonly ticket: CloudStartTicket | null
   ) {
     this.readTo = input.readTo
+    this.background = input.seen?.background ?? 0
   }
 
   /** Takes up a session where it was left: there is no message of this turn's to wait for. */
@@ -215,7 +221,11 @@ class ClaudeCloudTurn {
     }
     const { copy, briefCommit } = ticket
     const start = (run: CloudStartSource): Promise<string> =>
-      this.start(claudeCloudGoal(text, run, briefCommit), run.source === 'copy', cutOff.signal)
+      this.start(
+        claudeCloudGoal(text, run, briefCommit),
+        { copyAllowed: run.source === 'copy', accountName: ticket.accountName },
+        cutOff.signal
+      )
     try {
       return await start({ source: ticket.source, commit: ticket.commit })
     } catch (error) {
@@ -238,11 +248,11 @@ class ClaudeCloudTurn {
 
   private async start(
     { run, goal }: { run: CloudStartSource; goal: string },
-    copyAllowed: boolean,
+    told: { copyAllowed: boolean; accountName?: string },
     signal: AbortSignal
   ): Promise<string> {
     checkGoal(this.input.text, goal)
-    const sessionId = await startClaudeCloudSession({ ...this.program, copyAllowed }, goal, signal)
+    const sessionId = await startClaudeCloudSession({ ...this.program, ...told }, goal, signal)
     this.input.onThread(sessionId, run)
     this.input.onSent()
     return sessionId
@@ -262,7 +272,7 @@ class ClaudeCloudTurn {
     for (let reads = 0; ; reads += 1) {
       // Only an idle session tells that an unsettled turn is done, so it is read often then.
       const pause =
-        this.over && this.input.unsettled && !this.taken
+        this.over && this.input.unsettled && !this.answered()
           ? Math.min(pauseBefore(reads), IDLE_MS / 2)
           : pauseBefore(reads)
       await wait(pause, undefined, { signal: this.signal }).catch(() => undefined)
@@ -292,10 +302,7 @@ class ClaudeCloudTurn {
         }
         misses = 0
         this.readAt = Date.now()
-        if (news.rows.length > 0) {
-          this.newsAt = Date.now()
-          news.rows.forEach((row) => this.show(row, url))
-        }
+        news.rows.forEach((row) => this.show(row, url))
         if (news.readTo && news.readTo !== this.readTo) {
           this.readTo = news.readTo
           this.saveRead()
@@ -328,7 +335,11 @@ class ClaudeCloudTurn {
   private saveRead(): void {
     if (this.readTo) {
       const result = this.answered() ? this.result : null
-      this.input.onRead(this.readTo, { over: this.over, result })
+      this.input.onRead(this.readTo, {
+        over: this.over,
+        result,
+        ...(this.background ? { background: this.background } : {})
+      })
     }
   }
 
@@ -347,7 +358,9 @@ class ClaudeCloudTurn {
 
   private reportRead(): void {
     const quiet =
-      !this.over && this.newsAt !== null && Date.now() - this.newsAt >= QUIET_MS
+      (!this.over || this.background > 0) &&
+      this.newsAt !== null &&
+      Date.now() - this.newsAt >= QUIET_MS
         ? this.newsAt
         : null
     this.report({ readState: this.readState(), ...(quiet ? { quietSince: quiet } : {}) })
@@ -383,7 +396,7 @@ class ClaudeCloudTurn {
         this.report({ readState: this.readState() })
         return 'completed'
       }
-      if (this.over && Date.now() - (this.newsAt ?? this.sentAt) >= RESULT_WAIT_MS) {
+      if (this.over && Date.now() - (this.newsAt ?? this.sentAt) >= this.resultWait()) {
         this.report({ readState: 'waiting' })
         return 'completed'
       }
@@ -402,23 +415,37 @@ class ClaudeCloudTurn {
     return null
   }
 
+  private resultWait(): number {
+    return this.background > 0 ? BACKGROUND_WAIT_MS : RESULT_WAIT_MS
+  }
+
   /**
    * Whether the newest row belongs to this message. Claude files a message it gets while it works
    * before rows that were already read, and may then end its earlier turn first. So after an
    * unsettled turn only an idle session tells that it is done.
    */
   private answered(): boolean {
+    // A task that ends right after the send wakes the session too, so then it must idle for longer.
+    const idle = this.background > 0 ? UNREAD_AFTER_MS : IDLE_MS
     return (
       this.taken ||
-      (this.input.unsettled && this.newsAt !== null && Date.now() - this.newsAt >= IDLE_MS)
+      (this.input.unsettled && this.newsAt !== null && Date.now() - this.newsAt >= idle)
     )
   }
 
   private show(row: ClaudeCloudRow, url: string): void {
     // The cloud closes a turn with this undocumented call: no news for the chat, and no state.
-    if (row.kind === 'call' && row.tool === 'WrapUp') {
+    if (row.kind === 'other' || (row.kind === 'call' && row.tool === 'WrapUp')) {
       return
     }
+    this.newsAt = Date.now()
+    const wokeItself =
+      this.taken && this.over === 'ended' && (row.kind === 'claude' || row.kind === 'call')
+    const change = backgroundTaskChange(row) - (wokeItself ? 1 : 0)
+    this.background = Math.max(0, this.background + change)
+    // All a new session does is about its first message, whose own row Claude may file before events
+    // that were already read.
+    this.taken ||= this.input.threadId === null
     if (row.kind === 'ended' || row.kind === 'stopped') {
       this.over = row.kind
       this.reason = row.kind === 'stopped' ? row.text : ''

@@ -35,7 +35,7 @@ import { resolveAdmittedTargetSelection } from '../operations/structured-agent-s
 import {
   targetMovesAccount,
   sentWithShownAccount
-} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+} from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import { refuseUnsupportedTargetPick } from '../operations/structured-agent-session-target-pick-refusal'
 import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'

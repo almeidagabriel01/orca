@@ -1,4 +1,4 @@
-import type { AgentSessionContinuedTo } from '../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import type { AgentSessionContinuedTo } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import type { StructuredAgentSessionHostDeps } from './structured-agent-session-host-types'
 
 type MarkContext = {

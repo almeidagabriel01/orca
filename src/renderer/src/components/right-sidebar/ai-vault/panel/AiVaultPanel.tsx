@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store/index'

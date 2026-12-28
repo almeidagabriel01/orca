@@ -1,4 +1,4 @@
-import { MarkContinuedToParams } from '../../../../../../shared/rpc-contract/structured-agent-session/mark-continued-to-params'
+import { MarkContinuedToParams } from '#shared/rpc-contract/structured-agent-session/mark-continued-to-params'
 import { defineMethod } from '../../../core'
 import { requireInstalledStructuredHost } from '../creation/structured-agent-session-gate'
 

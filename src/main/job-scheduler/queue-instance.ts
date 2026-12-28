@@ -1,5 +1,5 @@
-import { sampleHeavyCommandQueue } from '../memory/host-heavy-command-queue'
-import type { SchedulerSettings } from '../../shared/job-scheduler/job-scheduler-types'
+import { sampleHeavyCommandQueue } from './host-heavy-command-queue'
+import type { SchedulerSettings } from '#shared/job-scheduler/job-scheduler-types'
 import { getJobScheduler, type JobSchedulerHost } from './job-scheduler-service'
 import { createLocalExecutor } from './local-executor'
 import { createRemoteExecutor } from './remote-executor'

@@ -7,7 +7,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
-import type { AgentSessionContinuationContextMode } from '../../../../shared/agent-session/conversation-context/agent-session-continuation'
+import type { AgentSessionContinuationContextMode } from '#shared/agent-session/conversation-context/agent-session-continuation'
 
 export function HandoffContextField({
   disabled,

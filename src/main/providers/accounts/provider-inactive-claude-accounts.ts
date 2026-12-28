@@ -1,7 +1,7 @@
 import { normalizeClaudeRuntimeSelection } from '../../claude-accounts/selection/runtime-selection'
-import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../shared/agent-accounts/host-system-default-usage'
+import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '#shared/agent-accounts/host-system-default-usage'
 import { withoutServedClaudeAccounts } from '../../nine-router/nine-router-served-accounts'
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 
 /** Saved Claude accounts whose usage is read while another account is selected. */
 export function inactiveClaudeUsageAccounts(settings: GlobalSettings) {

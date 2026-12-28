@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHandoffDestinations } from '@/components/agent-session-continuation/use-handoff-destinations'
-import { aiVaultCopyContinueDestination } from '../session-actions/ai-vault-session-other-machine'
+import { aiVaultCopyContinueDestination } from '@/lib/agent-session/resume/history/ai-vault-session-other-machine'
 import { VaultSessionRow } from './AiVaultSessionRow'
 
 type SyncedCopyRowProps = React.ComponentProps<typeof VaultSessionRow> & {

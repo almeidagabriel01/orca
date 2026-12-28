@@ -19,13 +19,13 @@ import {
   AGENT_CHAT_ACCOUNT_OPTION_ID,
   AGENT_CHAT_HOST_ACCOUNT,
   agentSwitchesChatAccount
-} from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import { projectAgentAccountChoice } from '../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import { projectAgentAccountChoice } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import {
   AGENT_SESSION_CHAT_ACCOUNT_RUNTIME_CAPABILITY,
   AGENT_SESSION_CODEX_CHAT_ACCOUNT_RUNTIME_CAPABILITY
-} from '../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
-import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 /** Why each agent's account can't be set at a chat's create on this host. */
 export function useCreateAccountLock(

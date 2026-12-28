@@ -1,12 +1,12 @@
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
-import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
 import {
   NINE_ROUTER_ACCOUNT_CHOICE,
   NINE_ROUTER_CLAUDE_AGENT,
   NINE_ROUTER_CODEX_AGENT
-} from '../../../../../shared/nine-router/nine-router-contract'
-import type { AccountNames } from '../../../../../shared/agent-accounts/account-names'
+} from '#shared/nine-router/nine-router-contract'
+import type { AccountNames } from '#shared/agent-accounts/account-names'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { claudeChoiceRows } from '../../native-chat/composer/controls/host-claude-chat-accounts'
 import { antigravitySwitchAccounts } from '../../native-chat/composer/controls/host-agent-account-labels'

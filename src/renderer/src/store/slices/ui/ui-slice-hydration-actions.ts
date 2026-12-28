@@ -1,4 +1,4 @@
-import { normalizeStatusBarUsagePreferences } from '../../../../../shared/status-bar/status-bar-usage-preferences'
+import { normalizeStatusBarUsagePreferences } from '#shared/status-bar/status-bar-usage-preferences'
 import type { UISlice } from './ui-slice-contract'
 import type { AppState, AppStoreGet, AppStoreSet } from '../../types'
 import { normalizeRightSidebarRoute } from '../right-sidebar/right-sidebar-route'

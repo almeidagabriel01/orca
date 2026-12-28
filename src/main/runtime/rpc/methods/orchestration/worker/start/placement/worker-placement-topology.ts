@@ -2,7 +2,7 @@ import { OrchestrationError } from '../../../../../../orchestration/orchestratio
 import {
   AGENT_CHAT_ACCOUNT_OPTION_ID,
   agentSupportsChatAccountChoice
-} from '../../../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import {
   homeTabListOf,

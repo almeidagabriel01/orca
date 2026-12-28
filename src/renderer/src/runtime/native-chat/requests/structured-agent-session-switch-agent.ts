@@ -1,20 +1,20 @@
-import type { AgentSessionMutationResult } from '../../../../../shared/agent-session/agent-session-wire'
+import type { AgentSessionMutationResult } from '#shared/agent-session/agent-session-wire'
 import type {
   AgentSessionAgentSwitchResult,
   AgentSessionAgentSwitchTarget
-} from '../../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
+} from '#shared/agent-session/conversation-context/agent-session-agent-switch'
 import {
   createStructuredAgentSessionOperationId,
   structuredAgentSessionPayloadFingerprint
-} from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+} from '#shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import {
   agentSessionRefusalFailure,
   agentSessionThrownFailure
-} from '../../../../../shared/agent-session/failures/agent-session-write-failure'
-import { agentSessionRefusalCauseParts } from '../../../../../shared/agent-session/failures/agent-session-refusal-notice'
-import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
-import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-session/failures/agent-session-write-failure'
+import { agentSessionRefusalCauseParts } from '#shared/agent-session/failures/agent-session-refusal-notice'
+import type { AgentSessionWireRefusal } from '#shared/agent-session/failures/agent-session-wire-refusals'
+import { createNonSecureContextUuid as createBrowserUuid } from '#shared/identifiers/non-secure-context-uuid'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import {

@@ -15,8 +15,8 @@ import { normalizeRuntimePathForComparison } from '../../../../../shared/file-ac
 import {
   effectiveRunHostSetupFilter,
   type ProjectRunHostIds
-} from '../../../../../shared/execution-host/project-run-host-preference'
-import { resolveNewWorkspaceDialogRepoId } from '../../../../../shared/new-workspace/new-workspace-dialog-repo'
+} from '#shared/execution-host/project-run-host-preference'
+import { resolveNewWorkspaceDialogRepoId } from '#shared/new-workspace/new-workspace-dialog-repo'
 import {
   createTarget,
   findReadySetupTarget,

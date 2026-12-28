@@ -11,7 +11,7 @@ import type { StructuredAgentSessionPendingSend } from '@/lib/agent-session/mess
 import { useStructuredAgentSessionStartFailureFacts } from '../../../messages/notices/use-structured-agent-session-start-failure-facts'
 import type { NativeChatDeliveryNotice } from '../../../messages/rows/NativeChatMessageRow'
 import type { AgentSessionFailureFact } from '../../../../../../../shared/agent-session/failures/agent-session-failure'
-import { agentOfRow } from '../../../../../../../shared/agent-session/view/agent-session-row-agent'
+import { agentOfRow } from '#shared/agent-session/view/agent-session-row-agent'
 import { rowsBesideStreamedText } from '../../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 
 /** The structured chat's delivery notices, by the message id each row renders under. */

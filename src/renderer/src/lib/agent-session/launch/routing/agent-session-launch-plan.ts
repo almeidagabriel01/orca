@@ -1,4 +1,4 @@
-import type { CloudChatAgent } from '../../../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import type { CloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import {
   notifyAgentLaunchFailure,
   agentLaunchRecoveryMessage

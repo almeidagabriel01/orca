@@ -1,14 +1,14 @@
 import { MessageSquarePlus } from 'lucide-react'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { Worktree } from '../../../../../../shared/worktree/types'
-import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
+import type { Repo } from '#shared/repository/repo-types'
+import type { Worktree } from '#shared/worktree/types'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { NativeChatComposerWorkspace } from './NativeChatComposerWorkspace'
 import { useAppStore } from '@/store'
 import { NativeChatHandOffContext } from '../../pane/actions/use-native-chat-hand-off'
 import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/runtime-compatibility-test-fixture'
-import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
-import type { PublicKnownRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import type { ProjectHostSetup } from '#shared/project/project-types'
+import type { PublicKnownRuntimeEnvironment } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { NativeChatContinueOnHostItems } from '../../pane/actions/NativeChatContinueOnHostItems'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 
 // The chat's context menu around the same rows the real menu renders.
 function ChatMenuPreview({

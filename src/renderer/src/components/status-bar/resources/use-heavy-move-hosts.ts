@@ -5,13 +5,13 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
-import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '../../../store/workspaces/catalog/workspace-record-fields'
 import { getIndexedAllWorktrees } from '../../../store/slices/worktrees/listing/worktree-catalog-index'
-import { getFolderWorkspaceWorktreeHostId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { getFolderWorkspaceWorktreeHostId } from '#shared/folder-workspaces/folder-workspace-worktree'
 import { collectRuntimeResourceEnvironmentIds } from '../host-connections/runtime-host-resources'
 import type { HeavyMoveHost } from './popover/resource-heavy-job-move'
 import { readHeavyQueues } from './heavy-queue-auto-route-poll'

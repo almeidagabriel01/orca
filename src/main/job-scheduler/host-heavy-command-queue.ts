@@ -1,35 +1,26 @@
-import { systemLeaseProcess } from '../job-scheduler/lease-run'
+import { systemLeaseProcess } from './lease-run'
 import { constants } from 'node:fs'
 import { access, readdir, readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { runProcess } from '@orca/process-host'
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue,
-  HeavyCommandWorkspace
-} from '../../shared/diagnostics/process-stats-types'
-import { parseHeavyBrakeFields, parseHeavyPriorityProjects } from './heavy-queue-brake-fields'
-import { parseHeavyJobMoveFields, parseHeavyQueueMoveFields } from './heavy-queue-move-fields'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
+import {
+  parseHeavyBrakeFields,
+  parseHeavyPriorityProjects
+} from '../memory/heavy-queue-brake-fields'
+import {
+  parseHeavyJobMoveFields,
+  parseHeavyQueueMoveFields
+} from '../memory/heavy-queue-move-fields'
 import {
   parseHeavyJobPlanFields,
   parseHeavyQueueCapacity
-} from '../../shared/diagnostics/heavy-queue-plan-fields'
-import {
-  getRepoExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID
-} from '../../shared/execution-host/execution-host'
-import { getFolderWorkspaceWorktreeHostId } from '../../shared/folder-workspaces/folder-workspace-worktree'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import { getRepoMainWorktreeId, splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
-import { findResolvedWorktreeIdForPath } from '../runtime/workspaces/catalog/runtime-worktree-path-identity'
-import { keepControlledQueue } from './heavy-queue-keep-controlled'
-import { createSlowSample } from './host-machine-totals'
-import {
-  createProjectGroupNameLookup,
-  resolveWorktreeMemoryNames,
-  type MemorySnapshotStore
-} from './memory-snapshot-buckets'
+} from '#shared/diagnostics/heavy-queue-plan-fields'
+import { keepControlledQueue } from '../memory/heavy-queue-keep-controlled'
+import { createSlowSample } from '../memory/host-machine-totals'
+import type { MemorySnapshotStore } from '../memory/memory-snapshot-buckets'
+import { createWorkspaceForPath } from '../memory/workspace-for-path'
 
 // macOS installs it as `heavy`; Linux hosts had only `vps-heavy` before the alias.
 const SCRIPT_NAMES = ['heavy', 'vps-heavy']
@@ -234,7 +225,7 @@ export async function readHeavyCommandQueue({
       ? await readScriptListing(script)
       : null
   if (script && watch && listing?.controls) {
-    void import('../job-scheduler/brake-watch').then(({ watchBrake }) => watchBrake(script))
+    void import('./brake-watch').then(({ watchBrake }) => watchBrake(script))
   }
   const jobs =
     listing?.jobs ??
@@ -269,50 +260,6 @@ export const sampleHeavyCommandQueue = createSlowSample(
     ),
   { ttlMs: QUEUE_TTL_MS, keepLastOnTimeout: true }
 )
-
-function listLocalWorkspaceRoots(store: MemorySnapshotStore): { id: string; path: string }[] {
-  const roots = new Map<string, string>()
-  for (const repo of store.getRepos?.() ?? []) {
-    if (getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID) {
-      roots.set(getRepoMainWorktreeId(repo), repo.path)
-    }
-  }
-  for (const worktreeId of Object.keys(
-    store.getAllWorktreeMetaForHost?.(LOCAL_EXECUTION_HOST_ID) ?? {}
-  )) {
-    const worktreePath = splitWorktreeIdForFilesystem(worktreeId)?.worktreePath
-    if (worktreePath) {
-      roots.set(worktreeId, worktreePath)
-    }
-  }
-  for (const folder of store.getFolderWorkspaces?.() ?? []) {
-    if (getFolderWorkspaceWorktreeHostId(folder) === LOCAL_EXECUTION_HOST_ID) {
-      roots.set(folderWorkspaceKey(folder.id), folder.folderPath)
-    }
-  }
-  return [...roots].map(([id, rootPath]) => ({ id, path: rootPath }))
-}
-
-/** Maps a local path to the workspace holding it, named the way this host names its resource rows. */
-export function createWorkspaceForPath(
-  store: MemorySnapshotStore
-): (cwd: string) => HeavyCommandWorkspace | null {
-  let roots: { id: string; path: string }[] | null = null
-  const projectGroupName = createProjectGroupNameLookup(store)
-  return (cwd) => {
-    roots ??= listLocalWorkspaceRoots(store)
-    const worktreeId = findResolvedWorktreeIdForPath(roots, cwd)
-    if (!worktreeId) {
-      return null
-    }
-    const { worktreeName, repoName } = resolveWorktreeMemoryNames(
-      worktreeId,
-      store,
-      projectGroupName
-    )
-    return { worktreeId, worktreeName, repoName }
-  }
-}
 
 /** Names each job's workspace the way this host names its resource rows. */
 export function attributeHeavyQueueWorkspaces(

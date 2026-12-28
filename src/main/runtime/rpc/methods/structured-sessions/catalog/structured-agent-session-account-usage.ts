@@ -11,11 +11,8 @@ import { requireLegacyAgentSessionAccountHome } from '../../../../../../shared/a
 import type { RateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { normalizeRuntimePathForComparison } from '../../../../../../shared/file-access/cross-platform-path'
 import { buildCodexResetCreditExpectedScope } from '../../../../../../shared/agent-accounts/codex/codex-reset-credit-scope'
-import {
-  resolveAccountName,
-  type AccountIdentity
-} from '../../../../../../shared/agent-accounts/account-names'
-import { managedAccountIdentity } from '../../../../../../shared/agent-accounts/account-name-identity'
+import { resolveAccountName, type AccountIdentity } from '#shared/agent-accounts/account-names'
+import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
 import { getSystemCodexHomePath } from '../../../../../codex/configuration/homes/codex-home-paths'
 import { getSelectedCodexAccountIdForTarget } from '../../../../../codex-accounts/account-management/runtime-selection'
 import {

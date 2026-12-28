@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { requestCloudStartCheck } from '@/runtime/native-chat/requests/cloud-run-requests'
-import type { CloudStartCheck } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { errorMessage } from '../../../../../shared/errors/error-message'
+import type { CloudStartCheck } from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { errorMessage } from '#shared/errors/error-message'
 
 export type CloudStartSubject = {
   target: RuntimeClientTarget

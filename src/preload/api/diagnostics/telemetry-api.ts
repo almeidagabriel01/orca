@@ -1,12 +1,12 @@
 import type { BrowserExtensionsBannerAssignmentReply } from '../../../shared/browser/extensions/browser-extensions-banner'
 import type { ResourceViewAdmission } from '../../../shared/diagnostics/resource-view-admission'
 import type { PerfNoticeSignals } from '../../../shared/diagnostics/perf-notice-signals'
-import type { HeavyQueueAction } from '../../../shared/rpc-contract/diagnostics-params'
+import type { HeavyQueueAction } from '#shared/rpc-contract/diagnostics-params'
 import type {
   HeavyJobMoveSource,
   HeavyJobTargetCheck,
   HeavyJobTargetRequest
-} from '../../../shared/diagnostics/heavy-job-move-types'
+} from '#shared/diagnostics/heavy-job-move-types'
 import type { TelemetryConsentState } from '../../../shared/telemetry/telemetry-consent-types'
 import type { OpenPerformanceCountInput } from '../../../shared/telemetry/schemas/telemetry-open-performance-schemas'
 import type { FrameMainWindowState } from '../../../shared/diagnostics/frame-window-state'

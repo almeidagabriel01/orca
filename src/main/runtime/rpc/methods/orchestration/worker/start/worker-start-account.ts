@@ -3,13 +3,13 @@
 import {
   AGENT_CHAT_SYSTEM_ACCOUNT,
   isAgentChatAccountChoice
-} from '../../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import {
   isNineRouterAgent,
   NINE_ROUTER_ACCOUNT_CHOICE,
   NINE_ROUTER_CLAUDE_AGENT,
   NINE_ROUTER_CODEX_AGENT
-} from '../../../../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import {
   chatLaunchAccountChoice,
   projectClaudeAccountChoiceForWorktree

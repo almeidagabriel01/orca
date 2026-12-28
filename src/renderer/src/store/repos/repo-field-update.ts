@@ -1,4 +1,4 @@
-import type { Repo } from '../../../../shared/repository/repo-types'
+import type { Repo } from '#shared/repository/repo-types'
 
 /** `null` drops a field the host clears; `undefined` keeps it. */
 export function applyRepoFieldUpdate<K extends OptionalRepoField>(

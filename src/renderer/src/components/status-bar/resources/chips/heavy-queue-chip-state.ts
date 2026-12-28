@@ -1,4 +1,4 @@
-import type { HeavyQueueCounts } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyQueueCounts } from '#shared/diagnostics/process-stats-types'
 
 export type HeavyQueueChipValue =
   | { status: 'none' }

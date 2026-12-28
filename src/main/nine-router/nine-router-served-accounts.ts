@@ -1,10 +1,10 @@
-import { matchNineRouterAccounts } from '../../shared/nine-router/nine-router-account-match'
-import { nineRouterAccountAliasKey } from '../../shared/nine-router/nine-router-settings'
-import { getAccountDisplayName } from '../../shared/agent-accounts/managed-account-display-names'
-import { resolveAccountName } from '../../shared/agent-accounts/account-names'
-import type { ClaudeManagedAccount } from '../../shared/agent-accounts/managed-account-types'
-import type { NineRouterAccount } from '../../shared/nine-router/nine-router-contract'
-import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import { matchNineRouterAccounts } from '#shared/nine-router/nine-router-account-match'
+import { nineRouterAccountAliasKey } from '#shared/nine-router/nine-router-settings'
+import { getAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
+import { resolveAccountName } from '#shared/agent-accounts/account-names'
+import type { ClaudeManagedAccount } from '#shared/agent-accounts/managed-account-types'
+import type { NineRouterAccount } from '#shared/nine-router/nine-router-contract'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 
 type Served = { accounts: NineRouterAccount[]; expiresAt: number }
 

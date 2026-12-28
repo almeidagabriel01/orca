@@ -6,8 +6,8 @@ import {
   DEFAULT_SCHEDULER_SETTINGS,
   type HostCapacity,
   type JobRecord
-} from '../../shared/job-scheduler/job-scheduler-types'
-import { parseHeavyQueueJob } from '../memory/host-heavy-command-queue'
+} from '#shared/job-scheduler/job-scheduler-types'
+import { parseHeavyQueueJob } from './host-heavy-command-queue'
 import { stepConcurrency } from './job-concurrency'
 import { seedFromVpsHeavy } from './job-history-seed'
 import { createJobHistoryStore } from './job-history-store'
@@ -18,7 +18,7 @@ import { toJobRecord } from './queue-planning'
 import { heavyQueueToJobRecords } from './vps-heavy-adapter'
 import { readBrakeFloor } from './vps-heavy-brake-state'
 import { planInputs } from './vps-heavy-config'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type { QueueJob } from '#shared/job-scheduler/queue-job-types'
 
 const GB = 1024 ** 3
 const queueJob: QueueJob = {

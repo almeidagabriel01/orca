@@ -1,8 +1,5 @@
 import { expect, it } from 'vitest'
-import type {
-  AiVaultListResult,
-  AiVaultSession
-} from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultListResult, AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 import { resolveAiVaultOwnershipRefusal } from './ai-vault-session-owner-chat'
 
 // A synced copy resumed on the host that recorded it; that host's chat holds the conversation.

@@ -3,9 +3,9 @@ import {
   withAccountName,
   type AccountIdentity,
   type AccountNames
-} from '../../shared/agent-accounts/account-names'
-import { newerAccountNames } from '../../shared/agent-accounts/account-name-identity'
-import { normalizeManagedAccountDisplayName } from '../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/account-names'
+import { newerAccountNames } from '#shared/agent-accounts/account-name-identity'
+import { normalizeManagedAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 
 export type AccountNamesStore = {
   getSettings: () => { accountNames?: AccountNames }

@@ -1,7 +1,21 @@
-import type { CodexStatusAccountSettings } from './status-bar-codex-accounts'
-import type { ClaudeAccountSettings } from './status-bar-claude-accounts'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { isPlainRecord } from '../../../../../shared/validation/plain-record'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { isPlainRecord } from '#shared/validation/plain-record'
+
+export type ClaudeAccountSettings = Pick<
+  GlobalSettings,
+  | 'claudeManagedAccounts'
+  | 'activeClaudeManagedAccountIdsByRuntime'
+  | 'activeClaudeManagedAccountId'
+  | 'accountNames'
+>
+
+export type CodexStatusAccountSettings = Pick<
+  GlobalSettings,
+  | 'codexManagedAccounts'
+  | 'activeCodexManagedAccountId'
+  | 'activeCodexManagedAccountIdsByRuntime'
+  | 'accountNames'
+>
 
 /** One provider's names, so a rename of another provider's login leaves these consumers untouched. */
 function providerAccountNames(

@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Repo } from '../../shared/repository/repo-types'
+import type { Repo } from '#shared/repository/repo-types'
 import {
   findHeavyQueueScript,
   scriptSupportsStop,
@@ -10,8 +10,8 @@ import {
   parseHeavyQueueListing,
   readHeavyCommandQueue
 } from './host-heavy-command-queue'
-import { preferControlledQueue } from './heavy-queue-keep-controlled'
-import type { MemorySnapshotStore } from './memory-snapshot-buckets'
+import { preferControlledQueue } from '../memory/heavy-queue-keep-controlled'
+import type { MemorySnapshotStore } from '../memory/memory-snapshot-buckets'
 
 let home: string
 

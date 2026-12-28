@@ -1,9 +1,6 @@
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import {
-  effectiveParams,
-  type ParamGroupId
-} from '../../../../../shared/job-scheduler/vps-heavy-params'
+import { effectiveParams, type ParamGroupId } from '#shared/job-scheduler/vps-heavy-params'
 import { JobQueueParamsGroup } from './JobQueueParamsGroup'
 import { useQueueParams } from './use-queue-params'
 

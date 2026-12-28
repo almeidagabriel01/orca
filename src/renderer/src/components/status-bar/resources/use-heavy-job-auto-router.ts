@@ -8,13 +8,13 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import {
   getEffectiveRunHostId,
   hasRunHostPreference,
   isHeavyAutoOverflowOn
-} from '../../../../../shared/execution-host/project-run-host-preference'
-import { folderWorkspaceToWorktree } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
+} from '#shared/execution-host/project-run-host-preference'
+import { folderWorkspaceToWorktree } from '#shared/folder-workspaces/folder-workspace-worktree'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo

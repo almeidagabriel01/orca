@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { retargetContinuationRequest } from './handoff-continuation-retarget'
-import type { AgentSessionContinuationRequest } from '../../../../../../shared/agent-session/conversation-context/agent-session-continuation'
+import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
 
 const request: AgentSessionContinuationRequest = {
   source: { sourceAgent: 'claude', capturedText: 'hi', transcriptPath: '/src/t.jsonl' },

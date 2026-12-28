@@ -4,7 +4,7 @@ import type {
   HostId,
   JobRecord,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { percentile, statsFor, type JobHistory } from './job-history'
 
 export function confidenceFor(samples: number, s: SchedulerSettings): Confidence {

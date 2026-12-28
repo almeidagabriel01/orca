@@ -3,7 +3,7 @@ import type {
   Estimate,
   JobRecord,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import type { JobHistory } from './job-history'
 
 const DAY_MS = 86_400_000

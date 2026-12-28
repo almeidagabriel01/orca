@@ -1,6 +1,6 @@
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
-import type { CloudStartCheck } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { CloudStartCheck } from '#shared/agent-launch/cloud/cloud-run-contract'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 /** The check fetches `origin` before it answers. */
 const CHECK_TIMEOUT_MS = 90_000

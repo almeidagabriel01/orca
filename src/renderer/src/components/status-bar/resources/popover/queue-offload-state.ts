@@ -3,8 +3,8 @@ import { create } from 'zustand'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { resolveSchedulerSettings } from '../../../../../../shared/job-scheduler/job-scheduler-settings'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { resolveSchedulerSettings } from '#shared/job-scheduler/job-scheduler-settings'
 
 const RPC_TIMEOUT_MS = 8_000
 

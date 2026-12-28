@@ -1,6 +1,6 @@
 import React from 'react'
-import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { getProviderDisplayName } from '#shared/agent-usage/display/usage-provider-windows'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 
 /** A chat billed to a key or gcloud: the chip names the billing source instead of quota. */
 export function StatusBarChatBillingChip({

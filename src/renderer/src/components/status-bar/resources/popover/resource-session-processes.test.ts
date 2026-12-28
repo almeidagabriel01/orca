@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SessionProcess } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { SessionProcess } from '#shared/diagnostics/process-stats-types'
 import {
   buildProcessForest,
   groupSiblings,

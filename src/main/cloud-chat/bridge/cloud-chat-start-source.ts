@@ -28,6 +28,8 @@ export type CloudStartTicket = CloudStartSource & {
   fresh?: true
   /** Where the bridge notes that only a copy can start this chat. */
   copyNeededPath: string
+  /** The account as the chat may name it. */
+  accountName?: string
 }
 
 /** Where the host leaves what it checked for the next session of the chat `sessionId`. */
@@ -59,6 +61,7 @@ export function takeCloudStartSource(path: string): CloudStartTicket | null {
     const copy = jsonField(saved, 'copy')
     const briefCommit = jsonField(saved, 'briefCommit')
     const copyNeededPath = jsonField(saved, 'copyNeededPath')
+    const accountName = jsonField(saved, 'accountName')
     if (!start || typeof briefCommit !== 'string' || typeof copyNeededPath !== 'string') {
       return null
     }
@@ -67,6 +70,7 @@ export function takeCloudStartSource(path: string): CloudStartTicket | null {
       briefCommit,
       copyNeededPath,
       ...(typeof copy === 'string' ? { copy } : {}),
+      ...(typeof accountName === 'string' ? { accountName } : {}),
       ...(jsonField(saved, 'fresh') === true ? { fresh: true as const } : {})
     }
   } finally {
@@ -77,8 +81,12 @@ export function takeCloudStartSource(path: string): CloudStartTicket | null {
 /** How long Orca asks about a copy after Claude Code did. The account may get access meanwhile. */
 const COPY_NEEDED_MS = 15 * 60_000
 
-export function cloudCopyNeededPath(directory: string, accountKey: string, folder: string): string {
-  const name = createHash('sha256').update(`${accountKey}\0${folder}`).digest('hex')
+export function cloudCopyNeededPath(
+  directory: string,
+  accountKey: string,
+  project: string
+): string {
+  const name = createHash('sha256').update(`${accountKey}\0${project}`).digest('hex')
   return join(directory, `${name}.copy-needed`)
 }
 
@@ -92,8 +100,8 @@ export function noteCopyNeeded(path: string): void {
 export async function copyWasNeeded(
   directory: string,
   accountKey: string,
-  folder: string
+  project: string
 ): Promise<boolean> {
-  const noted = await stat(cloudCopyNeededPath(directory, accountKey, folder)).catch(() => null)
+  const noted = await stat(cloudCopyNeededPath(directory, accountKey, project)).catch(() => null)
   return noted !== null && Date.now() - noted.mtimeMs < COPY_NEEDED_MS
 }

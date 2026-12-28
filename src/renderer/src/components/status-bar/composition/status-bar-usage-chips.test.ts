@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type {
   ProviderRateLimits,
   RateLimitState
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { createEmptyRateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { createEmptyRateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-state-factory'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import {
   getOwnerUsageRowChips,

@@ -1,8 +1,5 @@
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../../../../../shared/diagnostics/process-stats-types'
-import { isNativeQueuePid } from '../../../../../../shared/job-scheduler/queue-job-types'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
+import { isNativeQueuePid } from '#shared/job-scheduler/queue-job-types'
 
 export type HeavyQueueRow = {
   job: HeavyCommandJob

@@ -1,4 +1,4 @@
-import { antigravityAccountName } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-label'
+import { antigravityAccountName } from '#shared/agent-accounts/antigravity/antigravity-account-label'
 import { homedir } from 'node:os'
 import {
   AntigravityChatAuthConfigError,

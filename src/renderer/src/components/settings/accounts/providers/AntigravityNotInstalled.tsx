@@ -1,5 +1,5 @@
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
-import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
 import { AccountProvider } from '../account-provider'
 import { ACCOUNTS_SECTION_IDS } from '../accounts-search'

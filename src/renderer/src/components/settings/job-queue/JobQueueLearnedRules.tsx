@@ -4,7 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { getIntlLocale } from '@/i18n/i18n'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { queueTargetFor } from '@/components/status-bar/resources/popover/queue-offload-state'
-import type { LearnedRule } from '../../../../../shared/job-scheduler/vps-heavy-learned-rules'
+import type { LearnedRule } from '#shared/job-scheduler/vps-heavy-learned-rules'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 const RPC_TIMEOUT_MS = 8_000

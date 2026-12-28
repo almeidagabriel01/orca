@@ -1,18 +1,18 @@
-import { hostSystemDefaultUsageId } from '../../../../../shared/agent-accounts/host-system-default-usage'
+import { hostSystemDefaultUsageId } from '#shared/agent-accounts/host-system-default-usage'
 import type {
   InactiveAccountUsage,
   ProviderRateLimits
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
+import type { StatusBarUsageAccounts } from '#shared/status-bar/status-bar-usage-accounts'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
-} from '../../../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-types'
 import { translate } from '@/i18n/i18n'
-import { getAccountDisplayName } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { getAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import type { Translate } from '@/i18n/use-translate'
-import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import { antigravityUsageAccountEntries } from './antigravity-usage-account-entries'
 import { getOwnerInactiveAccounts } from '../accounts/owner-account-rows'
 import {

@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import type { Translate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
-import type { CloudStartProblem } from '../../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
 
 /** Why Orca stopped reading and answering an open cloud session: its account left this host, or its
  *  folder holds another login. Title, body and button for the chat's cloud notice. `account` is

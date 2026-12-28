@@ -1,4 +1,4 @@
-import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 
 /**
  * Whether a host's agent inventory (the one Settings > Agents shows) lists this CLI.

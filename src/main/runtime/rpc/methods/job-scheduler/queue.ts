@@ -16,7 +16,7 @@ import {
   QueueSetParamsParams,
   QueueSubmitParams,
   QueueWaitParams
-} from '../../../../../shared/rpc-contract/queue-params'
+} from '#shared/rpc-contract/queue-params'
 import {
   getQueueOffloadEnabled,
   getQueueService,

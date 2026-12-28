@@ -6,7 +6,7 @@ import {
   agentPickerModelMenu,
   agentPickerUsesComposerModelMenu
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-catalog'
-import { isNineRouterAgent } from '../../../../shared/nine-router/nine-router-contract'
+import { isNineRouterAgent } from '#shared/nine-router/nine-router-contract'
 import { textActionArgumentsOwnEffort } from '../../../../shared/agent-launch/picker/agent-launch-picker-text-action'
 import { argumentsOwnedRow, textEffortDefaultChoice } from './agent-launch-setup-row-parts'
 import { withLaunchEffortDefault } from './agent-launch-setup-default-effort'

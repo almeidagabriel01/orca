@@ -4,7 +4,7 @@ import {
   type HostCapacity,
   type JobRecord,
   type SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { estimateJob, remainingMs } from './job-estimator'
 import { planJobs } from './job-planner'
 import { pruneHistory, recordRun, type JobHistory } from './job-history'

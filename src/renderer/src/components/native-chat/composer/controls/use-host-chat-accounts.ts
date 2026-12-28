@@ -8,7 +8,7 @@ import {
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useHostAgentAccountLabels, type AccountsRead } from './host-agent-account-labels'
 import { useHostProviderAccountsRead } from './host-claude-chat-accounts'
 import { selectChatHostAntigravityAccount } from './native-chat-antigravity-select'

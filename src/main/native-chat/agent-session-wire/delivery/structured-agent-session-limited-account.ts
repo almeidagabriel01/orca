@@ -1,5 +1,6 @@
 // Which account picks name the account a usage limit stopped: `host` and a saved id can be one.
 
+import { demandReadingShowsRoom } from '#shared/agent-accounts/next-account-in-order'
 import {
   AGENT_CHAT_HOST_ACCOUNT,
   agentSwitchesChatAccount
@@ -9,7 +10,6 @@ import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-s
 import { targetMovesAccount } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type { StructuredAgentSessionTargetSelection } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
 import { NINE_ROUTER_ACCOUNT_CHOICE } from '#shared/nine-router/nine-router-contract'
-import { isReadingSpent } from '../../../rate-limits/service/claude-account-spent'
 import type { AgentSessionTurnContext } from '../operations/structured-agent-session-turns'
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
 import { activeUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-disposition'
@@ -91,7 +91,14 @@ export async function limitedAccountPicks(
           ?.accountUsage?.(record.provider, home)
           .catch(() => undefined)
     const reading = usage?.account?.read()
-    return reading?.status === 'ok' && reading.updatedAt > since && !isReadingSpent(reading, now())
+    // Every window counts: the limit doesn't say which model's quota ran out.
+    const demand = {
+      provider: record.provider === 'claude' ? 'claude' : 'codex',
+      scope: 'all'
+    } as const
+    return Boolean(
+      reading && reading.updatedAt > since && demandReadingShowsRoom(reading, demand, now())
+    )
   }
 
   const cut = activeUsageLimitCut(record, await journal.reads.usageLimitCut())
@@ -101,8 +108,12 @@ export async function limitedAccountPicks(
     const current = await accountOf(record.accountChoice)
     const { home } = usageLimitCutLaunch(record, cut.fence, cut.launchAccount)
     account = current && (home ? { ...current, home } : current)
-    if (last?.turnItemId === cut.turnItemId && !last.account) {
-      return limited
+    if (last?.turnItemId === cut.turnItemId) {
+      if (!last.account) {
+        return limited
+      }
+      // The chat may have picked another account since.
+      account = last.account
     }
     if (account && cut.resetsAt !== undefined) {
       const { turnItemId, resetsAt: until, turnEndedAt: endedAt = 0 } = cut

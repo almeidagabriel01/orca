@@ -236,9 +236,13 @@ it('sends back to the limited account once a reading shows its quota is back', a
   expect(current.store.getRecord(SESSION)?.accountChoice).toBe('account-a')
 })
 
-it.each(['account-a', 'host'])(
-  'returns a card for the limited account, picked as %s, sent while the chat moves off it',
-  async (accountChoice) => {
+it.each([
+  { accountChoice: 'account-a', monthlySpent: false },
+  { accountChoice: 'host', monthlySpent: false },
+  { accountChoice: 'account-a', monthlySpent: true }
+])(
+  'returns a card for the limited account, picked as $accountChoice, sent while the chat moves off it (another window spent: $monthlySpent)',
+  async ({ accountChoice, monthlySpent }) => {
     const chat = await relaunchedChat(RESET, { selectedAccount: 'account-a' })
     const { current, journal } = chat
     const actions = queueActions(chat)
@@ -248,6 +252,10 @@ it.each(['account-a', 'host'])(
     expect(await actions.send(away)).toBe('done')
     expect(await actions.send(back)).toBe('done')
     await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(1))
+    if (monthlySpent) {
+      const newer = reading(0, NOW + 20_000)
+      chat.at(20_000, { ...newer, monthly: reading(100, NOW).weekly })
+    }
     await current.settleAccepted(await current.handoffId(away), 'on-b')
 
     await eventually(async () =>

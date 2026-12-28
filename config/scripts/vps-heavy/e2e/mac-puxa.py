@@ -80,7 +80,8 @@ def main(t):
     def pick():  # solta um rápido antes de um pesado: os pesados se acumulam no Mac e um teto acima de 3 aparece
         started = [(" ".join(r[2:]), r[1]) for r in marks() if r[1] not in freed]
         return next((pid for j in sorted(on_mac(), key=lambda j: j.get("lane") != "fast") for c, pid in started if j["command"].endswith(c)), None)
-    heavy = lambda: peak.append(sum(j.get("lane") != "fast" for j in on_mac()))
+    n_heavy = lambda: sum(j.get("lane") != "fast" for j in on_mac())
+    heavy = lambda: peak.append(min(n_heavy(), n_heavy()))  # a leitura não é uma foto: a troca de um por outro não conta dois
     for k in range(len(VAI)):  # antes de cada vaga se abrir: os 3 do limite e um sucessor, enquanto houver quem possa ir
         want = min(len(VAI) - k, 4)
         full = until(lambda: heavy() or done() == k and held() >= want and settled() and pick())

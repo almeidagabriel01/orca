@@ -17,6 +17,7 @@ import { structuredAgentSessionSendBlock } from '../operations/structured-agent-
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { AgentSessionQueuedMessage } from '#shared/agent-session/requests/agent-session-queued-message-wire'
 import type { AgentSessionStatusSummary } from '#shared/agent-session/agent-session-wire'
+import { freeLimitedAccount } from './structured-agent-session-limited-account'
 import type { AgentSessionTurnContext } from '../operations/structured-agent-session-turns'
 import { activeUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-disposition'
 import type { HostUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-chain'
@@ -84,16 +85,18 @@ export async function usageLimitRefusal(
   }
   const until =
     usageLimitContinueAtForCut(published, { turnItemId: limited.turnItemId, resetsAt }) ?? resetsAt
-  return context.now() < until
-    ? {
-        ok: false as const,
-        refusal: refuse(
-          'agent_session_operation_invalid',
-          { reason: 'usageLimitReached' },
-          'This chat is at its usage limit.'
-        )
-      }
-    : null
+  if (context.now() >= until) {
+    freeLimitedAccount(ctx.journal, limited.turnItemId)
+    return null
+  }
+  return {
+    ok: false as const,
+    refusal: refuse(
+      'agent_session_operation_invalid',
+      { reason: 'usageLimitReached' },
+      'This chat is at its usage limit.'
+    )
+  }
 }
 
 /** The cut behind a queue's usage-limit pause, read only when cards wait behind one. */

@@ -10,6 +10,7 @@ import type { AgentJournalSubmission } from '../../../../shared/agent-session/jo
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { chatAccountSpent } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import { agentSessionAgentSwitchId } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
+import { limitedAccountPicks } from '../delivery/structured-agent-session-limited-account'
 import { resettleOpenStructuredAgentSessionConversation } from '../host/structured-agent-session-conversation-open'
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
 import { agentSwitchMarker } from './structured-agent-session-agent-switch-handoff'
@@ -77,6 +78,9 @@ async function moveToQueuedAccount(
     if (cause) {
       return failSwitch(ctx, sessionId, session, before, submission, before.provider, cause)
     }
+  }
+  if ((await limitedAccountPicks(ctx, before, session.journal, [target])).size > 0) {
+    return failSwitch(ctx, sessionId, session, before, submission, before.provider, 'limited')
   }
   if (session.child) {
     await ctx.stopAgent(sessionId, { cause: 'evict', evictedBy: 'agent-switch', resting: true })

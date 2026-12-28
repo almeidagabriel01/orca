@@ -6,7 +6,7 @@ import {
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 /** True when the reading's 5-hour or weekly window is spent until a reset still ahead. */
-function isReadingSpent(limits: ProviderRateLimits | null, now: number): boolean {
+export function isReadingSpent(limits: ProviderRateLimits | null, now: number): boolean {
   return [limits?.session, limits?.weekly].some(
     (window) =>
       window != null &&

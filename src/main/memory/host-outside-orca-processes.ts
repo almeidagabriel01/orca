@@ -4,7 +4,7 @@ import type {
   HeavyCommandJob,
   HeavyCommandWorkspace,
   OutsideOrcaProcessGroup
-} from '../../shared/diagnostics/process-stats-types'
+} from '#shared/diagnostics/process-stats-types'
 import { createSlowSample } from './host-machine-totals'
 import { collectSubtree, executableBasename, type ProcIndex, type ProcRow } from './process-index'
 import { isInterpreter, scriptLabelOf } from './process-script-label'

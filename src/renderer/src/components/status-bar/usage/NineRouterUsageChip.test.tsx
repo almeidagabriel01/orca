@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import { NINE_ROUTER_UNREACHABLE } from '../../../../../shared/nine-router/nine-router-contract'
+import { NINE_ROUTER_UNREACHABLE } from '#shared/nine-router/nine-router-contract'
 import { NineRouterAccountsCard } from './NineRouterAccountsCard'
 import { NineRouterUsageChip, NineRouterUsageView } from './NineRouterUsageChip'
 

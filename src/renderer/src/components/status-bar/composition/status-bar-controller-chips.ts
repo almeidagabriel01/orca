@@ -1,6 +1,6 @@
 import type { Translate } from '@/i18n/use-translate'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import type { NineRouterReading } from '../usage/use-nine-router-usage'
 import { getOwnerUsageRowChips } from './status-bar-usage-chips'

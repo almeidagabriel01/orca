@@ -59,10 +59,7 @@ import {
 import type { EphemeralVmFailure } from '../../../../../../shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-failure-copy'
 import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { LineageChildRef } from '../../../../../../shared/sidebar-list/row-types'
-import {
-  cloudChatProvider,
-  isCloudChatAgent
-} from '../../../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import { cloudChatProvider, isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { subscribeToNothing } from '#shared/collections/subscribe-to-nothing'
 
 const NO_DESCENDANTS: readonly HostScopedWorktreeKey[] = []

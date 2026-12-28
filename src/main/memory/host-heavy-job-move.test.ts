@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { HeavyCommandQueue } from '../../shared/diagnostics/process-stats-types'
-import type { HeavyJobTargetRequest } from '../../shared/diagnostics/heavy-job-move-types'
+import type { HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
+import type { HeavyJobTargetRequest } from '#shared/diagnostics/heavy-job-move-types'
 import {
   checkHeavyJobTarget,
   describeHeavyJobForMove,

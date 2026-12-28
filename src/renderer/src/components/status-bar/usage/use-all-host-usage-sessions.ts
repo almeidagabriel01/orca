@@ -11,11 +11,11 @@ import {
   getOwnerUsageAccounts,
   type LocalUsageAccountRosters
 } from '../composition/status-bar-usage-chips'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import { identifyHostSessions, type UsageAgentSession } from './usage-account-sessions'
 import { useHostUsageSessions, usageHostKey } from './use-usage-account-sessions'
 

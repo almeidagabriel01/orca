@@ -1,22 +1,22 @@
 import { createHash } from 'node:crypto'
-import { agentSessionOperationKey } from '../../../../shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
-import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { agentSessionOperationKey } from '#shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
+import { agentSessionRefusalError } from '#shared/agent-session/failures/agent-session-wire-refusals'
 import {
   AGENT_CHAT_PERMISSION_PENDING,
   isAgentChatPermissionMode
-} from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { savableChatPermissionModes } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
-import { cancelAgentSessionUsageLimitContinue } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
+} from '#shared/agent-launch/permissions/agent-chat-permission-mode'
+import { savableChatPermissionModes } from '#shared/agent-launch/permissions/agent-chat-permission-support'
+import { cancelAgentSessionUsageLimitContinue } from '#shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
 import {
   MAX_AGENT_SESSION_RETIRED_CONVERSATIONS,
   withAgentSessionProviderSegment,
   type AgentSessionAgentSwitchKind,
   type AgentSessionPendingHandoff,
   type AgentSessionRetiredConversations
-} from '../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { UsageLimitContinueIdentity } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
+} from '#shared/agent-session/conversation-context/agent-session-agent-switch'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { UsageLimitContinueIdentity } from '#shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
 import type { AgentSessionStoreState } from './agent-session-store-state'
 import { withoutAgentSessionInstructionsKey } from './agent-session-instructions-receipt'
 

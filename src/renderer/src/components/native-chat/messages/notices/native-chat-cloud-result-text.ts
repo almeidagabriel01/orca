@@ -1,5 +1,5 @@
 import type { Translate } from '@/i18n/use-translate'
-import type { CloudBringBackResult } from '../../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudBringBackResult } from '#shared/agent-launch/cloud/cloud-run-contract'
 
 type Refused = Extract<CloudBringBackResult, { kind: 'refused' }>
 

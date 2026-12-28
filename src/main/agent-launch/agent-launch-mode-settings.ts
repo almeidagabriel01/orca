@@ -1,4 +1,4 @@
-import { withProjectAgentLaunchDefaults } from '../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { withProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RuntimeRepoSelector } from '../runtime/workspaces/catalog/runtime-repo-selector'
 import type { AgentLaunchModeSettings } from './agent-launch-mode'

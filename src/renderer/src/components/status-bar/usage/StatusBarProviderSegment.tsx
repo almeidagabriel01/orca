@@ -15,7 +15,7 @@ import {
   clampUsedPercent
 } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
+import type { StatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
 import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { StatusBarChatBillingChip } from './StatusBarChatBillingChip'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'

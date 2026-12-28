@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
-import { errorMessage } from '../../../../../shared/errors/error-message'
-import type { CloudStartCheck } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import { errorMessage } from '#shared/errors/error-message'
+import type { CloudStartCheck } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { CloudStartCheckState, CloudStartSubject } from './use-cloud-start-check'
 import type { useCloudCopyQuestion } from './use-cloud-copy-question'
 

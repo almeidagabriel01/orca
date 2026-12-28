@@ -3,7 +3,7 @@ import type {
   CodexManagedAccountSummary
 } from '../../../../../../shared/agent-accounts/managed-account-types'
 import { normalizeRuntimePathForComparison } from '../../../../../../shared/file-access/cross-platform-path'
-import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import { getAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { accountRuntimeScope, type NativeAccountBinding } from './ai-vault-account-binding'
 import {

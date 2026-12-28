@@ -7,7 +7,7 @@ import {
   DiagnosticsHeavyQueueActionParams,
   DiagnosticsHeavyQueueCountsParams,
   DiagnosticsProcessTreeParams
-} from '../../../../../shared/rpc-contract/diagnostics-params'
+} from '#shared/rpc-contract/diagnostics-params'
 import { collectSessionProcessTree } from '../../../../memory/session-process-tree'
 import { readHeavyQueueCounts } from '../../../../memory/host-heavy-queue-counts'
 import { runHeavyQueueAction } from '../../../../memory/host-heavy-command-queue-actions'

@@ -1,11 +1,11 @@
-import type { ClaudeRateLimitAccountsState } from '../../../shared/agent-accounts/managed-account-types'
-import type { ManagedAccountDisplayNames } from '../../../shared/agent-accounts/managed-account-display-names'
-import type { AccountNames } from '../../../shared/agent-accounts/account-names'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
+import type { ManagedAccountDisplayNames } from '#shared/agent-accounts/managed-account-display-names'
+import type { AccountNames } from '#shared/agent-accounts/account-names'
 import {
   managedAccountIdentity,
   migrateLegacyAccountNames,
   withAccountNames
-} from '../../../shared/agent-accounts/account-name-identity'
+} from '#shared/agent-accounts/account-name-identity'
 import type { ClaudeFolderLogin } from '../sign-in/claude-account-folder'
 
 type NamesStore = {

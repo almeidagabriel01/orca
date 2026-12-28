@@ -17,7 +17,7 @@ import {
   AiVaultSetSearchEnabledParamsSchema
 } from '../../../shared/ai-vault/search/ai-vault-search-contract'
 import { isAbsolute } from 'node:path'
-import { sessionFileExecutionNamespace } from '../../../shared/ai-vault/scanning/ai-vault-scope-cwd-match'
+import { sessionFileExecutionNamespace } from '#shared/ai-vault/scanning/ai-vault-scope-cwd-match'
 import {
   hostPathsForRecordedCwd,
   readSessionHostPathMap

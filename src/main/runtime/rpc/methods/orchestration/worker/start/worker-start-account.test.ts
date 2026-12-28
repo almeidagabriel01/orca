@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatOrcaSessionAddress } from '../../../../../../../shared/agent-session/identity/orca-session-address'
-import { testOrcaSessionId } from '../../../../../../../shared/agent-session/identity/orca-session-address-test-fixture'
-import { refuse } from '../../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
-import { agentSessionConversationView } from '../../../../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { formatOrcaSessionAddress } from '#shared/agent-session/identity/orca-session-address'
+import { testOrcaSessionId } from '#shared/agent-session/identity/orca-session-address-test-fixture'
+import { refuse } from '#shared/agent-session/failures/agent-session-wire-refusals'
+import { agentSessionConversationView } from '#shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import {
   agentSessionLeaseFixture,
   agentSessionRecordFixture
-} from '../../../../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
+} from '#shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import type { StructuredAgentSessionHost } from '../../../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { setStructuredAgentSessionHost } from '../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrchestrationSessionCaller } from '../../../../../orchestration/addressing/orchestration-caller-identity'
@@ -16,7 +16,7 @@ import '../../../../../orchestration/db/dispatch-row-writer'
 import '../../../../../orchestration/db/attempt-outcome-projection'
 import { createWorkerReleaseFixture } from '../release/worker-release.test-fixture'
 import { startWorker } from '../worker-start-method'
-import { checkAgentLaunchModelPreferences } from '../../../../../../../shared/agent-launch/choices/agent-launch-model-preferences'
+import { checkAgentLaunchModelPreferences } from '#shared/agent-launch/choices/agent-launch-model-preferences'
 
 const SESSION = testOrcaSessionId('4a1f6c2e-8b3d-4e7a-9c15-0d2b6e8f1a37')
 const ADDRESS = formatOrcaSessionAddress(SESSION)

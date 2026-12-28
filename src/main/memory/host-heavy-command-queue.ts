@@ -8,20 +8,20 @@ import type {
   HeavyCommandJob,
   HeavyCommandQueue,
   HeavyCommandWorkspace
-} from '../../shared/diagnostics/process-stats-types'
+} from '#shared/diagnostics/process-stats-types'
 import { parseHeavyBrakeFields, parseHeavyPriorityProjects } from './heavy-queue-brake-fields'
 import { parseHeavyJobMoveFields, parseHeavyQueueMoveFields } from './heavy-queue-move-fields'
 import {
   parseHeavyJobPlanFields,
   parseHeavyQueueCapacity
-} from '../../shared/diagnostics/heavy-queue-plan-fields'
+} from '#shared/diagnostics/heavy-queue-plan-fields'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
-} from '../../shared/execution-host/execution-host'
-import { getFolderWorkspaceWorktreeHostId } from '../../shared/folder-workspaces/folder-workspace-worktree'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import { getRepoMainWorktreeId, splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
+} from '#shared/execution-host/execution-host'
+import { getFolderWorkspaceWorktreeHostId } from '#shared/folder-workspaces/folder-workspace-worktree'
+import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
+import { getRepoMainWorktreeId, splitWorktreeIdForFilesystem } from '#shared/worktree/id'
 import { findResolvedWorktreeIdForPath } from '../runtime/workspaces/catalog/runtime-worktree-path-identity'
 import { keepControlledQueue } from './heavy-queue-keep-controlled'
 import { createSlowSample } from './host-machine-totals'

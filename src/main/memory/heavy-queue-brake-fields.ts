@@ -1,7 +1,4 @@
-import type {
-  HeavyCommandJob,
-  HeavyPriorityProject
-} from '../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob, HeavyPriorityProject } from '#shared/diagnostics/process-stats-types'
 
 /** Pause and project-priority fields of one `vps-heavy ls --json` row (epoch seconds in, ms out). */
 export function parseHeavyBrakeFields(

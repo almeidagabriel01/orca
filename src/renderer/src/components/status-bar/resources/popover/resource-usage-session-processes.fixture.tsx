@@ -3,7 +3,7 @@ import type {
   ChatAgentMemory,
   SessionProcess,
   SessionProcessTree
-} from '../../../../../../shared/diagnostics/process-stats-types'
+} from '#shared/diagnostics/process-stats-types'
 import type { UnifiedSessionRow } from '../workspace-attribution/resource-usage-merge-types'
 import { ChatRows } from './resource-usage-chat-row'
 import { SessionRow } from './resource-usage-session-rows'

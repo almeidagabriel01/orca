@@ -7,7 +7,7 @@ import {
   type HostCapacity,
   type HostId,
   type SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import type { ExecOutcome, Executor } from './executor-types'
 import { createJobHistoryStore } from './job-history-store'
 import { createRemoteExecutor } from './remote-executor'

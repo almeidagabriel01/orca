@@ -1,17 +1,17 @@
 import React from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import type { UsagePace } from '../../../../../shared/agent-usage/pace/usage-pace'
-import { formatPaceDelta, getPaceVerdict } from '../../../../../shared/agent-usage/pace/usage-pace'
+import type { UsagePercentageDisplay } from '#shared/agent-usage/display/usage-percentage-display'
+import type { UsagePace } from '#shared/agent-usage/pace/usage-pace'
+import { formatPaceDelta, getPaceVerdict } from '#shared/agent-usage/pace/usage-pace'
 import { cn } from '@/lib/class-names'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type { StatusBarUsageSection } from '../composition/status-bar-usage-sections'
 import { formatBareUsagePercentage } from './usage-percentage-label'
 import { formatLocalizedResetDuration } from './usage-reset-caption'
 import {
   clampUsedPercent,
   getDisplayedUsagePercentage
-} from '../../../../../shared/agent-usage/display/usage-percentage-display'
+} from '#shared/agent-usage/display/usage-percentage-display'
 import { UsageBar } from './usage-meter'
 import {
   formatPaceDetails,

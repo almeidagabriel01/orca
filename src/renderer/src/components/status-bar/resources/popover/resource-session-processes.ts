@@ -1,4 +1,4 @@
-import type { SessionProcess } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { SessionProcess } from '#shared/diagnostics/process-stats-types'
 
 const MAX_TOKEN_CHARS = 60
 const HOME_DIR = /^\/(?:home|Users)\/[^/]+(?=\/|$)/

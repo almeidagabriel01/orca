@@ -1,6 +1,6 @@
-import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
+import type { ProjectHostSetup } from '#shared/project/project-types'
+import type { Repo } from '#shared/repository/repo-types'
 import type { WorkspaceCreationTarget } from './project-host-workspace-target'
 
 export function isReadySetup(setup: ProjectHostSetup): boolean {

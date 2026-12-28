@@ -11,7 +11,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { NativeChatContinueOnHostItems } from '../../pane/actions/NativeChatContinueOnHostItems'
 import type { NativeChatHandOffTarget } from '../../pane/actions/use-native-chat-hand-off'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 
 export function NativeChatComposerHostPicker({
   worktreeId,

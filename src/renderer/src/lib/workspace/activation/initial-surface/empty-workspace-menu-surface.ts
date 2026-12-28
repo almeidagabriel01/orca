@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store/index'
 import { openMobileEmulatorTab } from '@/lib/simulator/launch/open-mobile-emulator-tab'
 import { showClientCreationActionError } from '@/lib/workspace/creation/surface-policy/client-creation-action-error'
-import type { EmptyWorkspaceSurface } from '../../../../../../shared/workspace/activation/empty-workspace-surface'
+import type { EmptyWorkspaceSurface } from '#shared/workspace/activation/empty-workspace-surface'
 
 /** Opens the + menu item Settings chose for an empty workspace; false leaves the shell to the caller. */
 export function openEmptyWorkspaceMenuSurface(

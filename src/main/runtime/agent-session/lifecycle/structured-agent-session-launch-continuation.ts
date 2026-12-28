@@ -12,7 +12,7 @@ import {
   providerRelayChatsIdleStoppedThisRun,
   providerRelayRunLiveness
 } from '../../../provider-relay/app-provider-relays'
-import { isCloudChatAgent } from '../../../../shared/agent-launch/cloud/cloud-chat-agent'
+import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { mapWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import { isUnplannedAgentSessionOrcaStop } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-orca-stop'
 import type { KeptAgentRebind } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-kept-agent'

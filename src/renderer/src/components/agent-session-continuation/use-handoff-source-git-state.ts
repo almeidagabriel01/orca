@@ -6,7 +6,7 @@ import { branchName } from '@/lib/source-control/branches/branch-name'
 import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
 import { getRuntimeGitUpstreamStatus } from '@/runtime/source-control/git/runtime-git-sync-client'
 import { useWorktreeGitOwnerTarget } from '../right-sidebar/source-control/sync/worktree-git-owner-target'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 
 export type HandoffSourceGitState =
   | { kind: 'checking' }

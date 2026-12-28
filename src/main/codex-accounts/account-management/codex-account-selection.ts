@@ -21,12 +21,12 @@ import {
 import type { CodexAccountServiceLifecycle } from './codex-account-service-types'
 import { toCodexManagedAccountSummary } from './codex-account-service-types'
 import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../shared/agent-accounts/managed-account-display-names'
-import { resolveAccountName } from '../../../shared/agent-accounts/account-names'
+import { resolveAccountName } from '#shared/agent-accounts/account-names'
 import {
   managedAccountIdentity,
   migrateLegacyAccountNames,
   systemDefaultIdentity
-} from '../../../shared/agent-accounts/account-name-identity'
+} from '#shared/agent-accounts/account-name-identity'
 import { setStoredAccountName } from '../../agent-accounts/stored-account-names'
 import {
   getCodexSelectionTargetForAccount,

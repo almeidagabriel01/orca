@@ -1,4 +1,4 @@
-import { normalizeClaudeIdleRenewalMinutes } from '../../../shared/agent-accounts/claude/claude-idle-renewal-interval'
+import { normalizeClaudeIdleRenewalMinutes } from '#shared/agent-accounts/claude/claude-idle-renewal-interval'
 import { normalizeGitGraphFilters } from '../../../shared/git/history/git-graph-filters'
 import { normalizeExplorerDisplayRootByWorktree } from '../../../shared/file-listing/file-explorer-display-root'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -12,15 +12,15 @@ import {
 } from '../../../shared/workspace/status/workspace-statuses'
 import { normalizeUsagePercentageDisplay } from '../../../shared/agent-usage/display/usage-percentage-display'
 import { normalizeStatusBarUsageMode } from '../../../shared/status-bar/status-bar-usage-mode'
-import { normalizeStatusBarUsageAccounts } from '../../../shared/status-bar/status-bar-usage-accounts'
-import { normalizeStatusBarUsageWindows } from '../../../shared/status-bar/status-bar-usage-windows'
+import { normalizeStatusBarUsageAccounts } from '#shared/status-bar/status-bar-usage-accounts'
+import { normalizeStatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
 import {
   normalizeStatusBarShowAntigravityClaudeGpt,
   normalizeStatusBarShowFable
-} from '../../../shared/status-bar/status-bar-secondary-pools'
+} from '#shared/status-bar/status-bar-secondary-pools'
 import { normalizeUsageMachine } from '../../../shared/agent-usage/display/usage-machine'
 import { normalizeStatusBarUsageFormat } from '../../../shared/status-bar/status-bar-usage-format'
-import { normalizeStatusBarUsageOrder } from '../../../shared/status-bar/status-bar-usage-order'
+import { normalizeStatusBarUsageOrder } from '#shared/status-bar/status-bar-usage-order'
 import { clampMarkdownTocPanelWidth } from '../../../shared/editor/markdown/markdown-toc-panel-width'
 import { normalizeSidebarBotsHeight } from '../../../shared/sidebar-bots-height'
 import { normalizeSidebarThreadsPosition } from '../../../shared/sidebar-section-order'

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AccountNames } from '../../shared/agent-accounts/account-names'
+import type { AccountNames } from '#shared/agent-accounts/account-names'
 import { mergeStoredAccountNames, setStoredAccountName } from './stored-account-names'
 
 function store(accountNames?: AccountNames) {

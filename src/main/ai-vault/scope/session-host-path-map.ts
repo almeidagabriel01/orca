@@ -1,9 +1,9 @@
 import { readFile, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
-import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
-import { relativePathInsideRoot } from '../../../shared/file-access/cross-platform-path'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { getAppEnvironment, hasAppEnvironment } from '#shared/app-lifecycle/app-environment'
+import { relativePathInsideRoot } from '#shared/file-access/cross-platform-path'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 
 /** A folder recorded by another machine (realPath) that this host holds as scopePath. */
 export type AiVaultScopeLink = {

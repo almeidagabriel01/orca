@@ -7,17 +7,17 @@ import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/obser
 import {
   clampUsedPercent,
   type UsagePercentageDisplay
-} from '../../../../../../shared/agent-usage/display/usage-percentage-display'
+} from '#shared/agent-usage/display/usage-percentage-display'
 import type {
   ProviderRateLimits,
   RateLimitState
-} from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { formatUsageLimitResetClock } from '../../../../../../shared/agent-session/failures/agent-session-usage-limit'
-import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../../../shared/agent-accounts/host-system-default-usage'
-import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import type { AgentSessionAgentSwitchTarget } from '../../../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
-import { getSystemDefaultDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../../../shared/nine-router/nine-router-contract'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { formatUsageLimitResetClock } from '#shared/agent-session/failures/agent-session-usage-limit'
+import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '#shared/agent-accounts/host-system-default-usage'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import type { AgentSessionAgentSwitchTarget } from '#shared/agent-session/conversation-context/agent-session-agent-switch'
+import { getSystemDefaultDisplayName } from '#shared/agent-accounts/managed-account-display-names'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '#shared/nine-router/nine-router-contract'
 import { nineRouterSwitchRow } from './native-chat-agent-switch-nine-router'
 import { claudeChoiceRows, codexHostAccountLabel } from './host-claude-chat-accounts'
 import {

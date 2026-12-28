@@ -4,10 +4,10 @@ import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import {
   targetMovesAccount,
   withoutHostAccount
-} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
-import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+} from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+import { AGENT_JOURNAL_THREAD_SCOPE } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalSubmission } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { chatAccountSpent } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import { agentSessionAgentSwitchId } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
 import { limitedAccountPicks } from '../delivery/structured-agent-session-limited-account'

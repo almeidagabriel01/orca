@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { HostId, Plan } from '../../shared/job-scheduler/job-scheduler-types'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
+import type { HostId, Plan } from '#shared/job-scheduler/job-scheduler-types'
+import type { QueueJob } from '#shared/job-scheduler/queue-job-types'
 import type { QueueServiceDeps, SubmitInput, MoveTo } from './queue-service-types'
 import { classifyFailure, isEnvironmentFailure } from './failure-classifier'
 import { createLeaseBook, type LeaseResult } from './lease-run'
@@ -18,7 +18,7 @@ import {
   reorderWaiting
 } from './queue-planning'
 
-export type { HostPref, QueueJob, QueueJobStatus } from '../../shared/job-scheduler/queue-job-types'
+export type { HostPref, QueueJob, QueueJobStatus } from '#shared/job-scheduler/queue-job-types'
 export type { HistoryStore, MoveTo, QueueServiceDeps, SubmitInput } from './queue-service-types'
 
 export function createQueueService(deps: QueueServiceDeps) {

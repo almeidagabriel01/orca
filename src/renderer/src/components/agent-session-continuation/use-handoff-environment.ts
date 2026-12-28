@@ -9,7 +9,7 @@ import { commitAndPushHandoffSource } from '@/lib/agent-session/launch/continuat
 import type { HandoffContinuation } from '@/lib/agent-session/launch/continuation/handoff-continued-on'
 import { syncHandoffDestination } from '@/lib/agent-session/launch/continuation/handoff-destination-sync'
 import { createHandoffDestinationWorkspace } from '@/lib/agent-session/launch/continuation/handoff-destination-create'
-import type { AgentSessionContinuationRequest } from '../../../../shared/agent-session/conversation-context/agent-session-continuation'
+import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
 import { useHandoffDestinations } from './use-handoff-destinations'
 import { useHandoffSourceGitState } from './use-handoff-source-git-state'
 

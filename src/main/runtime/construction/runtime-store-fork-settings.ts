@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 
 /** Settings the fork reads through the runtime store. */
 export type RuntimeStoreForkSettings = Partial<

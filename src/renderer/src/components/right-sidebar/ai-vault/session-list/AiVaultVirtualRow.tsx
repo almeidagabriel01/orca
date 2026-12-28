@@ -25,7 +25,7 @@ import {
 } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
 import { aiVaultCopyHandoffSourceWorktreeId } from '../session-actions/ai-vault-session-other-machine'
 import { resolveAiVaultSessionHostOrigin } from '../session-actions/ai-vault-session-host-actions'
-import { worktreeIdsShareCheckout } from '../../../../../../shared/worktree/id'
+import { worktreeIdsShareCheckout } from '#shared/worktree/id'
 import {
   canOpenAiVaultSessionLogInOrca,
   canUseLocalAiVaultSessionPathActions

@@ -1,4 +1,4 @@
-import { targetNeedsHandover } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+import { targetNeedsHandover } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type {
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult

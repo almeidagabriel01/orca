@@ -17,7 +17,7 @@ import { readNineRouterUsage } from '../nine-router/nine-router-usage'
 import {
   resolveNineRouterBaseUrl,
   resolveNineRouterRefreshMs
-} from '../../shared/nine-router/nine-router-settings'
+} from '#shared/nine-router/nine-router-settings'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import { withCodexUsageRetry } from '../rate-limits/providers/codex/codex-usage-refresh-retry'
 

@@ -3,7 +3,7 @@ import type { NativeChatComposerImageAttachment } from '@/store/native-chat/atta
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import { nativeChatImageSendBlock } from '../../attachments/chips/native-chat-image-reattach'
-import { isPermissionSelectionPendingFor } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
+import { isPermissionSelectionPendingFor } from '#shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import {
   isStructuredAgentSessionHostCommand,
   structuredAgentSessionCommandChangesConversation

@@ -28,7 +28,7 @@ import { workspaceHostScopeForVisibleHosts } from '../../../shared/workspace-vie
 import { normalizeManualRepoOrder } from '../../../shared/repository/manual-repo-order'
 import { normalizeBrowserPageZoomLevel } from '../../../shared/browser/site-settings/browser-page-zoom'
 import { mergeWorkspaceCleanupUIState } from '../../../shared/workspace-cleanup/workspace-cleanup-ui-state'
-import { touchesSyncedUi } from '../../../shared/agent-accounts/account-sync-ui'
+import { touchesSyncedUi } from '#shared/agent-accounts/account-sync-ui'
 import { persistedUIValuesEqual } from '../../../shared/collections/persisted-ui-equality'
 import {
   PROTECTED_SECRET_SLOT,

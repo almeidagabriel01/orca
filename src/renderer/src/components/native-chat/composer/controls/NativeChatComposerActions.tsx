@@ -14,7 +14,7 @@ import type {
   SessionOptionDescriptor,
   SessionOptionsSurface
 } from '../../../../../../shared/native-chat/input/native-chat-session-options'
-import { isPermissionSelectionPendingFor } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
+import { isPermissionSelectionPendingFor } from '#shared/agent-session/options/permissions/structured-agent-session-permission-option'
 import { NativeChatComposerPlanChip, useNativeChatPlanMode } from './NativeChatComposerPlanChip'
 import {
   NativeChatComposerToolbar,

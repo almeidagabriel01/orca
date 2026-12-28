@@ -2,12 +2,12 @@ import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
-import { collapseAccountLogins } from '../../../../../shared/agent-accounts/account-aliases'
-import { resolveAccountName } from '../../../../../shared/agent-accounts/account-names'
+import { collapseAccountLogins } from '#shared/agent-accounts/account-aliases'
+import { resolveAccountName } from '#shared/agent-accounts/account-names'
 import {
   managedAccountIdentity,
   systemDefaultIdentity
-} from '../../../../../shared/agent-accounts/account-name-identity'
+} from '#shared/agent-accounts/account-name-identity'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'

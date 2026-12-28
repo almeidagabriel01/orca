@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { resolveSchedulerSettings } from '../../shared/job-scheduler/job-scheduler-settings'
+import { resolveSchedulerSettings } from '#shared/job-scheduler/job-scheduler-settings'
 import { createJobHistoryStore } from './job-history-store'
 import { computeSignature } from './job-signature'
 

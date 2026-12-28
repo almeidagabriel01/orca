@@ -14,7 +14,7 @@ import { OwnLoginCard } from '../own-login-card'
 import {
   getAccountDisplayName,
   SYSTEM_DEFAULT_ACCOUNT_NAME_KEY
-} from '../../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
 
 /** The host's own Codex login's name: its nickname, else its email's local part. */
 export function getCodexOwnLoginName(model: AccountsPaneSectionModel): string | undefined {

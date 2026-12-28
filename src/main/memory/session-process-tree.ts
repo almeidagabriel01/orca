@@ -1,11 +1,8 @@
 import { readFile, readlink } from 'node:fs/promises'
 import os from 'node:os'
 import { runProcess } from '@orca/process-host'
-import type {
-  SessionProcess,
-  SessionProcessTree
-} from '../../shared/diagnostics/process-stats-types'
-import { readLibprocProcessFilePath } from '../../shared/process-observation/darwin/libproc-addon'
+import type { SessionProcess, SessionProcessTree } from '#shared/diagnostics/process-stats-types'
+import { readLibprocProcessFilePath } from '#shared/process-observation/darwin/libproc-addon'
 import { parseLinuxProcStat } from './process-cpu-deltas'
 import type { ProcRow } from './process-index'
 import type { PtyRegistration } from './pty-registry'

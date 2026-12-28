@@ -3,7 +3,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { PinnedSignature } from '../../../../../../shared/job-scheduler/job-scheduler-types'
+import type { PinnedSignature } from '#shared/job-scheduler/job-scheduler-types'
 import { queueTargetFor as targetFor, useQueueOffload } from './queue-offload-state'
 
 export type QueueOffloadOverride = {

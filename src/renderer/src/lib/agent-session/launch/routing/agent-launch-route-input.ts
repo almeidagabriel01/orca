@@ -28,9 +28,9 @@ import { readHostStructuredAgents } from '@/runtime/native-chat/agent-catalogs/h
 import { lastVerifiedRuntimeStatus } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { ProjectLaunchContext } from '../../../../../../shared/rpc-contract/preflight/preflight-params'
 import type { AppState } from '@/store/types'
-import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
+import { getRepoIdFromWorktreeId } from '#shared/worktree/id'
 import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
-import { withProjectAgentLaunchDefaults } from '../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { withProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import {
   readRuntimeStatuses,
   runtimeHostStatusEntry,

@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import os from 'node:os'
-import type { HeavyCommandQueue, HostMemory } from '../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandQueue, HostMemory } from '#shared/diagnostics/process-stats-types'
 import { createWorkspaceForPath } from './host-heavy-command-queue'
 import {
   ancestorsOf,

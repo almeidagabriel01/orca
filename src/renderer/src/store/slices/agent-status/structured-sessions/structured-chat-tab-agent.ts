@@ -1,7 +1,7 @@
 import type { AppState } from '../../../types'
-import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import { defaultAgentChatLabel } from '../../../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import { defaultAgentChatLabel } from '#shared/agent-session/conversation-naming/agent-session-chat-label'
 import { sendLayoutApply } from '@/runtime/workspace-layout/commands/layout-apply-send'
 import { findTabAndWorktree, patchTab } from '../../tabs/tab-group-state'
 

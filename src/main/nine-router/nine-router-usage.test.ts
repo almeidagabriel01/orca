@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NINE_ROUTER_UNREACHABLE } from '../../shared/nine-router/nine-router-contract'
+import { NINE_ROUTER_UNREACHABLE } from '#shared/nine-router/nine-router-contract'
 import { readNineRouterUsage } from './nine-router-usage'
 
 const readProviders = vi.hoisted(() => vi.fn())

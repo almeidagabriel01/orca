@@ -4,8 +4,8 @@ import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import type { HeavyJobScheduling } from '../../../../../../shared/diagnostics/process-stats-types'
-import type { HostDecision } from '../../../../../../shared/job-scheduler/job-scheduler-types'
+import type { HeavyJobScheduling } from '#shared/diagnostics/process-stats-types'
+import type { HostDecision } from '#shared/job-scheduler/job-scheduler-types'
 import type { ConfirmKind } from './resource-heavy-queue-row-menu'
 
 const CHIP_CLS =

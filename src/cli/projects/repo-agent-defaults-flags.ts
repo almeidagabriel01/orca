@@ -2,23 +2,23 @@ import type { HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { getOptionalStringFlag, getRepeatedStringFlag } from '../arguments/flags'
 import { resolveSavedAccountId } from '../accounts/account-selection'
-import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
-import { reconcileAgentChoiceArgs } from '../../shared/agent-launch/choices/agent-choice-reconciliation'
-import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import { reconcileAgentChoiceArgs } from '#shared/agent-launch/choices/agent-choice-reconciliation'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import {
   normalizeAgentModelOptionChoices,
   type AgentLaunchChoices
-} from '../../shared/agent-launch/choices/agent-launch-choices'
+} from '#shared/agent-launch/choices/agent-launch-choices'
 import {
   normalizeProjectAgentLaunchDefaults,
   type ProjectAgentLaunchDefaults
-} from '../../shared/agent-launch/choices/project-agent-launch-defaults'
+} from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import {
   AGENT_CHAT_HOST_ACCOUNT,
   AGENT_CHAT_SYSTEM_ACCOUNT
-} from '../../shared/agent-launch/accounts/agent-chat-account-choice'
-import type { ClaudeRateLimitAccountsState } from '../../shared/agent-accounts/managed-account-types'
-import { getManagedAccountLookupNames } from '../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
+import { getManagedAccountLookupNames } from '#shared/agent-accounts/managed-account-display-names'
 
 export const REPO_AGENT_DEFAULT_FLAGS = [
   'default-agent',

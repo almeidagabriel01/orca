@@ -3,16 +3,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import {
   agentPickerOpeningAgent,
   listAgentPickerEntries
-} from '../../../../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
+} from '#shared/agent-launch/picker/agent-launch-picker-listing'
 import {
   acceptAgentPickerArguments,
   applyAgentPickerEdit,
   type AgentPickerEdit
-} from '../../../../../../../../shared/agent-launch/picker/agent-launch-picker-edits'
+} from '#shared/agent-launch/picker/agent-launch-picker-edits'
 import type {
   AgentPickerDraft,
   AgentPickerEntry
-} from '../../../../../../../../shared/agent-launch/picker/agent-launch-picker'
+} from '#shared/agent-launch/picker/agent-launch-picker'
 import { AgentLaunchInstallPrompt } from '../../../../../agent/AgentLaunchInstallPrompt'
 import type { AgentLaunchPickerDropdownProps } from '../../../../../agent/AgentLaunchPickerDropdown'
 import { useRetiredAgentPickerDrafts } from '../../../../../agent/AgentLaunchPickerMenu'

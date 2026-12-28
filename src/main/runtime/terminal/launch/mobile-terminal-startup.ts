@@ -1,4 +1,4 @@
-import { withProjectAgentLaunchDefaults } from '../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { withProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { toAgentSessionOptions } from '../../session-construction/agent-session/agent-session-launch-options'

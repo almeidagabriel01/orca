@@ -9,7 +9,7 @@ import { confirmCloudStart } from '@/components/new-workspace/cloud-run/confirm-
 import { requestCloudStartCheck } from '@/runtime/native-chat/requests/cloud-run-requests'
 import { translate } from '@/i18n/i18n'
 import { cloudStartBlocks } from '@/components/new-workspace/cloud-run/cloud-start-reading'
-import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY } from '#shared/agent-session/capabilities/agent-session-runtime-capabilities'
 
 const LOCAL_TARGET = { kind: 'local' } as const
 

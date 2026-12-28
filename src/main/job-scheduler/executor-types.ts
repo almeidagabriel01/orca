@@ -1,8 +1,8 @@
-import type { HostId } from '../../shared/job-scheduler/job-scheduler-types'
+import type { HostId } from '#shared/job-scheduler/job-scheduler-types'
 
 export type ExecRequest = { jobId: string; command: string; cwd: string }
 
-import type { ExecMetrics } from '../../shared/job-scheduler/queue-job-types'
+import type { ExecMetrics } from '#shared/job-scheduler/queue-job-types'
 
 export type { ExecMetrics }
 

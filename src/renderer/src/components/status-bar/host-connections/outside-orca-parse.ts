@@ -1,4 +1,4 @@
-import type { OutsideOrcaProcessGroup } from '../../../../../shared/diagnostics/process-stats-types'
+import type { OutsideOrcaProcessGroup } from '#shared/diagnostics/process-stats-types'
 import { finiteNumber, isRecord } from './host-snapshot-value-guards'
 
 const OUTSIDE_ORCA_KINDS: readonly unknown[] = ['app', 'container', 'command', 'kernel']

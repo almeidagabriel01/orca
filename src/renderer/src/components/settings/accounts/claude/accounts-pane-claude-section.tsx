@@ -21,7 +21,7 @@ import { ClaudeIdleRenewalSetting } from './claude-idle-renewal-setting'
 import {
   getAccountDisplayName,
   SYSTEM_DEFAULT_ACCOUNT_NAME_KEY
-} from '../../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/managed-account-display-names'
 import { getProviderAccountRuntime } from '../../../provider-accounts/provider-account-visibility'
 import { AccountUsageDetails, AccountUsageSummary } from '../account-card-usage'
 import { getClaudeAccountRuntimeLabel, joinAccountDetails } from '../scope/accounts-pane-runtime'

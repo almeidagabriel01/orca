@@ -3,7 +3,7 @@ import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { agentCliProductName } from '@/components/agent-cli-update/agent-cli-product-name'
-import { agentCliUpdateStartable } from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
+import { agentCliUpdateStartable } from '#shared/agent-launch/installation/agent-cli-update-runs'
 import type { AgentCliUpdateGroup, AgentCliUpdateRow } from './AgentCliUpdateList'
 
 type AgentCliUpdateRowProps = {

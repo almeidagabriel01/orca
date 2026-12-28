@@ -22,7 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '../../../ui/dropdown-menu'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import {
   emptyWorkspaceSurfaceOpensAgent,
   normalizeEmptyWorkspaceAgentSurface,
@@ -30,13 +30,13 @@ import {
   type EmptyWorkspaceAgentSurface,
   type EmptyWorkspaceMenuSurface,
   type EmptyWorkspaceSurface
-} from '../../../../../../shared/workspace/activation/empty-workspace-surface'
-import { nativeChatPreferenceFor } from '../../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
+} from '#shared/workspace/activation/empty-workspace-surface'
+import { nativeChatPreferenceFor } from '#shared/agent-launch/choices/structured-native-chat-launch-route'
 import { SettingsRow, SettingsSegmentedControl } from '../../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { EMPTY_WORKSPACE_SURFACE_SECTION_ID } from './empty-workspace-surface-search'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { readHostOwnedSetting } from '../../../../../../shared/settings/host-owned-settings'
+import { readHostOwnedSetting } from '#shared/settings/host-owned-settings'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,

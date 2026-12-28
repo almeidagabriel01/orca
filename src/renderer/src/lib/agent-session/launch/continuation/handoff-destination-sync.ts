@@ -5,7 +5,7 @@ import {
   getRuntimeGitUpstreamStatus
 } from '@/runtime/source-control/git/runtime-git-sync-client'
 import { useAppStore } from '@/store/index'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import { handoffGitContext, type HandoffGitResult } from './handoff-source-publish'
 
 /** Fetch, then fast-forward only; every refusal comes back as a readable reason. */

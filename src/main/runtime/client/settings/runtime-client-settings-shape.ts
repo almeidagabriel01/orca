@@ -1,7 +1,7 @@
 // What a paired client reads and may write of this host's settings.
 
 import type * as z from 'zod'
-import { withComputerAwakeSettings } from '../../../../shared/app-lifecycle/computer-awake-mode'
+import { withComputerAwakeSettings } from '#shared/app-lifecycle/computer-awake-mode'
 import { isBotsEnabled } from '../../../../shared/bots-switch'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ReportedHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'

@@ -3,8 +3,8 @@ import type {
   HostId,
   JobRecord,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
-import type { HostPref, QueueJob } from '../../shared/job-scheduler/queue-job-types'
+} from '#shared/job-scheduler/job-scheduler-types'
+import type { HostPref, QueueJob } from '#shared/job-scheduler/queue-job-types'
 import type { ExecOutcome, Executor } from './executor-types'
 import type { JobHistoryStore } from './job-history-store'
 import type { LeaseProcess } from './lease-run'

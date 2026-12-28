@@ -33,7 +33,7 @@ import {
   openHandoffContinuation,
   useHandoffContinuationPlace
 } from '@/lib/agent-session/launch/continuation/handoff-continued-on'
-import type { AgentSessionContinuedTo } from '../../../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import type { AgentSessionContinuedTo } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { useAgentRowMenuTrigger } from '../../workspace-actions/context-menu/agent-row-menu-target'
 
 function getCompactAgentPrimary(

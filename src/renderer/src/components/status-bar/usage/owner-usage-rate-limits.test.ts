@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { createEmptyRateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { createEmptyRateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-state-factory'
 import { resolveOwnerUsageRateLimits } from './owner-usage-rate-limits'
 
 it('shows a not-set-up chip only for providers whose CLI the owning host has', () => {

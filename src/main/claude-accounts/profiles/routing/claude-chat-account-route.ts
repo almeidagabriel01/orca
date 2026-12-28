@@ -1,6 +1,6 @@
-import { AGENT_CHAT_SYSTEM_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import { NINE_ROUTER_ACCOUNT_CHOICE } from '../../../../shared/nine-router/nine-router-contract'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { AGENT_CHAT_SYSTEM_ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import { NINE_ROUTER_ACCOUNT_CHOICE } from '#shared/nine-router/nine-router-contract'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { findClaudeAccount } from '../../selection/runtime-selection'
 import { claudeChatAccountMissing } from './claude-profile-launch-errors'
 

@@ -1,11 +1,11 @@
-import { resolveSchedulerSettings } from '../../shared/job-scheduler/job-scheduler-settings'
+import { resolveSchedulerSettings } from '#shared/job-scheduler/job-scheduler-settings'
 import type {
   Estimate,
   HostCapacity,
   JobRecord,
   Plan,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { estimateJob } from './job-estimator'
 import { createJobHistoryStore, type JobHistoryStore } from './job-history-store'
 import { planJobs } from './job-planner'

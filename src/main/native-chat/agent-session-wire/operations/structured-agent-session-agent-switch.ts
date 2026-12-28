@@ -5,26 +5,26 @@
 import type {
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult
-} from '../../../../shared/agent-session/agent-session-wire'
+} from '#shared/agent-session/agent-session-wire'
 import type {
   AgentSessionAgentSwitchResult,
   AgentSessionAgentSwitchTarget
-} from '../../../../shared/agent-session/conversation-context/agent-session-agent-switch'
-import { AGENT_CHAT_HOST_ACCOUNT } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+} from '#shared/agent-session/conversation-context/agent-session-agent-switch'
+import { AGENT_CHAT_HOST_ACCOUNT } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { isCloudChatAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import { errorMessage } from '#shared/errors/error-message'
 import type { CloudStart } from '../../../cloud-chat/start-check/cloud-start-check'
-import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
-import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
-import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import { usageLimitStopWithdrawal } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
+import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
+import { refuse } from '#shared/agent-session/failures/agent-session-wire-refusals'
+import { AGENT_JOURNAL_THREAD_SCOPE } from '#shared/agent-session/journal/agent-session-journal-types'
+import { usageLimitStopWithdrawal } from '#shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
 import { agentSwitchAccountProblem } from './structured-agent-session-switch-account-problem'
 import {
   agentSessionAgentSwitchId,
   type AgentSessionAgentSwitch
 } from '../../../runtime/agent-session/records/agent-session-agent-switch-record'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { HostUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-chain'
 import { attachParamsForRecord } from '../acquisition/structured-agent-session-attach'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'

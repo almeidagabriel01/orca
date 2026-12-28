@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { normalizeStatusBarUsageOrder } from '../../../../../shared/status-bar/status-bar-usage-order'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import { normalizeStatusBarUsageOrder } from '#shared/status-bar/status-bar-usage-order'
 import type { UsageRowChip } from './status-bar-usage-chips'
 import {
   getUsageChipOrderKey,

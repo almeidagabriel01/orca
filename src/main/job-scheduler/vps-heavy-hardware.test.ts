@@ -7,10 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type HostCapacity
-} from '../../shared/job-scheduler/job-scheduler-types'
-import { resolveSchedulerSettings } from '../../shared/job-scheduler/job-scheduler-settings'
-import type { QueueJob } from '../../shared/job-scheduler/queue-job-types'
-import { VPS_HEAVY_PARAMS } from '../../shared/job-scheduler/vps-heavy-params'
+} from '#shared/job-scheduler/job-scheduler-types'
+import { resolveSchedulerSettings } from '#shared/job-scheduler/job-scheduler-settings'
+import type { QueueJob } from '#shared/job-scheduler/queue-job-types'
+import { VPS_HEAVY_PARAMS } from '#shared/job-scheduler/vps-heavy-params'
 import { leasePlanning } from './lease-tuning'
 import { patchNative, planInputs, readParams } from './vps-heavy-config'
 

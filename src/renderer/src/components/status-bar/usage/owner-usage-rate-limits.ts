@@ -17,7 +17,7 @@ import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-pr
 import { describeOwnerNotSetUp } from '../../../../../shared/agent-usage/status-copy/owner-not-set-up-copy'
 import type { OwnerAccountsFailure } from '@/runtime/provider-accounts/observations/owner-accounts-stream'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import { hostLacksProviderCli } from './owner-usage-provider-agents'
 
 /** Whose usage the status bar shows: this device, or the remote host that owns the accounts. */

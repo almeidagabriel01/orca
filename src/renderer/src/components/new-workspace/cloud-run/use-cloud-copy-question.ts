@@ -3,7 +3,7 @@ import {
   rememberCloudAccountName,
   requestCloudCopyConsent
 } from '@/runtime/native-chat/requests/cloud-run-requests'
-import type { CloudStartProblem } from '../../../../../shared/agent-launch/cloud/cloud-run-contract'
+import type { CloudStartProblem } from '#shared/agent-launch/cloud/cloud-run-contract'
 import type { CloudStartSubject } from './use-cloud-start-check'
 
 type CopyProblem = Extract<CloudStartProblem, { code: 'cloud_copy_needs_owner' }>

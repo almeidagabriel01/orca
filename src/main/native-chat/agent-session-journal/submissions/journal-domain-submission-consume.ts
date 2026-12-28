@@ -1,4 +1,4 @@
-import { targetMovesAccount } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
+import { targetMovesAccount } from '#shared/agent-session/lifecycle/provider-switch/agent-session-shown-account'
 import type { JournalReopenFloor } from '../queued-messages/queued-message-pause-marks'
 import { QUEUE_CARD_SENDER_KIND_SQL } from '../database/journal-submission-window-indexes'
 import type { SqliteRow } from '../../../sqlite/sqlite-statement'

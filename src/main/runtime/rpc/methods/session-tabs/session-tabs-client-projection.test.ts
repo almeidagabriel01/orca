@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
-import { IDLE_PASSIVE_CLIENT_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/orcad-runtime-capabilities'
+import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '#shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
+import { IDLE_PASSIVE_CLIENT_CAPABILITY } from '#shared/remote-runtime/protocol/orcad-runtime-capabilities'
 import { projectSessionTabsForInventoryStream } from './session-tabs-client-projection'
 
 const chatStatus = {

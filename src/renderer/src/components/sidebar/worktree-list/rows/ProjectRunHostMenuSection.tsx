@@ -9,8 +9,8 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
+import type { Repo } from '#shared/repository/repo-types'
 import {
   getGlobalRunHostLabel,
   getProjectRunHostOptions,

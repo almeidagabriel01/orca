@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { SchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-types'
+import type { SchedulerSettings } from '#shared/job-scheduler/job-scheduler-types'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { JobQueueExecutionRules } from './JobQueueExecutionRules'
 import { JobQueuePriorityRules } from './JobQueuePriorityRules'

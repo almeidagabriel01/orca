@@ -1,6 +1,6 @@
 import type { AppState } from '../../types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
-import type { TabDock } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { TabDock } from '#shared/workspace-layout/tab-groups/tab-types'
 import { findTabAndWorktree } from './tab-group-state'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { locateTerminalTab } from '../../terminals/ownership/terminal-tab-location'

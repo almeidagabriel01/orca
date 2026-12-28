@@ -7,7 +7,7 @@ import type {
   Plan,
   PlanEntry,
   SchedulerSettings
-} from '../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import type { ConcurrencyLimits } from './job-concurrency'
 import { durationOn, estimateJob, remainingMs } from './job-estimator'
 import { priorityOf } from './job-priority'

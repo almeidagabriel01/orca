@@ -4,7 +4,7 @@ import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-se
 import type { AgentSessionModelOption } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { AgentSessionOptionsResult } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import { unlistedModelLabel } from '../../../../shared/agent-session/options/model-catalog/model-id-label'
-import { isModelCompatibleWithAgent } from '../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
+import { isModelCompatibleWithAgent } from '#shared/agent-session/options/model-catalog/agent-model-compatibility'
 import type { AgentModelCatalogLiveListing } from '../../agent-model-catalog/agent-model-catalog-entry'
 
 export type StructuredAgentSessionOptionProjection = {

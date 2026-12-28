@@ -7,10 +7,10 @@ import {
   announceAntigravityAccountSwitch,
   announceAntigravityAccountSwitchFailure
 } from '@/lib/provider-accounts/antigravity-account-switch-toasts'
-import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import type { NativeChatAccountSwitch } from '../../session/options/structured/use-structured-chat-account'
 import type { SwitchRow } from './native-chat-agent-switch-rows'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 /** Selects a saved Antigravity account on the chat's host as Settings does, its agy terminals
  *  included; every agy chat follows at its next send. False when the host refused. */

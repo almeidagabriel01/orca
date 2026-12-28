@@ -1,22 +1,22 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { resolveSchedulerSettings } from '../../../../../shared/job-scheduler/job-scheduler-settings'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { resolveSchedulerSettings } from '#shared/job-scheduler/job-scheduler-settings'
 import {
   overlayPanelSettings,
   panelPatchToParams,
   VPS_HEAVY_PARAMS,
   type ParamGroupId,
   type ParamValue
-} from '../../../../../shared/job-scheduler/vps-heavy-params'
+} from '#shared/job-scheduler/vps-heavy-params'
 import {
   AUTO_MAX_PATHS,
   autoMaxPatchToParams,
   overlayAutoMax
-} from '../../../../../shared/job-scheduler/vps-heavy-auto-max'
+} from '#shared/job-scheduler/vps-heavy-auto-max'
 import {
   DEFAULT_SCHEDULER_SETTINGS,
   type PinnedSignature,
   type SchedulerSettings
-} from '../../../../../shared/job-scheduler/job-scheduler-types'
+} from '#shared/job-scheduler/job-scheduler-types'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import {

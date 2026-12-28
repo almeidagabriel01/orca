@@ -1,4 +1,4 @@
-import type { AgentSessionContinuationRequest } from '../../../../../../shared/agent-session/conversation-context/agent-session-continuation'
+import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
 
 /** Point a continuation at another workspace; across hosts the source pane/transcript do not exist there. */
 export function retargetContinuationRequest(

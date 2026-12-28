@@ -3,7 +3,7 @@ import {
   NINE_ROUTER_CLAUDE_AGENT,
   NINE_ROUTER_CODEX_AGENT,
   NINE_ROUTER_DEFAULT_CODEX_MODEL
-} from '../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import { prepareNineRouterCodexLaunch } from '../../../nine-router/nine-router-launch'
 import { withClaudeProfileProjectTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-pointer-file'
 import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'

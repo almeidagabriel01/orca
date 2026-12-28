@@ -2,8 +2,8 @@ import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
-import { resolveAccountName } from '../../../../../shared/agent-accounts/account-names'
-import { managedAccountIdentity } from '../../../../../shared/agent-accounts/account-name-identity'
+import { resolveAccountName } from '#shared/agent-accounts/account-names'
+import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
@@ -11,7 +11,7 @@ import {
   claudeAccountDistroKey
 } from '../../../../../shared/claude-account-identity'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
-import { accountAliasGroups } from '../../../../../shared/agent-accounts/account-aliases'
+import { accountAliasGroups } from '#shared/agent-accounts/account-aliases'
 import { translate } from '@/i18n/i18n'
 import {
   getClaudeAccountOrganizationLabel,

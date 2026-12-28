@@ -23,7 +23,7 @@ import {
   readRepoAgentDefaultsPatch,
   resolveRepoDefaultAccount
 } from './repo-agent-defaults-flags'
-import { normalizeProjectAgentLaunchDefaults } from '../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { normalizeProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import { followUpServerFlag } from '../hosts/remote-server-selection'
 
 /** `inherit` clears the pick; anything else must name a profile on the repo's Orca host. */

@@ -1,8 +1,8 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { setLocalRuntimeCapabilitiesForTests } from '@/runtime/hosts/capabilities/local-runtime-capabilities'
-import { RUNTIME_CAPABILITIES } from '../../../../../shared/remote-runtime/protocol/protocol-version'
-import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
-import type { Bot } from '../../../../../shared/bot-types'
+import { RUNTIME_CAPABILITIES } from '#shared/remote-runtime/protocol/protocol-version'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
+import type { Bot } from '#shared/bot-types'
 import { ConfirmationDialogProvider } from '../../dismiss/confirmation/confirmation-dialog'
 import { BotAgentSettings } from './BotGeneralSettings'
 

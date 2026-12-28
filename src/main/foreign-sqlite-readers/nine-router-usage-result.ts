@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import type { NineRouterUsageProvider } from '../../shared/nine-router/nine-router-contract'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
+import type { NineRouterUsageProvider } from '#shared/nine-router/nine-router-contract'
 
 const resultSchema = lazyZodSchema(() =>
   z.array(

@@ -14,7 +14,7 @@ import type { AppState } from '@/store/types'
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { translate } from '@/i18n/i18n'
 import { getTranslatedExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import {
   aiVaultOtherMachineOfflineReason,
   aiVaultOtherMachineUnknownReason,

@@ -7,11 +7,11 @@ import {
   type AccountSyncApplyResult,
   type AccountSyncManifest,
   type AccountSyncPullResult
-} from '../../../../../shared/agent-accounts/account-sync-manifest'
+} from '#shared/agent-accounts/account-sync-manifest'
 import {
   buildSyncedUiBlock,
   syncedUiUpdatesFromBlock
-} from '../../../../../shared/agent-accounts/account-sync-ui'
+} from '#shared/agent-accounts/account-sync-ui'
 import {
   applyRemoteManifest,
   buildLocalManifest,

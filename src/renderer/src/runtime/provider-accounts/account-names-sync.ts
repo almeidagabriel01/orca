@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { useShallow } from '@/store/shallow'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { AccountNames } from '../../../../shared/agent-accounts/account-names'
-import { planAccountNamesSync } from '../../../../shared/agent-accounts/account-name-identity'
-import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { AccountNames } from '#shared/agent-accounts/account-names'
+import { planAccountNamesSync } from '#shared/agent-accounts/account-name-identity'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import { readOwnerAccounts, subscribeOwnerAccounts } from './observations/owner-accounts-stream'
 

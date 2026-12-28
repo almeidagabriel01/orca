@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
-import { CLAUDE_SYSTEM_DEFAULT_SYNC_ID } from '../../shared/agent-accounts/account-sync-secrets'
-import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import { CLAUDE_SYSTEM_DEFAULT_SYNC_ID } from '#shared/agent-accounts/account-sync-secrets'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import {
   readUserClaudeConfigDir,
   resolveClaudeDefaultHome

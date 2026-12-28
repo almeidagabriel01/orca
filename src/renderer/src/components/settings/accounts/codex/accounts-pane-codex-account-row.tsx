@@ -9,7 +9,7 @@ import {
   providerAccountIsActiveInView
 } from '../../../provider-accounts/provider-account-visibility'
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
-import { getAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import { getAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import { AccountNameInlineEdit } from '../account-name-inline-edit'
 import { isEditingAccountName } from '../account-name-field'
 import { AccountCard, AccountCardTag } from '../account-card'

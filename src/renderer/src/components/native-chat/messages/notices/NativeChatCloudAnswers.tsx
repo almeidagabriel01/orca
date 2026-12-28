@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
-import { openCloudAnswers } from '../../../../../../shared/native-chat/transcript/messages/cloud-answers'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
+import { openCloudAnswers } from '#shared/native-chat/transcript/messages/cloud-answers'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useStructuredAgentSessionCloudStatus } from '../../session/status/structured-agent-session-status-hooks'
 
 const CloudAnswersContext = createContext<ReturnType<typeof openCloudAnswers>>(null)

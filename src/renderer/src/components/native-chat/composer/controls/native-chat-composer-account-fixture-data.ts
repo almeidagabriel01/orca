@@ -1,10 +1,10 @@
 // Invented accounts and readings for the composer's account menu fixtures.
 import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import { createEmptyRateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
+import { createEmptyRateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type {
   ProviderRateLimits,
   RateLimitState
-} from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 
 const HOUR = 3_600_000
 const stamp = { createdAt: 0, updatedAt: 0, lastAuthenticatedAt: 0 }

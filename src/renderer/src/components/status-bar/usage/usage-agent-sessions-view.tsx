@@ -11,9 +11,9 @@ import { useAppStore } from '@/store/index'
 import { getNotificationWorkspaceLabels } from '@/attention/notification-workspace-labels'
 import { activateWorktreeAgentPane } from '@/lib/agent-session/open/use-worktree-agent-activation'
 import { openResourceChat } from '@/components/status-bar/resources/session-actions/resource-session-navigation'
-import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { formatCompactDuration } from '../../../../../shared/agent-status/presentation/agent-row-decay-state'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
+import { formatCompactDuration } from '#shared/agent-status/presentation/agent-row-decay-state'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   countSessionStates,
   groupSessionsByWorkspace,

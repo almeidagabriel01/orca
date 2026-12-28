@@ -1,12 +1,12 @@
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
-import { WEEKLY_WINDOW_MINUTES } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import type { StatusBarUsageMode } from '#shared/status-bar/status-bar-usage-mode'
+import type { StatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
+import { WEEKLY_WINDOW_MINUTES } from '#shared/agent-usage/display/usage-provider-windows'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getUsageHeadlineSection } from '../usage/usage-headline-sections'
-import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import { formatPoolGroupLabel } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
+import { clampUsedPercent } from '#shared/agent-usage/display/usage-percentage-display'
+import { formatPoolGroupLabel } from '#shared/agent-usage/display/grouped-usage-pool'
 import { getStatusBarUsageSections, type StatusBarUsageSection } from './status-bar-usage-sections'
 import {
   filterUsageSectionsByWindow,

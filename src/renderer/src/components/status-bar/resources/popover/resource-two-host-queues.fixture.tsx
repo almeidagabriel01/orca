@@ -1,9 +1,6 @@
 import React from 'react'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import type {
-  HeavyCommandJob,
-  HeavyCommandQueue
-} from '../../../../../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob, HeavyCommandQueue } from '#shared/diagnostics/process-stats-types'
 import type { ResourceHostSummary } from './resource-host-summary'
 import { ResourceHostCards } from './resource-usage-hosts-summary'
 import { HeavyJobMoveCheckContext } from './resource-heavy-queue-move-items'

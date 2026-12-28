@@ -14,11 +14,11 @@ import {
   DiagnosticsHeavyJobMoveSourceParams,
   DiagnosticsHeavyJobTargetParams,
   DiagnosticsHeavyQueueActionParams
-} from '../../shared/rpc-contract/diagnostics-params'
+} from '#shared/rpc-contract/diagnostics-params'
 import type {
   HeavyJobMoveSource,
   HeavyJobTargetCheck
-} from '../../shared/diagnostics/heavy-job-move-types'
+} from '#shared/diagnostics/heavy-job-move-types'
 import {
   checkHeavyJobTarget,
   createHeavyJobMoveDeps,

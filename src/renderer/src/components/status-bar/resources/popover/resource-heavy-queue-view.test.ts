@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { HeavyCommandJob } from '../../../../../../shared/diagnostics/process-stats-types'
-import { parseHeavyJobPlanFields } from '../../../../../../shared/diagnostics/heavy-queue-plan-fields'
+import type { HeavyCommandJob } from '#shared/diagnostics/process-stats-types'
+import { parseHeavyJobPlanFields } from '#shared/diagnostics/heavy-queue-plan-fields'
 import { buildHeavyQueueView, cwdName, withHeavyQueueOrder } from './resource-heavy-queue-view'
 
 const job = (pid: number, fields: Partial<HeavyCommandJob>): HeavyCommandJob => ({

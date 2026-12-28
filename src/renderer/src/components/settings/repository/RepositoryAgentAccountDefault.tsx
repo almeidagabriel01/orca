@@ -1,9 +1,9 @@
 import {
   AGENT_CHAT_SYSTEM_ACCOUNT,
   agentSupportsChatAccountChoice
-} from '../../../../../shared/agent-launch/accounts/agent-chat-account-choice'
-import { AGENT_SESSION_CHAT_ACCOUNT_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_SESSION_CHAT_ACCOUNT_RUNTIME_CAPABILITY } from '#shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import {
   claudeChatAccountRows,
@@ -12,7 +12,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { useTranslate } from '@/i18n/use-translate'
-import { getSystemDefaultDisplayName } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { getSystemDefaultDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 
 const INHERIT = 'inherit'
 

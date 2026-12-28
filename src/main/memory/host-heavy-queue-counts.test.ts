@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { HeavyCommandJob } from '../../shared/diagnostics/process-stats-types'
+import type { HeavyCommandJob } from '#shared/diagnostics/process-stats-types'
 import { toHeavyQueueCounts } from './host-heavy-queue-counts'
 
 const job = (pid: number, status: HeavyCommandJob['status']): HeavyCommandJob =>

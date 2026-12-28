@@ -1,4 +1,4 @@
-import type { NineRouterUsageProvider } from '../../shared/nine-router/nine-router-contract'
+import type { NineRouterUsageProvider } from '#shared/nine-router/nine-router-contract'
 import {
   currentWorkerEntryLayout,
   resolveWorkerThreadEntryPath

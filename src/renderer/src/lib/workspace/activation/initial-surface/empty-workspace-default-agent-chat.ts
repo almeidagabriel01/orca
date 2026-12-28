@@ -7,7 +7,7 @@ import {
   normalizeEmptyWorkspaceAgentSurface,
   normalizeEmptyWorkspaceSurface,
   type EmptyWorkspaceAgentSurface
-} from '../../../../../../shared/workspace/activation/empty-workspace-surface'
+} from '#shared/workspace/activation/empty-workspace-surface'
 import { pickTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { newAgentLaunchesMayOpenChats } from '@/runtime/native-chat/local-sessions/local-structured-chats'
 import { acquireAgentLaunchChoices } from '../../../agent-session/launch/inventory/host-chat-program-acquisition'
@@ -29,7 +29,7 @@ import {
   resolveAgentLaunchOwner,
   worktreeLaunchWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { withProjectAgentLaunchDefaults } from '../../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
+import { withProjectAgentLaunchDefaults } from '#shared/agent-launch/choices/project-agent-launch-defaults'
 import { notifyProjectChatFallback } from '@/lib/agent-session/launch/routing/project-chat-fallback-notice'
 import {
   chosenAgentChatUnlearned,

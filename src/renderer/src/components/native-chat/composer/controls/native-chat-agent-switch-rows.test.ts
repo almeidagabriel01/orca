@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AntigravitySwitchAccount } from './native-chat-agent-switch-account-rows'
 import { translate } from '@/i18n/i18n'
-import { createEmptyRateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
-import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { createEmptyRateLimitState } from '#shared/agent-usage/rate-limits/rate-limit-state-factory'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { accountMenuModel, switchRowUsage } from './native-chat-agent-switch-rows'
 import { composerAccountView } from './native-chat-composer-account-view'
 

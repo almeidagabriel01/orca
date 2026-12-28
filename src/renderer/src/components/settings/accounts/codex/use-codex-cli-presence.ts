@@ -1,5 +1,5 @@
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useAgentCliPresence, type AgentCliPresence } from '../provider-not-installed'
 
 type CodexAuthWarning = 'missing-sign-in' | 'stale-sign-in' | null

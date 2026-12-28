@@ -9,7 +9,7 @@ import {
 } from '@/runtime/source-control/git/runtime-git-sync-client'
 import { stageRuntimeGitWorktreeScope } from '@/runtime/source-control/git/runtime-git-working-tree-client'
 import { useAppStore } from '@/store/index'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 
 export type HandoffGitResult = { ok: true } | { ok: false; reason: string }
 

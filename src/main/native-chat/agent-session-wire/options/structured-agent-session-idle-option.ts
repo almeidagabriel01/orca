@@ -4,7 +4,7 @@ import type { AgentSessionTurnContext } from '../operations/structured-agent-ses
 import { contextStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-current-work'
 import { structuredAgentSessionSendBlock } from '../operations/structured-agent-session-send-preparation'
 import { notePickedSessionLaunchOption } from './structured-agent-session-launch-reset'
-import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '../../../../shared/agent-launch/accounts/agent-chat-account-choice'
+import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 
 /** Confirms a picked option in the background; the fork's account pick belongs to the launch, not the provider. */
 export function confirmIdleStructuredAgentSessionOptionInBackground(

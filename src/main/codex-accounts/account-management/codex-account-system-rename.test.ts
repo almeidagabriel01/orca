@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
-import type { CodexSystemDefaultIdentity } from '../../../shared/agent-accounts/managed-account-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import type { CodexSystemDefaultIdentity } from '#shared/agent-accounts/managed-account-types'
 import { CodexAccountSelection } from './codex-account-selection'
 
 function selectionWith(systemDefault: CodexSystemDefaultIdentity) {

@@ -8,7 +8,7 @@ import { editorTabWorkspace } from '../editor/tabs/workspace-editor-files'
 import type { TabsSlice } from './tabs-slice-contract'
 import { findGroupForTab, findTabAndWorktree } from './tab-group-state'
 import type { AppStoreGet, AppStoreSet } from '../../types'
-import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { Tab } from '#shared/workspace-layout/tab-groups/tab-types'
 
 /** Pinned and docked tabs survive "close others" and "close to the side". */
 function isKeptByBulkClose(tab: Pick<Tab, 'isPinned' | 'dock'> | undefined): boolean {

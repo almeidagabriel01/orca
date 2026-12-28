@@ -1,7 +1,7 @@
 import os from 'node:os'
 import { runProcess } from '@orca/process-host'
-import type { HeavyQueueAction } from '../../shared/rpc-contract/diagnostics-params'
-import { isNativeQueuePid, nativeQueuePid } from '../../shared/job-scheduler/queue-job-types'
+import type { HeavyQueueAction } from '#shared/rpc-contract/diagnostics-params'
+import { isNativeQueuePid, nativeQueuePid } from '#shared/job-scheduler/queue-job-types'
 import { peekQueueService } from '../job-scheduler/queue-instance'
 import { findHeavyQueueScript, sampleHeavyCommandQueue } from './host-heavy-command-queue'
 

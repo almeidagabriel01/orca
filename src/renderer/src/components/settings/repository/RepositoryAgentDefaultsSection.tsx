@@ -1,17 +1,14 @@
 import { useMemo, useState } from 'react'
-import type { Repo } from '../../../../../shared/repository/repo-types'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
-import type { AgentModelOptionChoices } from '../../../../../shared/agent-launch/choices/agent-launch-choices'
+import type { Repo } from '#shared/repository/repo-types'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import type { AgentModelOptionChoices } from '#shared/agent-launch/choices/agent-launch-choices'
 import {
   normalizeProjectAgentLaunchDefaults,
   type ProjectAgentLaunchDefaults,
   type ProjectAgentSurface
-} from '../../../../../shared/agent-launch/choices/project-agent-launch-defaults'
-import {
-  getRepoExecutionHostId,
-  parseExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
+} from '#shared/agent-launch/choices/project-agent-launch-defaults'
+import { getRepoExecutionHostId, parseExecutionHostId } from '#shared/execution-host/execution-host'
+import { lastVerifiedRuntimeStatus } from '#shared/remote-runtime/host-status/runtime-host-status'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
@@ -30,7 +27,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translate } from '@/i18n/i18n'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { useServerSettingValue, type HostSettingsReply } from '../host-scope/use-host-setting'
-import { readHostOwnedSetting } from '../../../../../shared/settings/host-owned-settings'
+import { readHostOwnedSetting } from '#shared/settings/host-owned-settings'
 import { getRepositoryAgentDefaultsSectionId } from './repository-settings-targets'
 
 export function getRepositoryAgentDefaultsSearchEntry(t: Translate = translate) {

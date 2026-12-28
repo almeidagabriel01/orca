@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { UsagePace } from '../../../../../shared/agent-usage/pace/usage-pace'
+import type { UsagePace } from '#shared/agent-usage/pace/usage-pace'
 import {
   getWindowSeverity,
   paceTextClass,

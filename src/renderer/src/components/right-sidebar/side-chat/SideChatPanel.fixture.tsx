@@ -1,5 +1,5 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { Tab } from '#shared/workspace-layout/tab-groups/tab-types'
 import type { NativeChatSideChat } from '../../native-chat/messages/actions/use-native-chat-side-chat'
 import SideChatPanel from './SideChatPanel'
 import { useSideChatSourceStore } from './side-chat-sources'

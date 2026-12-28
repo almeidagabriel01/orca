@@ -5,7 +5,7 @@ import { renderUsageRowMenu } from './render-usage-row-menu'
 import { UsageRowSessionsScope } from './usage-agent-sessions-view'
 import type { UsageAgentSession } from './usage-account-sessions'
 import type { UsageRowChip } from '../composition/status-bar-usage-chips'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import type { useStatusBarController } from '../composition/use-status-bar-controller'
 
 type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>

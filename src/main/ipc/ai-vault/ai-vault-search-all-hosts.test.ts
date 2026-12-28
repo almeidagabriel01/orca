@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type {
   AiVaultSearchHit,
   AiVaultSearchResponse
-} from '../../../shared/ai-vault/search/ai-vault-search-types'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+} from '#shared/ai-vault/search/ai-vault-search-types'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import { searchAllExecutionHosts } from './ai-vault-search-all-hosts'
 
 function hit(overrides: Partial<AiVaultSearchHit> = {}): AiVaultSearchHit {

@@ -3,11 +3,11 @@ import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { folderWorkspaceToWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import type { HeavyQueueCounts } from '../../../../../../shared/diagnostics/process-stats-types'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
+import { folderWorkspaceToWorktree } from '#shared/folder-workspaces/folder-workspace-worktree'
+import type { HeavyQueueCounts } from '#shared/diagnostics/process-stats-types'
 import { collectRuntimeResourceEnvironmentIds } from '../../host-connections/runtime-host-resources'
-import { hasErrorCode } from '../../../../../../shared/errors/errno-code'
+import { hasErrorCode } from '#shared/errors/errno-code'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo

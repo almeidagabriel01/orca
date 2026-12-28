@@ -2,9 +2,9 @@ import {
   normalizeExecutionHostId,
   toRuntimeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host/execution-host'
-import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host/execution-host-registry-entry'
-import type { Worktree } from '../../../../../../shared/worktree/types'
+} from '#shared/execution-host/execution-host'
+import type { ExecutionHostRegistryEntry } from '#shared/execution-host/execution-host-registry-entry'
+import type { Worktree } from '#shared/worktree/types'
 import { branchName } from '@/lib/source-control/branches/branch-name'
 import type { ProjectHostSetupOption } from '@/lib/workspace/creation/project-host-setup-options'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'

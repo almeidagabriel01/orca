@@ -1,7 +1,7 @@
 import {
   NINE_ROUTER_UNREACHABLE,
   type NineRouterAccount
-} from '../../../../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { NineRouterAccountsCard } from './NineRouterAccountsCard'
 import { NineRouterAccountsChip, NineRouterUsageView } from './NineRouterUsageChip'

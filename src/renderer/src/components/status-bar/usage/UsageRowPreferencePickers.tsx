@@ -1,7 +1,7 @@
 import { SettingsSegmentedControl } from '@/components/settings/form-controls/SettingsFormControls'
 import { useTranslate } from '@/i18n/use-translate'
-import type { StatusBarUsageAccounts } from '../../../../../shared/status-bar/status-bar-usage-accounts'
-import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
+import type { StatusBarUsageAccounts } from '#shared/status-bar/status-bar-usage-accounts'
+import type { StatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
 
 /** The usage row's accounts and window-filter pickers; Detailed/Compact lives in UsageOptionsMenu. */
 export function UsageRowPreferencePickers({

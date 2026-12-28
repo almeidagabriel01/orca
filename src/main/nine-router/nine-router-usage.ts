@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import {
   NINE_ROUTER_UNREACHABLE,
   type NineRouterUsage
-} from '../../shared/nine-router/nine-router-contract'
+} from '#shared/nine-router/nine-router-contract'
 import { forgetNineRouterServed, recordNineRouterServed } from './nine-router-served-accounts'
 import { readNineRouterKeyFile } from './nine-router-launch'
 import { fetchNineRouterSummary } from './nine-router-summary'

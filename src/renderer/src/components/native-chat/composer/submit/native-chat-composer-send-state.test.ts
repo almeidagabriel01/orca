@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { nativeChatComposerSendState } from './native-chat-composer-send-state'
-import { AGENT_CHAT_PERMISSION_PENDING } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { structuredAgentSessionPermissionDescriptor } from '../../../../../../shared/agent-session/options/permissions/structured-agent-session-permission-option'
+import { AGENT_CHAT_PERMISSION_PENDING } from '#shared/agent-launch/permissions/agent-chat-permission-mode'
+import { structuredAgentSessionPermissionDescriptor } from '#shared/agent-session/options/permissions/structured-agent-session-permission-option'
 
 function permissionSnapshot(agent: 'claude' | 'codex' | 'antigravity', permissionMode: string) {
   const descriptor = structuredAgentSessionPermissionDescriptor({

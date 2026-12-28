@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type {
   ClaudeManagedAccount,
   CodexManagedAccount
-} from '../../shared/agent-accounts/managed-account-types'
-import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+} from '#shared/agent-accounts/managed-account-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { clearAwaitingCredential } from './account-sync-store-port'
 
 const claude = (id: string): ClaudeManagedAccount => ({

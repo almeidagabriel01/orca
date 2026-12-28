@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { setAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import {
   assertAdoptedSourceIdentity,
   resolveAdoptedTranscriptFolder
@@ -13,7 +13,7 @@ import {
   resolveAiVaultScopeRealPaths
 } from './session-scope-real-paths'
 import { mergeAiVaultListResults } from '../listing/session-list-results'
-import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 
 const OTHER_HOST_APP = '/Users/u/dev/app'
 let dir: string

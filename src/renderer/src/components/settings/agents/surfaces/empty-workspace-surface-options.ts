@@ -2,7 +2,7 @@ import type { TabCreateMenuOption } from '@/components/tab-bar/create-menu/tab-c
 import {
   EMPTY_WORKSPACE_MENU_SURFACES,
   type EmptyWorkspaceMenuSurface
-} from '../../../../../../shared/workspace/activation/empty-workspace-surface'
+} from '#shared/workspace/activation/empty-workspace-surface'
 
 export type EmptyWorkspaceSurfaceOption = { value: EmptyWorkspaceMenuSurface; label: string }
 

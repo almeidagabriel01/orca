@@ -2,9 +2,9 @@ import type {
   HeavyCommandJob,
   HeavyCommandQueue,
   HeavyJobScheduling
-} from '../../shared/diagnostics/process-stats-types'
-import type { JobRecord, PlanEntry } from '../../shared/job-scheduler/job-scheduler-types'
-import { nativeQueuePid, type QueueJob } from '../../shared/job-scheduler/queue-job-types'
+} from '#shared/diagnostics/process-stats-types'
+import type { JobRecord, PlanEntry } from '#shared/job-scheduler/job-scheduler-types'
+import { nativeQueuePid, type QueueJob } from '#shared/job-scheduler/queue-job-types'
 import {
   attributeHeavyQueueWorkspaces,
   sampleHeavyCommandQueue

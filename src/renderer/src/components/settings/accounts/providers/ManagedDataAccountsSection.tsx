@@ -29,7 +29,7 @@ import { AccountCard } from '../account-card'
 import { AccountNameInput, AccountRenameButton } from '../account-name-field'
 import { ProviderNotInstalledNotice, useAgentCliPresence } from '../provider-not-installed'
 import { providerSignInState } from '../../../../lib/provider-accounts/provider-cli-presence'
-import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import { SYSTEM_DEFAULT_ACCOUNT_NAME_KEY } from '#shared/agent-accounts/managed-account-display-names'
 import type { AccountsPanePaused } from '../accounts-pane-types'
 import { SavedAccountList } from '../provider-account-list'
 

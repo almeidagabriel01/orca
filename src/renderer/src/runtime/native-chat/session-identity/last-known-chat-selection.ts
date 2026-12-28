@@ -1,8 +1,8 @@
 import {
   compatibleAgentModel,
   isModelCompatibleWithAgent
-} from '../../../../../shared/agent-session/options/model-catalog/agent-model-compatibility'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-session/options/model-catalog/agent-model-compatibility'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { structuredAgentSessionHostKey } from '../host-capabilities/structured-agent-session-host-capability'
 
 export type LastKnownChatSelection = {

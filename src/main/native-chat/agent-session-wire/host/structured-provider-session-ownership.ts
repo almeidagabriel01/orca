@@ -5,7 +5,7 @@ import type {
 } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { agentSessionOwnerObservationVerdict } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
-import { agentSessionHandedOff } from '../../../../shared/agent-session/lifecycle/records/agent-session-continued-to'
+import { agentSessionHandedOff } from '#shared/agent-session/lifecycle/records/agent-session-continued-to'
 import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import type { AgentSessionConversationKeys } from '../../../runtime/agent-session/records/agent-session-conversation-key-index'
 import {

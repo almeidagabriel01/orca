@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { getSystemDefaultDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+import { getSystemDefaultDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import { useLocalUsageAccountRosters } from '../../../status-bar/composition/use-local-usage-account-rosters'
 import {
   isOwnLoginSession,

@@ -1,5 +1,5 @@
-import { isNineRouterAgent } from '../../../../../../../shared/nine-router/nine-router-contract'
-import type { TuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent'
+import { isNineRouterAgent } from '#shared/nine-router/nine-router-contract'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import { isStructuredWorkerHandle } from '../../../../../../../shared/orchestration/workers/structured-worker-handle'
 import type { OrchestrationDb } from '../../../../../orchestration/db/orchestration-db'
 import {

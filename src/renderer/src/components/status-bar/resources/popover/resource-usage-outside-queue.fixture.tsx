@@ -1,6 +1,6 @@
 import React from 'react'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import type { OutsideOrcaProcessGroup } from '../../../../../../shared/diagnostics/process-stats-types'
+import type { OutsideOrcaProcessGroup } from '#shared/diagnostics/process-stats-types'
 import { ResourceHostCards } from './resource-usage-hosts-summary'
 import type { ResourceHostSummary } from './resource-host-summary'
 import { localHost, vpsHost } from './resource-manager-popover-fixtures'

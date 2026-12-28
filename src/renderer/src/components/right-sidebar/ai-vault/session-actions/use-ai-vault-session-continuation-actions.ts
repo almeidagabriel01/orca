@@ -8,12 +8,12 @@ import {
 import { loadHostPreparedAiVaultContinuation } from './ai-vault-session-continuation'
 import { resolveAiVaultTargetWorkspacePath } from '@/lib/agent-session/resume/history/ai-vault-session-launch-target'
 import { aiVaultResumeSessionForWorkspace } from './ai-vault-session-other-machine'
-import { prepareAiVaultSessionContinuation } from '../../../../../../shared/ai-vault/resume/ai-vault-session-continuation'
-import { isHostPreparedAiVaultHandoff } from '../../../../../../shared/ai-vault/contracts/ai-vault-session-handoff'
-import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import type { Worktree } from '../../../../../../shared/worktree/types'
+import { prepareAiVaultSessionContinuation } from '#shared/ai-vault/resume/ai-vault-session-continuation'
+import { isHostPreparedAiVaultHandoff } from '#shared/ai-vault/contracts/ai-vault-session-handoff'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
+import type { Worktree } from '#shared/worktree/types'
 import type { AiVaultSessionResumeTargetState } from '@/lib/agent-session/resume/history/ai-vault-session-resume'
-import type { AgentSessionContinuationRequest } from '../../../../../../shared/agent-session/conversation-context/agent-session-continuation'
+import type { AgentSessionContinuationRequest } from '#shared/agent-session/conversation-context/agent-session-continuation'
 
 /** Hand Off: the continuation dialog's request and the action that opens it. */
 export function useAiVaultSessionContinuationActions({

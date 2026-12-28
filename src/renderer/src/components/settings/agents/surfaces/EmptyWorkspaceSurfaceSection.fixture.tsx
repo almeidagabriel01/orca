@@ -1,9 +1,9 @@
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
-import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import type {
   EmptyWorkspaceAgentSurface,
   EmptyWorkspaceSurface
-} from '../../../../../../shared/workspace/activation/empty-workspace-surface'
+} from '#shared/workspace/activation/empty-workspace-surface'
 import { EmptyWorkspaceSurfaceView } from './EmptyWorkspaceSurfaceSection'
 
 function Section({

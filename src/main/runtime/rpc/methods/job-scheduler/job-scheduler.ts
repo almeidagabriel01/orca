@@ -3,7 +3,7 @@ import {
   JobSchedulerFeedbackParams,
   JobSchedulerPlanParams,
   JobSchedulerRecordRunParams
-} from '../../../../../shared/rpc-contract/job-scheduler-params'
+} from '#shared/rpc-contract/job-scheduler-params'
 import {
   getJobScheduler,
   type JobSchedulerHost

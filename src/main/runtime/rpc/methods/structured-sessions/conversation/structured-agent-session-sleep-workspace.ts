@@ -5,8 +5,8 @@ import {
   requireStructuredCapability
 } from '../creation/structured-agent-session-gate'
 import { getStructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
-import { SleepWorkspaceParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
+import { SleepWorkspaceParams } from '#shared/rpc-contract/structured-agent-session/structured-agent-session-params'
 
 export const STRUCTURED_AGENT_SESSION_SLEEP_WORKSPACE_METHODS = [
   defineLayoutWriteMethod({

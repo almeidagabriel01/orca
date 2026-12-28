@@ -1,6 +1,6 @@
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
-import { agentHostName } from '../../../../../../shared/agent-launch/catalog/agent-host-name'
-import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
+import { agentHostName } from '#shared/agent-launch/catalog/agent-host-name'
+import type { NativeChatTextBlock } from '#shared/native-chat/native-chat-types'
 
 type AgentNames = { agentName?: string; hostAgentName?: string }
 

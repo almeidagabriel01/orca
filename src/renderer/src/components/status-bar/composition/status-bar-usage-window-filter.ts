@@ -1,6 +1,6 @@
-import type { RateLimitWindow } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { StatusBarUsageWindows } from '../../../../../shared/status-bar/status-bar-usage-windows'
-import { WEEKLY_WINDOW_MINUTES } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import type { RateLimitWindow } from '#shared/agent-usage/rate-limits/rate-limit-types'
+import type { StatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
+import { WEEKLY_WINDOW_MINUTES } from '#shared/agent-usage/display/usage-provider-windows'
 
 export type StatusBarSecondaryPoolOptions = {
   showFable?: boolean

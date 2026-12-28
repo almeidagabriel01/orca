@@ -8,7 +8,7 @@ import '../../../../orchestration/db/messages/mailbox-routing-page'
 import { sessionMailTaker } from '../../../../orchestration/db/messages/mail-taker'
 import type { QuestionReconciler } from '../../../../orchestration/mailbox/questions/question-reconciler'
 import { startRestingQuestionReconciler } from '../../../../orchestration/mailbox/questions/question-reconciler.test-fixture'
-import { testOrcaSessionId } from '../../../../../../shared/agent-session/identity/orca-session-address-test-fixture'
+import { testOrcaSessionId } from '#shared/agent-session/identity/orca-session-address-test-fixture'
 import {
   chatTurnRunning,
   type ChatStateReader

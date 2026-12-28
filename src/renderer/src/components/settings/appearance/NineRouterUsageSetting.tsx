@@ -1,20 +1,20 @@
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { NINE_ROUTER_BASE_URL } from '../../../../../shared/nine-router/nine-router-contract'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { NINE_ROUTER_BASE_URL } from '#shared/nine-router/nine-router-contract'
 import {
   DEFAULT_NINE_ROUTER_REFRESH_SECONDS,
   MAX_NINE_ROUTER_REFRESH_SECONDS,
   MIN_NINE_ROUTER_REFRESH_SECONDS,
   nineRouterAccountAliasKey,
   resolveNineRouterBaseUrl
-} from '../../../../../shared/nine-router/nine-router-settings'
+} from '#shared/nine-router/nine-router-settings'
 import {
   matchNineRouterAccounts,
   type NineRouterMatchCandidate
-} from '../../../../../shared/nine-router/nine-router-account-match'
-import { resolveAccountName } from '../../../../../shared/agent-accounts/account-names'
+} from '#shared/nine-router/nine-router-account-match'
+import { resolveAccountName } from '#shared/agent-accounts/account-names'
 import { Input } from '../../ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import {

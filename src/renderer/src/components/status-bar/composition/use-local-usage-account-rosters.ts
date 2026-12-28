@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { AntigravityAccountState } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import {
   emptyClaudeAccountsState,
   emptyCodexAccountsState
@@ -8,7 +8,7 @@ import {
 import { callAntigravityAccounts } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import { useProviderAccountList } from '../accounts/use-provider-account-list'
 import { getClaudeAccountRosterSyncKey } from '../accounts/provider-account-sync-key'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 const LOCAL: RuntimeClientTarget = { kind: 'local' }
 const HOST_TARGET = { runtime: 'host', wslDistro: null } as const

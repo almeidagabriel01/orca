@@ -36,7 +36,14 @@ function asAutomatic(
       return []
     }
     return option.category === 'model' && option.kind.type === 'select'
-      ? [{ ...option, valueSource: 'unknown', kind: { ...option.kind, placeholder } }]
+      ? [
+          {
+            ...option,
+            fallbackModel: undefined,
+            valueSource: 'unknown',
+            kind: { ...option.kind, placeholder }
+          }
+        ]
       : [option]
   })
 }

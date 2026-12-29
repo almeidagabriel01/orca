@@ -57,7 +57,7 @@ const sessionsOf = (provider: UsageSessionProvider): UsageAgentSession[] =>
   SESSIONS.filter((session) => session.provider === provider)
 
 export const bar = defineFixture({
-  width: 640,
+  width: 1000,
   render: () => (
     <div className="flex h-9 items-center gap-4 whitespace-nowrap bg-background px-3 text-xs">
       {(['claude', 'codex', 'antigravity'] as const).map((provider) => (

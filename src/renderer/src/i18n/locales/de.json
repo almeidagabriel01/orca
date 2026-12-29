@@ -8311,10 +8311,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "vermieden",
-            "limited": "begrenzt",
-            "ceiling": "Obergrenze {{percent}}%",
-            "agents": "Agenten",
-            "ceilingShort": "≤{{percent}}%"
+            "limited": "begrenzt"
           },
           "NineRouterUsageChip": {
             "ceiling": "Obergrenze {{percent}}%",

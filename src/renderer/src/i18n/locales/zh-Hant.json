@@ -8315,10 +8315,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "已避開",
-            "limited": "受限",
-            "ceiling": "上限 {{percent}}%",
-            "agents": "代理程式",
-            "ceilingShort": "≤{{percent}}%"
+            "limited": "受限"
           },
           "prepaidBalance": {
             "balanceTitle": "餘額",

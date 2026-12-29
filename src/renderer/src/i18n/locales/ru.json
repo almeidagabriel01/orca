@@ -8671,10 +8671,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "обходится",
-            "limited": "ограничено",
-            "ceiling": "лимит {{percent}}%",
-            "agents": "агенты",
-            "ceilingShort": "≤{{percent}}%"
+            "limited": "ограничено"
           },
           "NineRouterUsageChip": {
             "ceiling": "лимит {{percent}}%",

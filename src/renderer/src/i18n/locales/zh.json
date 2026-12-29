@@ -7128,10 +7128,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "已避开",
-            "limited": "受限",
-            "ceiling": "上限 {{percent}}%",
-            "agents": "代理",
-            "ceilingShort": "≤{{percent}}%"
+            "limited": "受限"
           },
           "NineRouterUsageChip": {
             "ceiling": "上限 {{percent}}%",

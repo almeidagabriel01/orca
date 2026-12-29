@@ -7224,10 +7224,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "evitada",
-            "limited": "limitada",
-            "ceiling": "teto {{percent}}%",
-            "agents": "agentes",
-            "ceilingShort": "≤{{percent}}%"
+            "limited": "limitada"
           },
           "NineRouterUsageChip": {
             "ceiling": "teto {{percent}}%",

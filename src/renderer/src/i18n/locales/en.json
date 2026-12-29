@@ -8408,10 +8408,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "avoided",
-            "limited": "limited",
-            "ceiling": "ceiling {{percent}}%",
-            "agents": "agents",
-            "ceilingShort": "≤{{percent}}%"
+            "limited": "limited"
           },
           "usageChipTitle": {
             "apiSpendTokens": "tok",

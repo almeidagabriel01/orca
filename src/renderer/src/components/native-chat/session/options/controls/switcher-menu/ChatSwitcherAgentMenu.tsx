@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { use, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
 import type {
@@ -27,6 +27,8 @@ import { SwitcherAgentsPanel } from './SwitcherAgentsPanel'
 import { SwitcherMenuFrame } from './SwitcherMenuFrame'
 import { SwitcherModelOptions } from './SwitcherModelOptions'
 import { SwitcherModelsPanel } from './SwitcherModelsPanel'
+import { NineRouterControlContext } from './nine-router-control-context'
+import { SwitcherNineRouterPanel } from './SwitcherNineRouterPanel'
 import { SwitcherResults } from './SwitcherResults'
 
 /** The same menu for a chat that can't change agent: its accounts beside its own models. */
@@ -54,6 +56,12 @@ export function ChatSwitcherAgentMenu({
   onClose: () => void
 }): React.JSX.Element {
   const [query, setQuery] = useState('')
+  const router = use(NineRouterControlContext)
+  const view = account.view(agent)
+  const automatic =
+    router?.status.autoModel && view.rows.some((row) => row.nineRouter && row.value === view.value)
+      ? router
+      : null
   const { kind } = model
   const current =
     model.fallbackModel ??
@@ -119,7 +127,7 @@ export function ChatSwitcherAgentMenu({
         <SwitcherResults
           query={query}
           agents={[]}
-          models={models
+          models={(automatic ? [] : models)
             .filter((row) => matches(row.text))
             .map((row) => ({
               key: row.id,
@@ -143,6 +151,8 @@ export function ChatSwitcherAgentMenu({
             account.pick(agent, row, onClose)
           }}
         />
+      ) : automatic ? (
+        <SwitcherNineRouterPanel {...automatic} />
       ) : !models.length && !model.action && !options.length ? null : (
         <SwitcherModelsPanel
           models={models}

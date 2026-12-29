@@ -7926,10 +7926,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "évité",
-            "limited": "limité",
-            "ceiling": "plafond {{percent}} %",
-            "agents": "agents",
-            "ceilingShort": "≤{{percent}} %"
+            "limited": "limité"
           },
           "prepaidBalance": {
             "balanceTitle": "Solde",

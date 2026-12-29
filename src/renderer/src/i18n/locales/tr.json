@@ -8311,10 +8311,7 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "kaçınıldı",
-            "limited": "sınırlı",
-            "ceiling": "sınır {{percent}}%",
-            "agents": "ajanlar",
-            "ceilingShort": "≤{{percent}}%"
+            "limited": "sınırlı"
           },
           "NineRouterUsageChip": {
             "ceiling": "sınır {{percent}}%",

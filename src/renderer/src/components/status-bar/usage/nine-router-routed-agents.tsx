@@ -36,12 +36,14 @@ export function NineRouterRoutedAgents({
   accounts,
   sessions,
   now,
-  onOpen
+  onOpen,
+  stateMark
 }: {
   accounts: readonly NineRouterStatusAccount[]
   sessions: readonly UsageAgentSession[]
   now: number
   onOpen: (session: UsageAgentSession) => void
+  stateMark: (state: UsageAgentSession['state']) => React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -63,7 +65,7 @@ export function NineRouterRoutedAgents({
             </span>
           </div>
           {account.agents.length === 0 ? (
-            <div className="px-5 pb-1 text-[11px] text-muted-foreground">
+            <div className="px-7 pb-1 text-[11px] text-muted-foreground">
               {t('components.status-bar.usage.nineRouter.noAgents', 'No agents right now')}
             </div>
           ) : null}
@@ -73,9 +75,15 @@ export function NineRouterRoutedAgents({
               <DropdownMenuItem
                 key={agent.sessionId}
                 data-nine-router-agent=""
-                onSelect={(event) => (session ? onOpen(session) : event.preventDefault())}
+                // An agent outside Orca has nothing to open; it stays as readable as the rest.
+                disabled={!session}
+                className="data-[disabled]:opacity-100"
+                onSelect={() => session && onOpen(session)}
               >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 pl-2">
+                <span className="flex w-3 shrink-0 justify-center self-start pt-0.5">
+                  {session ? stateMark(session.state) : null}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-baseline gap-2">
                     <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                       {session

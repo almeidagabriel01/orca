@@ -407,6 +407,10 @@ export const nineRouterAutomaticNarrow = composer(
   { choice: '9router', router: {} },
   { width: 340, tab: 'Claude', available: { width: 340 } }
 )
+export const nineRouterFixedAgent = composer(
+  { choice: '9router', router: {}, fixedAgent: true },
+  { tab: 'Claude' }
+)
 export const nineRouterModelByHand = composer(
   { choice: '9router', router: { autoModel: false } },
   { tab: 'Claude' }

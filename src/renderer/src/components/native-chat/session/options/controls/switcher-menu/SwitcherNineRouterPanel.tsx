@@ -33,6 +33,7 @@ export function SwitcherNineRouterPanel({
         </p>
       </div>
       <ToggleGroup
+        data-switcher-line
         type="single"
         variant="segmented-card"
         value={status.strategy}
@@ -49,7 +50,7 @@ export function SwitcherNineRouterPanel({
       </ToggleGroup>
       <ul className="flex flex-col">
         {status.accounts.map((account) => (
-          <li key={account.id} className="flex items-center gap-2 px-1.5 py-1.5">
+          <li key={account.id} data-switcher-line className="flex items-center gap-2 px-1.5 py-1.5">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm">{account.name}</span>
               <span className="truncate text-xs text-muted-foreground tabular-nums">

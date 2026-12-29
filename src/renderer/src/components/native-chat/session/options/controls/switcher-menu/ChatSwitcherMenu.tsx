@@ -54,8 +54,8 @@ type MenuState = {
   agents: readonly SwitcherAgent[]
   /** 9router picks the model until the chat does, so none of the list's is in use. */
   routed: boolean
-  /** The open agent runs on 9router, whether or not the chat picked a model. */
-  onRouter: boolean
+  /** The agent the next message runs on 9router, whether or not the chat picked a model. */
+  routedAgent: string | undefined
   pickAccount: React.ComponentProps<typeof SwitcherResults>['onPickAccount']
 }
 const MenuContext = createContext<MenuState | null>(null)
@@ -109,12 +109,14 @@ export function ChatSwitcherMenu({
     }
   }
   const running = pane && pane.agent === account.selectedAgent ? account.view(pane.agent) : null
-  const onRouter = Boolean(
-    running?.rows.some((row) => row.nineRouter && row.value === running.value)
-  )
+  // Why the selected agent, not the open one: searching from another tab must not list its models.
+  const selected = account.view(account.selectedAgent)
+  const onRouter = selected.rows.some((row) => row.nineRouter && row.value === selected.value)
   const menu: MenuState = {
-    routed: !props.value?.choices.model && onRouter,
-    onRouter,
+    routed:
+      !props.value?.choices.model &&
+      Boolean(running?.rows.some((row) => row.nineRouter && row.value === running.value)),
+    routedAgent: onRouter ? account.selectedAgent : undefined,
     query,
     setQuery,
     account,
@@ -192,7 +194,7 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
   if (!menu) {
     return null
   }
-  const automatic = menu.onRouter && router?.status.autoModel ? router : null
+  const automaticAgent = router?.status.autoModel ? menu.routedAgent : undefined
   if (searching) {
     const details = duplicateResultDetails(results, t)
     return (
@@ -212,28 +214,27 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
             : { disabled: true, detail: chatUnavailableLabel('too-old', t) }),
           onPick: (close) => search?.onPickAgent(found, close)
         }))}
-        models={(automatic
-          ? results.filter((setup) => setup.entry.agent !== entry.agent)
-          : results
-        ).map((setup) => {
-          const effort = setup.choices.options?.effort
-          const level = setup.model.efforts.find((choice) => choice.value === effort)
-          return {
-            key: setupRowKey(setup),
-            agent: setup.entry.agent,
-            label: [setup.model.label, level?.label].filter(Boolean).join(' · '),
-            detail: piModelProviderDetail(setup.entry, setup.model) ?? details.get(setup),
-            legacy: setup.model.isLegacy,
-            current:
-              !effort &&
-              setup.entry.agent === search?.current?.agent &&
-              setup.model.id === search.current.model,
-            onPick: (close) => {
-              menu.setQuery('')
-              search?.onPick(setup, close)
+        models={results
+          .filter((setup) => setup.entry.agent !== automaticAgent)
+          .map((setup) => {
+            const effort = setup.choices.options?.effort
+            const level = setup.model.efforts.find((choice) => choice.value === effort)
+            return {
+              key: setupRowKey(setup),
+              agent: setup.entry.agent,
+              label: [setup.model.label, level?.label].filter(Boolean).join(' · '),
+              detail: piModelProviderDetail(setup.entry, setup.model) ?? details.get(setup),
+              legacy: setup.model.isLegacy,
+              current:
+                !effort &&
+                setup.entry.agent === search?.current?.agent &&
+                setup.model.id === search.current.model,
+              onPick: (close) => {
+                menu.setQuery('')
+                search?.onPick(setup, close)
+              }
             }
-          }
-        })}
+          })}
         onPickAccount={menu.pickAccount}
       />
     )
@@ -245,8 +246,8 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
       </div>
     )
   }
-  if (automatic) {
-    return <SwitcherNineRouterPanel {...automatic} />
+  if (router && automaticAgent === entry.agent) {
+    return <SwitcherNineRouterPanel {...router} />
   }
   const edit = (change: AgentPickerEdit): void => {
     const kept = getDraft()

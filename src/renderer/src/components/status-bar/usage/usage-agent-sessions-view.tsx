@@ -327,6 +327,7 @@ export function UsageSessionList(): React.JSX.Element | null {
           sessions={sessions}
           now={now}
           onOpen={(session) => openSession(session, owner)}
+          stateMark={(state) => <SessionStateMark state={state} />}
         />
         <SessionGroups sessions={live} owner={owner} now={now} />
         {recent.length > 0 ? (

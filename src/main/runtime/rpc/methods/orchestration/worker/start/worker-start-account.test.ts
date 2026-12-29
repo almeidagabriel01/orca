@@ -232,7 +232,7 @@ describe('worker-start from a 9router starter', () => {
 })
 
 const notFollowing = (runsOn: string, chat: string) =>
-  `This worker runs on Claude account ${runsOn}, not this chat's account ${chat}: it does not follow the chat.`
+  `This start uses Claude account ${runsOn}, not this chat's account ${chat}: the worker does not follow the chat.`
 
 describe('worker-start from a Claude chat', () => {
   it.each(['acc-chat', 'system'])(
@@ -299,13 +299,12 @@ describe('worker-start from a Claude chat', () => {
   })
 
   it("keeps a cloud worker on the project's own account", () => {
-    const starter = { own: 'acc-chat', current: 'acc-chat' }
+    const starter = { own: 'acc-chat', current: 'acc-chat', host: 'system' }
     expect(inheritedWorkerAccount(starter, projectOn('acc-project'), true)).toBeUndefined()
     expect(inheritedWorkerAccount(starter, undefined, true)).toBe('acc-chat')
     // The router has no cloud of its own.
-    expect(
-      inheritedWorkerAccount({ own: '9router', current: '9router' }, undefined, true)
-    ).toBeUndefined()
+    const routed = { own: '9router', current: '9router', host: 'system' }
+    expect(inheritedWorkerAccount(routed, undefined, true)).toBeUndefined()
   })
 })
 

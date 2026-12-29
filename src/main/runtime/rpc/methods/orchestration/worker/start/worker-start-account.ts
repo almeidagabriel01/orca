@@ -41,11 +41,9 @@ function starterChatRecord(caller: OrchestrationEntryCaller | undefined) {
   return session && getStructuredAgentSessionHost()?.deps.store.getRecord(session.sessionId)
 }
 
-const hostClaudeAccount = (): string =>
-  getClaudeProfileRouter()?.selectedProfile()?.accountId ?? AGENT_CHAT_SYSTEM_ACCOUNT
-
-/** The starting chat's Claude account; `own` is absent where the chat follows the host's pick. */
-export type StarterClaudeAccount = { own?: string; current: string }
+/** The starting chat's Claude account and the host's, read together before the start waits on
+ *  anything. `own` is absent where the chat follows the host's. */
+export type StarterClaudeAccount = { own: string | undefined; current: string; host: string }
 
 /** Read from the chat's record, so a pick counts while its old process still runs. */
 export function starterClaudeChatAccount(
@@ -59,11 +57,10 @@ export function starterClaudeChatAccount(
     return undefined
   }
   const own = chatLaunchAccountChoice(optionalStore(runtime), record)
-  const current = own ?? hostClaudeAccount()
+  const host = router.selectedProfile()?.accountId ?? AGENT_CHAT_SYSTEM_ACCOUNT
+  const current = own ?? host
   // A removed or signed-out account starts nothing, so the start keeps today's account.
-  return claudeChatAccountChoiceProblem(router, current)
-    ? undefined
-    : { ...(own ? { own } : {}), current }
+  return claudeChatAccountChoiceProblem(router, current) ? undefined : { own, current, host }
 }
 
 /** The account a chat or cloud worker in `project` takes from its starting chat. */
@@ -90,10 +87,10 @@ export function workerAccountNote(
   project: Pick<Repo, 'agentLaunchDefaults'> | null | undefined,
   launched: string | undefined
 ): string | undefined {
-  const runsOn = launched ?? projectClaudeAccountChoice(project) ?? hostClaudeAccount()
+  const runsOn = launched ?? projectClaudeAccountChoice(project) ?? starter.host
   return runsOn === starter.current
     ? undefined
-    : `This worker runs on Claude account ${runsOn}, not this chat's account ${starter.current}: it does not follow the chat.`
+    : `This start uses Claude account ${runsOn}, not this chat's account ${starter.current}: the worker does not follow the chat.`
 }
 
 /** Whether the chat or terminal starting a worker runs on the 9router right now. */

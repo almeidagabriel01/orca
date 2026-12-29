@@ -50,8 +50,8 @@ export function nineRouterClaudeEnv(settings?: NineRouterSettings): {
 /** Any HTTP answer means the router is up; only a refused or timed-out connection fails. */
 export async function assertNineRouterReachable(
   fetchImpl: (url: string, init: { signal: AbortSignal }) => Promise<unknown> = fetch,
-  // Why long: a refused connection still fails at once; a busy host's router can take seconds.
-  timeoutMs = 20_000,
+  // Why this long: a busy host's router takes seconds; a paired client gives up on a create at 15 s.
+  timeoutMs = 12_000,
   settings?: NineRouterSettings
 ): Promise<void> {
   const url = resolveNineRouterBaseUrl(settings?.nineRouterBaseUrl)

@@ -8,7 +8,10 @@ export function useNineRouterReachable(): boolean | null {
   useEffect(() => {
     let live = true
     const probe = (): void => {
-      void fetch(NINE_ROUTER_BASE_URL, { mode: 'no-cors', signal: AbortSignal.timeout(10_000) })
+      void fetch(`${NINE_ROUTER_BASE_URL}/api/health`, {
+        mode: 'no-cors',
+        signal: AbortSignal.timeout(10_000)
+      })
         .then(
           () => true,
           () => false

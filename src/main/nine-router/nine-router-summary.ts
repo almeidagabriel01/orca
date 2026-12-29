@@ -79,7 +79,7 @@ export async function fetchNineRouterSummary(
   try {
     const res = await fetch(`${baseUrl}/api/usage/summary`, {
       headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(15_000)
+      signal: AbortSignal.timeout(12_000)
     })
     return res.ok ? parseNineRouterSummary(await res.json()) : null
   } catch {

@@ -26,11 +26,20 @@ export function useNineRouterUsage(enabled: boolean): NineRouterReading | null {
         setReading({ usage, readAt: Date.now() })
       }
     }
+    // Why one at a time: a slow router's old answer must not land over a newer one.
+    let reading = false
     const read = (): void => {
+      if (reading) {
+        return
+      }
+      reading = true
       void window.api.rateLimits
         .nineRouterUsage()
         .then(keep)
         .catch(() => keep(NINE_ROUTER_UNREACHABLE))
+        .finally(() => {
+          reading = false
+        })
     }
     const stop = installWindowVisibilityInterval({ run: read, intervalMs: pollMs })
     return () => {

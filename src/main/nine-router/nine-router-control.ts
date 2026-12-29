@@ -22,7 +22,7 @@ async function callNineRouter(
         ...(patch ? { 'Content-Type': 'application/json' } : {})
       },
       ...(patch ? { body: JSON.stringify(patch) } : {}),
-      signal: AbortSignal.timeout(15_000)
+      signal: AbortSignal.timeout(12_000)
     })
   } catch {
     // The error is dropped: nothing about the request, key included, is logged.

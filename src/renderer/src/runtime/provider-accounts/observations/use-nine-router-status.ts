@@ -53,6 +53,8 @@ export function useNineRouterStatus(target: RuntimeClientTarget | null): NineRou
       }
     }
     changeReaders.add(changed)
+    // Why one at a time: a slow router's old answer must not land over a newer one.
+    let reading = false
     const keep = (status: NineRouterStatus | null): void => {
       if (live) {
         // Why kept for a while: one failed read must not flip the menu back to the model list.
@@ -66,6 +68,10 @@ export function useNineRouterStatus(target: RuntimeClientTarget | null): NineRou
     // An older host has no such method, which reads the same as no 9router.
     const stop = installWindowVisibilityInterval({
       run: () => {
+        if (reading) {
+          return
+        }
+        reading = true
         const sent = changes.current
         const keepUnlessChanged = (status: NineRouterStatus | null): void => {
           if (sent === changes.current) {
@@ -77,6 +83,9 @@ export function useNineRouterStatus(target: RuntimeClientTarget | null): NineRou
         })
           .then(keepUnlessChanged)
           .catch(() => keepUnlessChanged(null))
+          .finally(() => {
+            reading = false
+          })
       },
       intervalMs: pollMs
     })

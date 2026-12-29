@@ -18,7 +18,7 @@ import { installClaudeProfileRouter } from '../../../../../../claude-accounts/pr
 import type { ClaudeProfileRouter } from '../../../../../../claude-accounts/profiles/routing/claude-profile-router'
 import { createWorkerReleaseFixture } from '../release/worker-release.test-fixture'
 import { startWorker } from '../worker-start-method'
-import { inheritedWorkerAccount } from './worker-start-account'
+import { inheritedWorkerAccount, workerAccountNote } from './worker-start-account'
 import { checkAgentLaunchModelPreferences } from '#shared/agent-launch/choices/agent-launch-model-preferences'
 
 const SESSION = testOrcaSessionId('4a1f6c2e-8b3d-4e7a-9c15-0d2b6e8f1a37')
@@ -297,7 +297,6 @@ describe('worker-start from a Claude chat', () => {
     ['another agent', { choice: 'acc-chat', agent: 'codex' }],
     ["another agent's chat", { choice: 'acc-chat', provider: 'codex' }],
     ['a signed-out account', { choice: 'acc-out' }],
-    ['a retry', { choice: 'acc-chat', retry: true }],
     ['a plain terminal', { terminalAgent: 'claude' }]
   ])('changes nothing for %s', async (_case, scenario) => {
     const worker = await start({ host: 'system', ...scenario })
@@ -305,10 +304,19 @@ describe('worker-start from a Claude chat', () => {
     expect(worker.warning ?? '').not.toContain('does not follow')
   })
 
+  it('retries on the same account as before, and says when that is another one', async () => {
+    const worker = await start({ choice: 'acc-chat', host: 'system', retry: true })
+    expect(worker.chatAccount).toBeUndefined()
+    expect(worker.warning).toContain(notFollowing('system', 'acc-chat'))
+  })
+
   it("keeps a cloud worker on the project's own account", () => {
     const starter = { own: 'acc-chat', current: 'acc-chat', host: 'system' }
     expect(inheritedWorkerAccount(starter, projectOn('acc-project'), true)).toBeUndefined()
     expect(inheritedWorkerAccount(starter, undefined, true)).toBe('acc-chat')
+    expect(workerAccountNote({ ...starter, host: 'system' }, undefined, 'acc-project')).toBe(
+      notFollowing('acc-project', 'acc-chat')
+    )
     // The router has no cloud of its own.
     const routed = { own: '9router', current: '9router', host: 'system' }
     expect(inheritedWorkerAccount(routed, undefined, true)).toBeUndefined()

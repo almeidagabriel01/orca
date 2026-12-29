@@ -348,8 +348,7 @@ export async function startLocalWorker(
   } catch (error) {
     result = await failStart(error)
   }
-  // A retry that named no account behaves as before.
-  if (starter && !placed?.reopened && (!params.retryOf || args.accountChoice)) {
+  if (starter && !placed?.reopened) {
     const named = cloud?.accountChoice ?? args.accountChoice
     const launched = mode.mode === 'structured' ? (named ?? inherited) : args.accountChoice
     const note = workerAccountNote(starter, project, launched)

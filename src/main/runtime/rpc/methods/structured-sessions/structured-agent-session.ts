@@ -102,7 +102,10 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.switchAgent',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none', member: false } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: SwitchAgentParams,
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)

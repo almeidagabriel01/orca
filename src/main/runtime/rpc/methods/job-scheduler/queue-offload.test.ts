@@ -14,7 +14,9 @@ const getOffload = async (os: NodeJS.Platform): Promise<unknown> => {
   Object.defineProperty(process, 'platform', { value: os })
   const method = QUEUE_METHODS.find((entry) => entry.name === 'queue.getOffload')
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler only calls requireStore.
-  return method?.handler({}, { runtime: { parts: { host: { requireStore: () => ({}) } } } } as never)
+  return method?.handler({}, {
+    runtime: { parts: { host: { requireStore: () => ({}) } } }
+  } as never)
 }
 
 afterEach(() => {

@@ -146,7 +146,10 @@ function resolveComposerAgentLaunch(
     : undefined
 }
 
-export function taskPrompt(prompt: string | undefined, sourceUrl = ''): AgentLaunchPrompt | undefined {
+export function taskPrompt(
+  prompt: string | undefined,
+  sourceUrl = ''
+): AgentLaunchPrompt | undefined {
   if (!prompt) {
     return sourceUrl ? { text: sourceUrl, delivery: 'draft' } : undefined
   }

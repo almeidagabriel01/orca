@@ -1,5 +1,5 @@
-// Which account a new worker runs on: the request's `--account`, else the starter's 9router. Any
-// other starter changes nothing. The 9router itself picks the account and applies its ceilings.
+// Which account a new worker runs on: the request's `--account`, else the starter's 9router, else
+// the Claude account of the starting chat. The 9router itself picks the account and its ceilings.
 import {
   AGENT_CHAT_SYSTEM_ACCOUNT,
   isAgentChatAccountChoice
@@ -10,10 +10,15 @@ import {
   NINE_ROUTER_CLAUDE_AGENT,
   NINE_ROUTER_CODEX_AGENT
 } from '#shared/nine-router/nine-router-contract'
+import { projectAgentAccountChoice } from '#shared/agent-launch/choices/project-agent-launch-defaults'
+import type { Repo } from '#shared/repository/repo-types'
 import {
   chatLaunchAccountChoice,
+  claudeChatAccountChoiceProblem,
+  projectClaudeAccountChoice,
   projectClaudeAccountChoiceForWorktree
 } from '../../../../../../claude-accounts/selection/claude-chat-account-choice'
+import { getClaudeProfileRouter } from '../../../../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { getStructuredAgentSessionHost } from '../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   sessionCallerOf,
@@ -22,22 +27,83 @@ import {
 import { OrchestrationError } from '../../../../../orchestration/orchestration-error'
 import type { OrcaRuntimeService } from '../../../../../orca-runtime'
 
+/** A runtime with no store launches nothing, so it has no account to hand on. */
+function optionalStore(runtime: OrcaRuntimeService) {
+  try {
+    return runtime.requireStore()
+  } catch {
+    return undefined
+  }
+}
+
+function starterChatRecord(caller: OrchestrationEntryCaller | undefined) {
+  const session = sessionCallerOf(caller)
+  return session && getStructuredAgentSessionHost()?.deps.store.getRecord(session.sessionId)
+}
+
+const hostClaudeAccount = (): string =>
+  getClaudeProfileRouter()?.selectedProfile()?.accountId ?? AGENT_CHAT_SYSTEM_ACCOUNT
+
+/** The starting chat's Claude account; `own` is absent where the chat follows the host's pick. */
+export type StarterClaudeAccount = { own?: string; current: string }
+
+/** Read from the chat's record, so a pick counts while its old process still runs. */
+export function starterClaudeChatAccount(
+  runtime: OrcaRuntimeService,
+  caller: OrchestrationEntryCaller | undefined
+): StarterClaudeAccount | undefined {
+  const router = getClaudeProfileRouter()
+  const record = starterChatRecord(caller)
+  // A chat in WSL runs on its distro's account, and another agent's chat on that agent's.
+  if (!router || record?.provider !== 'claude' || record.location.wslDistro !== null) {
+    return undefined
+  }
+  const own = chatLaunchAccountChoice(optionalStore(runtime), record)
+  const current = own ?? hostClaudeAccount()
+  // A removed or signed-out account starts nothing, so the start keeps today's account.
+  return claudeChatAccountChoiceProblem(router, current)
+    ? undefined
+    : { ...(own ? { own } : {}), current }
+}
+
+/** The account a chat or cloud worker in `project` takes from its starting chat. */
+export function inheritedWorkerAccount(
+  starter: StarterClaudeAccount,
+  project: Pick<Repo, 'agentLaunchDefaults'> | null | undefined,
+  cloud: boolean
+): string | undefined {
+  if (cloud) {
+    // A project's own cloud account keeps its code there, and the 9router has no cloud.
+    return projectAgentAccountChoice(project, 'claude') ||
+      starter.current === NINE_ROUTER_ACCOUNT_CHOICE
+      ? undefined
+      : starter.current
+  }
+  // Following the host is left to follow it, unless the project's default would take over.
+  return starter.own ?? (projectClaudeAccountChoice(project) ? starter.current : undefined)
+}
+
+/** The receipt's line for a worker on another account than its starting chat. `launched` is the
+ *  account the start names; without one the project's default, else the host's, applies. */
+export function workerAccountNote(
+  starter: StarterClaudeAccount,
+  project: Pick<Repo, 'agentLaunchDefaults'> | null | undefined,
+  launched: string | undefined
+): string | undefined {
+  const runsOn = launched ?? projectClaudeAccountChoice(project) ?? hostClaudeAccount()
+  return runsOn === starter.current
+    ? undefined
+    : `This worker runs on Claude account ${runsOn}, not this chat's account ${starter.current}: it does not follow the chat.`
+}
+
 /** Whether the chat or terminal starting a worker runs on the 9router right now. */
 function starterRunsOnNineRouter(
   runtime: OrcaRuntimeService,
   caller: OrchestrationEntryCaller | undefined,
   from: string | undefined
 ): boolean {
-  // A runtime with no store launches nothing, so it has no 9router to hand on.
-  const store = (() => {
-    try {
-      return runtime.requireStore()
-    } catch {
-      return undefined
-    }
-  })()
-  const session = sessionCallerOf(caller)
-  const record = session && getStructuredAgentSessionHost()?.deps.store.getRecord(session.sessionId)
+  const store = optionalStore(runtime)
+  const record = starterChatRecord(caller)
   if (record && chatLaunchAccountChoice(store, record) === NINE_ROUTER_ACCOUNT_CHOICE) {
     return true
   }

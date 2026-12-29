@@ -25,6 +25,7 @@ type WorkerSurfaceFactoryArgs = {
   terminalTitle: string
   parentPermission?: CoordinatorChatPermission
   accountChoice?: string
+  inheritedAccountChoice?: string
   launch: { preferences?: AgentLaunchPreferences }
   effects: WorkerEffect[]
 }
@@ -57,7 +58,7 @@ export function workerSurfaceFactory(
         cloudAgent: cloudWorkerOf(args.db, args.dispatchId)?.agent,
         dispatchId: args.dispatchId,
         parentPermission: args.parentPermission,
-        accountChoice: args.accountChoice,
+        accountChoice: args.accountChoice ?? args.inheritedAccountChoice,
         ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
         effects: args.effects,
         person: workerTabPerson(args.runtime.bots.list(), dispatch, worktreeId)

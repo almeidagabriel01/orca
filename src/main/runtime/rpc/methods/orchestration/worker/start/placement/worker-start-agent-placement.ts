@@ -73,6 +73,8 @@ type WorkerAgentPlacementArgs = {
   mode: WorkerStartModeReceipt
   parentPermission: CoordinatorChatPermission | undefined
   accountChoice?: string
+  /** The starting chat's account, which only a chat worker takes. */
+  inheritedAccountChoice?: string
   agent: TuiAgent | undefined
   launch: {
     preferences: AgentLaunchPreferences | undefined

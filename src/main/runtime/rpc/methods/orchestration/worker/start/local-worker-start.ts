@@ -45,6 +45,11 @@ import {
   recordWorkerStartOutcome
 } from '../../../../../orchestration/workers/launch/worker-start-card'
 import { rebindReusedStructuredWorker } from '../../structured-workers/orchestration-structured-worker-session'
+import {
+  inheritedWorkerAccount,
+  starterClaudeChatAccount,
+  workerAccountNote
+} from './worker-start-account'
 import { placedWorkerParty } from '../follow-up/worker-follow-up-placement'
 
 export async function startLocalWorker(
@@ -120,6 +125,14 @@ export async function startLocalWorker(
     resolvedLaunch
   })
   let { mode } = preflight
+  // Another provider's worker, or a reused one, takes no account from the chat.
+  const starter =
+    agent === 'claude' && !terminal ? starterClaudeChatAccount(runtime, callerSession) : undefined
+  // Kept apart from `accountChoice`: a terminal can't take a saved account.
+  const inherited =
+    starter && !args.accountChoice && !params.retryOf
+      ? inheritedWorkerAccount(starter, project, Boolean(cloudWorkerAgent(params)))
+      : undefined
   const cloud = await prepareCloudWorker(runtime, {
     agent: cloudWorkerAgent(params),
     why: params.cloud,
@@ -127,7 +140,7 @@ export async function startLocalWorker(
     worktree: resolvedWorktree,
     creationTarget,
     baseBranch: params.baseBranch,
-    account: args.accountChoice,
+    account: args.accountChoice ?? inherited,
     acceptUnpushed: params.acceptUnpushed,
     retried: params.retryOf ? cloudWorkerOf(db, params.retryOf) : null,
     caller: callerSession
@@ -210,6 +223,7 @@ export async function startLocalWorker(
       parentPermission: args.parentPermission,
       // The checked account, so a switch made meanwhile can't move the start to another.
       accountChoice: cloud?.accountChoice ?? args.accountChoice,
+      inheritedAccountChoice: inherited,
       agent,
       launch,
       effects,
@@ -333,6 +347,15 @@ export async function startLocalWorker(
     })
   } catch (error) {
     result = await failStart(error)
+  }
+  // A retry that named no account behaves as before.
+  if (starter && !placed?.reopened && (!params.retryOf || args.accountChoice)) {
+    const named = cloud?.accountChoice ?? args.accountChoice
+    const launched = mode.mode === 'structured' ? (named ?? inherited) : args.accountChoice
+    const note = workerAccountNote(starter, project, launched)
+    if (note) {
+      result = { ...result, warning: joinWorkerStartWarnings(result.warning, note) }
+    }
   }
   recordOutcome(result)
   return result

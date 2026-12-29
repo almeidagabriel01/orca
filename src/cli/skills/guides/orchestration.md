@@ -58,6 +58,10 @@ running as when the worker shares your execution host. Otherwise, such as a
 different SSH/WSL host or `--on`, ask the user. `worker-start` does not check
 that the CLI is installed; a missing one fails as an `agent_readiness` timeout.
 
+A Claude chat's Claude workers run on that chat's current account, so leave
+`--account` out unless the user names another. A terminal worker, or a
+project's own account with `--cloud`, can differ; the receipt says so.
+
 - Start independent workers at the same time, up to about 4 at once, and
   start the rest as those return. Separate tool calls often run one after
   another, so start each group from one shell command: load

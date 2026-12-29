@@ -2,7 +2,8 @@
 
 `worker-start` from a chat or terminal that runs on the 9router starts the worker on the 9router too
 (`worker-start-account.ts`). The router picks the account and applies the model and effort ceilings.
-Orca picks nothing. Any other starter changes nothing.
+Orca picks nothing. Any other starter leaves the 9router alone; a Claude chat hands its own Claude
+account to its Claude workers.
 
 | Starter on 9router asks for  | Worker                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------ |

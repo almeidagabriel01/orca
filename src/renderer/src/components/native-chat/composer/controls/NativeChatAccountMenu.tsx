@@ -157,7 +157,7 @@ export function NativeChatAccountMenuView({
               return (
                 <Fragment key={row.value}>
                   {previous && previous.group !== row.group ? <DropdownMenuSeparator /> : null}
-                  {!previous && !row.nineRouter ? (
+                  {!previous ? (
                     <DropdownMenuLabel>
                       <span className="flex items-center gap-2">
                         <AgentIcon agent={isTuiAgent(row.agent) ? row.agent : null} size={14} />

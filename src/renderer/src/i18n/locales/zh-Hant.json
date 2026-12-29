@@ -8308,10 +8308,6 @@
             "showUsed": "顯示已用用量"
           },
           "NineRouterUsageChip": {
-            "limited": "受限",
-            "unreachable": "無法連線",
-            "idle": "今天未使用",
-            "offlineTitle": "9router 無法連線",
             "ceiling": "上限 {{percent}}%",
             "agentsActive": "{{total}} 個使用中的代理程式",
             "source": "來源：9router"
@@ -8320,12 +8316,9 @@
             "ok": "ok",
             "avoided": "已避開",
             "limited": "受限",
-            "title": "9router 帳號",
             "ceiling": "上限 {{percent}}%",
-            "weekly": "每週",
             "agents": "代理程式",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5 小時"
+            "ceilingShort": "≤{{percent}}%"
           },
           "prepaidBalance": {
             "balanceTitle": "餘額",

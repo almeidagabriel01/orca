@@ -21,7 +21,6 @@ import {
   ProviderSegment,
   isUsageUrgent
 } from './usage/StatusBarProviderSegment'
-import { NineRouterUsageChip } from './usage/NineRouterUsageChip'
 import { UsageOverflowChip } from './usage/usage-overflow-chip'
 import { getUsageChipDescription } from './usage/UsageErrorAlert'
 import {
@@ -154,7 +153,6 @@ export function StatusBarUsageArea({
     hasVisibleUsageMeters,
     isEmptyUsageState,
     isRefreshing,
-    nineRouter,
     localRosters,
     remoteOwner,
     usageChips: chipReadings,
@@ -422,7 +420,6 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
-        <NineRouterUsageChip sessions={sessions} reading={nineRouter} />
       </div>
       {!menu ? (
         <UsagePreviewDescription view={view} items={rosterProviders} mode={usageMode} now={now} />

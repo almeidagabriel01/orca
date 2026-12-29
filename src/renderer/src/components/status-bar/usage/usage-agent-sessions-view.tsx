@@ -20,6 +20,8 @@ import {
   type UsageAgentSession,
   type UsageSessionState
 } from './usage-account-sessions'
+import { NineRouterRoutedAgents, routedChatSession } from './nine-router-routed-agents'
+import type { NineRouterStatusAccount } from '#shared/nine-router/nine-router-contract'
 
 const DOT_STATE: Record<UsageSessionState, AgentDotState> = {
   working: 'working',
@@ -30,6 +32,8 @@ const DOT_STATE: Record<UsageSessionState, AgentDotState> = {
 type UsageRowSessions = {
   sessions: readonly UsageAgentSession[]
   owner: RuntimeClientTarget | null
+  /** This provider's 9router accounts; absent until the 9router reports them. */
+  routed?: readonly NineRouterStatusAccount[]
 }
 
 /** The agents of the usage row being drilled into, and the host they run on. */
@@ -42,9 +46,10 @@ const UsageRowSessionsContext = createContext<UsageRowSessions>({
 export function UsageRowSessionsScope({
   sessions,
   owner,
+  routed,
   children
 }: UsageRowSessions & { children: React.ReactNode }): React.JSX.Element {
-  const value = useMemo(() => ({ sessions, owner }), [sessions, owner])
+  const value = useMemo(() => ({ sessions, owner, routed }), [sessions, owner, routed])
   return (
     <UsageRowSessionsContext.Provider value={value}>{children}</UsageRowSessionsContext.Provider>
   )
@@ -290,14 +295,21 @@ function SessionGroups({
 /** The details panel's agents: live ones by workspace, the last hour's finished ones folded. */
 export function UsageSessionList(): React.JSX.Element | null {
   const t = useTranslate()
-  const { sessions, owner } = useContext(UsageRowSessionsContext)
-  const now = useNow(30_000, sessions.length > 0)
+  const { sessions, owner, routed = [] } = useContext(UsageRowSessionsContext)
+  const now = useNow(30_000, sessions.length > 0 || routed.length > 0)
   const [showRecent, setShowRecent] = useState(false)
-  if (sessions.length === 0) {
+  if (sessions.length === 0 && routed.length === 0) {
     return null
   }
-  const live = sessions.filter((session) => session.state !== 'recent')
-  const recent = sessions.filter((session) => session.state === 'recent')
+  // Why: a chat the 9router reports is listed once, under its account.
+  const onRouter = new Set(
+    routed.flatMap((account) =>
+      account.agents.flatMap((agent) => routedChatSession(sessions, agent.sessionId)?.key ?? [])
+    )
+  )
+  const own = sessions.filter((session) => !onRouter.has(session.key))
+  const live = own.filter((session) => session.state !== 'recent')
+  const recent = own.filter((session) => session.state === 'recent')
   return (
     <>
       <DropdownMenuSeparator />
@@ -310,6 +322,12 @@ export function UsageSessionList(): React.JSX.Element | null {
             {formatSessionCounts(sessions, t)}
           </span>
         </div>
+        <NineRouterRoutedAgents
+          accounts={routed}
+          sessions={sessions}
+          now={now}
+          onOpen={(session) => openSession(session, owner)}
+        />
         <SessionGroups sessions={live} owner={owner} now={now} />
         {recent.length > 0 ? (
           <>

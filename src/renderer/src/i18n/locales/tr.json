@@ -8312,18 +8312,11 @@
             "ok": "ok",
             "avoided": "kaçınıldı",
             "limited": "sınırlı",
-            "title": "9router hesapları",
             "ceiling": "sınır {{percent}}%",
-            "weekly": "haftalık",
             "agents": "ajanlar",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5 sa"
+            "ceilingShort": "≤{{percent}}%"
           },
           "NineRouterUsageChip": {
-            "limited": "sınırlı",
-            "unreachable": "ulaşılamıyor",
-            "idle": "bugün kullanım yok",
-            "offlineTitle": "9router ulaşılamıyor",
             "ceiling": "sınır {{percent}}%",
             "agentsActive": "{{total}} etkin ajan",
             "source": "kaynak: 9router"

@@ -8,6 +8,9 @@ import type {
 import type { NativeChatAccountLock } from '../../session/options/structured/native-chat-account-lock'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerActions } from './NativeChatComposerActions'
+import { NineRouterControlContext } from '../../session/options/controls/switcher-menu/nine-router-control-context'
+import { nineRouterStatusFixture } from '../../../status-bar/usage/nine-router-status-fixture-data'
+import type { NineRouterStatus } from '#shared/nine-router/nine-router-contract'
 
 // The composer's one button for agent, account and model, with its menu.
 type ComposerState = {
@@ -28,6 +31,8 @@ type ComposerState = {
   many?: boolean
   /** The model list is still being read. */
   modelsLoading?: boolean
+  /** What the 9router reports; absent is a server with nothing to report. */
+  router?: Partial<NineRouterStatus>
 }
 
 const levels = (values: string[]) =>
@@ -296,7 +301,21 @@ function composer(
         .join('')
       document.head.append(style)
     },
-    render: () => <Composer {...state} />,
+    render: () => (
+      <NineRouterControlContext
+        value={
+          state.router
+            ? {
+                status: { ...nineRouterStatusFixture(Date.now()), ...state.router },
+                setStrategy: () => {},
+                setAccountActive: () => {}
+              }
+            : null
+        }
+      >
+        <Composer {...state} />
+      </NineRouterControlContext>
+    ),
     interact: async (frame) => {
       await wait(400)
       if (!tab) {
@@ -378,6 +397,20 @@ export const listLoading = composer({ modelsLoading: true }, { tab: 'Codex', lis
 export const listFailed = composer({}, { tab: 'Claude', lists: 'failed' })
 export const nineRouter = composer({ choice: '9router' }, { tab: 'Claude' })
 export const nineRouterElsewhere = composer({ choice: '9router' }, { tab: 'Codex' })
+export const nineRouterAutomatic = composer({ choice: '9router', router: {} }, { tab: 'Claude' })
+export const nineRouterDrain = composer(
+  { choice: '9router', router: { strategy: 'drain' } },
+  { tab: 'Claude' }
+)
+export const nineRouterAutomaticClosed = composer({ choice: '9router', router: {} })
+export const nineRouterAutomaticNarrow = composer(
+  { choice: '9router', router: {} },
+  { width: 340, tab: 'Claude', available: { width: 340 } }
+)
+export const nineRouterModelByHand = composer(
+  { choice: '9router', router: { autoModel: false } },
+  { tab: 'Claude' }
+)
 export const busy = composer({ choice: 'personal', busy: true }, { tab: 'Claude' })
 export const searching = composer(
   { choice: 'personal' },

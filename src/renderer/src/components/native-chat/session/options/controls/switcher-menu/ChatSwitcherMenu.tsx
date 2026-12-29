@@ -41,6 +41,8 @@ import { SwitcherAgentsPanel, type SwitcherAgent } from './SwitcherAgentsPanel'
 import { SwitcherMenuFrame } from './SwitcherMenuFrame'
 import { SwitcherModelOptions } from './SwitcherModelOptions'
 import { SwitcherModelsPanel } from './SwitcherModelsPanel'
+import { NineRouterControlContext } from './nine-router-control-context'
+import { SwitcherNineRouterPanel } from './SwitcherNineRouterPanel'
 import { SwitcherResults } from './SwitcherResults'
 
 type Agent = AgentPickerEntry['agent']
@@ -52,6 +54,8 @@ type MenuState = {
   agents: readonly SwitcherAgent[]
   /** 9router picks the model until the chat does, so none of the list's is in use. */
   routed: boolean
+  /** The open agent runs on 9router, whether or not the chat picked a model. */
+  onRouter: boolean
   pickAccount: React.ComponentProps<typeof SwitcherResults>['onPickAccount']
 }
 const MenuContext = createContext<MenuState | null>(null)
@@ -105,10 +109,12 @@ export function ChatSwitcherMenu({
     }
   }
   const running = pane && pane.agent === account.selectedAgent ? account.view(pane.agent) : null
+  const onRouter = Boolean(
+    running?.rows.some((row) => row.nineRouter && row.value === running.value)
+  )
   const menu: MenuState = {
-    routed:
-      !props.value?.choices.model &&
-      Boolean(running?.rows.some((row) => row.nineRouter && row.value === running.value)),
+    routed: !props.value?.choices.model && onRouter,
+    onRouter,
     query,
     setQuery,
     account,
@@ -176,6 +182,7 @@ const asIs = (pane: React.ReactNode): React.ReactNode => pane
 function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element | null {
   const t = useTranslate()
   const menu = use(MenuContext)
+  const router = use(NineRouterControlContext)
   const { entry, draft, getDraft, disabled, search, browsing = false } = props
   const busy = Boolean(props.optionWriteInFlight)
   const state = useAgentLaunchSetupState(entry, draft, disabled, props.effortDefault ?? true)
@@ -185,6 +192,7 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
   if (!menu) {
     return null
   }
+  const automatic = menu.onRouter && router?.status.autoModel ? router : null
   if (searching) {
     const details = duplicateResultDetails(results, t)
     return (
@@ -204,7 +212,10 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
             : { disabled: true, detail: chatUnavailableLabel('too-old', t) }),
           onPick: (close) => search?.onPickAgent(found, close)
         }))}
-        models={results.map((setup) => {
+        models={(automatic
+          ? results.filter((setup) => setup.entry.agent !== entry.agent)
+          : results
+        ).map((setup) => {
           const effort = setup.choices.options?.effort
           const level = setup.model.efforts.find((choice) => choice.value === effort)
           return {
@@ -233,6 +244,9 @@ function ChatSwitcherPane(props: AgentLaunchSetupPanelProps): React.JSX.Element 
         <AgentLaunchInstallPrompt entry={entry} />
       </div>
     )
+  }
+  if (automatic) {
+    return <SwitcherNineRouterPanel {...automatic} />
   }
   const edit = (change: AgentPickerEdit): void => {
     const kept = getDraft()

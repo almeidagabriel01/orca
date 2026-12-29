@@ -7129,18 +7129,11 @@
             "ok": "ok",
             "avoided": "已避开",
             "limited": "受限",
-            "title": "9router 账号",
             "ceiling": "上限 {{percent}}%",
-            "weekly": "每周",
             "agents": "代理",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5 小时"
+            "ceilingShort": "≤{{percent}}%"
           },
           "NineRouterUsageChip": {
-            "limited": "受限",
-            "unreachable": "无法连接",
-            "idle": "今天无用量",
-            "offlineTitle": "9router 无法连接",
             "ceiling": "上限 {{percent}}%",
             "agentsActive": "{{total}} 个活跃代理",
             "source": "来源：9router"

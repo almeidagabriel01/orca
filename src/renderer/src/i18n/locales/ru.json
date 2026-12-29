@@ -8672,18 +8672,11 @@
             "ok": "ok",
             "avoided": "обходится",
             "limited": "ограничено",
-            "title": "Аккаунты 9router",
             "ceiling": "лимит {{percent}}%",
-            "weekly": "неделя",
             "agents": "агенты",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5 ч"
+            "ceilingShort": "≤{{percent}}%"
           },
           "NineRouterUsageChip": {
-            "limited": "ограничено",
-            "unreachable": "недоступно",
-            "idle": "сегодня без использования",
-            "offlineTitle": "9router недоступен",
             "ceiling": "лимит {{percent}}%",
             "agentsActive": "активных агентов: {{total}}",
             "source": "источник: 9router"

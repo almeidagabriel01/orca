@@ -7119,18 +7119,11 @@
             "ok": "ok",
             "avoided": "회피됨",
             "limited": "제한됨",
-            "title": "9router 계정",
             "ceiling": "한도 {{percent}}%",
-            "weekly": "주간",
             "agents": "에이전트",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5시간"
+            "ceilingShort": "≤{{percent}}%"
           },
           "NineRouterUsageChip": {
-            "limited": "제한됨",
-            "unreachable": "연결할 수 없음",
-            "idle": "오늘 사용량 없음",
-            "offlineTitle": "9router에 연결할 수 없음",
             "ceiling": "한도 {{percent}}%",
             "agentsActive": "활성 에이전트 {{total}}개",
             "source": "출처: 9router"

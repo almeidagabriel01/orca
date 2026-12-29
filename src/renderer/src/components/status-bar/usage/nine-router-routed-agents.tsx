@@ -1,0 +1,104 @@
+import React from 'react'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { useTranslate } from '@/i18n/use-translate'
+import { formatCompactDuration } from '#shared/agent-status/presentation/agent-row-decay-state'
+import {
+  NINE_ROUTER_LABEL,
+  type NineRouterStatusAccount
+} from '#shared/nine-router/nine-router-contract'
+import type { UsageAgentSession } from './usage-account-sessions'
+
+/** The Orca chat behind a routed agent, when this window knows it. */
+export function routedChatSession(
+  sessions: readonly UsageAgentSession[],
+  sessionId: string
+): UsageAgentSession | undefined {
+  return sessions.find(({ open }) => open.kind === 'chat' && open.sessionId === sessionId)
+}
+
+export function NineRouterTag(): React.JSX.Element {
+  return (
+    <span
+      data-nine-router-tag=""
+      className="shrink-0 rounded border border-border px-1 text-[10px] leading-4 text-muted-foreground"
+    >
+      {NINE_ROUTER_LABEL}
+    </span>
+  )
+}
+
+function percent(value: number | null): string {
+  return value === null ? '—' : `${Math.round(value)}%`
+}
+
+/** One provider's 9router accounts, each with its use and the agents running on it. */
+export function NineRouterRoutedAgents({
+  accounts,
+  sessions,
+  now,
+  onOpen
+}: {
+  accounts: readonly NineRouterStatusAccount[]
+  sessions: readonly UsageAgentSession[]
+  now: number
+  onOpen: (session: UsageAgentSession) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <>
+      {accounts.map((account) => (
+        <div key={account.id} data-nine-router-account="">
+          <div className="flex items-baseline gap-2 px-3 pb-0.5 pt-2 text-[11px] text-muted-foreground">
+            <span className="min-w-0 truncate font-medium text-foreground">{account.name}</span>
+            {account.active ? null : (
+              <span className="shrink-0">
+                {t('components.status-bar.usage.nineRouter.off', 'off')}
+              </span>
+            )}
+            <span className="ml-auto shrink-0 tabular-nums">
+              {t('components.status-bar.usage.nineRouter.windows', '5h {{short}} · 7d {{long}}', {
+                short: percent(account.usage5h),
+                long: percent(account.usage7d)
+              })}
+            </span>
+          </div>
+          {account.agents.length === 0 ? (
+            <div className="px-5 pb-1 text-[11px] text-muted-foreground">
+              {t('components.status-bar.usage.nineRouter.noAgents', 'No agents right now')}
+            </div>
+          ) : null}
+          {account.agents.map((agent) => {
+            const session = routedChatSession(sessions, agent.sessionId)
+            return (
+              <DropdownMenuItem
+                key={agent.sessionId}
+                data-nine-router-agent=""
+                onSelect={(event) => (session ? onOpen(session) : event.preventDefault())}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 pl-2">
+                  <span className="flex items-baseline gap-2">
+                    <span className="min-w-0 flex-1 truncate text-xs text-foreground">
+                      {session
+                        ? session.title ||
+                          t('components.status-bar.usage.sessions.untitled', 'Untitled chat')
+                        : t('components.status-bar.usage.nineRouter.outside', 'Agent outside Orca')}
+                    </span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      {formatCompactDuration(Math.max(0, now - Date.parse(agent.since)))}
+                    </span>
+                  </span>
+                  <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="min-w-0 truncate">
+                      {[agent.model, agent.effort].filter(Boolean).join(' · ')}
+                    </span>
+                    <NineRouterTag />
+                  </span>
+                </span>
+              </DropdownMenuItem>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+}

@@ -66,3 +66,32 @@ export const NINE_ROUTER_UNREACHABLE: NineRouterUsage = {
   accounts: [],
   maxUtilization: null
 }
+
+/** GET /api/orca/status, the 9router's control surface; PATCHes answer the same shape. */
+export type NineRouterStrategy = 'spread' | 'drain'
+
+export type NineRouterRoutedAgent = {
+  sessionId: string
+  model: string
+  effort: string | null
+  /** ISO time the agent started using the account. */
+  since: string
+}
+
+export type NineRouterStatusAccount = {
+  id: string
+  provider: 'claude' | 'codex' | 'antigravity' | 'github'
+  name: string
+  active: boolean
+  /** 0-100, used; null when the provider exposes no such window. */
+  usage5h: number | null
+  usage7d: number | null
+  agents: NineRouterRoutedAgent[]
+}
+
+export type NineRouterStatus = {
+  version: 1
+  autoModel: boolean
+  strategy: NineRouterStrategy
+  accounts: NineRouterStatusAccount[]
+}

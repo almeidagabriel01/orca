@@ -7919,10 +7919,6 @@
             "showUsed": "Afficher l’utilisation consommée"
           },
           "NineRouterUsageChip": {
-            "limited": "limité",
-            "unreachable": "injoignable",
-            "idle": "aucune utilisation aujourd'hui",
-            "offlineTitle": "9router est injoignable",
             "ceiling": "plafond {{percent}} %",
             "agentsActive": "{{total}} agents actifs",
             "source": "source : 9router"
@@ -7931,12 +7927,9 @@
             "ok": "ok",
             "avoided": "évité",
             "limited": "limité",
-            "title": "Comptes 9router",
             "ceiling": "plafond {{percent}} %",
-            "weekly": "hebdo",
             "agents": "agents",
-            "ceilingShort": "≤{{percent}} %",
-            "fiveHour": "5 h"
+            "ceilingShort": "≤{{percent}} %"
           },
           "prepaidBalance": {
             "balanceTitle": "Solde",

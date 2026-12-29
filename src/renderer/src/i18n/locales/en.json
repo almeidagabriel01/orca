@@ -8401,10 +8401,6 @@
             "insufficientShort": "Insufficient balance"
           },
           "NineRouterUsageChip": {
-            "limited": "limited",
-            "unreachable": "unreachable",
-            "idle": "no usage today",
-            "offlineTitle": "9router is unreachable",
             "ceiling": "ceiling {{percent}}%",
             "agentsActive": "{{total}} active agents",
             "source": "source: 9router"
@@ -8413,12 +8409,9 @@
             "ok": "ok",
             "avoided": "avoided",
             "limited": "limited",
-            "title": "9router accounts",
             "ceiling": "ceiling {{percent}}%",
-            "weekly": "weekly",
             "agents": "agents",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5h"
+            "ceilingShort": "≤{{percent}}%"
           },
           "usageChipTitle": {
             "apiSpendTokens": "tok",
@@ -25916,7 +25909,13 @@
       },
       "nineRouter": {
         "unreachable": "9router unreachable on 127.0.0.1:20128",
-        "unreachableHint": "Open the tunnel to the VPS (port 20128); see docs/nine-router-tunnel.md."
+        "unreachableHint": "Open the tunnel to the VPS (port 20128); see docs/nine-router-tunnel.md.",
+        "automatic": "Automatic",
+        "automaticHint": "9router picks the model and effort.",
+        "strategy": "Account use",
+        "spread": "Split across accounts",
+        "drain": "Use one until it runs out",
+        "serverWide": "Applies to every agent on the 9router."
       },
       "sharedHeld": {
         "waiting": "Waiting for {{owner}}’s computer",
@@ -27797,6 +27796,12 @@
           "resetDefault": "Reset default order",
           "reorderRowHint": "Drag to reorder, or press Alt+Up / Alt+Down",
           "reorderChipHint": "Drag to reorder, or press Alt+Left / Alt+Right"
+        },
+        "nineRouter": {
+          "windows": "5h {{short}} · 7d {{long}}",
+          "off": "off",
+          "noAgents": "No agents right now",
+          "outside": "Agent outside Orca"
         }
       }
     },

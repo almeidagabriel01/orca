@@ -1191,6 +1191,11 @@
             "resumedLabelCount_one": "{{count}} agent resumed",
             "resumedLabelCount_other": "{{count}} agents resumed"
           },
+          "NineRouterAccountsCard": {
+            "agents": "agents",
+            "ceiling": "ceiling {{percent}}%",
+            "ceilingShort": "≤{{percent}}%"
+          },
           "PortsStatusSegment": {
             "portsAria_one": "Ports, {{count}} workspace port",
             "portsAria_other": "Ports, {{count}} workspace ports",

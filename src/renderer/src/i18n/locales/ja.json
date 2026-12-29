@@ -7117,18 +7117,11 @@
             "ok": "ok",
             "avoided": "回避中",
             "limited": "制限中",
-            "title": "9router アカウント",
             "ceiling": "上限 {{percent}}%",
-            "weekly": "週",
             "agents": "Agent",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5時間"
+            "ceilingShort": "≤{{percent}}%"
           },
           "NineRouterUsageChip": {
-            "limited": "制限中",
-            "unreachable": "接続できません",
-            "idle": "今日は使用なし",
-            "offlineTitle": "9router に接続できません",
             "ceiling": "上限 {{percent}}%",
             "agentsActive": "アクティブなAgent {{total}} 件",
             "source": "ソース: 9router"

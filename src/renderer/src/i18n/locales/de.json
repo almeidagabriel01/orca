@@ -8312,18 +8312,11 @@
             "ok": "ok",
             "avoided": "vermieden",
             "limited": "begrenzt",
-            "title": "9router-Konten",
             "ceiling": "Obergrenze {{percent}}%",
-            "weekly": "Woche",
             "agents": "Agenten",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5 Std."
+            "ceilingShort": "≤{{percent}}%"
           },
           "NineRouterUsageChip": {
-            "limited": "begrenzt",
-            "unreachable": "nicht erreichbar",
-            "idle": "keine Nutzung heute",
-            "offlineTitle": "9router ist nicht erreichbar",
             "ceiling": "Obergrenze {{percent}}%",
             "agentsActive": "{{total}} aktive Agenten",
             "source": "Quelle: 9router"

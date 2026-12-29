@@ -7255,10 +7255,6 @@
             "showUsed": "Mostrar uso consumido"
           },
           "NineRouterUsageChip": {
-            "limited": "limitado",
-            "unreachable": "inaccesible",
-            "idle": "sin uso hoy",
-            "offlineTitle": "9router no está disponible",
             "ceiling": "límite {{percent}}%",
             "agentsActive": "{{total}} agentes activos",
             "source": "fuente: 9router"
@@ -7267,12 +7263,9 @@
             "ok": "ok",
             "avoided": "evitado",
             "limited": "limitado",
-            "title": "Cuentas de 9router",
             "ceiling": "límite {{percent}}%",
-            "weekly": "semanal",
             "agents": "agentes",
-            "ceilingShort": "≤{{percent}}%",
-            "fiveHour": "5h"
+            "ceilingShort": "≤{{percent}}%"
           },
           "prepaidBalance": {
             "balanceTitle": "Saldo",

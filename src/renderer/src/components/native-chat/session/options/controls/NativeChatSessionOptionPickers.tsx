@@ -37,6 +37,7 @@ import { useNativeChatPickerFocusReturn } from '../../../composer/focus/native-c
 import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import { NativeChatSessionOptionPickerTrigger } from './NativeChatSessionOptionPickerTrigger'
+import { NINE_ROUTER_CLAUDE_AGENT } from '#shared/nine-router/nine-router-contract'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { ChatSwitcherAgentMenu } from './switcher-menu/ChatSwitcherAgentMenu'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
@@ -172,6 +173,7 @@ function SessionOptionPopover(props: SessionOptionPopoverProps): React.JSX.Eleme
   const pendingSwitch = harnessSwitch?.pendingSwitch ?? null
   const queuedSwitch = harnessSwitch?.queuedSwitch ?? null
   const shownAgent = harnessSwitch?.selectedAgent
+  const routerIcon = account?.nineRouter ? NINE_ROUTER_CLAUDE_AGENT : null
   const fallbackAgent = model.valueSource === 'unknown' ? (props.agent ?? null) : null
   const shownAgentLabel = shownAgent
     ? structuredAgentLabel(shownAgent)
@@ -255,8 +257,8 @@ function SessionOptionPopover(props: SessionOptionPopoverProps): React.JSX.Eleme
     <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
       <NativeChatSessionOptionPickerTrigger
         effort={effortLabel}
-        agentIcon={shownAgent ?? (account && props.agent)}
-        compactAgentIcon={shownAgent ?? props.agent}
+        agentIcon={routerIcon ?? shownAgent ?? (account && props.agent)}
+        compactAgentIcon={routerIcon ?? shownAgent ?? props.agent}
         modelLabel={modelLabel}
         {...(account ? { account } : {})}
         optionsLabel={optionsLabel}

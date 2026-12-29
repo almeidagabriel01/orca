@@ -1,9 +1,10 @@
 import { Fragment, useState } from 'react'
-import { ArrowLeftRight, Loader2 } from 'lucide-react'
+import { ArrowLeftRight, Check, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -156,7 +157,7 @@ export function NativeChatAccountMenuView({
               return (
                 <Fragment key={row.value}>
                   {previous && previous.group !== row.group ? <DropdownMenuSeparator /> : null}
-                  {!previous ? (
+                  {!previous && !row.nineRouter ? (
                     <DropdownMenuLabel>
                       <span className="flex items-center gap-2">
                         <AgentIcon agent={isTuiAgent(row.agent) ? row.agent : null} size={14} />
@@ -164,34 +165,47 @@ export function NativeChatAccountMenuView({
                       </span>
                     </DropdownMenuLabel>
                   ) : null}
-                  <DropdownMenuRadioItem
-                    value={row.value}
-                    disabled={row.disabled}
-                    onSelect={() => picker.pick({ row, value, accountSwitch })}
-                  >
-                    <span className="min-w-0 flex-1 py-0.5">
-                      <span className="flex items-baseline gap-3">
-                        <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                          {row.nineRouter ? <NineRouterIcon size={14} /> : null}
-                          <span className="truncate">{row.label}</span>
-                          {row.isDefault ? <AccountDefaultBadge /> : null}
+                  {row.nineRouter ? (
+                    // A provider of its own, so it lines up with the agent's heading, not its accounts.
+                    <DropdownMenuItem
+                      role="menuitemradio"
+                      aria-checked={row.value === value}
+                      disabled={row.disabled}
+                      onSelect={() => picker.pick({ row, value, accountSwitch })}
+                    >
+                      <NineRouterIcon size={14} />
+                      <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                      {row.value === value ? <Check className="size-3.5" aria-hidden /> : null}
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuRadioItem
+                      value={row.value}
+                      disabled={row.disabled}
+                      onSelect={() => picker.pick({ row, value, accountSwitch })}
+                    >
+                      <span className="min-w-0 flex-1 py-0.5">
+                        <span className="flex items-baseline gap-3">
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span className="truncate">{row.label}</span>
+                            {row.isDefault ? <AccountDefaultBadge /> : null}
+                          </span>
+                          {row.usage && !row.description ? (
+                            <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+                              {row.usage.text}
+                            </span>
+                          ) : null}
                         </span>
-                        {row.usage && !row.description ? (
-                          <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
-                            {row.usage.text}
+                        {row.description ? (
+                          <span className="flex items-start gap-3 text-xs font-normal text-muted-foreground">
+                            <span className="min-w-0 flex-1 truncate">{row.description}</span>
+                            {row.usage ? (
+                              <span className="shrink-0 tabular-nums">{row.usage.text}</span>
+                            ) : null}
                           </span>
                         ) : null}
                       </span>
-                      {row.description ? (
-                        <span className="flex items-start gap-3 text-xs font-normal text-muted-foreground">
-                          <span className="min-w-0 flex-1 truncate">{row.description}</span>
-                          {row.usage ? (
-                            <span className="shrink-0 tabular-nums">{row.usage.text}</span>
-                          ) : null}
-                        </span>
-                      ) : null}
-                    </span>
-                  </DropdownMenuRadioItem>
+                    </DropdownMenuRadioItem>
+                  )}
                 </Fragment>
               )
             })}

@@ -33,6 +33,8 @@ export type NativeChatComposerAccount = {
   /** The account the next message runs on; null while it loads. */
   label: string | null
   usage?: SwitchRowUsage
+  /** That account is 9router, so the button wears its logo. */
+  nineRouter: boolean
   onOpen: () => void
   /** The agent the next message goes to: only its account is checked. */
   selectedAgent: string
@@ -180,6 +182,7 @@ export function useNativeChatComposerAccount({
   return {
     label: current.label,
     ...(current.usage ? { usage: current.usage } : {}),
+    nineRouter: current.rows.some((row) => row.nineRouter && row.value === current.value),
     onOpen: () => {
       setOpened(true)
       setNow(Date.now())

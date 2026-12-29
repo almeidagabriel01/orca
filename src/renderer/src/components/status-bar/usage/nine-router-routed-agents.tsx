@@ -8,6 +8,7 @@ import {
 } from '#shared/nine-router/nine-router-contract'
 import type { UsageAgentSession } from './usage-account-sessions'
 import { formatNineRouterReset } from './NineRouterAccountsCard'
+import { getProviderDisplayName } from '#shared/agent-usage/display/usage-provider-windows'
 
 /** The Orca chat or terminal behind a routed agent, when this window knows it. */
 export function routedSession(
@@ -48,6 +49,8 @@ export function NineRouterRoutedAgents({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
+  // Why named only when mixed: an item also holds the providers the bar has no item for.
+  const mixed = new Set(accounts.map((account) => account.provider)).size > 1
   const window = (used: number | null, resetAt: string | null): string => {
     const reset = formatNineRouterReset(resetAt, now, locale)
     return reset ? `${percent(used)} ↻ ${reset}` : percent(used)
@@ -58,6 +61,13 @@ export function NineRouterRoutedAgents({
         <div key={account.id} data-nine-router-account="">
           <div className="flex items-baseline gap-2 px-3 pb-0.5 pt-2 text-[11px] text-muted-foreground">
             <span className="min-w-0 truncate font-medium text-foreground">{account.name}</span>
+            {mixed ? (
+              <span className="shrink-0">
+                {account.provider === 'github'
+                  ? 'GitHub'
+                  : getProviderDisplayName(account.provider)}
+              </span>
+            ) : null}
             {account.active ? null : (
               <span className="shrink-0">
                 {t('components.status-bar.usage.nineRouter.off', 'off')}

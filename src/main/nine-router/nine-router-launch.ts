@@ -50,12 +50,14 @@ export function nineRouterClaudeEnv(settings?: NineRouterSettings): {
 /** Any HTTP answer means the router is up; only a refused or timed-out connection fails. */
 export async function assertNineRouterReachable(
   fetchImpl: (url: string, init: { signal: AbortSignal }) => Promise<unknown> = fetch,
-  timeoutMs = 3000,
+  // Why long: a refused connection still fails at once; a busy host's router can take seconds.
+  timeoutMs = 20_000,
   settings?: NineRouterSettings
 ): Promise<void> {
   const url = resolveNineRouterBaseUrl(settings?.nineRouterBaseUrl)
   try {
-    await fetchImpl(url, {
+    // Why health: the root renders the dashboard, which a busy host answers far slower.
+    await fetchImpl(`${url}/api/health`, {
       signal: AbortSignal.timeout(timeoutMs)
     })
   } catch {
@@ -82,7 +84,7 @@ export async function prepareNineRouterLaunch(
   if (accountChoice === NINE_ROUTER_ACCOUNT_CHOICE) {
     await loadNineRouterKey()
     nineRouterClaudeEnv(settings)
-    await assertNineRouterReachable(fetch, 3000, settings)
+    await assertNineRouterReachable(fetch, undefined, settings)
   }
 }
 
@@ -136,7 +138,7 @@ export async function prepareNineRouterCodexLaunch(
   if (!loadedKey) {
     throw new Error(NINE_ROUTER_KEY_MISSING_MESSAGE)
   }
-  await assertNineRouterReachable(fetch, 3000, options.settings)
+  await assertNineRouterReachable(fetch, undefined, options.settings)
   return {
     command: nineRouterCodexCommand(command, baseUrl, options.defaultModel),
     env: { ...env, [NINE_ROUTER_CODEX_KEY_ENV]: loadedKey }

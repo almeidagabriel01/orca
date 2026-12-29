@@ -15,7 +15,7 @@ async function routerIsUp(baseUrl: string): Promise<boolean> {
   try {
     // Why: /api/health is public in 9router, so no API key is needed (or read) here.
     const res = await fetch(`${baseUrl}/api/health`, {
-      signal: AbortSignal.timeout(2000)
+      signal: AbortSignal.timeout(10_000)
     })
     return res.status < 500
   } catch {

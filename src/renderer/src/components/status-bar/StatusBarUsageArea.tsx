@@ -242,10 +242,10 @@ export function StatusBarUsageArea({
   )
   const chipRouted = (chip: UsageRowChip) =>
     router ? routedAccountsForChip(chip, detailed, router.accounts, aliases) : []
-  // An account of a provider with no item on the bar would be listed nowhere without the summary.
-  const listed = new Set(usageChips.flatMap((chip) => chipRouted(chip).map(({ id }) => id)))
-  const shownInItems = router?.accounts.filter(({ id }) => listed.has(id)) ?? []
-  const unlisted = router?.accounts.filter(({ id }) => !listed.has(id)) ?? []
+  // Why all or none: the items hold every account between them; only a bar with no item to open
+  // leaves them for the summary.
+  const shownInItems = detailed.length > 0 ? (router?.accounts ?? []) : []
+  const unlisted = detailed.length > 0 ? [] : (router?.accounts ?? [])
   const chipSessions = (chip: UsageRowChip) => {
     const own = sessionsInScope(sessions, {
       provider: chip.p.provider,
@@ -447,7 +447,7 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
-        {/* An older or unreachable 9router, or an account with no item, keeps what it showed. */}
+        {/* An older or unreachable 9router keeps what it showed; so does a bar with no item to open. */}
         {router === null || unlisted.length > 0 ? (
           <NineRouterUsageChip
             sessions={sessions}

@@ -37,20 +37,26 @@ export function readingOfUnlisted(accounts: readonly NineRouterStatusAccount[]):
 }
 
 /** The 9router accounts inside one chip: the ones carrying its name, and on the selected chip also
- *  the ones no chip is named after, so none goes unlisted. */
+ *  the ones no chip is named after. The first chip also takes the providers the bar has no item for,
+ *  so the 9router never adds an item of its own. */
 export function routedAccountsForChip(
   chip: UsageRowChip,
   chips: readonly UsageRowChip[],
   accounts: readonly NineRouterStatusAccount[],
   aliases?: Readonly<Record<string, string>>
 ): NineRouterStatusAccount[] {
+  const providers = new Set<string>(chips.map((other) => other.p.provider))
+  const homeless =
+    chips[0]?.id === chip.id
+      ? accounts.filter((account) => !providers.has(barProvider(account.provider)))
+      : []
   const mine = accounts.filter((account) => barProvider(account.provider) === chip.p.provider)
   const siblings = chips.filter((other) => other.p.provider === chip.p.provider)
   if (!siblings.some((other) => other.id === chip.id)) {
     return []
   }
   if (siblings.length < 2) {
-    return mine
+    return [...mine, ...homeless]
   }
   const matches = matchNineRouterAccounts(
     siblings.flatMap((other) =>
@@ -76,9 +82,12 @@ export function routedAccountsForChip(
   )
   const named = new Set([...matches.values()].map((account) => account.id))
   const fallback = siblings.find((other) => other.selected) ?? siblings[0]
-  return mine.filter((account) =>
-    named.has(account.id) ? matches.get(chip.id)?.id === account.id : fallback?.id === chip.id
-  )
+  return [
+    ...mine.filter((account) =>
+      named.has(account.id) ? matches.get(chip.id)?.id === account.id : fallback?.id === chip.id
+    ),
+    ...homeless
+  ]
 }
 
 /** A chip's agents once the 9router says who runs where: its own, minus those routed elsewhere,

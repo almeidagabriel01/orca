@@ -113,7 +113,8 @@ const SESSION_SCANNER_CLOSURE_BUDGETS: Readonly<
   // splitting that bucket per consumer is the real lever.
   'profile-state-writer-worker-entry': 1048 * 1024,
   // Shares the packed-worker-zodfree bucket that multi-window ownership code grew by ~1 KB.
-  'codex-project-trust-worker-entry': 1032 * 1024,
+  // Fork: with fork code the closure is 1,058,478 bytes, ~2 KB over the upstream limit.
+  'codex-project-trust-worker-entry': 1040 * 1024,
   'codex-history-disk-usage-worker-entry': 1024 * 1024,
   'codex-rollout-history-references-worker-entry': 1024 * 1024,
   'cloud-chat-bridge-entry': 1024 * 1024,

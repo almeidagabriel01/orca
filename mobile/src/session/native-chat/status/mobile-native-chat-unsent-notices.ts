@@ -39,14 +39,14 @@ export function mobileNativeChatUnsentNotices(
   const texts = new Map<string, string>()
   const hostUpdates = new Set<string>()
   for (const submission of rejected) {
+    const key = agentJournalSubmissionKey(submission.clientMessageId)
+    const rowAgent = rowAgents.get(key) ?? agent
+    const agentName = rowAgent ? (tuiAgentDisplayName(rowAgent) ?? rowAgent) : undefined
     const target = submission.targetSelection?.agent
     const rejectionAgentName =
       readWholeAgentSessionFailureFact(submission.rejection)?.kind === 'attachmentInvalid' && target
         ? (tuiAgentDisplayName(target) ?? target)
         : agentName
-    const key = agentJournalSubmissionKey(submission.clientMessageId)
-    const rowAgent = rowAgents.get(key) ?? agent
-    const agentName = rowAgent ? (tuiAgentDisplayName(rowAgent) ?? rowAgent) : undefined
     const parts = structuredAgentSessionRecordedRejectionParts(
       submission,
       { agentName: rejectionAgentName },

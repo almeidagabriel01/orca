@@ -50,7 +50,7 @@ beforeEach(() => {
             ok: true,
             result:
               method === 'status.get'
-                ? { runtimeId: 'vps-runtime', protocolVersion: RUNTIME_PROTOCOL_VERSION }
+                ? { runtimeId: 'vps-runtime', runtimeProtocolVersion: RUNTIME_PROTOCOL_VERSION }
                 : memoryReply,
             _meta: { runtimeId: 'vps-runtime' }
           }

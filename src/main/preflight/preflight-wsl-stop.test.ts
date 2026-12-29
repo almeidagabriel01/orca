@@ -243,5 +243,5 @@ it('sees a distro started outside Orca when agents are asked for, and starts not
   expect(wsl.started.filter((script) => !script.startsWith('query '))).toEqual([])
 
   wsl.listed = ['Outside']
-  expect(await settle(ask())).toMatchObject({ value: ['claude'] })
+  expect(await settle(ask())).toMatchObject({ value: ['claude', 'nine-router'] })
 })

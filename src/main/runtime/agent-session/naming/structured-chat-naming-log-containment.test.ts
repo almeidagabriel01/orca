@@ -74,7 +74,7 @@ function namingHarness(logger: StructuredAgentSessionLogger, clock: { now: numbe
   let settled = 0
   const runtimeDeps = structuredChatNamingDeps(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these settings fall back to defaults
-    () => ({ getSettings: () => ({}) }) as never,
+    () => ({ getSettings: () => ({}), getRepo: () => undefined }) as never,
     {
       resolveWorkspace: async () => ({ path: '/repo', executionHostId: LOCAL_EXECUTION_HOST_ID }),
       resolveNamingEnvironment: async () => ({}),

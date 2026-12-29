@@ -14,7 +14,7 @@ export const NINE_ROUTER_METHODS = [
     callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async (_, { runtime }): Promise<RpcResultByMethod['accounts.nineRouterStatus']> =>
-      readNineRouterStatus(runtime.requireStore().getSettings().nineRouterBaseUrl)
+      readNineRouterStatus(runtime.parts.host.requireStore().getSettings().nineRouterBaseUrl)
   }),
   defineMethod({
     name: 'accounts.nineRouterSettings',
@@ -25,7 +25,11 @@ export const NINE_ROUTER_METHODS = [
       params,
       { runtime }
     ): Promise<RpcResultByMethod['accounts.nineRouterSettings']> =>
-      changeNineRouter(runtime.requireStore().getSettings().nineRouterBaseUrl, 'settings', params)
+      changeNineRouter(
+        runtime.parts.host.requireStore().getSettings().nineRouterBaseUrl,
+        'settings',
+        params
+      )
   }),
   defineMethod({
     name: 'accounts.nineRouterAccount',
@@ -37,7 +41,7 @@ export const NINE_ROUTER_METHODS = [
       { runtime }
     ): Promise<RpcResultByMethod['accounts.nineRouterAccount']> =>
       changeNineRouter(
-        runtime.requireStore().getSettings().nineRouterBaseUrl,
+        runtime.parts.host.requireStore().getSettings().nineRouterBaseUrl,
         `accounts/${encodeURIComponent(id)}`,
         { active }
       )

@@ -14,6 +14,21 @@ export const AddDataAccountParams = lazyZodSchema(() =>
     label: z.string().trim().min(1).max(120)
   })
 )
+export const NineRouterSettingsParams = lazyZodSchema(() =>
+  z.object({
+    autoModel: z.boolean().optional(),
+    strategy: z.enum(['spread', 'drain']).optional()
+  })
+)
+
+export const NineRouterAccountParams = lazyZodSchema(() =>
+  z.object({
+    // Why this shape: it goes into the request path.
+    id: z.string().regex(/^[\w-]{1,128}$/),
+    active: z.boolean()
+  })
+)
+
 export const SelectDataAccountParams = lazyZodSchema(() =>
   ManagedDataAccountProviderParams.extend({
     accountId: z.uuid().nullable()

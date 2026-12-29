@@ -125,6 +125,7 @@ function hostTerminalRows(
       updatedAt: entry.updatedAt,
       title: terminalSessionTitle(state, entry, worktreeId, tabId),
       ...(entry.model ? { model: entry.model } : {}),
+      ...(entry.providerSession ? { providerSessionId: entry.providerSession.id } : {}),
       ...(terminalLaunchAgent(state, worktreeId, tabId)
         ? { launchAgent: terminalLaunchAgent(state, worktreeId, tabId) }
         : {}),

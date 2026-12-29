@@ -7255,6 +7255,10 @@
             "showUsed": "Mostrar uso consumido"
           },
           "NineRouterUsageChip": {
+            "limited": "limitado",
+            "unreachable": "inaccesible",
+            "idle": "sin uso hoy",
+            "offlineTitle": "9router no está disponible",
             "ceiling": "límite {{percent}}%",
             "agentsActive": "{{total}} agentes activos",
             "source": "fuente: 9router"
@@ -7262,7 +7266,13 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "evitado",
-            "limited": "limitado"
+            "limited": "limitado",
+            "title": "Cuentas de 9router",
+            "ceiling": "límite {{percent}}%",
+            "weekly": "semanal",
+            "agents": "agentes",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5h"
           },
           "prepaidBalance": {
             "balanceTitle": "Saldo",
@@ -26233,7 +26243,6 @@
       },
       "nineRouter": {
         "title": "Límites de 9router",
-        "description": "La barra de estado muestra cada cuenta de 9router según su resumen de uso. Los límites y topes se editan en 9router; aquí defines dónde leerlos y con qué frecuencia.",
         "keyword": "9router",
         "baseUrl": "Dirección de 9router",
         "baseUrlHint": "Dónde responde 9router (cuenta un túnel). Predeterminado: {{value}}.",

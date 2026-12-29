@@ -8,7 +8,6 @@ import type {
 import type { NativeChatAccountLock } from '../../session/options/structured/native-chat-account-lock'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerActions } from './NativeChatComposerActions'
-import { NineRouterControlContext } from '../../session/options/controls/switcher-menu/nine-router-control-context'
 import { nineRouterStatusFixture } from '../../../status-bar/usage/nine-router-status-fixture-data'
 import type { NineRouterStatus } from '#shared/nine-router/nine-router-contract'
 
@@ -277,19 +276,28 @@ function composer(
       window.api.codexAccounts.list = list(codex)
       const call = window.api.runtime.call
       window.api.runtime.call = async (request) =>
-        request.method === 'accounts.antigravityList'
+        request.method === 'accounts.nineRouterStatus'
           ? {
               id: 'fixture',
               ok: true,
-              result: {
-                accounts: [antigravityAccount('home', 'Home'), antigravityAccount('job', 'Work')],
-                activeAccountId: 'home',
-                selectedAccountId: 'home',
-                currentAccount: null
-              },
+              result: state.router
+                ? { ...nineRouterStatusFixture(Date.now()), ...state.router }
+                : null,
               _meta: { runtimeId: 'fixture' }
             }
-          : call(request)
+          : request.method === 'accounts.antigravityList'
+            ? {
+                id: 'fixture',
+                ok: true,
+                result: {
+                  accounts: [antigravityAccount('home', 'Home'), antigravityAccount('job', 'Work')],
+                  activeAccountId: 'home',
+                  selectedAccountId: 'home',
+                  currentAccount: null
+                },
+                _meta: { runtimeId: 'fixture' }
+              }
+            : call(request)
       const style =
         document.querySelector('style[data-menu-room]') ?? document.createElement('style')
       style.setAttribute('data-menu-room', '')
@@ -301,21 +309,7 @@ function composer(
         .join('')
       document.head.append(style)
     },
-    render: () => (
-      <NineRouterControlContext
-        value={
-          state.router
-            ? {
-                status: { ...nineRouterStatusFixture(Date.now()), ...state.router },
-                setStrategy: () => {},
-                setAccountActive: () => {}
-              }
-            : null
-        }
-      >
-        <Composer {...state} />
-      </NineRouterControlContext>
-    ),
+    render: () => <Composer {...state} />,
     interact: async (frame) => {
       await wait(400)
       if (!tab) {

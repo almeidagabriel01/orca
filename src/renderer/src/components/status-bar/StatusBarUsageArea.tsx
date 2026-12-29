@@ -42,6 +42,16 @@ import type { useStatusBarController } from './composition/use-status-bar-contro
 import { getUsageOwnerHostScope } from './usage/use-owner-usage-rate-limits'
 import { useAllHostUsageSessions } from './usage/use-all-host-usage-sessions'
 import { sessionsInScope } from './usage/usage-account-sessions'
+import {
+  chipAgentSessions,
+  readingOfUnlisted,
+  routedAccountsForChip
+} from './composition/nine-router-routed-rows'
+import { isConfirmedSignedOut } from './usage/usage-roster-row-state'
+import { isOwnerNotSetUpPlaceholder } from './usage/owner-usage-rate-limits'
+import { NineRouterUsageChip } from './usage/NineRouterUsageChip'
+import { useNineRouterStatus } from '@/runtime/provider-accounts/observations/use-nine-router-status'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { UsageRowChip } from './composition/status-bar-usage-chips'
 import { getUsageChipOrderKey } from './composition/status-bar-usage-order'
 import { SortableUsageChipStrip, useUsageChipStripReorder } from './usage/UsageOrderSortable'
@@ -153,6 +163,7 @@ export function StatusBarUsageArea({
     hasVisibleUsageMeters,
     isEmptyUsageState,
     isRefreshing,
+    nineRouter,
     localRosters,
     remoteOwner,
     usageChips: chipReadings,
@@ -221,14 +232,29 @@ export function StatusBarUsageArea({
   // Why the setting, not usageMode: the measured gap and label must not depend on the layout choice.
   const compactBar = statusBarUsageMode === 'compact'
   const sessionOwner = getUsageOwnerHostScope(remoteOwner)
-  const sessions = useAllHostUsageSessions(sessionOwner, localRosters)
-  const chipSessions = (chip: UsageRowChip) =>
-    sessionsInScope(sessions, {
+  const { sessions, everySession } = useAllHostUsageSessions(sessionOwner, localRosters)
+  // Why not WSL: its launches never use the 9router, and this device's is not the distro's.
+  const router = useNineRouterStatus(remoteOwner?.wslDistro ? null : sessionOwner).status
+  const aliases = useAppStoreKey('settings', (settings) => settings?.nineRouterAccountAliases)
+  // Why: a signed-out or not-set-up row opens no panel, so nothing inside it would be seen.
+  const detailed = usageChips.filter(
+    ({ p }) => !isOwnerNotSetUpPlaceholder(p) && !isConfirmedSignedOut(p)
+  )
+  const chipRouted = (chip: UsageRowChip) =>
+    router ? routedAccountsForChip(chip, detailed, router.accounts, aliases) : []
+  // An account of a provider with no item on the bar would be listed nowhere without the summary.
+  const listed = new Set(usageChips.flatMap((chip) => chipRouted(chip).map(({ id }) => id)))
+  const shownInItems = router?.accounts.filter(({ id }) => listed.has(id)) ?? []
+  const unlisted = router?.accounts.filter(({ id }) => !listed.has(id)) ?? []
+  const chipSessions = (chip: UsageRowChip) => {
+    const own = sessionsInScope(sessions, {
       provider: chip.p.provider,
       accountKey: chip.accountKey,
       selected: chip.selected,
       accountIdentity: chip.accountIdentity
     })
+    return router ? chipAgentSessions(own, everySession, shownInItems, chipRouted(chip)) : own
+  }
   const usageTriggerRef = useRef<HTMLDivElement>(null)
   const lastMenuInputWasPointerRef = useRef(false)
 
@@ -388,6 +414,7 @@ export function StatusBarUsageArea({
                       controller={menu}
                       sessionOwner={sessionOwner}
                       chipSessions={chipSessions}
+                      chipRouted={chipRouted}
                       loading={{ isLoading: usageLoading, waiting }}
                     />
                   ) : null}
@@ -420,6 +447,13 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
+        {/* An older or unreachable 9router, or an account with no item, keeps what it showed. */}
+        {router === null || unlisted.length > 0 ? (
+          <NineRouterUsageChip
+            sessions={sessions}
+            reading={nineRouter ?? (unlisted.length > 0 ? readingOfUnlisted(unlisted) : nineRouter)}
+          />
+        ) : null}
       </div>
       {!menu ? (
         <UsagePreviewDescription view={view} items={rosterProviders} mode={usageMode} now={now} />

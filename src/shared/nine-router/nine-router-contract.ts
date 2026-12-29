@@ -86,6 +86,9 @@ export type NineRouterStatusAccount = {
   /** 0-100, used; null when the provider exposes no such window. */
   usage5h: number | null
   usage7d: number | null
+  /** ISO time each window resets, when the provider says. */
+  resets5h: string | null
+  resets7d: string | null
   agents: NineRouterRoutedAgent[]
 }
 
@@ -95,3 +98,8 @@ export type NineRouterStatus = {
   strategy: NineRouterStrategy
   accounts: NineRouterStatusAccount[]
 }
+
+/** A change's answer: the new status, or why nothing changed. */
+export type NineRouterChange =
+  | { ok: true; status: NineRouterStatus }
+  | { ok: false; error: 'last_active_account' | 'unavailable' }

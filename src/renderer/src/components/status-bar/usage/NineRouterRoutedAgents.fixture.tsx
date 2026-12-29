@@ -42,6 +42,7 @@ const chat = (
   state: 'working',
   title,
   workspaceId: 'repo::/feature',
+  providerSessionId: sessionId,
   since: NOW - 3 * 60_000,
   open: { kind: 'chat', workspaceId: 'repo::/feature', sessionId }
 })

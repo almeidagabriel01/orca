@@ -4,6 +4,7 @@ import { UsageRosterPanel } from './UsageRosterPanel'
 import { renderUsageRowMenu } from './render-usage-row-menu'
 import { UsageRowSessionsScope } from './usage-agent-sessions-view'
 import type { UsageAgentSession } from './usage-account-sessions'
+import type { NineRouterStatusAccount } from '#shared/nine-router/nine-router-contract'
 import type { UsageRowChip } from '../composition/status-bar-usage-chips'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import type { UsageRosterLoading } from './use-usage-roster-switch'
@@ -16,11 +17,13 @@ export function StatusBarUsageMenuPanel({
   controller,
   sessionOwner,
   chipSessions,
+  chipRouted,
   loading
 }: {
   controller: StatusBarController
   sessionOwner: RuntimeClientTarget | null
   chipSessions: (chip: UsageRowChip) => UsageAgentSession[]
+  chipRouted: (chip: UsageRowChip) => NineRouterStatusAccount[]
   loading: UsageRosterLoading
 }): React.JSX.Element {
   const t = useTranslate()
@@ -95,7 +98,11 @@ export function StatusBarUsageMenuPanel({
           renderRowWithAction
         )
         return menu === null ? null : (
-          <UsageRowSessionsScope sessions={chipSessions(entry)} owner={sessionOwner}>
+          <UsageRowSessionsScope
+            sessions={chipSessions(entry)}
+            owner={sessionOwner}
+            routed={chipRouted(entry)}
+          >
             {menu}
           </UsageRowSessionsScope>
         )

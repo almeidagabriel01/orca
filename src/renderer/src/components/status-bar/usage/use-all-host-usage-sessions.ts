@@ -52,7 +52,7 @@ function useOwnerAccountSnapshots(
 export function useAllHostUsageSessions(
   owner: RuntimeClientTarget | null,
   localRosters: LocalUsageAccountRosters
-): UsageAgentSession[] {
+): { sessions: UsageAgentSession[]; everySession: UsageAgentSession[] } {
   const ownerKey = usageHostKey(owner)
   const environmentIds = useAppStoreKey(
     'runtimeEnvironments',
@@ -115,6 +115,20 @@ export function useAllHostUsageSessions(
         label: labels[index] ?? key
       })
     })
-    return [...own, ...elsewhere]
+    // Why also every one: a router names an agent by session id, whatever login its host knows.
+    const everySession = [
+      ...own,
+      ...others.flatMap((key, index) =>
+        (byHost.get(key) ?? []).map((session) => ({
+          ...session,
+          elsewhere: {
+            environmentId: key === 'local' ? null : key,
+            label: labels[index] ?? key,
+            identity: ''
+          }
+        }))
+      )
+    ]
+    return { sessions: [...own, ...elsewhere], everySession }
   }, [byHost, others, ownerKey, labels, settings, localRateLimits, localRosters, snapshots])
 }

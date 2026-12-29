@@ -7224,9 +7224,19 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "evitada",
-            "limited": "limitada"
+            "limited": "limitada",
+            "title": "Contas do 9router",
+            "ceiling": "teto {{percent}}%",
+            "weekly": "semanal",
+            "agents": "agentes",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5h"
           },
           "NineRouterUsageChip": {
+            "limited": "limitado",
+            "unreachable": "inacessível",
+            "idle": "sem uso hoje",
+            "offlineTitle": "9router inacessível",
             "ceiling": "teto {{percent}}%",
             "agentsActive": "{{total}} agentes ativos",
             "source": "fonte: 9router"
@@ -27102,7 +27112,9 @@
         "strategy": "Uso das contas",
         "spread": "Dividir entre contas",
         "drain": "Usar uma até acabar",
-        "serverWide": "Vale para todos os agentes no 9router."
+        "serverWide": "Vale para todos os agentes no 9router.",
+        "changeFailed": "Não foi possível alterar o 9router. Tente de novo.",
+        "lastActive": "Esta é a única conta ligada deste provedor."
       },
       "agentSwitch": {
         "hostAccount": "Conta do host",
@@ -28511,7 +28523,7 @@
       },
       "nineRouter": {
         "title": "Limites do 9router",
-        "description": "A barra de status mostra cada conta do 9router a partir do resumo de uso. Limites e tetos se editam no 9router; aqui você define de onde ler e com que frequência.",
+        "description": "Cada item de provedor na barra de status mostra os agentes e as contas do 9router. Um 9router antigo mantém o item de resumo próprio. Limites e tetos são editados no 9router; aqui você define onde lê-los e com que frequência.",
         "keyword": "9router",
         "baseUrl": "Endereço do 9router",
         "baseUrlHint": "Onde o 9router responde (túnel vale). Padrão: {{value}}.",

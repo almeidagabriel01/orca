@@ -49,7 +49,7 @@ export const getNineRouterUsageEntry = createLocalizedCatalog(() => ({
   title: translate('components.settings.nineRouter.title', '9router limits'),
   description: translate(
     'components.settings.nineRouter.description',
-    'The status bar shows each 9router account from its usage summary. Limits and ceilings are edited in 9router; here you set where to read them and how often.'
+    'Inside each provider item, the status bar shows the 9router agents and accounts. An older 9router keeps its own summary item. Limits and ceilings are edited in 9router; here you set where to read them and how often.'
   ),
   keywords: searchKeywords([
     ['components.settings.nineRouter.keyword', '9router'],

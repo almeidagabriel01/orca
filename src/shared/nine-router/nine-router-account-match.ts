@@ -34,12 +34,14 @@ function usableKey(label: string | undefined): string | null {
 }
 
 /** candidate key → the 9router account it stands for; absent when nothing safely matches. */
-export function matchNineRouterAccounts(
+export function matchNineRouterAccounts<
+  Account extends Pick<NineRouterAccount, 'id' | 'provider' | 'label'>
+>(
   candidates: readonly NineRouterMatchCandidate[],
-  accounts: readonly NineRouterAccount[],
+  accounts: readonly Account[],
   aliases: Readonly<Record<string, string>> | undefined = undefined
-): Map<string, NineRouterAccount> {
-  const matches = new Map<string, NineRouterAccount>()
+): Map<string, Account> {
+  const matches = new Map<string, Account>()
   for (const provider of ['claude', 'codex'] as const) {
     const mine = candidates
       .filter((candidate) => candidate.provider === provider)

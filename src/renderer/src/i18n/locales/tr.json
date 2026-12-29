@@ -8311,9 +8311,19 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "kaçınıldı",
-            "limited": "sınırlı"
+            "limited": "sınırlı",
+            "title": "9router hesapları",
+            "ceiling": "sınır {{percent}}%",
+            "weekly": "haftalık",
+            "agents": "ajanlar",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5 sa"
           },
           "NineRouterUsageChip": {
+            "limited": "sınırlı",
+            "unreachable": "ulaşılamıyor",
+            "idle": "bugün kullanım yok",
+            "offlineTitle": "9router ulaşılamıyor",
             "ceiling": "sınır {{percent}}%",
             "agentsActive": "{{total}} etkin ajan",
             "source": "kaynak: 9router"
@@ -27113,7 +27123,6 @@
       },
       "nineRouter": {
         "title": "9router sınırları",
-        "description": "Durum çubuğu her 9router hesabını kullanım özetinden gösterir. Sınırlar ve tavanlar 9router'da düzenlenir; burada nereden ve ne sıklıkla okunacağını ayarlarsınız.",
         "keyword": "9router",
         "baseUrl": "9router adresi",
         "baseUrlHint": "9router'ın yanıt verdiği adres (tünel de olabilir). Varsayılan: {{value}}.",

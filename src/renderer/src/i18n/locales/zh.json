@@ -7128,9 +7128,19 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "已避开",
-            "limited": "受限"
+            "limited": "受限",
+            "title": "9router 账号",
+            "ceiling": "上限 {{percent}}%",
+            "weekly": "每周",
+            "agents": "代理",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5 小时"
           },
           "NineRouterUsageChip": {
+            "limited": "受限",
+            "unreachable": "无法连接",
+            "idle": "今天无用量",
+            "offlineTitle": "9router 无法连接",
             "ceiling": "上限 {{percent}}%",
             "agentsActive": "{{total}} 个活跃代理",
             "source": "来源：9router"
@@ -25938,7 +25948,6 @@
       },
       "nineRouter": {
         "title": "9router 限制",
-        "description": "状态栏会根据每个 9router 账号的用量摘要显示其数据。限制和上限在 9router 中编辑；这里设置读取位置和频率。",
         "keyword": "9router",
         "baseUrl": "9router 地址",
         "baseUrlHint": "9router 响应的地址（隧道也可以）。默认：{{value}}。",

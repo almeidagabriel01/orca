@@ -8671,9 +8671,19 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "обходится",
-            "limited": "ограничено"
+            "limited": "ограничено",
+            "title": "Аккаунты 9router",
+            "ceiling": "лимит {{percent}}%",
+            "weekly": "неделя",
+            "agents": "агенты",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5 ч"
           },
           "NineRouterUsageChip": {
+            "limited": "ограничено",
+            "unreachable": "недоступно",
+            "idle": "сегодня без использования",
+            "offlineTitle": "9router недоступен",
             "ceiling": "лимит {{percent}}%",
             "agentsActive": "активных агентов: {{total}}",
             "source": "источник: 9router"
@@ -28109,7 +28119,6 @@
       },
       "nineRouter": {
         "title": "Лимиты 9router",
-        "description": "Строка состояния показывает каждый аккаунт 9router по его сводке использования. Лимиты и потолки редактируются в 9router; здесь задаётся, откуда их читать и как часто.",
         "keyword": "9router",
         "baseUrl": "Адрес 9router",
         "baseUrlHint": "Где отвечает 9router (считается и туннель). По умолчанию: {{value}}.",

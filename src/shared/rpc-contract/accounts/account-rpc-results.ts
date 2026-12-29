@@ -1,3 +1,4 @@
+import type { NineRouterChange, NineRouterStatus } from '../../nine-router/nine-router-contract'
 import type { AccountNames } from '../../agent-accounts/account-names'
 import type {
   AntigravityAccountRenameResult,
@@ -91,6 +92,9 @@ export type AccountRpcResults = {
   'accounts.selectClaude': ClaudeAccountSelectResult
   'accounts.selectCodex': CodexRateLimitAccountsState
   'accounts.selectCodexForTarget': CodexRateLimitAccountsState
+  'accounts.nineRouterStatus': NineRouterStatus | null
+  'accounts.nineRouterSettings': NineRouterChange
+  'accounts.nineRouterAccount': NineRouterChange
   'accounts.selectData': ManagedDataAccountsState
   'accounts.setName': { accountNames: AccountNames }
   'accounts.zcodePlanClearApiKey': ZcodePlanCredentialsStatus

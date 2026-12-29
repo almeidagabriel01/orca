@@ -8311,9 +8311,19 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "vermieden",
-            "limited": "begrenzt"
+            "limited": "begrenzt",
+            "title": "9router-Konten",
+            "ceiling": "Obergrenze {{percent}}%",
+            "weekly": "Woche",
+            "agents": "Agenten",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5 Std."
           },
           "NineRouterUsageChip": {
+            "limited": "begrenzt",
+            "unreachable": "nicht erreichbar",
+            "idle": "keine Nutzung heute",
+            "offlineTitle": "9router ist nicht erreichbar",
             "ceiling": "Obergrenze {{percent}}%",
             "agentsActive": "{{total}} aktive Agenten",
             "source": "Quelle: 9router"
@@ -27126,7 +27136,6 @@
       },
       "nineRouter": {
         "title": "9router-Limits",
-        "description": "Die Statusleiste zeigt jedes 9router-Konto anhand seiner Nutzungsübersicht. Limits und Obergrenzen werden in 9router bearbeitet; hier legst du fest, wo sie gelesen werden und wie oft.",
         "keyword": "9router",
         "baseUrl": "9router-Adresse",
         "baseUrlHint": "Wo der 9router antwortet (ein Tunnel zählt). Standard: {{value}}.",

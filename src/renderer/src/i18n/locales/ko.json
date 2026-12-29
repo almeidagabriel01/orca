@@ -7118,9 +7118,19 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "회피됨",
-            "limited": "제한됨"
+            "limited": "제한됨",
+            "title": "9router 계정",
+            "ceiling": "한도 {{percent}}%",
+            "weekly": "주간",
+            "agents": "에이전트",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5시간"
           },
           "NineRouterUsageChip": {
+            "limited": "제한됨",
+            "unreachable": "연결할 수 없음",
+            "idle": "오늘 사용량 없음",
+            "offlineTitle": "9router에 연결할 수 없음",
             "ceiling": "한도 {{percent}}%",
             "agentsActive": "활성 에이전트 {{total}}개",
             "source": "출처: 9router"
@@ -25924,7 +25934,6 @@
       },
       "nineRouter": {
         "title": "9router 한도",
-        "description": "상태 표시줄은 각 9router 계정의 사용량 요약을 보여줍니다. 한도와 상한은 9router에서 편집하며, 여기서는 읽을 위치와 빈도를 설정합니다.",
         "keyword": "9router",
         "baseUrl": "9router 주소",
         "baseUrlHint": "9router가 응답하는 주소(터널도 가능). 기본값: {{value}}.",

@@ -20,7 +20,7 @@ import {
   type UsageAgentSession,
   type UsageSessionState
 } from './usage-account-sessions'
-import { NineRouterRoutedAgents, routedChatSession } from './nine-router-routed-agents'
+import { NineRouterRoutedAgents, routedSession } from './nine-router-routed-agents'
 import type { NineRouterStatusAccount } from '#shared/nine-router/nine-router-contract'
 
 const DOT_STATE: Record<UsageSessionState, AgentDotState> = {
@@ -304,7 +304,7 @@ export function UsageSessionList(): React.JSX.Element | null {
   // Why: a chat the 9router reports is listed once, under its account.
   const onRouter = new Set(
     routed.flatMap((account) =>
-      account.agents.flatMap((agent) => routedChatSession(sessions, agent.sessionId)?.key ?? [])
+      account.agents.flatMap((agent) => routedSession(sessions, agent.sessionId)?.key ?? [])
     )
   )
   const own = sessions.filter((session) => !onRouter.has(session.key))

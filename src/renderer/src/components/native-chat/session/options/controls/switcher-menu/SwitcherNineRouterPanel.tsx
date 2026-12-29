@@ -14,7 +14,6 @@ export function SwitcherNineRouterPanel({
   setAccountActive
 }: NineRouterControl): React.JSX.Element {
   const t = useTranslate()
-  const lastActive = status.accounts.filter((account) => account.active).length === 1
   return (
     <div
       data-switcher-panel="models"
@@ -37,8 +36,11 @@ export function SwitcherNineRouterPanel({
         type="single"
         variant="segmented-card"
         value={status.strategy}
-        // Radix sends '' when the pressed item is pressed again.
-        onValueChange={(value) => (value === 'spread' || value === 'drain') && setStrategy(value)}
+        // Why resent: the router reports "spread" before anyone chose it, so pressing it must still
+        // save it. Radix sends '' for the pressed item.
+        onValueChange={(value) =>
+          setStrategy(value === 'spread' || value === 'drain' ? value : status.strategy)
+        }
         aria-label={t('components.native-chat.nineRouter.strategy', 'Account use')}
       >
         <ToggleGroupItem value="spread" className="h-auto py-1 text-xs whitespace-normal">
@@ -49,36 +51,56 @@ export function SwitcherNineRouterPanel({
         </ToggleGroupItem>
       </ToggleGroup>
       <ul className="flex flex-col">
-        {status.accounts.map((account) => (
-          <li key={account.id} data-switcher-line className="flex items-center gap-2 px-1.5 py-1.5">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm">{account.name}</span>
-              <span className="truncate text-xs text-muted-foreground tabular-nums">
-                {[
-                  account.provider === 'github'
-                    ? 'GitHub'
-                    : getProviderDisplayName(account.provider),
-                  t(
-                    'components.status-bar.usage.nineRouter.windows',
-                    '5h {{short}} · 7d {{long}}',
-                    {
-                      short: percent(account.usage5h),
-                      long: percent(account.usage7d)
-                    }
-                  )
-                ].join(' · ')}
+        {status.accounts.map((account) => {
+          // Why: a provider with every account off has nowhere to send its messages.
+          const lastActive =
+            account.active &&
+            !status.accounts.some(
+              (other) =>
+                other.id !== account.id && other.provider === account.provider && other.active
+            )
+          return (
+            <li
+              key={account.id}
+              data-switcher-line
+              className="flex items-center gap-2 px-1.5 py-1.5"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm">{account.name}</span>
+                <span className="truncate text-xs text-muted-foreground tabular-nums">
+                  {[
+                    account.provider === 'github'
+                      ? 'GitHub'
+                      : getProviderDisplayName(account.provider),
+                    t(
+                      'components.status-bar.usage.nineRouter.windows',
+                      '5h {{short}} · 7d {{long}}',
+                      {
+                        short: percent(account.usage5h),
+                        long: percent(account.usage7d)
+                      }
+                    )
+                  ].join(' · ')}
+                </span>
               </span>
-            </span>
-            <Switch
-              size="compact"
-              checked={account.active}
-              // Why: with every account off the router has nowhere to send a message.
-              disabled={account.active && lastActive}
-              onCheckedChange={(active) => setAccountActive(account.id, active)}
-              aria-label={account.name}
-            />
-          </li>
-        ))}
+              <Switch
+                size="compact"
+                checked={account.active}
+                disabled={lastActive}
+                title={
+                  lastActive
+                    ? t(
+                        'components.native-chat.nineRouter.lastActive',
+                        'This is the only account on for this provider.'
+                      )
+                    : undefined
+                }
+                onCheckedChange={(active) => setAccountActive(account.id, active)}
+                aria-label={account.name}
+              />
+            </li>
+          )
+        })}
       </ul>
       <p className="px-1.5 text-xs text-muted-foreground">
         {t(

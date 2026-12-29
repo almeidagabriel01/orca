@@ -19,6 +19,7 @@ export type StatusBarUsageView = Pick<
   | 'usageLoading'
   | 'usageSurface'
   | 'usagePercentageDisplay'
+  | 'nineRouter'
   | 'localRosters'
   | 'usageChips'
   | 'statusBarUsageWindows'

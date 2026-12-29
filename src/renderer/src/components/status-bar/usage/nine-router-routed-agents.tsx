@@ -1,19 +1,20 @@
 import React from 'react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatCompactDuration } from '#shared/agent-status/presentation/agent-row-decay-state'
 import {
   NINE_ROUTER_LABEL,
   type NineRouterStatusAccount
 } from '#shared/nine-router/nine-router-contract'
 import type { UsageAgentSession } from './usage-account-sessions'
+import { formatNineRouterReset } from './NineRouterAccountsCard'
 
-/** The Orca chat behind a routed agent, when this window knows it. */
-export function routedChatSession(
+/** The Orca chat or terminal behind a routed agent, when this window knows it. */
+export function routedSession(
   sessions: readonly UsageAgentSession[],
   sessionId: string
 ): UsageAgentSession | undefined {
-  return sessions.find(({ open }) => open.kind === 'chat' && open.sessionId === sessionId)
+  return sessions.find((session) => session.providerSessionId === sessionId)
 }
 
 export function NineRouterTag(): React.JSX.Element {
@@ -46,6 +47,11 @@ export function NineRouterRoutedAgents({
   stateMark: (state: UsageAgentSession['state']) => React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
+  const locale = useIntlLocale()
+  const window = (used: number | null, resetAt: string | null): string => {
+    const reset = formatNineRouterReset(resetAt, now, locale)
+    return reset ? `${percent(used)} ↻ ${reset}` : percent(used)
+  }
   return (
     <>
       {accounts.map((account) => (
@@ -59,8 +65,8 @@ export function NineRouterRoutedAgents({
             )}
             <span className="ml-auto shrink-0 tabular-nums">
               {t('components.status-bar.usage.nineRouter.windows', '5h {{short}} · 7d {{long}}', {
-                short: percent(account.usage5h),
-                long: percent(account.usage7d)
+                short: window(account.usage5h, account.resets5h),
+                long: window(account.usage7d, account.resets7d)
               })}
             </span>
           </div>
@@ -69,11 +75,12 @@ export function NineRouterRoutedAgents({
               {t('components.status-bar.usage.nineRouter.noAgents', 'No agents right now')}
             </div>
           ) : null}
-          {account.agents.map((agent) => {
-            const session = routedChatSession(sessions, agent.sessionId)
+          {account.agents.map((agent, index) => {
+            const session = routedSession(sessions, agent.sessionId)
             return (
               <DropdownMenuItem
-                key={agent.sessionId}
+                // Why the index: subagents share their session's id.
+                key={`${agent.sessionId}:${index}`}
                 data-nine-router-agent=""
                 // An agent outside Orca has nothing to open; it stays as readable as the rest.
                 disabled={!session}

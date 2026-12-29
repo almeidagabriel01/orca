@@ -25,6 +25,8 @@ export function nineRouterStatusFixture(now: number): NineRouterStatus {
         active: true,
         usage5h: 40,
         usage7d: 83,
+        resets5h: new Date(now + 2 * 3_600_000).toISOString(),
+        resets7d: new Date(now + 72 * 3_600_000).toISOString(),
         agents: [
           agent('plan', 'claude-opus-5-6', 'high', 12),
           agent('tests', 'claude-sonnet-5-6', 'medium', 3)
@@ -37,6 +39,8 @@ export function nineRouterStatusFixture(now: number): NineRouterStatus {
         active: true,
         usage5h: 12,
         usage7d: 22,
+        resets5h: new Date(now + 2 * 3_600_000).toISOString(),
+        resets7d: new Date(now + 72 * 3_600_000).toISOString(),
         agents: [
           agent('long', 'claude-sonnet-5-6', 'medium', 41),
           agent('elsewhere', 'claude-haiku-5-5', null, 1)
@@ -49,6 +53,8 @@ export function nineRouterStatusFixture(now: number): NineRouterStatus {
         active: false,
         usage5h: 100,
         usage7d: 60,
+        resets5h: new Date(now + 2 * 3_600_000).toISOString(),
+        resets7d: new Date(now + 72 * 3_600_000).toISOString(),
         agents: []
       },
       {
@@ -58,6 +64,8 @@ export function nineRouterStatusFixture(now: number): NineRouterStatus {
         active: true,
         usage5h: 57,
         usage7d: 41,
+        resets5h: new Date(now + 2 * 3_600_000).toISOString(),
+        resets7d: new Date(now + 72 * 3_600_000).toISOString(),
         agents: [agent('codex-fix', 'gpt-6.2-sol', 'high', 8)]
       },
       {
@@ -67,6 +75,8 @@ export function nineRouterStatusFixture(now: number): NineRouterStatus {
         active: true,
         usage5h: 18,
         usage7d: 30,
+        resets5h: new Date(now + 2 * 3_600_000).toISOString(),
+        resets7d: new Date(now + 72 * 3_600_000).toISOString(),
         agents: [agent('agy-docs', 'gemini-4-neon', null, 19)]
       }
     ]

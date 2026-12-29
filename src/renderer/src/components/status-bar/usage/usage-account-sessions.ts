@@ -35,6 +35,8 @@ export type UsageAgentSession = {
   /** When the shown state began; for recent ones, when the agent last changed. */
   since: number
   model?: string
+  /** The Claude or Codex session id, which is all a router knows an agent by. */
+  providerSessionId?: string
   open: UsageSessionOpenTarget
   /** Set on another host's agents: where it runs, and the login it bills (provider and email). */
   elsewhere?: { environmentId: string | null; label: string; identity: string }
@@ -121,6 +123,7 @@ export type UsageChatInput = Pick<
   | 'launchedAccount'
   | 'children'
   | 'backgroundTasks'
+  | 'providerSession'
 > & { title: string }
 
 export function collectChatSessions(
@@ -162,6 +165,7 @@ export function collectChatSessions(
       workspaceId: chat.workspaceId,
       since: state === 'recent' ? chat.updatedAt : (chat.statusStartedAt ?? chat.updatedAt),
       ...(chat.model ? { model: chat.model } : {}),
+      ...(chat.providerSession ? { providerSessionId: chat.providerSession.id } : {}),
       open: { kind: 'chat', workspaceId: chat.workspaceId, sessionId: chat.sessionId }
     })
   }
@@ -182,6 +186,7 @@ export type UsageTerminalInput = {
   restartNotice?: CodexRestartNotice
   /** The agent the tab was launched as, which tells a 9router terminal from a stock one. */
   launchAgent?: string
+  providerSessionId?: string
 }
 
 export function collectTerminalSessions(
@@ -216,6 +221,7 @@ export function collectTerminalSessions(
       workspaceId: row.worktreeId,
       since: state === 'recent' ? row.updatedAt : row.stateStartedAt,
       ...(row.model ? { model: row.model } : {}),
+      ...(row.providerSessionId ? { providerSessionId: row.providerSessionId } : {}),
       open: { kind: 'pane', worktreeId: row.worktreeId, tabId: row.tabId, paneKey: row.paneKey }
     })
   }

@@ -1,4 +1,4 @@
-import { use, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SessionOptionDescriptor } from '#shared/native-chat/input/native-chat-session-options'
 import {
@@ -9,6 +9,7 @@ import { NINE_ROUTER_ACCOUNT_CHOICE } from '#shared/nine-router/nine-router-cont
 import type { NativeChatAccountControl } from '../../session/options/structured/use-structured-chat-account'
 import { NativeChatNineRouterNotice } from './NativeChatNineRouterNotice'
 import { NineRouterControlContext } from '../../session/options/controls/switcher-menu/nine-router-control-context'
+import { useNineRouterStatus } from '@/runtime/provider-accounts/observations/use-nine-router-status'
 import { useNativeChatComposerAccount } from './use-native-chat-composer-account'
 
 /** 9router picks the model unless the chat does, so the agent's own default is not what runs. */
@@ -61,7 +62,16 @@ export function NativeChatComposerModelMenu({
   const unpicked = t('agentPicker.effortDefault', 'Default')
   const nineRouter =
     chatAccount?.choice === NINE_ROUTER_ACCOUNT_CHOICE && !picker.harnessSwitch?.pendingSwitch
-  const autoModel = use(NineRouterControlContext)?.status.autoModel
+  // Also read for a staged switch, whose menu shows before the chat moves.
+  const onRouterSoon =
+    picker.harnessSwitch?.pickedTargetSelection?.accountChoice === NINE_ROUTER_ACCOUNT_CHOICE
+  const router = useNineRouterStatus(
+    chatAccount && (chatAccount.choice === NINE_ROUTER_ACCOUNT_CHOICE || onRouterSoon)
+      ? chatAccount.target
+      : null
+  )
+  const { status, setStrategy, setAccountActive } = router
+  const autoModel = status?.autoModel
   const automatic = t('components.native-chat.nineRouter.automatic', 'Automatic')
   const shown = useMemo(() => {
     if (!nineRouter) {
@@ -70,8 +80,9 @@ export function NativeChatComposerModelMenu({
     return autoModel ? asAutomatic(snapshot, automatic) : withoutUnpickedModel(snapshot, unpicked)
   }, [nineRouter, autoModel, snapshot, automatic, unpicked])
   return (
-    <>
-      {nineRouter ? <NativeChatNineRouterNotice /> : null}
+    <NineRouterControlContext value={status ? { status, setStrategy, setAccountActive } : null}>
+      {/* A status from the chat's host proves it reachable; the probe only knows this machine. */}
+      {nineRouter && !status ? <NativeChatNineRouterNotice /> : null}
       {chatAccount && picker.agent ? (
         <AccountModelMenu
           {...picker}
@@ -82,7 +93,7 @@ export function NativeChatComposerModelMenu({
       ) : (
         <NativeChatSessionOptionPickers {...picker} snapshot={shown} />
       )}
-    </>
+    </NineRouterControlContext>
   )
 }
 

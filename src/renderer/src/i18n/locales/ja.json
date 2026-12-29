@@ -7116,9 +7116,19 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "回避中",
-            "limited": "制限中"
+            "limited": "制限中",
+            "title": "9router アカウント",
+            "ceiling": "上限 {{percent}}%",
+            "weekly": "週",
+            "agents": "Agent",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5時間"
           },
           "NineRouterUsageChip": {
+            "limited": "制限中",
+            "unreachable": "接続できません",
+            "idle": "今日は使用なし",
+            "offlineTitle": "9router に接続できません",
             "ceiling": "上限 {{percent}}%",
             "agentsActive": "アクティブなAgent {{total}} 件",
             "source": "ソース: 9router"
@@ -25929,7 +25939,6 @@
       },
       "nineRouter": {
         "title": "9router の上限",
-        "description": "ステータスバーには各 9router アカウントの使用状況の概要が表示されます。上限や天井は 9router で編集します。ここでは読み取り元と頻度を設定します。",
         "keyword": "9router",
         "baseUrl": "9router のアドレス",
         "baseUrlHint": "9router が応答する場所（トンネルも可）。既定値: {{value}}。",

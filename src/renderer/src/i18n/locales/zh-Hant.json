@@ -8308,6 +8308,10 @@
             "showUsed": "顯示已用用量"
           },
           "NineRouterUsageChip": {
+            "limited": "受限",
+            "unreachable": "無法連線",
+            "idle": "今天未使用",
+            "offlineTitle": "9router 無法連線",
             "ceiling": "上限 {{percent}}%",
             "agentsActive": "{{total}} 個使用中的代理程式",
             "source": "來源：9router"
@@ -8315,7 +8319,13 @@
           "NineRouterAccountsCard": {
             "ok": "ok",
             "avoided": "已避開",
-            "limited": "受限"
+            "limited": "受限",
+            "title": "9router 帳號",
+            "ceiling": "上限 {{percent}}%",
+            "weekly": "每週",
+            "agents": "代理程式",
+            "ceilingShort": "≤{{percent}}%",
+            "fiveHour": "5 小時"
           },
           "prepaidBalance": {
             "balanceTitle": "餘額",
@@ -27113,7 +27123,6 @@
       },
       "nineRouter": {
         "title": "9router 限制",
-        "description": "狀態列會依各 9router 帳號的用量摘要顯示。限制與上限在 9router 中編輯；這裡設定讀取位置與頻率。",
         "keyword": "9router",
         "baseUrl": "9router 位址",
         "baseUrlHint": "9router 回應的位置（通道也可以）。預設：{{value}}。",

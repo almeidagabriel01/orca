@@ -22,7 +22,7 @@ it('is null, then follows whether the port answers, re-probing every 15 s', asyn
     await vi.advanceTimersByTimeAsync(15_000)
   })
   expect(result.current).toBe(true)
-  expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:20128')
+  expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:20128/api/health')
   unmount()
   await vi.advanceTimersByTimeAsync(30_000)
   expect(fetchMock).toHaveBeenCalledTimes(2)

@@ -26,13 +26,13 @@ function withoutUnpickedModel(
   )
 }
 
-/** In automatic mode the button names no model or effort, whatever the chat picked before. */
+/** In automatic mode the button names no model, effort or speed: the menu offers none to change. */
 function asAutomatic(
   snapshot: SessionOptionDescriptor[],
   placeholder: string
 ): SessionOptionDescriptor[] {
   return snapshot.flatMap((option) => {
-    if (option.category === 'thought_level') {
+    if (option.category === 'thought_level' || option.category === 'model_config') {
       return []
     }
     return option.category === 'model' && option.kind.type === 'select'

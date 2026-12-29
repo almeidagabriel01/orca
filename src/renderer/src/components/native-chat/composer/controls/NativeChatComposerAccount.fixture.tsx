@@ -407,6 +407,11 @@ export const nineRouterAutomaticNarrow = composer(
   { choice: '9router', router: {} },
   { width: 340, tab: 'Claude', available: { width: 340 } }
 )
+/** Arrows go from the search through the strategy to the second account's switch. */
+export const nineRouterKeyboard = composer(
+  { choice: '9router', router: {} },
+  { tab: 'Claude', after: () => press('ArrowRight', 'ArrowDown', 'ArrowDown') }
+)
 export const nineRouterFixedAgent = composer(
   { choice: '9router', router: {}, fixedAgent: true },
   { tab: 'Claude' }

@@ -1,3 +1,4 @@
+import { pendingCreatedTab } from '@/runtime/workspace-layout/intents/layout-owner-pane-intents'
 import type { TabSplitTarget } from '../../../slices/tabs/tabs-slice-contract'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
@@ -11,6 +12,7 @@ import {
   floatingWorkspaceHostExecutionFacts
 } from '@/store/workspaces/floating/floating-workspace-host'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { workspaceMemberReason } from '@/lib/workspace/ownership/bot-member-limit'
 import type { TerminalSlice } from '../../terminal-state'
 import type { TerminalCreationExecutionFacts } from '../../terminal-contracts'
 import type { AppStoreGet, AppStoreSet } from '../../../types'
@@ -49,6 +51,9 @@ export async function openNewTerminalTabInWorkspace(
   const { split, shell, live, command, onOpened } = options
   let { executionFacts } = options
   const state = get()
+  if (workspaceMemberReason(state, worktreeId)) {
+    return
+  }
   // A named shell comes from this computer's list, so it stays here.
   if (worktreeId === FLOATING_TERMINAL_WORKTREE_ID && !executionFacts && !shell && !live) {
     const hostId = admitFloatingWorkspaceHost(state, options.floatingHostId)
@@ -124,11 +129,20 @@ export async function openNewTerminalTabInWorkspace(
         }
       : undefined
   )
-  onOpened?.()
   // Main-first creation selects and focuses once main's frame draws the tab.
   if (!(get().tabsByWorktree[worktreeId] ?? []).some((tab) => tab.id === terminal.id)) {
+    const pending = pendingCreatedTab(terminal.id)
+    if (
+      onOpened &&
+      pending &&
+      (await pending.settled) !== 'dropped' &&
+      get().tabsByWorktree[worktreeId]?.some((tab) => tab.id === terminal.id)
+    ) {
+      onOpened()
+    }
     return
   }
+  onOpened?.()
   get().setActiveTab(terminal.id)
   get().setActiveTabType('terminal', worktreeId)
   const latest = get()

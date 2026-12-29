@@ -1,7 +1,6 @@
 // Bot items: what a bot is doing for its owner and what it needs from them. One list per host; each
 // item belongs to one bot and one of its chats. The host's store is the truth; this is the wire shape.
 import { CLOUD_OPTION_LIMITS } from '../../agent-launch/cloud/cloud-run-contract'
-import type { BotItemCommentMail } from './bot-item-comment-wait'
 import type { AutomationLabelTrigger } from '../../automations/automation-wait-label'
 import type { BotItemDescriptionFields } from './bot-item-description-snippet'
 import type { BotItemQuestion } from './bot-item-question-view'
@@ -291,6 +290,14 @@ export type BotItemEvent = {
   at: number
 }
 
+/** The owner's newest comment as its chat has it: `sessionId`, the chat it was mailed to; `read` once the
+ *  agent took it in. Which reply has it, the chat's status says. */
+export type BotItemCommentMail = {
+  eventId: string
+  sessionId: string
+  read?: true
+}
+
 export type BotItem = BotItemDescriptionFields & {
   uid: string
   number: number
@@ -316,8 +323,8 @@ export type BotItem = BotItemDescriptionFields & {
   /** Only in the item's own view, while its newest comment is unanswered. Older hosts omit it. */
   commentMail?: BotItemCommentMail
   closeNote: string | null
-  /** Waiting: what it waits on, and when that was set. */
-  wait: { text: string; at: number } | null
+  /** Waiting: what it waits on, and when that was set. Absent from hosts before v1.4.272. */
+  wait?: { text: string; at: number } | null
   links: BotItemLinkView[]
   version: number
   lastEventId: string

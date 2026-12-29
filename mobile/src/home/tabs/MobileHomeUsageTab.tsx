@@ -280,7 +280,9 @@ function UsageCard(props: {
   const subtitle = !card.managedProvider
     ? (formatUpdatedLabel(card.updatedAt, props.now, t) ?? null)
     : card.accountId === null
-      ? t('accounts.screen.agentLogin', "Use the agent's own login")
+      ? [t('accounts.screen.agentLogin', "Use the agent's own login"), card.subtitle]
+          .filter(Boolean)
+          .join(' · ')
       : card.subtitle
   const windows = card.metered
     ? resolveUsageWindowRows(card.limits && usageAfterReset(card.limits, props.now), t, {

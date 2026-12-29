@@ -1,8 +1,7 @@
-// The New workspace form's rows for a cloud run: agent with model and effort, the account and where it
-// came from, and what stops or warns the start.
+// The launcher's rows for a cloud run: effort, the account and where it came from, and what stops or
+// warns the start. The box's own agent button picks the model.
 import { Text, View } from 'react-native'
 import { AlertCircle } from 'lucide-react-native'
-import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import {
   LIST_LEADING_INSET,
   LIST_ROW_PADDING,
@@ -22,7 +21,6 @@ export type MobileCloudRunFieldsProps = {
   cloud: MobileCloudRunForm
   /** The computer that holds the local copy and talks to the cloud. */
   computer: string
-  onOpenModel: () => void
   onOpenEffort: () => void
   /** Absent where the phone can't reach that computer's accounts. */
   onSignIn?: () => void
@@ -32,7 +30,6 @@ export type MobileCloudRunFieldsProps = {
 export function MobileCloudRunFields({
   cloud,
   computer,
-  onOpenModel,
   onOpenEffort,
   onSignIn,
   onOpenWorkspace
@@ -48,13 +45,10 @@ export function MobileCloudRunFields({
     account?.label ?? (problem && 'account' in problem ? problem.account : undefined)
   const disconnected =
     problem?.code === 'cloud_account_not_connected' || problem?.code === 'cloud_account_changed'
-  const model = choices?.model?.label ?? choices?.modelId
   const effort = choices?.effort
   const effortLabel = effort?.option.kind.choices.find((c) => c.value === effort.value)?.label
   // A model with no default effort of its own leaves the value empty.
   const effortShown = effortLabel ?? (effort?.value || t('bots.settings.modelDefault', 'Default'))
-  const agentTitle = t('cloudRun.form.agent', 'Agent')
-  const agentValue = ['Claude', model, effortLabel].filter(Boolean).join(' · ')
   const accountTitle = t('cloudRun.form.account', 'Account')
   const notice = pending
     ? {
@@ -75,16 +69,6 @@ export function MobileCloudRunFields({
   return (
     <>
       <ListGroup style={styles.group} separatorInset={LIST_LEADING_INSET}>
-        <ListRow
-          key="agent"
-          title={agentTitle}
-          leading={<MobileAgentIcon agentId="claude" size={20} />}
-          value={agentValue}
-          picker
-          disabled={!choices}
-          onPress={onOpenModel}
-          accessibilityLabel={`${agentTitle}, ${agentValue}`}
-        />
         {effort ? (
           <ListRow
             key="effort"

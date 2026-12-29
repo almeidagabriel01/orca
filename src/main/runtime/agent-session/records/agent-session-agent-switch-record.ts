@@ -103,6 +103,7 @@ export function switchedAgentSessionRecord(
     launchedAccount: _launched,
     acquiredAccount: _acquired,
     stagedTargetSelection: _staged,
+    confirmedHomeKey: _confirmedHome,
     pendingModelChange: _pendingModel,
     pendingHandoff: _pending,
     cloudRun: _cloudRun,

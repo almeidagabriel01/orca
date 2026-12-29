@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useHostSetting } from '@/components/settings/host-scope/use-host-setting'
-import { onCloudWorkersSettingChanged } from '@/runtime/rpc/subscriptions/runtime-client-events'
+import { onCloudWorkersSettingChanged } from '@/app-shell/ipc-events/runtime-events/runtime-client-events'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { useAppStoreKeyWhen } from '@/store/use-app-store-keys'

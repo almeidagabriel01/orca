@@ -30,16 +30,22 @@ export type NativeChatHarnessSwitchControl = {
   switchTo: (
     agent: string,
     options?: Readonly<Record<string, string>>,
-    modelLabel?: string
+    modelLabel?: string,
+    confirmedHomeSwitch?: boolean
   ) => Promise<boolean>
   /** What each send carries while switching is released: the pick, or the chat's own agent. */
   targetSelection?: StructuredAgentSessionTargetSelection
   /** Set only while the pick names another agent than the chat runs. */
   pickedTargetSelection?: StructuredAgentSessionTargetSelection
+  clearingPick?: boolean
   targetModelLabel?: string
   /** Picks another agent on this account, keeping the model already picked for it. `declined`: the
    *  person was asked first and said no. */
-  chooseAccount?: (agent: string, accountChoice: string) => Promise<boolean | 'declined'>
+  chooseAccount?: (
+    agent: string,
+    accountChoice: string,
+    confirmedHomeSwitch?: boolean
+  ) => Promise<boolean | 'declined'>
   /** Why another agent's account can't be chosen; undefined for one that can. */
   accountLock?: (agent: string) => NativeChatAccountLock | undefined
   /** Why another agent can't be picked here; absent when it can. */

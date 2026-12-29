@@ -33,10 +33,11 @@ import {
   readLearnedRules
 } from '../../../../job-scheduler/vps-heavy-learned-rules'
 
-type Ctx = { runtime: { requireStore: () => unknown } }
+type Ctx = { runtime: { parts: { host: { requireStore: () => unknown } } } }
 
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the runtime store is the persistence Store, which implements these members.
-const storeFrom = (ctx: Ctx): QueueRuntimeStore => ctx.runtime.requireStore() as QueueRuntimeStore
+const storeFrom = (ctx: Ctx): QueueRuntimeStore =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the runtime store is the persistence Store, which implements these members.
+  ctx.runtime.parts.host.requireStore() as QueueRuntimeStore
 const serviceFrom = (ctx: Ctx) => getQueueService(storeFrom(ctx))
 
 function requireJob(service: ReturnType<typeof getQueueService>, jobId: string) {

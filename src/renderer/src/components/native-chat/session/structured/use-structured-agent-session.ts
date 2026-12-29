@@ -19,6 +19,7 @@ import {
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { structuredAgentSessionStopControl } from '../../../../../../shared/agent-session/view/structured-agent-session-stop-control'
 import { pendingStructuredSessionPrompts } from '../../../../../../shared/agent-session/view/structured-agent-session-message-projection'
+import { useNativeChatHostClockOffset } from '../../conversation/turns/native-chat-host-clock-context'
 import { useStructuredAgentSessionTransportState } from './use-structured-agent-session-transport-state'
 import { useStructuredAgentSessionStop } from './writes/use-structured-agent-session-stop'
 import { structuredAgentSessionPromptActions } from './structured-agent-session-prompt-actions'
@@ -80,6 +81,9 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
   const stopControlInput = { sessionId, target, transportState, hostStopping, mutate }
   const stopControl = useStructuredAgentSessionStop(stopControlInput)
   const prompts = pendingStructuredSessionPrompts(transportState)
+  const hostClockOffsetMs = useNativeChatHostClockOffset(
+    transportEnabled && target.kind === 'environment' ? state.hostClock : null
+  )
   const readOptions = args.readComposerOptions !== false
   const options = useStructuredAgentSessionOptions({
     agent,
@@ -228,7 +232,8 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     readCurrent: transportEnabled && readCurrent,
     catchUpFailed,
     rewind,
-    conversationCommands: options.conversationCommands,
+    // Clear and compact are, like a rewind, for a Member's own chats.
+    conversationCommands: rewind.memberReason ? undefined : options.conversationCommands,
     accountUsage: options.accountUsage,
     chatAccount: options.chatAccount,
     compactInstructions: options.compactInstructions,
@@ -257,6 +262,8 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     latestTurn: transportState.latestTurn,
     /** The host's prompts still waiting on the person and its working answer. */
     hostWork: transportState.hostWork,
+    /** Client minus host clock, for background work that outlives its turn. */
+    hostClockOffsetMs,
     subagentRoster: transportState.subagentRoster,
     messages,
     status: transportEnabled ? state.status : 'ready',

@@ -69,12 +69,17 @@ export function useProjectDefaultTuiAgent(workspace: ProspectiveWorkspace) {
   )
 }
 
-function cachedPreferencesForWorkspace(state: AppState, workspace: ProspectiveWorkspace) {
+function cachedPreferencesForWorkspace(
+  state: AppState,
+  workspace: ProspectiveWorkspace,
+  read: 'answer' | 'fresh'
+) {
   const { desktop, owner, project } = preferencesForWorkspace(state, workspace)
   const snapshot = owner
     ? cachedSnapshot(
         owner.environmentId,
-        snapshotKey(owner.environmentId, owner.pairingRevision, owner.runtimeId)
+        snapshotKey(owner.environmentId, owner.pairingRevision, owner.runtimeId),
+        read
       )
     : null
   return { desktop, owner, project, snapshot }
@@ -85,7 +90,11 @@ export function readAgentLaunchPreferencesForWorkspace(
   state: AppState,
   workspace: ProspectiveWorkspace
 ): AgentLaunchPreferences {
-  const { desktop, owner, project, snapshot } = cachedPreferencesForWorkspace(state, workspace)
+  const { desktop, owner, project, snapshot } = cachedPreferencesForWorkspace(
+    state,
+    workspace,
+    'answer'
+  )
   return withProjectAgentLaunchDefaults(
     effectiveAgentLaunchPreferences(owner, desktop, snapshot),
     project
@@ -97,7 +106,11 @@ export function readAnsweredAgentLaunchPreferencesForWorkspace(
   state: AppState,
   workspace: ProspectiveWorkspace
 ): AgentLaunchPreferences | null {
-  const { desktop, owner, project, snapshot } = cachedPreferencesForWorkspace(state, workspace)
+  const { desktop, owner, project, snapshot } = cachedPreferencesForWorkspace(
+    state,
+    workspace,
+    'fresh'
+  )
   return owner && snapshot === null
     ? null
     : withProjectAgentLaunchDefaults(
@@ -211,7 +224,7 @@ export function useHostAgentMenuSettings(
   )
   const key = snapshotKey(environmentId, pairingRevision, runtimeId)
   const effectiveSnapshot = useShallow(() => {
-    const snapshot = cachedSnapshot(environmentId, key)
+    const snapshot = cachedSnapshot(environmentId, key, 'snapshot')
     const preferences = effectiveAgentLaunchPreferences(
       environmentId ? { environmentId, pairingRevision, runtimeId: runtimeId ?? undefined } : null,
       {

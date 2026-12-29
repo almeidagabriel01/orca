@@ -207,6 +207,7 @@ export const BotSchema = lazyZodSchema(() =>
       .record(z.string().min(1), z.enum(['picked', 'own', ...AGENT_CHAT_PERMISSION_MODES]))
       .optional()
       .catch(undefined),
+    launchRevision: z.number().int().nonnegative().optional().catch(undefined),
     notifications: BotNotificationsSchema,
     members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS),
     shares: BotSharesSchema.optional().catch(undefined), // Orca accounts and invites; members: Slack/GitHub/Linear-only

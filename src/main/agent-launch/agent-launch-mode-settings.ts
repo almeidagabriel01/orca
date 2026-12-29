@@ -8,16 +8,16 @@ type LaunchProject = Parameters<typeof withProjectAgentLaunchDefaults>[1]
 
 /** A caller's stamp or the host's settings, under the launch's project; only an explicit surface beats the project. */
 export function readAgentLaunchModeSettings(
-  runtime: { requireStore(): { getSettings(): AgentLaunchModeSettings | null } },
+  host: { requireStore(): { getSettings(): AgentLaunchModeSettings | null } },
   caller?: { agent?: string; nativeChatDefault?: boolean },
   project?: LaunchProject
 ): AgentLaunchModeSettings | null {
-  const settings = readCallerOrHostSettings(runtime, caller)
+  const settings = readCallerOrHostSettings(host, caller)
   return settings && withProjectAgentLaunchDefaults(settings, project)
 }
 
 function readCallerOrHostSettings(
-  runtime: Parameters<typeof readAgentLaunchModeSettings>[0],
+  host: Parameters<typeof readAgentLaunchModeSettings>[0],
   caller: Parameters<typeof readAgentLaunchModeSettings>[1]
 ): AgentLaunchModeSettings | null {
   if (caller?.nativeChatDefault !== undefined) {
@@ -26,7 +26,7 @@ function readCallerOrHostSettings(
       : { nativeChatProviders: { [caller.agent]: caller.nativeChatDefault } }
   }
   try {
-    return runtime.requireStore().getSettings()
+    return host.requireStore().getSettings()
   } catch (error) {
     console.warn('[agent-launch] could not resolve chat preference', error)
     return null

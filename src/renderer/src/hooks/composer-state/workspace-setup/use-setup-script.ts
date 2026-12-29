@@ -14,6 +14,8 @@ import {
   readWorkspaceSetupInspection
 } from '@/lib/workspace/creation/setup/workspace-setup-preparation'
 import { checkRuntimeHooks } from '@/runtime/repo-hooks/runtime-hooks-client'
+import { useAppStore } from '@/store/index'
+import { getRepoRowIdentity } from '@/store/repos/repo-host-identity'
 
 type CheckPhase = 'background' | 'submit'
 /** One answer per place: a choice made for this computer says nothing about the cloud. */
@@ -62,6 +64,17 @@ export function useSetupScript({
     () => (selectedRepo && support === 'supported' ? getSetupConfig(selectedRepo, hooks) : null),
     [hooks, selectedRepo, support]
   )
+  // By value: any save to the project replaces its row, and with it the config.
+  const setupKeyOf = useCallback(
+    (repo: Repo): string =>
+      JSON.stringify([
+        getRepoRowIdentity(repo),
+        support === 'supported' ? getSetupConfig(repo, hooks) : null,
+        repo.hookSettings?.setupRunPolicy ?? 'run-by-default'
+      ]),
+    [hooks, support]
+  )
+  const setupKey = selectedRepo ? setupKeyOf(selectedRepo) : null
   const {
     setupPolicy,
     requiresExplicitSetupChoice,
@@ -135,14 +148,7 @@ export function useSetupScript({
   // A new script, policy or place drops a choice not kept, also when the default stays the same.
   useEffect(() => {
     setDecision(keptDecision ?? defaultDecision)
-  }, [
-    keptDecision,
-    defaultDecision,
-    runsInCloud,
-    setupConfig,
-    setupPolicy,
-    shouldWaitForSetupCheck
-  ])
+  }, [keptDecision, defaultDecision, runsInCloud, setupKey, shouldWaitForSetupCheck])
 
   const chooseDecision = useCallback(
     (choice: 'run' | 'skip'): void => {
@@ -189,8 +195,16 @@ export function useSetupScript({
     [decision, loadHooks, repoKey, selectedRepo]
   )
 
+  /** Whether the project's saved script or run policy is no longer the one this render shows. */
+  const isSetupChanged = useCallback((): boolean => {
+    const rowKey = selectedRepo && getRepoRowIdentity(selectedRepo)
+    const saved = useAppStore.getState().repos.find((repo) => getRepoRowIdentity(repo) === rowKey)
+    return saved !== undefined && setupKeyOf(saved) !== setupKey
+  }, [selectedRepo, setupKey, setupKeyOf])
+
   return {
     setupConfig,
+    isSetupChanged,
     decision,
     setDecision: chooseDecision,
     keptChoice,

@@ -235,7 +235,7 @@ export default function RunTargetCombobox({
     ? CLOUD_RUN_TARGET_LABEL
     : selectedRecipe
       ? `${getEphemeralVmLabel(t)} / ${selectedRecipe.name}`
-      : (selectedHost?.label ?? '')
+      : (selectedHost?.fieldLabel ?? selectedHost?.label ?? '')
   const fieldDetail = cloudSelected
     ? cloudDetail
     : selectedRecipe

@@ -9,7 +9,7 @@ import type {
 import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
-// Mirrors OrcaRuntime.getAccountsSnapshot() / the accounts.subscribe payload.
+// Mirrors RuntimeAccountController.getSnapshot() / the accounts.subscribe payload.
 export type ProviderAccountsSnapshot = {
   claude: ClaudeRateLimitAccountsState
   codex: CodexRateLimitAccountsState

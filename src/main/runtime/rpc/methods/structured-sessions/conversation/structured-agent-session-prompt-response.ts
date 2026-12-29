@@ -2,6 +2,7 @@ import { SHARE_BY_ENVELOPE_SESSION } from '../../../../../../shared/bots/sharing
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../../../core'
+import { typedByOf } from '../../../callers/rpc-caller-typed-by'
 import { isPersonRpcCaller } from '../../../callers/rpc-caller-identity'
 import { clientReadsOptionsWithoutModel } from '../structured-agent-session-policy'
 import {
@@ -18,6 +19,8 @@ import {
   SetTargetSelectionParams
 } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
+import { MEMBER_SCOPED } from '../../../callers/rpc-method-callers'
 
 function requirePersonInteractionCaller(ctx: RpcContext, action: string): void {
   if (!isPersonRpcCaller(ctx) || ctx.orchestrationCaller !== undefined) {
@@ -30,9 +33,9 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     name: 'agentSession.respondToApproval',
     permission: 'workspace',
     share: SHARE_BY_ENVELOPE_SESSION,
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
     params: RespondParams,
-    handler: async (params, ctx) => {
+    handler: async (params, ctx): Promise<RpcResultByMethod['agentSession.respondToApproval']> => {
       requirePersonInteractionCaller(ctx, 'answer agent session prompts')
       return requireSessionHost(ctx, params.envelope.sessionId).mutations.respondToPrompt(
         callerFor(ctx),
@@ -47,9 +50,9 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     name: 'agentSession.respondToQuestion',
     permission: 'workspace',
     share: SHARE_BY_ENVELOPE_SESSION,
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
     params: RespondToQuestionParams,
-    handler: async (params, ctx) => {
+    handler: async (params, ctx): Promise<RpcResultByMethod['agentSession.respondToQuestion']> => {
       requirePersonInteractionCaller(ctx, 'answer agent session prompts')
       return requireSessionHost(ctx, params.envelope.sessionId).mutations.respondToPrompt(
         callerFor(ctx),
@@ -64,14 +67,11 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     name: 'agentSession.setOption',
     permission: 'workspace',
     share: SHARE_BY_ENVELOPE_SESSION,
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
     params: SetOptionParams,
-    handler: async (params, ctx) => {
+    handler: async (params, ctx): Promise<RpcResultByMethod['agentSession.setOption']> => {
       if (params.key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID) {
         requirePersonInteractionCaller(ctx, 'change agent session permission mode')
-        if (ctx.callerScope?.kind === 'bot-share') {
-          throw new InvalidArgumentError('Only the owner can change agent session permission mode.')
-        }
       }
       if (params.key === AGENT_CHAT_ACCOUNT_OPTION_ID) {
         requireAccountChoiceCaller(ctx)
@@ -86,9 +86,9 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     name: 'agentSession.setTargetSelection',
     permission: 'workspace',
     share: SHARE_BY_ENVELOPE_SESSION,
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
     params: SetTargetSelectionParams,
-    handler: async (params, ctx) => {
+    handler: async (params, ctx): Promise<RpcResultByMethod['agentSession.setTargetSelection']> => {
       const host = requireSessionHost(ctx, params.envelope.sessionId)
       if (params.targetSelection !== null && isAgentSessionProviderSwitchReleased()) {
         requireTargetSelectionAudience(ctx, params.targetSelection)
@@ -98,7 +98,10 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
           host.reads.sessionAgent(params.envelope.sessionId)
         )
       }
-      return host.mutations.setTargetSelection(callerFor(ctx), params)
+      return host.mutations.setTargetSelection(callerFor(ctx), {
+        ...params,
+        typedBy: typedByOf(ctx)
+      })
     }
   })
 ]

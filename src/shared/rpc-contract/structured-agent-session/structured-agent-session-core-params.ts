@@ -291,7 +291,9 @@ export const SetOptionParams = lazyZodSchema(() =>
 export const SetTargetSelectionParams = lazyZodSchema(() =>
   z.strictObject({
     envelope: MutationEnvelope,
-    targetSelection: TargetSelection.nullable()
+    targetSelection: TargetSelection.extend({
+      confirmedHomeSwitch: z.literal(true).optional()
+    }).nullable()
   })
 )
 

@@ -11,9 +11,12 @@ import {
   type SessionOptionValue
 } from '#shared/native-chat/input/native-chat-session-options'
 import { NativeChatEffortControl } from '../NativeChatEffortControl'
-import { isEffortLevels, isSpeedChip, OptionRow } from '../NativeChatSessionOptionRows'
+import { isEffortLevels, isFooterChip, OptionRow } from '../NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from '../NativeChatSessionOptionWriteGroup'
-import { effortSliderLevels, ULTRACODE_EFFORT } from '../native-chat-effort-levels'
+import {
+  effortSliderLevels,
+  ULTRACODE_EFFORT
+} from '#shared/native-chat/input/session-options/native-chat-effort-levels'
 import { sayNativeChatSessionOptionTranslated as say } from '../native-chat-session-option-labels-text'
 
 type SwitcherModelOptionsProps = {
@@ -26,7 +29,7 @@ type SwitcherModelOptionsProps = {
 const hasUltracode = (row: SessionOptionDescriptor): boolean =>
   row.kind.type === 'select' && row.kind.choices.some(({ value }) => value === ULTRACODE_EFFORT)
 
-/** The chosen model's own options: its effort levels, then Fast and the like under them. */
+/** The chosen model's own options: its effort levels, then Ultracode, Fast and the like under them. */
 export function SwitcherModelOptions({
   options,
   pendingIds,
@@ -34,8 +37,8 @@ export function SwitcherModelOptions({
   onAction
 }: SwitcherModelOptionsProps): React.JSX.Element | null {
   const efforts = options.filter(isEffortLevels)
-  const chips = options.filter(isSpeedChip)
-  const rest = options.filter((row) => !isEffortLevels(row) && !isSpeedChip(row))
+  const chips = options.filter(isFooterChip)
+  const rest = options.filter((row) => !isEffortLevels(row) && !isFooterChip(row))
   const ultracode = efforts.filter(hasUltracode)
   const reasons = new Set(
     options.map((row) =>
@@ -47,7 +50,7 @@ export function SwitcherModelOptions({
       <div data-option-id={row.id}>
         <OptionRow
           descriptor={row}
-          layout={isSpeedChip(row) ? 'inline' : 'settings'}
+          layout={isFooterChip(row) ? 'inline' : 'settings'}
           gone={false}
           onSet={(value) => onSet(row, value)}
           onAction={() => onAction?.(row)}

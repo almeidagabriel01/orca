@@ -120,6 +120,9 @@ export function structuredAgentSessionDeliveryNotices(args: {
       const agentName = rowAgent ? structuredAgentLabel(rowAgent) : args.agentName
       // A failed start's words, unless its row carries them; other sentences quote their own.
       const fact = readWholeAgentSessionFailureFact(submission.rejection)
+      const target = submission.targetSelection?.agent
+      const rejectionAgent =
+        fact?.kind === 'attachmentInvalid' && target ? structuredAgentLabel(target) : agentName
       const statedByRow = agentSessionFailureStatedByRow(fact, args.startFailures)
       const detail =
         fact &&
@@ -135,7 +138,9 @@ export function structuredAgentSessionDeliveryNotices(args: {
         text: agentSessionWriteNoticeText(
           statedByRow
             ? agentSessionWriteNotDoneParts('send')
-            : structuredAgentSessionRejectionParts(submission.reason, 'send', fact, { agentName })
+            : structuredAgentSessionRejectionParts(submission.reason, 'send', fact, {
+                agentName: rejectionAgent
+              })
         ),
         ...(detail ? { detail } : {})
       })

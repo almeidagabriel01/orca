@@ -107,7 +107,7 @@ export async function requireStructuredCreateSupportAdmission(
     !explicitChat &&
     createSupportFollowsHostSetting(ctx) &&
     !isStructuredNativeChatDefaultFor(
-      ctx.runtime,
+      ctx.runtime.parts.host,
       agent ?? '',
       await readLaunchProject(ctx.runtime, { worktree })
     )

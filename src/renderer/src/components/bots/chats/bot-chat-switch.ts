@@ -8,6 +8,8 @@ import {
   type NativeChatHarnessSwitchControl
 } from '../../native-chat/session/options/structured/use-native-chat-harness-switch'
 import { useConfirmBotHomeAgentSwitch } from '../home-chat/bot-home-agent-switch-confirm'
+import { botHostHas } from '@/lib/bot-host-status'
+import { AGENT_SESSION_CONFIRMED_HOME_SWITCH_CAPABILITY } from '#shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useBotForWorkspace } from '@/lib/bots/workspaces/bot-workspace'
 
 /** Set in a bot's chat other than its Home Chat, where a switch leaves the bot's default alone. */
@@ -26,7 +28,8 @@ export function useBotChatHarnessSwitch(
   const control = useNativeChatHarnessSwitch(args)
   const { sessionId } = args
   // The chat's own host: another host's bot can share its home id.
-  const bot = useBotForWorkspace(ownerWorktreeId ?? null, getRuntimeTargetHostId(args.target))
+  const hostId = getRuntimeTargetHostId(args.target)
+  const bot = useBotForWorkspace(ownerWorktreeId ?? null, hostId)
   const confirmHomeSwitch = useConfirmBotHomeAgentSwitch()
   // A teammate's chats never change the bot's default, so they neither ask nor note it.
   // Only the bot's own workspace: a view of a teammate's workspace holds their chats.
@@ -53,8 +56,14 @@ export function useBotChatHarnessSwitch(
     }
     const { switchTo, chooseAccount, activeAgent, selectedAgent } = control
     // A model, effort or account change within the chosen agent, or going back, applies quietly.
-    const allowed = async (agent: string): Promise<boolean> =>
-      agent === activeAgent || agent === selectedAgent || (await confirmHomeSwitch(botName, agent))
+    const ask = async (agent: string): Promise<boolean | 'declined'> => {
+      if (agent === activeAgent || agent === selectedAgent) {
+        return false
+      }
+      return (await confirmHomeSwitch(botName, agent))
+        ? botHostHas(hostId, AGENT_SESSION_CONFIRMED_HOME_SWITCH_CAPABILITY)
+        : 'declined'
+    }
     return {
       ...control,
       localOnly: true as const,
@@ -63,18 +72,21 @@ export function useBotChatHarnessSwitch(
         options?: Readonly<Record<string, string>>,
         modelLabel?: string
       ): Promise<boolean> => {
-        return (await allowed(agent)) ? switchTo(agent, options, modelLabel) : false
+        const answer = await ask(agent)
+        return answer === 'declined' ? false : switchTo(agent, options, modelLabel, answer)
       },
       ...(chooseAccount
         ? {
             chooseAccount: async (
               agent: string,
               accountChoice: string
-            ): Promise<boolean | 'declined'> =>
-              (await allowed(agent)) ? chooseAccount(agent, accountChoice) : 'declined'
+            ): Promise<boolean | 'declined'> => {
+              const answer = await ask(agent)
+              return answer === 'declined' ? answer : chooseAccount(agent, accountChoice, answer)
+            }
           }
         : {})
     }
-  }, [control, place, botName, confirmHomeSwitch])
+  }, [control, place, botName, confirmHomeSwitch, hostId])
   return { harnessSwitch, switchScope }
 }

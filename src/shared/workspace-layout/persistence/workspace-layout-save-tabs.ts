@@ -139,6 +139,7 @@ export function saveTerminalLayout(
   let scrollbackRefsByLeafId: TerminalLayoutSnapshot['scrollbackRefsByLeafId']
   let titlesByLeafId: TerminalLayoutSnapshot['titlesByLeafId']
   let lastGridsByLeafId: TerminalLayoutSnapshot['lastGridsByLeafId']
+  let movedPtyIdsByLeafId: TerminalLayoutSnapshot['movedPtyIdsByLeafId']
   for (const leafId of leafIds) {
     const leaf = leaves[leafId]
     const scrollback = facts.scrollback[leafId]
@@ -161,6 +162,10 @@ export function saveTerminalLayout(
       lastGridsByLeafId ??= {}
       setSafeProp(lastGridsByLeafId, leafId, leaf.lastGrid)
     }
+    if (leaf?.movedPtyId !== undefined) {
+      movedPtyIdsByLeafId ??= {}
+      setSafeProp(movedPtyIdsByLeafId, leafId, leaf.movedPtyId)
+    }
   }
   return {
     root: panes.root,
@@ -174,6 +179,7 @@ export function saveTerminalLayout(
     ...(buffersByLeafId ? { buffersByLeafId } : {}),
     ...(scrollbackRefsByLeafId ? { scrollbackRefsByLeafId } : {}),
     ...(titlesByLeafId ? { titlesByLeafId } : {}),
-    ...(lastGridsByLeafId ? { lastGridsByLeafId } : {})
+    ...(lastGridsByLeafId ? { lastGridsByLeafId } : {}),
+    ...(movedPtyIdsByLeafId ? { movedPtyIdsByLeafId } : {})
   }
 }

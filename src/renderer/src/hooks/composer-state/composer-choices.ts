@@ -19,7 +19,8 @@ export type ComposerChoices = {
   setupDecision?: 'run' | 'skip'
   /** The answer for a cloud run, kept apart from the one for this computer. */
   cloudSetupDecision?: 'run' | 'skip'
-  sparse?: { presetId: string; directories: string }
+  /** Drafts saved by older versions have no preset name. */
+  sparse?: { presetId: string; name?: string; directories: string }
   compareBaseRef?: string
   branchNameOverride?: string
   branchNameOverridePreservesNameEdits?: boolean
@@ -69,7 +70,7 @@ export function composerSnapshotSource(
   const { isProjectGroupTarget, unlistedEphemeralVmRecipeId, selectedEphemeralVmRecipeId } =
     groups.runtimeTargetSelection
   const { note, taskSourceContext } = groups.sourceContextState
-  const { selectedPresetId, request } = groups.sparseCheckout
+  const { selectedPresetId, selectedPresetName, request } = groups.sparseCheckout
   const identity = groups.workspaceIdentityState
   const decision = isProjectGroupTarget
     ? groups.groupSetup.decision
@@ -81,7 +82,11 @@ export function composerSnapshotSource(
       cloudSetupDecision: isProjectGroupTarget ? undefined : groups.setupScript.keptChoice?.cloud,
       sparse:
         selectedPresetId && request
-          ? { presetId: selectedPresetId, directories: request.directories.join('\n') }
+          ? {
+              presetId: selectedPresetId,
+              name: selectedPresetName ?? undefined,
+              directories: request.directories.join('\n')
+            }
           : undefined,
       compareBaseRef: identity.compareBaseRef,
       branchNameOverride: identity.branchNameOverride,

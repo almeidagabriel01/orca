@@ -9,11 +9,12 @@ import type {
 import type { StructuredAgentSessionCreateParams } from '../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import { modelChoicesOf, useHostTargetModelChoices } from '../bots/settings/use-bot-model-choices'
 import type { CreatedWorkspace } from '../new-workspace/creation/runtime/use-new-workspace-setup-trust'
-import { seedMobileCreatedChatDraft } from '../session/native-chat/composer/drafts/mobile-created-chat-draft'
+import { seedLauncherChatDraft } from '../new-workspace/creation/seed-launcher-chat-draft'
 import {
   prepareMobileCloudChat,
   sendStructuredAgentSessionCreate
 } from '../session/native-chat/agent-session/mobile-structured-agent-session-launch'
+import { AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY } from '../../../src/shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import { agentSessionRowId } from '../../../src/shared/agent-session/view/structured-agent-session-host-tab-id'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { checkMobileCloudStart, setMobileCloudCopyConsent } from './mobile-cloud-run-requests'
@@ -52,6 +53,9 @@ export function useMobileCloudRunForm(args: {
   /** False where the form can't offer it: an older host, a folder's or a group's form. */
   available: boolean
   target: CloudStartTarget | null
+  /** The picked project: a chat that didn't start waits only there. */
+  projectKey: string
+  hostCapabilities: readonly string[] | undefined
 }) {
   const { client, available, target } = args
   const [picked, setPicked] = useState(false)
@@ -61,7 +65,8 @@ export function useMobileCloudRunForm(args: {
   const [runSetup, setRunSetup] = useState(false)
   const [tick, setTick] = useState(0)
   const [answer, setAnswer] = useState<{ key: string; state: CloudStartState } | null>(null)
-  const [pending, setPending] = useState<CloudPendingChat | null>(null)
+  const [held, setHeld] = useState<(CloudPendingChat & { projectKey: string }) | null>(null)
+  const pending = held?.projectKey === args.projectKey ? held : null
   const repoId = target?.repoId
   const baseBranch = target?.baseBranch
   const key = `${repoId ?? ''}\n${baseBranch ?? ''}\n${tick}`
@@ -120,38 +125,56 @@ export function useMobileCloudRunForm(args: {
     return shown ? 'start' : 'stop'
   }
 
-  /** The second step. True once the chat is made; else `pending` says what exists and why. */
-  async function startChat(created: CreatedWorkspace): Promise<{ sessionId: string } | null> {
+  /** The second step. `pending` says what exists and why when there is no chat. */
+  async function startChat(
+    created: CreatedWorkspace
+  ): Promise<{ sessionId: string; taskTaken: boolean } | null> {
     if (!client) {
       return null
     }
-    const held = pending?.created.worktreeId === created.worktreeId ? pending : null
+    const retried = pending?.created.worktreeId === created.worktreeId ? pending : null
+    const { task } = created
+    const sendsTask =
+      task?.delivery === 'submit' &&
+      args.hostCapabilities?.includes(AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY) === true
     const params =
-      held?.params ??
-      prepareMobileCloudChat(created.worktreeId, 'claude-cloud', {
-        ...(choices?.modelId ? { model: choices.modelId } : {}),
-        ...(choices?.effort?.value ? { effort: choices.effort.value } : {})
-      })
+      retried?.params ??
+      prepareMobileCloudChat(
+        created.worktreeId,
+        'claude-cloud',
+        {
+          ...(choices?.modelId ? { model: choices.modelId } : {}),
+          ...(choices?.effort?.value ? { effort: choices.effort.value } : {})
+        },
+        sendsTask ? task.text : undefined
+      )
     const result = await sendStructuredAgentSessionCreate(client, 'claude-cloud', params)
     if (result.kind !== 'created') {
-      setPending({
-        created,
+      setHeld({
+        projectKey: args.projectKey,
+        // A kept create sends the task it was made with.
+        created: retried?.params ? retried.created : created,
         // After one lost reply the chat may exist, so even a refusal keeps the same create.
-        ...(result.kind === 'unknown' || held?.params ? { params } : {}),
+        ...(result.kind === 'unknown' || retried?.params ? { params } : {}),
         error: result.message
       })
       return null
     }
-    setPending(null)
-    if (created.draft) {
-      await seedMobileCreatedChatDraft(
+    setHeld(null)
+    if (!task) {
+      return { sessionId: result.sessionId, taskTaken: true }
+    }
+    // The task may have been edited since the kept create was made.
+    const sent = params.firstMessage && (retried?.params ? retried.created.task : task)?.text
+    const taskTaken =
+      sent === task.text ||
+      (await seedLauncherChatDraft(
         args.hostId,
         created.worktreeId,
         agentSessionRowId(result.sessionId),
-        created.draft
-      )
-    }
-    return { sessionId: result.sessionId }
+        task.text
+      ))
+    return { sessionId: result.sessionId, taskTaken }
   }
 
   const answerCopy = useCallback(
@@ -171,7 +194,7 @@ export function useMobileCloudRunForm(args: {
     setOn: (next: boolean) => {
       setPicked(next)
       if (!next) {
-        setPending(null)
+        setHeld(null)
       }
     },
     state,
@@ -185,7 +208,6 @@ export function useMobileCloudRunForm(args: {
     confirm,
     startChat,
     pending,
-    clearPending: () => setPending(null),
     /** The problems that no press of Create can get past. */
     blocked:
       on &&

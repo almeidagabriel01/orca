@@ -22,7 +22,7 @@ import { createHostAccountSecretSync } from '../../../../agent-accounts/host-acc
 import { defineMethod, type RpcContext } from '../../core'
 
 function metaStore({ runtime }: RpcContext): AccountSyncMetaStore {
-  const store = runtime.requireStore()
+  const store = runtime.parts.host.requireStore()
   return {
     get: () => store.getSettings().accountSyncMeta,
     set: (accountSyncMeta) => {
@@ -35,18 +35,18 @@ function metaStore({ runtime }: RpcContext): AccountSyncMetaStore {
 }
 
 function ports(ctx: RpcContext) {
-  const store = ctx.runtime.requireStore()
+  const store = ctx.runtime.parts.host.requireStore()
   return accountSyncPorts(
     {
       getSettings: () => store.getSettings(),
       updateSettings: (patch, options) => store.updateSettings?.(patch, options)
     },
-    ctx.runtime.accountServices()
+    ctx.runtime.parts.host.accounts.requireServices()
   )
 }
 
 function secretSync({ runtime }: RpcContext) {
-  return createHostAccountSecretSync(() => runtime.requireStore().getSettings())
+  return createHostAccountSecretSync(() => runtime.parts.host.requireStore().getSettings())
 }
 
 /** One toggle set for both machines: the newer block wins (last writer). */
@@ -86,16 +86,16 @@ const ACCOUNT_SYNC_METHOD_DEFINITIONS = [
         if (secretOutcomes.some((o) => o.status === 'written')) {
           clearAwaitingCredential(
             {
-              getSettings: () => runtime.requireStore().getSettings(),
+              getSettings: () => runtime.parts.host.requireStore().getSettings(),
               updateSettings: (patch, options) =>
-                runtime.requireStore().updateSettings?.(patch, options)
+                runtime.parts.host.requireStore().updateSettings?.(patch, options)
             },
             secretOutcomes
           )
           manifest = await applyRemoteManifest(ports(ctx), metaStore(ctx), params.manifest)
         }
       }
-      runtime.notifyAccountNamesChanged()
+      runtime.parts.host.accounts.notifyNamesChanged()
       return { manifest: { ...manifest, ui }, ...(secretOutcomes ? { secretOutcomes } : {}) }
     }
   }),

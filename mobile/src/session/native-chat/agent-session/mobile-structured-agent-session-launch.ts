@@ -16,6 +16,8 @@ import {
   type StructuredAgentSessionForkSource,
   type StructuredAgentSessionResumeSource
 } from '../../../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-create'
+import { structuredAgentSessionSendBody } from '../../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
+import { structuredSessionOperationId } from './structured-session-operation-id'
 import { readAgentSessionErrorRefusal } from '../../../../../src/shared/agent-session/failures/agent-session-write-failure'
 import {
   readAgentSessionRefusalReference,
@@ -244,13 +246,23 @@ function requestStructuredAgentSessionCreate(
 export function prepareMobileCloudChat(
   worktreeId: string,
   agent: CloudChatAgent,
-  options: Readonly<Record<string, string>>
+  options: Readonly<Record<string, string>>,
+  /** Only for a host advertising `AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY`. */
+  firstMessage?: string
 ): StructuredAgentSessionCreateParams {
   return structuredAgentSessionCreateParams({
     sessionId: createOrcaSessionId(randomV4Uuid),
     worktree: `id:${worktreeId}`,
     agent,
     ...(Object.keys(options).length > 0 ? { options } : {}),
+    ...(firstMessage
+      ? {
+          firstMessage: {
+            clientMessageId: structuredSessionOperationId(),
+            body: structuredAgentSessionSendBody(firstMessage, [])
+          }
+        }
+      : {}),
     randomUuid: randomV4Uuid
   })
 }

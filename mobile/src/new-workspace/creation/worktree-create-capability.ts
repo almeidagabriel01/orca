@@ -1,3 +1,4 @@
+import { hostReadsSavedModelCatalogsOnly } from '../../../../src/shared/agent-session/options/model-catalog/host-model-catalog-snapshot-rules'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   readAgentLaunchSupport,
@@ -27,6 +28,8 @@ const STATUS_CUTOVER_MAX_RETRIES = 5
 
 export type NewWorktreeRuntimeCapabilities = {
   taskFoldersSupported: boolean
+  hostCapabilities: readonly string[] | undefined
+  savedModelLists: boolean
   tasksSupported: boolean
   worktreeCreateIdempotency: WorktreeCreateIdempotencySupport | false
   agentLaunch: AgentLaunchSupport | false
@@ -71,6 +74,8 @@ export async function readNewWorktreeRuntimeCapabilities(
             : { dedupeTtlMs: 0 }
       return {
         taskFoldersSupported: capabilities.includes('mobile.task-folders.v1'),
+        hostCapabilities: capabilities,
+        savedModelLists: hostReadsSavedModelCatalogsOnly(capabilities),
         tasksSupported: capabilities.includes(MOBILE_TASKS_CAPABILITY),
         cloudRuns: capabilities.includes(AGENT_SESSION_CLOUD_RUNS_RUNTIME_CAPABILITY),
         agentLaunch: readAgentLaunchSupport(capabilities),
@@ -98,6 +103,8 @@ export function useNewWorktreeRuntimeCapabilities(
   enabled: boolean
 ): {
   taskFoldersSupported: boolean | undefined
+  hostCapabilities: readonly string[] | undefined
+  savedModelLists: boolean | undefined
   tasksSupported: boolean
   cloudRunsSupported: boolean
   hostPlatform: NodeJS.Platform | null
@@ -240,6 +247,8 @@ export function useNewWorktreeRuntimeCapabilities(
       : null
   return {
     taskFoldersSupported: capabilities?.taskFoldersSupported,
+    hostCapabilities: capabilities?.hostCapabilities,
+    savedModelLists: capabilities?.savedModelLists,
     tasksSupported: capabilities?.tasksSupported ?? false,
     cloudRunsSupported: cloudRuns?.client === client && cloudRuns?.supported === true,
     hostPlatform: capabilities?.hostPlatform ?? null,

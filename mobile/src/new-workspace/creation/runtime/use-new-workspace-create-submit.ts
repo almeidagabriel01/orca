@@ -1,5 +1,6 @@
 import { chatPaneKey } from '../../../../../src/shared/agent-session/view/chat-pane-address'
 import type { RepoChoices } from '../workspace-create-params'
+import { routeExecutionHostOf } from '../../../worktree/row-presentation/host-list-highlight'
 import { settingsRead } from '../../../settings/mobile-settings-read-operations'
 import {
   createdWorkspaceWarning,
@@ -13,16 +14,19 @@ import * as createCopy from './new-workspace-create-copy'
 import { triggerError, triggerSuccess } from '../../../platform/haptics/haptics'
 import type { WorktreeCreateParent } from '../worktree-create-retry'
 import { createBlankWorkspace } from '../blank-workspace-create'
-import { toTaskItem } from '../../source-selection/composer-work-item-task'
 import type { MobileCloudRunForm } from '../../../cloud-run/use-mobile-cloud-run-form'
+import { toTaskItem } from '../../source-selection/composer-work-item-task'
 import { isMobileTuiAgentEnabled } from '../../../agents/mobile-tui-agents'
 import { createSetupNeedsTrustCheck, resolveCreateSetupApproval } from '../setup-hook-trust'
 import {
   composerSetupHooksCreateSource,
   createWorkspaceFromComposerSource,
   resolveComposerSelectionBase,
-  composerCreateRepoId
+  composerCreateRepoId,
+  taskPrompt
 } from '../source-workspace-create'
+import type { WorkspaceSend } from '../../sent/sent-workspaces'
+import { keepUnsentPrompt } from '../unsent-prompt'
 import { createdSetupReviewPrompt } from '../created-worktree-setup-review'
 import { saveStartupPolicy } from './setup-agent-startup-policy-save'
 import {
@@ -33,7 +37,9 @@ import {
 } from './use-new-workspace-setup-trust'
 import { normalizeWorkspaceAgent } from '../workspace-agent-selection'
 import type { SetupDecision as WorkspaceCreateSetupDecision } from '../../../../../src/shared/worktree/create-types'
+import type { AgentLaunchPrompt } from '../../../../../src/shared/agent-launch/contracts/agent-launch-intent'
 import type { AgentLaunchSupport } from '../../../session/agent-launch/agent-launch-request'
+import { phoneNativeChatDefault } from '../../../session/agent-launch/phone-native-chat-default'
 import type { WorkspaceSshGate } from '../workspace-ssh-gate'
 import type { useMobileComposerSource } from '../../source-selection/use-mobile-composer-source'
 import type { WorktreeCreateIdempotencySupport } from '../worktree-create-idempotency-policy'
@@ -59,6 +65,57 @@ import { suggestCreatureNameForPaths as getSuggestedCreatureName } from '../../.
 
 type Composer = ReturnType<typeof useMobileComposerSource>
 
+/** Null while the project asks and nobody has answered. */
+function chosenSetupDecision(
+  args: {
+    setupCommand: string | null
+    setupRunPolicy: SetupRunPolicy
+    setupDecisionChoice: Exclude<WorkspaceCreateSetupDecision, 'inherit'> | null
+    runSetup: boolean
+  },
+  override: WorkspaceCreateSetupDecision | undefined
+): WorkspaceCreateSetupDecision | null {
+  if (override) {
+    return override
+  }
+  if (!args.setupCommand) {
+    return 'inherit'
+  }
+  if (args.setupRunPolicy === 'ask') {
+    return args.setupDecisionChoice
+  }
+  return args.runSetup ? 'run' : 'skip'
+}
+
+/** What a cloud chat starts on: the typed task, sent, or only the picked item's link, as a draft. */
+function cloudTask(
+  selection: Composer['createSelection'] | undefined,
+  repoId: string,
+  typed: string | undefined
+): AgentLaunchPrompt | undefined {
+  const link =
+    selection?.kind === 'work-item' ? toTaskItem(selection.item, repoId).source.url?.trim() : ''
+  return taskPrompt(typed, link)
+}
+
+/** Tells the card, and returns what it warns of. */
+async function finishSent(
+  sent: WorkspaceSend,
+  created: { worktreeId: string; name: string; warning?: string },
+  setupChanged: boolean,
+  promptKept: boolean
+): Promise<string> {
+  const said = [created.warning, setupChanged && createCopy.setupChangedMessage()]
+    .filter(Boolean)
+    .join(' ')
+  const { worktreeId, name } = created
+  await sent.finish({
+    created: { worktreeId, name, warning: said || undefined },
+    restore: promptKept ? 'prompt' : undefined
+  })
+  return said
+}
+
 export function useNewWorkspaceCreateSubmit(args: {
   repoChoices?: RepoChoices
   client: RpcClient | null
@@ -74,6 +131,11 @@ export function useNewWorkspaceCreateSubmit(args: {
   sshGate: WorkspaceSshGate
   composer: Composer
   note: string
+  /** The task box's text, sent as the agent's first message. */
+  prompt?: string
+  /** Model and effort picked with the agent. */
+  sessionOptions?: Readonly<Record<string, string>>
+  settleDraft: (promptSent: boolean, noteSent: boolean) => Promise<string | undefined>
   existingWorktreePaths?: readonly string[]
   retiredWorktreeNames: RetiredNameRegistry
   setupCommand: string | null
@@ -94,6 +156,8 @@ export function useNewWorkspaceCreateSubmit(args: {
   cloud?: MobileCloudRunForm
   /** Shows the copy question, which only a person answers. */
   onAskCopy?: () => void
+  /** Closes the form while the create runs on, holding its text until the create answers. */
+  send?: (withPrompt: boolean, project: string) => WorkspaceSend
   /** Opened from a folder: creates on that folder's host, attached to it, owned by the folder screen. */
   folderLaunch?: NewWorktreeFolderSubmit & {
     executionHostId: ExecutionHostId
@@ -114,27 +178,40 @@ export function useNewWorkspaceCreateSubmit(args: {
     createInFlight: () => createInFlightRef.current,
     setCreating,
     create: (options) => create(options),
-    finishCreated: (created, notice) => void open(created, notice)
+    finishCreated: (created, notice) => {
+      // A second Start while the chat is being made would make a second workspace.
+      createInFlightRef.current = true
+      setCreating(true)
+      void open(created, notice)
+        .catch((error: unknown) => {
+          args.setError(createCopy.createWorkspaceErrorMessage(error))
+        })
+        .finally(() => {
+          createInFlightRef.current = false
+          setCreating(false)
+        })
+    }
   })
 
   /** Opens the created workspace; in the cloud, only once its chat exists. */
   async function open(created: CreatedWorkspace, notice?: CreatedWorkspaceWarning): Promise<void> {
     let paneKey: string | undefined
+    let { warning } = created
     if (args.cloud?.on) {
-      setCreating(true)
+      args.transitionDrawer('form')
       const started = await args.cloud.startChat(created)
-      setCreating(false)
       if (!started) {
-        args.transitionDrawer('form')
         return
       }
       paneKey = chatPaneKey(started.sessionId)
+      const draftWarning = await args.settleDraft(started.taskTaken, true)
+      warning = [warning, draftWarning].filter(Boolean).join(' ') || undefined
     }
     args.onClose()
     args.onCreated(
       created.worktreeId,
       created.name,
-      createdWorkspaceWarning(created.warning, notice),
+      createdWorkspaceWarning(warning, notice),
       undefined,
       paneKey
     )
@@ -158,13 +235,19 @@ export function useNewWorkspaceCreateSubmit(args: {
     const presenting = (): boolean => folder?.presenting() ?? true
     let outcome: Parameters<NewWorktreeFolderSubmission['settle']>[0] = 'cancelled'
     let createRequested = false
-    const showCreateError = (uncertain: boolean, message: string): void => {
+    let sent: WorkspaceSend | undefined
+    const showCreateError = async (uncertain: boolean, message: string): Promise<void> => {
       outcome = uncertain ? 'uncertain' : 'failed'
       // Uncertain is not a failure to retry: creating again could make a second one.
+      const said = uncertain ? createCopy.uncertainCreateMessage(folder !== undefined) : message
+      if (sent) {
+        await sent.finish({ failed: said, uncertain })
+        return
+      }
       if (!uncertain && presenting()) {
         triggerError()
       }
-      args.setError(uncertain ? createCopy.uncertainCreateMessage(folder !== undefined) : message)
+      args.setError(said)
     }
     try {
       if (admission === null) {
@@ -172,9 +255,11 @@ export function useNewWorkspaceCreateSubmit(args: {
         return
       }
       const cloud = args.cloud?.on ? args.cloud : undefined
+      const typed = args.prompt?.trim() || undefined
       if (cloud?.pending) {
         // The workspace is there: only its chat is asked for again.
-        await open(cloud.pending.created)
+        const source = args.composer.createSelection
+        await open({ ...cloud.pending.created, task: cloudTask(source, selectedRepo.id, typed) })
         return
       }
       if (args.sshGate.requiresConnection) {
@@ -224,27 +309,22 @@ export function useNewWorkspaceCreateSubmit(args: {
       const setupRepo =
         createRepoId === selectedRepo.id
           ? selectedRepo
-          : args.repos.find((repo) => repo.id === createRepoId)
+          : args.repos.find(
+              (repo) =>
+                repo.id === createRepoId &&
+                routeExecutionHostOf(getRepoExecutionHostId(repo)) ===
+                  routeExecutionHostOf(getRepoExecutionHostId(selectedRepo))
+            )
       if (!setupRepo) {
         args.setError(createCopy.projectUnavailableOnHostMessage())
         return
       }
-      let setupDecision: WorkspaceCreateSetupDecision = 'inherit'
-      if (options.setupOverride) {
-        setupDecision = options.setupOverride
-      } else if (cloud) {
-        // Setup readies this computer, not the cloud, so it runs only when switched on.
-        setupDecision = cloud.runSetup ? 'run' : 'skip'
-      } else if (args.setupCommand) {
-        if (args.setupRunPolicy === 'ask') {
-          if (!args.setupDecisionChoice) {
-            args.setError(createCopy.chooseSetupScriptMessage())
-            return
-          }
-          setupDecision = args.setupDecisionChoice
-        } else {
-          setupDecision = args.runSetup ? 'run' : 'skip'
-        }
+      // Setup readies this computer, not the cloud, so it runs there only when switched on.
+      const cloudSetup = cloud && (cloud.runSetup ? 'run' : 'skip')
+      const setupDecision = chosenSetupDecision(args, options.setupOverride ?? cloudSetup)
+      if (!setupDecision) {
+        args.setError(createCopy.chooseSetupScriptMessage())
+        return
       }
       let setupApproval = options.setupApproval
       // The checkout may lack setup the created branch has, so check whenever setup isn't skipped.
@@ -272,8 +352,12 @@ export function useNewWorkspaceCreateSubmit(args: {
       }
       const createdWithAgentId =
         !cloud && args.selectedAgent.id !== '__blank__' ? args.selectedAgent.id : undefined
+      const prompt = createdWithAgentId ? typed : undefined
       const common = {
         client,
+        prompt,
+        sessionOptions: args.sessionOptions,
+        nativeChatDefault: await phoneNativeChatDefault(latestRuntimeSettings),
         setupDecision,
         approvedSetupHash: setupApproval?.approvedSetupHash,
         worktreeCreateIdempotency: args.getWorktreeCreateCutoverSupport(),
@@ -292,6 +376,8 @@ export function useNewWorkspaceCreateSubmit(args: {
         }
       }
       createRequested = true
+      // A cloud chat is a second step the form stays for, so it can be tried again.
+      sent = cloud ? undefined : args.send?.(!!prompt, setupRepo.displayName)
       const result = selection
         ? await createWorkspaceFromComposerSource({
             ...common,
@@ -318,20 +404,35 @@ export function useNewWorkspaceCreateSubmit(args: {
           })
       if ('error' in result) {
         // Refused on a resend after a lost reply: the first send may have created it.
-        showCreateError(result.replayed === true, result.error)
+        await showCreateError(
+          result.replayed === true || result.outcomeUnknown === true,
+          result.error
+        )
         return
       }
       outcome = 'created'
-      if (presenting()) {
+      if (presenting() && (!sent || folder)) {
         triggerSuccess()
       }
-      const { setupTrustMismatch: mismatch, ...made } = result
-      // A linked task's link waits in the chat's composer, as an agent's own launch drafts it.
-      const draft =
-        selection?.kind === 'work-item'
-          ? toTaskItem(selection.item, createRepoId).source.url?.trim()
-          : undefined
-      const created = { ...made, ...(cloud && draft ? { draft } : {}) }
+      const { setupTrustMismatch: mismatch, promptNotSent, promptUnconfirmed, ...made } = result
+      const kept = promptNotSent
+        ? await keepUnsentPrompt(args.hostId, made, prompt && promptNotSent)
+        : { started: made, handedOver: !promptUnconfirmed }
+      const created: CreatedWorkspace = {
+        ...kept.started,
+        ...(cloud ? { task: cloudTask(selection, createRepoId, typed) } : {})
+      }
+      if (sent) {
+        const said = await finishSent(sent, created, !!mismatch, !!prompt && !kept.handedOver)
+        args.onCreated(created.worktreeId, created.name, createdWorkspaceWarning(said))
+        return
+      }
+      const draftWarning = cloud
+        ? undefined
+        : await args.settleDraft(kept.handedOver && !!prompt, true)
+      if (draftWarning) {
+        created.warning = [created.warning, draftWarning].filter(Boolean).join(' ')
+      }
       if (mismatch) {
         // The host skipped setup because the created branch's differs from what was approved.
         setupTrust.ask({
@@ -348,7 +449,7 @@ export function useNewWorkspaceCreateSubmit(args: {
       await open(created)
     } catch (error) {
       // A lost create reply may still have created it; an earlier read's can't have.
-      showCreateError(
+      await showCreateError(
         createRequested && isRpcDeliveryUnknown(error),
         createCopy.createWorkspaceErrorMessage(error)
       )

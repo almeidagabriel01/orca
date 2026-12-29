@@ -295,11 +295,11 @@ export function createProviderAccountServices(
   rateLimits.setClaudeOAuthUsageEnabledResolver(() => store.getSettings().claudeOAuthUsageEnabled)
   installStatusBarUsagePolicySync(store, rateLimits, options.statusBarVisibility)
   rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
-  rateLimits.setInactiveClaudeAccountsResolver(() =>
-    inactiveClaudeUsageAccounts(store.getSettings())
+  rateLimits.setInactiveClaudeAccountsResolver((shown) =>
+    inactiveClaudeUsageAccounts(store.getSettings(), shown)
   )
-  rateLimits.setInactiveCodexAccountsResolver(() =>
-    resolveInactiveCodexAccounts(store.getSettings(), (account) =>
+  rateLimits.setInactiveCodexAccountsResolver((shown) =>
+    resolveInactiveCodexAccounts(store.getSettings(), shown, (account) =>
       codexRuntimeHome.resolveCodexManagedAccountHomeForInactiveFetch(account)
     )
   )

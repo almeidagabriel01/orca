@@ -1,3 +1,4 @@
+import { readWholeAgentSessionFailureFact } from '../../../../../src/shared/agent-session/failures/agent-session-failure'
 import { agentJournalSubmissionKey } from '../../../../../src/shared/agent-session/journal/agent-session-journal-item-key'
 import {
   agentSessionWriteNoticeNeedsHostUpdate,
@@ -38,12 +39,17 @@ export function mobileNativeChatUnsentNotices(
   const texts = new Map<string, string>()
   const hostUpdates = new Set<string>()
   for (const submission of rejected) {
+    const target = submission.targetSelection?.agent
+    const rejectionAgentName =
+      readWholeAgentSessionFailureFact(submission.rejection)?.kind === 'attachmentInvalid' && target
+        ? (tuiAgentDisplayName(target) ?? target)
+        : agentName
     const key = agentJournalSubmissionKey(submission.clientMessageId)
     const rowAgent = rowAgents.get(key) ?? agent
     const agentName = rowAgent ? (tuiAgentDisplayName(rowAgent) ?? rowAgent) : undefined
     const parts = structuredAgentSessionRecordedRejectionParts(
       submission,
-      { agentName },
+      { agentName: rejectionAgentName },
       startFailures
     )
     texts.set(key, mobileAgentSessionWriteNoticeText(parts, t, hostUpdate))

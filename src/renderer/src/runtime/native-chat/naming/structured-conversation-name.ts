@@ -31,6 +31,7 @@ import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/ru
 import { resolvePreWorkChatTabPresentation } from '../../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
 import {
   readNativeChatComposerDraft,
+  readNativeChatComposerTargetSelection,
   setNativeChatComposerTargetSelection,
   subscribeToNativeChatComposerDraft
 } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
@@ -220,7 +221,7 @@ export function useStructuredChatTabPreWorkStagedAgent(
     subscribeDraft,
     () =>
       scopeKey && hostState !== null
-        ? readNativeChatComposerDraft(scopeKey).targetSelection
+        ? readNativeChatComposerTargetSelection(scopeKey, owner)
         : undefined,
     () => undefined
   )

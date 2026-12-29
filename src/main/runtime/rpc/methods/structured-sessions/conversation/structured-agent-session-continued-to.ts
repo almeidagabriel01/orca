@@ -9,7 +9,7 @@ export const STRUCTURED_AGENT_SESSION_CONTINUED_TO_METHODS = [
     name: 'agentSession.markContinuedTo',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'refused', teammate: { class: 'scoped', hostWindow: 'none', member: false } },
     params: MarkContinuedToParams,
     handler: async (params, ctx) => {
       const host = await requireInstalledStructuredHost(ctx, params.sessionId)

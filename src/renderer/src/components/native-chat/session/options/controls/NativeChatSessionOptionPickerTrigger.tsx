@@ -47,7 +47,7 @@ export function NativeChatSessionOptionPickerTrigger({
           <Button
             ref={triggerRef}
             type="button"
-            variant={account ? 'ghost-disclosure' : 'ghost'}
+            variant={account ? 'ghost-disclosure' : 'chat-ghost'}
             size="xs"
             aria-label={
               account

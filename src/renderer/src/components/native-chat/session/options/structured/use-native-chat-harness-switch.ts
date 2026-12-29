@@ -1,4 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
+import { toast } from 'sonner'
+import type { AgentSessionWriteFailure } from '#shared/agent-session/failures/agent-session-write-failure'
+import { translate } from '@/i18n/i18n'
+import { agentSessionWriteFailureText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { rememberChosenModel } from '@/lib/agent-session/options/native-chat-session-option-settings-write'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
@@ -9,7 +22,6 @@ import {
 } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import { AGENT_SESSION_STAGED_TARGET_SELECTION_CAPABILITY } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useTargetAccountLock } from './native-chat-account-lock'
-import type { NativeChatComposerTargetSelection } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
 import { useHarnessSwitchAvailability } from './use-harness-switch-availability'
 import type { NativeChatHarnessSwitchControl } from './native-chat-harness-switch-control'
 import {
@@ -20,8 +32,10 @@ import {
   type OptimisticHarnessSwitchState
 } from './native-chat-harness-switch-rpc'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { NativeChatComposerTargetSelection } from '@/store/native-chat/drafts/native-chat-composer-draft-storage'
 import {
   readNativeChatComposerDraft,
+  readNativeChatComposerTargetSelection,
   setNativeChatComposerTargetSelection,
   subscribeToNativeChatComposerDraft
 } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
@@ -32,6 +46,116 @@ import {
 } from '../../../../../../../shared/agent-session/view/structured-agent-session-queued-cards'
 
 export type { NativeChatHarnessSwitchControl }
+
+function switchFailureText(clearing: boolean, failure?: AgentSessionWriteFailure): string {
+  if (clearing) {
+    return failure?.kind === 'unconfirmed'
+      ? translate(
+          'components.native-chat.harnessSwitch.clearUnconfirmed',
+          "Orca couldn't confirm the pending agent switch was cleared. Check the chat."
+        )
+      : translate(
+          'components.native-chat.harnessSwitch.clearFailed',
+          "The pending agent switch wasn't cleared."
+        )
+  }
+  return failure
+    ? agentSessionWriteFailureText(failure, 'option')
+    : translate(
+        'components.native-chat.harnessSwitch.saveFailed',
+        "Couldn't save the agent switch. Try again."
+      )
+}
+
+type DraftPick = ReturnType<typeof readNativeChatComposerTargetSelection>
+
+// Newer requests may still hold a rejected or cleared pick as their rollback target.
+const discardedPicks = new WeakMap<NonNullable<DraftPick>, DraftPick>()
+
+function retainedPick(pick: DraftPick): DraftPick {
+  let current = pick
+  while (current && discardedPicks.has(current)) {
+    current = discardedPicks.get(current)
+  }
+  return current
+}
+
+function discardPick(scopeKey: string, rejected: DraftPick, previous?: DraftPick): void {
+  if (rejected) {
+    if (discardedPicks.has(rejected)) {
+      return
+    }
+    discardedPicks.set(rejected, previous)
+  }
+  if (readNativeChatComposerDraft(scopeKey).targetSelection === rejected) {
+    setNativeChatComposerTargetSelection(scopeKey, retainedPick(previous))
+  }
+}
+
+function confirmClear(scopeKey: string, hostId: string, previous: DraftPick): void {
+  const cleared = retainedPick(previous)
+  if (cleared && (!cleared.pickedOnHost || cleared.pickedOnHost === hostId)) {
+    discardPick(scopeKey, cleared)
+  }
+}
+
+function useHarnessSwitchRequests(scopeKey: string, hostId: string, activeAgent: string) {
+  const requests = useRef({ scopeKey, hostId, activeAgent, latest: 0, lastClear: 0 })
+  const mounted = useRef(false)
+  const failureToast = useRef<string | number | null>(null)
+  const clearFailure = useCallback(() => {
+    if (failureToast.current !== null) {
+      toast.dismiss(failureToast.current)
+      failureToast.current = null
+    }
+  }, [])
+  useLayoutEffect(() => {
+    mounted.current = true
+    // Activity reconnects effects when the same chat is shown again.
+    const previous = requests.current
+    if (
+      previous.scopeKey !== scopeKey ||
+      previous.hostId !== hostId ||
+      previous.activeAgent !== activeAgent
+    ) {
+      requests.current = {
+        scopeKey,
+        hostId,
+        activeAgent,
+        latest: previous.latest + 1,
+        lastClear: 0
+      }
+    }
+    return () => {
+      mounted.current = false
+      clearFailure()
+    }
+  }, [scopeKey, hostId, activeAgent, clearFailure])
+  const beginSwitch = useCallback(
+    (agent: string, hasPick: boolean) => {
+      clearFailure()
+      return (failure?: AgentSessionWriteFailure) => {
+        // A live setting write also clears the host pick, even when nothing is staged.
+        if (mounted.current && (agent !== activeAgent || hasPick)) {
+          failureToast.current = toast.error(switchFailureText(agent === activeAgent, failure))
+        }
+        return false
+      }
+    },
+    [activeAgent, clearFailure]
+  )
+  const trackRequest = useCallback((clearing: boolean) => {
+    const seq = ++requests.current.latest
+    if (clearing) {
+      requests.current.lastClear = seq
+    }
+    return {
+      isLatest: () => requests.current.latest === seq,
+      isLastClear: () => requests.current.lastClear === seq
+    }
+  }, [])
+  return { trackRequest, beginSwitch }
+}
 
 export function useNativeChatHarnessSwitch(args: {
   sessionId: string
@@ -67,6 +191,7 @@ export function useNativeChatHarnessSwitch(args: {
   const accountLock = useTargetAccountLock(target)
   // Why the draft: the pick must outlive remounts and restarts until a send carries it.
   const scopeKey = structuredAgentSessionDraftScopeKey(sessionId)
+  const hostId = getRuntimeTargetHostId(target)
   // Unreleased or unsupported, nothing reads a pick, so typing never wakes this hook.
   const watchesPick = supported && released
   const subscribe = useCallback(
@@ -75,32 +200,28 @@ export function useNativeChatHarnessSwitch(args: {
     [scopeKey, watchesPick]
   )
   const picked = useSyncExternalStore(subscribe, () =>
-    watchesPick ? readNativeChatComposerDraft(scopeKey).targetSelection : undefined
+    watchesPick ? readNativeChatComposerTargetSelection(scopeKey, hostId) : undefined
   )
 
   const [optimistic, setOptimistic] = useState<OptimisticHarnessSwitchState | null>(null)
-  const requestSeqRef = useRef(0)
-  const activeScopeRef = useRef(scopeKey)
+  const { trackRequest, beginSwitch } = useHarnessSwitchRequests(scopeKey, hostId, activeAgent)
   const latestHostStagedRef = useRef(stagedTargetSelection)
-  useEffect(() => {
-    activeScopeRef.current = scopeKey
-    requestSeqRef.current += 1
-  }, [scopeKey])
-  useEffect(() => {
-    latestHostStagedRef.current = stagedTargetSelection
-  }, [stagedTargetSelection])
   const optimisticValid =
     optimistic !== null &&
     optimistic.scopeKey === scopeKey &&
+    optimistic.hostId === hostId &&
     optimistic.fromAgent === activeAgent &&
     (optimistic.pending ||
       structuredTargetSelectionsEqual(
         stagedTargetSelection ?? undefined,
         optimistic.settledHostBaseline ?? undefined
       ))
-  if (optimistic !== null && !optimisticValid) {
-    setOptimistic(null)
-  }
+  useEffect(() => {
+    latestHostStagedRef.current = stagedTargetSelection
+    if (optimistic && !optimisticValid) {
+      setOptimistic(null)
+    }
+  }, [stagedTargetSelection, optimistic, optimisticValid])
   const activeOptimistic = optimisticValid ? optimistic : null
 
   useEffect(() => {
@@ -145,16 +266,25 @@ export function useNativeChatHarnessSwitch(args: {
       accountLock
     ]
   )
-
+  const clearingPick = activeOptimistic?.clearingPick
+  const hasPick = Boolean(current || clearingPick)
   const stage = useCallback(
-    async (pick: NativeChatComposerTargetSelection | undefined): Promise<boolean> => {
+    async (
+      pick: NativeChatComposerTargetSelection | undefined,
+      confirmedHomeSwitch?: boolean,
+      announceFailure = true
+    ): Promise<boolean> => {
+      const announce = beginSwitch(pick?.agent ?? activeAgent, hasPick)
+      const refuse: typeof announce = announceFailure ? announce : () => false
       if (!transportEnabled || !isAgentSessionProviderSwitchReleased()) {
-        return false
+        return refuse()
       }
       const previousPicked = readNativeChatComposerDraft(scopeKey).targetSelection
-      const nextDraft = pick && { ...pick, pickedFromAgent: activeAgent }
-      if (!setNativeChatComposerTargetSelection(scopeKey, nextDraft)) {
-        return false
+      const nextDraft = pick && { ...pick, pickedOnHost: hostId, pickedFromAgent: activeAgent }
+      const clearingOtherHost =
+        !nextDraft && previousPicked && !readNativeChatComposerTargetSelection(scopeKey, hostId)
+      if (!clearingOtherHost && !setNativeChatComposerTargetSelection(scopeKey, nextDraft)) {
+        return refuse()
       }
       const remember = () => {
         if (pick && pick.agent !== activeAgent) {
@@ -165,28 +295,52 @@ export function useNativeChatHarnessSwitch(args: {
         remember()
         return true
       }
-      const seq = ++requestSeqRef.current
-      const callScope = scopeKey
-      setOptimistic({
-        scopeKey: callScope,
+      const request = trackRequest(!nextDraft)
+      const pendingSwitch = {
+        scopeKey,
+        hostId,
         fromAgent: activeAgent,
         target: nextDraft ?? null,
         pending: true
-      })
-      const nextTargetSelection = pick ? sendableTargetSelection(pick) : null
-      const accepted = await setStructuredSessionStagedTarget({
-        target,
-        sessionId,
-        fence,
-        targetSelection: nextTargetSelection
-      })
-      if (requestSeqRef.current !== seq || activeScopeRef.current !== callScope) {
-        return accepted
       }
-      if (!accepted) {
+      const nextTargetSelection = nextDraft
+        ? {
+            ...sendableTargetSelection(nextDraft),
+            ...(confirmedHomeSwitch && { confirmedHomeSwitch })
+          }
+        : null
+      // Consecutive live choices can wait for the same clear. Only the latest applies.
+      const sharedClear =
+        !nextDraft && !previousPicked && clearingPick?.fence === fence ? clearingPick : undefined
+      const result =
+        sharedClear?.result ??
+        setStructuredSessionStagedTarget({
+          target,
+          sessionId,
+          fence,
+          targetSelection: nextTargetSelection
+        })
+      const previous = previousPicked ?? clearingPick?.previous
+      setOptimistic(
+        !nextDraft && hasPick
+          ? { ...pendingSwitch, clearingPick: { previous, fence, result } }
+          : pendingSwitch
+      )
+      const failure = await result
+      const latest = request.isLatest()
+      // A rejected pick can still own the draft after navigation. An empty draft has no such identity.
+      if (failure && (latest || nextDraft)) {
+        discardPick(scopeKey, nextDraft, previous)
+      } else if (!failure && !nextDraft && !clearingOtherHost) {
+        confirmClear(scopeKey, hostId, previous)
+      }
+      if (!latest) {
+        // A new agent pick supersedes the stage, but only a newer clear replaces the live options.
+        return !failure && request.isLastClear()
+      }
+      if (failure) {
         setOptimistic(null)
-        setNativeChatComposerTargetSelection(callScope, previousPicked)
-        return false
+        return refuse(failure)
       }
       remember()
       const hostNow = latestHostStagedRef.current
@@ -195,23 +349,35 @@ export function useNativeChatHarnessSwitch(args: {
           structuredTargetSelectionsEqual(hostNow ?? undefined, nextTargetSelection ?? undefined)
           ? null
           : {
-              scopeKey: callScope,
-              fromAgent: activeAgent,
-              target: nextDraft ?? null,
+              ...pendingSwitch,
               pending: false,
               settledHostBaseline: hostNow ?? null
             }
       )
       return true
     },
-    [activeAgent, fence, scopeKey, sessionId, stagedTargetSupported, target, transportEnabled]
+    [
+      activeAgent,
+      beginSwitch,
+      clearingPick,
+      fence,
+      hasPick,
+      hostId,
+      trackRequest,
+      scopeKey,
+      sessionId,
+      stagedTargetSupported,
+      target,
+      transportEnabled
+    ]
   )
 
   const switchTo = useCallback(
     async (
       agent: string,
       options?: Readonly<Record<string, string>>,
-      modelLabel?: string
+      modelLabel?: string,
+      confirmedHomeSwitch?: boolean
     ): Promise<boolean> => {
       if (unavailable) {
         return agent === activeAgent
@@ -226,19 +392,29 @@ export function useNativeChatHarnessSwitch(args: {
               ...(options ? { options } : {}),
               ...(modelLabel ? { modelLabel } : {}),
               ...(accountChoice ? { accountChoice } : {})
-            }
+            },
+        confirmedHomeSwitch
       )
     },
     [activeAgent, current, stage, unavailable]
   )
   const chooseAccount = useCallback(
-    async (agent: string, accountChoice: string): Promise<boolean> => {
+    async (
+      agent: string,
+      accountChoice: string,
+      confirmedHomeSwitch?: boolean
+    ): Promise<boolean> => {
       const kept = current?.agent === agent ? current : undefined
-      return stage({
-        ...(kept ? sendableTargetSelection(kept) : { agent }),
-        ...(kept?.modelLabel ? { modelLabel: kept.modelLabel } : {}),
-        accountChoice
-      })
+      return stage(
+        {
+          ...(kept ? sendableTargetSelection(kept) : { agent }),
+          ...(kept?.modelLabel ? { modelLabel: kept.modelLabel } : {}),
+          accountChoice
+        },
+        confirmedHomeSwitch,
+        // The account menu tells its own failure.
+        false
+      )
     },
     [current, stage]
   )
@@ -262,6 +438,7 @@ export function useNativeChatHarnessSwitch(args: {
     if (!supported) {
       return null
     }
+    const sendReleased = transportEnabled && released
     return {
       activeAgent,
       pendingSwitch: current
@@ -272,12 +449,13 @@ export function useNativeChatHarnessSwitch(args: {
         : null,
       queuedSwitch: queuedSwitchAgent ? { agent: queuedSwitchAgent } : null,
       selectedAgent: current?.agent ?? activeAgent,
+      clearingPick: Boolean(clearingPick),
       switching: false,
       ...chat,
       switchTo,
       chooseAccount: accountLock() ? undefined : chooseAccount,
       accountLock,
-      ...(transportEnabled && released
+      ...(sendReleased
         ? {
             targetSelection: current ? sendableTargetSelection(current) : { agent: activeAgent }
           }
@@ -299,6 +477,7 @@ export function useNativeChatHarnessSwitch(args: {
     supported,
     released,
     activeAgent,
+    clearingPick,
     current,
     queuedSwitchAgent,
     target,

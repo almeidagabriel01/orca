@@ -6,6 +6,7 @@ import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { useProviderAccountList } from '@/runtime/provider-accounts/observations/use-provider-account-list'
 import { providerChatAccountControl } from './ProviderAccountChatButton'
 import React, { useCallback, useState } from 'react'
+import { Collapse } from '@/components/ui/collapse'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { emptyClaudeAccountsState } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
@@ -379,22 +380,22 @@ export function ClaudeSwitcherForOwner({
       {/* Why: only a chat's picker lists accounts, once known: an empty roster claims "System default". */}
       {!chatAction ? (
         <AccountManageLink onOpenSettings={openAccountSettings} />
-      ) : rosterKnown ? (
-        <AccountSwitchSection
-          heading={t('auto.components.status.bar.AccountSwitchList.accounts', 'Accounts')}
-          targets={selectedGroup?.targets ?? []}
-          panelShowsActiveAccount={panelShowsActiveAccount}
-          onOpenSettings={openAccountSettings}
-        >
-          {rows.filter((row) => !signedOutRowSet.has(row)).map(renderRow)}
-          {signedOutRows.length > 0 ? (
-            <>
+      ) : (
+        <Collapse open={rosterKnown}>
+          <AccountSwitchSection
+            heading={t('auto.components.status.bar.AccountSwitchList.accounts', 'Accounts')}
+            targets={selectedGroup?.targets ?? []}
+            panelShowsActiveAccount={panelShowsActiveAccount}
+            onOpenSettings={openAccountSettings}
+          >
+            {rows.filter((row) => !signedOutRowSet.has(row)).map(renderRow)}
+            <Collapse open={signedOutRows.length > 0}>
               <AccountSwitchSignedOutHeading />
               {signedOutRows.map(renderRow)}
-            </>
-          ) : null}
-        </AccountSwitchSection>
-      ) : null}
+            </Collapse>
+          </AccountSwitchSection>
+        </Collapse>
+      )}
     </ProviderDetailsMenu>
   )
 }

@@ -109,11 +109,11 @@ export function createSupportFollowsHostSetting(
 
 /** This host's resolved preference; session audience remains independent of new launches. */
 export function isStructuredNativeChatDefaultFor(
-  runtime: Parameters<typeof readAgentLaunchModeSettings>[0],
+  host: Parameters<typeof readAgentLaunchModeSettings>[0],
   agent: string,
   project?: Parameters<typeof readAgentLaunchModeSettings>[2]
 ): boolean {
-  return nativeChatPreferenceFor(readAgentLaunchModeSettings(runtime, undefined, project), agent)
+  return nativeChatPreferenceFor(readAgentLaunchModeSettings(host, undefined, project), agent)
 }
 
 export function clientRequestsCommands(ctx: Pick<RpcContext, 'clientCapabilities'>): boolean {

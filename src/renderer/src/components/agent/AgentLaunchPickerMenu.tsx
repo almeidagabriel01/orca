@@ -15,11 +15,15 @@ import { agentPickerBlankTerminalMatches } from '@/lib/agent-catalog/agent-picke
 import { useOpeningFocusRing } from '@/lib/keyboard/use-opening-focus-ring'
 import { AgentDefaultContextMenu } from './agent-combobox-items'
 import { AgentPickerResultsScroller } from './AgentPickerResultsScroller'
-import { AgentPickerMenuRow, type AgentPickerMenuLaunch } from './AgentLaunchPickerMenuRow'
+import {
+  AgentPickerMenuRow,
+  type AgentPickerActiveSetup,
+  type AgentPickerMenuLaunch
+} from './AgentLaunchPickerMenuRow'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { choiceMatches, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useTranslate } from '@/i18n/use-translate'
-import { retireAgentPickerDrafts, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
+import { retireAgentPickerDrafts } from './AgentLaunchSetupButton'
 import { isNineRouterAccount, type PickerAccount } from './launch-menu/new-tab-account-rows'
 import {
   NINE_ROUTER_CLAUDE_AGENT,
@@ -76,6 +80,7 @@ export function AgentLaunchPickerMenu({
   agent,
   hideSearch,
   initialQuery = '',
+  onQueryChange,
   searchInputRef,
   onSelectAgent,
   defaultAgent,
@@ -102,6 +107,7 @@ export function AgentLaunchPickerMenu({
   hideSearch?: boolean
   /** Seeds the search field; read once when the menu mounts. */
   initialQuery?: string
+  onQueryChange?: (query: string) => void
   /** A supplied ref gives the owning popup control of initial focus. */
   searchInputRef?: Ref<HTMLInputElement>
   onSelectAgent?: (agent: AgentPickerEntry['agent']) => void
@@ -125,12 +131,7 @@ export function AgentLaunchPickerMenu({
   const [searchFocused, setSearchFocused] = useState(false)
   // The search always opens focused, by autoFocus or by the owning popup.
   const focusRing = useOpeningFocusRing(true)
-  const [activeSetup, setActiveSetup] = useState<{
-    id: string
-    agent: AgentPickerEntry['agent']
-    preset?: AgentPickerSetupIdentity
-    label: string
-  } | null>(null)
+  const [activeSetup, setActiveSetup] = useState<AgentPickerActiveSetup | null>(null)
   const openSetup = activeSetup?.id ?? null
   const root = useRef<HTMLDivElement>(null)
   const focusSearch = useCallback(() => {
@@ -227,7 +228,10 @@ export function AgentLaunchPickerMenu({
                 ? searchAgentsLabel
                 : t('agentPicker.searchAllModelsAndAgents', 'Search all models and agents')
             }
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              onQueryChange?.(event.target.value)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 return

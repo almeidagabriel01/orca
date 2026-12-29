@@ -13,7 +13,7 @@ import { readAgentLaunchModeSettings } from './agent-launch-mode-settings'
 /** The same preflight is used for admission and execution, before workspace creation. */
 export function decideAgentLaunchIntentMode(execution: {
   intent: AgentLaunchIntent
-  runtime: Parameters<typeof readAgentLaunchModeSettings>[0]
+  runtime: { parts: { host: Parameters<typeof readAgentLaunchModeSettings>[0] } }
   /** The target's project; absent follows the host's settings alone. */
   project?: Parameters<typeof readAgentLaunchModeSettings>[2]
   terminalOnly?: boolean
@@ -34,7 +34,7 @@ export function decideAgentLaunchIntentMode(execution: {
     },
     settings: execution.terminalOnly
       ? undefined
-      : readAgentLaunchModeSettings(runtime, intent, execution.project),
+      : readAgentLaunchModeSettings(runtime.parts.host, intent, execution.project),
     ...(execution.terminalOnly ? { terminalOnly: true } : {}),
     ...(intent.surface ? { surface: intent.surface } : {}),
     vocabulary: execution.vocabulary ?? DEFAULT_LAUNCH_VOCABULARY

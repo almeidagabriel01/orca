@@ -40,9 +40,9 @@ import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
   useServerSettingValue,
-  useSettingsHostLabel,
-  type HostSettingsReply
+  useSettingsHostLabel
 } from '../../host-scope/use-host-setting'
+import type { HostSettingsReply } from '#shared/rpc-contract/client-ui/client-settings-rpc-results'
 import { rememberHostEmptyWorkspaceSettings } from '@/lib/workspace/activation/initial-surface/host-empty-workspace-settings'
 
 const MENU_ICONS: Record<EmptyWorkspaceMenuSurface, LucideIcon> = {

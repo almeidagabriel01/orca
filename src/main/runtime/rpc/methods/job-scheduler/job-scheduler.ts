@@ -9,9 +9,9 @@ import {
   type JobSchedulerHost
 } from '../../../../job-scheduler/job-scheduler-service'
 
-const scheduler = (ctx: { runtime: { requireStore: () => unknown } }) =>
+const scheduler = (ctx: { runtime: { parts: { host: { requireStore: () => unknown } } } }) =>
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the runtime store is the persistence Store, which implements these members.
-  getJobScheduler(ctx.runtime.requireStore() as JobSchedulerHost)
+  getJobScheduler(ctx.runtime.parts.host.requireStore() as JobSchedulerHost)
 
 export const JOB_SCHEDULER_METHODS = [
   defineMethod({

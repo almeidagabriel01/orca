@@ -100,7 +100,7 @@ async function start(scenario: Start) {
     )
   })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the reads worker and chat seeding make.
-  vi.spyOn(runtime, 'requireStore').mockReturnValue({
+  vi.spyOn(runtime.parts.host, 'requireStore').mockReturnValue({
     getSettings: () => ({ nativeChatProviders: { claude: true, antigravity: true } }),
     getRepo: (id: string) =>
       id === 'repo' ? workerProject : id === 'chat' ? projectOn(scenario.chatProject) : undefined

@@ -13,7 +13,6 @@ import { readAgentLaunchModeSettings } from '../../../../../agent-launch/agent-l
 import type { AgentLaunchModeReceipt } from '../../../../../../shared/agent-launch/contracts/agent-launch-intent'
 import type { AgentLaunchSurface } from '#shared/agent-launch/contracts/agent-launch-surface'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
-import type { CreateSupportRuntime } from '../../../../../agent-launch/agent-launch-support-place'
 
 type WorkerStartModeReceipt = AgentLaunchModeReceipt
 
@@ -53,7 +52,7 @@ export function decideWorkerStartMode(args: {
 }
 
 export async function resolveWorkerStartModeOnHost(
-  runtime: CreateSupportRuntime,
+  runtime: Parameters<typeof resolveAgentLaunchModeOnHost>[0],
   mode: WorkerStartModeReceipt,
   place: AgentLaunchSupportPlace | undefined,
   agent: TuiAgent | undefined
@@ -69,8 +68,8 @@ export function downgradeWorkerStartModeForHost(
 }
 
 export function readWorkerStartModeSettings(
-  runtime: Parameters<typeof readAgentLaunchModeSettings>[0],
+  host: Parameters<typeof readAgentLaunchModeSettings>[0],
   project?: Parameters<typeof readAgentLaunchModeSettings>[2]
 ): AgentLaunchModeSettings | null {
-  return readAgentLaunchModeSettings(runtime, undefined, project)
+  return readAgentLaunchModeSettings(host, undefined, project)
 }

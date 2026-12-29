@@ -16,8 +16,8 @@ import {
 } from '../../../agent-session/launch/structured-agent-launch-support'
 
 type SwitchReadinessRuntime = {
-  requireStore(): { getSettings(): LaunchEnvironmentSettings }
   parts: {
+    host: { requireStore(): { getSettings(): LaunchEnvironmentSettings } }
     commands: {
       resolveRuntimeFileTarget(worktree: string): Promise<{ worktree: { path: string } }>
     }
@@ -49,7 +49,7 @@ export async function checkSwitchAgentReadiness(
       .resolveRuntimeFileTarget(record.location.workspaceId)
       .then((target) => target.worktree.path, homedir)
   try {
-    const release = await observeStructuredAgentLaunch(targetAgent, cwd, runtime, true)
+    const release = await observeStructuredAgentLaunch(targetAgent, cwd, runtime.parts.host, true)
     if (release?.status === 'missing') {
       return {
         ok: false,
@@ -90,7 +90,7 @@ export async function checkSwitchAgentReadiness(
     }
     throw error
   }
-  const settings = runtime.requireStore().getSettings()
+  const settings = runtime.parts.host.requireStore().getSettings()
   if (targetAgent === 'antigravity' && antigravityChatRunsOnAgyHome(settings.antigravityChatAuth)) {
     const env = await resolveHostStructuredAgentLaunchEnvironment('antigravity', settings)
     const homePath = env.HOME ?? env.USERPROFILE ?? homedir()

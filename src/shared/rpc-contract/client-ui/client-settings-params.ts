@@ -49,7 +49,7 @@ export const NativeChatSessionOptionPick = lazyZodSchema(() =>
     z
       .object({
         ...NativeChatSessionOptionPickBase,
-        optionId: z.enum(['fastMode', 'thinking']),
+        optionId: z.enum(['fastMode', 'ultracode', 'thinking']),
         value: z.boolean()
       })
       .strict()

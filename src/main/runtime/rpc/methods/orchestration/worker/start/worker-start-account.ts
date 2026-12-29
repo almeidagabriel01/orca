@@ -30,7 +30,7 @@ import type { OrcaRuntimeService } from '../../../../../orca-runtime'
 /** A runtime with no store launches nothing, so it has no account to hand on. */
 function optionalStore(runtime: OrcaRuntimeService) {
   try {
-    return runtime.requireStore()
+    return runtime.parts.host.requireStore()
   } catch {
     return undefined
   }

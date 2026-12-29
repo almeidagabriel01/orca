@@ -15,17 +15,19 @@ vi.mock('../../../../antigravity/login/agy-credential-presence', () => ({
 import { checkSwitchAgentReadiness } from './structured-agent-session-switch-readiness'
 
 const runtime: Parameters<typeof checkSwitchAgentReadiness>[0] = {
-  requireStore: () => ({
-    getSettings: () => ({
-      agentDefaultEnv: {},
-      nativeChatInheritShellEnvironment: true,
-      nativeChatShellEnvironmentVariables: [],
-      httpProxyUrl: '',
-      httpProxyBypassRules: '',
-      agentLaunchDefaults: {}
-    })
-  }),
   parts: {
+    host: {
+      requireStore: () => ({
+        getSettings: () => ({
+          agentDefaultEnv: {},
+          nativeChatInheritShellEnvironment: true,
+          nativeChatShellEnvironmentVariables: [],
+          httpProxyUrl: '',
+          httpProxyBypassRules: '',
+          agentLaunchDefaults: {}
+        })
+      })
+    },
     commands: { resolveRuntimeFileTarget: async () => ({ worktree: { path: '/tmp/ws' } }) }
   }
 }

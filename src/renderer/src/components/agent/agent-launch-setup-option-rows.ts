@@ -9,7 +9,9 @@ import {
 import { isNineRouterAgent } from '#shared/nine-router/nine-router-contract'
 import { textActionArgumentsOwnEffort } from '../../../../shared/agent-launch/picker/agent-launch-picker-text-action'
 import { argumentsOwnedRow, textEffortDefaultChoice } from './agent-launch-setup-row-parts'
+import { ULTRACODE_EFFORT } from '#shared/native-chat/input/session-options/native-chat-effort-levels'
 import { withLaunchEffortDefault } from './agent-launch-setup-default-effort'
+import { terminalIgnoresEffort } from './agent-model-start-detail'
 import { translate } from '@/i18n/i18n'
 import { sayAgentSessionFailureTranslated } from '@/lib/agent-session/failure-text/agent-session-failure-words-text'
 import type { Translate } from '@/i18n/use-translate'
@@ -36,8 +38,11 @@ type AgentLaunchSetupOptionRowsInput = {
   defaultsPending: boolean | undefined
   disabled: boolean | undefined
   argumentsKnown: boolean
-  effortDefault?: boolean
+  effortDefault?: EffortDefaultStop
 }
+
+/** Whether the levels lead with Default: always, never, or only where the model's own level is not known. */
+export type EffortDefaultStop = boolean | 'unless-known'
 
 export function agentLaunchSetupOptionRows(
   {
@@ -64,7 +69,15 @@ export function agentLaunchSetupOptionRows(
     ...(currentModel ? { model: currentModel } : {}),
     ...argumentsView.choices.options
   }).descriptors.find((row) => row.id === 'effort')
-  const sharedEffort = agentPickerUsesComposerModelMenu(entry, draft.surface) ? effort : undefined
+  const sharedEffort =
+    agentPickerUsesComposerModelMenu(entry, draft.surface) &&
+    !(
+      draft.surface === 'terminal' &&
+      !entry.textGeneration &&
+      terminalIgnoresEffort(entry, currentModel)
+    )
+      ? effort
+      : undefined
   const rows: SessionOptionDescriptor[] = options
     .filter((option) => !sharedEffort || option.id !== 'effort')
     .map((option) => {
@@ -74,6 +87,10 @@ export function agentLaunchSetupOptionRows(
       const liveModel = models.find((model) => model.id === currentModel)
       const current =
         argumentsView.choices.options?.[option.id] ??
+        // Settings saved before Ultracode was a choice of its own hold it as the level.
+        (option.id === 'ultracode' && argumentsView.choices.options?.effort === ULTRACODE_EFFORT
+          ? 'true'
+          : undefined) ??
         (currentModel &&
         !defaultsPending &&
         (!draft.delegated?.includes(option.id) || option.id === 'serviceTier')
@@ -149,7 +166,11 @@ export function agentLaunchSetupOptionRows(
           }
     )
   }
-  return withLaunchEffortDefault(rows, entry, draft, t, effortDefault !== false)
+  const offersDefault =
+    effortDefault === 'unless-known'
+      ? !models.find((model) => model.id === currentModel)?.defaultEffort
+      : effortDefault !== false
+  return withLaunchEffortDefault(rows, entry, draft, t, offersDefault)
 }
 
 export function agentLaunchSetupCatalogState(

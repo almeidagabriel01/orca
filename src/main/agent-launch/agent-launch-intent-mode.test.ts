@@ -7,14 +7,16 @@ import { readLaunchProject } from './agent-launch-mode-settings'
 function hostWith(global: ProjectAgentSurface, project: ProjectAgentSurface) {
   const repo = { id: 'repo-1', agentLaunchDefaults: { defaultSurface: project } }
   return {
-    requireStore: () => ({ getSettings: () => ({ agentDefaultSurface: global }) }),
     showRepo: async (selector: unknown) => {
       if (selector !== 'id:repo-1') {
         throw new Error('repo_not_found')
       }
       return repo
     },
-    parts: { catalog: { showTerminalWorkspaceLaunchScope: async () => ({ repo }) } }
+    parts: {
+      host: { requireStore: () => ({ getSettings: () => ({ agentDefaultSurface: global }) }) },
+      catalog: { showTerminalWorkspaceLaunchScope: async () => ({ repo }) }
+    }
   }
 }
 

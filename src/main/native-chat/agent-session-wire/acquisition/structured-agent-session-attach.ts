@@ -21,7 +21,6 @@ import type { AgentSessionAccountHome } from '../../../../shared/agent-session/l
 import type {
   AgentSessionExecutionLocation,
   AgentSessionLaunchArgs,
-  AgentSessionLaunchEnv,
   AgentSessionRecord
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import {
@@ -95,7 +94,6 @@ export type AgentSessionAttachAuthority = {
   handoffOperationId: string | null
   probe: AgentSessionOwnerProbe
   launchArgs?: AgentSessionLaunchArgs
-  launchEnv?: AgentSessionLaunchEnv
 }
 
 /** Exclude transient spawn/probe evidence and re-resolved defaults so unknown-outcome retries still replay. */
@@ -253,7 +251,6 @@ export function reserveRequestFor(input: {
       : {}),
     ...(params.hostTab === false ? { hostTab: false as const } : {}),
     ...(authority.launchArgs ? { launchArgs: authority.launchArgs } : {}),
-    ...(authority.launchEnv ? { launchEnv: authority.launchEnv } : {}),
     ...(authority.launchDirectory ? { launchDirectory: authority.launchDirectory } : {}),
     ...(params.adopt
       ? {

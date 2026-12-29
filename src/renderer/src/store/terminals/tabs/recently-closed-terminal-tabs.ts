@@ -1,40 +1,101 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
-import { rebasePathInsideRoot } from '../../../../../shared/file-access/cross-platform-path'
-import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { terminalTabOwnHostId } from '#shared/workspace-layout/editor-tabs/workspace-layout-tab-host'
 import {
   admitFloatingWorkspaceHost,
   floatingWorkspaceHostExecutionFacts,
   resolveFloatingWorkspaceHost
 } from '../../workspaces/floating/floating-workspace-host'
 import {
+  UNRESOLVED_OWNER_HOST_ID,
+  type ExecutionHostId
+} from '#shared/execution-host/execution-host'
+import { getPtyExecutionHost } from '#shared/terminal/pty/lifecycle/terminal-execution-host'
+import { rebasePathInsideRoot } from '../../../../../shared/file-access/cross-platform-path'
+import type { TerminalTab } from '#shared/workspace-layout/terminal-tab-types'
+import { pushRecentlyClosedTabKind } from '../../slices/tabs/recently-closed-tabs'
+import {
+  getRecentlyClosedTabPosition,
   restoreRecentlyClosedTabPosition,
   type RecentlyClosedTabPosition
 } from '../../slices/tabs/recently-closed-tab-position'
 
 /** Reopen user-closed terminals as fresh shells at original cwd, never old PTYs, scrollback or agent sessions (Ghostty semantics). */
 export type ClosedTerminalTabSnapshot = {
+  sourceTabId: string
+  order?: number
+  sourceHostId: ExecutionHostId | null
   startupCwd?: string
   shellOverride?: string
   customTitle?: string
   color?: string
   position?: RecentlyClosedTabPosition
-  /** The paired server a floating terminal ran on. */
-  hostId?: ExecutionHostId
 }
 
 const MAX_RECENT_CLOSED_TERMINAL_TABS = 10
 
-// Partial single-slice test stores can omit these maps.
-export function pushClosedTerminalTabSnapshot(
-  map: Record<string, ClosedTerminalTabSnapshot[]> | undefined,
+function closedTerminalHost(
+  state: AppState,
+  worktreeId: string,
+  tab: TerminalTab
+): ExecutionHostId | null {
+  // A paired PTY can be closed while this window has selected its local twin.
+  const ptyHost = getPtyExecutionHost(tab.ptyId)
+  if (ptyHost && ptyHost !== 'foreign') {
+    return ptyHost
+  }
+  const row = state.unifiedTabsByWorktree?.[worktreeId]?.find(
+    (item) => item.contentType === 'terminal' && (item.entityId === tab.id || item.id === tab.id)
+  )
+  const host = row?.executionHostId ?? getKnownExecutionHostIdForWorktree(state, worktreeId)
+  return ptyHost === 'foreign' && (!host || host === 'local') ? UNRESOLVED_OWNER_HOST_ID : host
+}
+
+export function closedTerminalTabSnapshot(
+  state: AppState,
+  worktreeId: string,
+  tab: TerminalTab,
+  sourceHostId = closedTerminalHost(state, worktreeId, tab)
+): ClosedTerminalTabSnapshot {
+  const position = getRecentlyClosedTabPosition(state, worktreeId, tab.id)
+  return {
+    sourceTabId: tab.id,
+    sourceHostId,
+    ...(tab.startupCwd ? { startupCwd: tab.startupCwd } : {}),
+    ...(tab.shellOverride ? { shellOverride: tab.shellOverride } : {}),
+    ...(tab.customTitle ? { customTitle: tab.customTitle } : {}),
+    ...(tab.color ? { color: tab.color } : {}),
+    ...(position ? { position } : {})
+  }
+}
+
+export function recordClosedTerminalTabPatch(
+  state: Pick<
+    AppState,
+    'recentlyClosedTerminalTabsByWorktree' | 'recentlyClosedTabKindsByWorktree'
+  >,
   worktreeId: string,
   snapshot: ClosedTerminalTabSnapshot
-): Record<string, ClosedTerminalTabSnapshot[]> {
+): typeof state {
+  const history = pushRecentlyClosedTabKind(
+    state.recentlyClosedTabKindsByWorktree,
+    worktreeId,
+    'terminal',
+    1,
+    snapshot.sourceHostId
+  )
+  const stack = state.recentlyClosedTerminalTabsByWorktree?.[worktreeId] ?? []
   return {
-    ...map,
-    [worktreeId]: [snapshot, ...(map?.[worktreeId] ?? [])].slice(0, MAX_RECENT_CLOSED_TERMINAL_TABS)
+    recentlyClosedTerminalTabsByWorktree: {
+      ...state.recentlyClosedTerminalTabsByWorktree,
+      [worktreeId]: [{ ...snapshot, order: history[worktreeId][0].order }, ...stack].slice(
+        0,
+        MAX_RECENT_CLOSED_TERMINAL_TABS
+      )
+    },
+    recentlyClosedTabKindsByWorktree: history
   }
 }
 
@@ -54,17 +115,9 @@ export function remapClosedTerminalTabSnapshotCwds(
 export type RecentlyClosedTerminalTabsSlice = {
   /** Newest-first snapshots of user-closed terminal tabs, per worktree. */
   recentlyClosedTerminalTabsByWorktree: Record<string, ClosedTerminalTabSnapshot[]>
-  reopenClosedTerminalTab: (worktreeId: string) => boolean
-}
-
-/** False, with a notice, while the newest closed terminal's server is unreachable: it stays closed, never local. */
-export function closedTerminalHostAdmits(state: AppState, worktreeId: string): boolean {
-  const hostId = state.recentlyClosedTerminalTabsByWorktree[worktreeId]?.[0]?.hostId
-  return (
-    !hostId ||
-    resolveFloatingWorkspaceHost(state, hostId) !== hostId ||
-    admitFloatingWorkspaceHost(state, hostId) !== null
-  )
+  /** For a user close that main carries out, which `closeTab` never sees as the user's. */
+  recordClosedTerminalTab: (worktreeId: string, snapshot: ClosedTerminalTabSnapshot) => void
+  reopenClosedTerminalTab: (worktreeId: string, order: number) => boolean
 }
 
 export const createRecentlyClosedTerminalTabsSlice: StateCreator<
@@ -75,32 +128,52 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
 > = (set, get) => ({
   recentlyClosedTerminalTabsByWorktree: {},
 
-  reopenClosedTerminalTab: (worktreeId) => {
-    // Skip local reopen for runtime-owned terminals: phantom shells race host snapshots; dispatcher falls through to browser/editor. Direct import avoids store cycle. Local/SSH are supported; remote terminal reopen remains deferred.
-    const owner = runtimeEnvironmentIdForWorkspaceOwner(get(), { workspaceId: worktreeId })
-    // Why: a twin's reopen would spawn a local shell for a tab that may have lived on the other host.
-    if (owner.kind === 'ambiguous' || owner.environmentId?.trim()) {
+  recordClosedTerminalTab: (worktreeId, snapshot) =>
+    set((s) => recordClosedTerminalTabPatch(s, worktreeId, snapshot)),
+
+  reopenClosedTerminalTab: (worktreeId, order) => {
+    const state = get()
+    const owner = runtimeEnvironmentIdForWorkspaceOwner(state, { workspaceId: worktreeId })
+    const entries = state.recentlyClosedTabKindsByWorktree[worktreeId]
+    const index =
+      entries?.findIndex((entry) => entry.kind === 'terminal' && entry.order === order) ?? -1
+    if (index < 0) {
       return false
     }
-    // Atomically pop inside set or rapid reopen gestures restore the same snapshot twice.
-    let snapshot: ClosedTerminalTabSnapshot | undefined
-    set((s) => {
-      const stack = s.recentlyClosedTerminalTabsByWorktree[worktreeId] ?? []
-      snapshot = stack[0]
-      if (!snapshot) {
-        return s
-      }
-      return {
-        recentlyClosedTerminalTabsByWorktree: {
-          ...s.recentlyClosedTerminalTabsByWorktree,
-          [worktreeId]: stack.slice(1)
-        }
-      }
+    const stack = state.recentlyClosedTerminalTabsByWorktree[worktreeId] ?? []
+    const slot = stack.findIndex((item) => item.order === order)
+    const snapshot = stack[slot]
+    // The paired server a floating terminal ran on. Unreachable: it stays closed, never local.
+    const serverId = terminalTabOwnHostId(worktreeId, snapshot?.sourceHostId ?? undefined)
+    const serverIsPaired =
+      serverId !== undefined && resolveFloatingWorkspaceHost(state, serverId) === serverId
+    if (serverId && serverIsPaired && !admitFloatingWorkspaceHost(state, serverId)) {
+      return false
+    }
+    // A drained stack or unsupported server must retire the same close from both histories.
+    set({
+      recentlyClosedTabKindsByWorktree: {
+        ...state.recentlyClosedTabKindsByWorktree,
+        [worktreeId]: entries.toSpliced(index, 1)
+      },
+      ...(snapshot
+        ? {
+            recentlyClosedTerminalTabsByWorktree: {
+              ...state.recentlyClosedTerminalTabsByWorktree,
+              [worktreeId]: stack.toSpliced(slot, 1)
+            }
+          }
+        : {})
     })
     // An unpaired server's terminal can never reopen; the next closed tab gets its turn.
     if (
       !snapshot ||
-      (snapshot.hostId && resolveFloatingWorkspaceHost(get(), snapshot.hostId) !== snapshot.hostId)
+      (serverId
+        ? !serverIsPaired
+        : owner.kind === 'ambiguous' ||
+          owner.environmentId?.trim() ||
+          (snapshot.sourceHostId &&
+            snapshot.sourceHostId !== getKnownExecutionHostIdForWorktree(state, worktreeId)))
     ) {
       return false
     }
@@ -110,7 +183,7 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
     )
     const executionFacts = floatingWorkspaceHostExecutionFacts(
       get().runtimeStatusByEnvironmentId,
-      snapshot.hostId
+      serverId
     )
     const tab = get().createTab(worktreeId, snapshot.position?.groupId, snapshot.shellOverride, {
       ...(snapshot.startupCwd ? { startupCwd: snapshot.startupCwd } : {}),

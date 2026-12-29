@@ -30,6 +30,7 @@ import { nineRouterTerminalAgent, type PickerAccount } from './new-tab-account-r
 import { selectChatHostAntigravityAccount } from '@/components/native-chat/composer/controls/native-chat-antigravity-select'
 import { AGENT_CHAT_ACCOUNT_OPTION_ID } from '#shared/agent-launch/accounts/agent-chat-account-choice'
 import {
+  startsMemberSideChat,
   botChatDefaults,
   botOfHome
 } from '../../terminal/keyboard-shortcuts/agent-tab-shortcut-launch'
@@ -104,6 +105,9 @@ export function useTabAgentMenuLaunch({
           : undefined
       if (floatingHostId === null) {
         return false
+      }
+      if (prompt === undefined && !draft?.prompt && startsMemberSideChat(worktreeId, row.agent)) {
+        return true
       }
       // 9router rows start the router agent in a terminal; only Claude's also has a chat route.
       const nineRouterAgent = nineRouterTerminalAgent(account, row.kind)

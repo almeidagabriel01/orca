@@ -20,6 +20,7 @@ export type StructuredAgentSessionRestartResumeDeps = Pick<
   | 'journalDatabase'
   | 'ephemeralSession'
   | 'workerDispatchesSettled'
+  | 'resolveWorkspacePath'
 >
 
 export type StructuredAgentSessionRestartCut = {

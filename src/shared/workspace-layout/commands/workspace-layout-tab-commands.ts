@@ -61,7 +61,8 @@ export function createTerminalTab(
   }
   const terminals = workspace.tabs.flatMap((tab) => (tab.kind === 'terminal' ? [tab] : []))
   const ordinal = getNextTerminalOrdinal(
-    terminals.map((tab) => ({ defaultTitle: tab.terminal.defaultTitle, title: '' }))
+    terminals.map((tab) => ({ defaultTitle: tab.terminal.defaultTitle, title: '' })),
+    command.usedOrdinals
   )
   const id = command.tabId ?? context.mintId()
   const leafId = command.leafId ?? context.mintLeafId()

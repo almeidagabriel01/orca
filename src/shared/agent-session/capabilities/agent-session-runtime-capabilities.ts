@@ -208,6 +208,10 @@ export const AGENT_SESSION_STAGED_TARGET_SELECTION_CAPABILITY =
 // targetSelection carries the new agent's own account; older hosts' strict params refuse it.
 export const AGENT_SESSION_TARGET_ACCOUNT_CAPABILITY = 'agent-session.target-account.v1' as const
 
+// Older hosts reject confirmation metadata on agentSession.setTargetSelection.
+export const AGENT_SESSION_CONFIRMED_HOME_SWITCH_CAPABILITY =
+  'agent-session.confirmed-home-switch.v1' as const
+
 export const AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY =
   'agent-session.picked-agent-commands.v1' as const
 
@@ -293,6 +297,7 @@ export const AGENT_SESSION_RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
           AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY,
           AGENT_SESSION_STAGED_TARGET_SELECTION_CAPABILITY,
           AGENT_SESSION_TARGET_ACCOUNT_CAPABILITY,
+          AGENT_SESSION_CONFIRMED_HOME_SWITCH_CAPABILITY,
           AGENT_SESSION_PICKED_AGENT_COMMANDS_CAPABILITY
         ]
       : []),

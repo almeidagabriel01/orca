@@ -146,9 +146,9 @@ function setup(projectAccount: string | undefined, activeAccount: string | null)
     agentLaunchDefaults: projectAccount ? { agentAccounts: { claude: projectAccount } } : undefined
   }
   const runtime = {
-    requireStore,
     showRepo: async () => repo,
     parts: {
+      host: { requireStore },
       chatHost: {
         env: {},
         structuredAccountHomes,

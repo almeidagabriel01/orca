@@ -69,9 +69,9 @@ class Harness {
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: botQuestionNotices and tellSender read only these runtime members on local run routing.
     const runtime = {
-      bots: { list: () => [] },
-      getLiveTerminalPaneKey: () => null,
       parts: {
+        bots: { records: { list: () => [] } },
+        records: { getLiveTerminalPaneKey: () => null },
         orchestration: { getOrchestrationDb: () => this.db },
         chatHost: { ensureStructuredAgentSessionHost: async () => {} },
         mail: { notifyMessageArrived: () => {} }

@@ -36,6 +36,7 @@ import {
   type StructuredAgentSessionContinuationHost,
   type StructuredAgentSessionContinuationOutcome
 } from './structured-agent-session-restart-continuation'
+import { readBackgroundStartHold } from '../../../runtime/agent-session/records/agent-session-background-start-hold'
 import { restartContinuationId } from './structured-agent-session-restart-continuation-envelope'
 import { createInterruptedContinuation } from './structured-agent-session-interrupted-continuation'
 import {
@@ -163,7 +164,14 @@ export function createStructuredAgentSessionRestartResume(
     await revealMarkers(markers)
     const { candidates: rows, superseded } = await derive(markers, 'may-be-held')
     retireSuperseded(superseded)
-    const eligible = restartActionRows(rows, deps, audience, sessionIds, automatic, recordedSince)
+    const resumable = restartActionRows(rows, deps, audience, sessionIds, automatic, recordedSince)
+    // An app start is no user action: a chat in a stopped distro keeps its offer for a click.
+    const asleep = automatic
+      ? await Promise.all(
+          resumable.map(({ sessionId }) => readBackgroundStartHold(deps, sessionId, 'restart'))
+        )
+      : []
+    const eligible = resumable.filter((_, index) => !asleep[index])
     progress.skipExcluded(sessionIds ?? [], eligible)
     if (eligible.length === 0) {
       return null

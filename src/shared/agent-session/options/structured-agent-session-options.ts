@@ -1,3 +1,4 @@
+import { cursorPickerModel } from './catalog-providers/agent-session-option-catalog-gemini-cursor'
 import type { AgentSessionOptionCatalog } from './catalog-providers/agent-session-option-catalog-types'
 import {
   discoveredModel,
@@ -65,6 +66,7 @@ export type StructuredAgentSessionOptionState = AgentSessionChildPermissionField
   permissionOwnSupported?: boolean | null
   reportedEffort?: string
   savedModelSelector?: string
+  cursorPicker?: ReturnType<typeof cursorPickerModel>
   /** The answering child's provider fallback; the model pill names it while `model` stays the selection. */
   fallbackModel?: string
   /** The host is still listing models; it only keeps a seed from settling to built-in, since controls follow their data. */
@@ -196,6 +198,7 @@ export function applyStructuredAgentSessionOptions(
     {
       ...(compatibleModel ? { model: compatibleModel } : {}),
       ...(!policyEffort && current.effort ? { effort: current.effort } : {}),
+      ...(current.ultracode !== undefined ? { ultracode: current.ultracode } : {}),
       ...(current.fastMode !== undefined ? { fastMode: current.fastMode } : {}),
       ...(current.serviceTier ? { serviceTier: current.serviceTier } : {}),
       ...(current.interactionMode ? { interactionMode: current.interactionMode } : {})
@@ -219,6 +222,7 @@ export function applyStructuredAgentSessionOptions(
     reportedEffort: state.record.agent === 'pi' ? current.reportedEffort : undefined,
     fallbackModel: compatibleAgentModel(state.record.agent, current.fallbackModel),
     savedModelSelector: current.savedModelSelector,
+    cursorPicker: state.record.agent === 'cursor' ? cursorPickerModel(result) : undefined,
     catalog: keepCatalog ? state.catalog : answeredCatalog,
     fastModeRestricted:
       installed &&

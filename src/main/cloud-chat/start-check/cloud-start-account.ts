@@ -29,13 +29,13 @@ export type CloudStartAccount = Pick<AgentSessionCloudRun, 'account' | 'accountK
 
 /** The project's account, else the one active now; it never falls back to another. */
 export async function cloudStartAccount(
-  runtime: Pick<OrcaRuntimeService, 'showRepo' | 'requireStore' | 'parts'>,
+  runtime: Pick<OrcaRuntimeService, 'showRepo' | 'parts'>,
   request: Pick<CloudStartRequest, 'repo' | 'account'>
 ): Promise<{ ok: true; account: CloudStartAccount } | { ok: false; problem: CloudStartProblem }> {
   const repo = await runtime.showRepo(request.repo)
   const router = getClaudeProfileRouter()
   await router?.envReady
-  const settings = runtime.requireStore().getSettings()
+  const settings = runtime.parts.host.requireStore().getSettings()
   const { chatHost } = runtime.parts
   const launchEnv = chatHost.structuredAgentLaunchEnv('claude-cloud', settings)
 

@@ -69,7 +69,14 @@ async function start(scenario: Start) {
     location: { ...base.location, workspaceId: 'chat::worktree' },
     ...(scenario.choice ? { accountChoice: scenario.choice } : {}),
     ...(scenario.launched
-      ? { launchedAccount: { accountId: scenario.launched, fence: 1, route: 'managed' } }
+      ? {
+          launchedAccount: {
+            accountId: scenario.launched,
+            accountHome: base.accountHome,
+            fence: 1,
+            route: 'managed' as const
+          }
+        }
       : {})
   }
   if (scenario.host) {

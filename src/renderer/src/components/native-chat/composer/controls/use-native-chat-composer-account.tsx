@@ -152,7 +152,10 @@ export function useNativeChatComposerAccount({
   ): Promise<void> => {
     if (shown === activeAgent) {
       // Back to the chat's own agent first: the account then moves the chat itself.
-      if (harnessSwitch?.pendingSwitch && !(await harnessSwitch.switchTo(shown))) {
+      if (
+        (harnessSwitch?.pendingSwitch || harnessSwitch?.clearingPick) &&
+        !(await harnessSwitch.switchTo(shown))
+      ) {
         return
       }
       const { accountSwitch } = control

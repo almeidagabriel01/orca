@@ -115,6 +115,7 @@
       "insufficientBalance": "Nicht genügend Guthaben für API-Aufrufe",
       "noBalanceReported": "Kein Guthaben gemeldet"
     },
+    "ownLogin": "Anmeldung dieses Computers",
     "hostSignIn": {
       "errors": {
         "ownerSilent": "Das Gerät, auf dem diese Anmeldung gestartet wurde, antwortet nicht mehr.",

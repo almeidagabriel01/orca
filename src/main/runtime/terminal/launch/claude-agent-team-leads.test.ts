@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from '../../orca-runtime'
+import { ClaudeAgentTeamLeads } from './claude-agent-team-leads'
 import type * as ShimEnv from './claude-agent-teams-shim-env'
 
 vi.mock('./claude-agent-teams-shim-env', async (importOriginal) => ({
@@ -62,5 +63,31 @@ describe('Claude Agent Teams leader auth', () => {
     expect(await accountEnv({ ...openedWithA, CLAUDE_CONFIG_DIR: '/pane' }, '/homes/b')).toBe(
       '/pane'
     )
+  })
+
+  // The wrong account here spends another plan's limit.
+  it("asks for the project's account when the terminal runs on it", async () => {
+    const runtime = new OrcaRuntimeService(null)
+    const pty = { ptyId: 'pty-1', worktreeId: 'repo::/work' }
+    const asked = vi.fn(async (_target?: unknown, choice?: string) => ({
+      configDir: `/homes/${choice}`,
+      provenance: `profile:${choice}`,
+      envPatch: { CLAUDE_CONFIG_DIR: `/homes/${choice}` }
+    }))
+    const leads = new ClaudeAgentTeamLeads(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the pane lookups below are read.
+      {
+        getLivePty: () => ({ pty }),
+        getPty: () => pty,
+        accountChoiceOf: () => 'project-b'
+      } as never,
+      runtime.parts.orchestration.claudeAgentTeams,
+      asked
+    )
+
+    const launch = await leads.prepareLeaderForHandle({ handle: 'term-1', prepareAuth: true })
+
+    expect(asked).toHaveBeenCalledWith(undefined, 'project-b')
+    expect(launch.env).toMatchObject({ CLAUDE_CONFIG_DIR: '/homes/project-b' })
   })
 })

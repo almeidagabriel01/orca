@@ -32,6 +32,8 @@ export type ClaudeAgentTeamLeadsHost = {
   getLiveLeaf(handle: string): { leaf: RuntimeLeafRecord }
   getPty(ptyId: string): RuntimePtyWorktreeRecord | undefined
   getLivenessVerdict(ptyId: string): PtyLivenessVerdict | null
+  /** The account the terminal's own `claude` runs on; absent follows the host's. */
+  accountChoiceOf(pty: RuntimePtyWorktreeRecord): string | undefined
 }
 
 /** Makes a terminal the leader of a Claude agent team, and runs its teammates' panes. */
@@ -105,7 +107,7 @@ export class ClaudeAgentTeamLeads {
     const paneEnv = args.baseEnv ?? {}
     const auth =
       args.prepareAuth && this.prepareClaudeAuth && !paneOverridesClaudeAccount(paneEnv)
-        ? await this.prepareClaudeAuth()
+        ? await this.prepareClaudeAuth(undefined, this.accountChoice(args.handle))
         : null
     const account = auth ? claudePaneAccountEnv(paneEnv, auth) : { env: {}, envToDelete: [] }
     const shimDir = await ensureClaudeAgentTeamsShimDir()
@@ -128,6 +130,13 @@ export class ClaudeAgentTeamLeads {
   // or close path to evict its team, so the abandoning caller must release it.
   releaseLeader(handle: string): void {
     this.teams.removeTeamForLeaderHandle(handle)
+  }
+
+  private accountChoice(handle: string): string | undefined {
+    const ptyId =
+      this.host.getLivePty(handle)?.pty.ptyId ?? this.host.getHandleRecord(handle)?.ptyId
+    const pty = ptyId ? this.host.getPty(ptyId) : undefined
+    return pty && this.host.accountChoiceOf(pty)
   }
 
   private probeTerminalSource(

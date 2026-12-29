@@ -44,6 +44,7 @@
       "insufficientBalance": "API çağrıları için bakiye yetersiz",
       "noBalanceReported": "Bakiye bildirilmedi"
     },
+    "ownLogin": "Bu bilgisayarın oturumu",
     "hostSignIn": {
       "errors": {
         "ownerSilent": "Bu oturum açma işlemini başlatan cihaz yanıt vermeyi bıraktı.",

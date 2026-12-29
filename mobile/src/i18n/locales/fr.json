@@ -115,6 +115,7 @@
       "insufficientBalance": "Solde insuffisant pour les appels à l’API",
       "noBalanceReported": "Solde non communiqué"
     },
+    "ownLogin": "Connexion de cet ordinateur",
     "hostSignIn": {
       "errors": {
         "ownerSilent": "L’appareil à l’origine de cette connexion ne répond plus.",

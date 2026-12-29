@@ -271,7 +271,8 @@ export function useLauncherTarget(
   const agentSelection = useNewWorkspaceAgentSelection({
     visible,
     runtimeSettings: runtime.runtimeSettings,
-    projectDefaultAgent: selectedRepo?.agentLaunchDefaults?.defaultTuiAgent,
+    projectDefaultAgent:
+      groupPick.pickedName == null ? selectedRepo?.agentLaunchDefaults?.defaultTuiAgent : undefined,
     detection: executionTarget.agentDetection,
     lastAgentId:
       draft.status === 'loaded' ? (readAgentChoice(draft.agentChoice)?.agent ?? null) : undefined

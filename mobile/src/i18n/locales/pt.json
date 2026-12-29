@@ -3454,7 +3454,10 @@
       "pinsNotSaved": "Não foi possível salvar os itens fixados",
       "unpinnedOne": "Item desafixado: {{name}}",
       "cantReachMany": "Não foi possível acessar {{count}} computadores. Os bots deles aparecem quando eles voltarem.",
-      "allBots": "Todos os bots"
+      "allBots": "Todos os bots",
+      "viewAll": "Ver tudo",
+      "viewAllNeedsYou": "Ver tudo de {{title}}, {{asks}}, {{bots}}",
+      "searchNeedsYou": "Buscar no que precisa de você"
     },
     "sections": {
       "tasks": "Tarefas"
@@ -3862,7 +3865,8 @@
       "chooseSetupScript": "Escolha se deseja executar o script de configuração.",
       "projectUnavailableOnHost": "O projeto deste item não está disponível neste host.",
       "searchFailed": "Falha na busca",
-      "selectedAgentDisabled": "O agente selecionado está desativado. Escolha um agente ativado antes de criar."
+      "selectedAgentDisabled": "O agente selecionado está desativado. Escolha um agente ativado antes de criar.",
+      "jiraLinkFailed": "Não foi possível carregar este link do Jira. Limpe o campo e cole de novo."
     },
     "projectTargets": {
       "hostsConfigured": "{{count}} hosts configurados"
@@ -6669,7 +6673,9 @@
       "create": "Criar",
       "fileInRow": "Registrar em",
       "connectLinear": "Conectar Linear",
-      "source": "Criar em"
+      "source": "Criar em",
+      "linearTeamsFailed": "Não foi possível carregar as equipes do Linear.",
+      "linearTeamsEmpty": "Nenhuma equipe do Linear encontrada. Confira a conexão com o Linear no seu computador."
     },
     "workspaceAgentSelection": {
       "blankTerminal": "Terminal em Branco"
@@ -7320,7 +7326,8 @@
       "needsNewerOrca": "Necessário para executar automações aqui",
       "chooseHost": "Automações em {{host}}, escolha outro host",
       "agentVerificationNeedsNewerOrca": "Verificar os agentes deste projeto requer uma versão mais recente.",
-      "once": "Uma vez"
+      "once": "Uma vez",
+      "automationGone": "Esta automação não existe mais"
     },
     "orphanIssues": {
       "hostReselection": "Edite esta automação e selecione novamente seu host antes de executá-la.",
@@ -9118,7 +9125,8 @@
       "hostOffline": "O computador de {{bot}} está offline",
       "errors": {
         "notFound": "Este webhook foi excluído.",
-        "unavailable": "Os webhooks não estão disponíveis no momento."
+        "unavailable": "Os webhooks não estão disponíveis no momento.",
+        "goneOrNotShared": "Este webhook foi excluído ou não está compartilhado com você."
       },
       "calls": {
         "run": "execução nº {{number}}",

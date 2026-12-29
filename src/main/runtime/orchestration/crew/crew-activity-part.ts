@@ -1,4 +1,9 @@
 import type { AgentActivityOrchestrationResult } from '#shared/rpc-contract/agent-activity/agent-activity-params'
+import {
+  NINE_ROUTER_ACCOUNT_CHOICE,
+  NINE_ROUTER_CLAUDE_AGENT
+} from '#shared/nine-router/nine-router-contract'
+import { projectClaudeAccountChoiceForWorktree } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import * as BotHosts from '../../construction/lazy-bot-runtime-hosts'
 import { ClaudeAgentTeamLeads } from '../../terminal/launch/claude-agent-team-leads'
 import type { OrchestrationChangeAnnouncements } from '../db/orchestration-change-announcements'
@@ -97,7 +102,11 @@ function createClaudeTeamLeads({
       getLivePty: (handle) => records.getLivePtyForHandle(handle),
       getLiveLeaf: (handle) => records.getLiveLeafForHandle(handle),
       getPty: (ptyId) => records.ptysById.get(ptyId),
-      getLivenessVerdict: (ptyId) => ptyHost.getPtyLivenessVerdict(ptyId)
+      getLivenessVerdict: (ptyId) => ptyHost.getPtyLivenessVerdict(ptyId),
+      accountChoiceOf: (pty) =>
+        pty.launchAgent === NINE_ROUTER_CLAUDE_AGENT
+          ? NINE_ROUTER_ACCOUNT_CHOICE
+          : projectClaudeAccountChoiceForWorktree(host.requireStore(), pty.worktreeId)
     },
     orchestration.claudeAgentTeams,
     host.inputs.prepareClaudeAuth ?? undefined

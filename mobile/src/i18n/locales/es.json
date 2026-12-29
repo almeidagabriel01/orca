@@ -115,6 +115,7 @@
       "insufficientBalance": "Saldo insuficiente para llamadas a la API",
       "noBalanceReported": "No se ha informado del saldo"
     },
+    "ownLogin": "Inicio de sesión de este equipo",
     "hostSignIn": {
       "errors": {
         "ownerSilent": "El dispositivo desde el que se intentó iniciar sesión dejó de responder.",

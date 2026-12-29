@@ -200,7 +200,7 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     },
     [pickerOptions, launchSeedOptions, optionStateRef, optionView, setStructuredOption]
   )
-  const chatAccount = useStructuredChatAccount({
+  const ownerChatAccount = useStructuredChatAccount({
     agent,
     sessionId,
     target,
@@ -213,6 +213,11 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     ...(args.stopTurn ? { stopTurn: args.stopTurn } : {}),
     reread: rereadOptions
   })
+  // The host refuses a Member's account pick, so offering it would only stop the running turn.
+  const { accountSwitch: _ownerOnly, ...lockedChatAccount } = ownerChatAccount
+  const chatAccount = limits.bot
+    ? { ...lockedChatAccount, lock: 'started' as const }
+    : ownerChatAccount
   const { demandModelCatalog } = hostCatalog
   // The updated CLI lists the models it was too old for.
   const cliUpdate = useNativeChatCliUpdate(target, agent, demandModelCatalog)

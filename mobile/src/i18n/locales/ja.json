@@ -115,6 +115,7 @@
       "insufficientBalance": "API 呼び出しに必要な残高が不足しています",
       "noBalanceReported": "残高が報告されていません"
     },
+    "ownLogin": "このコンピューターのログイン",
     "hostSignIn": {
       "errors": {
         "ownerSilent": "このサインインを開始したデバイスが応答しなくなりました。",

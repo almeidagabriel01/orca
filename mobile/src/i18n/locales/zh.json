@@ -44,6 +44,7 @@
       "insufficientBalance": "余额不足，无法调用 API",
       "noBalanceReported": "未报告余额"
     },
+    "ownLogin": "此电脑的登录",
     "hostSignIn": {
       "errors": {
         "ownerSilent": "发起此次登录的设备已停止响应",

@@ -1,3 +1,4 @@
+import { translate } from '../../../i18n/mobile-i18n'
 import { chatPaneKey } from '../../../../../src/shared/agent-session/view/chat-pane-address'
 import type { RepoChoices } from '../workspace-create-params'
 import { routeExecutionHostOf } from '../../../worktree/row-presentation/host-list-highlight'
@@ -205,7 +206,13 @@ export function useNewWorkspaceCreateSubmit(args: {
       }
       paneKey = chatPaneKey(started.sessionId)
       const draftWarning = await args.settleDraft(started.taskTaken, true)
-      warning = [warning, draftWarning].filter(Boolean).join(' ') || undefined
+      const taskWarning = started.taskTaken
+        ? undefined
+        : translate(
+            'newWorkspace.launcher.taskNotSent',
+            'The task wasn’t sent. Reopen New workspace to find your draft.'
+          )
+      warning = [warning, taskWarning, draftWarning].filter(Boolean).join(' ') || undefined
     }
     args.onClose()
     args.onCreated(

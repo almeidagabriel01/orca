@@ -44,6 +44,7 @@
       "balance": "餘額",
       "balanceBreakdown": "儲值 {{toppedUp}} · 贈送 {{granted}}"
     },
+    "ownLogin": "此電腦的登入",
     "hostSignIn": {
       "errors": {
         "ownerSilent": "發起這次登入的裝置已停止回應。",

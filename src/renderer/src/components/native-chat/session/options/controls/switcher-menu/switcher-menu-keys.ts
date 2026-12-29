@@ -17,9 +17,11 @@ const stopsIn = (panel: Element): HTMLElement[] =>
 
 function focusStop(stop: HTMLElement | undefined): void {
   const target = stop?.matches('[data-switcher-line]')
-    ? (stop.querySelector<HTMLElement>(
+    ? (stop.querySelector<HTMLElement>('[data-switcher-current]') ??
+      stop.querySelector<HTMLElement>(
         '[aria-checked="true"]:not(:disabled), [aria-pressed="true"]:not(:disabled)'
-      ) ?? stop.querySelector<HTMLElement>('button:not(:disabled)'))
+      ) ??
+      stop.querySelector<HTMLElement>('button:not(:disabled)'))
     : stop
   target?.focus()
 }
@@ -30,6 +32,7 @@ function focusPanel(panel: HTMLElement | undefined): void {
     const rows = stopsIn(panel)
     focusStop(
       rows.find((row) => row.matches('[aria-checked="true"]')) ??
+        rows.find((row) => row.matches('[aria-pressed="true"]')) ??
         rows.find((row) => row.matches('[aria-expanded="true"]')) ??
         rows[0]
     )

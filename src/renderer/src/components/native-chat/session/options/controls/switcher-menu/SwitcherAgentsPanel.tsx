@@ -1,4 +1,6 @@
-import { ChevronRight, CircleAlert, Info, Lock, type LucideIcon } from 'lucide-react'
+import { Fragment } from 'react'
+import { Check, ChevronRight, CircleAlert, Info, Lock, type LucideIcon } from 'lucide-react'
+import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -42,6 +44,41 @@ export function SwitcherAgentsPanel({
     onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
     onClick: () => !item.disabledReason && item.agent !== open && onOpen(item.agent)
   })
+  // 9router is saved as a Claude account, but it is a provider: it sits beside Claude, not inside.
+  const claude = agents.find((item) => item.agent === 'claude')
+  const claudeView = claude ? account.view('claude') : null
+  const router = claudeView?.rows.find((row) => row.nineRouter)
+  // Claude's own account is 9router, whether or not the next message goes to Claude.
+  const claudeRouted = router !== undefined && router.value === claudeView?.value
+  const routed = claudeRouted && account.selectedAgent === 'claude'
+  const routerOff =
+    !claudeView?.choosable ||
+    router?.disabled ||
+    account.switching ||
+    Boolean(claude?.disabledReason)
+  // A locked choice says why: the lock note sits under Claude, which may be closed.
+  const routerReason =
+    claude?.disabledReason ?? (routerOff && !routed ? (claudeView?.notice ?? undefined) : undefined)
+  const routerButton = router && {
+    type: 'button' as const,
+    'aria-pressed': routed,
+    'aria-disabled': routerOff || undefined,
+    'aria-description': routerReason,
+    title: routerReason,
+    tabIndex: routed ? 0 : -1,
+    onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
+    onClick: () => {
+      if (routerOff) {
+        return
+      }
+      onNotePick()
+      // Its models are Claude's.
+      if (open !== 'claude') {
+        onOpen('claude')
+      }
+      account.pick('claude', router, onClose)
+    }
+  }
   return (
     <div
       data-switcher-panel="agents"
@@ -55,74 +92,116 @@ export function SwitcherAgentsPanel({
         className="-mx-1.5 -mt-1.5 flex scrollbar-none gap-0.5 overflow-x-auto p-1.5 @lg:hidden"
       >
         {agents.map((item) => (
-          <button
-            key={item.agent}
-            {...agentButton(item)}
-            aria-pressed={item.agent === open}
-            data-switcher-current={item.agent === open || undefined}
-            className={cn(
-              SWITCHER_ROW_CLASS,
-              'flex h-7 shrink-0 items-center gap-1.5 px-2',
-              item.agent === open
-                ? 'bg-foreground/9 font-medium'
-                : 'text-muted-foreground hover:bg-foreground/6',
-              item.disabledReason && 'cursor-not-allowed opacity-50'
-            )}
-          >
-            <SwitcherAgentIcon agent={item.agent} size={15} />
-            {item.label}
-          </button>
+          <Fragment key={item.agent}>
+            <button
+              {...agentButton(item)}
+              aria-pressed={item.agent === open}
+              data-switcher-current={item.agent === open || undefined}
+              className={cn(
+                SWITCHER_ROW_CLASS,
+                'flex h-7 shrink-0 items-center gap-1.5 px-2',
+                item.agent === open
+                  ? 'bg-foreground/9 font-medium'
+                  : 'text-muted-foreground hover:bg-foreground/6',
+                item.disabledReason && 'cursor-not-allowed opacity-50'
+              )}
+            >
+              <SwitcherAgentIcon agent={item.agent} size={15} />
+              {item.label}
+            </button>
+            {item === claude && routerButton ? (
+              <button
+                {...routerButton}
+                className={cn(
+                  SWITCHER_ROW_CLASS,
+                  'flex h-7 shrink-0 items-center gap-1.5 px-2 text-muted-foreground',
+                  routerOff ? 'cursor-default' : 'hover:bg-foreground/6',
+                  routerOff && !routed && 'opacity-50'
+                )}
+              >
+                <NineRouterIcon size={15} />
+                {router.label}
+                {routed ? <Check className="size-3.5" aria-hidden /> : null}
+              </button>
+            ) : null}
+          </Fragment>
         ))}
       </div>
       {agents.map((item, index) => {
         const isOpen = item.agent === open
-        const label = isOpen ? null : account.view(item.agent).label
+        const label =
+          isOpen || (claudeRouted && item === claude) ? null : account.view(item.agent).label
         return (
-          <div
-            key={item.agent}
-            className={cn(
-              'border-border',
-              isOpen && index > 0 && '@lg:mt-1.5 @lg:border-t @lg:pt-1.5',
-              isOpen && index < agents.length - 1 && '@lg:mb-1.5 @lg:border-b @lg:pb-1.5'
-            )}
-          >
-            <button
-              {...agentButton(item)}
-              aria-expanded={isOpen}
-              data-switcher-row=""
+          <Fragment key={item.agent}>
+            <div
               className={cn(
-                SWITCHER_ROW_CLASS,
-                'flex h-8.5 w-full items-center gap-2 px-2 @max-lg:hidden',
-                isOpen
-                  ? 'cursor-default'
-                  : item.disabledReason
-                    ? 'cursor-not-allowed opacity-50'
-                    : 'cursor-pointer hover:bg-foreground/6'
+                'border-border',
+                isOpen && index > 0 && '@lg:mt-1.5 @lg:border-t @lg:pt-1.5',
+                isOpen &&
+                  (index < agents.length - 1 || (item === claude && router)) &&
+                  '@lg:mb-1.5 @lg:border-b @lg:pb-1.5'
               )}
             >
-              <span className="flex w-5 shrink-0 justify-center">
-                <SwitcherAgentIcon agent={item.agent} size={16} />
-              </span>
-              <span className={cn('max-w-[70%] shrink-0 truncate', isOpen && 'font-semibold')}>
-                {item.label}
-              </span>
-              {isOpen ? null : (
-                <>
-                  <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
-                    {label === hostAccount ? null : label}
-                  </span>
-                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                </>
-              )}
-            </button>
-            {isOpen ? (
-              <SwitcherAccounts
-                agent={item.agent}
-                label={item.label}
-                {...{ account, onNotePick, onClose }}
-              />
+              <button
+                {...agentButton(item)}
+                aria-expanded={isOpen}
+                data-switcher-row=""
+                className={cn(
+                  SWITCHER_ROW_CLASS,
+                  'flex h-8.5 w-full items-center gap-2 px-2 @max-lg:hidden',
+                  isOpen
+                    ? 'cursor-default'
+                    : item.disabledReason
+                      ? 'cursor-not-allowed opacity-50'
+                      : 'cursor-pointer hover:bg-foreground/6'
+                )}
+              >
+                <span className="flex w-5 shrink-0 justify-center">
+                  <SwitcherAgentIcon agent={item.agent} size={16} />
+                </span>
+                <span className={cn('max-w-[70%] shrink-0 truncate', isOpen && 'font-semibold')}>
+                  {item.label}
+                </span>
+                {isOpen ? null : (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
+                      {label === hostAccount ? null : label}
+                    </span>
+                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  </>
+                )}
+              </button>
+              {isOpen ? (
+                <SwitcherAccounts
+                  agent={item.agent}
+                  label={item.label}
+                  {...{ account, onNotePick, onClose }}
+                />
+              ) : null}
+            </div>
+            {item === claude && routerButton ? (
+              <button
+                {...routerButton}
+                data-switcher-row=""
+                className={cn(
+                  SWITCHER_ROW_CLASS,
+                  'flex h-8.5 w-full items-center gap-2 px-2 @max-lg:hidden',
+                  routed && 'bg-foreground/9',
+                  routerOff ? 'cursor-default' : 'cursor-pointer',
+                  !routerOff && !routed && 'hover:bg-foreground/6',
+                  routerOff && !routed && 'opacity-50'
+                )}
+              >
+                <span className="flex w-5 shrink-0 justify-center">
+                  <NineRouterIcon size={16} />
+                </span>
+                <span className={cn('min-w-0 flex-1 truncate', routed && 'font-medium')}>
+                  {router.label}
+                </span>
+                {routed ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}
+              </button>
             ) : null}
-          </div>
+          </Fragment>
         )
       })}
       {Array.from({ length: loading }, (_, index) => (
@@ -150,6 +229,7 @@ function SwitcherAccounts({
 }): React.JSX.Element {
   const t = useTranslate()
   const view = account.view(agent)
+  const rows = view.rows.filter((row) => !row.nineRouter)
   const repeated = repeatedAccountNames(view.rows)
   return (
     <div data-native-chat-accounts={agent}>
@@ -164,14 +244,14 @@ function SwitcherAccounts({
             </div>
           ))}
         </div>
-      ) : (
+      ) : rows.length === 0 ? null : (
         <div
           role="radiogroup"
           aria-label={`${label}, ${t('components.native-chat.account.title', 'Account')}`}
           aria-busy={account.switching || undefined}
           className="grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(2.125rem,auto)] gap-x-2"
         >
-          {view.rows.map((row) => (
+          {rows.map((row) => (
             <SwitcherAccountRow
               key={row.value}
               row={row}

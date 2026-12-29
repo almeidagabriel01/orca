@@ -4,7 +4,6 @@ import { STRONG_USAGE_TRACK_CLASS } from '@/components/status-bar/usage/usage-he
 import { UsageBar, UsageValue } from '@/components/status-bar/usage/usage-meter'
 import { TONE } from '@/components/status-bar/usage/usage-pace-caption'
 import { useUsageColorRule } from '@/components/status-bar/usage/use-usage-color-rule'
-import { NineRouterIcon } from '@/components/agent/icons/NineRouterIcon'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getUsageSeverity } from '#shared/agent-usage/pace/usage-pace'
@@ -98,7 +97,6 @@ export function SwitcherAccountRow({
         {current ? <Check className="size-3.5" aria-hidden /> : null}
       </span>
       <span className="col-span-2 flex min-w-0 items-center gap-1.5">
-        {row.nineRouter ? <NineRouterIcon size={14} className="shrink-0" /> : null}
         <span
           className={cn(
             'truncate',

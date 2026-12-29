@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { Check, CornerDownLeft } from 'lucide-react'
 import { CommandGroup, CommandItem, CommandList } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
+import { NINE_ROUTER_CLAUDE_AGENT } from '#shared/nine-router/nine-router-contract'
 import type { NativeChatComposerAccount } from '../../../../composer/controls/use-native-chat-composer-account'
 import type { SwitchRow } from '../../../../composer/controls/native-chat-agent-switch-rows'
 import { SwitcherUsageBar, SwitcherUsageValue } from './SwitcherAccountRow'
@@ -121,7 +122,7 @@ export function SwitcherResults({
           return item(
             {
               key: `account\u0000${row.value}`,
-              agent: agent.agent,
+              agent: row.nineRouter ? NINE_ROUTER_CLAUDE_AGENT : agent.agent,
               label: row.label,
               ...(detailed && row.detail ? { detail: row.detail } : {}),
               current: agent.agent === account.selectedAgent && row.value === view?.value,

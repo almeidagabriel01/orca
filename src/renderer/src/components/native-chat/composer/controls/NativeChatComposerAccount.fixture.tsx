@@ -377,6 +377,7 @@ export const staged = composer({ choice: 'personal', staged: true }, { tab: 'Cod
 export const listLoading = composer({ modelsLoading: true }, { tab: 'Codex', lists: 'loading' })
 export const listFailed = composer({}, { tab: 'Claude', lists: 'failed' })
 export const nineRouter = composer({ choice: '9router' }, { tab: 'Claude' })
+export const nineRouterElsewhere = composer({ choice: '9router' }, { tab: 'Codex' })
 export const busy = composer({ choice: 'personal', busy: true }, { tab: 'Claude' })
 export const searching = composer(
   { choice: 'personal' },

@@ -29685,7 +29685,6 @@
     "recordedOnHost": "Записано на {{value0}}",
     "recordedOnOfflineHost": "Записано на {{value0}}, который не в сети. Подключите его снова, чтобы продолжить там.",
     "recordedOnUnknownHost": "Записано на другом компьютере. Откройте её папку как рабочее пространство на том компьютере, чтобы продолжить там.",
-    "sessionAccountUnknown": "Неизвестно",
     "errors": {
       "runtimeHostsUnavailable": "Хосты сред выполнения недоступны."
     },
@@ -31598,7 +31597,6 @@
       "workspacesTitle": "Рабочие пространства"
     },
     "serverNeedsUpdateTitle": "Требуется обновление {{host}}",
-    "serverNeedsUpdateBody": "Обновите Orca на {{host}}, чтобы видеть его ресурсы.",
     "ptysLocalOnly": "PTY показывает только {{host}}",
     "cleanupLocalOnly": "Очистка показывает только {{host}}",
     "showMachine": "Показать {{host}}",

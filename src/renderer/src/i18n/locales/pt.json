@@ -36895,12 +36895,7 @@
       "eyebrow": "Novidade em Bots",
       "title": "Os agentes worker dos bots agora são opcionais",
       "body": "Seus bots podem cuidar do código sozinhos. O acompanhamento de tarefas também é opcional.",
-      "openSettings": "Abrir configurações",
-      "exampleQuestion": "Remover o Node 18?",
-      "exampleWorker": "Correção do login",
-      "exampleTask": "Encontrar e corrigir a causa",
-      "exampleRequest": "Corrija o bug do login",
-      "keep": "Manter como está"
+      "openSettings": "Abrir configurações"
     },
     "sharedAgents": {
       "ownerOffline": "O computador de {{ownerName}} está offline",

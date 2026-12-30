@@ -304,10 +304,17 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
     { min: 0, step: 1 }
   ),
   bool(
+    'tune.boxCount',
+    true,
+    'admission',
+    'Containers: count for their job',
+    'Linux: each job reaches Docker through its own socket, which records the containers it starts. Their CPU and memory count for that job. Off: they count as outside the queue.'
+  ),
+  bool(
     'tune.boxProof',
     false,
     'admission',
-    'Containers: owner by proof',
-    'Each job reaches Docker through its own socket, which records the containers it starts. Off: no container belongs to any job.'
+    'Containers: pause and stop with proof',
+    'Also pauses the containers of a paused job and stops its orphan test containers. Off: containers are only counted, never paused or stopped.'
   )
 ]

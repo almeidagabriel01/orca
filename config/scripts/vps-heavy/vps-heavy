@@ -917,15 +917,16 @@ def cpus():  # núcleos para repartir agora (inteiro: o painel e a cota contam a
     return max(1, min(n, round(st["v"]))) if st.get("n") == n and "v" in st else n
 def cores_step(f, n):  # f: tiques user, nice, system, idle, iowait, irq, softirq (steal não chegou)
     now, st = time.monotonic(), jload(CORES, {}); same = st.get("n") == n and "v" in st
-    if not same or now < st["t"] or any(b < a for a, b in zip(st["f"], f)):  # outra máquina, ou contadores recomeçados
-        return save(CORES, json.dumps({"n": n, "t": now, "f": f, "v": st["v"] if same else n}))
-    if (dt := now - st["t"]) < 5: return
+    fresh = json.dumps({"n": n, "t": now, "f": f, "v": st["v"] if same else n})
+    if not same or now < st["t"]: return save(CORES, fresh)  # outra máquina, ou relógio do boot recomeçado
+    if (dt := now - st["t"]) < 5: return  # inclui quem leu os tiques antes de outro gravar
+    if any(b < a for a, b in zip(st["f"], f)): return save(CORES, fresh)  # contadores recomeçados
     d = [(b - a) / os.sysconf("SC_CLK_TCK") / dt for a, b in zip(st["f"], f)]
     idle, tot, v, avg = d[3] + d[4], min(n, sum(d)), st["v"], max(1, tune("cpuAvgS"))
     load = fake("fake-load") if SD else os.getloadavg()[0]
     used = sum(d) - idle
-    if idle <= used / 2:  # quase toda ocupada e com mais gente querendo do que recebeu: a fração que chega aos núcleos ocupados vale para todos
-        if (load or 0) >= tot and dt <= 60: v += (min(n, n * used / max(used, n - idle)) - v) * (1 - math.exp(-dt / avg))
+    if idle <= used / 2 and (load or 0) >= tot:  # quase toda ocupada e com mais gente querendo do que recebeu: a fração que chega aos núcleos ocupados vale para todos
+        if dt <= 60: v += (min(n, n * used / max(used, n - idle)) - v) * (1 - math.exp(-dt / avg))
     elif tot > v: v += (tot - v) * (1 - math.exp(-dt / (5 * avg)))  # núcleo ocioso não prova que ele chega: só sobe, devagar; se não chegar, a próxima vez cheia desce
     save(CORES, json.dumps({"n": n, "t": now, "f": f, "v": round(max(v, min(n, used)), 3)}))  # o usado prova na hora
 def cpu_busy():  # núcleos ocupados de verdade; o loadavg conta quem espera E/S (VPS: carga 8 com 43% ociosa; Mac: 72 com 2 núcleos)
@@ -2530,7 +2531,7 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
         for j in jobs:
             if j["cls"]: cls.setdefault(j["cls"], []).append(j["pace"] or 0)
         swap = s.get("swapIO", 0) / c["swapIoHigh"] if s.get("swapPct", 0) >= c["swapPctMin"] else 0
-        scores = {"cpu-fila": need / ncpu, "cpu-fora": sum(o["cpu"] for o in out.values()) / 100 / ncpu,
+        scores = {"cpu-fila": need / cpus(), "cpu-fora": sum(o["cpu"] for o in out.values()) / 100 / cpus(),
                   "memoria": max(max(s["mem"], s["memFull"] * 2) / c["memPsiHigh"], swap),
                   "disco": max(s["io"] / c["ioPsiHigh"], max(s.get("ioSome", 0), s.get("ioSome60", 0)) / max(1, tune("slowIoPsi"))),
                   "combinacao": float(any(len(p) >= 2 and min(p) > 1.5 for p in cls.values()))}

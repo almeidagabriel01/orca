@@ -23,7 +23,7 @@ def main(t):
     def short():
         b = Vm(t, "falta"); before = b.cap(); b.go(4.8, 0.3, 35, 900); c = b.cap()
         assert before["ncpu"] == 12 and c["ncpu"] == 5 and c["maxCpu"] == 5, (before, c)
-        assert c["procs"] <= 5 and b.g["cpu_plan"]()["procs"] == 2 and c["cpuBusy"] >= 4.5, c
+        assert b.g["proc_budget"]() == 4 and b.g["cpu_plan"]()["procs"] == 2 and b.g["slow_cpu_max"]() == 5 and b.g["cpu_free"]()[1] < 1 and c["cpuBusy"] >= 4.5, c
         assert c["marginMB"] == before["marginMB"] and c["memAvailMB"] == before["memAvailMB"] and b.g["hardware"]() == (12, 49152), "memória e identidade não mudam"
     check("chegam 5 de 12: capacidade, teto e processos por comando sobre 5; memória igual", short)
 
@@ -40,6 +40,14 @@ def main(t):
         assert f.walk(run, [new])[str(new["pid"])] is None, "12 entregues: cabe"
     check("com 3 núcleos em uso, outro de 3 espera se chegam 5 e entra se chegam 12", admission)
 
+    def quota():
+        b = Vm(t, "cota"); b.go(4.8, 0.3, 35, 900); g = b.g; got = []; g["set_quota"] = lambda d, c: got.append(c) or True
+        def run(**kw):
+            d = b.job(cpuNow=4.0, cpu=4.0, **kw); g["running_jobs"] = lambda: [d]; g["cpu_cap_pass"](Clock.t); return got
+        w = b.job("waiting", cpu=2.0, lastWait="cpu"); g["cap_waiters"] = lambda d: [w]; assert run() == [2.0], ("a parte sai dos núcleos entregues", got)
+        got.clear(); w["lastWait"] = "memory"; b.fake(**{"fake-cpu": 0.5}); assert run(cpuCap=2.0, cpuCapAt=1) == [4.0], ("a cota sobe até o entregue", got)
+    check("cota de CPU: parte e subida sobre os núcleos entregues", quota)
+
     def lag():  # a medida ainda está descendo: cheia é cheia
         b = Vm(t, "descendo"); b.go(4.8, 0.2, 35, 30); c = b.cap(); assert c["ncpu"] > 6 and c["cpuBusy"] >= 0.9 * c["ncpu"], c
     check("enquanto a medida desce, a máquina cheia não parece ter folga", lag)
@@ -55,11 +63,17 @@ def main(t):
         b.go(11.8, 0.2, 20, 10); assert b.cores() == 12, ("o uso prova na hora", b.cores())
         b.go(4.8, 0.3, 35, 900); b.go(3.0, 9.0, 3, 60); assert b.cores() < 7, ("ociosidade curta não solta tudo", b.cores())
         b.go(3.0, 9.0, 3, 2400); assert b.cores() == 12, ("volta sem ninguém mexer", b.cores())
+        b.go(4.8, 0.3, 35, 900); b.go(8.0, 4.0, 9, 2400); assert b.cores() == 12, ("volta com jobs rodando e sem fila", b.cores())
     check("os núcleos voltam: a medida sobe sozinha", back)
 
     def steal():
         b = Vm(t, "steal"); b.go(6.0, 0.1, 30, 900, steal=5.9); assert b.cores() == 6, b.cores()
     check("steal não conta como núcleo recebido", steal)
+
+    def stale():
+        b = Vm(t, "atrasado"); b.go(4.8, 0.3, 35, 900); old = [x - 1000 for x in b.f[:7]]; kept = json.loads(Path(b.g["CORES"]).read_text())
+        b.g["cores_step"](old, 12); assert json.loads(Path(b.g["CORES"]).read_text()) == kept
+    check("leitura atrasada de outro processo não recomeça a medida", stale)
 
     def new_machine():
         b = Vm(t, "troca"); b.go(4.8, 0.3, 35, 900); b.fake(**{"fake-ncpu": 8}); b.go(1, 7, 1, 5); assert b.cores() == 8, b.cores()

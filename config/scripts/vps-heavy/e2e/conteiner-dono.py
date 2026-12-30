@@ -255,6 +255,8 @@ def conta():  # funções do script, com a máquina de mentira
     ok("Mac: nenhum contêiner é contado como do job", got == 0, got); G["LINUX"] = lin
 
 def soma():  # o padrão: o contêiner conta para o job que o ligou, mesmo que o texto do comando não cite docker; pausar e parar, nunca
+    # a conta vem do cgroup; o `return` sozinho na linha faz a fila manter este teste no Linux
+    if sys.platform != "linux": return
     shutil.copy(T / "w/docker-job.py", T / "w/tarefa.py"); (T / "w/package.json").write_text('{"scripts":{"verifica":"python3 tarefa.py a ca"}}')
     (BIN / "npm").write_text(f"#!/bin/sh\nexec {sys.executable} tarefa.py a curto ca\n"); (BIN / "npm").chmod(0o755)
     cmd = ["npm", "run", "verifica"]; bad_row = {"t": time.time() - 9999, "k": " ".join(cmd), "proj": "w", "memMB": 195, "cpu": 0.02, "durationS": 900, "rc": 0, "pss": True, "familyVersion": 1}
@@ -282,7 +284,18 @@ def soma():  # o padrão: o contêiner conta para o job que o ligou, mesmo que o
     log = (T / "cli.log").read_text() if (T / "cli.log").exists() else ""; ok("a fila não manda pause nem stop ao Docker", not re.search(r"^(pause|unpause|stop)", log, re.M), log)
     ok("builder criado no job continua servindo depois dele", json.loads((bx / "instances/b").read_text())["Endpoint"] == ENV["DOCKER_HOST"])
     ok("sem o socket do job, a linha não diz que viu os contêineres", g["box_seen"]({}) is False)
-    os.environ["DOCKER_HOST"] = "unix:///nao-existe.sock"; ok("máquina sem Docker: não há contêiner para perder", g["box_seen"]({}) is True); os.environ["DOCKER_HOST"] = ENV["DOCKER_HOST"]
+    os.environ["DOCKER_HOST"] = "unix:///nao-existe.sock"; ok("máquina sem Docker: não há contêiner para perder", g["box_seen"]({}) is True)
+    ok("sem acesso ao socket e com docker na árvore (sudo): não viu", g["box_seen"]({"docker": True}) is False)
+    keep = {k: os.environ.pop(k, None) for k in ("DOCKER_HOST", "PATH")}; os.environ.update(DOCKER_CONTEXT="outro", PATH="/nada"); ok("contexto próprio sem o programa docker: sem erro", g["docker_sock"]() == ""); del os.environ["DOCKER_CONTEXT"]; os.environ.update(keep, DOCKER_HOST=ENV["DOCKER_HOST"])
+    B, sk = g["BOX"], g["box_serve"].__globals__; sk["mark_native"] = lambda *a, **k: None; path = g["box_serve"]("1")
+    def ask(line):
+        B.pop("lost", None); c = socket.socket(socket.AF_UNIX); c.connect(path); c.sendall(f"POST {line} HTTP/1.1\r\nHost: d\r\nContent-Length: 0\r\n\r\n".encode())
+        while c.recv(65536): pass
+        return g["box_seen"]({"docker": True})
+    turn_on("meu"); turn_off("meu")
+    ok("contêiner que o job ligou, e exec dentro dele: a fila viu", ask("/v1.51/containers/meu/start") and ask("/v1.51/containers/meu/exec"), B)
+    ok("exec ou start em contêiner de outro: não viu", not ask("/v1.51/containers/solto/exec") and not ask("/v1.51/containers/solto/start"), B)
+    ok("build roda no daemon: não viu", not any(map(ask, ("/v1.51/build?t=x", "/session", "/grpc"))), B)
     d = {"command": " ".join(cmd), "argv": cmd, "cwd": str(T / "w")}
     rows = [{**bad_row, **x} for x in ({}, {}, {}, {"cpu": 9.5, "memMB": 5300, "dockerMB": 5100, "box": True})]
     est = lambda rs: (pathlib.Path(g["HIST"]).write_text("".join(json.dumps(r) + "\n" for r in rs)), g["estimate"](d))[1]
@@ -291,6 +304,7 @@ def soma():  # o padrão: o contêiner conta para o job que o ligou, mesmo que o
     e = est([{**bad_row, "box": True}] * 3); ok("job leve de verdade, já com a marca: o histórico vale", e["samples"] == 3 and e["cpu"] < 0.1, e)
     env = {"A": "1"}; box = {**env, "DOCKER_HOST": f"unix://{S}/boxes/1.sock"}; own = {**env, "DOCKER_HOST": "unix:///outro.sock"}
     ok("fila dentro de fila: o socket do job de fora não muda a chave nem segura o job aqui", g["env_digest"](box) == g["env_digest"](env) != g["env_digest"](own) and g["request_env"](box, env) == ({}, None) and g["request_env"](own, env)[1] == "DOCKER_HOST")
+    nest = {**box, "BUILDX_BUILDER": "x", "VH_BUILDER": "x"}; ok("nem o builder que a fila de fora passou; o do pedido conta", g["env_digest"](nest) == g["env_digest"](env) != g["env_digest"]({**env, "BUILDX_BUILDER": "x"}) and g["request_env"](nest, env) == ({}, None))
     e = est([{**bad_row, "durationS": 20}] * 3); ok("linha antiga curta segue valendo", e["samples"] == 3, e)
 
 def troca():  # job pausado pela versão antiga, com o contêiner de outro congelado; o script é trocado

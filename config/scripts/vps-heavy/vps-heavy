@@ -7423,6 +7423,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if req:
                 if lease: lease.end(); lease = None
                 target, mlock = move_target(me, argv, req)
+                cut_now()  # o preparo do espelho demora: parado no meio, não vai ao Mac
                 if target:
                     try: rc = proxy(me, target, False, bool(req.get("auto")))
                     finally:
@@ -7509,6 +7510,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if started and is_strict(load(me) or {}):
                 with Control(): meas_chain(True)
             if started and hold:
+                cut_now()
                 t_h = time.time()
                 try: return hold_slot([f for f in [fd] + held if f is not None], hold)
                 finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"], stop=jload(f"{OUT}/{me}.why", None))

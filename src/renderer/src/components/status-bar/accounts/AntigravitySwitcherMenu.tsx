@@ -23,7 +23,13 @@ import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-
 import { formatResetCreditExpiry, formatTimeAgo } from '../usage/provider-usage-labels'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
-import { hasAccountLimits, LiveAccountUsage, UnlistedAccountUsage } from './AccountUsageList'
+import {
+  CurrentAccountUsage,
+  hasAccountLimits,
+  LiveAccountUsage,
+  showsCurrentAccountUsage,
+  UnlistedAccountUsage
+} from './AccountUsageList'
 import { antigravityChatBillingSource } from '@/components/provider-accounts/antigravity-chat-billing-words'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { AccountSwitchSection } from './AccountSwitchList'
@@ -291,6 +297,7 @@ function AntigravitySwitcherForOwner({
   })
 
   const liveRow = rows.find((row) => row.id === liveRowId)
+  const showCurrentUsage = liveRow?.active && showsCurrentAccountUsage(antigravity)
   const unlistedLabel =
     chatBilling?.name ??
     antigravity.usageMetadata?.account?.email ??
@@ -300,7 +307,7 @@ function AntigravitySwitcherForOwner({
 
   const renderRowUsage = (row: AntigravitySwitcherRow): React.ReactNode => {
     if (row === liveRow) {
-      return <LiveAccountUsage limits={antigravity} />
+      return showCurrentUsage ? null : <LiveAccountUsage limits={antigravity} />
     }
     if (row.cachedUsage) {
       return <LiveAccountUsage limits={row.cachedUsage} fetching={false} />
@@ -384,7 +391,14 @@ function AntigravitySwitcherForOwner({
               row.id !== null &&
               ownerUsage.pausedAccounts?.antigravity?.has(row.id)
             }
-            footer={row === liveRow ? readingFooter : undefined}
+            footer={
+              row === liveRow && (showCurrentUsage || readingFooter) ? (
+                <>
+                  {showCurrentUsage ? <CurrentAccountUsage limits={antigravity} /> : null}
+                  {readingFooter}
+                </>
+              ) : undefined
+            }
             disabled={isSwitching}
             onSelect={(event) => {
               // Keep the menu open while switching so any running-terminal prompt stays in flow.

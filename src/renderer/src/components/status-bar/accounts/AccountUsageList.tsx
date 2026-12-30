@@ -266,14 +266,24 @@ export function UnlistedAccountUsage({
   footer?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
+  const current = active && showsCurrentAccountUsage(usage.limits)
   return (
     <AccountSwitchRowItem
       label={label || t('accounts.usage.otherAccount', 'Other account')}
       active={active}
-      footer={footer}
+      footer={
+        current ? (
+          <>
+            <CurrentAccountUsage limits={usage.limits} />
+            {footer}
+          </>
+        ) : (
+          footer
+        )
+      }
       onSelect={(event) => event.preventDefault()}
     >
-      <LiveAccountUsage {...usage} />
+      {current ? null : <LiveAccountUsage {...usage} />}
     </AccountSwitchRowItem>
   )
 }

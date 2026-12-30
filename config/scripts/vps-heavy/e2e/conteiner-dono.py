@@ -7,7 +7,7 @@ if not PART:
     from concurrent.futures import ThreadPoolExecutor
     sys.exit(any(ThreadPoolExecutor(3).map(lambda x: subprocess.run([sys.executable, __file__, str(SRC), x]).returncode, PARTS)))
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-T = pathlib.Path(tempfile.mkdtemp(prefix="cd-")); CG, S, BIN = T / "cg", T / "s", T / "bin"
+T = pathlib.Path(tempfile.mkdtemp(prefix="cd-")); CG, S, BIN = T / ("cg/system.slice" if PART == "soma" else "cg"), T / "s", T / "bin"
 for d in (CG, S / "config", BIN, T / "w"): d.mkdir(parents=True)
 V = BIN / "vps-heavy"; shutil.copy(SRC, V); V.chmod(0o755)
 (S / "config/max-jobs").write_text("6"); (S / "config/native.json").write_text('{"brake":{"enabled":false,"cgroup":false},"tune":{"unknownGapS":0,"autoMax":false,"reapEnabled":false%s}}' % (',"boxProof":true' if PART in PARTS[:4] else "" if PART == "soma" else ',"boxCount":false'))
@@ -29,9 +29,9 @@ def until(f, s=20):
 # ---- Docker de mentira
 boxes, bodies, heads = {}, [], []
 def cid(name): return (name.encode().hex() * 64)[:64]
-def scope(name): return CG / f"docker-{cid(name)}.scope"
+def scope(name): return (CG.parent / "a.slice/a-b.slice" if PART == "soma" and name == "ca" else CG) / f"docker-{cid(name)}.scope"  # ca: criado com --cgroup-parent=a-b.slice
 def turn_on(name, **kw):
-    d = scope(name); shutil.rmtree(d, ignore_errors=True); d.mkdir()
+    d = scope(name); shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
     for f, t in {"cgroup.procs": "", "memory.stat": "anon 734003200\ninactive_file 0\n", "memory.current": "734003200", "cpu.stat": "usage_usec 5\n", "cgroup.freeze": "0"}.items(): (d / f).write_text(t)
     boxes[name] = {**boxes.get(name, {}), "Id": cid(name), "Name": "/" + name, "Created": "2026-01-01T00:00:00Z", "Config": {"Image": "postgres", "Labels": {}}, "State": {"Running": True, "StartedAt": f"t{time.time()}"}, **kw}
 def turn_off(name):  # guarda a pasta velha: o cgroup de verdade não repete inode, a pasta comum repete
@@ -68,6 +68,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if not m: return self.say(404)
         if m[2] == "start" and boxes.get(m[1], {}).get("State", {}).get("Running"): return self.say(304)
         turn_on(m[1]); self.say(204)
+        if m[1] == "curto": turn_off("curto"); del boxes["curto"]  # --rm
 class Srv(socketserver.ThreadingMixIn, socketserver.UnixStreamServer): daemon_threads = True; request_queue_size = 64
 SOCK = str(T / "d.sock"); threading.Thread(target=Srv(SOCK, H).serve_forever, daemon=True).start()
 (BIN / "docker").write_text(f'''#!{sys.executable}
@@ -255,10 +256,10 @@ def conta():  # funções do script, com a máquina de mentira
 
 def soma():  # o padrão: o contêiner conta para o job que o ligou, mesmo que o texto do comando não cite docker; pausar e parar, nunca
     shutil.copy(T / "w/docker-job.py", T / "w/tarefa.py"); (T / "w/package.json").write_text('{"scripts":{"verifica":"python3 tarefa.py a ca"}}')
-    (BIN / "npm").write_text(f"#!/bin/sh\nexec {sys.executable} tarefa.py a ca\n"); (BIN / "npm").chmod(0o755)
+    (BIN / "npm").write_text(f"#!/bin/sh\nexec {sys.executable} tarefa.py a curto ca\n"); (BIN / "npm").chmod(0o755)
     cmd = ["npm", "run", "verifica"]; bad_row = {"t": time.time() - 9999, "k": " ".join(cmd), "proj": "w", "memMB": 195, "cpu": 0.02, "durationS": 900, "rc": 0, "pss": True, "familyVersion": 1}
     (S / "history.jsonl").write_text("".join(json.dumps({**bad_row, "t": bad_row["t"] + i}) + "\n" for i in range(8)))
-    turn_on("solto"); t0 = time.time()
+    turn_on("solto"); t0 = time.time(); bx = T / "bx"; (bx / "instances").mkdir(parents=True); ENV["BUILDX_CONFIG"] = str(bx)
     p = subprocess.Popen([str(V), "--no-dedupe", *cmd], cwd=T / "w", env=ENV, stdin=subprocess.DEVNULL, stdout=open(T / "a.log", "w"), stderr=subprocess.STDOUT, start_new_session=True); procs.append(p)
     assert until(lambda: (T / "w/a.ready").exists(), 90), (T / "a.log").read_text()
     job_ = lambda: json.loads((S / f"jobs/{p.pid}.json").read_text())
@@ -270,13 +271,19 @@ def soma():  # o padrão: o contêiner conta para o job que o ligou, mesmo que o
     j = job_(); ok("a cota de CPU do job não conta o contêiner", j["cpuNow"] - j["cpuBox"] < 2, j)
     out = json.loads(vh("ls", "--json").stdout)["outsideBoxes"]; ok("e ele sai da conta de fora; o sem dono fica", {x["id"] for x in out} == {cid("solto")[:12]}, out)
     r = vh("pause", p.pid); ok("pausar o job não congela o contêiner", not frozen("ca") and not frozen("solto"), r.stderr); vh("resume", p.pid)
+    os.environ.update(ENV); os.chdir(T / "w"); import runpy; g = runpy.run_path(str(V), run_name="x")
+    until(burn, 30); c = g["capacity"](); ok("admissão: os núcleos do contêiner contam como pedidos pela fila", c["cpuOwn"] >= 7, c)
+    (bx / "instances/b").write_text(json.dumps({"Endpoint": (T / "w/a.ready").read_text()}))  # `docker buildx create` dentro do job
     end = time.time() + 8
     while time.time() < end: burn(); time.sleep(0.2)
     vh("stop", p.pid); p.wait(40)
     row = json.loads((S / "history.jsonl").read_text().splitlines()[-1])
     ok("histórico: a linha tem a CPU e a memória do contêiner", row.get("box") is True and row["cpu"] >= 3 and row["memMB"] >= 5100 and row["dockerMB"] >= 5000, row)
     log = (T / "cli.log").read_text() if (T / "cli.log").exists() else ""; ok("a fila não manda pause nem stop ao Docker", not re.search(r"^(pause|unpause|stop)", log, re.M), log)
-    os.environ.update(ENV); os.chdir(T / "w"); import runpy; g = runpy.run_path(str(V), run_name="x"); d = {"command": " ".join(cmd), "argv": cmd, "cwd": str(T / "w")}
+    ok("builder criado no job continua servindo depois dele", json.loads((bx / "instances/b").read_text())["Endpoint"] == ENV["DOCKER_HOST"])
+    ok("sem o socket do job, a linha não diz que viu os contêineres", g["box_seen"]({}) is False)
+    os.environ["DOCKER_HOST"] = "unix:///nao-existe.sock"; ok("máquina sem Docker: não há contêiner para perder", g["box_seen"]({}) is True); os.environ["DOCKER_HOST"] = ENV["DOCKER_HOST"]
+    d = {"command": " ".join(cmd), "argv": cmd, "cwd": str(T / "w")}
     rows = [{**bad_row, **x} for x in ({}, {}, {}, {"cpu": 9.5, "memMB": 5300, "dockerMB": 5100, "box": True})]
     est = lambda rs: (pathlib.Path(g["HIST"]).write_text("".join(json.dumps(r) + "\n" for r in rs)), g["estimate"](d))[1]
     e = est(rows); ok("próxima execução: vale só a linha que viu o contêiner", e["samples"] == 1 and e["cpu"] >= 9 and e["memMB"] >= 5100, e)

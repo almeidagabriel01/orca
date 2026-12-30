@@ -931,7 +931,7 @@ def free_slot():
     return next(n for n in itertools.count(1) if n not in used)
 def is_idle(d):  # rodando sem gastar CPU há tune idleS (sem amostra = não ocioso); hold, moved, docker exec ativo e parado ficam isentos
     if d.get("dockerExec") and d.get("dockerExecActive", True): return False
-    if d.get("docker") and not (d.get("boxId") and tune("boxProof")): return False  # o trabalho pode estar no contêiner, que conta como de fora: não dá para provar que parou
+    if d.get("docker") and not d.get("boxSeen"): return False  # o trabalho pode estar no contêiner, que conta como de fora: não dá para provar que parou
     return d.get("status") == "running" and not d.get("hold") and not d.get("extStopped") and not (d.get("pid") and os.path.exists(f"{PAUSED}/{d['pid']}.json")) and bool(d.get("lastCpuAt")) and time.time() - d["lastCpuAt"] >= tune("idleS")
 
 def mac_in_use():  # macOS: teclado/mouse (também pelo acesso remoto) há menos de tune("macIdleS") = o dono está usando
@@ -1306,10 +1306,11 @@ def box_missed(r):  # linha do Linux sem a marca e com a árvore quase parada: o
 def calm_cpu(rows): return [r["cpu"] for r in ([r for r in rows if not hist_crowded(r)] or rows)]  # todas lotadas: usa todas
 def box_blind(d): return LINUX and not tune("boxProof") and bool(d.get("dockerNeed")) and not d.get("dockerExec")  # os contêineres do job contam como de fora: a estimativa dele precisa somar o que eles pedem
 def record(d, peak, cpu_s, dur, rc):  # histórico de cada job que rodou aqui (hold e moved não chegam aqui)
-    if box_blind(d) and not d.get("boxId"): peak += d["dockerNeed"]  # como as linhas com contêiner medido: sem isto a estimativa encolhe e a fila deixa entrar mais do que cabe
+    seen = LINUX and box_seen(d)
+    if box_blind(d) and not seen: peak += d["dockerNeed"]  # como as linhas com contêiner medido: sem isto a estimativa encolhe e a fila deixa entrar mais do que cabe
     r = {"t": int(time.time()), "familyVersion": 1, "k": job_key(d), "proj": proj_of(d.get("cwd", "")), "memMB": int(peak),
          "cpu": round(cpu_s / max(dur, 1), 2), "durationS": dur, "rc": rc, **({"pss": True} if PSS else {}), **({"real": True} if real_mem() else {})}
-    if LINUX: r["box"] = bool(RUN_LOAD.get("dockerMB") or d.get("dockerExec")) or not d.get("docker")  # a linha tem tudo o que o job gastou, contêiner incluso
+    if LINUX: r["box"] = seen  # a linha tem tudo o que o job gastou, contêiner incluso
     if (files := file_count(d.get("command", ""))) > 1: r["files"] = files  # a chave só guarda <files>
     ps_ = int(jload(f"{META}/{d.get('pid')}.json", {}).get("pausedS", 0))  # tempo congelado não conta na duração (ETA e faixa curta)
     if (i := stop_info(d, rc)): r["stop"] = i
@@ -1465,8 +1466,10 @@ def fast_demote_reason(d, e):  # motivo para rebaixar --lane fast para pesada na
         p50 = e.get("p50S") or e.get("durationS") or 0
         if p50 > lim: return f"histórico p50 {int(p50)}s > fastMaxS ({int(lim)}s)"
     return None
-def box_scopes(pat="docker-*.scope"):  # também os contêineres criados com --cgroup-parent=<slice> (ex.: CI de peso baixo)
-    return glob.glob(f"{CG_ROOT}/{pat}") + glob.glob(f"{os.path.dirname(CG_ROOT)}/*.slice/{pat}") if os.path.basename(CG_ROOT) == "system.slice" else glob.glob(f"{CG_ROOT}/{pat}")
+def box_scopes(pat="docker-*.scope"):  # também os contêineres criados com --cgroup-parent=<slice> (ex.: CI de peso baixo); a-b.slice mora dentro de a.slice
+    dirs = [os.path.dirname(CG_ROOT)] if os.path.basename(CG_ROOT) == "system.slice" else [CG_ROOT]
+    for d in dirs: dirs += glob.glob(f"{d}/*.slice")
+    return [x for d in dirs for x in glob.glob(f"{d}/{pat}")]
 DOCKER_PAT = re.compile(r"(?<![\w.])(?:docker|supabase|podman)(?![\w.])")  # comando, não URL (xyz.supabase.co num script de build não é contêiner)
 def docker_text(d):  # texto do job sem o `env A=b` da frente, para achar o script
     a = list(d.get("argv") or [])
@@ -1543,15 +1546,21 @@ def docker_sock():  # socket unix do Docker que o job usaria; "" = tcp, ssh ou s
         ctx = os.environ.get("DOCKER_CONTEXT") or jload(os.path.join(os.environ.get("DOCKER_CONFIG") or os.path.expanduser("~/.docker"), "config.json"), {}).get("currentContext") or "default"
         h = "unix:///var/run/docker.sock" if ctx == "default" else subprocess.run(["docker", "context", "inspect", ctx, "--format", "{{.Endpoints.docker.Host}}"],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout.strip()
-    return h[7:] if h.startswith("unix://") and os.path.exists(h[7:]) else ""
+    return h[7:] if h.startswith("unix://") and os.access(h[7:], os.R_OK | os.W_OK) else ""
+def box_seen(d):  # a fila viu todo contêiner que o job ligou? Sem socket de Docker aqui, não há o que ver
+    if not BOX: return bool(d.get("dockerExec")) or not docker_sock()
+    return not BOX.get("lost") and (bool(BOX.get("used")) or not d.get("docker"))  # docker na árvore que nunca falou com o socket do job (sudo, socket fixo): não viu
 def box_on(): return tune("boxProof") or LINUX and tune("boxCount")  # ponytail: no Mac o contêiner fica na VM e só a memória se lê; contar lá pede medir a CPU por contêiner
 def box_rec(cid): return jload(f"{BOXES}/{cid[:12]}.json", {}) if box_on() else {}
 def box_note(up, ref):  # o job ligou o contêiner `ref` (id ou nome)
     import http.client
     c = http.client.HTTPConnection("docker", timeout=10); c.sock = socket.socket(socket.AF_UNIX); c.sock.settimeout(10)
-    try: c.sock.connect(up); c.request("GET", f"/containers/{ref}/json"); i = json.loads(c.getresponse().read())
+    try: c.sock.connect(up); c.request("GET", f"/containers/{ref}/json"); a = c.getresponse(); body = a.read()
     finally: c.close()
+    if a.status == 404: return  # `docker run --rm` tão curto que já sumiu: não há o que medir
+    i = json.loads(body)
     ino = next((os.stat(x).st_ino for x in box_scopes(f"docker-{i['Id']}.scope")), 0)
+    if LINUX and not ino and (pid := i["State"].get("Pid")) and os.path.exists(f"/proc/{pid}"): BOX["lost"] = True  # ainda roda e não se acha o cgroup dele
     save(f"{BOXES}/{i['Id'][:12]}.json", json.dumps({"job": BOX["id"], "at": i["State"]["StartedAt"], "ino": ino})); BOX["any"] = True
 BOX_REQ = re.compile(rb"POST (?:/v[\d.]+)?/containers/(?:(create)|([^/?\s]+)/(?:start|restart))[?\s]")
 def http_head(f):
@@ -1579,6 +1588,7 @@ def box_conn(c, up):  # um pedido por conexão (Connection: close): depois do pr
         with c, u, c.makefile("rb") as f, u.makefile("rb") as g:
             u.connect(up); head = http_head(f); m = BOX_REQ.match(head); body = b""
             if not head: return
+            BOX["used"] = True
             closed = lambda h: re.sub(rb"(?i)\r\nconnection:[^\r]*", b"", h)[:-2] + b"Connection: close\r\n\r\n"
             single = not head.startswith(b"PRI ") and not re.search(rb"(?i)\r\nupgrade:", head)
             if single: head = closed(head)
@@ -1592,7 +1602,7 @@ def box_conn(c, up):  # um pedido por conexão (Connection: close): depois do pr
                     while (r := http_head(g)).startswith(b"HTTP/1.1 1"): c.sendall(r)  # 100-continue
                     if m and m[2] and r.split(b" ")[1:2] == [b"204"]:  # 304 = já estava ligado: não é deste job
                         try: box_note(up, m[2].decode())
-                        except Exception: pass  # sem anotação = sem dono
+                        except Exception: BOX["lost"] = True  # sem anotação = sem dono
                     c.sendall(closed(r) if r else r)  # na resposta também: senão o cliente reaproveita a conexão que vai fechar
                 box_pump(g, c)
             finally:
@@ -1601,9 +1611,22 @@ def box_conn(c, up):  # um pedido por conexão (Connection: close): depois do pr
                     except OSError: pass
                 t.join()
     except (OSError, ValueError): pass
+def buildx_dir(): return os.environ.get("BUILDX_CONFIG") or os.path.join(os.environ.get("DOCKER_CONFIG") or os.path.expanduser("~/.docker"), "buildx")
+def box_drop(path):  # tira o socket do job; o builder que ele criou ou escolheu guarda o endereço no disco: volta para o de verdade
+    if not os.path.exists(path): return
+    try:
+        up = docker_sock()
+        for f in [f"{buildx_dir()}/current", *glob.glob(f"{buildx_dir()}/instances/*")] if up else ():
+            if os.path.isfile(f) and f"unix://{path}" in (t := open(f).read()): save(f, t.replace(f"unix://{path}", f"unix://{up}"))
+    except (OSError, ValueError, subprocess.SubprocessError): pass
+    rm(path)
+def box_env(sock):  # ambiente do job: o buildx guarda o builder escolhido por endereço, então a escolha feita no socket de verdade vai pelo nome
+    cur = jload(f"{buildx_dir()}/current", {})
+    pick = {"BUILDX_BUILDER": cur["Name"]} if cur.get("Name") and cur.get("Key") == f"unix://{docker_sock()}" and "BUILDX_BUILDER" not in os.environ else {}
+    return {"DOCKER_HOST": f"unix://{sock}", **pick}
 def box_sweep():  # socket de wrapper morto com SIGKILL (o normal sai no fim do run)
     for f in glob.glob(f"{BOXES}/*.sock"):
-        if not alive(p := os.path.basename(f)[:-5]) or not is_wrapper(p): rm(f)
+        if not alive(p := os.path.basename(f)[:-5]) or not is_wrapper(p): box_drop(f)
 def box_serve(me):  # abre o socket do job e devolve o caminho; "" = sem prova possível (o job usa o Docker direto e nenhum contêiner é dele)
     if BOX:
         with Control(): mark_native(me, boxId=BOX["id"])  # voltou à fila e recomeçou: o registro do job é novo
@@ -1761,6 +1784,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
         cpu_box = (spent - own_s) / max(now - st["t"], 1)
         halt = stuck(me, d0, st, now, spent + loose_cpu(snap, t, kids, st), *box_cpu(d0, st, {c["id"] for c in owned}, now - st["t"])) if d0.get("exclusive") and not d0.get("hold") else None
         cpu_now, st["t"] = spent / max(now - st["t"], 1), now
+        viewed = box_seen({**d0, "docker": True})  # fora da trava: pode perguntar o contexto ao Docker
         with Control():
             d = load(me)
             if d and d.get("status") == "running":
@@ -1768,6 +1792,7 @@ def sample(me, child, st):  # memória (PSS no Linux) e CPU da árvore do comand
                 if "ports" in RUN_LOAD: d["portsSeen"] = sorted(RUN_LOAD["ports"])
                 if owned or not (d.get("boxId") and tune("boxProof")) and any(DOCKER_PAT.search(snap[x]["args"]) for x in t): d["docker"] = True  # a pausa não alcança o contêiner: segue fora do freio
                 if box: d["dockerMB"] = box
+                if d.get("docker"): d["boxSeen"] = viewed
                 if halt and not d.get("stuck"): brake_log("exclusive-stuck", me, f"exclusivo parado ({halt['why']}): não segura mais a fila")
                 d["stuck"] = halt
                 if dexec_stats is not None: d["dockerExecActive"] = bool(dexec_stats.get("running"))
@@ -3309,7 +3334,7 @@ def leader_popen(me, dd, argv, **kw):  # líder: stdout/stderr em PIPE, copiados
     if stand := os.environ.pop("VH_STAND", ""): kw["env"] = dict(kw.get("env") or os.environ, PATH=f"{stand}:{os.environ.get('PATH', '')}"); kw["env"].pop("VH_STAND", None)  # só o job: a fila daqui usa o git e o ps de verdade
     try: sock = box_serve(me)
     except Exception: sock = ""  # sem o socket o job roda igual, só não tem contêiner provado
-    if sock: kw["env"] = dict(kw.get("env") or os.environ, DOCKER_HOST=f"unix://{sock}")
+    if sock: kw["env"] = dict(kw.get("env") or os.environ, **box_env(sock))
     if not (dd["lead"] or dd.get("tee")): return subprocess.Popen(argv, **kw)
     p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
     def tee(src, dst, f):
@@ -7510,7 +7535,8 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
         except Exception: pass
         try: resume_job(me, "fim do wrapper"); meas_release(me)
         except Exception: pass
-        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{MOVE}/{me}.back", f"{OUT}/{me}.why", f"{OUT}/{me}.tree", f"{BOXES}/{me}.sock"): rm(f)
+        for f in (f"{META}/{me}.json", f"{JOBS}/{me}.json", f"{JOBS}/{me}.json.tmp", f"{EXTRA}/{me}", extra_lock, f"{MOVE}/{me}", f"{MOVE}/{me}.back", f"{OUT}/{me}.why", f"{OUT}/{me}.tree"): rm(f)
+        box_drop(f"{BOXES}/{me}.sock")
 
 def hold_owners(key):
     out = []

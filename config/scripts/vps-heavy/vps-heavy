@@ -7305,7 +7305,11 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     me = os.getpid(); sme = str(me); back_at, called = os.environ.pop("VH_BACK_AT", None), os.environ.pop("VH_BACK_CALLED", None); start_t = int(back_at or time.time())
     extra_lock = f"{LOCK}.extra.{me}"; rm(f"{OUT}/{me}.why")  # pid reusado
     if (m := paused_marker(sme)): thaw_marker(m); rm(f"{PAUSED}/{sme}.json")  # pausa de um job antigo com este pid (a fila reiniciou no meio)
-    def term(*_): sys.exit(BACK_RC if BACK[0] else 143)  # cancel (ou volta à VPS); só durante a espera
+    cut = []
+    def term(*_):  # cancel (ou volta à VPS); só durante a espera
+        cut.append(BACK_RC if BACK[0] else 143); sys.exit(cut[0])
+    def cut_now():  # o Python descarta a exceção de um sinal que chega enquanto ele solta um objeto (`open(f).read()`): a espera confere aqui
+        if cut: sys.exit(cut[0])
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from:
         threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
@@ -7335,6 +7339,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     try:
         sess, said = None if hold or moved_from else session_of(me), False
         while True:  # teto por sessão: o excedente espera fora da fila; quem chega de outra sessão passa à frente
+            cut_now()
             with Control():
                 cap = tune("sessionMaxWaiting")
                 if not (cap and sess) or session_waiting(sess) < cap:
@@ -7400,6 +7405,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             else:  # falhou lá duas vezes por ambiente: este job termina aqui
                 with Control(): mark_native(me, mac=None, macWhy=f"falhou duas vezes no Mac: {why}")
         while True:
+            cut_now()
             if not asked and (done := excl_done(dd)) is not None: return done
             asked = True
             if (at := window_at(load(me) or {})):
@@ -7522,6 +7528,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     if p and not JOB["busy"]: job_signal(p)
                 for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # antes do comando: um sinal no meio não o deixa sem dono
                     if signal.getsignal(s) != signal.SIG_IGN: signal.signal(s, on_sig)  # `nohup`: segue ignorando
+                cut_now()
                 try: p = leader_popen(me, dd, run_argv, stdin=subprocess.DEVNULL if moved_from else None)
                 except FileNotFoundError: print(f"vps-heavy: {argv[0]}: comando não encontrado", file=sys.stderr); return 127
                 except OSError as e: print(f"vps-heavy: {argv[0]}: {e.strerror}", file=sys.stderr); return 126

@@ -927,7 +927,7 @@ def cores_step(f, n):  # f: tiques user, nice, system, idle, iowait, irq, softir
     used = sum(d) - idle
     if idle <= used / 2 and (load or 0) >= tot:  # quase toda ocupada e com mais gente querendo do que recebeu: a fração que chega aos núcleos ocupados vale para todos
         if dt <= 60: v += (min(n, n * used / max(used, n - idle)) - v) * (1 - math.exp(-dt / avg))
-    elif tot > v: v += (tot - v) * (1 - math.exp(-dt / (5 * avg)))  # núcleo ocioso não prova que ele chega: só sobe, devagar; se não chegar, a próxima vez cheia desce
+    elif tot > v: v += (tot - v) * (1 - math.exp(-dt / (3 * avg)))  # núcleo ocioso não prova que ele chega: só sobe, devagar; se não chegar, a próxima vez cheia desce
     save(CORES, json.dumps({"n": n, "t": now, "f": f, "v": round(max(v, min(n, used)), 3)}))  # o usado prova na hora
 def cpu_busy():  # núcleos ocupados de verdade; o loadavg conta quem espera E/S (VPS: carga 8 com 43% ociosa; Mac: 72 com 2 núcleos)
     if LINUX:  # /proc/stat: delta desde a última leitura com ≥2 s (cache em Q/cpustat.json, um valor para todos os wrappers)
@@ -1200,7 +1200,8 @@ def family_est(d, h, related=()):
     if like: mem = max(mem, like[0])
     mem = min(mem, max(256, hardware()[1] - tune("marginMB")))  # palpite nunca maior do que cabe
     # CPU: a dos parentes (percentil cpuPct) ou o palpite dos desconhecidos, o maior (conservador: a recebida encolhe com a disputa)
-    cpu = max(unknown_cpu(), pct(calm_cpu(rows), tune("cpuPct"))) if rows else unknown_cpu()
+    prior_cpu = unknown_cpu(short=bool(p50 and p50 <= tune("smallS")))
+    cpu = max(prior_cpu, pct(calm_cpu(rows), tune("cpuPct"))) if rows else prior_cpu
     return {"memMB": mem, "cpu": round(cpu, 2), "durationS": dur, "samples": 0, **({"p50S": int(p50)} if p50 else {}), **({"memBy": like[1]} if like else {})}
 RUNNERS = re.compile(r"(?:ba|z|da)?sh|node|bun|deno|python[\d.]*|npm|npx|pnpm|yarn|env|sudo|time|nice|lockf|flock|caffeinate|(?:vps-)?heavy|ssh", re.I)  # só rodam outros: não dizem o custo
 MAC_APP = r"/MacOS/([^/'\"]+?)(?=\s+-|['\"]|$)"  # o nome pode ter espaço
@@ -1237,22 +1238,24 @@ def unknown_mem():  # memória prudente de quem não tem histórico nem parecido
 def prudent(d, e, free):  # a estimativa para entrar com esta memória livre: curta, o palpite pequeno de quem não tem histórico nem parecido não basta
     if e["samples"] or e.get("memBy") or is_fast(d) or free >= (mb := unknown_mem()): return e
     return {**e, "memMB": max(e["memMB"], mb)}
-_UCPU = [None, 0.0]  # (assinatura do histórico e da máquina, valor)
-def unknown_cpu():  # CPU (núcleos) esperada de job sem histórico: percentil do que os desconhecidos longos usaram aqui; com poucas amostras, o palpite completa
+_UCPU = {}  # curta ou longa: (assinatura, valor)
+def unknown_cpu(short=False):  # percentil dos desconhecidos de duração semelhante; poucas amostras mantêm o palpite
     prior, hw = tune("unknownCpu"), hardware()
-    try: st = os.stat(HIST); sig = (st.st_mtime_ns, st.st_size, hw, prior, tune("unknownCpuPct"), tune("unknownCpuN"), tune("unknownCpuMinS"))
+    try: st = os.stat(HIST); sig = (st.st_mtime_ns, st.st_size, hw, prior, tune("unknownCpuPct"), tune("unknownCpuN"), tune("unknownCpuMinS"), tune("smallS"), short)
     except OSError: return prior
-    if _UCPU[0] == sig: return _UCPU[1]
+    if short in _UCPU and _UCPU[short][0] == sig: return _UCPU[short][1]
     vals = []
     try:
         for l in open(HIST):
             try: r = json.loads(l)
             except ValueError: continue
-            if not r.get("kind") and r.get("cpu") is not None and (r.get("est") or {}).get("samples", 1) == 0 and r.get("durationS", 0) >= tune("unknownCpuMinS") and not box_missed(r): vals.append(adapt(r, hw)["cpu"])
+            if not r.get("kind") and r.get("cpu") is not None and (r.get("est") or {}).get("samples", 1) == 0 and (r.get("rc") == 0 and 15 <= r.get("durationS", 0) <= tune("smallS") if short else r.get("durationS", 0) >= tune("unknownCpuMinS")) and not box_missed(r): vals.append(adapt(r, hw)["cpu"])
     except OSError: pass
+    if short and len(vals) < tune("unknownCpuN"):
+        v = unknown_cpu(); _UCPU[short] = (sig, v); return v
     vals = sorted(vals[-500:] + [prior] * max(0, int(tune("unknownCpuN")) - len(vals)))
     v = round(max(0.1, min(float(hw[0]), vals[max(0, min(len(vals) - 1, math.ceil(len(vals) * tune("unknownCpuPct")) - 1))] if vals else prior)), 2)
-    _UCPU[:] = [sig, v]
+    _UCPU[short] = (sig, v)
     return v
 def est_of(d): return d.get("est") or estimate(d)
 def trusted(e): return e.get("trusted", e["samples"])  # execuções que valem como histórico confiável (memória real, arquivo citado igual)

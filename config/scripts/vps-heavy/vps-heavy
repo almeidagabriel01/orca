@@ -3898,7 +3898,7 @@ LOCKFILES = (("pnpm-lock.yaml", "pnpm install --frozen-lockfile"), ("package-loc
 
 def install_plan(top, rel):  # [{dir, cmd, stamp}] das pastas com lockfile: da raiz até o cwd, e as que têm node_modules aqui (um teste da raiz pode compilar um subprojeto que o comando não cita)
     out, parts = [], [p for p in rel.split(os.sep) if p]
-    subs = dict.fromkeys(os.path.dirname(f) for f in (git_out(top, "ls-files", "--", *(f"*/{n}" for n, _ in LOCKFILES)) or "").splitlines())
+    subs = dict.fromkeys(os.path.dirname(f) for f in (git_out(top, "ls-files", "--", *(f"*/{n}" for n, _ in LOCKFILES), "*/package.json") or "").splitlines())  # package.json: o lockfile pode estar no .gitignore
     for d in dict.fromkeys([*(os.path.join("", *parts[:i]) for i in range(len(parts) + 1)), *(d for d in subs if os.path.isdir(os.path.join(top, d, "node_modules")))]):
         for name, cmd in LOCKFILES:
             try: data = open(os.path.join(top, d, name), "rb").read()
@@ -5237,6 +5237,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
     changed, new = tree_files(top, src["text"]) if same else ([], [])
     here = [p for p in changed + new if os.path.lexists(os.path.join(top, p)) and not os.path.isdir(os.path.join(top, p)) or os.path.islink(os.path.join(top, p))]
     deleted = [p for p in changed if not os.path.lexists(os.path.join(top, p))]
+    if locks := [os.path.join(i["dir"], n) for i in src["install"] for n, _ in LOCKFILES]: here += z("ls-files", "-o", "-i", "--exclude-standard", "-z", "--", *locks)  # lockfile no .gitignore: o plano foi feito com o do disco
     if sum(os.lstat(os.path.join(top, p)).st_size for p in here) > conf["macMaxMB"] << 20: raise ValueError("árvore grande demais")
     refs = {}
     for ref in ("refs/remotes/origin/main", "refs/remotes/origin/master"):
@@ -7305,7 +7306,11 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     me = os.getpid(); sme = str(me); back_at, called = os.environ.pop("VH_BACK_AT", None), os.environ.pop("VH_BACK_CALLED", None); start_t = int(back_at or time.time())
     extra_lock = f"{LOCK}.extra.{me}"; rm(f"{OUT}/{me}.why")  # pid reusado
     if (m := paused_marker(sme)): thaw_marker(m); rm(f"{PAUSED}/{sme}.json")  # pausa de um job antigo com este pid (a fila reiniciou no meio)
-    def term(*_): sys.exit(BACK_RC if BACK[0] else 143)  # cancel (ou volta à VPS); só durante a espera
+    cut = []
+    def term(*_):  # cancel (ou volta à VPS); só durante a espera
+        cut.append(BACK_RC if BACK[0] else 143); sys.exit(cut[0])
+    def cut_now():  # o Python descarta a exceção de um sinal que chega enquanto ele solta um objeto (`open(f).read()`): a espera confere aqui
+        if cut: sys.exit(cut[0])
     for s in ((signal.SIGTERM, signal.SIGINT, signal.SIGHUP) if hold else (signal.SIGTERM,)): signal.signal(s, term)
     if moved_from:
         threading.Thread(target=watch_stdin, args=(me,), daemon=True).start()
@@ -7335,6 +7340,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
     try:
         sess, said = None if hold or moved_from else session_of(me), False
         while True:  # teto por sessão: o excedente espera fora da fila; quem chega de outra sessão passa à frente
+            cut_now()
             with Control():
                 cap = tune("sessionMaxWaiting")
                 if not (cap and sess) or session_waiting(sess) < cap:
@@ -7400,6 +7406,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             else:  # falhou lá duas vezes por ambiente: este job termina aqui
                 with Control(): mark_native(me, mac=None, macWhy=f"falhou duas vezes no Mac: {why}")
         while True:
+            cut_now()
             if not asked and (done := excl_done(dd)) is not None: return done
             asked = True
             if (at := window_at(load(me) or {})):
@@ -7417,6 +7424,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if req:
                 if lease: lease.end(); lease = None
                 target, mlock = move_target(me, argv, req)
+                cut_now()  # o preparo do espelho demora: parado no meio, não vai ao Mac
                 if target:
                     try: rc = proxy(me, target, False, bool(req.get("auto")))
                     finally:
@@ -7503,6 +7511,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
             if started and is_strict(load(me) or {}):
                 with Control(): meas_chain(True)
             if started and hold:
+                cut_now()
                 t_h = time.time()
                 try: return hold_slot([f for f in [fd] + held if f is not None], hold)
                 finally: hist_event("hold", load(me) or {}, durationS=int(time.time() - t_h), holdKey=hold["key"], stop=jload(f"{OUT}/{me}.why", None))
@@ -7522,6 +7531,7 @@ def run(argv, group, moved_from=None, hold=None, exclusive=False, lane="", prio=
                     if p and not JOB["busy"]: job_signal(p)
                 for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # antes do comando: um sinal no meio não o deixa sem dono
                     if signal.getsignal(s) != signal.SIG_IGN: signal.signal(s, on_sig)  # `nohup`: segue ignorando
+                cut_now()
                 try: p = leader_popen(me, dd, run_argv, stdin=subprocess.DEVNULL if moved_from else None)
                 except FileNotFoundError: print(f"vps-heavy: {argv[0]}: comando não encontrado", file=sys.stderr); return 127
                 except OSError as e: print(f"vps-heavy: {argv[0]}: {e.strerror}", file=sys.stderr); return 126

@@ -144,6 +144,29 @@ def stop_watch(j):
     try: rc, _ = j.finish(); assert rc == 143, rc
     finally: c.wait()
 
+def swallowed():  # o sinal chega enquanto o Python solta um objeto (open(...).read() sem with): a exceção do tratador some ali, e o job em espera seguia na fila
+    t = Path(tempfile.mkdtemp(prefix="sinal-")); q = t / "state"; (q / "config").mkdir(parents=True); (t / "py").mkdir(); p = None
+    (q / "config/max-jobs").write_text("1"); (q / "config/native.json").write_text(json.dumps({"brake": {"enabled": False, "cgroup": False}, "tune": {"unknownGapS": 0, "autoMax": False, "reapEveryS": 0}}))
+    (t / "py/sitecustomize.py").write_text("""import os, signal, time
+class Solto:
+    def __del__(self): os.kill(os.getpid(), signal.SIGTERM); time.monotonic()
+def sleep(s, real=time.sleep):
+    if os.path.exists(os.environ["HOME"] + "/ja"): os.remove(os.environ["HOME"] + "/ja"); Solto()
+    real(s)
+time.sleep = sleep
+""")
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("VH_")}, "HEAVY_STATE_DIR": str(q), "VPS_HEAVY_NATIVE": "0", "HOME": str(t)}
+    run = lambda extra, *c: subprocess.Popen([str(SCRIPT), "--no-dedupe", "--group", "g", *c], cwd=t, env={**env, **extra}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    status = lambda p: json.loads((q / f"jobs/{p.pid}.json").read_text())["status"] if (q / f"jobs/{p.pid}.json").exists() else ""
+    first = run({}, "sleep", "60")
+    try:
+        until(lambda: status(first) == "running"); p = run({"PYTHONPATH": str(t / "py")}, "sleep", "61"); until(lambda: status(p) == "waiting")
+        (t / "ja").write_text(""); assert p.wait(15) == 143 and not (t / "ja").exists() and not (q / f"jobs/{p.pid}.json").exists(), p.returncode
+    finally:
+        for x in filter(None, (p, first)): x.terminate() if x is first else x.kill(); x.wait()
+        shutil.rmtree(t, ignore_errors=True)
+
 if __name__ == "__main__":
     main()
+    check("job em espera: o sinal que o Python engole também encerra", swallowed)
     print(f"falhas: {len(FAILED)}"); sys.exit(bool(FAILED))

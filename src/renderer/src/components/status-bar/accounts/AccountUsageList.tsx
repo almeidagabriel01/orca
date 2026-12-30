@@ -235,6 +235,26 @@ const AccountReading = React.memo(function AccountReading({
   )
 })
 
+/** Whether the account in use has limits to show in full, below its name. */
+export function showsCurrentAccountUsage(p?: ProviderRateLimits | null): boolean {
+  return p?.status !== 'unavailable' && hasAccountLimits(p)
+}
+
+/** The account in use: each limit's number and pace need the row's full width. */
+export function CurrentAccountUsage({ limits }: { limits: ProviderRateLimits }): React.JSX.Element {
+  return (
+    <ProviderPanel
+      p={limits}
+      embedded
+      showResetCredits={false}
+      usagePercentageDisplay={useContext(AccountDisplay)}
+      className={
+        limits.status === 'fetching' ? 'animate-pulse motion-reduce:animate-none' : undefined
+      }
+    />
+  )
+}
+
 export function UnlistedAccountUsage({
   label,
   active = false,

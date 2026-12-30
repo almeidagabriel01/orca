@@ -19,7 +19,13 @@ import { canOfferReset } from '../usage/usage-row-actions'
 import { useResetExpiryClock } from '../usage/useResetCountdownClock'
 import { usageResetTimes } from '../../../../../shared/agent-usage/rate-limits/without-reset-windows'
 import { formatDetailWithPlan } from '@/lib/provider-accounts/usage-roster-formatting'
-import { hasAccountLimits, LiveAccountUsage, UnlistedAccountUsage } from './AccountUsageList'
+import {
+  CurrentAccountUsage,
+  hasAccountLimits,
+  LiveAccountUsage,
+  showsCurrentAccountUsage,
+  UnlistedAccountUsage
+} from './AccountUsageList'
 import { AccountSignedOutNote } from './claude-account-card-sign-in'
 import { AccountSwitchRowItem, hostAccountRowFlags } from './AccountSwitchRowItem'
 import { AccountSwitchSection } from './AccountSwitchList'
@@ -165,6 +171,8 @@ function CodexSwitcherForOwner({
       ? t('accounts.codex.usageSignInMessage', 'Sign in to see usage.')
       : t('accounts.codex.usageSignInSettingsMessage', 'Open Settings → Accounts to sign in.')
     : undefined
+  const showCurrentUsage =
+    live.target?.active && !activeSignInRequired && showsCurrentAccountUsage(live.limits)
   // The active row stays in place; only inactive rows move under "Usage unavailable".
   const isUnavailableUsageRow = (row: (typeof rows)[number]): boolean =>
     row.showSignInAction && !row.target.active
@@ -199,9 +207,16 @@ function CodexSwitcherForOwner({
           />
         ) : undefined
       }
-      footer={target === live.target ? resetCredits : undefined}
+      footer={
+        target === live.target ? (
+          <>
+            {showCurrentUsage ? <CurrentAccountUsage limits={live.limits} /> : null}
+            {resetCredits}
+          </>
+        ) : undefined
+      }
     >
-      {showSignInAction ? (
+      {showCurrentUsage && target === live.target ? null : showSignInAction ? (
         target.active ? (
           <AccountSignedOutNote />
         ) : null

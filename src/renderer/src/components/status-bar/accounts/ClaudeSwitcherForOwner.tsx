@@ -42,7 +42,13 @@ import { AccountRuntimeToggle } from '../composition/StatusBarAccountControls'
 import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
 import { formatDetailWithPlan } from '@/lib/provider-accounts/usage-roster-formatting'
 import { isClaudeAccountNotChecked, renderClaudeRowUsage } from './AccountUsageGauge'
-import { hasAccountLimits, LiveAccountUsage, UnlistedAccountUsage } from './AccountUsageList'
+import {
+  CurrentAccountUsage,
+  hasAccountLimits,
+  LiveAccountUsage,
+  showsCurrentAccountUsage,
+  UnlistedAccountUsage
+} from './AccountUsageList'
 import { AccountSwitchSection, AccountSwitchSignedOutHeading } from './AccountSwitchList'
 import { AccountSwitchRowItem, hostAccountRowFlags } from './AccountSwitchRowItem'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
@@ -290,6 +296,8 @@ export function ClaudeSwitcherForOwner({
     return {
       reading,
       showLimits,
+      current:
+        showLimits && target.active && live.target === target && showsCurrentAccountUsage(reading),
       hideUsage,
       // Why: accounts.selectClaude takes no runtime, so clearing a remote WSL slot would clear the host's.
       target:
@@ -313,6 +321,7 @@ export function ClaudeSwitcherForOwner({
     inactiveUsage,
     reading,
     showLimits,
+    current,
     hideUsage,
     signInId
   }: (typeof rows)[number]): React.JSX.Element => (
@@ -362,8 +371,9 @@ export function ClaudeSwitcherForOwner({
           />
         ) : undefined
       }
+      footer={current && reading ? <CurrentAccountUsage limits={reading} /> : undefined}
     >
-      {hideUsage ? null : showLimits && reading ? (
+      {hideUsage || current ? null : showLimits && reading ? (
         <LiveAccountUsage
           limits={reading}
           fetching={

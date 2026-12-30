@@ -23,14 +23,22 @@ vi.mock('@/runtime/hosts/capabilities/windows-terminal-capabilities', () => ({
   })
 }))
 
-function usage(provider: 'claude' | 'codex'): ProviderRateLimits {
+const DAY = 86_400_000
+
+function usage(provider: 'claude' | 'codex', weeklyUsed: number): ProviderRateLimits {
+  const now = Date.now()
   return {
     provider,
-    session: { usedPercent: 12, windowMinutes: 300, resetsAt: null, resetDescription: null },
-    weekly: null,
+    session: null,
+    weekly: {
+      usedPercent: weeklyUsed,
+      windowMinutes: 10_080,
+      resetsAt: now + 3.5 * DAY,
+      resetDescription: null
+    },
     status: 'ok',
     error: null,
-    updatedAt: 1
+    updatedAt: now
   }
 }
 
@@ -42,7 +50,18 @@ function ownerUsage(): OwnerUsageRateLimits {
     updatedAt: 1,
     lastAuthenticatedAt: 1
   }))
-  const rateLimits = createEmptyRateLimitState()
+  const spare = (provider: 'claude' | 'codex') => [
+    {
+      accountId: 'spare-login',
+      rateLimits: usage(provider, 23),
+      updatedAt: Date.now(),
+      isFetching: false
+    }
+  ]
+  const rateLimits = createEmptyRateLimitState({
+    inactiveClaudeAccounts: spare('claude'),
+    inactiveCodexAccounts: spare('codex')
+  })
   const accounts: ProviderAccountsSnapshot = {
     claude: {
       accounts: saved.map((account) => ({ ...account, authMethod: 'subscription-oauth' })),
@@ -69,19 +88,32 @@ beforeEach(() => {
 afterEach(cleanup)
 
 it.each([
-  ['Claude', () => <ClaudeSwitcherMenu claude={usage('claude')} ownerUsage={ownerUsage()} />],
-  ['Codex', () => <CodexSwitcherMenu codex={usage('codex')} ownerUsage={ownerUsage()} />]
-])('the usage bar %s menu lists every account and a click switches none', async (name, menu) => {
-  render(<TooltipProvider>{menu()}</TooltipProvider>)
-  fireEvent.pointerDown(screen.getByRole('button', { name: `Open ${name} details and accounts` }), {
-    button: 0,
-    ctrlKey: false
-  })
+  ['Claude', () => <ClaudeSwitcherMenu claude={usage('claude', 80)} ownerUsage={ownerUsage()} />],
+  ['Codex', () => <CodexSwitcherMenu codex={usage('codex', 80)} ownerUsage={ownerUsage()} />]
+])(
+  'the usage bar %s menu lists every account, paces the one in use and a click switches none',
+  async (name, menu) => {
+    render(<TooltipProvider>{menu()}</TooltipProvider>)
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: `Open ${name} details and accounts` }),
+      {
+        button: 0,
+        ctrlKey: false
+      }
+    )
 
-  await screen.findByRole('menuitem', { name: /Manage Accounts/ })
-  expect(screen.getByRole('menu').textContent).toContain('current-login')
-  fireEvent.click(screen.getByText(/spare-login/))
-  expect(callRuntimeRpc.mock.calls.filter((call) => /select/i.test(JSON.stringify(call)))).toEqual(
-    []
-  )
-})
+    await screen.findByRole('menuitem', { name: /Manage Accounts/ })
+    const row = (name: RegExp) => screen.getByText(name).closest('[role=menuitem]')?.parentElement
+    const current = row(/current-login/)?.textContent
+    expect(current).toContain('80%')
+    expect(current).toMatch(
+      /Expected 50%.*30% over pace.*Runs out .*Today \d+% of the daily budget/
+    )
+    expect(row(/spare-login/)?.textContent).toContain('23%')
+    expect(row(/spare-login/)?.textContent).not.toContain('Expected')
+    fireEvent.click(screen.getByText(/spare-login/))
+    expect(
+      callRuntimeRpc.mock.calls.filter((call) => /select/i.test(JSON.stringify(call)))
+    ).toEqual([])
+  }
+)

@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import React, { useState } from 'react'
+import React, { useId, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
@@ -64,6 +64,7 @@ export function AccountSwitchRowItem({
   const t = useTranslate()
   const inSurface = useUsageReadingSurface()
   const fullName = detail ? `${label}\n${detail}` : label
+  const footerId = useId()
   const [keyboardFocused, setKeyboardFocused] = useState(false)
   return (
     // Why the wrapper owns the fill: the row and its action are two menu items that must hover as one.
@@ -92,6 +93,7 @@ export function AccountSwitchRowItem({
           setKeyboardFocused(false)
         }}
         aria-current={active ? 'true' : undefined}
+        aria-describedby={footer ? footerId : undefined}
         data-current={active ? 'true' : undefined}
         variant="account-row"
         className={cn('min-w-0 flex-1 @max-[320px]/accounts:flex-wrap', className)}
@@ -140,7 +142,14 @@ export function AccountSwitchRowItem({
         ) : null}
       </DropdownMenuItem>
       {action ? <div className="shrink-0">{action}</div> : null}
-      {footer ? <div className="basis-full pr-2.5 pb-1.5 pl-[34px]">{footer}</div> : null}
+      {footer ? (
+        <div
+          id={footerId}
+          className={cn('basis-full space-y-2 pr-2.5 pb-1.5 pl-[34px]', paused && 'opacity-60')}
+        >
+          {footer}
+        </div>
+      ) : null}
     </div>
   )
 }

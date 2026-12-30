@@ -109,6 +109,7 @@ it.each([
     expect(current).toMatch(
       /Expected 50%.*30% over pace.*Runs out .*Today \d+% of the daily budget/
     )
+    expect(screen.getByRole('menuitem', { description: /Expected 50%/ })).toBeDefined()
     expect(row(/spare-login/)?.textContent).toContain('23%')
     expect(row(/spare-login/)?.textContent).not.toContain('Expected')
     fireEvent.click(screen.getByText(/spare-login/))

@@ -208,7 +208,7 @@ function CodexSwitcherForOwner({
         ) : undefined
       }
       footer={
-        target === live.target ? (
+        target === live.target && (showCurrentUsage || resetCredits) ? (
           <>
             {showCurrentUsage ? <CurrentAccountUsage limits={live.limits} /> : null}
             {resetCredits}

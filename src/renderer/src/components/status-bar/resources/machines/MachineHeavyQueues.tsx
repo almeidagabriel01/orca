@@ -5,7 +5,7 @@ import { HostHeavyQueue } from '../popover/resource-usage-heavy-queue'
 
 /** Every machine's heavy command queue under the machine list, read without sweeping processes. */
 export function MachineHeavyQueues(): React.JSX.Element | null {
-  const hosts = useHeavyMoveHosts()
+  const hosts = useHeavyMoveHosts(1)
   const movableHosts = useMemo(() => hosts.filter((host) => host.queue.canMoveHost), [hosts])
   const labelByHostname = useMemo(
     () =>

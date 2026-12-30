@@ -49,8 +49,8 @@ export function heavyHostLabel(id: string): string {
 
 const NO_HOSTS: readonly HeavyMoveHost[] = []
 
-/** Every machine's heavy queue while the shown card is open, so its jobs can move to another one. */
-export function useHeavyMoveHosts(): readonly HeavyMoveHost[] {
+/** Every machine's heavy queue while the shown card is open. One machine has nowhere to move jobs to. */
+export function useHeavyMoveHosts(minimumHosts = 2): readonly HeavyMoveHost[] {
   const [hosts, setHosts] = useState<readonly HeavyMoveHost[]>(NO_HOSTS)
   useEffect(() => {
     let cancelled = false
@@ -58,8 +58,11 @@ export function useHeavyMoveHosts(): readonly HeavyMoveHost[] {
     const unsupported = new Set<string>()
     const tick = (): void => {
       const ids = candidateHostIds(useAppStore.getState())
-      // One machine has nowhere to move to.
-      if (inFlight || ids.length < 2) {
+      if (ids.length < minimumHosts) {
+        setHosts(NO_HOSTS)
+        return
+      }
+      if (inFlight) {
         return
       }
       inFlight = true
@@ -81,6 +84,6 @@ export function useHeavyMoveHosts(): readonly HeavyMoveHost[] {
       cancelled = true
       stopInterval()
     }
-  }, [])
+  }, [minimumHosts])
   return hosts
 }

@@ -265,7 +265,7 @@ export const DOCKER_FAST_PARAMS: ParamDef[] = [
   ),
   num(
     'tune.starveCeilN',
-    3,
+    2,
     'admission',
     'Priority ceiling for a waiting job',
     'A normal job that waited this many times the starving limit starts before the next priority job; priority jobs that publish stay first. 0 = off.',

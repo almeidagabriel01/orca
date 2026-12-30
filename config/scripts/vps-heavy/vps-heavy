@@ -2462,7 +2462,7 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
     except Exception: return None
 TUNE_DEF.update({
     "starveS": 0,  # o 1º da fila que espera CPU, vaga ou memória há mais que isto (s) reserva a vaga; 0 = a duração típica dele
-    "starveCeilN": 3,  # comum que esperou tantas vezes esse limite entra antes do próximo --priority que não publica; 0 desliga
+    "starveCeilN": 2,  # comum que esperou tantas vezes esse limite entra antes do próximo --priority que não publica; 0 desliga
     "ruleTtlH": 168,  # regra aprendida sem repetir há mais que isto (horas) é ignorada e some na próxima gravação
     "ruleMinHits": 2,  # a regra só vale depois de tantas ocorrências (um mau momento não é regra)
 })

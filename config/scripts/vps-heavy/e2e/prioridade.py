@@ -135,8 +135,8 @@ def main(t):
             return {int(p): w[p] and w[p]["code"] for p in order}
         def box(name, cpu=9, **tune):
             b = Box(t, name, **tune); b.on(3.0, left=600); b.on(3.0, left=3000); b.machine(cpu); return b
-        b = box("late", cpu=7); old = queue(b, waited=1810, cpu=4.55); new = [queue(b, priority=True) for _ in range(2)]
-        w = walk(b); assert w[old["pid"]] is None and all(w[j["pid"]] for j in new), ("passou de 3x o limite e cabe: entra antes dos prioritários", w)
+        b = box("late", cpu=7); old = queue(b, waited=1210, cpu=4.55); new = [queue(b, priority=True) for _ in range(2)]
+        w = walk(b); assert w[old["pid"]] is None and all(w[j["pid"]] for j in new), ("passou de 2x o limite e cabe: entra antes dos prioritários", w)
         b = box("hold"); old = queue(b, waited=1810, cpu=4.55); urgent = queue(b, priority=True)
         ship = queue(b, priority=True, cmd="git push origin x", cpu=1.0)
         w = walk(b); assert w[old["pid"]] == "cap" and w[urgent["pid"]] == "starve" and w[ship["pid"]] is None, ("não cabe: segura o prioritário, a publicação passa", w)
@@ -150,7 +150,7 @@ def main(t):
         ids = [str(j["pid"]) for j in (urgent, pinned, old, alone)]
         assert b.g["overdue_first"](ids, Clock.t) == [ids[1], ids[2], ids[0], ids[3]], "quem o dono moveu fica; o exclusivo de trás não pula"
         b.g["prio_pause_projects"] = lambda: {"x"}; assert b.g["overdue_first"](ids, Clock.t) == ids, "--pause-others: sem teto"
-        for name, waited, tune in (("young", 1200, {}), ("disabled", 1810, {"starveCeilN": 0}), ("longer", 1810, {"starveCeilN": 4})):
+        for name, waited, tune in (("young", 1190, {}), ("disabled", 1810, {"starveCeilN": 0}), ("longer", 1810, {"starveCeilN": 4})):
             b = box(name, **tune); old = queue(b, waited=waited, cpu=4.55); urgent = queue(b, priority=True)
             w = walk(b); assert w[urgent["pid"]] is None, (name, "abaixo do teto nada muda", w)
     check("teto: o comum que passou de starveCeilN vezes o limite entra antes do próximo prioritário", ceiling)

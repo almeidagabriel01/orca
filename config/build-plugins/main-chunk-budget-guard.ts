@@ -107,19 +107,19 @@ const SESSION_SCANNER_CLOSURE_BUDGETS: Readonly<
   'imessage-worker-entry': 1024 * 1024,
   'agent-identity-worker-entry': 1024 * 1024,
   'orchestration-reader-entry': 1024 * 1024,
-  'worktree-catalog-worker-entry': 1024 * 1024,
+  // Fork: account and project settings fields put five shared zod-free closures 9 to 14 KB over upstream's limits.
+  'worktree-catalog-worker-entry': 1044 * 1024,
   // Carries the shared packed-worker-zodfree bucket, which grew ~15 KB with the GitHub cache writer
   // (#60825: 2.86 s of sync SQLite off main), then past 1040 KB with multi-window ownership code;
   // splitting that bucket per consumer is the real lever.
-  'profile-state-writer-worker-entry': 1048 * 1024,
+  'profile-state-writer-worker-entry': 1068 * 1024,
   // Shares the packed-worker-zodfree bucket that multi-window ownership code grew by ~1 KB.
-  // Fork: with fork code the closure is 1,058,478 bytes, ~2 KB over the upstream limit.
-  'codex-project-trust-worker-entry': 1040 * 1024,
+  'codex-project-trust-worker-entry': 1056 * 1024,
   'codex-history-disk-usage-worker-entry': 1024 * 1024,
-  'codex-rollout-history-references-worker-entry': 1024 * 1024,
+  'codex-rollout-history-references-worker-entry': 1044 * 1024,
   'cloud-chat-bridge-entry': 1024 * 1024,
   'computer-sidecar': 1024 * 1024,
-  'github-cache-writer-worker-entry': 1024 * 1024,
+  'github-cache-writer-worker-entry': 1044 * 1024,
   'parcel-watcher-process-entry': 1024 * 1024,
   'wsl-transcript-fs-process-entry': 1024 * 1024,
   // Own packed-worker-stt bucket (~38 KB closure); keep it off the shared zod-free bucket.
@@ -136,17 +136,14 @@ const ZOD_ISOLATED_CLOSURE_BUDGETS: Readonly<
     number
   >
 > = {
-  'runtime-environment-store-worker-entry': 1650 * 1024,
-  // The worker chunk it shares with the cloud chat's bridge grew by ~9 KB with cloud runs.
-  'bots-db-worker-entry': 1716 * 1024,
-  'foreign-sqlite-reader-entry': 1900 * 1024,
-  'journal-sql-worker-entry': 2850 * 1024,
-  // Main was 350 bytes under the limit; profile reopen and ZCode history import add shared code.
-  // Fork: with fork code the shared closure is 2,840,760 bytes, ~24 KB over the upstream limit.
-  'journal-sql-reader-entry': 2780 * 1024,
+  // About 180 KB of room each: less than node-worker-zodfree, so an import that brings that chunk back fails.
+  'runtime-environment-store-worker-entry': 1250 * 1024,
+  'bots-db-worker-entry': 1350 * 1024,
+  'foreign-sqlite-reader-entry': 1600 * 1024,
+  'journal-sql-worker-entry': 2650 * 1024,
+  'journal-sql-reader-entry': 2600 * 1024,
   // Own node-cli-profile-startup chunk keeps unrelated CLI startup code out (~2,170 KiB closure).
-  // Fork: account and per-project settings fields add ~5 KB to this closure.
-  'orca-profiles/profile-index-store': 2420 * 1024
+  'orca-profiles/profile-index-store': 2400 * 1024
 }
 
 const PACKED_WORKER_CLOSURE_BUDGETS: Readonly<Record<string, number>> = {

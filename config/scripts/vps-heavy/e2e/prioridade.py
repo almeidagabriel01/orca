@@ -71,7 +71,7 @@ def main(t):
     def deadline():  # os jobs que ele espera passam da hora e nunca saem
         both = Box(t, "both"); both.on(3.0, left=60); both.on(5.0, left=60); both.machine(9); q, light = both.prio(), both.wait(2.0); Clock.t += 5000
         assert both.go(q, light)[1] is None, "os dois estouraram: na saída deles cabem ele e o leve, ninguém fica preso"
-        b = Box(t, "deadline", prioReserveMaxS=1800); b.on(3.0, left=60); b.on(5.0, left=50000); b.machine(9); p, new = b.prio(), b.wait(2.0)
+        b = Box(t, "deadline", prioReserveMaxS=1800, starveCeilN=0); b.on(3.0, left=60); b.on(5.0, left=50000); b.machine(9); p, new = b.prio(), b.wait(2.0)
         seen = []
         for _ in range(300): seen.append(b.go(p, new)[1]); Clock.t += 20
         first = seen.index(None) * 20
@@ -122,6 +122,48 @@ def main(t):
         g["rm"](g["ETA_RATIOS"]); g["hist_rows"] = lambda *a, **k: [json.loads(l) for l in open(g["HIST"])]
         assert b.go(p, new) == ["cpu", None], "falta muito: quem acaba antes preenche"
     check("job que estourou a previsão: o que falta vem do histórico", overdue)
+
+    def ceiling():  # 29/12: o comum passou do limite e prioritários novos seguiram passando por 30 min
+        def queue(b, waited=0, priority=False, cpu=2.0, cmd="npm run t", limit=600):  # pelo enqueue real: a ordem é a de produção
+            b.pid += 1; pid = b.pid
+            b.g["enqueue"](pid, Clock.t - waited, "/tmp/x", f"{cmd} {pid}", None, ["true"], more={"priority": True} if priority else {})
+            saved, j = b.g["load"](pid), b.job("waiting", cpu=cpu, startedAt=None, command=f"{cmd} {pid}", priority=priority); b.pid = pid
+            (Path(b.g["JOBS"]) / f"{j['pid']}.json").unlink(); j["est"].update(p50S=limit)
+            return b.put({**saved, **j, "pid": pid, "queuedAt": Clock.t - waited, "sched": b.g["SCHED"]})
+        def walk(b, me=None):  # me: de qual wrapper é a volta
+            order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=str(me) if me else order[-1])[0]
+            return {int(p): w[p] and w[p]["code"] for p in order}
+        def box(name, cpu=9, **tune):
+            b = Box(t, name, **tune); b.on(3.0, left=600); b.on(3.0, left=3000); b.machine(cpu); return b
+        b = box("late", cpu=7); old = queue(b, waited=1210, cpu=4.55); new = [queue(b, priority=True) for _ in range(2)]
+        w = walk(b); assert w[old["pid"]] is None and all(w[j["pid"]] for j in new), ("passou de 2x o limite e cabe: entra antes dos prioritários", w)
+        b = box("hold"); old = queue(b, waited=1810, cpu=4.55); urgent = queue(b, priority=True)
+        ship = queue(b, priority=True, cmd="git push origin x", cpu=1.0)
+        w = walk(b); assert w[old["pid"]] == "cap" and w[urgent["pid"]] == "starve" and w[ship["pid"]] is None, ("não cabe: segura o prioritário, a publicação passa", w)
+        big = {**urgent, "pid": 1, "lane": "fast", "est": {**urgent["est"], "cpu": 6.0, "samples": 5, "trusted": 5, "durationS": 2000, "p90S": 2000}}
+        assert b.g["starve_hold"](big, b.run)["code"] == "starve", "a faixa rápida prioritária que o atrasaria também espera"
+        b = box("window"); old = queue(b, waited=1810, cpu=4.55); ship = queue(b, priority=True, cmd="git push", cpu=4.55); urgent = queue(b, priority=True)
+        order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=str(urgent["pid"]))[0]
+        assert "prioAt" in w[str(old["pid"])] and w[str(urgent["pid"])]["pid"] == old["pid"] and "prioAt" not in w[str(urgent["pid"])], ("a janela da publicação não desfaz a reserva do comum", w)
+        b = box("orca", cpu=7); old = queue(b, waited=1210, cpu=4.55); urgent = queue(b, priority=True, cpu=4.55)
+        b.put({**old, "sched": 0, "nativeId": "n1"})  # esperando a vaga da fila do Orca
+        w = walk(b, urgent["pid"]); assert w[urgent["pid"]], ("o atrasado que espera a vaga do Orca ainda segura o prioritário", w)
+        w = walk(b, old["pid"]); assert w[old["pid"]] is None and w[urgent["pid"]], ("o prioritário devolve a vaga e o comum começa", w)
+        b.put({**old, "sched": 0, "nativeId": "n1", "goAt": Clock.t - 301}); w = walk(b, urgent["pid"])
+        assert w[urgent["pid"]] is None, ("o Orca não deu a vaga em prioReserveGraceS: o prioritário anda", w)
+        b.put({**old, "sched": 0, "macMove": {"go": True}}); assert walk(b, urgent["pid"])[urgent["pid"]] is None, "indo ao Mac não segura"
+        old.pop("ships"); b.put(old); assert walk(b, urgent["pid"])[urgent["pid"]] is None, "entrou pela versão antiga: sem teto, senão os dois se esperam"
+        b = box("npm"); d = Path(tempfile.mkdtemp(dir=t)); (d / "package.json").write_text(json.dumps({"scripts": {"ship": "git push origin main"}}))
+        assert b.g["publishes"]({"command": "pnpm ship", "argv": ["pnpm", "ship"], "cwd": str(d)}), "publicação dentro do package.json"
+        b = box("order"); urgent, pinned = queue(b, priority=True), queue(b, priority=True); old = queue(b, waited=1810)
+        alone = queue(b); alone["exclusive"] = True; b.put(alone); b.put({**pinned, "pinned": True})
+        ids = [str(j["pid"]) for j in (urgent, pinned, old, alone)]
+        assert b.g["overdue_first"](ids, Clock.t) == [ids[1], ids[2], ids[0], ids[3]], "quem o dono moveu fica; o exclusivo de trás não pula"
+        b.g["prio_pause_projects"] = lambda: {"x"}; assert b.g["overdue_first"](ids, Clock.t) == ids, "--pause-others: sem teto"
+        for name, waited, tune in (("young", 1190, {}), ("disabled", 1810, {"starveCeilN": 0}), ("longer", 1810, {"starveCeilN": 4})):
+            b = box(name, **tune); old = queue(b, waited=waited, cpu=4.55); urgent = queue(b, priority=True)
+            w = walk(b); assert w[urgent["pid"]] is None, (name, "abaixo do teto nada muda", w)
+    check("teto: o comum que passou de starveCeilN vezes o limite entra antes do próximo prioritário", ceiling)
 
     def hunger():  # fila contínua de leves sem histórico: sem reserva ele nunca junta 4,55 núcleos
         b = Box(t, "hunger"); [b.on(1.5, left=60 * i) for i in range(1, 6)]; p, lights = b.prio(), 0

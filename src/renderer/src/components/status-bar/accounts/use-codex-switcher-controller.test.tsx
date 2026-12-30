@@ -103,10 +103,10 @@ it('asks after a conflict between WSL distro spellings ends, and claims no accou
   await act(() => result.current.handleSelectAccount(null, target))
   expect(useAppStore.getState().codexRestartNoticeByPtyId).toMatchObject({
     recorded: {
-      previousAccountLabel: 'same@example.test (Team a)',
-      nextAccountLabel: 'System default'
+      previousAccountLabel: 'same (Team a)',
+      nextAccountLabel: "This computer's login"
     },
-    late: { previousAccountLabel: 'same@example.test (Team c)', nextAccountLabel: 'System default' }
+    late: { previousAccountLabel: 'same (Team c)', nextAccountLabel: "This computer's login" }
   })
 
   await act(() => result.current.handleSelectAccount('b', target))

@@ -11,7 +11,8 @@ import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { ClaudeSwitcherMenu } from './ClaudeSwitcherMenu'
 import { CodexSwitcherMenu } from './CodexSwitcherMenu'
 
-vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: async () => ({}) }))
+const { callRuntimeRpc } = vi.hoisted(() => ({ callRuntimeRpc: vi.fn(async () => ({})) }))
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc }))
 vi.mock('@/runtime/hosts/capabilities/windows-terminal-capabilities', () => ({
   getWindowsTerminalCapabilityOwnerKey: () => 'remote-1',
   useWindowsTerminalCapabilities: () => ({
@@ -70,7 +71,7 @@ afterEach(cleanup)
 it.each([
   ['Claude', () => <ClaudeSwitcherMenu claude={usage('claude')} ownerUsage={ownerUsage()} />],
   ['Codex', () => <CodexSwitcherMenu codex={usage('codex')} ownerUsage={ownerUsage()} />]
-])('the usage bar %s menu names the account in use and lists no other', async (name, menu) => {
+])('the usage bar %s menu lists every account and a click switches none', async (name, menu) => {
   render(<TooltipProvider>{menu()}</TooltipProvider>)
   fireEvent.pointerDown(screen.getByRole('button', { name: `Open ${name} details and accounts` }), {
     button: 0,
@@ -78,7 +79,9 @@ it.each([
   })
 
   await screen.findByRole('menuitem', { name: /Manage Accounts/ })
-  const text = screen.getByRole('menu').textContent
-  expect(text).toContain('current-login')
-  expect(text).not.toContain('spare-login')
+  expect(screen.getByRole('menu').textContent).toContain('current-login')
+  fireEvent.click(screen.getByText(/spare-login/))
+  expect(callRuntimeRpc.mock.calls.filter((call) => /select/i.test(JSON.stringify(call)))).toEqual(
+    []
+  )
 })

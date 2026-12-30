@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/agent-session/accounts/codex/codex-session-restart', () => ({
   markLiveCodexSessionsForRestart: mocks.markRestart,
-  resolveCodexRestartPromptAccountLabel: () => 'account'
+  resolveCodexRosterAccountLabel: () => 'account'
 }))
 vi.mock('@/lib/provider-accounts/claude-account-switch-sessions', () => ({
   handleRunningClaudeSessionsAfterSwitch: mocks.handleClaudeSwitch

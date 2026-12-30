@@ -726,7 +726,7 @@ def op_ls(fmt):
     bs = brake_state()
     if bs.get("enabled") and bs.get("over"): print(f"freio ATIVO desde {time.strftime('%H:%M:%S', time.localtime(bs['since'] or time.time()))}: {', '.join(bs.get('why') or [])}; pausados: {len(bs.get('paused', []))}" + ("; carga de fora" if bs.get("outside") else ""))
     if bs.get("critical"): print(f"sobrecarga CRÍTICA: {', '.join(bs['critical'])} (novas admissões travadas)")
-    print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f} usada, {cap.get('cpuDemand', cap['cpuBusy']):.1f} pedida/{cap['maxCpu']:.1f}, teto {cap['cap']}")
+    print(f"capacidade: livre {cap['freeMB'] / 1024:.1f} GB (reserva {cap['reservedMB'] / 1024:.1f}), CPU {cap['cpuBusy']:.1f} usada, {cap.get('cpuDemand', cap['cpuBusy']):.1f} pedida/{cap['maxCpu']:.1f}, teto {cap['cap']}" + (f"; a máquina entrega {cap['ncpu']} de {cap['ncpuHost']} núcleos" if cap["ncpu"] < cap["ncpuHost"] else ""))
 
     for k, f in prep_fails().items():
         if f["n"] > 1: print(f"Mac: o preparo do espelho de {k} falhou {f['n']} vezes desde {time.strftime('%d/%m %H:%M', time.localtime(f['since']))}: {f['why']}; nova tentativa às {hhmm(prep_retry({**NATIVE_DEF, **jload(NATIVE_FILE, {})}, k)[0])}")
@@ -902,19 +902,52 @@ def mem_avail_mb():
         return 0
     # macOS: o menor entre o "free percentage" do memory_pressure e o livre do Monitor de Atividade (mac_parse)
     return mac_parse(mac_out("/usr/bin/memory_pressure"), mac_out("/usr/bin/vm_stat"), mac_out("/usr/sbin/sysctl", "hw.memsize", "vm.swapusage"))[0] or 0
+# -- núcleos entregues: numa VM o provedor pode dar menos CPU do que contratou, e o steal nem sempre conta. Os tiques do /proc/stat contra o relógio mostram.
+# hardware() segue como a identidade da máquina (histórico, memória) e a base dos limiares de carga do freio e da porta da entrega; o que reparte CPU usa cpus()
+CORES = f"{Q}/cores.json"  # {"n": contratados, "t": relógio monotônico, "f": tiques, "v": núcleos entregues}
+TUNE_DEF.update({
+    "cpuDelivered": True,  # Linux: admissão, teto e cota de CPU usam os núcleos que chegam de verdade, medidos com a máquina cheia; False: os contratados
+})
+def stat_file(): return f"{SD}/fake-stat" if SD and os.path.exists(f"{SD}/fake-stat") else "/proc/stat"
+def cores_on():  # dá para medir? Num contêiner com cota própria o /proc/stat é o da máquina de fora
+    if not LINUX or not tune("cpuDelivered"): return False  # ponytail: macOS não perde núcleo para vizinho e não conta tiques parados; medir lá quando houver caso
+    return stat_file() != "/proc/stat" if SD else hardware()[0] == os.cpu_count()
+def cpus():  # núcleos para repartir agora (inteiro: o painel e a cota contam assim)
+    n = hardware()[0]; st = jload(CORES, {}) if cores_on() else {}
+    return max(1, min(n, round(st["v"]))) if st.get("n") == n and "v" in st else n
+def cores_step(f, n):  # f: tiques user, nice, system, idle, iowait, irq, softirq (steal não chegou)
+    now, st = time.monotonic(), jload(CORES, {}); same = st.get("n") == n and "v" in st
+    if not same or now < st["t"] or any(b < a for a, b in zip(st["f"], f)):  # outra máquina, ou contadores recomeçados
+        return save(CORES, json.dumps({"n": n, "t": now, "f": f, "v": st["v"] if same else n}))
+    if (dt := now - st["t"]) < 5: return
+    d = [(b - a) / os.sysconf("SC_CLK_TCK") / dt for a, b in zip(st["f"], f)]
+    idle, tot, v, avg = d[3] + d[4], min(n, sum(d)), st["v"], max(1, tune("cpuAvgS"))
+    load = fake("fake-load") if SD else os.getloadavg()[0]
+    used = sum(d) - idle
+    if idle <= used / 2:  # quase toda ocupada e com mais gente querendo do que recebeu: a fração que chega aos núcleos ocupados vale para todos
+        if (load or 0) >= tot and dt <= 60: v += (min(n, n * used / max(used, n - idle)) - v) * (1 - math.exp(-dt / avg))
+    elif tot > v: v += (tot - v) * (1 - math.exp(-dt / (5 * avg)))  # núcleo ocioso não prova que ele chega: só sobe, devagar; se não chegar, a próxima vez cheia desce
+    save(CORES, json.dumps({"n": n, "t": now, "f": f, "v": round(max(v, min(n, used)), 3)}))  # o usado prova na hora
 def cpu_busy():  # núcleos ocupados de verdade; o loadavg conta quem espera E/S (VPS: carga 8 com 43% ociosa; Mac: 72 com 2 núcleos)
     if LINUX:  # /proc/stat: delta desde a última leitura com ≥2 s (cache em Q/cpustat.json, um valor para todos os wrappers)
-        f = [int(x) for x in open("/proc/stat").readline().split()[1:]]
+        f = [int(x) for x in open(stat_file()).readline().split()[1:]]
         tot, idle = sum(f[:8]), f[3] + f[4]
+        if on := cores_on():
+            try: cores_step(f[:7], hardware()[0])
+            except (OSError, ValueError, KeyError, TypeError): pass
+        cap = cpus()
         try: prev = json.load(open(CPUSTAT))
         except Exception: prev = None
-        if prev and 0 < tot - prev["tot"] and time.time() - prev["t"] < 2: return prev["val"]
-        val = (1 - (idle - prev["idle"]) / (tot - prev["tot"])) * hardware()[0] if prev and tot > prev["tot"] else os.getloadavg()[0]
+        if prev and tot >= prev["tot"] and time.time() - prev["t"] < 2: return min(cap, prev["val"])
+        if prev and tot > prev["tot"]:
+            val = (1 - (idle - prev["idle"]) / (tot - prev["tot"])) * cap
+            if on and time.time() > prev["t"]: val = min(cap, max(val, (sum(f[:7]) - idle - prev.get("used", sum(f[:7]) - idle)) / os.sysconf("SC_CLK_TCK") / (time.time() - prev["t"])))  # com folga vale o usado; cheia, a fração: a medida dos núcleos demora a descer
+        else: val = os.getloadavg()[0]
         if not prev or time.time() - prev["t"] >= 2:
             tmp = f"{CPUSTAT}.{os.getpid()}"
             # média móvel (constante tune cpuAvgS): o instantâneo de 2 s pega um vale e deixa entrar com a máquina cheia
             ew = val if not prev or "ew" not in prev else prev["ew"] + (val - prev["ew"]) * (1 - math.exp(-(time.time() - prev["t"]) / max(1, tune("cpuAvgS"))))
-            try: open(tmp, "w").write(json.dumps({"t": time.time(), "tot": tot, "idle": idle, "val": val, "ew": ew})); os.replace(tmp, CPUSTAT)
+            try: open(tmp, "w").write(json.dumps({"t": time.time(), "tot": tot, "idle": idle, "used": sum(f[:7]) - idle, "val": val, "ew": ew})); os.replace(tmp, CPUSTAT)
             except OSError: pass
         return val
     out = subprocess.run(["ps", "-Ao", "%cpu="], capture_output=True, text=True).stdout
@@ -947,10 +980,10 @@ def busy_now():
 def cpu_real():  # núcleos ocupados de verdade (nice incluso): o maior entre o instante e a média móvel
     b = busy_now()
     if SD or not LINUX: return b
-    return max(b, jload(CPUSTAT, {}).get("ew", b))
+    return min(cpus(), max(b, jload(CPUSTAT, {}).get("ew", b)))  # a média ainda pode estar na conta de quando chegavam mais núcleos
 def cpu_queued():  # a máquina real tem fila de CPU: carga por núcleo e PSI juntas (só a carga engana com E/S; só a PSI, com rajada curta)
     load = fake("fake-load") if SD else os.getloadavg()[0]
-    return load is not None and load / hardware()[0] >= tune("admitLoadPerCore") and cpu_psi() >= tune("admitPsi")
+    return load is not None and load / cpus() >= tune("admitLoadPerCore") and cpu_psi() >= tune("admitPsi")
 def cpu_need(d, ramp):  # job SEM histórico na subida: núcleos que ainda vai tomar = esperado − o que já usa (o medido já tem o que ele usa: não conta em dobro), caindo a 0 em cpuRampS
     want = est_of(d)["cpu"]
     if is_fast(d): want = min(want, max(1.0, cpu_plan()["fastCores"] / fast_slots()))  # o palpite de job pesado não vale para a faixa rápida: a parte de uma vaga dela
@@ -965,7 +998,7 @@ def run_need(d, ramp):  # CPU que um job rodando precisa: estimativa; passou del
     need = max(e["cpu"] if e["samples"] else 0, avg, d.get("cpuNow") or 0)  # sem histórico, na subida: cpu_need reserva o resto
     return min(need, d["cpuCap"] + (d.get("cpuBox") or 0)) if d.get("cpuCap") else need  # limitado pelo CPUQuota: não toma mais que a parte (contêiner fica fora da cota)
 def capacity(run=None):
-    ncpu = hardware()[0]; publish()
+    ncpu = cpus(); publish()
     # minRun: até quantos pesados a CPU cheia não barra (memória sempre barra); o Mac é de uso do dono
     lim = {"marginMB": tune("marginMB"), "maxCpu": tune("maxCpuPerCore") * ncpu, "minRun": tune("minRun")}
     try:
@@ -1001,7 +1034,7 @@ def capacity(run=None):
     used = sum(d.get("cpuNow") or 0 for d in live)
     need = sum(run_need(d, ramp) for d in live)  # medido encolhe com a disputa; a necessidade do histórico (ou a média que já passou dela), não
     return {"cpuReserved": round(cpu_res, 2), "cpuOwn": round(need + cpu_res, 2), "cpuDemand": round(busy - used + need + cpu_res, 2), "hardCpu": tune("guaranteeCpuPerCore") * ncpu, "memAvailMB": avail, "marginMB": lim["marginMB"], "reservedMB": int(reserved), "bigMB": int(max(needs, default=0)), "freeMB": int(avail - max(lim["marginMB"], reserved)),
-            "cpuBusy": round(busy, 2), "cpuReal": round(cpu_real(), 2), "cpuQueued": cpu_queued(), "ncpu": ncpu, "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "procs": procs, "inUse": in_use}
+            "cpuBusy": round(busy, 2), "cpuReal": round(cpu_real(), 2), "cpuQueued": cpu_queued(), "ncpu": ncpu, "ncpuHost": hardware()[0], "maxCpu": lim["maxCpu"], "minRun": lim["minRun"], "cap": cap, "procs": procs, "inUse": in_use}
 
 def job_text(d, skip=None):  # comando + conteúdo dos scripts citados nos primeiros argumentos
     text = d.get("command", "")
@@ -2262,8 +2295,8 @@ def prio_waits(d, w, c, now):  # espera só CPU ou vaga? Grupo, e2e, trava, disc
     if not prio_kind(d) or d.get("status") != "waiting" or (d.get("macMove") or {}).get("go") or os.path.exists(f"{MOVE}/{d['pid']}"): return False
     code, e = (w or {}).get("code"), est_of(d)
     if not (w is None or code in ("cpu", "cap", "slow", "ramp", "memory") or code == "brake" and w.get("cpuOnly") or code == "order" and d.get("lastWait") == "orca"): return False
-    # memória, ou maior que a máquina: só entra com a fila vazia, então reserva depois do limite de sempre (starveS)
-    big = code == "memory" or e["cpu"] > c["maxCpu"] or e["memMB"] > hardware()[1] - c["marginMB"]
+    # memória, ou maior que a máquina contratada (a que hoje entrega menos não tira a reserva da entrega): só entra com a fila vazia, então reserva depois do limite de sempre (starveS)
+    big = code == "memory" or e["cpu"] > c["maxCpu"] * c["ncpuHost"] / c["ncpu"] or e["memMB"] > hardware()[1] - c["marginMB"]
     return not big or now - (d.get("queuedAt") or now) >= starve_limit(e)
 def prio_fits(win, c, x):  # o prioritário cabe com a máquina no estado x?
     return x["n"] < c["cap"] and (not c["procs"] or x["units"] + win["w"] <= c["procs"] or x["cpu"] + win["w"] <= slow_cpu_max()) \
@@ -2405,8 +2438,8 @@ def slow_state():  # lentidão medida pelo brake_pass; {} se não há ou o estad
     return st if st.get("on") and time.time() - st.get("ts", 0) < brake_conf(True)["stateMaxAgeS"] else {}
 def cpu_free():  # núcleos ociosos: (o menor, o maior) entre o instante e a média móvel
     b = busy_now(); e = b if SD or not LINUX else jload(CPUSTAT, {}).get("ew", b)
-    return hardware()[0] - max(b, e), hardware()[0] - min(b, e)
-def cpu_slack(): return tune("cpuFreeCores") or max(1.0, hardware()[0] / 8)
+    n = cpus(); return n - max(b, e), n - min(b, e)
+def cpu_slack(): return tune("cpuFreeCores") or max(1.0, cpus() / 8)
 def cpu_psi():  # a PSI sem a espera que a própria cota cria: tarefa parada pelo CPUQuota conta como esperando CPU mesmo com núcleos ociosos
     p, run = cpu_psi_raw(), [d for d in running_jobs() if not is_idle(d)]
     if not p or not any(d.get("cpuCap") for d in run): return p
@@ -2449,7 +2482,7 @@ def critical_overload(sig=None):  # sobrecarga crítica: carga/núcleo alta junt
 def fast_pressure():  # pressão alta que restringe --lane fast a no máximo 1 job rápido leve (se houver folga de memória)
     why = []
     cpsi, lpc, ipsi = cpu_psi(), load_per_core(), io_counts(io_psi())
-    short = cpu_used() + 1 > hardware()[0]  # PSI e lentidão sem falta de núcleo (job em leque já limitado) não seguram a faixa rápida
+    short = cpu_used() + 1 > cpus()  # PSI e lentidão sem falta de núcleo (job em leque já limitado) não seguram a faixa rápida
     if short and cpsi >= tune("fastPressureCpuPsi"): why.append(f"CPU PSI {cpsi:g}%")
     if short and lpc >= tune("fastPressureLoadPerCore"): why.append(f"carga {lpc:.1f}/núcleo")
     if short and ipsi >= tune("fastPressureIoPsi"): why.append(f"IO PSI {ipsi:g}%")
@@ -2457,7 +2490,7 @@ def fast_pressure():  # pressão alta que restringe --lane fast a no máximo 1 j
     if short and slow_state(): why.append("máquina lenta")
     return why
 def cpu_used(): return max(busy_now(), cpu_real())  # núcleos em uso na máquina (média móvel inclusa)
-def slow_cpu_max(): return tune("slowCpuMax") or hardware()[0]  # lentidão, freio e fila de CPU só seguram o pesado que não cabe nos núcleos livres
+def slow_cpu_max(): return tune("slowCpuMax") or cpus()  # lentidão, freio e fila de CPU só seguram o pesado que não cabe nos núcleos livres
 def slow_ratio(now, mem):  # CPU recebida ÷ CPU normal dos jobs conhecidos rodando, na janela; None sem jobs medidos suficientes
     pts, num, den, n, w = mem.setdefault("pts", {}), 0.0, 0.0, 0, tune("slowWindowS")
     live = set()
@@ -2676,9 +2709,9 @@ def cpu_gap(w, run, c):  # núcleos que faltam para w entrar, pela conta da admi
     if c["cpuQueued"] or w.get("lastWait") in ("cap", "slow", "brake"): gaps.append(cpu + job_procs(w, e["cpu"]) - slow_cpu_max())
     return max(gaps)
 def procs_per_job():  # processos (núcleos) por comando pesado: o limite que a fila injeta e a parte da cota; 0 = pela máquina (raiz dos núcleos, no mínimo 2)
-    k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(hardware()[0])))
+    k = tune("procsPerJob"); return int(k) if k >= 1 else max(2, round(math.sqrt(cpus())))
 def cpu_plan():  # uma conta só: pesados = (núcleos − 1) ÷ processos por comando; a reserva dos rápidos é o que sobra (ao menos 1 núcleo)
-    ncpu, k = hardware()[0], procs_per_job()
+    ncpu, k = cpus(), procs_per_job()
     heavy = max(1, (ncpu - 1) // k)
     return {"procs": k, "heavy": heavy, "fastCores": max(1, ncpu - heavy * k)}
 def slow_keep_cores(): return tune("slowKeepCores") or min(proc_budget(), tune("slowKeepJobs") * procs_per_job())
@@ -2764,7 +2797,7 @@ def cpu_cap_pass(now):  # o próximo não cabe por CPU: o job que passa da parte
     if len(wide) > 1: wide.sort(key=lambda d: recent(d) or screen(d))  # o job comum cede antes do teste de tela
     def short(w, d, cap):  # núcleos que faltariam a w com d nesta cota, descontado o que os já limitados cederam e a medida ainda não mostra
         at = [{**j, "cpuCap": cap} if j is d and cap else j for j in run]; x = capacity(at)
-        real = hardware()[0] - most if d.get("cpuCap") else x["cpuBusy"]  # a 1ª cota, pelo instante; para baixar, o menor entre ele e a média: nem pico de 2 s nem a média de antes da cota pesam
+        real = cpus() - most if d.get("cpuCap") else x["cpuBusy"]  # a 1ª cota, pelo instante; para baixar, o menor entre ele e a média: nem pico de 2 s nem a média de antes da cota pesam
         busy = real - sum(max(0.0, own_cpu(j) - j["cpuCap"]) for j in at if j.get("cpuCap"))
         return cpu_gap(w, at, {**x, "cpuBusy": busy, "cpuReal": busy, "cpuDemand": x["cpuDemand"] - x["cpuBusy"] + real})
     for d in wide:
@@ -2792,7 +2825,7 @@ def cpu_cap_pass(now):  # o próximo não cabe por CPU: o job que passa da parte
             tight = exempt and not (soft_on and d.get("cpuCapSoft"))  # a cota comum pega o teste de tela que começa depois dela
             if not on or tight or not keep: put(d, None, "cap-end", "desligado" if not on else "sensível a tempo" if tight else "ninguém esperando recurso")
             elif cap > share and (lack and held or not exempt and any(w.get("queuedAt", 0) > at for w in waiting)): put(d, share, "cap", f"chegou quem precisa de CPU: de {cap:g} volta a {share:g}", exempt)
-            elif held and least >= 2 * k and (new := min(cap + math.floor(min(least - k, -cpu_gap(nxt, run, c) if nxt else least)), hardware()[0] - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}", exempt)  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria; os núcleos do próximo da fila ficam
+            elif held and least >= 2 * k and (new := min(cap + math.floor(min(least - k, -cpu_gap(nxt, run, c) if nxt else least)), cpus() - k)) > cap: put(d, new, "cap-raise", f"{least:.1f} núcleos ociosos: cota de {cap:g} para {new:g}", exempt)  # sobe em vez de sair: solto, tomaria tudo e a cota voltaria; os núcleos do próximo da fila ficam
         elif share and held and not (d.get("hold") or d.get("exclusive") or strict_holds(d) or paused_marker(p)):
             put(d, share, "cap", f"job usa {own_cpu(d):g} núcleos, " + ("é teste de tela e cede os do próximo" if exempt else f"a parte dele é {share:g}") + f" ({len(waiting)} esperando CPU): CPU limitada a {share:g}", exempt)
 def slow_factor():  # quanto os jobs da VPS estão demorando a mais que o normal (1 = normal); o planejador do Orca multiplica a duração por ele

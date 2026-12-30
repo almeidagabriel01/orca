@@ -236,6 +236,7 @@ jobs:
             alivio.py
             caso-lento.py
             correcoes.py
+            cpu-entregue.py
             cpu-reserva.py
             cpu-teto.py
             dedupe-env.py

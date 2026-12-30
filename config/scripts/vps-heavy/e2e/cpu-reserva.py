@@ -201,6 +201,21 @@ def main(t):
         assert g["unknown_cpu"]() == 1.0, g["unknown_cpu"]()  # 2 amostras de 20: o palpite pesa mais
     check("CPU esperada de job desconhecido vem do histórico desta máquina", unknown)
 
+    def unknown_short():
+        b = Box(t, "unk-short", native={"procsPerJob": 0}); g = b.g
+        rows = [{"t": i, "k": f"k{i}", "cpu": cpu, "durationS": dur, "rc": 0, "hw": [12, 49152], "est": {"samples": 0}}
+                for i, (cpu, dur) in enumerate([(3.0, 400)] * 40 + [(0.8, 60)] * 40)]
+        Path(g["HIST"]).write_text("".join(json.dumps(r) + "\n" for r in rows))
+        e = g["family_est"]({"command": "novo", "cwd": "/w/p/a"}, [], [{"durationS": 60}])
+        assert e["cpu"] == 0.8 and g["unknown_cpu"]() == 3.0, e
+        Path(g["HIST"]).write_text("".join(json.dumps(r) + "\n" for r in rows[:40] + rows[40:42]))
+        assert g["unknown_cpu"](short=True) == 3.0, "sem amostras suficientes, mantém o palpite conservador"
+        b.fake(**{"fake-cpu": 5.8, "fake-ncpu": 8}); b.psi(0)
+        run = [b.job(cpu=2, samples=5, cpuNow=2), b.job(cpu=2, samples=5, cpuNow=2)]
+        w = b.job("waiting", cpu=e["cpu"], samples=0)
+        assert b.walk(run, [w])[str(w["pid"])] is None
+    check("desconhecido curto aprende de curtos e entra com CPU livre", unknown_short)
+
     def procs():  # 12 núcleos, 3 processos por comando: orçamento de 9 processos, teto de jobs pela memória (12)
         b = Box(t, "procs", native={"procsPerJob": 0}); g = b.g; (b.state / "config/max-jobs").unlink()
         g["ceiling_state"] = lambda change=None: {"base": 12, "bonus": 0}; b.fake(**{"fake-cpu": 6}); b.psi(10)

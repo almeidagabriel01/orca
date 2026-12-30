@@ -321,6 +321,7 @@ Vale só para job sem histórico (`samples == 0`), salvo o mínimo garantido aba
 - **Reserva:** nos primeiros `cpuRampS`, o job reserva `max(0, esperada − CPU que já usa)`, caindo a 0 com o tempo e somada ao uso medido (o medido já tem o que ele usa: sem conta em dobro). O `ls` mostra a parte reservada e o motivo `esperando CPU`.
 - **Mínimo garantido** (`minRun`, `guaranteeJobs`) continua ignorando carga de fora; mas um job (com ou sem histórico) só entra por ele se a CPU que a própria fila precisa (por job: o maior entre a necessidade e o medido, + reserva + o job novo) fica até `guaranteeCpuPerCore` × núcleos. Um job sozinho sempre entra.
 - **Mac:** `cpuRampS` e `guaranteeCpuPerCore` valem 0 (desligados).
+- Para um comando desconhecido com duração curta indicada por histórico relacionado, a estimativa de CPU usa o p90 de desconhecidos curtos bem-sucedidos, desde que haja amostras suficientes; caso contrário, mantém o palpite geral. A reserva de subida e os limites de CPU seguem ativos.
 - Testes: `python3 e2e/cpu-reserva.py [script]` (o antigo falha no caso real). Simulação: `python3 e2e/sim-cpu.py <history.jsonl> <script> [--compress N --demand X --seeds S --hours H]` compara scripts com a admissão real, num modelo de CPU repartida; não prova o efeito na máquina.
 
 ## Escopo herdado, move na faixa rápida e vaga rápida ociosa

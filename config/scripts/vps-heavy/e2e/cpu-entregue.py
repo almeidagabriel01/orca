@@ -66,6 +66,12 @@ def main(t):
         b.go(4.8, 0.3, 35, 900); b.go(8.0, 4.0, 9, 2400); assert b.cores() == 12, ("volta com jobs rodando e sem fila", b.cores())
     check("os núcleos voltam: a medida sobe sozinha", back)
 
+    def recovery():
+        b = Vm(t, "recuperacao"); b.go(4.8, 0.3, 35, 900); assert b.cores() == 5
+        b.go(5.5, 6.5, 5.5, 300); assert b.cores() >= 9, b.cores()
+        b.go(4.8, 0.3, 35, 900); assert b.cores() == 5, "retorno da limitação deve reduzir a capacidade"
+    check("recupera em minutos e volta a reduzir quando a VPS limita novamente", recovery)
+
     def steal():
         b = Vm(t, "steal"); b.go(6.0, 0.1, 30, 900, steal=5.9); assert b.cores() == 6, b.cores()
     check("steal não conta como núcleo recebido", steal)

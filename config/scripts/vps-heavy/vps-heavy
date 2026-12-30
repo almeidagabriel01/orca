@@ -429,7 +429,9 @@ def op_runnow(pid, flag):
     fast = is_fast(load(pid) or {})  # fora da ordem pesada
     o = fast_waiters() if fast else waiter_in_order(pid)
     if pid not in o: die(f"{pid} não é um job esperando na fila")
-    if (d := load(pid)) and d.get("exclusive"): d["now"] = True; save_job(d)  # passa por cima da janela
+    if d := load(pid):
+        if d.get("exclusive"): d["now"] = True  # passa por cima da janela
+        d["pinned"] = True; save_job(d)
     if flag: open(f"{EXTRA}/{pid}", "w").close()
     elif fast: op_move(pid, "top")
     else: write_order([pid] + [p for p in o if p != pid])
@@ -2169,15 +2171,13 @@ def meas_cores(d):  # núcleos que a medição reserva: a CPU dela no histórico
     return max(1, math.ceil(max(est_of(d)["cpu"], d.get("cpuNow") or 0)))
 def overdue(d, now):  # comum que esperou starveCeilN vezes o limite: a vez dele passa a valer mais que o --priority
     ceil = tune("starveCeilN") * starve_limit(est_of(d)) if d else 0
-    return bool(ceil) and now - (d.get("queuedAt") or now) >= ceil and not (is_top(d) or is_fast(d) or is_strict(d) or d.get("exclusive"))
-def overdue_first(keep, now):  # os atrasados entram antes do 1º --priority que não publica; publicação, medição e exclusivo seguem antes deles
+    if not ceil or now - (d.get("queuedAt") or now) < ceil: return False
+    return not (is_top(d) or is_fast(d) or is_strict(d) or d.get("exclusive") or prio_pause_projects())  # --pause-others: o comum entraria e seria pausado
+def overdue_first(keep, now):  # só o --priority que não publica cede a vez ao atrasado; o resto mantém a ordem. Posição escolhida pelo dono fica
     jobs = {p: load(p) or {} for p in keep}
-    yields = lambda j: is_top(j) and not (j.get("exclusive") or is_strict(j) or ships(j))
-    at = next((i for i, p in enumerate(keep) if yields(jobs[p])), len(keep))
-    late = [p for p in keep[at:] if overdue(jobs[p], now)]
-    if not late: return keep
-    front = [p for p in keep[at:] if (j := jobs[p]).get("exclusive") or is_strict(j) or is_top(j) and ships(j)]
-    return keep[:at] + front + late + [p for p in keep[at:] if p not in front and p not in late]
+    end = max((i + 1 for i, p in enumerate(keep) if overdue(jobs[p], now)), default=0)
+    moved = [p for p in keep[:end] if is_top(j := jobs[p]) and not (j.get("pinned") or j.get("exclusive") or is_strict(j) or ships(j))]
+    return [p for p in keep[:end] if p not in moved] + moved + keep[end:]
 def publishes(d):  # efeito fora desta máquina, ou palavra de macDeny no comando: o --priority dele nunca espera o comum atrasado
     rx = native_conf_or_def()["macDeny"]
     try: word = rx and re.search(rx, src_args_out(d.get("command", "")), re.I)

@@ -143,7 +143,13 @@ def main(t):
         big = {**urgent, "pid": 1, "lane": "fast", "est": {**urgent["est"], "cpu": 6.0, "samples": 5, "trusted": 5, "durationS": 2000, "p90S": 2000}}
         assert b.g["starve_hold"](big, b.run)["code"] == "starve", "a faixa rápida prioritária que o atrasaria também espera"
         b = box("window"); old = queue(b, waited=1810, cpu=4.55); ship = queue(b, priority=True, cmd="git push", cpu=4.55); urgent = queue(b, priority=True)
-        w = walk(b); assert w[old["pid"]] == "starve" and w[urgent["pid"]] == "starve", ("a janela da publicação não desfaz a vez do comum", w)
+        order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=urgent["pid"])[0]
+        assert "prioAt" in w[str(old["pid"])] and w[str(urgent["pid"])]["pid"] == old["pid"] and "prioAt" not in w[str(urgent["pid"])], ("a janela da publicação não desfaz a reserva do comum", w)
+        b = box("order"); urgent, pinned = queue(b, priority=True), queue(b, priority=True); old = queue(b, waited=1810)
+        alone = queue(b); alone["exclusive"] = True; b.put(alone); b.put({**pinned, "pinned": True})
+        ids = [str(j["pid"]) for j in (urgent, pinned, old, alone)]
+        assert b.g["overdue_first"](ids, Clock.t) == [ids[1], ids[2], ids[0], ids[3]], "quem o dono moveu fica; o exclusivo de trás não pula"
+        b.g["prio_pause_projects"] = lambda: {"x"}; assert b.g["overdue_first"](ids, Clock.t) == ids, "--pause-others: sem teto"
         for name, waited, tune in (("young", 1200, {}), ("disabled", 1810, {"starveCeilN": 0}), ("longer", 1810, {"starveCeilN": 4})):
             b = box(name, **tune); old = queue(b, waited=waited, cpu=4.55); urgent = queue(b, priority=True)
             w = walk(b); assert w[urgent["pid"]] is None, (name, "abaixo do teto nada muda", w)

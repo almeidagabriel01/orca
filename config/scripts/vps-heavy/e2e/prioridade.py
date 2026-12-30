@@ -71,7 +71,7 @@ def main(t):
     def deadline():  # os jobs que ele espera passam da hora e nunca saem
         both = Box(t, "both"); both.on(3.0, left=60); both.on(5.0, left=60); both.machine(9); q, light = both.prio(), both.wait(2.0); Clock.t += 5000
         assert both.go(q, light)[1] is None, "os dois estouraram: na saída deles cabem ele e o leve, ninguém fica preso"
-        b = Box(t, "deadline", prioReserveMaxS=1800); b.on(3.0, left=60); b.on(5.0, left=50000); b.machine(9); p, new = b.prio(), b.wait(2.0)
+        b = Box(t, "deadline", prioReserveMaxS=1800, starveCeilN=0); b.on(3.0, left=60); b.on(5.0, left=50000); b.machine(9); p, new = b.prio(), b.wait(2.0)
         seen = []
         for _ in range(300): seen.append(b.go(p, new)[1]); Clock.t += 20
         first = seen.index(None) * 20
@@ -122,6 +122,32 @@ def main(t):
         g["rm"](g["ETA_RATIOS"]); g["hist_rows"] = lambda *a, **k: [json.loads(l) for l in open(g["HIST"])]
         assert b.go(p, new) == ["cpu", None], "falta muito: quem acaba antes preenche"
     check("job que estourou a previsão: o que falta vem do histórico", overdue)
+
+    def ceiling():  # 29/12: o comum passou do limite e prioritários novos seguiram passando por 30 min
+        def queue(b, waited=0, priority=False, cpu=2.0, cmd="npm run t", limit=600):  # pelo enqueue real: a ordem é a de produção
+            b.pid += 1; pid = b.pid
+            b.g["enqueue"](pid, Clock.t - waited, "/tmp/x", f"{cmd} {pid}", None, ["true"], more={"priority": True} if priority else {})
+            saved, j = b.g["load"](pid), b.job("waiting", cpu=cpu, startedAt=None, command=f"{cmd} {pid}", priority=priority); b.pid = pid
+            (Path(b.g["JOBS"]) / f"{j['pid']}.json").unlink(); j["est"].update(p50S=limit)
+            return b.put({**saved, **j, "pid": pid, "queuedAt": Clock.t - waited, "sched": b.g["SCHED"]})
+        def walk(b):
+            order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=int(order[-1]))[0]
+            return {int(p): w[p] and w[p]["code"] for p in order}
+        def box(name, cpu=9, **tune):
+            b = Box(t, name, **tune); b.on(3.0, left=600); b.on(3.0, left=3000); b.machine(cpu); return b
+        b = box("late", cpu=7); old = queue(b, waited=1810, cpu=4.55); new = [queue(b, priority=True) for _ in range(2)]
+        w = walk(b); assert w[old["pid"]] is None and all(w[j["pid"]] for j in new), ("passou de 3x o limite e cabe: entra antes dos prioritários", w)
+        b = box("hold"); old = queue(b, waited=1810, cpu=4.55); urgent = queue(b, priority=True)
+        ship = queue(b, priority=True, cmd="git push origin x", cpu=1.0)
+        w = walk(b); assert w[old["pid"]] == "cap" and w[urgent["pid"]] == "starve" and w[ship["pid"]] is None, ("não cabe: segura o prioritário, a publicação passa", w)
+        big = {**urgent, "pid": 1, "lane": "fast", "est": {**urgent["est"], "cpu": 6.0, "samples": 5, "trusted": 5, "durationS": 2000, "p90S": 2000}}
+        assert b.g["starve_hold"](big, b.run)["code"] == "starve", "a faixa rápida prioritária que o atrasaria também espera"
+        b = box("window"); old = queue(b, waited=1810, cpu=4.55); ship = queue(b, priority=True, cmd="git push", cpu=4.55); urgent = queue(b, priority=True)
+        w = walk(b); assert w[old["pid"]] == "starve" and w[urgent["pid"]] == "starve", ("a janela da publicação não desfaz a vez do comum", w)
+        for name, waited, tune in (("young", 1200, {}), ("disabled", 1810, {"starveCeilN": 0}), ("longer", 1810, {"starveCeilN": 4})):
+            b = box(name, **tune); old = queue(b, waited=waited, cpu=4.55); urgent = queue(b, priority=True)
+            w = walk(b); assert w[urgent["pid"]] is None, (name, "abaixo do teto nada muda", w)
+    check("teto: o comum que passou de starveCeilN vezes o limite entra antes do próximo prioritário", ceiling)
 
     def hunger():  # fila contínua de leves sem histórico: sem reserva ele nunca junta 4,55 núcleos
         b = Box(t, "hunger"); [b.on(1.5, left=60 * i) for i in range(1, 6)]; p, lights = b.prio(), 0

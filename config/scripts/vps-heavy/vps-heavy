@@ -365,7 +365,7 @@ def enqueue(pid, queued_at, cwd, cmd, group, argv, moved_from=None, more=None):
     if not d.get("hold"):
         dexec = docker_exec_target(argv, cmd)
         if dexec: d["dockerExec"], d["dockerExecId"], d["dockerExecActive"] = dexec, f"vh-{pid}-{queued_at}", True
-    d["family"] = job_key(d)
+    d["family"], d["ships"] = job_key(d), publishes(d)
     if d.get("mention"):  # palavra no script: comum, salvo se uma linha roda a medição ou a família já mediu (a prova, rodando, é o processo)
         d.update({"alone": True, "aloneBy": "text"} if d.get("runs") or tune("measureLearn") and jload(LEARN, {}).get(d["family"], {}).get("real") else {"loose": True})
     elif strict_kind(d) == "text" and not d.get("hold") and tune("measureLearn") and d["family"] in jload(LEARN, {}): d.pop("alone", None); d.pop("aloneBy", None); d["loose"] = True
@@ -1991,6 +1991,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False, probe=None):
     c = capacity(run); now = time.time()
     closed = {p: {"code": "window", "at": at} for p in keep if (at := window_at(load(p) or {}, now))}  # exclusivo esperando a janela não reserva nem segura ninguém
     keep = [p for p in keep if p not in closed]
+    keep = overdue_first(keep, now)
     heavy = [d for d in run if not is_fast(d) and not is_short(d) and not is_idle(d) and not on_lock(d) and not shelved(d)]
     # CPU real (nice incluso, média móvel) + o que os que sobem ainda vão tomar; fila de CPU real (carga e PSI) barra qualquer pesado
     free, cpu, n, floor = c["freeMB"], max(c["cpuBusy"], c["cpuReal"]) + c["cpuReserved"], sum(1 for d in run if holds_slot(d)), not heavy and not any(shelved(d) for d in run)  # pausado ainda ocupa memória: sem piso, o próximo tem que caber
@@ -2166,9 +2167,26 @@ def starve_limit(e):  # quanto o 1º da fila espera antes de reservar: starveS, 
     return tune("starveS") or e.get("p50S") or e.get("durationS") or 0
 def meas_cores(d):  # núcleos que a medição reserva: a CPU dela no histórico (ou a medida agora, a maior), arredondada para cima
     return max(1, math.ceil(max(est_of(d)["cpu"], d.get("cpuNow") or 0)))
+def overdue(d, now):  # comum que esperou starveCeilN vezes o limite: a vez dele passa a valer mais que o --priority
+    ceil = tune("starveCeilN") * starve_limit(est_of(d)) if d else 0
+    return bool(ceil) and now - (d.get("queuedAt") or now) >= ceil and not (is_top(d) or is_fast(d) or is_strict(d) or d.get("exclusive"))
+def overdue_first(keep, now):  # os atrasados entram antes do 1º --priority que não publica; publicação, medição e exclusivo seguem antes deles
+    jobs = {p: load(p) or {} for p in keep}
+    yields = lambda j: is_top(j) and not (j.get("exclusive") or is_strict(j) or ships(j))
+    at = next((i for i, p in enumerate(keep) if yields(jobs[p])), len(keep))
+    late = [p for p in keep[at:] if overdue(jobs[p], now)]
+    if not late: return keep
+    front = [p for p in keep[at:] if (j := jobs[p]).get("exclusive") or is_strict(j) or is_top(j) and ships(j)]
+    return keep[:at] + front + late + [p for p in keep[at:] if p not in front and p not in late]
+def publishes(d):  # efeito fora desta máquina, ou palavra de macDeny no comando: o --priority dele nunca espera o comum atrasado
+    rx = native_conf_or_def()["macDeny"]
+    try: word = rx and re.search(rx, src_args_out(d.get("command", "")), re.I)
+    except re.error: word = None
+    return bool(word or PUBLISH.search(job_text(d)))
+def ships(d): return d["ships"] if "ships" in d else publishes(d)  # sem o campo: entrou com a versão antiga
 def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recurso há mais que o limite dele
     d = load(p) or {}
-    if not w or w.get("code") not in STARVE_CODES and not (w.get("code") == "exclusive" and "needMB" in w and d.get("exclusive")): return None  # exclusivo sem memória ou CPU: os pequenos novos não passam à frente para sempre
+    if not w or w.get("code") not in STARVE_CODES and not (w.get("code") == "exclusive" and "needMB" in w and d.get("exclusive")) and not ("prioAt" in w and overdue(d, now)): return None  # exclusivo sem memória ou CPU: os pequenos novos não passam à frente para sempre
     if is_fast(d) or d.get("status") != "waiting" or prio_kind(d): return None  # --priority: a janela dele (prio_window) tem prazo e deixa preencher
     waited = now - (d.get("queuedAt") or now)
     meas = is_strict(d) and not tune("strictAlone")  # medição esperando núcleos: reserva já; a faixa rápida segue fora deles
@@ -2176,7 +2194,7 @@ def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recu
     lim = 0 if meas else starve_limit(est_of(d))
     return {"code": "starve", "pid": int(p), "waitS": int(waited), "limitS": int(lim), **({"meas": True} if meas else {})} if meas or lim and waited >= lim else None
 def starve_holds(d, e, starve, gap, run, c, x, sc, now):  # a reserva do 1º da fila segura d? 1 processo e entrega passam; com janela, só quem o atrasaria
-    if d.get("oneProc") or yields_to(d, starve.get("waitS", 0) - starve.get("limitS", 0)): return False
+    if d.get("oneProc") or yields_to(d, starve.get("waitS", 0) - starve.get("limitS", 0)) and (ships(d) or not overdue(load(starve["pid"]) or {}, now)): return False
     return not gap or prio_delays(d, e, gap, run, c, x, sc, now)
 def starve_hold(d, run=None):  # a mesma conta para a faixa rápida que passaria das vagas dela
     st, now = jload(STARVE, {}), time.time()
@@ -2444,6 +2462,7 @@ def slow_case(now, ratio, psi_):  # lentidão acabou de ligar: grava o caso (sin
     except Exception: return None
 TUNE_DEF.update({
     "starveS": 0,  # o 1º da fila que espera CPU, vaga ou memória há mais que isto (s) reserva a vaga; 0 = a duração típica dele
+    "starveCeilN": 3,  # comum que esperou tantas vezes esse limite entra antes do próximo --priority que não publica; 0 desliga
     "ruleTtlH": 168,  # regra aprendida sem repetir há mais que isto (horas) é ignorada e some na próxima gravação
     "ruleMinHits": 2,  # a regra só vale depois de tantas ocorrências (um mau momento não é regra)
 })

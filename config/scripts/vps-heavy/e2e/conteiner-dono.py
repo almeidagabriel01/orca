@@ -1,16 +1,16 @@
-"""Dono de contêiner só por prova, com o socket por job ligado (dono, retomada, faxina, queda) e desligado, o padrão (desligado, conta, troca). Docker de mentira (socket e CLI) e cgroup em pasta: nada real é tocado. Uso: python3 conteiner-dono.py [vps-heavy [parte]]; sem parte, roda todas, três por vez"""
+"""Dono de contêiner só por prova, com pausa e parada ligadas (dono, retomada, faxina, queda), só a conta, o padrão (soma), e tudo desligado (desligado, conta, troca). Docker de mentira (socket e CLI) e cgroup em pasta: nada real é tocado. Uso: python3 conteiner-dono.py [vps-heavy [parte]]; sem parte, roda todas, três por vez"""
 import http.server, json, os, pathlib, re, shutil, signal, socket, socketserver, subprocess, sys, tempfile, threading, time
 import pasta  # noqa: F401  apaga as pastas temporárias deste teste
 SRC = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).parent.parent / "vps-heavy").resolve()
-PARTS = ("dono", "retomada", "faxina", "queda", "desligado", "conta", "troca"); PART = sys.argv[2] if len(sys.argv) > 2 else ""
+PARTS = ("dono", "retomada", "faxina", "queda", "desligado", "conta", "troca", "soma"); PART = sys.argv[2] if len(sys.argv) > 2 else ""
 if not PART:
     from concurrent.futures import ThreadPoolExecutor
     sys.exit(any(ThreadPoolExecutor(3).map(lambda x: subprocess.run([sys.executable, __file__, str(SRC), x]).returncode, PARTS)))
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-T = pathlib.Path(tempfile.mkdtemp(prefix="cd-")); CG, S, BIN = T / "cg", T / "s", T / "bin"
+T = pathlib.Path(tempfile.mkdtemp(prefix="cd-")); CG, S, BIN = T / ("cg/system.slice" if PART == "soma" else "cg"), T / "s", T / "bin"
 for d in (CG, S / "config", BIN, T / "w"): d.mkdir(parents=True)
 V = BIN / "vps-heavy"; shutil.copy(SRC, V); V.chmod(0o755)
-(S / "config/max-jobs").write_text("6"); (S / "config/native.json").write_text('{"brake":{"enabled":false,"cgroup":false},"tune":{"unknownGapS":0,"autoMax":false,"reapEnabled":false%s}}' % (',"boxProof":true' if PART in PARTS[:4] else ""))
+(S / "config/max-jobs").write_text("6"); (S / "config/native.json").write_text('{"brake":{"enabled":false,"cgroup":false},"tune":{"unknownGapS":0,"autoMax":false,"reapEnabled":false%s}}' % (',"boxProof":true' if PART in PARTS[:4] else "" if PART == "soma" else ',"boxCount":false'))
 (S / "fake-brake.json").write_text('{"cpu":0,"mem":0,"memFull":0,"io":0,"ioSome":0,"load":0,"availMB":9999,"swapIO":0,"swapPct":0}')
 for k, v in (("fake-mem", 200000), ("fake-cpu", 1), ("fake-ncpu", 64), ("fake-total-mb", 256000), ("fake-load", 1)): (S / k).write_text(str(v))  # a carga real não segura os jobs do teste
 (S / "reap-scope").write_text(str(T)); (S / "reap-docker").touch()
@@ -29,9 +29,9 @@ def until(f, s=20):
 # ---- Docker de mentira
 boxes, bodies, heads = {}, [], []
 def cid(name): return (name.encode().hex() * 64)[:64]
-def scope(name): return CG / f"docker-{cid(name)}.scope"
+def scope(name): return (CG.parent / "a.slice/a-b.slice" if PART == "soma" and name == "ca" else CG) / f"docker-{cid(name)}.scope"  # ca: criado com --cgroup-parent=a-b.slice
 def turn_on(name, **kw):
-    d = scope(name); shutil.rmtree(d, ignore_errors=True); d.mkdir()
+    d = scope(name); shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
     for f, t in {"cgroup.procs": "", "memory.stat": "anon 734003200\ninactive_file 0\n", "memory.current": "734003200", "cpu.stat": "usage_usec 5\n", "cgroup.freeze": "0"}.items(): (d / f).write_text(t)
     boxes[name] = {**boxes.get(name, {}), "Id": cid(name), "Name": "/" + name, "Created": "2026-01-01T00:00:00Z", "Config": {"Image": "postgres", "Labels": {}}, "State": {"Running": True, "StartedAt": f"t{time.time()}"}, **kw}
 def turn_off(name):  # guarda a pasta velha: o cgroup de verdade não repete inode, a pasta comum repete
@@ -68,6 +68,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if not m: return self.say(404)
         if m[2] == "start" and boxes.get(m[1], {}).get("State", {}).get("Running"): return self.say(304)
         turn_on(m[1]); self.say(204)
+        if m[1] == "curto": turn_off("curto"); del boxes["curto"]  # --rm
 class Srv(socketserver.ThreadingMixIn, socketserver.UnixStreamServer): daemon_threads = True; request_queue_size = 64
 SOCK = str(T / "d.sock"); threading.Thread(target=Srv(SOCK, H).serve_forever, daemon=True).start()
 (BIN / "docker").write_text(f'''#!{sys.executable}
@@ -199,7 +200,7 @@ def queda():
     ok("wrapper morto com SIGKILL: o próximo laço da fila tira o socket", not sk.exists())
     for k in kids: os.kill(int(k), signal.SIGKILL)
 
-def desligado():  # o padrão
+def desligado():
     turn_on("velho"); a, b = job("a", "ca", wait=False), job("b", "cb", "velho", wait=False)
     assert until(lambda: (T / "w/a.ready").exists() and (T / "w/b.ready").exists(), 90), (T / "a.log").read_text() + (T / "b.log").read_text()
     ok("desligado: DOCKER_HOST do job fica como veio e não há socket", all((T / f"w/{x}.ready").read_text() == ENV["DOCKER_HOST"] for x in "ab") and not (S / "boxes").exists())
@@ -252,6 +253,59 @@ def conta():  # funções do script, com a máquina de mentira
     G = g["mac_box_mb"].__globals__; lin = G["LINUX"]; G["LINUX"] = False
     g["save"](g["DOCKER_VM"], json.dumps({"t": now, "vm": {**vm, "boxes": [{"id": cid("db")[:12], "mb": 700, "at": "x"}]}})); G["LINUX"], got = False, g["mac_box_mb"](job1)
     ok("Mac: nenhum contêiner é contado como do job", got == 0, got); G["LINUX"] = lin
+
+def soma():  # o padrão: o contêiner conta para o job que o ligou, mesmo que o texto do comando não cite docker; pausar e parar, nunca
+    # a conta vem do cgroup; o `return` sozinho na linha faz a fila manter este teste no Linux
+    if sys.platform != "linux": return
+    shutil.copy(T / "w/docker-job.py", T / "w/tarefa.py"); (T / "w/package.json").write_text('{"scripts":{"verifica":"python3 tarefa.py a ca"}}')
+    (BIN / "npm").write_text(f"#!/bin/sh\nexec {sys.executable} tarefa.py a curto ca\n"); (BIN / "npm").chmod(0o755)
+    cmd = ["npm", "run", "verifica"]; bad_row = {"t": time.time() - 9999, "k": " ".join(cmd), "proj": "w", "memMB": 195, "cpu": 0.02, "durationS": 900, "rc": 0, "pss": True, "familyVersion": 1}
+    (S / "history.jsonl").write_text("".join(json.dumps({**bad_row, "t": bad_row["t"] + i}) + "\n" for i in range(8)))
+    turn_on("solto"); t0 = time.time(); bx = T / "bx"; (bx / "instances").mkdir(parents=True); ENV["BUILDX_CONFIG"] = str(bx)
+    p = subprocess.Popen([str(V), "--no-dedupe", *cmd], cwd=T / "w", env=ENV, stdin=subprocess.DEVNULL, stdout=open(T / "a.log", "w"), stderr=subprocess.STDOUT, start_new_session=True); procs.append(p)
+    assert until(lambda: (T / "w/a.ready").exists(), 90), (T / "a.log").read_text()
+    job_ = lambda: json.loads((S / f"jobs/{p.pid}.json").read_text())
+    ok("8 linhas que não viram o contêiner não valem como histórico", job_()["est"]["samples"] == 0 and job_()["est"]["cpu"] >= 0.5 and "dockerNeed" not in job_(), job_()["est"])
+    mem = "anon 5242880000\nshmem 104857600\ninactive_file 0\n"; (scope("ca") / "memory.stat").write_text(mem); (scope("ca") / "memory.current").write_text("5347737600")
+    def burn():  # 10 núcleos no contêiner do job
+        (scope("ca") / "cpu.stat").write_text(f"usage_usec {int((time.time() - t0) * 10e6)}\n"); return 7 <= (j := job_()).get("cpuNow", 0) <= 14 and j.get("rssMB", 0) >= 5100
+    ok("CPU e memória do contêiner contam para o job que o ligou", until(burn, 30), job_())
+    j = job_(); ok("a cota de CPU do job não conta o contêiner", j["cpuNow"] - j["cpuBox"] < 2, j)
+    out = json.loads(vh("ls", "--json").stdout)["outsideBoxes"]; ok("e ele sai da conta de fora; o sem dono fica", {x["id"] for x in out} == {cid("solto")[:12]}, out)
+    r = vh("pause", p.pid); ok("pausar o job não congela o contêiner", not frozen("ca") and not frozen("solto"), r.stderr); vh("resume", p.pid)
+    os.environ.update(ENV); os.chdir(T / "w"); import runpy; g = runpy.run_path(str(V), run_name="x")
+    until(burn, 30); c = g["capacity"](); ok("admissão: os núcleos do contêiner contam como pedidos pela fila", c["cpuOwn"] >= 7, c)
+    (bx / "instances/b").write_text(json.dumps({"Endpoint": (T / "w/a.ready").read_text()}))  # `docker buildx create` dentro do job
+    end = time.time() + 8
+    while time.time() < end: burn(); time.sleep(0.2)
+    vh("stop", p.pid); p.wait(40)
+    row = json.loads((S / "history.jsonl").read_text().splitlines()[-1])
+    ok("histórico: a linha tem a CPU e a memória do contêiner", row.get("box") is True and row["cpu"] >= 3 and row["memMB"] >= 5100 and row["dockerMB"] >= 5000, row)
+    log = (T / "cli.log").read_text() if (T / "cli.log").exists() else ""; ok("a fila não manda pause nem stop ao Docker", not re.search(r"^(pause|unpause|stop)", log, re.M), log)
+    ok("builder criado no job continua servindo depois dele", json.loads((bx / "instances/b").read_text())["Endpoint"] == ENV["DOCKER_HOST"])
+    ok("sem o socket do job, a linha não diz que viu os contêineres", g["box_seen"]({}) is False)
+    os.environ["DOCKER_HOST"] = "unix:///nao-existe.sock"; ok("máquina sem Docker: não há contêiner para perder", g["box_seen"]({}) is True)
+    ok("sem acesso ao socket e com docker na árvore (sudo): não viu", g["box_seen"]({"docker": True}) is False)
+    keep = {k: os.environ.pop(k, None) for k in ("DOCKER_HOST", "PATH")}; os.environ.update(DOCKER_CONTEXT="outro", PATH="/nada"); ok("contexto próprio sem o programa docker: sem erro", g["docker_sock"]() == ""); del os.environ["DOCKER_CONTEXT"]; os.environ.update(keep, DOCKER_HOST=ENV["DOCKER_HOST"])
+    B, sk = g["BOX"], g["box_serve"].__globals__; sk["mark_native"] = lambda *a, **k: None; path = g["box_serve"]("1")
+    def ask(line):
+        B.pop("lost", None); c = socket.socket(socket.AF_UNIX); c.connect(path); c.sendall(f"POST {line} HTTP/1.1\r\nHost: d\r\nContent-Length: 0\r\n\r\n".encode())
+        while c.recv(65536): pass
+        return g["box_seen"]({"docker": True})
+    turn_on("meu"); turn_off("meu")
+    ok("contêiner que o job ligou, e exec dentro dele: a fila viu", ask("/v1.51/containers/meu/start") and ask("/v1.51/containers/meu/exec"), B)
+    ok("exec ou start em contêiner de outro: não viu", not ask("/v1.51/containers/solto/exec") and not ask("/v1.51/containers/solto/start"), B)
+    ok("build roda no daemon: não viu", not any(map(ask, ("/v1.51/build?t=x", "/session", "/grpc"))), B)
+    d = {"command": " ".join(cmd), "argv": cmd, "cwd": str(T / "w")}
+    rows = [{**bad_row, **x} for x in ({}, {}, {}, {"cpu": 9.5, "memMB": 5300, "dockerMB": 5100, "box": True})]
+    est = lambda rs: (pathlib.Path(g["HIST"]).write_text("".join(json.dumps(r) + "\n" for r in rs)), g["estimate"](d))[1]
+    e = est(rows); ok("próxima execução: vale só a linha que viu o contêiner", e["samples"] == 1 and e["cpu"] >= 9 and e["memMB"] >= 5100, e)
+    e = est([{**bad_row, "cpu": 1.5}] * 3 + rows[3:]); ok("linha antiga com CPU na árvore também sai quando o contêiner já foi medido", e["samples"] == 1 and e["cpu"] >= 9, e)
+    e = est([{**bad_row, "box": True}] * 3); ok("job leve de verdade, já com a marca: o histórico vale", e["samples"] == 3 and e["cpu"] < 0.1, e)
+    env = {"A": "1"}; box = {**env, "DOCKER_HOST": f"unix://{S}/boxes/1.sock"}; own = {**env, "DOCKER_HOST": "unix:///outro.sock"}
+    ok("fila dentro de fila: o socket do job de fora não muda a chave nem segura o job aqui", g["env_digest"](box) == g["env_digest"](env) != g["env_digest"](own) and g["request_env"](box, env) == ({}, None) and g["request_env"](own, env)[1] == "DOCKER_HOST")
+    nest = {**box, "BUILDX_BUILDER": "x", "VH_BUILDER": "x"}; ok("nem o builder que a fila de fora passou; o do pedido conta", g["env_digest"](nest) == g["env_digest"](env) != g["env_digest"]({**env, "BUILDX_BUILDER": "x"}) and g["request_env"](nest, env) == ({}, None))
+    e = est([{**bad_row, "durationS": 20}] * 3); ok("linha antiga curta segue valendo", e["samples"] == 3, e)
 
 def troca():  # job pausado pela versão antiga, com o contêiner de outro congelado; o script é trocado
     if os.environ.get("VH_OLD"):  # com o script antigo de verdade: VH_OLD=<caminho> python3 conteiner-dono.py <novo> troca

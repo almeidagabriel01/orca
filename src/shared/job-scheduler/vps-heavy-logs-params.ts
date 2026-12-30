@@ -130,5 +130,12 @@ export const LOGS_PARAMS: ParamDef[] = [
     'Forecast range cut',
     'Share of past forecast errors left out at each end of the range.',
     { min: 0, max: 0.45, step: 0.05 }
+  ),
+  bool(
+    'tune.cpuDelivered',
+    true,
+    'admission',
+    'Use the cores the machine delivers',
+    'Linux: admission, job limit and CPU quota use the cores that really arrive, measured from CPU ticks while the machine is full. Off: the contracted cores.'
   )
 ]

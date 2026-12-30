@@ -130,8 +130,8 @@ def main(t):
             saved, j = b.g["load"](pid), b.job("waiting", cpu=cpu, startedAt=None, command=f"{cmd} {pid}", priority=priority); b.pid = pid
             (Path(b.g["JOBS"]) / f"{j['pid']}.json").unlink(); j["est"].update(p50S=limit)
             return b.put({**saved, **j, "pid": pid, "queuedAt": Clock.t - waited, "sched": b.g["SCHED"]})
-        def walk(b):
-            order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=int(order[-1]))[0]
+        def walk(b, me=None):  # me: de qual wrapper é a volta
+            order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=str(me) if me else order[-1])[0]
             return {int(p): w[p] and w[p]["code"] for p in order}
         def box(name, cpu=9, **tune):
             b = Box(t, name, **tune); b.on(3.0, left=600); b.on(3.0, left=3000); b.machine(cpu); return b
@@ -143,8 +143,18 @@ def main(t):
         big = {**urgent, "pid": 1, "lane": "fast", "est": {**urgent["est"], "cpu": 6.0, "samples": 5, "trusted": 5, "durationS": 2000, "p90S": 2000}}
         assert b.g["starve_hold"](big, b.run)["code"] == "starve", "a faixa rápida prioritária que o atrasaria também espera"
         b = box("window"); old = queue(b, waited=1810, cpu=4.55); ship = queue(b, priority=True, cmd="git push", cpu=4.55); urgent = queue(b, priority=True)
-        order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=urgent["pid"])[0]
+        order = b.g["read_order"](); w = b.g["admit_walk"](order, lambda p: False, b.run, me_pid=str(urgent["pid"]))[0]
         assert "prioAt" in w[str(old["pid"])] and w[str(urgent["pid"])]["pid"] == old["pid"] and "prioAt" not in w[str(urgent["pid"])], ("a janela da publicação não desfaz a reserva do comum", w)
+        b = box("orca", cpu=7); old = queue(b, waited=1210, cpu=4.55); urgent = queue(b, priority=True, cpu=4.55)
+        b.put({**old, "sched": 0, "nativeId": "n1"})  # esperando a vaga da fila do Orca
+        w = walk(b, urgent["pid"]); assert w[urgent["pid"]], ("o atrasado que espera a vaga do Orca ainda segura o prioritário", w)
+        w = walk(b, old["pid"]); assert w[old["pid"]] is None and w[urgent["pid"]], ("o prioritário devolve a vaga e o comum começa", w)
+        b.put({**old, "sched": 0, "nativeId": "n1", "goAt": Clock.t - 301}); w = walk(b, urgent["pid"])
+        assert w[urgent["pid"]] is None, ("o Orca não deu a vaga em prioReserveGraceS: o prioritário anda", w)
+        b.put({**old, "sched": 0, "macMove": {"go": True}}); assert walk(b, urgent["pid"])[urgent["pid"]] is None, "indo ao Mac não segura"
+        old.pop("ships"); b.put(old); assert walk(b, urgent["pid"])[urgent["pid"]] is None, "entrou pela versão antiga: sem teto, senão os dois se esperam"
+        b = box("npm"); d = Path(tempfile.mkdtemp(dir=t)); (d / "package.json").write_text(json.dumps({"scripts": {"ship": "git push origin main"}}))
+        assert b.g["publishes"]({"command": "pnpm ship", "argv": ["pnpm", "ship"], "cwd": str(d)}), "publicação dentro do package.json"
         b = box("order"); urgent, pinned = queue(b, priority=True), queue(b, priority=True); old = queue(b, waited=1810)
         alone = queue(b); alone["exclusive"] = True; b.put(alone); b.put({**pinned, "pinned": True})
         ids = [str(j["pid"]) for j in (urgent, pinned, old, alone)]

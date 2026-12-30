@@ -431,7 +431,8 @@ def op_runnow(pid, flag):
     if pid not in o: die(f"{pid} não é um job esperando na fila")
     if d := load(pid):
         if d.get("exclusive"): d["now"] = True  # passa por cima da janela
-        d["pinned"] = True; save_job(d)
+        if not flag: d["pinned"] = True  # --extra não muda a ordem
+        save_job(d)
     if flag: open(f"{EXTRA}/{pid}", "w").close()
     elif fast: op_move(pid, "top")
     else: write_order([pid] + [p for p in o if p != pid])
@@ -2064,7 +2065,7 @@ def admit_walk(keep, blocked, run=None, me_pid=None, explain=False, probe=None):
         if dexec and dexec_max and dexec_counts.get(dexec, 0) >= dexec_max:
             out[p] = {"code": "docker-exec", "container": dexec, "running": dexec_counts[dexec], "max": dexec_max}
             head = False; continue
-        if d.get("sched", 0) < SCHED and p not in (me_pid, probe) and not (explain and d.get("nativeId")): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
+        if d.get("sched", 0) < SCHED and p not in (me_pid, probe) and not (explain and d.get("nativeId")) and not orca_held(d, now): out[p] = {"code": "order"}; continue  # versão antiga: segue as regras dela
         if res_blocks(d, e, res, sc): out[p] = reserved_wait(res); continue
         if (full := blocked(p)) or (group_of(d) or None) in taken:
             out[p] = {"code": "group", **({"why": full} if isinstance(full, str) else {})}
@@ -2171,8 +2172,11 @@ def meas_cores(d):  # núcleos que a medição reserva: a CPU dela no histórico
     return max(1, math.ceil(max(est_of(d)["cpu"], d.get("cpuNow") or 0)))
 def overdue(d, now):  # comum que esperou starveCeilN vezes o limite: a vez dele passa a valer mais que o --priority
     ceil = tune("starveCeilN") * starve_limit(est_of(d)) if d else 0
-    if not ceil or now - (d.get("queuedAt") or now) < ceil: return False
+    if "ships" not in d or not ceil or now - (d.get("queuedAt") or now) < ceil: return False  # sem ships: wrapper antigo, que não reordena; os dois se esperariam
     return not (is_top(d) or is_fast(d) or is_strict(d) or d.get("exclusive") or prio_pause_projects())  # --pause-others: o comum entraria e seria pausado
+def orca_held(d, now):  # atrasado esperando a vaga da fila do Orca, que põe todo --priority na frente: conta mesmo sem ela. Liberado e sem vaga por prioReserveGraceS: solta
+    if not d.get("nativeId") or (d.get("macMove") or {}).get("go") or os.path.exists(f"{MOVE}/{d['pid']}"): return False
+    return now - d.get("goAt", now) < tune("prioReserveGraceS") and overdue(d, now)
 def overdue_first(keep, now):  # só o --priority que não publica cede a vez ao atrasado; o resto mantém a ordem. Posição escolhida pelo dono fica
     jobs = {p: load(p) or {} for p in keep}
     end = max((i + 1 for i, p in enumerate(keep) if overdue(jobs[p], now)), default=0)
@@ -2182,7 +2186,7 @@ def publishes(d):  # efeito fora desta máquina, ou palavra de macDeny no comand
     rx = native_conf_or_def()["macDeny"]
     try: word = rx and re.search(rx, src_args_out(d.get("command", "")), re.I)
     except re.error: word = None
-    return bool(word or PUBLISH.search(job_text(d)))
+    return bool(word or PUBLISH.search(script_text(d, d.get("cwd") or ".")))
 def ships(d): return d["ships"] if "ships" in d else publishes(d)  # sem o campo: entrou com a versão antiga
 def starve_of(p, w, now):  # {code: "starve", pid, waitS} se o job p espera recurso há mais que o limite dele
     d = load(p) or {}

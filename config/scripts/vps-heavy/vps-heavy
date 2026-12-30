@@ -1251,7 +1251,8 @@ def unknown_cpu(short=False):  # percentil dos desconhecidos de duração semelh
             except ValueError: continue
             if not r.get("kind") and r.get("cpu") is not None and (r.get("est") or {}).get("samples", 1) == 0 and (r.get("rc") == 0 and 15 <= r.get("durationS", 0) <= tune("smallS") if short else r.get("durationS", 0) >= tune("unknownCpuMinS")) and not box_missed(r): vals.append(adapt(r, hw)["cpu"])
     except OSError: pass
-    if short and len(vals) < tune("unknownCpuN"): return unknown_cpu()
+    if short and len(vals) < tune("unknownCpuN"):
+        v = unknown_cpu(); _UCPU[short] = (sig, v); return v
     vals = sorted(vals[-500:] + [prior] * max(0, int(tune("unknownCpuN")) - len(vals)))
     v = round(max(0.1, min(float(hw[0]), vals[max(0, min(len(vals) - 1, math.ceil(len(vals) * tune("unknownCpuPct")) - 1))] if vals else prior)), 2)
     _UCPU[short] = (sig, v)

@@ -3898,7 +3898,7 @@ LOCKFILES = (("pnpm-lock.yaml", "pnpm install --frozen-lockfile"), ("package-loc
 
 def install_plan(top, rel):  # [{dir, cmd, stamp}] das pastas com lockfile: da raiz até o cwd, e as que têm node_modules aqui (um teste da raiz pode compilar um subprojeto que o comando não cita)
     out, parts = [], [p for p in rel.split(os.sep) if p]
-    subs = dict.fromkeys(os.path.dirname(f) for f in (git_out(top, "ls-files", "--", *(f"*/{n}" for n, _ in LOCKFILES)) or "").splitlines())
+    subs = dict.fromkeys(os.path.dirname(f) for f in (git_out(top, "ls-files", "--", *(f"*/{n}" for n, _ in LOCKFILES), "*/package.json") or "").splitlines())  # package.json: o lockfile pode estar no .gitignore
     for d in dict.fromkeys([*(os.path.join("", *parts[:i]) for i in range(len(parts) + 1)), *(d for d in subs if os.path.isdir(os.path.join(top, d, "node_modules")))]):
         for name, cmd in LOCKFILES:
             try: data = open(os.path.join(top, d, name), "rb").read()
@@ -5237,6 +5237,7 @@ def mac_pack(conf, src, out):  # tar com o bundle dos commits que faltam e os ar
     changed, new = tree_files(top, src["text"]) if same else ([], [])
     here = [p for p in changed + new if os.path.lexists(os.path.join(top, p)) and not os.path.isdir(os.path.join(top, p)) or os.path.islink(os.path.join(top, p))]
     deleted = [p for p in changed if not os.path.lexists(os.path.join(top, p))]
+    if locks := [os.path.join(i["dir"], n) for i in src["install"] for n, _ in LOCKFILES]: here += z("ls-files", "-o", "-i", "--exclude-standard", "-z", "--", *locks)  # lockfile no .gitignore: o plano foi feito com o do disco
     if sum(os.lstat(os.path.join(top, p)).st_size for p in here) > conf["macMaxMB"] << 20: raise ValueError("árvore grande demais")
     refs = {}
     for ref in ("refs/remotes/origin/main", "refs/remotes/origin/master"):

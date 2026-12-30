@@ -116,6 +116,19 @@ def main(t):
     subprocess.run(["rm", "-rf", str(t / "mirrors")]); (state / "mac-setup.json").unlink()
     d, why = mirror(job={**job, "sha": far})
     ok("Mac sem acesso ao origin e base longe: bundle inteiro, espelho no commit do job", d and rev(d) == far, why)
+    # lockfile que o git ignora: a instalação é planejada pelo do disco, então ele viaja junto
+    g = s["install_plan"].__globals__; g["install_plan"] = s["install_plan"]; g["LOCKFILES"] = (("package-lock.json", "test -f package-lock.json"),)
+    with (repo / ".gitignore").open("a") as f: f.write("package-lock.json\n")
+    (repo / "sub").mkdir(); (repo / "sub/package.json").write_text("{}\n"); locked = commit(repo, "sub/fonte")
+    (repo / "sub/node_modules").mkdir()  # subpasta que o comando não cita, com pacote instalado
+    subprocess.run(["rm", "-rf", str(t / "mirrors")]); (state / "mac-setup.json").unlink()
+    for n, vez in enumerate(("espelho novo", "lockfile mudado", "commit do job atrás do HEAD")):
+        corpo = f'{{"v": {n}}}\n'
+        for d in ("", "sub"): (repo / d / "package-lock.json").write_text(corpo)
+        if n == 2: commit(repo, "depois")
+        d, why = mirror(job={**job, "sha": locked})
+        got = [(p := Path(d or t, x, "package-lock.json")).is_file() and p.read_text() for x in ("", "sub")]
+        ok(f"lockfile ignorado pelo git chega à instalação no Mac ({vez})", d and got == [corpo, corpo], (why, got))
     why = []; s["mac_source"]({**conf, "macNoClone": False}, argv, job, why, explicit=True)
     ok("macNoClone desligado: sem clone fica", why == ["projeto sem clone no Mac"], why)
 

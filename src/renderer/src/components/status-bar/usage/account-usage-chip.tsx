@@ -1,8 +1,10 @@
 import React from 'react'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsagePercentageDisplay } from '#shared/agent-usage/display/usage-percentage-display'
 import { getProviderDisplayName } from '#shared/agent-usage/display/usage-provider-windows'
+import { getEarlierReadingLabel } from '#shared/agent-usage/status-copy/earlier-reading-copy'
+import { getUsageChipDescription } from './UsageErrorAlert'
 import { usedSections, windowWordLabel } from './usage-headline-sections'
 import { formatResetsInCaption } from './usage-reset-caption'
 import { formatUsagePercentageLabel } from './usage-percentage-label'
@@ -12,29 +14,11 @@ import { formatTimeAgo } from './provider-usage-labels'
 /** Where and when a reading from another host was taken. */
 export type UsageReadOn = { host: string; at: number }
 
-function useReadOnLine(readOn: UsageReadOn | undefined): string | null {
-  const t = useTranslate()
-  return readOn
-    ? t('components.status-bar.usage.accounts.readOn', 'Updated {{time}} on {{host}}', {
-        time: formatTimeAgo(readOn.at, t),
-        host: readOn.host
-      })
-    : null
-}
-
-/** A single provider chip showing another host's reading: same look, the tooltip says where. */
-export function ReadOnChip({
-  readOn,
-  children
-}: {
-  readOn: UsageReadOn
-  children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <span data-usage-read-on="" title={useReadOnLine(readOn) ?? undefined}>
-      {children}
-    </span>
-  )
+export function formatReadOn(readOn: UsageReadOn, t: Translate): string {
+  return t('components.status-bar.usage.accounts.readOn', 'Updated {{time}} on {{host}}', {
+    time: formatTimeAgo(readOn.at, t),
+    host: readOn.host
+  })
 }
 
 /** The account's short name; which one is selected lives in the chip's tooltip and the popover. */
@@ -54,27 +38,23 @@ export function SelectedAccountBadge(): React.JSX.Element {
   )
 }
 
-/** One account's chip: outlined so neighbours read apart, its tooltip spelling out every window. */
-export function AccountUsageChip({
-  p,
-  accountLabel,
-  selected,
-  display,
-  readOn,
-  note,
-  children
-}: {
-  p: ProviderRateLimits
-  accountLabel: string
-  selected: boolean
-  display: UsagePercentageDisplay
-  readOn?: UsageReadOn
-  note?: string
-  children: React.ReactNode
-}): React.JSX.Element {
-  const t = useTranslate()
-  const readOnLine = useReadOnLine(readOn)
-  const intlLocale = useIntlLocale()
+/** An account chip's hover text: whose it is, then every window with its reset and pace. */
+export function formatAccountChipReading(
+  p: ProviderRateLimits,
+  {
+    accountLabel,
+    selected,
+    display,
+    locale
+  }: {
+    accountLabel: string
+    selected: boolean
+    display: UsagePercentageDisplay
+    locale: string
+  },
+  t: Translate
+): string {
+  const now = Date.now()
   const names = { provider: getProviderDisplayName(p.provider), account: accountLabel }
   const heading = selected
     ? t(
@@ -83,28 +63,27 @@ export function AccountUsageChip({
         names
       )
     : t('components.status-bar.usage.accounts.chipTitle', '{{provider}} · {{account}}', names)
-  // Why read on hover: resets count down live, and a ticking clock per chip would redraw the bar.
-  const [now, setNow] = React.useState<number | null>(null)
   const lines = usedSections(p, t).map((section) => {
-    const usage = `${windowWordLabel(p, section, t)}: ${formatUsagePercentageLabel(section.window.usedPercent, display, t)}`
-    if (now === null) {
-      return usage
-    }
     const pace = getReadingPace(p, section.window, now)
     return [
-      usage,
-      formatResetsInCaption(section.window.resetsAt, now, intlLocale, t),
-      pace ? formatPaceSummary(pace, display, now, intlLocale, t) : null
+      `${windowWordLabel(p, section, t)}: ${formatUsagePercentageLabel(section.window.usedPercent, display, t)}`,
+      formatResetsInCaption(section.window.resetsAt, now, locale, t),
+      pace ? formatPaceSummary(pace, display, now, locale, t) : null
     ]
       .filter(Boolean)
       .join(' · ')
   })
+  // A chip with no bars shows an alert or a dash, which only this explains.
+  return [heading, getUsageChipDescription(p, t), ...lines, getEarlierReadingLabel(p, t, locale)]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** One account's chip: outlined so neighbours read apart. */
+export function AccountUsageChip({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     <span
       data-usage-account-chip=""
-      data-usage-read-on={readOn ? '' : undefined}
-      title={[heading, ...lines, note, readOnLine].filter(Boolean).join('\n')}
-      onPointerEnter={() => setNow(Date.now())}
       className="inline-flex h-5 items-center rounded border border-border px-1.5"
     >
       {children}

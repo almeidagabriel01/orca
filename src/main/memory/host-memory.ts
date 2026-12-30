@@ -23,27 +23,51 @@ let linuxAvailabilitySupported = true
 
 export async function collectHostMemory(): Promise<HostMemory> {
   const platform = os.platform()
-  const total = nonNegativeNumber(os.totalmem())
-  const free = Math.min(total, nonNegativeNumber(os.freemem()))
   // Why one read: available memory and swap both come from /proc/meminfo.
-  const meminfo = platform === 'linux' ? await readLinuxMeminfo() : null
-  const [preferred, machine] = await Promise.all([
-    readAvailableMemory(platform, total, meminfo),
+  const meminfo = await readMeminfo(platform)
+  const [{ total, free, available, source }, machine] = await Promise.all([
+    readHostMemory(platform, meminfo),
     collectHostMachineTotals(platform, meminfo)
   ])
-  const available = Math.min(total, Math.max(free, preferred?.bytes ?? free))
   const used = Math.max(0, total - available)
 
   return {
     totalMemory: total,
     freeMemory: free,
     availableMemory: available,
-    availableMemorySource: preferred?.source ?? 'free-memory',
+    availableMemorySource: source,
     usedMemory: used,
     memoryUsagePercent: total > 0 ? (used / total) * 100 : 0,
     cpuCoreCount: Math.max(1, os.cpus().length),
     loadAverage1m: nonNegativeNumber(os.loadavg()[0]),
     ...machine
+  }
+}
+
+/** collectHostMemory's used and total alone, without its per-core CPU read. */
+export async function readHostMemoryUse(): Promise<Pick<HostMemory, 'usedMemory' | 'totalMemory'>> {
+  const platform = os.platform()
+  const { total, available } = await readHostMemory(platform, await readMeminfo(platform))
+  return { usedMemory: Math.max(0, total - available), totalMemory: total }
+}
+
+async function readHostMemory(
+  platform: NodeJS.Platform,
+  meminfo: string | null
+): Promise<{
+  total: number
+  free: number
+  available: number
+  source: HostAvailableMemorySource
+}> {
+  const total = nonNegativeNumber(os.totalmem())
+  const free = Math.min(total, nonNegativeNumber(os.freemem()))
+  const preferred = await readAvailableMemory(platform, total, meminfo)
+  return {
+    total,
+    free,
+    available: Math.min(total, Math.max(free, preferred?.bytes ?? free)),
+    source: preferred?.source ?? 'free-memory'
   }
 }
 
@@ -122,7 +146,10 @@ function deferDarwinProbe(): null {
   return null
 }
 
-async function readLinuxMeminfo(): Promise<string | null> {
+async function readMeminfo(platform: NodeJS.Platform): Promise<string | null> {
+  if (platform !== 'linux') {
+    return null
+  }
   try {
     return await readFile(path.join(path.sep, 'proc', 'meminfo'), 'utf8')
   } catch (error) {

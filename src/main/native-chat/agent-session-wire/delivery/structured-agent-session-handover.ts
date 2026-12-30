@@ -34,7 +34,10 @@ import {
 } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import { noteChatSwitchHandover } from '../../../telemetry/native-chat-switch-outcome'
 import { errorMessage } from '../../../../shared/errors/error-message'
-import { hasProviderHandoffBeenConsumed } from '../operations/structured-agent-session-provider-handoff'
+import {
+  hasConversationHistorySinceClear,
+  hasProviderHandoffBeenConsumed
+} from '../operations/structured-agent-session-provider-handoff'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
   markStructuredAgentSessionInputUnadmitted,
@@ -95,28 +98,42 @@ export async function beginSubmissionHandover(
     )
   const loadProviderHandoff = async (): Promise<void> => {
     const rec = ctx.record?.()
-    let needsHandoff = rec?.providerHandoff?.contextRequired === true && !isPromptCommand(body)
-    if (
-      needsHandoff &&
-      rec?.providerSwitchedAtFence !== undefined &&
-      (await hasProviderHandoffBeenConsumed(
-        ctx.journal,
-        rec.providerSwitchedAtFence,
-        clientMessageId,
-        ctx.fence
-      ))
-    ) {
-      await ctx.clearProviderHandoff?.()
-      needsHandoff = false
+    const boundary = rec?.providerContextBoundary
+    const switched = boundary?.operationId.startsWith('switch:') ? boundary.afterFence : undefined
+    const pending = rec?.providerHandoff?.contextRequired === true
+    const fence = pending ? rec?.providerSwitchedAtFence : switched
+    const retained = ctx.journal.retainedHandoffs
+    let needsHandoff = (pending || switched !== undefined) && !isPromptCommand(body)
+    if (needsHandoff && fence !== undefined) {
+      if (
+        retained.switchFence === fence ||
+        (await hasProviderHandoffBeenConsumed(ctx.journal, fence, clientMessageId, ctx.fence))
+      ) {
+        retained.switchFence = fence
+        if (pending) {
+          await ctx.clearProviderHandoff?.()
+        }
+        needsHandoff = false
+      } else if (!pending) {
+        // An empty switch never owed history. Ignore messages written by the destination itself.
+        needsHandoff = await hasConversationHistorySinceClear(ctx.journal, fence - 1)
+      }
     }
-    providerHandoffPending = needsHandoff
+    const divider = rec?.providerSwitchDivider
+    const moved = divider && { fromProvider: divider.fromAgent, toProvider: divider.toAgent }
+    providerHandoffPending = pending && needsHandoff
     providerHandoffText = needsHandoff
       ? await buildHandoffText(
           ctx.journal,
           clientMessageId,
           ctx.fence,
-          { sessionId: ctx.sessionId, wslDistro: rec?.location.wslDistro ?? null },
-          rec?.providerHandoff
+          {
+            sessionId: ctx.sessionId,
+            wslDistro: rec?.location.wslDistro ?? null,
+            provider: rec?.provider
+          },
+          rec?.providerHandoff ?? moved,
+          carried?.messages.map((message) => message.clientMessageId)
         )
       : null
     noteChatSwitchHandover(ctx.sessionId, submission, needsHandoff && !providerHandoffText)
@@ -138,7 +155,6 @@ export async function beginSubmissionHandover(
     }
   )
   const attempt = ctx.acquireAborts?.begin(ctx.sessionId, true, false, isBound)
-  const queued = submission.queuedMessageId !== undefined
   const prepare = async (fence: number, scope: typeof turnScope) => {
     const prepared = await ctx.journal.prepareHandover({
       clientMessageId,
@@ -215,7 +231,7 @@ export async function beginSubmissionHandover(
               }
               unwritten = attempt?.signal.aborted === true
               outcome = unwritten
-                ? abortedDispatch(ctx, attempt?.signal, queued)
+                ? abortedDispatch(ctx, attempt?.signal)
                 : ownsChild()
                   ? await dispatchSafely(
                       ctx,
@@ -224,7 +240,6 @@ export async function beginSubmissionHandover(
                       body,
                       requestedAt,
                       executionOptions,
-                      queued,
                       ownsChild,
                       prepareFresh,
                       attempt?.signal

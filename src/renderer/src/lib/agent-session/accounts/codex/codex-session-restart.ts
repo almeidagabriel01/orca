@@ -23,10 +23,19 @@ function isAccountSwitchPassSupersededForLane(passSeq: number, laneKey: string):
   )
 }
 
+type CodexRestartPromptAccounts = readonly {
+  id: string
+  email: string
+  displayName?: string
+  workspaceLabel?: string | null
+}[]
+
 /** Prompt only panes affected by the written machine/runtime selection; unrelated panes would lose input to a needless notice. */
 export async function markLiveCodexSessionsForRestart(args: {
   previousAccountLabel: string
   nextAccountLabel: string
+  /** Names a launch account other than the one just left. */
+  resolvePreviousAccountLabel: (accountId: string | null) => string
   /** Keep account IDs: equal labels cannot distinguish switching back to the launch account from selecting a different account. */
   previousAccountId?: string | null
   nextAccountId?: string | null
@@ -97,10 +106,36 @@ async function publishLiveCodexSessionRestartNotices(
     }
   }
 
+  const labelOf = (accountId: string | null): string =>
+    accountId === args.nextAccountId
+      ? args.nextAccountLabel
+      : args.resolvePreviousAccountLabel(accountId)
   useAppStore.getState().markCodexRestartNotices(
     scans.flatMap((scan) => {
       if (!scan.eligible || isAccountSwitchPassSupersededForLane(passSeq, scan.laneKey)) {
         return []
+      }
+      // Only the server's record may end the question; what this window saw is a guess.
+      // A WSL host's accounts are this computer's, so its own record says nothing.
+      if (scan.serverAccount && !isLocalCodexSelectionLaneKey(scan.laneKey)) {
+        const { launchId, selectedId } = scan.serverAccount
+        const { codexRestartNoticeByPtyId, clearCodexRestartNotice } = useAppStore.getState()
+        const shown = codexRestartNoticeByPtyId[scan.ptyId]
+        if (launchId === selectedId || (shown && shown.previousAccountId !== launchId)) {
+          clearCodexRestartNotice(scan.ptyId)
+        }
+        return launchId === selectedId
+          ? []
+          : [
+              {
+                ptyId: scan.ptyId,
+                previousAccountLabel: labelOf(launchId),
+                nextAccountLabel: labelOf(selectedId),
+                previousAccountId: launchId,
+                nextAccountId: selectedId,
+                laneKey: scan.laneKey
+              }
+            ]
       }
       if (authoritativeStaleByPtyId && scan.laneSource === 'recorded') {
         const stalePane = authoritativeStaleByPtyId.get(scan.ptyId)
@@ -110,7 +145,7 @@ async function publishLiveCodexSessionRestartNotices(
         return [
           {
             ptyId: scan.ptyId,
-            previousAccountLabel: args.previousAccountLabel,
+            previousAccountLabel: labelOf(stalePane.launchAccountId),
             nextAccountLabel: args.nextAccountLabel,
             previousAccountId: stalePane.launchAccountId,
             nextAccountId: stalePane.activeAccountId,
@@ -195,19 +230,20 @@ export async function markRestoredStaleCodexSessionsForRestart(args?: {
 
 // Same-email accounts need the same workspace or ID distinction as the switcher.
 export function resolveCodexRestartPromptAccountLabel(
-  accounts: readonly {
-    id: string
-    email: string
-    displayName?: string
-    workspaceLabel?: string | null
-  }[],
+  knownAccounts: CodexRestartPromptAccounts,
   accountId: string | null | undefined,
+  /** Read later, for an account added meanwhile. */
+  laterAccounts: CodexRestartPromptAccounts = [],
   /** The host's own login's name (see getSystemDefaultDisplayName). */
   ownLoginName?: string
 ): string {
   if (accountId == null) {
     return ownLoginName ?? translate('accounts.ownLogin', "This computer's login")
   }
+  const accounts = [
+    ...knownAccounts,
+    ...laterAccounts.filter((later) => !knownAccounts.some((known) => known.id === later.id))
+  ]
   const account = accounts.find((entry) => entry.id === accountId)
   if (!account) {
     return translate('auto.lib.codex.session.restart.9f0b1c2d3e', 'Codex account')
@@ -215,10 +251,24 @@ export function resolveCodexRestartPromptAccountLabel(
   return getCodexAccountDisplayLabel(account, accounts)
 }
 
+/** Names an account of this roster; the host's own login goes by its name. */
+export function resolveCodexRosterAccountLabel(
+  roster:
+    | (Parameters<typeof getSystemDefaultDisplayName>[0] & { accounts: CodexRestartPromptAccounts })
+    | null,
+  accountId: string | null | undefined,
+  laterAccounts?: CodexRestartPromptAccounts
+): string {
+  return resolveCodexRestartPromptAccountLabel(
+    roster?.accounts ?? [],
+    accountId,
+    laterAccounts,
+    getSystemDefaultDisplayName(roster)
+  )
+}
+
 async function createCodexAccountLabelResolver(): Promise<(accountId: string | null) => string> {
   // Known account IDs still support prompts when roster/email lookup fails.
-  const accounts = await window.api.codexAccounts.list().catch(() => null)
-  const ownLoginName = getSystemDefaultDisplayName(accounts)
-  return (accountId) =>
-    resolveCodexRestartPromptAccountLabel(accounts?.accounts ?? [], accountId, ownLoginName)
+  const roster = await window.api.codexAccounts.list().catch(() => null)
+  return (accountId) => resolveCodexRosterAccountLabel(roster, accountId)
 }

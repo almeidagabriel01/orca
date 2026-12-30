@@ -9,16 +9,16 @@ import type {
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { readCodexAccountsIfSwitched } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
 import { toast } from 'sonner'
-import { getSystemDefaultDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import { translate } from '@/i18n/i18n'
 import * as signInRetry from '@/lib/provider-accounts/sign-in-retry-toast'
 import {
   markLiveCodexSessionsForRestart,
-  resolveCodexRestartPromptAccountLabel
+  resolveCodexRosterAccountLabel
 } from '@/lib/agent-session/accounts/codex/codex-session-restart'
 import {
   getProviderAccountActiveIdForView,
   getProviderAccountRuntime,
+  getProviderAccountSelectionForView,
   type ProviderAccountRuntimeView
 } from '../../provider-accounts/provider-account-visibility'
 import type {
@@ -96,9 +96,6 @@ function beginAction(
   }
 }
 
-const restartLabel = (state: CodexRateLimitAccountsState, id: string | null | undefined): string =>
-  resolveCodexRestartPromptAccountLabel(state.accounts, id, getSystemDefaultDisplayName(state))
-
 type SharedActionContext = {
   /** Host whose roster the action writes. */
   accountOwner: RuntimeClientTarget
@@ -145,16 +142,20 @@ export function createCodexAccountActionRunner(
     await syncCodexAccounts(next)
     context.recordFeatureInteraction('codex-account-switching')
     const changed = runtimes.flatMap((runtime) => {
-      const previousActiveAccountId = getProviderAccountActiveIdForView(before, runtime)
-      const nextActiveAccountId = getProviderAccountActiveIdForView(next, runtime)
+      const previousSelection = getProviderAccountSelectionForView(before, runtime)
+      const nextSelection = getProviderAccountSelectionForView(next, runtime)
+      const previousActiveAccountId = previousSelection ?? null
+      const nextActiveAccountId = nextSelection ?? null
       const shouldPromptRestart =
         action === 'adding' ||
-        (action.startsWith('select:') && previousActiveAccountId !== nextActiveAccountId) ||
+        (action.startsWith('select:') && previousSelection !== nextSelection) ||
         (action.startsWith('reauth:') &&
           nextActiveAccountId !== null &&
           action === `reauth:${nextActiveAccountId}`) ||
-        (action.startsWith('remove:') && previousActiveAccountId !== nextActiveAccountId)
-      return shouldPromptRestart ? [{ runtime, previousActiveAccountId, nextActiveAccountId }] : []
+        (action.startsWith('remove:') && previousSelection !== nextSelection)
+      return shouldPromptRestart
+        ? [{ runtime, previousSelection, previousActiveAccountId, nextActiveAccountId }]
+        : []
     })
     // One prompt per action: several lanes share one owner's panes, so per-lane calls would rescan and overwrite.
     const shown = changed.at(-1)
@@ -173,12 +174,15 @@ export function createCodexAccountActionRunner(
     const addedAccount = newAccounts.length === 1 ? newAccounts[0] : undefined
     // Lanes leaving different accounts share one prompt, so name each and claim no single launch ID.
     const previousIds = Array.from(new Set(changed.map((lane) => lane.previousActiveAccountId)))
-    const mixedPrevious = previousIds.length > 1
+    const mixedPrevious =
+      previousIds.length > 1 || changed.some((lane) => lane.previousSelection === undefined)
     void markLiveCodexSessionsForRestart({
       previousAccountLabel: Array.from(
-        new Set(previousIds.map((id) => restartLabel(before, id)))
+        new Set(previousIds.map((id) => resolveCodexRosterAccountLabel(before, id)))
       ).join(', '),
-      nextAccountLabel: restartLabel(next, nextActiveAccountId),
+      nextAccountLabel: resolveCodexRosterAccountLabel(next, nextActiveAccountId),
+      resolvePreviousAccountLabel: (launchAccountId) =>
+        resolveCodexRosterAccountLabel(before, launchAccountId, next.accounts),
       // Emails can repeat; use IDs to detect returning to the launch account.
       ...(mixedPrevious ? {} : { previousAccountId: previousActiveAccountId ?? null }),
       nextAccountId: nextActiveAccountId ?? null,
@@ -200,8 +204,8 @@ export function createCodexAccountActionRunner(
       const next = await readCodexAccountsIfSwitched(accountOwner, failure, (accounts) =>
         runtimes.some(
           (runtime) =>
-            getProviderAccountActiveIdForView(before, runtime) !==
-            getProviderAccountActiveIdForView(accounts, runtime)
+            getProviderAccountSelectionForView(before, runtime) !==
+            getProviderAccountSelectionForView(accounts, runtime)
         )
       )
       await applyCodexResult(action, before, next, runtimes)

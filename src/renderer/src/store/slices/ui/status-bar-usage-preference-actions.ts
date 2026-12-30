@@ -2,7 +2,7 @@ import {
   DEFAULT_CLAUDE_IDLE_RENEWAL_MINUTES,
   normalizeClaudeIdleRenewalMinutes
 } from '#shared/agent-accounts/claude/claude-idle-renewal-interval'
-import type { AppStoreGet, AppStoreSet } from '../../types'
+import type { AppStoreSet } from '../../types'
 import type { UISlicePreferences } from './ui-slice-contract-preferences'
 import {
   DEFAULT_STATUS_BAR_USAGE_ACCOUNTS,
@@ -52,8 +52,7 @@ type StatusBarUsagePreferenceActions = Pick<
 >
 
 export function createStatusBarUsagePreferenceActions(
-  set: AppStoreSet,
-  get: AppStoreGet
+  set: AppStoreSet
 ): StatusBarUsagePreferenceActions {
   return {
     statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },
@@ -100,16 +99,9 @@ export function createStatusBarUsagePreferenceActions(
     },
     statusBarUsageMode: DEFAULT_STATUS_BAR_USAGE_MODE,
     setStatusBarUsageMode: (mode) => {
-      const normalized = normalizeStatusBarUsageMode(mode)
-      // Why: choosing either mode discovers the selector; old hosts never arm the new notice.
-      const updates = {
-        statusBarUsageMode: normalized,
-        ...(!get().statusBarCompactChangeNoticeDismissed
-          ? { statusBarCompactChangeNoticeDismissed: true }
-          : {})
-      }
-      window.api.ui.set(updates).catch(console.error)
-      set(updates)
+      const statusBarUsageMode = normalizeStatusBarUsageMode(mode)
+      window.api.ui.set({ statusBarUsageMode }).catch(console.error)
+      set({ statusBarUsageMode })
     }
   }
 }

@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ClaudeAccountSelection,
   type ClaudeAccountRuntime,
@@ -29,7 +29,8 @@ function selectionWith(
     getSettings: () => current,
     updateSettings: (patch: Partial<ClaudeAccountSettings>) => {
       current = { ...current, ...patch }
-    }
+    },
+    updateSettingsAndFlush: vi.fn()
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: rename and list only reach these router reads
   const runtime = {

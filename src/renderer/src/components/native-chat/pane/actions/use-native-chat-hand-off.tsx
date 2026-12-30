@@ -1,5 +1,3 @@
-import { useAppStore } from '@/store'
-import { floatingTabHostId } from '@/store/workspaces/floating/floating-tab-host'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { withTimeout } from '../../../../../../shared/concurrency/promise-timeout-fallback'
@@ -32,6 +30,7 @@ import { buildAgentSessionHandoffContext } from '../../../../../../shared/native
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
+import { nativeChatHandOffWorkspace, showNativeChatHandOff } from './native-chat-hand-off-workspace'
 
 export type NativeChatHandOff = {
   /** This chat can seed another agent from its owning workspace. */
@@ -169,22 +168,13 @@ export function useNativeChatHandOff(
           ? (context.capturedText ?? '')
           : buildAgentSessionHandoffContext(messages)
       }
-      const executionHostId = floatingTabHostId(
-        useAppStore.getState(),
-        directory.worktreeId,
-        pane.tabId
-      )
       if (buildAgentSessionContinuationPrompt(source, 'focused')) {
         const prepared: Attempt = {
           ...current,
           phase: 'prepared',
           request: {
             source,
-            worktreeId: directory.worktreeId,
-            ...(executionHostId ? { executionHostId } : {}),
-            workspacePath: directory.worktreePath,
-            initialCwd: executionHostId ? null : directory.worktreePath,
-            groupId: pane.groupId,
+            ...nativeChatHandOffWorkspace(directory, pane.tabId, pane.groupId),
             launchSource: 'native_chat'
           }
         }
@@ -250,6 +240,8 @@ export function useNativeChatHandOff(
             void markHandoffContinuedTo(pane.target, pane.sessionId, continuedOn)
             // Take the user to where the conversation goes on, not the read-only source.
             openHandoffContinuation({ ...continuedOn, at: Date.now() }, continuedOn.hostId)
+          } else {
+            showNativeChatHandOff(request?.worktreeId, directory?.worktreeId)
           }
         }}
         onOpenChange={(isOpen) => {

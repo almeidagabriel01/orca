@@ -21,6 +21,8 @@ import type { UsageAgentSession } from './usage-account-sessions'
 import { PrepaidBalanceRosterSummary } from './PrepaidBalanceDetails'
 import { UsageRosterRowSummary } from './UsageRosterRowSummary'
 import { UsageNoteInfo } from './UsageNoteInfo'
+import { formatUsageRowReading } from './usage-percentage-label'
+import { UsageReadingTooltip } from './UsageReadingTooltip'
 
 const NO_SESSIONS: readonly UsageAgentSession[] = []
 
@@ -181,9 +183,11 @@ export function UsageRow({
           // Why the huge shrink: the window name gives way before the provider name truncates.
           <span className="ml-auto flex shrink-9999 items-center gap-2 whitespace-nowrap">
             {action}
-            <span className={pulseClass}>
-              <UsageRosterRowSummary p={p} display={display} now={now} />
-            </span>
+            <UsageReadingTooltip read={() => formatUsageRowReading(p, display, now, t)}>
+              <span className={pulseClass}>
+                <UsageRosterRowSummary p={p} display={display} now={now} />
+              </span>
+            </UsageReadingTooltip>
           </span>
         )}
       </div>

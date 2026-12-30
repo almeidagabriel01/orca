@@ -1,3 +1,4 @@
+import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import type {
   ProviderRateLimits,
   UsageRateLimitMetadata
@@ -63,7 +64,7 @@ async function readActiveClaudeRateLimits(
   const [auth, prov] = [options?.authPreparation, options?.authPreparation?.provenance ?? 'system']
   const [home, credOpts] = [
     H.resolveClaudeUsageHomeKey(auth),
-    resolveClaudeOAuthCredentialReadOptions(auth)
+    resolveClaudeOAuthCredentialReadOptions(auth, () => getClaudeProfileRouter()?.userConfigDir())
   ]
   const hold = H.checkClaudeRateLimitHold(home)
   if (hold) {
@@ -192,7 +193,14 @@ async function readActiveClaudeRateLimits(
   }
   if (bRes.kind !== 'ok') {
     emitOutcome(bRes.outcome, bRes.retryAtMs)
-    return usageErrorResult(bRes.error, credentials, metadata, auth?.configDir, bRes.retryAtMs)
+    return usageErrorResult(
+      bRes.error,
+      credentials,
+      metadata,
+      auth?.configDir,
+      bRes.retryAtMs,
+      bRes.refusedAt
+    )
   }
   const usage = bRes.value
   if (usage.status === 'ok' && sig?.aborted) {
@@ -214,7 +222,8 @@ function usageErrorResult(
   credentials: ClaudeOAuthCredentialReadResult,
   metadata: UsageRateLimitMetadata,
   home: string | undefined,
-  explicitRetryAtMs?: number
+  explicitRetryAtMs?: number,
+  refusedAt?: number
 ): ProviderRateLimits {
   let { failureKind } = classifyClaudeOAuthUsageError(error)
   // A lapsed token Orca tried and failed to renew names why it is still lapsed.
@@ -248,7 +257,10 @@ function usageErrorResult(
       ...metadata,
       failureKind,
       attemptedSources: ['oauth'],
-      ...(retryAtMs !== undefined ? { retryAtMs } : {})
+      ...(retryAtMs !== undefined ? { retryAtMs } : {}),
+      ...(failureKind === 'no-subscription' && refusedAt !== undefined
+        ? { planRefusedAt: refusedAt }
+        : {})
     }
   )
 }

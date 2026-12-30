@@ -29,6 +29,7 @@ import { MobileCloudChatBar } from './MobileCloudChatBar'
 import { cloudChatStateLabel, cloudRefusalText } from './mobile-cloud-chat-copy'
 import { bringMobileCloudResult } from './mobile-cloud-run-requests'
 import { useMobileSessionSummary } from './use-mobile-cloud-status'
+import { errorMessage } from '../../../src/shared/errors/error-message'
 
 const SESSIONS_PAGE = 'https://claude.ai/code'
 
@@ -134,7 +135,7 @@ export function useMobileCloudChat({
       const result = await bringMobileCloudResult(client, sessionId, apply)
       setBrought({ sessionId, turn, kind: 'result', result })
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       setBrought({ sessionId, turn, kind: 'error', message })
     } finally {
       inFlight.current = false

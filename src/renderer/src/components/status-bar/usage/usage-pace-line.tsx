@@ -8,10 +8,7 @@ import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-li
 import type { StatusBarUsageSection } from '../composition/status-bar-usage-sections'
 import { formatBareUsagePercentage } from './usage-percentage-label'
 import { formatLocalizedResetDuration } from './usage-reset-caption'
-import {
-  clampUsedPercent,
-  getDisplayedUsagePercentage
-} from '#shared/agent-usage/display/usage-percentage-display'
+import { getDisplayedUsagePercentage } from '#shared/agent-usage/display/usage-percentage-display'
 import { UsageBar } from './usage-meter'
 import {
   formatPaceDetails,
@@ -148,7 +145,7 @@ export function ChipWindow({
       </span>
       {wide ? (
         <UsageBar
-          usedPercent={clampUsedPercent(window.usedPercent)}
+          usedPercent={window.usedPercent}
           display={display}
           className="h-[4px] w-7 shrink-0"
           trackClassName="bg-foreground/15"

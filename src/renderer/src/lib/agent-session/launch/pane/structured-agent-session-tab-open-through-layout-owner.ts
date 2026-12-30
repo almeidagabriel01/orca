@@ -3,8 +3,9 @@
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { terminalTabOwnHostId } from '../../../../../../shared/workspace-layout/editor-tabs/workspace-layout-tab-host'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
-import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { defaultAgentChatLabel } from '../../../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
+import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { useAppStore } from '@/store/index'
 import { openContentTabThroughLayoutOwner } from '@/runtime/workspace-layout/intents/layout-owner-content-tab-open'
 import { hasPendingEntityTab } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
@@ -16,7 +17,7 @@ export type AgentSessionTabOpen = {
   sessionId: string
   /** The chat tab's id, as the launch records it. */
   tabId: string
-  agent: TuiAgent
+  agent: string
   targetGroupId?: string
   afterTabId?: string
   activate: boolean
@@ -33,7 +34,9 @@ export function openAgentSessionTabThroughLayoutOwner(
 ): OpenedAgentSessionTab | null {
   const { worktreeId, sessionId, tabId } = open
   const state = useAppStore.getState()
-  const label = defaultAgentChatLabel(open.agent)
+  const label = isTuiAgent(open.agent)
+    ? defaultAgentChatLabel(open.agent)
+    : getAgentLabel(open.agent)
   const placement = contentTabOpenPlacement(state, worktreeId, tabId, {
     targetGroupId: open.targetGroupId,
     afterTabId: open.afterTabId,

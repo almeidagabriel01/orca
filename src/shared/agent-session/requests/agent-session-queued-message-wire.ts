@@ -107,6 +107,8 @@ export type AgentSessionQueuedMessage = {
   /** Waits to leave on another account of the chat's agent, so this account's usage limit does not
    *  hold it. Older hosts omit it. */
   leavesAccount?: true
+  /** Waiting mail with no agent or model of its own. Older hosts omit this even without a pick. */
+  unpickedAgentMail?: true
 }
 
 /** Removal from the published list is the outcome; no reply body/text or re-ask after a lost answer. */

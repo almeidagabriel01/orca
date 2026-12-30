@@ -18,6 +18,7 @@ import { AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY } from '../../../src/sh
 import { agentSessionRowId } from '../../../src/shared/agent-session/view/structured-agent-session-host-tab-id'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { checkMobileCloudStart, setMobileCloudCopyConsent } from './mobile-cloud-run-requests'
+import { errorMessage } from '../../../src/shared/errors/error-message'
 
 export type CloudStartTarget = { repoId: string; baseBranch?: string }
 
@@ -43,7 +44,7 @@ async function readStart(client: RpcClient, target: CloudStartTarget): Promise<C
       ? { kind: 'ok', account: checked.account, source: checked.source }
       : { kind: 'problem', problem: checked.problem, account: checked.account }
   } catch (error) {
-    return { kind: 'failed', message: error instanceof Error ? error.message : String(error) }
+    return { kind: 'failed', message: errorMessage(error) }
   }
 }
 

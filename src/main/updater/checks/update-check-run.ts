@@ -38,7 +38,7 @@ export class UpdateCheckRun {
   }
 
   get launchPending(): boolean {
-    return this.isLaunchPending
+    return this.isLaunchPending && this.attempts.activeId !== null
   }
 
   get promotedToUserInitiated(): boolean {
@@ -63,6 +63,7 @@ export class UpdateCheckRun {
   }
 
   begin(): number {
+    this.isLaunchPending = false
     const attemptId = this.attempts.begin()
     // Timestamp attempts to correlate recurring retry-cadence warnings (#7576).
     writeMainThreadDiagnosticMarker('updater-check-attempt')
@@ -70,10 +71,11 @@ export class UpdateCheckRun {
   }
 
   beginInBackground(): number {
+    const attemptId = this.begin()
     // Track launch before delayed checking events so rapid focus/resume cannot start duplicates.
     this.isLaunchPending = true
     this.isPromoted = false
-    return this.begin()
+    return attemptId
   }
 
   async launch(attemptId: number): Promise<unknown> {

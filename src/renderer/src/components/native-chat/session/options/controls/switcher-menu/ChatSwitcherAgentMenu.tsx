@@ -18,10 +18,8 @@ import {
 } from '#shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { modelPickerSections } from '#shared/agent-session/options/model-catalog/legacy-agent-models'
 import type { NativeChatComposerAccount } from '../../../../composer/controls/use-native-chat-composer-account'
-import {
-  NativeChatModelCliUpdatePrompt,
-  resolveModelCliUpdatePrompt
-} from '../NativeChatModelCliUpdatePrompt'
+import { resolveModelCliUpdatePrompt } from '#shared/native-chat/input/session-options/native-chat-model-cli-update'
+import { NativeChatModelCliUpdatePrompt } from '../NativeChatModelCliUpdatePrompt'
 import { sayNativeChatSessionOptionTranslated as say } from '../native-chat-session-option-labels-text'
 import { SwitcherAgentsPanel } from './SwitcherAgentsPanel'
 import { SwitcherMenuFrame } from './SwitcherMenuFrame'

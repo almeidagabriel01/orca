@@ -85,8 +85,6 @@ export function getPersistedUI(
     usageMachine: normalizeUsageMachine(state.ui?.usageMachine),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(state.ui?.statusBarUsageFormat),
     statusBarUsageOrder: normalizeStatusBarUsageOrder(state.ui?.statusBarUsageOrder),
-    statusBarCompactChangeNoticeDismissed:
-      state.ui?.statusBarCompactChangeNoticeDismissed !== false,
     trayMinimizeNoticeShown: state.ui?.trayMinimizeNoticeShown === true,
     osc52ClipboardDefaultOnNoticePending: state.ui?.osc52ClipboardDefaultOnNoticePending === true,
     markdownTocPanelWidth: clampMarkdownTocPanelWidth(state.ui?.markdownTocPanelWidth),

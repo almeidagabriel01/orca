@@ -1,12 +1,20 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { emptyCodexAccountsState } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
+import {
+  readCodexAccountsIfSwitched,
+  selectCodexProviderAccount
+} from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
 import { useProviderAccountList } from '@/runtime/provider-accounts/observations/use-provider-account-list'
 import { useTranslate } from '@/i18n/use-translate'
+import {
+  markLiveCodexSessionsForRestart,
+  resolveCodexRosterAccountLabel
+} from '@/lib/agent-session/accounts/codex/codex-session-restart'
 import {
   getWindowsTerminalCapabilityOwnerKey,
   useWindowsTerminalCapabilities
@@ -19,17 +27,20 @@ import {
 import {
   getCodexStatusRuntimeKey,
   getStatusBarPreferredWslDistro,
+  isOfferOfSlot,
   shouldIncludeSettingsWslRuntime,
   toCodexStatusRuntimeTarget,
+  type CodexStatusRuntimeTarget,
   type CodexStatusSwitchGroup
 } from './status-bar-runtime-targets'
 import {
   buildCodexStatusSwitchGroups,
+  getCodexStatusSelection,
   normalizeCodexStatusRuntimeTarget,
   resolveCodexStatusAccountState
 } from './status-bar-codex-accounts'
+import { signInCodexAccount } from './codex-sign-in-action'
 import { useCodexResetAction } from './use-codex-reset-action'
-import { canOfferReset } from '../usage/usage-row-actions'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { appStoreActions } from '@/store/actions'
 
@@ -38,13 +49,19 @@ const EMPTY_CODEX_ACCOUNTS: CodexRateLimitAccountsState = emptyCodexAccountsStat
 export function useCodexSwitcherController(
   codex: ProviderRateLimits,
   ownerUsage: OwnerUsageRateLimits,
-  owner: AccountOwner,
-  checkHostSupport = false
+  owner: AccountOwner
 ) {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
+  const [isSwitching, setIsSwitching] = useState(false)
+  const [reauthenticatingAccountId, setReauthenticatingAccountId] = useState<string | null>(null)
+  // Why: pending-action flags outlive an owner change; the list hook's guard is per owner.
+  const mountedRef = useRef(true)
+  const menuOpenRef = useRef(open)
   const openSettingsPage = appStoreActions.openSettingsPage
   const openSettingsTarget = appStoreActions.openSettingsTarget
+  const fetchSettings = appStoreActions.fetchSettings
+  const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
   const refreshCodexRateLimitsForTarget = appStoreActions.refreshCodexRateLimitsForTarget
   const fetchInactiveCodexAccountUsage = appStoreActions.fetchInactiveCodexAccountUsage
   const settings = useAppStoreKey('settings', (settings) => getCodexSwitcherSettings(settings))
@@ -67,19 +84,24 @@ export function useCodexSwitcherController(
   const codexAccountSyncKey = useAppStoreKey('settings', (settings) =>
     getCodexAccountSyncKey(settings)
   )
-  const { accounts, loadAccounts } = useProviderAccountList(
+  const {
+    accounts,
+    setAccounts,
+    loadAccounts,
+    mountedRef: ownerMountedRef
+  } = useProviderAccountList(
     'codex',
     runtimeTarget,
     codexAccountSyncKey,
     EMPTY_CODEX_ACCOUNTS,
     !hasActiveRuntimeEnvironment
   )
-  const { roster, rosterKnown, usageTarget } = getOwnerAccountRows(
-    'codex',
-    ownerUsage,
-    accounts,
-    EMPTY_CODEX_ACCOUNTS
-  )
+  const {
+    roster,
+    rosterKnown,
+    inactiveAccounts: inactiveCodexAccounts,
+    usageTarget
+  } = getOwnerAccountRows('codex', ownerUsage, accounts, EMPTY_CODEX_ACCOUNTS)
   const codexTarget = wslHostDistro
     ? { runtime: 'wsl' as const, wslDistro: wslHostDistro }
     : usageTarget
@@ -88,6 +110,94 @@ export function useCodexSwitcherController(
   const selectedRuntimeKey = getCodexStatusRuntimeKey(
     normalizeCodexStatusRuntimeTarget(accountState, requestedTarget)
   )
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    menuOpenRef.current = open
+  }, [open])
+
+  const handleSelectAccount = async (
+    accountId: string | null,
+    target: CodexStatusRuntimeTarget
+  ): Promise<void> => {
+    if (isSwitching || reauthenticatingAccountId !== null) {
+      return
+    }
+    const previousSelection = getCodexStatusSelection(accountState, target)
+    const previousActiveAccountId = previousSelection ?? null
+    setIsSwitching(true)
+    try {
+      const next = await selectCodexProviderAccount(runtimeTarget, {
+        accountId,
+        runtime: target.runtime,
+        wslDistro: target.wslDistro
+      }).catch((error: unknown) =>
+        readCodexAccountsIfSwitched(
+          runtimeTarget,
+          error,
+          (accounts) => getCodexStatusSelection(accounts, target) !== previousSelection
+        )
+      )
+      recordFeatureInteraction('codex-account-switching')
+      setAccounts(next)
+      // Why: remote selections live on the server; local GlobalSettings are untouched, so refetching is pure churn.
+      if (!hasActiveRuntimeEnvironment) {
+        await fetchSettings()
+      }
+      const nextSelection = getCodexStatusSelection(next, target)
+      const nextActiveAccountId = nextSelection ?? null
+      if (previousSelection !== nextSelection) {
+        await markLiveCodexSessionsForRestart({
+          previousAccountLabel: resolveCodexRosterAccountLabel(
+            accountState,
+            previousActiveAccountId
+          ),
+          nextAccountLabel: resolveCodexRosterAccountLabel(next, nextActiveAccountId),
+          resolvePreviousAccountLabel: (launchAccountId) =>
+            resolveCodexRosterAccountLabel(accountState, launchAccountId, next.accounts),
+          // Emails can coincide; IDs determine whether switching returns to the launch account.
+          ...(previousSelection === undefined
+            ? {}
+            : { previousAccountId: previousActiveAccountId }),
+          nextAccountId: nextActiveAccountId,
+          // Only this owner/runtime slot changed; other lanes keep their current launch accounts.
+          owner: runtimeTarget,
+          target,
+          // Why: clearing a distro-less WSL row nulls every distro slot at once.
+          clearsEveryWslDistro: accountId === null
+        })
+      }
+    } catch (error) {
+      console.error('Failed to switch Codex account from status bar:', error)
+    }
+    if (mountedRef.current) {
+      setIsSwitching(false)
+    }
+  }
+
+  const handleSignInAccount = (
+    accountId: string,
+    target: CodexStatusRuntimeTarget
+  ): Promise<void> =>
+    signInCodexAccount(accountId, target, {
+      accountState,
+      menuOpenRef,
+      fetchInactiveCodexAccountUsage,
+      fetchSettings,
+      isSwitching,
+      mountedRef,
+      ownerMountedRef,
+      reauthenticatingAccountId,
+      recordFeatureInteraction,
+      setAccounts,
+      setReauthenticatingAccountId
+    })
 
   const handleSelectRuntime = async (group: CodexStatusSwitchGroup): Promise<void> => {
     if (hasActiveRuntimeEnvironment || wslHostDistro !== null || group.key === selectedRuntimeKey) {
@@ -139,29 +249,32 @@ export function useCodexSwitcherController(
   const selectedGroup =
     switchGroups.find((group) => group.key === accountRuntimeKey) ?? switchGroups[0]
   const activeTarget = selectedGroup?.targets.find((target) => target.active)
-  const isHostResetEligible = wslHostDistro === null && codexTarget.runtime !== 'wsl'
-  const mayOfferRowReset =
-    checkHostSupport &&
-    canOfferReset(codex, {
-      canRedeemReset: isHostResetEligible && (codex.rateLimitResetCredits?.availableCount ?? 0) > 0
-    })
+  const isHostResetEligible =
+    wslHostDistro === null &&
+    codexTarget.runtime !== 'wsl' &&
+    isOfferOfSlot(codex, getCodexStatusSelection(accountState, requestedTarget))
+  const resetReading = isHostResetEligible ? codex : { ...codex, rateLimitResetCredits: null }
   const reset = useCodexResetAction(
-    codex,
+    resetReading,
     activeRuntimeEnvironmentId,
     hasActiveRuntimeEnvironment ? ownerUsage.accounts : null,
-    open || mayOfferRowReset,
     isHostResetEligible
   )
 
   return {
     activeTarget,
     handleOpenChange,
+    handleSelectAccount,
     handleSelectRuntime,
+    handleSignInAccount,
     hasActiveRuntimeEnvironment,
+    inactiveCodexAccounts,
+    isSwitching,
     open,
     openSettingsPage,
     openSettingsTarget,
     providerAccountHostLabel,
+    reauthenticatingAccountId,
     rosterKnown,
     ...reset,
     selectedGroup,

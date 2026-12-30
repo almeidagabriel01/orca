@@ -1,4 +1,5 @@
 import type { CodexStatusAccountSettings } from '@/runtime/provider-accounts/observations/provider-account-sync-key'
+import { resolveRuntimeSelection } from '#shared/agent-accounts/runtime-selection'
 import {
   getAccountDisplayName,
   getSystemDefaultDisplayName
@@ -29,19 +30,20 @@ import {
 type CodexStatusAccount = CodexRateLimitAccountsState['accounts'][number]
 
 function getSingleConcreteCodexWslDistro(state: CodexRateLimitAccountsState): string | null {
-  const keys = new Set<string>()
-  for (const [key, accountId] of Object.entries(state.activeAccountIdsByRuntime?.wsl ?? {})) {
-    if (accountId && key !== '__default__') {
-      keys.add(key)
+  const distros = new Map<string, string>()
+  for (const [name, accountId] of Object.entries(state.activeAccountIdsByRuntime?.wsl ?? {})) {
+    const key = getCodexStatusWslKey(name)
+    if (accountId && key !== '__default__' && !distros.has(key)) {
+      distros.set(key, name.trim())
     }
   }
   for (const account of state.accounts) {
     const key = getCodexStatusWslKey(account.wslDistro)
-    if (account.managedHomeRuntime === 'wsl' && key !== '__default__') {
-      keys.add(key)
+    if (account.managedHomeRuntime === 'wsl' && key !== '__default__' && !distros.has(key)) {
+      distros.set(key, account.wslDistro!.trim())
     }
   }
-  return keys.size === 1 ? Array.from(keys)[0] : null
+  return distros.size === 1 ? Array.from(distros.values())[0] : null
 }
 
 export function normalizeCodexStatusRuntimeTarget(
@@ -55,20 +57,23 @@ export function normalizeCodexStatusRuntimeTarget(
   return concreteDistro ? { runtime: 'wsl', wslDistro: concreteDistro } : target
 }
 
-export function getCodexStatusActiveId(
+export function getCodexStatusSelection(
   state: Pick<CodexRateLimitAccountsState, 'activeAccountId' | 'activeAccountIdsByRuntime'>,
   target: CodexStatusRuntimeTarget
-): string | null {
+): string | null | undefined {
   const selection = state.activeAccountIdsByRuntime
   if (target.runtime === 'host') {
     return selection?.host ?? state.activeAccountId ?? null
   }
-  const distroSelection = selection?.wsl?.[getCodexStatusWslKey(target.wslDistro)]
-  if (target.wslDistro || distroSelection) {
-    return distroSelection ?? null
-  }
-  const selectedIds = Array.from(new Set(Object.values(selection?.wsl ?? {}).filter(Boolean)))
-  return selectedIds.length === 1 ? selectedIds[0] : null
+  const result = resolveRuntimeSelection(selection ?? { host: null, wsl: {} }, target)
+  return result.kind === 'selected' ? result.accountId : undefined
+}
+
+export function getCodexStatusActiveId(
+  state: Pick<CodexRateLimitAccountsState, 'activeAccountId' | 'activeAccountIdsByRuntime'>,
+  target: CodexStatusRuntimeTarget
+): string | null {
+  return getCodexStatusSelection(state, target) ?? null
 }
 
 export function scopeCodexAuthFailure(
@@ -117,10 +122,10 @@ export function buildCodexStatusSwitchGroups(
   const groups: CodexStatusSwitchGroup[] = []
   const normalizedCurrentTarget = normalizeCodexStatusRuntimeTarget(state, currentTarget)
   const makeGroup = (target: CodexStatusRuntimeTarget): CodexStatusSwitchGroup => {
-    const activeId = getCodexStatusActiveId(state, target)
+    const activeId = getCodexStatusSelection(state, target)
     const allForTarget = getCodexStatusAccountsForTarget(state, target)
     const { accounts: accountsForTarget, hideSystemDefault } = collapseAccountLogins(allForTarget, {
-      activeId,
+      activeId: activeId ?? null,
       organizationOf: (a) => a.workspaceAccountId,
       isUsable: (a) => !a.awaitingCredential,
       systemEmail: target.runtime === 'host' ? state.systemDefault?.email : null
@@ -157,26 +162,37 @@ export function buildCodexStatusSwitchGroups(
 
   groups.push(makeGroup({ runtime: 'host', wslDistro: null }))
 
-  const wslKeys = new Set<string>(Object.keys(state.activeAccountIdsByRuntime?.wsl ?? {}))
-  if (normalizedCurrentTarget.runtime === 'wsl') {
-    wslKeys.add(getCodexStatusWslKey(normalizedCurrentTarget.wslDistro))
+  const wslDistros = new Map<string, string | null>()
+  const addWslDistro = (raw: string | null | undefined, preferSpelling = true) => {
+    const key = getCodexStatusWslKey(raw)
+    const trimmed = raw?.trim()
+    const spelling = preferSpelling && key !== '__default__' && trimmed ? trimmed : null
+    if (!wslDistros.has(key) || (wslDistros.get(key) === null && spelling !== null)) {
+      wslDistros.set(key, spelling)
+    }
   }
   for (const account of state.accounts) {
     if (account.managedHomeRuntime === 'wsl') {
-      wslKeys.add(getCodexStatusWslKey(account.wslDistro))
+      addWslDistro(account.wslDistro)
     }
   }
+  for (const name of Object.keys(state.activeAccountIdsByRuntime?.wsl ?? {})) {
+    addWslDistro(name)
+  }
   if (options.includeFallbackWsl) {
-    wslKeys.add(getCodexStatusWslKey(options.fallbackWslDistro))
+    addWslDistro(options.fallbackWslDistro)
+  }
+  if (normalizedCurrentTarget.runtime === 'wsl') {
+    addWslDistro(normalizedCurrentTarget.wslDistro, false)
   }
   if (currentTarget.runtime === 'wsl' && currentTarget.wslDistro === null) {
     const concreteDistro = getSingleConcreteCodexWslDistro(state)
     if (concreteDistro) {
-      wslKeys.delete('__default__')
+      wslDistros.delete('__default__')
     }
   }
 
-  for (const key of Array.from(wslKeys).sort((a, b) => {
+  for (const key of Array.from(wslDistros.keys()).sort((a, b) => {
     if (a === '__default__') {
       return -1
     }
@@ -185,7 +201,18 @@ export function buildCodexStatusSwitchGroups(
     }
     return a.localeCompare(b)
   })) {
-    groups.push(makeGroup({ runtime: 'wsl', wslDistro: key === '__default__' ? null : key }))
+    const preferredDistro = wslDistros.get(key) ?? null
+    const wslDistro =
+      currentTarget.wslDistro && getCodexStatusWslKey(currentTarget.wslDistro) === key
+        ? currentTarget.wslDistro
+        : key === '__default__'
+          ? null
+          : (preferredDistro ?? key)
+    const group = makeGroup({ runtime: 'wsl', wslDistro })
+    if (preferredDistro && wslDistro) {
+      group.label = getCodexStatusRuntimeLabel({ runtime: 'wsl', wslDistro: preferredDistro })
+    }
+    groups.push(group)
   }
 
   return groups

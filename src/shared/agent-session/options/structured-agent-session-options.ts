@@ -11,6 +11,7 @@ import {
 } from './reconciliation/structured-agent-session-option-state'
 import { STRUCTURED_LAUNCH_OPTION_IDS } from '../../native-chat/input/session-options/native-chat-session-option-defaults'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../agent-launch/permissions/agent-chat-permission-mode-option-id'
+import type { AgentChatPermissionMode } from '../../agent-launch/permissions/agent-chat-permission-mode'
 import {
   usesInstalledAgentModelCatalog,
   usesModelSpecificAcpEfforts
@@ -61,6 +62,8 @@ export type StructuredAgentSessionOptionState = AgentSessionChildPermissionField
   permissionMode: string | null
   /** The chat's own account as the host last stated it; absent follows the host's selection. */
   accountChoice?: string
+  /** Permission modes advertised by the host for dynamic/custom agents. */
+  permissionModes?: readonly AgentChatPermissionMode[] | null
   interactionModeSupported?: boolean
   reportedPermissionMode?: string | null
   permissionOwnSupported?: boolean | null
@@ -220,7 +223,10 @@ export function applyStructuredAgentSessionOptions(
     interactionModeSupported: current.interactionMode !== undefined,
     sessionNeverStarted: result.sessionNeverStarted,
     reportedEffort: state.record.agent === 'pi' ? current.reportedEffort : undefined,
-    fallbackModel: compatibleAgentModel(state.record.agent, current.fallbackModel),
+    fallbackModel: compatibleAgentModel(
+      state.record.agent,
+      state.record.agent === 'omp' ? current.answeringModel : current.fallbackModel
+    ),
     savedModelSelector: current.savedModelSelector,
     cursorPicker: state.record.agent === 'cursor' ? cursorPickerModel(result) : undefined,
     catalog: keepCatalog ? state.catalog : answeredCatalog,

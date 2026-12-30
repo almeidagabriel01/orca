@@ -208,6 +208,7 @@ export type NotificationSoundDataResult =
       data: Uint8Array
       mimeType: string
       path: string
+      revision?: string
     }
   | {
       ok: false
@@ -215,7 +216,12 @@ export type NotificationSoundDataResult =
     }
 
 export type NotificationSoundPathResult =
-  | { ok: true; path: string }
+  | {
+      ok: true
+      path: string
+      /** Metadata fingerprint of the file; absent when it cannot be inspected. */
+      revision?: string
+    }
   | {
       ok: false
       reason: 'missing-path' | 'invalid-path' | 'unsupported-type' | 'focus-active'

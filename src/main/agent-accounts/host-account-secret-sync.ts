@@ -6,10 +6,8 @@ import {
   resolveClaudeDefaultHome
 } from '../claude-accounts/profiles/claude-profile-paths'
 import { getClaudeProfileRouter } from '../claude-accounts/profiles/routing/claude-profile-installed-router'
-import {
-  readActiveClaudeKeychainCredentialsStrict,
-  writeActiveClaudeKeychainCredentials
-} from '../claude-accounts/runtime-auth/keychain'
+import { readActiveClaudeKeychainCredentialsStrict } from '../claude-accounts/runtime-auth/keychain'
+import { writeActiveClaudeKeychainCredentials } from '../claude-accounts/runtime-auth/keychain-mutations'
 import { getClaudeLoginRenewal } from '../claude-accounts/idle-renewal/claude-login-renewal'
 import { createAccountSecretSync } from './account-sync-secrets'
 

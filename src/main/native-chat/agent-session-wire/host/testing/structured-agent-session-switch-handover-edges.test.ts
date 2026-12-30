@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AGENT_JOURNAL_THREAD_SCOPE } from '#shared/agent-session/journal/agent-session-journal-types'
 import type { AgentChildWorkView } from '#shared/agent-status/child-work/agent-status-child-work-view'
 import { childRecord } from '../../recovery/testing/structured-agent-session-restart-resume.test-fixture'
 import {
@@ -9,6 +11,7 @@ import {
 import {
   HOST_TEST_NOW,
   HOST_TEST_SESSION as SESSION,
+  HOST_TEST_THREAD as THREAD,
   hostTestOperationId
 } from './structured-agent-session-host-test-data.test-fixture'
 import { eventually } from './structured-agent-session-queued-message-rig-provider.test-fixture'
@@ -51,6 +54,54 @@ async function card(current: QueuedMessageTestRig, messageId: string) {
   const journal = current.host.collaboratorsForTests().sessions.get(SESSION)?.journal
   return journal ? journal.queuedMessages.get(messageId) : null
 }
+
+async function appendAssistantReply(
+  current: QueuedMessageTestRig,
+  text: string,
+  turnId: string
+): Promise<void> {
+  current
+    .providerEvents()
+    .appendItem(
+      { provider: 'claude', sessionId: THREAD, uuid: `${turnId}-reply` },
+      { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text }] },
+      { turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+    )
+  await current.host.flushStreamedEvents(SESSION)
+}
+
+function dispatchedText(call: Parameters<QueuedMessageTestRig['dispatch']>): string {
+  return call[0].body.blocks
+    .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n')
+}
+
+it('points the new agent at the whole saved chat, past what the excerpt carries', async () => {
+  const current = await createRig()
+  const first = await current.workingSend()
+  await appendAssistantReply(current, 'Oldest detail.', 'turn-1')
+  for (let index = 0; index < 40; index += 1) {
+    await appendAssistantReply(
+      current,
+      `Reply ${index}. ${'filler '.repeat(600)}`,
+      `filler-${index}`
+    )
+  }
+  await current.settleAccepted(first, 'first')
+  const before = current.dispatch.mock.calls.length
+
+  await current.send('Continue on Codex', undefined, { targetSelection: { agent: 'codex' } }).result
+
+  await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(before + 1))
+  const text = dispatchedText(current.dispatch.mock.calls[before]!)
+  expect(text).not.toContain('Oldest detail.')
+  const path = /saved chat record is at this path[^\n]*\n(.+)/.exec(text)?.[1]
+  const saved = await readFile(path!, 'utf8')
+  expect(saved).toContain('Oldest detail.')
+  expect(saved).toContain('Reply 39.')
+  expect(saved).not.toContain('Continue on Codex')
+})
 
 describe('send-bound in-chat switching edge invariants', () => {
   it('gate-off skips custody checks while gate-on queues picked sends when work is owed', async () => {

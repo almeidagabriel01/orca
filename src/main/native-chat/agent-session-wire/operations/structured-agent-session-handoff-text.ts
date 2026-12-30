@@ -24,15 +24,17 @@ export async function buildHandoffText(
   journal: Pick<AgentSessionJournal, 'reads' | 'stateDirectory'>,
   clientMessageId: string,
   fence: number,
-  chat: { sessionId: string; wslDistro: string | null },
-  handoff: Pick<AgentSessionProviderHandoff, 'fromProvider' | 'toProvider'> | undefined
+  chat: { sessionId: string; wslDistro: string | null; provider?: string },
+  handoff: Pick<AgentSessionProviderHandoff, 'fromProvider' | 'toProvider'> | undefined,
+  carriedMessageIds?: readonly string[]
 ): Promise<string | null> {
   const text = await buildStructuredAgentSessionProviderHandoffText(
     journal,
     clientMessageId,
     fence,
     // A cloud agent can't open a file on this computer.
-    handoff && isCloudChatAgent(handoff.toProvider) ? null : chat
+    isCloudChatAgent(handoff?.toProvider ?? chat.provider ?? '') ? null : chat,
+    carriedMessageIds
   )
   const note = handoff && cloudMoveNote(handoff.fromProvider, handoff.toProvider)
   return text && note ? `${note}\n\n${text}` : text

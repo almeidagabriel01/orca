@@ -81,7 +81,7 @@ function createCloudRig(startCloudRun: StructuredAgentSessionHostDeps['startClou
           CLOUD_CHAT_LAUNCH_SPECS.find(({ agent }) => agent === 'claude-cloud')!
         )
       ]),
-      resolveSwitchAccountHome: async (agent, _record, _mode, account) =>
+      resolveSwitchAccountHome: async (agent, _record, _mode, _model, account) =>
         agent === 'claude-cloud' && account === 'a' ? cloudHome : localHome,
       launchAccountHome: async ({ provider, accountChoice }) =>
         provider === 'claude-cloud' && accountChoice === 'a' ? cloudHome : localHome,

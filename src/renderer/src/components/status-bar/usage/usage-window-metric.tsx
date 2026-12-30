@@ -8,7 +8,8 @@ import type { UsagePercentageDisplay } from '#shared/agent-usage/display/usage-p
 import { isGroupedUsagePool } from '#shared/agent-usage/display/grouped-usage-pool'
 import type { UsageSection } from './usage-headline-sections'
 import { formatLocalizedResetDuration } from './usage-reset-caption'
-import { formatScopedUsageTitle } from './usage-percentage-label'
+import { formatUsageReading } from './usage-percentage-label'
+import { UsageReadingTooltip } from './UsageReadingTooltip'
 import { UsageBar, UsageValue } from './usage-meter'
 import { cn } from '@/lib/class-names'
 import {
@@ -49,12 +50,10 @@ export function UsageWindowMetric({
     ? formatLocalizedResetDuration(section.window.resetsAt, now, intlLocale)
     : null
   const groupedPool = isGroupedUsagePool(section.window)
-  const title = formatScopedUsageTitle(p, { ...section, label }, display, t)
   const reason = formatBlockedUsageReason(p, blocker, now, t)
-  return (
+  const line = (
     <div
       data-usage-window={section.label}
-      title={(title && reason ? `${title}. ${reason}` : (reason ?? title)) || undefined}
       className={cn('flex flex-col gap-0.5', blocker && 'opacity-50')}
     >
       <span className="flex items-center gap-1.5">
@@ -100,5 +99,10 @@ export function UsageWindowMetric({
         />
       ) : null}
     </div>
+  )
+  return (
+    <UsageReadingTooltip read={() => formatUsageReading(p, section, display, t, reason)}>
+      {line}
+    </UsageReadingTooltip>
   )
 }

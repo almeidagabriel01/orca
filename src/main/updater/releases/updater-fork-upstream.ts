@@ -1,4 +1,4 @@
-import { net } from 'electron'
+import { net, shell } from 'electron'
 import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-fallback'
 import { FETCH_TIMEOUT_MS, requestReleaseHead } from './updater-release-readiness'
 import { resolveReleaseApiToken } from './updater-release-api-token'
@@ -21,6 +21,17 @@ export function isForkManualDownload(): boolean {
 
 export function getForkReleasePageUrl(version: string): string {
   return `https://github.com/${FORK_RELEASE_REPO}/releases/tag/v${encodeURIComponent(version)}`
+}
+
+/** Squirrel.Mac refuses self-signed fork builds: never download, open the release page for the DMG. */
+export function openForkManualDownload(version: string, automatic: boolean): boolean {
+  if (!isForkManualDownload()) {
+    return false
+  }
+  if (!automatic) {
+    void shell.openExternal(getForkReleasePageUrl(version))
+  }
+  return true
 }
 
 /** Fields an available-update status carries when the fork's Mac build must be downloaded by hand. */

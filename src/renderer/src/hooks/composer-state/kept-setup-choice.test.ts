@@ -23,9 +23,15 @@ function renderSetupChoice(initial: { inCloud: boolean; reopenedWith?: ComposerC
         support: 'supported',
         enabled: false,
         initialChoice: reopened
-          ? { repoId: 'r', here: reopened.setupDecision, cloud: reopened.cloudSetupDecision }
+          ? {
+              repoId: 'r',
+              hostId: null,
+              here: reopened.setupDecision,
+              cloud: reopened.cloudSetupDecision
+            }
           : null,
         runsInCloud: inCloud,
+        isRestoredTarget: false,
         keepsChoice: true
       })
       const groups = {

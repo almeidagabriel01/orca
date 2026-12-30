@@ -276,19 +276,10 @@ export function createUiPreferenceActions(set: AppStoreSet, get: AppStoreGet): P
     usagePercentageDisplay: DEFAULT_USAGE_PERCENTAGE_DISPLAY,
     setUsagePercentageDisplay: (display) => {
       const normalized = normalizeUsagePercentageDisplay(display)
-      // Why: changing the control is the discovery path, so permanently dismiss the one-time change notice.
-      window.api.ui
-        .set({
-          usagePercentageDisplay: normalized,
-          usagePercentageDisplayChangeNoticeDismissed: true
-        })
-        .catch(console.error)
-      set({
-        usagePercentageDisplay: normalized,
-        usagePercentageDisplayChangeNoticeDismissed: true
-      })
+      window.api.ui.set({ usagePercentageDisplay: normalized }).catch(console.error)
+      set({ usagePercentageDisplay: normalized })
     },
-    ...createStatusBarUsagePreferenceActions(set, get),
+    ...createStatusBarUsagePreferenceActions(set),
     usageMachine: null,
     setUsageMachine: (machine) => {
       const usageMachine = normalizeUsageMachine(machine)

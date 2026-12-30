@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { createContext, useContext } from 'react'
 import { ArrowUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -6,24 +6,27 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
-  getDisplayedUsagePercentage,
   normalizeUsagePercentageDisplay,
   type UsagePercentageDisplay
 } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { formatBareUsagePercentage } from './usage-percentage-label'
-import { usageBarClass } from './usage-health-tone'
+import { usageFill, type UsageBarTone } from './usage-health-tone'
 import { SEVERITY_TEXT_CLASS } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
 import { getUsageSeverity } from '#shared/agent-usage/pace/usage-pace'
 import { appStoreActions } from '@/store/actions'
 
+/** Whether a spent limit draws a full red bar in Left too: account popover and Settings, not chat. */
+export const FullSpentBarContext = createContext(false)
+
 /**
  * Track stays neutral; the fill is the displayed %, colored by the user's limits on real use with
- * the same token as its number, wherever it shows.
+ * the same token as its number, wherever it shows. No number leaves the space empty.
  */
 export function UsageBar({
   usedPercent,
   display,
+  tone = 'health',
   className,
   trackClassName = 'bg-muted',
   fillClassName,
@@ -31,6 +34,7 @@ export function UsageBar({
 }: {
   usedPercent: number
   display: UsagePercentageDisplay
+  tone?: UsageBarTone
   className?: string
   trackClassName?: string
   /** Overrides the tone's fill, for surfaces colored by pace severity. */
@@ -39,17 +43,22 @@ export function UsageBar({
   paceTickPercent?: number | null
 }): React.JSX.Element {
   const rule = useUsageColorRule()
+  const fill = usageFill(usedPercent, display, tone, useContext(FullSpentBarContext), rule)
   return (
-    <span data-usage-bar className={cn('relative block rounded-full', trackClassName, className)}>
-      <span className="absolute inset-0 overflow-hidden rounded-full">
-        <span
-          className={`block h-full rounded-full transition-[width] duration-200 ease-out ${fillClassName ?? usageBarClass(usedPercent, rule)}`}
-          style={{
-            width: `${getDisplayedUsagePercentage(usedPercent, display)}%`
-          }}
-        />
-      </span>
-      {paceTickPercent === null ? null : (
+    <span
+      data-usage-bar
+      className={cn('relative block rounded-full', fill && trackClassName, className)}
+    >
+      {fill ? (
+        <span className="absolute inset-0 overflow-hidden rounded-full">
+          <span
+            data-usage-fill=""
+            className={`block h-full rounded-full transition-[width] duration-200 ease-out motion-reduce:transition-none ${fillClassName ?? fill.className}`}
+            style={{ width: `${fill.width}%` }}
+          />
+        </span>
+      ) : null}
+      {!fill || paceTickPercent === null ? null : (
         // Why past the track: a 1px mark inside a 5px bar vanishes; poking out keeps it readable.
         <span
           aria-hidden="true"

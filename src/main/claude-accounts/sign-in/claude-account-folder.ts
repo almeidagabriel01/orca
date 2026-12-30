@@ -8,7 +8,7 @@ import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesyste
 import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude-folder-trust-file'
 import { resolveClaudeGlobalConfigFileAsync } from '../../claude/configuration/claude-folder-trust-file-async'
 import { describeClaudeProfile, readClaudeProfileObject } from '../profiles/claude-profile-paths'
-import { deleteClaudeKeychainCredentials } from '../runtime-auth/keychain'
+import { deleteClaudeKeychainCredentials } from '../runtime-auth/keychain-mutations'
 import {
   claudeStateLogin,
   readClaudeStateObjectAsync,

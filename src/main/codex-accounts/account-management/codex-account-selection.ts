@@ -118,23 +118,36 @@ export class CodexAccountSelection {
 
   async remove(accountId: string): Promise<CodexRateLimitAccountsState> {
     const account = this.requireAccount(accountId)
-    const settings = this.dependencies.store.getSettings()
-    const nextAccounts = settings.codexManagedAccounts.filter((entry) => entry.id !== accountId)
-    const previousSelection = normalizeCodexRuntimeSelection(settings)
-    const nextSelection = removeCodexAccountIdFromSelection(previousSelection, accountId)
-    const nextActiveId =
-      settings.activeCodexManagedAccountId === accountId ? null : nextSelection.host
+    let settings!: GlobalSettings
+    // Saved before the home is deleted, so a stop cannot bring back a row without its login.
     // The login's name stays: it is global, not this row's.
-    this.saveSettings({
-      codexManagedAccounts: nextAccounts,
-      activeCodexManagedAccountId: nextActiveId,
-      activeCodexManagedAccountIdsByRuntime: nextSelection
-    })
+    await this.dependencies.store.updateSettingsAndFlush(
+      {},
+      {
+        notifyListeners: true,
+        deriveUpdates: (current) => {
+          settings = current
+          const { codexManagedAccounts } = current
+          const next = removeCodexAccountIdFromSelection(
+            normalizeCodexRuntimeSelection(current),
+            accountId
+          )
+          return {
+            activeCodexManagedAccountId:
+              current.activeCodexManagedAccountId === accountId ? null : next.host,
+            activeCodexManagedAccountIdsByRuntime: next,
+            codexManagedAccounts: codexManagedAccounts.filter((entry) => entry.id !== accountId)
+          }
+        }
+      }
+    )
+    this.dependencies.rateLimits.deleteAccountReadings?.('codex', accountId)
     this.dependencies.runtimeHome.syncForCurrentSelection()
     // Why: refresh blanks active usage bars, so run it only if a lane's selection changed (#24942).
+    const nextSelection = normalizeCodexRuntimeSelection(this.dependencies.store.getSettings())
     const selectionChanged = !isDeepStrictEqual(
-      previousSelection,
-      normalizeCodexRuntimeSelection(this.dependencies.store.getSettings())
+      normalizeCodexRuntimeSelection(settings),
+      nextSelection
     )
     if (account.managedHomeRuntime === 'host' && nextSelection.host === null) {
       this.dependencies.lifecycle.onHostSystemDefaultSelected?.()
@@ -188,7 +201,8 @@ export class CodexAccountSelection {
       if (
         requestedTarget.runtime !== normalizedAccountTarget.runtime ||
         (requestedTarget.wslDistro !== null &&
-          requestedTarget.wslDistro !== normalizedAccountTarget.wslDistro)
+          requestedTarget.wslDistro?.toLowerCase() !==
+            normalizedAccountTarget.wslDistro?.toLowerCase())
       ) {
         throw new Error('That Codex account belongs to a different runtime.')
       }

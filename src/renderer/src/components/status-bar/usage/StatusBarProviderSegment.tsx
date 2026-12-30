@@ -17,7 +17,6 @@ import {
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import type { StatusBarUsageWindows } from '#shared/status-bar/status-bar-usage-windows'
 import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
-import { StatusBarChatBillingChip } from './StatusBarChatBillingChip'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
 import { UsageBar } from './usage-meter'
 import { UsageErrorAlert, getUsageChipDescription } from './UsageErrorAlert'
@@ -28,7 +27,8 @@ import {
 } from '../../../../../shared/agent-usage/status-copy/usage-error-copy'
 import { getTightestUsageSection, getUsageHeadlineSection } from './usage-headline-sections'
 import { getEarlierReadingLabel } from '../../../../../shared/agent-usage/status-copy/earlier-reading-copy'
-import { formatUsageChipTitle } from './usage-chip-title'
+import { formatUsageChipReading } from './usage-chip-title'
+import { UsageReadingTooltip } from './UsageReadingTooltip'
 import { ApiSpendChip } from './ApiSpendChip'
 import { formatBalanceOnlyLabel, formatCompactExtraUsage } from './format-compact-extra-usage'
 import { isExtraUsageShown } from './extra-usage-visibility'
@@ -49,7 +49,8 @@ import { getAccountChipSections } from '../composition/status-bar-usage-chips'
 import {
   AccountChipName,
   AccountUsageChip,
-  ReadOnChip,
+  formatAccountChipReading,
+  formatReadOn,
   type UsageReadOn
 } from './account-usage-chip'
 import {
@@ -158,43 +159,59 @@ type ProviderSegmentProps = {
   showAntigravityClaudeGpt?: boolean
   /** The user's usage setting; the compact look follows it, not the width-driven `mode`. */
   barMode?: StatusBarUsageMode
-  /** Remote host the readings come from; the chip tooltip would otherwise hide the row's. */
-  hostLabel?: string
   countdownActive?: boolean
   /** With 'All accounts', the account's short name; the chip then reads as one account. */
   accountLabel?: string
-  /** The account the owning host has selected for this provider. */
+  /** The account the owning host has selected for this provider; said in the hover text. */
   selected?: boolean
   /** Agents billing this chip's account; working or waiting ones ring its icon. */
   sessions?: readonly UsageAgentSession[]
-  /** A reading from another host: its tooltip says where and when. */
+  /** A reading from another host: the hover text says where and when. */
   readOn?: UsageReadOn
-  /** An extra tooltip line for an account chip. */
+  /** An extra line of hover text. */
   note?: string
-  /** Off-layout copy read only for its width: tooltips can't change width, so it builds none. */
+  /** Off-layout copy read only for its width. */
   measuring?: boolean
 }
 
-/** A chip in the clipping status bar row: clipped chips stop their countdown wakes. */
-export function ClippedRowProviderSegment(props: ProviderSegmentProps): React.JSX.Element {
+/** A chip in the clipping status bar row, with its hover text: clipped chips stop their countdown wakes. */
+export function ClippedRowProviderSegment({
+  hostLabel,
+  ...props
+}: ProviderSegmentProps & {
+  p: ProviderRateLimits
+  /** Remote host the readings come from. */
+  hostLabel?: string
+}): React.JSX.Element {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const [ref, onScreen] = useSectionOnScreen('viewport')
-  return (
+  const { p, display, mode, accountLabel, selected = false, readOn, note } = props
+  const read = (): string =>
+    [
+      accountLabel === undefined
+        ? formatUsageChipReading(p, display, t, intlLocale, { groups: mode === 'verbose' })
+        : formatAccountChipReading(p, { accountLabel, selected, display, locale: intlLocale }, t),
+      note,
+      readOn && formatReadOn(readOn, t),
+      hostLabel
+    ]
+      .filter(Boolean)
+      .join('\n')
+  const line = (
     <span ref={ref} className="inline-flex items-center">
       <ProviderSegment {...props} countdownActive={onScreen} />
     </span>
   )
+  return <UsageReadingTooltip read={read}>{line}</UsageReadingTooltip>
 }
 
 export function ProviderSegment(props: ProviderSegmentProps): React.JSX.Element {
-  const { p, display, accountLabel, selected = false, readOn, note } = props
   const segment = <ProviderSegmentBody {...props} />
-  if (accountLabel === undefined || !p) {
-    return readOn ? <ReadOnChip readOn={readOn}>{segment}</ReadOnChip> : segment
-  }
-  return (
-    <AccountUsageChip {...{ p, accountLabel, selected, display, readOn, note }}>
-      {segment}
-    </AccountUsageChip>
+  return props.accountLabel === undefined || !props.p ? (
+    segment
+  ) : (
+    <AccountUsageChip>{segment}</AccountUsageChip>
   )
 }
 
@@ -207,13 +224,10 @@ function ProviderSegmentBody({
   showFable,
   showAntigravityClaudeGpt,
   barMode = mode,
-  hostLabel,
   countdownActive = true,
   measuring = false,
   accountLabel,
-  sessions,
-  readOn,
-  note
+  sessions
 }: ProviderSegmentProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -288,8 +302,6 @@ function ProviderSegmentBody({
   }
 
   const description = getUsageChipDescription(p, t)
-  const chipTitle =
-    description && !measuring ? [description, hostLabel].filter(Boolean).join('\n') : undefined
 
   // Why before "--": an API-key login has no plan windows, so today's spend from local logs stands in.
   if (p.apiSpend) {
@@ -300,21 +312,23 @@ function ProviderSegmentBody({
         className={chipClass}
         compact={compact}
         compactBar={compactBar}
-        hostLabel={hostLabel}
-        measuring={measuring}
       />
     )
   }
 
   const billing = antigravityChatBillingSource(p.usageMetadata?.chatBilledMethod, t)
   if (billing) {
-    const props = { provider, billing, chipClass, icon, compact, measuring, hostLabel }
-    return <StatusBarChatBillingChip {...props} />
+    return (
+      <span className={chipClass}>
+        {icon}
+        <span>{compact ? billing.short : billing.name}</span>
+      </span>
+    )
   }
 
   if (p.status === 'unavailable') {
     return (
-      <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
+      <span className={`${chipClass} text-muted-foreground`}>
         {icon}
         <span>--</span>
       </span>
@@ -325,14 +339,14 @@ function ProviderSegmentBody({
     // Why "--", not the alert: not set up, unavailable and similar states are not failures to fix.
     if (isUsageStatusNotice(p)) {
       return (
-        <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
+        <span className={`${chipClass} text-muted-foreground`}>
           {icon}
           <span>--</span>
         </span>
       )
     }
     return (
-      <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
+      <span className={`${chipClass} text-muted-foreground`}>
         {icon}
         <UsageErrorAlert label={description} />
       </span>
@@ -372,28 +386,12 @@ function ProviderSegmentBody({
 
   const balanceLabel = sections.length === 0 ? formatBalanceOnlyLabel(p, t) : ''
 
-  // Why the form, not barMode: a narrow Detailed chip is a bare percent too, so it needs the name.
-  // Why unwrapped only: an account or read-on wrapper's own tooltip would be shadowed.
-  const compactTitle =
-    mode === 'compact' && (tightest || balanceLabel) && !measuring && !isAccountChip && !readOn
-      ? [formatUsageChipTitle(p, sections[0], display, t), earlierReading, hostLabel]
-          .filter(Boolean)
-          .join('\n')
-      : (!measuring && !isAccountChip && !readOn && earlierReading) || undefined
-
   return (
-    <span
-      className={chipClass}
-      // Why: an account chip's wrapper already carries the note in its own tooltip.
-      title={
-        [compactTitle, isAccountChip ? undefined : note].filter(Boolean).join('\n') || undefined
-      }
-    >
+    <span className={chipClass}>
       {icon}
       {!template && !isAccountChip && mode === 'verbose' && barWindow && !compact ? (
-        // Why plain: usage is colored only inside a provider's details card, never in the status bar.
         <UsageBar
-          usedPercent={clampUsedPercent(barWindow.usedPercent)}
+          usedPercent={barWindow.usedPercent}
           display={display}
           trackClassName="bg-foreground/20"
           className="h-[6px] w-[48px] shrink-0"

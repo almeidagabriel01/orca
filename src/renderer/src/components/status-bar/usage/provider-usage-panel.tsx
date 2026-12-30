@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { antigravityChatBillingSource } from '@/components/provider-accounts/antigravity-chat-billing-words'
 import type {
   ProviderRateLimits,
@@ -36,13 +37,15 @@ import {
 } from './provider-usage-labels'
 import { formatResetsInCaption } from './usage-reset-caption'
 import { getEarlierReadingLabel } from '../../../../../shared/agent-usage/status-copy/earlier-reading-copy'
-import { STRONG_USAGE_TRACK_CLASS } from './usage-health-tone'
-import { UsageBar, UsageValue } from './usage-meter'
+import { FullSpentBarContext, UsageBar, UsageValue } from './usage-meter'
+import { isUsageDimmed, STRONG_USAGE_TRACK_CLASS } from './usage-health-tone'
+import { formatUsageReading } from './usage-percentage-label'
+import { UsageLimitLines } from './UsageLimitLines'
+import { UsageReadingTooltip } from './UsageReadingTooltip'
 import {
   getReadingPace,
   getWindowSeverity,
   paceTickPercent,
-  SEVERITY_FILL_CLASS,
   SEVERITY_TEXT_CLASS
 } from './usage-pace-caption'
 import { useUsageColorRule } from './use-usage-color-rule'
@@ -65,6 +68,7 @@ function ProviderRateLimitWindowSection({
   now,
   blockedReason
 }: {
+  p: ProviderRateLimits
   window: RateLimitWindow | null
   label: string
   textClass: string
@@ -72,7 +76,6 @@ function ProviderRateLimitWindowSection({
   emptyBarClass: string
   usagePercentageDisplay: UsagePercentageDisplay
   now: number
-  p: ProviderRateLimits
   inverted: boolean
   /** Set while a spent window blocks this one; null once that window's known reset has passed. */
   blockedReason?: string | null
@@ -80,18 +83,16 @@ function ProviderRateLimitWindowSection({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const colorRule = useUsageColorRule()
+  const fullWhenSpent = useContext(FullSpentBarContext)
   if (!window) {
     return null
   }
   const caption = formatResetsInCaption(window.resetsAt, now, intlLocale, t)
   const pace = getReadingPace(p, window, now)
+  const dimmed = isUsageDimmed(window.usedPercent, blockedReason !== undefined, fullWhenSpent)
 
-  return (
-    <div
-      className={`space-y-1.5 ${blockedReason !== undefined ? 'opacity-50' : ''}`}
-      data-usage-window={label}
-      title={blockedReason ?? undefined}
-    >
+  const line = (
+    <div className={`space-y-1.5 ${dimmed ? 'opacity-50' : ''}`} data-usage-window={label}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate">
           <span className={`font-semibold ${textClass}`}>
@@ -105,17 +106,13 @@ function ProviderRateLimitWindowSection({
           className={`shrink-0 font-semibold ${inverted ? textClass : SEVERITY_TEXT_CLASS[getWindowSeverity(window, colorRule)] || textClass}`}
         />
       </div>
-      {/* Why: fill follows the selected percentage; its color is the window's pace severity. */}
+      {/* Why: fill follows the selected percentage; its color is the window's severity. */}
       <UsageBar
         usedPercent={window.usedPercent}
         display={usagePercentageDisplay}
+        tone={dimmed ? 'plain' : 'health'}
         className="h-[6px] w-full"
         trackClassName={emptyBarClass}
-        fillClassName={
-          blockedReason !== undefined
-            ? SEVERITY_FILL_CLASS.calm
-            : SEVERITY_FILL_CLASS[getWindowSeverity(window, colorRule)]
-        }
         paceTickPercent={paceTickPercent(pace, usagePercentageDisplay)}
       />
       {pace ? (
@@ -128,6 +125,16 @@ function ProviderRateLimitWindowSection({
         />
       ) : null}
     </div>
+  )
+  return (
+    <UsageReadingTooltip
+      read={() =>
+        formatUsageReading(p, { label, window }, usagePercentageDisplay, t, blockedReason)
+      }
+      title={blockedReason}
+    >
+      {line}
+    </UsageReadingTooltip>
   )
 }
 
@@ -143,12 +150,14 @@ export function ProviderPanel({
   className,
   showResetCredits = true,
   usagePercentageDisplay = 'used',
-  embedded = false,
+  compact = false,
+  embedded = compact,
   headerAction,
   refreshButton,
   usageSignInHint
 }: {
   p: ProviderRateLimits | null
+  compact?: boolean
   inverted?: boolean
   className?: string
   showResetCredits?: boolean
@@ -162,7 +171,11 @@ export function ProviderPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const now = useResetCountdownClock(reading ? usageResetTimes(reading) : [], true, !embedded)
+  const now = useResetCountdownClock(
+    reading ? usageResetTimes(reading) : [],
+    true,
+    compact || !embedded
+  )
   const p = reading && usageAfterReset(reading, now)
   const signInRequired = p?.status === 'error' && isCodexUsageSignInRequired(p)
   const windowSections = p && !signInRequired ? getWindowSections(p, t) : []
@@ -251,25 +264,38 @@ export function ProviderPanel({
       : null
 
   return (
-    <div className={`${className ?? 'w-full'} space-y-3 text-xs`}>
-      {!embedded ? (
+    <div className={`${className ?? 'w-full'} ${compact ? 'space-y-2' : 'space-y-3'} text-xs`}>
+      {compact && blocked ? (
+        <UsageLimitLines
+          limits={p}
+          sections={windowSections}
+          blocked={blocked}
+          display={usagePercentageDisplay}
+          now={now}
+        />
+      ) : null}
+      {!embedded || (compact && resetCreditCount !== null) ? (
         <div>
-          <div className="flex items-center justify-between gap-2">
-            <div className={`flex items-center gap-1.5 text-[13px] font-medium ${textClass}`}>
-              <ProviderIcon provider={p.provider} />
-              {name}
-            </div>
-            {headerAction}
-          </div>
-          <div className={`flex items-center gap-1 ${faintClass}`}>
-            {getEarlierReadingLabel(p, t, intlLocale) ??
-              (p.updatedAt ? (
-                <UsageUpdatedAge updatedAt={p.updatedAt} />
-              ) : (
-                t('auto.components.status.bar.tooltip.notYetUpdated', 'Not yet updated')
-              ))}
-            {refreshButton}
-          </div>
+          {embedded ? null : (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <div className={`flex items-center gap-1.5 text-[13px] font-medium ${textClass}`}>
+                  <ProviderIcon provider={p.provider} />
+                  {name}
+                </div>
+                {headerAction}
+              </div>
+              <div className={`flex items-center gap-1 ${faintClass}`}>
+                {getEarlierReadingLabel(p, t, intlLocale) ??
+                  (p.updatedAt ? (
+                    <UsageUpdatedAge updatedAt={p.updatedAt} />
+                  ) : (
+                    t('auto.components.status.bar.tooltip.notYetUpdated', 'Not yet updated')
+                  ))}
+                {refreshButton}
+              </div>
+            </>
+          )}
           {resetCreditCount !== null ? (
             <div className={mutedClass}>
               {resetCreditUnsupported
@@ -290,7 +316,7 @@ export function ProviderPanel({
 
       {embedded ? null : <div className={`border-t ${dividerClass}`} />}
 
-      {windowSections.map((s) => (
+      {(compact ? [] : windowSections).map((s) => (
         <ProviderRateLimitWindowSection
           key={s.label}
           p={p}

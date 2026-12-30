@@ -92,22 +92,16 @@ export function mutateQueued<TValue>(
 }
 
 /** A usage limit blocks only what would go to the limited account, so a pick for another agent or
- *  account passes. A returned card's Retry goes where its dispatch below would send it. */
+ *  account passes. */
 async function queuedCardLeavesProvider(
   context: Pick<StructuredAgentSessionMutationContext, 'deps' | 'now'>,
   record: AgentSessionRecord | null,
   journal: AgentSessionTurnContext['journal'],
-  card: QueuedMessageRow
+  { targetSelection }: QueuedMessageRow
 ): Promise<boolean> {
-  const { deps } = context
-  const released = deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased()
-  const sent = card.state === 'returned' ? queuedPick.retargetedOnRetry(record, card) : card
-  const target = sent.targetSelection
   return (
-    released &&
-    !card.body.command &&
-    targetNeedsHandover(record, target) &&
-    (await limitedAccountPicks(context, record, journal, [target])).size === 0
+    targetNeedsHandover(record, targetSelection) &&
+    (await limitedAccountPicks(context, record, journal, [targetSelection])).size === 0
   )
 }
 
@@ -163,11 +157,27 @@ export async function sendQueuedStructuredAgentMessage(
       if (expectedBodyFingerprint !== undefined && row.fingerprint !== expectedBodyFingerprint) {
         return invalid(QUEUE_BATCH_BLOCK_COPY.changed)
       }
-      const limited = (await queuedCardLeavesProvider(context, record, ctx.journal, row))
-        ? null
-        : await usageLimitRefusal(context, ctx, record)
+      const picksApply =
+        !row.body.command &&
+        (context.deps.isProviderSwitchReleased?.() ?? isAgentSessionProviderSwitchReleased())
+      const switched = picksApply ? queuedPick.retargetedOnRetry(record, row) : row
+      // A returned card's Retry follows the staged switch.
+      let sent = row.state === 'returned' ? switched : row
+      const leaves = (card: QueuedMessageRow) =>
+        queuedCardLeavesProvider(context, record, ctx.journal, card)
+      const limited =
+        picksApply && (await leaves(sent)) ? null : await usageLimitRefusal(context, ctx, record)
       if (limited) {
-        return limited
+        // Idle only, so following the staged switch never ends a running turn.
+        const followsSwitch =
+          hold === null &&
+          picksApply &&
+          queuedPick.isUnpickedAgentMail(row) &&
+          (await leaves(switched))
+        if (!followsSwitch) {
+          return limited
+        }
+        sent = switched
       }
       // Commands cannot steer; enforce idle-only Send even for older clients.
       if (row.body.command && work.working()) {
@@ -178,7 +188,8 @@ export async function sendQueuedStructuredAgentMessage(
         caller,
         sessionId: ctx.sessionId,
         record,
-        row,
+        row: sent,
+        picksApply,
         work,
         journal: ctx.journal,
         submissionId: operationId

@@ -9,6 +9,7 @@ import { MobileNativeChatCardButton } from '../session/native-chat/transcript/ki
 import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { MobileCloudRunForm } from './use-mobile-cloud-run-form'
+import { errorMessage } from '../../../src/shared/errors/error-message'
 
 export function MobileCloudRunDrawers({
   visible,
@@ -46,7 +47,7 @@ export function MobileCloudRunDrawers({
       await cloud.answerCopy(value, accountKey)
       onDone()
     } catch (error) {
-      setFailed(error instanceof Error ? error.message : String(error))
+      setFailed(errorMessage(error))
     } finally {
       setAnswering(false)
     }

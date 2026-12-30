@@ -58,7 +58,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   const machine = useLauncherFrame()?.machine
   const repositories = useLauncherRepositories(props)
   const { draft, repoCatalog } = repositories
-  const { note, setNote, prompt, setPrompt, settleDraft } = draft
+  const { note, setNote, prompt, settleDraft } = draft
   const { cancel, send, onClose, onCreated, onStarted } = useModalLifecycle(props, draft)
   const { repos, selectedRepo, lockAutoSelection, lockWith } = repoCatalog
   const navigation = useNewWorktreeDrawerNavigation(visible)
@@ -93,6 +93,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   const openAccounts = useOpenMobileAccounts()
   const hasOtherTarget =
     groupPick.options.length > 0 || groupPick.pickedName !== null || bots.pickedKey !== null
+  const waitingForProjects = !hasOtherTarget && repos.length === 0
   const { existingWorktreePaths, retiredWorktreeNames } = useTakenWorkspaceNames(
     client,
     selectedRepo?.id,
@@ -214,7 +215,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   const { box, submit, startsNew, agentNotice, shownError } = launcherBoxState({
     t,
     prompt,
-    setPrompt: lockWith(setPrompt),
+    setPrompt: repositories.editPrompt,
     note,
     setNote,
     menu,
@@ -368,6 +369,8 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
           {(below) => (
             <LauncherBox
               model={box}
+              waitingForProjects={waitingForProjects}
+              loadingProjects={repoCatalog.loading}
               anchors={menuAnchors}
               active={formInteractive}
               typing={typing}
@@ -378,69 +381,75 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
       </LauncherDictationScope>
       <LauncherMenus model={box} anchors={menuAnchors} />
 
-      <LauncherSheets
-        visible={visible}
-        navigation={navigation}
-        views={views}
-        composer={composer}
-        note={note}
-        setNote={setNote}
-        setupScript={cloudRun.setupScript}
-        repoSelection={selection}
-        sshBlocked={executionTarget.sshGate.requiresConnection}
-        openExternalUrl={openExternalUrl}
-        submit={submit}
-        startsNew={startsNew}
-        projectPickerItems={projectPickerItems}
-        selectedProject={selectedProject}
-        selectedRepoIsGit={selectedRepoIsGit}
-        addProject={addProject}
-        onPickRepo={(repo) => selectRepo(repo, true)}
-        launcher={launcher}
-        agentSelection={agentSelection}
-        agentNotice={agentNotice}
-        lockWith={lockWith}
-      />
+      {navigation.mountPickers && (
+        <LauncherSheets
+          visible={visible}
+          navigation={navigation}
+          views={views}
+          composer={composer}
+          note={note}
+          setNote={setNote}
+          setupScript={cloudRun.setupScript}
+          repoSelection={selection}
+          sshBlocked={executionTarget.sshGate.requiresConnection}
+          openExternalUrl={openExternalUrl}
+          submit={submit}
+          startsNew={startsNew}
+          projectPickerItems={projectPickerItems}
+          selectedProject={selectedProject}
+          selectedRepoIsGit={selectedRepoIsGit}
+          addProject={addProject}
+          onPickRepo={(repo) => selectRepo(repo, true)}
+          launcher={launcher}
+          agentSelection={agentSelection}
+          agentNotice={agentNotice}
+          lockWith={lockWith}
+        />
+      )}
 
-      <MobileCloudRunDrawers
-        visible={visible}
-        view={navigation.drawerView}
-        cloud={cloud}
-        project={selectedRepo?.displayName ?? ''}
-        computer={bridge?.label ?? ''}
-        onDone={() => navigation.transitionDrawer('form')}
-      />
+      {navigation.mountPickers && (
+        <MobileCloudRunDrawers
+          visible={visible}
+          view={navigation.drawerView}
+          cloud={cloud}
+          project={selectedRepo?.displayName ?? ''}
+          computer={bridge?.label ?? ''}
+          onDone={() => navigation.transitionDrawer('form')}
+        />
+      )}
 
-      <NewWorktreeModalDrawers
-        visible={visible}
-        drawerView={navigation.drawerView}
-        client={client}
-        composer={composer}
-        sourceAvailability={sourceAvailability}
-        sourcePage={navigation.sourcePage}
-        selectedRepo={selectedRepo}
-        repos={hostRepos}
-        pasteRepos={pasteRepos}
-        jiraSiteId={runtime.jiraConnection.selection}
-        jiraSites={runtime.jiraConnection.sites}
-        sshReady={!executionTarget.sshGate.requiresConnection}
-        runTargetPickerItems={runTargetPickerItems}
-        cloudRunTarget={
-          cloud.offered && bridge
-            ? { selected: cloud.on, computer: bridge.label, onSelect: lockWith(cloudRun.pick) }
-            : null
-        }
-        setupTrustPrompt={createSubmit.setupTrustPrompt}
-        creating={createSubmit.creating}
-        onSourceRepoChange={(repo) => selectRepo(repo, false)}
-        onRepoChange={(repo) => selectRepo(repo, true)}
-        onRunTargetChange={pickRunTarget}
-        onTransitionToForm={() => navigation.transitionDrawer('form')}
-        onCloseSource={views.closeSource}
-        onApproveSetupTrust={(alwaysTrust) => void createSubmit.approveSetupTrust(alwaysTrust)}
-        onSkipSetupTrust={createSubmit.skipSetupTrust}
-        onCloseSetupTrust={createSubmit.closeSetupTrust}
-      />
+      {navigation.mountDrawers && (
+        <NewWorktreeModalDrawers
+          visible={visible}
+          drawerView={navigation.drawerView}
+          client={client}
+          composer={composer}
+          sourceAvailability={sourceAvailability}
+          sourcePage={navigation.sourcePage}
+          selectedRepo={selectedRepo}
+          repos={hostRepos}
+          pasteRepos={pasteRepos}
+          jiraSiteId={runtime.jiraConnection.selection}
+          jiraSites={runtime.jiraConnection.sites}
+          sshReady={!executionTarget.sshGate.requiresConnection}
+          runTargetPickerItems={runTargetPickerItems}
+          cloudRunTarget={
+            cloud.offered && bridge
+              ? { selected: cloud.on, computer: bridge.label, onSelect: lockWith(cloudRun.pick) }
+              : null
+          }
+          setupTrustPrompt={createSubmit.setupTrustPrompt}
+          creating={createSubmit.creating}
+          onSourceRepoChange={(repo) => selectRepo(repo, false)}
+          onRepoChange={(repo) => selectRepo(repo, true)}
+          onRunTargetChange={pickRunTarget}
+          onTransitionToForm={() => navigation.transitionDrawer('form')}
+          onCloseSource={views.closeSource}
+          onApproveSetupTrust={(alwaysTrust) => void createSubmit.approveSetupTrust(alwaysTrust)}
+          onSkipSetupTrust={createSubmit.skipSetupTrust}
+          onCloseSetupTrust={createSubmit.closeSetupTrust}
+        />
+      )}
     </BottomDrawerModalHost>
   )
 }

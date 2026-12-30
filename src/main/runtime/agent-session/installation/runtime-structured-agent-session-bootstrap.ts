@@ -1,4 +1,8 @@
 import type { StructuredAgentAccountHomes } from '../../session-tabs/chat/structured-session-account-home'
+import {
+  openCodeProfileStatus,
+  replacementOpenCodeHome
+} from '../../../opencode/accounts/opencode-account-removal'
 import type { RuntimeBots } from '../runtime-bots-contract'
 import type { agentModelCatalogDeps } from '../../session-tabs/chat/agent-model-catalog-deps'
 import type { botChatHostDeps } from '../../session-tabs/chat/bot-chat-host-deps'
@@ -204,8 +208,17 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         workspaceTrustRepoDecision: (location) =>
           structuredChatWorkspaceTrustDecision(location, context.requireStore())
       },
-      resolveSwitchAccountHome: (...args) =>
-        context.resolveStructuredAgentSwitchAccountHome(...args),
+      openCodeProfileStatus,
+      resolveSwitchAccountHome: async (agent, record, permissionMode, model, accountChoice) =>
+        agent === record.provider
+          ? replacementOpenCodeHome(context.requireStore().getSettings(), model, record.accountHome)
+          : context.resolveStructuredAgentSwitchAccountHome(
+              agent,
+              record,
+              permissionMode,
+              model,
+              accountChoice
+            ),
       startCloudRun: (record, account) => context.startCloudRun(record, account),
       canSwitchAntigravityAccount: (record) =>
         hostAntigravityChatCanSwitchAccount(

@@ -30,11 +30,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { PickerAccount } from './launch-menu/new-tab-account-rows'
 
 function pickerLaunchRow(entry: AgentPickerEntry, surface: AgentPickerSurface): NewTabAgentMenuRow {
-  return {
-    agent: entry.agent,
-    kind: surface === 'chat' ? 'chat' : 'cli',
-    executionHostId: entry.rows[0]?.executionHostId
-  }
+  const executionHostId = entry.rows[0]?.executionHostId
+  return surface === 'chat'
+    ? { agent: entry.agent, kind: 'chat', executionHostId }
+    : { agent: entry.agent, kind: 'cli', executionHostId }
 }
 
 export type AgentPickerMenuLaunch = (

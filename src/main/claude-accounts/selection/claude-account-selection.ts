@@ -25,6 +25,7 @@ import {
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
 import { assertClaudeAccountRuntimeMatches } from './claude-account-runtime-check'
+import type { Store } from '../../persistence/loading-store/store'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 import { CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE } from '../../../shared/agent-accounts/claude/claude-sign-in-link'
 import {
@@ -60,7 +61,7 @@ export type ClaudeAccountSettings = Pick<
   | 'automaticAccountSwitchFloors'
 >
 
-export type ClaudeAccountStore = {
+export type ClaudeAccountStore = Pick<Store, 'updateSettingsAndFlush'> & {
   getSettings: () => ClaudeAccountSettings
   updateSettings: (
     patch: Partial<ClaudeAccountSettings>,
@@ -207,11 +208,19 @@ export class ClaudeAccountSelection {
       console.warn('[claude-accounts] Could not delete the account folder:', error)
       throw new Error(CLAUDE_ACCOUNT_FOLDER_IN_USE_MESSAGE)
     }
-    // Re-read after the folder delete. The login's name stays: it is global, not this row's.
-    const accounts = this.store
-      .getSettings()
-      .claudeManagedAccounts.filter((entry) => entry.id !== accountId)
-    this.saveSettings({ claudeManagedAccounts: accounts })
+    this.rateLimits.deleteAccountReadings?.('claude', accountId)
+    invalidateClaudeLoginRenewalChecks()
+    // A delayed save could bring back a row without its login after a crash.
+    // The login's name stays: it is global, not this row's.
+    const { claudeManagedAccounts: accounts } = await this.store.updateSettingsAndFlush(
+      {},
+      {
+        notifyListeners: true,
+        deriveUpdates: ({ claudeManagedAccounts }) => ({
+          claudeManagedAccounts: claudeManagedAccounts.filter(({ id }) => id !== accountId)
+        })
+      }
+    )
     this.rateLimits.evictInactiveClaudeCache(accountId)
     const { router } = this.runtimeAuth
     const toH = (a: ClaudeManagedAccount) => ({

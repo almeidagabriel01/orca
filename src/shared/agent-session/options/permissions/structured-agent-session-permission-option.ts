@@ -7,8 +7,8 @@ import {
 } from '../../../agent-launch/permissions/agent-chat-permission-mode'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
-  agentChatPermissionModes,
-  savableChatPermissionModes
+  savableChatPermissionModes,
+  structuredAgentPermissionModes
 } from '../../../agent-launch/permissions/agent-chat-permission-support'
 import { isCloudChatAgent } from '../../../agent-launch/cloud/cloud-chat-agent'
 import { agentPermissionSettingsSourceName } from '../../../agent-launch/permissions/agent-permission-settings-source'
@@ -73,6 +73,7 @@ export function agentChatPermissionModeCopy(
 export function structuredAgentSessionPermissionDescriptor(state: {
   record: StructuredAgentSessionOptionRecord
   permissionMode: string | null
+  permissionModes?: readonly AgentChatPermissionMode[] | null
   permissionOwnSupported?: boolean | null
   launchPermissionMode?: string
   runningPermissionMode?: string
@@ -82,7 +83,7 @@ export function structuredAgentSessionPermissionDescriptor(state: {
   if (isCloudChatAgent(state.record.agent)) {
     return null
   }
-  const support = agentChatPermissionModes(state.record.agent)
+  const support = structuredAgentPermissionModes(state.record.agent, state.permissionModes)
   const saved = state.permissionMode
   // A chat saved in Full access runs and shows as Ask while the team blocks it.
   const permissionMode = saved === 'full-access' ? allowedAgentPermission(saved) : saved

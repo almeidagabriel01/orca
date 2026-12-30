@@ -1,6 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Activity, BrushCleaning, Terminal } from 'lucide-react'
-import React, { useCallback } from 'react'
+import React, { useCallback, useState } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ResourcePtyPanel, type ResourcePtyEndAllConfirmation } from '../pty/ResourcePtyPanel'
 import type { useResourceUsageStatusController } from '../use-resource-usage-status-controller'
@@ -15,6 +15,8 @@ import { AllHostCards } from './resource-all-host-cards'
 import { setAllHostSectionsCollapsed } from './resource-host-section'
 import { ResourcePopoverLeaveContext } from './resource-usage-host-notice-row'
 import { LocalOnlyGate } from './resource-usage-machine-scope'
+import { MachineHeavyQueues } from '../machines/MachineHeavyQueues'
+import { OpenedMachineBar, ResourceMachines } from '../machines/ResourceMachines'
 import { UsageMachineSwitcher } from '../../usage/UsageMachineSwitcher'
 
 export { ResourceUsageDialogs } from './ResourceUsageDialogs'
@@ -70,13 +72,11 @@ export function ResourceUsagePopoverPanel({
     openSpaceResults
   } = controller
   const closePopover = useCallback(() => setOpen(false), [setOpen])
+  const listShown = controller.machineListShown
+  const { navigated, showMachine, selectTab } = useMachineNavigation(controller)
 
   return (
-    <Tabs
-      value={controller.selectedTab}
-      onValueChange={controller.setSelectedTab}
-      className="min-h-0 flex-1"
-    >
+    <Tabs value={controller.selectedTab} onValueChange={selectTab} className="min-h-0 flex-1">
       {/* Why: one child, so the header row sits flush on the content; the tabs are the header, with no separate title bar. */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-10 shrink-0 items-stretch justify-between gap-2 border-b border-border px-3">
@@ -122,11 +122,14 @@ export function ResourceUsagePopoverPanel({
             {renderResourceUsagePopoverHeaderActions(
               {
                 daemonActions,
-                beforeMenu: controller.machine.hasOtherMachines && (
-                  <UsageMachineSwitcher machine={controller.machine} iconOnly />
-                ),
+                // Resources moves between machines through its list.
+                beforeMenu: controller.machine.hasOtherMachines &&
+                  !(controller.hasMachineList && controller.selectedTab === 'resources') && (
+                    <UsageMachineSwitcher machine={controller.machine} iconOnly />
+                  ),
                 serverShown: serverEnvironmentId !== null,
                 stale:
+                  !listShown &&
                   (controller.selectedTab === 'resources' ||
                     controller.selectedTab === 'cleanup') &&
                   !daemonUnreachable &&
@@ -135,15 +138,17 @@ export function ResourceUsagePopoverPanel({
                   controller.resourcesObservedAt === null
                     ? null
                     : new Date(controller.resourcesObservedAt).toLocaleTimeString(intlLocale),
-                onRefresh: serverEnvironmentId
-                  ? controller.selectedTab === 'resources'
-                    ? controller.refreshResources
-                    : undefined
-                  : controller.selectedTab === 'ptys'
-                    ? () => void controller.localPtyInventory.refreshSessions()
-                    : controller.selectedTab === 'cleanup'
-                      ? controller.refreshCleanupSessions
-                      : controller.refreshResources
+                onRefresh: listShown
+                  ? undefined
+                  : serverEnvironmentId
+                    ? controller.selectedTab === 'resources'
+                      ? controller.refreshResources
+                      : undefined
+                    : controller.selectedTab === 'ptys'
+                      ? () => void controller.localPtyInventory.refreshSessions()
+                      : controller.selectedTab === 'cleanup'
+                        ? controller.refreshCleanupSessions
+                        : controller.refreshResources
               },
               t
             )}
@@ -153,80 +158,97 @@ export function ResourceUsagePopoverPanel({
           value="resources"
           className="flex min-h-0 flex-col data-[state=inactive]:hidden"
         >
-          {controller.actionError && (
-            <p role="alert" className="px-3 py-2 text-xs text-destructive">
-              {controller.actionError}
-            </p>
-          )}
-          {daemonUnreachable && renderDaemonUnreachableBanner({ daemonActions }, t)}
-          <OrphanTerminalsBanner
-            orphanCount={orphanCount}
-            endingOrphans={endingOrphans}
-            onEndOrphans={handleKillOrphans}
-            onOpenCleanup={() => controller.setSelectedTab('cleanup')}
-            t={t}
-          />
-          {renderResourceUsagePopoverBody(
-            {
-              setPopoverBodyNode,
-              overview: (
-                <>
-                  {(ownerSplit || serverProblem) &&
-                    renderResourceUsageSummary(
-                      {
-                        ownerSplit,
-                        hostTotalMemory: resourceSnapshot?.host.totalMemory,
-                        commitBadgeLabel,
-                        commitToneClass,
-                        agentsUnknown: controller.agentsUnknown,
-                        unknownReason: controller.serverUnknownReason
-                      },
-                      t
-                    )}
-                  <ResourcePopoverLeaveContext.Provider value={closePopover}>
-                    <AllHostCards
-                      chosen={hostSummaries}
-                      active={controller.resourceViewActive}
-                      serverEnvironmentId={serverEnvironmentId}
-                      serverLabel={controller.machine.shownLabel}
-                      serverProblem={serverProblem}
-                      localLabel={controller.localLabel}
-                    />
-                  </ResourcePopoverLeaveContext.Provider>
-                </>
-              ),
-              workspaceFilter: controller.workspaceFilter,
-              setWorkspaceFilter: controller.setWorkspaceFilter,
-              // One control folds or opens everything: machines, their sections, projects and Orca.
-              setAllCollapsed: (collapsed) => {
-                setAllHostSectionsCollapsed(collapsed)
-                controller.setAllCollapsed(collapsed)
-                setAppCollapsed(collapsed)
-              },
-              unifiedRepos,
-              teammateRows,
-              resourceSnapshot,
-              memoryUnavailable,
-              sortOption,
-              setSortOption,
-              memoryMetricCopy,
-              collapsedRepos,
-              toggleRepo,
-              collapsedWorktrees,
-              activeWorktreeId,
-              toggleWorktree,
-              navigateToWorktree,
-              navigateToTab,
-              openChat,
-              sharedAgentUsage,
-              deleteWorktree,
-              handleKillSession,
-              appCollapsed,
-              setAppCollapsed,
-              daemonUnreachable,
-              serverDown: serverEnvironmentId !== null && serverProblem !== null
-            },
-            t
+          {controller.showsMachineList ? (
+            <MachineListView
+              controller={controller}
+              focusShown={navigated}
+              onOpenMachine={() => showMachine(true)}
+            />
+          ) : (
+            <>
+              {controller.hasMachineList && (
+                <OpenedMachineBar
+                  label={controller.machine.shownLabel ?? serverEnvironmentId ?? ''}
+                  autoFocus={navigated}
+                  onBack={() => showMachine(false)}
+                />
+              )}
+              {controller.actionError && (
+                <p role="alert" className="px-3 py-2 text-xs text-destructive">
+                  {controller.actionError}
+                </p>
+              )}
+              {daemonUnreachable && renderDaemonUnreachableBanner({ daemonActions }, t)}
+              <OrphanTerminalsBanner
+                orphanCount={orphanCount}
+                endingOrphans={endingOrphans}
+                onEndOrphans={handleKillOrphans}
+                onOpenCleanup={() => controller.setSelectedTab('cleanup')}
+                t={t}
+              />
+              {renderResourceUsagePopoverBody(
+                {
+                  setPopoverBodyNode,
+                  overview: (
+                    <>
+                      {(ownerSplit || serverProblem) &&
+                        renderResourceUsageSummary(
+                          {
+                            ownerSplit,
+                            hostTotalMemory: resourceSnapshot?.host.totalMemory,
+                            commitBadgeLabel,
+                            commitToneClass,
+                            agentsUnknown: controller.agentsUnknown,
+                            unknownReason: controller.serverUnknownReason
+                          },
+                          t
+                        )}
+                      <ResourcePopoverLeaveContext.Provider value={closePopover}>
+                        <AllHostCards
+                          chosen={hostSummaries}
+                          active={controller.resourceViewActive}
+                          serverEnvironmentId={serverEnvironmentId}
+                          serverLabel={controller.machine.shownLabel}
+                          serverProblem={serverProblem}
+                          localLabel={controller.localLabel}
+                        />
+                      </ResourcePopoverLeaveContext.Provider>
+                    </>
+                  ),
+                  workspaceFilter: controller.workspaceFilter,
+                  setWorkspaceFilter: controller.setWorkspaceFilter,
+                  // One control folds or opens everything: machines, their sections, projects and Orca.
+                  setAllCollapsed: (collapsed) => {
+                    setAllHostSectionsCollapsed(collapsed)
+                    controller.setAllCollapsed(collapsed)
+                    setAppCollapsed(collapsed)
+                  },
+                  unifiedRepos,
+                  teammateRows,
+                  resourceSnapshot,
+                  memoryUnavailable,
+                  sortOption,
+                  setSortOption,
+                  memoryMetricCopy,
+                  collapsedRepos,
+                  toggleRepo,
+                  collapsedWorktrees,
+                  activeWorktreeId,
+                  toggleWorktree,
+                  navigateToWorktree,
+                  navigateToTab,
+                  openChat,
+                  sharedAgentUsage,
+                  deleteWorktree,
+                  handleKillSession,
+                  appCollapsed,
+                  setAppCollapsed,
+                  daemonUnreachable,
+                  serverDown: serverEnvironmentId !== null && serverProblem !== null
+                },
+                t
+              )}
+            </>
           )}
         </TabsContent>
         <TabsContent value="ptys" className="min-h-0 data-[state=inactive]:hidden">
@@ -262,5 +284,53 @@ export function ResourceUsagePopoverPanel({
         </TabsContent>
       </div>
     </Tabs>
+  )
+}
+
+type Controller = ReturnType<typeof useResourceUsageStatusController>
+
+function useMachineNavigation({
+  setMachineOpened,
+  setSelectedTab
+}: Pick<Controller, 'setMachineOpened' | 'setSelectedTab'>) {
+  // Focus follows a move between the list and a machine, but never the popover's opening or a tab change.
+  const [navigated, setNavigated] = useState(false)
+  return {
+    navigated,
+    showMachine: (opened: boolean): void => {
+      setNavigated(true)
+      setMachineOpened(opened)
+    },
+    selectTab: (tab: string): void => {
+      setNavigated(false)
+      setSelectedTab(tab)
+    }
+  }
+}
+
+function MachineListView({
+  controller,
+  focusShown,
+  onOpenMachine
+}: {
+  controller: Controller
+  focusShown: boolean
+  onOpenMachine: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const { daemonActions, daemonUnreachable, machine } = controller
+  return (
+    <>
+      {daemonUnreachable && renderDaemonUnreachableBanner({ daemonActions }, t)}
+      <ResourceMachines
+        active={controller.resourceViewActive}
+        shownHostId={machine.shownHostId}
+        followedHostId={controller.followedMachineHostId}
+        followedLabel={machine.followLabel}
+        focusShown={focusShown}
+        onOpenMachine={onOpenMachine}
+      />
+      <MachineHeavyQueues />
+    </>
   )
 }

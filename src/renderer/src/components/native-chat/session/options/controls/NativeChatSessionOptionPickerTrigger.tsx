@@ -22,6 +22,7 @@ export function NativeChatSessionOptionPickerTrigger({
   modelLabel: string
   /** The chat's account; absent where the chat has none to show. */
   account?: Pick<NativeChatComposerAccount, 'label' | 'usage'>
+  answeringModel?: string
   /** The options' values, shown after the model; empty when there are none to show. */
   optionsLabel: string
   effort?: React.ComponentProps<typeof NativeChatEffortLabel>
@@ -37,9 +38,14 @@ export function NativeChatSessionOptionPickerTrigger({
 }): React.JSX.Element {
   const t = useTranslate()
   const accountTitle = t('components.native-chat.account.title', 'Account')
-  const { account, optionsLabel, effort } = props
+  const { account, optionsLabel, effort, answeringModel } = props
   const accountName = account?.label ?? t('common.loading', 'Loading…')
   const agentIcon = props.agentIcon ? launchSettingsAgent(props.agentIcon) : null
+  const answeringLabel = answeringModel
+    ? t('components.native-chat.composer.answeringModel', 'Answering model: {{model}}', {
+        model: answeringModel
+      })
+    : undefined
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -49,14 +55,24 @@ export function NativeChatSessionOptionPickerTrigger({
             type="button"
             variant={account ? 'ghost-disclosure' : 'chat-ghost'}
             size="xs"
-            aria-label={
-              account
-                ? `${props.accessibleName}, ${accountTitle} ${accountName}`
-                : props.accessibleName
-            }
+            aria-label={[
+              props.accessibleName,
+              answeringLabel,
+              account && `${accountTitle} ${accountName}`
+            ]
+              .filter(Boolean)
+              .join(', ')}
             aria-description={props.ariaDescription || undefined}
             aria-disabled={props.disabled || undefined}
-            className={account ? 'max-w-96' : props.agentIcon ? 'max-w-72' : 'max-w-64'}
+            className={
+              answeringModel
+                ? 'max-w-[min(24rem,100%)]'
+                : account
+                  ? 'max-w-96'
+                  : props.agentIcon
+                    ? 'max-w-72'
+                    : 'max-w-64'
+            }
             onClick={(event) => {
               if (props.disabled) {
                 event.preventDefault()
@@ -97,6 +113,12 @@ export function NativeChatSessionOptionPickerTrigger({
                     optionsLabel
                   )}
                 </span>
+              ) : null}
+              {answeringModel ? (
+                <>
+                  <span className="shrink-0">→</span>
+                  <span className="truncate text-chat-foreground">{answeringModel}</span>
+                </>
               ) : null}
               {account ? (
                 <>
@@ -140,6 +162,7 @@ export function NativeChatSessionOptionPickerTrigger({
       <TooltipContent side="top" sideOffset={4}>
         <div className="space-y-0.5">
           <div className="line-clamp-2 max-w-64 break-words">{props.tooltipLabel}</div>
+          {answeringLabel ? <div className="max-w-64 break-words">{answeringLabel}</div> : null}
           {account ? (
             <div className="max-w-64 break-words">
               {accountTitle}: {accountName}

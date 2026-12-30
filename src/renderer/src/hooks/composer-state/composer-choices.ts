@@ -72,14 +72,15 @@ export function composerSnapshotSource(
   const { note, taskSourceContext } = groups.sourceContextState
   const { selectedPresetId, selectedPresetName, request } = groups.sparseCheckout
   const identity = groups.workspaceIdentityState
-  const decision = isProjectGroupTarget
-    ? groups.groupSetup.decision
-    : groups.setupScript.keptChoice?.here
+  const setup = isProjectGroupTarget
+    ? null
+    : (groups.setupScript.keptChoice ?? pickedSkip(groups.setupScript))
+  const decision = isProjectGroupTarget ? groups.groupSetup.decision : setup?.here
   return {
     choices: {
       note: note || undefined,
       setupDecision: decision ?? undefined,
-      cloudSetupDecision: isProjectGroupTarget ? undefined : groups.setupScript.keptChoice?.cloud,
+      cloudSetupDecision: setup?.cloud,
       sparse:
         selectedPresetId && request
           ? {
@@ -108,6 +109,12 @@ export function composerSnapshotSource(
     ephemeralVmRecipeId: selectedEphemeralVmRecipeId ?? unlistedEphemeralVmRecipeId,
     taskSourceContext
   }
+}
+
+/** A picked Skip. Never Run: it was meant for the script and policy the user saw then. */
+function pickedSkip({ decision, isPicked, place }: ComposerGroups['setupScript']) {
+  const skip: Partial<Record<typeof place, 'skip'>> = { [place]: 'skip' }
+  return decision === 'skip' && isPicked ? skip : null
 }
 
 export function readComposerFilled(

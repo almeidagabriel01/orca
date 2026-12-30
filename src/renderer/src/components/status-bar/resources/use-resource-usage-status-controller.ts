@@ -27,6 +27,7 @@ import { trackResourceManagerOpen } from './resource-manager-open-request'
 import { appStoreActions } from '@/store/actions'
 
 let lastSelectedResourceTab: 'resources' | 'ptys' | 'cleanup' = 'resources'
+let lastMachineOpened = false
 
 const NO_SESSIONS: readonly PtyListedSession[] = []
 
@@ -53,15 +54,20 @@ export function useResourceUsageStatusController() {
       setSelectedTabState(tab)
     }
   }
+  const [machineOpened, setMachineOpenedState] = useState(lastMachineOpened)
+  const setMachineOpened = (opened: boolean): void => {
+    lastMachineOpened = opened
+    setMachineOpenedState(opened)
+  }
   const windowVisible = useResourceViewVisible()
   const tabActive = windowVisible && open
   const resourceViewActive = tabActive && selectedTab === 'resources'
-  const shown = useResourceShownMachine(tabActive, resourceViewActive)
-  const { serverEnvironmentId } = shown
+  const shown = useResourceShownMachine(tabActive, resourceViewActive, machineOpened)
+  const { serverEnvironmentId, machineViewActive } = shown
   const ptyViewActive = tabActive && selectedTab === 'ptys' && !serverEnvironmentId
   const cleanupViewActive = tabActive && selectedTab === 'cleanup' && !serverEnvironmentId
-  const viewActive = resourceViewActive || ptyViewActive
-  const localResourcesActive = resourceViewActive && !serverEnvironmentId
+  const viewActive = machineViewActive || ptyViewActive
+  const localResourcesActive = machineViewActive && !serverEnvironmentId
   const bindingsActive = resourceViewActive || ptyViewActive || cleanupViewActive
   const fetchSnapshot = useResourceMemorySnapshot(localResourcesActive)
   const localPtyInventory = useResourceSessionInventory(workspaceSessionReady, ptyViewActive, true)
@@ -80,7 +86,11 @@ export function useResourceUsageStatusController() {
     clearSessionsError,
     removeSession,
     removeSessions
-  } = useResourceSessionInventory(workspaceSessionReady, localResourcesActive || cleanupViewActive)
+  } = useResourceSessionInventory(
+    workspaceSessionReady,
+    // The machine list keeps the Cleanup tab's orphan count current too.
+    (resourceViewActive && !serverEnvironmentId) || cleanupViewActive
+  )
   const sessions = sessionInventory.sessions
   const [killConfirm, setKillConfirm] = useState<UnifiedSessionRow | null>(null)
   const [killing, setKilling] = useState(false)
@@ -197,7 +207,7 @@ export function useResourceUsageStatusController() {
   const spaceScanReady = nextSpaceScanSnapshot.ready
 
   const derived = useResourceUsageDerivedModel({
-    open: resourceViewActive,
+    open: machineViewActive,
     orphansActive: tabActive,
     resourceSnapshot: shownSnapshot,
     serverHostId: shown.serverHostId,
@@ -261,6 +271,7 @@ export function useResourceUsageStatusController() {
     setAllCollapsed,
     selectedTab,
     setSelectedTab,
+    setMachineOpened,
     ptyViewActive,
     resourceViewActive,
     localPtyInventory,
@@ -274,6 +285,7 @@ export function useResourceUsageStatusController() {
     projectGroups,
     allWorktrees,
     ...shown,
+    machineListShown: selectedTab === 'resources' && shown.showsMachineList,
     refreshResources: () => {
       if (serverEnvironmentId) {
         shown.refreshServer()

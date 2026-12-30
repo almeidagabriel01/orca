@@ -397,6 +397,7 @@ export function useNewWorkspaceCreateSubmit(args: {
             workspaceName: trimmedName || undefined,
             note: args.note.trim() || undefined,
             nameIsAutoManaged: args.composer.isNameAutoManaged,
+            jiraIssueKeyCasing: latestRuntimeSettings?.jiraIssueKeyCasing,
             branchIntentSupported: args.getBranchIntentSupport(
               selection.kind === 'branch' && selection.reuse ? 'open-existing-v2' : 'create-new'
             )

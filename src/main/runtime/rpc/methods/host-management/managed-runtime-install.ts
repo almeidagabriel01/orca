@@ -1,6 +1,6 @@
 // Install on the agent's chat host without a workspace; negotiate install.v1/remove.v1 and stream a snapshot followed by state revisions.
 
-import { agentWithLocalSettings } from '#shared/agent-launch/cloud/cloud-chat-agent'
+import { launchSettingsAgent } from '#shared/agent-launch/cloud/cloud-chat-agent'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import {
   ManagedRuntimeAgentParams,
@@ -8,7 +8,7 @@ import {
 } from '../../../../../shared/rpc-contract/host-management/managed-runtime-install-params'
 import { ACP_LAUNCH_SPECS, acpLaunchSpecFor } from '../../../../agent-acp/acp-launch-registry'
 import type { AcpLaunchSpec, ManagedCopySettings } from '../../../../acp/launch/acp-launch-contract'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { findHostProgram, resolveAcpLaunchCommand } from '../../../../acp/launch/acp-launch-command'
@@ -16,6 +16,9 @@ import { readWindowsDiscoveryPath } from '../../../../pty/environment/windows-ap
 import type { ManagedRuntimeProgram } from '../../../../../shared/agent-launch/installation/managed-runtime-install'
 import { ManagedRuntimeInstallation } from '../../../../node-runtime/managed-runtime-installation'
 import { onManagedServerUse } from '../../../../node-runtime/managed-runtime-release'
+import { installFailureKind } from '../../../../node-runtime/managed-runtime-release-install'
+import { track } from '../../../../telemetry/client'
+import { HEALTH_SAMPLE_RATE } from '../../../../telemetry/event-sampling'
 import { isAgentSessionPreSpawnError } from '../../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { getProfileUserDataPath } from '../../../../orca-profiles/profile-storage-paths'
 import { stopStructuredAgentChats } from '../../../agent-session/lifecycle/structured-agent-chat-stop'
@@ -107,13 +110,13 @@ function noRuntimeError(agent: string): Error {
 
 function managedRuntimeUpdatePolicy(
   runtime: OrcaRuntimeService,
-  agent: TuiAgent,
+  agent: string,
   spec?: AcpLaunchSpec
 ) {
   const allows = (
     settings: ManagedCopySettings & Partial<Pick<GlobalSettings, 'disabledTuiAgents'>>
   ): boolean =>
-    isTuiAgentEnabled(agent, settings.disabledTuiAgents) &&
+    (!isTuiAgent(agent) || isTuiAgentEnabled(agent, settings.disabledTuiAgents)) &&
     spec?.managedRuntimeUpdatesAllowed?.(settings) !== false
   return {
     updatesEnabled: () => allows(runtime.parts.host.requireStore().getSettings()),
@@ -166,7 +169,7 @@ function acpInstallation(
     findExternal: async () =>
       (await findExternalCommand()) ||
       (await structuredAgentHostAlternativeReady(agent, runtime.parts.host)),
-    ...managedRuntimeUpdatePolicy(runtime, agentWithLocalSettings(spec.agent), spec),
+    ...managedRuntimeUpdatePolicy(runtime, launchSettingsAgent(spec.agent), spec),
     // Chats, starts, copies, sign-ins and children not proven gone all hold the gate's fence.
     fence: (work) =>
       launchGate
@@ -252,11 +255,11 @@ let autoUpdatesStarted = false
 const lastUseCheck = new Map<string, number>()
 
 /** Use is the signal a copy matters; the installation's own backoff decides whether it downloads. */
-function checkForUpdateOnUse(key: string): void {
+function checkForUpdateOnUse(key: string, trigger?: UpdateTrigger): void {
   const now = Date.now()
   if (now - (lastUseCheck.get(key) ?? 0) >= AUTO_UPDATE_USE_THROTTLE_MS) {
     lastUseCheck.set(key, now)
-    checkForUpdate(key)
+    checkForUpdate(key, trigger)
   }
 }
 
@@ -274,20 +277,37 @@ async function checkModelsThenUpdate(agent: 'claude' | 'codex'): Promise<void> {
   const { runtime } = managedAgentCli(agent)
   const tooOld = (version?: string | null) =>
     version != null && compareAppVersions(version, needs[agent]) < 0
-  if (
+  const modelNeedsIt =
     tooOld(installedManagedAgentVersion(agent)) &&
     tooOld(runtime.pin()?.version) &&
     runtime.invalidatePin?.(MODEL_LOOKUP_MIN_AGE_MS)
-  ) {
+  if (modelNeedsIt) {
     lastUseCheck.delete(`cli:${agent}`)
   }
-  checkForUpdateOnUse(`cli:${agent}`)
+  checkForUpdateOnUse(`cli:${agent}`, modelNeedsIt ? 'model_needed' : 'ordinary')
 }
 
-function checkForUpdate(key: string): void {
+type UpdateTrigger = 'model_needed' | 'ordinary'
+
+function checkForUpdate(key: string, trigger: UpdateTrigger = 'ordinary'): void {
+  const agent = key === 'cli:claude' ? 'claude' : key === 'cli:codex' ? 'codex' : null
   void installations
     .get(key)
-    ?.updateIfBehind()
+    ?.updateIfBehind(
+      agent
+        ? ({ committed, controller, failure }) =>
+            void track('managed_agent_update', {
+              agent,
+              trigger,
+              result: committed
+                ? 'updated'
+                : controller.signal.aborted
+                  ? 'cancelled'
+                  : installFailureKind(failure),
+              sample_rate: HEALTH_SAMPLE_RATE
+            })
+        : undefined
+    )
     .catch((error: unknown) => console.warn(`[managed-runtime] ${key} update check failed:`, error))
 }
 

@@ -22,6 +22,7 @@ import {
   limitedAccountPicks,
   type LimitedAccountHost
 } from './structured-agent-session-limited-account'
+import { isUnpickedAgentMail } from './structured-agent-session-queued-send-pick'
 import type { StructuredQueueGateInput } from './structured-agent-session-queued-gate'
 import {
   markLimitHeld,
@@ -136,7 +137,7 @@ export function structuredQueueSendGate(
 function computePublishedQueuedMessages(
   rows: readonly QueuedMessageRow[],
   pauses: readonly DerivedQueuePause[],
-  publishTargetAgent: boolean
+  picksApply: boolean
 ): AgentSessionQueuedMessage[] {
   const published: AgentSessionQueuedMessage[] = []
   for (const row of rows) {
@@ -173,9 +174,10 @@ function computePublishedQueuedMessages(
       ...(row.state === 'returned' ? { returnedReason: row.returnedReason } : {}),
       ...(returnedRejection ? { returnedRejection } : {}),
       ...(steers ? { steers: true as const } : {}),
-      ...(publishTargetAgent && row.targetSelection
-        ? { targetAgent: row.targetSelection.agent }
-        : {})
+      ...(picksApply && row.state === 'waiting' && !row.body.command && isUnpickedAgentMail(row)
+        ? { unpickedAgentMail: true as const }
+        : {}),
+      ...(picksApply && row.targetSelection ? { targetAgent: row.targetSelection.agent } : {})
     })
   }
   return published

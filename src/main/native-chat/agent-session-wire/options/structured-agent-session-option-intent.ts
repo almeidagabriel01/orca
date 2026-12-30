@@ -19,8 +19,8 @@ import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routin
 import { claudeChatAccountChoiceProblem } from '../../../claude-accounts/selection/claude-chat-account-choice'
 import { agentSwitchAccountProblem } from '../operations/structured-agent-session-switch-account-problem'
 import {
-  agentChatPermissionModes,
-  savableChatPermissionModes
+  savableChatPermissionModes,
+  structuredAgentPermissionModes
 } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
@@ -43,7 +43,7 @@ function acceptsOptionPick(
   provider: string,
   key: string,
   value: string,
-  permissions = agentChatPermissionModes(provider)
+  permissions?: ReturnType<typeof structuredAgentPermissionModes>
 ): boolean {
   const definition = agents.definition(provider)
   if (key === AGENT_CHAT_ACCOUNT_OPTION_ID) {
@@ -51,10 +51,12 @@ function acceptsOptionPick(
       definition !== null && agentSwitchesChatAccount(provider) && isAgentChatAccountPick(value)
     )
   }
+  const permissionSupport =
+    permissions ?? structuredAgentPermissionModes(provider, definition?.permissionModes)
   return key === AGENT_CHAT_PERMISSION_MODE_OPTION_ID
     ? definition !== null &&
-        permissions !== null &&
-        (value === 'own' || permissions.modes.some((mode) => mode === value))
+        permissionSupport !== null &&
+        (value === 'own' || permissionSupport.modes.some((mode) => mode === value))
     : definition?.restingOptions.acceptsKey(key) === true &&
         (key !== 'interactionMode' || isAgentSessionInteractionMode(value)) &&
         (key !== 'model' || isModelCompatibleWithAgent(provider, value))
@@ -66,15 +68,14 @@ export function structuredAgentSessionOptionOverridesRefusal(
   provider: string,
   options: Readonly<Record<string, string>>
 ) {
+  const definition = agents.definition(provider)
+  const savablePermissions =
+    savableChatPermissionModes(provider) ??
+    (definition?.permissionModes && definition.permissionModes.length > 0
+      ? { modes: definition.permissionModes }
+      : null)
   const key = Object.keys(options).find(
-    (key) =>
-      !acceptsOptionPick(
-        agents,
-        provider,
-        key,
-        options[key] ?? '',
-        savableChatPermissionModes(provider)
-      )
+    (key) => !acceptsOptionPick(agents, provider, key, options[key] ?? '', savablePermissions)
   )
   // Codex reads the account's home at launch, which refuses one this host can't run.
   const account = provider === 'claude' ? options[AGENT_CHAT_ACCOUNT_OPTION_ID] : undefined

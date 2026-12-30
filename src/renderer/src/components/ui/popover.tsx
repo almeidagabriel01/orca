@@ -100,6 +100,10 @@ function PopoverAnchor(props: React.ComponentProps<typeof PopoverPrimitive.Ancho
   return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />
 }
 
+function PopoverClose(props: React.ComponentProps<typeof PopoverPrimitive.Close>) {
+  return <PopoverPrimitive.Close data-slot="popover-close" {...props} />
+}
+
 /** Find the nearest scrollable element from the wheel target through popover content, inclusive. */
 function resolvePopoverScroller(
   target: EventTarget | null,
@@ -316,4 +320,4 @@ function PopoverArrow({
   )
 }
 
-export { Popover, PopoverAnchor, PopoverArrow, PopoverContent, PopoverTrigger }
+export { Popover, PopoverAnchor, PopoverArrow, PopoverClose, PopoverContent, PopoverTrigger }

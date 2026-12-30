@@ -1,4 +1,11 @@
 import { stat } from 'node:fs/promises'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '#shared/agent-accounts/host-system-default-usage'
+import {
+  acquiredAgentSessionAccount,
+  type ClaudeAccountRecipe
+} from '#shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
+import { agentSessionOwnerObservationIsLive } from '#shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import { getManagedAccountDisplayName } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { resolveAccountName } from '#shared/agent-accounts/account-names'
 import { managedAccountIdentity } from '#shared/agent-accounts/account-name-identity'
@@ -7,6 +14,7 @@ import { requireLegacyAgentSessionAccountHome } from '../../../../../../shared/a
 import { getObservedAccountUsage } from '../../../../../../shared/agent-usage/rate-limits/account-usage-observations'
 import { normalizeRuntimePathForLocalPlatform } from '../../../../../../shared/file-access/cross-platform-path'
 import { nativeChatShellEnvironmentPolicy } from '../../../../../../shared/native-chat/settings/native-chat-shell-environment'
+import type { ClaudeProfileRouter } from '../../../../../claude-accounts/profiles/routing/claude-profile-router'
 import { getClaudeProfileRouter } from '../../../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { withoutEndlessClaudeWait } from '../../../../../claude-accounts/runtime-auth/claude-saved-login-use'
 import {
@@ -38,11 +46,31 @@ async function folderLogin(dir: string | undefined) {
   return readClaudeFolderLoginAsync(await claudeStateFileAsync(dir))
 }
 
-export const readClaudeAccountUsage: SessionAccountUsageReader = async ({
-  record,
-  runtime,
-  signal
-}) => {
+function sameHome(left: string, right: string): boolean {
+  return (
+    normalizeRuntimePathForLocalPlatform(left, process.platform) ===
+    normalizeRuntimePathForLocalPlatform(right, process.platform)
+  )
+}
+
+export const readClaudeAccountUsage: SessionAccountUsageReader = async (request) => {
+  const { store } = request.host.deps
+  const liveAccount = () => {
+    const record = store.getRecord(request.record.sessionId)
+    // A stopped chat retains its last launch receipt.
+    return record && agentSessionOwnerObservationIsLive(record.lease)
+      ? acquiredAgentSessionAccount(record, store.hostId)
+      : null
+  }
+  const running = liveAccount()
+  const result = await readUsage(request, running?.recipe)
+  return liveAccount()?.spawnToken === running?.spawnToken ? result : { status: 'failed' }
+}
+
+async function readUsage(
+  { record, runtime, signal }: Parameters<SessionAccountUsageReader>[0],
+  running: ClaudeAccountRecipe | undefined
+): ReturnType<SessionAccountUsageReader> {
   const settings = runtime.parts.host.requireStore().getSettings()
   const inherited = await createStructuredAgentEnvironmentResolvers({
     prewarm: false,
@@ -66,26 +94,8 @@ export const readClaudeAccountUsage: SessionAccountUsageReader = async ({
       rateLimits: makeClaudeUsageResult('unavailable', null, {})
     }
   }
-  const id = router.selectedProfile()?.accountId
-  const preparation = id ? router.accountUsagePreparation(id) : router.preparation()
-  const configDir = claudeLaunchDestinationHome(preparation, env, preparation.configDir)
-  const custom =
-    normalizeRuntimePathForLocalPlatform(configDir, process.platform) !==
-    normalizeRuntimePathForLocalPlatform(preparation.configDir, process.platform)
-  const authPreparation = custom
-    ? {
-        configDir,
-        envPatch: { CLAUDE_CONFIG_DIR: configDir },
-        provenance: 'custom',
-        readingAccount: undefined
-      }
-    : preparation
-  const accountDir = authPreparation.envPatch.CLAUDE_CONFIG_DIR ?? router.userConfigDir()
-  const childEnv = buildClaudeChildProcessEnv(
-    accountDir ? withClaudeConfigDirEnv(env, accountDir) : env,
-    { inheritedEnv: withoutInheritedClaudeConfigDir(process.env) }
-  )
-  if (await claudeUsesNonSubscriptionAuth(configDir, childEnv)) {
+  const profile = await usageProfile(router, settings, env, running)
+  if (!profile) {
     return {
       status: 'ok',
       account: { kind: 'billing', method: 'apiKey' },
@@ -96,30 +106,8 @@ export const readClaudeAccountUsage: SessionAccountUsageReader = async ({
       })
     }
   }
-  const readLogin = () => (custom ? folderLogin(configDir) : router.systemDefaultLoginAsync())
-  const login = authPreparation.provenance === 'system' || custom ? await readLogin() : null
-  let account: AgentSessionUsageAccount
-  if (id && !custom) {
-    const saved = settings.claudeManagedAccounts?.find((a) => a.id === id)
-    const email = saved?.email || router.accountLogin(id)?.email || login?.email
-    account = {
-      kind: 'managed',
-      email: email ?? '',
-      displayName:
-        (saved &&
-          resolveAccountName(settings.accountNames, 'claude', managedAccountIdentity(saved))) ||
-        getManagedAccountDisplayName(settings.managedAccountDisplayNames, 'claude', id)
-    }
-  } else {
-    // A global nickname keyed by the login's identity names the system login too.
-    const identity = { email: login?.email, organization: login?.organizationUuid }
-    const displayName = custom
-      ? undefined
-      : resolveAccountName(settings.accountNames, 'claude', identity)
-    account = custom
-      ? { kind: 'shared', email: login?.email }
-      : { kind: 'system', email: login?.email, ...(displayName ? { displayName } : {}) }
-  }
+  const { authPreparation, login, readLogin } = profile
+  let account: AgentSessionUsageAccount = profile.account
   const cache = runtime.parts.host.accounts.usageRateLimits()?.cachedAccountUsage('claude')
   const live =
     cache && authPreparation.readingAccount
@@ -143,7 +131,7 @@ export const readClaudeAccountUsage: SessionAccountUsageReader = async ({
     networkProxySettings: settings,
     signal
   })
-  if (authPreparation.provenance === 'system' || custom) {
+  if (readLogin) {
     const current = await readLogin()
     if (current?.email !== login?.email || current?.organizationUuid !== login?.organizationUuid) {
       return { status: 'failed' }
@@ -163,4 +151,66 @@ export const readClaudeAccountUsage: SessionAccountUsageReader = async ({
   const keepsKnown =
     fallback && (settled === limits || known?.usageMetadata?.source === 'live-session')
   return { status: 'ok', account, rateLimits: keepsKnown && known ? known : settled }
+}
+
+async function usageProfile(
+  router: ClaudeProfileRouter,
+  settings: Partial<
+    Pick<GlobalSettings, 'claudeManagedAccounts' | 'managedAccountDisplayNames' | 'accountNames'>
+  >,
+  env: Record<string, string>,
+  running: ClaudeAccountRecipe | undefined
+) {
+  let id = running?.route === 'managed' ? running.accountId : router.selectedProfile()?.accountId
+  let preparation = id ? router.accountUsagePreparation(id) : router.preparation()
+  let configDir = claudeLaunchDestinationHome(preparation, env, preparation.configDir)
+  // A selected profile can itself use System default. Keep its label when the homes match.
+  if (running?.route === 'system' && !sameHome(running.home, configDir)) {
+    id = undefined
+    preparation = router.accountUsagePreparation(HOST_SYSTEM_DEFAULT_USAGE_IDS.claude)
+    configDir = running.home
+  }
+  const custom = !sameHome(configDir, preparation.configDir)
+  const authPreparation = custom
+    ? {
+        configDir,
+        envPatch: { CLAUDE_CONFIG_DIR: configDir },
+        provenance: 'custom',
+        readingAccount: undefined
+      }
+    : preparation
+  const accountDir = authPreparation.envPatch.CLAUDE_CONFIG_DIR ?? router.userConfigDir()
+  const childEnv = buildClaudeChildProcessEnv(
+    accountDir ? withClaudeConfigDirEnv(env, accountDir) : env,
+    { inheritedEnv: withoutInheritedClaudeConfigDir(process.env) }
+  )
+  if (await claudeUsesNonSubscriptionAuth(configDir, childEnv)) {
+    return null
+  }
+  const readLogin = () => (custom ? folderLogin(configDir) : router.systemDefaultLoginAsync())
+  const checkLogin = authPreparation.provenance === 'system' || custom
+  const login = checkLogin ? await readLogin() : null
+  let account: AgentSessionUsageAccount
+  if (id && !custom) {
+    const saved = settings.claudeManagedAccounts?.find((a) => a.id === id)
+    const email = saved?.email || router.accountLogin(id)?.email || login?.email
+    account = {
+      kind: 'managed',
+      email: email ?? '',
+      displayName:
+        (saved &&
+          resolveAccountName(settings.accountNames, 'claude', managedAccountIdentity(saved))) ||
+        getManagedAccountDisplayName(settings.managedAccountDisplayNames, 'claude', id)
+    }
+  } else {
+    // A global nickname keyed by the login's identity names the system login too.
+    const identity = { email: login?.email, organization: login?.organizationUuid }
+    const displayName = custom
+      ? undefined
+      : resolveAccountName(settings.accountNames, 'claude', identity)
+    account = custom
+      ? { kind: 'shared', email: login?.email }
+      : { kind: 'system', email: login?.email, ...(displayName ? { displayName } : {}) }
+  }
+  return { account, authPreparation, login, readLogin: checkLogin ? readLogin : null }
 }

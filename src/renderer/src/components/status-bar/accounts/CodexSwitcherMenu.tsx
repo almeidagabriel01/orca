@@ -1,26 +1,33 @@
 import React from 'react'
-import { Collapse } from '@/components/ui/collapse'
 import {
   CodexResetActionButton,
   CodexResetCredits,
   CodexResetConfirmation
 } from './CodexResetCredits'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   AccountRuntimeToggle,
   CodexRestartStatusPrompt
 } from '../composition/StatusBarAccountControls'
+import { AccountUsageReading, AccountUsageUnavailable } from './AccountUsageGauge'
+import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
+import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import { canOfferReset } from '../usage/usage-row-actions'
 import { useResetExpiryClock } from '../usage/useResetCountdownClock'
 import { usageResetTimes } from '../../../../../shared/agent-usage/rate-limits/without-reset-windows'
-import { AccountManageLink } from './AccountSwitchList'
+import { formatDetailWithPlan } from '@/lib/provider-accounts/usage-roster-formatting'
+import { hasAccountLimits, LiveAccountUsage, UnlistedAccountUsage } from './AccountUsageList'
+import { AccountSignedOutNote } from './claude-account-card-sign-in'
+import { AccountSwitchRowItem, hostAccountRowFlags } from './AccountSwitchRowItem'
+import { AccountSwitchSection } from './AccountSwitchList'
 import { useCodexSwitcherController } from './use-codex-switcher-controller'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
-import { getCodexStatusRuntimeKey } from './status-bar-runtime-targets'
+import { hostSystemDefaultUsageId } from '../../../../../shared/agent-accounts/host-system-default-usage'
+import { findLiveUsage, getCodexStatusRuntimeKey } from './status-bar-runtime-targets'
 import { scopeCodexAuthFailure } from './status-bar-codex-accounts'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { getAccountOwnerKey } from './owner-account-rows'
@@ -69,12 +76,15 @@ function CodexSwitcherForOwner({
     handleOpenChange,
     handleResetMenuSelect,
     handleSelectRuntime,
+    handleSignInAccount,
     hasActiveRuntimeEnvironment,
+    inactiveCodexAccounts,
     isRedeemingReset,
     open,
     openSettingsPage,
     openSettingsTarget,
     providerAccountHostLabel,
+    reauthenticatingAccountId,
     resetBlocked,
     resetConfirmOpen,
     resetFailed,
@@ -87,8 +97,9 @@ function CodexSwitcherForOwner({
     setSkipFutureResetConfirm,
     skipFutureResetConfirm,
     switchGroups
-  } = useCodexSwitcherController(codex, ownerUsage, owner, asSubmenu)
+  } = useCodexSwitcherController(codex, ownerUsage, owner)
 
+  const isBusy = reauthenticatingAccountId !== null
   const signInRequired = codex.status === 'error' && isCodexUsageSignInRequired(codex)
   const authFailureAccount = codex.usageMetadata?.authFailureAccount
   const authFailureMatchesActive =
@@ -103,8 +114,130 @@ function CodexSwitcherForOwner({
   )
   const activeSignInRequired = signInRequired && displayedCodex === codex
   const canSignInLocally = !hasActiveRuntimeEnvironment && authFailureMatchesActive
-  const now = useResetExpiryClock(usageResetTimes(displayedCodex))
-  const showResetButton = isRedeemingReset || canOfferReset(displayedCodex, { canRedeemReset, now })
+  const live = findLiveUsage(rosterKnown ? selectedGroup?.targets : undefined, displayedCodex)
+  const cached = new Map(
+    (open ? inactiveCodexAccounts : []).map((entry) => [entry.accountId, entry])
+  )
+  const rows = (open ? (selectedGroup?.targets ?? []) : []).map((target) => {
+    const usageId = target.id ?? hostSystemDefaultUsageId('codex', target.runtimeTarget)
+    const inactiveUsage = usageId ? cached.get(usageId) : null
+    const limits = target === live.target ? live.limits : inactiveUsage?.rateLimits
+    // Why: sign-in spawns a local `codex login`, so a remote-owned account can't be re-authed from this desktop.
+    const showSignInAction =
+      !hasActiveRuntimeEnvironment &&
+      target.id !== null &&
+      (target.active
+        ? activeSignInRequired && canSignInLocally
+        : limits?.status === 'error' &&
+          (!hasAccountLimits(limits) || isCodexUsageSignInRequired(limits)))
+    return { target, inactiveUsage, limits, showSignInAction, usageId }
+  })
+  const now = useResetExpiryClock(usageResetTimes(live.limits))
+  const showResetButton = isRedeemingReset || canOfferReset(live.limits, { canRedeemReset, now })
+  const resetCredits =
+    !signInRequired && resetCreditCount !== null && resetCreditCount > 0 ? (
+      <CodexResetCredits
+        unsupportedRuntime={
+          owner.wslHostDistro !== null || selectedGroup?.runtimeTarget.runtime === 'wsl'
+            ? 'wsl'
+            : undefined
+        }
+        resetCreditCount={resetCreditCount}
+        resetCreditExpiry={resetCreditExpiry}
+        canRedeemReset={showResetButton}
+        isRedeemingReset={isRedeemingReset}
+        resetFailed={resetFailed}
+        disabled={resetBlocked}
+        onReset={handleResetMenuSelect}
+        renderAction={(action) => (
+          <DropdownMenuItem
+            asChild
+            disabled={isRedeemingReset}
+            onSelect={(event) => event.preventDefault()}
+          >
+            {action}
+          </DropdownMenuItem>
+        )}
+      />
+    ) : undefined
+  const usageSignInHint = activeSignInRequired
+    ? canSignInLocally
+      ? t('accounts.codex.usageSignInMessage', 'Sign in to see usage.')
+      : t('accounts.codex.usageSignInSettingsMessage', 'Open Settings → Accounts to sign in.')
+    : undefined
+  // The active row stays in place; only inactive rows move under "Usage unavailable".
+  const isUnavailableUsageRow = (row: (typeof rows)[number]): boolean =>
+    row.showSignInAction && !row.target.active
+  const unavailableUsageRows = rows.filter(isUnavailableUsageRow)
+  const renderRow = ({
+    target,
+    inactiveUsage,
+    limits,
+    showSignInAction,
+    usageId
+  }: (typeof rows)[number]): React.JSX.Element => (
+    <AccountSwitchRowItem
+      label={target.name}
+      detail={formatDetailWithPlan(target.detail, limits)}
+      active={target.active}
+      {...hostAccountRowFlags(owner.wslHostDistro, target, ownerUsage.pausedAccounts?.codex)}
+      key={`${selectedGroup?.key}:${target.id ?? 'system'}`}
+      // Why: the status bar lists accounts read-only; Settings and each chat's own picker switch them.
+      onSelect={(event) => event.preventDefault()}
+      disabled={isBusy}
+      action={
+        showSignInAction ? (
+          <InlineUsageSignInAction
+            accountLabel={target.label}
+            isSigningIn={reauthenticatingAccountId === target.id}
+            disabled={isBusy}
+            onSignIn={() => {
+              if (target.id !== null) {
+                void handleSignInAccount(target.id, target.runtimeTarget)
+              }
+            }}
+          />
+        ) : undefined
+      }
+      footer={target === live.target ? resetCredits : undefined}
+    >
+      {showSignInAction ? (
+        target.active ? (
+          <AccountSignedOutNote />
+        ) : null
+      ) : (
+        renderUsage(target, inactiveUsage, usageId)
+      )}
+    </AccountSwitchRowItem>
+  )
+  function renderUsage(
+    target: (typeof rows)[number]['target'],
+    inactiveUsage: (typeof rows)[number]['inactiveUsage'],
+    usageId: string | null
+  ): React.ReactNode {
+    if (target === live.target) {
+      return (
+        <LiveAccountUsage
+          limits={live.limits}
+          usageSignInHint={target.active ? usageSignInHint : undefined}
+        />
+      )
+    }
+    const limits = inactiveUsage?.rateLimits
+    // A login with no usage to read (API key, Bedrock) is a finished read without a reading.
+    const hasReading = limits && (limits.status !== 'unavailable' || hasUsageData(limits))
+    if (inactiveUsage?.isFetching && !hasReading) {
+      return <AccountUsageReading />
+    }
+    if (hasReading) {
+      return <LiveAccountUsage limits={limits} fetching={inactiveUsage.isFetching} />
+    }
+    // Why: a remote host may predate per-account readings, and an unread id is never read.
+    return hasActiveRuntimeEnvironment || !usageId || target.active ? null : (
+      <AccountUsageUnavailable />
+    )
+  }
+
   const showRowReset = resetCreditCount !== null && showResetButton
   const rowResetAction = showRowReset ? (
     <CodexResetActionButton
@@ -122,12 +255,13 @@ function CodexSwitcherForOwner({
       ? activeTarget?.label
       : undefined
 
-  const showResetCreditsFooter =
-    !signInRequired && resetCreditCount !== null && resetCreditCount > 0
-
   return (
     <ProviderDetailsMenu
       provider={displayedCodex}
+      variant="limits"
+      hasSavedLimits={
+        rosterKnown && rows.some((row) => !row.showSignInAction && hasAccountLimits(row.limits))
+      }
       asSubmenu={asSubmenu}
       triggerContent={renderTriggerContent ? renderTriggerContent(rowResetAction) : triggerContent}
       dialog={
@@ -146,50 +280,6 @@ function CodexSwitcherForOwner({
         'auto.components.status.bar.StatusBar.ba55303942',
         'Open Codex details and accounts'
       )}
-      variant="account"
-      usageSignInHint={
-        activeSignInRequired
-          ? canSignInLocally
-            ? t('accounts.codex.usageSignInMessage', 'Sign in to see usage.')
-            : t('accounts.codex.usageSignInSettingsMessage', 'Open Settings → Accounts to sign in.')
-          : undefined
-      }
-      accountLabel={
-        rosterKnown
-          ? (activeTarget?.label ?? t('accounts.ownLogin', "This computer's login"))
-          : undefined
-      }
-      panelFooter={
-        <Collapse open={showResetCreditsFooter} className="-mt-3 flow-root">
-          <div className="pt-3">
-            <CodexResetCredits
-              unsupportedRuntime={
-                owner.wslHostDistro !== null || selectedGroup?.runtimeTarget.runtime === 'wsl'
-                  ? 'wsl'
-                  : undefined
-              }
-              resetCreditCount={resetCreditCount ?? 0}
-              resetCreditExpiry={resetCreditExpiry}
-              canRedeemReset={showResetButton}
-              isRedeemingReset={isRedeemingReset}
-              resetFailed={resetFailed}
-              disabled={resetBlocked}
-              onReset={handleResetMenuSelect}
-              renderAction={(action) => (
-                <DropdownMenuItem
-                  asChild
-                  disabled={isRedeemingReset}
-                  onSelect={(event) => {
-                    event.preventDefault()
-                  }}
-                >
-                  {action}
-                </DropdownMenuItem>
-              )}
-            />
-          </div>
-        </Collapse>
-      }
       topContent={
         !hasActiveRuntimeEnvironment && owner.wslHostDistro === null ? (
           <AccountRuntimeToggle
@@ -204,23 +294,39 @@ function CodexSwitcherForOwner({
       onOpenChange={handleOpenChange}
     >
       {/* Why: restarting sessions onto a login that needs signing in again would break them. */}
-      <CodexRestartStatusPrompt
-        open={open && !signInRequired && displayedCodex.status !== 'fetching'}
-      />
-      {/* Why: until the host lists its accounts, the empty roster's only row would claim "System default". */}
-      <Collapse open={rosterKnown}>
-        <AccountManageLink
-          onOpenSettings={() => {
-            openSettingsTarget({
-              pane: 'accounts',
-              repoId: null,
-              sectionId: 'accounts-codex',
-              hostScope: owner.target
-            })
-            openSettingsPage()
-          }}
-        />
-      </Collapse>
+      {open && !signInRequired && displayedCodex.status !== 'fetching' ? (
+        <CodexRestartStatusPrompt />
+      ) : null}
+      <AccountSwitchSection
+        readings={[
+          live.target ? null : live.limits,
+          ...rows.map((row) => (rosterKnown && !row.showSignInAction ? row.limits : null))
+        ]}
+        unlisted={
+          live.target ? null : <UnlistedAccountUsage limits={live.limits} footer={resetCredits} />
+        }
+        rosterKnown={rosterKnown}
+        onlyActiveAccount={rows.length === 1 && rows[0].target.active && !rows[0].showSignInAction}
+        onOpenSettings={() => {
+          openSettingsTarget({
+            pane: 'accounts',
+            repoId: null,
+            sectionId: 'accounts-codex',
+            hostScope: owner.target
+          })
+          openSettingsPage()
+        }}
+      >
+        {rows.filter((row) => !isUnavailableUsageRow(row)).map(renderRow)}
+        {unavailableUsageRows.length > 0 ? (
+          <>
+            <DropdownMenuLabel className="mt-1">
+              {t('auto.components.status.bar.tooltip.f8b8dbed85', 'Usage unavailable')}
+            </DropdownMenuLabel>
+            {unavailableUsageRows.map(renderRow)}
+          </>
+        ) : null}
+      </AccountSwitchSection>
     </ProviderDetailsMenu>
   )
 }

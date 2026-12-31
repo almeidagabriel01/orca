@@ -162,7 +162,7 @@ exec sleep 60
         t0 = time.time(); s["only_here"]("pnpm " + "--filter=x " * 40 + "zz", [], str(repo)); assert time.time() - t0 < 1
     check("só instala, liga serviço ou mexe no git, no comando ou num script: fica; se também testa: vai", only_installs)
     def old_results():  # saída de teste velha, fora do .gitignore: não viaja nem pesa na previsão, salvo se o comando a cita
-        d = repo / "test-results-velho"; d.mkdir(); (d / "trace.zip").write_bytes(b"\0" * 3_000_000); (repo / "dado-novo.bin").write_bytes(b"\0" * 1_000_000)
+        d = repo / "test-results-velho"; d.mkdir(); (d / "trace.zip").write_bytes(os.urandom(3_000_000)); (repo / "dado-novo.bin").write_bytes(os.urandom(1_000_000))
         src = lambda *c: s["mac_source"](s["native_conf"](), list(c), {"cwd": str(repo), "argv": list(c), "command": " ".join(c)}); a, b = src("sh", "check.sh"), src(*sh("ls test-results-velho; sh check.sh"))
         with tempfile.TemporaryFile() as f: s["mac_pack"](s["native_conf"](), a, f); small = f.tell()
         with tempfile.TemporaryFile() as f: s["mac_pack"](s["native_conf"](), b, f); full = f.tell()

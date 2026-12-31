@@ -199,7 +199,11 @@ export async function runStructuredAgentSessionAgentSwitch(
               accountChoice = cloudStart.accountChoice
             }
             // Read before the divider: a cut is only the latest one in its own context.
-            done.cut = await ctx.journal.reads.usageLimitCut()
+            // A paused chat refuses the continue; an account switch keeps its cut for Resume.
+            done.cut =
+              kind === 'account' && context.deps.chatPaused?.(sessionId)
+                ? null
+                : await ctx.journal.reads.usageLimitCut()
             await context.stopAgent(sessionId, { cause: 'context-clear' })
             const stopped = store.requireWritableRecord(sessionId)
             const fence = stopped.lease.runtimeFence

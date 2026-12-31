@@ -8,22 +8,13 @@
       {
         "id": "1a5387f9-46df-5b0c-807c-4cf31d90223e",
         "activeTabId": "tab-api",
-        "tabOrder": [
-          "tab-api",
-          "tab-agent",
-          "tab-readme",
-          "tab-package"
-        ],
+        "tabOrder": ["tab-api", "tab-agent", "tab-readme", "tab-package"],
         "recentTabIds": []
       },
       {
         "id": "id-4",
         "activeTabId": "agent-session:session-1",
-        "tabOrder": [
-          "tab-browser",
-          "agent-session:session-1",
-          "tab-docs"
-        ],
+        "tabOrder": ["tab-browser", "agent-session:session-1", "tab-docs"],
         "recentTabIds": []
       }
     ],

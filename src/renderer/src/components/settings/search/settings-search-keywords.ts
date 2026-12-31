@@ -10,7 +10,11 @@ type SearchKeywordOptions = {
 }
 
 /** Keep key and fallback as literals: catalog extraction reads them from the source. */
-type SearchKeywordTuple = readonly [key: string, fallback: string, options?: SearchKeywordOptions]
+export type SearchKeywordTuple = readonly [
+  key: string,
+  fallback: string,
+  options?: SearchKeywordOptions
+]
 
 // Per-locale English -> localized keyword map so section-scoped row filtering survives A -> B -> A switches.
 const localizedKeywordsByLocale = new Map<string, Map<string, Set<string>>>()

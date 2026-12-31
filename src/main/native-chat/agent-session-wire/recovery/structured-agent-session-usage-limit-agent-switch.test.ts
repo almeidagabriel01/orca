@@ -43,7 +43,11 @@ const HOMES = {
 } as const satisfies Record<string, AgentSessionAccountHome>
 
 let rig: QueuedMessageTestRig | undefined
-afterEach(async () => rig?.dispose())
+let paused = false
+afterEach(async () => {
+  paused = false
+  await rig?.dispose()
+})
 
 const room = (updatedAt: number): ProviderRateLimits => ({
   provider: 'codex',
@@ -72,7 +76,10 @@ async function cutChat(start: 'codex' | 'claude', resetsAt: number | null) {
     restartable: true,
     ...(start === 'claude' ? { agent: 'claude' as const } : {}),
     acquiredAccountHome: () => launchHome(created?.store.getRecord(SESSION) ?? null),
-    hostDeps: { launchAccountHome: async (record) => launchHome(record) },
+    hostDeps: {
+      launchAccountHome: async (record) => launchHome(record),
+      chatPaused: () => paused
+    },
     usageLimitAutoContinue: {
       isEnabled: () => true,
       isWorkspaceAsleep: () => false,
@@ -303,6 +310,21 @@ it.each(withResets)(
     expect(await chat.hostSubmissions()).toHaveLength(1)
   }
 )
+
+it('an account switch of a paused chat leaves its continue for Resume', async () => {
+  const chat = await cutChat('claude', RESET)
+  paused = true
+  chat.at(1_000)
+  expect(await chat.switchTo('claude', 'system')).toMatchObject({
+    ok: true,
+    value: { kind: 'account', continued: false }
+  })
+  expect(await chat.sweep(PASSES)).toEqual(PASSES.map(() => 0))
+  paused = false
+  const resumed = await chat.sweep(PASSES.map((offset) => offset + 3_600_000))
+  expect(resumed.reduce((total, sends) => total + sends, 0)).toBe(1)
+  expect(await chat.hostSubmissions()).toHaveLength(1)
+})
 
 // Only the withdrawal holds the sweep here: the cut stays the chat's latest, owed nothing yet.
 it.each(withResets)(

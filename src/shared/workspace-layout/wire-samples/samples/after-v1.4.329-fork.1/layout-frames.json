@@ -10,18 +10,11 @@
           "groups": [
             {
               "id": "1a5387f9-46df-5b0c-807c-4cf31d90223e",
-              "tabIds": [
-                "tab-api",
-                "tab-agent",
-                "tab-readme",
-                "tab-chat"
-              ]
+              "tabIds": ["tab-api", "tab-agent", "tab-readme", "tab-chat"]
             },
             {
               "id": "id-4",
-              "tabIds": [
-                "tab-browser"
-              ]
+              "tabIds": ["tab-browser"]
             }
           ],
           "groupLayout": {
@@ -136,9 +129,7 @@
               "id": "browser-1",
               "createdAt": 1700000004000,
               "sessionProfileId": null,
-              "pageIds": [
-                "page-1"
-              ]
+              "pageIds": ["page-1"]
             }
           ]
         }
@@ -160,18 +151,11 @@
           "groups": [
             {
               "id": "1a5387f9-46df-5b0c-807c-4cf31d90223e",
-              "tabIds": [
-                "tab-api",
-                "tab-agent",
-                "tab-readme"
-              ]
+              "tabIds": ["tab-api", "tab-agent", "tab-readme"]
             },
             {
               "id": "id-4",
-              "tabIds": [
-                "tab-browser",
-                "tab-chat"
-              ]
+              "tabIds": ["tab-browser", "tab-chat"]
             }
           ],
           "groupLayout": {
@@ -189,13 +173,7 @@
           }
         },
         "tabs": {
-          "order": [
-            "tab-api",
-            "tab-agent",
-            "tab-readme",
-            "tab-browser",
-            "tab-chat"
-          ]
+          "order": ["tab-api", "tab-agent", "tab-readme", "tab-browser", "tab-chat"]
         }
       }
     ]
@@ -240,20 +218,11 @@
           "groups": [
             {
               "id": "1a5387f9-46df-5b0c-807c-4cf31d90223e",
-              "tabIds": [
-                "tab-api",
-                "tab-agent",
-                "tab-readme",
-                "tab-package"
-              ]
+              "tabIds": ["tab-api", "tab-agent", "tab-readme", "tab-package"]
             },
             {
               "id": "id-4",
-              "tabIds": [
-                "tab-browser",
-                "tab-chat",
-                "tab-docs"
-              ]
+              "tabIds": ["tab-browser", "tab-chat", "tab-docs"]
             }
           ],
           "groupLayout": {
@@ -320,15 +289,10 @@
               "id": "browser-2",
               "createdAt": 1700000007000,
               "sessionProfileId": null,
-              "pageIds": [
-                "page-2"
-              ]
+              "pageIds": ["page-2"]
             }
           ],
-          "order": [
-            "browser-1",
-            "browser-2"
-          ]
+          "order": ["browser-1", "browser-2"]
         }
       }
     ]
@@ -346,17 +310,11 @@
           "groups": [
             {
               "id": "1a5387f9-46df-5b0c-807c-4cf31d90223e",
-              "tabIds": [
-                "tab-api",
-                "tab-package"
-              ]
+              "tabIds": ["tab-api", "tab-package"]
             },
             {
               "id": "id-4",
-              "tabIds": [
-                "tab-browser",
-                "tab-chat"
-              ]
+              "tabIds": ["tab-browser", "tab-chat"]
             }
           ],
           "groupLayout": {
@@ -374,17 +332,8 @@
           }
         },
         "tabs": {
-          "removed": [
-            "tab-agent",
-            "tab-readme",
-            "tab-docs"
-          ],
-          "order": [
-            "tab-api",
-            "tab-package",
-            "tab-browser",
-            "tab-chat"
-          ]
+          "removed": ["tab-agent", "tab-readme", "tab-docs"],
+          "order": ["tab-api", "tab-package", "tab-browser", "tab-chat"]
         },
         "paneTrees": {
           "set": [
@@ -402,9 +351,7 @@
               ]
             }
           ],
-          "removed": [
-            "tab-agent"
-          ]
+          "removed": ["tab-agent"]
         },
         "bindings": {
           "removed": [
@@ -413,20 +360,12 @@
           ]
         },
         "editorFiles": {
-          "removed": [
-            "editor::local:%2FUsers%2Fdev%2Forca%2FREADME.md"
-          ],
-          "order": [
-            "editor::local:%2FUsers%2Fdev%2Forca%2Fpackage.json"
-          ]
+          "removed": ["editor::local:%2FUsers%2Fdev%2Forca%2FREADME.md"],
+          "order": ["editor::local:%2FUsers%2Fdev%2Forca%2Fpackage.json"]
         },
         "browserTabs": {
-          "removed": [
-            "browser-2"
-          ],
-          "order": [
-            "browser-1"
-          ]
+          "removed": ["browser-2"],
+          "order": ["browser-1"]
         }
       }
     ]
@@ -439,17 +378,11 @@
       "groups": [
         {
           "id": "1a5387f9-46df-5b0c-807c-4cf31d90223e",
-          "tabIds": [
-            "tab-api",
-            "tab-package"
-          ]
+          "tabIds": ["tab-api", "tab-package"]
         },
         {
           "id": "id-4",
-          "tabIds": [
-            "tab-browser",
-            "tab-chat"
-          ]
+          "tabIds": ["tab-browser", "tab-chat"]
         }
       ],
       "groupLayout": {
@@ -531,9 +464,7 @@
           "id": "browser-1",
           "createdAt": 1700000004000,
           "sessionProfileId": null,
-          "pageIds": [
-            "page-1"
-          ]
+          "pageIds": ["page-1"]
         }
       ]
     },

@@ -105,6 +105,7 @@ export function switchedAgentSessionRecord(
     stagedTargetSelection: _staged,
     confirmedHomeKey: _confirmedHome,
     pendingModelChange: _pendingModel,
+    lastModelPick: _lastModelPick,
     pendingHandoff: _pending,
     cloudRun: _cloudRun,
     permissionMode,

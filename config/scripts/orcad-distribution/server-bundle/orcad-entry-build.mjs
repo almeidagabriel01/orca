@@ -98,7 +98,9 @@ export const ORCAD_PRODUCTION_DEFINES = {
   // Slot-only natives (the registry binding) fail closed instead of searching parent node_modules.
   'process.env.ORCA_ORCAD_SLOT_BUNDLE': JSON.stringify('1'),
   // Define every dark switch explicitly so shipped orcad builds fold dark-switch branches to false.
-  ...reusableBuildDefines()
+  ...reusableBuildDefines(),
+  // Without it a fork's server updates itself to the original's releases.
+  ORCA_FORK_RELEASE_REPO: JSON.stringify(process.env.ORCA_DESKTOP_UPDATE_REPOSITORY ?? '')
 }
 
 export const ORCAD_COMMONJS_MODULE_OPTIONS = {

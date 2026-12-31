@@ -50,7 +50,7 @@ export function isScopedUsageWindow(p: ProviderRateLimits, window: RateLimitWind
   )
 }
 
-function primarySections(p: ProviderRateLimits, t?: Translate): UsageSection[] {
+export function primarySections(p: ProviderRateLimits, t?: Translate): UsageSection[] {
   return usedSections(p, t).filter((s) => !isScopedUsageWindow(p, s.window))
 }
 

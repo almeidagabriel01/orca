@@ -244,6 +244,30 @@ export const HOSTS_PARAMS: ParamDef[] = [
     { min: 0, step: 60, unit: 's' }
   ),
   num(
+    'tune.macMirrorIdleKeep',
+    1,
+    'mac',
+    'Idle mirrors kept per repo',
+    'Maximum idle mirror slots kept per repository after jobs finish (pruned by least recently used). Active slots are never removed. 0 = unlimited.',
+    { min: 0, step: 1 }
+  ),
+  num(
+    'tune.macMirrorMaxGB',
+    0,
+    'mac',
+    'Total mirror limit (tune)',
+    'Total disk limit for all Mac mirrors combined (reclaimable bytes only). 0 = automatic from Mac disk, -1 = disabled.',
+    { min: -1, step: 1, unit: 'GB' }
+  ),
+  num(
+    'tune.macMirrorTotalShare',
+    0.03,
+    'mac',
+    'Total disk share for mirrors',
+    'Automatic total mirror ceiling as a fraction of the Mac total disk (combined with macMirrorDiskShare of free space). 0 = free-space share only.',
+    { min: 0, max: 1, step: 0.01 }
+  ),
+  num(
     'macPrepTimeoutS',
     900,
     'mac',

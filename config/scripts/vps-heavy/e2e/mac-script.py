@@ -567,6 +567,12 @@ exec sleep 60
         assert goes_(*ls, PATH=f"+:{stub}")  # no fim do PATH, o ls daqui já é o do sistema
         os.rename(stub / "ls", stub / "so-meu"); assert goes_("sh", "check.sh", PATH=f"{stub}:+"); r = plan(*sh("so-meu; sh check.sh"), PATH=f"{stub}:+"); assert isinstance(r, str) and r.startswith("so-meu, "), r
         node = out_dir / "node/v24.24.0/bin"; node.mkdir(parents=True); tool(node / "ls", ""); (node / "node").write_bytes(b"\x7fELF"); (node / "node").chmod(0o755); assert goes_(*ls, PATH=f"{node}:+")  # Node instalado: vale o de lá
+        prof = home / ".config/orca/claude-profiles/profile-1/home"; rm_guard = prof / "rm-guard/a1b2c3d4e5f6"; rm_guard.mkdir(parents=True); tool(rm_guard / "rm", "exec /bin/rm \"$@\""); tool(prof / "rm", "exec /bin/rm \"$@\"")
+        r = plan(*sh("rm -f /tmp/nada; sh check.sh"), PATH=f"{rm_guard}:+"); assert isinstance(r, dict) and str(rm_guard) not in r["files"] and "rm" not in r["hidden"], r  # rm-guard do perfil do Orca/Claude é de sessão: não vai nem bloqueia
+        r = plan(*sh("rm -f /tmp/nada; sh check.sh"), PATH=f"{prof}:+"); assert isinstance(r, str) and "parece segredo" in r, r  # fora de rm-guard, o perfil segue como segredo
+        r = plan(*sh("rm -f /tmp/nada; sh check.sh"), PATH=f"{rm_guard}/../..:+"); assert isinstance(r, str) and "parece segredo" in r, r  # .. não burla o filtro
+        r = plan(*sh(f"cat {rm_guard}/rm; sh check.sh")); assert isinstance(r, str) and "parece segredo" in r, r  # citado no comando segue bloqueado
+        shutil.rmtree(home / ".config/orca/claude-profiles")
         ign = repo / "saida-bin"; ign.mkdir(); tool(ign / "ls", "echo falso"); (ign / ".env").write_text("X=1\n"); r = plan(*ls, PATH=f"{ign}:+"); assert isinstance(r, str) and r.startswith("ls, "), r; shutil.rmtree(ign)
         (repo / "bin").mkdir(); tool(repo / "bin/solta", "git push origin main"); r = plan("solta", PATH=f"{repo}/bin:+"); assert isinstance(r, str) and "PATH" not in r, r; assert goes_("sh", "check.sh", PATH=f"{repo}/bin:+"); shutil.rmtree(repo / "bin")
         near = d("vizinhos"); (near / "build.py").write_text(f"open('{home}/outro-git/a')\n"); script("vizinhos/run.sh", "echo build\n"); (near / "viz.py").write_text("print(1)\n"); tool(near / "usa.py", ""); (near / "usa.py").write_text("#!/usr/bin/env python3\nimport viz\n")

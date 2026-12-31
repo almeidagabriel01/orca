@@ -3248,7 +3248,7 @@ SESSION_ENV = re.compile(  # o que muda por sessão de agente, terminal ou job: 
     r"|_|PWD|OLDPWD|SHLVL|INVOCATION_ID|JOURNAL_STREAM|SYSTEMD_EXEC_PID|MANAGERPID"
     r"|TERM|TERM_PROGRAM|TERM_PROGRAM_VERSION|TERM_SESSION_ID|COLORTERM|COLUMNS|LINES|WINDOWID|TMUX|TMUX_PANE|STY|WINDOW"
     r"|SSH_AUTH_SOCK|SSH_AGENT_PID|SSH_CLIENT|SSH_CONNECTION|SSH_TTY|GPG_TTY|XAUTHORITY|XDG_SESSION_ID|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS")
-SESSION_PATH = re.compile(r"/\.claude/rm-guard/|/\.codex/tmp/")  # pastas do PATH de uma sessão só
+SESSION_PATH = re.compile(r"/(?:\.claude|(?:\.config/orca|\.local/share/orca|\.orca|Library/Application Support/[Oo]rca)/claude-profiles/[^/]+/home)/rm-guard/[^/]+/?$|/\.codex/tmp(?:/|$)")  # pastas do PATH de uma sessão só
 def box_vars(env):  # variáveis que a fila de fora pôs para o socket do job dela: não são do pedido
     return {k for k in ("DOCKER_HOST", "BUILDX_BUILDER", "VH_BUILDER") if (v := env.get(k)) and (v.startswith(f"unix://{Q}/boxes/") if k == "DOCKER_HOST" else v == env.get("VH_BUILDER"))}
 def env_digest(env):  # o ambiente muda o resultado. Valor pode ser segredo: daqui só sai o resumo irreversível
@@ -4489,7 +4489,7 @@ def request_env(env, base):  # (variáveis do pedido que viajam, nome da primeir
         if k == "PATH":
             old = links(base.get(k) or "")  # só o que o pedido acrescentou: o resto é o PATH de lá. Nunca segura; programa que faltar lá repete aqui
             dirs = [p for p in v.split(":") if p.startswith("/")]; last = max((i for i, p in enumerate(dirs) if os.path.realpath(p) in old), default=len(dirs))  # `~/.local/bin:/nova:$PATH`: a nova vem antes
-            new = lambda ps: list(dict.fromkeys(p for p in ps if os.path.isdir(p) and os.path.realpath(p) not in old and not SESSION_PATH.search(p)))
+            new = lambda ps: list(dict.fromkeys(p for p in ps if os.path.isdir(p) and os.path.realpath(p) not in old and not SESSION_PATH.search(os.path.realpath(p))))
             if (head := new(dirs[:last])) + (tail := new(dirs[last:])): send[k] = ":".join([*head, *([""] + tail if tail else [])])  # o vazio marca onde entra o PATH de lá
         elif base.get(k) != v and not (SESSION_ENV.fullmatch(k) or OWN_ENV.fullmatch(k) or k in ours):
             if not folder_list(k, v) and not travels(k, v): return {}, k

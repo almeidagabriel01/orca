@@ -4001,7 +4001,7 @@ sys.exit(3)
 '''
 
 MAC_PREP = r'''
-import fcntl, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tarfile, tempfile, threading, time
+import fcntl, hashlib, io, json, os, re, select, shutil, signal, subprocess, sys, tarfile, tempfile, threading, time
 q = json.loads(sys.argv[1])
 def stop(code, why): print(why, file=sys.stderr); sys.exit(code)
 # o ssh caiu ou foi cortado de lá (o pai muda), ou passou do prazo: encerra o git e a instalação daqui também
@@ -4062,7 +4062,8 @@ class Parts:  # o pacote que chega por várias conexões, cada uma no arquivo de
             except FileNotFoundError: pass
             b = self.f.read(min(size, self.left)) if self.f else b""
             if b: self.left -= len(b); return b
-            time.sleep(0.05)
+            # O ssh pode morrer antes de watch conhecer o pai. A entrada do controle fica aberta até o corte.
+            if select.select([0], [], [], 0.05)[0]: stop(143, "envio em partes interrompido")
 try:
     t0 = time.time()
     with tarfile.open(fileobj=Parts() if q["parts"] else sys.stdin.buffer, mode="r|") as t: t.extractall(tmp)
@@ -5484,7 +5485,7 @@ def prep_ssh(alias, arg, pack, end, gap=0, drop=None):  # (código, saída, erro
                 if len(said) > 1 and said[-2].isdigit(): x["sent"] = max(x["sent"], int(said[-2]))
                 sent += x["sent"]
             return sent
-        p = subprocess.Popen([*ssh, alias, remote(MAC_PREP, json.dumps(arg))], stdin=subprocess.DEVNULL if parts else pack, stdout=out, stderr=err); procs.append(p)
+        p = subprocess.Popen([*ssh, alias, remote(MAC_PREP, json.dumps(arg))], stdin=subprocess.PIPE if parts else pack, stdout=out, stderr=err); procs.append(p)
         try:
             first, warm, done, at = None, False, None, 0
             while p.poll() is None:
@@ -5499,6 +5500,7 @@ def prep_ssh(alias, arg, pack, end, gap=0, drop=None):  # (código, saída, erro
                         if drop(sent, size, bps, done): raise Dropped(sent, bps)
                 time.sleep(0.1)
         finally:
+            if p.stdin: p.stdin.close()
             for x in procs:
                 if x.poll() is None: x.kill()
                 x.wait()

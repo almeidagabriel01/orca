@@ -131,17 +131,18 @@ exec sleep 60
 
     def folder_lists():  # PATH e lista de pastas nunca seguram: o que é da worktree vira o do espelho, o que cabe vai junto, o resto cai
         far = t / "home/ferramentas"; far.mkdir(); (far / "so-daqui").write_text("#!/bin/sh\necho levada\n"); (far / "so-daqui").chmod(0o755)
+        prof = t / "home/.config/orca/claude-profiles/profile-1/home"; rm_guard = prof / "rm-guard/a1b2c3d4e5f6"; rm_guard.mkdir(parents=True); (rm_guard / "rm").write_text("#!/bin/sh\nexec /bin/rm \"$@\"\n"); (rm_guard / "rm").chmod(0o755)
         linux = t / "home/linux"; linux.mkdir(); (linux / "so-linux").write_bytes(b"\x7fELF"); (linux / "so-linux").chmod(0o755)
         locked = t / "home/preso"; locked.mkdir(); (locked / ".env").write_text("X=1\n"); (locked / "x").write_text("#!/bin/sh\n"); (locked / "x").chmod(0o755)
         (repo / "bin").mkdir(); (repo / "bin/da-arvore").write_text("#!/bin/sh\necho arvore\n"); (repo / "bin/da-arvore").chmod(0o755)
         node = t / "home/.local/share/fnm/node-versions/v24.24.0/installation/bin"; node.mkdir(parents=True); (node / "node").write_text("#!/bin/sh\necho daqui\n"); (node / "node").chmod(0o755)
-        (repo / "check.sh").write_text((repo / "check.sh").read_text() + 'da-arvore; so-daqui; echo "$NODE_PATH"; echo "$PATH"\n[ -z "$FALHA" ] || exit 3\n')
+        (repo / "check.sh").write_text((repo / "check.sh").read_text() + 'rm -f /tmp/vh-rm-guard-nao-existe; da-arvore; so-daqui; echo "$NODE_PATH"; echo "$PATH"\n[ -z "$FALHA" ] || exit 3\n')
         for cmd in (["add", "-A"], ["commit", "-qm", "pastas"]): subprocess.run([*GIT, "-C", str(repo), *cmd], check=True)  # commitado: o script cita a pasta de estado, e mudado ela iria junto
         real = os.environ["PATH"]
         try:
-            many = ":".join(map(str, (repo / "bin", far, linux, locked, node)))
+            many = ":".join(map(str, (rm_guard, repo / "bin", far, linux, locked, node)))
             rc, out, err = moved(PATH=f"{many}:{base['PATH']}", NODE_PATH=f"{repo}/bin:/nao/existe"); lines = out.split("\n")
-            assert rc == 0 and "onde=mac" in lines[0] and lines[1:3] == ["arvore", "levada"] and "/mirrors/" in lines[3] and str(repo) not in lines[3], (rc, out, err[-900:])
+            assert rc == 0 and "onde=mac" in lines[0] and lines[1:3] == ["arvore", "levada"] and "/mirrors/" in lines[3] and str(repo) not in lines[3] and "rm-guard" not in lines[4] and "claude-profiles" not in lines[4], (rc, out, err[-900:])
             rc, out, err = moved(PATH=f"{base['PATH']}:{far}"); line = out.split("\n")[-2]; assert "levada" in out and line.startswith("/usr") and line.endswith("/ferramentas"), (rc, out, err[-900:])
             shutil.move(node.parents[2], t / "guardado"); wrong = t / "home/apps/node/v24.24.0/bin"; wrong.mkdir(parents=True); shutil.copy(t / "guardado/v24.24.0/installation/bin/node", wrong / "node"); (state / "mac-tools.json").unlink(missing_ok=True)
             p = run(PATH=f"{wrong}:{base['PATH']}", FALHA="1"); until = time.monotonic() + 40
@@ -150,7 +151,7 @@ exec sleep 60
             assert "node 24: o pedido fixa" in err and "repetindo aqui" in err, (seen, err[-900:])
             shutil.move(t / "guardado", node.parents[2])
             s = runpy.run_path(str(SCRIPT)); ask = lambda **x: s["request_env"]({**base, **x}, base)
-            assert ask(PATH=f"/usr/bin:{base['PATH']}") == ({}, None) and ask(PATH=f"{far}:{base['PATH']}:{node}") == ({"PATH": f"{far}::{node}"}, None) and ask(PATH=f"{bin_}:{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(PATH=f"{base['PATH']}:{far}") == ({"PATH": f":{far}"}, None) and ask(PATH=f"{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(NODE_PATH=f"{far}:/x/nao-existe")[1] is None
+            assert ask(PATH=f"/usr/bin:{base['PATH']}") == ({}, None) and ask(PATH=f"{rm_guard}:{base['PATH']}") == ({}, None) and ask(PATH=f"{rm_guard}:{far}:{base['PATH']}") == ({"PATH": str(far)}, None) and ask(PATH=f"{prof}:{base['PATH']}") == ({"PATH": str(prof)}, None) and ask(PATH=f"{far}:{base['PATH']}:{node}") == ({"PATH": f"{far}::{node}"}, None) and ask(PATH=f"{bin_}:{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(PATH=f"{base['PATH']}:{far}") == ({"PATH": f":{far}"}, None) and ask(PATH=f"{node}:{base['PATH']}") == ({"PATH": str(node)}, None) and ask(NODE_PATH=f"{far}:/x/nao-existe")[1] is None
             assert ask(APP_DIRS=f"{far}:nao-e-pasta-a1b2c3d4e5f6a7b8c9d0")[1] == "APP_DIRS" and ask(APP_TOKEN=f"{far}:/x")[1] == "APP_TOKEN"
         finally: subprocess.run([*GIT, "-C", str(repo), "reset", "-q", "--hard", "HEAD~1"], check=True); os.environ["PATH"] = real
     check("PATH e lista de pastas são traduzidos e nunca seguram o job", folder_lists)

@@ -65,7 +65,7 @@ def main(root):
     check("resultado que passou só volta para o mesmo ambiente", after_pass)
 
     def session(n):  # o que muda entre sessões de agente, terminais e jobs
-        scratch = [home / ".claude" / "rm-guard" / f"{n}f00ba4", home / ".codex" / "tmp" / "arg0" / f"codex-arg0{n}"]
+        scratch = [home / ".claude" / "rm-guard" / f"{n}f00ba4", home / ".config" / "orca" / "claude-profiles" / f"profile-{n}" / "home" / "rm-guard" / f"{n}f00ba4", home / ".codex" / "tmp" / "arg0" / f"codex-arg0{n}"]
         for d in scratch: d.mkdir(parents=True, exist_ok=True)
         return {"APP_MODE": "sessao", "PATH": ":".join([*map(str, scratch), base["PATH"]]), "CLAUDE_CODE_SESSION_ID": n,
                 "CLAUDE_CODE_MESSAGING_TOKEN": n, "CLAUDE_PID": n, "ORCA_AGENT_SESSION_ID": n, "ORCA_AGENT_SESSION_SPAWN_TOKEN": n,
